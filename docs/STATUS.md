@@ -1,5 +1,20 @@
 # État du prototype AGI-R
 
+## Ombres de contact à l'empreinte de l'objet (ADR 0076) (2026-12-04)
+
+Base `fdb3940`, branche `ccr-24172cf6-tfrdl7`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié matériel. Schéma des salles inchangé (v32).**
+
+- **Demande du concepteur.** « Passe de perfectionnement de la gestion des ombres dans les pièces, il y a des zones qui restent éclairées à la base de certains assets », avec l'hypothèse que l'ombre simplifiée ne s'adapte pas aux objets.
+- **Constat.** Hypothèse confirmée en image (`kit`, `demo`) : la tache de contact était un dégradé radial étiré sur la boîte, presque nul au bord et nul aux coins ; aucun objet non solide n'en avait ; en jeu, ni les mécanismes fixes ni les décors tournés d'un angle libre. Les cartes d'ombre (soleil, lampe ponctuelle) ont été contrôlées dans `kit` et `lampe` : pas de fuite, biais inchangés.
+- **Fait** ([ADR 0076](adr/0076-ombres-de-contact-a-l-empreinte.md)). Ombre calculée par pixel sur l'empreinte (rectangle arrondi, pénombre de largeur constante), sans texture, toujours un appel (`src/rendering/contact-shadows.ts`). Empreinte lue dans le modèle du kit : pieds, joues, base ronde (`src/rendering/kit/footprint.ts`). L'ombre tourne avec l'objet (quart de tour, angle libre). Tout objet posé en a une, solide ou non ; en jeu, tout ce qui reste en place (`staysPut`).
+- **Scène reproductible.** `kit` (« Galerie du kit low poly ») : boîte, tuyau long, table et chaise sur pieds, fût rond, cône non solide, mécanismes au sol, porte mobile, et une « Caisse tournée » de 30° ajoutée pour l'angle libre.
+- **Tests (commandes et résultats exacts).** `npm run typecheck` : sans erreur. `npm run lint` : sans erreur. `npm test` : **147 fichiers, 2 458 tests passés, 2 ignorés** (`tests/contact-shadows.test.ts` : 10 tests, dont 5 nouveaux : pieds, base ronde, non solide, angle, quart de tour, pied hors appui, règle « reste en place », empreinte des 507 modèles, géométrie tournée). `npm run build` : réussi. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test sandbox.spec.ts warmup.spec.ts engine-settings.spec.ts player.spec.ts --trace off` : **41 passés, 1 échec**. L'échec (`engine-settings.spec.ts:41`, « règle le filtrage des ombres sans compiler de shader », 32 programmes au lieu de 31) **échoue à l'identique sur `fdb3940` sans ce lot** dans cet environnement (2 passes sur 2) ; le programme des ombres de contact est lié au chargement de la vue, pas pendant le réglage (trace des liaisons). Cause non cherchée ici. La suite navigateur complète n'a pas été lancée.
+- **Mesures (Chromium SwiftShader, 1280 × 720, coût des ombres de contact par image, avant → après).** `kit` 3,5 → 2,3 ms (21 → 82 ombres), `demo` 2,7 → 1,8 ms (37 → 49), `showcase` 2,9 → 0,4 ms (24 → 34). Empreintes : 183 ms pour les 507 modèles sous Node, une fois par modèle et par taille.
+- **Limites.** Modèle importé : empreinte de sa boîte. Objet non solide : toujours pas d'ombre portée par les cartes d'ombre (`castShadow ?? solid` inchangé, à décider). Noirceurs réglées sur captures en rendu logiciel, pas sur écran réel ni sur Intel HD.
+- **Prochaines tâches.** Avis du concepteur sur l'intensité à l'écran ; décider si un décor non solide posé au sol doit projeter une ombre portée ; empreinte des modèles importés ; comprendre l'échec préexistant de `engine-settings.spec.ts:41`.
+
 ## Fusion de `main` dans la branche de l'atelier « Automatiser » : schéma v31 et v32, ADR 0070 à 0075 (2026-12-04)
 
 Base `e626e79` (branche `claude/focused-turing-67w9dv`, 23 commits depuis `6d03300`) et `6941117` (`main`, 31 commits depuis `6d03300`).

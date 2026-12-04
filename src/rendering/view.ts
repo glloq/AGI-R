@@ -21,7 +21,7 @@ import { hasReflectionEnvironment, reflectionEnvironment } from './reflection-en
 installProjectionClip();
 installShadowFilter();
 installSpecularReflections();
-import { contactMovers, ContactShadows, contactPatches } from './contact-shadows';
+import { contactMovers, ContactShadows, contactPatches, staysPut } from './contact-shadows';
 import { AnimationBinder } from './animation/binder';
 import { BeltVisual } from './animation/belt';
 import { ViewCone } from './animation/view-cone';
@@ -667,8 +667,8 @@ export class View {
     if (this.contactDirty) {
       // Play: merged patches of the props that never move; editor: of every solid (rebuilt on edits).
       const entities = this.editable ? this.dynamic.map(item => item.entity) : world.room.entities;
-      // An animated prop has no patch in play: it would stay behind when the prop moves.
-      this.contact.setPatches(contactPatches(entities, entity => this.editable || (isStatic(entity) && !this.animated.has(entity.id))));
+      // What moves in play has no merged patch (it would stay behind): carried, pushed, animated.
+      this.contact.setPatches(contactPatches(entities, entity => this.editable || (staysPut(entity) && !this.animated.has(entity.id))));
       // Play: blocks, lifts and doors keep a soft shadow that follows them.
       this.contact.setMovers(this.editable ? [] : contactMovers(entities));
       this.contactDirty = false;

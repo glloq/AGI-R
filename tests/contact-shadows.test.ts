@@ -2,7 +2,9 @@ import { expect, test } from 'vitest';
 import { kitColliders } from '../src/content/asset-kit';
 import { createClosedRoom } from '../src/content/room-builder';
 import type { Entity } from '../src/content/room';
-import { contactPatches, robotCastShadow } from '../src/rendering/contact-shadows';
+import { contactPatches, patchGeometry, robotCastShadow, staysPut } from '../src/rendering/contact-shadows';
+import { kitAssetIds, kitAssets } from '../src/content/asset-kit';
+import { kitFootprint } from '../src/rendering/kit/footprint';
 import { roomSchema } from '../src/content/room';
 
 const shell = createClosedRoom('c', 'Ombres', { width: 5, depth: 5, height: 2.5 }).entities;
@@ -14,10 +16,11 @@ test('une tache douce sous chaque objet posé, plus sombre et plus large pour un
   const locker = box('locker', [1.5, 0.9, 1.5], [0.5, 1.8, 0.5]);
   const patches = contactPatches([...shell, crate, locker]);
   const under = (x: number, z: number) => patches.find(patch => patch.x === x && patch.z === z)!;
-  expect(under(0, 0)).toMatchObject({ y: 0.004 });
-  expect(under(0, 0).width).toBeGreaterThan(0.5);
+  // The patch is the footprint itself; its penumbra fades around it.
+  expect(under(0, 0)).toMatchObject({ y: 0.004, width: 0.5, depth: 0.5, round: 0, angle: 0 });
+  expect(under(0, 0).margin).toBeGreaterThan(0.05);
   expect(under(1.5, 1.5).opacity).toBeGreaterThan(under(0, 0).opacity);
-  expect(under(1.5, 1.5).width).toBeGreaterThan(under(0, 0).width);
+  expect(under(1.5, 1.5).margin).toBeGreaterThan(under(0, 0).margin);
   // Floor and ceiling slabs get none; walls get a band at their base (ambient occlusion).
   expect(patches.some(patch => patch.width > 5.5 && patch.depth > 5.5)).toBe(false);
   expect(patches.filter(patch => patch.width > 4 || patch.depth > 4)).toHaveLength(4);
@@ -77,4 +80,91 @@ test('les objets mobiles (bloc, ascenseur, porte) ont une ombre qui les suit et 
   expect(moverOpacity(door.opacity, 0)).toBe(door.opacity);
   expect(moverOpacity(door.opacity, 0.75)).toBeCloseTo(door.opacity / 2, 6);
   expect(moverOpacity(door.opacity, 2)).toBe(0);
+});
+
+test('l’ombre suit ce qui touche le sol : pieds, base ronde, objet non solide, objet tourné', () => {
+  const chair = box('chair', [0, 0.425, 0], [0.45, 0.85, 0.45], { model: 'chair' });
+  const barrel = box('barrel', [1.5, 0.4, 0], [0.5, 0.8, 0.5], { model: 'barrel' });
+  const cone = box('cone', [-1.5, 0.25, 0], [0.3, 0.5, 0.3], { model: 'traffic-cone', solid: false });
+  const turned = box('turned', [0, 0.25, 1.5], [0.5, 0.5, 0.5], { angle: 30 });
+  const of = (entity: Entity) => contactPatches([...shell, chair, barrel, cone, turned], other => other === entity);
+  // A chair without colliders: its four legs are read from the model, plus a light shade under the seat.
+  const legs = of(chair).filter(patch => patch.width < 0.1);
+  expect(legs).toHaveLength(4);
+  expect(new Set(legs.map(patch => `${Math.sign(patch.x)},${Math.sign(patch.z)}`)).size).toBe(4);
+  const shade = of(chair).find(patch => patch.width === 0.45)!;
+  expect(shade.opacity).toBeLessThan(legs[0]!.opacity);
+  // A thin leg keeps a narrow penumbra.
+  expect(legs[0]!.margin).toBeLessThan(0.08);
+  // A barrel: one round patch (corner radius = half its side).
+  expect(of(barrel)).toHaveLength(1);
+  expect(of(barrel)[0]!.round).toBeCloseTo(of(barrel)[0]!.depth / 2, 6);
+  // Decor R-01 drives through still stands on the floor.
+  expect(of(cone)).toHaveLength(1);
+  // A prop turned by a free angle turns its shadow about its own centre.
+  expect(of(turned)[0]).toMatchObject({ x: 0, z: 1.5, width: 0.5, depth: 0.5 });
+  expect(of(turned)[0]!.angle).toBeCloseTo(Math.PI / 6, 9);
+});
+
+test('un quart de tour tourne aussi les pieds ; un pied hors de tout appui n’a pas d’ombre', () => {
+  // The reel stands on its two flanges, thin along its own X axis.
+  const reel = (yaw: 0 | 1) => box('reel', [0, 0.3, 0], yaw ? [0.6, 0.6, 0.36] : [0.36, 0.6, 0.6], { model: 'cable-reel', yaw });
+  const flanges = (entity: Entity) => contactPatches([...shell, entity], other => other === entity).filter(patch => patch.opacity > 0.3);
+  expect(flanges(reel(0))).toHaveLength(2);
+  expect(flanges(reel(0)).every(patch => patch.width < patch.depth && Math.abs(patch.x) > 0.1)).toBe(true);
+  expect(flanges(reel(1)).every(patch => patch.depth < patch.width && Math.abs(patch.z) > 0.1)).toBe(true);
+  // A table half over the edge of a platform: only the legs that stand on it are shaded.
+  const platform = box('platform', [0, 0.25, 0], [1, 0.5, 2]);
+  const table = box('table', [0.5, 0.875, 0], [1.2, 0.75, 0.7], { model: 'table' });
+  const standing = contactPatches([...shell, platform, table], other => other === table).filter(patch => patch.width < 0.1);
+  expect(standing).toHaveLength(2);
+  expect(standing.every(patch => patch.x < 0.5 && Math.abs(patch.y - 0.504) < 1e-9)).toBe(true);
+});
+
+test('en jeu, ce qui reste en place garde son ombre : mécanismes fixes oui, objets portés ou poussés non', () => {
+  const at = (id: string, extra: Partial<Entity>): Entity => box(id, [0, 0.1, 0], [0.2, 0.2, 0.2], extra);
+  expect(staysPut(at('prop', {}))).toBe(true);
+  expect(staysPut(at('turned', { angle: 20 }))).toBe(true);
+  expect(staysPut(at('terminal', { mechanism: { type: 'terminal', prompt: '?', answers: ['a'] } } as Partial<Entity>))).toBe(true);
+  expect(staysPut(at('switch', { mechanism: { type: 'switch', initial: false } } as Partial<Entity>))).toBe(true);
+  expect(staysPut(at('item', { mechanism: { type: 'item' } } as Partial<Entity>))).toBe(false);
+  expect(staysPut(at('block', { mechanism: { type: 'push-block', weight: 1 } } as Partial<Entity>))).toBe(false);
+  expect(staysPut(at('held', { grippable: true }))).toBe(false);
+  expect(staysPut(at('hidden', { backstage: true }))).toBe(false);
+  // A trigger volume is never drawn: no shadow, in play or in the editor.
+  expect(contactPatches([...shell, at('zone', { solid: false, mechanism: { type: 'zone' } } as Partial<Entity>)], entity => entity.id === 'zone')).toHaveLength(0);
+});
+
+test('chaque modèle du kit donne une empreinte au sol dans sa boîte', () => {
+  for (const id of kitAssetIds) {
+    const size = [...kitAssets[id].size] as [number, number, number];
+    const { parts, cover } = kitFootprint(id, { size, color: '#888888' });
+    expect(cover, id).toBeGreaterThanOrEqual(0);
+    expect(cover, id).toBeLessThanOrEqual(1);
+    expect(parts.length, id).toBeLessThanOrEqual(8);
+    for (const part of parts) {
+      expect(part.width, id).toBeGreaterThan(0);
+      expect(part.depth, id).toBeGreaterThan(0);
+      expect(Math.abs(part.x) + part.width / 2, id).toBeLessThanOrEqual(size[0] / 2 + 0.011);
+      expect(Math.abs(part.z) + part.depth / 2, id).toBeLessThanOrEqual(size[2] / 2 + 0.011);
+      expect(part.round, id).toBeLessThanOrEqual(Math.min(part.width, part.depth) / 2 + 1e-9);
+    }
+  }
+  // Read once per model and size.
+  expect(kitFootprint('barrel', { size: [0.5, 0.8, 0.5], color: '#888888' })).toBe(kitFootprint('barrel', { size: [0.5, 0.8, 0.5], color: '#888888' }));
+});
+
+test('un carré par ombre, tourné comme son objet, pénombre comprise', () => {
+  const geometry = patchGeometry([{ x: 1, y: 0.004, z: 2, width: 0.4, depth: 0.2, opacity: 0.5, margin: 0.1, round: 0.5, angle: Math.PI / 2 }]);
+  const position = geometry.getAttribute('position');
+  expect(geometry.getIndex()!.count).toBe(6);
+  // Quarter turn: the long side (0.4 + 2 × 0.1) now runs along Z.
+  const xs = [0, 1, 2, 3].map(index => position.getX(index));
+  const zs = [0, 1, 2, 3].map(index => position.getZ(index));
+  expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(0.4, 6);
+  expect(Math.max(...zs) - Math.min(...zs)).toBeCloseTo(0.6, 6);
+  // The corner radius never exceeds the footprint.
+  expect(geometry.getAttribute('shape').getZ(0)).toBeCloseTo(0.1, 6);
+  expect(geometry.getAttribute('shade').getX(0)).toBe(0.5);
+  geometry.dispose();
 });

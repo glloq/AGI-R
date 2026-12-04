@@ -1,28 +1,86 @@
 import * as T from 'three';
 import type { Entity } from '../content/room';
+import { kitAssetFor } from '../content/asset-kit';
 import { collisionBodies } from '../content/collision-bodies';
+import { localSize, visualQuarterTurns } from '../content/room-edit';
+import { kitFootprint, type FootprintPart } from './kit/footprint';
 
-/** One soft shadow patch on a horizontal surface: centre, size and darkness (0..1). */
+/**
+ * One contact shadow on a horizontal surface: the footprint of what stands there (centre, size,
+ * corner radius, turn about the vertical), its darkness at the edge of the footprint (0..1) and
+ * the width of the penumbra that fades around it.
+ */
 export interface ContactPatch {
   readonly x: number;
   readonly y: number;
   readonly z: number;
+  /** Footprint, penumbra not included (m). */
   readonly width: number;
   readonly depth: number;
   readonly opacity: number;
+  /** Width of the penumbra around the footprint (m). */
+  readonly margin: number;
+  /** Corner radius of the footprint: half its smaller side for a round base (m). */
+  readonly round: number;
+  /** Turn about the vertical, radians (three.js convention, like Object3D.rotation.y). */
+  readonly angle: number;
 }
 
 const LIFT = 0.004;
 /** Larger slabs (floors, ceilings, platforms) never get a patch of their own. */
 const MAX_AREA = 6;
+/** Below this share of its box on the ground, a model stands on legs: its box shades lightly too. */
+const LEGS_COVER = 0.6;
+/** Never drawn where they stand in play, or drawn elsewhere (carried, printed, world-turned). */
+const NO_PATCH = new Set(['decal', 'zone']);
+/** Their visual turns freely in the world (aim): the box stands for the model. */
+const AIMED = new Set(['projector', 'photo-projector']);
+
+type Part = FootprintPart;
+
+/** Parts of an entity that stand on the ground, from the centre of its box (before its free angle). */
+function standingParts(entity: Entity, plain: boolean): { parts: readonly Part[]; cover: number } {
+  const [w, h, d] = entity.size;
+  const box = { parts: [{ x: 0, z: 0, width: w, depth: d, round: 0 }], cover: 1 };
+  if (plain) return box;
+  if (entity.colliders) {
+    // Furniture R-01 drives under: the colliders that reach the ground are its legs.
+    const parts = entity.colliders.filter(({ min }) => min[1] * h <= 0.02).map(({ min, max }) => ({
+      x: ((min[0] + max[0]) / 2 - 0.5) * w, z: ((min[2] + max[2]) / 2 - 0.5) * d, width: (max[0] - min[0]) * w, depth: (max[2] - min[2]) * d, round: 0,
+    }));
+    return { parts, cover: parts.reduce((sum, part) => sum + part.width * part.depth, 0) / (w * d) };
+  }
+  const asset = kitAssetFor(entity);
+  if (asset === 'block' || entity.surface || entity.importedModel || entity.tilt || AIMED.has(entity.mechanism?.type ?? '')) return box;
+  const quarters = visualQuarterTurns(entity);
+  const footprint = kitFootprint(asset, { size: quarters ? localSize(entity) : [w, h, d], color: entity.color, mechanism: entity.mechanism, slope: entity.slope });
+  if (!footprint.parts.length) return box;
+  if (!quarters) return footprint;
+  // Same quarter turns as the visual (kit/scene.ts): +X goes towards −Z.
+  return {
+    cover: footprint.cover,
+    parts: footprint.parts.map(part => {
+      let { x, z, width, depth } = part;
+      for (let q = 0; q < quarters; q++) [x, z, width, depth] = [z, -x, depth, width];
+      return { x, z, width, depth, round: part.round };
+    }),
+  };
+}
 
 /**
- * Contact shadows: a soft dark patch under each solid object, on the surface it rests on (floor,
- * table top, shelf). Taller objects darken more, a table darkens lightly under its top and more
- * under its legs, and the base of the walls gets a band of ambient occlusion. Objects that hang in
- * the air (wall decor) get nothing. Pure geometry from the room data: tested without WebGL.
+ * Contact shadows: under each object, a shadow shaped like what it stands on (its base, each of
+ * its legs, a round foot), dark at the edge of the footprint and fading over a few centimetres,
+ * on the surface it rests on (floor, table top, shelf). Taller objects darken more and wider; a
+ * model on legs also shades lightly under its box, and the base of the walls gets a band of
+ * ambient occlusion. A prop turned by a free angle turns its shadow. Objects that hang in the air
+ * (wall decor) get nothing. Pure geometry from the room data: tested without WebGL.
  */
 export function contactPatches(entities: readonly Entity[], include: (entity: Entity) => boolean = () => true): ContactPatch[] {
+  return patchesOf(entities, include, false).map(item => item.patch);
+}
+
+/** `plain`: every object counts as its whole box, unturned (what moves keeps one simple patch). */
+function patchesOf(entities: readonly Entity[], include: (entity: Entity) => boolean, plain: boolean): { id: string; patch: ContactPatch }[] {
   const bodies = collisionBodies(entities.filter(entity => entity.solid && entity.mechanism?.type !== 'decal'));
   /** Top of the highest solid body under (x, z) at or below `y` (the surface something rests on). */
   const support = (x: number, z: number, y: number, ignore: string) => {
@@ -37,41 +95,60 @@ export function contactPatches(entities: readonly Entity[], include: (entity: En
     }
     return best;
   };
-  const patches: ContactPatch[] = [];
+  const patches: { id: string; patch: ContactPatch }[] = [];
   for (const entity of entities) {
-    if (!entity.solid || entity.mechanism?.type === 'decal' || entity.shape === 'ramp' || entity.shape === 'stairs' || !include(entity)) continue;
+    if (NO_PATCH.has(entity.mechanism?.type ?? '') || entity.shape === 'ramp' || entity.shape === 'stairs' || !include(entity)) continue;
     const [w, h, d] = entity.size;
     if (w * d > MAX_AREA || h < 0.03 || Math.min(w, d) < 0.02) continue;
     const [x, y, z] = entity.position;
     const bottom = y - h / 2;
+    // Hanging or floating: no contact, no patch (checked first: most wall decor stops here).
     const under = support(x, z, bottom, entity.id);
-    // Hanging or floating: no contact, no patch.
-    if (!Number.isFinite(under) || bottom - under > 0.03) continue;
-    const darkness = Math.min(0.55, 0.22 + 0.3 * Math.min(1, h / 1.2));
-    // The penumbra spreads with the height of the object (ambient occlusion around its base).
-    const margin = 0.06 + 0.16 * Math.min(1.2, h);
-    if (entity.colliders) {
-      // Furniture on legs: light shade under the top, darker spots under each leg.
-      patches.push({ x, y: under + LIFT, z, width: w + 0.2, depth: d + 0.2, opacity: 0.2 });
-      for (const body of collisionBodies([entity])) {
-        if (body.position[1] - body.size[1] / 2 - bottom > 0.02) continue;
-        patches.push({ x: body.position[0], y: under + LIFT, z: body.position[2], width: body.size[0] + 0.14, depth: body.size[2] + 0.14, opacity: 0.45 });
-      }
-      continue;
+    const rests = Number.isFinite(under) && bottom - under <= 0.03;
+    const { parts, cover } = standingParts(entity, plain);
+    const angle = plain ? 0 : (entity.angle ?? 0) * Math.PI / 180;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    // Taller objects hide more of the sky from the ground around them: darker, and further out.
+    const darkness = Math.min(0.62, 0.3 + 0.32 * Math.min(1, h / 1.2));
+    const margin = 0.04 + 0.16 * Math.min(1.2, h);
+    const legs = cover < LEGS_COVER;
+    // Light shade under the box of a model on legs (table top, tank on its feet).
+    if (legs && rests) patches.push({ id: entity.id, patch: { x, y: under + LIFT, z, width: w, depth: d, opacity: 0.2, margin: Math.min(0.12, margin), round: 0, angle } });
+    for (const part of parts) {
+      const px = x + part.x * cos + part.z * sin;
+      const pz = z - part.x * sin + part.z * cos;
+      const below = parts.length === 1 && !part.x && !part.z ? under : support(px, pz, bottom, entity.id);
+      if (!Number.isFinite(below) || bottom - below > 0.03) continue;
+      // A thin leg keeps a narrow penumbra: a wide halo would read as a stain.
+      const spread = legs ? Math.min(margin, 0.03 + 0.6 * Math.min(part.width, part.depth)) : margin;
+      patches.push({ id: entity.id, patch: { x: px, y: below + LIFT, z: pz, width: part.width, depth: part.depth, opacity: legs ? Math.max(darkness, 0.5) : darkness, margin: spread, round: part.round, angle } });
     }
-    patches.push({ x, y: under + LIFT, z, width: w + 2 * margin, depth: d + 2 * margin, opacity: darkness });
   }
   return patches;
 }
 
 /** Moving solids whose soft shadow follows them: pushed blocks, lifts, doors and slides. */
 const MOVERS = new Set(['push-block', 'elevator', 'door', 'slider']);
+/** Carried, printed or articulated: where they are is not where the room data puts them. */
+const DISPLACED = new Set([...MOVERS, 'item', 'photo-clue', 'articulated']);
+
+/**
+ * True for an object that stays where the room puts it for the whole game: its contact shadow can
+ * join the merged patches. Props, and the mechanisms that never leave their place (terminal,
+ * switch, socket, floor lamp…); not what R-01 carries or pushes, nor what an animation moves.
+ */
+export function staysPut(entity: Entity) {
+  return !entity.grippable && !entity.backstage && !DISPLACED.has(entity.mechanism?.type ?? '');
+}
 
 /** A moving object's patch at rest: footprint, darkness and the bottom it rests at. */
 export interface ContactMover {
   readonly id: string;
+  /** Footprint and penumbra, as in a ContactPatch. */
   readonly width: number;
   readonly depth: number;
+  readonly margin: number;
   readonly opacity: number;
   /** Bottom of the object at rest and the top of what it stands on. */
   readonly rest: number;
@@ -82,12 +159,11 @@ export interface ContactMover {
 
 /** Moving objects that stand on something (floating ones have no contact shadow). */
 export function contactMovers(entities: readonly Entity[]): ContactMover[] {
-  const patches = contactPatches(entities, entity => MOVERS.has(entity.mechanism?.type ?? ''));
-  const movers = entities.filter(entity => entity.solid && MOVERS.has(entity.mechanism?.type ?? ''));
-  return movers.flatMap(entity => {
-    const patch = patches.find(item => Math.abs(item.x - entity.position[0]) < 1e-9 && Math.abs(item.z - entity.position[2]) < 1e-9);
-    if (!patch) return [];
-    return [{ id: entity.id, width: patch.width, depth: patch.depth, opacity: patch.opacity, rest: entity.position[1] - entity.size[1] / 2, support: patch.y - LIFT, rests: entity.mechanism?.type === 'push-block' }];
+  const movers = new Map(entities.filter(entity => entity.solid && MOVERS.has(entity.mechanism?.type ?? '')).map(entity => [entity.id, entity]));
+  // The whole box follows the object: a moving leaf or platform is a plain volume.
+  return patchesOf(entities, entity => movers.get(entity.id) === entity, true).map(({ id, patch }) => {
+    const entity = movers.get(id)!;
+    return { id, width: patch.width, depth: patch.depth, margin: patch.margin, opacity: patch.opacity, rest: entity.position[1] - entity.size[1] / 2, support: patch.y - LIFT, rests: entity.mechanism?.type === 'push-block' };
   });
 }
 
@@ -141,25 +217,92 @@ function patchTexture() {
 }
 
 /**
+ * Darkness of a contact shadow, computed per pixel from the footprint it belongs to: full at the
+ * edge of the footprint (a rounded rectangle), fading with the square of the distance over the
+ * penumbra. A length and two clamps per pixel, no texture: the shadow keeps the same width all
+ * around an object, however long or turned it is.
+ */
+const VERTEX = `
+attribute vec2 local;
+attribute vec4 shape;
+attribute float shade;
+varying vec2 vLocal;
+varying vec4 vShape;
+varying float vShade;
+void main() {
+  vLocal = local;
+  vShape = shape;
+  vShade = shade;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+}`;
+const FRAGMENT = `
+uniform float opacity;
+varying vec2 vLocal;
+varying vec4 vShape;
+varying float vShade;
+void main() {
+  // Signed distance to the footprint: half sizes (xy), corner radius (z), penumbra (w).
+  vec2 q = abs( vLocal ) - ( vShape.xy - vShape.z );
+  float d = length( max( q, 0.0 ) ) + min( max( q.x, q.y ), 0.0 ) - vShape.z;
+  float t = clamp( 1.0 - d / vShape.w, 0.0, 1.0 );
+  gl_FragColor = vec4( 0.0, 0.0, 0.0, opacity * vShade * t * t );
+}`;
+
+function patchMaterial() {
+  return new T.ShaderMaterial({
+    vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { opacity: { value: 1 } },
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+}
+
+/** One quad per patch (footprint and penumbra), turned like its object; `origin` is subtracted. */
+export function patchGeometry(patches: readonly ContactPatch[], origin: readonly [number, number, number] = [0, 0, 0]) {
+  const positions: number[] = [];
+  const locals: number[] = [];
+  const shapes: number[] = [];
+  const shades: number[] = [];
+  const indices: number[] = [];
+  patches.forEach(({ x, y, z, width, depth, opacity, margin, round, angle }, index) => {
+    const hw = width / 2;
+    const hd = depth / 2;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+      const lx = sx * (hw + margin);
+      const lz = sz * (hd + margin);
+      positions.push(x - origin[0] + lx * cos + lz * sin, y - origin[1], z - origin[2] - lx * sin + lz * cos);
+      locals.push(lx, lz);
+      shapes.push(hw, hd, Math.min(round, hw, hd), Math.max(1e-4, margin));
+      shades.push(opacity);
+    }
+    const base = index * 4;
+    indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  });
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('local', new T.Float32BufferAttribute(locals, 2));
+  geometry.setAttribute('shape', new T.Float32BufferAttribute(shapes, 4));
+  geometry.setAttribute('shade', new T.Float32BufferAttribute(shades, 1));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
+/**
  * All patches of a room in one mesh and one draw call, plus the robot's own patch that follows
  * it. Never casts or receives shadows, writes no depth, never hides a clue (it only darkens).
  */
 export class ContactShadows {
   readonly group = new T.Group();
-  private readonly material: T.MeshBasicMaterial;
+  private readonly material = patchMaterial();
   private statics: T.Mesh | undefined;
   private readonly robot: T.Mesh;
   /** Soft shadow cast by the robot away from the key light (no shadow map, follows every frame). */
   private readonly cast: T.Mesh;
   /** Patches of moving objects (blocks, lifts, doors), one small mesh each, moved every frame. */
-  private movers: { mover: ContactMover; mesh: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial> }[] = [];
+  private movers: { mover: ContactMover; mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial> }[] = [];
 
   constructor() {
     users++;
-    this.material = new T.MeshBasicMaterial({
-      map: patchTexture(), color: 0x000000, transparent: true, depthWrite: false, vertexColors: true,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    });
     this.robot = new T.Mesh(new T.PlaneGeometry(0.64, 0.68).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({
       map: patchTexture(), color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
@@ -183,25 +326,7 @@ export class ContactShadows {
       this.statics = undefined;
     }
     if (!patches.length) return;
-    const positions: number[] = [];
-    const uvs: number[] = [];
-    const colors: number[] = [];
-    const indices: number[] = [];
-    patches.forEach(({ x, y, z, width, depth, opacity }, index) => {
-      const hw = width / 2;
-      const hd = depth / 2;
-      positions.push(x - hw, y, z - hd, x + hw, y, z - hd, x + hw, y, z + hd, x - hw, y, z + hd);
-      uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
-      for (let k = 0; k < 4; k++) colors.push(1, 1, 1, opacity);
-      const base = index * 4;
-      indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
-    });
-    const geometry = new T.BufferGeometry();
-    geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
-    geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 4));
-    geometry.setIndex(indices);
-    this.statics = new T.Mesh(geometry, this.material);
+    this.statics = new T.Mesh(patchGeometry(patches), this.material);
     this.statics.renderOrder = 1;
     this.statics.frustumCulled = false;
     this.group.add(this.statics);
@@ -231,11 +356,9 @@ export class ContactShadows {
       mesh.removeFromParent();
     }
     this.movers = movers.map(mover => {
-      const mesh = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({
-        map: patchTexture(), color: 0x000000, transparent: true, opacity: mover.opacity, depthWrite: false,
-        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-      }));
-      mesh.scale.set(mover.width, 1, mover.depth);
+      // Same program as the merged patches; its own darkness (it fades as the object rises).
+      const mesh = new T.Mesh(patchGeometry([{ x: 0, y: 0, z: 0, width: mover.width, depth: mover.depth, opacity: 1, margin: mover.margin, round: 0, angle: 0 }]), patchMaterial());
+      mesh.material.uniforms.opacity!.value = mover.opacity;
       mesh.renderOrder = 1;
       mesh.name = `contact:${mover.id}`;
       this.group.add(mesh);
@@ -254,9 +377,9 @@ export class ContactShadows {
       if (!at) continue;
       const opacity = mover.rests ? mover.opacity : moverOpacity(mover.opacity, at[1]! - mover.rest);
       const y = (mover.rests ? at[1]! : mover.support) + LIFT;
-      if (mesh.position.x !== at[0] || mesh.position.y !== y || mesh.position.z !== at[2] || mesh.material.opacity !== opacity) changed = true;
+      if (mesh.position.x !== at[0] || mesh.position.y !== y || mesh.position.z !== at[2] || mesh.material.uniforms.opacity!.value !== opacity) changed = true;
       mesh.position.set(at[0]!, y, at[2]!);
-      mesh.material.opacity = opacity;
+      mesh.material.uniforms.opacity!.value = opacity;
       mesh.visible = opacity > 0.01;
     }
     return changed;
