@@ -1,5 +1,5 @@
 import { mechanismNames } from '../../content/inspector-profile';
-import { inputName, inputPoint, outputPoint, WIRING, type WiringEdge, type WiringGraph, type WiringNode } from '../../content/wiring-graph';
+import { inputName, inputPoint, outputPoint, signalPath, WIRING, type WiringEdge, type WiringGraph, type WiringNode } from '../../content/wiring-graph';
 
 /** What the graph asks of the atelier: it draws and reads gestures, it changes nothing itself. */
 export interface GraphHooks {
@@ -11,7 +11,11 @@ export interface GraphHooks {
   /** Why this wire would be refused (undefined: it may be made). */
   refusal(from: string, to: string, input: string): string | undefined;
   hint(text: string): void;
+  /** The scale of the drawing changed (1: full size); `fit`: it follows the width of the panel. */
+  scaled(scale: number, fit: boolean): void;
 }
+/** Where a block dragged from the palette would go: on a wire, at the output of a node, or loose. */
+export interface DropTarget { readonly edge?: WiringEdge; readonly node?: string }
 /** Values of the level while it plays: shown on the nodes and along the wires. */
 export interface LiveValues {
   text(id: string): string | undefined;
@@ -26,6 +30,12 @@ const COLORS = {
 } as const;
 const PORT = 5;
 const GRAB = 11;
+/** The zoom the author may choose (docs/44, B3); « Ajuster » goes no lower than its own floor. */
+export const ZOOM = { min: 0.4, max: 1.6, step: 1.2 } as const;
+/** How long the pointer rests on a node before what feeds it and what it feeds stand out. */
+const DWELL = 220;
+/** What is neither found nor on the path of the node under the pointer. */
+const DIM = 0.28;
 
 /**
  * The wiring graph on a 2D canvas (docs/41 § 5). Drawn when something changes, never in a loop:
@@ -44,19 +54,52 @@ export class GraphView {
   private fit = false;
   private pending = 0;
   private pull: { from: string; at: [number, number]; target?: { id: string; input: string; refusal?: string } } | undefined;
+  /** The scale chosen by the author; `fit` overrides it. */
+  private zoom = 1;
+  private told = '1|false';
+  /** The node the pointer rests on, with what feeds it and what it feeds (docs/44, B14). */
+  private trace: { id: string; lit: ReadonlySet<string>; up: number; down: number } | undefined;
+  private dwell = 0;
+  private over: string | undefined;
+  /** The nodes a search found (docs/44, B15): the others fade. */
+  private found: ReadonlySet<string> | undefined;
+  /** Where a block dragged from the palette would go. */
+  private drop: DropTarget | undefined;
   private readonly widths = new Map<string, string>();
   /** Milliseconds of the last drawing (diagnostic, read by the measurements). */
   lastDraw = 0;
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly hooks: GraphHooks, signal: AbortSignal) {
     this.context = canvas.getContext('2d')!;
+    canvas.dataset.trace = canvas.dataset.found = '';
     canvas.addEventListener('pointerdown', event => this.down(event), { signal });
     canvas.addEventListener('wheel', event => {
+      // Ctrl + wheel (and a pinch on a touchpad, which arrives the same way) zooms around the pointer.
+      if (event.ctrlKey || event.metaKey) {
+        event.preventDefault();
+        const box = canvas.getBoundingClientRect();
+        this.zoomBy(event.deltaY < 0 ? ZOOM.step : 1 / ZOOM.step, [event.clientX - box.left, event.clientY - box.top]);
+        return;
+      }
       const before = [...this.scroll];
       this.scrollBy(event.shiftKey ? event.deltaY : event.deltaX, event.shiftKey ? 0 : event.deltaY);
       // The page keeps the wheel when the graph has nothing more to show that way.
       if (before[0] !== this.scroll[0] || before[1] !== this.scroll[1]) event.preventDefault();
     }, { signal, passive: false });
+    canvas.addEventListener('keydown', event => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === '+' || event.key === '=') this.zoomBy(ZOOM.step);
+      else if (event.key === '-') this.zoomBy(1 / ZOOM.step);
+      else if (event.key === '0') this.zoomTo(1);
+      else return;
+      event.preventDefault();
+    }, { signal });
+    // The pointer resting on a node: its upstream and its downstream stand out, the rest fades.
+    canvas.addEventListener('pointermove', event => {
+      if (event.buttons || this.pull) return this.rest(undefined);
+      this.rest(this.nodeAt(this.toGraph(event))?.id);
+    }, { signal });
+    canvas.addEventListener('pointerleave', () => this.rest(undefined), { signal });
     // Places of the ports on screen, for tests and tooling (as the 3D editor does for its anchor).
     canvas.addEventListener('diagnostic', () => {
       const ports: Record<string, { out?: number[]; in: Record<string, number[]> }> = {};
@@ -80,10 +123,74 @@ export class GraphView {
     this.canvas.dataset.nodes = String(graph.nodes.length);
     this.canvas.dataset.edges = String(graph.edges.length);
     this.canvas.dataset.groups = String(graph.groups.length);
+    // The wiring changed under the pointer: the path shown may no longer be true.
+    this.over = undefined;
+    this.setTrace(undefined);
     this.invalidate();
   }
   setLive(live: LiveValues | undefined) { this.live = live; this.invalidate(); }
-  setFit(fit: boolean) { this.fit = fit; this.invalidate(); }
+  setFit(fit: boolean) {
+    if (this.fit === fit) return;
+    this.fit = fit;
+    this.invalidate();
+  }
+  /** The scale shown (1: full size). */
+  get shown() { return this.scale; }
+  /** Zooms by a factor around a point of the canvas (its middle by default); leaves « Ajuster ». */
+  zoomBy(factor: number, around?: readonly [number, number]) { this.zoomTo(this.scale * factor, around); }
+  zoomTo(scale: number, around?: readonly [number, number]) {
+    const [width, height] = this.size();
+    const [sx, sy] = around ?? [width / 2, height / 2];
+    const at = [(sx + this.scroll[0]) / this.scale, (sy + this.scroll[1]) / this.scale] as const;
+    let next = Math.max(ZOOM.min, Math.min(ZOOM.max, scale));
+    // Full size is a stop: a wheel that passes near it lands on it.
+    if (Math.abs(next - 1) < 0.06) next = 1;
+    this.fit = false;
+    this.zoom = next;
+    this.scale = next;
+    this.scroll = [at[0] * next - sx, at[1] * next - sy];
+    this.clamp();
+    this.invalidate();
+  }
+  /** The nodes a search found (undefined: no search); `current` is brought into view. */
+  setFound(ids: readonly string[] | undefined, current?: string) {
+    this.found = ids ? new Set(ids) : undefined;
+    this.canvas.dataset.found = ids ? String(ids.length) : '';
+    const node = current ? this.byId.get(current) : undefined;
+    if (node) this.reveal(node);
+    this.invalidate();
+  }
+  /** What is under a point of the window, for a block dragged from the palette (undefined: not on the graph). */
+  targetAt(clientX: number, clientY: number): DropTarget | undefined {
+    const box = this.canvas.getBoundingClientRect();
+    if (clientX < box.left || clientX > box.right || clientY < box.top || clientY > box.bottom || !box.width) return undefined;
+    const point: [number, number] = [(clientX - box.left + this.scroll[0]) / this.scale, (clientY - box.top + this.scroll[1]) / this.scale];
+    const node = this.nodeAt(point);
+    if (node) return node.output ? { node: node.id } : {};
+    const edge = this.edgeAt(point);
+    return edge ? { edge } : {};
+  }
+  /** Shows where the dragged block would go. */
+  setDrop(target: DropTarget | undefined) {
+    if (this.drop?.node === target?.node && this.drop?.edge === target?.edge && !this.drop === !target) return;
+    this.drop = target;
+    this.invalidate();
+  }
+  private rest(id: string | undefined) {
+    if (id === this.over) return;
+    this.over = id;
+    clearTimeout(this.dwell);
+    if (!id) return this.setTrace(undefined);
+    this.dwell = window.setTimeout(() => { if (this.over === id) this.setTrace(id); }, DWELL);
+  }
+  private setTrace(id: string | undefined) {
+    if (this.trace?.id === id) return;
+    const path = id ? signalPath(this.graph, id) : undefined;
+    // A node wired to nothing has no path to show: nothing fades.
+    this.trace = id && path && path.up.size + path.down.size ? { id, lit: new Set([id, ...path.up, ...path.down]), up: path.up.size, down: path.down.size } : undefined;
+    this.canvas.dataset.trace = this.trace ? `${this.trace.id}:${this.trace.up}:${this.trace.down}` : '';
+    this.invalidate();
+  }
   select(id: string | undefined, reveal = false) {
     if (this.chosen === id && !reveal) return;
     this.chosen = id;
@@ -100,7 +207,7 @@ export class GraphView {
     if (this.pending) return;
     this.pending = requestAnimationFrame(() => { this.pending = 0; this.draw(); });
   }
-  dispose() { if (this.pending) cancelAnimationFrame(this.pending); }
+  dispose() { if (this.pending) cancelAnimationFrame(this.pending); clearTimeout(this.dwell); }
 
   private size(): [number, number] { return [this.canvas.clientWidth, this.canvas.clientHeight]; }
   private toScreen([x, y]: readonly number[]) { return [Math.round(x! * this.scale - this.scroll[0]), Math.round(y! * this.scale - this.scroll[1])]; }
@@ -110,7 +217,7 @@ export class GraphView {
   }
   private clamp() {
     const [width, height] = this.size();
-    this.scale = this.fit && this.graph.width > 0 ? Math.max(0.5, Math.min(1, width / this.graph.width)) : 1;
+    this.scale = this.fit && this.graph.width > 0 ? Math.max(0.5, Math.min(1, width / this.graph.width)) : this.zoom;
     this.scroll = [
       Math.max(0, Math.min(this.graph.width * this.scale - width, this.scroll[0])),
       Math.max(0, Math.min(this.graph.height * this.scale - height, this.scroll[1])),
@@ -177,6 +284,7 @@ export class GraphView {
 
   private down(event: PointerEvent) {
     if (event.button !== 0) return;
+    this.rest(undefined);
     this.canvas.focus();
     this.canvas.setPointerCapture(event.pointerId);
     const start = this.toGraph(event);
@@ -256,6 +364,12 @@ export class GraphView {
       canvas.height = Math.round(height * ratio);
     }
     this.clamp();
+    // The scale may follow the width of the panel: the atelier is told when it changes, not at each drawing.
+    const scaling = `${this.scale}|${this.fit}`;
+    if (scaling !== this.told) {
+      this.told = scaling;
+      this.hooks.scaled(this.scale, this.fit);
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = COLORS.back;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -275,13 +389,19 @@ export class GraphView {
       ctx.fillRect(WIRING.margin, group.y + WIRING.band - 6, Math.max(width / this.scale, graph.width) - WIRING.margin * 2, 1);
     }
 
+    // What stands out: the nodes a search found, else the path of the node the pointer rests on.
+    const lit = this.found ?? this.trace?.lit;
+    const drop = this.drop;
     for (const edge of graph.edges) {
       const c = this.curve(edge);
       if (!c) continue;
-      const chosen = this.chosenWire?.to === edge.to && this.chosenWire.input === edge.input;
+      const aimed = drop?.edge?.to === edge.to && drop.edge.input === edge.input;
+      const chosen = aimed || (this.chosenWire?.to === edge.to && this.chosenWire.input === edge.input);
       const on = live?.active(edge.from) === true;
+      const along = lit !== undefined && lit.has(edge.from) && lit.has(edge.to);
+      ctx.globalAlpha = lit && !along && !chosen ? DIM : 1;
       ctx.strokeStyle = chosen ? COLORS.chosen : live ? (on ? COLORS.live : COLORS.idle) : COLORS[edge.type];
-      ctx.lineWidth = chosen ? 3 : on ? 2.5 : 1.6;
+      ctx.lineWidth = aimed ? 4 : chosen ? 3 : on || (along && this.trace) ? 2.5 : 1.6;
       ctx.setLineDash(edge.back ? [6, 4] : []);
       ctx.beginPath();
       ctx.moveTo(c[0], c[1]);
@@ -289,15 +409,20 @@ export class GraphView {
       ctx.stroke();
     }
     ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
 
     const pull = this.pull;
     for (const node of graph.nodes) {
       if (node.y > bottom || node.y + node.h < top) continue;
       const chosen = node.id === this.chosen;
+      const landing = drop?.node === node.id;
+      const marked = this.found?.has(node.id) === true;
+      const base = lit && !lit.has(node.id) && !chosen && !landing ? DIM : 1;
+      ctx.globalAlpha = base;
       ctx.fillStyle = COLORS.node;
-      ctx.strokeStyle = chosen ? COLORS.chosen : COLORS.line;
-      ctx.lineWidth = chosen ? 2 : 1;
-      ctx.setLineDash(node.backstage ? [4, 3] : []);
+      ctx.strokeStyle = chosen || landing ? COLORS.chosen : marked ? COLORS.live : COLORS.line;
+      ctx.lineWidth = chosen || landing || marked ? 2 : 1;
+      ctx.setLineDash(landing ? [5, 3] : node.backstage ? [4, 3] : []);
       ctx.beginPath();
       this.box(node.x, node.y, node.w, node.h, 5);
       ctx.fill();
@@ -330,7 +455,7 @@ export class GraphView {
         const aimed = pull?.target?.id === node.id && pull.target.input === input.name;
         // While a wire is pulled, the inputs that would refuse it fade.
         const open = !pull || (pull.from !== node.id && !this.hooks.refusal(pull.from, node.id, input.name));
-        ctx.globalAlpha = open ? 1 : 0.3;
+        ctx.globalAlpha = open ? base : 0.3;
         ctx.fillStyle = COLORS.muted;
         // One input: the row says what the block does (« pendant 4 s »), its type when it has no setting.
         const alone = index === 0 && node.inputs.length === 1 && input.name === 'in';
@@ -352,14 +477,14 @@ export class GraphView {
         ctx.arc(x, y, aimed ? PORT + 2 : PORT, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = base;
       });
       if (node.folded) {
         // Secondary commands nothing drives: one muted row, no port.
         ctx.fillStyle = COLORS.muted;
-        ctx.globalAlpha = 0.7;
+        ctx.globalAlpha = 0.7 * base;
         ctx.fillText(this.cut(`+ ${node.folded} autre${node.folded > 1 ? 's' : ''} commande${node.folded > 1 ? 's' : ''}`, node.w - 20), node.x + 10, inputPoint(node, node.inputs.length)[1]);
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = base;
       }
       if (node.output) {
         const [x, y] = outputPoint(node);
@@ -371,6 +496,7 @@ export class GraphView {
         ctx.fill();
         ctx.stroke();
       }
+      ctx.globalAlpha = 1;
     }
 
     if (pull) {
@@ -392,5 +518,6 @@ export class GraphView {
     else delete canvas.dataset.active;
     this.lastDraw = performance.now() - started;
     canvas.dataset.drawMs = this.lastDraw.toFixed(2);
+    canvas.dataset.scale = this.scale.toFixed(2);
   }
 }

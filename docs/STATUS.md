@@ -1,5 +1,33 @@
 # État du prototype AGI-R
 
+## Studio : zoom du graphe, amont et aval au survol, recherche d'un nœud, bloc glissé de la palette (lot AT-16) (2026-12-04)
+
+Base `421abfe`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d03300`).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles inchangé (v28) : rien de ce lot n'est écrit dans la salle, le moteur de jeu n'est pas modifié. Aucun auteur humain ne l'a essayé ; rien n'est qualifié sur matériel. La sélection multiple et la copie (B13 de docs/44) ne sont pas faites. A8 et l'étude de la pile d'actions (A13) ne sont pas commencés. Pas fusionné dans `main`.**
+
+- **Demande du concepteur.** La même que pour AT-12 : « ok continuer les améliorations et capacités node / scratch », lue comme AT-12 puis AT-16. Ce lot est le second. A8 et A13 n'ont pas été demandés : **non lancés**.
+- **Zoom (B3).** Ctrl + molette autour du pointeur, boutons « − », pourcentage, « + » dans la ligne d'état, touches + − 0 quand le graphe a le focus. De 40 à 160 %, par pas de × 1,2, accroché à 100 %. Un zoom à la main quitte « Ajuster » et repart de l'échelle ajustée (95 % → 114 %, pas 120 %). L'échelle est mémorisée avec les autres préférences de l'atelier (`localStorage`), pas dans la salle.
+- **Suivre un signal (B4).** Le pointeur posé 220 ms sur un nœud garde en clair ce nœud, tout son amont et tout son aval, et estompe le reste (`signalPath`, `src/content/wiring-graph.ts`). Passer d'un nœud à un autre garde l'ancien tracé jusqu'à la fin du délai : accepté, cela évite le clignotement en traversant le graphe.
+- **Chercher un nœud (B14).** Champ « Chercher… » dans la ligne d'état, Ctrl + F quand l'atelier est ouvert. Sans accents ni majuscules, tous les mots doivent se trouver dans le nom, le réglage ou le type (`findNodes`). Les nœuds trouvés sont cerclés, les autres estompés ; Entrée choisit le premier, les suivantes avancent, Maj + Entrée recule, Échap efface et rend le focus au graphe. Le compte « 2/5 — « Porte nord » » est annoncé (`role="status"`).
+- **Glisser un bloc (B15).** Un bloc de la palette se glisse sur un fil (il s'y insère), sur un nœud qui a une sortie (il s'y branche) ou sur le fond (il attend dans « Non reliés ») ; la ligne d'état dit avant le lâcher ce qui va se passer, avec les mêmes règles que le clic (`placement`). Lâché hors du graphe ou Échap : rien n'est changé. Souris ou stylet seulement ; le clic sur le bloc reste le geste de base.
+- **Décision de conception, corrigée avant validation.** Les outils étaient d'abord posés en surimpression dans un coin du graphe : à 1024 px, graphe défilé, ils couvraient le titre d'un nœud de la troisième colonne. Ils sont dans la ligne d'état ; en panneau étroit le compte se réduit à « x/150 objets, y/150 fils ». Hauteurs de la barre et du graphe inchangées (71 / 197 à 1024 × 600, 71 / 371 à 1440 × 900).
+- **Défaut trouvé par le parcours navigateur, corrigé.** Échap n'annulait pas un bloc en cours de glisser : le focus étant retombé sur la page, l'éditeur consommait la touche pour désélectionner. L'atelier la traite d'abord (`hooks.key` et un écouteur en capture le temps du glisser).
+- **Tests (commandes et résultats exacts).** `npm run typecheck` : sans erreur. `npm run lint` : sans erreur. `npm test` : **135 fichiers, 1 866 tests passés, 2 ignorés** (deux de plus dans `tests/wiring-graph.test.ts` : amont et aval, recherche). `npm run build` : réussi. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium AGI_R_AUTO_SHOTS=docs/assets/automatiser npx playwright test --trace off --workers 3` : **175 passés (9,5 min)**, dont le neuvième parcours de `tests/e2e/automation-editor.spec.ts` (zoom à la molette, aux boutons et au clavier, échelle mémorisée, tracé au survol, recherche et son parcours au clavier, bloc glissé sur un fil, sur un nœud, hors du graphe, annulé par Échap).
+- **Mesures (cette machine, Chromium en rendu logiciel, 1440 × 900, scripts jetables non conservés, une série).** Temps de dessin du graphe, en millisecondes.
+
+  | Scène | Nœuds / fils | À 40 % | Pendant le zoom (15 relevés) | Amont / aval affiché | Pendant la recherche |
+  |---|---|---|---|---|---|
+  | `?scene=automates` | 23 / 16 | 1,1 | médiane 1,1 ; max 1,8 | médiane 0,5 ; max 1,2 (9 nœuds) | médiane 0,4 ; max 0,5 |
+  | `?scene=showcase` | 47 / 14 | 1,1 | médiane 1,0 ; max 1,1 | médiane 0,5 ; max 0,6 (4 nœuds) | médiane 0,4 ; max 0,4 |
+
+  Largeurs dans la ligne d'état, message / outils / compte : 1024 × 600 : 365 / 166 / 143 px (339 / 191 pendant une recherche) ; 1280 × 720 : 596 / 191 / 143 ; 1440 × 900 : 613 / 191 / 287. Aucun débordement horizontal. Le dessin reste à la demande : un dessin par changement, aucune boucle ajoutée, aucun rendu 3D supplémentaire.
+- **Taille.** Module `automation-editor` : **92,90 ko (32,41 gzip)**, contre 85,32 (29,89) ; CSS 10,52 ko (2,59), contre 9,46 (2,36). Chargé seulement à l'ouverture de l'atelier.
+- **Scène reproductible.** Pas de nouvelle scène : les gestes se voient sur `?scene=automates` (23 nœuds), jouée par le parcours navigateur ; captures [14](assets/automatiser/14-amont-aval.jpg), [15](assets/automatiser/15-chercher.jpg), [16](assets/automatiser/16-glisser.jpg). Les captures 01 à 13 sont régénérées (la ligne d'état a changé).
+- **Documentation.** [Guide](42-guide-automatiser.md) (« Ou glissez le bloc », « Se repérer dans un grand graphe », limites), [docs/44 § 15](44-critique-automatiser.md) (B3, B4, B14, B15 faits ; B13 non fait ; ce qui reste), [docs/41](41-etude-ateliers-du-studio.md), [docs/20](20-agir-studio.md). Pas d'ADR : aucun format, aucune interface du moteur ne change.
+- **Limites.** Pas de sélection multiple ni de copie (B13). « Ajuster » règle la largeur, pas la hauteur. Le survol et le glisser demandent une souris ou un stylet : au doigt, il reste le clic et les boutons. La recherche porte sur le graphe affiché : l'énigme choisie, ou toute la salle si c'est elle qui est affichée. Les temps de dessin sont ceux d'un rendu logiciel sur une machine, une série : pas une qualification sur ancien PC.
+- **Prochaines tâches** : A8 (modifier une règle depuis sa phrase) ; décider de l'étude A13 ; B13 ; un essai par un auteur sur une vraie énigme.
+
 ## Studio : portes de deux à quatre entrées, « au moins N », comparer deux nombres (lot AT-12, schéma v28) (2026-12-04)
 
 Base `0696910`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d03300`).

@@ -914,3 +914,170 @@ test('atelier « Automatiser » : portes à plus de deux entrées, « au moins 2
   await press('high-switch');
   await expect.poll(async () => (await values())['enough-lamp']).toBe('inactif');
 });
+
+test('atelier « Automatiser » : zoom du graphe, amont et aval au survol, recherche d’un nœud, bloc glissé de la palette', async ({ page }, testInfo) => {
+  await openAtelier(page, 'automates');
+  const { graph, ports } = graphOf(page);
+  const status = page.locator('[data-auto-message]');
+  const undo = page.locator('[data-edit-undo]');
+  const menu = page.locator('[data-auto-menu]');
+  const zoom = page.locator('[data-auto-zoom="reset"]');
+  const fit = page.locator('[data-auto-fit]');
+  const box = (await graph.boundingBox())!;
+  const at = ([x, y]: readonly number[]) => [box.x + x!, box.y + y!] as const;
+  /** Where a node stands on screen: the middle of its title. */
+  const head = async (id: string) => { const node = (await ports())[id]!; return at([node.out![0] - 60, node.out![1]]); };
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+
+  // 1. Zoom: Ctrl + wheel around the pointer, the buttons of the status line, the keys of the graph.
+  await expect(zoom).toHaveText('100 %');
+  const wide = (await ports())['pulse-door']!.in.in![0] - (await ports())['pulse-plate']!.out![0];
+  await page.mouse.move(box.x + 300, box.y + 120);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, 100);
+  await page.keyboard.up('Control');
+  await expect(graph).toHaveAttribute('data-scale', '0.83');
+  await expect(zoom).toHaveText('83 %');
+  // The drawing shrank: the same two ports stand closer.
+  const narrow = (await ports())['pulse-door']!.in.in![0] - (await ports())['pulse-plate']!.out![0];
+  expect(narrow).toBeLessThan(wide * 0.9);
+  await page.locator('[data-auto-zoom="out"]').click();
+  await expect(zoom).toHaveText('69 %');
+  await zoom.click();
+  await expect(graph).toHaveAttribute('data-scale', '1.00');
+  // « Ajuster » follows the width; a zoom chosen by hand leaves it.
+  await fit.click();
+  await expect(fit).toHaveAttribute('aria-pressed', 'true');
+  // Seven columns do not fit this panel at full size: the drawing is scaled down to its width.
+  await expect(graph).not.toHaveAttribute('data-scale', '1.00');
+  const fitted = Number((await graph.getAttribute('data-scale'))!);
+  expect(fitted).toBeLessThan(1);
+  await expect(zoom).toHaveText(`${Math.round(fitted * 100)} %`);
+  // The zoom goes on from the scale shown, whatever chose it.
+  await page.locator('[data-auto-zoom="in"]').click();
+  await expect(fit).toHaveAttribute('aria-pressed', 'false');
+  await expect(graph).toHaveAttribute('data-scale', Math.min(1.6, fitted * 1.2).toFixed(2));
+  await graph.focus();
+  await page.keyboard.press('0');
+  await expect(zoom).toHaveText('100 %');
+  await page.keyboard.press('+');
+  await expect(zoom).toHaveText('120 %');
+  await page.keyboard.press('-');
+  await expect(zoom).toHaveText('100 %');
+  // The choice is kept for the next visit.
+  await page.locator('[data-auto-zoom="out"]').click();
+  await expect(zoom).toHaveText('83 %');
+  await expect.poll(() => page.evaluate(() => { const kept = JSON.parse(localStorage.getItem('agi-r.automation-editor.v1')!) as { zoom: number; fit: boolean }; return `${kept.zoom.toFixed(2)} ${kept.fit}`; })).toBe('0.83 false');
+  await zoom.click();
+  await page.mouse.move(box.x + 300, box.y + 120);
+  await page.mouse.wheel(0, -2000);
+
+  // 2. The pointer rests on a node: what feeds it and what it feeds stand out, the rest fades.
+  await expect(graph).toHaveAttribute('data-trace', '');
+  let [x, y] = await head('pulse');
+  await page.mouse.move(x, y);
+  await page.mouse.move(x + 2, y);
+  await expect(graph).toHaveAttribute('data-trace', 'pulse:1:1');
+  await shot(page, testInfo, '14-amont-aval');
+  // A node wired to nothing has no path; leaving the graph clears it.
+  await page.mouse.move(box.x + 4, box.y + 4);
+  await expect(graph).toHaveAttribute('data-trace', '');
+
+  // 3. Search: Ctrl+F goes to the field; the nodes found stand out, Entrée walks through them.
+  const find = page.locator('[data-auto-find]');
+  const found = page.locator('[data-auto-found]');
+  await graph.focus();
+  await page.keyboard.press('Control+f');
+  await expect(find).toBeFocused();
+  await page.keyboard.type('VOYANT');
+  await expect(found).toHaveText('1/6');
+  await expect(graph).toHaveAttribute('data-found', '6');
+  await shot(page, testInfo, '15-chercher');
+  await page.keyboard.press('Enter');
+  await expect(graph).toHaveAttribute('data-chosen', 'flip-lamp');
+  await expect(status).toHaveText('1/6 — « Voyant à bascule ».');
+  await page.keyboard.press('Enter');
+  await expect(graph).toHaveAttribute('data-chosen', 'three-lamp');
+  await expect(found).toHaveText('2/6');
+  await page.keyboard.press('Shift+Enter');
+  await expect(graph).toHaveAttribute('data-chosen', 'flip-lamp');
+  // By the setting written on the node, and by the name of the type.
+  await find.fill('≥ 6');
+  await expect(found).toHaveText('1/1');
+  await page.keyboard.press('Enter');
+  await expect(graph).toHaveAttribute('data-chosen', 'six');
+  await find.fill('comparateur');
+  await expect(found).toHaveText('1/2');
+  await find.fill('introuvable');
+  await expect(found).toHaveText('aucun');
+  await expect(graph).toHaveAttribute('data-found', '0');
+  await find.press('Escape');
+  await expect(find).toHaveValue('');
+  await expect(graph).toHaveAttribute('data-found', '');
+  await expect(graph).toBeFocused();
+  // The view « Règles » has no drawing to search or to zoom.
+  await page.locator('[data-auto-read]').click();
+  await expect(page.locator('[data-auto-tools]')).toBeHidden();
+  await page.locator('[data-auto-read]').click();
+  await expect(page.locator('[data-auto-tools]')).toBeVisible();
+
+  // 4. A block dragged from the palette: on a wire it is inserted, on a node it takes its output.
+  await graph.click({ position: { x: 5, y: 5 } });
+  await page.mouse.wheel(0, -2000);
+  const drag = async (family: string, block: string, to: readonly number[], drop = true) => {
+    await page.locator(`[data-auto-family="${family}"]`).click();
+    const item = (await menu.locator(`[data-auto-block="${block}"]`).boundingBox())!;
+    await page.mouse.move(item.x + item.width / 2, item.y + item.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(item.x + item.width / 2 + 10, item.y + item.height / 2 + 12, { steps: 3 });
+    await expect(page.locator('[data-auto-ghost]')).toHaveCount(1);
+    await expect(menu).toBeHidden();
+    await page.mouse.move(to[0]!, to[1]!, { steps: 6 });
+    if (drop) await page.mouse.up();
+  };
+  let places = await ports();
+  const from = places['flip-plate']!.out!;
+  const into = places.flip!.in.toggle!;
+  await drag('time', 'pulse', at([(from[0] + into[0]) / 2, (from[1] + into[1]) / 2]), false);
+  await expect(status).toHaveText(/^Relâchez : « Pendant N s » s’insère sur le fil « .+ »\.$/);
+  await shot(page, testInfo, '16-glisser');
+  await page.mouse.up();
+  await expect(page.locator('[data-auto-ghost]')).toHaveCount(0);
+  await expect(graph).toHaveAttribute('data-nodes', '24');
+  await expect(graph).toHaveAttribute('data-edges', '17');
+  let room = await exportRoom(page);
+  const pulse = room.entities.find(entity => entity.label === 'Impulsion')!.id;
+  expect(room.links).toEqual(expect.arrayContaining([{ from: 'flip-plate', to: pulse, input: 'in' }, { from: pulse, to: 'flip', input: 'toggle' }]));
+  expect(room.links.some(link => link.from === 'flip-plate' && link.to === 'flip')).toBe(false);
+  await undo.click();
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+  await expect(graph).toHaveAttribute('data-edges', '16');
+  // On a node that emits: the block is fed by its output.
+  [x, y] = await head('pulse');
+  await drag('conditions', 'not', [x, y], false);
+  await expect(status).toHaveText('Relâchez : « Inverser (NON) » se branche à la sortie de « Ouverte 4 s ».');
+  await page.mouse.up();
+  await expect(graph).toHaveAttribute('data-edges', '17');
+  room = await exportRoom(page);
+  const not = room.entities.find(entity => entity.label === 'Inverser (NON)')!.id;
+  expect(room.links).toEqual(expect.arrayContaining([{ from: 'pulse', to: not, input: 'in' }]));
+  await undo.click();
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+  // A comparator reads a number: on a yes/no wire it does not fit, and says so before the drop.
+  places = await ports();
+  await drag('numbers', 'compare', at([(places['flip-plate']!.out![0] + places.flip!.in.toggle![0]) / 2, (places['flip-plate']!.out![1] + places.flip!.in.toggle![1]) / 2]), false);
+  await expect(status).toHaveText('« Comparer » ne convient pas ici : relâché, il attendra dans « Non reliés ».');
+  // Échap gives up; so does a release outside the graph.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-auto-ghost]')).toHaveCount(0);
+  await page.mouse.up();
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+  const stage = (await page.locator('.stage').boundingBox())!;
+  await drag('conditions', 'not', [stage.x + 60, stage.y + 60]);
+  await expect(status).toHaveText('« Inverser (NON) » relâché hors du graphe : rien n’est changé.');
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+  // A press without a move is still a click: the block goes by what is selected.
+  await page.locator('[data-auto-family="conditions"]').click();
+  await menu.locator('[data-auto-block="not"]').click();
+  await expect(graph).toHaveAttribute('data-nodes', '24');
+});

@@ -168,6 +168,16 @@ Un clic sur une famille ouvre ses blocs, chacun avec une ligne qui dit ce qu'il 
 | **Un nœud qui émet** | est **branché à sa sortie** | le fil de sa sortie |
 | Rien, ou un nœud qui n'émet pas | attend dans « Non reliés » | ses entrées et sa sortie |
 
+**Ou glissez le bloc.** Appuyez sur un bloc du menu, tirez-le vers le graphe (son nom suit le pointeur, le menu se ferme) et relâchez :
+
+- **sur un fil** : le bloc s'y insère ;
+- **sur un nœud qui émet** : il se branche à sa sortie ;
+- **ailleurs dans le graphe** : il attend dans « Non reliés ».
+
+Le fil ou le nœud visé s'allume, et la barre d'état dit ce qui va se passer **avant** que vous ne relâchiez (« Relâchez : « Pendant N s » s'insère sur le fil… », ou « … ne convient pas ici : relâché, il attendra dans « Non reliés » »). **Échap**, ou relâcher hors du graphe, abandonne sans rien changer. Un simple clic garde son sens : le bloc se place d'après la sélection. Le glisser se fait à la souris ou au stylet, pas au doigt.
+
+![Un bloc glissé de la palette vers un fil](assets/automatiser/16-glisser.jpg)
+
 Un bloc ne s'insère que s'il convient au fil : un comparateur lit un nombre, il ne s'insère pas sur un fil oui/non. Le menu l'indique (« s'insère sur le fil », « se branche à la sortie », ou rien). Tout se fait en **une** étape : **Ctrl+Z** retire le bloc et rend le fil.
 
 Le bloc naît **en coulisses** (calculé, jamais dessiné en jeu), sélectionné, ses réglages à droite. Pour qu'il soit visible du joueur, décochez « En coulisses » dans l'inspecteur ([guide des animations § 7](40-guide-animations.md#blocs-logiques--en-scène-ou-en-coulisses)).
@@ -277,19 +287,39 @@ Rien de tout cela n'est écrit dans la salle ; revenir à l'éditeur, ou quitter
 
 ## Régler la place
 
-La poignée au-dessus du graphe change sa hauteur (mémorisée). Le bouton **Ajuster** fait tenir toute la largeur du graphe dans le panneau ; le chevron replie le panneau. La molette fait défiler ; glisser le fond déplace la vue.
+La poignée au-dessus du graphe change sa hauteur (mémorisée). Le bouton **Ajuster** fait tenir toute la largeur du graphe dans le panneau ; le chevron replie le panneau. La molette fait défiler ; glisser le fond déplace la vue. Le zoom, la recherche et le chemin d'un signal sont décrits [plus bas](#se-repérer-dans-un-grand-graphe).
 
 **Graphe en grand** (le bouton à côté d'« Ajuster ») réduit la vue 3D à une vignette et donne la hauteur au graphe, en édition comme pendant le test ; le choix est mémorisé. Sur un écran de 1024 × 600, c'est ce qui rend lisible une énigme de plus de deux rangées, et ce qui garde le graphe utilisable quand la phrase prend plusieurs lignes.
 
 ![Le graphe en grand](assets/automatiser/11-grand.jpg)
 
-**Le budget de la salle** est écrit à droite de la barre d'état : « 12 nœuds · 9 fils · salle 31/150 objets, 9/150 fils ». Une salle contient au plus 150 objets et 150 fils, **blocs en coulisses compris** : chaque morceau d'une phrase (« depuis », « pendant », une condition de plus) en coûte un. Le compte change de couleur (rouge clair) à partir de 90 %.
+## Se repérer dans un grand graphe
+
+**Zoomer.** Trois façons, de 40 % à 160 % :
+
+- **Ctrl + molette** sur le graphe (ou pincer sur un pavé tactile) : le zoom se fait autour du pointeur ;
+- les boutons **−** et **+** de la ligne d'état, sous le graphe ; entre les deux, le pourcentage — **cliquez-le pour revenir à 100 %** ;
+- les touches **+**, **−** et **0** quand le graphe a le clavier (cliquez-le d'abord).
+
+Le zoom est mémorisé. **Ajuster** suit la largeur du panneau ; zoomer à la main en sort, à partir de l'échelle affichée.
+
+**Suivre un signal.** Laissez le pointeur un instant sur un nœud : **ce qui l'alimente et ce qu'il alimente ressortent**, fils compris ; le reste du graphe s'estompe. Écartez le pointeur, tout revient. Un nœud relié à rien n'estompe rien.
+
+![L'amont et l'aval d'un nœud](assets/automatiser/14-amont-aval.jpg)
+
+**Chercher un nœud.** Le champ **Chercher…** de la ligne d'état, ou **Ctrl+F** depuis le graphe. Tapez un morceau du **nom** (« voyant »), du **réglage** écrit sur le nœud (« ≥ 6 », « pendant ») ou du **type** (« comparateur », « minuterie ») — sans vous soucier des accents ni des majuscules ; plusieurs mots doivent tous s'y trouver. Les nœuds trouvés ressortent, le premier est amené en vue, et le compte s'affiche (« 1/6 »). **Entrée** sélectionne le nœud montré, puis passe au suivant ; **Maj+Entrée** revient au précédent ; **Échap** efface la recherche. La recherche porte sur ce que le menu **Énigme** affiche. Pendant le test, Entrée montre le nœud sans le forcer.
+
+![La recherche d'un nœud](assets/automatiser/15-chercher.jpg)
+
+**Le budget de la salle** est écrit à droite de la barre d'état : « 12 nœuds · 9 fils · salle 31/150 objets, 9/150 fils » (dans un panneau étroit, seule la fin reste : « 31/150 objets, 9/150 fils »). Une salle contient au plus 150 objets et 150 fils, **blocs en coulisses compris** : chaque morceau d'une phrase (« depuis », « pendant », une condition de plus) en coûte un. Le compte change de couleur (rouge clair) à partir de 90 %.
 
 ## Ce que l'atelier ne fait pas (encore)
 
 - Déplacer un nœud à la main : la disposition est calculée.
 - Montrer ce que vous n'avez pas câblé vous-même : un laser qui atteint un capteur, une zone qui ouvre une porte automatique posée par le plan apparaissent seulement s'ils passent par une liaison.
-- Zoomer : « Ajuster » et « Graphe en grand » sont les seuls changements d'échelle.
+- Ajuster le graphe en hauteur : « Ajuster » suit la largeur. Pour une vue d'ensemble, dézoomez.
+- Sélectionner plusieurs nœuds, copier ou dupliquer un montage avec ses fils.
+- Suivre un signal ou glisser un bloc au doigt : le survol et le glisser demandent une souris ou un stylet. Le clic sur un bloc de la palette, lui, marche partout.
 - Créer ou modifier une animation : cela reste dans « Animer ». Ici on dit seulement **quand** elle part et ce qui se passe **quand elle finit**. Un enchaînement « faire A, attendre 2 s, faire B » s'écrit dans « Animer » (une séquence), pas dans la phrase.
 - Choisir le mode d'un contrôleur depuis la phrase : elle crée un contrôleur « déclenché par des impulsions ». « Suit le signal » (porte, barrière) se règle dans l'inspecteur, à droite, ou dans l'onglet « Logique » d'« Animer ».
 - **Modifier une règle depuis sa phrase** : la vue « Règles » se lit, elle ne s'édite pas. Le Studio ne retient pas qu'une phrase a posé tel bloc ; il relit le câblage tel qu'il est.
@@ -301,6 +331,5 @@ La poignée au-dessus du graphe change sa hauteur (mémorisée). Le bouton **Aju
 - Remettre à zéro un « N fois » depuis la phrase : le bloc « Ordre » qu'elle pose a une entrée « remettre à zéro », mais c'est à vous d'y tirer un fil. Pour un total qui se lit comme un nombre, ou qui redescend, posez un bloc « Compter ».
 - Réutiliser un bloc de temps, un compte ou une mémoire : chaque règle pose les siens. Sont partagés : l'inverseur d'une source, le comparateur qui pose la même question au même nombre, le contrôleur et le lecteur d'état d'une animation.
 - Régler le rapport allumé/éteint de « toutes les N s » : c'est moitié-moitié.
-- Tirer un bloc de la palette vers le graphe : il se place d'après la sélection.
 - Garder le graphe haut avec une longue phrase sur un petit écran : chaque ligne de la phrase prend sur le graphe (à 1024 × 600, une phrase à quatre conditions, deux actions et un « sinon » ne laisse au graphe qu'environ 70 px de haut ; passez en « Graphe en grand »).
 - Rejouer un test : les commandes du jeu (forcer, lancer, pause) ne sont ni enregistrées ni rejouées.

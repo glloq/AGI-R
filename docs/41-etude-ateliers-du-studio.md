@@ -197,7 +197,7 @@ Non fait dans ce lot : les déclencheurs « au début du niveau » et « quand l
 | AT-13 | « Automatiser », clarté : réglage écrit sur le nœud, graphe en grand, mêmes noms dans la palette et sur les blocs, retirer un bloc en recousant le fil, verbes propres, unité et plage d'une valeur, liste des étapes d'objectifs, budget de la salle affiché ([docs/44 § 9](44-critique-automatiser.md)) | AT-11 | Petite | **Fait** (STATUS) ; les entrées libres des portes, du comparateur et du bloc « Ordre » sont repliées depuis AT-12 |
 | AT-14 | « Automatiser », la phrase : seuil (« vaut », « au moins »…), « N fois », « et le garder », « en l'inversant », jusqu'à quatre conditions, plusieurs actions, « sinon » ([ADR 0067](adr/0067-la-phrase-ecrit-des-blocs.md)) | AT-13 | Moyenne | **Fait** (STATUS) |
 | AT-15 | « Automatiser », relire et comprendre : vue « Règles » en phrases, points « À vérifier », « Pourquoi ce nœud ? » pendant le test | AT-14 | Moyenne | **Fait** (STATUS) |
-| AT-16 | « Automatiser », gestes du graphe : zoom, glisser un bloc de la palette, sélection multiple et copie, amont/aval surlignés, recherche ([docs/44 § 10](44-critique-automatiser.md)) | AT-13 | Moyenne | Non commencé |
+| AT-16 | « Automatiser », gestes du graphe : zoom, glisser un bloc de la palette, amont/aval surlignés, recherche ([docs/44 § 15](44-critique-automatiser.md)) | AT-13 | Moyenne | **Fait** (STATUS) ; sélection multiple et copie non faites |
 
 Ordre suivi : AT-3 et AT-4 avant AT-2. La vue d'ensemble du câblage est ce qui manque le plus aujourd'hui (elle sert même sans écriture : comprendre et déboguer une salle existante), alors que les cinématiques se font déjà dans « Animer ».
 

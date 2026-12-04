@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { roomSchema } from '../src/content/room';
 import { createPiece } from '../src/content/pieces';
-import { combine, connect, disconnect, inputPoint, outputPoint, refusal, wireText, wiringGraph, WIRING } from '../src/content/wiring-graph';
+import { combine, connect, disconnect, findNodes, inputPoint, outputPoint, refusal, signalPath, wireText, wiringGraph, WIRING } from '../src/content/wiring-graph';
 import { animatedRoom, light, logic, toggle } from './animation-helpers';
 
 // Two puzzles and two loose ends: (a, b) → et → mémoire → lampe ; c → lampe2 ; d and lampe3 alone.
@@ -118,4 +118,45 @@ test('entrées repliées (v28) : une porte montre ce qui est relié, un « Ordre
   expect(names(third, 'porte')).toEqual(['a', 'b', 'c']);
   expect(names(wiringGraph(room, undefined, true), 'porte')).toEqual(['a', 'b', 'c', 'd']);
   expect(names(wiringGraph(room, undefined, true), 'fois')).toEqual(['a', 'b', 'c', 'reset']);
+});
+
+test('amont et aval d’un nœud : les fils suivis dans les deux sens, retours compris', () => {
+  const graph = wiringGraph(room());
+  const path = (id: string) => { const { up, down } = signalPath(graph, id); return [[...up].sort(), [...down].sort()]; };
+  expect(path('et')).toEqual([['a', 'b'], ['lampe', 'memoire']]);
+  expect(path('a')).toEqual([[], ['et', 'lampe', 'memoire']]);
+  expect(path('lampe')).toEqual([['a', 'b', 'et', 'memoire'], []]);
+  // Another puzzle, or a node wired to nothing: nothing of the first one.
+  expect(path('c')).toEqual([[], ['lampe2']]);
+  expect(path('d')).toEqual([[], []]);
+  // A loop through a memory: the walk ends, and the node is not its own upstream.
+  const looped = wiringGraph(roomSchema.parse(animatedRoom({
+    entities: [toggle('a'), logic('non', { type: 'not' }), logic('retard', { type: 'tick-delay' }), light('lampe')],
+    links: [{ from: 'retard', to: 'non' }, { from: 'non', to: 'retard' }, { from: 'non', to: 'lampe' }],
+  })));
+  const { up, down } = signalPath(looped, 'non');
+  expect([[...up], [...down].sort()]).toEqual([['retard'], ['lampe', 'retard']]);
+});
+
+test('chercher un nœud : par son nom, son réglage ou son type, sans accents ni majuscules, dans l’ordre de lecture', () => {
+  const graph = wiringGraph(roomSchema.parse(animatedRoom({
+    entities: [toggle('a'), { ...logic('seuil', { type: 'compare', mode: 'at-least', value: 3 }), label: 'Énigme du levier' }, logic('tempo', { type: 'signal-timer', seconds: 4, mode: 'pulse' }), light('lampe')],
+    links: [{ from: 'a', to: 'tempo' }, { from: 'tempo', to: 'lampe' }],
+  })));
+  const names = { compare: 'Comparateur', 'signal-timer': 'Minuterie' } as Record<string, string>;
+  const find = (text: string) => findNodes(graph, text, type => names[type] ?? type);
+  expect(find('')).toEqual([]);
+  expect(find('   ')).toEqual([]);
+  expect(find('enigme')).toEqual(['seuil']);
+  expect(find('LEVIER énigme')).toEqual(['seuil']);
+  // The setting written on the node, and the name of the type.
+  expect(find('≥ 3')).toEqual(['seuil']);
+  expect(find('pendant')).toEqual(['tempo']);
+  expect(find('minuterie')).toEqual(['tempo']);
+  expect(find('levier minuterie')).toEqual([]);
+  // Several: top to bottom, then left to right.
+  const all = find('e');
+  const place = (id: string) => graph.nodes.find(node => node.id === id)!;
+  expect(all.length).toBeGreaterThan(1);
+  expect(all).toEqual([...all].sort((a, b) => place(a).y - place(b).y || place(a).x - place(b).x));
 });

@@ -241,6 +241,44 @@ export function wiringGraph(room: RoomLike, only?: string, all = false): WiringG
 }
 
 /** Where a wire leaves a node, and where it enters its input of that rank. */
+/**
+ * What a node depends on and what depends on it, by following the wires both ways (docs/44, B14).
+ * A wire going back is followed like the others; the node itself is in neither set.
+ */
+export function signalPath(graph: Pick<WiringGraph, 'edges'>, id: string): { readonly up: ReadonlySet<string>; readonly down: ReadonlySet<string> } {
+  const walk = (next: (edge: WiringEdge) => readonly [from: string, to: string]) => {
+    const seen = new Set<string>();
+    const queue = [id];
+    for (let index = 0; index < queue.length; index += 1) {
+      for (const edge of graph.edges) {
+        const [here, there] = next(edge);
+        if (here !== queue[index] || there === id || seen.has(there)) continue;
+        seen.add(there);
+        queue.push(there);
+      }
+    }
+    return seen;
+  };
+  return { up: walk(edge => [edge.to, edge.from]), down: walk(edge => [edge.from, edge.to]) };
+}
+
+/** Lower case, accents dropped: « Énigme » is found by « enigme ». */
+const plain = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+/**
+ * The nodes a search finds (docs/44, B15), in reading order (top to bottom, then left to right):
+ * every word typed must be in the node's name, its setting or the name of its type (`typeName`).
+ * An empty search finds nothing.
+ */
+export function findNodes(graph: Pick<WiringGraph, 'nodes'>, text: string, typeName: (type: WiringNode['type']) => string = type => type): string[] {
+  const words = plain(text).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return graph.nodes
+    .filter(node => { const hay = plain(`${node.label} ${node.detail ?? ''} ${typeName(node.type)}`); return words.every(word => hay.includes(word)); })
+    .sort((a, b) => a.y - b.y || a.x - b.x)
+    .map(node => node.id);
+}
+
 export const outputPoint = (node: Pick<WiringNode, 'x' | 'y' | 'w'>): [number, number] => [node.x + node.w, node.y + WIRING.head / 2];
 export const inputPoint = (node: Pick<WiringNode, 'x' | 'y'>, index: number): [number, number] => [node.x, node.y + WIRING.head + index * WIRING.row + WIRING.row / 2];
 

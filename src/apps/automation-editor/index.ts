@@ -1,6 +1,7 @@
 import './automation-editor.css';
 import { ROOM_LIMITS, type Room } from '../../content/room';
-import { disconnect, refusal, wireText, wiringGraph, type WiringGraph } from '../../content/wiring-graph';
+import { disconnect, findNodes, refusal, wireText, wiringGraph, type WiringGraph } from '../../content/wiring-graph';
+import { mechanismNames } from '../../content/inspector-profile';
 import { isGate, isLogicBlock, palette, placeBlock, placement, removeBlock, switchGate, type GateKind, type PaletteBlock, type PaletteTarget } from '../../content/wiring-palette';
 import type { Sentence } from '../../content/wiring-reading';
 import { ruleText, writeRule, type Rule } from '../../content/wiring-rules';
@@ -8,7 +9,7 @@ import type { PoseHooks, mountSandboxEditor } from '../sandbox-editor';
 import type { startSession } from '../session';
 import { signalText } from '../signal-text';
 import { icon } from '../icons';
-import { GraphView, type LiveValues } from './graph-view';
+import { GraphView, ZOOM, type DropTarget, type LiveValues } from './graph-view';
 import { mountRuleBar } from './rule-bar';
 import { mountRulesView } from './rules-view';
 import { mountTestTools } from './test-tools';
@@ -24,7 +25,7 @@ export interface AutomationEditorHost {
 }
 export type AutomationEditor = ReturnType<typeof mountAutomationEditor>;
 
-interface Prefs { share: number; collapsed: boolean; fit: boolean; all: boolean; big: boolean }
+interface Prefs { share: number; collapsed: boolean; fit: boolean; all: boolean; big: boolean; zoom: number }
 const PREFS_KEY = 'agi-r.automation-editor.v1';
 const SHARE = { min: 0.3, max: 0.78, fallback: 0.58 } as const;
 const VIEW_MIN = 200;
@@ -55,14 +56,16 @@ const markup = `
     <button type="button" class="has-icon" data-auto-fit aria-pressed="false" aria-label="Ajuster à la largeur" title="Ajuster le graphe à la largeur du panneau">${icon('fit')}</button>
     <button type="button" class="has-icon" data-auto-collapse aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier le panneau">${icon('down')}</button>
   </div>
-  <div class="auto-body"><canvas class="auto-graph" data-auto-graph tabindex="0" aria-label="Graphe du câblage : capteurs à gauche, logique au milieu, actionneurs à droite. La barre « Quand… alors… » relie au clavier."></canvas>
+  <div class="auto-body"><canvas class="auto-graph" data-auto-graph tabindex="0" aria-label="Graphe du câblage : capteurs à gauche, logique au milieu, actionneurs à droite. La barre « Quand… alors… » relie au clavier. Touches + et − pour zoomer, 0 pour revenir à 100 %."></canvas>
     <p class="auto-empty" data-auto-empty hidden></p>
     <div class="auto-rules" data-auto-rules aria-label="Règles de la salle, en phrases" hidden></div>
     <div class="auto-why" data-auto-why-box role="region" aria-label="Pourquoi ?" hidden><button type="button" class="auto-drop" data-auto-why-close aria-label="Fermer">×</button><div data-auto-why-body></div></div></div>
-  <p class="auto-status"><span data-auto-message role="status"></span><span class="auto-count" data-auto-count title="Une salle contient au plus ${ROOM_LIMITS.entities} objets et ${ROOM_LIMITS.links} fils, blocs en coulisses compris"></span></p>`;
+  <p class="auto-status"><span data-auto-message role="status"></span>
+    <span class="auto-tools" data-auto-tools role="group" aria-label="Chercher un nœud et zoomer"> <input type="search" data-auto-find placeholder="Chercher…" aria-label="Chercher un nœud (Ctrl+F)" title="Chercher un nœud par son nom, son réglage ou son type (Ctrl+F). Entrée : le suivant ; Maj+Entrée : le précédent ; Échap : effacer"> <span data-auto-found role="status"></span> <button type="button" data-auto-zoom="out" aria-label="Dézoomer" title="Dézoomer (Ctrl + molette, ou touche − sur le graphe)">−</button> <button type="button" data-auto-zoom="reset" title="Taille du dessin. Un clic revient à 100 % (touche 0 sur le graphe)">100 %</button> <button type="button" data-auto-zoom="in" aria-label="Zoomer" title="Zoomer (Ctrl + molette, ou touche + sur le graphe)">+</button> </span>
+    <span class="auto-count" data-auto-count title="Une salle contient au plus ${ROOM_LIMITS.entities} objets et ${ROOM_LIMITS.links} fils, blocs en coulisses compris"></span></p>`;
 
 function loadPrefs(): Prefs {
-  const prefs: Prefs = { share: SHARE.fallback, collapsed: false, fit: false, all: false, big: false };
+  const prefs: Prefs = { share: SHARE.fallback, collapsed: false, fit: false, all: false, big: false, zoom: 1 };
   try {
     const stored = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Prefs>;
     if (typeof stored.share === 'number') prefs.share = Math.max(SHARE.min, Math.min(SHARE.max, stored.share));
@@ -70,6 +73,7 @@ function loadPrefs(): Prefs {
     prefs.fit = stored.fit === true;
     prefs.all = stored.all === true;
     prefs.big = stored.big === true;
+    if (typeof stored.zoom === 'number' && Number.isFinite(stored.zoom)) prefs.zoom = Math.max(ZOOM.min, Math.min(ZOOM.max, stored.zoom));
   } catch { /* Private browsing or a damaged entry: the default layout. */ }
   return prefs;
 }
@@ -100,6 +104,10 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const menu = q('[data-auto-menu]');
   const cutButton = q<HTMLButtonElement>('[data-auto-cut]');
   const canvas = q<HTMLCanvasElement>('[data-auto-graph]');
+  const findInput = q<HTMLInputElement>('[data-auto-find]');
+  const foundText = q('[data-auto-found]');
+  const zoomLabel = q<HTMLButtonElement>('[data-auto-zoom="reset"]');
+  const fitButton = q<HTMLButtonElement>('[data-auto-fit]');
   const lifetime = new AbortController();
   const { signal } = lifetime;
   const prefs = loadPrefs();
@@ -108,6 +116,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   let on = false;
   let choice = 'all';
   let full: WiringGraph = wiringGraph({ entities: [], links: [] });
+  /** The graph drawn: `full`, or one puzzle of it. */
+  let shown = full;
   let shownRoom: Room | undefined;
   let shownChoice = '';
   let wasEditing: boolean | undefined;
@@ -145,6 +155,15 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     connect(from, to, input) { wire(from, to, input); },
     refusal: (from, to, input) => { const current = room(); return current ? refusal(current, from, to, input) : 'Aucune salle.'; },
     hint: report,
+    scaled(scale, fit) {
+      zoomLabel.textContent = `${Math.round(scale * 100)} %`;
+      if (fit === prefs.fit && (fit || scale === prefs.zoom)) return;
+      // A zoom chosen by hand leaves « Ajuster »; both are kept for the next visit.
+      prefs.fit = fit;
+      if (!fit) prefs.zoom = scale;
+      savePrefs();
+      fitButton.setAttribute('aria-pressed', String(fit));
+    },
   }, signal);
 
   // ---- Changes: all of them ordinary changes of the room, one undo step each -------------------
@@ -213,11 +232,13 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   }
   /** What a new block would be placed on: the wire picked in the graph, else the node selected. */
   const target = (): PaletteTarget => (view.wire ? { edge: view.wire } : { node: editor.selection?.id });
-  function addBlock(block: PaletteBlock) {
+  function addBlock(block: PaletteBlock, dropped?: PaletteTarget) {
     const current = room();
     if (!current || !editor.editing) return;
-    const where = target();
-    const near = editor.selection?.position ?? (where.edge && entity(where.edge.to)?.position) ?? current.spawn;
+    const where = dropped ?? target();
+    // The new block is put in the room near what it is wired to.
+    const near = (dropped ? undefined : editor.selection?.position) ?? (where.edge && entity(where.edge.to)?.position)
+      ?? (where.node !== undefined ? entity(where.node)?.position : undefined) ?? current.spawn;
     const placed = placeBlock(current, block, where, near);
     if (!commit(placed.room, placed.block.id)) return;
     view.selectWire(undefined);
@@ -225,6 +246,62 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     render();
     view.select(placed.block.id, true);
     report(`${placed.text} Ses réglages sont à droite.`);
+  }
+  /**
+   * A block dragged from the palette to the graph (docs/44, B4): dropped on a wire it is inserted
+   * there, on a node that emits it is fed by its output, elsewhere it waits in « Non reliés ».
+   * A press without a move stays a click: the block goes by what is selected, as before.
+   */
+  let cancelDrag: (() => void) | undefined;
+  function dragBlock(event: PointerEvent, block: PaletteBlock) {
+    if (event.button !== 0 || event.pointerType === 'touch') return;
+    const origin = [event.clientX, event.clientY] as const;
+    const stop = new AbortController();
+    let ghost: HTMLElement | undefined;
+    let where: PaletteTarget | undefined;
+    const end = (drop: boolean) => {
+      stop.abort();
+      cancelDrag = undefined;
+      view.setDrop(undefined);
+      if (!ghost) return;
+      ghost.remove();
+      if (drop && where) addBlock(block, where);
+      else report(`« ${block.name} » relâché hors du graphe : rien n’est changé.`);
+    };
+    document.addEventListener('pointermove', move => {
+      if (!ghost) {
+        if (Math.hypot(move.clientX - origin[0], move.clientY - origin[1]) < 6) return;
+        ghost = document.createElement('div');
+        ghost.className = 'auto-ghost';
+        ghost.dataset.autoGhost = block.id;
+        ghost.textContent = block.name;
+        // On the page itself: the dock is a size container, which would hold a fixed box inside it.
+        document.body.append(ghost);
+        closeMenu();
+      }
+      ghost.style.transform = `translate(${move.clientX + 12}px, ${move.clientY + 10}px)`;
+      const current = room();
+      const over: DropTarget | undefined = view.targetAt(move.clientX, move.clientY);
+      if (!current || !over) {
+        where = undefined;
+        view.setDrop(undefined);
+        return report(`Glissez « ${block.name} » sur le graphe : sur un fil pour l’y insérer, sur un nœud pour le brancher à sa sortie.`);
+      }
+      const how = placement(current, block.kind, over).how;
+      // What does not suit the wire or the node under the pointer is placed loose, and says so.
+      where = how === 'free' ? {} : over;
+      view.setDrop(how === 'insert' ? { edge: over.edge! } : how === 'append' ? { node: over.edge?.from ?? over.node! } : {});
+      report(how === 'insert' ? `Relâchez : « ${block.name} » s’insère sur le fil « ${wireText(current, over.edge!)} ».`
+        : how === 'append' ? `Relâchez : « ${block.name} » se branche à la sortie de « ${label(over.edge?.from ?? over.node!)} ».`
+          : over.edge || over.node !== undefined ? `« ${block.name} » ne convient pas ici : relâché, il attendra dans « Non reliés ».`
+            : `Relâchez : « ${block.name} » attendra dans « Non reliés », prêt à être relié.`);
+    }, { capture: true, signal: stop.signal });
+    document.addEventListener('pointerup', () => end(true), { capture: true, signal: stop.signal });
+    document.addEventListener('pointercancel', () => end(false), { capture: true, signal: stop.signal });
+    // Échap gives up. From the page it reaches the editor first, which asks `hooks.key`; from a button it comes here.
+    cancelDrag = () => end(false);
+    window.addEventListener('keydown', key => { if (key.key === 'Escape') { key.preventDefault(); key.stopPropagation(); end(false); } }, { capture: true, signal: stop.signal });
+    signal.addEventListener('abort', () => end(false), { signal: stop.signal });
   }
   /** The menu of a family (or of all of them, `''`), under its button; each block says where it would go. */
   let opened: HTMLButtonElement | undefined;
@@ -266,7 +343,10 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
           item.setAttribute('role', 'menuitem');
           item.dataset.autoBlock = block.id;
           item.dataset.how = placement(current, block.kind, where).how;
-          item.title = words(item.dataset.how) || 'attendra dans « Non reliés »';
+          item.title = `${words(item.dataset.how) || 'attendra dans « Non reliés »'} — ou glissez-le sur le graphe`;
+          // A press that moves is a drag to the graph; the press itself must not start a text selection.
+          item.onpointerdown = event => dragBlock(event, block);
+          item.onmousedown = event => event.preventDefault();
           const name = document.createElement('strong');
           name.textContent = text;
           item.append(name);
@@ -382,6 +462,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   }
   function setRead(value: boolean) {
     rules.show(value);
+    // Search and zoom act on the drawing: they leave with it.
+    q('[data-auto-tools]').hidden = value;
     readButton.setAttribute('aria-pressed', String(value));
     if (value) rules.live(editor.editing ? undefined : live.active);
   }
@@ -443,7 +525,9 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       const puzzles = full.groups.filter(group => group.id !== 'free');
       groupSelect.replaceChildren(option(`Tout (${puzzles.length} énigme${puzzles.length > 1 ? 's' : ''})`, 'all'), ...full.groups.map(group => option(`${group.label} (${group.nodes.length})`, group.id)));
       groupSelect.value = choice;
-      view.set(choice === 'all' ? full : wiringGraph(current, choice, prefs.all), editing);
+      shown = choice === 'all' ? full : wiringGraph(current, choice, prefs.all);
+      view.set(shown, editing);
+      if (findInput.value.trim()) search(0, false);
       bar.fill(current);
       rules.set(current);
       const pending = rules.warnings.length;
@@ -452,7 +536,10 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       badge.textContent = String(pending);
       badge.title = pending ? `${plural(pending, 'point')} à vérifier : ouvrez « Règles »` : '';
       // The budget of the format, to see the ceiling come (backstage blocks count as objects).
-      count.textContent = `${plural(full.nodes.length, 'nœud')} · ${plural(full.edges.length, 'fil')} · salle ${current.entities.length}/${ROOM_LIMITS.entities} objets, ${current.links.length}/${ROOM_LIMITS.links} fils`;
+      // (Its first half leaves the line in a narrow panel: the message and the search need the room.)
+      const sizes = document.createElement('span');
+      sizes.textContent = `${plural(full.nodes.length, 'nœud')} · ${plural(full.edges.length, 'fil')} · salle `;
+      count.replaceChildren(sizes, `${current.entities.length}/${ROOM_LIMITS.entities} objets, ${current.links.length}/${ROOM_LIMITS.links} fils`);
       count.toggleAttribute('data-near', current.entities.length >= ROOM_LIMITS.entities * 0.9 || current.links.length >= ROOM_LIMITS.links * 0.9);
       empty.hidden = full.nodes.length > 0;
       empty.textContent = full.nodes.length ? '' : 'Cette salle n’a encore ni capteur ni actionneur. Posez-en depuis « Construire » (interrupteur, plaque, porte, lampe…) : ils apparaîtront ici, prêts à être reliés.';
@@ -519,9 +606,60 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const bigButton = q<HTMLButtonElement>('[data-auto-big]');
   bigButton.setAttribute('aria-pressed', String(prefs.big));
   bigButton.onclick = () => { prefs.big = !prefs.big; savePrefs(); bigButton.setAttribute('aria-pressed', String(prefs.big)); applyLayout(); };
-  const fitButton = q<HTMLButtonElement>('[data-auto-fit]');
   const applyFit = () => { fitButton.setAttribute('aria-pressed', String(prefs.fit)); view.setFit(prefs.fit); };
   fitButton.onclick = () => { prefs.fit = !prefs.fit; savePrefs(); applyFit(); };
+  if (!prefs.fit && prefs.zoom !== 1) view.zoomTo(prefs.zoom);
+  for (const button of host.querySelectorAll<HTMLButtonElement>('[data-auto-zoom]')) {
+    button.onclick = () => {
+      if (button.dataset.autoZoom === 'reset') view.zoomTo(1);
+      else view.zoomBy(button.dataset.autoZoom === 'in' ? ZOOM.step : 1 / ZOOM.step);
+    };
+  }
+
+  // ---- Search: the nodes found stand out, Entrée walks through them (docs/44, B15) ---------------
+  let matches: string[] = [];
+  let matchAt = 0;
+  let walked = false;
+  /** Runs the search again; `step` moves to the next (1) or previous (−1) node found, `show` brings it into view. */
+  function search(step = 0, show = true) {
+    const text = findInput.value.trim();
+    if (!text) {
+      matches = [];
+      foundText.textContent = '';
+      return view.setFound(undefined);
+    }
+    matches = findNodes(shown, text, type => mechanismNames[type]);
+    matchAt = matches.length ? (Math.min(matchAt, matches.length - 1) + step + matches.length) % matches.length : 0;
+    foundText.textContent = matches.length ? `${matchAt + 1}/${matches.length}` : 'aucun';
+    view.setFound(matches, show ? matches[matchAt] : undefined);
+  }
+  findInput.oninput = () => { matchAt = 0; walked = false; search(); };
+  findInput.onkeydown = event => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      findInput.value = '';
+      search();
+      return canvas.focus();
+    }
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    // The first Entrée picks the node already shown; the next ones walk on.
+    search(walked ? (event.shiftKey ? -1 : 1) : 0);
+    walked = true;
+    const id = matches[matchAt];
+    if (!id) return;
+    if (editor.editing) { view.selectWire(undefined); editor.select(id); syncCut(); } else view.select(id, true);
+    report(`${matchAt + 1}/${matches.length} — « ${label(id)} ».`);
+  };
+  // Ctrl+F from the graph or from the page goes to this search: the browser's own finds nothing in a drawing.
+  window.addEventListener('keydown', event => {
+    if (!on || prefs.collapsed || rules.shown || !(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
+    if (event.target !== document.body && !dock.contains(event.target as Node)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    findInput.focus();
+    findInput.select();
+  }, { capture: true, signal });
   applyFit();
   const allButton = q<HTMLButtonElement>('[data-auto-all]');
   allButton.setAttribute('aria-pressed', String(prefs.all));
@@ -592,6 +730,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     record: candidate => candidate,
     turn: () => false,
     key(event) {
+      // A block being dragged from the palette: Échap drops the gesture, not the selection.
+      if (event.key === 'Escape' && cancelDrag) { cancelDrag(); return true; }
       if (document.activeElement !== canvas || (event.key !== 'Delete' && event.key !== 'Backspace')) return false;
       // The wire picked, else the logic block picked; a room object is left to the editor.
       return cut() || removeChosen();

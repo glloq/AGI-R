@@ -1,6 +1,6 @@
 # 44. Critique de l'atelier « Automatiser », et ce qu'il reste à faire pour une logique « à la Scratch » dans un dessin « à la Node-RED »
 
-Date : 2026-12-04. Statut : **critique validée par le concepteur (« go ») ; lots AT-13 à AT-15 faits le même jour (§ 13), puis AT-12 (§ 14)**. Les § 2 à 8 décrivent l'atelier **avant** ces lots et sont laissés tels quels, comme état de référence. Suite de [docs/41](41-etude-ateliers-du-studio.md), [docs/43](43-etude-blocs-et-palette.md), ADR [0065](adr/0065-atelier-automatiser.md) et [0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md). État critiqué : la branche après les lots AT-3 à AT-11 (schéma v27).
+Date : 2026-12-04. Statut : **critique validée par le concepteur (« go ») ; lots AT-13 à AT-15 faits le même jour (§ 13), puis AT-12 (§ 14) et AT-16 (§ 15)**. Les § 2 à 8 décrivent l'atelier **avant** ces lots et sont laissés tels quels, comme état de référence. Suite de [docs/41](41-etude-ateliers-du-studio.md), [docs/43](43-etude-blocs-et-palette.md), ADR [0065](adr/0065-atelier-automatiser.md) et [0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md). État critiqué : la branche après les lots AT-3 à AT-11 (schéma v27).
 
 ## 1. La demande
 
@@ -372,5 +372,23 @@ Lancé par le concepteur (« continuer les améliorations et capacités des nœu
 
 **Coût.** En jeu : une porte de plus de deux entrées lit au plus quatre valeurs par pas au lieu de deux ; une phrase à quatre conditions pose **une** porte au lieu de trois, donc deux objets et deux fils de moins dans le plafond de la salle. Dans le Studio : voir STATUS.
 
-**Reste**, dans l'ordre : AT-16 (gestes du graphe), A8 (modifier une règle depuis sa phrase), les études (A13, C4, C5, E1 à E4), et un essai par un auteur.
+**Reste**, dans l'ordre : AT-16 (gestes du graphe ; fait depuis, § 15), A8 (modifier une règle depuis sa phrase), les études (A13, C4, C5, E1 à E4), et un essai par un auteur.
+
+## 15. Ce qui a été fait ensuite : AT-16, les gestes du graphe (2026-12-04)
+
+Même demande que le § 14. Rien n'est écrit dans la salle : le zoom est une préférence locale, le chemin d'un signal et la recherche sont calculés sur le graphe affiché. Mode d'emploi : [guide](42-guide-automatiser.md). Essais et mesures : [STATUS](STATUS.md).
+
+| # | Action | État | Ce qui est fait, ce qui ne l'est pas |
+|---|---|---|---|
+| B3 | Zoom | **Fait, sauf un point** | Ctrl + molette autour du pointeur, boutons − / + et pourcentage dans la ligne d'état, touches + − 0 ; de 40 % à 160 % ; mémorisé. « Ajuster » reste en largeur : **pas d'ajustement en hauteur** |
+| B4 | Glisser un bloc de la palette | **Fait** | Sur un fil : inséré ; sur un nœud qui émet : branché à sa sortie ; ailleurs : « Non reliés ». La cible s'allume et la barre d'état dit le résultat avant le lâcher ; Échap abandonne. Souris et stylet seulement |
+| B14 | Amont et aval au survol | **Fait** | Après un quart de seconde sur un nœud : son amont, son aval et leurs fils ressortent, le reste s'estompe. Pas au doigt (aucun survol) |
+| B15 | Chercher un nœud | **Fait** | Champ dans la ligne d'état, Ctrl+F ; par nom, réglage ou type, sans accents ni majuscules ; Entrée et Maj+Entrée parcourent les nœuds trouvés. Porte sur l'énigme affichée |
+| B13 | Sélection multiple, copier, dupliquer | **Non fait** | — |
+
+**Où sont les commandes.** La barre n'a plus de place à 1024 px (§ 4.2, point 1). Un premier essai les posait en surimpression sur le coin du graphe : dès que l'on défilait, le bandeau couvrait le titre d'un nœud de la troisième colonne, là où s'écrit sa valeur pendant le test. Elles sont dans la **ligne d'état** ; en échange, dans un panneau de moins de 1 000 px, le compteur ne garde que le budget de la salle (« 29/150 objets, 16/150 fils »). Hauteurs de la barre et du graphe inchangées.
+
+**Coût.** Aucune boucle : le graphe se redessine une fois quand le zoom, le nœud survolé ou la recherche change. Le survol ne calcule rien tant que le pointeur ne s'arrête pas sur un nœud.
+
+Non commencés après ce lot : A8, A10, A13, B5, B6, B8 à B11, B13, B16 à B18, C3 à C7, C9, D3 à D6, E1, E2, E4, F1 à F4.
 
