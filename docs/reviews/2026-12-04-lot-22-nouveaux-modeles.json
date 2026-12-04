@@ -1,0 +1,61 @@
+{
+  "batch": "decor-22",
+  "round": 1,
+  "date": "2026-12-04",
+  "commit": "6bacf1a",
+  "source": "https://claude.ai/artifact/5bxp1du6BgDiz7jvyBibUr (collection verdicts-decor-22)",
+  "models": {
+    "kit-access-card": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-digicode": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-padlock-body": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-padlock-dial": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-padlock-shackle": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit et du prefab du cadenas."
+    },
+    "kit-robot-flap": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-safe-body": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-safe-door": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-screw-socket": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-uv-lamp": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-vent-cover": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-wall-button": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-wall-switch": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

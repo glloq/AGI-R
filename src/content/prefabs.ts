@@ -180,7 +180,6 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
       { ...box('gate', 'Grille de la cage', [0, 0.3, 0.52], [0.94, 0.6, 0.04], '#3a4148', true, { type: 'door', travel: [0, 0.62, 0] }), model: 'cell-bars' },
       box('post', 'Gâche du cadenas', [0.62, 0.3, 0.52], [0.3, 0.6, 0.06], '#3a4148', true),
       { ...box('padlock', 'Cadenas à molettes', [0.62, 0.3, 0.6], [0.26, 0.26, 0.1], '#c9a227', false), model: 'padlock-body' },
-      { ...box('shackle', 'Anse du cadenas', [0.62, 0.47, 0.59], [0.18, 0.14, 0.035], '#c9d1d6', false, { type: 'door', travel: [0, 0.05, 0] }), model: 'padlock-shackle' },
       ...[1, 2, 3].map(k => ({
         ...box(`dial-${k}`, `Molette ${k} du cadenas`, [0.62 + (k - 2) * 0.072, 0.29, 0.63], [0.065, 0.07, 0.07], '#2c343a', false,
           { type: 'crank', axis: 'x', stops: 10 }), model: 'padlock-dial' as const,
@@ -196,7 +195,7 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
       { from: 'dial-1', to: 'digit-1' }, { from: 'dial-2', to: 'digit-2' }, { from: 'dial-3', to: 'digit-3' },
       { from: 'digit-1', to: 'first-two', input: 'a' }, { from: 'digit-2', to: 'first-two', input: 'b' },
       { from: 'first-two', to: 'unlock', input: 'a' }, { from: 'digit-3', to: 'unlock', input: 'b' },
-      { from: 'unlock', to: 'gate' }, { from: 'unlock', to: 'shackle' },
+      { from: 'unlock', to: 'gate' },
     ],
   },
   'model-safe': {

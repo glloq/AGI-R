@@ -847,27 +847,28 @@ Limites du lot 21 :
 - Rien ne tourne ni ne coulisse : courroie, tambour et cames sont figés.
 - Le treuil, le programmateur et le compteur restent du décor ; les relier à la manivelle, au sélecteur ou au compteur demandera un lot de mécanique à part.
 
-## Lot 22 : objets d’énigme de base, en revue
+## Lot 22 : objets d’énigme de base, validé (anse du cadenas retirée)
 
-Lancé le 2026-12-04 après la question du concepteur (« est-ce qu’il ne reste pas des assets plus basiques et nécessaires à mettre en place ? ») : au lieu de vingt décors, treize modèles pour les objets que les énigmes demandent le plus souvent (docs/21, « Ordre conseillé »). Chacun est dessiné pour une mécanique existante et joué dans une scène du Lab. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 22](https://claude.ai/artifact/5bxp1du6BgDiz7jvyBibUr) (verdicts dans la collection `verdicts-decor-22`, capture de la scène en tête de page).
+Lancé le 2026-12-04 après la question du concepteur (« est-ce qu’il ne reste pas des assets plus basiques et nécessaires à mettre en place ? ») : au lieu de vingt décors, treize modèles proposés pour les objets que les énigmes demandent le plus souvent (docs/21, « Ordre conseillé »). Chacun est dessiné pour une mécanique existante et joué dans une scène du Lab. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 22](https://claude.ai/artifact/5bxp1du6BgDiz7jvyBibUr) (verdicts dans la collection `verdicts-decor-22`, capture de la scène en tête de page).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Ce qu’il montre | État |
 |---|---|---|---|---|---|
-| Lampe UV murale (`uv-lamp`) | 0,50 × 0,10 × 0,10 | 90 | `light`, `lamp` | Tube violet (partie `light`) sous un capot « UV » : sa lumière révèle un marquage `reveal: 'light'` | ⬜ |
-| Interrupteur mural bas (`wall-switch`) | 0,10 × 0,14 × 0,035 | 38 | `switch` | Plaque, enjoliveur et bascule allumée quand l’interrupteur est fermé, à hauteur du robot | ⬜ |
-| Bouton poussoir mural (`wall-button`) | 0,10 × 0,10 × 0,05 | 82 | `counter`, `timed-button`, `step-button`, `switch` | Plaque, bague acier et bouton rond qui s’allume | ⬜ |
-| Cadenas à molettes (corps) (`padlock-body`) | 0,26 × 0,26 × 0,10 | 40 | décor | Corps en laiton, trous de l’anse, fenêtre noire des molettes, repère blanc | ⬜ |
-| Molette chiffrée (`padlock-dial`) | 0,065 × 0,07 × 0,07 | 206 | `crank` (axe x, 10 crans) | Dix pans chiffrés de 0 à 9 entre deux bagues : le cran k + 1 montre k devant | ⬜ |
-| Anse de cadenas (`padlock-shackle`) | 0,18 × 0,14 × 0,035 | 160 | `door`, `slider` | U chromé, jambe longue dans le corps, jambe courte libre : se lève au bon code | ⬜ |
-| Digicode à écran (`digicode`) | 0,16 × 0,24 × 0,05 | 252 | `terminal`, `keypad` | Boîtier, écran (partie `light`, allumé une fois le code accepté), douze touches chiffrées, annulation rouge et validation verte | ⬜ |
-| Coffre à code (caisson) (`safe-body`) | 0,60 × 0,60 × 0,50 | 100 | décor, avec collisions | Caisson ouvert devant sur quatre pieds, doublure sombre, plaque en laiton, trous de pênes | ⬜ |
-| Porte de coffre (`safe-door`) | 0,52 × 0,52 × 0,05 | 140 | `door`, `slider` | Plaque épaisse, panneau en relief, volant à trois branches, paumelles, plaque de nom | ⬜ |
-| Carte d’accès (`access-card`) | 0,10 × 0,006 × 0,065 | 56 | `item` | Carte blanche à bande bleue, puce dorée, photo et numéro « 038 » | ⬜ |
-| Chatière pour robot (`robot-flap`) | 0,62 × 0,46 × 0,05 | 52 | `door`, `slider` | Panneau guillotine à la taille de R-01, bande de danger, pictogramme du robot, prise pour les doigts | ⬜ |
-| Grille d’aération basse (`vent-cover`) | 0,62 × 0,46 × 0,04 | 160 | `door`, `slider` | Cadre, six lames inclinées, quatre vis : se lève une fois dévissée | ⬜ |
-| Vis de blocage (`screw-socket`) | 0,12 × 0,12 × 0,03 | 62 | `socket` | Plaque jaune, grosse vis cruciforme, voyant allumé quand le tournevis est engagé | ⬜ |
+| Lampe UV murale (`uv-lamp`) | 0,50 × 0,10 × 0,10 | 90 | `light`, `lamp` | Tube violet (partie `light`) sous un capot « UV » : sa lumière révèle un marquage `reveal: 'light'` | ✅ |
+| Interrupteur mural bas (`wall-switch`) | 0,10 × 0,14 × 0,035 | 38 | `switch` | Plaque, enjoliveur et bascule allumée quand l’interrupteur est fermé, à hauteur du robot | ✅ |
+| Bouton poussoir mural (`wall-button`) | 0,10 × 0,10 × 0,05 | 82 | `counter`, `timed-button`, `step-button`, `switch` | Plaque, bague acier et bouton rond qui s’allume | ✅ |
+| Cadenas à molettes (corps) (`padlock-body`) | 0,26 × 0,26 × 0,10 | 40 | décor | Corps en laiton, trous de l’anse, fenêtre noire des molettes, repère blanc | ✅ |
+| Molette chiffrée (`padlock-dial`) | 0,065 × 0,07 × 0,07 | 206 | `crank` (axe x, 10 crans) | Dix pans chiffrés de 0 à 9 entre deux bagues : le cran k + 1 montre k devant | ✅ |
+| Digicode à écran (`digicode`) | 0,16 × 0,24 × 0,05 | 252 | `terminal`, `keypad` | Boîtier, écran (partie `light`, allumé une fois le code accepté), douze touches chiffrées, annulation rouge et validation verte | ✅ |
+| Coffre à code (caisson) (`safe-body`) | 0,60 × 0,60 × 0,50 | 100 | décor, avec collisions | Caisson ouvert devant sur quatre pieds, doublure sombre, plaque en laiton, trous de pênes | ✅ |
+| Porte de coffre (`safe-door`) | 0,52 × 0,52 × 0,05 | 140 | `door`, `slider` | Plaque épaisse, panneau en relief, volant à trois branches, paumelles, plaque de nom | ✅ |
+| Carte d’accès (`access-card`) | 0,10 × 0,006 × 0,065 | 56 | `item` | Carte blanche à bande bleue, puce dorée, photo et numéro « 038 » | ✅ |
+| Chatière pour robot (`robot-flap`) | 0,62 × 0,46 × 0,05 | 52 | `door`, `slider` | Panneau guillotine à la taille de R-01, bande de danger, pictogramme du robot, prise pour les doigts | ✅ |
+| Grille d’aération basse (`vent-cover`) | 0,62 × 0,46 × 0,04 | 160 | `door`, `slider` | Cadre, six lames inclinées, quatre vis : se lève une fois dévissée | ✅ |
+| Vis de blocage (`screw-socket`) | 0,12 × 0,12 × 0,03 | 62 | `socket` | Plaque jaune, grosse vis cruciforme, voyant allumé quand le tournevis est engagé | ✅ |
 
-Total du lot : 1 438 triangles pour treize modèles, 111 en moyenne ; le plus lourd est le digicode (252, sous le budget de 600).
+Verdicts du 2026-12-04 : douze modèles validés ; l’anse du cadenas (`padlock-shackle`, 160 triangles) est retirée (« À retirer », sans commentaire). Le cadenas n’a plus de pièce mobile : le bon code ouvre la grille de la cage.
+
+Total du lot : 1 278 triangles pour douze modèles, 107 en moyenne ; le plus lourd est le digicode (252, sous le budget de 600).
 
 Branchements :
 
@@ -878,7 +879,7 @@ Branchements :
 Prefabs ajoutés (`src/content/prefabs.ts`), posés contre un mur dont la face est le plan z = 0 :
 
 - `uv-clue` : interrupteur bas, lampe UV éteinte, marquage « CADENAS 3 7 1 » révélé par la lampe.
-- `combination-padlock` : cage à grille, gâche, cadenas, trois molettes (`crank` à dix crans), trois comparateurs et deux `and` ; le bon code lève l’anse et la grille et libère un tournevis.
+- `combination-padlock` : cage à grille, gâche, cadenas, trois molettes (`crank` à dix crans), trois comparateurs et deux `and` ; le bon code ouvre la grille et libère un tournevis.
 - `model-safe` : caisson à collisions (un objet tient dedans), porte coulissante, digicode (`terminal`, code « 2604 »), code au sol révélé par la lampe du robot, carte d’accès dans le coffre. L’ancien prefab `code-safe` reste inchangé (vitrine).
 - `robot-flap` : cloison de 1,80 m avec ouverture de 62 × 46 cm, chatière levée six secondes par un bouton de chaque côté (`or`).
 - `vent-passage` : même cloison, grille vissée, vis de blocage et tournevis.
@@ -905,7 +906,7 @@ Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles q
 | Échelle du robot | Seuil de porte et rampe, cale de porte, gaine de ventilation praticable, rideau à lanières (retiré au lot 11) | rampe et passage à créer |
 | Structure | Cloison vitrée à store, garde-corps, passerelle en caillebotis, porte coupe-feu à hublot, fenêtre murée | décor ; transparence à vérifier |
 | Abandon | Lierre, toiles d’araignée, éclats de verre, étagère renversée, feuilles mortes, écran fissuré, flaque | décor ; jamais devant un indice |
-| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur : ✅ lot 16 ; hydroponie : ✅ lot 17), dortoir et buanderie (✅ lot 18), salle de contrôle et poste de sécurité (✅ lot 19), toit et extérieur technique (✅ lot 20), électromécanique (✅ lot 21, en partie) | décor, voyant pour la lampe |
+| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur : ✅ lot 16 ; hydroponie : ✅ lot 17), dortoir et buanderie (✅ lot 18), salle de contrôle et poste de sécurité (✅ lot 19), toit et extérieur technique (✅ lot 20), électromécanique (✅ lot 21, en partie), objets d’énigme de base (✅ lot 22) | décor, voyant pour la lampe |
 | Plus tard | Aquarium | réfraction (docs/27) |
 
 ## Lots suivants : à créer

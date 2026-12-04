@@ -128,7 +128,7 @@ export const kitColors: Readonly<Record<string, string>> = {
   'centrifugal-fan': '#7d8a8f', 'cam-timer': '#5f6b75',
   'mechanical-counter': '#2c343a',
   'uv-lamp': '#8a4dff', 'wall-switch': '#e1a555', 'wall-button': '#3a8fd8',
-  'padlock-body': '#c9a227', 'padlock-dial': '#2c343a', 'padlock-shackle': '#c9d1d6',
+  'padlock-body': '#c9a227', 'padlock-dial': '#2c343a',
   digicode: '#58d8a0', 'safe-body': '#3d5a4a', 'safe-door': '#3d5a4a', 'access-card': '#2f7fd0',
   'robot-flap': '#d8822e', 'vent-cover': '#b9c2c7', 'screw-socket': '#e2b13c',
  
@@ -643,7 +643,6 @@ export const kitAssets = {
   'wall-button': { label: 'Bouton poussoir mural', size: [0.1, 0.1, 0.05], category: 'mécanisme', mechanisms: ['counter', 'timed-button', 'step-button', 'switch'], decor: true },
   'padlock-body': { label: 'Cadenas à molettes (corps)', size: [0.26, 0.26, 0.1], category: 'mécanisme', mechanisms: [], decor: true },
   'padlock-dial': { label: 'Molette chiffrée de cadenas', size: [0.065, 0.07, 0.07], category: 'mécanisme', mechanisms: ['crank'], decor: true },
-  'padlock-shackle': { label: 'Anse de cadenas', size: [0.18, 0.14, 0.035], category: 'mécanisme', mechanisms: ['door', 'slider'], decor: true },
   digicode: { label: 'Digicode à écran', size: [0.16, 0.24, 0.05], category: 'mécanisme', mechanisms: ['terminal', 'keypad'], decor: true },
   'safe-body': { label: 'Coffre à code (caisson)', size: [0.6, 0.6, 0.5], category: 'mécanisme', mechanisms: [], decor: true },
   'safe-door': { label: 'Porte de coffre à code', size: [0.52, 0.52, 0.05], category: 'mécanisme', mechanisms: ['door', 'slider'], decor: true },
@@ -845,7 +844,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'motorized-valve': 'paint', 'centrifugal-fan': 'paint',
   'cam-timer': 'metal', 'mechanical-counter': 'gloss',
   'uv-lamp': 'metal', 'wall-switch': 'gloss', 'wall-button': 'gloss', 'padlock-body': 'metal', 'padlock-dial': 'metal',
-  'padlock-shackle': 'metal', digicode: 'gloss', 'safe-body': 'paint', 'safe-door': 'paint', 'access-card': 'gloss',
+  digicode: 'gloss', 'safe-body': 'paint', 'safe-door': 'paint', 'access-card': 'gloss',
   'robot-flap': 'paint', 'vent-cover': 'metal', 'screw-socket': 'paint',
  
 };

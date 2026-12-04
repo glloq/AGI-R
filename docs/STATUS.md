@@ -1,5 +1,18 @@
 # État du prototype AGI-R
 
+## Lot 22 validé, anse du cadenas retirée (2026-12-04)
+
+Base `6bacf1a`, branche `claude/eloquent-volta-838q3s`. Verdicts : [docs/reviews/2026-12-04-lot-22-nouveaux-modeles.json](reviews/2026-12-04-lot-22-nouveaux-modeles.json), détail dans [docs/38](38-nouveaux-assets-decor.md).
+
+**État : lot 22 validé par le concepteur, sauf l’anse du cadenas. Rien n’est qualifié sur matériel.**
+
+- **Verdicts.** Douze modèles validés ; `padlock-shackle` retiré du kit (« À retirer », sans commentaire), avec son entité et son lien dans le prefab `combination-padlock` : le bon code ouvre la grille de la cage.
+- **Kit à 487 modèles.**
+- **Vérification.** `npm run typecheck`, `npm run lint` et `npm run build` passent ; `npm test` : 126 fichiers, 2 267 tests passés, 2 ignorés (trois tests par modèle du kit en moins avec l’anse, et ses contrôles dans `tests/puzzle-basics.test.ts`).
+- **Suite.**
+  1. Mécanique conteneur (tiroir, armoire) et ses modèles.
+  2. Pousser les lots 14 à 22 sur `main` quand le concepteur le demande.
+
 ## Lot 22 : objets d’énigme de base (2026-12-04)
 
 Base `225ef3e`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 22](https://claude.ai/artifact/5bxp1du6BgDiz7jvyBibUr) (collection `verdicts-decor-22`).

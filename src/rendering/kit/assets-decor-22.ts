@@ -112,8 +112,7 @@ const wallButton: Builder = ({ body, light: lamp }, { size, color }) => {
 
 /**
  * Combination padlock body: a brass block with a bevelled top, the two shackle holes and the
- * dark window where the number wheels (separate `crank` entities) turn. The shackle is a third
- * entity, a `door` that rises when the code is right.
+ * dark window where the number wheels (separate `crank` entities) turn.
  */
 const padlockBody: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
@@ -155,25 +154,6 @@ const padlockDial: Builder = ({ body }, { size, color }) => {
     const normal: Vec3 = [0, Math.cos(psi), Math.sin(psi)];
     const up: Vec3 = [0, Math.sin(psi), -Math.cos(psi)];
     glyph(body, String(k), scale(normal, apothem + skin), [1, 0, 0], up, normal, width, height, line, white);
-  }
-};
-
-/** Padlock shackle: a chromed U, the long leg in the body, the short one free. A `door` that lifts. */
-const padlockShackle: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const y0 = -h / 2;
-  const rr = Math.min(0.4 * d, 0.07 * w, 0.1 * h);
-  const rx = 0.5 * w - rr;
-  const ya = y0 + 0.45 * h;
-  const ry = h / 2 - rr - ya;
-  body.tube([-rx, y0, 0], [-rx, ya, 0], rr, 6, c.base);
-  body.tube([rx, y0 + 0.25 * h, 0], [rx, ya, 0], rr, 6, c.base);
-  const n = 6;
-  for (let k = 0; k < n; k++) {
-    const a0 = Math.PI - k * Math.PI / n;
-    const a1 = Math.PI - (k + 1) * Math.PI / n;
-    body.tube([rx * Math.cos(a0), ya + ry * Math.sin(a0), 0], [rx * Math.cos(a1), ya + ry * Math.sin(a1), 0], rr, 6, c.base);
   }
 };
 
@@ -372,7 +352,7 @@ const screwSocket: Builder = ({ body, light: lamp }, { size, color }) => {
 
 export const decorLot22Builders = {
   'uv-lamp': uvLamp, 'wall-switch': wallSwitch, 'wall-button': wallButton,
-  'padlock-body': padlockBody, 'padlock-dial': padlockDial, 'padlock-shackle': padlockShackle,
+  'padlock-body': padlockBody, 'padlock-dial': padlockDial,
   digicode, 'safe-body': safeBody, 'safe-door': safeDoor, 'access-card': accessCard,
   'robot-flap': robotFlap, 'vent-cover': ventCover, 'screw-socket': screwSocket,
 } satisfies Partial<Record<KitAssetId, Builder>>;

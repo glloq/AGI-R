@@ -19,7 +19,7 @@ const at = (world: World, x: number, z: number, heading = 0) => {
 it('chaque objet du lot 22 porte un modèle prévu pour sa mécanique', () => {
   const models: Record<string, string> = {
     'uv-clue-1-lamp': 'uv-lamp', 'uv-clue-1-switch': 'wall-switch', 'combination-padlock-1-padlock': 'padlock-body',
-    'combination-padlock-1-dial-1': 'padlock-dial', 'combination-padlock-1-shackle': 'padlock-shackle',
+    'combination-padlock-1-dial-1': 'padlock-dial',
     'model-safe-1-keypad': 'digicode', 'model-safe-1-body': 'safe-body', 'model-safe-1-door': 'safe-door', 'model-safe-1-card': 'access-card',
     'robot-flap-1-flap': 'robot-flap', 'robot-flap-1-outer-button': 'wall-button', 'vent-passage-1-cover': 'vent-cover',
     'vent-passage-1-screw': 'screw-socket', reader: 'badge-reader',
@@ -59,7 +59,6 @@ it('les trois molettes au code 3 7 1 ouvrent la cage, le tournevis dévisse la g
   expect(world.angle('combination-padlock-1-dial-1')).toBeCloseTo(3 * Math.PI / 5);
   turn(3, 1);
   expect(world.active('combination-padlock-1-gate')).toBe(true);
-  expect(world.active('combination-padlock-1-shackle')).toBe(true);
   settle(world);
   at(world, -2.1, -2.2);
   expect(world.interact(tool)).toBe(true);
