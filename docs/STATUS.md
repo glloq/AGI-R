@@ -15,7 +15,7 @@ Base `bb6c93a`, branche `claude/eloquent-volta-838q3s`. Moteur : [docs/engine/30
 - **Vérifié dans le navigateur** (Lab, profil logiciel) : sous-titre d’accueil, puis du pavillon avec « ♪ 3 · 1 · 4 · 2 », carnet avec les deux annonces.
 - **Mesure.** Quatre haut-parleurs : 1,1 µs par tick de simulation (4,75 µs avec, 3,68 µs sans ; médiane de 7 séries de 20 000 ticks, Node 22, sans rendu). Aucun rendu supplémentaire.
 - **e2e du lot 25** (commit `0db9933`) : 162 réussis, 1 échec dans `studio.spec.ts` (version du schéma attendue 29, servie 30) parce que le site avait été reconstruit en v30 pendant la passe ; relancé seul sur le code actuel : réussi.
-- **Commandes** : `npx tsc --noEmit -p .` OK ; `npm run lint` OK ; `npm test` 137 fichiers, 2385 réussis, 2 ignorés ; `npm run build` OK ; `npm run test:e2e` lancé, résultat dans le commit suivant.
+- **Commandes** : `npx tsc --noEmit -p .` OK ; `npm run lint` OK ; `npm test` 137 fichiers, 2385 réussis, 2 ignorés ; `npm run build` OK ; `npm run test:e2e` 164 réussis (24,0 min, commit `e558772`).
 - **Limites** : pas de voix (message lu) ; toute la salle entend, sans distance ; un seul sous-titre à la fois ; l’interphone n’a pas de voyant.
 - **Suite** : verdicts du lot 26 ; fusion dans `main` sur accord du concepteur.
 
