@@ -101,9 +101,9 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
   // both ends of each slider move it one step without dragging it.
   bar.innerHTML = `
     <div class="view-slider" title="Zoom : vers le haut, la caméra se rapproche (molette dans la vue)">
-      <button type="button" class="view-slider-end" data-view-step="zoom-in" aria-label="Rapprocher" title="Rapprocher">${icon('zoomIn')}</button>
+      <button type="button" class="view-slider-end has-icon" data-view-step="zoom-in" aria-label="Rapprocher" title="Rapprocher">${icon('zoomIn')}</button>
       <input data-view-zoom type="range" aria-label="Zoom" min="0" max="1" step="0.005">
-      <button type="button" class="view-slider-end" data-view-step="zoom-out" aria-label="Éloigner" title="Éloigner">${icon('zoomOut')}</button>
+      <button type="button" class="view-slider-end has-icon" data-view-step="zoom-out" aria-label="Éloigner" title="Éloigner">${icon('zoomOut')}</button>
     </div>
     <div class="view-cube-wrap" title="Glisser : tourner autour ; clic sur une face : voir de ce côté">
       <div class="view-cube" data-view-cube>
@@ -112,9 +112,9 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
       </div>
     </div>
     <div class="view-slider" title="Hauteur de la caméra : vers le haut, elle s’élève (sol → plafond)">
-      <button type="button" class="view-slider-end" data-view-step="up" aria-label="Monter la caméra" title="Monter la caméra">${icon('up')}</button>
+      <button type="button" class="view-slider-end has-icon" data-view-step="up" aria-label="Monter la caméra" title="Monter la caméra">${icon('up')}</button>
       <input data-view-height type="range" aria-label="Hauteur de la caméra" min="0" max="4" step="0.05">
-      <button type="button" class="view-slider-end" data-view-step="down" aria-label="Descendre la caméra" title="Descendre la caméra">${icon('down')}</button>
+      <button type="button" class="view-slider-end has-icon" data-view-step="down" aria-label="Descendre la caméra" title="Descendre la caméra">${icon('down')}</button>
     </div>`;
   stage.append(bar);
   const cube = bar.querySelector<HTMLElement>('[data-view-cube]')!;

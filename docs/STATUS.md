@@ -10,6 +10,7 @@ Branche `claude/magical-lovelace-2nh3wx`.
 - **Plage du zoom** (`src/apps/editor-camera-bar.ts`, `zoomRange`, `zoomToSlider`, `sliderToZoom`, purs) : de 0,4 m à 1,5 fois la distance de la vue d'ensemble (« Dessus » ou 3/4), en échelle logarithmique (haut : au plus près). Vitrine : vue 3/4 à 15,7 m, au dixième du curseur depuis le bas. La molette garde les limites de l'éditeur (0,4–60 m) ; au-delà de la plage, le curseur reste en bas.
 - **Boutons** : les icônes aux deux bouts des curseurs deviennent des boutons (« Rapprocher » / « Éloigner » : distance ÷ ou × 1,25 ; « Monter » / « Descendre la caméra » : un dixième de la hauteur de la salle, 10 cm au moins). Le curseur suit.
 - **Tests.** `npm run typecheck`, `npm run lint` : OK. `npm test` : 152 fichiers, 2502 passés, 2 ignorés (nouveau : plage et conversions du zoom, `tests/orbit-camera.test.ts`). `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test tests/e2e/agir-studio.spec.ts -g "caméra d’édition" --trace off` : 1 passé (curseur en haut et en bas, quatre boutons).
+- **Suite navigateur complète** (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off`, rendu logiciel, 20,8 min) : 187 passés, 2 échoués. `interface.spec.ts` (boutons à icône sans classe `has-icon`) : corrigé, repassé 2 fois sur 2. `engine-settings.spec.ts` « filtrage des ombres sans compiler de shader » (32 programmes au lieu de 31) : **échoue aussi sur `main` à `16b275b`**, sans lien avec ces lots ; à examiner.
 
 ## Accès : lien du Lab en édition, page joueur des niveaux de démo (2026-12-05)
 
