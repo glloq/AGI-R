@@ -1,4 +1,5 @@
 import type { Room } from '../content/room';
+import { keepsCameraOut } from './mesh-registry';
 
 type Vec3 = [number, number, number];
 
@@ -58,8 +59,9 @@ export interface Interior {
 export function roomInterior(room: Room): Interior | undefined {
   const min: Vec3 = [Infinity, Infinity, Infinity];
   const max: Vec3 = [-Infinity, -Infinity, -Infinity];
-  for (const { position, size, solid } of room.entities) {
-    if (!solid) continue;
+  for (const entity of room.entities) {
+    if (!keepsCameraOut(entity)) continue;
+    const { position, size } = entity;
     for (let axis = 0; axis < 3; axis++) {
       min[axis] = Math.min(min[axis]!, position[axis]! - size[axis]! / 2);
       max[axis] = Math.max(max[axis]!, position[axis]! + size[axis]! / 2);

@@ -12,7 +12,7 @@ const issues = (room: unknown) => {
 
 async function rooms(): Promise<{ key: string; room: Room }[]> {
   const scenes = await loadLabScenes();
-  return [...scenes.map(scene => ({ key: scene.key, room: roomSchema.parse(scene.room) })), ...campaignRooms.map(room => ({ key: room.id, room: roomSchema.parse(room) }))];
+  return [...scenes.map(scene => ({ key: scene.key, room: roomSchema.parse(scene.room) })), ...campaignRooms.map(source => { const room = roomSchema.parse(source); return { key: room.id, room }; })];
 }
 
 test('v34 : une salle v33 se relit à l’identique, aucun objet ne reçoit de configuration', () => {
@@ -33,7 +33,8 @@ test('type, LOD et comportement physique se lisent dans les données existantes'
   expect(meshKind({ ...base, solid: false, mechanism: { type: 'zone' } })).toBe('trigger');
   // A table with its top and legs: primitives combined, chosen automatically.
   expect(effectiveLod({ ...base, model: 'table', colliders: BOX })).toBe('compound');
-  expect(meshKind({ ...base, colliders: BOX, mesh: { geometric: true } })).toBe('geometric');
+  const geometric: Entity = { ...base, colliders: BOX, mesh: { geometric: true } };
+  expect(meshKind(geometric)).toBe('geometric');
   expect(effectiveLod({ ...base, colliders: BOX, mesh: { geometric: true } })).toBe('simplified');
   expect(physicsMode(base)).toBe('static');
   expect(physicsMode({ ...base, mechanism: { type: 'push-block', weight: 10 } })).toBe('dynamic');

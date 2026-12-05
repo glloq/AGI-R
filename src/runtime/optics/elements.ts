@@ -1,5 +1,6 @@
 import type { Entity } from '../../content/room';
 import { mirrorTilt } from '../signals';
+import { stopsLight } from '../mesh-registry';
 import { SPECTRA, type Rgb, type SpectrumName } from './spectrum';
 import { dot, sub, type ReadVec3, type Vec3 } from './vec';
 
@@ -149,7 +150,7 @@ export function opticalScene(
       elements.push({ kind: 'aperture', entity, centre, size: entity.size, frame: mirrorFrame(mechanism.axis, 0), opening: mechanism.diameter * share, round: mechanism.shape === 'circle' });
     } else if (mechanism?.type === 'receiver') {
       elements.push({ kind: 'receiver', entity, centre, size: entity.size, spectrum: mechanism.spectrum, ...(mechanism.threshold !== undefined ? { threshold: mechanism.threshold } : {}) });
-    } else if (entity.solid && mechanism?.type !== 'door' && (mechanism?.type !== 'slider' || mechanism.blocksLight)) {
+    } else if (stopsLight(entity) && mechanism?.type !== 'door' && (mechanism?.type !== 'slider' || mechanism.blocksLight)) {
       // Classic doors stay transparent to the beam (historical rule of the optics lab).
       elements.push({ kind: 'blocker', entity, centre, size: entity.size });
     }

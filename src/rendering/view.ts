@@ -2,7 +2,7 @@ import { fillHarmonics } from './fill-light';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
 import { nextPaint } from '../loading/browser';
-import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, type Indicator } from './kit/scene';
+import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, type Indicator } from './kit/scene';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { HEAD_LAMP_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
@@ -339,9 +339,10 @@ export class View {
     const statics = [];
     let backstage = 0;
     for (const entity of world.room.entities) {
-      // Backstage logic blocks are part of the simulation only: in play they have no object at all.
-      if (entity.backstage && !this.editable) {
-        backstage++;
+      // Backstage logic blocks are part of the simulation only: in play they have no object at all,
+      // like a mesh the author hid (an invisible wall still collides, Config Mesh v34).
+      if (!drawnInPlay(entity) && !this.editable) {
+        if (entity.backstage) backstage++;
         continue;
       }
       if (!this.addEntity(entity)) statics.push(entity);
@@ -668,7 +669,7 @@ export class View {
     }
     if (this.contactDirty) {
       // Play: merged patches of the props that never move; editor: of every solid (rebuilt on edits).
-      const entities = this.editable ? this.dynamic.map(item => item.entity) : world.room.entities;
+      const entities = this.editable ? this.dynamic.map(item => item.entity) : world.room.entities.filter(drawnInPlay);
       // What moves in play has no merged patch (it would stay behind): carried, pushed, animated.
       this.contact.setPatches(contactPatches(entities, entity => this.editable || (staysPut(entity) && !this.animated.has(entity.id))));
       // Play: blocks, lifts and doors keep a soft shadow that follows them.
@@ -773,7 +774,7 @@ export class View {
       // Editor: the camera is free; the walls and ceiling in the way are cut away below.
       const placed = this.editable && this.focus
         ? placeOrbit(target.toArray(), orbit, undefined, () => 1)
-        : placeOrbit(target.toArray(), orbit, this.interior, (a, b, margin) => world.obstruction(a, b, margin));
+        : placeOrbit(target.toArray(), orbit, this.interior, (a, b, margin) => world.obstruction(a, b, margin, undefined, 'camera'));
       // Smooth camera: eases towards the placement (no snapping when a wall forces a new view),
       // jumps on teleports and large changes. Frames continue only until it has settled.
       const now = performance.now();
@@ -890,7 +891,7 @@ export class View {
       replacement.traverse(node => {
         if (!(node instanceof T.Mesh)) return;
         node.castShadow = castsShadow(entity);
-        node.receiveShadow = true;
+        node.receiveShadow = receivesShadow(entity);
       });
       return replacement;
     };
@@ -1164,7 +1165,7 @@ export class View {
       object.traverse(node => {
         if (!(node instanceof T.Mesh)) return;
         node.castShadow = castsShadow(entity);
-        node.receiveShadow = true;
+        node.receiveShadow = receivesShadow(entity);
       });
       if (clue) {
         const glow = glbIndicator(object, entity.color, operated(entity) ? this.idleGlow : 0);
