@@ -705,13 +705,15 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 
 /* Left panel: the selection list above the catalogue and the tree (choosing on the left,
    settings on the right). */
+.scene-tree-select { margin-left: auto; min-width: 26px; padding: 0 4px; background: transparent; border: none; color: var(--muted); cursor: pointer; }
+.scene-tree-select + .scene-tree-eye { margin-left: 0; }
 .scene-tree-eye { margin-left: auto; min-width: 26px; padding: 0 4px; background: transparent; border: none; color: var(--accent, #91dbce); cursor: pointer; }
 .scene-tree-eye[data-hidden='true'] { color: #7a8790; }
 /* Floor-plan structure: crossed arrows, greyed while fixed; plain arrows once unlocked. */
 .scene-tree-lock { margin-left: auto; min-width: 26px; padding: 0 4px; background: transparent; border: none; color: #d7a464; cursor: pointer; }
 .scene-tree-lock[data-locked='true'] { color: #6b7780; }
 .scene-tree-lock .icon { width: 15px; height: 15px; }
-.scene-tree-lock + .scene-tree-eye { margin-left: 0; }
+.scene-tree-lock + .scene-tree-eye, .scene-tree-lock + .scene-tree-select { margin-left: 0; }
 
 /* « Plan » (docs/24): two modes in the header, the pen's opening bar, the plan with a context bar
    next to the selection, and the plan settings in the footer. */
@@ -785,7 +787,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .studio-modal[data-new-room] { width: min(52rem, calc(100% - 2rem)); }
 .studio-modal[data-new-room] .image-picker.image-picker-large { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 700px) { .studio-modal[data-new-room] .image-picker.image-picker-large { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.scene-tree-eye .icon { width: 15px; height: 15px; }
+.scene-tree-eye .icon, .scene-tree-select .icon { width: 15px; height: 15px; }
 .scene-tree-group .scene-tree-label { font-weight: 600; }
 .scene-tree-filter { display: grid; gap: 3px; margin: 6px 0; font-size: .8rem; }
 .scene-tree-filter[hidden] { display: none; }
