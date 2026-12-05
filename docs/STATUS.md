@@ -1,5 +1,54 @@
 # État du prototype AGI-R
 
+## Lab : Config Mesh dans l'inspecteur, arborescence par salle avec le type de mesh (ADR 0079) (2026-12-05)
+
+Branche `claude/magical-lovelace-2nh3wx`, base `38b1457`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Gain de simulation mesuré au banc Node. Pas qualifié sur matériel.**
+
+- **Format v34** (`src/content/mesh-config.ts`, migration identité) :
+  - `mesh` facultatif : `geometric`, `lod`, `lock`, `robot`, `camera`, `optics`, `receiveShadow`, `hidden`, chaque champ écrit seulement s'il s'écarte du défaut ;
+  - type et comportement physique déduits, conversions pures, validation `meshIssues` ;
+  - parité vérifiée sur toutes les scènes du Lab et de la campagne : une salle sans `mesh` est inchangée.
+- **Runtime** (`src/runtime/mesh-registry.ts`) : registres `robot`, `ground`, `slopes`, `camera`, `opaque`, construits une fois par monde.
+  - Déplacement, sol, rampes, gripper, orbite, faisceaux, projection photo, visée et lampes ne parcourent que leur registre.
+  - Un objet visuel n'est dans aucun : pas de collider, aucun test.
+  - Rendu : `receiveShadow` entre dans la clé de lot du kit, et `hidden` retire l'objet du dessin en jeu. L'éditeur le montre toujours.
+- **Cuisson** (`src/content/collision-bake.ts`, `src/apps/collision-geometry.ts`) : enveloppe en 6 tranches, voxels 4³ et 8³, fusion gloutonne, réduction à 12 boîtes, stockées dans `colliders`. Un changement de modèle recalcule le même LOD ; s'il est verrouillé et impossible, il est refusé.
+- **Inspecteur** (`src/apps/mesh-panel.ts`) : section « Config Mesh » juste avant « Apparence ».
+  - Réglages : type, LOD et cadenas, comportement physique, collisions robot et caméra, interaction, lasers et projecteur, ombres, visibilité.
+  - Seuls les réglages du type sont affichés. Une sélection multiple s'applique en un pas d'annulation, et les LOD verrouillés sont respectés.
+  - « Voir les collisions » relie enfin le calque debug à l'interface, en couleurs par type.
+  - Doublons retirés : la case « Plateau et pieds » du Lab (c'est le LOD « Primitives combinées ») et la section « Saisie » de la fiche, déplacée dans « Interaction ».
+- **Arborescence** (`src/apps/scene-tree.ts`) :
+  - une marque de type devant chaque nom, recalculée à chaque modification ;
+  - tout est rangé par salle : un groupe ouvert sans plan d'étage ; avec un plan, une salle par pièce, plus « Hors des pièces » ;
+  - le robot et la lumière globale restent en tête ;
+  - la flèche d'une salle sélectionne tout son contenu, ce qui sert de réglage de groupe.
+- **Scène reproductible** : `?page=studio&scene=config-mesh` (`src/content/mesh-config-lab.ts`, objectifs `zone` puis `lamp`). Elle contient une table en mesh précis verrouillé, un bureau simplifié, une plante visuelle, une zone déclencheur, une vitre qui laisse passer la lumière, un rideau traversable, un mur invisible et une caisse poussable.
+- **Mesures** :
+  - Banc de simulation (`AGI_R_BENCH_RUNS=3 npm run bench:sim`, `docs/engine/data/sim-bench-avant-mesh.json` contre `sim-bench-apres-mesh.json`) : **0 différence d'état final sur 384**. Le temps par pas baisse dans tous les modes :
+
+    | Mode | Avant (µs) | Après (µs) | Écart |
+    |---|---|---|---|
+    | Repos | 252,4 | 232,6 | −7,8 % |
+    | Conduite | 522,8 | 442,2 | −15,4 % |
+    | Conduite + lampe | 522,8 | 441,4 | −15,6 % |
+    | Conduite + projecteur | 656,9 | 585,7 | −10,8 % |
+
+  - Dans les scènes du Lab, sur 2 503 corps, 1 312 sont dans le registre du robot : 48 % sortent des boucles.
+  - Cuisson (Node, une fois, dans l'éditeur) : 0,8 à 4 ms en simplifié ou précis, 7 à 16 ms en enveloppe.
+- **Tests** :
+  - `npm run typecheck` et `npm run lint` : OK.
+  - `npm test` : 156 fichiers, 2 522 passés, 2 ignorés. Nouveaux : `mesh-config`, `mesh-registry`, `collision-bake` (dont le changement de modèle et le verrou), `mesh-config-lab` (registres, conduite sous la table, à travers le rideau, arrêt sur la vitre et le mur invisible ; un contrôle sans cuisson confirme que la table arrête le robot).
+  - `npm run build` : OK.
+  - Navigateur : `tests/e2e/mesh-config.spec.ts`, 1 passé. Il couvre l'ordre de l'arborescence, les marques, la section avant « Apparence », les réglages par type, l'annulation et le rétablissement, l'option robot, le LOD verrouillé, la salle entière et « Voir les collisions ».
+  - Suite navigateur complète : en cours au moment de ce commit, résultat ajouté au commit suivant.
+- **Limites** :
+  - Pas de cuisson depuis un modèle importé (GLB) : il garde ses boîtes.
+  - L'enveloppe est faite de tranches de boîtes, le moteur ne collisionnant que des boîtes.
+  - Gain non mesuré sur matériel, ni dans le navigateur.
+
 ## Éditeur : zoom adapté à la salle, boutons + / − du zoom et de la hauteur (2026-12-05)
 
 Branche `claude/magical-lovelace-2nh3wx`.

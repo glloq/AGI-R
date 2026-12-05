@@ -212,16 +212,31 @@ Le panneau droit regroupe, de haut en bas ([docs/34](34-inspecteur-contextuel.md
 | Porte, sortie, interrupteur, bouton temporisé, objet à collecter, socle, bloc, plaque de poids | Fiches typées ; « S’ouvre quand : … » (porte), « Se déverrouille quand : … » (sortie verrouillée) |
 | Levier, manivelle | Champs du type et panneau du joueur : aperçu ; pour le levier, un cran choisi dans l’aperçu se règle au curseur, « + Cran après celui-ci », « Retirer ce cran », ou tous les crans saisis en degrés |
 | Capteurs, optique, logique, ascenseur, coulisse, compteur… | Champs décrits par `content/mechanism-fields.ts` : libellés français, angles en degrés, parts en %, réglages fins repliés ; ouverture d’une coulisse comme une porte, ordre d’une séquence (+ A, + B, + C), grille cliquable d’une matrice photosensible. Rien pour ET, OU, NON, XOR, voyant et plaque de présence, que leurs connexions suffisent à régler |
-| Petit objet non solide (24 cm au plus) | Saisissable par la pince |
 | Mur, sol, décor | Pas de section Fonctionnement |
 
 **Connexions** (seulement pour ce qui a une entrée ou une sortie ; la fiche reprend la ligne utile : « S’ouvre quand », « S’allume quand », « Monte quand », « Suit l’angle de »…) : chaque entrée avec sa source ou une liste « commandée par » des sorties du même type ; la sortie avec ses destinations et une liste « Relier la sortie à » des entrées libres compatibles ; « Relier dans la vue ». Les liaisons portent des oui/non ou des nombres (un levier ou une manivelle envoie son cran, [docs/35](35-signaux-crans-et-nombres.md)) ; une entrée oui/non propose aussi « *Levier* au cran… », qui ajoute et relie un comparateur. Une pièce qui bouge (miroir, lentille, coulisse, diaphragme, transmission) a sa fiche « Positions » : régulières ou une valeur par cran, ou « Suivre les crans du levier ». Les autres objets sont nommés, jamais par leur identifiant ; un nom choisit l’objet.
+
+**Config Mesh** ([ADR 0079](adr/0079-config-mesh.md), `apps/mesh-panel.ts`) : section repliable juste avant « Apparence ». Elle dit ce qu'est l'objet pour chaque sous-système et n'affiche que les réglages de son type :
+- **Type de mesh** : visuel uniquement (gris), collision simplifiée (vert), collision géométrique (bleu), volume déclencheur (jaune).
+- **Collision LOD** : primitive, primitives combinées, enveloppe convexe, mesh simplifié, mesh précis ou automatique. Les trois derniers sont cuits en 12 boîtes au plus depuis le maillage du kit.
+- **Verrouillage du LOD** (cadenas) pour un objet critique d'une énigme.
+- **Comportement physique** : statique ou dynamique (bloc poussé), ou cinématique (lu seulement, quand un mécanisme ou une animation le déplace).
+- **Collisions** avec le robot et avec la caméra.
+- **Interaction** : saisissable par la pince, ce que le robot en fait.
+- **Lasers et projecteur** : « Arrête la lumière ».
+- **Éclairage et ombres** : projette, reçoit.
+- **Mesh visible en jeu**.
+- **« Voir les collisions »** : boîtes testées par le moteur dans la vue.
+
+Avec plusieurs objets choisis (Maj+clic, ou la flèche d'une salle dans l'arborescence), un réglage s'applique à tous ceux qui l'acceptent, en une seule étape d'annulation. Un LOD verrouillé n'est jamais changé. Scène : `?page=studio&scene=config-mesh`.
 
 Chaque changement s’applique seul (au changement, ou en quittant un champ de texte), passe par la validation du schéma et crée une étape d’annulation : il n’y a plus de bouton « Appliquer ». Un contrôle en cours d’utilisation garde son panneau.
 
 ## Arborescence et liaisons (assemblage)
 
 **Robot en tête** : la première ligne est « Robot R‑01 · Départ », avant la lumière globale. Un clic arme l’outil « Placer le départ du robot » : le clic suivant dans la vue pose son point de départ.
+
+**Tout est rangé par salle**, sous le robot et la lumière globale. Une salle sans plan d'étage est un seul groupe, ouvert par défaut et repliable. Avec un plan d'étage, voir ci-dessous ; ce qui est hors des pièces va dans « Hors des pièces ». Devant chaque nom, une **marque du type de mesh** (gris, vert, bleu, jaune, voir « Config Mesh ») suit chaque changement. La **flèche** d'une salle sélectionne tout ce qu'elle contient.
 
 **Par pièces** (salle construite avec le plan d’étage, `content/room-groups.ts`) :
 - chaque pièce est un nœud qui regroupe son sol, son plafond, les murs qui ne donnent que sur elle et tout ce qui s’y trouve (rattaché à son support, sinon selon sa position) ;
@@ -244,7 +259,7 @@ Le menu « Scène » propose la vitrine, sept salles de présentation fermées (
 
 ## Couches de débogage
 
-Retirées de l’interface le 2026-12-02 avec le panneau Tests ([ADR 0039](adr/0039-editeur-barre-de-reglages-et-outils.md)). Le moteur garde les couches (boîtes de collision, cônes des lumières, zones, optique : `session.setDebug`, chargées à la demande) ; aucune commande du Lab ne les active plus. De même, la pause et le pas à pas, la vérification et l’export du rejeu, les signaux en direct et la matrice de validation du Sandbox n’ont plus d’interface : leurs modules (`runtime/replay.ts`, `core/sandbox-check.ts`) restent testés en unitaire. La trace des signaux reste dans la page sans être affichée (`[data-trace]`, diagnostic des tests).
+Retirées de l’interface le 2026-12-02 avec le panneau Tests ([ADR 0039](adr/0039-editeur-barre-de-reglages-et-outils.md)). Le moteur garde les couches (boîtes de collision, cônes des lumières, zones, optique : `session.setDebug`, chargées à la demande). Depuis le 2026-12-05, « Config Mesh » → « Voir les collisions » active les boîtes de collision (vertes ou bleues selon le type) et les zones (jaunes). De même, la pause et le pas à pas, la vérification et l’export du rejeu, les signaux en direct et la matrice de validation du Sandbox n’ont plus d’interface : leurs modules (`runtime/replay.ts`, `core/sandbox-check.ts`) restent testés en unitaire. La trace des signaux reste dans la page sans être affichée (`[data-trace]`, diagnostic des tests).
 
 ## Style de salle
 
