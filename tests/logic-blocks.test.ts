@@ -236,7 +236,7 @@ test('une salle enregistrée « v27 » ou « v28 » avant la renumérotation se 
 });
 
 test('schéma v32 : une salle v31 se relit à l’identique ; « au moins N » est borné de 1 à 4', () => {
-  expect(ROOM_SCHEMA_VERSION).toBe(32);
+  expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(32);
   const current = parse([toggle('a'), toggle('b'), logic('g', { type: 'or' }), logic('c', { type: 'compare', mode: 'equal', value: 2 })], [{ from: 'a', to: 'g', input: 'a' }, { from: 'b', to: 'g', input: 'b' }]);
   const old = { ...current, schemaVersion: 31 };
   expect(roomSchema.parse(migrateRoom(old))).toEqual(current);

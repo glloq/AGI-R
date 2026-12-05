@@ -27,7 +27,8 @@ export interface SpeakerState { last: boolean; elapsed: number; plays: number }
 
 /** An announcement being made, for the subtitle. */
 export interface Announcement {
-  readonly entity: Entity;
+  /** The speaker, or for a message of the reactions (docs/45) a name to show. */
+  readonly entity: Pick<Entity, 'id' | 'label'>;
   readonly message: string;
   readonly tones: string;
   /** 0 when it starts, 1 when it ends. */

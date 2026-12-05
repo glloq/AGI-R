@@ -627,6 +627,8 @@ export function startSession(
         else if (sounds.play(cue.cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       }
     }
+    // Sounds the reactions asked for (docs/45), heard the same way.
+    for (const cue of world.reactionCues) if (sounds.play(cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
     // Actions already applied between ticks are logged first: replay applies them at tick start.
     const logged = [...immediate, ...actions];
     if (logged.length || drive[0] || drive[1]) {

@@ -187,6 +187,11 @@ export class AnimationEngine {
     return clip?.stateful ? this.players[clip.index] : undefined;
   }
 
+  /** Where a clip kept in the world state is (idle, playing, paused, done); undefined for an ambient one. */
+  status(id: string): PlayerStatus | undefined {
+    return this.find(id)?.status;
+  }
+
   /** Starts a clip from its beginning (its end when reversed). False when refused or queued. */
   play(id: string): boolean {
     const player = this.find(id);

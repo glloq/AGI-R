@@ -1,0 +1,510 @@
+import * as z from 'zod/mini';
+import {
+  compareValue, memoryStart, REACTION_LIMITS, type ClipCommand, type Condition, type Memory, type Reaction, type Step, type Term, type Trigger,
+} from '../content/reactions';
+import type { animationCues } from '../content/animation/schema';
+
+/**
+ * The runner of the reactions of a room (docs/45, ADR 0078). Stepped once per simulation tick,
+ * after the signals: it finds the events of the tick, starts the reactions they trigger and runs
+ * every reaction in progress until it waits. Fixed order (the list of the room), fixed step, no
+ * chance: a game replays identically. Its whole state is a few numbers per reaction, saved with
+ * the world.
+ *
+ * Each reaction is compiled once into a flat list of operations with jumps (« Répéter » and
+ * « Si » become counters and jumps), so a reaction in progress is a position, a wait and counters.
+ *
+ * What it commands goes through `ReactionHost.command`: the world holds one virtual source per
+ * input commanded, as a link would. Memories are outputs of the world too (objectives read them).
+ */
+
+type Signal = boolean | number;
+type Cue = (typeof animationCues)[number];
+export type ClipStatus = 'idle' | 'playing' | 'paused' | 'done';
+
+export interface ReactionHost {
+  signal(entity: string): Signal | undefined;
+  clipStatus(clip: string): ClipStatus | undefined;
+  clip(command: ClipCommand, clip: string): void;
+  objectivesDone(): boolean;
+  /** Commits values of virtual sources and memories; false when the world refused them (a door on the robot). */
+  command(updates: readonly (readonly [string, Signal])[]): boolean;
+  sound(cue: Cue): void;
+  say(text: string, seconds: number): void;
+}
+
+/** Where a reaction commands an input of an object, in the world's outputs. */
+export const commandSource = (key: string) => `~${key}`;
+export const isCommandSource = (id: string) => id.startsWith('~');
+
+// ---- Compilation --------------------------------------------------------------------------------
+
+type Op =
+  | { readonly op: 'do'; readonly step: Step }
+  | { readonly op: 'count'; readonly counter: number; readonly times: number | 'forever' }
+  | { readonly op: 'loop'; readonly counter: number; readonly to: number }
+  | { readonly op: 'unless'; readonly condition: Condition; readonly to: number }
+  | { readonly op: 'jump'; readonly to: number };
+
+interface Program { readonly ops: readonly Op[]; readonly counters: number }
+
+function compile(steps: readonly Step[]): Program {
+  const ops: Op[] = [];
+  let counters = 0;
+  const emit = (list: readonly Step[]) => {
+    for (const step of list) {
+      if (step.do === 'repeat') {
+        const counter = counters++;
+        ops.push({ op: 'count', counter, times: step.times });
+        const start = ops.length;
+        emit(step.steps);
+        ops.push({ op: 'loop', counter, to: start });
+      } else if (step.do === 'if') {
+        const test = ops.length;
+        ops.push({ op: 'jump', to: -1 });
+        emit(step.then);
+        let skip = -1;
+        if (step.else) { skip = ops.length; ops.push({ op: 'jump', to: -1 }); }
+        ops[test] = { op: 'unless', condition: step.if, to: ops.length };
+        if (step.else) {
+          emit(step.else);
+          ops[skip] = { op: 'jump', to: ops.length };
+        }
+      } else ops.push({ op: 'do', step });
+    }
+  };
+  emit(steps);
+  return { ops, counters };
+}
+
+// ---- State --------------------------------------------------------------------------------------
+
+const finite = z.number();
+const instanceSchema = z.strictObject({ pc: z.int().check(z.gte(0)), wait: finite, counters: z.array(finite), queued: z.boolean() });
+export const reactionStateSchema = z.strictObject({
+  started: z.boolean(),
+  objectives: z.boolean(),
+  last: z.record(z.string(), z.union([z.boolean(), finite, z.string()])),
+  held: z.record(z.string(), finite),
+  clocks: z.record(z.string(), finite),
+  memories: z.record(z.string(), z.union([z.boolean(), finite])),
+  commanded: z.record(z.string(), z.union([z.boolean(), finite])),
+  pulses: z.record(z.string(), finite),
+  messages: z.array(z.string()),
+  done: z.array(z.string()),
+  running: z.record(z.string(), instanceSchema),
+});
+export type ReactionState = z.infer<typeof reactionStateSchema>;
+
+interface Instance { pc: number; wait: number; counters: number[]; queued: boolean }
+
+/** One fact of the journal of the atelier (docs/45 § 11.5), kept only while traced. */
+export interface ReactionLogEntry { readonly time: number; readonly reaction?: string; readonly text: string }
+const LOG_SIZE = 200;
+/** Turns of « Répéter sans fin »: a number a save can hold (a tick each turn: more than a year of play). */
+const FOREVER = 1e9;
+
+export interface ReactionRoom {
+  readonly reactions?: readonly Reaction[] | undefined;
+  readonly memories?: readonly Memory[] | undefined;
+  readonly entities: readonly { readonly id: string; readonly mechanism?: { readonly type: string; readonly on?: boolean } | undefined }[];
+}
+
+export class Reactions {
+  private readonly reactions: readonly Reaction[];
+  private readonly programs: readonly Program[];
+  private readonly memories: ReadonlyMap<string, Memory>;
+  /** Signals the triggers compare from one tick to the next. */
+  private readonly watched: readonly string[];
+  private readonly clipsWatched: readonly string[];
+  /** `entity/input` → its type, every input some reaction commands. */
+  readonly inputs: ReadonlyMap<string, 'boolean' | 'number'>;
+  private state: ReactionState;
+  private activated = new Set<string>();
+  private tracing = false;
+  readonly log: ReactionLogEntry[] = [];
+  /** Incremented whenever something visible to the atelier changed (a start, an action, an end). */
+  revision = 0;
+
+  constructor(room: ReactionRoom, inputs: ReadonlyMap<string, 'boolean' | 'number'>, private readonly host: ReactionHost) {
+    this.reactions = room.reactions ?? [];
+    this.programs = this.reactions.map(reaction => compile(reaction.do));
+    this.memories = new Map((room.memories ?? []).map(memory => [memory.id, memory]));
+    this.inputs = inputs;
+    const watched = new Set<string>();
+    const clips = new Set<string>();
+    for (const reaction of this.reactions) {
+      for (const trigger of reaction.when) {
+        if ('entity' in trigger) watched.add(trigger.entity);
+        if ('memory' in trigger) watched.add(trigger.memory);
+        if ('clip' in trigger) clips.add(trigger.clip);
+      }
+    }
+    this.watched = [...watched];
+    this.clipsWatched = [...clips];
+    this.state = {
+      started: false, objectives: false, last: {}, held: {}, clocks: {},
+      memories: Object.fromEntries((room.memories ?? []).map(memory => [memory.id, memoryStart(memory)])),
+      commanded: {}, pulses: {}, messages: [], done: [], running: {},
+    };
+  }
+
+  /** Values the world starts with: memories, and lights commanded by reactions keep their configured state. */
+  initialOutputs(room: ReactionRoom): [string, Signal][] {
+    const outputs: [string, Signal][] = Object.entries(this.state.memories);
+    for (const [key, type] of this.inputs) {
+      const [entity] = key.split('/');
+      const mechanism = room.entities.find(item => item.id === entity)?.mechanism;
+      if (type === 'boolean' && mechanism?.type === 'light' && key.endsWith('/in') && mechanism.on === true) {
+        this.state.commanded[key] = true;
+        outputs.push([commandSource(key), true]);
+      }
+    }
+    return outputs;
+  }
+
+  /** The first signals of the room, before any tick: an input already on at the start is not an event. */
+  prime() {
+    for (const id of this.watched) this.state.last[id] = this.value(id) ?? false;
+    for (const clip of this.clipsWatched) this.state.last[`clip:${clip}`] = this.host.clipStatus(clip) ?? 'idle';
+  }
+
+  /** The player operated `entity` (E, a step, a number, an answer): « est actionné » on the next step. */
+  activate(entity: string) {
+    this.activated.add(entity);
+  }
+
+  trace(on: boolean) {
+    this.tracing = on;
+    if (!on) this.log.length = 0;
+  }
+
+  private note(time: number, text: string, reaction?: string) {
+    this.revision++;
+    if (!this.tracing) return;
+    if (this.log.length >= LOG_SIZE) this.log.shift();
+    this.log.push({ time, text, ...(reaction ? { reaction } : {}) });
+  }
+
+  // ---- Reading -------------------------------------------------------------------------------
+
+  private value(id: string): Signal | undefined {
+    return this.memories.has(id) ? this.state.memories[id] : this.host.signal(id);
+  }
+
+  private term(term: Term): boolean {
+    if ('clip' in term) {
+      const status = this.host.clipStatus(term.clip) ?? 'idle';
+      return term.is === 'running' ? status === 'playing' || status === 'paused' : term.is === 'done' ? status === 'done' : status === 'idle';
+    }
+    const value = 'entity' in term ? this.host.signal(term.entity) : this.state.memories[term.memory];
+    if ('is' in term) return (value === true) === term.is;
+    if ('step' in term) {
+      const memory = this.memories.get(term.memory);
+      return memory?.kind === 'steps' && value === memory.values.indexOf(term.step) + 1;
+    }
+    return typeof value === 'number' && compareValue(term.compare, value, term.value);
+  }
+
+  condition(condition: Condition): boolean {
+    let met = 0;
+    for (const term of condition.terms) if (this.term(term)) met++;
+    if (condition.mode === 'all') return met === condition.terms.length;
+    if (condition.mode === 'any') return met > 0;
+    return met >= (condition.count ?? 1);
+  }
+
+  // ---- One tick -------------------------------------------------------------------------------
+
+  step(time: number, seconds: number) {
+    const fired = this.events(seconds);
+    const updates = new Map<string, Signal>();
+    // Pulses end first: an action of this tick may start a new one on the same input.
+    for (const [key, until] of Object.entries(this.state.pulses)) {
+      if (time + 1e-9 < until) continue;
+      delete this.state.pulses[key];
+      this.set(key, false, updates);
+    }
+    this.reactions.forEach((reaction, index) => {
+      if (fired[index]) this.trigger(index, time);
+    });
+    this.reactions.forEach((reaction, index) => {
+      const instance = this.state.running[reaction.id];
+      if (instance) this.run(index, instance, time, seconds, updates);
+    });
+    this.flush(updates);
+  }
+
+  /** Which reactions the events of this tick trigger (by index). */
+  private events(seconds: number): boolean[] {
+    const now = new Map<string, Signal | string>();
+    for (const id of this.watched) now.set(id, this.value(id) ?? false);
+    for (const clip of this.clipsWatched) now.set(`clip:${clip}`, this.host.clipStatus(clip) ?? 'idle');
+    const last = this.state.last;
+    const starting = !this.state.started;
+    this.state.started = true;
+    const done = this.host.objectivesDone();
+    const completed = done && !this.state.objectives;
+    this.state.objectives = done;
+    const messages = new Set(this.state.messages);
+    this.state.messages = [];
+    const activated = this.activated;
+    this.activated = new Set();
+    const fired = this.reactions.map((reaction, index) => {
+      let hit = false;
+      reaction.when.forEach((trigger, at) => {
+        if (this.fires(trigger, `${index}.${at}`, now, last, seconds, starting, completed, messages, activated)) hit = true;
+      });
+      return hit;
+    });
+    for (const [id, value] of now) last[id] = value;
+    return fired;
+  }
+
+  private fires(trigger: Trigger, key: string, now: ReadonlyMap<string, Signal | string>, last: Record<string, Signal | string>,
+    seconds: number, starting: boolean, completed: boolean, messages: ReadonlySet<string>, activated: ReadonlySet<string>): boolean {
+    const before = (id: string) => last[id];
+    switch (trigger.on) {
+      case 'activated': return activated.has(trigger.entity);
+      case 'turns-on': return now.get(trigger.entity) === true && before(trigger.entity) !== true;
+      case 'turns-off': return now.get(trigger.entity) !== true && before(trigger.entity) === true;
+      case 'held': {
+        if (now.get(trigger.entity) !== true) { delete this.state.held[key]; return false; }
+        const held = this.state.held[key] ?? 0;
+        if (held < 0) return false;
+        const next = held + seconds;
+        // Fired once per stay: -1 until the signal falls again.
+        if (next + 1e-9 >= trigger.seconds) { this.state.held[key] = -1; return true; }
+        this.state.held[key] = next;
+        return false;
+      }
+      case 'changes': return now.get(trigger.entity) !== before(trigger.entity);
+      case 'memory-changes': return now.get(trigger.memory) !== before(trigger.memory);
+      case 'reaches': case 'memory-reaches': {
+        const id = trigger.on === 'reaches' ? trigger.entity : trigger.memory;
+        const value = now.get(id);
+        const prior = before(id);
+        const meets = (item: unknown) => typeof item === 'number' && compareValue(trigger.compare, item, trigger.value);
+        return meets(value) && !meets(prior);
+      }
+      case 'memory-step': {
+        const memory = this.memories.get(trigger.memory);
+        const wanted = memory?.kind === 'steps' ? memory.values.indexOf(trigger.step) + 1 : -1;
+        return now.get(trigger.memory) === wanted && before(trigger.memory) !== wanted;
+      }
+      case 'clip-starts': return now.get(`clip:${trigger.clip}`) === 'playing' && before(`clip:${trigger.clip}`) !== 'playing' && before(`clip:${trigger.clip}`) !== 'paused';
+      case 'clip-ends': return now.get(`clip:${trigger.clip}`) === 'done' && before(`clip:${trigger.clip}`) !== 'done';
+      case 'level-starts': return starting;
+      case 'objectives-done': return completed;
+      case 'message': return messages.has(trigger.message);
+      case 'every': {
+        const phase = (this.state.clocks[key] ?? 0) + seconds;
+        const hit = phase + 1e-9 >= trigger.seconds;
+        this.state.clocks[key] = hit ? Math.max(0, phase - trigger.seconds) : phase;
+        return hit;
+      }
+    }
+  }
+
+  /** A reaction is triggered: started, unless it may not be now. */
+  private trigger(index: number, time: number) {
+    const reaction = this.reactions[index]!;
+    if (reaction.enabled === false || (reaction.once && this.state.done.includes(reaction.id))) return;
+    if (reaction.if && !this.condition(reaction.if)) {
+      this.note(time, 'déclenchée, condition fausse : rien n’est fait', reaction.id);
+      return;
+    }
+    const running = this.state.running[reaction.id];
+    if (running) {
+      if (reaction.rerun === 'ignore') return;
+      if (reaction.rerun === 'queue') { running.queued = true; this.note(time, 'déclenchée pendant qu’elle se déroule : elle rejouera ensuite', reaction.id); return; }
+    }
+    this.start(index, time, running ? 'relancée' : 'lancée');
+  }
+
+  private start(index: number, time: number, how: string) {
+    const reaction = this.reactions[index]!;
+    if (reaction.once && !this.state.done.includes(reaction.id)) this.state.done.push(reaction.id);
+    this.state.running[reaction.id] = { pc: 0, wait: 0, counters: new Array<number>(this.programs[index]!.counters).fill(0), queued: false };
+    this.note(time, how, reaction.id);
+  }
+
+  /** Runs one reaction in progress until it waits, ends, or has done its share of this tick. */
+  private run(index: number, instance: Instance, time: number, seconds: number, updates: Map<string, Signal>) {
+    const reaction = this.reactions[index]!;
+    const { ops } = this.programs[index]!;
+    if (instance.wait > 0) {
+      instance.wait -= seconds;
+      if (instance.wait > 1e-9) return;
+      instance.wait = 0;
+    }
+    for (let budget = REACTION_LIMITS.perTick; budget > 0; budget--) {
+      if (this.state.running[reaction.id] !== instance) return;
+      const op = ops[instance.pc];
+      if (!op) {
+        delete this.state.running[reaction.id];
+        this.note(time, 'terminée', reaction.id);
+        if (instance.queued) this.start(index, time, 'relancée (en attente)');
+        return;
+      }
+      switch (op.op) {
+        case 'count': instance.counters[op.counter] = op.times === 'forever' ? FOREVER : op.times; instance.pc++; break;
+        case 'loop': {
+          const left = (instance.counters[op.counter] ?? 0) - 1;
+          instance.counters[op.counter] = left;
+          instance.pc = left > 0 ? op.to : instance.pc + 1;
+          break;
+        }
+        case 'unless': instance.pc = this.condition(op.condition) ? instance.pc + 1 : op.to; break;
+        case 'jump': instance.pc = op.to; break;
+        case 'do': {
+          const held = this.act(op.step, reaction, instance, time, updates);
+          if (held) return;
+          break;
+        }
+      }
+    }
+    // A « Répéter » without any wait: stopped, said in the journal and by « À vérifier ».
+    delete this.state.running[reaction.id];
+    this.note(time, `arrêtée : plus de ${REACTION_LIMITS.perTick} actions dans un seul instant (un « Répéter » sans attente ?)`, reaction.id);
+  }
+
+  /** Does one action; true when the reaction must wait (it stays on this action or the next). */
+  private act(step: Step, reaction: Reaction, instance: Instance, time: number, updates: Map<string, Signal>): boolean {
+    switch (step.do) {
+      case 'set': this.set(`${step.entity}/${step.input}`, step.value, updates); break;
+      case 'toggle': {
+        const key = `${step.entity}/${step.input}`;
+        this.set(key, !(updates.get(commandSource(key)) ?? this.state.commanded[key] ?? false), updates);
+        break;
+      }
+      case 'pulse': {
+        const key = `${step.entity}/${step.input}`;
+        this.set(key, true, updates);
+        this.state.pulses[key] = time + REACTION_LIMITS.pulse;
+        break;
+      }
+      case 'set-number': this.set(`${step.entity}/${step.input}`, step.value, updates); break;
+      case 'wait':
+        instance.pc++;
+        instance.wait = step.seconds;
+        return true;
+      case 'wait-until':
+        if (!this.condition(step.until)) return true;
+        break;
+      case 'wait-clip': {
+        const status = this.host.clipStatus(step.clip);
+        if (status === 'playing' || status === 'paused') return true;
+        break;
+      }
+      case 'play': case 'stop': case 'pause': case 'resume': case 'rewind': this.host.clip(step.do, step.clip); break;
+      case 'sound': this.host.sound(step.cue); break;
+      case 'say': this.host.say(step.text, step.seconds); this.note(time, `message : « ${step.text} »`, reaction.id); break;
+      case 'set-memory': {
+        const memory = this.memories.get(step.memory);
+        const value = memory?.kind === 'steps' && typeof step.value === 'string' ? memory.values.indexOf(step.value) + 1 : step.value;
+        if (typeof value !== 'string') this.remember(step.memory, value, updates);
+        break;
+      }
+      case 'add-memory': {
+        const value = this.state.memories[step.memory];
+        if (typeof value === 'number') this.remember(step.memory, value + step.value, updates);
+        break;
+      }
+      case 'toggle-memory': this.remember(step.memory, this.state.memories[step.memory] !== true, updates); break;
+      case 'send':
+        if (!this.state.messages.includes(step.message)) this.state.messages.push(step.message);
+        this.note(time, `message « ${step.message} » envoyé`, reaction.id);
+        break;
+      case 'stop-reaction': {
+        const target = step.reaction ?? reaction.id;
+        if (this.state.running[target]) {
+          delete this.state.running[target];
+          this.note(time, 'arrêtée', target);
+        }
+        if (target === reaction.id) return true;
+        break;
+      }
+      default: break;
+    }
+    instance.pc++;
+    return false;
+  }
+
+  private set(key: string, value: Signal, updates: Map<string, Signal>) {
+    this.state.commanded[key] = value;
+    updates.set(commandSource(key), value);
+  }
+
+  private remember(id: string, value: Signal, updates: Map<string, Signal>) {
+    const memory = this.memories.get(id);
+    if (!memory) return;
+    const kept = memory.kind === 'counter' && typeof value === 'number' ? Math.max(memory.min, Math.min(memory.max, value))
+      : memory.kind === 'steps' && typeof value === 'number' ? Math.max(1, Math.min(memory.values.length, Math.round(value))) : value;
+    this.state.memories[id] = kept;
+    updates.set(id, kept);
+  }
+
+  /**
+   * Hands the values of this tick to the world in one go. A value the world refuses (a door that
+   * would close on the robot) is kept as wanted and tried again at the next tick.
+   */
+  private flush(updates: Map<string, Signal>) {
+    // Inputs a former tick could not set yet are tried again.
+    for (const [key, value] of Object.entries(this.state.commanded)) {
+      const id = commandSource(key);
+      if (!updates.has(id) && this.pending.has(id)) updates.set(id, value);
+    }
+    if (!updates.size) return;
+    const all = [...updates];
+    if (this.host.command(all)) { this.pending.clear(); return; }
+    this.pending.clear();
+    for (const update of all) if (!this.host.command([update])) this.pending.add(update[0]);
+  }
+  private readonly pending = new Set<string>();
+
+  // ---- Reading for the atelier and the tests ---------------------------------------------------
+
+  /** The action a reaction is at (index in its compiled list), or undefined when it is not running. */
+  progress(reaction: string): { readonly step: Step | undefined; readonly wait: number } | undefined {
+    const index = this.reactions.findIndex(item => item.id === reaction);
+    const instance = this.state.running[reaction];
+    if (index < 0 || !instance) return undefined;
+    const op = this.programs[index]!.ops[instance.pc];
+    return { step: op?.op === 'do' ? op.step : undefined, wait: Math.max(0, instance.wait) };
+  }
+
+  get running(): readonly string[] {
+    return Object.keys(this.state.running);
+  }
+
+  memory(id: string): Signal | undefined {
+    return this.state.memories[id];
+  }
+
+  snapshot(): ReactionState {
+    return structuredClone(this.state);
+  }
+
+  /** Takes a saved state; false when it names a reaction, a memory or an input this room does not have. */
+  restore(state: ReactionState | undefined): boolean {
+    if (!state) return true;
+    const ids = new Set(this.reactions.map(reaction => reaction.id));
+    if (!Object.keys(state.running).every(id => ids.has(id)) || !state.done.every(id => ids.has(id))) return false;
+    if (!Object.keys(state.memories).every(id => this.memories.has(id))) return false;
+    if (!Object.keys(state.commanded).every(key => this.inputs.has(key))) return false;
+    for (const [id, instance] of Object.entries(state.running)) {
+      const program = this.programs[this.reactions.findIndex(reaction => reaction.id === id)]!;
+      if (instance.pc > program.ops.length || instance.counters.length !== program.counters) return false;
+    }
+    this.state = structuredClone({ ...state, memories: { ...this.state.memories, ...state.memories } });
+    this.pending.clear();
+    this.revision++;
+    return true;
+  }
+
+  /** Outputs of the world after a restore: memories and the inputs commanded. */
+  outputs(): [string, Signal][] {
+    return [...Object.entries(this.state.memories), ...Object.entries(this.state.commanded).map(([key, value]) => [commandSource(key), value] as [string, Signal])];
+  }
+}

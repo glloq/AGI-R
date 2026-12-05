@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 import { capabilityIds } from '../content/level-settings';
 import { projectorSchema, type PhotoContent, type ProjectorChange } from './robot-projector';
+import { reactionStateSchema } from './reactions';
 
 const coordinate = z.number().check(z.gte(-100), z.lte(100));
 const position = z.tuple([coordinate, coordinate, coordinate]);
@@ -81,6 +82,10 @@ export const worldSnapshotSchema = z.strictObject({
   printers: z.optional(z.record(id, z.strictObject({ last: z.boolean(), elapsed: finite, printed: z.boolean() }))),
   /** Speakers: last input, seconds spoken (−1 when silent), announcements made; absent without speakers. */
   speakers: z.optional(z.record(id, z.strictObject({ last: z.boolean(), elapsed: finite, plays: z.int().check(z.gte(0)) }))),
+  /** Reactions and memories of the room (v33, docs/45). */
+  reactions: z.optional(reactionStateSchema),
+  /** Messages of the reactions being shown. */
+  sayings: z.optional(z.array(z.strictObject({ text: z.string().check(z.maxLength(200)), start: positive, seconds: positive }))),
 });
 
 export type WorldSnapshot = z.infer<typeof worldSnapshotSchema>;

@@ -14,6 +14,9 @@ import { Cameras, Printers } from './surveillance';
 import type { DetectorReason } from './explain';
 import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
+import { commandSource, isCommandSource, Reactions } from './reactions';
+import { commandedInputs } from '../content/reactions';
+import type { animationCues } from '../content/animation/schema';
 import { defaultPositions, positionAt } from '../content/positions';
 import { opticalScene, type OpticalElement } from './optics/elements';
 import { followRay, photoProjections, lights as photoLights, projectorFrame, type PhotoScene, type ProjectorFrame, type VirtualProjector } from './optics/photo-path';
@@ -114,6 +117,14 @@ export class World {
   private readonly commands = new CommandBus<{ type: 'interact'; entity: string }>();
   private readonly outputs = new Map<string, Signal>();
   private readonly graph: SignalGraph;
+  /** The links of the room, and one per input that reactions command (from its virtual source). */
+  private readonly links: Room['links'];
+  /** Reactions and memories of the room (v33, docs/45); undefined when it has none. */
+  readonly reactions: Reactions | undefined;
+  /** Sounds the reactions asked for during the last tick (presentation only, like the animations' cues). */
+  readonly reactionCues: (typeof animationCues)[number][] = [];
+  /** Messages the reactions show to the player: text, start and length (s of simulation). */
+  private readonly sayings: { text: string; start: number; seconds: number }[] = [];
   private readonly blocks: PushBlocks;
   private readonly elevators: Elevators;
   /** Source entity of each elevator `in` port (signal mode). */
@@ -198,12 +209,20 @@ export class World {
   constructor(input: unknown, options: WorldOptions = {}) {
     this.room = roomSchema.parse(input);
     this.entities = new Map(this.room.entities.map(entity => [entity.id, entity]));
+    // Reactions command inputs as a link would: from a virtual source the world holds (docs/45).
+    const commanded = this.room.reactions?.length ? commandedInputs(this.room.reactions) : new Map<string, 'boolean' | 'number'>();
+    const links: Room['links'] = [...this.room.links];
+    for (const key of commanded.keys()) {
+      const [to, input] = key.split('/') as [string, string];
+      links.push({ from: commandSource(key), to, input });
+    }
+    this.links = links;
     for (const entity of this.room.entities) {
       if (entity.mechanism?.type !== 'socket') continue;
       const item = entity.mechanism.item;
       this.sockets.set(item, [...this.sockets.get(item) ?? [], entity]);
     }
-    for (const link of this.room.links) {
+    for (const link of links) {
       const ports = this.inputs.get(link.to) ?? new Map<string, string>();
       // The first link of a port wins, as a search through the links in order would.
       if (!ports.has(link.input)) ports.set(link.input, link.from);
@@ -213,13 +232,13 @@ export class World {
     this.acquired = options.acquired ?? new Set();
     this.player = [...this.room.spawn];
     this.body = new RobotBody(this.room.battery);
-    this.graph = new SignalGraph(this.room);
+    this.graph = new SignalGraph(this.room, links);
     // A hinged door collides in two states, closed and open (content/door-swing.ts).
     this.bodies = collisionBodies(this.room.entities).flatMap(swingBodies);
     this.consoles = new Consoles(this.room.entities);
     this.slides = new PhotoProjectors(this.room.entities);
     for (const { id } of this.slides.entities) {
-      const power = this.room.links.find(link => link.to === id && link.input === 'in');
+      const power = links.find(link => link.to === id && link.input === 'in');
       if (power) this.slidePower.set(id, power.from);
     }
     this.blocks = new PushBlocks(this.bodies);
@@ -232,7 +251,7 @@ export class World {
     this.animation = usesAnimation ? new AnimationEngine(this.room.animations, this.room.entities, this.animationHost()) : undefined;
     for (const id of this.animation?.offsets.keys() ?? []) this.animatedBodies.set(id, this.bodies.filter(body => body.id === id));
     this.elevators = new Elevators(this.room.entities);
-    for (const link of this.room.links) {
+    for (const link of links) {
       if (this.room.entities.some(entity => entity.id === link.to && entity.mechanism?.type === 'elevator')) this.liftInputs.set(link.to, link.from);
     }
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
@@ -250,7 +269,7 @@ export class World {
     for (const sheet of this.printers.sheets) this.outputs.set(sheet, false);
     // A light without input link keeps its configured state as its own output.
     for (const light of this.lights) {
-      if (light.mechanism?.type === 'light' && !this.room.links.some(link => link.to === light.id)) this.outputs.set(light.id, light.mechanism.on);
+      if (light.mechanism?.type === 'light' && !links.some(link => link.to === light.id)) this.outputs.set(light.id, light.mechanism.on);
     }
     for (const { id, mechanism } of this.room.entities) {
       const initial = mechanism && mechanismTraits[mechanism.type].initial;
@@ -330,6 +349,12 @@ export class World {
         }
       }
     }
+    this.reactions = this.room.reactions?.length || this.room.memories?.length ? new Reactions(this.room, commanded, this.reactionHost()) : undefined;
+    if (this.reactions) {
+      // Yes/no inputs start off (as without a link), numbers unset until a reaction gives one.
+      for (const [key, type] of commanded) if (type === 'boolean') this.outputs.set(commandSource(key), false);
+      for (const [id, value] of this.reactions.initialOutputs(this.room)) this.outputs.set(id, value);
+    }
     for (const plate of this.plates) this.outputs.set(plate.id, this.onPlate(plate));
     for (const zone of this.zones) this.outputs.set(zone.id, this.inZone(zone));
     for (const sensor of this.facingSensors) this.outputs.set(sensor.id, false);
@@ -350,6 +375,30 @@ export class World {
     }
     this.commands.register('interact', ({ entity }) => this.activate(entity));
     this.objectiveCheck = this.checkObjectives();
+    this.reactions?.prime();
+  }
+
+  private reactionHost() {
+    return {
+      signal: (id: string) => this.signals.get(id),
+      clipStatus: (clip: string) => this.animation?.status(clip),
+      clip: (command: 'play' | 'stop' | 'pause' | 'resume' | 'rewind', clip: string) => {
+        const engine = this.animation;
+        if (!engine) return;
+        if (command === 'play') engine.play(clip);
+        else if (command === 'stop') engine.stop(clip);
+        else if (command === 'pause') engine.pause(clip, true);
+        else if (command === 'resume') engine.pause(clip, false);
+        else engine.reset(clip);
+      },
+      objectivesDone: () => this.objectiveCheck?.complete === true,
+      command: (updates: readonly (readonly [string, Signal])[]) => this.commitOutputs(updates),
+      sound: (cue: (typeof animationCues)[number]) => { this.reactionCues.push(cue); },
+      say: (text: string, seconds: number) => {
+        this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds });
+        this.changes++;
+      },
+    };
   }
 
   /** A check of the room's objectives from the signals as they are, with `proven` already shown. */
@@ -471,7 +520,7 @@ export class World {
       player: [...this.player],
       heading: this.heading,
       drive: this.traction.state,
-      outputs: record(this.outputs),
+      outputs: Object.fromEntries([...this.outputs].filter(([id]) => !isCommandSource(id))),
       counts: record(this.counts),
       levers: record(this.leverSteps),
       timers: record(this.timers),
@@ -495,6 +544,8 @@ export class World {
       ...(this.cameras.count ? { cameras: this.cameras.state } : {}),
       ...(this.printers.count ? { printers: this.printers.state } : {}),
       ...(this.speakers.count ? { speakers: this.speakers.state } : {}),
+      ...(this.reactions ? { reactions: this.reactions.snapshot() } : {}),
+      ...(this.sayings.length ? { sayings: this.sayings.map(item => ({ ...item })) } : {}),
     };
   }
 
@@ -524,7 +575,7 @@ export class World {
       const right = [...b].sort();
       return left.length === right.length && left.every((value, index) => value === right[index]);
     };
-    if (state.room !== this.room.id || !sameKeys(this.outputs.keys(), Object.keys(state.outputs))) return false;
+    if (state.room !== this.room.id || !sameKeys([...this.outputs.keys()].filter(id => !isCommandSource(id)), Object.keys(state.outputs))) return false;
     for (const [id, value] of Object.entries(state.outputs)) {
       if (typeof value !== typeof this.outputs.get(id)) return false;
     }
@@ -563,6 +614,8 @@ export class World {
     if (state.animations && !this.animation) return false;
     if (this.animation && !this.animation.restore(state.animations)) return false;
     if (!this.body.restore(state.body)) return false;
+    if (state.reactions && !this.reactions) return false;
+    if (this.reactions && !this.reactions.restore(state.reactions)) return false;
     const isDisk = (id: string) => {
       const mechanism = entities.get(id)?.mechanism;
       return mechanism?.type === 'item' && mechanism.disk !== undefined && !state.inventory.includes(id);
@@ -589,6 +642,8 @@ export class World {
     assign(this.timers, state.timers);
     assign(this.elapsed, state.elapsed);
     assign(this.edges, state.edges ?? {});
+    for (const [id, value] of this.reactions?.outputs() ?? []) this.outputs.set(id, value);
+    this.sayings.splice(0, this.sayings.length, ...(state.sayings ?? []));
     this.inventory.clear();
     for (const id of state.inventory) this.inventory.add(id);
     this.away.clear();
@@ -647,10 +702,10 @@ export class World {
       return true;
     }
     if (action.type === 'interact') return this.interact(action.entity);
-    if (action.type === 'set-step') return this.setStep(action.entity, action.index);
-    if (action.type === 'enter-number') return this.enterNumber(action.entity, action.value);
+    if (action.type === 'set-step') return this.operated(action.entity, this.setStep(action.entity, action.index));
+    if (action.type === 'enter-number') return this.operated(action.entity, this.enterNumber(action.entity, action.value));
     if (action.type === 'console') return this.operateConsole(action.entity, action.op, action.item);
-    if (action.type === 'answer') return this.submitAnswer(action.entity, action.text);
+    if (action.type === 'answer') { const result = this.submitAnswer(action.entity, action.text); if (result === 'accepted') this.reactions?.activate(action.entity); return result; }
     if (action.type === 'grip') return this.toggleGrip();
     // Camera and projector capabilities (docs/30 § 3 bis); the photo memory is the projector's
     // view of the carried photo floppies (see `projector` above).
@@ -671,6 +726,12 @@ export class World {
     }
     if (action.type === 'cinematic-skip') return false;
     return this.rotateGrip(action.direction);
+  }
+
+  /** A control the player operated (a step chosen, a number entered): « est actionné » for the reactions. */
+  private operated(entity: string, done: boolean) {
+    if (done) this.reactions?.activate(entity);
+    return done;
   }
 
   /** Marks a visible change when `done` (the renderer idles otherwise). */
@@ -1415,7 +1476,10 @@ export class World {
 
   /** Announcements being made by speakers, the latest first (the session shows the subtitle). */
   announcements() {
-    return this.speakers.current;
+    if (!this.sayings.length) return this.speakers.current;
+    // Messages of the reactions (docs/45) are said like an announcement, without a speaker.
+    const said = this.sayings.map(item => ({ entity: { id: `message-${item.start}`, label: 'Message' }, message: item.text, tones: '', progress: Math.min(1, (this.time - item.start) / item.seconds) }));
+    return [...said.reverse(), ...this.speakers.current];
   }
 
   /** Distance run by a conveyor belt, in metres (the view scrolls its texture by it). */
@@ -1693,6 +1757,15 @@ export class World {
       const updates = this.clocked.map(({ id, sample }) => [id, sample(sampledSignals, seconds)] as const);
       this.commitOutputs(updates);
     }
+    // Reactions last: they read the signals of this tick and command the objects at once (docs/45).
+    if (this.reactions) {
+      this.reactionCues.length = 0;
+      this.reactions.step(this.time, seconds);
+      if (this.sayings.length && this.sayings.some(item => this.time >= item.start + item.seconds)) {
+        this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => this.time < item.start + item.seconds));
+        this.changes++;
+      }
+    }
     this.events.flush();
   }
 
@@ -1956,7 +2029,9 @@ export class World {
     const mechanism = target?.mechanism;
     if (!target || !mechanism) return false;
     const interaction = this.interactions[mechanism.type] as Interaction<Mechanism['type']> | undefined;
-    return interaction ? interaction(target, mechanism, this.outputs.get(id)) : false;
+    const done = interaction ? interaction(target, mechanism, this.outputs.get(id)) : false;
+    if (done) this.reactions?.activate(id);
+    return done;
   }
 
   /**
@@ -2072,10 +2147,11 @@ export class World {
   }
 
   private commitOutputs(updates: readonly (readonly [string, Signal])[], geometryChanged = false) {
-    const changed = new Map<string, Signal>();
+    const changed = new Map<string, Signal | undefined>();
     for (const [id, value] of updates) {
       const prior = this.outputs.get(id);
-      if (prior === undefined) return false;
+      // A number commanded by a reaction has no value before its first command (as an input without link).
+      if (prior === undefined && !isCommandSource(id)) return false;
       if (!Object.is(prior, value)) changed.set(id, prior);
     }
     if (!changed.size && !geometryChanged) return true;
@@ -2085,7 +2161,7 @@ export class World {
     this.refreshSignals();
     if (this.collides(this.player[0], this.player[2]) ||
         this.blocks.intersectsMovedActuator(entity => this.position(entity, previousSignals), entity => this.position(entity))) {
-      for (const [id, prior] of changed) this.outputs.set(id, prior);
+      for (const [id, prior] of changed) if (prior === undefined) this.outputs.delete(id); else this.outputs.set(id, prior);
       this.signals = previousSignals;
       this.optics = previousOptics;
       return false;

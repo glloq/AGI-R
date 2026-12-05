@@ -1,4 +1,5 @@
 import { entityUsage, removeEntityReferences } from '../content/animation/edit';
+import { reactionEntities } from '../content/reactions';
 import { ports, roomSchema, type Entity, type Room } from '../content/room';
 import { createPiece } from '../content/pieces';
 import { entityKind, inspectorProfile, materialRefusal } from '../content/inspector-profile';
@@ -1053,6 +1054,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const watched = members.find(current => draft!.objectives?.steps.some(step => step.signal === current.id));
     if (watched) {
       message.textContent = `« ${watched.label} » est observé par un objectif du niveau (Réglages niveau, Objectifs) : retirez d’abord cette étape.`;
+      return;
+    }
+    const reacting = members.find(current => draft!.reactions?.some(reaction => reactionEntities(reaction).has(current.id)));
+    if (reacting) {
+      const names = draft.reactions!.filter(reaction => reactionEntities(reaction).has(reacting.id)).map(reaction => `« ${reaction.label} »`);
+      message.textContent = `« ${reacting.label} » est utilisé par ${names.length > 1 ? 'les réactions' : 'la réaction'} ${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''} (onglet Automatiser) : retirez-le d’abord de ces réactions.`;
       return;
     }
     // Animated objects: their tracks go with them, once the author has agreed (docs/39).

@@ -1,0 +1,368 @@
+import * as z from 'zod/mini';
+import { animationCues } from './animation/schema';
+
+/**
+ * Reactions of a room (schema v33, docs/45, ADR 0078): what the author writes in the atelier
+ * « Automatiser » is stored as written — « Quand » an event, « Seulement si » some states,
+ * « Faire » a list of actions — and played by `runtime/reactions.ts`, a small deterministic runner
+ * stepped with the simulation. Nothing is compiled into hidden blocks, nothing is read back from
+ * the wiring. Closed lists only: no expression, no code.
+ *
+ * Memories are named values of the room (a flag, a counter, the step of a puzzle) that reactions
+ * read and write; they are signals too, so objectives may watch them.
+ */
+
+const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
+const int = (min: number, max: number) => z.int().check(z.gte(min), z.lte(max));
+const text = (min: number, max: number) => z.string().check(z.minLength(min), z.maxLength(max));
+const list = <T extends z.core.SomeType>(item: T, min: number, max: number) => z.array(item).check(z.minLength(min), z.maxLength(max));
+const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
+
+export const REACTION_LIMITS = {
+  reactions: 64, memories: 32, triggers: 4, terms: 6, steps: 48, depth: 3, stepNames: 12,
+  /** Actions one running reaction may do in one tick: a « Répéter » without a wait stops there. */
+  perTick: 256,
+  /** How long « Basculer » or a pulse keeps an input on (s): enough for the slowest edge reader. */
+  pulse: 0.2,
+  wait: 600, every: 600,
+} as const;
+
+export const comparisons = ['equal', 'at-least', 'at-most'] as const;
+export type Comparison = (typeof comparisons)[number];
+export const comparisonWords: Readonly<Record<Comparison, string>> = { equal: 'vaut', 'at-least': 'vaut au moins', 'at-most': 'vaut au plus' };
+export const compareValue = (mode: Comparison, value: number, target: number) =>
+  mode === 'equal' ? Math.abs(value - target) < 1e-6 : mode === 'at-least' ? value >= target - 1e-6 : value <= target + 1e-6;
+
+// ---- Memories -----------------------------------------------------------------------------------
+
+const memorySchema = z.discriminatedUnion('kind', [
+  z.strictObject({ id, label: text(1, 60), kind: z.literal('flag'), initial: z._default(z.boolean(), false) }),
+  z.strictObject({ id, label: text(1, 60), kind: z.literal('counter'), min: z._default(int(-9999, 9999), 0), max: z._default(int(-9999, 9999), 9), initial: z._default(int(-9999, 9999), 0) }),
+  /** The step of a puzzle: one of `values`; its signal is the number of the step (1 to N). */
+  z.strictObject({ id, label: text(1, 60), kind: z.literal('steps'), values: list(text(1, 30), 2, REACTION_LIMITS.stepNames), initial: z.optional(text(1, 30)) }),
+]);
+export type Memory = z.infer<typeof memorySchema>;
+export const memoriesSchema = list(memorySchema, 0, REACTION_LIMITS.memories);
+
+/** The value a memory starts with: its signal (a step is numbered from 1). */
+export function memoryStart(memory: Memory): boolean | number {
+  if (memory.kind === 'flag') return memory.initial;
+  if (memory.kind === 'counter') return Math.max(memory.min, Math.min(memory.max, memory.initial));
+  return Math.max(1, memory.values.indexOf(memory.initial ?? memory.values[0]!) + 1);
+}
+
+// ---- Conditions ---------------------------------------------------------------------------------
+
+/**
+ * A state read when a reaction is triggered (or awaited): an object or a memory that is on or off,
+ * a number compared to a value, a memory at a step, an animation running or done.
+ */
+const termSchema = z.union([
+  z.strictObject({ entity: id, is: z.boolean() }),
+  z.strictObject({ entity: id, compare: z.enum(comparisons), value: num(-1e6, 1e6) }),
+  z.strictObject({ memory: id, is: z.boolean() }),
+  z.strictObject({ memory: id, compare: z.enum(comparisons), value: num(-1e6, 1e6) }),
+  z.strictObject({ memory: id, step: text(1, 30) }),
+  z.strictObject({ clip: id, is: z.enum(['running', 'done', 'idle']) }),
+]);
+export type Term = z.infer<typeof termSchema>;
+
+const conditionSchema = z.strictObject({
+  /** `all`: every term; `any`: one at least; `at-least`: `count` of them. */
+  mode: z._default(z.enum(['all', 'any', 'at-least']), 'all'),
+  count: z.optional(int(1, REACTION_LIMITS.terms)),
+  terms: list(termSchema, 1, REACTION_LIMITS.terms),
+});
+export type Condition = z.infer<typeof conditionSchema>;
+
+// ---- Triggers -----------------------------------------------------------------------------------
+
+/** An instant: never « while ». Several triggers of one reaction mean « one or the other ». */
+const triggerSchema = z.discriminatedUnion('on', [
+  /** The player operated it (E, a step chosen, a number entered, an answer given). */
+  z.strictObject({ on: z.literal('activated'), entity: id }),
+  /** A yes/no signal turns on (`turns-on`) or off; `held`: stayed on `seconds`. */
+  z.strictObject({ on: z.literal('turns-on'), entity: id }),
+  z.strictObject({ on: z.literal('turns-off'), entity: id }),
+  z.strictObject({ on: z.literal('held'), entity: id, seconds: num(0.1, REACTION_LIMITS.wait) }),
+  /** A number changes, or comes to satisfy a comparison. */
+  z.strictObject({ on: z.literal('changes'), entity: id }),
+  z.strictObject({ on: z.literal('reaches'), entity: id, compare: z.enum(comparisons), value: num(-1e6, 1e6) }),
+  z.strictObject({ on: z.literal('clip-starts'), clip: id }),
+  z.strictObject({ on: z.literal('clip-ends'), clip: id }),
+  z.strictObject({ on: z.literal('level-starts') }),
+  z.strictObject({ on: z.literal('objectives-done') }),
+  z.strictObject({ on: z.literal('memory-changes'), memory: id }),
+  z.strictObject({ on: z.literal('memory-reaches'), memory: id, compare: z.enum(comparisons), value: num(-1e6, 1e6) }),
+  z.strictObject({ on: z.literal('memory-step'), memory: id, step: text(1, 30) }),
+  z.strictObject({ on: z.literal('message'), message: id }),
+  z.strictObject({ on: z.literal('every'), seconds: num(0.1, REACTION_LIMITS.every) }),
+]);
+export type Trigger = z.infer<typeof triggerSchema>;
+
+// ---- Actions ------------------------------------------------------------------------------------
+
+const clipCommands = ['play', 'stop', 'pause', 'resume', 'rewind'] as const;
+export type ClipCommand = (typeof clipCommands)[number];
+
+/** Actions without a list inside. */
+const simpleSteps = [
+  /** Holds a yes/no input of an object: « Ouvrir », « Allumer » (on), « Fermer », « Éteindre » (off). */
+  z.strictObject({ do: z.literal('set'), entity: id, input: id, value: z.boolean() }),
+  /** « Basculer »: the input takes the other value. */
+  z.strictObject({ do: z.literal('toggle'), entity: id, input: id }),
+  /** A short yes (`REACTION_LIMITS.pulse`): « Imprimer », « Faire l'annonce ». */
+  z.strictObject({ do: z.literal('pulse'), entity: id, input: id }),
+  /** A number input: « Mettre au cran 3 », « Régler la vitesse à 0,8 ». */
+  z.strictObject({ do: z.literal('set-number'), entity: id, input: id, value: num(-1e6, 1e6) }),
+  z.strictObject({ do: z.literal('wait'), seconds: num(0.05, REACTION_LIMITS.wait) }),
+  /** Holds until the condition is true (checked every tick). */
+  z.strictObject({ do: z.literal('wait-until'), until: conditionSchema }),
+  z.strictObject({ do: z.literal('wait-clip'), clip: id }),
+  z.strictObject({ do: z.enum(clipCommands), clip: id }),
+  z.strictObject({ do: z.literal('sound'), cue: z.enum(animationCues) }),
+  /** A message shown to the player as a subtitle, `seconds` long. */
+  z.strictObject({ do: z.literal('say'), text: text(1, 200), seconds: z._default(num(0.5, 30), 4) }),
+  z.strictObject({ do: z.literal('set-memory'), memory: id, value: z.union([z.boolean(), num(-9999, 9999), text(1, 30)]) }),
+  z.strictObject({ do: z.literal('add-memory'), memory: id, value: num(-9999, 9999) }),
+  z.strictObject({ do: z.literal('toggle-memory'), memory: id }),
+  /** Received by the reactions « Quand « X » est envoyé », on the next tick. */
+  z.strictObject({ do: z.literal('send'), message: id }),
+  /** Ends a reaction that is running (this one when `reaction` is absent). */
+  z.strictObject({ do: z.literal('stop-reaction'), reaction: z.optional(id) }),
+] as const;
+
+/** Lists inside lists, three levels at most (the schema is written out level by level). */
+function stepSchema(depth: number): z.ZodMiniType {
+  const inner = depth > 1 ? list(stepSchema(depth - 1), 1, REACTION_LIMITS.steps) : undefined;
+  return inner ? z.discriminatedUnion('do', [
+    ...simpleSteps,
+    /** `times`: 1 to 99, or « forever » (the runner stops a turn without any wait). */
+    z.strictObject({ do: z.literal('repeat'), times: z.union([int(1, 99), z.literal('forever')]), steps: inner }),
+    z.strictObject({ do: z.literal('if'), if: conditionSchema, then: inner, else: z.optional(inner) }),
+  ]) : z.discriminatedUnion('do', [...simpleSteps]);
+}
+
+type SimpleStep = z.infer<(typeof simpleSteps)[number]>;
+export type Step = SimpleStep
+  | { readonly do: 'repeat'; readonly times: number | 'forever'; readonly steps: readonly Step[] }
+  | { readonly do: 'if'; readonly if: Condition; readonly then: readonly Step[]; readonly else?: readonly Step[] | undefined };
+
+export const rerunModes = ['ignore', 'restart', 'queue'] as const;
+export type Rerun = (typeof rerunModes)[number];
+
+const reactionSchema = z.strictObject({
+  id,
+  label: text(1, 80),
+  /** The puzzle it belongs to, named by the author (groups the list of the atelier). */
+  group: z.optional(text(1, 40)),
+  when: list(triggerSchema, 1, REACTION_LIMITS.triggers),
+  if: z.optional(conditionSchema),
+  do: list(stepSchema(REACTION_LIMITS.depth), 1, REACTION_LIMITS.steps),
+  /** Triggered again while it runs: ignored, started again from its first action, or once more after. */
+  rerun: z._default(z.enum(rerunModes), 'ignore'),
+  /** Plays once per game at most. */
+  once: z.optional(z.literal(true)),
+  /** A reaction turned off is kept but never triggered. */
+  enabled: z.optional(z.literal(false)),
+});
+export type Reaction = Omit<z.infer<typeof reactionSchema>, 'do'> & { readonly do: readonly Step[] };
+export const reactionsSchema = list(reactionSchema, 0, REACTION_LIMITS.reactions) as unknown as z.ZodMiniType<Reaction[], unknown>;
+
+// ---- Walking a list of steps --------------------------------------------------------------------
+
+/** Every step, nested ones included, in reading order, with its depth. */
+export function* walkSteps(steps: readonly Step[], depth = 1): Generator<{ step: Step; depth: number }> {
+  for (const step of steps) {
+    yield { step, depth };
+    if (step.do === 'repeat') yield* walkSteps(step.steps, depth + 1);
+    else if (step.do === 'if') {
+      yield* walkSteps(step.then, depth + 1);
+      if (step.else) yield* walkSteps(step.else, depth + 1);
+    }
+  }
+}
+
+/** Every condition a reaction reads: its own, those of « Si » and « Attendre que ». */
+export function* reactionConditions(reaction: Pick<Reaction, 'if' | 'do'>): Generator<Condition> {
+  if (reaction.if) yield reaction.if;
+  for (const { step } of walkSteps(reaction.do)) {
+    if (step.do === 'if') yield step.if;
+    else if (step.do === 'wait-until') yield step.until;
+  }
+}
+
+/** The inputs of objects that reactions command: `entity/input`, with the type of the value. */
+export function commandedInputs(reactions: readonly Pick<Reaction, 'do'>[]): Map<string, 'boolean' | 'number'> {
+  const inputs = new Map<string, 'boolean' | 'number'>();
+  for (const reaction of reactions) {
+    for (const { step } of walkSteps(reaction.do)) {
+      if (step.do === 'set' || step.do === 'toggle' || step.do === 'pulse') inputs.set(`${step.entity}/${step.input}`, 'boolean');
+      else if (step.do === 'set-number') inputs.set(`${step.entity}/${step.input}`, 'number');
+    }
+  }
+  return inputs;
+}
+
+/** The objects a reaction names: in its triggers, its conditions and its actions. */
+export function reactionEntities(reaction: Pick<Reaction, 'when' | 'if' | 'do'>): Set<string> {
+  const entities = new Set<string>();
+  for (const trigger of reaction.when) if ('entity' in trigger) entities.add(trigger.entity);
+  for (const condition of reactionConditions(reaction)) for (const term of condition.terms) if ('entity' in term) entities.add(term.entity);
+  for (const { step } of walkSteps(reaction.do)) if ('entity' in step) entities.add(step.entity);
+  return entities;
+}
+
+/** The memories a reaction names. */
+export function reactionMemories(reaction: Pick<Reaction, 'when' | 'if' | 'do'>): Set<string> {
+  const memories = new Set<string>();
+  for (const trigger of reaction.when) if ('memory' in trigger) memories.add(trigger.memory);
+  for (const condition of reactionConditions(reaction)) for (const term of condition.terms) if ('memory' in term) memories.add(term.memory);
+  for (const { step } of walkSteps(reaction.do)) if ('memory' in step) memories.add(step.memory);
+  return memories;
+}
+
+// ---- Validation at the boundary -----------------------------------------------------------------
+
+type SignalType = 'boolean' | 'number';
+export interface ReactionRoom {
+  readonly entities: readonly { readonly id: string; readonly label: string; readonly mechanism?: { readonly type: string } | undefined }[];
+  readonly links: readonly { readonly from: string; readonly to: string; readonly input: string }[];
+  readonly reactions?: readonly Reaction[] | undefined;
+  readonly memories?: readonly Memory[] | undefined;
+  readonly animations?: { readonly clips: readonly { readonly id: string; readonly label: string; readonly loop?: unknown }[] } | undefined;
+}
+/** What the room schema knows about mechanisms, given here (content/room.ts imports this module). */
+export interface ReactionPorts {
+  /** Type of the signal an entity gives the graph, if any. */
+  signal(type: string): SignalType | undefined;
+  inputs(type: string): Readonly<Record<string, SignalType>> | undefined;
+  interactive(type: string): boolean;
+  /** Pure logic blocks: reactions read them but never command them. */
+  logic(type: string): boolean;
+}
+
+const memoryKind = (memory: Memory): SignalType => (memory.kind === 'flag' ? 'boolean' : 'number');
+
+/**
+ * Checks what the schema cannot: every object, input, memory, step name and animation named
+ * exists and has the right kind of signal; an input is commanded either by a link or by
+ * reactions, never both; lists are not nested too deep.
+ */
+export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issue: (path: (string | number)[], message: string) => void) {
+  const entities = new Map(room.entities.map(entity => [entity.id, entity]));
+  const memories = new Map((room.memories ?? []).map(memory => [memory.id, memory]));
+  const clips = new Set((room.animations?.clips ?? []).map(clip => clip.id));
+  const reactionIds = new Set<string>();
+  (room.memories ?? []).forEach((memory, index) => {
+    const path = ['memories', index];
+    if (entities.has(memory.id)) issue([...path, 'id'], 'Une mémoire ne porte pas le nom d’un objet de la salle.');
+    if ((room.memories ?? []).findIndex(item => item.id === memory.id) !== index) issue([...path, 'id'], 'Deux mémoires portent le même identifiant.');
+    if (memory.kind === 'counter' && memory.max <= memory.min) issue([...path, 'max'], 'Le maximum d’un compteur dépasse son minimum.');
+    if (memory.kind === 'steps') {
+      if (new Set(memory.values).size !== memory.values.length) issue([...path, 'values'], 'Deux étapes portent le même nom.');
+      if (memory.initial !== undefined && !memory.values.includes(memory.initial)) issue([...path, 'initial'], 'L’étape de départ n’est pas dans la liste.');
+    }
+  });
+  const signalOf = (entity: string) => {
+    const type = entities.get(entity)?.mechanism?.type;
+    return type ? ports.signal(type) : undefined;
+  };
+  const checkEntitySignal = (path: (string | number)[], entity: string, want: SignalType) => {
+    if (!entities.has(entity)) return issue(path, 'Cette réaction nomme un objet absent de la salle.');
+    const kind = signalOf(entity);
+    if (!kind) return issue(path, `« ${entities.get(entity)!.label} » ne donne aucun signal.`);
+    if (kind !== want) issue(path, want === 'number' ? `« ${entities.get(entity)!.label} » donne un oui/non, pas un nombre.` : `« ${entities.get(entity)!.label} » donne un nombre : comparez-le à une valeur.`);
+  };
+  const checkMemory = (path: (string | number)[], name: string, want?: SignalType | 'steps') => {
+    const memory = memories.get(name);
+    if (!memory) return issue(path, 'Cette réaction nomme une mémoire qui n’existe pas.');
+    if (want === 'steps' ? memory.kind !== 'steps' : want !== undefined && memoryKind(memory) !== want) {
+      issue(path, want === 'boolean' ? `« ${memory.label} » n’est pas un drapeau (oui/non).` : want === 'steps' ? `« ${memory.label} » n’a pas d’étapes.` : `« ${memory.label} » n’est pas un nombre.`);
+    }
+  };
+  const checkStep = (path: (string | number)[], memory: string, step: string) => {
+    const found = memories.get(memory);
+    if (found?.kind === 'steps' && !found.values.includes(step)) issue(path, `« ${found.label} » n’a pas d’étape « ${step} ».`);
+  };
+  const checkClip = (path: (string | number)[], clip: string) => {
+    if (!clips.has(clip)) issue(path, 'Cette réaction nomme une animation qui n’existe pas.');
+  };
+  const checkCondition = (path: (string | number)[], condition: Condition) => {
+    if (condition.mode === 'at-least' && (condition.count === undefined || condition.count > condition.terms.length)) issue([...path, 'count'], '« Au moins N » : N va de 1 au nombre de conditions.');
+    condition.terms.forEach((term, index) => {
+      const at = [...path, 'terms', index];
+      if ('entity' in term) checkEntitySignal(at, term.entity, 'is' in term ? 'boolean' : 'number');
+      else if ('memory' in term) {
+        checkMemory(at, term.memory, 'step' in term ? 'steps' : 'is' in term ? 'boolean' : 'number');
+        if ('step' in term) checkStep(at, term.memory, term.step);
+      } else checkClip(at, term.clip);
+    });
+  };
+  const commanded = new Map<string, string>();
+  const linked = new Set(room.links.map(link => `${link.to}/${link.input}`));
+  const checkSteps = (path: (string | number)[], steps: readonly Step[], depth: number, owner: string) => {
+    if (depth > REACTION_LIMITS.depth) issue(path, 'Trois niveaux de « Répéter » et de « Si » au plus.');
+    steps.forEach((step, index) => {
+      const at = [...path, index];
+      switch (step.do) {
+        case 'set': case 'toggle': case 'pulse': case 'set-number': {
+          const entity = entities.get(step.entity);
+          if (!entity?.mechanism) { issue(at, 'Cette action vise un objet absent de la salle, ou qui ne se commande pas.'); break; }
+          const type = entity.mechanism.type;
+          const want: SignalType = step.do === 'set-number' ? 'number' : 'boolean';
+          const kind = ports.inputs(type)?.[step.input];
+          if (ports.logic(type)) issue(at, `« ${entity.label} » est un bloc du câblage avancé : une réaction ne le commande pas.`);
+          else if (!kind) issue(at, `« ${entity.label} » n’a pas d’entrée « ${step.input} ».`);
+          else if (kind !== want) issue(at, kind === 'number' ? `« ${entity.label} » attend un nombre ici.` : `« ${entity.label} » attend un oui/non ici.`);
+          const key = `${step.entity}/${step.input}`;
+          if (linked.has(key)) issue(at, `« ${entity.label} » suit déjà un fil du câblage : une entrée a un seul maître. Coupez le fil, ou commandez une mémoire que ce fil lit.`);
+          commanded.set(key, owner);
+          break;
+        }
+        case 'wait-until': checkCondition([...at, 'until'], step.until); break;
+        case 'wait-clip': case 'play': case 'stop': case 'pause': case 'resume': case 'rewind': checkClip(at, step.clip); break;
+        case 'set-memory': {
+          const memory = memories.get(step.memory);
+          checkMemory(at, step.memory);
+          if (!memory) break;
+          const fits = memory.kind === 'flag' ? typeof step.value === 'boolean' : memory.kind === 'counter' ? typeof step.value === 'number' : typeof step.value === 'string' && memory.values.includes(step.value);
+          if (!fits) issue(at, memory.kind === 'flag' ? `« ${memory.label} » prend oui ou non.` : memory.kind === 'counter' ? `« ${memory.label} » prend un nombre.` : `« ${memory.label} » n’a pas cette étape.`);
+          break;
+        }
+        case 'add-memory': checkMemory(at, step.memory, 'number'); if (memories.get(step.memory)?.kind === 'steps') issue(at, 'Une étape se choisit par son nom (« Passer à l’étape »).'); break;
+        case 'toggle-memory': checkMemory(at, step.memory, 'boolean'); break;
+        case 'stop-reaction': if (step.reaction !== undefined && !(room.reactions ?? []).some(item => item.id === step.reaction)) issue(at, 'Cette action arrête une réaction qui n’existe pas.'); break;
+        case 'repeat': checkSteps([...at, 'steps'], step.steps, depth + 1, owner); break;
+        case 'if': checkCondition([...at, 'if'], step.if); checkSteps([...at, 'then'], step.then, depth + 1, owner); if (step.else) checkSteps([...at, 'else'], step.else, depth + 1, owner); break;
+        default: break;
+      }
+    });
+  };
+  (room.reactions ?? []).forEach((reaction, index) => {
+    const path = ['reactions', index];
+    if (reactionIds.has(reaction.id)) issue([...path, 'id'], 'Deux réactions portent le même identifiant.');
+    reactionIds.add(reaction.id);
+    reaction.when.forEach((trigger, at) => {
+      const where = [...path, 'when', at];
+      switch (trigger.on) {
+        case 'activated': {
+          const type = entities.get(trigger.entity)?.mechanism?.type;
+          if (!type || !ports.interactive(type)) issue(where, 'Seul un objet que le joueur actionne peut être « actionné ».');
+          break;
+        }
+        case 'turns-on': case 'turns-off': case 'held': checkEntitySignal(where, trigger.entity, 'boolean'); break;
+        case 'changes': case 'reaches': checkEntitySignal(where, trigger.entity, 'number'); break;
+        case 'clip-starts': case 'clip-ends': checkClip(where, trigger.clip); break;
+        case 'memory-changes': checkMemory(where, trigger.memory); break;
+        case 'memory-reaches': checkMemory(where, trigger.memory, 'number'); break;
+        case 'memory-step': checkMemory(where, trigger.memory, 'steps'); checkStep(where, trigger.memory, trigger.step); break;
+        default: break;
+      }
+    });
+    if (reaction.if) checkCondition([...path, 'if'], reaction.if);
+    checkSteps([...path, 'do'], reaction.do, 1, reaction.id);
+    const count = [...walkSteps(reaction.do)].length;
+    if (count > REACTION_LIMITS.steps) issue([...path, 'do'], `Une réaction compte au plus ${REACTION_LIMITS.steps} actions, celles des « Répéter » et des « Si » comprises.`);
+  });
+}

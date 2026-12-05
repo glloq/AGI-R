@@ -78,10 +78,15 @@ function evaluateOperator<K extends Mechanism['type']>(
 export class SignalGraph {
   private readonly nodes: { id: string; mechanism: Mechanism; links: Room['links'] }[];
 
-  constructor(room: Room) {
+  /** Sources the world holds that are not entities: memories, and inputs commanded by reactions (docs/45). */
+  private readonly external: readonly string[];
+
+  /** `links`: the room's, and those of inputs commanded by reactions (their sources are outputs only). */
+  constructor(room: Room, links: Room['links'] = room.links) {
     const entities = new Map(room.entities.map(entity => [entity.id, entity.mechanism]));
     const inputs = new Map<string, Room['links']>();
-    for (const link of room.links) {
+    this.external = [...new Set([...links.filter(link => !entities.has(link.from)).map(link => link.from), ...(room.memories ?? []).map(memory => memory.id)])];
+    for (const link of links) {
       const existing = inputs.get(link.to);
       if (existing) existing.push(link);
       else inputs.set(link.to, [link]);
@@ -96,6 +101,10 @@ export class SignalGraph {
 
   evaluate(outputs: ReadonlyMap<string, Signal>, receivers: ReadonlySet<string>) {
     const values = new Map<string, Signal>();
+    for (const id of this.external) {
+      const value = outputs.get(id);
+      if (value !== undefined) values.set(id, value);
+    }
     for (const { id, mechanism, links } of this.nodes) {
       const read: ReadInput = port => {
         const link = links.find(link => link.input === port);
