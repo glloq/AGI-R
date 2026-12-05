@@ -1,0 +1,128 @@
+import type { Entity } from './room';
+import type { Memory, Reaction, Step } from './reactions';
+import { commandableInputs, detects, freshId, isInteractive, reactionObjects, roomIds, type ReactionRoom } from './reaction-words';
+
+/**
+ * Models of puzzles (docs/45 § 11.3): each one writes real reactions and memories, nothing
+ * hidden, with the objects of the room it found suitable (the selection first). The author then
+ * changes them in the card like any other. A closed list of the repository, not code in a room.
+ */
+type Need = 'command' | 'sensor' | 'target';
+interface Slot { readonly key: string; readonly need: Need; readonly label: string }
+export interface ReactionModel {
+  readonly id: string;
+  readonly label: string;
+  readonly hint: string;
+  readonly slots: readonly Slot[];
+  build(objects: Readonly<Record<string, Pick<Entity, 'id' | 'label'>>>, fresh: (base: string) => string): { reactions: Reaction[]; memories: Memory[] };
+}
+
+const fits: Readonly<Record<Need, (room: ReactionRoom, entity: Entity) => boolean>> = {
+  command: (_room, entity) => isInteractive(entity),
+  sensor: (_room, entity) => detects(entity),
+  target: (room, entity) => commandableInputs(room, entity).some(([input, type]) => input === 'in' && type === 'boolean'),
+};
+const needNames: Readonly<Record<Need, string>> = {
+  command: 'une commande du joueur (interrupteur, bouton, levier…)',
+  sensor: 'un capteur (plaque, zone, caméra…)',
+  target: 'un objet à commander (porte, lampe, lumière…) dont l’entrée n’est pas déjà reliée',
+};
+const on = (entity: string): Step => ({ do: 'set', entity, input: 'in', value: true });
+const off = (entity: string): Step => ({ do: 'set', entity, input: 'in', value: false });
+
+export const reactionModels: readonly ReactionModel[] = [
+  {
+    id: 'button-door', label: 'Un bouton ouvre une porte', hint: 'La porte s’ouvre et le reste.',
+    slots: [{ key: 'command', need: 'command', label: 'Bouton' }, { key: 'target', need: 'target', label: 'Porte' }],
+    build: (o, fresh) => ({ memories: [], reactions: [
+      { id: fresh(`ouvrir-${o.target!.label}`), label: `Ouvrir ${o.target!.label}`, when: [{ on: 'activated', entity: o.command!.id }], do: [on(o.target!.id)], rerun: 'ignore' },
+    ] }),
+  },
+  {
+    id: 'toggle', label: 'Un interrupteur va-et-vient', hint: 'Chaque appui inverse l’objet commandé.',
+    slots: [{ key: 'command', need: 'command', label: 'Interrupteur' }, { key: 'target', need: 'target', label: 'Objet commandé' }],
+    build: (o, fresh) => ({ memories: [], reactions: [
+      { id: fresh(`basculer-${o.target!.label}`), label: `Basculer ${o.target!.label}`, when: [{ on: 'activated', entity: o.command!.id }], do: [{ do: 'toggle', entity: o.target!.id, input: 'in' }], rerun: 'ignore' },
+    ] }),
+  },
+  {
+    id: 'timed-door', label: 'Une porte ouverte 5 secondes', hint: 'Ouvrir, attendre, fermer ; un nouvel appui recommence l’attente.',
+    slots: [{ key: 'command', need: 'command', label: 'Bouton' }, { key: 'target', need: 'target', label: 'Porte' }],
+    build: (o, fresh) => ({ memories: [], reactions: [
+      { id: fresh(`porte-temporisee-${o.target!.label}`), label: `Ouvrir ${o.target!.label} 5 s`, when: [{ on: 'activated', entity: o.command!.id }], do: [on(o.target!.id), { do: 'wait', seconds: 5 }, off(o.target!.id)], rerun: 'restart' },
+    ] }),
+  },
+  {
+    id: 'count-presses', label: 'Trois appuis ouvrent', hint: 'Une mémoire compte les appuis ; à trois, la porte s’ouvre.',
+    slots: [{ key: 'command', need: 'command', label: 'Bouton' }, { key: 'target', need: 'target', label: 'Porte' }],
+    build: (o, fresh) => {
+      const memory = fresh('appuis');
+      return {
+        memories: [{ id: memory, label: 'Appuis', kind: 'counter', min: 0, max: 3, initial: 0 }],
+        reactions: [
+          { id: fresh('compter-appuis'), label: 'Compter les appuis', group: 'Appuis', when: [{ on: 'activated', entity: o.command!.id }], do: [{ do: 'add-memory', memory, value: 1 }], rerun: 'ignore' },
+          { id: fresh('trois-appuis'), label: 'Trois appuis', group: 'Appuis', when: [{ on: 'memory-reaches', memory, compare: 'equal', value: 3 }],
+            do: [on(o.target!.id), { do: 'sound', cue: 'success' }], rerun: 'ignore' },
+        ],
+      };
+    },
+  },
+  {
+    id: 'two-plates', label: 'Deux plaques ensemble', hint: 'La porte s’ouvre quand les deux plaques détectent, se ferme sinon.',
+    slots: [{ key: 'a', need: 'sensor', label: 'Plaque A' }, { key: 'b', need: 'sensor', label: 'Plaque B' }, { key: 'target', need: 'target', label: 'Porte' }],
+    build: (o, fresh) => ({ memories: [], reactions: [
+      { id: fresh('deux-plaques'), label: 'Les deux plaques', group: 'Plaques', when: [{ on: 'turns-on', entity: o.a!.id }, { on: 'turns-on', entity: o.b!.id }],
+        if: { mode: 'all', terms: [{ entity: o.a!.id, is: true }, { entity: o.b!.id, is: true }] }, do: [on(o.target!.id)], rerun: 'ignore' },
+      { id: fresh('une-plaque-liberee'), label: 'Une plaque libérée', group: 'Plaques', when: [{ on: 'turns-off', entity: o.a!.id }, { on: 'turns-off', entity: o.b!.id }], do: [off(o.target!.id)], rerun: 'ignore' },
+    ] }),
+  },
+  {
+    id: 'alarm', label: 'Une alarme qui clignote', hint: 'Une seule fois par partie : un message, puis cinq clignotements.',
+    slots: [{ key: 'sensor', need: 'sensor', label: 'Capteur' }, { key: 'target', need: 'target', label: 'Gyrophare' }],
+    build: (o, fresh) => ({ memories: [], reactions: [
+      { id: fresh('alarme'), label: 'Alarme', group: 'Alarme', once: true, when: [{ on: 'turns-on', entity: o.sensor!.id }], rerun: 'ignore', do: [
+        { do: 'say', text: 'Alarme !', seconds: 3 },
+        { do: 'repeat', times: 5, steps: [on(o.target!.id), { do: 'wait', seconds: 0.5 }, off(o.target!.id), { do: 'wait', seconds: 0.5 }] },
+      ] },
+    ] }),
+  },
+  {
+    id: 'intro', label: 'Un message au début du niveau', hint: 'Affiché au joueur dès l’arrivée.', slots: [],
+    build: (_o, fresh) => ({ memories: [], reactions: [
+      { id: fresh('intro'), label: 'Intro', when: [{ on: 'level-starts' }], do: [{ do: 'say', text: 'Trouvez la sortie.', seconds: 4 }], rerun: 'ignore' },
+    ] }),
+  },
+  {
+    id: 'finale', label: 'Une fin quand tout est résolu', hint: 'Son de réussite et message quand tous les objectifs sont atteints.', slots: [],
+    build: (_o, fresh) => ({ memories: [], reactions: [
+      { id: fresh('fin'), label: 'Fin', when: [{ on: 'objectives-done' }], do: [{ do: 'sound', cue: 'success' }, { do: 'say', text: 'Bravo !', seconds: 4 }], rerun: 'ignore' },
+    ] }),
+  },
+];
+
+/**
+ * A model written into a room: its slots filled with suitable objects (`preferred` first, each
+ * object once), its identifiers fresh. A refusal says which object is missing.
+ */
+export function applyModel<R extends ReactionRoom>(room: R, model: ReactionModel, preferred: readonly string[] = []):
+  { room: R; reactions: Reaction[]; text: string } | { refusal: string } {
+  const objects = reactionObjects(room);
+  const used = new Set<string>();
+  const chosen: Record<string, Entity> = {};
+  for (const slot of model.slots) {
+    const suitable = objects.filter(entity => fits[slot.need](room, entity) && !used.has(entity.id));
+    const pick = preferred.map(id => suitable.find(entity => entity.id === id)).find(entity => entity) ?? suitable[0];
+    if (!pick) return { refusal: `Le modèle « ${model.label} » demande ${needNames[slot.need]} : posez-en ${model.slots.filter(item => item.need === slot.need).length > 1 ? 'assez' : 'un'} dans « Construire », puis recommencez.` };
+    used.add(pick.id);
+    chosen[slot.key] = pick;
+  }
+  const taken = new Set(roomIds(room));
+  const fresh = (base: string) => { const id = freshId(base, taken); taken.add(id); return id; };
+  const made = model.build(chosen, fresh);
+  const names = model.slots.map(slot => `${slot.label} : « ${chosen[slot.key]!.label} »`).join(', ');
+  return {
+    room: { ...room, reactions: [...room.reactions ?? [], ...made.reactions], ...(made.memories.length || room.memories ? { memories: [...room.memories ?? [], ...made.memories] } : {}) },
+    reactions: made.reactions,
+    text: `Modèle « ${model.label} » écrit${names ? ` avec ${names}` : ''}. Changez les objets dans la fiche si ce ne sont pas les bons.`,
+  };
+}

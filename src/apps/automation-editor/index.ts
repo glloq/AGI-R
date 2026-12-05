@@ -20,6 +20,7 @@ import { mountRuleBar } from './rule-bar';
 import { mountStackEditor } from './stack-editor';
 import { mountRulesView } from './rules-view';
 import { mountTestTools } from './test-tools';
+import { mountReactionsPanel } from './reactions-panel';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Session = ReturnType<typeof startSession>;
@@ -34,7 +35,9 @@ export interface AutomationEditorHost {
 }
 export type AutomationEditor = ReturnType<typeof mountAutomationEditor>;
 
-interface Prefs { share: number; collapsed: boolean; fit: boolean; all: boolean; big: boolean; zoom: number }
+/** `view`: « Réactions » (docs/45) or « Câblage avancé » (the graph); absent until the author chose one. */
+type View = 'reactions' | 'wiring';
+interface Prefs { share: number; collapsed: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: View }
 const PREFS_KEY = 'agi-r.automation-editor.v1';
 const SHARE = { min: 0.3, max: 0.78, fallback: 0.58 } as const;
 const VIEW_MIN = 200;
@@ -45,34 +48,38 @@ const DOCK_MIN = 180;
 const markup = `
   <div class="auto-grip" data-auto-resize role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Hauteur du graphe (flèches haut et bas)" title="Glisser pour régler la hauteur du graphe"></div>
   <div class="auto-bar">
-    <label class="auto-field">Énigme <select data-auto-group title="Montrer tout le câblage, une seule énigme (des objets reliés entre eux), ou ce qui n’est relié à rien"></select></label>
-    <span class="auto-rule" data-auto-rule role="group" aria-label="Relier par une règle"></span>
+    <span class="auto-views" role="tablist" aria-label="Vue de l’atelier">
+      <button type="button" role="tab" data-auto-view="reactions" aria-selected="false" title="Réactions : « Quand… seulement si… faire… », écrites comme une liste d’actions, et les mémoires de la salle">Réactions</button>
+      <button type="button" role="tab" data-auto-view="wiring" aria-selected="false" title="Câblage avancé : le circuit des signaux en graphe (fils, blocs logiques, règles en phrase)">Câblage avancé</button>
+    </span>
+    <label class="auto-field" data-wiring-only>Énigme <select data-auto-group title="Montrer tout le câblage, une seule énigme (des objets reliés entre eux), ou ce qui n’est relié à rien"></select></label>
+    <span class="auto-rule" data-wiring-only data-auto-rule role="group" aria-label="Relier par une règle"></span>
     <span class="auto-test" data-auto-test role="group" aria-label="Commandes du test" hidden></span>
-    <span class="auto-palette" data-auto-palette role="toolbar" aria-label="Blocs à poser entre une action et une réaction">
+    <span class="auto-palette" data-wiring-only data-auto-palette role="toolbar" aria-label="Blocs à poser entre une action et une réaction">
       ${palette.map(family => `<button type="button" data-auto-family="${family.id}" aria-haspopup="menu" aria-expanded="false" title="${family.label} : ${family.hint.toLowerCase()}. Le bloc s’insère sur le fil sélectionné, ou se branche à la sortie du nœud sélectionné">${markSvg(family.id)}${family.label}</button>`).join('')}
       <button type="button" class="has-icon" data-auto-family="" aria-haspopup="menu" aria-expanded="false" aria-label="Ajouter un bloc" title="Ajouter un bloc logique : conditions, mémoire, temps, nombres">${icon('plus')}<span>Bloc</span></button>
     </span>
-    <div class="auto-menu" data-auto-menu role="menu" aria-label="Blocs" hidden></div>
-    <select data-auto-combine aria-label="Ce bloc est actif quand" title="Ce bloc « Combiner » est actif quand : toutes ses entrées, au moins une, au moins deux ou trois, ou une seule" hidden>
+    <div class="auto-menu" data-wiring-only data-auto-menu role="menu" aria-label="Blocs" hidden></div>
+    <select data-wiring-only data-auto-combine aria-label="Ce bloc est actif quand" title="Ce bloc « Combiner » est actif quand : toutes ses entrées, au moins une, au moins deux ou trois, ou une seule" hidden>
       <option value="and">Toutes (ET)</option><option value="or">Au moins une (OU)</option><option value="or:2">Au moins 2</option><option value="or:3">Au moins 3</option><option value="xor">Une seule</option>
     </select>
-    <button type="button" class="has-icon" data-auto-cut disabled title="Couper le fil sélectionné (Suppr)">${icon('chainOff')}<span>Couper le fil</span></button>
-    <button type="button" class="has-icon" data-auto-copy disabled aria-label="Dupliquer" title="Dupliquer les nœuds sélectionnés avec leurs fils (Ctrl+D). Maj+clic sélectionne plusieurs nœuds, Maj+glisser les encadre">${icon('copy')}</button>
+    <button type="button" class="has-icon" data-wiring-only data-auto-cut disabled title="Couper le fil sélectionné (Suppr)">${icon('chainOff')}<span>Couper le fil</span></button>
+    <button type="button" class="has-icon" data-wiring-only data-auto-copy disabled aria-label="Dupliquer" title="Dupliquer les nœuds sélectionnés avec leurs fils (Ctrl+D). Maj+clic sélectionne plusieurs nœuds, Maj+glisser les encadre">${icon('copy')}</button>
     <span class="auto-spring"></span>
-    <button type="button" class="has-icon" data-auto-why aria-pressed="false" aria-label="Pourquoi ce nœud ?" title="Pourquoi ce nœud ? Cliquez ensuite un nœud du graphe : son état est expliqué, et tant que ce bouton est enfoncé un clic ne force rien" hidden>${icon('help')}</button>
-    <button type="button" data-auto-read aria-pressed="false" title="Relire le câblage en phrases, énigme par énigme ; ce qui semble inachevé est en tête">Règles<b data-auto-warnings hidden></b></button>
+    <button type="button" class="has-icon" data-wiring-only data-auto-why aria-pressed="false" aria-label="Pourquoi ce nœud ?" title="Pourquoi ce nœud ? Cliquez ensuite un nœud du graphe : son état est expliqué, et tant que ce bouton est enfoncé un clic ne force rien" hidden>${icon('help')}</button>
+    <button type="button" data-wiring-only data-auto-read aria-pressed="false" title="Relire le câblage en phrases, énigme par énigme ; ce qui semble inachevé est en tête">Règles<b data-auto-warnings hidden></b></button>
     <button type="button" class="has-icon" data-auto-big aria-pressed="false" aria-label="Graphe en grand" title="Graphe en grand : la vue 3D devient une vignette, et le graphe garde la hauteur pendant le test">${icon('scale')}</button>
-    <button type="button" class="has-icon" data-auto-all aria-pressed="false" aria-label="Toutes les entrées" title="Montrer toutes les entrées des nœuds, y compris les commandes rarement reliées d’une animation (pause, sens inverse, vitesse…)">${icon('sliders')}</button>
-    <button type="button" class="has-icon" data-auto-fit aria-pressed="false" aria-label="Ajuster à la largeur" title="Ajuster le graphe à la largeur du panneau">${icon('fit')}</button>
+    <button type="button" class="has-icon" data-wiring-only data-auto-all aria-pressed="false" aria-label="Toutes les entrées" title="Montrer toutes les entrées des nœuds, y compris les commandes rarement reliées d’une animation (pause, sens inverse, vitesse…)">${icon('sliders')}</button>
+    <button type="button" class="has-icon" data-wiring-only data-auto-fit aria-pressed="false" aria-label="Ajuster à la largeur" title="Ajuster le graphe à la largeur du panneau">${icon('fit')}</button>
     <button type="button" class="has-icon" data-auto-collapse aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier le panneau">${icon('down')}</button>
   </div>
-  <div class="auto-body"><canvas class="auto-graph" data-auto-graph tabindex="0" aria-label="Graphe du câblage : capteurs à gauche, logique au milieu, actionneurs à droite. La barre « Quand… alors… » relie au clavier. Au clavier : les flèches vont de nœud en nœud (avec Maj, elles ajoutent à la sélection), Entrée parcourt les fils du nœud, L tire un fil vers une entrée choisie aux flèches, F2 renomme, la touche Menu ou Maj+F10 liste ce qui peut se faire. Touches + et − pour zoomer, 0 pour revenir à 100 %. Ctrl+D duplique la sélection avec ses fils."></canvas>
-    <p class="auto-empty" data-auto-empty hidden></p>
-    <div class="auto-rules" data-auto-rules aria-label="Règles de la salle, en phrases" hidden></div>
-    <div class="auto-stack" data-auto-stack role="region" aria-label="Suite d’actions" hidden></div>
-    <div class="auto-why" data-auto-why-box role="region" aria-label="Pourquoi ?" hidden><button type="button" class="auto-drop" data-auto-why-close aria-label="Fermer">×</button><div data-auto-why-body></div></div></div>
+  <div class="auto-body"><div class="auto-reactions" data-auto-reactions data-reactions-only></div><canvas class="auto-graph" data-wiring-only data-auto-graph tabindex="0" aria-label="Graphe du câblage : capteurs à gauche, logique au milieu, actionneurs à droite. La barre « Quand… alors… » relie au clavier. Au clavier : les flèches vont de nœud en nœud (avec Maj, elles ajoutent à la sélection), Entrée parcourt les fils du nœud, L tire un fil vers une entrée choisie aux flèches, F2 renomme, la touche Menu ou Maj+F10 liste ce qui peut se faire. Touches + et − pour zoomer, 0 pour revenir à 100 %. Ctrl+D duplique la sélection avec ses fils."></canvas>
+    <p class="auto-empty" data-wiring-only data-auto-empty hidden></p>
+    <div class="auto-rules" data-wiring-only data-auto-rules aria-label="Règles de la salle, en phrases" hidden></div>
+    <div class="auto-stack" data-wiring-only data-auto-stack role="region" aria-label="Suite d’actions" hidden></div>
+    <div class="auto-why" data-wiring-only data-auto-why-box role="region" aria-label="Pourquoi ?" hidden><button type="button" class="auto-drop" data-auto-why-close aria-label="Fermer">×</button><div data-auto-why-body></div></div></div>
   <p class="auto-status"><span data-auto-message role="status"></span>
-    <span class="auto-tools" data-auto-tools role="group" aria-label="Chercher un nœud et zoomer"> <input type="search" data-auto-find placeholder="Chercher…" aria-label="Chercher un nœud (Ctrl+F)" title="Chercher un nœud par son nom, son réglage ou son type (Ctrl+F). Entrée : le suivant ; Maj+Entrée : le précédent ; Échap : effacer"> <span data-auto-found role="status"></span> <button type="button" data-auto-zoom="out" aria-label="Dézoomer" title="Dézoomer (Ctrl + molette, ou touche − sur le graphe)">−</button> <button type="button" data-auto-zoom="reset" title="Taille du dessin. Un clic revient à 100 % (touche 0 sur le graphe)">100 %</button> <button type="button" data-auto-zoom="in" aria-label="Zoomer" title="Zoomer (Ctrl + molette, ou touche + sur le graphe)">+</button> </span>
+    <span class="auto-tools" data-wiring-only data-auto-tools role="group" aria-label="Chercher un nœud et zoomer"> <input type="search" data-auto-find placeholder="Chercher…" aria-label="Chercher un nœud (Ctrl+F)" title="Chercher un nœud par son nom, son réglage ou son type (Ctrl+F). Entrée : le suivant ; Maj+Entrée : le précédent ; Échap : effacer"> <span data-auto-found role="status"></span> <button type="button" data-auto-zoom="out" aria-label="Dézoomer" title="Dézoomer (Ctrl + molette, ou touche − sur le graphe)">−</button> <button type="button" data-auto-zoom="reset" title="Taille du dessin. Un clic revient à 100 % (touche 0 sur le graphe)">100 %</button> <button type="button" data-auto-zoom="in" aria-label="Zoomer" title="Zoomer (Ctrl + molette, ou touche + sur le graphe)">+</button> </span>
     <span class="auto-count" data-auto-count title="Une salle contient au plus ${ROOM_LIMITS.entities} objets et ${ROOM_LIMITS.links} fils, blocs en coulisses compris"></span></p>`;
 
 function loadPrefs(): Prefs {
@@ -85,6 +92,7 @@ function loadPrefs(): Prefs {
     prefs.all = stored.all === true;
     prefs.big = stored.big === true;
     if (typeof stored.zoom === 'number' && Number.isFinite(stored.zoom)) prefs.zoom = Math.max(ZOOM.min, Math.min(ZOOM.max, stored.zoom));
+    if (stored.view === 'reactions' || stored.view === 'wiring') prefs.view = stored.view;
   } catch { /* Private browsing or a damaged entry: the default layout. */ }
   return prefs;
 }
@@ -737,6 +745,42 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     forced: id => live.forced(id),
   }, signal);
 
+  // ---- Reactions (docs/45): « Quand… seulement si… faire… », the first view of the atelier --------
+  const reactionsPanel = mountReactionsPanel(q('[data-auto-reactions]'), {
+    room,
+    editing: () => editor.editing,
+    report,
+    commit: candidate => commit(candidate),
+    selected: () => (editor.editing ? editor.selection?.id : undefined),
+    select: id => editor.select(id),
+    world: () => lab.session().world,
+  }, signal);
+  /** The view shown: the author's choice; before any, the wiring for a room built with wires only. */
+  const currentView = (): View => {
+    const current = room();
+    return prefs.view ?? (current?.links.length && !current.reactions?.length && !current.memories?.length ? 'wiring' : 'reactions');
+  };
+  function applyView() {
+    const shownView = currentView();
+    dock.dataset.view = shownView;
+    for (const tab of dock.querySelectorAll<HTMLButtonElement>('[data-auto-view]')) tab.setAttribute('aria-selected', String(tab.dataset.autoView === shownView));
+  }
+  for (const tab of dock.querySelectorAll<HTMLButtonElement>('[data-auto-view]')) {
+    tab.onclick = () => {
+      const next = tab.dataset.autoView as View;
+      prefs.view = next;
+      savePrefs();
+      if (next === 'reactions') { setRead(false); stackPanel.close(); closeWhy(); closeMenu(); }
+      applyView();
+      // The graph was hidden: drawn again at its size.
+      shownRoom = undefined;
+      render();
+      view.invalidate();
+      report(next === 'reactions' ? 'Réactions : choisissez-en une à gauche, ou « + Réaction ». Chaque changement de la fiche est enregistré (Ctrl+Z pour revenir).'
+        : 'Câblage avancé : le circuit des signaux, fil par fil. Les réactions s’écrivent dans l’onglet « Réactions ».');
+    };
+  }
+
   // ---- Showing ---------------------------------------------------------------------------------
   const option = (text: string, value: string) => new Option(text, value);
   const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
@@ -744,6 +788,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     const current = room();
     const editing = editor.editing;
     if (!current) return;
+    reactionsPanel.fill(current);
+    applyView();
     if (current !== shownRoom || editing !== wasEditing || choice !== shownChoice) {
       full = wiringGraph(current, undefined, prefs.all);
       if (choice !== 'all' && !full.groups.some(group => group.id === choice)) choice = 'all';
@@ -802,6 +848,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       return render();
     }
     if (editing) {
+      reactionsPanel.selection(chosen);
       view.select(chosen, true);
       view.setExtra(picked().filter(id => id !== chosen));
       view.setLive(undefined);
@@ -890,8 +937,9 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (event.target !== document.body && !dock.contains(event.target as Node)) return;
     event.preventDefault();
     event.stopPropagation();
-    findInput.focus();
-    findInput.select();
+    const field = dock.dataset.view === 'reactions' ? q<HTMLInputElement>('[data-rx-find]') : findInput;
+    field.focus();
+    field.select();
   }, { capture: true, signal });
   applyFit();
   const allButton = q<HTMLButtonElement>('[data-auto-all]');
@@ -968,6 +1016,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     key(event) {
       // A block being dragged from the palette: Échap drops the gesture, not the selection.
       if (event.key === 'Escape' && cancelDrag) { cancelDrag(); return true; }
+      // « ⌖ » waiting for an object: Échap gives up the designation, not the selection.
+      if (event.key === 'Escape' && reactionsPanel.cancel()) return true;
       const ctrl = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
       const letter = ctrl ? event.key.toLowerCase() : '';
       // A new « Copier », from the graph or from the view: the next paste starts 25 cm away again.
@@ -1011,6 +1061,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       // Back from a test: its speed and its forced signals end with it.
       if (shell.dataset.automate === 'test') tools.leave();
       shell.dataset.automate = mode;
+      reactionsPanel.test(!editing);
       applyLayout();
       if (editing) editor.setPose(hooks);
       else tools.enter();
@@ -1018,7 +1069,12 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     }
     clearInterval(poll);
     // The values follow the game four times a second; the graph is redrawn only when one changed.
-    poll = editing ? 0 : window.setInterval(() => { if (lab.session().world.room !== shownRoom) render(); else { watch(); tools.refresh(); } }, 250);
+    // In « Réactions » the graph is hidden: only the panel follows the game.
+    poll = editing ? 0 : window.setInterval(() => {
+      if (lab.session().world.room !== shownRoom) render();
+      else { if (dock.dataset.view === 'wiring') watch(); tools.refresh(); }
+      reactionsPanel.live();
+    }, 250);
     render();
   }
   const stopWatching = editor.onChange(() => sync());
@@ -1040,6 +1096,11 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       sync();
       applyLayout();
       const links = full.edges.length;
+      if (currentView() === 'reactions') {
+        report(room()?.reactions?.length ? 'Atelier « Automatiser » : les réactions de la salle sont à gauche ; un clic ouvre leur fiche. Le circuit des signaux reste dans « Câblage avancé ».'
+          : 'Atelier « Automatiser » : « + Réaction » écrit « Quand… faire… » à partir de l’objet sélectionné, « Modèles… » une énigme courante. Le circuit reste dans « Câblage avancé ».');
+        return;
+      }
       report(links ? 'Atelier « Automatiser » : tirez un fil d’une sortie (à droite d’un nœud) vers une entrée, ou utilisez « Quand… alors… ». Un clic sur un nœud le sélectionne dans la vue.'
         : 'Atelier « Automatiser » : rien n’est encore relié. Choisissez une source après « Quand », ce qu’elle commande après « alors », puis « Relier » — ou tirez un fil d’un nœud à l’autre.');
       return;

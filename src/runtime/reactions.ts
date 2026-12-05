@@ -99,7 +99,8 @@ export type ReactionState = z.infer<typeof reactionStateSchema>;
 interface Instance { pc: number; wait: number; counters: number[]; queued: boolean }
 
 /** One fact of the journal of the atelier (docs/45 § 11.5), kept only while traced. */
-export interface ReactionLogEntry { readonly time: number; readonly reaction?: string; readonly text: string }
+/** One fact of the journal; `step` is an action done, phrased by the atelier (the runtime has no words for objects). */
+export interface ReactionLogEntry { readonly time: number; readonly reaction?: string; readonly text: string; readonly step?: Step }
 const LOG_SIZE = 200;
 /** Turns of « Répéter sans fin »: a number a save can hold (a tick each turn: more than a year of play). */
 const FOREVER = 1e9;
@@ -121,6 +122,10 @@ export class Reactions {
   readonly inputs: ReadonlyMap<string, 'boolean' | 'number'>;
   private state: ReactionState;
   private activated = new Set<string>();
+  /** Reactions started by hand from the atelier while the level is tested (« Lancer maintenant »). */
+  private manual = new Set<string>();
+  /** The time of the last step (s of simulation), for the journal of what is done by hand. */
+  private now = 0;
   private tracing = false;
   readonly log: ReactionLogEntry[] = [];
   /** Incremented whenever something visible to the atelier changed (a start, an action, an end). */
@@ -174,16 +179,28 @@ export class Reactions {
     this.activated.add(entity);
   }
 
+  /** Starts a reaction at the next step, whatever its triggers and its condition (a tool of the test). */
+  launch(reaction: string) {
+    if (this.reactions.some(item => item.id === reaction)) this.manual.add(reaction);
+  }
+
+  /** Ends a reaction in progress (a tool of the test); what it commanded stays as it is. */
+  halt(reaction: string) {
+    if (!this.state.running[reaction]) return;
+    delete this.state.running[reaction];
+    this.note(this.now, 'arrêtée à la main', reaction);
+  }
+
   trace(on: boolean) {
     this.tracing = on;
     if (!on) this.log.length = 0;
   }
 
-  private note(time: number, text: string, reaction?: string) {
+  private note(time: number, text: string, reaction?: string, step?: Step) {
     this.revision++;
     if (!this.tracing) return;
     if (this.log.length >= LOG_SIZE) this.log.shift();
-    this.log.push({ time, text, ...(reaction ? { reaction } : {}) });
+    this.log.push({ time, text, ...(reaction ? { reaction } : {}), ...(step ? { step } : {}) });
   }
 
   // ---- Reading -------------------------------------------------------------------------------
@@ -217,6 +234,7 @@ export class Reactions {
   // ---- One tick -------------------------------------------------------------------------------
 
   step(time: number, seconds: number) {
+    this.now = time;
     const fired = this.events(seconds);
     const updates = new Map<string, Signal>();
     // Pulses end first: an action of this tick may start a new one on the same input.
@@ -227,6 +245,8 @@ export class Reactions {
     }
     this.reactions.forEach((reaction, index) => {
       if (fired[index]) this.trigger(index, time);
+      // By hand: neither its triggers nor its condition are asked, as a block clicked in Scratch.
+      if (this.manual.delete(reaction.id)) this.start(index, time, 'lancée à la main');
     });
     this.reactions.forEach((reaction, index) => {
       const instance = this.state.running[reaction.id];
@@ -388,6 +408,7 @@ export class Reactions {
       case 'wait':
         instance.pc++;
         instance.wait = step.seconds;
+        this.note(time, '', reaction.id, step);
         return true;
       case 'wait-until':
         if (!this.condition(step.until)) return true;
@@ -399,7 +420,7 @@ export class Reactions {
       }
       case 'play': case 'stop': case 'pause': case 'resume': case 'rewind': this.host.clip(step.do, step.clip); break;
       case 'sound': this.host.sound(step.cue); break;
-      case 'say': this.host.say(step.text, step.seconds); this.note(time, `message : « ${step.text} »`, reaction.id); break;
+      case 'say': this.host.say(step.text, step.seconds); break;
       case 'set-memory': {
         const memory = this.memories.get(step.memory);
         const value = memory?.kind === 'steps' && typeof step.value === 'string' ? memory.values.indexOf(step.value) + 1 : step.value;
@@ -414,7 +435,6 @@ export class Reactions {
       case 'toggle-memory': this.remember(step.memory, this.state.memories[step.memory] !== true, updates); break;
       case 'send':
         if (!this.state.messages.includes(step.message)) this.state.messages.push(step.message);
-        this.note(time, `message « ${step.message} » envoyé`, reaction.id);
         break;
       case 'stop-reaction': {
         const target = step.reaction ?? reaction.id;
@@ -427,6 +447,8 @@ export class Reactions {
       }
       default: break;
     }
+    // Only an action that ends shows in the journal: a wait in progress would fill it every step.
+    if (this.tracing) this.note(time, '', reaction.id, step);
     instance.pc++;
     return false;
   }
