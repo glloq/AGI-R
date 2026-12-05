@@ -756,6 +756,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     editing: () => editor.editing,
     report,
     commit: candidate => commit(candidate),
+    undo: () => editor.undo(),
+    redo: () => editor.redo(),
     selected: () => (editor.editing ? editor.selection?.id : undefined),
     select: id => editor.select(id),
     // « Essayer »: the same as « Tester » in the header; the level is rebuilt at once.

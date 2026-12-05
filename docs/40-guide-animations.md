@@ -216,7 +216,7 @@ Seuls les blocs de logique pure peuvent aller en coulisses. Un bouton, un capteu
 
 Exemple : scène **ANIM-05** (un survol passable, et une visite où R-01 va actionner un interrupteur).
 
-*Autre voie, sans cette animation* : une réaction qui filme (« Montrer un objet », « Montrer R-01 ») et « Prend la main » ([docs/42](42-guide-automatiser.md#faire-bouger-filmer-faire-agir-r-01-v35)). Les plans y sont calculés depuis l'objet montré, sans caméra à poser ; ils ne contournent pas les murs, et une telle cinématique ne se passe pas encore. Scène **Mouvements** (`?scene=mouvements`), réaction « Présentation ».
+*Autre voie, sans cette animation* : une réaction qui filme (« Montrer un objet », « Montrer R-01 ») et « Prend la main » ([docs/42](42-guide-automatiser.md#faire-bouger-filmer-faire-agir-r-01-v35)). Les plans y sont calculés depuis l'objet montré, sans caméra à poser ; ils se placent là où aucun mur ni meuble solide ne cache l'objet, et une telle cinématique ne se passe pas encore. Scène **Mouvements** (`?scene=mouvements`), réaction « Présentation ».
 
 ## 9. Tester et diagnostiquer une séquence
 

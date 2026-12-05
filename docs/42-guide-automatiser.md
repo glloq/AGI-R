@@ -118,7 +118,7 @@ Des actions qui partent ensemble forment un groupe ; l'action suivante attend la
 Ce qui ne se peut pas est grisé dans le menu, avec la raison donnée par le registre des propriétés d'« Animer » (le même que dans l'atelier). Une rotation et une taille restent visuelles : les collisions ne suivent pas (docs/39 § 14).
 
 **+ action, famille Caméra et R-01.**
-- **Montrer un objet** : un plan **large**, **moyen**, **serré**, qui **suit** l'objet ou **tourne autour**, pendant N s. Le plan est calculé depuis la salle, du côté du départ du joueur. *Il ne contourne pas les murs* : si un mur gêne, posez une caméra dans « Animer » et choisissez **Depuis une caméra**.
+- **Montrer un objet** : un plan **large**, **moyen**, **serré**, qui **suit** l'objet ou **tourne autour**, pendant N s. Le plan est calculé depuis la salle, de préférence du côté du départ du joueur. Si un mur ou un meuble solide cache l'objet, la caméra tourne autour de lui, puis descend, puis s'approche, jusqu'à une place d'où rien de solide ne le cache (toujours la même pour la même salle). *Limites* : seul le centre de l'objet est visé (un bord peut rester caché) ; un décor non solide ne compte pas ; la place est choisie pour l'objet là où il est posé (un plan qui le suit ou tourne autour n'est pas revérifié en route). Si rien ne convient, posez une caméra dans « Animer » et choisissez **Depuis une caméra**.
 - **Montrer R-01** : la caméra le suit.
 - « glisser depuis le plan précédent » fait un mouvement de caméra au lieu d'une coupe.
 - **Rendre la vue** : la caméra revient au joueur sans attendre la fin du plan (sinon elle y revient à la fin de ses N s).
@@ -145,6 +145,10 @@ Ce qui ne se peut pas est grisé dans le menu, avec la raison donnée par le reg
 « Retirer la clé ici » retire les clés à la tête de lecture. **Auto** pose une clé à chaque geste. Ctrl+Z reprend une clé à la fois. Une clé posée à moins de 0,025 s d'une autre la remplace. Plafonds : 32 clés par propriété, 6 propriétés par mouvement. Hors du mode Enregistrer, déplacer un objet le déplace dans la salle, comme toujours. *Une seule pose à la fois : l'objet de l'action en cours.*
 
 Une action à clés se lit dans la liste « Animer « Caisse » : ◆ 2 clés · 5 s » ; changer la durée étire toutes les clés.
+
+**Retoucher une clé dans la chronologie.** Chaque losange se **glisse** à la souris (au dixième de seconde), ou se choisit au clavier (Tab) : ← → le déplacent de 0,1 s, Maj+← → d'une seconde, Suppr le retire. Une clé ne se pose pas sur une autre (c'est dit, rien ne change) ; la dernière clé ne se retire pas (retirez l'action). Chaque geste est un pas d'annulation : Ctrl+Z, même quand le losange ou la barre a le focus.
+
+**« Montrer l'arrivée ».** Sur une action « Animer » ou « Mouvement », dans la liste, ce bouton montre la salle à la fin de l'action (la tête de lecture y est posée) : on voit où l'objet arrive sans lancer l'essai. Rien n'est changé dans la salle ; un second clic revient. Pour *régler* l'arrivée, c'est « Poser des clés ».
 
 **Mouvements enregistrés.** Sur une action Mouvement, l'outil **Enregistrer comme mouvement** la range dans l'onglet **Mouvements** (à côté de Réactions et Mémoires) ; l'action le joue désormais. Un mouvement enregistré est relatif : il se rejoue sur n'importe quel objet, depuis là où il est. Sa carte dit son geste, sa durée, son allure et **qui le joue** ; le modifier change toutes ces réactions. Il ne se supprime que lorsque rien ne le joue. Plafond : 32 par salle.
 
