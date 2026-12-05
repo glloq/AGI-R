@@ -816,4 +816,6 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .announcement[hidden] { display: none; }
 .announcement-speaker { display: block; font-size: 12px; opacity: 0.75; letter-spacing: 0.02em; }
 .announcement-message { margin: 2px 0 0; white-space: pre-line; }
+.announcement[data-style="title"] { bottom: auto; top: 38%; padding: 14px 26px; font-size: 26px; font-weight: 700; letter-spacing: 0.01em; background: rgba(10, 14, 18, 0.72); }
+.announcement[data-style="note"] { left: auto; right: 16px; bottom: auto; top: 72px; transform: none; text-align: left; max-width: min(360px, calc(100% - 32px)); background: rgba(46, 38, 20, 0.92); color: #fff3d6; border-left: 3px solid #ffd166; }
 .announcement-tune { margin: 4px 0 0; font-family: ui-monospace, monospace; font-size: 17px; font-weight: 700; color: #ffd166; }

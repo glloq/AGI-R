@@ -3,6 +3,7 @@ import {
   compareValue, memoryStart, REACTION_LIMITS, type ClipCommand, type Condition, type Memory, type Reaction, type Step, type Term, type Trigger,
 } from '../content/reactions';
 import type { animationCues } from '../content/animation/schema';
+import { stepWaitsForClip, type ReactionClips } from '../content/reaction-clips';
 
 /**
  * The runner of the reactions of a room (docs/45, ADR 0078). Stepped once per simulation tick,
@@ -30,8 +31,12 @@ export interface ReactionHost {
   /** Commits values of virtual sources and memories; false when the world refused them (a door on the robot). */
   command(updates: readonly (readonly [string, Signal])[]): boolean;
   sound(cue: Cue): void;
-  say(text: string, seconds: number): void;
+  say(text: string, seconds: number, style?: 'title' | 'note'): void;
 }
+
+/** What the runner needs of the clips made from the reactions (content/reaction-clips.ts). */
+export type ReactionClipIndex = Pick<ReactionClips, 'clipOf' | 'byEntity' | 'shots'>;
+const NO_CLIPS: ReactionClipIndex = { clipOf: new Map(), byEntity: new Map(), shots: [] };
 
 /** Where a reaction commands an input of an object, in the world's outputs. */
 export const commandSource = (key: string) => `~${key}`;
@@ -44,33 +49,73 @@ type Op =
   | { readonly op: 'count'; readonly counter: number; readonly times: number | 'forever' }
   | { readonly op: 'loop'; readonly counter: number; readonly to: number }
   | { readonly op: 'unless'; readonly condition: Condition; readonly to: number }
-  | { readonly op: 'jump'; readonly to: number };
+  | { readonly op: 'jump'; readonly to: number }
+  /** « … s plus tard »: the thread waits before the action (v34). */
+  | { readonly op: 'pause'; readonly seconds: number }
+  /** The thread waits for the clip its action started (a mouvement, a shot, R-01). */
+  | { readonly op: 'await'; readonly step: Step }
+  /** Actions that start together: one thread each, from `branches` (index, delay); the thread goes on at `join`. */
+  | { readonly op: 'fork'; readonly branches: readonly (readonly [number, number])[]; readonly join: number }
+  /** The thread waits until every thread its `fork` started has ended. */
+  | { readonly op: 'join' }
+  /** End of a thread started by a `fork`. */
+  | { readonly op: 'end' };
 
 interface Program { readonly ops: readonly Op[]; readonly counters: number }
 
+/**
+ * Flat list of operations. A group of actions that start together (« avec la précédente », v34)
+ * becomes a `fork`: one branch per action, each ending with `end`, then a `join`. A list without
+ * any timing compiles exactly as before v34, so a game saved with v33 restores.
+ */
 function compile(steps: readonly Step[]): Program {
   const ops: Op[] = [];
   let counters = 0;
+  const one = (step: Step) => {
+    if (step.do === 'repeat') {
+      const counter = counters++;
+      ops.push({ op: 'count', counter, times: step.times });
+      const start = ops.length;
+      emit(step.steps);
+      ops.push({ op: 'loop', counter, to: start });
+    } else if (step.do === 'if') {
+      const test = ops.length;
+      ops.push({ op: 'jump', to: -1 });
+      emit(step.then);
+      let skip = -1;
+      if (step.else) { skip = ops.length; ops.push({ op: 'jump', to: -1 }); }
+      ops[test] = { op: 'unless', condition: step.if, to: ops.length };
+      if (step.else) {
+        emit(step.else);
+        ops[skip] = { op: 'jump', to: ops.length };
+      }
+    } else {
+      ops.push({ op: 'do', step });
+      if (stepWaitsForClip(step)) ops.push({ op: 'await', step });
+    }
+  };
   const emit = (list: readonly Step[]) => {
-    for (const step of list) {
-      if (step.do === 'repeat') {
-        const counter = counters++;
-        ops.push({ op: 'count', counter, times: step.times });
-        const start = ops.length;
-        emit(step.steps);
-        ops.push({ op: 'loop', counter, to: start });
-      } else if (step.do === 'if') {
-        const test = ops.length;
-        ops.push({ op: 'jump', to: -1 });
-        emit(step.then);
-        let skip = -1;
-        if (step.else) { skip = ops.length; ops.push({ op: 'jump', to: -1 }); }
-        ops[test] = { op: 'unless', condition: step.if, to: ops.length };
-        if (step.else) {
-          emit(step.else);
-          ops[skip] = { op: 'jump', to: ops.length };
-        }
-      } else ops.push({ op: 'do', step });
+    for (let index = 0; index < list.length;) {
+      let end = index + 1;
+      while (end < list.length && list[end]!.start === 'with') end++;
+      const group = list.slice(index, end);
+      index = end;
+      if (group.length === 1) {
+        const step = group[0]!;
+        if (step.delay) ops.push({ op: 'pause', seconds: step.delay });
+        one(step);
+        continue;
+      }
+      const fork = ops.length;
+      ops.push({ op: 'jump', to: -1 });
+      const branches: [number, number][] = [];
+      for (const step of group) {
+        branches.push([ops.length, step.delay ?? 0]);
+        one(step);
+        ops.push({ op: 'end' });
+      }
+      ops[fork] = { op: 'fork', branches, join: ops.length };
+      ops.push({ op: 'join' });
     }
   };
   emit(steps);
@@ -80,7 +125,15 @@ function compile(steps: readonly Step[]): Program {
 // ---- State --------------------------------------------------------------------------------------
 
 const finite = z.number();
-const instanceSchema = z.strictObject({ pc: z.int().check(z.gte(0)), wait: finite, counters: z.array(finite), queued: z.boolean() });
+const threadSchema = z.strictObject({ id: z.int().check(z.gte(1)), pc: z.int().check(z.gte(0)), wait: finite, parent: z.int().check(z.gte(0)), pending: z.int().check(z.gte(0)) });
+const instanceSchema = z.strictObject({
+  pc: z.int().check(z.gte(0)), wait: finite, counters: z.array(finite), queued: z.boolean(),
+  /** v34: threads started by actions that go together (the main thread is id 0), and how many the main one waits for. */
+  threads: z.optional(z.array(threadSchema)),
+  pending: z.optional(z.int().check(z.gte(0))),
+  /** v34: clips this run started that end with it (« jusqu'à la fin de la réaction »). */
+  owned: z.optional(z.array(z.string())),
+});
 export const reactionStateSchema = z.strictObject({
   started: z.boolean(),
   objectives: z.boolean(),
@@ -96,7 +149,8 @@ export const reactionStateSchema = z.strictObject({
 });
 export type ReactionState = z.infer<typeof reactionStateSchema>;
 
-interface Instance { pc: number; wait: number; counters: number[]; queued: boolean }
+interface Thread { id: number; pc: number; wait: number; parent: number; pending: number }
+interface Instance { pc: number; wait: number; counters: number[]; queued: boolean; threads?: Thread[]; pending?: number; owned?: string[] }
 
 /** One fact of the journal of the atelier (docs/45 § 11.5), kept only while traced. */
 /** One fact of the journal; `step` is an action done, phrased by the atelier (the runtime has no words for objects). */
@@ -131,7 +185,7 @@ export class Reactions {
   /** Incremented whenever something visible to the atelier changed (a start, an action, an end). */
   revision = 0;
 
-  constructor(room: ReactionRoom, inputs: ReadonlyMap<string, 'boolean' | 'number'>, private readonly host: ReactionHost) {
+  constructor(room: ReactionRoom, inputs: ReadonlyMap<string, 'boolean' | 'number'>, private readonly host: ReactionHost, private readonly made: ReactionClipIndex = NO_CLIPS) {
     this.reactions = room.reactions ?? [];
     this.programs = this.reactions.map(reaction => compile(reaction.do));
     this.memories = new Map((room.memories ?? []).map(memory => [memory.id, memory]));
@@ -187,8 +241,27 @@ export class Reactions {
   /** Ends a reaction in progress (a tool of the test); what it commanded stays as it is. */
   halt(reaction: string) {
     if (!this.state.running[reaction]) return;
-    delete this.state.running[reaction];
+    this.drop(reaction);
     this.note(this.now, 'arrêtée à la main', reaction);
+  }
+
+  /** Ends a run: the clips it owns (« jusqu'à la fin de la réaction ») stop with it. */
+  private drop(reaction: string) {
+    const instance = this.state.running[reaction];
+    if (!instance) return;
+    delete this.state.running[reaction];
+    for (const clip of instance.owned ?? []) this.host.clip('stop', clip);
+  }
+
+  /** « Prendre la main » (v34): the strongest lock of the reactions running now. */
+  get lock(): 'move' | 'all' | undefined {
+    let lock: 'move' | undefined;
+    for (const reaction of this.reactions) {
+      if (!reaction.lock || !this.state.running[reaction.id]) continue;
+      if (reaction.lock === 'all') return 'all';
+      lock = 'move';
+    }
+    return lock;
   }
 
   trace(on: boolean) {
@@ -345,52 +418,114 @@ export class Reactions {
   private start(index: number, time: number, how: string) {
     const reaction = this.reactions[index]!;
     if (reaction.once && !this.state.done.includes(reaction.id)) this.state.done.push(reaction.id);
+    this.drop(reaction.id);
     this.state.running[reaction.id] = { pc: 0, wait: 0, counters: new Array<number>(this.programs[index]!.counters).fill(0), queued: false };
     this.note(time, how, reaction.id);
   }
 
-  /** Runs one reaction in progress until it waits, ends, or has done its share of this tick. */
+  /**
+   * Runs one reaction in progress: every thread (the main one, then those its groups started, in
+   * the order they started) goes on until it waits. Passes repeat while a thread moves, so the
+   * action after a group starts in the tick the group ends. One budget of actions for the whole
+   * reaction per tick.
+   */
   private run(index: number, instance: Instance, time: number, seconds: number, updates: Map<string, Signal>) {
     const reaction = this.reactions[index]!;
-    const { ops } = this.programs[index]!;
-    if (instance.wait > 0) {
-      instance.wait -= seconds;
-      if (instance.wait > 1e-9) return;
-      instance.wait = 0;
-    }
-    for (let budget = REACTION_LIMITS.perTick; budget > 0; budget--) {
-      if (this.state.running[reaction.id] !== instance) return;
-      const op = ops[instance.pc];
-      if (!op) {
-        delete this.state.running[reaction.id];
+    const threads = (): Thread[] => instance.threads ?? [];
+    // Waits run down once per tick, before any action; threads born this tick start their delay next tick.
+    const tick = (cursor: { wait: number }) => {
+      if (cursor.wait > 0) cursor.wait = cursor.wait - seconds > 1e-9 ? cursor.wait - seconds : 0;
+    };
+    tick(instance);
+    for (const thread of threads()) tick(thread);
+    const budget = { left: REACTION_LIMITS.perTick };
+    for (let pass = 0; pass < 8; pass++) {
+      let moved = false;
+      const main = this.thread(index, instance, instance, 0, time, updates, budget);
+      if (main.result === 'gone') return;
+      if (main.result === 'done') {
+        this.drop(reaction.id);
         this.note(time, 'terminée', reaction.id);
         if (instance.queued) this.start(index, time, 'relancée (en attente)');
         return;
       }
-      switch (op.op) {
-        case 'count': instance.counters[op.counter] = op.times === 'forever' ? FOREVER : op.times; instance.pc++; break;
-        case 'loop': {
-          const left = (instance.counters[op.counter] ?? 0) - 1;
-          instance.counters[op.counter] = left;
-          instance.pc = left > 0 ? op.to : instance.pc + 1;
-          break;
-        }
-        case 'unless': instance.pc = this.condition(op.condition) ? instance.pc + 1 : op.to; break;
-        case 'jump': instance.pc = op.to; break;
-        case 'do': {
-          const held = this.act(op.step, reaction, instance, time, updates);
-          if (held) return;
-          break;
+      if (main.result === 'spent') break;
+      moved ||= main.moved;
+      for (let at = 0; at < threads().length; at++) {
+        const thread = threads()[at]!;
+        const run = this.thread(index, instance, thread, thread.id, time, updates, budget);
+        if (run.result === 'gone') return;
+        if (run.result === 'spent') break;
+        moved ||= run.moved;
+        if (run.result === 'end') {
+          threads().splice(at--, 1);
+          if (thread.parent === 0) instance.pending = Math.max(0, (instance.pending ?? 0) - 1);
+          else {
+            const parent = threads().find(item => item.id === thread.parent);
+            if (parent) parent.pending = Math.max(0, parent.pending - 1);
+          }
+          moved = true;
         }
       }
+      if (budget.left <= 0) break;
+      if (!moved) return;
     }
+    if (budget.left > 0) return;
     // A « Répéter » without any wait: stopped, said in the journal and by « À vérifier ».
-    delete this.state.running[reaction.id];
+    this.drop(reaction.id);
     this.note(time, `arrêtée : plus de ${REACTION_LIMITS.perTick} actions dans un seul instant (un « Répéter » sans attente ?)`, reaction.id);
   }
 
-  /** Does one action; true when the reaction must wait (it stays on this action or the next). */
-  private act(step: Step, reaction: Reaction, instance: Instance, time: number, updates: Map<string, Signal>): boolean {
+  /** One thread goes on until it waits ('held'), ends ('end', 'done' for the main one) or the budget is spent. */
+  private thread(index: number, instance: Instance, cursor: { pc: number; wait: number; pending?: number }, id: number, time: number,
+    updates: Map<string, Signal>, budget: { left: number }): { result: 'held' | 'end' | 'done' | 'gone' | 'spent'; moved: boolean } {
+    const reaction = this.reactions[index]!;
+    const { ops } = this.programs[index]!;
+    let moved = false;
+    if (cursor.wait > 0) return { result: 'held', moved };
+    while (budget.left > 0) {
+      if (this.state.running[reaction.id] !== instance) return { result: 'gone', moved };
+      const op = ops[cursor.pc];
+      if (!op) return { result: 'done', moved };
+      if (op.op === 'join' && (cursor.pending ?? 0) > 0) return { result: 'held', moved };
+      if (op.op === 'await') {
+        const clip = this.made.clipOf.get(op.step);
+        const status = clip === undefined ? undefined : this.host.clipStatus(clip);
+        if (status === 'playing' || status === 'paused') return { result: 'held', moved };
+      }
+      if (op.op === 'end') return { result: 'end', moved: true };
+      budget.left--;
+      moved = true;
+      switch (op.op) {
+        case 'count': instance.counters[op.counter] = op.times === 'forever' ? FOREVER : op.times; cursor.pc++; break;
+        case 'loop': {
+          const left = (instance.counters[op.counter] ?? 0) - 1;
+          instance.counters[op.counter] = left;
+          cursor.pc = left > 0 ? op.to : cursor.pc + 1;
+          break;
+        }
+        case 'unless': cursor.pc = this.condition(op.condition) ? cursor.pc + 1 : op.to; break;
+        case 'jump': cursor.pc = op.to; break;
+        case 'pause': cursor.pc++; cursor.wait = op.seconds; return { result: 'held', moved };
+        case 'await': case 'join': cursor.pc++; break;
+        case 'fork': {
+          const threads = instance.threads ?? (instance.threads = []);
+          let next = Math.max(0, ...threads.map(thread => thread.id));
+          for (const [pc, delay] of op.branches) threads.push({ id: ++next, pc, wait: delay, parent: id, pending: 0 });
+          cursor.pending = (cursor.pending ?? 0) + op.branches.length;
+          cursor.pc = op.join;
+          break;
+        }
+        case 'do':
+          if (this.act(op.step, reaction, instance, cursor, time, updates)) return { result: this.state.running[reaction.id] === instance ? 'held' : 'gone', moved };
+          break;
+      }
+    }
+    return { result: 'spent', moved };
+  }
+
+  /** Does one action; true when the thread must wait (it stays on this action or the next). */
+  private act(step: Step, reaction: Reaction, instance: Instance, cursor: { pc: number; wait: number }, time: number, updates: Map<string, Signal>): boolean {
     switch (step.do) {
       case 'set': this.set(`${step.entity}/${step.input}`, step.value, updates); break;
       case 'toggle': {
@@ -406,8 +541,8 @@ export class Reactions {
       }
       case 'set-number': this.set(`${step.entity}/${step.input}`, step.value, updates); break;
       case 'wait':
-        instance.pc++;
-        instance.wait = step.seconds;
+        cursor.pc++;
+        cursor.wait = step.seconds;
         this.note(time, '', reaction.id, step);
         return true;
       case 'wait-until':
@@ -419,8 +554,17 @@ export class Reactions {
         break;
       }
       case 'play': case 'stop': case 'pause': case 'resume': case 'rewind': this.host.clip(step.do, step.clip); break;
+      case 'animate': case 'motion': case 'shot': case 'robot': case 'behave': {
+        const clip = this.made.clipOf.get(step);
+        if (clip === undefined) break;
+        this.host.clip('play', clip);
+        if (step.do === 'behave' && step.for === 'reaction' && !(instance.owned ?? []).includes(clip)) (instance.owned ??= []).push(clip);
+        break;
+      }
+      case 'stop-motion': for (const clip of this.made.byEntity.get(step.entity) ?? []) this.host.clip('stop', clip); break;
+      case 'camera-back': for (const clip of this.made.shots) this.host.clip('stop', clip); break;
       case 'sound': this.host.sound(step.cue); break;
-      case 'say': this.host.say(step.text, step.seconds); break;
+      case 'say': this.host.say(step.text, step.seconds, step.style); break;
       case 'set-memory': {
         const memory = this.memories.get(step.memory);
         const value = memory?.kind === 'steps' && typeof step.value === 'string' ? memory.values.indexOf(step.value) + 1 : step.value;
@@ -439,7 +583,7 @@ export class Reactions {
       case 'stop-reaction': {
         const target = step.reaction ?? reaction.id;
         if (this.state.running[target]) {
-          delete this.state.running[target];
+          this.drop(target);
           this.note(time, 'arrêtée', target);
         }
         if (target === reaction.id) return true;
@@ -449,7 +593,7 @@ export class Reactions {
     }
     // Only an action that ends shows in the journal: a wait in progress would fill it every step.
     if (this.tracing) this.note(time, '', reaction.id, step);
-    instance.pc++;
+    cursor.pc++;
     return false;
   }
 
@@ -487,13 +631,27 @@ export class Reactions {
 
   // ---- Reading for the atelier and the tests ---------------------------------------------------
 
-  /** The action a reaction is at (index in its compiled list), or undefined when it is not running. */
+  /** The action a reaction is at (its main thread, or the first thread of the group it waits for), or undefined when it is not running. */
   progress(reaction: string): { readonly step: Step | undefined; readonly wait: number } | undefined {
+    const at = this.current(reaction);
+    return at && { step: at[0]?.step, wait: at[0]?.wait ?? 0 };
+  }
+
+  /** Every action a reaction is doing now, one per thread (several when actions go together). */
+  current(reaction: string): { readonly step: Step | undefined; readonly wait: number }[] | undefined {
     const index = this.reactions.findIndex(item => item.id === reaction);
     const instance = this.state.running[reaction];
     if (index < 0 || !instance) return undefined;
-    const op = this.programs[index]!.ops[instance.pc];
-    return { step: op?.op === 'do' ? op.step : undefined, wait: Math.max(0, instance.wait) };
+    const { ops } = this.programs[index]!;
+    const stepAt = (pc: number) => {
+      const op = ops[pc];
+      if (op?.op === 'do' || op?.op === 'await') return op.step;
+      if (op?.op === 'pause') { const next = ops[pc + 1]; return next?.op === 'do' ? next.step : undefined; }
+      return undefined;
+    };
+    const all = [{ step: stepAt(instance.pc), wait: Math.max(0, instance.wait) }, ...(instance.threads ?? []).map(thread => ({ step: stepAt(thread.pc), wait: Math.max(0, thread.wait) }))];
+    const doing = all.filter(item => item.step !== undefined);
+    return doing.length ? doing : [all[0]!];
   }
 
   get running(): readonly string[] {
@@ -518,6 +676,7 @@ export class Reactions {
     for (const [id, instance] of Object.entries(state.running)) {
       const program = this.programs[this.reactions.findIndex(reaction => reaction.id === id)]!;
       if (instance.pc > program.ops.length || instance.counters.length !== program.counters) return false;
+      if ((instance.threads ?? []).some(thread => thread.pc >= program.ops.length)) return false;
     }
     this.state = structuredClone({ ...state, memories: { ...this.state.memories, ...state.memories } });
     this.pending.clear();

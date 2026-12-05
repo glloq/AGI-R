@@ -16,6 +16,7 @@ import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
 import { commandSource, isCommandSource, Reactions } from './reactions';
 import { commandedInputs } from '../content/reactions';
+import { reactionClips, type ReactionClips } from '../content/reaction-clips';
 import type { animationCues } from '../content/animation/schema';
 import { defaultPositions, positionAt } from '../content/positions';
 import { opticalScene, type OpticalElement } from './optics/elements';
@@ -124,7 +125,9 @@ export class World {
   /** Sounds the reactions asked for during the last tick (presentation only, like the animations' cues). */
   readonly reactionCues: (typeof animationCues)[number][] = [];
   /** Messages the reactions show to the player: text, start and length (s of simulation). */
-  private readonly sayings: { text: string; start: number; seconds: number }[] = [];
+  /** Clips made from the reactions (v34): mouvements, shots, actions of R-01. */
+  readonly reactionClips: ReactionClips | undefined;
+  private readonly sayings: { text: string; start: number; seconds: number; style?: 'title' | 'note' }[] = [];
   private readonly blocks: PushBlocks;
   private readonly elevators: Elevators;
   /** Source entity of each elevator `in` port (signal mode). */
@@ -247,8 +250,12 @@ export class World {
     this.printers = new Printers(this.room.entities);
     this.speakers = new Speakers(this.room.entities);
     this.grippables = this.room.entities.filter(entity => entity.grippable === true);
-    const usesAnimation = this.room.animations !== undefined && (this.room.animations.clips.length > 0 || this.room.animations.cameras.length > 0);
-    this.animation = usesAnimation ? new AnimationEngine(this.room.animations, this.room.entities, this.animationHost()) : undefined;
+    // Mouvements, shots and actions of R-01 of the reactions (v34) are clips of the same engine (docs/46 § 8).
+    this.reactionClips = this.room.reactions?.length ? reactionClips(this.room) : undefined;
+    const made = this.reactionClips?.clips.length ? this.reactionClips : undefined;
+    const animations = made ? { clips: [...(this.room.animations?.clips ?? []), ...made.clips], cameras: [...(this.room.animations?.cameras ?? []), ...made.cameras] } : this.room.animations;
+    const usesAnimation = animations !== undefined && (animations.clips.length > 0 || animations.cameras.length > 0);
+    this.animation = usesAnimation ? new AnimationEngine(animations, this.room.entities, this.animationHost()) : undefined;
     for (const id of this.animation?.offsets.keys() ?? []) this.animatedBodies.set(id, this.bodies.filter(body => body.id === id));
     this.elevators = new Elevators(this.room.entities);
     for (const link of links) {
@@ -349,7 +356,7 @@ export class World {
         }
       }
     }
-    this.reactions = this.room.reactions?.length || this.room.memories?.length ? new Reactions(this.room, commanded, this.reactionHost()) : undefined;
+    this.reactions = this.room.reactions?.length || this.room.memories?.length ? new Reactions(this.room, commanded, this.reactionHost(), this.reactionClips) : undefined;
     if (this.reactions) {
       // Yes/no inputs start off (as without a link), numbers unset until a reaction gives one.
       for (const [key, type] of commanded) if (type === 'boolean') this.outputs.set(commandSource(key), false);
@@ -394,11 +401,18 @@ export class World {
       objectivesDone: () => this.objectiveCheck?.complete === true,
       command: (updates: readonly (readonly [string, Signal])[]) => this.commitOutputs(updates),
       sound: (cue: (typeof animationCues)[number]) => { this.reactionCues.push(cue); },
-      say: (text: string, seconds: number) => {
-        this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds });
+      say: (text: string, seconds: number, style?: 'title' | 'note') => {
+        this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds, ...(style ? { style } : {}) });
         this.changes++;
       },
     };
+  }
+
+  /** What the player may not do now: a cinematic's lock, or the strongest lock of the reactions running (v34). */
+  get controlLock(): 'none' | 'move' | 'all' {
+    const clip = this.animation?.cinematic?.lock ?? 'none';
+    const reaction = this.reactions?.lock;
+    return clip === 'all' || reaction === 'all' ? 'all' : clip === 'move' || reaction === 'move' ? 'move' : 'none';
   }
 
   /** A check of the room's objectives from the signals as they are, with `proven` already shown. */
@@ -675,7 +689,7 @@ export class World {
     if (action.type === 'cinematic-skip') return this.animation?.skip(TICK_SECONDS) === true && this.changed(true);
     // A cinematic that locks the controls refuses the player's actions (the head still follows the
     // camera when only driving and actions are locked).
-    const lock = this.animation?.cinematic?.lock;
+    const lock = this.controlLock;
     if (lock === 'all' || (lock === 'move' && action.type !== 'aim')) return false;
     const result = this.perform(action);
     if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') {
@@ -1478,7 +1492,7 @@ export class World {
   announcements() {
     if (!this.sayings.length) return this.speakers.current;
     // Messages of the reactions (docs/45) are said like an announcement, without a speaker.
-    const said = this.sayings.map(item => ({ entity: { id: `message-${item.start}`, label: 'Message' }, message: item.text, tones: '', progress: Math.min(1, (this.time - item.start) / item.seconds) }));
+    const said = this.sayings.map(item => ({ entity: { id: `message-${item.start}`, label: 'Message' }, message: item.text, tones: '', progress: Math.min(1, (this.time - item.start) / item.seconds), style: item.style }));
     return [...said.reverse(), ...this.speakers.current];
   }
 
@@ -1645,12 +1659,11 @@ export class World {
   }
 
   drive(throttle: number, steering: number, seconds: number) {
-    if (this.animation) {
-      // A cinematic drives the robot through its tracks, or at least keeps the player from doing so.
-      const directed = this.animation.robotDrive();
-      if (directed) ({ throttle, steering } = directed);
-      else if (this.animation.locked) throttle = steering = 0;
-    }
+    // A cinematic drives the robot through its tracks, or at least keeps the player from doing so;
+    // so does a reaction that « prend la main » (v34).
+    const directed = this.animation?.robotDrive();
+    if (directed) ({ throttle, steering } = directed);
+    else if (this.animation?.locked || this.reactions?.lock) throttle = steering = 0;
     const heading = this.heading;
     const [x, , z] = this.player;
     const empty = this.body.empty;

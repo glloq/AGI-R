@@ -72,17 +72,23 @@ const event = z.discriminatedUnion('do', [
  * (drive, neck, lamp, jump, gripper): nothing teleports it. An action that takes time holds the
  * clip until it is done; blocked or impossible, it ends after `timeout` and the clip goes on or stops.
  */
-const robotAction = z.discriminatedUnion('do', [
-  z.strictObject({ t: time, do: z.literal('goto'), to: z.tuple([coordinate, coordinate]), timeout: z._default(num(0.5, 120), 12), otherwise }),
-  z.strictObject({ t: time, do: z.literal('turn'), heading: num(-360, 360), timeout: z._default(num(0.5, 60), 6), otherwise }),
-  z.strictObject({ t: time, do: z.literal('look'), yaw: num(-180, 180), pitch: num(-90, 90) }),
-  z.strictObject({ t: time, do: z.literal('head'), direction: z.enum(['up', 'down']), steps: z._default(int(1, 12), 1) }),
-  z.strictObject({ t: time, do: z.literal('jump'), power: z._default(num(0, 1), 0) }),
-  z.strictObject({ t: time, do: z.literal('lamp'), on: z.boolean() }),
-  z.strictObject({ t: time, do: z.literal('interact'), entity: id }),
-  z.strictObject({ t: time, do: z.literal('grip') }),
-  z.strictObject({ t: time, do: z.literal('react'), mood: z.enum(animationMoods) }),
-]);
+const robotShapes = [
+  { do: z.literal('goto'), to: z.tuple([coordinate, coordinate]), timeout: z._default(num(0.5, 120), 12), otherwise },
+  { do: z.literal('turn'), heading: num(-360, 360), timeout: z._default(num(0.5, 60), 6), otherwise },
+  { do: z.literal('look'), yaw: num(-180, 180), pitch: num(-90, 90) },
+  { do: z.literal('head'), direction: z.enum(['up', 'down']), steps: z._default(int(1, 12), 1) },
+  { do: z.literal('jump'), power: z._default(num(0, 1), 0) },
+  { do: z.literal('lamp'), on: z.boolean() },
+  { do: z.literal('interact'), entity: id },
+  { do: z.literal('grip') },
+  { do: z.literal('react'), mood: z.enum(animationMoods) },
+] as const;
+const robotAction = z.discriminatedUnion('do', robotShapes.map(shape => z.strictObject({ t: time, ...shape })) as unknown as [z.ZodMiniObject, ...z.ZodMiniObject[]]) as unknown as z.ZodMiniType<RobotActionAt>;
+/** The same actions without a time: one action of R-01 in a reaction (docs/46 § 6.8). */
+export const robotCommandSchema = z.discriminatedUnion('do', robotShapes.map(shape => z.strictObject(shape)) as unknown as [z.ZodMiniObject, ...z.ZodMiniObject[]]) as unknown as z.ZodMiniType<RobotCommand>;
+type ShapeOf<S> = { [K in keyof S]: S[K] extends z.core.SomeType ? z.infer<S[K]> : never };
+export type RobotCommand = { [I in keyof typeof robotShapes]: ShapeOf<(typeof robotShapes)[I]> }[number];
+type RobotActionAt = RobotCommand & { t: number };
 
 export const trackSchema = z.discriminatedUnion('type', [
   /** Keys of one registry property on one or several entities (a state track uses `step` keys). */

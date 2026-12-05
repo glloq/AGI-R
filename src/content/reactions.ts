@@ -1,5 +1,7 @@
 import * as z from 'zod/mini';
-import { animationCues } from './animation/schema';
+import { animationCues, robotCommandSchema, type RobotCommand } from './animation/schema';
+import { easings } from './animation/easing';
+import { propertyIds, type PropertyId } from './animation/properties';
 
 /**
  * Reactions of a room (schema v33, docs/45, ADR 0078): what the author writes in the atelier
@@ -20,6 +22,8 @@ const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
 
 export const REACTION_LIMITS = {
   reactions: 64, memories: 32, triggers: 4, terms: 6, steps: 48, depth: 3, stepNames: 12,
+  /** Mouvements (v34, docs/46): keys of one property, properties of one mouvement, saved mouvements, threads of one reaction. */
+  keys: 32, motionTracks: 6, motions: 32, threads: 16,
   /** Actions one running reaction may do in one tick: a « Répéter » without a wait stops there. */
   perTick: 256,
   /** How long « Basculer » or a pulse keeps an input on (s): enough for the slowest edge reader. */
@@ -105,31 +109,92 @@ export type Trigger = z.infer<typeof triggerSchema>;
 const clipCommands = ['play', 'stop', 'pause', 'resume', 'rewind'] as const;
 export type ClipCommand = (typeof clipCommands)[number];
 
+/**
+ * When an action starts (v34, docs/46 § 6.2): after the one above has ended (the default), or
+ * `with` it; `delay` seconds later in both cases. Actions that start together form a group, and
+ * the action after the group waits for all of them.
+ */
+const timing = {
+  start: z.optional(z.literal('with')),
+  delay: z.optional(num(0.05, 600)),
+};
+const step = <S extends Record<string, z.core.SomeType>>(shape: S) => z.strictObject({ ...shape, ...timing });
+
+/** One key of a mouvement: time from the start of the action (s), value, how it is reached. */
+const motionKey = z.strictObject({
+  t: num(0, 600),
+  v: z.union([z.number(), z.boolean(), z.string().check(z.regex(/^#[0-9a-f]{6}$/i)), list(z.number(), 2, 3)]),
+  ease: z.optional(z.enum(easings)),
+});
+/** The keys of one property of the registry; values as the tracks of « Animer » write them. */
+const motionTrack = z.strictObject({ property: z.enum(propertyIds), keys: list(motionKey, 1, 32) });
+const point = z.tuple([num(-100, 100), num(-100, 100), num(-100, 100)]);
+const motionShape = {
+  tracks: list(motionTrack, 1, 6),
+  /** Rotation and scale turn about this point (m from the object's centre). */
+  pivot: z.optional(point),
+  /** Positions: rounds the path through the keys. */
+  path: z.optional(z.literal('smooth')),
+};
+/** A mouvement saved under a name (docs/46 § 6.7): played on any object that takes its properties. */
+const motionSchema = z.strictObject({ id, label: text(1, 60), ...motionShape });
+export type Motion = z.infer<typeof motionSchema>;
+export const motionsSchema = list(motionSchema, 0, 32);
+export type MotionTrack = z.infer<typeof motionTrack>;
+export type MotionKey = z.infer<typeof motionKey>;
+
 /** Actions without a list inside. */
 const simpleSteps = [
   /** Holds a yes/no input of an object: « Ouvrir », « Allumer » (on), « Fermer », « Éteindre » (off). */
-  z.strictObject({ do: z.literal('set'), entity: id, input: id, value: z.boolean() }),
+  step({ do: z.literal('set'), entity: id, input: id, value: z.boolean() }),
   /** « Basculer »: the input takes the other value. */
-  z.strictObject({ do: z.literal('toggle'), entity: id, input: id }),
+  step({ do: z.literal('toggle'), entity: id, input: id }),
   /** A short yes (`REACTION_LIMITS.pulse`): « Imprimer », « Faire l'annonce ». */
-  z.strictObject({ do: z.literal('pulse'), entity: id, input: id }),
+  step({ do: z.literal('pulse'), entity: id, input: id }),
   /** A number input: « Mettre au cran 3 », « Régler la vitesse à 0,8 ». */
-  z.strictObject({ do: z.literal('set-number'), entity: id, input: id, value: num(-1e6, 1e6) }),
-  z.strictObject({ do: z.literal('wait'), seconds: num(0.05, REACTION_LIMITS.wait) }),
+  step({ do: z.literal('set-number'), entity: id, input: id, value: num(-1e6, 1e6) }),
+  step({ do: z.literal('wait'), seconds: num(0.05, REACTION_LIMITS.wait) }),
   /** Holds until the condition is true (checked every tick). */
-  z.strictObject({ do: z.literal('wait-until'), until: conditionSchema }),
-  z.strictObject({ do: z.literal('wait-clip'), clip: id }),
-  z.strictObject({ do: z.enum(clipCommands), clip: id }),
-  z.strictObject({ do: z.literal('sound'), cue: z.enum(animationCues) }),
+  step({ do: z.literal('wait-until'), until: conditionSchema }),
+  step({ do: z.literal('wait-clip'), clip: id }),
+  step({ do: z.enum(clipCommands), clip: id }),
+  step({ do: z.literal('sound'), cue: z.enum(animationCues) }),
   /** A message shown to the player as a subtitle, `seconds` long. */
-  z.strictObject({ do: z.literal('say'), text: text(1, 200), seconds: z._default(num(0.5, 30), 4) }),
-  z.strictObject({ do: z.literal('set-memory'), memory: id, value: z.union([z.boolean(), num(-9999, 9999), text(1, 30)]) }),
-  z.strictObject({ do: z.literal('add-memory'), memory: id, value: num(-9999, 9999) }),
-  z.strictObject({ do: z.literal('toggle-memory'), memory: id }),
+  step({ do: z.literal('say'), text: text(1, 200), seconds: z._default(num(0.5, 30), 4), style: z.optional(z.enum(['title', 'note'])) }),
+  step({ do: z.literal('set-memory'), memory: id, value: z.union([z.boolean(), num(-9999, 9999), text(1, 30)]) }),
+  step({ do: z.literal('add-memory'), memory: id, value: num(-9999, 9999) }),
+  step({ do: z.literal('toggle-memory'), memory: id }),
   /** Received by the reactions « Quand « X » est envoyé », on the next tick. */
-  z.strictObject({ do: z.literal('send'), message: id }),
+  step({ do: z.literal('send'), message: id }),
   /** Ends a reaction that is running (this one when `reaction` is absent). */
-  z.strictObject({ do: z.literal('stop-reaction'), reaction: z.optional(id) }),
+  step({ do: z.literal('stop-reaction'), reaction: z.optional(id) }),
+  /** Mouvement (v34, docs/46 § 6.5): keys of properties of one object, played by the animation engine. */
+  step({ do: z.literal('animate'), entity: id, ...motionShape }),
+  /** A behaviour of the library on one object: for `for` seconds, until this reaction ends, or until stopped. */
+  step({
+    do: z.literal('behave'), entity: id, behaviour: id, property: z.enum(propertyIds),
+    params: z._default(z.record(z.string().check(z.regex(/^[a-z][a-zA-Z0-9]{0,23}$/)), z.union([z.number(), z.boolean(), z.string().check(z.maxLength(32)), list(z.number(), 2, 3)])), {}),
+    for: z.union([num(0.1, 600), z.enum(['reaction', 'always'])]),
+  }),
+  /** Ends the mouvements of reactions on an object: it is back as the room places it. */
+  step({ do: z.literal('stop-motion'), entity: id }),
+  /** A saved mouvement played on an object. */
+  step({ do: z.literal('motion'), motion: id, entity: id }),
+  /**
+   * The camera shows something (v34, docs/46 § 6.8) for `seconds`, then gives the view back. `of`:
+   * an object or R-01, framed by `framing`; or `camera`: a virtual camera of « Animer ».
+   */
+  step({
+    do: z.literal('shot'), of: z.optional(z.union([z.literal('robot'), id])), camera: z.optional(id),
+    framing: z._default(z.enum(['wide', 'medium', 'close', 'follow', 'orbit']), 'medium'),
+    seconds: num(0.5, 60),
+    /** Glides from the shot just before instead of cutting. */
+    glide: z.optional(z.literal(true)),
+  }),
+  /** Gives the view back to the player before the end of a shot. */
+  step({ do: z.literal('camera-back') }),
+  /** One action of R-01, through its real capabilities. */
+  step({ do: z.literal('robot'), action: robotCommandSchema }),
 ] as const;
 
 /** Lists inside lists, three levels at most (the schema is written out level by level). */
@@ -138,15 +203,17 @@ function stepSchema(depth: number): z.ZodMiniType {
   return inner ? z.discriminatedUnion('do', [
     ...simpleSteps,
     /** `times`: 1 to 99, or « forever » (the runner stops a turn without any wait). */
-    z.strictObject({ do: z.literal('repeat'), times: z.union([int(1, 99), z.literal('forever')]), steps: inner }),
-    z.strictObject({ do: z.literal('if'), if: conditionSchema, then: inner, else: z.optional(inner) }),
+    step({ do: z.literal('repeat'), times: z.union([int(1, 99), z.literal('forever')]), steps: inner }),
+    step({ do: z.literal('if'), if: conditionSchema, then: inner, else: z.optional(inner) }),
   ]) : z.discriminatedUnion('do', [...simpleSteps]);
 }
 
 type SimpleStep = z.infer<(typeof simpleSteps)[number]>;
+export interface Timing { readonly start?: 'with' | undefined; readonly delay?: number | undefined }
 export type Step = SimpleStep
-  | { readonly do: 'repeat'; readonly times: number | 'forever'; readonly steps: readonly Step[] }
-  | { readonly do: 'if'; readonly if: Condition; readonly then: readonly Step[]; readonly else?: readonly Step[] | undefined };
+  | ({ readonly do: 'repeat'; readonly times: number | 'forever'; readonly steps: readonly Step[] } & Timing)
+  | ({ readonly do: 'if'; readonly if: Condition; readonly then: readonly Step[]; readonly else?: readonly Step[] | undefined } & Timing);
+export type { RobotCommand, PropertyId };
 
 export const rerunModes = ['ignore', 'restart', 'queue'] as const;
 export type Rerun = (typeof rerunModes)[number];
@@ -165,6 +232,8 @@ const reactionSchema = z.strictObject({
   once: z.optional(z.literal(true)),
   /** A reaction turned off is kept but never triggered. */
   enabled: z.optional(z.literal(false)),
+  /** « Prendre la main » (v34): while it runs, the player may not drive (`move`) or do anything (`all`). */
+  lock: z.optional(z.enum(['move', 'all'])),
 });
 export type Reaction = Omit<z.infer<typeof reactionSchema>, 'do'> & { readonly do: readonly Step[] };
 export const reactionsSchema = list(reactionSchema, 0, REACTION_LIMITS.reactions) as unknown as z.ZodMiniType<Reaction[], unknown>;
@@ -230,7 +299,8 @@ export interface ReactionRoom {
   readonly links: readonly { readonly from: string; readonly to: string; readonly input: string }[];
   readonly reactions?: readonly Reaction[] | undefined;
   readonly memories?: readonly Memory[] | undefined;
-  readonly animations?: { readonly clips: readonly { readonly id: string; readonly label: string; readonly loop?: unknown }[] } | undefined;
+  readonly animations?: { readonly clips: readonly { readonly id: string; readonly label: string; readonly loop?: unknown }[]; readonly cameras?: readonly { readonly id: string; readonly label: string }[] } | undefined;
+  readonly motions?: readonly Motion[] | undefined;
 }
 /** What the room schema knows about mechanisms, given here (content/room.ts imports this module). */
 export interface ReactionPorts {
@@ -254,6 +324,11 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
   const memories = new Map((room.memories ?? []).map(memory => [memory.id, memory]));
   const clips = new Set((room.animations?.clips ?? []).map(clip => clip.id));
   const reactionIds = new Set<string>();
+  const motions = new Map((room.motions ?? []).map(motion => [motion.id, motion]));
+  (room.motions ?? []).forEach((motion, index) => {
+    if ((room.motions ?? []).findIndex(item => item.id === motion.id) !== index) issue(['motions', index, 'id'], 'Deux mouvements enregistrés portent le même identifiant.');
+    if (new Set(motion.tracks.map(track => track.property)).size !== motion.tracks.length) issue(['motions', index, 'tracks'], 'Une propriété a une seule ligne de clés par mouvement.');
+  });
   (room.memories ?? []).forEach((memory, index) => {
     const path = ['memories', index];
     if (entities.has(memory.id)) issue([...path, 'id'], 'Une mémoire ne porte pas le nom d’un objet de la salle.');
@@ -303,6 +378,11 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
   const linked = new Set(room.links.map(link => `${link.to}/${link.input}`));
   const checkSteps = (path: (string | number)[], steps: readonly Step[], depth: number, owner: string) => {
     if (depth > REACTION_LIMITS.depth) issue(path, 'Trois niveaux de « Répéter » et de « Si » au plus.');
+    let together = 1;
+    steps.forEach((step, index) => {
+      together = index > 0 && step.start === 'with' ? together + 1 : 1;
+      if (together === REACTION_LIMITS.threads + 1) issue([...path, index, 'start'], `${REACTION_LIMITS.threads} actions au plus partent ensemble.`);
+    });
     steps.forEach((step, index) => {
       const at = [...path, index];
       switch (step.do) {
@@ -333,6 +413,19 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         case 'add-memory': checkMemory(at, step.memory, 'number'); if (memories.get(step.memory)?.kind === 'steps') issue(at, 'Une étape se choisit par son nom (« Passer à l’étape »).'); break;
         case 'toggle-memory': checkMemory(at, step.memory, 'boolean'); break;
         case 'stop-reaction': if (step.reaction !== undefined && !(room.reactions ?? []).some(item => item.id === step.reaction)) issue(at, 'Cette action arrête une réaction qui n’existe pas.'); break;
+        case 'animate': case 'behave': case 'stop-motion': case 'motion':
+          if (!entities.has(step.entity)) issue([...at, 'entity'], 'Ce mouvement vise un objet absent de la salle.');
+          if (step.do === 'motion' && !motions.has(step.motion)) issue([...at, 'motion'], 'Ce mouvement enregistré n’existe plus.');
+          if (step.do === 'animate' && new Set(step.tracks.map(track => track.property)).size !== step.tracks.length) issue([...at, 'tracks'], 'Une propriété a une seule ligne de clés par mouvement.');
+          break;
+        case 'shot':
+          if ((step.of === undefined) === (step.camera === undefined)) issue(at, 'Un plan montre un objet, R-01, ou passe par une caméra posée : un seul des trois.');
+          else if (step.of !== undefined && step.of !== 'robot' && !entities.has(step.of)) issue([...at, 'of'], 'Ce plan montre un objet absent de la salle.');
+          else if (step.camera !== undefined && !(room.animations?.cameras ?? []).some(camera => camera.id === step.camera)) issue([...at, 'camera'], 'Cette caméra n’existe plus.');
+          break;
+        case 'robot':
+          if (step.action.do === 'interact' && !entities.has(step.action.entity)) issue([...at, 'action', 'entity'], 'R-01 actionnerait un objet absent de la salle.');
+          break;
         case 'repeat': checkSteps([...at, 'steps'], step.steps, depth + 1, owner); break;
         case 'if': checkCondition([...at, 'if'], step.if); checkSteps([...at, 'then'], step.then, depth + 1, owner); if (step.else) checkSteps([...at, 'else'], step.else, depth + 1, owner); break;
         default: break;

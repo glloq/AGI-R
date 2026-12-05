@@ -1,9 +1,12 @@
 import { logicMechanisms } from './asset-kit';
 import type { Animations } from './animation/schema';
-import { cueLabels } from './animation/words';
+import { cueLabels, robotActionLabels } from './animation/words';
+import { behaviours } from './animation/behaviours';
+import { properties } from './animation/properties';
+import { motionDuration } from './reaction-clips';
 import { plainNumber, plainSeconds } from './mechanism-summary';
 import { ports, signalKind, type Entity, type Room } from './room';
-import { comparisonWords, walkSteps, type Comparison, type Condition, type Memory, type Reaction, type Step, type Term, type Trigger } from './reactions';
+import { comparisonWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
 import { actionText, quoted, releaseText } from './wiring-reading';
 
@@ -15,6 +18,7 @@ export type ReactionRoom = Pick<Room, 'entities' | 'links'> & {
   readonly animations?: Animations | undefined;
   readonly memories?: readonly Memory[] | undefined;
   readonly reactions?: readonly Reaction[] | undefined;
+  readonly motions?: readonly Motion[] | undefined;
 };
 
 const isLogic = (type: string) => (logicMechanisms as readonly string[]).includes(type);
@@ -195,7 +199,77 @@ export function stepText(room: ReactionRoom, step: Step): string {
     }
     case 'repeat': return step.times === 'forever' ? 'Répéter sans fin' : `Répéter ${step.times} fois`;
     case 'if': return `Si ${conditionText(room, step.if)}`;
+    case 'animate': return `Animer ${entityName(room, step.entity)} : ${motionSummary(step.tracks)}`;
+    case 'motion': {
+      const motion = room.motions?.find(item => item.id === step.motion);
+      return `Jouer le mouvement ${motion ? quoted(motion.label) : '(supprimé)'} sur ${entityName(room, step.entity)}`;
+    }
+    case 'behave': {
+      const found = behaviours.find(item => item.id === step.behaviour);
+      const span = typeof step.for === 'number' ? ` pendant ${seconds(step.for)}` : step.for === 'reaction' ? ' jusqu’à la fin de la réaction' : ' jusqu’à nouvel ordre';
+      return `${found ? found.label : 'Mouvement'} de ${entityName(room, step.entity)}${span}`;
+    }
+    case 'stop-motion': return `Arrêter le mouvement de ${entityName(room, step.entity)}`;
+    case 'shot': {
+      const subject = step.of === undefined ? (room.animations?.cameras?.find(item => item.id === step.camera)?.label ?? 'une caméra supprimée') : step.of === 'robot' ? 'R-01' : entityName(room, step.of);
+      return step.of === undefined ? `Filmer depuis ${quoted(subject)} pendant ${seconds(step.seconds)}` : `Montrer ${subject} (${framingWords[step.framing]}) pendant ${seconds(step.seconds)}`;
+    }
+    case 'camera-back': return 'Rendre la vue au joueur';
+    case 'robot': return robotText(room, step.action);
   }
+}
+
+export const framingWords: Readonly<Record<'wide' | 'medium' | 'close' | 'follow' | 'orbit', string>> = { wide: 'plan large', medium: 'plan moyen', close: 'plan serré', follow: 'en le suivant', orbit: 'en tournant autour' };
+
+/** One action of R-01, in words. */
+export function robotText(room: ReactionRoom, action: RobotCommand): string {
+  switch (action.do) {
+    case 'goto': return `R-01 va en ${plainNumber(action.to[0])} ; ${plainNumber(action.to[1])}`;
+    case 'turn': return `R-01 s’oriente à ${plainNumber(action.heading)}°`;
+    case 'look': return `R-01 tourne la tête (${plainNumber(action.yaw)}°, ${plainNumber(action.pitch)}°)`;
+    case 'head': return `R-01 ${action.direction === 'up' ? 'lève' : 'baisse'} la tête`;
+    case 'jump': return 'R-01 saute';
+    case 'lamp': return `R-01 ${action.on ? 'allume' : 'éteint'} sa lampe`;
+    case 'interact': return `R-01 actionne ${entityName(room, action.entity)}`;
+    case 'grip': return 'R-01 saisit ou pose';
+    case 'react': return `R-01 réagit (${robotMoodWords[action.mood]})`;
+  }
+  return robotActionLabels[(action as RobotCommand).do];
+}
+const robotMoodWords = { yes: 'oui', no: 'non', answer: 'réponse', wrong: 'erreur', surprise: 'surprise', victory: 'victoire' } as const;
+
+const vectorWords = (value: readonly number[], unit: string) => value.map(item => plainNumber(Math.round(item * 100) / 100)).join(' ; ') + unit;
+
+/**
+ * What a mouvement does, read from its first and last keys: « monte de 2 m, tourne de 80°, × 1,1,
+ * 2 clés, 5 s ». Exact for two keys; with more, the path between is said by the number of keys.
+ */
+export function motionSummary(tracks: readonly MotionTrack[]): string {
+  const parts = tracks.map(track => {
+    const first = track.keys[0]!.v;
+    const last = track.keys.at(-1)!.v;
+    if (track.property === 'motion.offset' && Array.isArray(first) && Array.isArray(last)) {
+      const delta = last.map((item, index) => item - (first[index] ?? 0));
+      const moved = delta.map(Math.abs);
+      const [dx, dy, dz] = delta as [number, number, number];
+      if (moved[0]! < 1e-6 && moved[2]! < 1e-6 && moved[1]! > 1e-6) return `${dy > 0 ? 'monte' : 'descend'} de ${plainNumber(Math.round(Math.abs(dy) * 100) / 100)} m`;
+      return `se déplace de ${vectorWords([dx, dy, dz], ' m')}`;
+    }
+    if (track.property === 'transform.rotation' && Array.isArray(first) && Array.isArray(last)) {
+      const delta = last.map((item, index) => item - (first[index] ?? 0));
+      const turned = delta.filter(item => Math.abs(item) > 1e-6);
+      return turned.length === 1 ? `tourne de ${plainNumber(Math.round(turned[0]! * 10) / 10)}°` : `tourne de ${vectorWords(delta, '°')}`;
+    }
+    if (track.property === 'transform.scale' && Array.isArray(last)) {
+      const same = last.every(item => Math.abs(item - last[0]!) < 1e-6);
+      return same ? `× ${plainNumber(Math.round(last[0]! * 100) / 100)}` : `× ${vectorWords(last, '')}`;
+    }
+    const label = properties[track.property].label.toLowerCase();
+    const word = (value: unknown) => typeof value === 'boolean' ? (value ? 'oui' : 'non') : typeof value === 'number' ? plainNumber(Math.round(value * 100) / 100) : Array.isArray(value) ? vectorWords(value, '') : String(value);
+    return `${label} ${word(first)} → ${word(last)}`;
+  });
+  const keys = Math.max(...tracks.map(track => track.keys.length));
+  return `${parts.join(', ')} (${keys} clé${keys > 1 ? 's' : ''}, ${seconds(motionDuration(tracks))})`;
 }
 
 /** Steps of a list, written in one line; « Répéter » and « Si » with their contents in braces. */

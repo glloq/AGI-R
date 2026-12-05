@@ -23,11 +23,13 @@ export function mountAnnouncementHud(host: HTMLElement) {
     /** Shows the latest announcement, or hides the subtitle; returns the id shown ('' for none). */
     update(current: readonly Announcement[]) {
       const latest = current[0];
-      const key = latest?.entity.id ?? '';
+      const key = latest ? `${latest.entity.id}|${latest.message}` : '';
       if (key === shown) return shown;
       shown = key;
       box.hidden = !latest;
+      box.dataset.style = latest?.style ?? 'subtitle';
       if (latest) {
+        speaker.hidden = latest.style === 'title';
         speaker.textContent = `🔊 ${latest.entity.label}`;
         message.textContent = latest.message;
         tune.textContent = tuneText(latest.tones);
