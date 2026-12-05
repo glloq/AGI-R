@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Éditeur : zoom adapté à la salle, boutons + / − du zoom et de la hauteur (2026-12-05)
+
+Branche `claude/magical-lovelace-2nh3wx`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Demande.** Le curseur du zoom couvrait 0,4 à 60 m en linéaire : la vue d'ensemble d'une salle de 12 × 10 m était aux 4/5 du curseur. Ajouter des boutons pour zoomer et changer la hauteur sans glisser.
+- **Plage du zoom** (`src/apps/editor-camera-bar.ts`, `zoomRange`, `zoomToSlider`, `sliderToZoom`, purs) : de 0,4 m à 1,5 fois la distance de la vue d'ensemble (« Dessus » ou 3/4), en échelle logarithmique (haut : au plus près). Vitrine : vue 3/4 à 15,7 m, au dixième du curseur depuis le bas. La molette garde les limites de l'éditeur (0,4–60 m) ; au-delà de la plage, le curseur reste en bas.
+- **Boutons** : les icônes aux deux bouts des curseurs deviennent des boutons (« Rapprocher » / « Éloigner » : distance ÷ ou × 1,25 ; « Monter » / « Descendre la caméra » : un dixième de la hauteur de la salle, 10 cm au moins). Le curseur suit.
+- **Tests.** `npm run typecheck`, `npm run lint` : OK. `npm test` : 152 fichiers, 2502 passés, 2 ignorés (nouveau : plage et conversions du zoom, `tests/orbit-camera.test.ts`). `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test tests/e2e/agir-studio.spec.ts -g "caméra d’édition" --trace off` : 1 passé (curseur en haut et en bas, quatre boutons).
+
 ## Accès : lien du Lab en édition, page joueur des niveaux de démo (2026-12-05)
 
 Base `16b275b`, branche `claude/magical-lovelace-2nh3wx`.

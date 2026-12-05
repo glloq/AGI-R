@@ -50,6 +50,32 @@ export function cameraPreset(room: Pick<Room, 'entities' | 'spawn'>, preset: Cam
   }
 }
 
+/** How much one click on a zoom button brings the camera closer (or further). */
+export const ZOOM_STEP = 1.25;
+
+/**
+ * Distances the zoom slider spans for a room: from the closest view to half again the distance of
+ * the overview (« Dessus », 3/4), so that the whole slider is useful whatever the room's size. The
+ * wheel can still go further, up to the editor's limits.
+ */
+export function zoomRange(room: Pick<Room, 'entities' | 'spawn'>) {
+  const far = Math.max(cameraPreset(room, 'plan').orbit.distance, cameraPreset(room, 'three-quarter').orbit.distance);
+  const max = Math.min(EDITOR_LIMITS.maxDistance, Math.max(4, far * 1.5));
+  return { min: EDITOR_LIMITS.minDistance, max };
+}
+
+/**
+ * Slider position (0 at the bottom: farthest; 1 at the top: closest) ↔ camera distance. The scale is
+ * logarithmic: each step changes the distance by the same ratio, fine close up and quick far away.
+ */
+export function zoomToSlider(distance: number, range: { min: number; max: number }) {
+  const clamped = Math.min(range.max, Math.max(range.min, distance));
+  return 1 - Math.log(clamped / range.min) / Math.log(range.max / range.min);
+}
+export function sliderToZoom(position: number, range: { min: number; max: number }) {
+  return range.min * (range.max / range.min) ** (1 - Math.min(1, Math.max(0, position)));
+}
+
 /** The cube faces: the view they align to, their name, and their place on the cube. */
 const FACES = [
   { view: 'plan', name: 'Dessus', label: 'Dessus', transform: 'rotateX(90deg)' },
@@ -71,30 +97,32 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
   bar.hidden = true;
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', 'Vue de l’éditeur');
-  // The zoom slider reads « closer » upwards: its value is the distance mirrored in its range.
+  // The zoom slider reads « closer » upwards; its range follows the room (zoomRange). The buttons at
+  // both ends of each slider move it one step without dragging it.
   bar.innerHTML = `
-    <label class="view-slider" title="Zoom : vers le haut, la caméra se rapproche (molette dans la vue)">
-      <span class="view-slider-end" aria-hidden="true">${icon('zoomIn')}</span>
-      <input data-view-zoom type="range" aria-label="Zoom" min="${EDITOR_LIMITS.minDistance}" max="${EDITOR_LIMITS.maxDistance}" step="0.1">
-      <span class="view-slider-end" aria-hidden="true">${icon('zoomOut')}</span>
-    </label>
+    <div class="view-slider" title="Zoom : vers le haut, la caméra se rapproche (molette dans la vue)">
+      <button type="button" class="view-slider-end" data-view-step="zoom-in" aria-label="Rapprocher" title="Rapprocher">${icon('zoomIn')}</button>
+      <input data-view-zoom type="range" aria-label="Zoom" min="0" max="1" step="0.005">
+      <button type="button" class="view-slider-end" data-view-step="zoom-out" aria-label="Éloigner" title="Éloigner">${icon('zoomOut')}</button>
+    </div>
     <div class="view-cube-wrap" title="Glisser : tourner autour ; clic sur une face : voir de ce côté">
       <div class="view-cube" data-view-cube>
         ${FACES.map(face => `<button type="button" class="view-cube-face" data-view="${face.view}" aria-label="${face.name}" style="transform: ${face.transform} translateZ(var(--cube-half))">${face.label}</button>`).join('')}
         <span class="view-cube-face view-cube-bottom" aria-hidden="true"></span>
       </div>
     </div>
-    <label class="view-slider" title="Hauteur de la caméra : vers le haut, elle s’élève (sol → plafond)">
-      <span class="view-slider-end" aria-hidden="true">${icon('up')}</span>
+    <div class="view-slider" title="Hauteur de la caméra : vers le haut, elle s’élève (sol → plafond)">
+      <button type="button" class="view-slider-end" data-view-step="up" aria-label="Monter la caméra" title="Monter la caméra">${icon('up')}</button>
       <input data-view-height type="range" aria-label="Hauteur de la caméra" min="0" max="4" step="0.05">
-      <span class="view-slider-end" aria-hidden="true">${icon('down')}</span>
-    </label>`;
+      <button type="button" class="view-slider-end" data-view-step="down" aria-label="Descendre la caméra" title="Descendre la caméra">${icon('down')}</button>
+    </div>`;
   stage.append(bar);
   const cube = bar.querySelector<HTMLElement>('[data-view-cube]')!;
   const height = bar.querySelector<HTMLInputElement>('[data-view-height]')!;
   const zoom = bar.querySelector<HTMLInputElement>('[data-view-zoom]')!;
-  /** Slider value ↔ camera distance: the top of the slider is the closest view. */
-  const mirror = (value: number) => EDITOR_LIMITS.minDistance + EDITOR_LIMITS.maxDistance - value;
+  /** Distances of the zoom slider for the room edited (the editor's limits before a room is known). */
+  let range: { min: number; max: number } = { min: EDITOR_LIMITS.minDistance, max: EDITOR_LIMITS.maxDistance };
+  const clampDistance = (distance: number) => Math.min(EDITOR_LIMITS.maxDistance, Math.max(EDITOR_LIMITS.minDistance, distance));
   const clampPitch = (pitch: number) => Math.min(EDITOR_LIMITS.maxPitch, Math.max(EDITOR_LIMITS.minPitch, pitch));
 
   // A style or a slider is only touched when what it shows changes.
@@ -109,11 +137,14 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
     // The cube shows the room as the camera sees it: its south face in front at yaw 0.
     const turn = `rotateX(${-pitch}rad) rotateY(${-yaw}rad)`;
     if (turn !== turned) cube.style.transform = turned = turn;
-    set(zoom, 'value', String(mirror(current.orbit.distance)));
+    const bounds = room();
+    if (bounds) {
+      range = zoomRange(bounds);
+      set(height, 'max', String(roomBounds(bounds).height.toFixed(2)));
+    }
+    set(zoom, 'value', zoomToSlider(current.orbit.distance, range).toFixed(3));
     const focus = current.edit.focusPoint;
     if (focus) set(height, 'value', String(focus[1]));
-    const bounds = room();
-    if (bounds) set(height, 'max', String(roomBounds(bounds).height.toFixed(2)));
   }
   // Several view events in one frame (a drag sends a move per sample) make one update.
   let pending: number | undefined;
@@ -164,12 +195,28 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
       if (event.detail === 0 || !button.classList.contains('view-cube-face')) preset(button.dataset.view as CameraPreset);
     });
   }
-  zoom.oninput = () => { const live = session(); live.orbit = { ...live.orbit, distance: mirror(zoom.valueAsNumber) }; };
-  height.oninput = () => {
+  zoom.oninput = () => { const live = session(); live.orbit = { ...live.orbit, distance: sliderToZoom(zoom.valueAsNumber, range) }; };
+  const lift = (value: number) => {
     const live = session();
     const focus = live.edit.focusPoint;
-    if (focus) live.edit.focus([focus[0], height.valueAsNumber, focus[2]]);
+    if (focus) live.edit.focus([focus[0], Math.min(Number(height.max), Math.max(0, value)), focus[2]]);
   };
+  height.oninput = () => lift(height.valueAsNumber);
+  // The + / − buttons: one step of zoom (a ratio, like the wheel) or a tenth of the room's height.
+  for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-view-step]')) {
+    button.onclick = () => {
+      const live = session();
+      const step = button.dataset.viewStep;
+      if (step === 'zoom-in' || step === 'zoom-out') {
+        const factor = step === 'zoom-in' ? 1 / ZOOM_STEP : ZOOM_STEP;
+        live.orbit = { ...live.orbit, distance: clampDistance(live.orbit.distance * factor) };
+      } else {
+        const focus = live.edit.focusPoint;
+        if (focus) lift(focus[1] + (step === 'up' ? 1 : -1) * Math.max(0.1, Number(height.max) / 10));
+      }
+      sync();
+    };
+  }
   // Mouse and keyboard changes in the view turn the cube and move the sliders too.
   // The listeners live on the stage, which outlives the widget: they leave with it.
   const mounted = new AbortController();

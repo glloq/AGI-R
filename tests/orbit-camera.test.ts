@@ -153,3 +153,27 @@ test('les vues prédéfinies de l’éditeur cadrent toute la salle', async () =
   expect(plan.orbit.pitch).toBeGreaterThan(1.5);
   expect(cameraPreset(room, 'robot').focus[2]).toBeCloseTo(room.spawn[2], 6);
 });
+
+test('le curseur du zoom de l’éditeur suit la taille de la salle, en échelle logarithmique', async () => {
+  const { cameraPreset, zoomRange, zoomToSlider, sliderToZoom } = await import('../src/apps/editor-camera-bar');
+  const small = createClosedRoom('s', 'Petite', { width: 6, depth: 4, height: 2.5 });
+  const large = createClosedRoom('l', 'Grande', { width: 12, depth: 10, height: 4 });
+  const smallRange = zoomRange(small);
+  const largeRange = zoomRange(large);
+  // A larger room reaches further, both well short of the editor's 60 m limit.
+  expect(smallRange.max).toBeLessThan(largeRange.max);
+  expect(largeRange.max).toBeLessThan(60);
+  expect(smallRange.min).toBeCloseTo(0.4, 9);
+  // The overview sits in the lower part of the slider, never past its bottom.
+  for (const room of [small, large]) {
+    const range = zoomRange(room);
+    const overview = zoomToSlider(cameraPreset(room, 'three-quarter').orbit.distance, range);
+    expect(overview).toBeGreaterThan(0.05);
+    expect(overview).toBeLessThan(0.3);
+  }
+  // Top: closest; bottom: farthest; the two conversions agree.
+  expect(sliderToZoom(1, smallRange)).toBeCloseTo(smallRange.min, 9);
+  expect(sliderToZoom(0, smallRange)).toBeCloseTo(smallRange.max, 9);
+  expect(zoomToSlider(sliderToZoom(0.37, largeRange), largeRange)).toBeCloseTo(0.37, 9);
+  expect(zoomToSlider(500, largeRange)).toBe(0);
+});
