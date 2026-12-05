@@ -158,6 +158,34 @@ const SHEETS = {
       { label: 'Humanoïde, profil', cells: man.map(step => ({ design, level: 7, pose: { legs: 'stand', arms: step.arms, armsLeft: step.other }, view: VIEWS.side, frame: { centre: 0.56, height: 1.35, z: -0.1 }, title: step.title })) },
     ], 280 * SCALE, 300 * SCALE);
   },
+  coude(design) {
+    const stand = { centre: 0.56, height: 1.35, z: -0.1 };
+    const tank = { centre: 0.22, height: 1.15, z: -0.14 };
+    const row = (label, level, base, frame, poses) => ({
+      label,
+      cells: poses.flatMap(([title, arms]) => [
+        { design, level, pose: { ...base, arms, armTop: true }, view: VIEWS.side, frame, title, note: 'profil' },
+        { design, level, pose: { ...base, arms, armTop: true }, view: VIEWS.front34, frame, title, note: '3/4 avant' },
+      ]),
+    });
+    sheet(`${DESIGNS[design].name} — avant-bras au-dessus`, 'Le coude plie vers le dessus du châssis, qui devient le dos une fois debout. Un roulis du bras sur sa longueur corrige le sens.', [
+      row('Char', 5, {}, tank, [
+        ['Rangé, avant-bras dessus', { a: 0, p: 0, e: 180, g: 0, slide: 0 }],
+        ['Mains en avant : plie vers le bas', { a: -3, p: 185, e: 40, g: 26, slide: 0 }],
+        ['Atteint le sol', { a: -3, p: 178, e: 75, g: 30, slide: 0 }],
+      ]),
+      row('Humanoïde, sans roulis', 7, { legs: 'stand' }, stand, [
+        ['Repos', { a: 4, p: 0, e: 6, g: 10, slide: 0 }],
+        ['Coude plié : part vers l’arrière', { a: 4, p: 0, e: 80, g: 10, slide: 0 }],
+        ['Bras devant : plie vers le bas', { a: 3, p: -80, e: 70, g: 25, slide: 0 }],
+      ]),
+      row('Humanoïde, roulis du bras à 180°', 7, { legs: 'stand' }, stand, [
+        ['Repos', { a: 4, p: 0, e: 6, g: 10, slide: 0, roll: 180 }],
+        ['Coude plié : vient devant', { a: 4, p: 0, e: 80, g: 10, slide: 0, roll: 180 }],
+        ['Bras devant : plie vers le haut', { a: 3, p: -60, e: 70, g: 25, slide: 0, roll: 180 }],
+      ]),
+    ], 235 * SCALE, 270 * SCALE);
+  },
   jambes(design) {
     sheet(`${DESIGNS[design].name} — du char à l’humanoïde`, 'Pied au centre de la chenille, genou qui monte droit (tige télescopique), cuisse horizontale reliée à l’arrière du châssis, puis bascule.', [
       { label: 'Profil', cells: LEG_SEQUENCE.map(step => ({ design, level: 7, pose: { legs: step.legs, arms: step.arms }, view: VIEWS.side, frame: { ...TALL, z: -0.16 }, title: step.title })) },

@@ -60,6 +60,7 @@ Axes du rig R2 et étape qui les libère (courses du modèle d’étude, à rég
 | Lacet de la tête | `SLIDE_Tete_Lacet` | rotation Y | ±90°, seulement tête sortie | 1 |
 | Épaule, moyeu | `PIVOT_Epaule_L/R` | rotation X | char : 0 à 192° par le haut ; debout : +30° (arrière) à −170° (levé devant) | 5 |
 | Épaule, écartement | `PIVOT_Ecart_L/R` (porté par le moyeu) | rotation Y | −5° à 20° | 5 |
+| Bras, roulis (si avant-bras au-dessus) | `PIVOT_Bras_Roulis_L/R` | rotation Z | 0 à 180°, bras déplié et écarté | 7 |
 | Coude | `PIVOT_Coude_L/R` | rotation X | 0 à 180° | 5 |
 | Poignet | `SLIDE_Poignet_L/R` | glissière Z | 0 à 3,5 cm | 5 |
 | Palette, pouce | `PIVOT_Palette_L/R`, `PIVOT_Pouce_L/R` | rotation X | 0 à 25°, 0 à 40° | 5 |
@@ -77,6 +78,12 @@ Un **moyeu à six pans sur le flanc**, au coin avant haut et hors de la largeur 
 Le même axe fait deux gestes parce que c’est le châssis qui tourne de 90° entre les postures : en char il fait passer le bras par le haut, de rangé à mains en avant ; debout il balance le bras, le tend et le lève. Le moyeu tourne dans un sens en char et dans l’autre debout : au total presque un tour.
 
 ![Épaule en moyeu](assets/robot-study/epaule-R2.png)
+
+### Avant-bras au-dessus et roulis du bras (2026-12-05)
+
+Le design Blender du concepteur replie l’avant-bras **au-dessus** du bras. Le coude plie alors vers le dessus du châssis, qui devient le dos une fois debout : en char les mains descendent vers le sol (utile), mais debout le coude part vers l’arrière. Un troisième axe corrige le sens : `PIVOT_Bras_Roulis_L/R`, rotation du bras sur sa longueur (0 à 180°), placé après la charnière d’écartement. Vérifié sur le rig d’étude (`pose.armTop`, `arms.roll`) :
+
+![Avant-bras au-dessus](assets/robot-study/coude-R2.png)
 
 ### Modéliser dans Blender
 

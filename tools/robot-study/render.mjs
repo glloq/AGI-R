@@ -15,7 +15,7 @@ for (const design of ['AB1', 'AB2', 'AB3']) for (const sheet of ['evolution', 'p
 jobs.push(['comparatif', '', 'mix'], ['lisibilite', '', 'mix']);
 // Rig R2 (2e retour du 2026-12-04).
 for (const design of ['R2', 'R2o']) for (const sheet of ['evolution', 'planche', 'bras', 'jambes']) jobs.push([sheet, design]);
-jobs.push(['epaule', 'R2']);
+jobs.push(['epaule', 'R2'], ['coude', 'R2']);
 jobs.push(['comparatif', '', 'r2'], ['lisibilite', '', 'r2']);
 const only = process.argv.slice(2);
 

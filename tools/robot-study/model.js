@@ -662,6 +662,15 @@ function buildRobotR2(d, level, pose) {
       arm.userData = { agirRole: 'pivot', agirAxis: 'y', agirTravel: 20 };
       arm.rotation.set(0, side * arms.a * deg, 0);
       arm.position.set(side * 0.012, 0, 0);
+      // Variante « avant-bras au-dessus » (pose.armTop) : la chaîne est retournée en Y, le coude
+      // plie donc vers le dessus du châssis. Roulis (arms.roll) : le bras tourne sur sa longueur.
+      const roll = new Group();
+      roll.name = `PIVOT_Bras_Roulis_${tag}`;
+      roll.userData = { agirRole: 'pivot', agirAxis: 'z', agirTravel: 180 };
+      for (const child of [...arm.children]) roll.add(child);
+      roll.rotation.z = (arms.roll ?? 0) * deg;
+      if (pose.armTop) roll.scale.y = -1;
+      arm.add(roll);
       hub.add(arm);
       elbow.name = `PIVOT_Coude_${tag}`;
       wrist.name = `SLIDE_Poignet_${tag}`;
