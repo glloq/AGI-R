@@ -56,6 +56,7 @@ Base `16b275b` (lot réactions sur `main`), branche `claude/vibrant-goldberg-rk5
   - `npm test` : 152 fichiers, **2 502 tests passés**, 2 ignorés ;
   - `npm run build` : construit ;
   - suite navigateur complète, `npx playwright test --trace off --workers 3` : **188 passés** (9,8 min) ;
+  - après fusion de `main` (38b1457, commit 54af7f4) : `npm test` 2503 passés, 2 ignorés ; suite navigateur complète **189 passés, 1 échec** (22 min, 1 worker). L'échec est `engine-settings.spec.ts:41` « filtrage des ombres » (32 programmes au lieu de 31). Il échoue aussi, seul, sur 38b1457 et 16b275b, qui ne contiennent pas cette passe : il est antérieur et dépend de la machine (la CI l'avait passé sur 16b275b). Il reste à expliquer ;
   - après la dernière optimisation du rendu, `reactions.spec.ts` et `automation-editor.spec.ts` : 18 passés.
   - Nouveau test unitaire : familles, rôles d'un objet (y compris dans un « Si »), maîtres d'une entrée, phrase découpée puis recollée à l'identique.
   - Nouveau parcours navigateur (`tests/e2e/reactions.spec.ts`, 4ᵉ test), qui couvre :
