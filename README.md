@@ -4,15 +4,21 @@
 
 AGI-R (à lire « agir ») est un jeu solo d'énigmes et de chasse au trésor en 3D, dans le navigateur. Un petit robot à chenilles de 38 cm, le R‑01, se réveille dans un complexe inconnu. Il a des jumelles, une lampe, un appareil photo qui projette ses images et une pince. Une IA lui parle par les terminaux : elle pense, mais ne peut rien toucher. Le joueur explore des salles fermées, manipule des mécanismes, relie des indices parfois éloignés et ouvre les portes une à une.
 
-## ▶ Essayer : un seul lien
+## ▶ Essayer
 
-**[Ouvrir AGI-R Lab](https://glloq.github.io/AGI-R/)**. Le lien ouvre la **vitrine** : une salle de 12 × 10 m où chaque station présente une mécanique, avec ses commandes peintes au mur. Les stations présentées sont :
-- poids, clé, coffre à code ;
-- photo ;
-- levier, rampe ;
-- lumière, passage bas ;
-- rayon et miroir ;
-- console AGI-R.
+**[Ouvrir AGI-R Lab](https://glloq.github.io/AGI-R/?page=studio&edit=1)** : l’éditeur s’ouvre sur la **vitrine**, prêt à construire. **Tester** lance la salle éditée, **Éditer** y revient.
+
+### Jouer aux niveaux de démo
+
+Version joueur : la salle seule, avec les boutons du jeu (Carnet, Recommencer, Aide, Réglages) et aucun outil du Lab. Ctrl+clic (ou clic molette) ouvre le niveau dans un nouvel onglet.
+
+- [Campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/#/play) — sept salles enchaînées, carnet et sauvegarde locale.
+- [Vitrine](https://glloq.github.io/AGI-R/?page=jouer&scene=showcase) — une station par mécanique : poids, clé, coffre à code, photo, levier, rampe, lumière, passage bas, rayon et miroir, console AGI-R.
+- [Bureau à taille humaine](https://glloq.github.io/AGI-R/?page=jouer&scene=demo) — un robot de 38 cm sous un bureau de 2,50 m.
+- [Portes et commandes](https://glloq.github.io/AGI-R/?page=jouer&scene=portes) · [Mémoire, séquences et capteurs](https://glloq.github.io/AGI-R/?page=jouer&scene=logique) · [Objets, modules et console](https://glloq.github.io/AGI-R/?page=jouer&scene=objets)
+- [Rayons, miroirs et filtres](https://glloq.github.io/AGI-R/?page=jouer&scene=optique) · [Photo et secrets visuels](https://glloq.github.io/AGI-R/?page=jouer&scene=photo) · [Lumières et marquages](https://glloq.github.io/AGI-R/?page=jouer&scene=lumieres)
+- [Hauteurs et passerelles](https://glloq.github.io/AGI-R/?page=jouer&scene=hauteurs) · [Plateformes et ascenseurs](https://glloq.github.io/AGI-R/?page=jouer&scene=plateformes) · [Terrain accidenté](https://glloq.github.io/AGI-R/?page=jouer&scene=accidente)
+- [Une seule lampe](https://glloq.github.io/AGI-R/?page=jouer&scene=lampe) · [Batterie limitée](https://glloq.github.io/AGI-R/?page=jouer&scene=battery) · [Modules du robot](https://glloq.github.io/AGI-R/?page=jouer&scene=modules) · [Humeurs de R-01](https://glloq.github.io/AGI-R/?page=jouer&scene=humeurs)
 
 Le même écran sert à jouer, à construire une salle et à la tester aussitôt (Player, Studio et Lab partagent un seul moteur).
 
@@ -118,7 +124,7 @@ npm ci
 npm run dev
 ```
 
-L’adresse affichée ouvre AGI-R Lab (`?page=studio&scene=<clé>` ouvre une salle précise). `#/play` lance la campagne. `#/benchmark` mesure le rendu en direct et exporte les scénarios B01–B06.
+L’adresse affichée ouvre AGI-R Lab (`?page=studio&scene=<clé>` ouvre une salle précise, `&edit=1` directement en édition). `?page=jouer&scene=<clé>` joue une salle ou une station seule, sans outils du Lab. `#/play` lance la campagne. `#/benchmark` mesure le rendu en direct et exporte les scénarios B01–B06.
 
 Vérifications (les mêmes qu’en CI) :
 

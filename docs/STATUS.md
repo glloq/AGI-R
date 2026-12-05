@@ -1,5 +1,18 @@
 # État du prototype AGI-R
 
+## Accès : lien du Lab en édition, page joueur des niveaux de démo (2026-12-05)
+
+Base `16b275b`, branche `claude/magical-lovelace-2nh3wx`.
+
+**État : implémenté et testé (navigateur en rendu logiciel). Aucune nouvelle logique de jeu : même runtime, mêmes salles. Pas qualifié sur matériel.**
+
+- **Demande.** Le premier lien du README ouvre le Lab (l'éditeur) et non plus une salle en jeu ; des liens en dessous lancent les niveaux de démo dans une version joueur, sans autre bouton que ceux du jeu.
+- **`?page=studio&edit=1`** (`src/apps/lab.ts`) : la scène chargée, le Lab passe aussitôt en édition (même chemin que le bouton « Éditer », outils chargés à la demande). Sans `edit=1`, rien ne change.
+- **`?page=jouer&scene=<clé>`** (`src/apps/demo.ts`, route dans `src/main.ts`) : une scène ou une station du catalogue du Lab, jouée dans la coque du Player (`layout`) avec Carnet (N), Recommencer, Aide et Réglages seulement. Profil graphique : le choix gardé par le navigateur, sinon « Économique » en rendu logiciel, sinon « Normal ». Clé inconnue : la vitrine.
+- **README** : section « Essayer » réécrite (lien Lab en édition, liste « Jouer aux niveaux de démo » avec la campagne et 16 salles).
+- **Tests.** `npm run typecheck` : OK. `npx eslint src/apps/demo.ts src/apps/lab.ts src/main.ts` : OK. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test tests/e2e/player.spec.ts -g "démo|edit=1|liaison" --trace off` : 3 passés (deux nouveaux : page de démo sans outil du Lab puis « Recommencer » avec un seul canvas ; Lab ouvert en édition).
+- **Limites.** Un lien de README GitHub s'ouvre dans le même onglet (GitHub retire `target`) : le README conseille Ctrl+clic. Les consignes de certaines salles de présentation parlent encore de « Station » (choix du Lab) : la page de démo démarre à l'entrée de la salle.
+
 ## Studio : réactions « Quand / Seulement si / Faire » stockées et jouées, onglet « Réactions » d'« Automatiser » (docs/45, RX-1 à RX-5, RX-8 en partie) (2026-12-05)
 
 Base `9a04a66`, branche `claude/vibrant-goldberg-rk5rv8`.
