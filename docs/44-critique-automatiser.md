@@ -1,5 +1,7 @@
 # 44. Critique de l'atelier « Automatiser », et ce qu'il reste à faire pour une logique « à la Scratch » dans un dessin « à la Node-RED »
 
+> **Suite (2026-12-05)** : audit des menus et critique du modèle lui-même — [docs/45](45-audit-et-refonte-automatiser.md) propose de remplacer la phrase qui câble par des réactions stockées.
+
 Date : 2026-12-04. Statut : **critique validée par le concepteur (« go ») ; lots AT-13 à AT-15 faits le même jour (§ 13), puis AT-12 (§ 14), AT-16 (§ 15), AT-17 (§ 16) et AT-18 (§ 17)**. Les § 2 à 8 décrivent l'atelier **avant** ces lots et sont laissés tels quels, comme état de référence. Suite de [docs/41](41-etude-ateliers-du-studio.md), [docs/43](43-etude-blocs-et-palette.md), ADR [0071](adr/0071-atelier-automatiser.md) et [0072](adr/0072-blocs-de-temps-de-memoire-et-de-nombres.md). État critiqué : la branche après les lots AT-3 à AT-11 (schéma v31).
 
 ## 1. La demande

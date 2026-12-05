@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## Étude : audit des menus d'« Automatiser » et proposition de refonte par réactions (docs/45) (2026-12-05)
+
+Base `ba4d4e4`, branche `claude/vibrant-goldberg-rk5rv8`.
+
+**État : étude seulement. Aucun code, aucun schéma, aucun test modifiés ; rien n'est mesuré ni essayé par un auteur.**
+
+- **Demande du concepteur.** Auditer les menus et réglages d'« Automatiser », critiquer le choix technique des réglages d'actions (« pas intuitif du tout »), définir le meilleur système pour écrire des réactions et des enchaînements, et proposer une méthode de création plus simple.
+- **Constat** ([docs/45](45-audit-et-refonte-automatiser.md) § 5–6). Le défaut est dans le modèle, pas dans les menus : tout est écrit comme un circuit de niveaux, alors que l'auteur écrit surtout des événements suivis d'actions. Dix défauts rangés par cause (action = entrée tenue, une entrée = un fil, réglage porté par un bloc partagé, rien n'est stocké de ce qu'on écrit, suite compilée en séquence d'animation, blocs cachés comptés dans la salle) ; environ vingt-cinq notions à connaître.
+- **Proposition** (§ 9–11). Des **réactions** « Quand / Seulement si / Faire » stockées dans la salle (schéma v33, additif) et jouées par un exécuteur déterministe dans le pas de simulation ; des **liens d'état** (« tant que », « suit ») réglés sur l'objet commandé ; mémoires (drapeau, compteur, étape), messages, pipette dans la vue 3D, modèles, journal. Le graphe devient la carte et le câblage avancé. Cinq notions.
+- **Lots proposés** RX-0 à RX-8 (§ 14), en commençant par une maquette cliquable et un essai par un auteur (RX-0). Décisions à prendre au § 15 ; elles reviennent sur le « rien n'est stocké » des ADR 0073, 0075 et 0077.
+- **Prochaine tâche** : réponse du concepteur au § 15. Prochain numéro d'ADR libre : 0078.
+
 ## Studio : suite d'actions dans « Automatiser » — « alors A, attendre, B, répéter », écrite en séquence d'« Animer » (lot AT-21, action A13) (2026-12-04)
 
 Base `21dfb9b`, branche `claude/focused-turing-67w9dv` (`main` était au même commit `21dfb9b` ; le lot y a été poussé ensuite, voir « `main` » ci-dessous).
