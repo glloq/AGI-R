@@ -47,11 +47,16 @@ const DOCK_MIN = 180;
 
 const markup = `
   <div class="auto-grip" data-auto-resize role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Hauteur du graphe (flèches haut et bas)" title="Glisser pour régler la hauteur du graphe"></div>
-  <div class="auto-bar">
+  <div class="auto-head">
     <span class="auto-views" role="tablist" aria-label="Vue de l’atelier">
       <button type="button" role="tab" data-auto-view="reactions" aria-selected="false" title="Réactions : « Quand… seulement si… faire… », écrites comme une liste d’actions, et les mémoires de la salle">Réactions</button>
       <button type="button" role="tab" data-auto-view="wiring" aria-selected="false" title="Câblage avancé : le circuit des signaux en graphe (fils, blocs logiques, règles en phrase)">Câblage avancé</button>
     </span>
+    <span class="auto-spring"></span>
+    <button type="button" class="has-icon" data-auto-big aria-pressed="false" aria-label="Atelier en grand" title="Atelier en grand : la vue 3D devient une vignette, et le panneau garde la hauteur pendant le test">${icon('scale')}</button>
+    <button type="button" class="has-icon" data-auto-collapse aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier le panneau">${icon('down')}</button>
+  </div>
+  <div class="auto-bar">
     <label class="auto-field" data-wiring-only>Énigme <select data-auto-group title="Montrer tout le câblage, une seule énigme (des objets reliés entre eux), ou ce qui n’est relié à rien"></select></label>
     <span class="auto-rule" data-wiring-only data-auto-rule role="group" aria-label="Relier par une règle"></span>
     <span class="auto-test" data-auto-test role="group" aria-label="Commandes du test" hidden></span>
@@ -68,10 +73,8 @@ const markup = `
     <span class="auto-spring"></span>
     <button type="button" class="has-icon" data-wiring-only data-auto-why aria-pressed="false" aria-label="Pourquoi ce nœud ?" title="Pourquoi ce nœud ? Cliquez ensuite un nœud du graphe : son état est expliqué, et tant que ce bouton est enfoncé un clic ne force rien" hidden>${icon('help')}</button>
     <button type="button" data-wiring-only data-auto-read aria-pressed="false" title="Relire le câblage en phrases, énigme par énigme ; ce qui semble inachevé est en tête">Règles<b data-auto-warnings hidden></b></button>
-    <button type="button" class="has-icon" data-auto-big aria-pressed="false" aria-label="Graphe en grand" title="Graphe en grand : la vue 3D devient une vignette, et le graphe garde la hauteur pendant le test">${icon('scale')}</button>
     <button type="button" class="has-icon" data-wiring-only data-auto-all aria-pressed="false" aria-label="Toutes les entrées" title="Montrer toutes les entrées des nœuds, y compris les commandes rarement reliées d’une animation (pause, sens inverse, vitesse…)">${icon('sliders')}</button>
     <button type="button" class="has-icon" data-wiring-only data-auto-fit aria-pressed="false" aria-label="Ajuster à la largeur" title="Ajuster le graphe à la largeur du panneau">${icon('fit')}</button>
-    <button type="button" class="has-icon" data-auto-collapse aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier le panneau">${icon('down')}</button>
   </div>
   <div class="auto-body"><div class="auto-reactions" data-auto-reactions data-reactions-only></div><canvas class="auto-graph" data-wiring-only data-auto-graph tabindex="0" aria-label="Graphe du câblage : capteurs à gauche, logique au milieu, actionneurs à droite. La barre « Quand… alors… » relie au clavier. Au clavier : les flèches vont de nœud en nœud (avec Maj, elles ajoutent à la sélection), Entrée parcourt les fils du nœud, L tire un fil vers une entrée choisie aux flèches, F2 renomme, la touche Menu ou Maj+F10 liste ce qui peut se faire. Touches + et − pour zoomer, 0 pour revenir à 100 %. Ctrl+D duplique la sélection avec ses fils."></canvas>
     <p class="auto-empty" data-wiring-only data-auto-empty hidden></p>
@@ -812,7 +815,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       // The budget of the format, to see the ceiling come (backstage blocks count as objects).
       // (Its first half leaves the line in a narrow panel: the message and the search need the room.)
       const sizes = document.createElement('span');
-      sizes.textContent = `${plural(full.nodes.length, 'nœud')} · ${plural(full.edges.length, 'fil')} · salle `;
+      sizes.textContent = currentView() === 'reactions' ? `${plural(current.reactions?.length ?? 0, 'réaction')} · ${plural(current.memories?.length ?? 0, 'mémoire')} · salle `
+        : `${plural(full.nodes.length, 'nœud')} · ${plural(full.edges.length, 'fil')} · salle `;
       count.replaceChildren(sizes, `${current.entities.length}/${ROOM_LIMITS.entities} objets, ${current.links.length}/${ROOM_LIMITS.links} fils`);
       count.toggleAttribute('data-near', current.entities.length >= ROOM_LIMITS.entities * 0.9 || current.links.length >= ROOM_LIMITS.links * 0.9);
       empty.hidden = full.nodes.length > 0;
@@ -869,7 +873,9 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     // While the level plays the view comes first — unless the graph was asked in large.
     const share = prefs.big ? (editor.editing ? 1 : BIG.test) : editor.editing ? prefs.share : Math.min(prefs.share, 0.38);
     const viewMin = prefs.big && editor.editing ? BIG.view : VIEW_MIN;
-    const dockHeight = prefs.collapsed ? 44 : Math.max(DOCK_MIN, Math.min(available - viewMin - 6, Math.round(available * share)));
+    // The row of the views (« Réactions », « Câblage avancé ») is added to the panel, not taken from the graph.
+    const head = q('.auto-head').offsetHeight;
+    const dockHeight = prefs.collapsed ? 44 : Math.max(DOCK_MIN, Math.min(available - viewMin - 6, Math.round(available * share) + head));
     shell.style.setProperty('--auto-dock', `${dockHeight}px`);
     shell.style.setProperty('--auto-view', `${available - dockHeight - 6}px`);
     shell.style.setProperty('--auto-all', `${available}px`);

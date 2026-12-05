@@ -12,6 +12,7 @@ import {
 import { applyModel, reactionModels } from '../../content/reaction-models';
 import { describeError } from '../../content/validation-messages';
 import type { World } from '../../runtime/world';
+import { icon } from '../icons';
 
 /**
  * The reactions of the room in the atelier « Automatiser » (docs/45 § 9, § 11): on the left what
@@ -100,6 +101,19 @@ function editList(steps: readonly Step[], path: ListPath, change: (list: Step[])
   });
 }
 const depthOf = (path: ListPath) => path.length / 2 + 1;
+/** The name of a list in the `data-key` of its fields: `do`, `do.2.steps`, `do.3.else`. */
+const listKey = (path: ListPath) => ['do', ...path].join('.');
+/** The key of `target` among `steps` (by identity, as the runner holds the stored steps): `do.1.steps.0`. */
+function keyOf(steps: readonly Step[], target: Step, prefix = 'do'): string | undefined {
+  for (const [index, step] of steps.entries()) {
+    const key = `${prefix}.${index}`;
+    if (step === target) return key;
+    const inner = step.do === 'repeat' ? keyOf(step.steps, target, `${key}.steps`)
+      : step.do === 'if' ? keyOf(step.then, target, `${key}.then`) ?? (step.else && keyOf(step.else, target, `${key}.else`)) : undefined;
+    if (inner) return inner;
+  }
+  return undefined;
+}
 /** A copy of `item` without `key` (an optional field set back to absent). */
 function without<T extends object, K extends keyof T>(item: T, key: K): Omit<T, K> {
   const copy = { ...item };
@@ -181,6 +195,10 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     }
     issue = '';
     if (!host.commit(parsed.data)) { issue = 'Refusé par l’éditeur.'; renderCard(); return false; }
+    // The editor tells its listeners later: the card reads the room as committed right away.
+    room = host.room() ?? parsed.data;
+    if (take()) renderCard();
+    renderList();
     host.report(what);
     return true;
   }
@@ -315,9 +333,10 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
 
   // ---- The pipette ------------------------------------------------------------------------------
 
-  /** « ⌖ » next to a list of objects: the next object picked in the view fills it, if it suits. */
+  /** The pointer next to a list of objects (« ⌖ » in docs/45): the next object picked in the view fills it, if it suits. */
   function pipetteButton(key: string, apply: (id: string) => boolean) {
-    const node = button('⌖', { class: 'rx-pipette', 'data-key': `${key}:pipette`, 'aria-pressed': String(pipette?.key === key), 'aria-label': 'Désigner l’objet dans la vue 3D', title: 'Désigner l’objet : cliquez ici, puis sur l’objet dans la vue 3D ou l’arborescence (Échap annule)' });
+    const node = button('', { class: 'rx-pipette has-icon', 'data-key': `${key}:pipette`, 'aria-pressed': String(pipette?.key === key), 'aria-label': 'Désigner l’objet dans la vue 3D', title: 'Désigner l’objet : cliquez ici, puis sur l’objet dans la vue 3D ou l’arborescence (Échap annule)' });
+    node.innerHTML = icon('pointer');
     node.onclick = () => {
       if (pipette?.key === key) { pipette = undefined; renderCard(); return host.report('Désignation annulée.'); }
       pipette = { key, apply };
@@ -491,18 +510,18 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   }
 
   /** The list of actions at `path`, numbered, with « + action ». */
-  function stepsBox(path: ListPath, steps: readonly Step[], now: Step | undefined) {
+  function stepsBox(path: ListPath, steps: readonly Step[], now: string | undefined) {
     const box = el('ol', { class: 'rx-steps', 'data-depth': String(depthOf(path)) });
     steps.forEach((step, index) => box.append(stepRow(path, step, index, steps.length, now)));
     const add = el('li', { class: 'rx-step-add' });
-    add.append(button('+ action', { class: 'rx-add', 'data-key': `${path.join('.')}.add`, title: 'Ajouter une action (l’objet sélectionné dans la vue, sinon « Attendre »)' }, () => changeSteps(path, list => [...list, newStep()])));
+    add.append(button('+ action', { class: 'rx-add', 'data-key': `${listKey(path)}.add`, title: 'Ajouter une action (l’objet sélectionné dans la vue, sinon « Attendre »)' }, () => changeSteps(path, list => [...list, newStep()])));
     box.append(add);
     return box;
   }
-  function stepRow(path: ListPath, step: Step, index: number, count: number, now: Step | undefined) {
-    const key = `${path.join('.')}.${index}`;
+  function stepRow(path: ListPath, step: Step, index: number, count: number, now: string | undefined) {
+    const key = `${listKey(path)}.${index}`;
     const put = (next: Step) => changeSteps(path, list => list.map((item, at) => (at === index ? next : item)));
-    const row = el('li', { class: 'rx-step', 'data-rx-step': key, ...(step === now ? { 'data-now': '' } : {}) });
+    const row = el('li', { class: 'rx-step', 'data-rx-step': key, ...(key === now ? { 'data-now': '' } : {}) });
     const line = el('div', { class: 'rx-row' });
     const subject = stepSubject(step);
     const depth = depthOf(path);
@@ -584,7 +603,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       const by = event.key === 'ArrowUp' ? -1 : 1;
       if (index + by < 0 || index + by >= count) return;
       event.preventDefault();
-      focusAfter = `${path.join('.')}.${index + by}.subject`;
+      focusAfter = `${listKey(path)}.${index + by}.subject`;
       move(by);
     };
     row.append(line);
@@ -655,7 +674,10 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     }
     fieldset.append(only);
     // Faire
-    const now = !editing() ? host.world().reactions?.progress(reaction.id)?.step : undefined;
+    // The action in progress, found in the stored reaction the runner plays (the card shows a copy).
+    const playing = testing ? host.world().reactions?.progress(reaction.id)?.step : undefined;
+    const storedReaction = reactions().find(item => item.id === reaction.id);
+    const now = playing && storedReaction ? keyOf(storedReaction.do, playing) : undefined;
     const doing = el('section', { class: 'rx-section' }, el('h5', { text: 'Faire' }), stepsBox([], reaction.do, now));
     fieldset.append(doing);
     // Options
