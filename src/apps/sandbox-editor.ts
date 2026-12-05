@@ -36,7 +36,7 @@ const stepName = (metres: number) => metres === 0 ? 'Libre' : metres >= 1 ? `${m
  * Ctrl+H, Alt+H; also R (turn), F (frame the selection), I (isolate), L (not pickable).
  */
 const topBarMarkup = `
-  <button class="has-icon" type="button" data-edit-pivot aria-label="Repère de rotation" aria-pressed="true" title="Repère de rotation de la caméra : montré pendant que la caméra bouge (encore un clic pour ne plus le montrer)">${icon('pivot')}</button>
+  <button class="has-icon" type="button" data-edit-pivot aria-label="Pivot de la caméra" aria-pressed="true" title="Repère de rotation de la caméra : montré pendant que la caméra bouge (encore un clic pour ne plus le montrer)">${icon('pivot')}</button>
   <span class="editor-topbar-sep" aria-hidden="true"></span>
   <label class="editor-setting" title="Pas de la grille : déplacements, flèches, échelle et poses depuis le catalogue">Grille
     <select data-edit-snap aria-label="Grille">${SNAPS.map(step => `<option value="${step}"${step === DEFAULT_SNAP ? ' selected' : ''}>${stepName(step)}</option>`).join('')}</select></label>

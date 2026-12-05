@@ -19,6 +19,8 @@ Branche `claude/magical-lovelace-2nh3wx`. ADR 0080.
   - `npm test` : 158 fichiers, 2 532 passés, 2 ignorés. `tests/demos.test.ts` (8 cas) joue chaque démo de bout en bout dans `World` ;
   - navigateur : `tests/e2e/demos.spec.ts` (2 passés) : les quatre démos s'ouvrent sur la page joueur sans outil du Lab, et le début de la démo 1 se joue au clavier ;
   - `presentation.test.ts` et `sandbox-check.test.ts` ont été précisés (ADR 0080).
+  - navigateur, autour de la page joueur : `player.spec.ts` et `sandbox.spec.ts` passés (42 tests avec `demos.spec.ts`, deux relances) ;
+  - correction : le bouton du repère de la caméra s'appelait « Repère de rotation » et rendait ambigu le sélecteur « Rotation » de la barre (`sandbox.spec.ts`, « édite la salle dans la vue 3D », cassé depuis le lot du repère). Il s'appelle maintenant « Pivot de la caméra ».
 - **Limites** : la photo de la démo 3 est vérifiée par son contenu, pas par une prise de vue rendue. Le saut de la démo 4 est joué dans `World`, pas au clavier.
 - **Suite** :
   - supprimer les anciennes salles que les démos couvrent, après validation de la liste, et déplacer leurs tests ;

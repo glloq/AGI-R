@@ -279,7 +279,7 @@ test('repère de rotation de la caméra d’édition : montré pendant le mouvem
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   const top = page.getByRole('toolbar', { name: 'Réglages et actions de l’éditeur' });
-  const toggle = top.getByRole('button', { name: 'Repère de rotation' });
+  const toggle = top.getByRole('button', { name: 'Pivot de la caméra' });
   // First control of the bar, on by default.
   await expect(top.locator('button, select').first()).toHaveAttribute('data-edit-pivot', '');
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');

@@ -31,7 +31,8 @@ test('Démo 1 · Réveil : l’interrupteur ouvre la réserve par une réaction,
   // Through the opened door to the code on the storeroom floor: hidden until the lamp is on.
   await page.clock.runFor(1500);
   await goTo(page, 0.2, 0);
-  await goTo(page, 1.7, -0.6);
+  // About a metre from the code: well inside the lamp's cone once facing it.
+  await goTo(page, 1.7, -0.25);
   await expect(canvas).toHaveAttribute('data-robot-lamp', 'off');
   await page.keyboard.press('f');
   await page.clock.runFor(300);

@@ -302,7 +302,7 @@ Les objets masqués par la coupe ne se sélectionnent pas et ne reçoivent pas l
 - Il est formé d'une petite croix aux couleurs des axes avec un point clair. Quand le point est en hauteur, un pointillé descend jusqu'à ce qui est dessous et finit sur un petit anneau au sol.
 - Il garde la même taille à l'écran et reste visible derrière les objets, en transparence.
 - Il apparaît pendant que la caméra bouge (glisser, déplacement, molette, clavier, barre de vue, cube, cadrage) et disparaît environ 1 s après le dernier mouvement.
-- Le premier bouton de la barre au-dessus de la vue le masque ou le remet. Ce choix est gardé par le navigateur.
+- Le premier bouton de la barre au-dessus de la vue (« Pivot de la caméra ») le masque ou le remet. Ce choix est gardé par le navigateur.
 - Il ne demande aucune image de plus pendant le mouvement, et une seule pour disparaître. Le joueur ne le voit jamais.
 
 ## Signaux dans la vue
