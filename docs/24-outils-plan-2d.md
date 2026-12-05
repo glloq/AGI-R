@@ -42,6 +42,7 @@ Retour d’usage : le stylo unique cachait trop de choses derrière la forme du 
 | **Murs** | M | Une pièce de toute forme, angle par angle (clic dans le vide, puis un clic par angle) ; **un mur intérieur** (clic dans une pièce ou sur un de ses murs, un clic par angle, **Entrée** valide) ; une cloison d’un mur à l’autre d’une pièce, qui la divise |
 | **Pilier** | I | Un pilier du sol au plafond, au clic dans une pièce, à distance des murs (aperçu vert ou rouge). **Forme** (carré, rond, avec base, octogonal, métal en H, industriel) et côté (10 cm à 2 m) |
 | **Portes et ouvertures** | O | Une ouverture au clic sur un mur, ou de la largeur du geste (sur un mur extérieur : une porte ou une chatière, fermées). Type (1 à 5) et aspect **en images** (pictogrammes des types, vignettes des modèles du kit), largeur, et **« S’ouvre à l’approche »** (coché par défaut) |
+| **Lampes** | L | Clic dans une pièce : une lampe au plafond, du modèle choisi **en images** (vignettes des lampes du kit, sans nom à l'écran). Clic sur une lampe : la choisir, la glisser ; Suppr la retire ; quart de tour pour une lampe longue ; « ce modèle pour toute la pièce » ([ADR 0085](adr/0085-lampes-du-plan-en-images.md)) |
 
 **Murs intérieurs** ([ADR 0083](adr/0083-murs-interieurs-piliers-et-ouvertures-exterieures.md)). Un mur tracé dans une pièce ne la divise pas : paravent, recoin, chicane, labyrinthe.
 - Avec l'outil Murs, un clic dans une pièce (ou sur un de ses murs) commence le mur ; un clic par angle, sur la grille, le long de X ou de Z. **Entrée** ou un double-clic le valide, Échap retire le dernier point. L'aperçu est vert, ou rouge avec la raison : mur en biais, qui sort de la pièce, qui longe un de ses murs, qui revient sur lui-même ou qui bouche une ouverture.
@@ -61,6 +62,11 @@ Retour d’usage : le stylo unique cachait trop de choses derrière la forme du 
 - la barre de la porte choisie : ce que son mur permet. Avec une pièce derrière : tous les types, et les aspects qui s'ouvrent. Sur un mur extérieur : porte ou passage bas, et les aspects fermés en plus (murée, chatière, grille, trappe) ;
 - l'**inspecteur** de la vue 3D, quand une porte du plan est choisie (« Portes et ouvertures ») : les mêmes images, et la structure est reconstruite depuis le plan (Ctrl+Z revient).
 Une porte murée qui reçoit une pièce derrière redevient une porte lisse qui s'ouvre ; une chatière, un passage bas ouvert.
+
+**Lampes ([ADR 0085](adr/0085-lampes-du-plan-en-images.md)).** Une pièce éclairée par son style a une grille de lampes générée. Les lampes se posent aussi une à une avec l'outil Lampes (`floorPlan.lamps`).
+- Changer, glisser ou retirer une lampe générée rend toutes celles de sa pièce « posées », à la même place : l'éclairage ne bouge pas, puis la modification s'applique.
+- Huit modèles en images : plafonnier, ampoule, réglette, suspension industrielle, suspension globe, dalle LED, double tube, hublot grillagé. La première case garde la lampe du style de la pièce.
+- Le même choix en images est dans l'**inspecteur** (Éclairage, « Modèle de lampe ») pour toute lumière de plafond. Une lampe du plan y change dans le plan ; une autre lumière change de modèle directement.
 
 **Portes automatiques.** Toute porte à battant ou coulissante s’ouvre à l’approche du robot : le plan génère devant elle un volume de déclenchement (`zone`, 0,9 m de chaque côté) relié à la porte. Décochée, la porte attend un signal à câbler dans l’éditeur. Une porte que l’auteur a déjà câblée garde son signal : le plan ne remet pas de volume d’approche.
 
@@ -227,6 +233,7 @@ Le cœur du stylo est une fonction pure `interpretStroke(plan, départ, arrivée
 | PL-2e | ✅ Livré : outils dédiés (Pièce rectangle, Murs, Pilier, Portes et ouvertures), volets Styles, Lumière, Paramètres, cinq modèles dans l’en-tête, portes automatiques, lumières par thème et par surface, piliers | Tests purs (piliers, lumières, volumes d’approche, liaisons de l’auteur prioritaires, tableaux, budget qui suit le robot) ; e2e « modèles, piliers, styles, lumière, porte à signal » |
 | PL-2f | ✅ Livré : murs intérieurs (outil Murs, Entrée), formes de pilier, porte et chatière sur l'extérieur, lumières dessinées avec leur volet ([ADR 0083](adr/0083-murs-interieurs-piliers-et-ouvertures-exterieures.md)) | Tests purs (`tests/floor-plan-interior.test.ts`) ; e2e « mur intérieur validé par Entrée, pilier rond, chatière » ; scène `?scene=plan-interieur` |
 | PL-2g | ✅ Livré : types et aspects des portes en images, dans la barre de l'outil, la barre de la porte choisie et l'inspecteur, selon la pièce derrière ([ADR 0084](adr/0084-portes-du-plan-en-images.md)) | Tests purs (`tests/floor-plan-door-looks.test.ts`) ; e2e « des portes vers l'extérieur choisies en images » ; scène `?scene=plan-interieur` |
+| PL-2h | ✅ Livré : lampes au plafond posées, déplacées, retirées et choisies en images dans le plan (outil Lampes) et dans l'inspecteur ; 5 lampes low poly au kit (lot 28) ([ADR 0085](adr/0085-lampes-du-plan-en-images.md)) | Tests purs (`tests/floor-plan-lamps.test.ts`) ; e2e « lampes au plafond en images » ; scène `?scene=plan-interieur` |
 | PL-5, PL-6 | Niveaux, liaisons verticales | Voir docs/23 |
 
 ## 12. Hors périmètre, et pourquoi

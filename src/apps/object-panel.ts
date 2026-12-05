@@ -12,7 +12,8 @@ import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, 
 import type { mountSandboxEditor } from './sandbox-editor';
 import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
 import { el, field } from './dom';
-import { applyFloorPlan, leadsNowhere, restyleDoor } from '../content/floor-plan';
+import { applyFloorPlan, editLamp, LAMP_LOOK_SPECS, leadsNowhere, planLamps, restyleDoor, type LampLook } from '../content/floor-plan';
+import { lampPicker } from './plan/lamp-picker';
 import { doorPicker } from './plan/door-picker';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
@@ -80,8 +81,58 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
 
   const lightStyles = { bulb: 'Ampoule', ceiling: 'Plafonnier', wall: 'Applique', floor: 'Lampadaire', spot: 'Projecteur', strip: 'Réglette' } as const;
+  /**
+   * The model of a ceiling lamp in pictures (ADR 0085). A lamp of the floor plan changes in the
+   * plan (its room's generated lamps become placed ones) and the structure is rebuilt; another
+   * ceiling light takes the kit lamp's model, size and style, its top where it was.
+   */
+  function lampLookPicker(entity: Entity, mechanism: Extract<Mechanism, { type: 'light' }>) {
+    const room = editor.document;
+    if (!room || mechanism.kind !== 'point' || !['ceiling', 'bulb', 'strip'].includes(mechanism.style)) return undefined;
+    const plan = room.floorPlan;
+    const planned = plan && entity.structure === 'light' ? planLamps(plan).find(item => item.entity === entity.id) : undefined;
+    const own = planned?.own ? plan!.lamps.find(item => item.id === planned.own) : undefined;
+    const picker = lampPicker(look => {
+      const current = editor.document;
+      if (!current) return;
+      if (planned && current.floorPlan) {
+        try {
+          const edited = editLamp(current.floorPlan, entity.id, item => {
+            const next: typeof item = { ...item, look };
+            if (!look) delete next.look;
+            return next;
+          });
+          if (editor.commitPlan(applyFloorPlan(current, edited.plan), edited.entity)) editor.report('Lampe du plan changée (Ctrl+Z pour revenir).');
+        } catch (error) {
+          editor.report(error instanceof Error ? error.message : String(error));
+        }
+        return;
+      }
+      if (!look) return;
+      const spec = LAMP_LOOK_SPECS[look];
+      update(entity.id, item => {
+        const top = item.position[1] + item.size[1] / 2;
+        const next = { ...item, size: [...spec.size], position: [item.position[0], Math.round((top - spec.size[1] / 2) * 1000) / 1000, item.position[2]],
+          mechanism: { ...(item.mechanism as typeof mechanism), style: spec.style } } as Entity;
+        if (spec.model) next.model = spec.model as Entity['model'];
+        else delete next.model;
+        return next;
+      });
+    }, { theme: Boolean(planned), large: true });
+    // The look shown: the plan's (the room's style when none), else the one whose model it wears.
+    const worn = (Object.keys(LAMP_LOOK_SPECS) as LampLook[]).find(look => {
+      const spec = LAMP_LOOK_SPECS[look];
+      return entity.model ? spec.model === entity.model : !spec.model && spec.style === mechanism.style;
+    });
+    picker.set(planned ? own?.look : worn);
+    picker.element.dataset.inspectorLampPicker = '';
+    return el('div', {}, el('h4', {}, 'Modèle de lampe'), picker.element);
+  }
+
   function lightSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'light' }>) {
     const section = el('section', {}, el('h3', {}, 'Éclairage'), el('p', { className: 'hint' }, 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par salle, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lumières : bouton « Éclairage ».'));
+    const looks = lampLookPicker(entity, mechanism);
+    if (looks) section.append(looks);
     const slider = (label: string, min: number, max: number, step: number, value: number, unit: (v: number) => string, change: (v: number) => Entity) => {
       const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) });
       const output = el('output', {}, unit(value));

@@ -143,6 +143,7 @@ export const kitColors: Readonly<Record<string, string>> = {
   'tilt-hatch': '#7d8790', fuse: '#e9e1cf', 'fuse-box': '#8d979e', handwheel: '#c0392b',
   'security-camera': '#e8eef0', 'camera-bracket': '#8d979e', 'pa-horn': '#d9dde0', 'wall-speaker': '#2c343a', 'ceiling-speaker': '#e8eef0',
   'round-column': '#c9c4b8', 'plinth-column': '#d8d2c4', 'octagonal-column': '#b9b4aa',
+  'pendant-cone': '#2f4f5f', 'pendant-globe': '#e8eef0', 'led-panel': '#e3e6e2', 'twin-tube': '#e3e6e2', 'cage-lamp': '#3a4148',
 };
 
 /**
@@ -690,6 +691,12 @@ export const kitAssets = {
   'wall-speaker': { label: 'Enceinte murale', size: [0.2, 0.3, 0.14], category: 'mécanisme', mechanisms: ['speaker', 'lamp'], decor: true },
   'ceiling-speaker': { label: 'Haut-parleur de plafond', size: [0.3, 0.06, 0.3], category: 'mécanisme', mechanisms: ['speaker', 'lamp'], decor: true },
   // Lot 27 : colonnes des piliers du plan d’étage (ADR 0083).
+  // Lot 28 (ADR 0085): ceiling lamps of the floor plan; their light glows like the other lamps.
+  'pendant-cone': { label: 'Suspension industrielle', size: [0.4, 0.5, 0.4], category: 'éclairage', mechanisms: ['light'] },
+  'pendant-globe': { label: 'Suspension globe', size: [0.32, 0.6, 0.32], category: 'éclairage', mechanisms: ['light'] },
+  'led-panel': { label: 'Dalle LED', size: [0.6, 0.04, 0.6], category: 'éclairage', mechanisms: ['light'] },
+  'twin-tube': { label: 'Double tube fluorescent', size: [1.3, 0.08, 0.26], category: 'éclairage', mechanisms: ['light'] },
+  'cage-lamp': { label: 'Hublot grillagé', size: [0.28, 0.18, 0.28], category: 'éclairage', mechanisms: ['light'] },
   'round-column': { label: 'Colonne ronde', size: [0.4, 2.6, 0.4], category: 'structure', mechanisms: [], decor: true },
   'plinth-column': { label: 'Colonne sur socle', size: [0.5, 2.6, 0.5], category: 'structure', mechanisms: [], decor: true },
   'octagonal-column': { label: 'Colonne octogonale', size: [0.4, 2.6, 0.4], category: 'structure', mechanisms: [], decor: true },
@@ -894,6 +901,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'tilt-hatch': 'paint', fuse: 'gloss', 'fuse-box': 'paint', handwheel: 'paint',
   'security-camera': 'gloss', 'camera-bracket': 'paint', 'pa-horn': 'paint', 'wall-speaker': 'matte', 'ceiling-speaker': 'paint',
   'round-column': 'matte', 'plinth-column': 'matte', 'octagonal-column': 'matte',
+  'pendant-cone': 'paint', 'pendant-globe': 'gloss', 'led-panel': 'matte', 'twin-tube': 'matte', 'cage-lamp': 'paint',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

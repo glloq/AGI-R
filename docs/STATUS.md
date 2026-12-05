@@ -1,5 +1,54 @@
 # État du prototype AGI-R
 
+## Plan d'étage : lampes au plafond posées et choisies en images, dans le plan et l'inspecteur (lot PL-2h, ADR 0085) (2026-12-05)
+
+Base : commit du lot PL-2g, branche `claude/adoring-thompson-6m6y87`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v38 (additif, migration identité). Pas qualifié sur matériel. Pas de mesure de performance : aucune boucle ne change ; une lampe posée coûte autant qu'une lampe générée et passe par le même budget de lumières.**
+
+- **Demande** :
+  - gérer la position et le style des lampes au plafond depuis le plan 2D : les choisir, les poser, les supprimer, choisir le modèle parmi les assets, en images d'assets et sans nom ;
+  - le même choix dans l'inspecteur, pour ne pas obliger à passer par la fenêtre du plan.
+- **Lampes posées** (`floorPlan.lamps`, v38) — [ADR 0085](adr/0085-lampes-du-plan-en-images.md), [docs/24 § 3](24-outils-plan-2d.md) :
+  - outil **Lampes** (L) : un clic dans une pièce pose une lampe ; un clic sur une lampe la choisit et permet de la glisser ; Suppr la retire ;
+  - barre de la lampe choisie : modèle en images, quart de tour pour une lampe longue, « ce modèle pour toute la pièce » ;
+  - refus avec la raison : hors des pièces, au-dessus d'un pilier ou d'un mur intérieur ;
+  - une lampe suit sa pièce quand elle bouge et part avec elle.
+- **Grille générée inchangée**. Changer, glisser ou retirer une de ses lampes rend celles de la pièce « posées », à la même place, puis applique le changement.
+- **Huit modèles en images, sans nom à l'écran** (nom en infobulle et nom accessible) :
+  - les trois lampes existantes du kit ;
+  - **cinq lampes low poly nouvelles** (kit lot 28, `assets-lamps-28.ts`) : suspension industrielle, suspension globe, dalle LED, double tube fluorescent, hublot grillagé ;
+  - une case « style de la pièce » (pictogramme).
+  - Les vignettes viennent du moteur du catalogue, par un module commun aux portes et aux lampes (`src/apps/plan/kit-pictures.ts`).
+- **Inspecteur**, section Éclairage, « Modèle de lampe », pour toute lumière de plafond :
+  - une lampe du plan change dans le plan, puis la structure est reconstruite ; Ctrl+Z revient et la sélection suit la lampe ;
+  - une lumière posée à la main change directement de modèle, de taille et de style, son haut là où il était.
+- **Corrections du lot PL-2g** :
+  - libellé « Largeur » de la barre des portes ;
+  - test de l'inspecteur sur le titre exact « Porte », avec la vérification des 5 types en images.
+- **Scène** `?scene=plan-interieur` : l'atelier a ses lampes posées (deux doubles tubes tournés, une suspension, un hublot grillagé).
+- **Tests (commandes et résultats exacts).**
+  - `npm run typecheck`, `npm run lint` : sans erreur.
+  - `npm test` : **164 fichiers, 2 604 tests passés, 2 ignorés**. Nouveau : `tests/floor-plan-lamps.test.ts` (6 tests) :
+    - modèles du kit qui éclairent ;
+    - lampe posée au plafond dans la lumière du thème ;
+    - refus ;
+    - grille rendue « posée » sans changer l'éclairage, puis changée ou retirée ;
+    - quart de tour, modèle pour toute la pièce, pièce qui bouge ;
+    - salle construite et migration v37 → v38.
+    - Le test des assets du kit a refusé une première version du double tube (sortait de sa boîte) : corrigée.
+  - `npm run build` : réussi.
+  - Navigateur : `floor-plan-lamps.spec.ts` passe seul ; suite complète en cours au moment du commit, résultat au commit suivant. Nouveau : `tests/e2e/floor-plan-lamps.spec.ts`, qui couvre :
+    - une lumière posée à la main changée en suspension globe dans l'inspecteur ;
+    - dans le plan : lampe générée changée en suspension, double tube posé et tourné, refus hors pièce, lampe retirée et lampe glissée ;
+    - la salle créée ;
+    - une lampe du plan changée en dalle LED depuis l'inspecteur.
+- **Limites** :
+  - un câblage d'auteur vers une lampe générée est perdu quand la pièce passe en lampes posées (l'id change) ;
+  - pas de réglage d'intensité par lampe dans le plan (celle du thème) ;
+  - les lumières traversent les murs intérieurs.
+- **Prochaines tâches** : essai par un auteur ; intensité par lampe si le besoin se confirme.
+
 ## Plan d'étage : types et aspects des portes en images, selon la pièce derrière (lot PL-2g, ADR 0084) (2026-12-05)
 
 Base : commit précédent de la branche `claude/adoring-thompson-6m6y87` (lot PL-2f ci-dessous).
@@ -22,7 +71,11 @@ Base : commit précédent de la branche `claude/adoring-thompson-6m6y87` (lot PL
   - `npm run typecheck`, `npm run lint` : sans erreur.
   - `npm test` : **163 fichiers, 2 583 tests passés, 2 ignorés**. Une première exécution complète avait eu 1 échec dans un test qui parcourt tous les assets du kit ; il ne s'est pas reproduit, ni seul ni dans deux exécutions complètes suivantes (sans doute la charge). Nouveau : `tests/floor-plan-door-looks.test.ts` (7 tests : modèles du kit, porte entre deux pièces, portes fermées sur l'extérieur puis pièce derrière, aspects selon le mur, `restyleDoor`, outil, schéma v37).
   - `npm run build` : réussi.
-  - Navigateur : `floor-plan-interior.spec.ts` et les 2 tests « plan d’étage » de `agir-studio.spec.ts` passent ; suite complète en cours au moment du commit, résultat au commit suivant. `floor-plan-interior.spec.ts` couvre maintenant : une grille d'aération choisie dans la barre de la porte (vignette rendue), une porte murée posée par l'outil, puis l'inspecteur qui la change en porte en bois (modèle `wooden-door` exporté). `agir-studio.spec.ts` : sur l'extérieur, seuls 2 types sont proposés.
+  - Navigateur, suite complète sur le commit de ce lot : **192 passés, 8 échecs**, tous expliqués et corrigés au lot suivant (PL-2h) :
+    - 4 échecs viennent du libellé raccourci « Largeur (m) » de la barre des portes : il doublait celui de la fenêtre « Nouvelle scène » (`getByLabel` strict). Il devient « Largeur » ;
+    - 1 échec vient du titre « Portes et ouvertures » de l'inspecteur, attrapé aussi par la recherche non exacte du titre « Porte ». Le test cherche maintenant le titre exact et vérifie la nouvelle section ;
+    - 3 tests comparent la version du schéma du code source à celle de l'application construite. Le source était passé à v38 pendant l'exécution, pas l'application.
+  - Ces 8 tests passent au lot PL-2h (voir au-dessus). `floor-plan-interior.spec.ts` couvre maintenant : une grille d'aération choisie dans la barre de la porte (vignette rendue), une porte murée posée par l'outil, puis l'inspecteur qui la change en porte en bois (modèle `wooden-door` exporté). `agir-studio.spec.ts` : sur l'extérieur, seuls 2 types sont proposés.
 - **Limites** : le sélecteur « Modèle » générique de l'inspecteur change encore le modèle d'une porte du plan, mais la prochaine reconstruction le remplace. Les vignettes demandent WebGL ; sans WebGL, les cases d'aspect restent vides avec leur nom en infobulle.
 - **Prochaines tâches** : essai par un auteur ; réserver le sélecteur « Modèle » aux objets hors plan si la confusion se confirme.
 

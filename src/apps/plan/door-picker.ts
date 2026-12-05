@@ -1,3 +1,4 @@
+import { kitImage } from './kit-pictures';
 import { DOOR_LOOK_SPECS, doorLooksFor, OPENING_DEFAULTS, openingKindsFor, type DoorLook, type OpeningKind } from '../../content/floor-plan-data';
 
 /** What the picker chooses: the kind of opening and, for a leaf or a shut low passage, its look. */
@@ -73,39 +74,18 @@ export function openingPicture(kind: OpeningKind | typeof PLAIN, size = 48): str
   return url;
 }
 
-/** Pictures of the looks (kit models), rendered once for the visit with the catalogue's renderer. */
-const lookPictures = new Map<DoorLook, string>();
-let rendering: Promise<void> | undefined;
-function renderLooks() {
-  rendering ??= (async () => {
-    const { renderThumbnails, pictureOf } = await import('../../rendering/thumbnails');
-    const ids = Object.keys(DOOR_LOOK_SPECS) as DoorLook[];
-    const byValue = new Map(ids.map(id => [`kit:${DOOR_LOOK_SPECS[id].model}`, id]));
-    const show = (value: string, url: string) => {
-      const id = byValue.get(value);
-      if (!id) return;
-      lookPictures.set(id, url);
-      // Every picker on screen shows it at once (they are rebuilt often: no listener to keep).
-      for (const image of document.querySelectorAll<HTMLImageElement>(`[data-door-look="${id}"] img`)) image.src = url;
-    };
-    // Pictures the catalogue already rendered are reused (the renderer skips them silently).
-    for (const value of byValue.keys()) {
-      const known = pictureOf(value);
-      if (known) show(value, known);
-    }
-    await renderThumbnails([...byValue.keys()], show, new AbortController().signal);
-  })().catch(() => undefined);
-  return rendering;
-}
-
-function tile(label: string, title: string, picture: string, captions: boolean) {
+function tile(label: string, title: string, picture: string | HTMLImageElement, captions: boolean) {
   const button = document.createElement('button');
   button.type = 'button';
   button.title = title;
   button.setAttribute('aria-label', title);
-  const image = document.createElement('img');
-  image.alt = '';
-  if (picture) image.src = picture;
+  let image = picture;
+  if (typeof image === 'string') {
+    const src = image;
+    image = document.createElement('img');
+    image.alt = '';
+    if (src) image.src = src;
+  }
   button.append(image);
   if (captions) button.append(Object.assign(document.createElement('span'), { textContent: label }));
   return button;
@@ -161,7 +141,7 @@ export function doorPicker(choose: (pick: DoorPick) => void, options: { readonly
       const spec = value === PLAIN ? undefined : DOOR_LOOK_SPECS[value];
       const label = spec?.label ?? 'Panneau lisse';
       const note = spec?.nowhere && where === undefined ? ' (sur un mur extérieur seulement)' : '';
-      const button = tile(label, `Aspect : ${label}${note}`, value === PLAIN ? openingPicture(PLAIN) : lookPictures.get(value) ?? '', captions);
+      const button = tile(label, `Aspect : ${label}${note}`, value === PLAIN ? openingPicture(PLAIN) : kitImage(DOOR_LOOK_SPECS[value].model), captions);
       button.dataset.doorLook = value;
       button.setAttribute('aria-pressed', String(value === chosen));
       button.onclick = () => {
@@ -170,7 +150,6 @@ export function doorPicker(choose: (pick: DoorPick) => void, options: { readonly
       };
       looks.append(button);
     }
-    if (values.some(value => value !== PLAIN && !lookPictures.has(value))) void renderLooks();
   }
 
   function set(next: DoorPick, nowhere: boolean | undefined) {

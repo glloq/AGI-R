@@ -9,7 +9,7 @@ import { icon } from './icons';
  * is first needed (docs/32 § 9, N2).
  */
 /** Tools of the plan: the hand modifies, the others create one kind of thing each. */
-export type Tool = 'hand' | 'rect' | 'walls' | 'pillar' | 'door';
+export type Tool = 'hand' | 'rect' | 'walls' | 'pillar' | 'door' | 'lamp';
 export type Panel = 'styles' | 'light' | 'settings';
 
 export const KINDS = Object.keys(OPENING_DEFAULTS) as OpeningKind[];
@@ -20,11 +20,12 @@ export const kindOptions = KINDS.map(id => `<option value="${id}">${OPENING_DEFA
 
 /** What each tool does, shown on its button and in the hint line. */
 export const TOOLS: Record<Tool, { label: string; key: string; icon: Parameters<typeof icon>[0]; help: string }> = {
-  hand: { label: 'Main', key: 'V', icon: 'hand', help: 'Choisir, glisser une pièce, un mur, une ouverture ou un pilier ; Suppr pour supprimer.' },
+  hand: { label: 'Main', key: 'V', icon: 'hand', help: 'Choisir, glisser une pièce, un mur, une ouverture ou un pilier (une lampe avec le volet Lumière ouvert) ; Suppr pour supprimer.' },
   rect: { label: 'Pièce rectangle', key: 'R', icon: 'roomRect', help: 'Glisser dans le vide : une pièce ; depuis un mur : collée à lui ; de l’intérieur vers l’extérieur : l’agrandir ; de l’extérieur vers l’intérieur : l’entailler.' },
   walls: { label: 'Murs', key: 'M', icon: 'walls', help: 'Clic dans le vide puis à chaque angle : une pièce de toute forme (le premier point ou Entrée la ferme). Clic dans une pièce puis à chaque angle : un mur intérieur (Entrée le valide). D’un mur à l’autre d’une pièce : une cloison qui la divise.' },
   pillar: { label: 'Pilier', key: 'I', icon: 'pillar', help: 'Clic dans une pièce : un pilier du sol au plafond, de la forme choisie, à distance des murs.' },
   door: { label: 'Portes et ouvertures', key: 'O', icon: 'door', help: 'Clic sur un mur : une ouverture du type choisi ; glisser le long du mur : aussi large que le geste. Sur un mur extérieur : une porte (ou une chatière pour le passage bas), fermée tant qu’aucune pièce n’est derrière.' },
+  lamp: { label: 'Lampes', key: 'L', icon: 'bulb', help: 'Clic dans une pièce : une lampe au plafond, du modèle choisi en image ; clic sur une lampe : la choisir, la glisser ; Suppr la retire. Les lampes générées d’une pièce deviennent les siennes dès qu’on en change une.' },
 };
 export const PANELS: Record<Panel, { label: string; icon: Parameters<typeof icon>[0] }> = {
   styles: { label: 'Styles', icon: 'palette' },
@@ -61,8 +62,11 @@ export const floorPlanMarkup = `
     <div class="floor-plan-penbar" data-plan-penbar>
       <span class="floor-plan-options floor-plan-doorbar" data-plan-doorbar role="group" aria-label="Ouverture">
         <span class="floor-plan-door-picker" data-plan-door-picker></span>
-        <label class="floor-plan-inline" title="Largeur de l’ouverture (m)">Largeur (m) <input data-plan-opening-width type="number" min="0.4" max="8" step="0.05" value="0.9"></label>
+        <label class="floor-plan-inline" title="Largeur de l’ouverture, en mètres">Largeur <input data-plan-opening-width type="number" min="0.4" max="8" step="0.05" value="0.9"></label>
         <label class="floor-plan-inline" title="Les portes à battant ou coulissantes s’ouvrent quand le robot s’approche ; décochez pour une porte commandée par un signal (interrupteur, code…)"><input type="checkbox" data-plan-auto checked> S’ouvre à l’approche</label>
+      </span>
+      <span class="floor-plan-options floor-plan-lampbar" data-plan-lampbar role="group" aria-label="Lampe à poser">
+        <span data-plan-lamp-picker></span>
       </span>
       <span class="floor-plan-options" data-plan-pillarbar>
         <label class="floor-plan-inline">Forme <select data-plan-pillar-shape>${pillarShapeOptions}</select></label>

@@ -557,7 +557,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 37;
+export const ROOM_SCHEMA_VERSION = 38;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -826,8 +826,16 @@ function toV37(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 37 };
 }
 
+/**
+ * v37 → v38 (ADR 0085): floor plans gain ceiling lamps placed one by one (`lamps`), in the look of
+ * a kit lamp. A default (none): an older room is unchanged but for its version.
+ */
+function toV38(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 38 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -877,6 +885,7 @@ function upgrade(document: Record<string, unknown>) {
  * v34 → v35 adds the timing of actions, mouvements, shots, actions of R-01 and saved mouvements (docs/46).
  * v35 → v36 adds interior walls and pillar shapes to floor plans (ADR 0083).
  * v36 → v37 adds the look of the doors of floor plans (ADR 0084).
+ * v37 → v38 adds ceiling lamps placed one by one to floor plans (ADR 0085).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
@@ -919,6 +928,8 @@ const planFinish = z.strictObject({ material: surfaceId, tint: z.optional(color)
  */
 /** Shapes of the pillars of a floor plan (`square` when absent). */
 export const PILLAR_SHAPES = ['square', 'round', 'base', 'octagon', 'steel', 'industrial'] as const;
+/** Looks of a ceiling lamp of a floor plan (ADR 0085): a kit lamp each. */
+export const LAMP_LOOKS = ['ceiling', 'bulb', 'strip', 'cone', 'globe', 'panel', 'tubes', 'cage'] as const;
 /** Looks of a floor plan's door leaf or flap (ADR 0084); without one, a plain panel (or the robot flap). */
 export const DOOR_LOOKS = ['wood', 'office', 'glass', 'fire', 'industrial', 'bulkhead', 'airlock', 'rollup', 'bars', 'cold', 'barn', 'elevator', 'bricked', 'flap', 'vent', 'hatch'] as const;
 
@@ -950,6 +961,16 @@ export const floorPlanSchema = z.strictObject({
     id, x: coordinate, z: coordinate, size: z._default(num(0.1, 2), 0.3),
     shape: z.optional(z.enum(PILLAR_SHAPES)),
   })).check(z.maxLength(32)), []),
+  /**
+   * Ceiling lamps placed one by one (v38), besides the generated ones of a room (`lights`): their
+   * centre, their look (a kit lamp; absent, the lamp of the room's theme) and a quarter turn for
+   * the long ones (a strip along Z).
+   */
+  lamps: z._default(z.array(z.strictObject({
+    id, x: coordinate, z: coordinate,
+    look: z.optional(z.enum(LAMP_LOOKS)),
+    turn: z.optional(z.boolean()),
+  })).check(z.maxLength(48)), []),
   /**
    * Interior walls (v36): walls drawn inside one room, corner by corner, from the floor to the
    * ceiling, that do not split it in two rooms (a screen, a recess, a maze). Each is a path of 2

@@ -747,6 +747,14 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .door-picker [aria-pressed='true'], .floor-plan-penbar .door-picker [aria-pressed='true'] { background: #1b2126; border-color: #f2c68f; box-shadow: 0 0 0 2px #f2c68f inset; color: inherit; }
 .floor-plan-context .door-picker { flex-wrap: wrap; }
 .floor-plan-context .door-picker-row { flex-wrap: wrap; }
+.lamp-picker { display: flex; gap: 3px; min-width: 0; }
+.lamp-picker button, .floor-plan-penbar .lamp-picker button { flex: none; display: grid; place-items: center; padding: 1px; width: 34px; min-height: 34px; border-radius: 4px; background: #1b2126; }
+.lamp-picker img { width: 30px; height: 30px; display: block; border-radius: 3px; background: #12171b; }
+.lamp-picker [aria-pressed='true'], .floor-plan-penbar .lamp-picker [aria-pressed='true'] { background: #1b2126; border-color: #f2c68f; box-shadow: 0 0 0 2px #f2c68f inset; }
+.floor-plan-context .lamp-picker { flex-wrap: wrap; }
+.lamp-picker.lamp-picker-large { flex-wrap: wrap; gap: 4px; }
+.lamp-picker-large button { width: 56px; min-height: 56px; }
+.lamp-picker-large img { width: 50px; height: 50px; }
 .door-picker.door-picker-large { display: grid; gap: 6px; }
 .door-picker-large .door-picker-row { flex-wrap: wrap; gap: 4px; }
 .door-picker-large button { width: 58px; padding: 2px; }

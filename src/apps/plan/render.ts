@@ -1,4 +1,4 @@
-import { doorPlacement, floorPlanEntities, leadsNowhere, partitionBoxes, planSegments, roomArea, roomRects, type OpeningKind, type WallRun } from '../../content/floor-plan';
+import { doorPlacement, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
 import { toScreen, type CanvasSize, type PlanView } from './view';
@@ -6,9 +6,11 @@ import { toScreen, type CanvasSize, type PlanView } from './view';
 /** What the plan shows besides the plan itself: selection, hover, the stroke being drawn. */
 export interface PlanOverlay {
   readonly step: number;
-  readonly selection?: { kind: 'room' | 'door' | 'pillar' | 'partition'; id: string } | { kind: 'wall'; run: WallRun };
-  /** Whether the ceiling lights are drawn (while the « Lumière » panel is open). */
+  readonly selection?: { kind: 'room' | 'door' | 'pillar' | 'partition' | 'lamp'; id: string } | { kind: 'wall'; run: WallRun };
+  /** Whether the ceiling lights are drawn (the « Lumière » panel or the lamp tool). */
   readonly lights?: boolean;
+  /** The lamp the lamp tool would place under the pointer (green: it may). */
+  readonly lamp?: { readonly x: number; readonly z: number; readonly ok: boolean };
   /** The pillar the pillar tool would place under the pointer (green: it may). */
   readonly pillar?: { readonly x: number; readonly z: number; readonly size: number; readonly ok: boolean };
   /** The pen stroke in progress (or the opening under the pointer before a click). */
@@ -129,24 +131,53 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       ctx.strokeRect(x - 3, z - 3, side + 6, side + 6);
     }
   }
-  // Ceiling lights, only while the « Lumière » panel is open (elsewhere a dot on the floor would
-  // pass for a column): a small sun with its rays, in their colour.
-  for (const light of overlay.lights ? built.filter(item => item.structure === 'light') : []) {
-    const [x, z] = at(light.position[0], light.position[2]);
+  // Ceiling lights, with the « Lumière » panel or the lamp tool (elsewhere a dot on the floor would
+  // pass for a column): a small sun with its rays, a long lamp as its bar, in the light's colour.
+  const chosenLamp = overlay.selection?.kind === 'lamp' ? overlay.selection.id : undefined;
+  for (const lamp of overlay.lights || chosenLamp ? planLamps(plan) : []) {
+    if (!overlay.lights && lamp.entity !== chosenLamp) continue;
+    const [x, z] = at(lamp.x, lamp.z);
+    const room = plan.rooms.find(item => item.id === lamp.room);
+    const colour = THEME_LIGHTS[room?.theme ?? 'none'].color;
+    const spec = LAMP_LOOK_SPECS[lamp.look];
     const radius = Math.max(2.5, Math.min(5, 0.1 * view.scale));
-    ctx.strokeStyle = light.color;
+    ctx.strokeStyle = colour;
+    ctx.fillStyle = colour;
     ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    for (let ray = 0; ray < 8; ray++) {
-      const angle = ray * Math.PI / 4;
-      ctx.moveTo(x + Math.cos(angle) * radius * 1.5, z + Math.sin(angle) * radius * 1.5);
-      ctx.lineTo(x + Math.cos(angle) * radius * 2.3, z + Math.sin(angle) * radius * 2.3);
+    if (spec.long) {
+      const [w, d] = lamp.turn ? [spec.size[2], spec.size[0]] : [spec.size[0], spec.size[2]];
+      const [pw, pd] = [Math.max(6, w * view.scale), Math.max(3, d * view.scale)];
+      ctx.fillRect(x - pw / 2, z - pd / 2, pw, pd);
+      ctx.strokeRect(x - pw / 2 - 3, z - pd / 2 - 3, pw + 6, pd + 6);
+    } else {
+      ctx.beginPath();
+      for (let ray = 0; ray < 8; ray++) {
+        const angle = ray * Math.PI / 4;
+        ctx.moveTo(x + Math.cos(angle) * radius * 1.5, z + Math.sin(angle) * radius * 1.5);
+        ctx.lineTo(x + Math.cos(angle) * radius * 2.3, z + Math.sin(angle) * radius * 2.3);
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, z, radius, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.stroke();
-    ctx.fillStyle = light.color;
+    if (lamp.entity === chosenLamp) {
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, z, radius * 2.8 + (spec.long ? Math.max(spec.size[0], spec.size[2]) * view.scale / 2 : 0), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  if (overlay.lamp) {
+    const [x, z] = at(overlay.lamp.x, overlay.lamp.z);
+    ctx.strokeStyle = overlay.lamp.ok ? VALID : INVALID;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
     ctx.beginPath();
-    ctx.arc(x, z, radius, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.arc(x, z, Math.max(6, Math.min(12, 0.25 * view.scale)), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
   if (overlay.pillar) {
     const { x: px, z: pz, size: side, ok } = overlay.pillar;

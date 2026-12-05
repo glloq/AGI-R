@@ -1,4 +1,4 @@
-import { checkFloorPlan, doorLook, doorPlacement, mayLeadNowhere, OPENING_DEFAULTS, partitionProblem, planSegments, roomAt, roomRects, withRects, type DoorLook, type OpeningKind, type Segment } from './floor-plan';
+import { checkFloorPlan, doorLook, doorPlacement, lampProblem, mayLeadNowhere, OPENING_DEFAULTS, partitionProblem, planSegments, roomAt, roomRects, withRects, type DoorLook, type LampLook, type OpeningKind, type Segment } from './floor-plan';
 import { closePath, connected, cut, intersection, narrowest, polygonProblem, polygonRects, subtractAll, touching, type Point, type Rect } from './plan-rects';
 import { floorPlanSchema, type FloorPlan, type FloorPlanInput } from './room';
 
@@ -72,7 +72,21 @@ function problemOf(plan: FloorPlan) {
 
 /** Openings that no longer stand on a wall after a change of shape go. */
 function keepPlacedDoors(plan: FloorPlan): FloorPlan {
-  return { ...plan, doors: plan.doors.filter(door => doorPlacement(plan, door)) };
+  // Lamps left out of every room by the change go too.
+  return { ...plan, doors: plan.doors.filter(door => doorPlacement(plan, door)), lamps: plan.lamps.filter(lamp => roomAt(plan, lamp.x, lamp.z)) };
+}
+
+/**
+ * A ceiling lamp placed at a ground point (ADR 0085), in a look (undefined: the lamp of its room's
+ * style), or why it may not hang there. Returns the plan and the lamp's entity id.
+ */
+export function placeLamp(input: FloorPlanInput, [x, z]: Point, look?: LampLook, turn = false): { plan: FloorPlan; entity: string } | { reason: string } {
+  const plan = floorPlanSchema.parse(input);
+  const problem = lampProblem(plan, { x, z });
+  if (problem) return { reason: `La lampe ${problem}` };
+  const id = nextId('lampe', plan.lamps);
+  const lamps = [...plan.lamps, { id, x: round(x), z: round(z), ...(look ? { look } : {}), ...(turn ? { turn } : {}) }];
+  return { plan: floorPlanSchema.parse({ ...plan, lamps }), entity: `plan-lamp-${id}` };
 }
 
 /** A candidate plan with the new rooms, or the reason it cannot be (a refusal of withRects…). */

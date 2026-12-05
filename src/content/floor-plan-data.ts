@@ -113,6 +113,30 @@ export function openingKindsFor(nowhere: boolean | undefined, current?: OpeningK
   return nowhere ? all.filter(kind => kind === 'door' || kind === 'crawl' || kind === current) : all;
 }
 
+/** A look of a ceiling lamp of the plan (ADR 0085). */
+export type LampLook = NonNullable<FloorPlan['lamps'][number]['look']>;
+
+/**
+ * Looks of the ceiling lamps: the kit lamp that draws them, the light style it lights as (where
+ * the light hangs, room-lights.ts) and the size of its box. `model` absent: the light style's own
+ * kit lamp. The top of the box touches the ceiling, but for the bulb (it hangs as before).
+ */
+export const LAMP_LOOK_SPECS: Record<LampLook, { readonly label: string; readonly style: 'ceiling' | 'bulb' | 'strip'; readonly size: readonly [number, number, number]; readonly model?: Entity['model'] & string; readonly long?: true }> = {
+  ceiling: { label: 'Plafonnier', style: 'ceiling', size: [0.6, 0.05, 0.6] },
+  bulb: { label: 'Ampoule', style: 'bulb', size: [0.22, 0.22, 0.22] },
+  strip: { label: 'Réglette', style: 'strip', size: [1.2, 0.05, 0.12], long: true },
+  cone: { label: 'Suspension industrielle', style: 'bulb', size: [0.4, 0.5, 0.4], model: 'pendant-cone' },
+  globe: { label: 'Suspension globe', style: 'bulb', size: [0.32, 0.6, 0.32], model: 'pendant-globe' },
+  panel: { label: 'Dalle LED', style: 'ceiling', size: [0.6, 0.04, 0.6], model: 'led-panel' },
+  tubes: { label: 'Double tube', style: 'strip', size: [1.3, 0.08, 0.26], model: 'twin-tube', long: true },
+  cage: { label: 'Hublot grillagé', style: 'ceiling', size: [0.28, 0.18, 0.28], model: 'cage-lamp' },
+};
+
+/** The look of a lamp without one: the lamp of its room's theme. */
+export function themeLamp(theme: RoomTheme | undefined): LampLook {
+  return THEME_LIGHTS[theme ?? 'none'].style;
+}
+
 /**
  * The shapes of a pillar: their name, and the low-poly kit model that draws them (a square
  * pillar is a plain box in the room's wall finish). Every shape collides as its square box.

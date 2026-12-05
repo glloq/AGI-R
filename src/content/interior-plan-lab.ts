@@ -7,7 +7,8 @@ import type { FloorPlanInput, Room } from './room';
  * splitting it, and on its outside walls. One hall, 10 × 7 m: an L-shaped interior wall hides a
  * switch, a straight one makes a chicane with it, the six pillar shapes run along the south side. East, a workshop through a passage. On the outside walls, a door and a
  * low passage lead nowhere: a door and a robot flap, shut. The doors show looks of the kit
- * (ADR 0084): a glass sliding door to the workshop, a bricked doorway and a vent outside.
+ * (ADR 0084): a glass sliding door to the workshop, a bricked doorway and a vent outside. The
+ * workshop's ceiling lamps are placed one by one, in kit looks (ADR 0085).
  */
 export function interiorPlan(): FloorPlanInput {
   const hall = ROOM_THEMES.lab;
@@ -16,7 +17,7 @@ export function interiorPlan(): FloorPlanInput {
     version: 1, height: 2.6, wall: 0.15,
     rooms: [
       { id: 'hall', label: 'Hall', x: -6, z: -3.5, width: 10, depth: 7, theme: 'lab', floor: hall.floor, ceiling: hall.ceiling, walls: hall.walls, lights: true },
-      { id: 'atelier', label: 'Atelier', x: 4, z: -3.5, width: 4, depth: 7, theme: 'technical', floor: workshop.floor, ceiling: workshop.ceiling, walls: workshop.walls, lights: true },
+      { id: 'atelier', label: 'Atelier', x: 4, z: -3.5, width: 4, depth: 7, theme: 'technical', floor: workshop.floor, ceiling: workshop.ceiling, walls: workshop.walls },
     ],
     doors: [
       { id: 'passage-atelier', x: 4, z: 0, kind: 'passage', width: 1.2 },
@@ -26,6 +27,14 @@ export function interiorPlan(): FloorPlanInput {
       { id: 'porte-condamnee', x: -6, z: 0, kind: 'door', look: 'bricked' },
       { id: 'chatiere', x: -3, z: -3.5, kind: 'crawl', width: 0.6, height: 0.55 },
       { id: 'grille', x: -6, z: 2.4, kind: 'crawl', width: 0.6, height: 0.55, look: 'vent' },
+    ],
+    // The workshop's lamps placed one by one (ADR 0085): two twin tubes along Z, a caged lamp and
+    // an industrial pendant over the bench.
+    lamps: [
+      { id: 'lampe-1', x: 5.2, z: -1.5, look: 'tubes', turn: true },
+      { id: 'lampe-2', x: 6.8, z: -1.5, look: 'tubes', turn: true },
+      { id: 'lampe-3', x: 6, z: 1.5, look: 'cone' },
+      { id: 'lampe-4', x: 6, z: 3, look: 'cage' },
     ],
     partitions: [
       // An L from the north wall: a recess with the switch behind it.

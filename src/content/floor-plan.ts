@@ -1,4 +1,4 @@
-import { DOOR_LOOK_SPECS, doorLook, doorLooksFor, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
+import { DOOR_LOOK_SPECS, doorLook, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
 import { kitColors } from './asset-kit';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { floorPlanSchema, ROOM_SCHEMA_VERSION, roomSchema, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
@@ -12,7 +12,7 @@ import { floorPlanSchema, ROOM_SCHEMA_VERSION, roomSchema, type Entity, type Flo
  * slides into the wall), an arch (no lintel) or a low passage for the robot.
  */
 
-export { DOOR_LOOK_SPECS, doorLook, doorLooksFor, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme };
+export { DOOR_LOOK_SPECS, doorLook, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme };
 
 type PlanRoom = FloorPlan['rooms'][number];
 type PlanDoor = FloorPlan['doors'][number];
@@ -221,6 +221,13 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
     partitionIds.add(partition.id);
     const problem = partitionProblem(plan, partition, segments);
     if (problem) problems.push(`Le mur intérieur ${index + 1} ${problem}`);
+  });
+  const lampIds = new Set<string>();
+  plan.lamps.forEach((lamp, index) => {
+    if (lampIds.has(lamp.id)) problems.push(`Deux lampes portent l’identifiant « ${lamp.id} ».`);
+    lampIds.add(lamp.id);
+    const problem = lampProblem(plan, lamp, segments);
+    if (problem) problems.push(`La lampe ${index + 1} ${problem}`);
   });
   if (!problems.length) {
     const count = structureCount(plan, segments);
@@ -562,14 +569,37 @@ const APPROACH = 0.9;
 
 /** Floor area each generated light covers (m²). */
 const AREA_PER_LIGHT = 9;
-const FIXTURE_SIZE = { ceiling: [0.6, 0.05, 0.6], bulb: [0.22, 0.22, 0.22], strip: [1.2, 0.05, 0.12] } as const;
+type PlanLampData = FloorPlan['lamps'][number];
 
-/** Ceiling lights of the rooms whose `lights` are on: about one per 9 m², on a grid in each part. */
-export function roomLights(input: FloorPlanInput): Entity[] {
+/**
+ * Why a lamp cannot hang where it is (undefined: it can): out of every room, or over a pillar or
+ * an interior wall (its light would be shut in it).
+ */
+export function lampProblem(plan: FloorPlan, lamp: Pick<PlanLampData, 'x' | 'z'>, segments: readonly Segment[] = planSegments(plan)): string | undefined {
+  if (!roomAt(plan, lamp.x, lamp.z)) return 'est hors des pièces.';
+  const spot = { x: lamp.x - 0.05, z: lamp.z - 0.05, width: 0.1, depth: 0.1 };
+  if (plan.pillars.some(pillar => overlaps(spot, { x: pillar.x - pillar.size / 2, z: pillar.z - pillar.size / 2, width: pillar.size, depth: pillar.size }))) return 'est au-dessus d’un pilier.';
+  if (plan.partitions.some(partition => partitionBoxes(plan, partition, segments).some(box => overlaps(spot, box)))) return 'est au-dessus d’un mur intérieur.';
+  return undefined;
+}
+
+/** A lamp of the plan as the editor shows it: generated (`own` absent) or placed (`own`: its id). */
+export interface PlanLamp {
+  readonly entity: string;
+  readonly x: number;
+  readonly z: number;
+  readonly look: LampLook;
+  readonly turn: boolean;
+  readonly room: string;
+  readonly own?: string;
+}
+
+/** Every lamp of the plan: the generated grids of the rooms whose `lights` are on, then the placed ones. */
+export function planLamps(input: FloorPlanInput): PlanLamp[] {
   const plan = floorPlanSchema.parse(input);
-  const lights: Entity[] = [];
+  const lamps: PlanLamp[] = [];
   for (const room of plan.rooms.filter(item => item.lights)) {
-    const look = THEME_LIGHTS[room.theme ?? 'none'];
+    const look = themeLamp(room.theme);
     let count = 0;
     for (const item of roomRects(room)) {
       // A full grid (no lone light in a corner), its cells as square as the rectangle allows.
@@ -577,19 +607,93 @@ export function roomLights(input: FloorPlanInput): Entity[] {
       const columns = Math.max(1, Math.min(wanted, Math.round(Math.sqrt(wanted * item.width / item.depth))));
       const rows = Math.max(1, Math.min(Math.floor(6 / columns), Math.round(wanted / columns)));
       for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
-        const size = FIXTURE_SIZE[look.style];
-        const y = look.style === 'bulb' ? plan.height - 0.35 : plan.height - size[1] / 2;
-        lights.push({
-          id: `plan-light-${room.id}-${++count}`, label: `Lumière · ${room.label}`, structure: 'light', solid: false, castShadow: false,
-          position: [round(item.x + item.width * (column + 0.5) / columns), round(y), round(item.z + item.depth * (row + 0.5) / rows)],
-          size: [...size] as Vec3, color: look.color,
-          // One light per room carries shadows when the level asks for them (budgets per profile).
-          mechanism: { type: 'light', kind: 'point', style: look.style, intensity: look.intensity, range: look.range, on: true, shadows: Boolean(plan.ambience?.shadows) && count === 1 },
-        } as Entity);
+        lamps.push({
+          entity: `plan-light-${room.id}-${++count}`, look, turn: false, room: room.id,
+          x: round(item.x + item.width * (column + 0.5) / columns), z: round(item.z + item.depth * (row + 0.5) / rows),
+        });
       }
     }
   }
-  return lights;
+  for (const lamp of plan.lamps) {
+    const room = roomAt(plan, lamp.x, lamp.z);
+    if (!room) continue;
+    lamps.push({ entity: `plan-lamp-${lamp.id}`, x: lamp.x, z: lamp.z, look: lamp.look ?? themeLamp(room.theme), turn: Boolean(lamp.turn), room: room.id, own: lamp.id });
+  }
+  return lamps;
+}
+
+/** Ceiling lights of the plan: the generated ones (about one per 9 m², on a grid in each part) and the placed ones. */
+export function roomLights(input: FloorPlanInput): Entity[] {
+  const plan = floorPlanSchema.parse(input);
+  const lit = new Set<string>();
+  return planLamps(plan).map(lamp => {
+    const room = plan.rooms.find(item => item.id === lamp.room)!;
+    const theme = THEME_LIGHTS[room.theme ?? 'none'];
+    const spec = LAMP_LOOK_SPECS[lamp.look];
+    const size = (lamp.turn ? [spec.size[2], spec.size[1], spec.size[0]] : [...spec.size]) as Vec3;
+    // A bulb hangs below the ceiling (as it always did); the other lamps touch it.
+    const y = lamp.look === 'bulb' ? plan.height - 0.35 : plan.height - size[1] / 2;
+    // One light per room carries shadows when the level asks for them (budgets per profile).
+    const first = !lit.has(room.id);
+    lit.add(room.id);
+    return {
+      id: lamp.entity, label: `Lumière · ${room.label}`, structure: 'light', solid: false, castShadow: false,
+      position: [lamp.x, round(y), lamp.z], size, color: theme.color, ...(spec.model ? { model: spec.model } : {}),
+      mechanism: { type: 'light', kind: 'point', style: spec.style, intensity: theme.intensity, range: theme.range, on: true, shadows: Boolean(plan.ambience?.shadows) && first },
+    } as Entity;
+  });
+}
+
+/**
+ * The generated lamps of a room become placed lamps, where they were and as they were (ADR 0085):
+ * a lamp of the grid edited by hand (moved, removed, another look) is then one of them.
+ * Returns the plan and the placed lamp of each generated one (entity id → lamp id).
+ */
+export function ownRoomLamps(input: FloorPlanInput, roomId: string): { plan: FloorPlan; owned: Map<string, string> } {
+  const plan = floorPlanSchema.parse(input);
+  const owned = new Map<string, string>();
+  const room = plan.rooms.find(item => item.id === roomId);
+  if (!room?.lights) return { plan, owned };
+  const lamps = [...plan.lamps];
+  for (const lamp of planLamps(plan).filter(item => item.room === roomId && !item.own)) {
+    let n = lamps.length + 1;
+    while (lamps.some(item => item.id === `lampe-${n}`)) n++;
+    lamps.push({ id: `lampe-${n}`, x: lamp.x, z: lamp.z });
+    owned.set(lamp.entity, `lampe-${n}`);
+  }
+  return { plan: floorPlanSchema.parse({ ...plan, rooms: plan.rooms.map(item => item === room ? { ...item, lights: false } : item), lamps }), owned };
+}
+
+/**
+ * Changes one lamp, generated or placed, by its entity id (`plan-light-…` or `plan-lamp-…`):
+ * `change` gives the lamp anew, or undefined to remove it. A generated lamp first makes its room's
+ * lamps placed ones. Returns the plan and the lamp's entity id after the change.
+ */
+export function editLamp(input: FloorPlanInput, entity: string, change: (lamp: PlanLampData) => PlanLampData | undefined): { plan: FloorPlan; entity?: string } {
+  let plan = floorPlanSchema.parse(input);
+  let id = plan.lamps.find(lamp => `plan-lamp-${lamp.id}` === entity)?.id;
+  if (!id) {
+    const generated = planLamps(plan).find(lamp => lamp.entity === entity && !lamp.own);
+    if (!generated) return { plan };
+    const result = ownRoomLamps(plan, generated.room);
+    plan = result.plan;
+    id = result.owned.get(entity);
+  }
+  const lamp = plan.lamps.find(item => item.id === id)!;
+  const next = change(lamp);
+  plan = floorPlanSchema.parse({ ...plan, lamps: next ? plan.lamps.map(item => item === lamp ? next : item) : plan.lamps.filter(item => item !== lamp) });
+  return next ? { plan, entity: `plan-lamp-${next.id}` } : { plan };
+}
+
+/** Every lamp of a room in one look, or in its style's (its generated lamps become placed ones). */
+export function roomLampLook(input: FloorPlanInput, roomId: string, look: LampLook | undefined): FloorPlan {
+  const { plan } = ownRoomLamps(input, roomId);
+  return floorPlanSchema.parse({ ...plan, lamps: plan.lamps.map(lamp => {
+    if (roomAt(plan, lamp.x, lamp.z)?.id !== roomId) return lamp;
+    const next: typeof lamp = { ...lamp, look };
+    if (!look) delete next.look;
+    return next;
+  }) });
 }
 
 /** Wires of the generated structure: each self-opening door obeys its approach volume. */
@@ -836,6 +940,7 @@ export function moveRoom(input: FloorPlanInput, roomId: string, x: number, z: nu
     // Its pillars and interior walls go with it.
     pillars: plan.pillars.map(pillar => roomAt(plan, pillar.x, pillar.z) === room ? { ...pillar, x: round(pillar.x + dx), z: round(pillar.z + dz) } : pillar),
     partitions: plan.partitions.map(partition => partitionRoom(plan, partition) === room ? shiftPartition(partition, dx, dz) : partition),
+    lamps: plan.lamps.map(lamp => roomAt(plan, lamp.x, lamp.z) === room ? { ...lamp, x: round(lamp.x + dx), z: round(lamp.z + dz) } : lamp),
   });
 }
 
