@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 import {
-  compareValue, memoryStart, REACTION_LIMITS, type ClipCommand, type Condition, type Memory, type Reaction, type Step, type Term, type Trigger,
+  compareValue, memoryStart, REACTION_LIMITS, termHolds, type ClipCommand, type Condition, type Memory, type Reaction, type Step, type Term,
+  type TermReader, type TerminalEvent, type Trigger,
 } from '../content/reactions';
 import type { animationCues } from '../content/animation/schema';
 
@@ -31,6 +32,10 @@ export interface ReactionHost {
   command(updates: readonly (readonly [string, Signal])[]): boolean;
   sound(cue: Cue): void;
   say(text: string, seconds: number): void;
+  /** v34 (docs/46): an order to a programmable terminal (the terminal decides what it does with it). */
+  terminal?(order: Extract<Step, { do: 'terminal' }>): void;
+  /** A message was sent (the world publishes it on its bus, for the terminals and the diagnostics). */
+  sent?(message: string, reaction: string): void;
 }
 
 /** Where a reaction commands an input of an object, in the world's outputs. */
@@ -209,18 +214,43 @@ export class Reactions {
     return this.memories.has(id) ? this.state.memories[id] : this.host.signal(id);
   }
 
+  /** What conditions read: the world's signals and this room's memories (shared with the terminals). */
+  readonly reader: TermReader = {
+    signal: id => this.host.signal(id),
+    memory: id => this.state.memories[id],
+    declared: id => this.memories.get(id),
+    clip: id => this.host.clipStatus(id),
+  };
+
   private term(term: Term): boolean {
-    if ('clip' in term) {
-      const status = this.host.clipStatus(term.clip) ?? 'idle';
-      return term.is === 'running' ? status === 'playing' || status === 'paused' : term.is === 'done' ? status === 'done' : status === 'idle';
-    }
-    const value = 'entity' in term ? this.host.signal(term.entity) : this.state.memories[term.memory];
-    if ('is' in term) return (value === true) === term.is;
-    if ('step' in term) {
-      const memory = this.memories.get(term.memory);
-      return memory?.kind === 'steps' && value === memory.values.indexOf(term.step) + 1;
-    }
-    return typeof value === 'number' && compareValue(term.compare, value, term.value);
+    return termHolds(term, this.reader);
+  }
+
+  /** A message sent by someone else (a terminal): « Quand « X » est envoyé » at the next step. */
+  post(message: string) {
+    if (!this.state.messages.includes(message)) this.state.messages.push(message);
+  }
+
+  /** Something happened at a terminal (v34): the triggers « Quand le terminal… » at the next step. */
+  terminalEvent(terminal: string, event: TerminalEvent, detail?: string) {
+    this.activated.add(`terminal:${terminal}:${event}:${detail ?? ''}`);
+    this.activated.add(`terminal:${terminal}:${event}:*`);
+  }
+
+  /** Memories written by a terminal (docs/46): the same state, the same clamps, through the world. */
+  writeMemory(id: string, value: Signal | string, mode: 'set' | 'add' | 'toggle') {
+    const memory = this.memories.get(id);
+    if (!memory) return false;
+    const updates = new Map<string, Signal>();
+    const current = this.state.memories[id];
+    if (mode === 'toggle') this.remember(id, current !== true, updates);
+    else if (mode === 'add') { if (typeof current === 'number' && typeof value === 'number') this.remember(id, current + value, updates); }
+    else if (memory.kind === 'steps' && typeof value === 'string') {
+      const index = memory.values.indexOf(value);
+      if (index >= 0) this.remember(id, index + 1, updates);
+    } else if (typeof value !== 'string') this.remember(id, value, updates);
+    this.flush(updates);
+    return updates.size > 0;
   }
 
   condition(condition: Condition): boolean {
@@ -317,6 +347,7 @@ export class Reactions {
       case 'level-starts': return starting;
       case 'objectives-done': return completed;
       case 'message': return messages.has(trigger.message);
+      case 'terminal': return activated.has(`terminal:${trigger.terminal}:${trigger.event}:${trigger.detail ?? '*'}`);
       case 'every': {
         const phase = (this.state.clocks[key] ?? 0) + seconds;
         const hit = phase + 1e-9 >= trigger.seconds;
@@ -435,7 +466,9 @@ export class Reactions {
       case 'toggle-memory': this.remember(step.memory, this.state.memories[step.memory] !== true, updates); break;
       case 'send':
         if (!this.state.messages.includes(step.message)) this.state.messages.push(step.message);
+        this.host.sent?.(step.message, reaction.id);
         break;
+      case 'terminal': this.host.terminal?.(step); break;
       case 'stop-reaction': {
         const target = step.reaction ?? reaction.id;
         if (this.state.running[target]) {

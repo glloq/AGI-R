@@ -3,7 +3,7 @@ import type { Animations } from './animation/schema';
 import { cueLabels } from './animation/words';
 import { plainNumber, plainSeconds } from './mechanism-summary';
 import { ports, signalKind, type Entity, type Room } from './room';
-import { comparisonWords, walkSteps, type Comparison, type Condition, type Memory, type Reaction, type Step, type Term, type Trigger } from './reactions';
+import { comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Reaction, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
 import { actionText, quoted, releaseText } from './wiring-reading';
 
@@ -15,6 +15,7 @@ export type ReactionRoom = Pick<Room, 'entities' | 'links'> & {
   readonly animations?: Animations | undefined;
   readonly memories?: readonly Memory[] | undefined;
   readonly reactions?: readonly Reaction[] | undefined;
+  readonly terminals?: readonly { readonly id: string; readonly label?: string }[] | undefined;
 };
 
 const isLogic = (type: string) => (logicMechanisms as readonly string[]).includes(type);
@@ -138,7 +139,14 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'memory-step': return `${memoryName(room, trigger.memory)} passe à ${quoted(trigger.step)}`;
     case 'message': return `le message ${quoted(trigger.message)} est envoyé`;
     case 'every': return `toutes les ${seconds(trigger.seconds)}`;
+    case 'terminal': return `${terminalName(room, trigger.terminal)} ${terminalEventWords[trigger.event]}${trigger.detail ? ` ${quoted(trigger.detail)}` : ''}`;
   }
+}
+
+/** A programmable terminal by its label (docs/46). */
+export function terminalName(room: ReactionRoom, id: string) {
+  const terminal = room.terminals?.find(item => item.id === id);
+  return terminal ? `le terminal ${quoted(terminal.label ?? terminal.id)}` : 'un terminal supprimé';
 }
 
 export function termText(room: ReactionRoom, term: Term): string {
@@ -193,6 +201,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
       const target = step.reaction === undefined ? undefined : room.reactions?.find(item => item.id === step.reaction);
       return step.reaction === undefined ? 'Arrêter cette réaction' : `Arrêter la réaction ${target ? quoted(target.label) : '(supprimée)'}`;
     }
+    case 'terminal': return `${terminalOpWords[step.op]} ${terminalName(room, step.terminal)}${step.target ? ` : ${quoted(step.target)}` : ''}${step.text ? ` (${quoted(step.text)})` : ''}`;
     case 'repeat': return step.times === 'forever' ? 'Répéter sans fin' : `Répéter ${step.times} fois`;
     case 'if': return `Si ${conditionText(room, step.if)}`;
   }
