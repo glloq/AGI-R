@@ -13,7 +13,7 @@ Branche `claude/gifted-hopper-8nghgz` (`ced6933`) fusionnée avec `main` (`5fc1d
   - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 404 modules, 1 174 imports, 0 cycle, 0 frontière franchie ;
   - `npx vitest run --maxWorkers=2` : 175 fichiers, **2 718 tests passés**, 2 ignorés ;
   - `npm run build` : construit ;
-  - navigateur, suite complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --reporter=line`, rendu logiciel) : en cours au moment du commit de fusion ; résultat ajouté par le commit suivant.
+  - navigateur, suite complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --reporter=line`, rendu logiciel) : **209 passés**, 0 échec (31,0 min, un travailleur), sur le commit de fusion `c7aa287`.
 - **Limites** : rien de nouveau mesuré pour la fusion (les mesures des lots restent celles de leurs sections) ; non qualifié sur matériel.
 
 ## Rendu de la session de terminal : cadrage calculé, robot devant l'écran et qui le regarde, écran stylisé, thèmes (docs/47 § 13, ADR 0090) (2026-12-05)
