@@ -2,6 +2,7 @@ import * as z from 'zod/mini';
 import { capabilityIds } from '../content/level-settings';
 import { projectorSchema, type PhotoContent, type ProjectorChange } from './robot-projector';
 import { reactionStateSchema } from './reactions';
+import { terminalsStateSchema } from './terminals';
 
 const coordinate = z.number().check(z.gte(-100), z.lte(100));
 const position = z.tuple([coordinate, coordinate, coordinate]);
@@ -84,6 +85,8 @@ export const worldSnapshotSchema = z.strictObject({
   speakers: z.optional(z.record(id, z.strictObject({ last: z.boolean(), elapsed: finite, plays: z.int().check(z.gte(0)) }))),
   /** Reactions and memories of the room (v33, docs/45). */
   reactions: z.optional(reactionStateSchema),
+  /** Programmable terminals (v34, docs/46): sessions, histories, queues, variables. */
+  terminals: z.optional(terminalsStateSchema),
   /** Messages of the reactions being shown. */
   sayings: z.optional(z.array(z.strictObject({ text: z.string().check(z.maxLength(200)), start: positive, seconds: positive }))),
 });
@@ -126,5 +129,10 @@ export type WorldAction =
    * 0..1, up to 45 cm). It rises as high as the room above the head allows.
    */
   | { readonly type: 'jump'; readonly power?: number }
+  /**
+   * A programmable terminal (docs/46): walk to it, connect, type a line, pick a choice, ask a hint,
+   * leave. Resolved at once (the UI answers in the same frame) and logged before the next tick.
+   */
+  | { readonly type: 'terminal'; readonly entity: string; readonly op: 'approach' | 'cancel' | 'connect' | 'disconnect' | 'submit' | 'choose' | 'hint'; readonly text?: string; readonly choice?: string }
   /** Jumps a skippable cinematic to its end (docs/39): the only action a control lock lets through. */
   | { readonly type: 'cinematic-skip' };

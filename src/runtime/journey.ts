@@ -1,6 +1,7 @@
 import { checkpointSchema, checkpointV1Schema, checkpointV2Schema, savedPhotoSchema, type Checkpoint, type CheckpointV2, type KeptPhotoData, type SavedPhoto } from './checkpoint';
 import * as z from 'zod/mini';
 import { World, type WorldOptions } from './world';
+import type { GameVariables } from './terminals';
 import { Notebook } from './notebook';
 import { capabilitySourcesSchema, type CapabilityId } from '../content/level-settings';
 
@@ -50,6 +51,8 @@ export class Journey {
    * snapshot stores it, so a checkpoint keeps it without a field of its own).
    */
   private acquired = new Set<CapabilityId>();
+  /** Terminal variables of scope « game » (docs/46 § 19), one table shared by every room the same way. */
+  private globals: GameVariables = new Map();
 
   constructor(rooms: unknown[], manifest: unknown) {
     const parsed = campaignManifestSchema.parse(manifest);
@@ -83,8 +86,8 @@ export class Journey {
     }
   }
 
-  private worldOptions(acquired = this.acquired): WorldOptions {
-    return { campaign: this.manifest?.capabilities, acquired };
+  private worldOptions(acquired = this.acquired, globals = this.globals): WorldOptions {
+    return { campaign: this.manifest?.capabilities, acquired, globals };
   }
 
   /** Capabilities installed by floppy during the visit. */
@@ -150,6 +153,7 @@ export class Journey {
     for (const [id, world] of restored.worlds) this.rooms.set(id, world);
     this.active = restored.active;
     this.acquired = restored.acquired;
+    this.globals = restored.globals;
     if (current.success) {
       this.attempts.clear();
       for (const [room, count] of Object.entries(current.data.attempts)) if (this.rooms.has(room)) this.attempts.set(room, count);
@@ -221,14 +225,15 @@ export class Journey {
     const worlds = new Map<string, World>();
     // A fresh set: a refused checkpoint leaves the current visit untouched.
     const acquired = new Set<CapabilityId>();
+    const globals: GameVariables = new Map();
     for (const [id, current] of this.rooms) {
       const snapshot = records.get(id);
-      const world = snapshot ? World.restore(current.room, snapshot, this.worldOptions(acquired)) : new World(current.room, this.worldOptions(acquired));
+      const world = snapshot ? World.restore(current.room, snapshot, this.worldOptions(acquired, globals)) : new World(current.room, this.worldOptions(acquired, globals));
       if (!world) return undefined;
       worlds.set(id, world);
     }
     const active = worlds.get(saved.room);
-    return active ? { worlds, active, acquired } : undefined;
+    return active ? { worlds, active, acquired, globals } : undefined;
   }
 
   private fromV1(input: unknown) {
@@ -240,8 +245,9 @@ export class Journey {
     if (records.size !== saved.switches.length || ![...records.keys()].every(id => this.rooms.has(id))) return undefined;
     const worlds = new Map<string, World>();
     const acquired = new Set<CapabilityId>();
+    const globals: GameVariables = new Map();
     for (const [id, current] of this.rooms) {
-      const world = new World(current.room, this.worldOptions(acquired));
+      const world = new World(current.room, this.worldOptions(acquired, globals));
       const values = records.get(id);
       if (values && !world.restoreSwitches(values)) return undefined;
       worlds.set(id, world);
@@ -249,7 +255,7 @@ export class Journey {
     const active = worlds.get(saved.room);
     if (!active?.canSpawn(saved.position)) return undefined;
     active.player.splice(0, 3, ...saved.position);
-    return { worlds, active, acquired };
+    return { worlds, active, acquired, globals };
   }
 
   private key(room: string, exit: string) {
@@ -265,6 +271,7 @@ export class Journey {
     next.player.splice(0, 3, ...route.spawn);
     next.moving = false;
     next.stopDrive();
+    this.active.leave();
     // The travelling objects follow the robot; the next room takes those it knows.
     const carried = [...this.bag, ...this.active.release()];
     this.bag.clear();

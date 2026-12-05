@@ -75,6 +75,8 @@ export function startSession(
   const loadingStarted = performance.now();
   reportBoot(host, { state: 'loading', text: 'Validation de la salle et préparation WebGL…' });
   const world = input instanceof World ? input : new World(input);
+  /** A world made here is released with the session (its terminals unsubscribe from its bus). */
+  const ownsWorld = !(input instanceof World);
   // The level's own loading screen, known from its first load (docs/33 § 5): before the first frame.
   const levelScreen = world.room.settings?.loading;
   if (levelScreen) {
@@ -264,7 +266,9 @@ export function startSession(
       browserEvents.length = 0;
     });
   }
-  const unsubscribe = world.events.subscribe(({ entity, value }) => {
+  const unsubscribe = world.events.subscribe(event => {
+    if (event.kind !== 'signal') return;
+    const { entity, value } = event;
     browserEvent('signal', entity, value);
     if (sounds.play(cueForSignal(entityById.get(entity), value))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
     const changed = entityById.get(entity);
@@ -1242,6 +1246,7 @@ export function startSession(
       gpuTimer?.dispose();
       sounds.dispose();
       view.dispose();
+      if (ownsWorld) world.dispose(); else world.leave();
     },
   };
 }

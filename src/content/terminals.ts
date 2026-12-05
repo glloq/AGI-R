@@ -788,7 +788,7 @@ export function gameTerminals<R extends { terminals?: readonly TerminalProgram[]
     ...rest,
     terminals: rest.terminals.map(program => ({
       ...program,
-      dialogues: program.dialogues.map(dialogue => ({ ...dialogue, nodes: dialogue.nodes.map(({ at: _at, ...node }) => node as DialogueNode) })),
+      dialogues: program.dialogues.map(dialogue => ({ ...dialogue, nodes: dialogue.nodes.map(node => { const copy = { ...node }; delete copy.at; return copy as DialogueNode; }) })),
     })),
   } as unknown as R;
 }

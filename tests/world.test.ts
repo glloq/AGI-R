@@ -18,7 +18,7 @@ it('bloque le robot devant la porte et transmet le signal de l’interrupteur', 
   for (let i = 0; i < 15; i++) world.step(0, 1, 1 / 30);
   for (let i = 0; i < 20; i++) world.step(1, 0, 1 / 30);
   const changes: string[] = [];
-  world.events.subscribe(event => changes.push(event.entity));
+  world.events.subscribe(event => { if (event.kind === 'signal') changes.push(event.entity); });
   expect(world.interact('control')).toBe(true);
   expect(world.active('gate')).toBe(true);
   expect(world.active('indicator')).toBe(true);
