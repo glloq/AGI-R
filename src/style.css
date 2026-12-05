@@ -443,6 +443,10 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .connection-row > label { grid-column: 1 / -1; }
 .connection-row button { padding: 1px 6px; min-height: 0; }
 .connection-row .connection-target { background: none; border: 0; color: var(--accent); text-decoration: underline; padding: 0; }
+.object-reactions { display: grid; gap: 4px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.object-reactions-title { margin: 0; color: #f0b45a; font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.object-reactions-new { display: flex; flex-wrap: wrap; gap: 4px; }
+.object-reactions-new button { padding: 2px 8px; border: 1px dashed #4f6f86; background: none; color: var(--accent); font-size: .82rem; }
 /* « Pourquoi ? » (docs/engine/18): the signal tree of one object, causes in amber. */
 .why-start { margin-top: 6px; font-size: .85rem; }
 .why-tree { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 2px; font-size: .85rem; }

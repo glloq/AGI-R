@@ -1,7 +1,10 @@
 import { expect, test } from 'vitest';
 import { roomSchema, type Room } from '../src/content/room';
+import type { Step } from '../src/content/reactions';
 import { applyModel, reactionModels } from '../src/content/reaction-models';
-import { commandableInputs, freshId, objectActions, objectTriggers, reactionSentence, reactionWarnings, stepText, toId } from '../src/content/reaction-words';
+import {
+  commandableInputs, freshId, objectActions, objectRoles, objectTriggers, reactionSentence, reactionsCommanding, reactionsOf, reactionWarnings, sentenceParts, stepFamily, stepText, toId, triggerFamily,
+} from '../src/content/reaction-words';
 import { reactionsLabRoom } from '../src/content/reactions-lab';
 import { labObjectives, withLabObjectives } from '../src/content/sandbox-objectives';
 import { World } from '../src/runtime/world';
@@ -111,4 +114,43 @@ test('scène « reactions » : jouée jusqu’à ses objectifs, sans fil ni bloc
   ticks(world, 3);
   expect(world.signalValue('alarm-raised')).toBe(true);
   expect(world.objectiveProgress).toEqual({ proven: [0, 1, 2, 3], complete: true });
+});
+
+test('atelier : familles des déclencheurs et des actions, rôles d’un objet, maîtres d’une entrée, noms d’une phrase', () => {
+  expect(triggerFamily({ on: 'activated', entity: 's' })).toBe('object');
+  expect(triggerFamily({ on: 'memory-changes', memory: 'n' })).toBe('memory');
+  expect(triggerFamily({ on: 'every', seconds: 1 })).toBe('time');
+  expect(triggerFamily({ on: 'message', message: 'm' })).toBe('message');
+  expect(triggerFamily({ on: 'objectives-done' })).toBe('level');
+  const steps: Step[] = [
+    { do: 'toggle', entity: 'd', input: 'in' }, { do: 'wait-until', until: { mode: 'all', terms: [{ entity: 'p', is: true }] } }, { do: 'toggle-memory', memory: 'n' },
+    { do: 'rewind', clip: 'c' }, { do: 'sound', cue: 'click' }, { do: 'say', text: 'x', seconds: 1 }, { do: 'send', message: 'm' }, { do: 'stop-reaction' },
+    { do: 'repeat', times: 2, steps: [{ do: 'wait', seconds: 1 }] },
+  ];
+  expect(steps.map(step => stepFamily(step))).toEqual(['object', 'time', 'memory', 'clip', 'sound', 'say', 'send', 'control', 'control']);
+
+  const room = base({
+    reactions: [
+      { id: 'a', label: 'A', rerun: 'ignore', when: [{ on: 'activated', entity: 's' }], if: { mode: 'all', terms: [{ entity: 'p', is: true }] },
+        do: [{ do: 'if', if: { mode: 'all', terms: [{ entity: 'q', is: true }] }, then: [{ do: 'set', entity: 'd', input: 'in', value: true }] }] },
+      { id: 'b', label: 'B', rerun: 'ignore', when: [{ on: 'turns-on', entity: 'p' }], do: [{ do: 'wait', seconds: 1 }] },
+    ],
+  });
+  const [a, b] = room.reactions!;
+  expect([...objectRoles(a!, 's')]).toEqual(['trigger']);
+  expect([...objectRoles(a!, 'p')]).toEqual(['condition']);
+  // A condition inside « Si » counts, and so does an action inside it.
+  expect([...objectRoles(a!, 'q')]).toEqual(['condition']);
+  expect([...objectRoles(a!, 'd')]).toEqual(['action']);
+  expect(objectRoles(b!, 'd').size).toBe(0);
+  expect(reactionsOf(room, 'p').map(({ reaction, roles }) => [reaction.id, [...roles]])).toEqual([['a', ['condition']], ['b', ['trigger']]]);
+  expect(reactionsCommanding(room, 'd', 'in').map(item => item.id)).toEqual(['a']);
+  expect(reactionsCommanding(room, 's', 'in')).toEqual([]);
+
+  // The parts of a sentence give it back unchanged; the names are cut out.
+  const sentence = reactionSentence(room, a!);
+  const parts = sentenceParts(sentence);
+  expect(parts.map(part => part.text).join('')).toBe(sentence);
+  expect(parts.flatMap(part => (part.name ? [part.name] : []))).toEqual(['s', 'Plaque p', 'Plaque q', 'Porte']);
+  expect(sentenceParts('sans nom')).toEqual([{ text: 'sans nom' }]);
 });

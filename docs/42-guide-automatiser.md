@@ -8,11 +8,32 @@ L'atelier montre **ce qui déclenche quoi** dans la salle, en un seul dessin, et
 
 L'atelier s'ouvre sur l'onglet **Réactions** ([docs/45](45-audit-et-refonte-automatiser.md), [ADR 0078](adr/0078-les-reactions-sont-stockees-et-jouees.md)). Une réaction dit **ce qui se passe** : *quand* quelque chose arrive, *seulement si* c'est le moment, *faire* une liste d'actions, dans l'ordre. Elle est enregistrée telle que vous l'écrivez : aucun bloc caché n'est posé dans la salle. Le graphe des fils reste dans l'onglet **Câblage avancé** (la suite de ce guide). Une salle qui n'a encore que des fils s'ouvre sur lui, tant que vous n'avez pas choisi un onglet ; l'atelier retient ensuite votre choix.
 
-**À gauche, ce qui est écrit.** Les réactions, rangées par **énigme** (un nom que vous donnez dans la fiche), avec une ligne qui les résume (« Quand on actionne « Bouton » → 3 actions »). Dessous, les **mémoires** de la salle, puis **À vérifier** : une boucle sans attente, un message que personne n'attend, une mémoire que rien ne lit, une réaction désactivée. Un objet sélectionné dans la vue marque d'un trait ambre les réactions qui le nomment.
+**À gauche, ce qui est écrit.**
+- En haut, trois boutons : **+ Réaction**, **+ Mémoire**, **Modèles…**.
+- Deux onglets, **Réactions** et **Mémoires**, avec leur nombre.
+- **Les réactions** sont rangées par **énigme** (un nom que vous donnez dans la fiche). Un clic sur le nom d'une énigme la replie.
+- **Chaque ligne** montre une icône de ce qui la lance (main : un objet ; horloge : le temps ; drapeau : le niveau…), son nom et un résumé (« Quand on actionne « Bouton » → 3 actions »).
+- **Les pastilles** : « 1× » pour une réaction qui ne joue qu'une fois par partie, « ! » pour une réaction à vérifier.
+- **L'interrupteur** de chaque ligne l'active ou la désactive sans ouvrir sa fiche ; une réaction désactivée est barrée.
+- **En bas, « À vérifier »** : une boucle sans attente, un message que personne n'attend, une mémoire que rien ne lit, une réaction désactivée. Un clic ouvre la fiche concernée.
 
-**À droite, la fiche** de la réaction choisie. En tête, la **phrase** qui redit exactement ce qui est enregistré. Puis :
+**L'objet sélectionné dans la vue** (ou l'arborescence) apparaît dans un bandeau ambre en tête de liste :
+- son nom ;
+- le nombre de réactions qui le nomment, un bouton qui ne montre plus qu'elles ;
+- **+ Quand il est actionné…** (ou « détecte… ») : une réaction qu'il déclenche ;
+- **+ Le commander…** : une réaction qui l'ouvre, l'allume ou le règle.
 
-- **Quand** : un instant, jamais un « tant que ». Choisissez d'abord la source, puis ce qui arrive :
+Les réactions qui le nomment portent aussi un trait ambre dans la liste.
+
+**Au clavier, dans la liste** : ↑ ↓ passent d'une ligne à l'autre, Suppr supprime, Ctrl+D duplique, F2 renomme (Ctrl+Z revient).
+
+**À droite, la fiche** de la réaction choisie.
+- **En tête** : son nom (cliquez pour le changer), l'interrupteur **Active**, **▶ Essayer**, **Dupliquer** et **Supprimer**. **▶ Essayer** lance le test du niveau et la réaction aussitôt, sans attendre son déclencheur.
+- **La phrase** redit exactement ce qui est enregistré. Les objets qu'elle nomme sont soulignés : un clic les montre dans la vue.
+
+Puis trois blocs de couleur :
+
+- **Quand** (orange) : un instant, jamais un « tant que ». Choisissez d'abord la source, puis ce qui arrive :
   - une commande du joueur **est actionnée** (E, un cran choisi, un code tapé, une bonne réponse), **passe à oui** ou **à non** ;
   - un capteur **détecte**, **ne détecte plus**, **détecte depuis…** N s ;
   - un nombre **change** ou **atteint…** une valeur ;
@@ -23,8 +44,8 @@ L'atelier s'ouvre sur l'onglet **Réactions** ([docs/45](45-audit-et-refonte-aut
   - **toutes les…** N s.
 
   « + ou quand… » ajoute un déclencheur (jusqu'à quatre) : l'un ou l'autre lance la réaction.
-- **Seulement si** (facultatif) : des états lus au moment du déclenchement. Ce sont un objet (« détecte », « est à oui », « vaut au moins 3 »), une mémoire ou une animation (« est en cours »). Avec plusieurs conditions, il faut **toutes**, **au moins une** ou **au moins N** d'entre elles.
-- **Faire** : la liste des actions, numérotée. Chaque ligne commence par son sujet, puis son verbe :
+- **Seulement si** (bleu, facultatif) : des états lus au moment du déclenchement. Ce sont un objet (« détecte », « est à oui », « vaut au moins 3 »), une mémoire ou une animation (« est en cours »). Avec plusieurs conditions, il faut **toutes**, **au moins une** ou **au moins N** d'entre elles.
+- **Faire** (vert) : la liste des actions, numérotée, avec une icône par famille. Chaque ligne commence par son sujet, puis son verbe :
   - un **objet** : Ouvrir, Fermer, Allumer, Éteindre, Basculer, Donner une impulsion ; pour un nombre, Régler à… ;
   - le **temps** : Attendre N s, Attendre que… (une condition) ;
   - une **mémoire** : Mettre à oui ou à non, Basculer, Ajouter, Retirer, Mettre à…, Passer à l'étape… ;
@@ -33,8 +54,23 @@ L'atelier s'ouvre sur l'onglet **Réactions** ([docs/45](45-audit-et-refonte-aut
   - **Messages** : Envoyer un message ;
   - **Contrôle** : Répéter N fois (ou sans fin), Si… sinon…, Arrêter une réaction.
 
-  « Répéter » et « Si » ont leur propre liste, en retrait, trois niveaux au plus. ↑ ↓ (ou Alt+↑ / Alt+↓) déplacent une action, × la retire. « + action » part de l'objet sélectionné dans la vue s'il se commande, sinon d'« Attendre 1 s ».
-- **Options** : relancée pendant qu'elle se déroule, la réaction est **ignorée**, **recommencée** depuis sa première action, ou **rejouée ensuite** ; **une seule fois par partie** ; **désactivée**.
+  « Répéter » et « Si » ont leur propre liste, en retrait, trois niveaux au plus.
+
+  **+ action** ouvre un menu par famille :
+  - **Objets** : commander un objet ;
+  - **Temps** : attendre, attendre que… ;
+  - **Déroulement** : répéter, si… sinon, arrêter une réaction ;
+  - **Joueur** : afficher un message, jouer un son ;
+  - **Mémoires et messages** : changer une mémoire, envoyer un message, une animation.
+
+  L'objet sélectionné dans la vue y est proposé en premier, s'il se commande. Une famille impossible dit pourquoi (« créez d'abord une mémoire »).
+
+  Les outils d'une ligne apparaissent au survol :
+  - ↑ ↓ (ou Alt+↑ / Alt+↓) la déplacent ; on peut aussi la **glisser** par sa poignée ⋮⋮ ;
+  - **+** insère une action en dessous ;
+  - **Dupliquer** la copie juste après ;
+  - la corbeille la retire.
+- **Options** (repliées, résumées en une ligne) : relancée pendant qu'elle se déroule, la réaction est **ignorée**, **recommencée** depuis sa première action, ou **rejouée ensuite** ; **une seule fois par partie**.
 
 **Désigner un objet.** Le bouton à flèche à côté d'un objet, puis un clic sur l'objet dans la vue 3D ou dans l'arborescence : le champ le prend s'il convient (sinon l'atelier dit pourquoi). Échap annule.
 
@@ -42,24 +78,26 @@ L'atelier s'ouvre sur l'onglet **Réactions** ([docs/45](45-audit-et-refonte-aut
 
 **Une entrée, un seul maître.** Une entrée déjà reliée par un fil (dans le câblage avancé) n'est pas proposée aux réactions : soit elle suit un état par son fil, soit elle obéit aux réactions. Pour mêler les deux, passez par une mémoire. Une action commande, elle ne dure pas : une porte ouverte le reste jusqu'à une action qui la ferme.
 
-**Mémoires.** « + » à côté de « Mémoires » en crée une :
+**Mémoires.** « + Mémoire » en crée une, dans l'onglet **Mémoires**. Sa sorte se choisit parmi trois cartes :
 - un **drapeau** oui/non ;
 - un **compteur**, entre deux bornes, avec une valeur de départ ;
 - des **étapes nommées** (« fermé, armé, ouvert »).
 
-Une mémoire se lit dans les conditions et les déclencheurs, s'écrit par les actions, et un objectif du niveau peut l'observer (Réglages niveau, Objectifs). Sa fiche dit quelles réactions l'utilisent.
+Une mémoire se lit dans les conditions et les déclencheurs, s'écrit par les actions, et un objectif du niveau peut l'observer (Réglages niveau, Objectifs). Sa fiche dit quelles réactions l'utilisent (un clic les ouvre) ; **+ Réaction quand elle change…** en écrit une qu'elle déclenche.
 
-**Modèles.** « Modèles… » écrit une énigme courante en vraies réactions, avec les objets de la salle qui conviennent : la sélection d'abord, puis le type demandé (une porte pour « Porte »), un objet que rien ne commande encore, le plus proche. Les modèles sont : un bouton ouvre une porte, un interrupteur va-et-vient, une porte ouverte 5 secondes, trois appuis ouvrent, deux plaques ensemble, une alarme qui clignote, un message au début du niveau, une fin quand tout est résolu. Changez ensuite les objets dans la fiche si ce ne sont pas les bons. Une salle sans réaction en propose trois, cliquables.
+**Modèles.** « Modèles… » ouvre une carte par énigme, avec les objets qu'elle demande. Un clic écrit l'énigme en vraies réactions, avec les objets de la salle qui conviennent : la sélection d'abord, puis le type demandé (une porte pour « Porte »), un objet que rien ne commande encore, le plus proche. Les modèles sont : un bouton ouvre une porte, un interrupteur va-et-vient, une porte ouverte 5 secondes, trois appuis ouvrent, deux plaques ensemble, une alarme qui clignote, un message au début du niveau, une fin quand tout est résolu. Changez ensuite les objets dans la fiche si ce ne sont pas les bons. Une salle sans réaction en propose trois, cliquables.
 
 **Pendant l'essai** (« Tester ») :
 - la fiche ne se modifie plus ;
 - la réaction en cours porte un point vert dans la liste, avec son action courante ;
-- dans la fiche, l'action en cours est surlignée, avec le temps d'attente restant ;
+- dans la fiche, l'action en cours est surlignée et reste en vue, avec le temps d'attente restant ;
 - les mémoires montrent leur valeur ;
 - le **journal**, à droite, note chaque lancement, action, fin ou condition fausse ; un clic sur une ligne ouvre sa fiche ;
 - **▶ Lancer maintenant** lance la réaction sans attendre son déclencheur ni lire sa condition, **■ Arrêter** l'interrompt.
 
 **Garde-fou.** Une réaction en cours fait au plus 256 actions dans un même instant : « Répéter sans fin » sans attente s'arrête aussitôt, le journal et « À vérifier » le disent.
+
+**Depuis « Construire ».** L'inspecteur d'un objet, section « Fonctionnement », sous « Connexions », liste les **réactions** qui le nomment et ce qu'elles en font (« la déclenche », « est vérifié », « est commandé »). Un clic ouvre la fiche dans « Automatiser ». **+ Quand il est actionné…** et **+ Le commander…** en écrivent une nouvelle. Une entrée tenue par une réaction s'y lit « ← réaction « Ouvrir le sas » », et aucun fil n'y est proposé.
 
 **Supprimer un objet** nommé par une réaction est refusé dans « Construire » tant qu'une réaction le nomme ; le message dit lesquelles.
 
