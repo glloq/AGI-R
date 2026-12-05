@@ -25,6 +25,8 @@ export function kitGalleryRoom(): Room {
     { id: 'cone', model: 'traffic-cone', at: [-0.5, -1.3], size: [0.3, 0.5, 0.3], color: '#f07a2a', solid: false },
     { id: 'pipe-run', model: 'pipe-horizontal', at: [1.2, -1.3], y: 0.15, size: [1.8, 0.3, 0.3], color: '#7b8f99', solid: true },
     { id: 'block', label: 'Bloc brut', at: [2.55, -1.3], size: [0.4, 0.4, 0.4], color: '#7a8a93', solid: true },
+    // Turned by a free angle: its contact shadow turns with it (docs/engine/32).
+    { id: 'crate-turned', model: 'cargo-crate', label: 'Caisse tournée', at: [1.95, -0.62], size: [0.45, 0.45, 0.45], color: '#8f7a4a', solid: true, angle: 30 },
     { id: 'table', model: 'table', at: [-2.3, 2.3], size: [1.2, 0.75, 0.7], color: '#8a6440', solid: true },
     { id: 'chair', model: 'chair', at: [-2.3, 1.68], size: [0.45, 0.85, 0.45], color: '#3f6f8a', solid: true },
     { id: 'monitor', model: 'monitor', at: [-2.55, 2.35], y: 0.95, size: [0.5, 0.4, 0.2], color: '#3fa7c4', solid: false },

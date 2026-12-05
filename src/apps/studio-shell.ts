@@ -6,7 +6,9 @@ import { icon } from './icons';
 import { tabStep } from './dom';
 
 /**
- * AGI-R Studio layout: one 3D view in the middle, the test tools below. Left: choosing (the
+ * AGI-R Studio layout: one 3D view in the middle, the test tools below. Header (docs/41 § 4.1): the
+ * file box with « Tester », the ateliers, then the tools of the open atelier. The mode « Animer »
+ * rearranges the same panels around a smaller view and a wide dock (docs/39 § 10). Left: choosing (the
  * selection, the scene tree) and adding (the catalogue). Right: the inspector, which only sets
  * the selection or the room (docs/20-agir-studio.md, « Responsabilités des panneaux »). Side panels resize with their splitters and hide from the
  * toolbar; the view keeps the remaining space, also while testing. Widths are remembered per
@@ -26,16 +28,21 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
               <button type="button" class="icon-button has-icon" data-edit-undo data-edit-only aria-label="Annuler" title="Annuler (Ctrl+Z)" disabled>${icon('undo')}</button>
               <button type="button" class="icon-button has-icon" data-edit-redo data-edit-only aria-label="Rétablir" title="Rétablir (Ctrl+Y)" disabled>${icon('redo')}</button>
             </span></div>
-          <button class="has-icon" type="button" data-open-load title="Choisir une scène ou une station, ouvrir un fichier de salle, textures importées">${icon('folder')}<span>Charger</span></button>
-          <button class="has-icon" type="button" data-open-export title="Télécharger la salle en cours, échanges avec Blender">${icon('download')}<span>Exporter</span></button>
-          <button class="has-icon" type="button" data-open-new title="Nouvelle salle depuis un modèle ou un plan d’étage">${icon('plus')}<span>Nouvelle scène</span></button>
+          <button class="icon-button has-icon" type="button" data-open-load aria-label="Charger" title="Charger : choisir une scène ou une station, ouvrir un fichier de salle, textures importées">${icon('folder')}</button>
+          <button class="icon-button has-icon" type="button" data-open-export aria-label="Exporter" title="Exporter : télécharger la salle en cours, échanges avec Blender">${icon('download')}</button>
+          <button class="icon-button has-icon" type="button" data-open-new aria-label="Nouvelle scène" title="Nouvelle scène : salle depuis un modèle ou un plan d’étage">${icon('plus')}</button>
+          <span class="studio-rule" aria-hidden="true"></span>
+          <button class="has-icon studio-run" type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
           <output class="studio-file-status" data-edit-status role="status"></output>
         </div>
+        <div class="studio-ateliers" role="group" aria-label="Ateliers" data-edit-only>
+          <button class="has-icon" type="button" data-atelier-build aria-pressed="true" title="Construire : pièces, objets, matières, lumières et réglages des mécanismes">${icon('walls')}<span>Construire</span></button>
+          <button class="has-icon" type="button" data-animate-mode aria-pressed="false" title="Animer : l’atelier d’animation de la salle (comportements, timeline, robot, séquences et cinématiques)">${icon('film')}<span>Animer</span></button>
+          <button class="has-icon" type="button" data-automate-mode aria-pressed="false" title="Automatiser : le câblage de la salle en graphe — ce qui déclenche quoi, de gauche à droite">${icon('chain')}<span>Automatiser</span></button>
+        </div>
         <div class="studio-actions">
-          <button class="has-icon" type="button" data-open-plan data-edit-only title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}<span>Plan</span></button>
-          <button class="has-icon" type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
-          <button class="has-icon" type="button" data-animate-mode aria-pressed="false" title="Animer : comportements, timeline, séquences et cinématiques de la salle (panneau sous la vue)">${icon('film')}<span>Animer</span></button>
-          <button class="has-icon" type="button" data-open-level data-edit-only title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('settings')}<span>Réglages niveau</span></button>
+          <button class="icon-button has-icon" type="button" data-open-plan data-edit-only data-animate-hide aria-label="Plan" title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}</button>
+          <button class="icon-button has-icon" type="button" data-open-level data-edit-only aria-label="Réglages niveau" title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('sliders')}</button>
           <button type="button" data-open-why data-play-only title="Pourquoi une porte reste fermée : ce que reçoit un objet, et ce qui bloque">Pourquoi ?</button>
           <button type="button" class="icon-button has-icon" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
           <button type="button" class="icon-button has-icon" data-open-settings aria-label="Réglages" title="Réglages">${icon('settings')}</button>
@@ -106,7 +113,7 @@ ${floorPlanMarkup}
       <div class="studio-body" data-studio-body>
         <aside class="panel studio-left" data-panel="left" aria-label="Catalogue">
           <div class="studio-left-tabs" role="tablist" aria-label="Panneau de gauche">
-            <button type="button" role="tab" data-left-tab="catalog" aria-selected="true">Catalogue</button>
+            <button type="button" role="tab" data-left-tab="catalog" aria-selected="true" data-animate-hide>Catalogue</button>
             <button type="button" role="tab" data-left-tab="tree" aria-selected="false">Arborescence</button>
             <button type="button" role="tab" data-left-tab="animations" aria-selected="false" data-animate-only>Animations</button>
           </div>
@@ -125,7 +132,6 @@ ${floorPlanMarkup}
             <p class="stage-toast" data-toast hidden></p>
             <output data-trace hidden></output>
           </div>
-          <section class="anim-dock" data-anim-dock aria-label="Animation" hidden></section>
           <p class="controls" hidden><kbd>ZQSD</kbd> ou flèches · <kbd>A</kbd> Vue du robot · Glisser pour tourner la vue (vers le haut : regarder le plafond) · Molette pour l’éloigner · <kbd>E</kbd> Interagir ou ouvrir le panneau · <kbd>Tab</kbd> Cible suivante · <kbd>P</kbd> Projeter · <kbd>G</kbd> Saisir · <kbd>F</kbd> Lampe · <kbd>&amp;</kbd>/<kbd>é</kbd> Tête. En édition : outils à droite de la vue, réglages et actions au-dessus, <kbd>R</kbd> tourner ; vue : glisser dans le vide, clic droit ou <kbd>ZQSD</kbd> pour déplacer, cube de vue en bas à droite.</p>
         </div>
         <div class="studio-splitter" data-splitter="right" role="separator" aria-orientation="vertical" aria-label="Largeur de l’inspecteur" tabindex="0"></div>
@@ -133,6 +139,8 @@ ${floorPlanMarkup}
           <section class="anim-inspector" data-anim-inspector aria-label="Animation" hidden></section>
           ${inspector}
         </aside>
+        <section class="anim-dock" data-anim-dock aria-label="Animation" hidden></section>
+        <section class="auto-dock" data-auto-dock aria-label="Automatismes" hidden></section>
       </div>
     </section>`;
   host.querySelector('h1')!.textContent = title;
@@ -195,12 +203,14 @@ ${floorPlanMarkup}
     host.querySelector<HTMLElement>('[data-scene-tree]')!.hidden = chosen !== 'tree';
     host.querySelector<HTMLElement>('[data-anim-library]')!.hidden = chosen !== 'animations';
   };
-  for (const [index, tab] of leftTabs.entries()) {
+  for (const tab of leftTabs) {
     tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
     tab.onclick = () => chooseLeft(tab);
     tab.onkeydown = event => {
-      const step = tabStep(event.key, index, leftTabs.length);
-      const next = step === undefined ? undefined : leftTabs[step];
+      // Only the tabs on screen: the catalogue leaves in the mode « Animer », « Animations » outside it.
+      const shown = leftTabs.filter(other => other.offsetParent !== null);
+      const step = tabStep(event.key, shown.indexOf(tab), shown.length);
+      const next = step === undefined ? undefined : shown[step];
       if (!next) return;
       event.preventDefault();
       // The view's own arrow keys (camera) must not also answer.
@@ -212,6 +222,14 @@ ${floorPlanMarkup}
   for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]'], ['[data-open-load]', '[data-load]'], ['[data-open-export]', '[data-export]'], ['[data-open-new]', '[data-new-room]']] as const) {
     host.querySelector<HTMLButtonElement>(button)!.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
   }
+  // Ateliers (docs/41): « Construire » is the editor itself, so it only has to close the atelier
+  // that is open. Its pressed state mirrors the other segments'.
+  const build = host.querySelector<HTMLButtonElement>('[data-atelier-build]')!;
+  const others = [...host.querySelectorAll<HTMLButtonElement>('[data-animate-mode], [data-automate-mode]')];
+  const pressed = () => others.find(other => other.getAttribute('aria-pressed') === 'true');
+  build.onclick = () => pressed()?.click();
+  const ateliers = new MutationObserver(() => build.setAttribute('aria-pressed', String(!pressed())));
+  for (const other of others) ateliers.observe(other, { attributes: true, attributeFilter: ['aria-pressed'] });
   wirePreferences(host);
   shell.dataset.mode = 'play';
   return host.querySelector<HTMLElement>('.stage')!;

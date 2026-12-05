@@ -113,6 +113,6 @@ it('v29 → v30 : une salle plus ancienne est inchangée, à sa version près', 
   const shell = createClosedRoom('old', 'Ancienne', { width: 4, depth: 4, height: 2.4 });
   const migrated = migrateRoom({ ...shell, schemaVersion: 29 }) as Room;
   expect(migrated.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
-  expect(ROOM_SCHEMA_VERSION).toBe(30);
+  expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(30);
   expect(migrated.entities).toEqual(shell.entities);
 });

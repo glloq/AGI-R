@@ -27,7 +27,7 @@ export type Field =
     readonly fallback?: number; readonly optional?: boolean;
   }
   | Base & { readonly kind: 'choice'; readonly options: readonly (readonly [string, string])[]; readonly none?: string; readonly fallback?: string }
-  | Base & { readonly kind: 'text'; readonly maxLength: number; readonly identifier?: boolean; readonly suggest?: 'photo-clue-codes' | 'clips' }
+  | Base & { readonly kind: 'text'; readonly maxLength: number; readonly identifier?: boolean; readonly suggest?: 'photo-clue-codes' | 'clips' | 'objective-steps' }
   | Base & { readonly kind: 'sequence'; readonly options: readonly (readonly [string, string])[]; readonly min: number; readonly max: number }
   /** A travel vector, as a direction and a distance (doors, sliders). */
   | Base & { readonly kind: 'travel' }
@@ -69,7 +69,10 @@ export const mechanismFields: MechanismFields = {
   terminal: { prompt: custom('Terminal'), answers: custom('Terminal'), hint: custom('Terminal'), ghost: custom('Terminal') },
   'boolean-select': {},
   'number-select': {},
-  'to-number': {},
+  'to-number': {
+    low: { kind: 'number', label: 'Valeur quand l’entrée est inactive', min: -9999, max: 9999, step: 0.1, help: 'Sans fil vers l’entrée, le bloc donne toujours cette valeur.' },
+    high: { kind: 'number', label: 'Valeur quand l’entrée est active', min: -9999, max: 9999, step: 0.1 },
+  },
   lamp: {},
   articulated: {},
   'photo-clue': { code: { kind: 'text', label: 'Code de l’indice', maxLength: 64, identifier: true, help: 'Un lecteur photo qui attend ce code s’active quand la photo de cet objet y est projetée.' } },
@@ -79,9 +82,9 @@ export const mechanismFields: MechanismFields = {
   socket: { item: custom('Socle') },
   not: {},
   and: {},
-  or: {},
+  or: { atLeast: { kind: 'number', label: 'Entrées actives qu’il faut', min: 1, max: 4, step: 1, integer: true, optional: true, fallback: 1, help: 'Le bloc est actif dès que ce nombre d’entrées le sont : 1 pour « au moins une », 2 pour « au moins deux parmi… ».' } },
   xor: {},
-  sum: {},
+  sum: { operation: { kind: 'choice', label: 'Calcul', options: [['add', 'A + B'], ['subtract', 'A − B'], ['multiply', 'A × B'], ['min', 'Le plus petit'], ['max', 'Le plus grand']] } },
   compare: { mode: custom('Comparateur'), value: custom('Comparateur'), max: custom('Comparateur'), values: custom('Comparateur'), tolerance: custom('Comparateur') },
   plate: {},
   zone: {},
@@ -110,7 +113,19 @@ export const mechanismFields: MechanismFields = {
     tones: { kind: 'text', label: 'Notes (chiffres 0 à 9)', maxLength: 12, help: 'Une note par chiffre, du plus grave (0) au plus aigu (9), écrites aussi dans le sous-titre. Vide : aucune note.' },
     seconds: seconds('Durée minimale de l’annonce', 1, 30),
   },
-  'signal-timer': { seconds: seconds('Durée', 0.1, 120) },
+  'signal-timer': {
+    mode: { kind: 'choice', label: 'Actif', options: [['hold', 'Après la durée, si l’entrée est restée active'], ['pulse', 'Pendant la durée, à chaque déclenchement'], ['repeat', 'Par intermittence : un cycle par durée']] },
+    seconds: seconds('Durée', 0.1, 120),
+  },
+  count: {
+    min: { kind: 'number', label: 'Minimum (valeur de départ)', min: -999, max: 999, step: 1, integer: true },
+    max: { kind: 'number', label: 'Maximum', min: -999, max: 999, step: 1, integer: true },
+    wrap: { kind: 'toggle', label: 'Reprend au minimum après le maximum' },
+  },
+  'game-state': {
+    read: { kind: 'choice', label: 'Actif quand', options: [['started', 'Le niveau a commencé'], ['complete', 'Tous les objectifs sont atteints'], ['objective', 'Une étape des objectifs est atteinte']] },
+    step: { kind: 'text', label: 'Identifiant de l’étape', maxLength: 64, identifier: true, suggest: 'objective-steps', when: mechanism => mechanism.type === 'game-state' && mechanism.read === 'objective', help: 'L’identifiant d’une étape des objectifs (Réglages niveau › Objectifs) : la liste propose celles de la salle.' },
+  },
   latch: { initial: startsOn('Active au départ') },
   'tick-delay': { initial: startsOn('Active au départ') },
   sequence: { steps: { kind: 'sequence', label: 'Ordre attendu des entrées', options: [['a', 'A'], ['b', 'B'], ['c', 'C']], min: 2, max: 16 } },
@@ -295,12 +310,14 @@ export const mechanismHints: Partial<Record<Mechanism['type'], string>> = {
   zone: 'Volume invisible en jeu : actif tant que le robot est dedans.',
   lamp: 'S’allume quand son entrée est active.',
   articulated: 'Les pièces et animations du modèle importé suivent l’entrée oui/non « in » et le nombre « value ».',
-  and: 'Active quand ses deux entrées A et B le sont.',
-  or: 'Active quand au moins une de ses entrées A ou B l’est.',
-  xor: 'Active quand une seule de ses entrées A ou B l’est.',
+  and: 'Active quand toutes ses entrées le sont. A et B comptent toujours ; C et D dès qu’elles sont reliées.',
+  or: 'Active quand au moins une de ses entrées l’est — ou au moins deux, trois, selon son réglage. A et B comptent toujours ; C et D dès qu’elles sont reliées.',
+  xor: 'Active quand une seule de ses entrées l’est. A et B comptent toujours ; C et D dès qu’elles sont reliées.',
   not: 'Active quand son entrée ne l’est pas.',
-  sum: 'Sortie : la somme des nombres reçus en A et en B.',
-  'to-number': 'Sortie : 1 quand son entrée est active, sinon 0.',
+  sum: 'Sortie : le calcul choisi sur les nombres reçus en A et en B (somme par défaut).',
+  'to-number': 'Sortie : une valeur quand son entrée est active, une autre sinon (1 et 0 par défaut). Sans entrée reliée : une valeur fixe.',
+  count: 'Sortie : un nombre. +1 chaque fois que « up » s’active, −1 pour « down », retour au minimum tant que « reset » est active.',
+  'game-state': 'Dit ce que fait le niveau : il a commencé, un objectif est atteint, tous le sont.',
   'boolean-select': 'Sortie : l’entrée A, ou B quand « select » est active.',
   'number-select': 'Sortie : le nombre A, ou B quand « select » est active.',
 };

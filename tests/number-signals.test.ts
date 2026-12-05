@@ -31,7 +31,7 @@ describe('signaux en nombres (SN-1, docs/35)', () => {
 
   it('deux manivelles additionnées : la fenêtre d’angle (modulo un tour) devient « l’un de »', () => {
     const room = roomSchema.parse(alignment);
-    expect(entity(room, 'sum').mechanism).toEqual({ type: 'sum' });
+    expect(entity(room, 'sum').mechanism).toEqual({ type: 'sum', operation: 'add' });
     // Former window π/2 ± 0,05 on (i + j) × π/4, i and j from 0 to 7: steps i + 1 and j + 1 adding up to 4 or 12.
     expect(entity(room, 'alignment').mechanism).toEqual({ type: 'compare', mode: 'one-of', values: [4, 12] });
     // The needle turns 45° per added step, from −90° (both cranks on step 1: sum 2 → 0°).

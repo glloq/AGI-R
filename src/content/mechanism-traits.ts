@@ -27,6 +27,8 @@ export const mechanismTraits: Record<MechanismType, MechanismTraits> = {
   'boolean-select': {},
   'number-select': {},
   'to-number': {},
+  count: { initial: mechanism => (mechanism.type === 'count' ? mechanism.min : 0) },
+  'game-state': { showsState: true, initial: off },
   lamp: { showsState: true },
   articulated: {},
   'photo-clue': {},

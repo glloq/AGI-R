@@ -2,13 +2,11 @@ import { behaviour as findBehaviour } from '../../content/animation/behaviours';
 import { addClip, appendTracks, clipUsers, entityUsage, freshId, newClip, trackTitle } from '../../content/animation/edit';
 import { animationPresets, presetCostLabels, presetRefusal, type AnimationPreset } from '../../content/animation/presets';
 import { ANIMATION_LIMITS, type AnimationClip } from '../../content/animation/schema';
-import { animationConflicts } from '../../content/animation/validate';
-import { properties, type PropertyId } from '../../content/animation/properties';
 import { createPiece } from '../../content/pieces';
 import { ports, signalKind, type Entity, type Room } from '../../content/room';
+import { clipSentences } from '../../content/wiring-reading';
 import { button, el, hint } from '../dom';
-import { checkField, keepFocus, selectField, selectInput, spoken, tidy } from './fields';
-import { conflictRule } from './conflicts';
+import { checkField, keepFocus, selectField, selectInput, spoken } from './fields';
 import { paramField, type BehaviourTrack } from './params';
 import type { Panel, Workbench } from './workbench';
 
@@ -22,11 +20,16 @@ const heading = (text: string) => el('h4', { className: 'anim-heading' }, text);
 export function mountBehaviours(root: HTMLElement, bench: Workbench, play: () => void): Panel {
   /** Where the next behaviour goes: its own animation, or one more track of the open one. */
   let into: 'new' | 'open' = 'new';
+  /** The clip the choice above was made for: another clip opened starts from its own default. */
+  let intoFor: string | undefined;
   let redraw = () => {};
   /** A behaviour added to the open animation plays with it: same length, same loop, same start. */
   function extend(preset: AnimationPreset, targets: readonly Entity[], open: AnimationClip) {
     const built = preset.build(targets);
-    const merged = appendTracks(open, built.tracks, built.duration);
+    const appended = appendTracks(open, built.tracks, built.duration);
+    // An animation still empty takes the movement's own length and loop (a fan turns round, a door
+    // opens once); whether it starts alone stays what its usage decided.
+    const merged = appended && !open.tracks.length ? { ...appended, duration: built.duration, loop: built.loop } : appended;
     if (!merged) return bench.report(`Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes : « ${open.label} » en a ${open.tracks.length}.`);
     const added = merged.tracks.slice(open.tracks.length);
     const lit = bench.lightsFor(targets);
@@ -101,6 +104,11 @@ export function mountBehaviours(root: HTMLElement, bench: Workbench, play: () =>
           ? `Pour ${selected.length === 1 ? `« ${selected[0]!.label} »` : `${selected.length} objets sélectionnés`} : un clic crée l’animation et la joue en aperçu.`
           : 'Sélectionnez un ou plusieurs objets dans la vue, puis choisissez un comportement.'));
         const open = bench.clip();
+        if (open?.id !== intoFor) {
+          // An empty animation (just made for a usage) is the one to fill; a full one is left alone by default.
+          intoFor = open?.id;
+          into = open && !open.tracks.length ? 'open' : 'new';
+        }
         if (!open) into = 'new';
         if (open) {
           list.append(selectField<'new' | 'open'>('behaviour.into', 'Le comportement va dans', into,
@@ -299,6 +307,35 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
     return box;
   }
 
+  /**
+   * The wiring of the clip read as « Automatiser » reads it (docs/41, AT-20): one sentence per
+   * rule, each a way to that atelier. The cards below stay the place where it is edited from here.
+   */
+  function summary(room: Room, clip: AnimationClip, users: readonly Entity[]) {
+    const { commands, reads } = clipSentences(room, clip.id);
+    const box = el('div', { className: 'anim-logic-summary' }, heading('En phrases, comme dans « Automatiser »'));
+    box.dataset.animLogicSummary = String(commands.length + reads.length);
+    const list = el('ul', {});
+    const line = (kind: 'command' | 'read', sentence: (typeof commands)[number]) => {
+      const go = button(sentence.text, () => bench.automate(sentence.edge.to), 'Voir cette règle dans « Automatiser »');
+      const item = el('li', {}, go);
+      item.dataset.animRule = kind;
+      list.append(item);
+    };
+    for (const sentence of commands) line('command', sentence);
+    for (const sentence of reads) line('read', sentence);
+    if (list.childElementCount) box.append(list);
+    else box.append(hint(users.length
+      ? 'Aucune règle pour l’instant : ses blocs ne sont reliés à rien. Reliez-les ci-dessous, ou écrivez la règle dans « Automatiser ».'
+      : `Aucune règle pour l’instant. Dans « Automatiser », la phrase « Quand … alors lancer « ${clip.label} » » pose le contrôleur et son fil en une fois.`));
+    const first = users.find(entity => entity.mechanism?.type === 'animation') ?? users[0];
+    const open = button('Voir dans « Automatiser »', () => bench.automate(first?.id),
+      first ? `Ouvre l’atelier « Automatiser » sur « ${first.label} » : le graphe entier, les règles en phrases, l’essai avec « Pourquoi ? ».` : 'Ouvre l’atelier « Automatiser » : les règles s’y écrivent en phrases.');
+    open.dataset.animToAutomate = '';
+    box.append(open);
+    return box;
+  }
+
   return {
     render() {
       keepFocus(root, () => {
@@ -337,140 +374,7 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
           for (const id of waits) list.append(el('span', {}, bench.entityLabel(id)), forceSelect(id, 'Aperçu : force ce signal sans toucher à la salle.'));
           right.append(heading('Signaux attendus par l’animation (aperçu)'), list);
         }
-        root.append(el('div', { className: 'anim-logic' }, left, right));
-      });
-    },
-  };
-}
-
-const STATUS: Record<string, string> = { idle: 'à l’arrêt', playing: 'en lecture', paused: 'en pause', done: 'terminée' };
-
-export interface TestTools {
-  /** The level plays: the tools act on the real simulation. */
-  playing(): boolean;
-  paused(): boolean;
-  setPaused(value: boolean): void;
-  step(): void;
-  setSpeed(factor: number): void;
-  speed(): number;
-  restart(): void;
-}
-
-/**
- * Diagnostics of the animations, and the test tools while the level plays. The same panel reads
- * the preview's engine in edit mode and the game's engine in play: clip states, counters,
- * conflicts, forced signals and a bounded log.
- */
-export function mountDiagnostics(root: HTMLElement, bench: Workbench, tools: TestTools): Panel & { tick(): void } {
-  let filterClip = '';
-  let filterText = '';
-  /** Last line shown when the log was emptied: only what came after is listed. */
-  let cleared: unknown;
-  const states = el('tbody');
-  const counters = el('p', { className: 'anim-counters' });
-  counters.dataset.animCounters = '';
-  const log = el('ol', { className: 'anim-log' });
-  log.dataset.animLog = '';
-  const forcedList = el('div', { className: 'anim-forced' });
-  forcedList.dataset.animForcedList = '';
-
-  function tick() {
-    const engine = bench.engine();
-    const described = engine?.describe() ?? [];
-    const labels = new Map(((bench.room() ?? bench.session().world.room).animations?.clips ?? []).map(clip => [clip.id, clip.label]));
-    states.replaceChildren(...described.map(clip => {
-      const line = el('tr', {},
-        el('td', {}, labels.get(clip.id) ?? clip.id),
-        el('td', {}, clip.ambient ? 'boucle d’ambiance' : STATUS[clip.status] ?? clip.status),
-        el('td', {}, `${tidy(Number(clip.time.toFixed(2)))} s`),
-        el('td', {}, [clip.waiting ? `attend : ${clip.waiting}` : '', clip.blocked ? 'bloquée par un obstacle' : '', clip.error ? 'erreur' : '', clip.reverse ? 'à l’envers' : ''].filter(Boolean).join(' · ') || '—'));
-      line.dataset.animState = clip.id;
-      line.dataset.status = clip.status;
-      return line;
-    }));
-    const stats = engine?.stats;
-    const visuals = bench.room() ? bench.session().edit.animationStats : undefined;
-    const room = bench.room() ?? bench.session().world.room;
-    const clips = room.animations?.clips ?? [];
-    counters.textContent = [
-      `${clips.length} animation(s), ${clips.reduce((sum, clip) => sum + clip.tracks.length, 0)} piste(s)`,
-      stats ? `pas simulés : ${stats.ticks} (au repos : ${stats.idleTicks})` : '',
-      stats ? `évaluations au dernier pas : ${stats.evaluated}` : '',
-      stats ? `événements déclenchés : ${stats.events}` : '',
-      visuals ? `visuels animés : ${visuals.visuals} (écrits : ${visuals.written}, inchangés : ${visuals.skipped})` : '',
-    ].filter(Boolean).join(' · ');
-    const all = engine?.log ?? [];
-    const entries = all.slice(all.indexOf(cleared as typeof all[number]) + 1).filter(entry => (!filterClip || entry.clip === filterClip) && (!filterText || entry.what.toLowerCase().includes(filterText)));
-    log.replaceChildren(...entries.slice(-80).map(entry => el('li', {}, el('time', {}, `${entry.time.toFixed(2)} s`), ` ${entry.clip} — ${entry.what}`)));
-    log.scrollTop = log.scrollHeight;
-    const forced = [...bench.forced()];
-    forcedList.replaceChildren(...forced.map(([key, value]) => {
-      const [id, port] = key.split(':');
-      const chip = el('span', { className: 'anim-chip' }, `${bench.entityLabel(id!)}${port ? ` › ${port}` : ''} = ${typeof value === 'boolean' ? (value ? 'oui' : 'non') : tidy(value)} `);
-      chip.append(button('×', () => { bench.force(key, undefined); bench.refresh(); }, 'Relâcher ce signal'));
-      return chip;
-    }));
-    if (!forced.length) forcedList.append(el('small', {}, 'Aucun signal forcé.'));
-  }
-
-  function testBar() {
-    const bar = el('div', { className: 'anim-test' });
-    bar.dataset.animTest = '';
-    const pause = button(tools.paused() ? 'Reprendre' : 'Pause', () => { tools.setPaused(!tools.paused()); bench.refresh(); }, 'Fige ou reprend la simulation du niveau.');
-    pause.dataset.animTestPause = '';
-    const step = button('Tick suivant', () => { tools.step(); tick(); }, 'Un pas de simulation (1/30 s) pendant la pause.');
-    step.dataset.animTestStep = '';
-    step.disabled = !tools.paused();
-    const speed = selectInput('test.speed', String(tools.speed()), [['0.25', '× 0,25'], ['0.5', '× 0,5'], ['1', '× 1'], ['2', '× 2']], value => tools.setSpeed(Number(value)));
-    speed.title = 'Ralenti ou accéléré : les pas de simulation gardent leur durée, seul leur rythme change.';
-    speed.dataset.animTestSpeed = '';
-    const restart = button('Recommencer', () => tools.restart(), 'Relance le niveau depuis son état initial.');
-    restart.dataset.animTestRestart = '';
-    // Any entity with an output can be forced: a button, a sensor, a logic block.
-    const room = bench.session().world.room;
-    const sources = room.entities.filter(entity => entity.mechanism && signalKind(entity.mechanism) === 'boolean');
-    const pick = selectInput('test.force', '', [['', 'Forcer un signal…'], ...sources.flatMap(entity => [[`${entity.id}\n1`, `${entity.label} = oui`], [`${entity.id}\n0`, `${entity.label} = non`]] as [string, string][])], value => {
-      const [id, on] = value.split('\n');
-      if (id) bench.force(id, on === '1');
-      bench.refresh();
-    });
-    pick.dataset.animTestForce = '';
-    bar.append(pause, step, el('label', {}, 'Vitesse ', speed), restart, pick);
-    return bar;
-  }
-
-  return {
-    tick,
-    render() {
-      keepFocus(root, () => {
-        root.replaceChildren();
-        const room = bench.room() ?? bench.session().world.room;
-        const clips = room.animations?.clips ?? [];
-        const left = el('div', { className: 'anim-diag-column' });
-        if (tools.playing()) left.append(testBar());
-        left.append(heading('Signaux forcés'), forcedList);
-        const table = el('table', { className: 'anim-states' }, el('thead', {}, el('tr', {}, el('th', {}, 'Animation'), el('th', {}, 'État'), el('th', {}, 'Temps'), el('th', {}, 'Remarques'))), states);
-        left.append(heading(tools.playing() ? 'Animations du niveau en cours' : 'Animations dans l’aperçu'), table, counters);
-        const conflicts = animationConflicts(room);
-        const list = el('ul', { className: 'anim-conflicts' });
-        list.dataset.animConflicts = String(conflicts.length);
-        for (const conflict of conflicts) {
-          const names = conflict.writers.map(writer => `« ${clips.find(clip => clip.id === writer.clip)?.label ?? writer.clip} »${conflict.kind === 'priority' ? ` (priorité ${writer.priority})` : ''}`).join(', ');
-          const rule = conflictRule(conflict.kind);
-          const item = el('li', {}, `${bench.entityLabel(conflict.target)} · ${properties[conflict.property as PropertyId]?.label ?? conflict.property} : ${names} — ${rule}. `);
-          if (bench.room()) item.append(button('Ouvrir', () => { bench.openClip(conflict.writers[0]!.clip); bench.setTrack(conflict.writers[0]!.track); }));
-          list.append(item);
-        }
-        left.append(heading(`Conflits d’écriture (${conflicts.length})`), conflicts.length ? list : hint('Aucune propriété n’est écrite par deux pistes à la fois.'));
-        const right = el('div', { className: 'anim-diag-column' });
-        const byClip = selectInput('log.clip', filterClip, [['', 'Toutes les animations'], ...clips.map(clip => [clip.id, clip.label] as const)], value => { filterClip = value; tick(); });
-        const search = el('input', { type: 'search', placeholder: 'Filtrer le journal', value: filterText });
-        search.dataset.key = 'log.text';
-        search.oninput = () => { filterText = search.value.trim().toLowerCase(); tick(); };
-        const clear = button('Vider', () => { cleared = bench.engine()?.log.at(-1); tick(); }, 'Vide l’affichage du journal (le journal garde ses 200 dernières lignes).');
-        right.append(heading('Journal'), row(byClip, search, clear), log);
-        root.append(el('div', { className: 'anim-diag' }, left, right));
-        tick();
+        root.append(summary(room, clip, users), el('div', { className: 'anim-logic' }, left, right));
       });
     },
   };

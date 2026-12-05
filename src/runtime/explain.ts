@@ -1,4 +1,5 @@
-import { ports, type Mechanism, type Room } from '../content/room';
+import { gatePorts, isOptionalInput, ports, type Mechanism, type Room } from '../content/room';
+import { comparesWith } from '../content/signal-migration';
 import type { Signal } from './signals';
 import type { PathEnd } from './optics/trace';
 
@@ -30,8 +31,8 @@ export interface ExplainNode {
   readonly blocking: boolean;
   /** A blocking node that nothing upstream explains: where the player or the author must act. */
   readonly cause: boolean;
-  /** How many blocking inputs must change for this node to change: all of them, or any one. */
-  readonly need?: 'all' | 'any';
+  /** How many blocking inputs must change for this node to change: all of them, any one, or that many (« at least N »). */
+  readonly need?: 'all' | 'any' | number;
   readonly inputs: readonly ExplainInput[];
   /** Already shown higher on this branch (a loop through a memory): not descended again. */
   readonly repeated?: boolean;
@@ -62,16 +63,25 @@ export type DetectorReason =
 type Wanted = boolean | 'change' | undefined;
 
 /** What each input must give for a node that must become `wanted`, and how many must change. */
-function needs(mechanism: Mechanism, wanted: boolean | 'change', value: (port: string) => Signal | undefined): { need?: 'all' | 'any'; wanted: Record<string, Wanted> } {
+function needs(mechanism: Mechanism, wanted: boolean | 'change', value: (port: string) => Signal | undefined, wired: (port: string) => boolean): { need?: 'all' | 'any' | number; wanted: Record<string, Wanted> } {
   const yes = wanted === 'change' ? undefined : wanted;
   switch (mechanism.type) {
     case 'not':
       return { wanted: { in: yes === undefined ? 'change' : !yes } };
     case 'and':
-      return yes === false ? { need: 'any', wanted: { a: false, b: false } } : { need: 'all', wanted: { a: true, b: true } };
-    case 'or':
-      return yes === false ? { need: 'all', wanted: { a: false, b: false } } : { need: 'any', wanted: { a: true, b: true } };
+    case 'or': {
+      // One rule for both: on once `threshold` of the inputs that count are on (all of them for AND).
+      const counted = gatePorts(wired);
+      const on = counted.filter(port => value(port) === true).length;
+      const threshold = mechanism.type === 'and' ? counted.length : Math.min(mechanism.atLeast ?? 1, counted.length);
+      const want = yes !== false;
+      // To turn on: that many more of those that are off; to turn off: all but `threshold - 1` of those that are on.
+      const blocked = want ? counted.length - on : on;
+      const change = want ? threshold - on : on - threshold + 1;
+      return { need: change >= blocked ? 'all' : change <= 1 ? 'any' : change, wanted: Object.fromEntries(counted.map(port => [port, want])) };
+    }
     case 'xor':
+      return { need: 'any', wanted: Object.fromEntries(gatePorts(wired).map(port => [port, 'change' as const])) };
     case 'sum':
       return { need: 'any', wanted: { a: 'change', b: 'change' } };
     case 'boolean-select':
@@ -82,9 +92,11 @@ function needs(mechanism: Mechanism, wanted: boolean | 'change', value: (port: s
     case 'sequence':
     case 'photo-reader':
       return { wanted: {} };
+    case 'compare':
+      // Two numbers compared with each other: either may move.
+      return wired('with') && comparesWith(mechanism.mode) ? { need: 'any', wanted: { in: 'change', with: 'change' } } : { wanted: { in: 'change' } };
     case 'to-number':
     case 'gear':
-    case 'compare':
       return { wanted: { in: 'change' } };
     default: {
       // Everything else passes its `in` through (doors, lamps, timers) or turns by it (optics).
@@ -139,8 +151,9 @@ export function explain(
       const from = linked?.get(port);
       return from === undefined ? undefined : value(from);
     };
-    const rule = blocking && need !== undefined ? needs(mechanism, need, read) : { wanted: {} as Record<string, Wanted> };
-    const inputs: ExplainInput[] = Object.keys(ports[mechanism.type].inputs ?? {}).map(port => {
+    const rule: ReturnType<typeof needs> = blocking && need !== undefined ? needs(mechanism, need, read, port => linked?.has(port) === true) : { wanted: {} };
+    // An optional input nothing is linked to is not part of the story (a gate's `c` and `d`).
+    const inputs: ExplainInput[] = Object.keys(ports[mechanism.type].inputs ?? {}).filter(port => linked?.has(port) || !isOptionalInput(mechanism.type, port)).map(port => {
       const from = linked?.get(port);
       const child = from === undefined ? undefined : visit(from, rule.wanted[port]);
       return child ? { port, node: child } : rule.wanted[port] !== undefined ? { port, missing: true } : { port };

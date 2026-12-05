@@ -1,0 +1,174 @@
+import { properties, type AnimationTarget } from './properties';
+import type { AnimationClip, Animations } from './schema';
+
+/**
+ * What an author should know about the animations of a room, said in their words, each remark
+ * with the gesture that settles it (docs/39 § 10.5). None of this is an error of the document: a
+ * room with remarks saves and plays. They are the silent cases: an animation nothing starts, a
+ * solid that turns at the picture while its obstacle stays put.
+ */
+export type AdviceKind = 'never-starts' | 'no-start-wire' | 'nothing-played' | 'solid-turn' | 'solid-hidden';
+
+export interface AnimationAdvice {
+  readonly kind: AdviceKind;
+  readonly clip: string;
+  /** The track to open, when the remark is about one. */
+  readonly track?: string;
+  /** The block of the wiring the remark is about (the controller left without a start). */
+  readonly entity?: string;
+  /** What happens, as the author would say it. */
+  readonly text: string;
+  /** The gesture that settles it. */
+  readonly fix: string;
+}
+
+type EntityLike = AnimationTarget & { readonly label: string; readonly mechanism?: { readonly type: string; readonly clip?: string } | undefined };
+interface RoomLike {
+  readonly entities: readonly EntityLike[];
+  readonly links: readonly { readonly from: string; readonly to: string; readonly input?: string | undefined }[];
+  readonly animations?: Animations | undefined;
+}
+
+const quoted = (labels: readonly string[]) => labels.map(label => `« ${label} »`).join(', ');
+/** Opacity under which a visual counts as hidden. */
+const UNSEEN = 0.05;
+
+/** Clips another clip starts: a « Lancer » event, or a sub-sequence that plays them. */
+function startedByClips(animations: Animations): Set<string> {
+  const started = new Set<string>();
+  for (const clip of animations.clips) {
+    for (const track of clip.tracks) {
+      if (!track.enabled) continue;
+      if (track.type === 'sub' && track.clip !== clip.id) started.add(track.clip);
+      if (track.type === 'events') for (const event of track.events) if (event.do === 'play' && event.clip !== clip.id) started.add(event.clip);
+    }
+  }
+  return started;
+}
+
+/** Whether a track of keys ever hides its targets: a « Visible » key off, an opacity key at nothing. */
+function hides(track: Extract<AnimationClip['tracks'][number], { type: 'keys' }>): boolean {
+  if (track.property === 'visible') return track.keys.some(key => key.v === false);
+  if (track.property === 'material.opacity') return track.keys.some(key => typeof key.v === 'number' && key.v <= UNSEEN);
+  return false;
+}
+
+/** The remarks on the animations of a room, clip by clip in document order. */
+export function animationAdvice(room: RoomLike): AnimationAdvice[] {
+  const animations = room.animations;
+  if (!animations) return [];
+  const entities = new Map(room.entities.map(entity => [entity.id, entity]));
+  const started = startedByClips(animations);
+  const advice: AnimationAdvice[] = [];
+  for (const clip of animations.clips) {
+    const name = `« ${clip.label} »`;
+    const live = clip.tracks.filter(track => track.enabled);
+    if (!live.length) {
+      advice.push({
+        kind: 'nothing-played', clip: clip.id,
+        text: clip.tracks.length ? `${name} n’a que des pistes désactivées : elle ne change rien.` : `${name} n’a aucune piste : elle ne change rien.`,
+        fix: clip.tracks.length ? 'Réactivez une piste (l’œil en tête de piste), ou supprimez l’animation.' : 'Ajoutez une piste (« + Piste », ou un comportement), ou supprimez l’animation.',
+      });
+    }
+    // One thing at a time: an animation that changes nothing yet is not told it never starts.
+    if (live.length && !clip.autoplay && !started.has(clip.id)) {
+      const controllers = room.entities.filter(entity => entity.mechanism?.type === 'animation' && entity.mechanism.clip === clip.id);
+      // « Démarrer » starts it; a wire on « Avancement » places it without any start.
+      const wired = controllers.some(controller => room.links.some(link => link.to === controller.id && (link.input === 'start' || link.input === 'progress')));
+      if (!controllers.length) {
+        advice.push({
+          kind: 'never-starts', clip: clip.id,
+          text: `Rien ne lance ${name} : elle ne jouera jamais.`,
+          fix: 'Cochez « Démarre avec le niveau », ou reliez-la à un bouton ou à un capteur.',
+        });
+      } else if (!wired) {
+        advice.push({
+          kind: 'no-start-wire', clip: clip.id, entity: controllers[0]!.id,
+          text: `${name} a un contrôleur (${quoted(controllers.map(entity => entity.label))}), mais aucun signal n’arrive sur « Démarrer » : elle ne jouera jamais.`,
+          fix: 'Reliez « Démarrer » à un bouton ou à un capteur, ou cochez « Démarre avec le niveau ».',
+        });
+      }
+    }
+    for (const track of live) {
+      if (track.type !== 'keys' && track.type !== 'behaviour') continue;
+      const solids = track.targets.flatMap(target => { const entity = entities.get(target); return entity?.solid ? [entity.label] : []; });
+      if (!solids.length) continue;
+      const one = solids.length === 1;
+      if (track.property === 'transform.rotation' || track.property === 'transform.scale') {
+        const what = track.property === 'transform.rotation' ? 'tourne' : 'change de taille';
+        advice.push({
+          kind: 'solid-turn', clip: clip.id, track: track.id,
+          text: `${quoted(solids)} ${one ? `est solide et ${what}` : `sont solides et ${what === 'tourne' ? 'tournent' : 'changent de taille'}`} à l’image seulement dans ${name} : ${one ? 'son obstacle reste' : 'leurs obstacles restent'} où la salle ${one ? 'le' : 'les'} pose, le robot ${one ? 'le' : 'les'} heurtera au même endroit.`,
+          fix: `Sans gêne si ${one ? 'l’objet' : 'chaque objet'} ${what === 'tourne' ? 'tourne sur lui-même' : 'reste hors du passage'}. Pour ouvrir un passage, animez ${one ? 'son' : 'leur'} « ${properties['motion.offset'].label} » (simulé : l’obstacle suit), ou posez une porte du catalogue.`,
+        });
+      } else if (track.type === 'keys' && hides(track)) {
+        advice.push({
+          kind: 'solid-hidden', clip: clip.id, track: track.id,
+          text: `${quoted(solids)} ${one ? 'est solide et disparaît' : 'sont solides et disparaissent'} à l’image dans ${name} : ${one ? 'l’obstacle reste, invisible' : 'les obstacles restent, invisibles'}.`,
+          fix: `Écartez ${one ? 'l’objet' : 'les objets'} en même temps par une piste « ${properties['motion.offset'].label} » (simulée), ou gardez ${one ? 'le' : 'les'} hors du passage du robot.`,
+        });
+      }
+    }
+  }
+  return advice;
+}
+
+/** What a clip waits for, as the engine describes it (runtime/animation/engine.ts, `describe()`). */
+export type Awaited =
+  | { readonly kind: 'signal'; readonly signal: string }
+  | { readonly kind: 'clip'; readonly clip: string | undefined }
+  | { readonly kind: 'robot'; readonly action: string }
+  | { readonly kind: 'delay' }
+  | { readonly kind: 'queue' };
+
+export interface ClipCondition {
+  readonly awaited?: Awaited | undefined;
+  readonly blocked: boolean;
+  readonly error: boolean;
+  readonly reverse: boolean;
+}
+export interface Naming {
+  entity(id: string): string;
+  clip(id: string): string;
+  /** The name of an action of the robot (`goto`, `interact`…). */
+  robot(action: string): string;
+}
+
+/** A line of the engine's log in the author's words (names instead of identifiers of actions). */
+export function noteText(what: string, names: Pick<Naming, 'robot'> & { event(kind: string): string }): string {
+  const robot = /^robot : ([a-z-]+)$/.exec(what);
+  if (robot) return `attend le robot : ${names.robot(robot[1]!)}`;
+  const refused = /^action du robot refusée \(([a-z-]+)\)$/.exec(what);
+  if (refused) return `le robot n’a pas pu : ${names.robot(refused[1]!)}`;
+  const event = /^événement : ([a-z-]+)$/.exec(what);
+  if (event) return `événement : ${names.event(event[1]!)}`;
+  return what;
+}
+
+/** Whether a line of the engine's log tells a failure of the clip (what its `error` flag remembers). */
+export const failureNote = (what: string) => what.startsWith('démarrage refusé') || what.startsWith('attente dépassée') || what.startsWith('action du robot refusée');
+
+/**
+ * What to say of a clip that waits, is blocked or went wrong while the level runs: the cause,
+ * and what gets it going again. `lastNote` is the last failure the engine logged for the clip
+ * (see `failureNote`): the reason of an error is there.
+ */
+export function conditionRemarks(state: ClipCondition, names: Naming, lastNote?: string): string[] {
+  const remarks: string[] = [];
+  const awaited = state.awaited;
+  if (awaited?.kind === 'signal') remarks.push(`attend « ${names.entity(awaited.signal)} » (actionnez-le, ou forcez ce signal)`);
+  else if (awaited?.kind === 'clip') remarks.push(awaited.clip === undefined ? 'attend la fin d’une animation' : `attend la fin de « ${names.clip(awaited.clip)} »`);
+  else if (awaited?.kind === 'robot') remarks.push(`attend que le robot ait fini : ${names.robot(awaited.action)}`);
+  else if (awaited?.kind === 'delay') remarks.push('attend son délai de départ');
+  else if (awaited?.kind === 'queue') remarks.push('en file : une autre animation de son groupe joue');
+  if (state.blocked) remarks.push('bloquée : un obstacle est sur le trajet d’un solide qu’elle déplace ; elle reprend dès que la voie est libre');
+  if (state.error) {
+    remarks.push(lastNote === 'démarrage refusé (groupe occupé)' ? 'départ refusé : une autre animation de son groupe exclusif jouait'
+      : lastNote === 'attente dépassée : arrêt' ? 'arrêtée : ce qu’elle attendait n’est pas venu avant le délai maximal'
+        : lastNote === 'attente dépassée : suite' ? 'a continué sans ce qu’elle attendait : le délai maximal est passé'
+          : lastNote?.startsWith('action du robot refusée') ? `${noteText(lastNote, { robot: names.robot, event: kind => kind })} (hors de portée, ou rien à saisir)`
+            : 'une attente ou une action du robot a échoué (voir le journal)');
+  }
+  if (state.reverse) remarks.push('joue à l’envers');
+  return remarks;
+}

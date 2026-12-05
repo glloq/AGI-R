@@ -221,9 +221,10 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 main.is-studio { max-width: none; padding: 12px 16px; }
 .studio-top { margin-bottom: 10px; }
 .studio-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
-.studio-actions [data-edit-mode][aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
-/* Header, left to right: brand, the file box (scene name with Annuler / Rétablir in edit mode,
-   Charger, Exporter, Nouvelle scène), then Plan, Éditer / Tester, Niveau, Éclairage, Aide, Réglages. */
+.studio-top [data-edit-mode][aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+/* Header, left to right (docs/41 § 4.1): brand, the file box (scene name with Annuler / Rétablir
+   in edit mode, Charger, Exporter, Nouvelle scène as icons, then Éditer / Tester), the ateliers
+   (words), then the tools of the open atelier, Aide and Réglages (icons). */
 .studio-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
 .studio-brand { margin: 0; font-weight: 800; letter-spacing: .04em; color: var(--accent); white-space: nowrap; }
 .studio-title { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 10rem; }
@@ -236,6 +237,18 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .studio-file-status:empty { display: none; }
 .studio-title h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studio-actions { margin-left: auto; align-items: center; }
+.studio-rule { align-self: stretch; width: 1px; margin: 2px 2px; background: #49616d; }
+/* Narrow windows keep the header on one line: the brand goes, the scene name shortens. */
+@media (max-width: 1100px) { .studio-brand { display: none; } .studio-top { gap: 8px 10px; } .studio-file .studio-title h1 { max-width: 20vw; } }
+/* Narrow screens: only the open atelier keeps its name; the others stay as icons (names remain for assistive tech and tooltips). */
+@media (max-width: 1100px) {
+  .studio-ateliers button[aria-pressed="false"] { padding: 6px 9px; gap: 0; }
+  .studio-ateliers button[aria-pressed="false"] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+.studio-ateliers { display: inline-flex; border: 1px solid #49616d; border-radius: 7px; overflow: hidden; }
+.studio-ateliers button { border: 0; border-radius: 0; background: transparent; padding: 6px 12px; }
+.studio-ateliers button + button { border-left: 1px solid #49616d; }
+.studio-ateliers button[aria-pressed="true"] { background: #d7a464; color: #132129; font-weight: 700; }
 /* Panel buttons on the edges of the view: left (catalogue and tree), right (inspector). */
 .studio-center { position: relative; }
 .studio-edge { position: absolute; z-index: 4; display: grid; place-items: center; padding: 0; background: #22343e; border: 1px solid #49616d; color: var(--muted); }
@@ -364,11 +377,14 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 /* Play mode: the game view first; the editing panels only appear in edit mode. */
 .studio-shell[data-mode="play"] .studio-body { grid-template-columns: 0 0 minmax(0, 1fr) 0 0; }
 .studio-shell[data-mode="play"] [data-panel="left"], .studio-shell[data-mode="play"] [data-panel="right"],
-.studio-shell[data-mode="play"] .studio-splitter, .studio-shell[data-mode="play"] [data-edit-only] { display: none; }
-.studio-shell[data-mode="edit"] [data-play-only] { display: none; }
+/* `!important`: an icon button sets its own display with the same weight. */
+.studio-shell[data-mode="play"] .studio-splitter, .studio-shell[data-mode="play"] [data-edit-only] { display: none !important; }
+.studio-shell[data-mode="edit"] [data-play-only] { display: none !important; }
 /* Mode « Animer » (docs/39): its tab of the left panel only shows while the mode is on (its own styles load with it). */
 .studio-shell:not([data-animate]) [data-animate-only] { display: none; }
-.studio-shell [data-animate-mode][aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+/* What belongs to « Construire » alone (the catalogue, the floor plan) leaves in the other ateliers. */
+.studio-shell[data-animate] [data-animate-hide], .studio-shell[data-automate] [data-animate-hide] { display: none !important; }
+.studio-shell [data-animate-mode][aria-pressed="true"], .studio-shell [data-automate-mode][aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
 .studio-top { align-items: center; }
 .studio-title h1 { margin: 0; font-size: 1.35rem; }
 .studio-scene { display: flex !important; align-items: center; gap: 6px; }

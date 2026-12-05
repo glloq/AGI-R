@@ -1,0 +1,232 @@
+/*
+ * Atelier « Automatiser » of the Studio (docs/41 § 5): the same panels as the editor, rearranged
+ * around the wiring graph. The tree keeps the left over the whole height; the 3D view and the
+ * inspector of the selection stand side by side; the graph takes the rest of the width below.
+ * index.ts measures what is above and sets the heights: --auto-all, --auto-view, --auto-dock.
+ */
+.studio-shell[data-automate] .studio-body { grid-template-rows: var(--auto-view, 300px) auto; row-gap: 6px; align-items: stretch; }
+.studio-shell[data-automate] .studio-body > [data-panel="left"] { grid-row: 1 / span 2; max-height: none; height: var(--auto-all, auto); box-sizing: border-box; }
+.studio-shell[data-automate] .studio-body > [data-splitter="left"] { grid-row: 1 / span 2; }
+.studio-shell[data-automate] .studio-body > [data-panel="right"] { max-height: none; height: var(--auto-view, 300px); box-sizing: border-box; }
+.studio-shell[data-automate] .studio-center .stage { height: var(--auto-view, 300px); }
+.studio-body > .auto-dock { grid-column: 3 / span 3; grid-row: 2; height: var(--auto-dock, 320px); margin-left: 6px; }
+/* A low view: the editor's tools lie in a row under its top bar instead of a column down its side. */
+.studio-shell[data-automate] .editor-tools { flex-direction: row; top: 40px; }
+.studio-shell[data-automate] .editor-tools .editor-keep { margin: 0 0 0 1px; height: 30px; }
+/* « Graphe en grand »: the view is a thumbnail, its tools would cover it. */
+.studio-shell[data-automate="edit"][data-auto-large] .editor-tools { display: none; }
+/* While the level plays, the graph keeps the whole width under the game. */
+.studio-shell[data-automate="test"] .studio-body > .auto-dock { grid-column: 1 / -1; margin-left: 0; }
+@media (max-width: 900px) {
+  .studio-shell[data-automate] .studio-body { grid-template-rows: none; }
+  .studio-shell[data-automate] .studio-body > [data-panel="left"], .studio-shell[data-automate] .studio-body > [data-panel="right"] { height: auto; max-height: 34vh; }
+  .studio-body > .auto-dock { margin-left: 0; }
+}
+.auto-dock { position: relative; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; background: #141f29; min-width: 0; overflow: hidden; font-size: .82rem; }
+.auto-dock[hidden], .auto-dock [hidden] { display: none !important; }
+.auto-grip { flex: none; height: 7px; cursor: ns-resize; touch-action: none; }
+.auto-grip:hover, .auto-grip:focus-visible { background: #2a3d49; outline: none; }
+.auto-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 0 8px 6px; border-bottom: 1px solid var(--line); }
+.auto-dock button, .auto-dock select { font-size: .8rem; }
+.auto-bar button { padding: 3px 8px; }
+.auto-bar select { padding: 2px 4px; height: 26px; max-width: 220px; min-width: 0; }
+.auto-bar select[data-auto-group] { max-width: 190px; }
+.auto-field { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; min-width: 0; }
+.auto-rule { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 2px 6px; border: 1px solid #33485a; border-radius: 6px; background: #101c25; min-width: 0; }
+/* One condition or one action of the sentence, with what it asks the author to type. */
+.auto-term { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.auto-terms { display: contents; }
+.auto-term + .auto-terms > .auto-term, .auto-terms > .auto-term + .auto-term { padding-left: 6px; border-left: 1px solid #33485a; }
+.auto-dock .auto-drop { padding: 0 6px; height: 22px; border: 0; background: none; color: var(--muted); font-size: 1rem; line-height: 1; }
+.auto-dock .auto-drop:hover, .auto-dock .auto-drop:focus-visible { color: #ffb4a8; }
+.auto-amount small { color: var(--muted); font-size: .74rem; white-space: nowrap; }
+.auto-amount small:not(:empty)::before { content: "("; }
+.auto-amount small:not(:empty)::after { content: ")"; }
+.auto-spring { flex: 1 1 0; }
+.auto-bar [data-auto-read] b { display: inline-block; min-width: 1.2em; margin-left: 5px; padding: 0 4px; border-radius: 9px; background: #d7a464; color: #132129; font-size: .72rem; line-height: 1.45; text-align: center; }
+.auto-bar [data-auto-read][aria-pressed="true"] b { background: #132129; color: #d7a464; }
+/* The palette: one button per family of blocks; in a narrow bar, a single « + Bloc » lists them all. */
+.auto-palette { display: inline-flex; align-items: center; gap: 4px; }
+.auto-palette [data-auto-family=""] { display: none; }
+.auto-palette [aria-expanded="true"] { border-color: #58c7b5; color: #bfeee5; }
+/*
+ * A gate is selected: its list « actif quand » takes the place of the families, which fold into
+ * « + Bloc ». The bar keeps its height, so the graph does not move under the pointer.
+ */
+.auto-bar[data-gate] .auto-palette [data-auto-family] { display: none; }
+.auto-bar[data-gate] .auto-palette [data-auto-family=""] { display: inline-flex; }
+.auto-menu { position: absolute; z-index: 3; display: flex; flex-direction: column; gap: 2px; width: min(340px, calc(100% - 8px)); padding: 6px; box-sizing: border-box; overflow-y: auto; border: 1px solid #3a5163; border-radius: 8px; background: #15232e; box-shadow: 0 8px 24px #0009; }
+.auto-menu p { margin: 0; padding: 2px 6px; color: var(--muted); font-size: .76rem; }
+.auto-menu .auto-menu-family { margin-top: 4px; color: #e8c58a; text-transform: uppercase; letter-spacing: .04em; font-size: .7rem; }
+.auto-menu button { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 4px 8px; border: 0; border-radius: 5px; background: none; text-align: left; white-space: normal; }
+.auto-menu button:hover, .auto-menu button:focus-visible { background: #22384a; outline: none; }
+.auto-menu button em { color: #7fd6c8; font-style: normal; font-size: .72rem; white-space: nowrap; }
+.auto-menu button[data-how="free"] em { color: var(--muted); }
+.auto-menu button span { grid-column: 1 / -1; color: var(--muted); font-size: .76rem; line-height: 1.25; }
+.auto-menu .auto-menu-foot { margin-top: 4px; padding-top: 6px; border-top: 1px solid #2a3d4c; }
+.auto-menu .auto-menu-foot button { display: flex; width: fit-content; margin-top: 4px; padding: 3px 9px; border: 1px solid #3a5163; background: #1b2c39; }
+.auto-menu-entry { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 4px 8px; }
+.auto-menu-entry > em { color: #7fd6c8; font-style: normal; font-size: .72rem; white-space: nowrap; }
+.auto-menu-entry > span { grid-column: 1 / -1; color: var(--muted); font-size: .76rem; line-height: 1.25; }
+.auto-menu-variants { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.auto-menu .auto-menu-variants button { display: inline-flex; padding: 3px 9px; border: 1px solid #3a5163; background: #1b2c39; }
+.auto-menu .auto-menu-variants button[data-how="insert"], .auto-menu .auto-menu-variants button[data-how="append"] { border-color: #3f8f84; }
+.auto-amount input { width: 3.6em; height: 26px; padding: 2px 4px; box-sizing: border-box; font-size: .8rem; }
+.auto-bar select[data-auto-combine] { max-width: 170px; border-color: #58c7b5; }
+/* While the level plays: the commands of the game, then those of the node picked in the graph. */
+/* Its commands flow in the bar one by one, so a narrow bar wraps between them and not around them. */
+.auto-test { display: contents; }
+.auto-node { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 6px; border: 1px solid #33485a; border-radius: 6px; background: #101c25; min-width: 0; }
+.auto-node strong { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auto-node-value { min-width: 4.5em; color: #e8c58a; white-space: nowrap; }
+.auto-node input { width: 5.5em; height: 26px; padding: 2px 4px; box-sizing: border-box; font-size: .8rem; }
+.auto-bar [aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; }
+.auto-body { position: relative; flex: 1 1 0; min-height: 0; display: flex; }
+.auto-graph { display: block; flex: 1 1 0; min-width: 0; height: 100%; outline: none; touch-action: none; cursor: default; }
+/* Search and zoom stand in the status line: the bar has no room left, and nothing may cover the graph. */
+.auto-tools { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.auto-tools input { width: 8.5em; height: 18px; padding: 0 5px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 4px; background: #1b2c39; color: inherit; font: inherit; }
+.auto-tools input:focus { border-color: #58c7b5; outline: none; }
+.auto-tools button { min-width: 18px; height: 18px; padding: 0 4px; border: 0; background: none; font: inherit; line-height: 1; }
+.auto-tools button:hover, .auto-tools button:focus-visible { background: #22384a; outline: none; }
+.auto-tools [data-auto-zoom="reset"] { min-width: 3.4em; color: var(--muted); }
+.auto-tools [data-auto-found] { margin: 0 3px; color: #e8c58a; white-space: nowrap; }
+.auto-tools [data-auto-found]:empty { display: none; }
+/* A narrow panel: the count keeps the budget of the room, the message keeps its place. */
+@container (max-width: 1000px) { .auto-count > span { display: none; } }
+@container (max-width: 820px) { .auto-tools input { width: 6.5em; } .auto-status { gap: 8px; } }
+/* A block dragged from the palette: its name follows the pointer. */
+.auto-ghost { position: fixed; top: 0; left: 0; z-index: 50; padding: 3px 9px; border: 1px dashed #f0c27a; border-radius: 5px; background: #1b2c39; color: #f0c27a; font-size: .8rem; pointer-events: none; white-space: nowrap; }
+.auto-menu button { cursor: grab; }
+.auto-graph:focus-visible { box-shadow: inset 0 0 0 2px #58c7b5; }
+.auto-empty { position: absolute; inset: 0; margin: auto; height: max-content; max-width: 34rem; padding: 0 20px; text-align: center; color: var(--muted); pointer-events: none; }
+/* The rules read back in sentences, over the graph; what explains a node, beside it. */
+.auto-rules { position: absolute; inset: 0; overflow-y: auto; padding: 6px 12px 10px; background: #141f29; }
+.auto-rules section { margin: 0 0 8px; }
+.auto-rules h4, .auto-why h4 { margin: 4px 0 2px; color: #e8c58a; font-size: .74rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.auto-rules ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.auto-rules li { display: flex; align-items: flex-start; gap: 2px; }
+.auto-rules li > button { padding: 3px 8px; border: 0; border-left: 3px solid transparent; border-radius: 0 5px 5px 0; background: none; text-align: left; white-space: normal; line-height: 1.35; font-size: .82rem; }
+.auto-rules li > button:not(.auto-rule-edit) { flex: 0 1 auto; min-width: 0; }
+.auto-rules li > button:hover, .auto-rules li > button:focus-visible { background: #1d3040; outline: none; }
+.auto-rules li > button b { color: #bcd0de; font-weight: 600; }
+.auto-rules li > button[data-active="true"] { border-left-color: #7fd6c8; background: #17303a; }
+.auto-rules .auto-warnings li > button { border-left-color: #d7a464; color: #f0d6ab; }
+/* A rule retouched where it is said (A8): the pencil opens the sentence into its own form. */
+.auto-rules li > .auto-rule-edit { flex: none; padding: 3px 6px; border-radius: 5px; color: var(--muted); line-height: 1; }
+.auto-rules li > .auto-rule-edit svg { width: 14px; height: 14px; }
+.auto-rules li > .auto-rule-edit:hover, .auto-rules li > .auto-rule-edit:focus-visible { color: #e8c58a; }
+.auto-rule-form { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; padding: 5px 8px; border-left: 3px solid #e8c58a; border-radius: 0 5px 5px 0; background: #1a2a37; font-size: .82rem; line-height: 1.35; }
+.auto-rule-form b { display: contents; color: #bcd0de; font-weight: 600; }
+.auto-rule-form input, .auto-rule-form select { height: 24px; padding: 1px 4px; box-sizing: border-box; font-size: .8rem; field-sizing: content; }
+.auto-rule-form input { min-width: 3.2em; text-align: right; }
+.auto-rule-form select { max-width: min(100%, 24rem); }
+.auto-rule-form [data-shared] { border-bottom: 2px dotted #e8c58a; }
+.auto-rule-tools { display: inline-flex; gap: 5px; margin-left: auto; }
+.auto-rule-tools button { height: 24px; padding: 0 8px; font-size: .78rem; }
+.auto-rule-tools .danger { color: #ffb4a8; }
+.auto-rule-form small { flex: 1 1 100%; color: var(--muted); font-size: .74rem; }
+.auto-rules-empty { margin: 18px auto; max-width: 34rem; text-align: center; color: var(--muted); }
+/* Beside the graph, never over it: the node asked about stays in sight and can be clicked. */
+.auto-why { flex: none; width: min(360px, 45%); overflow-y: auto; padding: 4px 10px 8px; box-sizing: border-box; border-left: 1px solid var(--line); background: #15232e; }
+.auto-why .auto-drop { float: right; }
+/* The steps of a stack of actions (docs/44, A13): beside the graph too, so the nodes it names stay in sight. */
+.auto-stack { flex: none; width: min(460px, 62%); display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding: 6px 10px 8px; box-sizing: border-box; border-left: 1px solid var(--line); background: #15232e; }
+.auto-stack[hidden] { display: none; }
+.auto-stack-head { display: flex; align-items: center; gap: 8px; }
+.auto-stack-head b { flex: none; color: #e8c58a; font-size: .74rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.auto-stack-head .auto-field { flex: 1 1 0; }
+.auto-stack-head input { flex: 1 1 0; min-width: 4em; height: 24px; padding: 1px 5px; box-sizing: border-box; font-size: .8rem; }
+.auto-stack-steps { margin: 0; padding: 0 0 0 1.7em; display: grid; gap: 3px; color: var(--muted); font-size: .8rem; }
+.auto-stack-steps li { padding-left: 2px; }
+.auto-stack-steps li > * { vertical-align: middle; }
+.auto-stack-steps select, .auto-stack-foot select { height: 24px; max-width: 100%; padding: 1px 4px; box-sizing: border-box; font-size: .8rem; }
+.auto-stack-steps [data-auto-stack-what] { width: min(100%, 17rem); }
+.auto-stack-steps [data-auto-stack-signal] { max-width: 9rem; margin-left: 4px; }
+.auto-stack-steps [data-auto-stack-value] { margin-left: 4px; }
+.auto-stack-steps .auto-amount { margin-left: 4px; }
+.auto-stack-tools { white-space: nowrap; margin-left: 2px; }
+.auto-stack-tools .auto-drop:disabled { opacity: .3; }
+.auto-stack-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.auto-stack-foot button { padding: 2px 9px; }
+.auto-stack small { color: var(--muted); font-size: .74rem; line-height: 1.35; }
+.auto-status { flex: none; display: flex; align-items: center; gap: 12px; height: 22px; margin: 0; padding: 0 10px; border-top: 1px solid var(--line); background: #111c24; }
+.auto-status [data-auto-message] { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e8c58a; }
+.auto-count { flex: none; color: var(--muted); }
+.auto-count[data-near] { color: #ffb4a8; }
+.auto-dock[data-collapsed="true"] .auto-body, .auto-dock[data-collapsed="true"] .auto-status { display: none; }
+.auto-dock[data-collapsed="true"] .auto-bar { border-bottom: 0; }
+/* A narrow dock: the rule keeps its two choices, the labels of the buttons go. */
+.auto-dock { container-type: inline-size; }
+/*
+ * The sentence has its own row under the tools, whatever the width: left to wrap by itself, the
+ * bar changed height with the length of a name or with what is selected, and the graph moved
+ * under the pointer.
+ */
+.auto-rule { order: 9; flex: 1 1 100%; }
+@container (max-width: 1320px) {
+  .auto-rule select { max-width: 320px; }
+  .auto-rule[data-long] select { max-width: 220px; }
+}
+/* The tools keep to one row: the button that cuts gives up its words first (its title says them). */
+@container (max-width: 1100px) {
+  .auto-bar [data-auto-cut] span { display: none; }
+}
+@container (max-width: 1000px) {
+  .auto-bar [data-auto-pause] span, .auto-bar [data-auto-step] span { display: none; }
+  .auto-bar select[data-auto-play], .auto-bar select[data-auto-group] { max-width: 150px; }
+  .auto-node strong { max-width: 130px; }
+  .auto-rule select { max-width: 200px; }
+}
+/* The families keep their marks (docs/44, B6): tighter first, then folded into « + Bloc » before the bar would wrap. */
+@container (max-width: 1050px) {
+  .auto-palette { gap: 2px; }
+  .auto-palette [data-auto-family] { padding-inline: 6px; }
+}
+@container (max-width: 960px) {
+  .auto-palette [data-auto-family] { display: none; }
+  .auto-palette [data-auto-family=""] { display: inline-flex; }
+}
+@container (max-width: 820px) {
+  .auto-rule[data-long] select { max-width: 150px; }
+  .auto-bar select { max-width: 150px; }
+  /* No room for one more list: while a gate is selected, « actif quand » stands where the puzzle filter was. */
+  .auto-bar[data-gate] > .auto-field { display: none; }
+  /* « ET ce qui la commande déjà » is the same three choices every time: it gives its width to the sentence. */
+  .auto-rule select[data-auto-gate] { max-width: 104px; }
+}
+/*
+ * While the level plays, the bar keeps its height whatever node is chosen: a click on a node must
+ * not move the graph under the pointer (the second click that releases a forced signal would miss).
+ * Wide dock: one row, the commands of the node give way. Narrower: they have a row of their own,
+ * kept even while nothing is chosen.
+ */
+.studio-shell[data-automate="test"] .auto-bar { flex-wrap: nowrap; }
+.studio-shell[data-automate="test"] .auto-bar button, .studio-shell[data-automate="test"] .auto-bar .auto-field { flex: none; white-space: nowrap; }
+.studio-shell[data-automate="test"] .auto-node { flex: 0 1 auto; flex-wrap: nowrap; overflow: hidden; margin-block: -3px; }
+.studio-shell[data-automate="test"] .auto-node > * { flex: none; }
+.studio-shell[data-automate="test"] .auto-node strong { flex: 0 1 auto; min-width: 2.5em; }
+@container (max-width: 1320px) {
+  .studio-shell[data-automate="test"] .auto-bar { flex-wrap: wrap; }
+  .studio-shell[data-automate="test"] .auto-node { order: 9; flex: 1 1 100%; box-sizing: border-box; min-height: 32px; margin-block: 0; }
+  .studio-shell[data-automate="test"] .auto-node[hidden] { display: inline-flex !important; border-color: transparent; background: none; }
+  .studio-shell[data-automate="test"] .auto-node[hidden]::before { content: 'Cliquez un nœud du graphe pour le commander.'; color: var(--muted); font-size: .8rem; }
+}
+/* The choices of the sentence take the width of what is chosen, where the browser can (the list still shows every option). */
+.auto-rule select { field-sizing: content; }
+.auto-rule select[data-auto-add] { max-width: 4.6em; color: var(--muted); }
+.auto-rule select[data-auto-join] { max-width: 4.6em; }
+.auto-rule select[data-auto-join][data-wide] { max-width: 11em; }
+
+/* The mark of a family of blocks, on its button as on the blocks it made (docs/44, B6). */
+.auto-mark { flex: 0 0 auto; margin-right: 5px; vertical-align: -1px; }
+/* Menu of a node, a wire or the background (docs/44, B16). */
+.auto-context { position: absolute; z-index: 4; display: flex; flex-direction: column; gap: 1px; min-width: 210px; max-width: min(320px, calc(100% - 8px)); padding: 5px; box-sizing: border-box; border: 1px solid #3a5163; border-radius: 8px; background: #15232e; box-shadow: 0 8px 22px rgba(0, 0, 0, .45); }
+.auto-context p { margin: 0; padding: 2px 8px 4px; color: #e8c58a; font-size: .74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auto-context button { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 4px 8px; border: 0; border-radius: 5px; background: none; text-align: left; font-size: .84rem; }
+.auto-context button:hover, .auto-context button:focus-visible { background: #22384a; outline: none; }
+.auto-context button[aria-disabled="true"] { color: var(--muted); opacity: .6; cursor: default; }
+.auto-context button[aria-disabled="true"]:hover, .auto-context button[aria-disabled="true"]:focus-visible { background: #1b2c39; }
+.auto-context kbd { color: var(--muted); font: inherit; font-size: .72rem; white-space: nowrap; }
+/* A name changed where it is read (docs/44, B11). */
+.auto-rename { position: absolute; z-index: 4; box-sizing: border-box; padding: 0 7px; border: 2px solid #f0c27a; border-radius: 5px; background: #0f1921; color: #fff; font: 600 12px system-ui, sans-serif; }

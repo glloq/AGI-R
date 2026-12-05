@@ -29,6 +29,8 @@ export const worldSnapshotSchema = z.strictObject({
   levers: z.record(id, z.int().check(z.gte(0))),
   timers: z.record(id, finite),
   elapsed: z.record(id, positive),
+  /** Inputs on at the last step of the blocks that act when one turns on (bits); absent when there is none. */
+  edges: z.optional(z.record(id, z.int().check(z.gte(0), z.lte(255)))),
   sequences: z.record(id, z.strictObject({ previous: z.array(z.enum(['a', 'b', 'c'])), progress: z.int().check(z.gte(0)) })),
   inventory: z.array(id).check(z.maxLength(16)),
   /** Proven steps of the room's objectives (indexes, in the order proven); absent without objectives. */

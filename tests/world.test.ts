@@ -176,7 +176,7 @@ it('valide chaque port individuellement et détecte un cycle par la seconde entr
     ...room, links: [...room.links, { from: 'enable', to: 'interlock', input: 'a' }],
   }).success).toBe(false);
   expect(roomSchema.safeParse({
-    ...room, links: [...room.links, { from: 'enable', to: 'interlock', input: 'c' }],
+    ...room, links: [...room.links, { from: 'enable', to: 'interlock', input: 'e' }],
   }).success).toBe(false);
   expect(() => new World({
     ...room, links: [{ from: 'enable', to: 'interlock', input: 'a' },

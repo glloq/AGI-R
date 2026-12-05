@@ -1,4 +1,4 @@
-# 41 — Démos cibles : couvrir toutes les capacités du Lab
+# 45 — Démos cibles : couvrir toutes les capacités du Lab
 
 **Statut : proposition, à valider par le concepteur.** Rédigé le 2026-12-04 sur la base `6941117` (schéma de salle v30). Rien n’est construit.
 

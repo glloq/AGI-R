@@ -61,9 +61,10 @@ export const catalogFamilies: readonly CatalogFamily[] = [
   },
   {
     id: 'logic', label: 'Logique', sections: [
-      { id: 'portes-logiques', label: 'Portes logiques', items: ['and', 'or', 'xor', 'not'] },
-      { id: 'memoire', label: 'Mémoire et temps', items: ['latch', 'signal-timer', 'sequence'] },
+      { id: 'portes-logiques', label: 'Portes logiques', items: ['and', 'or', 'xor', 'not', 'boolean-select'] },
+      { id: 'memoire', label: 'Mémoire et temps', items: ['latch', 'signal-timer', 'tick-delay', 'sequence', 'count'] },
       { id: 'nombres', label: 'Nombres', items: ['compare', 'sum', 'number-select', 'to-number'] },
+      { id: 'jeu', label: 'État du jeu', items: ['game-state'] },
       { id: 'voyants', label: 'Voyants', items: ['lamp'] },
     ],
   },

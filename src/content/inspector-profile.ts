@@ -21,12 +21,12 @@ export function materialRefusal(entity: Entity): string | undefined {
 /** Readable name of each mechanism type: the type line under the name in the inspector. */
 export const mechanismNames: Record<Mechanism['type'], string> = {
   switch: 'Interrupteur', exit: 'Sortie', door: 'Porte', slider: 'Coulisse', terminal: 'Terminal',
-  'boolean-select': 'Sélecteur de signal', 'number-select': 'Sélecteur de nombre', 'to-number': 'Oui/non en nombre', lamp: 'Voyant', articulated: 'Modèle articulé',
+  'boolean-select': 'Sélecteur de signal', 'number-select': 'Sélecteur de nombre', 'to-number': 'Valeur', lamp: 'Voyant', articulated: 'Modèle articulé',
   'photo-clue': 'Indice photo', 'photo-reader': 'Lecteur photo', item: 'Objet à collecter', 'ai-console': 'Console AGI-R',
   socket: 'Socle', not: 'Porte logique NON', and: 'Porte logique ET', or: 'Porte logique OU', xor: 'Porte logique OU exclusif',
-  sum: 'Somme', compare: 'Comparateur', plate: 'Plaque de présence', zone: 'Zone de présence',
+  sum: 'Calcul', compare: 'Comparateur', plate: 'Plaque de présence', zone: 'Zone de présence',
   'push-block': 'Bloc à pousser', 'weight-plate': 'Plaque de poids', 'facing-sensor': 'Balise à viser', 'security-camera': 'Caméra de surveillance', printer: 'Imprimante', speaker: 'Haut-parleur',
-  'signal-timer': 'Minuterie', latch: 'Bascule', 'tick-delay': 'Délai', sequence: 'Séquence', counter: 'Compteur',
+  'signal-timer': 'Minuterie', latch: 'Bascule', 'tick-delay': 'Délai', sequence: 'Séquence', counter: 'Compteur', count: 'Compteur de signaux', 'game-state': 'État du jeu',
   'timed-button': 'Bouton temporisé', selector: 'Sélecteur rotatif', 'step-button': 'Bouton à crans', keypad: 'Clavier à chiffres', projector: 'Projecteur de rayon', 'photo-projector': 'Projecteur à disquette', receiver: 'Détecteur de rayon',
   'optical-filter': 'Filtre optique', splitter: 'Séparateur de faisceau', prism: 'Prisme', aperture: 'Diaphragme',
   'photo-matrix': 'Matrice photosensible', crank: 'Manivelle', lever: 'Levier',

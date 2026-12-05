@@ -1,6 +1,7 @@
 import type { ItemSelection } from '../../content/animation/edit';
 import type { AnimationValue, PropertyId } from '../../content/animation/properties';
 import type { AnimationClip, Animations, AnimationTrack } from '../../content/animation/schema';
+import type { ClipUsage } from '../../content/animation/usage';
 import type { Entity, Room } from '../../content/room';
 import type { EditLight } from '../../rendering/view';
 import type { AnimationEngine } from '../../runtime/animation/engine';
@@ -52,6 +53,8 @@ export interface Workbench {
 
   openClip(id: string | undefined): void;
   setTrack(id: string | undefined): void;
+  /** Makes a new animation ready for a usage and opens it on the pane where it is filled. */
+  createClip(usage: ClipUsage): void;
   select(selection: Map<string, Set<number>>, track?: string): void;
   seek(time: number): void;
   /** Applies a change to the open clip (one undo step). */
@@ -78,6 +81,8 @@ export interface Workbench {
   /** Looks through a virtual camera of the room (undefined: back to the editor's camera). */
   lookThrough(camera: string | undefined): void;
   looking(): string | undefined;
+  /** Leaves for the atelier « Automatiser », with this entity selected in its graph. */
+  automate(select?: string): void;
   /** Signals forced by the test tools (`entity` or `entity:port`). */
   forced(): ReadonlyMap<string, boolean | number>;
   force(key: string, value: boolean | number | undefined): void;
