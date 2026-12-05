@@ -6,7 +6,9 @@ const KIND_LABELS: Record<Note['kind'], string> = { question: 'Question', hint: 
  * The robot's notebook (N): notes grouped by room, newest room first. A modal dialog: the game
  * waits while it is open, and Escape or N closes it and gives the keyboard back to the view.
  */
-export function mountNotebookDialog(host: HTMLElement, canvas: HTMLCanvasElement, notebook: Notebook, roomTitle: (id: string) => string) {
+export function mountNotebookDialog(host: HTMLElement, canvas: HTMLCanvasElement, notebook: Notebook, roomTitle: (id: string) => string,
+  /** Opened or closed, whichever way (capability HUD). */
+  onToggle?: (open: boolean) => void) {
   const dialog = document.createElement('dialog');
   dialog.className = 'notebook';
   dialog.setAttribute('aria-label', 'Carnet du robot');
@@ -46,7 +48,7 @@ export function mountNotebookDialog(host: HTMLElement, canvas: HTMLCanvasElement
   dialog.addEventListener('keydown', event => {
     if (event.key.toLowerCase() === 'n') dialog.close();
   });
-  dialog.addEventListener('close', () => { if (canvas.isConnected) canvas.focus(); });
+  dialog.addEventListener('close', () => { onToggle?.(false); if (canvas.isConnected) canvas.focus(); });
   host.append(dialog);
   return {
     get open() { return dialog.open; },
@@ -55,6 +57,7 @@ export function mountNotebookDialog(host: HTMLElement, canvas: HTMLCanvasElement
       else {
         render();
         dialog.showModal();
+        onToggle?.(true);
       }
     },
     dispose() {

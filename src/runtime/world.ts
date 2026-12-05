@@ -36,7 +36,8 @@ import { Elevators } from './elevators';
 import { illuminates, illumination, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { crankIndex, describe, detentIndex, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
 import { normalizeAnswer } from '../content/answers';
-import { capabilityAvailable, capabilityStatus, type CapabilityId, type CapabilityStatus, type CapabilitySources } from '../content/level-settings';
+import type { CapabilityId, CapabilityOp, CapabilityStatus, CapabilitySources } from '../content/level-settings';
+import { RobotCapabilities } from './capabilities';
 
 /**
  * Campaign context of a room: capabilities of the manifest and the set of capabilities installed
@@ -200,10 +201,15 @@ export class World {
   moving = false;
   /** Vertical speed in m/s (negative while falling). */
   private fall = 0;
-  /** Capabilities of the campaign manifest (undefined outside a campaign). */
-  private readonly campaignCapabilities?: CapabilitySources;
   /** Capabilities installed by floppy (shared by the rooms of one visit). */
   private readonly acquired: Set<CapabilityId>;
+  /**
+   * The robot's capability states (ADR 0086): sources, start states, installs, faults and what is
+   * in use. The HUD subscribes to its events; the guards below ask it.
+   */
+  readonly capabilities: RobotCapabilities;
+  /** World revision at which the in-use capabilities were last compared (lamp, projector, pince). */
+  private activitySeen = -1;
   private changes = 0;
   private interactCache?: { revision: number; x: number; y: number; z: number; list: readonly Entity[] };
 
@@ -234,8 +240,10 @@ export class World {
       if (!ports.has(link.input)) ports.set(link.input, link.from);
       this.inputs.set(link.to, ports);
     }
-    this.campaignCapabilities = options.campaign;
     this.acquired = options.acquired ?? new Set();
+    this.capabilities = new RobotCapabilities({
+      sources: this.room.settings?.capabilities, start: this.room.settings?.capabilityStates, campaign: options.campaign, acquired: this.acquired,
+    });
     this.player = [...this.room.spawn];
     this.body = new RobotBody(this.room.battery);
     this.graph = new SignalGraph(this.room, links);
@@ -405,6 +413,7 @@ export class World {
       objectivesDone: () => this.objectiveCheck?.complete === true,
       command: (updates: readonly (readonly [string, Signal])[]) => this.commitOutputs(updates),
       sound: (cue: (typeof animationCues)[number]) => { this.reactionCues.push(cue); },
+      capability: (op: CapabilityOp, id: CapabilityId) => this.changeCapability(op, id),
       say: (text: string, seconds: number, style?: 'title' | 'note') => {
         this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds, ...(style ? { style } : {}) });
         this.changes++;
@@ -555,6 +564,7 @@ export class World {
       consoles: this.consoles.state,
       ...(this.slides.entities.length ? { photoProjectors: this.slides.state } : {}),
       ...(this.acquired.size ? { capabilities: [...this.acquired].sort() } : {}),
+      ...(this.capabilities.snapshot ? { capabilityStates: this.capabilities.snapshot } : {}),
       ...(this.objectiveCheck ? { objectives: [...this.objectiveCheck.proven] } : {}),
       projector: this.projector.state,
       ...(this.animation && !this.animation.idle ? { animations: this.animation.snapshot() } : {}),
@@ -678,12 +688,42 @@ export class World {
     // (the set is shared with the other rooms of the visit), and a lamp saved on where it is not
     // available is off.
     for (const id of state.capabilities ?? []) this.acquired.add(id);
+    this.capabilities.restore(state.capabilityStates);
+    this.enforceCapabilities();
+    this.syncActivity();
+    return true;
+  }
+
+  /**
+   * What a capability that cannot be used any more leaves behind: its lamp off, its projector off
+   * (docs/30 § 5). An object held stays held: putting it down never needs the gripper.
+   */
+  private enforceCapabilities() {
     if (this.body.lamp && !this.can('lamp')) {
       this.body.lamp = false;
       this.refreshSignals();
+      this.changes++;
     }
-    if (this.projector.on && !this.can('projector')) this.projector.change({ on: false });
-    return true;
+    if (this.projector.on && !this.can('projector')) {
+      this.projector.change({ on: false });
+      this.changes++;
+    }
+  }
+
+  /** Capabilities in use as the world sees them, compared only when something changed. */
+  private syncActivity() {
+    if (this.activitySeen === this.changes) return;
+    this.activitySeen = this.changes;
+    this.capabilities.setActive('lamp', this.body.lamp);
+    this.capabilities.setActive('projector', this.projector.on);
+    this.capabilities.setActive('gripper', this.gripper.held !== undefined);
+  }
+
+  /** A capability changed by a reaction (ADR 0086); its consequences follow at once. */
+  private changeCapability(op: CapabilityOp, id: CapabilityId) {
+    if (!this.capabilities.apply(op, id)) return;
+    this.changes++;
+    this.enforceCapabilities();
   }
 
   /** Applies one validated player action; the result tells the UI what happened. */
@@ -1106,16 +1146,15 @@ export class World {
    * needs one is refused here, whatever its entry point.
    */
   can(id: CapabilityId): boolean {
-    return capabilityAvailable(id, this.capabilityContext());
+    return this.capabilities.can(id);
   }
 
-  /** `ready`, `locked` (its floppy is not installed yet) or `off` (forbidden in this room). */
+  /**
+   * `ready`, `locked` (its floppy is not installed yet), `off` (forbidden in this room),
+   * `suspended` (switched off by a reaction) or `faulty` (ADR 0086).
+   */
   capability(id: CapabilityId): CapabilityStatus {
-    return capabilityStatus(id, this.capabilityContext());
-  }
-
-  private capabilityContext() {
-    return { room: this.room.settings?.capabilities, campaign: this.campaignCapabilities, acquired: this.acquired };
+    return this.capabilities.status(id);
   }
 
   /** Capabilities installed by floppy so far (this visit). */
@@ -1784,6 +1823,8 @@ export class World {
       }
     }
     this.events.flush();
+    this.syncActivity();
+    this.capabilities.flush();
   }
 
   /**
@@ -2153,10 +2194,8 @@ export class World {
     if (!disk || !this.consoles.output(consoleId)) return;
     const mechanism = this.entities.get(disk)?.mechanism;
     const grants = mechanism?.type === 'item' && mechanism.disk?.kind === 'capability' ? mechanism.disk.grants : undefined;
-    if (grants && !this.acquired.has(grants)) {
-      this.acquired.add(grants);
-      this.changes++;
-    }
+    // Installing again repairs a faulty module (ADR 0086).
+    if (grants && this.capabilities.apply('grant', grants)) this.changes++;
   }
 
   /** World time in seconds (console animations read it; the view never writes it). */

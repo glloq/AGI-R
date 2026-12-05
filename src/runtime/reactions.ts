@@ -3,6 +3,7 @@ import {
   compareValue, memoryStart, REACTION_LIMITS, type ClipCommand, type Condition, type Memory, type Reaction, type Step, type Term, type Trigger,
 } from '../content/reactions';
 import type { animationCues } from '../content/animation/schema';
+import type { CapabilityId, CapabilityOp } from '../content/level-settings';
 import { stepWaitsForClip, type ReactionClips } from '../content/reaction-clips';
 
 /**
@@ -32,6 +33,8 @@ export interface ReactionHost {
   command(updates: readonly (readonly [string, Signal])[]): boolean;
   sound(cue: Cue): void;
   say(text: string, seconds: number, style?: 'title' | 'note'): void;
+  /** Reveals, hides, breaks, repairs, switches off or on, or installs a robot capability (ADR 0086). */
+  capability(op: CapabilityOp, id: CapabilityId): void;
 }
 
 /** What the runner needs of the clips made from the reactions (content/reaction-clips.ts). */
@@ -565,6 +568,7 @@ export class Reactions {
       case 'camera-back': for (const clip of this.made.shots) this.host.clip('stop', clip); break;
       case 'sound': this.host.sound(step.cue); break;
       case 'say': this.host.say(step.text, step.seconds, step.style); break;
+      case 'capability': this.host.capability(step.op, step.capability); break;
       case 'set-memory': {
         const memory = this.memories.get(step.memory);
         const value = memory?.kind === 'steps' && typeof step.value === 'string' ? memory.values.indexOf(step.value) + 1 : step.value;

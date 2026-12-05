@@ -3,7 +3,7 @@ import { kitAssetFits, kitAssetIds, logicMechanisms, retiredKitAssets } from './
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, isSurfaceMaterial, markingSymbols } from './surface-materials';
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
-import { capabilityIds, capabilitySourcesSchema, IDLE_DELAY } from './level-settings';
+import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { engineSettingsSchema } from './engine-settings';
 import { lightLanguageSchema } from './light-language';
 import { toNumberSignals } from './signal-migration';
@@ -557,7 +557,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 38;
+export const ROOM_SCHEMA_VERSION = 39;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -834,8 +834,17 @@ function toV38(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 38 };
 }
 
+/**
+ * v38 → v39 (ADR 0086): capabilities may start unknown or faulty (`settings.capabilityStates`)
+ * and reactions may change them (`do: 'capability'`). Only optional fields: an older room is
+ * unchanged but for its version, every capability known and working.
+ */
+function toV39(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 39 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -886,6 +895,7 @@ function upgrade(document: Record<string, unknown>) {
  * v35 → v36 adds interior walls and pillar shapes to floor plans (ADR 0083).
  * v36 → v37 adds the look of the doors of floor plans (ADR 0084).
  * v37 → v38 adds ceiling lamps placed one by one to floor plans (ADR 0085).
+ * v38 → v39 adds the start states of capabilities and the reaction action on them (ADR 0086).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
@@ -1052,6 +1062,11 @@ export const roomDocumentSchema = z.strictObject({
    */
   settings: z.optional(z.strictObject({
     capabilities: z.optional(capabilitySourcesSchema),
+    /**
+     * How capabilities start besides their source (v39, ADR 0086): unknown to the player (hidden
+     * from the capability HUD) or faulty. Absent: known and working, as before v39.
+     */
+    capabilityStates: z.optional(capabilityStartSchema),
     /**
      * Ghost Protocol (v13): the only switch of the decoy codes of this level's terminals; `message`
      * is their default reaction (a terminal's own message comes first). Absent: off.

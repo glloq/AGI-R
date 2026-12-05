@@ -1,5 +1,64 @@
 # État du prototype AGI-R
 
+## HUD des capacités du robot et états dynamiques des capacités (ADR 0086) (2026-12-05)
+
+Base : commit `0814265`, branche `claude/wizardly-fermi-s8krn5`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v39 (additif, migration identité). Pas qualifié sur matériel. Pas de benchmark dédié : aucune boucle de rendu ne change. La barre s'écrit sur changement d'état, et un test navigateur observe 0 mutation DOM au repos.**
+
+- **Audit avant implémentation** : on réutilise les sources de capacités (start, disk, off ; docs/30 § 3 bis), les gardes `World.can`, les modules installés par disquette (visite), l'`EventBus` du cœur et les réactions (docs/45). Il n'existait ni HUD des capacités, ni état « en panne », « coupée » ou « inconnue ».
+- **Un seul propriétaire des états** : `runtime/capabilities.ts` (`world.capabilities`). `World.can` et `World.capability` lui délèguent : toutes les gardes existantes suivent.
+- **Statuts** : `off` > `suspended` (coupée) > `locked` > `faulty` > `ready`. Une panne ou une coupure est refusée comme `off`, éteint la lampe et le projecteur, et ne lâche jamais un objet tenu.
+- **États du HUD** :
+  - disponible (vert), active (orange), désactivée (gris), défaillante (rouge), verrouillée (cadenas) ;
+  - une capacité inconnue est cachée ;
+  - « active » est de la présentation seulement : jamais sauvegardé, jamais lu par une garde.
+- **Barre** en bas à gauche :
+  - `apps/capability-hud.ts`, avec un sprite SVG unique (`apps/capability-sprite.ts`, 11 symboles ; les glyphes laser et transformation attendent leur moteur, ils ne sont pas des capacités) ;
+  - glyphes de 30 px, style phosphore, sans animation ;
+  - infobulle au survol : nom, état, motif, touche ;
+  - mise à jour par les événements de `RobotCapabilities.events`, vidés en fin de pas de simulation ou après une entrée.
+- **Ajouter une capacité** :
+  1. un id dans `capabilityIds`, avec ses gardes moteur ;
+  2. une entrée dans `content/capability-catalog.ts` (glyphe, touches, place), que le type rend obligatoire.
+- **Données (v39)** :
+  - `settings.capabilityStates.<id> = { hidden?, faulty? }` ;
+  - action de réaction `{ do: 'capability', capability, op }`, avec les opérations reveal, hide, fault, repair, disable, enable et grant ;
+  - champ d'instantané facultatif `capabilityStates`.
+- **Changements en jeu** : événements, terminaux, mécanismes et messages passent par cette action. La disquette de capacité installe, fait connaître et répare.
+- **Lab** :
+  - « Réglages niveau » › Robot : icône de départ (même sprite), cases « Inconnue » et « En panne » ;
+  - « Automatiser » : action « Capacité du robot » (sujet : la capacité ; verbe : l'opération) ;
+  - Vérification : panne sans réparation, coupure sans rétablissement ; une capacité « par disquette » installée par une réaction n'est plus signalée.
+- **Scène** `?scene=capacites` (`content/capabilities-lab.ts`, avec ses objectifs Lab) :
+  - lampe en panne, saut interdit, appareil photo à installer, zoom inconnu ;
+  - l'interrupteur répare la lampe ; le terminal (« zoom ») fait connaître le zoom et installe l'appareil photo ; la plaque coupe la pince.
+- **Tests (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint`, `npm run audit:imports` (0 cycle, 0 frontière franchie) : sans erreur ;
+  - `npm test` : **166 fichiers, 2 628 tests passés, 2 ignorés**. Nouveau : `tests/capability-hud.test.ts` (19 tests) :
+    - schéma et migration v38 → v39 ;
+    - priorités ;
+    - gestionnaire : événements seulement sur changement, instantané ;
+    - monde : panne, révélation, coupure, `off` prioritaire, disquette du Hangar ;
+    - restauration et rejeu déterministe ;
+    - Vérification ;
+    - scène Lab ;
+  - `npm run build` : réussi (dans le serveur des tests navigateur) ;
+  - navigateur : `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **204 passés** (13,8 min). Nouveau : `tests/e2e/capability-hud.spec.ts` (2 tests) :
+    - jeu : états, cadenas, sprite unique, taille et place, infobulle, refus « en panne », terminal qui installe, appareil photo actif en vue robot, 0 mutation au repos ;
+    - Lab : icônes et cases de « Réglages niveau », export JSON, phrase et verbes dans « Automatiser », essai du niveau avec les états modifiés.
+
+    `tests/e2e/reactions.spec.ts` compte une entrée de plus dans « + action » (27).
+- **Limites** :
+  - connue, en panne et coupée sont propres à la salle ; seule l'installation est partagée par la visite ;
+  - aucune condition de réaction ne lit l'état d'une capacité ;
+  - le pointillé d'une icône en panne n'est pas garanti à travers `<use>` (la couleur et le cadre suffisent) ;
+  - laser et transformation sans moteur.
+- **Prochaines tâches** :
+  - qualification sur matériel (lisibilité de la barre en profil économique) ;
+  - éventuellement des conditions « capacité … est … » dans les réactions ;
+  - partage de « connue » par la visite si une campagne le demande.
+
 ## Fusion du plan d'étage (lots PL-2f, PL-2g, PL-2h) dans `main` (2026-12-05)
 
 Branche `claude/adoring-thompson-6m6y87`, commit de fusion `ae74508` (avec `main` à `39090a8`, suite des mouvements). Seul conflit : ce fichier (les deux entrées gardées).

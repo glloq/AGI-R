@@ -2,6 +2,7 @@ import * as z from 'zod/mini';
 import { animationCues, robotCommandSchema, type RobotCommand } from './animation/schema';
 import { easings } from './animation/easing';
 import { propertyIds, type PropertyId } from './animation/properties';
+import { capabilityIds, capabilityOps } from './level-settings';
 
 /**
  * Reactions of a room (schema v33, docs/45, ADR 0078): what the author writes in the atelier
@@ -195,6 +196,11 @@ const simpleSteps = [
   step({ do: z.literal('camera-back') }),
   /** One action of R-01, through its real capabilities. */
   step({ do: z.literal('robot'), action: robotCommandSchema }),
+  /**
+   * A capability of R-01 changes (v39, ADR 0086): made known or hidden in the HUD, broken or
+   * repaired, switched off or back on, installed as its floppy would. Never past the level's `off`.
+   */
+  step({ do: z.literal('capability'), capability: z.enum(capabilityIds), op: z.enum(capabilityOps) }),
 ] as const;
 
 /** Lists inside lists, three levels at most (the schema is written out level by level). */

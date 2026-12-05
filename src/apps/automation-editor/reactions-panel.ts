@@ -22,6 +22,8 @@ import type { AnimationEngine, CameraPose } from '../../runtime/animation/engine
 import { ReactionPosing } from './reaction-posing';
 import { motionCard, motionUsers, refineInAnimer, saveAsMotion, simplifyPlay } from './saved-motions';
 import { timelineView } from './reaction-timeline-view';
+import { capabilityCatalog } from '../../content/capability-catalog';
+import { capabilityOpLabels, capabilityOps } from '../../content/level-settings';
 
 /**
  * The reactions of the room in the atelier « Automatiser » (docs/45 § 9, § 11): on the left what
@@ -128,6 +130,7 @@ const pickGroups: readonly { readonly label: string; readonly picks: readonly Pi
   { label: 'Joueur', picks: [
     { id: 'say', label: 'Afficher un message', hint: 'un sous-titre', icon: 'message', family: 'say' },
     { id: 'sound', label: 'Jouer un son', hint: 'clic, réussite…', icon: 'sound', family: 'sound' },
+    { id: 'capability', label: 'Capacité du robot', hint: 'faire connaître, panne, installer…', icon: 'robot', family: 'robot' },
   ] },
   { label: 'Mémoires et messages', picks: [
     { id: 'memory', label: 'Changer une mémoire', hint: 'oui / non, compter, étape', icon: 'memory', family: 'memory' },
@@ -618,6 +621,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if ('entity' in step) return `e:${step.entity}`;
     if ('memory' in step) return `m:${step.memory}`;
     if ('clip' in step) return `c:${step.clip}`;
+    if (step.do === 'capability') return `k:${step.capability}`;
     return step.do;
   }
   function stepVerbs(subject: string): [string, string, () => Step][] {
@@ -629,6 +633,10 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (kind === 'c') {
       const verbs = [['play', 'Jouer'], ['wait-clip', 'Attendre la fin de'], ['stop', 'Arrêter'], ['pause', 'Mettre en pause'], ['resume', 'Reprendre'], ['rewind', 'Remettre au début']] as const;
       return verbs.map(([verb, text]) => [verb, text, () => ({ do: verb, clip: id }) as Step]);
+    }
+    if (kind === 'k') {
+      const capability = capabilityCatalog.find(item => item.id === id)?.id;
+      return capability ? capabilityOps.map(op => [op, capabilityOpLabels[op], () => ({ do: 'capability', capability, op })]) : [];
     }
     if (kind === 'm') {
       const memory = memories().find(item => item.id === id);
@@ -643,6 +651,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if ('entity' in step) return actionKey(step);
     if (step.do === 'set-memory') return typeof step.value === 'boolean' ? (step.value ? 'on' : 'off') : 'set-memory';
     if (step.do === 'add-memory') return step.value < 0 ? 'remove' : 'add';
+    if (step.do === 'capability') return step.op;
     return step.do;
   }
   /** What a new subject of an action starts as (a value of the first list, or an entry of « + action »). */
@@ -661,6 +670,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       case 'wait-until': { const term = defaultTerm(); return term ? { do: 'wait-until', until: { mode: 'all', terms: [term] } } : undefined; }
       case 'sound': return { do: 'sound', cue: 'click' };
       case 'say': return { do: 'say', text: 'Message au joueur', seconds: 4 };
+      case 'capability': return subjectStep(`k:${capabilityCatalog[0]!.id}`);
       case 'send': return { do: 'send', message: knownMessages()[0] ?? 'signal' };
       case 'repeat': return { do: 'repeat', times: 2, steps: [{ do: 'wait', seconds: 1 }] };
       case 'if': { const term = defaultTerm(); return term ? { do: 'if', if: { mode: 'all', terms: [term] }, then: [{ do: 'wait', seconds: 1 }] } : undefined; }
@@ -778,6 +788,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'Animations', options: clipOptions() },
       ...motionSubjectGroups,
       { group: 'Sons et textes', options: [['sound', 'Jouer un son'], ['say', 'Afficher un message au joueur']] },
+      { group: 'Capacités du robot', options: capabilityCatalog.map(item => [`k:${item.id}`, item.label] as const) },
       { group: 'Messages', options: [['send', 'Envoyer un message']] },
       { group: 'Déroulement', options: [...control, ['stop-reaction', 'Arrêter une réaction']] },
     ], subject, value => {
