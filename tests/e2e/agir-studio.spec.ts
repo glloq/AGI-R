@@ -297,14 +297,29 @@ test('caméra d’édition : cube de vue, curseurs du zoom et de la hauteur, dé
   await page.mouse.move(cube.x + cube.width / 2 + 60, cube.y + cube.height / 2, { steps: 6 });
   await page.mouse.up();
   await expect.poll(yaw).toBeLessThan(yawBefore - 0.3);
-  // The zoom slider brings the camera closer upwards: at its top, the closest view.
-  const zoom = bar.getByLabel('Zoom');
-  const closest = Number(await zoom.getAttribute('max'));
-  await zoom.fill(String(closest));
-  await expect.poll(async () => Number(await canvas.getAttribute('data-orbit-distance'))).toBeLessThan(0.5);
-  await zoom.fill(String(closest - 2.6));
-  await expect.poll(async () => Number(await canvas.getAttribute('data-orbit-distance'))).toBeCloseTo(3, 1);
-  await expect(bar.getByLabel('Hauteur de la caméra')).toBeVisible();
+  // The zoom slider brings the camera closer upwards: at its top, the closest view. Its range
+  // follows the room: at its bottom, the camera sees the whole room, well short of the 60 m limit.
+  const zoom = bar.getByLabel('Zoom', { exact: true });
+  const distance = async () => Number(await canvas.getAttribute('data-orbit-distance'));
+  await zoom.fill('1');
+  await expect.poll(distance).toBeLessThan(0.5);
+  await zoom.fill('0');
+  await expect.poll(distance).toBeGreaterThan(5);
+  await expect.poll(distance).toBeLessThan(30);
+  // The + / − buttons zoom without the slider, and move the slider with the view.
+  const far = await distance();
+  await bar.getByRole('button', { name: 'Rapprocher' }).click();
+  await expect.poll(distance).toBeCloseTo(far / 1.25, 1);
+  await expect.poll(async () => Number(await zoom.inputValue())).toBeGreaterThan(0);
+  await bar.getByRole('button', { name: 'Éloigner' }).click();
+  await expect.poll(distance).toBeCloseTo(far, 1);
+  const cameraHeight = bar.getByLabel('Hauteur de la caméra');
+  await expect(cameraHeight).toBeVisible();
+  const lifted = Number(await cameraHeight.inputValue());
+  await bar.getByRole('button', { name: 'Monter la caméra' }).click();
+  await expect.poll(async () => Number(await cameraHeight.inputValue())).toBeGreaterThan(lifted);
+  await bar.getByRole('button', { name: 'Descendre la caméra' }).click();
+  await expect.poll(async () => Number(await cameraHeight.inputValue())).toBeCloseTo(lifted, 1);
   // Right drag and arrow keys slide the view: the selection anchor moves on screen.
   await selectEntity(page, 'work-table');
   const anchor = async () => {

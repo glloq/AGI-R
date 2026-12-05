@@ -354,8 +354,9 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .view-cube-face:hover, .view-cube-face:focus-visible { background: #d7a464; color: #132129; }
 .view-cube-face[data-view="plan"] { background: rgba(70, 98, 112, .96); }
 .view-cube-bottom { transform: rotateX(-90deg) translateZ(var(--cube-half)); background: rgba(30, 40, 46, .95); }
-.view-slider { display: grid; grid-template-rows: 16px 1fr 16px; justify-items: center; align-items: center; gap: 2px; height: 92px; color: var(--muted); cursor: pointer; }
-.view-slider-end { display: grid; place-items: center; }
+.view-slider { display: grid; grid-template-rows: 20px 1fr 20px; justify-items: center; align-items: center; gap: 2px; height: 100px; color: var(--muted); }
+.view-slider-end { display: grid; place-items: center; justify-content: center; width: 20px; height: 20px; min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; cursor: pointer; }
+.view-slider-end:hover, .view-slider-end:focus-visible { background: rgba(215, 164, 100, .25); color: #e8eef2; }
 .view-slider-end .icon { width: 14px; height: 14px; }
 /* Vertical sliders: the bottom is the minimum, the top the maximum. */
 .editor-camera input[type="range"] { writing-mode: vertical-lr; direction: rtl; width: 20px; height: 100%; min-height: 0; margin: 0; }

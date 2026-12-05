@@ -269,3 +269,22 @@ test('visite l’annexe du Player et retraverse la porte déjà ouverte', async 
   await expect(status).toContainText('Vers l’annexe');
   await page.keyboard.up('w');
 });
+
+test('joue une salle de démo sans aucun outil du Lab', async ({ page }) => {
+  await page.goto('./?page=jouer&scene=switch');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Interrupteur et porte');
+  // Only the game's buttons: notebook, restart, help, settings.
+  await expect(page.locator('.game-actions button')).toHaveText(['Carnet (N)', 'Recommencer', 'Aide', 'Réglages']);
+  await expect(page.locator('[data-edit-mode], [data-open-load], [data-open-export], [data-open-why]')).toHaveCount(0);
+  await canvas.focus();
+  await approachPrompt(page, -Math.PI / 4, /E · Interrupteur$/);
+  await page.getByRole('button', { name: 'Recommencer' }).click();
+  await expect(canvas).toHaveCount(1);
+});
+
+test('ouvre le Lab directement en édition avec edit=1', async ({ page }) => {
+  await page.goto('./?page=studio&scene=showcase&edit=1');
+  await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true');
+});

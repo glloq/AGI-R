@@ -91,6 +91,31 @@ Base `16b275b` (lot réactions sur `main`), branche `claude/vibrant-goldberg-rk5
 
   Prochain numéro d'ADR libre : 0079.
 
+## Éditeur : zoom adapté à la salle, boutons + / − du zoom et de la hauteur (2026-12-05)
+
+Branche `claude/magical-lovelace-2nh3wx`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Demande.** Le curseur du zoom couvrait 0,4 à 60 m en linéaire : la vue d'ensemble d'une salle de 12 × 10 m était aux 4/5 du curseur. Ajouter des boutons pour zoomer et changer la hauteur sans glisser.
+- **Plage du zoom** (`src/apps/editor-camera-bar.ts`, `zoomRange`, `zoomToSlider`, `sliderToZoom`, purs) : de 0,4 m à 1,5 fois la distance de la vue d'ensemble (« Dessus » ou 3/4), en échelle logarithmique (haut : au plus près). Vitrine : vue 3/4 à 15,7 m, au dixième du curseur depuis le bas. La molette garde les limites de l'éditeur (0,4–60 m) ; au-delà de la plage, le curseur reste en bas.
+- **Boutons** : les icônes aux deux bouts des curseurs deviennent des boutons (« Rapprocher » / « Éloigner » : distance ÷ ou × 1,25 ; « Monter » / « Descendre la caméra » : un dixième de la hauteur de la salle, 10 cm au moins). Le curseur suit.
+- **Tests.** `npm run typecheck`, `npm run lint` : OK. `npm test` : 152 fichiers, 2502 passés, 2 ignorés (nouveau : plage et conversions du zoom, `tests/orbit-camera.test.ts`). `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test tests/e2e/agir-studio.spec.ts -g "caméra d’édition" --trace off` : 1 passé (curseur en haut et en bas, quatre boutons).
+- **Suite navigateur complète** (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off`, rendu logiciel, 20,8 min) : 187 passés, 2 échoués. `interface.spec.ts` (boutons à icône sans classe `has-icon`) : corrigé, repassé 2 fois sur 2. `engine-settings.spec.ts` « filtrage des ombres sans compiler de shader » (32 programmes au lieu de 31) : **échoue aussi sur `main` à `16b275b`**, sans lien avec ces lots ; à examiner.
+
+## Accès : lien du Lab en édition, page joueur des niveaux de démo (2026-12-05)
+
+Base `16b275b`, branche `claude/magical-lovelace-2nh3wx`.
+
+**État : implémenté et testé (navigateur en rendu logiciel). Aucune nouvelle logique de jeu : même runtime, mêmes salles. Pas qualifié sur matériel.**
+
+- **Demande.** Le premier lien du README ouvre le Lab (l'éditeur) et non plus une salle en jeu ; des liens en dessous lancent les niveaux de démo dans une version joueur, sans autre bouton que ceux du jeu.
+- **`?page=studio&edit=1`** (`src/apps/lab.ts`) : la scène chargée, le Lab passe aussitôt en édition (même chemin que le bouton « Éditer », outils chargés à la demande). Sans `edit=1`, rien ne change.
+- **`?page=jouer&scene=<clé>`** (`src/apps/demo.ts`, route dans `src/main.ts`) : une scène ou une station du catalogue du Lab, jouée dans la coque du Player (`layout`) avec Carnet (N), Recommencer, Aide et Réglages seulement. Profil graphique : le choix gardé par le navigateur, sinon « Économique » en rendu logiciel, sinon « Normal ». Clé inconnue : la vitrine.
+- **README** : section « Essayer » réécrite (lien Lab en édition, liste « Jouer aux niveaux de démo » avec la campagne et 16 salles).
+- **Tests.** `npm run typecheck` : OK. `npx eslint src/apps/demo.ts src/apps/lab.ts src/main.ts` : OK. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test tests/e2e/player.spec.ts -g "démo|edit=1|liaison" --trace off` : 3 passés (deux nouveaux : page de démo sans outil du Lab puis « Recommencer » avec un seul canvas ; Lab ouvert en édition).
+- **Limites.** Un lien de README GitHub s'ouvre dans le même onglet (GitHub retire `target`) : le README conseille Ctrl+clic. Les consignes de certaines salles de présentation parlent encore de « Station » (choix du Lab) : la page de démo démarre à l'entrée de la salle.
+
 ## Studio : réactions « Quand / Seulement si / Faire » stockées et jouées, onglet « Réactions » d'« Automatiser » (docs/45, RX-1 à RX-5, RX-8 en partie) (2026-12-05)
 
 Base `9a04a66`, branche `claude/vibrant-goldberg-rk5rv8`.

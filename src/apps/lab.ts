@@ -387,6 +387,8 @@ export function mount(host: HTMLElement) {
     }
   }
   if (fromPlan) void openDraft().then(opened => { if (!opened && mounted) void reset(); });
+  // `edit=1` (the README's Lab link): the scene opens straight in the editor, not in « Tester ».
+  else if (params('edit') === '1') void reset().then(started => { if (started && mounted) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); });
   else void reset();
   // « Pourquoi ? » while testing: read from the live world on demand, loaded when first asked.
   host.querySelector<HTMLButtonElement>('[data-open-why]')!.onclick = async () => {

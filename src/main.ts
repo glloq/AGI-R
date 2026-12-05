@@ -8,6 +8,8 @@ const routes = {
   '/atelier': () => import('./apps/studio'),
   '/studio-test': () => import('./apps/studio-test'),
   '/lab': () => import('./apps/lab'),
+  // A demo room for players: the game's controls only (?page=jouer&scene=<clé>).
+  '/jouer': () => import('./apps/demo'),
   '/benchmark': () => import('./apps/benchmark'),
 };
 
@@ -46,8 +48,8 @@ async function navigate() {
     location.replace('./?page=studio');
     return;
   }
-  const path: keyof typeof routes = page === 'atelier' || page === 'studio-test' ? `/${page}`
-    : page === 'studio' || page === 'sandbox' || !Object.hasOwn(routes, hash) || hash === '/studio-test' || hash === '/atelier' ? '/lab' : hash as keyof typeof routes;
+  const path: keyof typeof routes = page === 'atelier' || page === 'studio-test' || page === 'jouer' ? `/${page}`
+    : page === 'studio' || page === 'sandbox' || !Object.hasOwn(routes, hash) || hash === '/studio-test' || hash === '/atelier' || hash === '/jouer' ? '/lab' : hash as keyof typeof routes;
   showBoot({ state: 'loading', text: path === '/atelier' ? 'Ouverture du plan 2D…' : 'Chargement du moteur…' });
   try {
     const { mount } = await routes[path]();
