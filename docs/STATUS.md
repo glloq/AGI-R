@@ -1,5 +1,14 @@
 # État du prototype AGI-R
 
+## Correctif CI après la fusion des terminaux : barre du haut sur une ligne en 1 440 px (2026-12-05)
+
+Base `f2054ed` (fusion de glloq/AGI-R#8 dans `main`).
+
+- **Constat** : après la fusion, la CI de `main` échouait sur deux tâches (déploiement sauté) ; les mêmes échecs existaient déjà sur la branche des terminaux depuis `ac98aa2`, la suite locale passant (209 sur 209). Cause : le quatrième atelier (« Terminaux ») fait passer les outils de la barre du haut à la ligne en 1 440 × 900 avec les polices de la CI (DejaVu Sans, plus larges qu'Inter installé localement) : `studio-header.spec.ts` (hauteur 92,5 px au lieu de moins de 60) et, par le décalage du graphe, `automation-editor.spec.ts:1228` (le Maj+glisser commençait hors du graphe).
+- **Reproduction locale** : `FONTCONFIG_FILE` pointant `system-ui` et `sans-serif` vers DejaVu Sans ; mêmes deux échecs, même hauteur 92,5 px.
+- **Correctif** (`src/style.css`) : les ateliers inactifs restent en icônes jusqu'à 1 600 px (au lieu de 1 400) ; leurs noms restent pour les technologies d'assistance et les infobulles.
+- **Vérifications** : `studio-header.spec.ts` + `automation-editor.spec.ts` : **17 passés** avec DejaVu Sans et avec les polices locales ; suite complète avec DejaVu Sans : en cours au moment du commit ; voir la CI de la branche et le commit suivant.
+
 ## Synchronisation des terminaux programmables avec `main` avant fusion (2026-12-05)
 
 Branche `claude/gifted-hopper-8nghgz` (`ced6933`) fusionnée avec `main` (`5fc1d99` : plan d'étage PL-2f à PL-2h, poussée au contact, HUD des capacités).
