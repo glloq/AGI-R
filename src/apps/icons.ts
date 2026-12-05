@@ -87,6 +87,7 @@ const paths = {
   branch: '<path d="M7 4v8a4 4 0 0 0 4 4h6"/><path d="M7 12h10"/><path d="M14 9l3 3-3 3M14 13l3 3-3 3"/>',
   grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>',
   flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+  terminal: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9l3 2.5L7 14M12 14h5M8 21h8"/>',
 } as const;
 
 export type IconName = keyof typeof paths;

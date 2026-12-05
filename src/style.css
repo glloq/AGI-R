@@ -241,7 +241,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 /* Narrow windows keep the header on one line: the brand goes, the scene name shortens. */
 @media (max-width: 1100px) { .studio-brand { display: none; } .studio-top { gap: 8px 10px; } .studio-file .studio-title h1 { max-width: 20vw; } }
 /* Narrow screens: only the open atelier keeps its name; the others stay as icons (names remain for assistive tech and tooltips). */
-@media (max-width: 1100px) {
+@media (max-width: 1400px) {
   .studio-ateliers button[aria-pressed="false"] { padding: 6px 9px; gap: 0; }
   .studio-ateliers button[aria-pressed="false"] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
@@ -833,7 +833,8 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
   border-right: 2px solid #2f6b55;
   color: #b9f5d2;
   font: 15px/1.45 ui-monospace, 'Cascadia Mono', Consolas, monospace;
-  z-index: 3;
+  /* Above the scene guide (stage-toast); room announcements (6) stay readable over it. */
+  z-index: 5;
 }
 .terminal-overlay[hidden] { display: none; }
 .terminal-overlay header { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #2f6b55; padding-bottom: 6px; }

@@ -217,9 +217,11 @@ export class TerminalSimulator {
   }
 
   /** Runs until something the terminal shows changes (or a minute passes): « événement suivant ». */
-  nextEvent() {
+  /** Runs until the terminal changes (a timer, a confirmation, an expiry…), a minute at most: the time then, or undefined. */
+  nextEvent(): number | undefined {
     const revision = this.engine.revision;
     for (let i = 0; i < 1800 && this.engine.revision === revision; i++) this.tick();
+    return this.engine.revision === revision ? undefined : this.time;
   }
 
   /** A state to come back to (§ 14 « Sauvegarder un état de test »). */
