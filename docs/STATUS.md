@@ -16,7 +16,10 @@ Branche `claude/magical-lovelace-2nh3wx`. ADR 0080 (points 6 et 7, conséquences
   - `closeRoom` est retiré, les anciennes salles sont gardées en fixtures de test (`tests/fixtures/campaign-v1/`) ;
   - `roomShell` lit la structure nommée par un plan.
 - **Galeries** : le kit, les objets d'énigme, la surveillance et les haut-parleurs (environ 186 objets) forment deux salles en plan 2D, `galerie-kit` et `galerie-voix`. Chacune a deux ailes reliées par un passage. Chaque aile est une station qui garde l'ancienne clé et ses objectifs.
-- **Tests** : RÉSULTATS
+- **Tests** (après fusion de `main`, `c6daf0c`) :
+  - `npm run typecheck` et `npm run lint` : sans erreur.
+  - `npx vitest run` : 157 fichiers, 2531 passés, 2 ignorés.
+  - Suite navigateur complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off`, rendu logiciel, 22,8 min) : 195 passés, 1 échoué. L'échec est `engine-settings.spec.ts` « filtrage des ombres sans compiler de shader » (35 programmes au lieu de 34), qui échoue déjà sur `main`.
 - **Limites** :
   - le saut sur le seuil du Hangar et la descente de sa mezzanine sont joués dans `World` ;
   - les mesures historiques (docs/32, docs/39, docs/engine) qui citent la vitrine restent datées, et B03 et B06 portent sur de nouvelles salles, non mesurées sur matériel ;
