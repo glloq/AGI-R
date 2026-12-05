@@ -1,0 +1,942 @@
+{
+  "schemaVersion": 32,
+  "id": "demo-cellule",
+  "title": "Démo 2b · Cellule robotisée",
+  "spawn": [
+    -2.5,
+    0,
+    1.8
+  ],
+  "lighting": {
+    "ambient": 0.65,
+    "ambientColor": "#e8f8ff",
+    "sun": false
+  },
+  "settings": {
+    "loading": {
+      "title": "Centre R-01 · Cellule robotisée",
+      "mode": "mix",
+      "transmissions": [
+        {
+          "id": "cellule-1",
+          "text": "Le bac de la ligne attend devant la cellule. Trois pièces suffisent à éditer le code du lot."
+        },
+        {
+          "id": "cellule-2",
+          "text": "Le bras ne travaille que bac en place."
+        }
+      ]
+    },
+    "lightLanguage": {
+      "nightGlow": 0.12,
+      "blink": true
+    },
+    "idleReactions": {
+      "enabled": true,
+      "delay": 30
+    }
+  },
+  "entities": [
+    {
+      "id": "floor",
+      "label": "Sol",
+      "position": [
+        0,
+        -0.075,
+        0
+      ],
+      "size": [
+        8.3,
+        0.15,
+        7.3
+      ],
+      "color": "#354953",
+      "solid": true
+    },
+    {
+      "id": "ceiling",
+      "label": "Plafond",
+      "position": [
+        0,
+        3.075,
+        0
+      ],
+      "size": [
+        8.3,
+        0.15,
+        7.3
+      ],
+      "color": "#405964",
+      "solid": true,
+      "castShadow": false
+    },
+    {
+      "id": "west",
+      "label": "Mur ouest",
+      "position": [
+        -4.075,
+        1.5,
+        0
+      ],
+      "size": [
+        0.15,
+        3,
+        7
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "east",
+      "label": "Mur est",
+      "position": [
+        4.075,
+        1.5,
+        0
+      ],
+      "size": [
+        0.15,
+        3,
+        7
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "north",
+      "label": "Mur nord",
+      "position": [
+        0,
+        1.5,
+        -3.575
+      ],
+      "size": [
+        8.3,
+        3,
+        0.15
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "south",
+      "label": "Mur sud",
+      "position": [
+        0,
+        1.5,
+        3.575
+      ],
+      "size": [
+        8.3,
+        3,
+        0.15
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "robot-arm-cell-1-arm",
+      "label": "Bras robotique",
+      "position": [
+        0.2925,
+        0.4574,
+        -2.45
+      ],
+      "size": [
+        1.1161,
+        0.9147,
+        0.477
+      ],
+      "color": "#e0a030",
+      "solid": true,
+      "importedModel": "mdl-0791f799eb73d81c",
+      "mechanism": {
+        "type": "articulated"
+      }
+    },
+    {
+      "id": "robot-arm-cell-1-fence-west",
+      "label": "Grille de la cellule",
+      "position": [
+        -0.87,
+        0.6,
+        -2.52
+      ],
+      "size": [
+        0.06000000000000005,
+        1.2,
+        1.8399999999999999
+      ],
+      "color": "#3a4148",
+      "solid": true,
+      "yaw": 1,
+      "model": "cell-bars"
+    },
+    {
+      "id": "robot-arm-cell-1-fence-east",
+      "label": "Grille de la cellule",
+      "position": [
+        1.07,
+        0.6,
+        -2.52
+      ],
+      "size": [
+        0.06000000000000005,
+        1.2,
+        1.8399999999999999
+      ],
+      "color": "#3a4148",
+      "solid": true,
+      "yaw": 1,
+      "model": "cell-bars"
+    },
+    {
+      "id": "robot-arm-cell-1-fence-front",
+      "label": "Grille de la cellule",
+      "position": [
+        0.10000000000000003,
+        0.6,
+        -1.57
+      ],
+      "size": [
+        2,
+        1.2,
+        0.06000000000000005
+      ],
+      "color": "#3a4148",
+      "solid": true,
+      "model": "cell-bars"
+    },
+    {
+      "id": "robot-arm-cell-1-button",
+      "label": "Bouton de validation des pièces",
+      "position": [
+        0,
+        0.38,
+        -3.48
+      ],
+      "size": [
+        0.15,
+        0.15,
+        0.04
+      ],
+      "color": "#2f6fd0",
+      "solid": false,
+      "model": "door-opener",
+      "mechanism": {
+        "type": "lamp"
+      }
+    },
+    {
+      "id": "robot-arm-cell-1-stand",
+      "label": "Pupitre du sélecteur",
+      "position": [
+        0.6,
+        0.2,
+        -1.38
+      ],
+      "size": [
+        0.34,
+        0.4,
+        0.24
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "robot-arm-cell-1-selector",
+      "label": "Cadence du bras",
+      "position": [
+        0.6,
+        0.55,
+        -1.38
+      ],
+      "size": [
+        0.3,
+        0.3,
+        0.12
+      ],
+      "color": "#e0a030",
+      "solid": false,
+      "mechanism": {
+        "type": "selector",
+        "axis": "z",
+        "labels": [
+          "Normale",
+          "Rapide",
+          "Très rapide"
+        ]
+      }
+    },
+    {
+      "id": "crate",
+      "label": "Bac de pièces brutes",
+      "position": [
+        -2.75,
+        0.25,
+        -0.7
+      ],
+      "size": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "color": "#996633",
+      "solid": true,
+      "model": "cargo-crate",
+      "mechanism": {
+        "type": "push-block",
+        "weight": 5
+      }
+    },
+    {
+      "id": "pick-plate",
+      "label": "Plaque de prise",
+      "position": [
+        -1,
+        0.01,
+        -0.7
+      ],
+      "size": [
+        1.1,
+        0.02,
+        1.1
+      ],
+      "color": "#c9a23f",
+      "solid": false,
+      "model": "floor-plate",
+      "mechanism": {
+        "type": "weight-plate",
+        "threshold": 1
+      }
+    },
+    {
+      "id": "made-lamp-1",
+      "label": "Pièce 1 produite",
+      "position": [
+        -0.25000000000000006,
+        1.7,
+        -3.41
+      ],
+      "size": [
+        0.16,
+        0.16,
+        0.06
+      ],
+      "color": "#f2b632",
+      "solid": false,
+      "mechanism": {
+        "type": "lamp"
+      }
+    },
+    {
+      "id": "made-lamp-2",
+      "label": "Pièce 2 produite",
+      "position": [
+        0.04999999999999993,
+        1.7,
+        -3.41
+      ],
+      "size": [
+        0.16,
+        0.16,
+        0.06
+      ],
+      "color": "#f2b632",
+      "solid": false,
+      "mechanism": {
+        "type": "lamp"
+      }
+    },
+    {
+      "id": "made-lamp-3",
+      "label": "Pièce 3 produite",
+      "position": [
+        0.34999999999999987,
+        1.7,
+        -3.41
+      ],
+      "size": [
+        0.16,
+        0.16,
+        0.06
+      ],
+      "color": "#f2b632",
+      "solid": false,
+      "mechanism": {
+        "type": "lamp"
+      }
+    },
+    {
+      "id": "manual",
+      "label": "Consignes de la cellule",
+      "position": [
+        -3.935,
+        1.35,
+        -0.4
+      ],
+      "size": [
+        0.01,
+        1,
+        1.5
+      ],
+      "color": "#c8d6dc",
+      "solid": false,
+      "mechanism": {
+        "type": "decal",
+        "facing": "+x",
+        "content": "document",
+        "document": {
+          "title": "Cellule 2 · consignes",
+          "lines": [
+            "1. [E] Pousser le bac sur la plaque",
+            "2. Le bras valide une pièce par cycle",
+            "3. Trois pièces : le code du lot s’imprime",
+            "Sélecteur : cadence du bras"
+          ],
+          "style": "panel"
+        },
+        "frame": "none",
+        "clue": false,
+        "reveal": "always"
+      }
+    },
+    {
+      "id": "printer",
+      "label": "Imprimante du lot",
+      "position": [
+        -1.5,
+        0.175,
+        3.215
+      ],
+      "size": [
+        0.5,
+        0.35,
+        0.45
+      ],
+      "color": "#d9dde0",
+      "solid": true,
+      "model": "printer",
+      "mechanism": {
+        "type": "printer",
+        "sheet": "sheet",
+        "seconds": 3
+      }
+    },
+    {
+      "id": "sheet",
+      "label": "Feuille imprimée",
+      "position": [
+        -1.5,
+        0.003,
+        2.5
+      ],
+      "size": [
+        0.3,
+        0.006,
+        0.42
+      ],
+      "color": "#1b1f23",
+      "solid": false,
+      "mechanism": {
+        "type": "decal",
+        "facing": "+y",
+        "content": "text",
+        "text": "LOT N° 3\nCODE 5308",
+        "textStyle": {
+          "font": "mono",
+          "bold": true,
+          "align": "center",
+          "background": "#f4f1e8"
+        },
+        "frame": "none",
+        "clue": true,
+        "reveal": "always"
+      }
+    },
+    {
+      "id": "hint",
+      "label": "Mot sur l’imprimante",
+      "position": [
+        -1.5,
+        0.75,
+        3.434
+      ],
+      "size": [
+        0.3,
+        0.1,
+        0.01
+      ],
+      "color": "#efe6c8",
+      "solid": false,
+      "mechanism": {
+        "type": "decal",
+        "facing": "-z",
+        "content": "text",
+        "text": "CODE DU LOT",
+        "frame": "none",
+        "clue": false,
+        "reveal": "always"
+      }
+    },
+    {
+      "id": "keypad",
+      "label": "Digicode de la sortie",
+      "position": [
+        1.3,
+        0.9,
+        3.415
+      ],
+      "size": [
+        0.16,
+        0.24,
+        0.05
+      ],
+      "color": "#58d8a0",
+      "solid": false,
+      "yaw": 2,
+      "model": "digicode",
+      "mechanism": {
+        "type": "terminal",
+        "prompt": "Code du lot ?",
+        "answers": [
+          "5308"
+        ]
+      }
+    },
+    {
+      "id": "exit",
+      "label": "Vers le poste de sécurité",
+      "position": [
+        3,
+        0.04,
+        3
+      ],
+      "size": [
+        0.65,
+        0.08,
+        0.3
+      ],
+      "color": "#6ed1ff",
+      "solid": false,
+      "model": "exit-hatch",
+      "mechanism": {
+        "type": "exit",
+        "locked": true
+      }
+    },
+    {
+      "id": "cadence",
+      "label": "Facteur de cadence",
+      "position": [
+        -1.5,
+        0.15,
+        3.215
+      ],
+      "size": [
+        0.05,
+        0.05,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "mechanism": {
+        "type": "gear",
+        "axis": "z",
+        "ratio": 0.5,
+        "offset": 0.5
+      }
+    },
+    {
+      "id": "cell-light",
+      "label": "Plafonnier de la cellule",
+      "position": [
+        0.1,
+        2.96,
+        -1.6
+      ],
+      "size": [
+        0.8,
+        0.08,
+        0.4
+      ],
+      "color": "#fff1db",
+      "solid": false,
+      "mechanism": {
+        "type": "light",
+        "kind": "point",
+        "style": "ceiling",
+        "intensity": 3,
+        "range": 6,
+        "angle": 0.6,
+        "yaw": 0,
+        "pitch": -1.5707963267948966,
+        "on": true,
+        "shadows": false
+      }
+    },
+    {
+      "id": "extinguisher",
+      "label": "Extincteur",
+      "position": [
+        -3.85,
+        0.275,
+        2.9
+      ],
+      "size": [
+        0.18,
+        0.55,
+        0.16
+      ],
+      "color": "#c0392b",
+      "solid": true,
+      "model": "fire-extinguisher"
+    },
+    {
+      "id": "cycle-ctrl",
+      "label": "Cycle du bras",
+      "position": [
+        -3,
+        0.01,
+        3.2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "animation",
+        "clip": "cycle",
+        "mode": "trigger"
+      }
+    },
+    {
+      "id": "pose",
+      "label": "Pose du bras",
+      "position": [
+        -2.8,
+        0.01,
+        3.2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "animation-value",
+        "clip": "cycle",
+        "read": "channel",
+        "channel": "pose"
+      }
+    },
+    {
+      "id": "press",
+      "label": "Bras sur le bouton",
+      "position": [
+        -2.6,
+        0.01,
+        3.2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "animation-state",
+        "clip": "cycle",
+        "read": "channel",
+        "channel": "press"
+      }
+    },
+    {
+      "id": "made",
+      "label": "Pièces produites",
+      "position": [
+        -2.4,
+        0.01,
+        3.2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "count",
+        "min": 0,
+        "max": 9,
+        "wrap": false
+      }
+    },
+    {
+      "id": "made-1",
+      "label": "Au moins 1 pièce",
+      "position": [
+        -2.2,
+        0.01,
+        3.2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "compare",
+        "mode": "at-least",
+        "value": 1
+      }
+    },
+    {
+      "id": "made-2",
+      "label": "Au moins 2 pièces",
+      "position": [
+        -2,
+        0.01,
+        3.2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "compare",
+        "mode": "at-least",
+        "value": 2
+      }
+    },
+    {
+      "id": "made-3",
+      "label": "Au moins 3 pièces",
+      "position": [
+        -1.7999999999999998,
+        0.01,
+        3.2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "compare",
+        "mode": "at-least",
+        "value": 3
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "pick-plate",
+      "to": "cycle-ctrl",
+      "input": "start"
+    },
+    {
+      "from": "pick-plate",
+      "to": "cycle-ctrl",
+      "input": "enable"
+    },
+    {
+      "from": "robot-arm-cell-1-selector",
+      "to": "cadence",
+      "input": "in"
+    },
+    {
+      "from": "cadence",
+      "to": "cycle-ctrl",
+      "input": "speed"
+    },
+    {
+      "from": "pose",
+      "to": "robot-arm-cell-1-arm",
+      "input": "value"
+    },
+    {
+      "from": "press",
+      "to": "robot-arm-cell-1-button",
+      "input": "in"
+    },
+    {
+      "from": "press",
+      "to": "made",
+      "input": "up"
+    },
+    {
+      "from": "made",
+      "to": "made-1",
+      "input": "in"
+    },
+    {
+      "from": "made",
+      "to": "made-2",
+      "input": "in"
+    },
+    {
+      "from": "made",
+      "to": "made-3",
+      "input": "in"
+    },
+    {
+      "from": "made-1",
+      "to": "made-lamp-1",
+      "input": "in"
+    },
+    {
+      "from": "made-2",
+      "to": "made-lamp-2",
+      "input": "in"
+    },
+    {
+      "from": "made-3",
+      "to": "made-lamp-3",
+      "input": "in"
+    },
+    {
+      "from": "made-3",
+      "to": "printer",
+      "input": "in"
+    },
+    {
+      "from": "keypad",
+      "to": "exit",
+      "input": "in"
+    }
+  ],
+  "animations": {
+    "clips": [
+      {
+        "id": "cycle",
+        "label": "Cycle du bras",
+        "folder": "Cellule",
+        "duration": 6,
+        "delay": 0,
+        "speed": 1,
+        "loop": "loop",
+        "end": "hold",
+        "autoplay": false,
+        "phase": 0,
+        "priority": 0,
+        "markers": [
+          {
+            "t": 0.8,
+            "label": "Inspection"
+          },
+          {
+            "t": 2.2,
+            "label": "Prise"
+          },
+          {
+            "t": 3.6,
+            "label": "Validation"
+          }
+        ],
+        "tracks": [
+          {
+            "id": "pose",
+            "enabled": true,
+            "type": "signal",
+            "channel": "pose",
+            "kind": "number",
+            "keys": [
+              {
+                "t": 0,
+                "v": 1
+              },
+              {
+                "t": 0.8,
+                "v": 2,
+                "ease": "step"
+              },
+              {
+                "t": 2.2,
+                "v": 4,
+                "ease": "step"
+              },
+              {
+                "t": 3.4,
+                "v": 3,
+                "ease": "step"
+              },
+              {
+                "t": 4.8,
+                "v": 1,
+                "ease": "step"
+              }
+            ]
+          },
+          {
+            "id": "validation",
+            "enabled": true,
+            "type": "signal",
+            "channel": "press",
+            "kind": "boolean",
+            "keys": [
+              {
+                "t": 0,
+                "v": false
+              },
+              {
+                "t": 3.6,
+                "v": true,
+                "ease": "step"
+              },
+              {
+                "t": 4.4,
+                "v": false,
+                "ease": "step"
+              }
+            ]
+          },
+          {
+            "id": "sons",
+            "enabled": true,
+            "type": "events",
+            "events": [
+              {
+                "t": 0.8,
+                "do": "sound",
+                "cue": "lift"
+              },
+              {
+                "t": 3.6,
+                "do": "sound",
+                "cue": "detect"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "cameras": []
+  }
+}

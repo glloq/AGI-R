@@ -1,5 +1,5 @@
-// Démo 2 « Atelier de production » (docs/45) : la salle des automatismes jouée au clavier, du
-// survol passé à la sortie ouverte par le code imprimé.
+// Démo 2a « Ligne de production » (docs/45) : la ligne jouée au clavier, du survol passé à la
+// trappe ouverte par le bac livré.
 import { expect, test, type Page } from '@playwright/test';
 import { face, followSignals, goTo, signalState, untilPlayable } from './helpers';
 
@@ -10,11 +10,11 @@ const traced = (page: Page, id: string, step = 100) => async () => {
   return signalState(page, id);
 };
 
-test('Lab : l’atelier se résout au clavier, de la mise en route de la ligne au code imprimé', async ({ page }) => {
-  test.setTimeout(process.env.CI ? 400_000 : 200_000);
+test('Lab : la ligne se résout au clavier, de la mise en route au bac livré', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 300_000 : 150_000);
   await page.clock.install({ time: new Date('2026-12-01T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-12-01T12:00:01Z'));
-  await page.goto('./?page=lab&scene=demo-atelier');
+  await page.goto('./?page=lab&scene=demo-ligne');
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
@@ -52,24 +52,11 @@ test('Lab : l’atelier se résout au clavier, de la mise en route de la ligne a
   await page.keyboard.press('Escape');
   await canvas.focus();
 
-  // The bin reaches the plate, the arm validates three parts, the printer prints the code.
+  // The bin reaches the plate: the hatch towards the cell opens.
   await expect.poll(traced(page, 'pick-plate', 500), { timeout: 60_000 }).toBe('actif');
-  await expect.poll(traced(page, 'made-3', 1000), { timeout: 90_000 }).toBe('actif');
-  await expect.poll(traced(page, 'printer-code-1-sheet', 500), { timeout: 60_000 }).toBe('actif');
-
-  // The exit keypad, behind the line.
-  await goTo(page, 2.6, 2.45);
-  await goTo(page, 2.9, 1.0);
-  await goTo(page, 1.85, -1.6);
-  await goTo(page, -1.25, -1.8);
+  await expect.poll(traced(page, 'delivered')).toBe('actif');
+  await goTo(page, 3.0, 2.45);
+  await goTo(page, 3.2, -2.5);
   await face(page, 0, true);
-  await expect(status).toContainText('E · Digicode de la sortie');
-  await page.keyboard.press('e');
-  const keypad = panel(page, 'Digicode de la sortie');
-  await keypad.getByLabel('Réponse').fill('5308');
-  await keypad.getByRole('button', { name: 'Valider' }).click();
-  await expect(keypad.locator('[data-answer-result]')).toHaveText('Réponse acceptée.');
-  await page.keyboard.press('Escape');
-  await canvas.focus();
-  await expect.poll(traced(page, 'printer-code-1-keypad')).toBe('actif');
+  await expect(status).toContainText('Vers la cellule robotisée');
 });

@@ -1,5 +1,41 @@
 # État du prototype AGI-R
 
+## Démo 2 coupée en deux : 2a « Ligne de production » et 2b « Cellule robotisée » (2026-12-05)
+
+Base `487c9f7` (démo 2 en une salle), branche `claude/vigilant-franklin-6pff6q`. Plan des démos : [docs/45](45-demos-cibles.md) (§ 4 pour les salles, § 10 pour les mesures).
+
+**État : implémenté et testé (simulation, navigateur en rendu logiciel). Dans le budget Éco : 39 et 46 appels de rendu au pire, pour 50. Schéma inchangé (v32), aucun code du moteur modifié. Temps d’image non mesuré ; rien n’est qualifié sur matériel.**
+
+- **Demande du concepteur.** « Couper les salles en 2 ou même jusqu’à 5 s’il faut », après la mesure de la salle 2 hors budget (70 appels en Éco). Deux salles suffisent.
+- **2a « Ligne de production »** : `src/content/demos/ligne.json`, 36 entités, 17 liens, 3 clips, 4 caméras, au Lab `?page=lab&scene=demo-ligne`. Contenu :
+  - survol passé par [Entrée] ;
+  - mise en route qui attend le carter ;
+  - manivelle et transmission pour la vitesse du tapis ;
+  - bac livré sur la plaque, qui ouvre la trappe vers la cellule ;
+  - arrêt d’urgence 5 s, plafonnier qui clignote.
+- **2b « Cellule robotisée »** : `src/content/demos/cellule.json`, 34 entités, 15 liens, 1 clip, au Lab `?page=lab&scene=demo-cellule`. Contenu :
+  - R-01 pousse le bac sur la plaque ;
+  - le clip du bras le mène et compte les pièces ; le sélecteur règle la cadence ;
+  - trois voyants de pièces ; à trois, l’imprimante sort le code ;
+  - digicode et sortie sur le mur opposé à la cellule, jamais dans le même cadre.
+- **Retiré** : `src/content/demos/atelier.json` et la scène `demo-atelier`, remplacés par les deux salles. Les tests `demo-atelier` sont repris en `demo-ligne` et `demo-cellule`.
+- **Objectifs du Lab** (`sandbox-objectives.ts`) : `demo-ligne` (carter, ligne en marche, bac livré) ; `demo-cellule` (bac sur la plaque, trois pièces, code tapé).
+- **Tests (commandes et résultats exacts).**
+  - `npm run typecheck` : sans erreur. `npm run lint` : sans erreur.
+  - `npm test` : **153 fichiers, 2 497 tests passés, 2 ignorés**, dont `tests/demo-ligne.test.ts` (5) et `tests/demo-cellule.test.ts` (5).
+  - `npm run build` : réussi.
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test tests/e2e/demo-ligne.spec.ts tests/e2e/demo-cellule.spec.ts --repeat-each=3 --trace off` : **6 passés (5,9 min)**.
+  - Suite e2e complète non relancée.
+- **Mesure (une série, Lab, Chromium SwiftShader, Éco, 9 à 10 vues par salle).** Au pire : 2a **39 appels / 4 736 triangles** (départ, nord-est) ; 2b **46 appels / 5 832 triangles** (coin sud-ouest, regard au nord-est). Budget : 50 / 30 000. `node tools/engine-audit/draw-calls.mjs … --scenes demo-ligne,demo-cellule --profiles eco,normal --passes 1` : 2a 10 à 39 appels, 2b 16 à 47, en Éco comme en Normal (fichier de données non gardé). Pour tenir en 2b : plafonnier sans modèle du kit, un décor de cartons retiré.
+- **Vérifié à l’œil** (captures, Lab, rendu logiciel) : départ des deux salles, cellule vue de la plaque.
+- **Limites.**
+  - Le bac ne passe pas d’une salle à l’autre, et les sorties ne sont pas encore chaînées en campagne (salle 1 → 2a → 2b).
+  - Pas de groupe exclusif, de piste `sub` ni de préréglage nommé.
+  - Robot porté par le tapis non essayé.
+  - Marge Éco faible en 2b : 4 appels.
+  - Temps d’image non mesuré, rien sur matériel.
+- **Suite** : avis du concepteur sur les deux salles ; salle 3 (poste de sécurité), mesurée en Éco dès la première version.
+
 ## Démo 2 « Atelier de production » : la salle des automatismes (2026-12-05)
 
 Base `2aacb92` (démo 1), branche `claude/vigilant-franklin-6pff6q`. Plan des démos : [docs/45](45-demos-cibles.md) (§ 4 pour la salle, § 10 pour la mesure).
