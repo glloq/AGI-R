@@ -1,5 +1,25 @@
 # État du prototype AGI-R
 
+## Étude : animer depuis les réactions — mouvements, chronologie et mise en scène dans une seule fiche (docs/46) (2026-12-05)
+
+Base `86fea59`, branche `claude/vibrant-goldberg-rk5rv8`.
+
+**État : étude seulement. Aucun code, aucun schéma, aucun test modifiés ; rien n'est mesuré ni essayé par un auteur. Les nombres de gestes du § 9 sont des estimations.**
+
+- **Demande du concepteur.** Une étude d'amélioration graphique pour simplifier la construction des actions, réactions et cinématiques, avec plus de flexibilité sur les animations tout en restant très intuitive.
+- **Constat** ([docs/46](46-etude-mouvements-et-mise-en-scene.md) § 3–4). Faire bouger quelque chose en réaction demande deux ateliers et trois formes d'écriture : le mouvement dans « Animer », le déclenchement dans une réaction, la caméra dans une cinématique. La liste « Faire » est strictement séquentielle (pas de « en même temps »), le temps n'y est pas visible, et rien n'existe entre le préréglage fermé et la timeline à clés. Vingt-neuf notions rencontrées pour sept cas courants.
+- **Proposition** (§ 6–7) :
+  - un départ « après / avec la précédente » sur chaque action ;
+  - deux vues de « Faire », Liste et Chronologie, sur les mêmes données ;
+  - des actions « Mouvement » (déplacer, tourner, apparaître, fondu, couleur, clignoter…), relatives par défaut, réglées en montrant l'arrivée dans la vue 3D ;
+  - la caméra par sujet (« Montrer [objet] ») et les actions de R-01 dans la fiche, avec « Prendre la main » : une cinématique devient une réaction ;
+  - des mouvements enregistrés, réutilisables par rôle ;
+  - une section « Ambiance » dans l'inspecteur de « Construire » ;
+  - « Animer » devient le niveau expert, avec des passerelles dans les deux sens.
+- **Données esquissées** (§ 8) : schéma v34 additif ; les mouvements passent par le moteur d'animation existant, sans second moteur ; contrat de performance inchangé.
+- **Lots proposés** MV-0 à MV-10 (§ 12), en commençant par une maquette cliquable essayée par un auteur (MV-0). Décisions à prendre au § 13, dont l'abandon de l'atelier « Mettre en scène » (AT-2 de docs/41) au profit de la fiche.
+- **Prochaine tâche** : réponse du concepteur au § 13. Prochain numéro d'ADR libre : 0079.
+
 ## Studio : seconde passe d'ergonomie de l'onglet « Réactions » d'« Automatiser », et les réactions dans l'inspecteur de « Construire » (docs/45) (2026-12-05)
 
 Base `16b275b` (lot réactions sur `main`), branche `claude/vibrant-goldberg-rk5rv8`.
