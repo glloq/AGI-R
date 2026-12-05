@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { bakeEntity, kitTriangles } from '../src/apps/collision-geometry';
+import { bakeEntity, kitTriangles, lodBoxes, refitColliders } from '../src/apps/collision-geometry';
+import { meshIssues, toKind } from '../src/content/mesh-config';
 import { bakeColliders, MAX_BAKED_BOXES, reduceBoxes } from '../src/content/collision-bake';
 import { collisionBodies } from '../src/content/collision-bodies';
 import { kitColliders } from '../src/content/asset-kit';
@@ -58,4 +59,18 @@ test('les boîtes cuites sont des colliders valides, que le moteur découpe comm
   // The hand-made preset of the kit stays the « primitives combinées » of a table.
   expect(kitColliders('table', table.size)!.length).toBe(5);
   expect(reduceBoxes([{ min: [0, 0, 0], max: [0.1, 0.1, 0.1] }, { min: [0.9, 0, 0], max: [1, 0.1, 0.1] }, { min: [0, 0.9, 0], max: [0.1, 1, 0.1] }], 2)).toHaveLength(2);
+});
+
+test('changement de modèle : le même LOD est recalculé ; verrouillé et impossible, il est refusé', () => {
+  const geometric = toKind(table, 'geometric', bakeEntity(table, 'precise'));
+  const precise = { ...geometric, mesh: { ...geometric.mesh, lod: 'precise' as const } };
+  const desk = refitColliders({ ...precise, model: 'desk' });
+  expect(desk.mesh?.lod).toBe('precise');
+  expect(desk.colliders).toEqual(bakeEntity({ ...desk }, 'precise'));
+  expect(meshIssues(desk)).toEqual([]);
+  // A model without kit geometry: unlocked, back to a simple mesh; locked, the change is refused.
+  const bare = { ...precise, model: undefined };
+  expect(lodBoxes(bare, 'precise')).toBeUndefined();
+  expect(refitColliders(bare).mesh?.geometric).toBeUndefined();
+  expect(() => refitColliders({ ...bare, mesh: { ...bare.mesh, lock: true } })).toThrow(/verrouillé/);
 });

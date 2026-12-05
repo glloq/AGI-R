@@ -129,13 +129,15 @@ export const sandboxEditorMarkup = `
         <details class="edit-group" data-room-wiring data-remember="room-wiring" hidden><summary>Câblage de la salle</summary>
           <ul class="connection-list" data-room-links></ul>
         </details>
+        <details class="edit-group mesh-config" open data-mesh-config data-remember="mesh-config" hidden><summary>Config Mesh <span class="summary-detail" data-mesh-summary></span></summary>
+        <div data-mesh-body></div>
+        </details>
         <details class="edit-group" open data-appearance><summary>Apparence</summary>
         <label data-color-label>Couleur <input data-edit-color type="color"></label>
         ${entityFieldsMarkup}
         </details>
         <details class="edit-group" open data-interactions><summary>Fonctionnement</summary>
         <div class="object-settings" data-object-settings></div>
-        ${collidersMarkup}
         ${displayBehaviourMarkup}
         <fieldset class="sandbox-links" data-signal-fields>
           <legend>Connexions</legend>

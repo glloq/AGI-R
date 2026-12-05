@@ -397,11 +397,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
 
   /**
    * « Fonctionnement » only when it has something for the selection: the settings of its type
-   * (object-panel.ts, filled asynchronously), its kit colliders, its display rules or its wiring.
+   * (object-panel.ts, filled asynchronously), its display rules or its wiring. Collisions are in
+   * « Config Mesh » (mesh-panel.ts).
    */
   function syncFunction() {
     const settings = q<HTMLElement>('[data-object-settings]');
-    const used = [q<HTMLElement>('[data-colliders-label]'), q<HTMLElement>('[data-decal-behaviour]'), q<HTMLElement>('[data-signal-fields]')]
+    const used = [q<HTMLElement>('[data-decal-behaviour]'), q<HTMLElement>('[data-signal-fields]')]
       .some(element => !element.hidden);
     q<HTMLElement>('[data-interactions]').hidden = !entity() || (!used && !settings.childElementCount);
     // The reading view (object-panel.ts) fills its slot after the selection: shown once it is there.

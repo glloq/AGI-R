@@ -1,4 +1,5 @@
-import { kitAssetFor } from '../content/asset-kit';
+import { kitAssetFor, kitColliders } from '../content/asset-kit';
+import { chosenLod, lodLabels, meshKind, toKind, toLod, type CollisionLod } from '../content/mesh-config';
 import { bakeColliders, type BakedLod } from '../content/collision-bake';
 import { localSize, orientationMatrix, visualQuarterTurns } from '../content/room-edit';
 import type { Entity } from '../content/room';
@@ -38,4 +39,44 @@ export function kitTriangles(entity: Entity): number[] | undefined {
 export function bakeEntity(entity: Entity, lod: BakedLod) {
   const triangles = kitTriangles(entity);
   return triangles ? bakeColliders(triangles, entity.size, lod) : undefined;
+}
+
+type Collider = NonNullable<Entity['colliders']>[number];
+
+/** The model's own boxes (« primitives combinées »): a kit preset for a static kit prop. */
+export function compoundBoxes(entity: Entity): Collider[] | undefined {
+  if (!entity.solid || entity.mechanism || entity.grippable || !entity.model || entity.importedModel) return entity.importedModel ? entity.colliders : undefined;
+  return kitColliders(entity.model, entity.size);
+}
+
+/**
+ * The boxes of a collision LOD for this entity, or undefined (a primitive, or nothing to compute
+ * them from). `auto`: baked « simplified » for a geometric mesh, the model's boxes for a simple one.
+ */
+export function lodBoxes(entity: Entity, lod: CollisionLod): Collider[] | undefined {
+  if (lod === 'none' || lod === 'primitive') return undefined;
+  if (meshKind(entity) === 'geometric' || lod === 'hull' || lod === 'simplified' || lod === 'precise') {
+    return bakeEntity(entity, lod === 'auto' || lod === 'compound' ? 'simplified' : lod);
+  }
+  return compoundBoxes(entity);
+}
+
+/**
+ * The entity after its model changed: the same collision LOD, its boxes computed again. An LOD the
+ * new model cannot give falls back to automatic, unless it is locked (then the change is refused).
+ */
+export function refitColliders(entity: Entity): Entity {
+  if (!entity.solid || entity.importedModel) return entity;
+  const lod = chosenLod(entity);
+  const kind = meshKind(entity);
+  // Simple and automatic: the author's former choice holds (boxes kept as boxes, a box as a box).
+  const boxes = kind === 'simple' && lod === 'auto' && !entity.colliders ? undefined : lodBoxes(entity, lod);
+  if (boxes?.length || lod === 'primitive' || (kind === 'simple' && lod === 'auto')) {
+    const next = { ...entity };
+    if (boxes?.length) next.colliders = boxes;
+    else delete next.colliders;
+    return next;
+  }
+  if (entity.mesh?.lock) throw new Error(`LOD verrouillé « ${lodLabels[lod]} » : ce modèle ne le permet pas. Déverrouillez-le dans « Config Mesh ».`);
+  return kind === 'geometric' ? toKind(entity, 'simple', compoundBoxes(entity)) : toLod(entity, 'auto', compoundBoxes(entity));
 }
