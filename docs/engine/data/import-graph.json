@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 383,
- "lines": 82395,
+ "modules": 404,
+ "lines": 90491,
  "edges": {
-  "static": 1087,
-  "type": 337,
-  "dynamic": 161
+  "static": 1174,
+  "type": 364,
+  "dynamic": 165
  },
  "folders": [
   {
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 97,
-   "lines": 25590
+   "modules": 105,
+   "lines": 28477
   },
   {
    "folder": "audio",
@@ -25,13 +25,13 @@
   },
   {
    "folder": "content",
-   "modules": 134,
-   "lines": 21210
+   "modules": 142,
+   "lines": 24006
   },
   {
    "folder": "core",
    "modules": 9,
-   "lines": 772
+   "lines": 962
   },
   {
    "folder": "loading",
@@ -41,12 +41,12 @@
   {
    "folder": "rendering",
    "modules": 85,
-   "lines": 23971
+   "lines": 23984
   },
   {
    "folder": "runtime",
-   "modules": 44,
-   "lines": 9921
+   "modules": 49,
+   "lines": 12131
   }
  ],
  "folderEdges": [
@@ -74,8 +74,8 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 220,
-   "type": 61,
+   "static": 252,
+   "type": 65,
    "dynamic": 5
   },
   {
@@ -95,15 +95,15 @@
   {
    "from": "apps",
    "to": "rendering",
-   "static": 17,
+   "static": 18,
    "type": 20,
    "dynamic": 24
   },
   {
    "from": "apps",
    "to": "runtime",
-   "static": 34,
-   "type": 21,
+   "static": 36,
+   "type": 25,
    "dynamic": 1
   },
   {
@@ -144,7 +144,7 @@
   {
    "from": "rendering",
    "to": "content",
-   "static": 41,
+   "static": 42,
    "type": 58,
    "dynamic": 0
   },
@@ -165,15 +165,15 @@
   {
    "from": "runtime",
    "to": "content",
-   "static": 31,
-   "type": 31,
-   "dynamic": 0
+   "static": 38,
+   "type": 39,
+   "dynamic": 1
   },
   {
    "from": "runtime",
    "to": "core",
    "static": 9,
-   "type": 0,
+   "type": 2,
    "dynamic": 0
   }
  ],
@@ -182,32 +182,32 @@
  "largest": [
   {
    "file": "rendering/kit/assets.ts",
-   "lines": 2694,
+   "lines": 2690,
    "fanOut": 29,
    "fanIn": 1
   },
   {
    "file": "runtime/world.ts",
-   "lines": 2304,
-   "fanOut": 43,
+   "lines": 2542,
+   "fanOut": 47,
    "fanIn": 6
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1666,
+   "lines": 1690,
    "fanOut": 45,
    "fanIn": 1
   },
   {
    "file": "content/room.ts",
-   "lines": 1563,
-   "fanOut": 15,
-   "fanIn": 85
+   "lines": 1613,
+   "fanOut": 16,
+   "fanIn": 86
   },
   {
    "file": "apps/automation-editor/reactions-panel.ts",
-   "lines": 1510,
-   "fanOut": 17,
+   "lines": 1549,
+   "fanOut": 20,
    "fanIn": 1
   },
   {
@@ -224,9 +224,15 @@
   },
   {
    "file": "apps/session.ts",
-   "lines": 1319,
-   "fanOut": 39,
+   "lines": 1395,
+   "fanOut": 40,
    "fanIn": 6
+  },
+  {
+   "file": "runtime/terminal-engine.ts",
+   "lines": 1194,
+   "fanOut": 3,
+   "fanIn": 2
   },
   {
    "file": "apps/object-panel.ts",
@@ -265,22 +271,28 @@
    "fanIn": 23
   },
   {
+   "file": "content/terminals.ts",
+   "lines": 820,
+   "fanOut": 5,
+   "fanIn": 16
+  },
+  {
    "file": "apps/level-dialog.ts",
    "lines": 732,
    "fanOut": 19,
    "fanIn": 1
   },
   {
+   "file": "runtime/reactions.ts",
+   "lines": 729,
+   "fanOut": 2,
+   "fanIn": 3
+  },
+  {
    "file": "rendering/kit/assets-decor-20.ts",
    "lines": 721,
    "fanOut": 2,
    "fanIn": 1
-  },
-  {
-   "file": "runtime/reactions.ts",
-   "lines": 696,
-   "fanOut": 2,
-   "fanIn": 2
   },
   {
    "file": "content/animation/edit.ts",
@@ -292,6 +304,12 @@
    "file": "rendering/kit/assets-decor-18.ts",
    "lines": 676,
    "fanOut": 2,
+   "fanIn": 1
+  },
+  {
+   "file": "apps/terminal-editor/index.ts",
+   "lines": 658,
+   "fanOut": 14,
    "fanIn": 1
   },
   {
@@ -311,34 +329,16 @@
    "lines": 651,
    "fanOut": 2,
    "fanIn": 1
-  },
-  {
-   "file": "rendering/kit/assets-decor-15.ts",
-   "lines": 618,
-   "fanOut": 2,
-   "fanIn": 1
-  },
-  {
-   "file": "rendering/robot-photo.ts",
-   "lines": 615,
-   "fanOut": 5,
-   "fanIn": 3
-  },
-  {
-   "file": "rendering/kit/assets-decor-4.ts",
-   "lines": 612,
-   "fanOut": 2,
-   "fanIn": 1
   }
  ],
  "mostImported": [
   {
    "file": "content/room.ts",
-   "fanIn": 85
+   "fanIn": 86
   },
   {
    "file": "content/room-builder.ts",
-   "fanIn": 35
+   "fanIn": 36
   },
   {
    "file": "rendering/kit/mesher.ts",
@@ -357,7 +357,15 @@
    "fanIn": 20
   },
   {
+   "file": "content/level-settings.ts",
+   "fanIn": 18
+  },
+  {
    "file": "apps/icons.ts",
+   "fanIn": 17
+  },
+  {
+   "file": "content/reactions.ts",
    "fanIn": 17
   },
   {
@@ -365,32 +373,24 @@
    "fanIn": 16
   },
   {
+   "file": "content/animation/schema.ts",
+   "fanIn": 16
+  },
+  {
    "file": "content/room-edit.ts",
    "fanIn": 16
   },
   {
-   "file": "content/level-settings.ts",
-   "fanIn": 15
+   "file": "content/surface-materials.ts",
+   "fanIn": 16
+  },
+  {
+   "file": "content/terminals.ts",
+   "fanIn": 16
   },
   {
    "file": "content/animation/edit.ts",
    "fanIn": 14
-  },
-  {
-   "file": "content/animation/schema.ts",
-   "fanIn": 14
-  },
-  {
-   "file": "content/validation-messages.ts",
-   "fanIn": 14
-  },
-  {
-   "file": "apps/layout.ts",
-   "fanIn": 13
-  },
-  {
-   "file": "content/prefabs.ts",
-   "fanIn": 13
   }
  ],
  "dynamicImports": [
@@ -409,6 +409,7 @@
   "apps/lab-editing.ts ⇢ apps/animation-editor/index.ts",
   "apps/lab-editing.ts ⇢ apps/automation-editor/index.ts",
   "apps/lab-editing.ts ⇢ apps/level-dialog.ts",
+  "apps/lab-editing.ts ⇢ apps/terminal-editor/index.ts",
   "apps/lab-editing.ts ⇢ rendering/thumbnails.ts",
   "apps/lab.ts ⇢ apps/lab-editing.ts",
   "apps/lab.ts ⇢ apps/studio-draft.ts",
@@ -438,6 +439,7 @@
   "apps/sandbox-editor.ts ⇢ loading/pictures.ts",
   "apps/sandbox-editor.ts ⇢ runtime/world.ts",
   "apps/session.ts ⇢ apps/browser-protocol.ts",
+  "apps/session.ts ⇢ apps/terminal-ui.ts",
   "apps/session.ts ⇢ loading/pictures.ts",
   "apps/session.ts ⇢ loading/pictures.ts",
   "apps/studio-catalog.ts ⇢ rendering/thumbnails.ts",
@@ -516,6 +518,7 @@
   "content/lab-catalog.ts ⇢ content/sandbox-objectives.ts",
   "content/lab-catalog.ts ⇢ content/single-lamp-room.ts",
   "content/lab-catalog.ts ⇢ content/stack-lab.ts",
+  "content/lab-catalog.ts ⇢ content/terminals-lab.ts",
   "content/presentation-maps.ts ⇢ content/console-lab.ts",
   "content/presentation-maps.ts ⇢ content/elevator-lab.ts",
   "content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts",
@@ -554,12 +557,13 @@
   "main.ts ⇢ apps/play.ts",
   "main.ts ⇢ apps/studio-test.ts",
   "main.ts ⇢ apps/studio.ts",
-  "rendering/view.ts ⇢ rendering/debug-layers.ts"
+  "rendering/view.ts ⇢ rendering/debug-layers.ts",
+  "runtime/world.ts ⇢ content/reactions.ts"
  ],
  "reach": {
   "player": {
-   "modules": 184,
-   "lines": 44249,
+   "modules": 189,
+   "lines": 47250,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -618,6 +622,8 @@
     "content/signal-migration.ts",
     "content/static-entity.ts",
     "content/surface-materials.ts",
+    "content/terminal-screen.ts",
+    "content/terminals.ts",
     "content/uv.ts",
     "content/visual-secret.ts",
     "core/bus.ts",
@@ -742,15 +748,18 @@
     "runtime/signals.ts",
     "runtime/surveillance.ts",
     "runtime/suspension.ts",
+    "runtime/terminal-engine.ts",
+    "runtime/terminals.ts",
     "runtime/terrain.ts",
     "runtime/tracked-drive.ts",
+    "runtime/world-events.ts",
     "runtime/world-snapshot.ts",
     "runtime/world.ts"
    ]
   },
   "lab": {
-   "modules": 190,
-   "lines": 43827,
+   "modules": 195,
+   "lines": 46835,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -816,6 +825,8 @@
     "content/signal-migration.ts",
     "content/static-entity.ts",
     "content/surface-materials.ts",
+    "content/terminal-screen.ts",
+    "content/terminals.ts",
     "content/uv.ts",
     "content/validation-messages.ts",
     "content/visual-secret.ts",
@@ -939,15 +950,18 @@
     "runtime/signals.ts",
     "runtime/surveillance.ts",
     "runtime/suspension.ts",
+    "runtime/terminal-engine.ts",
+    "runtime/terminals.ts",
     "runtime/terrain.ts",
     "runtime/tracked-drive.ts",
+    "runtime/world-events.ts",
     "runtime/world-snapshot.ts",
     "runtime/world.ts"
    ]
   },
   "studio2d": {
-   "modules": 88,
-   "lines": 26325,
+   "modules": 90,
+   "lines": 27370,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -999,6 +1013,8 @@
     "content/speaker-prefabs.ts",
     "content/surface-materials.ts",
     "content/surveillance-prefabs.ts",
+    "content/terminal-screen.ts",
+    "content/terminals.ts",
     "content/uv.ts",
     "content/validation-messages.ts",
     "core/profile-advisor.ts",
@@ -1041,8 +1057,8 @@
    ]
   },
   "benchmark": {
-   "modules": 175,
-   "lines": 42605,
+   "modules": 180,
+   "lines": 45601,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1095,6 +1111,8 @@
     "content/signal-migration.ts",
     "content/static-entity.ts",
     "content/surface-materials.ts",
+    "content/terminal-screen.ts",
+    "content/terminals.ts",
     "content/uv.ts",
     "content/visual-secret.ts",
     "core/benchmark-scenarios.ts",
@@ -1216,15 +1234,18 @@
     "runtime/signals.ts",
     "runtime/surveillance.ts",
     "runtime/suspension.ts",
+    "runtime/terminal-engine.ts",
+    "runtime/terminals.ts",
     "runtime/terrain.ts",
     "runtime/tracked-drive.ts",
+    "runtime/world-events.ts",
     "runtime/world-snapshot.ts",
     "runtime/world.ts"
    ]
   },
   "session": {
-   "modules": 170,
-   "lines": 41878,
+   "modules": 175,
+   "lines": 44872,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1273,6 +1294,8 @@
     "content/signal-migration.ts",
     "content/static-entity.ts",
     "content/surface-materials.ts",
+    "content/terminal-screen.ts",
+    "content/terminals.ts",
     "content/uv.ts",
     "content/visual-secret.ts",
     "core/bus.ts",
@@ -1393,8 +1416,11 @@
     "runtime/signals.ts",
     "runtime/surveillance.ts",
     "runtime/suspension.ts",
+    "runtime/terminal-engine.ts",
+    "runtime/terminals.ts",
     "runtime/terrain.ts",
     "runtime/tracked-drive.ts",
+    "runtime/world-events.ts",
     "runtime/world-snapshot.ts",
     "runtime/world.ts"
    ]
@@ -2407,6 +2433,18 @@
      "kind": "static"
     },
     {
+     "to": "content/console-faces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-edit.ts",
+     "kind": "static"
+    },
+    {
      "to": "runtime/world.ts",
      "kind": "type"
     },
@@ -3087,6 +3125,10 @@
      "kind": "type"
     },
     {
+     "to": "apps/terminal-editor/index.ts",
+     "kind": "type"
+    },
+    {
      "to": "content/room-templates.ts",
      "kind": "static"
     },
@@ -3124,6 +3166,10 @@
     },
     {
      "to": "apps/automation-editor/index.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "apps/terminal-editor/index.ts",
      "kind": "dynamic"
     },
     {
@@ -3177,6 +3223,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
      "kind": "static"
     },
     {
@@ -4005,6 +4055,10 @@
      "kind": "static"
     },
     {
+     "to": "apps/terminal-ui.ts",
+     "kind": "type"
+    },
+    {
      "to": "runtime/editor-pick.ts",
      "kind": "static"
     },
@@ -4134,6 +4188,10 @@
     },
     {
      "to": "apps/browser-protocol.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "apps/terminal-ui.ts",
      "kind": "dynamic"
     }
    ]
@@ -4574,6 +4632,261 @@
     {
      "to": "apps/room-json-schema.ts",
      "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/terminal-editor/dom.ts",
+   "imports": []
+  },
+  {
+   "file": "apps/terminal-editor/fiches.ts",
+   "imports": [
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/console-faces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-parts.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/terminal-editor/dom.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/terminal-editor/forms.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/terminal-editor/forms.ts",
+   "imports": [
+    {
+     "to": "content/terminal-parts.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/console-faces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/terminal-editor/dom.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/terminal-editor/graph.ts",
+   "imports": [
+    {
+     "to": "content/terminal-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-nodes.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "apps/terminal-editor/index.ts",
+   "imports": [
+    {
+     "to": "content/console-faces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/terminal-lint.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-nodes.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-parts.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-templates.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/console/face-painter.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/sandbox-editor.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/session.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/terminal-editor/dom.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/terminal-editor/fiches.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/terminal-editor/forms.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/terminal-editor/graph.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/terminal-editor/node-fiche.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/terminal-editor/test-panel.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/terminal-editor/node-fiche.ts",
+   "imports": [
+    {
+     "to": "content/console-faces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-nodes.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-parts.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/terminal-editor/dom.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/terminal-editor/forms.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/terminal-editor/test-panel.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/terminal-lint.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-parts.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/terminal-engine.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/terminal-sim.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/terminal-editor/dom.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/terminal-editor/forms.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/terminal-ui.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-screen.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/terminal-engine.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/terminal-framing.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/world-snapshot.ts",
+     "kind": "type"
     }
    ]
   },
@@ -5590,6 +5903,10 @@
      "kind": "dynamic"
     },
     {
+     "to": "content/terminals-lab.ts",
+     "kind": "dynamic"
+    },
+    {
      "to": "content/motions-lab.ts",
      "kind": "dynamic"
     },
@@ -6595,6 +6912,10 @@
     {
      "to": "content/mesh-config.ts",
      "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
     }
    ]
   },
@@ -6728,6 +7049,142 @@
     {
      "to": "content/room.ts",
      "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/terminal-edit.ts",
+   "imports": [
+    {
+     "to": "content/terminal-templates.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-nodes.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/terminal-lint.ts",
+   "imports": [
+    {
+     "to": "content/reactions.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/terminal-nodes.ts",
+   "imports": [
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/terminal-parts.ts",
+   "imports": [
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/animation/schema.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/console-faces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/reactions.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/reaction-words.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/terminal-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/terminal-screen.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/terminal-templates.ts",
+   "imports": [
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/terminals-lab.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/terminals.ts",
+   "imports": [
+    {
+     "to": "content/reactions.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/console-faces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/animation/schema.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
     }
    ]
   },
@@ -8090,7 +8547,12 @@
   },
   {
    "file": "rendering/kit/console-layout.ts",
-   "imports": []
+   "imports": [
+    {
+     "to": "content/terminal-screen.ts",
+     "kind": "static"
+    }
+   ]
   },
   {
    "file": "rendering/kit/footprint.ts",
@@ -9005,6 +9467,10 @@
      "kind": "static"
     },
     {
+     "to": "runtime/terminals.ts",
+     "kind": "type"
+    },
+    {
      "to": "runtime/notebook.ts",
      "kind": "static"
     },
@@ -9373,6 +9839,102 @@
    ]
   },
   {
+   "file": "runtime/terminal-engine.ts",
+   "imports": [
+    {
+     "to": "content/reactions.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/console-faces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-settings.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/animation/schema.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/terminal-framing.ts",
+   "imports": [
+    {
+     "to": "content/terminal-screen.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/terminal-screen.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot-body.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/terminal-sim.ts",
+   "imports": [
+    {
+     "to": "content/reactions.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-settings.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/reactions.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/terminal-engine.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/terminals.ts",
+   "imports": [
+    {
+     "to": "core/bus.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/reactions.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/terminal-engine.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world-events.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "runtime/terrain.ts",
    "imports": [
     {
@@ -9387,6 +9949,19 @@
     {
      "to": "runtime/robot.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/world-events.ts",
+   "imports": [
+    {
+     "to": "core/bus.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/reactions.ts",
+     "kind": "type"
     }
    ]
   },
@@ -9407,6 +9982,10 @@
     },
     {
      "to": "runtime/reactions.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/terminals.ts",
      "kind": "static"
     }
    ]
@@ -9485,6 +10064,22 @@
     {
      "to": "content/reactions.ts",
      "kind": "static"
+    },
+    {
+     "to": "runtime/terminals.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/terminal-engine.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/world-events.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "type"
     },
     {
      "to": "content/reaction-clips.ts",
@@ -9597,6 +10192,14 @@
     {
      "to": "runtime/photo-sight.ts",
      "kind": "static"
+    },
+    {
+     "to": "content/terminal-screen.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/reactions.ts",
+     "kind": "dynamic"
     }
    ]
   }

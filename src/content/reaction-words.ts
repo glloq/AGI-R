@@ -6,7 +6,7 @@ import { properties } from './animation/properties';
 import { motionDuration } from './reaction-clips';
 import { plainNumber, plainSeconds } from './mechanism-summary';
 import { ports, signalKind, type Entity, type Room } from './room';
-import { comparisonWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
+import { comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
 import { capabilityLabels, capabilityOpLabels } from './level-settings';
 import { actionText, quoted, releaseText } from './wiring-reading';
@@ -19,6 +19,7 @@ export type ReactionRoom = Pick<Room, 'entities' | 'links'> & {
   readonly animations?: Animations | undefined;
   readonly memories?: readonly Memory[] | undefined;
   readonly reactions?: readonly Reaction[] | undefined;
+  readonly terminals?: readonly { readonly id: string; readonly label?: string }[] | undefined;
   readonly motions?: readonly Motion[] | undefined;
 };
 
@@ -143,7 +144,14 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'memory-step': return `${memoryName(room, trigger.memory)} passe à ${quoted(trigger.step)}`;
     case 'message': return `le message ${quoted(trigger.message)} est envoyé`;
     case 'every': return `toutes les ${seconds(trigger.seconds)}`;
+    case 'terminal': return `${terminalName(room, trigger.terminal)} ${terminalEventWords[trigger.event]}${trigger.detail ? ` ${quoted(trigger.detail)}` : ''}`;
   }
+}
+
+/** A programmable terminal by its label (docs/47). */
+export function terminalName(room: ReactionRoom, id: string) {
+  const terminal = room.terminals?.find(item => item.id === id);
+  return terminal ? `le terminal ${quoted(terminal.label ?? terminal.id)}` : 'un terminal supprimé';
 }
 
 export function termText(room: ReactionRoom, term: Term): string {
@@ -199,6 +207,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
       const target = step.reaction === undefined ? undefined : room.reactions?.find(item => item.id === step.reaction);
       return step.reaction === undefined ? 'Arrêter cette réaction' : `Arrêter la réaction ${target ? quoted(target.label) : '(supprimée)'}`;
     }
+    case 'terminal': return `${terminalOpWords[step.op]} ${terminalName(room, step.terminal)}${step.target ? ` : ${quoted(step.target)}` : ''}${step.text ? ` (${quoted(step.text)})` : ''}`;
     case 'repeat': return step.times === 'forever' ? 'Répéter sans fin' : `Répéter ${step.times} fois`;
     case 'if': return `Si ${conditionText(room, step.if)}`;
     case 'animate': return `Animer ${entityName(room, step.entity)} : ${motionSummary(step.tracks)}`;
@@ -368,15 +377,16 @@ export const roomIds = (room: ReactionRoom) => [...room.entities.map(item => ite
 // ---- Families, roles and parts of a sentence (the atelier's icons and links) --------------------
 
 /** What starts a reaction, by family: the icon of a list row, the colour of a « Quand » line. */
-export type TriggerFamily = 'object' | 'memory' | 'clip' | 'message' | 'time' | 'level';
+export type TriggerFamily = 'object' | 'memory' | 'clip' | 'message' | 'time' | 'level' | 'terminal';
 export function triggerFamily(trigger: Trigger): TriggerFamily {
   if ('entity' in trigger) return 'object';
   if ('memory' in trigger) return 'memory';
   if ('clip' in trigger) return 'clip';
+  if (trigger.on === 'terminal') return 'terminal';
   return trigger.on === 'message' ? 'message' : trigger.on === 'every' ? 'time' : 'level';
 }
 /** What an action does, by family: the icon of a « Faire » line and the entries of « + action ». */
-export type StepFamily = 'object' | 'motion' | 'camera' | 'robot' | 'time' | 'memory' | 'clip' | 'sound' | 'say' | 'send' | 'control';
+export type StepFamily = 'object' | 'motion' | 'camera' | 'robot' | 'time' | 'memory' | 'clip' | 'sound' | 'say' | 'send' | 'terminal' | 'control';
 export function stepFamily(step: Step): StepFamily {
   switch (step.do) {
     case 'set': case 'toggle': case 'pulse': case 'set-number': return 'object';
@@ -389,6 +399,7 @@ export function stepFamily(step: Step): StepFamily {
     case 'sound': return 'sound';
     case 'say': return 'say';
     case 'send': return 'send';
+    case 'terminal': return 'terminal';
     default: return 'control';
   }
 }

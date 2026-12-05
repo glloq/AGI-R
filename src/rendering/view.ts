@@ -537,11 +537,16 @@ export class View {
     const factor = Math.min(scale, 1920 / Math.max(1, hostWidth), 1080 / Math.max(1, hostHeight));
     const width = Math.max(1, Math.floor(hostWidth * factor));
     const height = Math.max(1, Math.floor(hostHeight * factor));
-    if (width !== this.width || height !== this.height) {
+    if (width !== this.width || height !== this.height || this.lensShift !== this.appliedShift || this.lensRise !== this.appliedRise) {
       this.width = width;
       this.height = height;
       this.camera.aspect = width / height;
       this.renderer.setSize(width, height, false);
+      // The terminal's split view (docs/47 § 5): the picture's centre moves right, under the text.
+      this.appliedShift = this.lensShift;
+      this.appliedRise = this.lensRise;
+      if (this.lensShift || this.lensRise) this.camera.setViewOffset(width, height, -this.lensShift * width, this.lensRise * height, width, height);
+      else this.camera.clearViewOffset();
       this.camera.updateProjectionMatrix();
     }
     let posed = false;
@@ -1444,6 +1449,25 @@ export class View {
     this.changes++;
   }
 
+  private lensShift = 0;
+  /** Narrow windows: the text is a band at the bottom, the picture's centre moves up instead. */
+  private lensRise = 0;
+  private appliedRise = 0;
+  private appliedShift = 0;
+  /**
+   * Moves the centre of the picture right by `fraction` of the width (0: centred). The terminal
+   * covers the left of the canvas with its text: the object it frames is drawn in the rest, by the
+   * same camera and the same renderer (no second view, no second context).
+   */
+  setLensShift(fraction: number, rise = 0) {
+    const value = Math.max(0, Math.min(0.45, fraction));
+    const up = Math.max(0, Math.min(0.45, rise));
+    if (value === this.lensShift && up === this.lensRise) return;
+    this.lensShift = value;
+    this.lensRise = up;
+    this.changes++;
+  }
+
   /**
    * Shows or hides the pivot of the edit camera (the session shows it while the camera is being
    * moved, if the author keeps it on). Drawn at the next frame; nothing is drawn for it alone.
@@ -1474,7 +1498,7 @@ export class View {
   private screenView(world: World, entity: Entity) {
     const state = world.consoles.get(entity.id);
     if (entity.mechanism?.type !== 'ai-console' || !state) return undefined;
-    return consoleScreen(entity.mechanism, state, insertedDisk(world.room.entities, state), world.seconds);
+    return consoleScreen(entity.mechanism, state, insertedDisk(world.room.entities, state), world.seconds, world.terminalFace(entity.id));
   }
 
   /**

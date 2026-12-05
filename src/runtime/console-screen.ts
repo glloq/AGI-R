@@ -26,11 +26,31 @@ function allowed(config: AiConsole, face: FaceId | undefined, fallback: FaceId =
   return face && config.faces.includes(face) ? face : fallback;
 }
 
-export function consoleScreen(config: AiConsole, state: Readonly<ConsoleState>, disk: { id: string; content: Disk } | undefined, time: number): ScreenView {
+/**
+ * What a terminal program (docs/47 § 10) shows on its console: its expression, its mouth moving
+ * while its text is typed out, or a picture. Undefined: the console's own screen.
+ */
+export interface ProgramFace {
+  readonly face?: string | undefined;
+  readonly speaking: boolean;
+  readonly image?: string | null | undefined;
+}
+
+/** Mouth shapes alternated while the program speaks, those the room declared (none: no lip-sync). */
+const MOUTH: readonly FaceId[] = ['talk-a', 'talk-closed', 'talk-o', 'talk-closed'];
+const MOUTH_SECONDS = 0.12;
+
+export function consoleScreen(config: AiConsole, state: Readonly<ConsoleState>, disk: { id: string; content: Disk } | undefined, time: number, program?: ProgramFace): ScreenView {
   if (!state.power) return { mode: 'off' };
   if (time - state.poweredAt < BOOT_SECONDS) return { mode: 'boot' };
+  if (disk && time - state.diskAt < READ_SECONDS) return { mode: 'disk', face: allowed(config, 'loading'), title: disk.content.label, text: 'Lecture…' };
+  if (program) {
+    if (program.image) return { mode: 'image', image: program.image, colour: false };
+    const mouths = MOUTH.filter(face => config.faces.includes(face));
+    if (program.speaking && mouths.length > 1) return { mode: 'face', face: mouths[Math.floor(time / MOUTH_SECONDS) % mouths.length]! };
+    if (program.face) return { mode: 'face', face: allowed(config, program.face as FaceId) };
+  }
   if (disk) {
-    if (time - state.diskAt < READ_SECONDS) return { mode: 'disk', face: allowed(config, 'loading'), title: disk.content.label, text: 'Lecture…' };
     const accepted = config.accepts.includes(disk.id);
     // A readable floppy with a picture shows it (a corrupt one never does).
     if (disk.content.image && disk.content.kind !== 'corrupt') {

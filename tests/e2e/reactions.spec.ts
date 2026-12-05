@@ -61,8 +61,8 @@ test('réactions : liste par énigme, fiche lue en phrase, nouvelle réaction de
   await expect(sentence).toHaveText('Quand on actionne « Interrupteur libre » : Basculer « Porte libre ».');
   // « + action » opens the families of actions; « Attendre », then 2 s.
   await card.locator('[data-key="do.add"]').click();
-  // 27 entries since « Capacité du robot » (ADR 0087).
-  await expect(card.locator('[data-rx-picker="do"] [data-rx-pick]')).toHaveCount(27);
+  // 28 entries since « Commander un terminal » (docs/47) and « Capacité du robot » (ADR 0087).
+  await expect(card.locator('[data-rx-picker="do"] [data-rx-pick]')).toHaveCount(28);
   await card.locator('[data-rx-pick="wait"]').click();
   await expect(card.locator('[data-rx-picker]')).toHaveCount(0);
   await card.locator('[data-key="do.1.seconds"]').fill('2');

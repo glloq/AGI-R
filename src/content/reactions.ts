@@ -62,7 +62,7 @@ export function memoryStart(memory: Memory): boolean | number {
  * A state read when a reaction is triggered (or awaited): an object or a memory that is on or off,
  * a number compared to a value, a memory at a step, an animation running or done.
  */
-const termSchema = z.union([
+export const termSchema = z.union([
   z.strictObject({ entity: id, is: z.boolean() }),
   z.strictObject({ entity: id, compare: z.enum(comparisons), value: num(-1e6, 1e6) }),
   z.strictObject({ memory: id, is: z.boolean() }),
@@ -71,6 +71,34 @@ const termSchema = z.union([
   z.strictObject({ clip: id, is: z.enum(['running', 'done', 'idle']) }),
 ]);
 export type Term = z.infer<typeof termSchema>;
+
+/** What a term reads (the reactions' runner, the terminals' engine and the Lab's simulator). */
+export interface TermReader {
+  /** The signal of an object (and of a memory: memories are signals of the room too). */
+  signal(entity: string): boolean | number | undefined;
+  memory(id: string): boolean | number | undefined;
+  /** The declaration of a memory (steps are read by name). */
+  declared(id: string): Memory | undefined;
+  clip(id: string): 'idle' | 'playing' | 'paused' | 'done' | undefined;
+}
+
+/**
+ * Whether one state holds: the single evaluation of a term, shared by Automatiser and the
+ * terminals (docs/47 § 9: no second implementation of the conditions).
+ */
+export function termHolds(term: Term, read: TermReader): boolean {
+  if ('clip' in term) {
+    const status = read.clip(term.clip) ?? 'idle';
+    return term.is === 'running' ? status === 'playing' || status === 'paused' : term.is === 'done' ? status === 'done' : status === 'idle';
+  }
+  const value = 'entity' in term ? read.signal(term.entity) : read.memory(term.memory);
+  if ('is' in term) return (value === true) === term.is;
+  if ('step' in term) {
+    const memory = read.declared(term.memory);
+    return memory?.kind === 'steps' && value === memory.values.indexOf(term.step) + 1;
+  }
+  return typeof value === 'number' && compareValue(term.compare, value, term.value);
+}
 
 const conditionSchema = z.strictObject({
   /** `all`: every term; `any`: one at least; `at-least`: `count` of them. */
@@ -81,6 +109,36 @@ const conditionSchema = z.strictObject({
 export type Condition = z.infer<typeof conditionSchema>;
 
 // ---- Triggers -----------------------------------------------------------------------------------
+
+/**
+ * Events a programmable terminal publishes (v41, docs/47), as Automatiser and the bus name them.
+ * Instants, never states: `accepted` says an answer was accepted, not that a door is open.
+ */
+export const terminalEvents = [
+  'connected', 'disconnected', 'command', 'choice', 'accepted', 'rejected', 'shown', 'hint',
+  'dialogue-start', 'dialogue-end', 'variable', 'mode', 'received',
+] as const;
+export type TerminalEvent = (typeof terminalEvents)[number];
+/** How the atelier phrases a terminal event (« quand le terminal … »). */
+export const terminalEventWords: Readonly<Record<TerminalEvent, string>> = {
+  connected: 'reçoit une connexion', disconnected: 'est quitté', command: 'reçoit une commande', choice: 'reçoit un choix',
+  accepted: 'accepte une réponse', rejected: 'refuse une réponse', shown: 'affiche un message', hint: 'donne un indice',
+  'dialogue-start': 'commence un dialogue', 'dialogue-end': 'termine un dialogue', variable: 'change une variable',
+  mode: 'change de mode', received: 'reçoit un signal',
+};
+
+/** What Automatiser may ask of a terminal (v41): messages, dialogues, modes, commands, hints… */
+export const terminalOps = [
+  'say', 'append', 'dialogue', 'mode', 'enable-command', 'disable-command', 'unlock-hint', 'face', 'image',
+  'power-on', 'power-off', 'lock', 'unlock', 'reset', 'close', 'set-var',
+] as const;
+export type TerminalOp = (typeof terminalOps)[number];
+export const terminalOpWords: Readonly<Record<TerminalOp, string>> = {
+  say: 'Faire dire', append: 'Ajouter à l’historique de', dialogue: 'Lancer un dialogue sur', mode: 'Changer le mode de',
+  'enable-command': 'Activer une commande de', 'disable-command': 'Désactiver une commande de', 'unlock-hint': 'Débloquer un indice de',
+  face: 'Changer l’expression de', image: 'Afficher une image sur', 'power-on': 'Allumer', 'power-off': 'Éteindre', lock: 'Verrouiller',
+  unlock: 'Déverrouiller', reset: 'Réinitialiser la session de', close: 'Fermer l’interaction avec', 'set-var': 'Modifier une variable de',
+};
 
 /** An instant: never « while ». Several triggers of one reaction mean « one or the other ». */
 const triggerSchema = z.discriminatedUnion('on', [
@@ -102,6 +160,11 @@ const triggerSchema = z.discriminatedUnion('on', [
   z.strictObject({ on: z.literal('memory-step'), memory: id, step: text(1, 30) }),
   z.strictObject({ on: z.literal('message'), message: id }),
   z.strictObject({ on: z.literal('every'), seconds: num(0.1, REACTION_LIMITS.every) }),
+  /**
+   * v41 (docs/47): something happened at a programmable terminal. `detail` narrows it: the
+   * command, choice, dialogue, hint, mode or variable concerned (any when absent).
+   */
+  z.strictObject({ on: z.literal('terminal'), terminal: id, event: z.enum(terminalEvents), detail: z.optional(text(1, 64)) }),
 ]);
 export type Trigger = z.infer<typeof triggerSchema>;
 
@@ -196,6 +259,11 @@ const simpleSteps = [
   step({ do: z.literal('camera-back') }),
   /** One action of R-01, through its real capabilities. */
   step({ do: z.literal('robot'), action: robotCommandSchema }),
+  /**
+   * v41 (docs/47): an order to a programmable terminal. `target` names its command, hint,
+   * dialogue or variable; `text` is the message, the face, the mode, the image or the value.
+   */
+  step({ do: z.literal('terminal'), terminal: id, op: z.enum(terminalOps), target: z.optional(id), text: z.optional(text(1, 400)) }),
   /**
    * A capability of R-01 changes (v40, ADR 0087): made known or hidden in the HUD, broken or
    * repaired, switched off or back on, installed as its floppy would. Never past the level's `off`.
@@ -307,6 +375,25 @@ export interface ReactionRoom {
   readonly memories?: readonly Memory[] | undefined;
   readonly animations?: { readonly clips: readonly { readonly id: string; readonly label: string; readonly loop?: unknown }[]; readonly cameras?: readonly { readonly id: string; readonly label: string }[] } | undefined;
   readonly motions?: readonly Motion[] | undefined;
+  /** Programmable terminals (v41): what a terminal trigger or order may name. */
+  readonly terminals?: readonly ReactionTerminal[] | undefined;
+}
+/** A terminal as Automatiser sees it: its id and the ids of what it holds. */
+export interface ReactionTerminal {
+  readonly id: string;
+  readonly label?: string;
+  readonly commands: readonly { readonly id: string }[];
+  readonly hints: readonly { readonly id: string }[];
+  readonly dialogues: readonly { readonly id: string }[];
+  readonly variables: readonly { readonly id: string }[];
+}
+/** The ids a terminal order may name in `target`, by operation. */
+export function terminalTargets(terminal: ReactionTerminal, op: TerminalOp): readonly string[] | undefined {
+  if (op === 'enable-command' || op === 'disable-command') return terminal.commands.map(item => item.id);
+  if (op === 'unlock-hint') return terminal.hints.map(item => item.id);
+  if (op === 'dialogue') return terminal.dialogues.map(item => item.id);
+  if (op === 'set-var') return terminal.variables.map(item => item.id);
+  return undefined;
 }
 /** What the room schema knows about mechanisms, given here (content/room.ts imports this module). */
 export interface ReactionPorts {
@@ -330,6 +417,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
   const memories = new Map((room.memories ?? []).map(memory => [memory.id, memory]));
   const clips = new Set((room.animations?.clips ?? []).map(clip => clip.id));
   const reactionIds = new Set<string>();
+  const terminals = new Map((room.terminals ?? []).map(terminal => [terminal.id, terminal]));
   const motions = new Map((room.motions ?? []).map(motion => [motion.id, motion]));
   (room.motions ?? []).forEach((motion, index) => {
     if ((room.motions ?? []).findIndex(item => item.id === motion.id) !== index) issue(['motions', index, 'id'], 'Deux mouvements enregistrés portent le même identifiant.');
@@ -418,6 +506,14 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         }
         case 'add-memory': checkMemory(at, step.memory, 'number'); if (memories.get(step.memory)?.kind === 'steps') issue(at, 'Une étape se choisit par son nom (« Passer à l’étape »).'); break;
         case 'toggle-memory': checkMemory(at, step.memory, 'boolean'); break;
+        case 'terminal': {
+          const terminal = terminals.get(step.terminal);
+          if (!terminal) { issue(at, 'Cette action vise un terminal programmable absent de la salle.'); break; }
+          const targets = terminalTargets(terminal, step.op);
+          if (targets && (step.target === undefined || !targets.includes(step.target))) issue(at, 'Cette action nomme un élément que ce terminal n’a pas.');
+          if (['say', 'append', 'face', 'mode', 'image'].includes(step.op) && step.text === undefined) issue(at, 'Cette action attend un texte ou une valeur.');
+          break;
+        }
         case 'stop-reaction': if (step.reaction !== undefined && !(room.reactions ?? []).some(item => item.id === step.reaction)) issue(at, 'Cette action arrête une réaction qui n’existe pas.'); break;
         case 'animate': case 'behave': case 'stop-motion': case 'motion':
           if (!entities.has(step.entity)) issue([...at, 'entity'], 'Ce mouvement vise un objet absent de la salle.');
@@ -456,6 +552,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         case 'memory-changes': checkMemory(where, trigger.memory); break;
         case 'memory-reaches': checkMemory(where, trigger.memory, 'number'); break;
         case 'memory-step': checkMemory(where, trigger.memory, 'steps'); checkStep(where, trigger.memory, trigger.step); break;
+        case 'terminal': if (!terminals.has(trigger.terminal)) issue(where, 'Ce déclencheur nomme un terminal programmable absent de la salle.'); break;
         default: break;
       }
     });

@@ -2,8 +2,8 @@ import { animationCues } from '../../content/animation/schema';
 import { cueLabels } from '../../content/animation/words';
 import { roomSchema, type Room } from '../../content/room';
 import {
-  comparisons, comparisonWords, reactionMemories, REACTION_LIMITS, rerunModes, walkSteps,
-  type Comparison, type Condition, type Memory, type Reaction, type Rerun, type Step, type Term, type Trigger,
+  comparisons, comparisonWords, reactionMemories, REACTION_LIMITS, rerunModes, terminalEvents, terminalEventWords, terminalOps, terminalOpWords, terminalTargets, walkSteps,
+  type Comparison, type Condition, type Memory, type Reaction, type Rerun, type Step, type Term, type TerminalOp, type Trigger,
 } from '../../content/reactions';
 import {
   actionKey, detects, freshId, isInteractive, linkedInputs, memoryKindNames, memoryText, objectActions, objectRoles, objectTerms, objectTriggers,
@@ -12,6 +12,9 @@ import {
 } from '../../content/reaction-words';
 import { applyModel, reactionModels } from '../../content/reaction-models';
 import { describeError } from '../../content/validation-messages';
+import { faceIds } from '../../content/console-faces';
+import { terminalModes, terminalModeWords } from '../../content/terminals';
+import { messageTable } from '../../content/terminal-edit';
 import type { World } from '../../runtime/world';
 import { icon, type IconName } from '../icons';
 import { button, el, glyph, iconButton, iconNode, numberField, select, textField } from './reaction-dom';
@@ -62,10 +65,10 @@ type ListPath = readonly (number | ListKey)[];
 type Chosen = { readonly kind: 'reaction' | 'memory' | 'motion'; readonly id: string } | undefined;
 type Tab = 'reactions' | 'memories' | 'motions';
 
-const triggerIcons: Readonly<Record<TriggerFamily, IconName>> = { object: 'hand', memory: 'memory', clip: 'film', message: 'send', time: 'clock', level: 'flag' };
-const stepIcons: Readonly<Record<StepFamily, IconName>> = { object: 'hand', motion: 'move', camera: 'camera', robot: 'robot', time: 'clock', memory: 'memory', clip: 'film', sound: 'sound', say: 'message', send: 'send', control: 'branch' };
+const triggerIcons: Readonly<Record<TriggerFamily, IconName>> = { object: 'hand', memory: 'memory', clip: 'film', message: 'send', time: 'clock', level: 'flag', terminal: 'terminal' };
+const stepIcons: Readonly<Record<StepFamily, IconName>> = { object: 'hand', motion: 'move', camera: 'camera', robot: 'robot', time: 'clock', memory: 'memory', clip: 'film', sound: 'sound', say: 'message', send: 'send', terminal: 'terminal', control: 'branch' };
 const stepFamilyNames: Readonly<Record<StepFamily, string>> = {
-  object: 'Objet', motion: 'Mouvement', camera: 'Caméra', robot: 'R-01', time: 'Temps', memory: 'Mémoire', clip: 'Animation', sound: 'Son', say: 'Message au joueur', send: 'Message aux réactions', control: 'Déroulement',
+  object: 'Objet', motion: 'Mouvement', camera: 'Caméra', robot: 'R-01', time: 'Temps', memory: 'Mémoire', clip: 'Animation', sound: 'Son', say: 'Message au joueur', send: 'Message aux réactions', terminal: 'Terminal programmable', control: 'Déroulement',
 };
 /** The list at `path` in `steps`, replaced by what `change` makes of it (immutably). */
 function editList(steps: readonly Step[], path: ListPath, change: (list: Step[]) => Step[]): Step[] {
@@ -134,7 +137,8 @@ const pickGroups: readonly { readonly label: string; readonly picks: readonly Pi
   ] },
   { label: 'Mémoires et messages', picks: [
     { id: 'memory', label: 'Changer une mémoire', hint: 'oui / non, compter, étape', icon: 'memory', family: 'memory' },
-    { id: 'send', label: 'Envoyer un message', hint: 'à d’autres réactions', icon: 'send', family: 'send' },
+    { id: 'send', label: 'Envoyer un message', hint: 'à d’autres réactions et aux terminaux', icon: 'send', family: 'send' },
+    { id: 'terminal', label: 'Commander un terminal', hint: 'faire dire, dialogue, commande, indice…', icon: 'terminal', family: 'terminal' },
     { id: 'clip', label: 'Une animation', hint: 'jouer, arrêter, attendre', icon: 'film', family: 'clip' },
   ] },
 ];
@@ -466,10 +470,12 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   }
   const memoryTerm = (memory: Memory): Term =>
     memory.kind === 'flag' ? { memory: memory.id, is: true } : memory.kind === 'steps' ? { memory: memory.id, step: memory.values[0]! } : { memory: memory.id, compare: 'equal', value: memory.max };
-  const knownMessages = () => [...new Set(reactions().flatMap(reaction => [
+  const knownMessages = () => [...new Set([...reactions().flatMap(reaction => [
     ...reaction.when.flatMap(trigger => (trigger.on === 'message' ? [trigger.message] : [])),
     ...[...walkSteps(reaction.do)].flatMap(({ step }) => (step.do === 'send' ? [step.message] : [])),
-  ]))];
+  ]), ...(room?.terminals?.length ? messageTable(room).map(entry => entry.message) : [])])];
+  const terminals = () => room?.terminals ?? [];
+  const terminalOptions = () => terminals().map(item => [`t:${item.id}`, item.label] as const);
   /** The object commanded by « + action »: the selection, else one this reaction does not command yet. */
   function objectStep(): Step | undefined {
     if (!room) return undefined;
@@ -508,6 +514,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if ('entity' in trigger) return `e:${trigger.entity}`;
     if ('memory' in trigger) return `m:${trigger.memory}`;
     if ('clip' in trigger) return `c:${trigger.clip}`;
+    if (trigger.on === 'terminal') return `t:${trigger.terminal}`;
     return trigger.on === 'message' ? 'msg' : trigger.on === 'every' ? 'time' : 'level';
   }
   function memoryTriggers(memory: Memory): [string, string, () => Trigger][] {
@@ -522,6 +529,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (kind === 'e') { const entity = entityOf(id); return entity ? objectTriggers(entity).map(choice => [choice.value, choice.label, choice.make]) : []; }
     if (kind === 'm') { const memory = memories().find(item => item.id === id); return memory ? memoryTriggers(memory) : []; }
     if (kind === 'c') return [['clip-starts', 'commence', () => ({ on: 'clip-starts', clip: id })], ['clip-ends', 'se termine', () => ({ on: 'clip-ends', clip: id })]];
+    if (kind === 't') return terminalEvents.map(event => [event, terminalEventWords[event], () => ({ on: 'terminal', terminal: id, event })]);
     if (kind === 'msg') return [['message', 'est envoyé', () => ({ on: 'message', message: knownMessages()[0] ?? 'signal' })]];
     if (kind === 'time') return [['every', 'toutes les…', () => ({ on: 'every', seconds: 2 })]];
     return [['level-starts', 'commence', () => ({ on: 'level-starts' })], ['objectives-done', 'est résolu (tous les objectifs)', () => ({ on: 'objectives-done' })]];
@@ -537,11 +545,12 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'Objets', options: objectOptions(item => objectTriggers(item).length > 0) },
       { group: 'Mémoires', options: memoryOptions() },
       { group: 'Animations', options: clipOptions() },
+      { group: 'Terminaux', options: terminalOptions() },
       { group: 'Autres', options: [['level', 'le niveau'], ['msg', 'un message'], ['time', 'le temps qui passe']] },
     ], subject, value => { const first = triggerEvents(value)[0]; if (first) set(first[2]()); }, 'Ce qui déclenche'));
     if ('entity' in trigger) row.append(pipetteButton(`${key}.subject`, id => { const entity = entityOf(id); const made = entity ? objectTriggers(entity).find(choice => choice.value === trigger.on) ?? objectTriggers(entity)[0] : undefined; if (!made) return false; set(made.make()); return true; }));
     const events = triggerEvents(subject);
-    row.append(select(`${key}.event`, events.map(([value, text]) => [value, text] as const), trigger.on, value => { const made = events.find(([item]) => item === value); if (made) set(made[2]()); }, 'Ce qui arrive'));
+    row.append(select(`${key}.event`, events.map(([value, text]) => [value, text] as const), trigger.on === 'terminal' ? trigger.event : trigger.on, value => { const made = events.find(([item]) => item === value); if (made) set(made[2]()); }, 'Ce qui arrive'));
     if (trigger.on === 'held' || trigger.on === 'every') row.append(numberField(`${key}.seconds`, trigger.seconds, seconds => set({ ...trigger, seconds }), { min: 0.1, max: REACTION_LIMITS.wait, step: 0.1, label: 'Secondes' }), ' s');
     if (trigger.on === 'reaches' || trigger.on === 'memory-reaches') {
       row.append(select(`${key}.compare`, comparisons.map(mode => [mode, mode === 'equal' ? 'exactement' : comparisonWords[mode].replace('vaut ', '')] as const), trigger.compare, compare => set({ ...trigger, compare: compare as Comparison }), 'Comparaison'));
@@ -552,6 +561,11 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       row.append(select(`${key}.step`, (memory?.kind === 'steps' ? memory.values : []).map(name => [name, name] as const), trigger.step, step => set({ ...trigger, step }), 'Étape'));
     }
     if (trigger.on === 'message') row.append(textField(`${key}.message`, trigger.message, text => set({ ...trigger, message: toId(text) }), { label: 'Nom du message', list: 'rx-messages', max: 60 }));
+    if (trigger.on === 'terminal') {
+      // « reçoit la commande X », « affiche… » : empty means any (docs/47 § 4).
+      row.append(textField(`${key}.detail`, trigger.detail ?? '', text => set(text.trim() ? { ...trigger, detail: toId(text) } : without(trigger, 'detail')),
+        { label: 'Lequel (commande, choix, dialogue, indice, variable ; vide : n’importe lequel)', max: 64 }));
+    }
     if (count > 1) row.append(el('span', { class: 'rx-tools' }, iconButton('close', 'Retirer ce déclencheur', { class: 'rx-icon-button rx-remove', 'data-key': `${key}.remove` }, () => changeReaction(reaction => ({ ...reaction, when: reaction.when.filter((_, at) => at !== index) })))));
     return row;
   }
@@ -621,6 +635,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if ('entity' in step) return `e:${step.entity}`;
     if ('memory' in step) return `m:${step.memory}`;
     if ('clip' in step) return `c:${step.clip}`;
+    if (step.do === 'terminal') return `t:${step.terminal}`;
     if (step.do === 'capability') return `k:${step.capability}`;
     return step.do;
   }
@@ -634,6 +649,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       const verbs = [['play', 'Jouer'], ['wait-clip', 'Attendre la fin de'], ['stop', 'Arrêter'], ['pause', 'Mettre en pause'], ['resume', 'Reprendre'], ['rewind', 'Remettre au début']] as const;
       return verbs.map(([verb, text]) => [verb, text, () => ({ do: verb, clip: id }) as Step]);
     }
+    if (kind === 't') return terminalOps.map(op => [op, terminalOpWords[op], () => terminalStep(id, op)]);
     if (kind === 'k') {
       const capability = capabilityCatalog.find(item => item.id === id)?.id;
       return capability ? capabilityOps.map(op => [op, capabilityOpLabels[op], () => ({ do: 'capability', capability, op })]) : [];
@@ -647,7 +663,15 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     }
     return [];
   }
+  /** An order to a terminal with what it needs filled in: the first command, hint, dialogue or variable it names. */
+  function terminalStep(terminal: string, op: TerminalOp): Step {
+    const program = terminals().find(item => item.id === terminal);
+    const target = program ? terminalTargets(program, op)?.[0] : undefined;
+    const text = op === 'say' || op === 'append' ? 'Message du terminal' : op === 'face' ? 'happy' : op === 'mode' ? 'command' : op === 'image' ? undefined : op === 'set-var' ? 'oui' : undefined;
+    return { do: 'terminal', terminal, op, ...(target ? { target } : {}), ...(text ? { text } : {}) };
+  }
   function verbKey(step: Step): string {
+    if (step.do === 'terminal') return step.op;
     if ('entity' in step) return actionKey(step);
     if (step.do === 'set-memory') return typeof step.value === 'boolean' ? (step.value ? 'on' : 'off') : 'set-memory';
     if (step.do === 'add-memory') return step.value < 0 ? 'remove' : 'add';
@@ -672,6 +696,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       case 'say': return { do: 'say', text: 'Message au joueur', seconds: 4 };
       case 'capability': return subjectStep(`k:${capabilityCatalog[0]!.id}`);
       case 'send': return { do: 'send', message: knownMessages()[0] ?? 'signal' };
+      case 'terminal': { const first = terminals()[0]; return first ? terminalStep(first.id, 'say') : undefined; }
       case 'repeat': return { do: 'repeat', times: 2, steps: [{ do: 'wait', seconds: 1 }] };
       case 'if': { const term = defaultTerm(); return term ? { do: 'if', if: { mode: 'all', terms: [term] }, then: [{ do: 'wait', seconds: 1 }] } : undefined; }
       case 'stop-reaction': return { do: 'stop-reaction' };
@@ -685,6 +710,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (id === 'memory' && !memories().length) return 'créez d’abord une mémoire';
     if (id === 'clip' && !room?.animations?.clips.length) return 'aucune animation dans la salle';
     if (id === 'object' && !objectStep()) return 'aucun objet à commander';
+    if (id === 'terminal' && !terminals().length) return 'aucun terminal programmé (page « Terminaux »)';
     if ((id === 'wait-until' || id === 'if') && !defaultTerm()) return 'rien à lire dans la salle';
     return undefined;
   }
@@ -790,6 +816,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'Sons et textes', options: [['sound', 'Jouer un son'], ['say', 'Afficher un message au joueur']] },
       { group: 'Capacités du robot', options: capabilityCatalog.map(item => [`k:${item.id}`, item.label] as const) },
       { group: 'Messages', options: [['send', 'Envoyer un message']] },
+      { group: 'Terminaux', options: terminalOptions() },
       { group: 'Déroulement', options: [...control, ['stop-reaction', 'Arrêter une réaction']] },
     ], subject, value => {
       const next = subjectStep(value, 'entity' in step ? step.entity : host.selected());
@@ -822,6 +849,18 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         line.append(numberField(`${key}.seconds`, step.seconds, seconds => put({ ...step, seconds }), { min: 0.5, max: 30, step: 0.5, label: 'Durée' }), ' s');
         break;
       case 'send': line.append(textField(`${key}.message`, step.message, text => put({ ...step, message: toId(text) }), { label: 'Nom du message', list: 'rx-messages', max: 60 })); break;
+      case 'terminal': {
+        const program = terminals().find(item => item.id === step.terminal);
+        const targets = program ? terminalTargets(program, step.op) : undefined;
+        if (targets) line.append(select(`${key}.target`, targets.map(target => [target, target] as const), step.target ?? targets[0] ?? '', target => put({ ...step, target }), 'Lequel'));
+        if (step.op === 'face') line.append(select(`${key}.text`, faceIds.map(face => [face, face] as const), step.text ?? 'neutral', text => put({ ...step, text }), 'Expression'));
+        else if (step.op === 'mode') line.append(select(`${key}.text`, terminalModes.map(mode => [mode, terminalModeWords[mode]] as const), step.text ?? 'command', text => put({ ...step, text }), 'Mode'));
+        else if (step.op === 'say' || step.op === 'append' || step.op === 'image' || step.op === 'set-var') {
+          line.append(textField(`${key}.text`, step.text ?? '', text => put(text ? { ...step, text } : without(step, 'text')),
+            { label: step.op === 'image' ? 'Image (img-… ou tex-…)' : step.op === 'set-var' ? 'Valeur' : 'Texte du terminal', max: 400 }));
+        }
+        break;
+      }
       case 'add-memory': line.append(numberField(`${key}.value`, Math.abs(step.value), value => put({ ...step, value: (step.value < 0 ? -1 : 1) * Math.abs(value) }), { min: 0, step: 1, label: 'Combien' })); break;
       case 'set-memory': {
         const memory = memories().find(item => item.id === step.memory);

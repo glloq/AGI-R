@@ -1,5 +1,95 @@
 # État du prototype AGI-R
 
+## Synchronisation des terminaux programmables avec `main` avant fusion (2026-12-05)
+
+Branche `claude/gifted-hopper-8nghgz` (`ced6933`) fusionnée avec `main` (`5fc1d99` : plan d'étage PL-2f à PL-2h, poussée au contact, HUD des capacités).
+
+- **Numéros pris deux fois.** `main` a donné les **ADR 0083 à 0087** et les **schémas v36 à v40** (murs intérieurs, portes, lampes du plan, poussée, HUD des capacités). Les numéros de `main` restent ; ceux des terminaux sont décalés :
+  - ADR 0083 → **0088** (terminaux programmables), 0084 → **0089** (formulaires par catalogue), 0085 → **0090** (cadrage et écran) ; prochain ADR libre : **0091** ;
+  - schéma v36 → **v41** (`terminals`, `terminalScenarios`, déclencheur et action « terminal »), v37 → **v42** (notes des nœuds), v38 → **v43** (vue de caméra et thème) ; étapes v40 → v41 et v41 → v42 sans effet, v42 → v43 avec la migration explicite du cadrage réglé à la main ;
+  - une salle enregistrée par la branche sous les anciens numéros ne se relit que si ses champs passent aussi les migrations de `main` (tous facultatifs) : aucune donnée publiée n'en dépend.
+- **Conflits résolus en gardant les deux côtés** : schéma et exécuteur des réactions (étape `terminal` + étape `capability`), monde (terminaux sauvegardés et restaurés, capacités appliquées), panneau Automatiser, objectifs du bac à sable, `package.json` (`bench:terminals` + `bench:push`), STATUS. Le simulateur des terminaux répond à l'ordre « capacité » d'Automatiser par une ligne de journal (pas de robot dans le simulateur). Graphe des imports régénéré.
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 404 modules, 1 174 imports, 0 cycle, 0 frontière franchie ;
+  - `npx vitest run --maxWorkers=2` : 175 fichiers, **2 718 tests passés**, 2 ignorés ;
+  - `npm run build` : construit ;
+  - navigateur, suite complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --reporter=line`, rendu logiciel) : **209 passés**, 0 échec (31,0 min, un travailleur), sur le commit de fusion `c7aa287`.
+- **Limites** : rien de nouveau mesuré pour la fusion (les mesures des lots restent celles de leurs sections) ; non qualifié sur matériel.
+
+## Rendu de la session de terminal : cadrage calculé, robot devant l'écran et qui le regarde, écran stylisé, thèmes (docs/47 § 13, ADR 0090) (2026-12-05)
+
+Base `ac98aa2`, branche `claude/gifted-hopper-8nghgz`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût du cadrage mesuré sur la machine de développement (non qualifiant). Pas qualifié sur matériel.**
+
+- **Demande** : un seul terminal par niveau ; améliorer le rendu de la session avec l'interaction du robot (angle de vue sur l'écran, zone de texte et terminal stylisés).
+- **Avant** : caméra à 0,35 m de la boîte, écran coupé et déformé, robot jamais visible, robot parfois sur le flanc du terminal, tête du robot tournée par un lacet absolu ; panneau de texte uni.
+- **Géométrie de l'écran** (`src/content/terminal-screen.ts`) partagée par le kit, l'approche et la caméra. **Cadrage calculé** (`src/runtime/terminal-framing.ts`) : écran entier dans la partie libre, jamais caché par le robot ni la salle ; vue `shoulder` (robot visible à côté du texte) ou `screen` (face à l'écran, automatique quand une image s'affiche) ; bouton « Vue » / touche V.
+- **Robot** : se place devant l'écran (détour en L si besoin), le regarde pendant la session (actions `aim` rejouables).
+- **Texte** : écran cathodique en CSS (verre, lignes de balayage et vignette statiques, lueur, curseur d'écriture, barre d'état, touches), 4 thèmes ; côté 3D marqué comme le flux de la caméra du robot (DOM).
+- **Format v43** (écrit v38 avant la synchronisation avec `main`, voir plus haut) : `approach.camera.view` (`shoulder` par défaut, `screen`, `manual`) et `theme` ; migration explicite (cadrage réglé à la main → `manual`). Lab : « Couleurs du texte », « Caméra ». Démonstration : `plan` / `effacer` sur la console de maintenance.
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 391 modules, 1 133 imports, 0 cycle, 0 frontière franchie ;
+  - `npx vitest run --maxWorkers=2` : 168 fichiers, **2 636 tests passés**, 2 ignorés (dont `tests/terminal-framing.test.ts`, 7 nouveaux ; migration v38 — aujourd'hui v43 — et approche devant l'écran dans `terminals.test.ts`) ;
+  - `npm run build` : construit ;
+  - navigateur (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test … --trace off`) : `terminals.spec.ts` (étendu : vue, robot visible, thème, regard, image → vue écran, bascule), `terminal-editor.spec.ts`, `terminal-forms.spec.ts`, `automation-editor.spec.ts`, `studio-header.spec.ts`, `reactions.spec.ts` : **25 passés** (3,2 min). Suite complète non relancée pour ce lot.
+- **Mesures** : `frameTerminal` (Node 22, minimum / médiane sur 5 × 20 appels après chauffe) : vue « épaule » 3,08–3,45 ms, vue « écran » 0,02 ms ; calculé seulement à l'ouverture, au changement de vue, à une image, au redimensionnement. Tailles : `terminal-ui` 7,93 → 14,41 kB (3,19 → 5,76 kB compressé), CSS principale 47,87 → 52,52 kB (10,71 → 11,75 kB compressé). Aucun rendu supplémentaire (même caméra, même boucle, décalage d'objectif étendu au vertical pour l'écran étroit).
+- **Limites** : robot vu de dos en bas-poly, sans animation de frappe ; la caméra s'adapte à la place du robot, pas l'inverse ; Lab sous 720 px sans scène visible (déjà le cas), la disposition étroite n'est vérifiée que par le calcul ; non qualifié sur matériel ancien.
+- **Prochaines tâches** : animation de frappe du robot ; essai par un auteur des quatre thèmes ; qualification sur PC ancien. Prochain numéro d'ADR libre : 0091.
+
+## Page « Terminaux » : tout par formulaires, sans JSON — effets, conditions, nœuds et sorties, réponses, déclencheurs, scénarios, graphe (docs/47 § 12, ADR 0089) (2026-12-05)
+
+Base `fef4caf`, branche `claude/gifted-hopper-8nghgz`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel. Aucun auteur humain ne l'a essayé.**
+
+- **Demande** (étapes 1 à 5 du plan pour une interface complète) : éditeur d'effets et constructeur de conditions ; fiches de tous les nœuds et « Relier » pour chaque sortie ; réponses des commandes et déclencheurs des réactions entrantes ; scénarios modifiables ; sélection multiple, copier-coller, notes dans le graphe, Signaux et Animations modifiables.
+- **Catalogue de données** (`src/content/terminal-parts.ts`) : 24 effets, 19 termes de condition, 6 déclencheurs, 16 étapes de scénario, champs des nœuds simples ; un rendu générique (`src/apps/terminal-editor/forms.ts`, `fiches.ts`, `node-fiche.ts`, `dom.ts`). Opérations pures du graphe (`src/content/terminal-nodes.ts`) : sorties nommées, liaison d'une sortie, copier / coller, suppression et déplacement de plusieurs nœuds, renommage d'un nœud.
+- **Format v42** (écrit v37 avant la synchronisation avec `main`) : note facultative de l'auteur sur les nœuds de dialogue, retirée à l'export pour le jeu ; migration v41 → v42 identité.
+- **Graphe** : Ctrl+clic pour sélectionner plusieurs nœuds, déplacement en groupe, Ctrl+C / Ctrl+V / Suppr, sorties nommées sur les flèches, « Tout voir » (recadrage automatique à l'ouverture d'un dialogue). **Signaux** : renommer un message le renomme partout (terminaux, réactions, scénarios). **Animations** : aperçu dessiné des visages, ajout des visages manquants. **Conditions** : modifiables sur place.
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 389 modules, 1 126 imports, 0 cycle, 0 frontière franchie ;
+  - `npx vitest run --maxWorkers=2` : 167 fichiers, **2 627 tests passés**, 2 ignorés (dont `tests/terminal-parts.test.ts`, 11 nouveaux) ;
+  - `npm run build` : construit ;
+  - navigateur (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test … --trace off`) : `terminal-forms.spec.ts` (nouveau), `terminal-editor.spec.ts`, `terminals.spec.ts`, `automation-editor.spec.ts`, `studio-header.spec.ts`, `reactions.spec.ts` : **25 passés** (3,5 min). La suite complète n'a pas été relancée pour ce lot (203 passés au commit `fef4caf`).
+- **Mesures** : le module de la page, chargé à la demande et absent du jeu, passe de 54,40 kB (19,17 kB compressé) à 102,78 kB (33,92 kB compressé) ; `terminal-edit` 20,05 → 25,02 kB ; CSS 6,90 → 9,03 kB. Moteur et rendu du jeu inchangés : aucun rendu ni travail par image ajouté ; pas de nouveau banc d'exécution (rien ne change dans le pas fixe).
+- **Limites** : pas de cadres ni de groupes visuels dans le graphe (notes seulement) ; copier-coller de nœuds interne à la page ; références de bibliothèque avec surcharges non implémentées ; simulateur d'un terminal à la fois ; en-tête du Studio qui passe « Fermer » à la ligne en 1 440 px sur la scène des terminaux (déjà présent) ; non qualifié sur matériel ; pas essayé par un auteur.
+- **Prochaines tâches** : essai par un auteur ; bibliothèques par référence avec surcharges ; simulateur de plusieurs terminaux ; qualification sur PC ancien. Prochain numéro d'ADR libre : 0091.
+
+## Terminaux programmables : moteur, bus d'événements, interface du joueur, page « Terminaux » du Lab, simulateur, scénarios, validateur (docs/47, ADR 0088) (2026-12-05)
+
+Base `86fea59`, branche `claude/gifted-hopper-8nghgz` (commits `1f8e1df` → (voir le journal git de la branche)).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût mesuré sur la machine de développement (non qualifiant). Pas qualifié sur matériel. Aucun auteur humain ne l'a essayé.**
+
+- **Demande.** Des terminaux interactifs bidirectionnels, programmés en données depuis le Lab sans JavaScript par énigme : dialogues, commandes, réponses conditionnelles, aide, indices, réactions à la salle, intégration à Automatiser, simulateur, diagnostics, scénarios de test, validateur, modèles, démonstrations.
+- **Format v41** (migration v40 → v41 identité ; écrit v36 puis renuméroté à la deuxième synchronisation ; numéro d'abord décalé à la synchronisation avec `main`, qui avait pris v34 pour la Config Mesh et v35 pour les mouvements des réactions) : `terminals` et `terminalScenarios` (`src/content/terminals.ts`). 9 modes, 17 nœuds, 24 effets, conditions `all` / `any` / `not`, réponses à variantes, indices à six niveaux, réactions entrantes à file bornée, variables de portée session / terminal / partie. Automatiser : déclencheur « Quand le terminal… » (13 événements), action « Terminal » (16 ordres).
+- **Bus d'événements** (`src/core/bus.ts`, compatible) : `once`, `filter`, propriétaires libérés d'un coup, report au-delà de 1 024 événements par pas, profondeur ≤ 32, garde de boucle (30 livraisons d'une même clé en 90 pas), journal éteint par défaut, registre des événements (`world-events.ts`).
+- **Intentions, pas commandes.** Un terminal envoie des messages et écrit des mémoires partagées ; Automatiser agit et confirme ; le terminal attend la confirmation (ou annonce l'expiration).
+- **Moteur** (`terminal-engine.ts`) dans le pas fixe, hébergé par le monde ; tout son état dans l'instantané ; rejeu déterministe.
+- **Joueur** (`src/apps/terminal-ui.ts`) : approche automatique annulable, écran partagé (texte ≈ 60 % à gauche, terminal 3D à droite par le seul rendu existant, décalage d'objectif), défilement passable, choix au clavier, rappel des commandes, indice, Échap ; visage et bouche animés sur la console.
+- **Lab** : bouton **Terminaux** des ateliers (`src/apps/terminal-editor/`, chargé à la demande) — arbre, onglets Général / Dialogues (graphe) / Commandes / Conditions / Indices / Réactions / Signaux / Animations / Variables / Test, fiches + JSON validé, inspecteur, modèles, duplication, export / import d'un programme, annulation commune. Test : simulateur (moteur et réactions réels), chronologie filtrable par corrélation, scénarios PASS / FAIL, validation navigable. **Exporter pour le jeu** retire scénarios et positions du graphe.
+- **Scène** « Terminaux programmables » (`?page=sandbox&scene=terminals`), avec ses objectifs de bac à sable.
+- **Correctifs voisins** : z-index de l'écran partagé au-dessus du guide de scène ; ateliers inactifs en icônes jusqu'à 1 400 px (quatre ateliers sur une ligne en 1 366 × 768).
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 363 modules, 0 cycle, 0 frontière franchie ;
+  - `npm test` (`npx vitest run --maxWorkers=2`) : 156 fichiers, **2 555 tests passés**, 2 ignorés ;
+  - `npm run build` : construit ;
+  - navigateur : `tests/e2e/terminal-editor.spec.ts`, `terminals.spec.ts`, `studio-header.spec.ts`, `automation-editor.spec.ts`, `animation-editor.spec.ts` : 32 passés après correction de la barre d'en-tête ; suite complète : voir la synchronisation ci-dessous ;
+- **Mesures** (`npm run bench:terminals`, `docs/engine/data/terminals-bench.json`, Node 22, machine de développement) : salle sans programmes 1,8–1,9 µs / pas ; programmes chargés au repos 1,6–1,9 µs (écart dans le bruit) ; session active (une commande / s) 3,1–3,4 µs ; une saisie 13–16 µs ; validateur 0,30–0,34 ms ; schéma de la salle 0,77–0,87 ms. Avant / après (base `86fea59`, passes alternées) : `bench:reactions` 51,1–52,8 µs contre 49,2–60,0 µs (bruit de la machine : 43–83 µs sur la base seule ; bus allégé pendant ce lot) ; `bench:sim` totaux au repos 320,9 → 301,7 µs, conduite 669,2 → 622,2 µs. Aucun rendu supplémentaire.
+- **Limites** : références de bibliothèque avec surcharges locales non implémentées (copies indépendantes seulement) ; pas de sélection multiple dans le graphe ; le simulateur joue un terminal à la fois ; les réponses restent lisibles dans les données du navigateur (aucune protection prétendue) ; non qualifié sur matériel.
+- **Prochaines tâches** : essai par un auteur ; bibliothèques par référence avec surcharges ; sélection multiple et copier-coller de nœuds ; simulateur de plusieurs terminaux ; qualification sur PC ancien. Prochain numéro d'ADR libre : 0091.
+
+### Synchronisation avec `main` (24 commits : Config Mesh v34, mouvements des réactions v35, démos joueur) et vérification d'Automatiser
+
+- **Renumérotation** : schéma v34 → **v36**, docs/46 → **docs/47** (docs/46 est l'étude des mouvements de `main`), ADR 0079 → **0083** (0079–0082 pris par `main`), devenu **0088** à la synchronisation suivante. Une salle enregistrée par cette branche en « v34 » se relit : tous les champs sont facultatifs.
+- **Conflits résolus en gardant les deux côtés** : schéma des réactions (étapes `step()` avec `start: 'with'` / délai de `main` + étape `terminal`), runner (`say` avec style + crochets `terminal` / `sent`), `ReactionRoom` (mouvements + terminaux), monde, Lab, styles.
+- **Automatiser après la fusion** (le panneau des réactions de `main` avait été réécrit et ne connaissait pas les terminaux) :
+  - familles `terminal` pour le déclencheur et l'action (`triggerFamily`, `stepFamily`), icône et couleur ;
+  - déclencheur « Quand le terminal… » : sujet `Terminaux`, 13 événements, détail facultatif ; action « Commander un terminal » dans « + action » (cible, visage, mode, texte selon l'ordre) ; refus lisible sans terminal programmé ; messages des terminaux proposés aux listes de messages ;
+  - **verrou de contrôle** (`lock: 'move' | 'all'` de `main`) : pendant une séquence qui prend la main, approche, connexion et saisie sont refusées ; quitter / annuler reste permis ; une session ouverte est interrompue avec un message.
+- **Vérifications (après fusion)** : `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 383 modules, 0 cycle, 0 frontière franchie ; `npx vitest run --maxWorkers=2` : 166 fichiers, **2 616 passés**, 2 ignorés (dont 2 nouveaux : verrou d'une réaction, familles Automatiser) ; `npm run build` : construit ; navigateur : `terminal-editor`, `terminals`, `automation-editor`, `studio-header`, `reactions`, `reaction-motions`, `animation-editor` : 41 passés après deux corrections de test (« + action » propose 27 familles au lieu de 26 ; l'export de la salle passe par le bouton de l'en-tête, la page « Terminaux » ayant son propre « Exporter »). Suite navigateur complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off`, un travailleur, rendu logiciel) : **203 passés**, 0 échec (30,0 min).
+
 ## Fusion du HUD des capacités dans `main` (2026-12-05)
 
 Branche `claude/wizardly-fermi-s8krn5` (`675d478`, base `0814265`) fusionnée avec `main` (`02c41ec` : poussée au contact).

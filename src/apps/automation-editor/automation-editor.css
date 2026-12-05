@@ -255,6 +255,7 @@
 .rx-ico[data-family="sound"], .rx-ico[data-family="say"] { color: #8fe3c9; }
 .rx-ico[data-family="send"], .rx-ico[data-family="message"] { color: #c9b8ff; }
 .rx-ico[data-family="control"] { color: #e8e3a0; }
+.rx-ico[data-family="terminal"] { color: #7fe0b0; }
 .rx-ico[data-family="level"] { color: #7be09b; }
 .rx-icon-button { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--muted); }
 .rx-icon-button svg { width: 15px; height: 15px; }

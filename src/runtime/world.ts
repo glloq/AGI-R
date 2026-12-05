@@ -16,6 +16,10 @@ import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
 import { commandSource, isCommandSource, Reactions } from './reactions';
 import { commandedInputs } from '../content/reactions';
+import { Terminals, type GameVariables } from './terminals';
+import type { TerminalHost } from './terminal-engine';
+import { worldEventKey, type WorldEvent } from './world-events';
+import type { TerminalProgram } from '../content/terminals';
 import { reactionClips, type ReactionClips } from '../content/reaction-clips';
 import type { animationCues } from '../content/animation/schema';
 import { defaultPositions, positionAt } from '../content/positions';
@@ -46,13 +50,29 @@ import { RobotCapabilities } from './capabilities';
 export type WorldOptions = {
   readonly campaign?: CapabilitySources;
   readonly acquired?: Set<CapabilityId>;
+  /** Variables of scope « game » of the terminals, shared by every room of the visit (docs/47). */
+  readonly globals?: GameVariables;
 };
+
+/** Where the robot is going to use a terminal (docs/47 § 4.1): transient, never saved. */
+export interface TerminalApproach {
+  readonly entity: string;
+  readonly stand: readonly [number, number];
+  /** A corner to pass first when the straight walk is blocked (cleared once reached). */
+  via?: readonly [number, number] | undefined;
+  readonly heading: number;
+  status: 'moving' | 'arrived' | 'blocked';
+  reason?: string;
+  still: number;
+}
+export type TerminalResult = { readonly ok: true } | { readonly ok: false; readonly reason: string };
 import { RobotProjector, type PhotoContent } from './robot-projector';
 import { contentLuminance } from './optics/photo-content';
 import { matches } from './optics/spectrum';
 import { FRAMES } from './photo-match';
 import { bundledImage } from '../content/image-library';
 import { PROJECTOR_THROW, robotSight } from './photo-sight';
+import { screenFace } from '../content/terminal-screen';
 
 type Position = [number, number, number];
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
@@ -92,7 +112,7 @@ export const GHOST_MESSAGE = 'Code d’une ancienne installation du complexe : i
 /** Explicit console operations of the focus panel (E alone chains them, see `useConsole`). */
 export type ConsoleOp = 'power-on' | 'power-off' | 'eject' | 'insert';
 /** Actions that cost no battery: the head, the lamp switch, the camera and the projector. */
-const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector']);
+const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal']);
 
 
 
@@ -117,7 +137,20 @@ export class World {
   private readonly sockets = new Map<string, Entity[]>();
   private readonly inputs = new Map<string, Map<string, string>>();
   readonly player: Position;
-  readonly events = new EventBus<{ entity: string; value: Signal }>();
+  /**
+   * The world's bus (docs/47 § 3): signal changes, messages of reactions and terminals, terminal
+   * events. Flushed at the end of each tick; at most 1024 events a tick (the rest wait for the next),
+   * cascades guarded. A message repeated more than 30 times in 3 s by the same source is a loop
+   * (a terminal and a reaction answering each other): dropped and journaled. A signal is never
+   * keyed (a state changes when it changes).
+   */
+  readonly events = new EventBus<WorldEvent>({ limit: 1024, overflow: 'defer', key: worldEventKey, loopLimit: 30, loopWindow: 90 });
+  /** Programmable terminals (docs/47); absent when the room has none. */
+  readonly terminals: Terminals | undefined;
+  private readonly globals: GameVariables;
+  private approaching: TerminalApproach | undefined;
+  /** Sounds asked between ticks (a terminal answering at once), played with the next tick's. */
+  private readonly pendingCues: (typeof animationCues)[number][] = [];
   private objectiveCheck: SandboxCheck | undefined;
   private readonly commands = new CommandBus<{ type: 'interact'; entity: string }>();
   private readonly outputs = new Map<string, Signal>();
@@ -248,6 +281,7 @@ export class World {
       if (!ports.has(link.input)) ports.set(link.input, link.from);
       this.inputs.set(link.to, ports);
     }
+    this.globals = options.globals ?? new Map();
     this.acquired = options.acquired ?? new Set();
     this.capabilities = new RobotCapabilities({
       sources: this.room.settings?.capabilities, start: this.room.settings?.capabilityStates, campaign: options.campaign, acquired: this.acquired,
@@ -406,6 +440,61 @@ export class World {
     this.commands.register('interact', ({ entity }) => this.activate(entity));
     this.objectiveCheck = this.checkObjectives();
     this.reactions?.prime();
+    this.terminals = this.room.terminals?.length ? new Terminals(this.room.terminals, program => this.terminalHost(program), this.events, id => this.signals.get(id)) : undefined;
+    for (const program of this.room.terminals ?? []) {
+      if (this.entities.get(program.entity)?.mechanism?.type === 'terminal') this.terminals!.powers.set(program.entity, program.power);
+      for (const variable of program.variables) if (variable.scope === 'game' && !this.globals.has(variable.id) && variable.initial !== undefined) this.globals.set(variable.id, variable.initial);
+    }
+  }
+
+  /** What a terminal reads of the world and asks of it (intentions only, docs/47 § 3). */
+  private terminalHost(program: TerminalProgram): TerminalHost {
+    const id = program.entity;
+    const consoleEntity = this.entities.get(id)?.mechanism?.type === 'ai-console';
+    return {
+      signal: item => this.signals.get(item),
+      memory: item => this.reactions?.memory(item),
+      declared: item => this.room.memories?.find(memory => memory.id === item),
+      clip: item => this.animation?.status(item),
+      carries: item => this.inventory.has(item) || this.gripper.held?.id === item,
+      disk: () => this.consoles.get(id)?.disk ?? null,
+      capability: item => this.can(item),
+      powered: () => (consoleEntity ? this.consoles.get(id)?.power === true : this.terminals?.powers.get(id) !== false),
+      global: item => this.globals.get(item),
+      setGlobal: (item, value) => { this.globals.set(item, value); },
+      label: item => this.entities.get(item)?.label ?? this.room.memories?.find(memory => memory.id === item)?.label ?? item,
+      send: (message, correlation) => {
+        this.reactions?.post(message);
+        this.events.emit({ kind: 'message', message, source: `terminal:${program.id}`, correlation });
+      },
+      writeMemory: (memory, value, mode) => { this.reactions?.writeMemory(memory, value, mode); },
+      clipCommand: (command, clip) => { if (command === 'play') this.animation?.play(clip); else this.animation?.stop(clip); },
+      sound: cue => { this.pendingCues.push(cue); },
+      output: value => { if (!consoleEntity) this.commitOutput(id, value); },
+      power: on => {
+        if (consoleEntity) this.consoleStep(id, on ? 'power-on' : 'power-off');
+        else this.terminals?.powers.set(id, on);
+        this.changes++;
+      },
+      event: (event, detail) => {
+        this.reactions?.terminalEvent(program.id, event, detail);
+        this.events.emit({ kind: 'terminal', terminal: program.id, event, ...(detail !== undefined ? { detail } : {}) });
+        this.changes++;
+      },
+    };
+  }
+
+  /** Releases what the room holds outside itself (the terminals' subscription to the bus). */
+  /** The robot leaves the room (Journey): open terminal sessions close, an approach stops. */
+  leave() {
+    this.approaching = undefined;
+    this.terminals?.disconnectAll(this.time);
+  }
+
+  dispose() {
+    this.approaching = undefined;
+    this.terminals?.disconnectAll(this.time);
+    this.terminals?.dispose();
   }
 
   private reactionHost() {
@@ -424,6 +513,8 @@ export class World {
       objectivesDone: () => this.objectiveCheck?.complete === true,
       command: (updates: readonly (readonly [string, Signal])[]) => this.commitOutputs(updates),
       sound: (cue: (typeof animationCues)[number]) => { this.reactionCues.push(cue); },
+      terminal: (order: { terminal: string; op: import('../content/reactions').TerminalOp; target?: string | undefined; text?: string | undefined }) => this.terminals?.order(order, this.time),
+      sent: (message: string, reaction: string) => this.events.emit({ kind: 'message', message, source: `reaction:${reaction}` }),
       capability: (op: CapabilityOp, id: CapabilityId) => this.changeCapability(op, id),
       say: (text: string, seconds: number, style?: 'title' | 'note') => {
         this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds, ...(style ? { style } : {}) });
@@ -584,6 +675,7 @@ export class World {
       ...(this.printers.count ? { printers: this.printers.state } : {}),
       ...(this.speakers.count ? { speakers: this.speakers.state } : {}),
       ...(this.reactions ? { reactions: this.reactions.snapshot() } : {}),
+      ...(this.terminals ? { terminals: { ...this.terminals.snapshot(), globals: this.terminalGlobals() } } : {}),
       ...(this.sayings.length ? { sayings: this.sayings.map(item => ({ ...item })) } : {}),
     };
   }
@@ -691,6 +783,13 @@ export class World {
     if (state.projector) {
       if (Object.keys(state.projector.disks).some(id => !this.photoDisk(id)) || !this.projector.restore(state.projector)) return false;
     }
+    // Programmable terminals (docs/47): their sessions, queues and variables; the game variables
+    // shared by the rooms of the visit.
+    if (state.terminals && !this.terminals) return false;
+    if (this.terminals && state.terminals) {
+      if (!this.terminals.restore(state.terminals, id => this.signals.get(id))) return false;
+      for (const [id, value] of Object.entries(state.terminals.globals ?? {})) this.globals.set(id, value);
+    }
     this.refreshSignals();
     this.objectiveCheck = this.checkObjectives(proven);
     this.changes++;
@@ -738,14 +837,16 @@ export class World {
   }
 
   /** Applies one validated player action; the result tells the UI what happened. */
-  apply(action: WorldAction): boolean | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> {
+  apply(action: WorldAction): boolean | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
     // An empty battery stops every powered action; the room has to be restarted.
     if (this.body.empty) return false;
     if (action.type === 'cinematic-skip') return this.animation?.skip(TICK_SECONDS) === true && this.changed(true);
     // A cinematic that locks the controls refuses the player's actions (the head still follows the
     // camera when only driving and actions are locked).
     const lock = this.controlLock;
-    if (lock === 'all' || (lock === 'move' && action.type !== 'aim')) return false;
+    // Leaving a terminal is always allowed: a sequence that takes the controls ends the session.
+    const leaving = action.type === 'terminal' && (action.op === 'disconnect' || action.op === 'cancel');
+    if (!leaving && (lock === 'all' || (lock === 'move' && action.type !== 'aim'))) return false;
     const result = this.perform(action);
     if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') {
       if (!FREE_ACTIONS.has(action.type)) this.body.spend(this.room.battery?.perAction ?? 0);
@@ -753,7 +854,7 @@ export class World {
     return result;
   }
 
-  private perform(action: WorldAction): boolean | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> {
+  private perform(action: WorldAction): boolean | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
     if (action.type === 'head') return this.moveHead(action.direction);
     if (action.type === 'lamp') {
       // Switching off always works; switching on needs the capability.
@@ -774,6 +875,7 @@ export class World {
     if (action.type === 'set-step') return this.operated(action.entity, this.setStep(action.entity, action.index));
     if (action.type === 'enter-number') return this.operated(action.entity, this.enterNumber(action.entity, action.value));
     if (action.type === 'console') return this.operateConsole(action.entity, action.op, action.item);
+    if (action.type === 'terminal') return this.terminalAction(action);
     if (action.type === 'answer') { const result = this.submitAnswer(action.entity, action.text); if (result === 'accepted') this.reactions?.activate(action.entity); return result; }
     if (action.type === 'grip') return this.toggleGrip();
     // Camera and projector capabilities (docs/30 § 3 bis); the photo memory is the projector's
@@ -1764,6 +1866,11 @@ export class World {
   }
 
   drive(throttle: number, steering: number, seconds: number) {
+    // Walking to a terminal: the player's controls wait (docs/47 § 5).
+    if (this.approaching?.status === 'moving') {
+      this.approachStep(seconds);
+      return;
+    }
     // A cinematic drives the robot through its tracks, or at least keeps the player from doing so;
     // so does a reaction that « prend la main » (v35).
     const directed = this.animation?.robotDrive();
@@ -1816,6 +1923,8 @@ export class World {
   }
 
   step(x: number, z: number, seconds: number, turn = true, speed: number = robotDimensions.speed) {
+    this.reactionCues.length = 0;
+    if (this.pendingCues.length) this.reactionCues.push(...this.pendingCues.splice(0));
     // Animations first: controllers read the signals of the previous tick, solids move, outputs follow.
     if (this.animation && !this.animation.idle) this.animation.step(seconds);
     if (this.elevators.count) this.moveElevators(seconds);
@@ -1880,12 +1989,18 @@ export class World {
     }
     // Reactions last: they read the signals of this tick and command the objects at once (docs/45).
     if (this.reactions) {
-      this.reactionCues.length = 0;
       this.reactions.step(this.time, seconds);
       if (this.sayings.length && this.sayings.some(item => this.time >= item.start + item.seconds)) {
         this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => this.time < item.start + item.seconds));
         this.changes++;
       }
+    }
+    // Terminals after the reactions: what both sent this tick is heard at the next one (docs/47).
+    if (this.terminals) {
+      const revision = this.terminals.revision;
+      this.terminals.step(this.time);
+      if (this.terminals.revision !== revision) this.changes++;
+      this.reactionCues.push(...this.pendingCues.splice(0));
     }
     this.events.flush();
     this.syncActivity();
@@ -2068,6 +2183,129 @@ export class World {
     return this.commitOutput(target.id, true);
   }
 
+  /** Game-scope variables this room's terminals declare (saved with the room, shared by the visit). */
+  private terminalGlobals() {
+    const ids = new Set((this.room.terminals ?? []).flatMap(program => program.variables.filter(variable => variable.scope === 'game').map(variable => variable.id)));
+    return Object.fromEntries([...this.globals].filter(([id]) => ids.has(id)));
+  }
+
+  /** The robot walking to a terminal, if it is (the session follows its status). */
+  get approach(): Readonly<TerminalApproach> | undefined {
+    return this.approaching;
+  }
+
+  /**
+   * Whether the robot can use the terminal `id` now, and where it would stand: within reach of
+   * activation, the terminal on and accessible, a free place in front of a side of its box and a
+   * straight path to it (the nearest side first).
+   */
+  terminalPlan(id: string): TerminalResult & { stand?: [number, number]; via?: [number, number]; heading?: number } {
+    const engine = this.terminals?.of(id);
+    const entity = this.entities.get(id);
+    if (!engine || !entity) return { ok: false, reason: 'Ce terminal n’est pas programmable.' };
+    const approach = engine.program.approach;
+    const [cx, , cz] = this.position(entity);
+    const [px, , pz] = this.player;
+    const reach = (approach?.range ?? 3) + Math.max(entity.size[0], entity.size[2]) / 2;
+    if (Math.hypot(cx - px, cz - pz) > reach) return { ok: false, reason: 'Trop loin du terminal.' };
+    const off = engine.unavailable();
+    if (off) return { ok: false, reason: off };
+    if (approach?.if && !engine.evaluate(approach.if).holds) return { ok: false, reason: approach.refusal ?? 'Accès refusé.' };
+    const gap = approach?.distance ?? 0.6;
+    // A console or a terminal is used from the side its screen faces; that side is tried first,
+    // the others (nearest first) only when it is blocked. Any other object: the nearest side.
+    const screen = entity.mechanism?.type === 'ai-console' || entity.mechanism?.type === 'terminal' ? screenFace(entity).normal : undefined;
+    const facing = (nx: number, nz: number) => (screen && nx * screen[0] + nz * screen[2] > 0.7 ? 0 : 1);
+    const sides: [number, number][] = approach?.stand ? [[approach.stand[0], approach.stand[1]]]
+      : ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
+        .map(([nx, nz]) => ({ rank: facing(nx, nz), at: [cx + nx * (entity.size[0] / 2 + gap), cz + nz * (entity.size[2] / 2 + gap)] as [number, number] }))
+        .sort((a, b) => a.rank - b.rank || Math.hypot(a.at[0] - px, a.at[1] - pz) - Math.hypot(b.at[0] - px, b.at[1] - pz))
+        .map(side => side.at);
+    // A straight walk: every 5 cm the robot must fit (walls, furniture, the terminal itself).
+    const walk = (ax: number, az: number, bx: number, bz: number) => {
+      const samples = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.05);
+      for (let i = 1; i < samples; i++) if (!this.canStand(ax + (bx - ax) * i / samples, az + (bz - az) * i / samples)) return false;
+      return true;
+    };
+    for (const [sx, sz] of sides) {
+      if (!this.canStand(sx, sz)) continue;
+      const heading = Math.atan2(-(cx - sx), -(cz - sz));
+      if (walk(px, pz, sx, sz)) return { ok: true, stand: [sx, sz], heading };
+      // Round the corner of the terminal: one turn (along x then z, or z then x), each leg straight.
+      for (const [vx, vz] of [[sx, pz], [px, sz]] as const) {
+        if (this.canStand(vx, vz) && walk(px, pz, vx, vz) && walk(vx, vz, sx, sz)) return { ok: true, stand: [sx, sz], via: [vx, vz], heading };
+      }
+    }
+    return { ok: false, reason: 'Le robot ne peut pas atteindre le terminal.' };
+  }
+
+  /** One tick of the walk to a terminal: forward until there, then turn to face it. */
+  private approachStep(seconds: number) {
+    const approach = this.approaching!;
+    const [x, , z] = this.player;
+    if (approach.via && Math.hypot(approach.via[0] - x, approach.via[1] - z) <= 0.02) approach.via = undefined;
+    const goal = approach.via ?? approach.stand;
+    const dx = goal[0] - x;
+    const dz = goal[1] - z;
+    const distance = Math.hypot(dx, dz);
+    if (distance > 0.02) {
+      this.step(dx, dz, seconds, true, Math.min(robotDimensions.speed, distance / seconds));
+      const moved = Math.hypot(this.player[0] - x, this.player[2] - z);
+      approach.still = moved < 1e-4 ? approach.still + 1 : 0;
+      if (approach.still > 10) {
+        approach.status = 'blocked';
+        approach.reason = 'Le robot ne peut pas atteindre le terminal.';
+      }
+    } else {
+      const diff = Math.atan2(Math.sin(approach.heading - this.heading), Math.cos(approach.heading - this.heading));
+      const turn = 4 * seconds;
+      if (Math.abs(diff) <= turn) {
+        this.heading = approach.heading;
+        approach.status = 'arrived';
+      } else this.heading = Math.atan2(Math.sin(this.heading + Math.sign(diff) * turn), Math.cos(this.heading + Math.sign(diff) * turn));
+      this.step(0, 0, seconds, false);
+    }
+    this.changes++;
+  }
+
+  /** The terminal actions of the player (docs/47 § 4): approach, session, typing, choices, hints. */
+  private terminalAction(action: Extract<WorldAction, { type: 'terminal' }>): TerminalResult {
+    const engine = this.terminals?.of(action.entity);
+    if (!engine) return { ok: false, reason: 'Ce terminal n’est pas programmable.' };
+    const fail = (reason: string) => ({ ok: false, reason }) as const;
+    switch (action.op) {
+      case 'approach': {
+        const plan = this.terminalPlan(action.entity);
+        if (!plan.ok) return plan;
+        this.traction.stop();
+        this.approaching = { entity: action.entity, stand: plan.stand!, via: plan.via, heading: plan.heading!, status: 'moving', still: 0 };
+        return { ok: true };
+      }
+      case 'cancel':
+        this.approaching = undefined;
+        return { ok: true };
+      case 'connect': {
+        this.approaching = undefined;
+        const plan = this.terminalPlan(action.entity);
+        if (!plan.ok && plan.reason !== 'Le robot ne peut pas atteindre le terminal.') return plan;
+        const result = engine.connect(this.time);
+        this.changes++;
+        return result;
+      }
+      case 'disconnect': engine.disconnect(this.time); this.changes++; return { ok: true };
+      case 'submit': return engine.submit(action.text ?? '', this.time) ? { ok: true } : fail('Saisie refusée.');
+      case 'choose': return engine.choose(action.choice ?? '', this.time) ? { ok: true } : fail('Choix indisponible.');
+      case 'hint': return engine.requestHint(this.time) ? { ok: true } : fail('Aucun indice.');
+    }
+  }
+
+  /** What the screen of a console driven by a program shows: its face, speaking or not (docs/47 § 12). */
+  terminalFace(entity: string): { face?: string | undefined; speaking: boolean; image?: string | null | undefined } | undefined {
+    const engine = this.terminals?.of(entity);
+    if (!engine || !engine.powered) return undefined;
+    return { face: engine.face, speaking: this.time < engine.speakingUntil, image: engine.image };
+  }
+
   /**
    * `ghost`: a decoy code of a former installation (Ghost Protocol, enabled by the level): the
    * terminal answers with its message and nothing changes (docs/31-ghost-protocol.md).
@@ -2106,7 +2344,7 @@ export class World {
     item: ({ id }) => {
       this.inventory.add(id);
       this.changes++;
-      this.events.emit({ entity: id, value: true });
+      this.events.emit({ kind: 'signal', entity: id, value: true });
       return true;
     },
     counter: ({ id }, { presses }, prior) => {
@@ -2294,7 +2532,7 @@ export class World {
     }
     for (const [entity, value] of this.signals) {
       if (Object.is(value, previousSignals.get(entity))) continue;
-      this.events.emit({ entity, value });
+      this.events.emit({ kind: 'signal', entity, value });
       this.objectiveCheck?.observe(entity, value);
     }
     this.changes++;

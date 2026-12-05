@@ -14,6 +14,7 @@ import { validateAnimations } from './animation/validate';
 import { memoriesSchema, motionsSchema, reactionsSchema, validateReactions, type Memory } from './reactions';
 import { validateReactionClips } from './reaction-clips';
 import { meshIssues, meshSchema } from './mesh-config';
+import { terminalScenariosSchema, terminalsSchema, validateTerminals } from './terminals';
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
 const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
@@ -561,7 +562,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 40;
+export const ROOM_SCHEMA_VERSION = 43;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -857,8 +858,49 @@ function toV40(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 40 };
 }
 
+/**
+ * v40 → v41 (docs/47, ADR 0088): rooms may hold programmable terminals (`terminals`) and their
+ * test scenarios (`terminalScenarios`, Lab data); reactions gain a terminal trigger and order. An
+ * older room has none: unchanged but for its version. Its `terminal` and `ai-console` entities
+ * keep working as before (a program is an addition, never a replacement). These fields were first
+ * written as « v34 », then « v36 », on a branch; a room saved there still loads: every field is
+ * optional, and the steps in between change nothing but the version.
+ */
+function toV41(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 41 };
+}
+
+/**
+ * v41 → v42 (docs/47 § 12, ADR 0089): a node of a terminal dialogue may carry the author's note
+ * (`note`, Lab data shown in the graph, removed from a level exported for the game). Optional: an
+ * older room is unchanged but for its version. First written as « v37 » on a branch.
+ */
+function toV42(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 42 };
+}
+
+/**
+ * v42 → v43 (docs/47 § 13, ADR 0090): the terminal's camera is worked out from its screen and the
+ * robot (`approach.camera.view`: over the shoulder, facing the screen, or `manual`), and the text
+ * of a session has a colour theme (`theme`). A program whose camera an author had set by hand
+ * (distance or height other than the former defaults 0.35 and 0.1) keeps that framing: it becomes
+ * `manual`. Every other program takes the computed shot. First written as « v38 » on a branch: a
+ * room saved there reaches this step too (the steps before it only change the version).
+ */
+function toV43(document: Record<string, unknown>) {
+  const terminals = Array.isArray(document.terminals) ? document.terminals.map(item => {
+    const program = item as Record<string, unknown>;
+    const approach = program.approach as Record<string, unknown> | undefined;
+    const camera = approach?.camera as Record<string, unknown> | undefined;
+    if (!approach || !camera || camera.view !== undefined) return item;
+    const byHand = (camera.distance !== undefined && camera.distance !== 0.35) || (camera.height !== undefined && camera.height !== 0.1);
+    return byHand ? { ...program, approach: { ...approach, camera: { ...camera, view: 'manual' } } } : item;
+  }) : undefined;
+  return { ...document, ...(terminals ? { terminals } : {}), schemaVersion: 43 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -911,6 +953,9 @@ function upgrade(document: Record<string, unknown>) {
  * v37 → v38 adds ceiling lamps placed one by one to floor plans (ADR 0085).
  * v38 → v39 adds the step of a pushed block for one press of E (ADR 0086).
  * v39 → v40 adds the start states of capabilities and the reaction action on them (ADR 0087).
+ * v40 → v41 adds programmable terminals and their test scenarios (docs/47).
+ * v41 → v42 adds the author's notes on the nodes of terminal dialogues (docs/47 § 12).
+ * v42 → v43 adds the computed terminal camera and the theme of a session (docs/47 § 13).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
@@ -1281,7 +1326,12 @@ export const roomDocumentSchema = z.strictObject({
   reactions: z.optional(reactionsSchema),
   /** Mouvements saved under a name (v35, docs/46 § 6.7), played by reactions on any object. */
   motions: z.optional(motionsSchema),
+  /** Programmable terminals (v36, docs/47): dialogues, commands, hints and reactions as data. */
+  terminals: z.optional(terminalsSchema),
+  /** Their test scenarios (v36): Lab data, removed from a level exported for the game. */
+  terminalScenarios: z.optional(terminalScenariosSchema),
 }).check(z.superRefine((room, context) => {
+  validateTerminals(room, (path, message) => context.addIssue({ code: 'custom', path, message }));
   validateAnimations(room, entity => entity.mechanism && signalKind(entity.mechanism), (path, message) => context.addIssue({ code: 'custom', path, message }));
   validateReactions(room, {
     signal: type => ports[type as MechanismType] && signalKind({ type: type as MechanismType }),

@@ -13,6 +13,7 @@ import { announcementNote, diskNote, Notebook, photoNote, readingNote, terminalN
 import { mountAnnouncementHud } from './announcement-hud';
 import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
+import type { TerminalCamera, TerminalUi } from './terminal-ui';
 import { rayBox } from '../runtime/editor-pick';
 import type { Entity } from '../content/room';
 import { signalText } from './signal-text';
@@ -78,6 +79,8 @@ export function startSession(
   const loadingStarted = performance.now();
   reportBoot(host, { state: 'loading', text: 'Validation de la salle et préparation WebGL…' });
   const world = input instanceof World ? input : new World(input);
+  /** A world made here is released with the session (its terminals unsubscribe from its bus). */
+  const ownsWorld = !(input instanceof World);
   // The level's own loading screen, known from its first load (docs/33 § 5): before the first frame.
   const levelScreen = world.room.settings?.loading;
   if (levelScreen) {
@@ -268,7 +271,9 @@ export function startSession(
       browserEvents.length = 0;
     });
   }
-  const unsubscribe = world.events.subscribe(({ entity, value }) => {
+  const unsubscribe = world.events.subscribe(event => {
+    if (event.kind !== 'signal') return;
+    const { entity, value } = event;
     browserEvent('signal', entity, value);
     if (sounds.play(cueForSignal(entityById.get(entity), value))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
     const changed = entityById.get(entity);
@@ -414,9 +419,66 @@ export function startSession(
       drawnSignature = undefined;
     },
   });
+  /**
+   * Programmable terminals (docs/47): loaded only in a room that has some. E on one of them walks
+   * the robot there and opens the split view; the other targets keep their focus panels.
+   */
+  let terminalUi: TerminalUi | undefined;
+  let terminalFov: number | undefined;
+  /** During a session the robot's head looks at the screen (replayable `aim` actions). */
+  let terminalAim: readonly [number, number] | undefined;
+  const terminalUiReady = world.terminals && !options.editable ? import('./terminal-ui').then(({ mountTerminalUi }) => {
+    if (signal.aborted) return undefined;
+    terminalUi = mountTerminalUi(host, {
+      world,
+      act: action => {
+        applied.push(action);
+        const result = world.apply(action);
+        wake();
+        return result;
+      },
+      frame: (camera: TerminalCamera | undefined) => {
+        if (camera) {
+          framedFrom ??= orbit;
+          focus = camera.focus;
+          view.setFocus(focus);
+          orbit = { ...orbit, yaw: camera.yaw, pitch: camera.pitch, distance: camera.distance, tilt: 0 };
+          terminalFov = camera.fov;
+          terminalAim = camera.aim;
+          view.setLensShift(camera.shift, camera.rise);
+        } else {
+          view.setLensShift(0);
+          terminalFov = undefined;
+          terminalAim = undefined;
+          if (framedFrom) {
+            focus = undefined;
+            view.setFocus(undefined);
+            orbit = framedFrom;
+            framedFrom = undefined;
+          }
+        }
+        drawnSignature = undefined;
+      },
+      opened: () => {
+        pressed.clear();
+        world.stopDrive();
+        if (focusPanel.open) focusPanel.close();
+      },
+      closed: () => { if (canvas.isConnected) canvas.focus(); },
+    });
+    return terminalUi;
+  }) : undefined;
+  /** E, a click or the touch button on a target: its terminal, its panel, or its single action. */
+  function activate(target: Entity) {
+    if (terminalUiReady && world.terminals?.of(target.id)) {
+      void terminalUiReady.then(ui => ui?.activate(target));
+      return;
+    }
+    focusPanel.activate(target);
+  }
   interactButton.onclick = () => {
     const { target } = targets();
-    if (target && readyToSimulate() && !paused && !firstPerson) focusPanel.activate(target);
+    if (target && readyToSimulate() && !paused && !firstPerson) activate(target);
   };
   function suspend() {
     pressed.clear();
@@ -624,8 +686,13 @@ export function startSession(
     const z = held('s', 'arrowdown') - held('w', 'z', 'arrowup');
     if (charging) charging.ticks++;
     const actions = queue.splice(0);
-    // Third person: the head looks where the camera looks (yaw; up when the camera looks up).
-    if (!firstPerson && !editorCamera()) {
+    // At a terminal the head looks at its screen; otherwise, in third person, where the camera
+    // looks (yaw; up when the camera looks up).
+    if (terminalAim) {
+      aimGoal[0] = terminalAim[0];
+      aimGoal[1] = terminalAim[1];
+      aimGoal[2] = 0;
+    } else if (!firstPerson && !editorCamera()) {
       aimGoal[0] = clamp(orbit.yaw, -AIM.yaw, AIM.yaw);
       aimGoal[1] = clamp(REST_AIM[1] + (orbit.tilt ?? 0), -AIM.pitch, AIM.pitch);
     }
@@ -635,7 +702,7 @@ export function startSession(
     if (aim.some((value, axis) => value !== world.body.aim[axis])) actions.push({ type: 'aim', yaw: aim[0], pitch: aim[1], roll: aim[2] });
     const immediate = applied.splice(0);
     // A cinematic that locks the controls: the keys drive nothing (the world refuses them too).
-    const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' ? [-z, x] as const : [0, 0] as const);
+    const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' && !terminalUi?.busy ? [-z, x] as const : [0, 0] as const);
     simulateTick(world, { drive, actions }, (action, result) => {
       focusPanel.result(action, result);
       // The photo taken becomes the last one only if World accepted it (battery, order of actions).
@@ -769,7 +836,7 @@ export function startSession(
       updatePivot();
       const cinematic = cinematicCamera();
       // A wider lens in third person: the camera is close to a 38 cm robot in a human-sized room.
-      const fov = firstPerson ? viewZoom : binoculars ? zoom : 60;
+      const fov = firstPerson ? viewZoom : binoculars ? zoom : terminalFov ?? 60;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
         world.revision, view.revision, view.consoleKey(world), view.blinkKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
@@ -939,12 +1006,13 @@ export function startSession(
       expose('target', target?.id ?? '');
       expose('targets', String(list.length));
       // Touch and mouse: the same action as E, on the target the HUD names.
-      const button = !firstPerson && !paused && !editorCamera() && target && !focusPanel.open ? `E · ${target.label}` : '';
+      const button = !firstPerson && !paused && !editorCamera() && target && !focusPanel.open && !terminalUi?.busy ? `E · ${target.label}` : '';
       if (buttonShown !== button) {
         interactButton.textContent = buttonShown = button;
         interactButton.hidden = !button;
       }
       focusPanel.refresh();
+      terminalUi?.refresh(time);
       if (time >= nextUpdate) {
         if (draw) governor?.observe(time, renderMs, interval, 1000 / rate, document.hidden, constrainedLoading);
         canvas.dataset.loadingMode = governor?.economy ? 'eco' : 'fast';
@@ -991,8 +1059,9 @@ export function startSession(
     }
     if (movement.has(key)) {
       event.preventDefault();
-      // Driving away from the canvas leaves the focus panel.
+      // Driving away from the canvas leaves the focus panel; during the walk to a terminal, takes the robot back.
       if (focusPanel.open) focusPanel.close();
+      terminalUi?.cancel();
       pressed.add(key);
     }
     if (!readyToSimulate() || paused) return;
@@ -1018,6 +1087,10 @@ export function startSession(
       }
     }
     if (key === 'escape') {
+      if (terminalUi?.busy) {
+        terminalUi.close();
+        return;
+      }
       // Échap from the view closes an open panel first (e.g. after its focused button went away).
       if (focusPanel.open) {
         focusPanel.close();
@@ -1055,9 +1128,10 @@ export function startSession(
       }
       // E opens the target's panel (or acts at once on a single-action control); E again closes it.
       if (focusPanel.open) focusPanel.close();
+      else if (terminalUi?.busy) terminalUi.close();
       else {
         const { target } = targets();
-        if (target) focusPanel.activate(target);
+        if (target) activate(target);
       }
     }
     if (key === 'f' && !event.repeat) queue.push({ type: 'lamp' });
@@ -1114,7 +1188,7 @@ export function startSession(
     if (!hit) return;
     choose(list, hit.entity);
     // Clicking the object whose panel is open keeps it open (E toggles, a click does not).
-    if (focusPanel.entity?.id !== hit.entity.id) focusPanel.activate(hit.entity);
+    if (focusPanel.entity?.id !== hit.entity.id && terminalUi?.entity?.id !== hit.entity.id) activate(hit.entity);
   }, { signal });
   canvas.addEventListener('lostpointercapture', () => { drag = undefined; }, { signal });
   // Right click in play: the robot lamp, as F (refused with its reason when the level forbids it
@@ -1306,6 +1380,7 @@ export function startSession(
       chargeGauge.remove();
       interactButton.remove();
       focusPanel.dispose();
+      terminalUi?.dispose();
       notes.dispose();
       unsubscribe();
       controller.abort();
@@ -1313,6 +1388,7 @@ export function startSession(
       gpuTimer?.dispose();
       sounds.dispose();
       view.dispose();
+      if (ownsWorld) world.dispose(); else world.leave();
     },
   };
 }

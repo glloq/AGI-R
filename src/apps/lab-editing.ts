@@ -10,6 +10,7 @@ import { mountLightingPanel, type LightPart } from './lighting-panel';
 import type { LevelDialog, LevelTab } from './level-dialog';
 import type { AnimationEditor } from './animation-editor';
 import type { AutomationEditor } from './automation-editor';
+import type { TerminalEditor } from './terminal-editor';
 import { buildTemplate, roomTemplates, type TemplateId } from '../content/room-templates';
 import { imagePicker } from './image-picker';
 import { describeError } from '../content/validation-messages';
@@ -111,6 +112,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   /** « Animer », loaded; one atelier at a time: asking for this one closes « Automatiser ». */
   async function animationMode() {
     if (automation?.on) await automation.setOn(false);
+    if (terminals?.on) await terminals.setOn(false);
     animationLoading ??= import('./animation-editor').then(({ mountAnimationEditor }) => mountAnimationEditor({
       host, editor, session: lab.session,
       restart: () => lab.rebuild(lab.session().world.room, false),
@@ -136,6 +138,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   let automationLoading: Promise<AutomationEditor> | undefined;
   async function automationMode() {
     if (animation?.on) await animation.setOn(false);
+    if (terminals?.on) await terminals.setOn(false);
     automationLoading ??= import('./automation-editor').then(({ mountAutomationEditor }) => mountAutomationEditor({
       host, editor, session: lab.session,
       // From the wiring to what is written in time: « Animer », on the animation a block commands.
@@ -154,6 +157,21 @@ export function mountLabEditing(lab: LabEditingHost) {
     return automation;
   }
   host.querySelector<HTMLButtonElement>('[data-automate-mode]')!.onclick = async () => { await (await automationMode())?.toggle(); };
+  // Page « Terminaux » (docs/47 § 12): the programs of the room's consoles, loaded on first use.
+  let terminals: TerminalEditor | undefined;
+  let terminalsLoading: Promise<TerminalEditor> | undefined;
+  async function terminalsMode() {
+    if (animation?.on) await animation.setOn(false);
+    if (automation?.on) await automation.setOn(false);
+    terminalsLoading ??= import('./terminal-editor').then(({ mountTerminalEditor }) => mountTerminalEditor({ host, editor, session: lab.session }));
+    terminals = await terminalsLoading;
+    if (disposed) {
+      terminals.dispose();
+      return undefined;
+    }
+    return terminals;
+  }
+  host.querySelector<HTMLButtonElement>('[data-terminals-mode]')!.onclick = async () => { await (await terminalsMode())?.toggle(); };
   // « Config Mesh » (ADR 0079), just above « Apparence »: collisions, light, shadows, visibility.
   const meshPanel = mountMeshPanel(host.querySelector<HTMLDetailsElement>('[data-mesh-config]')!, editor, on => {
     if (lab.active()) lab.session().setDebug({ colliders: on, zones: on, lights: false, optics: false });
@@ -273,6 +291,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       levelDialog?.dispose();
       animation?.dispose();
       automation?.dispose();
+      terminals?.dispose();
       settings.dispose();
       meshPanel.dispose();
       sceneTreePanel.dispose();
