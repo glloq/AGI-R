@@ -106,3 +106,37 @@
   .term-test-grid { grid-template-columns: minmax(0, 1fr); }
 }
 .term-edge.is-back { stroke-dasharray: 4 3; }
+/* Forms that replace JSON (docs/47 § 12): parts, lists, condition trees, responses, outputs. */
+.term-fiche > :not(label) { grid-column: 1 / -1; }
+.term-fiche h5 { margin: 6px 0 0; font-size: .78rem; color: var(--muted); font-weight: 600; }
+.term-fiche .term-fiche { padding-left: 4px; }
+.term-part-list, .term-responses { display: flex; flex-direction: column; gap: 4px; }
+.term-part, .term-cond-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 6px; border: 1px solid #263844; border-radius: 5px; background: #12202a; }
+.term-part > select:first-of-type { max-width: 230px; }
+.term-part-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; flex: 1 1 auto; }
+.term-part-fields .term-field { display: inline-flex; align-items: center; gap: 4px; }
+.term-part-fields .term-field > span { font-size: .74rem; }
+.term-part-fields .term-field input:not([type="checkbox"]), .term-part-fields .term-field select { width: auto; max-width: 220px; }
+.term-part-fields .term-field textarea { width: 260px; }
+.term-row-tools { display: inline-flex; gap: 2px; }
+.term-row-tools button { padding: 1px 6px; }
+.term-cond { display: flex; flex-direction: column; gap: 4px; }
+.term-cond-item { flex-direction: column; align-items: stretch; }
+.term-cond-item.is-group { background: #0f1b24; border-style: dashed; }
+.term-cond-item.is-not { border-color: #8a6a40; }
+.term-cond-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.term-cond-children { display: flex; flex-direction: column; gap: 4px; padding-left: 14px; border-left: 2px solid #2c4452; }
+.term-cond-tools { display: flex; flex-wrap: wrap; gap: 4px; }
+.term-fold > summary { cursor: pointer; color: #d6e4ea; }
+.term-fold { flex: 1 1 auto; min-width: 0; }
+.term-response-row { display: flex; align-items: flex-start; gap: 6px; padding: 4px; border: 1px solid #22323c; border-radius: 5px; }
+.term-response { margin-top: 4px; }
+.term-output { display: inline-flex; gap: 4px; align-items: center; }
+.term-output select { flex: 1; min-width: 0; }
+.term-conditions > li { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; }
+.term-face { vertical-align: middle; border-radius: 3px; }
+.term-node.is-picked rect { stroke: #8fd0ff; stroke-dasharray: 4 2; }
+.term-node.is-selected.is-picked rect { stroke: #ffd98a; stroke-dasharray: none; }
+.term-edge.is-implicit { stroke-opacity: .55; }
+.term-scenario .term-fold { margin-top: 4px; }
+.term-part.is-failed { border-color: #e07a68; background: #2a1a18; }

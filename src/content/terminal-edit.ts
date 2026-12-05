@@ -1,6 +1,7 @@
 import { fromTemplate, duplicateProgram } from './terminal-templates';
+import { linkNodes, removeNodes, uniqueId } from './terminal-nodes';
 import {
-  nodeExits, nodeTypes, programConditions, programEffects, programResponses, terminalEntityTypes,
+  nodeExits, nodeTypes, programConditions, programEffects, programResponses, terminalEntityTypes, variableStart,
   type Dialogue, type DialogueNode, type NodeType, type TerminalProgram, type TerminalScenario,
 } from './terminals';
 
@@ -26,13 +27,7 @@ export const elementWords: Readonly<Record<ElementKind, { one: string; many: str
   variables: { one: 'variable', many: 'Variables' },
 };
 
-/** `base`, or `base-2`, `base-3`… : the first id not taken (ids stay `[a-z][a-z0-9-]*`). */
-export function uniqueId(base: string, taken: Iterable<string>) {
-  const used = new Set(taken);
-  const clean = base.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').replace(/^([^a-z])/, 'x$1').slice(0, 56) || 'element';
-  if (!used.has(clean)) return clean;
-  for (let index = 2; ; index++) if (!used.has(`${clean}-${index}`)) return `${clean}-${index}`;
-}
+export { uniqueId };
 
 /** Entities that may carry a program and carry none yet. */
 export function freeTerminalEntities(room: EditRoom) {
@@ -154,8 +149,9 @@ export function moveElement(program: TerminalProgram, kind: ElementKind, index: 
 // ---- Dialogue nodes ------------------------------------------------------------------------------
 
 /** A node of the type asked, valid as is (its destination: none, the next in the list). */
-export function blankNode(dialogue: Dialogue, type: NodeType): DialogueNode {
+export function blankNode(dialogue: Dialogue, type: NodeType, program?: Pick<TerminalProgram, 'variables' | 'dialogues'>): DialogueNode {
   const id = uniqueId(type, dialogue.nodes.map(node => node.id));
+  const variable = program?.variables[0];
   switch (type) {
     case 'message': return { id, type, text: ['…'], as: 'terminal', repeat: 'always' };
     case 'choice': return { id, type, text: 'Que voulez-vous faire ?', choices: [{ id: 'a', label: 'Choix A', effects: [] }] };
@@ -169,9 +165,9 @@ export function blankNode(dialogue: Dialogue, type: NodeType): DialogueNode {
     case 'hint': return { id, type };
     case 'animation': return { id, type, face: 'happy' };
     case 'sound': return { id, type, cue: 'click' };
-    case 'set-var': return { id, type, var: 'variable', value: true };
+    case 'set-var': return { id, type, var: variable?.id ?? 'variable', value: variable ? variableStart(variable) : true };
     case 'mode': return { id, type, mode: 'command' };
-    case 'call': return { id, type, dialogue: 'dialogue' };
+    case 'call': return { id, type, dialogue: program?.dialogues.find(item => item.id !== dialogue.id)?.id ?? program?.dialogues[0]?.id ?? 'dialogue' };
     case 'return': return { id, type };
     case 'end': return { id, type };
   }
@@ -179,8 +175,8 @@ export function blankNode(dialogue: Dialogue, type: NodeType): DialogueNode {
 export { nodeTypes };
 
 /** Inserts a node after `after` (or at the end), at a position next to it in the graph. */
-export function addNode(dialogue: Dialogue, type: NodeType, after?: string): { dialogue: Dialogue; id: string } {
-  const node = blankNode(dialogue, type);
+export function addNode(dialogue: Dialogue, type: NodeType, after?: string, program?: Pick<TerminalProgram, 'variables' | 'dialogues'>): { dialogue: Dialogue; id: string } {
+  const node = blankNode(dialogue, type, program);
   const index = after === undefined ? dialogue.nodes.length : dialogue.nodes.findIndex(item => item.id === after) + 1;
   const layout = layoutDialogue(dialogue);
   const from = after ? layout.get(after) : undefined;
@@ -192,30 +188,12 @@ export function addNode(dialogue: Dialogue, type: NodeType, after?: string): { d
 
 /** Removes a node; the arrows that led to it now lead nowhere named (the next in the list). */
 export function removeNode(dialogue: Dialogue, id: string): Dialogue {
-  if (dialogue.nodes.length <= 1) throw new Error('Un dialogue garde au moins un nœud.');
-  const clear = (target: string | undefined) => (target === id ? undefined : target);
-  const nodes = dialogue.nodes.filter(node => node.id !== id).map(node => {
-    const copy = { ...node } as Record<string, unknown>;
-    for (const field of ['next', 'then', 'else', 'fail', 'timeoutNext']) if (copy[field] === id) delete copy[field];
-    if (node.type === 'choice') copy.choices = node.choices.map(choice => { const item = { ...choice }; if (clear(item.next) === undefined) delete item.next; return item; });
-    if (node.type === 'branch') copy.branches = node.branches.filter(branch => branch.next !== id);
-    return copy as DialogueNode;
-  }).filter(node => node.type !== 'branch' || node.branches.length > 0);
-  return { ...dialogue, nodes };
+  return removeNodes(dialogue, [id]);
 }
 
-/** Whether a node has a single « next » arrow the graph can set by connecting it. */
-export function connectable(node: DialogueNode) {
-  return node.type !== 'choice' && node.type !== 'branch' && node.type !== 'return' && node.type !== 'end';
-}
-
-/** The graph's « connect »: the node's next becomes `target` (a condition: its « then »). */
-export function connectNodes(dialogue: Dialogue, from: string, to: string): Dialogue {
-  const source = dialogue.nodes.find(node => node.id === from);
-  if (!source || !dialogue.nodes.some(node => node.id === to)) throw new Error('Nœud introuvable.');
-  if (!connectable(source)) throw new Error(source.type === 'choice' ? 'Un choix se relie dans sa fiche, choix par choix.' : 'Ce nœud n’a pas de suite unique.');
-  const field = source.type === 'condition' ? 'then' : 'next';
-  return { ...dialogue, nodes: dialogue.nodes.map(node => (node.id === from ? { ...node, [field]: to } as DialogueNode : node)) };
+/** The graph's « connect »: `from` now leads to `to` (the arrow is chosen as {@link linkNodes} says). */
+export function connectNodes(dialogue: Dialogue, from: string, to: string, key?: string): Dialogue {
+  return linkNodes(dialogue, from, to, key).dialogue;
 }
 
 export function moveNodeTo(dialogue: Dialogue, id: string, at: readonly [number, number]): Dialogue {
@@ -348,4 +326,73 @@ export function faceTable(room: EditRoom & { readonly entities: readonly { reado
   for (const dialogue of program.dialogues) for (const node of dialogue.nodes) if ((node.type === 'message' || node.type === 'animation') && node.face) add(node.face, `${dialogue.id} › ${node.id}`);
   for (const hint of program.hints) add(hint.face, `indice ${hint.id}`);
   return [...faces].map(([face, where]) => ({ face, where, drawn: drawn ? drawn.has(face) : undefined }));
+}
+
+/**
+ * A copy of `value` with the part at `path` replaced (undefined: an object's entry is removed, an
+ * array's item taken out). The forms of the page write deep into a program with it.
+ */
+export function setIn<T>(value: T, path: readonly (string | number)[], next: unknown): T {
+  if (!path.length) return next as T;
+  const [head, ...rest] = path;
+  if (Array.isArray(value)) {
+    const index = Number(head);
+    if (!Number.isInteger(index) || index < 0 || index > value.length) throw new Error('Chemin introuvable.');
+    const inner = setIn(value[index], rest, next);
+    const copy = [...value];
+    if (inner === undefined && !rest.length) copy.splice(index, 1); else copy[index] = inner;
+    return copy as T;
+  }
+  if (!value || typeof value !== 'object') {
+    if (next === undefined) return value;
+    throw new Error('Chemin introuvable.');
+  }
+  const copy = { ...(value as Record<string, unknown>) };
+  const inner = setIn(copy[String(head)], rest, next);
+  if (inner === undefined) delete copy[String(head)]; else copy[String(head)] = inner;
+  return copy as T;
+}
+
+/** The part of `value` at `path`. */
+export function getIn(value: unknown, path: readonly (string | number)[]): unknown {
+  let item = value;
+  for (const part of path) item = item && typeof item === 'object' ? (item as Record<string, unknown>)[String(part)] : undefined;
+  return item;
+}
+
+/**
+ * A message renamed everywhere in the room: sent and awaited by the terminals, listened to and
+ * sent by the reactions, played by the test scenarios (the « Signaux » tab). Messages have no list
+ * of their own: they exist where they are used, so renaming is the one edit they need.
+ */
+export function renameMessage<R extends EditRoom & { readonly reactions?: readonly unknown[] | undefined }>(room: R, from: string, to: string): R {
+  if (!/^[a-z][a-z0-9-]{0,63}$/.test(to)) throw new Error('Un message a un nom : lettres minuscules, chiffres et tirets.');
+  if (from === to) return room;
+  if (messageTable(room as Parameters<typeof messageTable>[0]).some(entry => entry.message === to)) throw new Error(`« ${to} » est déjà un message de la salle : les deux se confondraient.`);
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(walk);
+    if (!value || typeof value !== 'object') return value;
+    const record = value as Record<string, unknown>;
+    const copy = Object.fromEntries(Object.entries(record).map(([key, item]) => [key, walk(item)]));
+    // A message is named by `message` (sending, awaiting, listening, scenario steps) or `received` (a condition term).
+    if (record.message === from) copy.message = to;
+    if (record.received === from) copy.received = to;
+    return copy;
+  };
+  return {
+    ...room,
+    ...(room.terminals ? { terminals: walk(room.terminals) } : {}),
+    ...(room.reactions ? { reactions: walk(room.reactions) } : {}),
+    ...(room.terminalScenarios ? { terminalScenarios: walk(room.terminalScenarios) } : {}),
+  } as R;
+}
+
+/** Faces added to what an AGI-R console draws (16 at most): the « Animations » tab. */
+export function addConsoleFaces<R extends EditRoom>(room: R, entity: string, faces: readonly string[]): R {
+  const target = room.entities.find(item => item.id === entity);
+  if (target?.mechanism?.type !== 'ai-console') throw new Error('Seule une console AGI-R dessine des visages.');
+  const mechanism = target.mechanism as { readonly type: string; readonly faces: readonly string[] };
+  const next = [...new Set([...mechanism.faces, ...faces])];
+  if (next.length > 16) throw new Error('Une console dessine 16 visages au plus : retirez-en dans l’inspecteur de « Construire ».');
+  return { ...room, entities: room.entities.map(item => (item.id === entity ? { ...item, mechanism: { ...mechanism, faces: next } } : item)) } as R;
 }

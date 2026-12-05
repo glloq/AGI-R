@@ -31,7 +31,8 @@ describe('édition des terminaux (page « Terminaux » du Lab)', () => {
     }
     const program = current.terminals![0]!;
     let dialogue = program.dialogues.at(-1)!;
-    for (const type of nodeTypes.filter(type => !['set-var', 'call'].includes(type))) dialogue = addNode(dialogue, type).dialogue;
+    // Every type, `set-var` and `call` included: a blank node names what the program holds.
+    for (const type of nodeTypes) dialogue = addNode(dialogue, type, undefined, program).dialogue;
     expect(blankNode(dialogue, 'end').id).toBe('end-2');
     valid(setProgram(current, { ...program, dialogues: [...program.dialogues.slice(0, -1), dialogue] }));
   });
@@ -74,7 +75,10 @@ describe('édition des terminaux (page « Terminaux » du Lab)', () => {
     const moved = moveNodeTo(dialogue, 'who', [12.4, 99.6]);
     expect(layoutDialogue(moved).get('who')).toEqual([12, 100]);
     const choice = dialogue.nodes.find(node => node.type === 'choice')!;
-    expect(() => connectNodes(dialogue, choice.id, 'who')).toThrow(/choix par choix/);
+    // Every choice already leads somewhere: the fiche says which arrow to set; with its key it is set.
+    if (choice.type === 'choice' && choice.choices.every(option => option.next)) expect(() => connectNodes(dialogue, choice.id, 'who')).toThrow(/plusieurs sorties/);
+    const linked = connectNodes(dialogue, choice.id, 'who', 'choices.0');
+    expect((linked.nodes.find(node => node.id === choice.id) as typeof choice & { type: 'choice' }).choices[0]!.next).toBe('who');
     const target = dialogue.nodes.find(node => node.type === 'message')!;
     const removed = removeNode(dialogue, target.id);
     expect(JSON.stringify(removed)).not.toContain(`"${target.id}"`);

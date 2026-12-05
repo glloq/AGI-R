@@ -71,12 +71,12 @@ Couches respectées (`npm run audit:imports`) : `content` ne connaît ni le DOM 
 - **Registre** : `worldEventTypes` décrit chaque événement (nom, sens, type transition/demande/confirmation, portée, données).
 - **Intentions.** Un terminal **n'actionne jamais** un objet. Il envoie un message (« demande »), éventuellement en attente de confirmation (`await`) avec délai. Une réaction d'Automatiser vérifie ses conditions, agit, puis confirme (message, signal ou mémoire). Le terminal n'affiche « Porte ouverte » qu'à réception de la confirmation, ou dit que la demande a expiré.
 
-## 4. Format des données (salle v36)
+## 4. Format des données (salle v37)
 
-Migration v35 → v36 : identité (deux listes facultatives ; une salle enregistrée en « v34 » sur la branche de développement se charge aussi, les étapes v34 → v35 → v36 ne changeant que la version). Les identifiants sont stables ; toute référence (dialogue, nœud, commande, indice, variable, mémoire, objet, visage, animation) est vérifiée par le schéma de la salle.
+Migration v36 → v37 : identité (note facultative de l'auteur sur chaque nœud de dialogue, `note`, 300 caractères au plus, retirée à l'export pour le jeu comme `at`). Migration v35 → v36 : identité (deux listes facultatives ; une salle enregistrée en « v34 » sur la branche de développement se charge aussi, les étapes v34 → v35 → v36 ne changeant que la version). Les identifiants sont stables ; toute référence (dialogue, nœud, commande, indice, variable, mémoire, objet, visage, animation) est vérifiée par le schéma de la salle.
 
 - `terminals[]` : un programme par objet (`entity` : console AGI-R ou terminal). Champs : `id`, `label`, `mode` (`dialogue`, `command`, `hybrid`, `reading`, `auth`, `diagnostic`, `locked`, `off`, `event`), `prompt`, `start`, `greeting`, `unknown`, `help` (`auto`, `custom`, `mixed`, `partial`, `off`), `typing`, `power`, `idleFace`, `approach` (distance, hauteur, champ, part du texte), `commands`, `dialogues`, `hints`, `inbound`, `variables`, textes hors tension / verrouillé.
-- **Nœuds de dialogue** (17) : `message`, `choice`, `input`, `condition`, `branch`, `action`, `emit`, `wait-signal`, `wait`, `hint`, `animation`, `sound`, `set-var`, `mode`, `call`, `return`, `end`. Position `at` dans le graphe (données d'éditeur, retirée à l'export pour le jeu).
+- **Nœuds de dialogue** (17) : `message`, `choice`, `input`, `condition`, `branch`, `action`, `emit`, `wait-signal`, `wait`, `hint`, `animation`, `sound`, `set-var`, `mode`, `call`, `return`, `end`. Position `at` dans le graphe et note `note` de l'auteur (données d'éditeur, retirées à l'export pour le jeu).
 - **Commandes** : nom, alias, correspondance (`normalized`, `exact`, `keywords`, `pattern` — expression régulière vérifiée : longueur bornée, pas de constructions coûteuses), arguments, disponibilité, visibilité dans l'aide (visible / secrète), priorité, utilisations max., réponses.
 - **Réponses** : conditions (`all` / `any` / `not`, trois niveaux, huit termes), priorité, variantes (`always`, `once`, `cycle`, `evolve`, `random` reproductible), effets, demande à confirmer, réponse de secours.
 - **Effets** (24) : `send`, `set-memory`, `add-memory`, `toggle-memory`, `set-var`, `add-var`, `face`, `sound`, `play`, `stop`, `image`, `mode`, `enable-command`, `disable-command`, `unlock-hint`, `hint`, `goto`, `print`, `output`, `power`, `lock`, `unlock`, `reset`, `close`.
@@ -105,8 +105,8 @@ Migration v35 → v36 : identité (deux listes facultatives ; une salle enregist
 Bouton **Terminaux** dans les ateliers du Studio (un seul atelier ouvert à la fois). Trois colonnes :
 
 - **Arbre** : terminaux de la salle et leurs éléments, recherche.
-- **Onglets** : Général, Dialogues (liste + graphe : déplacer à la souris ou Alt+flèches, « Relier » en deux clics, zoom à la molette, recherche qui estompe, nœuds signalés par le validateur), Commandes, Conditions (toutes, avec leur chemin), Indices, Réactions, Signaux (qui envoie / qui écoute chaque message de la salle), Animations (visages demandés, dessinés ou non par la console), Variables, Test.
-- **Fiches** : champs courants, plus « Tout le détail (JSON) » appliqué en bloc et validé par le schéma de la salle ; un refus laisse la salle intacte et dit pourquoi.
+- **Onglets** : Général, Dialogues (liste + graphe : déplacer à la souris ou Alt+flèches, « Relier » en deux clics, sorties nommées sur les flèches, sélection multiple Ctrl+clic, déplacement en groupe, copier / coller / dupliquer / supprimer plusieurs nœuds (boutons ou Ctrl+C, Ctrl+V, Suppr), notes de l'auteur, zoom à la molette, « Tout voir », recherche qui estompe, nœuds signalés par le validateur), Commandes, Conditions (toutes, avec leur chemin, modifiables sur place), Indices, Réactions, Signaux (qui envoie / qui écoute chaque message de la salle ; renommer un message le renomme partout), Animations (visages demandés, dessinés ou non par la console, aperçu dessiné, « ajouter les visages manquants »), Variables, Test.
+- **Fiches** : tout se règle par formulaires (§ 12) — général, commandes et leurs réponses, nœuds des dialogues avec leurs sorties, indices, réactions entrantes et leurs déclencheurs, variables, scénarios. « Tout le détail (JSON) » reste disponible, appliqué en bloc et validé par le schéma de la salle ; un refus laisse la salle intacte et dit pourquoi.
 - **Liste** : ajouter, dupliquer, monter / descendre, copier / coller, supprimer. Chaque modification est un pas d'annulation de l'éditeur (↶ ↷, Ctrl+Z / Ctrl+Y).
 - **Inspecteur** : où l'élément est utilisé, ce que le validateur en dit (cliquer y mène), sélecteurs qui insèrent un identifiant existant dans le JSON.
 - **Programmes** : « + Terminal » depuis un modèle sur une console ou un terminal libre, dupliquer (copie indépendante), supprimer, exporter / importer un fichier `agi-r-terminal` (bibliothèque partageable), renommer (scénarios et réactions qui le nomment suivent), « Tester dans la salle ».
@@ -115,7 +115,7 @@ Bouton **Terminaux** dans les ateliers du Studio (un seul atelier ouvert à la f
 
 - **Simulateur** : le moteur réel et l'exécuteur de réactions réel, sans la salle 3D. Connecter, saisir, choisir, indice, injecter un message ou un signal, régler une mémoire, avancer d'un pas, d'une seconde ou jusqu'au prochain événement, lecture continue, sauver / restaurer / rejouer, Automatiser activé ou non. Le simulateur se reconstruit sur la salle éditée : modifier un dialogue puis « Rejouer » ne recharge rien.
 - **Diagnostic** : chronologie fusionnée (moteur + simulateur), filtrable par sorte et par **numéro de corrélation** (cliquer un `#n` filtre la chaîne demande → réaction → confirmation).
-- **Scénarios** : lancer un ou tous, PASS / FAIL, supprimer, « Enregistrer la session comme scénario » (actions + dernière ligne attendue + messages attendus).
+- **Scénarios** : « + Scénario », dupliquer, lancer un ou tous, PASS / FAIL (l'étape en échec est marquée), supprimer, « Enregistrer la session comme scénario » (actions + dernière ligne attendue + messages attendus). « Modifier le scénario » : nom, identifiant, visites, signaux au départ, objets portés, capacités, étapes (16 sortes : saisir, choisir, indice, injecter, attendre…, et vérifications « attendu » avec « NON »), ajoutées, réordonnées ou retirées par formulaire.
 - **Validation** : liste navigable.
 
 ### Validateur
@@ -140,7 +140,7 @@ Narratif, informatique, maintenance, sécurité, archives, diagnostic, défectue
 1. **Construire** : posez une console AGI-R ou un terminal, une porte et son voyant.
 2. **Terminaux** : choisissez un modèle (par exemple « Énigme textuelle » ou « Contrôle d'équipement ») et l'objet, puis « + Terminal ».
 3. **Général** : nom, mode (« Hybride » pour des commandes et des choix), invite, dialogue de départ, aide.
-4. **Dialogues** : écrivez la question (nœud `input`), la réponse attendue (liste `accept`), le texte d'échec, puis l'action qui envoie un message, par exemple `porte-demande`. Reliez les nœuds dans le graphe.
+4. **Dialogues** : écrivez la question (nœud « saisie »), la réponse attendue (liste « accepter »), le texte d'échec, puis l'action qui envoie un message, par exemple `porte-demande` (« + effet » → « Envoyer un message »). Reliez les nœuds dans le graphe, ou par « Relier » dans la fiche, sortie par sortie. Aucun JSON n'est nécessaire.
 5. **Automatiser** : une réaction « Quand `porte-demande` est envoyé — Seulement si l'alimentation est là — Faire : ouvrir la porte, puis envoyer `porte-ouverte` ». Dans le terminal, la réponse attend `porte-ouverte` (`await`) avant de dire « Porte ouverte ».
 6. **Indices** : du plus vague au plus précis ; « après 2 erreurs », « obsolète quand la porte est ouverte ».
 7. **Test** : Connecter, jouez la solution, « Enregistrer la session comme scénario », « Lancer tous les scénarios » → PASS. Ouvrez la chronologie, cliquez le numéro de corrélation de la demande pour suivre la chaîne.
@@ -169,7 +169,8 @@ La scène « Terminaux programmables » du Lab (`?page=sandbox&scene=terminals`)
 | variables de partie entre salles ; rejeu déterministe ; perte d'alimentation | tests dédiés |
 | validateur | `terminal-lint.test.ts` (16 cas) |
 | moteur, cas limites (appels, utilisations, variantes, file, attente, saisie inerte) | `terminal-engine.test.ts` (7) |
-| opérations de la page du Lab | `terminal-edit.test.ts` (6) |
+| opérations de la page du Lab | `terminal-edit.test.ts` (6), `terminal-parts.test.ts` (11) |
+| page du Lab par formulaires, sans JSON | `tests/e2e/terminal-forms.spec.ts` |
 | joueur : approche, écran partagé, commandes, confirmation, Échap ; approche annulée ; sommaire des archives | `tests/e2e/terminals.spec.ts` (2) |
 | énigme construite, modifiée, simulée, protégée par un scénario (PASS, FAIL, PASS), validée, exportée pour le jeu, jouée dans la salle | `tests/e2e/terminal-editor.spec.ts` |
 
@@ -196,8 +197,23 @@ La scène « Terminaux programmables » du Lab (`?page=sandbox&scene=terminals`)
 ## 11. Limites connues
 
 - **Références vers une bibliothèque avec surcharges locales : non implémenté.** Les modèles et les fichiers importés sont copiés (copie indépendante) ; modifier la bibliothèque ne met pas à jour les copies.
-- Graphe de dialogue : pas de sélection multiple ni de copier-coller de plusieurs nœuds (copier-coller par élément entier : dialogue, commande…). Un choix se relie dans sa fiche, choix par choix.
+- Graphe de dialogue : pas de cadres ni de groupes visuels (les notes de nœud seulement) ; le copier-coller de nœuds reste dans la page (pas de presse-papiers du système) ; une sortie se relie une à la fois.
+- Formulaires : les champs d'un terme ou d'un effet proposent les identifiants existants de la salle ; un identifiant tapé qui n'existe pas est refusé par le schéma (message affiché, salle intacte), pas créé à la volée.
 - Le simulateur joue un terminal à la fois (les messages des autres terminaux s'injectent à la main) ; « intégré à la scène réelle » = « Tester dans la salle », qui ferme la page.
 - Les réponses ne sont pas protégées contre la lecture (§ 4).
 - Non qualifié sur matériel ancien ; l'interface n'a pas été essayée par un auteur.
 - Sons (`sound`) : repères existants seulement (`animationCues`), pas de synthèse vocale.
+
+## 12. Formulaires sans JSON (salle v37, ADR 0084)
+
+Toute la page se règle par formulaires ; le JSON n'est plus qu'un recours. Les formulaires ne sont pas écrits à la main un par un : un **catalogue de données** (`src/content/terminal-parts.ts`) décrit chaque sorte de pièce — 24 effets, 19 termes de condition, 6 déclencheurs de réaction entrante, 16 étapes de scénario, les champs des nœuds simples — avec ses champs (texte, nombre, liste fermée, référence à un objet, un message, une mémoire, une variable, un visage…). Un seul rendu générique (`src/apps/terminal-editor/forms.ts`) en tire les champs ; chaque modification est un pas d'annulation, validé par le schéma de la salle.
+
+- **Effets** : liste ordonnée (ajouter par sorte, monter, descendre, retirer) ; changer la sorte garde ce qui peut l'être. Un message tapé « Scan demande » devient l'identifiant `scan-demande`.
+- **Conditions** : arbre « toutes / au moins une », NON par terme ou par groupe, trois niveaux (`conditionDepth`), termes ajoutés par sorte ; résumé lisible dans le titre replié.
+- **Réponses d'une commande** : texte, variantes, interlocuteur, expression, priorité, délai, condition, effets, dialogue où aller, attente d'une confirmation (`await` : message attendu, texte, délai, texte si le délai passe) ; repliées sauf celle qu'on vient d'ajouter.
+- **Réactions entrantes** : déclencheur (message, objet ou mémoire qui s'allume, s'éteint ou change, connexion, inactivité), stratégie, priorité, expiration, délai, une fois.
+- **Nœuds** (`node-fiche.ts`) : 17 types ; choix (texte, identifiant, une fois, condition, effets, ordre), saisie (correspondance et effets), condition, branchement (branches ajoutées / retirées), action ; **Sorties** : chaque sortie (suite, alors, sinon, échec, délai, choix *i*, branche *i*) avec sa cible et « Relier » ; identifiant renommé avec les flèches qui le suivent ; note de l'auteur.
+- **Graphe** (`terminal-nodes.ts`) : sortie choisie à la liaison quand un nœud en a plusieurs ; copier / coller (identifiants rendus uniques, flèches internes conservées, flèches vers l'extérieur gardées si la cible existe) ; suppression de plusieurs nœuds (les flèches qui y menaient sont retirées).
+- **Scénarios** : formulaire complet (§ 6, Onglet Test).
+
+Test navigateur : `tests/e2e/terminal-forms.spec.ts` (commande, réponse, effet, condition NON, scénario PASS puis FAIL, choix relié depuis la fiche, deux nœuds copiés et collés puis annulés, message renommé partout, visages dessinés). Tests unitaires : `tests/terminal-parts.test.ts` (11), `tests/terminal-edit.test.ts`.

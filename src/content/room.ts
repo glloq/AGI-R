@@ -558,7 +558,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 36;
+export const ROOM_SCHEMA_VERSION = 37;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -823,8 +823,17 @@ function toV36(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 36 };
 }
 
+/**
+ * v36 → v37 (docs/47 § 12): a node of a terminal dialogue may carry the author's note (`note`,
+ * Lab data shown in the graph, removed from a level exported for the game). Optional: an older
+ * room is unchanged but for its version.
+ */
+function toV37(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 37 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -873,6 +882,7 @@ function upgrade(document: Record<string, unknown>) {
  * v32 → v33 adds memories and reactions (docs/45).
  * v34 → v35 adds the timing of actions, mouvements, shots, actions of R-01 and saved mouvements (docs/46).
  * v35 → v36 adds programmable terminals and their test scenarios (docs/47).
+ * v36 → v37 adds the author's notes on the nodes of terminal dialogues (docs/47 § 12).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {

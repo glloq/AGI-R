@@ -1,9 +1,13 @@
 import type { Room } from '../../content/room';
 import { lintCounts, lintTerminals, type LintItem } from '../../content/terminal-lint';
 import { messageTable } from '../../content/terminal-edit';
-import type { ScenarioStep, TerminalProgram, TerminalScenario } from '../../content/terminals';
+import { capabilityIds, capabilityLabels } from '../../content/level-settings';
+import { refChoices, scenarioStepKinds } from '../../content/terminal-parts';
+import { TERMINAL_LIMITS, type ScenarioStep, type TerminalProgram, type TerminalScenario } from '../../content/terminals';
 import type { Diagnostic } from '../../runtime/terminal-engine';
 import { runScenario, TerminalSimulator, type SimAction, type SimEvent, type SimSave } from '../../runtime/terminal-sim';
+import { check, choice, field, input as textInput, keyed } from './dom';
+import { fold, partList, type FormContext } from './forms';
 
 export interface TestContext {
   room(): Room | undefined;
@@ -11,6 +15,8 @@ export interface TestContext {
   commit(room: Room): boolean;
   navigate(path: readonly (string | number)[]): void;
   report(text: string): void;
+  /** The forms of the page (scenario steps are parts like the effects). */
+  readonly forms: FormContext;
 }
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { dataset?: Record<string, string> } = {}, ...children: (Node | string)[]) => {
@@ -149,6 +155,7 @@ export function mountTestPanel(container: HTMLElement, context: TestContext) {
   correlationInput.oninput = () => { filterCorrelation = correlationInput.value.trim(); renderTimeline(); };
   const scenarioBar = h('div', { className: 'term-sim-controls' },
     button('Lancer tous les scénarios', () => runAll(), 'termRunAll'),
+    button('+ Scénario', () => addScenario(), 'termAddScenario', 'Un scénario vide (se connecter), à écrire étape par étape'),
     button('Enregistrer la session comme scénario', () => saveScenario(), 'termSaveScenario', 'Les actions faites ici, avec ce que le terminal a dit en dernier comme attente'));
 
   container.replaceChildren(
@@ -243,14 +250,107 @@ export function mountTestPanel(container: HTMLElement, context: TestContext) {
       const block = h('div', { className: 'term-scenario', dataset: { termScenario: scenario.id } },
         status, ' ', h('span', { textContent: scenario.label }), ' ',
         button('Lancer', () => run(scenario)),
+        button('Dupliquer', () => copyScenario(scenario)),
         button('Supprimer', () => {
           const room = context.room();
           if (room && context.commit({ ...room, terminalScenarios: (room.terminalScenarios ?? []).filter(item => item.id !== scenario.id) })) results.delete(scenario.id);
         }));
       const failed = result?.steps.filter(step => !step.ok) ?? [];
       if (failed.length) block.append(h('ul', {}, ...failed.map(step => h('li', { textContent: `étape ${step.index + 1} (${step.step.do}) : ${step.detail ?? 'échec'}` }))));
+      block.append(fold(context.forms, `scenario.${scenario.id}`, 'Modifier le scénario', [scenarioForm(scenario, new Set(failed.map(step => step.index)))]));
       return block;
     }) : [h('p', { textContent: 'Aucun scénario : jouez une session ci-dessus puis « Enregistrer la session comme scénario ».' })]));
+  }
+
+  /** One scenario replaced in the room (one undo step). */
+  function setScenario(scenario: TerminalScenario, next: TerminalScenario, done = 'Scénario modifié.') {
+    const room = context.room();
+    if (!room) return;
+    if (context.commit({ ...room, terminalScenarios: (room.terminalScenarios ?? []).map(item => (item.id === scenario.id ? next : item)) })) {
+      if (next.id !== scenario.id) { context.forms.open.add(`scenario.${next.id}`); results.delete(scenario.id); }
+      context.report(done);
+    }
+  }
+
+  function freeId(base: string) {
+    const taken = new Set((context.room()?.terminalScenarios ?? []).map(scenario => scenario.id));
+    let index = 1;
+    while (taken.has(`${base}-${index}`)) index++;
+    return `${base}-${index}`;
+  }
+
+  function addScenario() {
+    const room = context.room();
+    const current = program();
+    if (!room || !current) return;
+    if ((room.terminalScenarios ?? []).length >= TERMINAL_LIMITS.scenarios) return context.report(`${TERMINAL_LIMITS.scenarios} scénarios au plus par salle.`);
+    const id = freeId('scenario');
+    const scenario: TerminalScenario = { id, label: `Scénario ${id.split('-').at(-1)}`, terminal: current.id, setup: { signals: {}, carries: [], capabilities: [], visits: 0 }, steps: [{ do: 'connect' }] };
+    context.forms.open.add(`scenario.${id}`);
+    if (context.commit({ ...room, terminalScenarios: [...(room.terminalScenarios ?? []), scenario] })) context.report(`Scénario « ${scenario.label} » ajouté : écrivez ses étapes.`);
+  }
+
+  function copyScenario(scenario: TerminalScenario) {
+    const room = context.room();
+    if (!room) return;
+    const id = freeId(scenario.id.replace(/-\d+$/, ''));
+    if (context.commit({ ...room, terminalScenarios: [...(room.terminalScenarios ?? []), { ...structuredClone(scenario), id, label: `${scenario.label} (copie)`.slice(0, 80) }] })) context.report('Scénario dupliqué.');
+  }
+
+  /**
+   * A scenario as a form: its name, its starting state (signals and memories, items carried,
+   * capabilities, visits) and its steps — what is done, then what is expected — each a part with
+   * its fields. A step that failed at the last run is marked.
+   */
+  function scenarioForm(scenario: TerminalScenario, failed: ReadonlySet<number>) {
+    const key = `scenario.${scenario.id}`;
+    const set = (next: Partial<TerminalScenario>, done?: string) => setScenario(scenario, { ...scenario, ...next }, done);
+    const setup = scenario.setup;
+    const parts = context.forms.parts();
+    const signals = refChoices(parts, 'entity');
+    const items = refChoices(parts, 'item');
+    const box = h('div', { className: 'term-fiche' },
+      field('Nom', textInput(scenario.label, value => set({ label: value.trim() || scenario.label }), 'text', 'Nom du scénario', `${key}.label`)),
+      field('Identifiant', textInput(scenario.id, value => set({ id: value.trim() }, 'Identifiant changé.'), 'text', 'Identifiant du scénario', `${key}.id`)),
+      h('h5', { textContent: 'État de départ' }),
+      field('Visites déjà faites', textInput(setup.visits, value => set({ setup: { ...setup, visits: Math.max(0, Math.min(999, Math.round(Number(value) || 0))) } }), 'number', 'Visites déjà faites', `${key}.visits`)));
+    // Signals and memories at the start: one line each.
+    const rows = h('div', { className: 'term-part-list' });
+    for (const [entity, value] of Object.entries(setup.signals)) {
+      const without = () => { const copy = { ...setup.signals }; delete copy[entity]; return copy; };
+      const memory = context.room()?.memories?.find(item => item.id === entity);
+      const numeric = memory ? memory.kind !== 'flag' : typeof value === 'number';
+      const control = numeric
+        ? textInput(Number(value), text => set({ setup: { ...setup, signals: { ...setup.signals, [entity]: Number(text.replace(',', '.')) || 0 } } }), 'number', `Valeur de ${entity}`, `${key}.signal.${entity}`)
+        : choice([['true', 'allumé / oui'], ['false', 'éteint / non']], String(value === true), text => set({ setup: { ...setup, signals: { ...setup.signals, [entity]: text === 'true' } } }), `Valeur de ${entity}`, `${key}.signal.${entity}`);
+      rows.append(h('div', { className: 'term-part' }, h('span', { textContent: signals.find(([id]) => id === entity)?.[1] ?? entity }), control, button('✕', () => set({ setup: { ...setup, signals: without() } }), undefined, 'Retirer')));
+    }
+    const free = signals.filter(([id]) => !(id in setup.signals));
+    if (free.length) {
+      const add = keyed(h('select'), `${key}.signal.add`);
+      add.setAttribute('aria-label', 'Régler au départ…');
+      add.append(h('option', { value: '', textContent: '+ régler au départ…' }), ...free.map(([id, label]) => h('option', { value: id, textContent: label })));
+      add.onchange = () => {
+        if (!add.value) return;
+        const memory = context.room()?.memories?.find(item => item.id === add.value);
+        set({ setup: { ...setup, signals: { ...setup.signals, [add.value]: memory && memory.kind !== 'flag' ? 1 : true } } });
+      };
+      rows.append(add);
+    }
+    box.append(field('Objets et mémoires', rows));
+    if (items.length) {
+      const carried = h('div', { className: 'term-part-fields' }, ...items.map(([id, label]) => h('label', { className: 'term-inline' },
+        check(setup.carries.includes(id), on => set({ setup: { ...setup, carries: on ? [...setup.carries, id] : setup.carries.filter(item => item !== id) } }), `Porte ${label}`, `${key}.carries.${id}`), label)));
+      box.append(field('Le robot porte', carried));
+    }
+    const capabilities = h('div', { className: 'term-part-fields' }, ...capabilityIds.map(id => h('label', { className: 'term-inline' },
+      check(setup.capabilities.includes(id), on => set({ setup: { ...setup, capabilities: on ? [...setup.capabilities, id] : setup.capabilities.filter(item => item !== id) } }), capabilityLabels[id], `${key}.capabilities.${id}`), capabilityLabels[id])));
+    box.append(field('Capacités', capabilities));
+    box.append(h('h5', { textContent: `Étapes (${scenario.steps.length}) — faire, puis vérifier` }));
+    const steps = partList(context.forms, scenarioStepKinds, scenario.steps, value => set({ steps: value }), `${key}.steps`, { one: 'étape', add: '+ étape…', max: TERMINAL_LIMITS.scenarioSteps, min: 1 });
+    for (const row of steps.querySelectorAll<HTMLElement>(':scope > [data-term-row]')) if (failed.has(Number(row.dataset.termRow))) row.classList.add('is-failed');
+    box.append(steps);
+    return box;
   }
 
   function saveScenario() {

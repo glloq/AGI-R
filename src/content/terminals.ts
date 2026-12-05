@@ -6,7 +6,7 @@ import { animationCues } from './animation/schema';
 import { artworkIds } from './surface-materials';
 
 /**
- * Programmable terminals (schema v36, docs/47, ADR 0083). A terminal program is attached to one
+ * Programmable terminals (schema v36, node notes v37; docs/47, ADR 0083). A terminal program is attached to one
  * entity of the room — an AGI-R console (`ai-console`, the AI's face) or a terminal (`terminal`) —
  * and describes, as data only, what the terminal says and understands: dialogues, commands,
  * conditional answers, hints, reactions to the events of the room, its own variables, and how the
@@ -226,6 +226,8 @@ export const DEFAULT_MATCHING: Matching = { case: false, accents: false, spaces:
 
 /** Position of a node in the graph of the Lab (editor data, removed for the game). */
 const at = z.optional(z.tuple([num(-5000, 5000), num(-5000, 5000)]));
+/** The author's note on a node, shown in the graph (editor data, v37, removed for the game). */
+const note = z.optional(text(1, 300));
 /** The node that follows; absent: the next one in the list (a sequence needs no arrow). */
 const next = z.optional(id);
 
@@ -237,27 +239,27 @@ const choiceSchema = z.strictObject({
 });
 
 const nodeSchema = z.discriminatedUnion('type', [
-  z.strictObject({ id, at, type: z.literal('message'), text: list(text(1, 600), 1, TERMINAL_LIMITS.variants), as: z._default(z.enum(speakers), 'terminal'), face: z.optional(z.enum(faceIds)), repeat: z._default(z.enum(repeatModes), 'always'), next }),
-  z.strictObject({ id, at, type: z.literal('choice'), text: z.optional(text(1, 600)), choices: list(choiceSchema, 1, TERMINAL_LIMITS.choices) }),
+  z.strictObject({ id, at, note, type: z.literal('message'), text: list(text(1, 600), 1, TERMINAL_LIMITS.variants), as: z._default(z.enum(speakers), 'terminal'), face: z.optional(z.enum(faceIds)), repeat: z._default(z.enum(repeatModes), 'always'), next }),
+  z.strictObject({ id, at, note, type: z.literal('choice'), text: z.optional(text(1, 600)), choices: list(choiceSchema, 1, TERMINAL_LIMITS.choices) }),
   /** Free text: accepted (`next`, effects) or not (`fail`, or asked again). */
   z.strictObject({
-    id, at, type: z.literal('input'), text: z.optional(text(1, 600)), accept: matcherSchema, next,
+    id, at, note, type: z.literal('input'), text: z.optional(text(1, 600)), accept: matcherSchema, next,
     fail: z.optional(id), failText: z.optional(text(1, 600)), effects: z._default(list(effectSchema, 0, TERMINAL_LIMITS.effects), []),
   }),
-  z.strictObject({ id, at, type: z.literal('condition'), if: condition, then: next, else: z.optional(id) }),
-  z.strictObject({ id, at, type: z.literal('branch'), branches: list(z.strictObject({ if: condition, next: id }), 1, 8), else: z.optional(id) }),
-  z.strictObject({ id, at, type: z.literal('action'), effects: list(effectSchema, 1, TERMINAL_LIMITS.effects), next }),
-  z.strictObject({ id, at, type: z.literal('emit'), message: id, next }),
-  z.strictObject({ id, at, type: z.literal('wait-signal'), message: id, text: z.optional(text(1, 600)), timeout: z.optional(num(0.1, 600)), next, timeoutNext: z.optional(id) }),
-  z.strictObject({ id, at, type: z.literal('wait'), seconds: num(0.05, 600), next }),
-  z.strictObject({ id, at, type: z.literal('hint'), next }),
-  z.strictObject({ id, at, type: z.literal('animation'), face: z.optional(z.enum(faceIds)), clip: z.optional(id), next }),
-  z.strictObject({ id, at, type: z.literal('sound'), cue: z.enum(animationCues), next }),
-  z.strictObject({ id, at, type: z.literal('set-var'), var: id, value: z.union([z.boolean(), num(-1e6, 1e6), text(0, 80)]), next }),
-  z.strictObject({ id, at, type: z.literal('mode'), mode: z.enum(terminalModes), next }),
-  z.strictObject({ id, at, type: z.literal('call'), dialogue: id, next }),
-  z.strictObject({ id, at, type: z.literal('return') }),
-  z.strictObject({ id, at, type: z.literal('end') }),
+  z.strictObject({ id, at, note, type: z.literal('condition'), if: condition, then: next, else: z.optional(id) }),
+  z.strictObject({ id, at, note, type: z.literal('branch'), branches: list(z.strictObject({ if: condition, next: id }), 1, 8), else: z.optional(id) }),
+  z.strictObject({ id, at, note, type: z.literal('action'), effects: list(effectSchema, 1, TERMINAL_LIMITS.effects), next }),
+  z.strictObject({ id, at, note, type: z.literal('emit'), message: id, next }),
+  z.strictObject({ id, at, note, type: z.literal('wait-signal'), message: id, text: z.optional(text(1, 600)), timeout: z.optional(num(0.1, 600)), next, timeoutNext: z.optional(id) }),
+  z.strictObject({ id, at, note, type: z.literal('wait'), seconds: num(0.05, 600), next }),
+  z.strictObject({ id, at, note, type: z.literal('hint'), next }),
+  z.strictObject({ id, at, note, type: z.literal('animation'), face: z.optional(z.enum(faceIds)), clip: z.optional(id), next }),
+  z.strictObject({ id, at, note, type: z.literal('sound'), cue: z.enum(animationCues), next }),
+  z.strictObject({ id, at, note, type: z.literal('set-var'), var: id, value: z.union([z.boolean(), num(-1e6, 1e6), text(0, 80)]), next }),
+  z.strictObject({ id, at, note, type: z.literal('mode'), mode: z.enum(terminalModes), next }),
+  z.strictObject({ id, at, note, type: z.literal('call'), dialogue: id, next }),
+  z.strictObject({ id, at, note, type: z.literal('return') }),
+  z.strictObject({ id, at, note, type: z.literal('end') }),
 ]);
 export type DialogueNode = z.infer<typeof nodeSchema>;
 export type NodeType = DialogueNode['type'];
@@ -775,7 +777,7 @@ export function validateTerminals(room: TerminalRoom, issue: (path: (string | nu
 
 /**
  * A level as the game needs it (docs/47 § 20): the programs without the Lab's data (node
- * positions in the graph) and without the test scenarios. The answers stay in the data: a
+ * positions and notes in the graph) and without the test scenarios. The answers stay in the data: a
  * browser game hides nothing from someone who reads its files.
  */
 export function gameTerminals<R extends { terminals?: readonly TerminalProgram[] | undefined; terminalScenarios?: unknown }>(room: R): R {
@@ -787,7 +789,7 @@ export function gameTerminals<R extends { terminals?: readonly TerminalProgram[]
     ...rest,
     terminals: rest.terminals.map(program => ({
       ...program,
-      dialogues: program.dialogues.map(dialogue => ({ ...dialogue, nodes: dialogue.nodes.map(node => { const copy = { ...node }; delete copy.at; return copy as DialogueNode; }) })),
+      dialogues: program.dialogues.map(dialogue => ({ ...dialogue, nodes: dialogue.nodes.map(node => { const copy = { ...node }; delete copy.at; delete copy.note; return copy as DialogueNode; }) })),
     })),
   } as unknown as R;
 }

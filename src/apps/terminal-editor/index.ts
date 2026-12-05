@@ -1,20 +1,24 @@
 import './terminal-editor.css';
-import { faceIds } from '../../content/console-faces';
+import { consoleFaces, faceIds } from '../../content/console-faces';
 import type { Room } from '../../content/room';
 import { lintCounts, lintTerminals, type LintItem } from '../../content/terminal-lint';
 import {
-  addElement, addNode, addProgram, connectNodes, copyProgram, duplicateElement, elementWords, faceTable, freeTerminalEntities,
-  importProgram, messageTable, moveElement, moveNodeTo, nodeTypes, placeOf, removeElement, removeNode, removeProgram,
-  replaceElement, setProgram, usesOf, type ElementKind, type Place,
+  addConsoleFaces, addElement, addNode, addProgram, copyProgram, duplicateElement, elementWords, faceTable, freeTerminalEntities, getIn,
+  importProgram, layoutDialogue, messageTable, moveElement, moveNodeTo, nodeTypes, placeOf, removeElement, removeProgram,
+  renameMessage, replaceElement, setIn, setProgram, usesOf, type ElementKind, type Place,
 } from '../../content/terminal-edit';
+import { copyNodes, linkNodes, moveNodesBy, pasteNodes, removeNodes, renameNode } from '../../content/terminal-nodes';
+import { knownMessages, type PartsContext } from '../../content/terminal-parts';
 import { terminalTemplates } from '../../content/terminal-templates';
-import {
-  helpModes, hintLevels, inboundStrategies, programConditions, terminalModes, terminalModeWords, terminalsSchema, variableScopes,
-  type Dialogue, type DialogueNode, type NodeType, type TerminalProgram,
-} from '../../content/terminals';
+import { programConditions, terminalsSchema, type Dialogue, type DialogueNode, type NodeType, type TerminalProgram } from '../../content/terminals';
+import { paintFace } from '../../rendering/console/face-painter';
 import type { mountSandboxEditor } from '../sandbox-editor';
 import type { startSession } from '../session';
+import { button, field, h, input, options } from './dom';
+import { commandFiche, generalFiche, hintFiche, inboundFiche, variableFiche, type FichePage } from './fiches';
+import { conditionForm } from './forms';
 import { DialogueGraph } from './graph';
+import { nodeFiche, type NodePage } from './node-fiche';
 import { mountTestPanel } from './test-panel';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
@@ -34,33 +38,14 @@ const tabs: readonly { id: Tab; label: string }[] = [
   { id: 'signals', label: 'Signaux' }, { id: 'animations', label: 'Animations' }, { id: 'variables', label: 'Variables' }, { id: 'test', label: 'Test' },
 ];
 
-const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { dataset?: Record<string, string> } = {}, ...children: (Node | string)[]) => {
-  const node = document.createElement(tag);
-  const { dataset, ...rest } = props;
-  Object.assign(node, rest);
-  if (dataset) Object.assign(node.dataset, dataset);
-  node.append(...children);
-  return node;
-};
-const button = (text: string, onclick: () => void, title?: string, data?: Record<string, string>) => h('button', { type: 'button', textContent: text, onclick, ...(title ? { title } : {}), ...(data ? { dataset: data } : {}) });
-const options = (select: HTMLSelectElement, items: readonly (readonly [string, string])[], value?: string) => {
-  select.replaceChildren(...items.map(([key, label]) => h('option', { value: key, textContent: label })));
-  if (value !== undefined) select.value = value;
-  return select;
-};
-
-/** One field of a fiche: a label and a control that applies its change at once. */
-function field(label: string, control: HTMLElement) {
-  return h('label', { className: 'term-field' }, h('span', { textContent: label }), control);
-}
-
 /**
  * The « Terminaux » page of the Lab (docs/47 § 12): every terminal program of the room, edited as
  * data, in the same document and the same undo history as the rest of the editor. Left, the tree
- * of the room's terminals and their elements; centre, the tabs (a fiche of common fields and the
- * element's whole JSON, checked by the room schema when applied; the dialogue graph; the
- * simulator); right, the inspector: where the element is used, what the checker says about it,
- * and pickers that insert an existing id. A page of the Studio: loaded on first use only.
+ * of the room's terminals and their elements; centre, the tabs (fiches whose forms cover every
+ * field — effects, conditions, responses, triggers, node outputs — with the element's JSON folded
+ * below; the dialogue graph; the simulator and its scenarios); right, the inspector: where the
+ * element is used, what the checker says about it, and pickers that insert an existing id into
+ * the JSON. A page of the Studio: loaded on first use only.
  */
 export function mountTerminalEditor(lab: TerminalEditorHost) {
   const { host, editor } = lab;
@@ -72,8 +57,13 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   let tab: Tab = 'general';
   const selection: Partial<Record<ElementKind, number>> = {};
   let node: string | undefined;
+  /** Nodes picked together in the graph (Ctrl / Maj + clic): copied, pasted, removed, moved at once. */
+  let picked = new Set<string>();
+  let nodeClipboard: DialogueNode[] = [];
   let search = '';
   let clipboard: { kind: ElementKind; item: unknown } | undefined;
+  /** Folded parts the author opened (responses, choices, approach…), kept across redraws. */
+  const open = new Set<string>();
   let lastJson: HTMLTextAreaElement | undefined;
   /** The JSON detail stays open from one element to the next once the author opened it. */
   let jsonOpen = false;
@@ -95,21 +85,54 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   const inspector = h('aside', { className: 'term-inspector', ariaLabel: 'Inspecteur du terminal' });
   inspector.dataset.termInspector = '';
   const testHost = h('div', { className: 'term-test' });
+  const messageList = h('datalist', { id: 'term-messages' });
   const report = (text: string) => { message.textContent = text; };
   const graph = new DialogueGraph({
-    select: id => { node = id; render(); },
+    select: (id, add) => {
+      if (add) {
+        if (picked.has(id) && picked.size > 1) picked.delete(id); else picked.add(id);
+      } else picked = new Set([id]);
+      node = id;
+      render();
+    },
     move: (id, at) => updateDialogue(dialogue => moveNodeTo(dialogue, id, at), 'Nœud déplacé.'),
-    connect: (from, to) => {
-      try { updateDialogue(dialogue => connectNodes(dialogue, from, to), `« ${from} » mène maintenant à « ${to} ».`); } catch (error) { report(String((error as Error).message)); }
+    moveMany: (ids, delta) => updateDialogue(dialogue => moveNodesBy(dialogue, ids, delta, layoutDialogue(dialogue)), `${ids.length} nœuds déplacés.`),
+    connect: (from, to, output) => {
+      let words = '';
+      if (updateDialogue(dialogue => { const result = linkNodes(dialogue, from, to, output); words = result.output.label; return result.dialogue; })) {
+        report(`« ${from} » (${words}) mène maintenant à « ${to} ».`);
+      }
     },
     hint: report,
   });
+  const forms: FichePage & NodePage = {
+    parts: (): PartsContext => ({ room: room()!, program: program()! }),
+    report,
+    messages: 'term-messages',
+    open,
+    update: (change, done) => update(change, done),
+    json: (value, apply, label) => jsonEditor(value, apply, label),
+    setNode: (change, done = 'Nœud modifié.') => {
+      const id = node;
+      return updateDialogue(item => ({ ...item, nodes: item.nodes.map(entry => (entry.id === id ? change(entry) : entry)) }), done);
+    },
+    renameNode: (from, to) => {
+      if (from === to) return true;
+      const before = node;
+      node = to;
+      if (updateDialogue(item => renameNode(item, from, to), `Nœud renommé « ${to} » ; les flèches suivent.`)) { picked = new Set([to]); render(); return true; }
+      node = before;
+      return false;
+    },
+    link: (from, output, label) => graph.startLinking(from, output, label),
+  };
   const test = mountTestPanel(testHost, {
     room: () => editor.document ?? undefined,
     program: () => program(),
     commit: candidate => commitRoom(candidate),
     navigate: path => navigate(path),
     report,
+    forms,
   });
 
   // Add a terminal: a model on a free console or terminal.
@@ -137,7 +160,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       button('Tester dans la salle', () => void playRoom(), 'Ferme la page et joue la salle avec ce programme'),
       button('Fermer', () => void setOn(false))),
     h('div', { className: 'term-columns' }, h('div', { className: 'term-left' }, filter, tree), h('div', { className: 'term-main' }, tabBar, panel), inspector),
-    h('p', { className: 'term-status' }, message));
+    h('p', { className: 'term-status' }, message), messageList);
 
   for (const item of tabs) {
     const tabButton = button(item.label, () => { tab = item.id; render(); }, undefined, { termTab: item.id });
@@ -317,56 +340,6 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     return box;
   }
 
-  function input(value: string | number | undefined, change: (value: string) => void, type = 'text', label?: string) {
-    const control = h('input', { type, value: value === undefined ? '' : String(value) });
-    if (label) control.setAttribute('aria-label', label);
-    control.onchange = () => change(control.value);
-    return control;
-  }
-  function area(value: string, change: (value: string) => void, rows = 3) {
-    const control = h('textarea', { value, rows });
-    control.onchange = () => change(control.value);
-    return control;
-  }
-  function check(value: boolean, change: (value: boolean) => void) {
-    const control = h('input', { type: 'checkbox', checked: value });
-    control.onchange = () => change(control.checked);
-    return control;
-  }
-  function choice(items: readonly (readonly [string, string])[], value: string | undefined, change: (value: string) => void) {
-    const control = options(h('select'), items, value ?? '');
-    control.onchange = () => change(control.value);
-    return control;
-  }
-  const numberOr = (text: string) => (text.trim() === '' ? undefined : Number(text.replace(',', '.')));
-  const without = <T extends object>(item: T, key: string, value: unknown) => {
-    const copy = { ...item } as Record<string, unknown>;
-    if (value === undefined || value === '') delete copy[key];
-    else copy[key] = value;
-    return copy as T;
-  };
-
-  function renderGeneral(target: TerminalProgram) {
-    const set = (key: string, value: unknown, done = 'Programme modifié.') => update(item => without(item, key, value), done);
-    const dialogues = [['', '— aucun —'] as const, ...target.dialogues.map(item => [item.id, item.label] as const)];
-    const { commands: _c, dialogues: _d, hints: _h, inbound: _i, variables: _v, ...rest } = target;
-    void _c; void _d; void _h; void _i; void _v;
-    panel.append(h('div', { className: 'term-fiche' },
-      field('Nom', input(target.label, value => set('label', value))),
-      field('Identifiant', input(target.id, value => set('id', value, `Identifiant changé : les scénarios et les réactions qui le nomment suivent.`))),
-      field('Mode', choice(terminalModes.map(mode => [mode, terminalModeWords[mode]] as const), target.mode, value => set('mode', value))),
-      field('Invite', input(target.prompt, value => set('prompt', value))),
-      field('Dialogue de départ', choice(dialogues, target.start, value => set('start', value || undefined))),
-      field('Expression au repos', choice([['', '— celle de la console —'], ...faceIds.map(face => [face, face] as const)], target.idleFace, value => set('idleFace', value || undefined))),
-      field('Défilement lettre par lettre', check(target.typing, value => set('typing', value))),
-      field('Allumé au départ', check(target.power, value => set('power', value))),
-      field('Aide', choice(helpModes.map(mode => [mode, { auto: 'générée', custom: 'écrite', mixed: 'texte puis liste', partial: 'incomplète (secteur illisible)', off: 'aucune' }[mode]] as const), target.help.mode, value => update(item => ({ ...item, help: { ...item.help, mode: value as TerminalProgram['help']['mode'] } })))),
-      field('Texte de l’aide', area(target.help.text ?? '', value => update(item => ({ ...item, help: without(item.help, 'text', value || undefined) })))),
-      field('Hors tension', input(target.offText, value => set('offText', value || undefined))),
-      field('Verrouillé', input(target.lockedText, value => set('lockedText', value || undefined))),
-      jsonEditor(rest, parsed => update(item => ({ ...item, ...(parsed as object), commands: item.commands, dialogues: item.dialogues, hints: item.hints, inbound: item.inbound, variables: item.variables } as TerminalProgram), 'Programme modifié.'), 'Programme sans ses listes (accueil, commande inconnue, approche, comparaison…)')));
-  }
-
   /** The toolbar of a list: add, duplicate, move, copy, paste, delete — each one undo step. */
   function listBar(kind: ElementKind, index: number, count: number) {
     const select = (at: number) => { selection[kind] = at; node = undefined; };
@@ -383,6 +356,10 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       button('Supprimer', () => { if (update(item => removeElement(item, kind, index), 'Supprimé (Ctrl+Z pour revenir).')) select(Math.max(0, index - 1)); }, undefined, { termRemoveElement: kind }));
   }
 
+  function renderGeneral(target: TerminalProgram) {
+    panel.append(generalFiche(forms, target));
+  }
+
   function renderElements(target: TerminalProgram, kind: ElementKind) {
     const list = target[kind] as readonly { id: string }[];
     const index = Math.min(selection[kind] ?? 0, Math.max(0, list.length - 1));
@@ -390,47 +367,12 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     panel.append(listBar(kind, index, list.length));
     const element = list[index];
     if (!element) { panel.append(h('p', { textContent: `Aucun(e) ${elementWords[kind].one}.` })); return; }
-    const set = (key: string, value: unknown) => update(item => replaceElement(item, kind, index, without(element, key, value)), 'Modifié.');
     const fiche = h('div', { className: 'term-fiche', dataset: { termFiche: `${kind}:${element.id}` } });
-    fiche.append(field('Identifiant', input(element.id, value => set('id', value))));
-    if (kind === 'commands') {
-      const command = target.commands[index]!;
-      fiche.append(
-        field('Commande', input(command.name, value => set('name', value))),
-        field('Alias (virgules)', input(command.aliases.join(', '), value => set('aliases', value.split(',').map(word => word.trim()).filter(Boolean)))),
-        field('Description', input(command.description, value => set('description', value || undefined))),
-        field('Dans l’aide', choice([['visible', 'visible'], ['hidden', 'secrète']], command.help, value => set('help', value))),
-        field('Active au départ', check(command.enabled, value => set('enabled', value))),
-        field('Priorité', input(command.priority, value => set('priority', Number(value) || 0), 'number')),
-        field('Utilisations max.', input(command.maxUses, value => set('maxUses', numberOr(value)), 'number')),
-        field('Réponse si verrouillée', input(command.lockedText, value => set('lockedText', value || undefined))),
-        h('p', { className: 'term-note', textContent: `${command.responses.length} réponse(s)${command.otherwise ? ' et une réponse de secours' : ''} : conditions, variantes, effets, demande à confirmer — dans le détail ci-dessous.` }));
-    } else if (kind === 'hints') {
-      const hint = target.hints[index]!;
-      fiche.append(
-        field('Niveau', choice(hintLevels.map((level, at) => [String(at + 1), `${at + 1} — ${level}`] as const), String(hint.level), value => set('level', Number(value)))),
-        field('Texte', area(hint.text, value => set('text', value))),
-        field('Énigme', input(hint.puzzle, value => set('puzzle', value || undefined))),
-        field('Après (s)', input(hint.after, value => set('after', numberOr(value)), 'number')),
-        field('Après N erreurs', input(hint.afterAttempts, value => set('afterAttempts', numberOr(value)), 'number')),
-        field('Verrouillé', check(hint.locked === true, value => set('locked', value || undefined))));
-    } else if (kind === 'inbound') {
-      const inbound = target.inbound[index]!;
-      fiche.append(
-        field('Nom', input(inbound.label, value => set('label', value || undefined))),
-        field('Stratégie', choice(inboundStrategies.map(strategy => [strategy, strategy] as const), inbound.strategy, value => set('strategy', value))),
-        field('Priorité', input(inbound.priority, value => set('priority', Number(value) || 0), 'number')),
-        field('Expire après (s)', input(inbound.expires, value => set('expires', numberOr(value)), 'number')),
-        field('Délai minimal (s)', input(inbound.cooldown, value => set('cooldown', numberOr(value)), 'number')),
-        field('Une seule fois', check(inbound.once === true, value => set('once', value || undefined))),
-        field('Réévaluer à la livraison', check(inbound.reevaluate, value => set('reevaluate', value))));
-    } else if (kind === 'variables') {
-      const variable = target.variables[index]!;
-      fiche.append(
-        field('Nom', input(variable.label, value => set('label', value))),
-        field('Type', choice([['flag', 'oui/non'], ['number', 'nombre'], ['text', 'texte']], variable.kind, value => update(item => replaceElement(item, kind, index, { ...variable, kind: value as typeof variable.kind, initial: value === 'flag' ? false : value === 'number' ? 0 : '' } as { id: string })))),
-        field('Portée', choice(variableScopes.map(scope => [scope, { session: 'session', terminal: 'terminal', game: 'toute la partie' }[scope]] as const), variable.scope, value => set('scope', value))));
-    }
+    fiche.append(field('Identifiant', input(element.id, value => update(item => replaceElement(item, kind, index, { ...element, id: value.trim() }), 'Identifiant changé.'), 'text', undefined, `${kind}.${index}.id`)));
+    if (kind === 'commands') fiche.append(...commandFiche(forms, target.commands[index]!, index));
+    else if (kind === 'hints') fiche.append(...hintFiche(forms, target.hints[index]!, index));
+    else if (kind === 'inbound') fiche.append(...inboundFiche(forms, target.inbound[index]!, index));
+    else if (kind === 'variables') fiche.append(...variableFiche(forms, target.variables[index]!, index));
     fiche.append(jsonEditor(element, parsed => update(item => replaceElement(item, kind, index, parsed as { id: string }), 'Élément remplacé.')));
     panel.append(fiche);
   }
@@ -442,61 +384,95 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     const dialogue = target.dialogues[index];
     if (!dialogue) { panel.append(h('p', { textContent: 'Aucun dialogue.' })); return; }
     if (!dialogue.nodes.some(item => item.id === node)) node = dialogue.nodes[0]!.id;
+    picked = new Set([...picked].filter(id => dialogue.nodes.some(item => item.id === id)));
+    if (!picked.size) picked.add(node!);
     const typeSelect = options(h('select'), nodeTypes.map(type => [type, type] as const), 'message');
     typeSelect.setAttribute('aria-label', 'Type du nouveau nœud');
     const zoomLabel = h('span', { textContent: `${Math.round(graph.zoomLevel * 100)} %` });
+    const many = picked.size;
+    const setGroup = (value: string) => updateDialogue(item => { const copy = { ...item }; if (value.trim()) copy.group = value.trim(); else delete copy.group; return copy; }, 'Groupe changé.');
     const bar = h('div', { className: 'term-listbar', role: 'toolbar' },
-      h('label', { className: 'term-inline' }, 'Dialogue ', input(dialogue.label, value => updateDialogue(item => ({ ...item, label: value }), 'Renommé.'), 'text', 'Nom du dialogue')),
+      h('label', { className: 'term-inline' }, 'Dialogue ', input(dialogue.label, value => updateDialogue(item => ({ ...item, label: value }), 'Renommé.'), 'text', 'Nom du dialogue', 'dialogue.label')),
+      h('label', { className: 'term-inline' }, 'Groupe ', input(dialogue.group, setGroup, 'text', 'Groupe du dialogue', 'dialogue.group')),
       typeSelect,
-      button('+ Nœud', () => { let made = ''; if (updateDialogue(item => { const result = addNode(item, typeSelect.value as NodeType, node); made = result.id; return result.dialogue; }, 'Nœud ajouté après le nœud choisi.')) { node = made; render(); } }, undefined, { termAddNode: '' }),
-      button('Retirer le nœud', () => { const gone = node; if (gone && updateDialogue(item => removeNode(item, gone), `Nœud « ${gone} » retiré ; les flèches vers lui sont effacées.`)) node = undefined; }),
+      button('+ Nœud', () => { let made = ''; if (updateDialogue(item => { const result = addNode(item, typeSelect.value as NodeType, node, program()); made = result.id; return result.dialogue; }, 'Nœud ajouté après le nœud choisi.')) { node = made; picked = new Set([made]); render(); } }, undefined, { termAddNode: '' }),
+      button(many > 1 ? `Retirer ${many} nœuds` : 'Retirer le nœud', () => removePicked(), 'Suppr dans le graphe', { termRemoveNodes: '' }),
+      button(many > 1 ? `Copier ${many} nœuds` : 'Copier le nœud', () => copyPicked(), 'Ctrl+C dans le graphe', { termCopyNodes: '' }),
+      button('Coller', () => pastePicked(), 'Ctrl+V dans le graphe : après le nœud choisi, liens internes conservés', { termPasteNodes: '' }),
+      button('Dupliquer', () => { copyPicked(); pastePicked(); }, 'Copier puis coller', { termDuplicateNodes: '' }),
       button('Relier', () => graph.startLinking(), 'Puis cliquez le nœud de départ et celui qui suit'),
       button('−', () => { graph.zoom(1 / 1.2); zoomLabel.textContent = `${Math.round(graph.zoomLevel * 100)} %`; }, 'Dézoomer'),
       zoomLabel,
       button('+', () => { graph.zoom(1.2); zoomLabel.textContent = `${Math.round(graph.zoomLevel * 100)} %`; }, 'Zoomer'),
       button('Recentrer', () => graph.resetView()));
     const flagged = items.filter(item => item.terminal === target.id && item.path[2] === 'dialogues' && item.path[3] === index && item.path[4] === 'nodes').map(item => dialogue.nodes[item.path[5] as number]?.id).filter((id): id is string => id !== undefined);
-    graph.show(dialogue, node, flagged, search);
-    const nodeIndex = dialogue.nodes.findIndex(item => item.id === node);
-    const chosen = dialogue.nodes[nodeIndex]!;
-    const setNode = (change: (item: DialogueNode) => DialogueNode, done = 'Nœud modifié.') => updateDialogue(item => ({ ...item, nodes: item.nodes.map(entry => (entry.id === chosen.id ? change(entry) : entry)) }), done);
-    const targets = [['', '— le suivant dans la liste —'] as const, ...dialogue.nodes.filter(item => item.id !== chosen.id).map(item => [item.id, `${item.id} (${item.type})`] as const)];
-    const fiche = h('div', { className: 'term-fiche', dataset: { termFiche: `node:${chosen.id}` } },
-      h('h4', { textContent: `Nœud « ${chosen.id} » — ${chosen.type}` }),
-      field('Identifiant', input(chosen.id, value => setNode(item => ({ ...item, id: value })))));
-    if (chosen.type === 'message') {
-      fiche.append(
-        field('Texte (une variante par ligne)', area(chosen.text.join('\n'), value => setNode(item => ({ ...item, text: value.split('\n').filter(Boolean) } as DialogueNode)), 4)),
-        field('Interlocuteur', choice([['terminal', 'terminal'], ['system', 'système'], ['error', 'erreur']], chosen.as, value => setNode(item => ({ ...item, as: value } as DialogueNode)))),
-        field('Expression', choice([['', '—'], ...faceIds.map(face => [face, face] as const)], chosen.face, value => setNode(item => without(item, 'face', value || undefined)))));
+    graph.show(dialogue, node, flagged, search, picked);
+    const chosen = dialogue.nodes.find(item => item.id === node)!;
+    const note = h('p', { className: 'term-note', textContent: 'Ctrl ou Maj + clic : choisir plusieurs nœuds (les glisser ensemble, Ctrl+C, Ctrl+V, Suppr). Alt + flèches : déplacer le nœud.' });
+    panel.append(bar, h('div', { className: 'term-graph-box' }, graph.element), note, nodeFiche(forms, dialogue, chosen));
+    graph.fitOnce(`${target.id}/${dialogue.id}`);
+  }
+
+  function copyPicked() {
+    const dialogue = program()?.dialogues[currentDialogueIndex()];
+    if (!dialogue) return;
+    nodeClipboard = copyNodes(dialogue, [...picked]);
+    report(`${nodeClipboard.length} nœud(s) copié(s).`);
+  }
+  function pastePicked() {
+    if (!nodeClipboard.length) return report('Rien à coller : copiez d’abord des nœuds.');
+    let ids: string[] = [];
+    const count = nodeClipboard.length;
+    if (updateDialogue(item => { const result = pasteNodes(item, nodeClipboard, node); ids = result.ids; return result.dialogue; }, `${count} nœud(s) collé(s) ; les liens entre eux suivent.`) && ids.length) {
+      node = ids[0];
+      picked = new Set(ids);
+      render();
     }
-    if (chosen.type === 'choice' || chosen.type === 'input') fiche.append(field('Question', input(chosen.text, value => setNode(item => without(item, 'text', value || undefined)))));
-    if ('next' in chosen || chosen.type === 'message' || chosen.type === 'action') {
-      const current = (chosen as { next?: string }).next;
-      fiche.append(field('Ensuite', choice(targets, current, value => setNode(item => without(item, 'next', value || undefined)))));
+  }
+  function removePicked() {
+    const ids = [...picked];
+    if (!ids.length) return;
+    if (updateDialogue(item => removeNodes(item, ids), ids.length > 1 ? `${ids.length} nœuds retirés ; les flèches vers eux sont effacées.` : `Nœud « ${ids[0]} » retiré ; les flèches vers lui sont effacées.`)) {
+      node = undefined;
+      picked = new Set();
+      render();
     }
-    fiche.append(jsonEditor(chosen, parsed => setNode(() => parsed as DialogueNode, 'Nœud remplacé.')));
-    panel.append(bar, h('div', { className: 'term-graph-box' }, graph.element), fiche);
   }
 
   function renderConditions(target: TerminalProgram) {
     const rows = [...programConditions(target)];
-    panel.append(h('p', { className: 'term-note', textContent: 'Toutes les conditions du terminal, à l’endroit où elles sont écrites (mêmes termes qu’Automatiser : objets, mémoires, animations ; plus les variables, compteurs, commandes, dialogues, indices, objets portés, disquette, capacité, mode, messages reçus, arguments).' }));
-    const table = h('ol', { className: 'term-table' });
+    panel.append(h('p', { className: 'term-note', textContent: 'Toutes les conditions du terminal, à l’endroit où elles sont écrites, modifiables ici (mêmes termes qu’Automatiser : objets, mémoires, animations ; plus les variables, compteurs, commandes, dialogues, indices, objets portés, disquette, capacité, mode, messages reçus, arguments). Une condition s’ajoute dans l’élément qui la porte.' }));
+    const list = h('ol', { className: 'term-table term-conditions' });
     for (const { condition, path } of rows) {
-      table.append(h('li', {}, button(path.join(' › '), () => navigate(['terminals', (room()?.terminals ?? []).indexOf(target), ...path])), h('code', { textContent: JSON.stringify(condition) })));
+      const place = ['terminals', (room()?.terminals ?? []).indexOf(target), ...path];
+      const where = button(path.join(' › '), () => navigate(place), 'Ouvrir l’élément');
+      const edit = conditionForm(forms, condition, value => update(item => {
+        const owner = getIn(item, path.slice(0, -1)) as { type?: string } | undefined;
+        if (value === undefined && (owner?.type === 'condition' || path.includes('branches'))) throw new Error('Ce nœud garde une condition.');
+        return setIn(item, path, value);
+      }, 'Condition modifiée.'), `conditions.${path.join('.')}`);
+      list.append(h('li', {}, where, edit));
     }
-    if (!rows.length) table.append(h('li', { textContent: 'Aucune condition.' }));
-    panel.append(table);
+    if (!rows.length) list.append(h('li', { textContent: 'Aucune condition. Elles s’ajoutent dans les commandes, indices, réactions, choix et nœuds « condition ».' }));
+    panel.append(list);
   }
 
   function renderSignals() {
     const document = room();
     if (!document) return;
-    panel.append(h('p', { className: 'term-note', textContent: 'Les messages de la salle : qui les envoie, qui les écoute. Un terminal envoie des demandes ; les réactions d’Automatiser agissent puis confirment.' }));
+    panel.append(h('p', { className: 'term-note', textContent: 'Les messages de la salle : qui les envoie, qui les écoute. Un terminal envoie des demandes ; les réactions d’Automatiser agissent puis confirment. Renommer un message le change partout (terminaux, réactions, scénarios).' }));
     const table = h('table', { className: 'term-table' }, h('tr', {}, h('th', { textContent: 'Message' }), h('th', { textContent: 'Envoyé par' }), h('th', { textContent: 'Écouté par' })));
     for (const entry of messageTable(document)) {
-      table.append(h('tr', { dataset: { termMessage: entry.message } }, h('td', { textContent: entry.message }), h('td', { textContent: entry.senders.join(', ') || '— personne —' }), h('td', { textContent: entry.listeners.join(', ') || '— personne —' })));
+      const name = input(entry.message, value => {
+        const current = room();
+        const next = value.trim();
+        if (!current || next === entry.message) return;
+        try {
+          if (commitRoom(renameMessage(current, entry.message, next))) report(`Message « ${entry.message} » renommé « ${next} » partout.`);
+        } catch (error) { report((error as Error).message); }
+      }, 'text', `Message ${entry.message}`, `signals.${entry.message}`);
+      const warn = !entry.senders.length ? ' ⚠ jamais envoyé' : !entry.listeners.length ? ' ⚠ personne n’écoute' : '';
+      table.append(h('tr', { dataset: { termSignal: entry.message } }, h('td', {}, name, warn), h('td', { textContent: entry.senders.join(', ') || '— personne —' }), h('td', { textContent: entry.listeners.join(', ') || '— personne —' })));
     }
     panel.append(table);
   }
@@ -504,9 +480,36 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   function renderAnimations(target: TerminalProgram) {
     const document = room();
     if (!document) return;
-    panel.append(h('p', { className: 'term-note', textContent: 'Expressions demandées par ce terminal. Une console AGI-R ne dessine que les visages de sa liste : ajoutez-y ceux qui manquent (talk-a, talk-o, talk-closed animent la bouche pendant qu’il parle).' }));
+    const entity = document.entities.find(item => item.id === target.entity);
+    const isConsole = entity?.mechanism?.type === 'ai-console';
+    panel.append(h('p', { className: 'term-note', textContent: isConsole
+      ? 'Expressions demandées par ce terminal. La console ne dessine que les visages de sa liste : « Ajouter » complète la liste (16 au plus). talk-a, talk-o, talk-closed animent la bouche pendant qu’il parle.'
+      : 'Expressions demandées par ce terminal. Un terminal simple n’a pas de visage : elles ne servent qu’aux consoles AGI-R.' }));
+    const rows = faceTable(document, target);
+    const missing = rows.filter(entry => entry.drawn === false).map(entry => entry.face);
+    const addFaces = (faces: readonly string[]) => {
+      const current = room();
+      if (!current) return;
+      try {
+        if (commitRoom(addConsoleFaces(current, target.entity, faces))) report(`${faces.length} visage(s) ajouté(s) à la console.`);
+      } catch (error) { report((error as Error).message); }
+    };
+    if (isConsole && missing.length) panel.append(button(`Ajouter les ${missing.length} visage(s) manquant(s) à la console`, () => addFaces(missing), undefined, { termAddFaces: '' }));
     const table = h('table', { className: 'term-table' }, h('tr', {}, h('th', { textContent: 'Visage' }), h('th', { textContent: 'Dessiné' }), h('th', { textContent: 'Où' })));
-    for (const entry of faceTable(document, target)) table.append(h('tr', {}, h('td', { textContent: entry.face }), h('td', { textContent: entry.drawn === undefined ? '—' : entry.drawn ? 'oui' : 'NON' }), h('td', { textContent: entry.where.join(' ; ') })));
+    for (const entry of rows) {
+      const canvas = h('canvas', { width: 48, height: 36, className: 'term-face' });
+      const g = canvas.getContext('2d');
+      const face = consoleFaces[entry.face as keyof typeof consoleFaces];
+      if (g && face) {
+        g.fillStyle = '#041a0b';
+        g.fillRect(0, 0, 48, 36);
+        paintFace(g, face, 24, 18, 14, '#a6ff3a');
+      }
+      const drawn = entry.drawn === undefined ? h('span', { textContent: '—' }) : entry.drawn ? h('span', { textContent: 'oui' })
+        : h('span', {}, 'NON ', button('Ajouter', () => addFaces([entry.face]), `Ajouter « ${entry.face} » aux visages de la console`));
+      table.append(h('tr', {}, h('td', {}, canvas, ` ${entry.face}`), h('td', {}, drawn), h('td', { textContent: entry.where.join(' ; ') })));
+    }
+    if (!rows.length) table.append(h('tr', {}, h('td', { colSpan: 3, textContent: 'Aucune expression demandée.' })));
     panel.append(table);
   }
 
@@ -573,11 +576,19 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
 
   function render() {
     if (!on) return;
+    // The control that had the focus gets it back after the redraw (same key).
+    const focused = document.activeElement instanceof HTMLElement && dock.contains(document.activeElement) ? document.activeElement.dataset.termKey : undefined;
+    const scroll = panel.scrollTop;
     const items = lint();
+    const current_ = room();
+    const target = program();
+    messageList.replaceChildren(...(current_ && target ? knownMessages({ room: current_, program: target }) : []).map(name => h('option', { value: name })));
     renderHead(items);
     renderTree();
     renderPanel();
     renderInspector(items);
+    panel.scrollTop = scroll;
+    if (focused) dock.querySelector<HTMLElement>(`[data-term-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
 
   const stop = editor.onChange(() => {
@@ -604,6 +615,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     on = false;
     test.hide();
     graph.cancelLinking();
+    picked = new Set();
     toggle.setAttribute('aria-pressed', 'false');
     dock.hidden = true;
     delete shell.dataset.terminals;
@@ -611,6 +623,12 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
 
   dock.addEventListener('keydown', event => {
     if (event.key === 'Escape' && graph.isLinking) { graph.cancelLinking(); report('Liaison annulée.'); }
+    // In the graph: copy, paste, remove the nodes picked.
+    if (event.target instanceof Element && graph.element.contains(event.target)) {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'c') { event.preventDefault(); copyPicked(); return; }
+      if ((event.ctrlKey || event.metaKey) && event.key === 'v') { event.preventDefault(); pastePicked(); return; }
+      if (event.key === 'Delete') { event.preventDefault(); event.stopPropagation(); removePicked(); return; }
+    }
     // The editor's own shortcuts (Suppr, arrows…) must not act on the 3D selection from here.
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) event.stopPropagation();
     if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key === 'z' || event.key === 'y') && !(event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement)) {

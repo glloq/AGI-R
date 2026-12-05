@@ -1,5 +1,24 @@
 # État du prototype AGI-R
 
+## Page « Terminaux » : tout par formulaires, sans JSON — effets, conditions, nœuds et sorties, réponses, déclencheurs, scénarios, graphe (docs/47 § 12, ADR 0084) (2026-12-05)
+
+Base `fef4caf`, branche `claude/gifted-hopper-8nghgz`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel. Aucun auteur humain ne l'a essayé.**
+
+- **Demande** (étapes 1 à 5 du plan pour une interface complète) : éditeur d'effets et constructeur de conditions ; fiches de tous les nœuds et « Relier » pour chaque sortie ; réponses des commandes et déclencheurs des réactions entrantes ; scénarios modifiables ; sélection multiple, copier-coller, notes dans le graphe, Signaux et Animations modifiables.
+- **Catalogue de données** (`src/content/terminal-parts.ts`) : 24 effets, 19 termes de condition, 6 déclencheurs, 16 étapes de scénario, champs des nœuds simples ; un rendu générique (`src/apps/terminal-editor/forms.ts`, `fiches.ts`, `node-fiche.ts`, `dom.ts`). Opérations pures du graphe (`src/content/terminal-nodes.ts`) : sorties nommées, liaison d'une sortie, copier / coller, suppression et déplacement de plusieurs nœuds, renommage d'un nœud.
+- **Format v37** : note facultative de l'auteur sur les nœuds de dialogue, retirée à l'export pour le jeu ; migration v36 → v37 identité.
+- **Graphe** : Ctrl+clic pour sélectionner plusieurs nœuds, déplacement en groupe, Ctrl+C / Ctrl+V / Suppr, sorties nommées sur les flèches, « Tout voir » (recadrage automatique à l'ouverture d'un dialogue). **Signaux** : renommer un message le renomme partout (terminaux, réactions, scénarios). **Animations** : aperçu dessiné des visages, ajout des visages manquants. **Conditions** : modifiables sur place.
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 389 modules, 1 126 imports, 0 cycle, 0 frontière franchie ;
+  - `npx vitest run --maxWorkers=2` : 167 fichiers, **2 627 tests passés**, 2 ignorés (dont `tests/terminal-parts.test.ts`, 11 nouveaux) ;
+  - `npm run build` : construit ;
+  - navigateur (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test … --trace off`) : `terminal-forms.spec.ts` (nouveau), `terminal-editor.spec.ts`, `terminals.spec.ts`, `automation-editor.spec.ts`, `studio-header.spec.ts`, `reactions.spec.ts` : **25 passés** (3,5 min). La suite complète n'a pas été relancée pour ce lot (203 passés au commit `fef4caf`).
+- **Mesures** : le module de la page, chargé à la demande et absent du jeu, passe de 54,40 kB (19,17 kB compressé) à 102,78 kB (33,92 kB compressé) ; `terminal-edit` 20,05 → 25,02 kB ; CSS 6,90 → 9,03 kB. Moteur et rendu du jeu inchangés : aucun rendu ni travail par image ajouté ; pas de nouveau banc d'exécution (rien ne change dans le pas fixe).
+- **Limites** : pas de cadres ni de groupes visuels dans le graphe (notes seulement) ; copier-coller de nœuds interne à la page ; références de bibliothèque avec surcharges non implémentées ; simulateur d'un terminal à la fois ; en-tête du Studio qui passe « Fermer » à la ligne en 1 440 px sur la scène des terminaux (déjà présent) ; non qualifié sur matériel ; pas essayé par un auteur.
+- **Prochaines tâches** : essai par un auteur ; bibliothèques par référence avec surcharges ; simulateur de plusieurs terminaux ; qualification sur PC ancien. Prochain numéro d'ADR libre : 0085.
+
 ## Terminaux programmables : moteur, bus d'événements, interface du joueur, page « Terminaux » du Lab, simulateur, scénarios, validateur (docs/47, ADR 0083) (2026-12-05)
 
 Base `86fea59`, branche `claude/gifted-hopper-8nghgz` (commits `1f8e1df` → (voir le journal git de la branche)).
