@@ -118,6 +118,7 @@ export class TerminalSimulator {
         },
         sound: cue => this.note('note', `son (Automatiser) : ${cue}`),
         say: text => this.note('note', `sous-titre : ${text}`),
+        capability: (op, capability) => this.note('note', `capacité du robot (Automatiser) : ${capability} ${op}`),
         terminal: order => {
           if (order.terminal === program.id) this.engine.order(order.op, order.target, order.text, this.time);
           this.note('note', `ordre d’Automatiser au terminal ${order.terminal} : ${order.op}${order.target ? ` ${order.target}` : ''}`);

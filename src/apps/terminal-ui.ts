@@ -315,7 +315,7 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
   /**
    * The shot of the session (docs/47 § 13): worked out from the screen of the object, the robot and
    * the free part of the window, when the session opens, the view changes or the window is
-   * resized — never per frame. `manual`: the author's distance and height, as before v38.
+   * resized — never per frame. `manual`: the author's distance and height, as before v43.
    */
   function camera(entity: Entity, engine: TerminalEngine, view: TerminalViewMode): TerminalCamera {
     const position = world.position(entity);

@@ -14,13 +14,56 @@ export type CapabilityId = typeof capabilityIds[number];
 export const capabilitySources = ['start', 'disk', 'off'] as const;
 export type CapabilitySource = typeof capabilitySources[number];
 
-const source = z.optional(z.enum(capabilitySources));
+/** One optional entry per capability, keys from `capabilityIds` only (a strict object). */
+function perCapability<T extends z.core.SomeType>(entry: T) {
+  return z.strictObject(Object.fromEntries(capabilityIds.map(id => [id, z.optional(entry)])) as { [K in CapabilityId]: z.ZodMiniOptional<T> });
+}
+
 /** Same block in `room.settings.capabilities` and in the campaign manifest; every key optional. */
-export const capabilitySourcesSchema = z.strictObject({
-  lamp: source, jump: source, camera: source, projector: source,
-  zoom: source, gripper: source, photoMemory: source, notebook: source,
-});
+export const capabilitySourcesSchema = perCapability(z.enum(capabilitySources));
 export type CapabilitySources = z.infer<typeof capabilitySourcesSchema>;
+
+/**
+ * How a capability starts in a level besides its source (v40, ADR 0087): `hidden`, unknown to the
+ * player (absent from the HUD until revealed, installed or used by a reaction); `faulty`, out of
+ * order until a reaction or the floppy that grants it repairs it. Absent: known and working.
+ */
+export const capabilityStartSchema = perCapability(z.strictObject({
+  hidden: z.optional(z.literal(true)),
+  faulty: z.optional(z.literal(true)),
+}));
+export type CapabilityStart = z.infer<typeof capabilityStartSchema>;
+
+/**
+ * What a reaction may do to a capability while playing (v40, ADR 0087): show it in the HUD or hide
+ * it, break or repair it, switch it off or back on, or install it as its floppy would. None of them
+ * goes past the level: a capability `off` here stays off.
+ */
+export const capabilityOps = ['reveal', 'hide', 'fault', 'repair', 'disable', 'enable', 'grant'] as const;
+export type CapabilityOp = typeof capabilityOps[number];
+export const capabilityOpLabels: Readonly<Record<CapabilityOp, string>> = {
+  reveal: 'Faire connaître', hide: 'Cacher', fault: 'Mettre en panne', repair: 'Réparer',
+  disable: 'Couper', enable: 'Rétablir', grant: 'Installer',
+};
+
+/**
+ * What the capability HUD shows of one capability: `hidden` (unknown), `available`, `active` (in
+ * use now), `disabled` (forbidden or switched off), `faulty` or `locked` (its floppy is missing).
+ */
+export const capabilityHudStates = ['hidden', 'available', 'active', 'disabled', 'faulty', 'locked'] as const;
+export type CapabilityHudState = typeof capabilityHudStates[number];
+export const capabilityHudStateLabels: Readonly<Record<CapabilityHudState, string>> = {
+  hidden: 'Inconnue', available: 'Disponible', active: 'Active', disabled: 'Désactivée', faulty: 'Défaillante', locked: 'Verrouillée',
+};
+
+/** HUD state from the status, whether the player knows the capability and whether it is in use. */
+export function capabilityHudState(status: CapabilityStatus, known: boolean, active: boolean): CapabilityHudState {
+  if (!known) return 'hidden';
+  if (status === 'off' || status === 'suspended') return 'disabled';
+  if (status === 'locked') return 'locked';
+  if (status === 'faulty') return 'faulty';
+  return active ? 'active' : 'available';
+}
 
 /**
  * Behaviour of a capability nobody configured: what the engine did before level settings. The
@@ -44,22 +87,32 @@ export type CapabilityContext = {
   readonly campaign?: CapabilitySources;
   /** Capabilities installed by floppy during this game. */
   readonly acquired?: ReadonlySet<CapabilityId>;
+  /** Out of order now (level start or a reaction, ADR 0087): refused until repaired. */
+  readonly faulty?: ReadonlySet<CapabilityId>;
+  /** Switched off by a reaction (ADR 0087): refused until a reaction switches it back on. */
+  readonly suspended?: ReadonlySet<CapabilityId>;
 };
 
 /** Whether one capability can be used now. Cheap: resolved on room entry and on installs, never per frame. */
 export function capabilityAvailable(id: CapabilityId, context: CapabilityContext): boolean {
-  const value = capabilitySource(id, context.room, context.campaign);
-  if (value === 'off') return false;
-  if (value === 'start') return true;
-  return Boolean(context.acquired?.has(id));
+  return capabilityStatus(id, context) === 'ready';
 }
 
-/** `ready`: usable now; `locked`: waits for its floppy; `off`: forbidden in this level. */
-export type CapabilityStatus = 'ready' | 'locked' | 'off';
+/**
+ * `ready`: usable now; `locked`: waits for its floppy; `off`: forbidden in this level;
+ * `suspended`: switched off by a reaction; `faulty`: out of order until repaired (ADR 0087).
+ * A forbidden capability stays forbidden whatever happens; a module not installed shows its
+ * padlock before any fault.
+ */
+export type CapabilityStatus = 'ready' | 'locked' | 'off' | 'suspended' | 'faulty';
 
 export function capabilityStatus(id: CapabilityId, context: CapabilityContext): CapabilityStatus {
-  if (capabilityAvailable(id, context)) return 'ready';
-  return capabilitySource(id, context.room, context.campaign) === 'off' ? 'off' : 'locked';
+  const value = capabilitySource(id, context.room, context.campaign);
+  if (value === 'off') return 'off';
+  if (context.suspended?.has(id)) return 'suspended';
+  if (value === 'disk' && !context.acquired?.has(id)) return 'locked';
+  if (context.faulty?.has(id)) return 'faulty';
+  return 'ready';
 }
 
 /** Player-facing names (HUD, Studio). */
@@ -72,6 +125,8 @@ export const capabilityLabels: Readonly<Record<CapabilityId, string>> = {
 export function capabilityRefusal(id: CapabilityId, status: CapabilityStatus): string {
   const label = capabilityLabels[id];
   if (status === 'off') return `${label} : désactivé dans cette salle`;
+  if (status === 'suspended') return `${label} : coupé pour le moment`;
+  if (status === 'faulty') return `${label} : en panne`;
   return `${label} : module à installer (disquette)`;
 }
 

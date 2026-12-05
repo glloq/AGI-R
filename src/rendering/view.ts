@@ -3,6 +3,7 @@ import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
 import { nextPaint } from '../loading/browser';
 import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, type Indicator } from './kit/scene';
+import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { HEAD_LAMP_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
@@ -240,6 +241,9 @@ export class View {
   /** True while the orbit camera is still easing towards its placement (frames continue). */
   settling = false;
   private shadowsDirty = true;
+  /** Shadow maps of pushed blocks, redrawn at most 5 times a second while they slide (ADR 0086). */
+  private readonly pushedShadows = new PushedShadows();
+  private shadowRedraws = 0;
   /**
    * Lights whose shadow alone must be redrawn (the projector or the robot lamp moved): the others
    * keep their cached map (docs/32 § 5, M4). `shadowsDirty` still redraws them all.
@@ -464,6 +468,10 @@ export class View {
 
   draw(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
     this.stage(world, orbit, zoom, scale, ticks, lamp, look);
+    const pushed = this.pushedShadows.due(world.seconds, this.shadowsDirty);
+    if (pushed.redraw) this.shadowsDirty = true;
+    // A redraw still owed (the block slides on): the next frame comes even if nothing else moves.
+    if (pushed.waiting) this.changes++;
     if (this.shadowsDirty || this.dirtyLights.size) {
       if (!this.castingLights) {
         this.castingLights = this.lights();
@@ -476,6 +484,8 @@ export class View {
         light.shadow.needsUpdate = this.shadowsDirty || this.dirtyLights.has(light);
       }
       this.renderer.shadowMap.needsUpdate = true;
+      // Diagnostics: frames whose shadow maps were redrawn (tests of ADR 0086).
+      this.renderer.domElement.dataset.shadowRedraws = String(++this.shadowRedraws);
     } else this.renderer.shadowMap.needsUpdate = false;
     this.shadowsDirty = false;
     this.dirtyLights.clear();
@@ -593,7 +603,10 @@ export class View {
       }
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
-        this.shadowsDirty ||= castsShadow(entity);
+        // A block pushed in play: its shadow map at most 5 times a second, exact at rest (ADR 0086).
+        if (!this.editable && mechanism?.type === 'push-block') {
+          if (castsShadow(entity)) this.pushedShadows.slid();
+        } else this.shadowsDirty ||= castsShadow(entity);
       }
       if (mechanism && 'axis' in mechanism && mechanismTraits[mechanism.type].rotates) {
         const angle = world.angle(entity.id);

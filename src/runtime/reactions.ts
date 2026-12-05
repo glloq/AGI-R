@@ -4,6 +4,7 @@ import {
   type TermReader, type TerminalEvent, type Trigger,
 } from '../content/reactions';
 import type { animationCues } from '../content/animation/schema';
+import type { CapabilityId, CapabilityOp } from '../content/level-settings';
 import { stepWaitsForClip, type ReactionClips } from '../content/reaction-clips';
 
 /**
@@ -33,10 +34,12 @@ export interface ReactionHost {
   command(updates: readonly (readonly [string, Signal])[]): boolean;
   sound(cue: Cue): void;
   say(text: string, seconds: number, style?: 'title' | 'note'): void;
-  /** v36 (docs/47): an order to a programmable terminal (the terminal decides what it does with it). */
+  /** v41 (docs/47): an order to a programmable terminal (the terminal decides what it does with it). */
   terminal?(order: Extract<Step, { do: 'terminal' }>): void;
   /** A message was sent (the world publishes it on its bus, for the terminals and the diagnostics). */
   sent?(message: string, reaction: string): void;
+  /** Reveals, hides, breaks, repairs, switches off or on, or installs a robot capability (ADR 0087). */
+  capability(op: CapabilityOp, id: CapabilityId): void;
 }
 
 /** What the runner needs of the clips made from the reactions (content/reaction-clips.ts). */
@@ -304,7 +307,7 @@ export class Reactions {
     if (!this.state.messages.includes(message)) this.state.messages.push(message);
   }
 
-  /** Something happened at a terminal (v36): the triggers « Quand le terminal… » at the next step. */
+  /** Something happened at a terminal (v41): the triggers « Quand le terminal… » at the next step. */
   terminalEvent(terminal: string, event: TerminalEvent, detail?: string) {
     this.activated.add(`terminal:${terminal}:${event}:${detail ?? ''}`);
     this.activated.add(`terminal:${terminal}:${event}:*`);
@@ -596,6 +599,7 @@ export class Reactions {
       case 'camera-back': for (const clip of this.made.shots) this.host.clip('stop', clip); break;
       case 'sound': this.host.sound(step.cue); break;
       case 'say': this.host.say(step.text, step.seconds, step.style); break;
+      case 'capability': this.host.capability(step.op, step.capability); break;
       case 'set-memory': {
         const memory = this.memories.get(step.memory);
         const value = memory?.kind === 'steps' && typeof step.value === 'string' ? memory.values.indexOf(step.value) + 1 : step.value;

@@ -2,7 +2,7 @@ import { createClosedRoom } from './room-builder';
 import { roomSchema, type Room } from './room';
 
 /**
- * Programmable terminals (docs/47, ADR 0083): the scene the Lab, the tests and the guide share.
+ * Programmable terminals (docs/47, ADR 0088): the scene the Lab, the tests and the guide share.
  *
  * North-west, the maintenance console (an AGI-R console with a program): commands, HELP that grows
  * with the floppy, a secret command written on the west poster, answers that depend on the door,

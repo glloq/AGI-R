@@ -6,7 +6,7 @@ import { animationCues } from './animation/schema';
 import { artworkIds } from './surface-materials';
 
 /**
- * Programmable terminals (schema v36, node notes v37; docs/47, ADR 0083). A terminal program is attached to one
+ * Programmable terminals (schema v41, node notes v42, camera and theme v43; docs/47, ADR 0088). A terminal program is attached to one
  * entity of the room — an AGI-R console (`ai-console`, the AI's face) or a terminal (`terminal`) —
  * and describes, as data only, what the terminal says and understands: dialogues, commands,
  * conditional answers, hints, reactions to the events of the room, its own variables, and how the
@@ -226,7 +226,7 @@ export const DEFAULT_MATCHING: Matching = { case: false, accents: false, spaces:
 
 /** Position of a node in the graph of the Lab (editor data, removed for the game). */
 const at = z.optional(z.tuple([num(-5000, 5000), num(-5000, 5000)]));
-/** The author's note on a node, shown in the graph (editor data, v37, removed for the game). */
+/** The author's note on a node, shown in the graph (editor data, v42, removed for the game). */
 const note = z.optional(text(1, 300));
 /** The node that follows; absent: the next one in the list (a sequence needs no arrow). */
 const next = z.optional(id);
@@ -442,11 +442,11 @@ export function variableStart(variable: TerminalVariable): VariableValue {
   return typeof initial === 'string' ? initial : '';
 }
 
-/** The camera of a session (v38, docs/47 § 13). */
+/** The camera of a session (v43, docs/47 § 13). */
 export const terminalViews = ['shoulder', 'screen', 'manual'] as const;
 export type TerminalViewMode = (typeof terminalViews)[number];
 export const terminalViewWords: Record<TerminalViewMode, string> = { shoulder: 'Par-dessus l’épaule du robot', screen: 'Face à l’écran', manual: 'Réglée à la main' };
-/** Colours of the text of a session (v38): green phosphor, amber, ice blue, white paper. */
+/** Colours of the text of a session (v43): green phosphor, amber, ice blue, white paper. */
 export const terminalThemes = ['phosphor', 'amber', 'ice', 'paper'] as const;
 export type TerminalTheme = (typeof terminalThemes)[number];
 export const terminalThemeWords: Record<TerminalTheme, string> = { phosphor: 'Phosphore vert', amber: 'Ambre', ice: 'Bleu glacier', paper: 'Papier (clair)' };
@@ -463,9 +463,9 @@ const approachSchema = z.strictObject({
   range: z._default(num(0.5, 8), 3),
   camera: z._default(z.strictObject({
     /**
-     * v38: `shoulder` — from behind and beside the robot, the whole screen and the robot in view;
+     * v43: `shoulder` — from behind and beside the robot, the whole screen and the robot in view;
      * `screen` — facing the screen, as large as it fits; both worked out from the screen and the
-     * robot (docs/47 § 13). `manual`: `distance` and `height` below, as before v38.
+     * robot (docs/47 § 13). `manual`: `distance` and `height` below, as before v43.
      */
     view: z._default(z.enum(terminalViews), 'shoulder'),
     /** `manual` only: from the screen (the face of the box towards the robot), in metres. */
@@ -497,7 +497,7 @@ const programSchema = z.strictObject({
   prompt: z._default(text(1, 12), '>'),
   /** Text appears letter by letter (the player may skip it, and turn it off in the settings). */
   typing: z._default(z.boolean(), true),
-  /** v38: colours of the session's text (docs/47 § 13). */
+  /** v43: colours of the session's text (docs/47 § 13). */
   theme: z._default(z.enum(terminalThemes), 'phosphor'),
   /** Said at each connection: the first response that applies (first visit, later visits…). */
   greeting: z._default(list(responseSchema, 0, TERMINAL_LIMITS.responses), []),

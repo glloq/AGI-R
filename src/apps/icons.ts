@@ -95,6 +95,11 @@ const paths = {
 
 export type IconName = keyof typeof paths;
 
+/** The inner markup of one icon (24 × 24, stroked), for a sprite symbol that shares it. */
+export function iconPaths(name: IconName): string {
+  return paths[name];
+}
+
 /** An icon as markup, hidden from screen readers (the button carries the name). */
 export function icon(name: IconName) {
   return `<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[name]}</svg>`;

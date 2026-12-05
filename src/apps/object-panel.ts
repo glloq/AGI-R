@@ -12,6 +12,10 @@ import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, 
 import type { mountSandboxEditor } from './sandbox-editor';
 import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
 import { el, field } from './dom';
+import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
+import { applyFloorPlan, editLamp, LAMP_LOOK_SPECS, leadsNowhere, planLamps, restyleDoor, type LampLook } from '../content/floor-plan';
+import { lampPicker } from './plan/lamp-picker';
+import { doorPicker } from './plan/door-picker';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Artwork = (typeof ArtworkIds)[number];
@@ -78,8 +82,58 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
 
   const lightStyles = { bulb: 'Ampoule', ceiling: 'Plafonnier', wall: 'Applique', floor: 'Lampadaire', spot: 'Projecteur', strip: 'Réglette' } as const;
+  /**
+   * The model of a ceiling lamp in pictures (ADR 0085). A lamp of the floor plan changes in the
+   * plan (its room's generated lamps become placed ones) and the structure is rebuilt; another
+   * ceiling light takes the kit lamp's model, size and style, its top where it was.
+   */
+  function lampLookPicker(entity: Entity, mechanism: Extract<Mechanism, { type: 'light' }>) {
+    const room = editor.document;
+    if (!room || mechanism.kind !== 'point' || !['ceiling', 'bulb', 'strip'].includes(mechanism.style)) return undefined;
+    const plan = room.floorPlan;
+    const planned = plan && entity.structure === 'light' ? planLamps(plan).find(item => item.entity === entity.id) : undefined;
+    const own = planned?.own ? plan!.lamps.find(item => item.id === planned.own) : undefined;
+    const picker = lampPicker(look => {
+      const current = editor.document;
+      if (!current) return;
+      if (planned && current.floorPlan) {
+        try {
+          const edited = editLamp(current.floorPlan, entity.id, item => {
+            const next: typeof item = { ...item, look };
+            if (!look) delete next.look;
+            return next;
+          });
+          if (editor.commitPlan(applyFloorPlan(current, edited.plan), edited.entity)) editor.report('Lampe du plan changée (Ctrl+Z pour revenir).');
+        } catch (error) {
+          editor.report(error instanceof Error ? error.message : String(error));
+        }
+        return;
+      }
+      if (!look) return;
+      const spec = LAMP_LOOK_SPECS[look];
+      update(entity.id, item => {
+        const top = item.position[1] + item.size[1] / 2;
+        const next = { ...item, size: [...spec.size], position: [item.position[0], Math.round((top - spec.size[1] / 2) * 1000) / 1000, item.position[2]],
+          mechanism: { ...(item.mechanism as typeof mechanism), style: spec.style } } as Entity;
+        if (spec.model) next.model = spec.model as Entity['model'];
+        else delete next.model;
+        return next;
+      });
+    }, { theme: Boolean(planned), large: true });
+    // The look shown: the plan's (the room's style when none), else the one whose model it wears.
+    const worn = (Object.keys(LAMP_LOOK_SPECS) as LampLook[]).find(look => {
+      const spec = LAMP_LOOK_SPECS[look];
+      return entity.model ? spec.model === entity.model : !spec.model && spec.style === mechanism.style;
+    });
+    picker.set(planned ? own?.look : worn);
+    picker.element.dataset.inspectorLampPicker = '';
+    return el('div', {}, el('h4', {}, 'Modèle de lampe'), picker.element);
+  }
+
   function lightSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'light' }>) {
     const section = el('section', {}, el('h3', {}, 'Éclairage'), el('p', { className: 'hint' }, 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par salle, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lumières : bouton « Éclairage ».'));
+    const looks = lampLookPicker(entity, mechanism);
+    if (looks) section.append(looks);
     const slider = (label: string, min: number, max: number, step: number, value: number, unit: (v: number) => string, change: (v: number) => Entity) => {
       const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) });
       const output = el('output', {}, unit(value));
@@ -541,6 +595,34 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
    * A door slides (travel) or turns on hinges (swing, docs/engine/28): the second one is what most
    * kit doors do once added from the catalogue (docs/engine/31), so both are set here.
    */
+  /**
+   * A door of the floor plan (ADR 0084): its kind and look in pictures, as its wall allows (with a
+   * room behind: what opens; on an outside wall: what stays shut). The structure is rebuilt from
+   * the plan, as « Plan » does; the rest of the door (signals) stays in « Porte ».
+   */
+  function planDoorSection(room: Room, entity: Entity) {
+    const plan = room.floorPlan;
+    const door = plan?.doors.find(item => `plan-door-${item.id}` === entity.id);
+    if (!plan || !door) return undefined;
+    const nowhere = leadsNowhere(plan, door);
+    const picker = doorPicker(pick => {
+      const current = editor.document;
+      if (!current?.floorPlan) return;
+      try {
+        if (editor.commitPlan(applyFloorPlan(current, restyleDoor(current.floorPlan, door.id, pick)))) editor.report('Porte du plan changée (Ctrl+Z pour revenir).');
+      } catch (error) {
+        editor.report(error instanceof Error ? error.message : String(error));
+      }
+    }, { captions: true });
+    picker.set({ kind: door.kind, look: door.look }, nowhere);
+    picker.element.dataset.inspectorDoorPicker = '';
+    return el('section', {}, el('h3', {}, 'Portes et ouvertures'),
+      el('p', { className: 'hint' }, nowhere
+        ? 'Aucune pièce derrière : la porte reste fermée (porte, porte murée, chatière, grille). Ajoutez une pièce derrière dans « Plan » pour l’ouvrir.'
+        : 'Une pièce derrière : passage, arche, passage bas ou porte qui s’ouvre, dans l’aspect choisi.'),
+      picker.element);
+  }
+
   function doorSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'door' }>) {
     type Swing = NonNullable<typeof mechanism.swing>;
     const motion = el('select', {});
@@ -613,7 +695,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function pushBlockSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'push-block' }>) {
     return el('section', {}, el('h3', {}, 'Bloc à pousser'),
       rangeField('Poids', 1, 100, 1, mechanism.weight, value => `${value}`, weight => withMechanism<typeof mechanism>(entity, { weight })),
-      el('p', { className: 'hint' }, 'Le robot le pousse en roulant contre lui ; il tombe des rebords et pèse sur les plaques de poids.'));
+      // v39 (ADR 0086): one press of E, 2 to 10 cm; 5 cm (the default) is not written.
+      rangeField('Pas de E', PUSH_STEP_RANGE[0] * 100, PUSH_STEP_RANGE[1] * 100, 1, Math.round(PushBlocks.step(entity) * 100), value => `${value} cm`,
+        centimetres => withMechanism<typeof mechanism>(entity, { step: centimetres / 100 === PUSH_STEP ? undefined : centimetres / 100 })),
+      el('p', { className: 'hint' }, `Le robot le pousse en roulant contre lui (au plus ${PUSH_SPEED} m/s) ; E le pousse d’un pas. Il tombe des rebords, emporte ce qui est posé dessus et pèse sur les plaques de poids.`));
   }
   function weightPlateSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'weight-plate' }>) {
     return el('section', {}, el('h3', {}, 'Plaque de poids'),
@@ -1050,6 +1135,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       // The name and the type are at the top of the inspector (sandbox-editor.ts); a display's
       // content is in « Apparence » and its reveal rules beside this panel (entity-fields.ts).
       const mechanism = entity.mechanism;
+      // A door of the floor plan: its kind and look first, then its signals.
+      const planDoor = entity.structure === 'door' ? planDoorSection(room, entity) : undefined;
+      if (planDoor) body.append(planDoor);
       let section: HTMLElement | undefined;
       if (mechanism?.type === 'decal') section = await superpositionSection(entity, mechanism);
       else if (mechanism?.type === 'photo-matrix') section = matrixSection(entity, mechanism);

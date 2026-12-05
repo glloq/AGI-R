@@ -1,7 +1,9 @@
 import './level-dialog.css';
 import { normalizeAnswer } from '../content/answers';
 import { levelIssues, type LevelIssue } from '../content/level-checks';
-import { capabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource } from '../content/level-settings';
+import { capabilityHudState, capabilityHudStateLabels, capabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource, type CapabilityStart } from '../content/level-settings';
+import { capabilityCatalog } from '../content/capability-catalog';
+import { capabilityGlyph, ensureCapabilitySprite } from './capability-sprite';
 import { browserStyles, ports, type Room } from '../content/room';
 import { resizeRoom, roomSize } from '../content/room-edit';
 import { applyRoomStyle, roomStyles, type RoomStyleId } from '../content/room-styles';
@@ -330,9 +332,10 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     const block = el('div', { className: 'level-capabilities' });
     block.dataset.levelCapabilities = '';
     const names: Record<CapabilitySource, string> = { start: 'Dès le début', disk: 'Par disquette', off: 'Désactivée' };
-    const states = { ready: 'prête', locked: 'à installer', off: 'interdite' } as const;
+    const states = { ready: 'prête', locked: 'à installer', off: 'interdite', suspended: 'coupée', faulty: 'en panne' } as const;
     const disks = room.entities.filter(entity => entity.mechanism?.type === 'item' && entity.mechanism.disk?.kind === 'capability');
     const table = el('div', { className: 'level-capability-grid' });
+    ensureCapabilitySprite(document);
     for (const id of capabilityIds) {
       const select = el('select');
       const fallback = DEFAULT_CAPABILITY_SOURCES[id];
@@ -340,18 +343,43 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       for (const value of ['start', 'disk', 'off'] as const) select.add(new Option(names[value], value));
       select.value = room.settings?.capabilities?.[id] ?? '';
       select.onchange = () => setCapability(id, select.value as CapabilitySource | '');
-      const status = capabilityStatus(id, { room: room.settings?.capabilities });
-      const state = el('span', { className: 'level-state' }, `Au départ : ${states[status]}`);
-      state.dataset.state = status;
+      const state = el('span', { className: 'level-state' });
       state.dataset.capabilityState = id;
+      // The icon as the HUD will show it when the level starts (same sprite, same states).
+      const glyph = el('span', { className: 'level-capability-icon' });
+      glyph.dataset.capabilityIcon = id;
+      glyph.append(capabilityGlyph(capabilityCatalog.find(item => item.id === id)!.glyph, 'capability-glyph', 24), capabilityGlyph('lock', 'capability-lock', 12));
+      /** Painted from the document now, and again at once after a tick box (its panel waits for the focus to leave). */
+      const paint = (level: Room) => {
+        const start = level.settings?.capabilityStates?.[id];
+        const status = capabilityStatus(id, { room: level.settings?.capabilities, faulty: new Set(start?.faulty ? [id] : []) });
+        state.textContent = `Au départ : ${states[status]}`;
+        state.dataset.state = status;
+        const shown = capabilityHudState(status, !start?.hidden, false);
+        glyph.dataset.state = shown;
+        glyph.title = `HUD au départ : ${capabilityHudStateLabels[shown].toLowerCase()}`;
+      };
+      paint(room);
+      const flag = (key: 'hidden' | 'faulty', text: string, title: string) => {
+        const box = el('input', { type: 'checkbox', checked: Boolean(room.settings?.capabilityStates?.[id]?.[key]), title });
+        box.dataset.capabilityFlag = `${id}.${key}`;
+        box.onchange = () => {
+          setCapabilityStart(id, key, box.checked);
+          if (editor.document) paint(editor.document);
+        };
+        return el('label', { className: 'inline level-capability-flag', title }, box, ` ${text}`);
+      };
       const granting = disks.filter(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.grants === id);
       const by = granting.length
         ? el('span', { className: 'level-by' }, 'Accordée par : ', ...granting.flatMap((disk, index) => [index ? ', ' : '', button(disk.label, () => select_(disk.id), 'Sélectionner cette disquette')]))
         : el('span', { className: 'level-by' });
-      table.append(field(capabilityLabels[id], select), state, by);
+      table.append(field(capabilityLabels[id], select), el('span', { className: 'level-capability-start' }, glyph, state),
+        flag('hidden', 'Inconnue', 'Absente du HUD jusqu’à ce qu’une réaction la fasse connaître ou que sa disquette l’installe'),
+        flag('faulty', 'En panne', 'Refusée jusqu’à ce qu’une réaction la répare ou que sa disquette soit réinstallée'), by);
     }
     block.append(el('h3', {}, 'Capacités du robot'),
       hint('« Par disquette » : la capacité s’installe en insérant une disquette de capacité qui l’accorde dans une console AGI-R qui l’accepte. « Désactivée » l’interdit dans ce niveau sans retirer une capacité acquise.'),
+      hint('« Inconnue » : absente de la barre des capacités au départ. « En panne » : refusée et affichée en rouge. Les réactions (action « Capacité du robot ») les changent en jeu : faire connaître, cacher, mettre en panne, réparer, couper, rétablir, installer.'),
       table, idleBlock(room));
     const battery = room.battery;
     const enabled = el('input', { type: 'checkbox', checked: Boolean(battery) });
@@ -413,6 +441,17 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       el('label', { className: 'inline' }, enabled, ' Le robot réagit quand le joueur ne touche à rien'),
       field('Délai (s)', delay),
       hint(`Sans touche ni souris pendant ${d} s : coup d’œil alentour, ou vertige face à un vide de plus de 30 cm. Puis regard vers le joueur (${Math.round(d * 1.5)} s), soupirs (${d * 2} s), somnolence (${d * 3} s) et sommeil (${d * 4} s). Présentation seulement : rien ne change dans le jeu.`));
+  }
+
+  function setCapabilityStart(id: CapabilityId, key: 'hidden' | 'faulty', on: boolean) {
+    const latest = editor.document!;
+    const starts: Record<string, NonNullable<CapabilityStart[CapabilityId]>> = { ...latest.settings?.capabilityStates };
+    const entry = { ...starts[id] };
+    if (on) entry[key] = true;
+    else delete entry[key];
+    if (Object.keys(entry).length) starts[id] = entry;
+    else delete starts[id];
+    commit(withSettings(latest, { capabilityStates: Object.keys(starts).length ? starts as CapabilityStart : undefined }));
   }
 
   function setCapability(id: CapabilityId, value: CapabilitySource | '') {

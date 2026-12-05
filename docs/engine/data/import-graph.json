@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 391,
- "lines": 88098,
+ "modules": 404,
+ "lines": 90491,
  "edges": {
-  "static": 1133,
-  "type": 357,
-  "dynamic": 161
+  "static": 1174,
+  "type": 364,
+  "dynamic": 165
  },
  "folders": [
   {
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 100,
-   "lines": 27532
+   "modules": 105,
+   "lines": 28477
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 138,
-   "lines": 23166
+   "modules": 142,
+   "lines": 24006
   },
   {
    "folder": "core",
@@ -40,13 +40,13 @@
   },
   {
    "folder": "rendering",
-   "modules": 82,
-   "lines": 23786
+   "modules": 85,
+   "lines": 23984
   },
   {
    "folder": "runtime",
-   "modules": 48,
-   "lines": 11721
+   "modules": 49,
+   "lines": 12131
   }
  ],
  "folderEdges": [
@@ -74,8 +74,8 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 244,
-   "type": 64,
+   "static": 252,
+   "type": 65,
    "dynamic": 5
   },
   {
@@ -97,13 +97,13 @@
    "to": "rendering",
    "static": 18,
    "type": 20,
-   "dynamic": 23
+   "dynamic": 24
   },
   {
    "from": "apps",
    "to": "runtime",
-   "static": 35,
-   "type": 24,
+   "static": 36,
+   "type": 25,
    "dynamic": 1
   },
   {
@@ -145,7 +145,7 @@
    "from": "rendering",
    "to": "content",
    "static": 42,
-   "type": 56,
+   "type": 58,
    "dynamic": 0
   },
   {
@@ -165,14 +165,14 @@
   {
    "from": "runtime",
    "to": "content",
-   "static": 37,
-   "type": 37,
+   "static": 38,
+   "type": 39,
    "dynamic": 1
   },
   {
    "from": "runtime",
    "to": "core",
-   "static": 8,
+   "static": 9,
    "type": 2,
    "dynamic": 0
   }
@@ -182,37 +182,37 @@
  "largest": [
   {
    "file": "rendering/kit/assets.ts",
-   "lines": 2687,
-   "fanOut": 27,
+   "lines": 2690,
+   "fanOut": 29,
    "fanIn": 1
   },
   {
    "file": "runtime/world.ts",
-   "lines": 2436,
+   "lines": 2542,
    "fanOut": 47,
    "fanIn": 6
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1677,
-   "fanOut": 44,
-   "fanIn": 1
-  },
-  {
-   "file": "apps/automation-editor/reactions-panel.ts",
-   "lines": 1538,
-   "fanOut": 18,
+   "lines": 1690,
+   "fanOut": 45,
    "fanIn": 1
   },
   {
    "file": "content/room.ts",
-   "lines": 1519,
+   "lines": 1613,
    "fanOut": 16,
-   "fanIn": 84
+   "fanIn": 86
+  },
+  {
+   "file": "apps/automation-editor/reactions-panel.ts",
+   "lines": 1549,
+   "fanOut": 20,
+   "fanIn": 1
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1438,
+   "lines": 1440,
    "fanOut": 25,
    "fanIn": 1
   },
@@ -224,8 +224,8 @@
   },
   {
    "file": "apps/session.ts",
-   "lines": 1359,
-   "fanOut": 39,
+   "lines": 1395,
+   "fanOut": 40,
    "fanIn": 6
   },
   {
@@ -235,16 +235,22 @@
    "fanIn": 2
   },
   {
+   "file": "apps/object-panel.ts",
+   "lines": 1191,
+   "fanOut": 21,
+   "fanIn": 1
+  },
+  {
    "file": "apps/automation-editor/index.ts",
    "lines": 1174,
    "fanOut": 20,
    "fanIn": 1
   },
   {
-   "file": "apps/object-panel.ts",
-   "lines": 1103,
-   "fanOut": 17,
-   "fanIn": 1
+   "file": "content/floor-plan.ts",
+   "lines": 975,
+   "fanOut": 4,
+   "fanIn": 12
   },
   {
    "file": "runtime/animation/engine.ts",
@@ -253,10 +259,16 @@
    "fanIn": 2
   },
   {
+   "file": "apps/floor-plan-dialog.ts",
+   "lines": 924,
+   "fanOut": 13,
+   "fanIn": 1
+  },
+  {
    "file": "content/asset-kit.ts",
-   "lines": 898,
+   "lines": 910,
    "fanOut": 0,
-   "fanIn": 22
+   "fanIn": 23
   },
   {
    "file": "content/terminals.ts",
@@ -265,8 +277,14 @@
    "fanIn": 16
   },
   {
+   "file": "apps/level-dialog.ts",
+   "lines": 732,
+   "fanOut": 19,
+   "fanIn": 1
+  },
+  {
    "file": "runtime/reactions.ts",
-   "lines": 725,
+   "lines": 729,
    "fanOut": 2,
    "fanIn": 3
   },
@@ -274,18 +292,6 @@
    "file": "rendering/kit/assets-decor-20.ts",
    "lines": 721,
    "fanOut": 2,
-   "fanIn": 1
-  },
-  {
-   "file": "apps/floor-plan-dialog.ts",
-   "lines": 719,
-   "fanOut": 10,
-   "fanIn": 1
-  },
-  {
-   "file": "apps/level-dialog.ts",
-   "lines": 693,
-   "fanOut": 17,
    "fanIn": 1
   },
   {
@@ -299,12 +305,6 @@
    "lines": 676,
    "fanOut": 2,
    "fanIn": 1
-  },
-  {
-   "file": "content/floor-plan.ts",
-   "lines": 670,
-   "fanOut": 3,
-   "fanIn": 11
   },
   {
    "file": "apps/terminal-editor/index.ts",
@@ -334,27 +334,39 @@
  "mostImported": [
   {
    "file": "content/room.ts",
-   "fanIn": 84
+   "fanIn": 86
   },
   {
    "file": "content/room-builder.ts",
-   "fanIn": 34
+   "fanIn": 36
   },
   {
    "file": "rendering/kit/mesher.ts",
-   "fanIn": 28
+   "fanIn": 29
   },
   {
    "file": "rendering/kit/parts.ts",
-   "fanIn": 25
+   "fanIn": 27
   },
   {
    "file": "content/asset-kit.ts",
-   "fanIn": 22
+   "fanIn": 23
   },
   {
    "file": "apps/dom.ts",
    "fanIn": 20
+  },
+  {
+   "file": "content/level-settings.ts",
+   "fanIn": 18
+  },
+  {
+   "file": "apps/icons.ts",
+   "fanIn": 17
+  },
+  {
+   "file": "content/reactions.ts",
+   "fanIn": 17
   },
   {
    "file": "content/animation/properties.ts",
@@ -362,10 +374,6 @@
   },
   {
    "file": "content/animation/schema.ts",
-   "fanIn": 16
-  },
-  {
-   "file": "content/reactions.ts",
    "fanIn": 16
   },
   {
@@ -381,15 +389,7 @@
    "fanIn": 16
   },
   {
-   "file": "apps/icons.ts",
-   "fanIn": 15
-  },
-  {
    "file": "content/animation/edit.ts",
-   "fanIn": 14
-  },
-  {
-   "file": "content/validation-messages.ts",
    "fanIn": 14
   }
  ],
@@ -433,6 +433,7 @@
   "apps/object-panel.ts ⇢ loading/pictures.ts",
   "apps/object-panel.ts ⇢ rendering/console/face-painter.ts",
   "apps/object-panel.ts ⇢ rendering/surfaces/artworks.ts",
+  "apps/plan/kit-pictures.ts ⇢ rendering/thumbnails.ts",
   "apps/sandbox-editor.ts ⇢ apps/why-dialog.ts",
   "apps/sandbox-editor.ts ⇢ loading/pictures.ts",
   "apps/sandbox-editor.ts ⇢ loading/pictures.ts",
@@ -483,6 +484,7 @@
   "content/lab-catalog.ts ⇢ content/asset-galleries.ts",
   "content/lab-catalog.ts ⇢ content/asset-galleries.ts",
   "content/lab-catalog.ts ⇢ content/automation-blocks-lab.ts",
+  "content/lab-catalog.ts ⇢ content/capabilities-lab.ts",
   "content/lab-catalog.ts ⇢ content/combination-lab.ts",
   "content/lab-catalog.ts ⇢ content/demos/bureaux.ts",
   "content/lab-catalog.ts ⇢ content/demos/hangar.ts",
@@ -492,6 +494,7 @@
   "content/lab-catalog.ts ⇢ content/door-gallery-lab.ts",
   "content/lab-catalog.ts ⇢ content/focus-lab.ts",
   "content/lab-catalog.ts ⇢ content/heights-room.ts",
+  "content/lab-catalog.ts ⇢ content/interior-plan-lab.ts",
   "content/lab-catalog.ts ⇢ content/mesh-config-lab.ts",
   "content/lab-catalog.ts ⇢ content/mood-lab.ts",
   "content/lab-catalog.ts ⇢ content/motions-lab.ts",
@@ -509,6 +512,7 @@
   "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
   "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
   "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
+  "content/lab-catalog.ts ⇢ content/push-lab.ts",
   "content/lab-catalog.ts ⇢ content/reactions-lab.ts",
   "content/lab-catalog.ts ⇢ content/robot-arm-lab.ts",
   "content/lab-catalog.ts ⇢ content/sandbox-objectives.ts",
@@ -558,13 +562,15 @@
  ],
  "reach": {
   "player": {
-   "modules": 182,
-   "lines": 45831,
+   "modules": 189,
+   "lines": 47250,
    "three": true,
    "files": [
     "apps/active-kit.ts",
     "apps/active-models.ts",
     "apps/announcement-hud.ts",
+    "apps/capability-hud.ts",
+    "apps/capability-sprite.ts",
     "apps/checkpoint-store.ts",
     "apps/controls.ts",
     "apps/icons.ts",
@@ -589,6 +595,7 @@
     "content/campaign.ts",
     "content/campaign/levels-room.ts",
     "content/campaign/rooms.ts",
+    "content/capability-catalog.ts",
     "content/collision-bodies.ts",
     "content/console-faces.ts",
     "content/door-swing.ts",
@@ -659,6 +666,7 @@
     "rendering/kit/assets-decor-24.ts",
     "rendering/kit/assets-decor-25.ts",
     "rendering/kit/assets-decor-26.ts",
+    "rendering/kit/assets-decor-27.ts",
     "rendering/kit/assets-decor-3.ts",
     "rendering/kit/assets-decor-4.ts",
     "rendering/kit/assets-decor-5.ts",
@@ -666,6 +674,7 @@
     "rendering/kit/assets-decor-7.ts",
     "rendering/kit/assets-decor-8.ts",
     "rendering/kit/assets-decor-9.ts",
+    "rendering/kit/assets-lamps-28.ts",
     "rendering/kit/assets.ts",
     "rendering/kit/build.ts",
     "rendering/kit/console-layout.ts",
@@ -679,6 +688,7 @@
     "rendering/metrics.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
+    "rendering/pushed-shadows.ts",
     "rendering/reflection-environment.ts",
     "rendering/reflections.ts",
     "rendering/renderer-pool.ts",
@@ -705,6 +715,7 @@
     "runtime/animation/conveyors.ts",
     "runtime/animation/engine.ts",
     "runtime/announcements.ts",
+    "runtime/capabilities.ts",
     "runtime/checkpoint.ts",
     "runtime/console-screen.ts",
     "runtime/consoles.ts",
@@ -747,13 +758,15 @@
    ]
   },
   "lab": {
-   "modules": 188,
-   "lines": 45709,
+   "modules": 195,
+   "lines": 46835,
    "three": true,
    "files": [
     "apps/active-kit.ts",
     "apps/active-models.ts",
     "apps/announcement-hud.ts",
+    "apps/capability-hud.ts",
+    "apps/capability-sprite.ts",
     "apps/controls.ts",
     "apps/dom.ts",
     "apps/edit-pivot-pref.ts",
@@ -784,6 +797,7 @@
     "content/answers.ts",
     "content/asset-gallery-specs.ts",
     "content/asset-kit.ts",
+    "content/capability-catalog.ts",
     "content/collision-bodies.ts",
     "content/console-faces.ts",
     "content/door-swing.ts",
@@ -856,6 +870,7 @@
     "rendering/kit/assets-decor-24.ts",
     "rendering/kit/assets-decor-25.ts",
     "rendering/kit/assets-decor-26.ts",
+    "rendering/kit/assets-decor-27.ts",
     "rendering/kit/assets-decor-3.ts",
     "rendering/kit/assets-decor-4.ts",
     "rendering/kit/assets-decor-5.ts",
@@ -863,6 +878,7 @@
     "rendering/kit/assets-decor-7.ts",
     "rendering/kit/assets-decor-8.ts",
     "rendering/kit/assets-decor-9.ts",
+    "rendering/kit/assets-lamps-28.ts",
     "rendering/kit/assets.ts",
     "rendering/kit/build.ts",
     "rendering/kit/console-layout.ts",
@@ -876,6 +892,7 @@
     "rendering/metrics.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
+    "rendering/pushed-shadows.ts",
     "rendering/reflection-environment.ts",
     "rendering/reflections.ts",
     "rendering/renderer-pool.ts",
@@ -902,6 +919,7 @@
     "runtime/animation/conveyors.ts",
     "runtime/animation/engine.ts",
     "runtime/announcements.ts",
+    "runtime/capabilities.ts",
     "runtime/console-screen.ts",
     "runtime/consoles.ts",
     "runtime/editor-pick.ts",
@@ -942,8 +960,8 @@
    ]
   },
   "studio2d": {
-   "modules": 88,
-   "lines": 27051,
+   "modules": 90,
+   "lines": 27370,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1017,6 +1035,7 @@
     "rendering/kit/assets-decor-24.ts",
     "rendering/kit/assets-decor-25.ts",
     "rendering/kit/assets-decor-26.ts",
+    "rendering/kit/assets-decor-27.ts",
     "rendering/kit/assets-decor-3.ts",
     "rendering/kit/assets-decor-4.ts",
     "rendering/kit/assets-decor-5.ts",
@@ -1024,6 +1043,7 @@
     "rendering/kit/assets-decor-7.ts",
     "rendering/kit/assets-decor-8.ts",
     "rendering/kit/assets-decor-9.ts",
+    "rendering/kit/assets-lamps-28.ts",
     "rendering/kit/assets.ts",
     "rendering/kit/build.ts",
     "rendering/kit/console-layout.ts",
@@ -1037,13 +1057,15 @@
    ]
   },
   "benchmark": {
-   "modules": 173,
-   "lines": 44481,
+   "modules": 180,
+   "lines": 45601,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
     "apps/benchmark-runner.ts",
     "apps/benchmark.ts",
+    "apps/capability-hud.ts",
+    "apps/capability-sprite.ts",
     "apps/controls.ts",
     "apps/icons.ts",
     "apps/interaction-focus.ts",
@@ -1064,6 +1086,7 @@
     "content/answers.ts",
     "content/asset-gallery-specs.ts",
     "content/asset-kit.ts",
+    "content/capability-catalog.ts",
     "content/collision-bodies.ts",
     "content/console-faces.ts",
     "content/door-swing.ts",
@@ -1131,6 +1154,7 @@
     "rendering/kit/assets-decor-24.ts",
     "rendering/kit/assets-decor-25.ts",
     "rendering/kit/assets-decor-26.ts",
+    "rendering/kit/assets-decor-27.ts",
     "rendering/kit/assets-decor-3.ts",
     "rendering/kit/assets-decor-4.ts",
     "rendering/kit/assets-decor-5.ts",
@@ -1138,6 +1162,7 @@
     "rendering/kit/assets-decor-7.ts",
     "rendering/kit/assets-decor-8.ts",
     "rendering/kit/assets-decor-9.ts",
+    "rendering/kit/assets-lamps-28.ts",
     "rendering/kit/assets.ts",
     "rendering/kit/build.ts",
     "rendering/kit/console-layout.ts",
@@ -1151,6 +1176,7 @@
     "rendering/metrics.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
+    "rendering/pushed-shadows.ts",
     "rendering/reflection-environment.ts",
     "rendering/reflections.ts",
     "rendering/renderer-pool.ts",
@@ -1177,6 +1203,7 @@
     "runtime/animation/conveyors.ts",
     "runtime/animation/engine.ts",
     "runtime/announcements.ts",
+    "runtime/capabilities.ts",
     "runtime/console-screen.ts",
     "runtime/consoles.ts",
     "runtime/editor-pick.ts",
@@ -1217,11 +1244,13 @@
    ]
   },
   "session": {
-   "modules": 168,
-   "lines": 43758,
+   "modules": 175,
+   "lines": 44872,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
+    "apps/capability-hud.ts",
+    "apps/capability-sprite.ts",
     "apps/controls.ts",
     "apps/icons.ts",
     "apps/interaction-focus.ts",
@@ -1241,6 +1270,7 @@
     "content/animation/validate.ts",
     "content/answers.ts",
     "content/asset-kit.ts",
+    "content/capability-catalog.ts",
     "content/collision-bodies.ts",
     "content/console-faces.ts",
     "content/door-swing.ts",
@@ -1306,6 +1336,7 @@
     "rendering/kit/assets-decor-24.ts",
     "rendering/kit/assets-decor-25.ts",
     "rendering/kit/assets-decor-26.ts",
+    "rendering/kit/assets-decor-27.ts",
     "rendering/kit/assets-decor-3.ts",
     "rendering/kit/assets-decor-4.ts",
     "rendering/kit/assets-decor-5.ts",
@@ -1313,6 +1344,7 @@
     "rendering/kit/assets-decor-7.ts",
     "rendering/kit/assets-decor-8.ts",
     "rendering/kit/assets-decor-9.ts",
+    "rendering/kit/assets-lamps-28.ts",
     "rendering/kit/assets.ts",
     "rendering/kit/build.ts",
     "rendering/kit/console-layout.ts",
@@ -1326,6 +1358,7 @@
     "rendering/metrics.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
+    "rendering/pushed-shadows.ts",
     "rendering/reflection-environment.ts",
     "rendering/reflections.ts",
     "rendering/renderer-pool.ts",
@@ -1352,6 +1385,7 @@
     "runtime/animation/conveyors.ts",
     "runtime/animation/engine.ts",
     "runtime/announcements.ts",
+    "runtime/capabilities.ts",
     "runtime/console-screen.ts",
     "runtime/consoles.ts",
     "runtime/editor-pick.ts",
@@ -2449,6 +2483,14 @@
     {
      "to": "apps/automation-editor/reaction-timeline-view.ts",
      "kind": "static"
+    },
+    {
+     "to": "content/capability-catalog.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
     }
    ]
   },
@@ -2640,6 +2682,40 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/capability-hud.ts",
+   "imports": [
+    {
+     "to": "content/capability-catalog.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/capabilities.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/capability-sprite.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/capability-sprite.ts",
+   "imports": [
+    {
+     "to": "content/capability-catalog.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/icons.ts",
      "kind": "static"
     }
    ]
@@ -2842,6 +2918,18 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/plan/door-picker.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/plan/lamp-picker.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/icons.ts",
      "kind": "static"
     },
     {
@@ -3252,6 +3340,14 @@
      "kind": "static"
     },
     {
+     "to": "content/capability-catalog.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/capability-sprite.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/room.ts",
      "kind": "static"
     },
@@ -3535,6 +3631,22 @@
      "kind": "static"
     },
     {
+     "to": "runtime/push-blocks.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/plan/lamp-picker.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/plan/door-picker.ts",
+     "kind": "static"
+    },
+    {
      "to": "rendering/console/face-painter.ts",
      "kind": "dynamic"
     },
@@ -3557,8 +3669,43 @@
    ]
   },
   {
+   "file": "apps/plan/door-picker.ts",
+   "imports": [
+    {
+     "to": "apps/plan/kit-pictures.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-data.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "apps/plan/history.ts",
    "imports": []
+  },
+  {
+   "file": "apps/plan/kit-pictures.ts",
+   "imports": [
+    {
+     "to": "rendering/thumbnails.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/plan/lamp-picker.ts",
+   "imports": [
+    {
+     "to": "content/floor-plan-data.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/plan/kit-pictures.ts",
+     "kind": "static"
+    }
+   ]
   },
   {
    "file": "apps/plan/render.ts",
@@ -3993,6 +4140,10 @@
     },
     {
      "to": "apps/robot-view-hud.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/capability-hud.ts",
      "kind": "static"
     },
     {
@@ -5149,6 +5300,28 @@
    ]
   },
   {
+   "file": "content/capabilities-lab.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/capability-catalog.ts",
+   "imports": [
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "content/catalog-sections.ts",
    "imports": [
     {
@@ -5490,6 +5663,10 @@
      "kind": "static"
     },
     {
+     "to": "content/asset-kit.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/plan-rects.ts",
      "kind": "static"
     },
@@ -5573,6 +5750,23 @@
     {
      "to": "content/model-pieces.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/interior-plan-lab.ts",
+   "imports": [
+    {
+     "to": "content/demos/demo-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-data.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
     }
    ]
   },
@@ -5717,6 +5911,18 @@
      "kind": "dynamic"
     },
     {
+     "to": "content/push-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/interior-plan-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/capabilities-lab.ts",
+     "kind": "dynamic"
+    },
+    {
      "to": "content/focus-lab.ts",
      "kind": "dynamic"
     },
@@ -5817,6 +6023,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/reactions.ts",
      "kind": "static"
     },
     {
@@ -6337,6 +6547,19 @@
    ]
   },
   {
+   "file": "content/push-lab.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "content/puzzle-basics-lab.ts",
    "imports": [
     {
@@ -6448,6 +6671,10 @@
      "kind": "static"
     },
     {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/wiring-reading.ts",
      "kind": "static"
     }
@@ -6479,6 +6706,10 @@
     },
     {
      "to": "content/animation/properties.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-settings.ts",
      "kind": "static"
     }
    ]
@@ -8016,6 +8247,19 @@
    ]
   },
   {
+   "file": "rendering/kit/assets-decor-27.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/kit/parts.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "rendering/kit/assets-decor-3.ts",
    "imports": [
     {
@@ -8119,6 +8363,23 @@
   },
   {
    "file": "rendering/kit/assets-decor-9.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/kit/mesher.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/parts.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/kit/assets-lamps-28.ts",
    "imports": [
     {
      "to": "content/asset-kit.ts",
@@ -8247,6 +8508,14 @@
     },
     {
      "to": "rendering/kit/assets-decor-26.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/assets-decor-27.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/assets-lamps-28.ts",
      "kind": "static"
     },
     {
@@ -8461,6 +8730,10 @@
   },
   {
    "file": "rendering/projection-clip.ts",
+   "imports": []
+  },
+  {
+   "file": "rendering/pushed-shadows.ts",
    "imports": []
   },
   {
@@ -8795,6 +9068,10 @@
      "kind": "static"
     },
     {
+     "to": "rendering/pushed-shadows.ts",
+     "kind": "static"
+    },
+    {
      "to": "runtime/photo-sight.ts",
      "kind": "static"
     },
@@ -9058,6 +9335,23 @@
     {
      "to": "content/room.ts",
      "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/capabilities.ts",
+   "imports": [
+    {
+     "to": "core/bus.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/capability-catalog.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
     }
    ]
   },
@@ -9436,6 +9730,10 @@
      "kind": "type"
     },
     {
+     "to": "content/level-settings.ts",
+     "kind": "type"
+    },
+    {
      "to": "content/reaction-clips.ts",
      "kind": "static"
     }
@@ -9675,6 +9973,10 @@
      "kind": "static"
     },
     {
+     "to": "runtime/capabilities.ts",
+     "kind": "static"
+    },
+    {
      "to": "runtime/robot-projector.ts",
      "kind": "static"
     },
@@ -9861,6 +10163,10 @@
     },
     {
      "to": "content/level-settings.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/capabilities.ts",
      "kind": "static"
     },
     {

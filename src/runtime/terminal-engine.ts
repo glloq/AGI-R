@@ -10,7 +10,7 @@ import type { CapabilityId } from '../content/level-settings';
 import type { animationCues } from '../content/animation/schema';
 
 /**
- * The engine of one programmable terminal (docs/47 § 5–12, ADR 0083). Pure and deterministic: no
+ * The engine of one programmable terminal (docs/47 § 5–12, ADR 0088). Pure and deterministic: no
  * DOM, no three.js, no clock of its own, no chance (a « random » variant is a hash). The world
  * steps it with the simulation and hands it the events of the room; the player's UI, the Lab's
  * simulator and the tests drive the very same class.

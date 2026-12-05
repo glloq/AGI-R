@@ -1,6 +1,6 @@
 # Terminaux programmables
 
-Date : 2026-12-05. Branche `claude/gifted-hopper-8nghgz`. Décision : [ADR 0083](adr/0083-terminaux-programmables.md).
+Date : 2026-12-05. Branche `claude/gifted-hopper-8nghgz`. Décision : [ADR 0088](adr/0088-terminaux-programmables.md).
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût mesuré sur la machine de développement (non qualifiant, docs/03). Pas qualifié sur matériel. Aucun auteur humain ne l'a encore essayé.**
 
@@ -25,7 +25,7 @@ Il n'existait ni moteur de dialogue, ni interpréteur de commandes, ni simulateu
 ```
  content/ (données, sans DOM ni three)                runtime/ (logique, pas fixe 30 Hz)
  ┌───────────────────────────────┐                   ┌────────────────────────────────────────┐
- │ terminals.ts   schéma v36     │──── programme ───▶│ terminal-engine.ts  un moteur / terminal│
+ │ terminals.ts   schéma v41     │──── programme ───▶│ terminal-engine.ts  un moteur / terminal│
  │ terminal-lint.ts  validateur  │                   │   dialogues, commandes, file, indices   │
  │ terminal-templates.ts modèles │                   │ terminals.ts  registre de la salle      │
  │ terminal-edit.ts  opérations  │                   │ world.ts  approche, actions, instantané │
@@ -71,9 +71,9 @@ Couches respectées (`npm run audit:imports`) : `content` ne connaît ni le DOM 
 - **Registre** : `worldEventTypes` décrit chaque événement (nom, sens, type transition/demande/confirmation, portée, données).
 - **Intentions.** Un terminal **n'actionne jamais** un objet. Il envoie un message (« demande »), éventuellement en attente de confirmation (`await`) avec délai. Une réaction d'Automatiser vérifie ses conditions, agit, puis confirme (message, signal ou mémoire). Le terminal n'affiche « Porte ouverte » qu'à réception de la confirmation, ou dit que la demande a expiré.
 
-## 4. Format des données (salle v38)
+## 4. Format des données (salle v43)
 
-Migration v37 → v38 (§ 13) : caméra de la session calculée (`approach.camera.view` : `shoulder` par défaut, `screen`, ou `manual`) et thème du texte (`theme`) ; un programme dont l'auteur avait réglé la caméra à la main (distance ou hauteur autres que 0,35 et 0,1) devient `manual` et garde son cadrage. Migration v36 → v37 : identité (note facultative de l'auteur sur chaque nœud de dialogue, `note`, 300 caractères au plus, retirée à l'export pour le jeu comme `at`). Migration v35 → v36 : identité (deux listes facultatives ; une salle enregistrée en « v34 » sur la branche de développement se charge aussi, les étapes v34 → v35 → v36 ne changeant que la version). Les identifiants sont stables ; toute référence (dialogue, nœud, commande, indice, variable, mémoire, objet, visage, animation) est vérifiée par le schéma de la salle.
+Migration v42 → v43 (§ 13) : caméra de la session calculée (`approach.camera.view` : `shoulder` par défaut, `screen`, ou `manual`) et thème du texte (`theme`) ; un programme dont l'auteur avait réglé la caméra à la main (distance ou hauteur autres que 0,35 et 0,1) devient `manual` et garde son cadrage. Migration v41 → v42 : identité (note facultative de l'auteur sur chaque nœud de dialogue, `note`, 300 caractères au plus, retirée à l'export pour le jeu comme `at`). Migration v40 → v41 : identité (deux listes facultatives ; une salle enregistrée en « v34 » sur la branche de développement se charge aussi, les étapes v34 → v40 → v41 ne changeant que la version). Les identifiants sont stables ; toute référence (dialogue, nœud, commande, indice, variable, mémoire, objet, visage, animation) est vérifiée par le schéma de la salle.
 
 - `terminals[]` : un programme par objet (`entity` : console AGI-R ou terminal). Champs : `id`, `label`, `mode` (`dialogue`, `command`, `hybrid`, `reading`, `auth`, `diagnostic`, `locked`, `off`, `event`), `prompt`, `start`, `greeting`, `unknown`, `help` (`auto`, `custom`, `mixed`, `partial`, `off`), `typing`, `power`, `idleFace`, `approach` (distance, hauteur, champ, part du texte), `commands`, `dialogues`, `hints`, `inbound`, `variables`, textes hors tension / verrouillé.
 - **Nœuds de dialogue** (17) : `message`, `choice`, `input`, `condition`, `branch`, `action`, `emit`, `wait-signal`, `wait`, `hint`, `animation`, `sound`, `set-var`, `mode`, `call`, `return`, `end`. Position `at` dans le graphe et note `note` de l'auteur (données d'éditeur, retirées à l'export pour le jeu).
@@ -172,7 +172,7 @@ La scène « Terminaux programmables » du Lab (`?page=sandbox&scene=terminals`)
 | opérations de la page du Lab | `terminal-edit.test.ts` (6), `terminal-parts.test.ts` (11) |
 | page du Lab par formulaires, sans JSON | `tests/e2e/terminal-forms.spec.ts` |
 | joueur : approche, écran partagé, commandes, confirmation, Échap ; approche annulée ; sommaire des archives ; vue par-dessus l'épaule avec le robot, thème, regard du robot vers l'écran, vue « Écran » quand une image s'affiche, bascule « Vue » | `tests/e2e/terminals.spec.ts` (2) |
-| cadrage : écran entier dans la partie libre, jamais caché par le robot, robot visible, écran étroit, salle qui bloque ; regard ; approche devant l'écran ; migration v38 | `terminal-framing.test.ts` (7), `terminals.test.ts` |
+| cadrage : écran entier dans la partie libre, jamais caché par le robot, robot visible, écran étroit, salle qui bloque ; regard ; approche devant l'écran ; migration v43 | `terminal-framing.test.ts` (7), `terminals.test.ts` |
 | énigme construite, modifiée, simulée, protégée par un scénario (PASS, FAIL, PASS), validée, exportée pour le jeu, jouée dans la salle | `tests/e2e/terminal-editor.spec.ts` |
 
 ## 10. Performances (mesurées)
@@ -207,7 +207,7 @@ La scène « Terminaux programmables » du Lab (`?page=sandbox&scene=terminals`)
 - Non qualifié sur matériel ancien ; l'interface n'a pas été essayée par un auteur.
 - Sons (`sound`) : repères existants seulement (`animationCues`), pas de synthèse vocale.
 
-## 12. Formulaires sans JSON (salle v37, ADR 0084)
+## 12. Formulaires sans JSON (salle v42, ADR 0089)
 
 Toute la page se règle par formulaires ; le JSON n'est plus qu'un recours. Les formulaires ne sont pas écrits à la main un par un : un **catalogue de données** (`src/content/terminal-parts.ts`) décrit chaque sorte de pièce — 24 effets, 19 termes de condition, 6 déclencheurs de réaction entrante, 16 étapes de scénario, les champs des nœuds simples — avec ses champs (texte, nombre, liste fermée, référence à un objet, un message, une mémoire, une variable, un visage…). Un seul rendu générique (`src/apps/terminal-editor/forms.ts`) en tire les champs ; chaque modification est un pas d'annulation, validé par le schéma de la salle.
 
@@ -221,7 +221,7 @@ Toute la page se règle par formulaires ; le JSON n'est plus qu'un recours. Les 
 
 Test navigateur : `tests/e2e/terminal-forms.spec.ts` (commande, réponse, effet, condition NON, scénario PASS puis FAIL, choix relié depuis la fiche, deux nœuds copiés et collés puis annulés, message renommé partout, visages dessinés). Tests unitaires : `tests/terminal-parts.test.ts` (11), `tests/terminal-edit.test.ts`.
 
-## 13. Rendu de la session : cadrage, regard du robot, écran stylisé (salle v38, ADR 0085)
+## 13. Rendu de la session : cadrage, regard du robot, écran stylisé (salle v43, ADR 0090)
 
 **Hypothèse de conception** : un niveau n'a qu'**un** terminal programmé. Le moteur en accepte plusieurs (la scène de démonstration en a deux pour montrer qu'ils se parlent), mais le rendu, le thème et le cadrage sont pensés pour une seule console par niveau.
 
@@ -229,7 +229,7 @@ Test navigateur : `tests/e2e/terminal-forms.spec.ts` (commande, réponse, effet,
 - **Cadrage calculé** (`src/runtime/terminal-framing.ts`, pur) : des candidats autour de l'écran (angle de côté, hauteur, distance) ; gardés seulement si l'écran **entier** est dans la partie libre de l'image (à droite du texte, ou au-dessus sur écran étroit) et si rien ne le cache — ni le robot (deux cylindres : chenilles, puis coque et tête), ni la salle (`world.obstruction`).
   - **`shoulder`** (défaut) : derrière le robot, de trois quarts ; le robot est dans l'image, à côté du texte, assez loin pour se lire comme un robot (≥ 0,45 m de sa tête) ; l'écran prend jusqu'à la moitié de la partie libre. Si le robot ne peut pas y être (place trop loin, coin étroit), l'écran est cadré seul.
   - **`screen`** : face à l'écran, le plus grand possible (jusqu'à 80 % de la partie libre). Quand une **image** apparaît sur l'écran (effet `image`), la vue y passe d'elle-même, et revient quand l'image est retirée : un indice en image reste lisible (règle « ne jamais retirer un indice nécessaire »).
-  - **`manual`** : la distance et la hauteur de l'auteur, comme avant v38.
+  - **`manual`** : la distance et la hauteur de l'auteur, comme avant v43.
   - La caméra vise un point hors de la boîte de l'objet, sur la même ligne de visée (l'écran est en retrait du cadre) ; la caméra orbitale existante s'y place, avec son évitement des murs et son lissage.
 - **Bouton « Vue »** et touche **V** (hors saisie) : de la vue du programme à « Écran » et retour.
 - **Regard du robot** : pendant la session, la tête vise le centre de l'écran (lacet et tangage dans les limites du cou) par les actions `aim` existantes, rejouables ; elle reprend la caméra à la fermeture. Corrige au passage un lacet absolu de la caméra pris pour un lacet de tête.

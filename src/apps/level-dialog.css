@@ -14,11 +14,14 @@
 .level-inline { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
 .level-inline > label { flex: 1 1 10rem; }
 .level-summary { margin: 4px 0; padding-left: 1.1rem; }
-.level-capability-grid { display: grid; grid-template-columns: minmax(12rem, 1fr) auto minmax(8rem, 1fr); align-items: end; gap: 0 12px; }
+.level-capability-grid { display: grid; grid-template-columns: minmax(12rem, 1fr) auto auto auto minmax(8rem, 1fr); align-items: end; gap: 0 12px; }
+.level-capability-start { display: inline-flex; align-items: center; gap: 6px; padding-bottom: 4px; }
+.level-capability-start .level-state { padding-bottom: 0; }
+.level-capability-flag { padding-bottom: 8px; font-size: .85rem; white-space: nowrap; }
 .level-capability-grid > label { margin: 4px 0; }
 .level-state { padding-bottom: 10px; font-size: .85rem; color: var(--muted); }
 .level-state[data-state="ready"] { color: var(--accent); }
-.level-state[data-state="off"] { color: #ff9b8f; }
+.level-state[data-state="off"], .level-state[data-state="faulty"] { color: #ff9b8f; }
 .level-by { padding-bottom: 6px; font-size: .85rem; }
 .level-by button { padding: 1px 6px; font-size: .85rem; }
 .level-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0 12px; }

@@ -428,7 +428,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .editor-topbar-sep { flex: none; width: 1px; height: 20px; margin: 0 4px; background: #3d535e; }
 /* Edit mode is not play: the game overlays of the view (interaction prompt « E · … », photo slots
    and exposure, robot view controls, aim, jump gauge, photo frame, touch button) are hidden. */
-.studio-shell[data-mode="edit"] .stage > :is([data-status], .photo-slots, .robot-view-controls, .robot-aim, .jump-charge, .photo-frame, .interact-button) { display: none !important; }
+.studio-shell[data-mode="edit"] .stage > :is([data-status], .photo-slots, .robot-view-controls, .robot-aim, .jump-charge, .photo-frame, .interact-button, .capability-hud) { display: none !important; }
 /* In edit mode the bar covers the top of the view: overlays there move under it. */
 .studio-shell[data-mode="edit"] [data-hud] { top: 50px; }
 /* Inspector: the name first, proportions kept on the chosen axes. */
@@ -735,7 +735,31 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .floor-plan-head [data-plan-close] { margin-left: auto; font-size: 1.2rem; }
 .floor-plan-penbar { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 4px; min-height: 3.2rem; margin-bottom: 6px; font-size: .8rem; }
 .floor-plan-penbar button { padding: 3px 8px; font-size: .78rem; }
-.floor-plan-hint { flex: 1 1 100%; min-height: 1.2em; color: #b5c3cb; font-size: .75rem; }
+.floor-plan-doorbar { flex-wrap: nowrap; min-width: 0; max-width: 100%; }
+.floor-plan-doorbar > label { flex: none; }
+/* Doors in pictures (ADR 0084): a row of kinds, a row of looks; in the pen bar the looks scroll. */
+.door-picker { display: flex; align-items: center; gap: 4px 10px; min-width: 0; }
+.door-picker-row { display: flex; gap: 3px; min-width: 0; }
+.door-picker-row[hidden] { display: none; }
+.floor-plan-doorbar .door-picker-row + .door-picker-row { overflow-x: auto; scrollbar-width: thin; }
+.door-picker button, .floor-plan-penbar .door-picker button { flex: none; display: grid; justify-items: center; gap: 1px; padding: 1px; width: 32px; min-height: 32px; border-radius: 4px; background: #1b2126; font-size: .62rem; line-height: 1.05; }
+.door-picker img { width: 28px; height: 28px; display: block; border-radius: 3px; background: #12171b; }
+.door-picker [aria-pressed='true'], .floor-plan-penbar .door-picker [aria-pressed='true'] { background: #1b2126; border-color: #f2c68f; box-shadow: 0 0 0 2px #f2c68f inset; color: inherit; }
+.floor-plan-context .door-picker { flex-wrap: wrap; }
+.floor-plan-context .door-picker-row { flex-wrap: wrap; }
+.lamp-picker { display: flex; gap: 3px; min-width: 0; }
+.lamp-picker button, .floor-plan-penbar .lamp-picker button { flex: none; display: grid; place-items: center; padding: 1px; width: 34px; min-height: 34px; border-radius: 4px; background: #1b2126; }
+.lamp-picker img { width: 30px; height: 30px; display: block; border-radius: 3px; background: #12171b; }
+.lamp-picker [aria-pressed='true'], .floor-plan-penbar .lamp-picker [aria-pressed='true'] { background: #1b2126; border-color: #f2c68f; box-shadow: 0 0 0 2px #f2c68f inset; }
+.floor-plan-context .lamp-picker { flex-wrap: wrap; }
+.lamp-picker.lamp-picker-large { flex-wrap: wrap; gap: 4px; }
+.lamp-picker-large button { width: 56px; min-height: 56px; }
+.lamp-picker-large img { width: 50px; height: 50px; }
+.door-picker.door-picker-large { display: grid; gap: 6px; }
+.door-picker-large .door-picker-row { flex-wrap: wrap; gap: 4px; }
+.door-picker-large button { width: 58px; padding: 2px; }
+.door-picker-large img { width: 52px; height: 52px; }
+.floor-plan-hint { flex: 1 1 100%; min-width: 0; min-height: 1.2em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #b5c3cb; font-size: .75rem; }
 .floor-plan .floor-plan-inline { display: inline-flex; align-items: center; gap: 4px; margin: 0; }
 .floor-plan .floor-plan-inline input[type='number'] { width: 4.5rem; }
 .floor-plan-stage { position: relative; flex: 1 1 auto; min-width: 0; }
@@ -993,3 +1017,54 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .mesh-readout { margin: 0; font-size: .82rem; }
 .mesh-debug { justify-self: start; padding: 3px 8px; font-size: .78rem; }
 .mesh-debug[aria-pressed="true"] { outline: 1px solid #59db73; }
+
+/*
+ * Capability HUD (ADR 0087): a discreet phosphor bar at the lower left, one 30 px glyph per known
+ * capability. Colour = state; a padlock over a module not installed. Static (no animation): it is
+ * written on state changes only, and costs nothing between them.
+ */
+.capability-hud {
+  --cap-ready: #7dff6a; --cap-active: #ffb347; --cap-off: #6f7c82; --cap-fault: #ff5a4f; --cap-locked: #8fa79a;
+  position: absolute; left: 12px; bottom: 12px; z-index: 4; display: flex; gap: 4px; padding: 4px;
+  border-radius: 6px; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(125, 255, 106, .05) 0 1px, transparent 1px 3px), rgba(4, 14, 8, .78);
+  box-shadow: inset 0 0 0 1px rgba(125, 255, 106, .22), inset 0 0 12px rgba(0, 0, 0, .6);
+}
+.capability-hud[hidden], .capability[hidden] { display: none; }
+.stage[data-capability-bar] > [data-status] { bottom: 58px; }
+.capability {
+  position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 4px;
+  color: var(--cap-ready); pointer-events: auto; cursor: help;
+}
+.capability-glyph { width: 30px; height: 30px; filter: drop-shadow(0 0 2px currentColor); }
+.capability-lock { position: absolute; right: 0; bottom: 0; display: none; width: 14px; height: 14px; padding: 1px; border-radius: 3px; color: #f4efe2; background: #10181d; }
+.capability[data-state="active"] { color: var(--cap-active); background: rgba(255, 179, 71, .14); box-shadow: inset 0 0 0 1px rgba(255, 179, 71, .55); }
+.capability[data-state="disabled"] { color: var(--cap-off); }
+.capability[data-state="disabled"] .capability-glyph { filter: none; opacity: .7; }
+.capability[data-state="faulty"] { color: var(--cap-fault); box-shadow: inset 0 0 0 1px rgba(255, 90, 79, .6); }
+.capability[data-state="faulty"] .capability-glyph { stroke-dasharray: 3 1.5; }
+.capability[data-state="locked"] { color: var(--cap-locked); }
+.capability[data-state="locked"] .capability-glyph { filter: none; opacity: .55; }
+.capability[data-state="locked"] .capability-lock { display: block; }
+.capability-tip {
+  position: absolute; left: 0; bottom: calc(100% + 8px); display: none; width: max-content; max-width: 220px; padding: 6px 9px;
+  font: .74rem/1.35 ui-monospace, monospace; color: #c9ffc0; background: #041a0b; border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #3f7d2a, 0 2px 6px rgba(0, 0, 0, .5); text-shadow: 0 0 3px rgba(125, 255, 106, .45);
+}
+.capability-tip > * { display: block; }
+.capability-tip b { color: #e8ffe1; letter-spacing: .04em; text-transform: uppercase; }
+.capability-tip-state { color: currentColor; }
+.capability[data-state="active"] .capability-tip-state { color: var(--cap-active); }
+.capability[data-state="faulty"] .capability-tip-state { color: var(--cap-fault); }
+.capability[data-state="disabled"] .capability-tip-state, .capability[data-state="locked"] .capability-tip-state { color: #b7c4ba; }
+.capability-tip-note[hidden] { display: none; }
+.capability-tip-keys { color: #8fd486; }
+.capability:hover .capability-tip { display: block; }
+/* Level settings: the same glyph, as the player will see it at the start. */
+.level-capability-icon { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 4px; background: #041a0b; color: #7dff6a; vertical-align: middle; position: relative; }
+.level-capability-icon .capability-glyph { width: 24px; height: 24px; }
+.level-capability-icon[data-state="disabled"] { color: #6f7c82; }
+.level-capability-icon[data-state="faulty"] { color: #ff5a4f; }
+.level-capability-icon[data-state="locked"] { color: #8fa79a; }
+.level-capability-icon[data-state="locked"] .capability-lock { display: block; }
+.level-capability-icon[data-state="hidden"] { opacity: .35; }

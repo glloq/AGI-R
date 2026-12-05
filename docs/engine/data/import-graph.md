@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 391 modules TypeScript, 88098 lignes.
-- Arêtes entre modules : 1133 statiques, 161 dynamiques (`import()`), 357 de types seuls (effacées au build).
+- 404 modules TypeScript, 90491 lignes.
+- Arêtes entre modules : 1174 statiques, 165 dynamiques (`import()`), 364 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,31 +12,31 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>1 modules · 79 lignes"]
-  apps["apps<br/>100 modules · 27532 lignes"]
+  apps["apps<br/>105 modules · 28477 lignes"]
   audio["audio<br/>2 modules · 202 lignes"]
-  content["content<br/>138 modules · 23166 lignes"]
+  content["content<br/>142 modules · 24006 lignes"]
   core["core<br/>9 modules · 962 lignes"]
   loading["loading<br/>11 modules · 650 lignes"]
-  rendering["rendering<br/>82 modules · 23786 lignes"]
-  runtime["runtime<br/>48 modules · 11721 lignes"]
+  rendering["rendering<br/>85 modules · 23984 lignes"]
+  runtime["runtime<br/>49 modules · 12131 lignes"]
   racine -.->|6 dyn.| apps
   racine -->|2| loading
   apps -->|2| audio
-  apps -->|244 · 5 dyn. · 64 types| content
+  apps -->|252 · 5 dyn. · 65 types| content
   apps -->|9 · 1 types| core
   apps -->|9 · 27 dyn. · 2 types| loading
-  apps -->|18 · 23 dyn. · 20 types| rendering
-  apps -->|35 · 1 dyn. · 24 types| runtime
+  apps -->|18 · 24 dyn. · 20 types| rendering
+  apps -->|36 · 1 dyn. · 25 types| runtime
   audio -.-|1 types| content
   audio -->|1| runtime
   content -.-|1 types| core
   loading -->|6| content
   loading -.-|2 types| core
-  rendering -->|42 · 56 types| content
+  rendering -->|42 · 58 types| content
   rendering -->|2| loading
   rendering -->|21 · 12 types| runtime
-  runtime -->|37 · 1 dyn. · 37 types| content
-  runtime -->|8 · 2 types| core
+  runtime -->|38 · 1 dyn. · 39 types| content
+  runtime -->|9 · 2 types| core
 ```
 
 Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de types.
@@ -46,58 +46,58 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | (racine) | apps | 0 | 6 | 0 |
 | (racine) | loading | 2 | 0 | 0 |
 | apps | audio | 2 | 0 | 0 |
-| apps | content | 244 | 5 | 64 |
+| apps | content | 252 | 5 | 65 |
 | apps | core | 9 | 0 | 1 |
 | apps | loading | 9 | 27 | 2 |
-| apps | rendering | 18 | 23 | 20 |
-| apps | runtime | 35 | 1 | 24 |
+| apps | rendering | 18 | 24 | 20 |
+| apps | runtime | 36 | 1 | 25 |
 | audio | content | 0 | 0 | 1 |
 | audio | runtime | 1 | 0 | 0 |
 | content | core | 0 | 0 | 1 |
 | loading | content | 6 | 0 | 0 |
 | loading | core | 0 | 0 | 2 |
-| rendering | content | 42 | 0 | 56 |
+| rendering | content | 42 | 0 | 58 |
 | rendering | loading | 2 | 0 | 0 |
 | rendering | runtime | 21 | 0 | 12 |
-| runtime | content | 37 | 1 | 37 |
-| runtime | core | 8 | 0 | 2 |
+| runtime | content | 38 | 1 | 39 |
+| runtime | core | 9 | 0 | 2 |
 
 ## Ce que chaque entrée atteint sans import dynamique
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| player | `apps/play.ts` | 182 | 45831 | oui |
-| lab | `apps/lab.ts` | 188 | 45709 | oui |
-| studio2d | `apps/studio.ts` | 88 | 27051 | oui |
-| benchmark | `apps/benchmark.ts` | 173 | 44481 | oui |
-| session | `apps/session.ts` | 168 | 43758 | oui |
+| player | `apps/play.ts` | 189 | 47250 | oui |
+| lab | `apps/lab.ts` | 195 | 46835 | oui |
+| studio2d | `apps/studio.ts` | 90 | 27370 | oui |
+| benchmark | `apps/benchmark.ts` | 180 | 45601 | oui |
+| session | `apps/session.ts` | 175 | 44872 | oui |
 | boot | `main.ts` | 4 | 371 | non |
 
 ## Modules les plus gros
 
 | Fichier | Lignes | Imports sortants | Importé par |
 |---|---|---|---|
-| `rendering/kit/assets.ts` | 2687 | 27 | 1 |
-| `runtime/world.ts` | 2436 | 47 | 6 |
-| `rendering/view.ts` | 1677 | 44 | 1 |
-| `apps/automation-editor/reactions-panel.ts` | 1538 | 18 | 1 |
-| `content/room.ts` | 1519 | 16 | 84 |
-| `apps/sandbox-editor.ts` | 1438 | 25 | 1 |
+| `rendering/kit/assets.ts` | 2690 | 29 | 1 |
+| `runtime/world.ts` | 2542 | 47 | 6 |
+| `rendering/view.ts` | 1690 | 45 | 1 |
+| `content/room.ts` | 1613 | 16 | 86 |
+| `apps/automation-editor/reactions-panel.ts` | 1549 | 20 | 1 |
+| `apps/sandbox-editor.ts` | 1440 | 25 | 1 |
 | `apps/animation-editor/index.ts` | 1416 | 23 | 1 |
-| `apps/session.ts` | 1359 | 39 | 6 |
+| `apps/session.ts` | 1395 | 40 | 6 |
 | `runtime/terminal-engine.ts` | 1194 | 3 | 2 |
+| `apps/object-panel.ts` | 1191 | 21 | 1 |
 | `apps/automation-editor/index.ts` | 1174 | 20 | 1 |
-| `apps/object-panel.ts` | 1103 | 17 | 1 |
+| `content/floor-plan.ts` | 975 | 4 | 12 |
 | `runtime/animation/engine.ts` | 957 | 3 | 2 |
-| `content/asset-kit.ts` | 898 | 0 | 22 |
+| `apps/floor-plan-dialog.ts` | 924 | 13 | 1 |
+| `content/asset-kit.ts` | 910 | 0 | 23 |
 | `content/terminals.ts` | 820 | 5 | 16 |
-| `runtime/reactions.ts` | 725 | 2 | 3 |
+| `apps/level-dialog.ts` | 732 | 19 | 1 |
+| `runtime/reactions.ts` | 729 | 2 | 3 |
 | `rendering/kit/assets-decor-20.ts` | 721 | 2 | 1 |
-| `apps/floor-plan-dialog.ts` | 719 | 10 | 1 |
-| `apps/level-dialog.ts` | 693 | 17 | 1 |
 | `content/animation/edit.ts` | 683 | 2 | 14 |
 | `rendering/kit/assets-decor-18.ts` | 676 | 2 | 1 |
-| `content/floor-plan.ts` | 670 | 3 | 11 |
 | `apps/terminal-editor/index.ts` | 658 | 14 | 1 |
 | `rendering/kit/assets-decor-16.ts` | 652 | 2 | 2 |
 | `apps/automation-editor/graph-view.ts` | 651 | 4 | 1 |
@@ -107,21 +107,21 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Fichier | Importé par |
 |---|---|
-| `content/room.ts` | 84 |
-| `content/room-builder.ts` | 34 |
-| `rendering/kit/mesher.ts` | 28 |
-| `rendering/kit/parts.ts` | 25 |
-| `content/asset-kit.ts` | 22 |
+| `content/room.ts` | 86 |
+| `content/room-builder.ts` | 36 |
+| `rendering/kit/mesher.ts` | 29 |
+| `rendering/kit/parts.ts` | 27 |
+| `content/asset-kit.ts` | 23 |
 | `apps/dom.ts` | 20 |
+| `content/level-settings.ts` | 18 |
+| `apps/icons.ts` | 17 |
+| `content/reactions.ts` | 17 |
 | `content/animation/properties.ts` | 16 |
 | `content/animation/schema.ts` | 16 |
-| `content/reactions.ts` | 16 |
 | `content/room-edit.ts` | 16 |
 | `content/surface-materials.ts` | 16 |
 | `content/terminals.ts` | 16 |
-| `apps/icons.ts` | 15 |
 | `content/animation/edit.ts` | 14 |
-| `content/validation-messages.ts` | 14 |
 
 ## Cycles
 
@@ -131,7 +131,7 @@ Aucun.
 
 Aucune.
 
-## Imports dynamiques (161)
+## Imports dynamiques (165)
 
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
@@ -172,6 +172,7 @@ Aucune.
 - `apps/object-panel.ts ⇢ loading/pictures.ts`
 - `apps/object-panel.ts ⇢ rendering/console/face-painter.ts`
 - `apps/object-panel.ts ⇢ rendering/surfaces/artworks.ts`
+- `apps/plan/kit-pictures.ts ⇢ rendering/thumbnails.ts`
 - `apps/sandbox-editor.ts ⇢ apps/why-dialog.ts`
 - `apps/sandbox-editor.ts ⇢ loading/pictures.ts`
 - `apps/sandbox-editor.ts ⇢ loading/pictures.ts`
@@ -222,6 +223,7 @@ Aucune.
 - `content/lab-catalog.ts ⇢ content/asset-galleries.ts`
 - `content/lab-catalog.ts ⇢ content/asset-galleries.ts`
 - `content/lab-catalog.ts ⇢ content/automation-blocks-lab.ts`
+- `content/lab-catalog.ts ⇢ content/capabilities-lab.ts`
 - `content/lab-catalog.ts ⇢ content/combination-lab.ts`
 - `content/lab-catalog.ts ⇢ content/demos/bureaux.ts`
 - `content/lab-catalog.ts ⇢ content/demos/hangar.ts`
@@ -231,6 +233,7 @@ Aucune.
 - `content/lab-catalog.ts ⇢ content/door-gallery-lab.ts`
 - `content/lab-catalog.ts ⇢ content/focus-lab.ts`
 - `content/lab-catalog.ts ⇢ content/heights-room.ts`
+- `content/lab-catalog.ts ⇢ content/interior-plan-lab.ts`
 - `content/lab-catalog.ts ⇢ content/mesh-config-lab.ts`
 - `content/lab-catalog.ts ⇢ content/mood-lab.ts`
 - `content/lab-catalog.ts ⇢ content/motions-lab.ts`
@@ -248,6 +251,7 @@ Aucune.
 - `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
 - `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
 - `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
+- `content/lab-catalog.ts ⇢ content/push-lab.ts`
 - `content/lab-catalog.ts ⇢ content/reactions-lab.ts`
 - `content/lab-catalog.ts ⇢ content/robot-arm-lab.ts`
 - `content/lab-catalog.ts ⇢ content/sandbox-objectives.ts`

@@ -410,7 +410,10 @@ test('panneau droit contextuel : interaction, lumière et ambiance de la salle',
   await expect(settings).toContainText('S’utilise dans');
   // A door of the 2D plan (the storeroom's, opened by a reaction).
   await selectEntity(page, 'plan-door-porte-reserve');
-  await expect(settings.getByRole('heading', { name: 'Porte' })).toBeVisible();
+  await expect(settings.getByRole('heading', { name: 'Porte', exact: true })).toBeVisible();
+  // Its kind and look in pictures (ADR 0084): a room behind, so the five kinds.
+  await expect(settings.getByRole('heading', { name: 'Portes et ouvertures' })).toBeVisible();
+  await expect(settings.locator('[data-inspector-door-picker] [data-opening-kind]')).toHaveCount(5);
   await expect(settings.getByRole('combobox', { name: /^Ouverture/ })).toHaveValue('east');
   await settings.getByRole('combobox', { name: /^Ouverture/ }).selectOption('up');
   // A light shows its lighting section.
@@ -1486,21 +1489,21 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await expect(plan).toHaveAttribute('data-plan-rooms', '9');
   // A sliding door 1.2 m wide: the doors tool, its kind, then a click on the wall.
   await dialog.getByRole('button', { name: 'Portes et ouvertures' }).click();
-  await dialog.locator('[data-opening-kind="sliding"]').click();
+  await dialog.locator('[data-plan-doorbar] [data-opening-kind="sliding"]').click();
   await expect(dialog.locator('[data-plan-opening-width]')).toHaveValue('1.2');
   await page.mouse.click(at(8, 0).x, at(8, 0).y);
   await expect(plan).toHaveAttribute('data-plan-doors', '8');
   await expect(plan).toHaveAttribute('data-plan-selection', 'door:porte-8');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
-  // A door on the new room's outside wall (x = 10): accepted, shut, leading nowhere; a passage is not.
-  await dialog.locator('[data-opening-kind="passage"]').click();
-  await page.mouse.click(at(10, 0).x, at(10, 0).y);
-  await expect(plan).toHaveAttribute('data-plan-doors', '8');
-  await expect(dialog.locator('[data-plan-problems]')).toContainText(/extérieur/);
-  await dialog.locator('[data-opening-kind="door"]').click();
+  // On the new room's outside wall (x = 10), nothing behind: a passage is posed as a door, shut,
+  // leading nowhere (a hole would let R-01 out).
+  await dialog.locator('[data-plan-doorbar] [data-opening-kind="passage"]').click();
   await page.mouse.click(at(10, 0).x, at(10, 0).y);
   await expect(plan).toHaveAttribute('data-plan-doors', '9');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  await expect(dialog.locator('[data-plan-door-kind]')).toHaveAttribute('data-value', 'door');
+  // Nothing behind: only what stays shut is offered (a door, a low passage shut by a flap).
+  await expect(dialog.locator('[data-plan-door-kind] [data-opening-kind]')).toHaveCount(2);
   await expect(dialog.locator('[data-plan-door-nowhere]')).toContainText('ne mène nulle part');
   await page.keyboard.press('Delete');
   await expect(plan).toHaveAttribute('data-plan-doors', '8');
@@ -1613,7 +1616,7 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
   await dialog.getByLabel('Ombres projetées').check();
   // A door that only a signal opens, between the hall and the office.
   await dialog.getByRole('button', { name: 'Portes et ouvertures' }).click();
-  await dialog.locator('[data-opening-kind="door"]').click();
+  await dialog.locator('[data-plan-doorbar] [data-opening-kind="door"]').click();
   await dialog.locator('[data-plan-auto]').uncheck();
   await click(6, 0.75);
   await expect(plan).toHaveAttribute('data-plan-doors', '3');

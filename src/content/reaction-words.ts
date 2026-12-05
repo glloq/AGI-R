@@ -8,6 +8,7 @@ import { plainNumber, plainSeconds } from './mechanism-summary';
 import { ports, signalKind, type Entity, type Room } from './room';
 import { comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
+import { capabilityLabels, capabilityOpLabels } from './level-settings';
 import { actionText, quoted, releaseText } from './wiring-reading';
 
 /**
@@ -201,6 +202,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'add-memory': return step.value >= 0 ? `Ajouter ${plainNumber(step.value)} à ${memoryName(room, step.memory)}` : `Retirer ${plainNumber(-step.value)} à ${memoryName(room, step.memory)}`;
     case 'toggle-memory': return `Basculer ${memoryName(room, step.memory)}`;
     case 'send': return `Envoyer le message ${quoted(step.message)}`;
+    case 'capability': return `${capabilityOpLabels[step.op]} la capacité ${quoted(capabilityLabels[step.capability])}`;
     case 'stop-reaction': {
       const target = step.reaction === undefined ? undefined : room.reactions?.find(item => item.id === step.reaction);
       return step.reaction === undefined ? 'Arrêter cette réaction' : `Arrêter la réaction ${target ? quoted(target.label) : '(supprimée)'}`;
@@ -390,7 +392,7 @@ export function stepFamily(step: Step): StepFamily {
     case 'set': case 'toggle': case 'pulse': case 'set-number': return 'object';
     case 'animate': case 'behave': case 'stop-motion': case 'motion': return 'motion';
     case 'shot': case 'camera-back': return 'camera';
-    case 'robot': return 'robot';
+    case 'robot': case 'capability': return 'robot';
     case 'wait': case 'wait-until': return 'time';
     case 'set-memory': case 'add-memory': case 'toggle-memory': return 'memory';
     case 'wait-clip': case 'play': case 'stop': case 'pause': case 'resume': case 'rewind': return 'clip';

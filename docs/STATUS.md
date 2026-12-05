@@ -1,6 +1,22 @@
 # État du prototype AGI-R
 
-## Rendu de la session de terminal : cadrage calculé, robot devant l'écran et qui le regarde, écran stylisé, thèmes (docs/47 § 13, ADR 0085) (2026-12-05)
+## Synchronisation des terminaux programmables avec `main` avant fusion (2026-12-05)
+
+Branche `claude/gifted-hopper-8nghgz` (`ced6933`) fusionnée avec `main` (`5fc1d99` : plan d'étage PL-2f à PL-2h, poussée au contact, HUD des capacités).
+
+- **Numéros pris deux fois.** `main` a donné les **ADR 0083 à 0087** et les **schémas v36 à v40** (murs intérieurs, portes, lampes du plan, poussée, HUD des capacités). Les numéros de `main` restent ; ceux des terminaux sont décalés :
+  - ADR 0083 → **0088** (terminaux programmables), 0084 → **0089** (formulaires par catalogue), 0085 → **0090** (cadrage et écran) ; prochain ADR libre : **0091** ;
+  - schéma v36 → **v41** (`terminals`, `terminalScenarios`, déclencheur et action « terminal »), v37 → **v42** (notes des nœuds), v38 → **v43** (vue de caméra et thème) ; étapes v40 → v41 et v41 → v42 sans effet, v42 → v43 avec la migration explicite du cadrage réglé à la main ;
+  - une salle enregistrée par la branche sous les anciens numéros ne se relit que si ses champs passent aussi les migrations de `main` (tous facultatifs) : aucune donnée publiée n'en dépend.
+- **Conflits résolus en gardant les deux côtés** : schéma et exécuteur des réactions (étape `terminal` + étape `capability`), monde (terminaux sauvegardés et restaurés, capacités appliquées), panneau Automatiser, objectifs du bac à sable, `package.json` (`bench:terminals` + `bench:push`), STATUS. Le simulateur des terminaux répond à l'ordre « capacité » d'Automatiser par une ligne de journal (pas de robot dans le simulateur). Graphe des imports régénéré.
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 404 modules, 1 174 imports, 0 cycle, 0 frontière franchie ;
+  - `npx vitest run --maxWorkers=2` : 175 fichiers, **2 718 tests passés**, 2 ignorés ;
+  - `npm run build` : construit ;
+  - navigateur, suite complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --reporter=line`, rendu logiciel) : en cours au moment du commit de fusion ; résultat ajouté par le commit suivant.
+- **Limites** : rien de nouveau mesuré pour la fusion (les mesures des lots restent celles de leurs sections) ; non qualifié sur matériel.
+
+## Rendu de la session de terminal : cadrage calculé, robot devant l'écran et qui le regarde, écran stylisé, thèmes (docs/47 § 13, ADR 0090) (2026-12-05)
 
 Base `ac98aa2`, branche `claude/gifted-hopper-8nghgz`.
 
@@ -11,17 +27,17 @@ Base `ac98aa2`, branche `claude/gifted-hopper-8nghgz`.
 - **Géométrie de l'écran** (`src/content/terminal-screen.ts`) partagée par le kit, l'approche et la caméra. **Cadrage calculé** (`src/runtime/terminal-framing.ts`) : écran entier dans la partie libre, jamais caché par le robot ni la salle ; vue `shoulder` (robot visible à côté du texte) ou `screen` (face à l'écran, automatique quand une image s'affiche) ; bouton « Vue » / touche V.
 - **Robot** : se place devant l'écran (détour en L si besoin), le regarde pendant la session (actions `aim` rejouables).
 - **Texte** : écran cathodique en CSS (verre, lignes de balayage et vignette statiques, lueur, curseur d'écriture, barre d'état, touches), 4 thèmes ; côté 3D marqué comme le flux de la caméra du robot (DOM).
-- **Format v38** : `approach.camera.view` (`shoulder` par défaut, `screen`, `manual`) et `theme` ; migration explicite (cadrage réglé à la main → `manual`). Lab : « Couleurs du texte », « Caméra ». Démonstration : `plan` / `effacer` sur la console de maintenance.
+- **Format v43** (écrit v38 avant la synchronisation avec `main`, voir plus haut) : `approach.camera.view` (`shoulder` par défaut, `screen`, `manual`) et `theme` ; migration explicite (cadrage réglé à la main → `manual`). Lab : « Couleurs du texte », « Caméra ». Démonstration : `plan` / `effacer` sur la console de maintenance.
 - **Vérifications (commandes et résultats exacts)** :
   - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 391 modules, 1 133 imports, 0 cycle, 0 frontière franchie ;
-  - `npx vitest run --maxWorkers=2` : 168 fichiers, **2 636 tests passés**, 2 ignorés (dont `tests/terminal-framing.test.ts`, 7 nouveaux ; migration v38 et approche devant l'écran dans `terminals.test.ts`) ;
+  - `npx vitest run --maxWorkers=2` : 168 fichiers, **2 636 tests passés**, 2 ignorés (dont `tests/terminal-framing.test.ts`, 7 nouveaux ; migration v38 — aujourd'hui v43 — et approche devant l'écran dans `terminals.test.ts`) ;
   - `npm run build` : construit ;
   - navigateur (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test … --trace off`) : `terminals.spec.ts` (étendu : vue, robot visible, thème, regard, image → vue écran, bascule), `terminal-editor.spec.ts`, `terminal-forms.spec.ts`, `automation-editor.spec.ts`, `studio-header.spec.ts`, `reactions.spec.ts` : **25 passés** (3,2 min). Suite complète non relancée pour ce lot.
 - **Mesures** : `frameTerminal` (Node 22, minimum / médiane sur 5 × 20 appels après chauffe) : vue « épaule » 3,08–3,45 ms, vue « écran » 0,02 ms ; calculé seulement à l'ouverture, au changement de vue, à une image, au redimensionnement. Tailles : `terminal-ui` 7,93 → 14,41 kB (3,19 → 5,76 kB compressé), CSS principale 47,87 → 52,52 kB (10,71 → 11,75 kB compressé). Aucun rendu supplémentaire (même caméra, même boucle, décalage d'objectif étendu au vertical pour l'écran étroit).
 - **Limites** : robot vu de dos en bas-poly, sans animation de frappe ; la caméra s'adapte à la place du robot, pas l'inverse ; Lab sous 720 px sans scène visible (déjà le cas), la disposition étroite n'est vérifiée que par le calcul ; non qualifié sur matériel ancien.
-- **Prochaines tâches** : animation de frappe du robot ; essai par un auteur des quatre thèmes ; qualification sur PC ancien. Prochain numéro d'ADR libre : 0086.
+- **Prochaines tâches** : animation de frappe du robot ; essai par un auteur des quatre thèmes ; qualification sur PC ancien. Prochain numéro d'ADR libre : 0091.
 
-## Page « Terminaux » : tout par formulaires, sans JSON — effets, conditions, nœuds et sorties, réponses, déclencheurs, scénarios, graphe (docs/47 § 12, ADR 0084) (2026-12-05)
+## Page « Terminaux » : tout par formulaires, sans JSON — effets, conditions, nœuds et sorties, réponses, déclencheurs, scénarios, graphe (docs/47 § 12, ADR 0089) (2026-12-05)
 
 Base `fef4caf`, branche `claude/gifted-hopper-8nghgz`.
 
@@ -29,7 +45,7 @@ Base `fef4caf`, branche `claude/gifted-hopper-8nghgz`.
 
 - **Demande** (étapes 1 à 5 du plan pour une interface complète) : éditeur d'effets et constructeur de conditions ; fiches de tous les nœuds et « Relier » pour chaque sortie ; réponses des commandes et déclencheurs des réactions entrantes ; scénarios modifiables ; sélection multiple, copier-coller, notes dans le graphe, Signaux et Animations modifiables.
 - **Catalogue de données** (`src/content/terminal-parts.ts`) : 24 effets, 19 termes de condition, 6 déclencheurs, 16 étapes de scénario, champs des nœuds simples ; un rendu générique (`src/apps/terminal-editor/forms.ts`, `fiches.ts`, `node-fiche.ts`, `dom.ts`). Opérations pures du graphe (`src/content/terminal-nodes.ts`) : sorties nommées, liaison d'une sortie, copier / coller, suppression et déplacement de plusieurs nœuds, renommage d'un nœud.
-- **Format v37** : note facultative de l'auteur sur les nœuds de dialogue, retirée à l'export pour le jeu ; migration v36 → v37 identité.
+- **Format v42** (écrit v37 avant la synchronisation avec `main`) : note facultative de l'auteur sur les nœuds de dialogue, retirée à l'export pour le jeu ; migration v41 → v42 identité.
 - **Graphe** : Ctrl+clic pour sélectionner plusieurs nœuds, déplacement en groupe, Ctrl+C / Ctrl+V / Suppr, sorties nommées sur les flèches, « Tout voir » (recadrage automatique à l'ouverture d'un dialogue). **Signaux** : renommer un message le renomme partout (terminaux, réactions, scénarios). **Animations** : aperçu dessiné des visages, ajout des visages manquants. **Conditions** : modifiables sur place.
 - **Vérifications (commandes et résultats exacts)** :
   - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 389 modules, 1 126 imports, 0 cycle, 0 frontière franchie ;
@@ -38,16 +54,16 @@ Base `fef4caf`, branche `claude/gifted-hopper-8nghgz`.
   - navigateur (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test … --trace off`) : `terminal-forms.spec.ts` (nouveau), `terminal-editor.spec.ts`, `terminals.spec.ts`, `automation-editor.spec.ts`, `studio-header.spec.ts`, `reactions.spec.ts` : **25 passés** (3,5 min). La suite complète n'a pas été relancée pour ce lot (203 passés au commit `fef4caf`).
 - **Mesures** : le module de la page, chargé à la demande et absent du jeu, passe de 54,40 kB (19,17 kB compressé) à 102,78 kB (33,92 kB compressé) ; `terminal-edit` 20,05 → 25,02 kB ; CSS 6,90 → 9,03 kB. Moteur et rendu du jeu inchangés : aucun rendu ni travail par image ajouté ; pas de nouveau banc d'exécution (rien ne change dans le pas fixe).
 - **Limites** : pas de cadres ni de groupes visuels dans le graphe (notes seulement) ; copier-coller de nœuds interne à la page ; références de bibliothèque avec surcharges non implémentées ; simulateur d'un terminal à la fois ; en-tête du Studio qui passe « Fermer » à la ligne en 1 440 px sur la scène des terminaux (déjà présent) ; non qualifié sur matériel ; pas essayé par un auteur.
-- **Prochaines tâches** : essai par un auteur ; bibliothèques par référence avec surcharges ; simulateur de plusieurs terminaux ; qualification sur PC ancien. Prochain numéro d'ADR libre : 0085.
+- **Prochaines tâches** : essai par un auteur ; bibliothèques par référence avec surcharges ; simulateur de plusieurs terminaux ; qualification sur PC ancien. Prochain numéro d'ADR libre : 0091.
 
-## Terminaux programmables : moteur, bus d'événements, interface du joueur, page « Terminaux » du Lab, simulateur, scénarios, validateur (docs/47, ADR 0083) (2026-12-05)
+## Terminaux programmables : moteur, bus d'événements, interface du joueur, page « Terminaux » du Lab, simulateur, scénarios, validateur (docs/47, ADR 0088) (2026-12-05)
 
 Base `86fea59`, branche `claude/gifted-hopper-8nghgz` (commits `1f8e1df` → (voir le journal git de la branche)).
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût mesuré sur la machine de développement (non qualifiant). Pas qualifié sur matériel. Aucun auteur humain ne l'a essayé.**
 
 - **Demande.** Des terminaux interactifs bidirectionnels, programmés en données depuis le Lab sans JavaScript par énigme : dialogues, commandes, réponses conditionnelles, aide, indices, réactions à la salle, intégration à Automatiser, simulateur, diagnostics, scénarios de test, validateur, modèles, démonstrations.
-- **Format v36** (migration v35 → v36 identité ; numéro décalé à la synchronisation avec `main`, qui avait pris v34 pour la Config Mesh et v35 pour les mouvements des réactions) : `terminals` et `terminalScenarios` (`src/content/terminals.ts`). 9 modes, 17 nœuds, 24 effets, conditions `all` / `any` / `not`, réponses à variantes, indices à six niveaux, réactions entrantes à file bornée, variables de portée session / terminal / partie. Automatiser : déclencheur « Quand le terminal… » (13 événements), action « Terminal » (16 ordres).
+- **Format v41** (migration v40 → v41 identité ; écrit v36 puis renuméroté à la deuxième synchronisation ; numéro d'abord décalé à la synchronisation avec `main`, qui avait pris v34 pour la Config Mesh et v35 pour les mouvements des réactions) : `terminals` et `terminalScenarios` (`src/content/terminals.ts`). 9 modes, 17 nœuds, 24 effets, conditions `all` / `any` / `not`, réponses à variantes, indices à six niveaux, réactions entrantes à file bornée, variables de portée session / terminal / partie. Automatiser : déclencheur « Quand le terminal… » (13 événements), action « Terminal » (16 ordres).
 - **Bus d'événements** (`src/core/bus.ts`, compatible) : `once`, `filter`, propriétaires libérés d'un coup, report au-delà de 1 024 événements par pas, profondeur ≤ 32, garde de boucle (30 livraisons d'une même clé en 90 pas), journal éteint par défaut, registre des événements (`world-events.ts`).
 - **Intentions, pas commandes.** Un terminal envoie des messages et écrit des mémoires partagées ; Automatiser agit et confirme ; le terminal attend la confirmation (ou annonce l'expiration).
 - **Moteur** (`terminal-engine.ts`) dans le pas fixe, hébergé par le monde ; tout son état dans l'instantané ; rejeu déterministe.
@@ -62,17 +78,281 @@ Base `86fea59`, branche `claude/gifted-hopper-8nghgz` (commits `1f8e1df` → (vo
   - navigateur : `tests/e2e/terminal-editor.spec.ts`, `terminals.spec.ts`, `studio-header.spec.ts`, `automation-editor.spec.ts`, `animation-editor.spec.ts` : 32 passés après correction de la barre d'en-tête ; suite complète : voir la synchronisation ci-dessous ;
 - **Mesures** (`npm run bench:terminals`, `docs/engine/data/terminals-bench.json`, Node 22, machine de développement) : salle sans programmes 1,8–1,9 µs / pas ; programmes chargés au repos 1,6–1,9 µs (écart dans le bruit) ; session active (une commande / s) 3,1–3,4 µs ; une saisie 13–16 µs ; validateur 0,30–0,34 ms ; schéma de la salle 0,77–0,87 ms. Avant / après (base `86fea59`, passes alternées) : `bench:reactions` 51,1–52,8 µs contre 49,2–60,0 µs (bruit de la machine : 43–83 µs sur la base seule ; bus allégé pendant ce lot) ; `bench:sim` totaux au repos 320,9 → 301,7 µs, conduite 669,2 → 622,2 µs. Aucun rendu supplémentaire.
 - **Limites** : références de bibliothèque avec surcharges locales non implémentées (copies indépendantes seulement) ; pas de sélection multiple dans le graphe ; le simulateur joue un terminal à la fois ; les réponses restent lisibles dans les données du navigateur (aucune protection prétendue) ; non qualifié sur matériel.
-- **Prochaines tâches** : essai par un auteur ; bibliothèques par référence avec surcharges ; sélection multiple et copier-coller de nœuds ; simulateur de plusieurs terminaux ; qualification sur PC ancien. Prochain numéro d'ADR libre : 0084.
+- **Prochaines tâches** : essai par un auteur ; bibliothèques par référence avec surcharges ; sélection multiple et copier-coller de nœuds ; simulateur de plusieurs terminaux ; qualification sur PC ancien. Prochain numéro d'ADR libre : 0091.
 
 ### Synchronisation avec `main` (24 commits : Config Mesh v34, mouvements des réactions v35, démos joueur) et vérification d'Automatiser
 
-- **Renumérotation** : schéma v34 → **v36**, docs/46 → **docs/47** (docs/46 est l'étude des mouvements de `main`), ADR 0079 → **0083** (0079–0082 pris par `main`). Une salle enregistrée par cette branche en « v34 » se relit : tous les champs sont facultatifs.
+- **Renumérotation** : schéma v34 → **v36**, docs/46 → **docs/47** (docs/46 est l'étude des mouvements de `main`), ADR 0079 → **0083** (0079–0082 pris par `main`), devenu **0088** à la synchronisation suivante. Une salle enregistrée par cette branche en « v34 » se relit : tous les champs sont facultatifs.
 - **Conflits résolus en gardant les deux côtés** : schéma des réactions (étapes `step()` avec `start: 'with'` / délai de `main` + étape `terminal`), runner (`say` avec style + crochets `terminal` / `sent`), `ReactionRoom` (mouvements + terminaux), monde, Lab, styles.
 - **Automatiser après la fusion** (le panneau des réactions de `main` avait été réécrit et ne connaissait pas les terminaux) :
   - familles `terminal` pour le déclencheur et l'action (`triggerFamily`, `stepFamily`), icône et couleur ;
   - déclencheur « Quand le terminal… » : sujet `Terminaux`, 13 événements, détail facultatif ; action « Commander un terminal » dans « + action » (cible, visage, mode, texte selon l'ordre) ; refus lisible sans terminal programmé ; messages des terminaux proposés aux listes de messages ;
   - **verrou de contrôle** (`lock: 'move' | 'all'` de `main`) : pendant une séquence qui prend la main, approche, connexion et saisie sont refusées ; quitter / annuler reste permis ; une session ouverte est interrompue avec un message.
 - **Vérifications (après fusion)** : `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 383 modules, 0 cycle, 0 frontière franchie ; `npx vitest run --maxWorkers=2` : 166 fichiers, **2 616 passés**, 2 ignorés (dont 2 nouveaux : verrou d'une réaction, familles Automatiser) ; `npm run build` : construit ; navigateur : `terminal-editor`, `terminals`, `automation-editor`, `studio-header`, `reactions`, `reaction-motions`, `animation-editor` : 41 passés après deux corrections de test (« + action » propose 27 familles au lieu de 26 ; l'export de la salle passe par le bouton de l'en-tête, la page « Terminaux » ayant son propre « Exporter »). Suite navigateur complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off`, un travailleur, rendu logiciel) : **203 passés**, 0 échec (30,0 min).
+
+## Fusion du HUD des capacités dans `main` (2026-12-05)
+
+Branche `claude/wizardly-fermi-s8krn5` (`675d478`, base `0814265`) fusionnée avec `main` (`02c41ec` : poussée au contact).
+
+- **Numéros pris deux fois.** `main` a donné l'**ADR 0086** et le **schéma v39** à la poussée au contact (`step` d'un bloc poussé). Les numéros de `main` restent. Le HUD des capacités devient l'**ADR 0087** et le **schéma v40** (étape v39 → v40, changement de version seulement). Les renvois ont été corrigés dans le code, les tests et la doc, sans toucher à ceux de la poussée.
+- **Conflits** : `src/content/room.ts` (version et étapes de migration, les deux gardées dans l'ordre) et ce fichier (entrées gardées).
+- **Vérifications sur l'arbre fusionné (commandes et résultats exacts)** :
+  - `npm ci`, `npm run typecheck`, `npm run lint` : sans erreur ;
+  - `npm run audit:imports` : 383 modules, 0 cycle, 0 frontière franchie ;
+  - `npm test` : **169 fichiers, 2 644 tests passés, 2 ignorés** ;
+  - `npm run build` : réussi (dans le serveur des tests navigateur) ;
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **205 passés** (12,4 min), sans échec.
+
+## HUD des capacités du robot et états dynamiques des capacités (ADR 0087) (2026-12-05)
+
+Base : commit `0814265`, branche `claude/wizardly-fermi-s8krn5`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v40 (additif, migration identité). Pas qualifié sur matériel. Pas de benchmark dédié : aucune boucle de rendu ne change. La barre s'écrit sur changement d'état, et un test navigateur observe 0 mutation DOM au repos.**
+
+- **Audit avant implémentation** : on réutilise les sources de capacités (start, disk, off ; docs/30 § 3 bis), les gardes `World.can`, les modules installés par disquette (visite), l'`EventBus` du cœur et les réactions (docs/45). Il n'existait ni HUD des capacités, ni état « en panne », « coupée » ou « inconnue ».
+- **Un seul propriétaire des états** : `runtime/capabilities.ts` (`world.capabilities`). `World.can` et `World.capability` lui délèguent : toutes les gardes existantes suivent.
+- **Statuts** : `off` > `suspended` (coupée) > `locked` > `faulty` > `ready`. Une panne ou une coupure est refusée comme `off`, éteint la lampe et le projecteur, et ne lâche jamais un objet tenu.
+- **États du HUD** :
+  - disponible (vert), active (orange), désactivée (gris), défaillante (rouge), verrouillée (cadenas) ;
+  - une capacité inconnue est cachée ;
+  - « active » est de la présentation seulement : jamais sauvegardé, jamais lu par une garde.
+- **Barre** en bas à gauche :
+  - `apps/capability-hud.ts`, avec un sprite SVG unique (`apps/capability-sprite.ts`, 11 symboles ; les glyphes laser et transformation attendent leur moteur, ils ne sont pas des capacités) ;
+  - glyphes de 30 px, style phosphore, sans animation ;
+  - infobulle au survol : nom, état, motif, touche ;
+  - mise à jour par les événements de `RobotCapabilities.events`, vidés en fin de pas de simulation ou après une entrée.
+- **Ajouter une capacité** :
+  1. un id dans `capabilityIds`, avec ses gardes moteur ;
+  2. une entrée dans `content/capability-catalog.ts` (glyphe, touches, place), que le type rend obligatoire.
+- **Données (v40)** :
+  - `settings.capabilityStates.<id> = { hidden?, faulty? }` ;
+  - action de réaction `{ do: 'capability', capability, op }`, avec les opérations reveal, hide, fault, repair, disable, enable et grant ;
+  - champ d'instantané facultatif `capabilityStates`.
+- **Changements en jeu** : événements, terminaux, mécanismes et messages passent par cette action. La disquette de capacité installe, fait connaître et répare.
+- **Lab** :
+  - « Réglages niveau » › Robot : icône de départ (même sprite), cases « Inconnue » et « En panne » ;
+  - « Automatiser » : action « Capacité du robot » (sujet : la capacité ; verbe : l'opération) ;
+  - Vérification : panne sans réparation, coupure sans rétablissement ; une capacité « par disquette » installée par une réaction n'est plus signalée.
+- **Scène** `?scene=capacites` (`content/capabilities-lab.ts`, avec ses objectifs Lab) :
+  - lampe en panne, saut interdit, appareil photo à installer, zoom inconnu ;
+  - l'interrupteur répare la lampe ; le terminal (« zoom ») fait connaître le zoom et installe l'appareil photo ; la plaque coupe la pince.
+- **Tests (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint`, `npm run audit:imports` (0 cycle, 0 frontière franchie) : sans erreur ;
+  - `npm test` : **166 fichiers, 2 628 tests passés, 2 ignorés**. Nouveau : `tests/capability-hud.test.ts` (19 tests) :
+    - schéma et migration v39 → v40 ;
+    - priorités ;
+    - gestionnaire : événements seulement sur changement, instantané ;
+    - monde : panne, révélation, coupure, `off` prioritaire, disquette du Hangar ;
+    - restauration et rejeu déterministe ;
+    - Vérification ;
+    - scène Lab ;
+  - `npm run build` : réussi (dans le serveur des tests navigateur) ;
+  - navigateur : `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **204 passés** (13,8 min). Nouveau : `tests/e2e/capability-hud.spec.ts` (2 tests) :
+    - jeu : états, cadenas, sprite unique, taille et place, infobulle, refus « en panne », terminal qui installe, appareil photo actif en vue robot, 0 mutation au repos ;
+    - Lab : icônes et cases de « Réglages niveau », export JSON, phrase et verbes dans « Automatiser », essai du niveau avec les états modifiés.
+
+    `tests/e2e/reactions.spec.ts` compte une entrée de plus dans « + action » (27).
+- **Limites** :
+  - connue, en panne et coupée sont propres à la salle ; seule l'installation est partagée par la visite ;
+  - aucune condition de réaction ne lit l'état d'une capacité ;
+  - le pointillé d'une icône en panne n'est pas garanti à travers `<use>` (la couleur et le cadre suffisent) ;
+  - laser et transformation sans moteur.
+- **Prochaines tâches** :
+  - qualification sur matériel (lisibilité de la barre en profil économique) ;
+  - éventuellement des conditions « capacité … est … » dans les réactions ;
+  - partage de « connue » par la visite si une campagne le demande.
+
+## Fusion de `main` (plan d'étage) dans la branche de la poussée, puis dans `main` (2026-12-05)
+
+Base : branche `claude/friendly-thompson-bknlw0` (`b80bff9`) et `main` (`0814265` : plan d'étage, lots PL-2f à PL-2h).
+
+**État : fusionné et testé (unitaire, navigateur en rendu logiciel). Les mesures des deux côtés n'ont pas été refaites sur l'arbre fusionné.**
+
+- **Numéros pris deux fois.** `main` a donné l'**ADR 0083** et les **schémas v36 à v38** au plan d'étage. Les numéros de `main` restent :
+  - la poussée au contact devient l'**[ADR 0086](adr/0086-poussee-au-contact.md)** ;
+  - le champ `step` des blocs poussables devient le **schéma v39** (étape v38 → v39 sans effet) ;
+  - les références sont corrigées dans le code, les tests, docs/10, 17, 22 et l'entrée ci-dessous.
+- **Conflits** (`room.ts`, `object-panel.ts`, `lab-catalog.ts`, STATUS) : les deux côtés sont gardés.
+- **Défaut trouvé par la suite navigateur fusionnée, corrigé.** `sandbox.spec.ts:200`, réécrit dans cette branche pour pousser en roulant, tournait sur l'horloge réelle. Sous la charge de 3 navigateurs, W était relâché trop tard et la caisse dépassait la plaque. Il tourne maintenant sur horloge en pause et s'arrête au pas où la plaque s'active : **6 passés sur 6** avec 3 navigateurs (`--repeat-each 6`), puis `sandbox.spec.ts` entier **31 passés**.
+- **Tests (commandes et résultats exacts, sur l'arbre fusionné)** :
+  - `npm run typecheck`, `npm run lint` : sans erreur ;
+  - `npm test` : **168 fichiers, 2 625 tests passés, 2 ignorés** ;
+  - `npm run build` : réussi ;
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **202 passés, 1 échec (13,7 min)**, l'échec ci-dessus, corrigé et relancé seul. La suite complète n'a pas été relancée après cette correction.
+
+## Poussée au contact, pas de E de 2 à 10 cm, économies de la simulation (2026-12-05)
+
+Base : `39090a8`, branche `claude/friendly-thompson-bknlw0`. [ADR 0086](adr/0086-poussee-au-contact.md). Écrite sous les numéros ADR 0083 et v36 avant la fusion avec `main`, qui les avait donnés au plan d'étage (voir l'entrée de fusion ci-dessus).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v39 (additif, migration identité). Coûts mesurés sur cette machine (Node 22, Chromium SwiftShader : non qualifiant). Pas qualifié sur matériel.**
+
+- **Demande du concepteur.** Ajouter la poussée d'objets par le robot (plus tard, des interactions plus complexes), avec son impact sur les ressources et des astuces pour le réduire. Les 8 pistes proposées sont acceptées, avec une précision : **« déplacer plus finement est nécessaire (environ 2 à 5, voire 10 cm max) »**. La pince n'est pas concernée.
+- **Poussée au contact** (`World.pushAhead`) :
+  - quand le seul obstacle d'un déplacement refusé est un bloc poussable, il glisse devant R-01, qui est ralenti à 0,45 m/s (1,5 cm par pas) ;
+  - le bloc avance selon la normale de la face poussée, jusqu'au contact d'un obstacle, jamais au travers. Ce qui est posé dessus part avec lui ;
+  - pas de poussée en chaîne ; un bloc de moins de 7 cm se franchit.
+  - L'inspecteur (« Le robot le pousse en roulant contre lui ») et la démo « Réveil » (« ou foncez dedans ») le promettaient déjà ; c'est maintenant vrai.
+- **Pas de E** (v39, `mechanism.step`) : 5 cm par défaut, 2 à 10 cm au réglage « Pas de E » de l'inspecteur ; un pas entier ou rien. **Toutes les salles passent de 25 cm à 5 cm par appui.** Les guides qui comptaient les appuis (bloc et plaque, galerie des portes 2) sont réécrits.
+- **Économies** (points 2 à 6) :
+  - un déplacement refusé ne regarde d'abord que les blocs poussables ;
+  - la poussée ne copie ni ne filtre la liste des solides ;
+  - **un solide fixe est lu là où la salle le pose, sans copie** (`World.where`) pour les collisions, le terrain et les lignes de vue ;
+  - en jeu, un bloc poussé ne redessine les cartes d'ombre qu'au plus 5 fois par seconde, et exactement à l'arrêt (`PushedShadows`) ;
+  - pas de grille spatiale : 111 corps au plus dans le catalogue (`bureaux`), mesure ci-dessous ;
+  - le plafond de corps mobiles par profil existait déjà (`BODY_BUDGET`, avertissement du compilateur de niveau).
+- **Scène reproductible** : `?scene=poussee` (`src/content/push-lab.ts`).
+  - Grande plaque à atteindre en roulant ; plaque étroite (14 cm) pour la caisse au pas de 2 cm ; caisse qui emporte sa boîte jusqu'à une butée.
+  - Objectifs : `plaque`, `plaque-fine`.
+- **Tests (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : sans erreur ;
+  - `npm test` : **165 fichiers, 2 578 tests passés, 2 ignorés**. Nouveaux : `tests/contact-push.test.ts` (13), `tests/pushed-shadows.test.ts` (2), `tests/push-lab.test.ts` (1) ;
+  - réécrits pour le pas de 5 cm (appuis jusqu'au résultat au lieu d'un nombre d'appuis de 25 cm) : `push-blocks`, `weight`, `heights`, `levels-room`, `campaign`, `demos`, `door-gallery-2` ; dans le navigateur, `sandbox.spec.ts:200` et `player.spec.ts:32` (voir ci-dessous) ;
+  - `npm run build` : réussi ;
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **199 passés, 2 échecs (11,5 min)**. Les deux échecs venaient du pas de E passé à 5 cm :
+    - `sandbox.spec.ts:200` attendait qu'un appui sorte le bloc de portée ;
+    - `player.spec.ts:32` (campagne au clavier) poussait le lest et le bloc du cœur en deux appuis de 25 cm.
+
+    Réécrits avec le geste du joueur, rouler contre le bloc (helper `pushUntil`, horloge en pause). **Relancés avec `contact-push.spec.ts` : 3 passés sur 3.** La suite complète n'a pas été relancée après cette correction ;
+  - `tests/e2e/contact-push.spec.ts` : R-01 roule la caisse jusqu'à la plaque. **10 redessins d'ombre en 2 s de poussée ; 39 avec le lissage désactivé** (essai à la main : le test échoue alors).
+- **Mesures (cette machine, non qualifiant)** :
+  - **poussée** (`npm run bench:push` → `docs/engine/data/push-bench.json`, minimum de 7 passes, 4 séries) :
+    - salle de 120 obstacles : en roulant, 16 à 37 µs par pas ; en poussant, 72 à 110 µs. Le surcoût est de **52 à 72 µs, soit 0,16 à 0,22 % d'un pas de 33 ms** ;
+    - scène `optique` : surcoût de 36 à 42 µs, venu du recalcul des signaux et de la lumière quand un solide bouge ;
+    - déchets pendant une poussée : 103 ko par pas (salle chargée), 75 à 84 ko (`optique`) ;
+  - **simulation** (`npm run bench:sim`, 99 scènes × 4 modes, 3 passes, `39090a8` dans un arbre de travail à part ; une série) :
+    - au repos, **les 99 états finaux sont identiques** ;
+    - en conduite, 21 couples changent : les 7 scènes où le trajet du banc pousse un bloc (`objets`, `hauteurs`, `galerie-kit`, `galerie-portes-2`, `weight`, `kit`, `campagne-6-core`) ;
+    - totaux : repos **374,9 → 249,5 µs**, conduite **729,4 → 504,8 µs** ; déchets en conduite 951 → 848 ko par pas, toutes scènes cumulées ;
+    - la lecture directe des solides fixes, mesurée seule : **396 couples identiques** avant et après, conduite 707 → 497 µs ;
+  - **taille** : +6,5 ko au total (+2,6 ko gzip). `push-blocks` devient un module partagé de 6,4 ko et `session` perd 1,5 ko. Au départ : `lab-catalog` +0,6 ko, `sandbox-objectives` +0,4 ko.
+- **Limites** :
+  - pas de poussée en chaîne, pas de traction, pas de rotation sur un contact décentré ;
+  - `weight` ne ralentit pas la poussée ;
+  - le recalcul des signaux et de l'optique à chaque pas de poussée garde ses déchets (le même que pour une porte qui bouge) ;
+  - l'ombre portée d'un bloc qui glisse a jusqu'à 0,2 s de retard (exacte à l'arrêt).
+- **Prochaines tâches** : essai par le concepteur dans `?scene=poussee` (vitesse de poussée, pas par défaut) ; masse qui ralentit ; tirer ; puis la pince.
+## Fusion du plan d'étage (lots PL-2f, PL-2g, PL-2h) dans `main` (2026-12-05)
+
+Branche `claude/adoring-thompson-6m6y87`, commit de fusion `ae74508` (avec `main` à `39090a8`, suite des mouvements). Seul conflit : ce fichier (les deux entrées gardées).
+
+- **Vérifications sur le résultat fusionné (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : sans erreur ;
+  - `npm test` : **165 fichiers, 2 609 tests passés, 2 ignorés** ;
+  - `npm run build` : réussi ;
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **202 passés** (13,0 min), sans échec.
+- `main` avancé en avance rapide sur la branche.
+
+## Plan d'étage : lampes au plafond posées et choisies en images, dans le plan et l'inspecteur (lot PL-2h, ADR 0085) (2026-12-05)
+
+Base : commit du lot PL-2g, branche `claude/adoring-thompson-6m6y87`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v38 (additif, migration identité). Pas qualifié sur matériel. Pas de mesure de performance : aucune boucle ne change ; une lampe posée coûte autant qu'une lampe générée et passe par le même budget de lumières.**
+
+- **Demande** :
+  - gérer la position et le style des lampes au plafond depuis le plan 2D : les choisir, les poser, les supprimer, choisir le modèle parmi les assets, en images d'assets et sans nom ;
+  - le même choix dans l'inspecteur, pour ne pas obliger à passer par la fenêtre du plan.
+- **Lampes posées** (`floorPlan.lamps`, v38) — [ADR 0085](adr/0085-lampes-du-plan-en-images.md), [docs/24 § 3](24-outils-plan-2d.md) :
+  - outil **Lampes** (L) : un clic dans une pièce pose une lampe ; un clic sur une lampe la choisit et permet de la glisser ; Suppr la retire ;
+  - barre de la lampe choisie : modèle en images, quart de tour pour une lampe longue, « ce modèle pour toute la pièce » ;
+  - refus avec la raison : hors des pièces, au-dessus d'un pilier ou d'un mur intérieur ;
+  - une lampe suit sa pièce quand elle bouge et part avec elle.
+- **Grille générée inchangée**. Changer, glisser ou retirer une de ses lampes rend celles de la pièce « posées », à la même place, puis applique le changement.
+- **Huit modèles en images, sans nom à l'écran** (nom en infobulle et nom accessible) :
+  - les trois lampes existantes du kit ;
+  - **cinq lampes low poly nouvelles** (kit lot 28, `assets-lamps-28.ts`) : suspension industrielle, suspension globe, dalle LED, double tube fluorescent, hublot grillagé ;
+  - une case « style de la pièce » (pictogramme).
+  - Les vignettes viennent du moteur du catalogue, par un module commun aux portes et aux lampes (`src/apps/plan/kit-pictures.ts`).
+- **Inspecteur**, section Éclairage, « Modèle de lampe », pour toute lumière de plafond :
+  - une lampe du plan change dans le plan, puis la structure est reconstruite ; Ctrl+Z revient et la sélection suit la lampe ;
+  - une lumière posée à la main change directement de modèle, de taille et de style, son haut là où il était.
+- **Corrections du lot PL-2g** :
+  - libellé « Largeur » de la barre des portes ;
+  - test de l'inspecteur sur le titre exact « Porte », avec la vérification des 5 types en images.
+- **Scène** `?scene=plan-interieur` : l'atelier a ses lampes posées (deux doubles tubes tournés, une suspension, un hublot grillagé).
+- **Tests (commandes et résultats exacts).**
+  - `npm run typecheck`, `npm run lint` : sans erreur.
+  - `npm test` : **164 fichiers, 2 604 tests passés, 2 ignorés**. Nouveau : `tests/floor-plan-lamps.test.ts` (6 tests) :
+    - modèles du kit qui éclairent ;
+    - lampe posée au plafond dans la lumière du thème ;
+    - refus ;
+    - grille rendue « posée » sans changer l'éclairage, puis changée ou retirée ;
+    - quart de tour, modèle pour toute la pièce, pièce qui bouge ;
+    - salle construite et migration v37 → v38.
+    - Le test des assets du kit a refusé une première version du double tube (sortait de sa boîte) : corrigée.
+  - `npm run build` : réussi.
+  - Navigateur : `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **201 passés** (12,6 min), dont les 8 tests en échec au lot PL-2g. Nouveau : `tests/e2e/floor-plan-lamps.spec.ts`, qui couvre :
+    - une lumière posée à la main changée en suspension globe dans l'inspecteur ;
+    - dans le plan : lampe générée changée en suspension, double tube posé et tourné, refus hors pièce, lampe retirée et lampe glissée ;
+    - la salle créée ;
+    - une lampe du plan changée en dalle LED depuis l'inspecteur.
+- **Limites** :
+  - un câblage d'auteur vers une lampe générée est perdu quand la pièce passe en lampes posées (l'id change) ;
+  - pas de réglage d'intensité par lampe dans le plan (celle du thème) ;
+  - les lumières traversent les murs intérieurs.
+- **Prochaines tâches** : essai par un auteur ; intensité par lampe si le besoin se confirme.
+
+## Plan d'étage : types et aspects des portes en images, selon la pièce derrière (lot PL-2g, ADR 0084) (2026-12-05)
+
+Base : commit précédent de la branche `claude/adoring-thompson-6m6y87` (lot PL-2f ci-dessous).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v37 (additif, migration identité). Pas qualifié sur matériel. Pas de mesure de performance : aucune boucle ne change ; une porte avec aspect est un modèle low poly du kit au lieu d'une boîte.**
+
+- **Demande** : choisir le type des portes avec une vue en image, dans le plan et dans l'inspecteur quand une porte est choisie, selon qu'une pièce est derrière la porte.
+- **Aspect d'une porte** (`floorPlan.doors[].look`, v37) — [ADR 0084](adr/0084-portes-du-plan-en-images.md), [docs/24 § 3](24-outils-plan-2d.md) :
+  - douze aspects qui s'ouvrent (bois, bureau, vitrée, coupe-feu, industrielle, étanche, sas, rideau métallique, grille, chambre froide, grange, ascenseur), tous des modèles du kit ;
+  - quatre aspects fermés, seulement sans pièce derrière : murée, et pour un passage bas chatière, grille d'aération, trappe ;
+  - le battant garde sa boîte, son mécanisme et son volume d'approche ;
+  - un aspect qui ne va plus (pièce ajoutée derrière une porte murée) est ignoré, jamais refusé.
+- **En images, à trois endroits** (`src/apps/plan/door-picker.ts`). Les types sont des pictogrammes ; les aspects sont les vignettes des modèles, rendues par le moteur du catalogue et reprises de son cache.
+  - Barre de l'outil Portes : tout est proposé.
+  - Barre de la porte choisie dans le plan, selon son mur : avec une pièce derrière, les cinq types et les aspects qui s'ouvrent ; sur l'extérieur, porte ou passage bas et les aspects fermés. Elle remplace la liste déroulante, qui proposait « Passage » sur un mur extérieur.
+  - **Inspecteur** de la vue 3D, section « Portes et ouvertures » d'une porte du plan choisie. Les mêmes images ; la structure est reconstruite depuis le plan, et Ctrl+Z revient.
+- **Défaut trouvé en route et corrigé** : les vignettes déjà rendues par le catalogue sont sautées sans rappel par `renderThumbnails`. Le sélecteur les relit dans le cache (`pictureOf`), sinon elles restaient vides.
+- **Scène** `?scene=plan-interieur` : porte vitrée coulissante vers l'atelier ; porte murée et grille d'aération sur l'extérieur.
+- **Tests (commandes et résultats exacts).**
+  - `npm run typecheck`, `npm run lint` : sans erreur.
+  - `npm test` : **163 fichiers, 2 583 tests passés, 2 ignorés**. Une première exécution complète avait eu 1 échec dans un test qui parcourt tous les assets du kit ; il ne s'est pas reproduit, ni seul ni dans deux exécutions complètes suivantes (sans doute la charge). Nouveau : `tests/floor-plan-door-looks.test.ts` (7 tests : modèles du kit, porte entre deux pièces, portes fermées sur l'extérieur puis pièce derrière, aspects selon le mur, `restyleDoor`, outil, schéma v37).
+  - `npm run build` : réussi.
+  - Navigateur, suite complète sur le commit de ce lot : **192 passés, 8 échecs**, tous expliqués et corrigés au lot suivant (PL-2h) :
+    - 4 échecs viennent du libellé raccourci « Largeur (m) » de la barre des portes : il doublait celui de la fenêtre « Nouvelle scène » (`getByLabel` strict). Il devient « Largeur » ;
+    - 1 échec vient du titre « Portes et ouvertures » de l'inspecteur, attrapé aussi par la recherche non exacte du titre « Porte ». Le test cherche maintenant le titre exact et vérifie la nouvelle section ;
+    - 3 tests comparent la version du schéma du code source à celle de l'application construite. Le source était passé à v38 pendant l'exécution, pas l'application.
+  - Ces 8 tests passent au lot PL-2h (voir au-dessus). `floor-plan-interior.spec.ts` couvre maintenant : une grille d'aération choisie dans la barre de la porte (vignette rendue), une porte murée posée par l'outil, puis l'inspecteur qui la change en porte en bois (modèle `wooden-door` exporté). `agir-studio.spec.ts` : sur l'extérieur, seuls 2 types sont proposés.
+- **Limites** : le sélecteur « Modèle » générique de l'inspecteur change encore le modèle d'une porte du plan, mais la prochaine reconstruction le remplace. Les vignettes demandent WebGL ; sans WebGL, les cases d'aspect restent vides avec leur nom en infobulle.
+- **Prochaines tâches** : essai par un auteur ; réserver le sélecteur « Modèle » aux objets hors plan si la confusion se confirme.
+
+## Plan d'étage : murs intérieurs, portes et chatières vers l'extérieur, formes de pilier (lot PL-2f, ADR 0083) (2026-12-05)
+
+Base `be27641`, branche `claude/adoring-thompson-6m6y87`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v36 (additif, migration identité). Pas qualifié sur matériel. Pas de mesure de performance : aucune boucle du jeu ni du rendu ne change ; un mur intérieur ou une chatière sont des entités de structure statiques de plus, comptées dans le budget de 110.**
+
+- **Demande du concepteur** (fenêtre « Plan d'étage ») :
+  - murs intérieurs dans une pièce existante, sans créer de pièce, validés par Entrée avec l'outil Murs ;
+  - portes vers des pièces qui n'existent pas (bloquant, alors que les démos en ont) ;
+  - points sur certaines pièces, qu'on peut prendre pour des colonnes ;
+  - plus de types de pilier low poly ;
+  - passage bas du robot vers l'extérieur, avec l'asset à porte du kit.
+- **Murs intérieurs** (`floorPlan.partitions`, v36) — [ADR 0083](adr/0083-murs-interieurs-piliers-et-ouvertures-exterieures.md), [docs/24 § 3](24-outils-plan-2d.md) :
+  - outil **Murs** : un clic dans une pièce (ou sur un de ses murs), un clic par angle, **Entrée** ou double-clic valide, Échap retire le dernier point. Un clic dans le vide commence toujours une pièce de toute forme ; le premier côté décide ;
+  - du sol au plafond, une boîte par côté, angles fermés sans chevauchement, bout raccordé à la face d'un mur de la pièce ;
+  - refus avec la raison : en biais, hors de la pièce, le long d'un de ses murs, qui revient sur lui-même, qui bouche une ouverture. Pilier qui le touche refusé ;
+  - Main : choisir, glisser par pas de grille, supprimer. Il suit sa pièce et part avec elle. R-01 ne démarre jamais dedans (ni dans un pilier) ;
+  - pas de muret : la règle « aucun mur à mi-hauteur » des salles (`tests/presentation.test.ts`) tient. Une première version avait une hauteur réglable ; ce test l'a refusée, et elle a été retirée.
+- **Ouvertures sur l'extérieur** : « Passage » ou « Arche » cliqué sur un mur extérieur pose une porte condamnée, et l'aperçu le dit (au lieu d'un refus). Le **passage bas** y est accepté, fermé par la chatière du kit (`robot-flap`), tournée vers la pièce, sans mécanisme. Une pièce ajoutée derrière les ouvre.
+- **Points sur les pièces** : c'étaient les lumières générées. Elles ne sont dessinées qu'avec le volet « Lumière » ouvert, en petits soleils à rayons.
+- **Piliers** : forme carré, rond, avec base, octogonal, métal en H, industriel (barre d'outil et barre de la sélection). Trois modèles du kit (lot 27, `src/rendering/kit/assets-decor-27.ts`) : `round-column`, `plinth-column`, `octagonal-column`, aussi dans le catalogue « Structure ». Le plan 2D dessine chaque forme.
+- **Défaut trouvé et corrigé à la cause** : le clavier de l'éditeur 3D (`sandbox-editor.ts`) captait les touches de tout canvas, dont celui du plan. Échap ne retirait pas le dernier point d'un tracé ; R, I, F, Suppr agissaient sur l'objet choisi en 3D derrière la fenêtre. Le canvas d'une fenêtre garde ses touches (test e2e).
+- **Ligne d'aide d'une seule ligne** : une aide longue passait sur deux lignes et décalait le plan sous le pointeur. Elle est coupée par « … », le texte entier en infobulle.
+- **Scène reproductible** : `?scene=plan-interieur` (`src/content/interior-plan-lab.ts`). Mur en L qui cache l'interrupteur, mur droit, six piliers, porte et chatière condamnées. Objectif `switch-l`.
+- **Tests (commandes et résultats exacts).**
+  - `npm run typecheck`, `npm run lint` : sans erreur.
+  - `npm test` : **162 fichiers, 2 576 tests passés, 2 ignorés**. Nouveau : `tests/floor-plan-interior.test.ts` (10 tests : L sans chevauchement et R-01 arrêté, finition, refus, points en ligne, déplacement et départ, budget, chatière et pièce derrière, porte posée par le stylo, six formes de pilier, migration v35 → v36). `tests/plan-editor.test.ts` : le clic d'un passage sur l'extérieur pose une porte fermée.
+  - `npm run build` : réussi.
+  - Navigateur : `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **200 passés** (12,7 min), dont `tests/e2e/floor-plan-interior.spec.ts` (nouveau).
+- **Limites** : pas d'ouverture dans un mur intérieur (laisser un espace) ; les lumières traversent les murs intérieurs (le masque des pièces découpe par pièce) ; murs droits seulement (collisions en boîtes alignées).
+- **Prochaines tâches** : essai par un auteur ; porte dans un mur intérieur si le besoin se confirme.
+
 ## Suite des mouvements : cadrage qui évite les murs, losanges glissables, « Montrer l'arrivée » (2026-12-05)
 
 Base : `be27641` (fusion dans `main`), branche `claude/vibrant-goldberg-rk5rv8`. Deux points de la liste « Non fait » de l'entrée MV ci-dessous.

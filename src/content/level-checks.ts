@@ -1,6 +1,7 @@
 import { capabilityIds, capabilityLabels, capabilitySource, type CapabilityId, type CapabilitySources } from './level-settings';
 import { compileLevel } from './level-manifest';
 import { operated, type Entity, type Room } from './room';
+import { walkSteps } from './reactions';
 import { darkRoom } from './engine-settings';
 import { BLACK_FLOOR, nightGlow } from './light-language';
 
@@ -37,6 +38,14 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     }
   }
 
+  // What the reactions do to capabilities (ADR 0087).
+  const changed = new Map<CapabilityId, Set<string>>();
+  for (const reaction of room.reactions ?? []) {
+    if (reaction.enabled === false) continue;
+    for (const { step } of walkSteps(reaction.do)) {
+      if (step.do === 'capability') changed.set(step.capability, (changed.get(step.capability) ?? new Set()).add(step.op));
+    }
+  }
   // Capabilities by floppy: a floppy that grants it, a console that accepts that floppy.
   const disks = room.entities.filter(entity => entity.mechanism?.type === 'item' && entity.mechanism.disk);
   const consoles = has('ai-console');
@@ -49,6 +58,8 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   for (const id of capabilityIds) {
     if (source(id) !== 'disk') continue;
     const granting = disks.filter(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.grants === id);
+    // A reaction installs it (a terminal, a puzzle solved): no floppy needed.
+    if (!granting.length && changed.get(id)?.has('grant')) continue;
     if (!granting.length) {
       issues.push({ severity: 'warning', text: `${capabilityLabels[id]} « par disquette » : aucune disquette de la salle ne l’accorde (elle peut venir d’une autre salle de la campagne).`, tab: 'robot' });
       continue;
@@ -56,6 +67,19 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     const accepted = granting.filter(disk => consoles.some(item => item.mechanism?.type === 'ai-console' && item.mechanism.accepts.includes(disk.id)));
     if (!accepted.length) {
       issues.push({ severity: 'warning', text: `${capabilityLabels[id]} : aucune console AGI-R de la salle n’accepte « ${granting[0]!.label} ».`, entity: granting[0]!.id });
+    }
+  }
+
+  // Capability states (ADR 0087): a fault or a cut that nothing undoes may block the player.
+  for (const id of capabilityIds) {
+    const ops = changed.get(id) ?? new Set<string>();
+    const regrant = disks.some(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.grants === id);
+    const faulty = settings?.capabilityStates?.[id]?.faulty || ops.has('fault');
+    if (faulty && source(id) !== 'off' && !ops.has('repair') && !ops.has('grant') && !regrant) {
+      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} en panne : aucune réaction ne la répare et aucune disquette de la salle ne la réinstalle.`, tab: 'robot' });
+    }
+    if (ops.has('disable') && !ops.has('enable')) {
+      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} coupée par une réaction : aucune réaction ne la rétablit.`, tab: 'robot' });
     }
   }
 

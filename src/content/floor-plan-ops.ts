@@ -1,4 +1,4 @@
-import { checkFloorPlan, doorPlacement, OPENING_DEFAULTS, planSegments, roomAt, roomRects, withRects, type OpeningKind, type Segment } from './floor-plan';
+import { checkFloorPlan, doorLook, doorPlacement, lampProblem, mayLeadNowhere, OPENING_DEFAULTS, partitionProblem, planSegments, roomAt, roomRects, withRects, type DoorLook, type LampLook, type OpeningKind, type Segment } from './floor-plan';
 import { closePath, connected, cut, intersection, narrowest, polygonProblem, polygonRects, subtractAll, touching, type Point, type Rect } from './plan-rects';
 import { floorPlanSchema, type FloorPlan, type FloorPlanInput } from './room';
 
@@ -28,6 +28,8 @@ export interface StrokeOptions {
   readonly click: number;
   /** Kind and width of the openings the pen makes. */
   readonly opening: OpeningKind;
+  /** Look of the new opening (ADR 0084): kept when it fits its kind and its place. */
+  readonly look?: DoorLook | undefined;
   readonly width: number;
   /** Finishes and theme of a new room (the chosen room, or the last one). */
   readonly model?: PlanRoom;
@@ -39,8 +41,9 @@ export type Stroke =
   | { readonly kind: 'grow'; readonly room: string; readonly rects: readonly Rect[]; readonly plan: FloorPlan }
   | { readonly kind: 'notch'; readonly room: string; readonly rects: readonly Rect[]; readonly plan: FloorPlan }
   | { readonly kind: 'partition'; readonly room: string; readonly axis: 'x' | 'z'; readonly at: number; readonly plan: FloorPlan; readonly id: string }
-  | { readonly kind: 'opening'; readonly segment: Line; readonly plan: FloorPlan; readonly id: string }
-  | { readonly kind: 'invalid'; readonly reason: string; readonly rects?: readonly Rect[]; readonly segment?: Line }
+  | { readonly kind: 'opening'; readonly segment: Line; readonly plan: FloorPlan; readonly id: string; readonly note?: string }
+  | { readonly kind: 'interior'; readonly points: readonly Point[]; readonly plan: FloorPlan; readonly id: string }
+  | { readonly kind: 'invalid'; readonly reason: string; readonly rects?: readonly Rect[]; readonly segment?: Line; readonly points?: readonly Point[] }
   | { readonly kind: 'none' };
 
 /** The first id `prefix-n` not used yet. */
@@ -69,7 +72,21 @@ function problemOf(plan: FloorPlan) {
 
 /** Openings that no longer stand on a wall after a change of shape go. */
 function keepPlacedDoors(plan: FloorPlan): FloorPlan {
-  return { ...plan, doors: plan.doors.filter(door => doorPlacement(plan, door)) };
+  // Lamps left out of every room by the change go too.
+  return { ...plan, doors: plan.doors.filter(door => doorPlacement(plan, door)), lamps: plan.lamps.filter(lamp => roomAt(plan, lamp.x, lamp.z)) };
+}
+
+/**
+ * A ceiling lamp placed at a ground point (ADR 0085), in a look (undefined: the lamp of its room's
+ * style), or why it may not hang there. Returns the plan and the lamp's entity id.
+ */
+export function placeLamp(input: FloorPlanInput, [x, z]: Point, look?: LampLook, turn = false): { plan: FloorPlan; entity: string } | { reason: string } {
+  const plan = floorPlanSchema.parse(input);
+  const problem = lampProblem(plan, { x, z });
+  if (problem) return { reason: `La lampe ${problem}` };
+  const id = nextId('lampe', plan.lamps);
+  const lamps = [...plan.lamps, { id, x: round(x), z: round(z), ...(look ? { look } : {}), ...(turn ? { turn } : {}) }];
+  return { plan: floorPlanSchema.parse({ ...plan, lamps }), entity: `plan-lamp-${id}` };
 }
 
 /** A candidate plan with the new rooms, or the reason it cannot be (a refusal of withRects…). */
@@ -83,17 +100,49 @@ function attempt(make: () => FloorPlan): { plan: FloorPlan } | { reason: string 
   }
 }
 
-function opening(plan: FloorPlan, segment: Segment, centre: number, width: number, kind: OpeningKind): Stroke {
+function opening(plan: FloorPlan, segment: Segment, centre: number, width: number, wanted: OpeningKind, look?: DoorLook): Stroke {
   const shown = { axis: segment.axis, line: segment.line, from: centre - width / 2, to: centre + width / 2 };
-  if ((!segment.before || !segment.after) && kind !== 'door' && kind !== 'sliding') {
-    return { kind: 'invalid', reason: 'Mur extérieur : seule une porte s’y pose (elle reste fermée tant qu’aucune pièce n’est derrière) ; un passage laisserait sortir le robot.', segment: shown };
-  }
+  // On an outside wall nothing is behind: a passage or an arch is posed as a door, shut until a
+  // room is added behind it (a hole would let R-01 out of the level); a low passage keeps its
+  // kind, shut by a robot flap.
+  const outside = !segment.before || !segment.after;
+  const kind: OpeningKind = outside && !mayLeadNowhere({ kind: wanted }) ? 'door' : wanted;
+  const note = !outside ? undefined : kind === 'crawl' ? 'Chatière fermée : aucune pièce derrière' : kind === wanted ? 'Porte fermée : aucune pièce derrière' : 'Mur extérieur : posée en porte fermée (aucune pièce derrière)';
   const id = nextId('porte', plan.doors);
   const height = kind === 'arch' ? plan.height : Math.min(OPENING_DEFAULTS[kind].height, round(plan.height - 0.2));
   const at = segment.axis === 'x' ? { x: centre, z: segment.line } : { x: segment.line, z: centre };
-  const next = floorPlanSchema.parse({ ...plan, doors: [...plan.doors, { id, ...at, kind, width, height }] });
+  // The chosen look, when it fits (a flap needs a low passage leading nowhere; a bricked doorway too).
+  const fits = look && doorLook({ kind, look }, outside) === look;
+  const next = floorPlanSchema.parse({ ...plan, doors: [...plan.doors, { id, ...at, kind, width, height, ...(fits ? { look } : {}) }] });
   const problem = problemOf(next);
-  return problem ? { kind: 'invalid', reason: problem.replace(/^La porte \d+/, 'L’ouverture'), segment: shown } : { kind: 'opening', segment: shown, plan: next, id };
+  if (problem) return { kind: 'invalid', reason: problem.replace(/^La porte \d+/, 'L’ouverture'), segment: shown };
+  return note ? { kind: 'opening', segment: shown, plan: next, id, note } : { kind: 'opening', segment: shown, plan: next, id };
+}
+
+/**
+ * An interior wall from the corners clicked with the walls tool (docs/24 § 3): an open path whose
+ * sides run along X or Z, inside one room; the room stays one room. Corners repeated in a row
+ * are dropped; two sides in line make one.
+ */
+export function interpretPartition(input: FloorPlanInput, corners: readonly Point[]): Stroke {
+  const plan = floorPlanSchema.parse(input);
+  const points: Point[] = [];
+  for (const corner of corners) {
+    const last = points.at(-1);
+    if (last && Math.abs(last[0] - corner[0]) < EPS && Math.abs(last[1] - corner[1]) < EPS) continue;
+    const before = points.at(-2);
+    // In line with the side before (same direction): the middle corner goes.
+    if (before && last && ((Math.abs(before[0] - last[0]) < EPS && Math.abs(last[0] - corner[0]) < EPS && (last[1] - before[1]) * (corner[1] - last[1]) > 0) ||
+      (Math.abs(before[1] - last[1]) < EPS && Math.abs(last[1] - corner[1]) < EPS && (last[0] - before[0]) * (corner[0] - last[0]) > 0))) points.pop();
+    points.push([round(corner[0]), round(corner[1])]);
+  }
+  if (points.length < 2) return { kind: 'invalid', reason: 'Mur intérieur : cliquez au moins deux points.', points };
+  const id = nextId('mur', plan.partitions);
+  const partition = { id, points: points as [number, number][] };
+  const problem = partitionProblem(plan, partition);
+  if (problem) return { kind: 'invalid', reason: `Le mur intérieur ${problem}`, points };
+  const result = attempt(() => ({ ...plan, partitions: [...plan.partitions, partition] }));
+  return 'plan' in result ? { kind: 'interior', points, plan: result.plan, id } : { kind: 'invalid', reason: result.reason, points };
 }
 
 /**
@@ -168,7 +217,7 @@ export function interpretStroke(input: FloorPlanInput, a: Point, b: Point, optio
   if (length < options.click) {
     if (!start) return { kind: 'none' };
     const along = start.axis === 'x' ? a[0] : a[1];
-    return opening(plan, start, snap(along, half), options.width, options.opening);
+    return opening(plan, start, snap(along, half), options.width, options.opening, options.look);
   }
   // Along the wall it started on: the opening is as wide as the stroke.
   if (start) {
@@ -176,7 +225,7 @@ export function interpretStroke(input: FloorPlanInput, a: Point, b: Point, optio
     const acrossB = start.axis === 'x' ? b[1] : b[0];
     if (Math.abs(acrossB - start.line) <= reach && Math.abs(alongB - alongA) >= 0.4) {
       const width = Math.max(0.4, snap(Math.abs(alongB - alongA), half));
-      return opening(plan, start, snap((alongA + alongB) / 2, half), width, options.opening);
+      return opening(plan, start, snap((alongA + alongB) / 2, half), width, options.opening, options.look);
     }
   }
   // From one wall of a room to an opposite wall of the same room: a partition across it.

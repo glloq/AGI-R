@@ -33,12 +33,15 @@ function crossLevels(journey: Journey) {
   expect(world.room.id).toBe('levels');
   at(world, 0, -1.75);
   expect(journey.enter('to-core')).toBeUndefined();
-  for (const x of [1.95, 1.7]) {
+  // Presses of E (5 cm each, ADR 0086) west, the robot 45 cm behind the ballast, until it falls.
+  const ballast = world.room.entities.find(entity => entity.id === 'ballast')!;
+  for (let push = 0; push < 12 && world.position(ballast)[1] > 1; push++) {
+    const x = world.position(ballast)[0] + 0.45;
     world.player.splice(0, 3, x, LEVELS_MEZZANINE, -1.0);
     expect(world.canSpawn([x, LEVELS_MEZZANINE, -1.0])).toBe(true);
     press(world, 'ballast');
   }
-  expect(world.position(world.room.entities.find(entity => entity.id === 'ballast')!)[1]).toBeCloseTo(0.14, 6);
+  expect(world.position(ballast)[1]).toBeCloseTo(0.14, 6);
   expect(world.active('to-core')).toBe(true);
   at(world, 0, -1.75);
   leave(journey, 'to-core', 'core');
@@ -101,10 +104,12 @@ test('la campagne se termine sans débogage, salle par salle, et chaque retour e
   crossLevels(journey);
 
   world = journey.active;
-  at(world, 0, 1.45);
-  press(world, 'cargo');
-  at(world, 0, 1.2);
-  press(world, 'cargo');
+  // Presses of E (5 cm each, ADR 0086), the robot 45 cm behind the cargo, until it weighs on the plate.
+  const cargo = world.room.entities.find(entity => entity.id === 'cargo')!;
+  for (let push = 0; push < 12 && !world.active('weigh'); push++) {
+    at(world, 0, world.position(cargo)[2] + 0.45);
+    press(world, 'cargo');
+  }
   expect(gate(world)).toBe(true);
   at(world, 0, -1.6);
   expect(world.apply({ type: 'answer', entity: 'ai-console', text: 'AGIR' })).toBe('accepted');

@@ -30,13 +30,13 @@ function connected(world: World, entity = 'console-main') {
   return world.terminals!.of(entity)!;
 }
 
-describe('schéma v36', () => {
-  it('migre une salle v35 à l’identique et refuse les références cassées', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(38);
-    const old = { ...room(), schemaVersion: 35, terminals: undefined, terminalScenarios: undefined };
+describe('schéma v41', () => {
+  it('migre une salle v40 à l’identique et refuse les références cassées', () => {
+    expect(ROOM_SCHEMA_VERSION).toBe(43);
+    const old = { ...room(), schemaVersion: 40, terminals: undefined, terminalScenarios: undefined };
     delete (old as Record<string, unknown>).terminals;
     delete (old as Record<string, unknown>).terminalScenarios;
-    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 38 });
+    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 43 });
     const broken = structuredClone(room());
     broken.terminals![0]!.commands[0]!.responses.push({ id: 'x', priority: 0, repeat: 'always', text: [], as: 'terminal', effects: [{ do: 'unlock-hint', hint: 'absent' }] });
     broken.terminals![0]!.dialogues[0]!.nodes[2] = { id: 'who', type: 'message', text: ['…'], as: 'terminal', repeat: 'always', next: 'nowhere' };
@@ -47,10 +47,10 @@ describe('schéma v36', () => {
     expect(messages).toMatch(/« nowhere » n’existe pas/);
   });
 
-  it('v37 → v38 : un cadrage réglé à la main reste à la main ; sinon la caméra est calculée', () => {
+  it('v42 → v43 : un cadrage réglé à la main reste à la main ; sinon la caméra est calculée', () => {
     const base = room();
     const [first, second] = base.terminals!;
-    const old = { ...base, schemaVersion: 37, terminals: [
+    const old = { ...base, schemaVersion: 42, terminals: [
       { ...first!, approach: { distance: 0.6, range: 3, camera: { distance: 0.5, height: 0.1, fov: 55, text: 0.6 } }, theme: undefined },
       { ...second!, approach: { distance: 0.6, range: 3, camera: { distance: 0.35, height: 0.1, fov: 55, text: 0.6 } }, theme: undefined },
     ] };

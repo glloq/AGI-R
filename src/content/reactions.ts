@@ -2,6 +2,7 @@ import * as z from 'zod/mini';
 import { animationCues, robotCommandSchema, type RobotCommand } from './animation/schema';
 import { easings } from './animation/easing';
 import { propertyIds, type PropertyId } from './animation/properties';
+import { capabilityIds, capabilityOps } from './level-settings';
 
 /**
  * Reactions of a room (schema v33, docs/45, ADR 0078): what the author writes in the atelier
@@ -110,7 +111,7 @@ export type Condition = z.infer<typeof conditionSchema>;
 // ---- Triggers -----------------------------------------------------------------------------------
 
 /**
- * Events a programmable terminal publishes (v36, docs/47), as Automatiser and the bus name them.
+ * Events a programmable terminal publishes (v41, docs/47), as Automatiser and the bus name them.
  * Instants, never states: `accepted` says an answer was accepted, not that a door is open.
  */
 export const terminalEvents = [
@@ -126,7 +127,7 @@ export const terminalEventWords: Readonly<Record<TerminalEvent, string>> = {
   mode: 'change de mode', received: 'reçoit un signal',
 };
 
-/** What Automatiser may ask of a terminal (v36): messages, dialogues, modes, commands, hints… */
+/** What Automatiser may ask of a terminal (v41): messages, dialogues, modes, commands, hints… */
 export const terminalOps = [
   'say', 'append', 'dialogue', 'mode', 'enable-command', 'disable-command', 'unlock-hint', 'face', 'image',
   'power-on', 'power-off', 'lock', 'unlock', 'reset', 'close', 'set-var',
@@ -160,7 +161,7 @@ const triggerSchema = z.discriminatedUnion('on', [
   z.strictObject({ on: z.literal('message'), message: id }),
   z.strictObject({ on: z.literal('every'), seconds: num(0.1, REACTION_LIMITS.every) }),
   /**
-   * v36 (docs/47): something happened at a programmable terminal. `detail` narrows it: the
+   * v41 (docs/47): something happened at a programmable terminal. `detail` narrows it: the
    * command, choice, dialogue, hint, mode or variable concerned (any when absent).
    */
   z.strictObject({ on: z.literal('terminal'), terminal: id, event: z.enum(terminalEvents), detail: z.optional(text(1, 64)) }),
@@ -259,10 +260,15 @@ const simpleSteps = [
   /** One action of R-01, through its real capabilities. */
   step({ do: z.literal('robot'), action: robotCommandSchema }),
   /**
-   * v36 (docs/47): an order to a programmable terminal. `target` names its command, hint,
+   * v41 (docs/47): an order to a programmable terminal. `target` names its command, hint,
    * dialogue or variable; `text` is the message, the face, the mode, the image or the value.
    */
   step({ do: z.literal('terminal'), terminal: id, op: z.enum(terminalOps), target: z.optional(id), text: z.optional(text(1, 400)) }),
+  /**
+   * A capability of R-01 changes (v40, ADR 0087): made known or hidden in the HUD, broken or
+   * repaired, switched off or back on, installed as its floppy would. Never past the level's `off`.
+   */
+  step({ do: z.literal('capability'), capability: z.enum(capabilityIds), op: z.enum(capabilityOps) }),
 ] as const;
 
 /** Lists inside lists, three levels at most (the schema is written out level by level). */
@@ -369,7 +375,7 @@ export interface ReactionRoom {
   readonly memories?: readonly Memory[] | undefined;
   readonly animations?: { readonly clips: readonly { readonly id: string; readonly label: string; readonly loop?: unknown }[]; readonly cameras?: readonly { readonly id: string; readonly label: string }[] } | undefined;
   readonly motions?: readonly Motion[] | undefined;
-  /** Programmable terminals (v36): what a terminal trigger or order may name. */
+  /** Programmable terminals (v41): what a terminal trigger or order may name. */
   readonly terminals?: readonly ReactionTerminal[] | undefined;
 }
 /** A terminal as Automatiser sees it: its id and the ids of what it holds. */

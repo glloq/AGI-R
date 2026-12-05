@@ -35,6 +35,7 @@ import type { DebugLayers } from '../rendering/debug-layers';
 import { metricsLine, statusLine } from './session-hud';
 import { capturePhoto } from './session-photo';
 import { LENS, mountRobotViewHud } from './robot-view-hud';
+import { mountCapabilityHud } from './capability-hud';
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForAction, cueForSignal } from '../audio/cues';
@@ -184,7 +185,9 @@ export function startSession(
   chargeGauge.setAttribute('aria-hidden', 'true');
   chargeGauge.append(document.createElement('i'));
   host.append(chargeGauge);
-  let viewZoom = 52;
+  /** Lens of the robot view when it opens (vertical field of view, degrees). */
+  const DEFAULT_VIEW_ZOOM = 52;
+  let viewZoom = DEFAULT_VIEW_ZOOM;
   // First-person photo frame: the part of the view the photo keeps.
   const frameOutline = host.querySelector<HTMLElement>('.photo-frame') ?? Object.assign(document.createElement('span'), { className: 'photo-frame' });
   frameOutline.setAttribute('aria-hidden', 'true');
@@ -340,7 +343,7 @@ export function startSession(
   const gpuTimer = options.onFrame ? new GpuTimer(view.renderer.getContext() as WebGL2RenderingContext) : undefined;
   if (gpuTimer) canvas.dataset.gpuTimer = gpuTimer.available ? 'available' : 'unavailable';
   let drawnFrames = 0;
-  const notes = mountNotebookDialog(host, canvas, notebook, id => options.roomTitle?.(id) ?? (id === world.room.id ? world.room.title : id));
+  const notes = mountNotebookDialog(host, canvas, notebook, id => options.roomTitle?.(id) ?? (id === world.room.id ? world.room.title : id), () => presentActivity());
   canvas.tabIndex = 0;
   let gripNotice = '';
   function toggleBinoculars() {
@@ -510,6 +513,32 @@ export function startSession(
     exposedInputs.set(key, inputs);
     expose(key, text());
   }
+
+  /**
+   * Capability HUD (ADR 0087): the World's capability manager announces every change of state
+   * (level start, floppy, reaction, lamp, projector, gripper); the session adds what only it knows
+   * is in use (robot view, zoom, jump charge, notebook, projection from the floppy). The bar is
+   * written on those events only, never by the frame loop.
+   */
+  const capabilityHud = mountCapabilityHud(host);
+  const capabilities = world.capabilities;
+  const stopCapabilities = capabilities.events.subscribe(change => {
+    capabilityHud.set(change);
+    // The projection from the photo floppy follows the projector.
+    if (change.id === 'projector') presentActivity(false);
+    expose('capabilities', capabilityHud.describe());
+  });
+  /** In use on the session's side; `flush` delivers the changes at once (an input, not a tick). */
+  function presentActivity(flush = true) {
+    capabilities.setActive('camera', firstPerson);
+    capabilities.setActive('zoom', binoculars || (firstPerson && viewZoom < DEFAULT_VIEW_ZOOM));
+    capabilities.setActive('jump', charging !== undefined);
+    capabilities.setActive('notebook', notes.open);
+    capabilities.setActive('photoMemory', projector.on && photo.selected === 'memory');
+    if (flush) capabilities.flush();
+  }
+  capabilityHud.update(capabilities.views());
+  expose('capabilities', capabilityHud.describe());
   const fixed = (digits: number, values: readonly number[]) => values.map(value => value.toFixed(digits)).join(',');
   /** Orbit input, bounded by what fits inside the closed room along the new direction. */
   function turnOrbit(change: Parameters<typeof adjustOrbit>[1]) {
@@ -1118,6 +1147,10 @@ export function startSession(
       notes.toggle();
     }
   }, { signal });
+  // What the session holds in use follows the inputs that change it, after their handlers.
+  for (const type of ['keydown', 'keyup', 'wheel', 'pointerup', 'click', 'blur'] as const) {
+    window.addEventListener(type, () => presentActivity(), { signal, passive: true });
+  }
   canvas.addEventListener('pointerdown', event => {
     canvas.focus();
     // Editor: right or middle button (or Shift+left on empty space) slides the view.
@@ -1303,6 +1336,7 @@ export function startSession(
       clock.resetSimulation();
       pressed.clear();
       charging = undefined;
+      presentActivity();
     },
     step() {
       if (paused && readyToSimulate()) clock.step(tickSimulation);
@@ -1340,6 +1374,8 @@ export function startSession(
       clearTimeout(pivotTimer);
       photo.dropPending();
       robotHud.dispose();
+      stopCapabilities();
+      capabilityHud.dispose();
       announcementHud.dispose();
       chargeGauge.remove();
       interactButton.remove();
