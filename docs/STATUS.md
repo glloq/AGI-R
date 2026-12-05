@@ -1,5 +1,53 @@
 # État du prototype AGI-R
 
+## Poussée au contact, pas de E de 2 à 10 cm, économies de la simulation (2026-12-05)
+
+Base : `39090a8`, branche `claude/friendly-thompson-bknlw0`. [ADR 0083](adr/0083-poussee-au-contact.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v36 (additif, migration identité). Coûts mesurés sur cette machine (Node 22, Chromium SwiftShader : non qualifiant). Pas qualifié sur matériel.**
+
+- **Demande du concepteur.** Ajouter la poussée d'objets par le robot (plus tard, des interactions plus complexes), avec son impact sur les ressources et des astuces pour le réduire. Les 8 pistes proposées sont acceptées, avec une précision : **« déplacer plus finement est nécessaire (environ 2 à 5, voire 10 cm max) »**. La pince n'est pas concernée.
+- **Poussée au contact** (`World.pushAhead`) :
+  - quand le seul obstacle d'un déplacement refusé est un bloc poussable, il glisse devant R-01, qui est ralenti à 0,45 m/s (1,5 cm par pas) ;
+  - le bloc avance selon la normale de la face poussée, jusqu'au contact d'un obstacle, jamais au travers. Ce qui est posé dessus part avec lui ;
+  - pas de poussée en chaîne ; un bloc de moins de 7 cm se franchit.
+  - L'inspecteur (« Le robot le pousse en roulant contre lui ») et la démo « Réveil » (« ou foncez dedans ») le promettaient déjà ; c'est maintenant vrai.
+- **Pas de E** (v36, `mechanism.step`) : 5 cm par défaut, 2 à 10 cm au réglage « Pas de E » de l'inspecteur ; un pas entier ou rien. **Toutes les salles passent de 25 cm à 5 cm par appui.** Les guides qui comptaient les appuis (bloc et plaque, galerie des portes 2) sont réécrits.
+- **Économies** (points 2 à 6) :
+  - un déplacement refusé ne regarde d'abord que les blocs poussables ;
+  - la poussée ne copie ni ne filtre la liste des solides ;
+  - **un solide fixe est lu là où la salle le pose, sans copie** (`World.where`) pour les collisions, le terrain et les lignes de vue ;
+  - en jeu, un bloc poussé ne redessine les cartes d'ombre qu'au plus 5 fois par seconde, et exactement à l'arrêt (`PushedShadows`) ;
+  - pas de grille spatiale : 111 corps au plus dans le catalogue (`bureaux`), mesure ci-dessous ;
+  - le plafond de corps mobiles par profil existait déjà (`BODY_BUDGET`, avertissement du compilateur de niveau).
+- **Scène reproductible** : `?scene=poussee` (`src/content/push-lab.ts`).
+  - Grande plaque à atteindre en roulant ; plaque étroite (14 cm) pour la caisse au pas de 2 cm ; caisse qui emporte sa boîte jusqu'à une butée.
+  - Objectifs : `plaque`, `plaque-fine`.
+- **Tests (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : sans erreur ;
+  - `npm test` : **165 fichiers, 2 578 tests passés, 2 ignorés**. Nouveaux : `tests/contact-push.test.ts` (13), `tests/pushed-shadows.test.ts` (2), `tests/push-lab.test.ts` (1) ;
+  - réécrits pour le pas de 5 cm (appuis jusqu'au résultat au lieu d'un nombre d'appuis de 25 cm) : `push-blocks`, `weight`, `heights`, `levels-room`, `campaign`, `demos`, `door-gallery-2` ;
+  - `npm run build` : réussi ;
+  - suite navigateur complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3`) : en cours au moment de ce commit ; résultat dans le commit suivant ;
+  - `tests/e2e/contact-push.spec.ts` : R-01 roule la caisse jusqu'à la plaque. **10 redessins d'ombre en 2 s de poussée ; 39 avec le lissage désactivé** (essai à la main : le test échoue alors).
+- **Mesures (cette machine, non qualifiant)** :
+  - **poussée** (`npm run bench:push` → `docs/engine/data/push-bench.json`, minimum de 7 passes, 4 séries) :
+    - salle de 120 obstacles : en roulant, 16 à 37 µs par pas ; en poussant, 72 à 110 µs. Le surcoût est de **52 à 72 µs, soit 0,16 à 0,22 % d'un pas de 33 ms** ;
+    - scène `optique` : surcoût de 36 à 42 µs, venu du recalcul des signaux et de la lumière quand un solide bouge ;
+    - déchets pendant une poussée : 103 ko par pas (salle chargée), 75 à 84 ko (`optique`) ;
+  - **simulation** (`npm run bench:sim`, 99 scènes × 4 modes, 3 passes, `39090a8` dans un arbre de travail à part ; une série) :
+    - au repos, **les 99 états finaux sont identiques** ;
+    - en conduite, 21 couples changent : les 7 scènes où le trajet du banc pousse un bloc (`objets`, `hauteurs`, `galerie-kit`, `galerie-portes-2`, `weight`, `kit`, `campagne-6-core`) ;
+    - totaux : repos **374,9 → 249,5 µs**, conduite **729,4 → 504,8 µs** ; déchets en conduite 951 → 848 ko par pas, toutes scènes cumulées ;
+    - la lecture directe des solides fixes, mesurée seule : **396 couples identiques** avant et après, conduite 707 → 497 µs ;
+  - **taille** : +6,5 ko au total (+2,6 ko gzip). `push-blocks` devient un module partagé de 6,4 ko et `session` perd 1,5 ko. Au départ : `lab-catalog` +0,6 ko, `sandbox-objectives` +0,4 ko.
+- **Limites** :
+  - pas de poussée en chaîne, pas de traction, pas de rotation sur un contact décentré ;
+  - `weight` ne ralentit pas la poussée ;
+  - le recalcul des signaux et de l'optique à chaque pas de poussée garde ses déchets (le même que pour une porte qui bouge) ;
+  - l'ombre portée d'un bloc qui glisse a jusqu'à 0,2 s de retard (exacte à l'arrêt).
+- **Prochaines tâches** : essai par le concepteur dans `?scene=poussee` (vitesse de poussée, pas par défaut) ; masse qui ralentit ; tirer ; puis la pince.
+
 ## Suite des mouvements : cadrage qui évite les murs, losanges glissables, « Montrer l'arrivée » (2026-12-05)
 
 Base : `be27641` (fusion dans `main`), branche `claude/vibrant-goldberg-rk5rv8`. Deux points de la liste « Non fait » de l'entrée MV ci-dessous.

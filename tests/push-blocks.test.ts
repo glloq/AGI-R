@@ -24,8 +24,8 @@ function setup(threshold: number) {
 it('un bloc poussé du rebord sur un bloc posé sur la plaque s’empile et ajoute son poids', () => {
   const { push, active, locate, entities } = setup(3);
   expect(active()).toBe(false);
-  // Two pushes north: off the ledge (z 0.75 is past its edge at z 0.75 + half-width) onto the lower block.
-  for (let i = 0; i < 2; i++) {
+  // Ten presses of E (5 cm each, ADR 0083) north: off the ledge onto the lower block.
+  for (let i = 0; i < 10; i++) {
     const [, , z] = locate(entities[3]!);
     expect(push('high', [0, 1, z - 0.4]), `poussée ${i + 1}`).toBe(true);
   }
@@ -65,8 +65,8 @@ it('un bloc poussé sur un ascenseur au ras du sol monte avec lui, puis se pouss
   });
   const world = new World(room);
   const crate = world.room.entities.find(entity => entity.id === 'crate')!;
-  // Two pushes north: over the 6 cm lip onto the platform.
-  for (let i = 0; i < 2; i++) {
+  // Ten presses of E (5 cm each) north: over the 6 cm lip onto the platform.
+  for (let i = 0; i < 10; i++) {
     world.player.splice(0, 3, 0, 0, world.position(crate)[2] + 0.45);
     expect(world.interact('crate'), `poussée ${i + 1}`).toBe(true);
   }
@@ -76,8 +76,8 @@ it('un bloc poussé sur un ascenseur au ras du sol monte avec lui, puis se pouss
   for (let tick = 0; tick < 30 * 3; tick++) world.step(0, 0, 1 / 30);
   // Carried to the landing level (platform top 1.0).
   expect(world.position(crate)[1]).toBeCloseTo(1 + 0.14, 6);
-  // From the platform, pushed north onto the landing (three steps of 25 cm).
-  for (let i = 0; i < 3; i++) {
+  // From the platform, pushed north onto the landing (fifteen steps of 5 cm).
+  for (let i = 0; i < 15; i++) {
     world.player.splice(0, 3, 0, 1, world.position(crate)[2] + 0.45);
     expect(world.interact('crate'), `poussée au palier ${i + 1}`).toBe(true);
   }

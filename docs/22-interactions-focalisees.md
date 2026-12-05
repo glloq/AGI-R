@@ -46,7 +46,7 @@ Relevé dans le code :
 | Console `ai-console` | E fait, selon l’état : allumer, insérer la **première** disquette portée, éjecter ou éteindre. Le joueur ne choisit ni l’action ni la disquette. | `useConsole` |
 | Terminal à réponse | Seul cas qui ouvre déjà un `<dialog>` modal : question, champ de réponse, indice repliable. La conduite est stoppée, la simulation continue. | `src/apps/terminal.ts` |
 | Socle, module | E pose ou reprend l’objet attendu. | `socket`, `item` |
-| Bloc poussable | E pousse dans la direction du robot. | `push-block` |
+| Bloc poussable | Rouler contre lui le pousse ; E le pousse d’un pas (5 cm par défaut) dans la direction du robot (ADR 0083). | `push-block` |
 | Sortie | E change de salle si elle n’est pas verrouillée ; sinon, « verrouillé » s’affiche dans le HUD. | `session.ts` |
 | Objet en pince | G saisit ou pose, R/T tournent de 15°. Aucun panneau. | `gripper.ts` |
 | Projecteur photo | P, Page↑/Page↓ (angle). | `session.ts` |

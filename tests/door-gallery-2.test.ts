@@ -144,11 +144,11 @@ it('rangée sud : trappe basculante, fusible, clé sous trappe, ordre des bouton
   [3, 1, 2].forEach(push);
   expect(world.active('door-pattern-1-door')).toBe(true);
   expect(through(world, 1, 2)).toBe(true);
-  // Crate: pushed four times (E, 25 cm each) onto the weighing plate, it opens the door.
+  // Crate: pushed by presses of E (5 cm each, ADR 0083) onto the weighing plate, it opens the door.
   expect(through(world, 3, 2)).toBe(false);
   const crate = entity('door-crate-1-crate');
   expect(world.active('door-crate-1-plate')).toBe(false);
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < 30 && !world.active('door-crate-1-plate'); k++) {
     const [cx, , cz] = world.position(crate);
     expect(take(world, crate.id, cx, cz - 0.5)).toBe(true);
   }

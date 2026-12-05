@@ -73,7 +73,7 @@ it('un bloc poussé par le coin sans garde-corps tombe sur la plaque de récepti
   const world = new World(heightsRoom());
   expect(world.active('drop-lamp')).toBe(false);
   at(world, -5.75, LEVELS.mezzanine, -0.2);
-  for (let push = 0; push < 6 && world.position(world.room.entities.find(entity => entity.id === 'drop-block')!)[1] > 1; push++) {
+  for (let push = 0; push < 30 && world.position(world.room.entities.find(entity => entity.id === 'drop-block')!)[1] > 1; push++) {
     const block = world.room.entities.find(entity => entity.id === 'drop-block')!;
     const [, , z] = world.position(block);
     world.player.splice(0, 3, -5.75, LEVELS.mezzanine, z - 0.45);
@@ -94,8 +94,8 @@ it('la caisse poussée sur l’ascenseur cyclique monte au sommet et se pousse s
     world.player.splice(0, 3, x, y, z + 0.45);
     expect(world.interact('cargo-block'), label).toBe(true);
   };
-  // While the lift waits at the bottom: three pushes north onto the platform centre.
-  for (let i = 0; i < 3; i++) push(0, `au sol ${i + 1}`);
+  // While the lift waits at the bottom: fifteen presses of E (5 cm each) north onto the platform centre.
+  for (let i = 0; i < 15; i++) push(0, `au sol ${i + 1}`);
   expect(world.position(crate)[2]).toBeCloseTo(-0.65, 6);
   expect(world.position(crate)[1]).toBeCloseTo(0.06 + 0.14, 6);
   // Ride alone to the top (dwell 3 s, then 2.34 m at 0.5 m/s), the robot far away.
@@ -103,7 +103,7 @@ it('la caisse poussée sur l’ascenseur cyclique monte au sommet et se pousse s
   for (let tick = 0; tick < 30 * 8 && world.position(crate)[1] < LEVELS.summit + 0.14 - 1e-6; tick++) world.step(0, 0, 1 / 30);
   expect(world.position(crate)[1]).toBeCloseTo(LEVELS.summit + 0.14, 6);
   // From the platform, pushed north across the deck onto the plate.
-  for (let i = 0; i < 7 && !world.active('cargo-lamp'); i++) push(LEVELS.summit, `au sommet ${i + 1}`);
+  for (let i = 0; i < 35 && !world.active('cargo-lamp'); i++) push(LEVELS.summit, `au sommet ${i + 1}`);
   expect(world.position(crate)[1]).toBeCloseTo(LEVELS.summit + 0.14, 6);
   expect(world.active('cargo-lamp')).toBe(true);
 });

@@ -179,7 +179,11 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('plate') }),
   /** Invisible trigger volume (shown in the editor only): active while the robot is inside. */
   z.strictObject({ type: z.literal('zone') }),
-  z.strictObject({ type: z.literal('push-block'), weight: pos(100) }),
+  /**
+   * Block pushed by the robot: by driving into it (it slides ahead), or by one step per press of E
+   * (`step`, v36, ADR 0083: 2 to 10 cm; absent: 5 cm). `weight` is its logical mass on plates.
+   */
+  z.strictObject({ type: z.literal('push-block'), weight: pos(100), step: z.optional(num(0.02, 0.1)) }),
   z.strictObject({ type: z.literal('weight-plate'), threshold: pos(1000) }),
   z.strictObject({
     type: z.literal('facing-sensor'), range: pos(20),
@@ -557,7 +561,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 35;
+export const ROOM_SCHEMA_VERSION = 36;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -810,8 +814,18 @@ function toV35(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 35 };
 }
 
+/**
+ * v35 → v36 (ADR 0083): a pushed block may say how far one press of E moves it (`step`, 2 to
+ * 10 cm). The field is optional: an older room is unchanged but for its version. Its blocks move
+ * 5 cm per press instead of 25 cm, and the robot now also pushes them by driving into them: a
+ * decision of the designer (finer placement), not a change of the data.
+ */
+function toV36(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 36 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -859,6 +873,7 @@ function upgrade(document: Record<string, unknown>) {
  * v31 → v32 adds gates of up to four inputs, « at least N » and the comparison of two numbers (docs/43, AT-12).
  * v32 → v33 adds memories and reactions (docs/45).
  * v34 → v35 adds the timing of actions, mouvements, shots, actions of R-01 and saved mouvements (docs/46).
+ * v35 → v36 adds the step of a pushed block for one press of E (ADR 0083).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {

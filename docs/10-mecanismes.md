@@ -34,7 +34,7 @@
 | `security-camera` | `in` booléen (alimentée, facultatif) | Actif si R-01 (centre ou œil) est dans son cône (`range`, `halfAngle`), sans obstacle ; la tête balaie ±`sweep` autour de `yaw` en `period` s, inclinée de `pitch`, et suit R-01 avec `track` (v29, docs/engine/29). Échantillonné au tick |
 | `printer` | `in` booléen | Au front montant, imprime en `seconds` le marquage `sheet`, caché jusque-là, une seule fois ; actif une fois la feuille sortie (v29, docs/engine/29) |
 | `speaker` | `in` booléen (facultatif) ; E | Au front montant ou à l’appui, annonce `message` (sous-titre, carnet) et joue `tones` (chiffres 0–9, écrits aussi) pendant `seconds` au moins ; actif pendant l’annonce (v30, docs/engine/30) |
-| `push-block` | | Bloc solide poussé avec E par pas de 25 cm. Le trajet est vérifié contre les obstacles. `weight` définit sa masse logique |
+| `push-block` | | Bloc solide poussé par R-01 qui roule contre lui (ralenti à 0,45 m/s, jusqu’au contact d’un obstacle) ou avec E d’un pas `step` (2 à 10 cm, 5 cm par défaut, v36). Le trajet est vérifié contre les obstacles ; ce qui est posé dessus part avec lui. `weight` définit sa masse logique ([ADR 0083](adr/0083-poussee-au-contact.md)) |
 | `weight-plate` | | Additionne la masse des blocs dont le centre repose sur la plaque. Sortie vraie à partir de `threshold`. Déclarer `solid: false` |
 | `plate` | | Actif tant que le centre du robot se trouve au-dessus de son rectangle. Déclarer `solid: false` |
 | `socket` | | Actif si l’objet `item` désigné est posé |

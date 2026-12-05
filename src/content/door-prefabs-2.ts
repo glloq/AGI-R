@@ -230,7 +230,7 @@ export const doorPrefabs2: Readonly<Record<string, Prefab>> = {
       officeLeaf('-x'),
       part({ id: 'plate', label: 'Plaque de pesée', position: [0.6, 0.015, 0.5], size: [0.6, 0.03, 0.6], color: '#c9a23f', solid: false, model: 'floor-plate',
         mechanism: { type: 'weight-plate', threshold: 4 } }),
-      // Four pushes (E, 25 cm each) from the crate to the plate.
+      // One metre from the crate to the plate: driven into, or twenty presses of E (5 cm each, ADR 0083).
       part({ id: 'crate', label: 'Caisse', position: [0.6, 0.25, 1.5], size: [0.5, 0.5, 0.5], color: '#8a6440', solid: true, model: 'cargo-crate',
         mechanism: { type: 'push-block', weight: 5 } }),
       ...crateBack.entities,

@@ -2,8 +2,15 @@ import type { Entity } from '../content/room';
 
 type Position = Entity['position'];
 type Locate = (entity: Entity) => Position;
-const STEP = 0.25;
+/** Default step of one press of E (v36, ADR 0083): fine placement, 5 cm. */
+export const PUSH_STEP = 0.05;
+/** Range of the step an author may give a block (`mechanism.step`), in metres. */
+export const PUSH_STEP_RANGE = [0.02, 0.1] as const;
+/** Top speed of the robot while it pushes a block by driving into it (m/s, ADR 0083). */
+export const PUSH_SPEED = 0.45;
 const EPSILON = 1e-8;
+/** Gap left between a block pushed up to contact and the solid that stops it (m). */
+const CONTACT = 1e-6;
 /** A pushed block slides over a lip this high (a lift platform at floor level, a threshold). */
 export const BLOCK_STEP = 0.07;
 /** Gap under which a block rests on what is below it. */
@@ -20,6 +27,11 @@ export class PushBlocks {
   private readonly plates: Entity[];
   private readonly solids: Entity[];
   private readonly positions = new Map<string, Position>();
+  /** What the last slide moved, and from where (undefined: the block's authored place). */
+  private readonly saved = new Map<string, Position | undefined>();
+  /** Scratch boxes of the swept tests, reused at every slide. */
+  private readonly center: [number, number, number] = [0, 0, 0];
+  private readonly swept: [number, number, number] = [0, 0, 0];
 
   constructor(entities: Entity[]) {
     this.blocks = entities.filter(entity => entity.mechanism?.type === 'push-block');
@@ -153,29 +165,122 @@ export class PushBlocks {
     }
   }
 
+  /** Step of one press of E for this block. */
+  static step(block: Entity) {
+    return block.mechanism?.type === 'push-block' ? block.mechanism.step ?? PUSH_STEP : PUSH_STEP;
+  }
+
+  /**
+   * Slides `block` by `delta` along `axis` (0: x, 2: z), with the blocks stacked on it, when the
+   * swept path is clear of every other solid; then rests it on what is under it (a lip of
+   * BLOCK_STEP is climbed, a ledge is fallen from), its cargo following by the same height.
+   * `upToContact` (a push by driving): when a solid is in the way, as far as it, not nothing.
+   * Returns the distance moved (signed, 0: nothing moved); `revert` puts back the last slide. This runs at each tick of a push by
+   * contact: the solids are scanned in place (no filtered copy), the scratch boxes are reused.
+   */
+  slide(block: Entity, axis: 0 | 2, delta: number, locate: Locate, upToContact = false): number {
+    this.saved.clear();
+    const cargo = this.cargo(block, locate);
+    const from = locate(block);
+    // Up to contact (a push by driving): as far as the nearest solid in the way, short of touching it.
+    if (upToContact) delta = Math.sign(delta) * Math.min(Math.abs(delta), this.room(block, block, cargo, axis, delta, locate, BLOCK_STEP),
+      ...cargo.map(item => this.room(item, block, cargo, axis, delta, locate, 0)));
+    if (!(Math.abs(delta) > EPSILON)) return 0;
+    // The swept box leaves out the lowest BLOCK_STEP: the block slides over a low lip.
+    const center = this.center;
+    const swept = this.swept;
+    center[0] = from[0]; center[1] = from[1] + BLOCK_STEP / 2; center[2] = from[2];
+    center[axis] += delta / 2;
+    swept[0] = block.size[0]; swept[1] = block.size[1] - BLOCK_STEP; swept[2] = block.size[2];
+    swept[axis] += Math.abs(delta);
+    if (this.blocked(center, swept, block, cargo, locate)) return 0;
+    for (const item of cargo) {
+      const at = locate(item);
+      center[0] = at[0]; center[1] = at[1]; center[2] = at[2];
+      center[axis] += delta / 2;
+      swept[0] = item.size[0]; swept[1] = item.size[1]; swept[2] = item.size[2];
+      swept[axis] += Math.abs(delta);
+      if (this.blocked(center, swept, block, cargo, locate)) return 0;
+    }
+    const to: Position = [from[0], from[1], from[2]];
+    to[axis] += delta;
+    // Onto a lip, or off a ledge: the block rests on the highest solid under it (or the floor).
+    to[1] = this.supportUnder(block, to, locate, BLOCK_STEP) + block.size[1] / 2;
+    const rise = to[1] - from[1];
+    this.saved.set(block.id, this.positions.get(block.id));
+    for (const item of cargo) this.saved.set(item.id, this.positions.get(item.id));
+    const moved: Position[] = cargo.map(item => {
+      const at = locate(item);
+      const next: Position = [at[0], at[1] + rise, at[2]];
+      next[axis] += delta;
+      return next;
+    });
+    this.positions.set(block.id, to);
+    cargo.forEach((item, index) => this.positions.set(item.id, moved[index]!));
+    if (this.blocked(to, block.size, block, cargo, locate) ||
+        cargo.some((item, index) => this.blocked(moved[index]!, item.size, block, cargo, locate))) {
+      this.revert();
+      return 0;
+    }
+    return delta;
+  }
+
+  /**
+   * How far `item` (the block, or a box it carries) may travel by up to `delta` along `axis`
+   * before a solid stops it, less a micron: the gap to the nearest solid its swept box meets
+   * (`lip`: the lowest part left out, as for the block). 0 when one is already against it.
+   */
+  private room(item: Entity, block: Entity, cargo: readonly Entity[], axis: 0 | 2, delta: number, locate: Locate, lip: number) {
+    const at = locate(item);
+    const sign = Math.sign(delta);
+    const center = this.center;
+    const swept = this.swept;
+    center[0] = at[0]; center[1] = at[1] + lip / 2; center[2] = at[2];
+    center[axis] += delta / 2;
+    swept[0] = item.size[0]; swept[1] = item.size[1] - lip; swept[2] = item.size[2];
+    swept[axis] += Math.abs(delta);
+    let room = Math.abs(delta);
+    for (const entity of this.solids) {
+      if (entity === block || (cargo.length > 0 && cargo.includes(entity))) continue;
+      const position = locate(entity);
+      if (!overlaps(center, swept, position, entity.size)) continue;
+      const gap = sign * (position[axis] - at[axis]) - (entity.size[axis] + item.size[axis]) / 2;
+      room = Math.min(room, Math.max(0, gap - CONTACT));
+    }
+    return room;
+  }
+
+  /** Puts back what the last `slide` moved (a refused publication, a robot that cannot follow). */
+  revert() {
+    for (const [id, position] of this.saved) {
+      if (position) this.positions.set(id, position);
+      else this.positions.delete(id);
+    }
+    this.saved.clear();
+  }
+
+  /** Whether the box overlaps a solid other than the block and its cargo. */
+  private blocked(at: Position, size: Position, block: Entity, cargo: readonly Entity[], locate: Locate) {
+    for (const entity of this.solids) {
+      if (entity === block || (cargo.length > 0 && cargo.includes(entity))) continue;
+      if (overlaps(at, size, locate(entity), entity.size)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * One press of E: the block moves one whole step or not at all (`mechanism.step`, 5 cm by default) along the axis
+   * that points most from the robot to it. `publish` commits the plates; refused, it is put back.
+   */
   push(block: Entity, player: Position, locate: Locate, publish: () => boolean) {
     const from = locate(block);
     const dx = from[0] - player[0];
     const dz = from[2] - player[2];
     if (Math.hypot(dx, dz) < EPSILON) return false;
     const axis = Math.abs(dx) > Math.abs(dz) ? 0 : 2;
-    const to: Position = [...from];
-    to[axis] += Math.sign(axis === 0 ? dx : dz) * STEP;
-    // The swept box leaves out the lowest BLOCK_STEP: the block slides over a low lip.
-    const center: Position = [...from];
-    center[axis] = (from[axis] + to[axis]) / 2;
-    center[1] += BLOCK_STEP / 2;
-    const swept: Position = [...block.size];
-    swept[axis] += STEP;
-    swept[1] -= BLOCK_STEP;
-    const others = this.solids.filter(entity => entity.id !== block.id);
-    if (others.some(entity => overlaps(center, swept, locate(entity), entity.size))) return false;
-    // Onto a lip, or off a ledge: the block rests on the highest solid under it (or the floor).
-    to[1] = this.supportUnder(block, to, locate, BLOCK_STEP) + block.size[1] / 2;
-    if (others.some(entity => overlaps(to, block.size, locate(entity), entity.size))) return false;
-    this.positions.set(block.id, to);
+    if (!this.slide(block, axis, Math.sign(axis === 0 ? dx : dz) * PushBlocks.step(block), locate)) return false;
     if (publish()) return true;
-    this.positions.set(block.id, from);
+    this.revert();
     return false;
   }
 }
