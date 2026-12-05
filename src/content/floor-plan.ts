@@ -98,6 +98,17 @@ export function doorPlacement(plan: FloorPlan, door: PlanDoor) {
   return undefined;
 }
 
+/**
+ * A door on an outside wall (no room behind it): allowed for a door leaf, which then stays shut
+ * and leads nowhere (decor, a level to extend later). Adding a room behind makes it a real door.
+ */
+export function leadsNowhere(plan: FloorPlan, door: PlanDoor, segments: readonly Segment[] = planSegments(plan)) {
+  return segments.some(item => item.door === door && (!item.before || !item.after));
+}
+
+/** A door leaf (rises or slides), the only opening allowed on an outside wall. */
+export const isLeaf = (door: Pick<PlanDoor, 'kind'>) => door.kind === 'door' || door.kind === 'sliding';
+
 /** Splits every edge line into runs of wall and door openings, each with the rooms on its sides. */
 export function planSegments(plan: FloorPlan): Segment[] {
   const lines = new Map<string, { axis: 'x' | 'z'; line: number; points: number[] }>();
@@ -173,8 +184,11 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
     if (door.kind !== 'arch' && door.height > plan.height - 0.05) problems.push(`${name} est plus haute que les murs (${plan.height} m).`);
     const pieces = segments.filter(item => item.door === door);
     const covered = pieces.reduce((sum, item) => sum + item.to - item.from, 0);
-    if (pieces.some(item => !item.before || !item.after) || covered < door.width - 0.01) {
-      problems.push(`${name} donne sur l’extérieur : une porte relie deux pièces.`);
+    const outside = pieces.filter(item => !item.before || !item.after);
+    if (covered < door.width - 0.01 || (outside.length && outside.length < pieces.length)) {
+      problems.push(`${name} est à cheval entre un mur intérieur et l’extérieur : posez-la sur un seul mur.`);
+    } else if (outside.length && !isLeaf(door)) {
+      problems.push(`${name} donne sur l’extérieur : seule une porte (qui reste fermée) s’y pose, un passage laisserait sortir le robot.`);
     }
     // A door keeps a wall thickness of clear wall to the nearest crossing wall (no door in a corner).
     const crossing = segments.filter(item => item.axis !== at.axis && item.kind === 'wall' &&
@@ -205,13 +219,13 @@ const floorId = (roomId: string, index: number) => (index ? `plan-floor-${roomId
 /** Whether an opening has a lintel above it (an arch goes up to the ceiling). */
 const hasLintel = (plan: FloorPlan, door: PlanDoor) => door.kind !== 'arch' && door.height < plan.height - 0.01;
 /** Whether an opening has a leaf that opens on a signal. */
-const hasLeaf = (door: PlanDoor) => door.kind === 'door' || door.kind === 'sliding';
+const hasLeaf = isLeaf;
 
 function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const openings = segments.filter(item => item.kind === 'door');
   const lintels = openings.filter(item => hasLintel(plan, item.door!)).length;
   const leaves = new Set(openings.filter(item => hasLeaf(item.door!)).map(item => item.door!.id)).size;
-  const zones = plan.doors.filter(door => hasLeaf(door) && door.auto).length;
+  const zones = plan.doors.filter(door => hasLeaf(door) && door.auto && !leadsNowhere(plan, door, segments)).length;
   return plan.rooms.reduce((sum, room) => sum + roomRects(room).length * 2, 0) + segments.filter(item => item.kind === 'wall').length + lintels + leaves +
     plan.pillars.length + roomLights(plan).length + zones;
 }
@@ -311,9 +325,9 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
       const size: Vec3 = segment.axis === 'x' ? [length, height - door.height, wall] : [wall, height - door.height, length];
       const surface = wallSurface(plan, position, size);
       entities.push({
-        id: `plan-lintel-${door.id}`, label: `Linteau · ${segment.before!.label} / ${segment.after!.label}`, structure: 'lintel', solid: true,
-        position, size, color: colourOf(segment.before!.walls, '#b9b4aa'),
-        surface: { ...surface, faces: { ...surface.faces, bottom: finishOf(segment.before!.walls) } },
+        id: `plan-lintel-${door.id}`, label: `Linteau · ${[segment.before, segment.after].filter(Boolean).map(room => room!.label).join(' / ')}`, structure: 'lintel', solid: true,
+        position, size, color: colourOf((segment.before ?? segment.after)!.walls, '#b9b4aa'),
+        surface: { ...surface, faces: { ...surface.faces, bottom: finishOf((segment.before ?? segment.after)!.walls) } },
       } as Entity);
     }
   }
@@ -331,6 +345,15 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
     const size: Vec3 = first.axis === 'x' ? [to - from, door.height, thickness] : [thickness, door.height, to - from];
     const slide = (to - from) * 0.95;
     const travel: Vec3 = door.kind === 'door' ? [0, door.height * 0.95, 0] : first.axis === 'x' ? [slide, 0, 0] : [0, 0, slide];
+    if (leadsNowhere(plan, door, segments)) {
+      // Leads nowhere: a shut leaf, no mechanism (nothing opens it, nothing wires to it).
+      const side = (first.before ?? first.after)?.label ?? '?';
+      entities.push({
+        id: `plan-door-${door.id}`, label: `Porte condamnée · ${side}`, structure: 'door', solid: true,
+        position, size, color: '#7f8f99',
+      } as Entity);
+      continue;
+    }
     entities.push({
       id: `plan-door-${door.id}`, label: `Porte · ${first.before?.label ?? '?'} / ${first.after?.label ?? '?'}`, structure: 'door', solid: true,
       position, size, color: '#7f8f99', mechanism: { type: 'door', travel },
@@ -347,7 +370,7 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   }
   entities.push(...roomLights(plan));
   // Doors that open as the robot comes: a trigger volume across the opening drives the leaf.
-  for (const door of plan.doors.filter(item => hasLeaf(item) && item.auto)) {
+  for (const door of plan.doors.filter(item => hasLeaf(item) && item.auto && !leadsNowhere(plan, item, segments))) {
     const place = doorPlacement(plan, door);
     if (!place) continue;
     const middle = (place.from + place.to) / 2;
@@ -400,7 +423,8 @@ export function roomLights(input: FloorPlanInput): Entity[] {
 /** Wires of the generated structure: each self-opening door obeys its approach volume. */
 export function floorPlanLinks(input: FloorPlanInput) {
   const plan = floorPlanSchema.parse(input);
-  return plan.doors.filter(door => hasLeaf(door) && door.auto && doorPlacement(plan, door))
+  const segments = planSegments(plan);
+  return plan.doors.filter(door => hasLeaf(door) && door.auto && doorPlacement(plan, door) && !leadsNowhere(plan, door, segments))
     .map(door => ({ from: `plan-zone-${door.id}`, to: `plan-door-${door.id}` }));
 }
 
@@ -448,7 +472,9 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   const inside = roomAt(plan, room.spawn[0], room.spawn[2]);
   // Wires to a door that the plan no longer has (now a passage, or removed) go with it; the
   // approach wires are rebuilt, except for a door the author drives with a signal of their own.
-  const authored = room.links.filter(link => ids.has(link.from) && ids.has(link.to) && !link.from.startsWith('plan-zone-'));
+  // A door that now leads nowhere has no mechanism: what was wired to it goes too.
+  const shut = new Set(structure.filter(entity => entity.structure === 'door' && !entity.mechanism).map(entity => entity.id));
+  const authored = room.links.filter(link => ids.has(link.from) && ids.has(link.to) && !shut.has(link.to) && !shut.has(link.from) && !link.from.startsWith('plan-zone-'));
   const driven = new Set(authored.map(link => link.to));
   const approach = floorPlanLinks(plan).filter(link => !driven.has(link.to));
   const used = new Set(approach.map(link => link.from));

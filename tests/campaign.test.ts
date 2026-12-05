@@ -14,6 +14,15 @@ function press(world: World, entity: string) {
   expect(world.apply({ type: 'interact', entity }), `${world.room.id}/${entity}`).toBe(true);
 }
 
+/**
+ * The door of the room's plan (`plan-door-gate`), opened and closed by its reactions: they run on
+ * the next ticks, and the leaf takes its travel.
+ */
+function gate(world: World) {
+  for (let tick = 0; tick < 60; tick++) world.step(0, 0, 1 / 30);
+  return world.active('plan-door-gate');
+}
+
 function leave(journey: Journey, exit: string, room: string) {
   expect(journey.enter(exit)?.room.id, `${journey.active.room.id} → ${exit}`).toBe(room);
 }
@@ -54,10 +63,10 @@ test('la campagne se termine sans débogage, salle par salle, et chaque retour e
   expect(world.canSpawn([0, 0, -0.9])).toBe(false);
   at(world, -2.2, 1.0);
   press(world, 'relay-left');
-  expect(world.active('gate')).toBe(false);
+  expect(gate(world)).toBe(false);
   at(world, 2.2, 1.0);
   press(world, 'relay-right');
-  expect(world.active('gate')).toBe(true);
+  expect(gate(world)).toBe(true);
   at(world, 0, -1.75);
   leave(journey, 'to-optics', 'optics-bay');
 
@@ -69,7 +78,7 @@ test('la campagne se termine sans débogage, salle par salle, et chaque retour e
   press(world, 'crank');
   expect(world.active('receiver')).toBe(true);
   expect(world.beamColors.at(-1)).toEqual([1, 0, 0]);
-  expect(world.active('gate')).toBe(true);
+  expect(gate(world)).toBe(true);
   at(world, 0.3, -1.75);
   leave(journey, 'to-vault', 'vault');
 
@@ -77,7 +86,7 @@ test('la campagne se termine sans débogage, salle par salle, et chaque retour e
   at(world, 1.3, 1.35);
   expect(world.apply({ type: 'answer', entity: 'terminal', text: '4' })).toBe('incorrect');
   expect(world.apply({ type: 'answer', entity: 'terminal', text: 'Trois' })).toBe('accepted');
-  expect(world.active('gate')).toBe(true);
+  expect(gate(world)).toBe(true);
   at(world, 0, -1.75);
   expect(journey.enter('to-core')).toBeUndefined();
   at(world, 1.6, -1.6);
@@ -96,7 +105,7 @@ test('la campagne se termine sans débogage, salle par salle, et chaque retour e
   press(world, 'cargo');
   at(world, 0, 1.2);
   press(world, 'cargo');
-  expect(world.active('gate')).toBe(true);
+  expect(gate(world)).toBe(true);
   at(world, 0, -1.6);
   expect(world.apply({ type: 'answer', entity: 'ai-console', text: 'AGIR' })).toBe('accepted');
   expect(world.active('finale-left') && world.active('finale-right')).toBe(true);

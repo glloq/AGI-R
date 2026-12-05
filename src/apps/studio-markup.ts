@@ -129,13 +129,15 @@ export const sandboxEditorMarkup = `
         <details class="edit-group" data-room-wiring data-remember="room-wiring" hidden><summary>Câblage de la salle</summary>
           <ul class="connection-list" data-room-links></ul>
         </details>
+        <details class="edit-group mesh-config" open data-mesh-config data-remember="mesh-config" hidden><summary>Config Mesh <span class="summary-detail" data-mesh-summary></span></summary>
+        <div data-mesh-body></div>
+        </details>
         <details class="edit-group" open data-appearance><summary>Apparence</summary>
         <label data-color-label>Couleur <input data-edit-color type="color"></label>
         ${entityFieldsMarkup}
         </details>
         <details class="edit-group" open data-interactions><summary>Fonctionnement</summary>
         <div class="object-settings" data-object-settings></div>
-        ${collidersMarkup}
         ${displayBehaviourMarkup}
         <fieldset class="sandbox-links" data-signal-fields>
           <legend>Connexions</legend>
@@ -144,6 +146,9 @@ export const sandboxEditorMarkup = `
           <details class="why-start" data-why hidden><summary>Pourquoi ? (au départ du niveau)</summary><div data-why-body></div></details>
           <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
         </fieldset>
+        </details>
+        <details class="edit-group object-ambiance" data-object-ambiance hidden><summary>Ambiance <small data-ambiance-summary></small></summary>
+          <div data-ambiance-body></div>
         </details>
         <details class="edit-group" data-reading-group><summary>Lecture (E)</summary>
         <div data-reading-slot></div>

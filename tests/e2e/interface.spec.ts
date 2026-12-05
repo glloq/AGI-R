@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 test('Lab : classes à la place de :has(), onglets de gauche au clavier, profil « Qualité »', async ({ page }) => {
-  await page.goto('./?page=studio&scene=demo');
+  await page.goto('./?page=studio&scene=bureaux');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
   await expect(page.locator('[data-profile] option[value="fluid"]')).toHaveText('Qualité · 30 FPS');

@@ -55,7 +55,7 @@ function field(label: string, control: HTMLElement) {
 }
 
 /**
- * The « Terminaux » page of the Lab (docs/46 § 12): every terminal program of the room, edited as
+ * The « Terminaux » page of the Lab (docs/47 § 12): every terminal program of the room, edited as
  * data, in the same document and the same undo history as the rest of the editor. Left, the tree
  * of the room's terminals and their elements; centre, the tabs (a fiche of common fields and the
  * element's whole JSON, checked by the room schema when applied; the dialogue graph; the

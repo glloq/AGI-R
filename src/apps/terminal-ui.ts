@@ -43,7 +43,7 @@ function typingPreference(value?: boolean) {
 const speakerWords: Record<TerminalLine['from'], string> = { terminal: '', system: 'SYSTÈME', error: 'ERREUR', player: 'R-01' };
 
 /**
- * The player's side of a programmable terminal (docs/46 § 4–6). E on a programmed console asks the
+ * The player's side of a programmable terminal (docs/47 § 4–6). E on a programmed console asks the
  * world to bring the robot in front of it (the world checks the way and refuses with a reason);
  * once there the session is opened and the screen splits: the text on the left, over the canvas
  * (HTML, never `innerHTML` of anything typed or authored), the terminal itself on the right,
@@ -254,9 +254,9 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
   }
 
   function openSession(entity: Entity, engine: TerminalEngine) {
-    const result = options.act({ type: 'terminal', entity: entity.id, op: 'connect' }) as { ok: boolean; reason?: string };
-    if (!result.ok) {
-      say(result.reason ?? 'Terminal indisponible.');
+    const result = options.act({ type: 'terminal', entity: entity.id, op: 'connect' }) as { ok: boolean; reason?: string } | false;
+    if (!result || !result.ok) {
+      say((result && result.reason) || 'Terminal indisponible.');
       leave(false);
       return;
     }
@@ -365,7 +365,9 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
       if (state) leave();
       const engine = world.terminals?.of(entity.id);
       if (!engine) return;
-      const result = options.act({ type: 'terminal', entity: entity.id, op: 'approach' }) as { ok: boolean; reason?: string };
+      const result = options.act({ type: 'terminal', entity: entity.id, op: 'approach' }) as { ok: boolean; reason?: string } | false;
+      // `false`: the world refused any action (controls taken by a sequence, empty battery).
+      if (!result) { say('Le robot ne peut pas agir pour l’instant.'); return; }
       if (!result.ok) { say(result.reason ?? 'Terminal indisponible.'); return; }
       state = { kind: 'approaching', entity, engine };
       host.dataset.terminal = `approaching:${entity.id}`;
@@ -378,6 +380,13 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
     close: () => leave(),
     /** At the render cadence: the walk, the session's new lines, the letters, the notices. */
     refresh(now: number) {
+      // A cinematic or a reaction that takes the controls (« prend la main ») ends the session:
+      // its camera and its lock come first (docs/47 § 5).
+      if (state && world.controlLock !== 'none') {
+        say('Session interrompue par la séquence en cours.');
+        leave();
+        return;
+      }
       if (state?.kind === 'approaching') {
         const approach = world.approach;
         if (approach?.entity === state.entity.id && approach.status === 'arrived') openSession(state.entity, state.engine);

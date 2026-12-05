@@ -51,7 +51,7 @@ export class Journey {
    * snapshot stores it, so a checkpoint keeps it without a field of its own).
    */
   private acquired = new Set<CapabilityId>();
-  /** Terminal variables of scope « game » (docs/46 § 19), one table shared by every room the same way. */
+  /** Terminal variables of scope « game » (docs/47 § 19), one table shared by every room the same way. */
   private globals: GameVariables = new Map();
 
   constructor(rooms: unknown[], manifest: unknown) {

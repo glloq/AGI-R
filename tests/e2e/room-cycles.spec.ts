@@ -44,7 +44,7 @@ test('Qualité : deux allers-retours de salles sans objet graphique de plus, ref
       };
     }
   });
-  await page.goto('./?page=studio&scene=demo');
+  await page.goto('./?page=studio&scene=reveil');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
   await setProfile(page, 'fluid');
@@ -56,8 +56,8 @@ test('Qualité : deux allers-retours de salles sans objet graphique de plus, ref
     await settled(page, 'hauteurs');
     // Every later view takes the environment of the renderer.
     await expect(canvas).toHaveAttribute('data-environment-ms', 'shared');
-    await chooseScene(page, 'demo');
-    return settled(page, 'demo');
+    await chooseScene(page, 'reveil');
+    return settled(page, 'reveil');
   };
   // The first trip fills the caches kept for the visit (programs of the second scene).
   const first = await trip();

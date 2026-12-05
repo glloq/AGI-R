@@ -1,25 +1,7 @@
-import annex from './connection.json';
-import annexOverlay from './annex-overlay.json';
-import landingOverlay from './connection-overlay.json';
 import manifest from './connection-campaign.json';
-import reference from './reference.json';
-import core from './campaign/core.json';
-import optics from './campaign/optics-bay.json';
-import relay from './campaign/relay-hall.json';
-import vault from './campaign/vault.json';
 import { levelsRoom } from './campaign/levels-room';
-import { closeRoom } from './close-room';
+import { annexeRoom, atelierRoom, coreRoom, opticsBayRoom, relayHallRoom, vaultRoom } from './campaign/rooms';
 
-type Overlay = { entities: unknown[]; links: unknown[] };
-const merge = <T extends Overlay>(room: T, overlay: Overlay) => ({
-  ...room, entities: [...room.entities, ...overlay.entities], links: [...room.links, ...overlay.links],
-});
-
-/**
- * Prototype campaign of the Player: workshop, annex, then five rooms that combine mechanisms
- * already qualified in the Sandbox (the « Puits des niveaux » adds stairs, a mezzanine and a fall). Pure data, assembled once; the engine knows no room id.
- * Every room is closed (ceiling, walls up to it, lintels over the doors): see close-room.ts.
- */
 /**
  * The photo floppy starts in the workshop and travels with the robot: every other room declares
  * it away (`home: false`), so it stays in the robot's hands there, readable and recordable.
@@ -32,8 +14,14 @@ const travellingFloppy = <T extends { spawn: unknown; entities: unknown[] }>(roo
   }] };
 };
 
+/**
+ * Campaign of the Player: workshop, annex, then five rooms that combine mechanisms already
+ * qualified in the Lab (the « Puits des niveaux » adds stairs, a mezzanine and a fall). Each room
+ * is built from its 2D plan (closed: walls up to the ceiling, ceiling, lights) and opens its door
+ * by reactions (ADR 0080); the engine knows no room id.
+ */
 export const campaignRooms: unknown[] = [
-  merge(reference, landingOverlay),
-  ...[merge(annex, annexOverlay), relay, optics, vault, levelsRoom(), core].map(room => travellingFloppy(room as typeof room & { spawn: unknown })),
-].map(closeRoom);
+  atelierRoom(),
+  ...[annexeRoom(), relayHallRoom(), opticsBayRoom(), vaultRoom(), levelsRoom(), coreRoom()].map(travellingFloppy),
+];
 export const campaignManifest: unknown = manifest;

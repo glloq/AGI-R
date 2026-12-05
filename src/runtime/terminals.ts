@@ -8,7 +8,7 @@ import type { WorldEvent } from './world-events';
 type Signal = boolean | number;
 
 /**
- * The programmable terminals of one room (docs/46). Made only when the room has programs: a room
+ * The programmable terminals of one room (docs/47). Made only when the room has programs: a room
  * without any pays nothing. It listens to the world's bus for the messages and signals its
  * programs name (one filtered subscription, released by {@link Terminals.dispose}), keeps them for
  * the next tick, and steps only the terminals that wait for time.

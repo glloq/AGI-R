@@ -1,4 +1,5 @@
 import type { GraphicsProfile } from '../core/profile-advisor';
+import { editPivotShown } from './edit-pivot-pref';
 import { writeStudioDraft } from './studio-draft';
 import { loadingMode, nextPaint, reportBoot, saveLoadingMode, type LoadingMode } from '../loading/browser';
 import { findLabScene, labCatalog, resolveLabScene, type LabScene } from '../content/lab-catalog';
@@ -178,7 +179,10 @@ export function mount(host: HTMLElement) {
     // Entities added since the import have no GLB root: the view draws them with the kit.
     session = startSession(stage, room, roomModel?.model, undefined, undefined, { editable });
     active = true;
-    if (editable) session.edit.lightingView(editLight);
+    if (editable) {
+      session.edit.lightingView(editLight);
+      session.edit.pivot(editPivotShown());
+    }
     const pack = activeKit();
     if (pack) session.applyKitPack(pack);
     dressModels();
@@ -282,7 +286,7 @@ export function mount(host: HTMLElement) {
     const room = editing?.editor.document ?? session.world.room;
     download(`${room.id}.json`, JSON.stringify(room, null, 2), 'application/json');
   };
-  // For the game (docs/46 § 19): what only the editor reads stays out (terminal test scenarios,
+  // For the game (docs/47 § 19): what only the editor reads stays out (terminal test scenarios,
   // positions of dialogue nodes). The answers stay readable in the file: nothing is hidden.
   host.querySelector<HTMLButtonElement>('[data-room-game-export]')!.onclick = () => {
     if (!active) return;

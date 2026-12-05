@@ -18,6 +18,11 @@ export interface DebugLayers {
 
 export const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false };
 
+/** Colour of a collision box in the debug view: blue when it follows the geometry, else green. */
+export function colliderColour(entity: Entity): [number, number, number] {
+  return entity.mesh?.geometric ? [0.36, 0.62, 1] : [0.35, 0.86, 0.45];
+}
+
 /** Why a beam ended, in words (Lab diagnostics, docs/27 § 15). */
 export function opticReason(end: World['opticalResult']['ends'][number]['end'], label: (id: string) => string) {
   switch (end.reason) {
@@ -159,9 +164,11 @@ export class DebugOverlay {
 
   constructor() {
     this.group.name = 'debug-layers';
-    const colours: Record<keyof DebugLayers, number> = { colliders: 0xff9a3c, lights: 0xffe066, zones: 0x4cd9ff, optics: 0xff5cf0 };
+    // Colliders are coloured by mesh kind (Config Mesh, ADR 0079): green simplified, blue geometric;
+    // trigger volumes yellow, like their icon in the scene tree.
+    const colours: Record<keyof DebugLayers, number> = { colliders: 0xffffff, lights: 0xff9a3c, zones: 0xf2c94c, optics: 0xff5cf0 };
     for (const name of ['colliders', 'lights', 'zones', 'optics'] as const) {
-      const lines = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: colours[name], transparent: true, opacity: 0.9 }));
+      const lines = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: colours[name], transparent: true, opacity: 0.9, vertexColors: name === 'colliders' }));
       lines.name = `debug:${name}`;
       lines.visible = false;
       lines.frustumCulled = false;
@@ -171,11 +178,12 @@ export class DebugOverlay {
     }
   }
 
-  private set(name: keyof DebugLayers, positions: number[]) {
+  private set(name: keyof DebugLayers, positions: number[], colors?: number[]) {
     const lines = this.layers.get(name)!;
     lines.geometry.dispose();
     lines.geometry = new T.BufferGeometry();
     lines.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    if (colors) lines.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   }
 
   /** Shows the asked layers; returns whether the overlay changed (a new frame is needed). */
@@ -209,11 +217,18 @@ export class DebugOverlay {
     }
     if (layers.colliders) {
       const solids = world.bodies.filter(entity => entity.solid);
-      const boxes = solids.map(entity => ({ at: world.position(entity) as Vec3, size: entity.size as Vec3 }));
+      const boxes = solids.map(entity => ({ at: world.position(entity) as Vec3, size: entity.size as Vec3, colour: colliderColour(entity) }));
       const signature = boxes.map(({ at }) => at.map(value => value.toFixed(3)).join(',')).join('|');
       if (signature !== this.signature) {
         this.signature = signature;
-        this.set('colliders', boxes.flatMap(({ at, size }) => boxEdges(at, size)));
+        const positions: number[] = [];
+        const colors: number[] = [];
+        for (const { at, size, colour } of boxes) {
+          const edges = boxEdges(at, size);
+          positions.push(...edges);
+          for (let vertex = 0; vertex < edges.length / 3; vertex++) colors.push(...colour);
+        }
+        this.set('colliders', positions, colors);
         this.counts = { ...this.counts, colliders: boxes.length };
         changed = true;
       }

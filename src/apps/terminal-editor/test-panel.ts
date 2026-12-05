@@ -26,7 +26,7 @@ const button = (text: string, onclick: () => void, data?: string, title?: string
 type Entry = { time: number; kind: string; text: string; correlation?: number; detail?: string };
 
 /**
- * The « Test » tab (docs/46 § 14–17): the program in the light simulator — the real engine and,
+ * The « Test » tab (docs/47 § 14–17): the program in the light simulator — the real engine and,
  * if wanted, the room's real reactions — without the 3D room. The author connects, types,
  * chooses, injects messages and signal values, moves time, saves and restores a state, replays
  * the session after a change; the timeline joins what the engine and the simulator did, filtered

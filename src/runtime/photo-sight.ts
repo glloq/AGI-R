@@ -75,8 +75,7 @@ export function firstPhotoSurface(world: World, eye: Position, direction: Positi
   ];
   let fraction = 1;
   let surface;
-  for (const entity of world.bodies) {
-    if (!entity.solid) continue;
+  for (const entity of world.layers.opaque) {
     const center = world.position(entity);
     const hit = intersectBox(eye, end, center, entity.size);
     if (hit !== null && hit < fraction) {

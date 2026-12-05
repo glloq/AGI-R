@@ -1,5 +1,5 @@
 /*
- * Page « Terminaux » of the Studio (docs/46 § 12): a page over the studio body — tree, tabs with
+ * Page « Terminaux » of the Studio (docs/47 § 12): a page over the studio body — tree, tabs with
  * fiches, graph or simulator, inspector. The 3D view stays behind it (one renderer, no extra
  * frame: the editor only draws when something changes).
  */

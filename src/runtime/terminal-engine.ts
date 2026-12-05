@@ -10,7 +10,7 @@ import type { CapabilityId } from '../content/level-settings';
 import type { animationCues } from '../content/animation/schema';
 
 /**
- * The engine of one programmable terminal (docs/46 § 5–12, ADR 0079). Pure and deterministic: no
+ * The engine of one programmable terminal (docs/47 § 5–12, ADR 0083). Pure and deterministic: no
  * DOM, no three.js, no clock of its own, no chance (a « random » variant is a hash). The world
  * steps it with the simulation and hands it the events of the room; the player's UI, the Lab's
  * simulator and the tests drive the very same class.
@@ -1046,7 +1046,7 @@ export class TerminalEngine {
     }
   }
 
-  /** An order of Automatiser (docs/46 § 9). */
+  /** An order of Automatiser (docs/47 § 9). */
   order(op: TerminalOp, target: string | undefined, text: string | undefined, time: number) {
     this.now = time;
     this.diagnose('event', `ordre d’Automatiser : ${op}${target ? ` ${target}` : ''}`);

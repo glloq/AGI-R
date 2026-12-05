@@ -60,22 +60,15 @@ test('la batterie se vide en roulant et avec la lampe, puis bloque déplacements
   expect(new World(shell).body.charge).toBeNull();
 });
 
-test('la scène à batterie limitée se réussit en un trajet direct mais pas en errant', async () => {
-  const { batteryRoom } = await import('../src/content/battery-lab');
-  const route = new World(batteryRoom());
-  // Around both partitions: east gap, across the middle, west gap, then the switch.
-  const legs: [number, number][] = [[2.7, 1.5], [2.7, 0.2], [-2.7, 0.2], [-2.7, -1.5], [-2.3, -1.85]];
-  for (const [x, z] of legs) {
-    const [px, , pz] = route.player;
-    expect(route.canSpawn([x, 0, z]), `${x}, ${z}`).toBe(true);
-    route.body.spend(Math.hypot(x - px, z - pz) * 1.6 + Math.PI / 2 * 0.6);
-    route.player.splice(0, 3, x, 0, z);
-  }
-  expect(route.body.empty).toBe(false);
-  expect(route.apply({ type: 'interact', entity: 'far-switch' })).toBe(true);
-  const wander = new World(batteryRoom());
-  for (let i = 0; i < 900 && !wander.body.empty; i++) wander.drive(1, i % 120 < 60 ? 1 : -1, 1 / 30);
+test('la démo Bureaux, sur batterie limitée, se vide à errer et arrête le robot', async () => {
+  const { bureauxRoom } = await import('../src/content/demos/bureaux');
+  const wander = new World(bureauxRoom());
+  let ticks = 0;
+  for (; ticks < 30 * 600 && !wander.body.empty; ticks++) wander.drive(1, ticks % 120 < 60 ? 1 : -1, 1 / 30);
   expect(wander.body.empty).toBe(true);
+  const stopped = [...wander.player];
+  for (let i = 0; i < 30; i++) wander.drive(1, 0, 1 / 30);
+  expect(wander.player).toEqual(stopped);
 });
 
 test('la jauge se redessine quand la lampe vide la batterie à l’arrêt', () => {

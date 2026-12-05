@@ -1,6 +1,6 @@
-# ADR 0079 — Les terminaux sont des programmes de données qui envoient des intentions
+# ADR 0083 — Les terminaux sont des programmes de données qui envoient des intentions
 
-Date : 2026-12-05. Statut : accepté, implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Aucun auteur humain ne l'a encore essayé. Détail : [docs/46](../46-terminaux-programmables.md).
+Date : 2026-12-05. Statut : accepté, implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Aucun auteur humain ne l'a encore essayé. Détail : [docs/47](../47-terminaux-programmables.md).
 
 ## Contexte
 
@@ -14,7 +14,7 @@ Trois questions structurantes :
 
 ## Décision
 
-1. **Format v34, additif** (`src/content/terminals.ts`) : `terminals` (un programme par console ou terminal) et `terminalScenarios` (données d'éditeur). Listes fermées : 17 nœuds, 24 effets, conditions `all` / `any` / `not` sur des termes nommés, expressions régulières courtes et vérifiées. Pas d'expression évaluée, pas de code. Plafonds identiques dans tous les profils. Migration v33 → v34 : identité.
+1. **Format v36, additif** (`src/content/terminals.ts`) : `terminals` (un programme par console ou terminal) et `terminalScenarios` (données d'éditeur). Listes fermées : 17 nœuds, 24 effets, conditions `all` / `any` / `not` sur des termes nommés, expressions régulières courtes et vérifiées. Pas d'expression évaluée, pas de code. Plafonds identiques dans tous les profils. Migration v35 → v36 : identité. Écrit d’abord en « v34 » sur une branche, renuméroté à la fusion de main (v34 : Config Mesh, v35 : mouvements des réactions).
 2. **Un terminal émet des intentions, jamais des commandes d'objet.** Ses effets sur la salle se limitent aux messages et aux mémoires partagées. Une réaction d'Automatiser contrôle, agit, puis confirme ; le terminal peut attendre la confirmation (avec délai d'expiration) avant de l'annoncer. Automatiser gagne le déclencheur « Quand le terminal… » et l'action « Terminal » (ordres au terminal). Un seul maître par entrée d'objet reste la règle de l'ADR 0078.
 3. **Conditions partagées.** `termHolds` lit les mêmes signaux, mémoires et animations pour les réactions et les terminaux ; les terminaux y ajoutent leurs propres termes (variables, compteurs, objets portés, disquette, mode, messages reçus, arguments).
 4. **Un moteur par terminal, dans le pas fixe** (`src/runtime/terminal-engine.ts`), hébergé par le monde. Le Player, le Studio et le simulateur du Lab l'utilisent tel quel ; le simulateur y ajoute l'exécuteur de réactions réel dans un état isolé. Une salle sans programme n'instancie rien.
@@ -33,7 +33,7 @@ Trois questions structurantes :
 
 ## Conséquences
 
-- Coût mesuré (machine de développement, non qualifiant) : au repos, écart dans le bruit ; une session active ≈ +1,5 µs par pas ; une saisie ≈ 14 µs. Bancs existants sans régression mesurable après allègement du bus (docs/46 § 10).
+- Coût mesuré (machine de développement, non qualifiant) : au repos, écart dans le bruit ; une session active ≈ +1,5 µs par pas ; une saisie ≈ 14 µs. Bancs existants sans régression mesurable après allègement du bus (docs/47 § 10).
 - Les réponses et mots de passe sont lisibles dans les données livrées au navigateur : ce n'est pas un mécanisme de secret.
 - Les bibliothèques partagées par référence restent à faire ; un format `agi-r-terminal` (export / import d'un programme) existe déjà.
-- Prochain ADR libre : 0080.
+- Prochain ADR libre : 0084.

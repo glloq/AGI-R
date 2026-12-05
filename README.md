@@ -6,19 +6,19 @@ AGI-R (à lire « agir ») est un jeu solo d'énigmes et de chasse au trésor en
 
 ## ▶ Essayer
 
-**[Ouvrir AGI-R Lab](https://glloq.github.io/AGI-R/?page=studio&edit=1)** : l’éditeur s’ouvre sur la **vitrine**, prêt à construire. **Tester** lance la salle éditée, **Éditer** y revient.
+**[Ouvrir AGI-R Lab](https://glloq.github.io/AGI-R/?page=studio&edit=1)** : l’éditeur s’ouvre sur la **Démo 1 · Réveil**, prêt à construire. **Tester** lance la salle éditée, **Éditer** y revient.
 
 ### Jouer aux niveaux de démo
 
 Version joueur : la salle seule, avec les boutons du jeu (Carnet, Recommencer, Aide, Réglages) et aucun outil du Lab. Ctrl+clic (ou clic molette) ouvre le niveau dans un nouvel onglet.
 
 - [Campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/#/play) — sept salles enchaînées, carnet et sauvegarde locale.
-- [Vitrine](https://glloq.github.io/AGI-R/?page=jouer&scene=showcase) — une station par mécanique : poids, clé, coffre à code, photo, levier, rampe, lumière, passage bas, rayon et miroir, console AGI-R.
-- [Bureau à taille humaine](https://glloq.github.io/AGI-R/?page=jouer&scene=demo) — un robot de 38 cm sous un bureau de 2,50 m.
-- [Portes et commandes](https://glloq.github.io/AGI-R/?page=jouer&scene=portes) · [Mémoire, séquences et capteurs](https://glloq.github.io/AGI-R/?page=jouer&scene=logique) · [Objets, modules et console](https://glloq.github.io/AGI-R/?page=jouer&scene=objets)
-- [Rayons, miroirs et filtres](https://glloq.github.io/AGI-R/?page=jouer&scene=optique) · [Photo et secrets visuels](https://glloq.github.io/AGI-R/?page=jouer&scene=photo) · [Lumières et marquages](https://glloq.github.io/AGI-R/?page=jouer&scene=lumieres)
-- [Hauteurs et passerelles](https://glloq.github.io/AGI-R/?page=jouer&scene=hauteurs) · [Plateformes et ascenseurs](https://glloq.github.io/AGI-R/?page=jouer&scene=plateformes) · [Terrain accidenté](https://glloq.github.io/AGI-R/?page=jouer&scene=accidente)
-- [Une seule lampe](https://glloq.github.io/AGI-R/?page=jouer&scene=lampe) · [Batterie limitée](https://glloq.github.io/AGI-R/?page=jouer&scene=battery) · [Modules du robot](https://glloq.github.io/AGI-R/?page=jouer&scene=modules) · [Humeurs de R-01](https://glloq.github.io/AGI-R/?page=jouer&scene=humeurs)
+- [Démo 1 · Réveil](https://glloq.github.io/AGI-R/?page=jouer&scene=reveil) — premiers pas : interrupteur, caisse sur une plaque de poids, réserve sombre et code révélé par la lampe, terminal et sortie.
+- [Démo 2 · Bureaux](https://glloq.github.io/AGI-R/?page=jouer&scene=bureaux) — un étage de bureaux à taille humaine pour un robot de 38 cm, sur batterie limitée : une clé sous un bureau, un code sous la table de réunion.
+- [Démo 3 · Laboratoire](https://glloq.github.io/AGI-R/?page=jouer&scene=laboratoire) — faisceau, manivelle et miroir, détecteur ; une photo projetée sur un lecteur.
+- [Démo 4 · Hangar](https://glloq.github.io/AGI-R/?page=jouer&scene=hangar) — escalier, mezzanine et ascenseur, passage bas, sol accidenté (lattes, dévers), lampe et saut installés par disquette à la console AGI-R, capteur de lumière.
+
+Chaque démo est un niveau construit avec les outils du Lab (plan 2D, palette, réactions, réglages du niveau, objectifs) : ouvrez-la dans le Lab (`?page=studio&scene=<clé>&edit=1`) pour voir comment elle est faite.
 
 Le même écran sert à jouer, à construire une salle et à la tester aussitôt (Player, Studio et Lab partagent un seul moteur).
 
@@ -56,7 +56,6 @@ Guide complet : [AGI-R Studio](docs/20-agir-studio.md).
 
 Chaque salle est fermée (plafond, murs jusqu’au plafond, portes encadrées) et regroupe les exemples d’une même famille, chacun avec sa baie et son panneau d’instructions. « Charger → Station » place le robot devant le montage choisi.
 
-- [Vitrine](https://glloq.github.io/AGI-R/?page=studio&scene=showcase) — la salle d’accueil.
 - [Portes et commandes](https://glloq.github.io/AGI-R/?page=studio&scene=portes) — interrupteur, double commande temporisée, plaque et compteur, terminal et indice, coulisse et sélecteur.
 - [Mémoire, séquences et capteurs](https://glloq.github.io/AGI-R/?page=studio&scene=logique) — mémoire, séquence, minuterie et bascule, alignement du robot, levier et transmission.
 - [Objets, modules et console](https://glloq.github.io/AGI-R/?page=studio&scene=objets) — module et socle, deux modules, bloc et plaque de poids, console AGI-R et disquettes.
@@ -65,10 +64,12 @@ Chaque salle est fermée (plafond, murs jusqu’au plafond, portes encadrées) e
 - [Lumières et marquages](https://glloq.github.io/AGI-R/?page=studio&scene=lumieres) — lampes, ombre-indice et capteur de lumière, marquages révélés par une lampe.
 - [Hauteurs et passerelles](https://glloq.github.io/AGI-R/?page=studio&scene=hauteurs) — trois niveaux sous 4 m, escaliers, mezzanine, ascenseurs, blocs qui tombent et s’empilent.
 - [Plateformes et ascenseurs](https://glloq.github.io/AGI-R/?page=studio&scene=plateformes) — rampes, plateforme, passage bas, trois ascenseurs.
-- [Terrain accidenté](https://glloq.github.io/AGI-R/?page=studio&scene=accidente) — dévers, bosses, lattes, marche de 12 cm à sauter ; chaque chenille suit son sol.
 - [Une seule lampe](https://glloq.github.io/AGI-R/?page=studio&scene=lampe) — salle noire, une lampe centrale et ses ombres.
 - [Interactions focalisées](https://glloq.github.io/AGI-R/?page=studio&scene=focus) — manivelle, levier à crans, terminal, console et plaque à lire dans leur panneau.
-- Robot et échelle : [batterie limitée](https://glloq.github.io/AGI-R/?page=studio&scene=battery) · [bureau à taille humaine](https://glloq.github.io/AGI-R/?page=studio&scene=demo) · [galerie du kit low poly](https://glloq.github.io/AGI-R/?page=studio&scene=kit).
+- [Galerie du kit : décor et objets d’énigme](https://glloq.github.io/AGI-R/?page=studio&scene=galerie-kit) — chaque asset du kit, puis cadenas, coffre, chatière et grille d’aération (stations `kit`, `objets-base`).
+- [Galerie du kit : surveillance et voix](https://glloq.github.io/AGI-R/?page=studio&scene=galerie-voix) — caméras et imprimante, puis haut-parleurs et interphone (stations `surveillance`, `haut-parleurs`).
+
+La batterie limitée et l’échelle humaine se voient dans la Démo 2 · Bureaux, le terrain accidenté et les modules du robot dans la Démo 4 · Hangar ; les anciens liens (`showcase`, `demo`, `battery`, `modules`, `accidente`) ouvrent ces démos.
 
 La [campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/#/play) enchaîne sept salles. Elle garde le carnet et les objets transportés d’une salle à l’autre, et sa sauvegarde est locale.
 
@@ -177,7 +178,7 @@ La CI lance lint, typecheck, tests unitaires et build dans un job, et répartit 
   - [atelier « Automatiser »](docs/42-guide-automatiser.md) : les réactions « Quand… faire… », puis le câblage en graphe ;
   - [étude des blocs et de la palette](docs/43-etude-blocs-et-palette.md) : quels blocs entre l’action et la réaction, à valider ;
   - [audit et refonte d’« Automatiser »](docs/45-audit-et-refonte-automatiser.md) : des réactions « Quand / Si / Faire » stockées à la place de la phrase qui câble (implémentées en partie, [ADR 0078](docs/adr/0078-les-reactions-sont-stockees-et-jouees.md)) ;
-  - [terminaux programmables](docs/46-terminaux-programmables.md) : dialogues, commandes, indices et réactions d’une console en données, page « Terminaux » du Lab, simulateur, scénarios, validateur, guide de création ([ADR 0079](docs/adr/0079-terminaux-programmables.md)) ;
+  - [terminaux programmables](docs/47-terminaux-programmables.md) : dialogues, commandes, indices et réactions d’une console en données, page « Terminaux » du Lab, simulateur, scénarios, validateur, guide de création ([ADR 0083](docs/adr/0083-terminaux-programmables.md)) ;
   - [plan d’étage et niveaux](docs/23-plan-etage-et-niveaux.md) ;
   - [outils du plan 2D](docs/24-outils-plan-2d.md) ;
   - [vue du robot, tête, saut chargé, projection](docs/26-vue-robot.md) ;

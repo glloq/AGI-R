@@ -2,7 +2,7 @@ import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
-import { grabEligible, inspectorProfile, mechanismNames } from '../content/inspector-profile';
+import { inspectorProfile, mechanismNames } from '../content/inspector-profile';
 import { logicMechanisms } from '../content/asset-kit';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { normalizeAnswer } from '../content/answers';
@@ -620,17 +620,6 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       rangeField('Seuil', 1, 200, 1, mechanism.threshold, value => `${value}`, threshold => withMechanism<typeof mechanism>(entity, { threshold })),
       el('p', { className: 'hint' }, 'Active quand le poids posé dessus (blocs, robot) atteint le seuil.'));
   }
-  /** A light prop the gripper may carry (non-solid, 24 cm at most): shown only when it may. */
-  function grabSection(entity: Entity) {
-    return el('section', {}, el('h3', {}, 'Objet à saisir'),
-      checkbox('Saisissable par la pince (G)', Boolean(entity.grippable), on => update(entity.id, item => {
-        const next = { ...item };
-        if (on) next.grippable = true;
-        else delete next.grippable;
-        return next;
-      })));
-  }
-
   /** A logic block may leave the picture: computed as before, never drawn nor aimed at in play. */
   function backstageSection(entity: Entity) {
     const section = el('section', {}, el('h3', {}, 'Présence en jeu'),
@@ -1080,7 +1069,6 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'push-block') section = pushBlockSection(entity, mechanism);
       else if (mechanism?.type === 'weight-plate') section = weightPlateSection(entity, mechanism);
       else if (mechanism) section = genericSection(entity, mechanism);
-      else if (grabEligible(entity)) section = grabSection(entity);
       if (section) body.append(section);
       if (mechanism && logicMechanisms.includes(mechanism.type)) body.append(backstageSection(entity));
       const driven = mechanism ? drivenLine(entity, mechanism) : undefined;

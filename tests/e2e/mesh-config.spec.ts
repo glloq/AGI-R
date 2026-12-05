@@ -1,0 +1,85 @@
+// « Config Mesh » (ADR 0079) : arborescence par salle avec le type de mesh, section de l'inspecteur,
+// annulation, sélection d'une salle entière et vue des collisions.
+import { expect, test, type Page } from '@playwright/test';
+import { selectEntity } from './helpers';
+
+async function downloadRoom(page: Page) {
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
+  await dialog.getByRole('button', { name: 'Salle JSON' }).click();
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  const { readFileSync } = await import('node:fs');
+  return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
+}
+
+test('Config Mesh : type dans l’arborescence, réglages par type, annulation, salle entière, collisions visibles', async ({ page }) => {
+  await page.goto('./?page=studio&scene=config-mesh');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
+
+  // Robot and global light first, then the salle (open: the document has no floor plan).
+  const top = tree.locator(':scope > [data-tree-item]');
+  await expect(top.nth(0)).toHaveAttribute('data-tree-item', 'robot');
+  await expect(top.nth(1)).toHaveAttribute('data-tree-item', 'global-light');
+  await expect(top.nth(2)).toHaveAttribute('data-tree-item', 'room:salle');
+  await expect(top).toHaveCount(3);
+  await page.getByRole('button', { name: 'Tout déplier' }).click();
+  const mark = (id: string) => tree.locator(`[data-tree-item="${id}"] > .scene-tree-row [data-mesh-kind]`);
+  for (const [id, kind] of [['table', 'geometric'], ['desk', 'simple'], ['plant', 'visual'], ['zone', 'trigger']] as const) await expect(mark(id)).toHaveAttribute('data-mesh-kind', kind);
+  // The mark sits left of the name.
+  expect(await tree.locator('[data-tree-item="desk"] > .scene-tree-row').evaluate(row => [...row.children].findIndex(child => child.hasAttribute('data-mesh-kind')) < [...row.children].findIndex(child => child.classList.contains('scene-tree-label')))).toBe(true);
+
+  // The section comes right before « Apparence ».
+  await selectEntity(page, 'desk');
+  const section = page.locator('[data-mesh-config]');
+  await expect(section).toBeVisible();
+  expect(await section.evaluate(node => (node.nextElementSibling as HTMLElement | null)?.hasAttribute('data-appearance'))).toBe(true);
+  await expect(section.locator('[data-mesh-setting="lod"]')).toBeVisible();
+  await expect(section.locator('[data-mesh-setting="robot"]')).toBeChecked();
+
+  // Visual only: no collision setting is offered; the tree mark follows at once.
+  await section.getByRole('combobox', { name: 'Type de mesh' }).selectOption('visual');
+  await expect(mark('desk')).toHaveAttribute('data-mesh-kind', 'visual');
+  await expect(section.locator('[data-mesh-setting="lod"]')).toHaveCount(0);
+  await expect(section.locator('[data-mesh-setting="robot"]')).toHaveCount(0);
+  let room = await downloadRoom(page);
+  const desk = room.entities.find((entity: { id: string }) => entity.id === 'desk');
+  expect(desk.solid).toBe(false);
+  expect(desk.colliders).toBeUndefined();
+  // One undo step restores it, boxes included.
+  await canvas.focus();
+  await page.keyboard.press('Control+z');
+  await expect(mark('desk')).toHaveAttribute('data-mesh-kind', 'simple');
+  await page.keyboard.press('Control+y');
+  await expect(mark('desk')).toHaveAttribute('data-mesh-kind', 'visual');
+  await page.keyboard.press('Control+z');
+  await expect(mark('desk')).toHaveAttribute('data-mesh-kind', 'simple');
+
+  // A per-subsystem flag: the robot crosses it, the camera still does not.
+  await section.locator('[data-mesh-setting="robot"]').uncheck();
+  room = await downloadRoom(page);
+  expect(room.entities.find((entity: { id: string }) => entity.id === 'desk').mesh).toEqual({ robot: false });
+
+  // The locked table: its LOD cannot be changed.
+  await selectEntity(page, 'table');
+  await expect(section.locator('[data-mesh-setting="lock"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(section.locator('[data-mesh-setting="lod"]')).toBeDisabled();
+
+  // The whole salle at once: shadows off for all that accept it, the locked LOD untouched.
+  await tree.locator('[data-tree-select-all="salle"]').click();
+  await expect(page.locator('[data-mesh-summary]')).toContainText('objets');
+  await section.locator('[data-mesh-setting="receive"]').uncheck();
+  room = await downloadRoom(page);
+  const table = room.entities.find((entity: { id: string }) => entity.id === 'table');
+  expect(table.mesh).toMatchObject({ geometric: true, lod: 'precise', lock: true, receiveShadow: false });
+  expect(room.entities.find((entity: { id: string }) => entity.id === 'north').mesh?.receiveShadow).toBe(false);
+
+  // Debug view: the boxes the engine tests are drawn.
+  await section.getByRole('button', { name: 'Voir les collisions' }).click();
+  await expect(canvas).toHaveAttribute('data-debug-layers', /^[1-9]\d*,/);
+  await section.getByRole('button', { name: 'Masquer les collisions' }).click();
+});

@@ -20,6 +20,7 @@ import { Terminals, type GameVariables } from './terminals';
 import type { TerminalHost } from './terminal-engine';
 import { worldEventKey, type WorldEvent } from './world-events';
 import type { TerminalProgram } from '../content/terminals';
+import { reactionClips, type ReactionClips } from '../content/reaction-clips';
 import type { animationCues } from '../content/animation/schema';
 import { defaultPositions, positionAt } from '../content/positions';
 import { opticalScene, type OpticalElement } from './optics/elements';
@@ -33,6 +34,7 @@ import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 import { clampAim, HEAD, RobotBody } from './robot-body';
 import { GRAVITY, groundAt, groundNormal, JUMP_HEIGHT, jumpHeight, rampTop, STEP_HEIGHT } from './terrain';
+import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks } from './suspension';
 import { Elevators } from './elevators';
 import { illuminates, illumination, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
@@ -47,11 +49,11 @@ import { capabilityAvailable, capabilityStatus, type CapabilityId, type Capabili
 export type WorldOptions = {
   readonly campaign?: CapabilitySources;
   readonly acquired?: Set<CapabilityId>;
-  /** Variables of scope « game » of the terminals, shared by every room of the visit (docs/46). */
+  /** Variables of scope « game » of the terminals, shared by every room of the visit (docs/47). */
   readonly globals?: GameVariables;
 };
 
-/** Where the robot is going to use a terminal (docs/46 § 4.1): transient, never saved. */
+/** Where the robot is going to use a terminal (docs/47 § 4.1): transient, never saved. */
 export interface TerminalApproach {
   readonly entity: string;
   readonly stand: readonly [number, number];
@@ -130,14 +132,14 @@ export class World {
   private readonly inputs = new Map<string, Map<string, string>>();
   readonly player: Position;
   /**
-   * The world's bus (docs/46 § 3): signal changes, messages of reactions and terminals, terminal
+   * The world's bus (docs/47 § 3): signal changes, messages of reactions and terminals, terminal
    * events. Flushed at the end of each tick; at most 1024 events a tick (the rest wait for the next),
    * cascades guarded. A message repeated more than 30 times in 3 s by the same source is a loop
    * (a terminal and a reaction answering each other): dropped and journaled. A signal is never
    * keyed (a state changes when it changes).
    */
   readonly events = new EventBus<WorldEvent>({ limit: 1024, overflow: 'defer', key: worldEventKey, loopLimit: 30, loopWindow: 90 });
-  /** Programmable terminals (docs/46); absent when the room has none. */
+  /** Programmable terminals (docs/47); absent when the room has none. */
   readonly terminals: Terminals | undefined;
   private readonly globals: GameVariables;
   private approaching: TerminalApproach | undefined;
@@ -154,7 +156,9 @@ export class World {
   /** Sounds the reactions asked for during the last tick (presentation only, like the animations' cues). */
   readonly reactionCues: (typeof animationCues)[number][] = [];
   /** Messages the reactions show to the player: text, start and length (s of simulation). */
-  private readonly sayings: { text: string; start: number; seconds: number }[] = [];
+  /** Clips made from the reactions (v35): mouvements, shots, actions of R-01. */
+  readonly reactionClips: ReactionClips | undefined;
+  private readonly sayings: { text: string; start: number; seconds: number; style?: 'title' | 'note' }[] = [];
   private readonly blocks: PushBlocks;
   private readonly elevators: Elevators;
   /** Source entity of each elevator `in` port (signal mode). */
@@ -181,6 +185,8 @@ export class World {
   private readonly decals: Entity[];
   /** Collision boxes (props split into their colliders); logic still uses `room.entities`. */
   readonly bodies: Entity[];
+  /** The bodies by subsystem (robot, camera, light), built once per room (ADR 0079). */
+  readonly layers: MeshRegistry;
   private readonly leverSteps = new Map<string, number>();
   private readonly counts = new Map<string, number>();
   private readonly sequences: {
@@ -266,6 +272,7 @@ export class World {
     this.graph = new SignalGraph(this.room, links);
     // A hinged door collides in two states, closed and open (content/door-swing.ts).
     this.bodies = collisionBodies(this.room.entities).flatMap(swingBodies);
+    this.layers = meshRegistry(this.bodies);
     this.consoles = new Consoles(this.room.entities);
     this.slides = new PhotoProjectors(this.room.entities);
     for (const { id } of this.slides.entities) {
@@ -278,8 +285,12 @@ export class World {
     this.printers = new Printers(this.room.entities);
     this.speakers = new Speakers(this.room.entities);
     this.grippables = this.room.entities.filter(entity => entity.grippable === true);
-    const usesAnimation = this.room.animations !== undefined && (this.room.animations.clips.length > 0 || this.room.animations.cameras.length > 0);
-    this.animation = usesAnimation ? new AnimationEngine(this.room.animations, this.room.entities, this.animationHost()) : undefined;
+    // Mouvements, shots and actions of R-01 of the reactions (v35) are clips of the same engine (docs/46 § 8).
+    this.reactionClips = this.room.reactions?.length ? reactionClips(this.room) : undefined;
+    const made = this.reactionClips?.clips.length ? this.reactionClips : undefined;
+    const animations = made ? { clips: [...(this.room.animations?.clips ?? []), ...made.clips], cameras: [...(this.room.animations?.cameras ?? []), ...made.cameras] } : this.room.animations;
+    const usesAnimation = animations !== undefined && (animations.clips.length > 0 || animations.cameras.length > 0);
+    this.animation = usesAnimation ? new AnimationEngine(animations, this.room.entities, this.animationHost()) : undefined;
     for (const id of this.animation?.offsets.keys() ?? []) this.animatedBodies.set(id, this.bodies.filter(body => body.id === id));
     this.elevators = new Elevators(this.room.entities);
     for (const link of links) {
@@ -380,7 +391,7 @@ export class World {
         }
       }
     }
-    this.reactions = this.room.reactions?.length || this.room.memories?.length ? new Reactions(this.room, commanded, this.reactionHost()) : undefined;
+    this.reactions = this.room.reactions?.length || this.room.memories?.length ? new Reactions(this.room, commanded, this.reactionHost(), this.reactionClips) : undefined;
     if (this.reactions) {
       // Yes/no inputs start off (as without a link), numbers unset until a reaction gives one.
       for (const [key, type] of commanded) if (type === 'boolean') this.outputs.set(commandSource(key), false);
@@ -414,7 +425,7 @@ export class World {
     }
   }
 
-  /** What a terminal reads of the world and asks of it (intentions only, docs/46 § 3). */
+  /** What a terminal reads of the world and asks of it (intentions only, docs/47 § 3). */
   private terminalHost(program: TerminalProgram): TerminalHost {
     const id = program.entity;
     const consoleEntity = this.entities.get(id)?.mechanism?.type === 'ai-console';
@@ -482,11 +493,18 @@ export class World {
       sound: (cue: (typeof animationCues)[number]) => { this.reactionCues.push(cue); },
       terminal: (order: { terminal: string; op: import('../content/reactions').TerminalOp; target?: string | undefined; text?: string | undefined }) => this.terminals?.order(order, this.time),
       sent: (message: string, reaction: string) => this.events.emit({ kind: 'message', message, source: `reaction:${reaction}` }),
-      say: (text: string, seconds: number) => {
-        this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds });
+      say: (text: string, seconds: number, style?: 'title' | 'note') => {
+        this.sayings.splice(0, this.sayings.length, ...this.sayings.filter(item => item.text !== text), { text, start: this.time, seconds, ...(style ? { style } : {}) });
         this.changes++;
       },
     };
+  }
+
+  /** What the player may not do now: a cinematic's lock, or the strongest lock of the reactions running (v35). */
+  get controlLock(): 'none' | 'move' | 'all' {
+    const clip = this.animation?.cinematic?.lock ?? 'none';
+    const reaction = this.reactions?.lock;
+    return clip === 'all' || reaction === 'all' ? 'all' : clip === 'move' || reaction === 'move' ? 'move' : 'none';
   }
 
   /** A check of the room's objectives from the signals as they are, with `proven` already shown. */
@@ -769,8 +787,10 @@ export class World {
     if (action.type === 'cinematic-skip') return this.animation?.skip(TICK_SECONDS) === true && this.changed(true);
     // A cinematic that locks the controls refuses the player's actions (the head still follows the
     // camera when only driving and actions are locked).
-    const lock = this.animation?.cinematic?.lock;
-    if (lock === 'all' || (lock === 'move' && action.type !== 'aim')) return false;
+    const lock = this.controlLock;
+    // Leaving a terminal is always allowed: a sequence that takes the controls ends the session.
+    const leaving = action.type === 'terminal' && (action.op === 'disconnect' || action.op === 'cancel');
+    if (!leaving && (lock === 'all' || (lock === 'move' && action.type !== 'aim'))) return false;
     const result = this.perform(action);
     if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') {
       if (!FREE_ACTIONS.has(action.type)) this.body.spend(this.room.battery?.perAction ?? 0);
@@ -840,7 +860,7 @@ export class World {
     return {
       optics: this.photoOptics,
       apertures: this.apertures,
-      bodies: this.bodies,
+      bodies: this.layers.opaque,
       position: entity => this.position(entity as Entity),
       clear: (from, to, ignore) => this.obstruction([...from] as Position, [...to] as Position, 0, ignore) >= 1,
     };
@@ -1309,7 +1329,7 @@ export class World {
   }
 
   private collides(x: number, z: number, floor = this.player[1]) {
-    for (const entity of this.bodies) if (this.hits(entity, x, z, floor)) return true;
+    for (const entity of this.layers.robot) if (this.hits(entity, x, z, floor)) return true;
     return false;
   }
 
@@ -1573,7 +1593,7 @@ export class World {
   announcements() {
     if (!this.sayings.length) return this.speakers.current;
     // Messages of the reactions (docs/45) are said like an announcement, without a speaker.
-    const said = this.sayings.map(item => ({ entity: { id: `message-${item.start}`, label: 'Message' }, message: item.text, tones: '', progress: Math.min(1, (this.time - item.start) / item.seconds) }));
+    const said = this.sayings.map(item => ({ entity: { id: `message-${item.start}`, label: 'Message' }, message: item.text, tones: '', progress: Math.min(1, (this.time - item.start) / item.seconds), style: item.style }));
     return [...said.reverse(), ...this.speakers.current];
   }
 
@@ -1585,7 +1605,7 @@ export class World {
   /** Free of walls and not against the high side of a ramp. */
   private canStand(x: number, z: number) {
     return !this.collides(x, z) &&
-      rampTop(this.bodies, entity => this.position(entity), x, z, robotDimensions.radius) <= this.player[1] + STEP_HEIGHT + 1e-9;
+      rampTop(this.layers.slopes, entity => this.position(entity), x, z, robotDimensions.radius) <= this.player[1] + STEP_HEIGHT + 1e-9;
   }
 
   /**
@@ -1596,7 +1616,7 @@ export class World {
   private jump(power = 0) {
     if (!this.can('jump') || this.fall !== 0 || !Number.isFinite(power) || power < 0 || power > 1) return false;
     const [x, floor, z] = this.player;
-    const ground = groundAt(this.bodies, entity => this.position(entity), x, z, robotDimensions.radius, floor);
+    const ground = groundAt(this.layers.ground, entity => this.position(entity), x, z, robotDimensions.radius, floor);
     if (Math.abs(ground - floor) > 1e-6 || this.collides(x, z, floor + JUMP_HEIGHT)) return false;
     // The highest clear rise, tested every few centimetres from the floor (a beam stops it).
     let height = JUMP_HEIGHT;
@@ -1614,7 +1634,7 @@ export class World {
   /** Vertical motion after a horizontal move: climb a step or slope, stick to it, or fall. */
   private settle(seconds: number) {
     const floor = this.player[1];
-    const ground = groundAt(this.bodies, entity => this.position(entity), this.player[0], this.player[2], robotDimensions.radius, floor);
+    const ground = groundAt(this.layers.ground, entity => this.position(entity), this.player[0], this.player[2], robotDimensions.radius, floor);
     let next: number;
     // Rising (a hop) never lands: the climb is over when gravity has turned the speed down.
     if (this.fall <= 0 && (ground >= floor - 1e-9 || (this.fall === 0 && floor - ground <= STEP_HEIGHT))) {
@@ -1687,7 +1707,7 @@ export class World {
 
   /** Ground under the front and rear of each track (the visual suspension follows it). */
   trackSamples() {
-    return sampleTracks(this.bodies, entity => this.position(entity), this.player as [number, number, number], this.heading);
+    return sampleTracks(this.layers.ground, entity => this.position(entity), this.player as [number, number, number], this.heading);
   }
 
   /**
@@ -1699,7 +1719,7 @@ export class World {
     const [x, y, z] = this.player;
     let drop = 0;
     for (const distance of distances) {
-      const ground = groundAt(this.bodies, entity => this.position(entity), x - Math.sin(this.heading) * distance, z - Math.cos(this.heading) * distance, 0.03, y);
+      const ground = groundAt(this.layers.ground, entity => this.position(entity), x - Math.sin(this.heading) * distance, z - Math.cos(this.heading) * distance, 0.03, y);
       drop = Math.max(drop, y - ground);
     }
     return drop;
@@ -1707,7 +1727,7 @@ export class World {
 
   /** Ground normal under the robot (tilts the visual on ramps). */
   get groundNormal() {
-    return groundNormal(this.bodies, entity => this.position(entity), this.player[0], this.player[2], this.player[1]);
+    return groundNormal(this.layers.slopes, entity => this.position(entity), this.player[0], this.player[2], this.player[1]);
   }
 
   /** The robot's centre (feet height) inside a trigger volume. */
@@ -1740,17 +1760,16 @@ export class World {
   }
 
   drive(throttle: number, steering: number, seconds: number) {
-    // Walking to a terminal: the player's controls wait (docs/46 § 4.1).
+    // Walking to a terminal: the player's controls wait (docs/47 § 5).
     if (this.approaching?.status === 'moving') {
       this.approachStep(seconds);
       return;
     }
-    if (this.animation) {
-      // A cinematic drives the robot through its tracks, or at least keeps the player from doing so.
-      const directed = this.animation.robotDrive();
-      if (directed) ({ throttle, steering } = directed);
-      else if (this.animation.locked) throttle = steering = 0;
-    }
+    // A cinematic drives the robot through its tracks, or at least keeps the player from doing so;
+    // so does a reaction that « prend la main » (v35).
+    const directed = this.animation?.robotDrive();
+    if (directed) ({ throttle, steering } = directed);
+    else if (this.animation?.locked || this.reactions?.lock) throttle = steering = 0;
     const heading = this.heading;
     const [x, , z] = this.player;
     const empty = this.body.empty;
@@ -1867,7 +1886,7 @@ export class World {
         this.changes++;
       }
     }
-    // Terminals after the reactions: what both sent this tick is heard at the next one (docs/46).
+    // Terminals after the reactions: what both sent this tick is heard at the next one (docs/47).
     if (this.terminals) {
       const revision = this.terminals.revision;
       this.terminals.step(this.time);
@@ -1877,10 +1896,14 @@ export class World {
     this.events.flush();
   }
 
-  obstruction(start: Position, end: Position, margin = 0, ignored?: string | readonly string[]) {
+  /**
+   * Share of the segment that is clear, for one layer: light by default (sight lines, beams,
+   * projections, lamps), the robot's reach (`robot`) or the camera (`camera`).
+   */
+  obstruction(start: Position, end: Position, margin = 0, ignored?: string | readonly string[], layer: SightLayer = 'opaque') {
     let fraction = 1;
-    for (const entity of this.bodies) {
-      if (!entity.solid || entity.id === ignored || (Array.isArray(ignored) && ignored.includes(entity.id))) continue;
+    for (const entity of this.layers[layer]) {
+      if (entity.id === ignored || (Array.isArray(ignored) && ignored.includes(entity.id))) continue;
       const contact = intersectBox(start, end, this.position(entity), entity.size, margin);
       if (contact !== null) fraction = Math.min(fraction, contact);
     }
@@ -1917,7 +1940,7 @@ export class World {
           Math.abs(drop[1] - y) < (held.size[1] + entity.size[1]) / 2 - 1e-6 &&
           Math.abs(drop[2] - z) < halfDepth + (radius ?? entity.size[2] / 2);
       });
-      if (blocked || this.obstruction(origin, palm) < 1) return 'blocked';
+      if (blocked || this.obstruction(origin, palm, 0, undefined, 'robot') < 1) return 'blocked';
       const undo = this.gripper.place(drop, this.heading);
       if (this.commitOutputs([], true)) return 'placed';
       undo();
@@ -1931,7 +1954,7 @@ export class World {
       const distance = Math.hypot(contact[0] - palm[0], contact[1] - palm[1], contact[2] - palm[2]);
       const inFront = (contact[0] - origin[0]) * (palm[0] - origin[0]) +
         (contact[2] - origin[2]) * (palm[2] - origin[2]) > 0;
-      if (distance <= reach && inFront && this.obstruction(origin, contact) >= 1) {
+      if (distance <= reach && inFront && this.obstruction(origin, contact, 0, undefined, 'robot') >= 1) {
         nearest = entity;
         reach = distance;
       }
@@ -1975,7 +1998,8 @@ export class World {
       const point = this.interactionPoint(entity);
       const distance = Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]);
       if (distance > (interactive ? robotDimensions.reach : INSPECT_RANGE)) continue;
-      if (this.obstruction(eye, point, 0, entity.id) >= 1) found.push({ entity, distance, control: interactive, order });
+      // A control is reached by the arm (robot layer), a plaque is read by sight (light).
+      if (this.obstruction(eye, point, 0, entity.id, interactive ? 'robot' : 'opaque') >= 1) found.push({ entity, distance, control: interactive, order });
     }
     return found.sort((a, b) => Number(b.control) - Number(a.control) || a.distance - b.distance || b.order - a.order)
       .map(({ entity }) => entity);
@@ -2120,7 +2144,7 @@ export class World {
     this.changes++;
   }
 
-  /** The terminal actions of the player (docs/46 § 4): approach, session, typing, choices, hints. */
+  /** The terminal actions of the player (docs/47 § 4): approach, session, typing, choices, hints. */
   private terminalAction(action: Extract<WorldAction, { type: 'terminal' }>): TerminalResult {
     const engine = this.terminals?.of(action.entity);
     if (!engine) return { ok: false, reason: 'Ce terminal n’est pas programmable.' };
@@ -2151,7 +2175,7 @@ export class World {
     }
   }
 
-  /** What the screen of a console driven by a program shows: its face, speaking or not (docs/46 § 12). */
+  /** What the screen of a console driven by a program shows: its face, speaking or not (docs/47 § 12). */
   terminalFace(entity: string): { face?: string | undefined; speaking: boolean; image?: string | null | undefined } | undefined {
     const engine = this.terminals?.of(entity);
     if (!engine || !engine.powered) return undefined;

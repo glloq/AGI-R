@@ -69,7 +69,8 @@ export const worldSnapshotSchema = z.strictObject({
    */
   animations: z.optional(z.strictObject({
     order: z.int().check(z.gte(0)),
-    clips: z.record(id, z.strictObject({
+    // Clips made from the reactions (v35) are named `~r<reaction>-<n>`.
+    clips: z.record(z.union([id, z.string().check(z.regex(/^~r[0-9]{1,3}-[0-9]{1,4}$/))]), z.strictObject({
       s: z.enum(['idle', 'playing', 'paused', 'done']), h: finite, d: positive, g: z.int().check(z.gte(-1)), w: positive, m: finite,
       o: z.int().check(z.gte(0)), f: z.int().check(z.gte(0), z.lte(31)),
     })),
@@ -85,10 +86,10 @@ export const worldSnapshotSchema = z.strictObject({
   speakers: z.optional(z.record(id, z.strictObject({ last: z.boolean(), elapsed: finite, plays: z.int().check(z.gte(0)) }))),
   /** Reactions and memories of the room (v33, docs/45). */
   reactions: z.optional(reactionStateSchema),
-  /** Programmable terminals (v34, docs/46): sessions, histories, queues, variables. */
+  /** Programmable terminals (v36, docs/47): sessions, histories, queues, variables. */
   terminals: z.optional(terminalsStateSchema),
   /** Messages of the reactions being shown. */
-  sayings: z.optional(z.array(z.strictObject({ text: z.string().check(z.maxLength(200)), start: positive, seconds: positive }))),
+  sayings: z.optional(z.array(z.strictObject({ text: z.string().check(z.maxLength(200)), start: positive, seconds: positive, style: z.optional(z.enum(['title', 'note'])) }))),
 });
 
 export type WorldSnapshot = z.infer<typeof worldSnapshotSchema>;
@@ -130,7 +131,7 @@ export type WorldAction =
    */
   | { readonly type: 'jump'; readonly power?: number }
   /**
-   * A programmable terminal (docs/46): walk to it, connect, type a line, pick a choice, ask a hint,
+   * A programmable terminal (docs/47): walk to it, connect, type a line, pick a choice, ask a hint,
    * leave. Resolved at once (the UI answers in the same frame) and logged before the next tick.
    */
   | { readonly type: 'terminal'; readonly entity: string; readonly op: 'approach' | 'cancel' | 'connect' | 'disconnect' | 'submit' | 'choose' | 'hint'; readonly text?: string; readonly choice?: string }

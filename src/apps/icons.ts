@@ -36,6 +36,9 @@ const paths = {
   down: '<path d="M6 9l6 6 6-6"/>',
   zoomIn: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/>',
   zoomOut: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8 11h6"/>',
+  pivot: '<circle cx="12" cy="12" r="2.2"/><path d="M12 3v5.5M12 15.5V21M3 12h5.5M15.5 12H21"/><path d="M7 17.5a8 3 0 0 0 10 0" stroke-dasharray="2 2"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
+  sky: '<path d="M4 15a8 8 0 0 1 16 0z"/><path d="M2.5 19h19"/>',
   robot: '<rect x="5" y="8" width="14" height="9" rx="2"/><path d="M12 4v4M9 12h.01M15 12h.01M4 19h16"/>',
   overview: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
   /** Crossed move arrows: an object the editor does not move (floor-plan structure). */

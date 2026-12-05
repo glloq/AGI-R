@@ -1,5 +1,5 @@
 /**
- * Cost of the programmable terminals (docs/46, ADR 0079): the « Terminaux programmables » scene
+ * Cost of the programmable terminals (docs/47, ADR 0083): the « Terminaux programmables » scene
  * with and without its programs, idle (nobody connected) and with a session that types a command
  * every second; then the engine on its own (one input, from submit to the last effect), the
  * checker and the schema over the whole room. Without WebGL nor DOM; best of several runs.

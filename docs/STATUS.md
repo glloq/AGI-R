@@ -1,13 +1,13 @@
 # État du prototype AGI-R
 
-## Terminaux programmables : moteur, bus d'événements, interface du joueur, page « Terminaux » du Lab, simulateur, scénarios, validateur (docs/46, ADR 0079) (2026-12-05)
+## Terminaux programmables : moteur, bus d'événements, interface du joueur, page « Terminaux » du Lab, simulateur, scénarios, validateur (docs/47, ADR 0083) (2026-12-05)
 
 Base `86fea59`, branche `claude/gifted-hopper-8nghgz` (commits `1f8e1df` → (voir le journal git de la branche)).
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût mesuré sur la machine de développement (non qualifiant). Pas qualifié sur matériel. Aucun auteur humain ne l'a essayé.**
 
 - **Demande.** Des terminaux interactifs bidirectionnels, programmés en données depuis le Lab sans JavaScript par énigme : dialogues, commandes, réponses conditionnelles, aide, indices, réactions à la salle, intégration à Automatiser, simulateur, diagnostics, scénarios de test, validateur, modèles, démonstrations.
-- **Format v34** (migration identité) : `terminals` et `terminalScenarios` (`src/content/terminals.ts`). 9 modes, 17 nœuds, 24 effets, conditions `all` / `any` / `not`, réponses à variantes, indices à six niveaux, réactions entrantes à file bornée, variables de portée session / terminal / partie. Automatiser : déclencheur « Quand le terminal… » (13 événements), action « Terminal » (16 ordres).
+- **Format v36** (migration v35 → v36 identité ; numéro décalé à la synchronisation avec `main`, qui avait pris v34 pour la Config Mesh et v35 pour les mouvements des réactions) : `terminals` et `terminalScenarios` (`src/content/terminals.ts`). 9 modes, 17 nœuds, 24 effets, conditions `all` / `any` / `not`, réponses à variantes, indices à six niveaux, réactions entrantes à file bornée, variables de portée session / terminal / partie. Automatiser : déclencheur « Quand le terminal… » (13 événements), action « Terminal » (16 ordres).
 - **Bus d'événements** (`src/core/bus.ts`, compatible) : `once`, `filter`, propriétaires libérés d'un coup, report au-delà de 1 024 événements par pas, profondeur ≤ 32, garde de boucle (30 livraisons d'une même clé en 90 pas), journal éteint par défaut, registre des événements (`world-events.ts`).
 - **Intentions, pas commandes.** Un terminal envoie des messages et écrit des mémoires partagées ; Automatiser agit et confirme ; le terminal attend la confirmation (ou annonce l'expiration).
 - **Moteur** (`terminal-engine.ts`) dans le pas fixe, hébergé par le monde ; tout son état dans l'instantané ; rejeu déterministe.
@@ -19,10 +19,342 @@ Base `86fea59`, branche `claude/gifted-hopper-8nghgz` (commits `1f8e1df` → (vo
   - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 363 modules, 0 cycle, 0 frontière franchie ;
   - `npm test` (`npx vitest run --maxWorkers=2`) : 156 fichiers, **2 555 tests passés**, 2 ignorés ;
   - `npm run build` : construit ;
-  - navigateur : `tests/e2e/terminal-editor.spec.ts`, `terminals.spec.ts`, `studio-header.spec.ts`, `automation-editor.spec.ts`, `animation-editor.spec.ts` : 32 passés après correction de la barre d'en-tête ; suite complète en cours (résultat ajouté au commit suivant) ;
+  - navigateur : `tests/e2e/terminal-editor.spec.ts`, `terminals.spec.ts`, `studio-header.spec.ts`, `automation-editor.spec.ts`, `animation-editor.spec.ts` : 32 passés après correction de la barre d'en-tête ; suite complète : voir la synchronisation ci-dessous ;
 - **Mesures** (`npm run bench:terminals`, `docs/engine/data/terminals-bench.json`, Node 22, machine de développement) : salle sans programmes 1,8–1,9 µs / pas ; programmes chargés au repos 1,6–1,9 µs (écart dans le bruit) ; session active (une commande / s) 3,1–3,4 µs ; une saisie 13–16 µs ; validateur 0,30–0,34 ms ; schéma de la salle 0,77–0,87 ms. Avant / après (base `86fea59`, passes alternées) : `bench:reactions` 51,1–52,8 µs contre 49,2–60,0 µs (bruit de la machine : 43–83 µs sur la base seule ; bus allégé pendant ce lot) ; `bench:sim` totaux au repos 320,9 → 301,7 µs, conduite 669,2 → 622,2 µs. Aucun rendu supplémentaire.
 - **Limites** : références de bibliothèque avec surcharges locales non implémentées (copies indépendantes seulement) ; pas de sélection multiple dans le graphe ; le simulateur joue un terminal à la fois ; les réponses restent lisibles dans les données du navigateur (aucune protection prétendue) ; non qualifié sur matériel.
-- **Prochaines tâches** : essai par un auteur ; bibliothèques par référence avec surcharges ; sélection multiple et copier-coller de nœuds ; simulateur de plusieurs terminaux ; qualification sur PC ancien. Prochain numéro d'ADR libre : 0080.
+- **Prochaines tâches** : essai par un auteur ; bibliothèques par référence avec surcharges ; sélection multiple et copier-coller de nœuds ; simulateur de plusieurs terminaux ; qualification sur PC ancien. Prochain numéro d'ADR libre : 0084.
+
+### Synchronisation avec `main` (24 commits : Config Mesh v34, mouvements des réactions v35, démos joueur) et vérification d'Automatiser
+
+- **Renumérotation** : schéma v34 → **v36**, docs/46 → **docs/47** (docs/46 est l'étude des mouvements de `main`), ADR 0079 → **0083** (0079–0082 pris par `main`). Une salle enregistrée par cette branche en « v34 » se relit : tous les champs sont facultatifs.
+- **Conflits résolus en gardant les deux côtés** : schéma des réactions (étapes `step()` avec `start: 'with'` / délai de `main` + étape `terminal`), runner (`say` avec style + crochets `terminal` / `sent`), `ReactionRoom` (mouvements + terminaux), monde, Lab, styles.
+- **Automatiser après la fusion** (le panneau des réactions de `main` avait été réécrit et ne connaissait pas les terminaux) :
+  - familles `terminal` pour le déclencheur et l'action (`triggerFamily`, `stepFamily`), icône et couleur ;
+  - déclencheur « Quand le terminal… » : sujet `Terminaux`, 13 événements, détail facultatif ; action « Commander un terminal » dans « + action » (cible, visage, mode, texte selon l'ordre) ; refus lisible sans terminal programmé ; messages des terminaux proposés aux listes de messages ;
+  - **verrou de contrôle** (`lock: 'move' | 'all'` de `main`) : pendant une séquence qui prend la main, approche, connexion et saisie sont refusées ; quitter / annuler reste permis ; une session ouverte est interrompue avec un message.
+- **Vérifications (après fusion)** : `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 383 modules, 0 cycle, 0 frontière franchie ; `npx vitest run --maxWorkers=2` : 166 fichiers, **2 616 passés**, 2 ignorés (dont 2 nouveaux : verrou d'une réaction, familles Automatiser) ; `npm run build` : construit ; navigateur : `terminal-editor`, `terminals`, `automation-editor`, `studio-header`, `reactions`, `reaction-motions`, `animation-editor` : 41 passés après deux corrections de test (« + action » propose 27 familles au lieu de 26 ; l'export de la salle passe par le bouton de l'en-tête, la page « Terminaux » ayant son propre « Exporter »).
+## Suite des mouvements : cadrage qui évite les murs, losanges glissables, « Montrer l'arrivée » (2026-12-05)
+
+Base : `be27641` (fusion dans `main`), branche `claude/vibrant-goldberg-rk5rv8`. Deux points de la liste « Non fait » de l'entrée MV ci-dessous.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût du cadrage mesuré sur cette machine, une série. Pas qualifié sur matériel ; aucun essai par un auteur (MV-0 toujours non fait).**
+
+- **Cadrage des plans par sujet** — `shotPlace` dans `src/content/reaction-clips.ts`, [ADR 0082](adr/0082-mouvements-des-reactions-mise-en-oeuvre.md) « Conséquences » :
+  - la place préférée (côté du départ du joueur, distance selon la taille) est gardée si la ligne de vue vers le centre de l'objet est dégagée ;
+  - sinon, essais dans un ordre fixe : rotation autour de l'objet par pas de 30°, puis plus bas, puis plus près (au plus 12 × 3 × 4 places). Un bloc cache s'il est solide, hors coulisses, autre que le sujet, et ne contient pas la cible ;
+  - faute de place dégagée, la place préférée est gardée (`clear: false`) ;
+  - même calcul pour les plans de R-01 ; une salle dégagée garde exactement l'ancienne place.
+  - **Coût** : 4,4 ms médiane (8,9 ms max) pour les 36 plans de `demo-bureaux` (115 objets dont 89 solides). Calculé à l'ouverture d'une salle et à chaque changement de fiche dans l'atelier, jamais par image.
+  - **Limites** : seul le centre est visé ; un décor non solide ne cache rien ; un plan qui suit ou tourne autour n'est pas revérifié en route.
+- **Losanges glissables** (`reaction-timeline-view.ts`) :
+  - souris (au dixième de seconde), ← → (0,1 s), Maj+← → (1 s), Suppr ; une clé ne se pose pas sur une autre, la dernière ne se retire pas (dit, rien ne change) ;
+  - un pas d'annulation par geste ; le focus reste sur le losange déplacé.
+  - **Deux défauts trouvés par le test navigateur, corrigés** :
+    - la barre rognait son contenu, donc le dernier losange, posé sur son bord, n'était saisissable que par sa moitié gauche et un clic au centre déplaçait toute la barre. La barre ne rogne plus ; seul son texte est tronqué (« … ») ;
+    - Ctrl+Z ne faisait rien quand un losange ou une barre avait le focus (l'éditeur n'écoute que la page et la vue 3D). Le panneau Réactions passe maintenant Ctrl+Z / Ctrl+Y à l'éditeur depuis tout élément qui n'est pas un champ de texte.
+- **« Montrer l'arrivée »**, forme réduite du § 6.4 de docs/46 : sur une action « Animer » ou « Mouvement », la vue montre la salle à la fin de l'action (aperçu à la tête de lecture) ; rien n'est écrit ; un second clic revient. Ce n'est pas le mode pose proposé (régler l'arrivée = « Poser des clés ») ; ni fantôme ni trajet dessiné.
+- **Tests (commandes et résultats exacts)** :
+  - `tests/reaction-shots.test.ts`, 5 tests : salle dégagée inchangée, mur contourné, sujet enfermé, non-solide et coulisses, chaque plan de la scène `mouvements` voit son sujet ;
+  - `tests/e2e/reaction-motions.spec.ts`, nouveau parcours : « Montrer l'arrivée » aller-retour, clé déplacée au clavier puis glissée à la souris, refus d'une clé sur une autre, Ctrl+Z ;
+  - `npm run typecheck`, `npm run lint` : sans erreur ;
+  - `npm test` : **162 fichiers, 2 562 tests passés, 2 ignorés** ;
+  - `npm run build` : réussi ;
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **199 passés, 1 échec (10,9 min)**. L'échec est `tests/e2e/optics.spec.ts:181` (« moire ») : délai de 30 s dépassé en attendant que R-01 tourne (`helpers.ts:26`), sous la charge de 3 navigateurs. Relancé seul : **3 passés sur 3** (≈ 32 s chacun, proche de la limite). Aucun fichier de l'optique n'est touché ici et le même test passait à la fusion ; c'est une lenteur, pas une régression constatée, mais le test reste fragile (à suivre : sa durée frôle le délai).
+- **Prochaines tâches** : MV-0 (essai par un auteur) ; revérifier en route les plans qui suivent ; fantôme et trajet de l'arrivée ; clés sur plusieurs objets.
+
+## Fusion de `main` dans la branche des mouvements, puis dans `main` (2026-12-05)
+
+Base : branche `claude/vibrant-goldberg-rk5rv8` (`92e6398`) et `main` (`e6630d4` : Config Mesh, démos joueur, tri des niveaux).
+
+**État : fusionné et testé (unitaire, navigateur en rendu logiciel). Les mesures des deux côtés n'ont pas été refaites sur l'arbre fusionné.**
+
+- **Deux numéros pris deux fois.** `main` a donné le **schéma v34** à la Config Mesh et les **ADR 0079 et 0080** à la Config Mesh et aux démos joueur ; la branche les avait donnés aux mouvements des réactions. Les numéros de `main` restent :
+  - les champs des réactions deviennent le **schéma v35** (étape v34 → v35 sans effet ; une salle enregistrée par la branche en « v34 » se relit, tous les champs étant facultatifs) ;
+  - les ADR des mouvements deviennent **0081** (décision) et **0082** (mise en œuvre), avec une note de numérotation ;
+  - les références sont corrigées dans le code, les tests, docs/40, 42, 46 et les deux entrées ci-dessous.
+- **Conflit de sens trouvé par un test de `main`, corrigé à la cause.** `tests/mesh-config.test.ts` change chaque objet de chaque salle en chaque type de mesh permis. Dans la scène `mouvements`, il changeait la grille et la caisse qui salue en volumes déclencheurs : leurs réactions qui les bougent devenaient invalides. « Config Mesh » ne savait pas qu'une réaction peut bouger un objet. `animated` (`src/content/mesh-config.ts`) compte désormais les mouvements des réactions (« Animer », mouvement continu, mouvement enregistré) comme les animations d'« Animer » : un tel objet est cinématique, et jamais proposé en volume déclencheur. Ces fonctions ne servent qu'au panneau « Config Mesh » : la simulation n'est pas touchée. Test ajouté.
+- **Tests (commandes et résultats exacts, sur l'arbre fusionné).**
+  - `npm run typecheck`, `npm run lint` : sans erreur ;
+  - `npm test` : **161 fichiers, 2 557 tests passés, 2 ignorés** ;
+  - `npm run build` : réussi ;
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **199 passés, 0 échec (11,3 min)**.
+
+## Réactions v35 : mouvements, chronologie, clés posées dans la vue, caméra, R-01 et ambiance (docs/46, lots MV-1 à MV-10) (2026-12-05)
+
+Base `ebc03df` (étude docs/46 et ADR 0081), commits `386acf2` (moteur) et suivant (atelier, ambiance, docs), branche `claude/vibrant-goldberg-rk5rv8`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v35 (additif, migration identité). Coût mesuré pour le joueur et l'éditeur (cette machine, une série). Pas qualifié sur matériel. Aucun auteur humain ne l'a essayé : la maquette et l'essai du lot MV-0 n'ont pas été faits.**
+
+- **Demande du concepteur.** « Faites toutes les modifications recommandées » de docs/46 : les lots MV-1 à MV-10, avec les recommandations du § 13 (relatif par défaut, plans par sujet, ambiance dans « Construire », séquences existantes laissées telles quelles et converties à la demande). Les décisions de l'ADR 0081 tiennent : mouvements stockés tels qu'écrits, clés posées sur l'objet sélectionné dans la vue, « Mettre en scène » reporté.
+- **MV-0 non fait.** Le § 13 recommandait une maquette et un essai par un auteur avant le code ; je ne peux pas faire cet essai. Les nombres de gestes du § 9 restent des estimations.
+- **Moteur (`386acf2`)** — [ADR 0082](adr/0082-mouvements-des-reactions-mise-en-oeuvre.md) § 1–3 :
+  - départ « avec la précédente » et délai sur toute action ; l'exécuteur joue des groupes ;
+  - actions `animate`, `behave`, `stop-motion`, `motion`, `shot`, `camera-back`, `robot` ; style d'un message (titre, note) ; « Prendre la main » ; mouvements enregistrés ;
+  - chaque mouvement, plan ou action de R-01 devient à l'ouverture de la salle un clip `~r<réaction>-<n>` joué par le moteur d'animation existant. Ces clips ne sont jamais enregistrés dans la salle.
+- **Atelier « Automatiser », fiche de réaction** — ADR 0082 § 4–9, guide [docs/42](42-guide-automatiser.md#faire-bouger-filmer-faire-agir-r-01-v35) :
+  - pastilles ↓ / ⇉ et « N s plus tard » ;
+  - familles « Mouvement » et « Caméra et R-01 » dans « + action », chacune réglée par ses champs (allure, charnière, durée, plan, « si bloqué ») ;
+  - vue **Chronologie** : une ligne par objet puis Caméra, R-01, Sons, Textes, Logique ; barres glissées et étirées ; tête de lecture avec aperçu dans la vue ; « Vue du plan » ; « + action à N s » ;
+  - **le geste demandé** : objet sélectionné, « ◆ Clé », tête de lecture 5 s plus loin, déplacer, tourner ou redimensionner dans la vue, « ◆ Clé » (K, Entrée). Le mouvement entre les deux poses est écrit ; la salle ne bouge pas. Échap sort, Auto pose une clé à chaque geste ;
+  - onglet **Mouvements** (mouvements enregistrés, qui les joue) ; outils « Enregistrer comme mouvement », « Affiner dans « Animer » », « Simplifier en action ».
+- **« Construire »** : section **Ambiance** dans « Fonctionnement ». Un préréglage en boucle d'« Animer », « toujours », « tant que » un objet est allumé (contrôleur en coulisses relié à `enable` et `start`), ou « jamais au départ » ; le coût est dit. `src/content/ambiance.ts`.
+- **Scène reproductible** : `?scene=mouvements` (`src/content/motions-lab.ts`) — grille, voyant, son, plan et note ; présentation qui filme R-01 sous un titre en prenant la main ; caisse qui salue (mouvement enregistré) ; caisse libre pour les clés. Objectifs : `gate-switch`, `wave-switch`.
+- **Décisions de mise en œuvre** (ADR 0082) : chronologie en DOM (48 barres au plus), dessinée au changement seulement ; aperçu par l'`AnimationPreview` d'« Animer », rendu à la demande ; plans par sujet calculés depuis la salle.
+- **Code découpé** :
+  - `src/content/` : `reaction-timeline.ts`, `motion-edit.ts`, `ambiance.ts`, `motions-lab.ts` ;
+  - `src/apps/automation-editor/` : `reaction-dom.ts`, `reaction-step-fields.ts`, `reaction-posing.ts`, `reaction-timeline-view.ts`, `saved-motions.ts`. `reactions-panel.ts` les assemble.
+- **Défauts trouvés par la suite navigateur complète, corrigés à la cause.**
+  - **`data-announcement` changé par `386acf2`.** L'attribut que la session expose (`speaker.spec.ts`) recevait « identifiant|message » au lieu de l'identifiant. Cause : la clé interne du sous-titre (qui inclut le message, pour redessiner deux messages d'une même réaction) était aussi la valeur renvoyée. La clé reste interne ; l'identifiant seul est renvoyé (`src/apps/announcement-hud.ts`).
+  - **« Fonctionnement » montré pour un bloc inerte** (`agir-studio.spec.ts:1262`). La première version de l'Ambiance était dans ce groupe et l'ouvrait pour tout objet. L'Ambiance a maintenant **son propre groupe** dans l'inspecteur : replié pour un objet sans ambiance, ouvert pour un objet qui en a une, son nom dans le titre. « Fonctionnement » garde sa règle.
+  - **Scène `mouvements`.** Sans objectifs, et sa grille de 1,2 m passait pour un mur à mi-hauteur (`sandbox-check`, `presentation`). Objectifs ajoutés, grille de 1 m.
+- **Tests (commandes et résultats exacts).**
+  - `npm run typecheck` : sans erreur. `npm run lint` : sans erreur.
+  - `npm test` : **156 fichiers, 2 528 tests passés, 2 ignorés**. Nouveaux : `tests/reaction-motions.test.ts` (moteur, `386acf2`) ; `tests/reaction-motion-edit.test.ts` (11 tests : mouvements à clés, chronologie, passerelles) ; `tests/motions-lab.test.ts` (1) ; `tests/ambiance.test.ts` (2).
+  - `npm run build` : réussi.
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : première passe **191 passés, 2 échecs** (les deux défauts ci-dessus) ; **sur le code final : 193 passés, 0 échec (10,2 min)** — dont `engine-settings.spec.ts:41`, réussi ici. `tests/e2e/reaction-motions.spec.ts` (3 parcours) :
+    - liste, familles « + action », chronologie ;
+    - **le geste exact de la demande** (clé, 5 s plus loin, déplacer de 0,2 m, tourner de 10°, clé ; la phrase dit « monte de 0,2 m, tourne de 10° (2 clés, 5 s) ») ;
+    - 1024 × 600 sans débordement ;
+    - Ambiance dans « Construire ».
+
+    `tests/e2e/reactions.spec.ts` : le menu « + action » compte 26 entrées au lieu de 11.
+- **Mesures (cette machine, Node 22, Chromium SwiftShader : non qualifiant).**
+  - **Simulation** (`npm run bench:sim`, 96 salles × 4 modes, 1 800 pas, minimum de 5 passes ; avant = `ebc03df` dans un arbre de travail à part, même machine) :
+    - **état final identique pour les 384 couples salle × mode**, sur trois séries ;
+    - le total « au repos » monte de **+2,8 %, +9,1 % et +6,2 %** selon la série. La troisième a mesuré « après » en premier, donc l'ordre n'explique pas l'écart. Le bruit est grand : la seconde série « avant » était elle-même 12 % plus lente que la première ;
+    - l'écart est réparti sur 63 salles sur 96 : en moyenne +0,16 µs par pas et par salle, au plus +3,7 µs (`plateformes`) ;
+    - **cause non trouvée.** Pour une salle sans réaction, le pas n'a gagné que des lectures de champs vides (`?.`). Je ne l'ai pas prouvé, mais une différence de compilation du pas, devenu plus long, est possible. Ordre de grandeur : un millième de pour cent d'un pas de 33 ms ;
+    - données : `docs/engine/data/sim-bench-mv-avant.json`, `-apres.json`, `-avant3.json`, `-apres3.json`. Scène `mouvements` : 2,0 µs par pas au repos, 3,6 en conduite.
+  - **Pire cas des réactions** (`npm run bench:reactions`, banc complété d'une variante « mouvements » : les 16 boucles sans fin déplacent et tournent chacune une caisse par clés pendant que son voyant clignote, avec une action décalée, soit **32 clips de réactions joués en même temps**) :
+    - sans réaction : 6,95 µs par pas ;
+    - 64 réactions : 44,9 µs ;
+    - 64 réactions avec mouvements : **63,1 µs, soit +56 µs (0,17 % d'un pas)** ;
+    - le surcoût des réactions sans mouvement reste celui d'avant : 37,8 µs ici (39,7 sur `ebc03df`, même banc sans la variante).
+  - **Aucune image de plus en jeu.** Les mouvements sont des clips du moteur d'animation, dans le pas fixe ; le rendu reste à 20 images/s, plafond 30.
+  - **Éditeur, dans la page** (1440 × 900 ; images réellement dessinées comptées par les appels de dessin WebGL ; temps synchrone du gestionnaire ; une série) :
+    - ouvrir « Automatiser » sur `reactions` : 549 ms en médiane (633 au pire), contre 587 (590) avant ; sur `mouvements` : 718 ms, une fois ;
+    - renommer une réaction : 6,7 ms en médiane (11,6 au pire), contre 5,6 (8,4) avant ;
+    - sur `mouvements` : changer une durée dans la liste 7,5 ms (9,5) ; renommer 6,4 ms en liste, 4,7 ms en chronologie ;
+    - **tête de lecture** : 0,3 ms de gestionnaire en médiane (2,3 au pire), puis **une seule image** dessinée en 2 s ;
+    - **au repos, 5 s, chronologie ouverte : 0 image dessinée** ; **en mode « Enregistrer », au repos : 0 image** ; atelier `reactions`, avant comme après : 0.
+  - **Taille** (octets, `gzip -9`, construction de `ebc03df` dans un arbre à part) :
+    - `automation-editor` : 187,2 → **237,0 ko** (61,9 → 78,2 gzip) ; sa feuille de style : 31,0 → 35,6 ko ;
+    - `lab-editing` (éditeur de « Construire ») : 200,7 → 215,6 ko ;
+    - `marking` (partagé) : 193,1 → 199,2 ko ;
+    - la boucle de la session (horloge et cadence du rendu) sort de `session` (298,7 → 278,4 ko) dans un module partagé `engine` de 23,9 ko, parce que l'aperçu de la chronologie s'en sert. Elle est préchargée avec `session` : +3,6 ko pour les deux ;
+    - nouveaux : `preview` 3,0 ko, `motions-lab` 2,1 ko (avec la scène seulement) ;
+    - **total du site : +75,8 ko (+25,8 gzip)**. Chargement de départ : `lab-catalog` +0,8 ko, `sandbox-objectives` +0,4 ko ; les ateliers restent chargés à la demande.
+- **Limites (ce qui n'est pas fait ou pas sûr)** :
+  - **MV-0** : ni maquette, ni essai par un auteur ;
+  - pose sur un seul objet à la fois ; pas de décalage « chenillard » d'un mouvement enregistré sur plusieurs cibles ;
+  - pas de « Montrer l'arrivée » d'un mouvement réglé par champs, pas de trajet dessiné ;
+  - les losanges se retirent à la tête de lecture, ils ne se glissent pas un par un ;
+  - pendant l'essai, pas de tête de lecture qui avance : l'action en cours est surlignée, comme avant ;
+  - **le cadrage des plans par sujet ne contourne pas les murs** (recours : une caméra posée dans « Animer ») ;
+  - une cinématique de réaction ne se passe pas ;
+  - durées de R-01 inconnues d'avance (dessinées en pointillés) ;
+  - pas de vignettes des mouvements enregistrés ; export d'un mouvement seulement par « Affiner dans « Animer » » ;
+  - « Convertir en réaction » une séquence entière n'est pas fait : seule une action « Jouer » d'une animation à clés d'un objet se simplifie ;
+  - « Répéter » et « Si » sont nommés en tête de leurs barres, sans bandeau dessiné ;
+  - rotation et taille restent visuelles (docs/39 § 14).
+- **Prochaines tâches** :
+  - essai MV-0 par un ou deux auteurs, sur les trois tâches de docs/46 § 12 ;
+  - cadrage qui évite les murs ;
+  - pose sur plusieurs objets ;
+  - qualification sur ancien PC.
+
+  Prochain numéro d'ADR libre : 0083.
+
+## Étude : animer depuis les réactions — mouvements, chronologie et mise en scène dans une seule fiche (docs/46) (2026-12-05)
+
+Base `86fea59`, branche `claude/vibrant-goldberg-rk5rv8`.
+
+**État : étude seulement. Aucun code, aucun schéma, aucun test modifiés ; rien n'est mesuré ni essayé par un auteur. Les nombres de gestes du § 9 sont des estimations.**
+
+- **Demande du concepteur.** Une étude d'amélioration graphique pour simplifier la construction des actions, réactions et cinématiques, avec plus de flexibilité sur les animations tout en restant très intuitive.
+- **Constat** ([docs/46](46-etude-mouvements-et-mise-en-scene.md) § 3–4). Faire bouger quelque chose en réaction demande deux ateliers et trois formes d'écriture : le mouvement dans « Animer », le déclenchement dans une réaction, la caméra dans une cinématique. La liste « Faire » est strictement séquentielle (pas de « en même temps »), le temps n'y est pas visible, et rien n'existe entre le préréglage fermé et la timeline à clés. Vingt-neuf notions rencontrées pour sept cas courants.
+- **Proposition** (§ 6–7) :
+  - un départ « après / avec la précédente » sur chaque action ;
+  - deux vues de « Faire », Liste et Chronologie, sur les mêmes données ;
+  - des actions « Mouvement » (déplacer, tourner, apparaître, fondu, couleur, clignoter…), relatives par défaut, réglées en montrant l'arrivée dans la vue 3D ;
+  - la caméra par sujet (« Montrer [objet] ») et les actions de R-01 dans la fiche, avec « Prendre la main » : une cinématique devient une réaction ;
+  - des mouvements enregistrés, réutilisables par rôle ;
+  - une section « Ambiance » dans l'inspecteur de « Construire » ;
+  - « Animer » devient le niveau expert, avec des passerelles dans les deux sens.
+- **Données esquissées** (§ 8) : schéma v35 additif ; les mouvements passent par le moteur d'animation existant, sans second moteur ; contrat de performance inchangé.
+- **Lots proposés** MV-0 à MV-10 (§ 12), en commençant par une maquette cliquable essayée par un auteur (MV-0). Décisions à prendre au § 13, dont l'abandon de l'atelier « Mettre en scène » (AT-2 de docs/41) au profit de la fiche.
+- **Décisions du concepteur, le même jour** ([ADR 0081](adr/0081-mouvements-stockes-et-cles-posees-dans-la-vue.md), docs/46 § 13) :
+  - les mouvements sont **stockés tels qu'écrits** ; ils se créent aussi **en posant des clés sur l'objet sélectionné dans la vue 3D** : déplacer, tourner ou agrandir l'objet, poser une clé plus loin sur la chronologie, et le mouvement entre les deux poses est créé (docs/46 § 6.5) ;
+  - l'atelier « Mettre en scène » est **reporté, pas abandonné** : à reconsidérer une fois la logique du Lab validée.
+- **Prochaine tâche** : réponse aux points encore ouverts du § 13 (relatif par défaut, plans par sujet, ambiance dans « Construire », séquences existantes, maquette MV-0 avant le code). Prochain numéro d'ADR libre : 0080. *Suite : entrée ci-dessus (lots MV-1 à MV-10, ADR 0082).*
+
+## Tri des niveaux de démonstration : salles retirées, campagne sur plan 2D, galeries fusionnées (2026-12-05)
+
+Branche `claude/magical-lovelace-2nh3wx`. ADR 0080 (points 6 et 7, conséquences).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Salles retirées** (liste validée par l'utilisateur) : vitrine (`showcase`), bureau à taille humaine (`demo`), batterie limitée (`battery`), modules du robot (`modules`), terrain accidenté (`accidente`).
+  - Les démos reprennent ce qu'elles montraient. Les Bureaux gagnent la planche jusqu'à un interrupteur hors de portée du sol. Le Hangar gagne la lampe et le saut par disquette, l'appareil photo interdit et un capteur de lumière qui déverrouille la sortie.
+  - Les anciennes clés ouvrent la démo qui les reprend (`resolveLabScene`). Le Lab s'ouvre sur la Démo 1 (`labCatalog[0]`).
+  - Leurs tests jouent maintenant les démos : capacités, batterie, terrain et suspension, explication « pourquoi » (montage écrit dans le test), styles, besoins du niveau, benchmarks B03 (Bureaux) et B06 (Hangar), Studio (caméra, panneau droit, outils, arborescence), page joueur, planche et dévers au clavier.
+- **Campagne** : les sept salles sont construites depuis un plan 2D (`src/content/campaign/rooms.ts`, contenu en JSON au format courant) :
+  - ids, objets, sorties et positions sont inchangés : le manifeste et les sauvegardes restent valides ;
+  - la porte du plan suit son signal par un fil, et une réaction l'annonce une fois ;
+  - `closeRoom` est retiré, les anciennes salles sont gardées en fixtures de test (`tests/fixtures/campaign-v1/`) ;
+  - `roomShell` lit la structure nommée par un plan.
+- **Galeries** : le kit, les objets d'énigme, la surveillance et les haut-parleurs (environ 186 objets) forment deux salles en plan 2D, `galerie-kit` et `galerie-voix`. Chacune a deux ailes reliées par un passage. Chaque aile est une station qui garde l'ancienne clé et ses objectifs.
+- **Tests** (après fusion de `main`, `c6daf0c`) :
+  - `npm run typecheck` et `npm run lint` : sans erreur.
+  - `npx vitest run` : 157 fichiers, 2531 passés, 2 ignorés.
+  - Suite navigateur complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off`, rendu logiciel, 22,8 min) : 195 passés, 1 échoué. L'échec est `engine-settings.spec.ts` « filtrage des ombres sans compiler de shader » (35 programmes au lieu de 34), qui échoue déjà sur `main`.
+- **Limites** :
+  - le saut sur le seuil du Hangar et la descente de sa mezzanine sont joués dans `World` ;
+  - les mesures historiques (docs/32, docs/39, docs/engine) qui citent la vitrine restent datées, et B03 et B06 portent sur de nouvelles salles, non mesurées sur matériel ;
+  - les styles de salle s'appliquent aux pièces d'un plan par entité, pas encore par les thèmes du plan.
+- **Suite** : aucune tâche restante du tri ; playtest humain des démos et de la campagne.
+
+## Démos joueur refaites avec les outils du Lab (2026-12-05)
+
+Branche `claude/magical-lovelace-2nh3wx`. ADR 0080.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Quatre démos** (`src/content/demos/`, clés `reveil`, `bureaux`, `laboratoire`, `hangar`). Chacune :
+  - part d'un plan d'étage (écrit, ou un modèle du plan 2D) ;
+  - est meublée avec la palette et le kit ;
+  - ouvre ses portes par des réactions ;
+  - a ses réglages de niveau (capacités, attente, chargement, batterie pour les Bureaux) et ses objectifs ;
+  - a une porte condamnée sur un mur extérieur.
+
+  Ce sont des documents de salle ordinaires, ouverts dans le Lab par `?page=studio&scene=<clé>&edit=1`.
+- **README** : la liste « Jouer aux niveaux de démo » donne la campagne et les quatre démos. `?page=jouer` sans clé ouvre la démo 1.
+- **Tests** :
+  - `npm test` : 158 fichiers, 2 532 passés, 2 ignorés. `tests/demos.test.ts` (8 cas) joue chaque démo de bout en bout dans `World` ;
+  - navigateur : `tests/e2e/demos.spec.ts` (2 passés) : les quatre démos s'ouvrent sur la page joueur sans outil du Lab, et le début de la démo 1 se joue au clavier ;
+  - `presentation.test.ts` et `sandbox-check.test.ts` ont été précisés (ADR 0080).
+  - navigateur, autour de la page joueur : `player.spec.ts` et `sandbox.spec.ts` passés (42 tests avec `demos.spec.ts`, deux relances) ;
+  - correction : le bouton du repère de la caméra s'appelait « Repère de rotation » et rendait ambigu le sélecteur « Rotation » de la barre (`sandbox.spec.ts`, « édite la salle dans la vue 3D », cassé depuis le lot du repère). Il s'appelle maintenant « Pivot de la caméra ».
+- **Limites** : la photo de la démo 3 est vérifiée par son contenu, pas par une prise de vue rendue. Le saut de la démo 4 est joué dans `World`, pas au clavier.
+- **Suite** :
+  - supprimer les anciennes salles que les démos couvrent, après validation de la liste, et déplacer leurs tests ;
+  - migrer la campagne vers le plan 2D et les réactions ;
+  - fusionner les galeries d'objets dans la galerie du kit.
+
+## Plan 2D : portes sur un mur extérieur, fermées tant qu'elles ne mènent nulle part (2026-12-05)
+
+Branche `claude/magical-lovelace-2nh3wx`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel).**
+
+- **Validation** (`checkFloorPlan`, `src/content/floor-plan.ts`) :
+  - une porte qui monte ou une porte coulissante est acceptée sur un mur extérieur (`leadsNowhere`) ;
+  - un passage, une arche ou un passage bas y restent refusés, car ils ouvriraient sur le vide ;
+  - une porte à cheval entre un mur intérieur et l'extérieur est refusée.
+- **Construction** :
+  - la porte est générée fermée, solide et sans mécanisme, avec le libellé « Porte condamnée · *pièce* » ;
+  - pas de volume d'approche ni de fil ;
+  - le linteau porte le nom de la seule pièce.
+- **Évolution du plan** (`applyFloorPlan`) : une pièce ajoutée derrière en fait une vraie porte, avec son approche. Si la pièce disparaît, la porte se referme et les fils de l'auteur vers elle sont retirés.
+- **Plan 2D** (`src/apps/plan/render.ts`, `floor-plan-dialog.ts`) : la porte est tracée en gris pointillé, et la barre indique « Condamnée : ne mène nulle part » à la place de « S'ouvre à l'approche ». Le message de refus dit ce qui est permis.
+- **Tests** :
+  - `npm test` : 157 fichiers, 2 524 passés, 2 ignorés. Nouveau cas dans `tests/floor-plan.test.ts` : porte extérieure fermée, sans mécanisme ni approche, qui bloque l'ouverture ; elle s'ouvre quand une pièce est ajoutée derrière ; refermée, son fil est retiré ; le passage reste refusé.
+  - Navigateur : `agir-studio.spec.ts` « plan d'étage » (2 passés), avec passage refusé puis porte acceptée sur le mur extérieur de la nouvelle pièce.
+
+## Éditeur : repère de rotation de la caméra d'édition (2026-12-05)
+
+Branche `claude/magical-lovelace-2nh3wx`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Demande** : un repère peu intrusif du centre de rotation de la caméra d'édition, montré quand on manipule la caméra, avec un bouton tout à gauche de la barre du haut pour le masquer ou le montrer.
+- **Rendu** (`src/rendering/editor-pivot.ts`) :
+  - une croix de trois traits aux couleurs des axes et un point clair ;
+  - si le point est en hauteur, un pointillé jusqu'au sol et un anneau au sol ;
+  - dessiné par-dessus les objets en transparence, de taille constante à l'écran (2 % de la distance de la caméra) ;
+  - un seul groupe, créé à la première apparition, sans ombre ni texture ;
+  - placé sur le point que la caméra regarde vraiment, qui suit l'adoucissement de la caméra.
+- **Session** (`src/apps/session.ts`, `updatePivot`) :
+  - affiché dès que la mise au point ou l'orbite change, puis masqué 1 s après (`PIVOT_LINGER`) ;
+  - un seul minuteur réveille la boucle pour l'image qui le masque. Il ne compte ni dans la signature de l'image ni dans le rythme : pendant le mouvement, la vue se redessinait déjà ;
+  - éditeur seulement, jamais pendant une caméra de cinématique.
+- **Bouton** : il ouvre la barre au-dessus de la vue (`data-edit-pivot`, `aria-pressed`). Le choix est gardé dans le navigateur (`src/apps/edit-pivot-pref.ts`) et réappliqué à chaque reconstruction de la vue (`src/apps/lab.ts`).
+- **Tests** :
+  - `npm run typecheck`, `npm run lint` : OK.
+  - `npm test` : 157 fichiers, 2 523 passés, 2 ignorés. Nouveau : `tests/editor-pivot.test.ts` (taille à l'écran, pointillé et anneau en hauteur seulement, rien à redessiner si rien n'a bougé).
+  - Navigateur : nouveau test `agir-studio.spec.ts` « repère de rotation… » (masqué au repos, montré pendant un glisser, masqué ensuite, bouton en tête de barre, désactivé puis gardé après rechargement). Les tests de la caméra, de l'interface, du joueur, de Config Mesh et de l'arborescence passent aussi : 11 passés.
+- **Limite** : la lisibilité de la croix (traits de 1 px) reste à juger sur matériel et à grande distance.
+
+## Joueur : clic droit pour la lampe, bouton « Expo auto » retiré ; arborescence en cubes, icônes robot et soleil (2026-12-05)
+
+Branche `claude/magical-lovelace-2nh3wx`.
+
+**État : implémenté et testé (navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Clic droit en jeu** (`src/apps/session.ts`) : il ne passe plus aux jumelles, qui changeaient la vue ; elles restent sur B. Il allume ou éteint la lampe du robot, comme F.
+  - Il passe par la même action que F, donc il est refusé avec sa raison si la capacité « Lampe » est interdite dans le niveau ou attend sa disquette.
+  - Un glisser au clic droit ne tourne pas la vue. En édition, le clic droit déplace toujours la vue.
+  - Les aides du joueur et du Lab l'indiquent.
+  - L'état est exposé sur le canvas (`data-robot-lamp`) pour les tests.
+- **Bouton « Expo auto »** retiré de la vue du robot (`src/apps/robot-view-hud.ts`) : les photos sont en exposition automatique. Aucune logique ne lit les pixels, et les énigmes photo restent vérifiées.
+- **Arborescence** :
+  - le type de mesh est un petit cube isométrique, gris, vert ou bleu, et un cube jaune en pointillés pour un déclencheur ;
+  - le robot a son icône à gauche du nom, la lumière globale et ses soleils une icône soleil, « Ciel et sol » une icône de ciel.
+- **Tests** :
+  - `npm run typecheck`, `npm run lint` : OK.
+  - `npm test` : 156 fichiers, 2 522 passés, 2 ignorés.
+  - Navigateur (`player`, `photo-optics`, `mesh-config`, `capabilities`, `interface` et les tests de l'arborescence et du plan d'étage d'`agir-studio`) : tous passés.
+  - Deux nouveaux tests joueur : sur la démo, pas de bouton d'exposition, le clic droit allume puis éteint la lampe sans bouger la caméra ; sur la salle des modules, le clic droit est refusé tant que la disquette n'est pas installée.
+  - Le test photo n'utilise plus le bouton d'exposition.
+
+## Lab : Config Mesh dans l'inspecteur, arborescence par salle avec le type de mesh (ADR 0079) (2026-12-05)
+
+Branche `claude/magical-lovelace-2nh3wx`, base `38b1457`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Gain de simulation mesuré au banc Node. Pas qualifié sur matériel.**
+
+- **Format v34** (`src/content/mesh-config.ts`, migration identité) :
+  - `mesh` facultatif : `geometric`, `lod`, `lock`, `robot`, `camera`, `optics`, `receiveShadow`, `hidden`, chaque champ écrit seulement s'il s'écarte du défaut ;
+  - type et comportement physique déduits, conversions pures, validation `meshIssues` ;
+  - parité vérifiée sur toutes les scènes du Lab et de la campagne : une salle sans `mesh` est inchangée.
+- **Runtime** (`src/runtime/mesh-registry.ts`) : registres `robot`, `ground`, `slopes`, `camera`, `opaque`, construits une fois par monde.
+  - Déplacement, sol, rampes, gripper, orbite, faisceaux, projection photo, visée et lampes ne parcourent que leur registre.
+  - Un objet visuel n'est dans aucun : pas de collider, aucun test.
+  - Rendu : `receiveShadow` entre dans la clé de lot du kit, et `hidden` retire l'objet du dessin en jeu. L'éditeur le montre toujours.
+- **Cuisson** (`src/content/collision-bake.ts`, `src/apps/collision-geometry.ts`) : enveloppe en 6 tranches, voxels 4³ et 8³, fusion gloutonne, réduction à 12 boîtes, stockées dans `colliders`. Un changement de modèle recalcule le même LOD ; s'il est verrouillé et impossible, il est refusé.
+- **Inspecteur** (`src/apps/mesh-panel.ts`) : section « Config Mesh » juste avant « Apparence ».
+  - Réglages : type, LOD et cadenas, comportement physique, collisions robot et caméra, interaction, lasers et projecteur, ombres, visibilité.
+  - Seuls les réglages du type sont affichés. Une sélection multiple s'applique en un pas d'annulation, et les LOD verrouillés sont respectés.
+  - « Voir les collisions » relie enfin le calque debug à l'interface, en couleurs par type.
+  - Doublons retirés : la case « Plateau et pieds » du Lab (c'est le LOD « Primitives combinées ») et la section « Saisie » de la fiche, déplacée dans « Interaction ».
+- **Arborescence** (`src/apps/scene-tree.ts`) :
+  - une marque de type devant chaque nom, recalculée à chaque modification ;
+  - tout est rangé par salle : un groupe ouvert sans plan d'étage ; avec un plan, une salle par pièce, plus « Hors des pièces » ;
+  - le robot et la lumière globale restent en tête ;
+  - la flèche d'une salle sélectionne tout son contenu, ce qui sert de réglage de groupe.
+- **Scène reproductible** : `?page=studio&scene=config-mesh` (`src/content/mesh-config-lab.ts`, objectifs `zone` puis `lamp`). Elle contient une table en mesh précis verrouillé, un bureau simplifié, une plante visuelle, une zone déclencheur, une vitre qui laisse passer la lumière, un rideau traversable, un mur invisible et une caisse poussable.
+- **Mesures** :
+  - Banc de simulation (`AGI_R_BENCH_RUNS=3 npm run bench:sim`, `docs/engine/data/sim-bench-avant-mesh.json` contre `sim-bench-apres-mesh.json`) : **0 différence d'état final sur 384**. Le temps par pas baisse dans tous les modes :
+
+    | Mode | Avant (µs) | Après (µs) | Écart |
+    |---|---|---|---|
+    | Repos | 252,4 | 232,6 | −7,8 % |
+    | Conduite | 522,8 | 442,2 | −15,4 % |
+    | Conduite + lampe | 522,8 | 441,4 | −15,6 % |
+    | Conduite + projecteur | 656,9 | 585,7 | −10,8 % |
+
+  - Dans les scènes du Lab, sur 2 503 corps, 1 312 sont dans le registre du robot : 48 % sortent des boucles.
+  - Cuisson (Node, une fois, dans l'éditeur) : 0,8 à 4 ms en simplifié ou précis, 7 à 16 ms en enveloppe.
+- **Tests** :
+  - `npm run typecheck` et `npm run lint` : OK.
+  - `npm test` : 156 fichiers, 2 522 passés, 2 ignorés. Nouveaux : `mesh-config`, `mesh-registry`, `collision-bake` (dont le changement de modèle et le verrou), `mesh-config-lab` (registres, conduite sous la table, à travers le rideau, arrêt sur la vitre et le mur invisible ; un contrôle sans cuisson confirme que la table arrête le robot).
+  - `npm run build` : OK.
+  - Navigateur : `tests/e2e/mesh-config.spec.ts`, 1 passé. Il couvre l'ordre de l'arborescence, les marques, la section avant « Apparence », les réglages par type, l'annulation et le rétablissement, l'option robot, le LOD verrouillé, la salle entière et « Voir les collisions ».
+  - Suite navigateur complète à `bdbc4d2` (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off`, rendu logiciel, 20,5 min) : 189 passés, 1 échoué. L'échec est `engine-settings.spec.ts` « filtrage des ombres sans compiler de shader » (32 programmes au lieu de 31), qui échoue déjà sur `main`.
+- **Limites** :
+  - Pas de cuisson depuis un modèle importé (GLB) : il garde ses boîtes.
+  - L'enveloppe est faite de tranches de boîtes, le moteur ne collisionnant que des boîtes.
+  - Gain non mesuré sur matériel, ni dans le navigateur.
 
 ## Studio : seconde passe d'ergonomie de l'onglet « Réactions » d'« Automatiser », et les réactions dans l'inspecteur de « Construire » (docs/45) (2026-12-05)
 

@@ -2,18 +2,29 @@ import { animationCues } from '../../content/animation/schema';
 import { cueLabels } from '../../content/animation/words';
 import { roomSchema, type Room } from '../../content/room';
 import {
-  comparisons, comparisonWords, reactionMemories, REACTION_LIMITS, rerunModes, walkSteps,
-  type Comparison, type Condition, type Memory, type Reaction, type Rerun, type Step, type Term, type Trigger,
+  comparisons, comparisonWords, reactionMemories, REACTION_LIMITS, rerunModes, terminalEvents, terminalEventWords, terminalOps, terminalOpWords, terminalTargets, walkSteps,
+  type Comparison, type Condition, type Memory, type Reaction, type Rerun, type Step, type Term, type TerminalOp, type Trigger,
 } from '../../content/reactions';
 import {
   actionKey, detects, freshId, isInteractive, linkedInputs, memoryKindNames, memoryText, objectActions, objectRoles, objectTerms, objectTriggers,
-  reactionObjects, reactionSentence, reactionSummary, reactionWarnings, roomIds, sentenceParts, stepFamily, stepText, toId, triggerFamily,
+  motionSummary, reactionObjects, reactionSentence, reactionSummary, reactionWarnings, roomIds, sentenceParts, stepFamily, stepText, toId, triggerFamily,
   type StepFamily, type TriggerFamily,
 } from '../../content/reaction-words';
 import { applyModel, reactionModels } from '../../content/reaction-models';
 import { describeError } from '../../content/validation-messages';
+import { faceIds } from '../../content/console-faces';
+import { terminalModes, terminalModeWords } from '../../content/terminals';
+import { messageTable } from '../../content/terminal-edit';
 import type { World } from '../../runtime/world';
 import { icon, type IconName } from '../icons';
+import { button, el, glyph, iconButton, iconNode, numberField, select, textField } from './reaction-dom';
+import { motionFields, motionPickGroups, motionStep, motionSubject, motionSubjectGroups } from './reaction-step-fields';
+import { reactionTimeline, replaceAtPath, timingAt, withDelay, withStart } from '../../content/reaction-timeline';
+import { stretchMotion } from '../../content/motion-edit';
+import type { AnimationEngine, CameraPose } from '../../runtime/animation/engine';
+import { ReactionPosing } from './reaction-posing';
+import { motionCard, motionUsers, refineInAnimer, saveAsMotion, simplifyPlay } from './saved-motions';
+import { timelineView } from './reaction-timeline-view';
 
 /**
  * The reactions of the room in the atelier « Automatiser » (docs/45 § 9, § 11): on the left what
@@ -30,6 +41,9 @@ export interface ReactionsPanelHost {
   report(text: string): void;
   /** Commits a room through the editor: one undo step; false when refused. */
   commit(candidate: Room): boolean;
+  /** Ctrl+Z / Ctrl+Y from a key, a bar or a button of the panel that has the focus (a text field keeps its own). */
+  undo?(): void;
+  redo?(): void;
   /** The object selected in the 3D view or the tree. */
   selected(): string | undefined;
   /** Selects an object in the 3D view (to show what a field names). */
@@ -37,96 +51,23 @@ export interface ReactionsPanelHost {
   /** Starts the test of the level (« Tester »), from the atelier. */
   play(): void;
   world(): World;
+  /** Shows an animation preview in the edit view (the reaction at the timeline's play head); undefined: the room. */
+  preview?(engine: AnimationEngine | undefined): void;
+  /** Looks through a camera in the edit view; undefined: the editor's own view. */
+  camera?(pose: CameraPose | undefined): void;
 }
 
 type ListKey = 'steps' | 'then' | 'else';
 /** Where a list of actions is in a reaction: the top list, or inside « Répéter » / « Si ». */
 type ListPath = readonly (number | ListKey)[];
-type Chosen = { readonly kind: 'reaction' | 'memory'; readonly id: string } | undefined;
-type Tab = 'reactions' | 'memories';
+type Chosen = { readonly kind: 'reaction' | 'memory' | 'motion'; readonly id: string } | undefined;
+type Tab = 'reactions' | 'memories' | 'motions';
 
-const triggerIcons: Readonly<Record<TriggerFamily, IconName>> = { object: 'hand', memory: 'memory', clip: 'film', message: 'send', time: 'clock', level: 'flag' };
-const stepIcons: Readonly<Record<StepFamily, IconName>> = { object: 'hand', time: 'clock', memory: 'memory', clip: 'film', sound: 'sound', say: 'message', send: 'send', control: 'branch' };
+const triggerIcons: Readonly<Record<TriggerFamily, IconName>> = { object: 'hand', memory: 'memory', clip: 'film', message: 'send', time: 'clock', level: 'flag', terminal: 'terminal' };
+const stepIcons: Readonly<Record<StepFamily, IconName>> = { object: 'hand', motion: 'move', camera: 'camera', robot: 'robot', time: 'clock', memory: 'memory', clip: 'film', sound: 'sound', say: 'message', send: 'send', terminal: 'terminal', control: 'branch' };
 const stepFamilyNames: Readonly<Record<StepFamily, string>> = {
-  object: 'Objet', time: 'Temps', memory: 'Mémoire', clip: 'Animation', sound: 'Son', say: 'Message au joueur', send: 'Message aux réactions', control: 'Déroulement',
+  object: 'Objet', motion: 'Mouvement', camera: 'Caméra', robot: 'R-01', time: 'Temps', memory: 'Mémoire', clip: 'Animation', sound: 'Son', say: 'Message au joueur', send: 'Message aux réactions', terminal: 'Terminal programmable', control: 'Déroulement',
 };
-/** Icons parsed once, then cloned: a card redrawn at each change holds dozens of them. */
-const parsedIcons = new Map<IconName, Element>();
-function iconNode(name: IconName): Node {
-  let parsed = parsedIcons.get(name);
-  if (!parsed) {
-    const holder = document.createElement('span');
-    holder.innerHTML = icon(name);
-    parsed = holder.firstElementChild!;
-    parsedIcons.set(name, parsed);
-  }
-  return parsed.cloneNode(true);
-}
-/** An icon in a span, for the families of the list and the card. */
-const glyph = (name: IconName, family?: string, title?: string) => {
-  const node = document.createElement('span');
-  node.className = 'rx-ico';
-  if (family) node.dataset.family = family;
-  if (title) node.title = title;
-  node.append(iconNode(name));
-  return node;
-};
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<Record<string, string>> = {}, ...children: (Node | string | undefined)[]) => {
-  const node = document.createElement(tag);
-  for (const [name, value] of Object.entries(props)) {
-    if (value === undefined) continue;
-    if (name === 'text') node.textContent = value;
-    else if (name === 'class') node.className = value;
-    else node.setAttribute(name, value);
-  }
-  for (const child of children) if (child !== undefined) node.append(child);
-  return node;
-};
-const button = (text: string, props: Partial<Record<string, string>> = {}, onclick?: () => void) => {
-  const node = el('button', { type: 'button', ...props, text });
-  if (onclick) node.onclick = onclick;
-  return node;
-};
-/** A button with an icon and a name for screen readers (and a tooltip). */
-const iconButton = (name: IconName, label: string, props: Partial<Record<string, string>> = {}, onclick?: () => void) => {
-  const node = button('', { class: 'rx-icon-button', 'aria-label': label, title: label, ...props }, onclick);
-  node.append(iconNode(name));
-  return node;
-};
-function select(key: string, options: readonly (readonly [string, string] | { readonly group: string; readonly options: readonly (readonly [string, string])[] })[], value: string, onchange: (value: string) => void, label?: string) {
-  const node = el('select', { 'data-key': key, ...(label ? { 'aria-label': label } : {}) });
-  for (const option of options) {
-    if ('group' in option) {
-      if (!option.options.length) continue;
-      const group = el('optgroup', { label: option.group });
-      for (const [optionValue, text] of option.options) group.append(new Option(text, optionValue));
-      node.append(group);
-    } else node.append(new Option(option[1], option[0]));
-  }
-  node.value = value;
-  // A value no longer offered (an object deleted…) stays visible as it is, so nothing changes by itself.
-  if (node.value !== value) { node.prepend(new Option(`(${value || 'à choisir'})`, value)); node.value = value; }
-  node.onchange = () => onchange(node.value);
-  return node;
-}
-function numberField(key: string, value: number, onchange: (value: number) => void, props: { min?: number; max?: number; step?: number; label?: string } = {}) {
-  const node = el('input', { type: 'number', 'data-key': key, class: 'rx-number', ...(props.label ? { 'aria-label': props.label, title: props.label } : {}) });
-  if (props.min !== undefined) node.min = String(props.min);
-  if (props.max !== undefined) node.max = String(props.max);
-  node.step = String(props.step ?? 'any');
-  node.value = String(value);
-  node.onchange = () => { const next = Number(node.value.replace(',', '.')); if (Number.isFinite(next)) onchange(next); };
-  return node;
-}
-function textField(key: string, value: string, onchange: (value: string) => void, props: { label?: string; list?: string; max?: number; placeholder?: string } = {}) {
-  const node = el('input', { type: 'text', 'data-key': key, ...(props.label ? { 'aria-label': props.label } : {}), ...(props.list ? { list: props.list } : {}), ...(props.placeholder ? { placeholder: props.placeholder } : {}) });
-  node.maxLength = props.max ?? 80;
-  node.value = value;
-  node.onchange = () => onchange(node.value.trim());
-  return node;
-}
-
 /** The list at `path` in `steps`, replaced by what `change` makes of it (immutably). */
 function editList(steps: readonly Step[], path: ListPath, change: (list: Step[]) => Step[]): Step[] {
   if (!path.length) return change([...steps]);
@@ -153,6 +94,13 @@ function keyOf(steps: readonly Step[], target: Step, prefix = 'do'): string | un
   return undefined;
 }
 /** A copy of `item` without `key` (an optional field set back to absent). */
+/** The entries of « + action » and of the subject select made by reaction-step-fields. */
+const motionPickIds = new Set(motionPickGroups.flatMap(group => group.picks.map(pick => pick.id)).concat(motionSubjectGroups.flatMap(group => group.options.map(([id]) => id))));
+const isMotionPick = (id: string) => motionPickIds.has(id);
+/** `next` keeping when `step` starts (after or with the one above, its delay). */
+function keepTiming(step: Step, next: Step): Step {
+  return withDelay(withStart(next, step.start === 'with' ? 'with' : 'after'), step.delay);
+}
 function without<T extends object, K extends keyof T>(item: T, key: K): Omit<T, K> {
   const copy = { ...item };
   delete copy[key];
@@ -170,6 +118,7 @@ function moved<T>(list: readonly T[], from: number, to: number): T[] {
 interface PickEntry { readonly id: string; readonly label: string; readonly hint: string; readonly icon: IconName; readonly family: StepFamily }
 const pickGroups: readonly { readonly label: string; readonly picks: readonly PickEntry[] }[] = [
   { label: 'Objets', picks: [{ id: 'object', label: 'Commander un objet', hint: 'ouvrir, allumer, régler…', icon: 'hand', family: 'object' }] },
+  ...motionPickGroups,
   { label: 'Temps', picks: [
     { id: 'wait', label: 'Attendre', hint: 'une durée', icon: 'clock', family: 'time' },
     { id: 'wait-until', label: 'Attendre que…', hint: 'un état devienne vrai', icon: 'clock', family: 'time' },
@@ -185,7 +134,8 @@ const pickGroups: readonly { readonly label: string; readonly picks: readonly Pi
   ] },
   { label: 'Mémoires et messages', picks: [
     { id: 'memory', label: 'Changer une mémoire', hint: 'oui / non, compter, étape', icon: 'memory', family: 'memory' },
-    { id: 'send', label: 'Envoyer un message', hint: 'à d’autres réactions', icon: 'send', family: 'send' },
+    { id: 'send', label: 'Envoyer un message', hint: 'à d’autres réactions et aux terminaux', icon: 'send', family: 'send' },
+    { id: 'terminal', label: 'Commander un terminal', hint: 'faire dire, dialogue, commande, indice…', icon: 'terminal', family: 'terminal' },
     { id: 'clip', label: 'Une animation', hint: 'jouer, arrêter, attendre', icon: 'film', family: 'clip' },
   ] },
 ];
@@ -201,11 +151,13 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       <div class="rx-tabs" role="tablist" aria-label="Contenu de la liste">
         <button type="button" role="tab" data-rx-tab="reactions" aria-selected="true">Réactions <b data-rx-count="reactions"></b></button>
         <button type="button" role="tab" data-rx-tab="memories" aria-selected="false">Mémoires <b data-rx-count="memories"></b></button>
+        <button type="button" role="tab" data-rx-tab="motions" aria-selected="false" title="Mouvements enregistrés : un geste écrit une fois, rejoué sur n’importe quel objet">Mouvements <b data-rx-count="motions"></b></button>
       </div>
       <input type="search" data-rx-find placeholder="Chercher…" aria-label="Chercher une réaction ou une mémoire">
       <div class="rx-selection" data-rx-selection hidden></div>
       <div class="rx-list" data-rx-list role="list" aria-label="Réactions"></div>
       <div class="rx-list" data-rx-memories role="list" aria-label="Mémoires" hidden></div>
+      <div class="rx-list" data-rx-motions role="list" aria-label="Mouvements enregistrés" hidden></div>
       <details class="rx-warnings" data-rx-warnings open hidden><summary></summary><div data-rx-warning-list></div></details>
     </aside>
     <section class="rx-card" data-rx-card aria-label="Fiche"></section>
@@ -217,6 +169,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   const q = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const list = q('[data-rx-list]');
   const memoriesBox = q('[data-rx-memories]');
+  const motionsBox = q('[data-rx-motions]');
   const card = q('[data-rx-card]');
   const models = q('[data-rx-models]');
   const find = q<HTMLInputElement>('[data-rx-find]');
@@ -239,6 +192,58 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   /** The card being written: the stored reaction, or a change not valid yet. */
   let draft: Reaction | undefined;
   let draftMemory: Memory | undefined;
+  /** « Faire » as a list or as a timeline (docs/46 § 6.3). */
+  let doView: 'list' | 'timeline' = 'list';
+  /** « + action à 2,4 s »: the next action added to the top list starts there. */
+  let placeAt: number | undefined;
+  /** Keys posed in the view and the preview at the play head (docs/46 § 6.5). */
+  const posing = new ReactionPosing({
+    room: () => room,
+    reaction: () => (draft && !issue ? reactions().find(item => item.id === draft!.id) : undefined),
+    commit: (candidate, what) => save(candidate, what),
+    report: text => host.report(text),
+    preview: engine => host.preview?.(engine),
+    camera: pose => host.camera?.(pose),
+    changed: () => renderCard(),
+  });
+  /** The preview runs while the timeline is shown or keys are posed, in the edit view only. */
+  /** « Montrer l'arrivée »: the action (path key) whose end the view shows in the list, if any. */
+  let arrival: string | undefined;
+  const syncPreview = () => {
+    if (arrival !== undefined && (doView === 'timeline' || posing.active || !editing() || chosen?.kind !== 'reaction')) arrival = undefined;
+    posing.show(editing() && chosen?.kind === 'reaction' && (doView === 'timeline' || posing.active || arrival !== undefined));
+  };
+  /** « Montrer l'arrivée » of the action at `path`, index `index`: the play head at its end, shown in the view. */
+  function arrivalFor(path: ListPath, index: number, reaction: Reaction) {
+    const at = [...path, index] as (number | ListKey)[];
+    const key = at.join('.');
+    return {
+      active: arrival === key,
+      toggle: () => {
+        if (arrival === key) { arrival = undefined; posing.seek(0); syncPreview(); renderCard(); return; }
+        const item = reactionTimeline(reaction.do, room?.motions ?? []).items.find(entry => entry.path.join('.') === key);
+        if (!item) return;
+        arrival = key;
+        posing.seek(item.start + (item.duration ?? 0));
+        syncPreview();
+        renderCard();
+        host.report(`La vue montre la salle à ${String(Math.round((item.start + (item.duration ?? 0)) * 100) / 100).replace('.', ',')} s : où l’objet arrive. Rien n’est changé dans la salle ; cliquez à nouveau pour revenir.`);
+      },
+    };
+  }
+  /** Posing keys on the action « Animer » at `path`, index `index` (its « ◆ Poser des clés » button). */
+  function posingFor(path: ListPath, index: number) {
+    const at = [...path, index] as (number | ListKey)[];
+    return {
+      active: posing.isTarget(at),
+      toggle: () => {
+        if (posing.isTarget(at)) posing.stop();
+        else { posing.start(at); }
+        syncPreview();
+        renderCard();
+      },
+    };
+  }
   /** What was stored when the draft was taken: another value means an undo or a change from elsewhere. */
   let stored = '';
   let issue = '';
@@ -287,6 +292,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     take();
     renderCard();
     renderList();
+    syncPreview();
     host.report(what);
     return true;
   }
@@ -304,6 +310,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const id = draftMemory.id;
     save({ ...room, memories: memories().map(item => (item.id === id ? draftMemory! : item)) }, 'Mémoire modifiée (Ctrl+Z pour revenir).');
   }
+  /** The list at `path` in the card's reaction, as it is now. */
+  const editListAt = (path: ListPath): Step[] => { let found: Step[] = []; editList(draft?.do ?? [], path, list => { found = list; return list; }); return found; };
   const changeSteps = (path: ListPath, change: (steps: Step[]) => Step[], what?: string) => changeReaction(reaction => ({ ...reaction, do: editList(reaction.do, path, change) }), what);
   /** Changes one reaction from the list (its switch), without opening its card. */
   function changeStored(id: string, change: (reaction: Reaction) => Reaction, what: string) {
@@ -312,16 +320,18 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   }
 
   function choose(next: Chosen) {
+    if (next?.id !== chosen?.id) { posing.stop(true); placeAt = undefined; }
     chosen = next;
     draft = undefined;
     draftMemory = undefined;
     issue = '';
     pipette = undefined;
     picker = undefined;
-    if (next) showTab(next.kind === 'memory' ? 'memories' : 'reactions');
+    if (next) showTab(next.kind === 'memory' ? 'memories' : next.kind === 'motion' ? 'motions' : 'reactions');
     take();
     renderList();
     renderCard();
+    syncPreview();
   }
   /** Takes the stored reaction or memory into the card, when it changed outside the card (undo, deletion…). */
   function take() {
@@ -334,6 +344,10 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       draft = structuredClone(found);
       issue = '';
       return true;
+    }
+    if (chosen?.kind === 'motion') {
+      if (!(room?.motions ?? []).some(item => item.id === chosen!.id)) { chosen = undefined; return true; }
+      return false;
     }
     if (chosen?.kind === 'memory') {
       const found = memories().find(item => item.id === chosen!.id);
@@ -351,6 +365,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     for (const item of root.querySelectorAll<HTMLElement>('[data-rx-tab]')) item.setAttribute('aria-selected', String(item.dataset.rxTab === next));
     list.hidden = next !== 'reactions';
     memoriesBox.hidden = next !== 'memories';
+    motionsBox.hidden = next !== 'motions';
   }
 
   // ---- Creating ----------------------------------------------------------------------------------
@@ -452,10 +467,12 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   }
   const memoryTerm = (memory: Memory): Term =>
     memory.kind === 'flag' ? { memory: memory.id, is: true } : memory.kind === 'steps' ? { memory: memory.id, step: memory.values[0]! } : { memory: memory.id, compare: 'equal', value: memory.max };
-  const knownMessages = () => [...new Set(reactions().flatMap(reaction => [
+  const knownMessages = () => [...new Set([...reactions().flatMap(reaction => [
     ...reaction.when.flatMap(trigger => (trigger.on === 'message' ? [trigger.message] : [])),
     ...[...walkSteps(reaction.do)].flatMap(({ step }) => (step.do === 'send' ? [step.message] : [])),
-  ]))];
+  ]), ...(room?.terminals?.length ? messageTable(room).map(entry => entry.message) : [])])];
+  const terminals = () => room?.terminals ?? [];
+  const terminalOptions = () => terminals().map(item => [`t:${item.id}`, item.label] as const);
   /** The object commanded by « + action »: the selection, else one this reaction does not command yet. */
   function objectStep(): Step | undefined {
     if (!room) return undefined;
@@ -494,6 +511,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if ('entity' in trigger) return `e:${trigger.entity}`;
     if ('memory' in trigger) return `m:${trigger.memory}`;
     if ('clip' in trigger) return `c:${trigger.clip}`;
+    if (trigger.on === 'terminal') return `t:${trigger.terminal}`;
     return trigger.on === 'message' ? 'msg' : trigger.on === 'every' ? 'time' : 'level';
   }
   function memoryTriggers(memory: Memory): [string, string, () => Trigger][] {
@@ -508,6 +526,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (kind === 'e') { const entity = entityOf(id); return entity ? objectTriggers(entity).map(choice => [choice.value, choice.label, choice.make]) : []; }
     if (kind === 'm') { const memory = memories().find(item => item.id === id); return memory ? memoryTriggers(memory) : []; }
     if (kind === 'c') return [['clip-starts', 'commence', () => ({ on: 'clip-starts', clip: id })], ['clip-ends', 'se termine', () => ({ on: 'clip-ends', clip: id })]];
+    if (kind === 't') return terminalEvents.map(event => [event, terminalEventWords[event], () => ({ on: 'terminal', terminal: id, event })]);
     if (kind === 'msg') return [['message', 'est envoyé', () => ({ on: 'message', message: knownMessages()[0] ?? 'signal' })]];
     if (kind === 'time') return [['every', 'toutes les…', () => ({ on: 'every', seconds: 2 })]];
     return [['level-starts', 'commence', () => ({ on: 'level-starts' })], ['objectives-done', 'est résolu (tous les objectifs)', () => ({ on: 'objectives-done' })]];
@@ -523,11 +542,12 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'Objets', options: objectOptions(item => objectTriggers(item).length > 0) },
       { group: 'Mémoires', options: memoryOptions() },
       { group: 'Animations', options: clipOptions() },
+      { group: 'Terminaux', options: terminalOptions() },
       { group: 'Autres', options: [['level', 'le niveau'], ['msg', 'un message'], ['time', 'le temps qui passe']] },
     ], subject, value => { const first = triggerEvents(value)[0]; if (first) set(first[2]()); }, 'Ce qui déclenche'));
     if ('entity' in trigger) row.append(pipetteButton(`${key}.subject`, id => { const entity = entityOf(id); const made = entity ? objectTriggers(entity).find(choice => choice.value === trigger.on) ?? objectTriggers(entity)[0] : undefined; if (!made) return false; set(made.make()); return true; }));
     const events = triggerEvents(subject);
-    row.append(select(`${key}.event`, events.map(([value, text]) => [value, text] as const), trigger.on, value => { const made = events.find(([item]) => item === value); if (made) set(made[2]()); }, 'Ce qui arrive'));
+    row.append(select(`${key}.event`, events.map(([value, text]) => [value, text] as const), trigger.on === 'terminal' ? trigger.event : trigger.on, value => { const made = events.find(([item]) => item === value); if (made) set(made[2]()); }, 'Ce qui arrive'));
     if (trigger.on === 'held' || trigger.on === 'every') row.append(numberField(`${key}.seconds`, trigger.seconds, seconds => set({ ...trigger, seconds }), { min: 0.1, max: REACTION_LIMITS.wait, step: 0.1, label: 'Secondes' }), ' s');
     if (trigger.on === 'reaches' || trigger.on === 'memory-reaches') {
       row.append(select(`${key}.compare`, comparisons.map(mode => [mode, mode === 'equal' ? 'exactement' : comparisonWords[mode].replace('vaut ', '')] as const), trigger.compare, compare => set({ ...trigger, compare: compare as Comparison }), 'Comparaison'));
@@ -538,6 +558,11 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       row.append(select(`${key}.step`, (memory?.kind === 'steps' ? memory.values : []).map(name => [name, name] as const), trigger.step, step => set({ ...trigger, step }), 'Étape'));
     }
     if (trigger.on === 'message') row.append(textField(`${key}.message`, trigger.message, text => set({ ...trigger, message: toId(text) }), { label: 'Nom du message', list: 'rx-messages', max: 60 }));
+    if (trigger.on === 'terminal') {
+      // « reçoit la commande X », « affiche… » : empty means any (docs/47 § 4).
+      row.append(textField(`${key}.detail`, trigger.detail ?? '', text => set(text.trim() ? { ...trigger, detail: toId(text) } : without(trigger, 'detail')),
+        { label: 'Lequel (commande, choix, dialogue, indice, variable ; vide : n’importe lequel)', max: 64 }));
+    }
     if (count > 1) row.append(el('span', { class: 'rx-tools' }, iconButton('close', 'Retirer ce déclencheur', { class: 'rx-icon-button rx-remove', 'data-key': `${key}.remove` }, () => changeReaction(reaction => ({ ...reaction, when: reaction.when.filter((_, at) => at !== index) })))));
     return row;
   }
@@ -602,9 +627,12 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   }
 
   function stepSubject(step: Step): string {
+    const moving = motionSubject(step);
+    if (moving) return moving;
     if ('entity' in step) return `e:${step.entity}`;
     if ('memory' in step) return `m:${step.memory}`;
     if ('clip' in step) return `c:${step.clip}`;
+    if (step.do === 'terminal') return `t:${step.terminal}`;
     return step.do;
   }
   function stepVerbs(subject: string): [string, string, () => Step][] {
@@ -617,6 +645,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       const verbs = [['play', 'Jouer'], ['wait-clip', 'Attendre la fin de'], ['stop', 'Arrêter'], ['pause', 'Mettre en pause'], ['resume', 'Reprendre'], ['rewind', 'Remettre au début']] as const;
       return verbs.map(([verb, text]) => [verb, text, () => ({ do: verb, clip: id }) as Step]);
     }
+    if (kind === 't') return terminalOps.map(op => [op, terminalOpWords[op], () => terminalStep(id, op)]);
     if (kind === 'm') {
       const memory = memories().find(item => item.id === id);
       if (!memory) return [];
@@ -626,16 +655,28 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     }
     return [];
   }
+  /** An order to a terminal with what it needs filled in: the first command, hint, dialogue or variable it names. */
+  function terminalStep(terminal: string, op: TerminalOp): Step {
+    const program = terminals().find(item => item.id === terminal);
+    const target = program ? terminalTargets(program, op)?.[0] : undefined;
+    const text = op === 'say' || op === 'append' ? 'Message du terminal' : op === 'face' ? 'happy' : op === 'mode' ? 'command' : op === 'image' ? undefined : op === 'set-var' ? 'oui' : undefined;
+    return { do: 'terminal', terminal, op, ...(target ? { target } : {}), ...(text ? { text } : {}) };
+  }
   function verbKey(step: Step): string {
+    if (step.do === 'terminal') return step.op;
     if ('entity' in step) return actionKey(step);
     if (step.do === 'set-memory') return typeof step.value === 'boolean' ? (step.value ? 'on' : 'off') : 'set-memory';
     if (step.do === 'add-memory') return step.value < 0 ? 'remove' : 'add';
     return step.do;
   }
   /** What a new subject of an action starts as (a value of the first list, or an entry of « + action »). */
-  function subjectStep(subject: string): Step | undefined {
+  function subjectStep(subject: string, preferred = host.selected()): Step | undefined {
     const verbs = stepVerbs(subject);
     if (verbs.length) return verbs[0]![2]();
+    if (room && isMotionPick(subject)) {
+      const made = motionStep(room, subject, preferred);
+      return 'refusal' in made ? undefined : made;
+    }
     switch (subject) {
       case 'object': return objectStep();
       case 'memory': { const memory = memories()[0]; return memory ? subjectStep(`m:${memory.id}`) : undefined; }
@@ -645,6 +686,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       case 'sound': return { do: 'sound', cue: 'click' };
       case 'say': return { do: 'say', text: 'Message au joueur', seconds: 4 };
       case 'send': return { do: 'send', message: knownMessages()[0] ?? 'signal' };
+      case 'terminal': { const first = terminals()[0]; return first ? terminalStep(first.id, 'say') : undefined; }
       case 'repeat': return { do: 'repeat', times: 2, steps: [{ do: 'wait', seconds: 1 }] };
       case 'if': { const term = defaultTerm(); return term ? { do: 'if', if: { mode: 'all', terms: [term] }, then: [{ do: 'wait', seconds: 1 }] } : undefined; }
       case 'stop-reaction': return { do: 'stop-reaction' };
@@ -653,10 +695,12 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   }
   /** Why an entry of « + action » is not offered here. */
   function pickRefusal(id: string, depth: number): string | undefined {
+    if (room && isMotionPick(id)) { const made = motionStep(room, id, host.selected()); return 'refusal' in made ? made.refusal : undefined; }
     if ((id === 'repeat' || id === 'if') && depth >= REACTION_LIMITS.depth) return `${REACTION_LIMITS.depth} niveaux au plus`;
     if (id === 'memory' && !memories().length) return 'créez d’abord une mémoire';
     if (id === 'clip' && !room?.animations?.clips.length) return 'aucune animation dans la salle';
     if (id === 'object' && !objectStep()) return 'aucun objet à commander';
+    if (id === 'terminal' && !terminals().length) return 'aucun terminal programmé (page « Terminaux »)';
     if ((id === 'wait-until' || id === 'if') && !defaultTerm()) return 'rien à lire dans la salle';
     return undefined;
   }
@@ -665,8 +709,11 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   function pickerMenu(path: ListPath, at: number, count: number) {
     const key = listKey(path);
     const menu = el('li', { class: 'rx-picker', role: 'menu', 'aria-label': 'Ajouter une action', 'data-rx-picker': key });
-    const add = (step: Step, name: string) => {
+    const add = (picked: Step, name: string) => {
       picker = undefined;
+      // « + action à t s »: placed at that instant (with the group there, or after it).
+      const step = placeAt !== undefined && !path.length && draft ? { ...picked, ...timingAt(draft.do, placeAt, room?.motions ?? []) } as Step : picked;
+      placeAt = undefined;
       focusAfter = `${key}.${at}.subject`;
       changeSteps(path, list => [...list.slice(0, at), step, ...list.slice(at)], `Action « ${name} » ajoutée (Ctrl+Z pour revenir).`);
     };
@@ -728,6 +775,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     return box;
   }
   function stepRow(path: ListPath, step: Step, index: number, count: number, now: string | undefined) {
+    // The reaction as stored (the arrival is read from it), when the card is valid.
+    const shownReaction = draft && !issue ? reactions().find(item => item.id === draft!.id) : undefined;
     const list = listKey(path);
     const key = `${list}.${index}`;
     const put = (next: Step) => changeSteps(path, items => items.map((item, at) => (at === index ? next : item)));
@@ -740,20 +789,32 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     // The handle: drag the action to another place of the same list.
     const grip = el('span', { class: 'rx-grip', title: 'Glisser pour déplacer (ou Alt+↑ / Alt+↓)', 'aria-hidden': 'true' }, iconNode('grip'));
     grip.onpointerdown = () => { if (editing()) row.draggable = true; };
-    line.append(grip, el('span', { class: 'rx-num', text: String(index + 1) }), glyph(stepIcons[family], family, stepFamilyNames[family]));
+    // When it starts (docs/46 § 6.2): after the action above (↓) or with it (⇉), a click turns it.
+    const withAbove = step.start === 'with';
+    const start = button(withAbove ? '⇉' : '↓', { class: 'rx-start', 'data-key': `${key}.start`, 'aria-pressed': String(withAbove),
+      'aria-label': withAbove ? 'Part avec l’action du dessus (cliquer : après elle)' : 'Part après l’action du dessus (cliquer : avec elle)',
+      title: withAbove ? 'Part en même temps que l’action du dessus — cliquer pour attendre qu’elle finisse' : 'Part quand l’action du dessus est finie — cliquer pour partir en même temps' },
+    () => put(withStart(step, withAbove ? 'after' : 'with')));
+    if (step.start === 'with') row.dataset.start = 'with';
+    line.append(start, grip, el('span', { class: 'rx-num', text: String(index + 1) }), glyph(stepIcons[family], family, stepFamilyNames[family]));
     line.append(select(`${key}.subject`, [
       { group: 'Objets', options: objectOptions(item => objectActions(room!, item).length > 0) },
       { group: 'Temps', options: [['wait', 'Attendre'], ['wait-until', 'Attendre que…']] },
       { group: 'Mémoires', options: memoryOptions() },
       { group: 'Animations', options: clipOptions() },
+      ...motionSubjectGroups,
       { group: 'Sons et textes', options: [['sound', 'Jouer un son'], ['say', 'Afficher un message au joueur']] },
       { group: 'Messages', options: [['send', 'Envoyer un message']] },
+      { group: 'Terminaux', options: terminalOptions() },
       { group: 'Déroulement', options: [...control, ['stop-reaction', 'Arrêter une réaction']] },
     ], subject, value => {
-      const next = subjectStep(value);
-      if (next) put(next); else host.report('Rien à lire dans la salle pour une condition : posez un capteur ou créez une mémoire.');
+      const next = subjectStep(value, 'entity' in step ? step.entity : host.selected());
+      // The start and the delay stay with the line when its action changes.
+      if (next) put(keepTiming(step, next));
+      else if (room && isMotionPick(value)) { const made = motionStep(room, value, host.selected()); host.report('refusal' in made ? `Impossible : ${made.refusal}.` : ''); }
+      else host.report('Rien à lire dans la salle pour une condition : posez un capteur ou créez une mémoire.');
     }, 'Action'));
-    if ('entity' in step) line.append(pipetteButton(`${key}.subject`, id => {
+    if ('entity' in step && family === 'object') line.append(pipetteButton(`${key}.subject`, id => {
       const entity = entityOf(id);
       if (!entity || !room) return false;
       const verbs = objectActions(room, entity);
@@ -777,6 +838,18 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         line.append(numberField(`${key}.seconds`, step.seconds, seconds => put({ ...step, seconds }), { min: 0.5, max: 30, step: 0.5, label: 'Durée' }), ' s');
         break;
       case 'send': line.append(textField(`${key}.message`, step.message, text => put({ ...step, message: toId(text) }), { label: 'Nom du message', list: 'rx-messages', max: 60 })); break;
+      case 'terminal': {
+        const program = terminals().find(item => item.id === step.terminal);
+        const targets = program ? terminalTargets(program, step.op) : undefined;
+        if (targets) line.append(select(`${key}.target`, targets.map(target => [target, target] as const), step.target ?? targets[0] ?? '', target => put({ ...step, target }), 'Lequel'));
+        if (step.op === 'face') line.append(select(`${key}.text`, faceIds.map(face => [face, face] as const), step.text ?? 'neutral', text => put({ ...step, text }), 'Expression'));
+        else if (step.op === 'mode') line.append(select(`${key}.text`, terminalModes.map(mode => [mode, terminalModeWords[mode]] as const), step.text ?? 'command', text => put({ ...step, text }), 'Mode'));
+        else if (step.op === 'say' || step.op === 'append' || step.op === 'image' || step.op === 'set-var') {
+          line.append(textField(`${key}.text`, step.text ?? '', text => put(text ? { ...step, text } : without(step, 'text')),
+            { label: step.op === 'image' ? 'Image (img-… ou tex-…)' : step.op === 'set-var' ? 'Valeur' : 'Texte du terminal', max: 400 }));
+        }
+        break;
+      }
       case 'add-memory': line.append(numberField(`${key}.value`, Math.abs(step.value), value => put({ ...step, value: (step.value < 0 ? -1 : 1) * Math.abs(value) }), { min: 0, step: 1, label: 'Combien' })); break;
       case 'set-memory': {
         const memory = memories().find(item => item.id === step.memory);
@@ -801,8 +874,43 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       }
       default: break;
     }
+    const fields = room ? motionFields({
+      room, key, put, report: text => host.report(text), pipette: pipetteButton,
+      posing: step.do === 'animate' ? posingFor(path, index) : undefined,
+      arrival: editing() && shownReaction && (step.do === 'animate' || step.do === 'motion') ? arrivalFor(path, index, shownReaction) : undefined,
+    }, step) : undefined;
+    if (fields) line.append(...fields.inline);
+    if (step.start === 'with' || step.delay) {
+      line.append(el('span', { class: 'rx-delay' }, step.start === 'with' ? ' +' : ' après ', numberField(`${key}.delay`, step.delay ?? 0, delay => put(withDelay(step, delay >= 0.05 ? Math.min(600, delay) : undefined)),
+        { min: 0, max: 600, step: 0.1, label: 'Décalage (s)' }), ' s'));
+    }
     const tools = el('span', { class: 'rx-tools' });
     const move = (by: number) => changeSteps(path, items => moved(items, index, index + by));
+    // Bridges (docs/46 § 6.7, § 6.9): a mouvement saved under a name or refined in « Animer »; an animation of keys back to an action.
+    if (step.do === 'animate' && room) {
+      tools.append(iconButton('record', 'Enregistrer comme mouvement (rejouable sur d’autres objets)', { 'data-key': `${key}.save-motion` }, () => {
+        const made = saveAsMotion(room!, step);
+        if ('refusal' in made) return host.report(`Impossible : ${made.refusal}.`);
+        const reaction = draft!;
+        save({ ...room!, motions: [...(room!.motions ?? []), made.motion], reactions: reactions().map(item => (item.id === reaction.id ? { ...reaction, do: editList(reaction.do, path, items => items.map((item, at) => (at === index ? made.played : item))) } : item)) },
+          `Mouvement « ${made.motion.label} » enregistré : la ligne le joue ; renommez-le dans l’onglet « Mouvements » (Ctrl+Z pour revenir).`);
+      }),
+      iconButton('film', 'Affiner dans « Animer » (courbes, clés intermédiaires, plusieurs objets)', { 'data-key': `${key}.refine` }, () => {
+        if (count >= REACTION_LIMITS.steps) return host.report(`Une liste a au plus ${REACTION_LIMITS.steps} actions.`);
+        const reaction = draft!;
+        const made = refineInAnimer(room!, reaction, step);
+        save({ ...room!, animations: made.animations, reactions: reactions().map(item => (item.id === reaction.id ? { ...reaction, do: editList(reaction.do, path, items => [...items.slice(0, index), ...made.played, ...items.slice(index + 1)]) } : item)) },
+          `Le mouvement est devenu l’animation « ${made.clip} » : ouvrez « Animer » pour l’affiner ; la réaction la joue et attend sa fin (Ctrl+Z pour revenir).`);
+      }));
+    }
+    if (step.do === 'play' && room) {
+      const simplified = simplifyPlay(room, editListAt(path), index);
+      tools.append(iconButton('edit', 'refusal' in simplified ? `Simplifier en action : impossible, ${simplified.refusal}` : 'Simplifier en action « Animer » (mêmes clés, réglées dans la fiche)',
+        { 'data-key': `${key}.simplify`, ...('refusal' in simplified ? { 'aria-disabled': 'true' } : {}) }, () => {
+          if ('refusal' in simplified) return host.report(`Simplifier : impossible, ${simplified.refusal}.`);
+          changeSteps(path, () => simplified.steps, 'L’animation est jouée par une action « Animer » aux mêmes clés ; l’animation reste dans « Animer » (Ctrl+Z pour revenir).');
+        }));
+    }
     tools.append(
       iconButton('up', 'Monter (Alt+↑)', { 'data-key': `${key}.up`, ...(index === 0 ? { disabled: '' } : {}) }, () => move(-1)),
       iconButton('down', 'Descendre (Alt+↓)', { 'data-key': `${key}.down`, ...(index === count - 1 ? { disabled: '' } : {}) }, () => move(1)),
@@ -859,6 +967,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       else renderCard();
     };
     row.append(line);
+    if (fields?.below.length) row.append(...fields.below);
     if (step.do === 'wait-until') row.append(conditionBox(`${key}.until`, step.until, until => { if (until) put({ ...step, until }); }, false));
     if (step.do === 'repeat') row.append(stepsBox([...path, index, 'steps'], step.steps, now));
     if (step.do === 'if') {
@@ -898,7 +1007,20 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     focusAfter = undefined;
     card.replaceChildren();
     if (!room) return;
-    if (chosen?.kind === 'memory' && draftMemory) card.append(memoryCard(draftMemory));
+    const motion = chosen?.kind === 'motion' ? room.motions?.find(item => item.id === chosen!.id) : undefined;
+    if (motion) {
+      card.append(motionCard(room, motion, editing(), {
+        change: (next, what) => save({ ...room!, motions: (room!.motions ?? []).map(item => (item.id === next.id ? next : item)) }, what),
+        remove: () => {
+          const users = motionUsers(room!, motion.id);
+          if (users.length) return host.report(`« ${motion.label} » est joué par ${users.map(item => `« ${item.reaction.label} »`).join(', ')} : retirez d’abord ces actions.`);
+          const rest = (room!.motions ?? []).filter(item => item.id !== motion.id);
+          const others = without(room!, 'motions');
+          if (save((rest.length ? { ...others, motions: rest } : others) as Room, `Mouvement « ${motion.label} » supprimé (Ctrl+Z pour revenir).`)) choose(undefined);
+        },
+        open: id => choose({ kind: 'reaction', id }),
+      }));
+    } else if (chosen?.kind === 'memory' && draftMemory) card.append(memoryCard(draftMemory));
     else if (chosen?.kind === 'reaction' && draft) card.append(reactionCard(draft));
     else card.append(emptyCard());
     if (wanted) card.querySelector<HTMLElement>(`[data-key="${CSS.escape(wanted)}"]`)?.focus();
@@ -929,6 +1051,59 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const head = el('h5', {}, glyph(iconName), el('span', { text: title }), el('small', { text: hint }));
     section.append(head, ...content);
     return section;
+  }
+  /** « Prendre la main » (docs/46 § 6.8): what the player keeps while the reaction plays. */
+  const lockNames: Readonly<Record<'move' | 'all', string>> = { move: 'le déplacement', all: 'tout (cinématique)' };
+  function lockField(reaction: Reaction, offered = false) {
+    const field = el('label', { class: `auto-field${offered ? ' rx-offer' : ''}`, title: 'Ce que le joueur ne peut plus faire tant que la réaction se déroule. R-01 et la caméra d’un plan agissent quand même.' },
+      offered ? 'Cette réaction filme ou fait agir R-01 — prendre la main ? ' : 'Prendre la main pendant qu’elle se déroule : ',
+      select('lock', [['', 'non, le joueur garde tout'], ['move', 'le déplacement (il regarde)'], ['all', 'tout (une cinématique)']], reaction.lock ?? '', value => changeReaction(item => {
+        const rest = without(item, 'lock');
+        return value ? { ...rest, lock: value as 'move' | 'all' } : rest;
+      }), 'Prendre la main'));
+    const note = el('small', { class: 'rx-hint', text: reaction.lock ? ' Le joueur ne peut pas passer ce moment (Entrée) : une réaction se déroule jusqu’au bout.' : ' Un plan de caméra bloque le déplacement le temps du plan.' });
+    return el('div', { class: 'rx-lock' }, field, note);
+  }
+  /** The timeline of « Faire », with the play head and the keys posed in the view. */
+  function timelineFor(reaction: Reaction, now: string | undefined) {
+    const running = testing ? host.world().reactions?.current(reaction.id) ?? [] : [];
+    const stored = reactions().find(item => item.id === reaction.id);
+    const nowKeys = new Set(running.flatMap(({ step }) => { const at = step && stored ? keyOf(stored.do, step) : undefined; return at ? [at.slice(3)] : []; }));
+    if (now) nowKeys.add(now.slice(3));
+    const toList = (path: readonly (number | ListKey)[]) => {
+      doView = 'list';
+      posing.stop(true);
+      syncPreview();
+      focusAfter = `do.${path.join('.')}.subject`;
+      renderCard();
+    };
+    return timelineView({
+      room: room!, reaction, editing: editing(), playhead: posing.playhead, now: nowKeys, posing: posing.target, held: posing.held, auto: posing.auto, cameraView: posing.cameraView,
+      selected: host.selected(),
+      seek: seconds => posing.seek(seconds),
+      change: (path, next, what) => changeReaction(item => ({ ...item, do: replaceAtPath(item.do, path, next) }), what),
+      open: toList,
+      pose: path => { if (path) posing.start(path); else posing.stop(); renderCard(); },
+      key: () => {
+        if (posing.active) { posing.key(); return; }
+        const selected = host.selected();
+        if (selected) posing.keyNew(selected);
+        syncPreview();
+      },
+      removeKey: () => posing.removeKey(),
+      setAuto: on => { posing.auto = on; renderCard(); },
+      setCameraView: on => { posing.cameraView = on; posing.seek(posing.playhead); },
+      addAt: seconds => {
+        placeAt = seconds;
+        doView = 'list';
+        posing.stop(true);
+        syncPreview();
+        picker = { list: 'do', at: reaction.do.length };
+        renderCard();
+        card.querySelector<HTMLElement>('[data-rx-picker="do"] [data-rx-pick]')?.focus();
+      },
+      report: text => host.report(text),
+    }, stretchMotion);
   }
   function reactionCard(reaction: Reaction) {
     const box = el('div', { class: 'rx-reaction', 'data-rx-card-of': reaction.id });
@@ -974,19 +1149,35 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const playing = testing ? host.world().reactions?.progress(reaction.id)?.step : undefined;
     const storedReaction = reactions().find(item => item.id === reaction.id);
     const now = playing && storedReaction ? keyOf(storedReaction.do, playing) : undefined;
-    fieldset.append(block('do', 'Faire', 'dans l’ordre, de haut en bas', 'play', stepsBox([], reaction.do, now)));
+    const doBlock = block('do', 'Faire', doView === 'timeline' ? 'dans le temps : glisser une barre, tirer son bord, ◆ poser des clés' : 'de haut en bas — ↓ après la précédente, ⇉ avec elle', 'play',
+      doView === 'timeline' ? timelineFor(reaction, now) : stepsBox([], reaction.do, now));
+    // Liste │ Chronologie: the same actions, read in order or in time.
+    const views = el('span', { class: 'rx-views', role: 'radiogroup', 'aria-label': 'Présentation de « Faire »' });
+    for (const [value, text] of [['list', 'Liste'], ['timeline', 'Chronologie']] as const) {
+      views.append(button(text, { role: 'radio', 'aria-checked': String(doView === value), 'data-rx-do-view': value }, () => {
+        if (doView === value) return;
+        doView = value;
+        if (value === 'list') posing.stop(true);
+        syncPreview();
+        renderCard();
+      }));
+    }
+    doBlock.querySelector('h5')!.append(views);
+    if (!reaction.lock && reaction.do.some(step => step.do === 'shot' || step.do === 'robot')) doBlock.append(lockField(reaction, true));
+    fieldset.append(doBlock);
     // Options: folded, said in one line.
     const rerunNames: Readonly<Record<Rerun, string>> = { ignore: 'l’ignorer', restart: 'la recommencer', queue: 'la rejouer ensuite' };
     const options = el('details', { class: 'rx-block rx-options', 'data-block': 'options' });
     options.open = optionsOpen;
     options.ontoggle = () => { optionsOpen = options.open; };
-    options.append(el('summary', {}, el('span', { text: 'Options' }), el('small', { text: `relancée pendant qu’elle se déroule : ${rerunNames[reaction.rerun]} · ${reaction.once ? 'une seule fois par partie' : 'à chaque déclenchement'}` })));
+    options.append(el('summary', {}, el('span', { text: 'Options' }), el('small', { text: `relancée pendant qu’elle se déroule : ${rerunNames[reaction.rerun]} · ${reaction.once ? 'une seule fois par partie' : 'à chaque déclenchement'}${reaction.lock ? ` · prend la main : ${lockNames[reaction.lock]}` : ''}` })));
     options.append(el('label', { class: 'auto-field' }, 'Si elle est relancée pendant qu’elle se déroule : ',
       select('rerun', rerunModes.map(mode => [mode, rerunNames[mode]] as const), reaction.rerun, rerun => changeReaction(item => ({ ...item, rerun: rerun as Rerun })), 'Relance')));
     const once = el('input', { type: 'checkbox', 'data-key': 'once' });
     once.checked = reaction.once === true;
     once.onchange = () => changeReaction(item => { const rest = without(item, 'once'); return once.checked ? { ...rest, once: true } : rest; });
     options.append(el('label', { class: 'rx-check' }, once, 'une seule fois par partie'));
+    options.append(lockField(reaction));
     fieldset.append(options);
     box.append(fieldset);
     if (testing) {
@@ -1120,6 +1311,16 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       memoriesBox.append(el('div', { class: 'rx-item', role: 'listitem' }, row));
     }
     if (!memories().length) memoriesBox.append(el('p', { class: 'rx-hint', text: 'Une mémoire retient un oui/non, un nombre ou une étape (« fermé », « armé », « ouvert ») : « + Mémoire ».' }));
+    motionsBox.replaceChildren();
+    for (const motion of room.motions ?? []) {
+      if (!matches(motion.label)) continue;
+      const users = motionUsers(room, motion.id).length;
+      const row = button('', { class: 'rx-open', 'data-rx-motion': motion.id, 'aria-current': String(chosen?.kind === 'motion' && chosen.id === motion.id) }, () => choose({ kind: 'motion', id: motion.id }));
+      row.append(glyph('move', 'motion'), el('span', { class: 'rx-text' }, el('strong', { text: motion.label }), el('span', { text: `${motionSummary(motion.tracks)} · ${users ? `${users} réaction${users > 1 ? 's' : ''}` : 'inutilisé'}` })));
+      motionsBox.append(el('div', { class: 'rx-item', role: 'listitem' }, row));
+    }
+    if (!room.motions?.length) motionsBox.append(el('p', { class: 'rx-hint', text: 'Un mouvement enregistré se rejoue sur n’importe quel objet, depuis là où il est. Sur une action Mouvement d’une fiche : « Enregistrer comme mouvement ».' }));
+    q('[data-rx-count="motions"]').textContent = String(room.motions?.length ?? 0);
     q('[data-rx-count="reactions"]').textContent = String(reactions().length);
     q('[data-rx-count="memories"]').textContent = String(memories().length);
     warningsBox.hidden = !warnings.length;
@@ -1140,6 +1341,9 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const progress = running ? world?.reactions?.progress(reaction.id) : undefined;
     const badges = el('span', { class: 'rx-badges' });
     if (reaction.once) badges.append(el('b', { class: 'rx-badge', title: 'Une seule fois par partie', text: '1×' }));
+    const kinds = new Set([...walkSteps(reaction.do)].map(({ step }) => stepFamily(step)));
+    if (kinds.has('camera') || reaction.lock) badges.append(el('b', { class: 'rx-badge rx-badge-camera', title: reaction.lock === 'all' ? 'Prend la caméra et toutes les commandes (cinématique)' : 'Prend la caméra ou le déplacement', text: '🎥' }));
+    if (kinds.has('motion')) badges.append(el('b', { class: 'rx-badge rx-badge-motion', title: 'Fait bouger un objet', text: '⚡' }));
     if (warned) badges.append(el('b', { class: 'rx-badge rx-badge-warn', title: 'À vérifier (voir en bas de la liste)', text: '!' }));
     open.append(glyph(triggerIcons[family], family), el('span', { class: 'rx-text' }, el('strong', { text: reaction.label }), el('span', { text: progress?.step ? `▶ ${stepText(room!, progress.step)}` : reactionSummary(room!, reaction) })), badges);
     const on = el('input', { type: 'checkbox', role: 'switch', class: 'rx-item-switch', 'data-rx-enable': reaction.id, 'aria-label': `« ${reaction.label} » active`, title: reaction.enabled === false ? 'Désactivée : un clic l’active' : 'Active : un clic la désactive' });
@@ -1237,6 +1441,15 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     }, { signal });
   }
   root.addEventListener('keydown', event => {
+    const target = event.target as HTMLElement;
+    const ctrl = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+    if (ctrl && (key === 'z' || key === 'y') && host.editing() && !target.closest('input, textarea, select, [contenteditable="true"]')) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (key === 'z' && !event.shiftKey) host.undo?.(); else host.redo?.();
+      return;
+    }
     if (event.key !== 'Escape') return;
     if (pipette) {
       event.stopPropagation();
@@ -1256,6 +1469,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       const changed = next !== room;
       room = next;
       if (!changed) return;
+      syncPreview();
       const retaken = take();
       renderList();
       if (retaken || !card.childElementCount) renderCard();
@@ -1274,6 +1488,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         return;
       }
       if (room) renderList();
+      // « ◆ Clé sur « … » » in the timeline names the object selected.
+      if (room && doView === 'timeline' && chosen?.kind === 'reaction') renderCard();
     },
     /** Échap: a waiting « ⌖ », the menu « + action » or the models give up first. */
     cancel() {
@@ -1290,6 +1506,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       if (on === testing) return;
       testing = on;
       journal.hidden = !on;
+      posing.stop(true);
+      syncPreview();
       pipette = undefined;
       picker = undefined;
       closeModels(false);
@@ -1303,6 +1521,13 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       renderCard();
     },
     live: () => refreshLive(),
+    /** Hooks of the 3D editor while keys are posed (docs/46 § 6.5). */
+    offset: (id: string) => posing.offset(id),
+    record: (candidate: Room, current: Room) => (posing.active && editing() ? posing.record(candidate, current) : candidate),
+    turn: (axis: 'x' | 'y' | 'z', degrees: number, ids: readonly string[]) => posing.active && editing() && posing.turn(axis, degrees, ids),
+    keyDown: (event: KeyboardEvent) => posing.active && editing() && posing.keyDown(event),
+    /** Leaving the view or the atelier: no more keys posed, the view shows the room again. */
+    release() { posing.stop(true); posing.show(false); },
     /** Opens the card of a reaction (from elsewhere: an inspector, a sentence). */
     open(id: string) { if (reactions().some(item => item.id === id)) choose({ kind: 'reaction', id }); },
     /** Starts a new reaction from the object selected: started by it, or commanding it. */

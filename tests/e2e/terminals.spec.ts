@@ -1,4 +1,4 @@
-// Terminaux programmables côté joueur (docs/46) : approche automatique, écran partagé, saisie,
+// Terminaux programmables côté joueur (docs/47) : approche automatique, écran partagé, saisie,
 // demande à Automatiser puis confirmation, sortie par Échap.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';

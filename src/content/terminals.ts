@@ -6,7 +6,7 @@ import { animationCues } from './animation/schema';
 import { artworkIds } from './surface-materials';
 
 /**
- * Programmable terminals (schema v34, docs/46, ADR 0079). A terminal program is attached to one
+ * Programmable terminals (schema v36, docs/47, ADR 0083). A terminal program is attached to one
  * entity of the room — an AGI-R console (`ai-console`, the AI's face) or a terminal (`terminal`) —
  * and describes, as data only, what the terminal says and understands: dialogues, commands,
  * conditional answers, hints, reactions to the events of the room, its own variables, and how the
@@ -111,7 +111,7 @@ export function* conditionTerms(item: TerminalCondition | undefined): Generator<
 
 /**
  * What a terminal may do: speak, change itself, write the shared state, send a message. Never a
- * command to an object of the room (docs/46 § 3: the terminal sends intentions).
+ * command to an object of the room (docs/47 § 3: the terminal sends intentions).
  */
 const effectSchema = z.discriminatedUnion('do', [
   /** A custom signal: received by the reactions « Quand « X » est envoyé » and the other terminals. */
@@ -441,7 +441,7 @@ export function variableStart(variable: TerminalVariable): VariableValue {
 }
 
 /**
- * How the robot comes to the terminal (docs/46 § 4.1). Absent fields are worked out: the robot
+ * How the robot comes to the terminal (docs/47 § 4.1). Absent fields are worked out: the robot
  * stands `distance` in front of the side of the box it comes from, faces it, and the camera frames
  * the screen from just behind its head. `range`: farthest the player may activate it from.
  */
@@ -508,7 +508,7 @@ export type TerminalProgramInput = z.input<typeof programSchema>;
 // ---- Test scenarios (Lab data) --------------------------------------------------------------------
 
 /**
- * A scenario replays a terminal without the 3D room (docs/46 § 16): a starting state, steps, and
+ * A scenario replays a terminal without the 3D room (docs/47 § 16): a starting state, steps, and
  * what is expected after each. Lab data: removed by {@link gameTerminals}.
  */
 const signalValue = z.union([z.boolean(), num(-1e6, 1e6)]);
@@ -774,7 +774,7 @@ export function validateTerminals(room: TerminalRoom, issue: (path: (string | nu
 }
 
 /**
- * A level as the game needs it (docs/46 § 20): the programs without the Lab's data (node
+ * A level as the game needs it (docs/47 § 20): the programs without the Lab's data (node
  * positions in the graph) and without the test scenarios. The answers stay in the data: a
  * browser game hides nothing from someone who reads its files.
  */

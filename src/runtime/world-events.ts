@@ -4,7 +4,7 @@ import type { TerminalEvent } from '../content/reactions';
 type Signal = boolean | number;
 
 /**
- * What travels on the world's bus (docs/46 § 3). Signals are states that changed (a door's output
+ * What travels on the world's bus (docs/47 § 3). Signals are states that changed (a door's output
  * is now true): the event is the transition, the state stays readable in the world. Messages are
  * custom signals sent by a reaction or a terminal. Terminal events are instants at a terminal.
  * `source` says who emitted it (`reaction:<id>`, `terminal:<id>`); `correlation` ties a request to

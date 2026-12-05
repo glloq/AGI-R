@@ -85,7 +85,9 @@ function attempt(make: () => FloorPlan): { plan: FloorPlan } | { reason: string 
 
 function opening(plan: FloorPlan, segment: Segment, centre: number, width: number, kind: OpeningKind): Stroke {
   const shown = { axis: segment.axis, line: segment.line, from: centre - width / 2, to: centre + width / 2 };
-  if (!segment.before || !segment.after) return { kind: 'invalid', reason: 'Une ouverture relie deux pièces : ce mur donne sur l’extérieur.', segment: shown };
+  if ((!segment.before || !segment.after) && kind !== 'door' && kind !== 'sliding') {
+    return { kind: 'invalid', reason: 'Mur extérieur : seule une porte s’y pose (elle reste fermée tant qu’aucune pièce n’est derrière) ; un passage laisserait sortir le robot.', segment: shown };
+  }
   const id = nextId('porte', plan.doors);
   const height = kind === 'arch' ? plan.height : Math.min(OPENING_DEFAULTS[kind].height, round(plan.height - 0.2));
   const at = segment.axis === 'x' ? { x: centre, z: segment.line } : { x: segment.line, z: centre };

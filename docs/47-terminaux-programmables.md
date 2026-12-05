@@ -1,6 +1,6 @@
 # Terminaux programmables
 
-Date : 2026-12-05. Branche `claude/gifted-hopper-8nghgz`. Décision : [ADR 0079](adr/0079-terminaux-programmables.md).
+Date : 2026-12-05. Branche `claude/gifted-hopper-8nghgz`. Décision : [ADR 0083](adr/0083-terminaux-programmables.md).
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût mesuré sur la machine de développement (non qualifiant, docs/03). Pas qualifié sur matériel. Aucun auteur humain ne l'a encore essayé.**
 
@@ -25,7 +25,7 @@ Il n'existait ni moteur de dialogue, ni interpréteur de commandes, ni simulateu
 ```
  content/ (données, sans DOM ni three)                runtime/ (logique, pas fixe 30 Hz)
  ┌───────────────────────────────┐                   ┌────────────────────────────────────────┐
- │ terminals.ts   schéma v34     │──── programme ───▶│ terminal-engine.ts  un moteur / terminal│
+ │ terminals.ts   schéma v36     │──── programme ───▶│ terminal-engine.ts  un moteur / terminal│
  │ terminal-lint.ts  validateur  │                   │   dialogues, commandes, file, indices   │
  │ terminal-templates.ts modèles │                   │ terminals.ts  registre de la salle      │
  │ terminal-edit.ts  opérations  │                   │ world.ts  approche, actions, instantané │
@@ -71,9 +71,9 @@ Couches respectées (`npm run audit:imports`) : `content` ne connaît ni le DOM 
 - **Registre** : `worldEventTypes` décrit chaque événement (nom, sens, type transition/demande/confirmation, portée, données).
 - **Intentions.** Un terminal **n'actionne jamais** un objet. Il envoie un message (« demande »), éventuellement en attente de confirmation (`await`) avec délai. Une réaction d'Automatiser vérifie ses conditions, agit, puis confirme (message, signal ou mémoire). Le terminal n'affiche « Porte ouverte » qu'à réception de la confirmation, ou dit que la demande a expiré.
 
-## 4. Format des données (salle v34)
+## 4. Format des données (salle v36)
 
-Migration v33 → v34 : identité (deux listes facultatives). Les identifiants sont stables ; toute référence (dialogue, nœud, commande, indice, variable, mémoire, objet, visage, animation) est vérifiée par le schéma de la salle.
+Migration v35 → v36 : identité (deux listes facultatives ; une salle enregistrée en « v34 » sur la branche de développement se charge aussi, les étapes v34 → v35 → v36 ne changeant que la version). Les identifiants sont stables ; toute référence (dialogue, nœud, commande, indice, variable, mémoire, objet, visage, animation) est vérifiée par le schéma de la salle.
 
 - `terminals[]` : un programme par objet (`entity` : console AGI-R ou terminal). Champs : `id`, `label`, `mode` (`dialogue`, `command`, `hybrid`, `reading`, `auth`, `diagnostic`, `locked`, `off`, `event`), `prompt`, `start`, `greeting`, `unknown`, `help` (`auto`, `custom`, `mixed`, `partial`, `off`), `typing`, `power`, `idleFace`, `approach` (distance, hauteur, champ, part du texte), `commands`, `dialogues`, `hints`, `inbound`, `variables`, textes hors tension / verrouillé.
 - **Nœuds de dialogue** (17) : `message`, `choice`, `input`, `condition`, `branch`, `action`, `emit`, `wait-signal`, `wait`, `hint`, `animation`, `sound`, `set-var`, `mode`, `call`, `return`, `end`. Position `at` dans le graphe (données d'éditeur, retirée à l'export pour le jeu).
@@ -83,7 +83,7 @@ Migration v33 → v34 : identité (deux listes facultatives). Les identifiants s
 - **Indices** : six niveaux (Orientation → Solution), après N secondes ou N erreurs, verrouillés jusqu'à un effet, obsolètes quand une condition tient.
 - **Réactions entrantes** : sur un message, un signal, une mémoire, un événement de terminal ; stratégies `visual`, `sound`, `silent`, `store`, `notify`, `append`, `interrupt`, `priority`, `ignore` ; priorité, expiration, délai minimal, une fois, réévaluation à la livraison ; file bornée à 16.
 - **Variables** : drapeau, nombre, texte ; portée `session`, `terminal` (sauvegardée avec la salle) ou `game` (une table partagée par toutes les salles de la partie, `Journey`).
-- **Automatiser** : déclencheur « Quand le terminal… » (13 événements : connexion, déconnexion, commande, choix, accepté, rejeté, affiché, indice, début / fin de dialogue, variable, mode, reçu) et action « Terminal » (16 ordres : dire, ajouter, dialogue, mode, activer / désactiver une commande, débloquer un indice, visage, image, allumer, éteindre, verrouiller, déverrouiller, réinitialiser, fermer, régler une variable).
+- **Automatiser** : déclencheur « Quand le terminal… » (13 événements : connexion, déconnexion, commande, choix, accepté, rejeté, affiché, indice, début / fin de dialogue, variable, mode, reçu) et action « Terminal » (16 ordres : dire, ajouter, dialogue, mode, activer / désactiver une commande, débloquer un indice, visage, image, allumer, éteindre, verrouiller, déverrouiller, réinitialiser, fermer, régler une variable). Dans le panneau des réactions, le déclencheur se choisit par le sujet « Terminaux » et l'action par « + action » → « Commander un terminal ». **Verrou** : pendant une réaction qui prend la main (`lock: 'move'` ou `'all'`), le robot ne s'approche pas d'un terminal et n'y saisit rien ; une session ouverte est interrompue (« Session interrompue par la séquence en cours. ») ; quitter ou annuler reste toujours permis.
 - `terminalScenarios[]` : scénarios de test (données d'éditeur, retirées à l'export pour le jeu).
 
 **Limites** (`TERMINAL_LIMITS`, identiques dans tous les profils) : 16 terminaux, 32 dialogues, 96 nœuds, 48 commandes, 12 réponses, 6 variantes, 12 effets, 24 indices, 24 réactions entrantes, 24 variables, 64 nœuds ou effets par pas (un dialogue qui ne s'arrête jamais est stoppé et le diagnostic le dit), 8 appels imbriqués, 60 lignes d'historique gardées.

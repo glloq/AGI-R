@@ -1,14 +1,16 @@
-// Page « Terminaux » du Lab (docs/46 § 12) : une énigme de terminal construite sans code, depuis
+// Page « Terminaux » du Lab (docs/47 § 12) : une énigme de terminal construite sans code, depuis
 // un modèle, modifiée, simulée sans la salle 3D, protégée par un scénario (PASS puis FAIL sur une
 // régression), contrôlée par le validateur, puis jouée dans la salle.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { faceTowards, goTo, openFiles } from './helpers';
+import { faceTowards, goTo } from './helpers';
 
 const shots = process.env.AGI_R_TERMINAL_SHOTS;
 /** Downloads the room from the « Exporter » dialog with the given button, as JSON. */
 async function download(page: Page, button: string) {
-  const dialog = await openFiles(page, 'Exporter');
+  // The header's button: the page « Terminaux » has its own « Exporter » (one program).
+  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
+  await page.locator('[data-open-export]').click();
   const pending = page.waitForEvent('download');
   await dialog.locator(button).click();
   const chunks: Buffer[] = [];

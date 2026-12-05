@@ -1,7 +1,8 @@
-import core from '../src/content/campaign/core.json';
-import optics from '../src/content/campaign/optics-bay.json';
-import relay from '../src/content/campaign/relay-hall.json';
-import vault from '../src/content/campaign/vault.json';
+import core from './fixtures/campaign-v1/core.json';
+import optics from './fixtures/campaign-v1/optics-bay.json';
+import relay from './fixtures/campaign-v1/relay-hall.json';
+import vault from './fixtures/campaign-v1/vault.json';
+import { OBJECT_GALLERY, VOICE_GALLERY } from '../src/content/asset-gallery-specs';
 import { levelsRoom } from '../src/content/campaign/levels-room';
 import { roomSchema, type Entity } from '../src/content/room';
 import { World } from '../src/runtime/world';
@@ -23,8 +24,10 @@ export interface Reference {
 
 export async function equivalenceRooms() {
   const scenes = await loadLabScenes();
+  // A wing of a merged asset gallery (ADR 0080) is compared as it was recorded: its own room.
+  const wings = new Map([...OBJECT_GALLERY.wings, ...VOICE_GALLERY.wings].map(wing => [wing.key, wing]));
   return [
-    ...scenes.map(scene => ({ key: scene.key, room: roomSchema.parse(scene.room) })),
+    ...await Promise.all(scenes.map(async scene => ({ key: scene.key, room: roomSchema.parse(wings.has(scene.key) ? await wings.get(scene.key)!.build() : scene.room) }))),
     ...([['campagne-core', core], ['campagne-optics-bay', optics], ['campagne-relay-hall', relay], ['campagne-vault', vault]] as const)
       .map(([key, room]) => ({ key, room: roomSchema.parse(room) })),
     { key: 'campagne-levels', room: levelsRoom() },

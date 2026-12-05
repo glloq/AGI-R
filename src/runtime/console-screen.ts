@@ -27,7 +27,7 @@ function allowed(config: AiConsole, face: FaceId | undefined, fallback: FaceId =
 }
 
 /**
- * What a terminal program (docs/46 § 10) shows on its console: its expression, its mouth moving
+ * What a terminal program (docs/47 § 10) shows on its console: its expression, its mouth moving
  * while its text is typed out, or a picture. Undefined: the console's own screen.
  */
 export interface ProgramFace {

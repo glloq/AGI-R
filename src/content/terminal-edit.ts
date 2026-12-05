@@ -5,7 +5,7 @@ import {
 } from './terminals';
 
 /**
- * Pure edits of the terminal programs of a room, for the Lab's « Terminaux » page (docs/46 § 12).
+ * Pure edits of the terminal programs of a room, for the Lab's « Terminaux » page (docs/47 § 12).
  * Each returns a new room (the editor validates it with the room schema and keeps it as one undo
  * step); nothing here touches the DOM, so every edit is tested without a browser.
  */

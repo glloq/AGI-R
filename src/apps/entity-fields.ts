@@ -1,4 +1,5 @@
 import type { Entity, Mechanism } from '../content/room';
+import { refitColliders } from './collision-geometry';
 import { artworkIds, artworkNames, faces, finishDefaults, markingSymbols, surfaceMaterials, type Face } from '../content/surface-materials';
 import { faceFrame, faceSurface, largestFace } from '../rendering/surfaces/geometry';
 import { type UvPlacement } from '../content/uv';
@@ -101,8 +102,9 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   // Another model for the same object (docs/engine/31): variants first, then other fitting models.
   const appearance = q<HTMLSelectElement>('[data-model-choice]');
   const appearanceLabel = q<HTMLLabelElement>('[data-model-choice-label]');
-  const colliders = q<HTMLInputElement>('[data-colliders]');
-  const collidersLabel = q<HTMLLabelElement>('[data-colliders-label]');
+  // « Plateau et pieds » (2D atelier only): the Lab chooses collisions in « Config Mesh » (mesh-panel.ts).
+  const colliders = root.querySelector<HTMLInputElement>('[data-colliders]');
+  const collidersLabel = root.querySelector<HTMLLabelElement>('[data-colliders-label]');
   face.add(new Option('Toutes les faces', ''));
   for (const name of faces) face.add(new Option(faceNames[name], name));
   for (const [value, label] of Object.entries(facingNames)) facing.add(new Option(label, value));
@@ -307,7 +309,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   surfaceFields.addEventListener('change', instant);
   decalFields.addEventListener('change', instant);
   decalBehaviour.addEventListener('change', instant);
-  colliders.addEventListener('change', instant);
+  colliders?.addEventListener('change', instant);
   appearance.addEventListener('change', instant);
   material.onchange = () => {
     if (material.value && Object.hasOwn(surfaceMaterials, material.value)) {
@@ -348,8 +350,10 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         appearance.value = appearance.dataset.loaded = next!.model!;
       }
       const preset = next?.model && next.solid && !next.mechanism ? kitColliders(next.model, next.size) : undefined;
-      collidersLabel.hidden = !preset;
-      colliders.checked = Boolean(next?.colliders);
+      if (collidersLabel && colliders) {
+        collidersLabel.hidden = !preset;
+        colliders.checked = Boolean(next?.colliders);
+      }
       surfaceFields.hidden = !next || !inspectorProfile(next).material;
       for (const element of root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-surface-fields] :is(input,select)')) element.disabled = !next;
       showSurface();
@@ -417,16 +421,25 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       if (!appearanceLabel.hidden && next.model && appearance.value && appearance.value !== appearance.dataset.loaded) {
         // The box, mechanism and links stay; the colour follows the model unless the author chose one.
         const from = next.model;
+        const fromColor = next.color;
         const to = appearance.value as KitAssetId;
         if (next.color.toLowerCase() === (kitColors[from] ?? '').toLowerCase()) next.color = kitColors[to] ?? next.color;
         next.model = to;
-        if (next.colliders) {
-          const preset = kitColliders(to, next.size);
-          if (preset) next.colliders = preset;
+        // Same collision LOD, its boxes computed for the new model (a locked LOD may refuse it).
+        try {
+          const refit = refitColliders(next);
+          if (refit.colliders) next.colliders = refit.colliders;
           else delete next.colliders;
+          if (refit.mesh) next.mesh = refit.mesh;
+          else delete next.mesh;
+        } catch (error) {
+          next.model = from;
+          next.color = fromColor;
+          appearance.value = from;
+          appearance.title = error instanceof Error ? error.message : String(error);
         }
       }
-      if (!collidersLabel.hidden && next.model) {
+      if (collidersLabel && colliders && !collidersLabel.hidden && next.model) {
         const preset = kitColliders(next.model, next.size);
         if (colliders.checked && preset) next.colliders = preset;
         else delete next.colliders;

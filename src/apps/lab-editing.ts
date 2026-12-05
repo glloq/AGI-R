@@ -1,6 +1,7 @@
 import { mountCatalog } from './studio-catalog';
 import { mountStudioTools } from './studio-tools';
 import { mountObjectPanel } from './object-panel';
+import { mountMeshPanel } from './mesh-panel';
 import { mountFloorPlan } from './floor-plan-dialog';
 import { applyFloorPlan, floorPlanRoom } from '../content/floor-plan';
 import { mountSceneTree } from './scene-tree';
@@ -156,7 +157,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     return automation;
   }
   host.querySelector<HTMLButtonElement>('[data-automate-mode]')!.onclick = async () => { await (await automationMode())?.toggle(); };
-  // Page « Terminaux » (docs/46 § 12): the programs of the room's consoles, loaded on first use.
+  // Page « Terminaux » (docs/47 § 12): the programs of the room's consoles, loaded on first use.
   let terminals: TerminalEditor | undefined;
   let terminalsLoading: Promise<TerminalEditor> | undefined;
   async function terminalsMode() {
@@ -171,6 +172,10 @@ export function mountLabEditing(lab: LabEditingHost) {
     return terminals;
   }
   host.querySelector<HTMLButtonElement>('[data-terminals-mode]')!.onclick = async () => { await (await terminalsMode())?.toggle(); };
+  // « Config Mesh » (ADR 0079), just above « Apparence »: collisions, light, shadows, visibility.
+  const meshPanel = mountMeshPanel(host.querySelector<HTMLDetailsElement>('[data-mesh-config]')!, editor, on => {
+    if (lab.active()) lab.session().setDebug({ colliders: on, zones: on, lights: false, optics: false });
+  });
   // Right panel: settings of the selection adapted to its type, or a summary of the room.
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, {
     openLevel: () => void openLevel(), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
@@ -288,6 +293,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       automation?.dispose();
       terminals?.dispose();
       settings.dispose();
+      meshPanel.dispose();
       sceneTreePanel.dispose();
       catalog.dispose();
       editor.dispose();

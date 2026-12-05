@@ -97,7 +97,67 @@ Une mémoire se lit dans les conditions et les déclencheurs, s'écrit par les a
 
 **Garde-fou.** Une réaction en cours fait au plus 256 actions dans un même instant : « Répéter sans fin » sans attente s'arrête aussitôt, le journal et « À vérifier » le disent.
 
-**Depuis « Construire ».** L'inspecteur d'un objet, section « Fonctionnement », sous « Connexions », liste les **réactions** qui le nomment et ce qu'elles en font (« la déclenche », « est vérifié », « est commandé »). Un clic ouvre la fiche dans « Automatiser ». **+ Quand il est actionné…** et **+ Le commander…** en écrivent une nouvelle. Une entrée tenue par une réaction s'y lit « ← réaction « Ouvrir le sas » », et aucun fil n'y est proposé.
+### Faire bouger, filmer, faire agir R-01 (v35)
+
+Depuis le schéma v35 ([docs/46](46-etude-mouvements-et-mise-en-scene.md), [ADR 0082](adr/0082-mouvements-des-reactions-mise-en-oeuvre.md)), la fiche décrit aussi **comment ça bouge**, sans passer par « Animer ». La scène **Mouvements** (`?scene=mouvements`) montre chaque cas.
+
+**Ensemble ou l'une après l'autre.** Devant chaque action, une pastille :
+- **↓** : elle part **après** la précédente (comme avant) ;
+- **⇉** : elle part **avec** la précédente. Un clic change la pastille. Un champ « s plus tard » permet de la décaler (« avec, 0,3 s plus tard »).
+
+Des actions qui partent ensemble forment un groupe ; l'action suivante attend la fin de la plus longue. La phrase le dit : « Animer « Grille » … (2 s), avec : Clignotement de « Voyant » pendant 2 s, avec, 0,3 s plus tard : Jouer le son… ». Au plus 16 actions partent ensemble.
+
+**+ action, famille Mouvement.**
+- **Déplacer** (de x, y, z mètres), **Tourner** (de N degrés, autour d'une charnière : centre, bord gauche, bord droit, haut, bas), **Agrandir ou rétrécir** (d'un facteur), **Apparaître ou disparaître** (en fondu), **Lumière en fondu**, **Changer la couleur**. Chacune se règle par ses champs : de combien, en combien de secondes, avec quelle **allure** (régulière, douce, qui démarre, qui freine, avec un rebond).
+- Ces mouvements sont **relatifs** : ils partent de là où est l'objet au moment où la réaction les joue.
+- **Poser des clés** : le mouvement se montre dans la vue (ci-dessous).
+- **Mouvement continu** : clignoter, pulser, vibrer, tourner sans fin… pendant N s ou **jusqu'à la fin de la réaction**.
+- **Mouvement enregistré** : rejouer un mouvement de l'onglet « Mouvements » sur un objet.
+- **Arrêter le mouvement** : l'objet revient en place.
+
+Ce qui ne se peut pas est grisé dans le menu, avec la raison donnée par le registre des propriétés d'« Animer » (le même que dans l'atelier). Une rotation et une taille restent visuelles : les collisions ne suivent pas (docs/39 § 14).
+
+**+ action, famille Caméra et R-01.**
+- **Montrer un objet** : un plan **large**, **moyen**, **serré**, qui **suit** l'objet ou **tourne autour**, pendant N s. Le plan est calculé depuis la salle, de préférence du côté du départ du joueur. Si un mur ou un meuble solide cache l'objet, la caméra tourne autour de lui, puis descend, puis s'approche, jusqu'à une place d'où rien de solide ne le cache (toujours la même pour la même salle). *Limites* : seul le centre de l'objet est visé (un bord peut rester caché) ; un décor non solide ne compte pas ; la place est choisie pour l'objet là où il est posé (un plan qui le suit ou tourne autour n'est pas revérifié en route). Si rien ne convient, posez une caméra dans « Animer » et choisissez **Depuis une caméra**.
+- **Montrer R-01** : la caméra le suit.
+- « glisser depuis le plan précédent » fait un mouvement de caméra au lieu d'une coupe.
+- **Rendre la vue** : la caméra revient au joueur sans attendre la fin du plan (sinon elle y revient à la fin de ses N s).
+- **Faire agir R-01** : aller à un point (la pipette le prend dans la vue), tourner, regarder, bouger la tête, sauter, lampe, interagir avec un objet, réagir (oui, non, réponse, erreur, surprise, victoire). « si bloqué » dit quoi faire si R-01 n'y arrive pas : continuer, ou arrêter la réaction.
+- **Afficher un message** a maintenant un style : sous-titre, **en titre** (grand, au centre) ou **en note**.
+
+**Prendre la main.** Une réaction qui filme ou fait agir R-01 propose « prendre la main ? » : **le déplacement** (le joueur regarde, sans bouger) ou **tout (une cinématique)**. La main revient au joueur à la fin de la réaction. Une cinématique de réaction ne se passe pas encore.
+
+**La vue « Chronologie ».** Au-dessus de « Faire », deux boutons : **Liste** et **Chronologie**. Ce sont les mêmes actions, placées dans le temps :
+- une ligne par objet, puis Caméra, R-01, Sons, Textes et Logique (attendre, mémoires, messages) ;
+- une barre par action ; une action sans durée (ouvrir, allumer) est un losange ; une durée qu'on ne connaît pas d'avance (R-01 qui marche, « Attendre que… ») est en pointillés ;
+- **glisser une barre** change son départ (la fiche écrit « avec, N s plus tard ») ; **tirer son bord droit** change sa durée ;
+- cliquer la règle place la **tête de lecture** : la vue 3D montre la salle à cet instant de la réaction (un aperçu des mouvements et de la caméra, pas de la physique ni de la logique) ;
+- **Vue du plan** : la vue regarde par la caméra du plan sous la tête de lecture ;
+- **+ action à N s** ajoute une action qui part à la tête de lecture.
+
+**Poser des clés dans la vue.** Le geste demandé : *déplacer l'objet, poser une clé 5 s plus tard, le mouvement entre les deux poses est créé, taille et rotation comprises.*
+1. Sélectionnez l'objet dans la vue (ou l'arborescence). Dans la chronologie, **◆ Clé sur « Caisse »** : sa pose actuelle devient la clé de départ d'une nouvelle action, à la tête de lecture. Vous êtes en mode **Enregistrer** (barre rouge).
+2. Avancez la tête de lecture (le champ, ou la règle) : par exemple 5 s plus loin.
+3. Déplacez, tournez ou redimensionnez l'objet dans la vue (souris, Page préc./suiv., R). **La salle ne bouge pas** : la pose est « en attente », montrée en orange.
+4. **◆ Clé** (ou K, ou Entrée) écrit les propriétés qui ont changé comme clés à la tête de lecture. La barre montre ses losanges ; la phrase dit « monte de 0,2 m, tourne de 10° (2 clés, 5 s) ».
+5. Continuez (autre instant, autre pose, ◆ Clé), ou **■ Terminer** (Échap).
+
+« Retirer la clé ici » retire les clés à la tête de lecture. **Auto** pose une clé à chaque geste. Ctrl+Z reprend une clé à la fois. Une clé posée à moins de 0,025 s d'une autre la remplace. Plafonds : 32 clés par propriété, 6 propriétés par mouvement. Hors du mode Enregistrer, déplacer un objet le déplace dans la salle, comme toujours. *Une seule pose à la fois : l'objet de l'action en cours.*
+
+Une action à clés se lit dans la liste « Animer « Caisse » : ◆ 2 clés · 5 s » ; changer la durée étire toutes les clés.
+
+**Retoucher une clé dans la chronologie.** Chaque losange se **glisse** à la souris (au dixième de seconde), ou se choisit au clavier (Tab) : ← → le déplacent de 0,1 s, Maj+← → d'une seconde, Suppr le retire. Une clé ne se pose pas sur une autre (c'est dit, rien ne change) ; la dernière clé ne se retire pas (retirez l'action). Chaque geste est un pas d'annulation : Ctrl+Z, même quand le losange ou la barre a le focus.
+
+**« Montrer l'arrivée ».** Sur une action « Animer » ou « Mouvement », dans la liste, ce bouton montre la salle à la fin de l'action (la tête de lecture y est posée) : on voit où l'objet arrive sans lancer l'essai. Rien n'est changé dans la salle ; un second clic revient. Pour *régler* l'arrivée, c'est « Poser des clés ».
+
+**Mouvements enregistrés.** Sur une action Mouvement, l'outil **Enregistrer comme mouvement** la range dans l'onglet **Mouvements** (à côté de Réactions et Mémoires) ; l'action le joue désormais. Un mouvement enregistré est relatif : il se rejoue sur n'importe quel objet, depuis là où il est. Sa carte dit son geste, sa durée, son allure et **qui le joue** ; le modifier change toutes ces réactions. Il ne se supprime que lorsque rien ne le joue. Plafond : 32 par salle.
+
+**Passer à « Animer » et en revenir.**
+- **Affiner dans « Animer »** (sur une action à clés) : le mouvement devient une animation de la salle, avec courbes et plusieurs objets ; la fiche la joue et attend sa fin.
+- **Simplifier en action** (sur « Jouer une animation ») : une animation faite de clés sur un seul objet redevient une action de la fiche, sans perte. Sinon, l'outil dit pourquoi.
+- Les séquences et animations existantes ne sont pas converties d'office.
+
+**Depuis « Construire ».** L'inspecteur d'un objet a un groupe **Ambiance** (replié tant que l'objet n'en a pas, son nom dans le titre sinon) : un effet en boucle (clignoter, pulser, néon, gyrophare, ventilateur…) choisi dans une liste ; les effets impossibles pour cet objet sont grisés, avec la raison. « Seulement » : **toujours**, **tant que** un autre objet est allumé, ou **jamais au départ** (une réaction la lance par « Jouer »). Le coût (économe, modéré, continu) est dit dessous. C'est une animation ordinaire de la salle : « Animer » l'ouvre comme les autres. Le groupe « Fonctionnement », sous « Connexions », liste les **réactions** qui le nomment et ce qu'elles en font (« la déclenche », « est vérifié », « est commandé »). Un clic ouvre la fiche dans « Automatiser ». **+ Quand il est actionné…** et **+ Le commander…** en écrivent une nouvelle. Une entrée tenue par une réaction s'y lit « ← réaction « Ouvrir le sas » », et aucun fil n'y est proposé.
 
 **Supprimer un objet** nommé par une réaction est refusé dans « Construire » tant qu'une réaction le nomme ; le message dit lesquelles.
 
@@ -106,8 +166,9 @@ Une mémoire se lit dans les conditions et les déclencheurs, s'écrit par les a
 - Les suites d'actions déjà écrites restent des séquences du câblage avancé.
 - « Pourquoi ce nœud ? » ne suit pas les réactions. Dupliquer un objet ne copie pas ses réactions.
 - Plafonds : 64 réactions, 32 mémoires, 4 déclencheurs, 6 conditions et 48 actions par réaction.
+- Mouvements : pas de pose sur plusieurs objets à la fois, pas de décalage « chenillard » d'un mouvement enregistré, pas de trajet dessiné ; la tête de lecture ne suit pas l'essai (l'action en cours est surlignée).
 
-La scène **Réactions** (`?scene=reactions`) en montre quatre : un sas, trois appuis, une alarme, un message d'arrivée.
+La scène **Réactions** (`?scene=reactions`) en montre quatre : un sas, trois appuis, une alarme, un message d'arrivée. La scène **Mouvements** (`?scene=mouvements`) : une grille qui monte avec son voyant et son son, un plan et une note ; une présentation qui filme R-01 sous un titre ; une caisse qui salue ; une caisse libre pour poser des clés.
 
 ## Câblage avancé
 

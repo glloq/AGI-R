@@ -1,9 +1,12 @@
 import { logicMechanisms } from './asset-kit';
 import type { Animations } from './animation/schema';
-import { cueLabels } from './animation/words';
+import { cueLabels, robotActionLabels } from './animation/words';
+import { behaviours } from './animation/behaviours';
+import { properties } from './animation/properties';
+import { motionDuration } from './reaction-clips';
 import { plainNumber, plainSeconds } from './mechanism-summary';
 import { ports, signalKind, type Entity, type Room } from './room';
-import { comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Reaction, type Step, type Term, type Trigger } from './reactions';
+import { comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
 import { actionText, quoted, releaseText } from './wiring-reading';
 
@@ -16,6 +19,7 @@ export type ReactionRoom = Pick<Room, 'entities' | 'links'> & {
   readonly memories?: readonly Memory[] | undefined;
   readonly reactions?: readonly Reaction[] | undefined;
   readonly terminals?: readonly { readonly id: string; readonly label?: string }[] | undefined;
+  readonly motions?: readonly Motion[] | undefined;
 };
 
 const isLogic = (type: string) => (logicMechanisms as readonly string[]).includes(type);
@@ -143,7 +147,7 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
   }
 }
 
-/** A programmable terminal by its label (docs/46). */
+/** A programmable terminal by its label (docs/47). */
 export function terminalName(room: ReactionRoom, id: string) {
   const terminal = room.terminals?.find(item => item.id === id);
   return terminal ? `le terminal ${quoted(terminal.label ?? terminal.id)}` : 'un terminal supprimé';
@@ -192,7 +196,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'resume': return `Reprendre ${clipName(room, step.clip)}`;
     case 'rewind': return `Remettre au début ${clipName(room, step.clip)}`;
     case 'sound': return `Jouer le son ${quoted(cueLabels[step.cue])}`;
-    case 'say': return `Afficher ${quoted(step.text)}`;
+    case 'say': return `Afficher ${quoted(step.text)}${step.style === 'title' ? ' en titre' : step.style === 'note' ? ' en note' : ''}`;
     case 'set-memory': return `Mettre ${memoryName(room, step.memory)} à ${memoryValue(memoryOf(room, step.memory), step.value)}`;
     case 'add-memory': return step.value >= 0 ? `Ajouter ${plainNumber(step.value)} à ${memoryName(room, step.memory)}` : `Retirer ${plainNumber(-step.value)} à ${memoryName(room, step.memory)}`;
     case 'toggle-memory': return `Basculer ${memoryName(room, step.memory)}`;
@@ -204,17 +208,93 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'terminal': return `${terminalOpWords[step.op]} ${terminalName(room, step.terminal)}${step.target ? ` : ${quoted(step.target)}` : ''}${step.text ? ` (${quoted(step.text)})` : ''}`;
     case 'repeat': return step.times === 'forever' ? 'Répéter sans fin' : `Répéter ${step.times} fois`;
     case 'if': return `Si ${conditionText(room, step.if)}`;
+    case 'animate': return `Animer ${entityName(room, step.entity)} : ${motionSummary(step.tracks)}`;
+    case 'motion': {
+      const motion = room.motions?.find(item => item.id === step.motion);
+      return `Jouer le mouvement ${motion ? quoted(motion.label) : '(supprimé)'} sur ${entityName(room, step.entity)}`;
+    }
+    case 'behave': {
+      const found = behaviours.find(item => item.id === step.behaviour);
+      const span = typeof step.for === 'number' ? ` pendant ${seconds(step.for)}` : step.for === 'reaction' ? ' jusqu’à la fin de la réaction' : ' jusqu’à nouvel ordre';
+      return `${found ? found.label : 'Mouvement'} de ${entityName(room, step.entity)}${span}`;
+    }
+    case 'stop-motion': return `Arrêter le mouvement de ${entityName(room, step.entity)}`;
+    case 'shot': {
+      const subject = step.of === undefined ? (room.animations?.cameras?.find(item => item.id === step.camera)?.label ?? 'une caméra supprimée') : step.of === 'robot' ? 'R-01' : entityName(room, step.of);
+      return step.of === undefined ? `Filmer depuis ${quoted(subject)} pendant ${seconds(step.seconds)}` : `Montrer ${subject} (${framingWords[step.framing]}) pendant ${seconds(step.seconds)}`;
+    }
+    case 'camera-back': return 'Rendre la vue au joueur';
+    case 'robot': return robotText(room, step.action);
   }
+}
+
+export const framingWords: Readonly<Record<'wide' | 'medium' | 'close' | 'follow' | 'orbit', string>> = { wide: 'plan large', medium: 'plan moyen', close: 'plan serré', follow: 'en le suivant', orbit: 'en tournant autour' };
+
+/** One action of R-01, in words. */
+export function robotText(room: ReactionRoom, action: RobotCommand): string {
+  switch (action.do) {
+    case 'goto': return `R-01 va en ${plainNumber(action.to[0])} ; ${plainNumber(action.to[1])}`;
+    case 'turn': return `R-01 s’oriente à ${plainNumber(action.heading)}°`;
+    case 'look': return `R-01 tourne la tête (${plainNumber(action.yaw)}°, ${plainNumber(action.pitch)}°)`;
+    case 'head': return `R-01 ${action.direction === 'up' ? 'lève' : 'baisse'} la tête`;
+    case 'jump': return 'R-01 saute';
+    case 'lamp': return `R-01 ${action.on ? 'allume' : 'éteint'} sa lampe`;
+    case 'interact': return `R-01 actionne ${entityName(room, action.entity)}`;
+    case 'grip': return 'R-01 saisit ou pose';
+    case 'react': return `R-01 réagit (${robotMoodWords[action.mood]})`;
+  }
+  return robotActionLabels[(action as RobotCommand).do];
+}
+export const robotMoodWords = { yes: 'oui', no: 'non', answer: 'réponse', wrong: 'erreur', surprise: 'surprise', victory: 'victoire' } as const;
+
+const vectorWords = (value: readonly number[], unit: string) => value.map(item => plainNumber(Math.round(item * 100) / 100)).join(' ; ') + unit;
+
+/**
+ * What a mouvement does, read from its first and last keys: « monte de 2 m, tourne de 80°, × 1,1,
+ * 2 clés, 5 s ». Exact for two keys; with more, the path between is said by the number of keys.
+ */
+export function motionSummary(tracks: readonly MotionTrack[]): string {
+  const parts = tracks.map(track => {
+    const first = track.keys[0]!.v;
+    const last = track.keys.at(-1)!.v;
+    if (track.property === 'motion.offset' && Array.isArray(first) && Array.isArray(last)) {
+      const delta = last.map((item, index) => item - (first[index] ?? 0));
+      const moved = delta.map(Math.abs);
+      const [dx, dy, dz] = delta as [number, number, number];
+      if (moved[0]! < 1e-6 && moved[2]! < 1e-6 && moved[1]! > 1e-6) return `${dy > 0 ? 'monte' : 'descend'} de ${plainNumber(Math.round(Math.abs(dy) * 100) / 100)} m`;
+      return `se déplace de ${vectorWords([dx, dy, dz], ' m')}`;
+    }
+    if (track.property === 'transform.rotation' && Array.isArray(first) && Array.isArray(last)) {
+      const delta = last.map((item, index) => item - (first[index] ?? 0));
+      const turned = delta.filter(item => Math.abs(item) > 1e-6);
+      return turned.length === 1 ? `tourne de ${plainNumber(Math.round(turned[0]! * 10) / 10)}°` : `tourne de ${vectorWords(delta, '°')}`;
+    }
+    if (track.property === 'transform.scale' && Array.isArray(last)) {
+      const same = last.every(item => Math.abs(item - last[0]!) < 1e-6);
+      return same ? `× ${plainNumber(Math.round(last[0]! * 100) / 100)}` : `× ${vectorWords(last, '')}`;
+    }
+    const label = properties[track.property].label.toLowerCase();
+    const word = (value: unknown) => typeof value === 'boolean' ? (value ? 'oui' : 'non') : typeof value === 'number' ? plainNumber(Math.round(value * 100) / 100) : Array.isArray(value) ? vectorWords(value, '') : String(value);
+    return `${label} ${word(first)} → ${word(last)}`;
+  });
+  const keys = Math.max(...tracks.map(track => track.keys.length));
+  return `${parts.join(', ')} (${keys} clé${keys > 1 ? 's' : ''}, ${seconds(motionDuration(tracks))})`;
 }
 
 /** Steps of a list, written in one line; « Répéter » and « Si » with their contents in braces. */
 export function stepsText(room: ReactionRoom, steps: readonly Step[]): string {
   return steps.map(step => {
+    // When it starts (v35): « avec : » the action above, « N s plus tard : » after a delay.
+    const delay = step.delay ? `${seconds(step.delay)} plus tard : ` : '';
+    const when = step.start === 'with' ? (delay ? `avec, ${delay}` : 'avec : ') : delay;
+    return when + stepLine(step);
+  }).join(', ');
+  function stepLine(step: Step) {
     const text = stepText(room, step);
     if (step.do === 'repeat') return `${text} { ${stepsText(room, step.steps)} }`;
     if (step.do === 'if') return `${text} { ${stepsText(room, step.then)} }${step.else ? ` sinon { ${stepsText(room, step.else)} }` : ''}`;
     return text;
-  }).join(', ');
+  }
 }
 
 /** The sentence on top of a card: exactly what is stored, in the order written. */
@@ -295,36 +375,46 @@ export const roomIds = (room: ReactionRoom) => [...room.entities.map(item => ite
 // ---- Families, roles and parts of a sentence (the atelier's icons and links) --------------------
 
 /** What starts a reaction, by family: the icon of a list row, the colour of a « Quand » line. */
-export type TriggerFamily = 'object' | 'memory' | 'clip' | 'message' | 'time' | 'level';
+export type TriggerFamily = 'object' | 'memory' | 'clip' | 'message' | 'time' | 'level' | 'terminal';
 export function triggerFamily(trigger: Trigger): TriggerFamily {
   if ('entity' in trigger) return 'object';
   if ('memory' in trigger) return 'memory';
   if ('clip' in trigger) return 'clip';
+  if (trigger.on === 'terminal') return 'terminal';
   return trigger.on === 'message' ? 'message' : trigger.on === 'every' ? 'time' : 'level';
 }
 /** What an action does, by family: the icon of a « Faire » line and the entries of « + action ». */
-export type StepFamily = 'object' | 'time' | 'memory' | 'clip' | 'sound' | 'say' | 'send' | 'control';
+export type StepFamily = 'object' | 'motion' | 'camera' | 'robot' | 'time' | 'memory' | 'clip' | 'sound' | 'say' | 'send' | 'terminal' | 'control';
 export function stepFamily(step: Step): StepFamily {
   switch (step.do) {
     case 'set': case 'toggle': case 'pulse': case 'set-number': return 'object';
+    case 'animate': case 'behave': case 'stop-motion': case 'motion': return 'motion';
+    case 'shot': case 'camera-back': return 'camera';
+    case 'robot': return 'robot';
     case 'wait': case 'wait-until': return 'time';
     case 'set-memory': case 'add-memory': case 'toggle-memory': return 'memory';
     case 'wait-clip': case 'play': case 'stop': case 'pause': case 'resume': case 'rewind': return 'clip';
     case 'sound': return 'sound';
     case 'say': return 'say';
     case 'send': return 'send';
+    case 'terminal': return 'terminal';
     default: return 'control';
   }
 }
 
-/** What a reaction does with an object: it starts on it, reads it, or commands it. */
-export type ObjectRole = 'trigger' | 'condition' | 'action';
+/** What a reaction does with an object: it starts on it, reads it, commands it, moves it or shows it. */
+export type ObjectRole = 'trigger' | 'condition' | 'action' | 'moved' | 'shown';
 export function objectRoles(reaction: Pick<Reaction, 'when' | 'if' | 'do'>, entity: string): Set<ObjectRole> {
   const roles = new Set<ObjectRole>();
   if (reaction.when.some(trigger => 'entity' in trigger && trigger.entity === entity)) roles.add('trigger');
   const conditions = [reaction.if, ...[...walkSteps(reaction.do)].map(({ step }) => (step.do === 'if' ? step.if : step.do === 'wait-until' ? step.until : undefined))];
   if (conditions.some(condition => condition?.terms.some(term => 'entity' in term && term.entity === entity))) roles.add('condition');
-  if ([...walkSteps(reaction.do)].some(({ step }) => 'entity' in step && step.entity === entity)) roles.add('action');
+  for (const { step } of walkSteps(reaction.do)) {
+    if (step.do === 'animate' || step.do === 'behave' || step.do === 'stop-motion' || step.do === 'motion') { if (step.entity === entity) roles.add('moved'); }
+    else if (step.do === 'shot') { if (step.of === entity) roles.add('shown'); }
+    else if (step.do === 'robot') { if (step.action.do === 'interact' && step.action.entity === entity) roles.add('action'); }
+    else if ('entity' in step && step.entity === entity) roles.add('action');
+  }
   return roles;
 }
 /** The reactions of a room that name an object, with what each does with it (an inspector's list). */
@@ -336,7 +426,7 @@ export function reactionsCommanding(room: ReactionRoom, entity: string, input: s
   return (room.reactions ?? []).filter(reaction => [...walkSteps(reaction.do)].some(({ step }) =>
     (step.do === 'set' || step.do === 'toggle' || step.do === 'pulse' || step.do === 'set-number') && step.entity === entity && step.input === input));
 }
-export const roleWords: Readonly<Record<ObjectRole, string>> = { trigger: 'la déclenche', condition: 'est vérifié', action: 'est commandé' };
+export const roleWords: Readonly<Record<ObjectRole, string>> = { trigger: 'la déclenche', condition: 'est vérifié', action: 'est commandé', moved: 'bouge', shown: 'est montré' };
 
 /**
  * A sentence cut where it names something « between quotes »: the card shows those names as

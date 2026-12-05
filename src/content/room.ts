@@ -11,7 +11,9 @@ import { normalizeAnswer } from './answers';
 import { MODEL_ID } from './model-manifest';
 import { animationsSchema } from './animation/schema';
 import { validateAnimations } from './animation/validate';
-import { memoriesSchema, reactionsSchema, validateReactions, type Memory } from './reactions';
+import { memoriesSchema, motionsSchema, reactionsSchema, validateReactions, type Memory } from './reactions';
+import { validateReactionClips } from './reaction-clips';
+import { meshIssues, meshSchema } from './mesh-config';
 import { terminalScenariosSchema, terminalsSchema, validateTerminals } from './terminals';
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
@@ -556,7 +558,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 34;
+export const ROOM_SCHEMA_VERSION = 36;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -789,17 +791,40 @@ function toV33(document: Record<string, unknown>) {
 }
 
 /**
- * v33 → v34 (docs/46, ADR 0079): rooms may hold programmable terminals (`terminals`) and their
- * test scenarios (`terminalScenarios`, Lab data); reactions gain a terminal trigger and order. An
- * older room has none: unchanged but for its version. Its `terminal` and `ai-console` entities
- * keep working as before (a program is an addition, never a replacement).
+ * v33 → v34 (ADR 0079): entities may carry a mesh configuration (`entity.mesh`: collision LOD and
+ * its lock, robot, camera, light, received shadows, visibility). Only an optional field: an older
+ * room is unchanged but for its version, and every entity keeps the behaviour of its `solid`.
  */
 function toV34(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 34 };
 }
 
+/**
+ * v34 → v35 (docs/46, ADR 0082): an action of a reaction may start with the one before it and
+ * after a delay; reactions may move objects (keys), show something with the camera, make R-01 act
+ * and lock the controls; saved mouvements. Only optional fields are added: an older room is
+ * unchanged but for its version, and plays as before. These fields were first written as « v34 » on
+ * a branch, while the main line gave v34 to the mesh configuration; a room saved there at « v34 »
+ * still loads: both sets of fields are optional, and this step changes nothing but the version.
+ */
+function toV35(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 35 };
+}
+
+/**
+ * v35 → v36 (docs/47, ADR 0083): rooms may hold programmable terminals (`terminals`) and their
+ * test scenarios (`terminalScenarios`, Lab data); reactions gain a terminal trigger and order. An
+ * older room has none: unchanged but for its version. Its `terminal` and `ai-console` entities
+ * keep working as before (a program is an addition, never a replacement). These fields were first
+ * written as « v34 » on a branch; a room saved there at « v34 » still loads: every field is
+ * optional, and the steps up to v36 change nothing but the version.
+ */
+function toV36(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 36 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -846,7 +871,8 @@ function upgrade(document: Record<string, unknown>) {
  * v30 → v31 adds timer modes, the toggle of memories, calculations, counters and the level state (docs/43).
  * v31 → v32 adds gates of up to four inputs, « at least N » and the comparison of two numbers (docs/43, AT-12).
  * v32 → v33 adds memories and reactions (docs/45).
- * v33 → v34 adds programmable terminals and their test scenarios (docs/46).
+ * v34 → v35 adds the timing of actions, mouvements, shots, actions of R-01 and saved mouvements (docs/46).
+ * v35 → v36 adds programmable terminals and their test scenarios (docs/47).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
@@ -1115,6 +1141,8 @@ export const roomDocumentSchema = z.strictObject({
      */
     importedModel: z.optional(z.string().check(z.regex(MODEL_ID))),
     castShadow: z.optional(z.boolean()),
+    /** Mesh configuration (v34, ADR 0079, content/mesh-config.ts): collisions, light, shadows, visibility. */
+    mesh: z.optional(meshSchema),
     /**
      * Reading view (« Inspecter », v6): a short text and/or a procedural picture shown sharp in a
      * panel, whatever the graphics profile. Only reachable when the robot sees the entity.
@@ -1172,9 +1200,11 @@ export const roomDocumentSchema = z.strictObject({
   memories: z.optional(memoriesSchema),
   /** Reactions of the room (v33, docs/45): « Quand… seulement si… faire… », stored as written. */
   reactions: z.optional(reactionsSchema),
-  /** Programmable terminals (v34, docs/46): dialogues, commands, hints and reactions as data. */
+  /** Mouvements saved under a name (v35, docs/46 § 6.7), played by reactions on any object. */
+  motions: z.optional(motionsSchema),
+  /** Programmable terminals (v36, docs/47): dialogues, commands, hints and reactions as data. */
   terminals: z.optional(terminalsSchema),
-  /** Their test scenarios (v34): Lab data, removed from a level exported for the game. */
+  /** Their test scenarios (v36): Lab data, removed from a level exported for the game. */
   terminalScenarios: z.optional(terminalScenariosSchema),
 }).check(z.superRefine((room, context) => {
   validateTerminals(room, (path, message) => context.addIssue({ code: 'custom', path, message }));
@@ -1185,6 +1215,7 @@ export const roomDocumentSchema = z.strictObject({
     interactive: type => ports[type as MechanismType]?.interactive === true,
     logic: type => (logicMechanisms as readonly string[]).includes(type),
   }, (path, message) => context.addIssue({ code: 'custom', path, message }));
+  validateReactionClips(room, entity => entity.mechanism && signalKind(entity.mechanism), (path, message) => context.addIssue({ code: 'custom', path, message }));
   const memoryKinds = new Map((room.memories ?? []).map((memory: Memory) => [memory.id, memory.kind === 'flag' ? 'boolean' : 'number']));
   const entities = new Map(room.entities.map(entity => [entity.id, entity]));
   const stepIds = new Set<string>();
@@ -1308,6 +1339,7 @@ export const roomDocumentSchema = z.strictObject({
     if ((shape === 'ramp' || shape === 'stairs') !== (slope !== undefined)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'slope'], message: 'Une rampe ou un escalier exige une pente (sens de montée), et eux seuls en ont une.' });
     }
+    for (const message of meshIssues(room.entities[index]!)) context.addIssue({ code: 'custom', path: ['entities', index, 'mesh'], message });
     if (mechanism?.type === 'zone' && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une zone de déclenchement ne peut pas être solide.' });
     }

@@ -5,7 +5,7 @@ import {
 } from './terminals';
 
 /**
- * The Lab's checker of terminal programs (docs/46 § 17). The schema refuses what cannot run
+ * The Lab's checker of terminal programs (docs/47 § 17). The schema refuses what cannot run
  * (`error`: a broken reference, a wrong type); this adds what runs but will surprise the player
  * (`warning`: an unreachable node, a request nobody answers, two commands with the same name,
  * a loop of messages) and what could be better (`suggestion`). Each item says where it is: the

@@ -2,7 +2,7 @@ import { fillHarmonics } from './fill-light';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
 import { nextPaint } from '../loading/browser';
-import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, type Indicator } from './kit/scene';
+import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, type Indicator } from './kit/scene';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { HEAD_LAMP_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
@@ -28,6 +28,8 @@ import { ViewCone } from './animation/view-cone';
 import { animatedEntities } from '../content/animation/validate';
 import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
 import type { DebugLayers } from './debug-layers';
+import { EditorPivot } from './editor-pivot';
+import { groundAt } from '../runtime/terrain';
 
 /** Lab debug layers (colliders, lights, zones, optics): their module loads when one is first ticked. */
 type DebugModule = typeof import('./debug-layers');
@@ -164,6 +166,9 @@ export class View {
   private readonly smoothedLook = new T.Vector3();
   /** Edit mode transform gizmo: three arrows (move), three rings (turns) or three cube handles (scale). */
   private readonly gizmo = new T.Group();
+  /** Pivot of the edit camera (editor only, made the first time it is shown). */
+  private pivot: EditorPivot | undefined;
+  private pivotShown = false;
   private gizmoMode: 'move' | 'rotate' | 'scale' | undefined;
   private readonly gizmoParts = new Map<string, T.Mesh>();
   private cutKey = '';
@@ -339,9 +344,10 @@ export class View {
     const statics = [];
     let backstage = 0;
     for (const entity of world.room.entities) {
-      // Backstage logic blocks are part of the simulation only: in play they have no object at all.
-      if (entity.backstage && !this.editable) {
-        backstage++;
+      // Backstage logic blocks are part of the simulation only: in play they have no object at all,
+      // like a mesh the author hid (an invisible wall still collides, Config Mesh v34).
+      if (!drawnInPlay(entity) && !this.editable) {
+        if (entity.backstage) backstage++;
         continue;
       }
       if (!this.addEntity(entity)) statics.push(entity);
@@ -526,7 +532,7 @@ export class View {
       this.height = height;
       this.camera.aspect = width / height;
       this.renderer.setSize(width, height, false);
-      // The terminal's split view (docs/46 § 5): the picture's centre moves right, under the text.
+      // The terminal's split view (docs/47 § 5): the picture's centre moves right, under the text.
       this.appliedShift = this.lensShift;
       if (this.lensShift) this.camera.setViewOffset(width, height, -this.lensShift * width, 0, width, height);
       else this.camera.clearViewOffset();
@@ -672,7 +678,7 @@ export class View {
     }
     if (this.contactDirty) {
       // Play: merged patches of the props that never move; editor: of every solid (rebuilt on edits).
-      const entities = this.editable ? this.dynamic.map(item => item.entity) : world.room.entities;
+      const entities = this.editable ? this.dynamic.map(item => item.entity) : world.room.entities.filter(drawnInPlay);
       // What moves in play has no merged patch (it would stay behind): carried, pushed, animated.
       this.contact.setPatches(contactPatches(entities, entity => this.editable || (staysPut(entity) && !this.animated.has(entity.id))));
       // Play: blocks, lifts and doors keep a soft shadow that follows them.
@@ -777,7 +783,7 @@ export class View {
       // Editor: the camera is free; the walls and ceiling in the way are cut away below.
       const placed = this.editable && this.focus
         ? placeOrbit(target.toArray(), orbit, undefined, () => 1)
-        : placeOrbit(target.toArray(), orbit, this.interior, (a, b, margin) => world.obstruction(a, b, margin));
+        : placeOrbit(target.toArray(), orbit, this.interior, (a, b, margin) => world.obstruction(a, b, margin, undefined, 'camera'));
       // Smooth camera: eases towards the placement (no snapping when a wall forces a new view),
       // jumps on teleports and large changes. Frames continue only until it has settled.
       const now = performance.now();
@@ -801,6 +807,7 @@ export class View {
       }
       this.camera.position.copy(this.smoothed);
       this.camera.lookAt(this.smoothedLook);
+      if (this.editable && this.focus && (this.pivotShown || this.pivot?.group.visible)) this.placePivot(world);
       // Upward look once the camera is at its lowest: see the ceiling in third person.
       if (orbit.tilt) this.camera.rotateX(orbit.tilt);
       if (this.editable) this.cutAway(target);
@@ -894,7 +901,7 @@ export class View {
       replacement.traverse(node => {
         if (!(node instanceof T.Mesh)) return;
         node.castShadow = castsShadow(entity);
-        node.receiveShadow = true;
+        node.receiveShadow = receivesShadow(entity);
       });
       return replacement;
     };
@@ -1168,7 +1175,7 @@ export class View {
       object.traverse(node => {
         if (!(node instanceof T.Mesh)) return;
         node.castShadow = castsShadow(entity);
-        node.receiveShadow = true;
+        node.receiveShadow = receivesShadow(entity);
       });
       if (clue) {
         const glow = glbIndicator(object, entity.color, operated(entity) ? this.idleGlow : 0);
@@ -1442,6 +1449,27 @@ export class View {
     this.changes++;
   }
 
+  /**
+   * Shows or hides the pivot of the edit camera (the session shows it while the camera is being
+   * moved, if the author keeps it on). Drawn at the next frame; nothing is drawn for it alone.
+   */
+  setPivot(shown: boolean) {
+    if (!this.editable || shown === this.pivotShown) return;
+    this.pivotShown = shown;
+    this.changes++;
+  }
+
+  private placePivot(world: World) {
+    if (!this.pivot) {
+      this.pivot = new EditorPivot();
+      this.scene.add(this.pivot.group);
+    }
+    const look = this.smoothedLook;
+    const ground = groundAt(world.layers.ground, entity => world.position(entity), look.x, look.z, 0.01, look.y);
+    this.pivot.place(this.pivotShown ? [look.x, look.y, look.z] : undefined, this.camera.position.distanceTo(look), Math.min(ground, look.y));
+    this.renderer.domElement.dataset.editPivot = this.pivot.group.visible ? 'shown' : 'hidden';
+  }
+
   /** Camera target in orbit view; undefined follows the robot. */
   setFocus(point: readonly [number, number, number] | undefined) {
     this.focus = point;
@@ -1597,6 +1625,7 @@ export class View {
 
   dispose() {
     this.debug?.overlay.dispose();
+    this.pivot?.dispose();
     this.disposed = true;
     this.lowPoly.dispose();
     this.projection.dispose();

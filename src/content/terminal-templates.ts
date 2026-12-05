@@ -1,7 +1,7 @@
 import { terminalsSchema, type TerminalProgram, type TerminalProgramInput } from './terminals';
 
 /**
- * Models of terminal programs (docs/46 § 18). Choosing one in the Lab copies it into the room:
+ * Models of terminal programs (docs/47 § 18). Choosing one in the Lab copies it into the room:
  * the copy is independent (editing it never changes the model, nor another copy) and remembers
  * the model it came from in `template`. Each model works alone — it names no memory, object or
  * clip of a room — and is a starting point the author completes: the messages it sends are the

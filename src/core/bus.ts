@@ -1,10 +1,10 @@
 /**
- * The engine's event bus (docs/02 « EventBus typé », docs/46 § 3). Events are queued by `emit` and
+ * The engine's event bus (docs/02 « EventBus typé », docs/47 § 3). Events are queued by `emit` and
  * delivered by `flush` in a fixed order: first emitted, first delivered; listeners in the order
  * they subscribed. Nothing is delivered during `emit`, so a listener never runs inside another
  * system's mutation.
  *
- * Added for the programmable terminals (docs/46), all optional and backward compatible:
+ * Added for the programmable terminals (docs/47), all optional and backward compatible:
  * - subscriptions that end after one delivery (`once`), that only see some events (`filter`), and
  *   that belong to an `owner` (an object, a room, a terminal), all released at once by `release`
  *   when that owner is destroyed or its room unloaded;

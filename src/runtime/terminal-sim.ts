@@ -23,7 +23,7 @@ export interface SimSetup {
   readonly reactions?: boolean;
 }
 
-/** One fact of the simulator's timeline (docs/46 § 15). */
+/** One fact of the simulator's timeline (docs/47 § 15). */
 export interface SimEvent {
   readonly time: number;
   readonly kind: 'sent' | 'received' | 'terminal' | 'signal' | 'memory' | 'player' | 'note';
@@ -41,7 +41,7 @@ export type SimAction =
 const TICK = 1 / 30;
 
 /**
- * The light simulation of a terminal (docs/46 § 14): the real {@link TerminalEngine}, and — unless
+ * The light simulation of a terminal (docs/47 § 14): the real {@link TerminalEngine}, and — unless
  * turned off — the room's real reactions runner, in an isolated state of signals, memories, items
  * and time. Nothing of the room document nor of a save is touched: the Lab edits a dialogue, makes
  * a new simulator, replays what was recorded.

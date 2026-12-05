@@ -6,6 +6,7 @@ import { World } from '../src/runtime/world';
 import { runScenario, runScenarios, TerminalSimulator, replaySimulation } from '../src/runtime/terminal-sim';
 import { simulateTick } from '../src/runtime/replay';
 import { EventBus } from '../src/core/bus';
+import { stepFamily, triggerFamily, triggerText } from '../src/content/reaction-words';
 
 const room = () => terminalsLabRoom();
 const text = (lines: readonly { text: string }[]) => lines.map(line => line.text).join('\n');
@@ -29,13 +30,13 @@ function connected(world: World, entity = 'console-main') {
   return world.terminals!.of(entity)!;
 }
 
-describe('schéma v34', () => {
-  it('migre une salle v33 à l’identique et refuse les références cassées', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(34);
-    const old = { ...room(), schemaVersion: 33, terminals: undefined, terminalScenarios: undefined };
+describe('schéma v36', () => {
+  it('migre une salle v35 à l’identique et refuse les références cassées', () => {
+    expect(ROOM_SCHEMA_VERSION).toBe(36);
+    const old = { ...room(), schemaVersion: 35, terminals: undefined, terminalScenarios: undefined };
     delete (old as Record<string, unknown>).terminals;
     delete (old as Record<string, unknown>).terminalScenarios;
-    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 34 });
+    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 36 });
     const broken = structuredClone(room());
     broken.terminals![0]!.commands[0]!.responses.push({ id: 'x', priority: 0, repeat: 'always', text: [], as: 'terminal', effects: [{ do: 'unlock-hint', hint: 'absent' }] });
     broken.terminals![0]!.dialogues[0]!.nodes[2] = { id: 'who', type: 'message', text: ['…'], as: 'terminal', repeat: 'always', next: 'nowhere' };
@@ -252,6 +253,31 @@ describe('dans le monde (runtime réel)', () => {
     expect(archives.variable('archives-read')).toBe(true);
     const other = new World(room(), { globals });
     expect(other.terminals!.get('maintenance')!.variable('archives-read')).toBe(true);
+  });
+
+  it('une réaction qui prend la main bloque la saisie ; quitter le terminal reste permis', () => {
+    const base = room();
+    const scene = { id: 'scene', label: 'Séquence', when: [{ on: 'message', message: 'coupe' }], lock: 'all', do: [{ do: 'wait', seconds: 2 }] };
+    const world = new World(roomSchema.parse({ ...base, reactions: [...(base.reactions ?? []), scene] }));
+    const engine = connected(world);
+    world.reactions!.launch('scene');
+    simulateTick(world);
+    expect(world.controlLock).toBe('all');
+    expect(world.apply({ type: 'terminal', entity: 'console-main', op: 'submit', text: 'help' })).toBe(false);
+    expect(world.apply({ type: 'terminal', entity: 'console-main', op: 'disconnect' })).toEqual({ ok: true });
+    expect(engine.open).toBe(false);
+    // Once the sequence is over, the terminal opens again.
+    for (let i = 0; i < 90; i++) simulateTick(world);
+    expect(world.controlLock).toBe('none');
+    expect(world.apply({ type: 'terminal', entity: 'console-main', op: 'connect' })).toEqual({ ok: true });
+  });
+
+  it('Automatiser lit et range les déclencheurs et actions « terminal »', () => {
+    const base = room();
+    const trigger = { on: 'terminal', terminal: 'maintenance', event: 'command', detail: 'open' } as const;
+    expect(triggerFamily(trigger)).toBe('terminal');
+    expect(stepFamily({ do: 'terminal', terminal: 'maintenance', op: 'say', text: 'Bonjour' })).toBe('terminal');
+    expect(triggerText(base, trigger)).toContain('Maintenance');
   });
 
   it('19 — interaction annulée quand le robot ne peut pas atteindre le terminal', () => {
