@@ -24,7 +24,7 @@ function setup(threshold: number) {
 it('un bloc poussé du rebord sur un bloc posé sur la plaque s’empile et ajoute son poids', () => {
   const { push, active, locate, entities } = setup(3);
   expect(active()).toBe(false);
-  // Ten presses of E (5 cm each, ADR 0083) north: off the ledge onto the lower block.
+  // Ten presses of E (5 cm each, ADR 0086) north: off the ledge onto the lower block.
   for (let i = 0; i < 10; i++) {
     const [, , z] = locate(entities[3]!);
     expect(push('high', [0, 1, z - 0.4]), `poussée ${i + 1}`).toBe(true);

@@ -126,7 +126,7 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
   await expect(canvas).toHaveAttribute('data-robot-position', /^[-\d.]+,1\.200,/);
   await goTo(page, 1.95, -1.0);
   await faceTowards(page, 1.5, -1.0, 'Lest de la mezzanine');
-  // Against the ballast (ADR 0083) until it falls (its centre past x 1.08, the robot's at 1.40),
+  // Against the ballast (ADR 0086) until it falls (its centre past x 1.08, the robot's at 1.40),
   // and stop before the edge of the deck (x 1.2).
   await pushUntil(page, here => here.x <= 1.38);
   await goTo(page, 1.9, 0.2);

@@ -22,7 +22,7 @@ it('le puits des niveaux se résout en conduisant : escalier, mezzanine, lest po
   driveTo(world, 1.9, 2.75);
   driveTo(world, 1.9, 0.2);
   expect(world.player[1]).toBeCloseTo(LEVELS_MEZZANINE, 6);
-  // Behind the ballast, then presses of E (5 cm each, ADR 0083) west through the gap in the rail.
+  // Behind the ballast, then presses of E (5 cm each, ADR 0086) west through the gap in the rail.
   driveTo(world, 1.95, -1.0);
   for (let push = 0; push < 12 && world.position(crate)[1] > 1; push++) {
     const [bx, , bz] = world.position(crate);

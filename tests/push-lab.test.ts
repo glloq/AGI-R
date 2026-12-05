@@ -5,7 +5,7 @@ import { World } from '../src/runtime/world';
 const TICK = 1 / 30;
 const at = (world: World, id: string) => world.position(world.room.entities.find(entity => entity.id === id)!);
 
-describe('scène « poussee » (ADR 0083)', () => {
+describe('scène « poussee » (ADR 0086)', () => {
   it('se joue en roulant puis au pas de E : grande plaque, plaque étroite, caisse et sa boîte contre la butée', () => {
     const world = new World(pushLabRoom());
     // Middle: driving north (heading 0) pushes the crate onto the large plate.

@@ -181,7 +181,7 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('zone') }),
   /**
    * Block pushed by the robot: by driving into it (it slides ahead), or by one step per press of E
-   * (`step`, v36, ADR 0083: 2 to 10 cm; absent: 5 cm). `weight` is its logical mass on plates.
+   * (`step`, v39, ADR 0086: 2 to 10 cm; absent: 5 cm). `weight` is its logical mass on plates.
    */
   z.strictObject({ type: z.literal('push-block'), weight: pos(100), step: z.optional(num(0.02, 0.1)) }),
   z.strictObject({ type: z.literal('weight-plate'), threshold: pos(1000) }),
@@ -561,7 +561,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 36;
+export const ROOM_SCHEMA_VERSION = 39;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -815,17 +815,41 @@ function toV35(document: Record<string, unknown>) {
 }
 
 /**
- * v35 → v36 (ADR 0083): a pushed block may say how far one press of E moves it (`step`, 2 to
- * 10 cm). The field is optional: an older room is unchanged but for its version. Its blocks move
- * 5 cm per press instead of 25 cm, and the robot now also pushes them by driving into them: a
- * decision of the designer (finer placement), not a change of the data.
+ * v35 → v36 (ADR 0083): floor plans gain interior walls (`partitions`) and the shape of their
+ * pillars. Only optional fields: an older room is unchanged but for its version.
  */
 function toV36(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 36 };
 }
 
+/**
+ * v36 → v37 (ADR 0084): the doors of a floor plan gain a look (`look`, a kit model). Optional: an
+ * older room is unchanged but for its version.
+ */
+function toV37(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 37 };
+}
+
+/**
+ * v37 → v38 (ADR 0085): floor plans gain ceiling lamps placed one by one (`lamps`), in the look of
+ * a kit lamp. A default (none): an older room is unchanged but for its version.
+ */
+function toV38(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 38 };
+}
+
+/**
+ * v38 → v39 (ADR 0086): a pushed block may say how far one press of E moves it (`step`, 2 to
+ * 10 cm). The field is optional: an older room is unchanged but for its version. Its blocks move
+ * 5 cm per press instead of 25 cm, and the robot now also pushes them by driving into them: a
+ * decision of the designer (finer placement), not a change of the data.
+ */
+function toV39(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 39 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -873,7 +897,10 @@ function upgrade(document: Record<string, unknown>) {
  * v31 → v32 adds gates of up to four inputs, « at least N » and the comparison of two numbers (docs/43, AT-12).
  * v32 → v33 adds memories and reactions (docs/45).
  * v34 → v35 adds the timing of actions, mouvements, shots, actions of R-01 and saved mouvements (docs/46).
- * v35 → v36 adds the step of a pushed block for one press of E (ADR 0083).
+ * v35 → v36 adds interior walls and pillar shapes to floor plans (ADR 0083).
+ * v36 → v37 adds the look of the doors of floor plans (ADR 0084).
+ * v37 → v38 adds ceiling lamps placed one by one to floor plans (ADR 0085).
+ * v38 → v39 adds the step of a pushed block for one press of E (ADR 0086).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
@@ -914,6 +941,13 @@ const planFinish = z.strictObject({ material: surfaceId, tint: z.optional(color)
  * ceilings and lintels of the room document are generated from it (`floor-plan.ts`) and keep
  * `structure`: the 3D editor does not move them, the plan does. Optional, no migration.
  */
+/** Shapes of the pillars of a floor plan (`square` when absent). */
+export const PILLAR_SHAPES = ['square', 'round', 'base', 'octagon', 'steel', 'industrial'] as const;
+/** Looks of a ceiling lamp of a floor plan (ADR 0085): a kit lamp each. */
+export const LAMP_LOOKS = ['ceiling', 'bulb', 'strip', 'cone', 'globe', 'panel', 'tubes', 'cage'] as const;
+/** Looks of a floor plan's door leaf or flap (ADR 0084); without one, a plain panel (or the robot flap). */
+export const DOOR_LOOKS = ['wood', 'office', 'glass', 'fire', 'industrial', 'bulkhead', 'airlock', 'rollup', 'bars', 'cold', 'barn', 'elevator', 'bricked', 'flap', 'vent', 'hatch'] as const;
+
 export const floorPlanSchema = z.strictObject({
   version: z.literal(1),
   height: z._default(num(2, 8), 2.6),
@@ -932,8 +966,35 @@ export const floorPlanSchema = z.strictObject({
     /** Ceiling lights generated for the room, in the style of its theme, as many as its size calls for. */
     lights: z.optional(z.boolean()),
   })).check(z.minLength(1), z.maxLength(32)),
-  /** Square pillars from floor to ceiling (centre, side in metres). */
-  pillars: z._default(z.array(z.strictObject({ id, x: coordinate, z: coordinate, size: z._default(num(0.1, 2), 0.3) })).check(z.maxLength(32)), []),
+  /**
+   * Pillars from floor to ceiling (centre, side or diameter in metres). `shape` (v36): `square`
+   * (a box in the walls' finish, the default), `round` (low-poly round column), `base` (round
+   * shaft on a square plinth, with a capital), `octagon` (chamfered), `steel` (H-section steel
+   * column), `industrial` (round on square plates, hazard band).
+   */
+  pillars: z._default(z.array(z.strictObject({
+    id, x: coordinate, z: coordinate, size: z._default(num(0.1, 2), 0.3),
+    shape: z.optional(z.enum(PILLAR_SHAPES)),
+  })).check(z.maxLength(32)), []),
+  /**
+   * Ceiling lamps placed one by one (v38), besides the generated ones of a room (`lights`): their
+   * centre, their look (a kit lamp; absent, the lamp of the room's theme) and a quarter turn for
+   * the long ones (a strip along Z).
+   */
+  lamps: z._default(z.array(z.strictObject({
+    id, x: coordinate, z: coordinate,
+    look: z.optional(z.enum(LAMP_LOOKS)),
+    turn: z.optional(z.boolean()),
+  })).check(z.maxLength(48)), []),
+  /**
+   * Interior walls (v36): walls drawn inside one room, corner by corner, from the floor to the
+   * ceiling, that do not split it in two rooms (a screen, a recess, a maze). Each is a path of 2
+   * to 16 corners whose sides run along X or Z.
+   */
+  partitions: z._default(z.array(z.strictObject({
+    id,
+    points: z.array(z.tuple([coordinate, coordinate])).check(z.minLength(2), z.maxLength(16)),
+  })).check(z.maxLength(32)), []),
   /** Light of the whole level: ambient level, and whether the generated lights cast shadows. */
   ambience: z.optional(z.strictObject({ level: z._default(num(0, 2), 0.9), shadows: z._default(z.boolean(), false) })),
   /**
@@ -947,6 +1008,8 @@ export const floorPlanSchema = z.strictObject({
     width: z._default(num(0.4, 8), 0.9), height: z._default(num(0.4, 7.5), 2.1),
     /** A door or sliding door opens by itself while the robot is near (true) or on a signal. */
     auto: z._default(z.boolean(), true),
+    /** Look of the leaf (door, sliding door) or of the flap that shuts a low passage leading nowhere. */
+    look: z.optional(z.enum(DOOR_LOOKS)),
   })).check(z.maxLength(64)),
 });
 export type FloorPlan = z.output<typeof floorPlanSchema>;

@@ -2,7 +2,7 @@ import { createClosedRoom } from './room-builder';
 import { roomSchema, type Room } from './room';
 
 /**
- * Poussée au contact (ADR 0083): R-01 pushes a block by driving into it, slowed down, or by one
+ * Poussée au contact (ADR 0086): R-01 pushes a block by driving into it, slowed down, or by one
  * step per press of E. Middle: a crate to drive onto the large plate (its lamp lights). East: a
  * crate whose step is 2 cm, for the narrow plate (14 cm: the crate's centre must be within 7 cm).
  * West: a crate carrying a box (both go together) up to a stop that holds them.

@@ -159,7 +159,7 @@ export class World {
   readonly bodies: Entity[];
   /** The bodies by subsystem (robot, camera, light), built once per room (ADR 0079). */
   readonly layers: MeshRegistry;
-  /** Pushable blocks the robot runs into (ADR 0083): the only bodies a refused move looks at first. */
+  /** Pushable blocks the robot runs into (ADR 0086): the only bodies a refused move looks at first. */
   private readonly pushables: readonly Entity[];
   /** Solid bodies that never move (no mechanism, not carried, mounted nor animated). */
   private readonly still: ReadonlySet<Entity>;
@@ -1519,7 +1519,7 @@ export class World {
   /**
    * The robot drives into a pushable block along one axis (0: x, 2: z) and could not go to `next`:
    * when that block alone is in the way, it slides ahead so that the robot, slowed to PUSH_SPEED,
-   * stays against it (ADR 0083). Returns where the robot goes, or undefined (it stays). Nothing
+   * stays against it (ADR 0086). Returns where the robot goes, or undefined (it stays). Nothing
    * runs while the robot drives freely: only a refused move looks for a block (« sommeil »).
    */
   private pushAhead(axis: 0 | 2, next: number, seconds: number): number | undefined {
@@ -1561,7 +1561,7 @@ export class World {
 
   /**
    * Where a body is now, for the collision tests that run at every tick: a solid that never moves
-   * is read where the room puts it, without the copy `position` makes (ADR 0083, « astuce 3 »).
+   * is read where the room puts it, without the copy `position` makes (ADR 0086, « astuce 3 »).
    */
   private where(entity: Entity): Position {
     return this.still.has(entity) ? entity.position : this.position(entity);
@@ -1787,7 +1787,7 @@ export class World {
       const nextX = this.player[0] + x / length * speed * seconds;
       const nextZ = this.player[2] + z / length * speed * seconds;
       if (turn) this.heading = Math.atan2(-x, -z);
-      // Against a pushable block, the robot pushes it ahead (slower), axis by axis (ADR 0083).
+      // Against a pushable block, the robot pushes it ahead (slower), axis by axis (ADR 0086).
       const reachedX = this.canStand(nextX, this.player[2]) ? nextX : this.pushAhead(0, nextX, seconds);
       if (reachedX !== undefined) {
         this.moving ||= this.player[0] !== reachedX;

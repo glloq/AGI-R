@@ -217,7 +217,7 @@ export async function robotPosition(page: Page) {
 }
 
 /**
- * Drives straight ahead on the paused clock, pushing what is in front by contact (ADR 0083),
+ * Drives straight ahead on the paused clock, pushing what is in front by contact (ADR 0086),
  * until `done` holds for the robot's position (checked every 50 ms of simulation); then lets go.
  */
 export async function pushUntil(page: Page, done: (here: { x: number; z: number }) => boolean, limit = 8000) {

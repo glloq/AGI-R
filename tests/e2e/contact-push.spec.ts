@@ -1,4 +1,4 @@
-// Poussée au contact (ADR 0083) : R-01 roule contre la caisse et la pousse sur la plaque ; les
+// Poussée au contact (ADR 0086) : R-01 roule contre la caisse et la pousse sur la plaque ; les
 // cartes d'ombre ne se redessinent qu'au plus cinq fois par seconde pendant la poussée.
 import { expect, test } from '@playwright/test';
 import { followSignals, robotPosition, signalState, untilPlayable } from './helpers';

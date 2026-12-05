@@ -33,7 +33,7 @@ function crossLevels(journey: Journey) {
   expect(world.room.id).toBe('levels');
   at(world, 0, -1.75);
   expect(journey.enter('to-core')).toBeUndefined();
-  // Presses of E (5 cm each, ADR 0083) west, the robot 45 cm behind the ballast, until it falls.
+  // Presses of E (5 cm each, ADR 0086) west, the robot 45 cm behind the ballast, until it falls.
   const ballast = world.room.entities.find(entity => entity.id === 'ballast')!;
   for (let push = 0; push < 12 && world.position(ballast)[1] > 1; push++) {
     const x = world.position(ballast)[0] + 0.45;
@@ -104,7 +104,7 @@ test('la campagne se termine sans débogage, salle par salle, et chaque retour e
   crossLevels(journey);
 
   world = journey.active;
-  // Presses of E (5 cm each, ADR 0083), the robot 45 cm behind the cargo, until it weighs on the plate.
+  // Presses of E (5 cm each, ADR 0086), the robot 45 cm behind the cargo, until it weighs on the plate.
   const cargo = world.room.entities.find(entity => entity.id === 'cargo')!;
   for (let push = 0; push < 12 && !world.active('weigh'); push++) {
     at(world, 0, world.position(cargo)[2] + 0.45);

@@ -20,7 +20,7 @@ export class TrackedDrive {
     this.angularSpeed = angularSpeed;
   }
 
-  /** Caps the forward or backward speed (pushing a block, ADR 0083): it picks up again from there. */
+  /** Caps the forward or backward speed (pushing a block, ADR 0086): it picks up again from there. */
   limit(max: number) {
     if (Math.abs(this.speed) > max) this.speed = Math.sign(this.speed) * max;
   }

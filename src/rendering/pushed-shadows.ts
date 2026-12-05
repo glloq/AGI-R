@@ -1,5 +1,5 @@
 /**
- * Shadow maps while R-01 pushes a block (ADR 0083, « astuce 4 »). A pushed block that casts a
+ * Shadow maps while R-01 pushes a block (ADR 0086, « astuce 4 »). A pushed block that casts a
  * shadow would redraw every shadow map at each frame of the push: the costliest part of a push on
  * an old GPU. Its map is redrawn at most every PERIOD seconds of simulation while it slides, and
  * always on the first frame after it stops: the shadow at rest is exact, never left behind. The

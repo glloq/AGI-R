@@ -203,7 +203,7 @@ test('pousse le bloc sur la plaque et conserve la porte ouverte en contournant l
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Bloc poussable');
   await page.locator('canvas[data-robot-model]').focus();
-  // One press of E: one step of 5 cm (ADR 0083), the block stays within reach.
+  // One press of E: one step of 5 cm (ADR 0086), the block stays within reach.
   await page.keyboard.press('e');
   await expect(status).toContainText('Bloc poussable');
   // Driving into it pushes it onto the plate.

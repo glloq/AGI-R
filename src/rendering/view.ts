@@ -241,7 +241,7 @@ export class View {
   /** True while the orbit camera is still easing towards its placement (frames continue). */
   settling = false;
   private shadowsDirty = true;
-  /** Shadow maps of pushed blocks, redrawn at most 5 times a second while they slide (ADR 0083). */
+  /** Shadow maps of pushed blocks, redrawn at most 5 times a second while they slide (ADR 0086). */
   private readonly pushedShadows = new PushedShadows();
   private shadowRedraws = 0;
   /**
@@ -484,7 +484,7 @@ export class View {
         light.shadow.needsUpdate = this.shadowsDirty || this.dirtyLights.has(light);
       }
       this.renderer.shadowMap.needsUpdate = true;
-      // Diagnostics: frames whose shadow maps were redrawn (tests of ADR 0083).
+      // Diagnostics: frames whose shadow maps were redrawn (tests of ADR 0086).
       this.renderer.domElement.dataset.shadowRedraws = String(++this.shadowRedraws);
     } else this.renderer.shadowMap.needsUpdate = false;
     this.shadowsDirty = false;
@@ -598,7 +598,7 @@ export class View {
       }
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
-        // A block pushed in play: its shadow map at most 5 times a second, exact at rest (ADR 0083).
+        // A block pushed in play: its shadow map at most 5 times a second, exact at rest (ADR 0086).
         if (!this.editable && mechanism?.type === 'push-block') {
           if (castsShadow(entity)) this.pushedShadows.slid();
         } else this.shadowsDirty ||= castsShadow(entity);

@@ -2,9 +2,9 @@
 
 ## Poussée au contact, pas de E de 2 à 10 cm, économies de la simulation (2026-12-05)
 
-Base : `39090a8`, branche `claude/friendly-thompson-bknlw0`. [ADR 0083](adr/0083-poussee-au-contact.md).
+Base : `39090a8`, branche `claude/friendly-thompson-bknlw0`. [ADR 0086](adr/0086-poussee-au-contact.md). Écrite sous les numéros ADR 0083 et v36 avant la fusion avec `main`, qui les avait donnés au plan d'étage (voir l'entrée de fusion ci-dessus).
 
-**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v36 (additif, migration identité). Coûts mesurés sur cette machine (Node 22, Chromium SwiftShader : non qualifiant). Pas qualifié sur matériel.**
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v39 (additif, migration identité). Coûts mesurés sur cette machine (Node 22, Chromium SwiftShader : non qualifiant). Pas qualifié sur matériel.**
 
 - **Demande du concepteur.** Ajouter la poussée d'objets par le robot (plus tard, des interactions plus complexes), avec son impact sur les ressources et des astuces pour le réduire. Les 8 pistes proposées sont acceptées, avec une précision : **« déplacer plus finement est nécessaire (environ 2 à 5, voire 10 cm max) »**. La pince n'est pas concernée.
 - **Poussée au contact** (`World.pushAhead`) :
@@ -12,7 +12,7 @@ Base : `39090a8`, branche `claude/friendly-thompson-bknlw0`. [ADR 0083](adr/0083
   - le bloc avance selon la normale de la face poussée, jusqu'au contact d'un obstacle, jamais au travers. Ce qui est posé dessus part avec lui ;
   - pas de poussée en chaîne ; un bloc de moins de 7 cm se franchit.
   - L'inspecteur (« Le robot le pousse en roulant contre lui ») et la démo « Réveil » (« ou foncez dedans ») le promettaient déjà ; c'est maintenant vrai.
-- **Pas de E** (v36, `mechanism.step`) : 5 cm par défaut, 2 à 10 cm au réglage « Pas de E » de l'inspecteur ; un pas entier ou rien. **Toutes les salles passent de 25 cm à 5 cm par appui.** Les guides qui comptaient les appuis (bloc et plaque, galerie des portes 2) sont réécrits.
+- **Pas de E** (v39, `mechanism.step`) : 5 cm par défaut, 2 à 10 cm au réglage « Pas de E » de l'inspecteur ; un pas entier ou rien. **Toutes les salles passent de 25 cm à 5 cm par appui.** Les guides qui comptaient les appuis (bloc et plaque, galerie des portes 2) sont réécrits.
 - **Économies** (points 2 à 6) :
   - un déplacement refusé ne regarde d'abord que les blocs poussables ;
   - la poussée ne copie ni ne filtre la liste des solides ;
@@ -51,6 +51,127 @@ Base : `39090a8`, branche `claude/friendly-thompson-bknlw0`. [ADR 0083](adr/0083
   - le recalcul des signaux et de l'optique à chaque pas de poussée garde ses déchets (le même que pour une porte qui bouge) ;
   - l'ombre portée d'un bloc qui glisse a jusqu'à 0,2 s de retard (exacte à l'arrêt).
 - **Prochaines tâches** : essai par le concepteur dans `?scene=poussee` (vitesse de poussée, pas par défaut) ; masse qui ralentit ; tirer ; puis la pince.
+## Fusion du plan d'étage (lots PL-2f, PL-2g, PL-2h) dans `main` (2026-12-05)
+
+Branche `claude/adoring-thompson-6m6y87`, commit de fusion `ae74508` (avec `main` à `39090a8`, suite des mouvements). Seul conflit : ce fichier (les deux entrées gardées).
+
+- **Vérifications sur le résultat fusionné (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : sans erreur ;
+  - `npm test` : **165 fichiers, 2 609 tests passés, 2 ignorés** ;
+  - `npm run build` : réussi ;
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **202 passés** (13,0 min), sans échec.
+- `main` avancé en avance rapide sur la branche.
+
+## Plan d'étage : lampes au plafond posées et choisies en images, dans le plan et l'inspecteur (lot PL-2h, ADR 0085) (2026-12-05)
+
+Base : commit du lot PL-2g, branche `claude/adoring-thompson-6m6y87`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v38 (additif, migration identité). Pas qualifié sur matériel. Pas de mesure de performance : aucune boucle ne change ; une lampe posée coûte autant qu'une lampe générée et passe par le même budget de lumières.**
+
+- **Demande** :
+  - gérer la position et le style des lampes au plafond depuis le plan 2D : les choisir, les poser, les supprimer, choisir le modèle parmi les assets, en images d'assets et sans nom ;
+  - le même choix dans l'inspecteur, pour ne pas obliger à passer par la fenêtre du plan.
+- **Lampes posées** (`floorPlan.lamps`, v38) — [ADR 0085](adr/0085-lampes-du-plan-en-images.md), [docs/24 § 3](24-outils-plan-2d.md) :
+  - outil **Lampes** (L) : un clic dans une pièce pose une lampe ; un clic sur une lampe la choisit et permet de la glisser ; Suppr la retire ;
+  - barre de la lampe choisie : modèle en images, quart de tour pour une lampe longue, « ce modèle pour toute la pièce » ;
+  - refus avec la raison : hors des pièces, au-dessus d'un pilier ou d'un mur intérieur ;
+  - une lampe suit sa pièce quand elle bouge et part avec elle.
+- **Grille générée inchangée**. Changer, glisser ou retirer une de ses lampes rend celles de la pièce « posées », à la même place, puis applique le changement.
+- **Huit modèles en images, sans nom à l'écran** (nom en infobulle et nom accessible) :
+  - les trois lampes existantes du kit ;
+  - **cinq lampes low poly nouvelles** (kit lot 28, `assets-lamps-28.ts`) : suspension industrielle, suspension globe, dalle LED, double tube fluorescent, hublot grillagé ;
+  - une case « style de la pièce » (pictogramme).
+  - Les vignettes viennent du moteur du catalogue, par un module commun aux portes et aux lampes (`src/apps/plan/kit-pictures.ts`).
+- **Inspecteur**, section Éclairage, « Modèle de lampe », pour toute lumière de plafond :
+  - une lampe du plan change dans le plan, puis la structure est reconstruite ; Ctrl+Z revient et la sélection suit la lampe ;
+  - une lumière posée à la main change directement de modèle, de taille et de style, son haut là où il était.
+- **Corrections du lot PL-2g** :
+  - libellé « Largeur » de la barre des portes ;
+  - test de l'inspecteur sur le titre exact « Porte », avec la vérification des 5 types en images.
+- **Scène** `?scene=plan-interieur` : l'atelier a ses lampes posées (deux doubles tubes tournés, une suspension, un hublot grillagé).
+- **Tests (commandes et résultats exacts).**
+  - `npm run typecheck`, `npm run lint` : sans erreur.
+  - `npm test` : **164 fichiers, 2 604 tests passés, 2 ignorés**. Nouveau : `tests/floor-plan-lamps.test.ts` (6 tests) :
+    - modèles du kit qui éclairent ;
+    - lampe posée au plafond dans la lumière du thème ;
+    - refus ;
+    - grille rendue « posée » sans changer l'éclairage, puis changée ou retirée ;
+    - quart de tour, modèle pour toute la pièce, pièce qui bouge ;
+    - salle construite et migration v37 → v38.
+    - Le test des assets du kit a refusé une première version du double tube (sortait de sa boîte) : corrigée.
+  - `npm run build` : réussi.
+  - Navigateur : `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **201 passés** (12,6 min), dont les 8 tests en échec au lot PL-2g. Nouveau : `tests/e2e/floor-plan-lamps.spec.ts`, qui couvre :
+    - une lumière posée à la main changée en suspension globe dans l'inspecteur ;
+    - dans le plan : lampe générée changée en suspension, double tube posé et tourné, refus hors pièce, lampe retirée et lampe glissée ;
+    - la salle créée ;
+    - une lampe du plan changée en dalle LED depuis l'inspecteur.
+- **Limites** :
+  - un câblage d'auteur vers une lampe générée est perdu quand la pièce passe en lampes posées (l'id change) ;
+  - pas de réglage d'intensité par lampe dans le plan (celle du thème) ;
+  - les lumières traversent les murs intérieurs.
+- **Prochaines tâches** : essai par un auteur ; intensité par lampe si le besoin se confirme.
+
+## Plan d'étage : types et aspects des portes en images, selon la pièce derrière (lot PL-2g, ADR 0084) (2026-12-05)
+
+Base : commit précédent de la branche `claude/adoring-thompson-6m6y87` (lot PL-2f ci-dessous).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v37 (additif, migration identité). Pas qualifié sur matériel. Pas de mesure de performance : aucune boucle ne change ; une porte avec aspect est un modèle low poly du kit au lieu d'une boîte.**
+
+- **Demande** : choisir le type des portes avec une vue en image, dans le plan et dans l'inspecteur quand une porte est choisie, selon qu'une pièce est derrière la porte.
+- **Aspect d'une porte** (`floorPlan.doors[].look`, v37) — [ADR 0084](adr/0084-portes-du-plan-en-images.md), [docs/24 § 3](24-outils-plan-2d.md) :
+  - douze aspects qui s'ouvrent (bois, bureau, vitrée, coupe-feu, industrielle, étanche, sas, rideau métallique, grille, chambre froide, grange, ascenseur), tous des modèles du kit ;
+  - quatre aspects fermés, seulement sans pièce derrière : murée, et pour un passage bas chatière, grille d'aération, trappe ;
+  - le battant garde sa boîte, son mécanisme et son volume d'approche ;
+  - un aspect qui ne va plus (pièce ajoutée derrière une porte murée) est ignoré, jamais refusé.
+- **En images, à trois endroits** (`src/apps/plan/door-picker.ts`). Les types sont des pictogrammes ; les aspects sont les vignettes des modèles, rendues par le moteur du catalogue et reprises de son cache.
+  - Barre de l'outil Portes : tout est proposé.
+  - Barre de la porte choisie dans le plan, selon son mur : avec une pièce derrière, les cinq types et les aspects qui s'ouvrent ; sur l'extérieur, porte ou passage bas et les aspects fermés. Elle remplace la liste déroulante, qui proposait « Passage » sur un mur extérieur.
+  - **Inspecteur** de la vue 3D, section « Portes et ouvertures » d'une porte du plan choisie. Les mêmes images ; la structure est reconstruite depuis le plan, et Ctrl+Z revient.
+- **Défaut trouvé en route et corrigé** : les vignettes déjà rendues par le catalogue sont sautées sans rappel par `renderThumbnails`. Le sélecteur les relit dans le cache (`pictureOf`), sinon elles restaient vides.
+- **Scène** `?scene=plan-interieur` : porte vitrée coulissante vers l'atelier ; porte murée et grille d'aération sur l'extérieur.
+- **Tests (commandes et résultats exacts).**
+  - `npm run typecheck`, `npm run lint` : sans erreur.
+  - `npm test` : **163 fichiers, 2 583 tests passés, 2 ignorés**. Une première exécution complète avait eu 1 échec dans un test qui parcourt tous les assets du kit ; il ne s'est pas reproduit, ni seul ni dans deux exécutions complètes suivantes (sans doute la charge). Nouveau : `tests/floor-plan-door-looks.test.ts` (7 tests : modèles du kit, porte entre deux pièces, portes fermées sur l'extérieur puis pièce derrière, aspects selon le mur, `restyleDoor`, outil, schéma v37).
+  - `npm run build` : réussi.
+  - Navigateur, suite complète sur le commit de ce lot : **192 passés, 8 échecs**, tous expliqués et corrigés au lot suivant (PL-2h) :
+    - 4 échecs viennent du libellé raccourci « Largeur (m) » de la barre des portes : il doublait celui de la fenêtre « Nouvelle scène » (`getByLabel` strict). Il devient « Largeur » ;
+    - 1 échec vient du titre « Portes et ouvertures » de l'inspecteur, attrapé aussi par la recherche non exacte du titre « Porte ». Le test cherche maintenant le titre exact et vérifie la nouvelle section ;
+    - 3 tests comparent la version du schéma du code source à celle de l'application construite. Le source était passé à v38 pendant l'exécution, pas l'application.
+  - Ces 8 tests passent au lot PL-2h (voir au-dessus). `floor-plan-interior.spec.ts` couvre maintenant : une grille d'aération choisie dans la barre de la porte (vignette rendue), une porte murée posée par l'outil, puis l'inspecteur qui la change en porte en bois (modèle `wooden-door` exporté). `agir-studio.spec.ts` : sur l'extérieur, seuls 2 types sont proposés.
+- **Limites** : le sélecteur « Modèle » générique de l'inspecteur change encore le modèle d'une porte du plan, mais la prochaine reconstruction le remplace. Les vignettes demandent WebGL ; sans WebGL, les cases d'aspect restent vides avec leur nom en infobulle.
+- **Prochaines tâches** : essai par un auteur ; réserver le sélecteur « Modèle » aux objets hors plan si la confusion se confirme.
+
+## Plan d'étage : murs intérieurs, portes et chatières vers l'extérieur, formes de pilier (lot PL-2f, ADR 0083) (2026-12-05)
+
+Base `be27641`, branche `claude/adoring-thompson-6m6y87`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v36 (additif, migration identité). Pas qualifié sur matériel. Pas de mesure de performance : aucune boucle du jeu ni du rendu ne change ; un mur intérieur ou une chatière sont des entités de structure statiques de plus, comptées dans le budget de 110.**
+
+- **Demande du concepteur** (fenêtre « Plan d'étage ») :
+  - murs intérieurs dans une pièce existante, sans créer de pièce, validés par Entrée avec l'outil Murs ;
+  - portes vers des pièces qui n'existent pas (bloquant, alors que les démos en ont) ;
+  - points sur certaines pièces, qu'on peut prendre pour des colonnes ;
+  - plus de types de pilier low poly ;
+  - passage bas du robot vers l'extérieur, avec l'asset à porte du kit.
+- **Murs intérieurs** (`floorPlan.partitions`, v36) — [ADR 0083](adr/0083-murs-interieurs-piliers-et-ouvertures-exterieures.md), [docs/24 § 3](24-outils-plan-2d.md) :
+  - outil **Murs** : un clic dans une pièce (ou sur un de ses murs), un clic par angle, **Entrée** ou double-clic valide, Échap retire le dernier point. Un clic dans le vide commence toujours une pièce de toute forme ; le premier côté décide ;
+  - du sol au plafond, une boîte par côté, angles fermés sans chevauchement, bout raccordé à la face d'un mur de la pièce ;
+  - refus avec la raison : en biais, hors de la pièce, le long d'un de ses murs, qui revient sur lui-même, qui bouche une ouverture. Pilier qui le touche refusé ;
+  - Main : choisir, glisser par pas de grille, supprimer. Il suit sa pièce et part avec elle. R-01 ne démarre jamais dedans (ni dans un pilier) ;
+  - pas de muret : la règle « aucun mur à mi-hauteur » des salles (`tests/presentation.test.ts`) tient. Une première version avait une hauteur réglable ; ce test l'a refusée, et elle a été retirée.
+- **Ouvertures sur l'extérieur** : « Passage » ou « Arche » cliqué sur un mur extérieur pose une porte condamnée, et l'aperçu le dit (au lieu d'un refus). Le **passage bas** y est accepté, fermé par la chatière du kit (`robot-flap`), tournée vers la pièce, sans mécanisme. Une pièce ajoutée derrière les ouvre.
+- **Points sur les pièces** : c'étaient les lumières générées. Elles ne sont dessinées qu'avec le volet « Lumière » ouvert, en petits soleils à rayons.
+- **Piliers** : forme carré, rond, avec base, octogonal, métal en H, industriel (barre d'outil et barre de la sélection). Trois modèles du kit (lot 27, `src/rendering/kit/assets-decor-27.ts`) : `round-column`, `plinth-column`, `octagonal-column`, aussi dans le catalogue « Structure ». Le plan 2D dessine chaque forme.
+- **Défaut trouvé et corrigé à la cause** : le clavier de l'éditeur 3D (`sandbox-editor.ts`) captait les touches de tout canvas, dont celui du plan. Échap ne retirait pas le dernier point d'un tracé ; R, I, F, Suppr agissaient sur l'objet choisi en 3D derrière la fenêtre. Le canvas d'une fenêtre garde ses touches (test e2e).
+- **Ligne d'aide d'une seule ligne** : une aide longue passait sur deux lignes et décalait le plan sous le pointeur. Elle est coupée par « … », le texte entier en infobulle.
+- **Scène reproductible** : `?scene=plan-interieur` (`src/content/interior-plan-lab.ts`). Mur en L qui cache l'interrupteur, mur droit, six piliers, porte et chatière condamnées. Objectif `switch-l`.
+- **Tests (commandes et résultats exacts).**
+  - `npm run typecheck`, `npm run lint` : sans erreur.
+  - `npm test` : **162 fichiers, 2 576 tests passés, 2 ignorés**. Nouveau : `tests/floor-plan-interior.test.ts` (10 tests : L sans chevauchement et R-01 arrêté, finition, refus, points en ligne, déplacement et départ, budget, chatière et pièce derrière, porte posée par le stylo, six formes de pilier, migration v35 → v36). `tests/plan-editor.test.ts` : le clic d'un passage sur l'extérieur pose une porte fermée.
+  - `npm run build` : réussi.
+  - Navigateur : `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **200 passés** (12,7 min), dont `tests/e2e/floor-plan-interior.spec.ts` (nouveau).
+- **Limites** : pas d'ouverture dans un mur intérieur (laisser un espace) ; les lumières traversent les murs intérieurs (le masque des pièces découpe par pièce) ; murs droits seulement (collisions en boîtes alignées).
+- **Prochaines tâches** : essai par un auteur ; porte dans un mur intérieur si le besoin se confirme.
 
 ## Suite des mouvements : cadrage qui évite les murs, losanges glissables, « Montrer l'arrivée » (2026-12-05)
 

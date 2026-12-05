@@ -70,13 +70,22 @@ describe('stylo : le geste décide', () => {
     expect(interpretStroke(plan, [10, 10], [10.4, 12], options)).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/trop petite/) });
   });
 
-  it('un clic sur un mur entre deux pièces pose une ouverture ; sur un mur extérieur, il dit pourquoi pas', () => {
+  it('un clic sur un mur entre deux pièces pose une ouverture ; sur un mur extérieur, une porte ou une chatière fermées', () => {
     // The wall between offices 1 and 2 (x = −4, z −5..−1).
     const click = interpretStroke(plan, [-3.98, -3.1], [-4.02, -3.05], { ...options, opening: 'door' });
     expect(click.kind).toBe('opening');
     if (click.kind === 'opening') expect(click.plan.doors.at(-1)).toMatchObject({ kind: 'door', x: -4, z: -3, width: 0.9 });
-    const outside = interpretStroke(plan, [-7, -5], [-7, -5], options);
-    expect(outside).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/extérieur/) });
+    // A passage on an outside wall (office 1's north wall) is posed as a door, shut: nothing behind it.
+    const outside = interpretStroke(plan, [-7, -5], [-7, -5], { ...options, opening: 'passage' });
+    expect(outside).toMatchObject({ kind: 'opening', note: expect.stringMatching(/porte fermée/) });
+    if (outside.kind === 'opening') {
+      expect(outside.plan.doors.at(-1)).toMatchObject({ kind: 'door', x: -7, z: -5 });
+      expect(checkFloorPlan(outside.plan)).toEqual([]);
+    }
+    // A low passage keeps its kind: a robot flap closes it.
+    const crawl = interpretStroke(plan, [-7, -5], [-7, -5], { ...options, opening: 'crawl', width: 0.6 });
+    expect(crawl).toMatchObject({ kind: 'opening', note: expect.stringMatching(/Chatière/) });
+    if (crawl.kind === 'opening') expect(crawl.plan.doors.at(-1)).toMatchObject({ kind: 'crawl' });
   });
 
   it('glisser le long d’un mur pose une ouverture aussi large que le geste', () => {

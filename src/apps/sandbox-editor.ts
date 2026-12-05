@@ -1079,6 +1079,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   // Keyboard: capture on window so the paused session never sees edit shortcuts.
   window.addEventListener('keydown', event => {
     if (!editing() || (event.target !== document.body && !(event.target instanceof HTMLCanvasElement))) return;
+    // A canvas of a dialog (the floor plan's) has its own keys: Échap, Suppr, R, I… are not the view's.
+    if (event.target instanceof HTMLCanvasElement && event.target.closest('dialog')) return;
     // Mode « Animer »: transport, pose keys and the timeline's own shortcuts come first.
     if (pose?.key(event)) {
       event.preventDefault();
@@ -1379,7 +1381,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       showSelection();
     },
     /** A room rebuilt by the floor plan: may move its walls, floors and ceilings (one undo step). */
-    commitPlan(candidate: unknown) { return commit(candidate, selected, true); },
+    commitPlan(candidate: unknown, id?: string) { return commit(candidate, id ?? selected, true); },
     select(id: string | undefined) { select(id); },
     /** Ctrl+Z / Ctrl+Y from a dialog that has the focus (level settings). */
     undo() { travel(past, future); },

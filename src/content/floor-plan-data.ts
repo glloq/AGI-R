@@ -1,4 +1,4 @@
-import type { FloorPlan } from './room';
+import type { Entity, FloorPlan } from './room';
 import type { Rect } from './plan-rects';
 
 /**
@@ -9,6 +9,7 @@ import type { Rect } from './plan-rects';
 type PlanRoom = FloorPlan['rooms'][number];
 type PlanDoor = FloorPlan['doors'][number];
 export type OpeningKind = PlanDoor['kind'];
+export type PillarShape = NonNullable<FloorPlan['pillars'][number]['shape']>;
 export type RoomTheme = NonNullable<PlanRoom['theme']>;
 type Finish = PlanRoom['walls'];
 const finish = (material: string, tint?: string): Finish => ({ material, ...(tint ? { tint } : {}) }) as Finish;
@@ -53,4 +54,98 @@ export const OPENING_DEFAULTS: Record<OpeningKind, { readonly label: string; rea
   sliding: { label: 'Porte coulissante', width: 1.2, height: 2.1 },
   arch: { label: 'Arche (sans linteau)', width: 2, height: 2.5 },
   crawl: { label: 'Passage bas (robot)', width: 0.6, height: 0.55 },
+};
+
+/** A look of a door (ADR 0084): absent, the plain panel of a door, or the robot flap of a low passage. */
+export type DoorLook = NonNullable<FloorPlan['doors'][number]['look']>;
+
+/**
+ * Looks of the doors of a floor plan: the kit model that draws them, the kinds of opening they fit
+ * (a door that rises or slides; a low passage), and whether they need the opening to lead nowhere
+ * (a bricked doorway, a flap or a vent: they never open). The leaf still collides as its box.
+ */
+export const DOOR_LOOK_SPECS: Record<DoorLook, { readonly label: string; readonly model: Entity['model'] & string; readonly kinds: readonly OpeningKind[]; readonly nowhere?: true }> = {
+  wood: { label: 'Bois à panneaux', model: 'wooden-door', kinds: ['door', 'sliding'] },
+  office: { label: 'Bureau', model: 'swing-door', kinds: ['door', 'sliding'] },
+  glass: { label: 'Vitrée', model: 'glass-door', kinds: ['door', 'sliding'] },
+  fire: { label: 'Coupe-feu', model: 'fire-door', kinds: ['door', 'sliding'] },
+  industrial: { label: 'Industrielle', model: 'blast-door', kinds: ['door', 'sliding'] },
+  bulkhead: { label: 'Étanche à volant', model: 'bulkhead-door', kinds: ['door', 'sliding'] },
+  airlock: { label: 'Sas', model: 'airlock-door', kinds: ['door', 'sliding'] },
+  rollup: { label: 'Rideau métallique', model: 'rollup-door', kinds: ['door', 'sliding'] },
+  bars: { label: 'Grille', model: 'cell-bars', kinds: ['door', 'sliding'] },
+  cold: { label: 'Chambre froide', model: 'cold-room-door', kinds: ['door', 'sliding'] },
+  barn: { label: 'Grange', model: 'barn-door', kinds: ['door', 'sliding'] },
+  elevator: { label: 'Ascenseur', model: 'elevator-doors', kinds: ['door', 'sliding'] },
+  bricked: { label: 'Murée', model: 'bricked-doorway', kinds: ['door', 'sliding'], nowhere: true },
+  flap: { label: 'Chatière', model: 'robot-flap', kinds: ['crawl'], nowhere: true },
+  vent: { label: 'Grille d’aération', model: 'vent-cover', kinds: ['crawl'], nowhere: true },
+  hatch: { label: 'Trappe basculante', model: 'tilt-hatch', kinds: ['crawl'], nowhere: true },
+};
+
+/** Default look of a shut low passage: the robot flap. A door has none (a plain panel). */
+export const DEFAULT_CRAWL_LOOK: DoorLook = 'flap';
+
+/**
+ * The look a door is built with: its own when it fits its kind and its place, else the default
+ * (a bricked doorway with a room behind is a plain door again; a flap on a door is ignored).
+ */
+export function doorLook(door: { readonly kind: OpeningKind; readonly look?: DoorLook | undefined }, nowhere: boolean): DoorLook | undefined {
+  const own = door.look && DOOR_LOOK_SPECS[door.look];
+  if (own && own.kinds.includes(door.kind) && (nowhere || !own.nowhere)) return door.look;
+  return door.kind === 'crawl' && nowhere ? DEFAULT_CRAWL_LOOK : undefined;
+}
+
+/**
+ * The looks offered for a kind of opening: those that fit it, and only those that open when a room
+ * is behind (`nowhere` false). `nowhere` undefined (the tool, before the click): every look of the kind.
+ */
+export function doorLooksFor(kind: OpeningKind, nowhere: boolean | undefined): DoorLook[] {
+  return (Object.keys(DOOR_LOOK_SPECS) as DoorLook[]).filter(id => DOOR_LOOK_SPECS[id].kinds.includes(kind) && (nowhere !== false || !DOOR_LOOK_SPECS[id].nowhere));
+}
+
+/**
+ * The kinds offered for an opening: every kind with a room behind; on an outside wall, only what
+ * may lead nowhere (a door, shut, or a low passage, shut by a flap), and the opening's own kind.
+ */
+export function openingKindsFor(nowhere: boolean | undefined, current?: OpeningKind): OpeningKind[] {
+  const all = Object.keys(OPENING_DEFAULTS) as OpeningKind[];
+  return nowhere ? all.filter(kind => kind === 'door' || kind === 'crawl' || kind === current) : all;
+}
+
+/** A look of a ceiling lamp of the plan (ADR 0085). */
+export type LampLook = NonNullable<FloorPlan['lamps'][number]['look']>;
+
+/**
+ * Looks of the ceiling lamps: the kit lamp that draws them, the light style it lights as (where
+ * the light hangs, room-lights.ts) and the size of its box. `model` absent: the light style's own
+ * kit lamp. The top of the box touches the ceiling, but for the bulb (it hangs as before).
+ */
+export const LAMP_LOOK_SPECS: Record<LampLook, { readonly label: string; readonly style: 'ceiling' | 'bulb' | 'strip'; readonly size: readonly [number, number, number]; readonly model?: Entity['model'] & string; readonly long?: true }> = {
+  ceiling: { label: 'Plafonnier', style: 'ceiling', size: [0.6, 0.05, 0.6] },
+  bulb: { label: 'Ampoule', style: 'bulb', size: [0.22, 0.22, 0.22] },
+  strip: { label: 'Réglette', style: 'strip', size: [1.2, 0.05, 0.12], long: true },
+  cone: { label: 'Suspension industrielle', style: 'bulb', size: [0.4, 0.5, 0.4], model: 'pendant-cone' },
+  globe: { label: 'Suspension globe', style: 'bulb', size: [0.32, 0.6, 0.32], model: 'pendant-globe' },
+  panel: { label: 'Dalle LED', style: 'ceiling', size: [0.6, 0.04, 0.6], model: 'led-panel' },
+  tubes: { label: 'Double tube', style: 'strip', size: [1.3, 0.08, 0.26], model: 'twin-tube', long: true },
+  cage: { label: 'Hublot grillagé', style: 'ceiling', size: [0.28, 0.18, 0.28], model: 'cage-lamp' },
+};
+
+/** The look of a lamp without one: the lamp of its room's theme. */
+export function themeLamp(theme: RoomTheme | undefined): LampLook {
+  return THEME_LIGHTS[theme ?? 'none'].style;
+}
+
+/**
+ * The shapes of a pillar: their name, and the low-poly kit model that draws them (a square
+ * pillar is a plain box in the room's wall finish). Every shape collides as its square box.
+ */
+export const PILLAR_LOOKS: Record<PillarShape, { readonly label: string; readonly model?: Entity['model'] }> = {
+  square: { label: 'Carré' },
+  round: { label: 'Rond', model: 'round-column' },
+  base: { label: 'Avec base', model: 'plinth-column' },
+  octagon: { label: 'Octogonal', model: 'octagonal-column' },
+  steel: { label: 'Métal en H', model: 'steel-column' },
+  industrial: { label: 'Industriel', model: 'pillar' },
 };

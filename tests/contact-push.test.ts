@@ -23,7 +23,7 @@ const drive = (world: World, seconds: number, throttle = 1, steering = 0) => {
 /** Distance between the robot's front and the crate's near face, along z. */
 const gap = (world: World, id = 'crate') => world.player[2] - robotDimensions.radius - (at(world, id)[2] + 0.2);
 
-describe('poussée au contact (ADR 0083)', () => {
+describe('poussée au contact (ADR 0086)', () => {
   it('le robot qui roule contre la caisse la pousse devant lui, ralenti, sans la traverser', () => {
     const world = new World(room([crate('crate', [0, 0.2, -0.5])]));
     drive(world, 2);

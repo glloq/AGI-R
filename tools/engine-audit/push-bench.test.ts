@@ -1,5 +1,5 @@
 /**
- * Cost of pushing a block by contact (ADR 0083), per fixed tick, without WebGL nor DOM; minimum
+ * Cost of pushing a block by contact (ADR 0086), per fixed tick, without WebGL nor DOM; minimum
  * of several runs. Three situations, each against R-01 driving the same way with nothing to push:
  *
  * - « chargée » : a 12 × 10 m room holding 120 solid obstacles (8 times the Normal budget of

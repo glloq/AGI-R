@@ -1,6 +1,8 @@
-# ADR 0083 — Poussée au contact, pas de E de 2 à 10 cm, et économies de la simulation
+# ADR 0086 — Poussée au contact, pas de E de 2 à 10 cm, et économies de la simulation
 
 Date : 2026-12-05. Statut : **accepté, implémenté et testé** (unitaire, navigateur en rendu logiciel). Coûts mesurés sur la machine de développement (Node, Chromium SwiftShader). **Pas qualifié sur matériel.**
+
+*Numérotation.* Écrite d'abord sous le numéro 0083 et pour un « schéma v36 », sur la branche `claude/friendly-thompson-bknlw0`. À la fusion avec `main` (2026-12-05), ces numéros étaient pris par le plan d'étage (ADR 0083 à 0085, schémas v36 à v38) : cette décision est devenue l'ADR 0086, et le champ `step` le schéma **v39**. Aucune salle n'a été enregistrée en « v36 » avec ce champ hors de la branche.
 
 ## Contexte
 
@@ -28,11 +30,11 @@ Sur le point 7, le concepteur a précisé : **« déplacer plus finement est né
    - Un bloc plus bas qu'une marche (7 cm) se franchit, il n'est pas poussé.
 2. **Jusqu'au contact** (`PushBlocks.slide(…, upToContact)`). Quand un solide est sur le trajet, le bloc va jusqu'à lui, à 1 µm près, au lieu de rester sur place. Le robot suit jusqu'au bloc. La vérification par boîte balayée est inchangée : un bloc ne traverse jamais un mur, même de 1 cm.
 3. **Ce qui est posé sur le bloc part avec lui.** Les blocs empilés suivent (`cargo`), de la même hauteur s'il tombe. Si l'un d'eux est arrêté, rien ne bouge.
-4. **Pas de E, schéma v36** (`mechanism.step`). Un appui sur E pousse d'un pas entier ou pas du tout :
+4. **Pas de E, schéma v39** (`mechanism.step`). Un appui sur E pousse d'un pas entier ou pas du tout :
    - 5 cm par défaut ;
    - de 2 à 10 cm si l'auteur le règle (« Pas de E » dans l'inspecteur, au centimètre).
 
-   La migration v35 → v36 ne change que la version. **Les salles existantes passent de 25 cm à 5 cm par appui** : c'est la décision du concepteur, pas un changement des données. Leurs énigmes restent faisables, en roulant ou en appuyant plusieurs fois. Les tests de parcours (campagne, démos, galeries, salles des hauteurs et du puits) appuient désormais jusqu'au résultat au lieu de compter des appuis de 25 cm.
+   La migration v38 → v39 ne change que la version. **Les salles existantes passent de 25 cm à 5 cm par appui** : c'est la décision du concepteur, pas un changement des données. Leurs énigmes restent faisables, en roulant ou en appuyant plusieurs fois. Les tests de parcours (campagne, démos, galeries, salles des hauteurs et du puits) appuient désormais jusqu'au résultat au lieu de compter des appuis de 25 cm.
 5. **Sommeil (point 2).** Rien ne tourne tant que le robot roule librement : seul un déplacement refusé cherche un bloc.
    - Il regarde d'abord la liste des blocs poussables de la salle (`pushables`, faite une fois à l'ouverture). Contre un mur, rien d'autre n'est testé.
    - Seul un bloc touché fait parcourir les autres solides.

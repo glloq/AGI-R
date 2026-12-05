@@ -39,15 +39,34 @@ Retour d’usage : le stylo unique cachait trop de choses derrière la forme du 
 |---|---|---|
 | **Main** | V | Rien : choisir, glisser une pièce, un mur, une ouverture ou un pilier, Suppr |
 | **Pièce rectangle** | R | Une pièce en glissant dans le vide ; collée à un mur si le geste part d’un mur ; agrandir (de l’intérieur vers l’extérieur) ; entailler (de l’extérieur vers l’intérieur) |
-| **Murs** | M | Une pièce de toute forme, angle par angle (clic dans le vide, puis un clic par angle) ; une cloison d’un mur à l’autre d’une pièce |
-| **Pilier** | I | Un pilier du sol au plafond, au clic dans une pièce, à distance des murs (aperçu vert ou rouge). Côté réglable (10 cm à 2 m) |
-| **Portes et ouvertures** | O | Une ouverture au clic sur un mur entre deux pièces (sur un mur extérieur : une porte, qui reste fermée), ou de la largeur du geste. Type (1 à 5), largeur, et **« S’ouvre à l’approche du robot »** (coché par défaut) |
+| **Murs** | M | Une pièce de toute forme, angle par angle (clic dans le vide, puis un clic par angle) ; **un mur intérieur** (clic dans une pièce ou sur un de ses murs, un clic par angle, **Entrée** valide) ; une cloison d’un mur à l’autre d’une pièce, qui la divise |
+| **Pilier** | I | Un pilier du sol au plafond, au clic dans une pièce, à distance des murs (aperçu vert ou rouge). **Forme** (carré, rond, avec base, octogonal, métal en H, industriel) et côté (10 cm à 2 m) |
+| **Portes et ouvertures** | O | Une ouverture au clic sur un mur, ou de la largeur du geste (sur un mur extérieur : une porte ou une chatière, fermées). Type (1 à 5) et aspect **en images** (pictogrammes des types, vignettes des modèles du kit), largeur, et **« S’ouvre à l’approche »** (coché par défaut) |
+| **Lampes** | L | Clic dans une pièce : une lampe au plafond, du modèle choisi **en images** (vignettes des lampes du kit, sans nom à l'écran). Clic sur une lampe : la choisir, la glisser ; Suppr la retire ; quart de tour pour une lampe longue ; « ce modèle pour toute la pièce » ([ADR 0085](adr/0085-lampes-du-plan-en-images.md)) |
 
-**Portes sur un mur extérieur.** Sur un mur sans pièce derrière, on peut poser une porte qui monte ou une porte coulissante :
+**Murs intérieurs** ([ADR 0083](adr/0083-murs-interieurs-piliers-et-ouvertures-exterieures.md)). Un mur tracé dans une pièce ne la divise pas : paravent, recoin, chicane, labyrinthe.
+- Avec l'outil Murs, un clic dans une pièce (ou sur un de ses murs) commence le mur ; un clic par angle, sur la grille, le long de X ou de Z. **Entrée** ou un double-clic le valide, Échap retire le dernier point. L'aperçu est vert, ou rouge avec la raison : mur en biais, qui sort de la pièce, qui longe un de ses murs, qui revient sur lui-même ou qui bouche une ouverture.
+- Un bout posé contre un mur de la pièce s'y raccorde ; les angles sont fermés sans faces qui se chevauchent.
+- Il va du sol au plafond. La Main le choisit, le glisse et le supprime.
+- Il suit sa pièce quand elle bouge, part avec elle, compte dans le budget de 110 éléments. Il n'a pas d'ouverture : laissez un espace entre deux murs.
+
+**Portes sur un mur extérieur.** Sur un mur sans pièce derrière, on pose une porte qui monte, une porte coulissante ou un passage bas. Un clic avec « Passage » ou « Arche » y pose une porte, et l'aperçu le dit :
 - Elle est construite **fermée et sans mécanisme** (« Porte condamnée ») : rien ne l'ouvre, rien ne s'y câble, aucun volume d'approche. Elle sert à personnaliser le niveau ou à préparer une suite.
 - Le plan 2D la trace en gris pointillé, et sa barre indique « Condamnée : ne mène nulle part ».
 - Dès qu'une pièce est ajoutée derrière, elle redevient une vraie porte, avec son réglage « S'ouvre à l'approche ». Si cette pièce disparaît, la porte se referme, et ce que l'auteur y avait câblé est retiré.
-- Un passage, une arche ou un passage bas restent refusés sur l'extérieur, car ils laisseraient sortir le robot. Une porte à cheval entre un mur intérieur et l'extérieur est refusée aussi.
+- Un **passage bas** sur l'extérieur est fermé par la chatière du kit (`robot-flap`), tournée vers la pièce (« Chatière condamnée »). Une pièce ajoutée derrière en refait un passage ouvert.
+- Un passage ou une arche ouverts sur l'extérieur restent impossibles, car ils laisseraient sortir le robot. Une porte à cheval entre un mur intérieur et l'extérieur est refusée aussi.
+
+**Types et aspects en images ([ADR 0084](adr/0084-portes-du-plan-en-images.md)).** Les types (passage, porte qui monte, coulissante, arche, passage bas) sont des pictogrammes ; les aspects sont les vignettes des modèles du kit (bois, bureau, vitrée, coupe-feu, industrielle, étanche, sas, rideau métallique, grille, chambre froide, grange, ascenseur ; murée ; chatière, grille d'aération, trappe pour un passage bas). Trois endroits, la même rangée :
+- la barre de l'outil Portes : tout est proposé, l'aspect s'applique s'il va au mur cliqué ;
+- la barre de la porte choisie : ce que son mur permet. Avec une pièce derrière : tous les types, et les aspects qui s'ouvrent. Sur un mur extérieur : porte ou passage bas, et les aspects fermés en plus (murée, chatière, grille, trappe) ;
+- l'**inspecteur** de la vue 3D, quand une porte du plan est choisie (« Portes et ouvertures ») : les mêmes images, et la structure est reconstruite depuis le plan (Ctrl+Z revient).
+Une porte murée qui reçoit une pièce derrière redevient une porte lisse qui s'ouvre ; une chatière, un passage bas ouvert.
+
+**Lampes ([ADR 0085](adr/0085-lampes-du-plan-en-images.md)).** Une pièce éclairée par son style a une grille de lampes générée. Les lampes se posent aussi une à une avec l'outil Lampes (`floorPlan.lamps`).
+- Changer, glisser ou retirer une lampe générée rend toutes celles de sa pièce « posées », à la même place : l'éclairage ne bouge pas, puis la modification s'applique.
+- Huit modèles en images : plafonnier, ampoule, réglette, suspension industrielle, suspension globe, dalle LED, double tube, hublot grillagé. La première case garde la lampe du style de la pièce.
+- Le même choix en images est dans l'**inspecteur** (Éclairage, « Modèle de lampe ») pour toute lumière de plafond. Une lampe du plan y change dans le plan ; une autre lumière change de modèle directement.
 
 **Portes automatiques.** Toute porte à battant ou coulissante s’ouvre à l’approche du robot : le plan génère devant elle un volume de déclenchement (`zone`, 0,9 m de chaque côté) relié à la porte. Décochée, la porte attend un signal à câbler dans l’éditeur. Une porte que l’auteur a déjà câblée garde son signal : le plan ne remet pas de volume d’approche.
 
@@ -56,7 +75,7 @@ Retour d’usage : le stylo unique cachait trop de choses derrière la forme du 
 | Volet | Contenu |
 |---|---|
 | **Styles** | Les huit thèmes de pièce (sol, murs, plafond en vignettes, style de lumière). S’applique à la pièce choisie, sinon à toutes. « Avec les lumières du style » ajoute des lumières au plafond : plafonniers, ampoules ou réglettes selon le thème, une pour 9 m² environ (1 à 6 par rectangle, grille complète) |
-| **Lumière** | Lumière ambiante du niveau (0 à 2) ; ombres projetées (une lumière par pièce les demande) ; éclairer toutes les pièces ou retirer les lumières |
+| **Lumière** | Lumière ambiante du niveau (0 à 2) ; ombres projetées (une lumière par pièce les demande) ; éclairer toutes les pièces ou retirer les lumières. Les lumières générées ne sont dessinées sur le plan (petits soleils) que pendant que ce volet est ouvert : ailleurs, un point au sol passerait pour une colonne |
 | **Paramètres** | Hauteur sous plafond, épaisseur des murs, grille |
 
 **Modèles dans l’en-tête (cinq au plus)** : Pièce simple, Étage de bureau, Appartement, Laboratoire, Hall à piliers (`content/floor-plan-presets.ts`). Chacun est valide, thématisé, éclairé et tient dans le budget (9 à 79 éléments sur 110). Choisir un modèle remplace le plan, en une étape d’annulation.
@@ -212,6 +231,9 @@ Le cœur du stylo est une fonction pure `interpretStroke(plan, départ, arrivée
 | PL-2d | Plusieurs éléments à la fois, dupliquer, copier/coller, « Appliquer ce thème à… » | Tests des opérations ; e2e |
 | PL-3 | ✅ Livré : pièces composées (L, T, U et toute forme à murs droits), polygone au stylo, agrandir et entailler, mur déplacé sur une pièce de forme, fusion de pièces voisines quelconques, un sol et un plafond par rectangle. Reste à faire : hauteur par pièce, pièce sans plafond, finitions par mur | Tests de formes (génération sans mur intérieur, chevauchement, pièce en morceaux, polygone, U, agrandir, entailler, mur d’un L, division d’un L) ; e2e « agrandir en L et tracer une pièce angle par angle » |
 | PL-2e | ✅ Livré : outils dédiés (Pièce rectangle, Murs, Pilier, Portes et ouvertures), volets Styles, Lumière, Paramètres, cinq modèles dans l’en-tête, portes automatiques, lumières par thème et par surface, piliers | Tests purs (piliers, lumières, volumes d’approche, liaisons de l’auteur prioritaires, tableaux, budget qui suit le robot) ; e2e « modèles, piliers, styles, lumière, porte à signal » |
+| PL-2f | ✅ Livré : murs intérieurs (outil Murs, Entrée), formes de pilier, porte et chatière sur l'extérieur, lumières dessinées avec leur volet ([ADR 0083](adr/0083-murs-interieurs-piliers-et-ouvertures-exterieures.md)) | Tests purs (`tests/floor-plan-interior.test.ts`) ; e2e « mur intérieur validé par Entrée, pilier rond, chatière » ; scène `?scene=plan-interieur` |
+| PL-2g | ✅ Livré : types et aspects des portes en images, dans la barre de l'outil, la barre de la porte choisie et l'inspecteur, selon la pièce derrière ([ADR 0084](adr/0084-portes-du-plan-en-images.md)) | Tests purs (`tests/floor-plan-door-looks.test.ts`) ; e2e « des portes vers l'extérieur choisies en images » ; scène `?scene=plan-interieur` |
+| PL-2h | ✅ Livré : lampes au plafond posées, déplacées, retirées et choisies en images dans le plan (outil Lampes) et dans l'inspecteur ; 5 lampes low poly au kit (lot 28) ([ADR 0085](adr/0085-lampes-du-plan-en-images.md)) | Tests purs (`tests/floor-plan-lamps.test.ts`) ; e2e « lampes au plafond en images » ; scène `?scene=plan-interieur` |
 | PL-5, PL-6 | Niveaux, liaisons verticales | Voir docs/23 |
 
 ## 12. Hors périmètre, et pourquoi

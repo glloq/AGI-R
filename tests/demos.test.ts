@@ -25,7 +25,7 @@ describe('Démo 1 · Réveil', () => {
     expect(world.interact('interrupteur')).toBe(true);
     settle(world, 2);
     expect(world.active('plan-door-porte-reserve')).toBe(true);
-    // Presses of E (5 cm each, ADR 0083) north put the crate on the plate.
+    // Presses of E (5 cm each, ADR 0086) north put the crate on the plate.
     for (let push = 0; push < 40 && !world.active('plaque'); push++) {
       const crate = world.position(world.room.entities.find(entity => entity.id === 'caisse')!);
       at(world, crate[0], crate[2] + 0.55);
