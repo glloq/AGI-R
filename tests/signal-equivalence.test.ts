@@ -8,14 +8,14 @@ import { applyControls, equivalenceRooms, roomState, type Reference } from './si
  * recorded with the angle engine (commit 94b1918); here each lever and crank is set to the same
  * position by its step (index + 1), and the whole room must do the same thing: every mechanism's
  * state, door and slider places, mirror, lens, splitter and prism orientations, gimbal tilts,
- * diaphragm openings and lit receivers.
+ * diaphragm openings and lit receivers. The showcase, withdrawn with ADR 0080, left the reference.
  */
 describe('signaux en nombres : chaque salle se comporte comme avec les angles', async () => {
   const rooms = new Map((await equivalenceRooms()).map(item => [item.key, item.room]));
   const references = reference as Reference[];
 
   it('couvre toutes les salles qui avaient des angles', () => {
-    expect(references.length).toBe(35);
+    expect(references.length).toBe(34);
     for (const { key } of references) expect(rooms.has(key), key).toBe(true);
   });
 

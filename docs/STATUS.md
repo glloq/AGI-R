@@ -1,5 +1,28 @@
 # État du prototype AGI-R
 
+## Tri des niveaux de démonstration : salles retirées, campagne sur plan 2D, galeries fusionnées (2026-12-05)
+
+Branche `claude/magical-lovelace-2nh3wx`. ADR 0080 (points 6 et 7, conséquences).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Salles retirées** (liste validée par l'utilisateur) : vitrine (`showcase`), bureau à taille humaine (`demo`), batterie limitée (`battery`), modules du robot (`modules`), terrain accidenté (`accidente`).
+  - Les démos reprennent ce qu'elles montraient. Les Bureaux gagnent la planche jusqu'à un interrupteur hors de portée du sol. Le Hangar gagne la lampe et le saut par disquette, l'appareil photo interdit et un capteur de lumière qui déverrouille la sortie.
+  - Les anciennes clés ouvrent la démo qui les reprend (`resolveLabScene`). Le Lab s'ouvre sur la Démo 1 (`labCatalog[0]`).
+  - Leurs tests jouent maintenant les démos : capacités, batterie, terrain et suspension, explication « pourquoi » (montage écrit dans le test), styles, besoins du niveau, benchmarks B03 (Bureaux) et B06 (Hangar), Studio (caméra, panneau droit, outils, arborescence), page joueur, planche et dévers au clavier.
+- **Campagne** : les sept salles sont construites depuis un plan 2D (`src/content/campaign/rooms.ts`, contenu en JSON au format courant) :
+  - ids, objets, sorties et positions sont inchangés : le manifeste et les sauvegardes restent valides ;
+  - la porte du plan suit son signal par un fil, et une réaction l'annonce une fois ;
+  - `closeRoom` est retiré, les anciennes salles sont gardées en fixtures de test (`tests/fixtures/campaign-v1/`) ;
+  - `roomShell` lit la structure nommée par un plan.
+- **Galeries** : le kit, les objets d'énigme, la surveillance et les haut-parleurs (environ 186 objets) forment deux salles en plan 2D, `galerie-kit` et `galerie-voix`. Chacune a deux ailes reliées par un passage. Chaque aile est une station qui garde l'ancienne clé et ses objectifs.
+- **Tests** : RÉSULTATS
+- **Limites** :
+  - le saut sur le seuil du Hangar et la descente de sa mezzanine sont joués dans `World` ;
+  - les mesures historiques (docs/32, docs/39, docs/engine) qui citent la vitrine restent datées, et B03 et B06 portent sur de nouvelles salles, non mesurées sur matériel ;
+  - les styles de salle s'appliquent aux pièces d'un plan par entité, pas encore par les thèmes du plan.
+- **Suite** : aucune tâche restante du tri ; playtest humain des démos et de la campagne.
+
 ## Démos joueur refaites avec les outils du Lab (2026-12-05)
 
 Branche `claude/magical-lovelace-2nh3wx`. ADR 0080.

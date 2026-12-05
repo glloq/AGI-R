@@ -3,7 +3,8 @@ import { levelNeeds } from '../src/content/level-needs';
 import { presentationRoom } from '../src/content/presentation-maps';
 import { buildTemplate } from '../src/content/room-templates';
 import { roomSchema } from '../src/content/room';
-import { showcaseRoom } from '../src/content/showcase-room';
+import { hangarRoom } from '../src/content/demos/hangar';
+import { optiqueRoom } from '../src/content/demos/optique';
 
 const none = { photo: false, opticImages: false, lasers: false, consoles: false, floorPlan: false, shadowClue: false };
 
@@ -25,8 +26,9 @@ it('les rayons demandent les lasers et les images optiques, sans photo', async (
   expect(levelNeeds(roomSchema.parse(await presentationRoom('optics')))).toMatchObject({ lasers: true, opticImages: true, photo: false });
 });
 
-it('la vitrine présente presque tout : photo, lasers, console', () => {
-  expect(levelNeeds(roomSchema.parse(showcaseRoom()))).toMatchObject({ photo: true, lasers: true, consoles: true });
+it('les démos : le laboratoire demande photo et lasers, le hangar la console', () => {
+  expect(levelNeeds(optiqueRoom())).toMatchObject({ photo: true, lasers: true, consoles: false });
+  expect(levelNeeds(hangarRoom())).toMatchObject({ photo: false, lasers: false, consoles: true });
 });
 
 it('seul un spot à ombre est un indice d’ombre ; une lampe ponctuelle à ombre est décorative', () => {

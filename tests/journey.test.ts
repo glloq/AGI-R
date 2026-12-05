@@ -21,7 +21,7 @@ it('valide le passage, place le robot et conserve l’état au retour', () => {
   expect(journey.active.player).toEqual([0, 0, 1.1]);
   expect(journey.enter('return')).toBe(first);
   expect(first.player).toEqual([0, 0, -0.5]);
-  expect(first.active('gate')).toBe(true);
+  expect(first.active('plan-door-gate')).toBe(true);
 });
 
 it('refuse une destination manquante ou un point d’arrivée bloqué', () => {
@@ -48,7 +48,7 @@ it('recharge un point de reprise et ignore atomiquement un état incompatible', 
   expect(restored.checkpoint()).toEqual(initial);
   expect(restored.restore(saved)).toBe(true);
   expect(restored.checkpoint()).toEqual(saved);
-  expect(restored.enter('return')?.active('gate')).toBe(true);
+  expect(restored.enter('return')?.active('plan-door-gate')).toBe(true);
 });
 
 it('migre une sauvegarde v1 sans perdre les interrupteurs ni la position', () => {
@@ -61,7 +61,7 @@ it('migre une sauvegarde v1 sans perdre les interrupteurs ni la position', () =>
   expect(journey.active.room.id).toBe('annex');
   expect(journey.active.player).toEqual([0.4, 0, 0.2]);
   expect(journey.checkpoint().version).toBe(3);
-  expect(journey.enter('return')?.active('gate')).toBe(true);
+  expect(journey.enter('return')?.active('plan-door-gate')).toBe(true);
   expect(new Journey(campaignRooms, manifest).restore({ ...legacy, campaign: 'inconnue' })).toBe(false);
 });
 
@@ -72,7 +72,7 @@ it('conserve les objets transportés et les terminaux validés dans la sauvegard
   reference.snapshot.outputs.control = true;
   const restored = new Journey(campaignRooms, manifest);
   expect(restored.restore(saved)).toBe(true);
-  expect(restored.active.active('gate')).toBe(true);
+  expect(restored.active.active('plan-door-gate')).toBe(true);
 });
 
 it('recommence une salle à son point d’arrivée, compte les essais et les sauvegarde', () => {
@@ -92,5 +92,5 @@ it('recommence une salle à son point d’arrivée, compte les essais et les sau
   const restored = new Journey(campaignRooms, manifest);
   expect(restored.restore(saved)).toBe(true);
   expect(restored.attempt).toBe(2);
-  expect(restored.enter('return')?.active('gate')).toBe(true);
+  expect(restored.enter('return')?.active('plan-door-gate')).toBe(true);
 });

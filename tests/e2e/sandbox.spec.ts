@@ -349,7 +349,7 @@ test('n’applique que la dernière scène choisie quand les chargements se chev
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
   const select = page.getByLabel('Scène', { exact: true });
   await select.evaluate((element: HTMLSelectElement) => {
-    for (const key of ['optique', 'kit', 'logique']) {
+    for (const key of ['optique', 'galerie-kit', 'logique']) {
       element.value = key;
       element.dispatchEvent(new Event('change'));
     }
@@ -585,12 +585,12 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await expect(panel.locator('[data-connections] [data-connection-target="door-1"]')).toBeVisible();
 });
 
-test('démo à taille humaine : caméra proche, montée par la planche jusqu’à l’interrupteur hors de portée du sol', async ({ page }) => {
+test('démo Bureaux : caméra proche, montée par la planche jusqu’à l’interrupteur hors de portée du sol', async ({ page }) => {
   // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
   test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
-  await page.goto('./?page=sandbox&scene=demo');
+  await page.goto('./?page=sandbox&scene=bureaux');
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
@@ -599,7 +599,10 @@ test('démo à taille humaine : caméra proche, montée par la planche jusqu’�
   }).toMatch(/,/);
   await canvas.focus();
   expect(Number(await canvas.getAttribute('data-orbit-distance'))).toBeLessThanOrEqual(1.1);
-  await goTo(page, 1.2, 1.2);
+  // Through the door of office 1 (self-opening), to the foot of the plank leaning on the desk.
+  await goTo(page, -6, 0);
+  await goTo(page, -6, -1.4);
+  await goTo(page, -6.5, -1.3);
   await face(page, 0, true);
   const height = async () => Number((await canvas.getAttribute('data-robot-position'))!.split(',')[1]);
   await page.keyboard.down('w');
@@ -611,10 +614,10 @@ test('démo à taille humaine : caméra proche, montée par la planche jusqu’�
   }
   await page.clock.runFor(400);
   expect(await height()).toBeCloseTo(0.75, 2);
-  await expect(page.locator('[data-status]')).toContainText('E · Interrupteur de la porte');
+  await expect(page.locator('[data-status]')).toContainText('E · Interrupteur de la salle de réunion');
   await page.keyboard.press('e');
   await page.clock.runFor(600);
-  await expect(page.locator('[data-trace]')).toContainText('wall-switch · actif');
+  await expect(page.locator('[data-trace]')).toContainText('interrupteur · actif');
 });
 
 test('console AGI-R : allumer, insérer la disquette d’accès, voir la réaction et ouvrir la niche', async ({ page }) => {
@@ -862,13 +865,25 @@ test('sons : l’interrupteur et la porte se font entendre, plus rien une fois l
   expect(await page.evaluate(() => localStorage.getItem('agi-r-sound'))).toBe('off');
 });
 
-test('terrain accidenté : chenille basse dans le dévers, châssis presque droit, saut à la barre espace', async ({ page }) => {
+test('démo Hangar, terrain accidenté : chenille basse dans le dévers, châssis presque droit, saut à la barre espace', async ({ page }) => {
   test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
-  await page.goto('./?page=studio&scene=accidente');
+  await page.goto('./?page=studio&scene=hangar');
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
+  // The jump waits for its floppy in the demo: « Réglages niveau » installs it from the start.
+  await expect.poll(async () => {
+    await page.clock.runFor(100);
+    return canvas.getAttribute('data-robot-position');
+  }).toMatch(/,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  const level = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await level.getByRole('tab', { name: 'Robot' }).click();
+  await level.locator('[data-level-capabilities]').getByLabel(/^Saut/).selectOption('start');
+  await level.getByRole('button', { name: 'Tester le niveau' }).click();
+  await expect(level).toBeHidden();
   await expect.poll(async () => {
     await page.clock.runFor(100);
     return canvas.getAttribute('data-robot-position');
@@ -879,10 +894,10 @@ test('terrain accidenté : chenille basse dans le dévers, châssis presque droi
   await page.clock.runFor(600);
   const [left0, right0] = await suspension();
   expect(Math.abs(left0 - right0)).toBeLessThan(0.005);
-  // Along the cross slope (rising east), facing north: the left track runs lower.
-  await goTo(page, -3.55, 1.2);
-  await goTo(page, -3.55, -1.0);
-  await goTo(page, -2.7, -1.0);
+  // Along the camber (rising east), facing north: the left track runs lower.
+  await goTo(page, -1.6, 1.4);
+  await goTo(page, -1.6, -0.2);
+  await goTo(page, -1.0, -0.2);
   await face(page, 0, true);
   await page.clock.runFor(800);
   const [left, right, roll] = await suspension();

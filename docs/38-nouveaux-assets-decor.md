@@ -884,7 +884,7 @@ Prefabs ajoutés (`src/content/prefabs.ts`), posés contre un mur dont la face e
 - `robot-flap` : cloison de 1,80 m avec ouverture de 62 × 46 cm, chatière levée six secondes par un bouton de chaque côté (`or`).
 - `vent-passage` : même cloison, grille vissée, vis de blocage et tournevis.
 
-Scène du Lab « Objets d’énigme de base » (`objets-base`, salle `puzzle-basics-lab`, 8 × 6 m, deux plafonniers) : les cinq prefabs, un réduit fermé au nord-est, le lecteur de carte et la porte ouest. Le tournevis de la cage dévisse la grille du réduit, la carte du coffre ouvre la porte ouest. Objectifs dans l’ordre : lampe UV, marquage révélé, cage, grille, coffre, lecteur, porte, chatière. `tests/puzzle-basics.test.ts` joue chaque étape avec le monde réel (portée, occlusion, lampe du robot, passage de R-01 par la chatière jusqu’à la plaque du réduit).
+Aile « Objets d’énigme de base » (`objets-base`, salle `puzzle-basics-lab`, 8 × 6 m, deux plafonniers) : les cinq prefabs, un réduit fermé au nord-est, le lecteur de carte et la porte ouest. Le tournevis de la cage dévisse la grille du réduit, la carte du coffre ouvre la porte ouest. Objectifs dans l’ordre : lampe UV, marquage révélé, cage, grille, coffre, lecteur, porte, chatière. `tests/puzzle-basics.test.ts` joue chaque étape avec le monde réel (portée, occlusion, lampe du robot, passage de R-01 par la chatière jusqu’à la plaque du réduit). Depuis l’ADR 0080, c’est une aile de la galerie fusionnée « Galerie du kit : décor et objets d’énigme » (`galerie-kit`, plan 2D) : la station `objets-base` y place le robot avec ces objectifs.
 
 Placement dans le Studio : au mur pour la lampe UV, l’interrupteur, le bouton, le digicode, la vis et la grille.
 
@@ -1006,7 +1006,7 @@ Prefabs ajoutés (`src/content/surveillance-prefabs.ts`), mêmes travées de 2 m
 
 Vue par une caméra, R-01 déclenche l’alarme : la sirène clignote et la porte reste fermée au moins cinq secondes et tant que la caméra le voit.
 
-Scène du Lab « Surveillance et impression » (`surveillance`, 10 × 8 m, quatre plafonniers) : les trois travées au nord du hall. `tests/surveillance-lab.test.ts` joue chaque porte : vu en approchant, R-01 reste dehors ; en passant quand la caméra regarde ailleurs, puis sous elle le long du mur, il n’est jamais vu ; le disjoncteur s’atteint hors de vue ; le code imprimé ouvre le digicode.
+Aile « Surveillance et impression » (`surveillance`, 10 × 8 m, quatre plafonniers) : les trois travées au nord du hall. `tests/surveillance-lab.test.ts` joue chaque porte : vu en approchant, R-01 reste dehors ; en passant quand la caméra regarde ailleurs, puis sous elle le long du mur, il n’est jamais vu ; le disjoncteur s’atteint hors de vue ; le code imprimé ouvre le digicode. Depuis l’ADR 0080, c’est une aile de la galerie fusionnée « Galerie du kit : surveillance et voix » (`galerie-voix`, plan 2D) : la station `surveillance` y place le robot avec ces objectifs.
 
 Limites du lot 25 :
 
@@ -1034,7 +1034,7 @@ Prefabs ajoutés (`src/content/speaker-prefabs.ts`), mêmes travées de 2 m que 
 | `pa-tune` | le pavillon, quand R-01 approche de la porte | la mélodie annoncée (3 1 4 2), tapée au clavier |
 | `speaker-order` | l’enceinte, au bouton d’appel | les trois boutons dans l’ordre annoncé (2, 3, 1) |
 
-Scène du Lab « Haut-parleurs et interphone » (`haut-parleurs`, 10 × 8 m) : les trois travées au nord du hall, un haut-parleur de plafond qui accueille R-01 quand il quitte le départ. `tests/speaker-lab.test.ts` joue chaque porte de bout en bout.
+Aile « Haut-parleurs et interphone » (`haut-parleurs`, 10 × 8 m) : les trois travées au nord du hall, un haut-parleur de plafond qui accueille R-01 quand il quitte le départ. `tests/speaker-lab.test.ts` joue chaque porte de bout en bout. Depuis l’ADR 0080, c’est une aile de la galerie fusionnée « Galerie du kit : surveillance et voix » (`galerie-voix`, plan 2D) : la station `haut-parleurs` y place le robot avec ces objectifs.
 
 Limites du lot 26 :
 

@@ -4,7 +4,7 @@ import { roomSchema, type Entity, type Room } from '../src/content/room';
 import { createClosedRoom } from '../src/content/room-builder';
 import { applyRoomStyle, roomShell, roomStyles, type RoomStyleId } from '../src/content/room-styles';
 import { buildTemplate } from '../src/content/room-templates';
-import { showcaseRoom } from '../src/content/showcase-room';
+import { bureauxRoom } from '../src/content/demos/bureaux';
 import { World } from '../src/runtime/world';
 
 const styles = Object.keys(roomStyles) as RoomStyleId[];
@@ -22,9 +22,17 @@ const logic = (room: Room) => ({
 it('trouve le sol, le plafond et les murs d’une salle, quelle que soit son origine', () => {
   const ids = (shell: ReturnType<typeof roomShell>) => ({ floor: shell.floor.map(e => e.id), ceiling: shell.ceiling.map(e => e.id), walls: shell.walls.map(e => e.id).sort() });
   expect(ids(roomShell(createClosedRoom('r', 'R', { width: 5, depth: 4, height: 2.5 })))).toEqual({ floor: ['floor'], ceiling: ['ceiling'], walls: ['east', 'north', 'south', 'west'] });
+  // Without a plan, the partitions in the middle of a room are not shell.
+  const partitioned = createClosedRoom('p', 'P', { width: 6, depth: 6, height: 2.4 });
+  partitioned.entities.push({ id: 'partition', label: 'Cloison', position: [0, 1.2, 0], size: [4, 2.4, 0.12], color: '#888888', solid: true });
+  expect(ids(roomShell(partitioned)).walls).toEqual(['east', 'north', 'south', 'west']);
+  // A campaign room is built from its plan: both of its parts, partition and lintel with the walls.
   const core = roomSchema.parse((campaignRooms as { id: string }[]).find(room => room.id === 'core'));
-  // Closed campaign room: the four walls reach the ceiling; the partitions in the middle are not shell.
-  expect(ids(roomShell(core))).toMatchObject({ floor: ['floor'], ceiling: ['ceiling'], walls: ['wall-back', 'wall-front', 'wall-left', 'wall-right'] });
+  const shell = ids(roomShell(core));
+  expect(shell.floor.sort()).toEqual(['plan-floor-fond', 'plan-floor-salle']);
+  expect(shell.ceiling.sort()).toEqual(['plan-ceiling-fond', 'plan-ceiling-salle']);
+  expect(shell.walls).toContain('plan-lintel-gate');
+  expect(shell.walls.filter(id => id.startsWith('plan-wall-'))).toHaveLength(8);
 });
 
 it('change l’apparence sans toucher à la logique, sur toutes les salles de la campagne', () => {
@@ -33,7 +41,9 @@ it('change l’apparence sans toucher à la logique, sur toutes les salles de la
     for (const style of styles) {
       const styled = applyRoomStyle(room, style);
       expect(logic(styled), `${room.id} / ${style}`).toEqual(logic(room));
-      expect(styled.lighting).toEqual(roomSchema.parse({ ...room, lighting: roomStyles[style].lighting }).lighting);
+      // The style's lighting; a room built from a plan keeps its fill light.
+      const fill = room.lighting?.fill ? { fill: room.lighting.fill } : {};
+      expect(styled.lighting).toEqual(roomSchema.parse({ ...room, lighting: { ...roomStyles[style].lighting, ...fill } }).lighting);
     }
   }
 });
@@ -47,7 +57,7 @@ it('une partie jouée avant et après le style donne exactement le même état',
     world.player.splice(0, 3, 2.2, 0, 1.0);
     world.apply({ type: 'interact', entity: 'relay-right' });
     for (let tick = 0; tick < 60; tick++) world.step(1, 0, 1 / 30);
-    return { open: world.active('gate'), snapshot: world.snapshot() };
+    return { open: world.active('plan-door-gate'), snapshot: world.snapshot() };
   };
   const before = play(relay);
   expect(before.open).toBe(true);
@@ -63,8 +73,10 @@ it('garde les faces qui portent une image (indices) et habille le reste', () => 
   const north = styled.entities.find(entity => entity.id === 'north')!;
   expect(north.surface).toEqual({ material: 'wallpaper', tint: '#cbb99a', faces: { south: { material: 'img-share-4-a' } } });
   expect(styled.entities.find(entity => entity.id === 'floor')!.surface?.material).toBe('carpet');
-  // Lamps take the style's colour; the showcase (decals, kit props) stays valid.
-  const showcase = applyRoomStyle(showcaseRoom(), 'night-watch');
-  expect(showcase.entities.filter(entity => entity.mechanism?.type === 'light').every(entity => entity.color === '#b8d0ff')).toBe(true);
-  expect(logic(showcase)).toEqual(logic(showcaseRoom()));
+  // Lamps take the style's colour; a demo built from a plan (decals, kit props) stays valid.
+  const demo = applyRoomStyle(bureauxRoom(), 'night-watch');
+  const lights = demo.entities.filter(entity => entity.mechanism?.type === 'light');
+  expect(lights.length).toBeGreaterThan(0);
+  expect(lights.every(entity => entity.color === '#b8d0ff')).toBe(true);
+  expect(logic(demo)).toEqual(logic(bureauxRoom()));
 });

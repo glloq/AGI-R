@@ -255,7 +255,7 @@ L’onglet « Arborescence » du panneau de gauche présente la salle comme l’
 
 ## Salles de présentation et stations
 
-Le menu « Scène » propose la vitrine, sept salles de présentation fermées (une par famille de mécanismes), la batterie, le bureau à taille humaine et la galerie du kit. Dans une salle de présentation, le menu « Station » place le robot devant un montage. Chaque porte s’ouvre dans une cellule aux murs pleine hauteur, surmontée d’un linteau. Les montages sans porte occupent une baie entre deux murs pleine hauteur. Chaque montage a son panneau d’instructions. Les anciens liens par mécanique ouvrent directement la bonne station.
+Le menu « Scène » propose d’abord les quatre démos joueur (ADR 0080), puis les salles de présentation fermées (une par famille de mécanismes), les bancs du Lab et la galerie du kit. Dans une salle de présentation, le menu « Station » place le robot devant un montage. Chaque porte s’ouvre dans une cellule aux murs pleine hauteur, surmontée d’un linteau. Les montages sans porte occupent une baie entre deux murs pleine hauteur. Chaque montage a son panneau d’instructions. Les anciens liens par mécanique ouvrent directement la bonne station.
 
 ## Couches de débogage
 

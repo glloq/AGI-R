@@ -21,10 +21,10 @@ export interface BenchmarkScenario {
 export const BENCHMARK_SCENARIOS: readonly BenchmarkScenario[] = [
   { id: 'B01', title: 'Géométrie, matériaux et instances', focus: 'Kit low poly complet : décor fusionné, mécanismes, matériaux par fini.', scenes: ['kit'], seed: 101 },
   { id: 'B02', title: 'Lumières et ombres', focus: 'Trois niveaux, lumière principale avec carte d’ombre, plafonniers, ascenseurs et ombres mobiles.', scenes: ['hauteurs'], seed: 202 },
-  { id: 'B03', title: 'Robot et collisions', focus: 'Bureau à taille humaine : murs, mobilier franchissable, passages bas, contacts répétés.', scenes: ['demo'], seed: 303 },
+  { id: 'B03', title: 'Robot et collisions', focus: 'Démo Bureaux : étage à taille humaine, murs, mobilier franchissable (sous les bureaux et la table), contacts répétés.', scenes: ['bureaux'], seed: 303 },
   { id: 'B04', title: 'Optique et shaders', focus: 'Sept baies optiques : rayons, miroirs, filtres, détecteurs, nuit.', scenes: ['optique'], seed: 404 },
   { id: 'B05', title: 'Transitions et fuites', focus: 'Changement de salle toutes les 6 s entre cinq salles texturées ; croissance des ressources.', scenes: ['portes', 'lumieres', 'photo', 'hauteurs', 'plateformes'], dwell: 6, seed: 505 },
-  { id: 'B06', title: 'Salle mixte, boucle complète', focus: 'Vitrine : toutes les familles de mécanismes, panneaux, lumières et décor dans une salle.', scenes: ['showcase'], seed: 606 },
+  { id: 'B06', title: 'Salle mixte, boucle complète', focus: 'Démo Hangar : hall à piliers, mezzanine, ascenseur, console, terrain accidenté, panneaux, lumières et décor.', scenes: ['hangar'], seed: 606 },
 ];
 
 /** The protocol of docs/03 and a short trial for checks (CI, a quick look on a machine). */

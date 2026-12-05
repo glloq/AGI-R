@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
-import { roughTerrainRoom } from '../src/content/rough-terrain-room';
+import { hangarWithJump } from './hangar-with-jump';
 import { SuspensionRig } from '../src/rendering/suspension-rig';
 import { TRACKS } from '../src/runtime/suspension';
 import { World } from '../src/runtime/world';
 
 it('le saut : chenilles pendantes en l’air, châssis qui s’enfonce à l’atterrissage puis se stabilise', () => {
-  const world = new World(roughTerrainRoom());
+  const world = new World(hangarWithJump());
   const rig = new SuspensionRig();
   let now = 0;
   const frame = () => {

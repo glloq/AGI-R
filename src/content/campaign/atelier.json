@@ -1,0 +1,13 @@
+{
+  "entities": [
+    {"id": "plinth", "label": "Socle", "position": [1.075, 0.19, 0.325], "size": [0.4, 0.38, 0.4], "color": "#2f5b64", "solid": true},
+    {"id": "control", "label": "Interrupteur", "position": [1.075, 0.425, 0.325], "size": [0.225, 0.09, 0.225], "color": "#da9a50", "solid": false, "mechanism": {"type": "switch", "initial": false}},
+    {"id": "indicator", "label": "Voyant", "position": [0.95, 1.2, -0.7425], "size": [0.225, 0.13, 0.18], "color": "#56d9ac", "solid": false, "mechanism": {"type": "lamp"}},
+    {"id": "annex-exit", "label": "Vers l’annexe", "position": [0, 0.18, -1.6], "size": [0.65, 0.08, 0.22], "color": "#8adcb8", "solid": false, "mechanism": {"type": "exit", "locked": true}},
+    {"id": "photo-floppy", "label": "Disquette photo", "position": [-1.6, 0.01, 2.2], "size": [0.12, 0.02, 0.12], "color": "#d83a3a", "solid": false, "mechanism": {"type": "item", "carry": {"key": "photo-floppy"}, "disk": {"kind": "photo", "label": "PHOTO"}}}
+  ],
+  "links": [
+    {"from": "control", "to": "indicator"},
+    {"from": "control", "to": "annex-exit"}
+  ]
+}

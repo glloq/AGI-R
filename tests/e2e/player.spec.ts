@@ -285,12 +285,12 @@ test('joue une salle de démo sans aucun outil du Lab', async ({ page }) => {
 });
 
 test('ouvre le Lab directement en édition avec edit=1', async ({ page }) => {
-  await page.goto('./?page=studio&scene=showcase&edit=1');
+  await page.goto('./?page=studio&scene=reveil&edit=1');
   await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('page joueur : pas de bouton d’exposition ; le clic droit allume la lampe du robot, sans bouger la caméra', async ({ page }) => {
-  await page.goto('./?page=jouer&scene=demo');
+  await page.goto('./?page=jouer&scene=reveil');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-robot-lamp', 'off');
@@ -317,7 +317,7 @@ test('page joueur : pas de bouton d’exposition ; le clic droit allume la lampe
 });
 
 test('page joueur : le clic droit respecte la capacité « Lampe » du niveau', async ({ page }) => {
-  await page.goto('./?page=jouer&scene=modules');
+  await page.goto('./?page=jouer&scene=hangar');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   const box = (await canvas.boundingBox())!;

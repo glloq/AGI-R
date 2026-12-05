@@ -158,7 +158,7 @@ test('Lab : l’ombre d’indice garde sa forme avec une lecture comme avec cinq
 });
 
 test('reflets : en Qualité, seuls les matériaux lisses ou métalliques lisent l’environnement ; aucun dans les autres profils', async ({ page }) => {
-  await page.goto('./?page=studio&scene=showcase');
+  await page.goto('./?page=studio&scene=hangar');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
   // « Normal » : no environment at all.
