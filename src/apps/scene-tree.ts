@@ -11,6 +11,17 @@ export { sceneTreeMarkup } from './studio-markup';
 type Editor = ReturnType<typeof mountSandboxEditor>;
 
 
+/** An icon left of a name, in the slot of the mesh-kind cube (robot, global light and its parts). */
+function treeMark(name: 'robot' | 'sun' | 'sky', label: string) {
+  const mark = document.createElement('span');
+  mark.className = `tree-mark tree-mark-${name}`;
+  mark.dataset.treeMark = name;
+  mark.setAttribute('role', 'img');
+  mark.setAttribute('aria-label', label);
+  mark.innerHTML = icon(name);
+  return mark;
+}
+
 /** A short tag for the kind of an entity, shown before its name. */
 function kind(entity: Entity) {
   const type = entity.mechanism?.type;
@@ -215,7 +226,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     tag.className = 'scene-tree-kind';
     tag.textContent = 'Départ';
     row.title = 'Placer le départ du robot : cliquez ensuite le sol dans la vue';
-    row.append(spacer, label, tag);
+    row.append(spacer, treeMark('robot', 'Robot'), label, tag);
     row.onclick = () => onRobot();
     li.append(row);
     return li;
@@ -247,7 +258,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     const tag = document.createElement('span');
     tag.className = 'scene-tree-kind';
     tag.textContent = 'Salle';
-    row.append(toggle, label, tag);
+    row.append(toggle, treeMark('sun', 'Lumière'), label, tag);
     row.onclick = () => onLight('ambient');
     li.append(row);
     if (open) {
@@ -271,7 +282,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
         const state = document.createElement('span');
         state.className = 'scene-tree-kind';
         state.textContent = on ? type : `${type} · éteint`;
-        line.append(spacer, text, state);
+        line.append(spacer, treeMark(part === 'ambient' ? 'sky' : 'sun', part === 'ambient' ? 'Ciel et sol' : 'Soleil'), text, state);
         line.onclick = () => onLight(part);
         child.append(line);
         group.append(child);

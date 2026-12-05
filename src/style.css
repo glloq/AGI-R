@@ -817,14 +817,18 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .announcement-tune { margin: 4px 0 0; font-family: ui-monospace, monospace; font-size: 17px; font-weight: 700; color: #ffd166; }
 
 /* « Config Mesh » (ADR 0079): the kind mark (scene tree and inspector) and the compact panel. */
-.mesh-kind { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 2px; border: 1px solid rgb(0 0 0 / .45); background: #8a969d; }
-.mesh-kind-simple { background: #59db73; }
-.mesh-kind-geometric { background: #5c9eff; }
-.mesh-kind-trigger { background: #f2c94c; border-radius: 50%; }
+.mesh-kind, .tree-mark { display: inline-flex; flex: none; width: 14px; height: 14px; color: #9aa6ad; }
+.mesh-kind svg, .tree-mark svg { display: block; width: 14px; height: 14px; }
+.mesh-kind-simple { color: #59db73; }
+.mesh-kind-geometric { color: #5c9eff; }
+.mesh-kind-trigger { color: #f2c94c; }
+.tree-mark-sun { color: #ffb347; }
+.tree-mark-sky { color: #8fc6ec; }
+.tree-mark-robot { color: var(--accent); }
 .mesh-config [data-mesh-body] { display: grid; gap: 6px; }
 .mesh-type-row, .mesh-lod-row { display: flex; align-items: end; gap: 6px; }
 .mesh-type-row > label, .mesh-lod-row > label { flex: 1; min-width: 0; }
-.mesh-type-row > .mesh-kind { margin-bottom: 9px; }
+.mesh-type-row > .mesh-kind { margin-bottom: 8px; }
 .mesh-lock { flex: none; }
 .mesh-lock[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; }
 .mesh-config .mesh-group { gap: 2px; margin: 0; padding: 4px 8px 6px; }

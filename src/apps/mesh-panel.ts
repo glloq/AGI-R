@@ -10,9 +10,24 @@ import type { mountSandboxEditor } from './sandbox-editor';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 
-/** The coloured mark of a mesh kind (scene tree and « Config Mesh »): grey, green, blue, yellow. */
+/**
+ * The faces of a small isometric cube (viewBox 16 × 16): top, left, right. Filled with the colour
+ * of the kind (`currentColor`, set by CSS), shaded per face; a trigger is a dashed outline only.
+ */
+const CUBE = { top: 'M8 1.5 14.5 5 8 8.5 1.5 5z', left: 'M1.5 5 8 8.5V15L1.5 11.5z', right: 'M14.5 5 8 8.5V15l6.5-3.5z' };
+
+function cubeSvg(kind: MeshKind) {
+  if (kind === 'trigger') {
+    return `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="2 1.5" stroke-linejoin="round" aria-hidden="true"><path d="${CUBE.top}"/><path d="${CUBE.left}"/><path d="${CUBE.right}"/></svg>`;
+  }
+  return `<svg viewBox="0 0 16 16" width="14" height="14" stroke="rgb(0 0 0 / .45)" stroke-width=".7" stroke-linejoin="round" aria-hidden="true">`
+    + `<path d="${CUBE.top}" fill="currentColor"/><path d="${CUBE.left}" fill="currentColor" fill-opacity=".72"/><path d="${CUBE.right}" fill="currentColor" fill-opacity=".48"/></svg>`;
+}
+
+/** The mark of a mesh kind (scene tree and « Config Mesh »): a cube, grey, green, blue, or dashed yellow. */
 export function meshKindMark(kind: MeshKind) {
   const mark = el('span', { className: `mesh-kind mesh-kind-${kind}`, title: meshKindLabels[kind] });
+  mark.innerHTML = cubeSvg(kind);
   mark.dataset.meshKind = kind;
   mark.setAttribute('aria-label', meshKindLabels[kind]);
   mark.setAttribute('role', 'img');
