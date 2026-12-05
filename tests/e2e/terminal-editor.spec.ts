@@ -148,7 +148,8 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
     expect(await check()).toBe(true);
   };
   await canvas.focus();
-  await goTo(page, -1.4, 0.2);
+  // Close to the terminal, as focus.spec.ts does: from 0.2 m the robot may stop where the plaque wins the focus.
+  await goTo(page, -1.4, -0.1);
   await faceTowards(page, -1.4, -0.6, 'Terminal de la salle');
   await page.keyboard.press('e');
   const overlay = page.locator('.terminal-overlay');
