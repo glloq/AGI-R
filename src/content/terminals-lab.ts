@@ -84,7 +84,7 @@ export function terminalsLabRoom(): Room {
           { id: 'diag', name: 'diag', aliases: ['diagnostic'], description: 'Diagnostic des équipements', enabled: false,
             lockedText: 'Diagnostic verrouillé : insérez la disquette de maintenance.',
             responses: [say('report', 'Diagnostic : porte alimentée, plaque centrale fonctionnelle, archives en ligne.', { face: 'complete' })] },
-          { id: 'aurore', name: 'aurore', help: 'hidden',
+          { id: 'aurore', name: 'aurore', help: 'hidden', description: 'Secret : le mot de passe de l’affiche ouest.',
             responses: [say('secret', 'Protocole Aurore reconnu. Autorisation de maintenance accordée.', { face: 'surprised',
               effects: [{ do: 'set-memory', memory: 'access', value: true }, { do: 'unlock-hint', hint: 'method' }] })] },
           { id: 'hint', name: 'indice', aliases: ['hint'], description: 'Demander un indice', responses: [{ id: 'next', effects: [{ do: 'hint' }] }] },

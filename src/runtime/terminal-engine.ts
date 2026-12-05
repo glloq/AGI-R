@@ -131,6 +131,8 @@ export interface TerminalView {
   /** The player may type (a command, or the answer of an input node). */
   readonly typing: boolean;
   readonly prompt: string;
+  /** Locked by an effect or an order of Automatiser: nothing typed is interpreted. */
+  readonly locked: boolean;
   readonly waiting?: 'signal' | 'time' | 'confirmation' | undefined;
   readonly face?: FaceId | undefined;
   readonly image?: string | null | undefined;
@@ -283,7 +285,7 @@ export class TerminalEngine {
     return {
       open: session !== null, mode: this.mode, lines: this.state.lines, choices,
       choiceText: node?.type === 'choice' ? node.text : undefined,
-      typing, prompt: this.program.prompt,
+      typing, prompt: this.program.prompt, locked: this.state.locked,
       waiting: waiting?.kind === 'signal' ? 'signal' : waiting?.kind === 'time' ? 'time' : confirmation ? 'confirmation' : undefined,
       face: this.face, image: this.state.image,
       stored: this.state.queue.length, notices: this.state.notices,
