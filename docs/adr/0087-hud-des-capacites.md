@@ -1,6 +1,6 @@
-# ADR 0086 — HUD des capacités du robot et états dynamiques des capacités
+# ADR 0087 — HUD des capacités du robot et états dynamiques des capacités
 
-Date : 2026-12-05. Statut : accepté. Implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v39 (additif, migration identité). Non qualifié sur matériel.
+Date : 2026-12-05. Statut : accepté. Implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v40 (additif, migration identité). Non qualifié sur matériel.
 
 ## Contexte
 
@@ -41,8 +41,8 @@ Audit de l'existant :
    - `available`.
 
    « En service » est de la **présentation seulement** : jamais sauvegardé, jamais lu par une garde. Côté World, ce sont la lampe allumée, le projecteur allumé et un objet dans la pince. Côté session, ce sont la vue robot (appareil photo), le zoom, la charge du saut, le carnet ouvert et la projection depuis la disquette photo. « Inconnue » ne bloque rien : seul le statut décide d'une action.
-4. **États de départ par niveau (v39)** : `room.settings.capabilityStates.<id> = { hidden?: true, faulty?: true }`. Objet strict, une clé par capacité moteur. Absent : connue et en état, comme avant v39. Un module déjà installé dans la visite est toujours connu.
-5. **Changements en jeu : l'action de réaction `{ do: 'capability', capability, op }` (v39)**. Les opérations sont `reveal`, `hide`, `fault`, `repair`, `disable`, `enable` et `grant`. `grant` installe le module pour la visite, comme sa disquette, le fait connaître et le répare. Elle couvre :
+4. **États de départ par niveau (v40)** : `room.settings.capabilityStates.<id> = { hidden?: true, faulty?: true }`. Objet strict, une clé par capacité moteur. Absent : connue et en état, comme avant v40. Un module déjà installé dans la visite est toujours connu.
+5. **Changements en jeu : l'action de réaction `{ do: 'capability', capability, op }` (v40)**. Les opérations sont `reveal`, `hide`, `fault`, `repair`, `disable`, `enable` et `grant`. `grant` installe le module pour la visite, comme sa disquette, le fait connaître et le répare. Elle couvre :
    - les événements : début de niveau, message, minuterie ;
    - les terminaux : « est actionné » quand la réponse est acceptée ;
    - les mécanismes : capteurs, plaques, mémoires ;
@@ -65,7 +65,7 @@ Audit de l'existant :
 
 ## Conséquences
 
-- Schéma v39 additif : `settings.capabilityStates` et l'action `capability`. L'étape v38 → v39 ne change que la version, avec la même empreinte. Les instantanés anciens se restaurent : sans `capabilityStates`, ce sont les états de départ.
+- Schéma v40 additif : `settings.capabilityStates` et l'action `capability`. L'étape v39 → v40 ne change que la version, avec la même empreinte. Les instantanés anciens se restaurent : sans `capabilityStates`, ce sont les états de départ.
 - Player, Studio-test et Lab partagent le même runtime : la barre vit dans `startSession`, l'essai d'un niveau édité la montre telle quelle.
 - Coût :
   - aucun objet par frame ;

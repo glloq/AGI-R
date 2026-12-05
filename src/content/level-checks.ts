@@ -38,7 +38,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     }
   }
 
-  // What the reactions do to capabilities (ADR 0086).
+  // What the reactions do to capabilities (ADR 0087).
   const changed = new Map<CapabilityId, Set<string>>();
   for (const reaction of room.reactions ?? []) {
     if (reaction.enabled === false) continue;
@@ -70,7 +70,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     }
   }
 
-  // Capability states (ADR 0086): a fault or a cut that nothing undoes may block the player.
+  // Capability states (ADR 0087): a fault or a cut that nothing undoes may block the player.
   for (const id of capabilityIds) {
     const ops = changed.get(id) ?? new Set<string>();
     const regrant = disks.some(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.grants === id);

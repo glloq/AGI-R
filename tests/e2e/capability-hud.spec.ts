@@ -1,4 +1,4 @@
-// Barre des capacités du robot (ADR 0086) : états, infobulle, changements en jeu, synchronisation
+// Barre des capacités du robot (ADR 0087) : états, infobulle, changements en jeu, synchronisation
 // avec « Réglages niveau » du Lab et l'atelier « Automatiser ».
 import { expect, test, type Page } from '@playwright/test';
 

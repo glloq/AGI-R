@@ -34,7 +34,7 @@ export const presentationSpecs = {
     stations: [
       { key: 'socket', label: 'Module et socle', door: 'gate', source: () => import('./socket-lab.json').then(module => module.default), guide: 'Ramassez le module [E], posez-le dans le socle [E] : la porte s’ouvre. Retirez-le pour la fermer.' },
       { key: 'inventory', label: 'Deux modules et deux socles', door: 'gate', source: () => import('./inventory-lab.json').then(module => module.default), guide: 'Chaque module sur le socle de sa couleur : la porte exige les deux.' },
-      { key: 'weight', label: 'Bloc et plaque de poids', door: 'gate', source: () => import('./weight-lab.json').then(module => module.default), guide: 'Poussez le bloc [E] deux fois jusqu’à la plaque, puis contournez-le.' },
+      { key: 'weight', label: 'Bloc et plaque de poids', door: 'gate', source: () => import('./weight-lab.json').then(module => module.default), guide: 'Poussez le bloc jusqu’à la plaque en roulant contre lui (ou E, 5 cm par appui), puis contournez-le.' },
       { key: 'console', label: 'Console AGI-R et disquettes', door: 'niche-door', drop: ['niche-west'], source: () => import('./console-lab').then(module => module.consoleRoom()), guide: 'Allumez la console [E], insérez la disquette « Accès porte » : la niche s’ouvre. « Archive 7 » est corrompue.' },
     ],
   },

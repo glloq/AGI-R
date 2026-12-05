@@ -453,7 +453,7 @@ export function startSession(
   }
 
   /**
-   * Capability HUD (ADR 0086): the World's capability manager announces every change of state
+   * Capability HUD (ADR 0087): the World's capability manager announces every change of state
    * (level start, floppy, reaction, lamp, projector, gripper); the session adds what only it knows
    * is in use (robot view, zoom, jump charge, notebook, projection from the floppy). The bar is
    * written on those events only, never by the frame loop.

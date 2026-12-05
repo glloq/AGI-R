@@ -12,6 +12,7 @@ import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, 
 import type { mountSandboxEditor } from './sandbox-editor';
 import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
 import { el, field } from './dom';
+import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
 import { applyFloorPlan, editLamp, LAMP_LOOK_SPECS, leadsNowhere, planLamps, restyleDoor, type LampLook } from '../content/floor-plan';
 import { lampPicker } from './plan/lamp-picker';
 import { doorPicker } from './plan/door-picker';
@@ -694,7 +695,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function pushBlockSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'push-block' }>) {
     return el('section', {}, el('h3', {}, 'Bloc à pousser'),
       rangeField('Poids', 1, 100, 1, mechanism.weight, value => `${value}`, weight => withMechanism<typeof mechanism>(entity, { weight })),
-      el('p', { className: 'hint' }, 'Le robot le pousse en roulant contre lui ; il tombe des rebords et pèse sur les plaques de poids.'));
+      // v39 (ADR 0086): one press of E, 2 to 10 cm; 5 cm (the default) is not written.
+      rangeField('Pas de E', PUSH_STEP_RANGE[0] * 100, PUSH_STEP_RANGE[1] * 100, 1, Math.round(PushBlocks.step(entity) * 100), value => `${value} cm`,
+        centimetres => withMechanism<typeof mechanism>(entity, { step: centimetres / 100 === PUSH_STEP ? undefined : centimetres / 100 })),
+      el('p', { className: 'hint' }, `Le robot le pousse en roulant contre lui (au plus ${PUSH_SPEED} m/s) ; E le pousse d’un pas. Il tombe des rebords, emporte ce qui est posé dessus et pèse sur les plaques de poids.`));
   }
   function weightPlateSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'weight-plate' }>) {
     return el('section', {}, el('h3', {}, 'Plaque de poids'),

@@ -7,7 +7,7 @@ import {
 } from '../content/level-settings';
 
 /**
- * The one owner of the robot's capability states in a room (ADR 0086): the level's sources and
+ * The one owner of the robot's capability states in a room (ADR 0087): the level's sources and
  * start states, the campaign, the modules installed by floppy (a set shared by the rooms of one
  * visit), what reactions changed since (known, faulty, switched off) and what is in use now.
  *

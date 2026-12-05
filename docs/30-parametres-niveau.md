@@ -103,9 +103,9 @@ Résolution : `valeur = room ?? campagne ?? 'start'` ; `off` → indisponible ; 
 
 Résolution une fois à l'entrée de salle et à chaque installation, jamais par frame. Le HUD et les raccourcis suivent l'état effectif ; une capacité non encore débloquée affiche un motif court (« Module saut non installé »).
 
-**HUD des capacités et états dynamiques (2026-12-05, [ADR 0086](adr/0086-hud-des-capacites.md)).**
+**HUD des capacités et états dynamiques (2026-12-05, [ADR 0087](adr/0087-hud-des-capacites.md)).**
 - Une barre d'icônes en bas à gauche montre chaque capacité connue : disponible, active, désactivée, défaillante, verrouillée (cadenas). L'infobulle donne le nom, l'état et la touche.
-- `settings.capabilityStates.<id>` (`hidden`, `faulty`, v39) règle les états de départ.
+- `settings.capabilityStates.<id>` (`hidden`, `faulty`, v40) règle les états de départ.
 - L'action de réaction « Capacité du robot » (`do: 'capability'` : faire connaître, cacher, mettre en panne, réparer, couper, rétablir, installer) les change en jeu.
 - Une panne ou une coupure est refusée à son point d'autorité, comme `off`, qui reste prioritaire.
 

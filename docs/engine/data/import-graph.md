@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 381 modules TypeScript, 82110 lignes.
-- Arêtes entre modules : 1083 statiques, 160 dynamiques (`import()`), 337 de types seuls (effacées au build).
+- 383 modules TypeScript, 82395 lignes.
+- Arêtes entre modules : 1087 statiques, 161 dynamiques (`import()`), 337 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,13 +12,13 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>1 modules · 79 lignes"]
-  apps["apps<br/>97 modules · 25586 lignes"]
+  apps["apps<br/>97 modules · 25590 lignes"]
   audio["audio<br/>2 modules · 202 lignes"]
-  content["content<br/>133 modules · 21156 lignes"]
+  content["content<br/>134 modules · 21210 lignes"]
   core["core<br/>9 modules · 772 lignes"]
   loading["loading<br/>11 modules · 650 lignes"]
-  rendering["rendering<br/>84 modules · 23919 lignes"]
-  runtime["runtime<br/>44 modules · 9746 lignes"]
+  rendering["rendering<br/>85 modules · 23971 lignes"]
+  runtime["runtime<br/>44 modules · 9921 lignes"]
   racine -.->|6 dyn.| apps
   racine -->|2| loading
   apps -->|2| audio
@@ -26,7 +26,7 @@ flowchart LR
   apps -->|9 · 1 types| core
   apps -->|9 · 27 dyn. · 2 types| loading
   apps -->|17 · 24 dyn. · 20 types| rendering
-  apps -->|33 · 1 dyn. · 21 types| runtime
+  apps -->|34 · 1 dyn. · 21 types| runtime
   audio -.-|1 types| content
   audio -->|1| runtime
   content -.-|1 types| core
@@ -50,7 +50,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | apps | core | 9 | 0 | 1 |
 | apps | loading | 9 | 27 | 2 |
 | apps | rendering | 17 | 24 | 20 |
-| apps | runtime | 33 | 1 | 21 |
+| apps | runtime | 34 | 1 | 21 |
 | audio | content | 0 | 0 | 1 |
 | audio | runtime | 1 | 0 | 0 |
 | content | core | 0 | 0 | 1 |
@@ -66,11 +66,11 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| player | `apps/play.ts` | 183 | 44007 | oui |
-| lab | `apps/lab.ts` | 189 | 43583 | oui |
-| studio2d | `apps/studio.ts` | 88 | 26308 | oui |
-| benchmark | `apps/benchmark.ts` | 174 | 42361 | oui |
-| session | `apps/session.ts` | 169 | 41636 | oui |
+| player | `apps/play.ts` | 184 | 44249 | oui |
+| lab | `apps/lab.ts` | 190 | 43827 | oui |
+| studio2d | `apps/studio.ts` | 88 | 26325 | oui |
+| benchmark | `apps/benchmark.ts` | 175 | 42605 | oui |
+| session | `apps/session.ts` | 170 | 41878 | oui |
 | boot | `main.ts` | 4 | 371 | non |
 
 ## Modules les plus gros
@@ -78,14 +78,14 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | Fichier | Lignes | Imports sortants | Importé par |
 |---|---|---|---|
 | `rendering/kit/assets.ts` | 2694 | 29 | 1 |
-| `runtime/world.ts` | 2239 | 43 | 6 |
-| `rendering/view.ts` | 1653 | 44 | 1 |
-| `content/room.ts` | 1548 | 15 | 84 |
+| `runtime/world.ts` | 2304 | 43 | 6 |
+| `rendering/view.ts` | 1666 | 45 | 1 |
+| `content/room.ts` | 1563 | 15 | 85 |
 | `apps/automation-editor/reactions-panel.ts` | 1510 | 17 | 1 |
 | `apps/sandbox-editor.ts` | 1440 | 25 | 1 |
 | `apps/animation-editor/index.ts` | 1416 | 23 | 1 |
 | `apps/session.ts` | 1319 | 39 | 6 |
-| `apps/object-panel.ts` | 1187 | 20 | 1 |
+| `apps/object-panel.ts` | 1191 | 21 | 1 |
 | `apps/automation-editor/index.ts` | 1174 | 20 | 1 |
 | `content/floor-plan.ts` | 975 | 4 | 12 |
 | `runtime/animation/engine.ts` | 957 | 3 | 2 |
@@ -107,8 +107,8 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Fichier | Importé par |
 |---|---|
-| `content/room.ts` | 84 |
-| `content/room-builder.ts` | 34 |
+| `content/room.ts` | 85 |
+| `content/room-builder.ts` | 35 |
 | `rendering/kit/mesher.ts` | 29 |
 | `rendering/kit/parts.ts` | 27 |
 | `content/asset-kit.ts` | 23 |
@@ -131,7 +131,7 @@ Aucun.
 
 Aucune.
 
-## Imports dynamiques (160)
+## Imports dynamiques (161)
 
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
@@ -249,6 +249,7 @@ Aucune.
 - `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
 - `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
 - `content/lab-catalog.ts ⇢ content/presentation-maps.ts`
+- `content/lab-catalog.ts ⇢ content/push-lab.ts`
 - `content/lab-catalog.ts ⇢ content/reactions-lab.ts`
 - `content/lab-catalog.ts ⇢ content/robot-arm-lab.ts`
 - `content/lab-catalog.ts ⇢ content/sandbox-objectives.ts`

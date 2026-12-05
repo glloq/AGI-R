@@ -1,10 +1,23 @@
 # État du prototype AGI-R
 
-## HUD des capacités du robot et états dynamiques des capacités (ADR 0086) (2026-12-05)
+## Fusion du HUD des capacités dans `main` (2026-12-05)
+
+Branche `claude/wizardly-fermi-s8krn5` (`675d478`, base `0814265`) fusionnée avec `main` (`02c41ec` : poussée au contact).
+
+- **Numéros pris deux fois.** `main` a donné l'**ADR 0086** et le **schéma v39** à la poussée au contact (`step` d'un bloc poussé). Les numéros de `main` restent. Le HUD des capacités devient l'**ADR 0087** et le **schéma v40** (étape v39 → v40, changement de version seulement). Les renvois ont été corrigés dans le code, les tests et la doc, sans toucher à ceux de la poussée.
+- **Conflits** : `src/content/room.ts` (version et étapes de migration, les deux gardées dans l'ordre) et ce fichier (entrées gardées).
+- **Vérifications sur l'arbre fusionné (commandes et résultats exacts)** :
+  - `npm ci`, `npm run typecheck`, `npm run lint` : sans erreur ;
+  - `npm run audit:imports` : 383 modules, 0 cycle, 0 frontière franchie ;
+  - `npm test` : **169 fichiers, 2 644 tests passés, 2 ignorés** ;
+  - `npm run build` : réussi (dans le serveur des tests navigateur) ;
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **205 passés** (12,4 min), sans échec.
+
+## HUD des capacités du robot et états dynamiques des capacités (ADR 0087) (2026-12-05)
 
 Base : commit `0814265`, branche `claude/wizardly-fermi-s8krn5`.
 
-**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v39 (additif, migration identité). Pas qualifié sur matériel. Pas de benchmark dédié : aucune boucle de rendu ne change. La barre s'écrit sur changement d'état, et un test navigateur observe 0 mutation DOM au repos.**
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v40 (additif, migration identité). Pas qualifié sur matériel. Pas de benchmark dédié : aucune boucle de rendu ne change. La barre s'écrit sur changement d'état, et un test navigateur observe 0 mutation DOM au repos.**
 
 - **Audit avant implémentation** : on réutilise les sources de capacités (start, disk, off ; docs/30 § 3 bis), les gardes `World.can`, les modules installés par disquette (visite), l'`EventBus` du cœur et les réactions (docs/45). Il n'existait ni HUD des capacités, ni état « en panne », « coupée » ou « inconnue ».
 - **Un seul propriétaire des états** : `runtime/capabilities.ts` (`world.capabilities`). `World.can` et `World.capability` lui délèguent : toutes les gardes existantes suivent.
@@ -21,7 +34,7 @@ Base : commit `0814265`, branche `claude/wizardly-fermi-s8krn5`.
 - **Ajouter une capacité** :
   1. un id dans `capabilityIds`, avec ses gardes moteur ;
   2. une entrée dans `content/capability-catalog.ts` (glyphe, touches, place), que le type rend obligatoire.
-- **Données (v39)** :
+- **Données (v40)** :
   - `settings.capabilityStates.<id> = { hidden?, faulty? }` ;
   - action de réaction `{ do: 'capability', capability, op }`, avec les opérations reveal, hide, fault, repair, disable, enable et grant ;
   - champ d'instantané facultatif `capabilityStates`.
@@ -36,7 +49,7 @@ Base : commit `0814265`, branche `claude/wizardly-fermi-s8krn5`.
 - **Tests (commandes et résultats exacts)** :
   - `npm run typecheck`, `npm run lint`, `npm run audit:imports` (0 cycle, 0 frontière franchie) : sans erreur ;
   - `npm test` : **166 fichiers, 2 628 tests passés, 2 ignorés**. Nouveau : `tests/capability-hud.test.ts` (19 tests) :
-    - schéma et migration v38 → v39 ;
+    - schéma et migration v39 → v40 ;
     - priorités ;
     - gestionnaire : événements seulement sur changement, instantané ;
     - monde : panne, révélation, coupure, `off` prioritaire, disquette du Hangar ;
@@ -59,6 +72,75 @@ Base : commit `0814265`, branche `claude/wizardly-fermi-s8krn5`.
   - éventuellement des conditions « capacité … est … » dans les réactions ;
   - partage de « connue » par la visite si une campagne le demande.
 
+## Fusion de `main` (plan d'étage) dans la branche de la poussée, puis dans `main` (2026-12-05)
+
+Base : branche `claude/friendly-thompson-bknlw0` (`b80bff9`) et `main` (`0814265` : plan d'étage, lots PL-2f à PL-2h).
+
+**État : fusionné et testé (unitaire, navigateur en rendu logiciel). Les mesures des deux côtés n'ont pas été refaites sur l'arbre fusionné.**
+
+- **Numéros pris deux fois.** `main` a donné l'**ADR 0083** et les **schémas v36 à v38** au plan d'étage. Les numéros de `main` restent :
+  - la poussée au contact devient l'**[ADR 0086](adr/0086-poussee-au-contact.md)** ;
+  - le champ `step` des blocs poussables devient le **schéma v39** (étape v38 → v39 sans effet) ;
+  - les références sont corrigées dans le code, les tests, docs/10, 17, 22 et l'entrée ci-dessous.
+- **Conflits** (`room.ts`, `object-panel.ts`, `lab-catalog.ts`, STATUS) : les deux côtés sont gardés.
+- **Défaut trouvé par la suite navigateur fusionnée, corrigé.** `sandbox.spec.ts:200`, réécrit dans cette branche pour pousser en roulant, tournait sur l'horloge réelle. Sous la charge de 3 navigateurs, W était relâché trop tard et la caisse dépassait la plaque. Il tourne maintenant sur horloge en pause et s'arrête au pas où la plaque s'active : **6 passés sur 6** avec 3 navigateurs (`--repeat-each 6`), puis `sandbox.spec.ts` entier **31 passés**.
+- **Tests (commandes et résultats exacts, sur l'arbre fusionné)** :
+  - `npm run typecheck`, `npm run lint` : sans erreur ;
+  - `npm test` : **168 fichiers, 2 625 tests passés, 2 ignorés** ;
+  - `npm run build` : réussi ;
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **202 passés, 1 échec (13,7 min)**, l'échec ci-dessus, corrigé et relancé seul. La suite complète n'a pas été relancée après cette correction.
+
+## Poussée au contact, pas de E de 2 à 10 cm, économies de la simulation (2026-12-05)
+
+Base : `39090a8`, branche `claude/friendly-thompson-bknlw0`. [ADR 0086](adr/0086-poussee-au-contact.md). Écrite sous les numéros ADR 0083 et v36 avant la fusion avec `main`, qui les avait donnés au plan d'étage (voir l'entrée de fusion ci-dessus).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v39 (additif, migration identité). Coûts mesurés sur cette machine (Node 22, Chromium SwiftShader : non qualifiant). Pas qualifié sur matériel.**
+
+- **Demande du concepteur.** Ajouter la poussée d'objets par le robot (plus tard, des interactions plus complexes), avec son impact sur les ressources et des astuces pour le réduire. Les 8 pistes proposées sont acceptées, avec une précision : **« déplacer plus finement est nécessaire (environ 2 à 5, voire 10 cm max) »**. La pince n'est pas concernée.
+- **Poussée au contact** (`World.pushAhead`) :
+  - quand le seul obstacle d'un déplacement refusé est un bloc poussable, il glisse devant R-01, qui est ralenti à 0,45 m/s (1,5 cm par pas) ;
+  - le bloc avance selon la normale de la face poussée, jusqu'au contact d'un obstacle, jamais au travers. Ce qui est posé dessus part avec lui ;
+  - pas de poussée en chaîne ; un bloc de moins de 7 cm se franchit.
+  - L'inspecteur (« Le robot le pousse en roulant contre lui ») et la démo « Réveil » (« ou foncez dedans ») le promettaient déjà ; c'est maintenant vrai.
+- **Pas de E** (v39, `mechanism.step`) : 5 cm par défaut, 2 à 10 cm au réglage « Pas de E » de l'inspecteur ; un pas entier ou rien. **Toutes les salles passent de 25 cm à 5 cm par appui.** Les guides qui comptaient les appuis (bloc et plaque, galerie des portes 2) sont réécrits.
+- **Économies** (points 2 à 6) :
+  - un déplacement refusé ne regarde d'abord que les blocs poussables ;
+  - la poussée ne copie ni ne filtre la liste des solides ;
+  - **un solide fixe est lu là où la salle le pose, sans copie** (`World.where`) pour les collisions, le terrain et les lignes de vue ;
+  - en jeu, un bloc poussé ne redessine les cartes d'ombre qu'au plus 5 fois par seconde, et exactement à l'arrêt (`PushedShadows`) ;
+  - pas de grille spatiale : 111 corps au plus dans le catalogue (`bureaux`), mesure ci-dessous ;
+  - le plafond de corps mobiles par profil existait déjà (`BODY_BUDGET`, avertissement du compilateur de niveau).
+- **Scène reproductible** : `?scene=poussee` (`src/content/push-lab.ts`).
+  - Grande plaque à atteindre en roulant ; plaque étroite (14 cm) pour la caisse au pas de 2 cm ; caisse qui emporte sa boîte jusqu'à une butée.
+  - Objectifs : `plaque`, `plaque-fine`.
+- **Tests (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : sans erreur ;
+  - `npm test` : **165 fichiers, 2 578 tests passés, 2 ignorés**. Nouveaux : `tests/contact-push.test.ts` (13), `tests/pushed-shadows.test.ts` (2), `tests/push-lab.test.ts` (1) ;
+  - réécrits pour le pas de 5 cm (appuis jusqu'au résultat au lieu d'un nombre d'appuis de 25 cm) : `push-blocks`, `weight`, `heights`, `levels-room`, `campaign`, `demos`, `door-gallery-2` ; dans le navigateur, `sandbox.spec.ts:200` et `player.spec.ts:32` (voir ci-dessous) ;
+  - `npm run build` : réussi ;
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **199 passés, 2 échecs (11,5 min)**. Les deux échecs venaient du pas de E passé à 5 cm :
+    - `sandbox.spec.ts:200` attendait qu'un appui sorte le bloc de portée ;
+    - `player.spec.ts:32` (campagne au clavier) poussait le lest et le bloc du cœur en deux appuis de 25 cm.
+
+    Réécrits avec le geste du joueur, rouler contre le bloc (helper `pushUntil`, horloge en pause). **Relancés avec `contact-push.spec.ts` : 3 passés sur 3.** La suite complète n'a pas été relancée après cette correction ;
+  - `tests/e2e/contact-push.spec.ts` : R-01 roule la caisse jusqu'à la plaque. **10 redessins d'ombre en 2 s de poussée ; 39 avec le lissage désactivé** (essai à la main : le test échoue alors).
+- **Mesures (cette machine, non qualifiant)** :
+  - **poussée** (`npm run bench:push` → `docs/engine/data/push-bench.json`, minimum de 7 passes, 4 séries) :
+    - salle de 120 obstacles : en roulant, 16 à 37 µs par pas ; en poussant, 72 à 110 µs. Le surcoût est de **52 à 72 µs, soit 0,16 à 0,22 % d'un pas de 33 ms** ;
+    - scène `optique` : surcoût de 36 à 42 µs, venu du recalcul des signaux et de la lumière quand un solide bouge ;
+    - déchets pendant une poussée : 103 ko par pas (salle chargée), 75 à 84 ko (`optique`) ;
+  - **simulation** (`npm run bench:sim`, 99 scènes × 4 modes, 3 passes, `39090a8` dans un arbre de travail à part ; une série) :
+    - au repos, **les 99 états finaux sont identiques** ;
+    - en conduite, 21 couples changent : les 7 scènes où le trajet du banc pousse un bloc (`objets`, `hauteurs`, `galerie-kit`, `galerie-portes-2`, `weight`, `kit`, `campagne-6-core`) ;
+    - totaux : repos **374,9 → 249,5 µs**, conduite **729,4 → 504,8 µs** ; déchets en conduite 951 → 848 ko par pas, toutes scènes cumulées ;
+    - la lecture directe des solides fixes, mesurée seule : **396 couples identiques** avant et après, conduite 707 → 497 µs ;
+  - **taille** : +6,5 ko au total (+2,6 ko gzip). `push-blocks` devient un module partagé de 6,4 ko et `session` perd 1,5 ko. Au départ : `lab-catalog` +0,6 ko, `sandbox-objectives` +0,4 ko.
+- **Limites** :
+  - pas de poussée en chaîne, pas de traction, pas de rotation sur un contact décentré ;
+  - `weight` ne ralentit pas la poussée ;
+  - le recalcul des signaux et de l'optique à chaque pas de poussée garde ses déchets (le même que pour une porte qui bouge) ;
+  - l'ombre portée d'un bloc qui glisse a jusqu'à 0,2 s de retard (exacte à l'arrêt).
+- **Prochaines tâches** : essai par le concepteur dans `?scene=poussee` (vitesse de poussée, pas par défaut) ; masse qui ralentit ; tirer ; puis la pince.
 ## Fusion du plan d'étage (lots PL-2f, PL-2g, PL-2h) dans `main` (2026-12-05)
 
 Branche `claude/adoring-thompson-6m6y87`, commit de fusion `ae74508` (avec `main` à `39090a8`, suite des mouvements). Seul conflit : ce fichier (les deux entrées gardées).

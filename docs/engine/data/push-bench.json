@@ -1,0 +1,46 @@
+{
+ "node": "v22.23.5",
+ "ticks": 150,
+ "tickSeconds": 0.03333333333333333,
+ "runs": 7,
+ "note": "Minimum de plusieurs passes ; machine de développement, non qualifiant (docs/03). « surcoût » : poussée moins conduite libre, même salle ; « part du pas » : surcoût / 33,3 ms.",
+ "chargee": {
+  "libre": {
+   "tickMicros": 19.57,
+   "bytesPerTick": 26754,
+   "travelled": 6.5
+  },
+  "contreMur": {
+   "tickMicros": 19.15,
+   "bytesPerTick": 26030,
+   "travelled": 0
+  },
+  "poussee": {
+   "tickMicros": 71.74,
+   "bytesPerTick": 103730,
+   "travelled": 2.25
+  },
+  "surcoutMicros": 52.17,
+  "partDuPas": 0.00157
+ },
+ "optique": {
+  "scene": "optique",
+  "segments": 6,
+  "libre": {
+   "tickMicros": 4.18,
+   "bytesPerTick": 12879,
+   "travelled": 4.42
+  },
+  "poussee": {
+   "tickMicros": 39.72,
+   "bytesPerTick": 74357,
+   "travelled": 2.25
+  },
+  "surcoutMicros": 35.54,
+  "partDuPas": 0.00107
+ },
+ "corpsDuRobot": {
+  "key": "bureaux",
+  "bodies": 111
+ }
+}

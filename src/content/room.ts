@@ -179,7 +179,11 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('plate') }),
   /** Invisible trigger volume (shown in the editor only): active while the robot is inside. */
   z.strictObject({ type: z.literal('zone') }),
-  z.strictObject({ type: z.literal('push-block'), weight: pos(100) }),
+  /**
+   * Block pushed by the robot: by driving into it (it slides ahead), or by one step per press of E
+   * (`step`, v39, ADR 0086: 2 to 10 cm; absent: 5 cm). `weight` is its logical mass on plates.
+   */
+  z.strictObject({ type: z.literal('push-block'), weight: pos(100), step: z.optional(num(0.02, 0.1)) }),
   z.strictObject({ type: z.literal('weight-plate'), threshold: pos(1000) }),
   z.strictObject({
     type: z.literal('facing-sensor'), range: pos(20),
@@ -557,7 +561,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 39;
+export const ROOM_SCHEMA_VERSION = 40;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -835,16 +839,26 @@ function toV38(document: Record<string, unknown>) {
 }
 
 /**
- * v38 → v39 (ADR 0086): capabilities may start unknown or faulty (`settings.capabilityStates`)
- * and reactions may change them (`do: 'capability'`). Only optional fields: an older room is
- * unchanged but for its version, every capability known and working.
+ * v38 → v39 (ADR 0086): a pushed block may say how far one press of E moves it (`step`, 2 to
+ * 10 cm). The field is optional: an older room is unchanged but for its version. Its blocks move
+ * 5 cm per press instead of 25 cm, and the robot now also pushes them by driving into them: a
+ * decision of the designer (finer placement), not a change of the data.
  */
 function toV39(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 39 };
 }
 
+/**
+ * v39 → v40 (ADR 0087): capabilities may start unknown or faulty (`settings.capabilityStates`)
+ * and reactions may change them (`do: 'capability'`). Only optional fields: an older room is
+ * unchanged but for its version, every capability known and working.
+ */
+function toV40(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 40 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -895,7 +909,8 @@ function upgrade(document: Record<string, unknown>) {
  * v35 → v36 adds interior walls and pillar shapes to floor plans (ADR 0083).
  * v36 → v37 adds the look of the doors of floor plans (ADR 0084).
  * v37 → v38 adds ceiling lamps placed one by one to floor plans (ADR 0085).
- * v38 → v39 adds the start states of capabilities and the reaction action on them (ADR 0086).
+ * v38 → v39 adds the step of a pushed block for one press of E (ADR 0086).
+ * v39 → v40 adds the start states of capabilities and the reaction action on them (ADR 0087).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
@@ -1063,8 +1078,8 @@ export const roomDocumentSchema = z.strictObject({
   settings: z.optional(z.strictObject({
     capabilities: z.optional(capabilitySourcesSchema),
     /**
-     * How capabilities start besides their source (v39, ADR 0086): unknown to the player (hidden
-     * from the capability HUD) or faulty. Absent: known and working, as before v39.
+     * How capabilities start besides their source (v40, ADR 0087): unknown to the player (hidden
+     * from the capability HUD) or faulty. Absent: known and working, as before v40.
      */
     capabilityStates: z.optional(capabilityStartSchema),
     /**

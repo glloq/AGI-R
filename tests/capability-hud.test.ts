@@ -1,4 +1,4 @@
-// États des capacités du robot et leur barre (ADR 0086) : contrat, gestionnaire, monde, rejeu.
+// États des capacités du robot et leur barre (ADR 0087) : contrat, gestionnaire, monde, rejeu.
 import { describe, expect, it } from 'vitest';
 import { hangarRoom, MEZZANINE } from '../src/content/demos/hangar';
 import { capabilitiesLabRoom } from '../src/content/capabilities-lab';
@@ -35,11 +35,11 @@ const listen = (world: World) => {
 };
 const states = (world: World) => Object.fromEntries(world.capabilities.views().map(view => [view.id, view.state]));
 
-describe('contrat de données (schéma v39)', () => {
-  it('une salle v38 migre sans rien changer d’autre que la version ; même empreinte', () => {
-    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(39);
+describe('contrat de données (schéma v40)', () => {
+  it('une salle v39 migre sans rien changer d’autre que la version ; même empreinte', () => {
+    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(40);
     const current = room(undefined);
-    const old = { ...current, schemaVersion: 38 };
+    const old = { ...current, schemaVersion: 39 };
     expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: ROOM_SCHEMA_VERSION });
     expect(roomFingerprint(roomSchema.parse(migrateRoom(old)))).toBe(roomFingerprint(current));
   });
@@ -153,7 +153,7 @@ describe('gestionnaire RobotCapabilities', () => {
 });
 
 describe('dans le monde', () => {
-  it('une salle sans réglage : tout est connu et disponible, comme avant v39', () => {
+  it('une salle sans réglage : tout est connu et disponible, comme avant v40', () => {
     const world = new World(room(undefined));
     expect(Object.values(states(world)).every(state => state === 'available')).toBe(true);
   });

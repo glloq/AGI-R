@@ -197,7 +197,7 @@ const simpleSteps = [
   /** One action of R-01, through its real capabilities. */
   step({ do: z.literal('robot'), action: robotCommandSchema }),
   /**
-   * A capability of R-01 changes (v39, ADR 0086): made known or hidden in the HUD, broken or
+   * A capability of R-01 changes (v40, ADR 0087): made known or hidden in the HUD, broken or
    * repaired, switched off or back on, installed as its floppy would. Never past the level's `off`.
    */
   step({ do: z.literal('capability'), capability: z.enum(capabilityIds), op: z.enum(capabilityOps) }),

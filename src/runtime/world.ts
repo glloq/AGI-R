@@ -4,7 +4,7 @@ import { collisionBodies } from '../content/collision-bodies';
 import { Consoles } from './consoles';
 import { fixedProjectorFrame, PhotoProjectors, shareProjections } from './photo-projectors';
 import { TrackedDrive } from './tracked-drive';
-import { PushBlocks } from './push-blocks';
+import { PUSH_SPEED, PushBlocks } from './push-blocks';
 import { robotDimensions } from './robot';
 import { TICK_SECONDS } from '../core/clock';
 import { AnimationEngine, type AnimationHost } from './animation/engine';
@@ -57,6 +57,8 @@ import { PROJECTOR_THROW, robotSight } from './photo-sight';
 type Position = [number, number, number];
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
 const INVENTORY_CAPACITY = 4;
+/** Gap left between R-01 and the block it pushes by contact, so that the next tick starts free (m). */
+const CONTACT_GAP = 1e-6;
 
 /**
  * A source of photo projections: the robot projector (no `entity`) or a fixed projector with the
@@ -158,6 +160,12 @@ export class World {
   readonly bodies: Entity[];
   /** The bodies by subsystem (robot, camera, light), built once per room (ADR 0079). */
   readonly layers: MeshRegistry;
+  /** Pushable blocks the robot runs into (ADR 0086): the only bodies a refused move looks at first. */
+  private readonly pushables: readonly Entity[];
+  /** Solid bodies that never move (no mechanism, not carried, mounted nor animated). */
+  private readonly still: ReadonlySet<Entity>;
+  /** `where`, bound once: handed to the blocks at each tick of a push. */
+  private readonly locate = (entity: Entity) => this.where(entity);
   private readonly leverSteps = new Map<string, number>();
   private readonly counts = new Map<string, number>();
   private readonly sequences: {
@@ -204,7 +212,7 @@ export class World {
   /** Capabilities installed by floppy (shared by the rooms of one visit). */
   private readonly acquired: Set<CapabilityId>;
   /**
-   * The robot's capability states (ADR 0086): sources, start states, installs, faults and what is
+   * The robot's capability states (ADR 0087): sources, start states, installs, faults and what is
    * in use. The HUD subscribes to its events; the guards below ask it.
    */
   readonly capabilities: RobotCapabilities;
@@ -250,6 +258,7 @@ export class World {
     // A hinged door collides in two states, closed and open (content/door-swing.ts).
     this.bodies = collisionBodies(this.room.entities).flatMap(swingBodies);
     this.layers = meshRegistry(this.bodies);
+    this.pushables = this.layers.robot.filter(body => body.mechanism?.type === 'push-block');
     this.consoles = new Consoles(this.room.entities);
     this.slides = new PhotoProjectors(this.room.entities);
     for (const { id } of this.slides.entities) {
@@ -280,6 +289,8 @@ export class World {
     this.lightSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'light-sensor');
     this.matrices = this.room.entities.filter(entity => entity.mechanism?.type === 'photo-matrix');
     this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined || this.animatedBodies.has(entity.id)));
+    const moving = new Set(this.movingBodies);
+    this.still = new Set(this.bodies.filter(entity => entity.solid && !moving.has(entity)));
     this.decals = this.room.entities.filter(entity => entity.mechanism?.type === 'decal');
     for (const decal of this.decals) {
       if (decal.mechanism?.type === 'decal') this.outputs.set(decal.id, decal.mechanism.reveal === 'always');
@@ -719,7 +730,7 @@ export class World {
     this.capabilities.setActive('gripper', this.gripper.held !== undefined);
   }
 
-  /** A capability changed by a reaction (ADR 0086); its consequences follow at once. */
+  /** A capability changed by a reaction (ADR 0087); its consequences follow at once. */
   private changeCapability(op: CapabilityOp, id: CapabilityId) {
     if (!this.capabilities.apply(op, id)) return;
     this.changes++;
@@ -1151,7 +1162,7 @@ export class World {
 
   /**
    * `ready`, `locked` (its floppy is not installed yet), `off` (forbidden in this room),
-   * `suspended` (switched off by a reaction) or `faulty` (ADR 0086).
+   * `suspended` (switched off by a reaction) or `faulty` (ADR 0087).
    */
   capability(id: CapabilityId): CapabilityStatus {
     return this.capabilities.status(id);
@@ -1278,7 +1289,7 @@ export class World {
   /** Whether the robot standing at (`x`, `z`) with its feet at `floor` would be inside this body. */
   private hits(entity: Entity, x: number, z: number, floor: number) {
     if (!entity.solid) return false;
-    const [cx, cy, cz] = this.position(entity);
+    const [cx, cy, cz] = this.where(entity);
     // Ledges up to a step are climbed (terrain), not walls.
     return cy - entity.size[1] / 2 < floor + this.body.height &&
       cy + entity.size[1] / 2 > floor + STEP_HEIGHT + 1e-9 &&
@@ -1544,10 +1555,61 @@ export class World {
     return this.conveyors.travel(id);
   }
 
+  /**
+   * The robot drives into a pushable block along one axis (0: x, 2: z) and could not go to `next`:
+   * when that block alone is in the way, it slides ahead so that the robot, slowed to PUSH_SPEED,
+   * stays against it (ADR 0086). Returns where the robot goes, or undefined (it stays). Nothing
+   * runs while the robot drives freely: only a refused move looks for a block (« sommeil »).
+   */
+  private pushAhead(axis: 0 | 2, next: number, seconds: number): number | undefined {
+    const from = this.player[axis];
+    const sign = Math.sign(next - from);
+    if (sign === 0) return undefined;
+    const x = axis === 0 ? next : this.player[0];
+    const z = axis === 2 ? next : this.player[2];
+    const floor = this.player[1];
+    // The few pushable blocks first: against a wall, nothing else is looked at.
+    let block: Entity | undefined;
+    for (const entity of this.pushables) {
+      if (!this.hits(entity, x, z, floor)) continue;
+      // Two blocks side by side: nothing moves (no push in a chain).
+      if (block) return undefined;
+      block = entity;
+    }
+    if (!block) return undefined;
+    // A wall in the way as well: nothing moves.
+    for (const entity of this.layers.robot) if (entity !== block && this.hits(entity, x, z, floor)) return undefined;
+    this.traction.limit(PUSH_SPEED);
+    const target = from + sign * Math.min(Math.abs(next - from), PUSH_SPEED * seconds);
+    // The block's near face goes just past the robot's front at `target` (hits() is strict).
+    const at = this.position(block)[axis];
+    const delta = target + sign * (robotDimensions.radius + block.size[axis] / 2 + CONTACT_GAP) - at;
+    const free = (value: number) => axis === 0 ? this.canStand(value, this.player[2]) : this.canStand(this.player[0], value);
+    if (delta * sign <= 0) return free(target) ? target : undefined;
+    // Up to contact: against a wall, the block goes as far as it, and the robot up to the block.
+    const moved = this.blocks.slide(block, axis, delta, this.locate, true);
+    if (moved === 0) return undefined;
+    const reached = moved === delta ? target : target - (delta - moved);
+    if (!free(reached) || !this.commitOutputs(this.blocks.signals(), true)) {
+      this.blocks.revert();
+      return undefined;
+    }
+    this.changes++;
+    return reached;
+  }
+
+  /**
+   * Where a body is now, for the collision tests that run at every tick: a solid that never moves
+   * is read where the room puts it, without the copy `position` makes (ADR 0086, « astuce 3 »).
+   */
+  private where(entity: Entity): Position {
+    return this.still.has(entity) ? entity.position : this.position(entity);
+  }
+
   /** Free of walls and not against the high side of a ramp. */
   private canStand(x: number, z: number) {
     return !this.collides(x, z) &&
-      rampTop(this.layers.slopes, entity => this.position(entity), x, z, robotDimensions.radius) <= this.player[1] + STEP_HEIGHT + 1e-9;
+      rampTop(this.layers.slopes, this.locate, x, z, robotDimensions.radius) <= this.player[1] + STEP_HEIGHT + 1e-9;
   }
 
   /**
@@ -1558,7 +1620,7 @@ export class World {
   private jump(power = 0) {
     if (!this.can('jump') || this.fall !== 0 || !Number.isFinite(power) || power < 0 || power > 1) return false;
     const [x, floor, z] = this.player;
-    const ground = groundAt(this.layers.ground, entity => this.position(entity), x, z, robotDimensions.radius, floor);
+    const ground = groundAt(this.layers.ground, this.locate, x, z, robotDimensions.radius, floor);
     if (Math.abs(ground - floor) > 1e-6 || this.collides(x, z, floor + JUMP_HEIGHT)) return false;
     // The highest clear rise, tested every few centimetres from the floor (a beam stops it).
     let height = JUMP_HEIGHT;
@@ -1576,7 +1638,7 @@ export class World {
   /** Vertical motion after a horizontal move: climb a step or slope, stick to it, or fall. */
   private settle(seconds: number) {
     const floor = this.player[1];
-    const ground = groundAt(this.layers.ground, entity => this.position(entity), this.player[0], this.player[2], robotDimensions.radius, floor);
+    const ground = groundAt(this.layers.ground, this.locate, this.player[0], this.player[2], robotDimensions.radius, floor);
     let next: number;
     // Rising (a hop) never lands: the climb is over when gravity has turned the speed down.
     if (this.fall <= 0 && (ground >= floor - 1e-9 || (this.fall === 0 && floor - ground <= STEP_HEIGHT))) {
@@ -1649,7 +1711,7 @@ export class World {
 
   /** Ground under the front and rear of each track (the visual suspension follows it). */
   trackSamples() {
-    return sampleTracks(this.layers.ground, entity => this.position(entity), this.player as [number, number, number], this.heading);
+    return sampleTracks(this.layers.ground, this.locate, this.player as [number, number, number], this.heading);
   }
 
   /**
@@ -1661,7 +1723,7 @@ export class World {
     const [x, y, z] = this.player;
     let drop = 0;
     for (const distance of distances) {
-      const ground = groundAt(this.layers.ground, entity => this.position(entity), x - Math.sin(this.heading) * distance, z - Math.cos(this.heading) * distance, 0.03, y);
+      const ground = groundAt(this.layers.ground, this.locate, x - Math.sin(this.heading) * distance, z - Math.cos(this.heading) * distance, 0.03, y);
       drop = Math.max(drop, y - ground);
     }
     return drop;
@@ -1669,7 +1731,7 @@ export class World {
 
   /** Ground normal under the robot (tilts the visual on ramps). */
   get groundNormal() {
-    return groundNormal(this.layers.slopes, entity => this.position(entity), this.player[0], this.player[2], this.player[1]);
+    return groundNormal(this.layers.slopes, this.locate, this.player[0], this.player[2], this.player[1]);
   }
 
   /** The robot's centre (feet height) inside a trigger volume. */
@@ -1764,13 +1826,16 @@ export class World {
       const nextX = this.player[0] + x / length * speed * seconds;
       const nextZ = this.player[2] + z / length * speed * seconds;
       if (turn) this.heading = Math.atan2(-x, -z);
-      if (this.canStand(nextX, this.player[2])) {
-        this.moving ||= this.player[0] !== nextX;
-        this.player[0] = nextX;
+      // Against a pushable block, the robot pushes it ahead (slower), axis by axis (ADR 0086).
+      const reachedX = this.canStand(nextX, this.player[2]) ? nextX : this.pushAhead(0, nextX, seconds);
+      if (reachedX !== undefined) {
+        this.moving ||= this.player[0] !== reachedX;
+        this.player[0] = reachedX;
       }
-      if (this.canStand(this.player[0], nextZ)) {
-        this.moving ||= this.player[2] !== nextZ;
-        this.player[2] = nextZ;
+      const reachedZ = this.canStand(this.player[0], nextZ) ? nextZ : this.pushAhead(2, nextZ, seconds);
+      if (reachedZ !== undefined) {
+        this.moving ||= this.player[2] !== reachedZ;
+        this.player[2] = reachedZ;
       }
     }
     this.settle(seconds);
@@ -1835,7 +1900,7 @@ export class World {
     let fraction = 1;
     for (const entity of this.layers[layer]) {
       if (entity.id === ignored || (Array.isArray(ignored) && ignored.includes(entity.id))) continue;
-      const contact = intersectBox(start, end, this.position(entity), entity.size, margin);
+      const contact = intersectBox(start, end, this.where(entity), entity.size, margin);
       if (contact !== null) fraction = Math.min(fraction, contact);
     }
     return fraction;
@@ -2194,7 +2259,7 @@ export class World {
     if (!disk || !this.consoles.output(consoleId)) return;
     const mechanism = this.entities.get(disk)?.mechanism;
     const grants = mechanism?.type === 'item' && mechanism.disk?.kind === 'capability' ? mechanism.disk.grants : undefined;
-    // Installing again repairs a faulty module (ADR 0086).
+    // Installing again repairs a faulty module (ADR 0087).
     if (grants && this.capabilities.apply('grant', grants)) this.changes++;
   }
 

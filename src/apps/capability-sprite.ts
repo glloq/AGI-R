@@ -2,7 +2,7 @@ import type { CapabilityGlyph } from '../content/capability-catalog';
 import { iconPaths } from './icons';
 
 /**
- * One SVG sprite for every capability glyph (ADR 0086): written once into the page, each icon of
+ * One SVG sprite for every capability glyph (ADR 0087): written once into the page, each icon of
  * the HUD or of the level settings is a `<use>` of it. Strokes follow `currentColor`, so the
  * state colour (and the phosphor glow) comes from CSS alone.
  */

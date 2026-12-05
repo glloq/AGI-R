@@ -24,7 +24,7 @@ export const capabilitySourcesSchema = perCapability(z.enum(capabilitySources));
 export type CapabilitySources = z.infer<typeof capabilitySourcesSchema>;
 
 /**
- * How a capability starts in a level besides its source (v39, ADR 0086): `hidden`, unknown to the
+ * How a capability starts in a level besides its source (v40, ADR 0087): `hidden`, unknown to the
  * player (absent from the HUD until revealed, installed or used by a reaction); `faulty`, out of
  * order until a reaction or the floppy that grants it repairs it. Absent: known and working.
  */
@@ -35,7 +35,7 @@ export const capabilityStartSchema = perCapability(z.strictObject({
 export type CapabilityStart = z.infer<typeof capabilityStartSchema>;
 
 /**
- * What a reaction may do to a capability while playing (v39, ADR 0086): show it in the HUD or hide
+ * What a reaction may do to a capability while playing (v40, ADR 0087): show it in the HUD or hide
  * it, break or repair it, switch it off or back on, or install it as its floppy would. None of them
  * goes past the level: a capability `off` here stays off.
  */
@@ -87,9 +87,9 @@ export type CapabilityContext = {
   readonly campaign?: CapabilitySources;
   /** Capabilities installed by floppy during this game. */
   readonly acquired?: ReadonlySet<CapabilityId>;
-  /** Out of order now (level start or a reaction, ADR 0086): refused until repaired. */
+  /** Out of order now (level start or a reaction, ADR 0087): refused until repaired. */
   readonly faulty?: ReadonlySet<CapabilityId>;
-  /** Switched off by a reaction (ADR 0086): refused until a reaction switches it back on. */
+  /** Switched off by a reaction (ADR 0087): refused until a reaction switches it back on. */
   readonly suspended?: ReadonlySet<CapabilityId>;
 };
 
@@ -100,7 +100,7 @@ export function capabilityAvailable(id: CapabilityId, context: CapabilityContext
 
 /**
  * `ready`: usable now; `locked`: waits for its floppy; `off`: forbidden in this level;
- * `suspended`: switched off by a reaction; `faulty`: out of order until repaired (ADR 0086).
+ * `suspended`: switched off by a reaction; `faulty`: out of order until repaired (ADR 0087).
  * A forbidden capability stays forbidden whatever happens; a module not installed shows its
  * padlock before any fault.
  */

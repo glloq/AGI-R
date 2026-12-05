@@ -876,7 +876,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .mesh-debug[aria-pressed="true"] { outline: 1px solid #59db73; }
 
 /*
- * Capability HUD (ADR 0086): a discreet phosphor bar at the lower left, one 30 px glyph per known
+ * Capability HUD (ADR 0087): a discreet phosphor bar at the lower left, one 30 px glyph per known
  * capability. Colour = state; a padlock over a module not installed. Static (no animation): it is
  * written on state changes only, and costs nothing between them.
  */

@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 381,
- "lines": 82110,
+ "modules": 383,
+ "lines": 82395,
  "edges": {
-  "static": 1083,
+  "static": 1087,
   "type": 337,
-  "dynamic": 160
+  "dynamic": 161
  },
  "folders": [
   {
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 97,
-   "lines": 25586
+   "lines": 25590
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 133,
-   "lines": 21156
+   "modules": 134,
+   "lines": 21210
   },
   {
    "folder": "core",
@@ -40,13 +40,13 @@
   },
   {
    "folder": "rendering",
-   "modules": 84,
-   "lines": 23919
+   "modules": 85,
+   "lines": 23971
   },
   {
    "folder": "runtime",
    "modules": 44,
-   "lines": 9746
+   "lines": 9921
   }
  ],
  "folderEdges": [
@@ -102,7 +102,7 @@
   {
    "from": "apps",
    "to": "runtime",
-   "static": 33,
+   "static": 34,
    "type": 21,
    "dynamic": 1
   },
@@ -188,21 +188,21 @@
   },
   {
    "file": "runtime/world.ts",
-   "lines": 2239,
+   "lines": 2304,
    "fanOut": 43,
    "fanIn": 6
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1653,
-   "fanOut": 44,
+   "lines": 1666,
+   "fanOut": 45,
    "fanIn": 1
   },
   {
    "file": "content/room.ts",
-   "lines": 1548,
+   "lines": 1563,
    "fanOut": 15,
-   "fanIn": 84
+   "fanIn": 85
   },
   {
    "file": "apps/automation-editor/reactions-panel.ts",
@@ -230,8 +230,8 @@
   },
   {
    "file": "apps/object-panel.ts",
-   "lines": 1187,
-   "fanOut": 20,
+   "lines": 1191,
+   "fanOut": 21,
    "fanIn": 1
   },
   {
@@ -334,11 +334,11 @@
  "mostImported": [
   {
    "file": "content/room.ts",
-   "fanIn": 84
+   "fanIn": 85
   },
   {
    "file": "content/room-builder.ts",
-   "fanIn": 34
+   "fanIn": 35
   },
   {
    "file": "rendering/kit/mesher.ts",
@@ -510,6 +510,7 @@
   "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
   "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
   "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
+  "content/lab-catalog.ts ⇢ content/push-lab.ts",
   "content/lab-catalog.ts ⇢ content/reactions-lab.ts",
   "content/lab-catalog.ts ⇢ content/robot-arm-lab.ts",
   "content/lab-catalog.ts ⇢ content/sandbox-objectives.ts",
@@ -557,8 +558,8 @@
  ],
  "reach": {
   "player": {
-   "modules": 183,
-   "lines": 44007,
+   "modules": 184,
+   "lines": 44249,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -681,6 +682,7 @@
     "rendering/metrics.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
+    "rendering/pushed-shadows.ts",
     "rendering/reflection-environment.ts",
     "rendering/reflections.ts",
     "rendering/renderer-pool.ts",
@@ -747,8 +749,8 @@
    ]
   },
   "lab": {
-   "modules": 189,
-   "lines": 43583,
+   "modules": 190,
+   "lines": 43827,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -879,6 +881,7 @@
     "rendering/metrics.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
+    "rendering/pushed-shadows.ts",
     "rendering/reflection-environment.ts",
     "rendering/reflections.ts",
     "rendering/renderer-pool.ts",
@@ -944,7 +947,7 @@
   },
   "studio2d": {
    "modules": 88,
-   "lines": 26308,
+   "lines": 26325,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1038,8 +1041,8 @@
    ]
   },
   "benchmark": {
-   "modules": 174,
-   "lines": 42361,
+   "modules": 175,
+   "lines": 42605,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1155,6 +1158,7 @@
     "rendering/metrics.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
+    "rendering/pushed-shadows.ts",
     "rendering/reflection-environment.ts",
     "rendering/reflections.ts",
     "rendering/renderer-pool.ts",
@@ -1219,8 +1223,8 @@
    ]
   },
   "session": {
-   "modules": 169,
-   "lines": 41636,
+   "modules": 170,
+   "lines": 41878,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1331,6 +1335,7 @@
     "rendering/metrics.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
+    "rendering/pushed-shadows.ts",
     "rendering/reflection-environment.ts",
     "rendering/reflections.ts",
     "rendering/renderer-pool.ts",
@@ -3576,6 +3581,10 @@
      "kind": "static"
     },
     {
+     "to": "runtime/push-blocks.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/floor-plan.ts",
      "kind": "static"
     },
@@ -5585,6 +5594,10 @@
      "kind": "dynamic"
     },
     {
+     "to": "content/push-lab.ts",
+     "kind": "dynamic"
+    },
+    {
      "to": "content/interior-plan-lab.ts",
      "kind": "dynamic"
     },
@@ -6212,6 +6225,19 @@
     },
     {
      "to": "content/room-styles.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/push-lab.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
      "kind": "static"
     }
    ]
@@ -8245,6 +8271,10 @@
    "imports": []
   },
   {
+   "file": "rendering/pushed-shadows.ts",
+   "imports": []
+  },
+  {
    "file": "rendering/reflection-environment.ts",
    "imports": []
   },
@@ -8573,6 +8603,10 @@
     },
     {
      "to": "rendering/kit/scene.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/pushed-shadows.ts",
      "kind": "static"
     },
     {

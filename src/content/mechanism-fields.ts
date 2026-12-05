@@ -88,7 +88,7 @@ export const mechanismFields: MechanismFields = {
   compare: { mode: custom('Comparateur'), value: custom('Comparateur'), max: custom('Comparateur'), values: custom('Comparateur'), tolerance: custom('Comparateur') },
   plate: {},
   zone: {},
-  'push-block': { weight: custom('Bloc à pousser') },
+  'push-block': { weight: custom('Bloc à pousser'), step: custom('Bloc à pousser') },
   'weight-plate': { threshold: custom('Plaque de poids') },
   'facing-sensor': {
     range: metres('Portée', 0.05, 20),

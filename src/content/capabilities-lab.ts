@@ -2,7 +2,7 @@ import { createClosedRoom } from './room-builder';
 import { roomSchema, type Room } from './room';
 
 /**
- * Capability HUD (ADR 0086): every state of the bar at the lower left, and every way a level
+ * Capability HUD (ADR 0087): every state of the bar at the lower left, and every way a level
  * changes them while playing. At the start: the lamp is out of order (red), the jump forbidden
  * (grey), the camera waits for its module (padlock), the zoom unknown (absent). West, the red
  * switch repairs the lamp. Centre, the terminal (« zoom ») makes the zoom known and installs the

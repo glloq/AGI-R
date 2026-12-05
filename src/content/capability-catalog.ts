@@ -1,7 +1,7 @@
 import { capabilityIds, capabilityLabels, type CapabilityId } from './level-settings';
 
 /**
- * How the capability HUD presents each robot capability (ADR 0086): its glyph in the shared SVG
+ * How the capability HUD presents each robot capability (ADR 0087): its glyph in the shared SVG
  * sprite, its keyboard shortcut and its place in the bar. Pure data: no DOM, no rendering.
  *
  * Adding a capability: add its id to `capabilityIds` (content/level-settings.ts) with its engine

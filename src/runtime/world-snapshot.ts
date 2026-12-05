@@ -60,7 +60,7 @@ export const worldSnapshotSchema = z.strictObject({
   })), {}),
   /** Capabilities installed by floppy (shared by the visit); absent when none, or in older snapshots. */
   capabilities: z.optional(z.array(z.enum(capabilityIds)).check(z.maxLength(capabilityIds.length))),
-  /** Capabilities known, faulty or switched off by reactions (ADR 0086); absent: the level's start states. */
+  /** Capabilities known, faulty or switched off by reactions (ADR 0087); absent: the level's start states. */
   capabilityStates: z.optional(capabilityStatesSchema),
   /** Robot projector and its photo slots (logical contents); absent in older snapshots: off, empty. */
   projector: z.optional(projectorSchema),

@@ -33,7 +33,7 @@ export interface ReactionHost {
   command(updates: readonly (readonly [string, Signal])[]): boolean;
   sound(cue: Cue): void;
   say(text: string, seconds: number, style?: 'title' | 'note'): void;
-  /** Reveals, hides, breaks, repairs, switches off or on, or installs a robot capability (ADR 0086). */
+  /** Reveals, hides, breaks, repairs, switches off or on, or installs a robot capability (ADR 0087). */
   capability(op: CapabilityOp, id: CapabilityId): void;
 }
 
