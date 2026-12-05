@@ -1,0 +1,17 @@
+{
+ "node": "v22.23.5",
+ "ticks": 1800,
+ "tickSeconds": 0.03333333333333333,
+ "runs": 5,
+ "note": "Minimum de plusieurs passes ; machine de développement, non qualifiant (docs/03). 64 réactions, 32 mémoires, 16 boucles sans fin.",
+ "sans": {
+  "tickMicros": 6.84,
+  "running": 0
+ },
+ "avec": {
+  "tickMicros": 44.68,
+  "running": 16
+ },
+ "surcoutMicros": 37.84,
+ "partDuPas": 0.0011
+}

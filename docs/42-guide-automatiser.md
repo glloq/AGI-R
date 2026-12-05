@@ -1,8 +1,79 @@
-# 42. Guide de l'auteur : câbler une salle dans l'atelier « Automatiser »
+# 42. Guide de l'auteur : réactions et câblage dans l'atelier « Automatiser »
 
-Date : 2026-12-04. Pour qui : la personne qui construit une salle dans le Studio. Référence technique : [ADR 0071](adr/0071-atelier-automatiser.md), [ADR 0073](adr/0073-la-phrase-ecrit-des-blocs.md), [ADR 0074](adr/0074-portes-larges-et-comparaison-de-deux-nombres.md), [ADR 0077](adr/0077-une-suite-d-actions-est-une-sequence.md), [docs/41 § 5](41-etude-ateliers-du-studio.md), [docs/10 Mécanismes](10-mecanismes.md), [docs/35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md).
+Date : 2026-12-04. Pour qui : la personne qui construit une salle dans le Studio. Référence technique : [ADR 0078](adr/0078-les-reactions-sont-stockees-et-jouees.md) (réactions), [ADR 0071](adr/0071-atelier-automatiser.md), [ADR 0073](adr/0073-la-phrase-ecrit-des-blocs.md), [ADR 0074](adr/0074-portes-larges-et-comparaison-de-deux-nombres.md), [ADR 0077](adr/0077-une-suite-d-actions-est-une-sequence.md), [docs/41 § 5](41-etude-ateliers-du-studio.md), [docs/10 Mécanismes](10-mecanismes.md), [docs/35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md).
 
 L'atelier montre **ce qui déclenche quoi** dans la salle, en un seul dessin, et permet de le changer. Il n'ajoute rien à la salle que vous ne pouviez déjà écrire dans l'inspecteur : ce sont les mêmes liaisons, vues d'ensemble.
+
+## Réactions : « Quand… seulement si… faire… »
+
+L'atelier s'ouvre sur l'onglet **Réactions** ([docs/45](45-audit-et-refonte-automatiser.md), [ADR 0078](adr/0078-les-reactions-sont-stockees-et-jouees.md)). Une réaction dit **ce qui se passe** : *quand* quelque chose arrive, *seulement si* c'est le moment, *faire* une liste d'actions, dans l'ordre. Elle est enregistrée telle que vous l'écrivez : aucun bloc caché n'est posé dans la salle. Le graphe des fils reste dans l'onglet **Câblage avancé** (la suite de ce guide). Une salle qui n'a encore que des fils s'ouvre sur lui, tant que vous n'avez pas choisi un onglet ; l'atelier retient ensuite votre choix.
+
+**À gauche, ce qui est écrit.** Les réactions, rangées par **énigme** (un nom que vous donnez dans la fiche), avec une ligne qui les résume (« Quand on actionne « Bouton » → 3 actions »). Dessous, les **mémoires** de la salle, puis **À vérifier** : une boucle sans attente, un message que personne n'attend, une mémoire que rien ne lit, une réaction désactivée. Un objet sélectionné dans la vue marque d'un trait ambre les réactions qui le nomment.
+
+**À droite, la fiche** de la réaction choisie. En tête, la **phrase** qui redit exactement ce qui est enregistré. Puis :
+
+- **Quand** : un instant, jamais un « tant que ». Choisissez d'abord la source, puis ce qui arrive :
+  - une commande du joueur **est actionnée** (E, un cran choisi, un code tapé, une bonne réponse), **passe à oui** ou **à non** ;
+  - un capteur **détecte**, **ne détecte plus**, **détecte depuis…** N s ;
+  - un nombre **change** ou **atteint…** une valeur ;
+  - une animation **commence** ou **se termine** ;
+  - le niveau **commence**, ou il **est résolu** (tous les objectifs) ;
+  - une mémoire **change**, **atteint…** une valeur ou **passe à l'étape…** ;
+  - un **message** est envoyé ;
+  - **toutes les…** N s.
+
+  « + ou quand… » ajoute un déclencheur (jusqu'à quatre) : l'un ou l'autre lance la réaction.
+- **Seulement si** (facultatif) : des états lus au moment du déclenchement. Ce sont un objet (« détecte », « est à oui », « vaut au moins 3 »), une mémoire ou une animation (« est en cours »). Avec plusieurs conditions, il faut **toutes**, **au moins une** ou **au moins N** d'entre elles.
+- **Faire** : la liste des actions, numérotée. Chaque ligne commence par son sujet, puis son verbe :
+  - un **objet** : Ouvrir, Fermer, Allumer, Éteindre, Basculer, Donner une impulsion ; pour un nombre, Régler à… ;
+  - le **temps** : Attendre N s, Attendre que… (une condition) ;
+  - une **mémoire** : Mettre à oui ou à non, Basculer, Ajouter, Retirer, Mettre à…, Passer à l'étape… ;
+  - une **animation** : Jouer, Attendre la fin de, Arrêter, Mettre en pause, Reprendre, Remettre au début ;
+  - **Sons et textes** : Jouer un son, Afficher un message au joueur (un sous-titre de N s) ;
+  - **Messages** : Envoyer un message ;
+  - **Contrôle** : Répéter N fois (ou sans fin), Si… sinon…, Arrêter une réaction.
+
+  « Répéter » et « Si » ont leur propre liste, en retrait, trois niveaux au plus. ↑ ↓ (ou Alt+↑ / Alt+↓) déplacent une action, × la retire. « + action » part de l'objet sélectionné dans la vue s'il se commande, sinon d'« Attendre 1 s ».
+- **Options** : relancée pendant qu'elle se déroule, la réaction est **ignorée**, **recommencée** depuis sa première action, ou **rejouée ensuite** ; **une seule fois par partie** ; **désactivée**.
+
+**Désigner un objet.** Le bouton à flèche à côté d'un objet, puis un clic sur l'objet dans la vue 3D ou dans l'arborescence : le champ le prend s'il convient (sinon l'atelier dit pourquoi). Échap annule.
+
+**Chaque changement est enregistré aussitôt**, en une étape d'annulation (Ctrl+Z). Une fiche incomplète le dit en rouge (« À compléter — … ») et attend que vous la complétiez ; rien n'est enregistré entre-temps.
+
+**Une entrée, un seul maître.** Une entrée déjà reliée par un fil (dans le câblage avancé) n'est pas proposée aux réactions : soit elle suit un état par son fil, soit elle obéit aux réactions. Pour mêler les deux, passez par une mémoire. Une action commande, elle ne dure pas : une porte ouverte le reste jusqu'à une action qui la ferme.
+
+**Mémoires.** « + » à côté de « Mémoires » en crée une :
+- un **drapeau** oui/non ;
+- un **compteur**, entre deux bornes, avec une valeur de départ ;
+- des **étapes nommées** (« fermé, armé, ouvert »).
+
+Une mémoire se lit dans les conditions et les déclencheurs, s'écrit par les actions, et un objectif du niveau peut l'observer (Réglages niveau, Objectifs). Sa fiche dit quelles réactions l'utilisent.
+
+**Modèles.** « Modèles… » écrit une énigme courante en vraies réactions, avec les objets de la salle qui conviennent : la sélection d'abord, puis le type demandé (une porte pour « Porte »), un objet que rien ne commande encore, le plus proche. Les modèles sont : un bouton ouvre une porte, un interrupteur va-et-vient, une porte ouverte 5 secondes, trois appuis ouvrent, deux plaques ensemble, une alarme qui clignote, un message au début du niveau, une fin quand tout est résolu. Changez ensuite les objets dans la fiche si ce ne sont pas les bons. Une salle sans réaction en propose trois, cliquables.
+
+**Pendant l'essai** (« Tester ») :
+- la fiche ne se modifie plus ;
+- la réaction en cours porte un point vert dans la liste, avec son action courante ;
+- dans la fiche, l'action en cours est surlignée, avec le temps d'attente restant ;
+- les mémoires montrent leur valeur ;
+- le **journal**, à droite, note chaque lancement, action, fin ou condition fausse ; un clic sur une ligne ouvre sa fiche ;
+- **▶ Lancer maintenant** lance la réaction sans attendre son déclencheur ni lire sa condition, **■ Arrêter** l'interrompt.
+
+**Garde-fou.** Une réaction en cours fait au plus 256 actions dans un même instant : « Répéter sans fin » sans attente s'arrête aussitôt, le journal et « À vérifier » le disent.
+
+**Supprimer un objet** nommé par une réaction est refusé dans « Construire » tant qu'une réaction le nomme ; le message dit lesquelles.
+
+**Limites.**
+- Pas encore de « suit tant que » dans la fiche : ce qui dure (« ouverte tant que la plaque est pressée ») s'écrit par un fil, dans le câblage avancé.
+- Les suites d'actions déjà écrites restent des séquences du câblage avancé.
+- « Pourquoi ce nœud ? » ne suit pas les réactions. Dupliquer un objet ne copie pas ses réactions.
+- Plafonds : 64 réactions, 32 mémoires, 4 déclencheurs, 6 conditions et 48 actions par réaction.
+
+La scène **Réactions** (`?scene=reactions`) en montre quatre : un sas, trois appuis, une alarme, un message d'arrivée.
+
+## Câblage avancé
+
+La suite de ce guide décrit l'onglet **Câblage avancé** : le circuit des signaux de la salle, en graphe, tel qu'il existait avant les réactions.
 
 ## Ouvrir l'atelier
 

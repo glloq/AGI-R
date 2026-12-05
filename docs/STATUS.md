@@ -1,5 +1,81 @@
 # État du prototype AGI-R
 
+## Studio : réactions « Quand / Seulement si / Faire » stockées et jouées, onglet « Réactions » d'« Automatiser » (docs/45, RX-1 à RX-5, RX-8 en partie) (2026-12-05)
+
+Base `9a04a66`, branche `claude/vibrant-goldberg-rk5rv8`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût mesuré pour le joueur et pour l'éditeur (cette machine). Schéma des salles v33 (additif, migration identité). Pas qualifié sur matériel. Aucun auteur humain ne l'a essayé.**
+
+- **Demande du concepteur.** « Fais ce que tu recommandes ! Implémenter toute la partie pour mettre à jour l'onglet ; vérifier que ça ne fait pas de ralentissement pour le joueur ou l'éditeur. » Décision : [ADR 0078](adr/0078-les-reactions-sont-stockees-et-jouees.md).
+- **Format v33** (`src/content/reactions.ts`, `room.ts`). Deux listes facultatives :
+  - `reactions` : déclencheurs, condition, actions emboîtées, relance, « une seule fois », désactivée ;
+  - `memories` : drapeau, compteur, étapes.
+
+  La validation est faite à la frontière : objets, entrées et types existent ; une entrée reliée par un fil n'est pas commandée par une réaction ; pas de bloc logique pour cible ; profondeur ≤ 3, 48 actions au plus. Une étape d'objectif peut observer une mémoire. Une salle v32 se relit à l'identique.
+- **Exécuteur** (`src/runtime/reactions.ts`, branché dans `world.ts`, `signals.ts`, `world-snapshot.ts`).
+  - Chaque réaction est compilée en une liste d'opérations ; il tourne après les animations, dans le pas fixe.
+  - Les commandes passent par des sources virtuelles `~objet/entrée`, tenues dans les sorties du monde : absentes de la salle et de l'instantané, hors plafond de 150 objets.
+  - « Est actionné » vient de `activate`, d'un cran choisi, d'un code ou d'une bonne réponse.
+  - Une commande refusée (collision du robot) est réessayée au pas suivant ; les messages sont reçus au pas suivant.
+  - Le garde-fou est de 256 actions par pas. L'état complet entre dans la sauvegarde.
+  - Le son et le sous-titre passent par la séance ; le sous-titre est une annonce sans haut-parleur.
+  - **Une salle sans réaction ni mémoire n'instancie rien.**
+- **Atelier** (`src/apps/automation-editor/reactions-panel.ts`, `index.ts`, `automation-editor.css`). Une ligne de tête porte « Réactions » / « Câblage avancé », « en grand » et « replier ». Elle est ajoutée à la hauteur du panneau : la barre et le graphe du câblage gardent leur taille.
+  - **Liste et fiche** : liste par énigme, mémoires, « À vérifier ». La fiche « Quand / Seulement si / Faire » suit l'ordre sujet puis verbe, avec la phrase générée en tête. Chaque changement est validé puis enregistré en une étape d'annulation ; une fiche incomplète attend avec « À compléter — … ».
+  - **Outils d'écriture** : désignation par la vue ou l'arborescence (Échap annule) ; Alt+↑/↓ pour déplacer une action ; modèles ; trois exemples pour une salle vide.
+  - **Pendant l'essai** : réaction en cours, action surlignée et attente restante, valeurs des mémoires, journal, « Lancer maintenant », « Arrêter ».
+  - Le mot de l'objet et ses verbes viennent de `src/content/reaction-words.ts` (pur). Les modèles sont dans `reaction-models.ts` : huit énigmes, données fermées.
+  - **Construire** refuse de supprimer un objet qu'une réaction nomme.
+- **Scène reproductible.** **« Réactions »**, `?scene=reactions` (`src/content/reactions-lab.ts`, objectifs dans `sandbox-objectives.ts`) : sas (voyant, 1 s, porte, 3 s, porte fermée, voyant éteint), trois appuis comptés par une mémoire, alarme une seule fois sur une plaque (message, balise trois fois, message d'alarme reçu par une seconde réaction), message d'arrivée ; à l'est, des objets libres. 16 objets, **0 fil, 0 bloc en coulisses**, 6 réactions, 2 mémoires.
+- **Tests (commandes et résultats exacts).** Voir la ligne « Vérifications » ci-dessous. Nouveaux fichiers :
+  - `tests/reactions.test.ts`, 12 tests : migration identité et aucun exécuteur sans réaction ; validation ; porte ouverte, attente, fermée, au pas près ; déclencheurs ; relance ignorer, recommencer, en file, « une seule fois » ; basculer, condition, compteur borné, « atteint » ; répéter, si sinon, étapes, messages ; garde-fou ; sauvegarde au milieu d'une attente reprise à l'identique ; lumière allumée au départ ; animation, son, sous-titre ; objectif sur une mémoire ;
+  - `tests/reaction-words.test.ts`, 7 tests : phrase exacte ; choix par famille d'objet ; entrée reliée retirée des choix ; identifiants ; huit modèles valides et refus motivé ; modèle « deux plaques » joué ; « À vérifier » ; scène jouée jusqu'à ses quatre objectifs ;
+  - `tests/e2e/reactions.spec.ts`, 3 parcours :
+    - liste, phrase, nouvelle réaction depuis la sélection, verbe, attente, désignation, condition, répéter, annulation, suppression refusée, câblage avancé et choix retenu ;
+    - modèle, mémoire, essai avec réaction en cours, action surlignée, journal, « Lancer maintenant », « Arrêter » ;
+    - salle câblée ouverte sur le graphe, exemple, 1024 × 600 sans défilement horizontal.
+- **Vérifications** :
+  - `npm run typecheck` et `npm run lint` : aucune erreur ;
+  - `npx vitest run` avant les derniers changements de documentation : 152 fichiers, 2 501 tests passés, 2 ignorés ;
+  - `npx playwright test tests/e2e/automation-editor.spec.ts tests/e2e/reactions.spec.ts` : 17 passés (1,7 min) ;
+  - suite navigateur complète (187 tests) : résultat en attente, ajouté au commit suivant.
+- **Mesures — joueur.**
+  - *Simulation* (`npm run bench:sim`, 95 salles × 4 modes, 1 800 pas, minimum de 5 passes ; avant = `9a04a66` dans un arbre de travail à part, puis après, même machine, l'un après l'autre) :
+    - **0 empreinte d'état différente** sur 380 couples salle × mode ;
+    - totaux en µs par pas : repos 236,6 → 225,8, conduite 502,2 → 502,6, conduite + lampe 509,1 → 502,7, conduite + projecteur 631,3 → 625,7 ;
+    - médiane du rapport après / avant salle par salle : 0,999 ; les écarts isolés (de 0,6 à 1,5 sur des pas de 1 à 5 µs) vont dans les deux sens : du bruit ;
+    - données : `docs/engine/data/sim-bench-rx-avant.json`, `sim-bench-rx-apres.json`. Scène `reactions` : 2,4 µs par pas au repos, 4,1 en conduite.
+  - *Pire cas* (`npm run bench:reactions`, `tools/engine-audit/reactions-bench.test.ts`). Une salle au plafond du format : 64 réactions, 32 mémoires, horloges tous les 0,1 s, 16 boucles sans fin, interrupteurs basculés chaque seconde. Résultat : **44,7 µs par pas contre 6,8 µs** sans réaction, soit **+37,8 µs, 0,11 % d'un pas de 33 ms** ; état identique sur 5 passes (`docs/engine/data/reactions-bench.json`).
+  - *Téléchargé au départ* (`npm run build`, `gzip -9`, avant / après) : `session` 285,6 → 297,9 ko (+3,9 gzip), `marking` (schéma) 183,8 → 193,1 ko (+2,9 gzip), soit **+6,8 ko gzip au départ**. Le reste du joueur est inchangé.
+  - Aucune image de plus : l'exécuteur est dans le pas fixe ; le rendu reste à 20 images/s, plafond 30.
+- **Mesures — éditeur.**
+  - *Taille* : `automation-editor` 130,6 → 179,9 ko (44,5 → 59,3 gzip), sa feuille de style 14,9 → 21,1 ko, chargés seulement à l'ouverture de l'atelier. Nouveau `reactions-lab` 2,6 ko avec la scène. **Total du site +81,3 ko (+24,7 gzip).**
+  - *Dans la page* (Chromium en rendu logiciel, 1440 × 900, `vite preview`, script jetable) :
+    - ouvrir l'atelier : 145 ms en médiane sur `reactions` (241 au pire), 151 ms sur `automates` (399 au pire), téléchargement du module compris ;
+    - un changement de la fiche (validation, enregistrement, liste et fiche redessinées) : **17,8 ms en médiane, 25,4 au pire**, sur 12 changements ;
+    - *pendant l'essai, 5 s avec une réaction en cours* : mêmes tâches longues avec l'onglet « Réactions » (3, 201 à 247 ms au total) qu'avec le graphe (3, 207 à 259 ms) ;
+    - ces 3 tâches longues existaient avant le lot : graphe de `suites`, ancienne construction 3 (257 à 283 ms), nouvelle 3 (239 à 282 ms) ;
+    - le panneau suit le jeu par la scrutation existante (4 fois par seconde) et ne se redessine que si l'exécuteur a changé.
+- **Documentation.** [ADR 0078](adr/0078-les-reactions-sont-stockees-et-jouees.md) ; guide [docs/42](42-guide-automatiser.md) (section « Réactions » en tête, le reste devient « Câblage avancé ») ; statut en tête de [docs/45](45-audit-et-refonte-automatiser.md) ; README.
+- **Limites.**
+  - **RX-0 n'a pas été fait** : pas de maquette ni d'essai par un auteur avant le code. Un essai reste la première chose à faire.
+  - Pas de liens d'état dans la fiche (RX-6) : ce qui dure passe par un fil.
+  - Pas de migration des suites d'actions (RX-7) : elles restent des séquences du câblage avancé.
+  - « Pourquoi ? » ne suit pas les réactions.
+  - Un fil ne lit pas une mémoire.
+  - Dupliquer un objet ne copie pas ses réactions.
+  - Pas de section « Réactions » dans l'inspecteur de « Construire » ni de clic droit « Nouvelle réaction quand… ».
+  - Pas d'« ordre attendu ».
+  - Mesures sur une seule machine de développement, en rendu logiciel : rien n'est qualifié sur matériel.
+- **Prochaines tâches** :
+  - un essai par un auteur sur trois tâches (porte à bouton, code, alarme) ;
+  - liens d'état sur l'objet commandé (RX-6) ;
+  - « Convertir en réaction » pour une suite ou une règle (RX-7) ;
+  - entrée depuis l'inspecteur ;
+  - « Pourquoi ? » à travers les réactions.
+
+  Prochain numéro d'ADR libre : 0079.
+
 ## Étude : audit des menus d'« Automatiser » et proposition de refonte par réactions (docs/45) (2026-12-05)
 
 Base `ba4d4e4`, branche `claude/vibrant-goldberg-rk5rv8`.
@@ -10,7 +86,7 @@ Base `ba4d4e4`, branche `claude/vibrant-goldberg-rk5rv8`.
 - **Constat** ([docs/45](45-audit-et-refonte-automatiser.md) § 5–6). Le défaut est dans le modèle, pas dans les menus : tout est écrit comme un circuit de niveaux, alors que l'auteur écrit surtout des événements suivis d'actions. Dix défauts rangés par cause (action = entrée tenue, une entrée = un fil, réglage porté par un bloc partagé, rien n'est stocké de ce qu'on écrit, suite compilée en séquence d'animation, blocs cachés comptés dans la salle) ; environ vingt-cinq notions à connaître.
 - **Proposition** (§ 9–11). Des **réactions** « Quand / Seulement si / Faire » stockées dans la salle (schéma v33, additif) et jouées par un exécuteur déterministe dans le pas de simulation ; des **liens d'état** (« tant que », « suit ») réglés sur l'objet commandé ; mémoires (drapeau, compteur, étape), messages, pipette dans la vue 3D, modèles, journal. Le graphe devient la carte et le câblage avancé. Cinq notions.
 - **Lots proposés** RX-0 à RX-8 (§ 14), en commençant par une maquette cliquable et un essai par un auteur (RX-0). Décisions à prendre au § 15 ; elles reviennent sur le « rien n'est stocké » des ADR 0073, 0075 et 0077.
-- **Prochaine tâche** : réponse du concepteur au § 15. Prochain numéro d'ADR libre : 0078.
+- **Prochaine tâche** : réponse du concepteur au § 15 — donnée le même jour (« fais ce que tu recommandes »), voir l'entrée ci-dessus. Prochain numéro d'ADR libre : 0078.
 
 ## Studio : suite d'actions dans « Automatiser » — « alors A, attendre, B, répéter », écrite en séquence d'« Animer » (lot AT-21, action A13) (2026-12-04)
 

@@ -1,6 +1,14 @@
 # 45. Audit des menus et réglages d'« Automatiser », critique du choix technique, et proposition : des « réactions » à la place de la phrase qui câble
 
-Date : 2026-12-05. Statut : **étude, proposition à valider par le concepteur**. Rien n'est implémenté. État audité : commit `ba4d4e4` (schéma v32, lots AT-3 à AT-21). Suite de [docs/41](41-etude-ateliers-du-studio.md), [docs/43](43-etude-blocs-et-palette.md), [docs/44](44-critique-automatiser.md) ; décisions relues : ADR [0063](adr/0063-blocs-logiques-en-coulisses.md), [0071](adr/0071-atelier-automatiser.md), [0072](adr/0072-blocs-de-temps-de-memoire-et-de-nombres.md), [0073](adr/0073-la-phrase-ecrit-des-blocs.md), [0075](adr/0075-retoucher-une-regle-c-est-modifier-le-bloc-lu.md), [0077](adr/0077-une-suite-d-actions-est-une-sequence.md).
+Date : 2026-12-05. Statut : **implémenté en partie le même jour**, à la demande du concepteur (« fais ce que tu recommandes »). Sont implémentés et testés :
+- RX-1 ;
+- RX-2, sans l'entrée depuis l'inspecteur ni le clic droit ;
+- RX-3 ;
+- RX-4 ;
+- RX-5, sans « Pourquoi ? » ;
+- RX-8 en partie : modèles et message au joueur, sans ordre attendu.
+
+Ne sont pas faits : RX-0, l'essai par un auteur, sauté ; RX-6, les liens d'état dans la fiche (le câblage avancé les garde) ; RX-7, la migration des suites. Décisions : [ADR 0078](adr/0078-les-reactions-sont-stockees-et-jouees.md). Mesures : [STATUS](STATUS.md). Le texte ci-dessous est l'étude d'origine. État audité : commit `ba4d4e4` (schéma v32, lots AT-3 à AT-21). Suite de [docs/41](41-etude-ateliers-du-studio.md), [docs/43](43-etude-blocs-et-palette.md), [docs/44](44-critique-automatiser.md) ; décisions relues : ADR [0063](adr/0063-blocs-logiques-en-coulisses.md), [0071](adr/0071-atelier-automatiser.md), [0072](adr/0072-blocs-de-temps-de-memoire-et-de-nombres.md), [0073](adr/0073-la-phrase-ecrit-des-blocs.md), [0075](adr/0075-retoucher-une-regle-c-est-modifier-le-bloc-lu.md), [0077](adr/0077-une-suite-d-actions-est-une-sequence.md).
 
 ## 1. La demande
 
