@@ -1,5 +1,28 @@
 # État du prototype AGI-R
 
+## Démo 2 « Atelier de production » : la salle des automatismes (2026-12-05)
+
+Base `2aacb92` (démo 1), branche `claude/vigilant-franklin-6pff6q`. Plan des démos : [docs/45](45-demos-cibles.md) (§ 4 pour la salle, § 10 pour la mesure).
+
+**État : implémenté et testé (simulation, navigateur en rendu logiciel). HORS BUDGET Éco : 70 appels de rendu au pire pour 50. Schéma inchangé (v32), aucun code du moteur modifié. Temps d’image non mesuré ; rien n’est qualifié sur matériel.**
+
+- **Demande du concepteur.** « OK pour salle 2 » : la deuxième salle de docs/45, les automatismes.
+- **Salle** : `src/content/demos/atelier.json`, document de niveau v32, 66 entités, 33 liens, 4 clips, 4 caméras, chargé par le Lab en morceau séparé (`?page=lab&scene=demo-atelier`, troisième entrée du catalogue) :
+  - survol de caméra à l’arrivée, passé par [Entrée] ;
+  - « Départ cycle » lance la mise en route (néons en décalé), qui attend le carter fermé (mémoire basculée par un bouton) ;
+  - la manivelle donne la vitesse du tapis par une transmission ; le bac arrive sur la plaque de prise, qui arrête le tapis ;
+  - le clip « Cycle du bras » mène le bras importé par un canal numérique et compte une pièce par un canal booléen ; le sélecteur de la cellule règle sa cadence ;
+  - à trois pièces, l’imprimante sort le code du lot, tapé au digicode de la sortie ;
+  - l’arrêt d’urgence fige tout 5 s, fait clignoter le plafonnier et rebute le lot.
+  Les 16 types prévus (docs/45 § 6) y sont : `animation`, `animation-state`, `animation-value`, `conveyor`, `articulated`, `selector`, `printer`, `weight-plate`, `compare`, `crank`, `gear`, `timed-button`, `signal-timer`, `latch`, `count`, `lamp`.
+- **Fabrication** : `createClosedRoom`, `insertPrefab` (`printer-code`, `robot-arm-cell`), `createPiece` (décor du catalogue), clips en données, validés par `roomSchema`, par un script jetable non gardé. Le JSON est la source.
+- **Objectifs du Lab** (`sandbox-objectives.ts`, `demo-atelier`) : ligne en marche, bac sur la plaque, trois pièces, code tapé.
+- **Tests (commandes et résultats exacts).** `npm run typecheck` : sans erreur. `npm run lint` : sans erreur. `npm test` : **152 fichiers, 2 493 tests passés, 2 ignorés**, dont `tests/demo-atelier.test.ts` (6 : schéma et niveau, modèles et solides, parcours complet, poses du bras et cadence, arrêt d’urgence, carter exigé). `npm run build` : réussi. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test tests/e2e/demo-atelier.spec.ts --repeat-each=3 --trace off` : **3 passés (5,4 min)**. Suite e2e complète non relancée.
+- **Mesure (une série, Lab, Chromium SwiftShader).** Robot au départ, regard au nord-est (pire cas) : Éco **70 appels / 8 866 triangles** (budget 50 / 30 000), Normal 70 / 8 866 (budget 100 / 75 000). Au pupitre : 62 en Éco ; devant la cellule : 39. `node tools/engine-audit/draw-calls.mjs … --scenes demo-atelier --profiles eco --passes 1` : 17 à 70 appels, 41,8 en moyenne, 6 154 triangles (fichier de données non gardé). La première version montait à 78 ; quatre retraits sans perte d’indice l’ont ramenée à 70 (détail et répartition par groupe dans docs/45 § 10).
+- **Vérifié à l’œil** (captures, Lab, rendu logiciel) : départ, pupitre, cellule. La cellule reste sombre tant que la ligne n’est pas lancée (néons éteints).
+- **Limites** : **budget Éco dépassé de 20 appels** — chaque mécanisme visible coûte environ 2 appels et le rendu n’élimine que hors du cadre ; pas de groupe exclusif, de piste `sub` ni de préréglage nommé ; robot porté par le tapis non essayé ; le monte-charge de la salle 1 ne mène pas encore à la salle 2 ; temps d’image non mesuré, rien sur matériel.
+- **Suite** : décision du concepteur sur le budget (couper la salle en 2a « Ligne » et 2b « Cellule », règle de docs/45 § 7, ou alléger) ; puis la salle 3.
+
 ## Démo 1 « Accueil » : première salle de la campagne de démonstration (2026-12-05)
 
 Base `main` `ba4d4e4` (fusionnée dans la branche `claude/vigilant-franklin-6pff6q`). Plan des démos : [docs/45](45-demos-cibles.md) (§ 9 pour cette salle).

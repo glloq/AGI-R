@@ -57,15 +57,25 @@ Plan : un hall au sud, et derrière une cloison deux pièces au nord, le bureau 
 - **Aussi :** panneau des commandes (`decal` `document` `panel`), écran de chargement propre au niveau (titre et deux transmissions), réactions à l’arrêt, lueur de nuit des commandes, carnet (annonces), objectifs du Lab en `sequence`.
 - **Écart avec la proposition :** le digicode est un `terminal` (modèle du kit), pas un `keypad`. Le `keypad` passe à la salle 3.
 
-### Salle 2 — Atelier de production (automatismes)
+### Salle 2 — Atelier de production (automatismes) — construite, hors budget Éco
 
-- **Chaîne :** « Départ cycle » (`switch`) lance la montée en puissance des néons (`animation` en `trigger`, préréglages « Montée en puissance », « Chenillard »). Le clip attend « Carter fermé » (événement `wait` sur signal ; carter = `latch`).
-- Le convoyeur (`conveyor`) amène une caisse sur la plaque (`weight-plate`). Le tapis s’arrête quand le clip est fini (`animation-state` `done`, `wait-clip`).
-- Le bras robotique (`articulated`, modèle importé) fait son cycle de prise et dépose ; le sélecteur de poses (`selector`) le règle.
-- Trois caisses comptées : `animation-value` `loops` puis `compare` `at-least`. L’imprimante (`printer`) sort alors la feuille du code de sortie.
-- La manivelle (`crank`) règle la vitesse du tapis par une transmission (`gear` : nombre × rapport). Le bouton d’arrêt d’urgence est temporisé (`timed-button`) ; la balise clignote pendant une minuterie (`signal-timer`).
-- Le robot peut monter sur le tapis et se faire porter.
-- **Aussi :** décor animé (ventilateur, engrenages, gyrophare, vibration), pistes `keys`, `behaviour`, `signal`, `events` (sons, `play`/`stop`), `sub`. Groupe exclusif (`exclusive`, politique `interrupt`). Survol de caméra à l’entrée (`camera`, `cinematic.skippable`, `lock: move`).
+Plan : le pupitre au sud, la ligne au milieu (convoyeur d’ouest en est), la cellule du bras au nord-est, le couloir de sortie derrière une cloison au nord-ouest.
+
+- **Arrivée :** un survol de caméra (`camera`, quatre plans) présente l’atelier ; [Entrée] le passe (`cinematic.skippable`, `lock: all`).
+- **Mise en route :** « Départ cycle » (`switch`) lance le clip « Mise en route de la ligne » (`animation`) : les trois néons s’allument en décalé (piste `keys` sur `light.on`, `stagger`), puis le clip attend « Carter fermé » (événement `wait` sur signal). Le carter est une mémoire (`latch`) basculée par un bouton (`timed-button` → entrée `toggle`), avec son voyant (`lamp`). Carter fermé, un clic, le gyrophare tourne (`play` d’un clip `behaviour` en boucle) et le canal « marche » du clip passe à vrai (`animation-state` en lecture de canal).
+- **Tapis :** il roule quand la ligne marche, que le bac n’est pas arrivé et qu’il n’y a pas d’arrêt d’urgence (`and` à trois entrées, deux `not`). La manivelle (`crank`, 4 crans) donne sa vitesse par une transmission (`gear` : cran × 0,3 − 0,3, soit 0 à 0,9 m/s). Le bac (`push-block`) arrive sur la plaque de prise (`weight-plate`), qui arrête le tapis.
+- **Cellule :** bac en place, ligne en marche et pas d’arrêt d’urgence : le clip « Cycle du bras » tourne en boucle (`animation`, entrée `enable`). Son canal numérique « pose » mène le bras importé (`animation-value` → `articulated`, entrée `value`, poses 1 à 4). Son canal « validation » le montre sur le bouton de la cellule (`lamp`) et compte une pièce (`count`, entrée `up`). Le sélecteur de la cellule (`selector`) règle la cadence par une transmission (`gear` → entrée `speed` du clip : ×1, ×1,5, ×2).
+- **Code :** trois voyants « pièce produite » (`compare` `at-least` 1, 2, 3). À trois pièces, l’imprimante (`printer`) sort la feuille « LOT N° 3 / CODE 5308 » après ses trois secondes. Le code se tape au digicode de la sortie (`terminal` sur le modèle `digicode`), qui ouvre la porte du couloir. La trappe de sortie (`exit`) est au bout.
+- **Arrêt d’urgence :** bouton temporisé 5 s (`timed-button`). Il fige le tapis et le bras, fait clignoter le plafonnier (`signal-timer` en mode `repeat`, puis `not` → `light`) et rebute le lot en cours (entrée `reset` du compteur).
+- **Aussi :** mode d’emploi au mur (`decal` `document` `panel`), écran de chargement propre (titre et deux transmissions), réactions à l’arrêt, lueur de nuit, sons de clip (`sound`), objectifs du Lab en `sequence`.
+- **Écarts avec la proposition :**
+  - le tapis s’arrête sur la plaque (`not`), pas en fin de clip ;
+  - les pièces sont comptées par `count`, pas par les tours d’`animation-value` ;
+  - le sélecteur règle la cadence du bras, pas ses poses ;
+  - pas de groupe exclusif ni de piste `sub`, pas de préréglage nommé ; un seul décor animé (le gyrophare) ;
+  - le digicode de sortie est un `terminal` (comme en salle 1) ;
+  - le robot porté par le tapis n’est pas essayé ;
+  - l’alarme est le plafonnier qui clignote, pas une balise : une lampe ne peut pas tourner (« ce mécanisme oriente déjà son visuel »), et le gyrophare reste un décor animé.
 
 ### Salle 3 — Poste de sécurité (capteurs et codes)
 
@@ -272,7 +282,7 @@ Vérifiée sur la liste de `mechanisms` dans `src/content/room.ts` (schéma v32)
 | Salle | Mécanismes |
 |---|---|
 | 1 Accueil (construite) | `exit`, `switch`, `light`, `decal`, `speaker`, `door`, `zone`, `terminal`, `item`, `ai-console` |
-| 2 Atelier | `animation`, `animation-state`, `animation-value`, `conveyor`, `articulated`, `selector`, `printer`, `weight-plate`, `compare`, `crank`, `gear`, `timed-button`, `signal-timer`, `latch`, `count`, `lamp` |
+| 2 Atelier (construite) | `animation`, `animation-state`, `animation-value`, `conveyor`, `articulated`, `selector`, `printer`, `weight-plate`, `compare`, `crank`, `gear`, `timed-button`, `signal-timer`, `latch`, `count`, `lamp` |
 | 3 Sécurité | `security-camera`, `keypad`, `socket`, `not`, `and`, `or`, `xor`, `tick-delay`, `facing-sensor`, `light-sensor`, `sequence`, `counter`, `step-button`, `lever`, `sum`, `boolean-select`, `number-select`, `to-number` |
 | 4 Optique | `projector`, `receiver`, `mirror`, `splitter`, `prism`, `optical-filter`, `slider`, `lens`, `aperture` |
 | 5 Chambre noire | `photo-clue`, `photo-reader`, `photo-projector`, `photo-matrix` |
@@ -294,7 +304,7 @@ Vérifiée sur la liste de `mechanisms` dans `src/content/room.ts` (schéma v32)
 
 1. Valider ce document (périmètre, 7 salles, format).
 2. **Salle 1 en pilote** : faite (§ 9).
-3. Salles 2 et 3 : la logique et les automatismes, les plus exposés aux évolutions en cours.
+3. Salles 2 et 3 : la logique et les automatismes, les plus exposés aux évolutions en cours. Salle 2 faite (§ 10), hors budget Éco : à couper ou à alléger avant la salle 3.
 4. Salles 4 et 5 : optique et photo, avec la parité `tests/optics-parity.test.ts`.
 5. Salles 6 et 7, puis la campagne complète en e2e.
 6. Retrait des salles absorbées, une par une, avec leur test repris par la démo :
@@ -322,4 +332,33 @@ Vérifiée sur la liste de `mechanisms` dans `src/content/room.ts` (schéma v32)
   - objectifs du Lab : `demo-accueil` dans `sandbox-objectives.ts` (interphone et digicode, console, mot de passe lu, terminal, alimentation du couloir).
 - **Mesuré** (une série, rendu logiciel, depuis le départ, 4 directions) : au pire 47 appels de rendu et 8 046 triangles en Éco, pour un budget de 50 et 30 000. La salle tient, mais à 3 appels de la limite Éco : les salles 2 et 5, plus chargées, devront regrouper le décor ou se couper en deux.
 - **Non mesuré :** l’intérieur du bureau et du couloir, le temps d’image. Rien n’est qualifié sur matériel.
+- **Test navigateur :** 3 passages sur 3.
+
+## 10. Salle 2 construite : mesure et décision à prendre
+
+- **Fichier :** `src/content/demos/atelier.json`, document de niveau v32 (66 entités, 33 liens, 4 clips, 4 caméras), au Lab : `?page=lab&scene=demo-atelier`. Fabriquée comme la salle 1 : `createClosedRoom`, `insertPrefab` (`printer-code`, `robot-arm-cell`), `createPiece` (décor : établi, perceuse à colonne, cartons, extincteur), clips écrits en données, validés par `roomSchema`, script jetable non gardé.
+- **Couverture :** les 16 types prévus pour la salle 2 (§ 6) y sont, plus `switch`, `push-block`, `not`, `and`, `terminal`, `exit`, `decal`, `light`.
+- **Tests :**
+  - `tests/demo-atelier.test.ts` (6) : schéma courant, aucune erreur de niveau, bras importé ; modèles adaptés, aucun solide en chevauche un autre, départ libre ; parcours complet en simulation ; le bras passe par ses quatre poses et le sélecteur change la cadence ; arrêt d’urgence (tapis figé, plafonnier qui clignote, reprise après 5 s, lot rebuté) ; sans carter, rien ne démarre ;
+  - `tests/e2e/demo-atelier.spec.ts` : la salle jouée au clavier dans le navigateur, du survol passé à la porte ouverte ;
+  - objectifs du Lab : ligne en marche, bac sur la plaque, trois pièces, code tapé.
+- **Mesuré** (une série, rendu logiciel, robot au départ, 5 directions, puis au pupitre et devant la cellule) :
+
+  | Vue | Éco (appels / triangles) | Normal |
+  |---|---|---|
+  | Départ, nord-est (pire cas) | **70** / 8 866 | 70 / 8 866 |
+  | Départ, nord | 56 / 7 738 | 39 / 6 204 |
+  | Départ, est | 57 / 7 938 | 53 / 7 800 |
+  | Départ, sud ou ouest | 17 / 3 644 | 17 / 3 644 |
+  | Pupitre, nord-est | 62 / 8 446 | — |
+  | Devant la cellule, nord | 39 / 6 806 | — |
+
+  L’outil d’audit (`tools/engine-audit/draw-calls.mjs`, 6 s dès le chargement, survol compris) donne 17 à 70 appels en Éco, 41,8 en moyenne. Budget Éco : 50 appels, 30 000 triangles. **Les triangles tiennent, les appels non : 20 de trop au pire.** Normal (100) tient.
+- **D’où viennent les appels** (variantes de mesure, un groupe d’objets sorti du cadre à la fois, vue nord-est du départ, première version à 74) : cellule du bras ≈ 17 (bras importé, grilles, bouton, sélecteur) ; pupitre ≈ 17 (9 commandes et voyants) ; porte et imprimante ≈ 9 ; ligne ≈ 6 ; décor, néons, cloisons ≈ 2 à 3 chacun ; salle et robot ≈ 17. Chaque mécanisme visible coûte environ 2 appels (corps et voyant) : seuls les décors statiques sont fusionnés. Le rendu n’élimine que hors du cadre, pas derrière un mur : une cloison ne fait rien gagner.
+- **Déjà fait pour alléger** (78 → 70) : voyant « ligne en marche » retiré (les néons et le gyrophare le disent) ; remise à zéro confiée à l’arrêt d’urgence ; alarme portée par le plafonnier ; bouton arrière et porte « OU » de la sortie retirés (la porte reste ouverte une fois le code tapé). Aucun indice retiré.
+- **Décision à prendre** (§ 7, point 3) : sous 50, il faut environ 10 mécanismes de moins dans une même vue. Deux voies :
+  1. **couper la salle en deux** : 2a « Ligne » (pupitre, tapis, plaque) et 2b « Cellule » (bras, compteur, imprimante, sortie), reliées par une porte ; c’est la règle du § 7 ;
+  2. **alléger sans couper** : réduire le pupitre (voyants regroupés) et la cellule. Cela ne suffit sans doute pas sans retirer une commande.
+  Pour comparaison, la vitrine actuelle du Lab monte à 80 appels en Éco (outil d’audit, même méthode).
+- **Non mesuré :** le temps d’image ; rien n’est qualifié sur matériel. Le survol n’a été mesuré que par l’outil d’audit.
 - **Test navigateur :** 3 passages sur 3.
