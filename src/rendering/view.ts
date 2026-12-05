@@ -521,11 +521,15 @@ export class View {
     const factor = Math.min(scale, 1920 / Math.max(1, hostWidth), 1080 / Math.max(1, hostHeight));
     const width = Math.max(1, Math.floor(hostWidth * factor));
     const height = Math.max(1, Math.floor(hostHeight * factor));
-    if (width !== this.width || height !== this.height) {
+    if (width !== this.width || height !== this.height || this.lensShift !== this.appliedShift) {
       this.width = width;
       this.height = height;
       this.camera.aspect = width / height;
       this.renderer.setSize(width, height, false);
+      // The terminal's split view (docs/46 § 5): the picture's centre moves right, under the text.
+      this.appliedShift = this.lensShift;
+      if (this.lensShift) this.camera.setViewOffset(width, height, -this.lensShift * width, 0, width, height);
+      else this.camera.clearViewOffset();
       this.camera.updateProjectionMatrix();
     }
     let posed = false;
@@ -1424,6 +1428,20 @@ export class View {
     this.changes++;
   }
 
+  private lensShift = 0;
+  private appliedShift = 0;
+  /**
+   * Moves the centre of the picture right by `fraction` of the width (0: centred). The terminal
+   * covers the left of the canvas with its text: the object it frames is drawn in the rest, by the
+   * same camera and the same renderer (no second view, no second context).
+   */
+  setLensShift(fraction: number) {
+    const value = Math.max(0, Math.min(0.45, fraction));
+    if (value === this.lensShift) return;
+    this.lensShift = value;
+    this.changes++;
+  }
+
   /** Camera target in orbit view; undefined follows the robot. */
   setFocus(point: readonly [number, number, number] | undefined) {
     this.focus = point;
@@ -1433,7 +1451,7 @@ export class View {
   private screenView(world: World, entity: Entity) {
     const state = world.consoles.get(entity.id);
     if (entity.mechanism?.type !== 'ai-console' || !state) return undefined;
-    return consoleScreen(entity.mechanism, state, insertedDisk(world.room.entities, state), world.seconds);
+    return consoleScreen(entity.mechanism, state, insertedDisk(world.room.entities, state), world.seconds, world.terminalFace(entity.id));
   }
 
   /**

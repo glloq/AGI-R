@@ -450,15 +450,14 @@ const approachSchema = z.strictObject({
   stand: z.optional(z.tuple([num(-100, 100), num(-100, 100)])),
   distance: z._default(num(0.3, 3), 0.6),
   range: z._default(num(0.5, 8), 3),
-  /** Seconds of the camera's glide to the terminal. */
-  seconds: z._default(num(0, 3), 0.6),
   camera: z._default(z.strictObject({
-    distance: z._default(num(0.3, 3), 0.85),
+    /** From the screen (the face of the box towards the robot), in metres: in front of the robot, it does not hide it. */
+    distance: z._default(num(0.15, 3), 0.35),
     height: z._default(num(-0.5, 1), 0.1),
-    fov: z._default(num(25, 80), 45),
+    fov: z._default(num(25, 80), 55),
     /** Part of the width the text takes: the terminal is drawn in the rest (0.55 to 0.65 in the spec). */
     text: z._default(num(0.3, 0.7), 0.6),
-  }), { distance: 0.85, height: 0.1, fov: 45, text: 0.6 }),
+  }), { distance: 0.35, height: 0.1, fov: 55, text: 0.6 }),
   /** Accessible only when true (otherwise `refusal` is said). */
   if: z.optional(condition),
   refusal: z.optional(text(1, 200)),

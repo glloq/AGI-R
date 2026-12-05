@@ -817,3 +817,58 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .announcement-speaker { display: block; font-size: 12px; opacity: 0.75; letter-spacing: 0.02em; }
 .announcement-message { margin: 2px 0 0; white-space: pre-line; }
 .announcement-tune { margin: 4px 0 0; font-family: ui-monospace, monospace; font-size: 17px; font-weight: 700; color: #ffd166; }
+
+/* Programmable terminals (docs/46 § 5): the text on the left over the canvas, the terminal drawn
+   on the right by the same view. Industrial phosphor, no blur nor shadow on large areas (old PCs). */
+.terminal-overlay {
+  --terminal-text: 60%;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--terminal-text);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background: rgb(6 14 12 / 0.92);
+  border-right: 2px solid #2f6b55;
+  color: #b9f5d2;
+  font: 15px/1.45 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  z-index: 3;
+}
+.terminal-overlay[hidden] { display: none; }
+.terminal-overlay header { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #2f6b55; padding-bottom: 6px; }
+.terminal-overlay h2 { margin: 0; font-size: 1rem; letter-spacing: 0.04em; text-transform: uppercase; color: #e6ffd9; }
+.terminal-overlay .terminal-mode { margin-right: auto; color: #6fae8e; font-size: 0.8rem; }
+.terminal-overlay button {
+  font: inherit; font-size: 0.85rem; padding: 2px 10px; color: #d9ffe8; background: #12291f;
+  border: 1px solid #3c8a68; border-radius: 0; cursor: pointer;
+}
+.terminal-overlay button:hover, .terminal-overlay button:focus-visible { background: #1d4634; outline: 2px solid #8ff0b8; outline-offset: 1px; }
+.terminal-overlay button[aria-pressed='false'] { color: #6fae8e; }
+.terminal-history { flex: 1; overflow-y: auto; margin: 0; padding: 0; list-style: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.terminal-history li { margin: 0 0 4px; }
+.terminal-history li[data-from='system'] { color: #9fd3ff; }
+.terminal-history li[data-from='error'] { color: #ff9f8a; }
+.terminal-history li[data-from='player'] { color: #fff3b0; }
+.terminal-history b { font-weight: 600; opacity: 0.8; }
+.terminal-waiting { margin: 0; color: #ffd27a; animation: terminal-wait 1.2s steps(2) infinite; }
+.terminal-choice-text { margin: 0; color: #e6ffd9; }
+.terminal-choices { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.terminal-choices button { text-align: left; }
+.terminal-input label { display: flex; align-items: center; gap: 6px; }
+.terminal-input input { flex: 1; font: inherit; color: #e6ffd9; background: #0b1f18; border: 1px solid #3c8a68; border-radius: 0; padding: 4px 6px; }
+.terminal-input input:focus { outline: 2px solid #8ff0b8; outline-offset: 0; }
+.terminal-input[hidden] { display: none; }
+.terminal-overlay footer { font-size: 0.75rem; color: #6fae8e; }
+.terminal-toast {
+  position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 4;
+  padding: 6px 12px; background: #12291f; border: 1px solid #3c8a68; color: #d9ffe8;
+  font: 14px/1.4 ui-monospace, Consolas, monospace;
+}
+.terminal-toast[hidden] { display: none; }
+@keyframes terminal-wait { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .terminal-waiting { animation: none; } }
+@media (max-width: 720px) {
+  /* Narrow screens: the text takes the bottom half, the terminal stays visible above. */
+  .terminal-overlay { inset: auto 0 0 0; width: auto; height: 55%; border-right: 0; border-top: 2px solid #2f6b55; }
+}
