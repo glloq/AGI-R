@@ -111,6 +111,35 @@ Base `be27641`, branche `claude/adoring-thompson-6m6y87`.
 - **Limites** : pas d'ouverture dans un mur intérieur (laisser un espace) ; les lumières traversent les murs intérieurs (le masque des pièces découpe par pièce) ; murs droits seulement (collisions en boîtes alignées).
 - **Prochaines tâches** : essai par un auteur ; porte dans un mur intérieur si le besoin se confirme.
 
+## Suite des mouvements : cadrage qui évite les murs, losanges glissables, « Montrer l'arrivée » (2026-12-05)
+
+Base : `be27641` (fusion dans `main`), branche `claude/vibrant-goldberg-rk5rv8`. Deux points de la liste « Non fait » de l'entrée MV ci-dessous.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût du cadrage mesuré sur cette machine, une série. Pas qualifié sur matériel ; aucun essai par un auteur (MV-0 toujours non fait).**
+
+- **Cadrage des plans par sujet** — `shotPlace` dans `src/content/reaction-clips.ts`, [ADR 0082](adr/0082-mouvements-des-reactions-mise-en-oeuvre.md) « Conséquences » :
+  - la place préférée (côté du départ du joueur, distance selon la taille) est gardée si la ligne de vue vers le centre de l'objet est dégagée ;
+  - sinon, essais dans un ordre fixe : rotation autour de l'objet par pas de 30°, puis plus bas, puis plus près (au plus 12 × 3 × 4 places). Un bloc cache s'il est solide, hors coulisses, autre que le sujet, et ne contient pas la cible ;
+  - faute de place dégagée, la place préférée est gardée (`clear: false`) ;
+  - même calcul pour les plans de R-01 ; une salle dégagée garde exactement l'ancienne place.
+  - **Coût** : 4,4 ms médiane (8,9 ms max) pour les 36 plans de `demo-bureaux` (115 objets dont 89 solides). Calculé à l'ouverture d'une salle et à chaque changement de fiche dans l'atelier, jamais par image.
+  - **Limites** : seul le centre est visé ; un décor non solide ne cache rien ; un plan qui suit ou tourne autour n'est pas revérifié en route.
+- **Losanges glissables** (`reaction-timeline-view.ts`) :
+  - souris (au dixième de seconde), ← → (0,1 s), Maj+← → (1 s), Suppr ; une clé ne se pose pas sur une autre, la dernière ne se retire pas (dit, rien ne change) ;
+  - un pas d'annulation par geste ; le focus reste sur le losange déplacé.
+  - **Deux défauts trouvés par le test navigateur, corrigés** :
+    - la barre rognait son contenu, donc le dernier losange, posé sur son bord, n'était saisissable que par sa moitié gauche et un clic au centre déplaçait toute la barre. La barre ne rogne plus ; seul son texte est tronqué (« … ») ;
+    - Ctrl+Z ne faisait rien quand un losange ou une barre avait le focus (l'éditeur n'écoute que la page et la vue 3D). Le panneau Réactions passe maintenant Ctrl+Z / Ctrl+Y à l'éditeur depuis tout élément qui n'est pas un champ de texte.
+- **« Montrer l'arrivée »**, forme réduite du § 6.4 de docs/46 : sur une action « Animer » ou « Mouvement », la vue montre la salle à la fin de l'action (aperçu à la tête de lecture) ; rien n'est écrit ; un second clic revient. Ce n'est pas le mode pose proposé (régler l'arrivée = « Poser des clés ») ; ni fantôme ni trajet dessiné.
+- **Tests (commandes et résultats exacts)** :
+  - `tests/reaction-shots.test.ts`, 5 tests : salle dégagée inchangée, mur contourné, sujet enfermé, non-solide et coulisses, chaque plan de la scène `mouvements` voit son sujet ;
+  - `tests/e2e/reaction-motions.spec.ts`, nouveau parcours : « Montrer l'arrivée » aller-retour, clé déplacée au clavier puis glissée à la souris, refus d'une clé sur une autre, Ctrl+Z ;
+  - `npm run typecheck`, `npm run lint` : sans erreur ;
+  - `npm test` : **162 fichiers, 2 562 tests passés, 2 ignorés** ;
+  - `npm run build` : réussi ;
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **199 passés, 1 échec (10,9 min)**. L'échec est `tests/e2e/optics.spec.ts:181` (« moire ») : délai de 30 s dépassé en attendant que R-01 tourne (`helpers.ts:26`), sous la charge de 3 navigateurs. Relancé seul : **3 passés sur 3** (≈ 32 s chacun, proche de la limite). Aucun fichier de l'optique n'est touché ici et le même test passait à la fusion ; c'est une lenteur, pas une régression constatée, mais le test reste fragile (à suivre : sa durée frôle le délai).
+- **Prochaines tâches** : MV-0 (essai par un auteur) ; revérifier en route les plans qui suivent ; fantôme et trajet de l'arrivée ; clés sur plusieurs objets.
+
 ## Fusion de `main` dans la branche des mouvements, puis dans `main` (2026-12-05)
 
 Base : branche `claude/vibrant-goldberg-rk5rv8` (`92e6398`) et `main` (`e6630d4` : Config Mesh, démos joueur, tri des niveaux).

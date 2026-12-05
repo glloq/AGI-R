@@ -465,6 +465,8 @@
 .rx-chip[aria-checked="true"] { border-color: #ff8fd1; color: #ffd3ec; background: #2a1a26; }
 .rx-keys { color: #ffd3ec; font-size: .78rem; }
 .rx-pose { height: 24px; padding: 0 8px; border: 1px solid #ff8fd1; border-radius: 6px; background: #2a1a26; color: #ffd3ec; font-size: .78rem; cursor: pointer; }
+.rx-arrival { height: 24px; padding: 0 8px; border: 1px solid #6fb7ff; border-radius: 6px; background: #14263a; color: #cfe6ff; font-size: .78rem; cursor: pointer; }
+.rx-arrival.rx-on { background: #6fb7ff; color: #0d1b28; }
 .rx-recording { border-color: #ff5a5a !important; background: #3a1414 !important; color: #ffd0d0 !important; }
 .rx-views { display: inline-flex; margin-left: auto; border: 1px solid #2c3f4c; border-radius: 6px; overflow: hidden; text-transform: none; letter-spacing: 0; }
 .rx-views button { height: 22px; padding: 0 8px; border: 0; background: transparent; color: var(--muted); font-size: .74rem; font-weight: 600; cursor: pointer; }
@@ -484,7 +486,7 @@
 .rx-tl-ruler { height: 18px; background: transparent; border-bottom: 1px solid #2c3f4c; cursor: col-resize; touch-action: none; }
 .rx-tick { position: absolute; bottom: 0; height: 6px; border-left: 1px solid #2c3f4c; color: var(--muted); font-size: .66rem; }
 .rx-tick:not(:empty) { height: 16px; padding-left: 2px; }
-.rx-bar { --bar: var(--rx-do); position: absolute; top: 3px; height: 18px; min-width: 6px; box-sizing: border-box; overflow: hidden; border: 1px solid var(--bar); border-radius: 4px; background: color-mix(in srgb, var(--bar) 28%, #101b23); color: #eaf6ff; font-size: .7rem; line-height: 16px; cursor: grab; touch-action: none; }
+.rx-bar { --bar: var(--rx-do); position: absolute; top: 3px; height: 18px; min-width: 6px; box-sizing: border-box; border: 1px solid var(--bar); border-radius: 4px; background: color-mix(in srgb, var(--bar) 28%, #101b23); color: #eaf6ff; font-size: .7rem; line-height: 16px; cursor: grab; touch-action: none; }
 .rx-bar[data-family="motion"] { --bar: #ff8fd1; }
 .rx-bar[data-family="camera"] { --bar: #7fd8ff; }
 .rx-bar[data-family="robot"] { --bar: #b6f07a; }
@@ -492,7 +494,7 @@
 .rx-bar[data-family="time"] { --bar: #9fd0ff; }
 .rx-bar[data-family="say"], .rx-bar[data-family="sound"] { --bar: #8fe3c9; }
 .rx-bar[data-family="memory"], .rx-bar[data-family="send"] { --bar: #c9b8ff; }
-.rx-bar-text { padding: 0 4px; white-space: nowrap; pointer-events: none; }
+.rx-bar-text { display: block; overflow: hidden; padding: 0 4px; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .rx-diamond { width: 12px; min-width: 0; height: 12px; top: 6px; margin-left: -6px; border-radius: 2px; transform: rotate(45deg); background: var(--bar); }
 .rx-elastic { border-style: dashed; background: repeating-linear-gradient(90deg, transparent 0 6px, color-mix(in srgb, var(--bar) 25%, transparent) 6px 10px); }
 .rx-open-end { border-right-style: dotted; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--bar) 28%, #101b23) 0 6px, #101b23 6px 10px); }
@@ -500,5 +502,10 @@
 .rx-bar[data-posing] { box-shadow: 0 0 0 2px #ff5a5a; }
 .rx-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .rx-key-mark { position: absolute; top: 4px; width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg); background: #ffd3ec; border: 1px solid #2a1a26; pointer-events: none; }
-.rx-bar-edge { position: absolute; top: 0; right: 0; width: 6px; height: 100%; cursor: ew-resize; background: color-mix(in srgb, var(--bar) 60%, transparent); }
+/* Keys dragged along the bar (or ← →): a larger target than the drawing, outline when focused. */
+.rx-key-mark[tabindex] { z-index: 1; pointer-events: auto; cursor: ew-resize; }
+.rx-key-mark[tabindex]::after { content: ''; position: absolute; inset: -6px; }
+.rx-key-mark[tabindex]:focus-visible { outline: 2px solid #ffd166; outline-offset: 2px; }
+.rx-bar[data-dragging] .rx-key-mark { transition: none; }
+.rx-bar-edge { position: absolute; top: 0; right: 0; width: 6px; height: 100%; border-radius: 0 3px 3px 0; cursor: ew-resize; background: color-mix(in srgb, var(--bar) 60%, transparent); }
 .rx-playhead { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid #ff5a5a; pointer-events: none; }

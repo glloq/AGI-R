@@ -173,6 +173,18 @@ export interface FieldsContext {
   readonly pipette: (key: string, apply: (id: string) => boolean) => HTMLElement;
   /** Key posing in the view on this action (« Poser des clés »), when the card offers it. */
   readonly posing?: { readonly active: boolean; toggle(): void } | undefined;
+  /** « Montrer l'arrivée »: the view shows the room when this action ends, until clicked again. */
+  readonly arrival?: { readonly active: boolean; toggle(): void } | undefined;
+}
+
+/** The button « Montrer l'arrivée » of an action that moves an object, when the card offers it. */
+function arrivalButton(context: FieldsContext): HTMLElement[] {
+  if (!context.arrival) return [];
+  const on = context.arrival.active;
+  return [button(on ? '◉ Arrivée montrée' : '◎ Montrer l’arrivée', {
+    class: `rx-arrival${on ? ' rx-on' : ''}`, 'data-key': `${context.key}.arrival`, 'aria-pressed': String(on),
+    title: on ? 'La vue montre la salle à la fin de cette action ; cliquez pour revenir à la salle telle qu’elle est posée' : 'Montre dans la vue où l’objet arrive, à la fin de cette action (rien n’est changé dans la salle)',
+  }, () => context.arrival!.toggle())];
 }
 
 /** The object without one of its fields. */
@@ -271,6 +283,7 @@ export function motionFields(context: FieldsContext, step: Step): { inline: (Nod
           numberField(`${key}.seconds`, motionDuration(step.tracks), seconds => put(stretchMotion(step, seconds)), { min: 0.05, max: 600, step: 0.1, label: 'Durée (s) : les clés gardent leur part du trajet' }), ' s',
           el('span', { class: 'rx-hint', text: ` ${motionSummary(step.tracks)}` }));
       }
+      inline.push(...arrivalButton(context));
       if (context.posing) {
         const record = button(context.posing.active ? '■ Terminer' : '◆ Poser des clés', { class: `rx-pose${context.posing.active ? ' rx-recording' : ''}`, 'data-key': `${key}.pose`, 'aria-pressed': String(context.posing.active), title: 'Mode « Enregistrer » : déplacez, tournez ou redimensionnez l’objet dans la vue, la tête de lecture de la chronologie dit quand (K ou Entrée pose la clé, Échap sort)' }, () => context.posing!.toggle());
         inline.push(record);
@@ -331,7 +344,7 @@ export function motionFields(context: FieldsContext, step: Step): { inline: (Nod
       inline.push(select(`${key}.motion`, motions.map(item => [item.id, `« ${item.label} »`] as const), step.motion, id => put({ ...step, motion: id }), 'Mouvement enregistré'), ' sur ');
       const ok = (target: Entity) => (motion ? motionRefusals(motion, target, linkedTo(room, target.id))[0] : undefined);
       inline.push(...targetField(context, 'entity', step.entity, room.entities.filter(item => !item.structure && !ok(item)), target => put({ ...step, entity: target.id }), ok));
-      if (motion) inline.push(el('span', { class: 'rx-hint', text: ` ${motionSummary(motion.tracks)}` }));
+      if (motion) inline.push(el('span', { class: 'rx-hint', text: ` ${motionSummary(motion.tracks)}` }), ...arrivalButton(context));
       return { inline, below };
     }
     case 'shot': return shotFields(context, step);

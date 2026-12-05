@@ -1,4 +1,4 @@
-import { keyTimes } from '../../content/motion-edit';
+import { keyTimes, moveKeysAt, removeKeysAt } from '../../content/motion-edit';
 import { delayFor, reactionTimeline, type TimelineItem, type TimelineLane } from '../../content/reaction-timeline';
 import { stepFamily, stepText } from '../../content/reaction-words';
 import type { Reaction, Step } from '../../content/reactions';
@@ -44,10 +44,14 @@ export interface TimelineViewHost {
   setCameraView(on: boolean): void;
   /** « + action » at the play head. */
   addAt(seconds: number): void;
+  /** A message in the status bar (a key that cannot go there). */
+  report(text: string): void;
 }
 
 const laneNames: Readonly<Record<Exclude<TimelineLane, 'object'>, string>> = { camera: 'Caméra', robot: 'R-01', sound: 'Sons', text: 'Textes', logic: 'Logique' };
 const laneOrder: readonly TimelineLane[] = ['object', 'camera', 'robot', 'sound', 'text', 'logic'];
+/** The key that had the focus before a change redrew the timeline (`<path>@<time>`): it gets it back. */
+let refocus: string | undefined;
 const comma = (value: number) => `${Math.round(value * 100) / 100}`.replace('.', ',');
 
 /** A step with another duration, when it has one the timeline can stretch. */
@@ -151,9 +155,19 @@ export function timelineView(host: TimelineViewHost, stretchMotion: (step: Extra
       ...(host.now.has(key) ? { 'data-now': '' } : {}), ...(host.posing?.join('.') === key ? { 'data-posing': '' } : {}),
     });
     if (!instant) node.append(el('span', { class: 'rx-bar-text', text: `${item.band ? `${item.band} · ` : ''}${stepText(room, item.step)}${item.duration === undefined ? ' ?' : ''}` }));
-    // The keys of a mouvement, as diamonds where they are.
+    // The keys of a mouvement, as diamonds where they are: dragged (or ← →) to another time.
     if (item.step.do === 'animate' && length > 0) {
-      for (const time of keyTimes(item.step)) node.append(el('i', { class: 'rx-key-mark', style: `left:${(time / length) * 100}%`, title: `Clé à ${comma(time)} s`, 'data-rx-key-at': String(time) }));
+      const animate = item.step;
+      for (const time of keyTimes(animate)) {
+        const mark = el('i', {
+          class: 'rx-key-mark', style: `left:${(time / length) * 100}%`, 'data-rx-key-at': String(time),
+          title: host.editing ? `Clé à ${comma(time)} s — glisser (ou ← →) pour la déplacer, Suppr pour la retirer` : `Clé à ${comma(time)} s`,
+          ...(host.editing ? { tabindex: '0', role: 'slider', 'aria-label': `Clé à ${comma(time)} s`, 'aria-valuenow': String(time), 'aria-valuemin': '0', 'aria-valuemax': '600' } : {}),
+        });
+        if (host.editing) keyMark(mark, animate, time, item.path, track, length);
+        node.append(mark);
+        if (refocus === `${key}@${time}`) { refocus = undefined; queueMicrotask(() => mark.focus()); }
+      }
     }
     node.ondblclick = () => host.open(item.path);
     node.onkeydown = event => { if (event.key === 'Enter') host.open(item.path); };
@@ -196,6 +210,49 @@ export function timelineView(host: TimelineViewHost, stretchMotion: (step: Extra
       };
     }
     return node;
+  }
+
+  /** A diamond of a key: dragged along the bar, or moved by ← → (0,1 s, Maj : 1 s); Suppr retires it. */
+  function keyMark(mark: HTMLElement, step: Extract<Step, { do: 'animate' }>, time: number, path: Path, track: HTMLElement, length: number) {
+    const move = (to: number) => {
+      const target = Math.max(0, Math.round(to * 10) / 10);
+      if (Math.abs(target - time) < 0.025) return;
+      const next = moveKeysAt(step, time, target);
+      if (!next) { host.report(`Une clé est déjà à ${comma(target)} s : déplacez-la d’abord, ou retirez-en une.`); return; }
+      if (document.activeElement === mark) refocus = `${path.join('.')}@${target}`;
+      host.change(path, next, `Clé déplacée de ${comma(time)} s à ${comma(target)} s (Ctrl+Z pour revenir).`);
+    };
+    mark.onkeydown = event => {
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        event.stopPropagation();
+        move(time + (event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 1 : 0.1));
+      } else if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault();
+        event.stopPropagation();
+        const next = removeKeysAt(step, time);
+        if (!next) { host.report('C’est la dernière clé : retirez plutôt l’action.'); return; }
+        host.change(path, next, `Clé de ${comma(time)} s retirée (Ctrl+Z pour revenir).`);
+      }
+    };
+    mark.onclick = event => event.preventDefault();
+    mark.onpointerdown = event => {
+      event.stopPropagation();
+      const rect = track.getBoundingClientRect();
+      const x0 = event.clientX;
+      const bar = mark.parentElement!;
+      mark.setPointerCapture(event.pointerId);
+      const at = (clientX: number) => Math.max(0, time + ((clientX - x0) / rect.width) * total);
+      mark.onpointermove = moved => { mark.style.left = `${(at(moved.clientX) / Math.max(length, at(moved.clientX))) * 100}%`; bar.dataset.dragging = ''; };
+      mark.onpointerup = up => {
+        mark.onpointermove = null;
+        mark.onpointerup = null;
+        delete bar.dataset.dragging;
+        up.preventDefault();
+        if (Math.abs(up.clientX - x0) < 3) return;
+        move(at(up.clientX));
+      };
+    };
   }
   return box;
 }

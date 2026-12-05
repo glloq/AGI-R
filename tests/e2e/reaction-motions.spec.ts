@@ -139,3 +139,49 @@ test('ambiance : dans « Construire », un objet reçoit un effet en boucle et d
   await preset.selectOption('');
   await expect(box.locator('[data-ambiance-mode]')).toHaveCount(0);
 });
+
+test('mouvements : une clé se glisse sur la chronologie, « Montrer l’arrivée » montre la fin dans la vue', async ({ page }, testInfo) => {
+  await openReactions(page);
+  const card = page.locator('[data-rx-card]');
+  const sentence = card.locator('[data-rx-sentence]');
+  const status = page.locator('[data-auto-message]');
+  await page.locator('[data-rx-reaction="open-gate"]').click();
+
+  // « Montrer l'arrivée » in the list: the view shows the end of the action; again: back.
+  const arrival = card.locator('[data-key="do.0.arrival"]');
+  await expect(arrival).toHaveAttribute('aria-pressed', 'false');
+  await arrival.click();
+  await expect(card.locator('[data-key="do.0.arrival"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(status).toContainText('La vue montre la salle à 2 s');
+  await shot(page, testInfo, 'mouvements-arrivee');
+  await card.locator('[data-key="do.0.arrival"]').click();
+  await expect(card.locator('[data-key="do.0.arrival"]')).toHaveAttribute('aria-pressed', 'false');
+
+  // The timeline: the key at 2 s moved by the keyboard (0,1 s a press), then dragged back by the mouse.
+  await card.locator('[data-rx-do-view="timeline"]').click();
+  const keyAt = (time: string) => card.locator(`[data-rx-bar="0"] [data-rx-key-at="${time}"]`);
+  await keyAt('2').focus();
+  for (let press = 0; press < 5; press++) await page.keyboard.press('ArrowRight');
+  await expect(keyAt('2.5')).toHaveCount(1);
+  await expect(sentence).toContainText('monte de 1,1 m (2 clés, 2,5 s)');
+  await expect(status).toContainText('Clé déplacée');
+  const track = await card.locator('[data-rx-row="e:gate"]').boundingBox();
+  const mark = await keyAt('2.5').boundingBox();
+  const total = Number(await card.locator('.rx-timeline-grid').evaluate(grid => getComputedStyle(grid).getPropertyValue('--rx-total')));
+  const perSecond = track!.width / total;
+  await page.mouse.move(mark!.x + mark!.width / 2, mark!.y + mark!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(mark!.x + mark!.width / 2 + perSecond * 1, mark!.y + mark!.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(card.locator('[data-rx-bar="0"] [data-rx-key-at]')).toHaveCount(2);
+  const moved = Number(await card.locator('[data-rx-bar="0"] [data-rx-key-at]').nth(1).getAttribute('data-rx-key-at'));
+  expect(moved).toBeGreaterThan(3.2);
+  expect(moved).toBeLessThan(3.8);
+  // A key cannot land on another: said, nothing changed.
+  await keyAt('0').focus();
+  await page.keyboard.press('Shift+ArrowLeft');
+  await expect(keyAt('0')).toHaveCount(1);
+  // Undo takes the drag back.
+  await page.keyboard.press('Control+z');
+  await expect(keyAt('2.5')).toHaveCount(1);
+});

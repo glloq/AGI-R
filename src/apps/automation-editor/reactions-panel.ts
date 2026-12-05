@@ -16,7 +16,7 @@ import type { World } from '../../runtime/world';
 import { icon, type IconName } from '../icons';
 import { button, el, glyph, iconButton, iconNode, numberField, select, textField } from './reaction-dom';
 import { motionFields, motionPickGroups, motionStep, motionSubject, motionSubjectGroups } from './reaction-step-fields';
-import { replaceAtPath, timingAt, withDelay, withStart } from '../../content/reaction-timeline';
+import { reactionTimeline, replaceAtPath, timingAt, withDelay, withStart } from '../../content/reaction-timeline';
 import { stretchMotion } from '../../content/motion-edit';
 import type { AnimationEngine, CameraPose } from '../../runtime/animation/engine';
 import { ReactionPosing } from './reaction-posing';
@@ -38,6 +38,9 @@ export interface ReactionsPanelHost {
   report(text: string): void;
   /** Commits a room through the editor: one undo step; false when refused. */
   commit(candidate: Room): boolean;
+  /** Ctrl+Z / Ctrl+Y from a key, a bar or a button of the panel that has the focus (a text field keeps its own). */
+  undo?(): void;
+  redo?(): void;
   /** The object selected in the 3D view or the tree. */
   selected(): string | undefined;
   /** Selects an object in the 3D view (to show what a field names). */
@@ -200,7 +203,30 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     changed: () => renderCard(),
   });
   /** The preview runs while the timeline is shown or keys are posed, in the edit view only. */
-  const syncPreview = () => posing.show(editing() && chosen?.kind === 'reaction' && (doView === 'timeline' || posing.active));
+  /** « Montrer l'arrivée »: the action (path key) whose end the view shows in the list, if any. */
+  let arrival: string | undefined;
+  const syncPreview = () => {
+    if (arrival !== undefined && (doView === 'timeline' || posing.active || !editing() || chosen?.kind !== 'reaction')) arrival = undefined;
+    posing.show(editing() && chosen?.kind === 'reaction' && (doView === 'timeline' || posing.active || arrival !== undefined));
+  };
+  /** « Montrer l'arrivée » of the action at `path`, index `index`: the play head at its end, shown in the view. */
+  function arrivalFor(path: ListPath, index: number, reaction: Reaction) {
+    const at = [...path, index] as (number | ListKey)[];
+    const key = at.join('.');
+    return {
+      active: arrival === key,
+      toggle: () => {
+        if (arrival === key) { arrival = undefined; posing.seek(0); syncPreview(); renderCard(); return; }
+        const item = reactionTimeline(reaction.do, room?.motions ?? []).items.find(entry => entry.path.join('.') === key);
+        if (!item) return;
+        arrival = key;
+        posing.seek(item.start + (item.duration ?? 0));
+        syncPreview();
+        renderCard();
+        host.report(`La vue montre la salle à ${String(Math.round((item.start + (item.duration ?? 0)) * 100) / 100).replace('.', ',')} s : où l’objet arrive. Rien n’est changé dans la salle ; cliquez à nouveau pour revenir.`);
+      },
+    };
+  }
   /** Posing keys on the action « Animer » at `path`, index `index` (its « ◆ Poser des clés » button). */
   function posingFor(path: ListPath, index: number) {
     const at = [...path, index] as (number | ListKey)[];
@@ -723,6 +749,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     return box;
   }
   function stepRow(path: ListPath, step: Step, index: number, count: number, now: string | undefined) {
+    // The reaction as stored (the arrival is read from it), when the card is valid.
+    const shownReaction = draft && !issue ? reactions().find(item => item.id === draft!.id) : undefined;
     const list = listKey(path);
     const key = `${list}.${index}`;
     const put = (next: Step) => changeSteps(path, items => items.map((item, at) => (at === index ? next : item)));
@@ -810,6 +838,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const fields = room ? motionFields({
       room, key, put, report: text => host.report(text), pipette: pipetteButton,
       posing: step.do === 'animate' ? posingFor(path, index) : undefined,
+      arrival: editing() && shownReaction && (step.do === 'animate' || step.do === 'motion') ? arrivalFor(path, index, shownReaction) : undefined,
     }, step) : undefined;
     if (fields) line.append(...fields.inline);
     if (step.start === 'with' || step.delay) {
@@ -1034,6 +1063,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         renderCard();
         card.querySelector<HTMLElement>('[data-rx-picker="do"] [data-rx-pick]')?.focus();
       },
+      report: text => host.report(text),
     }, stretchMotion);
   }
   function reactionCard(reaction: Reaction) {
@@ -1372,6 +1402,15 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     }, { signal });
   }
   root.addEventListener('keydown', event => {
+    const target = event.target as HTMLElement;
+    const ctrl = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+    if (ctrl && (key === 'z' || key === 'y') && host.editing() && !target.closest('input, textarea, select, [contenteditable="true"]')) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (key === 'z' && !event.shiftKey) host.undo?.(); else host.redo?.();
+      return;
+    }
     if (event.key !== 'Escape') return;
     if (pipette) {
       event.stopPropagation();
