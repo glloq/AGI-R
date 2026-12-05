@@ -12,6 +12,7 @@ import { MODEL_ID } from './model-manifest';
 import { animationsSchema } from './animation/schema';
 import { validateAnimations } from './animation/validate';
 import { memoriesSchema, reactionsSchema, validateReactions, type Memory } from './reactions';
+import { meshIssues, meshSchema } from './mesh-config';
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
 const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
@@ -555,7 +556,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 33;
+export const ROOM_SCHEMA_VERSION = 34;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -787,8 +788,17 @@ function toV33(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 33 };
 }
 
+/**
+ * v33 → v34 (ADR 0079): entities may carry a mesh configuration (`entity.mesh`: collision LOD and
+ * its lock, robot, camera, light, received shadows, visibility). Only an optional field: an older
+ * room is unchanged but for its version, and every entity keeps the behaviour of its `solid`.
+ */
+function toV34(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 34 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -1103,6 +1113,8 @@ export const roomDocumentSchema = z.strictObject({
      */
     importedModel: z.optional(z.string().check(z.regex(MODEL_ID))),
     castShadow: z.optional(z.boolean()),
+    /** Mesh configuration (v34, ADR 0079, content/mesh-config.ts): collisions, light, shadows, visibility. */
+    mesh: z.optional(meshSchema),
     /**
      * Reading view (« Inspecter », v6): a short text and/or a procedural picture shown sharp in a
      * panel, whatever the graphics profile. Only reachable when the robot sees the entity.
@@ -1291,6 +1303,7 @@ export const roomDocumentSchema = z.strictObject({
     if ((shape === 'ramp' || shape === 'stairs') !== (slope !== undefined)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'slope'], message: 'Une rampe ou un escalier exige une pente (sens de montée), et eux seuls en ont une.' });
     }
+    for (const message of meshIssues(room.entities[index]!)) context.addIssue({ code: 'custom', path: ['entities', index, 'mesh'], message });
     if (mechanism?.type === 'zone' && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une zone de déclenchement ne peut pas être solide.' });
     }

@@ -29,7 +29,7 @@ const valid = (more: Record<string, unknown>, entities?: unknown[], links?: unkn
   roomSchema.safeParse({ ...animatedRoom({ entities: entities ?? [toggle('s'), door('d'), lamp('l')], links: links ?? [] }), ...more });
 
 test('schéma v33 : une salle v32 se relit à l’identique, sans réaction ni moteur de réactions', () => {
-  expect(ROOM_SCHEMA_VERSION).toBe(33);
+  expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(33);
   const current = room({});
   expect(roomSchema.parse(migrateRoom({ ...current, schemaVersion: 32 }))).toEqual(current);
   expect(new World(current).reactions).toBeUndefined();

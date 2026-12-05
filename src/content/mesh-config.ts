@@ -1,0 +1,255 @@
+import * as z from 'zod/mini';
+import { kitAssetFits } from './asset-kit';
+import type { Entity, Room } from './room';
+
+/**
+ * Mesh configuration of an entity (schema v34, ADR 0079): what its mesh is to each subsystem of the
+ * engine — the robot's collisions, the camera, light (lasers, projector, photo, lamps), shadows and
+ * the picture. Pure: no Three.js, no DOM. The runtime reads the resolved values through the
+ * registries built once per room (`runtime/mesh-registry.ts`); the editor writes them.
+ *
+ * Every field is optional and its absence keeps the behaviour of a room older than v34: `solid`
+ * still says whether the entity collides, `colliders` how, `castShadow` whether it shadows.
+ */
+
+/** Kind of mesh shown in the scene tree (its coloured icon) and chosen first in « Config Mesh ». */
+export type MeshKind = 'visual' | 'simple' | 'geometric' | 'trigger';
+
+/**
+ * Collision LOD. `none`: no collider (not solid). `primitive`: the entity box. `compound`: a few
+ * boxes of the model (table top and legs, imported COL_ boxes). `hull`, `simplified`, `precise`:
+ * boxes baked in the editor from the geometry (`content/collision-bake.ts`), coarse to fine; the
+ * engine only ever collides axis-aligned boxes. `auto`: the editor picks (compound when the model
+ * has boxes of its own, else primitive; a geometric mesh is baked simplified).
+ */
+export type CollisionLod = 'none' | 'primitive' | 'compound' | 'hull' | 'simplified' | 'precise' | 'auto';
+export type PhysicsMode = 'static' | 'kinematic' | 'dynamic';
+
+/** Stored values of `entity.mesh`: only what differs from the default is written. */
+export const meshSchema = z.strictObject({
+  /** Collisions follow the geometry (hull, simplified or precise boxes) rather than primitives. */
+  geometric: z.optional(z.literal(true)),
+  /** Collision LOD chosen by the author (absent: automatic). */
+  lod: z.optional(z.enum(['primitive', 'compound', 'hull', 'simplified', 'precise'])),
+  /** The LOD of a puzzle-critical object: never changed by a group, a multiple selection or a re-bake. */
+  lock: z.optional(z.literal(true)),
+  /** The robot drives through it (and never stands on it). */
+  robot: z.optional(z.literal(false)),
+  /** The editor and game camera pass through it. */
+  camera: z.optional(z.literal(false)),
+  /** Light goes through it: laser beams, photo projections, the camera's sight, lamps. */
+  optics: z.optional(z.literal(false)),
+  /** Shadows of the room are not drawn on it. */
+  receiveShadow: z.optional(z.literal(false)),
+  /** Not drawn in play (it still collides when solid): an invisible wall, a hidden stop. */
+  hidden: z.optional(z.literal(true)),
+});
+export type MeshConfig = z.infer<typeof meshSchema>;
+
+type MeshEntity = Pick<Entity, 'angle' | 'tilt' | 'solid' | 'mechanism' | 'colliders' | 'mesh' | 'shape' | 'grippable' | 'mount' | 'backstage' | 'structure' | 'model' | 'importedModel' | 'size' | 'id'>;
+
+export const meshKindLabels: Record<MeshKind, string> = {
+  visual: 'Visuel uniquement', simple: 'Collision simplifiée', geometric: 'Collision géométrique', trigger: 'Volume déclencheur',
+};
+export const lodLabels: Record<CollisionLod, string> = {
+  none: 'Aucune', primitive: 'Primitive', compound: 'Primitives combinées', hull: 'Enveloppe convexe',
+  simplified: 'Mesh simplifié', precise: 'Mesh précis', auto: 'Automatique',
+};
+export const physicsLabels: Record<PhysicsMode, string> = { static: 'Statique', kinematic: 'Cinématique', dynamic: 'Dynamique' };
+
+/** The kind of an entity's mesh, from its data (never stored apart from it). */
+export function meshKind(entity: Pick<Entity, 'solid' | 'mechanism' | 'mesh'>): MeshKind {
+  if (entity.mechanism?.type === 'zone') return 'trigger';
+  if (!entity.solid) return 'visual';
+  return entity.mesh?.geometric ? 'geometric' : 'simple';
+}
+
+/** LOD as chosen (`auto` when the author left it to the editor). */
+export function chosenLod(entity: MeshEntity): CollisionLod {
+  if (!entity.solid) return 'none';
+  return entity.mesh?.lod ?? 'auto';
+}
+
+/** LOD in effect: what the robot actually collides with. */
+export function effectiveLod(entity: MeshEntity): Exclude<CollisionLod, 'auto'> {
+  if (!entity.solid) return 'none';
+  if (entity.mesh?.lod) return entity.mesh.lod;
+  if (!entity.colliders) return 'primitive';
+  return entity.mesh?.geometric ? 'simplified' : 'compound';
+}
+
+/** Mechanisms whose body moves in play (opened, lifted, turned, carried). */
+const MOVING = new Set<string>(['door', 'slider', 'elevator', 'articulated', 'mirror', 'lens', 'splitter', 'prism', 'aperture', 'gear', 'item', 'optical-filter', 'selector']);
+
+/** Whether an animation of the room moves, turns or lights the entity. */
+function animated(entity: Pick<Entity, 'id'>, room?: Pick<Room, 'animations'>) {
+  return room?.animations?.clips.some(clip => clip.tracks.some(track => 'targets' in track && (track.targets as readonly string[]).includes(entity.id))) ?? false;
+}
+
+/** Physical behaviour, read from the data: what moves it decides, never a second field. */
+export function physicsMode(entity: MeshEntity, room?: Pick<Room, 'animations'>): PhysicsMode {
+  const type = entity.mechanism?.type;
+  if (type === 'push-block') return 'dynamic';
+  if ((type && MOVING.has(type)) || entity.grippable || entity.mount !== undefined) return 'kinematic';
+  if (animated(entity, room)) return 'kinematic';
+  return 'static';
+}
+
+/** Mechanisms that must be solid (validation of room.ts). */
+const SOLID_ONLY = new Set<string>(['elevator', 'photo-clue', 'photo-reader', 'push-block']);
+/** Mechanisms that are never solid. */
+const NEVER_SOLID = new Set<string>(['plate', 'weight-plate', 'lens', 'lever', 'gear', 'item', 'decal', 'zone']);
+
+/** Whether the entity is plain decor (no mechanism, no walking surface, not carried). */
+function decor(entity: MeshEntity) {
+  return !entity.mechanism && !entity.grippable && entity.shape !== 'ramp' && entity.shape !== 'stairs' && entity.mount === undefined && !entity.backstage;
+}
+
+/**
+ * The kinds this entity may take, as room validation allows them: a lens is never solid, a lift
+ * always is, only decor may follow its geometry or become a trigger volume. The plan's structure
+ * keeps its kind (the floor plan rebuilds it).
+ */
+export function allowedKinds(entity: MeshEntity, room?: Pick<Room, 'animations'>): MeshKind[] {
+  const current = meshKind(entity);
+  if (entity.structure) return [current];
+  if (current === 'trigger') return entity.mechanism?.type === 'zone' ? ['trigger', 'visual', 'simple'] : ['trigger'];
+  // A prop turned freely (or tilted) cannot become a mechanism: mechanisms turn by quarter turns.
+  // An animated prop keeps a visual for its tracks.
+  if (decor(entity)) return entity.angle || entity.tilt || animated(entity, room) ? ['visual', 'simple', 'geometric'] : ['visual', 'simple', 'geometric', 'trigger'];
+  const type = entity.mechanism?.type;
+  if (entity.shape === 'ramp' || entity.shape === 'stairs' || entity.grippable || entity.mount !== undefined || entity.backstage || (type && NEVER_SOLID.has(type))) return ['visual'];
+  if (type && SOLID_ONLY.has(type)) return ['simple'];
+  return ['visual', 'simple'];
+}
+
+/**
+ * LODs offered for a kind: primitives for a simple mesh (combined ones only when the model has
+ * boxes to combine), baked geometry for a geometric mesh (only when the geometry is known).
+ */
+export function allowedLods(entity: MeshEntity, kind: MeshKind, options: { compound: boolean; geometry: boolean }): CollisionLod[] {
+  if (kind === 'visual' || kind === 'trigger') return ['none'];
+  if (kind === 'geometric') return options.geometry ? ['auto', 'hull', 'simplified', 'precise'] : [];
+  return decor(entity) && options.compound ? ['auto', 'primitive', 'compound'] : ['auto', 'primitive'];
+}
+
+/** Which settings of « Config Mesh » apply to a kind (the panel shows these only). */
+export function meshSettings(entity: MeshEntity, room?: Pick<Room, 'animations'>) {
+  const kind = meshKind(entity);
+  const collides = kind === 'simple' || kind === 'geometric';
+  const isDecor = decor(entity);
+  return {
+    kind,
+    lod: collides,
+    lock: collides,
+    /** Static decor may become a pushed block (dynamic) and back. */
+    physics: collides,
+    physicsChoice: collides && !entity.structure && !entity.angle && !entity.tilt && (isDecor || entity.mechanism?.type === 'push-block') && physicsMode(entity, room) !== 'kinematic',
+    robot: collides,
+    camera: collides,
+    /** Lasers, projector, sight, lamps: only a solid stops light. */
+    optics: collides,
+    /** The gripper takes small light props (validation decides which). */
+    grip: kind === 'visual' && !entity.structure && !entity.mechanism && Math.max(...entity.size) <= 0.24,
+    shadows: kind !== 'trigger' && entity.mechanism?.type !== 'light' && entity.mechanism?.type !== 'decal',
+    visibility: kind !== 'trigger' && !entity.backstage,
+  };
+}
+
+/** Writes `mesh` back without empty values (only what differs from the defaults is stored). */
+export function withMesh<T extends { mesh?: MeshConfig | undefined }>(entity: T, patch: Partial<Record<keyof MeshConfig, unknown>>): T {
+  const next = { ...entity.mesh, ...patch } as Record<string, unknown>;
+  for (const [key, value] of Object.entries(next)) if (value === undefined) delete next[key];
+  const copy = { ...entity };
+  if (Object.keys(next).length) copy.mesh = next as MeshConfig;
+  else delete copy.mesh;
+  return copy;
+}
+
+/** Room validation of `mesh` (called from room.ts): settings that would mean nothing are refused. */
+export function meshIssues(entity: MeshEntity): string[] {
+  const mesh = entity.mesh;
+  if (!mesh) return [];
+  const issues: string[] = [];
+  const collision = mesh.geometric || mesh.lod || mesh.lock || mesh.robot === false || mesh.camera === false || mesh.optics === false;
+  if (collision && !entity.solid) issues.push('Config Mesh : les réglages de collision ne valent que pour un objet solide.');
+  if (mesh.geometric && !decor(entity)) issues.push('Config Mesh : seule une pièce de décor suit sa géométrie.');
+  if (mesh.lod === 'compound' && mesh.geometric) issues.push('Config Mesh : une collision géométrique n’est pas faite de primitives.');
+  if ((mesh.lod === 'hull' || mesh.lod === 'simplified' || mesh.lod === 'precise') && !mesh.geometric) issues.push('Config Mesh : ce LOD suit la géométrie (type « Collision géométrique »).');
+  if (mesh.lod && mesh.lod !== 'primitive' && !entity.colliders) issues.push('Config Mesh : ce LOD demande ses boîtes de collision.');
+  if (mesh.lod === 'primitive' && entity.colliders) issues.push('Config Mesh : une primitive n’a pas de boîtes de collision.');
+  if (mesh.hidden && entity.mechanism?.type === 'zone') issues.push('Config Mesh : une zone est déjà invisible en jeu.');
+  if (mesh.hidden && entity.mechanism?.type === 'decal' && entity.mechanism.clue) issues.push('Config Mesh : un indice nécessaire n’est jamais masqué.');
+  return issues;
+}
+
+type Collider = NonNullable<Entity['colliders']>[number];
+type Convertible = Entity;
+
+/** The entity without its collision boxes. */
+function boxless(entity: Convertible): Convertible {
+  const next = { ...entity };
+  delete next.colliders;
+  return next;
+}
+
+/** A kit model that does not suit the new mechanism (or plain decor) gives way to the default visual. */
+function fitted(entity: Convertible): Convertible {
+  if (!entity.model || kitAssetFits(entity.model, entity.mechanism?.type)) return entity;
+  const next = { ...entity };
+  delete next.model;
+  return next;
+}
+
+/** Collision fields of `mesh`, dropped when the entity stops colliding. */
+const COLLISION_KEYS = { geometric: undefined, lod: undefined, lock: undefined, robot: undefined, camera: undefined, optics: undefined } as const;
+
+/**
+ * The entity as another kind of mesh (pure). `boxes`: the collision boxes the editor computed for
+ * it — the model's own boxes for a simple mesh (absent: its box), baked ones for a geometric mesh
+ * (required). A trigger volume is a zone mechanism; leaving it drops the zone.
+ */
+export function toKind(entity: Convertible, kind: MeshKind, boxes?: readonly Collider[]): Convertible {
+  return fitted(kindOf(entity, kind, boxes));
+}
+
+function kindOf(entity: Convertible, kind: MeshKind, boxes?: readonly Collider[]): Convertible {
+  let next = boxless(entity);
+  if (meshKind(entity) === 'trigger' && kind !== 'trigger') delete next.mechanism;
+  switch (kind) {
+    case 'visual':
+      return withMesh({ ...next, solid: false }, COLLISION_KEYS);
+    case 'trigger':
+      next = { ...next, solid: false, mechanism: { type: 'zone' } };
+      delete next.mesh;
+      delete next.castShadow;
+      return next;
+    case 'simple':
+      next = withMesh({ ...next, solid: true }, { geometric: undefined, lod: undefined });
+      return boxes?.length ? { ...next, colliders: [...boxes] } : next;
+    case 'geometric':
+      if (!boxes?.length) throw new Error('Collision géométrique : aucune boîte calculée pour cet objet.');
+      return withMesh({ ...next, solid: true, colliders: [...boxes] }, { geometric: true, lod: undefined });
+  }
+}
+
+/** The entity with another collision LOD (`boxes`: the boxes of that LOD, absent for a primitive). */
+export function toLod(entity: Convertible, lod: Exclude<CollisionLod, 'none'>, boxes?: readonly Collider[]): Convertible {
+  const next = withMesh(boxless(entity), { lod: lod === 'auto' ? undefined : lod });
+  if (lod === 'primitive') return next;
+  if (!boxes?.length) {
+    if (lod === 'auto') return next;
+    throw new Error(`LOD « ${lodLabels[lod]} » : aucune boîte calculée pour cet objet.`);
+  }
+  return { ...next, colliders: [...boxes] };
+}
+
+/** Static decor becomes a block the robot pushes (dynamic), and back (pure). */
+export function toPhysics(entity: Convertible, mode: 'static' | 'dynamic', weight = 10): Convertible {
+  const rest = boxless(entity);
+  if (mode === 'dynamic') return fitted(withMesh({ ...rest, solid: true, mechanism: { type: 'push-block', weight } }, { geometric: undefined, lod: undefined }));
+  if (entity.mechanism?.type !== 'push-block') return entity;
+  const next = { ...rest };
+  delete next.mechanism;
+  return fitted(next);
+}
