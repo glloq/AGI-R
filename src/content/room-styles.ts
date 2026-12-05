@@ -57,11 +57,17 @@ export const roomStyles = {
 export type RoomStyleId = keyof typeof roomStyles;
 
 /**
- * The shell of a room, found from geometry (rooms of any origin): the slabs that cover most of
- * the footprint at the bottom (floor) and top (ceiling), and the tall thin boxes on its edges.
- * Mechanisms, kit models and markings are never part of the shell.
+ * The shell of a room: named by its floor plan when it has one, else found from geometry (rooms of
+ * any origin) — the slabs that cover most of the footprint at the bottom (floor) and top
+ * (ceiling), and the tall thin boxes on its edges. Mechanisms, kit models and markings are never
+ * part of the shell.
  */
 export function roomShell(room: Pick<Room, 'entities'>) {
+  // Built from a floor plan: every part of every room, partitions and lintels with the walls.
+  if (room.entities.some(entity => entity.structure === 'floor')) {
+    const of = (...kinds: string[]) => room.entities.filter(entity => entity.structure !== undefined && kinds.includes(entity.structure));
+    return { floor: of('floor'), ceiling: of('ceiling'), walls: of('wall', 'lintel') };
+  }
   const candidates = room.entities.filter(entity => !entity.mechanism && !entity.model && entity.shape !== 'ramp' && entity.shape !== 'stairs');
   const slabs = candidates.filter(entity => entity.size[1] <= 0.35);
   const area = (entity: Entity) => entity.size[0] * entity.size[2];

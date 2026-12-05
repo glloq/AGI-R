@@ -1,5 +1,5 @@
-import { ROOM_SCHEMA_VERSION, roomSchema, type Entity, type Room } from '../room';
-import { applyRoomStyle } from '../room-styles';
+import type { Entity, Room } from '../room';
+import { campaignRoom, singlePlan } from './rooms';
 
 type Vec3 = [number, number, number];
 
@@ -25,16 +25,12 @@ const light = (id: string, label: string, position: Vec3, intensity: number, ran
  * « Puits des niveaux » (campaign, between the vault and the core): a 6 × 6 m room under 3 m.
  * Stairs with 6 cm risers climb to a mezzanine along the east wall; its rail has a gap above a
  * weight plate. The ballast pushed through the gap falls onto the plate, which unlocks the way
- * to the core. Everything here is data: the engine knows neither the room nor its puzzle.
+ * to the core. Everything here is data: the engine knows neither the room nor its puzzle. Its
+ * structure is a 2D plan (ADR 0080), the rest is placed as before.
  */
 export function levelsRoom(): Room {
   const m = LEVELS_MEZZANINE;
   const entities: Entity[] = [
-    box('floor', 'Sol', [-3, 3], [-0.15, 0], [-3, 3], '#5f6d74'),
-    box('wall-left', 'Mur ouest', [-3.0625, -2.9375], [0, HEIGHT], [-3, 3], '#8e9ba1'),
-    box('wall-right', 'Mur est', [2.9375, 3.0625], [0, HEIGHT], [-3, 3], '#8e9ba1'),
-    box('wall-back', 'Mur sud', [-3, 3], [0, HEIGHT], [2.9375, 3.0625], '#8e9ba1'),
-    box('wall-front', 'Mur nord', [-3, 3], [0, HEIGHT], [-3.0625, -2.9375], '#8e9ba1'),
     // Mezzanine on pillars along the east wall: the robot can drive under its west half.
     box('mezzanine', 'Mezzanine', [1.2, 2.9375], [m - SLAB, m], [-2.9375, 0.6], '#6f8794', { surface: { material: 'tread-plate', tint: '#8a979e' } }),
     ...[[1.3, 0.5], [1.3, -1.9], [1.3, -2.85]].map(([x, z], index) =>
@@ -70,16 +66,12 @@ export function levelsRoom(): Room {
     light('light-north', 'Plafonnier', [-0.4, HEIGHT - 0.06, -1.6], 4, 6),
     light('light-mezzanine', 'Plafonnier', [2.1, HEIGHT - 0.06, -1.2], 3, 4),
   ];
-  const room = roomSchema.parse({
-    schemaVersion: ROOM_SCHEMA_VERSION, id: 'levels', title: 'Puits des niveaux', spawn: [0, 0, 1.9],
-    lighting: { ambient: 1, ambientColor: '#e8f0ff', ground: '#3f474b', sun: true, key: { intensity: 1.4, color: '#fff1db', azimuth: -40, elevation: 62 }, contact: true },
+  // The structure (floor, walls up to 3 m, ceiling) comes from the plan; the room keeps its own lights.
+  return campaignRoom('levels', 'Puits des niveaux', [0, 0, 1.9], singlePlan('puits', 'Puits des niveaux', 6, 6, 'technical', HEIGHT, false), {
     entities,
     links: [
       { from: 'ballast-plate', to: 'to-core', input: 'in' },
       { from: 'ballast-plate', to: 'exit-lamp', input: 'in' },
     ],
   });
-  const styled = applyRoomStyle(room, 'workshop');
-  // Keeps its own light (the style's would add reflections, which only the fluid profile shows anyway).
-  return roomSchema.parse({ ...styled, lighting: room.lighting });
 }

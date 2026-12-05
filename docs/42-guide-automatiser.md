@@ -97,9 +97,9 @@ Une mémoire se lit dans les conditions et les déclencheurs, s'écrit par les a
 
 **Garde-fou.** Une réaction en cours fait au plus 256 actions dans un même instant : « Répéter sans fin » sans attente s'arrête aussitôt, le journal et « À vérifier » le disent.
 
-### Faire bouger, filmer, faire agir R-01 (v34)
+### Faire bouger, filmer, faire agir R-01 (v35)
 
-Depuis le schéma v34 ([docs/46](46-etude-mouvements-et-mise-en-scene.md), [ADR 0080](adr/0080-mouvements-des-reactions-mise-en-oeuvre.md)), la fiche décrit aussi **comment ça bouge**, sans passer par « Animer ». La scène **Mouvements** (`?scene=mouvements`) montre chaque cas.
+Depuis le schéma v35 ([docs/46](46-etude-mouvements-et-mise-en-scene.md), [ADR 0082](adr/0082-mouvements-des-reactions-mise-en-oeuvre.md)), la fiche décrit aussi **comment ça bouge**, sans passer par « Animer ». La scène **Mouvements** (`?scene=mouvements`) montre chaque cas.
 
 **Ensemble ou l'une après l'autre.** Devant chaque action, une pastille :
 - **↓** : elle part **après** la précédente (comme avant) ;

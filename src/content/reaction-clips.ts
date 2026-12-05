@@ -3,7 +3,7 @@ import { validateAnimations } from './animation/validate';
 import type { Motion, MotionTrack, Reaction, Step } from './reactions';
 
 /**
- * The clips the reactions of a room play (v34, docs/46 § 8, ADR 0079). A mouvement, a shot of the
+ * The clips the reactions of a room play (v35, docs/46 § 8, ADR 0081). A mouvement, a shot of the
  * camera or an action of R-01 is stored in the reaction as written; the world hands it to the one
  * animation engine as a clip made here, from the room alone, the same way every time. Nothing of
  * this is saved in the room: the clips are rebuilt when a room is opened, with stable identifiers

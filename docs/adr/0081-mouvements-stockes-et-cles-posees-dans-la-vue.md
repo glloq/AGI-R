@@ -1,6 +1,8 @@
-# ADR 0079 — Les mouvements d'une réaction sont stockés tels qu'écrits et se créent en posant des clés dans la vue ; « Mettre en scène » est reporté
+# ADR 0081 — Les mouvements d'une réaction sont stockés tels qu'écrits et se créent en posant des clés dans la vue ; « Mettre en scène » est reporté
 
-Date : 2026-12-05. Statut : **accepté ; implémenté le même jour** ([ADR 0080](0080-mouvements-des-reactions-mise-en-oeuvre.md), schéma v34, lots MV-1 à MV-10 de docs/46). Rédigé avant le code ; la mise en œuvre et ses limites sont dans l'ADR 0080. Décisions du concepteur sur l'étude [docs/46](../46-etude-mouvements-et-mise-en-scene.md) (§ 13, points 2 et 3). Prolonge l'[ADR 0078](0078-les-reactions-sont-stockees-et-jouees.md) ; s'écarte de l'[ADR 0077](0077-une-suite-d-actions-est-une-sequence.md) pour les mouvements ; reporte le lot AT-2 de [docs/41](../41-etude-ateliers-du-studio.md).
+Date : 2026-12-05. Statut : **accepté ; implémenté le même jour** ([ADR 0082](0082-mouvements-des-reactions-mise-en-oeuvre.md), schéma v35, lots MV-1 à MV-10 de docs/46). Rédigé avant le code ; la mise en œuvre et ses limites sont dans l'ADR 0082. Décisions du concepteur sur l'étude [docs/46](../46-etude-mouvements-et-mise-en-scene.md) (§ 13, points 2 et 3). Prolonge l'[ADR 0078](0078-les-reactions-sont-stockees-et-jouees.md) ; s'écarte de l'[ADR 0077](0077-une-suite-d-actions-est-une-sequence.md) pour les mouvements ; reporte le lot AT-2 de [docs/41](../41-etude-ateliers-du-studio.md).
+
+*Numérotation.* Écrite d'abord sous le numéro 0079 et pour un « schéma v34 », sur la branche `claude/vibrant-goldberg-rk5rv8`. À la fusion avec `main` (2026-12-05), ces numéros étaient pris par la Config Mesh (ADR 0079, schéma v34) et les démos joueur (ADR 0080) : cette décision est devenue l'ADR 0081, et les champs des réactions le schéma **v35**. Une salle enregistrée par la branche en « v34 » se relit (étape v34 → v35 sans effet, tous les champs étant facultatifs).
 
 ## Contexte
 
@@ -22,9 +24,9 @@ L'étude docs/46 constate qu'il faut deux ateliers et trois formes d'écriture p
 
 ## Conséquences
 
-- **Schéma v34, additif**, quand le lot MV-3 sera fait : une salle v33 reste identique. La forme exacte (docs/46 § 8) est à fixer à ce lot, avec ses limites, identiques dans tous les profils.
+- **Schéma v35, additif**, quand le lot MV-3 sera fait : une salle v33 reste identique. La forme exacte (docs/46 § 8) est à fixer à ce lot, avec ses limites, identiques dans tous les profils.
 - **Pas de second moteur d'animation** : l'exécuteur des réactions confie chaque mouvement au moteur d'animation existant (même évaluation, mêmes priorités, même sauvegarde). Une salle sans mouvement ne crée toujours aucun moteur d'animation.
 - **L'ADR 0077 reste valable pour les suites existantes** (séquences d'« Animer ») : elles ne sont pas migrées ; « Convertir en réaction » reste à décider (docs/46 § 13, point 7).
 - **Ce qui reste ouvert** (docs/46 § 13) : relatif ou absolu par défaut (point 4), plans par sujet (5), ambiance dans « Construire » (6), séquences existantes (7), maquette et essai avant le code (8, recommandé).
 - **Rien n'est vérifié** : ni maquette, ni essai par un auteur, ni mesure. Le lot MV-0 est là pour ça.
-- *Suite (ADR 0080)* : les points 4 à 7 du § 13 sont tranchés comme recommandé ; le point 8 ne l'a pas été — le code a été écrit sans maquette ni essai. Mesures dans docs/STATUS.md.
+- *Suite (ADR 0082)* : les points 4 à 7 du § 13 sont tranchés comme recommandé ; le point 8 ne l'a pas été — le code a été écrit sans maquette ni essai. Mesures dans docs/STATUS.md.

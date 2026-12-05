@@ -18,3 +18,9 @@ export function markStanding(entities: Iterable<Entity>) {
  * What hangs on a wall or from the ceiling and is not solid casts nothing.
  */
 export const castsShadow = (entity: Entity) => entity.castShadow ?? (entity.solid || standing.has(entity));
+
+/** Whether the room's shadows are drawn on it (Config Mesh, v34): yes unless the author said no. */
+export const receivesShadow = (entity: Entity) => entity.mesh?.receiveShadow !== false;
+
+/** Whether it is drawn in play: a backstage block or a hidden mesh is not (the editor shows both). */
+export const drawnInPlay = (entity: Entity) => !entity.backstage && !entity.mesh?.hidden;

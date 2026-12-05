@@ -1,4 +1,4 @@
-import { doorPlacement, floorPlanEntities, planSegments, roomArea, roomRects, type OpeningKind, type WallRun } from '../../content/floor-plan';
+import { doorPlacement, floorPlanEntities, leadsNowhere, planSegments, roomArea, roomRects, type OpeningKind, type WallRun } from '../../content/floor-plan';
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
 import { toScreen, type CanvasSize, type PlanView } from './view';
@@ -134,12 +134,15 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     line(selection.run.axis, selection.run.line, selection.run.from, selection.run.to);
   }
   // Openings by kind: passage orange, doors brown and thick, arch dashed, low passage thin.
+  // A door on an outside wall leads nowhere: drawn grey and dotted (it stays shut).
+  const runs = planSegments(plan);
   for (const door of plan.doors) {
     const place = doorPlacement(plan, door);
     if (!place) continue;
-    ctx.strokeStyle = selection?.kind === 'door' && selection.id === door.id ? '#ffffff' : OPENING_COLOURS[door.kind];
+    const nowhere = leadsNowhere(plan, door, runs);
+    ctx.strokeStyle = selection?.kind === 'door' && selection.id === door.id ? '#ffffff' : nowhere ? '#8a8f94' : OPENING_COLOURS[door.kind];
     ctx.lineWidth = door.kind === 'crawl' ? 2 : door.kind === 'door' || door.kind === 'sliding' ? 6 : 4;
-    ctx.setLineDash(door.kind === 'arch' ? [5, 3] : []);
+    ctx.setLineDash(door.kind === 'arch' ? [5, 3] : nowhere ? [3, 3] : []);
     line(place.axis, place.line, place.from, place.to);
     ctx.setLineDash([]);
   }

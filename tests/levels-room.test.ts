@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest';
 import { campaignManifest, campaignRooms } from '../src/content/campaign';
 import { LEVELS_MEZZANINE, levelsRoom } from '../src/content/campaign/levels-room';
-import { closeRoom } from '../src/content/close-room';
 import { Journey } from '../src/runtime/journey';
 import { World } from '../src/runtime/world';
 
@@ -16,7 +15,7 @@ function driveTo(world: World, x: number, z: number, seconds = 12) {
 }
 
 it('le puits des niveaux se résout en conduisant : escalier, mezzanine, lest poussé dans le vide, sortie', () => {
-  const world = new World(closeRoom(levelsRoom()));
+  const world = new World(levelsRoom());
   const crate = world.room.entities.find(entity => entity.id === 'ballast')!;
   expect(world.canExit(world.room.entities.find(entity => entity.id === 'to-core')!)).toBe(false);
   // Along the south wall to the foot of the stairs, then up them to the mezzanine.

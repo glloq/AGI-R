@@ -5,7 +5,7 @@ import { motionSummary, stepText } from '../src/content/reaction-words';
 import { World } from '../src/runtime/world';
 import { animatedRoom, at, prop, ticks, toggle } from './animation-helpers';
 
-/** Reactions v34 (docs/46, ADR 0079): actions that go together, mouvements, shots, the lock. */
+/** Reactions v35 (docs/46, ADR 0081): actions that go together, mouvements, shots, the lock. */
 
 const memories = [
   { id: 'a', label: 'A', kind: 'flag' }, { id: 'b', label: 'B', kind: 'flag' }, { id: 'c', label: 'C', kind: 'flag' },
@@ -26,7 +26,7 @@ const when = (world: World, id: string, count: number) => {
 };
 const rise = { do: 'animate', entity: 'crate', tracks: [{ property: 'motion.offset', keys: [{ t: 0, v: [0, 0, 0] }, { t: 1, v: [0, 1, 0] }] }] };
 
-test('schéma v34 : une salle v33 se relit à l’identique ; une liste sans départ se joue comme avant', () => {
+test('schéma v35 : une salle v33 se relit à l’identique ; une liste sans départ se joue comme avant', () => {
   const current = room({ reactions: [{ id: 'r', label: 'R', when: start, do: [{ do: 'set-memory', memory: 'a', value: true }] }] });
   expect(roomSchema.parse(migrateRoom({ ...current, schemaVersion: 33 }))).toEqual(current);
   // Without timing, the reactions make no clip and no animation engine.

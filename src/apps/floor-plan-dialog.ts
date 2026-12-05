@@ -1,4 +1,4 @@
-import { applyRoomTheme, checkFloorPlan, doorPlacement, floorPlanEntities, MAX_STRUCTURE, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, planBounds, planSegments, roomAt, roomLights, roomRects, singleRoomPlan, slideOpening, wallAt, type OpeningKind, type RoomTheme, type WallRun } from '../content/floor-plan';
+import { applyRoomTheme, checkFloorPlan, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, planBounds, planSegments, roomAt, roomLights, roomRects, singleRoomPlan, slideOpening, wallAt, type OpeningKind, type RoomTheme, type WallRun } from '../content/floor-plan';
 import { interpretPolygon, interpretStroke, mergeRooms, nextId, type Stroke } from '../content/floor-plan-ops';
 import { PLAN_PRESETS } from '../content/floor-plan-presets';
 import { bounds, nextCorner } from '../content/plan-rects';
@@ -431,7 +431,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         pathHover = undefined;
         selection = undefined;
       } else if (mode === 'walls') refusal = 'Murs : cliquez hors des pièces pour commencer une pièce angle par angle, ou tracez d’un mur à l’autre d’une pièce pour la cloisonner.';
-      else if (mode === 'door' && click) refusal = 'Portes et ouvertures : cliquez sur un mur entre deux pièces.';
+      else if (mode === 'door' && click) refusal = 'Portes et ouvertures : cliquez sur un mur entre deux pièces (sur un mur extérieur : une porte, qui reste fermée).';
       refresh();
       return;
     }
@@ -573,7 +573,11 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         return el('label', {}, label, input);
       };
       context.append(kind, number('width', 'Largeur', 0.4), number('height', 'Hauteur', 0.4));
-      if (LEAF_KINDS.includes(opening.kind)) {
+      if (LEAF_KINDS.includes(opening.kind) && leadsNowhere(plan, opening)) {
+        const note = el('span', { className: 'floor-plan-note', title: 'Aucune pièce derrière : la porte est posée fermée, sans mécanisme. Ajoutez une pièce derrière pour qu’elle s’ouvre.' }, 'Condamnée : ne mène nulle part');
+        note.dataset.planDoorNowhere = '';
+        context.append(note);
+      } else if (LEAF_KINDS.includes(opening.kind)) {
         context.append(checkbox('S’ouvre à l’approche', opening.auto, 'planDoorAuto', value => change({ ...plan, doors: plan.doors.map(item => item === opening ? { ...item, auto: value } : item) }),
           'Décochée : la porte attend un signal (interrupteur, code…) à câbler dans l’éditeur'));
       }

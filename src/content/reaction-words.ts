@@ -275,7 +275,7 @@ export function motionSummary(tracks: readonly MotionTrack[]): string {
 /** Steps of a list, written in one line; « Répéter » and « Si » with their contents in braces. */
 export function stepsText(room: ReactionRoom, steps: readonly Step[]): string {
   return steps.map(step => {
-    // When it starts (v34): « avec : » the action above, « N s plus tard : » after a delay.
+    // When it starts (v35): « avec : » the action above, « N s plus tard : » after a delay.
     const delay = step.delay ? `${seconds(step.delay)} plus tard : ` : '';
     const when = step.start === 'with' ? (delay ? `avec, ${delay}` : 'avec : ') : delay;
     return when + stepLine(step);

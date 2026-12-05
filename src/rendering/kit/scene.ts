@@ -1,4 +1,4 @@
-import { castsShadow, markStanding } from '../casts-shadow';
+import { castsShadow, drawnInPlay, markStanding, receivesShadow } from '../casts-shadow';
 import {
   BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, type Material,
   type Object3D, type Texture,
@@ -27,7 +27,7 @@ export const emissiveMechanisms: ReadonlySet<string> = new Set(
 /** Merged into the static batches: the rule the level manifest counts with (content/static-entity.ts). */
 export const isStatic = staticEntity;
 
-export { castsShadow, markStanding };
+export { castsShadow, drawnInPlay, markStanding, receivesShadow };
 
 /** `idle`: the off indicator of a control the player operates, with its night glow. */
 type IndicatorState = 'dim' | 'idle' | 'base' | 'active';
@@ -185,7 +185,7 @@ export class KitLibrary {
       this.owned.add(geometry);
       const mesh = new Mesh(geometry, this.surfaces.material(material));
       mesh.castShadow = castsShadow(entity);
-      mesh.receiveShadow = true;
+      mesh.receiveShadow = receivesShadow(entity);
       group.add(mesh);
     }
     return group;
@@ -277,7 +277,7 @@ export class KitLibrary {
     if (parts.body) {
       const mesh = new Mesh(parts.body, this.body(kitFinish(kitAssetFor(entity))));
       mesh.castShadow = cast;
-      mesh.receiveShadow = true;
+      mesh.receiveShadow = receivesShadow(entity);
       group.add(mesh);
     }
     let indicator: Indicator | undefined;
@@ -287,7 +287,7 @@ export class KitLibrary {
       const light = new Mesh(parts.light, inactive);
       light.userData.agirIndicator = true;
       light.castShadow = cast && parts.whole;
-      light.receiveShadow = true;
+      light.receiveShadow = receivesShadow(entity);
       group.add(light);
       indicator = on => { light.material = on ? active : inactive; };
     }
@@ -322,7 +322,8 @@ export class KitLibrary {
     };
     const built = new Map<string, BufferGeometry[]>();
     for (const entity of entities) {
-      const cast = castsShadow(entity) ? 'cast' : 'none';
+      // Shadow roles split the batches: one more draw call only where an author asked for it.
+      const cast = `${castsShadow(entity) ? 'cast' : 'none'}${receivesShadow(entity) ? '' : '-unlit'}`;
       if (entity.surface) {
         for (const patch of surfacePatches(entity)) batch(`surface|${cast}|${patch.material}`).appendPatch(patch, entity.position);
         continue;
@@ -358,8 +359,8 @@ export class KitLibrary {
       const material: Material = kind === 'finish' ? this.finish() : kind === 'surface' ? this.surfaces.material(surface!) : this.body(surface as KitFinish);
       const mesh = new Mesh(geometry, material);
       mesh.name = `static-${kind}-${cast}`;
-      mesh.castShadow = cast === 'cast';
-      mesh.receiveShadow = true;
+      mesh.castShadow = cast!.startsWith('cast');
+      mesh.receiveShadow = !cast!.endsWith('-unlit');
       meshes.push(mesh);
     }
     return meshes;

@@ -41,7 +41,13 @@ Retour d’usage : le stylo unique cachait trop de choses derrière la forme du 
 | **Pièce rectangle** | R | Une pièce en glissant dans le vide ; collée à un mur si le geste part d’un mur ; agrandir (de l’intérieur vers l’extérieur) ; entailler (de l’extérieur vers l’intérieur) |
 | **Murs** | M | Une pièce de toute forme, angle par angle (clic dans le vide, puis un clic par angle) ; une cloison d’un mur à l’autre d’une pièce |
 | **Pilier** | I | Un pilier du sol au plafond, au clic dans une pièce, à distance des murs (aperçu vert ou rouge). Côté réglable (10 cm à 2 m) |
-| **Portes et ouvertures** | O | Une ouverture au clic sur un mur entre deux pièces, ou de la largeur du geste. Type (1 à 5), largeur, et **« S’ouvre à l’approche du robot »** (coché par défaut) |
+| **Portes et ouvertures** | O | Une ouverture au clic sur un mur entre deux pièces (sur un mur extérieur : une porte, qui reste fermée), ou de la largeur du geste. Type (1 à 5), largeur, et **« S’ouvre à l’approche du robot »** (coché par défaut) |
+
+**Portes sur un mur extérieur.** Sur un mur sans pièce derrière, on peut poser une porte qui monte ou une porte coulissante :
+- Elle est construite **fermée et sans mécanisme** (« Porte condamnée ») : rien ne l'ouvre, rien ne s'y câble, aucun volume d'approche. Elle sert à personnaliser le niveau ou à préparer une suite.
+- Le plan 2D la trace en gris pointillé, et sa barre indique « Condamnée : ne mène nulle part ».
+- Dès qu'une pièce est ajoutée derrière, elle redevient une vraie porte, avec son réglage « S'ouvre à l'approche ». Si cette pièce disparaît, la porte se referme, et ce que l'auteur y avait câblé est retiré.
+- Un passage, une arche ou un passage bas restent refusés sur l'extérieur, car ils laisseraient sortir le robot. Une porte à cheval entre un mur intérieur et l'extérieur est refusée aussi.
 
 **Portes automatiques.** Toute porte à battant ou coulissante s’ouvre à l’approche du robot : le plan génère devant elle un volume de déclenchement (`zone`, 0,9 m de chaque côté) relié à la porte. Décochée, la porte attend un signal à câbler dans l’éditeur. Une porte que l’auteur a déjà câblée garde son signal : le plan ne remet pas de volume d’approche.
 

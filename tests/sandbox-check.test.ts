@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { loadLabScenes } from './lab-scenes';
 import { labObjectives, sandboxObjectives } from '../src/content/sandbox-objectives';
-import { roomSchema } from '../src/content/room';
+import { roomSchema, type Room } from '../src/content/room';
 import { SandboxCheck } from '../src/core/sandbox-check';
 import { World } from '../src/runtime/world';
 import { labEntries } from '../src/content/lab-catalog';
@@ -74,12 +74,14 @@ it('prouve dans n’importe quel ordre, avec une tolérance par étape, et repre
 it('chaque scène du Lab porte ses objectifs dans son document, valides et suivis par le monde', () => {
   for (const scene of labScenes) {
     const room = roomSchema.parse(scene.room);
-    expect(room.objectives, scene.key).toEqual(labObjectives(scene.key));
+    // A demo writes its own (labels, order, note): the same signals and values, in the same order.
+    const essence = (objectives: Room['objectives']) => objectives && { order: objectives.order, steps: objectives.steps.map(step => [step.signal, step.expected]) };
+    expect(essence(room.objectives), scene.key).toEqual(essence(labObjectives(scene.key)));
     const world = new World(room);
     const progress = world.objectiveProgress!;
     expect(progress.complete, scene.key).toBe(false);
     // What the world follows is what a check of the same steps proves from the same signals.
-    const check = new SandboxCheck(sandboxObjectives[scene.key]!.steps, id => world.signalValue(id));
+    const check = new SandboxCheck(sandboxObjectives[scene.key]!.steps, id => world.signalValue(id), sandboxObjectives[scene.key]!.order);
     expect(progress.proven, scene.key).toEqual(check.proven);
     expect(world.snapshot().objectives, scene.key).toEqual(check.proven);
   }

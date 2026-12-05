@@ -11,7 +11,7 @@ import { AnimationPreview } from '../animation-editor/preview';
 
 /**
  * Keys posed on the selected object in the 3D view, for a mouvement of a reaction (docs/46 § 6.5,
- * ADR 0079). The play head of the card's timeline says when; the view says where. In the explicit
+ * ADR 0081). The play head of the card's timeline says when; the view says where. In the explicit
  * mode « Enregistrer », a moved, turned or resized object keeps its place in the room and the
  * change is held as a pose (the orange ghost of « Animer »), until « ◆ Clé » (K, Entrée) writes it
  * as keys of the action at the play head, or Échap gives it up. « Auto » writes each change at

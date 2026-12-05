@@ -2,7 +2,7 @@ import { createClosedRoom } from './room-builder';
 import { roomSchema, type Room } from './room';
 
 /**
- * Mouvements des réactions (docs/46, ADR 0079): what a reaction moves, shows and films, stored as
+ * Mouvements des réactions (docs/46, ADR 0081): what a reaction moves, shows and films, stored as
  * written and played by the one animation engine. West: the red switch lifts the grille by 1.1 m in
  * two seconds while the lamp blinks and the lock clicks (actions that go together), then the camera
  * shows the grille and a note is shown. At the start, the camera shows R-01 and a title. East: the

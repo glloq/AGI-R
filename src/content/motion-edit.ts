@@ -5,7 +5,7 @@ import { motionDuration, motionTracks } from './reaction-clips';
 import { REACTION_LIMITS, type Motion, type MotionKey, type MotionTrack, type Step } from './reactions';
 
 /**
- * Editing a mouvement of a reaction (docs/46 § 6.4, § 6.5, ADR 0079): the action « Animer » is
+ * Editing a mouvement of a reaction (docs/46 § 6.4, § 6.5, ADR 0081): the action « Animer » is
  * stored as written, keys of properties of one object. A mouvement with two keys on one property
  * is shown and set by fields (« Tourner de 80° en 2 s »); the same data with more keys is shown by
  * its keys. Nothing is converted: the fields read and write the keys. Pure functions only.

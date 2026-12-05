@@ -2,7 +2,7 @@
  * Cost of the reactions runner (docs/45, ADR 0078) in its worst case: a room at the ceilings of
  * the format — 64 reactions, 32 memories — where something happens on every tick (clocks every
  * 0.1 s, loops that never end, switches toggled every second), against the same room without any
- * reaction. Variant « mouvements » (v34, docs/46, ADR 0080): each endless loop also moves and turns
+ * reaction. Variant « mouvements » (v35, docs/46, ADR 0082): each endless loop also moves and turns
  * a crate by keys while its lamp blinks, together, with a delayed toggle — 32 clips of the
  * reactions playing at once. Without WebGL nor DOM; best of several runs.
  *
@@ -96,10 +96,10 @@ it('mesure le coût des réactions au plafond du format', () => {
   expect(rows.mouvements!.running).toBeGreaterThanOrEqual(GROUPS);
   const report = {
     node: process.version, ticks: TICKS, tickSeconds: TICK_SECONDS, runs: RUNS,
-    note: 'Minimum de plusieurs passes ; machine de développement, non qualifiant (docs/03). 64 réactions, 32 mémoires, 16 boucles sans fin ; « mouvements » : les mêmes boucles avec 32 clips de réactions en même temps (v34).',
+    note: 'Minimum de plusieurs passes ; machine de développement, non qualifiant (docs/03). 64 réactions, 32 mémoires, 16 boucles sans fin ; « mouvements » : les mêmes boucles avec 32 clips de réactions en même temps (v35).',
     sans: rows.sans, avec: rows.avec, surcoutMicros: Number((rows.avec!.tickMicros - rows.sans!.tickMicros).toFixed(2)),
     partDuPas: Number(((rows.avec!.tickMicros - rows.sans!.tickMicros) / (TICK_SECONDS * 1e6)).toFixed(4)),
-    // v34: the same loops with mouvements (32 clips of the reactions at once).
+    // v35: the same loops with mouvements (32 clips of the reactions at once).
     mouvements: rows.mouvements, surcoutMouvementsMicros: Number((rows.mouvements!.tickMicros - rows.sans!.tickMicros).toFixed(2)),
     partDuPasMouvements: Number(((rows.mouvements!.tickMicros - rows.sans!.tickMicros) / (TICK_SECONDS * 1e6)).toFixed(4)),
   };

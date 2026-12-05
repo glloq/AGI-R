@@ -104,6 +104,34 @@ describe('plan d’étage → structure', () => {
     expect(checkFloorPlan({ ...base, doors: [{ id: 'nulle-part', x: -6, z: -3, width: 0.9, height: 2.1 }] })[0]).toMatch(/pas sur un mur/);
   });
 
+  it('une porte sur un mur extérieur reste fermée, sans mécanisme, jusqu’à ce qu’une pièce soit derrière', () => {
+    // A 6 × 5 room (x −3..3): a door on its west wall, nothing behind it.
+    const alone = { ...singleRoomPlan(), doors: [{ id: 'facade', x: -3, z: 0, width: 0.9, height: 2.1, kind: 'door' as const, auto: true }] };
+    expect(checkFloorPlan(alone)).toEqual([]);
+    // A passage there would let R-01 out: still refused.
+    expect(checkFloorPlan({ ...alone, doors: [{ ...alone.doors[0]!, kind: 'passage' as const }] })[0]).toMatch(/extérieur/);
+    const room = floorPlanRoom(alone, 'facade', 'Façade');
+    const leaf = room.entities.find(entity => entity.id === 'plan-door-facade')!;
+    expect(leaf.mechanism).toBeUndefined();
+    expect(leaf.label).toMatch(/condamnée/);
+    expect(leaf.solid).toBe(true);
+    expect(room.entities.some(entity => entity.id === 'plan-zone-facade')).toBe(false);
+    expect(room.links).toEqual([]);
+    // The opening is shut by the leaf: the robot cannot get out.
+    expect(blocked(room.entities, -3, 0.2, 0)).toBe(true);
+    // A room behind it: the same door now opens as the robot comes.
+    const behind = { ...alone, rooms: [...alone.rooms, { ...alone.rooms[0]!, id: 'piece-2', label: 'Derrière', x: -7, width: 4 }] };
+    const opened = applyFloorPlan(room, behind);
+    expect(opened.entities.find(entity => entity.id === 'plan-door-facade')!.mechanism?.type).toBe('door');
+    expect(opened.links).toContainEqual(expect.objectContaining({ from: 'plan-zone-facade', to: 'plan-door-facade' }));
+    // Back to nowhere: the leaf is shut again and what was wired to it goes.
+    const lever = createPiece(opened, 'switch', 0, 1);
+    const wired = { ...opened, entities: [...opened.entities, lever], links: [{ from: lever.id, to: 'plan-door-facade', input: 'in' }] };
+    const shut = applyFloorPlan(roomSchema.parse(wired), alone);
+    expect(shut.entities.find(entity => entity.id === 'plan-door-facade')!.mechanism).toBeUndefined();
+    expect(shut.links).toEqual([]);
+  });
+
   it('une salle construite depuis le plan est valide, garde son plan et démarre dans la première pièce', () => {
     const room = floorPlanRoom(officeFloorPlan(), 'etage', 'Étage de bureau');
     expect(roomSchema.parse(room)).toEqual(room);

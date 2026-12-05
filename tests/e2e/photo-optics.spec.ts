@@ -34,8 +34,6 @@ test('disquettes photo : la photo d’auteur ouvre le lecteur, une photo par dis
   await canvas.focus();
   await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
-  await page.locator('[data-photo-tool="exposure"]').click();
-  await expect(page.locator('[data-photo-tool="exposure"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-robot-shutter]').click();
   await expect(canvas).toHaveAttribute('data-photos', '1');
   // The archive is write-protected: recording refused, said on the button.
@@ -65,7 +63,6 @@ test('photo d’une projection : la photo de A projetée sur B garde l’image A
   await canvas.focus();
   await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
-  await page.locator('[data-photo-tool="exposure"]').click();
   await canvas.focus();
   await page.keyboard.press('e');
   await expect(canvas).toHaveAttribute('data-photos', '1');

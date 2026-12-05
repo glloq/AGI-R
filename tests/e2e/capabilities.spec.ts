@@ -11,8 +11,8 @@ async function downloadRoom(page: Page) {
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
 }
 
-test('salle des modules : lampe et saut attendent leur disquette, appareil photo désactivé', async ({ page }) => {
-  await page.goto('./?page=sandbox&scene=modules');
+test('démo Hangar : lampe et saut attendent leur disquette, appareil photo désactivé', async ({ page }) => {
+  await page.goto('./?page=sandbox&scene=hangar');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await canvas.focus();

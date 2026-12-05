@@ -22,7 +22,7 @@ const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
 
 export const REACTION_LIMITS = {
   reactions: 64, memories: 32, triggers: 4, terms: 6, steps: 48, depth: 3, stepNames: 12,
-  /** Mouvements (v34, docs/46): keys of one property, properties of one mouvement, saved mouvements, threads of one reaction. */
+  /** Mouvements (v35, docs/46): keys of one property, properties of one mouvement, saved mouvements, threads of one reaction. */
   keys: 32, motionTracks: 6, motions: 32, threads: 16,
   /** Actions one running reaction may do in one tick: a « Répéter » without a wait stops there. */
   perTick: 256,
@@ -110,7 +110,7 @@ const clipCommands = ['play', 'stop', 'pause', 'resume', 'rewind'] as const;
 export type ClipCommand = (typeof clipCommands)[number];
 
 /**
- * When an action starts (v34, docs/46 § 6.2): after the one above has ended (the default), or
+ * When an action starts (v35, docs/46 § 6.2): after the one above has ended (the default), or
  * `with` it; `delay` seconds later in both cases. Actions that start together form a group, and
  * the action after the group waits for all of them.
  */
@@ -168,7 +168,7 @@ const simpleSteps = [
   step({ do: z.literal('send'), message: id }),
   /** Ends a reaction that is running (this one when `reaction` is absent). */
   step({ do: z.literal('stop-reaction'), reaction: z.optional(id) }),
-  /** Mouvement (v34, docs/46 § 6.5): keys of properties of one object, played by the animation engine. */
+  /** Mouvement (v35, docs/46 § 6.5): keys of properties of one object, played by the animation engine. */
   step({ do: z.literal('animate'), entity: id, ...motionShape }),
   /** A behaviour of the library on one object: for `for` seconds, until this reaction ends, or until stopped. */
   step({
@@ -181,7 +181,7 @@ const simpleSteps = [
   /** A saved mouvement played on an object. */
   step({ do: z.literal('motion'), motion: id, entity: id }),
   /**
-   * The camera shows something (v34, docs/46 § 6.8) for `seconds`, then gives the view back. `of`:
+   * The camera shows something (v35, docs/46 § 6.8) for `seconds`, then gives the view back. `of`:
    * an object or R-01, framed by `framing`; or `camera`: a virtual camera of « Animer ».
    */
   step({
@@ -232,7 +232,7 @@ const reactionSchema = z.strictObject({
   once: z.optional(z.literal(true)),
   /** A reaction turned off is kept but never triggered. */
   enabled: z.optional(z.literal(false)),
-  /** « Prendre la main » (v34): while it runs, the player may not drive (`move`) or do anything (`all`). */
+  /** « Prendre la main » (v35): while it runs, the player may not drive (`move`) or do anything (`all`). */
   lock: z.optional(z.enum(['move', 'all'])),
 });
 export type Reaction = Omit<z.infer<typeof reactionSchema>, 'do'> & { readonly do: readonly Step[] };

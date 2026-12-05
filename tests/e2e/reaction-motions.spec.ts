@@ -1,4 +1,4 @@
-// Mouvements des réactions (docs/46, ADR 0079) : départs ↓/⇉, actions Mouvement, Caméra et R-01
+// Mouvements des réactions (docs/46, ADR 0081) : départs ↓/⇉, actions Mouvement, Caméra et R-01
 // dans la fiche, vue « Chronologie », et le geste demandé : sélectionner un objet, ◆ Clé, tête de
 // lecture 5 s plus loin, le déplacer et le tourner dans la vue, ◆ Clé — le mouvement est écrit.
 import { expect, test, type Page } from '@playwright/test';

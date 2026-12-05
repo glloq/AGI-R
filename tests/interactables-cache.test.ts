@@ -31,7 +31,7 @@ test('cibles d’interaction : la réponse gardée est celle d’une recherche f
 
 test('cibles d’interaction : un robot posé ailleurs sans tick (voyage entre salles) n’hérite pas des cibles d’avant', async () => {
   const scenes = await loadLabScenes();
-  const world = new World(scenes.find(scene => scene.key === 'demo')!.room);
+  const world = new World(scenes.find(scene => scene.key === 'bureaux')!.room);
   world.interactables();
   for (const entity of world.room.entities) {
     world.player[0] = entity.position[0];

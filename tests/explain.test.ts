@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { demoRoom } from '../src/content/demo-room';
-import type { Room } from '../src/content/room';
+import { roomSchema, type Room } from '../src/content/room';
+import { buildTemplate } from '../src/content/room-templates';
 import { causes, explain, type ExplainNode } from '../src/runtime/explain';
 import type { Signal } from '../src/runtime/signals';
 import { World } from '../src/runtime/world';
@@ -10,6 +10,23 @@ const entity = (id: string, mechanism: object) => ({ id, mechanism }) as unknown
 const link = (from: string, to: string, input = 'in') => ({ from, to, input });
 const reader = (values: Record<string, Signal>) => (id: string) => values[id];
 const ids = (nodes: readonly ExplainNode[]) => nodes.map(node => node.id);
+
+/** A door behind an AND gate fed by a socket and a wall switch (as the former demo office). */
+function demoRoom(): Room {
+  const shell = buildTemplate('empty', { width: 4, depth: 4, height: 2.5 });
+  return roomSchema.parse({
+    ...shell,
+    entities: [
+      ...shell.entities,
+      { id: 'door', label: 'Porte', position: [-1, 1.05, -1.9], size: [1, 2.1, 0.08], color: '#8a5a3a', solid: true, mechanism: { type: 'door', travel: [1.05, 0, 0] } },
+      { id: 'power', label: 'Autorisation de la porte', position: [0, 2.3, -1.9], size: [0.1, 0.06, 0.04], color: '#7ee0a1', solid: false, mechanism: { type: 'and' } },
+      { id: 'wall-switch', label: 'Interrupteur de la porte', position: [1, 1.3, -1.9], size: [0.14, 0.2, 0.07], color: '#ffd166', solid: false, mechanism: { type: 'switch', initial: false } },
+      { id: 'socket', label: 'Socle du module', position: [0, 0.085, -1.5], size: [0.33, 0.17, 0.33], color: '#528c84', solid: false, mechanism: { type: 'socket', item: 'module' } },
+      { id: 'module', label: 'Module', position: [1, 0.06, 0.5], size: [0.16, 0.12, 0.16], color: '#7fd1c7', solid: false, mechanism: { type: 'item' } },
+    ],
+    links: [link('socket', 'power', 'a'), link('wall-switch', 'power', 'b'), link('power', 'door')],
+  });
+}
 
 describe('diagnostic « pourquoi » du graphe de signaux (ADR 0050)', () => {
   const room = {
@@ -110,7 +127,7 @@ describe('diagnostic « pourquoi » du graphe de signaux (ADR 0050)', () => {
     expect(explain(room, reader({}), 'wall')).toBeUndefined();
   });
 
-  it('lit les valeurs du monde sans le modifier : la porte de la salle de démonstration', () => {
+  it('lit les valeurs du monde sans le modifier : une porte derrière une porte logique ET', () => {
     const demo = demoRoom();
     const world = new World(demo);
     const before = JSON.stringify(world.snapshot());

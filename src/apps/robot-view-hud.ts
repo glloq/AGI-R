@@ -22,8 +22,6 @@ export interface RobotViewState {
   readonly disk?: { readonly label: string; readonly index: number; readonly count: number; readonly protected: boolean };
   /** Whether the last photo, or the floppy's photo, can go back to the one before. */
   readonly undo: { readonly last: boolean; readonly memory: boolean };
-  /** Automatic or fixed exposure of the next photos. */
-  readonly exposure: 'auto' | 'fixed';
   readonly roll: number;
   /** Corrections of the projected picture (keystone across and up, mirrors). */
   readonly keystone: readonly [number, number];
@@ -45,7 +43,6 @@ export interface RobotViewActions {
   undo(slot: PhotoSlotId): void;
   /** Next carried photo floppy. */
   nextDisk(): void;
-  toggleExposure(): void;
   /** Keystone step (axis 0: across, 1: up; ±1), mirror (axis), or back to the plain picture. */
   keystone(axis: 0 | 1, direction: -1 | 1): void;
   flip(axis: 0 | 1): void;
@@ -153,7 +150,7 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
   const keep = el('button', { type: 'button', className: 'photo-keep has-icon', title: 'Garder la dernière photo dans la mémoire photo (disquette rouge)', hidden: true }, `${icon('floppy')}<span>Garder</span>`);
   keep.dataset.photoMemorize = '';
   keep.onclick = () => actions.memorize();
-  // Small tools under the slots: undo, next floppy, exposure (only those that apply are shown).
+  // Small tools under the slots: undo, next floppy (only those that apply are shown).
   const tools = el('div', { className: 'photo-tools' });
   const photoTool = (data: string, text: string, title: string, run: () => void) => {
     const button = el('button', { type: 'button', title, hidden: true }, text);
@@ -165,8 +162,6 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
   const undoLast = photoTool('undo-last', '↶ Photo', 'Revenir à la photo précédente', () => actions.undo('last'));
   const undoDisk = photoTool('undo-memory', '↶ Disquette', 'Remettre sur la disquette la photo d’avant', () => actions.undo('memory'));
   const nextDisk = photoTool('next-disk', 'Disquette ▸', 'Passer à la disquette photo suivante', () => actions.nextDisk());
-  const exposure = photoTool('exposure', 'Expo auto', 'Exposition des prochaines photos : automatique ou fixe (photos de projections successives)', () => actions.toggleExposure());
-  exposure.hidden = false;
   slots.append(memorySlot.button, lastSlot.button, keep, tools);
   host.append(right, left, slots);
 
@@ -214,7 +209,7 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
       const fields = [
         next.firstPerson, next.frame.x, next.frame.y, next.frame.width, next.frame.height, next.zoom, next.projecting, next.last, next.memory,
         next.selected, next.canMemorize, next.disk?.label, next.disk?.index, next.disk?.count, next.disk?.protected, next.undo.last, next.undo.memory,
-        next.exposure, next.roll, next.keystone[0], next.keystone[1], next.flip[0], next.flip[1], next.camera, next.zoomable, next.projector,
+        next.roll, next.keystone[0], next.keystone[1], next.flip[0], next.flip[1], next.camera, next.zoomable, next.projector,
       ];
       if (drawn && fields.every((value, index) => value === drawn![index])) return;
       drawn = fields;
@@ -264,8 +259,6 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
       undoLast.hidden = !next.undo.last;
       undoDisk.hidden = !next.undo.memory;
       nextDisk.hidden = !next.disk || next.disk.count < 2;
-      exposure.textContent = next.exposure === 'auto' ? 'Expo auto' : 'Expo fixe';
-      exposure.setAttribute('aria-pressed', String(next.exposure === 'fixed'));
     },
     dispose() {
       right.remove();

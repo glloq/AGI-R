@@ -1,6 +1,6 @@
 # 46. Étude : animer depuis les réactions — une seule fiche pour « quand », « quoi » et « comment ça bouge »
 
-Date : 2026-12-05. Statut : **étude, puis mise en œuvre le même jour** (lots MV-1 à MV-10, schéma v34, [ADR 0080](adr/0080-mouvements-des-reactions-mise-en-oeuvre.md) ; état de chaque lot au § 12). **MV-0 (maquette et essai par un auteur) n'a pas été fait.** Le texte ci-dessous est l'étude telle qu'écrite avant le code. Deux décisions du concepteur, le même jour (§ 13, [ADR 0079](adr/0079-mouvements-stockes-et-cles-posees-dans-la-vue.md)) : les mouvements sont **stockés tels qu'écrits** et se créent aussi **en posant des clés sur l'objet sélectionné dans la vue 3D** (§ 6.5) ; l'atelier séparé « Mettre en scène » n'est **pas abandonné mais reporté**, à revoir une fois la logique du Lab validée. État lu : commit `86fea59` (schéma v33, réactions RX-1 à RX-5 et leur seconde passe d'ergonomie, atelier « Animer » AN-00 à AN-17, « Automatiser » AT-1 à AT-21). Suite de [docs/39](39-atelier-animation.md), [docs/41](41-etude-ateliers-du-studio.md) et [docs/45](45-audit-et-refonte-automatiser.md) ; décisions relues : ADR [0070](adr/0070-espace-de-travail-animer.md), [0077](adr/0077-une-suite-d-actions-est-une-sequence.md), [0078](adr/0078-les-reactions-sont-stockees-et-jouees.md).
+Date : 2026-12-05. Statut : **étude, puis mise en œuvre le même jour** (lots MV-1 à MV-10, schéma v35, [ADR 0082](adr/0082-mouvements-des-reactions-mise-en-oeuvre.md) ; état de chaque lot au § 12). **MV-0 (maquette et essai par un auteur) n'a pas été fait.** Le texte ci-dessous est l'étude telle qu'écrite avant le code. Deux décisions du concepteur, le même jour (§ 13, [ADR 0081](adr/0081-mouvements-stockes-et-cles-posees-dans-la-vue.md)) : les mouvements sont **stockés tels qu'écrits** et se créent aussi **en posant des clés sur l'objet sélectionné dans la vue 3D** (§ 6.5) ; l'atelier séparé « Mettre en scène » n'est **pas abandonné mais reporté**, à revoir une fois la logique du Lab validée. État lu : commit `86fea59` (schéma v33, réactions RX-1 à RX-5 et leur seconde passe d'ergonomie, atelier « Animer » AN-00 à AN-17, « Automatiser » AT-1 à AT-21). Suite de [docs/39](39-atelier-animation.md), [docs/41](41-etude-ateliers-du-studio.md) et [docs/45](45-audit-et-refonte-automatiser.md) ; décisions relues : ADR [0070](adr/0070-espace-de-travail-animer.md), [0077](adr/0077-une-suite-d-actions-est-une-sequence.md), [0078](adr/0078-les-reactions-sont-stockees-et-jouees.md).
 
 ## 1. La demande
 
@@ -30,7 +30,7 @@ Cinq changements, du plus important au moins important :
 
 **Ce qui ne change pas.** Les données d'« Animer » (clips, pistes, clés, comportements, caméras), le moteur d'animation, le contrat de performance (rendu à la demande, 20 images/s, plafond 30), la règle « aucun indice nécessaire en propriété visuelle ». Les salles existantes restent identiques.
 
-**Coût.** Une version de schéma (v34, additive), des actions de plus dans l'exécuteur des réactions qui s'appuient sur l'évaluateur d'animation existant, une vue « Chronologie » en Canvas 2D. Dix lots au § 12, dont le premier est une maquette cliquable **essayée par un auteur** avant tout code.
+**Coût.** Une version de schéma (v35, additive), des actions de plus dans l'exécuteur des réactions qui s'appuient sur l'évaluateur d'animation existant, une vue « Chronologie » en Canvas 2D. Dix lots au § 12, dont le premier est une maquette cliquable **essayée par un auteur** avant tout code.
 
 ## 3. Ce qui existe : où l'on écrit le temps aujourd'hui
 
@@ -358,7 +358,7 @@ Rien n'est retiré d'« Animer ». Il change de place dans le parcours :
 
 Rien de ceci n'est décidé ; c'est ce qui permet d'estimer le coût et de vérifier que la proposition tient dans le moteur actuel.
 
-**Schéma v34, additif.** Une salle v33 reste identique.
+**Schéma v35, additif.** Une salle v33 reste identique.
 
 | Ajout | Forme proposée | Remarque |
 |---|---|---|
@@ -373,7 +373,7 @@ Rien de ceci n'est décidé ; c'est ce qui permet d'estimer le coût et de véri
 
 **Exécution.** Pas de second moteur d'animation. L'exécuteur des réactions (`runtime/reactions.ts`) gère déjà les attentes ; un groupe « avec la précédente » devient une **branche** de la même instance, qui finit quand sa plus longue action finit. Un mouvement est confié au **moteur d'animation existant** comme une piste anonyme possédée par l'instance de réaction : même évaluation, mêmes priorités, même domaine (fonctionnel ou visuel), même sauvegarde. Une salle sans mouvement ne crée toujours aucun moteur d'animation.
 
-**Stockage (décidé, [ADR 0079](adr/0079-mouvements-stockes-et-cles-posees-dans-la-vue.md)).** Comme le veut l'ADR 0078, la fiche est stockée telle qu'écrite, mouvements et clés compris. Rien n'est compilé en clip caché : la ligne de la liste et la barre de la chronologie se relisent depuis la donnée elle-même.
+**Stockage (décidé, [ADR 0081](adr/0081-mouvements-stockes-et-cles-posees-dans-la-vue.md)).** Comme le veut l'ADR 0078, la fiche est stockée telle qu'écrite, mouvements et clés compris. Rien n'est compilé en clip caché : la ligne de la liste et la barre de la chronologie se relisent depuis la donnée elle-même.
 
 **Limites** (identiques dans tous les profils, à fixer au lot MV-1) : par exemple 8 branches parallèles par réaction, 16 mouvements actifs par réaction, 64 dans la salle, 32 clés par mouvement, 32 cibles par mouvement enregistré, 32 mouvements enregistrés. Elles s'ajoutent aux limites actuelles (48 actions par liste, 3 niveaux d'imbrication, 256 actions par pas).
 
@@ -419,7 +419,7 @@ La proposition ne remplace pas tout. Le dire évite de promettre trop :
 | Lot | Contenu | Dépend de | Taille | Vérification |
 |---|---|---|---|---|
 | **MV-0** | **Maquette HTML cliquable** de la fiche en Liste et en Chronologie, d'une action « Tourner » et de la section « Ambiance » ; **essai par une ou deux personnes** sur trois tâches (grille + voyant, néon tant que, présentation du niveau) | — | Petite | Compte rendu : temps, hésitations, erreurs. Le RX-0 de docs/45 a été sauté ; celui-ci ne devrait pas l'être |
-| **MV-1** | Départ « avec la précédente » (schéma v34, exécuteur en branches, sauvegarde au milieu d'un groupe) ; pastilles `↓`/`⇉` dans la liste | MV-0 | Moyenne | Unitaires (déterminisme, rejeu, sauvegarde), `bench:sim`, scène `?scene=reactions` étendue |
+| **MV-1** | Départ « avec la précédente » (schéma v35, exécuteur en branches, sauvegarde au milieu d'un groupe) ; pastilles `↓`/`⇉` dans la liste | MV-0 | Moyenne | Unitaires (déterminisme, rejeu, sauvegarde), `bench:sim`, scène `?scene=reactions` étendue |
 | **MV-2** | Chronologie en lecture : lignes, barres, losanges, pointillés élastiques, bandeaux « Répéter »/« Si », tête pendant l'essai | MV-1 | Moyenne | Parcours navigateur à 1024 × 600 et 1440 × 900 ; mesure du dessin |
 | **MV-3** | Action « Animer » à clés, stockée telle qu'écrite (§ 6.5, § 8), et ses présentations simples « Déplacer », « Tourner », « Agrandir », « Faire apparaître/disparaître », « Allumer en fondu », « Changer la couleur » ; allures ; charnière ; « depuis là où il est » ; avertissements du registre | MV-1 | Grande | Unitaires (parité avec un clip à clés équivalent : même pose à chaque pas ; sauvegarde au milieu d'un segment), classe de coût mesurée comme pour les préréglages |
 | **MV-4** | **Poser des clés dans la vue** : sélection → ligne, ◆ / K, mode « Enregistrer » explicite, pose en attente, Auto, clés sur plusieurs objets, losanges éditables ; « Montrer l'arrivée » ; fantôme et trajet ; aperçu à la tête de lecture ; écriture dans la chronologie (glisser, étirer, « + action à t ») | MV-2, MV-3 | Grande | Parcours navigateur du geste exact de la demande (déplacer, clé à 5 s, mouvement joué entre les deux poses, taille et rotation comprises) ; aucune image demandée au repos |
@@ -430,7 +430,7 @@ La proposition ne remplace pas tout. Le dire évite de promettre trop :
 | **MV-9** | Mouvements enregistrés (onglet, relatif, rôle, usages) ; plusieurs cibles et décalage ; export | MV-3 | Moyenne | Allers-retours d'export ; un mouvement rejoué sur quatre objets |
 | **MV-10** | Passerelles « Affiner dans « Animer » » et « Simplifier en action », sans perte pour les pistes de clés d'un objet ; vocabulaire unifié ; guides docs/40 et docs/42 réécrits | MV-4, MV-9 | Moyenne | Parité à l'image avant/après conversion ; relecture des guides |
 
-**État des lots (2026-12-05, après mise en œuvre ; [ADR 0080](adr/0080-mouvements-des-reactions-mise-en-oeuvre.md)).** *Implémenté et testé* veut dire : tests unitaires et parcours navigateur en rendu logiciel. Rien n'est qualifié sur matériel ; **aucun auteur ne l'a essayé**.
+**État des lots (2026-12-05, après mise en œuvre ; [ADR 0082](adr/0082-mouvements-des-reactions-mise-en-oeuvre.md)).** *Implémenté et testé* veut dire : tests unitaires et parcours navigateur en rendu logiciel. Rien n'est qualifié sur matériel ; **aucun auteur ne l'a essayé**.
 
 | Lot | État | Ce qui manque |
 | --- | --- | --- |
@@ -450,16 +450,16 @@ L'ordre met l'**essai** avant le moteur (MV-0), puis la valeur la plus large au 
 
 ## 13. Décisions
 
-Réponses du concepteur, le 2026-12-05, aux points 2 et 3 ; consignées dans l'[ADR 0079](adr/0079-mouvements-stockes-et-cles-posees-dans-la-vue.md). Les autres points restent ouverts, avec leur recommandation.
+Réponses du concepteur, le 2026-12-05, aux points 2 et 3 ; consignées dans l'[ADR 0081](adr/0081-mouvements-stockes-et-cles-posees-dans-la-vue.md). Les autres points restent ouverts, avec leur recommandation.
 
 1. **Le mouvement s'écrit dans la réaction** (et « Animer » devient le niveau expert), plutôt que de garder « Animer » comme seul endroit où l'on décrit un mouvement. *Recommandé* ; la réponse au point 2 le suppose.
 2. **Stocker les mouvements tels qu'écrits** (dans la continuité de l'ADR 0078), plutôt que de les compiler en clips (comme l'ADR 0077 l'a fait pour les suites). **Décidé : oui**, avec en plus **la pose de clés sur l'objet sélectionné dans la vue 3D** : déplacer l'objet, poser une clé plus loin sur la chronologie, et le mouvement entre les deux poses (position, rotation, taille) est créé (§ 6.5).
 3. **Une cinématique est une réaction qui prend la main**, et l'atelier « Mettre en scène » (AT-2 de docs/41) n'est pas créé. **Décidé : l'atelier est reporté, pas abandonné.** On le reconsidérera une fois la logique du Lab validée. D'ici là, les actions de caméra et « Prendre la main » vivent dans la fiche (§ 6.8, lot MV-7), sans rien fermer pour la suite.
-4. **Relatif par défaut** pour « Déplacer » et « Tourner ». *Recommandé.* **Retenu** (ADR 0080).
+4. **Relatif par défaut** pour « Déplacer » et « Tourner ». *Recommandé.* **Retenu** (ADR 0082).
 5. **Plans par sujet** (« Montrer [objet] ») en plus des caméras virtuelles posées. *Recommandé.* **Retenu.**
 6. **Ambiance dans l'inspecteur de « Construire »**, au prix d'un dédoublement avec l'onglet « Comportements » d'« Animer » (même données, deux entrées). *Recommandé.* **Retenu.**
 7. **Les séquences existantes** : laissées telles quelles, avec « Convertir en réaction » sur demande (comme RX-7 le prévoit pour les suites). *Recommandé* ; pas de migration automatique. **Retenu** : pas de migration ; « Simplifier en action » convertit une action « Jouer » dont l'animation est faite de clés sur un objet. « Convertir en réaction » une séquence entière n'est pas fait.
-8. **Commencer par MV-0**, maquette et essai, avant tout code. *Recommandé.* **Non suivi** : le concepteur a demandé toutes les modifications recommandées ; le code a été écrit sans maquette ni essai (ADR 0080).
+8. **Commencer par MV-0**, maquette et essai, avant tout code. *Recommandé.* **Non suivi** : le concepteur a demandé toutes les modifications recommandées ; le code a été écrit sans maquette ni essai (ADR 0082).
 
 ## 14. Risques et limites
 

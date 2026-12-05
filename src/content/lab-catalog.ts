@@ -1,3 +1,5 @@
+import { OBJECT_GALLERY, VOICE_GALLERY } from './asset-gallery-specs';
+
 /**
  * Lightweight Sandbox catalogue: metadata is bundled, each room is a separate chunk loaded when
  * the scene is opened (SB-01). Keys and room ids are stable: links and exports depend on them.
@@ -12,10 +14,21 @@ export interface LabScene {
   readonly load: (station?: string) => Promise<unknown>;
 }
 
+/** Stations of a merged gallery: its wings. */
+const stationsOf = (spec: typeof OBJECT_GALLERY) => spec.wings.map(({ key, label, guide }) => ({ key, label, guide }));
+
 const scenes: readonly LabScene[] = [
-  // First entry: the public link opens the project showcase.
-  { key: 'showcase', label: 'Vitrine AGI-R', roomId: 'showcase', guide: 'Bienvenue ! Le grand panneau en face donne les commandes. Chaque station présente une mécanique, expliquée sur son panneau : poids, clé, coffre à code, photo, levier, rampe, lumière, passage bas, rayon et console AGI-R.',
-    load: () => import('./showcase-room').then(module => module.showcaseRoom()) },
+  // First entries: the player demos (ADR 0080), small levels built with the Lab's own tools — 2D
+  // plan, palette pieces, reactions, level settings and objectives. The README links them in this
+  // order, and the public link opens the first one.
+  { key: 'reveil', label: 'Démo 1 · Réveil', roomId: 'demo-reveil', guide: 'R-01 se réveille dans l’atelier. L’interrupteur ouvre la réserve ; poussez la caisse sur la plaque : le sas s’ouvre. La réserve est sombre : la lampe (F ou clic droit) montre le code peint au sol, à taper au terminal du sas pour sortir. La porte ouest de l’atelier ne mène nulle part : elle reste fermée.',
+    load: () => import('./demos/reveil').then(module => module.reveilRoom()) },
+  { key: 'bureaux', label: 'Démo 2 · Bureaux', roomId: 'demo-bureaux', guide: 'Un étage de bureaux à taille humaine pour un robot de 38 cm, sur batterie limitée. L’interrupteur de la salle de réunion est hors de portée du sol : montez par la planche sur le bureau 1. La clé de la réserve est sous un bureau, le code de sortie sur un post-it tombé sous la table de réunion.',
+    load: () => import('./demos/bureaux').then(module => module.bureauxRoom()) },
+  { key: 'laboratoire', label: 'Démo 3 · Laboratoire', roomId: 'demo-optique', guide: 'Un cran de manivelle tourne le miroir : le faisceau atteint le détecteur et le local technique s’ouvre. Photographiez la plaque cyan (vue du robot, E), puis projetez la photo (P) sur le lecteur du local : la sortie se déverrouille.',
+    load: () => import('./demos/optique').then(module => module.optiqueRoom()) },
+  { key: 'hangar', label: 'Démo 4 · Hangar', roomId: 'demo-hangar', guide: 'La lampe et le saut attendent leur disquette, l’appareil photo est désactivé. « Module lampe » est au sol du hall, « Module saut » sur la mezzanine (escalier ou ascenseur). Allumez la console et insérez chaque disquette : le module reste installé. Derrière le passage bas, éclairez le capteur de la réserve sombre (F) pour déverrouiller la sortie, puis sautez (Espace) sur le seuil haut du bureau.',
+    load: () => import('./demos/hangar').then(module => module.hangarRoom()) },
   // Presentation rooms: closed rooms that gather the examples of one family (stations).
   { key: 'portes', label: 'Portes et commandes', roomId: 'presentation-doors', guide: 'Cinq cellules fermées : chaque commande ouvre la porte de sa cellule. Choisissez une station dans « Station » pour y placer le robot ; chaque panneau donne la marche à suivre.',
     stations: [{ key: 'switch', label: 'Interrupteur et porte', guide: 'Actionnez l’interrupteur, puis traversez la porte. Le voyant suit le même signal.' }, { key: 'timed', label: 'Double commande temporisée', guide: 'Activez l’armement puis le bouton temporisé. La porte doit s’ouvrir pendant quatre secondes de simulation.' }, { key: 'plate', label: 'Plaque et compteur', guide: 'Appuyez trois fois sur le compteur, puis marchez sur la plaque et traversez la porte.' }, { key: 'terminal', label: 'Terminal et indice', guide: 'Approchez le terminal, puis ouvrez-le avec E. Utilisez l’indice et vérifiez que la réponse ouvre la porte.' }, { key: 'slider', label: 'Coulisse et sélecteur', guide: 'Tournez la manivelle deux fois pour lever la coulisse. Actionnez la commande de retour pour sélectionner l’angle zéro.' }],
@@ -58,22 +71,16 @@ const scenes: readonly LabScene[] = [
     load: station => import('./presentation-maps').then(module => module.presentationRoom('vertical', station)) },
   { key: 'hauteurs', label: 'Hauteurs et passerelles', roomId: 'heights', guide: 'Salle de 4 m sous plafond sur trois niveaux. Montez l’escalier (marches de 6 cm) jusqu’à la mezzanine, actionnez l’interrupteur : la lampe sous la mezzanine s’allume. Récupérez le module dans l’ombre (lampe F), puis montez au sommet par l’ascenseur cyclique ou par l’escalier et la passerelle, et posez-le sur le socle. Poussez la caisse sur l’ascenseur cyclique : elle monte avec lui jusqu’à la plaque du sommet.',
     load: () => import('./heights-room').then(module => module.heightsRoom()) },
-  { key: 'accidente', label: 'Terrain accidenté : suspension', roomId: 'rough-terrain', guide: 'Chaque chenille suit son propre sol et le châssis reste presque droit. Roulez le long du dévers (à l’ouest) : la chenille côté bas descend. Passez la bosse, puis les lattes où une seule chenille monte à la fois. Montez l’escalier jusqu’à la plateforme et redescendez par la rampe. La marche jaune fait 12 cm : sautez dessus avec Espace.',
-    load: () => import('./rough-terrain-room').then(module => module.roughTerrainRoom()) },
   { key: 'lampe', label: 'Une seule lampe : ombres', roomId: 'single-lamp', guide: 'Salle noire, sans soleil. Actionnez l’interrupteur jaune près de l’entrée (E) : la lampe suspendue au centre s’allume et les caisses, le pilier, l’armoire et la table projettent leurs ombres tout autour. Le marquage au sol n’apparaît que sous la lampe. Allumez la lampe du robot (F) : elle porte aussi des ombres quand le profil lui en laisse.',
     load: () => import('./single-lamp-room').then(module => module.singleLampRoom()) },
-  { key: 'battery', label: 'Exploration à batterie limitée', roomId: 'battery-lab', guide: 'La jauge au dos du robot baisse en roulant, en tournant, avec la lampe et à chaque action. Atteignez l’interrupteur du coin opposé avant qu’elle ne soit vide ; recharger la page (F5) lance un nouvel essai.',
-    load: () => import('./battery-lab').then(module => module.batteryRoom()) },
-  { key: 'modules', label: 'Modules du robot : lampe et saut', roomId: 'modules-lab', guide: 'Ici, la lampe et le saut attendent leur disquette et l’appareil photo est désactivé. Ramassez « Module lampe » (E), allumez la console et insérez-la : la lampe (F) est installée, même après éjection. Éclairez le capteur du coin sombre. Faites de même avec « Module saut », puis sautez sur la marche jaune (Espace).',
-    load: () => import('./modules-lab').then(module => module.modulesRoom()) },
+  { key: 'config-mesh', label: 'Config Mesh : collisions par sous-système', roomId: 'mesh-config-lab', guide: 'Un objet par type de mesh (ADR 0079). Passez sous la table (collision suivant son maillage précis), poussez la caisse dynamique, entrez dans la zone jaune : le voyant s’allume. Le rideau violet se traverse, la vitre arrête le robot mais laisse passer la lumière, le mur rouge est invisible en jeu et bloque quand même. En édition, l’arborescence montre le type de chaque objet et « Config Mesh » → « Voir les collisions » montre les boîtes testées.',
+    load: () => import('./mesh-config-lab').then(module => module.meshConfigRoom()) },
   { key: 'archives', label: 'Archives fictives : anciens codes', roomId: 'archives-lab', guide: 'Ghost Protocol : le terminal du relais connaît le vrai code (indice dans la salle) et, ce niveau l’activant, des codes d’une ancienne installation. Essayez « R01-B2-ALPHA » : le terminal répond sans rien allumer. Le vrai code allume le voyant.',
     load: () => import('./archives-lab').then(module => module.archivesRoom()) },
   { key: 'humeurs', label: 'Humeurs de R-01', roomId: 'mood-lab', guide: 'Petites animations du robot (docs/36). Ne touchez à rien pendant 10 s : au bord de la caisse, le robot a le vertige ; ailleurs il regarde autour, soupire, puis s’endort. Descendez de la caisse : la chute l’étourdit. Au terminal, une mauvaise réponse lui fait baisser la tête, « oui » le fait hocher et la sortie déverrouillée le fait danser. L’interrupteur ouvre la porte 5 s plus tard : attendez sans bouger pour qu’il sursaute. « Animations réduites » (Réglages) ne garde que réussite et échec.',
     load: () => import('./mood-lab').then(module => module.moodRoom()) },
   { key: 'browser-logs', label: 'Archives fictives : journaux du navigateur', roomId: 'browser-lab', guide: 'Réglages niveau (docs/33) : écran de chargement propre au niveau et Browser Protocol. Ouvrez la console du navigateur (F12) : un journal fictif s’y écrit à l’entrée, un autre quand le relais s’ouvre, et un cookie « agi-r-maintenance » garde un ancien code. Rien de tout cela n’est nécessaire : le vrai code est la couleur du voyant.',
     load: () => import('./archives-lab').then(module => module.browserLogsRoom()) },
-  { key: 'demo', label: 'Démo : bureau à taille humaine', roomId: 'demo-office', guide: 'R-01 mesure 38 cm dans un bureau de 2,50 m sous plafond. Cherchez le module sous la table de travail (lampe F), posez-le sur le socle près de la porte, puis montez sur le bureau par la planche pour atteindre l’interrupteur « PORTE ». La porte s’ouvre quand les deux sont actifs ; entrez dans le réduit.',
-    load: () => import('./demo-room').then(module => module.demoRoom()) },
   { key: 'crans', label: 'Crans et codes', roomId: 'number-controls-lab', guide: 'Commandes qui envoient un nombre (docs/35). À gauche, mettez le sélecteur sur « Rapide » : le voyant s’allume. Au milieu, le bouton à crans et le levier s’additionnent : une somme de 5 ouvre la porte. À droite, tapez au clavier le code de la plaque, puis validez : le coffre s’ouvre.',
     load: () => import('./number-controls-lab').then(module => module.numberControlsRoom()) },
   { key: 'automates', label: 'Temps, mémoire et nombres', roomId: 'automation-blocks-lab', guide: 'Blocs d’automatisme (docs/43). À l’ouest, montez sur la plaque : la porte s’ouvre 4 s, même si vous restez. Ensuite, chaque passage sur la plaque allume puis éteint le voyant. Au milieu, trois appuis sur le bouton rouge allument le voyant ; le gris remet à zéro. À l’est, l’interrupteur vaut 1 ou 3, le bouton 1 à 3 crans : un produit de 6 ou plus allume le voyant. Au mur : une balise clignote, un voyant s’allume au début du niveau, un autre quand tout est fait. Ouvrez « Automatiser » pour voir le câblage.',
@@ -88,20 +95,20 @@ const scenes: readonly LabScene[] = [
     load: () => import('./motions-lab').then(module => module.motionsLabRoom()) },
   { key: 'focus', label: 'Interactions focalisées', roomId: 'focus-lab', guide: 'E ouvre le panneau de la commande visée : cadran de la manivelle, crans du levier (flèches, glisser ou clic), terminal, console AGI-R avec le choix de la disquette, plaque et consigne à lire. Tab passe à la cible suivante, Échap ou E referme le panneau. Mettez la manivelle à 135° et le levier en haut pour allumer les voyants.',
     load: () => import('./focus-lab').then(module => module.focusRoom()) },
-  { key: 'objets-base', label: 'Objets d’énigme de base', roomId: 'puzzle-basics-lab', guide: 'Lot 22 : chaque objet sert sa mécanique. Interrupteur bas [E] : la lampe UV révèle le code du cadenas. Réglez ses trois molettes [E, Tab] : la grille libère le tournevis, qui dévisse la grille d’aération du réduit. Le code du coffre est au sol (lampe F) : tapez-le au digicode, prenez la carte, posez-la sur le lecteur près de la porte ouest. Le bouton bleu ouvre la chatière six secondes.',
-    load: () => import('./puzzle-basics-lab').then(module => module.puzzleBasicsRoom()) },
+  // Asset galleries (ADR 0080): the former galleries are the wings of two floor plans, each one a
+  // station (its former key) that places the robot in its wing with its objectives.
+  { key: 'galerie-kit', label: 'Galerie du kit : décor et objets d’énigme', roomId: 'kit-gallery', guide: 'Deux ailes reliées par un passage : chaque asset du kit, puis les objets d’énigme de base. Choisissez une aile dans « Station ».',
+    stations: stationsOf(OBJECT_GALLERY),
+    load: station => import('./asset-galleries').then(module => module.galleryRoom(module.OBJECT_GALLERY, station)) },
+  { key: 'galerie-voix', label: 'Galerie du kit : surveillance et voix', roomId: 'surveillance-gallery', guide: 'Deux ailes reliées par un passage : caméras de surveillance et imprimante, puis haut-parleurs et interphone. Choisissez une aile dans « Station ».',
+    stations: stationsOf(VOICE_GALLERY),
+    load: station => import('./asset-galleries').then(module => module.galleryRoom(module.VOICE_GALLERY, station)) },
   { key: 'galerie-portes', label: 'Galerie des portes', roomId: 'door-gallery-lab', guide: 'Lot 23 : douze portes animées, battantes ou coulissantes, chacune avec sa commande. Rangée nord : bouton bleu d’ouverture (8 s), double porte et porte vitrée à détecteur de présence, interrupteurs de la porte de grange, carte d’accès au sol pour la grille de cellule, code noté au mur pour le coffre rond. Rangée sud : boutons temporisés de la porte étanche, rideau qui monte au plafond, porte coupe-feu ouverte que l’alarme ferme, portillon, chambre froide et chatière.',
     load: () => import('./door-gallery-lab').then(module => module.doorGalleryRoom()) },
   { key: 'bras-robotique', label: 'Cellule robotisée', roomId: 'robot-arm-lab', guide: 'Le bras robotique fourni avec le jeu (modèle importé, articulé) est enfermé derrière sa grille. Le sélecteur devant la cellule choisit sa pose : Repos, Inspection, Bouton, Haut. Sur « Bouton », le bras appuie sur le bouton bleu du mur, hors de portée du robot : il s’allume et la porte du réduit s’ouvre tant que le bras y reste. Entrez, montez sur la plaque ; le bouton intérieur ouvre pour ressortir.',
     load: () => import('./robot-arm-lab').then(module => module.robotArmRoom()) },
   { key: 'galerie-portes-2', label: 'Galerie des portes 2', roomId: 'door-gallery-2-lab', guide: 'Lot 24 : douze portes et autant de façons de les ouvrir. Rangée nord : sas dont les deux portes ne s’ouvrent jamais ensemble, portes d’ascenseur, herse au volant (quatrième cran), barrière levante, pont-levis abaissé au levier, cellule photoélectrique sous sa visière (lampe F). Rangée sud : trappe basculante, fusible à ramasser, clé dans la trappe de sol, trois boutons dans l’ordre noté, caisse à pousser sur la plaque (E), scanner à regarder en face.',
     load: () => import('./door-gallery-2-lab').then(module => module.doorGallery2Room()) },
-  { key: 'surveillance', label: 'Surveillance et impression', roomId: 'surveillance-lab', guide: 'Lot 25 : trois portes au nord du hall. À l’ouest, une caméra balaie l’entrée : vu, R-01 déclenche la sirène et la porte reste fermée cinq secondes au moins ; attendez qu’elle regarde ailleurs, longez le mur sous elle, appuyez et passez. Au milieu, une caméra fixe surveille l’entrée : coupez-la au disjoncteur, derrière elle à droite. À l’est, le bouton au-dessus de l’imprimante sort une feuille au sol : son code ouvre le digicode.',
-    load: () => import('./surveillance-lab').then(module => module.surveillanceRoom()) },
-  { key: 'haut-parleurs', label: 'Haut-parleurs et interphone', roomId: 'speaker-lab', guide: 'Lot 26 : trois portes au nord du hall, chacune ouverte par ce qu’une voix annonce (sous-titre en bas de l’écran, carnet N). À l’ouest, sonnez à l’interphone (E) : il donne le code du digicode. Au milieu, approchez de la porte : le pavillon annonce une mélodie, tapez ses chiffres au clavier. À l’est, le bouton d’appel fait annoncer par l’enceinte l’ordre des trois boutons.',
-    load: () => import('./speaker-lab').then(module => module.speakerRoom()) },
-  { key: 'kit', label: 'Galerie du kit low poly', roomId: 'kit-gallery', guide: 'Parcourez la galerie : décor fusionné au fond, mécanismes au centre. Actionnez l’interrupteur orange : le dôme du voyant doit s’allumer. Le terminal accepte « kit ».',
-    load: () => import('./kit-gallery').then(module => module.kitGalleryRoom()) },
   // Reference scenes of the animation workshop (docs/39): open them in the Studio, mode « Animer », to read how they are made.
   { key: 'anim-eclairage', label: 'ANIM-01 · Éclairage industriel', roomId: 'anim-01-lighting', guide: 'Le chenillard et le néon défectueux tournent seuls : ce sont des effets décoratifs. Actionnez « Mise sous tension » : les néons s’allument en séquence, puis la lampe de travail, une vraie lumière qui révèle la consigne et allume la cellule. Les tubes du mur ne font que luire : ils n’éclairent rien. « Alarme » lance le gyrophare et l’éclairage de secours ; coupez-la pour les arrêter.',
     load: () => import('./animation-scenes').then(module => module.animationLightingRoom()) },
@@ -140,8 +147,16 @@ export function findLabScene(key: string | null | undefined) {
  * A scene key or a station key (the former scene keys, kept for links): the room to open and,
  * for a station, where the robot starts.
  */
+/**
+ * Rooms withdrawn when the player demos took over what they showed (ADR 0080): an old link opens
+ * the demo that covers it now.
+ */
+const RETIRED_SCENES: Readonly<Record<string, string>> = {
+  showcase: 'reveil', demo: 'bureaux', battery: 'bureaux', modules: 'hangar', accidente: 'hangar',
+};
+
 export function resolveLabScene(key: string | null | undefined): { scene: LabScene; station?: string } | undefined {
-  const scene = findLabScene(key);
+  const scene = findLabScene(key && key in RETIRED_SCENES ? RETIRED_SCENES[key] : key);
   if (scene) return { scene };
   const room = labCatalog.find(entry => entry.stations?.some(station => station.key === key));
   return room ? { scene: room, station: key! } : undefined;

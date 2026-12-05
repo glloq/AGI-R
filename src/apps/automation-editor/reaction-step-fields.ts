@@ -16,7 +16,7 @@ import { button, el, numberField, select } from './reaction-dom';
 /**
  * The actions « Mouvement », « Caméra » and « R-01 » of a reaction card (docs/46 § 6.4, § 6.8):
  * what « + action » offers, what a new one starts as, and the fields of its line. Each field
- * writes the stored action as it is (ADR 0079): a simple mouvement is its two keys shown as « de
+ * writes the stored action as it is (ADR 0081): a simple mouvement is its two keys shown as « de
  * 80° en 2 s », a mouvement with more keys is shown by its keys and set in the view.
  */
 

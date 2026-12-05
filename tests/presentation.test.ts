@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest';
 import { campaignRooms } from '../src/content/campaign';
-import { closeRoom } from '../src/content/close-room';
 import { labCatalog, resolveLabScene } from '../src/content/lab-catalog';
 import { buildPresentation } from '../src/content/presentation';
 import { presentationSpecs, stationSource } from '../src/content/presentation-maps';
@@ -9,12 +8,12 @@ import { World } from '../src/runtime/world';
 
 const span = (entity: Entity, axis: 0 | 1 | 2) => [entity.position[axis] - entity.size[axis] / 2, entity.position[axis] + entity.size[axis] / 2] as const;
 
-/** Wall-like boxes standing on the floor that stop below the ceiling (the rule: none). */
+/** Wall-like boxes standing on the floor that stop below the ceiling (the rule: none); a plan door leaf stands under its lintel. */
 function halfWalls(room: Room) {
   const ceiling = room.entities.find(entity => entity.solid && entity.size[1] <= 0.35 && span(entity, 1)[0] >= 1.8 &&
     entity.size[0] * entity.size[2] >= 8);
   const height = ceiling ? span(ceiling, 1)[0] : Infinity;
-  const walls = room.entities.filter(entity => entity.solid && !entity.mechanism && !entity.model && span(entity, 1)[0] <= 0.05 &&
+  const walls = room.entities.filter(entity => entity.solid && !entity.mechanism && !entity.model && entity.structure !== 'door' && span(entity, 1)[0] <= 0.05 &&
     Math.min(entity.size[0], entity.size[2]) <= 0.3 && Math.max(entity.size[0], entity.size[2]) >= 1.2 && entity.size[1] >= 0.4 && span(entity, 1)[1] < height - 0.1);
   return { ceiling: Boolean(ceiling), walls: walls.map(entity => entity.id) };
 }
@@ -63,24 +62,32 @@ it('chaque station garde sa logique dans sa salle de présentation, au même ét
 
 it('les anciennes scènes ouvrent leur salle de présentation à la bonne station', () => {
   const stations = Object.values(presentationSpecs).flatMap(spec => spec.stations.map(station => station.key)).sort();
-  expect(labCatalog.flatMap(scene => scene.stations?.map(station => station.key) ?? []).sort()).toEqual(stations);
+  expect(labCatalog.filter(scene => scene.roomId.startsWith('presentation-')).flatMap(scene => scene.stations?.map(station => station.key) ?? []).sort()).toEqual(stations);
+  // The wings of the merged asset galleries are stations too: the former gallery keys.
+  expect(resolveLabScene('kit')).toMatchObject({ scene: { key: 'galerie-kit' }, station: 'kit' });
+  expect(resolveLabScene('haut-parleurs')).toMatchObject({ scene: { key: 'galerie-voix' }, station: 'haut-parleurs' });
   expect(resolveLabScene('switch')).toMatchObject({ scene: { key: 'portes' }, station: 'switch' });
   expect(resolveLabScene('elevators')).toMatchObject({ scene: { key: 'plateformes' }, station: 'elevators' });
+  expect(labCatalog[0]!.key).toBe('reveil');
+  // Rooms withdrawn for the demos (ADR 0080): their old links open the demo that covers them.
   expect(resolveLabScene('showcase')).toEqual({ scene: labCatalog[0] });
+  expect(resolveLabScene('demo')).toMatchObject({ scene: { key: 'bureaux' } });
+  expect(resolveLabScene('modules')).toMatchObject({ scene: { key: 'hangar' } });
   expect(resolveLabScene('inconnue')).toBeUndefined();
 });
 
-it('ferme une ancienne salle : murs jusqu’au plafond, linteau au-dessus de la porte, voyant sur la façade', () => {
-  const open = roomSchema.parse((campaignRooms as Room[])[0]);
-  const reference = roomSchema.parse((campaignRooms as Room[]).find(room => room.id === 'relay-hall'));
-  expect(halfWalls(reference)).toEqual({ ceiling: true, walls: [] });
-  const lintel = reference.entities.find(entity => entity.id === 'gate-lintel')!;
-  const gate = reference.entities.find(entity => entity.id === 'gate')!;
+it('les salles de la campagne sont fermées par leur plan : murs jusqu’au plafond, linteau au-dessus de la porte, voyant sur la façade', () => {
+  for (const input of campaignRooms) {
+    const room = roomSchema.parse(input);
+    expect(room.floorPlan, room.id).toBeDefined();
+    expect(halfWalls(room), room.id).toEqual({ ceiling: true, walls: [] });
+  }
+  const relay = roomSchema.parse((campaignRooms as Room[]).find(room => room.id === 'relay-hall'));
+  const lintel = relay.entities.find(entity => entity.id === 'plan-lintel-gate')!;
+  const gate = relay.entities.find(entity => entity.id === 'plan-door-gate')!;
   expect(span(lintel, 1)[0]).toBeCloseTo(span(gate, 1)[1], 6);
   expect(lintel.size[0]).toBeCloseTo(gate.size[0], 6);
-  // The lamp that sat in the old partition top is now in front of it, on the robot side.
-  const indicator = reference.entities.find(entity => entity.id === 'indicator')!;
+  // The lamp that sat in the old partition top is on the face of the partition, on the robot side.
+  const indicator = relay.entities.find(entity => entity.id === 'indicator')!;
   expect(span(indicator, 2)[0]).toBeGreaterThanOrEqual(span(lintel, 2)[1]);
-  // Closing again changes nothing.
-  expect(closeRoom(open)).toEqual(open);
 });

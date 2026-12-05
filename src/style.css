@@ -715,13 +715,15 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 
 /* Left panel: the selection list above the catalogue and the tree (choosing on the left,
    settings on the right). */
+.scene-tree-select { margin-left: auto; min-width: 26px; padding: 0 4px; background: transparent; border: none; color: var(--muted); cursor: pointer; }
+.scene-tree-select + .scene-tree-eye { margin-left: 0; }
 .scene-tree-eye { margin-left: auto; min-width: 26px; padding: 0 4px; background: transparent; border: none; color: var(--accent, #91dbce); cursor: pointer; }
 .scene-tree-eye[data-hidden='true'] { color: #7a8790; }
 /* Floor-plan structure: crossed arrows, greyed while fixed; plain arrows once unlocked. */
 .scene-tree-lock { margin-left: auto; min-width: 26px; padding: 0 4px; background: transparent; border: none; color: #d7a464; cursor: pointer; }
 .scene-tree-lock[data-locked='true'] { color: #6b7780; }
 .scene-tree-lock .icon { width: 15px; height: 15px; }
-.scene-tree-lock + .scene-tree-eye { margin-left: 0; }
+.scene-tree-lock + .scene-tree-eye, .scene-tree-lock + .scene-tree-select { margin-left: 0; }
 
 /* « Plan » (docs/24): two modes in the header, the pen's opening bar, the plan with a context bar
    next to the selection, and the plan settings in the footer. */
@@ -755,6 +757,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .floor-plan-swatches { display: flex; gap: 2px; }
 .floor-plan-swatches i { width: 18px; height: 12px; border-radius: 2px; border: 1px solid rgba(0, 0, 0, .35); }
 .floor-plan .floor-plan-check { display: flex; align-items: center; gap: 5px; margin: 6px 0; }
+.floor-plan .floor-plan-note { font-size: .8rem; color: var(--muted); font-style: italic; }
 .floor-plan .floor-plan-range { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin: 4px 0; }
 .floor-plan .floor-plan-range input { grid-column: 1; }
 .floor-plan .floor-plan-range output { position: static; padding: 0; background: none; align-self: center; }
@@ -795,7 +798,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .studio-modal[data-new-room] { width: min(52rem, calc(100% - 2rem)); }
 .studio-modal[data-new-room] .image-picker.image-picker-large { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 700px) { .studio-modal[data-new-room] .image-picker.image-picker-large { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.scene-tree-eye .icon { width: 15px; height: 15px; }
+.scene-tree-eye .icon, .scene-tree-select .icon { width: 15px; height: 15px; }
 .scene-tree-group .scene-tree-label { font-weight: 600; }
 .scene-tree-filter { display: grid; gap: 3px; margin: 6px 0; font-size: .8rem; }
 .scene-tree-filter[hidden] { display: none; }
@@ -825,3 +828,25 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .announcement[data-style="title"] { bottom: auto; top: 38%; padding: 14px 26px; font-size: 26px; font-weight: 700; letter-spacing: 0.01em; background: rgba(10, 14, 18, 0.72); }
 .announcement[data-style="note"] { left: auto; right: 16px; bottom: auto; top: 72px; transform: none; text-align: left; max-width: min(360px, calc(100% - 32px)); background: rgba(46, 38, 20, 0.92); color: #fff3d6; border-left: 3px solid #ffd166; }
 .announcement-tune { margin: 4px 0 0; font-family: ui-monospace, monospace; font-size: 17px; font-weight: 700; color: #ffd166; }
+
+/* « Config Mesh » (ADR 0079): the kind mark (scene tree and inspector) and the compact panel. */
+.mesh-kind, .tree-mark { display: inline-flex; flex: none; width: 14px; height: 14px; color: #9aa6ad; }
+.mesh-kind svg, .tree-mark svg { display: block; width: 14px; height: 14px; }
+.mesh-kind-simple { color: #59db73; }
+.mesh-kind-geometric { color: #5c9eff; }
+.mesh-kind-trigger { color: #f2c94c; }
+.tree-mark-sun { color: #ffb347; }
+.tree-mark-sky { color: #8fc6ec; }
+.tree-mark-robot { color: var(--accent); }
+.mesh-config [data-mesh-body] { display: grid; gap: 6px; }
+.mesh-type-row, .mesh-lod-row { display: flex; align-items: end; gap: 6px; }
+.mesh-type-row > label, .mesh-lod-row > label { flex: 1; min-width: 0; }
+.mesh-type-row > .mesh-kind { margin-bottom: 8px; }
+.mesh-lock { flex: none; }
+.mesh-lock[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; }
+.mesh-config .mesh-group { gap: 2px; margin: 0; padding: 4px 8px 6px; }
+.mesh-config .mesh-group legend { font-size: .78rem; color: var(--muted); }
+.mesh-config .hint { margin: 0; font-size: .76rem; }
+.mesh-readout { margin: 0; font-size: .82rem; }
+.mesh-debug { justify-self: start; padding: 3px 8px; font-size: .78rem; }
+.mesh-debug[aria-pressed="true"] { outline: 1px solid #59db73; }

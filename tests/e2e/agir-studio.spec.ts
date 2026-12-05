@@ -273,8 +273,45 @@ test('relie un signal en cliquant le récepteur dans la vue', async ({ page }) =
   expect((await downloadRoom(page)).links).toEqual([{ from: 'receiver', to: 'indicator', input: 'in' }]);
 });
 
+test('repère de rotation de la caméra d’édition : montré pendant le mouvement, masquable depuis la barre du haut', async ({ page }) => {
+  await page.goto('./?page=studio&scene=reveil');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  const top = page.getByRole('toolbar', { name: 'Réglages et actions de l’éditeur' });
+  const toggle = top.getByRole('button', { name: 'Pivot de la caméra' });
+  // First control of the bar, on by default.
+  await expect(top.locator('button, select').first()).toHaveAttribute('data-edit-pivot', '');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  // At rest the view is clean; turning the camera shows the pivot, which goes a second later.
+  await expect(canvas).toHaveAttribute('data-edit-pivot', 'hidden', { timeout: 4000 });
+  const box = (await canvas.boundingBox())!;
+  const drag = async () => {
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.8);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.75, { steps: 8 });
+  };
+  await drag();
+  await expect(canvas).toHaveAttribute('data-edit-pivot', 'shown');
+  await page.mouse.up();
+  await expect(canvas).toHaveAttribute('data-edit-pivot', 'hidden', { timeout: 4000 });
+  // Turned off: no pivot while the camera moves, and the choice is kept by the browser.
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  const pitch = await canvas.getAttribute('data-orbit-pitch');
+  await drag();
+  await expect(canvas).not.toHaveAttribute('data-orbit-pitch', pitch!);
+  await page.waitForTimeout(300);
+  await expect(canvas).toHaveAttribute('data-edit-pivot', 'hidden');
+  await page.mouse.up();
+  await page.reload();
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('caméra d’édition : cube de vue, curseurs du zoom et de la hauteur, déplacement au clic droit et au clavier, murs masqués', async ({ page }) => {
-  await page.goto('./?page=studio&scene=demo');
+  await page.goto('./?page=studio&scene=reveil');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
@@ -321,7 +358,7 @@ test('caméra d’édition : cube de vue, curseurs du zoom et de la hauteur, dé
   await bar.getByRole('button', { name: 'Descendre la caméra' }).click();
   await expect.poll(async () => Number(await cameraHeight.inputValue())).toBeCloseTo(lifted, 1);
   // Right drag and arrow keys slide the view: the selection anchor moves on screen.
-  await selectEntity(page, 'work-table');
+  await selectEntity(page, 'etabli');
   const anchor = async () => {
     let previous = '';
     await expect.poll(async () => {
@@ -352,7 +389,7 @@ test('caméra d’édition : cube de vue, curseurs du zoom et de la hauteur, dé
 });
 
 test('panneau droit contextuel : interaction, lumière et ambiance de la salle', async ({ page }) => {
-  await page.goto('./?page=studio&scene=demo');
+  await page.goto('./?page=studio&scene=bureaux');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   const settings = page.locator('[data-object-settings]');
@@ -365,23 +402,26 @@ test('panneau droit contextuel : interaction, lumière et ambiance de la salle',
   await level.getByLabel('Lumière ambiante').dispatchEvent('change');
   await level.getByRole('button', { name: 'Fermer' }).click();
   // A switch, a door, an object to collect and its socket: their own sections, in plain words.
-  await selectEntity(page, 'wall-switch');
+  await selectEntity(page, 'interrupteur');
   await expect(settings.getByRole('heading', { name: 'Interrupteur' })).toBeVisible();
   await settings.getByLabel('Allumé au départ').check();
-  await selectEntity(page, 'module');
+  await selectEntity(page, 'cle');
   await expect(settings.getByRole('heading', { name: 'Objet à collecter' })).toBeVisible();
   await expect(settings).toContainText('S’utilise dans');
-  await selectEntity(page, 'door');
+  // A door of the 2D plan (the storeroom's, opened by a reaction).
+  await selectEntity(page, 'plan-door-porte-reserve');
   await expect(settings.getByRole('heading', { name: 'Porte' })).toBeVisible();
   await expect(settings.getByRole('combobox', { name: /^Ouverture/ })).toHaveValue('east');
   await settings.getByRole('combobox', { name: /^Ouverture/ }).selectOption('up');
   // A light shows its lighting section.
-  await selectEntity(page, 'ceiling-light');
+  await selectEntity(page, 'plan-light-couloir-1');
   await expect(settings.getByRole('heading', { name: 'Éclairage' })).toBeVisible();
   const room = await downloadRoom(page);
   expect(room.lighting.ambient).toBeCloseTo(1.2, 3);
-  expect(room.entities.find((item: { id: string }) => item.id === 'wall-switch').mechanism.initial).toBe(true);
-  expect(room.entities.find((item: { id: string }) => item.id === 'door').mechanism.travel).toEqual([0, 1.05, 0]);
+  expect(room.entities.find((item: { id: string }) => item.id === 'interrupteur').mechanism.initial).toBe(true);
+  const travel = room.entities.find((item: { id: string }) => item.id === 'plan-door-porte-reserve').mechanism.travel;
+  expect(travel[0]).toBe(0);
+  expect(travel[1]).toBeGreaterThan(0.5);
 });
 
 test('vue du robot : cadre photo, photo au format du cadre, angle de projection réglable', async ({ page }) => {
@@ -450,7 +490,7 @@ test('un clic sur une face la choisit dans « Apparence » et son matériau chan
 });
 
 test('outils de la vue : main par défaut, flèche Y pour monter un objet, échelle, bloquer, cacher, mode Vue sans sélection', async ({ page }) => {
-  await page.goto('./?page=studio&scene=demo');
+  await page.goto('./?page=studio&scene=reveil');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
@@ -468,7 +508,7 @@ test('outils de la vue : main par défaut, flèche Y pour monter un objet, éche
   await expect(bar.getByLabel('Rotation')).toHaveValue('10');
   await expect(bar.getByRole('button', { name: 'Supprimer' })).toBeDisabled();
   const panel = page.locator('[data-sandbox-editor]');
-  await selectEntity(page, 'crate');
+  await selectEntity(page, 'caisse');
   await expect(bar.getByRole('button', { name: 'Supprimer' })).toBeEnabled();
   await editorTool(page, 'Déplacer');
   await frameSelection(page);
@@ -488,7 +528,7 @@ test('outils de la vue : main par défaut, flèche Y pour monter un objet, éche
   await page.mouse.move(x, y - height * 0.3, { steps: 8 });
   await page.mouse.up();
   await expect.poll(async () => Number(await panel.getByLabel('Y (m)').inputValue())).toBeGreaterThan(before + 0.2);
-  // « Échelle »: the green handle stretches the crate upwards, its bottom staying where it was.
+  // « Échelle »: the green handle stretches the crate (« Caisse à pousser ») upwards, its bottom staying where it was.
   const [w0, h0, d0] = await Promise.all(['Largeur', 'Hauteur', 'Profondeur'].map(async name => Number(await panel.getByLabel(name, { exact: true }).inputValue())));
   const bottom = Number(await panel.getByLabel('Y (m)').inputValue()) - h0! / 2;
   await editorTool(page, 'Échelle');
@@ -552,48 +592,49 @@ test('outils de la vue : main par défaut, flèche Y pour monter un objet, éche
   await canvas.click({ position: { x: x - (await canvas.boundingBox())!.x, y: y - (await canvas.boundingBox())!.y } });
   await expect(canvas).toHaveAttribute('data-edit-selection', '');
   const room = await downloadRoom(page);
-  expect(room.entities.find((entity: { id: string }) => entity.id === 'crate').position[1]).toBeGreaterThan(before + 0.2);
+  expect(room.entities.find((entity: { id: string }) => entity.id === 'caisse').position[1]).toBeGreaterThan(before + 0.2);
 });
 
 test('arborescence de la salle : repliée, liaisons déduites, K lie au dernier choisi, le parent emporte ses enfants', async ({ page }) => {
-  await page.goto('./?page=studio&scene=demo');
+  await page.goto('./?page=studio&scene=bureaux');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   await page.getByRole('tab', { name: 'Arborescence' }).click();
   const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
-  // Collapsed by default: the floor holds the furniture but its branch is closed.
-  const floor = tree.locator('[data-tree-item="floor"]');
-  await expect(floor).toHaveAttribute('aria-expanded', 'false');
-  await expect(tree.locator('[data-tree-item="desk"]')).toHaveCount(0);
-  // Choosing the note on the desk opens its branch.
-  await selectEntity(page, 'desk-note');
-  await expect(tree.locator('[data-tree-item="desk"] [data-tree-item="desk-note"]')).toHaveAttribute('aria-selected', 'true');
-  // Link the crate to the desk: choose the crate, Shift+click the desk (active), K.
+  // Collapsed by default: office 2 of the plan holds its furniture but its branch is closed.
+  const office = tree.locator('[data-tree-item="room:bureau-2"]');
+  await expect(office).toHaveAttribute('aria-expanded', 'false');
+  await expect(tree.locator('[data-tree-item="bureau-2-table"]')).toHaveCount(0);
+  // Choosing the monitor on the desk opens its branch.
+  await selectEntity(page, 'bureau-2-ecran');
+  await expect(tree.locator('[data-tree-item="bureau-2-table"] [data-tree-item="bureau-2-ecran"]')).toHaveAttribute('aria-selected', 'true');
+  // Link the chair to the desk: choose the chair, Shift+click the desk (active), K.
   await page.getByRole('button', { name: 'Tout déplier' }).click();
-  await tree.locator('[data-tree-item="crate"] > .scene-tree-row').click();
-  await tree.locator('[data-tree-item="desk"] > .scene-tree-row').click({ modifiers: ['Shift'] });
+  await tree.locator('[data-tree-item="bureau-2-chaise"] > .scene-tree-row').click();
+  await tree.locator('[data-tree-item="bureau-2-table"] > .scene-tree-row').click({ modifiers: ['Shift'] });
   await page.keyboard.press('k');
-  await expect(tree.locator('[data-tree-item="desk"] [data-tree-item="crate"]')).toHaveCount(1);
+  await expect(tree.locator('[data-tree-item="bureau-2-table"] [data-tree-item="bureau-2-chaise"]')).toHaveCount(1);
   let room = await downloadRoom(page);
-  const desk = room.entities.find((entity: { id: string }) => entity.id === 'desk');
-  const crate = room.entities.find((entity: { id: string }) => entity.id === 'crate');
-  const note = room.entities.find((entity: { id: string }) => entity.id === 'desk-note');
-  expect(crate.parent).toBe('desk');
-  // Moving the desk carries the note and the crate.
-  await selectEntity(page, 'desk');
+  const byId = (id: string) => room.entities.find((entity: { id: string }) => entity.id === id);
+  const desk = byId('bureau-2-table');
+  const chair = byId('bureau-2-chaise');
+  const monitor = byId('bureau-2-ecran');
+  expect(chair.parent).toBe('bureau-2-table');
+  // Moving the desk carries the monitor and the chair.
+  await selectEntity(page, 'bureau-2-table');
   // « Place et taille » is folded by default (docs/34, Q1).
   await page.locator('[data-transform] > summary').click();
   await page.locator('[data-sandbox-editor]').getByLabel('X (m)').fill(String(desk.position[0] + 0.5));
   await page.locator('[data-sandbox-editor]').getByLabel('X (m)').press('Enter');
   room = await downloadRoom(page);
-  expect(room.entities.find((entity: { id: string }) => entity.id === 'desk-note').position[0]).toBeCloseTo(note.position[0] + 0.5, 3);
-  expect(room.entities.find((entity: { id: string }) => entity.id === 'crate').position[0]).toBeCloseTo(crate.position[0] + 0.5, 3);
+  expect(byId('bureau-2-ecran').position[0]).toBeCloseTo(monitor.position[0] + 0.5, 3);
+  expect(byId('bureau-2-chaise').position[0]).toBeCloseTo(chair.position[0] + 0.5, 3);
   // Shift+K detaches.
-  await selectEntity(page, 'crate');
+  await selectEntity(page, 'bureau-2-chaise');
   await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.press('Shift+K');
   room = await downloadRoom(page);
-  expect(room.entities.find((entity: { id: string }) => entity.id === 'crate').parent).toBeUndefined();
+  expect(byId('bureau-2-chaise').parent).toBeUndefined();
 });
 
 test('style de salle : habille sol, murs, plafond et lumière en une étape annulable', async ({ page }) => {
@@ -688,10 +729,10 @@ test('exporte la salle avec ses images en un fichier, puis la rouvre dans un nav
   await expect(page.locator('[data-edit-status]')).toContainText('PNG, JPEG ou WebP attendu');
 });
 
-test('les textures résidentes estimées restent sous 128 Mio dans les salles de présentation', async ({ page }) => {
+test('les textures résidentes estimées restent sous 128 Mio dans les salles de présentation et la démo Bureaux', async ({ page }) => {
   const canvas = page.locator('canvas[data-robot-model]');
   const measured: Record<string, number> = {};
-  for (const scene of ['showcase', 'lumieres', 'photo', 'hauteurs']) {
+  for (const scene of ['bureaux', 'lumieres', 'photo', 'hauteurs']) {
     await page.goto(`./?page=studio&scene=${scene}`);
     await expect(canvas).toHaveAttribute('data-texture-bytes', /^\d+$/, { timeout: 20_000 });
     measured[scene] = Number(await canvas.getAttribute('data-texture-bytes'));
@@ -791,7 +832,8 @@ async function bandLuminance(page: Page, band: { x0: number; x1: number; y0: num
 }
 
 test('lampes et murs : le plafonnier d’une pièce n’éclaire pas la pièce voisine à travers le mur', async ({ page }) => {
-  await page.goto('./?page=studio');
+  // « Une seule lampe »: a room written without a floor plan (the Lab opens on a demo, which has one).
+  await page.goto('./?page=studio&scene=lampe');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   // A room without a floor plan keeps its lights as they were.
@@ -1365,7 +1407,8 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
 
 test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafonds masqués, pièce et porte ajoutées au plan', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 60_000);
-  await page.goto('./?page=studio');
+  // A room without a floor plan (the Lab opens on a demo, which has one).
+  await page.goto('./?page=studio&scene=lampe');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   // The header « Plan » button of the editor opens the plan (also reachable from « Nouvelle scène »).
@@ -1449,6 +1492,18 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await expect(plan).toHaveAttribute('data-plan-doors', '8');
   await expect(plan).toHaveAttribute('data-plan-selection', 'door:porte-8');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  // A door on the new room's outside wall (x = 10): accepted, shut, leading nowhere; a passage is not.
+  await dialog.locator('[data-opening-kind="passage"]').click();
+  await page.mouse.click(at(10, 0).x, at(10, 0).y);
+  await expect(plan).toHaveAttribute('data-plan-doors', '8');
+  await expect(dialog.locator('[data-plan-problems]')).toContainText(/extérieur/);
+  await dialog.locator('[data-opening-kind="door"]').click();
+  await page.mouse.click(at(10, 0).x, at(10, 0).y);
+  await expect(plan).toHaveAttribute('data-plan-doors', '9');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  await expect(dialog.locator('[data-plan-door-nowhere]')).toContainText('ne mène nulle part');
+  await page.keyboard.press('Delete');
+  await expect(plan).toHaveAttribute('data-plan-doors', '8');
   // With the walls tool, a stroke across the meeting room (x = −6) splits it; the hand then
   // removes that wall and the two halves merge again.
   await dialog.getByRole('button', { name: 'Murs', exact: true }).click();
@@ -1514,7 +1569,8 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
 
 test('plan d’étage : modèles, piliers, styles avec lumières, lumière du niveau, porte à signal ; arborescence : robot en tête, plafond débloqué', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 60_000);
-  await page.goto('./?page=studio');
+  // A room without a floor plan: « Plan » starts a new one (the Lab opens on a demo, which has one).
+  await page.goto('./?page=studio&scene=lampe');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();

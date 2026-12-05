@@ -50,7 +50,7 @@ type Op =
   | { readonly op: 'loop'; readonly counter: number; readonly to: number }
   | { readonly op: 'unless'; readonly condition: Condition; readonly to: number }
   | { readonly op: 'jump'; readonly to: number }
-  /** « … s plus tard »: the thread waits before the action (v34). */
+  /** « … s plus tard »: the thread waits before the action (v35). */
   | { readonly op: 'pause'; readonly seconds: number }
   /** The thread waits for the clip its action started (a mouvement, a shot, R-01). */
   | { readonly op: 'await'; readonly step: Step }
@@ -64,9 +64,9 @@ type Op =
 interface Program { readonly ops: readonly Op[]; readonly counters: number }
 
 /**
- * Flat list of operations. A group of actions that start together (« avec la précédente », v34)
+ * Flat list of operations. A group of actions that start together (« avec la précédente », v35)
  * becomes a `fork`: one branch per action, each ending with `end`, then a `join`. A list without
- * any timing compiles exactly as before v34, so a game saved with v33 restores.
+ * any timing compiles exactly as before v35, so a game saved before restores.
  */
 function compile(steps: readonly Step[]): Program {
   const ops: Op[] = [];
@@ -128,10 +128,10 @@ const finite = z.number();
 const threadSchema = z.strictObject({ id: z.int().check(z.gte(1)), pc: z.int().check(z.gte(0)), wait: finite, parent: z.int().check(z.gte(0)), pending: z.int().check(z.gte(0)) });
 const instanceSchema = z.strictObject({
   pc: z.int().check(z.gte(0)), wait: finite, counters: z.array(finite), queued: z.boolean(),
-  /** v34: threads started by actions that go together (the main thread is id 0), and how many the main one waits for. */
+  /** v35: threads started by actions that go together (the main thread is id 0), and how many the main one waits for. */
   threads: z.optional(z.array(threadSchema)),
   pending: z.optional(z.int().check(z.gte(0))),
-  /** v34: clips this run started that end with it (« jusqu'à la fin de la réaction »). */
+  /** v35: clips this run started that end with it (« jusqu'à la fin de la réaction »). */
   owned: z.optional(z.array(z.string())),
 });
 export const reactionStateSchema = z.strictObject({
@@ -253,7 +253,7 @@ export class Reactions {
     for (const clip of instance.owned ?? []) this.host.clip('stop', clip);
   }
 
-  /** « Prendre la main » (v34): the strongest lock of the reactions running now. */
+  /** « Prendre la main » (v35): the strongest lock of the reactions running now. */
   get lock(): 'move' | 'all' | undefined {
     let lock: 'move' | undefined;
     for (const reaction of this.reactions) {

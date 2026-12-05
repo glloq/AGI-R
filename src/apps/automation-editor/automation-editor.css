@@ -446,7 +446,7 @@
   .rx-picker { margin-left: 0; }
 }
 
-/* ---- v34: mouvements, caméra, R-01, départs et chronologie (docs/46) ---- */
+/* ---- v35: mouvements, caméra, R-01, départs et chronologie (docs/46) ---- */
 .rx-ico[data-family="motion"] { color: #ff8fd1; }
 .rx-ico[data-family="camera"] { color: #7fd8ff; }
 .rx-ico[data-family="robot"] { color: #b6f07a; }

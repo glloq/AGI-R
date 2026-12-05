@@ -4,7 +4,7 @@ La pré-bêta rassemble tout ce qui est prévu pour la bêta, **implémenté et 
 
 ## Accès
 
-- **En ligne** : [AGI-R Studio](https://glloq.github.io/AGI-R/) (vitrine), [campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/#/play), [Benchmark](https://glloq.github.io/AGI-R/#/benchmark).
+- **En ligne** : [AGI-R Studio](https://glloq.github.io/AGI-R/) (Démo 1 · Réveil), [démos joueur](https://glloq.github.io/AGI-R/?page=jouer&scene=reveil), [campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/#/play), [Benchmark](https://glloq.github.io/AGI-R/#/benchmark).
 - **Depuis le dépôt** : `npm ci` puis `npm run dev`, ou `npm run build` puis `npm run preview`.
 - **Archive CI** : une exécution réussie fournit `agi-r-beta` dans GitHub Actions. Extraire son contenu dans un dossier `AGI-R`, lancer `python -m http.server 8000` depuis le dossier parent et ouvrir `http://localhost:8000/AGI-R/`. L’archive utilise la même base statique que GitHub Pages.
 
@@ -22,7 +22,6 @@ Chaque lien ouvre la salle fermée d’une famille ; le menu « Station » place
 
 | Salle | Lien relatif | Stations et point à vérifier |
 |---|---|---|
-| Vitrine | `?page=studio&scene=showcase` | Chaque station se comprend avec son panneau mural |
 | Portes et commandes | `?page=studio&scene=portes` | Interrupteur, double commande temporisée (4 s), plaque et compteur (3 impulsions), terminal et indice, coulisse et sélecteur |
 | Mémoire, séquences et capteurs | `?page=studio&scene=logique` | Mémoire puis remise à zéro, séquence A → C → B, minuterie et bascule, alignement face à la balise (1 s), levier et transmission (cran central) |
 | Objets, modules et console | `?page=studio&scene=objets` | Module et socle sans duplication, deux modules, bloc poussé sur la plaque, console AGI-R et disquettes (« Accès porte » ouvre la niche) |
@@ -31,9 +30,9 @@ Chaque lien ouvre la salle fermée d’une famille ; le menu « Station » place
 | Lumières et marquages | `?page=studio&scene=lumieres` | Plafonnier, projecteur et ombre-indice, capteur éclairé par la lampe du robot (F) ; marquages révélés par une lampe, code du plafond |
 | Hauteurs et passerelles | `?page=studio&scene=hauteurs` | Escaliers (marches de 6 cm), mezzanine sur piliers (passer dessous), passerelle à 2,4 m, ascenseurs cyclique et automatique, chute au coin sans garde-corps, bloc poussé qui tombe sur la plaque, caisse montée par l’ascenseur cyclique jusqu’à la plaque du sommet |
 | Plateformes, ascenseurs et mezzanine | `?page=studio&scene=plateformes` | Rampe et plateforme, passage bas tête baissée (é), ascenseurs à appel, cyclique et automatique |
-| Terrain accidenté | `?page=studio&scene=accidente` | Dévers : la chenille côté bas descend, le châssis reste presque droit ; bosse et lattes : une chenille à la fois ; marche de 12 cm franchie seulement avec Espace ; rebond à l’atterrissage |
 | Une seule lampe | `?page=studio&scene=lampe` | Salle noire au départ ; l’interrupteur allume la lampe centrale ; les ombres tombent tout autour dans chaque profil ; la lampe du robot (F) porte des ombres en normal |
-| Robot et échelle | `scene=battery`, `scene=demo`, `scene=kit` | Batterie limitée, bureau à taille humaine (passer sous la table), galerie du kit |
+| Démos joueur | `?page=jouer&scene=reveil`, `bureaux`, `laboratoire`, `hangar` | Chaque démo se finit sans aide ; Bureaux : batterie limitée, échelle humaine (passer sous les bureaux et la table) ; Hangar : dévers (la chenille côté bas descend, le châssis reste presque droit), lattes (une chenille à la fois), seuil de 12 cm franchi seulement en sautant, lampe et saut par disquette |
+| Galeries du kit | `?page=studio&scene=galerie-kit`, `galerie-voix` | Deux salles en deux ailes (stations `kit`, `objets-base`, `surveillance`, `haut-parleurs`) : chaque asset lisible, sans trou ni face inversée ; chaque objet d’énigme sert sa mécanique |
 
 Pour chaque salle : un indice nécessaire reste visible dans tous les profils ; l’ombre du robot et des objets déplacés suit leur position ; aucune paroi à mi-hauteur ne laisse voir l’extérieur.
 
@@ -75,10 +74,10 @@ C’est la mesure qui manque pour qualifier les anciens PC. Ouvrir [Benchmark](h
 |---|---|
 | B01 Géométrie, matériaux et instances | Galerie du kit low poly |
 | B02 Lumières et ombres | Salle « Hauteurs » : lumière principale avec ombre, plafonniers, ascenseurs |
-| B03 Robot et collisions | Bureau à taille humaine, contacts répétés avec les murs et le mobilier |
+| B03 Robot et collisions | Démo 2 · Bureaux : étage à taille humaine, contacts répétés avec les murs et le mobilier |
 | B04 Optique et shaders | Baies optiques : rayons, miroirs, filtres |
 | B05 Transitions et fuites | Une salle différente toutes les 6 s, temps de chargement et mémoire |
-| B06 Salle mixte | La vitrine, toutes les familles de mécanismes |
+| B06 Salle mixte | Démo 4 · Hangar : mezzanine, ascenseur, console, terrain accidenté, décor |
 
 Le fichier contient : images par seconde, percentiles de l’intervalle entre images, travail CPU, temps GPU si le navigateur le donne (sinon « N/A »), pauses de plus de 250 ms, appels de rendu, mémoire des textures estimée, ticks perdus, GPU et pilote tels que le navigateur les annonce, commit de la version. Le tableau indique si les critères proposés pour le profil normal sont atteints ([03-performance](03-performance.md) : 19 à 20,5 i/s, p95 de l’intervalle ≤ 55 ms, p95 CPU et GPU < 45 ms, aucune pause). Un résultat reste **NON QUALIFIÉ** tant que les machines de référence n’ont pas toutes été mesurées. « Essai court » sert seulement à vérifier que tout fonctionne.
 
