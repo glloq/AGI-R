@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Fusion du plan d'étage (lots PL-2f, PL-2g, PL-2h) dans `main` (2026-12-05)
+
+Branche `claude/adoring-thompson-6m6y87`, commit de fusion `ae74508` (avec `main` à `39090a8`, suite des mouvements). Seul conflit : ce fichier (les deux entrées gardées).
+
+- **Vérifications sur le résultat fusionné (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : sans erreur ;
+  - `npm test` : **165 fichiers, 2 609 tests passés, 2 ignorés** ;
+  - `npm run build` : réussi ;
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **202 passés** (13,0 min), sans échec.
+- `main` avancé en avance rapide sur la branche.
+
 ## Plan d'étage : lampes au plafond posées et choisies en images, dans le plan et l'inspecteur (lot PL-2h, ADR 0085) (2026-12-05)
 
 Base : commit du lot PL-2g, branche `claude/adoring-thompson-6m6y87`.
