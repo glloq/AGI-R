@@ -38,7 +38,7 @@ Base : commit du lot PL-2g, branche `claude/adoring-thompson-6m6y87`.
     - salle construite et migration v37 → v38.
     - Le test des assets du kit a refusé une première version du double tube (sortait de sa boîte) : corrigée.
   - `npm run build` : réussi.
-  - Navigateur : `floor-plan-lamps.spec.ts` passe seul ; suite complète en cours au moment du commit, résultat au commit suivant. Nouveau : `tests/e2e/floor-plan-lamps.spec.ts`, qui couvre :
+  - Navigateur : `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **201 passés** (12,6 min), dont les 8 tests en échec au lot PL-2g. Nouveau : `tests/e2e/floor-plan-lamps.spec.ts`, qui couvre :
     - une lumière posée à la main changée en suspension globe dans l'inspecteur ;
     - dans le plan : lampe générée changée en suspension, double tube posé et tourné, refus hors pièce, lampe retirée et lampe glissée ;
     - la salle créée ;
