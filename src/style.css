@@ -240,8 +240,8 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .studio-rule { align-self: stretch; width: 1px; margin: 2px 2px; background: #49616d; }
 /* Narrow windows keep the header on one line: the brand goes, the scene name shortens. */
 @media (max-width: 1100px) { .studio-brand { display: none; } .studio-top { gap: 8px 10px; } .studio-file .studio-title h1 { max-width: 20vw; } }
-/* Narrow screens: only the open atelier keeps its name; the others stay as icons (names remain for assistive tech and tooltips). */
-@media (max-width: 1400px) {
+/* Up to 1600 px: only the open atelier keeps its name; the others stay as icons (names remain for assistive tech and tooltips). With four ateliers, wider system fonts (DejaVu Sans on Linux) wrapped the header at 1440 px. */
+@media (max-width: 1600px) {
   .studio-ateliers button[aria-pressed="false"] { padding: 6px 9px; gap: 0; }
   .studio-ateliers button[aria-pressed="false"] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
