@@ -1,5 +1,26 @@
 # État du prototype AGI-R
 
+## Rendu de la session de terminal : cadrage calculé, robot devant l'écran et qui le regarde, écran stylisé, thèmes (docs/47 § 13, ADR 0085) (2026-12-05)
+
+Base `ac98aa2`, branche `claude/gifted-hopper-8nghgz`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût du cadrage mesuré sur la machine de développement (non qualifiant). Pas qualifié sur matériel.**
+
+- **Demande** : un seul terminal par niveau ; améliorer le rendu de la session avec l'interaction du robot (angle de vue sur l'écran, zone de texte et terminal stylisés).
+- **Avant** : caméra à 0,35 m de la boîte, écran coupé et déformé, robot jamais visible, robot parfois sur le flanc du terminal, tête du robot tournée par un lacet absolu ; panneau de texte uni.
+- **Géométrie de l'écran** (`src/content/terminal-screen.ts`) partagée par le kit, l'approche et la caméra. **Cadrage calculé** (`src/runtime/terminal-framing.ts`) : écran entier dans la partie libre, jamais caché par le robot ni la salle ; vue `shoulder` (robot visible à côté du texte) ou `screen` (face à l'écran, automatique quand une image s'affiche) ; bouton « Vue » / touche V.
+- **Robot** : se place devant l'écran (détour en L si besoin), le regarde pendant la session (actions `aim` rejouables).
+- **Texte** : écran cathodique en CSS (verre, lignes de balayage et vignette statiques, lueur, curseur d'écriture, barre d'état, touches), 4 thèmes ; côté 3D marqué comme le flux de la caméra du robot (DOM).
+- **Format v38** : `approach.camera.view` (`shoulder` par défaut, `screen`, `manual`) et `theme` ; migration explicite (cadrage réglé à la main → `manual`). Lab : « Couleurs du texte », « Caméra ». Démonstration : `plan` / `effacer` sur la console de maintenance.
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 391 modules, 1 133 imports, 0 cycle, 0 frontière franchie ;
+  - `npx vitest run --maxWorkers=2` : 168 fichiers, **2 636 tests passés**, 2 ignorés (dont `tests/terminal-framing.test.ts`, 7 nouveaux ; migration v38 et approche devant l'écran dans `terminals.test.ts`) ;
+  - `npm run build` : construit ;
+  - navigateur (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test … --trace off`) : `terminals.spec.ts` (étendu : vue, robot visible, thème, regard, image → vue écran, bascule), `terminal-editor.spec.ts`, `terminal-forms.spec.ts`, `automation-editor.spec.ts`, `studio-header.spec.ts`, `reactions.spec.ts` : **25 passés** (3,2 min). Suite complète non relancée pour ce lot.
+- **Mesures** : `frameTerminal` (Node 22, minimum / médiane sur 5 × 20 appels après chauffe) : vue « épaule » 3,08–3,45 ms, vue « écran » 0,02 ms ; calculé seulement à l'ouverture, au changement de vue, à une image, au redimensionnement. Tailles : `terminal-ui` 7,93 → 14,41 kB (3,19 → 5,76 kB compressé), CSS principale 47,87 → 52,52 kB (10,71 → 11,75 kB compressé). Aucun rendu supplémentaire (même caméra, même boucle, décalage d'objectif étendu au vertical pour l'écran étroit).
+- **Limites** : robot vu de dos en bas-poly, sans animation de frappe ; la caméra s'adapte à la place du robot, pas l'inverse ; Lab sous 720 px sans scène visible (déjà le cas), la disposition étroite n'est vérifiée que par le calcul ; non qualifié sur matériel ancien.
+- **Prochaines tâches** : animation de frappe du robot ; essai par un auteur des quatre thèmes ; qualification sur PC ancien. Prochain numéro d'ADR libre : 0086.
+
 ## Page « Terminaux » : tout par formulaires, sans JSON — effets, conditions, nœuds et sorties, réponses, déclencheurs, scénarios, graphe (docs/47 § 12, ADR 0084) (2026-12-05)
 
 Base `fef4caf`, branche `claude/gifted-hopper-8nghgz`.

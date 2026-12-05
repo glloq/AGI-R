@@ -1,6 +1,8 @@
 import type { Entity } from '../content/room';
-import { terminalModeWords } from '../content/terminals';
+import { terminalModeWords, type TerminalViewMode } from '../content/terminals';
+import { screenFace } from '../content/terminal-screen';
 import type { TerminalEngine, TerminalLine, TerminalView } from '../runtime/terminal-engine';
+import { frameTerminal } from '../runtime/terminal-framing';
 import type { World } from '../runtime/world';
 import type { WorldAction } from '../runtime/world-snapshot';
 
@@ -15,9 +17,19 @@ export interface TerminalCamera {
   readonly yaw: number;
   readonly pitch: number;
   readonly distance: number;
+  readonly fov: number;
   /** Part of the width the text covers: the picture's centre moves right by half of it. */
   readonly shift: number;
+  /** Narrow window, the text a band at the bottom: the centre moves up by half of its height. */
+  readonly rise: number;
+  /** Where the robot's head looks: at the screen (yaw, pitch), or nowhere in particular. */
+  readonly aim?: readonly [number, number];
 }
+
+/** Narrow windows put the text at the bottom (style.css, same width). */
+const NARROW = '(max-width: 720px)';
+const NARROW_TEXT = 0.55;
+const viewWords: Record<TerminalViewMode, string> = { shoulder: 'Épaule', screen: 'Écran', manual: 'Fixe' };
 
 export interface TerminalUiOptions {
   readonly world: World;
@@ -40,7 +52,7 @@ function typingPreference(value?: boolean) {
   }
 }
 
-const speakerWords: Record<TerminalLine['from'], string> = { terminal: '', system: 'SYSTÈME', error: 'ERREUR', player: 'R-01' };
+const speakerWords: Record<TerminalLine['from'], string> = { terminal: '', system: 'SYS', error: 'ERR', player: 'R-01' };
 
 /**
  * The player's side of a programmable terminal (docs/47 § 4–6). E on a programmed console asks the
@@ -62,6 +74,17 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
   let recallAt = 0;
   let lastNotices = new Map<string, number>();
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The view the player keeps (the program's, or « Écran » toggled), and the shot framed last. */
+  let chosenView: TerminalViewMode = 'shoulder';
+  /** A picture appeared: the view turned to the screen by itself (and turns back when it goes). */
+  let pictureView = false;
+  let shownImage: string | null | undefined;
+  let framedKey = '';
+  /** The window changed size since the last shot (read only then: no layout read per frame). */
+  let resized = true;
+  const onResize = () => { resized = true; };
+  if (typeof window !== 'undefined') window.addEventListener('resize', onResize);
+  let bootTimer: ReturnType<typeof setTimeout> | undefined;
 
   host.dataset.terminal = '';
   const toast = document.createElement('div');
@@ -82,9 +105,16 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
   overlay.setAttribute('role', 'dialog');
   overlay.hidden = true;
   const header = document.createElement('header');
+  const led = document.createElement('span');
+  led.className = 'terminal-led';
+  led.setAttribute('aria-hidden', 'true');
   const title = document.createElement('h2');
   const mode = document.createElement('span');
   mode.className = 'terminal-mode';
+  const viewButton = document.createElement('button');
+  viewButton.type = 'button';
+  viewButton.dataset.terminalViewToggle = '';
+  viewButton.title = 'Vue sur le terminal : par-dessus l’épaule du robot, ou face à l’écran (V)';
   const hintButton = document.createElement('button');
   hintButton.type = 'button';
   hintButton.textContent = 'Indice';
@@ -92,11 +122,15 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
   const typingButton = document.createElement('button');
   typingButton.type = 'button';
   typingButton.textContent = 'Défilement';
+  typingButton.dataset.terminalTyping = '';
   typingButton.title = 'Texte lettre par lettre (mémorisé dans ce navigateur)';
   const quit = document.createElement('button');
   quit.type = 'button';
   quit.textContent = 'Quitter';
-  header.append(title, mode, hintButton, typingButton, quit);
+  header.append(led, title, mode, viewButton, hintButton, typingButton, quit);
+  /** The glass of the screen: the history, the choices and the input, under static scanlines. */
+  const glass = document.createElement('div');
+  glass.className = 'terminal-glass';
   const history = document.createElement('ol');
   history.className = 'terminal-history';
   history.setAttribute('aria-live', 'polite');
@@ -122,9 +156,26 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
   prompt.prepend(promptText);
   form.append(prompt);
   const footer = document.createElement('footer');
-  footer.textContent = 'Entrée : envoyer · ↑ ↓ : commandes précédentes · Espace ou clic : passer · Échap : quitter';
-  overlay.append(header, history, waiting, choiceText, choices, form, footer);
-  host.append(overlay);
+  for (const [keys, words] of [[['Entrée'], 'envoyer'], [['↑', '↓'], 'commandes précédentes'], [['Espace'], 'passer'], [['V'], 'vue'], [['Échap'], 'quitter']] as const) {
+    const group = document.createElement('span');
+    for (const key of keys) {
+      const kbd = document.createElement('kbd');
+      kbd.textContent = key;
+      group.append(kbd);
+    }
+    group.append(` ${words}`);
+    footer.append(group);
+  }
+  glass.append(history, waiting, choiceText, choices, form);
+  overlay.append(header, glass, footer);
+  /** The other side: the terminal seen by the camera, framed like a feed (nothing drawn in 3D). */
+  const feed = document.createElement('div');
+  feed.className = 'terminal-feed';
+  feed.setAttribute('aria-hidden', 'true');
+  feed.hidden = true;
+  const feedLabel = document.createElement('span');
+  feed.append(feedLabel);
+  host.append(overlay, feed);
   typingButton.setAttribute('aria-pressed', String(typing));
 
   const items = new Map<number, HTMLLIElement>();
@@ -136,7 +187,7 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
     const who = speakerWords[line.from];
     if (who) {
       const label = document.createElement('b');
-      label.textContent = line.from === 'player' ? '> ' : `${who} · `;
+      label.textContent = line.from === 'player' ? `${state?.engine.program.prompt ?? '>'} ` : `[${who}] `;
       item.append(label);
     }
     // Text only: what the author wrote or the player typed is never read as HTML.
@@ -162,6 +213,7 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
         if (writing) finishWriting();
         writing = { n: line.n, shown: 0, since: now };
         textNode(item).data = '';
+        item.classList.add('is-writing');
       }
     }
     history.scrollTop = history.scrollHeight;
@@ -172,6 +224,7 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
     const item = items.get(writing.n);
     const line = state?.engine.view().lines.find(entry => entry.n === writing!.n);
     if (item && line) textNode(item).data = line.text;
+    item?.classList.remove('is-writing');
     writing = undefined;
   }
 
@@ -186,7 +239,10 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
       textNode(item).data = line.text.slice(0, shown);
       history.scrollTop = history.scrollHeight;
     }
-    if (shown >= line.text.length) writing = undefined;
+    if (shown >= line.text.length) {
+      item.classList.remove('is-writing');
+      writing = undefined;
+    }
   }
 
   function renderControls(view: TerminalView) {
@@ -203,7 +259,9 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
         const button = document.createElement('button');
         button.type = 'button';
         button.dataset.choice = choice.id;
-        button.textContent = `${index + 1}. ${choice.label}`;
+        const key = document.createElement('kbd');
+        key.textContent = String(index + 1);
+        button.append(key, ` ${choice.label}`);
         button.onclick = () => choose(choice.id);
         return button;
       }));
@@ -237,20 +295,86 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
   }
 
   // ---- Opening and closing -----------------------------------------------------------------------
-  function camera(entity: Entity, engine: TerminalEngine): TerminalCamera {
-    const [cx, cy, cz] = world.position(entity);
-    const [px, , pz] = world.player;
-    const settings = engine.program.approach?.camera ?? { distance: 0.35, height: 0.1, fov: 55, text: 0.6 };
-    // The screen: the face of the box turned towards the robot (the camera must not start inside it).
-    const length = Math.hypot(px - cx, pz - cz) || 1;
-    const [dx, dz] = [(px - cx) / length, (pz - cz) / length];
-    const depth = Math.abs(dx) * entity.size[0] / 2 + Math.abs(dz) * entity.size[2] / 2 + 0.02;
-    return {
-      focus: [cx + dx * depth, cy + entity.size[1] * 0.15, cz + dz * depth],
-      yaw: Math.atan2(dx, dz), pitch: Math.atan2(settings.height, settings.distance),
-      distance: settings.distance,
-      shift: settings.text / 2,
-    };
+  /**
+   * A picture on the screen is read face to the screen (docs/47 § 13): when one appears the view
+   * turns to the screen, and back when it goes. The player may still turn it (V).
+   */
+  function followPicture(engine: TerminalEngine) {
+    if (engine.image === shownImage) return;
+    shownImage = engine.image;
+    const own = engine.program.approach?.camera.view ?? 'shoulder';
+    if (engine.image && chosenView !== 'screen') {
+      chosenView = 'screen';
+      pictureView = true;
+    } else if (!engine.image && pictureView) {
+      chosenView = own;
+      pictureView = false;
+    }
+  }
+
+  /**
+   * The shot of the session (docs/47 § 13): worked out from the screen of the object, the robot and
+   * the free part of the window, when the session opens, the view changes or the window is
+   * resized — never per frame. `manual`: the author's distance and height, as before v38.
+   */
+  function camera(entity: Entity, engine: TerminalEngine, view: TerminalViewMode): TerminalCamera {
+    const position = world.position(entity);
+    const settings = engine.program.approach?.camera ?? { view: 'shoulder', distance: 0.35, height: 0.1, fov: 55, text: 0.6 };
+    const narrow = typeof matchMedia === 'function' && matchMedia(NARROW).matches;
+    const text = narrow ? NARROW_TEXT : settings.text;
+    const lens = { shift: narrow ? 0 : text / 2, rise: narrow ? text / 2 : 0 };
+    const screen = screenFace({ ...entity, position });
+    if (view === 'manual') {
+      const [cx, cy, cz] = position;
+      const [px, , pz] = world.player;
+      const length = Math.hypot(px - cx, pz - cz) || 1;
+      const [dx, dz] = [(px - cx) / length, (pz - cz) / length];
+      const depth = Math.abs(dx) * entity.size[0] / 2 + Math.abs(dz) * entity.size[2] / 2 + 0.02;
+      return {
+        focus: [cx + dx * depth, cy + entity.size[1] * 0.15, cz + dz * depth],
+        yaw: Math.atan2(dx, dz), pitch: Math.atan2(settings.height, settings.distance),
+        distance: settings.distance, fov: settings.fov, ...lens,
+      };
+    }
+    const width = Math.max(1, host.clientWidth);
+    const height = Math.max(1, host.clientHeight);
+    const shot = frameTerminal({
+      screen, box: { position, size: entity.size },
+      robot: { position: world.player, heading: world.heading, neck: world.body.head },
+      kind: view, fov: settings.fov, aspect: width / height, text, layout: narrow ? 'bottom' : 'side',
+      free: (a, b) => world.obstruction([...a], [...b], 0.07, entity.id, 'camera'),
+    });
+    overlay.dataset.terminalRobot = shot.robotVisible ? 'shown' : 'hidden';
+    return { focus: shot.focus, yaw: shot.yaw, pitch: shot.pitch, distance: shot.distance, fov: settings.fov, ...lens, aim: shot.aim };
+  }
+
+  /** Frames again when the view or the window changed (cheap: a few hundred candidates). */
+  function reframe(force = false) {
+    if (state?.kind !== 'open') return;
+    if (!force && !resized && state.engine.image === shownImage) return;
+    resized = false;
+    followPicture(state.engine);
+    const view = chosenView;
+    const narrow = typeof matchMedia === 'function' && matchMedia(NARROW).matches;
+    const key = `${view}|${host.clientWidth}x${host.clientHeight}|${narrow}`;
+    // The same size and view after a resize event: the shot is not worked out again.
+    if (!force && key === framedKey) return;
+    framedKey = key;
+    overlay.dataset.terminalView = view;
+    viewButton.textContent = `Vue : ${viewWords[view]}`;
+    viewButton.setAttribute('aria-pressed', String(view === 'screen'));
+    feed.dataset.view = view;
+    feedLabel.textContent = `R-01 · ${view === 'shoulder' ? 'VUE ARRIÈRE' : view === 'screen' ? 'ÉCRAN' : 'VUE FIXE'}`;
+    options.frame(camera(state.entity, state.engine, view));
+  }
+
+  function toggleView() {
+    if (state?.kind !== 'open') return;
+    const own = state.engine.program.approach?.camera.view ?? 'shoulder';
+    // From the program's view to the screen and back.
+    chosenView = chosenView === 'screen' ? (own === 'screen' ? 'shoulder' : own) : 'screen';
+    pictureView = false;
+    reframe(true);
   }
 
   function openSession(entity: Entity, engine: TerminalEngine) {
@@ -266,13 +390,25 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
     overlay.dataset.terminal = entity.id;
     const text = engine.program.approach?.camera.text ?? 0.6;
     overlay.style.setProperty('--terminal-text', `${Math.round(text * 100)}%`);
+    feed.style.setProperty('--terminal-text', `${Math.round(text * 100)}%`);
+    overlay.dataset.terminalTheme = engine.program.theme;
+    feed.dataset.terminalTheme = engine.program.theme;
+    chosenView = engine.program.approach?.camera.view ?? 'shoulder';
+    pictureView = false;
+    shownImage = undefined;
     history.replaceChildren();
     items.clear();
     shownRevision = -1;
     writing = undefined;
     overlay.hidden = false;
+    feed.hidden = false;
+    // The screen lights up once (a short CSS animation, none with reduced motion).
+    overlay.classList.add('is-booting');
+    clearTimeout(bootTimer);
+    bootTimer = setTimeout(() => overlay.classList.remove('is-booting'), 400);
     host.dataset.terminal = `open:${entity.id}`;
-    options.frame(camera(entity, engine));
+    framedKey = '';
+    reframe(true);
     render(performance.now());
     input.focus();
   }
@@ -283,6 +419,8 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
     state = undefined;
     writing = undefined;
     overlay.hidden = true;
+    feed.hidden = true;
+    framedKey = '';
     host.dataset.terminal = '';
     if (!current) return;
     if (current.kind === 'approaching') options.act({ type: 'terminal', entity: current.entity.id, op: 'cancel' });
@@ -323,6 +461,11 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
       return;
     }
     const inInput = event.target === input;
+    if (!inInput && (event.key === 'v' || event.key === 'V') && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      toggleView();
+      return;
+    }
     if (!inInput && (event.key === ' ' || event.key === 'Enter') && writing) {
       event.preventDefault();
       finishWriting();
@@ -342,6 +485,7 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
   overlay.addEventListener('keyup', event => event.stopPropagation());
   history.addEventListener('click', () => finishWriting());
   quit.onclick = () => leave();
+  viewButton.onclick = () => toggleView();
   hintButton.onclick = () => {
     if (state?.kind !== 'open') return;
     options.act({ type: 'terminal', entity: state.entity.id, op: 'hint' });
@@ -397,7 +541,10 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
       } else if (state?.kind === 'open') {
         // The terminal ended the session (close, power, lock by Automatiser…): back to the game.
         if (!state.engine.open) leave(false);
-        else render(now);
+        else {
+          render(now);
+          reframe();
+        }
       }
       // Discreet notices of terminals the player is not using.
       if (world.terminals) {
@@ -413,7 +560,10 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
     dispose() {
       leave();
       clearTimeout(toastTimer);
+      clearTimeout(bootTimer);
+      if (typeof window !== 'undefined') window.removeEventListener('resize', onResize);
       overlay.remove();
+      feed.remove();
       toast.remove();
     },
   };

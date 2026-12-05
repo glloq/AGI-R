@@ -57,6 +57,8 @@ export type WorldOptions = {
 export interface TerminalApproach {
   readonly entity: string;
   readonly stand: readonly [number, number];
+  /** A corner to pass first when the straight walk is blocked (cleared once reached). */
+  via?: readonly [number, number] | undefined;
   readonly heading: number;
   status: 'moving' | 'arrived' | 'blocked';
   reason?: string;
@@ -69,6 +71,7 @@ import { matches } from './optics/spectrum';
 import { FRAMES } from './photo-match';
 import { bundledImage } from '../content/image-library';
 import { PROJECTOR_THROW, robotSight } from './photo-sight';
+import { screenFace } from '../content/terminal-screen';
 
 type Position = [number, number, number];
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
@@ -2088,7 +2091,7 @@ export class World {
    * activation, the terminal on and accessible, a free place in front of a side of its box and a
    * straight path to it (the nearest side first).
    */
-  terminalPlan(id: string): TerminalResult & { stand?: [number, number]; heading?: number } {
+  terminalPlan(id: string): TerminalResult & { stand?: [number, number]; via?: [number, number]; heading?: number } {
     const engine = this.terminals?.of(id);
     const entity = this.entities.get(id);
     if (!engine || !entity) return { ok: false, reason: 'Ce terminal n’est pas programmable.' };
@@ -2101,18 +2104,29 @@ export class World {
     if (off) return { ok: false, reason: off };
     if (approach?.if && !engine.evaluate(approach.if).holds) return { ok: false, reason: approach.refusal ?? 'Accès refusé.' };
     const gap = approach?.distance ?? 0.6;
+    // A console or a terminal is used from the side its screen faces; that side is tried first,
+    // the others (nearest first) only when it is blocked. Any other object: the nearest side.
+    const screen = entity.mechanism?.type === 'ai-console' || entity.mechanism?.type === 'terminal' ? screenFace(entity).normal : undefined;
+    const facing = (nx: number, nz: number) => (screen && nx * screen[0] + nz * screen[2] > 0.7 ? 0 : 1);
     const sides: [number, number][] = approach?.stand ? [[approach.stand[0], approach.stand[1]]]
-      : ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).map(([nx, nz]) => [cx + nx * (entity.size[0] / 2 + gap), cz + nz * (entity.size[2] / 2 + gap)] as [number, number])
-        .sort((a, b) => Math.hypot(a[0] - px, a[1] - pz) - Math.hypot(b[0] - px, b[1] - pz));
+      : ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
+        .map(([nx, nz]) => ({ rank: facing(nx, nz), at: [cx + nx * (entity.size[0] / 2 + gap), cz + nz * (entity.size[2] / 2 + gap)] as [number, number] }))
+        .sort((a, b) => a.rank - b.rank || Math.hypot(a.at[0] - px, a.at[1] - pz) - Math.hypot(b.at[0] - px, b.at[1] - pz))
+        .map(side => side.at);
+    // A straight walk: every 5 cm the robot must fit (walls, furniture, the terminal itself).
+    const walk = (ax: number, az: number, bx: number, bz: number) => {
+      const samples = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.05);
+      for (let i = 1; i < samples; i++) if (!this.canStand(ax + (bx - ax) * i / samples, az + (bz - az) * i / samples)) return false;
+      return true;
+    };
     for (const [sx, sz] of sides) {
       if (!this.canStand(sx, sz)) continue;
-      // The straight walk there: every 5 cm the robot must fit (walls, furniture, the terminal itself).
-      const length = Math.hypot(sx - px, sz - pz);
-      const samples = Math.ceil(length / 0.05);
-      let free = true;
-      for (let i = 1; i < samples && free; i++) free = this.canStand(px + (sx - px) * i / samples, pz + (sz - pz) * i / samples);
-      if (!free) continue;
-      return { ok: true, stand: [sx, sz], heading: Math.atan2(-(cx - sx), -(cz - sz)) };
+      const heading = Math.atan2(-(cx - sx), -(cz - sz));
+      if (walk(px, pz, sx, sz)) return { ok: true, stand: [sx, sz], heading };
+      // Round the corner of the terminal: one turn (along x then z, or z then x), each leg straight.
+      for (const [vx, vz] of [[sx, pz], [px, sz]] as const) {
+        if (this.canStand(vx, vz) && walk(px, pz, vx, vz) && walk(vx, vz, sx, sz)) return { ok: true, stand: [sx, sz], via: [vx, vz], heading };
+      }
     }
     return { ok: false, reason: 'Le robot ne peut pas atteindre le terminal.' };
   }
@@ -2121,8 +2135,10 @@ export class World {
   private approachStep(seconds: number) {
     const approach = this.approaching!;
     const [x, , z] = this.player;
-    const dx = approach.stand[0] - x;
-    const dz = approach.stand[1] - z;
+    if (approach.via && Math.hypot(approach.via[0] - x, approach.via[1] - z) <= 0.02) approach.via = undefined;
+    const goal = approach.via ?? approach.stand;
+    const dx = goal[0] - x;
+    const dz = goal[1] - z;
     const distance = Math.hypot(dx, dz);
     if (distance > 0.02) {
       this.step(dx, dz, seconds, true, Math.min(robotDimensions.speed, distance / seconds));
@@ -2154,7 +2170,7 @@ export class World {
         const plan = this.terminalPlan(action.entity);
         if (!plan.ok) return plan;
         this.traction.stop();
-        this.approaching = { entity: action.entity, stand: plan.stand!, heading: plan.heading!, status: 'moving', still: 0 };
+        this.approaching = { entity: action.entity, stand: plan.stand!, via: plan.via, heading: plan.heading!, status: 'moving', still: 0 };
         return { ok: true };
       }
       case 'cancel':

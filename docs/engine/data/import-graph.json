@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 389,
- "lines": 87584,
+ "modules": 391,
+ "lines": 88098,
  "edges": {
-  "static": 1126,
-  "type": 355,
+  "static": 1133,
+  "type": 357,
   "dynamic": 161
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 100,
-   "lines": 27378
+   "lines": 27532
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 137,
-   "lines": 23037
+   "modules": 138,
+   "lines": 23166
   },
   {
    "folder": "core",
@@ -41,12 +41,12 @@
   {
    "folder": "rendering",
    "modules": 82,
-   "lines": 23791
+   "lines": 23786
   },
   {
    "folder": "runtime",
-   "modules": 47,
-   "lines": 11485
+   "modules": 48,
+   "lines": 11721
   }
  ],
  "folderEdges": [
@@ -74,7 +74,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 243,
+   "static": 244,
    "type": 64,
    "dynamic": 5
   },
@@ -102,7 +102,7 @@
   {
    "from": "apps",
    "to": "runtime",
-   "static": 34,
+   "static": 35,
    "type": 24,
    "dynamic": 1
   },
@@ -144,7 +144,7 @@
   {
    "from": "rendering",
    "to": "content",
-   "static": 41,
+   "static": 42,
    "type": 56,
    "dynamic": 0
   },
@@ -165,8 +165,8 @@
   {
    "from": "runtime",
    "to": "content",
-   "static": 35,
-   "type": 36,
+   "static": 37,
+   "type": 37,
    "dynamic": 1
   },
   {
@@ -182,19 +182,19 @@
  "largest": [
   {
    "file": "rendering/kit/assets.ts",
-   "lines": 2691,
+   "lines": 2687,
    "fanOut": 27,
    "fanIn": 1
   },
   {
    "file": "runtime/world.ts",
-   "lines": 2420,
-   "fanOut": 46,
+   "lines": 2436,
+   "fanOut": 47,
    "fanIn": 6
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1671,
+   "lines": 1677,
    "fanOut": 44,
    "fanIn": 1
   },
@@ -206,7 +206,7 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1499,
+   "lines": 1519,
    "fanOut": 16,
    "fanIn": 84
   },
@@ -224,7 +224,7 @@
   },
   {
    "file": "apps/session.ts",
-   "lines": 1350,
+   "lines": 1359,
    "fanOut": 39,
    "fanIn": 6
   },
@@ -260,7 +260,7 @@
   },
   {
    "file": "content/terminals.ts",
-   "lines": 803,
+   "lines": 820,
    "fanOut": 5,
    "fanIn": 16
   },
@@ -558,8 +558,8 @@
  ],
  "reach": {
   "player": {
-   "modules": 181,
-   "lines": 45687,
+   "modules": 182,
+   "lines": 45831,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -615,6 +615,7 @@
     "content/signal-migration.ts",
     "content/static-entity.ts",
     "content/surface-materials.ts",
+    "content/terminal-screen.ts",
     "content/terminals.ts",
     "content/uv.ts",
     "content/visual-secret.ts",
@@ -746,8 +747,8 @@
    ]
   },
   "lab": {
-   "modules": 187,
-   "lines": 45565,
+   "modules": 188,
+   "lines": 45709,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -810,6 +811,7 @@
     "content/signal-migration.ts",
     "content/static-entity.ts",
     "content/surface-materials.ts",
+    "content/terminal-screen.ts",
     "content/terminals.ts",
     "content/uv.ts",
     "content/validation-messages.ts",
@@ -940,8 +942,8 @@
    ]
   },
   "studio2d": {
-   "modules": 87,
-   "lines": 26938,
+   "modules": 88,
+   "lines": 27051,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -993,6 +995,7 @@
     "content/speaker-prefabs.ts",
     "content/surface-materials.ts",
     "content/surveillance-prefabs.ts",
+    "content/terminal-screen.ts",
     "content/terminals.ts",
     "content/uv.ts",
     "content/validation-messages.ts",
@@ -1034,8 +1037,8 @@
    ]
   },
   "benchmark": {
-   "modules": 172,
-   "lines": 44337,
+   "modules": 173,
+   "lines": 44481,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1085,6 +1088,7 @@
     "content/signal-migration.ts",
     "content/static-entity.ts",
     "content/surface-materials.ts",
+    "content/terminal-screen.ts",
     "content/terminals.ts",
     "content/uv.ts",
     "content/visual-secret.ts",
@@ -1213,8 +1217,8 @@
    ]
   },
   "session": {
-   "modules": 167,
-   "lines": 43614,
+   "modules": 168,
+   "lines": 43758,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1260,6 +1264,7 @@
     "content/signal-migration.ts",
     "content/static-entity.ts",
     "content/surface-materials.ts",
+    "content/terminal-screen.ts",
     "content/terminals.ts",
     "content/uv.ts",
     "content/visual-secret.ts",
@@ -4713,8 +4718,16 @@
      "kind": "static"
     },
     {
+     "to": "content/terminal-screen.ts",
+     "kind": "static"
+    },
+    {
      "to": "runtime/terminal-engine.ts",
      "kind": "type"
+    },
+    {
+     "to": "runtime/terminal-framing.ts",
+     "kind": "static"
     },
     {
      "to": "runtime/world.ts",
@@ -6889,6 +6902,15 @@
    ]
   },
   {
+   "file": "content/terminal-screen.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "content/terminal-templates.ts",
    "imports": [
     {
@@ -8256,7 +8278,12 @@
   },
   {
    "file": "rendering/kit/console-layout.ts",
-   "imports": []
+   "imports": [
+    {
+     "to": "content/terminal-screen.ts",
+     "kind": "static"
+    }
+   ]
   },
   {
    "file": "rendering/kit/footprint.ts",
@@ -9539,6 +9566,27 @@
    ]
   },
   {
+   "file": "runtime/terminal-framing.ts",
+   "imports": [
+    {
+     "to": "content/terminal-screen.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/terminal-screen.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot-body.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "runtime/terminal-sim.ts",
    "imports": [
     {
@@ -9837,6 +9885,10 @@
     },
     {
      "to": "runtime/photo-sight.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-screen.ts",
      "kind": "static"
     },
     {

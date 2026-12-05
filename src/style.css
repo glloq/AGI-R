@@ -829,49 +829,131 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .announcement[data-style="note"] { left: auto; right: 16px; bottom: auto; top: 72px; transform: none; text-align: left; max-width: min(360px, calc(100% - 32px)); background: rgba(46, 38, 20, 0.92); color: #fff3d6; border-left: 3px solid #ffd166; }
 .announcement-tune { margin: 4px 0 0; font-family: ui-monospace, monospace; font-size: 17px; font-weight: 700; color: #ffd166; }
 
-/* Programmable terminals (docs/47 § 5): the text on the left over the canvas, the terminal drawn
-   on the right by the same view. Industrial phosphor, no blur nor shadow on large areas (old PCs). */
-.terminal-overlay {
+/* Programmable terminals (docs/47 § 5, § 13): the text on the left over the canvas, in a CRT
+   bezel; the terminal drawn on the right by the same view, framed like a camera feed. Four themes
+   (data: `theme`). Old PCs: static gradients only (scanlines, vignette), small text glow, no blur
+   filter, no animation but the opening, the cursor while a line is written and the wait. */
+.terminal-overlay, .terminal-feed {
   --terminal-text: 60%;
+  --t-bg: #04100c; --t-fg: #9ff5c4; --t-bright: #e2ffe9; --t-dim: #4f9a76; --t-accent: #7dffb2;
+  --t-glow: rgb(80 255 160 / 0.35); --t-player: #fff1a8; --t-system: #8fd0ff; --t-error: #ff9a85;
+  --t-line: #1f5a45; --t-scan: rgb(0 0 0 / 0.22); --t-bezel: #0d1311; --t-bezel-edge: #26302c;
+}
+[data-terminal-theme='amber'] {
+  --t-bg: #120a02; --t-fg: #ffbf5c; --t-bright: #ffe6bd; --t-dim: #a8752d; --t-accent: #ffcf70;
+  --t-glow: rgb(255 170 50 / 0.35); --t-player: #fff3d0; --t-system: #ffd9a0; --t-error: #ff7a5c; --t-line: #5a3a10;
+}
+[data-terminal-theme='ice'] {
+  --t-bg: #030b14; --t-fg: #9fd8ff; --t-bright: #e4f5ff; --t-dim: #4f7fa3; --t-accent: #7cc8ff;
+  --t-glow: rgb(90 180 255 / 0.35); --t-player: #fff5c0; --t-system: #b8f0ff; --t-error: #ff9aa0; --t-line: #1b3d5e;
+}
+[data-terminal-theme='paper'] {
+  --t-bg: #ebe6d8; --t-fg: #1f2a26; --t-bright: #000; --t-dim: #6b6a5f; --t-accent: #22553f;
+  --t-glow: transparent; --t-player: #6b4200; --t-system: #1d4f7a; --t-error: #9b2414; --t-line: #b8b09a;
+  --t-scan: rgb(0 0 0 / 0.04); --t-bezel: #2a2d2b; --t-bezel-edge: #4a504c;
+}
+.terminal-overlay {
   position: absolute;
   inset: 0 auto 0 0;
   width: var(--terminal-text);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px 14px;
-  background: rgb(6 14 12 / 0.92);
-  border-right: 2px solid #2f6b55;
-  color: #b9f5d2;
+  gap: 8px;
+  padding: 10px 12px 8px;
+  background: var(--t-bezel);
+  border-right: 2px solid var(--t-line);
+  box-shadow: inset 0 0 0 1px var(--t-bezel-edge);
+  color: var(--t-fg);
   font: 15px/1.45 ui-monospace, 'Cascadia Mono', Consolas, monospace;
   /* Above the scene guide (stage-toast); room announcements (6) stay readable over it. */
   z-index: 5;
 }
-.terminal-overlay[hidden] { display: none; }
-.terminal-overlay header { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #2f6b55; padding-bottom: 6px; }
-.terminal-overlay h2 { margin: 0; font-size: 1rem; letter-spacing: 0.04em; text-transform: uppercase; color: #e6ffd9; }
-.terminal-overlay .terminal-mode { margin-right: auto; color: #6fae8e; font-size: 0.8rem; }
-.terminal-overlay button {
-  font: inherit; font-size: 0.85rem; padding: 2px 10px; color: #d9ffe8; background: #12291f;
-  border: 1px solid #3c8a68; border-radius: 0; cursor: pointer;
+.terminal-overlay[hidden], .terminal-feed[hidden] { display: none; }
+.terminal-overlay header { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+.terminal-led { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--t-accent); box-shadow: 0 0 6px var(--t-glow); }
+.terminal-overlay[data-terminal-waiting='confirmation'] .terminal-led, .terminal-overlay[data-terminal-waiting='signal'] .terminal-led { background: #ffd27a; }
+.terminal-overlay h2 { margin: 0; font-size: 0.95rem; letter-spacing: 0.08em; text-transform: uppercase; color: #dfe9e4; }
+.terminal-overlay .terminal-mode {
+  margin-right: auto; padding: 0 6px; border: 1px solid var(--t-line); color: var(--t-dim);
+  font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase;
 }
-.terminal-overlay button:hover, .terminal-overlay button:focus-visible { background: #1d4634; outline: 2px solid #8ff0b8; outline-offset: 1px; }
-.terminal-overlay button[aria-pressed='false'] { color: #6fae8e; }
-.terminal-history { flex: 1; overflow-y: auto; margin: 0; padding: 0; list-style: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.terminal-overlay button {
+  font: inherit; font-size: 0.8rem; padding: 2px 9px; color: #dfe9e4; background: transparent;
+  border: 1px solid var(--t-bezel-edge); border-radius: 3px; cursor: pointer;
+}
+.terminal-overlay button:hover, .terminal-overlay button:focus-visible { border-color: var(--t-accent); color: var(--t-bright); outline: none; }
+.terminal-overlay header button[data-terminal-typing][aria-pressed='false'] { color: #8a9590; }
+.terminal-glass {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px 10px;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgb(0 0 0 / 0.38) 100%), var(--t-bg);
+  box-shadow: inset 0 0 0 2px #000, inset 0 0 18px rgb(0 0 0 / 0.55), 0 0 0 1px var(--t-bezel-edge);
+  text-shadow: 0 0 3px var(--t-glow);
+  overflow: hidden;
+}
+/* Scanlines: one static gradient over the glass, never animated, never in the way of a click. */
+.terminal-glass::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: repeating-linear-gradient(to bottom, var(--t-scan) 0 1px, transparent 1px 3px);
+}
+.terminal-overlay.is-booting .terminal-glass { animation: terminal-boot 0.32s ease-out; }
+.terminal-history { flex: 1; overflow-y: auto; margin: 0; padding: 0 4px 0 0; list-style: none; white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: var(--t-line) transparent; }
 .terminal-history li { margin: 0 0 4px; }
-.terminal-history li[data-from='system'] { color: #9fd3ff; }
-.terminal-history li[data-from='error'] { color: #ff9f8a; }
-.terminal-history li[data-from='player'] { color: #fff3b0; }
-.terminal-history b { font-weight: 600; opacity: 0.8; }
+.terminal-history li[data-from='system'] { color: var(--t-system); }
+.terminal-history li[data-from='error'] { color: var(--t-error); }
+.terminal-history li[data-from='player'] { color: var(--t-player); }
+.terminal-history b { font-weight: 600; opacity: 0.75; }
+.terminal-history li.is-writing::after { content: '▌'; color: var(--t-accent); animation: terminal-cursor 0.9s steps(1) infinite; }
 .terminal-waiting { margin: 0; color: #ffd27a; animation: terminal-wait 1.2s steps(2) infinite; }
-.terminal-choice-text { margin: 0; color: #e6ffd9; }
-.terminal-choices { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.terminal-choices button { text-align: left; }
-.terminal-input label { display: flex; align-items: center; gap: 6px; }
-.terminal-input input { flex: 1; font: inherit; color: #e6ffd9; background: #0b1f18; border: 1px solid #3c8a68; border-radius: 0; padding: 4px 6px; }
-.terminal-input input:focus { outline: 2px solid #8ff0b8; outline-offset: 0; }
+.terminal-choice-text { margin: 0; color: var(--t-bright); }
+.terminal-choices { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+.terminal-overlay .terminal-choices button {
+  display: flex; gap: 8px; align-items: baseline; text-align: left; font-size: 0.95rem; padding: 3px 8px;
+  color: var(--t-fg); border: 1px solid transparent; border-radius: 2px; text-shadow: inherit;
+}
+.terminal-overlay .terminal-choices button:hover, .terminal-overlay .terminal-choices button:focus-visible {
+  background: var(--t-accent); color: var(--t-bg); text-shadow: none; border-color: var(--t-accent);
+}
+.terminal-choices kbd { flex: none; min-width: 1.6em; text-align: center; border: 1px solid currentColor; border-radius: 2px; font: inherit; font-size: 0.8rem; opacity: 0.85; }
+.terminal-overlay .terminal-choices button:hover kbd, .terminal-overlay .terminal-choices button:focus-visible kbd { color: var(--t-bg); border-color: var(--t-bg); opacity: 1; }
+.terminal-input label { display: flex; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--t-line); color: var(--t-accent); }
+.terminal-input input {
+  flex: 1; font: inherit; color: var(--t-bright); caret-color: var(--t-accent); background: transparent;
+  border: 0; border-radius: 0; padding: 2px 0; text-shadow: inherit;
+}
+.terminal-input input:focus { outline: none; }
+.terminal-input label:focus-within { border-top-color: var(--t-accent); }
 .terminal-input[hidden] { display: none; }
-.terminal-overlay footer { font-size: 0.75rem; color: #6fae8e; }
+.terminal-overlay footer { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.72rem; color: #8a9590; }
+.terminal-overlay footer kbd {
+  display: inline-block; margin-right: 2px; padding: 0 4px; border: 1px solid var(--t-bezel-edge); border-bottom-width: 2px;
+  border-radius: 3px; font: inherit; color: #dfe9e4;
+}
+/* The terminal's side: corner marks and a label, like the robot's camera feed (DOM, no 3D). */
+.terminal-feed {
+  position: absolute; inset: 0 0 0 var(--terminal-text); z-index: 4; pointer-events: none;
+  --corner: var(--t-accent);
+  background:
+    linear-gradient(var(--corner), var(--corner)) 14px 14px / 22px 2px no-repeat,
+    linear-gradient(var(--corner), var(--corner)) 14px 14px / 2px 22px no-repeat,
+    linear-gradient(var(--corner), var(--corner)) calc(100% - 14px) 14px / 22px 2px no-repeat,
+    linear-gradient(var(--corner), var(--corner)) calc(100% - 14px) 14px / 2px 22px no-repeat,
+    linear-gradient(var(--corner), var(--corner)) 14px calc(100% - 14px) / 22px 2px no-repeat,
+    linear-gradient(var(--corner), var(--corner)) 14px calc(100% - 14px) / 2px 22px no-repeat,
+    linear-gradient(var(--corner), var(--corner)) calc(100% - 14px) calc(100% - 14px) / 22px 2px no-repeat,
+    linear-gradient(var(--corner), var(--corner)) calc(100% - 14px) calc(100% - 14px) / 2px 22px no-repeat;
+  opacity: 0.8;
+}
+.terminal-feed span {
+  position: absolute; left: 22px; top: 20px; padding: 1px 6px; font: 600 11px/1.4 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.08em; color: var(--t-bg); background: var(--t-accent);
+}
 .terminal-toast {
   position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 4;
   padding: 6px 12px; background: #12291f; border: 1px solid #3c8a68; color: #d9ffe8;
@@ -879,10 +961,16 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 }
 .terminal-toast[hidden] { display: none; }
 @keyframes terminal-wait { 50% { opacity: 0.45; } }
-@media (prefers-reduced-motion: reduce) { .terminal-waiting { animation: none; } }
+@keyframes terminal-cursor { 50% { opacity: 0; } }
+@keyframes terminal-boot { from { transform: scaleY(0.04); opacity: 0.4; } 60% { transform: scaleY(1.02); } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .terminal-waiting, .terminal-history li.is-writing::after { animation: none; }
+  .terminal-overlay.is-booting .terminal-glass { animation: none; }
+}
 @media (max-width: 720px) {
-  /* Narrow screens: the text takes the bottom half, the terminal stays visible above. */
-  .terminal-overlay { inset: auto 0 0 0; width: auto; height: 55%; border-right: 0; border-top: 2px solid #2f6b55; }
+  /* Narrow screens: the text takes the bottom band, the terminal stays visible above. */
+  .terminal-overlay { inset: auto 0 0 0; width: auto; height: 55%; border-right: 0; border-top: 2px solid var(--t-line); }
+  .terminal-feed { inset: 0 0 55% 0; }
 }
 /* « Config Mesh » (ADR 0079): the kind mark (scene tree and inspector) and the compact panel. */
 .mesh-kind, .tree-mark { display: inline-flex; flex: none; width: 14px; height: 14px; color: #9aa6ad; }

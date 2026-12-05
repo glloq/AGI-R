@@ -422,6 +422,8 @@ export function startSession(
    */
   let terminalUi: TerminalUi | undefined;
   let terminalFov: number | undefined;
+  /** During a session the robot's head looks at the screen (replayable `aim` actions). */
+  let terminalAim: readonly [number, number] | undefined;
   const terminalUiReady = world.terminals && !options.editable ? import('./terminal-ui').then(({ mountTerminalUi }) => {
     if (signal.aborted) return undefined;
     terminalUi = mountTerminalUi(host, {
@@ -438,11 +440,13 @@ export function startSession(
           focus = camera.focus;
           view.setFocus(focus);
           orbit = { ...orbit, yaw: camera.yaw, pitch: camera.pitch, distance: camera.distance, tilt: 0 };
-          terminalFov = world.terminals?.of(terminalUi?.entity?.id ?? '')?.program.approach?.camera.fov ?? 55;
-          view.setLensShift(camera.shift);
+          terminalFov = camera.fov;
+          terminalAim = camera.aim;
+          view.setLensShift(camera.shift, camera.rise);
         } else {
           view.setLensShift(0);
           terminalFov = undefined;
+          terminalAim = undefined;
           if (framedFrom) {
             focus = undefined;
             view.setFocus(undefined);
@@ -653,8 +657,13 @@ export function startSession(
     const z = held('s', 'arrowdown') - held('w', 'z', 'arrowup');
     if (charging) charging.ticks++;
     const actions = queue.splice(0);
-    // Third person: the head looks where the camera looks (yaw; up when the camera looks up).
-    if (!firstPerson && !editorCamera()) {
+    // At a terminal the head looks at its screen; otherwise, in third person, where the camera
+    // looks (yaw; up when the camera looks up).
+    if (terminalAim) {
+      aimGoal[0] = terminalAim[0];
+      aimGoal[1] = terminalAim[1];
+      aimGoal[2] = 0;
+    } else if (!firstPerson && !editorCamera()) {
       aimGoal[0] = clamp(orbit.yaw, -AIM.yaw, AIM.yaw);
       aimGoal[1] = clamp(REST_AIM[1] + (orbit.tilt ?? 0), -AIM.pitch, AIM.pitch);
     }

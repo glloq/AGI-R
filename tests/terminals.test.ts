@@ -32,11 +32,11 @@ function connected(world: World, entity = 'console-main') {
 
 describe('schéma v36', () => {
   it('migre une salle v35 à l’identique et refuse les références cassées', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(37);
+    expect(ROOM_SCHEMA_VERSION).toBe(38);
     const old = { ...room(), schemaVersion: 35, terminals: undefined, terminalScenarios: undefined };
     delete (old as Record<string, unknown>).terminals;
     delete (old as Record<string, unknown>).terminalScenarios;
-    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 37 });
+    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 38 });
     const broken = structuredClone(room());
     broken.terminals![0]!.commands[0]!.responses.push({ id: 'x', priority: 0, repeat: 'always', text: [], as: 'terminal', effects: [{ do: 'unlock-hint', hint: 'absent' }] });
     broken.terminals![0]!.dialogues[0]!.nodes[2] = { id: 'who', type: 'message', text: ['…'], as: 'terminal', repeat: 'always', next: 'nowhere' };
@@ -45,6 +45,22 @@ describe('schéma v36', () => {
     const messages = result.error!.issues.map(issue => issue.message).join('\n');
     expect(messages).toMatch(/indice que ce terminal n’a pas/);
     expect(messages).toMatch(/« nowhere » n’existe pas/);
+  });
+
+  it('v37 → v38 : un cadrage réglé à la main reste à la main ; sinon la caméra est calculée', () => {
+    const base = room();
+    const [first, second] = base.terminals!;
+    const old = { ...base, schemaVersion: 37, terminals: [
+      { ...first!, approach: { distance: 0.6, range: 3, camera: { distance: 0.5, height: 0.1, fov: 55, text: 0.6 } }, theme: undefined },
+      { ...second!, approach: { distance: 0.6, range: 3, camera: { distance: 0.35, height: 0.1, fov: 55, text: 0.6 } }, theme: undefined },
+    ] };
+    for (const program of old.terminals) delete (program as Record<string, unknown>).theme;
+    const migrated = migrateRoom(old) as Room;
+    expect(migrated.terminals![0]!.approach!.camera).toEqual({ distance: 0.5, height: 0.1, fov: 55, text: 0.6, view: 'manual' });
+    expect(migrated.terminals![1]!.approach!.camera).toEqual({ distance: 0.35, height: 0.1, fov: 55, text: 0.6 });
+    const parsed = roomSchema.parse(migrated);
+    expect(parsed.terminals![1]!.approach!.camera.view).toBe('shoulder');
+    expect(parsed.terminals![0]!.theme).toBe('phosphor');
   });
 
   it('refuse les expressions dangereuses et normalise la saisie', () => {
@@ -278,6 +294,18 @@ describe('dans le monde (runtime réel)', () => {
     expect(triggerFamily(trigger)).toBe('terminal');
     expect(stepFamily({ do: 'terminal', terminal: 'maintenance', op: 'say', text: 'Bonjour' })).toBe('terminal');
     expect(triggerText(base, trigger)).toContain('Maintenance');
+  });
+
+  it('approche : le robot se place devant l’écran, même arrivé par le côté, et le regarde', () => {
+    const world = new World(room());
+    // Du côté est de la console (x + 0,9) : le côté le plus proche serait l’est, l’écran regarde +Z.
+    world.player[0] = -0.7; world.player[2] = -2.2;
+    const plan = world.terminalPlan('console-main');
+    expect(plan.ok).toBe(true);
+    expect(plan.stand![0]).toBeCloseTo(-1.6, 6);
+    expect(plan.stand![1]).toBeGreaterThan(-2.7);
+    // Face à la console : avancer mène vers elle.
+    expect(-Math.cos(plan.heading!)).toBeLessThan(-0.99);
   });
 
   it('19 — interaction annulée quand le robot ne peut pas atteindre le terminal', () => {

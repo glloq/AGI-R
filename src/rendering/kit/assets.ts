@@ -1,6 +1,6 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { mix, rgb, type Axis, type Mesher, type RGB, type Vec3 } from './mesher';
-import { consoleScreenRect } from './console-layout';
+import { consoleScreenRect, terminalScreenLayout } from './console-layout';
 import {
   alarm, black, copper, darkSteel, fitted, flatQuad, glass, grass, hazard, paper, rod, rust, sand, shades, skin, steel, white, wood,
   type Builder,
@@ -450,13 +450,9 @@ const terminal: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   body.box([0, y0 + 0.3 * h, -0.08 * d], [0.5 * w, 0.48 * h, 0.5 * d], c.dark);
   body.box([0, y0 + 0.57 * h, 0], [w, 0.06 * h, d], c.base);
   body.frustum([0, y0 + 0.62 * h, 0.22 * d], [0.8 * w, 0.04 * h, 0.4 * d], [0.76 * w, 0.36 * d], black);
-  const tilt = 0.32;
-  // Screen leans back so its face (third axis) looks up towards the robot approaching from +Z.
-  const axes: [Vec3, Vec3, Vec3] = [[1, 0, 0], [0, Math.cos(tilt), -Math.sin(tilt)], [0, Math.sin(tilt), Math.cos(tilt)]];
-  // Screen extents follow the smallest dimension so the tilted box always stays in the entity box.
-  const half: Vec3 = [0.34 * w, Math.min(0.2 * h, 0.3 * d), 0.07 * Math.min(d, h)];
-  // Its lower edge is sunk in the desk top: nothing floats.
-  const center: Vec3 = [0, y0 + 0.6 * h + 0.9 * half[1] * Math.cos(tilt), -0.2 * d];
+  // Screen leans back so its face (third axis) looks up towards the robot approaching from +Z;
+  // its lower edge is sunk in the desk top (shared with the robot's approach and the camera).
+  const { axes, half, center } = terminalScreenLayout([w, h, d]);
   body.orientedBox(center, axes, half, c.base);
   const corner = (a: number, b: number): Vec3 => [0, 1, 2].map(k =>
     center[k]! + axes[0][k]! * a * 0.86 * half[0] + axes[1][k]! * b * 0.8 * half[1] + axes[2][k]! * (half[2] + skin)) as Vec3;

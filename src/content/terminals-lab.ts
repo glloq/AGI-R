@@ -93,6 +93,11 @@ export function terminalsLabRoom(): Room {
           { id: 'talk', name: 'parler', aliases: ['talk'], description: 'Converser avec le terminal', responses: [{ id: 'go', goto: { dialogue: 'welcome' } }] },
           { id: 'archives', name: 'archives', description: 'Rapport des archives',
             responses: [say('read', 'Les archives m’ont transmis leur rapport : trois entrées.', { if: { var: 'archives-read', is: true } }), say('none', 'Aucune donnée des archives.')] },
+          // A picture on the console's screen: the player's view turns to face it (docs/47 § 13).
+          { id: 'plan', name: 'plan', aliases: ['carte'], description: 'Plan du secteur à l’écran',
+            responses: [say('shown', 'Plan du secteur affiché à l’écran.', { effects: [{ do: 'image', image: 'map' }] })] },
+          { id: 'clear', name: 'effacer', aliases: ['clear'], description: 'Effacer l’écran',
+            responses: [say('cleared', 'Écran effacé.', { effects: [{ do: 'image', image: null }] })] },
         ],
         dialogues: [
           { id: 'welcome', label: 'Accueil', group: 'Conversation', nodes: [

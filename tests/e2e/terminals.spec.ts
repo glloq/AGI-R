@@ -53,6 +53,15 @@ test('console de maintenance : approche, écran partagé, commandes, demande con
   const box = (await overlay.boundingBox())!;
   expect(box.width / 1280).toBeGreaterThan(0.55);
   expect(box.width / 1280).toBeLessThan(0.65);
+  // The shot (docs/47 § 13): from behind the robot, the robot in the picture, the camera feed
+  // framed on the right; the green phosphor theme; the robot's head turns to the screen (it is
+  // below its eyes: the head looks down).
+  await expect(overlay).toHaveAttribute('data-terminal-view', 'shoulder');
+  await expect(overlay).toHaveAttribute('data-terminal-robot', 'shown');
+  await expect(overlay).toHaveAttribute('data-terminal-theme', 'phosphor');
+  await expect(page.locator('.terminal-feed')).toBeVisible();
+  const canvas = page.locator('canvas[data-robot-model]');
+  await until(page, async () => Number((await canvas.getAttribute('data-head-aim'))?.split(',')[1]) < -0.08);
   // Progressive display, completed by the clock.
   await until(page, async () => (await history.textContent())?.includes('Bonjour R-01') ?? false);
   await input.fill('help');
@@ -81,6 +90,23 @@ test('console de maintenance : approche, écran partagé, commandes, demande con
   await expect(overlay.locator('.terminal-waiting')).toBeHidden();
   await page.clock.runFor(2000);
   await shot(page, testInfo, 'terminal-confirmation');
+  // A picture on the screen: the view turns to face it, and back once it is gone; the player
+  // turns it too (« Vue »).
+  await input.fill('plan');
+  await input.press('Enter');
+  await until(page, async () => (await overlay.getAttribute('data-terminal-view')) === 'screen');
+  await page.clock.runFor(1500);
+  await shot(page, testInfo, 'terminal-image');
+  await input.fill('effacer');
+  await input.press('Enter');
+  await until(page, async () => (await overlay.getAttribute('data-terminal-view')) === 'shoulder');
+  const toggle = overlay.locator('[data-terminal-view-toggle]');
+  await toggle.click();
+  await expect(overlay).toHaveAttribute('data-terminal-view', 'screen');
+  await expect(toggle).toHaveText('Vue : Écran');
+  await toggle.click();
+  await expect(overlay).toHaveAttribute('data-terminal-view', 'shoulder');
+  await input.focus();
   // A dialogue with choices, chosen with the number keys.
   await input.fill('parler');
   await input.press('Enter');

@@ -442,6 +442,15 @@ export function variableStart(variable: TerminalVariable): VariableValue {
   return typeof initial === 'string' ? initial : '';
 }
 
+/** The camera of a session (v38, docs/47 § 13). */
+export const terminalViews = ['shoulder', 'screen', 'manual'] as const;
+export type TerminalViewMode = (typeof terminalViews)[number];
+export const terminalViewWords: Record<TerminalViewMode, string> = { shoulder: 'Par-dessus l’épaule du robot', screen: 'Face à l’écran', manual: 'Réglée à la main' };
+/** Colours of the text of a session (v38): green phosphor, amber, ice blue, white paper. */
+export const terminalThemes = ['phosphor', 'amber', 'ice', 'paper'] as const;
+export type TerminalTheme = (typeof terminalThemes)[number];
+export const terminalThemeWords: Record<TerminalTheme, string> = { phosphor: 'Phosphore vert', amber: 'Ambre', ice: 'Bleu glacier', paper: 'Papier (clair)' };
+
 /**
  * How the robot comes to the terminal (docs/47 § 4.1). Absent fields are worked out: the robot
  * stands `distance` in front of the side of the box it comes from, faces it, and the camera frames
@@ -453,13 +462,19 @@ const approachSchema = z.strictObject({
   distance: z._default(num(0.3, 3), 0.6),
   range: z._default(num(0.5, 8), 3),
   camera: z._default(z.strictObject({
-    /** From the screen (the face of the box towards the robot), in metres: in front of the robot, it does not hide it. */
+    /**
+     * v38: `shoulder` — from behind and beside the robot, the whole screen and the robot in view;
+     * `screen` — facing the screen, as large as it fits; both worked out from the screen and the
+     * robot (docs/47 § 13). `manual`: `distance` and `height` below, as before v38.
+     */
+    view: z._default(z.enum(terminalViews), 'shoulder'),
+    /** `manual` only: from the screen (the face of the box towards the robot), in metres. */
     distance: z._default(num(0.15, 3), 0.35),
     height: z._default(num(-0.5, 1), 0.1),
     fov: z._default(num(25, 80), 55),
     /** Part of the width the text takes: the terminal is drawn in the rest (0.55 to 0.65 in the spec). */
     text: z._default(num(0.3, 0.7), 0.6),
-  }), { distance: 0.35, height: 0.1, fov: 55, text: 0.6 }),
+  }), { view: 'shoulder', distance: 0.35, height: 0.1, fov: 55, text: 0.6 }),
   /** Accessible only when true (otherwise `refusal` is said). */
   if: z.optional(condition),
   refusal: z.optional(text(1, 200)),
@@ -482,6 +497,8 @@ const programSchema = z.strictObject({
   prompt: z._default(text(1, 12), '>'),
   /** Text appears letter by letter (the player may skip it, and turn it off in the settings). */
   typing: z._default(z.boolean(), true),
+  /** v38: colours of the session's text (docs/47 § 13). */
+  theme: z._default(z.enum(terminalThemes), 'phosphor'),
   /** Said at each connection: the first response that applies (first visit, later visits…). */
   greeting: z._default(list(responseSchema, 0, TERMINAL_LIMITS.responses), []),
   /** The dialogue that starts at each connection (after the greeting), if any. */

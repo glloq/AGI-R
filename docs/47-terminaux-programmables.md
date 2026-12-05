@@ -71,9 +71,9 @@ Couches respectées (`npm run audit:imports`) : `content` ne connaît ni le DOM 
 - **Registre** : `worldEventTypes` décrit chaque événement (nom, sens, type transition/demande/confirmation, portée, données).
 - **Intentions.** Un terminal **n'actionne jamais** un objet. Il envoie un message (« demande »), éventuellement en attente de confirmation (`await`) avec délai. Une réaction d'Automatiser vérifie ses conditions, agit, puis confirme (message, signal ou mémoire). Le terminal n'affiche « Porte ouverte » qu'à réception de la confirmation, ou dit que la demande a expiré.
 
-## 4. Format des données (salle v37)
+## 4. Format des données (salle v38)
 
-Migration v36 → v37 : identité (note facultative de l'auteur sur chaque nœud de dialogue, `note`, 300 caractères au plus, retirée à l'export pour le jeu comme `at`). Migration v35 → v36 : identité (deux listes facultatives ; une salle enregistrée en « v34 » sur la branche de développement se charge aussi, les étapes v34 → v35 → v36 ne changeant que la version). Les identifiants sont stables ; toute référence (dialogue, nœud, commande, indice, variable, mémoire, objet, visage, animation) est vérifiée par le schéma de la salle.
+Migration v37 → v38 (§ 13) : caméra de la session calculée (`approach.camera.view` : `shoulder` par défaut, `screen`, ou `manual`) et thème du texte (`theme`) ; un programme dont l'auteur avait réglé la caméra à la main (distance ou hauteur autres que 0,35 et 0,1) devient `manual` et garde son cadrage. Migration v36 → v37 : identité (note facultative de l'auteur sur chaque nœud de dialogue, `note`, 300 caractères au plus, retirée à l'export pour le jeu comme `at`). Migration v35 → v36 : identité (deux listes facultatives ; une salle enregistrée en « v34 » sur la branche de développement se charge aussi, les étapes v34 → v35 → v36 ne changeant que la version). Les identifiants sont stables ; toute référence (dialogue, nœud, commande, indice, variable, mémoire, objet, visage, animation) est vérifiée par le schéma de la salle.
 
 - `terminals[]` : un programme par objet (`entity` : console AGI-R ou terminal). Champs : `id`, `label`, `mode` (`dialogue`, `command`, `hybrid`, `reading`, `auth`, `diagnostic`, `locked`, `off`, `event`), `prompt`, `start`, `greeting`, `unknown`, `help` (`auto`, `custom`, `mixed`, `partial`, `off`), `typing`, `power`, `idleFace`, `approach` (distance, hauteur, champ, part du texte), `commands`, `dialogues`, `hints`, `inbound`, `variables`, textes hors tension / verrouillé.
 - **Nœuds de dialogue** (17) : `message`, `choice`, `input`, `condition`, `branch`, `action`, `emit`, `wait-signal`, `wait`, `hint`, `animation`, `sound`, `set-var`, `mode`, `call`, `return`, `end`. Position `at` dans le graphe et note `note` de l'auteur (données d'éditeur, retirées à l'export pour le jeu).
@@ -94,8 +94,8 @@ Migration v36 → v37 : identité (note facultative de l'auteur sur chaque nœud
 
 ## 5. Côté joueur
 
-- **E** sur un objet programmé : le robot **s'approche** (chemin droit vérifié tous les 5 cm, refus clair « Trop loin du terminal. » si l'accès est bloqué), se tourne vers l'écran, puis la session s'ouvre. Toute touche de déplacement annule l'approche et rend la main ; le joueur n'est jamais enfermé.
-- **Écran partagé** : à gauche (≈ 60 %, bornes 55–65 % vérifiées en navigateur), le texte en surimpression HTML ; à droite, le vrai terminal en 3D, par le **seul** rendu existant (décalage d'objectif de la caméra, champ 55°). Sur un écran étroit, le texte passe en bas.
+- **E** sur un objet programmé : le robot **s'approche** — devant l'écran d'une console ou d'un terminal, même arrivé par le côté (en contournant le coin par un détour en L si la ligne droite frôle le meuble ; chemin vérifié tous les 5 cm, refus clair « Trop loin du terminal. » si l'accès est bloqué) —, se tourne vers l'écran, puis la session s'ouvre. Pendant la session, sa tête regarde l'écran (actions `aim` rejouables). Toute touche de déplacement annule l'approche et rend la main ; le joueur n'est jamais enfermé.
+- **Écran partagé** : à gauche (≈ 60 %, bornes 55–65 % vérifiées en navigateur), le texte en surimpression HTML, stylisé en écran cathodique (§ 13) ; à droite, le vrai terminal en 3D, par le **seul** rendu existant (décalage d'objectif de la caméra, champ 55°), cadré par un calcul (§ 13) et marqué comme le flux de la caméra du robot. Sur un écran étroit, le texte passe en bas et l'image monte.
 - Historique borné, défilement lettre par lettre désactivable (retenu) et passable (clic, Espace, Entrée), interlocuteurs distingués, choix numérotés (1–9, flèches, Entrée), saisie avec rappel des commandes (↑ ↓, 20), indicateur d'attente, **Indice**, **Quitter**, Échap. Les contrôles du robot sont suspendus pendant la session et rendus à la fermeture.
 - La console dessine le visage demandé et anime la bouche pendant que le texte défile.
 - Une réaction stockée pendant l'absence du joueur s'annonce : « Nouveau message sur « … ». »
@@ -171,7 +171,8 @@ La scène « Terminaux programmables » du Lab (`?page=sandbox&scene=terminals`)
 | moteur, cas limites (appels, utilisations, variantes, file, attente, saisie inerte) | `terminal-engine.test.ts` (7) |
 | opérations de la page du Lab | `terminal-edit.test.ts` (6), `terminal-parts.test.ts` (11) |
 | page du Lab par formulaires, sans JSON | `tests/e2e/terminal-forms.spec.ts` |
-| joueur : approche, écran partagé, commandes, confirmation, Échap ; approche annulée ; sommaire des archives | `tests/e2e/terminals.spec.ts` (2) |
+| joueur : approche, écran partagé, commandes, confirmation, Échap ; approche annulée ; sommaire des archives ; vue par-dessus l'épaule avec le robot, thème, regard du robot vers l'écran, vue « Écran » quand une image s'affiche, bascule « Vue » | `tests/e2e/terminals.spec.ts` (2) |
+| cadrage : écran entier dans la partie libre, jamais caché par le robot, robot visible, écran étroit, salle qui bloque ; regard ; approche devant l'écran ; migration v38 | `terminal-framing.test.ts` (7), `terminals.test.ts` |
 | énigme construite, modifiée, simulée, protégée par un scénario (PASS, FAIL, PASS), validée, exportée pour le jeu, jouée dans la salle | `tests/e2e/terminal-editor.spec.ts` |
 
 ## 10. Performances (mesurées)
@@ -192,6 +193,8 @@ La scène « Terminaux programmables » du Lab (`?page=sandbox&scene=terminals`)
 - `bench:reactions` (64 réactions au plafond, `AGI_R_BENCH_RUNS=15`) : base 51,1 / 52,0 / 52,8 µs par pas, branche 49,2 / 56,3 / 60,0 µs. Une première version du bus allouait un objet par événement : elle a été allégée (files parallèles, journal court-circuité quand il est éteint). L'écart restant est dans le bruit de la machine (la base seule varie de 43 à 83 µs d'une exécution à l'autre) ; au pire ≈ 4 µs, 0,012 % d'un pas.
 - `bench:sim` (toutes les salles du Lab, 96 sur la base, 97 avec la nouvelle scène) : totaux au repos 320,9 → 301,7 µs / pas, en conduite 669,2 → 622,2 µs : pas de régression.
 
+**Cadrage (§ 13)** : `frameTerminal`, Node 22, machine de développement : vue « épaule » 3,1–3,5 ms (≈ 1 600 candidats, les tests coûteux seulement pour un candidat meilleur), vue « écran » 0,02 ms. Calculé à l'ouverture, au changement de vue, à l'apparition d'une image et au redimensionnement de la fenêtre seulement — jamais par image. Taille : module joueur `terminal-ui` 7,93 → 14,41 kB (3,19 → 5,76 kB compressé) ; feuille de style principale 47,87 → 52,52 kB (10,71 → 11,75 kB compressé). **Non qualifiant pour le matériel.**
+
 **Rendu** : aucun rendu supplémentaire. L'écran partagé utilise la caméra existante avec un décalage d'objectif ; la cadence reste 20 FPS (plafond 30). Le texte est du DOM, mis à jour au défilement des lettres (70 lettres / s) ; l'historique est borné. La page du Lab est un module chargé à la demande (`terminal-editor-*.js`), absent du jeu.
 
 ## 11. Limites connues
@@ -199,7 +202,7 @@ La scène « Terminaux programmables » du Lab (`?page=sandbox&scene=terminals`)
 - **Références vers une bibliothèque avec surcharges locales : non implémenté.** Les modèles et les fichiers importés sont copiés (copie indépendante) ; modifier la bibliothèque ne met pas à jour les copies.
 - Graphe de dialogue : pas de cadres ni de groupes visuels (les notes de nœud seulement) ; le copier-coller de nœuds reste dans la page (pas de presse-papiers du système) ; une sortie se relie une à la fois.
 - Formulaires : les champs d'un terme ou d'un effet proposent les identifiants existants de la salle ; un identifiant tapé qui n'existe pas est refusé par le schéma (message affiché, salle intacte), pas créé à la volée.
-- Le simulateur joue un terminal à la fois (les messages des autres terminaux s'injectent à la main) ; « intégré à la scène réelle » = « Tester dans la salle », qui ferme la page.
+- Le simulateur joue un terminal à la fois (les messages des autres terminaux s'injectent à la main) ; un niveau n'en prévoit qu'un (§ 13), ce n'est donc pas une gêne pour la campagne. « Intégré à la scène réelle » = « Tester dans la salle », qui ferme la page.
 - Les réponses ne sont pas protégées contre la lecture (§ 4).
 - Non qualifié sur matériel ancien ; l'interface n'a pas été essayée par un auteur.
 - Sons (`sound`) : repères existants seulement (`animationCues`), pas de synthèse vocale.
@@ -217,3 +220,22 @@ Toute la page se règle par formulaires ; le JSON n'est plus qu'un recours. Les 
 - **Scénarios** : formulaire complet (§ 6, Onglet Test).
 
 Test navigateur : `tests/e2e/terminal-forms.spec.ts` (commande, réponse, effet, condition NON, scénario PASS puis FAIL, choix relié depuis la fiche, deux nœuds copiés et collés puis annulés, message renommé partout, visages dessinés). Tests unitaires : `tests/terminal-parts.test.ts` (11), `tests/terminal-edit.test.ts`.
+
+## 13. Rendu de la session : cadrage, regard du robot, écran stylisé (salle v38, ADR 0085)
+
+**Hypothèse de conception** : un niveau n'a qu'**un** terminal programmé. Le moteur en accepte plusieurs (la scène de démonstration en a deux pour montrer qu'ils se parlent), mais le rendu, le thème et le cadrage sont pensés pour une seule console par niveau.
+
+- **Géométrie de l'écran** (`src/content/terminal-screen.ts`, sans Three.js) : centre, normale, axes et taille de l'écran réellement dessiné — console AGI-R (cadre cathodique), terminal (écran incliné vers l'arrière), autre objet (panneau du haut de sa face avant) ; quarts de tour et angle libre suivis. Les constructeurs du kit lisent la même géométrie (`console-layout.ts` la réexporte).
+- **Cadrage calculé** (`src/runtime/terminal-framing.ts`, pur) : des candidats autour de l'écran (angle de côté, hauteur, distance) ; gardés seulement si l'écran **entier** est dans la partie libre de l'image (à droite du texte, ou au-dessus sur écran étroit) et si rien ne le cache — ni le robot (deux cylindres : chenilles, puis coque et tête), ni la salle (`world.obstruction`).
+  - **`shoulder`** (défaut) : derrière le robot, de trois quarts ; le robot est dans l'image, à côté du texte, assez loin pour se lire comme un robot (≥ 0,45 m de sa tête) ; l'écran prend jusqu'à la moitié de la partie libre. Si le robot ne peut pas y être (place trop loin, coin étroit), l'écran est cadré seul.
+  - **`screen`** : face à l'écran, le plus grand possible (jusqu'à 80 % de la partie libre). Quand une **image** apparaît sur l'écran (effet `image`), la vue y passe d'elle-même, et revient quand l'image est retirée : un indice en image reste lisible (règle « ne jamais retirer un indice nécessaire »).
+  - **`manual`** : la distance et la hauteur de l'auteur, comme avant v38.
+  - La caméra vise un point hors de la boîte de l'objet, sur la même ligne de visée (l'écran est en retrait du cadre) ; la caméra orbitale existante s'y place, avec son évitement des murs et son lissage.
+- **Bouton « Vue »** et touche **V** (hors saisie) : de la vue du programme à « Écran » et retour.
+- **Regard du robot** : pendant la session, la tête vise le centre de l'écran (lacet et tangage dans les limites du cou) par les actions `aim` existantes, rejouables ; elle reprend la caméra à la fermeture. Corrige au passage un lacet absolu de la caméra pris pour un lacet de tête.
+- **Zone de texte** : cadre d'écran cathodique (verre arrondi, vignette et lignes de balayage **statiques**, légère lueur du texte), barre d'état (voyant, nom, mode, Vue, Indice, Défilement, Quitter), étiquettes `[SYS]` / `[ERR]`, invite du programme devant ce que tape le joueur, curseur clignotant au bout de la ligne qui s'écrit, choix numérotés en touches (surbrillance inversée), aide en touches (`kbd`), allumage bref à l'ouverture. **Thèmes** (`theme`) : phosphore vert (défaut), ambre, bleu glacier, papier clair. `prefers-reduced-motion` coupe l'allumage, le curseur et le clignotement d'attente.
+- **Côté 3D** : coins et étiquette « R-01 · VUE ARRIÈRE / ÉCRAN / VUE FIXE », en DOM : rien n'est ajouté à la scène ni au rendu.
+- **Lab** : fiche Général → « Couleurs du texte » ; « Approche du robot et cadrage » → « Caméra » (épaule, écran, à la main ; distance et hauteur seulement à la main).
+- **Démonstration** : console de maintenance, `plan` (carte à l'écran : la vue passe face à l'écran) et `effacer` ; terminal des archives abordé par le côté : le robot contourne le coin et se place devant.
+
+Limites : le robot vu de dos reste le modèle bas-poly (pas d'animation de frappe) ; la place du robot n'est pas choisie pour la caméra (c'est la caméra qui s'adapte) ; le Lab sous 720 px de large n'affiche pas la scène (déjà le cas avant ce lot), la disposition étroite est donc vérifiée par le calcul (test unitaire) et non en navigateur ; non qualifié sur matériel ancien.

@@ -1,0 +1,86 @@
+import type { Entity } from './room';
+
+type Vec3 = readonly [number, number, number];
+
+/**
+ * Where the screen of a terminal sits (docs/47 § 5): pure geometry shared by the kit builders
+ * (the chassis drawn around it), the runtime (where the robot stands, where its head looks) and
+ * the player's camera (what the split view frames). No Three.js here.
+ */
+
+/** AGI-R console: the CRT inside its entity box (local axes, front facing +Z). */
+export function consoleScreenRect([w, h, d]: Vec3) {
+  return {
+    center: [0, -h / 2 + 0.55 * h, 0.36 * d] as [number, number, number],
+    width: 0.54 * w,
+    height: 0.36 * h,
+  };
+}
+
+/** Terminal: the screen housing leans back by `tilt` so its face looks up at the robot. */
+export function terminalScreenLayout([w, h, d]: Vec3) {
+  const tilt = 0.32;
+  type Mutable = [number, number, number];
+  const axes: [Mutable, Mutable, Mutable] = [[1, 0, 0], [0, Math.cos(tilt), -Math.sin(tilt)], [0, Math.sin(tilt), Math.cos(tilt)]];
+  // Screen extents follow the smallest dimension so the tilted box always stays in the entity box.
+  const half: Mutable = [0.34 * w, Math.min(0.2 * h, 0.3 * d), 0.07 * Math.min(d, h)];
+  // Its lower edge is sunk in the desk top: nothing floats.
+  const center: Mutable = [0, -h / 2 + 0.6 * h + 0.9 * half[1] * Math.cos(tilt), -0.2 * d];
+  return { tilt, axes, half, center, glass: { width: 2 * 0.86 * half[0], height: 2 * 0.8 * half[1] } };
+}
+
+/** A screen in the room: its centre, its outward normal, its right and up axes, its size (m). */
+export interface ScreenFace {
+  readonly center: Vec3;
+  readonly normal: Vec3;
+  readonly right: Vec3;
+  readonly up: Vec3;
+  readonly width: number;
+  readonly height: number;
+}
+
+const add = (a: Vec3, b: Vec3, k = 1): Vec3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+
+/**
+ * The screen of an entity in room coordinates. AGI-R consoles and terminals use their drawn
+ * screen; any other object is read as a panel on the upper part of its front (+Z) face. The quarter
+ * turns (`yaw`) and the free angle turn it like the visual; a tilted entity keeps its front.
+ */
+export function screenFace(entity: Pick<Entity, 'position' | 'size' | 'yaw' | 'angle' | 'mechanism'>): ScreenFace {
+  const quarters = entity.yaw ?? 0;
+  const [w, h, d] = quarters % 2 ? [entity.size[2], entity.size[1], entity.size[0]] : entity.size;
+  let local: { center: Vec3; normal: Vec3; up: Vec3; width: number; height: number };
+  if (entity.mechanism?.type === 'ai-console') {
+    const rect = consoleScreenRect([w, h, d]);
+    local = { center: rect.center, normal: [0, 0, 1], up: [0, 1, 0], width: rect.width, height: rect.height };
+  } else if (entity.mechanism?.type === 'terminal') {
+    const layout = terminalScreenLayout([w, h, d]);
+    local = { center: add(layout.center, layout.axes[2], layout.half[2]), normal: layout.axes[2], up: layout.axes[1], width: layout.glass.width, height: layout.glass.height };
+  } else {
+    local = { center: [0, 0.15 * h, d / 2], normal: [0, 0, 1], up: [0, 1, 0], width: 0.8 * w, height: 0.5 * h };
+  }
+  const angle = quarters * Math.PI / 2 + (entity.angle ?? 0) * Math.PI / 180;
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  // A turn about Y as the visual's (Three.js `rotation.y`): local +Z goes to (sin, 0, cos).
+  const turn = ([x, y, z]: Vec3): Vec3 => [x * c + z * s, y, -x * s + z * c];
+  const normal = turn(local.normal);
+  const up = turn(local.up);
+  return {
+    center: add(entity.position, turn(local.center)),
+    normal,
+    up,
+    // Right of a viewer facing the screen: up × normal.
+    right: [up[1] * normal[2] - up[2] * normal[1], up[2] * normal[0] - up[0] * normal[2], up[0] * normal[1] - up[1] * normal[0]],
+    width: local.width,
+    height: local.height,
+  };
+}
+
+/** The screen's corners, edge middles and centre: what a camera must see of it. */
+export function screenSamples(screen: ScreenFace): Vec3[] {
+  const points: Vec3[] = [];
+  for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) {
+    points.push(add(add(screen.center, screen.right, a * screen.width / 2), screen.up, b * screen.height / 2));
+  }
+  return points;
+}

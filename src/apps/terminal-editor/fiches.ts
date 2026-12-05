@@ -3,7 +3,7 @@ import { faceIds } from '../../content/console-faces';
 import { replaceElement } from '../../content/terminal-edit';
 import { hintLevelChoices, inboundTriggerKinds, matchChoices, parseNumber, refChoices, strategyChoices } from '../../content/terminal-parts';
 import {
-  helpModes, terminalModes, terminalModeWords, TERMINAL_LIMITS, variableScopes,
+  helpModes, terminalModes, terminalModeWords, terminalThemes, terminalThemeWords, terminalViews, terminalViewWords, TERMINAL_LIMITS, variableScopes,
   type TerminalCommand, type TerminalHint, type TerminalInbound, type TerminalProgram, type TerminalVariable,
 } from '../../content/terminals';
 import { area, check, choice, field, h, input, without, type Pair } from './dom';
@@ -32,8 +32,8 @@ export function generalFiche(page: FichePage, target: TerminalProgram): HTMLElem
   void _c; void _d; void _h; void _i; void _v;
   const matching = (key: 'case' | 'accents' | 'spaces', value: boolean) => page.update(item => ({ ...item, matching: { ...item.matching, [key]: value } }), 'Comparaison modifiée.');
   const approach = target.approach;
-  const setApproach = (key: string, value: unknown) => page.update(item => ({ ...item, approach: without(item.approach ?? { distance: 0.6, range: 3, camera: { distance: 0.35, height: 0.1, fov: 55, text: 0.6 } }, key, value) }), 'Approche modifiée.');
-  const setCamera = (key: string, value: number | undefined) => {
+  const setApproach = (key: string, value: unknown) => page.update(item => ({ ...item, approach: without(item.approach ?? { distance: 0.6, range: 3, camera: { view: 'shoulder' as const, distance: 0.35, height: 0.1, fov: 55, text: 0.6 } }, key, value) }), 'Approche modifiée.');
+  const setCamera = (key: string, value: number | string | undefined) => {
     if (value === undefined || !approach) return;
     setApproach('camera', { ...approach.camera, [key]: value });
   };
@@ -45,6 +45,7 @@ export function generalFiche(page: FichePage, target: TerminalProgram): HTMLElem
     field('Dialogue de départ', choice(dialogues, target.start, value => set('start', value || undefined), undefined, 'general.start')),
     field('Expression au repos', choice([['', '— celle de la console —'], ...faceIds.map(face => [face, face] as const)], target.idleFace, value => set('idleFace', value || undefined), undefined, 'general.idleFace')),
     field('Défilement lettre par lettre', check(target.typing, value => set('typing', value), undefined, 'general.typing')),
+    field('Couleurs du texte', choice(terminalThemes.map(theme => [theme, terminalThemeWords[theme]] as const), target.theme, value => set('theme', value), undefined, 'general.theme')),
     field('Allumé au départ', check(target.power, value => set('power', value), undefined, 'general.power')),
     field('Aide', choice(helpModes.map(mode => [mode, helpWords[mode]] as const), target.help.mode, value => page.update(item => ({ ...item, help: { ...item.help, mode: value as TerminalProgram['help']['mode'] } })), undefined, 'general.help')),
     field('Texte de l’aide', area(target.help.text ?? '', value => page.update(item => ({ ...item, help: without(item.help, 'text', value || undefined) })), 3, undefined, 'general.helpText')),
@@ -65,7 +66,7 @@ export function generalFiche(page: FichePage, target: TerminalProgram): HTMLElem
   return fiche;
 
   function approachFields(): HTMLElement[] {
-    const on = check(approach !== undefined, value => page.update(item => (value ? { ...item, approach: { distance: 0.6, range: 3, camera: { distance: 0.35, height: 0.1, fov: 55, text: 0.6 } } } : without(item, 'approach', undefined)), 'Approche modifiée.'), 'Régler l’approche', 'general.approach.on');
+    const on = check(approach !== undefined, value => page.update(item => (value ? { ...item, approach: { distance: 0.6, range: 3, camera: { view: 'shoulder' as const, distance: 0.35, height: 0.1, fov: 55, text: 0.6 } } } : without(item, 'approach', undefined)), 'Approche modifiée.'), 'Régler l’approche', 'general.approach.on');
     const items: HTMLElement[] = [h('div', { className: 'term-fiche' }, field('Régler l’approche (sinon : calculée)', on))];
     if (!approach) return items;
     const grid = items[0]!;
@@ -82,8 +83,10 @@ export function generalFiche(page: FichePage, target: TerminalProgram): HTMLElem
       field('Place du robot z', input(stand?.[1], value => setStand(1, value), 'number', 'Place z', 'general.approach.z')),
       field('Distance à l’écran (m)', input(approach.distance, value => setApproach('distance', parseNumber(value)), 'number', 'Distance', 'general.approach.distance')),
       field('Portée d’activation (m)', input(approach.range, value => setApproach('range', parseNumber(value)), 'number', 'Portée', 'general.approach.range')),
-      field('Caméra : distance (m)', input(approach.camera.distance, value => setCamera('distance', parseNumber(value)), 'number', 'Caméra distance', 'general.approach.cd')),
-      field('Caméra : hauteur (m)', input(approach.camera.height, value => setCamera('height', parseNumber(value)), 'number', 'Caméra hauteur', 'general.approach.ch')),
+      field('Caméra', choice(terminalViews.map(view => [view, terminalViewWords[view]] as const), approach.camera.view, value => setCamera('view', value), 'Caméra', 'general.approach.view')),
+      ...(approach.camera.view === 'manual' ? [
+        field('Caméra : distance (m)', input(approach.camera.distance, value => setCamera('distance', parseNumber(value)), 'number', 'Caméra distance', 'general.approach.cd')),
+        field('Caméra : hauteur (m)', input(approach.camera.height, value => setCamera('height', parseNumber(value)), 'number', 'Caméra hauteur', 'general.approach.ch'))] : []),
       field('Caméra : champ (°)', input(approach.camera.fov, value => setCamera('fov', parseNumber(value)), 'number', 'Caméra champ', 'general.approach.fov')),
       field('Part du texte (0,3–0,7)', input(approach.camera.text, value => setCamera('text', parseNumber(value)), 'number', 'Part du texte', 'general.approach.text')),
       field('Refus si inaccessible', input(approach.refusal, value => setApproach('refusal', value || undefined), 'text', 'Refus', 'general.approach.refusal')),
