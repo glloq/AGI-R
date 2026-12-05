@@ -36,9 +36,10 @@ Base `9a04a66`, branche `claude/vibrant-goldberg-rk5rv8`.
     - salle câblée ouverte sur le graphe, exemple, 1024 × 600 sans défilement horizontal.
 - **Vérifications** :
   - `npm run typecheck` et `npm run lint` : aucune erreur ;
-  - `npx vitest run` avant les derniers changements de documentation : 152 fichiers, 2 501 tests passés, 2 ignorés ;
+  - `npm test` : 152 fichiers, 2 501 tests passés, 2 ignorés ;
+  - `npm run build` : construit, sans erreur ;
   - `npx playwright test tests/e2e/automation-editor.spec.ts tests/e2e/reactions.spec.ts` : 17 passés (1,7 min) ;
-  - suite navigateur complète (187 tests) : résultat en attente, ajouté au commit suivant.
+  - suite navigateur complète, `npx playwright test --trace off --workers 3` (Chromium en rendu logiciel) : **187 passés** (9,5 min).
 - **Mesures — joueur.**
   - *Simulation* (`npm run bench:sim`, 95 salles × 4 modes, 1 800 pas, minimum de 5 passes ; avant = `9a04a66` dans un arbre de travail à part, puis après, même machine, l'un après l'autre) :
     - **0 empreinte d'état différente** sur 380 couples salle × mode ;
