@@ -8,11 +8,12 @@ import { modelCache } from './active-models';
 
 /**
  * Player version of a demo room (`?page=jouer&scene=<clé>`, a scene or a station of the Lab
- * catalogue): the same room and runtime as the Lab, with the game's controls only — notebook,
- * restart, help and settings. No file, editing or diagnostic tool.
+ * catalogue; the first demo when the key is missing): the same room and runtime as the Lab, with
+ * the game's controls only — notebook, restart, help and settings. No file, editing or diagnostic
+ * tool.
  */
 export function mount(host: HTMLElement) {
-  const requested = resolveLabScene(new URLSearchParams(location.search).get('scene')) ?? resolveLabScene('showcase')!;
+  const requested = resolveLabScene(new URLSearchParams(location.search).get('scene')) ?? resolveLabScene('reveil')!;
   const station = requested.station ? requested.scene.stations?.find(item => item.key === requested.station) : undefined;
   const stage = layout(host, station?.label ?? requested.scene.label, 'AGI-R · Démo', '', `
     <button type="button" data-open-notebook title="Questions, indices, disquettes et photos notés (touche N)">Carnet (N)</button>

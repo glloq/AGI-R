@@ -1,5 +1,30 @@
 # État du prototype AGI-R
 
+## Démos joueur refaites avec les outils du Lab (2026-12-05)
+
+Branche `claude/magical-lovelace-2nh3wx`. ADR 0080.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Quatre démos** (`src/content/demos/`, clés `reveil`, `bureaux`, `laboratoire`, `hangar`). Chacune :
+  - part d'un plan d'étage (écrit, ou un modèle du plan 2D) ;
+  - est meublée avec la palette et le kit ;
+  - ouvre ses portes par des réactions ;
+  - a ses réglages de niveau (capacités, attente, chargement, batterie pour les Bureaux) et ses objectifs ;
+  - a une porte condamnée sur un mur extérieur.
+
+  Ce sont des documents de salle ordinaires, ouverts dans le Lab par `?page=studio&scene=<clé>&edit=1`.
+- **README** : la liste « Jouer aux niveaux de démo » donne la campagne et les quatre démos. `?page=jouer` sans clé ouvre la démo 1.
+- **Tests** :
+  - `npm test` : 158 fichiers, 2 532 passés, 2 ignorés. `tests/demos.test.ts` (8 cas) joue chaque démo de bout en bout dans `World` ;
+  - navigateur : `tests/e2e/demos.spec.ts` (2 passés) : les quatre démos s'ouvrent sur la page joueur sans outil du Lab, et le début de la démo 1 se joue au clavier ;
+  - `presentation.test.ts` et `sandbox-check.test.ts` ont été précisés (ADR 0080).
+- **Limites** : la photo de la démo 3 est vérifiée par son contenu, pas par une prise de vue rendue. Le saut de la démo 4 est joué dans `World`, pas au clavier.
+- **Suite** :
+  - supprimer les anciennes salles que les démos couvrent, après validation de la liste, et déplacer leurs tests ;
+  - migrer la campagne vers le plan 2D et les réactions ;
+  - fusionner les galeries d'objets dans la galerie du kit.
+
 ## Plan 2D : portes sur un mur extérieur, fermées tant qu'elles ne mènent nulle part (2026-12-05)
 
 Branche `claude/magical-lovelace-2nh3wx`.

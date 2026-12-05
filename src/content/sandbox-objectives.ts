@@ -3,6 +3,8 @@ import type { Room } from './room';
 
 export interface SandboxObjective {
   readonly steps: readonly ExpectedSignal[];
+  /** `any`: the steps in any order (a demo whose objectives say so); in sequence otherwise. */
+  readonly order?: 'sequence' | 'any';
   readonly manual?: string;
 }
 
@@ -14,7 +16,7 @@ export interface SandboxObjective {
 export function labObjectives(key: string): NonNullable<Room['objectives']> | undefined {
   const objective = sandboxObjectives[key];
   return objective && {
-    order: 'sequence',
+    order: objective.order ?? 'sequence',
     steps: objective.steps.map(([signal, expected], index) => ({ id: `etape-${index + 1}`, signal, expected })),
     ...(objective.manual ? { note: objective.manual } : {}),
   };
@@ -98,6 +100,10 @@ export const sandboxObjectives: Readonly<Record<string, SandboxObjective>> = {
   archives: { steps: [['terminal', true], ['indicator', true]], manual: 'Vérifier qu’un ancien code affiche le message du niveau sans rien allumer ni noter au carnet, et qu’aucune requête vers les archives statiques ne part.' },
   humeurs: { steps: [['switch', true], ['door', true], ['terminal', true], ['exit', true]], manual: 'Sans rien toucher pendant 10 s : vertige au bord de la caisse (le robot ne bouge pas). Descendre de la caisse : étourdi. Mauvaise réponse au terminal : tête basse ; « oui » : hochements ; sortie déverrouillée : petite danse. Interrupteur puis attente : sursaut à l’ouverture de la porte. Vérifier « Animations réduites ».' },
   'browser-logs': { steps: [['terminal', true], ['indicator', true]], manual: 'Vérifier les messages du niveau pendant le chargement, le journal fictif dans la console (F12) à l’entrée et à l’ouverture, et le cookie « agi-r-maintenance » ; le jeu ne les relit jamais.' },
+  reveil: { steps: [['interrupteur', true], ['plaque', true], ['sas-ouvert', true], ['terminal', true]], manual: 'Vérifier que le code au sol n’apparaît que sous la lampe du robot et que la porte ouest de l’atelier reste fermée.' },
+  bureaux: { steps: [['serrure', true], ['terminal', true]], manual: 'Passer sous le bureau 2 pour la clé, lire le post-it sous le bout de la table de réunion ; la jauge de batterie suffit sans détour.' },
+  laboratoire: { steps: [['detecteur', true], ['lecteur', true]], manual: 'Photographier la plaque cyan depuis le laboratoire et projeter la photo sur le lecteur du local technique.' },
+  hangar: { steps: [['console', true], ['interrupteur', true]], order: 'any', manual: 'Monter par l’escalier ou l’ascenseur, passer le passage bas, sauter sur le seuil du bureau.' },
   'config-mesh': { steps: [['zone', true], ['lamp', true]], manual: 'Passer sous la table (collision du mesh précis), pousser la caisse, traverser le rideau violet, buter sur la vitre et sur le mur rouge invisible en jeu ; dans l’éditeur, vérifier les marques de type de l’arborescence et « Voir les collisions » (vert simplifiée, bleu géométrique, jaune déclencheur).' },
   battery: { steps: [['far-switch', true]], manual: 'Vérifier que la jauge dorsale et le statut suivent la charge et qu’à zéro le robot s’arrête.' },
   console: { steps: [['console', true], ['niche-plate', true]], manual: 'Vérifier le logo au démarrage, le clignement, le visage d’erreur de la disquette corrompue et l’éjection.' },
