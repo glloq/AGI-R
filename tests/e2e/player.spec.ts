@@ -1,6 +1,6 @@
 // Player et campagne.
 import { expect, test } from '@playwright/test';
-import { west, face, approachPrompt, driveUntil, goTo, faceTowards, turnSteps, untilPlayable } from './helpers';
+import { west, face, approachPrompt, driveUntil, goTo, faceTowards, pushUntil, turnSteps, untilPlayable } from './helpers';
 
 test('joue la liaison et passe de Lab à Player avec un seul canvas', async ({ page }) => {
   await page.goto('./?page=studio&scene=switch');
@@ -120,18 +120,15 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
   await faceTowards(page, 0, -2.2);
   await page.keyboard.press('e');
   await arrive('Puits des niveaux');
-  // Puits des niveaux : monter l’escalier, pousser le lest deux fois dans le vide, redescendre.
+  // Puits des niveaux : monter l’escalier, pousser le lest en roulant dans le vide, redescendre.
   await goTo(page, 1.9, 2.75);
   await goTo(page, 1.9, 0.2);
   await expect(canvas).toHaveAttribute('data-robot-position', /^[-\d.]+,1\.200,/);
   await goTo(page, 1.95, -1.0);
   await faceTowards(page, 1.5, -1.0, 'Lest de la mezzanine');
-  await page.keyboard.press('e');
-  await page.clock.runFor(100);
-  await goTo(page, 1.7, -1.0);
-  await faceTowards(page, 1.25, -1.0, 'Lest de la mezzanine');
-  await page.keyboard.press('e');
-  await page.clock.runFor(100);
+  // Against the ballast (ADR 0083) until it falls (its centre past x 1.08, the robot's at 1.40),
+  // and stop before the edge of the deck (x 1.2).
+  await pushUntil(page, here => here.x <= 1.38);
   await goTo(page, 1.9, 0.2);
   await goTo(page, 1.9, 2.75);
   await goTo(page, 0, 2.2);
@@ -139,15 +136,13 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
   await faceTowards(page, 0, -2.2, 'Vers le cœur du complexe');
   await page.keyboard.press('e');
   await arrive('Cœur du complexe');
-  // Cœur : pousser le bloc de lest deux fois sur la plaque, puis répondre à la console finale.
+  // Cœur : pousser le bloc de lest en roulant sur la plaque, puis répondre à la console finale.
   await goTo(page, 0, 1.45);
   await faceTowards(page, 0, 1.0, 'Bloc de lest');
-  await page.keyboard.press('e');
-  await page.clock.runFor(100);
-  await goTo(page, 0, 1.2);
-  await faceTowards(page, 0, 0.75, 'Bloc de lest');
-  await page.keyboard.press('e');
-  await page.clock.runFor(100);
+  // The plate (centre z 0.5, 34 cm) holds the block from z 0.67: the robot 32 cm behind it.
+  await pushUntil(page, here => here.z <= 0.94);
+  // Sideways first, so as not to push the block off the plate.
+  await goTo(page, 0.5, 1.0);
   await goTo(page, 0.5, 0.6);
   await goTo(page, 0.35, -1.55);
   await faceTowards(page, 0, -2.0, 'Console de l’IA');

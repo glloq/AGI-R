@@ -26,9 +26,13 @@ Base : `39090a8`, branche `claude/friendly-thompson-bknlw0`. [ADR 0083](adr/0083
 - **Tests (commandes et résultats exacts)** :
   - `npm run typecheck`, `npm run lint` : sans erreur ;
   - `npm test` : **165 fichiers, 2 578 tests passés, 2 ignorés**. Nouveaux : `tests/contact-push.test.ts` (13), `tests/pushed-shadows.test.ts` (2), `tests/push-lab.test.ts` (1) ;
-  - réécrits pour le pas de 5 cm (appuis jusqu'au résultat au lieu d'un nombre d'appuis de 25 cm) : `push-blocks`, `weight`, `heights`, `levels-room`, `campaign`, `demos`, `door-gallery-2` ;
+  - réécrits pour le pas de 5 cm (appuis jusqu'au résultat au lieu d'un nombre d'appuis de 25 cm) : `push-blocks`, `weight`, `heights`, `levels-room`, `campaign`, `demos`, `door-gallery-2` ; dans le navigateur, `sandbox.spec.ts:200` et `player.spec.ts:32` (voir ci-dessous) ;
   - `npm run build` : réussi ;
-  - suite navigateur complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3`) : en cours au moment de ce commit ; résultat dans le commit suivant ;
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **199 passés, 2 échecs (11,5 min)**. Les deux échecs venaient du pas de E passé à 5 cm :
+    - `sandbox.spec.ts:200` attendait qu'un appui sorte le bloc de portée ;
+    - `player.spec.ts:32` (campagne au clavier) poussait le lest et le bloc du cœur en deux appuis de 25 cm.
+
+    Réécrits avec le geste du joueur, rouler contre le bloc (helper `pushUntil`, horloge en pause). **Relancés avec `contact-push.spec.ts` : 3 passés sur 3.** La suite complète n'a pas été relancée après cette correction ;
   - `tests/e2e/contact-push.spec.ts` : R-01 roule la caisse jusqu'à la plaque. **10 redessins d'ombre en 2 s de poussée ; 39 avec le lissage désactivé** (essai à la main : le test échoue alors).
 - **Mesures (cette machine, non qualifiant)** :
   - **poussée** (`npm run bench:push` → `docs/engine/data/push-bench.json`, minimum de 7 passes, 4 séries) :
