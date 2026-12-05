@@ -61,7 +61,9 @@ interface Subscription<T> {
 const JOURNAL_SIZE = 256;
 
 export class EventBus<T> {
-  private pending: { event: T; depth: number }[] = [];
+  // Queued events and their cascade depth, side by side (no object per event on the hot path).
+  private pending: T[] = [];
+  private pendingDepth: number[] = [];
   private readonly listeners = new Set<Subscription<T>>();
   private readonly options: BusOptions<T>;
   /** Depth of the event being delivered (−1 outside a flush). */
@@ -107,7 +109,8 @@ export class EventBus<T> {
   }
 
   emit(event: T) {
-    this.pending.push({ event, depth: this.depth + 1 });
+    this.pending.push(event);
+    this.pendingDepth.push(this.depth + 1);
   }
 
   /** Keeps a journal of what is delivered and dropped (the Lab's diagnostics); off clears it. */
@@ -131,28 +134,34 @@ export class EventBus<T> {
       this.seen.clear();
     }
     const queue = this.pending;
+    const depths = this.pendingDepth;
     this.pending = [];
+    this.pendingDepth = [];
     let count = 0;
     let index = 0;
     try {
       // Events emitted by listeners go to `this.pending`, appended to the queue as it drains.
       while (index < queue.length || this.pending.length) {
         if (index >= queue.length) {
-          queue.push(...this.pending);
+          for (let at = 0; at < this.pending.length; at++) { queue.push(this.pending[at]!); depths.push(this.pendingDepth[at]!); }
           this.pending = [];
+          this.pendingDepth = [];
         }
         if (count >= limit) {
           if (this.options.overflow === 'defer') {
             this.pending = [...queue.slice(index), ...this.pending];
+            this.pendingDepth = [...depths.slice(index), ...this.pendingDepth];
             return;
           }
           throw new Error('Limite de propagation des événements dépassée.');
         }
-        const { event, depth } = queue[index++]!;
+        const event = queue[index]!;
+        const depth = depths[index]!;
+        index++;
         count++;
         if (depth > maxDepth) {
           this.dropped++;
-          this.note({ flush, event, depth, delivered: 0, dropped: 'depth' });
+          if (this.journaling) this.note({ flush, event, depth, delivered: 0, dropped: 'depth' });
           continue;
         }
         const name = key?.(event);
@@ -161,7 +170,7 @@ export class EventBus<T> {
           this.seen.set(name, times);
           if (times > loopLimit) {
             this.dropped++;
-            this.note({ flush, event, depth, delivered: 0, dropped: 'loop' });
+            if (this.journaling) this.note({ flush, event, depth, delivered: 0, dropped: 'loop' });
             continue;
           }
         }
@@ -176,10 +185,11 @@ export class EventBus<T> {
           listener(event);
         }
         this.depth = -1;
-        this.note({ flush, event, depth, delivered });
+        if (this.journaling) this.note({ flush, event, depth, delivered });
       }
     } catch (error) {
       this.pending = [];
+      this.pendingDepth = [];
       throw error;
     } finally {
       this.depth = -1;

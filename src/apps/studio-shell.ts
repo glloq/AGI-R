@@ -63,7 +63,8 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <h2>Exporter la scène</h2>
         <p class="hint">La salle telle qu’elle est (éditée ou non), validée par le schéma.</p>
         <p class="actions"><button type="button" data-room-export>Exporter la salle JSON</button>
-          <button type="button" data-room-bundle title="Un seul fichier : la salle et les textures importées qu’elle utilise">Exporter la salle avec ses images</button></p>
+          <button type="button" data-room-bundle title="Un seul fichier : la salle et les textures importées qu’elle utilise">Exporter la salle avec ses images</button>
+          <button type="button" data-room-game-export title="La salle sans ce qui ne sert qu’à l’édition : scénarios de test des terminaux, positions des nœuds de leurs graphes">Exporter pour le jeu</button></p>
         ${files.export}
         <form method="dialog"><button>Fermer</button></form>
       </dialog>

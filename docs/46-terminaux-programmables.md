@@ -1,0 +1,203 @@
+# Terminaux programmables
+
+Date : 2026-12-05. Branche `claude/gifted-hopper-8nghgz`. Décision : [ADR 0079](adr/0079-terminaux-programmables.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût mesuré sur la machine de développement (non qualifiant, docs/03). Pas qualifié sur matériel. Aucun auteur humain ne l'a encore essayé.**
+
+Un terminal programmable est une console AGI-R ou un terminal de la salle auquel l'auteur attache un **programme** : dialogues, commandes, réponses conditionnelles, indices, réactions à ce qui se passe dans la salle, variables. Tout est **donnée** (JSON versionné, validé à la frontière) : aucun JavaScript par énigme, aucune expression évaluée, aucune IA générative pour choisir une réponse. Le Player, le Studio et le Lab partagent le même moteur.
+
+## 1. Audit de l'existant (avant ce lot)
+
+| Existant | Ce qu'il faisait | Réutilisé ? |
+| --- | --- | --- |
+| `EventBus` (`src/core/bus.ts`) | file + `flush` à limite fixe (exception au-delà) | **Étendu** sans casser l'interface (§ 3) |
+| Mécanisme `terminal` (`answers`) | une question, des réponses acceptées, un signal | Conservé ; un programme le **remplace** sur son objet |
+| Console AGI-R (`ai-console`) | visages, disquettes, alimentation, écran dessiné | Conservée ; son écran affiche le visage et la bouche du programme |
+| Panneaux focalisés (docs/22) | E ouvre un panneau HTML par commande | Conservés pour les objets sans programme |
+| Réactions d'Automatiser (docs/45, ADR 0078) | Quand / Seulement si / Faire, mémoires, messages | **Partagées** : mêmes conditions (`termHolds`), mêmes mémoires, messages = signaux personnalisés |
+| Instantané du monde, rejeu (`replay.ts`) | sauvegarde, rejeu déterministe | Étendus : l'état des terminaux en fait partie |
+| Caméra orbitale du Player | suit le robot | Réutilisée pour la vue sur l'écran du terminal (aucun second rendu) |
+
+Il n'existait ni moteur de dialogue, ni interpréteur de commandes, ni simulateur, ni validateur de contenus narratifs.
+
+## 2. Architecture
+
+```
+ content/ (données, sans DOM ni three)                runtime/ (logique, pas fixe 30 Hz)
+ ┌───────────────────────────────┐                   ┌────────────────────────────────────────┐
+ │ terminals.ts   schéma v34     │──── programme ───▶│ terminal-engine.ts  un moteur / terminal│
+ │ terminal-lint.ts  validateur  │                   │   dialogues, commandes, file, indices   │
+ │ terminal-templates.ts modèles │                   │ terminals.ts  registre de la salle      │
+ │ terminal-edit.ts  opérations  │                   │ world.ts  approche, actions, instantané │
+ │ terminals-lab.ts  scène démo  │                   │ reactions.ts  Automatiser (partagé)     │
+ └───────────────────────────────┘                   │ terminal-sim.ts  simulateur + scénarios │
+                                                     └───────────────┬────────────────────────┘
+                     world.events : EventBus<WorldEvent>             │ intentions (messages)
+        signal · message · terminal.<événement>  ◀───────────────────┤ confirmations (signaux,
+                                                                     │ mémoires, messages)
+ apps/ (DOM)                                       rendering/ (three)│
+ ┌────────────────────────────────────────┐       ┌─────────────────┴──────────────┐
+ │ terminal-ui.ts  écran partagé du joueur│       │ view.ts  décalage d'objectif    │
+ │ terminal-editor/  page « Terminaux »   │       │ console-screen  visage, bouche  │
+ │   index · graph · test-panel · css     │       └────────────────────────────────┘
+ └────────────────────────────────────────┘
+```
+
+Couches respectées (`npm run audit:imports`) : `content` ne connaît ni le DOM ni three ; le moteur ne touche jamais un objet de la salle.
+
+### Modules
+
+| Fichier | Rôle |
+| --- | --- |
+| `src/core/bus.ts` | bus d'événements (abonnements uniques, filtres, propriétaires, report, profondeur, garde de boucle, journal) et `Registry` |
+| `src/runtime/world-events.ts` | type `WorldEvent`, clé de la garde de boucle, **registre des événements** listés par le Lab |
+| `src/content/terminals.ts` | schéma, limites (`TERMINAL_LIMITS`), conditions, effets, normalisation de la saisie, validation des références, `gameTerminals` |
+| `src/runtime/terminal-engine.ts` | le moteur d'un terminal : session, modes, nœuds, commandes, réponses, indices, file des réactions, diagnostics |
+| `src/runtime/terminals.ts` | les moteurs d'une salle, leur abonnement au bus (propriétaire `terminals`), instantané |
+| `src/runtime/world.ts` | approche du robot, actions `terminal` (approche, connexion, saisie, choix, indice, sortie), hôte des moteurs |
+| `src/runtime/terminal-sim.ts` | simulateur léger (moteur réel + exécuteur de réactions réel), scénarios, rejeu |
+| `src/content/terminal-lint.ts` | validateur : erreurs, avertissements, suggestions, chacun avec son chemin |
+| `src/content/terminal-templates.ts` | neuf modèles, duplication indépendante |
+| `src/content/terminal-edit.ts` | opérations pures de la page du Lab (ajout, copie, renommage suivi, graphe, usages, tables) |
+| `src/apps/terminal-ui.ts` | interface du joueur |
+| `src/apps/terminal-editor/` | page « Terminaux » du Studio (chargée à la demande) |
+
+## 3. Bus d'événements, états et intentions
+
+- **Événement ≠ état.** Un événement dit qu'il s'est passé quelque chose à un instant (`terminal.command`, `message`) ; un état dure (signal d'un objet, mémoire, variable). Les conditions ne lisent que des états ; les déclencheurs ne réagissent qu'à des événements.
+- **Bus du monde** (`world.events`) : vidé à la fin de chaque pas, dans l'ordre d'émission ; abonnés dans l'ordre d'abonnement. Au plus 1 024 événements par pas, le reste est **reporté** au pas suivant (`overflow: 'defer'`). Profondeur de cascade ≤ 32. **Garde de boucle** : un même message (même source, même nom) délivré plus de 30 fois en 90 pas est abandonné et journalisé (test « 16 — une boucle terminal ↔ Automatiser est coupée »).
+- **Abonnements** : `once`, `filter`, `owner` ; `release(owner)` libère tout ce qu'un propriétaire tenait (changement de salle : test « 18 — sans abonnement résiduel »).
+- **Journal** : anneau de 256 entrées, éteint par défaut (aucun coût en jeu), allumé par les diagnostics.
+- **Registre** : `worldEventTypes` décrit chaque événement (nom, sens, type transition/demande/confirmation, portée, données).
+- **Intentions.** Un terminal **n'actionne jamais** un objet. Il envoie un message (« demande »), éventuellement en attente de confirmation (`await`) avec délai. Une réaction d'Automatiser vérifie ses conditions, agit, puis confirme (message, signal ou mémoire). Le terminal n'affiche « Porte ouverte » qu'à réception de la confirmation, ou dit que la demande a expiré.
+
+## 4. Format des données (salle v34)
+
+Migration v33 → v34 : identité (deux listes facultatives). Les identifiants sont stables ; toute référence (dialogue, nœud, commande, indice, variable, mémoire, objet, visage, animation) est vérifiée par le schéma de la salle.
+
+- `terminals[]` : un programme par objet (`entity` : console AGI-R ou terminal). Champs : `id`, `label`, `mode` (`dialogue`, `command`, `hybrid`, `reading`, `auth`, `diagnostic`, `locked`, `off`, `event`), `prompt`, `start`, `greeting`, `unknown`, `help` (`auto`, `custom`, `mixed`, `partial`, `off`), `typing`, `power`, `idleFace`, `approach` (distance, hauteur, champ, part du texte), `commands`, `dialogues`, `hints`, `inbound`, `variables`, textes hors tension / verrouillé.
+- **Nœuds de dialogue** (17) : `message`, `choice`, `input`, `condition`, `branch`, `action`, `emit`, `wait-signal`, `wait`, `hint`, `animation`, `sound`, `set-var`, `mode`, `call`, `return`, `end`. Position `at` dans le graphe (données d'éditeur, retirée à l'export pour le jeu).
+- **Commandes** : nom, alias, correspondance (`normalized`, `exact`, `keywords`, `pattern` — expression régulière vérifiée : longueur bornée, pas de constructions coûteuses), arguments, disponibilité, visibilité dans l'aide (visible / secrète), priorité, utilisations max., réponses.
+- **Réponses** : conditions (`all` / `any` / `not`, trois niveaux, huit termes), priorité, variantes (`always`, `once`, `cycle`, `evolve`, `random` reproductible), effets, demande à confirmer, réponse de secours.
+- **Effets** (24) : `send`, `set-memory`, `add-memory`, `toggle-memory`, `set-var`, `add-var`, `face`, `sound`, `play`, `stop`, `image`, `mode`, `enable-command`, `disable-command`, `unlock-hint`, `hint`, `goto`, `print`, `output`, `power`, `lock`, `unlock`, `reset`, `close`.
+- **Indices** : six niveaux (Orientation → Solution), après N secondes ou N erreurs, verrouillés jusqu'à un effet, obsolètes quand une condition tient.
+- **Réactions entrantes** : sur un message, un signal, une mémoire, un événement de terminal ; stratégies `visual`, `sound`, `silent`, `store`, `notify`, `append`, `interrupt`, `priority`, `ignore` ; priorité, expiration, délai minimal, une fois, réévaluation à la livraison ; file bornée à 16.
+- **Variables** : drapeau, nombre, texte ; portée `session`, `terminal` (sauvegardée avec la salle) ou `game` (une table partagée par toutes les salles de la partie, `Journey`).
+- **Automatiser** : déclencheur « Quand le terminal… » (13 événements : connexion, déconnexion, commande, choix, accepté, rejeté, affiché, indice, début / fin de dialogue, variable, mode, reçu) et action « Terminal » (16 ordres : dire, ajouter, dialogue, mode, activer / désactiver une commande, débloquer un indice, visage, image, allumer, éteindre, verrouiller, déverrouiller, réinitialiser, fermer, régler une variable).
+- `terminalScenarios[]` : scénarios de test (données d'éditeur, retirées à l'export pour le jeu).
+
+**Limites** (`TERMINAL_LIMITS`, identiques dans tous les profils) : 16 terminaux, 32 dialogues, 96 nœuds, 48 commandes, 12 réponses, 6 variantes, 12 effets, 24 indices, 24 réactions entrantes, 24 variables, 64 nœuds ou effets par pas (un dialogue qui ne s'arrête jamais est stoppé et le diagnostic le dit), 8 appels imbriqués, 60 lignes d'historique gardées.
+
+**Sécurité.** La saisie est normalisée puis comparée à des listes : elle n'est jamais exécutée (ni JavaScript, ni HTML — l'interface écrit des nœuds texte —, ni commande système). Test « la saisie n'est jamais interprétée comme du code ni du HTML ».
+
+**Ce qui n'est pas protégé.** Les réponses, mots de passe et commandes secrètes sont dans le JSON de la salle, livré au navigateur. Ils se lisent dans les fichiers exportés et dans les outils de développement du navigateur. Rien ici ne les cache ni ne prétend le faire.
+
+## 5. Côté joueur
+
+- **E** sur un objet programmé : le robot **s'approche** (chemin droit vérifié tous les 5 cm, refus clair « Trop loin du terminal. » si l'accès est bloqué), se tourne vers l'écran, puis la session s'ouvre. Toute touche de déplacement annule l'approche et rend la main ; le joueur n'est jamais enfermé.
+- **Écran partagé** : à gauche (≈ 60 %, bornes 55–65 % vérifiées en navigateur), le texte en surimpression HTML ; à droite, le vrai terminal en 3D, par le **seul** rendu existant (décalage d'objectif de la caméra, champ 55°). Sur un écran étroit, le texte passe en bas.
+- Historique borné, défilement lettre par lettre désactivable (retenu) et passable (clic, Espace, Entrée), interlocuteurs distingués, choix numérotés (1–9, flèches, Entrée), saisie avec rappel des commandes (↑ ↓, 20), indicateur d'attente, **Indice**, **Quitter**, Échap. Les contrôles du robot sont suspendus pendant la session et rendus à la fermeture.
+- La console dessine le visage demandé et anime la bouche pendant que le texte défile.
+- Une réaction stockée pendant l'absence du joueur s'annonce : « Nouveau message sur « … ». »
+
+## 6. Page « Terminaux » du Lab
+
+Bouton **Terminaux** dans les ateliers du Studio (un seul atelier ouvert à la fois). Trois colonnes :
+
+- **Arbre** : terminaux de la salle et leurs éléments, recherche.
+- **Onglets** : Général, Dialogues (liste + graphe : déplacer à la souris ou Alt+flèches, « Relier » en deux clics, zoom à la molette, recherche qui estompe, nœuds signalés par le validateur), Commandes, Conditions (toutes, avec leur chemin), Indices, Réactions, Signaux (qui envoie / qui écoute chaque message de la salle), Animations (visages demandés, dessinés ou non par la console), Variables, Test.
+- **Fiches** : champs courants, plus « Tout le détail (JSON) » appliqué en bloc et validé par le schéma de la salle ; un refus laisse la salle intacte et dit pourquoi.
+- **Liste** : ajouter, dupliquer, monter / descendre, copier / coller, supprimer. Chaque modification est un pas d'annulation de l'éditeur (↶ ↷, Ctrl+Z / Ctrl+Y).
+- **Inspecteur** : où l'élément est utilisé, ce que le validateur en dit (cliquer y mène), sélecteurs qui insèrent un identifiant existant dans le JSON.
+- **Programmes** : « + Terminal » depuis un modèle sur une console ou un terminal libre, dupliquer (copie indépendante), supprimer, exporter / importer un fichier `agi-r-terminal` (bibliothèque partageable), renommer (scénarios et réactions qui le nomment suivent), « Tester dans la salle ».
+
+### Onglet Test
+
+- **Simulateur** : le moteur réel et l'exécuteur de réactions réel, sans la salle 3D. Connecter, saisir, choisir, indice, injecter un message ou un signal, régler une mémoire, avancer d'un pas, d'une seconde ou jusqu'au prochain événement, lecture continue, sauver / restaurer / rejouer, Automatiser activé ou non. Le simulateur se reconstruit sur la salle éditée : modifier un dialogue puis « Rejouer » ne recharge rien.
+- **Diagnostic** : chronologie fusionnée (moteur + simulateur), filtrable par sorte et par **numéro de corrélation** (cliquer un `#n` filtre la chaîne demande → réaction → confirmation).
+- **Scénarios** : lancer un ou tous, PASS / FAIL, supprimer, « Enregistrer la session comme scénario » (actions + dernière ligne attendue + messages attendus).
+- **Validation** : liste navigable.
+
+### Validateur
+
+Erreurs du schéma d'abord (références cassées, expressions refusées). Avertissements : dialogue jamais ouvert, nœud inaccessible, cycle sans nœud qui attend, choix tous conditionnels, saisie qui n'accepte rien, noms ou alias en double, commande nommée comme l'aide, commande sans réponse, réponse de même priorité jamais choisie, commande désactivée jamais réactivée, aide écrite sans texte, attente d'un message que personne n'envoie et sans délai, visage que la console ne dessine pas, indice verrouillé jamais débloqué, départ verrouillé ou éteint jamais rouvert, commandes dans un mode qui ne les lit pas, boucles de messages entre réactions et terminaux. Suggestions : variante « au hasard » unique, commande secrète sans description, pas de réponse aux commandes inconnues, message que personne n'écoute, pas d'indice « Solution », variable inutilisée, départ vide.
+
+### Modèles
+
+Narratif, informatique, maintenance, sécurité, archives, diagnostic, défectueux (aide incomplète), contrôle d'équipement, énigme textuelle. Chacun est une copie indépendante, validée.
+
+## 7. Persistance
+
+| Portée | Où | Sauvegarde |
+| --- | --- | --- |
+| `session` | le moteur, le temps d'une connexion | non |
+| `terminal` | l'instantané du monde | avec la salle |
+| `game` | une table partagée par les salles de la partie (`Journey`) | avec la partie |
+| historique, conversation en cours, file, indices vus | instantané du monde | oui ; une conversation quittée en plein choix reprend |
+
+## 8. Guide : créer une énigme de terminal sans code
+
+1. **Construire** : posez une console AGI-R ou un terminal, une porte et son voyant.
+2. **Terminaux** : choisissez un modèle (par exemple « Énigme textuelle » ou « Contrôle d'équipement ») et l'objet, puis « + Terminal ».
+3. **Général** : nom, mode (« Hybride » pour des commandes et des choix), invite, dialogue de départ, aide.
+4. **Dialogues** : écrivez la question (nœud `input`), la réponse attendue (liste `accept`), le texte d'échec, puis l'action qui envoie un message, par exemple `porte-demande`. Reliez les nœuds dans le graphe.
+5. **Automatiser** : une réaction « Quand `porte-demande` est envoyé — Seulement si l'alimentation est là — Faire : ouvrir la porte, puis envoyer `porte-ouverte` ». Dans le terminal, la réponse attend `porte-ouverte` (`await`) avant de dire « Porte ouverte ».
+6. **Indices** : du plus vague au plus précis ; « après 2 erreurs », « obsolète quand la porte est ouverte ».
+7. **Test** : Connecter, jouez la solution, « Enregistrer la session comme scénario », « Lancer tous les scénarios » → PASS. Ouvrez la chronologie, cliquez le numéro de corrélation de la demande pour suivre la chaîne.
+8. **Validation** : traitez erreurs et avertissements (cliquer mène à l'élément).
+9. **Tester dans la salle**, puis **Exporter pour le jeu** (sans scénarios ni positions du graphe).
+
+La scène « Terminaux programmables » du Lab (`?page=sandbox&scene=terminals`) montre un exemple complet : console de maintenance hybride (mot de passe sur une affiche, demande d'ouverture confirmée par Automatiser, disquette qui débloque des commandes, indices, réaction à la plaque), terminal d'archives en lecture qui parle à la console.
+
+## 9. Démonstrations et tests
+
+| Démonstration | Test |
+| --- | --- |
+| 1 dialogue à choix, expressions | `terminals.test.ts` « 1 — dialogue simple… » |
+| 2–4 commandes, HELP qui évolue, commande secrète | « 2, 3, 4 — … » |
+| 5 réponse selon l'état d'une porte, réponses rejetées tracées | « 5 — … » |
+| 6 demande, contrôle par Automatiser, confirmation réelle (simulateur et monde) ; expiration | « 6 », « 6 bis », « dans le monde : 6 » |
+| 7 réaction autonome à un capteur, notification | « 7 — … » |
+| 8 indices progressifs et obsolètes | « 8 — … » |
+| 9, 11 disquette qui débloque, interruption puis reprise ; reprise à la visite suivante | « 9, 11 », « 11 bis » |
+| 10 expressions | dans « 1 » |
+| 12, 13 deux terminaux qui communiquent ; sauvegarde / restauration | « 12, 13 » |
+| 14, 15 simulateur, scénarios, régression détectée, rejeu après modification | « simulateur et scénarios (14, 15) » |
+| 16 boucle coupée par le bus | « 16 — … » |
+| 18 changement de salle sans abonnement résiduel | « 18 — … » |
+| 19 approche impossible : interaction annulée | « 19 — … » |
+| variables de partie entre salles ; rejeu déterministe ; perte d'alimentation | tests dédiés |
+| validateur | `terminal-lint.test.ts` (16 cas) |
+| moteur, cas limites (appels, utilisations, variantes, file, attente, saisie inerte) | `terminal-engine.test.ts` (7) |
+| opérations de la page du Lab | `terminal-edit.test.ts` (6) |
+| joueur : approche, écran partagé, commandes, confirmation, Échap ; approche annulée ; sommaire des archives | `tests/e2e/terminals.spec.ts` (2) |
+| énigme construite, modifiée, simulée, protégée par un scénario (PASS, FAIL, PASS), validée, exportée pour le jeu, jouée dans la salle | `tests/e2e/terminal-editor.spec.ts` |
+
+## 10. Performances (mesurées)
+
+`npm run bench:terminals` → `docs/engine/data/terminals-bench.json`. Node 22, machine de développement, minimum de 5 passes après chauffe, 1 800 pas de 33,3 ms. **Non qualifiant pour le matériel (docs/03).**
+
+| Mesure | Résultat |
+| --- | --- |
+| Salle « Terminaux programmables » sans ses programmes | 1,8–1,9 µs / pas |
+| Même salle, programmes chargés, personne connecté | 1,6–1,9 µs / pas (écart dans le bruit) |
+| Une session qui tape une commande par seconde | 3,1–3,4 µs / pas (+1,3 à 1,6 µs, < 0,005 % d'un pas) |
+| Une saisie, de la touche Entrée au dernier effet (moteur seul) | 13–16 µs |
+| Validateur sur la salle entière | 0,30–0,34 ms |
+| Schéma de la salle (validation complète) | 0,77–0,87 ms |
+
+**Avant / après sur les bancs existants** (même machine, mêmes commandes, base `86fea59` contre la branche, passes alternées) :
+
+- `bench:reactions` (64 réactions au plafond, `AGI_R_BENCH_RUNS=15`) : base 51,1 / 52,0 / 52,8 µs par pas, branche 49,2 / 56,3 / 60,0 µs. Une première version du bus allouait un objet par événement : elle a été allégée (files parallèles, journal court-circuité quand il est éteint). L'écart restant est dans le bruit de la machine (la base seule varie de 43 à 83 µs d'une exécution à l'autre) ; au pire ≈ 4 µs, 0,012 % d'un pas.
+- `bench:sim` (toutes les salles du Lab, 96 sur la base, 97 avec la nouvelle scène) : totaux au repos 320,9 → 301,7 µs / pas, en conduite 669,2 → 622,2 µs : pas de régression.
+
+**Rendu** : aucun rendu supplémentaire. L'écran partagé utilise la caméra existante avec un décalage d'objectif ; la cadence reste 20 FPS (plafond 30). Le texte est du DOM, mis à jour au défilement des lettres (70 lettres / s) ; l'historique est borné. La page du Lab est un module chargé à la demande (`terminal-editor-*.js`), absent du jeu.
+
+## 11. Limites connues
+
+- **Références vers une bibliothèque avec surcharges locales : non implémenté.** Les modèles et les fichiers importés sont copiés (copie indépendante) ; modifier la bibliothèque ne met pas à jour les copies.
+- Graphe de dialogue : pas de sélection multiple ni de copier-coller de plusieurs nœuds (copier-coller par élément entier : dialogue, commande…). Un choix se relie dans sa fiche, choix par choix.
+- Le simulateur joue un terminal à la fois (les messages des autres terminaux s'injectent à la main) ; « intégré à la scène réelle » = « Tester dans la salle », qui ferme la page.
+- Les réponses ne sont pas protégées contre la lecture (§ 4).
+- Non qualifié sur matériel ancien ; l'interface n'a pas été essayée par un auteur.
+- Sons (`sound`) : repères existants seulement (`animationCues`), pas de synthèse vocale.

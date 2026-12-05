@@ -8,6 +8,7 @@ import { mountTextures, texturesMarkup } from './studio-textures';
 import { mountStudioKit, studioKitMarkup } from './studio-kit';
 import { modelsMarkup, mountModels } from './studio-models';
 import { roomSchema } from '../content/room';
+import { gameTerminals } from '../content/terminals';
 import { describeError } from '../content/validation-messages';
 import { startSession } from './session';
 import { followActiveKit } from './active-kit';
@@ -280,6 +281,14 @@ export function mount(host: HTMLElement) {
     if (!active) return;
     const room = editing?.editor.document ?? session.world.room;
     download(`${room.id}.json`, JSON.stringify(room, null, 2), 'application/json');
+  };
+  // For the game (docs/46 § 19): what only the editor reads stays out (terminal test scenarios,
+  // positions of dialogue nodes). The answers stay readable in the file: nothing is hidden.
+  host.querySelector<HTMLButtonElement>('[data-room-game-export]')!.onclick = () => {
+    if (!active) return;
+    const room = roomSchema.parse(gameTerminals(editing?.editor.document ?? session.world.room));
+    download(`${room.id}-jeu.json`, JSON.stringify(room), 'application/json');
+    editStatus.textContent = `Salle « ${room.title} » exportée pour le jeu (sans données d’édition).`;
   };
   host.querySelector<HTMLButtonElement>('[data-room-bundle]')!.onclick = async () => {
     if (!active) return;

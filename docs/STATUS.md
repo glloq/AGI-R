@@ -1,5 +1,29 @@
 # État du prototype AGI-R
 
+## Terminaux programmables : moteur, bus d'événements, interface du joueur, page « Terminaux » du Lab, simulateur, scénarios, validateur (docs/46, ADR 0079) (2026-12-05)
+
+Base `86fea59`, branche `claude/gifted-hopper-8nghgz` (commits `1f8e1df` → (voir le journal git de la branche)).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût mesuré sur la machine de développement (non qualifiant). Pas qualifié sur matériel. Aucun auteur humain ne l'a essayé.**
+
+- **Demande.** Des terminaux interactifs bidirectionnels, programmés en données depuis le Lab sans JavaScript par énigme : dialogues, commandes, réponses conditionnelles, aide, indices, réactions à la salle, intégration à Automatiser, simulateur, diagnostics, scénarios de test, validateur, modèles, démonstrations.
+- **Format v34** (migration identité) : `terminals` et `terminalScenarios` (`src/content/terminals.ts`). 9 modes, 17 nœuds, 24 effets, conditions `all` / `any` / `not`, réponses à variantes, indices à six niveaux, réactions entrantes à file bornée, variables de portée session / terminal / partie. Automatiser : déclencheur « Quand le terminal… » (13 événements), action « Terminal » (16 ordres).
+- **Bus d'événements** (`src/core/bus.ts`, compatible) : `once`, `filter`, propriétaires libérés d'un coup, report au-delà de 1 024 événements par pas, profondeur ≤ 32, garde de boucle (30 livraisons d'une même clé en 90 pas), journal éteint par défaut, registre des événements (`world-events.ts`).
+- **Intentions, pas commandes.** Un terminal envoie des messages et écrit des mémoires partagées ; Automatiser agit et confirme ; le terminal attend la confirmation (ou annonce l'expiration).
+- **Moteur** (`terminal-engine.ts`) dans le pas fixe, hébergé par le monde ; tout son état dans l'instantané ; rejeu déterministe.
+- **Joueur** (`src/apps/terminal-ui.ts`) : approche automatique annulable, écran partagé (texte ≈ 60 % à gauche, terminal 3D à droite par le seul rendu existant, décalage d'objectif), défilement passable, choix au clavier, rappel des commandes, indice, Échap ; visage et bouche animés sur la console.
+- **Lab** : bouton **Terminaux** des ateliers (`src/apps/terminal-editor/`, chargé à la demande) — arbre, onglets Général / Dialogues (graphe) / Commandes / Conditions / Indices / Réactions / Signaux / Animations / Variables / Test, fiches + JSON validé, inspecteur, modèles, duplication, export / import d'un programme, annulation commune. Test : simulateur (moteur et réactions réels), chronologie filtrable par corrélation, scénarios PASS / FAIL, validation navigable. **Exporter pour le jeu** retire scénarios et positions du graphe.
+- **Scène** « Terminaux programmables » (`?page=sandbox&scene=terminals`), avec ses objectifs de bac à sable.
+- **Correctifs voisins** : z-index de l'écran partagé au-dessus du guide de scène ; ateliers inactifs en icônes jusqu'à 1 400 px (quatre ateliers sur une ligne en 1 366 × 768).
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 363 modules, 0 cycle, 0 frontière franchie ;
+  - `npm test` (`npx vitest run --maxWorkers=2`) : 156 fichiers, **2 555 tests passés**, 2 ignorés ;
+  - `npm run build` : construit ;
+  - navigateur : `tests/e2e/terminal-editor.spec.ts`, `terminals.spec.ts`, `studio-header.spec.ts`, `automation-editor.spec.ts`, `animation-editor.spec.ts` : 32 passés après correction de la barre d'en-tête ; suite complète en cours (résultat ajouté au commit suivant) ;
+- **Mesures** (`npm run bench:terminals`, `docs/engine/data/terminals-bench.json`, Node 22, machine de développement) : salle sans programmes 1,8–1,9 µs / pas ; programmes chargés au repos 1,6–1,9 µs (écart dans le bruit) ; session active (une commande / s) 3,1–3,4 µs ; une saisie 13–16 µs ; validateur 0,30–0,34 ms ; schéma de la salle 0,77–0,87 ms. Avant / après (base `86fea59`, passes alternées) : `bench:reactions` 51,1–52,8 µs contre 49,2–60,0 µs (bruit de la machine : 43–83 µs sur la base seule ; bus allégé pendant ce lot) ; `bench:sim` totaux au repos 320,9 → 301,7 µs, conduite 669,2 → 622,2 µs. Aucun rendu supplémentaire.
+- **Limites** : références de bibliothèque avec surcharges locales non implémentées (copies indépendantes seulement) ; pas de sélection multiple dans le graphe ; le simulateur joue un terminal à la fois ; les réponses restent lisibles dans les données du navigateur (aucune protection prétendue) ; non qualifié sur matériel.
+- **Prochaines tâches** : essai par un auteur ; bibliothèques par référence avec surcharges ; sélection multiple et copier-coller de nœuds ; simulateur de plusieurs terminaux ; qualification sur PC ancien. Prochain numéro d'ADR libre : 0080.
+
 ## Studio : seconde passe d'ergonomie de l'onglet « Réactions » d'« Automatiser », et les réactions dans l'inspecteur de « Construire » (docs/45) (2026-12-05)
 
 Base `16b275b` (lot réactions sur `main`), branche `claude/vibrant-goldberg-rk5rv8`.

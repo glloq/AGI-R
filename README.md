@@ -177,6 +177,7 @@ La CI lance lint, typecheck, tests unitaires et build dans un job, et répartit 
   - [atelier « Automatiser »](docs/42-guide-automatiser.md) : les réactions « Quand… faire… », puis le câblage en graphe ;
   - [étude des blocs et de la palette](docs/43-etude-blocs-et-palette.md) : quels blocs entre l’action et la réaction, à valider ;
   - [audit et refonte d’« Automatiser »](docs/45-audit-et-refonte-automatiser.md) : des réactions « Quand / Si / Faire » stockées à la place de la phrase qui câble (implémentées en partie, [ADR 0078](docs/adr/0078-les-reactions-sont-stockees-et-jouees.md)) ;
+  - [terminaux programmables](docs/46-terminaux-programmables.md) : dialogues, commandes, indices et réactions d’une console en données, page « Terminaux » du Lab, simulateur, scénarios, validateur, guide de création ([ADR 0079](docs/adr/0079-terminaux-programmables.md)) ;
   - [plan d’étage et niveaux](docs/23-plan-etage-et-niveaux.md) ;
   - [outils du plan 2D](docs/24-outils-plan-2d.md) ;
   - [vue du robot, tête, saut chargé, projection](docs/26-vue-robot.md) ;

@@ -1,0 +1,24 @@
+{
+ "node": "v22.23.5",
+ "ticks": 1800,
+ "tickSeconds": 0.03333333333333333,
+ "runs": 5,
+ "note": "Minimum de plusieurs passes après une passe de chauffe ; machine de développement, non qualifiant (docs/03). Salle « Terminaux programmables » : 2 programmes, 10 commandes, 3 dialogues, 4 réactions entrantes, 3 réactions d’Automatiser.",
+ "sans": {
+  "tickMicros": 1.87,
+  "transcript": 0
+ },
+ "repos": {
+  "tickMicros": 1.85,
+  "transcript": 0
+ },
+ "session": {
+  "tickMicros": 3.43,
+  "transcript": 123
+ },
+ "surcoutReposMicros": -0.02,
+ "surcoutSessionMicros": 1.56,
+ "saisieMicros": 13.44,
+ "validationMicros": 304.48,
+ "schemaSalleMicros": 766.03
+}

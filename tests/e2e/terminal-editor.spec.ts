@@ -3,9 +3,19 @@
 // régression), contrôlée par le validateur, puis jouée dans la salle.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { faceTowards, goTo } from './helpers';
+import { faceTowards, goTo, openFiles } from './helpers';
 
 const shots = process.env.AGI_R_TERMINAL_SHOTS;
+/** Downloads the room from the « Exporter » dialog with the given button, as JSON. */
+async function download(page: Page, button: string) {
+  const dialog = await openFiles(page, 'Exporter');
+  const pending = page.waitForEvent('download');
+  await dialog.locator(button).click();
+  const chunks: Buffer[] = [];
+  for await (const chunk of await (await pending).createReadStream()) chunks.push(chunk as Buffer);
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  return JSON.parse(Buffer.concat(chunks).toString('utf8')) as { terminals?: { id: string; label: string }[]; terminalScenarios?: unknown[] };
+}
 async function shot(page: Page, testInfo: { outputPath: (name: string) => string }, name: string) {
   const path = shots ? `${shots}/${name}.jpg` : testInfo.outputPath(`${name}.jpg`);
   if (shots) mkdirSync(shots, { recursive: true });
@@ -113,7 +123,15 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   await dock.locator('[data-term-remove-element="commands"]').click();
   await expect(message).toContainText('Supprimé');
 
-  // 7. In the room: the same program, played by the robot.
+  // 7. The room's file keeps the program and its scenario; the game's file only what plays.
+  const edited = await download(page, '[data-room-export]');
+  expect(edited.terminals?.map(item => item.label)).toEqual(['Énigme du terminal']);
+  expect(edited.terminalScenarios).toHaveLength(1);
+  const game = await download(page, '[data-room-game-export]');
+  expect(game.terminals?.map(item => item.id)).toEqual([id]);
+  expect(game.terminalScenarios).toBeUndefined();
+
+  // 8. In the room: the same program, played by the robot.
   await dock.getByRole('button', { name: 'Tester dans la salle' }).click();
   await expect(dock).toBeHidden();
   await expect(shell).not.toHaveAttribute('data-terminals', /.*/);

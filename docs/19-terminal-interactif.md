@@ -4,6 +4,8 @@
 
 ## État d’implémentation (2026-11-30)
 
+> **2026-12-05 — terminaux programmables** : modes DIALOGUE (dialogues à nœuds, choix, saisie), commandes, aide, indices, réactions à la salle, visage et bouche animés pendant le texte, écran partagé côté joueur et page « Terminaux » du Lab : voir [docs/46](46-terminaux-programmables.md) et [ADR 0079](adr/0079-terminaux-programmables.md). Restent à faire ici : GALLERY, SCAN, audio.
+
 - **Fait** : modèle low poly procédural `ai-console` du kit (couronne d’engrenage, cadre crème, oreilles 2 × 3 trous, socle caméra/lecteur/bouton), exporté avec le pack de kit GLB pour Blender ; disquette (`floppy`, objet `item` avec `disk`) ; mécanisme `ai-console` (marche, insertion, éjection, arrêt, atomiques, sortie booléenne, instantané) ; écran CRT dynamique (éteint, logo, visage, lecture de disquette) redessiné seulement au changement ; bibliothèque de 42 visages en paramètres de courbes, limitée par salle (`faces`) ; scène Sandbox « Console AGI-R et disquettes ».
 - **À faire** : modes INFO/DIALOGUE paginés, IMAGE/GALLERY (photo du robot sur disquette), SCAN avec caméra point/ligne, capacités installées, audio, éditeur Studio dédié (le JSON et la palette suffisent aujourd’hui), animation physique d’insertion. Voir [ADR 0008](adr/0008-console-agir.md).
 
