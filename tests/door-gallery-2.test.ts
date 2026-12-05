@@ -174,3 +174,15 @@ it('chaque prefab de la deuxième série fonctionne seul, et tourné d’un demi
     }
   }
 });
+
+it('un prefab retourné retourne aussi les boîtes de collision de ses décors', async () => {
+  const { prefabLibrary } = await import('../src/content/prefabs');
+  const safe = prefabLibrary['model-safe']!;
+  const body = (prefab: typeof safe) => prefab.entities.find(item => item.id === 'body')!;
+  // The back wall of the caisson (z 0 to 0.1) moves to the front of the turned box (z 0.9 to 1).
+  expect(body(safe).colliders![0]).toEqual({ min: [0, 0, 0], max: [1, 1, 0.1] });
+  const back = body(turnedPrefab(safe)).colliders![0]!;
+  expect(back.min[2]).toBeCloseTo(0.9, 9);
+  expect(back.max[2]).toBeCloseTo(1, 9);
+  // Played in a room: tests/demo-coffre.test.ts takes the card from a turned safe.
+});

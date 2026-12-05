@@ -1,0 +1,827 @@
+{
+  "schemaVersion": 32,
+  "id": "demo-annonces",
+  "title": "Démo 3b · Annonces",
+  "spawn": [
+    -2.5,
+    0,
+    3
+  ],
+  "lighting": {
+    "ambient": 0.6,
+    "ambientColor": "#e8f8ff",
+    "sun": false
+  },
+  "settings": {
+    "loading": {
+      "title": "Centre R-01 · Poste de sécurité",
+      "mode": "mix",
+      "transmissions": [
+        {
+          "id": "annonces-1",
+          "text": "Les portes intérieures du poste s’ouvrent à la voix. Il suffit d’écouter."
+        }
+      ]
+    },
+    "lightLanguage": {
+      "nightGlow": 0.12,
+      "blink": true
+    },
+    "idleReactions": {
+      "enabled": true,
+      "delay": 30
+    }
+  },
+  "entities": [
+    {
+      "id": "floor",
+      "label": "Sol",
+      "position": [
+        0,
+        -0.075,
+        0
+      ],
+      "size": [
+        8.3,
+        0.15,
+        8.3
+      ],
+      "color": "#354953",
+      "solid": true
+    },
+    {
+      "id": "ceiling",
+      "label": "Plafond",
+      "position": [
+        0,
+        2.475,
+        0
+      ],
+      "size": [
+        8.3,
+        0.15,
+        8.3
+      ],
+      "color": "#405964",
+      "solid": true,
+      "castShadow": false
+    },
+    {
+      "id": "west",
+      "label": "Mur ouest",
+      "position": [
+        -4.075,
+        1.2,
+        0
+      ],
+      "size": [
+        0.15,
+        2.4,
+        8
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "east",
+      "label": "Mur est",
+      "position": [
+        4.075,
+        1.2,
+        0
+      ],
+      "size": [
+        0.15,
+        2.4,
+        8
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "north",
+      "label": "Mur nord",
+      "position": [
+        0,
+        1.2,
+        -4.075
+      ],
+      "size": [
+        8.3,
+        2.4,
+        0.15
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "south",
+      "label": "Mur sud",
+      "position": [
+        0,
+        1.2,
+        4.075
+      ],
+      "size": [
+        8.3,
+        2.4,
+        0.15
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "speaker-order-1-left",
+      "label": "Mur à gauche de la porte",
+      "position": [
+        -0.75,
+        1.2,
+        0.5
+      ],
+      "size": [
+        0.5,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "speaker-order-1-right",
+      "label": "Mur à droite de la porte",
+      "position": [
+        0.75,
+        1.2,
+        0.5
+      ],
+      "size": [
+        0.5,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "speaker-order-1-over",
+      "label": "Imposte",
+      "position": [
+        0,
+        2.25,
+        0.5
+      ],
+      "size": [
+        1,
+        0.2999999999999998,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "speaker-order-1-door",
+      "label": "Porte battante",
+      "position": [
+        0,
+        1.04,
+        0.5
+      ],
+      "size": [
+        0.98,
+        2.08,
+        0.05
+      ],
+      "color": "#6f8aa3",
+      "solid": true,
+      "model": "swing-door",
+      "mechanism": {
+        "type": "door",
+        "travel": [
+          0,
+          0,
+          0
+        ],
+        "swing": {
+          "hinge": "-x",
+          "toward": "-z"
+        }
+      }
+    },
+    {
+      "id": "speaker-order-1-speaker",
+      "label": "Enceinte du poste",
+      "position": [
+        -0.75,
+        1.6,
+        0.633
+      ],
+      "size": [
+        0.2,
+        0.3,
+        0.14
+      ],
+      "color": "#2c343a",
+      "solid": false,
+      "model": "wall-speaker",
+      "mechanism": {
+        "type": "speaker",
+        "message": "Ordre d’ouverture : bouton 2, puis bouton 3, puis bouton 1.",
+        "tones": "",
+        "seconds": 5
+      }
+    },
+    {
+      "id": "speaker-order-1-call",
+      "label": "Appel de l’enceinte",
+      "position": [
+        -0.75,
+        0.35,
+        0.588
+      ],
+      "size": [
+        0.1,
+        0.1,
+        0.05
+      ],
+      "color": "#e1a555",
+      "solid": false,
+      "model": "wall-button",
+      "mechanism": {
+        "type": "timed-button",
+        "seconds": 1
+      }
+    },
+    {
+      "id": "speaker-order-1-b1",
+      "label": "Bouton 1",
+      "position": [
+        0.6,
+        0.3,
+        0.588
+      ],
+      "size": [
+        0.1,
+        0.1,
+        0.05
+      ],
+      "color": "#3a8fd8",
+      "solid": false,
+      "model": "wall-button",
+      "mechanism": {
+        "type": "timed-button",
+        "seconds": 0.5
+      }
+    },
+    {
+      "id": "speaker-order-1-b2",
+      "label": "Bouton 2",
+      "position": [
+        0.75,
+        0.3,
+        0.588
+      ],
+      "size": [
+        0.1,
+        0.1,
+        0.05
+      ],
+      "color": "#3a8fd8",
+      "solid": false,
+      "model": "wall-button",
+      "mechanism": {
+        "type": "timed-button",
+        "seconds": 0.5
+      }
+    },
+    {
+      "id": "speaker-order-1-b3",
+      "label": "Bouton 3",
+      "position": [
+        0.8999999999999999,
+        0.3,
+        0.588
+      ],
+      "size": [
+        0.1,
+        0.1,
+        0.05
+      ],
+      "color": "#3a8fd8",
+      "solid": false,
+      "model": "wall-button",
+      "mechanism": {
+        "type": "timed-button",
+        "seconds": 0.5
+      }
+    },
+    {
+      "id": "speaker-order-1-n1",
+      "label": "Numéro 1",
+      "position": [
+        0.6,
+        0.42,
+        0.565
+      ],
+      "size": [
+        0.07,
+        0.07,
+        0.004
+      ],
+      "color": "#1b1f23",
+      "solid": false,
+      "mechanism": {
+        "type": "decal",
+        "facing": "+z",
+        "content": "text",
+        "text": "1",
+        "frame": "none",
+        "clue": false,
+        "reveal": "always"
+      }
+    },
+    {
+      "id": "speaker-order-1-n2",
+      "label": "Numéro 2",
+      "position": [
+        0.75,
+        0.42,
+        0.565
+      ],
+      "size": [
+        0.07,
+        0.07,
+        0.004
+      ],
+      "color": "#1b1f23",
+      "solid": false,
+      "mechanism": {
+        "type": "decal",
+        "facing": "+z",
+        "content": "text",
+        "text": "2",
+        "frame": "none",
+        "clue": false,
+        "reveal": "always"
+      }
+    },
+    {
+      "id": "speaker-order-1-n3",
+      "label": "Numéro 3",
+      "position": [
+        0.8999999999999999,
+        0.42,
+        0.565
+      ],
+      "size": [
+        0.07,
+        0.07,
+        0.004
+      ],
+      "color": "#1b1f23",
+      "solid": false,
+      "mechanism": {
+        "type": "decal",
+        "facing": "+z",
+        "content": "text",
+        "text": "3",
+        "frame": "none",
+        "clue": false,
+        "reveal": "always"
+      }
+    },
+    {
+      "id": "speaker-order-1-order",
+      "label": "Ordre des boutons",
+      "position": [
+        0.95,
+        0.01,
+        0.8
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "sequence",
+        "steps": [
+          "b",
+          "c",
+          "a"
+        ]
+      }
+    },
+    {
+      "id": "pa-tune-1-left",
+      "label": "Mur à gauche de la porte",
+      "position": [
+        -0.75,
+        1.2,
+        -2
+      ],
+      "size": [
+        0.5,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "pa-tune-1-right",
+      "label": "Mur à droite de la porte",
+      "position": [
+        0.75,
+        1.2,
+        -2
+      ],
+      "size": [
+        0.5,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "pa-tune-1-over",
+      "label": "Imposte",
+      "position": [
+        0,
+        2.25,
+        -2
+      ],
+      "size": [
+        1,
+        0.2999999999999998,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "pa-tune-1-door",
+      "label": "Porte battante",
+      "position": [
+        0,
+        1.04,
+        -2
+      ],
+      "size": [
+        0.98,
+        2.08,
+        0.05
+      ],
+      "color": "#6f8aa3",
+      "solid": true,
+      "model": "swing-door",
+      "mechanism": {
+        "type": "door",
+        "travel": [
+          0,
+          0,
+          0
+        ],
+        "swing": {
+          "hinge": "-x",
+          "toward": "-z"
+        }
+      }
+    },
+    {
+      "id": "pa-tune-1-horn",
+      "label": "Pavillon de sonorisation",
+      "position": [
+        -0.6,
+        1.85,
+        -1.767
+      ],
+      "size": [
+        0.24,
+        0.26,
+        0.34
+      ],
+      "color": "#d9dde0",
+      "solid": false,
+      "model": "pa-horn",
+      "mechanism": {
+        "type": "speaker",
+        "message": "Pour ouvrir, tapez la mélodie au clavier : un chiffre par note.",
+        "tones": "3142",
+        "seconds": 4
+      }
+    },
+    {
+      "id": "pa-tune-1-listen",
+      "label": "Zone d’annonce",
+      "position": [
+        0,
+        0.25,
+        -0.8
+      ],
+      "size": [
+        2,
+        0.5,
+        1.2
+      ],
+      "color": "#75d9af",
+      "solid": false,
+      "mechanism": {
+        "type": "zone"
+      }
+    },
+    {
+      "id": "pa-tune-1-keypad",
+      "label": "Clavier de la mélodie",
+      "position": [
+        0.75,
+        0.4,
+        -1.912
+      ],
+      "size": [
+        0.16,
+        0.24,
+        0.05
+      ],
+      "color": "#58d8a0",
+      "solid": false,
+      "model": "digicode",
+      "mechanism": {
+        "type": "keypad",
+        "digits": 4
+      }
+    },
+    {
+      "id": "pa-tune-1-match",
+      "label": "Mélodie tapée",
+      "position": [
+        0.81,
+        0.01,
+        -1.7
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "compare",
+        "mode": "equal",
+        "value": 3142
+      }
+    },
+    {
+      "id": "p1-west",
+      "label": "Cloison des annonces (ouest)",
+      "position": [
+        -2.5,
+        1.2,
+        0.5
+      ],
+      "size": [
+        3,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "p1-east",
+      "label": "Cloison des annonces (est)",
+      "position": [
+        2.5,
+        1.2,
+        0.5
+      ],
+      "size": [
+        3,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "p2-west",
+      "label": "Cloison de la mélodie (ouest)",
+      "position": [
+        -2.5,
+        1.2,
+        -2
+      ],
+      "size": [
+        3,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "p2-east",
+      "label": "Cloison de la mélodie (est)",
+      "position": [
+        2.5,
+        1.2,
+        -2
+      ],
+      "size": [
+        3,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "exit",
+      "label": "Vers le coffre et le sas",
+      "position": [
+        0,
+        0.04,
+        -3.3
+      ],
+      "size": [
+        0.65,
+        0.08,
+        0.3
+      ],
+      "color": "#6ed1ff",
+      "solid": false,
+      "model": "exit-hatch",
+      "mechanism": {
+        "type": "exit",
+        "locked": false
+      }
+    },
+    {
+      "id": "notice",
+      "label": "Note du poste",
+      "position": [
+        -2.5,
+        1.35,
+        0.5660000000000001
+      ],
+      "size": [
+        1.3,
+        0.8,
+        0.01
+      ],
+      "color": "#c8d6dc",
+      "solid": false,
+      "mechanism": {
+        "type": "decal",
+        "facing": "+z",
+        "content": "document",
+        "document": {
+          "title": "Salle des annonces",
+          "lines": [
+            "Appeler l’enceinte [E], écouter l’ordre",
+            "Au fond : la mélodie se tape au clavier",
+            "Une touche par note"
+          ],
+          "style": "panel"
+        },
+        "frame": "none",
+        "clue": false,
+        "reveal": "always"
+      }
+    },
+    {
+      "id": "hall-light",
+      "label": "Plafonnier",
+      "position": [
+        0,
+        2.36,
+        2
+      ],
+      "size": [
+        0.8,
+        0.08,
+        0.4
+      ],
+      "color": "#fff1db",
+      "solid": false,
+      "mechanism": {
+        "type": "light",
+        "kind": "point",
+        "style": "ceiling",
+        "intensity": 2.5,
+        "range": 6,
+        "angle": 0.6,
+        "yaw": 0,
+        "pitch": -1.5707963267948966,
+        "on": true,
+        "shadows": false
+      }
+    },
+    {
+      "id": "back-light",
+      "label": "Plafonnier du fond",
+      "position": [
+        0,
+        2.36,
+        -0.8
+      ],
+      "size": [
+        0.8,
+        0.08,
+        0.4
+      ],
+      "color": "#fff1db",
+      "solid": false,
+      "mechanism": {
+        "type": "light",
+        "kind": "point",
+        "style": "ceiling",
+        "intensity": 2,
+        "range": 5,
+        "angle": 0.6,
+        "yaw": 0,
+        "pitch": -1.5707963267948966,
+        "on": true,
+        "shadows": false
+      }
+    },
+    {
+      "id": "extinguisher",
+      "label": "Extincteur",
+      "position": [
+        3.85,
+        0.275,
+        2
+      ],
+      "size": [
+        0.18,
+        0.55,
+        0.16
+      ],
+      "color": "#c0392b",
+      "solid": true,
+      "model": "fire-extinguisher"
+    }
+  ],
+  "links": [
+    {
+      "from": "speaker-order-1-call",
+      "to": "speaker-order-1-speaker",
+      "input": "in"
+    },
+    {
+      "from": "speaker-order-1-b1",
+      "to": "speaker-order-1-order",
+      "input": "a"
+    },
+    {
+      "from": "speaker-order-1-b2",
+      "to": "speaker-order-1-order",
+      "input": "b"
+    },
+    {
+      "from": "speaker-order-1-b3",
+      "to": "speaker-order-1-order",
+      "input": "c"
+    },
+    {
+      "from": "pa-tune-1-listen",
+      "to": "pa-tune-1-horn",
+      "input": "in"
+    },
+    {
+      "from": "pa-tune-1-keypad",
+      "to": "pa-tune-1-match",
+      "input": "in"
+    },
+    {
+      "from": "speaker-order-1-order",
+      "to": "speaker-order-1-door",
+      "input": "in"
+    },
+    {
+      "from": "pa-tune-1-match",
+      "to": "pa-tune-1-door",
+      "input": "in"
+    }
+  ]
+}

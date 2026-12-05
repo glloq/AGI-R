@@ -1,0 +1,1109 @@
+{
+  "schemaVersion": 32,
+  "id": "demo-entree",
+  "title": "Démo 3a · Entrée surveillée",
+  "spawn": [
+    -3.2,
+    0,
+    1.3
+  ],
+  "lighting": {
+    "ambient": 0.55,
+    "ambientColor": "#e8f8ff",
+    "sun": false
+  },
+  "settings": {
+    "loading": {
+      "title": "Centre R-01 · Poste de sécurité",
+      "mode": "mix",
+      "transmissions": [
+        {
+          "id": "entree-1",
+          "text": "Poste de garde automatique. La caméra du hall déclenche la sirène et bloque la porte."
+        },
+        {
+          "id": "entree-2",
+          "text": "Le local technique n’a jamais été prévu pour un humain debout."
+        }
+      ]
+    },
+    "lightLanguage": {
+      "nightGlow": 0.12,
+      "blink": true
+    },
+    "idleReactions": {
+      "enabled": true,
+      "delay": 30
+    },
+    "browserProtocol": {
+      "console": [
+        {
+          "id": "garde-1",
+          "on": {
+            "type": "enter"
+          },
+          "level": "info",
+          "style": "terminal",
+          "text": "[POSTE DE GARDE] Journal 1998-03-14 · serrure de la porte hors tension (fusible déposé au local technique)."
+        },
+        {
+          "id": "garde-2",
+          "on": {
+            "type": "signal",
+            "entity": "camera-breaker-1-camera",
+            "value": true
+          },
+          "level": "warn",
+          "style": "warning",
+          "text": "[POSTE DE GARDE] Intrusion détectée dans le hall. Porte bloquée."
+        },
+        {
+          "id": "garde-3",
+          "on": {
+            "type": "signal",
+            "entity": "breaker",
+            "value": true
+          },
+          "level": "log",
+          "style": "terminal",
+          "text": "[POSTE DE GARDE] Caméra du hall hors tension."
+        }
+      ],
+      "cookies": []
+    }
+  },
+  "entities": [
+    {
+      "id": "floor",
+      "label": "Sol",
+      "position": [
+        0,
+        -0.075,
+        0
+      ],
+      "size": [
+        8.3,
+        0.15,
+        8.3
+      ],
+      "color": "#354953",
+      "solid": true
+    },
+    {
+      "id": "ceiling",
+      "label": "Plafond",
+      "position": [
+        0,
+        2.475,
+        0
+      ],
+      "size": [
+        8.3,
+        0.15,
+        8.3
+      ],
+      "color": "#405964",
+      "solid": true,
+      "castShadow": false
+    },
+    {
+      "id": "west",
+      "label": "Mur ouest",
+      "position": [
+        -4.075,
+        1.2,
+        0
+      ],
+      "size": [
+        0.15,
+        2.4,
+        8
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "east",
+      "label": "Mur est",
+      "position": [
+        4.075,
+        1.2,
+        0
+      ],
+      "size": [
+        0.15,
+        2.4,
+        8
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "north",
+      "label": "Mur nord",
+      "position": [
+        0,
+        1.2,
+        -4.075
+      ],
+      "size": [
+        8.3,
+        2.4,
+        0.15
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "south",
+      "label": "Mur sud",
+      "position": [
+        0,
+        1.2,
+        4.075
+      ],
+      "size": [
+        8.3,
+        2.4,
+        0.15
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "camera-breaker-1-left",
+      "label": "Mur à gauche de la porte",
+      "position": [
+        0.25,
+        1.2,
+        0
+      ],
+      "size": [
+        0.5,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "camera-breaker-1-right",
+      "label": "Mur à droite de la porte",
+      "position": [
+        1.75,
+        1.2,
+        0
+      ],
+      "size": [
+        0.5,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "camera-breaker-1-over",
+      "label": "Imposte",
+      "position": [
+        1,
+        2.25,
+        0
+      ],
+      "size": [
+        1,
+        0.2999999999999998,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "camera-breaker-1-door",
+      "label": "Porte du poste de garde",
+      "position": [
+        1,
+        1.04,
+        0
+      ],
+      "size": [
+        0.98,
+        2.08,
+        0.05
+      ],
+      "color": "#6f8aa3",
+      "solid": true,
+      "model": "swing-door",
+      "mechanism": {
+        "type": "door",
+        "travel": [
+          0,
+          0,
+          0
+        ],
+        "swing": {
+          "hinge": "-x",
+          "toward": "-z"
+        }
+      }
+    },
+    {
+      "id": "camera-breaker-1-bracket",
+      "label": "Support de la caméra",
+      "position": [
+        1.75,
+        1.5,
+        0.193
+      ],
+      "size": [
+        0.1,
+        0.2,
+        0.26
+      ],
+      "color": "#8d979e",
+      "solid": false,
+      "model": "camera-bracket"
+    },
+    {
+      "id": "camera-breaker-1-camera",
+      "label": "Caméra du poste de garde",
+      "position": [
+        1.75,
+        1.6600000000000001,
+        0.284
+      ],
+      "size": [
+        0.14,
+        0.12,
+        0.3
+      ],
+      "color": "#e8eef0",
+      "solid": false,
+      "model": "security-camera",
+      "mechanism": {
+        "type": "security-camera",
+        "range": 4.5,
+        "halfAngle": 0.4,
+        "yaw": 0,
+        "pitch": 0.55,
+        "sweep": 0.8,
+        "period": 8,
+        "track": true,
+        "cone": true
+      }
+    },
+    {
+      "id": "camera-breaker-1-siren",
+      "label": "Sirène du poste",
+      "position": [
+        0.25,
+        1.25,
+        0.138
+      ],
+      "size": [
+        0.2,
+        0.25,
+        0.15
+      ],
+      "color": "#c0392b",
+      "solid": false,
+      "model": "strobe-siren",
+      "mechanism": {
+        "type": "lamp"
+      }
+    },
+    {
+      "id": "camera-breaker-1-alarm",
+      "label": "Alarme (R-01 vu)",
+      "position": [
+        0.050000000000000044,
+        0.01,
+        0.3
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "latch",
+        "initial": false
+      }
+    },
+    {
+      "id": "camera-breaker-1-cooldown",
+      "label": "Fin d’alerte après 5 s",
+      "position": [
+        0.12,
+        0.01,
+        0.3
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "signal-timer",
+        "seconds": 5,
+        "mode": "hold"
+      }
+    },
+    {
+      "id": "camera-breaker-1-calm",
+      "label": "Pas d’alerte",
+      "position": [
+        0.18999999999999995,
+        0.01,
+        0.3
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "not"
+      }
+    },
+    {
+      "id": "camera-breaker-1-unseen",
+      "label": "R-01 hors de vue",
+      "position": [
+        0.26,
+        0.01,
+        0.3
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "not"
+      }
+    },
+    {
+      "id": "camera-breaker-1-release",
+      "label": "Fin d’alerte, hors de vue",
+      "position": [
+        0.32999999999999996,
+        0.01,
+        0.3
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "and"
+      }
+    },
+    {
+      "id": "door-photocell-1-left",
+      "label": "Mur à gauche de la porte",
+      "position": [
+        -2.25,
+        1.2,
+        -2.2
+      ],
+      "size": [
+        0.5,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "door-photocell-1-right",
+      "label": "Mur à droite de la porte",
+      "position": [
+        -0.75,
+        1.2,
+        -2.2
+      ],
+      "size": [
+        0.5,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "door-photocell-1-over",
+      "label": "Imposte",
+      "position": [
+        -1.5,
+        2.25,
+        -2.2
+      ],
+      "size": [
+        1,
+        0.2999999999999998,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "door-photocell-1-door",
+      "label": "Porte à cellule photoélectrique",
+      "position": [
+        -1.5,
+        1.04,
+        -2.2
+      ],
+      "size": [
+        0.98,
+        2.08,
+        0.05
+      ],
+      "color": "#6f8aa3",
+      "solid": true,
+      "model": "swing-door",
+      "mechanism": {
+        "type": "door",
+        "travel": [
+          0,
+          0,
+          0
+        ],
+        "swing": {
+          "hinge": "-x",
+          "toward": "-z"
+        }
+      }
+    },
+    {
+      "id": "door-photocell-1-cell",
+      "label": "Cellule photoélectrique",
+      "position": [
+        -0.75,
+        0.36,
+        -2.077
+      ],
+      "size": [
+        0.18,
+        0.18,
+        0.12
+      ],
+      "color": "#2c343a",
+      "solid": false,
+      "model": "light-sensor",
+      "mechanism": {
+        "type": "light-sensor",
+        "robotLamp": true
+      }
+    },
+    {
+      "id": "door-photocell-1-hood-top",
+      "label": "Visière de la cellule",
+      "position": [
+        -0.75,
+        0.49,
+        -1.9700000000000002
+      ],
+      "size": [
+        0.3,
+        0.03,
+        0.34
+      ],
+      "color": "#2c343a",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "door-photocell-1-hood-left",
+      "label": "Visière de la cellule",
+      "position": [
+        -0.885,
+        0.36,
+        -1.9700000000000002
+      ],
+      "size": [
+        0.03,
+        0.23,
+        0.34
+      ],
+      "color": "#2c343a",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "door-photocell-1-hood-right",
+      "label": "Visière de la cellule",
+      "position": [
+        -0.615,
+        0.36,
+        -1.9700000000000002
+      ],
+      "size": [
+        0.03,
+        0.23,
+        0.34
+      ],
+      "color": "#2c343a",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "door-photocell-1-hint",
+      "label": "Pictogramme de la cellule",
+      "position": [
+        -0.75,
+        0.62,
+        -2.1340000000000003
+      ],
+      "size": [
+        0.2,
+        0.1,
+        0.01
+      ],
+      "color": "#efe6c8",
+      "solid": false,
+      "mechanism": {
+        "type": "decal",
+        "facing": "+z",
+        "content": "text",
+        "text": "LAMPE",
+        "frame": "none",
+        "clue": false,
+        "reveal": "always"
+      }
+    },
+    {
+      "id": "door-photocell-1-hold",
+      "label": "Cellule éclairée une fois",
+      "position": [
+        -0.55,
+        0.01,
+        -1.9000000000000001
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "latch",
+        "initial": false
+      }
+    },
+    {
+      "id": "low-passage-1-left",
+      "label": "Mur gauche",
+      "position": [
+        -3.55,
+        1.2,
+        2.5
+      ],
+      "size": [
+        0.9,
+        2.4,
+        0.15
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "low-passage-1-right",
+      "label": "Mur droit",
+      "position": [
+        -2.05,
+        1.2,
+        2.5
+      ],
+      "size": [
+        0.9,
+        2.4,
+        0.15
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "low-passage-1-lintel",
+      "label": "Linteau",
+      "position": [
+        -2.8,
+        0.76,
+        2.5
+      ],
+      "size": [
+        0.6,
+        0.88,
+        0.15
+      ],
+      "color": "#e2b13c",
+      "solid": true
+    },
+    {
+      "id": "low-passage-1-over",
+      "label": "Mur au-dessus du passage",
+      "position": [
+        -2.8,
+        1.8,
+        2.5
+      ],
+      "size": [
+        0.6,
+        1.2,
+        0.15
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "p1-west",
+      "label": "Cloison du poste (ouest)",
+      "position": [
+        -2,
+        1.2,
+        0
+      ],
+      "size": [
+        4,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "p1-east",
+      "label": "Cloison du poste (est)",
+      "position": [
+        3,
+        1.2,
+        0
+      ],
+      "size": [
+        2,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "p2-west",
+      "label": "Cloison du fond (ouest)",
+      "position": [
+        -3.25,
+        1.2,
+        -2.2
+      ],
+      "size": [
+        1.5,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "p2-east",
+      "label": "Cloison du fond (est)",
+      "position": [
+        1.75,
+        1.2,
+        -2.2
+      ],
+      "size": [
+        4.5,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "closet-east",
+      "label": "Mur du local technique",
+      "position": [
+        -1.54,
+        1.2,
+        3.25
+      ],
+      "size": [
+        0.12,
+        2.4,
+        1.44
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "scanner",
+      "label": "Scanner frontal",
+      "position": [
+        0.25,
+        0.55,
+        0.24
+      ],
+      "size": [
+        0.15,
+        0.15,
+        0.35
+      ],
+      "color": "#e8eef0",
+      "solid": false,
+      "model": "cctv-camera",
+      "mechanism": {
+        "type": "facing-sensor",
+        "range": 1.4,
+        "halfAngle": 0.45
+      }
+    },
+    {
+      "id": "fuse-box",
+      "label": "Boîte à fusibles de la porte",
+      "position": [
+        1.73,
+        0.38,
+        0.12
+      ],
+      "size": [
+        0.3,
+        0.36,
+        0.12
+      ],
+      "color": "#8d979e",
+      "solid": false,
+      "model": "fuse-box",
+      "mechanism": {
+        "type": "socket",
+        "item": "fuse"
+      }
+    },
+    {
+      "id": "manual",
+      "label": "Consignes du poste",
+      "position": [
+        -2.2,
+        1.35,
+        0.066
+      ],
+      "size": [
+        1.4,
+        0.9,
+        0.01
+      ],
+      "color": "#c8d6dc",
+      "solid": false,
+      "mechanism": {
+        "type": "decal",
+        "facing": "+z",
+        "content": "document",
+        "document": {
+          "title": "Poste de garde",
+          "lines": [
+            "Accès : se présenter face au scanner",
+            "Serrure hors tension : fusible au local technique",
+            "Caméra : disjoncteur au local technique",
+            "Local technique : tête baissée [é]"
+          ],
+          "style": "panel"
+        },
+        "frame": "none",
+        "clue": false,
+        "reveal": "always"
+      }
+    },
+    {
+      "id": "breaker",
+      "label": "Disjoncteur de la caméra",
+      "position": [
+        -2.2,
+        0.35,
+        3.92
+      ],
+      "size": [
+        0.1,
+        0.14,
+        0.035
+      ],
+      "color": "#e1a555",
+      "solid": false,
+      "yaw": 2,
+      "model": "wall-switch",
+      "mechanism": {
+        "type": "switch",
+        "initial": false
+      }
+    },
+    {
+      "id": "fuse",
+      "label": "Fusible de la serrure",
+      "position": [
+        -3.5,
+        0.02,
+        3.4
+      ],
+      "size": [
+        0.12,
+        0.04,
+        0.04
+      ],
+      "color": "#e9e1cf",
+      "solid": false,
+      "model": "fuse",
+      "mechanism": {
+        "type": "item"
+      }
+    },
+    {
+      "id": "exit",
+      "label": "Vers la salle des annonces",
+      "position": [
+        -1.5,
+        0.04,
+        -3.3
+      ],
+      "size": [
+        0.65,
+        0.08,
+        0.3
+      ],
+      "color": "#6ed1ff",
+      "solid": false,
+      "model": "exit-hatch",
+      "mechanism": {
+        "type": "exit",
+        "locked": false
+      }
+    },
+    {
+      "id": "hall-light",
+      "label": "Plafonnier du hall",
+      "position": [
+        2.2,
+        2.36,
+        2
+      ],
+      "size": [
+        0.8,
+        0.08,
+        0.4
+      ],
+      "color": "#fff1db",
+      "solid": false,
+      "mechanism": {
+        "type": "light",
+        "kind": "point",
+        "style": "ceiling",
+        "intensity": 2.5,
+        "range": 6,
+        "angle": 0.6,
+        "yaw": 0,
+        "pitch": -1.5707963267948966,
+        "on": true,
+        "shadows": false
+      }
+    },
+    {
+      "id": "extinguisher",
+      "label": "Extincteur",
+      "position": [
+        3.85,
+        0.275,
+        0.5
+      ],
+      "size": [
+        0.18,
+        0.55,
+        0.16
+      ],
+      "color": "#c0392b",
+      "solid": true,
+      "model": "fire-extinguisher"
+    },
+    {
+      "id": "cut",
+      "label": "Caméra alimentée",
+      "position": [
+        0.6,
+        0.01,
+        3.7
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "not"
+      }
+    },
+    {
+      "id": "hold",
+      "label": "R-01 reconnu par le scanner",
+      "position": [
+        0.8,
+        0.01,
+        3.7
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "latch",
+        "initial": false
+      }
+    },
+    {
+      "id": "open",
+      "label": "Scanner, fusible et pas d’alerte",
+      "position": [
+        1,
+        0.01,
+        3.7
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "and"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "camera-breaker-1-camera",
+      "to": "camera-breaker-1-alarm",
+      "input": "set"
+    },
+    {
+      "from": "camera-breaker-1-camera",
+      "to": "camera-breaker-1-unseen",
+      "input": "in"
+    },
+    {
+      "from": "camera-breaker-1-cooldown",
+      "to": "camera-breaker-1-release",
+      "input": "a"
+    },
+    {
+      "from": "camera-breaker-1-unseen",
+      "to": "camera-breaker-1-release",
+      "input": "b"
+    },
+    {
+      "from": "camera-breaker-1-release",
+      "to": "camera-breaker-1-alarm",
+      "input": "reset"
+    },
+    {
+      "from": "camera-breaker-1-alarm",
+      "to": "camera-breaker-1-cooldown",
+      "input": "in"
+    },
+    {
+      "from": "camera-breaker-1-alarm",
+      "to": "camera-breaker-1-siren",
+      "input": "in"
+    },
+    {
+      "from": "camera-breaker-1-alarm",
+      "to": "camera-breaker-1-calm",
+      "input": "in"
+    },
+    {
+      "from": "door-photocell-1-cell",
+      "to": "door-photocell-1-hold",
+      "input": "set"
+    },
+    {
+      "from": "breaker",
+      "to": "cut",
+      "input": "in"
+    },
+    {
+      "from": "cut",
+      "to": "camera-breaker-1-camera",
+      "input": "in"
+    },
+    {
+      "from": "scanner",
+      "to": "hold",
+      "input": "set"
+    },
+    {
+      "from": "hold",
+      "to": "open",
+      "input": "a"
+    },
+    {
+      "from": "fuse-box",
+      "to": "open",
+      "input": "b"
+    },
+    {
+      "from": "camera-breaker-1-calm",
+      "to": "open",
+      "input": "c"
+    },
+    {
+      "from": "open",
+      "to": "camera-breaker-1-door",
+      "input": "in"
+    },
+    {
+      "from": "door-photocell-1-hold",
+      "to": "door-photocell-1-door",
+      "input": "in"
+    }
+  ]
+}

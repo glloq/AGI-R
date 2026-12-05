@@ -1,0 +1,1354 @@
+{
+  "schemaVersion": 32,
+  "id": "demo-coffre",
+  "title": "Démo 3c · Coffre et sas",
+  "spawn": [
+    2.5,
+    0,
+    3.4
+  ],
+  "lighting": {
+    "ambient": 0.6,
+    "ambientColor": "#e8f8ff",
+    "sun": false
+  },
+  "settings": {
+    "loading": {
+      "title": "Centre R-01 · Poste de sécurité",
+      "mode": "mix",
+      "transmissions": [
+        {
+          "id": "coffre-1",
+          "text": "Le badge du sas dort dans le coffre du poste. La notice est restée au mur."
+        }
+      ]
+    },
+    "lightLanguage": {
+      "nightGlow": 0.12,
+      "blink": true
+    },
+    "idleReactions": {
+      "enabled": true,
+      "delay": 30
+    }
+  },
+  "entities": [
+    {
+      "id": "floor",
+      "label": "Sol",
+      "position": [
+        0,
+        -0.075,
+        0
+      ],
+      "size": [
+        8.3,
+        0.15,
+        9.3
+      ],
+      "color": "#354953",
+      "solid": true
+    },
+    {
+      "id": "ceiling",
+      "label": "Plafond",
+      "position": [
+        0,
+        2.475,
+        0
+      ],
+      "size": [
+        8.3,
+        0.15,
+        9.3
+      ],
+      "color": "#405964",
+      "solid": true,
+      "castShadow": false
+    },
+    {
+      "id": "west",
+      "label": "Mur ouest",
+      "position": [
+        -4.075,
+        1.2,
+        0
+      ],
+      "size": [
+        0.15,
+        2.4,
+        9
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "east",
+      "label": "Mur est",
+      "position": [
+        4.075,
+        1.2,
+        0
+      ],
+      "size": [
+        0.15,
+        2.4,
+        9
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "north",
+      "label": "Mur nord",
+      "position": [
+        0,
+        1.2,
+        -4.575
+      ],
+      "size": [
+        8.3,
+        2.4,
+        0.15
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "south",
+      "label": "Mur sud",
+      "position": [
+        0,
+        1.2,
+        4.575
+      ],
+      "size": [
+        8.3,
+        2.4,
+        0.15
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "model-safe-1-body",
+      "label": "Caisson du coffre",
+      "position": [
+        -2.8,
+        0.3,
+        4.19
+      ],
+      "size": [
+        0.6,
+        0.6,
+        0.5
+      ],
+      "color": "#3d5a4a",
+      "solid": true,
+      "yaw": 2,
+      "colliders": [
+        {
+          "min": [
+            0,
+            0,
+            0.9
+          ],
+          "max": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "min": [
+            0.9167,
+            0,
+            0
+          ],
+          "max": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0.08330000000000004,
+            1,
+            1
+          ]
+        },
+        {
+          "min": [
+            0,
+            0.9167,
+            0
+          ],
+          "max": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            1,
+            0.1333,
+            1
+          ]
+        }
+      ],
+      "model": "safe-body"
+    },
+    {
+      "id": "model-safe-1-door",
+      "label": "Porte du coffre",
+      "position": [
+        -2.8,
+        0.3,
+        3.9150000000000005
+      ],
+      "size": [
+        0.52,
+        0.52,
+        0.05
+      ],
+      "color": "#3d5a4a",
+      "solid": true,
+      "yaw": 2,
+      "model": "safe-door",
+      "mechanism": {
+        "type": "door",
+        "travel": [
+          -0.53,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "model-safe-1-card",
+      "label": "Badge du sas",
+      "position": [
+        -2.8,
+        0.083,
+        4.19
+      ],
+      "size": [
+        0.1,
+        0.006,
+        0.065
+      ],
+      "color": "#2f7fd0",
+      "solid": false,
+      "yaw": 2,
+      "model": "access-card",
+      "mechanism": {
+        "type": "item"
+      }
+    },
+    {
+      "id": "door-fuse-1-left",
+      "label": "Mur à gauche de la porte",
+      "position": [
+        0.275,
+        1.2,
+        1
+      ],
+      "size": [
+        0.55,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "door-fuse-1-right",
+      "label": "Mur à droite de la porte",
+      "position": [
+        1.725,
+        1.2,
+        1
+      ],
+      "size": [
+        0.55,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "door-fuse-1-over",
+      "label": "Imposte",
+      "position": [
+        1,
+        2.25,
+        1
+      ],
+      "size": [
+        0.9,
+        0.2999999999999998,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "door-fuse-1-door",
+      "label": "Porte extérieure du sas",
+      "position": [
+        1,
+        1.05,
+        1.113
+      ],
+      "size": [
+        0.88,
+        2.1,
+        0.1
+      ],
+      "color": "#c9ced2",
+      "solid": true,
+      "model": "airlock-door",
+      "mechanism": {
+        "type": "door",
+        "travel": [
+          0,
+          2.1,
+          0
+        ],
+        "seconds": 2
+      }
+    },
+    {
+      "id": "door-fuse-1-box",
+      "label": "Lecteur de badge du sas",
+      "position": [
+        1.73,
+        0.5,
+        1.08
+      ],
+      "size": [
+        0.08,
+        0.14,
+        0.04
+      ],
+      "color": "#8d979e",
+      "solid": false,
+      "model": "badge-reader",
+      "mechanism": {
+        "type": "socket",
+        "item": "model-safe-1-card"
+      }
+    },
+    {
+      "id": "door-fuse-2-left",
+      "label": "Mur à gauche de la porte",
+      "position": [
+        0.275,
+        1.2,
+        -1.5
+      ],
+      "size": [
+        0.55,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "door-fuse-2-right",
+      "label": "Mur à droite de la porte",
+      "position": [
+        1.725,
+        1.2,
+        -1.5
+      ],
+      "size": [
+        0.55,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "door-fuse-2-over",
+      "label": "Imposte",
+      "position": [
+        1,
+        2.25,
+        -1.5
+      ],
+      "size": [
+        0.9,
+        0.2999999999999998,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "door-fuse-2-door",
+      "label": "Porte intérieure du sas",
+      "position": [
+        1,
+        1.05,
+        -1.387
+      ],
+      "size": [
+        0.88,
+        2.1,
+        0.1
+      ],
+      "color": "#c9ced2",
+      "solid": true,
+      "model": "airlock-door",
+      "mechanism": {
+        "type": "door",
+        "travel": [
+          0,
+          2.1,
+          0
+        ],
+        "seconds": 2
+      }
+    },
+    {
+      "id": "p1-west",
+      "label": "Cloison du sas (sud, ouest)",
+      "position": [
+        -2,
+        1.2,
+        1
+      ],
+      "size": [
+        4,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "p1-east",
+      "label": "Cloison du sas (sud, est)",
+      "position": [
+        3,
+        1.2,
+        1
+      ],
+      "size": [
+        2,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "p2-west",
+      "label": "Cloison du sas (nord, ouest)",
+      "position": [
+        -2,
+        1.2,
+        -1.5
+      ],
+      "size": [
+        4,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "p2-east",
+      "label": "Cloison du sas (nord, est)",
+      "position": [
+        3,
+        1.2,
+        -1.5
+      ],
+      "size": [
+        2,
+        2.4,
+        0.12
+      ],
+      "color": "#536a76",
+      "solid": true,
+      "finish": "industrial-wall"
+    },
+    {
+      "id": "wheel",
+      "label": "Molette du coffre",
+      "position": [
+        -1.8,
+        0.42,
+        4.355
+      ],
+      "size": [
+        0.1,
+        0.1,
+        0.05
+      ],
+      "color": "#3a8fd8",
+      "solid": false,
+      "yaw": 2,
+      "model": "wall-button",
+      "mechanism": {
+        "type": "step-button",
+        "count": 6,
+        "labels": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ]
+      }
+    },
+    {
+      "id": "lever",
+      "label": "Levier du coffre",
+      "position": [
+        -1.2,
+        0.35,
+        4.330000000000001
+      ],
+      "size": [
+        0.1,
+        0.4,
+        0.1
+      ],
+      "color": "#c9a23f",
+      "solid": false,
+      "yaw": 2,
+      "model": "lever",
+      "mechanism": {
+        "type": "lever",
+        "axis": "x",
+        "detents": [
+          -0.6,
+          0,
+          0.6
+        ]
+      }
+    },
+    {
+      "id": "mode",
+      "label": "Mode nuit du poste",
+      "position": [
+        -0.5,
+        0.4,
+        4.362500000000001
+      ],
+      "size": [
+        0.1,
+        0.14,
+        0.035
+      ],
+      "color": "#e1a555",
+      "solid": false,
+      "yaw": 2,
+      "model": "wall-switch",
+      "mechanism": {
+        "type": "switch",
+        "initial": true
+      }
+    },
+    {
+      "id": "mode-lamp",
+      "label": "Voyant « Mode nuit »",
+      "position": [
+        -0.5,
+        0.7,
+        4.360000000000001
+      ],
+      "size": [
+        0.12,
+        0.12,
+        0.04
+      ],
+      "color": "#6f7cff",
+      "solid": false,
+      "mechanism": {
+        "type": "lamp"
+      }
+    },
+    {
+      "id": "ack",
+      "label": "Acquitter l’alarme (trois appuis)",
+      "position": [
+        0.2,
+        0.42,
+        4.355
+      ],
+      "size": [
+        0.1,
+        0.1,
+        0.05
+      ],
+      "color": "#e0524c",
+      "solid": false,
+      "yaw": 2,
+      "model": "wall-button",
+      "mechanism": {
+        "type": "counter",
+        "presses": 3
+      }
+    },
+    {
+      "id": "chest-notice",
+      "label": "Notice du coffre",
+      "position": [
+        1.4,
+        1.35,
+        4.375000000000001
+      ],
+      "size": [
+        1.4,
+        0.8,
+        0.01
+      ],
+      "color": "#c8d6dc",
+      "solid": false,
+      "mechanism": {
+        "type": "decal",
+        "facing": "-z",
+        "content": "document",
+        "document": {
+          "title": "Coffre du poste",
+          "lines": [
+            "Code = molette + levier",
+            "Jour : 5",
+            "Nuit : 8, alarme acquittée (3 appuis)",
+            "Le badge ouvre le sas"
+          ],
+          "style": "panel"
+        },
+        "frame": "none",
+        "clue": true,
+        "reveal": "always"
+      }
+    },
+    {
+      "id": "swap",
+      "label": "Inverser le sas",
+      "position": [
+        2.3,
+        0.42,
+        -1.415
+      ],
+      "size": [
+        0.1,
+        0.1,
+        0.05
+      ],
+      "color": "#3a8fd8",
+      "solid": false,
+      "model": "wall-button",
+      "mechanism": {
+        "type": "timed-button",
+        "seconds": 0.5
+      }
+    },
+    {
+      "id": "log",
+      "label": "Enceinte du sas",
+      "position": [
+        -1,
+        1.6,
+        0.8699999999999999
+      ],
+      "size": [
+        0.2,
+        0.3,
+        0.14
+      ],
+      "color": "#b9c2c7",
+      "solid": false,
+      "yaw": 2,
+      "model": "wall-speaker",
+      "mechanism": {
+        "type": "speaker",
+        "message": "Passage enregistré : porte intérieure ouverte.",
+        "tones": "",
+        "seconds": 3
+      }
+    },
+    {
+      "id": "zone-1",
+      "label": "Alarme zone 1",
+      "position": [
+        1.5,
+        0.4,
+        -4.362500000000001
+      ],
+      "size": [
+        0.1,
+        0.14,
+        0.035
+      ],
+      "color": "#e1a555",
+      "solid": false,
+      "model": "wall-switch",
+      "mechanism": {
+        "type": "switch",
+        "initial": true
+      }
+    },
+    {
+      "id": "zone-2",
+      "label": "Alarme zone 2",
+      "position": [
+        2.3,
+        0.4,
+        -4.362500000000001
+      ],
+      "size": [
+        0.1,
+        0.14,
+        0.035
+      ],
+      "color": "#e1a555",
+      "solid": false,
+      "model": "wall-switch",
+      "mechanism": {
+        "type": "switch",
+        "initial": true
+      }
+    },
+    {
+      "id": "siren",
+      "label": "Sirène des zones",
+      "position": [
+        1.9,
+        1.4,
+        -4.305000000000001
+      ],
+      "size": [
+        0.2,
+        0.25,
+        0.15
+      ],
+      "color": "#ff3b30",
+      "solid": false,
+      "model": "strobe-siren",
+      "mechanism": {
+        "type": "lamp"
+      }
+    },
+    {
+      "id": "zones-notice",
+      "label": "Règle des zones",
+      "position": [
+        1.9,
+        0.95,
+        -4.375000000000001
+      ],
+      "size": [
+        0.9,
+        0.4,
+        0.01
+      ],
+      "color": "#c8d6dc",
+      "solid": false,
+      "mechanism": {
+        "type": "decal",
+        "facing": "+z",
+        "content": "text",
+        "text": "SORTIE : UNE ZONE ARMÉE,\nJAMAIS DEUX NI AUCUNE",
+        "frame": "none",
+        "clue": true,
+        "reveal": "always"
+      }
+    },
+    {
+      "id": "exit",
+      "label": "Vers le laboratoire optique",
+      "position": [
+        -2.5,
+        0.04,
+        -3.8
+      ],
+      "size": [
+        0.65,
+        0.08,
+        0.3
+      ],
+      "color": "#6ed1ff",
+      "solid": false,
+      "model": "exit-hatch",
+      "mechanism": {
+        "type": "exit",
+        "locked": true
+      }
+    },
+    {
+      "id": "south-light",
+      "label": "Plafonnier du poste",
+      "position": [
+        -1,
+        2.36,
+        3.2
+      ],
+      "size": [
+        0.8,
+        0.08,
+        0.4
+      ],
+      "color": "#fff1db",
+      "solid": false,
+      "mechanism": {
+        "type": "light",
+        "kind": "point",
+        "style": "ceiling",
+        "intensity": 2.5,
+        "range": 6,
+        "angle": 0.6,
+        "yaw": 0,
+        "pitch": -1.5707963267948966,
+        "on": true,
+        "shadows": false
+      }
+    },
+    {
+      "id": "north-light",
+      "label": "Plafonnier du fond",
+      "position": [
+        0.5,
+        2.36,
+        -3
+      ],
+      "size": [
+        0.8,
+        0.08,
+        0.4
+      ],
+      "color": "#fff1db",
+      "solid": false,
+      "mechanism": {
+        "type": "light",
+        "kind": "point",
+        "style": "ceiling",
+        "intensity": 2.2,
+        "range": 6,
+        "angle": 0.6,
+        "yaw": 0,
+        "pitch": -1.5707963267948966,
+        "on": true,
+        "shadows": false
+      }
+    },
+    {
+      "id": "extinguisher",
+      "label": "Extincteur",
+      "position": [
+        3.85,
+        0.275,
+        2.2
+      ],
+      "size": [
+        0.18,
+        0.55,
+        0.16
+      ],
+      "color": "#c0392b",
+      "solid": true,
+      "model": "fire-extinguisher"
+    },
+    {
+      "id": "day-code",
+      "label": "Code de jour",
+      "position": [
+        -3.6,
+        0.01,
+        2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "to-number",
+        "low": 5,
+        "high": 5
+      }
+    },
+    {
+      "id": "night-code",
+      "label": "Code de nuit",
+      "position": [
+        -3.4,
+        0.01,
+        2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "to-number",
+        "low": 8,
+        "high": 8
+      }
+    },
+    {
+      "id": "total",
+      "label": "Molette + levier",
+      "position": [
+        -3.2,
+        0.01,
+        2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "sum",
+        "operation": "add"
+      }
+    },
+    {
+      "id": "target",
+      "label": "Code du mode",
+      "position": [
+        -3,
+        0.01,
+        2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "number-select"
+      }
+    },
+    {
+      "id": "match",
+      "label": "Code juste",
+      "position": [
+        -2.8,
+        0.01,
+        2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "compare",
+        "mode": "equal",
+        "value": 0
+      }
+    },
+    {
+      "id": "night-ok",
+      "label": "Code juste et alarme acquittée",
+      "position": [
+        -2.6,
+        0.01,
+        2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "and"
+      }
+    },
+    {
+      "id": "chest",
+      "label": "Coffre ouvert",
+      "position": [
+        -2.4,
+        0.01,
+        2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "boolean-select"
+      }
+    },
+    {
+      "id": "cycle",
+      "label": "Sas inversé",
+      "position": [
+        -2.2,
+        0.01,
+        2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "latch",
+        "initial": false
+      }
+    },
+    {
+      "id": "outer-free",
+      "label": "Porte intérieure fermée",
+      "position": [
+        -2,
+        0.01,
+        2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "not"
+      }
+    },
+    {
+      "id": "outer-open",
+      "label": "Badge et porte intérieure fermée",
+      "position": [
+        -1.8,
+        0.01,
+        2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "and"
+      }
+    },
+    {
+      "id": "cycle-before",
+      "label": "Sas inversé, un pas avant",
+      "position": [
+        -1.6,
+        0.01,
+        2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "tick-delay",
+        "initial": false
+      }
+    },
+    {
+      "id": "cycle-new",
+      "label": "Pas encore inversé au pas d’avant",
+      "position": [
+        -1.4,
+        0.01,
+        2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "not"
+      }
+    },
+    {
+      "id": "cycle-edge",
+      "label": "Front montant du sas",
+      "position": [
+        -1.1999999999999997,
+        0.01,
+        2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "and"
+      }
+    },
+    {
+      "id": "exit-ok",
+      "label": "Une seule zone armée",
+      "position": [
+        -1,
+        0.01,
+        2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "xor"
+      }
+    },
+    {
+      "id": "armed",
+      "label": "Au moins une zone armée",
+      "position": [
+        -0.7999999999999998,
+        0.01,
+        2
+      ],
+      "size": [
+        0.05,
+        0.02,
+        0.05
+      ],
+      "color": "#444444",
+      "solid": false,
+      "backstage": true,
+      "mechanism": {
+        "type": "or"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "wheel",
+      "to": "total",
+      "input": "a"
+    },
+    {
+      "from": "lever",
+      "to": "total",
+      "input": "b"
+    },
+    {
+      "from": "day-code",
+      "to": "target",
+      "input": "a"
+    },
+    {
+      "from": "night-code",
+      "to": "target",
+      "input": "b"
+    },
+    {
+      "from": "mode",
+      "to": "target",
+      "input": "select"
+    },
+    {
+      "from": "total",
+      "to": "match",
+      "input": "in"
+    },
+    {
+      "from": "target",
+      "to": "match",
+      "input": "with"
+    },
+    {
+      "from": "match",
+      "to": "night-ok",
+      "input": "a"
+    },
+    {
+      "from": "ack",
+      "to": "night-ok",
+      "input": "b"
+    },
+    {
+      "from": "match",
+      "to": "chest",
+      "input": "a"
+    },
+    {
+      "from": "night-ok",
+      "to": "chest",
+      "input": "b"
+    },
+    {
+      "from": "mode",
+      "to": "chest",
+      "input": "select"
+    },
+    {
+      "from": "chest",
+      "to": "model-safe-1-door",
+      "input": "in"
+    },
+    {
+      "from": "mode",
+      "to": "mode-lamp",
+      "input": "in"
+    },
+    {
+      "from": "swap",
+      "to": "cycle",
+      "input": "toggle"
+    },
+    {
+      "from": "cycle",
+      "to": "outer-free",
+      "input": "in"
+    },
+    {
+      "from": "door-fuse-1-box",
+      "to": "outer-open",
+      "input": "a"
+    },
+    {
+      "from": "outer-free",
+      "to": "outer-open",
+      "input": "b"
+    },
+    {
+      "from": "outer-open",
+      "to": "door-fuse-1-door",
+      "input": "in"
+    },
+    {
+      "from": "cycle",
+      "to": "door-fuse-2-door",
+      "input": "in"
+    },
+    {
+      "from": "cycle",
+      "to": "cycle-before",
+      "input": "in"
+    },
+    {
+      "from": "cycle-before",
+      "to": "cycle-new",
+      "input": "in"
+    },
+    {
+      "from": "cycle",
+      "to": "cycle-edge",
+      "input": "a"
+    },
+    {
+      "from": "cycle-new",
+      "to": "cycle-edge",
+      "input": "b"
+    },
+    {
+      "from": "cycle-edge",
+      "to": "log",
+      "input": "in"
+    },
+    {
+      "from": "zone-1",
+      "to": "exit-ok",
+      "input": "a"
+    },
+    {
+      "from": "zone-2",
+      "to": "exit-ok",
+      "input": "b"
+    },
+    {
+      "from": "exit-ok",
+      "to": "exit",
+      "input": "in"
+    },
+    {
+      "from": "zone-1",
+      "to": "armed",
+      "input": "a"
+    },
+    {
+      "from": "zone-2",
+      "to": "armed",
+      "input": "b"
+    },
+    {
+      "from": "armed",
+      "to": "siren",
+      "input": "in"
+    }
+  ]
+}

@@ -30,7 +30,7 @@ Les galeries de lot (portes 1 et 2, surveillance, haut-parleurs, objets de base)
 8. **Durée de 5 à 10 minutes par salle** pour un joueur qui découvre.
 9. **Testée** : un parcours e2e par salle (solution au clavier), la vérification des objectifs, et une mesure par profil.
 
-## 4. Format proposé : une campagne de démonstration en 7 salles (8 avec la salle 2 coupée)
+## 4. Format proposé : une campagne de démonstration en 7 salles (10 avec les salles 2 et 3 coupées)
 
 Un site industriel et de recherche abandonné, une pièce par étage. Les salles sont reliées (`exit`, objets transportés d’une salle à l’autre, sauvegarde de campagne). Chaque salle peut aussi s’ouvrir seule depuis le Lab.
 
@@ -39,7 +39,9 @@ Un site industriel et de recherche abandonné, une pièce par étage. Les salles
 | 1 | Accueil | Accueil et réunion, Bureau | Prise en main, portes, terminal, console AGI-R, haut-parleur |
 | 2a | Ligne de production | Atelier et outillage, Électricité et machines | Animation, survol, convoyeur, manivelle, carter, arrêt d’urgence |
 | 2b | Cellule robotisée | Robotique, Électricité et machines | Bras importé, cycle animé, compteur, imprimante |
-| 3 | Poste de sécurité | Sécurité et contrôle | Caméra, capteurs, sas, nombres et codes, passage bas |
+| 3a | Entrée surveillée | Sécurité et contrôle | Caméra, disjoncteur, passage bas, fusible, scanner frontal, cellule photoélectrique |
+| 3b | Annonces | Sécurité et contrôle | Ordre annoncé, mélodie au clavier |
+| 3c | Coffre et sas | Sécurité et contrôle | Commandes à crans additionnées, code selon le mode, badge, sas interverrouillé, zones d’alarme |
 | 4 | Laboratoire optique | Laboratoire | Laser, miroirs, lentilles, séparateur, prisme, filtres, pince |
 | 5 | Chambre noire et archives | Archives et courrier, Abandon | Salle sombre, ombres, photo, projection, secrets visuels |
 | 6 | Entrepôt vertical | Construction, Toit et extérieur | Niveaux, escaliers, ascenseurs, saut, batterie, portes à charnière horizontale |
@@ -93,16 +95,41 @@ Plan : la cellule du bras au nord, l’imprimante, le digicode et la sortie au s
 - L’alarme est le plafonnier qui clignote, pas une balise : une lampe ne peut pas tourner (« ce mécanisme oriente déjà son visuel »), et le gyrophare reste un décor animé.
 - Le bac ne passe pas d’une salle à l’autre : chaque salle a le sien.
 
-### Salle 3 — Poste de sécurité (capteurs et codes)
+### Salle 3 — Poste de sécurité (capteurs et codes) — construite en trois salles
 
-- **Chaîne :** une caméra balaie l’entrée (`security-camera`). Vu, R-01 déclenche la sirène et la porte reste fermée. Couper la caméra au disjoncteur : le fusible (`item`) va dans la boîte à fusibles (`socket`).
-- Le sas interverrouillé : deux portes qui ne s’ouvrent jamais ensemble (`not`, `and`, `latch`).
-- Un scanner frontal (`facing-sensor`) : s’arrêter face à la caméra.
-- Une porte à cellule photoélectrique (`light-sensor` avec `robotLamp`). Une chatière à hauteur de robot (porte de plan `crawl`, tête baissée).
-- Trois boutons dans l’ordre annoncé par l’enceinte (`sequence` + `speaker` avec `tones`).
-- Un coffre à code fait de commandes à crans : bouton à crans (`step-button`) + levier (`lever`) additionnés (`sum`), comparés (`compare` `equal`). Le mode d’alarme choisit quel code compte (`boolean-select`, `number-select`, `to-number`).
-- Un front montant (`tick-delay` + `not` + `and`) réarme l’alarme ; la porte d’alarme combine `or`/`xor`.
-- **Aussi :** journal fictif dans la console du navigateur (Browser Protocol, F12), carte d’accès transportée, panneau « Pourquoi cette porte est fermée ? ».
+Trop d’objets pour une pièce dans le budget Éco : la salle est construite d’emblée en trois, une par thème (§ 11).
+
+#### Salle 3a — Entrée surveillée
+
+Plan : le hall au sud, le local technique au sud-ouest, la porte du poste dans une première cloison, la porte à cellule photoélectrique dans une seconde, la sortie au fond.
+
+- **Caméra :** elle balaie le hall devant la porte et suit R-01 une fois vu (`security-camera`, `track`). Vu : la sirène sonne (`latch`, `signal-timer` en `hold`, `lamp`) et la porte reste fermée tant que l’alerte dure (`not`).
+- **Local technique :** derrière un passage bas (prefab `low-passage`) : R-01 baisse la tête [é] pour entrer. Le disjoncteur (`switch`) coupe la caméra (`not` → entrée de la caméra). Le fusible de la serrure (`item`) y attend.
+- **Porte du poste :** fusible dans sa boîte (`socket`), puis R-01 s’arrête face au scanner (`facing-sensor`, mémorisé par un `latch`) : la porte s’ouvre (`and` à trois entrées : scanner, fusible, pas d’alerte).
+- **Porte du fond :** la cellule photoélectrique (`light-sensor`, `robotLamp`) veut la lampe du robot [F] ; une mémoire garde la porte ouverte.
+- **Aussi :** journal du poste dans la console du navigateur (Browser Protocol : à l’arrivée, à l’intrusion, à la coupure), consignes au mur, écran de chargement.
+
+#### Salle 3b — Annonces
+
+- **Ordre annoncé :** l’enceinte (`speaker`) donne l’ordre des trois boutons ; les boutons dans cet ordre (`sequence`) ouvrent la première porte (prefab `speaker-order`).
+- **Mélodie :** derrière, le pavillon joue une mélodie quand R-01 approche (`zone` → `speaker` avec `tones`). Elle se tape au clavier (`keypad`), comparée au nombre attendu (`compare` `equal`) : la seconde porte s’ouvre (prefab `pa-tune`).
+
+#### Salle 3c — Coffre et sas
+
+Plan : le coffre et ses commandes au sud, le sas entre deux cloisons, les zones d’alarme et la sortie au nord.
+
+- **Coffre :** son code est la somme d’une molette (`step-button`, 1 à 6) et d’un levier (`lever`, 3 crans) (`sum`). Le code attendu dépend du mode du poste (`switch` « Mode nuit », voyant) : deux constantes (`to-number` sans lien) dont le mode choisit une (`number-select`), comparée à la somme (`compare` `equal` avec l’entrée `with`). De nuit, il faut aussi acquitter l’alarme trois fois (`counter`, `and`) : le mode choisit quelle condition ouvre le coffre (`boolean-select`). Le coffre (prefab `model-safe`, retourné) contient le badge (`item`).
+- **Sas interverrouillé :** le badge dans le lecteur (`socket`, modèle `badge-reader`) ouvre la porte extérieure tant que le sas n’est pas inversé (`and`, `not`). Le bouton intérieur inverse le sas (`latch` basculé) : la porte extérieure se ferme, l’intérieure s’ouvre. Jamais les deux ensemble.
+- **Front montant :** chaque inversion est annoncée une fois par l’enceinte du sas (`tick-delay`, `not`, `and` → `speaker`).
+- **Zones d’alarme :** deux interrupteurs armés. La sortie ne s’ouvre qu’avec une seule zone armée (`xor`) ; la sirène sonne tant qu’une zone l’est (`or`).
+
+#### Écarts avec la proposition
+
+- Le fusible n’alimente pas la coupure de la caméra : il alimente la serrure de la porte. Le disjoncteur seul coupe la caméra.
+- Pas de carte d’accès transportée d’une salle à l’autre : le badge reste en 3c.
+- Le front montant annonce le passage au lieu de réarmer l’alarme ; les `or`/`xor` règlent la sortie et la sirène des zones.
+- Le passage bas est un prefab de murs (`low-passage`), pas une ouverture `crawl` du plan d’étage (réservée aux plans).
+- Le panneau « Pourquoi ? » du Lab vaut pour toutes les salles ; rien de propre à la 3.
 
 ### Salle 4 — Laboratoire optique (laser)
 
@@ -300,7 +327,9 @@ Vérifiée sur la liste de `mechanisms` dans `src/content/room.ts` (schéma v32)
 | 1 Accueil (construite) | `exit`, `switch`, `light`, `decal`, `speaker`, `door`, `zone`, `terminal`, `item`, `ai-console` |
 | 2a Ligne (construite) | `animation`, `animation-state`, `conveyor`, `weight-plate`, `crank`, `gear`, `timed-button`, `signal-timer`, `latch`, `lamp` |
 | 2b Cellule (construite) | `animation`, `animation-state`, `animation-value`, `articulated`, `selector`, `printer`, `weight-plate`, `compare`, `gear`, `count`, `lamp` |
-| 3 Sécurité | `security-camera`, `keypad`, `socket`, `not`, `and`, `or`, `xor`, `tick-delay`, `facing-sensor`, `light-sensor`, `sequence`, `counter`, `step-button`, `lever`, `sum`, `boolean-select`, `number-select`, `to-number` |
+| 3a Entrée (construite) | `security-camera`, `socket`, `item`, `facing-sensor`, `light-sensor`, `switch`, `latch`, `not`, `and` |
+| 3b Annonces (construite) | `speaker`, `sequence`, `keypad`, `compare`, `zone` |
+| 3c Coffre et sas (construite) | `step-button`, `lever`, `sum`, `to-number`, `number-select`, `compare`, `counter`, `boolean-select`, `socket`, `latch`, `not`, `and`, `tick-delay`, `or`, `xor` |
 | 4 Optique | `projector`, `receiver`, `mirror`, `splitter`, `prism`, `optical-filter`, `slider`, `lens`, `aperture` |
 | 5 Chambre noire | `photo-clue`, `photo-reader`, `photo-projector`, `photo-matrix` |
 | 6 Entrepôt | `elevator`, `push-block`, `plate` |
@@ -321,7 +350,7 @@ Vérifiée sur la liste de `mechanisms` dans `src/content/room.ts` (schéma v32)
 
 1. Valider ce document (périmètre, 7 salles, format).
 2. **Salle 1 en pilote** : faite (§ 9).
-3. Salles 2 et 3 : la logique et les automatismes, les plus exposés aux évolutions en cours. Salle 2 faite et coupée en 2a et 2b (§ 10), chacune dans le budget Éco.
+3. Salles 2 et 3 : la logique et les automatismes, les plus exposés aux évolutions en cours. Salle 2 faite et coupée en 2a et 2b (§ 10), salle 3 faite en 3a, 3b et 3c (§ 11), toutes dans le budget Éco.
 4. Salles 4 et 5 : optique et photo, avec la parité `tests/optics-parity.test.ts`.
 5. Salles 6 et 7, puis la campagne complète en e2e.
 6. Retrait des salles absorbées, une par une, avec leur test repris par la démo :
@@ -377,3 +406,40 @@ Vérifiée sur la liste de `mechanisms` dans `src/content/room.ts` (schéma v32)
   - avant le premier cycle, le canal « pose » lit 0, pas 1 (le bras reste au repos).
 - **Non mesuré :** le temps d’image ; rien n’est qualifié sur matériel.
 - **Test navigateur :** 3 passages sur 3 pour chaque salle.
+
+## 11. Salle 3 construite en trois salles
+
+- **Fichiers :**
+  - `src/content/demos/entree.json` (3a : 48 entités, 17 liens), `?page=lab&scene=demo-entree` ;
+  - `src/content/demos/annonces.json` (3b : 36 entités, 8 liens), `?page=lab&scene=demo-annonces` ;
+  - `src/content/demos/coffre.json` (3c : 53 entités, 31 liens), `?page=lab&scene=demo-coffre`.
+  Fabriquées comme les précédentes : prefabs (`camera-breaker`, `door-photocell`, `low-passage`, `speaker-order`, `pa-tune`, `model-safe`, `door-fuse`), pièces du catalogue, validation `roomSchema`, scripts jetables non gardés.
+- **Couverture :** les 18 types prévus pour la salle 3 (§ 6) y sont tous.
+- **Correction du moteur :** `turnedPrefab` (prefab retourné d’un demi-tour) déplaçait les objets mais pas les boîtes de collision de leurs décors. Le caisson du coffre retourné gardait sa paroi du fond côté porte, et le badge restait hors d’atteinte. Les boîtes sont maintenant retournées aussi (test dans `tests/door-gallery-2.test.ts`). Seul l’encadrement `door-frame` de la galerie des portes avait aussi des boîtes ; ses tests passent.
+- **Mesuré** (une série, rendu logiciel, Éco, 6 à 11 vues par salle) :
+
+  | Salle | Pire vue | Appels (budget 50) | Triangles (budget 30 000) |
+  |---|---|---|---|
+  | 3a Entrée surveillée | départ, nord-ouest | **35** | 4 080 |
+  | 3b Annonces | départ, nord-est | **41** | 4 314 |
+  | 3c Coffre et sas | départ, nord-ouest | **37** | 4 566 |
+
+  Les vues de 3a ont été prises avec l’ancien point de départ (dans le champ de la caméra) ; le départ a ensuite été déplacé hors de portée, sans nouvel objet. Les zones au-delà des portes fermées sont dans le cadre des vues du sud : leur coût est compté.
+
+  Contre-mesure avec l’outil d’audit, qui fait tourner la caméra sur place (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium node tools/engine-audit/draw-calls.mjs salle3 --scenes demo-entree,demo-annonces,demo-coffre --profiles eco --passes 1`, nouveau départ de 3a, une passe) :
+
+  | Salle | Appels par image (min–max, moyenne) | Triangles (départ) | Images/s |
+  |---|---|---|---|
+  | 3a | 15–35, moy. 24,9 | 3 264 | 19,97 |
+  | 3b | 15–41, moy. 24,3 | 3 016 | 19,9 |
+  | 3c | 16–**47**, moy. 24,6 | 4 104 | 19,95 |
+
+  Le pire cas de 3c (47) vient d’un angle que mes vues n’avaient pas pris. Il reste sous 50, avec peu de marge : un ajout dans 3c doit être remesuré.
+- **Tests :**
+  - `tests/demo-entree.test.ts` (5), `tests/demo-annonces.test.ts` (3), `tests/demo-coffre.test.ts` (5) ;
+  - `tests/e2e/demo-entree.spec.ts`, `demo-annonces.spec.ts`, `demo-coffre.spec.ts` : chaque salle jouée au clavier dans le navigateur ; en 3a, le journal du poste est lu dans la console.
+- **Appris :**
+  - un panneau ou une feuille lisible proche d’une commande lui prend le focus : on les écarte ;
+  - trois boutons côte à côte se choisissent avec [Tab] ;
+  - « é » n’existe pas sur le clavier américain de Playwright : le test envoie l’événement de touche.
+- **Non mesuré :** le temps d’image ; rien n’est qualifié sur matériel.

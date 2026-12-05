@@ -210,6 +210,12 @@ export function turnedPrefab(prefab: Prefab): Prefab {
         if (mechanism.swing) mechanism.swing = { hinge: flip(mechanism.swing.hinge), toward: flip(mechanism.swing.toward) } as typeof mechanism.swing;
       }
       if (mechanism?.type === 'decal') mechanism.facing = flip(mechanism.facing) as typeof mechanism.facing;
+      // Collider corners are fractions of the world box: a half turn mirrors them on x and z.
+      if (entity.colliders) {
+        copy.colliders = entity.colliders.map(({ min, max }) => ({
+          min: [1 - max[0], min[1], 1 - max[2]], max: [1 - min[0], max[1], 1 - min[2]],
+        }));
+      }
       return copy;
     }),
     children: prefab.children?.map(child => ({ ...child, offset: [-child.offset[0], child.offset[1], -child.offset[2]] })),

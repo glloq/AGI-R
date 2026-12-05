@@ -1,5 +1,42 @@
 # État du prototype AGI-R
 
+## Démo 3 « Poste de sécurité » en trois salles : 3a « Entrée surveillée », 3b « Annonces », 3c « Coffre et sas » (2026-12-05)
+
+Base `fb4bc41` (démo 2 coupée), branche `claude/vigilant-franklin-6pff6q`. Plan des démos : [docs/45](45-demos-cibles.md) (§ 4 pour les salles, § 11 pour les mesures).
+
+**État : implémenté et testé (simulation, navigateur en rendu logiciel). Dans le budget Éco (au pire 47 appels pour 50). Schéma inchangé (v32). Une correction du moteur : `turnedPrefab` retourne maintenant les boîtes de collision. Temps d’image non mesuré ; rien n’est qualifié sur matériel.**
+
+- **Demande du concepteur.** « OK salle 3 », après l’accord pour couper les salles jusqu’à cinq s’il le faut. La salle 3 compte 18 types de mécanismes : elle est construite d’emblée en trois salles.
+- **3a « Entrée surveillée »** : `src/content/demos/entree.json`, 48 entités, 17 liens, au Lab `?page=lab&scene=demo-entree`. Contenu :
+  - caméra qui balaie et suit, sirène, porte bloquée pendant l’alerte ;
+  - local technique derrière un passage bas, tête baissée [é] : disjoncteur de la caméra, fusible de la serrure ;
+  - fusible dans sa boîte et scanner frontal pour la porte du poste ;
+  - cellule photoélectrique à la lampe du robot ;
+  - journal du poste dans la console du navigateur (Browser Protocol).
+- **3b « Annonces »** : `src/content/demos/annonces.json`, 36 entités, 8 liens, `?page=lab&scene=demo-annonces`. Contenu :
+  - ordre de trois boutons annoncé par l’enceinte ;
+  - mélodie du pavillon tapée au clavier.
+- **3c « Coffre et sas »** : `src/content/demos/coffre.json`, 53 entités, 31 liens, `?page=lab&scene=demo-coffre`. Contenu :
+  - coffre dont le code est molette + levier ; code de jour ou de nuit selon le mode (`to-number`, `number-select`, `compare` avec `with`) ; de nuit, l’alarme acquittée trois fois (`counter`, `boolean-select`) ;
+  - badge, sas interverrouillé (mémoire basculée, jamais deux portes ouvertes) ;
+  - front montant (`tick-delay`) qui annonce chaque inversion une fois ;
+  - sortie à une seule zone d’alarme armée (`xor`), sirène des zones (`or`).
+- **Correction du moteur** (`src/content/door-prefabs.ts`, `turnedPrefab`) : un prefab retourné d’un demi-tour gardait les boîtes de collision de ses décors dans l’ancien sens. Le caisson du coffre retourné cachait le badge derrière sa paroi du fond. Corrigé : x et z des boîtes sont retournés avec l’objet. Test ajouté dans `tests/door-gallery-2.test.ts`.
+- **Objectifs du Lab** (`sandbox-objectives.ts`) : `demo-entree` (disjoncteur, fusible, scanner, cellule) ; `demo-annonces` (ordre, mélodie) ; `demo-coffre` (coffre, badge, sas inversé, une zone armée).
+- **Tests (commandes et résultats exacts).**
+  - `npm run typecheck` : sans erreur. `npm run lint` : sans erreur.
+  - `npm test` : **156 fichiers, 2 511 tests passés, 2 ignorés**, dont `tests/demo-entree.test.ts` (5), `tests/demo-annonces.test.ts` (3), `tests/demo-coffre.test.ts` (5) et le test de `turnedPrefab`.
+  - `npm run build` : réussi.
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test tests/e2e/demo-entree.spec.ts tests/e2e/demo-annonces.spec.ts tests/e2e/demo-coffre.spec.ts --repeat-each=3 --trace off` : **9 passés** (10,7 min).
+  - Suite e2e complète : non relancée (seuls les trois nouveaux parcours, plus les parcours 2a/2b déjà passés au lot précédent).
+- **Mesure (une série, Lab, Chromium SwiftShader, Éco).** Vues fixes (6 à 11 par salle) : 35 / 41 / 37 appels. Outil d’audit (`node tools/engine-audit/draw-calls.mjs salle3 --scenes demo-entree,demo-annonces,demo-coffre --profiles eco --passes 1`, nouveau départ de 3a) : 15–35 / 15–41 / 16–**47** appels, moyennes 24,9 / 24,3 / 24,6, 3 264 / 3 016 / 4 104 triangles, 19,9–20 images/s. Le pire cas de 3c laisse peu de marge. Budget : 50 appels / 30 000 triangles.
+- **Vérifié à l’œil** (captures, Lab, rendu logiciel) : hall de 3a, boutons de 3b, commandes du coffre en 3c.
+- **Limites.**
+  - Les salles ne sont pas chaînées en campagne (1 → 2a → 2b → 3a → 3b → 3c) ; le badge ne quitte pas la 3c.
+  - Écarts avec la proposition listés dans docs/45 § 4 (fusible et caméra, front montant, passage bas par prefab).
+  - Temps d’image non mesuré, rien sur matériel.
+- **Suite** : avis du concepteur sur les trois salles ; salle 4 (laboratoire optique), avec la parité `tests/optics-parity.test.ts`.
+
 ## Démo 2 coupée en deux : 2a « Ligne de production » et 2b « Cellule robotisée » (2026-12-05)
 
 Base `487c9f7` (démo 2 en une salle), branche `claude/vigilant-franklin-6pff6q`. Plan des démos : [docs/45](45-demos-cibles.md) (§ 4 pour les salles, § 10 pour les mesures).
