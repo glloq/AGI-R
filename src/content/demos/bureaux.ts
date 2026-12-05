@@ -31,7 +31,7 @@ export function bureauxPlan(): FloorPlan {
     ...preset,
     ambience: { level: 0.75, shadows: false },
     doors: [
-      ...preset.doors.map(door => door.id === 'porte-reserve' ? { ...door, auto: false } : door),
+      ...preset.doors.map(door => door.id === 'porte-reserve' || door.id === 'porte-reunion' ? { ...door, auto: false } : door),
       { id: 'porte-escalier', x: -8, z: 0, kind: 'door' },
     ],
   });
@@ -39,9 +39,11 @@ export function bureauxPlan(): FloorPlan {
 
 /**
  * Demo 2 · « Bureaux » (ADR 0080): an office floor at human scale for a 38 cm robot, on a limited
- * battery. The storeroom key lies under a desk of office 2 (R-01 drives under the desk); the code
- * of its terminal is on a sticky note under the meeting table. Covers the human-scale office, kit
- * furniture with colliders (under tables), self-opening doors, key and lock, terminal, battery.
+ * battery. The meeting room opens from a switch at human height in office 1, out of reach from the
+ * floor: R-01 climbs a plank onto the desk. The storeroom key lies under a desk of office 2 (R-01
+ * drives under it); the code of the storeroom terminal is on a sticky note fallen under the end of
+ * the meeting table. Covers the human-scale office, kit furniture with colliders (under tables, on
+ * a desk), a plank to climb, self-opening doors, key and lock, terminal, battery.
  */
 export function bureauxRoom(): Room {
   return demoRoom(bureauxPlan(), 'demo-bureaux', 'Démo 2 · Bureaux', {
@@ -55,18 +57,24 @@ export function bureauxRoom(): Room {
       const { entities, add, put } = content(room);
       // Corridor: the boards.
       add(board('panneau-bureaux', 'Bureaux', [
-        'La réserve (au fond à droite) est fermée à clé.',
+        'La réserve (au fond à droite) est fermée à clé,',
+        'la salle de réunion s’ouvre depuis le bureau 1.',
         'Un robot de 38 cm passe sous les bureaux :',
         'regardez là où un humain ne regarde pas.',
         'Batterie limitée : [Recommencer] si elle se vide.',
       ], [-5, 1.3, 0.92], '-z', 2));
       // Offices: desks, chairs, cabinets. The key is under the desk of office 2.
-      for (const [n, x] of [[1, -6], [2, -2], [3, 2], [4, 6]] as const) {
+      // A monitor stands on each desk (it moves with it), except in office 1 where R-01 climbs.
+      for (const [n, x] of [[1, -6.5], [2, -2], [3, 2], [4, 6]] as const) {
         put('kit:desk', `bureau-${n}-table`, `Bureau ${n} · table`, [x, -4.4]);
-        put('kit:office-chair', `bureau-${n}-chaise`, `Bureau ${n} · fauteuil`, [x + 0.9, -3.4]);
-        put('kit:filing-cabinet', `bureau-${n}-classeur`, `Bureau ${n} · classeur`, [x - 1.6, -4.6]);
-        put('kit:monitor', `bureau-${n}-ecran`, `Bureau ${n} · écran`, [x, -4.55], { position: [x, 0.75 + 0.2, -4.55] });
+        put('kit:office-chair', `bureau-${n}-chaise`, `Bureau ${n} · fauteuil`, [x + 1.1, -3.4]);
+        put('kit:filing-cabinet', `bureau-${n}-classeur`, `Bureau ${n} · classeur`, [x - 1.15, -4.6]);
+        if (n > 1) put('kit:monitor', `bureau-${n}-ecran`, `Bureau ${n} · écran`, [x, -4.55], { position: [x, 0.75 + 0.2, -4.55], parent: `bureau-${n}-table` });
       }
+      // Office 1: the meeting room's switch at human height, reached by a plank onto the desk
+      // (0.75 m over 2.5 m, the steepest slope R-01 climbs).
+      put('kit:wall-switch', 'interrupteur', 'Interrupteur de la salle de réunion', [-6.5, -4.9075], { position: [-6.5, 1.3, -4.9075] });
+      put('ramp', 'planche', 'Planche', [-6.5, -2.8], { size: [0.6, 0.75, 2.5], position: [-6.5, 0.375, -2.8], slope: '-z', surface: { material: 'wood', tint: '#d9b88f', scale: 0.6 } });
       put('kit:plant', 'plante-1', 'Plante', [-4.5, -1.6]);
       put('kit:printer', 'imprimante', 'Imprimante', [5.3, -1.6]);
       put('kit:water-cooler', 'fontaine', 'Fontaine à eau', [0.5, -1.4]);
@@ -95,15 +103,18 @@ export function bureauxRoom(): Room {
     },
     links: [{ from: 'terminal', to: 'sortie', input: 'in' }],
     reactions: [
-      { id: 'intro', label: 'Accueil', when: [{ on: 'level-starts' }], do: [say('Étage de bureaux. Trouvez la clé de la réserve, puis le code de sortie.', 5)] },
+      { id: 'intro', label: 'Accueil', when: [{ on: 'level-starts' }], do: [say('Étage de bureaux. La salle de réunion, la réserve, puis la sortie.', 5)] },
+      { id: 'ouvrir-reunion', label: 'Ouvrir la salle de réunion', once: true, when: [{ on: 'activated', entity: 'interrupteur' }],
+        do: [turnOn('plan-door-porte-reunion'), say('La salle de réunion s’ouvre.')] },
       { id: 'cle-trouvee', label: 'Clé ramassée', once: true, when: [{ on: 'activated', entity: 'cle' }], do: [say('Une clé ! La serrure est à côté de la réserve.')] },
       { id: 'ouvrir-reserve', label: 'Ouvrir la réserve', once: true, when: [{ on: 'turns-on', entity: 'serrure' }],
         do: [turnOn('plan-door-porte-reserve'), cue('success'), say('La réserve s’ouvre.')] },
     ],
     objectives: {
-      order: 'sequence',
+      order: 'any',
       steps: [
         { id: 'serrure', label: 'Ouvrir la réserve avec la clé', signal: 'serrure', expected: true },
+        { id: 'reunion', label: 'Ouvrir la salle de réunion depuis le bureau 1', signal: 'interrupteur', expected: true },
         { id: 'code', label: 'Taper le code du post-it', signal: 'terminal', expected: true },
       ],
     },

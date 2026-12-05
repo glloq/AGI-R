@@ -1,6 +1,6 @@
 import { PLAN_PRESETS } from '../floor-plan-presets';
 import { floorPlanSchema, type Entity, type FloorPlan, type Room } from '../room';
-import { board, content, cue, demoRoom, say } from './demo-kit';
+import { board, content, cue, demoRoom, say, turnOn } from './demo-kit';
 
 /** Height of the mezzanine deck (m): the stairs climb it, the lift serves it. */
 export const MEZZANINE = 0.6;
@@ -29,26 +29,30 @@ const box = (id: string, label: string, x: [number, number], y: [number, number]
 } as Entity);
 
 /**
- * Demo 4 · « Hangar » (ADR 0080): heights and modules. The « Module saut » floppy waits on the
- * mezzanine (stairs, or the lift); installed in the AGI-R console, it lets R-01 hop onto the high
- * threshold of the office. The exit there is locked: its switch is in the dark storeroom, reached
- * through a crawl passage. Battens and a camber on the way: each track follows its ground. Covers
- * stairs, mezzanine, lift, crawl passage, rough ground, AGI-R console and capability floppy, jump.
+ * Demo 4 · « Hangar » (ADR 0080): heights and modules. The lamp and the jump wait for their
+ * floppy, the camera is forbidden. « Module lampe » lies on the hall floor, « Module saut » on the
+ * mezzanine (stairs, or the lift); each one, inserted in the AGI-R console, installs its module
+ * for good. The exit of the office is locked: the light sensor of the dark storeroom, reached
+ * through a crawl passage, unlocks it once the robot's lamp shines on it; the office threshold is
+ * too high to drive over, a hop gets onto it. Battens and a camber on the way: each track follows
+ * its ground. Covers stairs, mezzanine, lift, crawl passage, rough ground, AGI-R console and
+ * capability floppies, lamp and jump by floppy, a forbidden capability, light sensor.
  */
 export function hangarRoom(): Room {
   return demoRoom(hangarPlan(), 'demo-hangar', 'Démo 4 · Hangar', {
     spawn: [-2, 0, 2.8],
     settings: {
-      capabilities: { lamp: 'start', jump: 'disk', camera: 'off', projector: 'off' },
+      capabilities: { lamp: 'disk', jump: 'disk', camera: 'off', projector: 'off' },
       idleReactions: { enabled: true, delay: 30 },
-      loading: { title: 'Démo 4 · Hangar', mode: 'mix', transmissions: [{ id: 'hangar-1', text: 'Module de saut détecté sur la mezzanine.' }] },
+      loading: { title: 'Démo 4 · Hangar', mode: 'mix', transmissions: [{ id: 'hangar-1', text: 'Modules lampe et saut détectés dans le hangar.' }] },
     },
     entities: room => {
       const { entities, add, put } = content(room);
       add(board('panneau-hangar', 'Hangar', [
-        'Le module de saut est sur la mezzanine.',
-        '[E] devant la console : l’allumer, puis', 'y insérer la disquette. [Espace] : sauter.',
-        'Le passage bas mène à la réserve.',
+        'Modules : lampe au sol, saut sur la mezzanine.',
+        '[E] devant la console : l’allumer, puis y insérer',
+        'une disquette. [F] lampe · [Espace] sauter.',
+        'Le passage bas mène à la réserve sombre.',
       ], [0, 1.4, 3.895], '-z', 2));
       // Mezzanine (north-west): a deck reached by the stairs (south) or the lift (east), a rail.
       add(box('mezzanine', 'Mezzanine', [-6, -4], [0, MEZZANINE], [-4, -1.8], '#6f8794', { surface: { material: 'tread-plate', tint: '#8a979e' } }));
@@ -59,8 +63,12 @@ export function hangarRoom(): Room {
         position: [-5.4, MEZZANINE + 0.01, -3.2],
         mechanism: { type: 'item', disk: { kind: 'capability', grants: 'jump', label: 'Module saut', text: 'Saut installé ([Espace]).', face: 'happy' } },
       });
-      // Hall floor: the console, rough ground, decor.
-      put('ai-console', 'console', 'Console AGI-R', [0, -3.7], { mechanism: { accepts: ['disquette-saut'], greeting: 'Hangar R-01' } });
+      // Hall floor: the lamp floppy, the console, rough ground, decor.
+      put('floppy', 'disquette-lampe', 'Disquette « Module lampe »', [1.2, -3], {
+        color: '#f2c14e',
+        mechanism: { type: 'item', disk: { kind: 'capability', grants: 'lamp', label: 'Module lampe', text: 'Lampe frontale installée ([F]).', face: 'happy' } },
+      });
+      put('ai-console', 'console', 'Console AGI-R', [0, -3.7], { mechanism: { accepts: ['disquette-lampe', 'disquette-saut'], greeting: 'Hangar R-01' } });
       for (const [i, z] of [0.6, 1, 1.4].entries()) put('bump', `latte-${i + 1}`, 'Latte au sol', [1.6, z]);
       put('bank', 'devers', 'Dévers', [-1, 0], {}, 0);
       put('kit:pallet', 'palette', 'Palette', [3.8, -3.2]);
@@ -69,24 +77,27 @@ export function hangarRoom(): Room {
       put('kit:hand-truck', 'diable', 'Diable', [-4.8, 3.2]);
       // The office threshold: 12 cm, a hop gets onto it.
       put('jump-step', 'seuil', 'Seuil haut (sauter)', [5.6, 2], {}, 1);
-      // Storeroom (dark, through the crawl passage): the switch of the exit.
-      put('kit:wall-switch', 'interrupteur', 'Interrupteur de la sortie', [9, -3.88], { position: [9, 0.35, -3.88] });
+      // Storeroom (dark, through the crawl passage): the sensor that unlocks the exit.
+      put('light-sensor', 'capteur', 'Capteur de lumière de la sortie', [9, -3.4]);
       put('kit:cardboard-box', 'cartons', 'Cartons', [7, -3.5]);
       // Office: the exit.
       put('exit', 'sortie', 'Trappe de sortie', [9, 3], { model: 'exit-hatch', mechanism: { type: 'exit', locked: true } });
       return entities;
     },
-    links: [{ from: 'interrupteur', to: 'sortie' }],
+    memories: [{ id: 'sortie-ouverte', label: 'Sortie déverrouillée', kind: 'flag' }],
     reactions: [
-      { id: 'intro', label: 'Accueil', when: [{ on: 'level-starts' }], do: [say('Hangar. Il manque à R-01 un module pour sauter.', 4)] },
-      { id: 'module', label: 'Module installé', once: true, when: [{ on: 'turns-on', entity: 'console' }], do: [cue('success'), say('Module saut installé : [Espace] pour sauter.')] },
-      { id: 'sortie', label: 'Sortie déverrouillée', once: true, when: [{ on: 'activated', entity: 'interrupteur' }], do: [say('Trappe de sortie déverrouillée, dans le bureau.')] },
+      { id: 'intro', label: 'Accueil', when: [{ on: 'level-starts' }], do: [say('Hangar. Il manque à R-01 sa lampe et son saut : deux disquettes à trouver.', 4)] },
+      { id: 'module', label: 'Module installé', when: [{ on: 'turns-on', entity: 'console' }], do: [cue('success')] },
+      // The sensor sees the lamp only while it shines on it: the reaction keeps the exit unlocked.
+      { id: 'sortie', label: 'Sortie déverrouillée', once: true, when: [{ on: 'turns-on', entity: 'capteur' }],
+        do: [turnOn('sortie'), { do: 'set-memory', memory: 'sortie-ouverte', value: true }, say('Trappe de sortie déverrouillée, dans le bureau.')] },
     ],
     objectives: {
       order: 'any',
       steps: [
-        { id: 'module', label: 'Installer le module de saut', signal: 'console', expected: true },
-        { id: 'interrupteur', label: 'Déverrouiller la sortie depuis la réserve', signal: 'interrupteur', expected: true },
+        { id: 'module', label: 'Installer un module', signal: 'console', expected: true },
+        { id: 'capteur', label: 'Éclairer le capteur de la réserve', signal: 'capteur', expected: true },
+        { id: 'sortie', label: 'Déverrouiller la sortie', signal: 'sortie-ouverte', expected: true },
       ],
       note: 'Sauter sur le seuil du bureau se vérifie en jouant.',
     },

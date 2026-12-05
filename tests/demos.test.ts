@@ -12,6 +12,8 @@ function at(world: World, x: number, z: number, heading = 0) {
   world.player[2] = z;
   world.heading = heading;
 }
+/** Drives toward (x, z) in world directions for `seconds`. */
+const drive = (world: World, x: number, z: number, seconds: number) => { for (let t = 0; t < seconds * 30; t++) world.step(x, z, 1 / 30); };
 const settle = (world: World, seconds = 0.5) => { for (let t = 0; t < seconds * 30; t++) world.step(0, 0, 1 / 30); };
 
 describe('Démo 1 · Réveil', () => {
@@ -59,9 +61,19 @@ describe('Démo 1 · Réveil', () => {
 });
 
 describe('Démo 2 · Bureaux', () => {
-  it('se joue de bout en bout : clé sous le bureau, serrure, code du post-it, sortie', () => {
+  it('se joue de bout en bout : planche et interrupteur, clé sous le bureau, serrure, code du post-it, sortie', () => {
     const world = new World(bureauxRoom());
     settle(world);
+    // From the floor of office 1 the switch at human height is out of reach; up the plank onto the desk, it is not.
+    at(world, -6.5, -3.9);
+    expect(world.interactables().map(entity => entity.id)).not.toContain('interrupteur');
+    at(world, -6.5, -1.4);
+    drive(world, 0, -1, 4);
+    expect(world.player[1]).toBeCloseTo(0.75, 2);
+    expect(world.interact('interrupteur')).toBe(true);
+    settle(world, 2);
+    expect(world.active('plan-door-porte-reunion')).toBe(true);
+    world.player[1] = 0;
     // Under the desk of office 2: R-01 fits under it and picks up the key.
     at(world, -2.2, -3.9);
     expect(world.canSpawn([-2.2, 0, -4.0]), 'sous le bureau').toBe(true);
@@ -90,7 +102,7 @@ describe('Démo 2 · Bureaux', () => {
     const room = bureauxRoom();
     expect(room.battery?.capacity).toBeGreaterThan(0);
     // Straight legs of the route: start → office 2 → lock → meeting room → storeroom, and back from each detour.
-    const legs = [[-7, 0, -2.2, -3.9], [-2.2, -3.9, 7, 0.2], [7, 0.2, -5.65, 3.2], [-5.65, 3.2, 5, 3.8]];
+    const legs = [[-7, 0, -6.5, -1.4], [-6.5, -1.4, -6.5, -4.6], [-6.5, -4.6, -2.2, -3.9], [-2.2, -3.9, 7, 0.2], [7, 0.2, -5.65, 3.2], [-5.65, 3.2, 5, 3.8]];
     const metres = legs.reduce((sum, [a, b, c, d]) => sum + Math.abs(c! - a!) + Math.abs(d! - b!), 0);
     expect(metres * room.battery!.perMetre * 1.3).toBeLessThan(room.battery!.capacity);
   });
@@ -119,13 +131,14 @@ describe('Démo 3 · Laboratoire', () => {
 });
 
 describe('Démo 4 · Hangar', () => {
-  /** Drives toward (x, z) in world directions for `seconds`. */
-  const drive = (world: World, x: number, z: number, seconds: number) => { for (let t = 0; t < seconds * 30; t++) world.step(x, z, 1 / 30); };
 
-  it('se joue de bout en bout : escalier, disquette, console, passage bas, saut sur le seuil, sortie', () => {
+  it('se joue de bout en bout : deux disquettes, escalier, console, passage bas, capteur, saut sur le seuil, sortie', () => {
     const world = new World(hangarRoom());
     settle(world);
     expect(world.apply({ type: 'jump' }), 'pas de saut avant le module').toBe(false);
+    expect(world.apply({ type: 'lamp' }), 'pas de lampe avant le module').toBe(false);
+    at(world, 1.2, -2.4);
+    expect(world.interact('disquette-lampe')).toBe(true);
     // Up the stairs to the mezzanine.
     at(world, -5, 0);
     drive(world, 0, -1, 3);
@@ -137,15 +150,25 @@ describe('Démo 4 · Hangar', () => {
     at(world, 0, -3);
     expect(world.apply({ type: 'console', entity: 'console', op: 'power-on' })).toBe(true);
     settle(world, 3);
-    expect(world.apply({ type: 'console', entity: 'console', op: 'insert', item: 'disquette-saut' })).toBe(true);
-    settle(world, 1);
-    expect(world.can('jump')).toBe(true);
+    for (const disk of ['disquette-lampe', 'disquette-saut']) {
+      if (world.consoles.get('console')?.disk) expect(world.apply({ type: 'console', entity: 'console', op: 'eject' })).toBe(true);
+      expect(world.apply({ type: 'console', entity: 'console', op: 'insert', item: disk })).toBe(true);
+      settle(world, 1);
+    }
+    expect(world.can('jump') && world.can('lamp')).toBe(true);
+    expect(world.can('camera')).toBe(false);
     // Through the crawl passage into the dark storeroom, its switch.
     at(world, 5, -2, -Math.PI / 2);
     drive(world, 1, 0, 2.5);
     expect(world.player[0]).toBeGreaterThan(6.5);
-    at(world, 9, -3.3);
-    expect(world.interact('interrupteur')).toBe(true);
+    // The lamp on the sensor: the exit unlocks, and stays so once the lamp is off.
+    at(world, 9, -2.6);
+    expect(world.apply({ type: 'lamp' })).toBe(true);
+    settle(world, 1);
+    expect(world.active('capteur')).toBe(true);
+    world.apply({ type: 'lamp' });
+    settle(world, 1);
+    expect(world.active('capteur')).toBe(false);
     // The office threshold: blocked by driving, a hop gets onto it.
     at(world, 4.6, 2, -Math.PI / 2);
     drive(world, 1, 0, 1.5);

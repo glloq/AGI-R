@@ -1,20 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { consoleRoom } from '../src/content/console-lab';
-import { modulesRoom } from '../src/content/modules-lab';
+import { hangarRoom, MEZZANINE } from '../src/content/demos/hangar';
 import { roomSchema, type Room } from '../src/content/room';
 import { Journey } from '../src/runtime/journey';
 import { World } from '../src/runtime/world';
 
-function near(world: World, x: number, z: number) {
-  world.player.splice(0, 3, x, 0, z);
+function near(world: World, x: number, z: number, y = 0) {
+  world.player.splice(0, 3, x, y, z);
   world.drive(0, 0, 1 / 30);
 }
 
-/** Picks up the floppy `disk` and installs it into the powered console of the modules room. */
-function install(world: World, disk: 'disk-lamp' | 'disk-jump') {
-  near(world, disk === 'disk-lamp' ? -1.2 : 1.2, 0.95);
+/**
+ * Picks up the floppy `disk` and installs it into the powered console of the « Hangar » demo
+ * (the lamp floppy lies on the hall floor, the jump floppy on the mezzanine).
+ */
+function install(world: World, disk: 'disquette-lampe' | 'disquette-saut') {
+  if (disk === 'disquette-lampe') near(world, 1.2, -2.4);
+  else near(world, -5.4, -2.6, MEZZANINE);
   expect(world.apply({ type: 'interact', entity: disk })).toBe(true);
-  near(world, -0.6, -1.75);
+  near(world, 0, -3);
   if (!world.consoles.get('console')?.power) expect(world.apply({ type: 'console', entity: 'console', op: 'power-on' })).toBe(true);
   if (world.consoles.get('console')?.disk) expect(world.apply({ type: 'console', entity: 'console', op: 'eject' })).toBe(true);
   expect(world.apply({ type: 'console', entity: 'console', op: 'insert', item: disk })).toBe(true);
@@ -33,12 +37,12 @@ describe('capacités du robot dans le monde', () => {
   });
 
   it('disk : lampe et saut refusés avant la disquette, acceptés après, pour de bon', () => {
-    const world = new World(modulesRoom());
+    const world = new World(hangarRoom());
     expect(world.capability('lamp')).toBe('locked');
     expect(world.apply({ type: 'lamp' })).toBe(false);
     expect(world.body.lamp).toBe(false);
     expect(world.apply({ type: 'jump' })).toBe(false);
-    install(world, 'disk-lamp');
+    install(world, 'disquette-lampe');
     expect(world.installed).toEqual(['lamp']);
     expect(world.apply({ type: 'lamp' })).toBe(true);
     expect(world.body.lamp).toBe(true);
@@ -46,15 +50,15 @@ describe('capacités du robot dans le monde', () => {
     expect(world.apply({ type: 'lamp' })).toBe(true);
     expect(world.can('jump')).toBe(false);
     // Ejecting the floppy does not remove the module.
-    install(world, 'disk-jump');
-    expect(world.consoles.get('console')?.disk).toBe('disk-jump');
+    install(world, 'disquette-saut');
+    expect(world.consoles.get('console')?.disk).toBe('disquette-saut');
     expect([...world.installed].sort()).toEqual(['jump', 'lamp']);
-    near(world, 0, 1.4);
+    near(world, -2, 2.8);
     expect(world.apply({ type: 'jump' })).toBe(true);
   });
 
-  it('off : interdit même acquis ; la caméra de la salle des modules est désactivée', () => {
-    const world = new World(modulesRoom());
+  it('off : interdit même acquis ; l’appareil photo du Hangar est désactivé', () => {
+    const world = new World(hangarRoom());
     expect(world.capability('camera')).toBe('off');
     const forbidden = new World(withSettings(consoleRoom(), { lamp: 'off', gripper: 'off', projector: 'off' }), { acquired: new Set(['lamp']) });
     expect(forbidden.apply({ type: 'lamp' })).toBe(false);
@@ -63,11 +67,11 @@ describe('capacités du robot dans le monde', () => {
   });
 
   it('une disquette de capacité refusée par la console n’installe rien', () => {
-    const room = modulesRoom();
+    const room = hangarRoom();
     const strict = roomSchema.parse({ ...room, entities: room.entities.map(entity => entity.id === 'console' && entity.mechanism?.type === 'ai-console'
-      ? { ...entity, mechanism: { ...entity.mechanism, accepts: ['disk-jump'] } } : entity) });
+      ? { ...entity, mechanism: { ...entity.mechanism, accepts: ['disquette-saut'] } } : entity) });
     const world = new World(strict);
-    install(world, 'disk-lamp');
+    install(world, 'disquette-lampe');
     expect(world.installed).toEqual([]);
     expect(world.can('lamp')).toBe(false);
   });
@@ -96,29 +100,29 @@ describe('capacités du robot dans le monde', () => {
   });
 
   it('instantané : les modules installés sont gardés et rejoués à l’identique', () => {
-    const world = new World(modulesRoom());
-    install(world, 'disk-lamp');
+    const world = new World(hangarRoom());
+    install(world, 'disquette-lampe');
     const snapshot = JSON.parse(JSON.stringify(world.snapshot()));
     expect(snapshot.capabilities).toEqual(['lamp']);
-    const restored = World.restore(modulesRoom(), snapshot)!;
+    const restored = World.restore(hangarRoom(), snapshot)!;
     expect(restored.can('lamp')).toBe(true);
     // Older snapshots (no field) restore without modules.
     const { capabilities: _ignored, ...older } = snapshot;
     void _ignored;
-    expect(World.restore(modulesRoom(), older)!.can('lamp')).toBe(false);
+    expect(World.restore(hangarRoom(), older)!.can('lamp')).toBe(false);
     // A lamp saved on where it is not available comes back off.
     const lit = { ...older, body: { ...older.body, lamp: true } };
-    expect(World.restore(modulesRoom(), lit)!.body.lamp).toBe(false);
+    expect(World.restore(hangarRoom(), lit)!.body.lamp).toBe(false);
   });
   it('une restauration refusée ne touche pas l’ensemble partagé des modules', () => {
-    const world = new World(modulesRoom());
-    install(world, 'disk-lamp');
+    const world = new World(hangarRoom());
+    install(world, 'disquette-lampe');
     const snapshot = JSON.parse(JSON.stringify(world.snapshot()));
     const shared = new Set<'lamp' | 'jump'>();
-    // Robot inside the east wall: the snapshot is refused at the very last check.
-    expect(World.restore(modulesRoom(), { ...snapshot, player: [2.5, 0, 0] }, { acquired: shared })).toBeUndefined();
+    // Robot inside the storeroom's east wall: the snapshot is refused at the very last check.
+    expect(World.restore(hangarRoom(), { ...snapshot, player: [10, 0, -2] }, { acquired: shared })).toBeUndefined();
     expect(shared.size).toBe(0);
-    expect(World.restore(modulesRoom(), snapshot, { acquired: shared })).toBeDefined();
+    expect(World.restore(hangarRoom(), snapshot, { acquired: shared })).toBeDefined();
     expect([...shared]).toEqual(['lamp']);
   });
 });
@@ -130,21 +134,21 @@ describe('capacités dans une campagne', () => {
       links: [{ from: 'console-2', to: 'niche-door', input: 'in' }] };
   };
   const manifest = (capabilities?: Record<string, string>) => ({
-    id: 'modules-test', entry: 'modules-lab', ...(capabilities ? { capabilities } : {}),
+    id: 'modules-test', entry: 'demo-hangar', ...(capabilities ? { capabilities } : {}),
     routes: [],
   });
 
   it('la campagne règle les capacités de toutes ses salles ; la salle l’emporte', () => {
-    const journey = new Journey([consoleRoom(), second()].map(room => ({ ...room })).concat([modulesRoom()]), manifest({ lamp: 'disk', zoom: 'off' }));
-    expect(journey.active.room.id).toBe('modules-lab');
+    const journey = new Journey([consoleRoom(), second()].map(room => ({ ...room })).concat([hangarRoom()]), manifest({ lamp: 'disk', zoom: 'off' }));
+    expect(journey.active.room.id).toBe('demo-hangar');
     expect(journey.active.capability('zoom')).toBe('off');
     expect(journey.active.capability('lamp')).toBe('locked');
   });
 
   it('un module installé sert dans toutes les salles, survit au nouvel essai et à la sauvegarde', () => {
-    const rooms = [modulesRoom(), consoleRoom()];
+    const rooms = [hangarRoom(), consoleRoom()];
     const journey = new Journey(rooms, manifest({ lamp: 'disk' }));
-    install(journey.active, 'disk-lamp');
+    install(journey.active, 'disquette-lampe');
     expect(journey.installed).toEqual(['lamp']);
     const restarted = journey.restartActive();
     expect(restarted.can('lamp')).toBe(true);
