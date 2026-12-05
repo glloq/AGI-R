@@ -1,5 +1,25 @@
 # État du prototype AGI-R
 
+## Plan 2D : portes sur un mur extérieur, fermées tant qu'elles ne mènent nulle part (2026-12-05)
+
+Branche `claude/magical-lovelace-2nh3wx`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel).**
+
+- **Validation** (`checkFloorPlan`, `src/content/floor-plan.ts`) :
+  - une porte qui monte ou une porte coulissante est acceptée sur un mur extérieur (`leadsNowhere`) ;
+  - un passage, une arche ou un passage bas y restent refusés, car ils ouvriraient sur le vide ;
+  - une porte à cheval entre un mur intérieur et l'extérieur est refusée.
+- **Construction** :
+  - la porte est générée fermée, solide et sans mécanisme, avec le libellé « Porte condamnée · *pièce* » ;
+  - pas de volume d'approche ni de fil ;
+  - le linteau porte le nom de la seule pièce.
+- **Évolution du plan** (`applyFloorPlan`) : une pièce ajoutée derrière en fait une vraie porte, avec son approche. Si la pièce disparaît, la porte se referme et les fils de l'auteur vers elle sont retirés.
+- **Plan 2D** (`src/apps/plan/render.ts`, `floor-plan-dialog.ts`) : la porte est tracée en gris pointillé, et la barre indique « Condamnée : ne mène nulle part » à la place de « S'ouvre à l'approche ». Le message de refus dit ce qui est permis.
+- **Tests** :
+  - `npm test` : 157 fichiers, 2 524 passés, 2 ignorés. Nouveau cas dans `tests/floor-plan.test.ts` : porte extérieure fermée, sans mécanisme ni approche, qui bloque l'ouverture ; elle s'ouvre quand une pièce est ajoutée derrière ; refermée, son fil est retiré ; le passage reste refusé.
+  - Navigateur : `agir-studio.spec.ts` « plan d'étage » (2 passés), avec passage refusé puis porte acceptée sur le mur extérieur de la nouvelle pièce.
+
 ## Éditeur : repère de rotation de la caméra d'édition (2026-12-05)
 
 Branche `claude/magical-lovelace-2nh3wx`.
