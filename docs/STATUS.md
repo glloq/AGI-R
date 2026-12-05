@@ -1,5 +1,27 @@
 # État du prototype AGI-R
 
+## Joueur : clic droit pour la lampe, bouton « Expo auto » retiré ; arborescence en cubes, icônes robot et soleil (2026-12-05)
+
+Branche `claude/magical-lovelace-2nh3wx`.
+
+**État : implémenté et testé (navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Clic droit en jeu** (`src/apps/session.ts`) : il ne passe plus aux jumelles, qui changeaient la vue ; elles restent sur B. Il allume ou éteint la lampe du robot, comme F.
+  - Il passe par la même action que F, donc il est refusé avec sa raison si la capacité « Lampe » est interdite dans le niveau ou attend sa disquette.
+  - Un glisser au clic droit ne tourne pas la vue. En édition, le clic droit déplace toujours la vue.
+  - Les aides du joueur et du Lab l'indiquent.
+  - L'état est exposé sur le canvas (`data-robot-lamp`) pour les tests.
+- **Bouton « Expo auto »** retiré de la vue du robot (`src/apps/robot-view-hud.ts`) : les photos sont en exposition automatique. Aucune logique ne lit les pixels, et les énigmes photo restent vérifiées.
+- **Arborescence** :
+  - le type de mesh est un petit cube isométrique, gris, vert ou bleu, et un cube jaune en pointillés pour un déclencheur ;
+  - le robot a son icône à gauche du nom, la lumière globale et ses soleils une icône soleil, « Ciel et sol » une icône de ciel.
+- **Tests** :
+  - `npm run typecheck`, `npm run lint` : OK.
+  - `npm test` : 156 fichiers, 2 522 passés, 2 ignorés.
+  - Navigateur (`player`, `photo-optics`, `mesh-config`, `capabilities`, `interface` et les tests de l'arborescence et du plan d'étage d'`agir-studio`) : tous passés.
+  - Deux nouveaux tests joueur : sur la démo, pas de bouton d'exposition, le clic droit allume puis éteint la lampe sans bouger la caméra ; sur la salle des modules, le clic droit est refusé tant que la disquette n'est pas installée.
+  - Le test photo n'utilise plus le bouton d'exposition.
+
 ## Lab : Config Mesh dans l'inspecteur, arborescence par salle avec le type de mesh (ADR 0079) (2026-12-05)
 
 Branche `claude/magical-lovelace-2nh3wx`, base `38b1457`.
@@ -43,7 +65,7 @@ Branche `claude/magical-lovelace-2nh3wx`, base `38b1457`.
   - `npm test` : 156 fichiers, 2 522 passés, 2 ignorés. Nouveaux : `mesh-config`, `mesh-registry`, `collision-bake` (dont le changement de modèle et le verrou), `mesh-config-lab` (registres, conduite sous la table, à travers le rideau, arrêt sur la vitre et le mur invisible ; un contrôle sans cuisson confirme que la table arrête le robot).
   - `npm run build` : OK.
   - Navigateur : `tests/e2e/mesh-config.spec.ts`, 1 passé. Il couvre l'ordre de l'arborescence, les marques, la section avant « Apparence », les réglages par type, l'annulation et le rétablissement, l'option robot, le LOD verrouillé, la salle entière et « Voir les collisions ».
-  - Suite navigateur complète : en cours au moment de ce commit, résultat ajouté au commit suivant.
+  - Suite navigateur complète à `bdbc4d2` (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off`, rendu logiciel, 20,5 min) : 189 passés, 1 échoué. L'échec est `engine-settings.spec.ts` « filtrage des ombres sans compiler de shader » (32 programmes au lieu de 31), qui échoue déjà sur `main`.
 - **Limites** :
   - Pas de cuisson depuis un modèle importé (GLB) : il garde ses boîtes.
   - L'enveloppe est faite de tranches de boîtes, le moteur ne collisionnant que des boîtes.

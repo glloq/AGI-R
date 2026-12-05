@@ -63,7 +63,6 @@ test('photo d’une projection : la photo de A projetée sur B garde l’image A
   await canvas.focus();
   await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
-  await page.locator('[data-photo-tool="exposure"]').click();
   await canvas.focus();
   await page.keyboard.press('e');
   await expect(canvas).toHaveAttribute('data-photos', '1');
