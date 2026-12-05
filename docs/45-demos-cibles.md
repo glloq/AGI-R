@@ -1,6 +1,6 @@
 # 45 — Démos cibles : couvrir toutes les capacités du Lab
 
-**Statut : proposition, à valider par le concepteur.** Rédigé le 2026-12-04 sur la base `6941117` (schéma de salle v30). Rien n’est construit.
+**Statut : proposition ; salle 1 construite (pilote).** Rédigé le 2026-12-04 sur la base `6941117` (schéma v30), mis à jour le 2026-12-05 sur `main` `ba4d4e4` (schéma v32). La salle 1 existe (§ 9) ; les salles 2 à 7 restent à construire.
 
 ## 1. Constat
 
@@ -44,13 +44,18 @@ Un site industriel et de recherche abandonné, une pièce par étage. Les salles
 | 6 | Entrepôt vertical | Construction, Toit et extérieur | Niveaux, escaliers, ascenseurs, saut, batterie, portes à charnière horizontale |
 | 7 | Cœur AGI-R | Électricité et machines, Robotique | Console finale, disquettes, cinématique, fin de campagne |
 
-### Salle 1 — Accueil (prise en main)
+### Salle 1 — Accueil (prise en main) — construite
 
-- **Chaîne :** le robot entre par l’`exit`. L’interphone (`speaker`) donne un code à quatre chiffres. Le digicode (`keypad`) ouvre la porte battante du bureau (`door` + `swing`).
-- Dans le bureau, la console AGI-R est éteinte (`ai-console`, `greeting`, visages). La disquette « Module lampe » (`item` + `disk.kind: capability`, `grants: lamp` ; réglage de niveau `capabilities.lamp: disk`) installe la lampe une fois insérée.
-- La lampe révèle une consigne peinte (`decal` + `reveal: robot-lamp`). Elle donne la réponse du terminal (`terminal`, `hint`). Le Ghost Protocol est actif : d’anciens codes notés au mur donnent un message sans rien ouvrir.
-- Le terminal ouvre la porte vitrée coulissante (`door` sans `swing`, détecteur de présence = `zone`).
-- **Aussi :** interrupteur et plafonnier (`switch`, `light`, `lamp` voyant), panneau de commandes (`decal` document `panel`), carnet (N), écran de chargement propre au niveau, humeurs du robot à l’arrêt, objectifs en `sequence`.
+Plan : un hall au sud, et derrière une cloison deux pièces au nord, le bureau (ouest) et le couloir de service (est).
+
+- **Hall :** en quittant le paillasson, le haut-parleur de plafond accueille R-01 (`zone` → `speaker`). L’interphone (`speaker`) donne le code 4091. Le digicode (`terminal` sur le modèle `digicode`) ouvre la porte battante du bureau (`door` + `swing`). La porte reste ouverte une fois le code donné.
+- **Bureau :** la disquette « Module lampe » (`item` + `disk.kind: capability`, `grants: lamp` ; réglage de niveau `capabilities.lamp: disk`) est au sol. Il faut allumer la console AGI-R (`ai-console`, `greeting`, visages) et l’y insérer : la lampe [F] est installée. Un interrupteur commande le plafonnier du bureau (`switch` → `light`).
+- **Mot de passe :** peint au ras du sol sur le mur ouest (`decal`, `reveal: robot-lamp`, `clue`), il n’apparaît que sous la lampe du robot, même plafonnier allumé.
+- **Terminal :** près de la porte vitrée, il demande le mot de passe (`terminal`, `hint`). La note de service de 1998, au mur du hall, donne l’ancien mot de passe : le Ghost Protocol le refuse avec son message, sans rien ouvrir.
+- **Porte vitrée :** elle coulisse quand R-01 est devant **et** que le mot de passe est donné (`zone` + `terminal` → `and` → `door`).
+- **Couloir de service :** sombre. L’interrupteur « Alimentation du couloir » allume le plafonnier, déverrouille le monte-charge (`exit`, `locked`) et fait parler le haut-parleur du couloir.
+- **Aussi :** panneau des commandes (`decal` `document` `panel`), écran de chargement propre au niveau (titre et deux transmissions), réactions à l’arrêt, lueur de nuit des commandes, carnet (annonces), objectifs du Lab en `sequence`.
+- **Écart avec la proposition :** le digicode est un `terminal` (modèle du kit), pas un `keypad`. Le `keypad` passe à la salle 3.
 
 ### Salle 2 — Atelier de production (automatismes)
 
@@ -122,7 +127,7 @@ Liste de contrôle. Chaque ligne doit apparaître au moins une fois dans une dé
 | Bouton à compteur | `counter` | 3 (appuis répétés sur la sonnette du sas) |
 | Bouton à crans, sélecteur | `step-button`, `selector` | 3, 2 |
 | Manivelle, levier, volant | `crank`, `lever` | 2, 3, 4, 6 |
-| Digicode, clavier | `keypad` | 1, 3 |
+| Digicode (terminal), clavier à mélodie | `terminal` (modèle `digicode`), `keypad` | 1, 3 |
 | Terminal (indice, Ghost Protocol) | `terminal` (`hint`, `ghost`) | 1 |
 | Plaque, zone invisible | `plate`, `zone` | 6, 1 |
 | Interaction focalisée (panneau E) | runtime | toutes |
@@ -131,13 +136,15 @@ Liste de contrôle. Chaque ligne doit apparaître au moins une fois dans une dé
 
 | Capacité | Schéma | Salle |
 |---|---|---|
-| Portes logiques | `not`, `and`, `or`, `xor` | 3, 4 |
+| Portes logiques, jusqu’à 4 entrées et « au moins N » (v32) | `not`, `and`, `or`, `xor` | 1, 3, 4 |
 | Nombres | `sum`, `compare` (les 5 modes), `to-number`, `number-select`, `boolean-select` | 2, 3 |
 | Transmission (nombre × rapport) | `gear` | 2, 5 |
-| Mémoire, temps | `latch`, `signal-timer`, `tick-delay`, `sequence` | 2, 3 |
+| Mémoire, temps | `latch` (bascule v31), `signal-timer` (modes v31), `tick-delay`, `sequence` | 2, 3 |
+| Compteur qui monte et descend (v31) | `count` | 2 |
+| État du niveau : démarré, objectif, terminé (v31) | `game-state` | 7 |
 | « Pourquoi ? » (graphe lu à l’envers) | `runtime/explain.ts` | 3 (montré au Lab) |
 
-`compare` a cinq modes (`equal`, `at-least`, `at-most`, `between`, `one-of`) : la démo en montre deux. Les trois autres restent couverts par les fixtures.
+`compare` a cinq modes (`equal`, `at-least`, `at-most`, `between`, `one-of`) et compare deux nombres depuis v32 : la démo en montre deux. Les autres restent couverts par les fixtures. `sum` calcule aussi une différence, un produit, un minimum ou un maximum (v31).
 
 ### C. Portes et passages
 
@@ -258,25 +265,25 @@ Liste de contrôle. Chaque ligne doit apparaître au moins une fois dans une dé
 - **Modèle importé :** au moins un, articulé (le bras robotique).
 - **Surfaces :** matériaux de surface et textures importées (`surface`, `texture`) dans au moins une salle.
 
-## 6. Matrice des 59 mécanismes
+## 6. Matrice des 61 mécanismes
 
-Vérifiée sur la liste de `mechanisms` dans `src/content/room.ts` (schéma v30).
+Vérifiée sur la liste de `mechanisms` dans `src/content/room.ts` (schéma v32).
 
 | Salle | Mécanismes |
 |---|---|
-| 1 Accueil | `exit`, `switch`, `light`, `lamp`, `decal`, `speaker`, `keypad`, `door`, `zone`, `terminal`, `item`, `ai-console` |
-| 2 Atelier | `animation`, `animation-state`, `animation-value`, `conveyor`, `articulated`, `selector`, `printer`, `weight-plate`, `compare`, `crank`, `gear`, `timed-button`, `signal-timer`, `latch` |
-| 3 Sécurité | `security-camera`, `socket`, `not`, `and`, `or`, `xor`, `tick-delay`, `facing-sensor`, `light-sensor`, `sequence`, `counter`, `step-button`, `lever`, `sum`, `boolean-select`, `number-select`, `to-number` |
+| 1 Accueil (construite) | `exit`, `switch`, `light`, `decal`, `speaker`, `door`, `zone`, `terminal`, `item`, `ai-console` |
+| 2 Atelier | `animation`, `animation-state`, `animation-value`, `conveyor`, `articulated`, `selector`, `printer`, `weight-plate`, `compare`, `crank`, `gear`, `timed-button`, `signal-timer`, `latch`, `count`, `lamp` |
+| 3 Sécurité | `security-camera`, `keypad`, `socket`, `not`, `and`, `or`, `xor`, `tick-delay`, `facing-sensor`, `light-sensor`, `sequence`, `counter`, `step-button`, `lever`, `sum`, `boolean-select`, `number-select`, `to-number` |
 | 4 Optique | `projector`, `receiver`, `mirror`, `splitter`, `prism`, `optical-filter`, `slider`, `lens`, `aperture` |
 | 5 Chambre noire | `photo-clue`, `photo-reader`, `photo-projector`, `photo-matrix` |
 | 6 Entrepôt | `elevator`, `push-block`, `plate` |
-| 7 Cœur | (aucun nouveau type : console, disquettes, cinématique) |
+| 7 Cœur | `game-state` (console, disquettes, cinématique) |
 
-59 types, chacun placé au moins une fois. Les salles reprennent les types des autres salles quand l’énigme le demande.
+61 types, chacun placé au moins une fois. Les salles reprennent les types des autres salles quand l’énigme le demande.
 
 ## 7. Points à trancher
 
-1. **Format des démos.** Documents JSON v30 édités au Studio (recommandé : c’est le format d’un auteur, ils passent par `migrateRoom` comme les autres) ou constructeurs TypeScript comme les salles actuelles du Lab.
+1. **Format des démos.** Documents JSON au schéma courant (v32), édités au Studio (recommandé : c’est le format d’un auteur, ils passent par `migrateRoom` comme les autres) ou constructeurs TypeScript comme les salles actuelles du Lab.
 2. **Capacités encore en développement.** Elles entrent dans les démos une fois stables. La salle qui les accueillera est à choisir au cas par cas. En attendant, une station de fixture suffit (AGENTS.md demande une scène reproductible, pas une salle).
 3. **Budgets.** Les salles 2 (animations, bras, convoyeur) et 5 (ombre, 3 projections) sont les plus chargées. Elles se mesurent en Eco dès la première version. Si une salle dépasse, on la coupe en deux plutôt que de retirer un indice.
 4. **Le banc de charge ANIM-06** reste une fixture de mesure, hors démo.
@@ -286,7 +293,7 @@ Vérifiée sur la liste de `mechanisms` dans `src/content/room.ts` (schéma v30)
 ## 8. Ordre de réalisation proposé
 
 1. Valider ce document (périmètre, 7 salles, format).
-2. **Salle 1 en pilote**, construite au Studio. Mesurer le temps de construction, noter chaque manque du Studio rencontré.
+2. **Salle 1 en pilote** : faite (§ 9).
 3. Salles 2 et 3 : la logique et les automatismes, les plus exposés aux évolutions en cours.
 4. Salles 4 et 5 : optique et photo, avec la parité `tests/optics-parity.test.ts`.
 5. Salles 6 et 7, puis la campagne complète en e2e.
@@ -299,3 +306,20 @@ Vérifiée sur la liste de `mechanisms` dans `src/content/room.ts` (schéma v30)
    - vitrine actuelle → remplacée par l’entrée de la campagne.
 
    Les stations des salles de présentation restent des fixtures.
+
+## 9. Salle 1 construite : comment, et ce qu’elle a appris
+
+- **Fichier :** `src/content/demos/accueil.json`, document de niveau au schéma v32 (60 entités, 11 liens). Il s’ouvre au Lab (`?page=lab&scene=demo-accueil`), chargé à part (son propre morceau au build), et s’édite au Studio comme tout niveau.
+- **Fabrication :** assemblée avec les fonctions du Studio, une seule fois, par un script jetable : `createClosedRoom` (pièce), `insertPrefab` (`intercom-code`, `door-auto-glass`), `createPiece` (décor du catalogue : pièces Accueil et réunion, Bureau, Archives, Partout). Le document produit est validé par `roomSchema`. Le script n’est pas gardé : le JSON est la source, il se modifie au Studio.
+- **Écart avec « construite au Studio » :** la salle n’a pas été posée à la souris. Le temps de construction d’un auteur n’est donc pas mesuré, et les manques de l’outil ne sont pas encore relevés. À faire : une reconstruction à la main par un auteur, chronométrée.
+- **Ce qu’elle a appris :**
+  - une porte battante ouverte à 90° barre le passage le long de la cloison : on la contourne. À garder en tête pour placer les objets derrière une porte ;
+  - les prefabs ne se tournent que d’un demi-tour (`turnedPrefab`) : les cloisons sont donc toutes est-ouest ;
+  - le digicode du kit est un `terminal` ; le `keypad` sert aux mélodies.
+- **Tests :**
+  - `tests/demo-accueil.test.ts` (5) : schéma courant et aucune erreur de niveau ; modèles adaptés à leur mécanisme ; parcours complet dans la simulation ; porte du bureau qui reste ouverte ; lampe refusée sans disquette ;
+  - `tests/e2e/demo-accueil.spec.ts` : la salle jouée au clavier dans le navigateur, de l’accueil au monte-charge ;
+  - objectifs du Lab : `demo-accueil` dans `sandbox-objectives.ts` (interphone et digicode, console, mot de passe lu, terminal, alimentation du couloir).
+- **Mesuré** (une série, rendu logiciel, depuis le départ, 4 directions) : au pire 47 appels de rendu et 8 046 triangles en Éco, pour un budget de 50 et 30 000. La salle tient, mais à 3 appels de la limite Éco : les salles 2 et 5, plus chargées, devront regrouper le décor ou se couper en deux.
+- **Non mesuré :** l’intérieur du bureau et du couloir, le temps d’image. Rien n’est qualifié sur matériel.
+- **Test navigateur :** 3 passages sur 3.

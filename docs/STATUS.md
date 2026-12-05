@@ -1,12 +1,28 @@
 # État du prototype AGI-R
 
-## Démos cibles : inventaire et proposition (2026-12-04)
+## Démo 1 « Accueil » : première salle de la campagne de démonstration (2026-12-05)
 
-Branche `claude/vigilant-franklin-6pff6q`. Document : [docs/45](45-demos-cibles.md). **Proposition à valider, rien n’est construit.**
+Base `main` `ba4d4e4` (fusionnée dans la branche `claude/vigilant-franklin-6pff6q`). Plan des démos : [docs/45](45-demos-cibles.md) (§ 9 pour cette salle).
 
-- Inventaire de ce qu’une démo doit couvrir : types de mécanismes du schéma, pistes et événements d’animation, capacités du robot, réglages de niveau, campagne.
-- Proposition : une campagne de démonstration de 7 salles construites au Studio, avec une matrice qui place chaque type de mécanisme.
-- Rôles séparés : fixtures figées (stations SB, salles JSON v1), démos, une seule galerie de modèles.
+**État : implémenté et testé (simulation, navigateur en rendu logiciel). Schéma inchangé (v32), aucun code du moteur modifié. Appels de rendu et triangles mesurés en rendu logiciel depuis le départ ; temps d’image non mesuré ; rien n’est qualifié sur matériel.**
+
+- **Demande du concepteur.** Après l’inventaire des démos (docs/45, renuméroté de 41 en 45 : le 41 existe sur `main`), « faire une map » au format courant avec le `main` actuel. Salle 1, le pilote proposé.
+- **Salle** : `src/content/demos/accueil.json`, document de niveau v32, 60 entités, 11 liens, chargé par le Lab en morceau séparé (`?page=lab&scene=demo-accueil`, deuxième entrée du catalogue). Hall, bureau, couloir de service :
+  - l’interphone donne le code du digicode ;
+  - la disquette « Module lampe », insérée dans la console AGI-R, installe la lampe ;
+  - la lampe seule révèle le mot de passe peint au ras du sol ;
+  - au terminal, l’ancien mot de passe de 1998 est refusé par le Ghost Protocol ;
+  - la porte vitrée exige présence **et** mot de passe ;
+  - l’alimentation du couloir allume, déverrouille le monte-charge et l’annonce.
+  Réglages de niveau : lampe par disquette, Ghost Protocol, écran de chargement propre, réactions à l’arrêt, lueur de nuit.
+- **Fabrication** : `createClosedRoom`, `insertPrefab` (`intercom-code`, `door-auto-glass`) et `createPiece` (décor du catalogue), assemblés une fois par un script jetable, puis validés par `roomSchema`. Le JSON est la source ; il s’édite au Studio. La salle n’a pas été posée à la souris : le temps de construction d’un auteur n’est pas mesuré.
+- **Objectifs du Lab** (`sandbox-objectives.ts`, `demo-accueil`) : digicode, console, mot de passe lu, terminal, alimentation du couloir.
+- **docs/45 mis à jour** : schéma v32, 61 types de mécanismes (nouveaux : `count`, `game-state`), matrice revérifiée contre `room.ts`, salle 1 décrite telle que construite.
+- **Tests (commandes et résultats exacts).** `npm run typecheck` : sans erreur. `npm run lint` : sans erreur. `npm test` : **151 fichiers, 2 487 tests passés, 2 ignorés**, dont `tests/demo-accueil.test.ts` (5 : schéma courant et aucune erreur de niveau, modèles adaptés, parcours complet en simulation, porte du bureau qui reste ouverte, lampe refusée sans disquette). `npm run build` : réussi. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test tests/e2e/demo-accueil.spec.ts --trace off --repeat-each=3` : **3 passés (6,9 min)** ; la salle jouée au clavier, de l’accueil au monte-charge. Une première répétition avait échoué : le test relisait la trace des signaux sans avancer l’horloge en pause ; il l’avance désormais à chaque relecture. Suite e2e complète non relancée.
+- **Mesure (une série, Lab, Chromium SwiftShader, robot au départ, 4 directions).** Pire cas regard au nord : Éco **47 appels / 8 046 triangles** (budget 50 / 30 000), Normal 47 / 8 046 (budget 100 / 75 000), Fluide 46 / 4 632. Textures estimées : 5,0 Mo (Éco), 15,5 Mo (Normal), 17,0 Mo (Fluide). Référence, « Haut-parleurs et interphone » mesurée de même : 48 appels / 5 228 triangles en Éco. Dans le budget, mais à 3 appels de la limite Éco. Pas mesuré : le bureau et le couloir vus de l’intérieur, le temps d’image ; rien sur matériel.
+- **Vérifié à l’œil** (captures, Lab, rendu logiciel) : sous-titre de l’interphone, mot de passe lisible sous la lampe, porte vitrée ouverte, annonce du couloir.
+- **Limites** : les prefabs ne tournent que d’un demi-tour, donc toutes les cloisons sont est-ouest ; une porte battante ouverte barre le passage le long de la cloison ; le monte-charge ne mène encore nulle part (salle 2 à construire).
+- **Suite** : avis du concepteur sur la salle ; reconstruction chronométrée par un auteur au Studio ; mesure depuis l’intérieur du bureau et du couloir, temps d’image ; salle 2 (atelier de production), qui devra surveiller le budget de 50 appels en Éco.
 
 ## Studio : suite d'actions dans « Automatiser » — « alors A, attendre, B, répéter », écrite en séquence d'« Animer » (lot AT-21, action A13) (2026-12-04)
 

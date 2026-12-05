@@ -28,6 +28,8 @@ export function withLabObjectives(key: string, room: unknown): unknown {
 }
 
 export const sandboxObjectives: Readonly<Record<string, SandboxObjective>> = {
+  'demo-accueil': { steps: [['intercom-code-1-keypad', true], ['console', true], ['password', true], ['terminal', true], ['corridor-switch', true]],
+    manual: 'Prendre le monte-charge [E] ; vérifier en profil Éco que le mot de passe reste lisible à la lampe et que la note de 1998 se lit.' },
   switch: { steps: [['gate', true], ['indicator', true], ['gate', false]], manual: 'Franchir la porte ouverte et vérifier qu’elle bloque le passage une fois fermée.' },
   socket: { steps: [['socket', true], ['gate', true], ['socket', false], ['gate', false]], manual: 'Vérifier que le retrait rend exactement un module au robot.' },
   optics: { steps: [['receiver', true], ['indicator', true], ['receiver', false]], manual: 'Voir le rayon réfléchi puis détourné, notamment en profil économique.' },
