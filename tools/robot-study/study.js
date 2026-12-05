@@ -246,25 +246,26 @@ window.exportGlb = async (design, pose) => {
  * `window.renderGlb(base64)` renvoie { png, size, triangles }.
  */
 /**
- * Pose humanoïde du modèle Blender AGIR_R1 (objets séparés, 3e envoi) : chaque objet reçoit une
- * transformation rigide autour de pivots estimés sur sa géométrie. Unités et axes du fichier
- * (avant +Z, haut +Y). Les noms d'objets sont ceux du fichier ; l'attribution bras / avant-bras
- * est une hypothèse (docs/41).
+ * Poses du modèle Blender AGIR_R1 (5e envoi, 2026-12-05) : chaque objet reçoit une transformation
+ * rigide autour de pivots lus ou estimés sur sa géométrie. Unités et axes du fichier (avant +Z,
+ * haut +Y). Modes : 'tank' (char debout : genoux montés, châssis à plat), 'tank-bras' (idem, mains
+ * en avant), 'humanoide'. L'attribution des pièces est une lecture du fichier (docs/41).
  */
 const AGIR_R1 = {
-  // Noms du fichier AGIR_R1v3.glb (4e envoi). `upper` = [barre du bras, bloc d'épaule],
-  // `fore` = [barre de l'avant-bras, main, poignet].
-  chassis: ['Cube001'], tube: 'Cylinder002', rod: 'Cylinder003', head: ['Cylinder'],
+  chassis: ['Cube004'], hip: 'Cube002', tube: 'Cylinder002', rod: 'Cylinder003', head: ['Cylinder'],
+  // `upper` = [barre du bras, moyeu d'épaule], `fore` = [barre de l'avant-bras, main].
   sides: [
-    { sign: 1, thigh: 'Cube002', shinUp: 'Cube018', upper: ['Cube012', 'Cube020'], fore: ['Cube013', 'Cube011', 'Cube014'] },
-    { sign: -1, thigh: 'Cube005', shinUp: 'Cube008', upper: ['Cube010', 'Cube016'], fore: ['Cube009', 'Cube006', 'Cube015'] },
+    { sign: 1, thigh: 'Cube017', shinUp: 'Cube015', upper: ['Cube001', 'Cube005'], fore: ['Cube006', 'Cube003'] },
+    { sign: -1, thigh: 'Cube016', shinUp: 'Cube014', upper: ['Cube007', 'Cube010'], fore: ['Cube008', 'Cube009'] },
   ],
 };
-async function poseHumanoid(model, options = {}) {
+async function poseModel(model, mode, options = {}) {
   const { Box3, Matrix4 } = await import('three');
-  const { knee = 3, neck = 4.3, spread = 12 } = options;
+  const { knee = 2.5, neck = 4.3, spread = 8 } = options;
+  const standing = mode === 'humanoide';
   model.updateMatrixWorld(true);
   const get = name => model.getObjectByName(name);
+  const centre = name => new Box3().setFromObject(get(name)).getCenter(new Vector3());
   const verts = name => {
     const out = [];
     get(name).traverse(node => {
@@ -274,7 +275,7 @@ async function poseHumanoid(model, options = {}) {
     });
     return out;
   };
-  /** Centre d'un bout arrondi d'une pièce allongée selon Z : à une demi-hauteur du bout. */
+  /** Centre du bout d'une pièce allongée selon Z (les sommets à moins de 1,2 du bout). */
   const end = (name, which) => {
     const all = verts(name);
     const zs = all.map(v => v.z);
@@ -282,8 +283,7 @@ async function poseHumanoid(model, options = {}) {
     const near = all.filter(v => Math.abs(v.z - edge) < 1.2);
     const ys = near.map(v => v.y);
     const xs = near.map(v => v.x);
-    const half = (Math.max(...ys) - Math.min(...ys)) / 2;
-    return new Vector3((Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2, edge + (which === 'front' ? -half : half));
+    return new Vector3((Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2, edge);
   };
   const T = v => new Matrix4().makeTranslation(v.x, v.y, v.z);
   const about = (rotation, pivot) => T(pivot).multiply(rotation).multiply(T(pivot.clone().negate()));
@@ -291,52 +291,57 @@ async function poseHumanoid(model, options = {}) {
   const Ry = degrees => new Matrix4().makeRotationY(degrees * Math.PI / 180);
   const apply = (names, matrix) => names.forEach(name => get(name).applyMatrix4(matrix));
   const lift = T(new Vector3(0, knee, 0));
-  // Hanche et genou : les deux bouts de la cuisse (côté +X ; l'autre est symétrique).
-  const kneePivot = end(AGIR_R1.sides[0].thigh, 'front').setX(0);
-  const hipPivot = end(AGIR_R1.sides[0].thigh, 'rear').setX(0);
-  const thighMatrix = lift.clone().multiply(about(Rx(90), kneePivot));
+  // Hanche : le repère vide posé par le concepteur. Genou : à l'aplomb du tibia, à la hauteur de la hanche.
+  const hipPivot = get(AGIR_R1.hip).getWorldPosition(new Vector3()).setX(0);
+  const kneePivot = new Vector3(0, hipPivot.y, centre(AGIR_R1.sides[0].shinUp).z);
+  const thighMatrix = standing ? lift.clone().multiply(about(Rx(90), kneePivot)) : lift.clone();
   const hipStanding = hipPivot.clone().applyMatrix4(thighMatrix);
-  const chassisMatrix = T(hipStanding.clone().sub(hipPivot)).multiply(about(Rx(-90), hipPivot));
-  const report = { kneePivot: kneePivot.toArray(), hipPivot: hipPivot.toArray() };
+  const chassisMatrix = standing ? T(hipStanding.clone().sub(hipPivot)).multiply(about(Rx(-90), hipPivot)) : lift.clone();
+  const report = { kneePivot: kneePivot.toArray(), hipPivot: hipPivot.toArray(), thigh: +(kneePivot.z - hipPivot.z).toFixed(2) };
+  // Bras : rangé (char), mains en avant (moyeu 190° par le haut, coude à 40°), ou pendant (debout).
+  const forward = mode === 'tank-bras';
   for (const side of AGIR_R1.sides) {
-    const shoulder = new Box3().setFromObject(get(side.upper[1])).getCenter(new Vector3());
-    const a = end(side.upper[0], 'rear');
-    const b = end(side.fore[0], 'rear');
-    const elbow = a.clone().add(b).multiplyScalar(0.5);
-    const upperMatrix = chassisMatrix.clone().multiply(about(Ry(-side.sign * spread), shoulder));
-    const foreMatrix = upperMatrix.clone().multiply(about(Rx(180), elbow));
-    if (side.sign > 0) Object.assign(report, { shoulder: shoulder.toArray(), elbow: elbow.toArray() });
+    const shoulder = centre(side.upper[1]);
+    const elbow = end(side.upper[0], 'rear').add(end(side.fore[0], 'rear')).multiplyScalar(0.5);
+    let upperMatrix = chassisMatrix.clone();
+    if (standing) upperMatrix.multiply(about(Ry(-side.sign * spread), shoulder));
+    if (forward) upperMatrix.multiply(about(Rx(190), shoulder)).multiply(about(Ry(side.sign * 6), shoulder));
+    let foreMatrix = upperMatrix.clone();
+    if (standing) foreMatrix.multiply(about(Rx(180), elbow));
+    if (forward) foreMatrix.multiply(about(Rx(-140), elbow));
+    if (side.sign > 0) Object.assign(report, { shoulder: shoulder.toArray(), elbow: elbow.toArray(), arm: +(shoulder.z - elbow.z).toFixed(2) });
     apply([side.shinUp], lift);
     apply([side.thigh], thighMatrix);
     apply(side.upper, upperMatrix);
     apply(side.fore, foreMatrix);
   }
-  const headPivot = new Box3().setFromObject(get('Cylinder003')).getCenter(new Vector3());
-  headPivot.z = new Box3().setFromObject(get('Cylinder')).min.z + 0.6;
-  // Cou télescopique : le fourreau reste dans le châssis (sa charnière de base ne bouge pas ici),
-  // la tige et la tête sortent de `neck`. La tige seule quitterait le fourreau : un étage
-  // intermédiaire est ajouté (pièce qui n'est pas dans le fichier du concepteur).
-  const out = T(new Vector3(0, 0, neck));
+  const headPivot = get(AGIR_R1.head[0]).getWorldPosition(new Vector3());
   const tube = new Box3().setFromObject(get(AGIR_R1.tube));
   const rod = new Box3().setFromObject(get(AGIR_R1.rod));
-  const from = tube.max.z - 0.3;
-  const to = rod.min.z + neck + 0.4;
   report.rodFreeTravel = +(tube.max.z - rod.min.z - 0.4).toFixed(2);
-  if (to > from) {
-    const { CylinderGeometry, MeshStandardMaterial } = await import('three');
-    const stage = new Mesh(new CylinderGeometry(0.55, 0.55, to - from, 8).rotateX(Math.PI / 2), new MeshStandardMaterial({ color: 0x9aa3a8, flatShading: true }));
-    stage.name = 'Cou_etage_2_ajoute';
-    stage.position.set((tube.min.x + tube.max.x) / 2, (tube.min.y + tube.max.y) / 2, (from + to) / 2);
-    stage.castShadow = true;
-    model.add(stage);
-    stage.updateMatrix();
-    stage.applyMatrix4(chassisMatrix);
+  if (standing) {
+    // Cou télescopique : le fourreau reste dans le châssis, la tige et la tête sortent de `neck`.
+    // La tige seule quitterait le fourreau : un étage intermédiaire est ajouté (hors fichier).
+    const out = T(new Vector3(0, 0, neck));
+    const from = tube.max.z - 0.3;
+    const to = rod.min.z + neck + 0.4;
+    if (to > from) {
+      const { CylinderGeometry, MeshStandardMaterial } = await import('three');
+      const stage = new Mesh(new CylinderGeometry(0.55, 0.55, to - from, 8).rotateX(Math.PI / 2), new MeshStandardMaterial({ color: 0x9aa3a8, flatShading: true }));
+      stage.name = 'Cou_etage_2_ajoute';
+      stage.position.set((tube.min.x + tube.max.x) / 2, (tube.min.y + tube.max.y) / 2, (from + to) / 2);
+      stage.castShadow = true;
+      model.add(stage);
+      stage.updateMatrix();
+      stage.applyMatrix4(chassisMatrix);
+    }
+    apply(AGIR_R1.head, chassisMatrix.clone().multiply(out).multiply(about(Rx(90), headPivot)));
+    apply([AGIR_R1.rod], chassisMatrix.clone().multiply(out));
+    apply([AGIR_R1.tube], chassisMatrix);
+  } else {
+    apply([...AGIR_R1.head, AGIR_R1.rod, AGIR_R1.tube], chassisMatrix);
   }
-  apply(AGIR_R1.head, chassisMatrix.clone().multiply(out).multiply(about(Rx(90), headPivot)));
-  apply([AGIR_R1.rod], chassisMatrix.clone().multiply(out));
-  apply([AGIR_R1.tube], chassisMatrix);
   apply(AGIR_R1.chassis, chassisMatrix);
-  report.headPivot = headPivot.toArray();
   model.updateMatrixWorld(true);
   return report;
 }
@@ -351,8 +356,8 @@ window.renderGlb = async (base64, colourise = false, pose = null) => {
   const hues = ['#e6194b', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4', '#46f0f0', '#f032e6', '#bcf60c', '#fabebe', '#008080', '#e6beff', '#9a6324', '#800000', '#808000', '#000075'];
   const parts = [];
   model.updateMatrixWorld(true);
-  for (const child of [...model.children]) if (!child.isMesh && !child.children.some(c => c.isMesh)) model.remove(child);
-  const report = pose ? await poseHumanoid(model, pose) : null;
+  for (const child of [...model.children]) if (child.isLight || child.isCamera) model.remove(child);
+  const report = pose ? await poseModel(model, pose) : null;
   let glb = null;
   if (pose) {
     const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js');
@@ -363,6 +368,7 @@ window.renderGlb = async (base64, colourise = false, pose = null) => {
   }
   for (const child of [...model.children]) {
     const b = new Box3().setFromObject(child);
+    if (b.isEmpty()) continue;
     const colour = hues[parts.length % hues.length];
     parts.push({ name: child.name, colour, min: b.min.toArray().map(v => +v.toFixed(2)), max: b.max.toArray().map(v => +v.toFixed(2)) });
     child.traverse(node => {

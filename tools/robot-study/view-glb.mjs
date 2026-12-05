@@ -1,4 +1,4 @@
-// Planche de contrôle d'un GLB (modèle Blender) : node tools/robot-study/view-glb.mjs <fichier.glb> <sortie.png> [pieces|humanoide]
+// Planche de contrôle d'un GLB (modèle Blender) : node tools/robot-study/view-glb.mjs <fichier.glb> <sortie.png> [pieces|humanoide|tank|tank-bras]
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
@@ -13,7 +13,7 @@ const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
 page.on('pageerror', error => { console.error(String(error)); process.exitCode = 1; });
 await page.goto('http://localhost:5198/tools/robot-study/index.html');
 await page.waitForFunction(() => typeof window.renderGlb === 'function');
-const result = await page.evaluate(([base64, colourise, pose]) => window.renderGlb(base64, colourise, pose), [(await readFile(input)).toString('base64'), mode === 'pieces', mode === 'humanoide' ? {} : null]);
+const result = await page.evaluate(([base64, colourise, pose]) => window.renderGlb(base64, colourise, pose), [(await readFile(input)).toString('base64'), mode === 'pieces', ['humanoide', 'tank', 'tank-bras'].includes(mode) ? mode : null]);
 await writeFile(output, Buffer.from(result.png.split(',')[1], 'base64'));
 console.log(`taille (glTF x, y, z) : ${result.size.map(v => v.toFixed(2)).join(' × ')} ; ${result.triangles} triangles`);
 if (result.glb) {
