@@ -188,7 +188,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'resume': return `Reprendre ${clipName(room, step.clip)}`;
     case 'rewind': return `Remettre au début ${clipName(room, step.clip)}`;
     case 'sound': return `Jouer le son ${quoted(cueLabels[step.cue])}`;
-    case 'say': return `Afficher ${quoted(step.text)}`;
+    case 'say': return `Afficher ${quoted(step.text)}${step.style === 'title' ? ' en titre' : step.style === 'note' ? ' en note' : ''}`;
     case 'set-memory': return `Mettre ${memoryName(room, step.memory)} à ${memoryValue(memoryOf(room, step.memory), step.value)}`;
     case 'add-memory': return step.value >= 0 ? `Ajouter ${plainNumber(step.value)} à ${memoryName(room, step.memory)}` : `Retirer ${plainNumber(-step.value)} à ${memoryName(room, step.memory)}`;
     case 'toggle-memory': return `Basculer ${memoryName(room, step.memory)}`;
@@ -236,7 +236,7 @@ export function robotText(room: ReactionRoom, action: RobotCommand): string {
   }
   return robotActionLabels[(action as RobotCommand).do];
 }
-const robotMoodWords = { yes: 'oui', no: 'non', answer: 'réponse', wrong: 'erreur', surprise: 'surprise', victory: 'victoire' } as const;
+export const robotMoodWords = { yes: 'oui', no: 'non', answer: 'réponse', wrong: 'erreur', surprise: 'surprise', victory: 'victoire' } as const;
 
 const vectorWords = (value: readonly number[], unit: string) => value.map(item => plainNumber(Math.round(item * 100) / 100)).join(' ; ') + unit;
 
@@ -275,11 +275,17 @@ export function motionSummary(tracks: readonly MotionTrack[]): string {
 /** Steps of a list, written in one line; « Répéter » and « Si » with their contents in braces. */
 export function stepsText(room: ReactionRoom, steps: readonly Step[]): string {
   return steps.map(step => {
+    // When it starts (v34): « avec : » the action above, « N s plus tard : » after a delay.
+    const delay = step.delay ? `${seconds(step.delay)} plus tard : ` : '';
+    const when = step.start === 'with' ? (delay ? `avec, ${delay}` : 'avec : ') : delay;
+    return when + stepLine(step);
+  }).join(', ');
+  function stepLine(step: Step) {
     const text = stepText(room, step);
     if (step.do === 'repeat') return `${text} { ${stepsText(room, step.steps)} }`;
     if (step.do === 'if') return `${text} { ${stepsText(room, step.then)} }${step.else ? ` sinon { ${stepsText(room, step.else)} }` : ''}`;
     return text;
-  }).join(', ');
+  }
 }
 
 /** The sentence on top of a card: exactly what is stored, in the order written. */
@@ -368,10 +374,13 @@ export function triggerFamily(trigger: Trigger): TriggerFamily {
   return trigger.on === 'message' ? 'message' : trigger.on === 'every' ? 'time' : 'level';
 }
 /** What an action does, by family: the icon of a « Faire » line and the entries of « + action ». */
-export type StepFamily = 'object' | 'time' | 'memory' | 'clip' | 'sound' | 'say' | 'send' | 'control';
+export type StepFamily = 'object' | 'motion' | 'camera' | 'robot' | 'time' | 'memory' | 'clip' | 'sound' | 'say' | 'send' | 'control';
 export function stepFamily(step: Step): StepFamily {
   switch (step.do) {
     case 'set': case 'toggle': case 'pulse': case 'set-number': return 'object';
+    case 'animate': case 'behave': case 'stop-motion': case 'motion': return 'motion';
+    case 'shot': case 'camera-back': return 'camera';
+    case 'robot': return 'robot';
     case 'wait': case 'wait-until': return 'time';
     case 'set-memory': case 'add-memory': case 'toggle-memory': return 'memory';
     case 'wait-clip': case 'play': case 'stop': case 'pause': case 'resume': case 'rewind': return 'clip';
@@ -382,14 +391,19 @@ export function stepFamily(step: Step): StepFamily {
   }
 }
 
-/** What a reaction does with an object: it starts on it, reads it, or commands it. */
-export type ObjectRole = 'trigger' | 'condition' | 'action';
+/** What a reaction does with an object: it starts on it, reads it, commands it, moves it or shows it. */
+export type ObjectRole = 'trigger' | 'condition' | 'action' | 'moved' | 'shown';
 export function objectRoles(reaction: Pick<Reaction, 'when' | 'if' | 'do'>, entity: string): Set<ObjectRole> {
   const roles = new Set<ObjectRole>();
   if (reaction.when.some(trigger => 'entity' in trigger && trigger.entity === entity)) roles.add('trigger');
   const conditions = [reaction.if, ...[...walkSteps(reaction.do)].map(({ step }) => (step.do === 'if' ? step.if : step.do === 'wait-until' ? step.until : undefined))];
   if (conditions.some(condition => condition?.terms.some(term => 'entity' in term && term.entity === entity))) roles.add('condition');
-  if ([...walkSteps(reaction.do)].some(({ step }) => 'entity' in step && step.entity === entity)) roles.add('action');
+  for (const { step } of walkSteps(reaction.do)) {
+    if (step.do === 'animate' || step.do === 'behave' || step.do === 'stop-motion' || step.do === 'motion') { if (step.entity === entity) roles.add('moved'); }
+    else if (step.do === 'shot') { if (step.of === entity) roles.add('shown'); }
+    else if (step.do === 'robot') { if (step.action.do === 'interact' && step.action.entity === entity) roles.add('action'); }
+    else if ('entity' in step && step.entity === entity) roles.add('action');
+  }
   return roles;
 }
 /** The reactions of a room that name an object, with what each does with it (an inspector's list). */
@@ -401,7 +415,7 @@ export function reactionsCommanding(room: ReactionRoom, entity: string, input: s
   return (room.reactions ?? []).filter(reaction => [...walkSteps(reaction.do)].some(({ step }) =>
     (step.do === 'set' || step.do === 'toggle' || step.do === 'pulse' || step.do === 'set-number') && step.entity === entity && step.input === input));
 }
-export const roleWords: Readonly<Record<ObjectRole, string>> = { trigger: 'la déclenche', condition: 'est vérifié', action: 'est commandé' };
+export const roleWords: Readonly<Record<ObjectRole, string>> = { trigger: 'la déclenche', condition: 'est vérifié', action: 'est commandé', moved: 'bouge', shown: 'est montré' };
 
 /**
  * A sentence cut where it names something « between quotes »: the card shows those names as

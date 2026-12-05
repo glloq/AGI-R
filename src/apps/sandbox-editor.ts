@@ -1,5 +1,6 @@
 import { entityUsage, removeEntityReferences } from '../content/animation/edit';
 import { reactionEntities } from '../content/reactions';
+import { ambianceCost, ambianceOf, ambiancePresets, ambianceRefusal, setAmbiance, type AmbianceMode } from '../content/ambiance';
 import { detects, isInteractive, objectActions, objectTriggers, reactionObjects, reactionsCommanding, reactionsOf, roleWords } from '../content/reaction-words';
 import { ports, roomSchema, type Entity, type Room } from '../content/room';
 import { createPiece } from '../content/pieces';
@@ -471,6 +472,78 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    * The reactions that name the selection (docs/45): what each does with it, a click to open it,
    * and a new one started by it or commanding it, written in « Automatiser ».
    */
+  /**
+   * « Ambiance » of the selection (docs/46 § 6.6): a preset in a loop that plays with the level,
+   * always, while another object is on, or only when a reaction starts it. An ordinary clip of
+   * the room (« Animer » opens it as any other); nothing else changes.
+   */
+  let ambianceShownFor: string | undefined;
+  function showAmbiance(current: Entity | undefined) {
+    const box = q<HTMLElement>('[data-object-ambiance]');
+    const body = q<HTMLElement>('[data-ambiance-body]');
+    const offered = draft && current && !current.structure && !current.backstage ? ambiancePresets.filter(preset => !ambianceRefusal(draft!, current, preset)) : [];
+    box.hidden = !draft || !current || !offered.length;
+    const summary = q<HTMLElement>('[data-ambiance-summary]');
+    if (box.hidden || !draft || !current) { body.replaceChildren(); summary.textContent = ''; ambianceShownFor = undefined; return; }
+    const room = draft;
+    const now = ambianceOf(room, current.id);
+    summary.textContent = now ? `· ${now.preset?.label ?? 'réglée dans « Animer »'}` : '';
+    // Folded for an object without ambiance; open for one that has one, each time it is selected.
+    if (ambianceShownFor !== current.id) box.toggleAttribute('open', Boolean(now));
+    ambianceShownFor = current.id;
+    const choose = document.createElement('select');
+    choose.dataset.ambiancePreset = '';
+    choose.setAttribute('aria-label', 'Ambiance de l’objet');
+    choose.append(new Option('ne bouge pas', ''));
+    for (const category of [...new Set(ambiancePresets.map(preset => preset.category))]) {
+      const group = document.createElement('optgroup');
+      group.label = category;
+      for (const preset of ambiancePresets.filter(item => item.category === category)) {
+        const refusal = ambianceRefusal(room, current, preset);
+        const option = new Option(`${preset.label}${refusal ? ` — ${refusal}` : ''}`, preset.id);
+        option.disabled = refusal !== undefined;
+        group.append(option);
+      }
+      choose.append(group);
+    }
+    choose.value = now?.preset?.id ?? '';
+    if (now && !now.preset) { choose.prepend(new Option('(réglée dans « Animer »)', 'custom')); choose.value = 'custom'; }
+    const sources = room.entities.filter(item => item.id !== current.id && item.mechanism && ports[item.mechanism.type].output === 'boolean' && !item.backstage);
+    const apply = (preset: string, mode: AmbianceMode, source?: string) => {
+      const chosen = ambiancePresets.find(item => item.id === preset);
+      if (preset === 'custom') return;
+      commit(setAmbiance(room, current.id, chosen, mode, source));
+      message.textContent = chosen ? `Ambiance « ${chosen.label} » : ${mode === 'always' ? 'joue avec le niveau' : mode === 'while' ? 'joue tant que l’objet choisi est allumé' : 'jouée par une réaction (« Jouer »)'} (Ctrl+Z pour revenir).` : 'Ambiance retirée (Ctrl+Z pour revenir).';
+    };
+    choose.onchange = () => apply(choose.value, now?.mode ?? 'always', now?.source);
+    const labelled = (text: string, control: HTMLElement) => { const label = document.createElement('label'); label.append(text, control); return label; };
+    const rows: HTMLElement[] = [labelled('Cet objet ', choose)];
+    if (now?.preset) {
+      const mode = document.createElement('select');
+      mode.dataset.ambianceMode = '';
+      mode.setAttribute('aria-label', 'Quand l’ambiance joue');
+      mode.append(new Option('toujours', 'always'), ...(sources.length ? [new Option('tant que…', 'while')] : []), new Option('jamais au départ (une réaction la lance)', 'never'));
+      mode.value = now.mode;
+      mode.onchange = () => apply(now.preset!.id, mode.value as AmbianceMode, mode.value === 'while' ? (now.source ?? sources[0]?.id) : undefined);
+      rows.push(labelled('Seulement ', mode));
+      if (now.mode === 'while') {
+        const source = document.createElement('select');
+        source.dataset.ambianceSource = '';
+        source.setAttribute('aria-label', 'Objet qui l’autorise');
+        for (const item of sources) source.append(new Option(`« ${item.label} » est allumé`, item.id));
+        source.value = now.source ?? '';
+        source.onchange = () => apply(now.preset!.id, 'while', source.value);
+        rows.push(labelled('tant que ', source));
+      }
+      const [cost, why] = ambianceCost(now.preset);
+      const note = document.createElement('p');
+      note.className = 'object-ambiance-cost';
+      note.title = why;
+      note.textContent = `Coût : ${cost.toLowerCase()} — ${why}`;
+      rows.push(note);
+    }
+    body.replaceChildren(...rows);
+  }
   function showReactions(current: Entity | undefined) {
     const box = q<HTMLElement>('[data-object-reactions]');
     const usable = draft && current?.mechanism && host.reactions && reactionObjects(draft).some(item => item.id === current.id);
@@ -580,6 +653,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     connections.replaceChildren(...rows);
     showReactions(current);
+    showAmbiance(current);
     // « Pourquoi ? » of the selection, at the level's start: computed only while it is open.
     why.hidden = !wiring?.inputs.some(input => input.source);
     void showWhy();

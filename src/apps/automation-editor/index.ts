@@ -761,6 +761,9 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     // « Essayer »: the same as « Tester » in the header; the level is rebuilt at once.
     play: () => { if (editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); },
     world: () => lab.session().world,
+    // The card's timeline shows the reaction at its play head in the edit view (docs/46 § 6.3).
+    preview: engine => { lab.session().edit.animation(engine); editor.refreshSelection(); },
+    camera: pose => lab.session().edit.camera(pose),
   }, signal);
   /** The view shown: the author's choice; before any, the wiring for a room built with wires only. */
   const currentView = (): View => {
@@ -777,7 +780,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       const next = tab.dataset.autoView as View;
       prefs.view = next;
       savePrefs();
-      if (next === 'reactions') { setRead(false); stackPanel.close(); closeWhy(); closeMenu(); }
+      if (next === 'reactions') { setRead(false); stackPanel.close(); closeWhy(); closeMenu(); } else reactionsPanel.release();
       applyView();
       applyLayout();
       // The graph was hidden: drawn again at its size.
@@ -1024,10 +1027,12 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
 
   // Keys pressed on the graph come here before the 3D editor's own shortcuts.
   const hooks: PoseHooks = {
-    offset: () => undefined,
-    record: candidate => candidate,
-    turn: () => false,
+    // Keys posed on an object for a mouvement of a reaction (docs/46 § 6.5): the card decides.
+    offset: id => reactionsPanel.offset(id),
+    record: (candidate, current) => reactionsPanel.record(candidate, current),
+    turn: (axis, degrees, ids) => reactionsPanel.turn(axis, degrees, ids),
     key(event) {
+      if (reactionsPanel.keyDown(event)) return true;
       // A block being dragged from the palette: Échap drops the gesture, not the selection.
       if (event.key === 'Escape' && cancelDrag) { cancelDrag(); return true; }
       // « ⌖ » waiting for an object: Échap gives up the designation, not the selection.
@@ -1122,6 +1127,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     on = false;
     clearInterval(poll);
     poll = 0;
+    reactionsPanel.release();
     const session = lab.session();
     if (editor.editing) editor.setPose(undefined);
     else {

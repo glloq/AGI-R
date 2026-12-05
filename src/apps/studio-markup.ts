@@ -145,6 +145,9 @@ export const sandboxEditorMarkup = `
           <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
         </fieldset>
         </details>
+        <details class="edit-group object-ambiance" data-object-ambiance hidden><summary>Ambiance <small data-ambiance-summary></small></summary>
+          <div data-ambiance-body></div>
+        </details>
         <details class="edit-group" data-reading-group><summary>Lecture (E)</summary>
         <div data-reading-slot></div>
         </details>

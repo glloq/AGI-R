@@ -1,6 +1,6 @@
 # ADR 0079 — Les mouvements d'une réaction sont stockés tels qu'écrits et se créent en posant des clés dans la vue ; « Mettre en scène » est reporté
 
-Date : 2026-12-05. Statut : **accepté pour la conception, non implémenté.** Aucun code, aucun schéma, aucun test. Décisions du concepteur sur l'étude [docs/46](../46-etude-mouvements-et-mise-en-scene.md) (§ 13, points 2 et 3). Prolonge l'[ADR 0078](0078-les-reactions-sont-stockees-et-jouees.md) ; s'écarte de l'[ADR 0077](0077-une-suite-d-actions-est-une-sequence.md) pour les mouvements ; reporte le lot AT-2 de [docs/41](../41-etude-ateliers-du-studio.md).
+Date : 2026-12-05. Statut : **accepté ; implémenté le même jour** ([ADR 0080](0080-mouvements-des-reactions-mise-en-oeuvre.md), schéma v34, lots MV-1 à MV-10 de docs/46). Rédigé avant le code ; la mise en œuvre et ses limites sont dans l'ADR 0080. Décisions du concepteur sur l'étude [docs/46](../46-etude-mouvements-et-mise-en-scene.md) (§ 13, points 2 et 3). Prolonge l'[ADR 0078](0078-les-reactions-sont-stockees-et-jouees.md) ; s'écarte de l'[ADR 0077](0077-une-suite-d-actions-est-une-sequence.md) pour les mouvements ; reporte le lot AT-2 de [docs/41](../41-etude-ateliers-du-studio.md).
 
 ## Contexte
 
@@ -27,3 +27,4 @@ L'étude docs/46 constate qu'il faut deux ateliers et trois formes d'écriture p
 - **L'ADR 0077 reste valable pour les suites existantes** (séquences d'« Animer ») : elles ne sont pas migrées ; « Convertir en réaction » reste à décider (docs/46 § 13, point 7).
 - **Ce qui reste ouvert** (docs/46 § 13) : relatif ou absolu par défaut (point 4), plans par sujet (5), ambiance dans « Construire » (6), séquences existantes (7), maquette et essai avant le code (8, recommandé).
 - **Rien n'est vérifié** : ni maquette, ni essai par un auteur, ni mesure. Le lot MV-0 est là pour ça.
+- *Suite (ADR 0080)* : les points 4 à 7 du § 13 sont tranchés comme recommandé ; le point 8 ne l'a pas été — le code a été écrit sans maquette ni essai. Mesures dans docs/STATUS.md.

@@ -2,6 +2,13 @@
 
 Date : 2026-12-03 ; fenêtre du mode réorganisée le 2026-12-04. Pour les auteurs de niveaux. Aucune ligne de code n'est nécessaire. L'architecture et les limites sont dans [39 Atelier d'animation](39-atelier-animation.md).
 
+**Plus court, depuis le 2026-12-05** ([ADR 0080](adr/0080-mouvements-des-reactions-mise-en-oeuvre.md)). Un geste simple n'a plus besoin d'« Animer » :
+- **un objet qui bouge quand le joueur fait quelque chose** (une grille qui monte, une trappe qui tourne, une lampe en fondu) : une action Mouvement dans une réaction d'« Automatiser », réglée par ses champs ou par des **clés posées dans la vue** ([docs/42](42-guide-automatiser.md#faire-bouger-filmer-faire-agir-r-01-v34)) ;
+- **un effet en boucle** (néon, gyrophare, ventilateur) : la section **Ambiance** de l'inspecteur de « Construire », « toujours » ou « tant que » un autre objet est allumé ;
+- **un plan de caméra ou R-01 qui agit** au moment d'une réaction : les actions « Montrer… » et « Faire agir R-01 », avec « Prendre la main ».
+
+Règle simple : *un geste → une action de réaction ; une chorégraphie (plusieurs objets, courbes, clés intermédiaires) → « Animer »*. On passe de l'un à l'autre par « Affiner dans « Animer » » et « Simplifier en action ». Les animations faites ici restent telles quelles.
+
 Les captures viennent du test de navigateur `tests/e2e/animation-editor.spec.ts` (Chromium, rendu logiciel). Pour les refaire :
 
 ```bash
@@ -208,6 +215,8 @@ Seuls les blocs de logique pure peuvent aller en coulisses. Un bouton, un capteu
 - Dans l'aperçu, le robot est une doublure qui suit le trajet demandé. **Tester** montre le vrai robot, avec ses blocages.
 
 Exemple : scène **ANIM-05** (un survol passable, et une visite où R-01 va actionner un interrupteur).
+
+*Autre voie, sans cette animation* : une réaction qui filme (« Montrer un objet », « Montrer R-01 ») et « Prend la main » ([docs/42](42-guide-automatiser.md#faire-bouger-filmer-faire-agir-r-01-v34)). Les plans y sont calculés depuis l'objet montré, sans caméra à poser ; ils ne contournent pas les murs, et une telle cinématique ne se passe pas encore. Scène **Mouvements** (`?scene=mouvements`), réaction « Présentation ».
 
 ## 9. Tester et diagnostiquer une séquence
 

@@ -448,6 +448,12 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .object-reactions-title { margin: 0; color: #f0b45a; font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 .object-reactions-new { display: flex; flex-wrap: wrap; gap: 4px; }
 .object-reactions-new button { padding: 2px 8px; border: 1px dashed #4f6f86; background: none; color: var(--accent); font-size: .82rem; }
+/* « Ambiance » of the selection (docs/46 § 6.6): a preset in a loop, and when it plays. */
+.object-ambiance > div { display: grid; gap: 4px; }
+.object-ambiance summary small { color: var(--muted); font-weight: 400; }
+.object-ambiance label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; font-size: .85rem; }
+.object-ambiance select { min-width: 0; }
+.object-ambiance-cost { margin: 0; color: var(--muted); font-size: .8rem; }
 /* « Pourquoi ? » (docs/engine/18): the signal tree of one object, causes in amber. */
 .why-start { margin-top: 6px; font-size: .85rem; }
 .why-tree { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 2px; font-size: .85rem; }

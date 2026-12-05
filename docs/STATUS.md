@@ -1,5 +1,91 @@
 # État du prototype AGI-R
 
+## Réactions v34 : mouvements, chronologie, clés posées dans la vue, caméra, R-01 et ambiance (docs/46, lots MV-1 à MV-10) (2026-12-05)
+
+Base `ebc03df` (étude docs/46 et ADR 0079), commits `386acf2` (moteur) et suivant (atelier, ambiance, docs), branche `claude/vibrant-goldberg-rk5rv8`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v34 (additif, migration identité). Coût mesuré pour le joueur et l'éditeur (cette machine, une série). Pas qualifié sur matériel. Aucun auteur humain ne l'a essayé : la maquette et l'essai du lot MV-0 n'ont pas été faits.**
+
+- **Demande du concepteur.** « Faites toutes les modifications recommandées » de docs/46 : les lots MV-1 à MV-10, avec les recommandations du § 13 (relatif par défaut, plans par sujet, ambiance dans « Construire », séquences existantes laissées telles quelles et converties à la demande). Les décisions de l'ADR 0079 tiennent : mouvements stockés tels qu'écrits, clés posées sur l'objet sélectionné dans la vue, « Mettre en scène » reporté.
+- **MV-0 non fait.** Le § 13 recommandait une maquette et un essai par un auteur avant le code ; je ne peux pas faire cet essai. Les nombres de gestes du § 9 restent des estimations.
+- **Moteur (`386acf2`)** — [ADR 0080](adr/0080-mouvements-des-reactions-mise-en-oeuvre.md) § 1–3 :
+  - départ « avec la précédente » et délai sur toute action ; l'exécuteur joue des groupes ;
+  - actions `animate`, `behave`, `stop-motion`, `motion`, `shot`, `camera-back`, `robot` ; style d'un message (titre, note) ; « Prendre la main » ; mouvements enregistrés ;
+  - chaque mouvement, plan ou action de R-01 devient à l'ouverture de la salle un clip `~r<réaction>-<n>` joué par le moteur d'animation existant. Ces clips ne sont jamais enregistrés dans la salle.
+- **Atelier « Automatiser », fiche de réaction** — ADR 0080 § 4–9, guide [docs/42](42-guide-automatiser.md#faire-bouger-filmer-faire-agir-r-01-v34) :
+  - pastilles ↓ / ⇉ et « N s plus tard » ;
+  - familles « Mouvement » et « Caméra et R-01 » dans « + action », chacune réglée par ses champs (allure, charnière, durée, plan, « si bloqué ») ;
+  - vue **Chronologie** : une ligne par objet puis Caméra, R-01, Sons, Textes, Logique ; barres glissées et étirées ; tête de lecture avec aperçu dans la vue ; « Vue du plan » ; « + action à N s » ;
+  - **le geste demandé** : objet sélectionné, « ◆ Clé », tête de lecture 5 s plus loin, déplacer, tourner ou redimensionner dans la vue, « ◆ Clé » (K, Entrée). Le mouvement entre les deux poses est écrit ; la salle ne bouge pas. Échap sort, Auto pose une clé à chaque geste ;
+  - onglet **Mouvements** (mouvements enregistrés, qui les joue) ; outils « Enregistrer comme mouvement », « Affiner dans « Animer » », « Simplifier en action ».
+- **« Construire »** : section **Ambiance** dans « Fonctionnement ». Un préréglage en boucle d'« Animer », « toujours », « tant que » un objet est allumé (contrôleur en coulisses relié à `enable` et `start`), ou « jamais au départ » ; le coût est dit. `src/content/ambiance.ts`.
+- **Scène reproductible** : `?scene=mouvements` (`src/content/motions-lab.ts`) — grille, voyant, son, plan et note ; présentation qui filme R-01 sous un titre en prenant la main ; caisse qui salue (mouvement enregistré) ; caisse libre pour les clés. Objectifs : `gate-switch`, `wave-switch`.
+- **Décisions de mise en œuvre** (ADR 0080) : chronologie en DOM (48 barres au plus), dessinée au changement seulement ; aperçu par l'`AnimationPreview` d'« Animer », rendu à la demande ; plans par sujet calculés depuis la salle.
+- **Code découpé** :
+  - `src/content/` : `reaction-timeline.ts`, `motion-edit.ts`, `ambiance.ts`, `motions-lab.ts` ;
+  - `src/apps/automation-editor/` : `reaction-dom.ts`, `reaction-step-fields.ts`, `reaction-posing.ts`, `reaction-timeline-view.ts`, `saved-motions.ts`. `reactions-panel.ts` les assemble.
+- **Défauts trouvés par la suite navigateur complète, corrigés à la cause.**
+  - **`data-announcement` changé par `386acf2`.** L'attribut que la session expose (`speaker.spec.ts`) recevait « identifiant|message » au lieu de l'identifiant. Cause : la clé interne du sous-titre (qui inclut le message, pour redessiner deux messages d'une même réaction) était aussi la valeur renvoyée. La clé reste interne ; l'identifiant seul est renvoyé (`src/apps/announcement-hud.ts`).
+  - **« Fonctionnement » montré pour un bloc inerte** (`agir-studio.spec.ts:1262`). La première version de l'Ambiance était dans ce groupe et l'ouvrait pour tout objet. L'Ambiance a maintenant **son propre groupe** dans l'inspecteur : replié pour un objet sans ambiance, ouvert pour un objet qui en a une, son nom dans le titre. « Fonctionnement » garde sa règle.
+  - **Scène `mouvements`.** Sans objectifs, et sa grille de 1,2 m passait pour un mur à mi-hauteur (`sandbox-check`, `presentation`). Objectifs ajoutés, grille de 1 m.
+- **Tests (commandes et résultats exacts).**
+  - `npm run typecheck` : sans erreur. `npm run lint` : sans erreur.
+  - `npm test` : **156 fichiers, 2 528 tests passés, 2 ignorés**. Nouveaux : `tests/reaction-motions.test.ts` (moteur, `386acf2`) ; `tests/reaction-motion-edit.test.ts` (11 tests : mouvements à clés, chronologie, passerelles) ; `tests/motions-lab.test.ts` (1) ; `tests/ambiance.test.ts` (2).
+  - `npm run build` : réussi.
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : première passe **191 passés, 2 échecs** (les deux défauts ci-dessus) ; **sur le code final : 193 passés, 0 échec (10,2 min)** — dont `engine-settings.spec.ts:41`, réussi ici. `tests/e2e/reaction-motions.spec.ts` (3 parcours) :
+    - liste, familles « + action », chronologie ;
+    - **le geste exact de la demande** (clé, 5 s plus loin, déplacer de 0,2 m, tourner de 10°, clé ; la phrase dit « monte de 0,2 m, tourne de 10° (2 clés, 5 s) ») ;
+    - 1024 × 600 sans débordement ;
+    - Ambiance dans « Construire ».
+
+    `tests/e2e/reactions.spec.ts` : le menu « + action » compte 26 entrées au lieu de 11.
+- **Mesures (cette machine, Node 22, Chromium SwiftShader : non qualifiant).**
+  - **Simulation** (`npm run bench:sim`, 96 salles × 4 modes, 1 800 pas, minimum de 5 passes ; avant = `ebc03df` dans un arbre de travail à part, même machine) :
+    - **état final identique pour les 384 couples salle × mode**, sur trois séries ;
+    - le total « au repos » monte de **+2,8 %, +9,1 % et +6,2 %** selon la série. La troisième a mesuré « après » en premier, donc l'ordre n'explique pas l'écart. Le bruit est grand : la seconde série « avant » était elle-même 12 % plus lente que la première ;
+    - l'écart est réparti sur 63 salles sur 96 : en moyenne +0,16 µs par pas et par salle, au plus +3,7 µs (`plateformes`) ;
+    - **cause non trouvée.** Pour une salle sans réaction, le pas n'a gagné que des lectures de champs vides (`?.`). Je ne l'ai pas prouvé, mais une différence de compilation du pas, devenu plus long, est possible. Ordre de grandeur : un millième de pour cent d'un pas de 33 ms ;
+    - données : `docs/engine/data/sim-bench-mv-avant.json`, `-apres.json`, `-avant3.json`, `-apres3.json`. Scène `mouvements` : 2,0 µs par pas au repos, 3,6 en conduite.
+  - **Pire cas des réactions** (`npm run bench:reactions`, banc complété d'une variante « mouvements » : les 16 boucles sans fin déplacent et tournent chacune une caisse par clés pendant que son voyant clignote, avec une action décalée, soit **32 clips de réactions joués en même temps**) :
+    - sans réaction : 6,95 µs par pas ;
+    - 64 réactions : 44,9 µs ;
+    - 64 réactions avec mouvements : **63,1 µs, soit +56 µs (0,17 % d'un pas)** ;
+    - le surcoût des réactions sans mouvement reste celui d'avant : 37,8 µs ici (39,7 sur `ebc03df`, même banc sans la variante).
+  - **Aucune image de plus en jeu.** Les mouvements sont des clips du moteur d'animation, dans le pas fixe ; le rendu reste à 20 images/s, plafond 30.
+  - **Éditeur, dans la page** (1440 × 900 ; images réellement dessinées comptées par les appels de dessin WebGL ; temps synchrone du gestionnaire ; une série) :
+    - ouvrir « Automatiser » sur `reactions` : 549 ms en médiane (633 au pire), contre 587 (590) avant ; sur `mouvements` : 718 ms, une fois ;
+    - renommer une réaction : 6,7 ms en médiane (11,6 au pire), contre 5,6 (8,4) avant ;
+    - sur `mouvements` : changer une durée dans la liste 7,5 ms (9,5) ; renommer 6,4 ms en liste, 4,7 ms en chronologie ;
+    - **tête de lecture** : 0,3 ms de gestionnaire en médiane (2,3 au pire), puis **une seule image** dessinée en 2 s ;
+    - **au repos, 5 s, chronologie ouverte : 0 image dessinée** ; **en mode « Enregistrer », au repos : 0 image** ; atelier `reactions`, avant comme après : 0.
+  - **Taille** (octets, `gzip -9`, construction de `ebc03df` dans un arbre à part) :
+    - `automation-editor` : 187,2 → **237,0 ko** (61,9 → 78,2 gzip) ; sa feuille de style : 31,0 → 35,6 ko ;
+    - `lab-editing` (éditeur de « Construire ») : 200,7 → 215,6 ko ;
+    - `marking` (partagé) : 193,1 → 199,2 ko ;
+    - la boucle de la session (horloge et cadence du rendu) sort de `session` (298,7 → 278,4 ko) dans un module partagé `engine` de 23,9 ko, parce que l'aperçu de la chronologie s'en sert. Elle est préchargée avec `session` : +3,6 ko pour les deux ;
+    - nouveaux : `preview` 3,0 ko, `motions-lab` 2,1 ko (avec la scène seulement) ;
+    - **total du site : +75,8 ko (+25,8 gzip)**. Chargement de départ : `lab-catalog` +0,8 ko, `sandbox-objectives` +0,4 ko ; les ateliers restent chargés à la demande.
+- **Limites (ce qui n'est pas fait ou pas sûr)** :
+  - **MV-0** : ni maquette, ni essai par un auteur ;
+  - pose sur un seul objet à la fois ; pas de décalage « chenillard » d'un mouvement enregistré sur plusieurs cibles ;
+  - pas de « Montrer l'arrivée » d'un mouvement réglé par champs, pas de trajet dessiné ;
+  - les losanges se retirent à la tête de lecture, ils ne se glissent pas un par un ;
+  - pendant l'essai, pas de tête de lecture qui avance : l'action en cours est surlignée, comme avant ;
+  - **le cadrage des plans par sujet ne contourne pas les murs** (recours : une caméra posée dans « Animer ») ;
+  - une cinématique de réaction ne se passe pas ;
+  - durées de R-01 inconnues d'avance (dessinées en pointillés) ;
+  - pas de vignettes des mouvements enregistrés ; export d'un mouvement seulement par « Affiner dans « Animer » » ;
+  - « Convertir en réaction » une séquence entière n'est pas fait : seule une action « Jouer » d'une animation à clés d'un objet se simplifie ;
+  - « Répéter » et « Si » sont nommés en tête de leurs barres, sans bandeau dessiné ;
+  - rotation et taille restent visuelles (docs/39 § 14).
+- **Prochaines tâches** :
+  - essai MV-0 par un ou deux auteurs, sur les trois tâches de docs/46 § 12 ;
+  - cadrage qui évite les murs ;
+  - pose sur plusieurs objets ;
+  - qualification sur ancien PC.
+
+  Prochain numéro d'ADR libre : 0081.
+
 ## Étude : animer depuis les réactions — mouvements, chronologie et mise en scène dans une seule fiche (docs/46) (2026-12-05)
 
 Base `86fea59`, branche `claude/vibrant-goldberg-rk5rv8`.
@@ -21,7 +107,7 @@ Base `86fea59`, branche `claude/vibrant-goldberg-rk5rv8`.
 - **Décisions du concepteur, le même jour** ([ADR 0079](adr/0079-mouvements-stockes-et-cles-posees-dans-la-vue.md), docs/46 § 13) :
   - les mouvements sont **stockés tels qu'écrits** ; ils se créent aussi **en posant des clés sur l'objet sélectionné dans la vue 3D** : déplacer, tourner ou agrandir l'objet, poser une clé plus loin sur la chronologie, et le mouvement entre les deux poses est créé (docs/46 § 6.5) ;
   - l'atelier « Mettre en scène » est **reporté, pas abandonné** : à reconsidérer une fois la logique du Lab validée.
-- **Prochaine tâche** : réponse aux points encore ouverts du § 13 (relatif par défaut, plans par sujet, ambiance dans « Construire », séquences existantes, maquette MV-0 avant le code). Prochain numéro d'ADR libre : 0080.
+- **Prochaine tâche** : réponse aux points encore ouverts du § 13 (relatif par défaut, plans par sujet, ambiance dans « Construire », séquences existantes, maquette MV-0 avant le code). Prochain numéro d'ADR libre : 0080. *Suite : entrée ci-dessus (lots MV-1 à MV-10, ADR 0080).*
 
 ## Studio : seconde passe d'ergonomie de l'onglet « Réactions » d'« Automatiser », et les réactions dans l'inspecteur de « Construire » (docs/45) (2026-12-05)
 
