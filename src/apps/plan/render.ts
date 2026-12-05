@@ -1,4 +1,4 @@
-import { doorPlacement, floorPlanEntities, leadsNowhere, planSegments, roomArea, roomRects, type OpeningKind, type WallRun } from '../../content/floor-plan';
+import { doorPlacement, floorPlanEntities, leadsNowhere, partitionBoxes, planSegments, roomArea, roomRects, type OpeningKind, type WallRun } from '../../content/floor-plan';
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
 import { toScreen, type CanvasSize, type PlanView } from './view';
@@ -6,7 +6,9 @@ import { toScreen, type CanvasSize, type PlanView } from './view';
 /** What the plan shows besides the plan itself: selection, hover, the stroke being drawn. */
 export interface PlanOverlay {
   readonly step: number;
-  readonly selection?: { kind: 'room' | 'door' | 'pillar'; id: string } | { kind: 'wall'; run: WallRun };
+  readonly selection?: { kind: 'room' | 'door' | 'pillar' | 'partition'; id: string } | { kind: 'wall'; run: WallRun };
+  /** Whether the ceiling lights are drawn (while the « Lumière » panel is open). */
+  readonly lights?: boolean;
   /** The pillar the pillar tool would place under the pointer (green: it may). */
   readonly pillar?: { readonly x: number; readonly z: number; readonly size: number; readonly ok: boolean };
   /** The pen stroke in progress (or the opening under the pointer before a click). */
@@ -18,6 +20,8 @@ export interface PlanOverlay {
   readonly path?: readonly (readonly [number, number])[];
   /** What closing the path now would give (green) or why not (red). */
   readonly pathResult?: Stroke;
+  /** The path is an interior wall (open, as thick as the walls), not a room. */
+  readonly pathInterior?: boolean;
 }
 
 const ROOM_COLOURS = ['#3f6274', '#5b6f4f', '#6e5a7a', '#7a6248', '#4f6f74', '#6d6d4b', '#55607d', '#7a4f5c'];
@@ -88,29 +92,61 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     const [x, z] = at(zone.position[0] - zone.size[0] / 2, zone.position[2] - zone.size[2] / 2);
     ctx.fillRect(x, z, zone.size[0] * view.scale, zone.size[2] * view.scale);
   }
-  // Pillars, solid like the walls.
+  // Pillars, solid like the walls, in their shape: round ones as discs (with their base square),
+  // octagonal ones with cut corners.
   for (const item of plan.pillars) {
     const [x, z] = at(item.x - item.size / 2, item.z - item.size / 2);
     const side = Math.max(4, item.size * view.scale);
+    const [cx, cz] = at(item.x, item.z);
     ctx.fillStyle = '#d9d2c4';
-    ctx.fillRect(x, z, side, side);
+    const shape = item.shape ?? 'square';
+    if (shape === 'round' || shape === 'base' || shape === 'industrial') {
+      if (shape !== 'round') {
+        ctx.globalAlpha = 0.55;
+        ctx.fillRect(x, z, side, side);
+        ctx.globalAlpha = 1;
+      }
+      ctx.beginPath();
+      ctx.arc(cx, cz, side * (shape === 'round' ? 0.5 : 0.38), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (shape === 'octagon') {
+      const cut = side * 0.29;
+      ctx.beginPath();
+      ctx.moveTo(x + cut, z); ctx.lineTo(x + side - cut, z); ctx.lineTo(x + side, z + cut); ctx.lineTo(x + side, z + side - cut);
+      ctx.lineTo(x + side - cut, z + side); ctx.lineTo(x + cut, z + side); ctx.lineTo(x, z + side - cut); ctx.lineTo(x, z + cut);
+      ctx.closePath();
+      ctx.fill();
+    } else if (shape === 'steel') {
+      // An H seen from above: two flanges and the web.
+      const flange = Math.max(1.5, side * 0.16);
+      ctx.fillRect(x, z, side, flange);
+      ctx.fillRect(x, z + side - flange, side, flange);
+      ctx.fillRect(cx - flange / 2, z, flange, side);
+    } else ctx.fillRect(x, z, side, side);
     if (overlay.selection?.kind === 'pillar' && overlay.selection.id === item.id) {
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
       ctx.strokeRect(x - 3, z - 3, side + 6, side + 6);
     }
   }
-  // Ceiling lights: a small sun, in their colour.
-  for (const light of built.filter(item => item.structure === 'light')) {
+  // Ceiling lights, only while the « Lumière » panel is open (elsewhere a dot on the floor would
+  // pass for a column): a small sun with its rays, in their colour.
+  for (const light of overlay.lights ? built.filter(item => item.structure === 'light') : []) {
     const [x, z] = at(light.position[0], light.position[2]);
-    const radius = Math.max(3, Math.min(7, 0.15 * view.scale));
+    const radius = Math.max(2.5, Math.min(5, 0.1 * view.scale));
+    ctx.strokeStyle = light.color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let ray = 0; ray < 8; ray++) {
+      const angle = ray * Math.PI / 4;
+      ctx.moveTo(x + Math.cos(angle) * radius * 1.5, z + Math.sin(angle) * radius * 1.5);
+      ctx.lineTo(x + Math.cos(angle) * radius * 2.3, z + Math.sin(angle) * radius * 2.3);
+    }
+    ctx.stroke();
     ctx.fillStyle = light.color;
-    ctx.strokeStyle = '#2a2010';
-    ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(x, z, radius, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
   }
   if (overlay.pillar) {
     const { x: px, z: pz, size: side, ok } = overlay.pillar;
@@ -145,6 +181,15 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     ctx.setLineDash(door.kind === 'arch' ? [5, 3] : nowhere ? [3, 3] : []);
     line(place.axis, place.line, place.from, place.to);
     ctx.setLineDash([]);
+  }
+  if (selection?.kind === 'partition') {
+    const inner = plan.partitions.find(item => item.id === selection.id);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    for (const box of inner ? partitionBoxes(plan, inner) : []) {
+      const [x, z] = at(box.x, box.z);
+      ctx.strokeRect(x - 2, z - 2, box.width * view.scale + 4, box.depth * view.scale + 4);
+    }
   }
   if (selection?.kind === 'room') {
     // The outline of the room, whatever its shape: every wall and opening around it.
@@ -190,6 +235,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       line(segment.axis, segment.line, segment.from, segment.to);
       const [cx, cz] = segment.axis === 'x' ? at((segment.from + segment.to) / 2, segment.line) : at(segment.line, (segment.from + segment.to) / 2);
       ctx.fillText(`${fixed(segment.to - segment.from)} m`, cx, cz - 10);
+      if (stroke.kind === 'opening' && stroke.note) ctx.fillText(stroke.note, cx, cz + 20);
     }
     if (stroke.kind === 'partition') {
       ctx.setLineDash([]);
@@ -210,7 +256,31 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
   }
   // A room of any shape being drawn corner by corner: its sides, the next one, and the shape it
   // would close into.
-  if (overlay.path?.length) {
+  if (overlay.path?.length && overlay.pathInterior) {
+    // An interior wall: an open line as thick as the walls, its corners, its length.
+    const result = overlay.pathResult;
+    const ok = !result || result.kind !== 'invalid';
+    ctx.strokeStyle = ok ? VALID : INVALID;
+    ctx.lineWidth = Math.max(3, plan.wall * view.scale);
+    ctx.lineCap = 'square';
+    ctx.lineJoin = 'miter';
+    ctx.beginPath();
+    overlay.path.forEach((point, index) => (index ? ctx.lineTo(...at(point[0], point[1])) : ctx.moveTo(...at(point[0], point[1]))));
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+    ctx.fillStyle = ok ? VALID : INVALID;
+    for (const point of overlay.path) {
+      const [px, pz] = at(point[0], point[1]);
+      ctx.fillRect(px - 3, pz - 3, 6, 6);
+    }
+    const last = overlay.path.at(-1)!;
+    const [px, pz] = at(last[0], last[1]);
+    const length = overlay.path.slice(1).reduce((sum, point, index) => sum + Math.hypot(point[0] - overlay.path![index]![0], point[1] - overlay.path![index]![1]), 0);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = result?.kind === 'invalid' ? '#ffd4cf' : '#e8eef2';
+    ctx.fillText(result?.kind === 'invalid' ? result.reason : `${fixed(length)} m · Entrée pour valider`, Math.min(px + 12, size.width - 260), Math.max(16, pz - 12));
+    ctx.textAlign = 'center';
+  } else if (overlay.path?.length) {
     const result = overlay.pathResult;
     const ok = !result || result.kind !== 'invalid';
     if (result && (result.kind === 'room' || result.kind === 'invalid')) {

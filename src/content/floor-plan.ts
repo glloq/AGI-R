@@ -1,4 +1,4 @@
-import { OPENING_DEFAULTS, ROOM_THEMES, roomRects, THEME_LIGHTS, type OpeningKind, type RoomTheme } from './floor-plan-data';
+import { OPENING_DEFAULTS, PILLAR_LOOKS, ROOM_THEMES, roomRects, THEME_LIGHTS, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { floorPlanSchema, ROOM_SCHEMA_VERSION, roomSchema, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
@@ -11,10 +11,11 @@ import { floorPlanSchema, ROOM_SCHEMA_VERSION, roomSchema, type Entity, type Flo
  * slides into the wall), an arch (no lintel) or a low passage for the robot.
  */
 
-export { OPENING_DEFAULTS, ROOM_THEMES, roomRects, THEME_LIGHTS, type OpeningKind, type RoomTheme };
+export { OPENING_DEFAULTS, PILLAR_LOOKS, ROOM_THEMES, roomRects, THEME_LIGHTS, type OpeningKind, type PillarShape, type RoomTheme };
 
 type PlanRoom = FloorPlan['rooms'][number];
 type PlanDoor = FloorPlan['doors'][number];
+type PlanPartition = FloorPlan['partitions'][number];
 type Finish = PlanRoom['walls'];
 type Vec3 = [number, number, number];
 
@@ -106,8 +107,13 @@ export function leadsNowhere(plan: FloorPlan, door: PlanDoor, segments: readonly
   return segments.some(item => item.door === door && (!item.before || !item.after));
 }
 
-/** A door leaf (rises or slides), the only opening allowed on an outside wall. */
+/** A door leaf (rises or slides). */
 export const isLeaf = (door: Pick<PlanDoor, 'kind'>) => door.kind === 'door' || door.kind === 'sliding';
+/**
+ * Openings allowed on an outside wall, shut while nothing is behind them: a door leaf, or a low
+ * passage for the robot (closed by the kit's robot flap, `robot-flap`).
+ */
+export const mayLeadNowhere = (door: Pick<PlanDoor, 'kind'>) => isLeaf(door) || door.kind === 'crawl';
 
 /** Splits every edge line into runs of wall and door openings, each with the rooms on its sides. */
 export function planSegments(plan: FloorPlan): Segment[] {
@@ -187,8 +193,8 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
     const outside = pieces.filter(item => !item.before || !item.after);
     if (covered < door.width - 0.01 || (outside.length && outside.length < pieces.length)) {
       problems.push(`${name} est à cheval entre un mur intérieur et l’extérieur : posez-la sur un seul mur.`);
-    } else if (outside.length && !isLeaf(door)) {
-      problems.push(`${name} donne sur l’extérieur : seule une porte (qui reste fermée) s’y pose, un passage laisserait sortir le robot.`);
+    } else if (outside.length && !mayLeadNowhere(door)) {
+      problems.push(`${name} donne sur l’extérieur : seule une porte ou un passage bas (fermés) s’y posent, un passage laisserait sortir le robot.`);
     }
     // A door keeps a wall thickness of clear wall to the nearest crossing wall (no door in a corner).
     const crossing = segments.filter(item => item.axis !== at.axis && item.kind === 'wall' &&
@@ -205,6 +211,15 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
     const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [pillar.x + a! * (half + plan.wall / 2), pillar.z + b! * (half + plan.wall / 2)]);
     const room = roomAt(plan, pillar.x, pillar.z);
     if (!room || corners.some(([x, z]) => roomAt(plan, x!, z!) !== room)) problems.push(`Le pilier ${index + 1} doit tenir dans une pièce, sans toucher un mur.`);
+    else if (plan.partitions.some(partition => partitionBoxes(plan, partition, segments).some(box => overlaps(box, { x: pillar.x - half, z: pillar.z - half, width: pillar.size, depth: pillar.size }))))
+      problems.push(`Le pilier ${index + 1} touche un mur intérieur.`);
+  });
+  const partitionIds = new Set<string>();
+  plan.partitions.forEach((partition, index) => {
+    if (partitionIds.has(partition.id)) problems.push(`Deux murs intérieurs portent l’identifiant « ${partition.id} ».`);
+    partitionIds.add(partition.id);
+    const problem = partitionProblem(plan, partition, segments);
+    if (problem) problems.push(`Le mur intérieur ${index + 1} ${problem}`);
   });
   if (!problems.length) {
     const count = structureCount(plan, segments);
@@ -224,10 +239,104 @@ const hasLeaf = isLeaf;
 function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const openings = segments.filter(item => item.kind === 'door');
   const lintels = openings.filter(item => hasLintel(plan, item.door!)).length;
-  const leaves = new Set(openings.filter(item => hasLeaf(item.door!)).map(item => item.door!.id)).size;
+  const leaves = new Set(openings.filter(item => hasLeaf(item.door!) || (item.door!.kind === 'crawl' && leadsNowhere(plan, item.door!, segments))).map(item => item.door!.id)).size;
   const zones = plan.doors.filter(door => hasLeaf(door) && door.auto && !leadsNowhere(plan, door, segments)).length;
+  const partitions = plan.partitions.reduce((sum, partition) => sum + partitionBoxes(plan, partition, segments).length, 0);
   return plan.rooms.reduce((sum, room) => sum + roomRects(room).length * 2, 0) + segments.filter(item => item.kind === 'wall').length + lintels + leaves +
-    plan.pillars.length + roomLights(plan).length + zones;
+    plan.pillars.length + roomLights(plan).length + zones + partitions;
+}
+
+/** Whether two rectangles overlap (touching is not overlapping). */
+const overlaps = (a: Rect, b: Rect) => Boolean(intersection(a, b));
+
+/** The sides of an interior wall: from one corner to the next, along X or Z. */
+function partitionSides(partition: Pick<PlanPartition, 'points'>) {
+  return partition.points.slice(1).map((to, index) => {
+    const from = partition.points[index]!;
+    return { from, to, axis: Math.abs(from[1] - to[1]) < EPS ? 'x' as const : 'z' as const };
+  });
+}
+
+/** The room an interior wall stands in: the room around the middle of its first side. */
+export function partitionRoom(plan: Pick<FloorPlan, 'rooms'>, partition: Pick<PlanPartition, 'points'>) {
+  const [a, b] = partition.points as [[number, number], [number, number]];
+  return roomAt(plan, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+}
+
+/**
+ * Why an interior wall cannot be built (a phrase that follows « Le mur intérieur n »), or
+ * undefined: its sides run along X or Z, never back on themselves, inside one room and off the
+ * openings of its walls.
+ */
+export function partitionProblem(plan: FloorPlan, partition: Pick<PlanPartition, 'points'>, segments: readonly Segment[] = planSegments(plan)): string | undefined {
+  const sides = partitionSides(partition);
+  const half = plan.wall / 2;
+  for (const [index, side] of sides.entries()) {
+    const dx = side.to[0] - side.from[0];
+    const dz = side.to[1] - side.from[1];
+    if (Math.abs(dx) > EPS && Math.abs(dz) > EPS) return 'a un côté en biais : ses côtés suivent X ou Z.';
+    if (Math.hypot(dx, dz) < plan.wall - EPS) return `a un côté de moins de ${plan.wall} m.`;
+    const previous = sides[index - 1];
+    if (previous && previous.axis === side.axis) {
+      const before = side.axis === 'x' ? previous.to[0] - previous.from[0] : previous.to[1] - previous.from[1];
+      const now = side.axis === 'x' ? dx : dz;
+      if (before * now < 0) return 'revient sur lui-même.';
+    }
+  }
+  const room = partitionRoom(plan, partition);
+  if (!room) return 'doit être tracé dans une pièce.';
+  for (const side of sides) {
+    const length = Math.hypot(side.to[0] - side.from[0], side.to[1] - side.from[1]);
+    const count = Math.max(2, Math.ceil(length / 0.1));
+    for (let i = 0; i <= count; i++) {
+      // Along the side (its ends just inside), a little to each side of its faces.
+      const t = Math.min(1 - 1e-3, Math.max(1e-3, i / count));
+      const x = side.from[0] + (side.to[0] - side.from[0]) * t;
+      const z = side.from[1] + (side.to[1] - side.from[1]) * t;
+      const aside = side.axis === 'x' ? [[x, z - half - 0.01], [x, z + half + 0.01]] : [[x - half - 0.01, z], [x + half + 0.01, z]];
+      if (aside.some(([px, pz]) => roomAt(plan, px!, pz!) !== room)) return `sort de « ${room.label} » ou longe un de ses murs : il reste dans une seule pièce.`;
+    }
+  }
+  // An end against a wall of the room must not close an opening.
+  for (const end of [partition.points[0]!, partition.points.at(-1)!]) {
+    for (const segment of segments.filter(item => item.kind === 'door')) {
+      const across = segment.axis === 'x' ? end[1] : end[0];
+      const along = segment.axis === 'x' ? end[0] : end[1];
+      if (Math.abs(across - segment.line) <= half + 0.05 && along > segment.from - half - EPS && along < segment.to + half + EPS) return 'bouche une ouverture.';
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The boxes of an interior wall, one per side, seen from above (x, z, width, depth): at a corner
+ * the side along X covers the corner and the side along Z stops at its face (no two boxes
+ * overlap); an end against a wall of the room stops at the wall's face.
+ */
+export function partitionBoxes(plan: FloorPlan, partition: Pick<PlanPartition, 'points'>, segments: readonly Segment[] = planSegments(plan)): Rect[] {
+  const sides = partitionSides(partition);
+  const half = plan.wall / 2;
+  return sides.map((side, index) => {
+    const direction = side.axis === 'x' ? Math.sign(side.to[0] - side.from[0]) : Math.sign(side.to[1] - side.from[1]);
+    const end = (point: readonly [number, number], neighbour: typeof side | undefined, outward: number) => {
+      const at = side.axis === 'x' ? point[0] : point[1];
+      if (neighbour) {
+        if (neighbour.axis === side.axis) return at;
+        return side.axis === 'x' ? at + outward * half : at - outward * half;
+      }
+      // A free end against (or in) a wall of the room stops at its face, 5 mm inside it.
+      const across = side.axis === 'x' ? point[1] : point[0];
+      const against = segments.find(item => item.axis !== side.axis && item.from <= across + EPS && item.to >= across - EPS &&
+        (item.line - at) * outward >= -half - EPS && (item.line - at) * outward <= half + 0.02);
+      return against ? against.line - outward * (half - 0.005) : at;
+    };
+    const start = end(side.from, sides[index - 1], -direction);
+    const stop = end(side.to, sides[index + 1], direction);
+    const [low, high] = [Math.min(start, stop), Math.max(start, stop)];
+    return side.axis === 'x'
+      ? { x: round(low), z: round(side.from[1] - half), width: round(high - low), depth: plan.wall }
+      : { x: round(side.from[0] - half), z: round(low), width: plan.wall, depth: round(high - low) };
+  }).filter(box => box.width > EPS && box.depth > EPS);
 }
 
 /**
@@ -331,6 +440,37 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
       } as Entity);
     }
   }
+  // Interior walls: one box per side, floor to ceiling, in the walls' finish of their room on every face.
+  for (const partition of plan.partitions) {
+    const room = partitionRoom(plan, partition);
+    partitionBoxes(plan, partition, segments).forEach((box, index) => {
+      entities.push({
+        id: `plan-partition-${partition.id}-${index + 1}`, label: `Mur intérieur · ${room?.label ?? 'hors pièce'}`, structure: 'wall', solid: true,
+        position: [box.x + box.width / 2, height / 2, box.z + box.depth / 2], size: [box.width, height, box.depth],
+        color: colourOf(room?.walls ?? EXTERIOR, '#b9b4aa'), surface: finishOf(room?.walls ?? EXTERIOR),
+      } as Entity);
+    });
+  }
+  // A low passage on an outside wall: shut by the kit's robot flap, its front to the room (no
+  // mechanism: nothing is behind it).
+  for (const door of plan.doors.filter(item => item.kind === 'crawl' && leadsNowhere(plan, item, segments))) {
+    const pieces = segments.filter(item => item.door === door);
+    if (!pieces.length) continue;
+    const first = pieces[0]!;
+    const from = Math.min(...pieces.map(item => item.from));
+    const to = Math.max(...pieces.map(item => item.to));
+    const middle = (from + to) / 2;
+    const thickness = Math.max(0.04, wall * 0.4);
+    const room = first.before ?? first.after;
+    // Quarter turns of the front (+z): towards -z or -x when the room is on the smaller side.
+    const yaw = first.axis === 'x' ? (first.before ? 2 : 0) : first.before ? 3 : 1;
+    entities.push({
+      id: `plan-door-${door.id}`, label: `Chatière condamnée · ${room?.label ?? '?'}`, structure: 'door', solid: true, model: 'robot-flap',
+      position: first.axis === 'x' ? [middle, door.height / 2, first.line] : [first.line, door.height / 2, middle],
+      size: first.axis === 'x' ? [to - from, door.height, thickness] : [thickness, door.height, to - from],
+      ...(yaw ? { yaw } : {}), color: '#d8822e',
+    } as Entity);
+  }
   // Door leaves: one per door, closed in the opening. A door rises (into the lintel and the
   // ceiling); a sliding door slides along the wall. Both open while their signal is on.
   for (const door of plan.doors.filter(hasLeaf)) {
@@ -359,13 +499,15 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
       position, size, color: '#7f8f99', mechanism: { type: 'door', travel },
     } as Entity);
   }
-  // Pillars: floor to ceiling, in the wall finish of their room.
+  // Pillars: floor to ceiling, in the wall finish (or tint) of their room, in their shape.
   for (const pillar of plan.pillars) {
     const room = roomAt(plan, pillar.x, pillar.z);
+    const shape = PILLAR_LOOKS[pillar.shape ?? 'square'];
     entities.push({
-      id: `plan-pillar-${pillar.id}`, label: `Pilier · ${room?.label ?? 'hors pièce'}`, structure: 'pillar', solid: true,
+      id: `plan-pillar-${pillar.id}`, label: `Pilier${shape.model ? ` ${shape.label.toLowerCase()}` : ''} · ${room?.label ?? 'hors pièce'}`, structure: 'pillar', solid: true,
       position: [pillar.x, height / 2, pillar.z], size: [pillar.size, height, pillar.size],
-      color: colourOf(room?.walls ?? EXTERIOR, '#b9b4aa'), surface: finishOf(room?.walls ?? EXTERIOR),
+      color: colourOf(room?.walls ?? EXTERIOR, '#b9b4aa'),
+      ...(shape.model ? { model: shape.model } : { surface: finishOf(room?.walls ?? EXTERIOR) }),
     } as Entity);
   }
   entities.push(...roomLights(plan));
@@ -386,6 +528,7 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
 
 /** How far in front of a self-opening door the robot opens it (m, on each side). */
 const APPROACH = 0.9;
+
 
 
 /** Floor area each generated light covers (m²). */
@@ -428,10 +571,28 @@ export function floorPlanLinks(input: FloorPlanInput) {
     .map(door => ({ from: `plan-zone-${door.id}`, to: `plan-door-${door.id}` }));
 }
 
-/** Where R-01 starts: the middle of the first room. */
+/** Whether R-01 (a disc of `margin` m) would stand in a pillar or an interior wall at (x, z). */
+export function blockedAt(plan: FloorPlan, x: number, z: number, margin = 0.3) {
+  const spot = { x: x - margin, z: z - margin, width: 2 * margin, depth: 2 * margin };
+  return plan.pillars.some(pillar => overlaps(spot, { x: pillar.x - pillar.size / 2, z: pillar.z - pillar.size / 2, width: pillar.size, depth: pillar.size })) ||
+    plan.partitions.some(partition => partitionBoxes(plan, partition).some(box => overlaps(spot, box)));
+}
+
+/** Where R-01 starts: the middle of the first room, or the free spot of that room nearest to it. */
 function startOf(plan: FloorPlan): Vec3 {
   const room = plan.rooms[0]!;
-  return [round(room.x + room.width / 2), 0, round(room.z + room.depth / 2)];
+  const [cx, cz] = [room.x + room.width / 2, room.z + room.depth / 2];
+  let best: [number, number] = [cx, cz];
+  if (blockedAt(plan, cx, cz)) {
+    let distance = Infinity;
+    for (const item of roomRects(room)) {
+      for (let x = item.x + 0.5; x < item.x + item.width - 0.4; x += 0.25) for (let z = item.z + 0.5; z < item.z + item.depth - 0.4; z += 0.25) {
+        const away = Math.hypot(x - cx, z - cz);
+        if (away < distance && roomAt(plan, x, z) === room && !blockedAt(plan, x, z)) [best, distance] = [[x, z], away];
+      }
+    }
+  }
+  return [round(best[0]), 0, round(best[1])];
 }
 
 /** A new room document built from a plan (no lights: the author adds them; faint fill suns). */
@@ -469,7 +630,7 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
     delete free.parent;
     return free;
   });
-  const inside = roomAt(plan, room.spawn[0], room.spawn[2]);
+  const inside = roomAt(plan, room.spawn[0], room.spawn[2]) && !blockedAt(plan, room.spawn[0], room.spawn[2], 0.2);
   // Wires to a door that the plan no longer has (now a passage, or removed) go with it; the
   // approach wires are rebuilt, except for a door the author drives with a signal of their own.
   // A door that now leads nowhere has no mechanism: what was wired to it goes too.
@@ -643,9 +804,19 @@ export function moveRoom(input: FloorPlanInput, roomId: string, x: number, z: nu
     ...plan,
     rooms: plan.rooms.map(item => item.id === roomId ? { ...item, x: round(x), z: round(z), ...(item.parts ? { parts: item.parts.map(shift) } : {}) } : item),
     doors: plan.doors.map(door => onEdge(door) ? { ...door, x: round(door.x + dx), z: round(door.z + dz) } : door),
-    // Its pillars go with it.
+    // Its pillars and interior walls go with it.
     pillars: plan.pillars.map(pillar => roomAt(plan, pillar.x, pillar.z) === room ? { ...pillar, x: round(pillar.x + dx), z: round(pillar.z + dz) } : pillar),
+    partitions: plan.partitions.map(partition => partitionRoom(plan, partition) === room ? shiftPartition(partition, dx, dz) : partition),
   });
+}
+
+const shiftPartition = (partition: PlanPartition, dx: number, dz: number): PlanPartition =>
+  ({ ...partition, points: partition.points.map(([x, z]) => [round(x + dx), round(z + dz)] as [number, number]) });
+
+/** Moves an interior wall by (dx, dz) (the plan check says whether it still stands in its room). */
+export function movePartition(input: FloorPlanInput, partitionId: string, dx: number, dz: number): FloorPlan {
+  const plan = floorPlanSchema.parse(input);
+  return floorPlanSchema.parse({ ...plan, partitions: plan.partitions.map(item => item.id === partitionId ? shiftPartition(item, dx, dz) : item) });
 }
 
 /** Moves a pillar to (x, z) (the plan check says whether it still stands inside a room). */

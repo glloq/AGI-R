@@ -142,7 +142,7 @@ export const kitColors: Readonly<Record<string, string>> = {
   portcullis: '#3d4247', 'elevator-leaf': '#a9b3b9', 'barrier-arm': '#c0392b', 'barrier-post': '#e0b030', drawbridge: '#8a5a3a',
   'tilt-hatch': '#7d8790', fuse: '#e9e1cf', 'fuse-box': '#8d979e', handwheel: '#c0392b',
   'security-camera': '#e8eef0', 'camera-bracket': '#8d979e', 'pa-horn': '#d9dde0', 'wall-speaker': '#2c343a', 'ceiling-speaker': '#e8eef0',
- 
+  'round-column': '#c9c4b8', 'plinth-column': '#d8d2c4', 'octagonal-column': '#b9b4aa',
 };
 
 /**
@@ -689,6 +689,10 @@ export const kitAssets = {
   'pa-horn': { label: 'Pavillon de sonorisation', size: [0.24, 0.26, 0.34], category: 'mécanisme', mechanisms: ['speaker', 'lamp'], decor: true },
   'wall-speaker': { label: 'Enceinte murale', size: [0.2, 0.3, 0.14], category: 'mécanisme', mechanisms: ['speaker', 'lamp'], decor: true },
   'ceiling-speaker': { label: 'Haut-parleur de plafond', size: [0.3, 0.06, 0.3], category: 'mécanisme', mechanisms: ['speaker', 'lamp'], decor: true },
+  // Lot 27 : colonnes des piliers du plan d’étage (ADR 0083).
+  'round-column': { label: 'Colonne ronde', size: [0.4, 2.6, 0.4], category: 'structure', mechanisms: [], decor: true },
+  'plinth-column': { label: 'Colonne sur socle', size: [0.5, 2.6, 0.5], category: 'structure', mechanisms: [], decor: true },
+  'octagonal-column': { label: 'Colonne octogonale', size: [0.4, 2.6, 0.4], category: 'structure', mechanisms: [], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -889,7 +893,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   portcullis: 'metal', 'elevator-leaf': 'metal', 'barrier-arm': 'gloss', 'barrier-post': 'paint', drawbridge: 'matte',
   'tilt-hatch': 'paint', fuse: 'gloss', 'fuse-box': 'paint', handwheel: 'paint',
   'security-camera': 'gloss', 'camera-bracket': 'paint', 'pa-horn': 'paint', 'wall-speaker': 'matte', 'ceiling-speaker': 'paint',
- 
+  'round-column': 'matte', 'plinth-column': 'matte', 'octagonal-column': 'matte',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

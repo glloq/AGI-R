@@ -35,7 +35,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
   {
     id: 'construction', label: 'Construction', sections: [
       { id: 'volumes', label: 'Volumes et sols', items: ['block', 'surfaced-block', 'partition', group('ramp', 'kit:ramp'), group('stairs', 'kit:stairs'), 'bank', 'bump', 'jump-step', kits('platform-block', 'platform-plate')] },
-      { id: 'structure', label: 'Structure', items: [kits('pillar', 'steel-column'), kits('girder', 'truss-beam'), ...kit('guard-rail', 'safety-fence'), kits('ladder', 'cage-ladder'), ...kit('floor-grating', 'roof-walkway', 'industrial-window', 'skylight-dome')] },
+      { id: 'structure', label: 'Structure', items: [kits('pillar', 'steel-column', 'round-column', 'plinth-column', 'octagonal-column'), kits('girder', 'truss-beam'), ...kit('guard-rail', 'safety-fence'), kits('ladder', 'cage-ladder'), ...kit('floor-grating', 'roof-walkway', 'industrial-window', 'skylight-dome')] },
       { id: 'reseaux', label: 'Tuyaux, gaines et câbles', items: [kits('pipe-vertical', 'pipe-horizontal', 'pipe-elbow', 'pipe-tee', 'pipe-flange'), kits('duct-straight', 'duct-elbow'), ...kit('cable-tray', 'hanging-cables', 'cable-protector', 'vent', 'extractor-fan', 'dry-riser', 'downpipe')] },
     ],
   },

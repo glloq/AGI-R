@@ -1,5 +1,37 @@
 # État du prototype AGI-R
 
+## Plan d'étage : murs intérieurs, portes et chatières vers l'extérieur, formes de pilier (lot PL-2f, ADR 0083) (2026-12-05)
+
+Base `be27641`, branche `claude/adoring-thompson-6m6y87`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v36 (additif, migration identité). Pas qualifié sur matériel. Pas de mesure de performance : aucune boucle du jeu ni du rendu ne change ; un mur intérieur ou une chatière sont des entités de structure statiques de plus, comptées dans le budget de 110.**
+
+- **Demande du concepteur** (fenêtre « Plan d'étage ») :
+  - murs intérieurs dans une pièce existante, sans créer de pièce, validés par Entrée avec l'outil Murs ;
+  - portes vers des pièces qui n'existent pas (bloquant, alors que les démos en ont) ;
+  - points sur certaines pièces, qu'on peut prendre pour des colonnes ;
+  - plus de types de pilier low poly ;
+  - passage bas du robot vers l'extérieur, avec l'asset à porte du kit.
+- **Murs intérieurs** (`floorPlan.partitions`, v36) — [ADR 0083](adr/0083-murs-interieurs-piliers-et-ouvertures-exterieures.md), [docs/24 § 3](24-outils-plan-2d.md) :
+  - outil **Murs** : un clic dans une pièce (ou sur un de ses murs), un clic par angle, **Entrée** ou double-clic valide, Échap retire le dernier point. Un clic dans le vide commence toujours une pièce de toute forme ; le premier côté décide ;
+  - du sol au plafond, une boîte par côté, angles fermés sans chevauchement, bout raccordé à la face d'un mur de la pièce ;
+  - refus avec la raison : en biais, hors de la pièce, le long d'un de ses murs, qui revient sur lui-même, qui bouche une ouverture. Pilier qui le touche refusé ;
+  - Main : choisir, glisser par pas de grille, supprimer. Il suit sa pièce et part avec elle. R-01 ne démarre jamais dedans (ni dans un pilier) ;
+  - pas de muret : la règle « aucun mur à mi-hauteur » des salles (`tests/presentation.test.ts`) tient. Une première version avait une hauteur réglable ; ce test l'a refusée, et elle a été retirée.
+- **Ouvertures sur l'extérieur** : « Passage » ou « Arche » cliqué sur un mur extérieur pose une porte condamnée, et l'aperçu le dit (au lieu d'un refus). Le **passage bas** y est accepté, fermé par la chatière du kit (`robot-flap`), tournée vers la pièce, sans mécanisme. Une pièce ajoutée derrière les ouvre.
+- **Points sur les pièces** : c'étaient les lumières générées. Elles ne sont dessinées qu'avec le volet « Lumière » ouvert, en petits soleils à rayons.
+- **Piliers** : forme carré, rond, avec base, octogonal, métal en H, industriel (barre d'outil et barre de la sélection). Trois modèles du kit (lot 27, `src/rendering/kit/assets-decor-27.ts`) : `round-column`, `plinth-column`, `octagonal-column`, aussi dans le catalogue « Structure ». Le plan 2D dessine chaque forme.
+- **Défaut trouvé et corrigé à la cause** : le clavier de l'éditeur 3D (`sandbox-editor.ts`) captait les touches de tout canvas, dont celui du plan. Échap ne retirait pas le dernier point d'un tracé ; R, I, F, Suppr agissaient sur l'objet choisi en 3D derrière la fenêtre. Le canvas d'une fenêtre garde ses touches (test e2e).
+- **Ligne d'aide d'une seule ligne** : une aide longue passait sur deux lignes et décalait le plan sous le pointeur. Elle est coupée par « … », le texte entier en infobulle.
+- **Scène reproductible** : `?scene=plan-interieur` (`src/content/interior-plan-lab.ts`). Mur en L qui cache l'interrupteur, mur droit, six piliers, porte et chatière condamnées. Objectif `switch-l`.
+- **Tests (commandes et résultats exacts).**
+  - `npm run typecheck`, `npm run lint` : sans erreur.
+  - `npm test` : **162 fichiers, 2 576 tests passés, 2 ignorés**. Nouveau : `tests/floor-plan-interior.test.ts` (10 tests : L sans chevauchement et R-01 arrêté, finition, refus, points en ligne, déplacement et départ, budget, chatière et pièce derrière, porte posée par le stylo, six formes de pilier, migration v35 → v36). `tests/plan-editor.test.ts` : le clic d'un passage sur l'extérieur pose une porte fermée.
+  - `npm run build` : réussi.
+  - Navigateur : `tests/e2e/floor-plan-interior.spec.ts` (nouveau) passe ; suite complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3`) : résultat ajouté au commit suivant.
+- **Limites** : pas d'ouverture dans un mur intérieur (laisser un espace) ; les lumières traversent les murs intérieurs (le masque des pièces découpe par pièce) ; murs droits seulement (collisions en boîtes alignées).
+- **Prochaines tâches** : essai par un auteur ; porte dans un mur intérieur si le besoin se confirme.
+
 ## Fusion de `main` dans la branche des mouvements, puis dans `main` (2026-12-05)
 
 Base : branche `claude/vibrant-goldberg-rk5rv8` (`92e6398`) et `main` (`e6630d4` : Config Mesh, démos joueur, tri des niveaux).

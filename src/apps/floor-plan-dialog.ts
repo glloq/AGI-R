@@ -1,9 +1,9 @@
-import { applyRoomTheme, checkFloorPlan, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, planBounds, planSegments, roomAt, roomLights, roomRects, singleRoomPlan, slideOpening, wallAt, type OpeningKind, type RoomTheme, type WallRun } from '../content/floor-plan';
-import { interpretPolygon, interpretStroke, mergeRooms, nextId, type Stroke } from '../content/floor-plan-ops';
+import { applyRoomTheme, checkFloorPlan, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomRects, singleRoomPlan, slideOpening, wallAt, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
+import { interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, type Stroke } from '../content/floor-plan-ops';
 import { PLAN_PRESETS } from '../content/floor-plan-presets';
 import { bounds, nextCorner } from '../content/plan-rects';
 import { floorPlanSchema, type FloorPlan, type Room } from '../content/room';
-import { KINDS, kindOptions, materialOptions, themeOptions, TOOLS, type Panel, type Tool } from './floor-plan-markup';
+import { KINDS, kindOptions, materialOptions, pillarShapeOptions, themeOptions, TOOLS, type Panel, type Tool } from './floor-plan-markup';
 import { History } from './plan/history';
 import { drawPlan } from './plan/render';
 import { fitView, panBy, toGround, toScreen, zoomAt, type PlanView } from './plan/view';
@@ -11,7 +11,7 @@ import { el } from './dom';
 
 type PlanRoom = FloorPlan['rooms'][number];
 type Side = 'floor' | 'ceiling' | 'walls';
-type Selection = { kind: 'room' | 'door' | 'pillar'; id: string } | { kind: 'wall'; run: WallRun } | undefined;
+type Selection = { kind: 'room' | 'door' | 'pillar' | 'partition'; id: string } | { kind: 'wall'; run: WallRun } | undefined;
 const LEAF_KINDS: readonly OpeningKind[] = ['door', 'sliding'];
 
 
@@ -50,6 +50,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   const openingWidth = q<HTMLInputElement>('[data-plan-opening-width]');
   const autoDoor = q<HTMLInputElement>('[data-plan-auto]');
   const pillarSize = q<HTMLInputElement>('[data-plan-pillar-size]');
+  const pillarShape = q<HTMLSelectElement>('[data-plan-pillar-shape]');
   const undoButton = q<HTMLButtonElement>('[data-plan-undo]');
   const redoButton = q<HTMLButtonElement>('[data-plan-redo]');
   const hint = q<HTMLElement>('[data-plan-hint]');
@@ -67,11 +68,15 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   /** The stroke in progress, or the opening under the pointer before a click. */
   let stroke: { from: [number, number]; to: [number, number]; result: Stroke; pointer?: number } | undefined;
   /** A hand drag in progress: what moves, the plan before it, and whether it changed. */
-  let drag: { pointer: number; base: FloorPlan; kind: 'room' | 'pillar'; id: string; dx: number; dz: number }
+  let drag: { pointer: number; base: FloorPlan; kind: 'room' | 'pillar' | 'partition'; id: string; dx: number; dz: number }
     | { pointer: number; base: FloorPlan; kind: 'wall'; run: WallRun }
     | { pointer: number; base: FloorPlan; kind: 'door'; id: string } | undefined;
   let panning: { pointer: number; x: number; y: number } | undefined;
-  /** A room of any shape drawn corner by corner (a click in the void starts it), and the corner under the pointer. */
+  /**
+   * Corners clicked with the walls tool, and the corner under the pointer: a room of any shape
+   * (started in the void, closed on its first corner) or an interior wall (started in a room,
+   * validated with Entrée).
+   */
   let path: [number, number][] | undefined;
   let pathHover: [number, number] | undefined;
   /** The pillar the pillar tool would place under the pointer, and whether it may. */
@@ -99,6 +104,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   const room = () => (selection?.kind === 'room' ? plan.rooms.find(item => item.id === (selection as { id: string }).id) : undefined);
   const door = () => (selection?.kind === 'door' ? plan.doors.find(item => item.id === (selection as { id: string }).id) : undefined);
   const pillar = () => (selection?.kind === 'pillar' ? plan.pillars.find(item => item.id === (selection as { id: string }).id) : undefined);
+  const partition = () => (selection?.kind === 'partition' ? plan.partitions.find(item => item.id === (selection as { id: string }).id) : undefined);
   const groundOf = (event: MouseEvent): [number, number] => {
     const rect = canvas.getBoundingClientRect();
     return toGround(view, size(), (event.clientX - rect.left) * canvas.width / rect.width, (event.clientY - rect.top) * canvas.height / rect.height);
@@ -113,18 +119,35 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     draw();
   }
 
+  /**
+   * What the corners draw: an interior wall when the path starts in a room (its first side, once
+   * there is one, runs inside a room), else a room of any shape.
+   */
+  function pathKind(points: readonly [number, number][]): 'room' | 'interior' {
+    const [a, b] = points;
+    if (!a) return 'room';
+    if (b) return roomAt(plan, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2) ? 'interior' : 'room';
+    // One corner: in a room, or on one of its walls (a room just beside it).
+    return [[0, 0], [0.05, 0], [-0.05, 0], [0, 0.05], [0, -0.05]].some(([dx, dz]) => roomAt(plan, a[0] + dx!, a[1] + dz!)) ? 'interior' : 'room';
+  }
   /** The path with the corner under the pointer, and what closing it there would give. */
   function pathOverlay() {
     if (!path) return {};
     const shown = pathHover ? [...path, pathHover] : path;
+    if (pathKind(shown) === 'interior') return { path: shown, pathInterior: true, pathResult: shown.length >= 2 ? interpretPartition(plan, shown) : undefined };
     return { path: shown, pathResult: shown.length >= 3 ? interpretPolygon(plan, shown, { model: room() ?? plan.rooms.at(-1) }) : undefined };
   }
 
   function draw() {
-    drawPlan(ctx, size(), view, plan, { step: step(), selection, stroke: stroke?.result, from: stroke?.from, to: stroke?.to, pillar: pillarHover, ...pathOverlay() });
+    drawPlan(ctx, size(), view, plan, { step: step(), selection, stroke: stroke?.result, from: stroke?.from, to: stroke?.to, pillar: pillarHover, lights: panel === 'light', ...pathOverlay() });
     hint.textContent = path
-      ? `Pièce libre : ${path.length} angle(s). Cliquez l’angle suivant ; le premier point, un double-clic ou Entrée ferme la pièce ; Échap retire le dernier angle.`
+      ? pathKind(path) === 'interior'
+        ? `Mur intérieur : ${path.length} point(s). Cliquez le point suivant ; Entrée ou un double-clic valide le mur ; Échap retire le dernier point.`
+        : `Pièce libre : ${path.length} angle(s). Cliquez l’angle suivant ; le premier point, un double-clic ou Entrée ferme la pièce ; Échap retire le dernier angle.`
       : TOOLS[mode].help;
+    // One line (the plan never moves under the pointer); the whole text on hover.
+    hint.title = hint.textContent;
+    canvas.dataset.planPathKind = path ? pathKind(path) : '';
     canvas.dataset.planPath = String(path?.length ?? 0);
     canvas.dataset.planScale = view.scale.toFixed(1);
     canvas.dataset.planCentre = `${view.x.toFixed(3)},${view.z.toFixed(3)}`;
@@ -146,6 +169,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     canvas.dataset.planRooms = String(plan.rooms.length);
     canvas.dataset.planDoors = String(plan.doors.length);
     canvas.dataset.planPillars = String(plan.pillars.length);
+    canvas.dataset.planPartitions = String(plan.partitions.length);
     canvas.dataset.planLights = String(lights);
     canvas.dataset.planValid = String(!issues.length);
     canvas.dataset.planSelection = selection ? selection.kind === 'wall' ? `wall:${selection.run.axis}:${fixed(selection.run.line)}` : `${selection.kind}:${selection.id}` : '';
@@ -189,6 +213,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     if (selection?.kind === 'room' && !room()) selection = undefined;
     if (selection?.kind === 'door' && !door()) selection = undefined;
     if (selection?.kind === 'pillar' && !pillar()) selection = undefined;
+    if (selection?.kind === 'partition' && !partition()) selection = undefined;
     if (selection?.kind === 'wall') selection = undefined;
     refresh();
   }
@@ -218,8 +243,10 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     side.hidden = !next;
     for (const section of dialog.querySelectorAll<HTMLElement>('[data-plan-side-panel]')) section.hidden = section.dataset.planSidePanel !== next;
     for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-panel]')) button.setAttribute('aria-pressed', String(button.dataset.planPanel === next));
-    // The canvas is narrower or wider: its buffer follows before the next drawing.
-    if (resize()) draw();
+    // The canvas is narrower or wider: its buffer follows before the next drawing (the lights
+    // are drawn while the « Lumière » panel is open).
+    resize();
+    draw();
   }
   for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-mode]')) button.onclick = () => setMode(button.dataset.planMode as Tool);
   for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-opening-kind]')) button.onclick = () => setKind(button.dataset.openingKind as OpeningKind);
@@ -249,24 +276,32 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     const last = path?.at(-1);
     return last ? nextCorner(last, snapped(point)) as [number, number] : snapped(point);
   };
-  /** Closes the path into a room (with the corner it needs), or says why it cannot. */
+  /**
+   * Ends the path (Entrée, double-click): a room closes (with the corner it needs), an interior
+   * wall is built as drawn; or says why it cannot.
+   */
   function closePath() {
     if (!path) return;
     const corners = path;
+    const interior = pathKind(corners) === 'interior';
     path = undefined;
     pathHover = undefined;
-    const result = corners.length >= 2 ? interpretPolygon(plan, corners, { model: room() ?? plan.rooms.at(-1) }) : undefined;
+    const result = interior ? interpretPartition(plan, corners)
+      : corners.length >= 2 ? interpretPolygon(plan, corners, { model: room() ?? plan.rooms.at(-1) }) : undefined;
     if (result?.kind === 'room') {
       change(result.plan);
       selection = { kind: 'room', id: result.id };
+    } else if (result?.kind === 'interior') {
+      change(result.plan);
+      selection = { kind: 'partition', id: result.id };
     } else if (result?.kind === 'invalid') refusal = result.reason;
     refresh();
   }
-  /** A click while drawing a path: a new corner, or the first one again to close it. */
+  /** A click while drawing a path: a new corner, or the first one again to close a room. */
   function addCorner(point: [number, number]) {
     if (!path) return;
     const first = path[0]!;
-    if (path.length >= 3 && Math.hypot(point[0] - first[0], point[1] - first[1]) <= Math.max(metres(10), step() / 2)) {
+    if (pathKind(path) === 'room' && path.length >= 3 && Math.hypot(point[0] - first[0], point[1] - first[1]) <= Math.max(metres(10), step() / 2)) {
       closePath();
       return;
     }
@@ -280,7 +315,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   function pillarAt(point: [number, number]) {
     const side = Number.isFinite(pillarSize.valueAsNumber) ? Math.min(2, Math.max(0.1, pillarSize.valueAsNumber)) : 0.3;
     const [x, z] = [fixed(snapTo(point[0], step() / 2)), fixed(snapTo(point[1], step() / 2))];
-    const next = { ...plan, pillars: [...plan.pillars, { id: nextId('pilier', plan.pillars), x, z, size: side }] };
+    const shape = pillarShape.value as PillarShape;
+    const next = { ...plan, pillars: [...plan.pillars, { id: nextId('pilier', plan.pillars), x, z, size: side, ...(shape === 'square' ? {} : { shape }) }] };
     const before = checkFloorPlan(plan).length;
     const issues = checkFloorPlan(next);
     const reason = !roomAt(plan, x, z) ? 'Un pilier se pose dans une pièce.' : issues.length > before ? issues.at(-1)! : '';
@@ -294,6 +330,9 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     if (post) return { kind: 'pillar', id: post.id };
     const near = plan.doors.find(item => Math.hypot(item.x - x, item.z - z) <= Math.max(metres(10), item.width / 2));
     if (near) return { kind: 'door', id: near.id };
+    const inner = plan.partitions.find(item => partitionBoxes(plan, item).some(box =>
+      x >= box.x - reach && x <= box.x + box.width + reach && z >= box.z - reach && z <= box.z + box.depth + reach));
+    if (inner) return { kind: 'partition', id: inner.id };
     const run = wallAt(plan, x, z, Math.max(0.12, metres(8)));
     if (run) return { kind: 'wall', run };
     const under = roomAt(plan, x, z);
@@ -342,7 +381,9 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     selection = pick(...point);
     const chosen = room();
     const post = pillar();
+    const inner = partition();
     if (post) drag = { pointer: event.pointerId, base: plan, kind: 'pillar', id: post.id, dx: post.x - point[0], dz: post.z - point[1] };
+    else if (inner) drag = { pointer: event.pointerId, base: plan, kind: 'partition', id: inner.id, dx: point[0], dz: point[1] };
     else if (chosen) drag = { pointer: event.pointerId, base: plan, kind: 'room', id: chosen.id, dx: chosen.x - point[0], dz: chosen.z - point[1] };
     else if (selection?.kind === 'wall') drag = { pointer: event.pointerId, base: plan, kind: 'wall', run: selection.run };
     else if (selection?.kind === 'door') drag = { pointer: event.pointerId, base: plan, kind: 'door', id: selection.id };
@@ -386,6 +427,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     try {
       if (drag.kind === 'room') plan = moveRoom(drag.base, drag.id, fixed(snapTo(point[0] + drag.dx, step())), fixed(snapTo(point[1] + drag.dz, step())));
       else if (drag.kind === 'pillar') plan = movePillar(drag.base, drag.id, fixed(snapTo(point[0] + drag.dx, step() / 2)), fixed(snapTo(point[1] + drag.dz, step() / 2)));
+      // An interior wall moves by whole grid steps (dx, dz hold where the drag started).
+      else if (drag.kind === 'partition') plan = movePartition(drag.base, drag.id, fixed(snapTo(point[0] - drag.dx, step())), fixed(snapTo(point[1] - drag.dz, step())));
       else if (drag.kind === 'wall') {
         const line = fixed(snapTo(drag.run.axis === 'x' ? point[1] : point[0], step()));
         plan = moveWall(drag.base, drag.run, line);
@@ -425,13 +468,14 @@ export function mountFloorPlan(host: HTMLElement, actions: {
           ? { ...result.plan, doors: result.plan.doors.map(item => item === made ? { ...item, auto: false } : item) } : result.plan);
         selection = { kind: 'door', id: result.id };
       } else if (result.kind === 'invalid') refusal = result.reason;
-      else if (mode === 'walls' && click && !roomAt(plan, from[0], from[1])) {
-        // A click in the void: the first corner of a room of any shape.
+      else if (mode === 'walls' && click) {
+        // A click: the first corner of a room of any shape (in the void) or of an interior wall
+        // (in a room, or on one of its walls).
         path = [snapped(from)];
         pathHover = undefined;
         selection = undefined;
-      } else if (mode === 'walls') refusal = 'Murs : cliquez hors des pièces pour commencer une pièce angle par angle, ou tracez d’un mur à l’autre d’une pièce pour la cloisonner.';
-      else if (mode === 'door' && click) refusal = 'Portes et ouvertures : cliquez sur un mur entre deux pièces (sur un mur extérieur : une porte, qui reste fermée).';
+      } else if (mode === 'walls') refusal = 'Murs : cliquez hors des pièces pour commencer une pièce angle par angle, dans une pièce pour un mur intérieur (Entrée le valide), ou tracez d’un mur à l’autre d’une pièce pour la cloisonner.';
+      else if (mode === 'door' && click) refusal = 'Portes et ouvertures : cliquez sur un mur (sur un mur extérieur : une porte ou une chatière, fermées tant qu’aucune pièce n’est derrière).';
       refresh();
       return;
     }
@@ -482,12 +526,14 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       const id = selection.id;
       const gone = plan.rooms.find(item => item.id === id)!;
       selection = undefined;
-      // Its pillars go with it.
-      change({ ...plan, rooms: plan.rooms.filter(item => item !== gone), pillars: plan.pillars.filter(item => roomAt(plan, item.x, item.z) !== gone) });
-    } else if (selection?.kind === 'door' || selection?.kind === 'pillar') {
+      // Its pillars and interior walls go with it.
+      change({ ...plan, rooms: plan.rooms.filter(item => item !== gone), pillars: plan.pillars.filter(item => roomAt(plan, item.x, item.z) !== gone),
+        partitions: plan.partitions.filter(item => partitionRoom(plan, item) !== gone) });
+    } else if (selection?.kind === 'door' || selection?.kind === 'pillar' || selection?.kind === 'partition') {
       const { id, kind } = selection;
       selection = undefined;
-      change(kind === 'door' ? { ...plan, doors: plan.doors.filter(item => item.id !== id) } : { ...plan, pillars: plan.pillars.filter(item => item.id !== id) });
+      change(kind === 'door' ? { ...plan, doors: plan.doors.filter(item => item.id !== id) }
+        : kind === 'pillar' ? { ...plan, pillars: plan.pillars.filter(item => item.id !== id) } : { ...plan, partitions: plan.partitions.filter(item => item.id !== id) });
     } else if (selection?.kind === 'wall') {
       const run = selection.run;
       const between = planSegments(plan).filter(item => item.axis === run.axis && Math.abs(item.line - run.line) < 1e-6 &&
@@ -521,6 +567,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     const chosenRoom = room();
     const opening = door();
     const post = pillar();
+    const inner = partition();
     context.replaceChildren();
     context.hidden = !selection;
     const trash = el('button', { type: 'button', className: 'icon-button', title: 'Supprimer (Suppr)', ariaLabel: 'Supprimer' }, '🗑');
@@ -573,8 +620,11 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         return el('label', {}, label, input);
       };
       context.append(kind, number('width', 'Largeur', 0.4), number('height', 'Hauteur', 0.4));
-      if (LEAF_KINDS.includes(opening.kind) && leadsNowhere(plan, opening)) {
-        const note = el('span', { className: 'floor-plan-note', title: 'Aucune pièce derrière : la porte est posée fermée, sans mécanisme. Ajoutez une pièce derrière pour qu’elle s’ouvre.' }, 'Condamnée : ne mène nulle part');
+      if ((LEAF_KINDS.includes(opening.kind) || opening.kind === 'crawl') && leadsNowhere(plan, opening)) {
+        const crawl = opening.kind === 'crawl';
+        const note = el('span', { className: 'floor-plan-note', title: crawl
+          ? 'Aucune pièce derrière : le passage bas est fermé par une chatière, sans mécanisme. Ajoutez une pièce derrière pour qu’il s’ouvre.'
+          : 'Aucune pièce derrière : la porte est posée fermée, sans mécanisme. Ajoutez une pièce derrière pour qu’elle s’ouvre.' }, crawl ? 'Chatière condamnée : ne mène nulle part' : 'Condamnée : ne mène nulle part');
         note.dataset.planDoorNowhere = '';
         context.append(note);
       } else if (LEAF_KINDS.includes(opening.kind)) {
@@ -586,7 +636,22 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       const input = el('input', { type: 'number', min: '0.1', max: '2', step: '0.05', value: String(post.size), ariaLabel: 'Côté du pilier (m)' });
       input.dataset.planPillarField = '';
       input.onchange = () => { if (Number.isFinite(input.valueAsNumber)) change({ ...plan, pillars: plan.pillars.map(item => item === post ? { ...item, size: input.valueAsNumber } : item) }); };
-      context.append(el('span', {}, 'Pilier'), el('label', {}, 'Côté (m)', input), trash);
+      const shape = el('select', { ariaLabel: 'Forme du pilier' });
+      shape.dataset.planPillarShapeField = '';
+      shape.innerHTML = pillarShapeOptions;
+      shape.value = post.shape ?? 'square';
+      shape.onchange = () => change({ ...plan, pillars: plan.pillars.map(item => {
+        if (item !== post) return item;
+        const next: typeof item = { ...item, shape: shape.value as PillarShape };
+        if (next.shape === 'square') delete next.shape;
+        return next;
+      }) });
+      context.append(el('span', {}, 'Pilier'), shape, el('label', {}, 'Côté (m)', input), trash);
+    } else if (inner) {
+      const length = partitionBoxes(plan, inner).reduce((sum, box) => sum + Math.max(box.width, box.depth), 0);
+      trash.title = 'Supprimer le mur intérieur (Suppr)';
+      const room = partitionRoom(plan, inner);
+      context.append(el('span', {}, `Mur intérieur · ${fixed(length)} m${room ? ` · ${room.label}` : ''}`), trash);
     } else if (selection?.kind === 'wall') {
       const run = selection.run;
       const line = el('input', { type: 'number', step: '0.05', value: String(fixed(run.line)), ariaLabel: 'Position du mur (m)' });
@@ -614,8 +679,14 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     const chosenRoom = room();
     const opening = door();
     const post = pillar();
+    const inner = partition();
     if (chosenRoom) {
       const around = bounds(roomRects(chosenRoom));
+      const [x0, z0] = toScreen(view, sz, around.minX, around.minZ);
+      const [x1, z1] = toScreen(view, sz, around.maxX, around.maxZ);
+      box = [x0, z0, x1, z1];
+    } else if (inner) {
+      const around = bounds(partitionBoxes(plan, inner));
       const [x0, z0] = toScreen(view, sz, around.minX, around.minZ);
       const [x1, z1] = toScreen(view, sz, around.maxX, around.maxZ);
       box = [x0, z0, x1, z1];

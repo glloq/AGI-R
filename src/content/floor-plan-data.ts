@@ -1,4 +1,4 @@
-import type { FloorPlan } from './room';
+import type { Entity, FloorPlan } from './room';
 import type { Rect } from './plan-rects';
 
 /**
@@ -9,6 +9,7 @@ import type { Rect } from './plan-rects';
 type PlanRoom = FloorPlan['rooms'][number];
 type PlanDoor = FloorPlan['doors'][number];
 export type OpeningKind = PlanDoor['kind'];
+export type PillarShape = NonNullable<FloorPlan['pillars'][number]['shape']>;
 export type RoomTheme = NonNullable<PlanRoom['theme']>;
 type Finish = PlanRoom['walls'];
 const finish = (material: string, tint?: string): Finish => ({ material, ...(tint ? { tint } : {}) }) as Finish;
@@ -53,4 +54,17 @@ export const OPENING_DEFAULTS: Record<OpeningKind, { readonly label: string; rea
   sliding: { label: 'Porte coulissante', width: 1.2, height: 2.1 },
   arch: { label: 'Arche (sans linteau)', width: 2, height: 2.5 },
   crawl: { label: 'Passage bas (robot)', width: 0.6, height: 0.55 },
+};
+
+/**
+ * The shapes of a pillar: their name, and the low-poly kit model that draws them (a square
+ * pillar is a plain box in the room's wall finish). Every shape collides as its square box.
+ */
+export const PILLAR_LOOKS: Record<PillarShape, { readonly label: string; readonly model?: Entity['model'] }> = {
+  square: { label: 'Carré' },
+  round: { label: 'Rond', model: 'round-column' },
+  base: { label: 'Avec base', model: 'plinth-column' },
+  octagon: { label: 'Octogonal', model: 'octagonal-column' },
+  steel: { label: 'Métal en H', model: 'steel-column' },
+  industrial: { label: 'Industriel', model: 'pillar' },
 };

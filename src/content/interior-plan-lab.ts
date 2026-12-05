@@ -1,0 +1,49 @@
+import { board, content, demoRoom } from './demos/demo-kit';
+import { ROOM_THEMES } from './floor-plan-data';
+import type { FloorPlanInput, Room } from './room';
+
+/**
+ * « Plan : murs intérieurs » (ADR 0083): what the floor plan builds inside a room without
+ * splitting it, and on its outside walls. One hall, 10 × 7 m: an L-shaped interior wall hides a
+ * switch, a straight one makes a chicane with it, the six pillar shapes run along the south side. East, a workshop through a passage. On the outside walls, a door and a
+ * low passage lead nowhere: a door and a robot flap, shut.
+ */
+export function interiorPlan(): FloorPlanInput {
+  const hall = ROOM_THEMES.lab;
+  const workshop = ROOM_THEMES.technical;
+  return {
+    version: 1, height: 2.6, wall: 0.15,
+    rooms: [
+      { id: 'hall', label: 'Hall', x: -6, z: -3.5, width: 10, depth: 7, theme: 'lab', floor: hall.floor, ceiling: hall.ceiling, walls: hall.walls, lights: true },
+      { id: 'atelier', label: 'Atelier', x: 4, z: -3.5, width: 4, depth: 7, theme: 'technical', floor: workshop.floor, ceiling: workshop.ceiling, walls: workshop.walls, lights: true },
+    ],
+    doors: [
+      { id: 'passage-atelier', x: 4, z: 0, kind: 'passage', width: 1.2 },
+      { id: 'porte-condamnee', x: -6, z: 0, kind: 'door' },
+      { id: 'chatiere', x: -3, z: -3.5, kind: 'crawl', width: 0.6, height: 0.55 },
+    ],
+    partitions: [
+      // An L from the north wall: a recess with the switch behind it.
+      { id: 'mur-1', points: [[0, -3.5], [0, -1], [2.5, -1]] },
+      // A straight wall across the middle of the hall: R-01 goes round it.
+      { id: 'mur-2', points: [[-4, 0.5], [-1, 0.5]] },
+    ],
+    pillars: (['square', 'round', 'base', 'octagon', 'steel', 'industrial'] as const)
+      .map((shape, index) => ({ id: `pilier-${shape}`, x: Math.round((-5 + index * 1.4) * 10) / 10, z: 2.4, size: 0.4, shape })),
+  };
+}
+
+export function interiorPlanLabRoom(): Room {
+  return demoRoom(interiorPlan(), 'interior-plan-lab', 'Plan : murs intérieurs', {
+    spawn: [-4.5, 0, -1.5],
+    entities: room => {
+      const { entities, put, add } = content(room);
+      // Behind the L (north-east of the hall, x 0..4, z −3.5..−1): the switch to find.
+      put('switch', 'switch-l', 'Interrupteur derrière le mur', [2, -2.8]);
+      put('lamp', 'lamp-l', 'Voyant', [3, -2.8]);
+      add(board('panneau-plan', 'Murs intérieurs', ['Le mur en L et le mur droit sont dessinés', 'dans la pièce : elle reste une seule pièce.', 'L’interrupteur est derrière le L.'], [-1.5, 1.3, -3.42], '+z', 1.6));
+      return entities;
+    },
+    links: [{ from: 'switch-l', to: 'lamp-l' }],
+  });
+}

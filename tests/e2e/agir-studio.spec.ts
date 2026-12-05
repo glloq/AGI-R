@@ -1492,15 +1492,13 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await expect(plan).toHaveAttribute('data-plan-doors', '8');
   await expect(plan).toHaveAttribute('data-plan-selection', 'door:porte-8');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
-  // A door on the new room's outside wall (x = 10): accepted, shut, leading nowhere; a passage is not.
+  // On the new room's outside wall (x = 10), nothing behind: a passage is posed as a door, shut,
+  // leading nowhere (a hole would let R-01 out).
   await dialog.locator('[data-opening-kind="passage"]').click();
-  await page.mouse.click(at(10, 0).x, at(10, 0).y);
-  await expect(plan).toHaveAttribute('data-plan-doors', '8');
-  await expect(dialog.locator('[data-plan-problems]')).toContainText(/extérieur/);
-  await dialog.locator('[data-opening-kind="door"]').click();
   await page.mouse.click(at(10, 0).x, at(10, 0).y);
   await expect(plan).toHaveAttribute('data-plan-doors', '9');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  await expect(dialog.locator('[data-plan-door-kind]')).toHaveValue('door');
   await expect(dialog.locator('[data-plan-door-nowhere]')).toContainText('ne mène nulle part');
   await page.keyboard.press('Delete');
   await expect(plan).toHaveAttribute('data-plan-doors', '8');

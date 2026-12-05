@@ -557,7 +557,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 35;
+export const ROOM_SCHEMA_VERSION = 36;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -810,8 +810,16 @@ function toV35(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 35 };
 }
 
+/**
+ * v35 → v36 (ADR 0083): floor plans gain interior walls (`partitions`) and the shape of their
+ * pillars. Only optional fields: an older room is unchanged but for its version.
+ */
+function toV36(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 36 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -859,6 +867,7 @@ function upgrade(document: Record<string, unknown>) {
  * v31 → v32 adds gates of up to four inputs, « at least N » and the comparison of two numbers (docs/43, AT-12).
  * v32 → v33 adds memories and reactions (docs/45).
  * v34 → v35 adds the timing of actions, mouvements, shots, actions of R-01 and saved mouvements (docs/46).
+ * v35 → v36 adds interior walls and pillar shapes to floor plans (ADR 0083).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
@@ -899,6 +908,9 @@ const planFinish = z.strictObject({ material: surfaceId, tint: z.optional(color)
  * ceilings and lintels of the room document are generated from it (`floor-plan.ts`) and keep
  * `structure`: the 3D editor does not move them, the plan does. Optional, no migration.
  */
+/** Shapes of the pillars of a floor plan (`square` when absent). */
+export const PILLAR_SHAPES = ['square', 'round', 'base', 'octagon', 'steel', 'industrial'] as const;
+
 export const floorPlanSchema = z.strictObject({
   version: z.literal(1),
   height: z._default(num(2, 8), 2.6),
@@ -917,8 +929,25 @@ export const floorPlanSchema = z.strictObject({
     /** Ceiling lights generated for the room, in the style of its theme, as many as its size calls for. */
     lights: z.optional(z.boolean()),
   })).check(z.minLength(1), z.maxLength(32)),
-  /** Square pillars from floor to ceiling (centre, side in metres). */
-  pillars: z._default(z.array(z.strictObject({ id, x: coordinate, z: coordinate, size: z._default(num(0.1, 2), 0.3) })).check(z.maxLength(32)), []),
+  /**
+   * Pillars from floor to ceiling (centre, side or diameter in metres). `shape` (v36): `square`
+   * (a box in the walls' finish, the default), `round` (low-poly round column), `base` (round
+   * shaft on a square plinth, with a capital), `octagon` (chamfered), `steel` (H-section steel
+   * column), `industrial` (round on square plates, hazard band).
+   */
+  pillars: z._default(z.array(z.strictObject({
+    id, x: coordinate, z: coordinate, size: z._default(num(0.1, 2), 0.3),
+    shape: z.optional(z.enum(PILLAR_SHAPES)),
+  })).check(z.maxLength(32)), []),
+  /**
+   * Interior walls (v36): walls drawn inside one room, corner by corner, from the floor to the
+   * ceiling, that do not split it in two rooms (a screen, a recess, a maze). Each is a path of 2
+   * to 16 corners whose sides run along X or Z.
+   */
+  partitions: z._default(z.array(z.strictObject({
+    id,
+    points: z.array(z.tuple([coordinate, coordinate])).check(z.minLength(2), z.maxLength(16)),
+  })).check(z.maxLength(32)), []),
   /** Light of the whole level: ambient level, and whether the generated lights cast shadows. */
   ambience: z.optional(z.strictObject({ level: z._default(num(0, 2), 0.9), shadows: z._default(z.boolean(), false) })),
   /**

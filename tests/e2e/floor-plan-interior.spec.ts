@@ -1,0 +1,90 @@
+// Plan d'étage : murs intérieurs validés par Entrée, formes de pilier, chatière sur l'extérieur (ADR 0083).
+import { expect, test, type Page } from '@playwright/test';
+import { selectEntity } from './helpers';
+
+/** The room as it is, from « Exporter » in the header. */
+async function downloadRoom(page: Page) {
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
+  await dialog.getByRole('button', { name: 'Salle JSON' }).click();
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  const { readFileSync } = await import('node:fs');
+  return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
+}
+
+test('plan : un mur intérieur tracé dans une pièce et validé par Entrée, un pilier rond, une chatière vers l’extérieur', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 60_000);
+  // A room without a floor plan: the plan opens on one room of 6 × 5 m (x −3..3, z −2.5..2.5).
+  await page.goto('./?page=studio&scene=lampe');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  // An object chosen in the 3D view: the plan's keys must never reach it.
+  await selectEntity(page, 'pillar');
+  const view = page.locator('canvas[data-robot-model]');
+  await expect(view).toHaveAttribute('data-edit-selection', 'pillar');
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const plan = dialog.locator('canvas[data-plan-canvas]');
+  await expect(plan).toHaveAttribute('data-plan-rooms', '1');
+  // Every tool keeps the plan where it is: the hint stays on one line.
+  await dialog.getByRole('button', { name: 'Murs', exact: true }).click();
+  const box = (await plan.boundingBox())!;
+  // Fitted with 2 m around: 10 × 9 m at least, centred on the room.
+  const scale = Math.min(box.width / 10, box.height / 9);
+  const at = (x: number, z: number) => ({ x: box.x + box.width / 2 + x * scale, y: box.y + box.height / 2 + z * scale });
+  const click = async (x: number, z: number) => page.mouse.click(at(x, z).x, at(x, z).y);
+
+  // Walls tool: a click on the north wall, then one per corner inside the room, Entrée.
+  await click(-1, -2.5);
+  await click(-1, 0.5);
+  await click(1.5, 0.5);
+  await expect(plan).toHaveAttribute('data-plan-path', '3');
+  await expect(plan).toHaveAttribute('data-plan-path-kind', 'interior');
+  await expect(dialog.locator('[data-plan-hint]')).toContainText('Entrée');
+  await page.keyboard.press('Enter');
+  await expect(plan).toHaveAttribute('data-plan-path', '0');
+  await expect(plan).toHaveAttribute('data-plan-partitions', '1');
+  await expect(plan).toHaveAttribute('data-plan-rooms', '1');
+  await expect(plan).toHaveAttribute('data-plan-selection', 'partition:mur-1');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  await expect(dialog.locator('[data-plan-context]')).toContainText('Mur intérieur');
+  if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-interior.png` });
+  // A path started outside the room is a room again; Échap drops its corners one by one.
+  await click(4, -2);
+  await expect(plan).toHaveAttribute('data-plan-path-kind', 'room');
+  await page.keyboard.press('Escape');
+  await expect(plan).toHaveAttribute('data-plan-path', '0');
+  // R and I choose the plan's tools (they turned or isolated the 3D selection behind the dialog).
+  await page.keyboard.press('r');
+  await expect(plan).toHaveAttribute('data-plan-tool', 'rect');
+  await page.keyboard.press('m');
+  await expect(view).toHaveAttribute('data-edit-selection', 'pillar');
+
+  // Pillar tool: a round pillar.
+  await dialog.getByRole('button', { name: 'Pilier', exact: true }).click();
+  await dialog.locator('[data-plan-pillar-shape]').selectOption('round');
+  await click(2, -1.5);
+  await expect(plan).toHaveAttribute('data-plan-pillars', '1');
+  await expect(dialog.locator('[data-plan-pillar-shape-field]')).toHaveValue('round');
+
+  // Doors tool: a low passage on the outside south wall, shut by a robot flap.
+  await dialog.getByRole('button', { name: 'Portes et ouvertures' }).click();
+  await dialog.locator('[data-opening-kind="crawl"]').click();
+  await click(-2, 2.5);
+  await expect(plan).toHaveAttribute('data-plan-doors', '1');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  await expect(dialog.locator('[data-plan-door-nowhere]')).toContainText('Chatière');
+
+  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
+  await expect(dialog).toBeHidden();
+  const room = await downloadRoom(page);
+  type Built = { id: string; size: number[]; model?: string; structure?: string };
+  const entities = room.entities as Built[];
+  expect(room.floorPlan.partitions).toEqual([{ id: 'mur-1', points: [[-1, -2.5], [-1, 0.5], [1.5, 0.5]] }]);
+  const walls = entities.filter(entity => entity.id.startsWith('plan-partition-mur-1-'));
+  expect(walls).toHaveLength(2);
+  expect(walls.every(entity => entity.structure === 'wall' && entity.size[1] === room.floorPlan.height)).toBe(true);
+  expect(entities.find(entity => entity.structure === 'pillar')?.model).toBe('round-column');
+  expect(entities.find(entity => entity.structure === 'door')?.model).toBe('robot-flap');
+});

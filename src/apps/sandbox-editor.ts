@@ -1079,6 +1079,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   // Keyboard: capture on window so the paused session never sees edit shortcuts.
   window.addEventListener('keydown', event => {
     if (!editing() || (event.target !== document.body && !(event.target instanceof HTMLCanvasElement))) return;
+    // A canvas of a dialog (the floor plan's) has its own keys: Échap, Suppr, R, I… are not the view's.
+    if (event.target instanceof HTMLCanvasElement && event.target.closest('dialog')) return;
     // Mode « Animer »: transport, pose keys and the timeline's own shortcuts come first.
     if (pose?.key(event)) {
       event.preventDefault();

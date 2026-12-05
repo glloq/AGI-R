@@ -735,7 +735,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .floor-plan-head [data-plan-close] { margin-left: auto; font-size: 1.2rem; }
 .floor-plan-penbar { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 4px; min-height: 3.2rem; margin-bottom: 6px; font-size: .8rem; }
 .floor-plan-penbar button { padding: 3px 8px; font-size: .78rem; }
-.floor-plan-hint { flex: 1 1 100%; min-height: 1.2em; color: #b5c3cb; font-size: .75rem; }
+.floor-plan-hint { flex: 1 1 100%; min-width: 0; min-height: 1.2em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #b5c3cb; font-size: .75rem; }
 .floor-plan .floor-plan-inline { display: inline-flex; align-items: center; gap: 4px; margin: 0; }
 .floor-plan .floor-plan-inline input[type='number'] { width: 4.5rem; }
 .floor-plan-stage { position: relative; flex: 1 1 auto; min-width: 0; }
