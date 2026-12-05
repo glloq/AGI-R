@@ -298,6 +298,13 @@ En mode Édition, la caméra n’est plus bornée par la pièce : elle tourne au
 
 Les objets masqués par la coupe ne se sélectionnent pas et ne reçoivent pas les dépôts : le clic atteint ce qui est derrière. « Jouer » rétablit la caméra à la troisième personne derrière le R‑01.
 
+**Repère de rotation** (`rendering/editor-pivot.ts`) : il marque le point autour duquel la caméra tourne.
+- Il est formé d'une petite croix aux couleurs des axes avec un point clair. Quand le point est en hauteur, un pointillé descend jusqu'à ce qui est dessous et finit sur un petit anneau au sol.
+- Il garde la même taille à l'écran et reste visible derrière les objets, en transparence.
+- Il apparaît pendant que la caméra bouge (glisser, déplacement, molette, clavier, barre de vue, cube, cadrage) et disparaît environ 1 s après le dernier mouvement.
+- Le premier bouton de la barre au-dessus de la vue le masque ou le remet. Ce choix est gardé par le navigateur.
+- Il ne demande aucune image de plus pendant le mouvement, et une seule pour disparaître. Le joueur ne le voit jamais.
+
 ## Signaux dans la vue
 
 En mode Édition, chaque liaison est dessinée comme un fil, orange à la source et cyan à la destination, visible à travers les objets ; masquer un objet masque ses fils. « Relier dans la vue » part de l’objet sélectionné (il doit émettre un signal) : le clic suivant sur un récepteur crée la liaison vers sa première entrée libre du même type (tout-ou-rien ou angle). Les refus sont expliqués : objet sans sortie, récepteur sans entrée, type incompatible, entrées toutes reliées, objets déjà reliés (`content/room-edit.ts`, `proposeLink`). La liste « Signaux » de l’inspecteur reste disponible pour choisir une entrée précise.

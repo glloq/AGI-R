@@ -17,6 +17,7 @@ import type { Face } from '../content/surface-materials';
 import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { mountEntityFields, type Choice } from './entity-fields';
 import type { startSession } from './session';
+import { editPivotShown, setEditPivotShown } from './edit-pivot-pref';
 export { sandboxEditorMarkup } from './studio-markup';
 
 type Session = ReturnType<typeof startSession>;
@@ -35,6 +36,8 @@ const stepName = (metres: number) => metres === 0 ? 'Libre' : metres >= 1 ? `${m
  * Ctrl+H, Alt+H; also R (turn), F (frame the selection), I (isolate), L (not pickable).
  */
 const topBarMarkup = `
+  <button class="has-icon" type="button" data-edit-pivot aria-label="Repère de rotation" aria-pressed="true" title="Repère de rotation de la caméra : montré pendant que la caméra bouge (encore un clic pour ne plus le montrer)">${icon('pivot')}</button>
+  <span class="editor-topbar-sep" aria-hidden="true"></span>
   <label class="editor-setting" title="Pas de la grille : déplacements, flèches, échelle et poses depuis le catalogue">Grille
     <select data-edit-snap aria-label="Grille">${SNAPS.map(step => `<option value="${step}"${step === DEFAULT_SNAP ? ' selected' : ''}>${stepName(step)}</option>`).join('')}</select></label>
   <label class="editor-setting" title="Pas de rotation de l’anneau vertical et de R : décor, mobilier et blocs tournent librement ; les mécanismes par quarts de tour">Rotation
@@ -194,6 +197,21 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   // Undo and redo sit in the page header.
   const undoButton = root.querySelector<HTMLButtonElement>('[data-edit-undo]')!;
   const redoButton = root.querySelector<HTMLButtonElement>('[data-edit-redo]')!;
+  // Pivot of the edit camera: shown while the camera moves, or never (kept in this browser).
+  const pivotButton = tools<HTMLButtonElement>('[data-edit-pivot]');
+  const syncPivot = () => {
+    const on = editPivotShown();
+    pivotButton.setAttribute('aria-pressed', String(on));
+    pivotButton.title = on
+      ? 'Repère de rotation de la caméra : montré pendant que la caméra bouge (cliquer pour le masquer)'
+      : 'Repère de rotation de la caméra : masqué (cliquer pour le montrer pendant que la caméra bouge)';
+  };
+  syncPivot();
+  pivotButton.onclick = () => {
+    setEditPivotShown(!editPivotShown());
+    syncPivot();
+    host.session().edit.pivot(editPivotShown());
+  };
   const snapSelect = tools<HTMLSelectElement>('[data-edit-snap]');
   const turnSelect = tools<HTMLSelectElement>('[data-edit-turn]');
   // The step of the vertical ring and of R. Under 90°, props (decor, furniture, blocks) turn

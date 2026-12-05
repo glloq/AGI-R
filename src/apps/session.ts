@@ -45,6 +45,8 @@ import { idleDelay } from '../content/level-settings';
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 /** At rest, the loop only sleeps when the next pass is further than this (ms): a refresh of the screen. */
 const REST_SLEEP_MIN = 17;
+/** How long the pivot of the edit camera stays after the camera stopped moving (ms). */
+const PIVOT_LINGER = 1000;
 
 export function startSession(
   host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = new RobotPhoto(),
@@ -497,6 +499,31 @@ export function startSession(
       frame = requestAnimationFrame(loop);
     }
   }
+  /**
+   * Pivot of the edit camera: shown while the camera moves (drag, pan, wheel, keys, camera bar,
+   * view cube, framing), hidden `PIVOT_LINGER` ms after the last move, unless the author turned
+   * it off. One timer wakes the loop for the frame that hides it; nothing else is drawn for it.
+   */
+  let pivotOn = true;
+  let pivotKey = '';
+  let pivotUntil = 0;
+  let pivotTimer: ReturnType<typeof setTimeout> | undefined;
+  function updatePivot() {
+    if (!options.editable) return;
+    const now = performance.now();
+    const editing = editorCamera() && !studioCamera;
+    const key = editing ? `${focus!.join(',')}|${orbit.yaw.toFixed(4)}|${orbit.pitch.toFixed(4)}|${orbit.distance.toFixed(3)}` : '';
+    if (key !== pivotKey) {
+      // The first edit view after play is a move too: the pivot shows where the camera turns.
+      pivotKey = key;
+      if (editing) {
+        pivotUntil = now + PIVOT_LINGER;
+        clearTimeout(pivotTimer);
+        pivotTimer = setTimeout(() => { pivotTimer = undefined; wake(); }, PIVOT_LINGER + 20);
+      }
+    }
+    view.setPivot(pivotOn && editing && now < pivotUntil);
+  }
   function wake() {
     awake = true;
     if (sleeper === undefined) return;
@@ -710,6 +737,7 @@ export function startSession(
       // revision moves only when one really changed.
       if (world.animation) world.animation.calm = reducedAnimations();
       view.animate(world);
+      updatePivot();
       const cinematic = cinematicCamera();
       // A wider lens in third person: the camera is close to a 38 cm robot in a human-sized room.
       const fov = firstPerson ? viewZoom : binoculars ? zoom : 60;
@@ -1131,6 +1159,11 @@ export function startSession(
       /** Live engine settings of the level (shadow filter, head lamp shadow). */
       engine: (settings: Parameters<View['setEngineSettings']>[0]) => view.setEngineSettings(settings),
       lightingView: (mode: EditLight) => view.setEditLight(mode),
+      /** Pivot of the edit camera: shown while the camera moves (true) or never (false). */
+      pivot(on: boolean) {
+        pivotOn = on;
+        wake();
+      },
       focus(point?: [number, number, number]) {
         focus = point;
         view.setFocus(point);
@@ -1230,6 +1263,7 @@ export function startSession(
     notebook,
     toggleNotebook: () => { if (notes.open || allowed('notebook')) notes.toggle(); },
     dispose() {
+      clearTimeout(pivotTimer);
       photo.dropPending();
       robotHud.dispose();
       announcementHud.dispose();

@@ -1,5 +1,29 @@
 # État du prototype AGI-R
 
+## Éditeur : repère de rotation de la caméra d'édition (2026-12-05)
+
+Branche `claude/magical-lovelace-2nh3wx`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Demande** : un repère peu intrusif du centre de rotation de la caméra d'édition, montré quand on manipule la caméra, avec un bouton tout à gauche de la barre du haut pour le masquer ou le montrer.
+- **Rendu** (`src/rendering/editor-pivot.ts`) :
+  - une croix de trois traits aux couleurs des axes et un point clair ;
+  - si le point est en hauteur, un pointillé jusqu'au sol et un anneau au sol ;
+  - dessiné par-dessus les objets en transparence, de taille constante à l'écran (2 % de la distance de la caméra) ;
+  - un seul groupe, créé à la première apparition, sans ombre ni texture ;
+  - placé sur le point que la caméra regarde vraiment, qui suit l'adoucissement de la caméra.
+- **Session** (`src/apps/session.ts`, `updatePivot`) :
+  - affiché dès que la mise au point ou l'orbite change, puis masqué 1 s après (`PIVOT_LINGER`) ;
+  - un seul minuteur réveille la boucle pour l'image qui le masque. Il ne compte ni dans la signature de l'image ni dans le rythme : pendant le mouvement, la vue se redessinait déjà ;
+  - éditeur seulement, jamais pendant une caméra de cinématique.
+- **Bouton** : il ouvre la barre au-dessus de la vue (`data-edit-pivot`, `aria-pressed`). Le choix est gardé dans le navigateur (`src/apps/edit-pivot-pref.ts`) et réappliqué à chaque reconstruction de la vue (`src/apps/lab.ts`).
+- **Tests** :
+  - `npm run typecheck`, `npm run lint` : OK.
+  - `npm test` : 157 fichiers, 2 523 passés, 2 ignorés. Nouveau : `tests/editor-pivot.test.ts` (taille à l'écran, pointillé et anneau en hauteur seulement, rien à redessiner si rien n'a bougé).
+  - Navigateur : nouveau test `agir-studio.spec.ts` « repère de rotation… » (masqué au repos, montré pendant un glisser, masqué ensuite, bouton en tête de barre, désactivé puis gardé après rechargement). Les tests de la caméra, de l'interface, du joueur, de Config Mesh et de l'arborescence passent aussi : 11 passés.
+- **Limite** : la lisibilité de la croix (traits de 1 px) reste à juger sur matériel et à grande distance.
+
 ## Joueur : clic droit pour la lampe, bouton « Expo auto » retiré ; arborescence en cubes, icônes robot et soleil (2026-12-05)
 
 Branche `claude/magical-lovelace-2nh3wx`.

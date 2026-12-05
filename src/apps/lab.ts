@@ -1,4 +1,5 @@
 import type { GraphicsProfile } from '../core/profile-advisor';
+import { editPivotShown } from './edit-pivot-pref';
 import { writeStudioDraft } from './studio-draft';
 import { loadingMode, nextPaint, reportBoot, saveLoadingMode, type LoadingMode } from '../loading/browser';
 import { findLabScene, labCatalog, resolveLabScene, type LabScene } from '../content/lab-catalog';
@@ -177,7 +178,10 @@ export function mount(host: HTMLElement) {
     // Entities added since the import have no GLB root: the view draws them with the kit.
     session = startSession(stage, room, roomModel?.model, undefined, undefined, { editable });
     active = true;
-    if (editable) session.edit.lightingView(editLight);
+    if (editable) {
+      session.edit.lightingView(editLight);
+      session.edit.pivot(editPivotShown());
+    }
     const pack = activeKit();
     if (pack) session.applyKitPack(pack);
     dressModels();

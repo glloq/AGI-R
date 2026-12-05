@@ -273,6 +273,43 @@ test('relie un signal en cliquant le récepteur dans la vue', async ({ page }) =
   expect((await downloadRoom(page)).links).toEqual([{ from: 'receiver', to: 'indicator', input: 'in' }]);
 });
 
+test('repère de rotation de la caméra d’édition : montré pendant le mouvement, masquable depuis la barre du haut', async ({ page }) => {
+  await page.goto('./?page=studio&scene=demo');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  const top = page.getByRole('toolbar', { name: 'Réglages et actions de l’éditeur' });
+  const toggle = top.getByRole('button', { name: 'Repère de rotation' });
+  // First control of the bar, on by default.
+  await expect(top.locator('button, select').first()).toHaveAttribute('data-edit-pivot', '');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  // At rest the view is clean; turning the camera shows the pivot, which goes a second later.
+  await expect(canvas).toHaveAttribute('data-edit-pivot', 'hidden', { timeout: 4000 });
+  const box = (await canvas.boundingBox())!;
+  const drag = async () => {
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.8);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.75, { steps: 8 });
+  };
+  await drag();
+  await expect(canvas).toHaveAttribute('data-edit-pivot', 'shown');
+  await page.mouse.up();
+  await expect(canvas).toHaveAttribute('data-edit-pivot', 'hidden', { timeout: 4000 });
+  // Turned off: no pivot while the camera moves, and the choice is kept by the browser.
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  const pitch = await canvas.getAttribute('data-orbit-pitch');
+  await drag();
+  await expect(canvas).not.toHaveAttribute('data-orbit-pitch', pitch!);
+  await page.waitForTimeout(300);
+  await expect(canvas).toHaveAttribute('data-edit-pivot', 'hidden');
+  await page.mouse.up();
+  await page.reload();
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('caméra d’édition : cube de vue, curseurs du zoom et de la hauteur, déplacement au clic droit et au clavier, murs masqués', async ({ page }) => {
   await page.goto('./?page=studio&scene=demo');
   const canvas = page.locator('canvas[data-robot-model]');

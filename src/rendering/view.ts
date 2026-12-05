@@ -28,6 +28,8 @@ import { ViewCone } from './animation/view-cone';
 import { animatedEntities } from '../content/animation/validate';
 import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
 import type { DebugLayers } from './debug-layers';
+import { EditorPivot } from './editor-pivot';
+import { groundAt } from '../runtime/terrain';
 
 /** Lab debug layers (colliders, lights, zones, optics): their module loads when one is first ticked. */
 type DebugModule = typeof import('./debug-layers');
@@ -164,6 +166,9 @@ export class View {
   private readonly smoothedLook = new T.Vector3();
   /** Edit mode transform gizmo: three arrows (move), three rings (turns) or three cube handles (scale). */
   private readonly gizmo = new T.Group();
+  /** Pivot of the edit camera (editor only, made the first time it is shown). */
+  private pivot: EditorPivot | undefined;
+  private pivotShown = false;
   private gizmoMode: 'move' | 'rotate' | 'scale' | undefined;
   private readonly gizmoParts = new Map<string, T.Mesh>();
   private cutKey = '';
@@ -798,6 +803,7 @@ export class View {
       }
       this.camera.position.copy(this.smoothed);
       this.camera.lookAt(this.smoothedLook);
+      if (this.editable && this.focus && (this.pivotShown || this.pivot?.group.visible)) this.placePivot(world);
       // Upward look once the camera is at its lowest: see the ceiling in third person.
       if (orbit.tilt) this.camera.rotateX(orbit.tilt);
       if (this.editable) this.cutAway(target);
@@ -1425,6 +1431,27 @@ export class View {
     this.changes++;
   }
 
+  /**
+   * Shows or hides the pivot of the edit camera (the session shows it while the camera is being
+   * moved, if the author keeps it on). Drawn at the next frame; nothing is drawn for it alone.
+   */
+  setPivot(shown: boolean) {
+    if (!this.editable || shown === this.pivotShown) return;
+    this.pivotShown = shown;
+    this.changes++;
+  }
+
+  private placePivot(world: World) {
+    if (!this.pivot) {
+      this.pivot = new EditorPivot();
+      this.scene.add(this.pivot.group);
+    }
+    const look = this.smoothedLook;
+    const ground = groundAt(world.layers.ground, entity => world.position(entity), look.x, look.z, 0.01, look.y);
+    this.pivot.place(this.pivotShown ? [look.x, look.y, look.z] : undefined, this.camera.position.distanceTo(look), Math.min(ground, look.y));
+    this.renderer.domElement.dataset.editPivot = this.pivot.group.visible ? 'shown' : 'hidden';
+  }
+
   /** Camera target in orbit view; undefined follows the robot. */
   setFocus(point: readonly [number, number, number] | undefined) {
     this.focus = point;
@@ -1580,6 +1607,7 @@ export class View {
 
   dispose() {
     this.debug?.overlay.dispose();
+    this.pivot?.dispose();
     this.disposed = true;
     this.lowPoly.dispose();
     this.projection.dispose();
