@@ -288,3 +288,40 @@ test('ouvre le Lab directement en édition avec edit=1', async ({ page }) => {
   await page.goto('./?page=studio&scene=showcase&edit=1');
   await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('page joueur : pas de bouton d’exposition ; le clic droit allume la lampe du robot, sans bouger la caméra', async ({ page }) => {
+  await page.goto('./?page=jouer&scene=demo');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await expect(canvas).toHaveAttribute('data-robot-lamp', 'off');
+  await canvas.focus();
+  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  await expect(page.locator('[data-photo-tool="exposure"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Expo/ })).toHaveCount(0);
+  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
+  const box = (await canvas.boundingBox())!;
+  const camera = async () => [await canvas.getAttribute('data-orbit-yaw'), await canvas.getAttribute('data-orbit-pitch'), await canvas.getAttribute('data-view-zoom')];
+  const before = await camera();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+  await expect(canvas).toHaveAttribute('data-robot-lamp', 'on');
+  expect(await camera()).toEqual(before);
+  // A right drag does not turn the view either; a second right click switches the lamp off.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 40, { steps: 6 });
+  await page.mouse.up({ button: 'right' });
+  await expect(canvas).toHaveAttribute('data-robot-lamp', 'off');
+  expect(await camera()).toEqual(before);
+});
+
+test('page joueur : le clic droit respecte la capacité « Lampe » du niveau', async ({ page }) => {
+  await page.goto('./?page=jouer&scene=modules');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+  await expect(page.locator('[data-status]')).toContainText('Lampe : module à installer (disquette)');
+  await expect(canvas).toHaveAttribute('data-robot-lamp', 'off');
+});

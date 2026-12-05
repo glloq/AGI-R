@@ -173,7 +173,6 @@ export function startSession(
       // Only the choice of floppy: a blank one has no photo to project yet (the change is all or nothing).
       if (next) queue.push({ type: 'projector', disk: next });
     },
-    toggleExposure: () => { photo.exposure = photo.exposure === 'auto' ? 'fixed' : 'auto'; },
   });
   // Jump charge gauge: shown while Space is held.
   const chargeGauge = Object.assign(document.createElement('span'), { className: 'jump-charge', hidden: true });
@@ -812,6 +811,7 @@ export function startSession(
         pictures.memory = photo.memory?.toDataURL('image/jpeg', 0.85) ?? '';
       }
       expose('viewZoom', String(viewZoom));
+      expose('robotLamp', world.body.lamp ? 'on' : 'off');
       exposeNumbers('headHeight', () => world.body.head.toFixed(2), world.body.head);
       if (world.room.battery) exposeNumbers('battery', () => world.body.level.toFixed(3), world.body.level);
       else expose('battery', 'none');
@@ -856,7 +856,6 @@ export function startSession(
           index: projector.carriedDisks.indexOf(activeDisk), count: projector.carriedDisks.length, protected: !projector.canMemorize,
         } : undefined,
         undo: { last: projector.last?.previous !== undefined, memory: projector.memory?.previous !== undefined && projector.canMemorize },
-        exposure: photo.exposure,
         camera: world.can('camera'), zoomable: world.can('zoom'), projector: world.can('projector'),
       });
       exposeNumbers('projectionAdjust', () => `${projector.keystone.join(',')}|${projector.flip.map(Number).join('')}`, ...projector.keystone, ...projector.flip.map(Number));
@@ -1057,10 +1056,12 @@ export function startSession(
     if (focusPanel.entity?.id !== hit.entity.id) focusPanel.activate(hit.entity);
   }, { signal });
   canvas.addEventListener('lostpointercapture', () => { drag = undefined; }, { signal });
+  // Right click in play: the robot lamp, as F (refused with its reason when the level forbids it
+  // or a floppy must grant it first). It moves nothing else: no camera, no binoculars (B).
   canvas.addEventListener('contextmenu', event => {
     event.preventDefault();
-    if (options.editable) return;
-    toggleBinoculars();
+    if (editorCamera()) return;
+    queue.push({ type: 'lamp' });
   }, { signal });
   canvas.addEventListener('wheel', event => {
     if (firstPerson) return;
