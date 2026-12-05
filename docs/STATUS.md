@@ -1,5 +1,23 @@
 # État du prototype AGI-R
 
+## Fusion de `main` (plan d'étage) dans la branche de la poussée, puis dans `main` (2026-12-05)
+
+Base : branche `claude/friendly-thompson-bknlw0` (`b80bff9`) et `main` (`0814265` : plan d'étage, lots PL-2f à PL-2h).
+
+**État : fusionné et testé (unitaire, navigateur en rendu logiciel). Les mesures des deux côtés n'ont pas été refaites sur l'arbre fusionné.**
+
+- **Numéros pris deux fois.** `main` a donné l'**ADR 0083** et les **schémas v36 à v38** au plan d'étage. Les numéros de `main` restent :
+  - la poussée au contact devient l'**[ADR 0086](adr/0086-poussee-au-contact.md)** ;
+  - le champ `step` des blocs poussables devient le **schéma v39** (étape v38 → v39 sans effet) ;
+  - les références sont corrigées dans le code, les tests, docs/10, 17, 22 et l'entrée ci-dessous.
+- **Conflits** (`room.ts`, `object-panel.ts`, `lab-catalog.ts`, STATUS) : les deux côtés sont gardés.
+- **Défaut trouvé par la suite navigateur fusionnée, corrigé.** `sandbox.spec.ts:200`, réécrit dans cette branche pour pousser en roulant, tournait sur l'horloge réelle. Sous la charge de 3 navigateurs, W était relâché trop tard et la caisse dépassait la plaque. Il tourne maintenant sur horloge en pause et s'arrête au pas où la plaque s'active : **6 passés sur 6** avec 3 navigateurs (`--repeat-each 6`), puis `sandbox.spec.ts` entier **31 passés**.
+- **Tests (commandes et résultats exacts, sur l'arbre fusionné)** :
+  - `npm run typecheck`, `npm run lint` : sans erreur ;
+  - `npm test` : **168 fichiers, 2 625 tests passés, 2 ignorés** ;
+  - `npm run build` : réussi ;
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **202 passés, 1 échec (13,7 min)**, l'échec ci-dessus, corrigé et relancé seul. La suite complète n'a pas été relancée après cette correction.
+
 ## Poussée au contact, pas de E de 2 à 10 cm, économies de la simulation (2026-12-05)
 
 Base : `39090a8`, branche `claude/friendly-thompson-bknlw0`. [ADR 0086](adr/0086-poussee-au-contact.md). Écrite sous les numéros ADR 0083 et v36 avant la fusion avec `main`, qui les avait donnés au plan d'étage (voir l'entrée de fusion ci-dessus).

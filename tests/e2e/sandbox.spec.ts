@@ -198,25 +198,38 @@ test('ouvre la page autonome d’articulation', async ({ page }) => {
 });
 
 test('pousse le bloc sur la plaque et conserve la porte ouverte en contournant le bloc', async ({ page }) => {
+  // Paused clock: the push stops at the tick the plate turns on, whatever the load of the runner.
+  await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));
   await page.goto('./#/lab?scene=weight');
+  await untilPlayable(page);
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
+  await page.clock.runFor(300);
   await expect(status).toContainText('Bloc poussable');
   await page.locator('canvas[data-robot-model]').focus();
   // One press of E: one step of 5 cm (ADR 0086), the block stays within reach.
   await page.keyboard.press('e');
+  await page.clock.runFor(100);
   await expect(status).toContainText('Bloc poussable');
-  // Driving into it pushes it onto the plate.
+  // Driving into it pushes it onto the plate (34 cm: about 0.75 s of pushing).
   await page.keyboard.down('w');
   try {
-    await expect(trace).toContainText('gate · actif', { timeout: 15_000 });
+    for (let elapsed = 0; elapsed < 8000 && !(await trace.textContent())?.includes('gate · actif'); elapsed += 50) await page.clock.runFor(50);
   } finally {
     await page.keyboard.up('w');
   }
-  await face(page, west);
+  await page.clock.runFor(300);
+  await expect(trace).toContainText('gate · actif');
+  await face(page, west, true);
   await page.keyboard.down('w');
+  try {
+    for (let elapsed = 0; elapsed < 4000 && (await status.textContent())?.includes('Bloc poussable'); elapsed += 100) await page.clock.runFor(100);
+  } finally {
+    await page.keyboard.up('w');
+  }
+  await page.clock.runFor(300);
   await expect(status).not.toContainText('Bloc poussable');
-  await page.keyboard.up('w');
   await expect(trace).not.toContainText('gate · inactif');
 });
 
