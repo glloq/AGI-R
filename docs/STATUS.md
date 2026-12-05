@@ -7,7 +7,7 @@ Base `f2054ed` (fusion de glloq/AGI-R#8 dans `main`).
 - **Constat** : après la fusion, la CI de `main` échouait sur deux tâches (déploiement sauté) ; les mêmes échecs existaient déjà sur la branche des terminaux depuis `ac98aa2`, la suite locale passant (209 sur 209). Cause : le quatrième atelier (« Terminaux ») fait passer les outils de la barre du haut à la ligne en 1 440 × 900 avec les polices de la CI (DejaVu Sans, plus larges qu'Inter installé localement) : `studio-header.spec.ts` (hauteur 92,5 px au lieu de moins de 60) et, par le décalage du graphe, `automation-editor.spec.ts:1228` (le Maj+glisser commençait hors du graphe).
 - **Reproduction locale** : `FONTCONFIG_FILE` pointant `system-ui` et `sans-serif` vers DejaVu Sans ; mêmes deux échecs, même hauteur 92,5 px.
 - **Correctif** (`src/style.css`) : les ateliers inactifs restent en icônes jusqu'à 1 600 px (au lieu de 1 400) ; leurs noms restent pour les technologies d'assistance et les infobulles.
-- **Vérifications** : `studio-header.spec.ts` + `automation-editor.spec.ts` : **17 passés** avec DejaVu Sans et avec les polices locales ; suite complète avec DejaVu Sans : en cours au moment du commit ; voir la CI de la branche et le commit suivant.
+- **Vérifications** : `studio-header.spec.ts` + `automation-editor.spec.ts` : **17 passés** avec DejaVu Sans et avec les polices locales ; suite complète avec DejaVu Sans : en cours localement au moment du commit. CI GitHub de la branche sur `5d7f947` : **les 8 tâches réussies** (checks, e2e campagne 1–2, e2e reste 1–5).
 
 ## Synchronisation des terminaux programmables avec `main` avant fusion (2026-12-05)
 
