@@ -142,6 +142,7 @@ export const sandboxEditorMarkup = `
         <fieldset class="sandbox-links" data-signal-fields>
           <legend>Connexions</legend>
           <div data-connections></div>
+          <div class="object-reactions" data-object-reactions hidden></div>
           <details class="why-start" data-why hidden><summary>Pourquoi ? (au départ du niveau)</summary><div data-why-body></div></details>
           <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
         </fieldset>

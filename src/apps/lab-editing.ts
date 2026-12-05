@@ -43,6 +43,8 @@ export function mountLabEditing(lab: LabEditingHost) {
   const editor = mountSandboxEditor(host, stage, host.querySelector<HTMLButtonElement>('[data-edit-mode]')!, {
     session: lab.session,
     rebuild: lab.rebuild,
+    // From the inspector: « Automatiser », on a reaction of the selection or a new one.
+    reactions: request => void (async () => { await (await automationMode())?.reactions(request); })(),
   });
   const tools = mountStudioTools(stage, editor, lab.session);
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;

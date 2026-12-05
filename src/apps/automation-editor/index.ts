@@ -37,9 +37,10 @@ export type AutomationEditor = ReturnType<typeof mountAutomationEditor>;
 
 /** `view`: « Réactions » (docs/45) or « Câblage avancé » (the graph); absent until the author chose one. */
 type View = 'reactions' | 'wiring';
-interface Prefs { share: number; collapsed: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: View }
+/** `share`: the panel's part of the height for the graph; `rxShare` for « Réactions », where the card needs more. */
+interface Prefs { share: number; rxShare: number; collapsed: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: View }
 const PREFS_KEY = 'agi-r.automation-editor.v1';
-const SHARE = { min: 0.3, max: 0.78, fallback: 0.58 } as const;
+const SHARE = { min: 0.3, max: 0.78, fallback: 0.58, reactions: 0.66 } as const;
 const VIEW_MIN = 200;
 /** « Graphe en grand »: the 3D view is a thumbnail, and the graph keeps most of the height while the level plays. */
 const BIG = { view: 110, test: 0.62 } as const;
@@ -86,10 +87,11 @@ const markup = `
     <span class="auto-count" data-auto-count title="Une salle contient au plus ${ROOM_LIMITS.entities} objets et ${ROOM_LIMITS.links} fils, blocs en coulisses compris"></span></p>`;
 
 function loadPrefs(): Prefs {
-  const prefs: Prefs = { share: SHARE.fallback, collapsed: false, fit: false, all: false, big: false, zoom: 1 };
+  const prefs: Prefs = { share: SHARE.fallback, rxShare: SHARE.reactions, collapsed: false, fit: false, all: false, big: false, zoom: 1 };
   try {
     const stored = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Prefs>;
     if (typeof stored.share === 'number') prefs.share = Math.max(SHARE.min, Math.min(SHARE.max, stored.share));
+    if (typeof stored.rxShare === 'number') prefs.rxShare = Math.max(SHARE.min, Math.min(SHARE.max, stored.rxShare));
     prefs.collapsed = stored.collapsed === true;
     prefs.fit = stored.fit === true;
     prefs.all = stored.all === true;
@@ -756,6 +758,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     commit: candidate => commit(candidate),
     selected: () => (editor.editing ? editor.selection?.id : undefined),
     select: id => editor.select(id),
+    // « Essayer »: the same as « Tester » in the header; the level is rebuilt at once.
+    play: () => { if (editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); },
     world: () => lab.session().world,
   }, signal);
   /** The view shown: the author's choice; before any, the wiring for a room built with wires only. */
@@ -775,6 +779,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       savePrefs();
       if (next === 'reactions') { setRead(false); stackPanel.close(); closeWhy(); closeMenu(); }
       applyView();
+      applyLayout();
       // The graph was hidden: drawn again at its size.
       shownRoom = undefined;
       render();
@@ -871,7 +876,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     const top = Math.round(body.getBoundingClientRect().top + window.scrollY);
     const available = Math.max(VIEW_MIN + DOCK_MIN, window.innerHeight - top - 12);
     // While the level plays the view comes first — unless the graph was asked in large.
-    const share = prefs.big ? (editor.editing ? 1 : BIG.test) : editor.editing ? prefs.share : Math.min(prefs.share, 0.38);
+    const own = dock.dataset.view === 'reactions' ? prefs.rxShare : prefs.share;
+    const share = prefs.big ? (editor.editing ? 1 : BIG.test) : editor.editing ? own : Math.min(own, 0.38);
     const viewMin = prefs.big && editor.editing ? BIG.view : VIEW_MIN;
     // The row of the views (« Réactions », « Câblage avancé ») is added to the panel, not taken from the graph.
     const head = q('.auto-head').offsetHeight;
@@ -963,16 +969,18 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (prefs.collapsed || prefs.big) return;
     grip.setPointerCapture(event.pointerId);
     const startY = event.clientY;
-    const startShare = prefs.share;
+    const key = dock.dataset.view === 'reactions' ? 'rxShare' : 'share';
+    const startShare = prefs[key];
     const available = applyLayout();
-    const move = (moveEvent: PointerEvent) => { prefs.share = clampShare(startShare + (startY - moveEvent.clientY) / available); applyLayout(); };
+    const move = (moveEvent: PointerEvent) => { prefs[key] = clampShare(startShare + (startY - moveEvent.clientY) / available); applyLayout(); };
     grip.addEventListener('pointermove', move, { signal });
     grip.addEventListener('pointerup', () => { grip.removeEventListener('pointermove', move); savePrefs(); }, { once: true, signal });
   }, { signal });
   grip.addEventListener('keydown', event => {
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
-    prefs.share = clampShare(prefs.share + (event.key === 'ArrowUp' ? 0.04 : -0.04));
+    const key = dock.dataset.view === 'reactions' ? 'rxShare' : 'share';
+    prefs[key] = clampShare(prefs[key] + (event.key === 'ArrowUp' ? 0.04 : -0.04));
     savePrefs();
     applyLayout();
   }, { signal });
@@ -1137,6 +1145,13 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     /** Turns the atelier on or off (the header segment « Automatiser »). */
     toggle: () => setOn(!on),
     setOn,
+    /** « Réactions » on a reaction, or a new one from the selection (from the inspector of « Construire »). */
+    async reactions(request: { readonly open: string } | { readonly create: 'when' | 'do' }) {
+      await setOn(true);
+      if (currentView() !== 'reactions') dock.querySelector<HTMLButtonElement>('[data-auto-view="reactions"]')!.click();
+      if ('open' in request) reactionsPanel.open(request.open);
+      else reactionsPanel.create(request.create);
+    },
     dispose() {
       void setOn(false);
       stopWatching();

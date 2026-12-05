@@ -1,5 +1,6 @@
 import { entityUsage, removeEntityReferences } from '../content/animation/edit';
 import { reactionEntities } from '../content/reactions';
+import { detects, isInteractive, objectActions, objectTriggers, reactionObjects, reactionsCommanding, reactionsOf, roleWords } from '../content/reaction-words';
 import { ports, roomSchema, type Entity, type Room } from '../content/room';
 import { createPiece } from '../content/pieces';
 import { entityKind, inspectorProfile, materialRefusal } from '../content/inspector-profile';
@@ -104,6 +105,8 @@ export interface EditorHost {
   session(): Session;
   /** Replaces the session with this room; `editable` builds the edit view, paused. */
   rebuild(room: Room, editable: boolean): void;
+  /** Opens « Automatiser » on a reaction, or starts one from the selection (docs/45). */
+  reactions?(request: { readonly open: string } | { readonly create: 'when' | 'do' }): void;
 }
 
 /**
@@ -476,6 +479,44 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
   why.ontoggle = () => { void showWhy(); };
 
+  /** A reaction named in the inspector: a click opens its card in « Automatiser ». */
+  const openReaction = (id: string, text: string) => {
+    const link = button(text, `Ouvrir « ${text} » dans « Automatiser »`, () => host.reactions?.({ open: id }));
+    link.className = 'connection-target';
+    link.dataset.openReaction = id;
+    return link;
+  };
+  /**
+   * The reactions that name the selection (docs/45): what each does with it, a click to open it,
+   * and a new one started by it or commanding it, written in « Automatiser ».
+   */
+  function showReactions(current: Entity | undefined) {
+    const box = q<HTMLElement>('[data-object-reactions]');
+    const usable = draft && current?.mechanism && host.reactions && reactionObjects(draft).some(item => item.id === current.id);
+    box.hidden = !usable;
+    if (!usable || !draft || !current) { box.replaceChildren(); return; }
+    const title = document.createElement('p');
+    title.className = 'object-reactions-title';
+    const named = reactionsOf(draft, current.id);
+    title.textContent = named.length ? `Réactions (${named.length})` : 'Réactions';
+    const items = named.map(({ reaction, roles }) => {
+      const row = document.createElement('div');
+      row.className = 'connection-row';
+      const text = document.createElement('span');
+      text.append(openReaction(reaction.id, reaction.label), ` — ${[...roles].map(role => roleWords[role]).join(', ')}${reaction.enabled === false ? ' (désactivée)' : ''}`);
+      row.append(text);
+      return row;
+    });
+    const tools = document.createElement('div');
+    tools.className = 'object-reactions-new';
+    const starts = isInteractive(current) || detects(current) ? objectTriggers(current)[0] : undefined;
+    if (starts) tools.append(button(`+ Quand il ${starts.label}…`, `Nouvelle réaction déclenchée quand « ${current.label} » ${starts.label}`, () => host.reactions?.({ create: 'when' })));
+    if (objectActions(draft, current).length) tools.append(button('+ Le commander…', `Nouvelle réaction qui commande « ${current.label} »`, () => host.reactions?.({ create: 'do' })));
+    for (const item of tools.children) (item as HTMLElement).dataset.newReaction = '';
+    if (!named.length && !tools.childElementCount) { box.replaceChildren(); box.hidden = true; return; }
+    box.replaceChildren(title, ...items, tools);
+  }
+
   /**
    * Wiring of the selection only (docs/34 § 5.5): each input with its source, the output with its
    * destinations, by name; a list to link what is still free. Same rules as before: typed
@@ -489,7 +530,15 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     for (const input of wiring?.inputs ?? []) {
       const name = input.name === 'in' ? 'Entrée' : `Entrée « ${input.name} »`;
       let row: HTMLElement;
-      if (input.source) {
+      // An input held by reactions has them as its only master: no wire is offered (docs/45, ADR 0078).
+      const masters = draft && current && !input.source ? reactionsCommanding(draft, current.id, input.name) : [];
+      if (masters.length) {
+        row = document.createElement('div');
+        row.className = 'connection-row';
+        const text = document.createElement('span');
+        text.append(`${name} (${signalName(input.type)}) ← `, ...masters.flatMap((reaction, index) => [...(index ? [', '] : []), openReaction(reaction.id, `réaction « ${reaction.label} »`)]));
+        row.append(text);
+      } else if (input.source) {
         row = linkRow('div', [`${name} (${signalName(input.type)}) ← `, goTo(input.source.id, input.source.label)],
           button('×', `Déconnecter ${input.source.label} → ${current!.label}`, () => removeLink(input.source!.index)));
       } else {
@@ -549,6 +598,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       rows.push(label);
     }
     connections.replaceChildren(...rows);
+    showReactions(current);
     // « Pourquoi ? » of the selection, at the level's start: computed only while it is open.
     why.hidden = !wiring?.inputs.some(input => input.source);
     void showWhy();

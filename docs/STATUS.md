@@ -165,6 +165,98 @@ Branche `claude/magical-lovelace-2nh3wx`, base `38b1457`.
   - L'enveloppe est faite de tranches de boîtes, le moteur ne collisionnant que des boîtes.
   - Gain non mesuré sur matériel, ni dans le navigateur.
 
+## Studio : seconde passe d'ergonomie de l'onglet « Réactions » d'« Automatiser », et les réactions dans l'inspecteur de « Construire » (docs/45) (2026-12-05)
+
+Base `16b275b` (lot réactions sur `main`), branche `claude/vibrant-goldberg-rk5rv8`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût mesuré pour l'éditeur (cette machine). Aucun changement du format ni du moteur de jeu. Pas qualifié sur matériel. Aucun auteur humain ne l'a essayé.**
+
+- **Demande du concepteur.** « Continuer les améliorations : c'est encore beaucoup trop brouillon niveau UI et UX, il manque des fonctionnalités facilement accessibles et beaucoup de sous-fonctions ; ce n'est pas du tout user friendly. »
+- **Constat, captures à l'appui** (1440 × 900, scène `reactions`) :
+  - une liste de texte sans repère : les mémoires étaient sous les réactions, hors de vue ;
+  - une fiche faite de listes déroulantes alignées, sans distinction entre « Quand », « Seulement si » et « Faire » ;
+  - le genre d'action (attendre, répéter, message) caché dans la liste des objets ;
+  - les outils ↑ ↓ × à 700 px des champs ;
+  - « désactivée » enfouie dans les options ;
+  - aucun moyen d'essayer une réaction sans passer par « Tester », puis la chercher ;
+  - rien dans « Construire » ne disait qu'un objet était commandé par une réaction : son entrée y paraissait libre et proposait un fil, que la validation refusait ensuite.
+- **Liste** (`src/apps/automation-editor/reactions-panel.ts`, `automation-editor.css`) :
+  - **+ Réaction**, **+ Mémoire** et **Modèles…** en tête ;
+  - onglets **Réactions** / **Mémoires**, avec leur nombre ;
+  - énigmes repliables ;
+  - pour chaque ligne : une icône selon ce qui la lance, des pastilles « 1× » et « ! », un **interrupteur actif/désactivé** ; une réaction désactivée est barrée ;
+  - « À vérifier » repliable, en bas ;
+  - au clavier : ↑ ↓, Suppr, Ctrl+D, F2.
+- **Bandeau de la sélection.** L'objet choisi dans la vue est rappelé en tête de liste, avec :
+  - le nombre de réactions qui le nomment, et un filtre pour ne montrer qu'elles ;
+  - **+ Quand il est actionné…** / **+ Le commander…**, qui partent de lui.
+
+  La création n'écrit plus une action sur l'objet déclencheur. Le déclencheur par défaut préfère une commande du joueur.
+- **Modèles** : une fenêtre de cartes au-dessus du panneau (nom, effet, « Il faut : bouton, porte ») ; Échap ou un clic ailleurs la ferme.
+- **Fiche** :
+  - **en-tête** : nom éditable sur place, interrupteur **Active**, **▶ Essayer**, Dupliquer et Supprimer en icônes ;
+  - **▶ Essayer** lance le test du niveau et la réaction aussitôt ; le journal commence à son lancement ;
+  - **phrase** : les noms d'objets y sont des liens qui les sélectionnent dans la vue (`sentenceParts`) ;
+  - **trois blocs de couleur**, avec une icône et une ligne d'aide : **Quand** (orange), **Seulement si** (bleu), **Faire** (vert) ;
+  - **options** repliées, résumées en une ligne.
+- **Actions** :
+  - **+ action** ouvre un menu par famille : objets, temps, déroulement, joueur, mémoires et messages ;
+  - l'objet sélectionné y est en tête, et une famille impossible dit pourquoi (« créez d'abord une mémoire ») ;
+  - chaque ligne porte une poignée **à glisser**, un numéro et une icône de famille ;
+  - ses outils, visibles au survol : ↑ ↓, **+ insérer en dessous**, **Dupliquer**, retirer ;
+  - pendant l'essai, la fiche défile jusqu'à l'action en cours.
+- **Mémoires** :
+  - leur sorte se choisit entre trois cartes (drapeau, compteur, étapes) ;
+  - les réactions qui les utilisent s'ouvrent d'un clic ;
+  - **+ Réaction quand elle change…**.
+- **Hauteur.** La vue « Réactions » a sa propre part de hauteur : 66 % par défaut, retenue à part de celle du graphe (`rxShare`). La poignée la règle.
+- **Construire** (`sandbox-editor.ts`, `lab-editing.ts`, `studio-markup.ts`, `style.css`) :
+  - sous « Connexions », la liste des **réactions** qui nomment l'objet et ce qu'elles en font (« la déclenche », « est vérifié », « est commandé ») ; un clic ouvre la fiche dans « Automatiser » ;
+  - **+ Quand il est actionné…** et **+ Le commander…** écrivent une réaction depuis l'inspecteur ;
+  - une entrée tenue par une réaction se lit « ← réaction « … » », sans liste de fils ;
+  - pont : `EditorHost.reactions` → `AutomationEditor.reactions({ open | create })`.
+- **Fonctions pures ajoutées** (`src/content/reaction-words.ts`) : `triggerFamily`, `stepFamily`, `objectRoles`, `reactionsOf`, `reactionsCommanding`, `sentenceParts`, `roleWords`. Icônes ajoutées (`src/apps/icons.ts`) : bolt, filter, clock, memory, message, sound, send, branch, grip, flag.
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npm test` : 152 fichiers, **2 502 tests passés**, 2 ignorés ;
+  - `npm run build` : construit ;
+  - suite navigateur complète, `npx playwright test --trace off --workers 3` : **188 passés** (9,8 min) ;
+  - après fusion de `main` (38b1457, commit 54af7f4) : `npm test` 2503 passés, 2 ignorés ; suite navigateur complète **189 passés, 1 échec** (22 min, 1 worker). L'échec est `engine-settings.spec.ts:41` « filtrage des ombres » (32 programmes au lieu de 31). Il échoue aussi, seul, sur 38b1457 et 16b275b, qui ne contiennent pas cette passe : il est antérieur et dépend de la machine (la CI l'avait passé sur 16b275b). Il reste à expliquer ;
+  - après la dernière optimisation du rendu, `reactions.spec.ts` et `automation-editor.spec.ts` : 18 passés.
+  - Nouveau test unitaire : familles, rôles d'un objet (y compris dans un « Si »), maîtres d'une entrée, phrase découpée puis recollée à l'identique.
+  - Nouveau parcours navigateur (`tests/e2e/reactions.spec.ts`, 4ᵉ test), qui couvre :
+    - le bandeau et son filtre, « Le commander » ;
+    - « + action » avec la sélection, l'insertion en position 2, la duplication, le message au joueur ;
+    - le **glisser** de la 4ᵉ action en tête ;
+    - le lien d'objet de la phrase, les options repliées, l'interrupteur et « À vérifier » ;
+    - ↓ puis Suppr, puis Ctrl+Z ;
+    - « Essayer » et le journal ;
+    - l'inspecteur : liste, entrée « ← réaction », ouverture de la fiche, création.
+  - Les trois parcours existants sont adaptés : onglets, menu « + action », cartes de sorte.
+- **Mesures — éditeur.** Chromium en rendu logiciel, 1440 × 900, `vite preview`, script jetable. Avant = `16b275b`, construit à part ; après = cette passe. Deux séries chacun, l'un après l'autre :
+  - **un changement de la fiche** (validation, enregistrement, liste et fiche redessinées), médiane de 12 :
+    - première version de cette passe : 32,3 ms contre 19,2 ms avant ;
+    - deux corrections ont suivi : une seule construction de la fiche par changement au lieu de deux, et les icônes analysées une fois puis clonées ;
+    - après correction : **21,2 et 22,8 ms**, contre 22,2 et 23,6 ms avant (pire : 39 à 44 ms des deux côtés) ;
+  - **ouvrir l'atelier** : `reactions` 148 / 209 ms contre 172 / 231 ms ; `automates` 222 / 232 ms contre 250 / 171 ms. Le bruit domine ;
+  - **pendant l'essai**, 4 s avec une réaction en cours : 4 tâches longues avant comme après (elles existaient déjà).
+- **Mesures — tailles** (`gzip -9`, avant / après) :
+  - `automation-editor.js` 179,9 → 187,1 ko (59,3 → 61,9) ;
+  - sa feuille de style 21,1 → 31,0 ko (4,7 → 6,6) ;
+  - `wiring-reading` 32,2 → 46,4 ko (12,2 → 16,3) : les mots des réactions servent maintenant à l'inspecteur. Ce morceau n'est chargé qu'avec l'éditeur, et `lab-editing` perd 2,1 ko ;
+  - **joueur** : `session` +0,8 ko (+0,3 gzip), les nouvelles icônes ;
+  - total du site +30,6 ko (+8,5 gzip).
+- **Joueur** : aucun fichier du moteur ni du format n'a changé (`src/runtime`, `src/content/reactions.ts`) ; le banc de simulation n'a pas été relancé.
+- **Limites.**
+  - Pas de clic droit « Nouvelle réaction quand… » dans la vue 3D.
+  - Le glisser ne déplace une action que dans sa propre liste (pas d'un « Répéter » à l'autre).
+  - Pas de copier-coller d'actions entre réactions.
+  - Les nombres s'affichent avec un point dans les champs : c'est le réglage du navigateur.
+  - Toujours aucun essai par un auteur (RX-0), ni liens d'état (RX-6), ni conversion des suites (RX-7).
+- **Prochaines tâches** : un essai par un auteur ; clic droit dans la vue ; glisser entre listes ; copier-coller d'actions ; RX-6.
+
+  Prochain numéro d'ADR libre : 0079.
+
 ## Éditeur : zoom adapté à la salle, boutons + / − du zoom et de la hauteur (2026-12-05)
 
 Branche `claude/magical-lovelace-2nh3wx`.

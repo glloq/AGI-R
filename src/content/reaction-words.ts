@@ -282,3 +282,65 @@ export function freshId(base: string, taken: Iterable<string>): string {
 }
 /** Every identifier of a room: objects, memories, reactions (memories may not share an object's name). */
 export const roomIds = (room: ReactionRoom) => [...room.entities.map(item => item.id), ...(room.memories ?? []).map(item => item.id), ...(room.reactions ?? []).map(item => item.id)];
+
+// ---- Families, roles and parts of a sentence (the atelier's icons and links) --------------------
+
+/** What starts a reaction, by family: the icon of a list row, the colour of a « Quand » line. */
+export type TriggerFamily = 'object' | 'memory' | 'clip' | 'message' | 'time' | 'level';
+export function triggerFamily(trigger: Trigger): TriggerFamily {
+  if ('entity' in trigger) return 'object';
+  if ('memory' in trigger) return 'memory';
+  if ('clip' in trigger) return 'clip';
+  return trigger.on === 'message' ? 'message' : trigger.on === 'every' ? 'time' : 'level';
+}
+/** What an action does, by family: the icon of a « Faire » line and the entries of « + action ». */
+export type StepFamily = 'object' | 'time' | 'memory' | 'clip' | 'sound' | 'say' | 'send' | 'control';
+export function stepFamily(step: Step): StepFamily {
+  switch (step.do) {
+    case 'set': case 'toggle': case 'pulse': case 'set-number': return 'object';
+    case 'wait': case 'wait-until': return 'time';
+    case 'set-memory': case 'add-memory': case 'toggle-memory': return 'memory';
+    case 'wait-clip': case 'play': case 'stop': case 'pause': case 'resume': case 'rewind': return 'clip';
+    case 'sound': return 'sound';
+    case 'say': return 'say';
+    case 'send': return 'send';
+    default: return 'control';
+  }
+}
+
+/** What a reaction does with an object: it starts on it, reads it, or commands it. */
+export type ObjectRole = 'trigger' | 'condition' | 'action';
+export function objectRoles(reaction: Pick<Reaction, 'when' | 'if' | 'do'>, entity: string): Set<ObjectRole> {
+  const roles = new Set<ObjectRole>();
+  if (reaction.when.some(trigger => 'entity' in trigger && trigger.entity === entity)) roles.add('trigger');
+  const conditions = [reaction.if, ...[...walkSteps(reaction.do)].map(({ step }) => (step.do === 'if' ? step.if : step.do === 'wait-until' ? step.until : undefined))];
+  if (conditions.some(condition => condition?.terms.some(term => 'entity' in term && term.entity === entity))) roles.add('condition');
+  if ([...walkSteps(reaction.do)].some(({ step }) => 'entity' in step && step.entity === entity)) roles.add('action');
+  return roles;
+}
+/** The reactions of a room that name an object, with what each does with it (an inspector's list). */
+export function reactionsOf(room: ReactionRoom, entity: string): { readonly reaction: Reaction; readonly roles: Set<ObjectRole> }[] {
+  return (room.reactions ?? []).flatMap(reaction => { const roles = objectRoles(reaction, entity); return roles.size ? [{ reaction, roles }] : []; });
+}
+/** The reactions that command an input of an object: its only masters (an input has one). */
+export function reactionsCommanding(room: ReactionRoom, entity: string, input: string): Reaction[] {
+  return (room.reactions ?? []).filter(reaction => [...walkSteps(reaction.do)].some(({ step }) =>
+    (step.do === 'set' || step.do === 'toggle' || step.do === 'pulse' || step.do === 'set-number') && step.entity === entity && step.input === input));
+}
+export const roleWords: Readonly<Record<ObjectRole, string>> = { trigger: 'la déclenche', condition: 'est vérifié', action: 'est commandé' };
+
+/**
+ * A sentence cut where it names something « between quotes »: the card shows those names as
+ * links to the object. Joined again, the parts give the sentence unchanged.
+ */
+export function sentenceParts(text: string): { readonly text: string; readonly name?: string }[] {
+  const parts: { text: string; name?: string }[] = [];
+  let at = 0;
+  for (const match of text.matchAll(/«\s?([^«»]+?)\s?»/g)) {
+    if (match.index > at) parts.push({ text: text.slice(at, match.index) });
+    parts.push({ text: match[0], name: match[1]!.trim() });
+    at = match.index + match[0].length;
+  }
+  if (at < text.length) parts.push({ text: text.slice(at) });
+  return parts;
+}

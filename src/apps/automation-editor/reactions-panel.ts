@@ -6,21 +6,23 @@ import {
   type Comparison, type Condition, type Memory, type Reaction, type Rerun, type Step, type Term, type Trigger,
 } from '../../content/reactions';
 import {
-  actionKey, freshId, linkedInputs, memoryKindNames, memoryText, objectActions, objectTerms, objectTriggers,
-  reactionObjects, reactionSentence, reactionSummary, reactionWarnings, roomIds, stepText, toId,
+  actionKey, detects, freshId, isInteractive, linkedInputs, memoryKindNames, memoryText, objectActions, objectRoles, objectTerms, objectTriggers,
+  reactionObjects, reactionSentence, reactionSummary, reactionWarnings, roomIds, sentenceParts, stepFamily, stepText, toId, triggerFamily,
+  type StepFamily, type TriggerFamily,
 } from '../../content/reaction-words';
 import { applyModel, reactionModels } from '../../content/reaction-models';
 import { describeError } from '../../content/validation-messages';
 import type { World } from '../../runtime/world';
-import { icon } from '../icons';
+import { icon, type IconName } from '../icons';
 
 /**
  * The reactions of the room in the atelier « Automatiser » (docs/45 § 9, § 11): on the left what
- * the author wrote — reactions grouped by puzzle, memories — and on the right the card of the one
- * chosen: « Quand », « Seulement si », « Faire », as stored. Every change is one ordinary change
- * of the room (one undo step), validated by the schema before it is committed; a card that is not
- * complete yet says what is missing and waits. While the level is tested the same panel shows
- * which reaction runs, its current action, the memories and a journal.
+ * the author wrote — reactions grouped by puzzle, memories, in two tabs — and on the right the
+ * card of the one chosen: « Quand », « Seulement si », « Faire », as stored, in three coloured
+ * blocks. Every change is one ordinary change of the room (one undo step), validated by the
+ * schema before it is committed; a card that is not complete yet says what is missing and waits.
+ * While the level is tested the same panel shows which reaction runs, its current action, the
+ * memories and a journal.
  */
 export interface ReactionsPanelHost {
   room(): Room | undefined;
@@ -32,6 +34,8 @@ export interface ReactionsPanelHost {
   selected(): string | undefined;
   /** Selects an object in the 3D view (to show what a field names). */
   select(id: string | undefined): void;
+  /** Starts the test of the level (« Tester »), from the atelier. */
+  play(): void;
   world(): World;
 }
 
@@ -39,6 +43,34 @@ type ListKey = 'steps' | 'then' | 'else';
 /** Where a list of actions is in a reaction: the top list, or inside « Répéter » / « Si ». */
 type ListPath = readonly (number | ListKey)[];
 type Chosen = { readonly kind: 'reaction' | 'memory'; readonly id: string } | undefined;
+type Tab = 'reactions' | 'memories';
+
+const triggerIcons: Readonly<Record<TriggerFamily, IconName>> = { object: 'hand', memory: 'memory', clip: 'film', message: 'send', time: 'clock', level: 'flag' };
+const stepIcons: Readonly<Record<StepFamily, IconName>> = { object: 'hand', time: 'clock', memory: 'memory', clip: 'film', sound: 'sound', say: 'message', send: 'send', control: 'branch' };
+const stepFamilyNames: Readonly<Record<StepFamily, string>> = {
+  object: 'Objet', time: 'Temps', memory: 'Mémoire', clip: 'Animation', sound: 'Son', say: 'Message au joueur', send: 'Message aux réactions', control: 'Déroulement',
+};
+/** Icons parsed once, then cloned: a card redrawn at each change holds dozens of them. */
+const parsedIcons = new Map<IconName, Element>();
+function iconNode(name: IconName): Node {
+  let parsed = parsedIcons.get(name);
+  if (!parsed) {
+    const holder = document.createElement('span');
+    holder.innerHTML = icon(name);
+    parsed = holder.firstElementChild!;
+    parsedIcons.set(name, parsed);
+  }
+  return parsed.cloneNode(true);
+}
+/** An icon in a span, for the families of the list and the card. */
+const glyph = (name: IconName, family?: string, title?: string) => {
+  const node = document.createElement('span');
+  node.className = 'rx-ico';
+  if (family) node.dataset.family = family;
+  if (title) node.title = title;
+  node.append(iconNode(name));
+  return node;
+};
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<Record<string, string>> = {}, ...children: (Node | string | undefined)[]) => {
   const node = document.createElement(tag);
@@ -54,6 +86,12 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<Record
 const button = (text: string, props: Partial<Record<string, string>> = {}, onclick?: () => void) => {
   const node = el('button', { type: 'button', ...props, text });
   if (onclick) node.onclick = onclick;
+  return node;
+};
+/** A button with an icon and a name for screen readers (and a tooltip). */
+const iconButton = (name: IconName, label: string, props: Partial<Record<string, string>> = {}, onclick?: () => void) => {
+  const node = button('', { class: 'rx-icon-button', 'aria-label': label, title: label, ...props }, onclick);
+  node.append(iconNode(name));
   return node;
 };
 function select(key: string, options: readonly (readonly [string, string] | { readonly group: string; readonly options: readonly (readonly [string, string])[] })[], value: string, onchange: (value: string) => void, label?: string) {
@@ -73,7 +111,7 @@ function select(key: string, options: readonly (readonly [string, string] | { re
   return node;
 }
 function numberField(key: string, value: number, onchange: (value: number) => void, props: { min?: number; max?: number; step?: number; label?: string } = {}) {
-  const node = el('input', { type: 'number', 'data-key': key, class: 'rx-number', ...(props.label ? { 'aria-label': props.label } : {}) });
+  const node = el('input', { type: 'number', 'data-key': key, class: 'rx-number', ...(props.label ? { 'aria-label': props.label, title: props.label } : {}) });
   if (props.min !== undefined) node.min = String(props.min);
   if (props.max !== undefined) node.max = String(props.max);
   node.step = String(props.step ?? 'any');
@@ -120,26 +158,62 @@ function without<T extends object, K extends keyof T>(item: T, key: K): Omit<T, 
   delete copy[key];
   return copy;
 }
+/** `list` with the item at `from` moved to `to` (an index of the list without it). */
+function moved<T>(list: readonly T[], from: number, to: number): T[] {
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(Math.max(0, Math.min(next.length, to)), 0, item!);
+  return next;
+}
+
+/** The entries of « + action », by family; `make` gives the action, or why there is none. */
+interface PickEntry { readonly id: string; readonly label: string; readonly hint: string; readonly icon: IconName; readonly family: StepFamily }
+const pickGroups: readonly { readonly label: string; readonly picks: readonly PickEntry[] }[] = [
+  { label: 'Objets', picks: [{ id: 'object', label: 'Commander un objet', hint: 'ouvrir, allumer, régler…', icon: 'hand', family: 'object' }] },
+  { label: 'Temps', picks: [
+    { id: 'wait', label: 'Attendre', hint: 'une durée', icon: 'clock', family: 'time' },
+    { id: 'wait-until', label: 'Attendre que…', hint: 'un état devienne vrai', icon: 'clock', family: 'time' },
+  ] },
+  { label: 'Déroulement', picks: [
+    { id: 'repeat', label: 'Répéter', hint: 'N fois ou sans fin', icon: 'loop', family: 'control' },
+    { id: 'if', label: 'Si… sinon', hint: 'selon un état', icon: 'branch', family: 'control' },
+    { id: 'stop-reaction', label: 'Arrêter une réaction', hint: 'celle-ci ou une autre', icon: 'stop', family: 'control' },
+  ] },
+  { label: 'Joueur', picks: [
+    { id: 'say', label: 'Afficher un message', hint: 'un sous-titre', icon: 'message', family: 'say' },
+    { id: 'sound', label: 'Jouer un son', hint: 'clic, réussite…', icon: 'sound', family: 'sound' },
+  ] },
+  { label: 'Mémoires et messages', picks: [
+    { id: 'memory', label: 'Changer une mémoire', hint: 'oui / non, compter, étape', icon: 'memory', family: 'memory' },
+    { id: 'send', label: 'Envoyer un message', hint: 'à d’autres réactions', icon: 'send', family: 'send' },
+    { id: 'clip', label: 'Une animation', hint: 'jouer, arrêter, attendre', icon: 'film', family: 'clip' },
+  ] },
+];
 
 export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost, signal: AbortSignal) {
   root.innerHTML = `
     <aside class="rx-side" aria-label="Réactions et mémoires de la salle">
       <div class="rx-side-head">
-        <button type="button" class="rx-primary" data-rx-new title="Nouvelle réaction : « Quand… faire… »">+ Réaction</button>
-        <button type="button" data-rx-models-toggle aria-haspopup="true" aria-expanded="false" title="Écrire une énigme courante, prête à être réglée">Modèles…</button>
-        <input type="search" data-rx-find placeholder="Chercher…" aria-label="Chercher une réaction ou une mémoire">
+        <button type="button" class="rx-primary has-icon" data-rx-new title="Nouvelle réaction « Quand… faire… », à partir de l’objet sélectionné dans la vue">${icon('plus')}<span>Réaction</span></button>
+        <button type="button" class="has-icon" data-rx-new-memory title="Nouvelle mémoire : un drapeau, un compteur ou des étapes nommées">${icon('plus')}<span>Mémoire</span></button>
+        <button type="button" data-rx-models-toggle aria-haspopup="dialog" aria-expanded="false" title="Écrire une énigme courante, prête à être réglée">Modèles…</button>
       </div>
-      <div class="rx-models" data-rx-models hidden></div>
+      <div class="rx-tabs" role="tablist" aria-label="Contenu de la liste">
+        <button type="button" role="tab" data-rx-tab="reactions" aria-selected="true">Réactions <b data-rx-count="reactions"></b></button>
+        <button type="button" role="tab" data-rx-tab="memories" aria-selected="false">Mémoires <b data-rx-count="memories"></b></button>
+      </div>
+      <input type="search" data-rx-find placeholder="Chercher…" aria-label="Chercher une réaction ou une mémoire">
+      <div class="rx-selection" data-rx-selection hidden></div>
       <div class="rx-list" data-rx-list role="list" aria-label="Réactions"></div>
-      <div class="rx-side-title"><span>Mémoires</span><button type="button" class="auto-drop" data-rx-new-memory aria-label="Nouvelle mémoire" title="Nouvelle mémoire : un drapeau, un compteur ou des étapes nommées">+</button></div>
-      <div class="rx-memories" data-rx-memories role="list" aria-label="Mémoires"></div>
-      <div class="rx-warnings" data-rx-warnings></div>
+      <div class="rx-list" data-rx-memories role="list" aria-label="Mémoires" hidden></div>
+      <details class="rx-warnings" data-rx-warnings open hidden><summary></summary><div data-rx-warning-list></div></details>
     </aside>
     <section class="rx-card" data-rx-card aria-label="Fiche"></section>
     <aside class="rx-journal" data-rx-journal aria-label="Journal du test" hidden>
       <div class="rx-side-title"><span>Journal</span><button type="button" class="auto-drop" data-rx-clear aria-label="Vider le journal" title="Vider le journal">⌫</button></div>
       <ol data-rx-log></ol>
-    </aside>`;
+    </aside>
+    <div class="rx-models" data-rx-models role="dialog" aria-label="Modèles d’énigmes" hidden></div>`;
   const q = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const list = q('[data-rx-list]');
   const memoriesBox = q('[data-rx-memories]');
@@ -148,10 +222,20 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   const find = q<HTMLInputElement>('[data-rx-find]');
   const journal = q('[data-rx-journal]');
   const log = q('[data-rx-log]');
-  const warningsBox = q('[data-rx-warnings]');
+  const warningsBox = q<HTMLDetailsElement>('[data-rx-warnings]');
+  const selectionBox = q('[data-rx-selection]');
 
   let room: Room | undefined;
   let chosen: Chosen;
+  /** The list shows only the reactions that name the object selected in the view. */
+  let onlySelected = false;
+  /** Puzzles folded in the list. */
+  const folded = new Set<string>();
+  let optionsOpen = false;
+  /** Where « + action » is open: a list of actions and the place of the new one. */
+  let picker: { readonly list: string; readonly at: number } | undefined;
+  /** The action being dragged by its handle. */
+  let dragging: { readonly list: string; readonly index: number } | undefined;
   /** The card being written: the stored reaction, or a change not valid yet. */
   let draft: Reaction | undefined;
   let draftMemory: Memory | undefined;
@@ -163,6 +247,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   let lastSelected: string | undefined;
   let testing = false;
   let liveKey = '';
+  /** The action in progress the card was last scrolled to. */
+  let shownNow: string | undefined;
   let logShown = 0;
   /** The world whose journal is shown: a test started again makes a new one. */
   let traced: World | undefined;
@@ -179,7 +265,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   const reactions = () => room?.reactions ?? [];
   const memories = () => room?.memories ?? [];
   const objects = () => (room ? reactionObjects(room) : []);
-  const label = (id: string) => room?.entities.find(item => item.id === id)?.label ?? id;
+  const entityOf = (id: string | undefined) => (id === undefined ? undefined : room?.entities.find(item => item.id === id));
+  const label = (id: string) => entityOf(id)?.label ?? id;
 
   // ---- Committing --------------------------------------------------------------------------------
 
@@ -197,7 +284,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (!host.commit(parsed.data)) { issue = 'Refusé par l’éditeur.'; renderCard(); return false; }
     // The editor tells its listeners later: the card reads the room as committed right away.
     room = host.room() ?? parsed.data;
-    if (take()) renderCard();
+    take();
+    renderCard();
     renderList();
     host.report(what);
     return true;
@@ -207,17 +295,21 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     draft = change(draft);
     const id = draft.id;
     const candidate: Room = { ...room, reactions: reactions().map(item => (item.id === id ? draft! : item)) };
-    renderCard();
+    // `save` draws the card once: the stored one when it is taken, the draft with its issue otherwise.
     save(candidate, what);
   }
   function changeMemory(change: (memory: Memory) => Memory) {
     if (!draftMemory || !room || !editing()) return;
     draftMemory = change(draftMemory);
     const id = draftMemory.id;
-    renderCard();
     save({ ...room, memories: memories().map(item => (item.id === id ? draftMemory! : item)) }, 'Mémoire modifiée (Ctrl+Z pour revenir).');
   }
-  const changeSteps = (path: ListPath, change: (steps: Step[]) => Step[]) => changeReaction(reaction => ({ ...reaction, do: editList(reaction.do, path, change) }));
+  const changeSteps = (path: ListPath, change: (steps: Step[]) => Step[], what?: string) => changeReaction(reaction => ({ ...reaction, do: editList(reaction.do, path, change) }), what);
+  /** Changes one reaction from the list (its switch), without opening its card. */
+  function changeStored(id: string, change: (reaction: Reaction) => Reaction, what: string) {
+    if (!room || !editing()) return;
+    save({ ...room, reactions: reactions().map(item => (item.id === id ? change(item) : item)) }, what);
+  }
 
   function choose(next: Chosen) {
     chosen = next;
@@ -225,6 +317,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     draftMemory = undefined;
     issue = '';
     pipette = undefined;
+    picker = undefined;
+    if (next) showTab(next.kind === 'memory' ? 'memories' : 'reactions');
     take();
     renderList();
     renderCard();
@@ -253,18 +347,30 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     }
     return false;
   }
+  function showTab(next: Tab) {
+    for (const item of root.querySelectorAll<HTMLElement>('[data-rx-tab]')) item.setAttribute('aria-selected', String(item.dataset.rxTab === next));
+    list.hidden = next !== 'reactions';
+    memoriesBox.hidden = next !== 'memories';
+  }
 
   // ---- Creating ----------------------------------------------------------------------------------
 
-  /** A first trigger and a first action from what is selected in the view, when it suits. */
-  function newReaction() {
+  /**
+   * A new reaction around the object selected in the view: started by it when the player or a
+   * sensor makes it act (`when`), or commanding it (`do`). Without a selection: a first trigger
+   * and a first action found in the room.
+   */
+  function newReaction(mode?: 'when' | 'do') {
     if (!room || !editing()) return;
     if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Une salle compte au plus ${REACTION_LIMITS.reactions} réactions.`);
-    const picked = room.entities.find(item => item.id === host.selected());
-    const when: Trigger = (picked && objectTriggers(picked)[0]?.make()) ?? defaultTrigger();
+    const picked = objects().find(item => item.id === host.selected());
+    const starts = picked && (isInteractive(picked) || detects(picked)) ? objectTriggers(picked)[0] : undefined;
+    const commands = picked ? objectActions(room, picked)[0] : undefined;
+    const how = mode ?? (starts ? 'when' : commands ? 'do' : undefined);
+    const when: Trigger = (how === 'when' && starts?.make()) || defaultTrigger(picked?.id);
     const target = objects().find(item => item.id !== picked?.id && objectActions(room!, item).length);
-    const first: Step = (target && objectActions(room, target)[0]?.make()) ?? { do: 'wait', seconds: 1 };
-    const name = picked ? `Quand ${picked.label}` : 'Nouvelle réaction';
+    const first: Step = (how === 'do' && commands?.make()) || (target && objectActions(room, target)[0]?.make()) || { do: 'wait', seconds: 1 };
+    const name = picked ? (how === 'do' ? `Commander ${picked.label}` : `Quand ${picked.label}`) : 'Nouvelle réaction';
     const id = freshId(name, roomIds(room));
     const reaction: Reaction = { id, label: name.slice(0, 80), when: [when], do: [first], rerun: 'ignore' };
     if (save({ ...room, reactions: [...reactions(), reaction] }, `Réaction « ${reaction.label} » créée : réglez « Quand » et « Faire » dans la fiche.`)) choose({ kind: 'reaction', id });
@@ -276,12 +382,23 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const memory: Memory = { id, label: `Mémoire ${memories().length + 1}`, kind: 'counter', min: 0, max: 9, initial: 0 };
     if (save({ ...room, memories: [...memories(), memory] }, 'Mémoire créée : un compteur de 0 à 9. Changez sa sorte et son nom dans la fiche.')) choose({ kind: 'memory', id });
   }
+  /** A reaction started by a memory: « Quand « Appuis » atteint 3… ». */
+  function reactionOnMemory(memory: Memory) {
+    if (!room || !editing()) return;
+    if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Une salle compte au plus ${REACTION_LIMITS.reactions} réactions.`);
+    const triggers = memoryTriggers(memory);
+    const when = triggers[triggers.length > 1 ? 1 : 0]![2]();
+    const target = objects().find(item => objectActions(room!, item).length);
+    const first: Step = (target && objectActions(room, target)[0]?.make()) ?? { do: 'wait', seconds: 1 };
+    const id = freshId(`quand-${memory.label}`, roomIds(room));
+    const reaction: Reaction = { id, label: `Quand ${memory.label}`.slice(0, 80), when: [when], do: [first], rerun: 'ignore' };
+    if (save({ ...room, reactions: [...reactions(), reaction] }, `Réaction « ${reaction.label} » créée.`)) choose({ kind: 'reaction', id });
+  }
   function useModel(index: number) {
     const model = reactionModels[index];
     if (!room || !model || !editing()) return;
     const result = applyModel(room, model, [host.selected() ?? '']);
-    models.hidden = true;
-    q('[data-rx-models-toggle]').setAttribute('aria-expanded', 'false');
+    closeModels(false);
     if ('refusal' in result) return host.report(result.refusal);
     if (save(result.room, result.text)) choose({ kind: 'reaction', id: result.reactions[0]!.id });
   }
@@ -296,6 +413,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   function duplicateReaction(id: string) {
     const reaction = reactions().find(item => item.id === id);
     if (!room || !reaction || !editing()) return;
+    if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Une salle compte au plus ${REACTION_LIMITS.reactions} réactions.`);
     const copy: Reaction = { ...structuredClone(reaction), id: freshId(reaction.id, roomIds(room)), label: `${reaction.label} (copie)`.slice(0, 80) };
     if (save({ ...room, reactions: [...reactions(), copy] }, `Réaction copiée : « ${copy.label} ».`)) choose({ kind: 'reaction', id: copy.id });
   }
@@ -307,11 +425,23 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (room.objectives?.steps.some(step => step.signal === id)) return host.report(`« ${memory?.label} » est observée par un objectif du niveau : retirez d’abord cette étape.`);
     if (save({ ...room, memories: memories().filter(item => item.id !== id) }, `Mémoire « ${memory?.label} » supprimée (Ctrl+Z pour revenir).`)) choose(undefined);
   }
+  /** « Essayer »: the level is tested at once and this reaction starts, without its trigger. */
+  function tryOut(reaction: Reaction) {
+    if (!editing()) return;
+    host.play();
+    // The journal starts with the launch: traced before the first step of the new world.
+    const runner = host.world().reactions;
+    runner?.trace(true);
+    runner?.launch(reaction.id);
+    host.report(`« ${reaction.label} » lancée dans le test : regardez la vue. « Éditer » revient à l’atelier.`);
+  }
 
   // ---- Defaults ----------------------------------------------------------------------------------
 
-  function defaultTrigger(): Trigger {
-    const object = objects().find(item => objectTriggers(item).length);
+  /** A first trigger: an object the player operates (not `except`), else the start of the level. */
+  function defaultTrigger(except?: string): Trigger {
+    const candidates = objects().filter(item => item.id !== except && objectTriggers(item).length);
+    const object = candidates.find(item => isInteractive(item)) ?? candidates.find(item => detects(item)) ?? candidates[0];
     return object ? objectTriggers(object)[0]!.make() : { on: 'level-starts' };
   }
   function defaultTerm(): Term | undefined {
@@ -322,21 +452,28 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   }
   const memoryTerm = (memory: Memory): Term =>
     memory.kind === 'flag' ? { memory: memory.id, is: true } : memory.kind === 'steps' ? { memory: memory.id, step: memory.values[0]! } : { memory: memory.id, compare: 'equal', value: memory.max };
-  function newStep(): Step {
-    const picked = objects().find(item => item.id === host.selected());
-    return (room && picked && objectActions(room, picked)[0]?.make()) ?? { do: 'wait', seconds: 1 };
-  }
   const knownMessages = () => [...new Set(reactions().flatMap(reaction => [
     ...reaction.when.flatMap(trigger => (trigger.on === 'message' ? [trigger.message] : [])),
     ...[...walkSteps(reaction.do)].flatMap(({ step }) => (step.do === 'send' ? [step.message] : [])),
   ]))];
+  /** The object commanded by « + action »: the selection, else one this reaction does not command yet. */
+  function objectStep(): Step | undefined {
+    if (!room) return undefined;
+    const picked = objects().find(item => item.id === host.selected() && objectActions(room!, item).length);
+    if (picked) return objectActions(room, picked)[0]!.make();
+    const named = draft ? new Set([...walkSteps(draft.do)].flatMap(({ step }) => ('entity' in step ? [step.entity] : []))) : new Set<string>();
+    const starts = new Set(draft?.when.flatMap(trigger => ('entity' in trigger ? [trigger.entity] : [])) ?? []);
+    const candidates = objects().filter(item => objectActions(room!, item).length);
+    const free = candidates.find(item => !named.has(item.id) && !starts.has(item.id)) ?? candidates.find(item => !starts.has(item.id)) ?? candidates[0];
+    return free ? objectActions(room, free)[0]!.make() : undefined;
+  }
 
   // ---- The pipette ------------------------------------------------------------------------------
 
   /** The pointer next to a list of objects (« ⌖ » in docs/45): the next object picked in the view fills it, if it suits. */
   function pipetteButton(key: string, apply: (id: string) => boolean) {
     const node = button('', { class: 'rx-pipette has-icon', 'data-key': `${key}:pipette`, 'aria-pressed': String(pipette?.key === key), 'aria-label': 'Désigner l’objet dans la vue 3D', title: 'Désigner l’objet : cliquez ici, puis sur l’objet dans la vue 3D ou l’arborescence (Échap annule)' });
-    node.innerHTML = icon('pointer');
+    node.append(iconNode('pointer'));
     node.onclick = () => {
       if (pipette?.key === key) { pipette = undefined; renderCard(); return host.report('Désignation annulée.'); }
       pipette = { key, apply };
@@ -368,7 +505,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   }
   function triggerEvents(subject: string): [string, string, () => Trigger][] {
     const [kind, id = ''] = subject.split(/:(.*)/s) as [string, string?];
-    if (kind === 'e') { const entity = room?.entities.find(item => item.id === id); return entity ? objectTriggers(entity).map(choice => [choice.value, choice.label, choice.make]) : []; }
+    if (kind === 'e') { const entity = entityOf(id); return entity ? objectTriggers(entity).map(choice => [choice.value, choice.label, choice.make]) : []; }
     if (kind === 'm') { const memory = memories().find(item => item.id === id); return memory ? memoryTriggers(memory) : []; }
     if (kind === 'c') return [['clip-starts', 'commence', () => ({ on: 'clip-starts', clip: id })], ['clip-ends', 'se termine', () => ({ on: 'clip-ends', clip: id })]];
     if (kind === 'msg') return [['message', 'est envoyé', () => ({ on: 'message', message: knownMessages()[0] ?? 'signal' })]];
@@ -379,15 +516,16 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const key = `when.${index}`;
     const set = (next: Trigger) => changeReaction(reaction => ({ ...reaction, when: reaction.when.map((item, at) => (at === index ? next : item)) }));
     const subject = triggerSubject(trigger);
+    const family = triggerFamily(trigger);
     const row = el('li', { class: 'rx-row', 'data-rx-trigger': String(index) });
-    row.append(el('span', { class: 'rx-lead', text: index ? 'ou quand' : 'Quand' }));
+    row.append(el('span', { class: 'rx-lead', text: index ? 'ou' : '' }), glyph(triggerIcons[family], family));
     row.append(select(`${key}.subject`, [
       { group: 'Objets', options: objectOptions(item => objectTriggers(item).length > 0) },
       { group: 'Mémoires', options: memoryOptions() },
       { group: 'Animations', options: clipOptions() },
       { group: 'Autres', options: [['level', 'le niveau'], ['msg', 'un message'], ['time', 'le temps qui passe']] },
     ], subject, value => { const first = triggerEvents(value)[0]; if (first) set(first[2]()); }, 'Ce qui déclenche'));
-    if ('entity' in trigger) row.append(pipetteButton(`${key}.subject`, id => { const entity = room?.entities.find(item => item.id === id); const made = entity ? objectTriggers(entity).find(choice => choice.value === trigger.on) ?? objectTriggers(entity)[0] : undefined; if (!made) return false; set(made.make()); return true; }));
+    if ('entity' in trigger) row.append(pipetteButton(`${key}.subject`, id => { const entity = entityOf(id); const made = entity ? objectTriggers(entity).find(choice => choice.value === trigger.on) ?? objectTriggers(entity)[0] : undefined; if (!made) return false; set(made.make()); return true; }));
     const events = triggerEvents(subject);
     row.append(select(`${key}.event`, events.map(([value, text]) => [value, text] as const), trigger.on, value => { const made = events.find(([item]) => item === value); if (made) set(made[2]()); }, 'Ce qui arrive'));
     if (trigger.on === 'held' || trigger.on === 'every') row.append(numberField(`${key}.seconds`, trigger.seconds, seconds => set({ ...trigger, seconds }), { min: 0.1, max: REACTION_LIMITS.wait, step: 0.1, label: 'Secondes' }), ' s');
@@ -400,14 +538,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       row.append(select(`${key}.step`, (memory?.kind === 'steps' ? memory.values : []).map(name => [name, name] as const), trigger.step, step => set({ ...trigger, step }), 'Étape'));
     }
     if (trigger.on === 'message') row.append(textField(`${key}.message`, trigger.message, text => set({ ...trigger, message: toId(text) }), { label: 'Nom du message', list: 'rx-messages', max: 60 }));
-    if (count > 1) row.append(button('×', { class: 'auto-drop', 'data-key': `${key}.remove`, 'aria-label': 'Retirer ce déclencheur' }, () => changeReaction(reaction => ({ ...reaction, when: reaction.when.filter((_, at) => at !== index) }))));
+    if (count > 1) row.append(el('span', { class: 'rx-tools' }, iconButton('close', 'Retirer ce déclencheur', { class: 'rx-icon-button rx-remove', 'data-key': `${key}.remove` }, () => changeReaction(reaction => ({ ...reaction, when: reaction.when.filter((_, at) => at !== index) })))));
     return row;
   }
 
   function termSubject(term: Term) { return 'entity' in term ? `e:${term.entity}` : 'memory' in term ? `m:${term.memory}` : `c:${term.clip}`; }
   function termChoices(subject: string): [string, string, () => Term][] {
     const [kind, id = ''] = subject.split(/:(.*)/s) as [string, string?];
-    if (kind === 'e') { const entity = room?.entities.find(item => item.id === id); return entity ? objectTerms(entity).map(choice => [choice.value, choice.label, choice.make]) : []; }
+    if (kind === 'e') { const entity = entityOf(id); return entity ? objectTerms(entity).map(choice => [choice.value, choice.label, choice.make]) : []; }
     if (kind === 'c') return (['running', 'done', 'idle'] as const).map(is => [is, is === 'running' ? 'est en cours' : is === 'done' ? 'est terminée' : 'est au repos', () => ({ clip: id, is })]);
     const memory = memories().find(item => item.id === id);
     if (!memory) return [];
@@ -420,9 +558,10 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   function conditionBox(key: string, condition: Condition, set: (next: Condition | undefined) => void, optional: boolean) {
     const box = el('div', { class: 'rx-condition' });
     if (condition.terms.length > 1) {
-      box.append(el('span', { class: 'rx-lead', text: 'il faut' }), select(`${key}.mode`, [['all', 'toutes'], ['any', 'au moins une'], ['at-least', 'au moins N']], condition.mode,
-        mode => set({ ...condition, mode: mode as Condition['mode'], ...(mode === 'at-least' ? { count: Math.min(2, condition.terms.length) } : { count: undefined }) }), 'Combien'));
-      if (condition.mode === 'at-least') box.append(numberField(`${key}.count`, condition.count ?? 1, count => set({ ...condition, count: Math.max(1, Math.min(condition.terms.length, Math.round(count))) }), { min: 1, max: condition.terms.length, step: 1, label: 'Nombre' }));
+      const mode = el('div', { class: 'rx-row' }, el('span', { class: 'rx-lead', text: 'il faut' }), select(`${key}.mode`, [['all', 'toutes ces conditions'], ['any', 'au moins une'], ['at-least', 'au moins N']], condition.mode,
+        value => set({ ...condition, mode: value as Condition['mode'], ...(value === 'at-least' ? { count: Math.min(2, condition.terms.length) } : { count: undefined }) }), 'Combien'));
+      if (condition.mode === 'at-least') mode.append(numberField(`${key}.count`, condition.count ?? 1, count => set({ ...condition, count: Math.max(1, Math.min(condition.terms.length, Math.round(count))) }), { min: 1, max: condition.terms.length, step: 1, label: 'Nombre' }));
+      box.append(mode);
     }
     const terms = el('ul', { class: 'rx-terms' });
     condition.terms.forEach((term, index) => {
@@ -430,12 +569,13 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       const put = (next: Term) => set({ ...condition, terms: condition.terms.map((item, at) => (at === index ? next : item)) });
       const row = el('li', { class: 'rx-row' });
       const subject = termSubject(term);
+      row.append(el('span', { class: 'rx-lead', text: index ? (condition.mode === 'all' ? 'et' : 'ou') : '' }));
       row.append(select(`${termKeyPath}.subject`, [
         { group: 'Objets', options: objectOptions(item => objectTerms(item).length > 0) },
         { group: 'Mémoires', options: memoryOptions() },
         { group: 'Animations', options: clipOptions() },
       ], subject, value => { const first = termChoices(value)[0]; if (first) put(first[2]()); }, 'Ce qui est lu'));
-      if ('entity' in term) row.append(pipetteButton(`${termKeyPath}.subject`, id => { const entity = room?.entities.find(item => item.id === id); const first = entity && objectTerms(entity)[0]; if (!first) return false; put(first.make()); return true; }));
+      if ('entity' in term) row.append(pipetteButton(`${termKeyPath}.subject`, id => { const entity = entityOf(id); const first = entity && objectTerms(entity)[0]; if (!first) return false; put(first.make()); return true; }));
       const choices = termChoices(subject);
       row.append(select(`${termKeyPath}.is`, choices.map(([value, text]) => [value, text] as const), termKey(term), value => { const made = choices.find(([item]) => item === value); if (made) put(made[2]()); }, 'État'));
       if ('compare' in term) row.append(numberField(`${termKeyPath}.value`, term.value, value => put({ ...term, value }), { label: 'Valeur' }));
@@ -444,16 +584,16 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         row.append(select(`${termKeyPath}.step`, (memory?.kind === 'steps' ? memory.values : []).map(name => [name, name] as const), term.step, step => put({ ...term, step }), 'Étape'));
       }
       if (optional || condition.terms.length > 1) {
-        row.append(button('×', { class: 'auto-drop', 'data-key': `${termKeyPath}.remove`, 'aria-label': 'Retirer cette condition' }, () => {
+        row.append(el('span', { class: 'rx-tools' }, iconButton('close', 'Retirer cette condition', { class: 'rx-icon-button rx-remove', 'data-key': `${termKeyPath}.remove` }, () => {
           const rest = condition.terms.filter((_, at) => at !== index);
           set(rest.length ? { ...condition, terms: rest, ...(condition.count ? { count: Math.min(condition.count, rest.length) } : {}) } : undefined);
-        }));
+        })));
       }
       terms.append(row);
     });
     box.append(terms);
     if (condition.terms.length < REACTION_LIMITS.terms) {
-      box.append(button('+ condition', { class: 'rx-add', 'data-key': `${key}.add` }, () => {
+      box.append(button(optional ? '+ et aussi…' : '+ condition', { class: 'rx-add', 'data-key': `${key}.add`, title: 'Une autre condition sur un objet, une mémoire ou une animation' }, () => {
         const term = defaultTerm();
         if (term) set({ ...condition, terms: [...condition.terms, term] });
       }));
@@ -470,7 +610,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   function stepVerbs(subject: string): [string, string, () => Step][] {
     const [kind, id = ''] = subject.split(/:(.*)/s) as [string, string?];
     if (kind === 'e') {
-      const entity = room?.entities.find(item => item.id === id);
+      const entity = entityOf(id);
       return entity && room ? objectActions(room, entity).map(choice => [choice.value, choice.label, choice.make]) : [];
     }
     if (kind === 'c') {
@@ -492,11 +632,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (step.do === 'add-memory') return step.value < 0 ? 'remove' : 'add';
     return step.do;
   }
-  /** What a new subject of an action starts as. */
+  /** What a new subject of an action starts as (a value of the first list, or an entry of « + action »). */
   function subjectStep(subject: string): Step | undefined {
     const verbs = stepVerbs(subject);
     if (verbs.length) return verbs[0]![2]();
     switch (subject) {
+      case 'object': return objectStep();
+      case 'memory': { const memory = memories()[0]; return memory ? subjectStep(`m:${memory.id}`) : undefined; }
+      case 'clip': { const clip = room?.animations?.clips[0]; return clip ? { do: 'play', clip: clip.id } : undefined; }
       case 'wait': return { do: 'wait', seconds: 1 };
       case 'wait-until': { const term = defaultTerm(); return term ? { do: 'wait-until', until: { mode: 'all', terms: [term] } } : undefined; }
       case 'sound': return { do: 'sound', cue: 'click' };
@@ -508,24 +651,96 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       default: return undefined;
     }
   }
+  /** Why an entry of « + action » is not offered here. */
+  function pickRefusal(id: string, depth: number): string | undefined {
+    if ((id === 'repeat' || id === 'if') && depth >= REACTION_LIMITS.depth) return `${REACTION_LIMITS.depth} niveaux au plus`;
+    if (id === 'memory' && !memories().length) return 'créez d’abord une mémoire';
+    if (id === 'clip' && !room?.animations?.clips.length) return 'aucune animation dans la salle';
+    if (id === 'object' && !objectStep()) return 'aucun objet à commander';
+    if ((id === 'wait-until' || id === 'if') && !defaultTerm()) return 'rien à lire dans la salle';
+    return undefined;
+  }
 
-  /** The list of actions at `path`, numbered, with « + action ». */
+  /** « + action »: the families of actions, the selection first; the new one goes at `at`. */
+  function pickerMenu(path: ListPath, at: number, count: number) {
+    const key = listKey(path);
+    const menu = el('li', { class: 'rx-picker', role: 'menu', 'aria-label': 'Ajouter une action', 'data-rx-picker': key });
+    const add = (step: Step, name: string) => {
+      picker = undefined;
+      focusAfter = `${key}.${at}.subject`;
+      changeSteps(path, list => [...list.slice(0, at), step, ...list.slice(at)], `Action « ${name} » ajoutée (Ctrl+Z pour revenir).`);
+    };
+    const head = el('div', { class: 'rx-picker-head' }, el('span', { text: at < count ? `Insérer en position ${at + 1}` : 'Ajouter à la fin' }),
+      iconButton('close', 'Fermer', { class: 'rx-icon-button', 'data-rx-picker-close': '' }, () => { picker = undefined; renderCard(); }));
+    menu.append(head);
+    const picked = room ? objects().find(item => item.id === host.selected() && objectActions(room!, item).length) : undefined;
+    if (picked) {
+      const first = objectActions(room!, picked)[0]!;
+      const item = button('', { role: 'menuitem', class: 'rx-pick rx-pick-selection', 'data-rx-pick': 'selected', title: 'L’objet sélectionné dans la vue' });
+      item.append(glyph('pointer', 'object'), el('span', {}, el('strong', { text: `${first.label} « ${picked.label} »` }), el('small', { text: 'l’objet sélectionné dans la vue' })));
+      item.onclick = () => add(first.make(), first.label);
+      menu.append(item);
+    }
+    const grid = el('div', { class: 'rx-picker-grid' });
+    for (const group of pickGroups) {
+      const column = el('div', { class: 'rx-picker-group' }, el('h6', { text: group.label }));
+      for (const pick of group.picks) {
+        const refusal = pickRefusal(pick.id, depthOf(path));
+        const item = button('', { role: 'menuitem', class: 'rx-pick', 'data-rx-pick': pick.id, ...(refusal ? { 'aria-disabled': 'true', title: refusal } : {}) });
+        item.append(glyph(pick.icon, pick.family), el('span', {}, el('strong', { text: pick.label }), el('small', { text: refusal ?? pick.hint })));
+        item.onclick = () => {
+          if (refusal) return host.report(`« ${pick.label} » : ${refusal}.`);
+          const step = subjectStep(pick.id);
+          if (step) add(step, pick.label);
+        };
+        column.append(item);
+      }
+      grid.append(column);
+    }
+    menu.append(grid);
+    menu.onkeydown = event => {
+      if (event.key === 'Escape') { event.stopPropagation(); picker = undefined; focusAfter = `${key}.add`; renderCard(); return; }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      const items = [...menu.querySelectorAll<HTMLButtonElement>('[data-rx-pick]')];
+      const at2 = items.indexOf(document.activeElement as HTMLButtonElement);
+      items[(at2 + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+      event.preventDefault();
+    };
+    return menu;
+  }
+
+  /** The list of actions at `path`, numbered, with « + action » (and its menu when open). */
   function stepsBox(path: ListPath, steps: readonly Step[], now: string | undefined) {
-    const box = el('ol', { class: 'rx-steps', 'data-depth': String(depthOf(path)) });
-    steps.forEach((step, index) => box.append(stepRow(path, step, index, steps.length, now)));
+    const key = listKey(path);
+    const box = el('ol', { class: 'rx-steps', 'data-depth': String(depthOf(path)), 'data-list': key });
+    steps.forEach((step, index) => {
+      if (picker?.list === key && picker.at === index) box.append(pickerMenu(path, index, steps.length));
+      box.append(stepRow(path, step, index, steps.length, now));
+    });
+    if (picker?.list === key && picker.at >= steps.length) box.append(pickerMenu(path, steps.length, steps.length));
     const add = el('li', { class: 'rx-step-add' });
-    add.append(button('+ action', { class: 'rx-add', 'data-key': `${listKey(path)}.add`, title: 'Ajouter une action (l’objet sélectionné dans la vue, sinon « Attendre »)' }, () => changeSteps(path, list => [...list, newStep()])));
+    add.append(button('+ action', { class: 'rx-add', 'data-key': `${key}.add`, 'aria-haspopup': 'menu', 'aria-expanded': String(picker?.list === key), title: 'Ajouter une action : un objet, attendre, répéter, un message…' }, () => {
+      picker = picker?.list === key && picker.at >= steps.length ? undefined : { list: key, at: steps.length };
+      renderCard();
+      card.querySelector<HTMLElement>(`[data-rx-picker="${CSS.escape(key)}"] [data-rx-pick]`)?.focus();
+    }));
     box.append(add);
     return box;
   }
   function stepRow(path: ListPath, step: Step, index: number, count: number, now: string | undefined) {
-    const key = `${listKey(path)}.${index}`;
-    const put = (next: Step) => changeSteps(path, list => list.map((item, at) => (at === index ? next : item)));
-    const row = el('li', { class: 'rx-step', 'data-rx-step': key, ...(key === now ? { 'data-now': '' } : {}) });
+    const list = listKey(path);
+    const key = `${list}.${index}`;
+    const put = (next: Step) => changeSteps(path, items => items.map((item, at) => (at === index ? next : item)));
+    const family = stepFamily(step);
+    const row = el('li', { class: 'rx-step', 'data-rx-step': key, 'data-family': family, ...(key === now ? { 'data-now': '' } : {}) });
     const line = el('div', { class: 'rx-row' });
     const subject = stepSubject(step);
     const depth = depthOf(path);
     const control = depth < REACTION_LIMITS.depth ? [['repeat', 'Répéter…'], ['if', 'Si… sinon…']] as const : [];
+    // The handle: drag the action to another place of the same list.
+    const grip = el('span', { class: 'rx-grip', title: 'Glisser pour déplacer (ou Alt+↑ / Alt+↓)', 'aria-hidden': 'true' }, iconNode('grip'));
+    grip.onpointerdown = () => { if (editing()) row.draggable = true; };
+    line.append(grip, el('span', { class: 'rx-num', text: String(index + 1) }), glyph(stepIcons[family], family, stepFamilyNames[family]));
     line.append(select(`${key}.subject`, [
       { group: 'Objets', options: objectOptions(item => objectActions(room!, item).length > 0) },
       { group: 'Temps', options: [['wait', 'Attendre'], ['wait-until', 'Attendre que…']] },
@@ -533,13 +748,13 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'Animations', options: clipOptions() },
       { group: 'Sons et textes', options: [['sound', 'Jouer un son'], ['say', 'Afficher un message au joueur']] },
       { group: 'Messages', options: [['send', 'Envoyer un message']] },
-      { group: 'Contrôle', options: [...control, ['stop-reaction', 'Arrêter une réaction']] },
+      { group: 'Déroulement', options: [...control, ['stop-reaction', 'Arrêter une réaction']] },
     ], subject, value => {
       const next = subjectStep(value);
       if (next) put(next); else host.report('Rien à lire dans la salle pour une condition : posez un capteur ou créez une mémoire.');
     }, 'Action'));
     if ('entity' in step) line.append(pipetteButton(`${key}.subject`, id => {
-      const entity = room?.entities.find(item => item.id === id);
+      const entity = entityOf(id);
       if (!entity || !room) return false;
       const verbs = objectActions(room, entity);
       const same = verbs.find(choice => choice.value === actionKey(step)) ?? verbs[0];
@@ -587,14 +802,23 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       default: break;
     }
     const tools = el('span', { class: 'rx-tools' });
-    const move = (by: number) => changeSteps(path, list => { const next = [...list]; const [item] = next.splice(index, 1); next.splice(index + by, 0, item!); return next; });
+    const move = (by: number) => changeSteps(path, items => moved(items, index, index + by));
     tools.append(
-      button('↑', { class: 'auto-drop', 'data-key': `${key}.up`, 'aria-label': 'Monter (Alt+↑)', ...(index === 0 ? { disabled: '' } : {}) }, () => move(-1)),
-      button('↓', { class: 'auto-drop', 'data-key': `${key}.down`, 'aria-label': 'Descendre (Alt+↓)', ...(index === count - 1 ? { disabled: '' } : {}) }, () => move(1)),
-      button('×', { class: 'auto-drop', 'data-key': `${key}.remove`, 'aria-label': 'Retirer cette action' }, () => {
+      iconButton('up', 'Monter (Alt+↑)', { 'data-key': `${key}.up`, ...(index === 0 ? { disabled: '' } : {}) }, () => move(-1)),
+      iconButton('down', 'Descendre (Alt+↓)', { 'data-key': `${key}.down`, ...(index === count - 1 ? { disabled: '' } : {}) }, () => move(1)),
+      iconButton('plus', 'Insérer une action en dessous', { 'data-key': `${key}.insert` }, () => {
+        picker = { list, at: index + 1 };
+        renderCard();
+        card.querySelector<HTMLElement>(`[data-rx-picker="${CSS.escape(list)}"] [data-rx-pick]`)?.focus();
+      }),
+      iconButton('copy', 'Dupliquer cette action', { 'data-key': `${key}.duplicate`, ...(count >= REACTION_LIMITS.steps ? { disabled: '' } : {}) }, () => {
+        focusAfter = `${list}.${index + 1}.subject`;
+        changeSteps(path, items => [...items.slice(0, index + 1), structuredClone(items[index]!), ...items.slice(index + 1)], 'Action dupliquée (Ctrl+Z pour revenir).');
+      }),
+      iconButton('trash', 'Retirer cette action', { class: 'rx-icon-button rx-remove', 'data-key': `${key}.remove` }, () => {
         if (count === 1 && !path.length) return host.report('Une réaction fait au moins une action.');
         if (count === 1) return host.report('Ce bloc garde au moins une action : retirez plutôt le bloc lui-même.');
-        changeSteps(path, list => list.filter((_, at) => at !== index));
+        changeSteps(path, items => items.filter((_, at) => at !== index), 'Action retirée (Ctrl+Z pour revenir).');
       }),
     );
     line.append(tools);
@@ -603,8 +827,36 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       const by = event.key === 'ArrowUp' ? -1 : 1;
       if (index + by < 0 || index + by >= count) return;
       event.preventDefault();
-      focusAfter = `${listKey(path)}.${index + by}.subject`;
+      focusAfter = `${list}.${index + by}.subject`;
       move(by);
+    };
+    // Dragging by the handle, within the same list: dropped before or after the action under the pointer.
+    row.ondragstart = event => {
+      event.stopPropagation();
+      dragging = { list, index };
+      event.dataTransfer?.setData('text/plain', key);
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+      row.dataset.dragging = '';
+    };
+    row.ondragend = () => { row.draggable = false; dragging = undefined; delete row.dataset.dragging; for (const item of card.querySelectorAll<HTMLElement>('[data-drop]')) delete item.dataset.drop; };
+    row.ondragover = event => {
+      if (!dragging || dragging.list !== list) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const box = row.getBoundingClientRect();
+      row.dataset.drop = event.clientY < box.top + Math.min(box.height, 32) / 2 ? 'before' : 'after';
+    };
+    row.ondragleave = () => { delete row.dataset.drop; };
+    row.ondrop = event => {
+      if (!dragging || dragging.list !== list) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const after = row.dataset.drop === 'after';
+      const from = dragging.index;
+      const to = index + (after ? 1 : 0) - (from < index + (after ? 1 : 0) ? 1 : 0);
+      dragging = undefined;
+      if (to !== from) changeSteps(path, items => moved(items, from, to), 'Action déplacée (Ctrl+Z pour revenir).');
+      else renderCard();
     };
     row.append(line);
     if (step.do === 'wait-until') row.append(conditionBox(`${key}.until`, step.until, until => { if (until) put({ ...step, until }); }, false));
@@ -613,14 +865,31 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       row.append(conditionBox(`${key}.if`, step.if, condition => { if (condition) put({ ...step, if: condition }); }, false));
       row.append(el('div', { class: 'rx-branch', text: 'alors' }), stepsBox([...path, index, 'then'], step.then, now));
       if (step.else) {
-        const head = el('div', { class: 'rx-branch' }, 'sinon ', button('×', { class: 'auto-drop', 'data-key': `${key}.else.remove`, 'aria-label': 'Retirer « sinon »' }, () => { const rest = without(step, 'else'); put(rest); }));
+        const head = el('div', { class: 'rx-branch' }, 'sinon ', iconButton('close', 'Retirer « sinon »', { class: 'rx-icon-button rx-remove', 'data-key': `${key}.else.remove` }, () => { const rest = without(step, 'else'); put(rest); }));
         row.append(head, stepsBox([...path, index, 'else'], step.else, now));
-      } else row.append(button('+ sinon', { class: 'rx-add', 'data-key': `${key}.else.add` }, () => put({ ...step, else: [{ do: 'wait', seconds: 1 }] })));
+      } else row.append(button('+ sinon', { class: 'rx-add rx-else', 'data-key': `${key}.else.add` }, () => put({ ...step, else: [{ do: 'wait', seconds: 1 }] })));
     }
     return row;
   }
 
   // ---- Rendering --------------------------------------------------------------------------------
+
+  /** The sentence of a card: the objects it names are links that show them in the view. */
+  function sentenceNode(reaction: Reaction) {
+    const node = el('p', { class: 'rx-sentence', 'data-rx-sentence': '' });
+    if (!room) return node;
+    const byLabel = new Map(room.entities.map(item => [item.label, item.id]));
+    for (const part of sentenceParts(reactionSentence(room, reaction))) {
+      const id = part.name === undefined ? undefined : byLabel.get(part.name);
+      if (id === undefined) { node.append(part.name === undefined ? part.text : el('span', { class: 'rx-name', text: part.text })); continue; }
+      const link = el('span', { class: 'rx-name rx-object', role: 'link', tabindex: '0', title: 'Montrer cet objet dans la vue 3D', 'data-rx-object': id, text: part.text });
+      const show = () => { pipette = undefined; host.select(id); };
+      link.onclick = show;
+      link.onkeydown = event => { if (event.key === 'Enter') show(); };
+      node.append(link);
+    }
+    return node;
+  }
 
   let focusAfter: string | undefined;
   function renderCard() {
@@ -637,36 +906,63 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   function emptyCard() {
     const box = el('div', { class: 'rx-empty' });
     if (!reactions().length) {
-      box.append(el('p', { text: 'Une réaction dit ce qui se passe : « Quand on actionne le bouton, ouvrir la porte. » Commencez par un exemple :' }));
+      box.append(el('h4', { text: 'Ce qui se passe dans la salle' }),
+        el('p', { text: 'Une réaction dit ce qui se passe : « Quand on actionne le bouton, ouvrir la porte, attendre 5 s, la fermer. » Commencez par un exemple, avec les objets de la salle :' }));
       const examples = el('div', { class: 'rx-examples' });
       reactionModels.slice(0, 3).forEach((model, index) => examples.append(button(model.label, { 'data-rx-example': model.id, title: model.hint }, () => useModel(index))));
-      box.append(examples, el('p', { class: 'rx-hint', text: '« + Réaction » part de l’objet sélectionné dans la vue. Le câblage existant reste dans « Câblage avancé ».' }));
-    } else box.append(el('p', { text: 'Choisissez une réaction ou une mémoire à gauche pour voir sa fiche.' }));
+      box.append(examples);
+    } else {
+      box.append(el('h4', { text: `${reactions().length} réaction${reactions().length > 1 ? 's' : ''}, ${memories().length} mémoire${memories().length > 1 ? 's' : ''}` }),
+        el('p', { text: 'Choisissez une réaction ou une mémoire à gauche pour ouvrir sa fiche.' }));
+    }
+    const tips = el('ul', { class: 'rx-tips' },
+      el('li', {}, el('strong', { text: '+ Réaction' }), ' part de l’objet sélectionné dans la vue : « Quand on l’actionne… » ou « Le commander ».'),
+      el('li', {}, el('strong', { text: 'Modèles…' }), ' écrit une énigme courante (porte temporisée, trois appuis, alarme…).'),
+      el('li', {}, 'Dans une fiche, l’icône ', el('span', { class: 'rx-inline-icon', 'aria-hidden': 'true' }), ' désigne un objet dans la vue ; ', el('strong', { text: '▶ Essayer' }), ' lance la réaction dans le test.'),
+      el('li', {}, 'Le circuit des fils reste dans ', el('strong', { text: 'Câblage avancé' }), '.'));
+    tips.querySelector('.rx-inline-icon')!.innerHTML = icon('pointer');
+    box.append(tips);
     return box;
+  }
+  function block(kind: 'when' | 'if' | 'do', title: string, hint: string, iconName: IconName, ...content: Node[]) {
+    const section = el('section', { class: 'rx-block', 'data-block': kind });
+    const head = el('h5', {}, glyph(iconName), el('span', { text: title }), el('small', { text: hint }));
+    section.append(head, ...content);
+    return section;
   }
   function reactionCard(reaction: Reaction) {
     const box = el('div', { class: 'rx-reaction', 'data-rx-card-of': reaction.id });
     const fieldset = el('fieldset', { class: 'rx-fields' });
     if (!editing()) fieldset.disabled = true;
     const head = el('div', { class: 'rx-head' });
-    head.append(textField('label', reaction.label, text => { if (text) changeReaction(item => ({ ...item, label: text.slice(0, 80) })); }, { label: 'Nom de la réaction', max: 80 }));
-    head.append(el('label', { class: 'auto-field' }, 'Énigme ', textField('group', reaction.group ?? '', text => changeReaction(item => { const rest = without(item, 'group'); return text ? { ...rest, group: text.slice(0, 40) } : rest; }), { label: 'Énigme', list: 'rx-groups', max: 40, placeholder: '(aucune)' })));
-    head.append(button('Dupliquer', { 'data-key': 'duplicate' }, () => duplicateReaction(reaction.id)), button('Supprimer', { 'data-key': 'delete', class: 'rx-danger' }, () => removeReaction(reaction.id)));
+    const name = textField('label', reaction.label, text => { if (text) changeReaction(item => ({ ...item, label: text.slice(0, 80) })); }, { label: 'Nom de la réaction', max: 80 });
+    name.classList.add('rx-title');
+    const enabled = el('input', { type: 'checkbox', role: 'switch', 'data-key': 'enabled' });
+    enabled.checked = reaction.enabled !== false;
+    enabled.onchange = () => changeReaction(item => { const rest = without(item, 'enabled'); return enabled.checked ? rest : { ...rest, enabled: false }; }, enabled.checked ? 'Réaction activée.' : 'Réaction désactivée : elle ne se déclenche plus (Ctrl+Z pour revenir).');
+    head.append(name, el('label', { class: 'rx-switch', title: 'Une réaction désactivée ne se déclenche jamais' }, enabled, el('span', { text: 'Active' })));
+    if (editing()) {
+      const tryButton = button('', { class: 'rx-try has-icon', 'data-rx-try': '', title: 'Tester le niveau et lancer cette réaction tout de suite, sans attendre son déclencheur' }, () => tryOut(reaction));
+      tryButton.innerHTML = `${icon('play')}<span>Essayer</span>`;
+      head.append(tryButton);
+    }
+    head.append(iconButton('copy', 'Dupliquer la réaction', { 'data-key': 'duplicate' }, () => duplicateReaction(reaction.id)),
+      iconButton('trash', 'Supprimer la réaction', { 'data-key': 'delete', class: 'rx-icon-button rx-danger' }, () => removeReaction(reaction.id)));
     fieldset.append(head);
-    fieldset.append(el('p', { class: 'rx-sentence', 'data-rx-sentence': '', text: room ? reactionSentence(room, reaction) : '' }));
+    fieldset.append(el('div', { class: 'rx-meta' }, el('label', { class: 'auto-field' }, 'Énigme ', textField('group', reaction.group ?? '', text => changeReaction(item => { const rest = without(item, 'group'); return text ? { ...rest, group: text.slice(0, 40) } : rest; }), { label: 'Énigme', list: 'rx-groups', max: 40, placeholder: '(aucune)' }))));
+    fieldset.append(sentenceNode(reaction));
     if (issue) fieldset.append(el('p', { class: 'rx-issue', role: 'alert', text: issue }));
     // Quand
-    const when = el('section', { class: 'rx-section' }, el('h5', { text: 'Quand' }));
     const triggers = el('ul', { class: 'rx-terms' });
     reaction.when.forEach((trigger, index) => triggers.append(triggerRow(trigger, index, reaction.when.length)));
-    when.append(triggers);
+    const when = block('when', 'Quand', 'l’instant qui la lance — un seul suffit', 'bolt', triggers);
     if (reaction.when.length < REACTION_LIMITS.triggers) when.append(button('+ ou quand…', { class: 'rx-add', 'data-key': 'when.add', title: 'Un autre déclencheur : l’un ou l’autre lance la réaction' }, () => changeReaction(item => ({ ...item, when: [...item.when, defaultTrigger()] }))));
     fieldset.append(when);
     // Seulement si
-    const only = el('section', { class: 'rx-section' }, el('h5', { text: 'Seulement si' }));
+    const only = block('if', 'Seulement si', 'facultatif — vérifié à cet instant', 'filter');
     if (reaction.if) only.append(conditionBox('if', reaction.if, condition => changeReaction(item => { const rest = without(item, 'if'); return condition ? { ...rest, if: condition } : rest; }), true));
     else {
-      only.append(button('+ condition (facultatif)', { class: 'rx-add', 'data-key': 'if.add', title: 'Un état lu au moment du déclenchement : la réaction ne fait rien s’il n’est pas vrai' }, () => {
+      only.append(button('+ condition', { class: 'rx-add', 'data-key': 'if.add', title: 'Un état lu au moment du déclenchement : la réaction ne fait rien s’il n’est pas vrai' }, () => {
         const term = defaultTerm();
         if (!term) return host.report('Rien à lire dans la salle pour une condition : posez un capteur ou créez une mémoire.');
         changeReaction(item => ({ ...item, if: { mode: 'all', terms: [term] } }));
@@ -678,31 +974,32 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const playing = testing ? host.world().reactions?.progress(reaction.id)?.step : undefined;
     const storedReaction = reactions().find(item => item.id === reaction.id);
     const now = playing && storedReaction ? keyOf(storedReaction.do, playing) : undefined;
-    const doing = el('section', { class: 'rx-section' }, el('h5', { text: 'Faire' }), stepsBox([], reaction.do, now));
-    fieldset.append(doing);
-    // Options
-    const options = el('section', { class: 'rx-section rx-options' }, el('h5', { text: 'Options' }));
-    options.append(el('label', { class: 'auto-field' }, 'Relancée pendant qu’elle se déroule : ',
-      select('rerun', rerunModes.map(mode => [mode, mode === 'ignore' ? 'l’ignorer' : mode === 'restart' ? 'la recommencer' : 'la rejouer ensuite'] as const), reaction.rerun, rerun => changeReaction(item => ({ ...item, rerun: rerun as Rerun })), 'Relance')));
+    fieldset.append(block('do', 'Faire', 'dans l’ordre, de haut en bas', 'play', stepsBox([], reaction.do, now)));
+    // Options: folded, said in one line.
+    const rerunNames: Readonly<Record<Rerun, string>> = { ignore: 'l’ignorer', restart: 'la recommencer', queue: 'la rejouer ensuite' };
+    const options = el('details', { class: 'rx-block rx-options', 'data-block': 'options' });
+    options.open = optionsOpen;
+    options.ontoggle = () => { optionsOpen = options.open; };
+    options.append(el('summary', {}, el('span', { text: 'Options' }), el('small', { text: `relancée pendant qu’elle se déroule : ${rerunNames[reaction.rerun]} · ${reaction.once ? 'une seule fois par partie' : 'à chaque déclenchement'}` })));
+    options.append(el('label', { class: 'auto-field' }, 'Si elle est relancée pendant qu’elle se déroule : ',
+      select('rerun', rerunModes.map(mode => [mode, rerunNames[mode]] as const), reaction.rerun, rerun => changeReaction(item => ({ ...item, rerun: rerun as Rerun })), 'Relance')));
     const once = el('input', { type: 'checkbox', 'data-key': 'once' });
     once.checked = reaction.once === true;
     once.onchange = () => changeReaction(item => { const rest = without(item, 'once'); return once.checked ? { ...rest, once: true } : rest; });
-    const off = el('input', { type: 'checkbox', 'data-key': 'enabled' });
-    off.checked = reaction.enabled === false;
-    off.onchange = () => changeReaction(item => { const rest = without(item, 'enabled'); return off.checked ? { ...rest, enabled: false } : rest; });
-    options.append(el('label', { class: 'rx-check' }, once, 'une seule fois par partie'), el('label', { class: 'rx-check' }, off, 'désactivée'));
+    options.append(el('label', { class: 'rx-check' }, once, 'une seule fois par partie'));
     fieldset.append(options);
     box.append(fieldset);
     if (testing) {
       const world = host.world();
       const running = world.reactions?.running.includes(reaction.id) === true;
       const progress = world.reactions?.progress(reaction.id);
-      const status = el('p', { class: 'rx-live', 'data-rx-live': '' },
+      const status = el('p', { class: 'rx-live', 'data-rx-live': '', ...(running ? { 'data-running': '' } : {}) },
         running ? `En cours${progress?.step ? ` : ${stepText(room!, progress.step)}` : ''}${progress && progress.wait > 0 ? ` (encore ${progress.wait.toFixed(1).replace('.', ',')} s)` : ''}` : 'En attente de son déclencheur.');
-      const tools = el('div', { class: 'rx-test-tools' },
-        button('▶ Lancer maintenant', { 'data-rx-launch': '', title: 'Lance la réaction au pas suivant, sans attendre son déclencheur ni lire sa condition' }, () => { world.reactions?.launch(reaction.id); host.report(`« ${reaction.label} » lancée à la main.`); }),
-        button('■ Arrêter', { 'data-rx-halt': '', ...(running ? {} : { disabled: '' }) }, () => { world.reactions?.halt(reaction.id); refreshLive(true); }));
-      box.prepend(status, tools);
+      const launch = button('', { class: 'has-icon', 'data-rx-launch': '', title: 'Lance la réaction au pas suivant, sans attendre son déclencheur ni lire sa condition' }, () => { world.reactions?.launch(reaction.id); host.report(`« ${reaction.label} » lancée à la main.`); });
+      launch.innerHTML = `${icon('play')}<span>Lancer maintenant</span>`;
+      const halt = button('', { class: 'has-icon', 'data-rx-halt': '', ...(running ? {} : { disabled: '' }) }, () => { world.reactions?.halt(reaction.id); refreshLive(true); });
+      halt.innerHTML = `${icon('stop')}<span>Arrêter</span>`;
+      box.prepend(el('div', { class: 'rx-test-bar' }, status, el('div', { class: 'rx-test-tools' }, launch, halt)));
     }
     return box;
   }
@@ -711,55 +1008,85 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const fieldset = el('fieldset', { class: 'rx-fields' });
     if (!editing()) fieldset.disabled = true;
     const head = el('div', { class: 'rx-head' });
-    head.append(textField('label', memory.label, text => { if (text) changeMemory(item => ({ ...item, label: text.slice(0, 60) })); }, { label: 'Nom de la mémoire', max: 60 }));
-    head.append(button('Supprimer', { 'data-key': 'delete', class: 'rx-danger' }, () => removeMemory(memory.id)));
+    const name = textField('label', memory.label, text => { if (text) changeMemory(item => ({ ...item, label: text.slice(0, 60) })); }, { label: 'Nom de la mémoire', max: 60 });
+    name.classList.add('rx-title');
+    head.append(glyph('memory', 'memory'), name, iconButton('trash', 'Supprimer la mémoire', { 'data-key': 'delete', class: 'rx-icon-button rx-danger' }, () => removeMemory(memory.id)));
     fieldset.append(head);
     if (issue) fieldset.append(el('p', { class: 'rx-issue', role: 'alert', text: issue }));
-    const kind = el('section', { class: 'rx-section' }, el('h5', { text: 'Sorte' }));
-    kind.append(select('kind', (['flag', 'counter', 'steps'] as const).map(item => [item, memoryKindNames[item]] as const), memory.kind, value => changeMemory(item => (
-      value === 'flag' ? { id: item.id, label: item.label, kind: 'flag', initial: false }
-        : value === 'counter' ? { id: item.id, label: item.label, kind: 'counter', min: 0, max: 9, initial: 0 }
-          : { id: item.id, label: item.label, kind: 'steps', values: ['début', 'milieu', 'fin'] })), 'Sorte'));
-    fieldset.append(kind);
-    const start = el('section', { class: 'rx-section' }, el('h5', { text: 'Valeurs' }));
+    // Its kind, as three cards to pick from.
+    const kinds = el('div', { class: 'rx-kinds', role: 'radiogroup', 'aria-label': 'Sorte de mémoire' });
+    const kindHints: Readonly<Record<Memory['kind'], [string, string]>> = {
+      flag: ['Drapeau', 'oui ou non (alarme déclenchée)'], counter: ['Compteur', 'un nombre borné (appuis, de 0 à 3)'], steps: ['Étapes', 'des noms dans l’ordre (fermé, armé, ouvert)'],
+    };
+    for (const kind of ['flag', 'counter', 'steps'] as const) {
+      const radio = el('input', { type: 'radio', name: 'rx-kind', value: kind, 'data-key': `kind.${kind}` });
+      radio.checked = memory.kind === kind;
+      radio.onchange = () => changeMemory(item => (
+        kind === 'flag' ? { id: item.id, label: item.label, kind: 'flag', initial: false }
+          : kind === 'counter' ? { id: item.id, label: item.label, kind: 'counter', min: 0, max: 9, initial: 0 }
+            : { id: item.id, label: item.label, kind: 'steps', values: ['début', 'milieu', 'fin'] }));
+      kinds.append(el('label', { class: 'rx-kind', ...(memory.kind === kind ? { 'data-checked': '' } : {}) }, radio, el('strong', { text: kindHints[kind][0] }), el('small', { text: kindHints[kind][1] })));
+    }
+    fieldset.append(el('section', { class: 'rx-block', 'data-block': 'memory' }, el('h5', {}, el('span', { text: 'Sorte' }), el('small', { text: memoryKindNames[memory.kind] })), kinds));
+    const start = el('section', { class: 'rx-block', 'data-block': 'memory' }, el('h5', {}, el('span', { text: 'Valeurs' })));
     if (memory.kind === 'flag') {
       const box2 = el('input', { type: 'checkbox', 'data-key': 'initial' });
       box2.checked = memory.initial;
       box2.onchange = () => changeMemory(item => ({ ...item, initial: box2.checked }) as Memory);
       start.append(el('label', { class: 'rx-check' }, box2, 'à oui au début du niveau'));
     } else if (memory.kind === 'counter') {
-      start.append(
+      start.append(el('div', { class: 'rx-row' },
         el('label', { class: 'auto-field' }, 'de ', numberField('min', memory.min, min => changeMemory(item => ({ ...item, min: Math.round(min) }) as Memory), { step: 1, label: 'Minimum' })),
-        el('label', { class: 'auto-field' }, ' à ', numberField('max', memory.max, max => changeMemory(item => ({ ...item, max: Math.round(max) }) as Memory), { step: 1, label: 'Maximum' })),
-        el('label', { class: 'auto-field' }, ' ; au début : ', numberField('initial', memory.initial, initial => changeMemory(item => ({ ...item, initial: Math.round(initial) }) as Memory), { step: 1, label: 'Valeur de départ' })),
-      );
+        el('label', { class: 'auto-field' }, 'à ', numberField('max', memory.max, max => changeMemory(item => ({ ...item, max: Math.round(max) }) as Memory), { step: 1, label: 'Maximum' })),
+        el('label', { class: 'auto-field' }, 'au début : ', numberField('initial', memory.initial, initial => changeMemory(item => ({ ...item, initial: Math.round(initial) }) as Memory), { step: 1, label: 'Valeur de départ' }))));
     } else {
-      start.append(el('label', { class: 'auto-field' }, 'Étapes, dans l’ordre (séparées par des virgules) : ',
+      start.append(el('label', { class: 'auto-field rx-wide' }, 'Étapes, dans l’ordre (séparées par des virgules) ',
         textField('values', memory.values.join(', '), text => {
           const values = [...new Set(text.split(',').map(item => item.trim()).filter(Boolean).map(item => item.slice(0, 30)))].slice(0, REACTION_LIMITS.stepNames);
           changeMemory(item => (item.kind === 'steps' ? { ...item, values, ...(item.initial && values.includes(item.initial) ? {} : { initial: undefined }) } : item));
         }, { label: 'Étapes', max: 400 })));
-      start.append(el('label', { class: 'auto-field' }, ' au début : ', select('initial', memory.values.map(name => [name, name] as const), memory.initial ?? memory.values[0]!, value => changeMemory(item => ({ ...item, initial: value }) as Memory), 'Étape de départ')));
+      start.append(el('label', { class: 'auto-field' }, 'au début : ', select('initial', memory.values.map(value => [value, value] as const), memory.initial ?? memory.values[0]!, value => changeMemory(item => ({ ...item, initial: value }) as Memory), 'Étape de départ')));
     }
     fieldset.append(start);
     const users = reactions().filter(item => reactionMemories(item).has(memory.id));
-    const used = el('section', { class: 'rx-section' }, el('h5', { text: 'Utilisée par' }));
-    if (users.length) users.forEach(item => used.append(button(item.label, { class: 'rx-link' }, () => choose({ kind: 'reaction', id: item.id }))));
-    else used.append(el('p', { class: 'rx-hint', text: 'Aucune réaction pour l’instant. Un objectif du niveau peut aussi l’observer (Réglages niveau, Objectifs).' }));
+    const used = el('section', { class: 'rx-block', 'data-block': 'memory' }, el('h5', {}, el('span', { text: 'Utilisée par' }), el('small', { text: users.length ? `${users.length} réaction${users.length > 1 ? 's' : ''}` : 'aucune réaction' })));
+    const links = el('div', { class: 'rx-links' });
+    for (const item of users) links.append(button(item.label, { class: 'rx-link' }, () => choose({ kind: 'reaction', id: item.id })));
+    links.append(button('+ Réaction quand elle change…', { class: 'rx-add', 'data-rx-memory-reaction': '', title: 'Une nouvelle réaction déclenchée par cette mémoire' }, () => reactionOnMemory(memory)));
+    used.append(links);
+    if (!users.length) used.append(el('p', { class: 'rx-hint', text: 'Un objectif du niveau peut aussi l’observer (Réglages niveau, Objectifs).' }));
     fieldset.append(used);
     box.append(fieldset);
     if (testing) box.prepend(el('p', { class: 'rx-live', 'data-rx-live': '', text: `Valeur maintenant : ${memoryText(memory, host.world().reactions?.memory(memory.id) as boolean | number | undefined)}` }));
     return box;
   }
 
+  /** The object selected in the view, with what can be done from it: its reactions, a new one. */
+  function renderSelection() {
+    const picked = editing() ? objects().find(item => item.id === host.selected()) : undefined;
+    selectionBox.hidden = !picked;
+    if (!picked || !room) { onlySelected = false; selectionBox.replaceChildren(); return; }
+    const named = reactions().filter(item => objectRoles(item, picked.id).size).length;
+    if (!named) onlySelected = false;
+    const parts: Node[] = [el('span', { class: 'rx-selection-name', title: 'Sélectionné dans la vue ou l’arborescence' }, glyph('pointer'), ` « ${picked.label} »`)];
+    if (named) parts.push(button(`${named} réaction${named > 1 ? 's' : ''}`, { 'data-rx-only': '', 'aria-pressed': String(onlySelected), title: 'Ne montrer que les réactions qui nomment cet objet' }, () => { onlySelected = !onlySelected; renderList(); }));
+    if (isInteractive(picked) || detects(picked)) parts.push(button(`+ Quand il ${objectTriggers(picked)[0]?.label ?? 'change'}…`, { class: 'rx-add', 'data-rx-new-when': '', title: 'Nouvelle réaction déclenchée par cet objet' }, () => newReaction('when')));
+    if (objectActions(room, picked).length) parts.push(button('+ Le commander…', { class: 'rx-add', 'data-rx-new-do': '', title: 'Nouvelle réaction qui commande cet objet' }, () => newReaction('do')));
+    else if (linkedInputs(room, picked).length) parts.push(el('span', { class: 'rx-hint', text: 'Ses entrées suivent des fils du câblage avancé.' }));
+    selectionBox.replaceChildren(...parts);
+  }
+
   function renderList() {
     if (!room) return;
+    renderSelection();
     const text = find.value.trim().toLowerCase();
     const matches = (value: string) => !text || value.toLowerCase().includes(text);
     const selectedObject = editing() ? host.selected() : undefined;
     const world = testing ? host.world() : undefined;
+    const warnings = reactionWarnings(room);
     const groups = new Map<string, Reaction[]>();
     for (const reaction of reactions()) {
+      if (onlySelected && selectedObject !== undefined && !objectRoles(reaction, selectedObject).size) continue;
       if (!matches(`${reaction.label} ${reaction.group ?? ''} ${reactionSentence(room, reaction)}`)) continue;
       const name = reaction.group ?? '';
       groups.set(name, [...groups.get(name) ?? [], reaction]);
@@ -773,33 +1100,55 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (!reactions().length) list.append(el('p', { class: 'rx-hint', text: 'Aucune réaction : « + Réaction » ou « Modèles… ».' }));
     else if (!groups.size) list.append(el('p', { class: 'rx-hint', text: 'Aucune réaction ne correspond.' }));
     for (const [name, items] of [...groups].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)))) {
-      if (groups.size > 1 || name) list.append(el('div', { class: 'rx-group', text: `${name || 'Sans énigme'} (${items.length})` }));
-      for (const reaction of items) {
-        const running = world?.reactions?.running.includes(reaction.id) === true;
-        const uses = selectedObject !== undefined && [...reaction.when.flatMap(trigger => ('entity' in trigger ? [trigger.entity] : [])), ...[...walkSteps(reaction.do)].flatMap(({ step }) => ('entity' in step ? [step.entity] : []))].includes(selectedObject);
-        const row = button('', {
-          class: 'rx-item', role: 'listitem', 'data-rx-reaction': reaction.id, 'aria-current': String(chosen?.kind === 'reaction' && chosen.id === reaction.id),
-          ...(running ? { 'data-running': '' } : {}), ...(reaction.enabled === false ? { 'data-off': '' } : {}), ...(uses ? { 'data-uses': '' } : {}),
-          title: reactionSentence(room, reaction),
-        }, () => choose({ kind: 'reaction', id: reaction.id }));
-        const progress = running ? world?.reactions?.progress(reaction.id) : undefined;
-        row.append(el('strong', { text: reaction.label }), el('span', { text: progress?.step ? `▶ ${stepText(room, progress.step)}` : reactionSummary(room, reaction) }));
-        list.append(row);
+      const fold = folded.has(name) && !text;
+      if (groups.size > 1 || name) {
+        list.append(button(`${name || 'Sans énigme'} (${items.length})`, { class: 'rx-group', 'aria-expanded': String(!fold), title: fold ? 'Déplier cette énigme' : 'Replier cette énigme' }, () => {
+          if (folded.has(name)) folded.delete(name); else folded.add(name);
+          renderList();
+        }));
       }
+      if (fold) continue;
+      for (const reaction of items) list.append(reactionItem(reaction, world, selectedObject, warnings.filter(item => item.reaction === reaction.id).length));
     }
     memoriesBox.replaceChildren();
     for (const memory of memories()) {
       if (!matches(memory.label)) continue;
       const value = world?.reactions?.memory(memory.id) as boolean | number | undefined;
-      const row = button('', { class: 'rx-item rx-memory', role: 'listitem', 'data-rx-memory': memory.id, 'aria-current': String(chosen?.kind === 'memory' && chosen.id === memory.id) }, () => choose({ kind: 'memory', id: memory.id }));
-      row.append(el('strong', { text: memory.label }), el('span', { text: world ? memoryText(memory, value) : memoryKindNames[memory.kind] }));
-      memoriesBox.append(row);
+      const row = button('', { class: 'rx-open', 'data-rx-memory': memory.id, 'aria-current': String(chosen?.kind === 'memory' && chosen.id === memory.id) }, () => choose({ kind: 'memory', id: memory.id }));
+      const users = reactions().filter(item => reactionMemories(item).has(memory.id)).length;
+      row.append(glyph('memory', 'memory'), el('span', { class: 'rx-text' }, el('strong', { text: memory.label }), el('span', { text: world ? `= ${memoryText(memory, value)}` : `${memoryKindNames[memory.kind]} · ${users ? `${users} réaction${users > 1 ? 's' : ''}` : 'inutilisée'}` })));
+      memoriesBox.append(el('div', { class: 'rx-item', role: 'listitem' }, row));
     }
-    if (!memories().length) memoriesBox.append(el('p', { class: 'rx-hint', text: 'Une mémoire retient un oui/non, un nombre ou une étape (« fermé », « armé », « ouvert »).' }));
-    const warnings = reactionWarnings(room);
-    warningsBox.replaceChildren(...(warnings.length ? [el('div', { class: 'rx-side-title' }, el('span', { text: `À vérifier (${warnings.length})` }))] : []),
-      ...warnings.slice(0, 8).map(item => button(item.text, { class: 'rx-warning' }, () => (item.reaction ? choose({ kind: 'reaction', id: item.reaction }) : item.memory ? choose({ kind: 'memory', id: item.memory }) : undefined))));
-    q<HTMLButtonElement>('[data-rx-new]').disabled = q<HTMLButtonElement>('[data-rx-models-toggle]').disabled = q<HTMLButtonElement>('[data-rx-new-memory]').disabled = !editing();
+    if (!memories().length) memoriesBox.append(el('p', { class: 'rx-hint', text: 'Une mémoire retient un oui/non, un nombre ou une étape (« fermé », « armé », « ouvert ») : « + Mémoire ».' }));
+    q('[data-rx-count="reactions"]').textContent = String(reactions().length);
+    q('[data-rx-count="memories"]').textContent = String(memories().length);
+    warningsBox.hidden = !warnings.length;
+    warningsBox.querySelector('summary')!.textContent = `À vérifier (${warnings.length})`;
+    q('[data-rx-warning-list]').replaceChildren(...warnings.slice(0, 8).map(item => button(item.text, { class: 'rx-warning' }, () => (item.reaction ? choose({ kind: 'reaction', id: item.reaction }) : item.memory ? choose({ kind: 'memory', id: item.memory }) : undefined))));
+    for (const control of root.querySelectorAll<HTMLButtonElement>('[data-rx-new], [data-rx-models-toggle], [data-rx-new-memory]')) control.disabled = !editing();
+  }
+  function reactionItem(reaction: Reaction, world: World | undefined, selectedObject: string | undefined, warned: number) {
+    const running = world?.reactions?.running.includes(reaction.id) === true;
+    const uses = selectedObject !== undefined && objectRoles(reaction, selectedObject).size > 0;
+    const family = reaction.when[0] ? triggerFamily(reaction.when[0]) : 'level';
+    const item = el('div', { class: 'rx-item', role: 'listitem', ...(reaction.enabled === false ? { 'data-off': '' } : {}) });
+    const open = button('', {
+      class: 'rx-open', 'data-rx-reaction': reaction.id, 'aria-current': String(chosen?.kind === 'reaction' && chosen.id === reaction.id),
+      ...(running ? { 'data-running': '' } : {}), ...(reaction.enabled === false ? { 'data-off': '' } : {}), ...(uses ? { 'data-uses': '' } : {}),
+      title: room ? reactionSentence(room, reaction) : '',
+    }, () => choose({ kind: 'reaction', id: reaction.id }));
+    const progress = running ? world?.reactions?.progress(reaction.id) : undefined;
+    const badges = el('span', { class: 'rx-badges' });
+    if (reaction.once) badges.append(el('b', { class: 'rx-badge', title: 'Une seule fois par partie', text: '1×' }));
+    if (warned) badges.append(el('b', { class: 'rx-badge rx-badge-warn', title: 'À vérifier (voir en bas de la liste)', text: '!' }));
+    open.append(glyph(triggerIcons[family], family), el('span', { class: 'rx-text' }, el('strong', { text: reaction.label }), el('span', { text: progress?.step ? `▶ ${stepText(room!, progress.step)}` : reactionSummary(room!, reaction) })), badges);
+    const on = el('input', { type: 'checkbox', role: 'switch', class: 'rx-item-switch', 'data-rx-enable': reaction.id, 'aria-label': `« ${reaction.label} » active`, title: reaction.enabled === false ? 'Désactivée : un clic l’active' : 'Active : un clic la désactive' });
+    on.checked = reaction.enabled !== false;
+    on.disabled = !editing();
+    on.onchange = () => changeStored(reaction.id, item2 => { const rest = without(item2, 'enabled'); return on.checked ? rest : { ...rest, enabled: false }; },
+      on.checked ? `« ${reaction.label} » activée.` : `« ${reaction.label} » désactivée : elle ne se déclenche plus (Ctrl+Z pour revenir).`);
+    item.append(open, on);
+    return item;
   }
 
   /** Commands of the test: the running reactions, the current action, the memories, the journal. */
@@ -812,6 +1161,11 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     liveKey = key;
     renderList();
     renderCard();
+    // The action in progress stays in sight, the card scrolled to it when it moves on.
+    const now = card.querySelector<HTMLElement>('[data-now]');
+    const nowKey = now?.dataset.rxStep;
+    if (now && nowKey !== shownNow) now.scrollIntoView({ block: 'nearest' });
+    shownNow = nowKey;
     const entries = reactionsNow?.log ?? [];
     if (entries.length < logShown) { log.replaceChildren(); logShown = 0; }
     for (const entry of entries.slice(logShown)) {
@@ -826,31 +1180,74 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     log.lastElementChild?.scrollIntoView({ block: 'nearest' });
   }
 
+  // ---- Models -----------------------------------------------------------------------------------
+
+  const modelsToggle = q<HTMLButtonElement>('[data-rx-models-toggle]');
+  function closeModels(focus = true) {
+    if (models.hidden) return;
+    models.hidden = true;
+    modelsToggle.setAttribute('aria-expanded', 'false');
+    if (focus) modelsToggle.focus();
+  }
+  function openModels() {
+    models.hidden = false;
+    modelsToggle.setAttribute('aria-expanded', 'true');
+    const picked = entityOf(host.selected());
+    const head = el('div', { class: 'rx-models-head' }, el('strong', { text: 'Modèles d’énigmes' }),
+      el('span', { class: 'rx-hint', text: picked ? `Avec « ${picked.label} » d’abord, puis les objets les plus proches.` : 'Avec les objets de la salle : sélectionnez-en un dans la vue pour qu’il soit choisi d’abord.' }),
+      iconButton('close', 'Fermer', { class: 'rx-icon-button' }, () => closeModels()));
+    const grid = el('div', { class: 'rx-models-grid' });
+    reactionModels.forEach((model, index) => {
+      const item = button('', { class: 'rx-model', 'data-rx-model': model.id }, () => useModel(index));
+      item.append(el('strong', { text: model.label }), el('span', { text: model.hint }), el('small', { text: model.slots.length ? `Il faut : ${model.slots.map(slot => slot.label.toLowerCase()).join(', ')}` : 'Aucun objet nécessaire' }));
+      grid.append(item);
+    });
+    models.replaceChildren(head, grid);
+    models.querySelector<HTMLButtonElement>('[data-rx-model]')?.focus();
+  }
+  modelsToggle.onclick = () => (models.hidden ? openModels() : closeModels());
+  models.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeModels(); } }, { signal });
+  document.addEventListener('pointerdown', event => {
+    if (!models.hidden && event.target instanceof Node && !models.contains(event.target) && !modelsToggle.contains(event.target)) closeModels(false);
+  }, { signal });
+
   // ---- Controls ---------------------------------------------------------------------------------
 
-  q<HTMLButtonElement>('[data-rx-new]').onclick = newReaction;
+  q<HTMLButtonElement>('[data-rx-new]').onclick = () => newReaction();
   q<HTMLButtonElement>('[data-rx-new-memory]').onclick = newMemory;
   q<HTMLButtonElement>('[data-rx-clear]').onclick = () => { const entries = host.world().reactions?.log; if (entries) entries.length = 0; log.replaceChildren(); logShown = 0; };
-  const modelsToggle = q<HTMLButtonElement>('[data-rx-models-toggle]');
-  modelsToggle.onclick = () => {
-    models.hidden = !models.hidden;
-    modelsToggle.setAttribute('aria-expanded', String(!models.hidden));
-    if (models.hidden) return;
-    models.replaceChildren(...reactionModels.map((model, index) => {
-      const item = button('', { class: 'rx-model', 'data-rx-model': model.id }, () => useModel(index));
-      item.append(el('strong', { text: model.label }), el('span', { text: model.hint }));
-      return item;
-    }));
-    models.querySelector<HTMLButtonElement>('button')?.focus();
-  };
-  models.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); models.hidden = true; modelsToggle.setAttribute('aria-expanded', 'false'); modelsToggle.focus(); } }, { signal });
+  for (const tabButton of root.querySelectorAll<HTMLButtonElement>('[data-rx-tab]')) tabButton.onclick = () => showTab(tabButton.dataset.rxTab as Tab);
   find.oninput = () => renderList();
+  // The list at the keyboard: ↑ ↓ from one to the next, Suppr removes, Ctrl+D duplicates, F2 renames.
+  for (const box of [list, memoriesBox]) {
+    box.addEventListener('keydown', event => {
+      const current = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('.rx-open') : null;
+      if (!current) return;
+      const items = [...box.querySelectorAll<HTMLElement>('.rx-open')];
+      const at = items.indexOf(current);
+      const id = current.dataset.rxReaction ?? current.dataset.rxMemory ?? '';
+      const reaction = current.dataset.rxReaction !== undefined;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') items[at + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
+      else if (event.key === 'Delete') { if (reaction) removeReaction(id); else removeMemory(id); }
+      else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd' && reaction) duplicateReaction(id);
+      else if (event.key === 'F2') { choose({ kind: reaction ? 'reaction' : 'memory', id }); card.querySelector<HTMLInputElement>('[data-key="label"]')?.select(); }
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
+    }, { signal });
+  }
   root.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || !pipette) return;
-    event.stopPropagation();
-    pipette = undefined;
-    renderCard();
-    host.report('Désignation annulée.');
+    if (event.key !== 'Escape') return;
+    if (pipette) {
+      event.stopPropagation();
+      pipette = undefined;
+      renderCard();
+      host.report('Désignation annulée.');
+    } else if (picker) {
+      event.stopPropagation();
+      picker = undefined;
+      renderCard();
+    }
   }, { signal });
 
   return {
@@ -863,7 +1260,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       renderList();
       if (retaken || !card.childElementCount) renderCard();
       // The sentence follows labels changed elsewhere (an object renamed in « Construire »).
-      else if (draft) { const sentence = card.querySelector('[data-rx-sentence]'); if (sentence) sentence.textContent = reactionSentence(room, draft); }
+      else if (draft) card.querySelector('[data-rx-sentence]')?.replaceWith(sentenceNode(draft));
     },
     /** The object selected in the view changed: a waiting « ⌖ » takes it; the list marks the reactions that name it. */
     selection(id: string | undefined) {
@@ -878,10 +1275,12 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       }
       if (room) renderList();
     },
-    /** Échap: a waiting « ⌖ » gives up first. */
+    /** Échap: a waiting « ⌖ », the menu « + action » or the models give up first. */
     cancel() {
-      if (!pipette) return false;
+      if (!models.hidden) { closeModels(); return true; }
+      if (!pipette && !picker) return false;
       pipette = undefined;
+      picker = undefined;
       renderCard();
       host.report('Désignation annulée.');
       return true;
@@ -892,6 +1291,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       testing = on;
       journal.hidden = !on;
       pipette = undefined;
+      picker = undefined;
+      closeModels(false);
       liveKey = '';
       log.replaceChildren();
       logShown = 0;
@@ -904,8 +1305,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     live: () => refreshLive(),
     /** Opens the card of a reaction (from elsewhere: an inspector, a sentence). */
     open(id: string) { if (reactions().some(item => item.id === id)) choose({ kind: 'reaction', id }); },
-    /** Starts a new reaction from the object selected. */
-    create: newReaction,
+    /** Starts a new reaction from the object selected: started by it, or commanding it. */
+    create: (mode?: 'when' | 'do') => newReaction(mode),
   };
 }
 export type ReactionsPanel = ReturnType<typeof mountReactionsPanel>;

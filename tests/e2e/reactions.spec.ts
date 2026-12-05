@@ -31,7 +31,16 @@ test('réactions : liste par énigme, fiche lue en phrase, nouvelle réaction de
   await expect(page.locator('[data-auto-graph]')).toBeHidden();
   await expect(page.locator('[data-auto-rule]')).toBeHidden();
   await expect(page.locator('.rx-group')).toHaveText(['Alarme (2)', 'Sas (1)', 'Trois appuis (2)', 'Sans énigme (1)']);
+  // Two tabs: reactions, memories; the counts in them.
+  await expect(page.locator('[data-rx-tab="reactions"]')).toHaveText('Réactions 6');
+  await page.locator('[data-rx-tab="memories"]').click();
   await expect(page.locator('[data-rx-memory]')).toHaveText([/Appuis/, /Alarme déclenchée/]);
+  await page.locator('[data-rx-tab="reactions"]').click();
+  // A puzzle folds and unfolds.
+  await page.locator('.rx-group', { hasText: 'Trois appuis' }).click();
+  await expect(page.locator('[data-rx-reaction="count-presses"]')).toHaveCount(0);
+  await page.locator('.rx-group', { hasText: 'Trois appuis' }).click();
+  await expect(page.locator('[data-rx-reaction="count-presses"]')).toBeVisible();
 
   // 1. A card says what is stored, in the order written.
   await page.locator('[data-rx-reaction="open-hall"]').click();
@@ -50,9 +59,11 @@ test('réactions : liste par énigme, fiche lue en phrase, nouvelle réaction de
   await expect(sentence).toHaveText('Quand on actionne « Interrupteur libre » : Ouvrir « Porte libre ».');
   await card.locator('[data-key="do.0.verb"]').selectOption('toggle:in');
   await expect(sentence).toHaveText('Quand on actionne « Interrupteur libre » : Basculer « Porte libre ».');
-  // « + action », then « Attendre 2 s ».
+  // « + action » opens the families of actions; « Attendre », then 2 s.
   await card.locator('[data-key="do.add"]').click();
-  await card.locator('[data-key="do.1.subject"]').selectOption('wait');
+  await expect(card.locator('[data-rx-picker="do"] [data-rx-pick]')).toHaveCount(11);
+  await card.locator('[data-rx-pick="wait"]').click();
+  await expect(card.locator('[data-rx-picker]')).toHaveCount(0);
   await card.locator('[data-key="do.1.seconds"]').fill('2');
   await card.locator('[data-key="do.1.seconds"]').press('Tab');
   await expect(sentence).toHaveText('Quand on actionne « Interrupteur libre » : Basculer « Porte libre », Attendre 2 s.');
@@ -113,8 +124,8 @@ test('réactions : modèle, mémoire, puis le test — réaction en cours, actio
 
   // 2. A memory: its card, its kind changed in place.
   await page.locator('[data-rx-new-memory]').click();
-  await expect(card.locator('[data-key="kind"]')).toHaveValue('counter');
-  await card.locator('[data-key="kind"]').selectOption('steps');
+  await expect(card.locator('[data-key="kind.counter"]')).toBeChecked();
+  await card.locator('[data-key="kind.steps"]').check();
   await expect(card.locator('[data-key="values"]')).toHaveValue('début, milieu, fin');
   await expect(page.locator('[data-rx-warnings]')).toContainText('n’est lue par aucune réaction');
 
@@ -122,6 +133,7 @@ test('réactions : modèle, mémoire, puis le test — réaction en cours, actio
   await page.locator('[data-edit-mode]').click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
   await expect(page.locator('[data-rx-journal]')).toBeVisible();
+  await page.locator('[data-rx-tab="reactions"]').click();
   await page.locator('[data-rx-reaction="open-hall"]').click();
   await expect(card.locator('[data-key="label"]')).toBeDisabled();
   await card.locator('[data-rx-launch]').click();
@@ -136,7 +148,8 @@ test('réactions : modèle, mémoire, puis le test — réaction en cours, actio
   await card.locator('[data-rx-halt]').click();
   await expect(page.locator('[data-rx-reaction="open-hall"]')).not.toHaveAttribute('data-running', '');
   // The memories show their value.
-  await expect(page.locator('[data-rx-memory="presses"]')).toContainText('0');
+  await page.locator('[data-rx-tab="memories"]').click();
+  await expect(page.locator('[data-rx-memory="presses"]')).toContainText('= 0');
   // Back to the atelier: the card is editable again.
   await page.locator('[data-edit-mode]').click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit');
@@ -157,4 +170,101 @@ test('réactions : une salle vide s’ouvre sur des exemples ; une salle câblé
   const box = (await page.locator('[data-rx-card]').boundingBox())!;
   expect(box.width).toBeGreaterThan(380);
   await shot(page, testInfo, 'reactions-1024');
+});
+
+test('réactions : sélection, « + action » à sa place, dupliquer, glisser, interrupteur, clavier, « Essayer », et l’inspecteur de « Construire »', async ({ page }, testInfo) => {
+  await openReactions(page, 'reactions');
+  const card = page.locator('[data-rx-card]');
+  const sentence = card.locator('[data-rx-sentence]');
+  const status = page.locator('[data-auto-message]');
+  const steps = card.locator('[data-block="do"] > .rx-steps > .rx-step');
+
+  // 1. The object selected in the view: its reactions, and a new one that commands it.
+  await selectEntity(page, 'hall-door');
+  const banner = page.locator('[data-rx-selection]');
+  await expect(banner).toContainText('« Porte du sas »');
+  await banner.locator('[data-rx-only]').click();
+  await expect(page.locator('[data-rx-list] [data-rx-reaction]')).toHaveCount(1);
+  await banner.locator('[data-rx-only]').click();
+  await expect(page.locator('[data-rx-list] [data-rx-reaction]')).toHaveCount(6);
+  await selectEntity(page, 'free-lamp');
+  await banner.locator('[data-rx-new-do]').click();
+  await expect(sentence).toContainText(': Allumer « Voyant libre ».');
+  await expect(card.locator('[data-key="label"]')).toHaveValue('Commander Voyant libre');
+
+  // 2. « + action » with the selection first; an action inserted under another; one duplicated.
+  await card.locator('[data-key="do.add"]').click();
+  await card.locator('[data-rx-pick="selected"]').click();
+  await expect(steps).toHaveCount(2);
+  await card.locator('[data-key="do.1.verb"]').selectOption({ label: 'Éteindre' });
+  await card.locator('[data-key="do.0.insert"]').click();
+  await expect(card.locator('[data-rx-picker="do"]')).toContainText('Insérer en position 2');
+  await card.locator('[data-rx-pick="wait"]').click();
+  await expect(sentence).toContainText(': Allumer « Voyant libre », Attendre 1 s, Éteindre « Voyant libre ».');
+  await card.locator('[data-key="do.1.duplicate"]').click();
+  await expect(sentence).toContainText(': Allumer « Voyant libre », Attendre 1 s, Attendre 1 s, Éteindre « Voyant libre ».');
+  await card.locator('[data-key="do.2.remove"]').click();
+  // A message to the player, from its family.
+  await card.locator('[data-key="do.add"]').click();
+  await card.locator('[data-rx-pick="say"]').click();
+  await card.locator('[data-key="do.3.text"]').fill('Bonjour');
+  await card.locator('[data-key="do.3.text"]').press('Tab');
+  await expect(sentence).toContainText('Éteindre « Voyant libre », Afficher « Bonjour »');
+  // Dragged by its handle: the message goes first.
+  await card.locator('[data-rx-step="do.3"] .rx-grip').dragTo(card.locator('[data-rx-step="do.0"] > .rx-row'), { targetPosition: { x: 40, y: 3 } });
+  await expect(sentence).toContainText(': Afficher « Bonjour »');
+  await expect(status).toContainText('Action déplacée');
+  // A name in the sentence shows its object in the view.
+  await sentence.locator('[data-rx-object="free-lamp"]').first().click();
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', 'free-lamp');
+  // Options are folded, said in one line.
+  await expect(card.locator('[data-key="rerun"]')).toBeHidden();
+  await card.locator('.rx-options summary').click();
+  await expect(card.locator('[data-key="rerun"]')).toBeVisible();
+  await shot(page, testInfo, 'reactions-outils');
+
+  // 3. The switch of the list: off, said in « À vérifier », on again.
+  await page.locator('[data-rx-enable="intro"]').uncheck();
+  await expect(page.locator('.rx-item', { has: page.locator('[data-rx-reaction="intro"]') })).toHaveAttribute('data-off', '');
+  await expect(page.locator('[data-rx-warnings]')).toContainText('« Intro » est désactivée');
+  await page.locator('[data-rx-enable="intro"]').check();
+  await expect(page.locator('[data-rx-warnings]')).not.toContainText('« Intro » est désactivée');
+
+  // 4. The list at the keyboard: ↓ to the next one, Suppr removes it, Ctrl+Z brings it back.
+  await page.locator('[data-rx-reaction="alarm"]').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('[data-rx-reaction="alarm-message"]')).toBeFocused();
+  await page.keyboard.press('Delete');
+  await expect(page.locator('[data-rx-reaction="alarm-message"]')).toHaveCount(0);
+  await page.locator('canvas[data-robot-model]').focus();
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('[data-rx-reaction="alarm-message"]')).toHaveCount(1);
+
+  // 5. « Essayer »: the level is tested and the reaction runs at once.
+  await page.locator('[data-rx-reaction="open-hall"]').click();
+  await card.locator('[data-rx-try]').click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
+  await expect(page.locator('[data-rx-reaction="open-hall"]')).toHaveAttribute('data-running', '');
+  await expect(page.locator('[data-rx-log]')).toContainText('lancée à la main');
+  await page.locator('[data-edit-mode]').click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit');
+
+  // 6. « Construire »: the inspector says which reactions name the object, and opens them.
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
+  await expect(page.locator('.studio-shell')).not.toHaveAttribute('data-automate', /./);
+  await selectEntity(page, 'hall-door');
+  const inspector = page.locator('[data-object-reactions]');
+  await expect(inspector).toContainText('Ouvrir le sas — est commandé');
+  // Its input is held by the reaction: no wire is offered for it.
+  await expect(page.locator('[data-connection-input="in"]')).toContainText('← réaction « Ouvrir le sas »');
+  await expect(page.locator('[data-connection-input="in"] select')).toHaveCount(0);
+  await shot(page, testInfo, 'reactions-inspecteur');
+  await inspector.locator('[data-open-reaction="open-hall"]').click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+  await expect(page.locator('[data-rx-sentence]')).toContainText('Quand on actionne « Interrupteur du sas »');
+  // A new reaction from the inspector: started by the free switch.
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
+  await selectEntity(page, 'free-switch');
+  await page.locator('[data-object-reactions] [data-new-reaction]').first().click();
+  await expect(page.locator('[data-rx-sentence]')).toContainText('Quand on actionne « Interrupteur libre » :', { timeout: 20_000 });
 });
