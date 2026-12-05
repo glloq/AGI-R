@@ -59,10 +59,10 @@ export const floorPlanMarkup = `
       </div>
     </div>
     <div class="floor-plan-penbar" data-plan-penbar>
-      <span class="floor-plan-options" data-plan-doorbar role="group" aria-label="Ouverture">
-        ${KINDS.map((id, index) => `<button type="button" data-opening-kind="${id}" aria-pressed="${id === 'passage'}" title="${OPENING_DEFAULTS[id].label} (${index + 1})">${OPENING_DEFAULTS[id].label}</button>`).join('')}
-        <label class="floor-plan-inline">Largeur d’ouverture (m) <input data-plan-opening-width type="number" min="0.4" max="8" step="0.05" value="0.9"></label>
-        <label class="floor-plan-inline" title="Les portes à battant ou coulissantes s’ouvrent quand le robot s’approche ; décochez pour une porte commandée par un signal (interrupteur, code…)"><input type="checkbox" data-plan-auto checked> S’ouvre à l’approche du robot</label>
+      <span class="floor-plan-options floor-plan-doorbar" data-plan-doorbar role="group" aria-label="Ouverture">
+        <span class="floor-plan-door-picker" data-plan-door-picker></span>
+        <label class="floor-plan-inline" title="Largeur de l’ouverture (m)">Largeur (m) <input data-plan-opening-width type="number" min="0.4" max="8" step="0.05" value="0.9"></label>
+        <label class="floor-plan-inline" title="Les portes à battant ou coulissantes s’ouvrent quand le robot s’approche ; décochez pour une porte commandée par un signal (interrupteur, code…)"><input type="checkbox" data-plan-auto checked> S’ouvre à l’approche</label>
       </span>
       <span class="floor-plan-options" data-plan-pillarbar>
         <label class="floor-plan-inline">Forme <select data-plan-pillar-shape>${pillarShapeOptions}</select></label>

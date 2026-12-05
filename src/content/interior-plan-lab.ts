@@ -6,7 +6,8 @@ import type { FloorPlanInput, Room } from './room';
  * « Plan : murs intérieurs » (ADR 0083): what the floor plan builds inside a room without
  * splitting it, and on its outside walls. One hall, 10 × 7 m: an L-shaped interior wall hides a
  * switch, a straight one makes a chicane with it, the six pillar shapes run along the south side. East, a workshop through a passage. On the outside walls, a door and a
- * low passage lead nowhere: a door and a robot flap, shut.
+ * low passage lead nowhere: a door and a robot flap, shut. The doors show looks of the kit
+ * (ADR 0084): a glass sliding door to the workshop, a bricked doorway and a vent outside.
  */
 export function interiorPlan(): FloorPlanInput {
   const hall = ROOM_THEMES.lab;
@@ -19,8 +20,12 @@ export function interiorPlan(): FloorPlanInput {
     ],
     doors: [
       { id: 'passage-atelier', x: 4, z: 0, kind: 'passage', width: 1.2 },
-      { id: 'porte-condamnee', x: -6, z: 0, kind: 'door' },
+      // Looks of the kit (ADR 0084): a glass sliding door that opens; outside, a bricked doorway
+      // and a vent, shut; a plain robot flap.
+      { id: 'porte-vitree', x: 4, z: -2.5, kind: 'sliding', look: 'glass' },
+      { id: 'porte-condamnee', x: -6, z: 0, kind: 'door', look: 'bricked' },
       { id: 'chatiere', x: -3, z: -3.5, kind: 'crawl', width: 0.6, height: 0.55 },
+      { id: 'grille', x: -6, z: 2.4, kind: 'crawl', width: 0.6, height: 0.55, look: 'vent' },
     ],
     partitions: [
       // An L from the north wall: a recess with the switch behind it.

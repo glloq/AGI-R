@@ -12,6 +12,8 @@ import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, 
 import type { mountSandboxEditor } from './sandbox-editor';
 import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
 import { el, field } from './dom';
+import { applyFloorPlan, leadsNowhere, restyleDoor } from '../content/floor-plan';
+import { doorPicker } from './plan/door-picker';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Artwork = (typeof ArtworkIds)[number];
@@ -541,6 +543,34 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
    * A door slides (travel) or turns on hinges (swing, docs/engine/28): the second one is what most
    * kit doors do once added from the catalogue (docs/engine/31), so both are set here.
    */
+  /**
+   * A door of the floor plan (ADR 0084): its kind and look in pictures, as its wall allows (with a
+   * room behind: what opens; on an outside wall: what stays shut). The structure is rebuilt from
+   * the plan, as « Plan » does; the rest of the door (signals) stays in « Porte ».
+   */
+  function planDoorSection(room: Room, entity: Entity) {
+    const plan = room.floorPlan;
+    const door = plan?.doors.find(item => `plan-door-${item.id}` === entity.id);
+    if (!plan || !door) return undefined;
+    const nowhere = leadsNowhere(plan, door);
+    const picker = doorPicker(pick => {
+      const current = editor.document;
+      if (!current?.floorPlan) return;
+      try {
+        if (editor.commitPlan(applyFloorPlan(current, restyleDoor(current.floorPlan, door.id, pick)))) editor.report('Porte du plan changée (Ctrl+Z pour revenir).');
+      } catch (error) {
+        editor.report(error instanceof Error ? error.message : String(error));
+      }
+    }, { captions: true });
+    picker.set({ kind: door.kind, look: door.look }, nowhere);
+    picker.element.dataset.inspectorDoorPicker = '';
+    return el('section', {}, el('h3', {}, 'Portes et ouvertures'),
+      el('p', { className: 'hint' }, nowhere
+        ? 'Aucune pièce derrière : la porte reste fermée (porte, porte murée, chatière, grille). Ajoutez une pièce derrière dans « Plan » pour l’ouvrir.'
+        : 'Une pièce derrière : passage, arche, passage bas ou porte qui s’ouvre, dans l’aspect choisi.'),
+      picker.element);
+  }
+
   function doorSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'door' }>) {
     type Swing = NonNullable<typeof mechanism.swing>;
     const motion = el('select', {});
@@ -1050,6 +1080,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       // The name and the type are at the top of the inspector (sandbox-editor.ts); a display's
       // content is in « Apparence » and its reveal rules beside this panel (entity-fields.ts).
       const mechanism = entity.mechanism;
+      // A door of the floor plan: its kind and look first, then its signals.
+      const planDoor = entity.structure === 'door' ? planDoorSection(room, entity) : undefined;
+      if (planDoor) body.append(planDoor);
       let section: HTMLElement | undefined;
       if (mechanism?.type === 'decal') section = await superpositionSection(entity, mechanism);
       else if (mechanism?.type === 'photo-matrix') section = matrixSection(entity, mechanism);

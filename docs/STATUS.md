@@ -1,5 +1,31 @@
 # État du prototype AGI-R
 
+## Plan d'étage : types et aspects des portes en images, selon la pièce derrière (lot PL-2g, ADR 0084) (2026-12-05)
+
+Base : commit précédent de la branche `claude/adoring-thompson-6m6y87` (lot PL-2f ci-dessous).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v37 (additif, migration identité). Pas qualifié sur matériel. Pas de mesure de performance : aucune boucle ne change ; une porte avec aspect est un modèle low poly du kit au lieu d'une boîte.**
+
+- **Demande** : choisir le type des portes avec une vue en image, dans le plan et dans l'inspecteur quand une porte est choisie, selon qu'une pièce est derrière la porte.
+- **Aspect d'une porte** (`floorPlan.doors[].look`, v37) — [ADR 0084](adr/0084-portes-du-plan-en-images.md), [docs/24 § 3](24-outils-plan-2d.md) :
+  - douze aspects qui s'ouvrent (bois, bureau, vitrée, coupe-feu, industrielle, étanche, sas, rideau métallique, grille, chambre froide, grange, ascenseur), tous des modèles du kit ;
+  - quatre aspects fermés, seulement sans pièce derrière : murée, et pour un passage bas chatière, grille d'aération, trappe ;
+  - le battant garde sa boîte, son mécanisme et son volume d'approche ;
+  - un aspect qui ne va plus (pièce ajoutée derrière une porte murée) est ignoré, jamais refusé.
+- **En images, à trois endroits** (`src/apps/plan/door-picker.ts`). Les types sont des pictogrammes ; les aspects sont les vignettes des modèles, rendues par le moteur du catalogue et reprises de son cache.
+  - Barre de l'outil Portes : tout est proposé.
+  - Barre de la porte choisie dans le plan, selon son mur : avec une pièce derrière, les cinq types et les aspects qui s'ouvrent ; sur l'extérieur, porte ou passage bas et les aspects fermés. Elle remplace la liste déroulante, qui proposait « Passage » sur un mur extérieur.
+  - **Inspecteur** de la vue 3D, section « Portes et ouvertures » d'une porte du plan choisie. Les mêmes images ; la structure est reconstruite depuis le plan, et Ctrl+Z revient.
+- **Défaut trouvé en route et corrigé** : les vignettes déjà rendues par le catalogue sont sautées sans rappel par `renderThumbnails`. Le sélecteur les relit dans le cache (`pictureOf`), sinon elles restaient vides.
+- **Scène** `?scene=plan-interieur` : porte vitrée coulissante vers l'atelier ; porte murée et grille d'aération sur l'extérieur.
+- **Tests (commandes et résultats exacts).**
+  - `npm run typecheck`, `npm run lint` : sans erreur.
+  - `npm test` : **163 fichiers, 2 583 tests passés, 2 ignorés**. Une première exécution complète avait eu 1 échec dans un test qui parcourt tous les assets du kit ; il ne s'est pas reproduit, ni seul ni dans deux exécutions complètes suivantes (sans doute la charge). Nouveau : `tests/floor-plan-door-looks.test.ts` (7 tests : modèles du kit, porte entre deux pièces, portes fermées sur l'extérieur puis pièce derrière, aspects selon le mur, `restyleDoor`, outil, schéma v37).
+  - `npm run build` : réussi.
+  - Navigateur : `floor-plan-interior.spec.ts` et les 2 tests « plan d’étage » de `agir-studio.spec.ts` passent ; suite complète en cours au moment du commit, résultat au commit suivant. `floor-plan-interior.spec.ts` couvre maintenant : une grille d'aération choisie dans la barre de la porte (vignette rendue), une porte murée posée par l'outil, puis l'inspecteur qui la change en porte en bois (modèle `wooden-door` exporté). `agir-studio.spec.ts` : sur l'extérieur, seuls 2 types sont proposés.
+- **Limites** : le sélecteur « Modèle » générique de l'inspecteur change encore le modèle d'une porte du plan, mais la prochaine reconstruction le remplace. Les vignettes demandent WebGL ; sans WebGL, les cases d'aspect restent vides avec leur nom en infobulle.
+- **Prochaines tâches** : essai par un auteur ; réserver le sélecteur « Modèle » aux objets hors plan si la confusion se confirme.
+
 ## Plan d'étage : murs intérieurs, portes et chatières vers l'extérieur, formes de pilier (lot PL-2f, ADR 0083) (2026-12-05)
 
 Base `be27641`, branche `claude/adoring-thompson-6m6y87`.
@@ -28,7 +54,7 @@ Base `be27641`, branche `claude/adoring-thompson-6m6y87`.
   - `npm run typecheck`, `npm run lint` : sans erreur.
   - `npm test` : **162 fichiers, 2 576 tests passés, 2 ignorés**. Nouveau : `tests/floor-plan-interior.test.ts` (10 tests : L sans chevauchement et R-01 arrêté, finition, refus, points en ligne, déplacement et départ, budget, chatière et pièce derrière, porte posée par le stylo, six formes de pilier, migration v35 → v36). `tests/plan-editor.test.ts` : le clic d'un passage sur l'extérieur pose une porte fermée.
   - `npm run build` : réussi.
-  - Navigateur : `tests/e2e/floor-plan-interior.spec.ts` (nouveau) passe ; suite complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3`) : résultat ajouté au commit suivant.
+  - Navigateur : `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **200 passés** (12,7 min), dont `tests/e2e/floor-plan-interior.spec.ts` (nouveau).
 - **Limites** : pas d'ouverture dans un mur intérieur (laisser un espace) ; les lumières traversent les murs intérieurs (le masque des pièces découpe par pièce) ; murs droits seulement (collisions en boîtes alignées).
 - **Prochaines tâches** : essai par un auteur ; porte dans un mur intérieur si le besoin se confirme.
 

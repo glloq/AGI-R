@@ -13,7 +13,7 @@ async function downloadRoom(page: Page) {
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
 }
 
-test('plan : un mur intérieur tracé dans une pièce et validé par Entrée, un pilier rond, une chatière vers l’extérieur', async ({ page }) => {
+test('plan : un mur intérieur tracé dans une pièce et validé par Entrée, un pilier rond, des portes vers l’extérieur choisies en images', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 60_000);
   // A room without a floor plan: the plan opens on one room of 6 × 5 m (x −3..3, z −2.5..2.5).
   await page.goto('./?page=studio&scene=lampe');
@@ -70,11 +70,26 @@ test('plan : un mur intérieur tracé dans une pièce et validé par Entrée, un
 
   // Doors tool: a low passage on the outside south wall, shut by a robot flap.
   await dialog.getByRole('button', { name: 'Portes et ouvertures' }).click();
-  await dialog.locator('[data-opening-kind="crawl"]').click();
+  await dialog.locator('[data-plan-doorbar] [data-opening-kind="crawl"]').click();
   await click(-2, 2.5);
   await expect(plan).toHaveAttribute('data-plan-doors', '1');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
   await expect(dialog.locator('[data-plan-door-nowhere]')).toContainText('Chatière');
+  // Its bar offers, in pictures, only what stays shut on an outside wall; a vent instead of the flap.
+  const picked = dialog.locator('[data-plan-door-kind]');
+  await expect(picked.locator('[data-opening-kind]')).toHaveCount(2);
+  await expect(picked.locator('[data-door-look]')).toHaveCount(3);
+  await picked.locator('[data-door-look="vent"]').click();
+  await expect(dialog.locator('[data-plan-door-kind]')).toHaveAttribute('data-look', 'vent');
+  // The look pictures are the kit's models, rendered (not blank).
+  await expect(dialog.locator('[data-plan-door-kind] [data-door-look="vent"] img')).toHaveAttribute('src', /^data:image\/png/);
+  // The tool: a door bricked up, on the west wall.
+  await dialog.locator('[data-plan-doorbar] [data-opening-kind="door"]').click();
+  await dialog.locator('[data-plan-doorbar] [data-door-look="bricked"]').click();
+  await click(-3, -1.5);
+  await expect(plan).toHaveAttribute('data-plan-doors', '2');
+  await expect(dialog.locator('[data-plan-door-kind]')).toHaveAttribute('data-look', 'bricked');
+  if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-door-looks.png` });
 
   await dialog.getByRole('button', { name: 'Créer la salle' }).click();
   await expect(dialog).toBeHidden();
@@ -86,5 +101,19 @@ test('plan : un mur intérieur tracé dans une pièce et validé par Entrée, un
   expect(walls).toHaveLength(2);
   expect(walls.every(entity => entity.structure === 'wall' && entity.size[1] === room.floorPlan.height)).toBe(true);
   expect(entities.find(entity => entity.structure === 'pillar')?.model).toBe('round-column');
-  expect(entities.find(entity => entity.structure === 'door')?.model).toBe('robot-flap');
+  expect(entities.find(entity => entity.id === 'plan-door-porte-1')?.model).toBe('vent-cover');
+  expect(entities.find(entity => entity.id === 'plan-door-porte-2')?.model).toBe('bricked-doorway');
+
+  // The inspector of the bricked door, chosen in the view: the same pictures, as its wall allows.
+  await selectEntity(page, 'plan-door-porte-2');
+  const inspector = page.locator('[data-inspector-door-picker]');
+  await expect(inspector.locator('[data-opening-kind]')).toHaveCount(2);
+  await expect(inspector).toHaveAttribute('data-look', 'bricked');
+  await inspector.locator('[data-door-look="wood"]').click();
+  await expect(page.locator('[data-inspector-door-picker]')).toHaveAttribute('data-look', 'wood');
+  await expect(view).toHaveAttribute('data-edit-selection', 'plan-door-porte-2');
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/inspector-door-looks.png` });
+  const after = await downloadRoom(page);
+  expect(after.floorPlan.doors.find((door: { id: string }) => door.id === 'porte-2')).toMatchObject({ kind: 'door', look: 'wood' });
+  expect((after.entities as Built[]).find(entity => entity.id === 'plan-door-porte-2')?.model).toBe('wooden-door');
 });

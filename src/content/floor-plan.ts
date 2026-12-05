@@ -1,4 +1,5 @@
-import { OPENING_DEFAULTS, PILLAR_LOOKS, ROOM_THEMES, roomRects, THEME_LIGHTS, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
+import { DOOR_LOOK_SPECS, doorLook, doorLooksFor, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
+import { kitColors } from './asset-kit';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { floorPlanSchema, ROOM_SCHEMA_VERSION, roomSchema, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
@@ -11,7 +12,7 @@ import { floorPlanSchema, ROOM_SCHEMA_VERSION, roomSchema, type Entity, type Flo
  * slides into the wall), an arch (no lintel) or a low passage for the robot.
  */
 
-export { OPENING_DEFAULTS, PILLAR_LOOKS, ROOM_THEMES, roomRects, THEME_LIGHTS, type OpeningKind, type PillarShape, type RoomTheme };
+export { DOOR_LOOK_SPECS, doorLook, doorLooksFor, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme };
 
 type PlanRoom = FloorPlan['rooms'][number];
 type PlanDoor = FloorPlan['doors'][number];
@@ -389,6 +390,29 @@ function wallSurface(plan: FloorPlan, position: Vec3, size: Vec3): NonNullable<E
   return { ...finishOf(EXTERIOR), faces };
 }
 
+/**
+ * A door of the plan given another kind or look (ADR 0084): a new kind takes its usual height (an
+ * arch goes up to the ceiling); a look that does not fit the kind is dropped.
+ */
+export function restyleDoor(plan: FloorPlan, doorId: string, pick: { readonly kind: OpeningKind; readonly look?: DoorLook | undefined }): FloorPlan {
+  return { ...plan, doors: plan.doors.map(door => {
+    if (door.id !== doorId) return door;
+    const height = pick.kind === door.kind ? door.height : pick.kind === 'arch' ? plan.height : Math.min(OPENING_DEFAULTS[pick.kind].height, round(plan.height - 0.2));
+    const next: typeof door = { ...door, kind: pick.kind, height, look: pick.look };
+    if (!pick.look || !DOOR_LOOK_SPECS[pick.look].kinds.includes(pick.kind)) delete next.look;
+    return next;
+  }) };
+}
+
+/**
+ * A kit model in a wall opening: the model's front (+z) turned to the room (towards -z or -x when
+ * the room is on the smaller side). The entity's size stays the box in the world.
+ */
+function looked(model: string, first: Segment) {
+  const yaw = first.axis === 'x' ? (first.before ? 2 : 0) : first.before ? 3 : 1;
+  return { model, ...(yaw ? { yaw } : {}) };
+}
+
 /** The structure entities of a plan: floors, ceilings, walls and lintels, with stable ids. */
 export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   const plan = floorPlanSchema.parse(input);
@@ -462,13 +486,12 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
     const middle = (from + to) / 2;
     const thickness = Math.max(0.04, wall * 0.4);
     const room = first.before ?? first.after;
-    // Quarter turns of the front (+z): towards -z or -x when the room is on the smaller side.
-    const yaw = first.axis === 'x' ? (first.before ? 2 : 0) : first.before ? 3 : 1;
+    const look = DOOR_LOOK_SPECS[doorLook(door, true)!];
     entities.push({
-      id: `plan-door-${door.id}`, label: `Chatière condamnée · ${room?.label ?? '?'}`, structure: 'door', solid: true, model: 'robot-flap',
+      id: `plan-door-${door.id}`, label: `${look.label} condamnée · ${room?.label ?? '?'}`, structure: 'door', solid: true,
       position: first.axis === 'x' ? [middle, door.height / 2, first.line] : [first.line, door.height / 2, middle],
       size: first.axis === 'x' ? [to - from, door.height, thickness] : [thickness, door.height, to - from],
-      ...(yaw ? { yaw } : {}), color: '#d8822e',
+      ...looked(look.model, first), color: kitColors[look.model] ?? '#d8822e',
     } as Entity);
   }
   // Door leaves: one per door, closed in the opening. A door rises (into the lintel and the
@@ -485,18 +508,24 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
     const size: Vec3 = first.axis === 'x' ? [to - from, door.height, thickness] : [thickness, door.height, to - from];
     const slide = (to - from) * 0.95;
     const travel: Vec3 = door.kind === 'door' ? [0, door.height * 0.95, 0] : first.axis === 'x' ? [slide, 0, 0] : [0, 0, slide];
-    if (leadsNowhere(plan, door, segments)) {
+    const nowhere = leadsNowhere(plan, door, segments);
+    const id = doorLook(door, nowhere);
+    const look = id ? DOOR_LOOK_SPECS[id] : undefined;
+    // A kit look: its model, turned to the room, in its own colour; else a plain panel.
+    const drawn = look ? { ...looked(look.model, first), color: kitColors[look.model] ?? '#7f8f99' } : { color: '#7f8f99' };
+    const named = look ? ` ${look.label.toLowerCase()}` : '';
+    if (nowhere) {
       // Leads nowhere: a shut leaf, no mechanism (nothing opens it, nothing wires to it).
       const side = (first.before ?? first.after)?.label ?? '?';
       entities.push({
-        id: `plan-door-${door.id}`, label: `Porte condamnée · ${side}`, structure: 'door', solid: true,
-        position, size, color: '#7f8f99',
+        id: `plan-door-${door.id}`, label: id === 'bricked' ? `Porte murée · ${side}` : `Porte${named} condamnée · ${side}`, structure: 'door', solid: true,
+        position, size, ...drawn,
       } as Entity);
       continue;
     }
     entities.push({
-      id: `plan-door-${door.id}`, label: `Porte · ${first.before?.label ?? '?'} / ${first.after?.label ?? '?'}`, structure: 'door', solid: true,
-      position, size, color: '#7f8f99', mechanism: { type: 'door', travel },
+      id: `plan-door-${door.id}`, label: `Porte${named} · ${first.before?.label ?? '?'} / ${first.after?.label ?? '?'}`, structure: 'door', solid: true,
+      position, size, ...drawn, mechanism: { type: 'door', travel },
     } as Entity);
   }
   // Pillars: floor to ceiling, in the wall finish (or tint) of their room, in their shape.

@@ -1,9 +1,10 @@
-import { applyRoomTheme, checkFloorPlan, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomRects, singleRoomPlan, slideOpening, wallAt, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
+import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, restyleDoor, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomRects, singleRoomPlan, slideOpening, wallAt, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
 import { interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, type Stroke } from '../content/floor-plan-ops';
 import { PLAN_PRESETS } from '../content/floor-plan-presets';
 import { bounds, nextCorner } from '../content/plan-rects';
 import { floorPlanSchema, type FloorPlan, type Room } from '../content/room';
-import { KINDS, kindOptions, materialOptions, pillarShapeOptions, themeOptions, TOOLS, type Panel, type Tool } from './floor-plan-markup';
+import { doorPicker } from './plan/door-picker';
+import { KINDS, materialOptions, pillarShapeOptions, themeOptions, TOOLS, type Panel, type Tool } from './floor-plan-markup';
 import { History } from './plan/history';
 import { drawPlan } from './plan/render';
 import { fitView, panBy, toGround, toScreen, zoomAt, type PlanView } from './plan/view';
@@ -63,6 +64,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   let mode: Tool = 'rect';
   let panel: Panel | undefined;
   let openingKind: OpeningKind = 'passage';
+  /** Look of the next opening (ADR 0084): a kit model, kept when it fits the kind and the wall. */
+  let openingLook: DoorLook | undefined;
   let selection: Selection;
   let view: PlanView = { x: 0, z: 0, scale: 30 };
   /** The stroke in progress, or the opening under the pointer before a click. */
@@ -231,11 +234,23 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     canvas.dataset.planTool = next;
     draw();
   }
-  function setKind(kind: OpeningKind) {
+  // The kinds and looks of the next opening, in pictures: every one (the wall is not known yet).
+  const toolPicker = doorPicker(pick => {
+    // Another look only: the width chosen stays.
+    if (pick.kind === openingKind) setLook(pick.look);
+    else setKind(pick.kind, pick.look);
+  });
+  q<HTMLElement>('[data-plan-door-picker]').append(toolPicker.element);
+  /** The look of the next opening, when it fits its kind. */
+  function setLook(look: DoorLook | undefined) {
+    openingLook = look && DOOR_LOOK_SPECS[look].kinds.includes(openingKind) ? look : undefined;
+    toolPicker.set({ kind: openingKind, look: openingLook }, undefined);
+  }
+  function setKind(kind: OpeningKind, look = openingLook) {
     openingKind = kind;
     openingWidth.value = String(OPENING_DEFAULTS[kind].width);
     autoDoor.disabled = !LEAF_KINDS.includes(kind);
-    for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-opening-kind]')) button.setAttribute('aria-pressed', String(button.dataset.openingKind === kind));
+    setLook(look);
   }
   /** Opens a side panel, or closes it when it is the open one. */
   function setPanel(next: Panel | undefined) {
@@ -249,11 +264,10 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     draw();
   }
   for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-mode]')) button.onclick = () => setMode(button.dataset.planMode as Tool);
-  for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-opening-kind]')) button.onclick = () => setKind(button.dataset.openingKind as OpeningKind);
   for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-panel]')) button.onclick = () => setPanel(panel === button.dataset.planPanel ? undefined : button.dataset.planPanel as Panel);
 
   const strokeOptions = () => ({
-    step: step(), reach: Math.max(0.12, metres(8)), click: Math.max(0.1, metres(6)), opening: openingKind,
+    step: step(), reach: Math.max(0.12, metres(8)), click: Math.max(0.1, metres(6)), opening: openingKind, look: openingLook,
     width: Number.isFinite(openingWidth.valueAsNumber) ? openingWidth.valueAsNumber : OPENING_DEFAULTS[openingKind].width,
     model: room() ?? plan.rooms.at(-1),
   });
@@ -604,22 +618,18 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       }
       context.append(name, theme, lit, more, trash);
     } else if (opening) {
-      const kind = el('select', { ariaLabel: 'Type d’ouverture' });
-      kind.dataset.planDoorKind = '';
-      kind.innerHTML = kindOptions;
-      kind.value = opening.kind;
-      kind.onchange = () => {
-        const next = kind.value as OpeningKind;
-        const usual = OPENING_DEFAULTS[next];
-        change({ ...plan, doors: plan.doors.map(item => item === opening ? { ...item, kind: next, height: next === 'arch' ? plan.height : Math.min(usual.height, fixed(plan.height - 0.2)) } : item) });
-      };
+      // Kinds and looks in pictures, as the wall allows: with a room behind, what opens; on an
+      // outside wall, what stays shut (a door, a bricked doorway, a flap…).
+      const kind = doorPicker(pick => change(restyleDoor(plan, opening.id, pick)), { label: 'Type d’ouverture' });
+      kind.set({ kind: opening.kind, look: opening.look }, leadsNowhere(plan, opening));
+      kind.element.dataset.planDoorKind = '';
       const number = (field: 'width' | 'height', label: string, min: number) => {
         const input = el('input', { type: 'number', min: String(min), max: field === 'width' ? '8' : '7.5', step: '0.05', value: String(opening[field]), ariaLabel: label });
         input.dataset.planDoorField = field;
         input.onchange = () => { if (Number.isFinite(input.valueAsNumber)) change({ ...plan, doors: plan.doors.map(item => item === opening ? { ...item, [field]: input.valueAsNumber } : item) }); };
         return el('label', {}, label, input);
       };
-      context.append(kind, number('width', 'Largeur', 0.4), number('height', 'Hauteur', 0.4));
+      context.append(kind.element, number('width', 'Largeur', 0.4), number('height', 'Hauteur', 0.4));
       if ((LEAF_KINDS.includes(opening.kind) || opening.kind === 'crawl') && leadsNowhere(plan, opening)) {
         const crawl = opening.kind === 'crawl';
         const note = el('span', { className: 'floor-plan-note', title: crawl
