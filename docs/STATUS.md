@@ -18,7 +18,10 @@ Base `86fea59`, branche `claude/vibrant-goldberg-rk5rv8`.
   - « Animer » devient le niveau expert, avec des passerelles dans les deux sens.
 - **Données esquissées** (§ 8) : schéma v34 additif ; les mouvements passent par le moteur d'animation existant, sans second moteur ; contrat de performance inchangé.
 - **Lots proposés** MV-0 à MV-10 (§ 12), en commençant par une maquette cliquable essayée par un auteur (MV-0). Décisions à prendre au § 13, dont l'abandon de l'atelier « Mettre en scène » (AT-2 de docs/41) au profit de la fiche.
-- **Prochaine tâche** : réponse du concepteur au § 13. Prochain numéro d'ADR libre : 0079.
+- **Décisions du concepteur, le même jour** ([ADR 0079](adr/0079-mouvements-stockes-et-cles-posees-dans-la-vue.md), docs/46 § 13) :
+  - les mouvements sont **stockés tels qu'écrits** ; ils se créent aussi **en posant des clés sur l'objet sélectionné dans la vue 3D** : déplacer, tourner ou agrandir l'objet, poser une clé plus loin sur la chronologie, et le mouvement entre les deux poses est créé (docs/46 § 6.5) ;
+  - l'atelier « Mettre en scène » est **reporté, pas abandonné** : à reconsidérer une fois la logique du Lab validée.
+- **Prochaine tâche** : réponse aux points encore ouverts du § 13 (relatif par défaut, plans par sujet, ambiance dans « Construire », séquences existantes, maquette MV-0 avant le code). Prochain numéro d'ADR libre : 0080.
 
 ## Studio : seconde passe d'ergonomie de l'onglet « Réactions » d'« Automatiser », et les réactions dans l'inspecteur de « Construire » (docs/45) (2026-12-05)
 

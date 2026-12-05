@@ -1,6 +1,6 @@
 # 46. Étude : animer depuis les réactions — une seule fiche pour « quand », « quoi » et « comment ça bouge »
 
-Date : 2026-12-05. Statut : **étude, aucun code**. État lu : commit `86fea59` (schéma v33, réactions RX-1 à RX-5 et leur seconde passe d'ergonomie, atelier « Animer » AN-00 à AN-17, « Automatiser » AT-1 à AT-21). Suite de [docs/39](39-atelier-animation.md), [docs/41](41-etude-ateliers-du-studio.md) et [docs/45](45-audit-et-refonte-automatiser.md) ; décisions relues : ADR [0070](adr/0070-espace-de-travail-animer.md), [0077](adr/0077-une-suite-d-actions-est-une-sequence.md), [0078](adr/0078-les-reactions-sont-stockees-et-jouees.md).
+Date : 2026-12-05. Statut : **étude, aucun code**. Deux décisions du concepteur, le même jour (§ 13, [ADR 0079](adr/0079-mouvements-stockes-et-cles-posees-dans-la-vue.md)) : les mouvements sont **stockés tels qu'écrits** et se créent aussi **en posant des clés sur l'objet sélectionné dans la vue 3D** (§ 6.5) ; l'atelier séparé « Mettre en scène » n'est **pas abandonné mais reporté**, à revoir une fois la logique du Lab validée. État lu : commit `86fea59` (schéma v33, réactions RX-1 à RX-5 et leur seconde passe d'ergonomie, atelier « Animer » AN-00 à AN-17, « Automatiser » AT-1 à AT-21). Suite de [docs/39](39-atelier-animation.md), [docs/41](41-etude-ateliers-du-studio.md) et [docs/45](45-audit-et-refonte-automatiser.md) ; décisions relues : ADR [0070](adr/0070-espace-de-travail-animer.md), [0077](adr/0077-une-suite-d-actions-est-une-sequence.md), [0078](adr/0078-les-reactions-sont-stockees-et-jouees.md).
 
 ## 1. La demande
 
@@ -24,7 +24,7 @@ Cinq changements, du plus important au moins important :
 
 1. **« Avec la précédente » / « Après la précédente »** sur chaque action (le modèle des logiciels de présentation). Deux mots suffisent pour écrire le parallélisme.
 2. **Deux vues d'une même liste** : la **Liste** (ce qu'on a aujourd'hui) et la **Chronologie** (des barres sur des lignes, une par objet), qu'on peut glisser à la souris. Mêmes données, pas de traduction.
-3. **Des actions « Mouvement »** dans la liste : *déplacer de…*, *tourner de…*, *faire apparaître*, *faire clignoter*, *changer la couleur*, réglées **en montrant le geste** dans la vue 3D (« Montrer l'arrivée ») plutôt qu'en posant des clés.
+3. **Des actions « Mouvement »** dans la liste : *déplacer de…*, *tourner de…*, *faire apparaître*, *faire clignoter*, *changer la couleur*, réglées **en montrant le geste** dans la vue 3D. **Décidé** : on peut aussi poser des **clés** sur l'objet sélectionné (on le déplace, on pose une clé 5 s plus loin sur la chronologie, et le mouvement entre les deux poses — position, rotation, taille — est créé), § 6.5.
 4. **La caméra et le robot comme des actions** : *montrer [objet]*, *revenir au joueur*, *R-01 va à…*, et une option de fiche « **Prendre la main** » (verrou des commandes). Une cinématique n'est plus une sorte d'animation : c'est une réaction qui prend la caméra.
 5. **Les mouvements réutilisables** : un mouvement réussi s'enregistre sous un nom et se rejoue sur un autre objet (« Ouverture battante » sur les quatre portes).
 
@@ -162,7 +162,7 @@ Une nouvelle famille dans le menu « + action », entre « Objets » et « Temps
 | **Changer la couleur** | couleur, durée | — |
 | **Faire clignoter / pulser / vibrer / tourner sans fin** | pendant N s, **jusqu'à la fin de la réaction**, ou jusqu'à nouvel ordre | vitesse, amplitude |
 | **Arrêter le mouvement** de [objet] | revenir à la pose de la salle, ou rester où il est | — |
-| **Jouer le mouvement** « nom » sur [objet] | (mouvement enregistré, § 6.6) | vitesse |
+| **Jouer le mouvement** « nom » sur [objet] | (mouvement enregistré, § 6.7) | vitesse |
 
 **L'allure** remplace la liste des neuf interpolations par **cinq pastilles dessinées** : *Régulière*, *Douce*, *Qui démarre*, *Qui freine*, *Avec un rebond*. Le petit dessin de la courbe existe déjà (AN-17). Les noms techniques restent dans « Animer ».
 
@@ -185,7 +185,55 @@ Une nouvelle famille dans le menu « + action », entre « Objets » et « Temps
 - « Faire disparaître » un objet qui sert d'indice est refusé avec sa raison (règle d'AGENTS.md) ;
 - un mouvement sur un objet déjà animé par une ambiance ou une animation affiche le conflit et la règle qui le départage (priorité, dernier parti).
 
-### 6.5 Ambiance : sur l'objet, dans « Construire »
+### 6.5 Poser des clés sur l'objet sélectionné (décidé)
+
+**La demande du concepteur.** *« Si on déplace l'objet et qu'on ajoute une clé 5 secondes plus tard sur la chronologie, ça crée la logique d'animation du déplacement entre les deux points et états, et taille ou rotation. »*
+
+C'est le geste des logiciels d'animation, ramené à ce qu'il a de plus simple : **la vue 3D sert à poser l'objet, la chronologie à dire quand.** Il complète « Montrer l'arrivée » (§ 6.4) plutôt qu'il ne le remplace : les deux écrivent la même action.
+
+**Le parcours.**
+
+```
+ 1. Sélectionner « Grille » dans la vue            → sa ligne apparaît dans la chronologie de la fiche ouverte
+ 2. Tête de lecture à 0 s, ◆ Clé (ou K)             → la pose actuelle devient la clé de départ ; la vue passe en mode « Enregistrer »
+ 3. Tête de lecture à 5 s                           → glisser la tête, ou taper 5 dans le champ du temps
+ 4. Monter la grille de 2 m, la tourner de 80°,     → poignées habituelles ; un fantôme marque la pose de départ
+    l'agrandir de 10 %
+ 5. ◆ Clé                                           → une barre de 0 à 5 s : « Animer « Grille » : monte de 2 m, tourne de 80°, × 1,1 »
+ 6. Glisser la tête entre 0 et 5 s                  → la grille passe par les poses intermédiaires, dans la vue d'édition
+```
+
+```
+            0 s        1 s        2 s        3 s        4 s        5 s        6 s
+ Grille     ◆━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━◆
+            départ        ⌒ douce                                 monte 2 m · tourne 80° · × 1,1
+                                                     ▲ tête : la grille est à mi-course dans la vue
+```
+
+**Les règles du geste**, toutes dites à l'écran pendant qu'il se fait :
+
+- **Le mode « Enregistrer »** est explicite : tant qu'il est actif, la vue a un liseré rouge et un bandeau dit *« Les déplacements posent des clés de « Ouvrir la grille » à 5,0 s — Échap pour sortir »*. Hors de ce mode, déplacer l'objet le **déplace dans la salle**, comme aujourd'hui. Le premier ◆ y entre ; Échap ou « Terminer » en sort. C'est la règle d'« Animer », reprise telle quelle pour qu'un auteur n'en apprenne qu'une.
+- **Une modification sans clé reste « en attente »** (le fantôme orange d'« Animer ») jusqu'à ◆ ou jusqu'à « Abandonner la pose ». La case **Auto** pose la clé d'elle-même à chaque modification, pour qui préfère.
+- **Seules les propriétés qui changent** entre deux clés sont animées : déplacer sans tourner ne crée pas de rotation. Les trois de la vue sont la **position**, la **rotation** et la **taille** ; un ◆ à côté des champs de l'inspecteur (intensité d'une lumière, couleur, opacité) pose une clé sur une autre propriété du registre.
+- **Tête sur une clé existante** : modifier l'objet met cette clé à jour. Clic droit sur un losange : *Aller à la clé*, *Supprimer*, *Allure jusqu'à la suivante*.
+- **Plus de deux clés** donnent un trajet en plusieurs étapes ; « trajet adouci » (replié) arrondit les angles du chemin. Chaque segment a son allure (les cinq pastilles du § 6.4), réglée d'un clic sur le segment.
+- **La charnière** : la poignée de rotation tourne autour de la charnière choisie (§ 6.4), dessinée sur l'objet, pour que la clé enregistrée soit exactement ce qui sera joué.
+- **Plusieurs objets sélectionnés** : ◆ pose une clé sur chacun. Chaque objet garde sa ligne et son action ; elles partent ensemble (« avec la précédente »).
+- **Là où l'action se place** : la première clé fixe le départ de l'action dans la fiche. La liste l'écrit en « après la précédente » si elle tombe à la fin de l'action d'au-dessus, sinon en « avec la précédente, N s plus tard ». Glisser la barre entière déplace toutes ses clés.
+- **D'où part le mouvement en jeu.** Par défaut, l'action garde les **écarts** par rapport à sa clé de départ et les joue depuis là où l'objet se trouve : rejouée deux fois, la grille monte deux fois. Le réglage replié « Partir de la pose de la première clé » la ramène d'abord à cette pose (le comportement absolu). Ce choix est la décision 4 du § 13, toujours ouverte ; il ne change pas le geste.
+- **Les règles du registre** s'appliquent dès la pose de la clé : la position d'un objet solide est simulée (il porte le robot, s'arrête devant lui) ; une rotation ou une taille sur un objet solide affiche *« la collision ne tourne pas »* au moment du ◆, pas après.
+
+**Dans la liste**, l'action se lit en une ligne générée depuis ce qui est stocké :
+
+```
+ ↓  ⠿  ◆ Animer [⌖ Grille]   2 clés · 5 s   monte de 2 m, tourne de 80°, × 1,1   ⌒ douce        ⋯
+```
+
+Une action « Animer » à **deux clés et une seule propriété** s'affiche et se règle comme les actions simples du § 6.4 (« Tourner de 80° en 2 s ») : c'est la **même donnée**, présentée par des champs plutôt que par des losanges. Ajouter une troisième clé ou une seconde propriété la fait passer d'elle-même à la présentation par clés ; rien n'est converti, rien n'est perdu.
+
+**Passerelle avec « Animer » sans perte.** Les clés d'une action « Animer » ont la forme des pistes `keys` d'« Animer » (mêmes propriétés du registre, mêmes interpolations, même pivot). « Affiner dans « Animer » » est donc une copie exacte, et « Simplifier en action » marche pour toute animation qui ne contient que des pistes de clés sur un seul objet, quel que soit leur nombre de clés (§ 6.9).
+
+### 6.6 Ambiance : sur l'objet, dans « Construire »
 
 Le cas le plus fréquent d'« Animer » (un préréglage en boucle qui démarre avec le niveau) n'a pas besoin d'un atelier. L'inspecteur de « Construire » gagne une section **« Ambiance »**, à côté de la section « Réactions » ajoutée par la seconde passe :
 
@@ -202,7 +250,7 @@ Le cas le plus fréquent d'« Animer » (un préréglage en boucle qui démarre 
 - **« Tant que »** branche un lien d'état sur le contrôleur (mode `enable`), sans que l'auteur voie le contrôleur. C'est le lot RX-6 de docs/45, appliqué au cas le plus courant.
 - Les données ne changent pas : c'est un clip d'ambiance, comme ceux qu'« Animer » écrit.
 
-### 6.6 Mouvements enregistrés : réutiliser par rôle
+### 6.7 Mouvements enregistrés : réutiliser par rôle
 
 Le menu `⋯` d'une action « Mouvement » propose **« Enregistrer comme mouvement… »**. Le mouvement reçoit un nom (« Ouverture battante ») et apparaît dans un onglet **« Mouvements »** de la liste de gauche, à côté de « Réactions » et « Mémoires ».
 
@@ -213,7 +261,7 @@ Le menu `⋯` d'une action « Mouvement » propose **« Enregistrer comme mouvem
 
 C'est la flexibilité sans la complexité : on écrit le geste une fois, on le pose partout.
 
-### 6.7 La caméra, le robot et les textes, dans la même fiche
+### 6.8 La caméra, le robot et les textes, dans la même fiche
 
 **Option de fiche « Prendre la main »** (dans les options repliées, et proposée dès qu'on ajoute une action de caméra ou de robot) :
 
@@ -239,17 +287,17 @@ Dans la chronologie, la ligne « Caméra » montre des **plans nommés par leur 
 
 **Famille « Sons et textes »** : le son et « Afficher un message au joueur » existent ; s'y ajoute un **style** au texte (*sous-titre*, *titre au centre*, *note du carnet*), à cadrer avec les messages du niveau pour ne pas créer un troisième système de texte (point déjà soulevé par docs/41 § 6).
 
-**Conséquence.** L'atelier « Mettre en scène » proposé par docs/41 (lot AT-2, jamais fait) n'est plus nécessaire comme atelier à part : une cinématique est une réaction qui prend la main, et sa chronologie peut s'**agrandir** (bouton « En grand ») pour occuper le bas de la fenêtre avec la vue par la caméra au-dessus. Décision au § 13.
+**L'atelier « Mettre en scène ».** Décision du concepteur (§ 13, point 3) : il n'est **pas abandonné**, il est **reporté** ; on le reconsidérera une fois la logique du Lab validée. En attendant, une cinématique est une réaction qui prend la main, et sa chronologie peut s'**agrandir** (bouton « En grand ») pour occuper le bas de la fenêtre avec la vue par la caméra au-dessus. Si l'atelier vient plus tard, il sera une **autre disposition des mêmes données** (la fiche, sa chronologie, ses plans), comme docs/41 le prévoyait déjà : rien de ce qui est proposé ici ne l'empêche ni ne devra être refait.
 
-### 6.8 « Animer » devient le niveau expert
+### 6.9 « Animer » devient le niveau expert
 
 Rien n'est retiré d'« Animer ». Il change de place dans le parcours :
 
 - **Depuis une action Mouvement** : `⋯` → **« Affiner dans « Animer » »** convertit l'action en une animation à clés (même résultat à l'image), la réaction la joue désormais (« Jouer « Grille · ouverture » et attendre »), et l'atelier s'ouvre sur sa timeline. Courbes, clés intermédiaires, propriétés multiples, priorités : tout y est.
-- **Retour** : une animation qui n'a qu'une piste à deux clés sur un objet peut redevenir une action Mouvement (« Simplifier en action »). Au-delà, elle reste une animation, et la fiche l'affiche comme une barre unique, ouvrable.
+- **Retour** : une animation qui ne contient que des pistes de clés sur un seul objet peut redevenir une action « Animer » (« Simplifier en action »), quel que soit son nombre de clés (§ 6.5). Au-delà (comportements, plusieurs objets, pistes d'événements), elle reste une animation, et la fiche l'affiche comme une barre unique, ouvrable.
 - **La bibliothèque par usage** d'« Animer » garde ses groupes ; « Séquences » et « Cinématiques » y montrent aussi les réactions qui en tiennent lieu, en lecture, avec le lien vers la fiche.
 
-### 6.9 Vocabulaire
+### 6.10 Vocabulaire
 
 | Aujourd'hui | Proposé, côté auteur | Où le mot technique reste |
 |---|---|---|
@@ -302,7 +350,7 @@ Rien n'est retiré d'« Animer ». Il change de place dans le parcours :
 ▾ Réactions (2)                              ← existe depuis la seconde passe
    ● Ouvrir la grille — « est commandée »
    + Quand il est actionné…   + Le commander…
-▾ Ambiance                                   ← nouveau (§ 6.5)
+▾ Ambiance                                   ← nouveau (§ 6.6)
    Cet objet [ néon défectueux ▾ ]   Seulement [ tant que « Disjoncteur » est allumé ▾ ]
 ```
 
@@ -315,7 +363,7 @@ Rien de ceci n'est décidé ; c'est ce qui permet d'estimer le coût et de véri
 | Ajout | Forme proposée | Remarque |
 |---|---|---|
 | Départ d'une action | champ optionnel `start: 'with'`, `offset` (s) sur toute action ; absent = « après » | Aucune action existante ne change |
-| Mouvement | `{ do: 'move' \| 'turn' \| 'scale' \| 'fade' \| 'light' \| 'color', entities, by \| to, seconds, ease, pivot?, stagger? }` | Propriétés du registre seulement ; mêmes bornes |
+| Mouvement (décidé : stocké tel qu'écrit) | `{ do: 'animate', entity, keys: [{ t, values: { 'motion.offset'?, 'transform.rotation'?, 'transform.scale'?, … }, ease? }], pivot?, from: 'here' \| 'first-key' }` ; une action par objet | Une seule forme pour « Déplacer », « Tourner », « Agrandir », les fondus et les clés posées dans la vue ; propriétés du registre seulement, mêmes bornes et mêmes interpolations que les pistes `keys` d'« Animer ». Les valeurs sont des écarts par rapport à la première clé |
 | Mouvement continu | `{ do: 'loop-motion', entity, behaviour, params, until: 'seconds' \| 'reaction-end' \| 'stopped' }` | Un comportement de la bibliothèque, piloté par la réaction |
 | Arrêter un mouvement | `{ do: 'stop-motion', entity, rest: 'room' \| 'hold' }` | |
 | Mouvement enregistré | bloc `motions` de la salle : `{ id, label, steps }` sans cible ; action `{ do: 'motion', motion, entities }` | Exporté avec la bibliothèque d'animations |
@@ -325,9 +373,9 @@ Rien de ceci n'est décidé ; c'est ce qui permet d'estimer le coût et de véri
 
 **Exécution.** Pas de second moteur d'animation. L'exécuteur des réactions (`runtime/reactions.ts`) gère déjà les attentes ; un groupe « avec la précédente » devient une **branche** de la même instance, qui finit quand sa plus longue action finit. Un mouvement est confié au **moteur d'animation existant** comme une piste anonyme possédée par l'instance de réaction : même évaluation, mêmes priorités, même domaine (fonctionnel ou visuel), même sauvegarde. Une salle sans mouvement ne crée toujours aucun moteur d'animation.
 
-**Stockage.** Comme le veut l'ADR 0078, la fiche est stockée telle qu'écrite. Le choix inverse (compiler les mouvements en clips, comme l'ADR 0077 l'a fait pour les suites) est la décision 2 du § 13.
+**Stockage (décidé, [ADR 0079](adr/0079-mouvements-stockes-et-cles-posees-dans-la-vue.md)).** Comme le veut l'ADR 0078, la fiche est stockée telle qu'écrite, mouvements et clés compris. Rien n'est compilé en clip caché : la ligne de la liste et la barre de la chronologie se relisent depuis la donnée elle-même.
 
-**Limites** (identiques dans tous les profils, à fixer au lot MV-1) : par exemple 8 branches parallèles par réaction, 16 mouvements actifs par réaction, 64 dans la salle, 32 cibles par mouvement, 32 mouvements enregistrés. Elles s'ajoutent aux limites actuelles (48 actions par liste, 3 niveaux d'imbrication, 256 actions par pas).
+**Limites** (identiques dans tous les profils, à fixer au lot MV-1) : par exemple 8 branches parallèles par réaction, 16 mouvements actifs par réaction, 64 dans la salle, 32 clés par mouvement, 32 cibles par mouvement enregistré, 32 mouvements enregistrés. Elles s'ajoutent aux limites actuelles (48 actions par liste, 3 niveaux d'imbrication, 256 actions par pas).
 
 **Performance.** Le contrat ne bouge pas :
 
@@ -343,7 +391,7 @@ Nombre de gestes **estimé** (clics, saisies, changements d'atelier) sur l'inter
 
 | Cas | Aujourd'hui | Proposé |
 |---|---|---|
-| **Grille qui se lève quand on tire le levier** | « Animer » : nouvelle animation, sélection, Enregistrer, pose de départ, tête à 2 s, poignée, clé, décocher « démarre avec le niveau » ; « Automatiser » : réaction, déclencheur, « Jouer ». ≈ 16 gestes, 2 ateliers | Réaction depuis l'inspecteur du levier, « + Tourner », pipette sur la grille, « Montrer l'arrivée », poignée, valider. ≈ 7 gestes, 1 atelier |
+| **Grille qui se lève quand on tire le levier** | « Animer » : nouvelle animation, sélection, Enregistrer, pose de départ, tête à 2 s, poignée, clé, décocher « démarre avec le niveau » ; « Automatiser » : réaction, déclencheur, « Jouer ». ≈ 16 gestes, 2 ateliers | Réaction depuis l'inspecteur du levier ; grille sélectionnée, ◆, tête à 2 s, poignée, ◆. ≈ 6 gestes, 1 atelier (ou « + Tourner », pipette, « Montrer l'arrivée » : ≈ 7) |
 | **… et le voyant clignote pendant ce temps, l'alarme sonne** | Une seconde animation (préréglage, décocher le départ), deux « Jouer » qui n'attendent pas : il faut savoir que « Jouer » n'attend pas. ≈ +9 gestes | « + Faire clignoter », « + Son », deux clics sur `⇉`. ≈ +5 gestes |
 | **… puis la caméra montre la grille 2 s** | Caméra depuis la vue (après avoir cadré à la main), nouvelle cinématique, piste caméra, deux plans, réglage du verrou, « Jouer et attendre » dans la réaction. ≈ +12 gestes, 3e aller-retour | « + Montrer », pipette, « plan large », « Revenir au joueur ». ≈ +4 gestes |
 | **Même ouverture sur quatre portes, en chenillard** | Piste à quatre cibles et `stagger`, ou quatre animations ; valeurs absolues à reprendre si une porte est tournée autrement | Sélection des quatre portes dans la pipette, « un par un, décalés de 0,3 s ». Relatif : rien à reprendre |
@@ -373,22 +421,24 @@ La proposition ne remplace pas tout. Le dire évite de promettre trop :
 | **MV-0** | **Maquette HTML cliquable** de la fiche en Liste et en Chronologie, d'une action « Tourner » et de la section « Ambiance » ; **essai par une ou deux personnes** sur trois tâches (grille + voyant, néon tant que, présentation du niveau) | — | Petite | Compte rendu : temps, hésitations, erreurs. Le RX-0 de docs/45 a été sauté ; celui-ci ne devrait pas l'être |
 | **MV-1** | Départ « avec la précédente » (schéma v34, exécuteur en branches, sauvegarde au milieu d'un groupe) ; pastilles `↓`/`⇉` dans la liste | MV-0 | Moyenne | Unitaires (déterminisme, rejeu, sauvegarde), `bench:sim`, scène `?scene=reactions` étendue |
 | **MV-2** | Chronologie en lecture : lignes, barres, losanges, pointillés élastiques, bandeaux « Répéter »/« Si », tête pendant l'essai | MV-1 | Moyenne | Parcours navigateur à 1024 × 600 et 1440 × 900 ; mesure du dessin |
-| **MV-3** | Actions Mouvement « Déplacer », « Tourner », « Faire apparaître/disparaître », « Allumer en fondu », « Changer la couleur » ; allures ; charnière ; avertissements du registre | MV-1 | Grande | Unitaires (parité avec un clip équivalent : même pose à chaque pas), classe de coût mesurée comme pour les préréglages |
-| **MV-4** | « Montrer l'arrivée », fantôme et trajet ; aperçu à la tête de lecture ; écriture dans la chronologie (glisser, étirer, « + action à t ») | MV-2, MV-3 | Grande | Parcours navigateur ; aucune image demandée au repos |
+| **MV-3** | Action « Animer » à clés, stockée telle qu'écrite (§ 6.5, § 8), et ses présentations simples « Déplacer », « Tourner », « Agrandir », « Faire apparaître/disparaître », « Allumer en fondu », « Changer la couleur » ; allures ; charnière ; « depuis là où il est » ; avertissements du registre | MV-1 | Grande | Unitaires (parité avec un clip à clés équivalent : même pose à chaque pas ; sauvegarde au milieu d'un segment), classe de coût mesurée comme pour les préréglages |
+| **MV-4** | **Poser des clés dans la vue** : sélection → ligne, ◆ / K, mode « Enregistrer » explicite, pose en attente, Auto, clés sur plusieurs objets, losanges éditables ; « Montrer l'arrivée » ; fantôme et trajet ; aperçu à la tête de lecture ; écriture dans la chronologie (glisser, étirer, « + action à t ») | MV-2, MV-3 | Grande | Parcours navigateur du geste exact de la demande (déplacer, clé à 5 s, mouvement joué entre les deux poses, taille et rotation comprises) ; aucune image demandée au repos |
 | **MV-5** | Mouvements continus (clignoter, pulser, vibrer… « jusqu'à la fin de la réaction ») ; « Arrêter le mouvement » | MV-3 | Moyenne | Unitaires ; classe de coût affichée = mesurée |
 | **MV-6** | « Ambiance » dans l'inspecteur de « Construire », avec « tant que » | MV-5, RX-6 (en partie) | Moyenne | Parcours ; une salle existante s'ouvre identique |
 | **MV-7** | Caméra (« Montrer » par sujet, suivre, orbite, revenir), « Prendre la main », passage calculé ; vue par la caméra du plan | MV-2 | Grande | Unitaires (pose déterministe, plan par sujet) ; parcours ; comparaison avec une cinématique équivalente d'« Animer » |
 | **MV-8** | Robot et styles de texte dans la fiche | MV-7 | Moyenne | Unitaires (délais, « sinon »), parcours |
 | **MV-9** | Mouvements enregistrés (onglet, relatif, rôle, usages) ; plusieurs cibles et décalage ; export | MV-3 | Moyenne | Allers-retours d'export ; un mouvement rejoué sur quatre objets |
-| **MV-10** | Passerelles « Affiner dans « Animer » » et « Simplifier en action » ; vocabulaire unifié ; guides docs/40 et docs/42 réécrits | MV-4, MV-9 | Moyenne | Parité à l'image avant/après conversion ; relecture des guides |
+| **MV-10** | Passerelles « Affiner dans « Animer » » et « Simplifier en action », sans perte pour les pistes de clés d'un objet ; vocabulaire unifié ; guides docs/40 et docs/42 réécrits | MV-4, MV-9 | Moyenne | Parité à l'image avant/après conversion ; relecture des guides |
 
 L'ordre met l'**essai** avant le moteur (MV-0), puis la valeur la plus large au plus tôt : MV-1 seul rend déjà le parallélisme dicible, MV-3 seul supprime la plupart des allers-retours vers « Animer ».
 
-## 13. Décisions à prendre
+## 13. Décisions
 
-1. **Le mouvement s'écrit dans la réaction** (et « Animer » devient le niveau expert), plutôt que de garder « Animer » comme seul endroit où l'on décrit un mouvement. *Recommandé.*
-2. **Stocker les mouvements tels qu'écrits** (dans la continuité de l'ADR 0078), plutôt que de les compiler en clips (comme l'ADR 0077 l'a fait pour les suites). *Recommandé* : c'est ce qui permet « Simplifier en action » et une relecture exacte.
-3. **Une cinématique est une réaction qui prend la main**, et l'atelier « Mettre en scène » (AT-2 de docs/41) n'est pas créé. *Recommandé* ; la chronologie « En grand » tient lieu d'espace de mise en scène.
+Réponses du concepteur, le 2026-12-05, aux points 2 et 3 ; consignées dans l'[ADR 0079](adr/0079-mouvements-stockes-et-cles-posees-dans-la-vue.md). Les autres points restent ouverts, avec leur recommandation.
+
+1. **Le mouvement s'écrit dans la réaction** (et « Animer » devient le niveau expert), plutôt que de garder « Animer » comme seul endroit où l'on décrit un mouvement. *Recommandé* ; la réponse au point 2 le suppose.
+2. **Stocker les mouvements tels qu'écrits** (dans la continuité de l'ADR 0078), plutôt que de les compiler en clips (comme l'ADR 0077 l'a fait pour les suites). **Décidé : oui**, avec en plus **la pose de clés sur l'objet sélectionné dans la vue 3D** : déplacer l'objet, poser une clé plus loin sur la chronologie, et le mouvement entre les deux poses (position, rotation, taille) est créé (§ 6.5).
+3. **Une cinématique est une réaction qui prend la main**, et l'atelier « Mettre en scène » (AT-2 de docs/41) n'est pas créé. **Décidé : l'atelier est reporté, pas abandonné.** On le reconsidérera une fois la logique du Lab validée. D'ici là, les actions de caméra et « Prendre la main » vivent dans la fiche (§ 6.8, lot MV-7), sans rien fermer pour la suite.
 4. **Relatif par défaut** pour « Déplacer » et « Tourner ». *Recommandé.*
 5. **Plans par sujet** (« Montrer [objet] ») en plus des caméras virtuelles posées. *Recommandé.*
 6. **Ambiance dans l'inspecteur de « Construire »**, au prix d'un dédoublement avec l'onglet « Comportements » d'« Animer » (même données, deux entrées). *Recommandé.*
