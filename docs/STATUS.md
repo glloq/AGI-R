@@ -1,5 +1,41 @@
 # État du prototype AGI-R
 
+## Atelier Meshs : outils de vue des salles (cube, gizmo, palette) et barre contextuelle (M04/M06) (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `a23f564`. Document : [docs/49 § 5.4–5.5](49-atelier-meshs.md) ; ADR 0093.
+
+**État : implémenté et testé (unitaire et navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Partagé avec l'éditeur de salle** :
+  - le gizmo, extrait dans `rendering/transform-gizmo.ts` et utilisé par les deux vues ;
+  - le cube de navigation avec zoom et hauteur, rendu générique dans `mountCameraBar` (port de caméra orbitale) ;
+  - le pivot de caméra, avec un réglage commun.
+- **Palette** Vue (H), Sélection (V), Déplacer (G), Tourner (R), Échelle (S) et « Garder les proportions » :
+  - le gizmo agit dans le monde, sur les éléments ou sur les faces et sommets choisis ;
+  - pas de 1 cm, 15° et 5 % (Ctrl : libre) ;
+  - un glisser fait une étape d'historique.
+- **Barre du haut contextuelle** :
+  - elle montre les outils du mode et de la sélection (rien de choisi : une indication ; deux éléments et plus : grouper et aligner ; des faces : extruder, etc.) ;
+  - elle replie le reste dans « ⋯ » selon la largeur, par priorité, avec une seconde passe de remplissage.
+- **Correctif de fond** : la validation des commandes renvoyait une copie profonde (zod). Elle vérifie désormais sans copier :
+  - le partage structurel de l'historique est réel ;
+  - la vue ne reconstruit plus toute la géométrie et ne recompile plus ses matériaux à chaque geste ;
+  - 90 mouvements au gizmo passent de 10,4 s à 4,6 s.
+  - Un enfant d'un groupe tourné se déplace désormais exactement (ancienne limite levée).
+- **Mesures** (1024 × 600, SwiftShader) :
+  - orbite : 28 images/s, écart de 33 ms (plafond tenu) ;
+  - glisser au gizmo : 2,2 ms de JavaScript par mouvement ;
+  - changement de mode complet : 9,5 ms ;
+  - survol : 0,0125 ms par événement ;
+  - repos : 0 image.
+- **Tests** : `mesh-editor-transform` (6) et `meshs-view-tools.spec.ts` (4 : cube, zoom et hauteur ; gizmo en glisser réel ; faces ; barre et repli à 1024 px) ; non-régression des salles : `agir-studio`, `animation-editor`, `imported-models`, `robot-view` (58 passés).
+- **Vérifications** : `typecheck` et `lint` sans erreur ; vitest : 2 823 passés, 2 ignorés (avant les tests d'identité) ; `import-graph --check` à 0 ; navigateur Meshs : 9 passés, puis 12 sur 12 en répétition ×3.
+- **Prochaine tâche** :
+  - sélection Point / Arête / Face (arêtes à créer) ;
+  - barre adaptée à la peinture ;
+  - palette limitée aux couleurs du niveau ;
+  - puis M10 (pivots et pièces mobiles), indispensable pour animer.
+
 ## Atelier « Meshs » : objets 3D low-poly créés, modelés et publiés dans le Studio (M01–M12) (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `ae9e9e7` : `85526d6` (noyau géométrique, document d'asset, historique, compilation GLB), `8fe42a1` (atelier), `5ea63f8` (tests navigateur, règle d'imports, banc), puis ce commit (documentation, tests d'ateliers mis à jour). Document : [docs/49](49-atelier-meshs.md) ; ADR 0092.

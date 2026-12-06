@@ -1,11 +1,13 @@
 import { History } from '../../core/history';
 import {
-  assetFamilies, budgetAdvice, meshOf, migrateMeshAsset, newMeshAsset, summarize, subtree, type AssetMaterial, type AssetNode, type AssetResolver, type MeshAsset,
+  assetFamilies, budgetAdvice, meshAssetSchema, meshOf, migrateMeshAsset, newMeshAsset, summarize, subtree, worldMatrix, type AssetMaterial, type AssetNode, type AssetResolver, type MeshAsset,
 } from '../../content/mesh-asset';
 import {
   addMaterial, addMeshNode, applyTransform, arrayCircular, arrayLinear, dropToGround, duplicateNodes, editMesh, groupNodes, makeIndependent, materialUses,
-  mergeNodes, mirrorNode, nodesBounds, originToBase, removeMaterial, removeNodes, reparent, separateFaces, setProtected, shareMaterials, ungroup, updateMaterial, updateNode,
+  mergeNodes, mirrorNode, nodesBounds, originToBase, removeMaterial, removeNodes, reparent, rotateNodes, scaleNodes, separateFaces, setProtected, shareMaterials,
+  toNodeSpace, ungroup, updateMaterial, updateNode, worldAxesOf,
 } from '../../content/mesh-asset-edit';
+import { invert, transformPoint } from '../../geometry/matrix';
 import { bounds, faceCenter, faceIndex, verticesOf, type EditableMesh, type Vec3 } from '../../geometry/mesh';
 import {
   connectedFaces, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
@@ -364,15 +366,83 @@ export class MeshEditorModel {
     return this.apply('Transformer', asset => updateNode(asset, id, patch), key);
   }
 
-  /** Moves the selected nodes by `delta` (a drag merges its moves with `key`). */
+  /**
+   * Moves the selected nodes by the world vector `delta` (a drag merges its moves with `key`). A
+   * child of a turned or scaled group moves in its parent's space so that it follows the pointer.
+   */
   moveNodes(delta: Vec3, key?: string) {
     const ids = this.needNodesSafe();
     if (!ids) return false;
     return this.apply('Déplacer', asset => ids.reduce((next, id) => {
       const node = next.nodes.find(item => item.id === id)!;
       if (node.locked) return next;
-      return updateNode(next, id, { position: node.position.map((value, k) => Math.round((value + delta[k]!) * 1e5) / 1e5) as Vec3 });
+      const along = node.parent ? toNodeSpace(next, node.parent, delta) : delta;
+      return updateNode(next, id, { position: node.position.map((value, k) => Math.round((value + along[k]!) * 1e5) / 1e5) as Vec3 });
     }, asset), key);
+  }
+
+  // ——— Transform tools of the view (gizmo: move, turn, scale), in world space ———
+
+  /**
+   * What the transform tools act on: outside Assemblage, the chosen faces or vertices of the
+   * active mesh; otherwise (or when none is chosen) the chosen elements.
+   */
+  transformTarget(): { kind: 'elements'; node: string; verts: number[] } | { kind: 'nodes'; ids: string[] } | undefined {
+    const mesh = this.activeMesh;
+    if (this.mode !== 'assemble' && this.selection.active && mesh) {
+      const verts = this.targetVertices(mesh);
+      if (verts.length) return { kind: 'elements', node: this.selection.active, verts };
+    }
+    const chosen = new Set(this.selection.nodes);
+    const ids = this.selection.nodes.filter(id => {
+      let parent = this.node(id)?.parent;
+      while (parent) { if (chosen.has(parent)) return false; parent = this.node(parent)?.parent; }
+      return !this.node(id)?.locked;
+    });
+    return ids.length ? { kind: 'nodes', ids } : undefined;
+  }
+
+  /** World centre of the transform target: where the gizmo stands, the pivot of turns and scales. */
+  transformCenter(): Vec3 | undefined {
+    const target = this.transformTarget();
+    if (!target) return undefined;
+    if (target.kind === 'elements') return transformPoint(worldMatrix(this.asset, target.node), this.pivotOf(this.meshOf(target.node)!, target.verts));
+    const box = nodesBounds(this.asset, target.ids);
+    if (box) return box.min.map((value, k) => (value + box.max[k]!) / 2) as Vec3;
+    const world = worldMatrix(this.asset, target.ids[0]!);
+    return [world[12]!, world[13]!, world[14]!];
+  }
+
+  /** Moves the transform target by the world vector `delta` (gizmo arrows). */
+  moveSelection(delta: Vec3, key?: string) {
+    const target = this.transformTarget();
+    if (!target) { this.report('Choisissez d’abord un élément, des faces ou des sommets.'); return false; }
+    if (target.kind === 'nodes') return this.moveNodes(delta, key);
+    return this.moveElements(toNodeSpace(this.asset, target.node, delta), key);
+  }
+
+  /** Turns the transform target by `degrees` about the world axis `axis` through `pivot` (gizmo rings). */
+  rotateSelection(axis: 0 | 1 | 2, degrees: number, pivot = this.transformCenter(), key?: string) {
+    const target = this.transformTarget();
+    if (!target || !pivot) { this.report('Choisissez d’abord un élément, des faces ou des sommets.'); return false; }
+    if (target.kind === 'nodes') return this.apply('Tourner', asset => rotateNodes(asset, target.ids, axis, degrees, pivot), key);
+    const unit: Vec3 = [axis === 0 ? 1 : 0, axis === 1 ? 1 : 0, axis === 2 ? 1 : 0];
+    const along = toNodeSpace(this.asset, target.node, unit);
+    const length = Math.hypot(...along) || 1;
+    const centre = transformPoint(invert(worldMatrix(this.asset, target.node)), pivot);
+    return this.editActive('Tourner la sélection', mesh => rotateVertices(mesh, target.verts, along.map(value => value / length) as Vec3, (degrees * Math.PI) / 180, centre), key);
+  }
+
+  /** Scales the transform target by `factor` along the world axes about `pivot` (gizmo handles). */
+  scaleSelection(factor: Vec3, pivot = this.transformCenter(), key?: string) {
+    const target = this.transformTarget();
+    if (!target || !pivot) { this.report('Choisissez d’abord un élément, des faces ou des sommets.'); return false; }
+    if (factor.some(value => !(value > 0))) return false;
+    if (target.kind === 'nodes') return this.apply('Mettre à l’échelle', asset => scaleNodes(asset, target.ids, factor, pivot), key);
+    const axes = worldAxesOf(this.asset, target.node);
+    const local = axes.map(world => factor[world]!) as Vec3;
+    const centre = transformPoint(invert(worldMatrix(this.asset, target.node)), pivot);
+    return this.editActive('Mettre à l’échelle la sélection', mesh => scaleVertices(mesh, target.verts, local, centre), key);
   }
 
   private needNodesSafe() {
@@ -771,7 +841,12 @@ export class MeshEditorModel {
   // ——— Configuration ———
 
   configure(patch: Partial<Pick<MeshAsset, 'label' | 'family' | 'tags' | 'status'>> & { config?: Partial<MeshAsset['config']> }) {
-    return this.apply('Configurer l’asset', asset => migrateMeshAsset({ ...asset, ...patch, config: { ...asset.config, ...patch.config } }));
+    return this.apply('Configurer l’asset', asset => {
+      const next = { ...asset, ...patch, config: { ...asset.config, ...patch.config } };
+      // Checked, not copied: the nodes and their meshes keep their identity (shared history, kept GPU buffers).
+      meshAssetSchema.parse(next);
+      return next;
+    });
   }
 
   protect(on: boolean) {

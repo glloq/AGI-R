@@ -5,6 +5,9 @@ import { faceCenter, faceNormal, type Vec3 } from '../../geometry/mesh';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { worldMatrix } from '../../content/mesh-asset';
 import type { MeshEditorModel } from './model';
+import { mountViewTools, type ToolDrag } from './view-tools';
+import { mountCameraBar } from '../editor-camera-bar';
+import { editPivotShown } from '../edit-pivot-pref';
 
 /** What the view borrows from the Studio: the room's renderer and canvas (no second WebGL context). */
 export interface ViewLease {
@@ -22,6 +25,9 @@ export interface ViewLease {
  * Mouse: left button on empty space turns around the asset, Maj + left draws a selection box,
  * right or middle button pans, the wheel zooms. A click selects (Maj / Ctrl add); dragging a
  * selected element moves it (Assemblage, Alt: vertically) or pushes its faces (Modélisation).
+ * The tools of the room editor are there too (docs/49 § 5.3): the palette « Vue, Sélection,
+ * Déplacer, Tourner, Échelle » with the rooms' gizmo, the navigation cube with its zoom and height
+ * sliders, and the pivot of the camera shown while it moves.
  */
 export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: () => ViewLease | undefined) {
   const scene = new AssetViewportScene();
@@ -35,6 +41,63 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   box.className = 'mesh-select-box';
   box.hidden = true;
   host.append(layer, box);
+  const tools = mountViewTools(model, scene, () => invalidate());
+  host.append(tools.palette);
+  tools.onTool(tool => { host.dataset.meshTool = tool; });
+  host.dataset.meshTool = tools.tool;
+  /** The rooms' navigation cube, zoom and height, driving this view's orbit camera. */
+  const limits = { minPitch: -1.55, maxPitch: 1.55, minDistance: 0.03, maxDistance: 150 } as const;
+  const cameraBar = mountCameraBar(host, {
+    orbit: () => ({ yaw: scene.yaw, pitch: scene.pitch, distance: scene.distance }),
+    setOrbit(patch) {
+      if (patch.yaw !== undefined) scene.yaw = patch.yaw;
+      if (patch.pitch !== undefined) scene.pitch = Math.max(limits.minPitch, Math.min(limits.maxPitch, patch.pitch));
+      if (patch.distance !== undefined) scene.distance = Math.max(limits.minDistance, Math.min(limits.maxDistance, patch.distance));
+      moved();
+    },
+    focusPoint: () => [scene.target.x, scene.target.y, scene.target.z],
+    focus(point) {
+      scene.target.set(...point);
+      moved();
+    },
+    preset(view) {
+      scene.view(view === 'plan' ? 'top' : view as ViewPreset);
+      if (!synced) sync();
+      scene.frame();
+      invalidate();
+    },
+    bounds() {
+      const box = nodesBounds(model.asset, model.asset.nodes.filter(node => !node.parent).map(node => node.id));
+      const radius = box ? Math.max(0.05, Math.hypot(...box.max.map((value, k) => value - box.min[k]!)) / 2) : 1;
+      return { zoom: { min: Math.max(limits.minDistance, radius * 0.3), max: Math.min(limits.maxDistance, Math.max(2, radius * 12)) }, height: Math.max(0.5, (box?.max[1] ?? 1) * 1.2) };
+    },
+    limits,
+  }, {
+    faces: [
+      { view: 'plan', name: 'Vue de dessus', label: 'Dessus' },
+      { view: 'front', name: 'Vue de face', label: 'Face' },
+      { view: 'right', name: 'Vue de droite', label: 'Droite' },
+      { view: 'back', name: 'Vue arrière', label: 'Arrière' },
+      { view: 'left', name: 'Vue de gauche', label: 'Gauche' },
+    ],
+    bottom: { view: 'bottom', name: 'Vue de dessous', label: 'Dessous' },
+    heightName: 'du sol au haut de l’asset',
+    heightStep: 0.01,
+  });
+
+  /** The camera moved (cube, sliders, wheel): its pivot shows for a moment, then the image rests. */
+  let pivotTimer: ReturnType<typeof setTimeout> | undefined;
+  function moved() {
+    if (editPivotShown() || pivotTimer) {
+      scene.showPivot(editPivotShown());
+      clearTimeout(pivotTimer);
+      pivotTimer = setTimeout(() => {
+        pivotTimer = undefined;
+        if (scene.showPivot(false)) invalidate();
+      }, 600);
+    }
+    invalidate();
+  }
 
   let lease: ViewLease | undefined;
   let home: { parent: ParentNode; next: ChildNode | null; style: string } | undefined;
@@ -58,6 +121,8 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
 
   function detach() {
     if (timer) clearTimeout(timer);
+    clearTimeout(pivotTimer);
+    scene.showPivot(false);
     timer = undefined;
     delete host.dataset.meshPending;
     if (!lease) return;
@@ -81,6 +146,8 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     if (disposed || !lease || host.hidden || !host.isConnected) return;
     if (!synced) sync();
     const { width, height } = size();
+    // Read by the browser tests: the tool shown and the handle under the pointer (as in the rooms).
+    host.dataset.meshGizmo = scene.gizmo.mode ? `${scene.gizmo.mode}${tools.hot ? `:${tools.hot}` : ''}` : 'off';
     scene.render(lease.renderer, width, height);
     last = performance.now();
     host.dataset.meshFrames = String(scene.measured.frames);
@@ -111,6 +178,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       showEdges: model.mode === 'model' || model.mode === 'uv' || (model.mode === 'paint' && model.element === 'vertex'),
     }, model.resolve);
     synced = true;
+    tools.update();
   }
 
   const ndc = (x: number, y: number) => {
@@ -214,7 +282,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   }
 
   // ——— Pointer ———
-  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push'; x: number; y: number; moved: boolean; add: boolean; plane?: Plane; from?: Vector3; key: string; normal?: Vec3; screen?: Vector2 };
+  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool'; x: number; y: number; moved: boolean; add: boolean; plane?: Plane; from?: Vector3; key: string; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
   let drag: Drag | undefined;
   let pipette = false;
 
@@ -227,6 +295,16 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     const add = event.shiftKey || event.ctrlKey || event.metaKey;
     if (event.button === 1 || event.button === 2) { drag = { kind: 'pan', x: event.clientX, y: event.clientY, moved: false, add, key }; return; }
     if (event.button !== 0) return;
+    // « Vue »: the left button only turns around.
+    if (tools.tool === 'view') { drag = { kind: 'orbit', x: event.clientX, y: event.clientY, moved: false, add, key }; return; }
+    // A handle of the gizmo (Déplacer, Tourner, Échelle) under the pointer.
+    if (!synced) sync();
+    const handle = tools.start(scene.ray(ndc(event.clientX, event.clientY)));
+    if (handle) {
+      interacting = true;
+      drag = { kind: 'tool', x: event.clientX, y: event.clientY, moved: true, add, key, tool: handle };
+      return;
+    }
     if (event.shiftKey && !event.altKey) { drag = { kind: 'box', x: event.clientX, y: event.clientY, moved: false, add: event.ctrlKey || event.metaKey || event.shiftKey, key }; return; }
     const found = hit(event.clientX, event.clientY);
     // Dragging what is selected moves it.
@@ -256,11 +334,26 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     drag = { kind: 'orbit', x: event.clientX, y: event.clientY, moved: false, add, key };
   });
   layer.addEventListener('pointermove', event => {
-    if (!drag) return;
+    if (!drag) {
+      // A resting pointer over a handle lights it up (as in the rooms).
+      if (event.buttons === 0 && scene.gizmo.group.visible && tools.hover(scene.ray(ndc(event.clientX, event.clientY)))) {
+        host.dataset.meshGizmo = `${scene.gizmo.mode}${tools.hot ? `:${tools.hot}` : ''}`;
+        invalidate();
+      }
+      return;
+    }
+    if (drag.kind === 'tool') {
+      drag.tool!.move(scene.ray(ndc(event.clientX, event.clientY)), event.ctrlKey || event.metaKey, event.shiftKey);
+      return;
+    }
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 4) return;
-    if (!drag.moved) { drag.moved = true; interacting = true; }
+    if (!drag.moved) {
+      drag.moved = true;
+      interacting = true;
+      if ((drag.kind === 'orbit' || drag.kind === 'pan') && editPivotShown()) scene.showPivot(true);
+    }
     if (drag.kind === 'orbit') {
       scene.orbit(dx * 0.008, dy * 0.008);
       drag.x = event.clientX;
@@ -268,6 +361,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       invalidate();
     } else if (drag.kind === 'pan') {
       scene.pan(dx, dy);
+      if (editPivotShown()) scene.showPivot(true);
       drag.x = event.clientX;
       drag.y = event.clientY;
       invalidate();
@@ -304,8 +398,10 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     interacting = false;
     box.hidden = true;
     if (layer.hasPointerCapture(event.pointerId)) layer.releasePointerCapture(event.pointerId);
-    if (current.kind === 'box' && current.moved) rectangle(local(current.x, current.y), local(event.clientX, event.clientY), current.add);
-    else if (!current.moved && event.type === 'pointerup' && (current.kind !== 'pan')) click(event.clientX, event.clientY, current.add);
+    if (current.kind === 'tool') current.tool!.end();
+    else if (current.kind === 'box' && current.moved) rectangle(local(current.x, current.y), local(event.clientX, event.clientY), current.add);
+    else if (!current.moved && event.type === 'pointerup' && current.kind !== 'pan' && tools.tool !== 'view') click(event.clientX, event.clientY, current.add);
+    if (current.kind === 'orbit' || current.kind === 'pan') scene.showPivot(false);
     if (current.kind === 'move' || current.kind === 'push') model.seal();
     invalidate();
   };
@@ -314,7 +410,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   layer.addEventListener('wheel', event => {
     event.preventDefault();
     scene.zoom(Math.exp(Math.sign(event.deltaY) * Math.min(0.25, Math.abs(event.deltaY) * 0.0015)));
-    invalidate();
+    moved();
   }, { passive: false });
 
   const resize = new ResizeObserver(() => invalidate());
@@ -331,15 +427,19 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       if (ok) {
         synced = false;
         invalidate(true);
+        cameraBar.show(true);
       }
       return ok;
     },
     /** Gives the canvas back to the room (atelier closed, « Tester »). */
-    close: detach,
+    close() {
+      cameraBar.show(false);
+      detach();
+    },
     invalidate,
     onStats(listener: typeof stats) { stats = listener; },
     display(mode: DisplayMode) { scene.setDisplay(mode); invalidate(); },
-    view(preset: ViewPreset) { scene.view(preset); invalidate(); },
+    view(preset: ViewPreset) { scene.view(preset); cameraBar.sync(); invalidate(); },
     projection(orthographic: boolean) { scene.orthographic = orthographic; invalidate(); },
     grid(visible: boolean) { scene.grid.visible = visible; invalidate(); },
     /** Frames the selection (or the whole asset). */
@@ -347,6 +447,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       if (!synced) sync();
       const ids = model.selection.nodes;
       scene.frame(ids.length ? nodesBounds(model.asset, ids) : undefined);
+      cameraBar.sync();
       invalidate();
     },
     pipette(on: boolean) { pipette = on; host.dataset.pipette = String(on); },
@@ -359,12 +460,15 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       return url;
     },
     focus() { layer.focus({ preventScroll: true }); },
+    /** The tools of the view: « Vue, Sélection, Déplacer, Tourner, Échelle ». */
+    tools,
     get element() { return layer; },
     dispose() {
       disposed = true;
       unsubscribe();
       resize.disconnect();
       detach();
+      cameraBar.dispose();
       scene.dispose();
       layer.remove();
       box.remove();

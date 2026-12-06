@@ -32,4 +32,4 @@ Les objets d'une salle viennent du kit procédural ou de GLB importés depuis Bl
 - Fichiers modifiés hors de l'atelier : `session.ts` (+36 lignes, prêt), `asset-db.ts` (v4, magasin ajouté), `studio-shell.ts`, `lab-editing.ts`, `lab.ts` (câblage), `sandbox-editor.ts` (garde des raccourcis), `icons.ts`, `style.css` (titre de l'en-tête raccourci sous 1 100 px pour garder une ligne avec cinq ateliers), `import-graph.mjs`. Aucune migration de salle ; format des paquets inchangé.
 - Taille du build : `play` inchangé ; `session` +0,36 kB, `lab-editing` +0,81 kB, `lab` +0,51 kB ; l'atelier (`mesh-editor` 95,88 kB, 32,58 kB gzip, plus 32 kB de modules partagés et 7,2 kB de CSS) n'est chargé qu'à son ouverture.
 - Mesures (Node, docs/49 § 19) : compilation d'un asset de 132 à 560 triangles en 2,4 à 3,0 ms, réouverture 0,7 à 1,3 ms, commande d'édition 1,9 ms sur 512 faces. Non qualifié sur matériel.
-- Prochain ADR libre : 0093.
+- Prochain ADR libre : 0093 (puis 0094).

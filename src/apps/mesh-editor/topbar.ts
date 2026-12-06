@@ -1,0 +1,276 @@
+import type { DisplayMode } from '../../rendering/mesh-asset/viewport-scene';
+import { button, h } from '../terminal-editor/dom';
+import { icon } from '../icons';
+import { editPivotShown, setEditPivotShown } from '../edit-pivot-pref';
+import type { MeshEditorModel } from './model';
+import type { MeshViewport } from './viewport';
+
+/**
+ * The bar over the top of the Meshs view (docs/49 § 5.4), like the room editor's: the tools that
+ * fit the mode **and** what is chosen, then the view settings. A tool that does not apply to the
+ * selection is not shown (a short hint says what to choose); when the bar is too narrow for the
+ * window, the least used tools go into « ⋯ », most used last.
+ *
+ * Priorities: 1 the mode's main verbs and the view settings (folded last), 2 frequent,
+ * 3 occasional. At equal priority, the last in the bar folds first.
+ */
+type Priority = 1 | 2 | 3;
+interface Entry { readonly element: HTMLElement; readonly priority: Priority }
+
+export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
+  const bar = h('div', { className: 'editor-topbar mesh-topbar', role: 'toolbar', ariaLabel: 'Outils du mode et réglages de la vue' });
+  bar.dataset.meshTools = '';
+  const more = h('details', { className: 'mesh-more' });
+  const moreBody = h('div', { className: 'mesh-more-body', role: 'group', ariaLabel: 'Autres outils' });
+  more.append(h('summary', { textContent: '⋯', title: 'Autres outils (la barre est trop étroite pour tous)' }), moreBody);
+  more.dataset.meshMore = '';
+
+  // ——— Inputs kept between redraws (their values are the author's) ———
+  const numberInput = (value: number, label: string, step: number, data: string) => {
+    const control = h('input', { type: 'number', value: String(value), step: String(step) });
+    control.setAttribute('aria-label', label);
+    control.title = label;
+    control.dataset.meshTool = data;
+    control.className = 'mesh-number';
+    return control;
+  };
+  const extrudeDistance = numberInput(0.05, 'Distance d’extrusion (m)', 0.01, 'extrude-distance');
+  const insetAmount = numberInput(0.02, 'Retrait de l’inset (m)', 0.005, 'inset-amount');
+  const weldDistance = numberInput(0.001, 'Distance de soudure (m)', 0.001, 'weld-distance');
+  const arrayCount = numberInput(3, 'Nombre de copies', 1, 'array-count');
+  const arrayStep = numberInput(0.5, 'Pas (m) en X', 0.05, 'array-step');
+  const uvDensity = numberInput(1, 'Densité UV (répétitions par mètre)', 0.25, 'uv-density');
+  const paintColor = h('input', { type: 'color', title: 'Couleur de peinture' });
+  paintColor.setAttribute('aria-label', 'Couleur de peinture');
+  paintColor.dataset.meshTool = 'paint-color';
+  paintColor.oninput = () => { model.color = Number.parseInt(paintColor.value.slice(1), 16); };
+  const value = (input: HTMLInputElement, fallback: number) => (Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : fallback);
+
+  // ——— View settings (right of the bar) ———
+  const display = h('select', { title: 'Affichage' });
+  display.setAttribute('aria-label', 'Affichage');
+  display.dataset.meshDisplay = '';
+  for (const [option, label] of [['solid', 'Solide'], ['flat', 'Plat'], ['colors', 'Couleurs'], ['wire', 'Filaire'], ['checker', 'Damier UV'], ['normals', 'Normales']] as const) display.append(h('option', { value: option, textContent: label }));
+  display.onchange = () => viewport.display(display.value as DisplayMode);
+  const toggle = (label: string, title: string, data: string, on: boolean, change: (on: boolean) => void) => {
+    const control = button(label, () => {
+      const next = control.getAttribute('aria-pressed') !== 'true';
+      control.setAttribute('aria-pressed', String(next));
+      change(next);
+    }, title, { [data]: '' });
+    control.setAttribute('aria-pressed', String(on));
+    return control;
+  };
+  const ortho = toggle('Ortho', 'Projection orthographique (sans perspective) : mesures et alignements', 'meshOrtho', false, on => viewport.projection(on));
+  const grid = toggle('Grille', 'Grille au sol (1 case = 10 cm à l’échelle 1)', 'meshGrid', true, on => viewport.grid(on));
+  const pivot = toggle('', 'Repère de rotation de la caméra, montré pendant qu’elle bouge (réglage commun avec les salles)', 'meshPivot', editPivotShown(), on => setEditPivotShown(on));
+  pivot.innerHTML = icon('pivot');
+  pivot.classList.add('has-icon');
+  pivot.setAttribute('aria-label', 'Pivot de la caméra');
+  const frame = button('Cadrer', () => viewport.frame(), 'Cadrer la sélection ou l’asset (F)', { meshFrame: '' });
+
+  const act = (label: string, action: () => unknown, title: string, data: string) => button(label, () => { action(); viewport.focus(); }, title, { meshAction: data });
+  const group = (...children: HTMLElement[]) => h('span', { className: 'mesh-group' }, ...children);
+  const hint = (text: string) => {
+    const element = h('span', { className: 'mesh-hint', textContent: text });
+    element.dataset.meshHint = '';
+    return element;
+  };
+  const sep = () => h('span', { className: 'editor-topbar-sep', ariaHidden: 'true' });
+  const elementSwitch = () => {
+    const faces = act('Faces', () => model.setElement('face'), 'Choisir des faces (Tab)', 'element-face');
+    const vertices = act('Sommets', () => model.setElement('vertex'), 'Choisir des sommets (Tab)', 'element-vertex');
+    faces.setAttribute('aria-pressed', String(model.element === 'face'));
+    vertices.setAttribute('aria-pressed', String(model.element === 'vertex'));
+    return h('span', { className: 'mesh-segment' }, faces, vertices);
+  };
+
+  /** The tools that fit the mode and the selection, in reading order, with their priority. */
+  function entries(): Entry[] {
+    const { selection } = model;
+    const nodes = selection.nodes.length;
+    const active = model.active;
+    const mesh = model.activeMesh;
+    const faces = selection.faces.length;
+    const vertices = selection.vertices.length;
+    const elements = model.element === 'face' ? faces : vertices;
+    const list: Entry[] = [];
+    const add = (priority: Priority, element: HTMLElement) => list.push({ element, priority });
+    switch (model.mode) {
+      case 'assemble': {
+        if (!nodes) {
+          add(3, hint(model.asset.nodes.length ? 'Choisissez un élément (clic, ou Maj + glisser) pour le déplacer, le dupliquer, le grouper…' : 'Ajoutez une primitive ou un élément du kit (bibliothèque à gauche).'));
+          if (model.asset.nodes.length) add(2, group(act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all'), act('Origine', () => model.originToBase(), 'Origine de l’asset au centre de sa base', 'origin')));
+          break;
+        }
+        add(1, group(act('Dupliquer', () => model.duplicate(false), 'Copie indépendante (Ctrl+D)', 'duplicate'), act('Copie liée', () => model.duplicate(true), 'Copie qui partage la géométrie (Alt+D)', 'duplicate-linked'),
+          act('Supprimer', () => model.remove(), 'Supprimer (Suppr)', 'remove')));
+        add(1, group(act('Au sol', () => model.dropToGround(), 'Poser la sélection au sol', 'drop')));
+        const structure = [
+          ...(nodes >= 2 ? [act('Grouper', () => model.group(), 'Grouper la sélection (Ctrl+G)', 'group'), act('Fusionner', () => model.merge(), 'Fusion géométrique en un mesh', 'merge')] : []),
+          ...(active?.kind === 'group' ? [act('Dégrouper', () => model.ungroup(), 'Dégrouper', 'ungroup')] : []),
+        ];
+        if (structure.length) add(1, group(...structure));
+        if (nodes >= 2) {
+          add(2, group(act('Aligner X', () => model.align(0, 'center'), 'Centrer sur l’élément actif en X', 'align-x'), act('Aligner Y', () => model.align(1, 'min'), 'Même base que l’élément actif', 'align-y'),
+            act('Aligner Z', () => model.align(2, 'center'), 'Centrer sur l’élément actif en Z', 'align-z')));
+        }
+        add(2, group(act('Miroir X', () => model.mirrorCopy(0), 'Copie miroir liée en X', 'mirror-copy')));
+        add(3, group(arrayCount, arrayStep, act('Répéter', () => model.array('linear', value(arrayCount, 3), [value(arrayStep, 0.5), 0, 0]), 'Copies liées en ligne (X)', 'array-linear'),
+          act('Cercle', () => model.array('circular', value(arrayCount, 3) + 1), 'Copies liées en cercle autour de Y', 'array-circular')));
+        add(3, group(act('Appliquer', () => model.applyTransform(), 'Écrire la transformation dans les sommets', 'apply-transform'), act('Origine', () => model.originToBase(), 'Origine de l’asset au centre de sa base', 'origin')));
+        break;
+      }
+      case 'model': {
+        if (!mesh) {
+          add(3, hint('Choisissez l’élément à modeler (clic dans la vue ou dans l’arborescence).'));
+          break;
+        }
+        add(1, elementSwitch());
+        add(2, group(act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all'), act('Lié', () => model.selectLinked(), 'Partie connectée (L)', 'select-linked')));
+        if (model.element === 'face' && faces) {
+          add(1, group(extrudeDistance, act('Extruder', () => model.extrude(value(extrudeDistance, 0.05)), 'Extruder les faces (E)', 'extrude'),
+            insetAmount, act('Inset', () => model.inset(value(insetAmount, 0.02)), 'Inset des faces (I)', 'inset')));
+          add(1, group(act('Supprimer', () => model.deleteElements(), 'Supprimer les faces (Suppr)', 'delete-elements'), act('Inverser', () => model.flip(), 'Inverser les normales', 'flip'),
+            act('Séparer', () => model.separate(), 'Les faces choisies deviennent un élément', 'separate')));
+          add(2, group(act('Aplatir Y', () => model.flatten(1), 'Aligner les sommets choisis en Y', 'flatten-y')));
+        } else if (model.element === 'vertex' && vertices) {
+          add(1, group(act('Supprimer', () => model.deleteElements(), 'Supprimer les sommets (Suppr)', 'delete-elements'), act('Aplatir Y', () => model.flatten(1), 'Aligner les sommets choisis en Y', 'flatten-y')));
+          add(1, group(weldDistance, act('Souder', () => model.weld(value(weldDistance, 0.001)), 'Souder les sommets proches', 'weld')));
+        } else {
+          add(3, hint(model.element === 'face' ? 'Clic sur une face (Maj : ajouter) pour extruder, inset, supprimer…' : 'Clic sur un sommet (Maj : ajouter) pour le déplacer, le souder…'));
+        }
+        add(2, group(act('Boucher', () => model.fill(), 'Boucher les trous', 'fill'), act('Miroir X', () => model.mirrorGeometry(0), 'Symétrie de la géométrie en X (soudée)', 'mirror-x')));
+        if (!(model.element === 'vertex' && vertices)) add(3, group(weldDistance, act('Souder', () => model.weld(value(weldDistance, 0.001)), 'Souder les sommets proches', 'weld')));
+        add(3, group(act('Lisse', () => model.smooth(true), 'Ombrage lisse', 'smooth'), act('Plat', () => model.smooth(false), 'Ombrage plat', 'flat')));
+        break;
+      }
+      case 'paint': {
+        paintColor.value = `#${model.color.toString(16).padStart(6, '0')}`;
+        if (!mesh) {
+          add(3, hint('Choisissez l’élément à peindre (clic dans la vue).'));
+          add(1, group(paintColor));
+          break;
+        }
+        add(1, elementSwitch());
+        add(1, group(paintColor, act('Peindre', () => model.paint('selection'), elements ? 'Peindre la sélection (P)' : 'Peindre la sélection (P) : choisissez d’abord des faces ou des sommets', 'paint'),
+          act('Tout l’élément', () => model.paint('object'), 'Peindre tout l’élément', 'paint-object')));
+        add(2, group(act('Pipette', () => viewport.pipette(true), 'Prendre la couleur d’une face (clic dans la vue)', 'pipette'),
+          ...(faces ? [act('Même couleur', () => model.selectSameColor(), 'Choisir les faces de même couleur', 'same-color')] : []),
+          act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all')));
+        break;
+      }
+      case 'uv':
+        if (!mesh) {
+          add(3, hint('Choisissez l’élément à projeter (clic dans la vue).'));
+          break;
+        }
+        add(2, group(act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all')));
+        add(1, group(uvDensity, act('Boîte', () => model.project('box', value(uvDensity, 1)), 'Projection boîte', 'uv-box'),
+          act('Cylindre', () => model.project('cylinder', value(uvDensity, 1)), 'Projection cylindrique', 'uv-cylinder')));
+        add(2, group(act('Plan X', () => model.project('planar-x', value(uvDensity, 1)), 'Projection plane X', 'uv-x'), act('Plan Y', () => model.project('planar-y', value(uvDensity, 1)), 'Projection plane Y', 'uv-y'),
+          act('Plan Z', () => model.project('planar-z', value(uvDensity, 1)), 'Projection plane Z', 'uv-z')));
+        add(3, group(act('Retirer', () => model.clearUv(), 'Retirer les UV', 'uv-clear'), act('Damier', () => { display.value = 'checker'; viewport.display('checker'); }, 'Afficher le damier de contrôle', 'uv-checker')));
+        break;
+      case 'textures':
+        add(1, h('span', { className: 'mesh-note', textContent: 'Textures : lot M08, non disponible dans cette version.' }));
+        break;
+      case 'optimize':
+        add(1, group(act('Nettoyer', () => model.clean(), 'Souder, retirer les faces dégénérées et sommets isolés, réorienter', 'clean'),
+          act('Partager les matériaux', () => model.shareMaterials(), 'Fusionner les matériaux identiques (moins d’appels de dessin)', 'share-materials')));
+        add(2, group(weldDistance, act('Souder', () => model.weld(value(weldDistance, 0.001)), 'Souder les sommets proches', 'weld')));
+        break;
+      case 'configure':
+        if (mesh) add(1, elementSwitch());
+        if (mesh && faces) add(1, group(act('Protéger', () => model.protect(true), 'Protéger les faces choisies (indices)', 'protect'), act('Libérer', () => model.protect(false), 'Retirer la protection', 'unprotect')));
+        else add(3, hint(mesh ? 'Choisissez les faces à protéger (indices : jamais retirées par une optimisation).' : 'Choisissez un élément pour protéger ses faces ; rôle et famille dans l’inspecteur.'));
+        add(2, group(act('Origine', () => model.originToBase(), 'Origine au centre de la base', 'origin')));
+        break;
+    }
+    return list;
+  }
+
+  /** The view settings: always in the bar, after the tools. */
+  const settings: Entry[] = [
+    { element: display, priority: 1 },
+    { element: frame, priority: 1 },
+    { element: ortho, priority: 3 },
+    { element: grid, priority: 3 },
+    { element: pivot, priority: 3 },
+  ];
+
+  /**
+   * Puts every tool in the bar, then moves the least used into « ⋯ » until the bar fits its width
+   * (layout is read only here: on a change of mode, selection or size, never per frame).
+   */
+  let drawn = '';
+  /** What the bar's content depends on: a drag that only moves geometry redraws nothing. */
+  const context = () => {
+    const { selection } = model;
+    return [model.mode, model.element, selection.nodes.length, model.active?.kind ?? '', !!model.activeMesh, selection.faces.length > 0, selection.vertices.length > 0, model.asset.nodes.length > 0, bar.clientWidth].join('|');
+  };
+
+  function draw(force = false) {
+    const key = context();
+    if (!force && key === drawn) return;
+    drawn = key;
+    const tools = entries();
+    const all = [...tools, ...settings];
+    const spacer = h('span', { className: 'mesh-topbar-space' });
+    const divider = sep();
+    const folded = new Set<Entry>();
+    const place = () => bar.replaceChildren(...tools.filter(entry => !folded.has(entry)).map(entry => entry.element), spacer, divider,
+      ...settings.filter(entry => !folded.has(entry)).map(entry => entry.element), more);
+    const fits = () => bar.scrollWidth <= bar.clientWidth + 1;
+    moreBody.replaceChildren();
+    more.hidden = true;
+    place();
+    bar.dataset.meshFolded = '0';
+    // Hidden (atelier closed): nothing to measure.
+    if (!bar.clientWidth || fits()) return;
+    more.hidden = false;
+    // The first tool of the mode never folds: the bar always shows what the mode is for.
+    const order = all.filter(entry => entry !== tools[0]).sort((a, b) => b.priority - a.priority || all.indexOf(b) - all.indexOf(a));
+    for (const entry of order) {
+      if (fits()) break;
+      folded.add(entry);
+      entry.element.remove();
+    }
+    // Room left by a wide group: the most used of the folded tools come back if they fit.
+    for (const entry of [...order].reverse()) {
+      if (!folded.has(entry)) continue;
+      folded.delete(entry);
+      place();
+      if (!fits()) folded.add(entry);
+    }
+    place();
+    // In the menu, in reading order.
+    moreBody.replaceChildren(...all.filter(entry => folded.has(entry)).map(entry => entry.element));
+    bar.dataset.meshFolded = String(folded.size);
+  }
+
+  // A tool chosen in « ⋯ » closes it.
+  moreBody.addEventListener('click', event => { if ((event.target as HTMLElement).closest('button')) more.open = false; });
+  let width = 0;
+  const resize = new ResizeObserver(() => {
+    if (Math.abs(bar.clientWidth - width) < 1) return;
+    width = bar.clientWidth;
+    draw(true);
+  });
+  resize.observe(bar);
+
+  return {
+    element: bar,
+    /** Redraws when the mode, the kind of selection or the width changed (`force`: always). */
+    draw,
+    /** The display shown changed elsewhere (UV mode shows the checker). */
+    get display() { return display.value as DisplayMode; },
+    setDisplay(mode: DisplayMode) {
+      display.value = mode;
+      viewport.display(mode);
+    },
+    extrudeDistance: () => value(extrudeDistance, 0.05),
+    insetAmount: () => value(insetAmount, 0.02),
+    dispose() { resize.disconnect(); },
+  };
+}

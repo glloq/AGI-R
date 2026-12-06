@@ -60,16 +60,36 @@
 .mesh-empty { color: var(--muted); padding: 4px; }
 
 .mesh-center { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.mesh-bar { display: flex; align-items: flex-start; gap: 6px; padding: 3px 6px; border-bottom: 1px solid var(--line); background: #0f1820; }
-.mesh-tools { flex: 1; display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: center; min-width: 0; }
 .mesh-group, .mesh-segment { display: inline-flex; flex-wrap: wrap; gap: 2px; align-items: center; }
 .mesh-segment button[aria-pressed="true"] { background: #273942; color: var(--accent); }
-.mesh-camera { position: absolute; top: 4px; right: 4px; z-index: 2; display: flex; gap: 3px; align-items: center; padding: 2px 4px; border-radius: 6px; background: #0f1820cc; }
 .mesh-dock select { height: 24px; padding: 0 4px; }
-.mesh-camera select { width: auto; }
-.mesh-inline { display: inline-flex; gap: 3px; align-items: center; }
 .mesh-number { width: 58px; }
-.mesh-view { position: relative; flex: 1; min-height: 0; background: #16252c; overflow: hidden; }
+/* The bar over the top of the view (the rooms' .editor-topbar): tools of the mode and of the
+   selection, then the view's settings; what does not fit goes into « ⋯ » (topbar.ts). */
+.mesh-topbar { overflow: visible; gap: 6px; }
+.mesh-topbar .mesh-group, .mesh-topbar .mesh-segment { flex: none; flex-wrap: nowrap; }
+.mesh-topbar .mesh-number { height: 24px; width: 54px; padding: 0 3px; font-size: .74rem; }
+.mesh-topbar select { max-width: 96px; }
+.mesh-topbar input[type="color"] { flex: none; width: 30px; height: 24px; padding: 0 2px; }
+.mesh-topbar button[aria-pressed="true"] { background: #273942; border-color: #8fd0ea; color: var(--accent); }
+.mesh-topbar-space { flex: 1 1 0; min-width: 0; }
+.mesh-hint { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.mesh-topbar .mesh-note { white-space: nowrap; }
+.mesh-more { position: relative; flex: none; }
+.mesh-more[hidden] { display: none; }
+.mesh-more > summary { list-style: none; cursor: pointer; display: grid; place-items: center; width: 30px; height: 26px; border: 1px solid #3d535e; border-radius: 4px; font-weight: 700; }
+.mesh-more > summary::-webkit-details-marker { display: none; }
+.mesh-more[open] > summary { background: #273942; color: var(--accent); }
+.mesh-more-body { position: absolute; right: 0; top: 30px; z-index: 6; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 190px; max-width: 320px;
+  padding: 6px; border: 1px solid #2f4450; border-radius: 6px; background: rgba(12, 17, 21, .97); box-shadow: 0 6px 18px #0008; }
+.mesh-more-body .mesh-group { flex-wrap: wrap; }
+/* Over the view: the tool palette (right, under the bar) and the navigation cube (bottom right). */
+.mesh-view .mesh-view-tools button:disabled { opacity: .35; cursor: default; }
+.mesh-view[data-mesh-tool="select"] .mesh-view-input, .mesh-view[data-mesh-tool="move"] .mesh-view-input,
+.mesh-view[data-mesh-tool="rotate"] .mesh-view-input, .mesh-view[data-mesh-tool="scale"] .mesh-view-input { cursor: default; }
+.mesh-view[data-mesh-gizmo*=":"] .mesh-view-input { cursor: pointer; }
+/* clip, not hidden: nothing (a focused control, a menu) can scroll the view sideways. */
+.mesh-view { position: relative; flex: 1; min-height: 0; background: #16252c; overflow: clip; }
 .mesh-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .mesh-view-input { position: absolute; inset: 0; outline: none; touch-action: none; cursor: grab; }
 .mesh-view-input:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }

@@ -3,7 +3,7 @@ import {
 } from './mesh-asset';
 import { bounds, compact, faceIndex, type EditableMesh, type MeshFace, type Vec3 } from '../geometry/mesh';
 import { applyMatrix, separate } from '../geometry/operations';
-import { decompose, IDENTITY, invert, multiply, transformPoint } from '../geometry/matrix';
+import { compose, decompose, IDENTITY, invert, multiply, transformPoint } from '../geometry/matrix';
 
 /**
  * Editing commands of the Meshs atelier on asset documents (docs/49 § 7–8). Pure: each takes a
@@ -11,7 +11,16 @@ import { decompose, IDENTITY, invert, multiply, transformPoint } from '../geomet
  * author. Unchanged nodes and meshes are shared between the two documents (copy-on-write), which
  * keeps the undo history small.
  */
-const validate = (asset: MeshAsset) => meshAssetSchema.parse(asset);
+/**
+ * Checks an edited document against the schema and returns **the same objects**: the parsed copy
+ * is only used to throw on an invalid document. Unchanged nodes and meshes keep their identity
+ * (structural sharing): the history shares them and the view keeps their GPU buffers and
+ * materials (a parsed copy rebuilt every geometry and recompiled the shaders on each gesture).
+ */
+const validate = (asset: MeshAsset) => {
+  meshAssetSchema.parse(asset);
+  return asset;
+};
 
 const nodeOf = (asset: MeshAsset, id: string) => {
   const node = asset.nodes.find(item => item.id === id);
@@ -291,6 +300,72 @@ export function nodesBounds(asset: MeshAsset, ids: readonly string[]) {
     for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k]!, box.min[k]!); max[k] = Math.max(max[k]!, box.max[k]!); }
   }
   return min[0] === Infinity ? undefined : { min, max };
+}
+
+/**
+ * Turns nodes by `degrees` about the world axis `axis` through the world point `pivot` (the
+ * gizmo's rings). Exact: the turned world matrix is expressed again in each parent's space.
+ * Locked nodes stay. A child moves with its parent: give the top-most nodes.
+ */
+export function rotateNodes(asset: MeshAsset, ids: readonly string[], axis: 0 | 1 | 2, degrees: number, pivot: Vec3): MeshAsset {
+  const angles: Vec3 = [0, 0, 0];
+  angles[axis] = degrees;
+  const turn = multiply(compose(pivot, angles, [1, 1, 1]), compose([-pivot[0], -pivot[1], -pivot[2]], [0, 0, 0], [1, 1, 1]));
+  let next = asset;
+  for (const id of ids) {
+    const node = nodeOf(next, id);
+    if (node.locked) continue;
+    const local = multiply(invert(parentMatrix(next, node.parent)), multiply(turn, worldMatrix(next, id)));
+    next = updateNode(next, id, decompose(local));
+  }
+  return next;
+}
+
+/**
+ * Scales nodes by `factor` along the world axes about the world point `pivot` (the gizmo's
+ * handles): the origin of each node moves away from the pivot, and its own scale grows on the
+ * axis of its own that lies along each world axis. Exact for elements turned by quarter turns
+ * (the usual case of a low-poly asset); for other angles, the nearest axis takes the factor.
+ */
+export function scaleNodes(asset: MeshAsset, ids: readonly string[], factor: Vec3, pivot: Vec3): MeshAsset {
+  let next = asset;
+  for (const id of ids) {
+    const node = nodeOf(next, id);
+    if (node.locked) continue;
+    const world = worldMatrix(next, id);
+    const origin: Vec3 = [world[12]!, world[13]!, world[14]!];
+    const moved = origin.map((value, k) => pivot[k]! + (value - pivot[k]!) * factor[k]!) as Vec3;
+    const scale = node.scale.map((value, local) => {
+      const column = [world[local * 4]!, world[local * 4 + 1]!, world[local * 4 + 2]!].map(Math.abs);
+      const along = column.indexOf(Math.max(...column));
+      return Math.round(value * factor[along]! * 1e6) / 1e6;
+    }) as Vec3;
+    const position = transformPoint(invert(parentMatrix(next, node.parent)), moved).map(value => Math.round(value * 1e6) / 1e6) as Vec3;
+    next = updateNode(next, id, { position, scale });
+  }
+  return next;
+}
+
+/**
+ * A world direction (`vector`) in the space of a node (its vertices): what a world move, axis or
+ * factor becomes for its geometry. Not normalised.
+ */
+export function toNodeSpace(asset: MeshAsset, id: string, vector: Vec3): Vec3 {
+  const inverse = invert(worldMatrix(asset, id));
+  const a = transformPoint(inverse, vector);
+  const o = transformPoint(inverse, [0, 0, 0]);
+  return [a[0] - o[0], a[1] - o[1], a[2] - o[2]];
+}
+
+/** Which of a node's own axes lies along each world axis (for factors given in world axes). */
+export function worldAxesOf(asset: MeshAsset, id: string): [number, number, number] {
+  const world = worldMatrix(asset, id);
+  const result: [number, number, number] = [0, 1, 2];
+  for (let local = 0; local < 3; local++) {
+    const column = [world[local * 4]!, world[local * 4 + 1]!, world[local * 4 + 2]!].map(Math.abs);
+    result[local] = column.indexOf(Math.max(...column));
+  }
+  return result;
 }
 
 /** Moves nodes so that their lowest point rests on y = 0 (« Poser au sol »). */

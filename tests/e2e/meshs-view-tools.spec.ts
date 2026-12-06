@@ -1,0 +1,184 @@
+// Outils de la vue Meshs (docs/49 § 5.3–5.4) : ceux de l'éditeur de salle — cube de navigation,
+// zoom et hauteur ; palette Vue / Sélection / Déplacer / Tourner / Échelle avec le gizmo des salles —
+// et la barre du haut, qui montre les outils du mode et de la sélection et replie le reste dans « ⋯ ».
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+async function openMeshs(page: Page, width = 1280, height = 720) {
+  await page.setViewportSize({ width, height });
+  await page.goto('./?page=sandbox');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await expect(page.locator('[data-mesh-dock]')).toBeVisible();
+}
+
+const viewport = (page: Page) => page.locator('[data-mesh-viewport]');
+const field = (page: Page, name: string) => page.locator(`[data-mesh-field="${name}"]`);
+
+/**
+ * The screen point of a handle of the gizmo: points around the view's centre are hovered (real
+ * pointer events on the view) until the view reports that handle under the pointer.
+ */
+async function handle(page: Page, view: Locator, axis: 'x' | 'y' | 'z') {
+  // The image of the current view is drawn: the gizmo and the camera are where they are seen.
+  await expect(viewport(page)).not.toHaveAttribute('data-mesh-pending', /.*/);
+  const found = await view.evaluate((layer, wanted) => {
+    const rect = layer.getBoundingClientRect();
+    const host = layer.closest<HTMLElement>('[data-mesh-viewport]')!;
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    for (let radius = 16; radius <= 300; radius += 6) {
+      for (let step = 0; step < 72; step++) {
+        const angle = (step / 72) * Math.PI * 2;
+        const x = cx + Math.cos(angle) * radius;
+        const y = cy + Math.sin(angle) * radius;
+        layer.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, buttons: 0, bubbles: true }));
+        if (host.dataset.meshGizmo?.endsWith(`:${wanted}`)) return { x, y, dx: Math.cos(angle), dy: Math.sin(angle) };
+      }
+    }
+    return undefined;
+  }, axis);
+  expect(found, `poignée ${axis} trouvée`).toBeDefined();
+  return found!;
+}
+
+async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8);
+  await page.mouse.up();
+}
+
+test('Meshs : cube de navigation, zoom et hauteur des salles, dans la vue de l’atelier', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  const bar = viewport(page).locator('.editor-camera');
+  await expect(bar).toBeVisible();
+  const cube = bar.locator('[data-view-cube]');
+  // « Face » : yaw 0, pitch 0. « Dessus » : the camera looks down.
+  await bar.getByRole('button', { name: 'Vue de face' }).press('Enter');
+  await expect(cube).toHaveAttribute('style', /rotateX\(-?0rad\) rotateY\(-?0rad\)/);
+  await bar.getByRole('button', { name: 'Vue de dessus' }).press('Enter');
+  await expect(cube).toHaveAttribute('style', /rotateX\(-1\.5/);
+  await bar.getByRole('button', { name: 'Vue de dessous' }).press('Enter');
+  await expect(cube).toHaveAttribute('style', /rotateX\(1\.5/);
+  // Zoom: one step closer moves the slider up; the image follows (one frame, then rest).
+  const zoom = bar.locator('[data-view-zoom]');
+  const before = Number(await zoom.inputValue());
+  await bar.locator('[data-view-step="zoom-in"]').click();
+  await expect.poll(async () => Number(await zoom.inputValue())).toBeGreaterThan(before);
+  // Height: the point looked at rises.
+  const height = bar.locator('[data-view-height]');
+  const low = Number(await height.inputValue());
+  await bar.locator('[data-view-step="up"]').click();
+  await expect.poll(async () => Number(await height.inputValue())).toBeGreaterThan(low);
+  // The camera's pivot shows while it moves, then goes (one last image); then nothing is drawn.
+  await page.waitForTimeout(800);
+  await expect(viewport(page)).not.toHaveAttribute('data-mesh-pending', /.*/);
+  const frames = await viewport(page).getAttribute('data-mesh-frames');
+  await page.waitForTimeout(900);
+  await expect(viewport(page)).toHaveAttribute('data-mesh-frames', frames!);
+});
+
+test('Meshs : déplacer, tourner, mettre à l’échelle au gizmo — un pas d’historique par geste', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  const view = page.locator('[data-mesh-view]');
+  await view.focus();
+  await page.keyboard.press('f');
+  // « Déplacer » (G): the arrows on the selection.
+  await page.keyboard.press('g');
+  await expect(viewport(page)).toHaveAttribute('data-mesh-tool', 'move');
+  await expect(viewport(page)).toHaveAttribute('data-mesh-gizmo', 'move');
+  let point = await handle(page, view, 'x');
+  await drag(page, point, { x: point.x + point.dx * 80, y: point.y + point.dy * 80 });
+  await expect.poll(async () => Number(await field(page, 'position-0').inputValue())).toBeGreaterThan(0.05);
+  expect(Number(await field(page, 'position-1').inputValue())).toBeCloseTo(0.2, 5);
+  await page.locator('[data-mesh-undo]').click();
+  await expect(field(page, 'position-0')).toHaveValue('0');
+
+  // « Tourner » (R): a quarter turn of the vertical ring, by steps of 15°.
+  await view.focus();
+  await page.keyboard.press('f');
+  await page.keyboard.press('r');
+  await expect(viewport(page)).toHaveAttribute('data-mesh-gizmo', 'rotate');
+  point = await handle(page, view, 'y');
+  const box = (await view.boundingBox())!;
+  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  // Around the centre: the pointer sweeps a quarter of the ring.
+  const turned = { x: centre.x - (point.y - centre.y), y: centre.y + (point.x - centre.x) };
+  await drag(page, point, turned);
+  await expect.poll(async () => Math.abs(Number(await field(page, 'rotation-1').inputValue()))).toBeGreaterThan(10);
+  expect(Number(await field(page, 'rotation-1').inputValue()) % 15).toBeCloseTo(0, 3);
+
+  // « Échelle » (S): the X handle pulled outwards makes the box longer (turn undone: X is its own X).
+  await page.locator('[data-mesh-undo]').click();
+  await expect(field(page, 'rotation-1')).toHaveValue('0');
+  await view.focus();
+  await page.keyboard.press('f');
+  await page.keyboard.press('s');
+  await expect(viewport(page)).toHaveAttribute('data-mesh-gizmo', 'scale');
+  await expect(page.locator('[data-mesh-keep]')).toBeVisible();
+  point = await handle(page, view, 'x');
+  await drag(page, point, { x: point.x + point.dx * 60, y: point.y + point.dy * 60 });
+  await expect.poll(async () => Number(await field(page, 'scale-0').inputValue())).toBeGreaterThan(1.04);
+  expect(Number(await field(page, 'scale-1').inputValue())).toBe(1);
+});
+
+test('Meshs : en Modélisation, le gizmo déplace la face choisie', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="model"]').click();
+  const view = page.locator('[data-mesh-view]');
+  await view.focus();
+  await page.keyboard.press('f');
+  // « Dessus »: the click at the centre picks the top face.
+  await page.locator('.editor-camera').getByRole('button', { name: 'Vue de dessus' }).press('Enter');
+  const box = (await view.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator('[data-mesh-status]')).toContainText('1 face(s)');
+  await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
+  await page.locator('[data-mesh-view-tool="move"]').click();
+  await expect(viewport(page)).toHaveAttribute('data-mesh-gizmo', 'move');
+  const point = await handle(page, view, 'y');
+  await drag(page, point, { x: point.x + point.dx * 50, y: point.y + point.dy * 50 });
+  await expect(page.locator('[data-mesh-fact="size"]')).not.toHaveText('0.40 × 0.40 × 0.40 m');
+  await expect(page.locator('[data-mesh-status]')).toHaveAttribute('data-triangles', '12');
+  // Outside Assemblage and Modélisation the transform tools rest.
+  await page.locator('[data-mesh-mode="paint"]').click();
+  await expect(page.locator('[data-mesh-view-tool="move"]')).toBeDisabled();
+  await expect(viewport(page)).toHaveAttribute('data-mesh-tool', 'select');
+});
+
+test('Meshs : la barre du haut montre les outils du mode et de la sélection ; trop étroite, elle replie le reste dans « ⋯ »', async ({ page }) => {
+  await openMeshs(page, 1024, 600);
+  const bar = page.locator('[data-mesh-tools]');
+  // Nothing yet: a hint, no action on a selection.
+  await expect(bar.locator('[data-mesh-hint]')).toBeVisible();
+  await expect(bar.locator('[data-mesh-action="duplicate"]')).toHaveCount(0);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await expect(bar.locator('[data-mesh-action="duplicate"]')).toBeVisible();
+  await expect(page.locator('[data-mesh-action="group"]')).toHaveCount(0);
+  await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
+  await page.locator('[data-mesh-tree] [data-mesh-node] .mesh-tree-name').first().click({ modifiers: ['Shift'] });
+  await expect(page.locator('[data-mesh-action="group"]')).toHaveCount(1);
+  // Modélisation with a face: the main verbs stay in the bar; at 1 024 px the rest is in « ⋯ ».
+  await page.locator('[data-mesh-mode="model"]').click();
+  await expect(bar.locator('[data-mesh-hint]')).toBeVisible();
+  const view = page.locator('[data-mesh-view]');
+  await view.focus();
+  await page.keyboard.press('f');
+  const box = (await view.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(bar.locator(':scope > .mesh-group [data-mesh-action="extrude"]')).toBeVisible();
+  const more = bar.locator('[data-mesh-more]');
+  await expect(more).toBeVisible();
+  expect(Number(await bar.getAttribute('data-mesh-folded'))).toBeGreaterThan(0);
+  await more.locator('summary').click();
+  await expect(more.locator('[data-mesh-action="smooth"]')).toBeVisible();
+  await more.locator('[data-mesh-action="smooth"]').click();
+  await expect(more).not.toHaveAttribute('open', /.*/);
+  // Nothing of the bar spills out of the view.
+  const overflow = await bar.evaluate(element => element.scrollWidth - element.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+});

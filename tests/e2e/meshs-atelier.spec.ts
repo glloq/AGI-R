@@ -24,6 +24,8 @@ test('Meshs : créer, modeler, peindre, enregistrer, publier, réutiliser dans l
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
   const roomItems = () => page.locator('[data-tree-item]').evaluateAll(items => items.map(item => (item as HTMLElement).dataset.treeItem).join(','));
+  // The room's tree is drawn before it is read (the room's state is compared at the end).
+  await expect(page.locator('[data-tree-item]').first()).toBeAttached();
   const before = await roomItems();
   const ateliers = page.getByRole('group', { name: 'Ateliers' });
   await ateliers.getByRole('button', { name: 'Meshs' }).click();

@@ -9,7 +9,7 @@ import { mountLibrary } from './library';
 import { MeshEditorModel, meshModes, type MeshMode } from './model';
 import { AssetLibrary, download, exportForBlender, importGlb, newAssetId, nowIso, publishAsset } from './persistence';
 import { mountViewport } from './viewport';
-import type { DisplayMode, ViewPreset } from '../../rendering/mesh-asset/viewport-scene';
+import { mountTopBar } from './topbar';
 
 /** What the Lab gives the atelier. */
 export interface MeshEditorHost {
@@ -66,21 +66,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   // ——— View ———
   const view = h('div', { className: 'mesh-view' });
   view.dataset.meshViewport = '';
-  const tools = h('div', { className: 'mesh-tools', role: 'toolbar', ariaLabel: 'Outils du mode' });
-  tools.dataset.meshTools = '';
-  const display = h('select', { title: 'Affichage' });
-  display.setAttribute('aria-label', 'Affichage');
-  for (const [value, label] of [['solid', 'Solide'], ['flat', 'Plat'], ['colors', 'Couleurs'], ['wire', 'Filaire'], ['checker', 'Damier UV'], ['normals', 'Normales']] as const) display.append(h('option', { value, textContent: label }));
-  display.onchange = () => viewport.display(display.value as DisplayMode);
-  const views = h('select', { title: 'Vue' });
-  views.setAttribute('aria-label', 'Vue');
-  for (const [value, label] of [['three-quarter', '3/4'], ['front', 'Face'], ['back', 'Arrière'], ['left', 'Gauche'], ['right', 'Droite'], ['top', 'Dessus'], ['bottom', 'Dessous']] as const) views.append(h('option', { value, textContent: label }));
-  views.onchange = () => viewport.view(views.value as ViewPreset);
-  const ortho = h('input', { type: 'checkbox' });
-  ortho.setAttribute('aria-label', 'Vue orthographique');
-  ortho.onchange = () => viewport.projection(ortho.checked);
-  const camera = h('div', { className: 'mesh-camera' }, display, views, h('label', { className: 'mesh-inline' }, ortho, 'Ortho'), button('Cadrer', () => viewport.frame(), 'Cadrer la sélection ou l’asset (F)'));
-  const center = h('section', { className: 'mesh-center' }, h('div', { className: 'mesh-bar' }, tools), view);
+  const center = h('section', { className: 'mesh-center' }, view);
 
   // ——— Status ———
   const status = h('footer', { className: 'mesh-status', role: 'status' });
@@ -99,8 +85,9 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     }
   });
   let leased: ReturnType<typeof startSession> | undefined;
-  // The camera controls float over the view's top-right corner: the tools keep the whole bar.
-  view.append(camera);
+  // The bar over the top of the view: the tools of the mode and of what is chosen, then the view's settings.
+  const topBar = mountTopBar(model, viewport);
+  view.append(topBar.element);
   const inspector = mountInspector(model, { measured: () => viewport.scene.measured, publish: () => void publish(), save: () => void save() });
   const left = mountLibrary(model, library, {
     open: async id => {
@@ -127,90 +114,6 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     status: text => model.report(text),
   });
   dock.replaceChildren(header, modeBar, h('div', { className: 'mesh-body' }, left.element, center, inspector.element), h('div', { className: 'mesh-statusbar' }, status, message));
-
-  // ——— Toolbox (per mode) ———
-  const numberInput = (value: number, label: string, step: number, data: string) => {
-    const control = h('input', { type: 'number', value: String(value), step: String(step) });
-    control.setAttribute('aria-label', label);
-    control.dataset.meshTool = data;
-    control.className = 'mesh-number';
-    return control;
-  };
-  const extrudeDistance = numberInput(0.05, 'Distance d’extrusion (m)', 0.01, 'extrude-distance');
-  const insetAmount = numberInput(0.02, 'Retrait de l’inset (m)', 0.005, 'inset-amount');
-  const weldDistance = numberInput(0.001, 'Distance de soudure (m)', 0.001, 'weld-distance');
-  const arrayCount = numberInput(3, 'Nombre de copies', 1, 'array-count');
-  const arrayStep = numberInput(0.5, 'Pas (m) en X', 0.05, 'array-step');
-  const uvDensity = numberInput(1, 'Densité UV (répétitions par mètre)', 0.25, 'uv-density');
-  const paintColor = h('input', { type: 'color' });
-  paintColor.setAttribute('aria-label', 'Couleur de peinture');
-  paintColor.dataset.meshTool = 'paint-color';
-  paintColor.oninput = () => { model.color = Number.parseInt(paintColor.value.slice(1), 16); };
-  const value = (input: HTMLInputElement, fallback: number) => (Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : fallback);
-  const tool = (label: string, action: () => unknown, title: string, data: string) => button(label, () => { action(); viewport.focus(); }, title, { meshAction: data });
-  const elementSwitch = () => {
-    const faces = tool('Faces', () => model.setElement('face'), 'Choisir des faces (Tab)', 'element-face');
-    const vertices = tool('Sommets', () => model.setElement('vertex'), 'Choisir des sommets (Tab)', 'element-vertex');
-    faces.setAttribute('aria-pressed', String(model.element === 'face'));
-    vertices.setAttribute('aria-pressed', String(model.element === 'vertex'));
-    return h('span', { className: 'mesh-segment' }, faces, vertices);
-  };
-  const group = (...children: HTMLElement[]) => h('span', { className: 'mesh-group' }, ...children);
-
-  function drawTools() {
-    const items: HTMLElement[] = [];
-    switch (model.mode) {
-      case 'assemble':
-        items.push(
-          group(tool('Dupliquer', () => model.duplicate(false), 'Copie indépendante (Ctrl+D)', 'duplicate'), tool('Copie liée', () => model.duplicate(true), 'Copie qui partage la géométrie (Alt+D)', 'duplicate-linked'),
-            tool('Supprimer', () => model.remove(), 'Supprimer (Suppr)', 'remove')),
-          group(tool('Grouper', () => model.group(), 'Grouper la sélection (Ctrl+G)', 'group'), tool('Dégrouper', () => model.ungroup(), 'Dégrouper', 'ungroup'), tool('Fusionner', () => model.merge(), 'Fusion géométrique en un mesh', 'merge')),
-          group(tool('Au sol', () => model.dropToGround(), 'Poser la sélection au sol', 'drop'), tool('Origine', () => model.originToBase(), 'Origine de l’asset au centre de sa base', 'origin'),
-            tool('Aligner X', () => model.align(0, 'center'), 'Centrer sur l’élément actif en X', 'align-x'), tool('Aligner Y', () => model.align(1, 'min'), 'Même base que l’élément actif', 'align-y'), tool('Aligner Z', () => model.align(2, 'center'), 'Centrer sur l’élément actif en Z', 'align-z')),
-          group(tool('Miroir X', () => model.mirrorCopy(0), 'Copie miroir liée en X', 'mirror-copy'), arrayCount, arrayStep,
-            tool('Répéter', () => model.array('linear', value(arrayCount, 3), [value(arrayStep, 0.5), 0, 0]), 'Copies liées en ligne (X)', 'array-linear'),
-            tool('Cercle', () => model.array('circular', value(arrayCount, 3) + 1), 'Copies liées en cercle autour de Y', 'array-circular')),
-          group(tool('Appliquer', () => model.applyTransform(), 'Écrire la transformation dans les sommets', 'apply-transform')));
-        break;
-      case 'model':
-        items.push(elementSwitch(),
-          group(tool('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all'), tool('Lié', () => model.selectLinked(), 'Partie connectée (L)', 'select-linked')),
-          group(extrudeDistance, tool('Extruder', () => model.extrude(value(extrudeDistance, 0.05)), 'Extruder les faces (E)', 'extrude'),
-            insetAmount, tool('Inset', () => model.inset(value(insetAmount, 0.02)), 'Inset des faces (I)', 'inset')),
-          group(tool('Supprimer', () => model.deleteElements(), 'Supprimer faces ou sommets (Suppr)', 'delete-elements'), tool('Inverser', () => model.flip(), 'Inverser les normales', 'flip'),
-            tool('Boucher', () => model.fill(), 'Boucher les trous', 'fill'), tool('Séparer', () => model.separate(), 'Les faces choisies deviennent un élément', 'separate')),
-          group(weldDistance, tool('Souder', () => model.weld(value(weldDistance, 0.001)), 'Souder les sommets proches', 'weld'),
-            tool('Miroir X', () => model.mirrorGeometry(0), 'Symétrie de la géométrie en X (soudée)', 'mirror-x'), tool('Aplatir Y', () => model.flatten(1), 'Aligner les sommets choisis en Y', 'flatten-y')),
-          group(tool('Lisse', () => model.smooth(true), 'Ombrage lisse', 'smooth'), tool('Plat', () => model.smooth(false), 'Ombrage plat', 'flat')));
-        break;
-      case 'paint':
-        paintColor.value = `#${model.color.toString(16).padStart(6, '0')}`;
-        items.push(elementSwitch(), group(paintColor, tool('Peindre', () => model.paint('selection'), 'Peindre la sélection (P)', 'paint'), tool('Tout l’élément', () => model.paint('object'), 'Peindre tout l’élément', 'paint-object')),
-          group(tool('Pipette', () => viewport.pipette(true), 'Prendre la couleur d’une face (clic dans la vue)', 'pipette'), tool('Même couleur', () => model.selectSameColor(), 'Choisir les faces de même couleur', 'same-color'),
-            tool('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all')));
-        break;
-      case 'uv':
-        items.push(group(tool('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all')), group(uvDensity,
-          tool('Boîte', () => model.project('box', value(uvDensity, 1)), 'Projection boîte', 'uv-box'), tool('Plan X', () => model.project('planar-x', value(uvDensity, 1)), 'Projection plane X', 'uv-x'),
-          tool('Plan Y', () => model.project('planar-y', value(uvDensity, 1)), 'Projection plane Y', 'uv-y'), tool('Plan Z', () => model.project('planar-z', value(uvDensity, 1)), 'Projection plane Z', 'uv-z'),
-          tool('Cylindre', () => model.project('cylinder', value(uvDensity, 1)), 'Projection cylindrique', 'uv-cylinder'), tool('Retirer', () => model.clearUv(), 'Retirer les UV', 'uv-clear')),
-        group(tool('Damier', () => { display.value = 'checker'; viewport.display('checker'); }, 'Afficher le damier de contrôle', 'uv-checker')));
-        break;
-      case 'textures':
-        items.push(h('span', { className: 'mesh-note', textContent: 'Textures : lot M08, non disponible dans cette version.' }));
-        break;
-      case 'optimize':
-        items.push(group(tool('Nettoyer', () => model.clean(), 'Souder, retirer les faces dégénérées et sommets isolés, réorienter', 'clean'),
-          weldDistance, tool('Souder', () => model.weld(value(weldDistance, 0.001)), 'Souder les sommets proches', 'weld'),
-          tool('Partager les matériaux', () => model.shareMaterials(), 'Fusionner les matériaux identiques (moins d’appels de dessin)', 'share-materials')));
-        break;
-      case 'configure':
-        items.push(elementSwitch(), group(tool('Protéger', () => model.protect(true), 'Protéger les faces choisies (indices)', 'protect'), tool('Libérer', () => model.protect(false), 'Retirer la protection', 'unprotect')),
-          group(tool('Origine', () => model.originToBase(), 'Origine au centre de la base', 'origin')));
-        break;
-    }
-    tools.replaceChildren(...items);
-  }
 
   function drawStatus() {
     const { asset, selection } = model;
@@ -241,18 +144,30 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     if (reason === 'mode') {
       for (const control of modeButtons) control.setAttribute('aria-pressed', String(control.dataset.meshMode === model.mode));
       dock.dataset.activeMode = model.mode;
-      if (model.mode === 'uv' && display.value !== 'checker') { display.value = 'checker'; viewport.display('checker'); }
-      else if (model.mode !== 'uv' && display.value === 'checker') { display.value = 'solid'; viewport.display('solid'); }
-      drawTools();
+      if (model.mode === 'uv' && topBar.display !== 'checker') topBar.setDisplay('checker');
+      else if (model.mode !== 'uv' && topBar.display === 'checker') topBar.setDisplay('solid');
+      viewport.tools.draw();
     }
-    if (reason === 'selection' || reason === 'mode') drawTools();
-    if (reason !== 'message') {
-      left.drawTree();
-      inspector.draw();
-    }
+    if (reason !== 'message' && reason !== 'saved') topBar.draw();
     if (reason === 'document') left.draw();
-    drawStatus();
+    // An edit (a drag sends one per pointer move) redraws the panels at most 20 times a second;
+    // anything else (selection, mode, open, undo) at once.
+    if (reason === 'change') {
+      panelsTimer ??= setTimeout(panels, 50);
+      return;
+    }
+    if (reason !== 'message') panels();
+    else drawStatus();
   });
+  let panelsTimer: ReturnType<typeof setTimeout> | undefined;
+  function panels() {
+    clearTimeout(panelsTimer);
+    panelsTimer = undefined;
+    if (!on) return;
+    left.drawTree();
+    inspector.draw();
+    drawStatus();
+  }
 
   async function task(action: () => Promise<string | undefined>) {
     if (busy) return;
@@ -345,8 +260,13 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (key === 'f') viewport.frame();
     else if (key === 'a') model.selectAll();
     else if (key === 'l') model.selectLinked();
-    else if (key === 'e' && model.mode === 'model') model.extrude(value(extrudeDistance, 0.05));
-    else if (key === 'i' && model.mode === 'model') model.inset(value(insetAmount, 0.02));
+    else if (key === 'e' && model.mode === 'model') model.extrude(topBar.extrudeDistance());
+    else if (key === 'i' && model.mode === 'model') model.inset(topBar.insetAmount());
+    else if (key === 'h') viewport.tools.setTool('view');
+    else if (key === 'v') viewport.tools.setTool('select');
+    else if (key === 'g') viewport.tools.setTool('move');
+    else if (key === 'r') viewport.tools.setTool('rotate');
+    else if (key === 's') viewport.tools.setTool('scale');
     else if (key === 'p' && model.mode === 'paint') model.paint('selection');
     else if (key === 'tab') model.setElement(model.element === 'face' ? 'vertex' : 'face');
     else if (/^[1-7]$/.test(key)) setMode(meshModes[Number(key) - 1]!.id);
@@ -394,7 +314,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       viewport.open();
       for (const control of modeButtons) control.setAttribute('aria-pressed', String(control.dataset.meshMode === model.mode));
       dock.dataset.activeMode = model.mode;
-      drawTools();
+      viewport.tools.draw();
+      topBar.draw();
       left.drawTree();
       inspector.draw();
       drawStatus();
@@ -419,8 +340,10 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     dispose() {
       modeWatch.disconnect();
       clearInterval(sessionWatch);
+      clearTimeout(panelsTimer);
       window.removeEventListener('keydown', keys, { capture: true });
       void setOn(false);
+      topBar.dispose();
       viewport.dispose();
     },
   };

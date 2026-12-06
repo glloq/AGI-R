@@ -35,7 +35,7 @@ import { groundAt } from '../runtime/terrain';
 /** Lab debug layers (colliders, lights, zones, optics): their module loads when one is first ticked. */
 type DebugModule = typeof import('./debug-layers');
 const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false };
-import { GIZMO_SCALE, RING_RADIUS } from '../runtime/editor-pick';
+import { TransformGizmo } from './transform-gizmo';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import { LowPolyRobot } from './robot-lowpoly';
 import { robotDimensions } from '../runtime/robot';
@@ -166,12 +166,10 @@ export class View {
   private readonly smoothed = new T.Vector3();
   private readonly smoothedLook = new T.Vector3();
   /** Edit mode transform gizmo: three arrows (move), three rings (turns) or three cube handles (scale). */
-  private readonly gizmo = new T.Group();
+  private readonly gizmo = new TransformGizmo();
   /** Pivot of the edit camera (editor only, made the first time it is shown). */
   private pivot: EditorPivot | undefined;
   private pivotShown = false;
-  private gizmoMode: 'move' | 'rotate' | 'scale' | undefined;
-  private readonly gizmoParts = new Map<string, T.Mesh>();
   private cutKey = '';
   private readonly hemisphere = new T.HemisphereLight('#e8f8ff', '#445260', 2);
   /**
@@ -366,7 +364,7 @@ export class View {
     this.ghost.renderOrder = 2;
     (this.ghost.material as T.LineBasicMaterial).depthTest = false;
     this.scene.add(this.ghost);
-    this.buildGizmo();
+    this.scene.add(this.gizmo.group);
     this.wires.visible = false;
     this.wires.renderOrder = 2;
     this.wires.frustumCulled = false;
@@ -826,7 +824,7 @@ export class View {
       if (orbit.tilt) this.camera.rotateX(orbit.tilt);
       if (this.editable) this.cutAway(target);
       // The gizmo keeps the same size on screen whatever the distance.
-      if (this.gizmo.visible) this.gizmo.scale.setScalar(this.camera.position.distanceTo(this.gizmo.position) * GIZMO_SCALE);
+      this.gizmo.fit(this.camera.position.distanceTo(this.gizmo.group.position));
       this.expose('orbitDistance', placed.distance.toFixed(2));
     }
     if (this.transition) {
@@ -1273,56 +1271,11 @@ export class View {
     this.changes++;
   }
 
-  private buildGizmo() {
-    const colors = { x: 0xff5a5a, y: 0x5ee07a, z: 0x5aa8ff } as const;
-    const shaft = new T.CylinderGeometry(0.025, 0.025, 0.8, 6).translate(0, 0.4, 0);
-    const head = new T.ConeGeometry(0.08, 0.2, 10).translate(0, 0.9, 0);
-    const ring = new T.TorusGeometry(RING_RADIUS, 0.022, 6, 48);
-    // Scale handles: the same shaft as the arrows, ended by a cube (drawn along +Y, then turned).
-    const knob = new T.BoxGeometry(0.15, 0.15, 0.15).translate(0, 0.88, 0);
-    for (const axis of ['x', 'y', 'z'] as const) {
-      const material = new T.MeshBasicMaterial({ color: colors[axis], depthTest: false, transparent: true, opacity: 0.95 });
-      material.userData.base = colors[axis];
-      const arrow = new T.Group();
-      arrow.add(new T.Mesh(shaft, material), new T.Mesh(head, material));
-      // Arrows are built along +Y: turn them to +X and +Z.
-      if (axis === 'x') arrow.rotation.z = -Math.PI / 2;
-      if (axis === 'z') arrow.rotation.x = Math.PI / 2;
-      arrow.name = `move-${axis}`;
-      const torus = new T.Mesh(ring, material);
-      // A torus lies in XY (normal Z): turn it so its normal is the axis.
-      if (axis === 'x') torus.rotation.y = Math.PI / 2;
-      if (axis === 'y') torus.rotation.x = Math.PI / 2;
-      torus.name = `rotate-${axis}`;
-      const handle = new T.Group();
-      handle.add(new T.Mesh(shaft, material), new T.Mesh(knob, material));
-      handle.rotation.copy(arrow.rotation);
-      handle.name = `scale-${axis}`;
-      this.gizmoParts.set(axis, torus);
-      for (const part of [arrow, torus, handle]) part.renderOrder = 4;
-      for (const group of [arrow, handle]) group.children.forEach(child => { child.renderOrder = 4; });
-      this.gizmo.add(arrow, torus, handle);
-    }
-    this.gizmo.visible = false;
-    this.scene.add(this.gizmo);
-  }
-
   /** Edit mode: shows the move arrows, rotation rings or scale handles at `center` (undefined hides them); `hot` is highlighted. */
   setGizmo(mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z') {
-    this.gizmoMode = center ? mode : undefined;
-    this.gizmo.visible = Boolean(this.gizmoMode);
-    if (center) this.gizmo.position.set(center[0]!, center[1]!, center[2]!);
-    for (const child of this.gizmo.children) child.visible = child.name.startsWith(mode ?? '-');
-    const seen = new Set<T.Material>();
-    this.gizmo.traverse(node => {
-      if (!(node instanceof T.Mesh) || seen.has(node.material)) return;
-      seen.add(node.material);
-      const material = node.material as T.MeshBasicMaterial;
-      const axis = node.parent?.name.slice(-1) ?? node.name.slice(-1);
-      material.color.set(hot && axis === hot ? 0xffe066 : material.userData.base);
-    });
+    this.gizmo.set(mode, center, hot);
     // Read by the browser tests: the tool shown and the handle under the pointer.
-    this.expose('editGizmo', this.gizmoMode ? `${this.gizmoMode}${hot ? `:${hot}` : ''}` : 'off');
+    this.expose('editGizmo', this.gizmo.mode ? `${this.gizmo.mode}${hot ? `:${hot}` : ''}` : 'off');
     this.changes++;
   }
 
@@ -1667,12 +1620,7 @@ export class View {
     this.selection.dispose();
     this.ghost.dispose();
     this.wires.geometry.dispose();
-    this.gizmo.traverse(node => {
-      if (node instanceof T.Mesh) {
-        node.geometry.dispose();
-        (node.material as T.Material).dispose();
-      }
-    });
+    this.gizmo.dispose();
     this.contact.dispose();
     this.wires.material.dispose();
     this.guides.geometry.dispose();

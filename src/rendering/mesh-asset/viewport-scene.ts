@@ -7,6 +7,8 @@ import { edgeFaces, edgeEnds, type EditableMesh } from '../../geometry/mesh';
 import { triangulateFace } from '../../geometry/triangulate';
 import { hiddenInTree, meshOf, worldMatrix, type AssetResolver, type MeshAsset } from '../../content/mesh-asset';
 import { compileFor, geometryOf, materialFor, mergedAssetObject } from './three-asset';
+import { TransformGizmo } from '../transform-gizmo';
+import { EditorPivot } from '../editor-pivot';
 
 /**
  * The 3D scene of the Meshs atelier (docs/49 § 11). It owns its geometries and materials; it
@@ -80,13 +82,17 @@ export class AssetViewportScene {
   private asset: MeshAsset | undefined;
   /** What the last frame cost (renderer counters, measured). */
   measured = { calls: 0, triangles: 0, frames: 0 };
+  /** Move arrows, rotation rings or scale handles on the selection (the rooms' gizmo). */
+  readonly gizmo = new TransformGizmo(10);
+  /** The point the camera turns around, shown while the camera moves (the rooms' pivot). */
+  private readonly pivot = new EditorPivot();
 
   constructor() {
     this.scene.background = new Color('#101d27');
     const sun = new DirectionalLight(0xffffff, 2.2);
     sun.position.set(3, 6, 4);
-    this.scene.add(new HemisphereLight(0xe8f8ff, 0x445260, 1.2), new AmbientLight(0xffffff, 0.5), sun, this.grid, this.root, this.overlays);
-    this.owned.push(this.grid, this.normalMaterial);
+    this.scene.add(new HemisphereLight(0xe8f8ff, 0x445260, 1.2), new AmbientLight(0xffffff, 0.5), sun, this.grid, this.root, this.overlays, this.gizmo.group, this.pivot.group);
+    this.owned.push(this.grid, this.normalMaterial, this.gizmo, this.pivot);
   }
 
   get camera() {
@@ -285,10 +291,28 @@ export class AssetViewportScene {
     this.distance = Math.max(0.03, Math.min(150, this.distance * factor));
   }
 
-  private placeCamera(aspect: number) {
+  /** Where the camera stands (world): `distance` from the target, along yaw and pitch. */
+  cameraPosition() {
     const offset = new Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
+    return offset.multiplyScalar(this.distance).add(this.target);
+  }
+
+  /**
+   * Length of the gizmo's arrows (m) at `center`: constant on screen. In orthographic projection
+   * the scale of the screen is the orbit distance, wherever the gizmo is.
+   */
+  gizmoSize(center: Vector3 = this.gizmo.group.position) {
+    return TransformGizmo.size(this.orthographic ? this.distance : this.cameraPosition().distanceTo(center));
+  }
+
+  /** Shows or hides the camera's pivot (on the target, over the ground at y = 0). */
+  showPivot(on: boolean) {
+    return this.pivot.place(on ? [this.target.x, this.target.y, this.target.z] : undefined, this.distance, 0);
+  }
+
+  private placeCamera(aspect: number) {
     const camera = this.camera;
-    camera.position.copy(this.target).addScaledVector(offset, this.distance);
+    camera.position.copy(this.cameraPosition());
     camera.up.set(0, 1, 0);
     camera.lookAt(this.target);
     if (camera === this.perspective) {
@@ -311,6 +335,7 @@ export class AssetViewportScene {
     renderer.setPixelRatio(1);
     renderer.setSize(w, h, false);
     const camera = this.placeCamera(w / h);
+    if (this.gizmo.group.visible) this.gizmo.group.scale.setScalar(this.gizmoSize());
     renderer.info.reset();
     renderer.render(this.scene, camera);
     this.measured = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, frames: this.measured.frames + 1 };
@@ -318,8 +343,8 @@ export class AssetViewportScene {
 
   /** Catalogue picture of the asset alone (96 px, transparent), drawn with the lent renderer. */
   picture(renderer: WebGLRenderer) {
-    const shown = [this.grid.visible, this.overlays.visible];
-    this.grid.visible = this.overlays.visible = false;
+    const shown = [this.grid.visible, this.overlays.visible, this.gizmo.group.visible, this.pivot.group.visible];
+    this.grid.visible = this.overlays.visible = this.gizmo.group.visible = this.pivot.group.visible = false;
     const background = this.scene.background;
     this.scene.background = null;
     const previous = { yaw: this.yaw, pitch: this.pitch, distance: this.distance, target: this.target.clone() };
@@ -332,6 +357,8 @@ export class AssetViewportScene {
     this.scene.background = background;
     this.grid.visible = shown[0]!;
     this.overlays.visible = shown[1]!;
+    this.gizmo.group.visible = shown[2]!;
+    this.pivot.group.visible = shown[3]!;
     Object.assign(this, { yaw: previous.yaw, pitch: previous.pitch, distance: previous.distance });
     this.target.copy(previous.target);
     return url;

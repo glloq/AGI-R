@@ -141,9 +141,20 @@ Nœuds avec profondeur, type (◆ mesh, ⛓ copie liée, ⧉ référence, ▸ gr
 
 Toujours : **Asset** (nom, famille, taille, triangles, conseil de budget). Puis selon le mode : élément (nom, parent, position/rotation/échelle numériques, lien, référence, faces protégées) ; sélection (nombre, centre, déplacer de, échelle ×, rotations de 90°) ; matériaux (nom, couleur, rugosité, métal, lumineux, affecter, choisir ses faces, supprimer si inutilisé) ; UV ; diagnostic ; configuration et publications.
 
-### 5.4 Vue (centre)
+### 5.4 Vue (centre) — les outils des salles
 
-Canvas de la salle prêté, scène propre (grille, lumières), surimpressions : boîtes de sélection, arêtes, faces choisies (orange), faces protégées (cyan), sommets. Commandes flottantes : affichage (solide, plat, couleurs, filaire, damier UV, normales), vues (3/4, face, arrière, gauche, droite, dessus, dessous), orthographique, Cadrer. Souris : gauche dans le vide = tourner ; Maj + gauche = rectangle ; droit/milieu = déplacer la vue ; molette = zoom ; clic = choisir ; glisser un élément choisi = le déplacer au sol (Alt : verticalement ; pas de 1 cm, Ctrl : libre) ; en Modélisation, glisser une face choisie = la pousser/tirer le long de sa normale (pas de 5 mm).
+Canvas de la salle prêté, scène propre (grille, lumières), surimpressions : boîtes de sélection, arêtes, faces choisies (orange), faces protégées (cyan), sommets. Souris : gauche dans le vide = tourner ; Maj + gauche = rectangle ; droit/milieu = déplacer la vue ; molette = zoom ; clic = choisir ; glisser un élément choisi = le déplacer au sol (Alt : verticalement ; pas de 1 cm, Ctrl : libre) ; en Modélisation, glisser une face choisie = la pousser/tirer le long de sa normale (pas de 5 mm).
+
+Les outils de vue sont **ceux de l'éditeur de salle, partagés et non recopiés** (ADR 0093) :
+
+- **Cube de navigation, zoom et hauteur** (bas à droite) : `mountCameraBar` (`apps/editor-camera-bar.ts`), le widget des salles rendu générique par un « port » de caméra orbitale. Faces : Dessus, Face, Droite, Arrière, Gauche et **Dessous** (cliquable ici) ; glisser le cube tourne autour ; le zoom couvre l'asset (de 0,3 à 12 fois son rayon), la hauteur va du sol à 1,2 fois le haut de l'asset.
+- **Palette d'outils** (droite, sous la barre) : **Vue** (H, ne fait que naviguer), **Sélection** (V), **Déplacer** (G), **Tourner** (R), **Échelle** (S) et « Garder les proportions » ; mêmes icônes et mêmes styles que les salles. Déplacer / Tourner / Échelle servent en Assemblage et Modélisation (grisés ailleurs).
+- **Gizmo** : `rendering/transform-gizmo.ts`, extrait de la vue des salles qui l'utilise aussi ; tests de poignée de `runtime/editor-pick.ts`. Flèches par pas de 1 cm, anneaux par pas de 15°, poignées d'échelle par pas de 5 % (Ctrl : libre ; Maj ou « Garder les proportions » : uniforme). Il agit **dans le monde** : sur les éléments (Assemblage) ou sur les faces / sommets choisis (Modélisation), autour du centre de la sélection ; un glisser = une étape d'historique.
+- **Pivot de la caméra** (`rendering/editor-pivot.ts`) montré pendant qu'elle bouge, réglage commun avec les salles.
+
+### 5.5 Barre du haut de la vue (contextuelle)
+
+`apps/mesh-editor/topbar.ts`, au style de la barre des salles (`.editor-topbar`). Elle montre **les outils du mode et de ce qui est choisi** : rien de choisi → une indication de quoi choisir ; un élément → dupliquer, supprimer, au sol, miroir… ; deux et plus → grouper, fusionner, aligner ; un groupe → dégrouper ; des faces → extruder, inset, supprimer, séparer… ; des sommets → supprimer, aplatir, souder. À droite, les réglages de vue : affichage, Cadrer, Ortho, Grille, pivot. **Trop étroite pour la fenêtre**, elle replie dans « ⋯ » les outils occasionnels (priorité 3), puis fréquents (2), puis principaux (1), le premier outil du mode jamais ; une seconde passe remet ceux qui tiennent dans la place libérée. La barre ne se reconstruit que si le mode, le type de sélection ou la largeur changent (jamais à chaque mouvement d'un glisser).
 
 ---
 
@@ -159,7 +170,7 @@ Canvas de la salle prêté, scène propre (grille, lumières), surimpressions : 
 | Optimisation (6) | Nettoyer (soudure, faces dégénérées, sommets isolés, orientation), Souder, Partager les matériaux ; diagnostic complet |
 | Configuration (7) | Rôle en jeu, solide, axe, étiquettes, statut, faces protégées, Enregistrer, Publier |
 
-Communs : Ctrl+Z / Ctrl+Y (ou Ctrl+Maj+Z), Ctrl+S, F (cadrer), Échap (vider la sélection). Les raccourcis de la salle se taisent tant que l'atelier est ouvert.
+Communs : Ctrl+Z / Ctrl+Y (ou Ctrl+Maj+Z), Ctrl+S, F (cadrer), Échap (vider la sélection) ; outils de la vue : H (Vue), V (Sélection), G (Déplacer), R (Tourner), S (Échelle). Les raccourcis de la salle se taisent tant que l'atelier est ouvert.
 
 ---
 
@@ -191,7 +202,7 @@ Sommets, arêtes, faces, triangles, sommets envoyés au GPU, matériaux, **bords
 
 ## 9. Historique
 
-`core/history.ts` (générique, testé) : une étape par commande ; **coalescence** des commandes de même clé dans une fenêtre de 800 ms (un glisser, une saisie numérique répétée) et `seal()` en fin de geste ; 120 étapes au plus ; **budget de 32 Mio** estimé (≈ 150 octets par face, recalé sur le tas mesuré : 10,8 Mio estimés pour 10,5 Mio mesurés) ; `amend()` pour la révision écrite par un enregistrement (pas d'étape). L'historique est en mémoire ; il est remis à zéro à l'ouverture d'un autre asset. Un document refusé par le schéma n'entre jamais dans l'historique.
+`core/history.ts` (générique, testé) : une étape par commande ; **coalescence** des commandes de même clé dans une fenêtre de 800 ms (un glisser, une saisie numérique répétée) et `seal()` en fin de geste ; 120 étapes au plus ; **budget de 32 Mio** estimé (≈ 150 octets par face, recalé sur le tas mesuré : 10,8 Mio estimés pour 10,5 Mio mesurés) ; `amend()` pour la révision écrite par un enregistrement (pas d'étape). L'historique est en mémoire ; il est remis à zéro à l'ouverture d'un autre asset. **Partage structurel réel** : la validation d'une commande vérifie le document contre le schéma **sans le recopier** ; un nœud ou un mesh non modifié garde son identité (test « une commande garde l'identité… »). Avant ce correctif, la copie renvoyée par le schéma faisait reconstruire toute la géométrie de la vue et recompiler ses matériaux à chaque geste. Un document refusé par le schéma n'entre jamais dans l'historique.
 
 ## 10. Calculé et mesuré
 
@@ -275,6 +286,19 @@ Primitives : construction ≤ 0,1 ms, compilation ≤ 0,43 ms (roue dentée, 188
 
 **Navigateur, rendu logiciel SwiftShader** (Playwright) : 0 image au repos ; vue d'un cube : 3 à 5 appels de dessin (asset, grille, surimpressions).
 
+Outils de vue (1024 × 600, SwiftShader, scripts Playwright de mesure, une exécution) :
+
+| Mesure | Valeur |
+| --- | --- |
+| Orbite à la souris | 28 images/s, écart médian 33,4 ms (plafond 30 FPS tenu) |
+| Glisser au gizmo : JavaScript par mouvement (commande, historique, surimpressions) | 2,2 ms médiane, 3,4 ms max |
+| 90 mouvements d'un glisser au gizmo, avant → après le correctif de validation sans copie | 10,4 s → 4,6 s (les images ne sont dessinées que si la position change d'un pas) |
+| Survol d'une poignée (rayon + 3 tests d'axe) | 0,0125 ms par événement |
+| Changement de mode complet (barre avec repli, arborescence, inspecteur) | 9,5 ms médiane, 10,3 ms p95 |
+| Repos après un geste | 0 image (une dernière image 600 ms après pour effacer le pivot) |
+
+Constat annexe : pendant ces mesures, la génération en tâche de fond des vignettes du catalogue de la salle (`thumbnails`, `toDataURL`) occupe le fil principal plusieurs secondes après l'ouverture du Studio ; elle n'est pas liée à l'atelier.
+
 **Taille du build de production** (avant `ae9e9e7` → après) : `play` 33,18 kB inchangé ; `session` 321,95 → 322,31 kB ; `lab-editing` 224,83 → 225,64 kB ; `lab` 44,06 → 44,57 kB. Chargés seulement à l'ouverture de l'atelier : `mesh-editor` 95,88 kB (32,58 kB gzip) + CSS 7,20 kB, `mesh-asset` 12,05 kB, `operations` 10,32 kB, `soup` 2,10 kB, `mesh-asset-store` 1,54 kB, `kit-source` 0,42 kB.
 
 **Non qualifié sur matériel** : aucune mesure sur un vieux PC ni sur GPU réel ; pas de mesure du temps de rendu par image de la vue Meshs.
@@ -319,7 +343,9 @@ Détail par fonction :
 | Sélection objet / face / sommet, rectangle, tout, connexe, même couleur, par matériau | implémenté | unitaire, navigateur (clic) |
 | Sélection d'**arêtes**, boucles d'arêtes | proposé | — |
 | Déplacer / tourner / échelle numériques ; glisser au sol ; pousser/tirer une face | implémenté | unitaire, navigateur (clic, extrusion) |
-| Gizmo de transformation 3D (poignées) | proposé | — |
+| Gizmo de transformation 3D (flèches, anneaux, poignées d'échelle), outils Vue / Sélection / Déplacer / Tourner / Échelle | implémenté (gizmo des salles partagé) | unitaire, navigateur (glisser réel) |
+| Cube de navigation, zoom, hauteur, pivot de caméra | implémenté (widget des salles partagé) | navigateur |
+| Barre du haut contextuelle (mode + sélection + largeur, repli « ⋯ ») | implémenté | navigateur (1024 × 600) |
 | Dupliquer, copie liée, grouper, dégrouper, parent, fusionner, séparer, répéter, miroir, aligner, au sol, origine, appliquer | implémenté | unitaire |
 | Extruder, inset, supprimer, inverser, boucher, souder, miroir de géométrie, aplatir, lisse/plat | implémenté | unitaire |
 | Biseau, coupe en boucle, subdivision, couteau, booléens | proposé | — |
@@ -350,6 +376,8 @@ Détail par fonction :
 | `tests/mesh-asset.test.ts` (14) | matrices contre three.js ; schéma et migration ; résumé et budget ; commandes ; références et cycles ; copie ; historique |
 | `tests/mesh-asset-pipeline.test.ts` (15) | GLB compilé passé à l'importeur ; déterminisme ; export Blender et réimport avec et sans source ; kit éditable |
 | `tests/mesh-editor-model.test.ts` (12) | commandes de l'atelier, coalescence, refus, protections, liens, kit, peinture, UV, configuration, mémoire |
+| `tests/mesh-editor-transform.test.ts` (6) | déplacer / tourner / échelle dans le monde, enfant d'un groupe tourné, faces, verrou, identité conservée |
+| `tests/e2e/meshs-view-tools.spec.ts` (4) | cube, zoom, hauteur ; gizmo au glisser réel (une étape d'historique) ; faces en Modélisation ; barre contextuelle et repli à 1024 × 600 |
 | `tests/e2e/meshs-atelier.spec.ts` (5) | parcours complet ; disposition en 1024×600, 1280×720, 1366×768, 1920×1080 (captures jointes au rapport) |
 | `tests/e2e/studio-header.spec.ts` | en-tête sur une ligne avec cinq ateliers |
 | `tests/architecture.test.ts` | couches et règle Player / éditeur |
@@ -357,11 +385,11 @@ Détail par fonction :
 
 ## 23. Limites connues
 
-- Pas de sélection d'arêtes ni d'outils d'arête (biseau, boucle) ; pas de gizmo 3D (transformations numériques, glisser au sol, pousser/tirer).
+- Pas de sélection d'arêtes ni d'outils d'arête (biseau, boucle).
+- Échelle au gizmo d'un élément tourné d'un angle quelconque : le facteur va à l'axe propre le plus proche de l'axe du monde (exact aux quarts de tour, le cas courant).
 - Paramètres d'une primitive choisis **avant** l'ajout ; ensuite le mesh est éditable mais n'est plus paramétrique.
 - Une référence verrouillée sur une révision lit la révision gardée si elle correspond, sinon la courante (une seule révision précédente est conservée).
 - Publier un asset modifié crée un nouveau modèle (identifiant = empreinte) : les salles gardent l'ancien jusqu'à ce qu'on remplace l'objet ; les modèles publiés comptent dans la limite de 32 modèles du navigateur.
-- Glisser au sol : le déplacement est appliqué dans l'espace du parent tel que calculé dans le monde (exact pour les éléments racine et les groupes non tournés).
 - L'historique n'est pas persistant (il vit le temps de la session de l'atelier).
 - Textures, coutures UV, pièces mobiles, collisions dédiées : non implémentés (lots M07, M08, M10).
 - Mesures sur matériel réel absentes.
