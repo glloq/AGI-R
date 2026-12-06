@@ -53,6 +53,53 @@ export function flattenVertices(mesh: EditableMesh, verts: Iterable<number>, axi
   return transformVertices(mesh, list, p => { const q: Vec3 = [...p]; q[axis] = mean; return q; });
 }
 
+/**
+ * « Symétrie X » of modelling (docs/49 § 7.2 bis): after a change of positions only (`before` and
+ * `after` share their faces), each point that moved and had a mirror image across the mesh's own
+ * X = 0 in `before` — a point that did not move itself — takes the mirror of the new place. A point
+ * on the plane stays on it (its X back to 0) when some point followed: a one-sided change keeps a
+ * symmetric mesh symmetric, while a change of both sides (each point and its image moved, as when
+ * everything turns) is left as made. Points closer than
+ * `tolerance` are the same point. `followed` counts the points moved by their image.
+ */
+export function mirrorFollow(before: EditableMesh, after: EditableMesh, tolerance = 1e-4): { mesh: EditableMesh; followed: number } {
+  if (before.positions.length !== after.positions.length) return { mesh: after, followed: 0 };
+  const used = new Set(before.faces.flatMap(face => face.verts));
+  const moved = [...used].filter(v => [0, 1, 2].some(k => before.positions[v * 3 + k] !== after.positions[v * 3 + k]));
+  if (!moved.length) return { mesh: after, followed: 0 };
+  const movedSet = new Set(moved);
+  const cell = (x: number, y: number, z: number) => `${Math.round(x / tolerance)},${Math.round(y / tolerance)},${Math.round(z / tolerance)}`;
+  const index = new Map<string, number[]>();
+  for (const v of used) {
+    if (movedSet.has(v)) continue;
+    const key = cell(before.positions[v * 3]!, before.positions[v * 3 + 1]!, before.positions[v * 3 + 2]!);
+    index.set(key, [...(index.get(key) ?? []), v]);
+  }
+  const positions = [...after.positions];
+  const followers = new Set<number>();
+  const onPlane: number[] = [];
+  for (const v of moved) {
+    const [x, y, z] = vertex(before, v);
+    if (Math.abs(x) <= tolerance) {
+      onPlane.push(v);
+      continue;
+    }
+    const base = [Math.round(-x / tolerance), Math.round(y / tolerance), Math.round(z / tolerance)] as const;
+    const [nx, ny, nz] = vertex(after, v);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+      for (const m of index.get(`${base[0] + dx},${base[1] + dy},${base[2] + dz}`) ?? []) {
+        const [mx, my, mz] = vertex(before, m);
+        if (Math.hypot(mx + x, my - y, mz - z) > tolerance) continue;
+        positions[m * 3] = 0 - nx; positions[m * 3 + 1] = ny; positions[m * 3 + 2] = nz;
+        followers.add(m);
+      }
+    }
+  }
+  if (!followers.size) return { mesh: after, followed: 0 };
+  for (const v of onPlane) positions[v * 3] = 0;
+  return { mesh: withFaces(after, after.faces, positions), followed: followers.size };
+}
+
 /** Average normal of the selected faces around each of their vertices (area-weighted). */
 function selectionNormals(mesh: EditableMesh, chosen: ReadonlySet<number>) {
   const normals = new Map<number, Vec3>();

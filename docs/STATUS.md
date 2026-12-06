@@ -1,5 +1,23 @@
 # État du prototype AGI-R
 
+## Meshs : Symétrie X en Modélisation (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `be90f74`. Document : docs/49 § 7.3 bis bis.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel). Coût mesuré en Node, pas sur matériel ancien.**
+
+- **Bouton « Symétrie X »** dans la barre en Modélisation : déplacer, tourner, mettre à l'échelle (gizmo, inspecteur, ↻ 90°), pousser / tirer, aplatir ou glisser des arêtes déplace aussi l'image de chaque point bougé de l'autre côté du plan X = 0 de l'élément.
+- **Géométrie** : `mirrorFollow(before, after)` dans `geometry/operations.ts`, fonction pure appliquée après chaque changement de positions seules. Un point et son image bougés tous deux : rien n'est changé (tout tourner reste exact). Un point du plan y reste quand un seul côté bouge.
+- **Historique** : même étape que le geste (un glisser = une étape, image comprise) ; un pas hors glisser dit combien de points ont suivi.
+- **Mesure** : 0,74 ms médian, 2,3 ms p95 par pas, icosphère de 1 280 faces (Node).
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 197 fichiers, 3028 tests passés, 2 ignorés (dont `mesh-editor-symmetry` 8/8) ;
+  - chaos 30/30, symétrie basculée au hasard ;
+  - navigateur : `meshs-symmetry` 1/1, `meshs-edges` 9/9, `meshs-view-tools` 6/6, `meshs-paint` 4/4, `meshs-monkey` passé.
+- **Limites** : plan X = 0 de l'élément seulement, pas d'un élément à l'autre ; extruder, couper, biseauter ne sont pas reproduits de l'autre côté.
+- **Prochaine tâche** : accès clavier aux frises (clés des clips et des gestes), ou extrusion symétrique.
+
 ## Meshs : Symétrie X en Peinture (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `1393608`. Document : docs/49 § 7.5.

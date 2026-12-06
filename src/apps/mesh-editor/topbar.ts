@@ -108,6 +108,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   const ortho = toggle('Ortho', 'Projection orthographique (sans perspective) : mesures et alignements', 'meshOrtho', false, on => viewport.projection(on));
   const xray = toggle('Rayons X', 'Rayons X (Alt + Z) : voir à travers les surfaces ; un rectangle prend aussi les faces et points cachés', 'meshXray', false, on => viewport.xray(on));
   const paintMirror = toggle('Symétrie X', 'Symétrie X : le pinceau et le remplissage peignent aussi l’image de l’autre côté du plan X = 0 de l’asset, sur le même élément ou sur un autre (un bras gauche peint aussi le droit)', 'meshPaintMirror', model.paintMirror, on => model.setPaintMirror(on));
+  const modelMirror = toggle('Symétrie X', 'Symétrie X : déplacer, tourner, mettre à l’échelle, pousser, aplatir ou glisser des points déplace aussi leur image de l’autre côté du plan X = 0 de l’élément (les points sur le plan y restent)', 'meshModelMirror', model.modelMirror, on => model.setModelMirror(on));
   const isolate = toggle('Isoler', 'Isoler (/) : ne montrer que les éléments choisis (la vue seulement, l’asset ne change pas)', 'meshIsolate', false, on => {
     if (!viewport.isolate(on)) isolate.setAttribute('aria-pressed', 'false');
   });
@@ -231,6 +232,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
           break;
         }
         add(1, elementSwitch());
+        modelMirror.setAttribute('aria-pressed', String(model.modelMirror));
+        add(2, group(modelMirror));
         add(2, group(act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all'), act('Lié', () => model.selectLinked(), 'Partie connectée (L)', 'select-linked'),
           act('Inverser', () => model.invertSelection(), 'Inverser la sélection : choisir ce qui ne l’est pas (Ctrl + I)', 'select-invert')));
         if (elements) add(2, growGroup());
@@ -347,7 +350,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   /** What the bar's content depends on: a drag that only moves geometry redraws nothing. */
   const context = () => {
     const { selection } = model;
-    const paint = model.mode === 'paint' ? [model.color, model.paletteOnly, model.paintObject, model.paintMirror, model.palette.level.length] : model.mode === 'optimize' ? [model.offPalette()] : [];
+    const paint = model.mode === 'paint' ? [model.color, model.paletteOnly, model.paintObject, model.paintMirror, model.palette.level.length] : model.mode === 'model' ? [model.modelMirror] : model.mode === 'optimize' ? [model.offPalette()] : [];
     return [model.mode, model.element, ...paint, selection.nodes.length, model.active?.kind ?? '', !!model.activeMesh, selection.faces.length > 0, Math.min(3, selection.vertices.length), model.edges.length > 0, model.asset.nodes.length > 0, bar.clientWidth].join('|');
   };
 

@@ -1,0 +1,49 @@
+// « Symétrie X » de la Modélisation (docs/49 § 7.2 bis) : choisir la face droite d'un cube et la
+// déplacer de 10 cm élargit le cube des deux côtés quand la symétrie est mise ; une étape.
+import { expect, test } from '@playwright/test';
+
+test('Meshs : Symétrie X en Modélisation — déplacer la face droite déplace aussi la gauche, une étape', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('./?page=sandbox&atelier=meshs');
+  await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  const size = page.locator('[data-mesh-fact="size"]');
+  const width = async () => Number((await size.textContent())!.split('×')[0]!.trim());
+  const start = await width();
+  await page.locator('[data-mesh-mode="model"]').click();
+  const view = page.locator('[data-mesh-view]');
+  const rect = (await view.boundingBox())!;
+  await page.locator('.editor-camera').getByRole('button', { name: 'Vue de droite' }).press('Enter');
+  // The right face (its centre at x = 0.2 in the element's space), once the camera has turned.
+  await expect(async () => {
+    await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    await expect(page.locator('[data-mesh-fact="selection"]')).toHaveText('1 face(s)', { timeout: 500 });
+    await expect(page.locator('[data-mesh-fact="pivot"]')).toHaveText('0.200 · 0.000 · 0.000', { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+  const toggle = page.locator('[data-mesh-model-mirror]');
+  if (!await toggle.isVisible()) await page.locator('[data-mesh-more] summary').click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  const moveX = page.locator('[data-mesh-field="move-elements-0"]');
+  // Off: only the right side moves.
+  await moveX.fill('0.1');
+  await moveX.press('Enter');
+  await page.locator('[data-mesh-mode="assemble"]').click();
+  await expect.poll(width).toBeCloseTo(start + 0.1, 2);
+  await page.locator('[data-mesh-undo]').click();
+  await expect.poll(width).toBeCloseTo(start, 2);
+  // On: the left face follows, the box grows on both sides.
+  await page.locator('[data-mesh-mode="model"]').click();
+  if (!await toggle.isVisible()) await page.locator('[data-mesh-more] summary').click();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-mesh-message]')).toContainText('Symétrie X');
+  await moveX.fill('0.1');
+  await moveX.press('Enter');
+  await expect(page.locator('[data-mesh-message]')).toContainText('4 point(s) suivi(s)');
+  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Déplacer la sélection/);
+  await page.locator('[data-mesh-mode="assemble"]').click();
+  await expect.poll(width).toBeCloseTo(start + 0.2, 2);
+  // One undo takes both sides back.
+  await page.locator('[data-mesh-undo]').click();
+  await expect.poll(width).toBeCloseTo(start, 2);
+});

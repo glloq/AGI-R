@@ -19,7 +19,7 @@ import {
 } from '../../geometry/edges';
 import {
   colorDistance, colorRegion, connectedFaces, GeometryError, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
-  mirror, moveAlongNormals, paintFaces, paintVertices, removeDegenerate, removeIsolated, replaceColor, rotateVertices, scaleVertices, setMaterial, setSmooth, snapColors, translateVertices, unifyWinding,
+  mirror, mirrorFollow, moveAlongNormals, paintFaces, paintVertices, removeDegenerate, removeIsolated, replaceColor, rotateVertices, scaleVertices, setMaterial, setSmooth, snapColors, translateVertices, unifyWinding,
 } from '../../geometry/operations';
 import { buildPrimitive, primitives, type PrimitiveId } from '../../geometry/primitives';
 import { allowedColors, levelPalette, signalOf, type LevelPalette } from '../../content/mesh-palette';
@@ -533,7 +533,7 @@ export class MeshEditorModel {
     const along = toNodeSpace(this.asset, target.node, unit);
     const length = Math.hypot(...along) || 1;
     const centre = transformPoint(invert(worldMatrix(this.asset, target.node)), pivot);
-    return this.editActive('Tourner la sélection', mesh => rotateVertices(mesh, target.verts, along.map(value => value / length) as Vec3, (degrees * Math.PI) / 180, centre), key);
+    return this.editShape('Tourner la sélection', mesh => rotateVertices(mesh, target.verts, along.map(value => value / length) as Vec3, (degrees * Math.PI) / 180, centre), key);
   }
 
   /** Scales the transform target by `factor` along the world axes about `pivot` (gizmo handles). */
@@ -545,7 +545,7 @@ export class MeshEditorModel {
     const axes = worldAxesOf(this.asset, target.node);
     const local = axes.map(world => factor[world]!) as Vec3;
     const centre = transformPoint(invert(worldMatrix(this.asset, target.node)), pivot);
-    return this.editActive('Mettre à l’échelle la sélection', mesh => scaleVertices(mesh, target.verts, local, centre), key);
+    return this.editShape('Mettre à l’échelle la sélection', mesh => scaleVertices(mesh, target.verts, local, centre), key);
   }
 
   private needNodesSafe() {
@@ -688,6 +688,36 @@ export class MeshEditorModel {
     }, key);
   }
 
+  /** Modélisation: « Symétrie X » — a point moved also moves its image across the mesh's X = 0 (docs/49 § 7.2 bis). */
+  modelMirror = false;
+  /** Points moved by their image in the last edit (« Symétrie X »). */
+  mirrorFollowed = 0;
+
+  setModelMirror(on: boolean) {
+    if (on === this.modelMirror) return;
+    this.modelMirror = on;
+    this.report(on ? 'Symétrie X : déplacer, tourner, mettre à l’échelle, pousser, aplatir ou glisser des points déplace aussi leur image de l’autre côté du plan X = 0 de l’élément.' : 'Symétrie X arrêtée.');
+    this.emit('settings');
+  }
+
+  /**
+   * A change of positions only, followed by the mirror images when « Symétrie X » is on. A step
+   * outside a drag (no key, not `quiet`) says how many points followed.
+   */
+  private editShape(label: string, edit: (mesh: EditableMesh) => EditableMesh, key?: string, quiet = !!key) {
+    let followed = 0;
+    const ok = this.editActive(label, mesh => {
+      const next = edit(mesh);
+      if (!this.modelMirror) return next;
+      const result = mirrorFollow(mesh, next);
+      followed = result.followed;
+      return result.mesh;
+    }, key);
+    this.mirrorFollowed = ok ? followed : 0;
+    if (ok && this.modelMirror && !quiet) this.report(followed ? `${label} : ${followed} point(s) suivi(s) de l’autre côté (Symétrie X).` : `${label} : aucun point à suivre de l’autre côté de X = 0 (Symétrie X).`);
+    return ok;
+  }
+
   extrude(distance: number) {
     const { faces } = this.needFacesSafe() ?? {};
     if (!faces) return false;
@@ -703,7 +733,7 @@ export class MeshEditorModel {
   pushPull(distance: number, key?: string) {
     const { faces } = this.needFacesSafe() ?? {};
     if (!faces) return false;
-    return this.editActive('Pousser / tirer', mesh => moveAlongNormals(mesh, faces, distance), key);
+    return this.editShape('Pousser / tirer', mesh => moveAlongNormals(mesh, faces, distance), key);
   }
 
   private needFacesSafe() {
@@ -717,7 +747,7 @@ export class MeshEditorModel {
 
   /** Moves the chosen vertices (or the chosen faces' vertices) in the node's space. */
   moveElements(delta: Vec3, key?: string) {
-    return this.editActive('Déplacer la sélection', mesh => {
+    return this.editShape('Déplacer la sélection', mesh => {
       const verts = this.targetVertices(mesh);
       if (!verts.length) throw new Error('Choisissez des faces ou des sommets.');
       return translateVertices(mesh, verts, delta);
@@ -725,7 +755,7 @@ export class MeshEditorModel {
   }
 
   scaleElements(factor: Vec3, key?: string) {
-    return this.editActive('Mettre à l’échelle la sélection', mesh => {
+    return this.editShape('Mettre à l’échelle la sélection', mesh => {
       const verts = this.targetVertices(mesh);
       if (!verts.length) throw new Error('Choisissez des faces ou des sommets.');
       return scaleVertices(mesh, verts, factor, this.pivotOf(mesh, verts));
@@ -733,7 +763,7 @@ export class MeshEditorModel {
   }
 
   rotateElements(axis: 0 | 1 | 2, degrees: number, key?: string) {
-    return this.editActive('Tourner la sélection', mesh => {
+    return this.editShape('Tourner la sélection', mesh => {
       const verts = this.targetVertices(mesh);
       if (!verts.length) throw new Error('Choisissez des faces ou des sommets.');
       const direction: Vec3 = [axis === 0 ? 1 : 0, axis === 1 ? 1 : 0, axis === 2 ? 1 : 0];
@@ -742,7 +772,7 @@ export class MeshEditorModel {
   }
 
   flatten(axis: 0 | 1 | 2) {
-    return this.editActive('Aplatir', mesh => {
+    return this.editShape('Aplatir', mesh => {
       const verts = this.targetVertices(mesh);
       if (verts.length < 2) throw new Error('Choisissez au moins deux sommets (ou une face).');
       return flattenVertices(mesh, verts, axis);
@@ -943,11 +973,11 @@ export class MeshEditorModel {
     if (!keys) return false;
     const before = this.asset;
     let moved = 0;
-    const ok = this.editActive('Glisser', mesh => {
+    const ok = this.editShape('Glisser', mesh => {
       const result = slideEdges(mesh, keys, amount);
       moved = result.moved.length;
       return result.mesh;
-    });
+    }, undefined, true);
     if (!ok) {
       // Refused (it should not be, once started): the slide made before comes back.
       if (undone) this.history.redo();
@@ -955,7 +985,8 @@ export class MeshEditorModel {
       return false;
     }
     this.sliding = { edges: keys, before, after: this.asset };
-    this.message = moved ? `Glisser : ${moved} point(s) à ${Math.round(Math.abs(amount) * 100)} % ${amount > 0 ? 'd’un côté' : 'de l’autre'}.` : 'Glisser : rien ne bouge à 0 %.';
+    const followed = this.mirrorFollowed ? `, ${this.mirrorFollowed} suivi(s) de l’autre côté` : '';
+    this.message = moved ? `Glisser : ${moved} point(s) à ${Math.round(Math.abs(amount) * 100)} % ${amount > 0 ? 'd’un côté' : 'de l’autre'}${followed}.` : 'Glisser : rien ne bouge à 0 %.';
     this.emit('change');
     return true;
   }
