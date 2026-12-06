@@ -118,3 +118,82 @@ test('le fichier pour le jeu réduit une image trop grande à 1024 px en gardant
   await openFiles(page, 'Ressources');
   await expect(page.locator('[data-texture-list] li').first()).toContainText('2048');
 });
+
+test('les textures importées avant le WebP sont optimisées une fois, sans changer d’identifiant ni de pixel', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('./?page=studio');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  // Two textures stored as before ADR 0094: PNG bytes, no « optimized » mark; and a JPEG.
+  const seeded = ['brique.png', 'logo.png', 'chat.jpg'].map((name, index) => ({
+    id: `tex-00000000000000${index}${index}`, label: name.replace(/\.\w+$/, ''), type: name.endsWith('.jpg') ? 'image/jpeg' : 'image/png',
+    data: readFileSync(`tests/fixtures/images/${name}`).toString('base64'),
+  }));
+  await page.evaluate(async records => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('agi-r-assets', 3);
+      request.onupgradeneeded = () => {
+        for (const name of ['kit-packs', 'textures', 'models']) if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name);
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    // Decoded first: a transaction closes at the first await.
+    const decoded = await Promise.all(records.map(async record => {
+      const bytes = Uint8Array.from(atob(record.data), char => char.charCodeAt(0));
+      return { record, bytes, bitmap: await createImageBitmap(new Blob([bytes])) };
+    }));
+    const transaction = database.transaction('textures', 'readwrite');
+    for (const { record, bytes, bitmap } of decoded) {
+      transaction.objectStore('textures').put({
+        id: record.id, label: record.label, bytes: new Blob([bytes], { type: record.type }),
+        width: bitmap.width, height: bitmap.height, importedAt: '2026-01-01T00:00:00.000Z',
+      }, record.id);
+    }
+    await new Promise(resolve => { transaction.oncomplete = resolve; });
+    database.close();
+  }, seeded);
+  await page.reload();
+  const status = page.locator('[data-texture-status]');
+  // Only the two PNG: a JPEG is never converted.
+  await expect(status).toHaveText(/^2 texture\(s\) existante\(s\) optimisée\(s\) sans perte : \d+ Kio → \d+ Kio\.$/, { timeout: 60_000 });
+
+  const read = () => page.evaluate(async files => {
+    const records = await new Promise<{ id: string; label: string; bytes: Blob; importedAt: string; optimized?: boolean }[]>((resolve, reject) => {
+      const request = indexedDB.open('agi-r-assets');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const all = request.result.transaction('textures').objectStore('textures').getAll();
+        all.onsuccess = () => { resolve(all.result); request.result.close(); };
+      };
+    });
+    const pixels = async (blob: Blob) => {
+      const bitmap = await createImageBitmap(blob);
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(bitmap, 0, 0);
+      return context.getImageData(0, 0, canvas.width, canvas.height).data;
+    };
+    return Promise.all(files.map(async file => {
+      const stored = records.find(record => record.id === file.id)!;
+      const [a, b] = await Promise.all([pixels(new Blob([Uint8Array.from(atob(file.data), char => char.charCodeAt(0))])), pixels(stored.bytes)]);
+      return {
+        id: stored.id, label: stored.label, importedAt: stored.importedAt, optimized: stored.optimized, type: stored.bytes.type,
+        size: stored.bytes.size, before: atob(file.data).length, same: a.length === b.length && a.every((value, i) => value === b[i]),
+      };
+    }));
+  }, seeded);
+  const after = await read();
+  for (const [index, item] of after.entries()) {
+    expect(item, seeded[index]!.label).toMatchObject({ id: seeded[index]!.id, label: seeded[index]!.label, importedAt: '2026-01-01T00:00:00.000Z', same: true });
+  }
+  expect(after.map(item => item.type)).toEqual(['image/webp', 'image/webp', 'image/jpeg']);
+  expect(after[0]!.size).toBeLessThan(after[0]!.before);
+  expect(after[2]!.size).toBe(after[2]!.before);
+  // Done once: the next visit has nothing left to do.
+  await page.reload();
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await expect(status).not.toContainText('existante');
+  expect((await read()).map(item => item.size)).toEqual(after.map(item => item.size));
+});

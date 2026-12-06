@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 410,
- "lines": 91262,
+ "lines": 91322,
  "edges": {
   "static": 1186,
   "type": 367,
-  "dynamic": 171
+  "dynamic": 172
  },
  "folders": [
   {
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 105,
-   "lines": 28569
+   "lines": 28586
   },
   {
    "folder": "audio",
@@ -36,7 +36,7 @@
   {
    "folder": "loading",
    "modules": 14,
-   "lines": 800
+   "lines": 843
   },
   {
    "folder": "rendering",
@@ -557,6 +557,7 @@
   "loading/pictures.ts ⇢ loading/texture-store.ts",
   "loading/pictures.ts ⇢ loading/texture-store.ts",
   "loading/texture-store.ts ⇢ loading/webp-optimizer.ts",
+  "loading/texture-store.ts ⇢ loading/webp-optimizer.ts",
   "main.ts ⇢ apps/benchmark.ts",
   "main.ts ⇢ apps/demo.ts",
   "main.ts ⇢ apps/lab.ts",
@@ -765,7 +766,7 @@
   },
   "lab": {
    "modules": 196,
-   "lines": 47036,
+   "lines": 47053,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -968,7 +969,7 @@
   },
   "studio2d": {
    "modules": 91,
-   "lines": 27519,
+   "lines": 27536,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -7712,6 +7713,10 @@
     {
      "to": "content/surface-materials.ts",
      "kind": "static"
+    },
+    {
+     "to": "loading/webp-optimizer.ts",
+     "kind": "dynamic"
     },
     {
      "to": "loading/webp-optimizer.ts",

@@ -1,5 +1,19 @@
 # État du prototype AGI-R
 
+## Textures existantes passées en WebP sans perte (complément ADR 0094) (2026-12-06)
+
+Base `9605bfb`, branche `claude/loving-hopper-lekix9`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Demande** : finir le travail avec les textures déjà importées.
+- **Fait** : à l'ouverture du Lab, les PNG stockés avant l'ADR 0094 sont repris une fois en tâche de fond (`optimizeStoredTextures`, même Worker) : WebP gardé seulement s'il est plus petit avec les mêmes pixels ; identifiant, nom, taille et date inchangés (les salles qui les nomment ne bougent pas) ; JPEG et WebP non touchés ; marque `optimized` pour ne jamais recommencer ; texture retirée ou remplacée pendant l'encodage laissée telle quelle ; progression et gain dans le statut des ressources. L'identifiant d'une nouvelle texture est l'empreinte de l'image importée (avant WebP) : la même image réimportée reste la même texture.
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 410 modules, 1 186 imports, 0 cycle, 0 frontière franchie ; `npm run build` : construit ;
+  - `npx vitest run --maxWorkers=2` : 179 fichiers, **2 745 tests passés**, 2 ignorés (nouveau : seuls les PNG jamais passés sont repris) ;
+  - navigateur : nouveau test `texture-webp.spec.ts:122` (deux PNG et un JPEG stockés « à l'ancienne », page rechargée : les deux PNG en WebP, mêmes identifiants, noms, dates et pixels, JPEG inchangé ; rechargée encore : rien à refaire) **1 passé**. Suite complète (`… npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **213 passés**, 0 échec (13,7 min).
+- **Limites** : la reprise s'exécute dans le Lab seulement (le Player lit les mêmes textures, plus légères ensuite).
+
 ## Fichier de niveau binaire `.agir` (ADR 0095) (2026-12-06)
 
 Base `9498239`, branche `claude/loving-hopper-lekix9`.

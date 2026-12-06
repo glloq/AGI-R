@@ -86,3 +86,14 @@ describe('taille maximale des images pour le jeu', () => {
     expect(downscaleSteps(2048, 2048, { width: 500, height: 500 })).toEqual([{ width: 1024, height: 1024 }, { width: 512, height: 512 }, { width: 500, height: 500 }]);
   });
 });
+
+describe('textures importées avant le WebP', () => {
+  it('seuls les PNG jamais passés sont repris', async () => {
+    const { awaitingOptimization } = await import('../src/loading/texture-store');
+    const texture = (id: string, type: string, optimized?: boolean) => ({
+      id, label: id, bytes: new Blob([new Uint8Array(4)], { type }), width: 1, height: 1, importedAt: '2026-01-01T00:00:00.000Z', ...(optimized === undefined ? {} : { optimized }),
+    });
+    const all = [texture('tex-0000000000000001', 'image/png'), texture('tex-0000000000000002', 'image/png', true), texture('tex-0000000000000003', 'image/jpeg'), texture('tex-0000000000000004', 'image/webp')];
+    expect(awaitingOptimization(all).map(item => item.id)).toEqual(['tex-0000000000000001']);
+  });
+});

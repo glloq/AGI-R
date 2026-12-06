@@ -67,6 +67,23 @@ export function mountTextures(host: HTMLElement, changed: () => void) {
     }
   }
 
+  /**
+   * Textures imported before the lossless WebP pass are brought up to date once, in the background,
+   * when the Lab mounts (ADR 0094): same ids, same pixels, fewer bytes in the level files.
+   */
+  async function optimizeExisting() {
+    const textures = await store();
+    if (disposed || !textures.awaitingOptimization(await textures.listTextures()).length) return;
+    await busy(async () => {
+      const result = await textures.optimizeStoredTextures((done, total) => {
+        if (!disposed && done < total) status.textContent = `Optimisation des textures existantes… ${done + 1}/${total}`;
+      });
+      if (disposed) return;
+      await refresh();
+      status.textContent = `${result.count} texture(s) existante(s) optimisée(s) sans perte${result.after < result.before ? ` : ${kib(result.before)} → ${kib(result.after)}` : ' (déjà au plus léger)'}.`;
+    });
+  }
+
   file.onchange = () => busy(async () => {
     const { storeTexture } = await store();
     const added: string[] = [];
@@ -115,6 +132,6 @@ export function mountTextures(host: HTMLElement, changed: () => void) {
     status.textContent = `Pack exporté · ${textures.length} texture(s).`;
   });
 
-  void refresh();
+  void refresh().then(optimizeExisting);
   return { choices: () => choices, refresh, dispose: () => { disposed = true; } };
 }

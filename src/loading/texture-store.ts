@@ -1,5 +1,5 @@
 import { runAssets } from './asset-db';
-import { checkTexture, MAX_TEXTURES, textureId, textureLabel } from '../content/texture-import';
+import { checkTexture, MAX_TEXTURES, sniffImage, textureId, textureLabel } from '../content/texture-import';
 import { TEXTURE_ID } from '../content/surface-materials';
 
 /** An imported texture kept in the browser: original bytes, revalidated whenever decoded. */
@@ -10,6 +10,8 @@ export interface StoredTexture {
   readonly width: number;
   readonly height: number;
   readonly importedAt: string;
+  /** Already through the lossless WebP pass (ADR 0094): never tried again. */
+  readonly optimized?: boolean;
 }
 
 const run = <T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>) => runAssets('textures', mode, action);
@@ -66,7 +68,9 @@ export async function storeTexture(blob: Blob, name: string, id?: string): Promi
   const { optimizeTexture } = await import('./webp-optimizer');
   const bytes = await optimizeTexture(original, checkTexture(original, canvas.width, canvas.height), canvas, decode);
   const kind = checkTexture(bytes, canvas.width, canvas.height);
-  const finalId = id ?? await textureId(bytes);
+  // The id is the hash of the bytes the author imported: the same picture imported again (before or
+  // after the WebP pass existed) is the same texture.
+  const finalId = id ?? await textureId(original);
   if (!TEXTURE_ID.test(finalId)) throw new Error('Identifiant de texture invalide.');
   const existing = await listTextures();
   if (!existing.some(item => item.id === finalId) && existing.length >= MAX_TEXTURES) {
@@ -74,10 +78,49 @@ export async function storeTexture(blob: Blob, name: string, id?: string): Promi
   }
   const record: StoredTexture = {
     id: finalId, label: textureLabel(name), bytes: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: `image/${kind}` }),
-    width: canvas.width, height: canvas.height, importedAt: new Date().toISOString(),
+    width: canvas.width, height: canvas.height, importedAt: new Date().toISOString(), optimized: true,
   };
   await run('readwrite', store => store.put(record, finalId));
   return record;
+}
+
+/** Stored textures that predate the lossless WebP pass (ADR 0094): PNG, not yet tried. */
+export const awaitingOptimization = (textures: readonly StoredTexture[]) =>
+  textures.filter(texture => !texture.optimized && texture.bytes.type === 'image/png');
+
+/**
+ * Brings the textures imported before ADR 0094 to the same state as new ones: each PNG is kept as
+ * lossless WebP when smaller with the same decoded pixels. Id, label, size and import date do not
+ * change, so every room that names them is untouched. A texture removed or replaced meanwhile is
+ * left alone; a failure keeps the original and marks it tried. Returns the bytes before and after.
+ */
+export async function optimizeStoredTextures(progress: (done: number, total: number) => void = () => undefined) {
+  const pending = awaitingOptimization(await listTextures());
+  const { optimizeTexture } = await import('./webp-optimizer');
+  let before = 0;
+  let after = 0;
+  for (const [index, texture] of pending.entries()) {
+    progress(index, pending.length);
+    const original = new Uint8Array(await texture.bytes.arrayBuffer());
+    let bytes: Uint8Array = original;
+    try {
+      const canvas = await decode(texture.bytes);
+      bytes = await optimizeTexture(original, checkTexture(original, canvas.width, canvas.height), canvas, decode);
+      checkTexture(bytes, canvas.width, canvas.height);
+    } catch {
+      bytes = original;
+    }
+    // Encoding takes time: the texture may have been removed or imported again meanwhile.
+    const current = await readTexture(texture.id);
+    if (!current || current.optimized || current.importedAt !== texture.importedAt || current.bytes.size !== texture.bytes.size) continue;
+    const kind = sniffImage(bytes)!;
+    const record: StoredTexture = { ...current, bytes: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: `image/${kind}` }), optimized: true };
+    await run('readwrite', store => store.put(record, texture.id));
+    before += original.byteLength;
+    after += bytes.byteLength;
+  }
+  progress(pending.length, pending.length);
+  return { count: pending.length, before, after };
 }
 
 /** Decoded picture of a stored texture, or undefined (the view keeps its visible fallback). */

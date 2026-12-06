@@ -40,6 +40,7 @@ Encodeur `@jsquash/webp` 1.5.0 (libwebp en wasm, Apache-2.0), Node 22, machine d
 ## Conséquences
 
 - Dépendance `@jsquash/webp` (wasm 281 ou 346 Kio selon SIMD, 116 à 129 Kio compressés), chargée seulement par le Lab à l'import ou à l'export pour le jeu ; le Player ne la charge jamais. `vite.config.ts` : `optimizeDeps.exclude` (le wasm est trouvé par `import.meta.url`) et `worker.format: 'es'`. L'audit des imports autorise `@jsquash/webp` dans `loading`.
-- Les textures déjà stockées ne sont pas reconverties (elles le seront à la prochaine importation).
+- **Textures déjà stockées** (complément, même date) : à l'ouverture du Lab, les PNG importés avant cette décision passent une fois, en tâche de fond, par la même règle (`optimizeStoredTextures`) ; identifiant, nom, taille et date d'import inchangés, donc aucune salle n'est touchée. Une texture retirée ou réimportée pendant l'encodage est laissée telle quelle. Chaque texture porte la marque `optimized` : jamais retentée. Le message donne le gain (« 2 texture(s) existante(s) optimisée(s) sans perte : … Kio → … Kio »).
+- **Identifiant** : l'empreinte des octets que l'auteur a importés (avant WebP), pour qu'une même image réimportée soit la même texture, avant comme après cette décision.
 - Prochaine étape : fichier de niveau binaire (images hors base64, +33 % aujourd'hui).
 - Prochain ADR libre : 0095.

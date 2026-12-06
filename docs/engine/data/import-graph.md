@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 410 modules TypeScript, 91262 lignes.
-- Arêtes entre modules : 1186 statiques, 171 dynamiques (`import()`), 367 de types seuls (effacées au build).
+- 410 modules TypeScript, 91322 lignes.
+- Arêtes entre modules : 1186 statiques, 172 dynamiques (`import()`), 367 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,11 +12,11 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>1 modules · 79 lignes"]
-  apps["apps<br/>105 modules · 28569 lignes"]
+  apps["apps<br/>105 modules · 28586 lignes"]
   audio["audio<br/>2 modules · 202 lignes"]
   content["content<br/>145 modules · 24535 lignes"]
   core["core<br/>9 modules · 962 lignes"]
-  loading["loading<br/>14 modules · 800 lignes"]
+  loading["loading<br/>14 modules · 843 lignes"]
   rendering["rendering<br/>85 modules · 23984 lignes"]
   runtime["runtime<br/>49 modules · 12131 lignes"]
   racine -.->|6 dyn.| apps
@@ -67,8 +67,8 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
 | player | `apps/play.ts` | 189 | 47272 | oui |
-| lab | `apps/lab.ts` | 196 | 47036 | oui |
-| studio2d | `apps/studio.ts` | 91 | 27519 | oui |
+| lab | `apps/lab.ts` | 196 | 47053 | oui |
+| studio2d | `apps/studio.ts` | 91 | 27536 | oui |
 | benchmark | `apps/benchmark.ts` | 180 | 45665 | oui |
 | session | `apps/session.ts` | 175 | 44894 | oui |
 | boot | `main.ts` | 4 | 371 | non |
@@ -131,7 +131,7 @@ Aucun.
 
 Aucune.
 
-## Imports dynamiques (171)
+## Imports dynamiques (172)
 
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
@@ -295,6 +295,7 @@ Aucune.
 - `content/presentation-maps.ts ⇢ content/terrain-lab.ts`
 - `loading/pictures.ts ⇢ loading/texture-store.ts`
 - `loading/pictures.ts ⇢ loading/texture-store.ts`
+- `loading/texture-store.ts ⇢ loading/webp-optimizer.ts`
 - `loading/texture-store.ts ⇢ loading/webp-optimizer.ts`
 - `main.ts ⇢ apps/benchmark.ts`
 - `main.ts ⇢ apps/demo.ts`
