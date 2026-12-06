@@ -247,9 +247,9 @@ Ordre conseillé : U1 → U2 → U3 → U4 → U5 → U6, U7 en continu. U1 et U
 ## 8. Décisions de l'auteur (2026-12-06)
 
 1. **Un terminal par niveau** : oui, sans exception. La validation signale un second programme comme une **erreur** (il reste lisible pour qu'une salle ancienne puisse être corrigée) ; la page ne permet plus d'en créer un second (U2).
-2. **Ancien « Terminal à questions »** : **converti** en programme « Mot de passe » (U5). Point d'attention : Ghost Protocol (anciens codes) est lu aujourd'hui sur l'objet terminal par le monde (`World.submitAnswer`), pas par le moteur des programmes ; la conversion devra **envelopper** ce comportement à l'identique (mêmes réponses, mêmes anciens codes, même message du niveau), sans le recopier ni le modifier.
-3. **Relier le terminal à la salle** : oui (U6). Par défaut, les recettes écrivent des réactions d'Automatiser (ADR 0088 conservé) ; à confirmer avant U6.
-4. **Place de la page** : question reformulée, en attente de réponse (voir le message de livraison de U1–U2).
+2. **Ancien « Terminal à questions »** : **converti** en programme « Mot de passe » (U5). Point d'attention : Ghost Protocol (anciens codes) est lu sur l'objet terminal par le monde (`World.submitAnswer`), pas par le moteur des programmes. Mis en œuvre (U5) : un terminal **sans** codes Ghost Protocol est converti ; un terminal **avec** des codes n'est pas converti et garde son comportement à l'identique (décision 5), ce qui évite de recopier ou de modifier Ghost Protocol.
+3. **Relier le terminal à la salle** : oui (U6). Les recettes écrivent des réactions d'Automatiser (ADR 0088 conservé ; choix par défaut appliqué, ADR 0091).
+4. **Place de la page** : sans réponse de l'auteur, la recommandation A est appliquée (U4) : la page à droite, la salle visible à gauche avec le terminal cadré ; le bouton « Pleine largeur » rend la page couvrante d'avant.
 5. **Réglages niveau et Ghost Protocol** : **inchangés**. Les Réglages niveau restent tels quels ; les champs Ghost Protocol de l'objet terminal restent affichés et modifiables comme avant, programmé ou non.
 
 ## 8 bis. Avancement
@@ -258,6 +258,11 @@ Ordre conseillé : U1 → U2 → U3 → U4 → U5 → U6, U7 en continu. U1 et U
 | --- | --- | --- | --- |
 | U1 | implémenté, testé (unitaires + navigateur) | Inspecteur de « Construire » : carte « Terminal du niveau » sur toute console AGI-R et tout terminal — « Programmer… » (page ouverte sur la création, objet déjà choisi), « Ouvrir le terminal du niveau », « Déplacer le programme ici » (une étape d'annulation). Terminal programmé : question, réponses, indice et essai masqués avec une mention (les données restent dans le fichier) ; Ghost Protocol affiché comme avant. Catalogue : « terminal » trouve la Console AGI-R. | Les réglages de console en double (visage de repos, accueil) ne sont pas encore renvoyés à la page : à traiter avec U3. |
 | U2 | implémenté, testé (unitaires + navigateur) | Contenu : `addProgram` refuse un second programme, `moveProgram` (déplacer sans perdre id ni scénarios), `importProgram` remplace le programme du niveau ; `copyProgram` retiré. Validation : un second programme est une erreur qui nomme le terminal du niveau. Page : titre « Terminal du niveau — « objet » — programme » ; sans programme, un panneau de création (objet, modèle et ce qu'il fait, « Programmer ») au lieu d'onglets vides ; « Placer ailleurs / Exporter / Remplacer par un fichier / Supprimer » dans « ⋯ » ; « Tester dans la salle » retiré (le « Tester » du Studio fait la même chose et la page revient avec « Éditer ») ; badge de validation légendé (infobulle et nom accessible). Démo « Terminaux programmables » : un seul terminal (le terminal des archives et son rapport sont retirés). | Supprimer le programme est refusé tant qu'une réaction d'Automatiser le vise (message du schéma affiché). |
+| U3 | implémenté, testé (unitaires + navigateur) | Six sections (Accueil & aide, Commandes, Conversations, Dans la salle, Indices, Apparence) et « Avancé » replié (Variables, Toutes les conditions, Messages de la salle, Vérifier), avec leur nombre d'éléments ; arbre, barre d'onglets et inspecteur des références retirés. Chaque élément en une phrase (`terminal-sentences.ts`) : « scan — si sa condition est vraie : répond « Balayage lancé. », envoie « scan-demande » ». Fiche de commande : « Quand le joueur tape » et « Le terminal répond » d'abord, le reste replié ; identifiant et JSON repliés. Réglages de console (visage de repos, frappe, approche) dans « Apparence ». | Critère « ≤ 35 commandes visibles par section » atteint dans 3 sections sur 10 seulement (§ 9) : les listes en phrases comptent un bouton par élément et la fiche ouverte reste longue. |
+| U4 | implémenté, testé (navigateur, captures 1 366 et 1 920 px) | La page à droite (largeur 720 à 1 280 px), la salle à gauche avec le terminal cadré ; « Pleine largeur ». Aperçu permanent : l'écran du jeu (mêmes classes, même thème), connecté d'office, avec les réactions de la salle ; saisie, choix, « Indice », « Recommencer » ; mémoires oui / non de la salle réglables dessous ; rejoué à chaque modification ; le temps avance 8 s après chaque action (minuteur de 0,25 s, aucune boucle d'image). | Pas de vignette 3D de la console ; le visage n'est pas montré dans l'aperçu (texte seulement). Pas de test de capture « identique au jeu » : même CSS, vérifié à l'œil. |
+| U5 | implémenté, testé (unitaires + navigateur) | Création : « Que doit faire le terminal ? » — Mot de passe, Conversation, Terminal de commandes, Lecture d'archives, Terminal en panne — puis « Autres modèles ». Mot de passe : question, réponses (une par ligne), indice demandés d'emblée ; nouveau modèle `password`. Conversion : « Convertir en mot de passe » dans l'inspecteur d'un terminal à question (une étape d'annulation), ou création « Mot de passe » sur ce terminal : question, réponses et indice repris, sortie oui / non activée à la bonne réponse, accents comptés comme avant. Terminal à codes Ghost Protocol : pas de conversion, mention dans la page. | Les questions minimales des autres rôles (première réplique, commande, texte, réparation) ne sont pas posées : le modèle se crée tel quel et se complète dans les sections. Pas de « Changer de rôle ». La conversion est manuelle : une salle ancienne n'est pas convertie au chargement (elle se joue comme avant). |
+| U6 | implémenté, testé (unitaires + navigateur) | « Et faire dans la salle… » dans toute réponse (commandes, accueil, réactions) : tous les ordres oui / non des objets de la salle (sauf le terminal). Un choix écrit le message, la réaction d'Automatiser (groupe « Terminal du niveau ») qui agit puis confirme, et l'attente de la réponse avec « « Porte » : ouvrir, c'est fait. » ; un Ctrl+Z défait le tout. Joué dans l'aperçu : la porte s'ouvre, le terminal confirme. | Une recette par réponse. Pas de bouton « Voir dans Automatiser » ; une réaction modifiée à la main n'est pas signalée comme détachée. Retirer l'effet ne retire pas la réaction. |
+| U7 | implémenté, testé (navigateur) | Visages, types de nœuds, sons et faces affichés en français dans les fiches, le graphe et les listes ; badge de validation légendé (U2). | Les identifiants restent visibles dans « Avancé », les messages et la fiche JSON. |
 
 ## 9. Mesures de référence (avant refonte)
 
@@ -277,3 +282,22 @@ Scène « Terminaux programmables », 1 440 × 900, terminal « Maintenance » (
 | Test (connecté) | 206 | 84 | 1 159 / 703 |
 
 Le cadre commun (en-tête, onglets, arbre, inspecteur des références) compte à lui seul une cinquantaine de commandes sur chaque onglet.
+
+### 9 bis. Mesures après U1–U7 (2026-12-06)
+
+Même scène, même fenêtre (1 440 × 900). Le premier comptage ci-dessus prenait aussi les champs des blocs repliés (`<details>` fermés, qui gardent une taille dans Chromium). Les deux versions sont donc recomptées avec `checkVisibility()` : boutons, champs et listes réellement visibles à l'écran, sans défiler. Avant = commit `38a3b9a` ; après = U1–U7.
+
+| Section (avant : onglet) | Avant | Après | dont en-tête / navigation / section / aperçu (après) |
+| --- | --- | --- | --- |
+| Accueil & aide (Général) | 53 | 36 | 5 / 11 / 14 / 6 |
+| Commandes | 74 | 54 | 5 / 11 / 32 / 6 |
+| Conversations (Dialogues) | 64 | 49 | 5 / 11 / 27 / 6 |
+| Dans la salle (Réactions) | 63 | 44 | 5 / 11 / 22 / 6 |
+| Indices | 63 | 48 | 5 / 11 / 26 / 6 |
+| Apparence (Animations) | 35 | 25 | 5 / 11 / 3 / 6 |
+| Variables | 48 | 29 | 5 / 11 / 7 / 6 |
+| Toutes les conditions | 68 | 52 | 5 / 11 / 30 / 6 |
+| Messages de la salle (Signaux) | 42 | 28 | 5 / 11 / 6 / 6 |
+| Vérifier (Test, non connecté) | 65 | 43 | 5 / 11 / 21 / 6 |
+
+En-tête : 13 → 5 commandes. Le critère de U3 (≤ 35) n'est atteint que pour Apparence, Variables et Messages de la salle. Ce qui reste : un bouton par élément dans les listes en phrases (11 commandes dans la démonstration) et les outils de la fiche ouverte (dupliquer, monter, copier, coller, supprimer). Pistes : outils de la fiche dans un menu, listes longues filtrées.

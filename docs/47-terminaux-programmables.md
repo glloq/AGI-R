@@ -141,10 +141,10 @@ Narratif, informatique, maintenance, sécurité, archives, diagnostic, défectue
 ## 8. Guide : créer une énigme de terminal sans code
 
 1. **Construire** : posez une console AGI-R ou un terminal, une porte et son voyant.
-2. **Terminal du niveau** : sélectionnez la console ou le terminal, « Programmer… » dans son inspecteur (ou l'atelier « Terminaux »), choisissez un modèle (par exemple « Énigme textuelle » ou « Contrôle d'équipement »), puis « Programmer ».
+2. **Terminal du niveau** : sélectionnez la console ou le terminal, « Programmer… » dans son inspecteur (ou l'atelier « Terminaux »), choisissez ce que doit faire le terminal (Mot de passe, Conversation, Terminal de commandes, Lecture d'archives, Terminal en panne, ou un autre modèle), puis « Programmer ». « Mot de passe » demande d'emblée la question, les réponses et l'indice ; un terminal à question les reprend (« Convertir en mot de passe » dans son inspecteur ; jamais un terminal à codes Ghost Protocol). La page s'ouvre à droite, la salle reste visible, l'aperçu joue le terminal comme en jeu (docs/48, ADR 0091).
 3. **Général** : nom, mode (« Hybride » pour des commandes et des choix), invite, dialogue de départ, aide.
 4. **Dialogues** : écrivez la question (nœud « saisie »), la réponse attendue (liste « accepter »), le texte d'échec, puis l'action qui envoie un message, par exemple `porte-demande` (« + effet » → « Envoyer un message »). Reliez les nœuds dans le graphe, ou par « Relier » dans la fiche, sortie par sortie. Aucun JSON n'est nécessaire.
-5. **Automatiser** : une réaction « Quand `porte-demande` est envoyé — Seulement si l'alimentation est là — Faire : ouvrir la porte, puis envoyer `porte-ouverte` ». Dans le terminal, la réponse attend `porte-ouverte` (`await`) avant de dire « Porte ouverte ».
+5. **Relier à la salle** : dans une réponse, « Et faire dans la salle… » → « Porte : ouvrir » écrit en une étape le message, la réaction d'Automatiser (groupe « Terminal du niveau ») et l'attente de la confirmation ; la suite de ce point détaille ce qu'elle écrit, à faire à la main pour un cas plus riche. **Automatiser** : une réaction « Quand `porte-demande` est envoyé — Seulement si l'alimentation est là — Faire : ouvrir la porte, puis envoyer `porte-ouverte` ». Dans le terminal, la réponse attend `porte-ouverte` (`await`) avant de dire « Porte ouverte ».
 6. **Indices** : du plus vague au plus précis ; « après 2 erreurs », « obsolète quand la porte est ouverte ».
 7. **Test** : Connecter, jouez la solution, « Enregistrer la session comme scénario », « Lancer tous les scénarios » → PASS. Ouvrez la chronologie, cliquez le numéro de corrélation de la demande pour suivre la chaîne.
 8. **Validation** : traitez erreurs et avertissements (cliquer mène à l'élément).
@@ -173,6 +173,8 @@ La scène « Terminaux programmables » du Lab (`?page=sandbox&scene=terminals`)
 | validateur (dont « un seul terminal par niveau ») | `terminal-lint.test.ts` (17 cas) |
 | moteur, cas limites (appels, utilisations, variantes, file, attente, saisie inerte) | `terminal-engine.test.ts` (7) |
 | opérations de la page du Lab | `terminal-edit.test.ts` (6), `terminal-parts.test.ts` (11) |
+| recette « Et faire dans la salle » (réaction, attente, refus d'une seconde, jouée) | `terminal-recipes.test.ts` (2) |
+| rôles, modèle « Mot de passe », conversion d'un terminal à question, Ghost Protocol laissé | `terminal-roles.test.ts` (5) |
 | page du Lab par formulaires, sans JSON | `tests/e2e/terminal-forms.spec.ts` |
 | joueur : approche, écran partagé, commandes, confirmation, Échap ; approche annulée puis reprise ; vue par-dessus l'épaule avec le robot, thème, regard du robot vers l'écran, vue « Écran » quand une image s'affiche, bascule « Vue » | `tests/e2e/terminals.spec.ts` (2) |
 | cadrage : écran entier dans la partie libre, jamais caché par le robot, robot visible, écran étroit, salle qui bloque ; regard ; approche devant l'écran ; migration v43 | `terminal-framing.test.ts` (7), `terminals.test.ts` |

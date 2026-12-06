@@ -1,5 +1,23 @@
 # État du prototype AGI-R
 
+## Page du terminal du niveau : sections, aperçu, création par rôle, recettes (U3–U7) (2026-12-06)
+
+Branche `claude/gifted-hopper-8nghgz`, après `90d56d9` (U1–U2) : `0e7e280` (U3, U4, U7), `30426df` (U6), `9e883e3` (U5), puis ce commit de documentation. ADR 0091.
+
+**État : U3 à U7 implémentés et testés (unitaires et navigateur en rendu logiciel). Pas qualifié sur matériel. Critère « ≤ 35 commandes visibles par section » de U3 non atteint (3 sections sur 10).**
+
+- **Décisions appliquées** (docs/48 § 8) : recettes qui écrivent des réactions d'Automatiser (ADR 0088 gardé) ; place de la page : recommandation A (sans réponse de l'auteur), avec « Pleine largeur » ; terminaux à codes Ghost Protocol jamais convertis ; Réglages niveau et Ghost Protocol inchangés (aucun fichier touché).
+- **U3 — sections et phrases** : 6 sections et « Avancé » replié (4) au lieu de 10 onglets et d'un arbre ; chaque élément lu en une phrase (`src/content/terminal-sentences.ts`) ; fiches réordonnées (« Quand le joueur tape », « Le terminal répond », le reste replié) ; identifiant et JSON repliés ; inspecteur des références retiré ; réglages de console dans « Apparence ».
+- **U4 — panneau latéral et aperçu** (`src/apps/terminal-editor/preview.ts`) : page à droite, salle à gauche avec le terminal cadré ; aperçu = écran du jeu (mêmes classes, thème), connecté, réactions de la salle, mémoires réglables, rejoué à chaque modification ; minuteur de 0,25 s pendant 8 s après une action, aucune boucle d'image, aucun rendu 3D supplémentaire.
+- **U5 — création par rôle et conversion** (`src/content/terminal-roles.ts`, modèle `password` dans `terminal-templates.ts`) : « Que doit faire le terminal ? » (5 rôles) puis « Autres modèles » ; « Mot de passe » demande question, réponses, indice ; « Convertir en mot de passe » dans l'inspecteur d'un terminal à question (sortie oui / non activée à la bonne réponse, accents comptés comme avant, réglages simples gardés sur l'objet).
+- **U6 — recettes** (`src/content/terminal-recipes.ts`) : « Et faire dans la salle… » dans toute réponse ; message, réaction d'Automatiser (groupe « Terminal du niveau ») qui agit et confirme, attente de la réponse ; une étape d'annulation ; une recette par réponse.
+- **U7 — français** : visages, types de nœuds, sons et faces par leur libellé.
+- **Mesures** (docs/48 § 9 bis, 1 440 × 900, `checkVisibility()`, avant = `38a3b9a`) : commandes visibles par section 35–74 → 25–54 ; en-tête 13 → 5. Taille : `terminal-editor` 103,37 → 116,85 kB (38,88 kB gzip, chargé à l'ouverture de la page) ; `terminal-roles` 1,08 kB ; module joueur `terminal-ui` inchangé (14,41 kB).
+- **Limites** : critère ≤ 35 non atteint (listes en phrases et outils de la fiche) ; pas de questions minimales pour les rôles autres que Mot de passe, ni de « Changer de rôle » ; pas de « Voir dans Automatiser » ni de détection d'une réaction de recette modifiée à la main ; aperçu sans visage ni vignette 3D ; conversion manuelle (une salle ancienne se joue comme avant).
+- **Tests** : nouveaux `terminal-recipes.test.ts` (2), `terminal-roles.test.ts` (5), modèle `password` dans `terminal-lint.test.ts` (« valide, sans erreur, et jouable ») ; navigateur : sections, phrases et aperçu dans `terminal-editor` et `terminal-forms`, recette jouée dans l'aperçu, nouveau test « Convertir en mot de passe ; Ghost Protocol laissé tel quel » (scènes « Humeurs » et « Archives fictives »).
+- **Vérifications** : `npm run typecheck`, `npm run lint` : aucune erreur ; `npx vitest run --maxWorkers=2` : **177 fichiers, 2 727 passés, 2 ignorés** ; `npm run build` réussi ; navigateur, suite complète, un travailleur, polices de la CI : E2E_RESULT.
+- **Prochaine tâche** : réduire les commandes visibles (outils de fiche dans un menu, filtrage des listes longues) ; questions minimales des autres rôles ; « Voir dans Automatiser » depuis une recette.
+
 ## Terminal du niveau : entrée par l'objet (U1) et un terminal par niveau (U2) (2026-12-06)
 
 Branche `claude/gifted-hopper-8nghgz`, après `38a3b9a`.

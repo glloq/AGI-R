@@ -749,7 +749,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       preview.show();
       frameTerminal();
       report(document?.terminals?.length ? 'Terminal du niveau : l’aperçu à droite le joue comme en jeu ; « Tester » (en haut) le joue dans la salle.'
-        : 'Aucun terminal programmé : choisissez l’objet et un modèle, puis « Programmer ».');
+        : 'Aucun terminal programmé : choisissez l’objet et son rôle, puis « Programmer ».');
       return;
     }
     on = false;

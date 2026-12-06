@@ -29,6 +29,9 @@
 .term-create { align-self: center; width: min(560px, 100%); margin: 24px auto; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 10px; align-items: center; padding: 14px 16px; border: 1px solid #263844; border-radius: 8px; background: #0f1820; }
 .term-create > h3, .term-create > p, .term-create > .term-row { grid-column: 1 / -1; margin: 0; }
 .term-create .term-row { display: flex; gap: 8px; justify-content: flex-end; }
+.term-create > .term-ask { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: 8px 10px; align-items: center; }
+.term-create > .term-ask[hidden] { display: none; }
+.term-ask > p { grid-column: 1 / -1; margin: 0; }
 .term-hint { color: var(--muted); }
 .term-badge { font-variant-numeric: tabular-nums; }
 .term-badge[data-level="error"] { color: #ffb4a8; border-color: #8a4a40; }
