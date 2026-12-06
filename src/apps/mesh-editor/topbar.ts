@@ -1,3 +1,4 @@
+import { KeptPrefs, MESH_PREFS_KEY } from '../kept-prefs';
 import { BEVEL_SEGMENTS } from '../../geometry/bevel';
 import type { DisplayMode } from '../../rendering/mesh-asset/viewport-scene';
 import { button, h } from '../terminal-editor/dom';
@@ -97,6 +98,22 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   paintColor.onchange = () => model.setColor(Number.parseInt(paintColor.value.slice(1), 16));
   const value = (input: HTMLInputElement, fallback: number) => (Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : fallback);
 
+  // Amounts kept from one visit to the next (docs/49 § 7.8): each field gets its kept value
+  // within its bounds, and keeps what it shows once its own change (and its normalising) is done.
+  const prefs = new KeptPrefs(MESH_PREFS_KEY);
+  const bound = (text: string, fallback: number) => (text === '' ? fallback : Number(text));
+  for (const field of [extrudeDistance, insetAmount, weldDistance, arrayCount, arrayStep, uvDensity, subdivideCuts, bevelWidth, bevelSegments, brushRadius, loopCutAt, loopCutCount, loopCutSpread]) {
+    const key = field.dataset.meshTool!;
+    const kept = prefs.number(key, Number(field.value), bound(field.min, -Infinity), bound(field.max, Infinity));
+    field.value = String(kept);
+    field.addEventListener('change', () => { if (Number.isFinite(field.valueAsNumber)) prefs.set(key, field.valueAsNumber); });
+  }
+  // The settings the model holds follow their fields (no cut was made yet: nothing is redone).
+  model.setLoopCutCount(value(loopCutCount, 1));
+  model.setLoopCutSpread(value(loopCutSpread, 100) / 100);
+  model.setLoopCutPosition(value(loopCutAt, 50) / 100);
+  model.setBrushRadius(value(brushRadius, 0));
+
   // ——— View settings (right of the bar) ———
   const display = h('select', { title: 'Affichage' });
   display.setAttribute('aria-label', 'Affichage');
@@ -194,7 +211,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
     }
     return row;
   };
-  const paletteOnly = toggle('Palette du niveau', 'Palette du niveau seulement : la couleur de peinture est une des pastilles (une autre couleur est ramenée à la plus proche)', 'meshPaletteOnly', false, on => model.setPaletteOnly(on));
+  const paletteOnly = toggle('Palette du niveau', 'Palette du niveau seulement : la couleur de peinture est une des pastilles (une autre couleur est ramenée à la plus proche)', 'meshPaletteOnly', prefs.flag('palette-only', false), on => { model.setPaletteOnly(on); prefs.set('palette-only', on); });
+  if (prefs.flag('palette-only', false)) model.setPaletteOnly(true);
 
   /** The tools that fit the mode and the selection, in reading order, with their priority. */
   function entries(): Entry[] {

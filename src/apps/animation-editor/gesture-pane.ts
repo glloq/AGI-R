@@ -8,6 +8,10 @@ import { aimToward } from '../../runtime/head-sight';
 import { robotDimensions } from '../../runtime/robot';
 import { gestureCurves, gesturePose, gestureSounds } from '../../runtime/robot-gesture';
 import { button, el, hint } from '../dom';
+import { GESTURE_PREFS_KEY, KeptPrefs } from '../kept-prefs';
+import { download } from '../layout';
+import { exportLibrary } from '../../content/animation/edit';
+import { importAnimationFile } from './library-import';
 import { icon } from '../icons';
 import { iconButton, numberInput, selectInput, textField, tidy } from './fields';
 import type { Workbench } from './workbench';
@@ -64,9 +68,14 @@ export function mountGestures(bench: Workbench): GesturePanel {
   /** The template of the next « Nouveau geste » (kept across the pane's renders). */
   let template: string = gestureTemplates[0]!.id;
   let playing: ReturnType<typeof setInterval> | undefined;
-  /** Preview speed of « Jouer » (1, 0.5, 0.25) and whether it plays again from the start. */
-  let speed: number = 1;
-  let looping = false;
+  /**
+   * Preview speed of « Jouer » (1, 0.5, 0.25) and whether it plays again from the start: kept by
+   * the browser from one visit to the next, with « Pelure » (docs/36 § 12.7).
+   */
+  const prefs = new KeptPrefs(GESTURE_PREFS_KEY);
+  const keptSpeed = prefs.number('speed', 1);
+  let speed: number = GESTURE_SPEEDS.some(value => value === keptSpeed) ? keptSpeed : 1;
+  let looping = prefs.flag('loop', false);
   /** The « Jouer » button of the current render: it shows whether a preview is playing. */
   let playControl: HTMLButtonElement | undefined;
   /** A key's pose copied by « Copier la pose » (kept while the atelier is open, across gestures). */
@@ -324,7 +333,21 @@ export function mountGestures(bench: Workbench): GesturePanel {
   }
 
   /** « Pelure d'oignon »: R-01 outlined in the keys before and after the one chosen. */
-  let onion = false;
+  let onion = prefs.flag('onion', false);
+  /** « Importer… »: an exchange file of animations (a gesture exported alone, or clips with theirs). */
+  const picker = el('input', { type: 'file', accept: '.json,application/json', hidden: true });
+  picker.dataset.animGestureImport = '';
+  picker.onchange = async () => {
+    const file = picker.files?.[0];
+    picker.value = '';
+    if (!file) return;
+    const report = await importAnimationFile(bench, file);
+    if (report?.gestures[0]) { stop(); chosen = report.gestures[0]; key = 0; bench.refresh(); }
+  };
+  function exportGesture(gesture: RobotGesture) {
+    download(`${gesture.id}.geste.json`, JSON.stringify(exportLibrary(bench.animations(), [], [gesture.id]), null, 2), 'application/json');
+    bench.report(`Geste « ${gesture.label} » exporté : « Importer… » le reprend dans une autre salle.`);
+  }
   let ghosted: { session: ReturnType<Workbench['session']>; signature: string } | undefined;
   function ghosts(gesture: RobotGesture | undefined, index: number) {
     const poses = onion && gesture ? [gesture.keys[index - 1], gesture.keys[index + 1]].filter(at => at !== undefined).map(at => gesturePose(gesture, at.t)) : [];
@@ -638,7 +661,10 @@ export function mountGestures(bench: Workbench): GesturePanel {
       templates.title = 'Point de départ du nouveau geste';
       const make = button('Nouveau geste', () => create(template), 'Un geste de la tête, du cou, de la coque et des chenilles, joué par une animation ou une réaction');
       make.dataset.animGestureNew = '';
-      section.append(el('div', { className: 'anim-row' }, templates, make));
+      const load = button('Importer…', () => picker.click(), 'Ajoute les gestes d’un fichier d’animations (un geste exporté seul, ou des animations avec les gestes qu’elles jouent) ; un nom déjà pris est renommé');
+      load.dataset.animGestureLoad = '';
+      load.disabled = list.length >= GESTURE_LIMITS.gestures;
+      section.append(el('div', { className: 'anim-row' }, templates, make, load, picker));
       if (!gesture) {
         section.append(hint('Un geste est une suite de poses de R-01 : tête, cou, coque, chenilles. Visuel seulement : il ne déplace pas le robot et ne change rien au jeu.'));
         show(undefined);
@@ -658,11 +684,12 @@ export function mountGestures(bench: Workbench): GesturePanel {
       const trash = iconButton(icon('trash'), 'Supprimer ce geste', () => remove(gesture), { data: 'data-anim-gesture-delete' });
       const look = iconButton(icon('eye'), 'Cadrer R-01 dans la vue (vue « Robot »)', () => bench.viewRobot(), { data: 'data-anim-gesture-frame' });
       const copyGesture = iconButton(icon('copy'), 'Dupliquer ce geste (pour en faire une variante)', () => duplicate(gesture), { data: 'data-anim-gesture-duplicate', disabled: list.length >= GESTURE_LIMITS.gestures });
+      const exportButton = iconButton(icon('download'), 'Exporter ce geste dans un fichier, pour le reprendre dans une autre salle', () => exportGesture(gesture), { data: 'data-anim-gesture-export' });
       const mirrorButton = iconButton(icon('flipH'), 'Miroir : la gauche devient la droite (tête, coque, chenilles)', () => mirror(gesture), { data: 'data-anim-gesture-mirror' });
-      const onionButton = button('Pelure', () => { onion = !onion; bench.report(onion ? 'Pelure d’oignon : R-01 est dessiné en traits aux clés voisines de la clé choisie.' : 'Pelure d’oignon : retirée.'); bench.refresh(); }, 'Pelure d’oignon : dessiner R-01 en traits à la clé d’avant et à celle d’après, pour régler la pose entre les deux');
+      const onionButton = button('Pelure', () => { onion = !onion; prefs.set('onion', onion); bench.report(onion ? 'Pelure d’oignon : R-01 est dessiné en traits aux clés voisines de la clé choisie.' : 'Pelure d’oignon : retirée.'); bench.refresh(); }, 'Pelure d’oignon : dessiner R-01 en traits à la clé d’avant et à celle d’après, pour régler la pose entre les deux');
       onionButton.dataset.animGestureOnion = '';
       onionButton.setAttribute('aria-pressed', String(onion));
-      section.append(el('div', { className: 'anim-row' }, pick, playButton, look, copyGesture, mirrorButton, onionButton, trash),
+      section.append(el('div', { className: 'anim-row' }, pick, playButton, look, copyGesture, mirrorButton, onionButton, exportButton, trash),
         textField('gesture.label', 'Nom', gesture.label, 40, label => save(updateGesture(gestures(), gesture.id, item => ({ ...item, label })), `Geste renommé « ${label} ».`)));
       const length = gestureDuration(gesture);
       const duration = numberInput('gesture.duration', length, { min: 0.05, max: GESTURE_LIMITS.duration, step: 0.05, title: 'Durée du geste : toutes les clés gardent leur place relative (plus vite, plus lentement)', disabled: length <= 0 }, value => retime(gesture, value));
@@ -681,9 +708,9 @@ export function mountGestures(bench: Workbench): GesturePanel {
         setHead(seconds);
       };
       // How « Jouer » previews: slowed down to study a pose, or again and again.
-      const pace = selectInput('gesture.speed', String(speed), GESTURE_SPEEDS.map(value => [String(value), value === 1 ? 'Vitesse réelle' : `Ralenti ×${String(value).replace('.', ',')}`] as const), value => { speed = Number(value); bench.report(speed === 1 ? 'Jouer : vitesse réelle.' : `Jouer : ralenti ×${value.replace('.', ',')} (dans l’atelier seulement ; le jeu joue le geste à sa vitesse).`); });
+      const pace = selectInput('gesture.speed', String(speed), GESTURE_SPEEDS.map(value => [String(value), value === 1 ? 'Vitesse réelle' : `Ralenti ×${String(value).replace('.', ',')}`] as const), value => { speed = Number(value); prefs.set('speed', speed); bench.report(speed === 1 ? 'Jouer : vitesse réelle.' : `Jouer : ralenti ×${value.replace('.', ',')} (dans l’atelier seulement ; le jeu joue le geste à sa vitesse).`); });
       pace.title = 'Vitesse de « Jouer » dans l’atelier (le jeu joue toujours le geste à sa vitesse)';
-      const loopButton = button('Boucle', () => { looping = !looping; loopButton.setAttribute('aria-pressed', String(looping)); bench.report(looping ? 'Jouer en boucle : le geste reprend à son début jusqu’à « Jouer » à nouveau.' : 'Jouer une fois.'); }, '« Jouer » reprend le geste à son début jusqu’à ce qu’on l’arrête (« Jouer » à nouveau)');
+      const loopButton = button('Boucle', () => { looping = !looping; prefs.set('loop', looping); loopButton.setAttribute('aria-pressed', String(looping)); bench.report(looping ? 'Jouer en boucle : le geste reprend à son début jusqu’à « Jouer » à nouveau.' : 'Jouer une fois.'); }, '« Jouer » reprend le geste à son début jusqu’à ce qu’on l’arrête (« Jouer » à nouveau)');
       loopButton.dataset.animGestureLoop = '';
       loopButton.setAttribute('aria-pressed', String(looping));
       section.append(el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Durée (s)'), duration), pace, loopButton),

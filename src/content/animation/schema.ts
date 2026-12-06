@@ -204,12 +204,17 @@ export type AnimationEvent = TrackOf<'events'>['events'][number];
 export type RobotAction = TrackOf<'robot'>['actions'][number];
 export type Stagger = z.infer<typeof stagger>;
 
-/** Version of the exchange file of the Studio library (clips and cameras exported on their own). */
-export const ANIMATION_LIBRARY_VERSION = 1;
+/**
+ * Version of the exchange file of the Studio library (clips, cameras and gestures of R-01 exported
+ * on their own). v2 (2026-12-06) adds `gestures`: the gestures the exported clips play, or a gesture
+ * exported alone. A v1 file (clips and cameras) is still read as it is: no gesture.
+ */
+export const ANIMATION_LIBRARY_VERSION = 2;
 export const animationLibrarySchema = z.strictObject({
   kind: z.literal('agi-r-animations'),
-  version: z.literal(ANIMATION_LIBRARY_VERSION),
+  version: z.union([z.literal(1), z.literal(ANIMATION_LIBRARY_VERSION)]),
   clips: list(clipSchema, 0, ANIMATION_LIMITS.clips),
   cameras: z._default(list(cameraSchema, 0, ANIMATION_LIMITS.cameras), []),
+  gestures: z._default(list(gestureSchema, 0, GESTURE_LIMITS.gestures), []),
 });
 export type AnimationLibrary = z.infer<typeof animationLibrarySchema>;

@@ -449,3 +449,68 @@ test('Animer : jouer un geste au ralenti et en boucle ; « Jouer » à nouveau l
   await expect(play).toHaveAttribute('aria-pressed', 'false', { timeout: length * 1000 + 3000 });
   expect(errors).toEqual([]);
 });
+
+test('Animer : vitesse, « Boucle » et « Pelure » retrouvés après un rechargement', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const open = async () => {
+    await page.goto('./?page=sandbox');
+    await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+    await switchMode(page);
+    await page.locator('[data-animate-mode]').click();
+    await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
+    await page.locator('[data-anim-tab="robot"]').click();
+    await page.locator('[data-anim-gesture-new]').click();
+    return page.locator('[data-anim-gestures]');
+  };
+  let section = await open();
+  await expect(section.locator('[data-key="gesture.speed"]')).toHaveValue('1');
+  await expect(section.locator('[data-anim-gesture-loop]')).toHaveAttribute('aria-pressed', 'false');
+  await section.locator('[data-key="gesture.speed"]').selectOption('0.5');
+  await section.locator('[data-anim-gesture-loop]').click();
+  await section.locator('[data-anim-gesture-onion]').click();
+  await expect(section.locator('[data-anim-gesture-onion]')).toHaveAttribute('aria-pressed', 'true');
+  section = await open();
+  await expect(section.locator('[data-key="gesture.speed"]')).toHaveValue('0.5');
+  await expect(section.locator('[data-anim-gesture-loop]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(section.locator('[data-anim-gesture-onion]')).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('Animer : un geste exporté seul se réimporte (renommé), « Importer… » le choisit', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('./?page=sandbox');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await switchMode(page);
+  await page.locator('[data-animate-mode]').click();
+  await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-anim-tab="robot"]').click();
+  await page.locator('[data-key="gesture.template"]').selectOption('salut');
+  await page.locator('[data-anim-gesture-new]').click();
+  const section = page.locator('[data-anim-gestures]');
+  await expect(section).toHaveAttribute('data-anim-gestures', '1');
+  const pending = page.waitForEvent('download');
+  await section.locator('[data-anim-gesture-export]').click();
+  const file = await pending;
+  expect(file.suggestedFilename()).toMatch(/\.geste\.json$/);
+  const { readFileSync } = await import('node:fs');
+  const text = readFileSync((await file.path())!, 'utf8');
+  const library = JSON.parse(text);
+  expect(library).toMatchObject({ kind: 'agi-r-animations', version: 2, clips: [] });
+  expect(library.gestures).toHaveLength(1);
+  const id = library.gestures[0].id as string;
+  await section.locator('[data-anim-gesture-import]').setInputFiles({ name: 'geste.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+  await expect(section).toHaveAttribute('data-anim-gestures', '2');
+  // The copy has a new id and is the one chosen.
+  await expect(section.locator('[data-key="gesture.chosen"]')).toHaveValue(`${id}-2`);
+  await expect(page.locator('[data-edit-status], [data-anim-status]').first()).toBeAttached();
+  // A damaged file is refused, nothing added.
+  await section.locator('[data-anim-gesture-import]').setInputFiles({ name: 'casse.json', mimeType: 'application/json', buffer: Buffer.from('{"kind":"agi-r-animations","version":9}') });
+  await expect(section).toHaveAttribute('data-anim-gestures', '2');
+  expect(errors).toEqual([]);
+});

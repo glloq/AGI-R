@@ -1,5 +1,51 @@
 # État du prototype AGI-R
 
+## Gestes de R‑01 perdus par six modifications : corrigé ; fichier d'animations v2 avec les gestes (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `9b23b57`. ADR 0103. Documents : docs/36 § 12.7, docs/40 § 10.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Défaut trouvé à l'audit** : six fonctions réécrivaient les animations d'une salle en `{ clips, cameras }` et **effaçaient tous les gestes de R‑01** :
+  - supprimer un objet animé ;
+  - supprimer une animation lue par un bloc ;
+  - donner les pistes d'un objet à un autre ;
+  - supprimer une caméra ;
+  - poser ou retirer une ambiance ;
+  - importer un fichier d'animations.
+
+  Elles partent maintenant de l'objet existant. L'aperçu d'une réaction (Automatiser) garde aussi les gestes. Les tests le vérifiaient pour aucune d'elles ; `tests/animation-gestures-kept.test.ts` (8) les couvre toutes, et a échoué avant correction (3 tests sur 4).
+- **Fichier `agi-r-animations` v2** :
+  - il porte les gestes joués par les animations exportées : tous pour la bibliothèque entière, ou un geste seul (bouton ⤓ du geste) ;
+  - un fichier v1 se lit toujours ;
+  - à l'import, un identifiant pris est renommé et les actions « Geste » suivent ;
+  - une action vers un geste introuvable est retirée et signalée ;
+  - au‑delà de 16 gestes, le surplus est nommé et n'est pas importé.
+- **Robot › Gestes › « Importer… »** passe par le même chemin que la bibliothèque (`library-import.ts`) et choisit le premier geste importé.
+- **Limite** : les gestes déjà perdus avant ce correctif ne sont pas récupérables, sauf par un brouillon de secours ou un export antérieur.
+- **Vérifications** (pour les deux lots ci‑dessous et celui‑ci) :
+  - `typecheck`, `lint`, `build` 0 ; import-graph `--check` 0 ;
+  - vitest complet : **202 fichiers, 3069 passés, 2 ignorés** (le total compte aussi les 5 tests de `mesh-mirror-loop-cut`, d'un lot suivant) ;
+  - navigateur, un travailleur, 5,9 min : **31 passés sur 31**. Ce sont les 19 échecs de la suite complète (tous passent seuls), plus `meshs-prefs.spec.ts` et tout `robot-gestures.spec.ts`, avec le réimport d'un geste exporté et les réglages retrouvés.
+- **Prochaine tâche** : Symétrie X de la Modélisation — la coupe en boucle reproduite de l'autre côté de X = 0.
+
+## Réglages gardés d'une visite à l'autre : Meshs et Animer (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `9b23b57`. Documents : docs/49 § 7.8, docs/36 § 12.7.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **`KeptPrefs`** (`src/apps/kept-prefs.ts`) : `localStorage`, une clé par atelier, version 1, lecture prudente. Une valeur illisible est écartée seule ; un nombre est ramené dans les bornes de son champ ; 64 réglages au plus. Un stockage refusé ne casse rien.
+- **Meshs** : les quantités de la barre du haut (extrusion, inset, soudure, répétition, UV, subdivision, biseau, pinceau, coupe en boucle) et « Palette du niveau ». Symétrie X et Rayons X repartent éteints.
+- **Animer** : vitesse de « Jouer », « Boucle », « Pelure ». Une vitesse inconnue revient à la vitesse réelle.
+- **Tests** : `kept-prefs.test.ts` (5), `meshs-prefs.spec.ts`, et « vitesse, Boucle et Pelure retrouvés après un rechargement » dans `robot-gestures.spec.ts`.
+
+## Suite navigateur complète (2026-12-06, avant ces deux lots)
+
+- 259 tests, 4 travailleurs, 17,8 min : **240 passés, 19 échoués**.
+- 16 des 19 échecs ont la même cause : l'écran de démarrage resté sur « Préparation des shaders… » au‑delà des 5 s d'attente (`canvas[data-robot-model]` absent). Quatre navigateurs en rendu logiciel se partagent le processeur.
+- Relancés un par un (un travailleur) : **les 19 passent** (voir les vérifications du lot des gestes, au‑dessus). Aucun échec n'est donc dû au code ; la suite complète à 4 travailleurs n'est pas fiable sur cette machine.
+
 ## Animer : jouer un geste au ralenti et en boucle (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `4b5d434`. Document : docs/36 § 12.7.

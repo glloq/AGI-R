@@ -410,6 +410,15 @@ Sans boîte à lui, un objet publié se heurte par la boîte qui l'entoure : le 
 
 ---
 
+### 7.8 Réglages gardés d'une visite à l'autre (`KeptPrefs`, 2026-12-06)
+
+Les quantités de la barre du haut sont gardées par le navigateur (`localStorage`, clé `agi-r-meshs-prefs`, version 1) et retrouvées à la visite suivante : distance d'extrusion, retrait de l'inset, soudure, copies et pas de la répétition, densité UV, coupes de la subdivision, largeur et segments du biseau, rayon du pinceau, position, nombre et écart de la coupe en boucle. « Palette du niveau seulement » l'est aussi. Le module `src/apps/kept-prefs.ts` sert aussi Animer (clé `agi-r-animer-prefs`, docs/36 § 12.7) : une clé par atelier, les réglages ne se mêlent pas.
+
+- Une valeur est gardée telle que le champ la montre, après sa propre correction (bornes, arrondi). Relue, elle est ramenée dans les bornes du champ.
+- Lecture prudente : un enregistrement illisible, d'une autre version ou étranger est ignoré ; une valeur qui n'est ni un nombre fini ni un booléen est écartée seule ; 64 réglages au plus.
+- Stockage refusé (navigation privée, quota) : le réglage vaut pour la visite.
+- **Jamais gardés** : le document (le brouillon de secours s'en charge, § 15 bis) et les modes qui changent ce que fait une modification sans se voir. Symétrie X et Rayons X repartent éteints à chaque visite.
+
 ## 8. Assemblage, liens et références
 
 - **Copie indépendante** (défaut) ; **copie liée** : elle suit la géométrie de l'original ; la modifier la rend indépendante (copy-on-write, message à l'auteur) ; supprimer l'original donne sa géométrie aux copies (jamais de perte silencieuse).

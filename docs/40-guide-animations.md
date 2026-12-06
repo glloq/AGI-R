@@ -255,11 +255,11 @@ Si une animation ne part pas : regardez d'abord « À corriger ou à savoir », 
 
 **Vers une autre salle** :
 
-1. Bibliothèque → **Exporter cette animation…** (elle et ce qu'elle utilise : sous-séquences, caméras) ou **Exporter la bibliothèque…** (tout). Vous obtenez un fichier `.json` de type `agi-r-animations`.
+1. Bibliothèque → **Exporter cette animation…** (elle et ce qu'elle utilise : sous-séquences, caméras, gestes de R‑01 qu'elle joue) ou **Exporter la bibliothèque…** (tout, gestes compris). Vous obtenez un fichier `.json` de type `agi-r-animations` (version 2 ; un fichier de version 1, sans gestes, se lit toujours). Un geste seul s'exporte depuis Robot › Gestes (bouton ⤓ du geste).
 2. Dans l'autre salle : mode Animer → sélectionnez les objets qui doivent recevoir l'animation → **Importer…**.
 3. Une piste dont la cible existe sous le même identifiant la garde. Sinon elle est reportée sur la sélection. Une piste sans cible possible est écartée, et le Studio dit lesquelles.
 
-Les identifiants en double sont renommés. L'import est refusé si la salle dépassait 64 animations ou 16 caméras.
+Les identifiants en double sont renommés ; une action « Geste » suit son geste renommé. Une action vers un geste absent du fichier et de la salle est retirée et signalée. L'import est refusé si la salle dépassait 64 animations ou 16 caméras ; au‑delà de 16 gestes, les gestes en trop ne sont pas importés et le Studio les nomme. Robot › Gestes › **Importer…** lit le même fichier et choisit le premier geste importé.
 
 Les contrôleurs et leurs liens ne voyagent pas avec l'animation : ils appartiennent à la salle. Refaites-les dans l'onglet Logique (§ 7).
 
