@@ -1,5 +1,20 @@
 # État du prototype AGI-R
 
+## Meshs : Symétriser et Image (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `24f0640`. Document : docs/49 § 7.3 bis bis.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- **Symétriser** : les points d'un côté du plan X = 0 de l'élément prennent la place miroir exacte de ceux de l'autre, à 1 cm près ; ceux à 1 mm du plan y vont ; les autres sont comptés et laissés. Le côté choisi mène. Une étape, refusée si rien n'est à faire. Fonction pure `symmetrize`.
+- **Image** : ajoute au choix l'image de ce qui est choisi (points, arêtes ou faces).
+- Ces deux boutons rendent la Symétrie X utilisable sur un mesh retouché d'un seul côté, qui n'avait plus d'images.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 197 fichiers, 3036 tests passés, 2 ignorés (`mesh-editor-symmetry` 16/16 ; chaos 30/30 avec Symétriser et Image) ;
+  - navigateur : `meshs-symmetry` 1/1, `meshs-view-tools` 6/6, `meshs-monkey` passé.
+- **Prochaine tâche** : audit de l'arborescence et de l'inspecteur (accessibilité, refus), ou atelier Animer.
+
 ## Meshs : Symétrie X pour extruder, inset, biseau, subdiviser, dissoudre, supprimer (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `d5a2309`. Document : docs/49 § 7.3 bis bis.

@@ -161,6 +161,53 @@ export function mirrorImages(mesh: EditableMesh, chosen: { faces?: Iterable<numb
   return { faces: order(faces), vertices: order(vertices), edges: order(edges) };
 }
 
+/**
+ * « Symétriser » (docs/49 § 7.3 bis bis): makes a mesh symmetric across its own X = 0 again, the
+ * side `side` (1: +X, −1: −X) leading. A point within `plane` of the plane goes onto it; every
+ * point of the other side takes the mirror place of the nearest point of the leading side, if that
+ * place is within `reach`; the others are left and counted. Positions only.
+ */
+export function symmetrize(mesh: EditableMesh, side: 1 | -1 = 1, reach = 0.01, plane = 0.001): { mesh: EditableMesh; moved: number; onPlane: number; unmatched: number } {
+  const used = [...new Set(mesh.faces.flatMap(face => face.verts))];
+  const leading = used.filter(v => mesh.positions[v * 3]! * side > plane);
+  // The leading points' mirror places, by cells of `reach`.
+  const cells = new Map<string, number[]>();
+  const cellOf = (x: number, y: number, z: number) => [Math.floor(x / reach), Math.floor(y / reach), Math.floor(z / reach)] as const;
+  for (const v of leading) {
+    const [x, y, z] = vertex(mesh, v);
+    const key = cellOf(-x, y, z).join(',');
+    cells.set(key, [...(cells.get(key) ?? []), v]);
+  }
+  const positions = [...mesh.positions];
+  let moved = 0;
+  let onPlane = 0;
+  let unmatched = 0;
+  for (const v of used) {
+    const [x, y, z] = vertex(mesh, v);
+    if (Math.abs(x) <= plane) {
+      if (x !== 0) { positions[v * 3] = 0; onPlane++; }
+      continue;
+    }
+    if (x * side > 0) continue;
+    const [cx, cy, cz] = cellOf(x, y, z);
+    let best: number | undefined;
+    let distance = reach;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+      for (const m of cells.get(`${cx + dx},${cy + dy},${cz + dz}`) ?? []) {
+        const [mx, my, mz] = vertex(mesh, m);
+        const d = Math.hypot(-mx - x, my - y, mz - z);
+        if (d <= distance) { distance = d; best = m; }
+      }
+    }
+    if (best === undefined) { unmatched++; continue; }
+    const [mx, my, mz] = vertex(mesh, best);
+    if (0 - mx === x && my === y && mz === z) continue;
+    positions[v * 3] = 0 - mx; positions[v * 3 + 1] = my; positions[v * 3 + 2] = mz;
+    moved++;
+  }
+  return { mesh: moved || onPlane ? withFaces(mesh, mesh.faces, positions) : mesh, moved, onPlane, unmatched };
+}
+
 /** Average normal of the selected faces around each of their vertices (area-weighted). */
 function selectionNormals(mesh: EditableMesh, chosen: ReadonlySet<number>) {
   const normals = new Map<number, Vec3>();

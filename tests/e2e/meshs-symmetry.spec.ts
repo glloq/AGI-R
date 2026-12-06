@@ -56,4 +56,15 @@ test('Meshs : Symétrie X en Modélisation — déplacer ou extruder la face dro
   await expect.poll(width).toBeCloseTo(start + 0.1, 2);
   await page.locator('[data-mesh-undo]').click();
   await expect(page.locator('[data-mesh-status]')).toHaveAttribute('data-triangles', '12');
+  // « Image » adds the left face to the choice; « Symétriser » finds nothing to do on a cube.
+  await page.locator('[data-mesh-mode="model"]').click();
+  const press = async (action: string) => {
+    const control = page.locator(`[data-mesh-action="${action}"]`);
+    if (!await control.isVisible()) await page.locator('[data-mesh-more] summary').click();
+    await control.click();
+  };
+  await press('select-mirror');
+  await expect(page.locator('[data-mesh-fact="selection"]')).toHaveText('2 face(s)');
+  await press('symmetrize');
+  await expect(page.locator('[data-mesh-message]')).toContainText('déjà symétrique');
 });

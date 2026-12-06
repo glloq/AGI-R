@@ -19,7 +19,7 @@ import {
 } from '../../geometry/edges';
 import {
   colorDistance, colorRegion, connectedFaces, GeometryError, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
-  mirror, mirrorFollow, mirrorImages, moveAlongNormals, paintFaces, paintVertices, removeDegenerate, removeIsolated, replaceColor, rotateVertices, scaleVertices, setMaterial, setSmooth, snapColors, translateVertices, unifyWinding,
+  mirror, mirrorFollow, mirrorImages, moveAlongNormals, symmetrize, paintFaces, paintVertices, removeDegenerate, removeIsolated, replaceColor, rotateVertices, scaleVertices, setMaterial, setSmooth, snapColors, translateVertices, unifyWinding,
 } from '../../geometry/operations';
 import { buildPrimitive, primitives, type PrimitiveId } from '../../geometry/primitives';
 import { allowedColors, levelPalette, signalOf, type LevelPalette } from '../../content/mesh-palette';
@@ -723,12 +723,12 @@ export class MeshEditorModel {
    * faces, points or edges and, when it is on, their images across the mesh's X = 0. `side` is the
    * side of X the author chose (1, −1; 0: both, or on the plane), `added` the images not chosen.
    */
-  private withImages(chosen: { faces?: readonly number[]; vertices?: readonly number[]; edges?: readonly number[] }) {
+  private withImages(chosen: { faces?: readonly number[]; vertices?: readonly number[]; edges?: readonly number[] }, always = false) {
     const faces = [...chosen.faces ?? []];
     const vertices = [...chosen.vertices ?? []];
     const edges = [...chosen.edges ?? []];
     const mesh = this.activeMesh;
-    if (!this.modelMirror || !mesh) return { faces, vertices, edges, side: 0, added: 0 };
+    if ((!this.modelMirror && !always) || !mesh) return { faces, vertices, edges, side: 0, added: 0 };
     const images = mirrorImages(mesh, chosen);
     let added = 0;
     const join = (list: number[], more: readonly number[]) => {
@@ -1225,6 +1225,42 @@ export class MeshEditorModel {
     const { faces } = this.needFacesSafe() ?? {};
     if (!faces) return false;
     return this.editActive(on ? 'Ombrage lisse' : 'Ombrage plat', mesh => setSmooth(mesh, faces, on));
+  }
+
+  /**
+   * « Symétriser » (docs/49 § 7.3 bis bis): the points of one side of the mesh's X = 0 take the
+   * mirror places of the other's (to 1 cm), points within 1 mm of the plane go onto it. The side
+   * of the chosen points leads (+X when nothing is chosen, or both sides are).
+   */
+  symmetrize() {
+    const mesh = this.activeMesh;
+    if (!mesh || !this.selection.active) { this.report('Choisissez d’abord un mesh (clic dans la vue ou dans l’arborescence).'); return false; }
+    const { side } = this.withImagesSide();
+    const lead: 1 | -1 = side < 0 ? -1 : 1;
+    let result: ReturnType<typeof symmetrize> | undefined;
+    const ok = this.editActive('Symétriser', current => {
+      result = symmetrize(current, lead);
+      if (!result.moved && !result.onPlane) throw new Error(result.unmatched ? `Symétriser : aucun point à moins de 1 cm de la place miroir d’un point de ${lead > 0 ? '+X' : '−X'} (${result.unmatched} sans image).` : 'Symétriser : le mesh est déjà symétrique en X.');
+      return result.mesh;
+    });
+    if (ok && result) this.report(`Symétriser (${lead > 0 ? '+X' : '−X'} vers l’autre côté) : ${result.moved} point(s) placé(s) en miroir, ${result.onPlane} remis sur le plan${result.unmatched ? `, ${result.unmatched} sans image à 1 cm près (laissés)` : ''}.`);
+    return ok;
+  }
+
+  /** What is chosen with its images and its side (as `withImages`), « Symétrie X » on or off. */
+  private withImagesSide() {
+    return this.withImages({ faces: this.selection.faces, vertices: this.selection.vertices, edges: this.edges }, true);
+  }
+
+  /** « Image »: adds to the choice the images of what is chosen, across the mesh's X = 0. */
+  selectMirror() {
+    const id = this.selection.active;
+    if (!id || !this.activeMesh) { this.report('Choisissez d’abord un mesh (clic dans la vue ou dans l’arborescence).'); return false; }
+    const { faces, vertices, edges, added } = this.withImagesSide();
+    if (!added) { this.report('Image : rien de plus — rien n’est choisi, ou ce qui l’est n’a pas d’image de l’autre côté de X = 0.'); return false; }
+    this.selectElements(id, this.element === 'face' ? faces : [], this.element === 'vertex' ? vertices : [], false, this.element === 'edge' ? edges : []);
+    this.report(`Image : ${added} élément(s) ajouté(s) de l’autre côté de X = 0.`);
+    return true;
   }
 
   mirrorGeometry(axis: 0 | 1 | 2) {

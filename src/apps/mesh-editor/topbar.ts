@@ -237,6 +237,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
         add(2, group(act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all'), act('Lié', () => model.selectLinked(), 'Partie connectée (L)', 'select-linked'),
           act('Inverser', () => model.invertSelection(), 'Inverser la sélection : choisir ce qui ne l’est pas (Ctrl + I)', 'select-invert')));
         if (elements) add(2, growGroup());
+        if (elements) add(3, group(act('Image', () => model.selectMirror(), 'Image : ajouter au choix l’image de ce qui est choisi, de l’autre côté du plan X = 0 de l’élément', 'select-mirror')));
         if (model.element === 'face' && faces) {
           add(1, group(extrudeDistance, act('Extruder', () => model.extrude(value(extrudeDistance, 0.05)), 'Extruder les faces (E)', 'extrude'),
             insetAmount, act('Inset', () => model.inset(value(insetAmount, 0.02)), 'Inset des faces (I)', 'inset')));
@@ -264,7 +265,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
             vertex: 'Clic sur un point (Maj : ajouter) pour le déplacer, le souder, relier deux points…',
           }[model.element]));
         }
-        add(2, group(act('Boucher', () => model.fill(), 'Boucher les trous', 'fill'), act('Miroir X', () => model.mirrorGeometry(0), 'Symétrie de la géométrie en X (soudée)', 'mirror-x')));
+        add(2, group(act('Boucher', () => model.fill(), 'Boucher les trous', 'fill'), act('Miroir X', () => model.mirrorGeometry(0), 'Symétrie de la géométrie en X (soudée)', 'mirror-x'),
+          act('Symétriser', () => model.symmetrize(), 'Symétriser : les points d’un côté du plan X = 0 prennent la place miroir de ceux de l’autre (à 1 cm près ; le côté des points choisis mène, +X sans choix) ; ceux à 1 mm du plan y vont', 'symmetrize')));
         if (!(model.element === 'vertex' && vertices)) add(3, group(weldDistance, act('Souder', () => model.weld(value(weldDistance, 0.001)), 'Souder les sommets proches', 'weld')));
         add(3, group(act('Lisse', () => model.smooth(true), 'Ombrage lisse', 'smooth'), act('Plat', () => model.smooth(false), 'Ombrage plat', 'flat')));
         break;

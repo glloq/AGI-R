@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { MeshEditorModel } from '../src/apps/mesh-editor/model';
 import { bounds, edgeEnds, edgeKey, vertex } from '../src/geometry/mesh';
-import { mirrorFollow, mirrorImages, translateVertices, rotateVertices } from '../src/geometry/operations';
+import { mirrorFollow, mirrorImages, symmetrize, translateVertices, rotateVertices } from '../src/geometry/operations';
 import { plane } from '../src/geometry/primitives';
 
 /** « Symétrie X » de la Modélisation (docs/49 § 7.2 bis) : un point déplacé déplace son image. */
@@ -262,5 +262,63 @@ describe('Symétrie X des commandes qui changent la topologie', () => {
     expect(model.activeMesh!.faces).toHaveLength(8);
     expect(model.selection.vertices).toHaveLength(3);
     for (const v of model.selection.vertices) expect(vertex(model.activeMesh!, v)[0]).toBeGreaterThan(0);
+  });
+});
+
+describe('Symétriser et Image', () => {
+  test('symmetrize : l’autre côté prend la place miroir (à 1 cm), le plan à 1 mm ; trop loin : laissé et compté', () => {
+    let mesh = plane(2, 1, 2, 1);
+    mesh = translateVertices(mesh, [0], [0.004, 0.003, 0]);
+    mesh = translateVertices(mesh, [1], [0.0005, 0, 0]);
+    mesh = translateVertices(mesh, [3], [0.05, 0, 0]);
+    const result = symmetrize(mesh);
+    expect([result.moved, result.onPlane, result.unmatched]).toEqual([1, 1, 1]);
+    close(vertex(result.mesh, 0), [-1, 0, -0.5]);
+    close(vertex(result.mesh, 1), [0, 0, -0.5]);
+    close(vertex(result.mesh, 3), [-0.95, 0, 0.5]);
+    // −X leading: the +X point follows instead.
+    const other = symmetrize(translateVertices(plane(2, 1, 2, 1), [2], [0, 0.002, 0]), -1);
+    expect(other.moved).toBe(1);
+    close(vertex(other.mesh, 2), [1, 0, -0.5]);
+    // Already symmetric: the same mesh back.
+    const same = plane(2, 1, 2, 1);
+    expect(symmetrize(same).mesh).toBe(same);
+  });
+
+  test('l’atelier : Symétriser répare un point déplacé d’un seul côté, une étape ; déjà symétrique : refusé', () => {
+    const model = box();
+    model.setModelMirror(false);
+    const id = model.selection.active!;
+    const left = at(model, [-0.2, 0.2, 0.2]);
+    model.selectElements(id, [], [left]);
+    model.moveElements([-0.004, 0.002, 0]);
+    // Nothing chosen: +X leads, the −X point moved alone goes back to the mirror place.
+    model.selectElements(id, [], []);
+    expect(model.symmetrize()).toBe(true);
+    expect(model.message).toMatch(/\+X vers l’autre côté\) : 1 point/);
+    close(vertex(model.activeMesh!, left), [-0.2, 0.2, 0.2]);
+    model.undo();
+    close(vertex(model.activeMesh!, left), [-0.204, 0.202, 0.2]);
+    model.redo();
+    expect(model.symmetrize()).toBe(false);
+    expect(model.message).toMatch(/déjà symétrique/);
+  });
+
+  test('Image : ajoute au choix l’image de ce qui est choisi (point, face) ; rien de plus ensuite', () => {
+    const model = box();
+    const id = model.selection.active!;
+    const right = at(model, [0.2, 0.2, 0.2]);
+    model.selectElements(id, [], [right]);
+    expect(model.selectMirror()).toBe(true);
+    expect([...model.selection.vertices].sort()).toEqual([right, at(model, [-0.2, 0.2, 0.2])].sort());
+    expect(model.selectMirror()).toBe(false);
+    expect(model.message).toMatch(/rien de plus/);
+    model.setElement('face');
+    const mesh = model.activeMesh!;
+    const plusX = mesh.faces.find(face => face.verts.every(v => Math.abs(vertex(mesh, v)[0] - 0.2) < 1e-9))!.id;
+    const minusX = mesh.faces.find(face => face.verts.every(v => Math.abs(vertex(mesh, v)[0] + 0.2) < 1e-9))!.id;
+    model.selectElements(id, [plusX], []);
+    model.selectMirror();
+    expect([...model.selection.faces].sort()).toEqual([plusX, minusX].sort());
   });
 });
