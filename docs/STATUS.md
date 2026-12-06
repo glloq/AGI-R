@@ -1,5 +1,18 @@
 # État du prototype AGI-R
 
+## Meshs : aimant du couteau (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `7188960`. Document : docs/49 § 7.3 ter.
+
+**État : implémenté et testé (navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Chaque bout du trait du couteau se pose sur le **sommet** ou le **milieu d'arête** vu le plus proche (10 px). Le cercle de l'aimant est visible dès le survol. **Ctrl** : bouts libres.
+- Une diagonale d'un coin à l'autre coupe donc exactement par les coins, sans ajouter de point.
+- **Mesure** (1366 × 768, SwiftShader, sphère de 1 472 triangles) : 1,0 ms médiane, 2,3 ms p95, 4,7 ms max de JavaScript par mouvement du pointeur.
+- **Vérifications** : `typecheck`, `lint`, `build` ; vitest complet : 196 fichiers, 3 009 réussis, 2 ignorés ; navigateur `meshs-edges` 5/5, `meshs-monkey`.
+- **Limites** : pas d'aimant sur une arête quelconque, pas d'angle contraint, pas de ligne brisée.
+- **Prochaine tâche** : pistes de clips d'asset dans la frise d'Animer, ou couteau en ligne brisée.
+
 ## Meshs : arrivée des clés de clips (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `fc304a0`. Documents : docs/49 § 7.6 bis, ADR 0100.

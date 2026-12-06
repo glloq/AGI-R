@@ -250,3 +250,64 @@ test('Meshs : couteau — un trait à travers un cube coupe ce qui est vu (Rayon
   await expect(message).toContainText('Couteau : 4 arête(s) ajoutée(s)');
   await expect(status).toHaveAttribute('data-triangles', '20');
 });
+
+test('Meshs : couteau aimanté — les bouts du trait se posent sur les coins et les milieux d’arêtes (Ctrl : libre)', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="model"]').click();
+  const view = page.locator('[data-mesh-view]');
+  const status = page.locator('[data-mesh-status]');
+  const message = page.locator('[data-mesh-message]');
+  await page.locator('[data-mesh-tools]').getByRole('button', { name: 'Arête' }).click();
+  await view.focus();
+  await page.keyboard.press('f');
+  await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
+  await view.focus();
+  await page.keyboard.press('k');
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  // Hovering from the middle of the view outwards: the first mark met, and where it stands.
+  const scan = (dx: number, dy: number) => view.evaluate((layer, [dx, dy]) => {
+    const rect = layer.getBoundingClientRect();
+    const owner = layer.closest<HTMLElement>('[data-mesh-viewport]')!;
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    for (let k = 0; k < 400; k++) {
+      const x = cx + dx * k;
+      const y = cy + dy * k;
+      layer.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, buttons: 0, bubbles: true }));
+      const kind = owner.dataset.meshKnifeSnap;
+      if (kind) {
+        const mark = owner.querySelector<SVGCircleElement>('[data-mesh-knife-snap-end]')!;
+        const box = owner.getBoundingClientRect();
+        return { kind, x, y, at: { x: box.left + Number(mark.getAttribute('cx')), y: box.top + Number(mark.getAttribute('cy')) } };
+      }
+    }
+    return undefined;
+  }, [dx, dy] as const);
+  // Straight up: the middle of the front face's top edge, in line with the centre.
+  const top = await scan(0, -2);
+  expect(top?.kind).toBe('middle');
+  // Up-left and down-right: two corners of the front face.
+  const a = await scan(-2, -2);
+  const b = await scan(2, 2);
+  expect(a?.kind).toBe('vertex');
+  expect(b?.kind).toBe('vertex');
+  // The ends snap from where the pointer is (a few pixels inside the face) to the corners.
+  const draw = async (ctrl: boolean) => {
+    if (ctrl) await page.keyboard.down('Control');
+    await page.mouse.move(a!.x, a!.y);
+    await page.mouse.down();
+    await page.mouse.move((a!.x + b!.x) / 2, (a!.y + b!.y) / 2, { steps: 3 });
+    await page.mouse.move(b!.x, b!.y, { steps: 3 });
+    await page.mouse.up();
+    if (ctrl) await page.keyboard.up('Control');
+  };
+  // Ctrl: free ends, a few pixels inside the face — its edges are beyond them: nothing cut.
+  await draw(true);
+  await expect(message).toContainText('ne traverse aucune face');
+  // Snapped: the diagonal from corner to corner, no new point (12 triangles still: two triangles for the quad).
+  await draw(false);
+  await expect(message).toContainText('Couteau : 1 arête(s) ajoutée(s)');
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  await expect(status).toContainText('1 arête(s)');
+});

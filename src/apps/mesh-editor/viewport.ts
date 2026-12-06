@@ -48,11 +48,21 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   blade.dataset.meshKnifeLine = '';
   blade.style.display = 'none';
   const bladeLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-  blade.append(bladeLine);
+  /** Where an end of the line snapped (a vertex, the middle of an edge). */
+  const bladeStart = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  const bladeEnd = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  bladeStart.dataset.meshKnifeSnapStart = '';
+  bladeEnd.dataset.meshKnifeSnapEnd = '';
+  for (const mark of [bladeStart, bladeEnd]) mark.setAttribute('r', '5');
+  bladeLine.style.display = 'none';
+  blade.append(bladeLine, bladeStart, bladeEnd);
   host.append(layer, box, blade);
   const tools = mountViewTools(model, scene, () => invalidate());
   host.append(tools.palette);
-  tools.onTool(tool => { host.dataset.meshTool = tool; });
+  tools.onTool(tool => {
+    host.dataset.meshTool = tool;
+    if (tool !== 'knife') showSnaps(undefined, undefined);
+  });
   host.dataset.meshTool = tools.tool;
   /** The rooms' navigation cube, zoom and height, driving this view's orbit camera. */
   const limits = { minPitch: -1.55, maxPitch: 1.55, minDistance: 0.03, maxDistance: 150 } as const;
@@ -368,7 +378,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   }
 
   // ——— Pointer ———
-  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush' | 'knife'; x: number; y: number; moved: boolean; add: boolean; plane?: Plane; from?: Vector3; key: string; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
+  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush' | 'knife'; x: number; y: number; moved: boolean; add: boolean; start?: Snap; plane?: Plane; from?: Vector3; key: string; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
   let drag: Drag | undefined;
   /** One touch of the brush under the pointer (a stroke shares one step of history). */
   function brushAt(x: number, y: number, key: string) {
@@ -376,6 +386,52 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     if (!found || found.face === undefined || !model.meshOf(found.node)) return;
     // The point touched (the view's root is the asset's space): the brush radius counts from it.
     model.brush(found.node, found.face, found.vertex, key, [found.point.x, found.point.y, found.point.z]);
+  }
+
+  type Snap = { x: number; y: number; kind?: 'vertex' | 'middle' };
+  /** Snapping reach of the knife's ends, in pixels. */
+  const SNAP = 10;
+  /**
+   * An end of the knife's line (local pixels): on the nearest seen vertex or middle of an edge of
+   * the active mesh within `SNAP` pixels, so that a cut goes exactly through it; `free` (Ctrl): as is.
+   */
+  function snapAt(x: number, y: number, free: boolean): Snap {
+    const active = model.selection.active;
+    const mesh = active ? model.meshOf(active) : undefined;
+    if (free || !active || !mesh) return { x, y };
+    const view = size();
+    const near: { x: number; y: number; d: number; point: Vec3; kind: 'vertex' | 'middle' }[] = [];
+    const consider = (point: Vec3, kind: 'vertex' | 'middle') => {
+      const p = scene.project(active, point, view);
+      if (p.behind) return;
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d <= SNAP) near.push({ x: p.x, y: p.y, d, point, kind });
+    };
+    const at = (v: number): Vec3 => [mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!];
+    for (const v of new Set(mesh.faces.flatMap(face => face.verts))) consider(at(v), 'vertex');
+    for (const key of edgesOfFaces(mesh, mesh.faces.map(face => face.id))) {
+      const [a, b] = edgeEnds(key).map(at) as [Vec3, Vec3];
+      consider([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], 'middle');
+    }
+    // The nearest seen; a vertex wins over a middle at the same distance.
+    near.sort((p, q) => p.d - q.d || (p.kind === 'vertex' ? -1 : 1));
+    const found = near.find(item => scene.visible(active, item.point, view));
+    return found ? { x: found.x, y: found.y, kind: found.kind } : { x, y };
+  }
+
+  /** Shows the knife's snap marks (`end` only while hovering). */
+  function showSnaps(start: Snap | undefined, end: Snap | undefined) {
+    for (const [mark, snap] of [[bladeStart, start], [bladeEnd, end]] as const) {
+      mark.style.display = snap?.kind ? '' : 'none';
+      if (snap?.kind) {
+        mark.setAttribute('cx', String(snap.x));
+        mark.setAttribute('cy', String(snap.y));
+        mark.dataset.kind = snap.kind;
+      }
+    }
+    const kind = end?.kind ?? start?.kind;
+    if (kind) host.dataset.meshKnifeSnap = kind; else delete host.dataset.meshKnifeSnap;
+    blade.style.display = start?.kind || end?.kind || bladeLine.style.display !== 'none' ? '' : 'none';
   }
 
   /**
@@ -442,7 +498,9 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     // « Couteau »: a line drawn across the mesh.
     if (tools.tool === 'knife' && model.mode === 'model' && !event.shiftKey) {
       interacting = true;
-      drag = { kind: 'knife', x: event.clientX, y: event.clientY, moved: false, add, key };
+      const here = local(event.clientX, event.clientY);
+      const start = snapAt(here.x, here.y, event.ctrlKey || event.metaKey);
+      drag = { kind: 'knife', x: event.clientX, y: event.clientY, moved: false, add, key, start };
       return;
     }
     if (event.shiftKey && !event.altKey) { drag = { kind: 'box', x: event.clientX, y: event.clientY, moved: false, add: event.ctrlKey || event.metaKey || event.shiftKey, key }; return; }
@@ -473,7 +531,11 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     }
     drag = { kind: 'orbit', x: event.clientX, y: event.clientY, moved: false, add, key };
   });
-  layer.addEventListener('pointerleave', () => { if (!drag) hoverEdge(); });
+  layer.addEventListener('pointerleave', () => {
+    if (drag) return;
+    hoverEdge();
+    showSnaps(undefined, undefined);
+  });
   layer.addEventListener('pointermove', event => {
     if (!drag) {
       // A resting pointer over a handle lights it up (as in the rooms).
@@ -482,6 +544,11 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
         invalidate();
       }
       if (event.buttons === 0) hoverEdge(event.clientX, event.clientY);
+      // « Couteau »: where the line would start.
+      if (event.buttons === 0 && tools.tool === 'knife' && model.mode === 'model') {
+        const here = local(event.clientX, event.clientY);
+        showSnaps(undefined, snapAt(here.x, here.y, event.ctrlKey || event.metaKey));
+      }
       return;
     }
     if (drag.kind === 'tool') {
@@ -512,13 +579,15 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       drag.y = event.clientY;
       invalidate();
     } else if (drag.kind === 'knife') {
-      const a = local(drag.x, drag.y);
-      const b = local(event.clientX, event.clientY);
+      const a = drag.start ?? local(drag.x, drag.y);
+      const here = local(event.clientX, event.clientY);
+      const b = snapAt(here.x, here.y, event.ctrlKey || event.metaKey);
       bladeLine.setAttribute('x1', String(a.x));
       bladeLine.setAttribute('y1', String(a.y));
       bladeLine.setAttribute('x2', String(b.x));
       bladeLine.setAttribute('y2', String(b.y));
-      blade.style.display = '';
+      bladeLine.style.display = '';
+      showSnaps(a, b);
     } else if (drag.kind === 'box') {
       const a = local(drag.x, drag.y);
       const b = local(event.clientX, event.clientY);
@@ -551,12 +620,14 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     drag = undefined;
     interacting = false;
     box.hidden = true;
-    blade.style.display = 'none';
+    bladeLine.style.display = 'none';
+    showSnaps(undefined, undefined);
     if (layer.hasPointerCapture(event.pointerId)) layer.releasePointerCapture(event.pointerId);
     if (current.kind === 'tool') current.tool!.end();
     else if (current.kind === 'knife') {
       // A click (no line) still chooses, as with « Sélection ».
-      if (current.moved && event.type === 'pointerup') knife(local(current.x, current.y), local(event.clientX, event.clientY), event.altKey);
+      const here = local(event.clientX, event.clientY);
+      if (current.moved && event.type === 'pointerup') knife(current.start ?? local(current.x, current.y), snapAt(here.x, here.y, event.ctrlKey || event.metaKey), event.altKey);
       else if (!current.moved && event.type === 'pointerup') click(event.clientX, event.clientY, current.add);
     }
     else if (current.kind === 'box' && current.moved) rectangle(local(current.x, current.y), local(event.clientX, event.clientY), current.add);
