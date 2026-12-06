@@ -1,6 +1,7 @@
 import { soundEnabled } from '../layout';
 import { SoundPlayer } from '../../audio/sound-player';
 import './animation-editor.css';
+import { gestureDuration } from '../../content/animation/gesture';
 import { animationAdvice } from '../../content/animation/advice';
 import { behaviour as findBehaviour, behaviours } from '../../content/animation/behaviours';
 import {
@@ -702,7 +703,11 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     activeTrack: () => activeTrack,
     snap: () => prefs.snap,
     clipDuration: id => findClip(room()?.animations, id)?.duration,
-    label: (kind, id) => (kind === 'camera' ? animations().cameras.find(item => item.id === id)?.label : kind === 'behaviour' ? findBehaviour(id)?.label : findClip(room()?.animations, id)?.label) ?? id,
+    label: (kind, id) => (kind === 'camera' ? animations().cameras.find(item => item.id === id)?.label : kind === 'behaviour' ? findBehaviour(id)?.label : kind === 'gesture' ? animations().gestures?.find(item => item.id === id)?.label : findClip(room()?.animations, id)?.label) ?? id,
+    gestureLength: id => {
+      const gesture = animations().gestures?.find(item => item.id === id);
+      return gesture ? gestureDuration(gesture) : undefined;
+    },
     scrub: at => { if (preview?.running) preview.pause(); seek(at, true); },
     select,
     move: delta => {

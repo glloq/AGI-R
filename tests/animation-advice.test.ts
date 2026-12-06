@@ -150,3 +150,23 @@ test('le moteur dit ce qu’une animation attend par son objet, pas seulement en
   const failure = world.animation!.log.filter(entry => entry.clip === 'seq' && failureNote(entry.what)).at(-1)?.what;
   expect(conditionRemarks(state, names, failure)).toEqual(['arrêtée : ce qu’elle attendait n’est pas venu avant le délai maximal']);
 });
+
+test('un geste de R-01 coupé par l’action suivante de sa piste est signalé (docs/36 § 12.7)', () => {
+  const robot = (actions: unknown[]) => ({ id: 'r', type: 'robot', enabled: true, actions }) as unknown as Track;
+  const gestures = [{ id: 'salut', label: 'Salut', keys: [{ t: 0 }, { t: 1.2 }] }, { id: 'hoche', label: 'Hoche', keys: [{ t: 0 }, { t: 0.5 }] }];
+  const withGestures = (tracks: Track[]) => ({ entities: [], links: [], animations: { clips: [clipOf('c', tracks, { autoplay: true })], cameras: [], gestures } satisfies Animations });
+  // « Hoche » at 0.5 s cuts « Salut » (0 → 1.2 s); a reaction « oui » at 1.5 s cuts nothing… and « Hoche » again at 1.6 is fine.
+  const cut = animationAdvice(withGestures([robot([{ t: 0, do: 'gesture', gesture: 'salut' }, { t: 0.5, do: 'gesture', gesture: 'hoche' }, { t: 1.6, do: 'gesture', gesture: 'hoche' }])]));
+  expect(cut.map(item => item.kind)).toEqual(['gesture-cut']);
+  expect(cut[0]).toMatchObject({ clip: 'c', track: 'r' });
+  expect(cut[0]!.text).toBe('Dans « c », le geste « Salut » est coupé à 0,5 s par « Hoche » : il durerait jusqu’à 1,2 s.');
+  expect(cut[0]!.fix).toContain('1,2 s ou plus tard');
+  // A reaction of the same weight cuts it too; « surprise » does not (it is refused while a gesture plays).
+  expect(animationAdvice(withGestures([robot([{ t: 0, do: 'gesture', gesture: 'salut' }, { t: 1, do: 'react', mood: 'yes' }])]))[0]!.text).toContain('par la réaction « yes »');
+  expect(kinds(withGestures([robot([{ t: 0, do: 'gesture', gesture: 'salut' }, { t: 1, do: 'react', mood: 'surprise' }])]))).toEqual([]);
+  // In order of time, whatever the order of the list; a move in between holds the track: no remark.
+  expect(kinds(withGestures([robot([{ t: 0.5, do: 'gesture', gesture: 'hoche' }, { t: 0, do: 'gesture', gesture: 'salut' }])]))).toEqual(['c:gesture-cut']);
+  expect(kinds(withGestures([robot([{ t: 0, do: 'gesture', gesture: 'salut' }, { t: 0.2, do: 'goto', to: [1, 1], timeout: 12, otherwise: 'continue' }, { t: 0.5, do: 'gesture', gesture: 'hoche' }])]))).toEqual([]);
+  // Exactly at the end: not cut.
+  expect(kinds(withGestures([robot([{ t: 0, do: 'gesture', gesture: 'salut' }, { t: 1.2, do: 'gesture', gesture: 'hoche' }])]))).toEqual([]);
+});

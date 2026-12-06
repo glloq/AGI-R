@@ -326,6 +326,8 @@ Ce qu’un animateur attend pour composer, sans changer le schéma (v45) :
 | **Repos** | tous les canaux de la clé à zéro | une étape |
 | **Frise des clés** | les clés posées à leur instant (♦ ; point au centre : clé avec son). Un clic choisit une clé ; la glisser change son instant, par pas de 0,05 s (Ctrl : au centième), jamais au‑delà de ses voisines. La tête de lecture suit « Jouer » et le curseur « Temps ». Les boutons des clés restent le chemin sans pointeur | une étape au relâcher |
 
+Dans la **Timeline**, l’action « Geste » d’une piste Robot porte le nom du geste et une barre de sa durée : on voit où il chevauche l’action suivante. Un geste absent est écrit « (absent) ». Le **Diagnostic** signale un geste coupé (`gesture-cut`, docs/39) : un geste, ou une réaction autre que « surprise », placé avant la fin du geste précédent de la même piste le remplace. L’avis donne l’instant de fin du geste coupé.
+
 Fonctions pures dans `content/animation/gesture.ts` : `duplicateGesture`, `mirrorGesture` (et `mirrorKey`, `mirrorLabel`), `retimeGesture`, `keyPose`, `withPose`. Les bornes des canaux échangés ou inversés par le miroir sont symétriques, donc un miroir est toujours valide.
 
 Tests :

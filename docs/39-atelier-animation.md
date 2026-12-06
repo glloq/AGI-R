@@ -515,6 +515,7 @@ Rien ici ne change les données d'une salle ni le moteur de jeu.
 | `no-start-wire` | Un contrôleur, mais aucun fil sur « Démarrer » ni sur « Avancement » | « Relier « Démarrer » » ou « Démarrer avec le niveau » |
 | `solid-turn` | Une piste active de rotation ou d'échelle vise un objet solide | « Ouvrir la piste » ; le texte dit d'animer le « Déplacement » (simulé) pour ouvrir un passage |
 | `solid-hidden` | Une clé « Visible » éteinte, ou une clé d'opacité à 0,05 ou moins, sur un objet solide | « Ouvrir la piste » |
+| `gesture-cut` | Sur une piste Robot, un geste de R‑01, ou une réaction autre que « surprise », commence avant la fin du geste précédent : il le coupe. Pas de remarque si « Aller à » ou « Tourner » s'intercale, car ils retiennent la piste (docs/36 § 12.7) | « Ouvrir la piste » ; le texte donne l'instant où le geste finirait |
 
 Règles : une animation sans piste active n'est pas en plus signalée comme « jamais lancée » (une chose à la fois) ; un bloc qui ne fait que lire une animation ne la lance pas ; « Arrêter » seul ne la lance pas ; une piste désactivée ne produit aucune remarque de solide. Les six scènes de référence n'en produisent aucune (testé).
 

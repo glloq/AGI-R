@@ -1,5 +1,19 @@
 # État du prototype AGI-R
 
+## Animer : gestes visibles dans la Timeline, geste coupé au Diagnostic (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `c263621`. Documents : docs/36 § 12.7, docs/39 (tableau des remarques).
+
+**État : implémenté et testé (unitaire). Rendu de la Timeline vérifié sur capture à 1440 × 900. Non qualifié matériel.**
+
+- **Timeline** : l'action « Geste » porte le nom du geste et une barre translucide de sa durée (« (absent) » si le geste n'existe plus).
+- **Diagnostic** : `gesture-cut`. Un geste, ou une réaction autre que « surprise », placé avant la fin du geste précédent de la même piste le coupe. Pas de remarque si « Aller à » ou « Tourner » s'intercale, car ils retiennent la piste. Le texte donne l'instant de coupe et l'instant de fin.
+- **Tests** : `tests/animation-advice.test.ts` (9, dont 1 nouveau : coupe, réaction, « surprise » exclue, ordre du temps, déplacement intercalé, fin exacte).
+- **Vérifications** : `typecheck`, `lint`, graphe des couches, vitest complet ; navigateur : `animation-editor` et `robot-gestures`.
+- **Limites** : la Timeline n'a pas d'attribut de test pour la barre (canvas) ; elle est vérifiée sur capture seulement.
+- **Chasse aléatoire large du Meshs (non commitée)** : 600 nouvelles graines (20001–20600) × 200 commandes, toutes les commandes du chaos dont biseau, boîtes de collision et pivot au gizmo. 608/608 verts.
+- **Prochaine tâche** : audit de l'atelier Meshs à 1024 × 600.
+
 ## Animer : frise des clés des gestes (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `fe5ef72`. Document : docs/36 § 12.7.

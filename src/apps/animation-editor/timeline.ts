@@ -20,8 +20,10 @@ export interface TimelineHost {
   snap(): number;
   /** Duration of a clip played inside a sub-sequence bar. */
   clipDuration(id: string): number | undefined;
-  /** Name of a camera, an entity or a clip shown on an item. */
-  label(kind: 'camera' | 'clip' | 'behaviour', id: string): string;
+  /** Name of a camera, an entity, a clip or a gesture of R-01 shown on an item. */
+  label(kind: 'camera' | 'clip' | 'behaviour' | 'gesture', id: string): string;
+  /** Seconds a gesture of R-01 lasts (undefined: no such gesture), drawn as a bar after its action. */
+  gestureLength(id: string): number | undefined;
   scrub(time: number): void;
   select(selection: Map<string, Set<number>>, track: string | undefined): void;
   /** The selected items were dragged by `delta` seconds (one change). */
@@ -369,6 +371,18 @@ export class Timeline {
           if (track.type === 'camera') {
             context.fillStyle = COLOURS.text;
             context.fillText(this.host.label('camera', (item as unknown as { camera: string }).camera), x + 10, y);
+          } else if (track.type === 'robot' && (item as { do?: string }).do === 'gesture') {
+            // A gesture plays on while the clip goes on: its length is a bar after the action, its name on it.
+            const id = (item as unknown as { gesture: string }).gesture;
+            const length = this.host.gestureLength(id);
+            if (length) {
+              context.globalAlpha *= 0.35;
+              context.fillStyle = colour;
+              context.fillRect(x + 6, y - 3, Math.max(0, this.xOf(item.t + shift(index) + length) - x - 6), 6);
+              context.globalAlpha /= 0.35;
+            }
+            context.fillStyle = length === undefined ? COLOURS.wait : COLOURS.text;
+            context.fillText(length === undefined ? `${id} (absent)` : this.host.label('gesture', id), x + 9, y);
           } else if (track.type === 'robot' || track.type === 'events') {
             context.fillStyle = COLOURS.dim;
             context.fillText(String((item as unknown as { do: string }).do), x + 9, y);

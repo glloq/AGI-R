@@ -1,5 +1,6 @@
 import { properties, type AnimationTarget } from './properties';
 import type { AnimationClip, Animations } from './schema';
+import { gestureDuration } from './gesture';
 
 /**
  * What an author should know about the animations of a room, said in their words, each remark
@@ -7,7 +8,7 @@ import type { AnimationClip, Animations } from './schema';
  * room with remarks saves and plays. They are the silent cases: an animation nothing starts, a
  * solid that turns at the picture while its obstacle stays put.
  */
-export type AdviceKind = 'never-starts' | 'no-start-wire' | 'nothing-played' | 'solid-turn' | 'solid-hidden';
+export type AdviceKind = 'never-starts' | 'no-start-wire' | 'nothing-played' | 'solid-turn' | 'solid-hidden' | 'gesture-cut';
 
 export interface AnimationAdvice {
   readonly kind: AdviceKind;
@@ -29,6 +30,8 @@ interface RoomLike {
   readonly animations?: Animations | undefined;
 }
 
+/** Seconds as the author reads them (decimal comma, to the hundredth). */
+const round = (seconds: number) => String(Math.round(seconds * 100) / 100).replace('.', ',');
 const quoted = (labels: readonly string[]) => labels.map(label => `« ${label} »`).join(', ');
 /** Opacity under which a visual counts as hidden. */
 const UNSEEN = 0.05;
@@ -51,6 +54,27 @@ function hides(track: Extract<AnimationClip['tracks'][number], { type: 'keys' }>
   if (track.property === 'visible') return track.keys.some(key => key.v === false);
   if (track.property === 'material.opacity') return track.keys.some(key => typeof key.v === 'number' && key.v <= UNSEEN);
   return false;
+}
+
+/**
+ * Gestures of R-01 cut short on a robot track (docs/36 § 12.7): a gesture, or a reaction of the
+ * same weight (all but « surprise »), that comes before the gesture before it has ended replaces
+ * it. Only between two actions with nothing that holds the track in between (« Aller à »,
+ * « Tourner » wait for the robot): there the times on the track are the times played.
+ */
+function cutGestures(track: Extract<AnimationClip['tracks'][number], { type: 'robot' }>, gestures: NonNullable<Animations['gestures']>) {
+  const cuts: { gesture: string; by: string; end: number; at: number }[] = [];
+  let open: { gesture: string; end: number } | undefined;
+  for (const action of [...track.actions].sort((a, b) => a.t - b.t)) {
+    if (action.do === 'goto' || action.do === 'turn') { open = undefined; continue; }
+    const cutter = action.do === 'gesture' ? gestures.find(item => item.id === action.gesture)?.label ?? action.gesture
+      : action.do === 'react' && action.mood !== 'surprise' ? `la réaction « ${action.mood} »` : undefined;
+    if (cutter === undefined) continue;
+    if (open && action.t < open.end - 1e-6) cuts.push({ gesture: open.gesture, by: action.do === 'gesture' ? `« ${cutter} »` : cutter, end: open.end, at: action.t });
+    const made = action.do === 'gesture' ? gestures.find(item => item.id === action.gesture) : undefined;
+    open = made ? { gesture: made.label, end: action.t + gestureDuration(made) } : undefined;
+  }
+  return cuts;
 }
 
 /** The remarks on the animations of a room, clip by clip in document order. */
@@ -86,6 +110,16 @@ export function animationAdvice(room: RoomLike): AnimationAdvice[] {
           kind: 'no-start-wire', clip: clip.id, entity: controllers[0]!.id,
           text: `${name} a un contrôleur (${quoted(controllers.map(entity => entity.label))}), mais aucun signal n’arrive sur « Démarrer » : elle ne jouera jamais.`,
           fix: 'Reliez « Démarrer » à un bouton ou à un capteur, ou cochez « Démarre avec le niveau ».',
+        });
+      }
+    }
+    for (const track of live) {
+      if (track.type !== 'robot' || !animations.gestures?.length) continue;
+      for (const cut of cutGestures(track, animations.gestures)) {
+        advice.push({
+          kind: 'gesture-cut', clip: clip.id, track: track.id,
+          text: `Dans ${name}, le geste « ${cut.gesture} » est coupé à ${round(cut.at)} s par ${cut.by} : il durerait jusqu’à ${round(cut.end)} s.`,
+          fix: `Placez l’action suivante à ${round(cut.end)} s ou plus tard, ou raccourcissez « ${cut.gesture} » (volet « Robot » › Gestes › Durée).`,
         });
       }
     }
