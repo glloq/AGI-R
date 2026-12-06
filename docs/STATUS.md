@@ -1,5 +1,33 @@
 # État du prototype AGI-R
 
+## Meshs : biseau des arêtes (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `dccfe0a`. Document : docs/49 § 7.3 bis.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié matériel (calcul seul, aucun coût de rendu nouveau).**
+
+- **`geometry/bevel.ts`** : biseau à un segment des arêtes choisies.
+  - Chaque arête devient une bande ; les sommets touchés sont coupés ; une face de coin referme chaque trou (un triangle à chaque coin d'un cube biseauté partout).
+  - Un mesh fermé reste fermé. Les faces gardent leur id. Couleurs par coin et UV interpolées.
+  - Refus avec message : bord, deux nappes, faces dos à dos, normales incohérentes, largeur trop grande (le message donne la largeur permise).
+- **Atelier** : mode Arête, champ de largeur et « Biseau », ou Ctrl + B ; une étape d'historique ; les arêtes des nouvelles faces deviennent la sélection.
+- **Défauts trouvés par le test aléatoire, corrigés avant commit** :
+  - l'orientation des faces de coin par moyenne des normales voisines retournait la face sur un coin très tordu : elle est désormais décidée par la topologie (cas gardé en test) ;
+  - une plaque sans épaisseur donnait une bande dégénérée : refusée ;
+  - la limite de largeur comptait l'arête biseautée elle-même (une arête d'un cube de 1 m plafonnée à 50 cm) : elle suit maintenant les arêtes où un point glisse vraiment.
+  - Le message de largeur pouvait afficher « au plus −0,1 cm » : corrigé.
+- **Tests** :
+  - `tests/mesh-bevel.test.ts` (9) ;
+  - étape « bevel » dans `tests/mesh-editor-chaos.test.ts`, et « reste fermé » vérifié après chaque biseau ;
+  - `tests/e2e/meshs-edges.spec.ts` : second test.
+- **Chasse non commitée** : 200 graines × 200 pas, biseau tiré six fois plus souvent : 822 biseaux appliqués, tous fermés et bien formés, annuler / rétablir à l'identique. Refus : bords 1 034, normales incohérentes 675, point au bord 311, dos à dos 221, trop large le reste.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe des couches sans erreur ;
+  - vitest : 2 941 passés, 2 ignorés ;
+  - navigateur (`meshs-edges.spec.ts`) : 2/2 ;
+  - capture d'un cube de 40 cm biseauté de 6 cm partout : 26 faces, 44 triangles.
+- **Prochaine tâche** : ancres et collisions dédiées (fin de M10), ou pivot des pièces mobiles placé au gizmo.
+
 ## Réactions (Automatiser) : salles et commandes au hasard (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `83cac67`. Document : docs/45 § 10.

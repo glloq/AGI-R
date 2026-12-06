@@ -11,6 +11,7 @@ import {
 } from '../../content/mesh-asset-edit';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
+import { bevelEdges } from '../../geometry/bevel';
 import {
   allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, loopCut, splitEdges, verticesOfEdges,
 } from '../../geometry/edges';
@@ -790,6 +791,20 @@ export class MeshEditorModel {
       return result.mesh;
     }, undefined, () => ({ edges, faces: [], vertices: [] }));
     if (ok) this.report(`Coupe en boucle : ${edges.length} quad(s) coupé(s) en deux.`);
+    return ok;
+  }
+
+  /** Chamfers the chosen edges `width` wide, in the mesh's own units (Ctrl + B); the edges of the new faces are chosen. */
+  bevel(width: number) {
+    const keys = this.needEdges();
+    if (!keys) return false;
+    let made: number[] = [];
+    const ok = this.editActive('Biseau', mesh => {
+      const result = bevelEdges(mesh, keys, width);
+      made = result.faces;
+      return result.mesh;
+    }, undefined, mesh => ({ edges: edgesOfFaces(mesh, made), faces: [], vertices: [] }));
+    if (ok) this.report(`Biseau : ${keys.length} arête(s), ${made.length} face(s) ajoutée(s).`);
     return ok;
   }
 

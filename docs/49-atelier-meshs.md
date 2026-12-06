@@ -164,7 +164,7 @@ Les outils de vue sont **ceux de l'éditeur de salle, partagés et non recopiés
 | Mode (touche) | Outils |
 | --- | --- |
 | Assemblage (1) | Dupliquer (Ctrl+D), Copie liée (Alt+D), Supprimer (Suppr), Grouper (Ctrl+G), Dégrouper, Fusionner, Au sol, Origine, Aligner X/Y/Z, Miroir X (copie liée), Répéter (n, pas), Cercle, Appliquer la transformation, flèches : déplacer de 1 cm (Maj : 10 cm) |
-| Modélisation (2) | Point / Arête / Face (Tab), Tout (A), Lié (L) ; arêtes : clic près d'une arête (éclairée sous le pointeur), Alt + clic sa boucle, Ctrl + Alt + clic son anneau, Coupe en boucle (Ctrl + R), Subdiviser (n coupes), Dissoudre, Supprimer ; points : Relier deux points (J) ; Extruder (E, distance), Inset (I, retrait), Supprimer, Inverser, Boucher, Séparer, Souder (distance), Miroir X, Aplatir Y, Lisse / Plat ; inspecteur : déplacer, échelle, rotation de la sélection |
+| Modélisation (2) | Point / Arête / Face (Tab), Tout (A), Lié (L) ; arêtes : clic près d'une arête (éclairée sous le pointeur), Alt + clic sa boucle, Ctrl + Alt + clic son anneau, Coupe en boucle (Ctrl + R), Biseau (largeur, Ctrl + B), Subdiviser (n coupes), Dissoudre, Supprimer ; points : Relier deux points (J) ; Extruder (E, distance), Inset (I, retrait), Supprimer, Inverser, Boucher, Séparer, Souder (distance), Miroir X, Aplatir Y, Lisse / Plat ; inspecteur : déplacer, échelle, rotation de la sélection |
 | Peinture (3) | Pinceau (B : clic ou trait = une étape), Remplir (K : faces de même couleur reliées), Pipette (I : puis retour à l'outil d'avant) ; Point / Face / Élément ; pastilles du niveau, signaux réservés, palette industrielle ; « Palette du niveau » seulement ; couleur libre ; Peindre la sélection (P), Même couleur, Tout ; matériaux dans l'inspecteur |
 | UV (4) | Projections boîte, plane X/Y/Z, cylindrique (densité), Retirer, damier |
 | Textures (5) | Non disponible (lot M08), affiché comme tel |
@@ -192,6 +192,24 @@ Transformations de sommets (translation, échelle, rotation autour d'un pivot, a
 ### 7.3 bis Arêtes (`geometry/edges.ts`)
 
 Une arête est la paire non orientée de deux sommets (`edgeKey`), comme dans l'adjacence. Conversions faces ↔ arêtes ↔ sommets (le choix suit quand on change de type) ; **boucle** (à chaque sommet où se rejoignent quatre quads, l'arête « en face », sans face commune avec la précédente ; arrêt à un pôle, un bord ou au départ) ; **anneau** (l'arête opposée de chaque quad traversé) ; **subdivision** (un sommet par arête inséré dans *toutes* les faces qui l'utilisent : le mesh reste fermé ; couleurs par coin et UV interpolées ; n coupes = n + 1 parts égales) ; **coupe en boucle** (subdivision de l'anneau puis coupe de chaque quad traversé en deux quads) ; **dissolution** (deux faces de même matériau et d'orientation cohérente deviennent un polygone, deux couleurs gardées par coin ; les extrémités restées alignées sur une arête droite sont retirées, la forme ne change pas) ; **relier deux sommets** d'une face (coupe au couteau entre deux coins). Testé : mesh fermé après chaque opération, coupe puis dissolution rendent le cylindre d'origine (mêmes contours, mêmes sommets).
+
+**Biseau** (`geometry/bevel.ts`, un segment) : chaque arête choisie devient une bande plate ; la largeur se mesure **le long des arêtes des faces**, comme dans les modeleurs usuels. Autour de chaque sommet touché, chaque coin de face bouge :
+
+- entre deux arêtes biseautées, il rentre le long des deux ;
+- à côté d'une seule, il glisse le long de son autre arête ;
+- sinon, il est coupé par les deux points de ses arêtes.
+
+Les points posés sur une arête sont partagés par ses deux faces. Où il reste un trou autour du sommet (trois arêtes biseautées se joignent, ou une arête biseautée en croise d'autres), une **face de coin** le referme : un triangle à chaque coin d'un cube biseauté partout.
+
+- **Orientation de la face de coin** : décidée par la seule topologie, en parcourant les faces autour du sommet. La moyenne des normales voisines, essayée d'abord, retournait la face sur un coin très tordu ; le test aléatoire l'a trouvé et le cas est gardé en test.
+- **Ce qui est gardé** : les faces gardent leur id. Bandes et faces de coin sont nouvelles, avec le matériau et la couleur d'une voisine. Couleurs par coin et UV des faces coupées sont interpolées le long des arêtes.
+- **Refusé, avec un message** :
+  - une arête de bord ;
+  - un sommet où se joignent deux nappes ;
+  - des faces dos à dos (plaque sans épaisseur : les deux côtés couperaient les mêmes points) ;
+  - des normales incohérentes ;
+  - une largeur où deux points glissant sur une même arête se croiseraient (le message donne la largeur permise).
+- **Dans l'atelier** : mode Arête, champ de largeur et « Biseau », ou Ctrl + B. Une étape d'historique ; les arêtes des nouvelles faces deviennent la sélection.
 
 ### 7.4 Diagnostics (`geometry/diagnostics.ts`)
 
@@ -381,7 +399,8 @@ Détail par fonction :
 | Dupliquer, copie liée, grouper, dégrouper, parent, fusionner, séparer, répéter, miroir, aligner, au sol, origine, appliquer | implémenté | unitaire |
 | Extruder, inset, supprimer, inverser, boucher, souder, miroir de géométrie, aplatir, lisse/plat | implémenté | unitaire |
 | Subdivision d'arêtes, coupe en boucle, dissolution, relier deux points | implémenté | unitaire, navigateur |
-| Biseau, couteau, booléens | proposé | — |
+| Biseau d'arêtes (un segment, coins refermés) | implémenté | unitaire, aléatoire, navigateur |
+| Biseau à plusieurs segments (arrondi), biseau de sommets, couteau libre, booléens | proposé | — |
 | Peinture par face, par élément, par sommet ; pipette ; palette industrielle | implémenté | unitaire, navigateur |
 | Matériaux (couleur, rugosité, métal, lumineux), partage des identiques | implémenté | unitaire |
 | UV : projections boîte / plane / cylindrique, damier, faces sans UV | implémenté | unitaire |
@@ -415,12 +434,13 @@ Détail par fonction :
 | `tests/mesh-asset-pipeline.test.ts` (15) | GLB compilé passé à l'importeur ; déterminisme ; export Blender et réimport avec et sans source ; kit éditable |
 | `tests/mesh-editor-model.test.ts` (12) | commandes de l'atelier, coalescence, refus, protections, liens, kit, peinture, UV, configuration, mémoire |
 | `tests/mesh-edges.test.ts` (8) | conversions, boucle d'une grille, anneau d'un cylindre, subdivision (fermé, couleurs et UV interpolées), coupe en boucle, dissolution (couleurs par coin, coins alignés retirés, coin plié gardé), coupe puis dissolution = cylindre d'origine |
+| `tests/mesh-bevel.test.ts` (9) | une arête d'un cube (bande de √2 · l, bouts à cinq côtés, aire exacte, fermé), les douze (huit triangles de coin tournés vers l'extérieur), deux arêtes jointes, le bord d'un cylindre ; ids, matériau, couleurs par coin interpolées ; coin très tordu trouvé par le test aléatoire ; refus : bord, largeur nulle ou trop grande, plaque sans épaisseur, deux nappes en un point |
 | `tests/mesh-editor-edges.test.ts` (7) | Point / Arête / Face et conversions, Tout, bascule Maj, anneau, lié ; coupe et dissolution (une étape chacune) ; subdivision en trois parts égales ; suppression ; relier ; gizmo sur les arêtes |
 | `tests/mesh-palette.test.ts` (9) | palette du niveau (ordre, nuances réunies, 12 au plus, signaux à part), Remplir, Ramener à la palette, pinceau face / point / élément (un trait = une étape, sans effet sur la même couleur), pipette sur un coin, palette seulement, hors palette compté puis ramené |
-| `tests/mesh-editor-chaos.test.ts` (30) | 20 suites de 200 commandes au hasard (graines fixes), avec les préalables d'un auteur : un mesh choisi, le mode, des faces, arêtes ou points. Après chaque commande : schéma ; meshes bien formés (positions finies, coins dans les sommets et sans répétition, couleurs et UV par coin, ids uniques) et compilés en tampons finis ; un solide fermé le reste par extrusion, incrustation, pousser/tirer, subdivision, coupe en boucle, transformations, peinture, UV ; la sélection ne nomme que ce qui existe, sans doublon ; aucune erreur JavaScript, même rapportée comme un refus. À la fin : annuler jusqu'au début, puis rétablir, retrouve chaque document à l'identique. 8 autres suites finissent par la publication : GLB relu par l'importeur des salles sans erreur, mêmes triangles et mêmes pièces mobiles, source embarquée identique, export Blender relu à l'identique. Un test vérifie qu'aucun −0 n'entre dans le document |
+| `tests/mesh-editor-chaos.test.ts` (30) | 20 suites de 200 commandes au hasard (graines fixes), avec les préalables d'un auteur : un mesh choisi, le mode, des faces, arêtes ou points. Après chaque commande : schéma ; meshes bien formés (positions finies, coins dans les sommets et sans répétition, couleurs et UV par coin, ids uniques) et compilés en tampons finis ; un solide fermé le reste par extrusion, incrustation, pousser/tirer, subdivision, coupe en boucle, biseau, transformations, peinture, UV ; la sélection ne nomme que ce qui existe, sans doublon ; aucune erreur JavaScript, même rapportée comme un refus. À la fin : annuler jusqu'au début, puis rétablir, retrouve chaque document à l'identique. 8 autres suites finissent par la publication : GLB relu par l'importeur des salles sans erreur, mêmes triangles et mêmes pièces mobiles, source embarquée identique, export Blender relu à l'identique. Un test vérifie qu'aucun −0 n'entre dans le document |
 | `tests/mesh-editor-transform.test.ts` (6) | déplacer / tourner / échelle dans le monde, enfant d'un groupe tourné, faces, verrou, identité conservée |
 | `tests/e2e/meshs-view-tools.spec.ts` (5) | cube, zoom, hauteur ; gizmo au glisser réel (une étape d'historique) ; faces en Modélisation ; barre contextuelle et repli à 1024 × 600 ; Isoler ; Rayons X (le rectangle prend les 8 coins du cube au lieu des seuls visibles) |
-| `tests/e2e/meshs-edges.spec.ts` (1) | arête éclairée sous le pointeur, clic, Ctrl + Alt + clic (anneau de 12), coupe en boucle (+ 24 triangles), dissoudre, annuler ; Tab Point → Arête → Face ; pas d'Arête en Peinture |
+| `tests/e2e/meshs-edges.spec.ts` (2) | arête éclairée sous le pointeur, clic, Ctrl + Alt + clic (anneau de 12), coupe en boucle (+ 24 triangles), dissoudre, annuler ; Tab Point → Arête → Face ; pas d'Arête en Peinture ; biseau d'une arête : trop large refusé avec la largeur permise, puis bande et bouts coupés, 4 arêtes choisies, annuler, Ctrl + B |
 | `tests/e2e/meshs-paint.spec.ts` (1) | pinceau en main en Peinture, pastilles du niveau et signaux (avertissement), Élément en un clic, 6 faces hors palette ramenées puis annulées, palette seulement, trait de pinceau, pipette (I) puis retour au pinceau |
 | `tests/mesh-asset-parts.test.ts` (10) | pivot sans déplacement (élément, groupe) ; pièce liée à son nœud, doublons et glissement > 10 m refusés ; pose autour de la charnière ; compilation `PIVOT_` imbriquée et manifeste ; parité avec `ModelRig` ; commandes de l'atelier (rendre mobile, régler, refus du schéma, pivot, essayer hors historique, retirer, annuler), pivot sur la sélection, 8 pièces au plus ; appels de dessin publiés |
 | `tests/e2e/meshs-parts.spec.ts` (1) | rendre une porte mobile, pivot à gauche, course 120°, Essayer (vue posée, historique inchangé, pose effacée hors Configuration), publication (2 appels, pièce nommée), posée dans la salle, piste « Pièce articulée » d'Animer avec la pièce du modèle, rig au repos en jeu |
@@ -431,7 +451,7 @@ Détail par fonction :
 
 ## 23. Limites connues
 
-- Arêtes : pas de biseau ni de glissement d'arête ; la coupe en boucle coupe au milieu (pas de glisser pour la placer) ; la boucle s'arrête aux pôles (sommets qui ne joignent pas quatre quads), comme dans les modeleurs usuels.
+- Arêtes : biseau à un seul segment (pas d'arrondi), pas de glissement d'arête ; la coupe en boucle coupe au milieu (pas de glisser pour la placer) ; la boucle s'arrête aux pôles (sommets qui ne joignent pas quatre quads), comme dans les modeleurs usuels.
 - Échelle au gizmo d'un élément tourné d'un angle quelconque : le facteur va à l'axe propre le plus proche de l'axe du monde (exact aux quarts de tour, le cas courant).
 - Paramètres d'une primitive choisis **avant** l'ajout ; ensuite le mesh est éditable mais n'est plus paramétrique.
 - Une référence verrouillée sur une révision lit la révision gardée si elle correspond, sinon la courante (une seule révision précédente est conservée).

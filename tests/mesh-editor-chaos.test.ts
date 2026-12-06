@@ -94,7 +94,7 @@ function solid(mesh: EditableMesh) {
 }
 
 /** Operations that never open a closed mesh: what they do to its faces keeps every edge shared by two. */
-const KEEPS_CLOSED = new Set(['extrude', 'inset', 'subdivide', 'loopCut', 'move', 'rotate', 'scale', 'paint', 'brush', 'smooth', 'project', 'pushPull', 'transform', 'pivot', 'snap']);
+const KEEPS_CLOSED = new Set(['extrude', 'inset', 'subdivide', 'loopCut', 'bevel', 'move', 'rotate', 'scale', 'paint', 'brush', 'smooth', 'project', 'pushPull', 'transform', 'pivot', 'snap']);
 
 type Step = { name: string; run: () => void };
 
@@ -184,6 +184,7 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
     { name: 'subdivide', run: () => { if (edges(1, 3)) model.subdivideEdges(1 + Math.floor(next() * 3)); } },
     { name: 'loopCut', run: () => { if (edges(1, 1)) model.loopCut(); } },
     { name: 'dissolve', run: () => { if (edges(1, 3)) model.dissolveEdges(); } },
+    { name: 'bevel', run: () => { if (edges(1, 4)) model.bevel(pick([0.005, 0.02, 0.05, 0.2])!); } },
     { name: 'connect', run: () => {
       const mesh = focus();
       const face = mesh && pick(mesh.faces.filter(item => item.verts.length >= 4));

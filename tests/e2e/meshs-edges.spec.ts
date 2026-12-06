@@ -73,3 +73,55 @@ test('Meshs : choisir une arête, son anneau, couper en boucle puis dissoudre', 
   await page.locator('[data-mesh-mode="paint"]').click();
   await expect(bar.getByRole('button', { name: 'Arête' })).toHaveCount(0);
 });
+
+test('Meshs : biseauter une arête (bouton et Ctrl + B), annuler', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
+  await page.locator('[data-mesh-mode="model"]').click();
+  const view = page.locator('[data-mesh-view]');
+  const host = page.locator('[data-mesh-viewport]');
+  const status = page.locator('[data-mesh-status]');
+  const message = page.locator('[data-mesh-message]');
+  await view.focus();
+  await page.keyboard.press('f');
+  await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
+  const bar = page.locator('[data-mesh-tools]');
+  await bar.getByRole('button', { name: 'Arête' }).click();
+  const triangles = Number(await status.getAttribute('data-triangles'));
+  const point = await view.evaluate(layer => {
+    const rect = layer.getBoundingClientRect();
+    const owner = layer.closest<HTMLElement>('[data-mesh-viewport]')!;
+    const y = rect.top + rect.height / 2;
+    for (let x = rect.left + rect.width / 2; x < rect.right; x += 2) {
+      layer.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, buttons: 0, bubbles: true }));
+      if (owner.dataset.meshHoverEdge) return { x, y };
+    }
+    return undefined;
+  });
+  expect(point, 'une arête éclairée sous le pointeur').toBeDefined();
+  await expect(host).toHaveAttribute('data-mesh-hover-edge', /.+/);
+  await page.mouse.click(point!.x, point!.y);
+  await expect(status).toContainText('1 arête(s)');
+
+  // Too wide: refused with the width allowed, nothing changes.
+  const width = bar.locator('[data-mesh-tool="bevel-width"]');
+  await width.fill('5');
+  await bar.locator('[data-mesh-action="bevel"]').click();
+  await expect(message).toContainText('Biseau trop large');
+  await expect(status).toHaveAttribute('data-triangles', String(triangles));
+
+  // A strip in place of the edge, its two ends cut: more triangles, the new faces' edges chosen.
+  await width.fill('0.01');
+  await bar.locator('[data-mesh-action="bevel"]').click();
+  await expect(message).toContainText('Biseau : 1 arête(s), 1 face(s) ajoutée(s)');
+  const bevelled = Number(await status.getAttribute('data-triangles'));
+  expect(bevelled).toBeGreaterThan(triangles);
+  await expect(status).toContainText('4 arête(s)');
+  // One undo step; Ctrl + B does it again from the keyboard.
+  await page.locator('[data-mesh-undo]').click();
+  await expect(status).toHaveAttribute('data-triangles', String(triangles));
+  await page.mouse.click(point!.x, point!.y);
+  await view.focus();
+  await page.keyboard.press('Control+b');
+  await expect(status).toHaveAttribute('data-triangles', String(bevelled));
+});

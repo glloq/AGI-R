@@ -42,6 +42,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   const arrayStep = numberInput(0.5, 'Pas (m) en X', 0.05, 'array-step');
   const uvDensity = numberInput(1, 'Densité UV (répétitions par mètre)', 0.25, 'uv-density');
   const subdivideCuts = numberInput(1, 'Coupes par arête', 1, 'subdivide-cuts');
+  const bevelWidth = numberInput(0.02, 'Largeur du biseau (m)', 0.005, 'bevel-width');
+  bevelWidth.min = '0';
   subdivideCuts.min = '1';
   subdivideCuts.max = '16';
   const paintColor = h('input', { type: 'color', title: 'Couleur de peinture' });
@@ -199,6 +201,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
             act('Anneau', () => model.selectLoop('ring'), 'L’anneau d’arêtes en face de la dernière choisie (Ctrl + Alt + clic)', 'select-ring')));
           add(1, group(act('Coupe en boucle', () => model.loopCut(), 'Une nouvelle boucle d’arêtes à travers l’anneau de la dernière arête choisie (Ctrl + R)', 'loop-cut'),
             subdivideCuts, act('Subdiviser', () => model.subdivideEdges(value(subdivideCuts, 1)), 'Couper les arêtes choisies en parts égales', 'subdivide')));
+          add(1, group(bevelWidth, act('Biseau', () => model.bevel(value(bevelWidth, 0.02)), 'Chanfreiner les arêtes choisies : une bande de cette largeur, les coins refermés (Ctrl + B)', 'bevel')));
           add(1, group(act('Dissoudre', () => model.dissolveEdges(), 'Retirer les arêtes en réunissant les faces de part et d’autre (même matériau)', 'dissolve'),
             act('Supprimer', () => model.deleteElements(), 'Supprimer les arêtes et leurs faces (Suppr)', 'delete-elements')));
         } else if (model.element === 'vertex' && vertices) {
@@ -208,7 +211,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
         } else {
           add(3, hint({
             face: 'Clic sur une face (Maj : ajouter) pour extruder, inset, supprimer…',
-            edge: 'Clic près d’une arête (Maj : ajouter ; Alt : sa boucle) pour couper, subdiviser, dissoudre…',
+            edge: 'Clic près d’une arête (Maj : ajouter ; Alt : sa boucle) pour couper, biseauter, subdiviser, dissoudre…',
             vertex: 'Clic sur un point (Maj : ajouter) pour le déplacer, le souder, relier deux points…',
           }[model.element]));
         }
@@ -359,6 +362,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
     press(setting: 'xray' | 'isolate') { (setting === 'xray' ? xray : isolate).click(); },
     extrudeDistance: () => value(extrudeDistance, 0.05),
     insetAmount: () => value(insetAmount, 0.02),
+    bevelWidth: () => value(bevelWidth, 0.02),
     dispose() { resize.disconnect(); },
   };
 }
