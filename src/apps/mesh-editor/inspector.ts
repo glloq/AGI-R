@@ -1,6 +1,6 @@
 import { ASSET_PART_LIMIT, assetFamilies, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart } from '../../content/mesh-asset';
 import { partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
-import { modelRoleLabels, modelRoles, type ModelRole } from '../../content/model-manifest';
+import { MODEL_LIMITS, modelRoleLabels, modelRoles, type ModelRole } from '../../content/model-manifest';
 import type { Vec3 } from '../../geometry/mesh';
 import { button, check, choice, h, type Pair } from '../terminal-editor/dom';
 import type { MeshEditorModel } from './model';
@@ -101,6 +101,11 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     if (node.asset) facts.push(h('p', { className: 'mesh-note', textContent: `Référence à un asset de « Mes créations » (révision ${node.asset.revision ?? 'dernière'}).` }));
     if (mesh) facts.push(row('Faces · sommets', `${mesh.faces.length} · ${new Set(mesh.faces.flatMap(face => face.verts)).size}`, 'node-faces'));
     if (node.protectedFaces?.length) facts.push(row('Faces protégées', String(node.protectedFaces.length), 'protected'));
+    if (node.kind === 'mesh' && !node.asset) {
+      const collider = check(node.collider === true, value => model.setCollider(value, [node.id]), 'Boîte de collision de l’asset : non dessinée en jeu, le robot la heurte (COL_ dans Blender)');
+      collider.dataset.meshCollider = '';
+      facts.push(h('label', { className: 'mesh-field' }, h('span', { textContent: 'Boîte de collision' }), collider));
+    }
     return box(node.kind === 'group' ? 'Groupe' : 'Élément',
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Nom' }), name),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Parent' }), parent),
@@ -193,9 +198,32 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Axe (levier, manivelle)' }), choice([['x', 'X'], ['y', 'Y'], ['z', 'Z']], asset.config.axis, value => model.configure({ config: { axis: value as 'x' | 'y' | 'z' } }), 'Axe de rotation')),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Étiquettes' }), tags),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Statut' }), choice([['draft', 'Brouillon'], ['validated', 'Validé']], asset.status, value => model.configure({ status: value as 'draft' | 'validated' }), 'Statut')),
-      h('p', { className: 'mesh-note', textContent: 'Collisions : la boîte de l’asset (P3 des modèles importés). Les pièces mobiles (ci-dessous) rendent l’asset articulé : l’atelier Animer et les salles les font bouger.' }),
+      h('p', { className: 'mesh-note', textContent: 'Les pièces mobiles (ci-dessous) rendent l’asset articulé : l’atelier Animer et les salles les font bouger.' }),
       h('div', { className: 'mesh-row' }, button('Enregistrer', () => context.save(), 'Enregistrer une révision dans « Mes créations » (Ctrl+S)'), publish),
       ...(published.length ? [h('h5', { textContent: 'Publications' }), h('ul', { className: 'mesh-published' }, ...published)] : []));
+  }
+
+  /** Collision boxes (lot M10, docs/49 § 7.7): how many, whether the published model uses them, what sticks out. */
+  function collidersBox() {
+    const report = model.colliders();
+    const nodes = model.asset.nodes.filter(node => node.collider);
+    const facts: HTMLElement[] = [];
+    let text: string;
+    if (!nodes.length) text = 'Aucune : le robot heurte la boîte de l’objet entier. Une table, une arche ou un portique ont besoin de boîtes à eux (le robot passe dessous).';
+    else if (report.unused) text = `Gardées dans l’asset mais pas publiées : ${report.unused}. Le robot heurte la boîte de l’objet entier.`;
+    else text = `${report.boxes.length} boîte(s) publiée(s) : le robot heurte ces boîtes à la place de celle de l’objet entier.`;
+    const status = h('p', { className: report.unused ? 'mesh-warning' : 'mesh-note', textContent: text });
+    status.dataset.meshCollidersStatus = report.unused ? 'unused' : nodes.length ? 'used' : 'none';
+    facts.push(status);
+    if (report.outside) facts.push(h('p', { className: 'mesh-warning', textContent: `${report.outside} boîte(s) dépassent l’objet dessiné : elles sont coupées à sa boîte.` }));
+    if (report.flat) facts.push(h('p', { className: 'mesh-warning', textContent: `${report.flat} boîte(s) plates (sans épaisseur) ou hors de l’objet : laissées de côté.` }));
+    if (nodes.some(node => node.rotation.some(value => Math.abs(value % 90) > 1e-6))) {
+      facts.push(h('p', { className: 'mesh-note', textContent: 'Une boîte tournée compte pour la boîte droite qui l’entoure : le moteur ne heurte que des boîtes alignées sur les axes.' }));
+    }
+    const add = button(model.selection.nodes.length ? 'Boîte autour de la sélection' : 'Boîte autour de l’asset', () => model.addCollider(), 'Une boîte de collision à la taille de ce qui est choisi (un plateau, un pied…)', { meshColliderAdd: '' });
+    add.disabled = nodes.length >= MODEL_LIMITS.colliders;
+    const list = nodes.map(node => button(node.label, () => model.select([node.id]), 'Choisir cette boîte', { meshColliderNode: node.id }));
+    return box(`Collisions (${nodes.length}/${MODEL_LIMITS.colliders})`, ...facts, h('div', { className: 'mesh-row' }, add), ...(list.length ? [h('div', { className: 'mesh-row' }, ...list)] : []));
   }
 
   /** Moving parts (lot M10, docs/49 § 7.6): which node moves, how, about which pivot; « Essayer ». */
@@ -279,7 +307,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         parts.push(diagnosticsBox());
         break;
       case 'configure':
-        parts.push(configureBox(), partsBox());
+        parts.push(configureBox(), collidersBox(), partsBox());
         if (node && model.activeMesh) parts.push(box('Faces protégées', h('p', { className: 'mesh-note', textContent: 'Les faces d’indice (symboles, codes, repères) protégées ne sont jamais retirées, fusionnées ni simplifiées.' }),
           h('div', { className: 'mesh-row' }, button('Protéger la sélection', () => model.protect(true)), button('Libérer', () => model.protect(false)))));
         break;

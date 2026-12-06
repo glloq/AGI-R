@@ -1,5 +1,43 @@
 # État du prototype AGI-R
 
+## Meshs : boîtes de collision des assets (fin de M10, sauf ancres) (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `3cab618`. Documents : docs/49 § 7.7, ADR 0098.
+
+**État : implémenté et testé (unitaire jusqu'au robot dans `World`, aléatoire, navigateur). Non qualifié matériel ; rien de nouveau n'est dessiné en jeu.**
+
+- **Document v3** :
+  - un mesh peut être une **boîte de collision** (`collider: true`) ;
+  - migration v2 → v3 explicite (aucune boîte avant) ;
+  - refus : sur un groupe, une référence ou une pièce mobile ; plus de 12 boîtes.
+- **Publication** (`content/mesh-asset-colliders.ts`) :
+  - boîtes ni dessinées, ni comptées, ni dans la boîte du modèle ;
+  - écrites dans le manifeste en fractions de cette boîte, comme les `COL_` d'un modèle importé ;
+  - un décor fixe et solide seulement (règle du moteur), sinon gardées et signalées « non publiées » avec la raison ;
+  - le message de publication donne leur nombre.
+- **Blender** : export en `COL_<nom>` (extras `agirRole: collider`) ; relues comme boîtes à l'import sans source embarquée.
+- **Atelier** :
+  - Configuration › « Collisions (n/12) » : « Boîte autour de la sélection », liste, état, avertissements (dépasse, plate, tournée) ;
+  - case « Boîte de collision » de l'élément ;
+  - dessin transparent cyan avec arêtes ; ▢ « collision » dans l'arborescence ;
+  - un clic choisit d'abord ce qui est dessiné derrière une boîte ;
+  - fusion avec du dessiné refusée ; « Origine » ignore les boîtes.
+- **Tests** :
+  - `tests/mesh-asset-colliders.test.ts` (8) : une table faite dans l'atelier, publiée et posée — R-01 passe dessous, bute sur un pied, et pas sous la même table sans boîtes ;
+  - étape « collider » et contrôle des boîtes publiées dans `tests/mesh-editor-chaos.test.ts` ;
+  - `tests/e2e/meshs-colliders.spec.ts` ;
+  - migration v2 → v3 dans `tests/mesh-asset.test.ts`.
+- **Chasse non commitée** : 200 graines de commandes et 60 publications, étape tirée cinq fois plus souvent. Vertes. 3 à 6 boîtes publiées dans la plupart des tirages, aucune avec pièces mobiles, comme voulu.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe des couches sans erreur ;
+  - vitest : 2 949 passés, 2 ignorés ;
+  - navigateur : les 16 tests Meshs et Config Mesh passent.
+- **Limites** :
+  - boîtes alignées sur les axes (une boîte tournée compte pour sa boîte droite) ;
+  - pas de boîte pour une pièce mobile ;
+  - un objet déjà posé dans une salle garde ses anciennes boîtes jusqu'à ce qu'il soit posé à nouveau.
+- **Prochaine tâche** : pivot des pièces mobiles placé au gizmo, ou gestes de R-01 avec sons.
+
 ## Meshs : biseau des arêtes (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `dccfe0a`. Document : docs/49 § 7.3 bis.

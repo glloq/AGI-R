@@ -113,9 +113,10 @@ export function treeAssetObject(asset: MeshAsset) {
       }
       object = new Mesh(geometry, materials as Material[]);
     } else object = new Group();
-    object.name = node.label;
+    // A collision box is a `COL_` object in Blender (docs/05), its role also in the extras.
+    object.name = node.collider ? `COL_${node.label}` : node.label;
     // Blender keeps extras; GLTFLoader cleans names (spaces become _): the label travels as is.
-    object.userData = { agirNode: node.id, agirLabel: node.label, ...(node.asset ? { agirAssetRef: node.asset.id } : {}) };
+    object.userData = { agirNode: node.id, agirLabel: node.label, ...(node.asset ? { agirAssetRef: node.asset.id } : {}), ...(node.collider ? { agirRole: 'collider' } : {}) };
     object.position.set(...node.position);
     object.rotation.set(...(node.rotation.map(value => (value * Math.PI) / 180) as [number, number, number]));
     object.scale.set(...node.scale);

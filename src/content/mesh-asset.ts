@@ -19,8 +19,11 @@ import { compose, multiply } from '../geometry/matrix';
  *   (a published model never changes: a new revision gives a new `mdl-` id).
  */
 export const MESH_ASSET_FORMAT = 'agi-r-mesh-asset';
-/** 2: `config.parts`, the moving parts (lot M10). Version 1 is read and migrated (no part). */
-export const MESH_ASSET_VERSION = 2;
+/**
+ * 2: `config.parts`, the moving parts (lot M10). 3: `collider` on mesh nodes, the asset's own
+ * collision boxes (lot M10). Earlier versions are read and migrated (no part, no collision box).
+ */
+export const MESH_ASSET_VERSION = 3;
 export const MESH_ASSET_ID = /^ast-[0-9a-f]{16}$/;
 
 export const MESH_ASSET_LIMITS = {
@@ -111,6 +114,12 @@ export const assetNodeSchema = z.strictObject({
   asset: z.optional(z.strictObject({ id: z.string().check(z.regex(MESH_ASSET_ID)), revision: z.optional(int(1, 1_000_000)) })),
   hidden: z.optional(z.literal(true)),
   locked: z.optional(z.literal(true)),
+  /**
+   * A collision box of the asset, not a visible piece (lot M10, docs/49 § 7.7): never drawn in
+   * the game nor counted in its triangles; its box becomes one of the published model's collision
+   * boxes (`COL_` in Blender). A mesh node with its own or a linked mesh only.
+   */
+  collider: z.optional(z.literal(true)),
   /** Faces an optimisation must never remove, merge or simplify (docs/49 § 14). */
   protectedFaces: z.optional(z.array(int(0, 10_000_000)).check(z.maxLength(MESH_ASSET_LIMITS.faces))),
 });
@@ -181,11 +190,14 @@ export const meshAssetSchema = z.strictObject({
       const target = asset.nodes[ids.get(node.link) ?? -1];
       if (!target?.mesh) context.addIssue({ code: 'custom', path: [...path, 'link'], message: 'Un lien vise un mesh qui a sa propre géométrie.' });
     }
+    if (node.collider && (node.kind !== 'mesh' || node.asset)) context.addIssue({ code: 'custom', path: [...path, 'collider'], message: 'Une boîte de collision est un mesh de l’asset (ni un groupe, ni un autre asset).' });
     if (node.asset?.id === asset.id) context.addIssue({ code: 'custom', path: [...path, 'asset'], message: 'Un asset ne peut pas se contenir lui-même.' });
     for (const face of node.mesh?.faces ?? []) {
       if (face.material >= asset.materials.length) { context.addIssue({ code: 'custom', path: [...path, 'mesh'], message: 'Une face nomme un matériau absent.' }); break; }
     }
   });
+  const colliders = asset.nodes.filter(node => node.collider).length;
+  if (colliders > MODEL_LIMITS.colliders) context.addIssue({ code: 'custom', path: ['nodes'], message: `${colliders} boîtes de collision : ${MODEL_LIMITS.colliders} au plus (la limite des modèles importés).` });
   // Moving parts: unique ids, an existing node, one part per node, a slide of 10 m at most.
   const partIds = new Set<string>();
   const partNodes = new Set<string>();
@@ -193,6 +205,7 @@ export const meshAssetSchema = z.strictObject({
     const path = ['config', 'parts', index];
     if (partIds.has(part.id)) context.addIssue({ code: 'custom', path, message: `Deux pièces mobiles s’appellent « ${part.id} ».` });
     if (!ids.has(part.node)) context.addIssue({ code: 'custom', path, message: `La pièce « ${part.id} » vise un nœud absent.` });
+    if (asset.nodes[ids.get(part.node) ?? -1]?.collider) context.addIssue({ code: 'custom', path, message: `La pièce « ${part.id} » est une boîte de collision : une pièce mobile se dessine.` });
     if (partNodes.has(part.node)) context.addIssue({ code: 'custom', path, message: `Un nœud ne porte qu’une pièce mobile (« ${part.id} »).` });
     if (part.kind === 'slide' && Math.abs(part.travel) > 10) context.addIssue({ code: 'custom', path, message: 'Une coulisse va de 10 m au plus.' });
     partIds.add(part.id);
@@ -284,8 +297,9 @@ export function migrateMeshAsset(raw: unknown): MeshAsset {
   const value = raw as { format?: unknown; version?: unknown } | undefined;
   if (value?.format !== MESH_ASSET_FORMAT) throw new Error('Ce fichier n’est pas un asset de l’atelier Meshs.');
   if (typeof value.version !== 'number' || value.version > MESH_ASSET_VERSION) throw new Error(`Version d’asset ${String(value.version)} inconnue : mettez AGI-R à jour.`);
-  // 1 → 2: moving parts appear (`config.parts`, none in a version 1 asset).
-  const migrated = value.version === 1 ? { ...value, version: 2 } : value;
+  // 1 → 2: moving parts appear (`config.parts`, none in a version 1 asset). 2 → 3: collision boxes
+  // appear (`collider` on nodes, none before). Both only add optional data: the number changes.
+  const migrated = value.version < MESH_ASSET_VERSION ? { ...value, version: MESH_ASSET_VERSION } : value;
   return meshAssetSchema.parse(migrated);
 }
 
@@ -351,7 +365,8 @@ export function flattenAsset(asset: MeshAsset, resolve?: AssetResolver, depth = 
   const meshes: { node: string; mesh: EditableMesh; materials: readonly AssetMaterial[] }[] = [];
   const missing: string[] = [];
   for (const node of asset.nodes) {
-    if (node.kind !== 'mesh' || hiddenInTree(asset, node.id)) continue;
+    // Collision boxes are not drawn (`colliderBoxes` reads them).
+    if (node.kind !== 'mesh' || node.collider || hiddenInTree(asset, node.id)) continue;
     // `only`: some nodes, in the space of `base` (a moving part's node: its pieces in its frame).
     if (only && !only.nodes.has(node.id)) continue;
     const matrix = only ? multiply(only.base, worldMatrix(asset, node.id)) : worldMatrix(asset, node.id);

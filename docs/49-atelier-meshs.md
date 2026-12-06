@@ -2,7 +2,7 @@
 
 Date : 2026-12-06. Branche `claude/friendly-turing-fypf7f`. ADR [0092](adr/0092-atelier-meshs.md).
 
-**État : M01–M05 et M11 implémentés et testés ; M06, M07, M09, M10 partiels (M10 : pièces mobiles et pivots implémentés ; collisions dédiées et ancres non) ; M08 non commencé ; M12 mesuré sous Node et en rendu logiciel, non qualifié sur matériel.** Le détail par fonction est dans la matrice du § 21. Un outil n'y est déclaré « implémenté » que s'il modifie, enregistre, compile ou configure réellement l'asset et qu'un test le vérifie.
+**État : M01–M05 et M11 implémentés et testés ; M06, M07, M09, M10 partiels (M10 : pièces mobiles, pivots et boîtes de collision implémentés ; ancres non) ; M08 non commencé ; M12 mesuré sous Node et en rendu logiciel, non qualifié sur matériel.** Le détail par fonction est dans la matrice du § 21. Un outil n'y est déclaré « implémenté » que s'il modifie, enregistre, compile ou configure réellement l'asset et qu'un test le vérifie.
 
 L'atelier Meshs sert à produire, dans le navigateur, les objets 3D low-poly des salles. On part d'une primitive, d'un élément du kit ou d'un modèle importé. On l'assemble, on le modèle, on le peint, on le projette en UV, on le vérifie contre son budget et on le configure. On l'enregistre dans « Mes créations », puis on le publie au catalogue comme modèle importé, utilisable dans toute salle et dans le Player. L'atelier ne crée ni nouvelle application, ni second moteur, ni second contexte WebGL.
 
@@ -239,6 +239,25 @@ Un asset articulé se fait dans l'atelier : en **Configuration**, « **Rendre �
 
 Parité vérifiée : la porte publiée, posée par `ModelRig` à 0, 0,5 et 1 de sa course, occupe la boîte calculée par l'atelier (écart < 0,1 mm, `mesh-asset-parts.test.ts`).
 
+### 7.7 Boîtes de collision (`content/mesh-asset-colliders.ts`, lot M10)
+
+Sans boîte à lui, un objet publié se heurte par la boîte qui l'entoure : le robot ne passe pas sous une table faite dans l'atelier. Un **mesh** de l'asset peut devenir une **boîte de collision** (`collider: true`, document v3, migration v2 → v3 sans perte, [ADR 0098](adr/0098-boites-de-collision-des-assets.md)).
+
+- **Pas dessinée, pas comptée** : ni en jeu, ni dans les triangles, ni dans la boîte du modèle (`flattenAsset` la laisse de côté). Dans l'atelier, elle est dessinée en transparence cyan avec ses arêtes, marquée ▢ « collision » dans l'arborescence. Un clic choisit d'abord ce qui est dessiné derrière elle ; elle se choisit là où il n'y a rien d'autre, dans l'arborescence ou dans la liste du panneau.
+- **Publiée** dans le manifeste (`colliders`), en fractions de la boîte du modèle, comme les boîtes `COL_` d'un modèle importé : posé dans une salle, le décor reçoit ces boîtes et le robot heurte **elles, à la place de** la boîte entière (il passe sous la table, bute sur un pied ; vérifié dans `World`).
+- **Règle du moteur** : boîtes alignées sur les axes. Une boîte tournée compte pour la boîte droite qui l'entoure, et l'atelier le dit. Ce qui dépasse l'objet dessiné est coupé à sa boîte (signalé). Une boîte plate est laissée de côté (signalée). Au plus **12** (la limite des modèles importés).
+- **Seulement sur un décor fixe et solide** (docs/37 § 4). Sur un objet à pièces mobiles, non solide ou d'un autre rôle, les boîtes restent dans l'asset mais ne sont pas publiées, et le panneau en donne la raison.
+- **Atelier** :
+  - en Configuration, « Collisions (n/12) », avec « **Boîte autour de la sélection** » (ou de l'asset) : un cube à la taille de ce qui est dessiné dans la sélection, au moins 1 cm par côté, choisi pour être déplacé, mis à l'échelle ou modelé ;
+  - dans le panneau de l'élément, la case « Boîte de collision ».
+  - Chaque action fait une étape d'historique.
+- **Refusé, avec un message** :
+  - une boîte sur un groupe ou sur une référence à un autre asset ;
+  - une pièce mobile ;
+  - la fusion d'une boîte avec ce qui est dessiné.
+- **Ce qui ne bouge pas** : l'origine de l'asset (« Origine ») se place sous ce qui est dessiné, pas sous une boîte qui dépasse.
+- **Blender** : l'export nomme la boîte `COL_<nom>`, avec `agirRole: collider` dans les extras. Un fichier relu sans source embarquée (après une édition dans Blender) refait des boîtes de collision de ses nœuds `COL_`.
+
 ---
 
 ## 8. Assemblage, liens et références
@@ -380,7 +399,7 @@ Constat annexe : pendant ces mesures, la génération en tâche de fond des vign
 | M07 | Peinture, matériaux, UV | partiel (peinture et matériaux implémentés ; UV : projections seulement) |
 | M08 | Textures | proposé |
 | M09 | Optimisation | partiel |
-| M10 | Configuration fonctionnelle (collisions, pivots, ancres, pièces mobiles) | partiel (pièces mobiles, pivots, essai, publication articulée, Animer : implémentés ; collisions dédiées, ancres, clips : proposés) |
+| M10 | Configuration fonctionnelle (collisions, pivots, ancres, pièces mobiles) | partiel (pièces mobiles, pivots, essai, publication articulée, Animer, boîtes de collision : implémentés ; ancres, clips : proposés) |
 | M11 | Publication, catalogue, réutilisation, export Blender, autonomie | implémenté |
 | M12 | Performance, qualification, guide | partiel (mesures Node et SwiftShader, guide ; **non qualifié sur matériel**) |
 
@@ -414,7 +433,8 @@ Détail par fonction :
 | Pivot : au centre ou sur un côté de la boîte, sur la sélection, sans déplacer l'élément | implémenté | unitaire, navigateur |
 | « Essayer » (pose dans la vue, hors document et historique), pivots et axes dessinés | implémenté | unitaire, navigateur |
 | Publication articulée (`PIVOT_<id>`, manifeste), parité avec le rig des salles, piste « Pièce articulée » d'Animer guidée par le manifeste | implémenté | unitaire, navigateur |
-| Collisions dédiées, ancres, clips d'animation dans l'asset | proposé (la collision est la boîte de l'objet) | — |
+| Boîtes de collision de l'asset (décor fixe), `COL_` vers et depuis Blender | implémenté | unitaire (jusqu'au robot dans `World`), aléatoire, navigateur |
+| Ancres, clips d'animation dans l'asset, boîte de collision d'une pièce mobile | proposé (règle du moteur : une pièce mobile se heurte par la boîte de l'objet) | — |
 | Faces protégées | implémenté | unitaire |
 | Enregistrer (révisions), version précédente, copie, suppression contrôlée | implémenté | unitaire, navigateur |
 | Publier au catalogue (GLB vérifié), réutiliser dans une salle | implémenté | unitaire, navigateur |
@@ -437,12 +457,14 @@ Détail par fonction :
 | `tests/mesh-bevel.test.ts` (9) | une arête d'un cube (bande de √2 · l, bouts à cinq côtés, aire exacte, fermé), les douze (huit triangles de coin tournés vers l'extérieur), deux arêtes jointes, le bord d'un cylindre ; ids, matériau, couleurs par coin interpolées ; coin très tordu trouvé par le test aléatoire ; refus : bord, largeur nulle ou trop grande, plaque sans épaisseur, deux nappes en un point |
 | `tests/mesh-editor-edges.test.ts` (7) | Point / Arête / Face et conversions, Tout, bascule Maj, anneau, lié ; coupe et dissolution (une étape chacune) ; subdivision en trois parts égales ; suppression ; relier ; gizmo sur les arêtes |
 | `tests/mesh-palette.test.ts` (9) | palette du niveau (ordre, nuances réunies, 12 au plus, signaux à part), Remplir, Ramener à la palette, pinceau face / point / élément (un trait = une étape, sans effet sur la même couleur), pipette sur un coin, palette seulement, hors palette compté puis ramené |
-| `tests/mesh-editor-chaos.test.ts` (30) | 20 suites de 200 commandes au hasard (graines fixes), avec les préalables d'un auteur : un mesh choisi, le mode, des faces, arêtes ou points. Après chaque commande : schéma ; meshes bien formés (positions finies, coins dans les sommets et sans répétition, couleurs et UV par coin, ids uniques) et compilés en tampons finis ; un solide fermé le reste par extrusion, incrustation, pousser/tirer, subdivision, coupe en boucle, biseau, transformations, peinture, UV ; la sélection ne nomme que ce qui existe, sans doublon ; aucune erreur JavaScript, même rapportée comme un refus. À la fin : annuler jusqu'au début, puis rétablir, retrouve chaque document à l'identique. 8 autres suites finissent par la publication : GLB relu par l'importeur des salles sans erreur, mêmes triangles et mêmes pièces mobiles, source embarquée identique, export Blender relu à l'identique. Un test vérifie qu'aucun −0 n'entre dans le document |
+| `tests/mesh-editor-chaos.test.ts` (30) | 20 suites de 200 commandes au hasard (graines fixes), avec les préalables d'un auteur : un mesh choisi, le mode, des faces, arêtes ou points. Après chaque commande : schéma ; meshes bien formés (positions finies, coins dans les sommets et sans répétition, couleurs et UV par coin, ids uniques) et compilés en tampons finis ; un solide fermé le reste par extrusion, incrustation, pousser/tirer, subdivision, coupe en boucle, biseau, transformations, peinture, UV ; boîtes de collision ajoutées et basculées ; la sélection ne nomme que ce qui existe, sans doublon ; aucune erreur JavaScript, même rapportée comme un refus. À la fin : annuler jusqu'au début, puis rétablir, retrouve chaque document à l'identique. 8 autres suites finissent par la publication : GLB relu par l'importeur des salles sans erreur, mêmes triangles, mêmes pièces mobiles et mêmes boîtes de collision (dans la boîte du modèle), source embarquée identique, export Blender relu à l'identique. Un test vérifie qu'aucun −0 n'entre dans le document |
 | `tests/mesh-editor-transform.test.ts` (6) | déplacer / tourner / échelle dans le monde, enfant d'un groupe tourné, faces, verrou, identité conservée |
 | `tests/e2e/meshs-view-tools.spec.ts` (5) | cube, zoom, hauteur ; gizmo au glisser réel (une étape d'historique) ; faces en Modélisation ; barre contextuelle et repli à 1024 × 600 ; Isoler ; Rayons X (le rectangle prend les 8 coins du cube au lieu des seuls visibles) |
 | `tests/e2e/meshs-edges.spec.ts` (2) | arête éclairée sous le pointeur, clic, Ctrl + Alt + clic (anneau de 12), coupe en boucle (+ 24 triangles), dissoudre, annuler ; Tab Point → Arête → Face ; pas d'Arête en Peinture ; biseau d'une arête : trop large refusé avec la largeur permise, puis bande et bouts coupés, 4 arêtes choisies, annuler, Ctrl + B |
 | `tests/e2e/meshs-paint.spec.ts` (1) | pinceau en main en Peinture, pastilles du niveau et signaux (avertissement), Élément en un clic, 6 faces hors palette ramenées puis annulées, palette seulement, trait de pinceau, pipette (I) puis retour au pinceau |
 | `tests/mesh-asset-parts.test.ts` (10) | pivot sans déplacement (élément, groupe) ; pièce liée à son nœud, doublons et glissement > 10 m refusés ; pose autour de la charnière ; compilation `PIVOT_` imbriquée et manifeste ; parité avec `ModelRig` ; commandes de l'atelier (rendre mobile, régler, refus du schéma, pivot, essayer hors historique, retirer, annuler), pivot sur la sélection, 8 pièces au plus ; appels de dessin publiés |
+| `tests/mesh-asset-colliders.test.ts` (8) | boîte ni dessinée, ni comptée, ni dans la boîte du modèle (une boîte qui dépasse est signalée) ; fractions publiées et relues par l'importeur ; une table publiée et posée : R-01 passe dessous, bute sur un pied, et pas sous la même table sans boîtes ; non publiées sur un objet non solide ou d'un autre rôle ; règles d'édition (groupe, pièce mobile, fusion, 12 au plus, retour au visible) ; origine sous ce qui est dessiné ; aller-retour Blender par `COL_` ; commandes de l'atelier et annulation |
+| `tests/e2e/meshs-colliders.spec.ts` (1) | boîte autour du cube en Configuration (choisie, 12 triangles inchangés, « collision » dans l'arborescence), case de l'élément décochée puis annulée, rôle Interrupteur : boîtes signalées inutilisées, publication avec une boîte |
 | `tests/e2e/meshs-parts.spec.ts` (1) | rendre une porte mobile, pivot à gauche, course 120°, Essayer (vue posée, historique inchangé, pose effacée hors Configuration), publication (2 appels, pièce nommée), posée dans la salle, piste « Pièce articulée » d'Animer avec la pièce du modèle, rig au repos en jeu |
 | `tests/e2e/meshs-atelier.spec.ts` (5) | parcours complet ; disposition en 1024×600, 1280×720, 1366×768, 1920×1080 (captures jointes au rapport) |
 | `tests/e2e/studio-header.spec.ts` | en-tête sur une ligne avec cinq ateliers |
@@ -457,7 +479,7 @@ Détail par fonction :
 - Une référence verrouillée sur une révision lit la révision gardée si elle correspond, sinon la courante (une seule révision précédente est conservée).
 - Publier un asset modifié crée un nouveau modèle (identifiant = empreinte) : les salles gardent l'ancien jusqu'à ce qu'on remplace l'objet ; les modèles publiés comptent dans la limite de 32 modèles du navigateur.
 - L'historique n'est pas persistant (il vit le temps de la session de l'atelier).
-- Textures, coutures UV, collisions dédiées, ancres : non implémentés (lots M07, M08, M10).
+- Textures, coutures UV, ancres : non implémentés (lots M07, M08, M10). Boîtes de collision : décor fixe seulement, alignées sur les axes (règle du moteur).
 - Pièces mobiles : pas de butées intermédiaires (`positions`) ni de clips d'animation réglables dans l'atelier (ils restent possibles par import GLB) ; pas d'essai « entrée » animé dans la durée (le curseur montre la pose, pas le temps) ; un pivot ne se place pas au gizmo (côtés de la boîte ou sélection).
 - Palette du niveau : lue à l'ouverture de l'atelier (une salle modifiée pendant que l'atelier est ouvert ne la change qu'à la réouverture) ; pas de dégradé ni de pinceau à rayon (une face ou un point par touche).
 - Mesures sur matériel réel absentes.

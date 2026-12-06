@@ -227,6 +227,7 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
     { name: 'origin', run: () => model.originToBase() },
     { name: 'clean', run: () => model.clean() },
     { name: 'part', run: () => { if (next() < 0.5) model.addPart(); else { const part = pick(model.asset.config.parts ?? []); if (part) model.removePart(part.id); } } },
+    { name: 'collider', run: () => { if (next() < 0.4) model.addCollider(); else model.setCollider(next() < 0.7); } },
     { name: 'pivot', run: () => model.placePivot(model.selection.active, pick(['center', 'left', 'right', 'bottom', 'top', 'selection'] as const)!) },
     { name: 'remove', run: () => { if (next() < 0.15) model.remove(); } },
     { name: 'undo', run: () => model.undo() },
@@ -372,6 +373,9 @@ describe('atelier Meshs : publier ce que les suites laissent', () => {
         expect(analysed.report.triangles).toBe(compiled.triangles);
         const manifest = modelManifestSchema.parse(analysed.manifest);
         expect(manifest.parts.map(part => part.id)).toEqual((asset.config.parts ?? []).map(part => part.id));
+        // Collision boxes: not drawn, carried by the manifest (fractions of the visible box), refused nowhere.
+        expect(manifest.colliders, `graine ${seed} : boîtes de collision`).toEqual(compiled.manifest.colliders);
+        for (const box of manifest.colliders) expect(box.min.every((value, k) => value >= 0 && value < box.max[k]! && box.max[k]! <= 1)).toBe(true);
       } finally {
         analysed.dispose();
       }

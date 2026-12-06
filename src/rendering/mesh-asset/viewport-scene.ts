@@ -1,5 +1,5 @@
 import {
-  AmbientLight, Box3, Box3Helper, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, FrontSide, GridHelper, Group, HemisphereLight,
+  AmbientLight, Box3, Box3Helper, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, EdgesGeometry, FrontSide, GridHelper, Group, HemisphereLight,
   LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshNormalMaterial, NearestFilter, OrthographicCamera,
   PerspectiveCamera, Points, PointsMaterial, Raycaster, RepeatWrapping, Scene, Vector2, Vector3, type Material, type Object3D, type WebGLRenderer,
 } from 'three';
@@ -52,6 +52,8 @@ interface NodeEntry {
   object: Mesh;
   mesh?: EditableMesh;
   ref?: string;
+  /** A collision box of the asset (drawn see-through with its edges, never in the game). */
+  collider?: boolean;
   faceOfTriangle?: Int32Array;
   dispose(): void;
 }
@@ -98,6 +100,9 @@ export class AssetViewportScene {
   private isolated: ReadonlySet<string> | undefined;
   private checker?: CanvasTexture;
   private readonly normalMaterial = new MeshNormalMaterial();
+  /** Collision boxes: see-through cyan, their edges drawn, whatever the display mode. */
+  private readonly colliderMaterial = new MeshBasicMaterial({ color: 0x46c8f0, transparent: true, opacity: 0.16, depthWrite: false, side: DoubleSide });
+  private readonly colliderEdges = new LineBasicMaterial({ color: 0x46c8f0, transparent: true, opacity: 0.9 });
   private readonly owned: { dispose(): void }[] = [];
   private readonly boxes: Box3Helper[] = [];
   private readonly raycaster = new Raycaster();
@@ -119,7 +124,7 @@ export class AssetViewportScene {
     const sun = new DirectionalLight(0xffffff, 2.2);
     sun.position.set(3, 6, 4);
     this.scene.add(new HemisphereLight(0xe8f8ff, 0x445260, 1.2), new AmbientLight(0xffffff, 0.5), sun, this.grid, this.root, this.overlays, this.gizmo.group, this.pivot.group, this.hovered);
-    this.owned.push(this.grid, this.normalMaterial, this.gizmo, this.pivot, this.hovered.geometry, this.hovered.material);
+    this.owned.push(this.grid, this.normalMaterial, this.gizmo, this.pivot, this.hovered.geometry, this.hovered.material, this.colliderMaterial, this.colliderEdges);
   }
 
   get camera() {
@@ -150,7 +155,7 @@ export class AssetViewportScene {
       }
     }
     this.materialSource = asset.materials;
-    for (const entry of this.nodes.values()) if (!entry.ref) entry.object.material = this.materials;
+    for (const entry of this.nodes.values()) if (!entry.ref && !entry.collider) entry.object.material = this.materials;
   }
 
   setXray(on: boolean) {
@@ -185,13 +190,21 @@ export class AssetViewportScene {
       const mesh = meshOf(asset, node);
       let entry = this.nodes.get(node.id);
       const ref = node.asset ? `${node.asset.id}@${node.asset.revision ?? ''}` : undefined;
-      if (entry && (entry.mesh !== mesh || entry.ref !== ref)) {
+      const collider = node.collider === true;
+      if (entry && (entry.mesh !== mesh || entry.ref !== ref || !!entry.collider !== collider)) {
         entry.dispose();
         this.root.remove(entry.object);
         entry = undefined;
       }
       if (!entry) {
-        if (mesh) {
+        if (mesh && collider) {
+          const { geometry, faceOfTriangle } = geometryOf(compileFor(mesh, asset.materials));
+          const object = new Mesh(geometry, this.colliderMaterial);
+          const edges = new EdgesGeometry(geometry, 1);
+          object.add(new LineSegments(edges, this.colliderEdges));
+          object.renderOrder = 2;
+          entry = { object, mesh, faceOfTriangle, collider: true, dispose: () => { geometry.dispose(); edges.dispose(); } };
+        } else if (mesh) {
           const { geometry, faceOfTriangle } = geometryOf(compileFor(mesh, asset.materials));
           const object = new Mesh(geometry, this.materials);
           entry = { object, mesh, faceOfTriangle, dispose: () => geometry.dispose() };
@@ -488,7 +501,10 @@ export class AssetViewportScene {
     this.raycaster.setFromCamera(ndc, this.camera);
     const targets = [...this.nodes.entries()].filter(([id, entry]) => entry.object.visible && (!only || id === only)).map(([, entry]) => entry.object);
     for (const target of targets) target.updateMatrixWorld(true);
-    const hit = this.raycaster.intersectObjects(targets, false)[0];
+    const hits = this.raycaster.intersectObjects(targets, false);
+    // A drawn piece wins over a collision box around it (the box is see-through): the box is
+    // chosen where nothing else is under the pointer, or from the tree.
+    const hit = hits.find(item => !this.nodes.get(item.object.userData.node as string)?.collider) ?? hits[0];
     if (!hit) return undefined;
     const id = hit.object.userData.node as string;
     const entry = this.nodes.get(id);

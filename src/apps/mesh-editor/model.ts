@@ -7,8 +7,10 @@ import { pivotPoint, type PivotPreset } from '../../content/mesh-asset-parts';
 import {
   addMaterial, addMeshNode, applyTransform, arrayCircular, arrayLinear, dropToGround, duplicateNodes, editMesh, groupNodes, makeIndependent, materialUses,
   mergeNodes, mirrorNode, nodesBounds, originToBase, removeMaterial, removeNodes, reparent, rotateNodes, scaleNodes, separateFaces, setProtected, shareMaterials,
-  setPivot, toNodeSpace, ungroup, updateMaterial, updateNode, worldAxesOf,
+  colliderAround, setColliders, setPivot, toNodeSpace, ungroup, updateMaterial, updateNode, worldAxesOf,
 } from '../../content/mesh-asset-edit';
+import { manifestColliders } from '../../content/mesh-asset-colliders';
+import { MODEL_LIMITS } from '../../content/model-manifest';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
 import { bevelEdges } from '../../geometry/bevel';
@@ -1144,6 +1146,37 @@ export class MeshEditorModel {
       meshAssetSchema.parse(next);
       return next;
     });
+  }
+
+  // ——— Collisions (lot M10, docs/49 § 7.7) ———
+
+  /** Makes the chosen elements collision boxes of the asset (`on`), or visible pieces again. */
+  setCollider(on: boolean, ids: readonly string[] = this.selection.nodes) {
+    if (!ids.length) {
+      this.report('Choisissez d’abord les éléments (dans la vue ou l’arborescence).');
+      return false;
+    }
+    const labels = ids.map(id => `« ${this.node(id)?.label ?? id} »`).join(', ');
+    return this.apply(on ? 'Boîte de collision' : 'Pièce visible', asset => ({
+      asset: setColliders(asset, ids, on),
+      message: on ? `${labels} : boîte de collision, non dessinée en jeu.` : `${labels} : de nouveau dessiné.`,
+    }));
+  }
+
+  /** A new collision box around the chosen elements (everything drawn when none is chosen); it is chosen. */
+  addCollider() {
+    const ids = this.selection.nodes.length ? this.selection.nodes : this.asset.nodes.filter(node => !node.parent).map(node => node.id);
+    return this.apply('Ajouter une boîte de collision', asset => {
+      const made = colliderAround(asset, ids, size => buildPrimitive('box', { w: size[0], h: size[1], d: size[2] }));
+      return { asset: made.asset, select: { nodes: [made.id], active: made.id, faces: [], vertices: [] }, message: 'Boîte de collision ajoutée : déplacez-la, mettez-la à l’échelle ou modelez-la.' };
+    });
+  }
+
+  /** What the published model will collide with: its boxes, or why it keeps the entity box. */
+  colliders() {
+    const summary = this.summary();
+    const size = summary.size.map(value => Math.min(MODEL_LIMITS.maxSize, Math.max(MODEL_LIMITS.minSize, value))) as Vec3;
+    return manifestColliders(this.asset, { size, center: summary.center });
   }
 
   // ——— Pièces mobiles (lot M10, docs/49 § 7.6) ———

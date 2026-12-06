@@ -2,13 +2,14 @@ import { Euler, Group, Mesh, Quaternion, SkinnedMesh, Vector3, type BufferGeomet
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { readGlbJson, rootNodes } from '../../content/glb-json';
-import { MODEL_LIMITS, modelManifestSchema, type ModelManifest } from '../../content/model-manifest';
+import { MODEL_LIMITS, modelManifestSchema, nodeRole, type ModelManifest } from '../../content/model-manifest';
 import {
   DEFAULT_MATERIAL, MESH_ASSET_FORMAT, MESH_ASSET_LIMITS, MESH_ASSET_VERSION, meshAssetSchema, readEmbeddedAsset, summarize, type AssetMaterial, type AssetNode, type AssetResolver, type MeshAsset,
 } from '../../content/mesh-asset';
 import { fromSoups } from '../../geometry/soup';
 import { validateGlb } from '../glb-core';
 import { mergedAssetObject, treeAssetObject } from './three-asset';
+import { manifestColliders } from '../../content/mesh-asset-colliders';
 import { partLayout } from '../../content/mesh-asset-parts';
 import { decompose, invert } from '../../geometry/matrix';
 
@@ -35,7 +36,8 @@ export function assetManifest(asset: MeshAsset, resolve?: AssetResolver): ModelM
     version: 1, label: asset.label, size, center: summary.center,
     // Moving parts (lot M10) make an articulated model; without any, « articulé » has nothing to move.
     role: asset.config.parts.length ? 'articulated' : asset.config.role === 'articulated' ? 'decor' : asset.config.role,
-    solid: asset.config.solid, axis: asset.config.axis, colliders: [], clips: [],
+    // The asset's collision boxes (lot M10), as fractions of the box measured above.
+    solid: asset.config.solid, axis: asset.config.axis, colliders: manifestColliders(asset, { size, center: summary.center }).boxes, clips: [],
     parts: asset.config.parts.map(part => ({ id: part.id, node: partNodeName(part.id), kind: part.kind, axis: part.axis, travel: part.travel, input: part.input, seconds: part.seconds })),
   });
 }
@@ -191,10 +193,12 @@ export async function editableFromGlb(bytes: ArrayBuffer, label: string, id: str
     object.matrixWorld.decompose(p, q, s);
     const e = new Euler().setFromQuaternion(q, 'XYZ');
     const round = (value: number) => Math.round(value * 1e6) / 1e6;
+    // A `COL_` box of Blender (or of a Meshs export) comes back as a collision box of the asset.
+    const collider = nodeRole(object.name, object.userData) === 'collider' || (object.parent !== null && nodeRole(object.parent.name, object.parent.userData) === 'collider');
     nodes.push({
       id: `n${nodes.length + 1}`, label: (typeof object.userData.agirLabel === 'string' ? object.userData.agirLabel : object.name || `Mesh ${nodes.length + 1}`).slice(0, 40) || 'Mesh', kind: 'mesh',
       position: p.toArray().map(round) as [number, number, number], rotation: [e.x, e.y, e.z].map(value => round((value * 180) / Math.PI)) as [number, number, number],
-      scale: s.toArray().map(round) as [number, number, number], mesh,
+      scale: s.toArray().map(round) as [number, number, number], mesh, ...(collider ? { collider: true as const } : {}),
     });
   });
   for (const item of disposables) item.dispose();

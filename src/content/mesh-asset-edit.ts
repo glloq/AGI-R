@@ -207,6 +207,7 @@ export function mergeNodes(asset: MeshAsset, ids: readonly string[], label?: str
     if (node.kind !== 'mesh' || node.asset) throw new Error(`« ${node.label} » n’est pas un mesh à géométrie propre : la fusion ne le prend pas.`);
     if (node.locked) throw new Error(`« ${node.label} » est verrouillé.`);
   }
+  if (nodes.some(node => node.collider) && !nodes.every(node => node.collider)) throw new Error('Une boîte de collision ne se fusionne qu’avec d’autres boîtes de collision : elle n’est pas dessinée.');
   const first = nodes[0]!;
   const into = invert(worldMatrix(asset, first.id));
   const positions: number[] = [];
@@ -300,14 +301,14 @@ export function mirrorNode(asset: MeshAsset, id: string, axis: 0 | 1 | 2, linked
   return { asset: updateNode(made.asset, node.id, { position, rotation, scale, label: `${nodeOf(asset, id).label} miroir`.slice(0, 40) }), id: node.id };
 }
 
-/** World bounds of nodes (their visible meshes). */
-export function nodesBounds(asset: MeshAsset, ids: readonly string[]) {
+/** World bounds of nodes (their visible meshes; `drawn`: collision boxes left out). */
+export function nodesBounds(asset: MeshAsset, ids: readonly string[], drawn = false) {
   const min: Vec3 = [Infinity, Infinity, Infinity];
   const max: Vec3 = [-Infinity, -Infinity, -Infinity];
   for (const id of new Set(ids.flatMap(item => subtree(asset, item)))) {
     const node = nodeOf(asset, id);
     const mesh = meshOf(asset, node);
-    if (!mesh || hiddenInTree(asset, id)) continue;
+    if (!mesh || hiddenInTree(asset, id) || (drawn && node.collider)) continue;
     const box = bounds(applyMatrix(compact(mesh).mesh, worldMatrix(asset, id)));
     if (!box) continue;
     for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k]!, box.min[k]!); max[k] = Math.max(max[k]!, box.max[k]!); }
@@ -402,7 +403,8 @@ export function dropToGround(asset: MeshAsset, ids: readonly string[]): MeshAsse
  * the floor). Root nodes move; nothing changes shape.
  */
 export function originToBase(asset: MeshAsset): MeshAsset {
-  const box = nodesBounds(asset, asset.nodes.filter(node => !node.parent).map(node => node.id));
+  // The model's box is that of what is drawn: collision boxes move with it, they do not place it.
+  const box = nodesBounds(asset, asset.nodes.filter(node => !node.parent).map(node => node.id), true);
   if (!box) return asset;
   const shift: Vec3 = [-(box.min[0] + box.max[0]) / 2, -box.min[1], -(box.min[2] + box.max[2]) / 2];
   if (shift.every(value => Math.abs(value) < 1e-9)) return asset;
@@ -514,3 +516,43 @@ export function setPivot(asset: MeshAsset, id: string, point: Vec3): MeshAsset {
   });
   return validate({ ...asset, nodes });
 }
+
+/**
+ * Makes mesh nodes collision boxes of the asset, or visible pieces again (lot M10, docs/49 § 7.7).
+ * Refused: a group, a reference to another asset, a moving part, more than the engine's 12 boxes.
+ */
+export function setColliders(asset: MeshAsset, ids: readonly string[], on: boolean): MeshAsset {
+  const parts = new Set(asset.config.parts.map(part => part.node));
+  const chosen = new Set(ids);
+  for (const id of chosen) {
+    const node = nodeOf(asset, id);
+    if (!on) continue;
+    if (node.kind !== 'mesh' || node.asset) throw new Error(`« ${node.label} » n’est pas un mesh de l’asset : il ne peut pas être une boîte de collision.`);
+    if (parts.has(id)) throw new Error(`« ${node.label} » est une pièce mobile : elle se dessine, elle ne peut pas être une boîte de collision.`);
+  }
+  return validate({
+    ...asset,
+    nodes: asset.nodes.map(node => {
+      if (!chosen.has(node.id) || !!node.collider === on) return node;
+      if (on) return { ...node, collider: true as const };
+      const { collider: _collider, ...rest } = node;
+      void _collider;
+      return rest;
+    }),
+  });
+}
+
+/**
+ * A new collision box around nodes (what they draw, in the asset's space): a box mesh at the
+ * centre of their bounds, at least 1 cm on each side. Its id, to select it.
+ */
+export function colliderAround(asset: MeshAsset, ids: readonly string[], box: (size: Vec3) => EditableMesh): { asset: MeshAsset; id: string } {
+  const around = nodesBounds(asset, ids, true);
+  if (!around) throw new Error('Rien de dessiné dans la sélection : choisissez les éléments à entourer.');
+  const size = around.min.map((value, k) => Math.max(0.01, around.max[k]! - value)) as Vec3;
+  const center = around.min.map((value, k) => (value + around.max[k]!) / 2) as Vec3;
+  const count = asset.nodes.filter(node => node.collider).length;
+  const made = addMeshNode(asset, box(size), `Collision ${count + 1}`, { position: center.map(value => Math.round(value * 1e6) / 1e6) as Vec3 });
+  return { asset: setColliders(made.asset, [made.id], true), id: made.id };
+}
+

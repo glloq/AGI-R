@@ -164,8 +164,8 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
   }
 
   function treeRow(node: AssetNode, depth: number, selected: boolean, active: boolean) {
-    const kind = node.kind === 'group' ? '▸' : node.asset ? '⧉' : node.link ? '⛓' : '◆';
-    const meta = node.kind === 'group' ? 'groupe' : node.asset ? 'référence' : node.link ? 'copie liée' : `${model.meshOf(node.id)?.faces.length ?? 0} faces`;
+    const kind = node.kind === 'group' ? '▸' : node.collider ? '▢' : node.asset ? '⧉' : node.link ? '⛓' : '◆';
+    const meta = node.kind === 'group' ? 'groupe' : node.collider ? 'collision' : node.asset ? 'référence' : node.link ? 'copie liée' : `${model.meshOf(node.id)?.faces.length ?? 0} faces`;
     const name = h('button', { type: 'button', className: 'mesh-tree-name', textContent: `${kind} ${node.label}`, title: `${node.label} — ${meta}` });
     name.onclick = event => model.select([node.id], event.shiftKey || event.ctrlKey || event.metaKey);
     const eye = button(node.hidden ? '◌' : '●', () => model.setVisible(node.id, !node.hidden), node.hidden ? 'Afficher' : 'Masquer');
