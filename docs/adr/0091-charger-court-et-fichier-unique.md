@@ -25,4 +25,4 @@ La fenêtre « Charger » du Lab listait les 44 scènes du catalogue dans un seu
 
 - Le bouton « Exporter la salle avec ses images » disparaît ; le fichier se nomme `<salle>.json` dans les deux cas.
 - « Ressources » s’ouvre en tête du catalogue (édition seulement), pas dans l’en-tête : la barre du haut garde sa largeur (une ligne dès 1 024 px, `studio-header.spec.ts`).
-- Prochain ADR libre : 0092.
+- Prochain ADR libre : 0093 (0092 : export pour le jeu réduit à ce que le niveau utilise).

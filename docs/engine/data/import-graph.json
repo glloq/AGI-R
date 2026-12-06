@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 404,
- "lines": 90600,
+ "modules": 405,
+ "lines": 90787,
  "edges": {
-  "static": 1174,
+  "static": 1175,
   "type": 364,
-  "dynamic": 166
+  "dynamic": 167
  },
  "folders": [
   {
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 105,
-   "lines": 28524
+   "lines": 28533
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 142,
-   "lines": 24068
+   "modules": 143,
+   "lines": 24246
   },
   {
    "folder": "core",
@@ -74,9 +74,9 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 252,
+   "static": 251,
    "type": 65,
-   "dynamic": 7
+   "dynamic": 8
   },
   {
    "from": "apps",
@@ -202,7 +202,7 @@
    "file": "content/room.ts",
    "lines": 1613,
    "fanOut": 16,
-   "fanIn": 86
+   "fanIn": 87
   },
   {
    "file": "apps/automation-editor/reactions-panel.ts",
@@ -334,7 +334,7 @@
  "mostImported": [
   {
    "file": "content/room.ts",
-   "fanIn": 86
+   "fanIn": 87
   },
   {
    "file": "content/room-builder.ts",
@@ -416,6 +416,7 @@
   "apps/lab.ts ⇢ apps/why-dialog.ts",
   "apps/lab.ts ⇢ content/bundled-models.ts",
   "apps/lab.ts ⇢ content/bundled-models.ts",
+  "apps/lab.ts ⇢ content/game-export.ts",
   "apps/lab.ts ⇢ content/room-bundle.ts",
   "apps/lab.ts ⇢ content/room-bundle.ts",
   "apps/lab.ts ⇢ content/texture-import.ts",
@@ -760,7 +761,7 @@
   },
   "lab": {
    "modules": 195,
-   "lines": 46924,
+   "lines": 46933,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -3227,10 +3228,6 @@
      "kind": "static"
     },
     {
-     "to": "content/terminals.ts",
-     "kind": "static"
-    },
-    {
      "to": "content/validation-messages.ts",
      "kind": "static"
     },
@@ -3304,6 +3301,10 @@
     },
     {
      "to": "loading/model-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/game-export.ts",
      "kind": "dynamic"
     },
     {
@@ -5690,6 +5691,19 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/game-export.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
      "kind": "static"
     }
    ]

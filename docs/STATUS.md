@@ -1,5 +1,22 @@
 # État du prototype AGI-R
 
+## Export pour le jeu réduit à ce que le niveau utilise (ADR 0092) (2026-12-06)
+
+Base `3cc4184`, branche `claude/loving-hopper-lekix9`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Demande** : « Exporter pour le jeu » ne doit garder que ce qui sert au niveau (ressources, textures, logique) ; tout ajout inutile pénalise.
+- **`gameLevel`** (`src/content/game-export.ts`, pur, chargé au clic) : données d'édition retirées (scénarios et notes des terminaux, note des objectifs, dossier des clips) ; mémoires, mouvements, caméras et clips (hors démarrage automatique) que rien ne nomme retirés ; valeurs égales aux défauts du schéma non écrites ; bruit de calcul arrondi à 12 chiffres. Défauts et arrondi vérifiés par relecture (sinon non appliqués). Textures et modèles importés : seulement ceux que la salle utilise (déjà le cas, ADR 0091). Le message d'export donne la taille et ce qui a été retiré.
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 405 modules, 1 175 imports, 0 cycle, 0 frontière franchie ;
+  - `npx vitest run --maxWorkers=2` : 177 fichiers, **2 729 tests passés**, 2 ignorés (dont `tests/game-export.test.ts`, 5 nouveaux : les 46 scènes se relisent à l'identique, en plus petit, export stable ; retrait des inutilisés, conservation des éléments cités et des clips au démarrage) ;
+  - `npm run build` : construit (`game-export` 3,65 kB, 1,56 kB compressé) ;
+  - navigateur : `terminal-editor.spec.ts` (étendu : fichier du jeu plus petit que celui de la salle, message de taille), `agir-studio.spec.ts:673`, `imported-models.spec.ts` : **6 passés**. Suite complète non relancée pour ce lot.
+- **Mesures** (Node 22, machine de développement, non qualifiant) : catalogue entier 549 223 → 496 409 caractères (−10 %) ; Réveil 16 732 → 15 607 (−7 %), Bureaux 39 116 → 36 279 (−7 %), Terminaux 15 861 → 12 078 (−24 %), ANIM-07 10 118 → 9 140 (−10 %). Calcul : 12 à 25 ms (médiane) sur Bureaux, Galerie des portes 2, ANIM-06, Terminaux.
+- **Limites** : les objets, liaisons, réactions et le plan d'étage ne sont jamais élagués (un objet se voit, une réaction peut se déclencher) ; un élément dont l'identifiant apparaît par hasard ailleurs est gardé (jamais l'inverse).
+- **Prochaines tâches** : essai par un auteur sur un vrai niveau ; qualification sur PC ancien. Prochain ADR libre : 0093.
+
 ## « Charger » court et trié, un niveau = un seul fichier, fenêtre « Ressources » (ADR 0091) (2026-12-06)
 
 Base `c5a365a`, branche `claude/loving-hopper-lekix9`.

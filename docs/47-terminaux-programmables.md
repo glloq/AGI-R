@@ -145,7 +145,7 @@ Narratif, informatique, maintenance, sécurité, archives, diagnostic, défectue
 6. **Indices** : du plus vague au plus précis ; « après 2 erreurs », « obsolète quand la porte est ouverte ».
 7. **Test** : Connecter, jouez la solution, « Enregistrer la session comme scénario », « Lancer tous les scénarios » → PASS. Ouvrez la chronologie, cliquez le numéro de corrélation de la demande pour suivre la chaîne.
 8. **Validation** : traitez erreurs et avertissements (cliquer mène à l'élément).
-9. **Tester dans la salle**, puis **Exporter pour le jeu** (sans scénarios ni positions du graphe).
+9. **Tester dans la salle**, puis **Exporter pour le jeu** (sans scénarios ni positions du graphe ; plus généralement, seulement ce que le niveau utilise : ADR 0092).
 
 La scène « Terminaux programmables » du Lab (`?page=sandbox&scene=terminals`) montre un exemple complet : console de maintenance hybride (mot de passe sur une affiche, demande d'ouverture confirmée par Automatiser, disquette qui débloque des commandes, indices, réaction à la plaque), terminal d'archives en lecture qui parle à la console.
 

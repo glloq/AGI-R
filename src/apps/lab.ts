@@ -9,7 +9,6 @@ import { mountTextures, texturesMarkup } from './studio-textures';
 import { mountStudioKit, studioKitMarkup } from './studio-kit';
 import { modelsMarkup, mountModels } from './studio-models';
 import { roomSchema } from '../content/room';
-import { gameTerminals } from '../content/terminals';
 import { describeError } from '../content/validation-messages';
 import { startSession } from './session';
 import { followActiveKit } from './active-kit';
@@ -334,10 +333,17 @@ export function mount(host: HTMLElement) {
   };
   // For the game (docs/47 § 19): what only the editor reads stays out (terminal test scenarios,
   // positions of dialogue nodes). The answers stay readable in the file: nothing is hidden.
-  host.querySelector<HTMLButtonElement>('[data-room-game-export]')!.onclick = () => {
+  // Only what the level uses (ADR 0092): no edit data, no unused memory, motion, clip or camera, no
+  // value the schema fills by default; imported textures and models limited to those it shows.
+  host.querySelector<HTMLButtonElement>('[data-room-game-export]')!.onclick = async () => {
     if (!active) return;
-    const room = roomSchema.parse(gameTerminals(editing?.editor.document ?? session.world.room));
-    void exportLevel(room, `${room.id}-jeu.json`, `Salle « ${room.title} » exportée pour le jeu (sans données d’édition)`, true);
+    try {
+      const { gameLevel, describeGameLevel } = await import('../content/game-export');
+      const level = gameLevel(editing?.editor.document ?? session.world.room);
+      await exportLevel(level.room, `${level.room.id}-jeu.json`, `Salle « ${level.room.title} » exportée pour le jeu (${describeGameLevel(level)})`, true);
+    } catch (error) {
+      editStatus.textContent = describeError(error);
+    }
   };
   // Imported models (« Mes modèles »): a new one is loaded for the room, a changed one redraws it.
   const modelPanel = mountModels(host, {
