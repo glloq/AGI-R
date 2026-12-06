@@ -56,7 +56,7 @@ export function terminalsLabRoom(): Room {
     ],
     terminals: [
       {
-        id: 'maintenance', entity: 'console-main', label: 'Maintenance', template: 'maintenance', mode: 'hybrid', idleFace: 'neutral',
+        id: 'maintenance', entity: 'console-main', label: 'Maintenance', template: 'maintenance', mode: 'hybrid', idleFace: 'neutral', theme: 'chat-green',
         help: { mode: 'mixed', text: 'TERMINAL DE MAINTENANCE — SECTEUR 3' },
         greeting: [
           say('first', 'Bonjour R-01. Je suis le terminal de maintenance. Tapez help.', { if: { count: 'visits', compare: 'equal', value: 1 }, face: 'happy', priority: 10 }),

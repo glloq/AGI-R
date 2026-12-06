@@ -1,5 +1,6 @@
-// Terminaux programmables côté joueur (docs/47) : approche automatique, écran partagé, saisie,
-// demande à Automatiser puis confirmation, sortie par Échap.
+// Terminaux programmables côté joueur (docs/47, docs/50) : approche automatique, écran partagé,
+// messagerie (visage et ✕ seuls en tête, bulles, 💡 et envoyer en bas), demande à Automatiser
+// puis confirmation, sortie par un clic à côté ou par Échap.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { faceTowards, goTo, untilPlayable } from './helpers';
@@ -53,13 +54,20 @@ test('console de maintenance : approche, écran partagé, commandes, demande con
   const box = (await overlay.boundingBox())!;
   expect(box.width / 1280).toBeGreaterThan(0.55);
   expect(box.width / 1280).toBeLessThan(0.65);
-  // The shot (docs/47 § 13): from behind the robot, the robot in the picture, the camera feed
-  // framed on the right; the green phosphor theme; the robot's head turns to the screen (it is
-  // below its eyes: the head looks down).
+  // The shot (docs/47 § 13): from behind the robot, the robot in the picture, the 3D view alone on
+  // the right (no camera frame, no label of the view: docs/50); the messenger theme; the robot's head turns to the screen (it
+  // is below its eyes: the head looks down).
   await expect(overlay).toHaveAttribute('data-terminal-view', 'shoulder');
   await expect(overlay).toHaveAttribute('data-terminal-robot', 'shown');
-  await expect(overlay).toHaveAttribute('data-terminal-theme', 'phosphor');
-  await expect(page.locator('.terminal-feed')).toBeVisible();
+  await expect(overlay).toHaveAttribute('data-terminal-theme', 'chat-green');
+  // The header holds the console's face, its name and ✕ only; no view button any more.
+  await expect(overlay.locator('header button')).toHaveCount(1);
+  await expect(overlay.getByRole('button', { name: 'Fermer le terminal' })).toBeVisible();
+  await expect(overlay.locator('.terminal-avatar')).toBeVisible();
+  await expect(overlay.locator('footer')).not.toContainText('vue');
+  await expect(input).toHaveAttribute('placeholder', 'Écris un message…');
+  await expect(page.locator('.terminal-feed')).toHaveCount(0);
+  await expect(page.getByText('VUE ARRIÈRE')).toHaveCount(0);
   const canvas = page.locator('canvas[data-robot-model]');
   await until(page, async () => Number((await canvas.getAttribute('data-head-aim'))?.split(',')[1]) < -0.08);
   // Progressive display, completed by the clock.
@@ -78,8 +86,10 @@ test('console de maintenance : approche, écran partagé, commandes, demande con
   // ↑ recalls the previous command.
   await input.press('ArrowUp');
   await expect(input).toHaveValue('<b>gras</b>');
+  // Send, as in a messenger: the round button does what Entrée does.
   await input.fill('aurore');
-  await input.press('Enter');
+  await overlay.getByRole('button', { name: 'Envoyer' }).click();
+  await expect(history.locator('li[data-from="player"]').last()).toHaveText('> aurore');
   await input.fill('open');
   await input.press('Enter');
   await until(page, async () => (await overlay.getAttribute('data-terminal-waiting')) === 'confirmation');
@@ -90,8 +100,7 @@ test('console de maintenance : approche, écran partagé, commandes, demande con
   await expect(overlay.locator('.terminal-waiting')).toBeHidden();
   await page.clock.runFor(2000);
   await shot(page, testInfo, 'terminal-confirmation');
-  // A picture on the screen: the view turns to face it, and back once it is gone; the player
-  // turns it too (« Vue »).
+  // A picture on the screen: the view turns to face it, and back once it is gone.
   await input.fill('plan');
   await input.press('Enter');
   await until(page, async () => (await overlay.getAttribute('data-terminal-view')) === 'screen');
@@ -100,12 +109,6 @@ test('console de maintenance : approche, écran partagé, commandes, demande con
   await input.fill('effacer');
   await input.press('Enter');
   await until(page, async () => (await overlay.getAttribute('data-terminal-view')) === 'shoulder');
-  const toggle = overlay.locator('[data-terminal-view-toggle]');
-  await toggle.click();
-  await expect(overlay).toHaveAttribute('data-terminal-view', 'screen');
-  await expect(toggle).toHaveText('Vue : Écran');
-  await toggle.click();
-  await expect(overlay).toHaveAttribute('data-terminal-view', 'shoulder');
   await input.focus();
   // A dialogue with choices, chosen with the number keys.
   await input.fill('parler');
@@ -114,11 +117,15 @@ test('console de maintenance : approche, écran partagé, commandes, demande con
   await expect(overlay.locator('.terminal-choices button').first()).toBeFocused();
   await page.keyboard.press('3');
   await until(page, async () => (await overlay.locator('.terminal-choices button').count()) === 0);
-  // Échap: the session closes, the controls and the camera come back.
-  await page.keyboard.press('Escape');
+  // A click beside the text (on the 3D view): the session closes, the controls and the camera
+  // come back — and the same click picks nothing in the room.
+  await page.mouse.click(1100, 380);
   await expect(overlay).toBeHidden();
   await expect(host).toHaveAttribute('data-terminal', '');
   await expect(page.locator('canvas[data-robot-model]')).toBeFocused();
+  await page.clock.runFor(500);
+  await expect(overlay).toBeHidden();
+  await expect(host).toHaveAttribute('data-terminal', '');
 });
 
 test('une approche annulée rend la main ; la suivante va jusqu’au bout', async ({ page }) => {

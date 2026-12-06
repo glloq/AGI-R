@@ -1,5 +1,46 @@
 # État du prototype AGI-R
 
+## Terminal en messagerie cartoon (M1–M3) (2026-12-06)
+
+Branche `claude/gifted-hopper-8nghgz`, partie de `main` après la fusion des fils de discussion ([glloq/AGI-R#11](https://github.com/glloq/AGI-R/pull/11)). ADR **0094**, [docs/50](50-terminal-messagerie.md). Salle **v46**. Prochain ADR libre : **0095**.
+
+**État : implémenté et testé (unitaires et navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Demande** : un écran de terminal plus joyeux. Après trois séries de maquettes (joyeux, BD / manga, messagerie cartoon marron / vert), le choix est :
+  - fond de conversation à points ;
+  - angles arrondis ;
+  - bulles vertes à gauche, jaunes à droite ;
+  - en-tête vert ou marron.
+
+  Pour tous les thèmes : seulement ✕ dans l'en-tête, un clic à côté ferme, plus de bouton de vue.
+- **M1, données et style** :
+  - thèmes `chat-green` et `chat-brown` ; migration v45 → v46 qui ne change que la version ;
+  - un programme sans thème reste en phosphore (niveaux existants et Ghost Protocol inchangés) ;
+  - les terminaux **créés** prennent `chat-green` ; la démo aussi ;
+  - CSS statique, sans flou ni animation continue ;
+  - police Fredoka (OFL, 500 et 700) chargée seulement avec ces thèmes.
+- **M2, interface (tous thèmes)** :
+  - en-tête : voyant ou visage, nom, mode, ✕ ;
+  - barre du bas : 💡 Indice, champ « Écris un message… », ➤ Envoyer ;
+  - bouton « Vue » et touche V retirés (la vue se tourne seule vers une image) ;
+  - « Défilement » déplacé dans « Réglages » (même clé de stockage) ;
+  - clic sur la vue 3D : ferme la session, et le jeu ne reçoit pas ce clic ;
+  - partie 3D sans cadre de caméra ni étiquette de vue (« R-01 · VUE ARRIÈRE » retiré) ;
+  - visage réel de la console (`paintFace`) dans l'avatar, peint au changement de visage seulement.
+- **M3** : tests, docs/50, ADR 0094, docs/47 mis à jour (« Apparence de l’écran », fermeture, plus de « Vue »).
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npx vitest run --maxWorkers=2` : **180 fichiers, 2 759 passés, 2 ignorés** (dont `tests/terminal-chat-theme.test.ts`, 5) ;
+  - `npm run build` réussi ;
+  - navigateur : `terminals.spec.ts` (2 passés), puis 27 passés sur les specs liées (éditeur de terminaux, fils, formulaires, joueur, Ghost Protocol, humeur, capacités, « Tester » depuis les ateliers, réactions).
+- **Mesures** (par rapport à `main`) :
+  - CSS principal 58,06 → 65,38 kB (12,73 → 14,14 kB gzip) ;
+  - `terminal-ui` 14,41 → 14,32 kB ;
+  - police : 0 requête avant l'ouverture du terminal, 2 après (16,24 + 15,90 kB).
+- **Limites** :
+  - la bande basse des fenêtres étroites n'a pas été vérifiée en capture ;
+  - rien n'est qualifié sur matériel.
+
 ## Synchronisation des fils de discussion avec `main` avant fusion (2026-12-06)
 
 - `main` (`6b876c6`) a ajouté la barre des capacités et les modes du robot : **ADR 0092**, salle **v44** (`settings.robotModes`).

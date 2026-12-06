@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { migrateRoom, roomSchema, type Room } from '../src/content/room';
+import { migrateRoom, ROOM_SCHEMA_VERSION, roomSchema, type Room } from '../src/content/room';
 import { terminalsLabRoom } from '../src/content/terminals-lab';
 import { lintTerminals } from '../src/content/terminal-lint';
 import { refChoices, termKinds } from '../src/content/terminal-parts';
@@ -180,12 +180,12 @@ describe('fils de discussion (docs/49)', () => {
     expect(engine.toldTopics).toEqual([]);
   });
 
-  it('Automatiser peut réagir à un fil raconté ; v44 → v45 ne change que la version', () => {
+  it('Automatiser peut réagir à un fil raconté ; v44 → v45 ne change que la version (puis v46, docs/50)', () => {
     const room = roomWith({ topics: [{ id: 'first', label: 'Première', response: say('r', 'Bonjour.') }] });
     const parsed = roomSchema.safeParse({ ...room, reactions: [...room.reactions!, { id: 'on-topic', label: 'Fil raconté', when: [{ on: 'terminal', terminal: 'maintenance', event: 'topic', detail: 'first' }], do: [{ do: 'set-memory', memory: 'access', value: true }] }] });
     expect(parsed.success).toBe(true);
     const old = { ...terminalsLabRoom(), schemaVersion: 44 };
-    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 45 });
+    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: ROOM_SCHEMA_VERSION });
   });
 });
 
