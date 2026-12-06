@@ -1,5 +1,5 @@
 import { bounds, cross, dot, edgeEnds, edgeFaces, edgeKey, faceNormal, length, sub, vertex, type EditableMesh, type MeshFace, type Vec3 } from './mesh';
-import { GeometryError, removeIsolated } from './operations';
+import { GeometryError, removeIsolated, type MirrorAxis } from './operations';
 
 /**
  * Edge tools of the Meshs atelier (docs/49 § 7.3): an edge is the undirected pair of two vertex
@@ -639,16 +639,17 @@ export type LoopCutImage = 'own' | 'ring' | 'other-ring' | 'none';
  * `flip`; `other`: in the ring of `edge`, the image of p being, from `edgeEnds(edge)[0]` (that ring's
  * measure), 1 − p when `flip`; `none`: no image (an asymmetric mesh).
  */
-export function loopCutMirror(mesh: EditableMesh, start: number, tolerance = 1e-4): { ring: 'same' | 'other' | 'none'; edge: number; flip: boolean } {
+export function loopCutMirror(mesh: EditableMesh, start: number, tolerance = 1e-4, axis: MirrorAxis = 0): { ring: 'same' | 'other' | 'none'; edge: number; flip: boolean } {
   const [a, b] = edgeEnds(start);
   // The images of the two ends only: one numeric pass over the points (the hover asks it for each
   // new edge; `mirrorImages` hashes the whole mesh), then the faces for an edge joining them.
   const images = (v: number) => {
-    const [x, y, z] = vertex(mesh, v);
+    const image = vertex(mesh, v);
+    image[axis] = 0 - image[axis];
     const found: number[] = [];
     const p = mesh.positions;
     for (let i = 0; i * 3 < p.length; i++) {
-      if (Math.abs(p[i * 3]! + x) <= tolerance && Math.abs(p[i * 3 + 1]! - y) <= tolerance && Math.abs(p[i * 3 + 2]! - z) <= tolerance) found.push(i);
+      if (Math.abs(p[i * 3]! - image[0]) <= tolerance && Math.abs(p[i * 3 + 1]! - image[1]) <= tolerance && Math.abs(p[i * 3 + 2]! - image[2]) <= tolerance) found.push(i);
     }
     return found;
   };
@@ -681,16 +682,16 @@ export function mirroredShares(shares: readonly number[], flip: boolean): number
 }
 
 /**
- * A loop cut and its image across the mesh's X = 0 (« Symétrie X », docs/49 § 7.3 quinquies): the
+ * A loop cut and its image across the mesh's plane `axis` = 0 (X by default; « Symétrie », docs/49 § 7.3 quinquies): the
  * ring through `start` cut at `shares` (from `edgeEnds(start)[0]`, as `loopCuts`), then its image.
  * - `own`: the cut is its own image (a ring across the plane cut at mirror places): nothing more.
  * - `ring`: the ring is its own image but the cut is not: the mirror places are cut in the same ring.
  * - `other-ring`: the image of `start` is in another ring: that ring is cut at the mirror places.
  * - `none`: no image (an asymmetric mesh), or too many places for one ring: one side only.
  */
-export function mirroredLoopCuts(mesh: EditableMesh, start: number, shares: readonly number[]): { mesh: EditableMesh; edges: number[]; image: LoopCutImage } {
+export function mirroredLoopCuts(mesh: EditableMesh, start: number, shares: readonly number[], axis: MirrorAxis = 0): { mesh: EditableMesh; edges: number[]; image: LoopCutImage } {
   const places = [...shares].sort((x, y) => x - y);
-  const mirror = loopCutMirror(mesh, start);
+  const mirror = loopCutMirror(mesh, start, 1e-4, axis);
   if (mirror.ring === 'none') return { ...loopCuts(mesh, start, places), image: 'none' };
   if (mirror.ring === 'same') {
     const all = mirroredShares(places, mirror.flip);

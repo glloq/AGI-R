@@ -68,3 +68,43 @@ test('Meshs : Symétrie X en Modélisation — déplacer ou extruder la face dro
   await press('symmetrize');
   await expect(page.locator('[data-mesh-message]')).toContainText('déjà symétrique');
 });
+
+test('Meshs : le plan de la symétrie se choisit (X, Y, Z) — en Z, extruder la face avant extrude l’arrière ; la Peinture garde le plan', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('./?page=sandbox&atelier=meshs');
+  await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="model"]').click();
+  const view = page.locator('[data-mesh-view]');
+  const rect = (await view.boundingBox())!;
+  const message = page.locator('[data-mesh-message]');
+  await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
+  // The front face (its centre at z = 0.2 in the element's space).
+  await expect(async () => {
+    await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    await expect(page.locator('[data-mesh-fact="selection"]')).toHaveText('1 face(s)', { timeout: 500 });
+    await expect(page.locator('[data-mesh-fact="pivot"]')).toHaveText('0.000 · 0.000 · 0.200', { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+  const axis = page.locator('[data-mesh-mirror-axis]');
+  const toggle = page.locator('[data-mesh-model-mirror]');
+  if (!await axis.isVisible()) await page.locator('[data-mesh-more] summary').click();
+  await expect(axis).toHaveValue('0');
+  await axis.selectOption('2');
+  await expect(message).toContainText('plan Z = 0');
+  await expect(toggle).toHaveText('Symétrie Z');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await view.focus();
+  await page.keyboard.press('e');
+  await expect(message).toContainText('de l’autre côté de Z = 0 (Symétrie Z : 1 de plus)');
+  await expect(page.locator('[data-mesh-status]')).toHaveAttribute('data-triangles', '28');
+  // The depth grew on both sides (0.4 + 2 × 5 cm).
+  await page.locator('[data-mesh-mode="assemble"]').click();
+  await expect(page.locator('[data-mesh-fact="size"]')).toContainText('× 0.50 m');
+  // Peinture: the same plane, its toggle named after it.
+  await page.locator('[data-mesh-mode="paint"]').click();
+  const paintToggle = page.locator('[data-mesh-paint-mirror]');
+  if (!await paintToggle.isVisible()) await page.locator('[data-mesh-more] summary').click();
+  await expect(paintToggle).toHaveText('Symétrie Z');
+  await expect(page.locator('[data-mesh-mirror-axis]')).toHaveValue('2');
+});

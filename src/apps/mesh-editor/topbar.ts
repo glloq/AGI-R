@@ -131,8 +131,24 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   };
   const ortho = toggle('Ortho', 'Projection orthographique (sans perspective) : mesures et alignements', 'meshOrtho', false, on => viewport.projection(on));
   const xray = toggle('Rayons X', 'Rayons X (Alt + Z) : voir à travers les surfaces ; un rectangle prend aussi les faces et points cachés', 'meshXray', false, on => viewport.xray(on));
-  const paintMirror = toggle('Symétrie X', 'Symétrie X : le pinceau et le remplissage peignent aussi l’image de l’autre côté du plan X = 0 de l’asset, sur le même élément ou sur un autre (un bras gauche peint aussi le droit)', 'meshPaintMirror', model.paintMirror, on => model.setPaintMirror(on));
-  const modelMirror = toggle('Symétrie X', 'Symétrie X : déplacer, tourner, mettre à l’échelle, pousser, aplatir ou glisser des points déplace aussi leur image de l’autre côté du plan X = 0 de l’élément (les points sur le plan y restent)', 'meshModelMirror', model.modelMirror, on => model.setModelMirror(on));
+  const paintMirror = toggle('Symétrie X', '', 'meshPaintMirror', model.paintMirror, on => model.setPaintMirror(on));
+  const modelMirror = toggle('Symétrie X', '', 'meshModelMirror', model.modelMirror, on => model.setModelMirror(on));
+  /** The symmetry plane (X, Y or Z = 0), shared by Modélisation and Peinture (docs/49 § 7.3 sexies). */
+  const mirrorAxis = h('select', { title: 'Plan de la symétrie : X = 0 (gauche et droite), Y = 0 (haut et bas), Z = 0 (avant et arrière)' });
+  mirrorAxis.setAttribute('aria-label', 'Plan de la symétrie');
+  mirrorAxis.dataset.meshMirrorAxis = '';
+  for (const [value, label] of [['0', 'X'], ['1', 'Y'], ['2', 'Z']] as const) mirrorAxis.append(h('option', { value, textContent: label }));
+  mirrorAxis.onchange = () => model.setMirrorAxis(Number(mirrorAxis.value) as 0 | 1 | 2);
+  /** The toggles name the plane chosen. */
+  const nameMirrors = () => {
+    const n = model.mirrorName;
+    mirrorAxis.value = String(model.mirrorAxis);
+    paintMirror.textContent = `Symétrie ${n}`;
+    paintMirror.title = `Symétrie ${n} : le pinceau et le remplissage peignent aussi l’image de l’autre côté du plan ${n} = 0 de l’asset, sur le même élément ou sur un autre (un bras gauche peint aussi le droit)`;
+    modelMirror.textContent = `Symétrie ${n}`;
+    modelMirror.title = `Symétrie ${n} : déplacer, tourner, mettre à l’échelle, pousser, aplatir ou glisser des points déplace aussi leur image de l’autre côté du plan ${n} = 0 de l’élément (les points sur le plan y restent) ; les commandes qui changent la forme prennent aussi l’image du choix`;
+  };
+  nameMirrors();
   const isolate = toggle('Isoler', 'Isoler (/) : ne montrer que les éléments choisis (la vue seulement, l’asset ne change pas)', 'meshIsolate', false, on => {
     if (!viewport.isolate(on)) isolate.setAttribute('aria-pressed', 'false');
   });
@@ -258,11 +274,12 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
         }
         add(1, elementSwitch());
         modelMirror.setAttribute('aria-pressed', String(model.modelMirror));
-        add(2, group(modelMirror));
+        nameMirrors();
+        add(2, group(modelMirror, mirrorAxis));
         add(2, group(act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all'), act('Lié', () => model.selectLinked(), 'Partie connectée (L)', 'select-linked'),
           act('Inverser', () => model.invertSelection(), 'Inverser la sélection : choisir ce qui ne l’est pas (Ctrl + I)', 'select-invert')));
         if (elements) add(2, growGroup());
-        if (elements) add(3, group(act('Image', () => model.selectMirror(), 'Image : ajouter au choix l’image de ce qui est choisi, de l’autre côté du plan X = 0 de l’élément', 'select-mirror')));
+        if (elements) add(3, group(act('Image', () => model.selectMirror(), `Image : ajouter au choix l’image de ce qui est choisi, de l’autre côté du plan ${model.mirrorName} = 0 de l’élément`, 'select-mirror')));
         if (model.element === 'face' && faces) {
           add(1, group(extrudeDistance, act('Extruder', () => model.extrude(value(extrudeDistance, 0.05)), 'Extruder les faces (E)', 'extrude'),
             insetAmount, act('Inset', () => model.inset(value(insetAmount, 0.02)), 'Inset des faces (I)', 'inset')));
@@ -291,7 +308,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
           }[model.element]));
         }
         add(2, group(act('Boucher', () => model.fill(), 'Boucher les trous', 'fill'), act('Miroir X', () => model.mirrorGeometry(0), 'Symétrie de la géométrie en X (soudée)', 'mirror-x'),
-          act('Symétriser', () => model.symmetrize(), 'Symétriser : les points d’un côté du plan X = 0 prennent la place miroir de ceux de l’autre (à 1 cm près ; le côté des points choisis mène, +X sans choix) ; ceux à 1 mm du plan y vont', 'symmetrize')));
+          act('Symétriser', () => model.symmetrize(), `Symétriser : les points d’un côté du plan ${model.mirrorName} = 0 prennent la place miroir de ceux de l’autre (à 1 cm près ; le côté des points choisis mène, +${model.mirrorName} sans choix) ; ceux à 1 mm du plan y vont`, 'symmetrize')));
         if (!(model.element === 'vertex' && vertices)) add(3, group(weldDistance, act('Souder', () => model.weld(value(weldDistance, 0.001)), 'Souder les sommets proches', 'weld')));
         add(3, group(act('Lisse', () => model.smooth(true), 'Ombrage lisse', 'smooth'), act('Plat', () => model.smooth(false), 'Ombrage plat', 'flat')));
         break;
@@ -300,7 +317,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
         paintColor.value = `#${model.color.toString(16).padStart(6, '0')}`;
         add(1, paintSwitch());
         paintMirror.setAttribute('aria-pressed', String(model.paintMirror));
-        add(2, group(paintMirror));
+        nameMirrors();
+        add(2, group(paintMirror, mirrorAxis));
         const { level, signals, industrial } = model.palette;
         add(1, level.length ? swatches(level, 'Couleurs du niveau', 'level') : hint('Le niveau n’a pas encore de couleurs : palette industrielle.'));
         add(2, swatches(signals, 'Couleurs de signal (réservées aux témoins)', 'signal'));
@@ -377,7 +395,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   /** What the bar's content depends on: a drag that only moves geometry redraws nothing. */
   const context = () => {
     const { selection } = model;
-    const paint = model.mode === 'paint' ? [model.color, model.paletteOnly, model.paintObject, model.paintMirror, model.palette.level.length] : model.mode === 'model' ? [model.modelMirror] : model.mode === 'optimize' ? [model.offPalette()] : [];
+    const paint = model.mode === 'paint' ? [model.color, model.paletteOnly, model.paintObject, model.paintMirror, model.mirrorAxis, model.palette.level.length] : model.mode === 'model' ? [model.modelMirror, model.mirrorAxis] : model.mode === 'optimize' ? [model.offPalette()] : [];
     return [model.mode, model.element, ...paint, selection.nodes.length, model.active?.kind ?? '', !!model.activeMesh, selection.faces.length > 0, Math.min(3, selection.vertices.length), model.edges.length > 0, model.asset.nodes.length > 0, bar.clientWidth].join('|');
   };
 

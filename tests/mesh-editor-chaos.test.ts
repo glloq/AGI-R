@@ -179,6 +179,7 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
     { name: 'inset', run: () => { if (faces(1, 4)) model.inset(amount(0.005, 0.05)); } },
     // « Symétrie X » of Modélisation: the images follow the moves, turns, scales, pushes and slides.
     { name: 'modelMirror', run: () => model.setModelMirror(!model.modelMirror) },
+    { name: 'mirrorAxis', run: () => model.setMirrorAxis(Math.floor(next() * 3) as 0 | 1 | 2) },
     { name: 'symmetrize', run: () => { if (next() < 0.5) vertices(0, 3); model.symmetrize(); } },
     { name: 'selectMirror', run: () => { if (next() < 0.5 ? faces(1, 3) : vertices(1, 3)) model.selectMirror(); } },
     { name: 'pushPull', run: () => { if (faces(1, 3)) model.pushPull(amount(-0.05, 0.2)); } },

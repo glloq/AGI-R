@@ -19,7 +19,7 @@ import {
 } from '../../geometry/edges';
 import {
   colorDistance, colorRegion, connectedFaces, GeometryError, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
-  mirror, mirrorFollow, mirrorImages, moveAlongNormals, symmetrize, paintFaces, paintVertices, removeDegenerate, removeIsolated, replaceColor, rotateVertices, scaleVertices, setMaterial, setSmooth, snapColors, translateVertices, unifyWinding,
+  mirror, mirrorFollow, mirrorImages, moveAlongNormals, reflect, type MirrorAxis, symmetrize, paintFaces, paintVertices, removeDegenerate, removeIsolated, replaceColor, rotateVertices, scaleVertices, setMaterial, setSmooth, snapColors, translateVertices, unifyWinding,
 } from '../../geometry/operations';
 import { buildPrimitive, primitives, type PrimitiveId } from '../../geometry/primitives';
 import { allowedColors, levelPalette, signalOf, type LevelPalette } from '../../content/mesh-palette';
@@ -81,11 +81,11 @@ export interface MeshEditorOptions {
 
 
 /**
- * « Symétrie X » for the knife (docs/49 § 7.3 quinquies): each cut again across the element's
- * X = 0, its plane and the part of it kept mirrored. Shared by the cut and its preview.
+ * « Symétrie » for the knife (docs/49 § 7.3 quinquies): each cut again across the element's plane
+ * `axis` = 0 (X by default), its plane and the part of it kept mirrored. Shared by the cut and its preview.
  */
-export function mirroredCuts(cuts: readonly { plane: CutPlane; keep?: (point: Vec3) => boolean }[]) {
-  const flip = (p: Vec3): Vec3 => [-p[0], p[1], p[2]];
+export function mirroredCuts(cuts: readonly { plane: CutPlane; keep?: (point: Vec3) => boolean }[], axis: MirrorAxis = 0) {
+  const flip = (p: Vec3): Vec3 => reflect(p, axis);
   return cuts.map(cut => ({ plane: { point: flip(cut.plane.point), normal: flip(cut.plane.normal) }, ...(cut.keep ? { keep: (p: Vec3) => cut.keep!(flip(p)) } : {}) }));
 }
 
@@ -702,12 +702,34 @@ export class MeshEditorModel {
   modelMirror = false;
   /** Points moved by their image in the last edit (« Symétrie X »). */
   mirrorFollowed = 0;
+  /**
+   * Plane of « Symétrie » in Modélisation and Peinture: X = 0 (0, the default), Y = 0 (1) or Z = 0
+   * (2), the element's own in Modélisation, the asset's in Peinture (docs/49 § 7.3 sexies).
+   */
+  mirrorAxis: MirrorAxis = 0;
+
+  /** The letter of the symmetry plane's axis (X, Y or Z). */
+  get mirrorName() {
+    return 'XYZ'[this.mirrorAxis]!;
+  }
 
   setModelMirror(on: boolean) {
     if (on === this.modelMirror) return;
     this.modelMirror = on;
-    this.report(on ? 'Symétrie X : déplacer, tourner, mettre à l’échelle, pousser, aplatir ou glisser des points déplace aussi leur image de l’autre côté du plan X = 0 de l’élément.' : 'Symétrie X arrêtée.');
+    const n = this.mirrorName;
+    this.report(on ? `Symétrie ${n} : déplacer, tourner, mettre à l’échelle, pousser, aplatir ou glisser des points déplace aussi leur image de l’autre côté du plan ${n} = 0 de l’élément.` : `Symétrie ${n} arrêtée.`);
     this.emit('settings');
+  }
+
+  /** Chooses the symmetry plane (X, Y or Z = 0) of Modélisation and Peinture. */
+  setMirrorAxis(axis: MirrorAxis) {
+    if (axis === this.mirrorAxis) return;
+    this.mirrorAxis = axis;
+    this.mirrorIndex = undefined;
+    const n = this.mirrorName;
+    this.report(`Symétrie : plan ${n} = 0${this.modelMirror || this.paintMirror ? '' : ' (la symétrie n’est pas en marche)'}.`);
+    this.emit('settings');
+    this.emit('palette');
   }
 
   /**
@@ -719,12 +741,13 @@ export class MeshEditorModel {
     const ok = this.editActive(label, mesh => {
       const next = edit(mesh);
       if (!this.modelMirror) return next;
-      const result = mirrorFollow(mesh, next);
+      const result = mirrorFollow(mesh, next, 1e-4, this.mirrorAxis);
       followed = result.followed;
       return result.mesh;
     }, key);
     this.mirrorFollowed = ok ? followed : 0;
-    if (ok && this.modelMirror && !quiet) this.report(followed ? `${label} : ${followed} point(s) suivi(s) de l’autre côté (Symétrie X).` : `${label} : aucun point à suivre de l’autre côté de X = 0 (Symétrie X).`);
+    const n = this.mirrorName;
+    if (ok && this.modelMirror && !quiet) this.report(followed ? `${label} : ${followed} point(s) suivi(s) de l’autre côté (Symétrie ${n}).` : `${label} : aucun point à suivre de l’autre côté de ${n} = 0 (Symétrie ${n}).`);
     return ok;
   }
 
@@ -739,18 +762,19 @@ export class MeshEditorModel {
     const edges = [...chosen.edges ?? []];
     const mesh = this.activeMesh;
     if ((!this.modelMirror && !always) || !mesh) return { faces, vertices, edges, side: 0, added: 0 };
-    const images = mirrorImages(mesh, chosen);
+    const axis = this.mirrorAxis;
+    const images = mirrorImages(mesh, chosen, 1e-4, axis);
     let added = 0;
     const join = (list: number[], more: readonly number[]) => {
       const set = new Set(list);
       for (const id of more) if (!set.has(id)) { set.add(id); list.push(id); added++; }
     };
-    // The side: the mean X of the chosen points.
+    // The side: the mean coordinate, across the plane, of the chosen points.
     const xs = [
       ...mesh.faces.filter(face => faces.includes(face.id)).flatMap(face => face.verts),
       ...vertices,
       ...edges.flatMap(key => edgeEnds(key)),
-    ].map(v => mesh.positions[v * 3]!);
+    ].map(v => mesh.positions[v * 3 + axis]!);
     const mean = xs.length ? xs.reduce((sum, x) => sum + x, 0) / xs.length : 0;
     join(faces, images.faces);
     join(vertices, images.vertices);
@@ -758,14 +782,15 @@ export class MeshEditorModel {
     return { faces, vertices, edges, side: Math.abs(mean) <= 1e-4 ? 0 : Math.sign(mean), added };
   }
 
-  /** The part of a new choice on the author's side of X = 0 (`side` 0: all of it). */
+  /** The part of a new choice on the author's side of the symmetry plane (`side` 0: all of it). */
   private sideOf(mesh: EditableMesh, chosen: Partial<MeshSelection>, side: number): Partial<MeshSelection> {
     if (!side) return chosen;
+    const axis = this.mirrorAxis;
     const keep = (x: number) => x * side >= -1e-4;
-    const x = (v: number) => mesh.positions[v * 3]!;
+    const x = (v: number) => mesh.positions[v * 3 + axis]!;
     return {
       ...chosen,
-      ...(chosen.faces ? { faces: chosen.faces.filter(id => { const face = mesh.faces.find(item => item.id === id); return !face || keep(faceCenter(mesh, face)[0]); }) } : {}),
+      ...(chosen.faces ? { faces: chosen.faces.filter(id => { const face = mesh.faces.find(item => item.id === id); return !face || keep(faceCenter(mesh, face)[axis]); }) } : {}),
       ...(chosen.vertices ? { vertices: chosen.vertices.filter(v => keep(x(v))) } : {}),
       ...(chosen.edges ? { edges: chosen.edges.filter(key => { const [a, b] = edgeEnds(key); return keep((x(a) + x(b)) / 2); }) } : {}),
     };
@@ -773,7 +798,8 @@ export class MeshEditorModel {
 
   /** Says, after a command (its message just written), that the images were part of it. */
   private noteImages(added: number) {
-    if (added) this.report(`${(this.message ?? '').replace(/\.$/, '')} — image comprise de l’autre côté de X = 0 (Symétrie X : ${added} de plus).`);
+    const n = this.mirrorName;
+    if (added) this.report(`${(this.message ?? '').replace(/\.$/, '')} — image comprise de l’autre côté de ${n} = 0 (Symétrie ${n} : ${added} de plus).`);
   }
 
   extrude(distance: number) {
@@ -1005,7 +1031,7 @@ export class MeshEditorModel {
     const mirrored = this.modelMirror;
     const ok = this.editActive('Coupe en boucle', mesh => {
       // « Symétrie X »: the cut and its image across X = 0 (docs/49 § 7.3 quinquies).
-      const both = mirrored ? mirroredLoopCuts(mesh, start, count > 1 ? shares : [at]) : undefined;
+      const both = mirrored ? mirroredLoopCuts(mesh, start, count > 1 ? shares : [at], this.mirrorAxis) : undefined;
       const result = both ?? (count > 1 ? loopCuts(mesh, start, shares) : loopCut(mesh, start, at));
       if (!result.edges.length) throw new GeometryError('Coupe en boucle : aucun quad autour de cette arête (il faut des faces à quatre côtés).');
       edges = result.edges;
@@ -1019,9 +1045,10 @@ export class MeshEditorModel {
     });
     if (ok) {
       this.lastCut = { start, selection, after: this.asset, byElement };
-      const side = image === 'ring' || image === 'other-ring' ? ' Symétrie X : la même coupe de l’autre côté de X = 0.'
-        : image === 'own' ? ' Symétrie X : la coupe est sa propre image.'
-          : image === 'none' ? ' Symétrie X : pas d’image de cette arête de l’autre côté de X = 0, coupe d’un seul côté.' : '';
+      const n = this.mirrorName;
+      const side = image === 'ring' || image === 'other-ring' ? ` Symétrie ${n} : la même coupe de l’autre côté de ${n} = 0.`
+        : image === 'own' ? ` Symétrie ${n} : la coupe est sa propre image.`
+          : image === 'none' ? ` Symétrie ${n} : pas d’image de cette arête de l’autre côté de ${n} = 0, coupe d’un seul côté.` : '';
       const cut = image === 'ring' || image === 'other-ring' ? edges.length / 2 : edges.length;
       this.report((count > 1
         ? `Coupe en boucle : ${count} boucles ${spread === 1 && at === 0.5 ? 'régulières' : `régulièrement espacées sur ${Math.round(spread * 100)} % de l’arête, centrées à ${Math.round(at * 100)} %`}, ${cut / count} quad(s) coupé(s) en ${count + 1}.`
@@ -1177,7 +1204,7 @@ export class MeshEditorModel {
     }
     const mirrored = this.modelMirror;
     const chosen = this.knifeFaces();
-    const images = mirrored ? mirroredCuts(cuts) : [];
+    const images = mirrored ? mirroredCuts(cuts, this.mirrorAxis) : [];
     const drawn = cuts.length;
     let edges: number[] = [];
     let first = 0;
@@ -1228,7 +1255,8 @@ export class MeshEditorModel {
       const kept = new Set(chosen ?? []);
       return { faces: mesh.faces.filter(face => kept.has(face.id) || face.id >= first).map(face => face.id), vertices: [], edges: [] };
     });
-    const side = !mirrored ? '' : mirroredUsed ? ' Symétrie X : le trait refait de l’autre côté de X = 0.' : ' Symétrie X : rien de plus à couper de l’autre côté (le trait est sa propre image, ou n’y traverse aucune face).';
+    const n = this.mirrorName;
+    const side = !mirrored ? '' : mirroredUsed ? ` Symétrie ${n} : le trait refait de l’autre côté de ${n} = 0.` : ` Symétrie ${n} : rien de plus à couper de l’autre côté (le trait est sa propre image, ou n’y traverse aucune face).`;
     if (ok) this.report(`Couteau : ${edges.length} arête(s) ajoutée(s)${cuts.length > 1 ? ` en ${used} trait(s) sur ${cuts.length}` : ''}${chosen ? ' dans les faces choisies' : ''}.${side}`);
     return ok;
   }
@@ -1266,8 +1294,8 @@ export class MeshEditorModel {
       if (!mirrored) return result.mesh;
       // « Symétrie X » (docs/49 § 7.3 quinquies): the images of the two points joined too, in the
       // same step, unless the new edge is its own image (both points on the plane, or each the other's).
-      const [ma] = mirrorImages(mesh, { vertices: [verts[0]!] }).vertices;
-      const [mb] = mirrorImages(mesh, { vertices: [verts[1]!] }).vertices;
+      const [ma] = mirrorImages(mesh, { vertices: [verts[0]!] }, 1e-4, this.mirrorAxis).vertices;
+      const [mb] = mirrorImages(mesh, { vertices: [verts[1]!] }, 1e-4, this.mirrorAxis).vertices;
       if (ma === undefined || mb === undefined || ma === mb) { image = []; return result.mesh; }
       if (new Set([ma, mb, verts[0]!, verts[1]!]).size < 4 && edgeKey(ma, mb) === result.edge) { image = undefined; return result.mesh; }
       const other = connectVertices(result.mesh, ma, mb);
@@ -1275,8 +1303,9 @@ export class MeshEditorModel {
       return other?.mesh ?? result.mesh;
     }, undefined, () => ({ vertices: [...verts, ...(image ?? [])] }));
     if (ok && edge !== undefined) {
-      const side = !mirrored ? '' : image === undefined ? ' Symétrie X : l’arête est sa propre image.'
-        : image.length ? ' Symétrie X : les deux images reliées de l’autre côté de X = 0.' : ' Symétrie X : pas d’image à relier de l’autre côté (points sans image, ou déjà reliés).';
+      const n = this.mirrorName;
+      const side = !mirrored ? '' : image === undefined ? ` Symétrie ${n} : l’arête est sa propre image.`
+        : image.length ? ` Symétrie ${n} : les deux images reliées de l’autre côté de ${n} = 0.` : ` Symétrie ${n} : pas d’image à relier de l’autre côté (points sans image, ou déjà reliés).`;
       this.report(`Face coupée : une nouvelle arête relie les deux sommets.${side}`);
     }
     return ok;
@@ -1308,12 +1337,14 @@ export class MeshEditorModel {
     const { side } = this.withImagesSide();
     const lead: 1 | -1 = side < 0 ? -1 : 1;
     let result: ReturnType<typeof symmetrize> | undefined;
+    const n = this.mirrorName;
+    const axis = this.mirrorAxis;
     const ok = this.editActive('Symétriser', current => {
-      result = symmetrize(current, lead);
-      if (!result.moved && !result.onPlane) throw new Error(result.unmatched ? `Symétriser : aucun point à moins de 1 cm de la place miroir d’un point de ${lead > 0 ? '+X' : '−X'} (${result.unmatched} sans image).` : 'Symétriser : le mesh est déjà symétrique en X.');
+      result = symmetrize(current, lead, 0.01, 0.001, axis);
+      if (!result.moved && !result.onPlane) throw new Error(result.unmatched ? `Symétriser : aucun point à moins de 1 cm de la place miroir d’un point de ${lead > 0 ? '+' : '−'}${n} (${result.unmatched} sans image).` : `Symétriser : le mesh est déjà symétrique en ${n}.`);
       return result.mesh;
     });
-    if (ok && result) this.report(`Symétriser (${lead > 0 ? '+X' : '−X'} vers l’autre côté) : ${result.moved} point(s) placé(s) en miroir, ${result.onPlane} remis sur le plan${result.unmatched ? `, ${result.unmatched} sans image à 1 cm près (laissés)` : ''}.`);
+    if (ok && result) this.report(`Symétriser (${lead > 0 ? '+' : '−'}${n} vers l’autre côté) : ${result.moved} point(s) placé(s) en miroir, ${result.onPlane} remis sur le plan${result.unmatched ? `, ${result.unmatched} sans image à 1 cm près (laissés)` : ''}.`);
     return ok;
   }
 
@@ -1327,9 +1358,10 @@ export class MeshEditorModel {
     const id = this.selection.active;
     if (!id || !this.activeMesh) { this.report('Choisissez d’abord un mesh (clic dans la vue ou dans l’arborescence).'); return false; }
     const { faces, vertices, edges, added } = this.withImagesSide();
-    if (!added) { this.report('Image : rien de plus — rien n’est choisi, ou ce qui l’est n’a pas d’image de l’autre côté de X = 0.'); return false; }
+    const n = this.mirrorName;
+    if (!added) { this.report(`Image : rien de plus — rien n’est choisi, ou ce qui l’est n’a pas d’image de l’autre côté de ${n} = 0.`); return false; }
     this.selectElements(id, this.element === 'face' ? faces : [], this.element === 'vertex' ? vertices : [], false, this.element === 'edge' ? edges : []);
-    this.report(`Image : ${added} élément(s) ajouté(s) de l’autre côté de X = 0.`);
+    this.report(`Image : ${added} élément(s) ajouté(s) de l’autre côté de ${n} = 0.`);
     return true;
   }
 
@@ -1521,7 +1553,8 @@ export class MeshEditorModel {
   setPaintMirror(on: boolean) {
     if (on === this.paintMirror) return;
     this.paintMirror = on;
-    this.report(on ? 'Symétrie X : le pinceau et le remplissage peignent aussi l’autre côté (X = 0 de l’asset).' : 'Symétrie X arrêtée.');
+    const n = this.mirrorName;
+    this.report(on ? `Symétrie ${n} : le pinceau et le remplissage peignent aussi l’autre côté (${n} = 0 de l’asset).` : `Symétrie ${n} arrêtée.`);
     this.emit('palette');
   }
 
@@ -1561,7 +1594,7 @@ export class MeshEditorModel {
     const matrix = worldMatrix(this.asset, node);
     // The cell of the mirror point and its neighbours (a point on a cell's border).
     const around = <T>(map: Map<string, T[]>, p: Vec3) => {
-      const base = [-p[0], p[1], p[2]].map(value => Math.round(value / index.step));
+      const base = reflect(p, this.mirrorAxis).map(value => Math.round(value / index.step));
       const found: T[] = [];
       for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
         found.push(...(map.get(`${base[0]! + dx},${base[1]! + dy},${base[2]! + dz}`) ?? []));

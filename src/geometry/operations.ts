@@ -53,63 +53,74 @@ export function flattenVertices(mesh: EditableMesh, verts: Iterable<number>, axi
   return transformVertices(mesh, list, p => { const q: Vec3 = [...p]; q[axis] = mean; return q; });
 }
 
+/** Axis of a symmetry plane: 0 for X = 0 (the default), 1 for Y = 0, 2 for Z = 0. */
+export type MirrorAxis = 0 | 1 | 2;
+
+/** `p` mirrored across the plane `axis` = 0. */
+export function reflect(p: readonly number[], axis: MirrorAxis = 0): Vec3 {
+  return [axis === 0 ? 0 - p[0]! : p[0]!, axis === 1 ? 0 - p[1]! : p[1]!, axis === 2 ? 0 - p[2]! : p[2]!];
+}
+
+const apart = (p: readonly number[], q: readonly number[]) => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!);
+
 /**
- * « Symétrie X » of modelling (docs/49 § 7.2 bis): after a change of positions only (`before` and
- * `after` share their faces), each point that moved and had a mirror image across the mesh's own
- * X = 0 in `before` — a point that did not move itself — takes the mirror of the new place. A point
- * on the plane stays on it (its X back to 0) when some point followed: a one-sided change keeps a
- * symmetric mesh symmetric, while a change of both sides (each point and its image moved, as when
- * everything turns) is left as made. Points closer than
- * `tolerance` are the same point. `followed` counts the points moved by their image.
+ * « Symétrie X » of modelling (docs/49 § 7.2 bis), across the plane `axis` = 0 (X by default; Y
+ * or Z since 2026-12-06): after a change of positions only (`before` and `after` share their
+ * faces), each point that moved and had a mirror image across the mesh's own plane in `before` — a
+ * point that did not move itself — takes the mirror of the new place. A point on the plane stays
+ * on it when some point followed: a one-sided change keeps a symmetric mesh symmetric, while a
+ * change of both sides (each point and its image moved, as when everything turns) is left as
+ * made. Points closer than `tolerance` are the same point. `followed` counts the points moved by
+ * their image.
  */
-export function mirrorFollow(before: EditableMesh, after: EditableMesh, tolerance = 1e-4): { mesh: EditableMesh; followed: number } {
+export function mirrorFollow(before: EditableMesh, after: EditableMesh, tolerance = 1e-4, axis: MirrorAxis = 0): { mesh: EditableMesh; followed: number } {
   if (before.positions.length !== after.positions.length) return { mesh: after, followed: 0 };
   const used = new Set(before.faces.flatMap(face => face.verts));
   const moved = [...used].filter(v => [0, 1, 2].some(k => before.positions[v * 3 + k] !== after.positions[v * 3 + k]));
   if (!moved.length) return { mesh: after, followed: 0 };
   const movedSet = new Set(moved);
-  const cell = (x: number, y: number, z: number) => `${Math.round(x / tolerance)},${Math.round(y / tolerance)},${Math.round(z / tolerance)}`;
+  const cell = (p: readonly number[]) => p.map(value => Math.round(value / tolerance));
   const index = new Map<string, number[]>();
   for (const v of used) {
     if (movedSet.has(v)) continue;
-    const key = cell(before.positions[v * 3]!, before.positions[v * 3 + 1]!, before.positions[v * 3 + 2]!);
+    const key = cell(vertex(before, v)).join(',');
     index.set(key, [...(index.get(key) ?? []), v]);
   }
   const positions = [...after.positions];
   const followers = new Set<number>();
   const onPlane: number[] = [];
   for (const v of moved) {
-    const [x, y, z] = vertex(before, v);
-    if (Math.abs(x) <= tolerance) {
+    const p = vertex(before, v);
+    if (Math.abs(p[axis]) <= tolerance) {
       onPlane.push(v);
       continue;
     }
-    const base = [Math.round(-x / tolerance), Math.round(y / tolerance), Math.round(z / tolerance)] as const;
-    const [nx, ny, nz] = vertex(after, v);
+    const image = reflect(p, axis);
+    const base = cell(image);
+    const next = reflect(vertex(after, v), axis);
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
-      for (const m of index.get(`${base[0] + dx},${base[1] + dy},${base[2] + dz}`) ?? []) {
-        const [mx, my, mz] = vertex(before, m);
-        if (Math.hypot(mx + x, my - y, mz - z) > tolerance) continue;
-        positions[m * 3] = 0 - nx; positions[m * 3 + 1] = ny; positions[m * 3 + 2] = nz;
+      for (const m of index.get(`${base[0]! + dx},${base[1]! + dy},${base[2]! + dz}`) ?? []) {
+        if (apart(vertex(before, m), image) > tolerance) continue;
+        for (let k = 0; k < 3; k++) positions[m * 3 + k] = next[k]!;
         followers.add(m);
       }
     }
   }
   if (!followers.size) return { mesh: after, followed: 0 };
-  for (const v of onPlane) positions[v * 3] = 0;
+  for (const v of onPlane) positions[v * 3 + axis] = 0;
   return { mesh: withFaces(after, after.faces, positions), followed: followers.size };
 }
 
 /**
- * The images across the mesh's own X = 0 of chosen faces, points and edges (« Symétrie X »,
- * docs/49 § 7.3 bis bis): a point whose mirror place holds a point (to `tolerance`), a face whose
+ * The images across the mesh's own plane `axis` = 0 (« Symétrie », docs/49 § 7.3 bis bis) of chosen
+ * faces, points and edges: a point whose mirror place holds a point (to `tolerance`), a face whose
  * mirror centre is a face's centre with as many corners, an edge whose two ends have images joined
  * by an edge. An element on the plane is its own image. Ids in the mesh's order, without repeats.
  */
-export function mirrorImages(mesh: EditableMesh, chosen: { faces?: Iterable<number>; vertices?: Iterable<number>; edges?: Iterable<number> }, tolerance = 1e-4) {
+export function mirrorImages(mesh: EditableMesh, chosen: { faces?: Iterable<number>; vertices?: Iterable<number>; edges?: Iterable<number> }, tolerance = 1e-4, axis: MirrorAxis = 0) {
   const cell = (p: readonly number[]) => p.map(value => Math.round(value / tolerance));
   const near = <T>(map: Map<string, T[]>, p: Vec3, same: (item: T) => boolean) => {
-    const [x, y, z] = cell([-p[0], p[1], p[2]]) as [number, number, number];
+    const [x, y, z] = cell(reflect(p, axis)) as [number, number, number];
     const found: T[] = [];
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
       for (const item of map.get(`${x + dx},${y + dy},${z + dz}`) ?? []) if (same(item)) found.push(item);
@@ -123,8 +134,9 @@ export function mirrorImages(mesh: EditableMesh, chosen: { faces?: Iterable<numb
     points.set(key, [...(points.get(key) ?? []), v]);
   }
   const imagesOf = (v: number) => {
-    const [x, y, z] = vertex(mesh, v);
-    return near(points, [x, y, z], m => { const [mx, my, mz] = vertex(mesh, m); return Math.hypot(mx + x, my - y, mz - z) <= tolerance; });
+    const p = vertex(mesh, v);
+    const image = reflect(p, axis);
+    return near(points, p, m => apart(vertex(mesh, m), image) <= tolerance);
   };
   const vertices = new Set<number>();
   for (const v of chosen.vertices ?? []) for (const m of imagesOf(v)) vertices.add(m);
@@ -139,9 +151,9 @@ export function mirrorImages(mesh: EditableMesh, chosen: { faces?: Iterable<numb
     for (const face of mesh.faces) {
       if (!wanted.has(face.id)) continue;
       const centre = faceCenter(mesh, face);
+      const image = reflect(centre, axis);
       for (const other of near(centres, centre, item => item.verts.length === face.verts.length)) {
-        const c = faceCenter(mesh, other);
-        if (Math.hypot(c[0] + centre[0], c[1] - centre[1], c[2] - centre[2]) <= tolerance) faces.add(other.id);
+        if (apart(faceCenter(mesh, other), image) <= tolerance) faces.add(other.id);
       }
     }
   }
@@ -162,20 +174,19 @@ export function mirrorImages(mesh: EditableMesh, chosen: { faces?: Iterable<numb
 }
 
 /**
- * « Symétriser » (docs/49 § 7.3 bis bis): makes a mesh symmetric across its own X = 0 again, the
- * side `side` (1: +X, −1: −X) leading. A point within `plane` of the plane goes onto it; every
- * point of the other side takes the mirror place of the nearest point of the leading side, if that
- * place is within `reach`; the others are left and counted. Positions only.
+ * « Symétriser » (docs/49 § 7.3 bis bis): makes a mesh symmetric across its own plane `axis` = 0
+ * again, the side `side` (1: positive, −1: negative) leading. A point within `plane` of the plane
+ * goes onto it; every point of the other side takes the mirror place of the nearest point of the
+ * leading side, if that place is within `reach`; the others are left and counted. Positions only.
  */
-export function symmetrize(mesh: EditableMesh, side: 1 | -1 = 1, reach = 0.01, plane = 0.001): { mesh: EditableMesh; moved: number; onPlane: number; unmatched: number } {
+export function symmetrize(mesh: EditableMesh, side: 1 | -1 = 1, reach = 0.01, plane = 0.001, axis: MirrorAxis = 0): { mesh: EditableMesh; moved: number; onPlane: number; unmatched: number } {
   const used = [...new Set(mesh.faces.flatMap(face => face.verts))];
-  const leading = used.filter(v => mesh.positions[v * 3]! * side > plane);
+  const leading = used.filter(v => mesh.positions[v * 3 + axis]! * side > plane);
   // The leading points' mirror places, by cells of `reach`.
   const cells = new Map<string, number[]>();
-  const cellOf = (x: number, y: number, z: number) => [Math.floor(x / reach), Math.floor(y / reach), Math.floor(z / reach)] as const;
+  const cellOf = (p: readonly number[]) => p.map(value => Math.floor(value / reach));
   for (const v of leading) {
-    const [x, y, z] = vertex(mesh, v);
-    const key = cellOf(-x, y, z).join(',');
+    const key = cellOf(reflect(vertex(mesh, v), axis)).join(',');
     cells.set(key, [...(cells.get(key) ?? []), v]);
   }
   const positions = [...mesh.positions];
@@ -183,26 +194,25 @@ export function symmetrize(mesh: EditableMesh, side: 1 | -1 = 1, reach = 0.01, p
   let onPlane = 0;
   let unmatched = 0;
   for (const v of used) {
-    const [x, y, z] = vertex(mesh, v);
-    if (Math.abs(x) <= plane) {
-      if (x !== 0) { positions[v * 3] = 0; onPlane++; }
+    const p = vertex(mesh, v);
+    if (Math.abs(p[axis]) <= plane) {
+      if (p[axis] !== 0) { positions[v * 3 + axis] = 0; onPlane++; }
       continue;
     }
-    if (x * side > 0) continue;
-    const [cx, cy, cz] = cellOf(x, y, z);
+    if (p[axis] * side > 0) continue;
+    const [cx, cy, cz] = cellOf(p) as [number, number, number];
     let best: number | undefined;
     let distance = reach;
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
       for (const m of cells.get(`${cx + dx},${cy + dy},${cz + dz}`) ?? []) {
-        const [mx, my, mz] = vertex(mesh, m);
-        const d = Math.hypot(-mx - x, my - y, mz - z);
+        const d = apart(reflect(vertex(mesh, m), axis), p);
         if (d <= distance) { distance = d; best = m; }
       }
     }
     if (best === undefined) { unmatched++; continue; }
-    const [mx, my, mz] = vertex(mesh, best);
-    if (0 - mx === x && my === y && mz === z) continue;
-    positions[v * 3] = 0 - mx; positions[v * 3 + 1] = my; positions[v * 3 + 2] = mz;
+    const image = reflect(vertex(mesh, best), axis);
+    if (image[0] === p[0] && image[1] === p[1] && image[2] === p[2]) continue;
+    for (let k = 0; k < 3; k++) positions[v * 3 + k] = image[k]!;
     moved++;
   }
   return { mesh: moved || onPlane ? withFaces(mesh, mesh.faces, positions) : mesh, moved, onPlane, unmatched };

@@ -63,7 +63,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   const pathLine = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
   pathLine.dataset.meshKnifePath = '';
   pathLine.style.display = 'none';
-  /** Symétrie X: the cut the knife's line also makes across X = 0, while it is drawn. */
+  /** Symétrie (X, Y or Z): the cut the knife's line also makes across the plane, while it is drawn. */
   const mirrorCut = document.createElementNS('http://www.w3.org/2000/svg', 'path');
   mirrorCut.dataset.meshKnifeMirror = '';
   mirrorCut.style.display = 'none';
@@ -500,7 +500,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     const view = size();
     const drawn: string[] = [];
     if (active && mesh) {
-      for (const cut of mirroredCuts(cuts)) {
+      for (const cut of mirroredCuts(cuts, model.mirrorAxis)) {
         let made: ReturnType<typeof knifeSegments> = [];
         try { made = knifeSegments(mesh, cut.plane, { ...(faces ? { faces } : {}), ...(cut.keep ? { keep: cut.keep } : {}) }); } catch { made = []; }
         for (const [p, q] of made) {
@@ -607,7 +607,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   type Ring = { sides: Map<number, number>; quads: [number, number][]; faces: number[] };
   /** With « Symétrie X » (§ 7.3 quinquies): where the cut's image is drawn, as `loopCutMirror` says. */
   type LoopImage = { ring: 'same' | 'other' | 'none'; flip: boolean; other?: Ring };
-  type LoopHover = Ring & { node: string; edge: number; asset: unknown; mirror: boolean; image?: LoopImage };
+  type LoopHover = Ring & { node: string; edge: number; asset: unknown; mirror: -1 | 0 | 1 | 2; image?: LoopImage };
   /** Whether each face of the hovered mesh is seen, for one camera and one document (`showLoop`). */
   let seenFaces: { at: string; node: string; asset: unknown; faces: Map<number, boolean> } | undefined;
   let loop: LoopHover | undefined;
@@ -617,13 +617,14 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     const found = active ? hit(x, y) : undefined;
     const mesh = found && found.node === active ? model.meshOf(active) : undefined;
     if (!found || !mesh || found.edge === undefined) return undefined;
-    const mirror = model.modelMirror;
+    // The symmetry plane's axis, −1 when off: a change of either asks the ring again.
+    const mirror = model.modelMirror ? model.mirrorAxis : -1;
     if (loop && loop.node === found.node && loop.edge === found.edge && loop.asset === model.asset && loop.mirror === mirror) return loop;
     const ring = ringOf(mesh, found.edge);
     if (!ring.quads.length) return undefined;
     let image: LoopImage | undefined;
-    if (mirror) {
-      const where = loopCutMirror(mesh, found.edge);
+    if (mirror >= 0) {
+      const where = loopCutMirror(mesh, found.edge, 1e-4, model.mirrorAxis);
       image = { ring: where.ring, flip: where.flip, ...(where.ring === 'other' ? { other: ringOf(mesh, where.edge) } : {}) };
     }
     return { node: found.node, edge: found.edge, ...ring, asset: model.asset, mirror, ...(image ? { image } : {}) };

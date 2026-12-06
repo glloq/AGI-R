@@ -327,6 +327,16 @@ Avec « Symétrie X » allumée en Modélisation, la coupe en boucle (Ctrl + R, 
 
 Tests : `tests/mesh-mirror-loop-cut.test.ts` (5 : les quatre cas, un cube coupé selon X, Y et Z toujours symétrique et fermé) ; le test de chaos de l'atelier allume et éteint Symétrie X entre ses coupes (invariants : mesh fermé, valide) ; navigateur, `meshs-edges.spec.ts` « Symétrie X — la coupe en boucle… » : l'arête du haut d'un cube coupée à 30 % donne 16 triangles de plus (deux boucles), 8 sans Symétrie X ; dans la vue, l'aperçu au milieu est sa propre image, glissé hors du milieu il montre deux boucles, et le relâcher coupe les deux.
 
+### 7.3 sexies Plan de la symétrie : X, Y ou Z (2026-12-06)
+
+À côté du bouton **Symétrie** de la barre, en Modélisation comme en Peinture, une liste **X / Y / Z** (`data-mesh-mirror-axis`) choisit le plan : **X = 0** (gauche et droite, par défaut), **Y = 0** (haut et bas), **Z = 0** (avant et arrière). Le choix est commun aux deux modes, réglage de l'atelier, hors document. Le bouton porte le nom du plan (« Symétrie Z »), et les messages aussi (« de l'autre côté de Z = 0 »).
+
+- Tout ce que fait la Symétrie X se fait sur le plan choisi, avec les mêmes règles et les mêmes fonctions : points qui suivent (`mirrorFollow`), image du choix pour les commandes qui changent la forme (`mirrorImages`), côté de l'auteur gardé, **Symétriser** (« +Z vers l'autre côté »), **Image**, coupe en boucle et son aperçu (`mirroredLoopCuts`, `loopCutMirror`), couteau et son aperçu (`mirroredCuts`), relier deux points, pinceau et remplissage.
+- Ces fonctions prennent l'axe en dernier paramètre, X par défaut : aucun appel existant ne change (`reflect(p, axis)` donne l'image d'un point, sans −0).
+- Comme en X, le plan est celui de l'**élément** en Modélisation et celui de l'**asset** en Peinture. Une primitive est posée au sol : son plan Y = 0 d'élément la coupe en son milieu, mais le plan Y = 0 de l'asset est le sol ; en Peinture, Y ne trouve donc d'image que pour un objet qui descend sous le sol.
+- **Mesure** (Node, icosphère de 1 280 faces, 40 points déplacés, 60 pas) : `mirrorFollow` 0,57 ms médian en X, 0,72 en Y, 0,73 en Z, au plus 2,2 ms au 95ᵉ centile ; même coût qu'avant (0,74 ms).
+- **Tests** : `tests/mesh-symmetry-axes.test.ts` (10 : `reflect`, points qui suivent en Y et Z, images en Z, Symétriser en Y, coupe en boucle en Z fermée, couteau en Y ; atelier : déplacer en Y, extruder en Z, Symétriser en Z et Image en Y, pinceau en Z) ; la chasse de `mesh-editor-chaos.test.ts` change aussi de plan au hasard ; e2e `meshs-symmetry.spec.ts` (choisir Z, extruder la face avant, 28 triangles, profondeur 0,50 m, le plan gardé en Peinture).
+
 ### 7.4 Diagnostics (`geometry/diagnostics.ts`)
 
 Sommets, arêtes, faces, triangles, sommets envoyés au GPU, matériaux, **bords ouverts, arêtes non manifold, normales incohérentes, faces dégénérées, non planes (> 1 mm), sommets isolés, en double**, fermé, octets GPU estimés. Tout est **calculé** ; seuls les appels de dessin de la vue sont **mesurés** (`renderer.info`).
@@ -619,7 +629,8 @@ Détail par fonction :
 | Biseau d'arêtes (un segment, coins refermés) | implémenté | unitaire, aléatoire, navigateur |
 | Biseau arrondi (2 à 8 segments, arcs partagés, coins en éventail) | implémenté | unitaire, aléatoire, navigateur |
 | Biseau de sommets (coupe plane, face de coupe) | implémenté | unitaire, aléatoire, navigateur |
-| Couteau libre, booléens | proposé | — |
+| Couteau (trait droit ou ligne brisée, aimant, pas de 15°, Symétrie X avec aperçu de l'image) | implémenté | unitaire, aléatoire, navigateur |
+| Booléens | proposé | — |
 | Peinture par face, par élément, par sommet ; pipette ; palette industrielle | implémenté | unitaire, navigateur |
 | Matériaux (couleur, rugosité, métal, lumineux), partage des identiques | implémenté | unitaire |
 | UV : projections boîte / plane / cylindrique, damier, faces sans UV | implémenté | unitaire |
@@ -634,7 +645,8 @@ Détail par fonction :
 | « Essayer » (pose dans la vue, hors document et historique), pivots et axes dessinés | implémenté | unitaire, navigateur |
 | Publication articulée (`PIVOT_<id>`, manifeste), parité avec le rig des salles, piste « Pièce articulée » d'Animer guidée par le manifeste | implémenté | unitaire, navigateur |
 | Boîtes de collision de l'asset (décor fixe), `COL_` vers et depuis Blender | implémenté | unitaire (jusqu'au robot dans `World`), aléatoire, navigateur |
-| Ancres, clips d'animation dans l'asset, boîte de collision d'une pièce mobile | proposé (règle du moteur : une pièce mobile se heurte par la boîte de l'objet) | — |
+| Clips d'animation dans l'asset (v5), arrivées des clés (v6), frise, pose à la main | implémenté | unitaire, navigateur |
+| Ancres, boîte de collision d'une pièce mobile | proposé (règle du moteur : une pièce mobile se heurte par la boîte de l'objet) | — |
 | Faces protégées | implémenté | unitaire |
 | Enregistrer (révisions), version précédente, copie, suppression contrôlée | implémenté | unitaire, navigateur |
 | Publier au catalogue (GLB vérifié), réutiliser dans une salle | implémenté | unitaire, navigateur |
@@ -683,7 +695,7 @@ Détail par fonction :
 
 - Couteau : trait droit ou ligne brisée de points posés à l'écran (abandonnée si la vue bouge) ; aimant sur les sommets et milieux d'arêtes seulement (pas sur une arête quelconque) ; angle contraint par pas de 15° à l'écran (pas dans l'espace du mesh) ; une coupe ne finit jamais au milieu d'une face.
 - Arêtes : biseau arrondi en arc quadratique (pas de réglage du profil) ; glissement d'arête par un curseur ou en glissant une arête choisie dans la vue (direction lue au début du geste) ; la coupe en boucle se place au glisser le long d'une arête ou par un pourcentage, jusqu'à 16 boucles en un geste (molette), régulièrement espacées sur une part réglable de l'arête (« Écart »), pas d'espacement libre boucle par boucle ; la boucle s'arrête aux pôles (sommets qui ne joignent pas quatre quads), comme dans les modeleurs usuels.
-- Symétrie X de la Modélisation : plan X = 0 de l'élément seulement (pas d'axe Y ou Z, pas d'un élément à l'autre) ; la coupe en boucle (aperçu compris), « Relier » et le couteau (aperçu de l'image compris) sont reproduits de l'autre côté (§ 7.3 quinquies) ; un élément sans image (mesh déjà dissymétrique) est fait d'un seul côté, sans avertissement autre que le compte du message.
+- Symétrie de la Modélisation : un plan à la fois, X, Y ou Z = 0 de l'élément (§ 7.3 sexies), pas d'un élément à l'autre, pas de plan décalé ni de plusieurs plans ensemble ; la coupe en boucle (aperçu compris), « Relier » et le couteau (aperçu de l'image compris) sont reproduits de l'autre côté (§ 7.3 quinquies) ; un élément sans image (mesh déjà dissymétrique) est fait d'un seul côté, sans avertissement autre que le compte du message.
 - Échelle au gizmo d'un élément tourné d'un angle quelconque : le facteur va à l'axe propre le plus proche de l'axe du monde (exact aux quarts de tour, le cas courant).
 - Paramètres d'une primitive choisis **avant** l'ajout ; ensuite le mesh est éditable mais n'est plus paramétrique.
 - Une référence verrouillée sur une révision lit la révision gardée si elle correspond, sinon la courante (une seule révision précédente est conservée).
