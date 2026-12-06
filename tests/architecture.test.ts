@@ -99,9 +99,11 @@ test('l’entrée du jeu n’atteint ni le Studio, ni le Lab, ni les ressources 
   expect(reached.filter(path => forbidden.some(rule => rule.test(path)))).toEqual([]);
 });
 
-test('game.html et index.html ont le même écran de démarrage', () => {
-  const strip = (html: string) => html.replace(/<title>[^<]*<\/title>/, '').replace(/<script type="module" src="[^"]+"><\/script>/, '');
-  const game = readFileSync('game.html', 'utf8');
+test('le jeu (index.html) et le Studio (studio/index.html) ont le même écran de démarrage', () => {
+  // Besides its title and script, the game has the redirection of the former Studio links (lot G10).
+  const strip = (html: string) => html.replace(/<title>[^<]*<\/title>/, '').replace(/ *<script>[\s\S]*?<\/script>\n/, '').replace(/<script type="module" src="[^"]+"><\/script>/, '');
+  const game = readFileSync('index.html', 'utf8');
   expect(game).toContain('<script type="module" src="/src/game.ts"></script>');
-  expect(strip(game)).toBe(strip(readFileSync('index.html', 'utf8')));
+  expect(game).toContain("location.replace('studio/'");
+  expect(strip(game)).toBe(strip(readFileSync('studio/index.html', 'utf8')));
 });

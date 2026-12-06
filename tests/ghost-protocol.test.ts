@@ -114,6 +114,6 @@ describe('Ghost Protocol : archives statiques', () => {
 
   it('aucun code du jeu ne charge les archives', () => {
     const sources = files('src').filter(path => /\.(ts|json|css|html)$/.test(path));
-    for (const path of [...sources, 'index.html']) expect(readFileSync(path, 'utf8'), path).not.toMatch(/archives\/r01|\/archives\//);
+    for (const path of [...sources, 'index.html', 'studio/index.html']) expect(readFileSync(path, 'utf8'), path).not.toMatch(/archives\/r01|\/archives\//);
   });
 });

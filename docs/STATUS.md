@@ -1,5 +1,19 @@
 # État du prototype AGI-R
 
+## Lot G10 : le jeu à la racine, le Studio sous `/studio/` (2026-12-06)
+
+Base `d870baf`, branche `claude/loving-hopper-lekix9`. ADR 0101 DP10, [ADR 0103](adr/0103-entree-du-jeu-et-paquet-de-jeu.md) (révision du plafond).
+
+**État : implémenté et testé (navigateur en rendu logiciel). Le site publié change à la prochaine publication de `main`.**
+
+- **Pages** : `index.html` est le jeu (`src/game.ts`) ; `studio/index.html` est le Studio et le Lab (`src/main.ts`). Vite les construit toutes les deux (`dist/index.html`, `dist/studio/index.html`).
+- **Anciens liens** : un script en ligne dans la page du jeu renvoie tout lien `?page=…`, `?scene=…`, `?edit=…` ou `#/…` vers `studio/`, avec sa requête et son ancre. Les liens publiés et les tests navigateur existants continuent de marcher. Liens du README mis à jour.
+- **Tests** :
+  - `tests/e2e/game-entry.spec.ts` : le jeu à la racine (`./`), redirection de `?page=studio&scene=switch` et de `#/play`, sans accueil côté Lab ;
+  - `tests/architecture.test.ts` : même écran de démarrage, à la redirection près ;
+  - `tests/ghost-protocol.test.ts` : contrôle les deux pages.
+- **Budget** : jeu 482,1 ko gz (l'accueil et la pause de G7 ajoutent 0,8 ko), plafond porté à 483 ko par l'ADR 0103 ; Studio 5,0 ko.
+
 ## Lot G7, première tranche : accueil et pause du jeu (2026-12-06)
 
 Base `369ce49`, branche `claude/loving-hopper-lekix9`. Plan [docs/52](52-produit-final-jeu.md) DP7.

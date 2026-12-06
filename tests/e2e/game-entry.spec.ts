@@ -1,13 +1,13 @@
-// Entrée du jeu séparée (lot G2, ADR 0101 DP1) : game.html joue la campagne sans rien du Lab.
+// Le jeu (lots G2, G7, G10 ; ADR 0101 DP1, DP10) : à la racine du site, la campagne sans rien du Lab.
 import { expect, test } from '@playwright/test';
 import { untilPlayable } from './helpers';
 
-test('game.html joue la campagne : vue, progression, carnet, sans en-tête ni fichier du Lab', async ({ page }) => {
+test('le jeu, à la racine, joue la campagne : vue, progression, carnet, sans en-tête ni fichier du Lab', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(String(error)));
   const scripts: string[] = [];
   page.on('request', request => { if (request.resourceType() === 'script') scripts.push(request.url()); });
-  await page.goto('./game.html');
+  await page.goto('./');
   // Home screen first (lot G7): a fresh browser has nothing to continue.
   const home = page.locator('[data-game-home]');
   await expect(home).toBeVisible();
@@ -34,20 +34,20 @@ test('game.html joue la campagne : vue, progression, carnet, sans en-tête ni fi
   expect(errors).toEqual([]);
 });
 
-test('game.html refuse un paquet d’une autre version, avec un message et « Réessayer »', async ({ page }) => {
+test('le jeu refuse un paquet d’une autre version, avec un message et « Réessayer »', async ({ page }) => {
   await page.route('**/game/campaign.json', async route => {
     const manifest = await (await route.fetch()).json();
     await route.fulfill({ json: { ...manifest, schemaVersion: manifest.schemaVersion - 1 } });
   });
-  await page.goto('./game.html');
+  await page.goto('./');
   await expect(page.locator('[data-boot-message]')).toHaveText(/réexportez le paquet depuis le Studio/);
   await expect(page.locator('[data-boot-message]')).toHaveAttribute('role', 'alert');
   await expect(page.locator('[data-boot-retry]')).toBeVisible();
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
 });
 
-test('game.html : la pause arrête la partie, l’accueil propose de continuer puis confirme une nouvelle partie', async ({ page }) => {
-  await page.goto('./game.html');
+test('le jeu : la pause arrête la partie, l’accueil propose de continuer puis confirme une nouvelle partie', async ({ page }) => {
+  await page.goto('./');
   await page.locator('[data-game-home]').getByRole('button', { name: 'Nouvelle partie' }).click();
   await untilPlayable(page);
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
@@ -74,4 +74,15 @@ test('game.html : la pause arrête la partie, l’accueil propose de continuer p
   await home.getByRole('button', { name: 'Continuer' }).click();
   await untilPlayable(page);
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression restaurée.');
+});
+
+test('les anciens liens du Studio et du Lab mènent sous studio/, avec leur scène', async ({ page }) => {
+  await page.goto('./?page=studio&scene=switch');
+  await expect(page).toHaveURL(/\/studio\/\?page=studio&scene=switch$/);
+  await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
+  await page.goto('./#/play');
+  await expect(page).toHaveURL(/\/studio\/#\/play$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier de référence');
+  // The Lab's Player starts at once: no home screen there.
+  await expect(page.locator('[data-game-home]')).toHaveCount(0);
 });

@@ -20,8 +20,9 @@ export default defineConfig(({ command, isPreview }) => ({
   worker: { format: 'es' },
   build: {
     rollupOptions: {
-      // Two products, two entries (ADR 0101 DP1, lot G2): the Studio and Lab (index.html), the game (game.html).
-      input: { index: 'index.html', game: 'game.html' },
+      // Two products, two entries (ADR 0101 DP1, DP10): the game at the root (index.html), the Studio
+      // and the Lab under studio/ (studio/index.html).
+      input: { game: 'index.html', studio: 'studio/index.html' },
       output: {
         // Name the shared renderer chunk so bundle budgets stay readable across builds.
         manualChunks: (id: string) => /node_modules[\\/]three[\\/]build[\\/]/.test(id) ? 'three' : undefined,

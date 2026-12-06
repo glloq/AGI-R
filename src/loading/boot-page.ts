@@ -2,7 +2,7 @@ import { mountBootScreen } from './boot-screen';
 import { loadingMode, saveLoadingMode, type BootUpdate, type LoadingMode } from './browser';
 
 /**
- * Wires the boot screen of a page (game or Studio, same markup in `game.html` and `index.html`):
+ * Wires the boot screen of a page (game or Studio, same markup in `index.html` and `studio/index.html`):
  * loading mode, retry, and the `agi-boot` events a running page sends. Returns the app host and
  * the function that shows a boot state.
  */

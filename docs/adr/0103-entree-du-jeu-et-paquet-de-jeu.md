@@ -76,6 +76,7 @@ Le jeu lit le paquet avec `fetchGamePackage` (`loading/game-package-fetch.ts`) :
 | `#/play` avant (docs/52) | 520 ko (réseau) | routeur du Lab compris |
 | `game.html`, entrée seule (G2) | 489,8 ko | |
 | `game.html` avec le paquet (G3) | **481,3 ko** | campagne source et constructeurs retirés |
+| `index.html` (jeu à la racine), avec accueil et pause (G7, G10) | **482,1 ko** | +0,8 ko pour l'interface du jeu |
 | Objectif DP8 | 350 ko | |
 | `index.html` (Studio) | 5,0 ko | les applications se chargent à la demande |
 
@@ -90,3 +91,9 @@ Les sept niveaux du paquet pèsent 3,5 à 10,3 ko chacun (JSON non compressé), 
   - kit de décor : 150 à 180 ko, rangé par famille au lot P2, qui attend la branche `lowpoly-mesh-review` ;
   - Three.js : 142 ko ;
   - session : 115 ko.
+
+## Révision du plafond (2026-12-06, lots G7 et G10)
+
+L'accueil et le menu de pause (`apps/game-menu.ts`) ajoutent 0,8 ko gz : le JavaScript initial passe de 481,3 à 482,1 ko, et le plafond enregistré passe de 482 à **483 ko**. C'est l'interface que DP7 demande au jeu, pas une dépendance du Studio : le test d'architecture le vérifie toujours.
+
+Le jeu est désormais à la racine du site (`index.html`) et le Studio sous `studio/` (DP10, lot G10). `tools/bundle-budget.mjs` mesure ces deux pages.

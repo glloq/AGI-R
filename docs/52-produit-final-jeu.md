@@ -127,10 +127,10 @@ Ordre proposé. Chaque lot doit fournir des tests, une mesure avant/après et un
 | **G4** | Le jeu ne lit que son paquet (DP6) : retrait de `followActiveKit`, des textures et modèles IndexedDB et des niveaux en TypeScript côté jeu ; la campagne devient des données | G2, G3 | Un navigateur vierge et le navigateur du créateur montrent la même image |
 | **G5** | Registre des mécaniques et chargement par famille (DP4, C5) : d'abord l'interface, puis les familles optique, photo, terminaux, animation, poussée, une par une | G1 | Un niveau « noyau » ne télécharge ni n'exécute aucune famille absente ; 312 empreintes de simulation identiques ; le coût du tick par famille est mesuré |
 | **G6** | Décor et ressources par niveau (DP5, P2, P4) : kit rangé par famille, peinture des surfaces une fois par visite | G3 | −89 Ko compressés mesurés ; image identique |
-| **G7** | Interface du jeu (DP7) : écran d'accueil, menu, pause, réglages du joueur ; points de test hors du paquet publié | G2 | Aucun élément ni texte d'atelier dans le jeu ; tests navigateur du jeu sur le nouveau protocole |
+| **G7** | Interface du jeu (DP7) : écran d'accueil, menu, pause, réglages du joueur ; points de test hors du paquet publié | G2 | 🟡 accueil (Continuer, Nouvelle partie, Aide, Réglages) et pause dans le jeu, testés. Restent : points de test `expose` et modules d'édition de `session.ts` hors du paquet |
 | **G8** | Sauvegarde liée à la campagne (DP9) | G3 | Une campagne mise à jour reprend ou refuse proprement une ancienne sauvegarde |
 | **G9** | Contrat mesuré (DP8) : banc du jeu (téléchargement, entrée dans une salle, tas, images par seconde) en CI ; qualification sur matériel de référence (HD 4400 / HD 520) | G2 à G7 | Les budgets tiennent sur la machine de référence. Sinon, ajustement par ADR, jamais le contrat FPS |
-| **G10** | Publication (DP10) : jeu à la racine, Studio sous `/studio/`, ancien lien `?page=…` redirigé | G2, G7 | Le site publié sert le jeu |
+| **G10** | Publication (DP10) : jeu à la racine, Studio sous `/studio/`, ancien lien `?page=…` redirigé | G2, G7 | ✅ implémenté et testé : le jeu à la racine (`index.html`), le Studio sous `studio/` ; `?page=…`, `?scene=…` et `#/…` redirigés vers `studio/`. Le site publié servira le jeu à la prochaine publication de `main` |
 
 Les **gains de rendu** de docs/engine/32 peuvent avancer en parallèle, sans bloquer le produit :
 - arêtes et cavités cuites, chanfreins (R1 à R3, L3) ;
