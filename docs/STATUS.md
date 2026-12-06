@@ -29,8 +29,11 @@ Branche `claude/friendly-turing-fypf7f`, après `5256868`. Documents : docs/49 �
 - **Mesure** : construire les animations du pire cas permis (8 clips × 16 clés, tours de 3 600°, 4 808 échantillons) prend 1,19 ms en médiane sous Node. Environ 96 Kio de GLB.
 - **Vérifications** : `typecheck`, `lint`, `build` ; vitest complet ; navigateur `meshs-parts` (4/4), `meshs-monkey` et `meshs-edges` (3/3). Une chasse aléatoire de 40 graines × 300 commandes avec publication, non gardée : rien.
 - **Limites** : parts linéaires entre clés (pas de courbe) ; l'export pour Blender garde les clips dans la source embarquée, pas encore comme animations Blender.
-- **En cours** : une chasse au singe dans la boîte « Clips » (200 actions par graine, non gardée) s'est arrêtée sans erreur JavaScript après 98 actions, avec le rendu non bloqué ; la cause est en cours d'analyse.
-- **Prochaine tâche** : conclure cette chasse, puis biseau de sommets.
+- **Chasse au singe dans la boîte « Clips »**, non gardée : 5 graines × 200 actions, dont 734 sur les clips (boutons, curseurs, champs, cases, listes, annuler, rétablir). Aucune erreur JavaScript.
+  - Les premiers essais s'arrêtaient sans erreur. La page répondait, et tous les processus du navigateur étaient au repos.
+  - Cause : le test lui-même. Il compte les boutons, le panneau se redessine 50 ms plus tard avec un bouton de moins, et la lecture de ce bouton (`getAttribute`, `textContent`) n'avait pas de délai, donc elle attendait jusqu'à la fin du test.
+  - Même défaut latent corrigé dans `meshs-monkey` et `robot-gestures-monkey` : toute lecture y a un délai de 2 s. Les deux passent (2/2).
+- **Prochaine tâche** : biseau de sommets, ou l'export des clips vers Blender comme animations.
 
 ## Meshs : test singe de l'atelier (2026-12-06)
 

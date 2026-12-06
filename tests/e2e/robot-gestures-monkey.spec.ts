@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+// Every read of an element has a timeout: a panel drawn again can take away the element just
+// counted, and a read without a timeout would then wait until the end of the test.
 import { switchMode } from './helpers';
 // Robustesse du panneau « Gestes de R-01 » (docs/36 § 12) : 120 actions au hasard (graine fixe) —
 // boutons, curseurs, listes, champs, clics dans la vue (Viser), Ctrl+Z, Échap — sans aucune erreur
@@ -28,16 +30,16 @@ test('Animer : le panneau des gestes résiste à 120 actions au hasard', async (
         const count = await buttons.count();
         if (!count) continue;
         const target = buttons.nth(Math.floor(next() * count));
-        log.push(`click ${(await target.getAttribute('title')) ?? (await target.textContent())}`);
+        log.push(`click ${(await target.getAttribute('title', { timeout: 2000 })) ?? (await target.textContent({ timeout: 2000 }))}`);
         await target.click({ timeout: 2000 });
       } else if (roll < 0.75) {
         const sliders = section.locator('input[type="range"]:not([disabled])');
         const count = await sliders.count();
         if (!count) continue;
         const slider = sliders.nth(Math.floor(next() * count));
-        const [min, max] = [Number(await slider.getAttribute('min')), Number(await slider.getAttribute('max'))];
+        const [min, max] = [Number(await slider.getAttribute('min', { timeout: 2000 })), Number(await slider.getAttribute('max', { timeout: 2000 }))];
         const value = String(Math.round((min + next() * (max - min)) * 100) / 100);
-        log.push(`slide ${await slider.getAttribute('data-key')} ${value}`);
+        log.push(`slide ${await slider.getAttribute('data-key', { timeout: 2000 })} ${value}`);
         await slider.fill(value, { timeout: 2000 });
       } else if (roll < 0.85) {
         const selects = section.locator('select:not([disabled])');
@@ -46,15 +48,15 @@ test('Animer : le panneau des gestes résiste à 120 actions au hasard', async (
         const select = selects.nth(Math.floor(next() * count));
         const options = await select.locator('option').evaluateAll(items => items.map(item => (item as HTMLOptionElement).value));
         const value = options[Math.floor(next() * options.length)]!;
-        log.push(`select ${await select.getAttribute('data-key')} ${value}`);
+        log.push(`select ${await select.getAttribute('data-key', { timeout: 2000 })} ${value}`);
         await select.selectOption(value, { timeout: 2000 });
       } else if (roll < 0.93) {
         const fields = section.locator('input[type="number"]:not([disabled]), input[type="text"]:not([disabled])');
         const count = await fields.count();
         if (!count) continue;
         const field = fields.nth(Math.floor(next() * count));
-        const value = (await field.getAttribute('type')) === 'number' ? String(Math.round((next() * 14 - 2) * 100) / 100) : ['Salut', '', 'Regarde à gauche'][Math.floor(next() * 3)]!;
-        log.push(`type ${await field.getAttribute('data-key')} ${value}`);
+        const value = (await field.getAttribute('type', { timeout: 2000 })) === 'number' ? String(Math.round((next() * 14 - 2) * 100) / 100) : ['Salut', '', 'Regarde à gauche'][Math.floor(next() * 3)]!;
+        log.push(`type ${await field.getAttribute('data-key', { timeout: 2000 })} ${value}`);
         await field.fill(value, { timeout: 2000 });
         await field.press('Enter', { timeout: 2000 });
       } else if (roll < 0.97) {

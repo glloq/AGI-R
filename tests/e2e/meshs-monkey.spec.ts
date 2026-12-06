@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+// Every read of an element has a timeout: a panel drawn again can take away the element just
+// counted, and a read without a timeout would then wait until the end of the test.
 // Robustesse de l'atelier Meshs (docs/49) : 120 actions au hasard (graine fixe) — primitives, boutons
 // de la barre, des modes, de l'inspecteur et de l'arborescence, champs, listes, clics et glissers dans
 // la vue, raccourcis — sans aucune erreur JavaScript. Une action sur un élément disparu est passée ;
@@ -36,14 +38,14 @@ test('Meshs : l’atelier résiste à 120 actions au hasard', async ({ page }) =
       if (roll < 0.08) {
         const items = dock.locator('[data-mesh-primitive]');
         const item = items.nth(Math.floor(next() * await items.count()));
-        log.push(`add ${await item.getAttribute('data-mesh-primitive')}`);
+        log.push(`add ${await item.getAttribute('data-mesh-primitive', { timeout: 2000 })}`);
         await item.dblclick({ timeout: 2000 });
       } else if (roll < 0.5) {
         const buttons = dock.locator('button:visible:not([disabled]), summary:visible');
         const count = await buttons.count();
         if (!count) continue;
         const target = buttons.nth(Math.floor(next() * count));
-        const name = (await target.getAttribute('data-mesh-action')) ?? (await target.getAttribute('title')) ?? (await target.textContent());
+        const name = (await target.getAttribute('data-mesh-action', { timeout: 2000 })) ?? (await target.getAttribute('title', { timeout: 2000 })) ?? (await target.textContent({ timeout: 2000 }));
         // Never leave the page: no download or file dialogs.
         if (/Exporter|Importer|Télécharger|Ouvrir un fichier|Publier|Revenir à/i.test(name ?? '')) continue;
         log.push(`click ${name?.slice(0, 60)}`);
@@ -53,9 +55,9 @@ test('Meshs : l’atelier résiste à 120 actions au hasard', async ({ page }) =
         const count = await fields.count();
         if (!count) continue;
         const field = fields.nth(Math.floor(next() * count));
-        const type = await field.getAttribute('type');
+        const type = await field.getAttribute('type', { timeout: 2000 });
         const value = type === 'text' ? ['Bloc', '', 'Pièce mobile', 'x'.repeat(60)][Math.floor(next() * 4)]! : String(Math.round((next() * 6 - 2) * 100) / 100);
-        log.push(`type ${(await field.getAttribute('data-mesh-tool')) ?? (await field.getAttribute('aria-label'))} ${value}`);
+        log.push(`type ${(await field.getAttribute('data-mesh-tool', { timeout: 2000 })) ?? (await field.getAttribute('aria-label', { timeout: 2000 }))} ${value}`);
         await field.fill(type === 'range' ? String(Math.round(next() * 100) - 50) : value, { timeout: 2000 });
         if (type !== 'range') await field.press(next() < 0.7 ? 'Enter' : 'Tab', { timeout: 2000 });
       } else if (roll < 0.7) {
@@ -65,7 +67,7 @@ test('Meshs : l’atelier résiste à 120 actions au hasard', async ({ page }) =
         const select = selects.nth(Math.floor(next() * count));
         const options = await select.locator('option').evaluateAll(items => items.map(item => (item as HTMLOptionElement).value));
         const value = options[Math.floor(next() * options.length)]!;
-        log.push(`select ${await select.getAttribute('aria-label')} ${value}`);
+        log.push(`select ${await select.getAttribute('aria-label', { timeout: 2000 })} ${value}`);
         await select.selectOption(value, { timeout: 2000 });
       } else if (roll < 0.86) {
         const box = (await view.boundingBox())!;
