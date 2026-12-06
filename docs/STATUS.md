@@ -33,7 +33,7 @@ Branche `claude/pensive-maxwell-icuscr`, après `b24f7a1`. [docs/51](51-resource
   - `npm run typecheck`, `npm run lint` : aucune erreur ;
   - `npm test` : **183 fichiers, 2 782 passés, 2 ignorés** (dont `tests/resource-verdict.test.ts`, 6) ;
   - `npm run build` réussi ;
-  - navigateur (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium`, rendu logiciel) : `tests/e2e/resource-monitor.spec.ts` 2 passés ; specs liées (97 tests) : en cours au moment de ce commit, résultat ajouté dans le commit suivant.
+  - navigateur (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium`, rendu logiciel) : `tests/e2e/resource-monitor.spec.ts` 2 passés ; specs liées `engine-settings`, `level-settings`, `studio-header`, `interface`, `resource-monitor`, `agir-studio`, `studio` et `sandbox` : **97 passés** (13,6 min).
 - **Mesures** (sur `dist/`) :
   - fermeture statique du Player **+953 octets (+393 gzip)** par rapport à `main`, soit +270 depuis le premier lot (`view.censusOf`, deux emplacements de balisage) ;
   - chunks Lab : `resource-monitor` 58,5 kB (20,7 kB gzip), CSS 9,4 kB, `budgets` 15,2 kB (5,5 kB gzip).
