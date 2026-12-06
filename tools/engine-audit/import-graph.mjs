@@ -134,16 +134,18 @@ for (const [from, edges] of graph) {
  */
 const ALLOWED = {
   core: [],
-  content: ['core'],
+  // Editable geometry of the Meshs atelier (docs/49): pure arithmetic, no dependency.
+  geometry: [],
+  content: ['core', 'geometry'],
   runtime: ['core', 'content'],
   audio: ['content', 'runtime'],
   loading: ['core', 'content'],
-  rendering: ['core', 'content', 'runtime', 'loading'],
-  apps: ['core', 'content', 'runtime', 'audio', 'loading', 'rendering'],
+  rendering: ['core', 'content', 'runtime', 'loading', 'geometry'],
+  apps: ['core', 'content', 'runtime', 'audio', 'loading', 'rendering', 'geometry'],
   '(racine)': ['loading', 'apps'],
 };
 const EXTERNAL = {
-  core: [], content: ['zod'], runtime: ['zod'], audio: [], loading: ['zod'],
+  core: [], geometry: [], content: ['zod'], runtime: ['zod'], audio: [], loading: ['zod'],
   rendering: ['three'], apps: ['three', 'zod'], '(racine)': [],
 };
 const violations = [];

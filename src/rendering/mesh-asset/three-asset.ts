@@ -1,0 +1,127 @@
+import {
+  BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, Mesh, MeshStandardMaterial, type Material, type Object3D,
+} from 'three';
+import { compileMesh, type CompiledMesh } from '../../geometry/compile';
+import type { EditableMesh } from '../../geometry/mesh';
+import { flattenAsset, meshOf, type AssetMaterial, type AssetResolver, type MeshAsset } from '../../content/mesh-asset';
+
+/**
+ * Three.js side of an asset (docs/49 § 11): compiled groups become one BufferGeometry per mesh
+ * (one draw call per material), materials are shared per asset material. Typed arrays of the
+ * compiler are used as they are (no copy).
+ */
+export function materialFor(material: AssetMaterial) {
+  // Colours are in the vertices (faces, corners); the material only shades them.
+  return new MeshStandardMaterial({
+    color: 0xffffff, vertexColors: true, roughness: material.roughness, metalness: material.metalness,
+    ...(material.emissive === undefined ? {} : { emissive: material.emissive, emissiveIntensity: 1 }),
+    side: material.doubleSided ? DoubleSide : FrontSide, name: material.label,
+  });
+}
+
+/** One geometry from compiled groups; `faceOfTriangle` follows the index order. */
+export function geometryOf(compiled: CompiledMesh) {
+  const geometry = new BufferGeometry();
+  const corners = compiled.renderVertices;
+  const positions = new Float32Array(corners * 3);
+  const normals = new Float32Array(corners * 3);
+  const colors = new Float32Array(corners * 3);
+  const withUv = compiled.groups.some(group => group.uvs);
+  const uvs = withUv ? new Float32Array(corners * 2) : undefined;
+  const indices = corners > 65535 ? new Uint32Array(compiled.triangles * 3) : new Uint16Array(compiled.triangles * 3);
+  const faceOfTriangle = new Int32Array(compiled.triangles);
+  let vertexBase = 0;
+  let indexBase = 0;
+  for (const group of compiled.groups) {
+    positions.set(group.positions, vertexBase * 3);
+    normals.set(group.normals, vertexBase * 3);
+    colors.set(group.colors, vertexBase * 3);
+    if (uvs && group.uvs) uvs.set(group.uvs, vertexBase * 2);
+    for (let i = 0; i < group.indices.length; i++) indices[indexBase + i] = group.indices[i]! + vertexBase;
+    faceOfTriangle.set(group.faceOfTriangle, indexBase / 3);
+    geometry.addGroup(indexBase, group.indices.length, group.material);
+    vertexBase += group.positions.length / 3;
+    indexBase += group.indices.length;
+  }
+  geometry.setAttribute('position', new BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new BufferAttribute(normals, 3));
+  geometry.setAttribute('color', new BufferAttribute(colors, 3));
+  if (uvs) geometry.setAttribute('uv', new BufferAttribute(uvs, 2));
+  geometry.setIndex(new BufferAttribute(indices, 1));
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  return { geometry, faceOfTriangle };
+}
+
+export function compileFor(mesh: EditableMesh, materials: readonly AssetMaterial[]) {
+  return compileMesh(mesh, { materialColor: index => materials[index]?.color ?? 0x8fa3ad });
+}
+
+/**
+ * The asset as one object for export or the game: every visible mesh in the asset's space, merged
+ * per material (static fusion: one draw call per material, docs/49 § 10.3). References to other
+ * assets are expanded; their materials stay theirs.
+ */
+export function mergedAssetObject(asset: MeshAsset, resolve?: AssetResolver) {
+  const { meshes, missing } = flattenAsset(asset, resolve);
+  const materialKeys: AssetMaterial[] = [];
+  const keyOf = new Map<AssetMaterial, number>();
+  const remapped: EditableMesh[] = meshes.map(item => ({
+    ...item.mesh,
+    faces: item.mesh.faces.map(face => {
+      const material = item.materials[face.material] ?? asset.materials[0]!;
+      let index = keyOf.get(material);
+      if (index === undefined) { index = materialKeys.length; materialKeys.push(material); keyOf.set(material, index); }
+      return { ...face, material: index, color: face.color ?? material.color };
+    }),
+  }));
+  const positions: number[] = [];
+  const faces: EditableMesh['faces'][number][] = [];
+  for (const mesh of remapped) {
+    const base = positions.length / 3;
+    positions.push(...mesh.positions);
+    for (const face of mesh.faces) faces.push({ ...face, id: faces.length, verts: face.verts.map(v => v + base) });
+  }
+  const compiled = compileMesh({ positions, faces, nextFace: faces.length }, { materialColor: index => materialKeys[index]?.color ?? 0x8fa3ad });
+  const { geometry } = geometryOf(compiled);
+  const materials = materialKeys.map(materialFor);
+  const mesh = new Mesh(geometry, materials);
+  mesh.name = 'mesh';
+  return { object: mesh, missing, triangles: compiled.triangles, drawCalls: compiled.groups.length, dispose: () => { geometry.dispose(); for (const material of materials) material.dispose(); } };
+}
+
+/**
+ * The asset as a tree (Blender export): one node per asset node, with its local transform and
+ * label; meshes keep their own geometry. Linked meshes share one geometry.
+ */
+export function treeAssetObject(asset: MeshAsset) {
+  const owned: { dispose(): void }[] = [];
+  const materials = asset.materials.map(material => { const made = materialFor(material); owned.push(made); return made; });
+  const geometries = new Map<EditableMesh, BufferGeometry>();
+  const objects = new Map<string, Object3D>();
+  const root = new Group();
+  for (const node of asset.nodes) {
+    let object: Object3D;
+    const mesh = meshOf(asset, node);
+    if (node.kind === 'mesh' && mesh) {
+      let geometry = geometries.get(mesh);
+      if (!geometry) {
+        geometry = geometryOf(compileFor(mesh, asset.materials)).geometry;
+        owned.push(geometry);
+        geometries.set(mesh, geometry);
+      }
+      object = new Mesh(geometry, materials as Material[]);
+    } else object = new Group();
+    object.name = node.label;
+    // Blender keeps extras; GLTFLoader cleans names (spaces become _): the label travels as is.
+    object.userData = { agirNode: node.id, agirLabel: node.label, ...(node.asset ? { agirAssetRef: node.asset.id } : {}) };
+    object.position.set(...node.position);
+    object.rotation.set(...(node.rotation.map(value => (value * Math.PI) / 180) as [number, number, number]));
+    object.scale.set(...node.scale);
+    object.visible = !node.hidden;
+    objects.set(node.id, object);
+  }
+  for (const node of asset.nodes) (node.parent ? objects.get(node.parent) ?? root : root).add(objects.get(node.id)!);
+  return { root, dispose: () => { for (const item of owned) item.dispose(); } };
+}
+

@@ -1,17 +1,18 @@
 /**
  * Local asset database shared by the kit pack slot, imported textures and imported models.
- * Version 2 adds the texture store, version 3 the model store (P3); every opener uses this
- * module so versions never conflict.
+ * Version 2 adds the texture store, version 3 the model store (P3), version 4 the editable assets
+ * of the Meshs atelier (docs/49); every opener uses this module so versions never conflict. An
+ * upgrade only adds stores: the existing ones keep their records.
  */
 const DATABASE = 'agi-r-assets';
-const VERSION = 3;
-export type AssetStore = 'kit-packs' | 'textures' | 'models';
+const VERSION = 4;
+export type AssetStore = 'kit-packs' | 'textures' | 'models' | 'mesh-assets';
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DATABASE, VERSION);
     request.onupgradeneeded = () => {
-      for (const name of ['kit-packs', 'textures', 'models'] satisfies AssetStore[]) {
+      for (const name of ['kit-packs', 'textures', 'models', 'mesh-assets'] satisfies AssetStore[]) {
         if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name);
       }
     };

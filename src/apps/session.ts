@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Vector3 } from 'three';
+import { PerspectiveCamera, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { levelNeeds } from '../content/level-needs';
 import { adaptiveResolutionAllowed } from '../content/engine-settings';
 import { ResolutionGovernor } from '../core/resolution-governor';
@@ -198,6 +198,11 @@ export function startSession(
   /** One lean of the head (radians, about 9°). */
   const LEAN_STEP = 0.16;
   let unavailable = false;
+  /**
+   * The view's renderer is lent to another scene (atelier Meshs, docs/49 § 11): the room keeps its
+   * state but neither simulates nor draws, and no second WebGL context exists.
+   */
+  let lent = false;
   let paused = false;
   let awaitingRestore = false;
   let nextUpdate = 0;
@@ -575,7 +580,7 @@ export function startSession(
    * § 9). Any input wakes it at once (`wake`), so the first image after a rest is not delayed.
    */
   function run() {
-    if (document.hidden || unavailable) return;
+    if (document.hidden || unavailable || lent) return;
     clearTimeout(sleeper);
     const wait = idle && !awake && !continuous && firstFrame === 'draw' ? clock.untilRender(performance.now()) : 0;
     if (wait > REST_SLEEP_MIN) {
@@ -616,6 +621,7 @@ export function startSession(
     view.setPivot(pivotOn && editing && now < pivotUntil);
   }
   function wake() {
+    if (lent) return;
     awake = true;
     if (sleeper === undefined) return;
     clearTimeout(sleeper);
@@ -1152,6 +1158,7 @@ export function startSession(
     window.addEventListener(type, () => presentActivity(), { signal, passive: true });
   }
   canvas.addEventListener('pointerdown', event => {
+    if (lent) return;
     canvas.focus();
     // Editor: right or middle button (or Shift+left on empty space) slides the view.
     const pan = editorCamera() && (event.button === 1 || event.button === 2 || (event.button === 0 && event.shiftKey));
@@ -1322,6 +1329,33 @@ export function startSession(
       /** Current editor focus (the point the camera turns around). */
       get focusPoint() { return focus; },
       ray: (x: number, y: number) => view.ray(x, y),
+      /**
+       * Lends the view's renderer (and its canvas) to another scene: the loop stops (no simulation,
+       * no frame) until `release`, which puts the size back and redraws the room as it was.
+       */
+      lend(): { renderer: WebGLRenderer; canvas: HTMLCanvasElement; release(): void } {
+        if (lent) throw new Error('La vue est déjà prêtée.');
+        suspend();
+        lent = true;
+        const renderer = view.renderer;
+        const size = renderer.getSize(new Vector2());
+        const ratio = renderer.getPixelRatio();
+        expose('lent', 'true');
+        return {
+          renderer, canvas,
+          release() {
+            if (!lent) return;
+            lent = false;
+            renderer.setPixelRatio(ratio);
+            renderer.setSize(size.x, size.y, false);
+            renderer.setRenderTarget(null);
+            drawnSignature = undefined;
+            expose('lent', 'false');
+            run();
+          },
+        };
+      },
+      get lent() { return lent; },
       project: (point: readonly [number, number, number]) => view.project(point),
       canvas,
     },
