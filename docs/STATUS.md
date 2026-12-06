@@ -1,5 +1,27 @@
 # État du prototype AGI-R
 
+## Réactions (Automatiser) : salles et commandes au hasard (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `83cac67`. Document : docs/45 § 10.
+
+**État : testé (unitaire). Aucun défaut trouvé.**
+
+- **`tests/reaction-chaos.test.ts`** : des salles de 2 à 6 réactions tirées au hasard, à graine fixe.
+  - **Déclencheurs** : interrupteurs, portes, mémoires, messages, clips, temps. La première réaction part toujours d'un interrupteur, la deuxième du temps : les autres s'enchaînent dessus.
+  - **Actions** : portes, mémoires, clips, mouvements, robot et gestes, attentes, « Répéter » (y compris sans fin), « Si », départs « avec », retards.
+  - **Commandes au hasard** : interrupteurs, clips, conduite du robot.
+  - **Vérifié à chaque pas** :
+    - rien ne lève d'erreur ;
+    - le compteur reste dans ses bornes et l'étape dans sa liste ;
+    - toutes les places restent finies.
+  - **Sauvegardes** : quatre par partie, relues par JSON, continuent à l'identique.
+- **Le test essaie vraiment ce qu'il prétend** :
+  - 100 % des salles tirées passent le schéma (35 % au premier essai : mauvais nom des comparaisons dans le générateur) ;
+  - l'activité est mesurée sur 7 200 pas : portes 2 et 120 changements, drapeau 83, compteur 14 (bloqué à ses bornes ensuite), étapes 6. Elle était trop faible au premier essai : 2 changements du compteur, d'où des déclencheurs extérieurs garantis et plus de poids aux mémoires.
+- **Chasse non commitée** : 300 graines de 600 pas, vertes. La suite commitée en fait 12 (environ 2 s).
+- **Vérifications** : `typecheck`, `lint` sans erreur ; vitest : 2 932 passés, 2 ignorés.
+- **Prochaine tâche** : biseau, ou ancres et collisions (fin de M10).
+
 ## Moteur d'animation : salles et commandes au hasard ; solides retenus sauvegardés (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `53b36d1`. Document : docs/39 (§ instantané).
