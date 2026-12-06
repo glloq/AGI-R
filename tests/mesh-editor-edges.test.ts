@@ -128,6 +128,62 @@ describe('atelier Meshs : mode Arête', () => {
     expect(model.undoLabel).not.toBe('Coupe en boucle');
   });
 
+  test('Coupe en boucle depuis la vue : par une arête, à une part ; choix selon Point / Arête / Face ; « Position » la déplace ; refus sans quad', () => {
+    const model = cylinder();
+    const id = model.selection.active!;
+    const key = side(model);
+    const [first, second] = edgeEnds(key);
+    const y = (v: number) => vertex(model.activeMesh!, v)[1];
+    const [low, high] = [y(first), y(second)];
+    const before = model.activeMesh!.faces.length;
+    const round = (value: number) => Math.round(value * 1e6) / 1e6;
+    // Nothing chosen beforehand: the view gives the edge; the share counts from its first end.
+    model.select([id]);
+    expect(model.edges).toEqual([]);
+    expect(model.loopCutThrough(key, 0.3)).toBe(true);
+    expect(model.loopCutAt).toBe(0.3);
+    expect(model.activeMesh!.faces.length).toBe(before + 8);
+    expect(diagnose(model.activeMesh!).closed).toBe(true);
+    expect(model.edges).toHaveLength(8);
+    const heights = () => [...new Set(model.edges.flatMap(edge => edgeEnds(edge)).map(v => round(y(v))))];
+    expect(heights()).toEqual([round(low + (high - low) * 0.3)]);
+    expect(model.undoLabel).toBe('Coupe en boucle');
+    // « Position » right after moves it, still one step.
+    expect(model.setLoopCutPosition(0.7)).toBe(true);
+    expect(heights()).toEqual([round(low + (high - low) * 0.7)]);
+    model.undo();
+    expect(model.activeMesh!.faces.length).toBe(before);
+    // Point mode: the loop's points are chosen; Face mode: the faces on both sides of the loop.
+    model.setElement('vertex');
+    expect(model.loopCutThrough(key, 0.5)).toBe(true);
+    expect(model.selection.vertices).toHaveLength(8);
+    expect(model.selection.vertices.every(v => round(y(v)) === round((low + high) / 2))).toBe(true);
+    model.undo();
+    model.setElement('face');
+    expect(model.loopCutThrough(key, 0.5)).toBe(true);
+    expect(model.selection.faces).toHaveLength(16);
+    // Bounded to 5–95 %; an edge not in the mesh, or one without a quad around it, is refused.
+    model.undo();
+    model.setElement('edge');
+    expect(model.loopCutThrough(key, 3)).toBe(true);
+    expect(model.loopCutAt).toBe(0.95);
+    model.undo();
+    const count = model.activeMesh!.faces.length;
+    expect(model.loopCutThrough(999_999_999, 0.5)).toBe(false);
+    const cap = model.activeMesh!.faces.find(face => face.verts.length === 8)!;
+    const rim = edgesOfFaces(model.activeMesh!, [cap.id])[0]!;
+    // A rim edge lies between the cap (8 sides) and a side quad: the ring goes through the side.
+    expect(model.loopCutThrough(rim, 0.5)).toBe(true);
+    model.undo();
+    model.addPrimitive('icosphere', { subdivisions: 0 });
+    const ico = model.activeMesh!;
+    const triangles = ico.faces.length;
+    expect(model.loopCutThrough(allEdges(ico)[0]!, 0.5)).toBe(false);
+    expect(model.activeMesh!.faces.length).toBe(triangles);
+    expect(model.message).toMatch(/aucun quad/);
+    expect(count).toBe(before);
+  });
+
   test('Glisser : refait depuis le début du geste, une étape ; relâché, le suivant part de la forme obtenue', () => {
     const model = cylinder();
     const id = model.selection.active!;

@@ -825,7 +825,7 @@ export class MeshEditorModel {
    */
   loopCutAt = 0.5;
   /** The cut just made, while it is the document's last change: « Position » moves it. */
-  private lastCut?: { start: number; selection: MeshSelection; after: MeshAsset };
+  private lastCut?: { start: number; selection: MeshSelection; after: MeshAsset; byElement: boolean };
 
   /** A new edge loop across the ring of quads through the last chosen edge (Ctrl + R). */
   loopCut() {
@@ -834,16 +834,22 @@ export class MeshEditorModel {
     return this.cutLoop(keys[keys.length - 1]!, this.selection);
   }
 
-  private cutLoop(start: number, selection: MeshSelection) {
+  private cutLoop(start: number, selection: MeshSelection, byElement = false) {
     let edges: number[] = [];
     const at = this.loopCutAt;
     const ok = this.editActive('Coupe en boucle', mesh => {
       const result = loopCut(mesh, start, at);
+      if (!result.edges.length) throw new GeometryError('Coupe en boucle : aucun quad autour de cette arête (il faut des faces à quatre côtés).');
       edges = result.edges;
       return result.mesh;
-    }, undefined, () => ({ edges, faces: [], vertices: [] }));
+    }, undefined, mesh => {
+      if (!byElement || this.element === 'edge') return { edges, faces: [], vertices: [] };
+      if (this.element === 'vertex') return { vertices: verticesOfEdges(edges), faces: [], edges: [] };
+      const loop = new Set(edges);
+      return { faces: mesh.faces.filter(face => face.verts.some((v, k) => loop.has(edgeKey(v, face.verts[(k + 1) % face.verts.length]!)))).map(face => face.id), vertices: [], edges: [] };
+    });
     if (ok) {
-      this.lastCut = { start, selection, after: this.asset };
+      this.lastCut = { start, selection, after: this.asset, byElement };
       this.report(`Coupe en boucle : ${edges.length} quad(s) coupé(s) en deux${at === 0.5 ? '' : `, à ${Math.round(at * 100)} %`}.`);
     }
     return ok;
@@ -861,12 +867,34 @@ export class MeshEditorModel {
     if (!changed || !last || last.after !== this.asset || !this.history.canUndo) return false;
     this.history.undo();
     this.selection = last.selection;
-    if (this.cutLoop(last.start, last.selection)) return true;
+    if (this.cutLoop(last.start, last.selection, last.byElement)) return true;
     // Refused (it never should be): the cut made before comes back.
     this.history.redo();
     this.selection = this.prune(this.selection);
     this.emit('change');
     return false;
+  }
+
+  /**
+   * « Coupe en boucle » from the view (docs/49 § 7.3 quater): a new loop across the ring of quads
+   * through `edge` of the active mesh, at `share` of each edge of the ring (counted from the side of
+   * `edgeEnds(edge)[0]`, 0.05 to 0.95). It becomes the setting « Position » shows, and « Position »
+   * moves it right after, as after Ctrl + R. The new edges are chosen (their points in Point mode,
+   * the faces they bound in Face mode).
+   */
+  loopCutThrough(edge: number, share: number) {
+    const mesh = this.activeMesh;
+    if (!this.selection.active || !mesh) {
+      this.report('Choisissez d’abord un mesh (clic dans la vue ou dans l’arborescence), puis survolez une arête.');
+      return false;
+    }
+    const [a, b] = edgeEnds(edge);
+    if (!mesh.faces.some(face => face.verts.some((v, k) => edgeKey(v, face.verts[(k + 1) % face.verts.length]!) === edge)) || a === b) {
+      this.report('Coupe en boucle : cette arête n’est pas dans le mesh choisi.');
+      return false;
+    }
+    this.loopCutAt = Number.isFinite(share) ? Math.min(0.95, Math.max(0.05, Math.round(share * 100) / 100)) : 0.5;
+    return this.cutLoop(edge, this.selection, true);
   }
 
   /** The slide being dragged (« Glisser »): the edges, and the documents before and after it. */

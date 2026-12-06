@@ -261,12 +261,13 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (event.altKey && key === 'd') model.duplicate(true);
     else if (ctrl && key === 'g') model.group();
     else if (ctrl && key === 'i') model.invertSelection();
-    else if (ctrl && key === 'r' && model.mode === 'model' && model.element === 'edge') model.loopCut();
+    else if (ctrl && key === 'r' && model.mode === 'model' && model.element === 'edge' && model.edges.length) model.loopCut();
+    else if (ctrl && key === 'r' && model.mode === 'model') viewport.tools.setTool('loopcut');
     else if (ctrl && key === 'b' && model.mode === 'model' && model.element !== 'face') model.bevel(topBar.bevelWidth(), topBar.bevelSegments());
     else if (event.altKey && key === 'z') topBar.press('xray');
     else if (ctrl || event.altKey) handled = false;
     else if (key === 'delete' || key === 'backspace') { if (model.mode === 'assemble') model.remove(); else model.deleteElements(); }
-    else if (key === 'escape') model.select([]);
+    else if (key === 'escape') { if (!viewport.cancel()) model.select([]); }
     else if (key === '/') topBar.press('isolate');
     else if (key === 'f') viewport.frame();
     else if (key === 'a') model.selectAll();
@@ -276,6 +277,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (key === 'b' && model.mode === 'paint') viewport.tools.setTool('brush');
     else if (key === 'k' && model.mode === 'paint') viewport.tools.setTool('fill');
     else if (key === 'k' && model.mode === 'model') viewport.tools.setTool('knife');
+    else if (key === 'c' && model.mode === 'model') viewport.tools.setTool('loopcut');
     else if (key === 'i' && model.mode === 'paint') viewport.tools.setTool('pipette');
     else if (key === 'h') viewport.tools.setTool('view');
     else if (key === 'v') viewport.tools.setTool('select');

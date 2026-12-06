@@ -94,7 +94,7 @@ function solid(mesh: EditableMesh) {
 }
 
 /** Operations that never open a closed mesh: what they do to its faces keeps every edge shared by two. */
-const KEEPS_CLOSED = new Set(['extrude', 'inset', 'subdivide', 'loopCut', 'slide', 'bevel', 'bevelPoints', 'knife', 'move', 'rotate', 'scale', 'paint', 'replaceColor', 'brush', 'smooth', 'project', 'pushPull', 'transform', 'pivot', 'snap']);
+const KEEPS_CLOSED = new Set(['extrude', 'inset', 'subdivide', 'loopCut', 'loopView', 'slide', 'bevel', 'bevelPoints', 'knife', 'move', 'rotate', 'scale', 'paint', 'replaceColor', 'brush', 'smooth', 'project', 'pushPull', 'transform', 'pivot', 'snap']);
 
 type Step = { name: string; run: () => void };
 
@@ -187,6 +187,13 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
       // At the middle or elsewhere; sometimes moved right after (the same undo step).
       model.setLoopCutPosition(next() < 0.5 ? 0.5 : amount(0, 1));
       if (model.loopCut() && next() < 0.4) model.setLoopCutPosition(amount(0, 1));
+    } },
+    { name: 'loopView', run: () => {
+      // From the view: any edge of the active mesh, in any of Point / Arête / Face, at a share.
+      const mesh = model.activeMesh;
+      if (!mesh || model.mode !== 'model') return;
+      model.setElement(pick(['vertex', 'edge', 'face'] as const)!);
+      if (model.loopCutThrough(pick(allEdges(mesh))!, amount(0, 1)) && next() < 0.3) model.setLoopCutPosition(amount(0, 1));
     } },
     { name: 'slide', run: () => {
       if (!edges(1, 4)) return;

@@ -1,5 +1,24 @@
 # État du prototype AGI-R
 
+## Meshs : Coupe en boucle dans la vue (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `c91a08f`. Document : docs/49 § 7.3 quater.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- **Nouvel outil** « Coupe en boucle » dans la palette de la vue, en Modélisation :
+  - touche C, ou Ctrl + R quand aucune arête n'est choisie ;
+  - au survol, la boucle passant par l'arête la plus proche est tracée, sans rien couper ;
+  - un clic coupe au milieu ;
+  - glisser le long de l'arête place la boucle (pas de 5 %, Ctrl : 1 %) ;
+  - Échap annule pendant le glisser.
+- La coupe compte pour une étape d'historique. « Position » la déplace juste après.
+- La nouvelle boucle est sélectionnée selon le mode : arêtes en mode Arête, points en mode Point, faces voisines en mode Face.
+- **Correction** : Ctrl + R sur une arête sans quad autour ajoutait un point inutile. C'est maintenant refusé, sans écriture.
+- **Mesures (Node)** : calcul de l'anneau au survol, sphère de 768 faces : 0,64 ms médiane, 1,3 ms p95.
+- **Vérifications** : `typecheck`, `lint`, `build`, import-graph `--check` 0 ; vitest complet 196 fichiers, 3015 passés, 2 ignorés ; navigateur `meshs-edges` 7/7 et `meshs-monkey` (touche C ajoutée) passés.
+- **Prochaine tâche** : timeline de pistes pour les clips d'asset (glisser les clés), ou fenêtre détachée d'Animer.
+
 ## Meshs : Remplacer une couleur (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `4767858`. Document : docs/49 § 7.5.

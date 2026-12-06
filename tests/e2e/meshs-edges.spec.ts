@@ -353,3 +353,70 @@ test('Meshs : Inverser (bouton et Ctrl + I), Agrandir et Réduire la sélection 
   // Choosing is not editing: nothing to undo but the cube.
   await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Ajouter Cube/);
 });
+
+test('Meshs : coupe en boucle dans la vue — la boucle survolée, un clic coupe au milieu, glisser la place, Échap annule', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="model"]').click();
+  const view = page.locator('[data-mesh-view]');
+  const host = page.locator('[data-mesh-viewport]');
+  const status = page.locator('[data-mesh-status]');
+  const message = page.locator('[data-mesh-message]');
+  // Seen from the front the loop is a vertical line (an empty box): its display is checked.
+  const preview = page.locator('[data-mesh-loop-preview]');
+  await view.focus();
+  await page.keyboard.press('f');
+  await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  await view.focus();
+  await page.keyboard.press('c');
+  await expect(host).toHaveAttribute('data-mesh-tool', 'loopcut');
+  await expect(page.locator('[data-mesh-view-tool="loopcut"]')).toHaveAttribute('aria-pressed', 'true');
+  const rect = (await view.boundingBox())!;
+  const x = rect.x + rect.width / 2;
+  // Just above the middle of the front face: its top edge is the nearest, the loop crosses the
+  // four faces around X — shown at the middle before anything is cut.
+  const y = rect.y + rect.height / 2 - rect.height * 0.05;
+  await page.mouse.move(x, y, { steps: 3 });
+  await expect(preview).not.toHaveAttribute('style', /display: none/);
+  await expect(host).toHaveAttribute('data-mesh-loop-cut', '4:50');
+  expect(await preview.getAttribute('d')).toMatch(/^M[\d.]+ [\d.]+L/);
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  // A click: the loop at the middle.
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(message).toContainText('Coupe en boucle : 4 quad(s) coupé(s) en deux.');
+  await expect(status).toHaveAttribute('data-triangles', '20');
+  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Coupe en boucle/);
+  await page.locator('[data-mesh-undo]').click();
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  // A drag along the edge places it (steps of 5 %), then cuts on release.
+  await page.mouse.move(x, y + 1);
+  await expect(host).toHaveAttribute('data-mesh-loop-cut', '4:50');
+  await page.mouse.down();
+  await page.mouse.move(x - rect.width * 0.06, y, { steps: 5 });
+  await expect(preview).toHaveAttribute('data-sliding', '');
+  const placed = await host.getAttribute('data-mesh-loop-cut');
+  const share = Number(placed!.split(':')[1]);
+  expect(share).not.toBe(50);
+  expect(share % 5).toBe(0);
+  expect(share).toBeGreaterThanOrEqual(5);
+  expect(share).toBeLessThanOrEqual(95);
+  await page.mouse.up();
+  await expect(message).toContainText(`à ${share} %`);
+  await expect(status).toHaveAttribute('data-triangles', '20');
+  await page.locator('[data-mesh-undo]').click();
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  // Échap during the drag: nothing is cut, the choice stays.
+  await page.mouse.move(x, y);
+  await expect(preview).not.toHaveAttribute('style', /display: none/);
+  await page.mouse.down();
+  await page.mouse.move(x - rect.width * 0.04, y, { steps: 3 });
+  await page.keyboard.press('Escape');
+  await expect(preview).toHaveAttribute('style', /display: none/);
+  await page.mouse.up();
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  // Over empty space: no loop, a click there chooses nothing.
+  await page.mouse.move(rect.x + 20, rect.y + rect.height - 20);
+  await expect(preview).toHaveAttribute('style', /display: none/);
+});

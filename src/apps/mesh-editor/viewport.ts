@@ -2,7 +2,7 @@ import { Plane, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { AssetViewportScene, type DisplayMode, type ViewPreset } from '../../rendering/mesh-asset/viewport-scene';
 import { nodesBounds } from '../../content/mesh-asset-edit';
 import { cross, edgeEnds, edgeKey, faceCenter, faceNormal, sub, type Vec3 } from '../../geometry/mesh';
-import { edgesOfFaces, type CutPlane } from '../../geometry/edges';
+import { edgeRingSides, edgesOfFaces, type CutPlane } from '../../geometry/edges';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { subtree, worldMatrix } from '../../content/mesh-asset';
 import { posedMatrices } from '../../content/mesh-asset-parts';
@@ -55,13 +55,18 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   bladeEnd.dataset.meshKnifeSnapEnd = '';
   for (const mark of [bladeStart, bladeEnd]) mark.setAttribute('r', '5');
   bladeLine.style.display = 'none';
-  blade.append(bladeLine, bladeStart, bladeEnd);
+  /** « Coupe en boucle »: the loop the click would make, across the ring under the pointer. */
+  const loopLine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  loopLine.dataset.meshLoopPreview = '';
+  loopLine.style.display = 'none';
+  blade.append(bladeLine, bladeStart, bladeEnd, loopLine);
   host.append(layer, box, blade);
   const tools = mountViewTools(model, scene, () => invalidate());
   host.append(tools.palette);
   tools.onTool(tool => {
     host.dataset.meshTool = tool;
     if (tool !== 'knife') showSnaps(undefined, undefined);
+    if (tool !== 'loopcut') showLoop(undefined);
   });
   host.dataset.meshTool = tools.tool;
   /** The rooms' navigation cube, zoom and height, driving this view's orbit camera. */
@@ -107,6 +112,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   /** The camera moved (cube, sliders, wheel): its pivot shows for a moment, then the image rests. */
   let pivotTimer: ReturnType<typeof setTimeout> | undefined;
   function moved() {
+    if (!drag) showLoop(undefined);
     if (editPivotShown() || pivotTimer) {
       scene.showPivot(editPivotShown());
       clearTimeout(pivotTimer);
@@ -210,6 +216,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     hoveredEdge = '';
     scene.hoverEdge(undefined);
     delete host.dataset.meshHoverEdge;
+    if (drag?.kind !== 'loopcut') showLoop(undefined);
     tools.update();
   }
 
@@ -378,7 +385,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   }
 
   // ——— Pointer ———
-  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush' | 'knife'; x: number; y: number; moved: boolean; add: boolean; start?: Snap; plane?: Plane; from?: Vector3; key: string; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
+  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush' | 'knife' | 'loopcut'; x: number; y: number; moved: boolean; add: boolean; start?: Snap; plane?: Plane; from?: Vector3; key: string; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
   let drag: Drag | undefined;
   /** One touch of the brush under the pointer (a stroke shares one step of history). */
   function brushAt(x: number, y: number, key: string) {
@@ -469,6 +476,88 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     });
   }
 
+  /**
+   * « Coupe en boucle » (docs/49 § 7.3 quater): the ring of quads through the edge of the active
+   * mesh nearest the pointer, each crossed quad as the pair of its two ring edges, and each ring edge
+   * with its end on the side the share counts from (`edgeRingSides`).
+   */
+  type LoopHover = { node: string; edge: number; sides: Map<number, number>; quads: [number, number][] };
+  let loop: LoopHover | undefined;
+  let loopShare = 0.5;
+  function loopUnder(x: number, y: number): LoopHover | undefined {
+    const active = model.selection.active;
+    const found = active ? hit(x, y) : undefined;
+    const mesh = found && found.node === active ? model.meshOf(active) : undefined;
+    if (!found || !mesh || found.edge === undefined) return undefined;
+    if (loop && loop.node === found.node && loop.edge === found.edge) return loop;
+    const sides = edgeRingSides(mesh, found.edge);
+    const quads: [number, number][] = [];
+    for (const face of mesh.faces) {
+      if (face.verts.length !== 4) continue;
+      const crossed = face.verts.map((v, k) => edgeKey(v, face.verts[(k + 1) % 4]!)).filter(key => sides.has(key));
+      if (crossed.length === 2) quads.push([crossed[0]!, crossed[1]!]);
+    }
+    return quads.length ? { node: found.node, edge: found.edge, sides, quads } : undefined;
+  }
+  /** Draws the loop at `share` (or hides it). */
+  function showLoop(next: LoopHover | undefined, share = 0.5) {
+    loop = next;
+    loopShare = share;
+    if (!next) {
+      if (loopLine.style.display !== 'none') {
+        loopLine.style.display = 'none';
+        loopLine.removeAttribute('d');
+        delete host.dataset.meshLoopCut;
+        if (bladeLine.style.display === 'none' && !host.dataset.meshKnifeSnap) blade.style.display = 'none';
+      }
+      return;
+    }
+    const mesh = model.meshOf(next.node);
+    if (!mesh) return showLoop(undefined);
+    const view = size();
+    const at = (key: number) => {
+      const side = next.sides.get(key)!;
+      const [a, b] = edgeEnds(key);
+      const other = side === a ? b : a;
+      const p = (v: number, i: number) => mesh.positions[v * 3 + i]!;
+      return scene.project(next.node, [0, 1, 2].map(i => p(side, i) + (p(other, i) - p(side, i)) * share) as unknown as Vec3, view);
+    };
+    const points = new Map([...next.sides.keys()].map(key => [key, at(key)]));
+    let d = '';
+    for (const [a, b] of next.quads) {
+      const p = points.get(a)!;
+      const q = points.get(b)!;
+      if (p.behind || q.behind) continue;
+      d += `M${p.x.toFixed(1)} ${p.y.toFixed(1)}L${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
+    }
+    loopLine.setAttribute('d', d);
+    loopLine.style.display = '';
+    if (drag?.kind === 'loopcut') loopLine.dataset.sliding = ''; else delete loopLine.dataset.sliding;
+    blade.style.display = '';
+    host.dataset.meshLoopCut = `${next.quads.length}:${Math.round(share * 100)}`;
+  }
+  /** The share of the hovered edge under the pointer (steps of 5 %; `free`: 1 %). */
+  function loopShareAt(x: number, y: number, free: boolean) {
+    const mesh = loop ? model.meshOf(loop.node) : undefined;
+    if (!loop || !mesh) return 0.5;
+    const side = loop.sides.get(loop.edge)!;
+    const [a, b] = edgeEnds(loop.edge);
+    const other = side === a ? b : a;
+    const view = size();
+    const point = (v: number): Vec3 => [mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!];
+    const p = scene.project(loop.node, point(side), view);
+    const q = scene.project(loop.node, point(other), view);
+    const here = local(x, y);
+    const dx = q.x - p.x;
+    const dy = q.y - p.y;
+    const span = dx * dx + dy * dy;
+    // An edge seen end-on: the share cannot be read on screen, the middle stays.
+    if (span < 4) return 0.5;
+    const share = ((here.x - p.x) * dx + (here.y - p.y) * dy) / span;
+    const step = free ? 0.01 : 0.05;
+    return Math.min(0.95, Math.max(0.05, Math.round(share / step) * step));
+  }
+
   layer.addEventListener('contextmenu', event => event.preventDefault());
   layer.addEventListener('pointerdown', event => {
     layer.focus({ preventScroll: true });
@@ -503,6 +592,16 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       drag = { kind: 'knife', x: event.clientX, y: event.clientY, moved: false, add, key, start };
       return;
     }
+    // « Coupe en boucle »: over a ring of quads, the press starts placing a loop.
+    if (tools.tool === 'loopcut' && model.mode === 'model' && !event.shiftKey) {
+      const under = loopUnder(event.clientX, event.clientY);
+      if (under) {
+        interacting = true;
+        drag = { kind: 'loopcut', x: event.clientX, y: event.clientY, moved: false, add, key };
+        showLoop(under, 0.5);
+        return;
+      }
+    }
     if (event.shiftKey && !event.altKey) { drag = { kind: 'box', x: event.clientX, y: event.clientY, moved: false, add: event.ctrlKey || event.metaKey || event.shiftKey, key }; return; }
     const found = hit(event.clientX, event.clientY);
     // Dragging what is selected moves it.
@@ -535,6 +634,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     if (drag) return;
     hoverEdge();
     showSnaps(undefined, undefined);
+    showLoop(undefined);
   });
   layer.addEventListener('pointermove', event => {
     if (!drag) {
@@ -548,6 +648,11 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       if (event.buttons === 0 && tools.tool === 'knife' && model.mode === 'model') {
         const here = local(event.clientX, event.clientY);
         showSnaps(undefined, snapAt(here.x, here.y, event.ctrlKey || event.metaKey));
+      }
+      // « Coupe en boucle »: the loop through the edge under the pointer, in the middle.
+      if (event.buttons === 0 && tools.tool === 'loopcut' && model.mode === 'model') {
+        const under = loopUnder(event.clientX, event.clientY);
+        if (under !== loop || loopShare !== 0.5) showLoop(under, 0.5);
       }
       return;
     }
@@ -565,6 +670,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     if (!drag.moved) {
       drag.moved = true;
       interacting = true;
+      if (drag.kind !== 'loopcut') showLoop(undefined);
       if ((drag.kind === 'orbit' || drag.kind === 'pan') && editPivotShown()) scene.showPivot(true);
     }
     if (drag.kind === 'orbit') {
@@ -578,6 +684,8 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       drag.x = event.clientX;
       drag.y = event.clientY;
       invalidate();
+    } else if (drag.kind === 'loopcut') {
+      if (loop) showLoop(loop, loopShareAt(event.clientX, event.clientY, event.ctrlKey || event.metaKey));
     } else if (drag.kind === 'knife') {
       const a = drag.start ?? local(drag.x, drag.y);
       const here = local(event.clientX, event.clientY);
@@ -624,6 +732,12 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     showSnaps(undefined, undefined);
     if (layer.hasPointerCapture(event.pointerId)) layer.releasePointerCapture(event.pointerId);
     if (current.kind === 'tool') current.tool!.end();
+    else if (current.kind === 'loopcut') {
+      const placed = loop;
+      const share = current.moved ? loopShare : 0.5;
+      showLoop(undefined);
+      if (placed && event.type === 'pointerup') model.loopCutThrough(placed.edge, share);
+    }
     else if (current.kind === 'knife') {
       // A click (no line) still chooses, as with « Sélection ».
       const here = local(event.clientX, event.clientY);
@@ -712,6 +826,15 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       return url;
     },
     focus() { layer.focus({ preventScroll: true }); },
+    /** Échap: stops placing a loop cut (nothing is cut). Returns whether there was one to stop. */
+    cancel() {
+      if (drag?.kind !== 'loopcut') return false;
+      drag = undefined;
+      interacting = false;
+      showLoop(undefined);
+      invalidate();
+      return true;
+    },
     /** The tools of the view: « Vue, Sélection, Déplacer, Tourner, Échelle ». */
     tools,
     get element() { return layer; },

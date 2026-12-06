@@ -24,7 +24,7 @@ test('Meshs : l’atelier résiste à 120 actions au hasard', async ({ page }) =
   const view = page.locator('[data-mesh-view]');
   const log: string[] = [];
   const closed: string[] = [];
-  const keys = ['Tab', 'a', 'l', 'e', 'i', 'g', 'r', 's', 'x', 'y', 'z', 'f', 'p', 'Delete', 'Control+z', 'Control+y', 'Control+d', 'Control+r', 'Control+b', 'Control+i', 'Escape', 'h', 'j', 'k', 'm', '1', '2', '3', 'Enter'];
+  const keys = ['Tab', 'a', 'l', 'e', 'i', 'g', 'r', 's', 'x', 'y', 'z', 'f', 'p', 'Delete', 'Control+z', 'Control+y', 'Control+d', 'Control+r', 'Control+b', 'Control+i', 'Escape', 'h', 'j', 'k', 'c', 'm', '1', '2', '3', 'Enter'];
   for (let step = 0; step < 120; step++) {
     const roll = next();
     if (!await view.isVisible()) {
