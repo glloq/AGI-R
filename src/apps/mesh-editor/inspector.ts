@@ -430,7 +430,15 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         slider.onchange = () => model.seal();
         return h('label', { className: 'mesh-field' }, h('span', { textContent: part }), slider);
       });
-      const row = h('div', { className: 'mesh-clip-key' }, at, ...shares, h('div', { className: 'mesh-row' },
+      // How the clip arrives at the key (as R-01's gestures): not on the first key, the start.
+      const arrival: HTMLElement[] = [];
+      if (k) {
+        const ease = choice([['smooth', 'Douce (lente au départ et à l’arrivée)'], ['linear', 'Régulière'], ['snap', 'Sèche (saut à l’instant de la clé)']], key.ease ?? 'linear',
+          value => model.setClipKey(clip.id, k, { ease: value as 'smooth' | 'linear' | 'snap' }), `Arrivée à la clé ${k + 1} du clip ${clip.id}`);
+        ease.dataset.meshField = field(`key-${k}-ease`);
+        arrival.push(h('label', { className: 'mesh-field' }, h('span', { textContent: 'Arrivée' }), ease));
+      }
+      const row = h('div', { className: 'mesh-clip-key' }, at, ...arrival, ...shares, h('div', { className: 'mesh-row' },
         button('Voir', () => { stopMotion(); showClip(clip.id, key.at); }, `Montre la pose de la clé ${k + 1} dans la vue`, { meshClipKeyShow: `${clip.id}:${k}` }),
         ...(k ? [button('Retirer', () => model.removeClipKey(clip.id, k), `Retire la clé ${k + 1}`, { meshClipKeyRemove: `${clip.id}:${k}` })] : [])));
       row.dataset.meshClipKey = `${clip.id}:${k}`;

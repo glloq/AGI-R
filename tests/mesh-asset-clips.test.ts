@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { keepClipParts, migrateMeshAsset, MESH_ASSET_VERSION, newMeshAsset, type AssetClip, type MeshAsset } from '../src/content/mesh-asset';
 import { addMeshNode, removeNodes, setPivot } from '../src/content/mesh-asset-edit';
-import { clipDuration, clipShares, pivotPoint, posedMatrices } from '../src/content/mesh-asset-parts';
+import { CLIP_SMOOTH_PIECES, clipDuration, clipPoints, clipShares, pivotPoint, posedMatrices } from '../src/content/mesh-asset-parts';
 import { clipTarget } from '../src/content/model-manifest';
 import { transformPoint } from '../src/geometry/matrix';
 import { buildPrimitive } from '../src/geometry/primitives';
@@ -53,10 +53,19 @@ describe('clips d’un asset (document v5)', () => {
     const { asset } = cabinet();
     const old = JSON.parse(JSON.stringify({ ...asset, version: 4, config: { ...asset.config, clips: undefined } }));
     const migrated = migrateMeshAsset(old);
-    expect(MESH_ASSET_VERSION).toBe(5);
-    expect(migrated.version).toBe(5);
+    expect(MESH_ASSET_VERSION).toBe(6);
+    expect(migrated.version).toBe(6);
     expect(migrated.config.clips).toEqual([]);
     expect(migrated.config.parts).toHaveLength(2);
+  });
+
+  test('migration : un document v5 garde ses clés régulières, à l’identique', () => {
+    const { asset } = cabinet();
+    const v5 = JSON.parse(JSON.stringify({ ...asset, version: 5 }));
+    const migrated = migrateMeshAsset(v5);
+    expect(migrated.version).toBe(6);
+    expect(migrated.config.clips).toEqual(asset.config.clips);
+    expect(migrated.config.clips.flatMap(clip => clip.keys).every(key => key.ease === undefined)).toBe(true);
   });
 
   test('règles : pièces existantes, une pièce par clip, clés en ordre depuis 0, une part par pièce, noms distincts', () => {
@@ -84,6 +93,30 @@ describe('clips d’un asset (document v5)', () => {
     expect(clipShares(clip, 1.75).get('porte')).toBeCloseTo(0.6, 12);
     expect(clipShares(clip, 1.75).get('tiroir')).toBeCloseTo(0.75, 12);
     expect([...clipShares(clip, 9)]).toEqual([['porte', 0.2], ['tiroir', 1]]);
+  });
+
+  test('arrivées (v6) : douce par 8 morceaux de smoothstep, sèche tenue jusqu’à 10 ms avant la clé, régulière droite', () => {
+    const base = { id: 'c', input: 'in' as const, parts: ['porte'] };
+    const smooth: AssetClip = { ...base, keys: [{ at: 0, shares: [0] }, { at: 2, shares: [1], ease: 'smooth' }] };
+    expect(clipPoints(smooth)).toHaveLength(CLIP_SMOOTH_PIECES + 1);
+    expect(clipShares(smooth, 1).get('porte')).toBeCloseTo(0.5, 12);
+    // At a piece's end: the smoothstep itself; between: straight.
+    expect(clipShares(smooth, 0.5).get('porte')).toBeCloseTo(0.25 * 0.25 * (3 - 0.5), 12);
+    const a = 0.125 * 0.125 * (3 - 0.25);
+    expect(clipShares(smooth, 0.125).get('porte')).toBeCloseTo(a / 2, 12);
+    // Slow start and end, fast middle.
+    expect(clipShares(smooth, 0.2).get('porte')!).toBeLessThan(0.1);
+    expect(clipShares(smooth, 1.8).get('porte')!).toBeGreaterThan(0.9);
+    const snap: AssetClip = { ...base, keys: [{ at: 0, shares: [0.2] }, { at: 1, shares: [0.8], ease: 'snap' }, { at: 1.005, shares: [0], ease: 'snap' }] };
+    expect(clipShares(snap, 0.99).get('porte')).toBeCloseTo(0.2, 12);
+    expect(clipShares(snap, 0.995).get('porte')).toBeCloseTo(0.5, 12);
+    expect(clipShares(snap, 1).get('porte')).toBeCloseTo(0.8, 12);
+    // Two keys 5 ms apart: held half the gap.
+    expect(clipShares(snap, 1.0025).get('porte')).toBeCloseTo(0.8, 12);
+    expect(clipShares(snap, 1.005).get('porte')).toBeCloseTo(0, 12);
+    const linear: AssetClip = { ...base, keys: [{ at: 0, shares: [0] }, { at: 2, shares: [1], ease: 'linear' }] };
+    expect(clipPoints(linear)).toHaveLength(2);
+    expect(clipShares(linear, 0.5).get('porte')).toBeCloseTo(0.25, 12);
   });
 
   test('une pièce retirée quitte ses clips ; un clip sans pièce disparaît', () => {
@@ -183,7 +216,7 @@ describe('export pour Blender', () => {
 });
 
 describe('parité tirée au hasard', () => {
-  test('25 clips au hasard (tours longs, axes, pièces tournées) : le rig des salles pose comme l’atelier', { timeout: 30_000 }, async () => {
+  test('25 clips au hasard (tours longs, axes, pièces tournées, arrivées douces, régulières, sèches) : le rig des salles pose comme l’atelier', { timeout: 30_000 }, async () => {
     let seed = 12345;
     const next = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
     const pick = <T,>(items: readonly T[]) => items[Math.floor(next() * items.length)]!;
@@ -199,7 +232,8 @@ describe('parité tirée au hasard', () => {
       let at = 0;
       const keys = Array.from({ length: count }, (_, k) => {
         if (k) at = Math.round((at + 0.1 + next() * 3) * 100) / 100;
-        return { at, shares: [Math.round(next() * 100) / 100, Math.round(next() * 100) / 100] };
+        const ease = k ? pick([undefined, 'smooth', 'linear', 'snap'] as const) : undefined;
+        return { at, shares: [Math.round(next() * 100) / 100, Math.round(next() * 100) / 100], ...(ease ? { ease } : {}) };
       });
       const clip: AssetClip = { id: 'jeu', input: 'value', parts: ['porte', 'tiroir'], keys };
       const asset = withConfig({ ...base.asset, nodes }, parts, [clip]);
@@ -209,8 +243,10 @@ describe('parité tirée au hasard', () => {
         const rig = new ModelRig(analysed.scene, compiled.manifest, analysed.animations);
         // World positions of the pivots' corners, relative to the fixed body's first corner.
         const corners = [[0.3, 0.3, 0.02], [-0.3, -0.3, -0.02], [0.25, -0.1, 0.17]] as const;
-        for (let sample = 0; sample < 6; sample++) {
-          const time = sample === 0 ? 0 : sample === 5 ? clipDuration(clip) : next() * clipDuration(clip);
+        // Random instants, and around each sharp arrival: held 6 ms before, arrived at the key.
+        const snaps = keys.filter(key => key.ease === 'snap').flatMap(key => [key.at - 0.006, key.at]);
+        const times = [0, clipDuration(clip), ...snaps, ...Array.from({ length: 6 }, () => next() * clipDuration(clip))];
+        for (const time of times) {
           rig.pose('jeu', time / clipDuration(clip));
           analysed.scene.updateMatrixWorld(true);
           const posed = posedMatrices(asset, clipShares(clip, time));
@@ -251,13 +287,14 @@ describe('clips dans l’atelier', () => {
     const [a, b] = model.asset.config.parts.map(part => part.id) as [string, string];
     expect(model.addClip()).toBe(true);
     const clip = () => model.asset.config.clips[0]!;
-    expect(clip()).toEqual({ id: 'clip', input: 'in', parts: [a, b], keys: [{ at: 0, shares: [0, 0] }, { at: 1, shares: [1, 1] }] });
+    // Arrival smooth, as R-01's gestures.
+    expect(clip()).toEqual({ id: 'clip', input: 'in', parts: [a, b], keys: [{ at: 0, shares: [0, 0] }, { at: 1, shares: [1, 1], ease: 'smooth' }] });
     // No free part left: a second clip is refused.
     expect(model.addClip()).toBe(false);
     expect(model.message).toMatch(/déjà dans un clip/);
-    // A key in the middle holds the pose shown there.
+    // A key in the middle holds the pose shown there, and arrives as the stretch it cuts.
     expect(model.addClipKey('clip', 0.5)).toBe(true);
-    expect(clip().keys[1]).toEqual({ at: 0.5, shares: [0.5, 0.5] });
+    expect(clip().keys[1]).toEqual({ at: 0.5, shares: [0.5, 0.5], ease: 'smooth' });
     expect(model.addClipKey('clip', 0.5)).toBe(false);
     // One slider gesture is one step of history.
     for (const value of [0.6, 0.7, 0.8]) model.setClipKey('clip', 1, { shares: { [a]: value } }, 'glisse');
@@ -267,6 +304,21 @@ describe('clips dans l’atelier', () => {
     expect(clip().keys[1]!.shares).toEqual([0.5, 0.5]);
     model.redo();
     expect(clip().keys[1]!.shares).toEqual([0.8, 0.5]);
+    // Arrival: sharp, steady (written as nothing, as version 5), kept when the key is moved; none
+    // on the first key.
+    model.setClipKey('clip', 1, { ease: 'snap' });
+    expect(clip().keys[1]!.ease).toBe('snap');
+    model.setClipKey('clip', 1, { shares: { [b]: 0.4 } });
+    expect(clip().keys[1]!.ease).toBe('snap');
+    model.setClipKey('clip', 1, { ease: 'linear' });
+    expect('ease' in clip().keys[1]!).toBe(false);
+    model.undo();
+    expect(clip().keys[1]!.ease).toBe('snap');
+    model.setClipKey('clip', 0, { ease: 'snap' });
+    expect('ease' in clip().keys[0]!).toBe(false);
+    model.undo();
+    model.undo();
+    expect(clip().keys[1]).toEqual({ at: 0.5, shares: [0.8, 0.5], ease: 'smooth' });
     // A key's time stays between its neighbours; the first stays at 0 s.
     model.setClipKey('clip', 1, { at: 5 });
     expect(clip().keys[1]!.at).toBe(0.99);

@@ -1402,7 +1402,7 @@ export class MeshEditorModel {
     const taken = new Set([...this.asset.config.parts.map(part => part.id), ...this.asset.config.clips.map(clip => clip.id)]);
     let id = 'clip';
     for (let n = 2; taken.has(id); n++) id = `clip-${n}`;
-    const clip: AssetClip = { id, input: 'in', parts: parts.map(part => part.id), keys: [{ at: 0, shares: parts.map(() => 0) }, { at: 1, shares: parts.map(() => 1) }] };
+    const clip: AssetClip = { id, input: 'in', parts: parts.map(part => part.id), keys: [{ at: 0, shares: parts.map(() => 0) }, { at: 1, shares: parts.map(() => 1), ease: 'smooth' }] };
     const ok = this.setClips('Nouveau clip', [...this.asset.config.clips, clip]);
     if (ok) this.report(`Clip « ${id} » : ${parts.map(part => `« ${part.id} »`).join(', ')} du repos (0 s) à fond (1 s). Ajoutez des clés, réglez les parts, puis « Jouer ».`);
     return ok;
@@ -1420,6 +1420,8 @@ export class MeshEditorModel {
       this.report(next);
       return false;
     }
+    // Nothing changed (a value set to what it was): no step of history.
+    if (next === clip || JSON.stringify(next) === JSON.stringify(clip)) return true;
     return this.setClips(label, this.asset.config.clips.map(item => (item.id === id ? next : item)), key);
   }
 
@@ -1444,7 +1446,8 @@ export class MeshEditorModel {
 
   /**
    * A key at `at` seconds (default: one second after the last, 30 s at most) holding the pose the
-   * clip shows there, so that adding a key changes nothing until it is set.
+   * clip shows there. Its arrival is that of the key after it (a key past the end: smooth); on a
+   * smooth stretch the curve is then drawn again from the new key.
    */
   addClipKey(id: string, at?: number) {
     return this.changeClip('Ajouter une clé', id, clip => {
@@ -1453,16 +1456,18 @@ export class MeshEditorModel {
       const time = Math.round(Math.min(MODEL_LIMITS.clipSeconds, Math.max(0, at ?? last + 1)) * 100) / 100;
       if (clip.keys.some(key => Math.abs(key.at - time) < 0.005)) return `Une clé est déjà à ${time} s.`;
       const shares = clipShares(clip, time);
-      const key = { at: time, shares: clip.parts.map(part => shares.get(part)!) };
+      const ease = clip.keys.find(item => item.at > time)?.ease ?? (time > last ? 'smooth' : undefined);
+      const key = { at: time, shares: clip.parts.map(part => shares.get(part)!), ...(ease ? { ease } : {}) };
       return { ...clip, keys: [...clip.keys, key].sort((a, b) => a.at - b.at) };
     });
   }
 
   /**
-   * Sets a key: its time (kept between its neighbours, the first stays at 0 s) and the shares of
-   * some parts (0..1, by part id). Steps sharing `key` are one step of history (a slider).
+   * Sets a key: its time (kept between its neighbours, the first stays at 0 s), the shares of
+   * some parts (0..1, by part id) and its arrival (not on the first key). Steps sharing `key` are
+   * one step of history (a slider).
    */
-  setClipKey(id: string, index: number, patch: { at?: number; shares?: Readonly<Record<string, number>> }, key?: string) {
+  setClipKey(id: string, index: number, patch: { at?: number; shares?: Readonly<Record<string, number>>; ease?: 'smooth' | 'linear' | 'snap' }, key?: string) {
     return this.changeClip('Régler une clé du clip', id, clip => {
       const current = clip.keys[index];
       if (!current) return clip;
@@ -1476,7 +1481,8 @@ export class MeshEditorModel {
         const value = patch.shares?.[part];
         return value === undefined ? current.shares[k]! : Math.round(Math.min(1, Math.max(0, value)) * 1000) / 1000;
       });
-      return { ...clip, keys: clip.keys.map((item, k) => (k === index ? { at, shares } : item)) };
+      const ease = index > 0 ? patch.ease ?? current.ease : undefined;
+      return { ...clip, keys: clip.keys.map((item, k) => (k === index ? { at, shares, ...(ease && ease !== 'linear' ? { ease } : {}) } : item)) };
     }, key);
   }
 

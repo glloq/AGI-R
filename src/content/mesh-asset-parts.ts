@@ -153,16 +153,45 @@ export function pivotPoint(asset: MeshAsset, id: string, preset: PivotPreset): V
   }
 }
 
+/** A smooth arrival is drawn by this many straight pieces: the atelier, the GLB and the room the same. */
+export const CLIP_SMOOTH_PIECES = 8;
+/** A sharp arrival holds the previous pose until this long before its key (at most half the gap). */
+export const CLIP_SNAP_SECONDS = 0.01;
+
 /**
- * Shares of a clip's parts at `time` seconds (version 5): linear between the two keys around it,
- * the first key before 0, the last after the end — what the published animation plays.
+ * The break points of a clip (version 6): its keys, and between two keys what the arrival asks —
+ * a smooth one (`smoothstep`) by `CLIP_SMOOTH_PIECES` pieces, a sharp one by the pose held until
+ * just before the key. Shares go straight from one point to the next: that is what the atelier
+ * shows, what the published animation stores (`LINEAR`) and so what the room plays.
+ */
+export function clipPoints(clip: Pick<AssetClip, 'keys'>): { at: number; shares: readonly number[] }[] {
+  const points: { at: number; shares: readonly number[] }[] = [];
+  clip.keys.forEach((key, k) => {
+    const before = clip.keys[k - 1];
+    if (before && key.ease === 'smooth') {
+      for (let piece = 1; piece < CLIP_SMOOTH_PIECES; piece++) {
+        const u = piece / CLIP_SMOOTH_PIECES;
+        const s = u * u * (3 - 2 * u);
+        points.push({ at: before.at + (key.at - before.at) * u, shares: before.shares.map((from, c) => from + (key.shares[c]! - from) * s) });
+      }
+    } else if (before && key.ease === 'snap') {
+      points.push({ at: key.at - Math.min(CLIP_SNAP_SECONDS, (key.at - before.at) / 2), shares: before.shares });
+    }
+    points.push({ at: key.at, shares: key.shares });
+  });
+  return points;
+}
+
+/**
+ * Shares of a clip's parts at `time` seconds: straight between the two break points around it
+ * (`clipPoints`), the first key before 0, the last after the end — what the published animation plays.
  */
 export function clipShares(clip: Pick<AssetClip, 'parts' | 'keys'>, time: number): Map<string, number> {
-  const keys = clip.keys;
-  let next = keys.findIndex(key => key.at > time);
-  if (next < 0) next = keys.length;
-  const before = keys[Math.max(0, next - 1)]!;
-  const after = keys[Math.min(keys.length - 1, next)]!;
+  const points = clipPoints(clip);
+  let next = points.findIndex(point => point.at > time);
+  if (next < 0) next = points.length;
+  const before = points[Math.max(0, next - 1)]!;
+  const after = points[Math.min(points.length - 1, next)]!;
   const span = after.at - before.at;
   const t = span > 0 ? Math.min(1, Math.max(0, (time - before.at) / span)) : 0;
   return new Map(clip.parts.map((part, index) => [part, before.shares[index]! + (after.shares[index]! - before.shares[index]!) * t]));

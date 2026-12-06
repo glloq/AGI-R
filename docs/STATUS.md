@@ -1,5 +1,24 @@
 # État du prototype AGI-R
 
+## Meshs : arrivée des clés de clips (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `fc304a0`. Documents : docs/49 § 7.6 bis, ADR 0100.
+
+**État : implémenté et testé (unitaire jusqu'au rig des salles, aléatoire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Document v6** : chaque clé de clip sauf la première a une **arrivée**, comme les gestes de R‑01 :
+  - douce : `smoothstep` en 8 morceaux ;
+  - régulière : l'absence du champ, ce que jouait la v5 ; la migration v5 → v6 est à l'identique ;
+  - sèche : la pose est tenue jusqu'à 10 ms avant la clé.
+- **Une seule source** (`clipPoints`) : l'atelier, le GLB (`LINEAR`) et le rig des salles suivent les mêmes points de cassure, sans écart.
+- **Atelier** : un champ « Arrivée » par clé. Arrivée douce pour un nouveau clip et une clé ajoutée au bout ; une clé ajoutée au milieu prend l'arrivée du tronçon. Une valeur remise à l'identique n'ajoute plus d'étape d'historique.
+- **Parité** : 25 clips au hasard, avec des arrivées tirées au hasard, sont rejoués par `ModelRig` à 1 mm près, y compris 6 ms avant et à l'instant de chaque clé sèche.
+- **Mesure** (pire cas permis, Node) : construire les animations prend 0,91 ms en arrivées régulières, 1,36 ms en douces, 0,73 ms en sèches ; le GLB fait environ 94, 103 et 96 Kio.
+- **Test navigateur corrigé** : le test « Ouvrir / Fermer » de `meshs-parts` échouait sous charge. Il lisait le titre d'annulation avant que la durée réglée y apparaisse ; il l'attend maintenant. Deux passes à 4 en parallèle : 4/4.
+- **Vérifications** : `typecheck`, `lint`, `build`, `import-graph --check` ; vitest complet : 196 fichiers, 3 009 réussis, 2 ignorés ; navigateur `meshs-parts` 4/4.
+- **Limites** : pas de courbe libre (poignées) ; une clé ajoutée au milieu d'une arrivée douce redessine la courbe à partir d'elle.
+- **Prochaine tâche** : aimant du couteau (sommets, milieux d'arêtes), ou pistes de clips dans la frise d'Animer.
+
 ## Meshs : couteau (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `4a5d312`. Document : docs/49 § 7.3 ter.

@@ -140,6 +140,8 @@ test('Meshs : « Ouvrir » et « Fermer » jouent la pièce dans sa durée, comm
   const seconds = page.locator(`[data-mesh-field="part-${id}-seconds"]`);
   await seconds.fill('1.5');
   await seconds.press('Enter');
+  // The setting written (the undo button names it) before the history is read.
+  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Régler la pièce mobile/);
   const undo = await page.locator('[data-mesh-undo]').getAttribute('title');
   const run = page.locator(`[data-mesh-part-run="${id}"]`);
   await expect(run).toHaveText('Ouvrir');
@@ -214,6 +216,12 @@ test('Meshs : un clip enchaîne deux pièces — clés, parts, jouer, publier ; 
   await at.fill('2.5');
   await at.press('Enter');
   await expect(clip.locator('h5')).toContainText('2,5 s');
+  // Arrival: smooth for a new key; the last one made sharp; none on the first key (the start).
+  await expect(page.locator('[data-mesh-field="clip-clip-key-0-ease"]')).toHaveCount(0);
+  await expect(page.locator('[data-mesh-field="clip-clip-key-1-ease"]')).toHaveValue('smooth');
+  await page.locator('[data-mesh-field="clip-clip-key-2-ease"]').selectOption('snap');
+  await expect(page.locator('[data-mesh-field="clip-clip-key-2-ease"]')).toHaveValue('snap');
+  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Régler une clé du clip/);
 
   // « Essayer » and « Jouer »: view only, nothing written.
   const undo = await page.locator('[data-mesh-undo]').getAttribute('title');

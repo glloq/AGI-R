@@ -265,14 +265,15 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
       else model.removePart(part.id);
     } },
     { name: 'clip', run: () => {
-      // Clips (document v5): new, keys added, moved, set, removed; parts in and out; preview.
+      // Clips (document v6): new, keys added, moved, set (shares, arrival), removed; parts in and out; preview.
       const clip = pick(model.asset.config.clips);
       const roll = next();
       if (!clip || roll < 0.2) { model.addClip(); return; }
       const index = Math.floor(next() * clip.keys.length);
       if (roll < 0.35) model.addClipKey(clip.id, next() < 0.5 ? undefined : amount(0, 32));
       else if (roll < 0.5) model.setClipKey(clip.id, index, { at: amount(-1, 35) });
-      else if (roll < 0.7) model.setClipKey(clip.id, index, { shares: { [pick(clip.parts)!]: amount(-0.2, 1.2) } }, next() < 0.5 ? 'clip-drag' : undefined);
+      else if (roll < 0.62) model.setClipKey(clip.id, index, { shares: { [pick(clip.parts)!]: amount(-0.2, 1.2) } }, next() < 0.5 ? 'clip-drag' : undefined);
+      else if (roll < 0.7) model.setClipKey(clip.id, index, { ease: pick(['smooth', 'linear', 'snap'] as const)! });
       else if (roll < 0.78) model.removeClipKey(clip.id, index);
       else if (roll < 0.86) model.setClipPart(clip.id, pick(model.asset.config.parts)?.id ?? 'x', next() < 0.5);
       else if (roll < 0.92) model.updateClip(clip.id, { input: pick(['in', 'value', 'loop'] as const)!, positions: next() < 0.5 ? undefined : { start: 0, step: 50 } });

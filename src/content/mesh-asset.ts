@@ -22,10 +22,11 @@ export const MESH_ASSET_FORMAT = 'agi-r-mesh-asset';
 /**
  * 2: `config.parts`, the moving parts (lot M10). 3: `collider` on mesh nodes, the asset's own
  * collision boxes (lot M10). 4: `positions` of a part moved by a number (its notches). 5:
- * `config.clips`, animation clips moving several parts by keys. Earlier versions are read and
- * migrated (no part, no collision box, no notches, no clip).
+ * `config.clips`, animation clips moving several parts by keys. 6: `ease` of a clip key, how the
+ * clip arrives at it (absent: steadily, as version 5 played it). Earlier versions are read and
+ * migrated (no part, no collision box, no notches, no clip, steady keys).
  */
-export const MESH_ASSET_VERSION = 5;
+export const MESH_ASSET_VERSION = 6;
 export const MESH_ASSET_ID = /^ast-[0-9a-f]{16}$/;
 
 export const MESH_ASSET_LIMITS = {
@@ -174,6 +175,12 @@ export const assetClipSchema = z.strictObject({
   keys: z.array(z.strictObject({
     at: num(0, MODEL_LIMITS.clipSeconds),
     shares: z.array(num(0, 1)).check(z.minLength(1), z.maxLength(ASSET_PART_LIMIT)),
+    /**
+     * Arrival at this key from the one before (version 6), as for R-01's gestures: `smooth` (slow
+     * start and end), `snap` (the previous pose held, then the jump) or steady (absent, `linear`).
+     * Meaningless on the first key.
+     */
+    ease: z.optional(z.enum(['smooth', 'linear', 'snap'])),
   })).check(z.minLength(2), z.maxLength(ASSET_CLIP_KEYS)),
 });
 export type AssetClip = z.infer<typeof assetClipSchema>;
@@ -399,7 +406,8 @@ export function migrateMeshAsset(raw: unknown): MeshAsset {
   if (typeof value.version !== 'number' || value.version > MESH_ASSET_VERSION) throw new Error(`Version d’asset ${String(value.version)} inconnue : mettez AGI-R à jour.`);
   // 1 → 2: moving parts appear (`config.parts`, none in a version 1 asset). 2 → 3: collision boxes
   // appear (`collider` on nodes, none before). 3 → 4: notches of parts (`positions`, none before).
-  // 4 → 5: clips (`config.clips`, none before). Each only adds optional data: the number changes.
+  // 4 → 5: clips (`config.clips`, none before). 5 → 6: arrival of clip keys (`ease`, absent: the
+  // steady arrival version 5 played). Each only adds optional data: the number changes.
   const migrated = value.version < MESH_ASSET_VERSION ? { ...value, version: MESH_ASSET_VERSION } : value;
   return meshAssetSchema.parse(migrated);
 }
