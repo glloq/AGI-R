@@ -1,5 +1,6 @@
 import { floorPlanRoom, ROOM_THEMES } from './floor-plan';
-import { roomSchema, type Entity, type FloorPlanInput, type Room } from './room';
+import { type Entity, type FloorPlanInput, type Room } from './room';
+import { roomSchema } from './room-migrations';
 import type { GallerySpec, GalleryWing } from './asset-gallery-specs';
 
 export { OBJECT_GALLERY, VOICE_GALLERY, type GallerySpec, type GalleryWing } from './asset-gallery-specs';

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { findLabScene, labCatalog } from '../src/content/lab-catalog';
-import { roomSchema, type Room } from '../src/content/room';
+import { type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { gameTerminals } from '../src/content/terminals';
 import { describeGameLevel, gameLevel } from '../src/content/game-export';
 import { trajectory } from '../src/core/benchmark-scenarios';

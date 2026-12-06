@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
-import { roomSchema, type Room } from '../src/content/room';
+import { type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { fromBase64, isRoomBundle, packRoomBundle, textureIdsOf, toBase64, unpackRoomBundle } from '../src/content/room-bundle';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3]);

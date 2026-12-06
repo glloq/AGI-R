@@ -1,6 +1,6 @@
 import { gatePorts, signalOrder, type Mechanism, type Room } from '../content/room';
 import { defaultPositions, positionAt, type Positions } from '../content/positions';
-import { compareNumber, comparesWith, type Comparison } from '../content/signal-migration';
+import { compareNumber, comparesWith, type Comparison } from '../content/signal-compare';
 
 export type Signal = boolean | number;
 type ReadInput = (port: string) => Signal | undefined;

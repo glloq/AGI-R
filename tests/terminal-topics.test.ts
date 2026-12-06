@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { migrateRoom, ROOM_SCHEMA_VERSION, roomSchema, type Room } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { terminalsLabRoom } from '../src/content/terminals-lab';
 import { lintTerminals } from '../src/content/terminal-lint';
 import { refChoices, termKinds } from '../src/content/terminal-parts';

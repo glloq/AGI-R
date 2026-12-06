@@ -1,5 +1,6 @@
 import { createClosedRoom } from './room-builder';
-import { roomSchema, type Room } from './room';
+import { type Room } from './room';
+import { roomSchema } from './room-migrations';
 
 /**
  * Gates of more than two inputs and the comparison of two numbers (docs/43, lot AT-12, schema

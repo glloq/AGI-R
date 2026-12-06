@@ -1,5 +1,6 @@
 import { createClosedRoom } from './room-builder';
-import { roomSchema, type Room } from './room';
+import { type Room } from './room';
+import { roomSchema } from './room-migrations';
 
 const lift = (id: string, label: string, x: number, mode: 'signal' | 'cycle' | 'auto', color: string) => ({
   id, label, position: [x, 0.03, -1.1], size: [0.8, 0.06, 0.8], color, solid: true,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { mechanismSchema, roomSchema, type Mechanism } from '../src/content/room';
+import { mechanismSchema, type Mechanism } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { addDetent, makeTravel, mechanismFields, mechanismHints, moveDetent, readTravel, removeDetent, resizePattern, shownNumber, storedNumber, type Field } from '../src/content/mechanism-fields';
 import { loadLabScenes } from './lab-scenes';
 

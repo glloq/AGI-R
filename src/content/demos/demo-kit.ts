@@ -2,7 +2,8 @@ import { floorPlanRoom } from '../floor-plan';
 import { createPiece } from '../pieces';
 import { rotateEntity } from '../room-edit';
 import type * as z from 'zod/mini';
-import { roomDocumentSchema, roomSchema, type Entity, type FloorPlanInput, type Room } from '../room';
+import { roomDocumentSchema, type Entity, type FloorPlanInput, type Room } from '../room';
+import { roomSchema } from '../room-migrations';
 
 /**
  * Building blocks of the player demos (ADR 0080): each demo is a room made the way an author makes

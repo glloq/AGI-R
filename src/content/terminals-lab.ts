@@ -1,5 +1,6 @@
 import { createClosedRoom } from './room-builder';
-import { roomSchema, type Room } from './room';
+import { type Room } from './room';
+import { roomSchema } from './room-migrations';
 
 /**
  * Programmable terminals (docs/47, ADR 0088): the scene the Lab, the tests and the guide share.

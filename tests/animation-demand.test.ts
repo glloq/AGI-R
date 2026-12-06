@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { animationPresets } from '../src/content/animation/presets';
 import { animationDemand } from '../src/rendering/animation/demand';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { animatedRoom, prop } from './animation-helpers';
 
 /** A room whose decor carries the given ready-made behaviours, each in its own clip. */

@@ -1,6 +1,7 @@
 import { insertPrefab } from './prefabs';
 import { createClosedRoom } from './room-builder';
-import { roomSchema, type Entity, type Room } from './room';
+import { type Entity, type Room } from './room';
+import { roomSchema } from './room-migrations';
 
 /** The three bays of the north wall, west to east. */
 export const SPEAKER_BAYS = ['intercom-code', 'pa-tune', 'speaker-order'] as const;

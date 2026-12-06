@@ -1,6 +1,7 @@
 import { insertPrefab } from './prefabs';
 import { createClosedRoom } from './room-builder';
-import { roomSchema, type Entity, type Room } from './room';
+import { type Entity, type Room } from './room';
+import { roomSchema } from './room-migrations';
 
 /**
  * Robotic cell (ADR 0065, docs/asset-bras-robotique.md): a room of 7 × 6 m. Against the north wall,

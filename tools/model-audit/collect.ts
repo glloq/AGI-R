@@ -6,7 +6,8 @@ import { InstancedMesh, Matrix4, Mesh, Vector3, type BufferGeometry } from 'thre
 import { kitAssetFor, kitAssetIds, kitAssets, kitColors, kitFinish, type KitAssetId } from '../../src/content/asset-kit';
 import { labCatalog } from '../../src/content/lab-catalog';
 import { campaignRooms } from '../../src/content/campaign';
-import { roomSchema, type Mechanism } from '../../src/content/room';
+import { type Mechanism } from '../../src/content/room';
+import { roomSchema } from '../../src/content/room-migrations';
 import { buildKitAsset, KIT_TRIANGLE_BUDGET, kitSoups } from '../../src/rendering/kit/build';
 import { Mesher } from '../../src/rendering/kit/mesher';
 import { LOWPOLY_ROBOT_BUDGET, LowPolyRobot } from '../../src/rendering/robot-lowpoly';

@@ -128,7 +128,7 @@ test('le robot monte l’escalier marche par marche jusqu’au palier, puis le r
 });
 
 test('le schéma refuse un escalier trop raide, solide ou sans sens de montée', async () => {
-  const { roomSchema } = await import('../src/content/room');
+  const { roomSchema } = await import('../src/content/room-migrations');
   const withStairs = (stairs: object) => ({ ...stairsRoom, entities: [...shell.entities, { id: 'stairs', label: 'Escalier', position: [0, 0.4, 0.7], size: [0.8, 0.8, 1.2], color: '#8a9aa3', solid: false, ...stairs }] });
   expect(() => roomSchema.parse(withStairs({ shape: 'stairs', slope: '-z' }))).toThrow(/trop raide/);
   expect(() => roomSchema.parse(withStairs({ shape: 'stairs' }))).toThrow(/pente/);

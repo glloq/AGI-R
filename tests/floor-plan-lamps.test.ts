@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { applyFloorPlan, checkFloorPlan, editLamp, floorPlanRoom, LAMP_LOOK_SPECS, moveRoom, ownRoomLamps, planLamps, roomLampLook, roomLights, singleRoomPlan, type LampLook } from '../src/content/floor-plan';
 import { placeLamp } from '../src/content/floor-plan-ops';
 import { kitAssetFits, kitAssets, type KitAssetId } from '../src/content/asset-kit';
-import { floorPlanSchema, migrateRoom, ROOM_SCHEMA_VERSION, roomSchema, type FloorPlan } from '../src/content/room';
+import { floorPlanSchema, ROOM_SCHEMA_VERSION, type FloorPlan } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 
 /** A lit office 8 × 6 m (x −4..4, z −3..3) and an unlit store east of it. */
 const plan = (): FloorPlan => {

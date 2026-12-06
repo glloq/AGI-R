@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { meshRegistry } from '../src/runtime/mesh-registry';
 import { World } from '../src/runtime/world';
 import { animatedRoom, prop, ticks } from './animation-helpers';

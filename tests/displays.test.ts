@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createPiece, pieceMount } from '../src/content/pieces';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { createClosedRoom } from '../src/content/room-builder';
 import { resizeRoom, roomSize } from '../src/content/room-edit';
 import { buildTemplate } from '../src/content/room-templates';

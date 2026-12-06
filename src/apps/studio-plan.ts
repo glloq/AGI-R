@@ -1,4 +1,5 @@
-import { roomSchema, spectrum, type Entity, type Room } from '../content/room';
+import { spectrum, type Entity, type Room } from '../content/room';
+import { roomSchema } from '../content/room-migrations';
 import { describeError } from '../content/validation-messages';
 import { kitAssetFits, kitAssetFor, kitAssetIds, kitAssets } from '../content/asset-kit';
 import { rotateEntity } from '../content/room-edit';

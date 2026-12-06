@@ -1,5 +1,6 @@
 import { createClosedRoom } from './room-builder';
-import { roomSchema, type Entity, type Room } from './room';
+import { type Entity, type Room } from './room';
+import { roomSchema } from './room-migrations';
 import { applyRoomStyle } from './room-styles';
 
 type Vec3 = [number, number, number];

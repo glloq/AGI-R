@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { ROOM_SCHEMA_VERSION, roomSchema, type Entity, type Room } from './room';
+import { currentRoomSchema, ROOM_SCHEMA_VERSION, type Entity, type Room } from './room';
 
 const dimensions = z.strictObject({
   // Up to 12 × 12 m and 4 m high: rooms at human scale for a 38 cm robot.
@@ -17,7 +17,7 @@ export function createClosedRoom(id: string, title: string, input: z.input<typeo
   const vertical: Entity['size'] = [thickness, height, depth];
   const cross: Entity['size'] = [width + 2 * thickness, height, thickness];
   const horizontal: Entity['size'] = [width + 2 * thickness, thickness, depth + 2 * thickness];
-  return roomSchema.parse({
+  return currentRoomSchema.parse({
     schemaVersion: ROOM_SCHEMA_VERSION, id, title, spawn: [0, 0, 0],
     entities: [
       slab('floor', 'Sol', [0, -thickness / 2, 0], horizontal, '#354953'),

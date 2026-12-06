@@ -1,6 +1,7 @@
 import { insertPrefab } from './prefabs';
 import { createClosedRoom } from './room-builder';
-import { roomSchema, type Entity, type Room } from './room';
+import { type Entity, type Room } from './room';
+import { roomSchema } from './room-migrations';
 
 /**
  * Basic puzzle objects of lot 22 (docs/38), each one drawn for the mechanism it carries, in one

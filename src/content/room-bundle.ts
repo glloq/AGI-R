@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
-import { roomSchema, type Room } from './room';
+import { type Room } from './room';
+import { roomSchema } from './room-migrations';
 import { TEXTURE_ID } from './surface-materials';
 import { MAX_TEXTURE_BYTES, MAX_TEXTURES, sniffImage } from './texture-import';
 import { MODEL_ID, MODEL_LIMITS, modelManifestSchema, type ModelManifest } from './model-manifest';

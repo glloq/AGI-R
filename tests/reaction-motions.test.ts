@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { migrateRoom, roomSchema, type Room } from '../src/content/room';
+import { type Room } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { reactionClips } from '../src/content/reaction-clips';
 import { motionSummary, stepText } from '../src/content/reaction-words';
 import { World } from '../src/runtime/world';

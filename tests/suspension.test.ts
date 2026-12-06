@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
-import { roomSchema, type Entity } from '../src/content/room';
+import { type Entity } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { CHASSIS, sampleTracks, Spring, suspensionPose, TRACKS } from '../src/runtime/suspension';
 import { World } from '../src/runtime/world';
 

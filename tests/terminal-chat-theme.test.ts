@@ -1,7 +1,8 @@
 // Thèmes « messagerie » du terminal (docs/50, ADR 0094, salle v46) : valeurs du schéma,
 // migration additive, thème des terminaux créés à partir de maintenant, anciens inchangés.
 import { describe, expect, it } from 'vitest';
-import { migrateRoom, ROOM_SCHEMA_VERSION, roomSchema, type Room } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { isChatTheme, NEW_TERMINAL_THEME, terminalsSchema, terminalThemes, terminalThemeWords } from '../src/content/terminals';
 import { fromTemplate, passwordProgram, terminalTemplates } from '../src/content/terminal-templates';
 import { terminalsLabRoom } from '../src/content/terminals-lab';

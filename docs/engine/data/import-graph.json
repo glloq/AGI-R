@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 430,
- "lines": 95896,
+ "modules": 432,
+ "lines": 95967,
  "edges": {
-  "static": 1276,
-  "type": 392,
+  "static": 1286,
+  "type": 427,
   "dynamic": 178
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 112,
-   "lines": 30784
+   "lines": 30789
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 157,
-   "lines": 26532
+   "modules": 159,
+   "lines": 26597
   },
   {
    "folder": "core",
@@ -41,7 +41,7 @@
   {
    "folder": "rendering",
    "modules": 86,
-   "lines": 24113
+   "lines": 24114
   },
   {
    "folder": "runtime",
@@ -74,8 +74,8 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 280,
-   "type": 75,
+   "static": 284,
+   "type": 76,
    "dynamic": 12
   },
   {
@@ -144,7 +144,7 @@
   {
    "from": "rendering",
    "to": "content",
-   "static": 42,
+   "static": 43,
    "type": 59,
    "dynamic": 0
   },
@@ -199,21 +199,15 @@
    "fanIn": 1
   },
   {
-   "file": "content/room.ts",
-   "lines": 1665,
-   "fanOut": 18,
-   "fanIn": 88
-  },
-  {
    "file": "apps/automation-editor/reactions-panel.ts",
-   "lines": 1549,
+   "lines": 1550,
    "fanOut": 20,
    "fanIn": 1
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1442,
-   "fanOut": 25,
+   "lines": 1443,
+   "fanOut": 26,
    "fanIn": 1
   },
   {
@@ -239,6 +233,12 @@
    "lines": 1258,
    "fanOut": 23,
    "fanIn": 1
+  },
+  {
+   "file": "content/room.ts",
+   "lines": 1224,
+   "fanOut": 17,
+   "fanIn": 52
   },
   {
    "file": "apps/automation-editor/index.ts",
@@ -274,7 +274,7 @@
    "file": "content/asset-kit.ts",
    "lines": 910,
    "fanOut": 0,
-   "fanIn": 24
+   "fanIn": 25
   },
   {
    "file": "apps/terminal-editor/index.ts",
@@ -334,7 +334,11 @@
  "mostImported": [
   {
    "file": "content/room.ts",
-   "fanIn": 88
+   "fanIn": 52
+  },
+  {
+   "file": "content/room-migrations.ts",
+   "fanIn": 43
   },
   {
    "file": "content/room-builder.ts",
@@ -349,11 +353,11 @@
    "fanIn": 27
   },
   {
-   "file": "apps/dom.ts",
-   "fanIn": 24
+   "file": "content/asset-kit.ts",
+   "fanIn": 25
   },
   {
-   "file": "content/asset-kit.ts",
+   "file": "apps/dom.ts",
    "fanIn": 24
   },
   {
@@ -387,10 +391,6 @@
   {
    "file": "content/room-edit.ts",
    "fanIn": 16
-  },
-  {
-   "file": "content/floor-plan.ts",
-   "fanIn": 15
   }
  ],
  "dynamicImports": [
@@ -576,7 +576,7 @@
  "reach": {
   "player": {
    "modules": 192,
-   "lines": 47955,
+   "lines": 47274,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -635,7 +635,7 @@
     "content/robot-modes.ts",
     "content/room-edit.ts",
     "content/room.ts",
-    "content/signal-migration.ts",
+    "content/signal-compare.ts",
     "content/static-entity.ts",
     "content/surface-materials.ts",
     "content/terminal-screen.ts",
@@ -774,8 +774,8 @@
    ]
   },
   "lab": {
-   "modules": 201,
-   "lines": 48984,
+   "modules": 203,
+   "lines": 49014,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -841,8 +841,10 @@
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
+    "content/room-migrations.ts",
     "content/room-template-list.ts",
     "content/room.ts",
+    "content/signal-compare.ts",
     "content/signal-migration.ts",
     "content/static-entity.ts",
     "content/surface-materials.ts",
@@ -982,8 +984,8 @@
    ]
   },
   "studio2d": {
-   "modules": 93,
-   "lines": 27823,
+   "modules": 95,
+   "lines": 27856,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1032,7 +1034,9 @@
     "content/robot-modes.ts",
     "content/room-builder.ts",
     "content/room-edit.ts",
+    "content/room-migrations.ts",
     "content/room.ts",
+    "content/signal-compare.ts",
     "content/signal-migration.ts",
     "content/speaker-prefabs.ts",
     "content/surface-materials.ts",
@@ -1083,7 +1087,7 @@
   },
   "benchmark": {
    "modules": 183,
-   "lines": 46350,
+   "lines": 45669,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1136,7 +1140,7 @@
     "content/robot-modes.ts",
     "content/room-edit.ts",
     "content/room.ts",
-    "content/signal-migration.ts",
+    "content/signal-compare.ts",
     "content/static-entity.ts",
     "content/surface-materials.ts",
     "content/terminal-screen.ts",
@@ -1273,7 +1277,7 @@
   },
   "session": {
    "modules": 178,
-   "lines": 45577,
+   "lines": 44896,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1322,7 +1326,7 @@
     "content/robot-modes.ts",
     "content/room-edit.ts",
     "content/room.ts",
-    "content/signal-migration.ts",
+    "content/signal-compare.ts",
     "content/static-entity.ts",
     "content/surface-materials.ts",
     "content/terminal-screen.ts",
@@ -2445,6 +2449,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     },
     {
@@ -3257,7 +3265,7 @@
      "kind": "static"
     },
     {
-     "to": "content/room.ts",
+     "to": "content/room-migrations.ts",
      "kind": "static"
     },
     {
@@ -3686,7 +3694,7 @@
      "kind": "static"
     },
     {
-     "to": "content/signal-migration.ts",
+     "to": "content/signal-compare.ts",
      "kind": "static"
     },
     {
@@ -4121,6 +4129,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     },
     {
@@ -4575,6 +4587,10 @@
      "kind": "static"
     },
     {
+     "to": "content/room-migrations.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/asset-kit.ts",
      "kind": "static"
     },
@@ -4702,6 +4718,10 @@
      "kind": "static"
     },
     {
+     "to": "content/room-migrations.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/validation-messages.ts",
      "kind": "static"
     },
@@ -4756,7 +4776,7 @@
      "kind": "static"
     },
     {
-     "to": "content/room.ts",
+     "to": "content/room-migrations.ts",
      "kind": "static"
     },
     {
@@ -4896,6 +4916,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     },
     {
@@ -5499,6 +5523,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     },
     {
@@ -5516,6 +5544,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     },
     {
@@ -5541,6 +5573,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -5554,6 +5590,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     },
     {
@@ -5617,6 +5657,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -5678,6 +5722,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -5735,6 +5783,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -5761,6 +5813,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -5799,6 +5855,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -5875,6 +5935,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -5896,6 +5960,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -5952,6 +6020,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -6059,6 +6131,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -6068,6 +6144,10 @@
    "imports": [
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     },
     {
@@ -6089,6 +6169,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     },
     {
@@ -6166,6 +6250,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -6535,6 +6623,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -6561,6 +6653,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -6582,7 +6678,7 @@
      "kind": "type"
     },
     {
-     "to": "content/signal-migration.ts",
+     "to": "content/signal-compare.ts",
      "kind": "static"
     }
    ]
@@ -6605,6 +6701,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     },
     {
@@ -6670,6 +6770,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -6708,6 +6812,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -6721,6 +6829,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -6954,6 +7066,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     },
     {
@@ -6971,6 +7087,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -6988,6 +7108,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -7105,6 +7229,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -7243,6 +7371,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -7273,6 +7405,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -7295,6 +7431,10 @@
    "imports": [
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     },
     {
@@ -7342,6 +7482,23 @@
     {
      "to": "content/room.ts",
      "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/room-migrations.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/signal-migration.ts",
+     "kind": "static"
     }
    ]
   },
@@ -7423,10 +7580,6 @@
      "kind": "static"
     },
     {
-     "to": "content/signal-migration.ts",
-     "kind": "static"
-    },
-    {
      "to": "content/answers.ts",
      "kind": "static"
     },
@@ -7474,10 +7627,22 @@
    ]
   },
   {
+   "file": "content/signal-compare.ts",
+   "imports": []
+  },
+  {
    "file": "content/signal-migration.ts",
    "imports": [
     {
      "to": "content/positions.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/signal-compare.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/signal-compare.ts",
      "kind": "static"
     }
    ]
@@ -7491,6 +7656,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     },
     {
@@ -7512,6 +7681,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -7542,6 +7715,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -7572,6 +7749,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -7804,6 +7985,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -7842,6 +8027,10 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -7914,7 +8103,7 @@
      "kind": "static"
     },
     {
-     "to": "content/signal-migration.ts",
+     "to": "content/signal-compare.ts",
      "kind": "static"
     },
     {
@@ -8017,7 +8206,7 @@
      "kind": "static"
     },
     {
-     "to": "content/signal-migration.ts",
+     "to": "content/signal-compare.ts",
      "kind": "static"
     },
     {
@@ -9748,6 +9937,10 @@
      "kind": "static"
     },
     {
+     "to": "content/room-migrations.ts",
+     "kind": "static"
+    },
+    {
      "to": "rendering/kit/scene.ts",
      "kind": "static"
     },
@@ -10137,7 +10330,7 @@
      "kind": "static"
     },
     {
-     "to": "content/signal-migration.ts",
+     "to": "content/signal-compare.ts",
      "kind": "static"
     },
     {
@@ -10528,7 +10721,7 @@
      "kind": "static"
     },
     {
-     "to": "content/signal-migration.ts",
+     "to": "content/signal-compare.ts",
      "kind": "static"
     }
    ]

@@ -1,4 +1,4 @@
-import { roomSchema, type Entity, type Room } from './room';
+import { currentRoomSchema, type Entity, type Room } from './room';
 import { isPictureId } from './surface-materials';
 
 type Surface = NonNullable<Entity['surface']>;
@@ -113,5 +113,5 @@ export function applyRoomStyle(room: Room, style: RoomStyleId): Room {
     return entity;
   });
   // The style sets the mood; the author's fill suns stay (they are not part of a style).
-  return roomSchema.parse({ ...room, lighting: { ...preset.lighting, ...(room.lighting?.fill ? { fill: room.lighting.fill } : {}) }, entities });
+  return currentRoomSchema.parse({ ...room, lighting: { ...preset.lighting, ...(room.lighting?.fill ? { fill: room.lighting.fill } : {}) }, entities });
 }

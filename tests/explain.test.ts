@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { roomSchema, type Room } from '../src/content/room';
+import { type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { buildTemplate } from '../src/content/room-templates';
 import { causes, explain, type ExplainNode } from '../src/runtime/explain';
 import type { Signal } from '../src/runtime/signals';

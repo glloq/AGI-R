@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LAB_SHOWCASE, findLabScene, groupedLabEntries, inShowcase, labCatalog, labEntries, labShowcase } from '../src/content/lab-catalog';
 import { createClosedRoom } from '../src/content/room-builder';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { isLevelContainer, levelFile, unpackLevelContainer } from '../src/content/level-container';
 
 describe('« Charger » : un choix court et trié (ADR 0096)', () => {

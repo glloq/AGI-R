@@ -1,5 +1,25 @@
 # État du prototype AGI-R
 
+## Lot G1 (assainir le socle), première tranche : C1 et C2 (2026-12-06)
+
+Base `60f4bc1`, branche `claude/loving-hopper-lekix9`. Plan : [docs/52](52-produit-final-jeu.md), [ADR 0101](adr/0101-produit-final-jeu-autonome.md) DP3.
+
+**État : C1 et C2 implémentés et testés ; C8, C3 et C4 restent à faire ; G1 non terminé.**
+
+- **C1, comparateur hors des migrations** : `comparesWith`, `compareNumber`, `comparisonText` et le type `Comparison` passent dans `src/content/signal-compare.ts` ; `signal-migration.ts` les réexporte pour l'existant. Le runtime (`signals.ts`, `explain.ts`) et les panneaux importent le nouveau module.
+- **Migrations hors du chemin du jeu** : la chaîne v1 → v47 (`migrateRoom`, `roomSchema`) quitte `room.ts` pour `src/content/room-migrations.ts`. `room.ts` expose `currentRoomSchema` (version courante seulement). `World`, le plan au sol, les gabarits, les styles, les prefabs, le constructeur de salles et la campagne valident avec `currentRoomSchema`. Le Studio, le Lab, l'import et `presentation.ts` gardent `roomSchema` (migrations).
+- **C2, salles livrées en version courante** : les 18 salles de `src/content/*.json` encore en v1 sont réécrites en v47 par la migration, hors ligne. Pour chacune, le contrôle vérifie que `currentRoomSchema` sur le nouveau fichier donne le même document que `roomSchema` sur l'ancien (`toEqual`). Trois tests qui composaient d'anciens opérateurs (seuil, somme et sélecteur d'angles) lisent désormais des copies v1 figées (`tests/fixtures/legacy-v1/`) via `roomSchema`. Ce sont des tests de migration.
+- **Garde-fous** (`tests/architecture.test.ts`) :
+  - la fermeture statique de `src/apps/play.ts` contient `content/signal-compare.ts` et aucun module `*migration*` ;
+  - aucune salle versionnée de `src/` n'est sous `ROOM_SCHEMA_VERSION` (les fragments sans version de la campagne sont assemblés puis validés en salle courante).
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npm run audit:imports` : 432 modules, 1 286 imports, 0 cycle, 0 frontière ;
+  - `npx vitest run --maxWorkers=2` : 187 fichiers, 2 810 réussis, 2 ignorés ;
+  - `npm run build` : construit.
+- **Limite** : le jeu n'a pas encore de point d'entrée séparé (G2). Le gain en octets ne se mesurera qu'avec lui ; aucun chiffre n'est donné ici.
+- **Suite** : C8 (une seule table des profils graphiques), puis C3/C4 (un chargeur de niveau unique, `ValidRoom`).
+
 ## Synchronisation avec `main` et fusion (2026-12-06)
 
 Branche `claude/loving-hopper-lekix9` fusionnée avec `main` (`058a248` : terminaux en messagerie, fils de discussion, modes du robot, Resource Monitor, schéma v47).

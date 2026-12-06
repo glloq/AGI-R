@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { roomSchema, type Room } from '../src/content/room';
+import { type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import {
   addConsoleFaces, addElement, addNode, blankElement, getIn, messageTable, renameMessage, setIn, setProgram,
 } from '../src/content/terminal-edit';

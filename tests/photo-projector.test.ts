@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { levelIssues } from '../src/content/level-checks';
 import { photoProjectorRoom } from '../src/content/photo-optics-scenes';
-import { MAX_PHOTO_PROJECTORS, migrateRoom, roomSchema, ROOM_SCHEMA_VERSION, type Entity, type Room } from '../src/content/room';
+import { MAX_PHOTO_PROJECTORS, ROOM_SCHEMA_VERSION, type Entity, type Room } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { createClosedRoom } from '../src/content/room-builder';
 import { positionsOfDetents } from '../src/content/positions';
 import { PHOTO_LIMITS } from '../src/runtime/optics/photo-path';

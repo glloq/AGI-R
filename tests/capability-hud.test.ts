@@ -8,7 +8,8 @@ import {
   capabilityHudState, capabilityIds, capabilityKnownAtStart, capabilityOffered, capabilityOps, capabilityRefusal, capabilityStatus, type CapabilityId,
 } from '../src/content/level-settings';
 import { stepFamily, stepText } from '../src/content/reaction-words';
-import { migrateRoom, roomSchema, ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { RobotCapabilities, type CapabilityChange } from '../src/runtime/capabilities';
 import { replay, roomFingerprint } from '../src/runtime/replay';
 import { World } from '../src/runtime/world';

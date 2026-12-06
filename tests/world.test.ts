@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import fixture from '../src/content/reference.json';
-import { ROOM_SCHEMA_VERSION, roomSchema } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { EngineClock, type RenderRate } from '../src/core/clock';
 import { World } from '../src/runtime/world';
 
@@ -85,7 +86,7 @@ it('transfère un module unique entre le sol, le robot et un socle qui ouvre la 
 });
 
 it('propage un seuil et deux inversions dans l’ordre des dépendances', async () => {
-  const { default: room } = await import('../src/content/angle-lab.json');
+  const { default: room } = await import('./fixtures/legacy-v1/angle-lab.json');
   const operator = (id: string, mechanism: unknown) => ({
     id, label: id, position: [8, 2, 8], size: [0.1, 0.1, 0.1], color: '#000000', solid: false, mechanism,
   });
@@ -103,7 +104,8 @@ it('propage un seuil et deux inversions dans l’ordre des dépendances', async 
     { from: 'crank', to: 'threshold' },
     ...room.links,
   ];
-  const world = new World({ ...room, entities, links });
+  // Former threshold and inverters (v1 fixture), through the migrations.
+  const world = new World(roomSchema.parse({ ...room, entities, links }));
   expect(world.active('sink')).toBe(false);
   expect(world.interact('crank')).toBe(true);
   expect(world.active('sink')).toBe(true);
@@ -111,7 +113,7 @@ it('propage un seuil et deux inversions dans l’ordre des dépendances', async 
     { from: 'invert-two', to: 'invert-one' },
     { from: 'invert-one', to: 'invert-two' },
   ];
-  expect(() => new World({ ...room, entities, links: cycle })).toThrow(/Cycle combinatoire/);
+  expect(() => new World(roomSchema.parse({ ...room, entities, links: cycle }))).toThrow(/Cycle combinatoire/);
 });
 
 it('réfléchit le rayon vers le détecteur et tient compte d’un obstacle', async () => {
@@ -185,11 +187,12 @@ it('valide chaque port individuellement et détecte un cycle par la seconde entr
 });
 
 it('compose les angles puis reconnaît une cible au passage par zéro', async () => {
-  const { default: room } = await import('../src/content/angle-lab.json');
+  const { default: room } = await import('./fixtures/legacy-v1/angle-lab.json');
   const node = (id: string, mechanism: unknown) => ({
     id, label: id, position: [0, 2.5, 0], size: [0.2, 0.2, 0.2], solid: false, color: '#75a6bb', mechanism,
   });
-  const world = new World({ ...room, entities: [
+  // Former angle engine (v1 fixture), through the migrations.
+  const world = new World(roomSchema.parse({ ...room, entities: [
     ...room.entities,
     node('sum', { type: 'angle-sum' }),
     node('aligned', { type: 'angle-window', target: 2 * Math.PI, tolerance: 0.01 }),
@@ -203,7 +206,7 @@ it('compose les angles puis reconnaît une cible au passage par zéro', async ()
     { from: 'aligned', to: 'either', input: 'a' },
     { from: 'aligned', to: 'exclusive', input: 'a' },
     { from: 'either', to: 'exclusive', input: 'b' },
-  ] });
+  ] }));
   expect(world.active('aligned')).toBe(true);
   expect(world.interact('crank')).toBe(true);
   expect(world.angle('mirror')).toBeCloseTo(2 * Math.PI);

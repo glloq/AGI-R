@@ -1,5 +1,5 @@
 import { gatePorts, isOptionalInput, ports, type Mechanism, type Room } from '../content/room';
-import { comparesWith } from '../content/signal-migration';
+import { comparesWith } from '../content/signal-compare';
 import type { Signal } from './signals';
 import type { PathEnd } from './optics/trace';
 

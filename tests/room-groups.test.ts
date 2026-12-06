@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { floorPlanRoom, officeFloorPlan } from '../src/content/floor-plan';
 import { createPiece } from '../src/content/pieces';
 import { createClosedRoom } from '../src/content/room-builder';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { planRoomGroups } from '../src/content/room-groups';
 
 describe('arborescence par pièces', () => {

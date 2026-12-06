@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { createPiece, pieceMount } from '../src/content/pieces';
 import { buildTemplate, roomTemplates, type TemplateId } from '../src/content/room-templates';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { aimAngles, aimEntity, arrange, overlapping, placeOn, surfaceHit } from '../src/runtime/placement';
 import { lightDirection } from '../src/runtime/lighting';
 

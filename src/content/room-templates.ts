@@ -1,7 +1,7 @@
 import { roomTemplates, type TemplateId } from './room-template-list';
 import { kitColliders } from './asset-kit';
 import { createClosedRoom } from './room-builder';
-import { roomSchema, type Entity, type Room } from './room';
+import { currentRoomSchema, type Entity, type Room } from './room';
 
 /**
  * Room models of AGI-R Studio: closed, windowless rooms that stay fully editable (size,
@@ -180,7 +180,7 @@ export function buildTemplate(template: TemplateId, size: TemplateSize, id = 'st
       break;
     }
   }
-  return roomSchema.parse({
+  return currentRoomSchema.parse({
     ...room, spawn,
     // Closed rooms: a soft overhead key light casts the room's cached shadows, three faint fill
     // suns give every face its own shade (ADR 0018); optics stays dark.

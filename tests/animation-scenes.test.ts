@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { findLabScene } from '../src/content/lab-catalog';
 import { animationStressRoom, stressCapacity, stressKinds, stressLevels } from '../src/content/animation-stress';
-import { roomSchema, type Room } from '../src/content/room';
+import { type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { levelIssues } from '../src/content/level-checks';
 import { World } from '../src/runtime/world';
 import { at, clipState, ticks } from './animation-helpers';

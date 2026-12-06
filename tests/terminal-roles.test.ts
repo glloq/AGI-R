@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { moodRoom } from '../src/content/mood-lab';
-import { roomSchema, type Room } from '../src/content/room';
+import { type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { lintTerminals } from '../src/content/terminal-lint';
 import { addPasswordProgram, otherTemplates, plainTerminalAsk, terminalRoles } from '../src/content/terminal-roles';
 import { terminalTemplates } from '../src/content/terminal-templates';

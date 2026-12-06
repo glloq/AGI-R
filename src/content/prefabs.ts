@@ -4,7 +4,7 @@ import { robotArmPrefabs } from './robot-arm-prefabs';
 import { doorPrefabs2 } from './door-prefabs-2';
 import { speakerPrefabs } from './speaker-prefabs';
 import { surveillancePrefabs } from './surveillance-prefabs';
-import { roomSchema, type Entity, type Room } from './room';
+import { currentRoomSchema, type Entity, type Room } from './room';
 import { degreesOf, describePositions } from './positions';
 
 type Position = Entity['position'];
@@ -301,5 +301,5 @@ export function insertPrefab(room: Room, prefabId: string, offset: Position, def
   }
 
   append(prefabId, `${prefabId}-${serial}`, offset);
-  return roomSchema.parse({ ...room, entities, links });
+  return currentRoomSchema.parse({ ...room, entities, links });
 }

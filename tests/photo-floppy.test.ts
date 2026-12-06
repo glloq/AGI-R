@@ -6,7 +6,7 @@ import manifest from '../src/content/connection-campaign.json';
 import { Journey } from '../src/runtime/journey';
 import { projectedInFrame, RobotProjector } from '../src/runtime/robot-projector';
 import { World } from '../src/runtime/world';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 
 const disk = (id: string, extra: Record<string, unknown> = {}) => ({
   id, label: id.toUpperCase(), position: [1.2, 0.01, 1.2], size: [0.12, 0.02, 0.12], color: '#d83a3a', solid: false,

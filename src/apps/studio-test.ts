@@ -1,5 +1,5 @@
 import { reportBoot } from '../loading/browser';
-import { roomSchema } from '../content/room';
+import { roomSchema } from '../content/room-migrations';
 import { importRoomModel, type RoomModel } from '../rendering/glb';
 import type { KitPack } from '../rendering/kit/pack';
 import { layout } from './layout';

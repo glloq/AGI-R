@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { levelNeeds } from '../src/content/level-needs';
 import { presentationRoom } from '../src/content/presentation-maps';
 import { buildTemplate } from '../src/content/room-templates';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { hangarRoom } from '../src/content/demos/hangar';
 import { optiqueRoom } from '../src/content/demos/optique';
 

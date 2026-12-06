@@ -2,7 +2,8 @@ import { AmbientLight, Box3, DirectionalLight, Group, PerspectiveCamera, Scene, 
 import { createPiece } from '../content/pieces';
 import { insertPrefab } from '../content/prefabs';
 import { buildTemplate, type TemplateId } from '../content/room-templates';
-import { ROOM_SCHEMA_VERSION, roomSchema, type Room } from '../content/room';
+import { ROOM_SCHEMA_VERSION, type Room } from '../content/room';
+import { roomSchema } from '../content/room-migrations';
 import { KitLibrary } from './kit/scene';
 import { nextPaint } from '../loading/browser';
 

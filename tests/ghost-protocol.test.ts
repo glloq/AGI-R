@@ -2,7 +2,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { archivesRoom } from '../src/content/archives-lab';
-import { roomSchema, type Room } from '../src/content/room';
+import { type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { GHOST_MESSAGE, World } from '../src/runtime/world';
 
 const terminalOf = (room: Room) => room.entities.find(entity => entity.id === 'terminal')!;

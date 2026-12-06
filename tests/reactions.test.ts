@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { migrateRoom, roomSchema, ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';
 import { animatedRoom, light, logic, prop, ticks, toggle } from './animation-helpers';
 

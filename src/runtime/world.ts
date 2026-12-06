@@ -29,7 +29,7 @@ import { traceOptics, type OpticalResult } from './optics/trace';
 import { intersectBox } from '../core/segment';
 import { CommandBus, EventBus } from '../core/bus';
 import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
-import { ports, roomSchema, type Entity, type Mechanism, type Room } from '../content/room';
+import { currentRoomSchema, ports, type Entity, type Mechanism, type Room } from '../content/room';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 import { clampAimFor, HEAD, ROBOT_MODES, RobotBody } from './robot-body';
@@ -263,7 +263,7 @@ export class World {
   }
 
   constructor(input: unknown, options: WorldOptions = {}) {
-    this.room = roomSchema.parse(input);
+    this.room = currentRoomSchema.parse(input);
     this.entities = new Map(this.room.entities.map(entity => [entity.id, entity]));
     // Reactions command inputs as a link would: from a virtual source the world holds (docs/45).
     const commanded = this.room.reactions?.length ? commandedInputs(this.room.reactions) : new Map<string, 'boolean' | 'number'>();

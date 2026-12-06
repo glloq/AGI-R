@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
-import { roomSchema, type Room } from '../src/content/room';
+import { type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { isLevelContainer, LEVEL_CONTAINER_VERSION, packLevelContainer, unpackLevelContainer } from '../src/content/level-container';
 import { packRoomBundle } from '../src/content/room-bundle';
 

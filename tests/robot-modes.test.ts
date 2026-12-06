@@ -1,7 +1,8 @@
 // Modes du robot (ADR 0092) : contrat v44, profils, monde, scène Lab, instantané et rejeu.
 import { describe, expect, it } from 'vitest';
 import { robotModeCatalog } from '../src/content/capability-catalog';
-import { migrateRoom, roomSchema, ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { allowedRobotModes, robotModeIds, robotModeRefusal, robotModesSchema, startRobotMode } from '../src/content/robot-modes';
 import { robotModesLabRoom } from '../src/content/robot-modes-lab';
 import { simulateTick, replay, roomFingerprint } from '../src/runtime/replay';

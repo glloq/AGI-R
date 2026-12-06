@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
 import slider from '../src/content/slider-lab.json';
 import terminal from '../src/content/terminal-lab.json';
-import optics from '../src/content/optics-lab.json';
+import optics from './fixtures/legacy-v1/optics-lab.json';
 import { World } from '../src/runtime/world';
+import { roomSchema } from '../src/content/room-migrations';
 
 it('valide les réponses locales et respecte la portée', () => {
   const world = new World(terminal);
@@ -33,13 +34,14 @@ it('refuse une rétroaction sans mémoire du détecteur vers son miroir', () => 
     id: 'selector', label: 'Sélecteur', color: '#000000', solid: false,
     size: [0.1, 0.1, 0.1], position: [0, 1, 0], mechanism: { type: 'angle-select' },
   };
-  expect(() => new World({
+  // Former angle selector (v1 fixture): the cycle survives the migration and is still refused.
+  expect(() => new World(roomSchema.parse({
     ...optics, entities: [...optics.entities, selector],
     links: [
       { from: 'receiver', to: 'selector', input: 'select' },
       { from: 'selector', to: 'mirror' },
     ],
-  })).toThrow(/Cycle combinatoire/);
+  }))).toThrow(/Cycle combinatoire/);
 });
 
 it('allume un projecteur et libère son faisceau avec un obstacle mobile', async () => {

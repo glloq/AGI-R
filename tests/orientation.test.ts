@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { kitColliders } from '../src/content/asset-kit';
 import type { Entity } from '../src/content/room';
 import { localSize, orientationMatrix, rotateEntity, tiltEntity } from '../src/content/room-edit';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { createClosedRoom } from '../src/content/room-builder';
 
 const plank: Entity = {

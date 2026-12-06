@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { roomSchema, type Room } from '../src/content/room';
+import { type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import type { Step } from '../src/content/reactions';
 import { applyModel, reactionModels } from '../src/content/reaction-models';
 import {

@@ -1,5 +1,6 @@
 import { createClosedRoom } from './room-builder';
-import { roomSchema, type Room } from './room';
+import { type Room } from './room';
+import { roomSchema } from './room-migrations';
 
 /**
  * Stacks of actions (docs/44 § 9, A13; ADR 0077). West: a switch starts « Sas » — the lamp, a

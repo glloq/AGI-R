@@ -2,7 +2,8 @@
 // ajout du catalogue. Ce que l'auteur lit d'abord doit dire l'état, où, pourquoi, sans jargon.
 import { describe, expect, it } from 'vitest';
 import { floorPlanRoom, officeFloorPlan, singleRoomPlan } from '../src/content/floor-plan';
-import { roomSchema, type Entity, type Room } from '../src/content/room';
+import { type Entity, type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { analyzeLevel, assetImpact } from '../src/content/resources/analysis';
 import { againstBudget, elementCost, impactText, verdictOf } from '../src/content/resources/verdict';
 import { designProfileCodes, designProfileLabels, METRICS } from '../src/content/resources/budgets';

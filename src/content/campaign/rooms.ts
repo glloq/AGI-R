@@ -1,5 +1,5 @@
 import { floorPlanRoom, ROOM_THEMES, type RoomTheme } from '../floor-plan';
-import { roomSchema, type Entity, type FloorPlanInput, type Room } from '../room';
+import { currentRoomSchema, type Entity, type FloorPlanInput, type Room } from '../room';
 import atelier from './atelier.json';
 import annexe from './annexe.json';
 import relayHall from './relay-hall.json';
@@ -62,7 +62,7 @@ export function gateWiring(signal: string, message: string) {
 export function campaignRoom(id: string, title: string, spawn: Vec3, plan: FloorPlanInput, content: Content, extra: { gate?: [signal: string, message: string]; entities?: Entity[]; lighting?: Room['lighting'] } = {}): Room {
   const structure = floorPlanRoom(plan, id, title);
   const gate = extra.gate ? gateWiring(...extra.gate) : { links: [], reactions: [] };
-  return roomSchema.parse({
+  return currentRoomSchema.parse({
     ...structure,
     spawn,
     ...(extra.lighting ? { lighting: extra.lighting } : {}),

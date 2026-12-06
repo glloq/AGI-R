@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { AnimationClip, AnimationTrack } from '../src/content/animation/schema';
 import { animationAdvice } from '../src/content/animation/advice';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { clipSentences, ruleSentences, wiringWarnings } from '../src/content/wiring-reading';
 import { applyRule, actionText, ruleActions, ruleSources, ruleText, writeRule, type RuleAction, type RuleSource } from '../src/content/wiring-rules';
 import { connect, WIRING, wiringGraph } from '../src/content/wiring-graph';

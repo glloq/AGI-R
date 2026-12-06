@@ -1,7 +1,8 @@
 import { doorPrefabs, turnedPrefab } from './door-prefabs';
 import { insertPrefab, prefabLibrary } from './prefabs';
 import { createClosedRoom } from './room-builder';
-import { roomSchema, type Entity, type Room } from './room';
+import { type Entity, type Room } from './room';
+import { roomSchema } from './room-migrations';
 
 /** North row (front to the hall, +z) and south row (turned, front to −z), west to east. */
 export const DOOR_GALLERY_NORTH = ['door-office', 'door-double', 'door-auto-glass', 'door-barn', 'door-cell', 'door-vault'] as const;

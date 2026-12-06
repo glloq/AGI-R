@@ -5,7 +5,8 @@ import { describeError } from '../content/validation-messages';
 import room from '../content/reference.json';
 import { groupedLabEntries, resolveLabScene } from '../content/lab-catalog';
 import { editorMarkup, mountEditor } from './studio-editor';
-import { ports, roomSchema } from '../content/room';
+import { ports } from '../content/room';
+import { roomSchema } from '../content/room-migrations';
 import { download, fillGroupedOptions } from './layout';
 import { readStudioDraft, writeStudioDraft } from './studio-draft';
 

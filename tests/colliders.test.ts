@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { kitColliders } from '../src/content/asset-kit';
-import { roomSchema, type Entity } from '../src/content/room';
+import { type Entity } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { createClosedRoom } from '../src/content/room-builder';
 import { rotateEntity } from '../src/content/room-edit';
 import { collisionBodies } from '../src/content/collision-bodies';

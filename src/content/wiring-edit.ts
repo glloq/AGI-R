@@ -1,6 +1,6 @@
 import { comparisonSummary, plainNumber, plainSeconds } from './mechanism-summary';
 import { gatePorts, type Entity, type Mechanism, type Room } from './room';
-import { comparesWith } from './signal-migration';
+import { comparesWith } from './signal-compare';
 import { COPY_TAG } from './wiring-copy';
 import { disconnect } from './wiring-graph';
 import { switchGate } from './wiring-palette';

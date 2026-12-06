@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyFloorPlan, applyRoomTheme, checkFloorPlan, doorPlacement, floorPlanEntities, floorPlanRoom, moveRoom, moveWall, officeFloorPlan, ROOM_THEMES, slideOpening, wallAt, wallRuns } from '../src/content/floor-plan';
 import { createPiece } from '../src/content/pieces';
-import { roomSchema, type Entity, type FloorPlan } from '../src/content/room';
+import { type Entity, type FloorPlan } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 
 const box = (entity: Entity) => ({
   min: entity.position.map((value, axis) => value - entity.size[axis]! / 2),

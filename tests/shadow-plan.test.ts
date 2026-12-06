@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { expect, it } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
-import { roomSchema, type Entity } from '../src/content/room';
+import { type Entity } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { RoomLights } from '../src/rendering/room-lights';
 import { World } from '../src/runtime/world';
 

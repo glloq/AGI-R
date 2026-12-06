@@ -2,7 +2,8 @@ import * as T from 'three';
 import { expect, it } from 'vitest';
 import { swingBodies, swingGeometry } from '../src/content/door-swing';
 import { createClosedRoom } from '../src/content/room-builder';
-import { ROOM_SCHEMA_VERSION, roomSchema, type Entity, type Room } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION, type Entity, type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { DoorMotion, doorPose } from '../src/rendering/door-motion';
 import { World } from '../src/runtime/world';
 

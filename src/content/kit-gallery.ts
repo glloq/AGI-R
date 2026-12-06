@@ -1,5 +1,6 @@
 import { createClosedRoom } from './room-builder';
-import { roomSchema, type Entity, type Room } from './room';
+import { type Entity, type Room } from './room';
+import { roomSchema } from './room-migrations';
 
 type Spec = Omit<Entity, 'position' | 'label'> & { label?: string; at: [number, number]; y?: number };
 

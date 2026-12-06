@@ -12,7 +12,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { TICK_SECONDS } from '../../src/core/clock';
-import { roomSchema, type Room } from '../../src/content/room';
+import { type Room } from '../../src/content/room';
+import { roomSchema } from '../../src/content/room-migrations';
 import { lintTerminals } from '../../src/content/terminal-lint';
 import { terminalsLabRoom } from '../../src/content/terminals-lab';
 import { roomFingerprint, simulateTick } from '../../src/runtime/replay';

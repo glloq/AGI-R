@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { animationLibrarySchema, type AnimationClip, type Animations, type TrackOf } from '../src/content/animation/schema';
 import {
   addCamera, addClip, addTrack, appendTracks, clipReferences, copyItems, deleteItems, duplicateClip, duplicateItems, duplicateTrack, entityUsage, exportLibrary, freshId, importLibrary,

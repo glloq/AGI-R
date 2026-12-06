@@ -4,7 +4,8 @@ import relay from './fixtures/campaign-v1/relay-hall.json';
 import vault from './fixtures/campaign-v1/vault.json';
 import { OBJECT_GALLERY, VOICE_GALLERY } from '../src/content/asset-gallery-specs';
 import { levelsRoom } from '../src/content/campaign/levels-room';
-import { roomSchema, type Entity } from '../src/content/room';
+import { type Entity } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';
 import { loadLabScenes } from './lab-scenes';
 

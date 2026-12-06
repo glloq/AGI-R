@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyFloorPlan, checkFloorPlan, floorPlanEntities, floorPlanRoom, moveRoom, movePartition, partitionBoxes, planSegments, singleRoomPlan } from '../src/content/floor-plan';
 import { interpretPartition, interpretStroke } from '../src/content/floor-plan-ops';
-import { floorPlanSchema, migrateRoom, ROOM_SCHEMA_VERSION, roomSchema, type Entity, type FloorPlan } from '../src/content/room';
+import { floorPlanSchema, ROOM_SCHEMA_VERSION, type Entity, type FloorPlan } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';
 
 const box = (entity: Entity) => ({

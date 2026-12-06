@@ -1,7 +1,7 @@
 import { DOOR_LOOK_SPECS, doorLook, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
 import { kitColors } from './asset-kit';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
-import { floorPlanSchema, ROOM_SCHEMA_VERSION, roomSchema, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
+import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
 /**
  * Floor plan → room structure (ADR 0019). Pure: the same plan always gives the same walls,
@@ -733,7 +733,7 @@ export function floorPlanRoom(input: FloorPlanInput, id: string, title: string):
   const plan = floorPlanSchema.parse(input);
   const problems = checkFloorPlan(plan);
   if (problems.length) throw new Error(problems.join(' '));
-  return roomSchema.parse({
+  return currentRoomSchema.parse({
     schemaVersion: ROOM_SCHEMA_VERSION, id, title, spawn: startOf(plan),
     lighting: { ambient: plan.ambience?.level ?? 0.9, ambientColor: '#eef2f8', ground: '#5a5450', sun: false, fill: { intensity: 0.35, color: '#e4ecff', azimuth: 15, elevation: 35 }, contact: true },
     entities: floorPlanEntities(plan), links: floorPlanLinks(plan), floorPlan: plan,
@@ -774,7 +774,7 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   const used = new Set(approach.map(link => link.from));
   const entities = [...structure.filter(entity => entity.structure !== 'trigger' || used.has(entity.id)), ...kept];
   const lighting = plan.ambience ? { ...room.lighting, ambient: plan.ambience.level } : room.lighting;
-  return roomSchema.parse({ ...room, spawn: inside ? room.spawn : startOf(plan), entities, links: [...authored, ...approach], lighting, floorPlan: plan });
+  return currentRoomSchema.parse({ ...room, spawn: inside ? room.spawn : startOf(plan), entities, links: [...authored, ...approach], lighting, floorPlan: plan });
 }
 
 /**

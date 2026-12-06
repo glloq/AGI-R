@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { migrateRoom, roomSchema, ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { automationBlocksRoom } from '../src/content/automation-blocks-lab';
 import { combinationsRoom } from '../src/content/combination-lab';
 import { withLabObjectives } from '../src/content/sandbox-objectives';

@@ -8,7 +8,8 @@ import {
 } from '../src/content/model-manifest';
 import { createModelPiece, setKnownModels } from '../src/content/model-pieces';
 import { createPiece } from '../src/content/pieces';
-import { migrateRoom, ROOM_SCHEMA_VERSION, roomSchema } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { analyseModel, findPartNode, ImportedModels, loadImportedModels, ModelRig } from '../src/rendering/imported-model';
 import { modelForBlender } from '../src/rendering/model-export';
 import { World } from '../src/runtime/world';

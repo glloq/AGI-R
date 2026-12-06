@@ -2,7 +2,8 @@
 // analyse par salle et par scénario, déduplication des ressources partagées.
 import { describe, expect, it } from 'vitest';
 import { floorPlanRoom, officeFloorPlan, singleRoomPlan } from '../src/content/floor-plan';
-import { migrateRoom, roomSchema, ROOM_SCHEMA_VERSION, type Entity, type Room } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION, type Entity, type Room } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { DEFAULT_DESIGN_PROFILE, designBudget, designProfileOf, designProfiles, METRICS } from '../src/content/resources/budgets';
 import { summarize, usageState, utilisation, type Metric } from '../src/content/resources/metrics';
 import { analyzeLevel, applyOptimization, assetImpact, roomNeighbours } from '../src/content/resources/analysis';

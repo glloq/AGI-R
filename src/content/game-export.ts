@@ -1,5 +1,6 @@
 import type * as z from 'zod/mini';
-import { roomSchema, type Room } from './room';
+import { type Room } from './room';
+import { roomSchema } from './room-migrations';
 import { gameTerminals } from './terminals';
 
 /**

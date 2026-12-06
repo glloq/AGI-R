@@ -1,5 +1,6 @@
 import { createClosedRoom } from './room-builder';
-import { roomSchema, type Room } from './room';
+import { type Room } from './room';
+import { roomSchema } from './room-migrations';
 import { behave, block, channel, clip, device, events, keys, lamp, link, part, toggle, type V3 } from './animation-scene-kit';
 
 /**

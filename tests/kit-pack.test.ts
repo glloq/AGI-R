@@ -3,7 +3,7 @@ import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from 't
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { kitAssetIds, kitAssets } from '../src/content/asset-kit';
 import { kitGalleryRoom } from '../src/content/kit-gallery';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { importRoomModel } from '../src/rendering/glb';
 import { exportKitPack, exportRoomModel } from '../src/rendering/glb-export';
 import { buildKitPackScene, parseKitPack } from '../src/rendering/kit/pack';

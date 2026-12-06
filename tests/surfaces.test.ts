@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { proceduralMaterialIds, surfaceMaterials } from '../src/content/surface-materials';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { createClosedRoom } from '../src/content/room-builder';
 import { faceSurface, materialKey, parseMaterialKey } from '../src/rendering/surfaces/geometry';
 import { surfacePatches } from '../src/rendering/surfaces/patches';
