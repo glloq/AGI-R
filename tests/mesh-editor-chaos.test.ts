@@ -1,10 +1,13 @@
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 import { MeshEditorModel } from '../src/apps/mesh-editor/model';
 import { meshAssetSchema, type MeshAsset } from '../src/content/mesh-asset';
 import { diagnose } from '../src/geometry/diagnostics';
 import { allEdges } from '../src/geometry/edges';
 import type { EditableMesh } from '../src/geometry/mesh';
 import { primitives, type PrimitiveId } from '../src/geometry/primitives';
+import { modelManifestSchema } from '../src/content/model-manifest';
+import { analyseModel } from '../src/rendering/imported-model';
+import { blenderAssetGlb, compileAssetGlb, editableFromGlb, embeddedAsset } from '../src/rendering/mesh-asset/glb';
 import { compileFor } from '../src/rendering/mesh-asset/three-asset';
 
 /**
@@ -309,4 +312,72 @@ describe('atelier Meshs : suites de commandes au hasard', () => {
       wellFormed(mesh, id);
     }
   });
+});
+
+/**
+ * The end of the chain: what a random sequence leaves is published (the catalogue's GLB, read back
+ * by the importer of the rooms) and exported for Blender (read back by the atelier). Nothing is
+ * lost: triangles, moving parts, the source.
+ */
+describe('atelier Meshs : publier ce que les suites laissent', () => {
+  beforeAll(() => {
+    // GLTFExporter reads its binary chunks through FileReader, absent from Node.
+    class NodeFileReader {
+      result: ArrayBuffer | null = null;
+      onloadend: (() => void) | null = null;
+      readAsArrayBuffer(blob: Blob) {
+        void blob.arrayBuffer().then(buffer => {
+          this.result = buffer;
+          this.onloadend?.();
+        });
+      }
+    }
+    globalThis.FileReader ??= NodeFileReader as unknown as typeof FileReader;
+  });
+  const buffer = (bytes: Uint8Array) => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+
+  test('sans −0 : ce qu’une commande écrit se relit du JSON à l’identique ; un mesh inchangé garde son identité (trouvé par les suites)', () => {
+    const model = editor();
+    model.addPrimitive('box');
+    model.addPrimitive('cylinder', {}, [1, 0, 0]);
+    const [box, cylinder] = model.asset.nodes;
+    // What a mirror of a zero angle, a group centred on the origin or a projection through it makes.
+    model.apply('−0', asset => ({
+      ...asset,
+      nodes: asset.nodes.map(node => (node.id !== box!.id ? node : {
+        ...node, position: [-0, 0.2, 0], rotation: [-0, 0, 0],
+        mesh: { ...node.mesh!, positions: node.mesh!.positions.map((value, k) => (k === 0 ? -0 : value)), faces: node.mesh!.faces.map(face => ({ ...face, uvs: face.verts.flatMap(() => [-0, 0.5]) })) },
+      })),
+    }));
+    expect(JSON.parse(JSON.stringify(model.asset))).toEqual(model.asset);
+    expect(model.asset.nodes[1]!.mesh).toBe(cylinder!.mesh);
+  });
+
+  for (const seed of [7, 11, 17, 19, 23, 29, 31, 37]) {
+    test(`graine ${seed} : publié, relu par l’importeur des salles, exporté pour Blender et relu à l’identique`, { timeout: 30_000 }, async () => {
+      const model = chaos(seed, 120);
+      const asset = model.asset;
+      let compiled: Awaited<ReturnType<typeof compileAssetGlb>>;
+      try {
+        compiled = await compileAssetGlb(asset);
+      } catch (error) {
+        // A refusal is a message for the author (no visible face, …), never a JavaScript error.
+        expect(String(error), `graine ${seed} : refus de publier`).not.toMatch(CRASH);
+        return;
+      }
+      const analysed = await analyseModel(buffer(compiled.bytes), 'chaos.glb');
+      try {
+        expect(analysed.report.errors, `graine ${seed} : importeur`).toEqual([]);
+        expect(analysed.report.triangles).toBe(compiled.triangles);
+        const manifest = modelManifestSchema.parse(analysed.manifest);
+        expect(manifest.parts.map(part => part.id)).toEqual((asset.config.parts ?? []).map(part => part.id));
+      } finally {
+        analysed.dispose();
+      }
+      expect(embeddedAsset(compiled.bytes)).toEqual(asset);
+      const back = await editableFromGlb(buffer(await blenderAssetGlb(asset)), 'chaos', 'ast-00000000000000c1', '2026-12-06T00:00:00.000Z');
+      expect(back.exact).toBe(true);
+      expect(back.asset).toEqual(asset);
+    });
+  }
 });

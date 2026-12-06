@@ -1,5 +1,32 @@
 # État du prototype AGI-R
 
+## Atelier Meshs : publier ce que les suites laissent ; plus de −0 dans les documents (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `d472163`.
+
+**État : implémenté et testé (unitaire, navigateur).**
+
+- **Publication des suites** : 8 suites de 120 commandes au hasard finissent par la publication.
+  - Le GLB du catalogue est relu par l'importeur des salles : aucune erreur, mêmes triangles, mêmes pièces mobiles.
+  - La source embarquée est identique au document.
+  - L'export Blender relu par l'atelier est exact.
+  - Un refus de publier doit être un message pour l'auteur, jamais une erreur JavaScript.
+- **Défaut trouvé : −0 dans les documents.** 15 suites sur 60 relisaient une source différente du document édité. JSON écrit −0 comme 0 : le fichier enregistré et la source d'un GLB publié n'étaient donc pas exactement l'asset édité. Le −0 venait :
+  - du miroir d'un angle nul ;
+  - de la position d'un groupe centré sur l'origine ;
+  - d'une projection d'UV par l'origine ;
+  - du tableau circulaire.
+- **Correctif** (à la frontière plutôt que commande par commande) :
+  - `withoutNegativeZero` retire tout −0 avant que l'historique n'enregistre une modification (`MeshEditorModel.apply`). Les meshes déjà vus sont reconnus par identité, sans reparcours.
+  - `updateNode` arrondit aussi les transformations au micromètre (au microdegré pour les angles).
+  - Test unitaire, en échec sans le correctif.
+- **Chasse non commitée** : 60 suites de 200 commandes publiées, toutes vertes après correctif.
+- **Vérifications** :
+  - `typecheck`, `lint`, `import-graph --check` : sans erreur ;
+  - vitest : 2 901 passés, 2 ignorés ;
+  - navigateur (tout Meshs, modèles importés) : 18 passés.
+- **Prochaine tâche** : biseau, ou ancres et collisions (fin de M10).
+
 ## Atelier Meshs : robustesse par suites de commandes au hasard (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `69a2d59`. Document : [docs/49 § 21–22](49-atelier-meshs.md).

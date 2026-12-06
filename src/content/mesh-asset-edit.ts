@@ -1,7 +1,7 @@
 import {
   hiddenInTree, MESH_ASSET_LIMITS, meshAssetSchema, meshOf, nextNodeId, subtree, worldMatrix, type AssetMaterial, type AssetNode, type MeshAsset,
 } from './mesh-asset';
-import { bounds, compact, faceIndex, type EditableMesh, type MeshFace, type Vec3 } from '../geometry/mesh';
+import { bounds, compact, faceIndex, quantize, type EditableMesh, type MeshFace, type Vec3 } from '../geometry/mesh';
 import { applyMatrix, separate } from '../geometry/operations';
 import { compose, decompose, IDENTITY, invert, multiply, transformPoint } from '../geometry/matrix';
 
@@ -58,10 +58,15 @@ export function addMeshNode(asset: MeshAsset, mesh: EditableMesh, label: string,
   return { asset: validate({ ...asset, nodes: [...asset.nodes, node] }), id };
 }
 
-/** Changes a node's fields (label, transform, visibility, lock). */
+/**
+ * Changes a node's fields (label, transform, visibility, lock). Transforms are kept to a micrometre
+ * (microdegree for angles) and never hold −0: the document is what JSON stores and reads back
+ * (the saved file, the source embedded in a published GLB), byte for byte.
+ */
 export function updateNode(asset: MeshAsset, id: string, patch: Partial<Pick<AssetNode, 'label' | 'position' | 'rotation' | 'scale' | 'hidden' | 'locked'>>): MeshAsset {
   const node = nodeOf(asset, id);
   const next: AssetNode = { ...node, ...patch };
+  for (const key of ['position', 'rotation', 'scale'] as const) if (patch[key]) next[key] = patch[key].map(quantize) as Vec3;
   if (patch.hidden === undefined && 'hidden' in patch) delete (next as { hidden?: true }).hidden;
   if (patch.locked === undefined && 'locked' in patch) delete (next as { locked?: true }).locked;
   return validate(replaceNode(asset, id, next));

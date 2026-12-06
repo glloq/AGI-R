@@ -1,6 +1,7 @@
 import { History } from '../../core/history';
 import {
   ASSET_PART_LIMIT, assetFamilies, budgetAdvice, meshAssetSchema, meshOf, migrateMeshAsset, newMeshAsset, summarize, subtree, worldMatrix, type AssetMaterial, type AssetNode, type AssetPart, type AssetResolver, type MeshAsset,
+  withoutNegativeZero,
 } from '../../content/mesh-asset';
 import { pivotPoint, type PivotPreset } from '../../content/mesh-asset-parts';
 import {
@@ -147,7 +148,7 @@ export class MeshEditorModel {
       const next = 'format' in result ? result : result.asset;
       const select = 'format' in result ? undefined : result.select;
       if (next === this.asset && !select) return true;
-      if (next !== this.asset) this.history.commit({ ...next, updatedAt: this.options.now() }, label, key);
+      if (next !== this.asset) this.history.commit({ ...withoutNegativeZero(next), updatedAt: this.options.now() }, label, key);
       this.selection = this.prune(select ?? this.selection);
       this.message = ('format' in result ? undefined : result.message) ?? label;
       this.emit('change');

@@ -243,6 +243,43 @@ export function newMeshAsset(id: string, label: string, now: string): MeshAsset 
  * Reads an asset of any known version (explicit migrations, docs/06): version 1 becomes 2 (no
  * moving part). An unknown format or version is refused with a message.
  */
+/** Meshes already known to hold no −0 (a mesh is never changed in place: identity is enough). */
+const signless = new WeakSet<EditableMesh>();
+const hasNegativeZero = (values: readonly number[]) => values.some(value => Object.is(value, -0));
+const signed = (values: readonly number[]) => values.map(value => (Object.is(value, -0) ? 0 : value));
+
+/**
+ * The document without −0 anywhere (transforms, positions, UVs). JSON writes −0 as 0: without this,
+ * the saved file or the source embedded in a published GLB would read back different from the
+ * document edited (a mirror of a zero angle, a projection through the origin make −0). Returns the
+ * same object when there is none; meshes already checked are skipped.
+ */
+export function withoutNegativeZero(asset: MeshAsset): MeshAsset {
+  let changed = false;
+  const nodes = asset.nodes.map(node => {
+    let next = node;
+    for (const key of ['position', 'rotation', 'scale'] as const) {
+      if (hasNegativeZero(node[key])) next = { ...next, [key]: signed(node[key]) };
+    }
+    const mesh = node.mesh;
+    if (mesh && !signless.has(mesh)) {
+      const dirty = hasNegativeZero(mesh.positions) || mesh.faces.some(face => face.uvs && hasNegativeZero(face.uvs));
+      if (dirty) {
+        const clean: EditableMesh = {
+          ...mesh,
+          positions: signed(mesh.positions),
+          faces: mesh.faces.map(face => (face.uvs && hasNegativeZero(face.uvs) ? { ...face, uvs: signed(face.uvs) } : face)),
+        };
+        signless.add(clean);
+        next = { ...next, mesh: clean };
+      } else signless.add(mesh);
+    }
+    if (next !== node) changed = true;
+    return next;
+  });
+  return changed ? { ...asset, nodes } : asset;
+}
+
 export function migrateMeshAsset(raw: unknown): MeshAsset {
   const value = raw as { format?: unknown; version?: unknown } | undefined;
   if (value?.format !== MESH_ASSET_FORMAT) throw new Error('Ce fichier n’est pas un asset de l’atelier Meshs.');
