@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## Animer : « Viser » suit le pointeur (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `631ed10`. Document : docs/36 § 12.7.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- Une fois « Viser » armé, **la tête de R-01 suit le pointeur dans la vue** avant le clic : la pose de la clé est montrée, rien n'est écrit. Le clic écrit la clé, en une étape. Échap ou le bouton rend la pose de la clé.
+- On voit donc où le robot regardera avant de l'écrire, comme on pose une pièce à la main dans Meshs.
+- **Mesure (Chromium, 300 mouvements du pointeur)** : p95 0,1 ms, max 1,2 ms. La résolution de l'horloge est de 0,1 ms. Aucune image en plus : la pose passe par la vue d'édition, à sa cadence.
+- **Vérifications** : `typecheck`, `lint`, `build`, import-graph `--check` 0 ; vitest complet 196 fichiers, 3016 passés, 2 ignorés ; navigateur `robot-gestures` et `robot-gestures-monkey` 5/5.
+- **Prochaine tâche** : fenêtre détachée d'Animer (voie C), ou poses de la coque et du cou au glisser dans la vue.
+
 ## Meshs : poser une pièce à la main dans la vue (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `621cef6`. Document : docs/49 § 7.6 quater.

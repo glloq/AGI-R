@@ -62,29 +62,29 @@ export function mountGestures(bench: Workbench): GesturePanel {
    * « Viser » (docs/36 § 12.7): the next click in the view — on an object, else on the floor —
    * turns the chosen key's head towards that point (yaw and pitch, from R-01's eye at the key's
    * neck height, within the head's travel). One undo step. Échap or the button again: cancelled.
+   * Until the click, the head follows the pointer over the view (the pose shown, nothing written).
    */
   function aim(gesture: RobotGesture, index: number) {
-    if (aiming) { aiming(); bench.report('Viser : annulé.'); bench.refresh(); return; }
+    if (aiming) { aiming(); showKey(gestures().find(item => item.id === gesture.id), index); bench.report('Viser : annulé.'); bench.refresh(); return; }
     const swallow = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
-    const down = (event: PointerEvent) => {
+    const onStage = (event: PointerEvent) => {
       const target = event.target instanceof Element ? event.target : undefined;
-      if (event.button !== 0 || !(target instanceof HTMLCanvasElement) || !target.closest('.stage')) return;
-      swallow(event);
-      // The click that ends this press must not select an object in the view either.
-      window.addEventListener('pointerup', swallow, { capture: true, once: true });
-      window.addEventListener('click', swallow, { capture: true, once: true });
-      aiming?.();
+      return target instanceof HTMLCanvasElement && !!target.closest('.stage');
+    };
+    /** Where the head of the key looks for a pointer: the point under it, the angles, or why not. */
+    const aimAt = (x: number, y: number) => {
       const session = bench.session();
       const world = session.world;
-      const { origin, direction } = session.edit.ray(event.clientX, event.clientY);
+      const { origin, direction } = session.edit.ray(x, y);
       const ray = [origin, direction].map(v => [v[0]!, v[1]!, v[2]!] as const);
       // Walls and ceiling cut away by the camera are not aimed at (what is behind them is).
       const cut = session.edit.cutaway;
       const point = pickHit({ entities: world.room.entities.filter(item => !cut.has(item.id)) }, ray[0]!, ray[1]!)?.point ?? hitHorizontal(ray[0]!, ray[1]!, world.player[1]!);
-      if (!point) { bench.report('Viser : rien sous le pointeur.'); bench.refresh(); return; }
+      if (!point) return 'Viser : rien sous le pointeur.';
       // Read again: the pane may have changed the gesture since « Viser » was pressed.
-      const at = gestures().find(item => item.id === gesture.id)?.keys[index];
-      if (!at) { bench.report('Viser : cette clé n’existe plus.'); bench.refresh(); return; }
+      const keys = gestures().find(item => item.id === gesture.id)?.keys;
+      const at = keys?.[index];
+      if (!keys || !at) return 'Viser : cette clé n’existe plus.';
       const head = world.body.head + ((at.neck ?? 0) + (at.lift ?? 0)) / 100;
       const [yaw, pitch] = aimToward(world.player, world.heading, head, point);
       // The key adds to the robot's own aim (at rest: none).
@@ -92,8 +92,30 @@ export function mountGestures(bench: Workbench): GesturePanel {
         const value = Math.round((radians - base) * 180 / Math.PI);
         return { value: Math.max(-bound, Math.min(bound, value)), clamped: Math.abs(value) > bound };
       };
-      const turn = degrees(yaw, world.body.aim[0], 90);
-      const lift = degrees(pitch, world.body.aim[1], 35);
+      return { keys, at, turn: degrees(yaw, world.body.aim[0], 90), lift: degrees(pitch, world.body.aim[1], 35) };
+    };
+    // Before the click, the head follows the pointer (the key's pose shown, nothing written).
+    let shown = '';
+    const hover = (event: PointerEvent) => {
+      if (event.buttons !== 0 || !onStage(event)) return;
+      const found = aimAt(event.clientX, event.clientY);
+      if (typeof found === 'string') return;
+      const label = `${found.turn.value},${found.lift.value}`;
+      if (label === shown) return;
+      shown = label;
+      const keys = found.keys.map((k, i) => (i === index ? { ...k, yaw: found.turn.value || undefined, headPitch: found.lift.value || undefined } : k));
+      show(gesturePose({ keys }, found.at.t));
+    };
+    const down = (event: PointerEvent) => {
+      if (event.button !== 0 || !onStage(event)) return;
+      swallow(event);
+      // The click that ends this press must not select an object in the view either.
+      window.addEventListener('pointerup', swallow, { capture: true, once: true });
+      window.addEventListener('click', swallow, { capture: true, once: true });
+      aiming?.();
+      const found = aimAt(event.clientX, event.clientY);
+      if (typeof found === 'string') { showKey(gestures().find(item => item.id === gesture.id), index); bench.report(found); bench.refresh(); return; }
+      const { at, turn, lift } = found;
       const written = save(updateGesture(gestures(), gesture.id, item => ({ ...item, keys: item.keys.map((k, i) => (i === index ? { ...k, yaw: turn.value || undefined, headPitch: lift.value || undefined } : k)) })),
         `R-01 regarde ce point à ${tidy(at.t)} s : tête tournée de ${turn.value}°, levée de ${lift.value}°${turn.clamped || lift.clamped ? ' (au bout de sa course : le point est hors de portée)' : ''}.`);
       if (written) key = index;
@@ -103,13 +125,16 @@ export function mountGestures(bench: Workbench): GesturePanel {
       if (event.key !== 'Escape') return;
       swallow(event);
       aiming?.();
+      showKey(gestures().find(item => item.id === gesture.id), index);
       bench.report('Viser : annulé.');
       bench.refresh();
     };
     window.addEventListener('pointerdown', down, { capture: true });
+    window.addEventListener('pointermove', hover, { capture: true });
     window.addEventListener('keydown', keydown, { capture: true });
     aiming = () => {
       window.removeEventListener('pointerdown', down, { capture: true });
+      window.removeEventListener('pointermove', hover, { capture: true });
       window.removeEventListener('keydown', keydown, { capture: true });
       aiming = undefined;
     };

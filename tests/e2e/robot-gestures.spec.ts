@@ -213,7 +213,7 @@ test('Animer : outils de geste — temps entre les clés, durée, copier la pose
   await expect(section.locator('.anim-gesture-head')).toBeHidden({ timeout: 10_000 });
 });
 
-test('Animer : « Viser » — un clic dans la vue tourne la tête de la clé vers ce point ; Échap annule', async ({ page }) => {
+test('Animer : « Viser » — la tête suit le pointeur, un clic dans la vue tourne celle de la clé vers ce point ; Échap annule', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   page.setDefaultTimeout(15_000);
@@ -240,13 +240,26 @@ test('Animer : « Viser » — un clic dans la vue tourne la tête de la clé ve
   await aim.click();
   await expect(aim).toHaveAttribute('aria-pressed', 'true');
   await expect(message).toContainText('cliquez dans la vue');
+  const rest = await canvas.getAttribute('data-edit-robot-pose');
+  const stage = (await canvas.boundingBox())!;
+  await page.mouse.move(stage.x + stage.width * 0.15, stage.y + stage.height * 0.5, { steps: 3 });
+  await expect.poll(() => canvas.getAttribute('data-edit-robot-pose')).not.toBe(rest);
   await page.keyboard.press('Escape');
+  // Cancelled: the key's own pose again.
+  await expect.poll(() => canvas.getAttribute('data-edit-robot-pose')).toBe(rest);
   await expect(message).toContainText('Viser : annulé');
   await expect(aim).toHaveAttribute('aria-pressed', 'false');
 
   // Armed, a click in the view well to the left of R-01 (framed in the middle): the head turns left.
   await aim.click();
   const box = (await canvas.boundingBox())!;
+  // Before the click, the head follows the pointer: shown on R-01, nothing written.
+  await page.mouse.move(box.x + box.width * 0.88, box.y + box.height * 0.5, { steps: 3 });
+  await expect.poll(async () => Number((await canvas.getAttribute('data-edit-robot-pose'))!.split(',')[0])).toBeLessThan(0);
+  await expect(yaw).toHaveValue('0');
+  await page.mouse.move(box.x + box.width * 0.12, box.y + box.height * 0.5, { steps: 3 });
+  await expect.poll(async () => Number((await canvas.getAttribute('data-edit-robot-pose'))!.split(',')[0])).toBeGreaterThan(0);
+  await expect(yaw).toHaveValue('0');
   await page.mouse.click(box.x + box.width * 0.12, box.y + box.height * 0.5);
   await expect(message).toContainText('R-01 regarde ce point à 0.3 s');
   await expect(aim).toHaveAttribute('aria-pressed', 'false');
