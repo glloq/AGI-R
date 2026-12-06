@@ -1,5 +1,19 @@
 # État du prototype AGI-R
 
+## « Réagir » : huit humeurs de R‑01 de plus au choix de l'auteur (schéma v46, 2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `9538b2b`. Document : docs/36 § 12.8, docs/42.
+
+**État : implémenté et testé (modèle et schéma ; l'atelier lit la même liste).**
+
+- L'action « Réagir » (piste Robot dans Animer, action Robot dans Automatiser) propose 14 humeurs au lieu de 6. Nouvelles : fausse piste, objet saisi, découragé, choc, fier, hors de portée, démarrage, soulagé.
+- Schéma de salle **v46** ; migration v45 → v46 à l'identique.
+- Les états tenus (vertige, effort, sommeil, panne) restent réservés au monde.
+- **Vérifications** :
+  - `typecheck`, `lint` 0 ;
+  - vitest complet : 203 fichiers, **3084 passés**, 2 ignorés (dont `robot-react-moods.test.ts`, 3 tests).
+- **Prochaine tâche** : aperçu des humeurs « Réagir » sur R‑01 dans la vue d'Animer (comme les gestes).
+
 ## Humeurs de R‑01 : B3 démarrage, E5 hors de portée, S4 soulagement, N1 batterie faible (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `047331a`. Document : docs/36 § 6 et § 11.

@@ -562,7 +562,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 45;
+export const ROOM_SCHEMA_VERSION = 46;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -915,8 +915,16 @@ function toV45(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 45 };
 }
 
+/**
+ * v45 → v46 (docs/36 § 12.8): « Réagir » offers eight more moods of R-01. Only new values are
+ * allowed: the document is unchanged.
+ */
+function toV46(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 46 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -974,6 +982,7 @@ function upgrade(document: Record<string, unknown>) {
  * v42 → v43 adds the computed terminal camera and the theme of a session (docs/47 § 13).
  * v43 → v44 adds the gestures of R-01 (docs/36 § 12).
  * v44 → v45 adds the sounds of gesture keys (docs/36 § 12.6).
+ * v45 → v46 adds eight moods to « Réagir » (docs/36 § 12.8).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {

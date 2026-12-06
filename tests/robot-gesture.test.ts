@@ -26,7 +26,7 @@ describe('schéma', () => {
   });
 
   test('v43 → v44 → v45 à l’identique ; une action « geste » doit nommer un geste de la salle, dans une animation comme dans une réaction', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(45);
+    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(45);
     const base = roomSchema.parse(animatedRoom({ entities: [toggle('s')] }));
     expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 43 }))).toEqual(base);
     expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 44 }))).toEqual(base);

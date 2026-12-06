@@ -35,7 +35,9 @@ export const NEUTRAL_MOOD: MoodPose = {
 };
 
 /** Reactions to what the player did or to what happened near the robot. */
-export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise' | 'ghost' | 'grabbed' | 'reach';
+export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise' | 'ghost' | 'grabbed' | 'reach' |
+  /** Played only when an animation or a reaction of the room asks for them (« Réagir », v46). */
+  'discouraged' | 'bump' | 'proud' | 'boot' | 'relief';
 
 export type MoodId = Reaction | 'glance' | 'look-player' | 'sigh' | 'tap' | 'doze' | 'drowsy' | 'fall-asleep' | 'sleep' |
   'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off' | 'gesture' | 'discouraged' | 'bump' | 'strain' | 'proud' | 'boot' | 'relief';

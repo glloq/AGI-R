@@ -53,7 +53,12 @@ const targets = list(id, 1, ANIMATION_LIMITS.targets);
 const param = z.union([z.number(), z.boolean(), z.string().check(z.maxLength(32)), list(z.number(), 2, 3)]);
 
 /** Robot moods a track may ask for (presentation only; names of runtime/robot-mood.ts). */
-export const animationMoods = ['yes', 'no', 'answer', 'wrong', 'surprise', 'victory'] as const;
+/**
+ * Moods an animation or a reaction may ask of R-01 (docs/36 § 6). The first six from the start;
+ * the others since v46: false lead, object picked up, discouraged, shock, ledge reached, out of
+ * reach, start-up, relief.
+ */
+export const animationMoods = ['yes', 'no', 'answer', 'wrong', 'surprise', 'victory', 'ghost', 'grabbed', 'discouraged', 'bump', 'proud', 'reach', 'boot', 'relief'] as const;
 /** Sound cues a track may play (names of audio/cues.ts). */
 export { animationCues } from './cues';
 

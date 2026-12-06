@@ -248,7 +248,11 @@ export function robotText(room: ReactionRoom, action: RobotCommand): string {
   }
   return robotActionLabels[(action as RobotCommand).do];
 }
-export const robotMoodWords = { yes: 'oui', no: 'non', answer: 'réponse', wrong: 'erreur', surprise: 'surprise', victory: 'victoire' } as const;
+export const robotMoodWords = {
+  yes: 'oui', no: 'non', answer: 'réponse', wrong: 'erreur', surprise: 'surprise', victory: 'victoire',
+  ghost: 'fausse piste', grabbed: 'objet saisi', discouraged: 'découragé', bump: 'choc', proud: 'fier',
+  reach: 'hors de portée', boot: 'démarrage', relief: 'soulagé',
+} as const;
 
 const vectorWords = (value: readonly number[], unit: string) => value.map(item => plainNumber(Math.round(item * 100) / 100)).join(' ; ') + unit;
 

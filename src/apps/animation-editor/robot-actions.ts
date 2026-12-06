@@ -23,7 +23,11 @@ export const ROBOT_HINTS: Record<RobotAction['do'], string> = {
   react: 'Une réaction visible : oui, non, surprise, victoire…',
   gesture: 'Un geste composé dans le volet « Robot » › Gestes (tête, cou, coque, chenilles). Visuel seulement : l’animation n’attend pas sa fin.',
 };
-export const MOODS: Record<typeof animationMoods[number], string> = { yes: 'Oui', no: 'Non', answer: 'Réponse', wrong: 'Erreur', surprise: 'Surprise', victory: 'Victoire' };
+export const MOODS: Record<typeof animationMoods[number], string> = {
+  yes: 'Oui', no: 'Non', answer: 'Réponse', wrong: 'Erreur', surprise: 'Surprise', victory: 'Victoire',
+  ghost: 'Fausse piste', grabbed: 'Objet saisi', discouraged: 'Découragé', bump: 'Choc', proud: 'Fier',
+  reach: 'Hors de portée', boot: 'Démarrage', relief: 'Soulagé',
+};
 
 type RobotTrack = Extract<AnimationTrack, { type: 'robot' }>;
 

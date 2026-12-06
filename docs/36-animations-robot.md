@@ -378,3 +378,22 @@ Tests :
 - `tests/robot-gesture.test.ts`, `playbackTime` : ralenti ×0,5 et ×0,25, fin, boucle et tours comptés, geste de durée nulle.
 - `tests/e2e/robot-gestures.spec.ts`, ralenti et boucle : au quart de la vitesse, toujours en cours après la durée du geste ; « Jouer » à nouveau l'arrête et remontre la clé ; en boucle, toujours en cours après deux durées ; une fois, fini après sa durée.
 
+### 12.8 « Réagir » : les humeurs au choix de l’auteur (schéma v46, 2026-12-06)
+
+L’action « Réagir » d’une piste Robot (Animer) et d’une réaction (Automatiser) proposait six humeurs : oui, non, réponse, erreur, surprise, victoire. Elle propose aussi, depuis le schéma v46, celles que le jeu joue de lui‑même :
+
+| Choix | Humeur | Ce que fait R‑01 |
+|---|---|---|
+| Fausse piste | E4 `ghost` | tête penchée d’un côté puis de l’autre |
+| Objet saisi | R4 `grabbed` | regard vers le bas, petit hochement |
+| Découragé | E3 `discouraged` | long soupir, tête basse, regard au joueur |
+| Choc | T6 `bump` | bascule en arrière, tête secouée |
+| Fier | T5 `proud` | coque soulevée, tête haute |
+| Hors de portée | E5 `reach` | tête penchée, coque tendue vers l’avant |
+| Démarrage | B3 `boot` | cou par crans, regard à gauche puis à droite, chenilles tour à tour |
+| Soulagé | S4 `relief` | coque qui descend puis remonte |
+
+- Les états tenus (vertige, effort, sommeil, panne) ne se demandent pas : ils suivent le monde.
+- Mêmes règles que les six premières : priorités du § 7, rien en vue robot. « Animations réduites » ne garde que les humeurs essentielles (réussites, échecs, fausse piste, objet saisi). Pour montrer un mouvement au joueur quoi qu’il arrive, faire un geste (§ 12).
+- Migration v45 → v46 à l’identique. Une application v45 refuse une salle v46.
+- Tests : `tests/robot-react-moods.test.ts` (migration ; les 14 humeurs acceptées dans une animation et dans une réaction, une inconnue refusée ; mots dans Animer et Automatiser, durée, lecture).
