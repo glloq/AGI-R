@@ -1,5 +1,5 @@
 import { runAssets } from './asset-db';
-import { MESH_ASSET_ID, MESH_ASSET_LIMITS, meshAssetSchema, type MeshAsset } from '../content/mesh-asset';
+import { MESH_ASSET_ID, MESH_ASSET_LIMITS, meshAssetSchema, migrateMeshAsset, type MeshAsset } from '../content/mesh-asset';
 
 /**
  * Editable assets of the Meshs atelier (store `mesh-assets` of `agi-r-assets`, docs/49 § 15),
@@ -20,13 +20,17 @@ const run = <T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDB
 function parse(value: unknown): StoredAsset | undefined {
   const record = value as Partial<StoredAsset> | undefined;
   if (typeof record?.id !== 'string' || !MESH_ASSET_ID.test(record.id)) return undefined;
-  const asset = meshAssetSchema.safeParse(record.asset);
-  if (!asset.success || asset.data.id !== record.id) return undefined;
-  const previous = record.previous ? meshAssetSchema.safeParse(record.previous.asset) : undefined;
+  // Stored by an earlier version of AGI-R: migrated when read (docs/06), never refused for its age.
+  const read = (raw: unknown) => {
+    try { return migrateMeshAsset(raw); } catch { return undefined; }
+  };
+  const asset = read(record.asset);
+  if (!asset || asset.id !== record.id) return undefined;
+  const previous = record.previous ? read(record.previous.asset) : undefined;
   return {
-    id: record.id, asset: asset.data,
+    id: record.id, asset,
     ...(typeof record.picture === 'string' ? { picture: record.picture } : {}),
-    ...(previous?.success ? { previous: { asset: previous.data, ...(typeof record.previous?.picture === 'string' ? { picture: record.previous.picture } : {}) } } : {}),
+    ...(previous ? { previous: { asset: previous, ...(typeof record.previous?.picture === 'string' ? { picture: record.previous.picture } : {}) } } : {}),
   };
 }
 

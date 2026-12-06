@@ -9,6 +9,7 @@ import { properties, propertyIds, type AnimationValue, type PropertyId } from '.
 import { ANIMATION_LIMITS, type AnimationClip, type AnimationEvent, type Animations, type AnimationTrack, type RobotAction, type TrackOf } from '../../content/animation/schema';
 import { newClipFor, type ClipUsage } from '../../content/animation/usage';
 import type { Entity, Room } from '../../content/room';
+import { modelMotions, type ModelManifest } from '../../content/model-manifest';
 import { TICK_SECONDS } from '../../core/clock';
 import { trackValueAt } from '../../runtime/animation/compile';
 import type { CameraPose } from '../../runtime/animation/engine';
@@ -42,6 +43,8 @@ export interface AnimationEditorHost {
   readonly editLight: { get(): EditLight; set(mode: EditLight): void };
   /** Leaves for the atelier « Automatiser », with this entity selected there (the controller of an animation). */
   automate(select?: string): void;
+  /** The manifest of an imported model, once loaded: the parts and clips « Pièce articulée » can drive. */
+  modelManifest?(id: string): ModelManifest | undefined;
 }
 
 const tabs = [['behaviours', 'Comportements', 'Mode simple : des comportements prêts à l’emploi pour les objets sélectionnés.'], ['timeline', 'Timeline', 'Mode avancé : pistes, clés, événements et séquences.'],
@@ -758,8 +761,17 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (!targets.length) return report(`« ${properties[property].label} » : ${why(property)}`);
       let part: string | undefined;
       if (property === 'model.part') {
-        part = prompt('Nom de la pièce ou du clip du modèle importé :')?.trim() || undefined;
-        if (!part) return;
+        // The model's own parts and clips when it is loaded: the first one not driven yet by this
+        // clip, changed in the inspector; otherwise, its name typed.
+        const motions = bench.modelMotions(targets[0]!);
+        if (motions?.length) {
+          const driven = new Set(current.tracks.flatMap(item => (item.type === 'keys' && item.property === 'model.part' && item.targets.includes(targets[0]!.id) && item.part ? [item.part] : [])));
+          part = (motions.find(motion => !driven.has(motion.id)) ?? motions[0]!).id;
+        } else if (motions) return report('Ce modèle n’a ni pièce mobile ni clip : publiez-le avec des pièces mobiles (atelier Meshs › Configuration) ou importez un modèle articulé.');
+        else {
+          part = prompt('Nom de la pièce ou du clip du modèle importé :')?.trim() || undefined;
+          if (!part) return;
+        }
       }
       const value = valueOf(targets[0]!.id, property);
       made = {
@@ -868,6 +880,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     engine: () => (editor.editing ? preview?.engine : lab.session().world.animation),
     entity: entityOf,
     entityLabel: id => entityOf(id)?.label ?? id,
+    modelMotions: entity => {
+      const manifest = entity.importedModel ? lab.modelManifest?.(entity.importedModel) : undefined;
+      return manifest ? modelMotions(manifest) : undefined;
+    },
     selected,
     valueOf,
     held: (entity, property) => pending.get(entity)?.has(property) === true,

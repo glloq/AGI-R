@@ -2,7 +2,7 @@
 
 Date : 2026-12-06. Branche `claude/friendly-turing-fypf7f`. ADR [0092](adr/0092-atelier-meshs.md).
 
-**État : M01–M05 et M11 implémentés et testés ; M06, M07, M09, M10 partiels ; M08 non commencé ; M12 mesuré sous Node et en rendu logiciel, non qualifié sur matériel.** Le détail par fonction est dans la matrice du § 21. Un outil n'y est déclaré « implémenté » que s'il modifie, enregistre, compile ou configure réellement l'asset et qu'un test le vérifie.
+**État : M01–M05 et M11 implémentés et testés ; M06, M07, M09, M10 partiels (M10 : pièces mobiles et pivots implémentés ; collisions dédiées et ancres non) ; M08 non commencé ; M12 mesuré sous Node et en rendu logiciel, non qualifié sur matériel.** Le détail par fonction est dans la matrice du § 21. Un outil n'y est déclaré « implémenté » que s'il modifie, enregistre, compile ou configure réellement l'asset et qu'un test le vérifie.
 
 L'atelier Meshs sert à produire, dans le navigateur, les objets 3D low-poly des salles. On part d'une primitive, d'un élément du kit ou d'un modèle importé. On l'assemble, on le modèle, on le peint, on le projette en UV, on le vérifie contre son budget et on le configure. On l'enregistre dans « Mes créations », puis on le publie au catalogue comme modèle importé, utilisable dans toute salle et dans le Player. L'atelier ne crée ni nouvelle application, ni second moteur, ni second contexte WebGL.
 
@@ -209,6 +209,18 @@ Un niveau se lit comme un lieu quand ses objets partagent quelques couleurs. La 
 
 Outils : **Pinceau** — la face, le point (couleurs par coin, fondues sur les faces) ou tout l'élément sous le pointeur, selon Point / Face / Élément ; un trait = une étape d'historique ; repasser sur ce qui a déjà la couleur ne crée rien. **Remplir** — les faces de même couleur reliées par une arête à celle cliquée (`colorRegion` ; une face à couleurs par coin arrête le remplissage). **Pipette** — la couleur de la face, ou du coin en mode Point, puis retour à l'outil d'avant.
 
+### 7.6 Pièces mobiles et pivots (`content/mesh-asset-parts.ts`, lot M10)
+
+Un asset articulé se fait dans l'atelier : en **Configuration**, « **Rendre … mobile** » fait de l'élément actif (un mesh ou un groupe) une **pièce mobile** de l'asset (`config.parts`, document v2, migration v1 → v2 sans perte : `parts: []`). Une pièce a les réglages exacts d'une pièce de modèle importé (P3, `model-manifest.ts`) : **tourne** ou **glisse**, sur l'axe X, Y ou Z **de l'élément**, d'une course (degrés, ou mètres ≤ 10), commandée par l'**entrée** de la salle (fermé/ouvert) ou par une **valeur** 0–1, en une durée. **8 pièces au plus** (la limite des modèles importés), une par nœud ; supprimer le nœud retire sa pièce. Ce qui est sous une pièce bouge avec elle (une poignée sur une porte) ; une pièce peut porter une autre pièce.
+
+**Pivot** = l'origine de l'élément. « **Placer** » la met au centre ou sur un côté de la boîte de l'élément (gauche pour une charnière de porte, dessous pour un levier), « **Sur la sélection** » au centre des faces, arêtes ou points choisis en Modélisation. `setPivot` déplace l'origine **sans rien déplacer à l'écran** : la géométrie propre et les enfants compensent ; une copie liée devient un mesh à part (elle ne partage plus le décalage), un élément verrouillé ou une référence d'asset sont refusés. Une étape d'historique.
+
+**Essayer** : un curseur par pièce montre la pose dans la vue (`posedMatrices` : rotation de repos × rotation de la course, ou position + axe tourné × course — exactement ce que fait `ModelRig` dans les salles). Rien n'est écrit : ni document ni historique ; la pose s'efface en quittant Configuration. Les pivots sont marqués dans la vue (point et axe orange « Manipulable », blanc pour l'élément actif).
+
+**Publication** : le GLB a un corps fixe (les meshes sans pièce, fusionnés par matériau) et un nœud `PIVOT_<id>` par pièce, placé et orienté comme le nœud de la pièce, imbriqué comme les pièces, avec ses meshes fusionnés par matériau ; le manifeste passe au rôle « Modèle articulé » et liste les pièces (`node: PIVOT_<id>`). Coût : **un appel de dessin par matériau et par pièce** — compté dans le résumé (« Publié : appels de dessin ») et dans le message de publication. Posé dans une salle, le modèle reçoit le mécanisme « articulé » : le rig des modèles importés trouve les pièces, l'entrée et les valeurs les commandent, et l'atelier **Animer** les propose dans la piste « Pièce articulée » (liste des pièces et clips du modèle chargé, au lieu d'un nom tapé ; une pièce absente du modèle est signalée).
+
+Parité vérifiée : la porte publiée, posée par `ModelRig` à 0, 0,5 et 1 de sa course, occupe la boîte calculée par l'atelier (écart < 0,1 mm, `mesh-asset-parts.test.ts`).
+
 ---
 
 ## 8. Assemblage, liens et références
@@ -266,13 +278,13 @@ Une face peut être **protégée** (Configuration ou inspecteur) : toute modific
 
 - IndexedDB `agi-r-assets` **v4**, magasin `mesh-assets` (migration additive : les magasins existants sont gardés). Chaque enregistrement est validé à la lecture (un enregistrement abîmé est ignoré, jamais à moitié lu). Au plus 128 assets.
 - **Identifiant stable** `ast-` + 16 hex (aléatoire) ; **révision** +1 à chaque enregistrement ; la révision précédente est gardée (« Version précédente »).
-- Document versionné (`version: 1`) avec migration explicite (`migrateMeshAsset`) : un format ou une version inconnus sont refusés avec un message.
+- Document versionné (`version: 2` depuis M10 ; v1 → v2 ajoute `config.parts: []`) avec migration explicite (lecture du magasin et source embarquée d'un GLB comprises) (`migrateMeshAsset`) : un format ou une version inconnus sont refusés avec un message.
 - Ouvrir un modèle importé ou un GLB crée une **copie** (nouvel identifiant) : l'original ne change jamais par surprise.
 - Supprimer un asset : confirmation ; refus s'il est référencé ; ses modèles publiés restent au catalogue (les salles qui les utilisent continuent de fonctionner).
 
 ## 16. Compilation
 
-`compileAssetGlb` : nœuds visibles aplatis (références résolues, profondeur bornée), meshes fusionnés **par matériau** (un groupe = un appel de dessin), couleurs sRGB → linéaires, normales plates ou lissées (angle 60°), UV si présentes, puis `GLTFExporter`. Le résultat passe **`analyseModel`** (le contrôle de tout modèle importé) avant d'être stocké : un asset que l'importeur refuserait n'est jamais publié. **Déterministe** : mêmes octets pour la même source (testé). Identifiant du modèle = SHA-256 des octets : une nouvelle publication d'un asset modifié crée un nouveau modèle ; les salles qui utilisent l'ancien le gardent. Pas de cache : la compilation coûte 2,4 à 3 ms (mesuré, § 19).
+`compileAssetGlb` : nœuds visibles aplatis (références résolues, profondeur bornée), meshes fusionnés **par matériau** (un groupe = un appel de dessin) — et par pièce mobile, chacune sous son nœud `PIVOT_<id>` (§ 7.6) —, couleurs sRGB → linéaires, normales plates ou lissées (angle 60°), UV si présentes, puis `GLTFExporter`. Le résultat passe **`analyseModel`** (le contrôle de tout modèle importé) avant d'être stocké : un asset que l'importeur refuserait n'est jamais publié. **Déterministe** : mêmes octets pour la même source (testé). Identifiant du modèle = SHA-256 des octets : une nouvelle publication d'un asset modifié crée un nouveau modèle ; les salles qui utilisent l'ancien le gardent. Pas de cache : la compilation coûte 2,4 à 3 ms (mesuré, § 19).
 
 ## 17. Export autonome
 
@@ -315,6 +327,7 @@ Outils de vue (1024 × 600, SwiftShader, scripts Playwright de mesure, une exéc
 | Repos après un geste | 0 image (une dernière image 600 ms après pour effacer le pivot) |
 | Survol en mode Arête (rayon + arête la plus proche à l'écran), 600 mouvements | < 0,1 ms médiane, 0,2 ms p95, 1,1 ms max |
 | Trait de pinceau sur une icosphère de 180 triangles (rayon + commande + historique), 3 × 120 mouvements | 0,1 ms médiane, 0,9 ms p95, 2,1 ms max |
+| « Essayer » des pièces mobiles, 7 pièces sur 8 sphères (800 triangles), 1366 × 768, curseurs remués 2 s : JavaScript par événement · image dessinée (synchronisation + rendu) | ≤ 0,3 ms · 23,2 ms médiane, 36 ms max — **identique** au même dessin sans pose (23,2 ms médiane, 35,7 ms max) : la pose ne coûte rien de mesurable, l'image coûte le rendu logiciel |
 
 Constat annexe : pendant ces mesures, la génération en tâche de fond des vignettes du catalogue de la salle (`thumbnails`, `toDataURL`) occupe le fil principal plusieurs secondes après l'ouverture du Studio ; elle n'est pas liée à l'atelier.
 
@@ -349,7 +362,7 @@ Constat annexe : pendant ces mesures, la génération en tâche de fond des vign
 | M07 | Peinture, matériaux, UV | partiel (peinture et matériaux implémentés ; UV : projections seulement) |
 | M08 | Textures | proposé |
 | M09 | Optimisation | partiel |
-| M10 | Configuration fonctionnelle (collisions, pivots, ancres, pièces mobiles) | partiel |
+| M10 | Configuration fonctionnelle (collisions, pivots, ancres, pièces mobiles) | partiel (pièces mobiles, pivots, essai, publication articulée, Animer : implémentés ; collisions dédiées, ancres, clips : proposés) |
 | M11 | Publication, catalogue, réutilisation, export Blender, autonomie | implémenté |
 | M12 | Performance, qualification, guide | partiel (mesures Node et SwiftShader, guide ; **non qualifié sur matériel**) |
 
@@ -360,7 +373,7 @@ Détail par fonction :
 | Primitives paramétrées (25), posées au sol | implémenté | unitaire, navigateur |
 | Kit AGI-R éditable ; modèles importés éditables (copie) | implémenté | unitaire |
 | Sélection objet / face / sommet, rectangle, tout, connexe, même couleur, par matériau | implémenté | unitaire, navigateur (clic) |
-| Sélection d'**arêtes**, boucles d'arêtes | proposé | — |
+| Sélection d'**arêtes**, boucles et anneaux d'arêtes | implémenté | unitaire, navigateur |
 | Déplacer / tourner / échelle numériques ; glisser au sol ; pousser/tirer une face | implémenté | unitaire, navigateur (clic, extrusion) |
 | Gizmo de transformation 3D (flèches, anneaux, poignées d'échelle), outils Vue / Sélection / Déplacer / Tourner / Échelle | implémenté (gizmo des salles partagé) | unitaire, navigateur (glisser réel) |
 | Cube de navigation, zoom, hauteur, pivot de caméra | implémenté (widget des salles partagé) | navigateur |
@@ -376,8 +389,12 @@ Détail par fonction :
 | Diagnostic complet ; nettoyage ; appels de dessin mesurés | implémenté | unitaire, navigateur |
 | Décimation, LOD | proposé (et jamais sur faces protégées) | — |
 | Rôle en jeu, solide, axe, famille, étiquettes, statut | implémenté | unitaire |
-| Rôle « Modèle articulé » | partiel : choisissable, publié comme décor fixe (pièces mobiles : M10) | unitaire |
-| Collisions dédiées, pivots, ancres, pièces mobiles, clips | proposé (la collision est la boîte de l'objet) | — |
+| Rôle « Modèle articulé » | implémenté (donné par les pièces mobiles) | unitaire, navigateur |
+| Pièces mobiles (tourne / glisse, axe, course, entrée ou valeur, durée), 8 au plus, imbriquées | implémenté | unitaire, navigateur |
+| Pivot : au centre ou sur un côté de la boîte, sur la sélection, sans déplacer l'élément | implémenté | unitaire, navigateur |
+| « Essayer » (pose dans la vue, hors document et historique), pivots et axes dessinés | implémenté | unitaire, navigateur |
+| Publication articulée (`PIVOT_<id>`, manifeste), parité avec le rig des salles, piste « Pièce articulée » d'Animer guidée par le manifeste | implémenté | unitaire, navigateur |
+| Collisions dédiées, ancres, clips d'animation dans l'asset | proposé (la collision est la boîte de l'objet) | — |
 | Faces protégées | implémenté | unitaire |
 | Enregistrer (révisions), version précédente, copie, suppression contrôlée | implémenté | unitaire, navigateur |
 | Publier au catalogue (GLB vérifié), réutiliser dans une salle | implémenté | unitaire, navigateur |
@@ -402,6 +419,8 @@ Détail par fonction :
 | `tests/e2e/meshs-view-tools.spec.ts` (5) | cube, zoom, hauteur ; gizmo au glisser réel (une étape d'historique) ; faces en Modélisation ; barre contextuelle et repli à 1024 × 600 ; Isoler ; Rayons X (le rectangle prend les 8 coins du cube au lieu des seuls visibles) |
 | `tests/e2e/meshs-edges.spec.ts` (1) | arête éclairée sous le pointeur, clic, Ctrl + Alt + clic (anneau de 12), coupe en boucle (+ 24 triangles), dissoudre, annuler ; Tab Point → Arête → Face ; pas d'Arête en Peinture |
 | `tests/e2e/meshs-paint.spec.ts` (1) | pinceau en main en Peinture, pastilles du niveau et signaux (avertissement), Élément en un clic, 6 faces hors palette ramenées puis annulées, palette seulement, trait de pinceau, pipette (I) puis retour au pinceau |
+| `tests/mesh-asset-parts.test.ts` (10) | pivot sans déplacement (élément, groupe) ; pièce liée à son nœud, doublons et glissement > 10 m refusés ; pose autour de la charnière ; compilation `PIVOT_` imbriquée et manifeste ; parité avec `ModelRig` ; commandes de l'atelier (rendre mobile, régler, refus du schéma, pivot, essayer hors historique, retirer, annuler), pivot sur la sélection, 8 pièces au plus ; appels de dessin publiés |
+| `tests/e2e/meshs-parts.spec.ts` (1) | rendre une porte mobile, pivot à gauche, course 120°, Essayer (vue posée, historique inchangé, pose effacée hors Configuration), publication (2 appels, pièce nommée), posée dans la salle, piste « Pièce articulée » d'Animer avec la pièce du modèle, rig au repos en jeu |
 | `tests/e2e/meshs-atelier.spec.ts` (5) | parcours complet ; disposition en 1024×600, 1280×720, 1366×768, 1920×1080 (captures jointes au rapport) |
 | `tests/e2e/studio-header.spec.ts` | en-tête sur une ligne avec cinq ateliers |
 | `tests/architecture.test.ts` | couches et règle Player / éditeur |
@@ -415,7 +434,8 @@ Détail par fonction :
 - Une référence verrouillée sur une révision lit la révision gardée si elle correspond, sinon la courante (une seule révision précédente est conservée).
 - Publier un asset modifié crée un nouveau modèle (identifiant = empreinte) : les salles gardent l'ancien jusqu'à ce qu'on remplace l'objet ; les modèles publiés comptent dans la limite de 32 modèles du navigateur.
 - L'historique n'est pas persistant (il vit le temps de la session de l'atelier).
-- Textures, coutures UV, pièces mobiles, collisions dédiées : non implémentés (lots M07, M08, M10).
+- Textures, coutures UV, collisions dédiées, ancres : non implémentés (lots M07, M08, M10).
+- Pièces mobiles : pas de butées intermédiaires (`positions`) ni de clips d'animation réglables dans l'atelier (ils restent possibles par import GLB) ; pas d'essai « entrée » animé dans la durée (le curseur montre la pose, pas le temps) ; un pivot ne se place pas au gizmo (côtés de la boîte ou sélection).
 - Palette du niveau : lue à l'ouverture de l'atelier (une salle modifiée pendant que l'atelier est ouvert ne la change qu'à la réouverture) ; pas de dégradé ni de pinceau à rayon (une face ou un point par touche).
 - Mesures sur matériel réel absentes.
 
@@ -428,6 +448,6 @@ Détail par fonction :
 5. **Peinture** : choisir une teinte (palette ou couleur), **P** peindre la sélection ; matériaux dans l'inspecteur (lumineux pour un voyant).
 6. **UV** si l'objet recevra une texture : projection boîte ou cylindrique, vérifier au damier.
 7. **Optimisation** : vérifier « Fermé : oui », zéro bord ouvert, le budget de la famille ; **Nettoyer** si besoin.
-8. **Configuration** : rôle en jeu (décor, objet à saisir, interrupteur, porte, coulisse, levier, manivelle), solide, axe ; **protéger** les faces d'indice.
+8. **Configuration** : rôle en jeu (décor, objet à saisir, interrupteur, porte, coulisse, levier, manivelle), solide, axe ; **protéger** les faces d'indice. Pour un objet articulé : choisir l'élément qui bouge › **Rendre mobile**, **Pivot** › côté (Gauche pour une charnière) › **Placer**, régler mouvement, axe, course ; **Essayer** au curseur.
 9. **Enregistrer** (Ctrl+S) : une révision dans « Mes créations ». **Publier** : le modèle apparaît dans le catalogue › « Mes modèles ».
 10. **Fermer** : retour à Construire ; poser le modèle depuis le catalogue. **Exporter GLB** pour le reprendre dans Blender ; **Importer GLB** pour le rapporter.

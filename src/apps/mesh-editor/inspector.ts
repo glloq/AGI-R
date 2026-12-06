@@ -1,4 +1,5 @@
-import { assetFamilies, type AssetFamily, type AssetMaterial, type AssetNode } from '../../content/mesh-asset';
+import { ASSET_PART_LIMIT, assetFamilies, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart } from '../../content/mesh-asset';
+import { partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
 import { modelRoleLabels, modelRoles, type ModelRole } from '../../content/model-manifest';
 import type { Vec3 } from '../../geometry/mesh';
 import { button, check, choice, h, type Pair } from '../terminal-editor/dom';
@@ -162,7 +163,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       row('Triangles (asset)', String(summary.triangles), 'triangles'),
       row('Matériaux utilisés', String(summary.materials), 'materials'),
       row('Appels de dessin (vue, mesurés)', String(measured.calls), 'calls'),
-      row('Publié : appels de dessin', String(Math.max(1, summary.materials)), 'published-calls'),
+      row('Publié : appels de dessin', String(summary.drawCalls), 'published-calls'),
     ];
     if (!report) return box('Diagnostic', ...facts, h('p', { className: 'mesh-note', textContent: 'Choisissez un mesh pour son diagnostic détaillé.' }));
     const problems: [string, number][] = [
@@ -179,7 +180,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
 
   function configureBox() {
     const { asset } = model;
-    const roles = modelRoles.map(role => [role, role === 'articulated' ? `${modelRoleLabels[role]} — lot M10` : modelRoleLabels[role]] as Pair);
+    const roles = modelRoles.map(role => [role, modelRoleLabels[role]] as Pair);
     const tags = h('input', { type: 'text', value: asset.tags.join(', ') });
     tags.setAttribute('aria-label', 'Étiquettes');
     tags.onchange = () => model.configure({ tags: [...new Set(tags.value.split(',').map(tag => tag.trim().slice(0, 24)).filter(Boolean))].slice(0, 12) });
@@ -192,9 +193,64 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Axe (levier, manivelle)' }), choice([['x', 'X'], ['y', 'Y'], ['z', 'Z']], asset.config.axis, value => model.configure({ config: { axis: value as 'x' | 'y' | 'z' } }), 'Axe de rotation')),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Étiquettes' }), tags),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Statut' }), choice([['draft', 'Brouillon'], ['validated', 'Validé']], asset.status, value => model.configure({ status: value as 'draft' | 'validated' }), 'Statut')),
-      h('p', { className: 'mesh-note', textContent: 'Collisions : la boîte de l’asset (P3 des modèles importés). Pièces mobiles, ancres et pivots dédiés : lot M10.' }),
+      h('p', { className: 'mesh-note', textContent: 'Collisions : la boîte de l’asset (P3 des modèles importés). Les pièces mobiles (ci-dessous) rendent l’asset articulé : l’atelier Animer et les salles les font bouger.' }),
       h('div', { className: 'mesh-row' }, button('Enregistrer', () => context.save(), 'Enregistrer une révision dans « Mes créations » (Ctrl+S)'), publish),
       ...(published.length ? [h('h5', { textContent: 'Publications' }), h('ul', { className: 'mesh-published' }, ...published)] : []));
+  }
+
+  /** Moving parts (lot M10, docs/49 § 7.6): which node moves, how, about which pivot; « Essayer ». */
+  function partsBox() {
+    const { asset } = model;
+    const node = model.active;
+    const own = node ? asset.config.parts.find(part => part.node === node.id) : undefined;
+    const carried = node && !own ? partOfNode(asset, node.id) : undefined;
+    const head: (Node | string)[] = [];
+    if (!node) head.push(h('p', { className: 'mesh-note', textContent: 'Choisissez l’élément qui bouge (porte, couvercle, levier, tiroir…) dans la vue ou l’arborescence.' }));
+    else {
+      if (!own) {
+        const add = button(`Rendre « ${node.label} » mobile`, () => model.addPart(node.id), 'Une pièce mobile tourne ou glisse autour de son pivot (l’origine de l’élément)', { meshPartAdd: '' });
+        add.disabled = asset.config.parts.length >= ASSET_PART_LIMIT || node.locked === true;
+        head.push(h('div', { className: 'mesh-row' }, add));
+        if (carried) head.push(h('p', { className: 'mesh-note', textContent: `Porté par la pièce « ${carried.id} » : il bouge avec elle.` }));
+      }
+      let preset: PivotPreset = 'center';
+      const presets = choice(pivotPresets.map(item => [item.id, item.label] as Pair), preset, value => { preset = value as PivotPreset; }, 'Où placer le pivot');
+      presets.dataset.meshPivotPreset = '';
+      head.push(h('div', { className: 'mesh-row' },
+        h('label', { className: 'mesh-field' }, h('span', { textContent: 'Pivot' }), presets),
+        button('Placer', () => model.placePivot(node.id, preset), 'Déplace l’origine de l’élément sur ce côté de sa boîte, sans le déplacer', { meshPivotPlace: '' }),
+        button('Sur la sélection', () => model.placePivot(node.id, 'selection'), 'Origine au centre des faces, arêtes ou points choisis (choisis en Modélisation)', { meshPivotSelection: '' })));
+    }
+    const list = asset.config.parts.map(part => partEditor(part));
+    return box(`Pièces mobiles (${asset.config.parts.length}/${ASSET_PART_LIMIT})`, ...head, ...list,
+      ...(list.length ? [] : [h('p', { className: 'mesh-note', textContent: 'Aucune : l’asset est d’un seul bloc. Une pièce mobile est publiée comme nœud PIVOT_… du modèle.' })]));
+  }
+
+  function partEditor(part: AssetPart) {
+    const node = model.asset.nodes.find(item => item.id === part.node);
+    const field = (name: string) => `part-${part.id}-${name}`;
+    const kind = choice([['turn', 'Tourne'], ['slide', 'Glisse']], part.kind, value => model.updatePart(part.id, value === part.kind ? {} : { kind: value as AssetPart['kind'], travel: value === 'slide' ? 0.3 : 90 }), 'Mouvement');
+    kind.dataset.meshField = field('kind');
+    const axis = choice([['x', 'X'], ['y', 'Y'], ['z', 'Z']], part.axis, value => model.updatePart(part.id, { axis: value as AssetPart['axis'] }), 'Axe (repère de l’élément)');
+    axis.dataset.meshField = field('axis');
+    const input = choice([['in', 'Entrée (fermé/ouvert)'], ['value', 'Valeur 0–1']], part.input, value => model.updatePart(part.id, { input: value as AssetPart['input'] }), 'Commandée par');
+    input.dataset.meshField = field('input');
+    const tryout = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(model.preview.get(part.id) ?? 0) });
+    tryout.setAttribute('aria-label', `Essayer ${part.id}`);
+    tryout.dataset.meshPartTry = part.id;
+    tryout.oninput = () => model.setPreview(part.id, Number(tryout.value));
+    const section = h('div', { className: 'mesh-part' },
+      h('h5', { textContent: `${part.id} · ${node?.label ?? '?'}` }),
+      h('div', { className: 'mesh-row' }, h('label', { className: 'mesh-field' }, h('span', { textContent: 'Mouvement' }), kind), h('label', { className: 'mesh-field' }, h('span', { textContent: 'Axe' }), axis)),
+      numberField(part.kind === 'turn' ? 'Course (°)' : 'Course (m)', part.travel, value => model.updatePart(part.id, { travel: value }), part.kind === 'turn' ? { step: 5, min: -3600, max: 3600, data: field('travel') } : { step: 0.05, min: -10, max: 10, data: field('travel') }),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Commandée par' }), input),
+      numberField('Durée (s)', part.seconds, value => model.updatePart(part.id, { seconds: value }), { step: 0.1, min: 0, max: 10, data: field('seconds') }),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Essayer' }), tryout),
+      h('div', { className: 'mesh-row' },
+        button('Choisir', () => model.select([part.node]), 'Sélectionner l’élément de cette pièce', { meshPartSelect: part.id }),
+        button('Retirer', () => model.removePart(part.id), 'L’élément redevient fixe (il reste dans l’asset)', { meshPartRemove: part.id })));
+    section.dataset.meshPart = part.id;
+    return section;
   }
 
   function draw() {
@@ -223,7 +279,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         parts.push(diagnosticsBox());
         break;
       case 'configure':
-        parts.push(configureBox());
+        parts.push(configureBox(), partsBox());
         if (node && model.activeMesh) parts.push(box('Faces protégées', h('p', { className: 'mesh-note', textContent: 'Les faces d’indice (symboles, codes, repères) protégées ne sont jamais retirées, fusionnées ni simplifiées.' }),
           h('div', { className: 'mesh-row' }, button('Protéger la sélection', () => model.protect(true)), button('Libérer', () => model.protect(false)))));
         break;

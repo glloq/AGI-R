@@ -264,7 +264,15 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
           path => change(item => (item.type !== 'keys' ? item : path === 'smooth' ? { ...item, path } : without(item, 'path'))), '', locked));
       }
       if (track.property === 'model.part') {
-        box.append(textField('track.part', 'Pièce ou clip du modèle', track.part ?? '', 64, part => change(item => (item.type === 'keys' || item.type === 'behaviour' ? { ...item, part } : item)), locked));
+        const setPart = (part: string) => change(item => (item.type === 'keys' || item.type === 'behaviour' ? { ...item, part } : item));
+        const target = bench.entity(track.targets[0] ?? '');
+        const motions = target ? bench.modelMotions(target) : undefined;
+        if (motions?.length) {
+          // The model's own parts and clips; a name it does not have (renamed, removed) is shown as such.
+          const known = motions.some(motion => motion.id === track.part);
+          const items: [string, string][] = [...motions.map(motion => [motion.id, motion.label] as [string, string]), ...(known || !track.part ? [] : [[track.part, `${track.part} (absent du modèle)`] as [string, string]])];
+          box.append(selectField('track.part', 'Pièce ou clip du modèle', track.part ?? '', items, setPart, known ? '' : 'Le modèle n’a plus cette pièce : la piste ne fait rien.', locked));
+        } else box.append(textField('track.part', 'Pièce ou clip du modèle', track.part ?? '', 64, setPart, locked));
       }
       // Collective settings: the targets of one track shifted in time.
       const stagger = track.stagger;

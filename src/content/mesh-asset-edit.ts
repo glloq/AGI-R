@@ -17,9 +17,17 @@ import { compose, decompose, IDENTITY, invert, multiply, transformPoint } from '
  * (structural sharing): the history shares them and the view keeps their GPU buffers and
  * materials (a parsed copy rebuilt every geometry and recompiled the shaders on each gesture).
  */
+/**
+ * Checks a command's result against the schema (without copying: nodes and meshes keep their
+ * identity). A moving part follows its node: a command that removes the node (delete, merge,
+ * ungroup) takes its part away.
+ */
 const validate = (asset: MeshAsset) => {
-  meshAssetSchema.parse(asset);
-  return asset;
+  const parts = asset.config.parts;
+  const kept = parts.length ? parts.filter(part => asset.nodes.some(node => node.id === part.node)) : parts;
+  const next = kept.length === parts.length ? asset : { ...asset, config: { ...asset.config, parts: kept } };
+  meshAssetSchema.parse(next);
+  return next;
 };
 
 const nodeOf = (asset: MeshAsset, id: string) => {
@@ -466,4 +474,38 @@ export function copyAsset(asset: MeshAsset, id: string, now: string, kind: 'copy
     ...asset, id, label: `${asset.label} ${kind === 'copy' ? 'copie' : 'variante'}`.slice(0, 40), revision: 1, createdAt: now, updatedAt: now,
     status: 'draft', origin: { kind, ref: asset.id }, published: [],
   });
+}
+
+/**
+ * Moves the origin (the pivot of a moving part) of a node to `point`, given in the node's own
+ * space, **without moving anything on screen**: the node's position takes the shift, its own
+ * geometry and its children take the opposite one, and copies linked to its geometry are placed
+ * back where they were.
+ */
+export function setPivot(asset: MeshAsset, id: string, point: Vec3): MeshAsset {
+  const node = nodeOf(asset, id);
+  if (node.locked) throw new Error(`« ${node.label} » est verrouillé.`);
+  if (node.asset) throw new Error('Le pivot d’un asset référencé ne se déplace pas : groupez-le, puis placez le pivot du groupe.');
+  if (point.every(value => Math.abs(value) < 1e-9)) return asset;
+  const round = (value: number) => Math.round(value * 1e6) / 1e6;
+  const shifted = (target: AssetNode): Vec3 => {
+    const offset = transformPoint(compose([0, 0, 0], target.rotation, target.scale), point);
+    return target.position.map((value, k) => round(value + offset[k]!)) as Vec3;
+  };
+  const back = (mesh: EditableMesh): EditableMesh => ({ ...mesh, positions: mesh.positions.map((value, i) => value - point[i % 3]!) });
+  const source = node.link ? nodeOf(asset, node.link).mesh : node.mesh;
+  const nodes = asset.nodes.map(item => {
+    if (item.id === id) {
+      const { link: _link, ...rest } = item;
+      void _link;
+      // A linked copy gets its own (shifted) geometry: the copy it was linked to does not move.
+      return { ...(source ? rest : item), position: shifted(item), ...(source ? { mesh: back(source) } : {}) };
+    }
+    // Children are in the node's space: they move back by the shift.
+    if (item.parent === id) return { ...item, position: item.position.map((value, k) => round(value - point[k]!)) as Vec3 };
+    // Copies linked to this node's geometry: their geometry moves too, so they are placed back.
+    if (item.link === id && node.mesh) return { ...item, position: shifted(item) };
+    return item;
+  });
+  return validate({ ...asset, nodes });
 }

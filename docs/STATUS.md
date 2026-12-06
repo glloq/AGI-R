@@ -1,5 +1,40 @@
 # État du prototype AGI-R
 
+## Atelier Meshs : pièces mobiles et pivots, jusqu'à l'atelier Animer (M10) (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `0eef319`. Document : [docs/49 § 7.6](49-atelier-meshs.md) ; ADR 0096.
+
+**État : implémenté et testé (unitaire et navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Configuration › Pièces mobiles** : « Rendre … mobile » fait d'un élément (mesh ou groupe) une pièce mobile. Réglages :
+  - mouvement : tourne ou glisse ;
+  - axe propre de l'élément ;
+  - course ;
+  - commande : entrée fermé/ouvert ou valeur 0–1 ;
+  - durée.
+  Au plus 8 pièces ; une pièce peut porter une autre pièce ; « Choisir » et « Retirer » sur chaque pièce.
+- **Pivot** (l'origine de l'élément) : au centre ou sur un côté de sa boîte, ou au centre de la sélection. L'élément ne bouge pas à l'écran (géométrie et enfants compensés) ; une étape d'historique.
+- **Essayer** : un curseur par pièce pose la vue sans rien écrire (ni document ni historique). Les pivots et axes sont dessinés en orange « Manipulable ».
+- **Publication articulée** : un corps fixe et un nœud `PIVOT_<id>` par pièce ; le manifeste passe au rôle articulé. Le coût est affiché : un appel de dessin par matériau et par pièce.
+- **Chaîne complète** : posé dans la salle, le rig trouve la pièce. Dans Animer, la piste « Pièce articulée » propose les pièces du modèle chargé (le nom tapé ne sert plus qu'en secours).
+- **Document v2** (`config.parts`) avec migration v1 → v2 (magasin et source embarquée d'un GLB).
+- **Parité** : la porte publiée, posée par `ModelRig` à 0, 0,5 et 1, est là où l'atelier la montre (< 0,1 mm).
+- **Mesure** (1366 × 768, SwiftShader, 7 pièces, 800 triangles) :
+  - curseur : ≤ 0,3 ms de JavaScript par événement ;
+  - image : 23,2 ms de médiane, identique sans pose.
+- **Défaut trouvé par le test navigateur et corrigé** : un nom d'asset tapé pendant le redessin des panneaux se perdait. Le test attend désormais le redessin.
+- **Captures** : `docs/assets/meshs/meshs-1366x768-pieces.png`, `meshs-1920x1080-pieces.png`.
+- **Tests** : `mesh-asset-parts` (10), `meshs-parts.spec.ts` (1) ; `mesh-asset` mis à jour (v2, migration).
+- **Vérifications** :
+  - `typecheck`, `lint`, `import-graph --check` : sans erreur ;
+  - vitest : 2 858 passés, 2 ignorés ;
+  - navigateur (Meshs, modèles importés, atelier d'animation) : 30 passés, après le correctif du test des pièces mobiles (une première passe parallèle l'avait vu échouer sur la course décrite ci-dessus ; repassé 3 fois en parallèle, vert).
+- **Limites** :
+  - pas de butées intermédiaires (`positions`) ni de clips dans l'atelier ;
+  - le curseur montre une pose, pas la durée ;
+  - le pivot ne se place pas au gizmo.
+- **Prochaine tâche** : audit de la piste suivante. Candidats : placer le pivot au gizmo, collisions dédiées et ancres (fin de M10), biseau, rendre R-01 éditable dans Meshs.
+
 ## Atelier Meshs : outils de Peinture et palette du niveau (M05) (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `a4c19f9`. Document : [docs/49 § 5.4, 6, 7.5](49-atelier-meshs.md) ; ADR 0095.

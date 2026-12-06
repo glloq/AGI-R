@@ -19,7 +19,8 @@ import { compose, multiply } from '../geometry/matrix';
  *   (a published model never changes: a new revision gives a new `mdl-` id).
  */
 export const MESH_ASSET_FORMAT = 'agi-r-mesh-asset';
-export const MESH_ASSET_VERSION = 1;
+/** 2: `config.parts`, the moving parts (lot M10). Version 1 is read and migrated (no part). */
+export const MESH_ASSET_VERSION = 2;
 export const MESH_ASSET_ID = /^ast-[0-9a-f]{16}$/;
 
 export const MESH_ASSET_LIMITS = {
@@ -116,6 +117,24 @@ export const assetNodeSchema = z.strictObject({
 /** A node as edited: its mesh is the geometry module's (read-only, shared between versions). */
 export type AssetNode = Omit<z.infer<typeof assetNodeSchema>, 'mesh'> & { mesh?: EditableMesh };
 
+/**
+ * A moving part of the asset (lot M10, docs/49 § 7.6): node `node` (a group or a mesh) turns
+ * around (`turn`, degrees) or slides along (`slide`, metres) its **own** local `axis`, about its
+ * own origin (the pivot), by `travel`. Published as a part of the imported model's manifest
+ * (`content/model-manifest.ts`, same fields), so that rooms and the « Animer » atelier move it.
+ */
+export const ASSET_PART_LIMIT = 8;
+export const assetPartSchema = z.strictObject({
+  id: z.string().check(z.regex(/^[a-z][a-z0-9-]{0,31}$/)),
+  node: nodeId,
+  kind: z.enum(['turn', 'slide']),
+  axis: z.enum(['x', 'y', 'z']),
+  travel: z.number().check(z.gte(-3600), z.lte(3600)),
+  input: z._default(z.enum(['in', 'value']), 'in'),
+  seconds: z._default(z.number().check(z.gte(0), z.lte(10)), 0.4),
+});
+export type AssetPart = z.infer<typeof assetPartSchema>;
+
 export const meshAssetSchema = z.strictObject({
   format: z.literal(MESH_ASSET_FORMAT),
   version: z.literal(MESH_ASSET_VERSION),
@@ -138,7 +157,8 @@ export const meshAssetSchema = z.strictObject({
     role: z._default(z.enum(modelRoles), 'decor'),
     solid: z._default(z.boolean(), true),
     axis: z._default(z.enum(['x', 'y', 'z']), 'x'),
-  }), { role: 'decor', solid: true, axis: 'x' }),
+    parts: z._default(z.array(assetPartSchema).check(z.maxLength(ASSET_PART_LIMIT)), []),
+  }), { role: 'decor', solid: true, axis: 'x', parts: [] }),
   published: z._default(z.array(z.strictObject({
     model: z.string().check(z.regex(MODEL_ID)),
     revision: int(1, 1_000_000),
@@ -165,6 +185,18 @@ export const meshAssetSchema = z.strictObject({
     for (const face of node.mesh?.faces ?? []) {
       if (face.material >= asset.materials.length) { context.addIssue({ code: 'custom', path: [...path, 'mesh'], message: 'Une face nomme un matériau absent.' }); break; }
     }
+  });
+  // Moving parts: unique ids, an existing node, one part per node, a slide of 10 m at most.
+  const partIds = new Set<string>();
+  const partNodes = new Set<string>();
+  asset.config.parts.forEach((part, index) => {
+    const path = ['config', 'parts', index];
+    if (partIds.has(part.id)) context.addIssue({ code: 'custom', path, message: `Deux pièces mobiles s’appellent « ${part.id} ».` });
+    if (!ids.has(part.node)) context.addIssue({ code: 'custom', path, message: `La pièce « ${part.id} » vise un nœud absent.` });
+    if (partNodes.has(part.node)) context.addIssue({ code: 'custom', path, message: `Un nœud ne porte qu’une pièce mobile (« ${part.id} »).` });
+    if (part.kind === 'slide' && Math.abs(part.travel) > 10) context.addIssue({ code: 'custom', path, message: 'Une coulisse va de 10 m au plus.' });
+    partIds.add(part.id);
+    partNodes.add(part.node);
   });
   // Parent chains end (no cycle).
   for (const node of asset.nodes) {
@@ -208,14 +240,16 @@ export function newMeshAsset(id: string, label: string, now: string): MeshAsset 
 }
 
 /**
- * Reads an asset of any known version (explicit migrations, docs/06). Version 1 is the first: an
- * unknown format or version is refused with a message.
+ * Reads an asset of any known version (explicit migrations, docs/06): version 1 becomes 2 (no
+ * moving part). An unknown format or version is refused with a message.
  */
 export function migrateMeshAsset(raw: unknown): MeshAsset {
   const value = raw as { format?: unknown; version?: unknown } | undefined;
   if (value?.format !== MESH_ASSET_FORMAT) throw new Error('Ce fichier n’est pas un asset de l’atelier Meshs.');
   if (typeof value.version !== 'number' || value.version > MESH_ASSET_VERSION) throw new Error(`Version d’asset ${String(value.version)} inconnue : mettez AGI-R à jour.`);
-  return meshAssetSchema.parse(raw);
+  // 1 → 2: moving parts appear (`config.parts`, none in a version 1 asset).
+  const migrated = value.version === 1 ? { ...value, version: 2 } : value;
+  return meshAssetSchema.parse(migrated);
 }
 
 export function nextNodeId(asset: Pick<MeshAsset, 'nodes'>) {
@@ -276,12 +310,14 @@ export type AssetResolver = (id: string, revision?: number) => MeshAsset | undef
  * Every visible mesh of the asset in the asset's space, references to other assets expanded
  * (depth-first, at most 8 levels). Missing references are listed, never silently dropped.
  */
-export function flattenAsset(asset: MeshAsset, resolve?: AssetResolver, depth = 0): { meshes: { node: string; mesh: EditableMesh; materials: readonly AssetMaterial[] }[]; missing: string[] } {
+export function flattenAsset(asset: MeshAsset, resolve?: AssetResolver, depth = 0, only?: { nodes: ReadonlySet<string>; base: readonly number[] }): { meshes: { node: string; mesh: EditableMesh; materials: readonly AssetMaterial[] }[]; missing: string[] } {
   const meshes: { node: string; mesh: EditableMesh; materials: readonly AssetMaterial[] }[] = [];
   const missing: string[] = [];
   for (const node of asset.nodes) {
     if (node.kind !== 'mesh' || hiddenInTree(asset, node.id)) continue;
-    const matrix = worldMatrix(asset, node.id);
+    // `only`: some nodes, in the space of `base` (a moving part's node: its pieces in its frame).
+    if (only && !only.nodes.has(node.id)) continue;
+    const matrix = only ? multiply(only.base, worldMatrix(asset, node.id)) : worldMatrix(asset, node.id);
     const own = meshOf(asset, node);
     if (own) meshes.push({ node: node.id, mesh: applyMatrix(own, matrix), materials: asset.materials });
     else if (node.asset) {
@@ -331,6 +367,8 @@ export interface AssetSummary {
   readonly triangles: number;
   readonly meshes: number;
   readonly materials: number;
+  /** Draw calls of the published model: one per material of the fixed body and of each moving part. */
+  readonly drawCalls: number;
   readonly size: Vec3;
   readonly center: Vec3;
   readonly missing: readonly string[];
@@ -343,8 +381,17 @@ export function summarize(asset: MeshAsset, resolve?: AssetResolver): AssetSumma
   const box = meshBounds(whole);
   const size: Vec3 = box ? [box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2]] : [0, 0, 0];
   const center: Vec3 = box ? [(box.max[0] + box.min[0]) / 2, (box.max[1] + box.min[1]) / 2, (box.max[2] + box.min[2]) / 2] : [0, 0, 0];
-  const used = new Set(meshes.flatMap(item => item.mesh.faces.map(face => `${item.materials === asset.materials ? '' : item.node}:${face.material}`)));
-  return { triangles: triangleCount(whole), meshes: meshes.length, materials: used.size, size, center, missing };
+  const key = (item: typeof meshes[number], material: number) => `${item.materials === asset.materials ? '' : item.node}:${material}`;
+  const used = new Set(meshes.flatMap(item => item.mesh.faces.map(face => key(item, face.material))));
+  // A moving part is a mesh of its own in the published model: its materials are drawn apart.
+  const partNodes = new Set(asset.config.parts.map(part => part.node));
+  const byId = new Map(asset.nodes.map(node => [node.id, node]));
+  const ownerOf = (id: string) => {
+    for (let node = byId.get(id), guard = 0; node && guard < 64; node = node.parent === undefined ? undefined : byId.get(node.parent), guard++) if (partNodes.has(node.id)) return node.id;
+    return '';
+  };
+  const calls = new Set(meshes.flatMap(item => item.mesh.faces.map(face => `${ownerOf(item.node)}|${key(item, face.material)}`)));
+  return { triangles: triangleCount(whole), meshes: meshes.length, materials: used.size, drawCalls: Math.max(1, calls.size), size, center, missing };
 }
 
 /**
@@ -366,8 +413,8 @@ export function readEmbeddedAsset(extras: Record<string, unknown> | undefined): 
   const value = extras?.agirMeshAsset;
   if (typeof value !== 'string') return undefined;
   try {
-    const parsed = meshAssetSchema.safeParse(JSON.parse(value));
-    return parsed.success ? parsed.data : undefined;
+    // A source embedded by an earlier version is migrated, like a stored one.
+    return migrateMeshAsset(JSON.parse(value));
   } catch {
     return undefined;
   }

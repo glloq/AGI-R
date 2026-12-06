@@ -142,6 +142,9 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   /** Redraws what depends on what changed (panels are small: a full redraw stays cheap). */
   model.on(reason => {
     if (!on) return;
+    // « Essayer » (a pose of the moving parts) only changes the view: the slider being dragged
+    // must not be redrawn under the pointer.
+    if (reason === 'preview') return;
     if (reason === 'mode') {
       for (const control of modeButtons) control.setAttribute('aria-pressed', String(control.dataset.meshMode === model.mode));
       dock.dataset.activeMode = model.mode;
@@ -215,7 +218,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       model.markSaved(record.asset);
       left.reveal('mine');
       await lab.published(result.model);
-      return `Publié : ${result.triangles} triangles, ${result.drawCalls} appel(s) de dessin, ${(result.bytes / 1024).toFixed(1)} Kio — catalogue › Mes modèles.`;
+      return `Publié : ${result.triangles} triangles, ${result.drawCalls} appel(s) de dessin, ${(result.bytes / 1024).toFixed(1)} Kio${result.manifest.parts.length ? `, ${result.manifest.parts.length} pièce(s) mobile(s) (${result.manifest.parts.map(part => part.id).join(', ')})` : ''} — catalogue › Mes modèles.`;
     });
   }
 

@@ -2,6 +2,7 @@ import type { ItemSelection } from '../../content/animation/edit';
 import type { AnimationValue, PropertyId } from '../../content/animation/properties';
 import type { AnimationClip, Animations, AnimationTrack } from '../../content/animation/schema';
 import type { ClipUsage } from '../../content/animation/usage';
+import type { ModelMotion } from '../../content/model-manifest';
 import type { Entity, Room } from '../../content/room';
 import type { EditLight } from '../../rendering/view';
 import type { AnimationEngine } from '../../runtime/animation/engine';
@@ -44,6 +45,8 @@ export interface Workbench {
   engine(): AnimationEngine | undefined;
   entity(id: string): Entity | undefined;
   entityLabel(id: string): string;
+  /** The parts and clips of an entity's imported model (undefined: no model, or not loaded yet). */
+  modelMotions(entity: Entity): readonly ModelMotion[] | undefined;
   /** Entities selected in the 3D view, the active one first. */
   selected(): Entity[];
   /** Value shown at the play head for a property of an entity (pose not keyed yet, else the track, else at rest). */

@@ -4,11 +4,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { readGlbJson, rootNodes } from '../../content/glb-json';
 import { MODEL_LIMITS, modelManifestSchema, type ModelManifest } from '../../content/model-manifest';
 import {
-  DEFAULT_MATERIAL, MESH_ASSET_LIMITS, meshAssetSchema, readEmbeddedAsset, summarize, type AssetMaterial, type AssetNode, type AssetResolver, type MeshAsset,
+  DEFAULT_MATERIAL, MESH_ASSET_FORMAT, MESH_ASSET_LIMITS, MESH_ASSET_VERSION, meshAssetSchema, readEmbeddedAsset, summarize, type AssetMaterial, type AssetNode, type AssetResolver, type MeshAsset,
 } from '../../content/mesh-asset';
 import { fromSoups } from '../../geometry/soup';
 import { validateGlb } from '../glb-core';
 import { mergedAssetObject, treeAssetObject } from './three-asset';
+import { partLayout } from '../../content/mesh-asset-parts';
+import { decompose, invert } from '../../geometry/matrix';
 
 /**
  * GLB exchanges of the Meshs atelier (docs/49 § 12 and § 17):
@@ -31,11 +33,15 @@ export function assetManifest(asset: MeshAsset, resolve?: AssetResolver): ModelM
   const size = summary.size.map(value => Math.min(MODEL_LIMITS.maxSize, Math.max(MODEL_LIMITS.minSize, value))) as [number, number, number];
   return modelManifestSchema.parse({
     version: 1, label: asset.label, size, center: summary.center,
-    // Moving parts are not compiled yet (lot M10): an articulated role has nothing to move.
-    role: asset.config.role === 'articulated' ? 'decor' : asset.config.role,
-    solid: asset.config.solid, axis: asset.config.axis, colliders: [], parts: [], clips: [],
+    // Moving parts (lot M10) make an articulated model; without any, « articulé » has nothing to move.
+    role: asset.config.parts.length ? 'articulated' : asset.config.role === 'articulated' ? 'decor' : asset.config.role,
+    solid: asset.config.solid, axis: asset.config.axis, colliders: [], clips: [],
+    parts: asset.config.parts.map(part => ({ id: part.id, node: partNodeName(part.id), kind: part.kind, axis: part.axis, travel: part.travel, input: part.input, seconds: part.seconds })),
   });
 }
+
+/** The GLB node of a moving part (also marked `agirPart` in its extras, which the rig reads first). */
+export const partNodeName = (id: string) => `PIVOT_${id}`;
 
 function rootWith(asset: MeshAsset, manifest: ModelManifest) {
   const root = new Group();
@@ -45,17 +51,48 @@ function rootWith(asset: MeshAsset, manifest: ModelManifest) {
   return root;
 }
 
+/**
+ * The asset as the game draws it. Without moving parts: every visible mesh merged per material
+ * under the root. With parts (lot M10): the fixed body merged as one mesh, and each part as a
+ * node `PIVOT_<id>` at its rest transform (relative to the part carrying it), holding its own
+ * pieces merged in its frame — the room's rig turns or slides that node about its origin.
+ */
 export async function compileAssetGlb(asset: MeshAsset, resolve?: AssetResolver) {
   const manifest = assetManifest(asset, resolve);
-  const merged = mergedAssetObject(asset, resolve);
+  const layout = partLayout(asset);
+  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const pieces = [
+    { id: undefined as string | undefined, merged: mergedAssetObject(asset, resolve, layout.parts.length ? { nodes: new Set(layout.meshesOf.get(undefined) ?? []), base: identity } : undefined) },
+    ...layout.parts.map(bucket => ({ id: bucket.part.id, merged: mergedAssetObject(asset, resolve, { nodes: new Set(layout.meshesOf.get(bucket.part.id) ?? []), base: invert(bucket.world) }) })),
+  ];
   try {
-    if (merged.missing.length) throw new Error(`Assets référencés introuvables : ${merged.missing.join(', ')}.`);
-    if (!merged.triangles) throw new Error('L’asset ne contient aucune face visible.');
+    const missing = [...new Set(pieces.flatMap(piece => piece.merged.missing))];
+    if (missing.length) throw new Error(`Assets référencés introuvables : ${missing.join(', ')}.`);
+    const triangles = pieces.reduce((total, piece) => total + piece.merged.triangles, 0);
+    if (!triangles) throw new Error('L’asset ne contient aucune face visible.');
     const root = rootWith(asset, manifest);
-    root.add(merged.object);
-    return { bytes: await writeGlb(root), manifest, triangles: merged.triangles, drawCalls: merged.drawCalls };
+    if (pieces[0]!.merged.triangles) root.add(pieces[0]!.merged.object);
+    const groups = new Map<string, Group>();
+    for (const bucket of layout.parts) {
+      const group = new Group();
+      group.name = partNodeName(bucket.part.id);
+      group.userData = { agirPart: bucket.part.id };
+      const { position, rotation, scale } = decompose(bucket.local);
+      group.position.fromArray(position);
+      group.rotation.set(...(rotation.map(value => (value * Math.PI) / 180) as [number, number, number]), 'XYZ');
+      group.scale.fromArray(scale);
+      const piece = pieces.find(item => item.id === bucket.part.id)!.merged;
+      if (piece.triangles) {
+        piece.object.name = `${group.name}_mesh`;
+        group.add(piece.object);
+      }
+      (bucket.parent ? groups.get(bucket.parent)! : root).add(group);
+      groups.set(bucket.part.id, group);
+    }
+    const drawCalls = pieces.reduce((total, piece) => total + piece.merged.drawCalls, 0);
+    return { bytes: await writeGlb(root), manifest, triangles, drawCalls };
   } finally {
-    merged.dispose();
+    for (const piece of pieces) piece.merged.dispose();
   }
 }
 
@@ -166,7 +203,7 @@ export async function editableFromGlb(bytes: ArrayBuffer, label: string, id: str
   if (gltf.animations.length) warnings.push(`${gltf.animations.length} animation(s) ignorée(s) : gardez le modèle importé pour les jouer.`);
   if (nodes.length > MESH_ASSET_LIMITS.nodes) throw new Error(`${nodes.length} meshes : ${MESH_ASSET_LIMITS.nodes} au plus par asset.`);
   const asset = meshAssetSchema.parse({
-    format: 'agi-r-mesh-asset', version: 1, id, label: label.slice(0, 40) || 'Modèle', createdAt: now, updatedAt: now,
+    format: MESH_ASSET_FORMAT, version: MESH_ASSET_VERSION, id, label: label.slice(0, 40) || 'Modèle', createdAt: now, updatedAt: now,
     origin: { kind: 'glb', ref: label.slice(0, 80) || 'glb' }, materials: materials.length ? materials : [DEFAULT_MATERIAL], nodes,
   });
   return { asset, warnings, exact: false };

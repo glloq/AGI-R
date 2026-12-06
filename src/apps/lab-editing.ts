@@ -18,6 +18,7 @@ import { describeError } from '../content/validation-messages';
 import { mountSandboxEditor } from './sandbox-editor';
 import type { Room } from '../content/room';
 import type { EditLight } from '../rendering/view';
+import type { ModelManifest } from '../content/model-manifest';
 import type { startSession } from './session';
 
 /** What the Lab gives its editing tools: its session, its rebuild, its title and guide. */
@@ -30,6 +31,8 @@ export interface LabEditingHost {
   readonly editLight: { get(): EditLight; set(mode: EditLight): void };
   /** A model published by the atelier Meshs: listed in the catalogue, loaded for the room. */
   modelPublished?(id: string): Promise<void>;
+  /** The manifest of an imported model of the visit, once loaded (its parts and clips). */
+  modelManifest?(id: string): ModelManifest | undefined;
   /** A room made here (model, floor plan) keeps its own title and guide when played. */
   authored(room: { id: string; guide: string }): void;
 }
@@ -119,6 +122,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     if (meshes?.on) await meshes.setOn(false);
     animationLoading ??= import('./animation-editor').then(({ mountAnimationEditor }) => mountAnimationEditor({
       host, editor, session: lab.session,
+      ...(lab.modelManifest ? { modelManifest: lab.modelManifest } : {}),
       restart: () => lab.rebuild(lab.session().world.room, false),
       editLight: editView,
       // From an animation to its wiring: « Automatiser », on the block that commands it.

@@ -30,7 +30,23 @@ export interface SelectionView {
   readonly showVertices: boolean;
   /** Show the topology edges of the active mesh (modelling). */
   readonly showEdges: boolean;
+  /** World matrices of a pose (the « Essayer » of moving parts); nodes not named stay at rest. */
+  readonly pose?: ReadonlyMap<string, number[]>;
+  /** Moving parts to mark (Configuration): their pivot and axis, in the node's world frame. */
+  readonly pivots?: readonly PivotView[];
 }
+
+export interface PivotView {
+  readonly node: string;
+  readonly axis: 'x' | 'y' | 'z';
+  readonly kind: 'turn' | 'slide';
+  /** Slide: the travel in metres (drawn as a segment); turn: ignored. */
+  readonly travel: number;
+  readonly active: boolean;
+}
+
+/** The colour of « Manipulable » (light language): what a pivot marks moves. */
+const PIVOT = 0xffb84d;
 
 interface NodeEntry {
   object: Mesh;
@@ -190,7 +206,7 @@ export class AssetViewportScene {
         this.nodes.set(node.id, entry);
         this.root.add(entry.object);
       }
-      entry.object.matrix.fromArray(worldMatrix(asset, node.id));
+      entry.object.matrix.fromArray(selection.pose?.get(node.id) ?? worldMatrix(asset, node.id));
       entry.object.matrixWorldNeedsUpdate = true;
       entry.object.visible = !hiddenInTree(asset, node.id) && (!this.isolated || this.isolated.has(node.id));
     }
@@ -227,10 +243,11 @@ export class AssetViewportScene {
       this.boxes.push(helper);
       this.overlays.add(helper);
     }
+    if (selection.pivots?.length) this.drawPivots(asset, selection);
     const node = selection.active ? asset.nodes.find(item => item.id === selection.active) : undefined;
     const mesh = node ? meshOf(asset, node) : undefined;
     if (!node || !mesh) return;
-    const matrix = new Matrix4().fromArray(worldMatrix(asset, node.id));
+    const matrix = new Matrix4().fromArray(selection.pose?.get(node.id) ?? worldMatrix(asset, node.id));
     const place = (object: Object3D) => {
       object.matrixAutoUpdate = false;
       object.matrix.copy(matrix);
@@ -301,6 +318,44 @@ export class AssetViewportScene {
       const points = new Points(geometry, new PointsMaterial({ size: 7, sizeAttenuation: false, vertexColors: true, depthTest: false }));
       place(points);
     }
+  }
+
+  /**
+   * Pivots of moving parts: a point at the node's origin and its axis through it (turn: a line
+   * both ways; slide: the travel), drawn over everything in « Manipulable » orange.
+   */
+  private drawPivots(asset: MeshAsset, selection: SelectionView) {
+    const bounds = new Box3().setFromObject(this.root);
+    const reach = bounds.isEmpty() ? 0.3 : Math.max(0.1, bounds.getSize(new Vector3()).length() * 0.2);
+    const lines: number[] = [];
+    const points: number[] = [];
+    const colors: number[] = [];
+    const color = new Color();
+    for (const pivot of selection.pivots ?? []) {
+      if (!asset.nodes.some(node => node.id === pivot.node)) continue;
+      const world = new Matrix4().fromArray(selection.pose?.get(pivot.node) ?? worldMatrix(asset, pivot.node));
+      const origin = new Vector3().setFromMatrixPosition(world);
+      const axis = new Vector3().setFromMatrixColumn(world, pivot.axis === 'x' ? 0 : pivot.axis === 'y' ? 1 : 2).normalize();
+      const [from, to] = pivot.kind === 'turn'
+        ? [origin.clone().addScaledVector(axis, -reach / 2), origin.clone().addScaledVector(axis, reach / 2)]
+        : [origin.clone(), origin.clone().addScaledVector(axis, pivot.travel)];
+      lines.push(...from.toArray(), ...to.toArray());
+      points.push(...origin.toArray());
+      color.setHex(pivot.active ? 0xffffff : PIVOT);
+      colors.push(color.r, color.g, color.b);
+    }
+    if (!points.length) return;
+    const lineGeometry = new BufferGeometry();
+    lineGeometry.setAttribute('position', new BufferAttribute(new Float32Array(lines), 3));
+    const axisLines = new LineSegments(lineGeometry, new LineBasicMaterial({ color: PIVOT, depthTest: false }));
+    axisLines.renderOrder = 4;
+    this.overlays.add(axisLines);
+    const pointGeometry = new BufferGeometry();
+    pointGeometry.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
+    pointGeometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
+    const dots = new Points(pointGeometry, new PointsMaterial({ size: 9, sizeAttenuation: false, vertexColors: true, depthTest: false }));
+    dots.renderOrder = 4;
+    this.overlays.add(dots);
   }
 
   /** Frames a box (or the whole asset). */

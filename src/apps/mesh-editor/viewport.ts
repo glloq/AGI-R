@@ -5,6 +5,7 @@ import { edgeEnds, edgeKey, faceCenter, faceNormal, type Vec3 } from '../../geom
 import { edgesOfFaces } from '../../geometry/edges';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { subtree, worldMatrix } from '../../content/mesh-asset';
+import { posedMatrices } from '../../content/mesh-asset-parts';
 import type { MeshEditorModel } from './model';
 import { mountViewTools, type ToolDrag } from './view-tools';
 import { mountCameraBar } from '../editor-camera-bar';
@@ -180,7 +181,13 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       edges: new Set(model.mode === 'assemble' ? [] : model.edges),
       showVertices: (model.mode === 'model' || model.mode === 'paint') && model.element === 'vertex',
       showEdges: model.mode === 'model' || model.mode === 'uv' || (model.mode === 'paint' && model.element !== 'face'),
+      // Moving parts (M10): their pivots in Configuration, and the « Essayer » pose.
+      ...(model.mode === 'configure' && model.asset.config.parts.length ? {
+        pivots: model.asset.config.parts.map(part => ({ node: part.node, axis: part.axis, kind: part.kind, travel: part.travel, active: part.node === selection.active })),
+      } : {}),
+      ...(model.preview.size ? { pose: posedMatrices(model.asset, model.preview) } : {}),
     }, model.resolve);
+    host.dataset.meshPosed = String(model.preview.size > 0);
     synced = true;
     // The lit edge may have moved or gone: lit again by the next pointer move.
     hoveredEdge = '';

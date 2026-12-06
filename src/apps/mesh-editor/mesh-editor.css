@@ -112,6 +112,9 @@
 .mesh-material > div, .mesh-material > label { margin-top: 3px; }
 .mesh-dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid #0008; }
 .mesh-published { margin: 0; padding-left: 16px; color: var(--muted); }
+.mesh-part { border-top: 1px solid var(--line, #2a3640); padding-top: 6px; margin-top: 6px; display: grid; gap: 4px; }
+.mesh-part h5 { margin: 0; font-size: 0.85em; color: #ffb84d; }
+.mesh-part input[type="range"] { flex: 1; min-width: 0; }
 
 .mesh-statusbar { display: flex; gap: 12px; align-items: center; height: 24px; padding: 0 8px; border-top: 1px solid var(--line); background: #0f1820; white-space: nowrap; overflow: hidden; }
 .mesh-status { color: var(--muted); font-variant-numeric: tabular-nums; }

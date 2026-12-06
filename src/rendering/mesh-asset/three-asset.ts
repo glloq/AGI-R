@@ -60,10 +60,11 @@ export function compileFor(mesh: EditableMesh, materials: readonly AssetMaterial
 /**
  * The asset as one object for export or the game: every visible mesh in the asset's space, merged
  * per material (static fusion: one draw call per material, docs/49 § 10.3). References to other
- * assets are expanded; their materials stay theirs.
+ * assets are expanded; their materials stay theirs. `only`: some nodes, in the frame `base` (the
+ * pieces of one moving part, in its node's space).
  */
-export function mergedAssetObject(asset: MeshAsset, resolve?: AssetResolver) {
-  const { meshes, missing } = flattenAsset(asset, resolve);
+export function mergedAssetObject(asset: MeshAsset, resolve?: AssetResolver, only?: { nodes: ReadonlySet<string>; base: readonly number[] }) {
+  const { meshes, missing } = flattenAsset(asset, resolve, 0, only);
   const materialKeys: AssetMaterial[] = [];
   const keyOf = new Map<AssetMaterial, number>();
   const remapped: EditableMesh[] = meshes.map(item => ({

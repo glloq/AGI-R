@@ -178,6 +178,22 @@ export function eased(from: number, to: number, since: number, now: number, seco
 }
 
 /** Readable label from a file name, like textures. */
+/** A part or a clip of a model, as « Pièce articulée » of the atelier Animer names it. */
+export interface ModelMotion {
+  readonly id: string;
+  readonly kind: 'part' | 'clip';
+  readonly label: string;
+}
+
+/** The parts, then the clips, of a model: what an animation track can drive (`track.part`). */
+export function modelMotions(manifest: Pick<ModelManifest, 'parts' | 'clips'>): ModelMotion[] {
+  const turn = { x: 'X', y: 'Y', z: 'Z' } as const;
+  return [
+    ...manifest.parts.map(part => ({ id: part.id, kind: 'part' as const, label: `${part.id} — pièce, ${part.kind === 'turn' ? `tourne de ${part.travel}° autour de ${turn[part.axis]}` : `glisse de ${part.travel} m sur ${turn[part.axis]}`}` })),
+    ...manifest.clips.map(clip => ({ id: clip.id, kind: 'clip' as const, label: `${clip.id} — clip « ${clip.name} »` })),
+  ];
+}
+
 export function modelLabel(name: string) {
   const base = name.replace(/^.*[\\/]/, '').replace(/\.glb$/i, '');
   return base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40) || 'Modèle';

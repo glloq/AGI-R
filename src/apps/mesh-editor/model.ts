@@ -1,11 +1,12 @@
 import { History } from '../../core/history';
 import {
-  assetFamilies, budgetAdvice, meshAssetSchema, meshOf, migrateMeshAsset, newMeshAsset, summarize, subtree, worldMatrix, type AssetMaterial, type AssetNode, type AssetResolver, type MeshAsset,
+  ASSET_PART_LIMIT, assetFamilies, budgetAdvice, meshAssetSchema, meshOf, migrateMeshAsset, newMeshAsset, summarize, subtree, worldMatrix, type AssetMaterial, type AssetNode, type AssetPart, type AssetResolver, type MeshAsset,
 } from '../../content/mesh-asset';
+import { pivotPoint, type PivotPreset } from '../../content/mesh-asset-parts';
 import {
   addMaterial, addMeshNode, applyTransform, arrayCircular, arrayLinear, dropToGround, duplicateNodes, editMesh, groupNodes, makeIndependent, materialUses,
   mergeNodes, mirrorNode, nodesBounds, originToBase, removeMaterial, removeNodes, reparent, rotateNodes, scaleNodes, separateFaces, setProtected, shareMaterials,
-  toNodeSpace, ungroup, updateMaterial, updateNode, worldAxesOf,
+  setPivot, toNodeSpace, ungroup, updateMaterial, updateNode, worldAxesOf,
 } from '../../content/mesh-asset-edit';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
@@ -192,6 +193,8 @@ export class MeshEditorModel {
 
   setMode(mode: MeshMode) {
     if (mode === this.mode) return;
+    // The « Essayer » pose belongs to Configuration: elsewhere the asset is shown at rest.
+    this.preview.clear();
     // Edges are a modelling choice: elsewhere the chosen edges become the faces they close.
     if (mode !== 'model' && this.element === 'edge') this.setElement('face');
     this.mode = mode;
@@ -1125,6 +1128,87 @@ export class MeshEditorModel {
       meshAssetSchema.parse(next);
       return next;
     });
+  }
+
+  // ——— Pièces mobiles (lot M10, docs/49 § 7.6) ———
+
+  /** « Essayer »: the share (0..1) each part is shown at in the view; never saved. */
+  preview = new Map<string, number>();
+
+  /** Makes a node (default: the active one) a moving part: a quarter turn about its own Y. */
+  addPart(nodeId = this.selection.active) {
+    const node = this.node(nodeId);
+    if (!node) {
+      this.report('Choisissez d’abord l’élément qui bouge (une porte, un couvercle, un bras…).');
+      return false;
+    }
+    if (this.asset.config.parts.some(part => part.node === node.id)) {
+      this.report(`« ${node.label} » est déjà une pièce mobile.`);
+      return false;
+    }
+    if (this.asset.config.parts.length >= ASSET_PART_LIMIT) {
+      this.report(`Au plus ${ASSET_PART_LIMIT} pièces mobiles par asset (limite des modèles importés).`);
+      return false;
+    }
+    const base = node.label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/^[^a-z]+/, '').slice(0, 24) || 'piece';
+    let id = base;
+    for (let n = 2; this.asset.config.parts.some(part => part.id === id); n++) id = `${base}-${n}`;
+    const part: AssetPart = { id, node: node.id, kind: 'turn', axis: 'y', travel: 90, input: 'in', seconds: 0.4 };
+    const ok = this.setParts('Pièce mobile', [...this.asset.config.parts, part]);
+    if (ok) this.report(`« ${node.label} » devient la pièce mobile « ${id} » : elle tourne autour de son origine (le pivot). Placez le pivot, puis essayez.`);
+    return ok;
+  }
+
+  updatePart(id: string, patch: Partial<Omit<AssetPart, 'id' | 'node'>>, key?: string) {
+    if (!this.asset.config.parts.some(part => part.id === id)) return false;
+    return this.setParts('Régler la pièce mobile', this.asset.config.parts.map(part => (part.id === id ? { ...part, ...patch } : part)), key);
+  }
+
+  removePart(id: string) {
+    this.preview.delete(id);
+    return this.setParts('Retirer la pièce mobile', this.asset.config.parts.filter(part => part.id !== id));
+  }
+
+  private setParts(label: string, parts: AssetPart[], key?: string) {
+    return this.apply(label, asset => {
+      const next = { ...asset, config: { ...asset.config, parts, ...(parts.length ? { role: 'articulated' as const } : {}) } };
+      meshAssetSchema.parse(next);
+      return next;
+    }, key);
+  }
+
+  /**
+   * Moves the pivot (origin) of a node without moving it on screen: to a side of its box, or to
+   * the centre of the chosen faces or points (`'selection'`, Modélisation).
+   */
+  placePivot(nodeId: string | undefined, where: PivotPreset | 'selection') {
+    const node = this.node(nodeId);
+    if (!node) {
+      this.report('Choisissez l’élément dont le pivot se déplace.');
+      return false;
+    }
+    let point: Vec3 | undefined;
+    if (where === 'selection') {
+      const mesh = this.meshOf(node.id);
+      const verts = mesh && this.selection.active === node.id ? this.targetVertices(mesh) : [];
+      if (!mesh || !verts.length) {
+        this.report('Pivot sur la sélection : choisissez des faces, arêtes ou points de cet élément (Modélisation).');
+        return false;
+      }
+      point = this.pivotOf(mesh, verts);
+    } else point = pivotPoint(this.asset, node.id, where);
+    if (!point) {
+      this.report('Cet élément n’a pas de géométrie pour placer un pivot.');
+      return false;
+    }
+    const at = point;
+    return this.apply('Placer le pivot', asset => setPivot(asset, node.id, at));
+  }
+
+  /** Shows a part at a share of its travel (0: rest) in the view. Never saved, never in the history. */
+  setPreview(id: string, share: number) {
+    if (share === 0) this.preview.delete(id); else this.preview.set(id, Math.max(-1, Math.min(1, share)));
+    this.emit('preview');
   }
 
   protect(on: boolean) {

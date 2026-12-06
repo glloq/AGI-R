@@ -215,6 +215,7 @@ export function mount(host: HTMLElement) {
         rebuild,
         editLight: { get: () => editLight, set: mode => { editLight = mode; } },
         authored: room => { authored = room; },
+        modelManifest: id => models.current?.manifest(id),
         // A model published by « Meshs »: « Mes modèles » lists it, the room can place it at once.
         modelPublished: async id => {
           await modelPanel.refresh();
