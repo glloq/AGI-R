@@ -13,6 +13,11 @@ Base `d870baf`, branche `claude/loving-hopper-lekix9`. ADR 0101 DP10, [ADR 0103]
   - `tests/architecture.test.ts` : même écran de démarrage, à la redirection près ;
   - `tests/ghost-protocol.test.ts` : contrôle les deux pages.
 - **Budget** : jeu 482,1 ko gz (l'accueil et la pause de G7 ajoutent 0,8 ko), plafond porté à 483 ko par l'ADR 0103 ; Studio 5,0 ko.
+- **Vérifications** :
+  - `npx vitest run --maxWorkers=2` : 2 825 réussis, 2 ignorés ; typecheck, lint : aucune erreur ;
+  - `npm run build`, `npm run budget:game` : réussis ;
+  - navigateur, suite complète (`--workers=3`) : **226 réussis sur 226** (13,3 min), presque tous ouverts par les anciens liens, donc redirigés.
+- **Suite** : sortir les points de test et les modules d'édition du paquet du jeu (fin de G7) ; G5 avec les salles chargées à l'entrée. P1/P2/G6 attendent la branche `lowpoly-mesh-review`. Prochain ADR libre : **0104**.
 
 ## Lot G7, première tranche : accueil et pause du jeu (2026-12-06)
 
