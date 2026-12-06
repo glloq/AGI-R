@@ -360,9 +360,12 @@ export class TerminalEngine {
       // A block is read like a term; the validator refuses cycles, the depth guard stops any left.
       const block = this.blocks.get(term.block);
       if (!block || this.blockDepth >= TERMINAL_LIMITS.blocks) return { value: undefined, holds: false };
+      const known = this.blockValues?.get(term.block);
+      if (known !== undefined) return { value: known, holds: known === term.is };
       this.blockDepth++;
       try {
         const value = this.walkCondition(block.if);
+        this.blockValues?.set(term.block, value);
         return { value, holds: value === term.is };
       } finally { this.blockDepth--; }
     }
@@ -373,6 +376,8 @@ export class TerminalEngine {
   private currentUses = 0;
 
   private blockDepth = 0;
+  /** During one check of the live threads, each block is read once (nothing changes meanwhile). */
+  private blockValues: Map<string, boolean> | undefined;
   private traced: TermTrace[] | undefined;
 
   private walkCondition(item: TerminalCondition): boolean {
@@ -745,16 +750,19 @@ export class TerminalEngine {
    * condition was false (and when it is not « once »).
    */
   private checkTopics() {
-    for (const topic of this.live) {
-      const holds = this.untold(topic) && this.holds(topic.if);
-      const armed = this.state.armed.includes(topic.id);
-      if (holds && !armed) {
-        this.state.armed.push(topic.id);
-        if (!this.state.pending.includes(topic.id)) this.state.pending.push(topic.id);
-        this.diagnose('event', `fil « ${topic.label} » : sa condition devient vraie`);
-        this.revision++;
-      } else if (!holds && armed) this.state.armed = this.state.armed.filter(id => id !== topic.id);
-    }
+    this.blockValues = new Map();
+    try {
+      for (const topic of this.live) {
+        const holds = this.untold(topic) && this.holds(topic.if);
+        const armed = this.state.armed.includes(topic.id);
+        if (holds && !armed) {
+          this.state.armed.push(topic.id);
+          if (!this.state.pending.includes(topic.id)) this.state.pending.push(topic.id);
+          this.diagnose('event', `fil « ${topic.label} » : sa condition devient vraie`);
+          this.revision++;
+        } else if (!holds && armed) this.state.armed = this.state.armed.filter(id => id !== topic.id);
+      }
+    } finally { this.blockValues = undefined; }
     this.flushTopics();
   }
 
