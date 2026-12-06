@@ -162,6 +162,10 @@ export class View {
   private readonly wires = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.9 }));
   /** Edit mode: helper lines of the animation mode (paths, pivots, ghost poses, virtual cameras). Never drawn in play. */
   private readonly guides = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.85 }));
+  /** Edit mode: outlines of R-01 in the keys around the one shown (« pelure d'oignon » of a gesture). */
+  private readonly robotGhosts = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: 0x8cc8ff, depthTest: false, transparent: true, opacity: 0.55 }));
+  private ghostMoods: readonly MoodPose[] = [];
+  private ghostKey = '';
   private focus: readonly [number, number, number] | undefined;
   private readonly smoothed = new T.Vector3();
   private readonly smoothedLook = new T.Vector3();
@@ -373,6 +377,10 @@ export class View {
     this.guides.renderOrder = 2;
     this.guides.frustumCulled = false;
     this.scene.add(this.guides);
+    this.robotGhosts.visible = false;
+    this.robotGhosts.renderOrder = 2;
+    this.robotGhosts.frustumCulled = false;
+    this.scene.add(this.robotGhosts);
     this.statics = statics;
     this.buildStatics();
 
@@ -726,10 +734,33 @@ export class View {
     this.lowPoly.crouch(look.charge ?? 0);
     this.lowPoly.holdObject(Boolean(world.heldObject));
     // A mood adds to the aim, within the neck's travel and the head's limits.
-    const mood = look.mood ?? NEUTRAL_MOOD;
-    this.lowPoly.express(mood);
-    this.lowPoly.pointHead(Math.max(HEAD.min, world.body.head + mood.neck),
-      clampAngle(look.yaw + mood.yaw, AIM.yaw), clampAngle(look.pitch + mood.headPitch, AIM.pitch), clampAngle((look.roll ?? 0) + mood.headRoll, AIM.roll));
+    const express = (mood: MoodPose) => {
+      this.lowPoly.express(mood);
+      this.lowPoly.pointHead(Math.max(HEAD.min, world.body.head + mood.neck),
+        clampAngle(look.yaw + mood.yaw, AIM.yaw), clampAngle(look.pitch + mood.headPitch, AIM.pitch), clampAngle((look.roll ?? 0) + mood.headRoll, AIM.roll));
+    };
+    // « Pelure d'oignon » of a gesture (editor only): the robot is posed in each key around the one
+    // shown and its outline kept, then posed as shown. Only when what it depends on changed.
+    if (this.editable && this.ghostMoods.length) {
+      const key = `${this.ghostMoods.map(mood => JSON.stringify(mood)).join('|')}|${world.player.join(',')}|${world.heading}|${pose.left.lift},${pose.right.lift},${pose.chassis.lift},${pose.chassis.pitch},${pose.chassis.roll}|${world.body.head}|${look.yaw}|${look.pitch}`;
+      if (key !== this.ghostKey) {
+        this.ghostKey = key;
+        const points: number[] = [];
+        for (const mood of this.ghostMoods) {
+          this.lowPoly.setPose(pose);
+          express(mood);
+          this.lowPoly.outline(points);
+        }
+        this.lowPoly.setPose(pose);
+        this.lowPoly.crouch(look.charge ?? 0);
+        this.robotGhosts.geometry.dispose();
+        this.robotGhosts.geometry = new T.BufferGeometry();
+        this.robotGhosts.geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3));
+        this.renderer.domElement.dataset.robotGhosts = String(this.ghostMoods.length);
+      }
+    }
+    this.robotGhosts.visible = this.editable && this.ghostMoods.length > 0;
+    express(look.mood ?? NEUTRAL_MOOD);
     this.lamp.visible = lamp;
     // Switching views: the camera glides from where it was to its new place (VIEW_TRANSITION ms).
     const now = performance.now();
@@ -1382,6 +1413,20 @@ export class View {
     this.changes++;
   }
 
+  /**
+   * Edit mode: R-01 outlined in other poses of a gesture (the keys before and after the one shown,
+   * docs/36 § 12.7). None: no outline. Redrawn only when a pose or the robot changes.
+   */
+  setRobotGhosts(moods: readonly MoodPose[]) {
+    this.ghostMoods = moods;
+    this.ghostKey = '';
+    if (!moods.length) {
+      this.robotGhosts.visible = false;
+      this.renderer.domElement.dataset.robotGhosts = '0';
+    }
+    this.changes++;
+  }
+
   /** Edit mode: entities hidden in the editor (never saved; they still exist in the room). */
   setHidden(ids: ReadonlySet<string>) {
     this.hiddenIds = new Set(ids);
@@ -1625,6 +1670,8 @@ export class View {
     this.wires.material.dispose();
     this.guides.geometry.dispose();
     this.guides.material.dispose();
+    this.robotGhosts.geometry.dispose();
+    this.robotGhosts.material.dispose();
     for (const resource of this.zoneResources) resource.dispose();
     for (const { screen } of this.screens.values()) screen.dispose();
     for (const material of this.materials.values()) material.dispose();

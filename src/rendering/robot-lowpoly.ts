@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Vector3Tuple } from 'three';
+import { Box3, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Object3D, type Vector3Tuple } from 'three';
 import { robotDimensions } from '../runtime/robot';
 import { jumpPower } from '../runtime/terrain';
 import type { SuspensionPose } from '../runtime/suspension';
@@ -340,6 +340,57 @@ export class LowPolyRobot {
     this.placeGrousers(1);
   }
 
+  /**
+   * The silhouette of the robot as it stands now (after `setPose`, `express`, `pointHead`): an
+   * oriented box around the hull, the head and each track, as line segments in world space
+   * (x, y, z of each end). The « pelure d'oignon » of « Animer » draws it for the keys around the
+   * one shown (docs/36 § 12.7); it costs a few matrix products, no draw call of its own.
+   */
+  outline(points: number[] = []) {
+    this.group.updateWorldMatrix(true, true);
+    for (const [part, box] of this.outlineBoxes()) {
+      const corners = [0, 1, 2, 3, 4, 5, 6, 7].map(index => new Vector3(
+        index & 1 ? box.max.x : box.min.x, index & 2 ? box.max.y : box.min.y, index & 4 ? box.max.z : box.min.z,
+      ).applyMatrix4(part.matrixWorld));
+      for (let index = 0; index < 8; index++) {
+        for (const bit of [1, 2, 4]) {
+          if (index & bit) continue;
+          const a = corners[index]!;
+          const b = corners[index | bit]!;
+          points.push(a.x, a.y, a.z, b.x, b.y, b.z);
+        }
+      }
+    }
+    return points;
+  }
+
+  /** The boxes of `outline`, each in its part's own frame, measured once at rest. */
+  private boxes: [Object3D, Box3][] | undefined;
+  private outlineBoxes() {
+    if (this.boxes) return this.boxes;
+    // The hull's own meshes (not the neck, the head or the gripper, which move apart), the head
+    // with its tilt, and each running gear.
+    const measure = (part: Object3D, skip: readonly Object3D[]) => {
+      const box = new Box3();
+      const inverse = new Matrix4().copy(part.matrixWorld).invert();
+      part.traverse(child => {
+        if (!(child instanceof Mesh) || child instanceof InstancedMesh || skip.some(other => other !== part && isUnder(child, other))) return;
+        child.geometry.computeBoundingBox();
+        box.union(child.geometry.boundingBox!.clone().applyMatrix4(new Matrix4().multiplyMatrices(inverse, child.matrixWorld)));
+      });
+      return box;
+    };
+    this.group.updateWorldMatrix(true, true);
+    const hullSkip = [this.head, this.neck, this.jaws];
+    this.boxes = [
+      [this.chassis, measure(this.chassis, hullSkip)],
+      [this.tilt, measure(this.tilt, [])],
+      [this.tracks[0], measure(this.tracks[0], [])],
+      [this.tracks[1], measure(this.tracks[1], [])],
+    ];
+    return this.boxes;
+  }
+
   /** How far each belt has run (m, modulo its length): for tests and diagnostics. */
   get beltPhases(): readonly number[] {
     return this.phases;
@@ -353,4 +404,9 @@ export class LowPolyRobot {
     for (const material of this.materials) material.dispose();
     this.group.removeFromParent();
   }
+}
+
+function isUnder(child: Object3D, parent: Object3D) {
+  for (let node: Object3D | null = child; node; node = node.parent) if (node === parent) return true;
+  return false;
 }

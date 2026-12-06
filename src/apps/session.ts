@@ -1326,6 +1326,12 @@ export function startSession(
         drawnSignature = undefined;
         wake();
       },
+      /** Outlines R-01 in other poses of a gesture (« pelure d'oignon »); none: no outline. */
+      robotGhosts(poses: readonly MoodPose[]) {
+        view.setRobotGhosts(poses);
+        drawnSignature = undefined;
+        wake();
+      },
       /** Looks through a virtual camera (none: back to the editor's own camera). */
       camera(pose?: CameraPose) {
         studioCamera = pose;

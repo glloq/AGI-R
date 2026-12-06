@@ -301,6 +301,19 @@ export function mountGestures(bench: Workbench): GesturePanel {
     show(gesture && at ? gesturePose(gesture, at.t) : undefined);
   }
 
+  /** « Pelure d'oignon »: R-01 outlined in the keys before and after the one chosen. */
+  let onion = false;
+  let ghosted: { session: ReturnType<Workbench['session']>; signature: string } | undefined;
+  function ghosts(gesture: RobotGesture | undefined, index: number) {
+    const poses = onion && gesture ? [gesture.keys[index - 1], gesture.keys[index + 1]].filter(at => at !== undefined).map(at => gesturePose(gesture, at.t)) : [];
+    const signature = JSON.stringify(poses);
+    // Sent again to a rebuilt view (a new session), never twice the same to one view.
+    const session = bench.session();
+    if (ghosted?.session === session && ghosted.signature === signature) return;
+    ghosted = { session, signature };
+    session.edit.robotGhosts(poses);
+  }
+
   function save(next: RobotGesture[] | string, text: string) {
     if (typeof next === 'string') {
       bench.report(next);
@@ -596,6 +609,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
       if (!gesture) {
         section.append(hint('Un geste est une suite de poses de R-01 : tête, cou, coque, chenilles. Visuel seulement : il ne déplace pas le robot et ne change rien au jeu.'));
         show(undefined);
+        ghosts(undefined, 0);
         root.append(section);
         return;
       }
@@ -606,7 +620,10 @@ export function mountGestures(bench: Workbench): GesturePanel {
       const look = iconButton(icon('eye'), 'Cadrer R-01 dans la vue (vue « Robot »)', () => bench.viewRobot(), { data: 'data-anim-gesture-frame' });
       const copyGesture = iconButton(icon('copy'), 'Dupliquer ce geste (pour en faire une variante)', () => duplicate(gesture), { data: 'data-anim-gesture-duplicate', disabled: list.length >= GESTURE_LIMITS.gestures });
       const mirrorButton = iconButton(icon('flipH'), 'Miroir : la gauche devient la droite (tête, coque, chenilles)', () => mirror(gesture), { data: 'data-anim-gesture-mirror' });
-      section.append(el('div', { className: 'anim-row' }, pick, playButton, look, copyGesture, mirrorButton, trash),
+      const onionButton = button('Pelure', () => { onion = !onion; bench.report(onion ? 'Pelure d’oignon : R-01 est dessiné en traits aux clés voisines de la clé choisie.' : 'Pelure d’oignon : retirée.'); bench.refresh(); }, 'Pelure d’oignon : dessiner R-01 en traits à la clé d’avant et à celle d’après, pour régler la pose entre les deux');
+      onionButton.dataset.animGestureOnion = '';
+      onionButton.setAttribute('aria-pressed', String(onion));
+      section.append(el('div', { className: 'anim-row' }, pick, playButton, look, copyGesture, mirrorButton, onionButton, trash),
         textField('gesture.label', 'Nom', gesture.label, 40, label => save(updateGesture(gestures(), gesture.id, item => ({ ...item, label })), `Geste renommé « ${label} ».`)));
       const length = gestureDuration(gesture);
       const duration = numberInput('gesture.duration', length, { min: 0.05, max: GESTURE_LIMITS.duration, step: 0.05, title: 'Durée du geste : toutes les clés gardent leur place relative (plus vite, plus lentement)', disabled: length <= 0 }, value => retime(gesture, value));
@@ -656,6 +673,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
       };
       section.append(el('div', { className: 'anim-sub' }, `Clés · ${tidy(gestureDuration(gesture))} s`), keys, strip(gesture), curves(gesture, seek), keyEditor(gesture));
       if (playing === undefined) showKey(gesture, key);
+      ghosts(gesture, key);
       root.append(section);
     },
     rest() {
@@ -663,6 +681,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
       aiming?.();
       posing?.();
       show(undefined);
+      ghosts(undefined, 0);
     },
     perform(id) {
       const gesture = gestures().find(item => item.id === id);

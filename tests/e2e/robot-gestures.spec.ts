@@ -364,3 +364,41 @@ test('Animer : « Poser » — glisser la tête, la coque ou une chenille de R-0
   await expect(message).toContainText('Poser : arrêté');
   await expect(pose).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('Animer : « Pelure » — R-01 dessiné en traits aux clés voisines de la clé choisie', async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('./?page=sandbox');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await switchMode(page);
+  await page.locator('[data-animate-mode]').click();
+  await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-anim-tab="robot"]').click();
+  await page.locator('[data-key="gesture.template"]').selectOption('salut');
+  await page.locator('[data-anim-gesture-new]').click();
+  const section = page.locator('[data-anim-gestures]');
+  await section.locator('[data-anim-gesture-frame]').click();
+  const onion = section.locator('[data-anim-gesture-onion]');
+  await expect(onion).toHaveAttribute('aria-pressed', 'false');
+  // The first key: only the next one is outlined.
+  await onion.click();
+  await expect(onion).toHaveAttribute('aria-pressed', 'true');
+  await expect(canvas).toHaveAttribute('data-robot-ghosts', '1');
+  // A key in the middle: the one before and the one after.
+  await section.locator('[data-anim-gesture-key="1"]').click();
+  await expect(canvas).toHaveAttribute('data-robot-ghosts', '2');
+  await page.waitForTimeout(400);
+  await testInfo.attach('pelure', { body: await page.screenshot(), contentType: 'image/png' });
+  if (process.env.AGI_R_SHOT) await canvas.screenshot({ path: process.env.AGI_R_SHOT });
+  // Off, then another tab: no outline.
+  await onion.click();
+  await expect(canvas).toHaveAttribute('data-robot-ghosts', '0');
+  await onion.click();
+  await expect(canvas).toHaveAttribute('data-robot-ghosts', '2');
+  await page.locator('[data-anim-tab="timeline"]').click();
+  await expect(canvas).toHaveAttribute('data-robot-ghosts', '0');
+  expect(errors).toEqual([]);
+});

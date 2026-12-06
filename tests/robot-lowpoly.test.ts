@@ -75,3 +75,38 @@ test('libère les matrices de ses chenilles instanciées', () => {
   robot.dispose();
   expect(freed.size).toBe(2);
 });
+
+test('silhouette (pelure d’oignon) : quatre boîtes orientées qui enveloppent la coque, la tête et les chenilles, et suivent la pose', async () => {
+  const { NEUTRAL_MOOD } = await import('../src/runtime/robot-mood');
+  const robot = new LowPolyRobot();
+  const rest = { left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } } as Parameters<LowPolyRobot['setPose']>[0];
+  robot.setPose(rest);
+  robot.express(NEUTRAL_MOOD);
+  robot.pointHead(0, 0, 0);
+  const points = robot.outline();
+  // Four boxes of twelve edges, two ends of three numbers each.
+  expect(points.length).toBe(4 * 12 * 6);
+  const ys = points.filter((_, index) => index % 3 === 1);
+  robot.group.updateMatrixWorld(true);
+  const bounds = new Box3().setFromObject(robot.group);
+  // The outline hugs the model: from (near) its feet to (near) the top of its head.
+  expect(Math.min(...ys)).toBeCloseTo(bounds.min.y, 1);
+  expect(Math.max(...ys)).toBeCloseTo(bounds.max.y, 1);
+  // A head turned a quarter turn and lifted 10 cm: the head box (second) moves, the hull (first) does not.
+  const box = (list: number[], index: number) => list.slice(index * 72, index * 72 + 72);
+  robot.setPose(rest);
+  robot.express(NEUTRAL_MOOD);
+  robot.pointHead(0.1, Math.PI / 2, 0);
+  const turned = robot.outline();
+  expect(box(turned, 0)).toEqual(box(points, 0));
+  const top = (list: number[]) => Math.max(...list.filter((_, index) => index % 3 === 1));
+  expect(top(box(turned, 1)) - top(box(points, 1))).toBeCloseTo(0.1, 3);
+  // The hull lifted 3 cm by a mood: its box rises by as much, the tracks stay.
+  robot.setPose(rest);
+  robot.express({ ...NEUTRAL_MOOD, lift: 0.03 });
+  robot.pointHead(0, 0, 0);
+  const lifted = robot.outline();
+  expect(top(box(lifted, 0)) - top(box(points, 0))).toBeCloseTo(0.03, 4);
+  expect(box(lifted, 2)).toEqual(box(points, 2));
+  robot.dispose();
+});

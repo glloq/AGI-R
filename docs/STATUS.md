@@ -1,5 +1,20 @@
 # État du prototype AGI-R
 
+## Animer : pelure d'oignon de R-01 (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `aa8546e`. Document : docs/36 § 12.7.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Pelure** (Robot › Gestes) : R‑01 est dessiné en traits à la clé d'avant et à celle d'après la clé choisie.
+- **Calcul** : quatre boîtes orientées (coque, tête, chenilles), prises dans la hiérarchie même du modèle (`LowPolyRobot.outline`). Elles sont recalculées seulement quand une pose ou le robot change, puis dessinées en un appel, dans l'éditeur seulement.
+- **Mesure** : deux silhouettes en 0,02 ms (médiane, Node ; p99 0,2 ms). Non mesuré sur matériel ancien.
+- **Vérifications** :
+  - `typecheck`, `lint`, import-graph `--check`, `build` 0 ;
+  - vitest complet : 3049 tests passés, 2 ignorés ;
+  - navigateur : `robot-gestures`, `robot-gestures-monkey`, `robot-mood`, `animation-editor` 23/23.
+- **Prochaine tâche** : écart réglable entre plusieurs boucles (Meshs), ou fenêtre détachée d'Animer.
+
 ## Lab : brouillon de secours des salles éditées (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `7e5cd24`. Documents : docs/39 § 10.6, ADR 0102.
