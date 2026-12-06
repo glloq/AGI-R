@@ -6,7 +6,7 @@ Méthode : un audit par axe, chacun après lecture des audits et décisions exis
 
 ## Constat transversal
 
-**Le Player ne lit jamais les fichiers « Exporter pour le jeu ».** `gameLevel` n'est appelé que par `apps/lab.ts:360` ; le Player joue la campagne embarquée telle qu'écrite (`content/campaign.ts`), et ses salles sont générées depuis leur plan au chargement du module (`campaign/rooms.ts`). Tout précalcul fait à l'export (ADR 0092–0095) n'atteint donc pas encore le joueur : il faut la même étape au **build** de la campagne (piste P3).
+**Le jeu ne lit pas encore les niveaux exportés par le créateur.** « Exporter pour le jeu » (ADR 0092–0095) est une action du créateur dans le Studio ; mais le jeu actuel (`#/play`) joue une campagne écrite en TypeScript (`content/campaign.ts`), dont les salles sont générées depuis leur plan au chargement (`campaign/rooms.ts`). Les optimisations de l'export n'atteignent donc pas encore le joueur : le jeu doit lire le paquet exporté par le créateur. Voir le plan du produit final, [docs/48](../48-produit-final-jeu.md) (DP2, DP3).
 
 ## Axe 1 — Précalcul et mémoire côté joueur
 
