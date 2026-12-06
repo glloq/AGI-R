@@ -226,7 +226,21 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         action('Déplacer le programme ici', 'Le programme quitte « ' + holder + ' » pour cet objet (Ctrl+Z pour revenir)', 'move', () => void moveHere(program.id)));
     } else {
       card.append(el('p', { className: 'hint' }, 'Cet objet peut devenir le terminal du niveau (un seul par niveau) : un programme depuis un modèle, modifiable sans code.'),
-        action('Programmer…', 'Page « Terminaux » : choisir un modèle pour cet objet', 'program', open));
+        action('Programmer…', 'Page « Terminaux » : choisir un rôle pour cet objet', 'program', open));
+      // A plain terminal's question, at once a password program (never with Ghost codes: they stay as they are).
+      const plain = entity.mechanism?.type === 'terminal' ? entity.mechanism : undefined;
+      if (plain && !plain.ghost) card.append(action('Convertir en mot de passe', 'Sa question, ses réponses et son indice deviennent le terminal du niveau (Ctrl+Z pour revenir)', 'convert', () => void convert()));
+    }
+    async function convert() {
+      const { addPasswordProgram } = await import('../content/terminal-roles');
+      const current = editor.document;
+      if (!current) return;
+      try {
+        if (editor.commit(addPasswordProgram(current, entity.id).room, entity.id)) {
+          editor.report(`« ${entity.label} » est maintenant le terminal du niveau : un mot de passe, avec sa question et ses réponses.`);
+          open();
+        }
+      } catch (error) { editor.report((error as Error).message); }
     }
     async function moveHere(id: string) {
       const { moveProgram } = await import('../content/terminal-edit');

@@ -238,3 +238,48 @@ test('« Construire » → objet : carte « Terminal du niveau », programmer, o
   await expect(card).toHaveAttribute('data-level-terminal', 'elsewhere');
   await expect(settings.getByText('Réponses acceptées')).toBeVisible();
 });
+
+test('terminal à question → « Convertir en mot de passe » ; Ghost Protocol laissé tel quel', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
+  const dock = page.locator('[data-term-dock]');
+  const settings = page.locator('[data-object-settings]');
+  const card = settings.locator('[data-level-terminal]');
+
+  // 1. A plain terminal (question, answers, hint): one click, the level's password terminal.
+  await page.goto('./?page=sandbox&scene=humeurs');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.locator('[data-edit-mode]').click();
+  await selectEntity(page, 'terminal');
+  await expect(card).toHaveAttribute('data-level-terminal', 'none');
+  await card.locator('[data-level-terminal-action="convert"]').click();
+  await expect(dock).toBeVisible({ timeout: 20_000 });
+  await expect(dock.locator('[data-term-title]')).toContainText('Terminal');
+  // Its question, played as in the game: wrong, then right.
+  const history = dock.locator('[data-term-preview-history]');
+  await expect(history).toContainText('Le robot a-t-il des humeurs ?');
+  const typed = dock.locator('[data-term-preview-input]');
+  await typed.fill('non');
+  await typed.press('Enter');
+  await expect(history).toContainText('Incorrect.');
+  await typed.fill('OUI');
+  await typed.press('Enter');
+  await expect(history).toContainText('Accès accordé.');
+  await dock.getByRole('button', { name: 'Fermer' }).click();
+  await selectEntity(page, 'terminal');
+  await expect(card).toHaveAttribute('data-level-terminal', 'here');
+
+  // 2. A terminal with Ghost Protocol codes: no conversion; the creation panel keeps its question out.
+  await page.goto('./?page=sandbox&scene=archives');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.locator('[data-edit-mode]').click();
+  await selectEntity(page, 'terminal');
+  await expect(card).toHaveAttribute('data-level-terminal', 'none');
+  await expect(card.locator('[data-level-terminal-action="convert"]')).toHaveCount(0);
+  await card.locator('[data-level-terminal-action="program"]').click();
+  await expect(dock.locator('[data-term-create]')).toBeVisible({ timeout: 20_000 });
+  await dock.locator('[data-term-template]').selectOption('password');
+  await expect(dock.locator('[data-term-ask-note]')).toContainText('Ghost Protocol');
+  await expect(dock.locator('[data-term-ask-answers]')).toHaveValue('');
+});

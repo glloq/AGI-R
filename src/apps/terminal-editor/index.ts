@@ -9,6 +9,7 @@ import {
 } from '../../content/terminal-edit';
 import { copyNodes, linkNodes, moveNodesBy, pasteNodes, removeNodes, renameNode } from '../../content/terminal-nodes';
 import { knownMessages, nodeTypeWords, type PartsContext } from '../../content/terminal-parts';
+import { addPasswordProgram, otherTemplates, plainTerminalAsk, terminalRoles } from '../../content/terminal-roles';
 import { terminalTemplates } from '../../content/terminal-templates';
 import { addRecipe, recipeChoices, RECIPE_GROUP } from '../../content/terminal-recipes';
 import { commandSentence, dialogueSentence, hintSentence, inboundSentence, variableSentence } from '../../content/terminal-sentences';
@@ -166,11 +167,29 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   });
 
   // No program yet: the creation panel — an object of the room (a free console or terminal) and a model.
-  const templateSelect = options(h('select'), terminalTemplates.map(template => [template.key, template.label] as const));
-  templateSelect.setAttribute('aria-label', 'Modèle');
+  // What the terminal is for first (a role), the other models after (docs/48 § 6.5, U5).
+  const templateSelect = h('select',  {},
+    h('optgroup', { label: 'Que doit faire le terminal ?' }, ...terminalRoles.map(role => new Option(role.label, role.template))),
+    h('optgroup', { label: 'Autres modèles' }, ...otherTemplates.map(template => new Option(template.label, template.key))));
+  templateSelect.setAttribute('aria-label', 'Rôle du terminal');
   templateSelect.dataset.termTemplate = '';
   const templateSummary = h('p', { className: 'term-hint' });
   templateSummary.dataset.termTemplateSummary = '';
+  // A password: the question and its answers asked at once (a plain terminal's own, when it has some).
+  const askPrompt = h('input', { type: 'text', maxLength: 240, value: 'Mot de passe :' });
+  askPrompt.setAttribute('aria-label', 'Question affichée');
+  askPrompt.dataset.termAskPrompt = '';
+  const askAnswers = h('textarea', { rows: 2, value: '' });
+  askAnswers.setAttribute('aria-label', 'Réponses acceptées');
+  askAnswers.placeholder = 'une réponse par ligne';
+  askAnswers.dataset.termAskAnswers = '';
+  const askHint = h('input', { type: 'text', maxLength: 240, value: '' });
+  askHint.setAttribute('aria-label', 'Indice');
+  askHint.dataset.termAskHint = '';
+  const askNote = h('p', { className: 'term-hint' });
+  askNote.dataset.termAskNote = '';
+  const ask = h('div', { className: 'term-ask' }, askNote, field('Question affichée', askPrompt), field('Réponses acceptées (une par ligne)', askAnswers), field('Indice (facultatif)', askHint));
+  ask.dataset.termAsk = '';
   const entitySelect = h('select');
   entitySelect.setAttribute('aria-label', 'Console ou terminal');
   entitySelect.dataset.termEntity = '';
@@ -180,7 +199,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     h('h3', { textContent: 'Programmer le terminal du niveau' }),
     h('p', { className: 'term-hint', textContent: 'Un seul terminal par niveau : le programme se pose sur une Console AGI-R ou un terminal de la salle. Le joueur s’en approche et l’utilise comme dans le jeu.' }),
     field('Objet', entitySelect), noObject,
-    field('Modèle', templateSelect), templateSummary,
+    field('Rôle', templateSelect), templateSummary, ask,
     h('div', { className: 'term-row' },
       button('Programmer', () => createProgram(), 'Pose le modèle choisi sur l’objet choisi', { termCreateProgram: '' }),
       button('Aller à « Construire »', () => void toBuild(), 'Ferme la page pour placer une Console AGI-R')));
@@ -232,8 +251,36 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   badge.onclick = () => { tab = 'test'; render(); };
   filter.oninput = () => { search = filter.value; renderPanel(); };
   importInput.onchange = () => void importFile();
-  templateSelect.onchange = () => { templateSummary.textContent = terminalTemplates.find(item => item.key === templateSelect.value)?.summary ?? ''; };
+  templateSelect.onchange = () => {
+    templateSummary.textContent = terminalTemplates.find(item => item.key === templateSelect.value)?.summary ?? '';
+    ask.hidden = templateSelect.value !== 'password';
+  };
   templateSelect.onchange(new Event('change'));
+  // A plain terminal chosen: its question becomes the password's (converted, never with Ghost codes).
+  let asked = '';
+  let roleChosen = false;
+  templateSelect.addEventListener('input', () => { roleChosen = true; });
+  function askFor(entity: string) {
+    const document = room();
+    if (!document || entity === asked) return;
+    asked = entity;
+    const target = document.entities.find(item => item.id === entity);
+    const plain = plainTerminalAsk(document, entity);
+    if (plain) {
+      askPrompt.value = plain.prompt;
+      askAnswers.value = plain.answers.join('\n');
+      askHint.value = plain.hint ?? '';
+      // The role the author chose stays; a plain terminal suggests « Mot de passe » until then.
+      if (!roleChosen) templateSelect.value = 'password';
+      askNote.textContent = 'Ce terminal a déjà une question : elle est reprise (réponses et indice compris). La bonne réponse active toujours sa sortie.';
+    } else {
+      askNote.textContent = target?.mechanism?.type === 'terminal'
+        ? 'Ce terminal a des codes Ghost Protocol : sa question n’est pas reprise et il garde ses réglages tels quels.'
+        : 'La bonne réponse prévient la salle : une réaction d’Automatiser peut alors ouvrir, allumer…';
+    }
+    templateSelect.onchange!(new Event('change'));
+  }
+  entitySelect.onchange = () => askFor(entitySelect.value);
 
   // ---- Document --------------------------------------------------------------------------------
   const room = () => editor.document ?? undefined;
@@ -276,11 +323,14 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     if (!document) return;
     if (!entitySelect.value) return report('Aucune console AGI-R ni aucun terminal libre dans la salle : placez-en un depuis « Construire ».');
     try {
-      const result = addProgram(document, templateSelect.value, entitySelect.value);
+      const password = templateSelect.value === 'password';
+      const result = password
+        ? addPasswordProgram(document, entitySelect.value, { prompt: askPrompt.value.trim() || 'Mot de passe :', answers: askAnswers.value.split('\n'), hint: askHint.value.trim() || undefined })
+        : addProgram(document, templateSelect.value, entitySelect.value);
       if (commitRoom(result.room)) {
         current = result.id;
         tab = 'general';
-        report(`Programme « ${result.id} » créé depuis le modèle « ${terminalTemplates.find(item => item.key === templateSelect.value)!.label} ».`);
+        report(password ? `Terminal à mot de passe « ${result.id} » créé : la bonne réponse envoie « ${result.id}-ok » à la salle.` : `Programme « ${result.id} » créé depuis le modèle « ${terminalTemplates.find(item => item.key === templateSelect.value)!.label} ».`);
       }
     } catch (error) { report((error as Error).message); }
   }
@@ -360,6 +410,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     options(entitySelect, free.map(item => [item.id, item.label] as const), entitySelect.value || undefined);
     entitySelect.closest('label')!.hidden = !free.length;
     noObject.hidden = free.length > 0;
+    if (!target && entitySelect.value) askFor(entitySelect.value);
     options(moveSelect, free.length ? free.map(item => [item.id, item.label] as const) : [['', '— aucun autre objet libre —'] as const]);
     moveSelect.disabled = !free.length;
     create.hidden = Boolean(target);
