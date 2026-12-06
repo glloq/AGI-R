@@ -11,6 +11,7 @@ Branche `claude/friendly-turing-fypf7f`, après `4089a50`. Document : docs/49 §
   - Fonctions pures `growSelection` et `invertSelection` (`geometry/edges.ts`). Aucune étape d'historique.
 - Le bouton qui inverse les normales s'appelle désormais **« Retourner »**, pour ne pas se confondre avec l'inversion de la sélection.
 - **Vérifications** : `typecheck`, `lint`, `build` ; vitest complet : 196 fichiers, 3 013 réussis, 2 ignorés ; navigateur `meshs-edges` 6/6 ; `meshs-view-tools`, `meshs-atelier` (4 tailles), `meshs-paint` et `meshs-monkey` : 14/14.
+- **Chasse** : le singe de l'atelier presse aussi K (couteau) et Ctrl + I. 5 graines × 400 actions, non gardées : aucune erreur JavaScript.
 - **Prochaine tâche** : couteau en ligne brisée, ou pistes de clips dans la frise d'Animer.
 
 ## Meshs : aimant du couteau (2026-12-06)
