@@ -124,6 +124,6 @@ export function treeAssetObject(asset: MeshAsset) {
     objects.set(node.id, object);
   }
   for (const node of asset.nodes) (node.parent ? objects.get(node.parent) ?? root : root).add(objects.get(node.id)!);
-  return { root, dispose: () => { for (const item of owned) item.dispose(); } };
+  return { root, objects: objects as ReadonlyMap<string, Object3D>, dispose: () => { for (const item of owned) item.dispose(); } };
 }
 

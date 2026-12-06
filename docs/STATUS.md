@@ -1,5 +1,18 @@
 # État du prototype AGI-R
 
+## Meshs : clips exportés vers Blender (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `1f204d9`. Documents : docs/49 § 7.6 bis, ADR 0099.
+
+**État : implémenté et testé (unitaire). Non qualifié sur matériel ; pas d'ouverture réelle dans Blender ici.**
+
+- `blenderAssetGlb` écrit chaque clip comme une animation glTF, avec une piste par pièce sur le nœud propre de la pièce. La construction des pistes est la même que pour le GLB du jeu (`assetAnimations`, qui prend maintenant une liste de cibles).
+- Les pistes visent les nœuds par leur `uuid` : deux éléments peuvent porter le même nom, ce que le test vérifie.
+- Vérifié (`tests/mesh-asset-clips.test.ts`, 10) : relu par `GLTFLoader` et joué par un `AnimationMixer`, à 5 instants, les deux pièces sont là où l'atelier les pose (< 0,1 mm). Le fichier revient à l'identique par la source embarquée.
+- **Vérifications** : `typecheck`, `lint`, graphe d'imports ; vitest complet : 195 fichiers, 2 991 réussis, 2 ignorés.
+- **Limite** : une animation retouchée dans Blender n'est pas relue ; la source embarquée fait foi.
+- **Prochaine tâche** : biseau de sommets.
+
 ## Meshs : clips d'animation des pièces mobiles (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `5256868`. Documents : docs/49 § 7.6 bis, ADR 0099.

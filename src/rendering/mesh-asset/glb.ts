@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { readGlbJson, rootNodes } from '../../content/glb-json';
 import { MODEL_LIMITS, modelManifestSchema, nodeRole, type ModelManifest } from '../../content/model-manifest';
 import {
-  DEFAULT_MATERIAL, MESH_ASSET_FORMAT, MESH_ASSET_LIMITS, MESH_ASSET_VERSION, meshAssetSchema, readEmbeddedAsset, summarize, type AssetMaterial, type AssetNode, type AssetResolver, type MeshAsset,
+  DEFAULT_MATERIAL, localMatrix, MESH_ASSET_FORMAT, MESH_ASSET_LIMITS, MESH_ASSET_VERSION, meshAssetSchema, readEmbeddedAsset, summarize, type AssetMaterial, type AssetNode, type AssetResolver, type MeshAsset,
 } from '../../content/mesh-asset';
 import { fromSoups } from '../../geometry/soup';
 import { validateGlb } from '../glb-core';
@@ -97,7 +97,7 @@ export async function compileAssetGlb(asset: MeshAsset, resolve?: AssetResolver)
       groups.set(bucket.part.id, group);
     }
     const drawCalls = pieces.reduce((total, piece) => total + piece.merged.drawCalls, 0);
-    return { bytes: await writeGlb(root, assetAnimations(asset, layout.parts, partNodeName)), manifest, triangles, drawCalls };
+    return { bytes: await writeGlb(root, assetAnimations(asset, layout.parts.map(bucket => ({ part: bucket.part, local: bucket.local, name: partNodeName(bucket.part.id) })))), manifest, triangles, drawCalls };
   } finally {
     for (const piece of pieces) piece.merged.dispose();
   }
@@ -109,7 +109,13 @@ export async function blenderAssetGlb(asset: MeshAsset, resolve?: AssetResolver)
   try {
     const root = rootWith(asset, manifest);
     root.add(...tree.root.children);
-    return await writeGlb(root);
+    // Clips as Blender animations, on the parts' own nodes (found by uuid: labels repeat).
+    const targets = asset.config.parts.flatMap(part => {
+      const node = asset.nodes.find(item => item.id === part.node);
+      const object = tree.objects.get(part.node);
+      return node && object ? [{ part, local: localMatrix(node), name: object.uuid }] : [];
+    });
+    return await writeGlb(root, assetAnimations(asset, targets));
   } finally {
     tree.dispose();
   }

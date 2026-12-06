@@ -1,4 +1,5 @@
-import { Box3, Vector3 } from 'three';
+import { AnimationMixer, Box3, Vector3, type Object3D } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { keepClipParts, migrateMeshAsset, MESH_ASSET_VERSION, newMeshAsset, type AssetClip, type MeshAsset } from '../src/content/mesh-asset';
 import { addMeshNode, removeNodes, setPivot } from '../src/content/mesh-asset-edit';
@@ -7,7 +8,7 @@ import { clipTarget } from '../src/content/model-manifest';
 import { transformPoint } from '../src/geometry/matrix';
 import { buildPrimitive } from '../src/geometry/primitives';
 import { analyseModel, ModelRig } from '../src/rendering/imported-model';
-import { compileAssetGlb } from '../src/rendering/mesh-asset/glb';
+import { blenderAssetGlb, compileAssetGlb, editableFromGlb } from '../src/rendering/mesh-asset/glb';
 import { MeshEditorModel } from '../src/apps/mesh-editor/model';
 
 /** Animation clips of an asset (document v5, docs/49 § 7.6 bis): schema, compilation, parity with the rooms' rig. */
@@ -143,6 +144,41 @@ describe('clips d’un asset (document v5)', () => {
     } finally {
       analysed.dispose();
     }
+  });
+});
+
+describe('export pour Blender', () => {
+  test('les clips deviennent des animations sur les nœuds des pièces, aux poses de l’atelier ; le fichier revient à l’identique', async () => {
+    const { asset, clip, door, drawer } = cabinet();
+    // Two nodes with the same label: the tracks must still find the right one.
+    const same = { ...asset, nodes: asset.nodes.map(node => (node.id === drawer ? { ...node, label: 'Porte' } : node)) } as MeshAsset;
+    const bytes = await blenderAssetGlb(same);
+    const gltf = await new GLTFLoader().parseAsync(buffer(bytes), '');
+    expect(gltf.animations.map(item => item.name)).toEqual(['ouvrir']);
+    expect(gltf.animations[0]!.duration).toBeCloseTo(2.5, 5);
+    const byNode = new Map<string, Object3D>();
+    gltf.scene.traverse(object => { if (typeof object.userData.agirNode === 'string') byNode.set(object.userData.agirNode, object); });
+    const mixer = new AnimationMixer(gltf.scene);
+    const action = mixer.clipAction(gltf.animations[0]!);
+    action.play();
+    for (const time of [0, 0.4, 0.75, 1.3, 2.5]) {
+      action.time = time;
+      mixer.update(0);
+      gltf.scene.updateMatrixWorld(true);
+      const posed = posedMatrices(same, clipShares(clip, time));
+      for (const node of [door, drawer]) {
+        const object = byNode.get(node)!;
+        for (const corner of [[0.3, 0.3, 0.02], [-0.25, -0.1, 0.17]] as const) {
+          const drawn = object.localToWorld(new Vector3(...corner));
+          const expected = new Vector3(...transformPoint(posed.get(node)!, [...corner]));
+          expect(drawn.distanceTo(expected), `${node} à ${time} s`).toBeLessThan(1e-4);
+        }
+      }
+    }
+    mixer.stopAllAction();
+    const back = await editableFromGlb(buffer(bytes), 'armoire', 'ast-00000000000000c9', NOW);
+    expect(back.exact).toBe(true);
+    expect(back.asset).toEqual(same);
   });
 });
 

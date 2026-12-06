@@ -34,4 +34,4 @@ Les pièces mobiles d'un asset (ADR 0096) bougent chacune seule, d'un repos à u
 
 - Le GLB publié est un GLB ordinaire avec animations. Il est relu par l'importeur des salles (contrôle des clips nommés) et joué par l'`AnimationMixer` déjà là.
 - L'atelier Animer voit le clip dans « Pièce articulée » sans changement.
-- L'export pour Blender garde les clips dans la source embarquée, pas encore comme animations Blender.
+- L'export pour Blender porte les clips deux fois : dans la source embarquée (qui fait foi au retour) et comme animations sur les nœuds des pièces, trouvés par `uuid` parce que les noms peuvent se répéter.
