@@ -392,6 +392,45 @@ describe('atelier Meshs : mode Arête', () => {
     const [a] = edgeEnds(key);
     expect(model.activeMesh!.positions[a * 3]).not.toBe(0);
   });
+  test('Couteau en Symétrie X : le trait refait de l’autre côté (segment et faces choisies compris) ; un trait qui est sa propre image, une fois', () => {
+    const model = editor();
+    model.addPrimitive('box');
+    model.setMode('model');
+    model.setElement('edge');
+    model.setModelMirror(true);
+    const before = model.activeMesh!;
+    const top = Math.max(...before.faces.flatMap(face => face.verts.map(v => vertex(before, v)[1])));
+    const xs = () => [...new Set(model.activeMesh!.faces.flatMap(face => face.verts).map(v => Math.round(vertex(model.activeMesh!, v)[0] * 1000) / 1000))].sort((p, q) => p - q);
+    // x = 0.1, and its image x = −0.1: 8 new edges, 14 faces, closed, one step.
+    expect(model.knife({ point: [0.1, 0, 0], normal: [1, 0, 0] })).toBe(true);
+    expect(model.edges).toHaveLength(8);
+    expect(model.activeMesh!.faces).toHaveLength(14);
+    expect(xs()).toEqual([-0.2, -0.1, 0.1, 0.2]);
+    expect(diagnose(model.activeMesh!).closed).toBe(true);
+    expect(model.message).toContain('refait de l’autre côté');
+    model.undo();
+    expect(model.activeMesh).toEqual(before);
+    // The drawn part (the top only) is mirrored with the plane.
+    model.setElement('vertex');
+    expect(model.knife({ point: [0.1, 0, 0], normal: [1, 0, 0] }, point => point[1] > top - 0.01 && point[0] > 0)).toBe(true);
+    expect(model.selection.vertices).toHaveLength(4);
+    expect(model.activeMesh!.faces).toHaveLength(8);
+    model.undo();
+    // x = 0 is its own image: cut once.
+    model.setElement('edge');
+    expect(model.knife({ point: [0, 0, 0], normal: [1, 0, 0] })).toBe(true);
+    expect(model.activeMesh!.faces).toHaveLength(10);
+    expect(model.message).toContain('rien de plus à couper');
+    model.undo();
+    // Face mode: the +X half of the lid chosen… the lid crosses the plane, so its image is itself.
+    model.setElement('face');
+    const lid = before.faces.find(face => face.verts.every(v => vertex(before, v)[1] > top - 1e-9))!;
+    model.selectElements(model.selection.active!, [lid.id], []);
+    expect(model.knife({ point: [0.1, 0, 0], normal: [1, 0, 0] }), model.message).toBe(true);
+    expect(model.selection.faces).toHaveLength(3);
+    expect(model.activeMesh!.faces).toHaveLength(8);
+  });
+
   test('Couteau : une étape, les nouvelles arêtes choisies, les faces choisies seulement en mode Face, un trait qui ne traverse rien refusé', () => {
     const model = editor();
     model.addPrimitive('box');

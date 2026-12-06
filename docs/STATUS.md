@@ -1,5 +1,23 @@
 # État du prototype AGI-R
 
+## Meshs : le couteau reproduit en Symétrie X (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `0c14023`. Document : docs/49 § 7.3 quinquies.
+
+**État : implémenté et testé (modèle ; navigateur non régressé).**
+
+- Symétrie X allumée : chaque segment du couteau est refait de l'autre côté de X = 0, en une étape d'annulation.
+  - Son plan et sa partie gardée sont réfléchis.
+  - En mode Face, les images des faces choisies sont coupées aussi.
+  - Un trait qui est sa propre image n'ajoute rien, et le message le dit.
+- Avec ce lot, les trois outils qui changent la topologie suivent Symétrie X : coupe en boucle, « Relier » et couteau.
+- **Limite** : le trait de l'autre côté n'est pas dessiné avant la coupe.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ; import-graph `--check` 0 ;
+  - vitest complet : 202 fichiers, **3071 passés**, 2 ignorés ;
+  - navigateur, deux travailleurs : `meshs-edges` 11/11.
+- **Prochaine tâche** : audit des ateliers.
+
 ## Meshs : « Relier » reproduit en Symétrie X (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `db1dc5f`. Document : docs/49 § 7.3 quinquies.

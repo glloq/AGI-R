@@ -1156,20 +1156,28 @@ export class MeshEditorModel {
       this.report('Choisissez d’abord un mesh (clic dans la vue ou dans l’arborescence).');
       return false;
     }
-    const chosen = this.element === 'face' && this.selection.faces.length ? [...this.selection.faces] : undefined;
+    const mirrored = this.modelMirror;
+    const picked = this.element === 'face' && this.selection.faces.length ? [...this.selection.faces] : undefined;
+    // « Symétrie X » (docs/49 § 7.3 quinquies): each segment again, across the element's X = 0 (its
+    // plane and the part of it kept mirrored), after the drawn ones; the chosen faces' images too.
+    const chosen = picked && mirrored ? this.withImages({ faces: picked }).faces : picked;
+    const flip = (p: Vec3): Vec3 => [-p[0], p[1], p[2]];
+    const images = mirrored ? cuts.map(cut => ({ plane: { point: flip(cut.plane.point), normal: flip(cut.plane.normal) }, ...(cut.keep ? { keep: (p: Vec3) => cut.keep!(flip(p)) } : {}) })) : [];
+    const drawn = cuts.length;
     let edges: number[] = [];
     let first = 0;
     let used = 0;
+    let mirroredUsed = 0;
     const ok = this.editActive('Couteau', mesh => {
       first = mesh.nextFace;
       const made = new Set<number>();
       const points = new Set<number>();
       let current = mesh;
-      for (const cut of cuts) {
+      for (const [index, cut] of [...cuts, ...images].entries()) {
         const faces = chosen ? [...chosen, ...current.faces.filter(face => face.id >= first).map(face => face.id)] : undefined;
         const result = knifeCut(current, cut.plane, { ...(faces ? { faces } : {}), ...(cut.keep ? { keep: cut.keep } : {}) });
         if (!result.edges.length) continue;
-        used++;
+        if (index < drawn) used++; else mirroredUsed++;
         current = result.mesh;
         for (const key of result.edges) made.add(key);
         for (const v of result.vertices) points.add(v);
@@ -1205,7 +1213,8 @@ export class MeshEditorModel {
       const kept = new Set(chosen ?? []);
       return { faces: mesh.faces.filter(face => kept.has(face.id) || face.id >= first).map(face => face.id), vertices: [], edges: [] };
     });
-    if (ok) this.report(`Couteau : ${edges.length} arête(s) ajoutée(s)${cuts.length > 1 ? ` en ${used} trait(s) sur ${cuts.length}` : ''}${chosen ? ' dans les faces choisies' : ''}.`);
+    const side = !mirrored ? '' : mirroredUsed ? ' Symétrie X : le trait refait de l’autre côté de X = 0.' : ' Symétrie X : rien de plus à couper de l’autre côté (le trait est sa propre image, ou n’y traverse aucune face).';
+    if (ok) this.report(`Couteau : ${edges.length} arête(s) ajoutée(s)${cuts.length > 1 ? ` en ${used} trait(s) sur ${cuts.length}` : ''}${picked ? ' dans les faces choisies' : ''}.${side}`);
     return ok;
   }
 
