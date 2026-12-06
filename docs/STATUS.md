@@ -1,5 +1,25 @@
 # État du prototype AGI-R
 
+## Meshs : Symétrie X en Peinture (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `1393608`. Document : docs/49 § 7.5.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- **Bouton « Symétrie X »** en Peinture : le pinceau et « Remplir » peignent aussi l'image de l'autre côté du plan X = 0 de l'asset. Cela vaut sur le même élément ou sur un autre : le bras gauche peint aussi le droit.
+- **Recherche des images** : par un index des centres de faces et des points, en cases de 0,1 mm. L'index est recalculé seulement quand le document change.
+- **Historique** : une seule étape pour les deux côtés.
+- **Élément verrouillé** de l'autre côté : il est laissé tel quel, sans erreur.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 196 fichiers, 3020 tests passés, 2 ignorés ;
+  - chaos 30/30, symétrie basculée au hasard ;
+  - navigateur : `meshs-paint` 4/4, et `meshs-monkey` passé.
+- **Limites** :
+  - symétrie selon X seulement, autour du plan de l'asset, pas de l'élément ;
+  - le bouton ne vaut que pour le pinceau et « Remplir » : « Peindre » la sélection et « Remplacer » restent tels quels.
+- **Prochaine tâche** : symétrie X en Modélisation (déplacer un point déplace son image), ou accès clavier aux frises.
+
 ## Meshs : plusieurs coupes en boucle en un geste (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `6afd325`. Document : docs/49 § 7.3 quater.

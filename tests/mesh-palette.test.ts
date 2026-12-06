@@ -104,6 +104,73 @@ describe('outils de peinture', () => {
     expect(model.activeMesh!.faces.every(face => face.color === 0x445566 && !face.corners)).toBe(true);
   });
 
+  test('Symétrie X : le pinceau peint aussi l’image de l’autre côté de X = 0 — même élément ou autre, faces ou points ; un élément verrouillé reste ; Remplir aussi', () => {
+    const model = editor();
+    model.addPrimitive('box');
+    model.setMode('paint');
+    const id = model.selection.active!;
+    const mesh = () => model.meshOf(id)!;
+    const centreX = (face: { verts: readonly number[] }, of = mesh()) => face.verts.reduce((sum, v) => sum + of.positions[v * 3]!, 0) / face.verts.length;
+    const right = mesh().faces.find(face => centreX(face) > 0.1)!;
+    const left = mesh().faces.find(face => centreX(face) < -0.1)!;
+    model.color = 0x223344;
+    // Off: the face touched only.
+    model.brush(id, right.id, undefined, 'a');
+    model.seal();
+    expect(mesh().faces.filter(face => face.color === 0x223344).map(face => face.id)).toEqual([right.id]);
+    model.undo();
+    // On: its mirror image too, in the same step.
+    model.setPaintMirror(true);
+    expect(model.brush(id, right.id, undefined, 'b')).toBe(true);
+    model.seal();
+    expect(mesh().faces.filter(face => face.color === 0x223344).map(face => face.id).sort()).toEqual([right.id, left.id].sort());
+    model.undo();
+    expect(mesh().faces.some(face => face.color === 0x223344)).toBe(false);
+    // A face on the plane (top) is its own image: painted once.
+    const top = mesh().faces.find(face => Math.abs(centreX(face)) < 1e-9 && face.verts.every(v => mesh().positions[v * 3 + 1]! > 0.1))!;
+    model.brush(id, top.id, undefined, 'c');
+    expect(mesh().faces.filter(face => face.color === 0x223344)).toHaveLength(1);
+    model.undo();
+    // Points: the corner and its image.
+    model.setElement('vertex');
+    const corner = right.verts[0]!;
+    const p = [0, 1, 2].map(k => mesh().positions[corner * 3 + k]!);
+    const image = [...new Set(mesh().faces.flatMap(face => face.verts))].find(v => Math.abs(mesh().positions[v * 3]! + p[0]!) < 1e-9 && Math.abs(mesh().positions[v * 3 + 1]! - p[1]!) < 1e-9 && Math.abs(mesh().positions[v * 3 + 2]! - p[2]!) < 1e-9)!;
+    model.brush(id, right.id, corner, 'd');
+    for (const v of [corner, image]) for (const face of mesh().faces.filter(item => item.verts.includes(v))) expect(face.corners![face.verts.indexOf(v)]).toBe(0x223344);
+    model.undo();
+    model.setElement('face');
+    // Another element: a copy moved to x = 0.6, the box moved to x = −0.6 — painting one paints the other.
+    model.setMode('assemble');
+    model.select([id]);
+    model.duplicate(false);
+    const other = model.selection.active!;
+    // « Dupliquer » offsets the copy by 0.1 in X and Z: brought to x = 0.6, z = 0.
+    model.moveNodes([0.5, 0, -0.1]);
+    model.select([id]);
+    model.moveNodes([-0.6, 0, 0]);
+    model.setMode('paint');
+    const otherMesh = () => model.meshOf(other)!;
+    // The box's left face (x = −0.8) mirrors the copy's right face (x = 0.8).
+    model.brush(id, left.id, undefined, 'e');
+    model.seal();
+    expect(otherMesh().faces.filter(face => face.color === 0x223344).map(face => centreX(face, otherMesh()))).toEqual([0.2]);
+    expect(model.undoLabel).toBe('Pinceau');
+    model.undo();
+    // Locked on the other side: this side is painted, no error.
+    model.setLocked(other, true);
+    expect(model.brush(id, left.id, undefined, 'f')).toBe(true);
+    expect(mesh().faces.find(face => face.id === left.id)!.color).toBe(0x223344);
+    expect(otherMesh().faces.some(face => face.color === 0x223344)).toBe(false);
+    model.undo();
+    model.setLocked(other, false);
+    // « Remplir »: the region and its image (here: the whole box, and the whole copy).
+    model.color = 0x556677;
+    expect(model.fillAt(id, left.id)).toBe(true);
+    expect(mesh().faces.every(face => face.color === 0x556677)).toBe(true);
+    expect(otherMesh().faces.every(face => face.color === 0x556677)).toBe(true);
+  });
+
   test('palette du niveau seulement : la couleur est ramenée à la plus proche ; un signal est accepté avec un avertissement', () => {
     const model = editor();
     model.setPalette(levelPalette({ entities: [entity('a', '#336699')] }));

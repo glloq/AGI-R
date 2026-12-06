@@ -273,6 +273,8 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
       const face = mesh && pick(mesh.faces);
       // Sometimes with a radius round a point of the asset (lot « pinceau à rayon »).
       model.setBrushRadius(next() < 0.3 ? amount(0, 0.5) : 0);
+      // « Symétrie X » on or off (the image on the other side of the asset's X = 0).
+      if (next() < 0.25) model.setPaintMirror(!model.paintMirror);
       if (face && model.selection.active) model.brush(model.selection.active, face.id, next() < 0.5 ? face.verts[0] : undefined, undefined, [amount(-0.5, 0.5), amount(-0.5, 0.5), amount(-0.5, 0.5)]);
     } },
     { name: 'snap', run: () => model.snapToPalette() },

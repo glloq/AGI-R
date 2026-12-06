@@ -107,6 +107,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   };
   const ortho = toggle('Ortho', 'Projection orthographique (sans perspective) : mesures et alignements', 'meshOrtho', false, on => viewport.projection(on));
   const xray = toggle('Rayons X', 'Rayons X (Alt + Z) : voir à travers les surfaces ; un rectangle prend aussi les faces et points cachés', 'meshXray', false, on => viewport.xray(on));
+  const paintMirror = toggle('Symétrie X', 'Symétrie X : le pinceau et le remplissage peignent aussi l’image de l’autre côté du plan X = 0 de l’asset, sur le même élément ou sur un autre (un bras gauche peint aussi le droit)', 'meshPaintMirror', model.paintMirror, on => model.setPaintMirror(on));
   const isolate = toggle('Isoler', 'Isoler (/) : ne montrer que les éléments choisis (la vue seulement, l’asset ne change pas)', 'meshIsolate', false, on => {
     if (!viewport.isolate(on)) isolate.setAttribute('aria-pressed', 'false');
   });
@@ -268,6 +269,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
       case 'paint': {
         paintColor.value = `#${model.color.toString(16).padStart(6, '0')}`;
         add(1, paintSwitch());
+        paintMirror.setAttribute('aria-pressed', String(model.paintMirror));
+        add(2, group(paintMirror));
         const { level, signals, industrial } = model.palette;
         add(1, level.length ? swatches(level, 'Couleurs du niveau', 'level') : hint('Le niveau n’a pas encore de couleurs : palette industrielle.'));
         add(2, swatches(signals, 'Couleurs de signal (réservées aux témoins)', 'signal'));
@@ -344,7 +347,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   /** What the bar's content depends on: a drag that only moves geometry redraws nothing. */
   const context = () => {
     const { selection } = model;
-    const paint = model.mode === 'paint' ? [model.color, model.paletteOnly, model.paintObject, model.palette.level.length] : model.mode === 'optimize' ? [model.offPalette()] : [];
+    const paint = model.mode === 'paint' ? [model.color, model.paletteOnly, model.paintObject, model.paintMirror, model.palette.level.length] : model.mode === 'optimize' ? [model.offPalette()] : [];
     return [model.mode, model.element, ...paint, selection.nodes.length, model.active?.kind ?? '', !!model.activeMesh, selection.faces.length > 0, Math.min(3, selection.vertices.length), model.edges.length > 0, model.asset.nodes.length > 0, bar.clientWidth].join('|');
   };
 

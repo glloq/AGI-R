@@ -147,3 +147,46 @@ test('Meshs : Remplacer — la couleur de la face choisie devient celle du pince
   await page.locator('[data-mesh-mode="optimize"]').click();
   await expect(bar.locator('[data-mesh-off-palette]')).toHaveCount(0);
 });
+
+test('Meshs : Symétrie X — peindre la face droite peint aussi la gauche (pipette de l’autre côté), une étape', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('./?page=sandbox&atelier=meshs');
+  await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="paint"]').click();
+  const view = page.locator('[data-mesh-view]');
+  const message = page.locator('[data-mesh-message]');
+  const color = page.locator('[data-mesh-tool="paint-color"]');
+  const camera = page.locator('.editor-camera');
+  const rect = (await view.boundingBox())!;
+  const centre = [rect.x + rect.width / 2, rect.y + rect.height / 2] as const;
+  // The colour field may be folded in « ⋯ »: set as its own change event would.
+  const setColor = (value: string) => color.evaluate((input: HTMLInputElement, hex) => { input.value = hex; input.dispatchEvent(new Event('change')); }, value);
+  const paintRightThenPickLeft = async () => {
+    await setColor('#aa2211');
+    await camera.getByRole('button', { name: 'Vue de droite' }).press('Enter');
+    await view.focus();
+    await page.keyboard.press('b');
+    await page.mouse.click(...centre);
+    await setColor('#11aa22');
+    await camera.getByRole('button', { name: 'Vue de gauche' }).press('Enter');
+    await view.focus();
+    await page.keyboard.press('i');
+    await page.mouse.click(...centre);
+    return message.textContent();
+  };
+  const toggle = page.locator('[data-mesh-paint-mirror]');
+  if (!await toggle.isVisible()) await page.locator('[data-mesh-more] summary').click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  // Off: the left face keeps its colour.
+  expect(await paintRightThenPickLeft()).not.toContain('#aa2211');
+  await page.locator('[data-mesh-undo]').click();
+  // On: the left face was painted by the same stroke.
+  if (!await toggle.isVisible()) await page.locator('[data-mesh-more] summary').click();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(message).toContainText('Symétrie X');
+  await paintRightThenPickLeft();
+  await expect(message).toContainText('Couleur prélevée : #aa2211');
+  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Pinceau/);
+});

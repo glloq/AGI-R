@@ -1257,27 +1257,122 @@ export class MeshEditorModel {
     };
     const color = this.color;
     const fallback = this.colorOfFace;
-    let edit: ((mesh: EditableMesh) => EditableMesh) | undefined;
     let label = 'Pinceau';
+    /** What each element gets: its faces, its points, or all of it. */
+    const targets = new Map<string, { faces: Set<number>; vertices: Set<number>; whole: boolean }>();
+    const target = (id: string) => {
+      let found = targets.get(id);
+      if (!found) targets.set(id, found = { faces: new Set(), vertices: new Set(), whole: false });
+      return found;
+    };
     if (this.paintObject) {
-      if (mesh.faces.every(item => item.color === color && !item.corners)) return true;
-      edit = current => paintFaces(current, current.faces.map(item => item.id), color);
+      target(node).whole = true;
       label = 'Pinceau (élément)';
     } else if (this.element === 'vertex') {
       if (vertex === undefined) return false;
       const verts = world ? [...new Set([vertex, ...verticesOf(mesh, mesh.faces.map(item => item.id)).filter(v => near(vertexOf(mesh, v)))])] : [vertex];
-      const done = (v: number) => mesh.faces.filter(item => item.verts.includes(v)).every(item => (item.corners ? item.corners[item.verts.indexOf(v)] : fallback(item)) === color);
-      if (verts.every(done)) return true;
-      edit = current => paintVertices(current, verts, color, fallback);
+      for (const v of verts) target(node).vertices.add(v);
       label = 'Pinceau (points)';
     } else {
       const found = mesh.faces.find(item => item.id === face);
       if (!found) return false;
       const faces = world ? [found, ...mesh.faces.filter(item => item !== found && near(faceCenter(mesh, item)))] : [found];
-      if (faces.every(item => item.color === color && !item.corners)) return true;
-      edit = current => paintFaces(current, faces.map(item => item.id), color);
+      for (const item of faces) target(node).faces.add(item.id);
     }
-    return this.apply(label, asset => editMesh(asset, node, edit!), key);
+    // « Symétrie X »: the same touch on the other side of the asset's X = 0, whatever element is there.
+    if (this.paintMirror) this.mirrorTargets(node, target(node), target);
+    const done = (id: string, wanted: { faces: Set<number>; vertices: Set<number>; whole: boolean }) => {
+      const current = this.meshOf(id)!;
+      if (wanted.whole) return current.faces.every(item => item.color === color && !item.corners);
+      const faceDone = current.faces.filter(item => wanted.faces.has(item.id)).every(item => item.color === color && !item.corners);
+      const vertexDone = [...wanted.vertices].every(v => current.faces.filter(item => item.verts.includes(v)).every(item => (item.corners ? item.corners[item.verts.indexOf(v)] : fallback(item)) === color));
+      return faceDone && vertexDone;
+    };
+    if ([...targets].every(([id, wanted]) => done(id, wanted))) return true;
+    return this.apply(label, asset => {
+      let next = asset;
+      for (const [id, wanted] of targets) {
+        next = editMesh(next, id, current => {
+          let painted = current;
+          if (wanted.whole) painted = paintFaces(painted, painted.faces.map(item => item.id), color);
+          if (wanted.faces.size) painted = paintFaces(painted, [...wanted.faces], color);
+          if (wanted.vertices.size) painted = paintVertices(painted, [...wanted.vertices], color, fallback);
+          return painted;
+        });
+      }
+      return next;
+    }, key);
+  }
+
+  /** Peinture: « Symétrie X » — the brush and the fill also paint the mirror image across the asset's X = 0. */
+  paintMirror = false;
+
+  setPaintMirror(on: boolean) {
+    if (on === this.paintMirror) return;
+    this.paintMirror = on;
+    this.report(on ? 'Symétrie X : le pinceau et le remplissage peignent aussi l’autre côté (X = 0 de l’asset).' : 'Symétrie X arrêtée.');
+    this.emit('palette');
+  }
+
+  /** Face centres and points of every element in the asset's space, by cell, for « Symétrie X ». */
+  private mirrorIndex?: { asset: MeshAsset; step: number; faces: Map<string, { node: string; face: number }[]>; vertices: Map<string, { node: string; vertex: number }[]> };
+
+  private mirrorLookup() {
+    if (this.mirrorIndex?.asset === this.asset) return this.mirrorIndex;
+    const faces = new Map<string, { node: string; face: number }[]>();
+    const vertices = new Map<string, { node: string; vertex: number }[]>();
+    // Cells of 0.1 mm: two points closer than that are the same point.
+    const step = 1e-4;
+    const cell = (p: Vec3) => p.map(value => Math.round(value / step)).join(',');
+    for (const item of this.asset.nodes) {
+      if (item.collider) continue;
+      const mesh = meshOf(this.asset, item);
+      if (!mesh) continue;
+      const matrix = worldMatrix(this.asset, item.id);
+      for (const face of mesh.faces) {
+        const key = cell(transformPoint(matrix, faceCenter(mesh, face)));
+        faces.set(key, [...(faces.get(key) ?? []), { node: item.id, face: face.id }]);
+      }
+      for (const v of new Set(mesh.faces.flatMap(face => face.verts))) {
+        const key = cell(transformPoint(matrix, vertexOf(mesh, v)));
+        vertices.set(key, [...(vertices.get(key) ?? []), { node: item.id, vertex: v }]);
+      }
+    }
+    this.mirrorIndex = { asset: this.asset, step, faces, vertices };
+    return this.mirrorIndex;
+  }
+
+  /** Adds to `target` the mirror images, across the asset's X = 0, of what `node` gets. */
+  private mirrorTargets(node: string, wanted: { faces: Set<number>; vertices: Set<number>; whole: boolean }, target: (id: string) => { faces: Set<number>; vertices: Set<number>; whole: boolean }) {
+    const mesh = this.meshOf(node);
+    if (!mesh) return;
+    const index = this.mirrorLookup();
+    const matrix = worldMatrix(this.asset, node);
+    // The cell of the mirror point and its neighbours (a point on a cell's border).
+    const around = <T>(map: Map<string, T[]>, p: Vec3) => {
+      const base = [-p[0], p[1], p[2]].map(value => Math.round(value / index.step));
+      const found: T[] = [];
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+        found.push(...(map.get(`${base[0]! + dx},${base[1]! + dy},${base[2]! + dz}`) ?? []));
+      }
+      return found;
+    };
+    const faces = wanted.whole ? mesh.faces.map(face => face.id) : [...wanted.faces];
+    for (const id of faces) {
+      const face = mesh.faces.find(item => item.id === id);
+      if (!face) continue;
+      for (const match of around(index.faces, transformPoint(matrix, faceCenter(mesh, face)))) {
+        // A locked element on the other side stays as it is (the stroke still paints this side).
+        if (this.node(match.node)?.locked) continue;
+        if (wanted.whole) target(match.node).whole = true;
+        else target(match.node).faces.add(match.face);
+      }
+    }
+    for (const v of wanted.vertices) {
+      for (const match of around(index.vertices, transformPoint(matrix, vertexOf(mesh, v)))) {
+        if (!this.node(match.node)?.locked) target(match.node).vertices.add(match.vertex);
+      }
+    }
   }
 
   /** « Remplir »: the faces of the same colour joined to `face` (Élément: the whole element). */
@@ -1287,7 +1382,15 @@ export class MeshEditorModel {
     const color = this.color;
     const region = this.paintObject ? mesh.faces.map(item => item.id) : colorRegion(mesh, face, this.colorOfFace);
     if (!region.length) return false;
-    const ok = this.apply('Remplir', asset => editMesh(asset, node, current => paintFaces(current, region, color)));
+    const targets = new Map<string, { faces: Set<number>; vertices: Set<number>; whole: boolean }>([[node, { faces: new Set(region), vertices: new Set(), whole: false }]]);
+    if (this.paintMirror) {
+      this.mirrorTargets(node, targets.get(node)!, id => {
+        let found = targets.get(id);
+        if (!found) targets.set(id, found = { faces: new Set(), vertices: new Set(), whole: false });
+        return found;
+      });
+    }
+    const ok = this.apply('Remplir', asset => [...targets].reduce((next, [id, wanted]) => editMesh(next, id, current => paintFaces(current, [...wanted.faces], color)), asset));
     if (ok) this.report(`Remplir : ${region.length} face(s) de même couleur peinte(s).`);
     return ok;
   }
