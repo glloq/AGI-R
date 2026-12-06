@@ -37,7 +37,14 @@ export const NEUTRAL_MOOD: MoodPose = {
 export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise';
 
 export type MoodId = Reaction | 'glance' | 'look-player' | 'sigh' | 'tap' | 'doze' | 'drowsy' | 'fall-asleep' | 'sleep' |
-  'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off';
+  'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off' | 'gesture';
+
+/** An author's gesture (docs/36 § 12): its pose at a time from its start, and its length. */
+export interface GesturePlay {
+  readonly id: string;
+  readonly seconds: number;
+  pose(seconds: number): MoodPose;
+}
 
 /** Seconds each animation lasts; held poses (`drowsy`, `sleep`, `edge`, `fall`, `off`) have none. */
 export const MOOD_DURATIONS: Readonly<Partial<Record<MoodId, number>>> = {
@@ -61,11 +68,11 @@ const IDLE = new Set<MoodId>(['glance', 'look-player', 'sigh', 'tap', 'doze', 'd
 const SLEEPY = new Set<MoodId>(['doze', 'drowsy', 'fall-asleep', 'sleep', 'breathe']);
 
 /** Reactions kept by « animations réduites » (the player still sees success and failure). */
-const ESSENTIAL = new Set<MoodId>(['yes', 'answer', 'victory', 'no', 'wrong', 'shutdown', 'off']);
+const ESSENTIAL = new Set<MoodId>(['yes', 'answer', 'victory', 'no', 'wrong', 'gesture', 'shutdown', 'off']);
 
 /** Priority: energy > terrain > success and failure > surprise > waiting. */
 const PRIORITY: Partial<Record<MoodId, number>> = {
-  shutdown: 5, off: 5, fall: 4, dizzy: 4, yes: 3, answer: 3, victory: 3, no: 3, wrong: 3, surprise: 2, wake: 2,
+  shutdown: 5, off: 5, fall: 4, dizzy: 4, yes: 3, answer: 3, victory: 3, no: 3, wrong: 3, gesture: 3, surprise: 2, wake: 2,
 };
 const priority = (id: MoodId | undefined) => (id ? PRIORITY[id] ?? 1 : 0);
 
@@ -106,6 +113,8 @@ interface Playing {
   readonly side: number;
   /** Surprise: head turn towards the source (radians, relative to the body). */
   readonly towards?: number;
+  /** `gesture`: the author's gesture being played. */
+  readonly gesture?: GesturePlay;
 }
 
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
@@ -133,6 +142,7 @@ const OFF_POSE = pose({ lift: -0.02, neck: -0.08, headPitch: -0.5 });
  * (radians, relative to the body): a surprise turns it towards the source from there.
  */
 export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPose {
+  if (playing.id === 'gesture') return playing.gesture ? playing.gesture.pose(Math.min(seconds, playing.gesture.seconds)) : NEUTRAL_MOOD;
   const duration = MOOD_DURATIONS[playing.id];
   const t = duration ? clamp01(seconds / duration) : 1;
   const side = playing.side;
@@ -314,6 +324,17 @@ export class RobotMood {
     this.play(reaction, now, towards);
   }
 
+  /**
+   * Plays an author's gesture (a robot track or a reaction). Authored content, it plays under
+   * « animations réduites » too (it may show the player something); a fall or an empty battery
+   * goes first, and it replaces a success, a failure or anything weaker.
+   */
+  perform(gesture: GesturePlay, now: number) {
+    if (priority(this.playing?.id) > priority('gesture')) return;
+    this.from = { pose: this.at(now), start: now };
+    this.playing = { id: 'gesture', start: now, side: 1, gesture };
+  }
+
   /** Advances the moods: ends finished animations, follows falls, the battery and the waiting. */
   update(facts: MoodFacts) {
     const { now } = facts;
@@ -382,7 +403,7 @@ export class RobotMood {
   private finish(now: number) {
     const playing = this.playing;
     if (!playing) return;
-    const duration = MOOD_DURATIONS[playing.id];
+    const duration = playing.id === 'gesture' ? playing.gesture?.seconds ?? 0 : MOOD_DURATIONS[playing.id];
     if (duration === undefined || now - playing.start < duration) return;
     const next = AFTER[playing.id];
     if (next) {

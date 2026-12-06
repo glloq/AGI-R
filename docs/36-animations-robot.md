@@ -210,3 +210,84 @@ Tests :
 - `tests/e2e/robot-mood.spec.ts` : vertige puis pose tenue sans image dessinée et sans déplacement, une touche l’arrête ; animations réduites (ni attente ni vertige, mais E2 et R2 au terminal) ; délai réglé dans l’onglet Robot et exporté.
 
 Limites : coût par image et nombre d’images dessinées par minute d’attente non mesurés sur machine cible. Le modèle GLB détaillé n’a pas d’humeur (il sera retiré).
+
+## 12. Gestes de R‑01 faits par l’auteur (2026-12-06)
+
+L’auteur compose ses propres gestes de R‑01 dans « Animer » › Robot › « Gestes de R‑01 ». Un geste est une suite de poses clés des articulations du robot. Il se joue :
+- par l’action « Geste » d’une piste Robot ;
+- par l’action robot « Geste » d’une réaction (Automatiser).
+
+Schéma de salle **v44** (`animations.gestures`, migration v43 → v44 à l’identique). ADR 0097.
+
+### 12.1 Canaux et bornes
+
+Chaque clé donne un instant (0 à 10 s) et tout ou partie des canaux ci‑dessous. Un canal absent d’une clé est au repos. Les unités du document sont celles de l’auteur ; le moteur convertit en mètres et radians.
+
+| Groupe | Canal | Bornes |
+|---|---|---|
+| Tête et cou | tourner (gauche +) | ±90° |
+| | lever (haut +) | ±35° |
+| | pencher (droite +) | ±25° |
+| | rentrer le cou | −8 à 0 cm (jamais au‑dessus de sa hauteur) |
+| Coque | hauteur | ±3 cm |
+| | cabrer, pencher | ±8° |
+| | glisser | ±3 cm |
+| Chenilles (gauche, droite) | lever | 0 à 3 cm |
+| | cabrer | −6 à 12° |
+
+Les bornes reprennent celles des humeurs (§ 4). Un geste ne peut ni enfoncer la tête dans la coque, ni pencher le robot plus que sa suspension sur une marche.
+
+Autres limites :
+- 16 gestes par salle et 16 clés par geste ;
+- clés strictement dans l’ordre du temps ;
+- arrivée à une clé : douce (par défaut), régulière, ou sèche (le robot tient la pose précédente jusqu’à l’instant de la clé).
+
+### 12.2 Règles
+
+- **Présentation seulement**, comme les humeurs :
+  - un geste ne déplace pas le robot dans le monde ;
+  - il ne change ni le rejeu, ni la sauvegarde, ni une énigme ;
+  - l’action « Geste » ne retient pas l’animation : le moteur émet un signal (`cue` `gesture`) et passe à l’action suivante.
+- **Humeur `gesture`**, de priorité 3. Elle passe :
+  - après la batterie vide et les chutes ;
+  - avant l’attente et les réactions de réussite.
+- **Animations réduites** : le geste est joué quand même. C’est un contenu voulu par l’auteur, pas une animation d’ambiance.
+- **Validation** : une action « Geste », d’animation ou de réaction, doit nommer un geste de la salle. Un geste utilisé ne se supprime pas ; l’atelier dit où il sert.
+
+### 12.3 Atelier
+
+- **Modèles de départ** : « Salut », « Montre à gauche », « S’incline », « Impatient », ou une pose libre.
+- **Clés** : une ligne de boutons ; ajouter une clé copie la pose choisie, un peu plus tard.
+- **Curseurs** : un par canal. Glisser montre la pose sur le robot de la vue tout de suite ; relâcher écrit la clé, ce qui fait une seule étape d’annulation.
+- **Lecture et cadrage** :
+  - « Jouer » joue le geste dans la vue, à une pose toutes les 50 ms, jamais plus ;
+  - « Cadrer R‑01 » met la vue de l’aperçu sur le robot.
+- **Aperçu de la Timeline** : une animation dont la piste Robot contient « Geste » le joue sur le robot de la vue, puis le robot revient au repos.
+- **Retour au repos** : en quittant l’onglet Robot et en fermant l’atelier.
+
+### 12.4 Tests et mesures
+
+- `tests/robot-gesture.test.ts` (9) :
+  - schéma et migration ;
+  - validation dans les animations et les réactions ;
+  - poses : valeurs exactes aux clés, arrivées douce et sèche, maintien après la dernière clé, chenilles gauche et droite ;
+  - humeur : fin, animations réduites, batterie vide prioritaire ;
+  - moteur : signal sans retenue de l’animation ;
+  - commandes et utilisations.
+- `tests/e2e/robot-gestures.spec.ts` couvre la chaîne entière :
+  - créer, cadrer, choisir une clé, curseur (pose visible), ajouter une clé ;
+  - animation avec l’action à 0,5 s ;
+  - aperçu de la Timeline (le geste puis le repos) ;
+  - en jeu (humeur `gesture` puis retour).
+- **Mesure** (1366 × 768, SwiftShader) :
+  - curseur : 0,1 ms de JavaScript par événement en médiane, 0,4 ms au plus ;
+  - « Jouer » : environ 18 images par seconde, sous les 20.
+
+  Non qualifié sur matériel.
+
+### 12.5 Limites
+
+- **Aperçu à 0 s** : dans l’aperçu de l’atelier, une action placée à 0 s exactement n’est pas rejouée après « Début ». Le moteur considère l’instant 0 comme déjà passé ; c’était déjà le cas avant les gestes. En jeu, elle part bien avec le niveau.
+- **Pas de test navigateur** pour l’action « Geste » d’une réaction dans Automatiser ; le schéma et la validation sont couverts par les tests unitaires.
+- **Pas de bras** : les gestes portent sur les articulations du low poly, et le robot n’a pas de bras.
+- **Pas de son attaché** à un geste.

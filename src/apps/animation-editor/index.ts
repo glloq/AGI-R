@@ -246,7 +246,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function changeAnimations(next: Animations, text?: string) {
     const current = room();
     if (!current) return false;
-    if (next.clips.length || next.cameras.length) return changeRoom({ ...current, animations: next }, text);
+    if (next.clips.length || next.cameras.length || next.gestures?.length) return changeRoom({ ...current, animations: next }, text);
     const bare = { ...current };
     delete bare.animations;
     return changeRoom(bare, text);
@@ -392,6 +392,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function onTick(seconds: number) {
     if (!preview) return;
     preview.tick(seconds);
+    // Gestures of R-01 asked by the previewed clip: shown on the robot of the view.
+    for (const cue of preview.engine.cues) if (cue.type === 'gesture') robotPane.perform(cue.gesture);
     const running = preview.running;
     if (!running && !wasRunning) return;
     const state = clipId ? preview.state(clipId) : undefined;
@@ -928,6 +930,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       render();
     },
     looking: () => looking,
+    viewRobot: () => setView('robot'),
     automate: select => lab.automate(select),
     forced: () => (editor.editing ? forced : lab.session().world.forcedSignals),
     force(key, value) {
@@ -1107,6 +1110,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     heads.style.minHeight = `${RULER + Math.max(1, rows().length) * ROW + 4}px`;
   }
 
+  let lastTab: string | undefined;
   function render() {
     if (!on) return;
     budget.refresh();
@@ -1119,6 +1123,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     fitTimeline();
     // A first target, another object, a robot track: what the animation shows changed, the view follows.
     if (editor.editing && subjectKey() !== framedKey) applyView();
+    // A gesture being made is shown on R-01 by the pane « Robot »: leaving the pane puts the robot
+    // at rest (once: a gesture the previewed clip plays meanwhile is not cut).
+    if (tab !== 'robot' && lastTab === 'robot') robotPane.rest();
+    lastTab = tab;
     if (tab === 'behaviours') behavioursPane.render();
     else if (tab === 'robot') robotPane.render();
     else if (tab === 'logic') logicPane.render();
@@ -1368,6 +1376,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     }
     if (foldedLibrary && shell.hasAttribute('data-hide-left')) foldLibrary(false);
     foldedLibrary = false;
+    robotPane.rest();
     on = false;
     clearInterval(poll);
     poll = 0;

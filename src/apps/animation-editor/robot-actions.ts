@@ -21,6 +21,7 @@ export const ROBOT_HINTS: Record<RobotAction['do'], string> = {
   interact: 'Le robot actionne un objet à sa portée, comme le joueur avec E.',
   grip: 'La pince saisit ce qui est devant elle, ou pose ce qu’elle tient.',
   react: 'Une réaction visible : oui, non, surprise, victoire…',
+  gesture: 'Un geste composé dans le volet « Robot » › Gestes (tête, cou, coque, chenilles). Visuel seulement : l’animation n’attend pas sa fin.',
 };
 export const MOODS: Record<typeof animationMoods[number], string> = { yes: 'Oui', no: 'Non', answer: 'Réponse', wrong: 'Erreur', surprise: 'Surprise', victory: 'Victoire' };
 
@@ -40,6 +41,7 @@ export function defaultAction(bench: Workbench, kind: RobotAction['do'], t: numb
     case 'interact': { const usable = interactive(bench); const target = bench.selected().find(entity => usable.includes(entity)) ?? usable[0]; return target ? { t, do: 'interact', entity: target.id } : 'Aucun objet de la salle ne s’actionne.'; }
     case 'grip': return { t, do: 'grip' };
     case 'react': return { t, do: 'react', mood: 'yes' };
+    case 'gesture': { const first = bench.animations().gestures?.[0]; return first ? { t, do: 'gesture', gesture: first.id } : 'Composez d’abord un geste : volet « Robot » › Gestes › Nouveau geste.'; }
   }
 }
 
@@ -58,6 +60,7 @@ export function actionSummary(bench: Workbench, action: RobotAction): string {
     case 'interact': return `« ${bench.entityLabel(action.entity)} »`;
     case 'grip': return 'saisit ou pose';
     case 'react': return MOODS[action.mood];
+    case 'gesture': return `« ${bench.animations().gestures?.find(gesture => gesture.id === action.gesture)?.label ?? `${action.gesture} (absent)`} »`;
   }
 }
 
@@ -103,6 +106,13 @@ export function actionFields(bench: Workbench, box: HTMLElement, track: RobotTra
     case 'lamp': box.append(checkField(`${prefix}.on`, 'Lampe allumée', action.on, on => set({ ...action, on }), '', locked)); break;
     case 'interact': box.append(selectField(`${prefix}.entity`, 'Objet actionné', action.entity, interactive(bench).map(entity => [entity.id, entity.label] as const), entity => set({ ...action, entity }), 'Le robot doit être à portée, comme le joueur.', locked)); break;
     case 'react': box.append(selectField(`${prefix}.mood`, 'Réaction', action.mood, Object.entries(MOODS) as [typeof action.mood, string][], mood => set({ ...action, mood }), '', locked)); break;
+    case 'gesture': {
+      const gestures = bench.animations().gestures ?? [];
+      const known = gestures.some(gesture => gesture.id === action.gesture);
+      const items = [...gestures.map(gesture => [gesture.id, gesture.label] as const), ...(known ? [] : [[action.gesture, `${action.gesture} (absent)`] as const])];
+      box.append(selectField(`${prefix}.gesture`, 'Geste', action.gesture, items, gesture => set({ ...action, gesture }), known ? '' : 'Ce geste n’existe plus : l’action ne fait rien.', locked));
+      break;
+    }
     case 'grip': break;
   }
 }

@@ -379,7 +379,7 @@ function shotFields(context: FieldsContext, step: Shot) {
   return { inline, below };
 }
 
-const robotVerbs = ['goto', 'turn', 'look', 'head', 'jump', 'lamp', 'interact', 'grip', 'react'] as const;
+const robotVerbs = ['goto', 'turn', 'look', 'head', 'jump', 'lamp', 'interact', 'grip', 'react', 'gesture'] as const;
 function robotDefault(verb: (typeof robotVerbs)[number], room: Room): RobotCommand {
   switch (verb) {
     case 'goto': return { do: 'goto', to: [room.spawn[0], room.spawn[2]], timeout: 12, otherwise: 'continue' };
@@ -391,13 +391,17 @@ function robotDefault(verb: (typeof robotVerbs)[number], room: Room): RobotComma
     case 'interact': { const entity = room.entities.find(item => item.mechanism) ?? room.entities[0]; return { do: 'interact', entity: entity?.id ?? 'objet' }; }
     case 'grip': return { do: 'grip' };
     case 'react': return { do: 'react', mood: 'yes' };
+    // Offered only when the room has gestures (made in « Animer » › Robot › Gestes).
+    case 'gesture': return { do: 'gesture', gesture: room.animations?.gestures?.[0]?.id ?? 'geste' };
   }
 }
 function robotFields(context: FieldsContext, step: Robot) {
   const { key, room, put } = context;
   const action = step.action;
   const set = (next: RobotCommand) => put({ ...step, action: next });
-  const inline: (Node | string)[] = [select(`${key}.verb`, robotVerbs.map(verb => [verb, robotActionLabels[verb].toLowerCase()] as const), action.do, verb => set(robotDefault(verb as (typeof robotVerbs)[number], room)), 'Action de R-01')];
+  const gestures = room.animations?.gestures ?? [];
+  const verbs = robotVerbs.filter(verb => verb !== 'gesture' || gestures.length || action.do === 'gesture');
+  const inline: (Node | string)[] = [select(`${key}.verb`, verbs.map(verb => [verb, robotActionLabels[verb].toLowerCase()] as const), action.do, verb => set(robotDefault(verb as (typeof robotVerbs)[number], room)), 'Action de R-01')];
   const below: (Node | string)[] = [];
   switch (action.do) {
     case 'goto':
@@ -414,6 +418,11 @@ function robotFields(context: FieldsContext, step: Robot) {
       inline.push(...targetField(context, 'entity', action.entity, room.entities.filter(item => item.mechanism), target => set({ ...action, entity: target.id }), target => (target.mechanism ? undefined : 'rien à actionner')));
       break;
     case 'react': inline.push(select(`${key}.mood`, animationMoods.map(mood => [mood, robotMoodWords[mood]] as const), action.mood, mood => set({ ...action, mood: mood as (typeof animationMoods)[number] }), 'Réaction')); break;
+    case 'gesture': {
+      const known = gestures.some(gesture => gesture.id === action.gesture);
+      inline.push(select(`${key}.gesture`, [...gestures.map(gesture => [gesture.id, gesture.label] as const), ...(known ? [] : [[action.gesture, `${action.gesture} (absent)`] as const])], action.gesture, gesture => set({ ...action, gesture }), 'Geste de R-01'));
+      break;
+    }
     default: break;
   }
   if (action.do === 'goto' || action.do === 'turn') {

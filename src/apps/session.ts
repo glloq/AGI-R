@@ -42,6 +42,7 @@ import { cueForAction, cueForSignal } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
 import { adaptiveResolution, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
+import { gestureDuration, gesturePose } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
 
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
@@ -250,8 +251,16 @@ export function startSession(
   const moods = !options.editable && !options.autopilot && !(options.continuous ?? false);
   const mood = new RobotMood({ idleDelay: idleDelay(world.room.settings), reduced: reducedAnimations() }, seconds());
   let moodPose: MoodPose | undefined;
+  /** Edit mode: a pose of R-01 shown by the Studio (a gesture being made), over the mood. */
+  let editPose: MoodPose | undefined;
   const react = (reaction: Reaction | undefined, towards?: number) => {
     if (moods && reaction && !firstPerson) mood.react(reaction, seconds(), towards);
+  };
+  /** An author's gesture asked by an animation or a reaction (docs/36 § 12); unknown ids do nothing. */
+  const gesture = (id: string) => {
+    if (!moods || firstPerson) return;
+    const made = world.room.animations?.gestures?.find(item => item.id === id);
+    if (made) mood.perform({ id, seconds: gestureDuration(made), pose: at => gesturePose(made, at) }, seconds());
   };
   // Browser Protocol (docs/33 § 4): only for levels that declare it, never in the editor or a
   // benchmark. Loaded on demand; events seen before the module arrives wait for it.
@@ -651,7 +660,7 @@ export function startSession(
     const [yaw, pitch, roll] = world.body.aim;
     const cinematic = cinematicCamera();
     // Seen from outside, the robot is drawn: the robot view waits for the end of the shot.
-    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip }, mood: moodPose, cinematic };
+    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic };
   }
 
   const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
@@ -752,6 +761,7 @@ export function startSession(
     if (animation?.cues.length) {
       for (const cue of animation.cues) {
         if (cue.type === 'react') react(cue.mood);
+        else if (cue.type === 'gesture') gesture(cue.gesture);
         else if (sounds.play(cue.cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       }
     }
@@ -1291,6 +1301,18 @@ export function startSession(
         view.setAnimationPreview(engine);
         previewTick = engine ? tick : undefined;
         previewClock.pause();
+        wake();
+      },
+      /**
+       * Shows R-01 in a pose of its joints (a gesture being made in « Animer »); none: back to
+       * rest. One image per change, none while the pose stays.
+       */
+      robotPose(pose?: MoodPose) {
+        if (pose === editPose) return;
+        editPose = pose;
+        // Visible to tests and diagnostics: head turn and pitch shown (degrees), or rest.
+        expose('editRobotPose', pose ? `${Math.round(pose.yaw * 180 / Math.PI)},${Math.round(pose.headPitch * 180 / Math.PI)},${Math.round(pose.headRoll * 180 / Math.PI)}` : 'rest');
+        drawnSignature = undefined;
         wake();
       },
       /** Looks through a virtual camera (none: back to the editor's own camera). */

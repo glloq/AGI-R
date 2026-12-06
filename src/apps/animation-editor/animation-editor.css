@@ -187,6 +187,16 @@
 .anim-robot-time input { width: 60px; }
 .anim-robot-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 14px; align-items: center; min-width: 0; }
 .anim-robot-tools { display: flex; gap: 3px; }
+/* « Gestes » (docs/36 § 12): the gestures of R-01, a column of its own on the right of the pane. */
+.anim-gestures { flex: 0 0 min(330px, 34%); min-width: 0; overflow: auto; padding: 4px 10px 8px; border-left: 1px solid var(--line); background: #111c24; display: grid; gap: 5px; align-content: start; }
+.anim-gestures .anim-heading { margin: 2px 0 0; }
+.anim-gestures .anim-row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.anim-gesture-keys { display: flex; flex-wrap: wrap; gap: 3px; }
+.anim-gesture-keys button[aria-pressed="true"] { border-color: #d7a464; background: #1b2c37; }
+.anim-gesture-key { display: grid; gap: 3px; }
+.anim-gesture-channel { display: grid !important; grid-template-columns: minmax(0, 1fr) 90px 52px; gap: 6px; align-items: center; }
+.anim-gesture-channel input[type="range"] { width: 100%; min-width: 0; }
+.anim-gesture-channel output { position: static; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .anim-logic, .anim-diag { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; }
 .anim-logic-summary { display: grid; gap: 4px; margin-bottom: 8px; padding: 6px 8px; border: 1px solid #2f4656; border-left: 3px solid #8fb8d6; border-radius: 5px; background: #1c2224; justify-items: start; }
 .anim-logic-summary ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; justify-items: start; }

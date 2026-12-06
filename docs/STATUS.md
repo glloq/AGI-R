@@ -1,5 +1,40 @@
 # État du prototype AGI-R
 
+## Gestes de R-01 composés dans « Animer » (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `863f947`. Document : [docs/36 § 12](36-animations-robot.md) ; ADR 0097.
+
+**État : implémenté et testé (unitaire et navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **« Animer » › Robot › Gestes de R-01** : un geste est une suite de clés de pose. Les articulations réglables :
+  - tête : tourner, lever, pencher ;
+  - cou : rentrer ;
+  - coque : hauteur, cabrer, pencher, glisser ;
+  - chenilles gauche et droite : lever, cabrer.
+
+  Chaque canal a ses bornes. L'atelier propose 4 modèles de départ et une pose libre. Un curseur montre la pose sur le robot tout de suite ; le relâcher écrit la clé (une étape d'annulation). Boutons : « Jouer », « Cadrer R-01 », ajouter ou retirer une clé, instant et arrivée de chaque clé (douce, régulière, sèche).
+- **Action « Geste »** sur les pistes Robot des animations et dans les réactions (Automatiser). Le moteur émet un signal sans retenir l'animation ; R-01 joue le geste comme une humeur de priorité 3, même avec les animations réduites. Présentation seulement : monde, rejeu et sauvegarde inchangés.
+- **Aperçu de la Timeline** : le robot de la vue joue le geste, puis revient au repos.
+- **Schéma de salle v44** (`animations.gestures`), migration v43 → v44 à l'identique. Validation : un geste nommé par une action doit exister ; ids uniques ; un geste utilisé ne se supprime pas.
+- **Mesure** (1366 × 768, SwiftShader) :
+  - curseur : 0,1 ms de JavaScript par événement en médiane, 0,4 ms au plus ;
+  - « Jouer » : environ 18 images par seconde, sous les 20.
+- **Défauts trouvés et corrigés** :
+  - le robot était remis au repos à chaque redessin hors de l'onglet Robot : l'aperçu de la Timeline n'aurait jamais montré le geste ;
+  - les réactions perdaient les gestes à la validation ;
+  - la valeur d'un curseur passait sous son libellé (style global).
+- **Captures** : `docs/assets/animer/gestes-1440x900.png`, `gestes-1024x600.png`.
+- **Tests** : `robot-gesture` (9), `robot-gestures.spec.ts` (1) ; `animation-engine` et `terminals` mis à jour (v44).
+- **Vérifications** :
+  - `typecheck`, `lint`, `import-graph --check` : sans erreur ;
+  - vitest : 2 867 passés, 2 ignorés ;
+  - navigateur (gestes, atelier d'animation, Automatiser, réactions, humeurs, vue robot, modèles importés, tout Meshs) : 59 passés.
+- **Limites** :
+  - dans l'aperçu, une action à 0 s exactement n'est pas rejouée après « Début » (comportement antérieur) ;
+  - pas de test navigateur du verbe « Geste » d'une réaction ;
+  - pas de son attaché à un geste.
+- **Prochaine tâche** : audit de la piste suivante.
+
 ## Atelier Meshs : pièces mobiles et pivots, jusqu'à l'atelier Animer (M10) (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `0eef319`. Document : [docs/49 § 7.6](49-atelier-meshs.md) ; ADR 0096.

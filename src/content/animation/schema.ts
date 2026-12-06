@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 import { easings, turns } from './easing';
 import { propertyIds } from './properties';
+import { GESTURE_LIMITS, gestureSchema } from './gesture';
 
 /**
  * Animation data of a room (room schema v25): clips made of tracks, and virtual cameras. Plain
@@ -82,6 +83,8 @@ const robotShapes = [
   { do: z.literal('interact'), entity: id },
   { do: z.literal('grip') },
   { do: z.literal('react'), mood: z.enum(animationMoods) },
+  /** An author's gesture of the room (`animations.gestures`, docs/36 § 12): presentation only, it never holds the clip. */
+  { do: z.literal('gesture'), gesture: id },
 ] as const;
 const robotAction = z.discriminatedUnion('do', robotShapes.map(shape => z.strictObject({ t: time, ...shape })) as unknown as [z.ZodMiniObject, ...z.ZodMiniObject[]]) as unknown as z.ZodMiniType<RobotActionAt>;
 /** The same actions without a time: one action of R-01 in a reaction (docs/46 § 6.8). */
@@ -187,6 +190,8 @@ export const cameraSchema = z.strictObject({
 export const animationsSchema = z.strictObject({
   clips: z._default(list(clipSchema, 0, ANIMATION_LIMITS.clips), []),
   cameras: z._default(list(cameraSchema, 0, ANIMATION_LIMITS.cameras), []),
+  /** Gestures of R-01 made by the author (room schema v44, docs/36 § 12). */
+  gestures: z.optional(list(gestureSchema, 1, GESTURE_LIMITS.gestures)),
 });
 
 export type Animations = z.infer<typeof animationsSchema>;

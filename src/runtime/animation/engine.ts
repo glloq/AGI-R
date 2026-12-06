@@ -43,7 +43,8 @@ export interface AnimationHost {
 }
 
 /** What the session plays for the player: never part of the simulation state. */
-export type AnimationCue = { readonly type: 'sound'; readonly cue: typeof animationCues[number]; readonly clip: string } | { readonly type: 'react'; readonly mood: typeof animationMoods[number]; readonly clip: string };
+export type AnimationCue = { readonly type: 'sound'; readonly cue: typeof animationCues[number]; readonly clip: string } | { readonly type: 'react'; readonly mood: typeof animationMoods[number]; readonly clip: string }
+  | { readonly type: 'gesture'; readonly gesture: string; readonly clip: string };
 
 export interface CameraPose { position: Vec3; target: Vec3; fov: number; roll: number }
 
@@ -483,6 +484,8 @@ export class AnimationEngine {
           // Done once, even if a blocked solid then keeps the clip from advancing this tick.
           player.mark = at;
           if (gate.action.do === 'react') this.cues.push({ type: 'react', mood: gate.action.mood, clip: clip.id });
+          // A gesture of R-01 is presentation, like a reaction: the session plays it, nothing waits for it.
+          else if (gate.action.do === 'gesture') this.cues.push({ type: 'gesture', gesture: gate.action.gesture, clip: clip.id });
           else if (!this.host.robot(gate.action)) {
             player.error = true;
             this.note(player, `action du robot refusée (${gate.action.do})`);

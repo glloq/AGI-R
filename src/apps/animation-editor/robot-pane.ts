@@ -5,6 +5,7 @@ import { icon } from '../icons';
 import { iconButton, keepFocus, numberInput, selectField, tidy } from './fields';
 import { ROBOT_HINTS, ROBOT_LABELS, actionFields, actionSummary, defaultAction } from './robot-actions';
 import type { Panel, Workbench } from './workbench';
+import { mountGestures } from './gesture-pane';
 
 type RobotTrack = Extract<AnimationTrack, { type: 'robot' }>;
 const LOCKS = [['none', 'Libres'], ['move', 'Déplacement et actions verrouillés'], ['all', 'Tout verrouillé (caméra comprise)']] as const;
@@ -15,7 +16,8 @@ const LOCKS = [['none', 'Libres'], ['move', 'Déplacement et actions verrouillé
  * the robot track is made when the animation has none. The data are the robot track's: the
  * timeline and the inspector show the same actions.
  */
-export function mountRobot(root: HTMLElement, bench: Workbench): Panel {
+export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(): void; perform(gesture: string): void } {
+  const gestures = mountGestures(bench);
   const robotTrack = (clip: AnimationClip | undefined) => clip?.tracks.find((track): track is RobotTrack => track.type === 'robot');
   const round = (value: number) => Math.round(value * 100) / 100;
 
@@ -112,6 +114,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel {
           create.dataset.animRobotNew = '';
           create.classList.add('primary');
           root.append(el('div', { className: 'anim-robot-empty' }, hint('Aucune animation ouverte. Une animation du robot enchaîne ce que fait R-01 : aller à un point, regarder, réagir, actionner un objet.'), create));
+          gestures.render(root);
           return;
         }
         const track = robotTrack(clip);
@@ -124,7 +127,10 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel {
           list.append(hint('Le robot utilise ses vraies capacités : il roule, tourne et saute comme en jeu. Dans l’aperçu, un robot de substitution va droit à ses points ; « Tester » montre le vrai trajet.'));
         }
         root.append(palette(clip), list);
+        gestures.render(root);
       });
     },
+    rest: () => gestures.rest(),
+    perform: gesture => gestures.perform(gesture),
   };
 }

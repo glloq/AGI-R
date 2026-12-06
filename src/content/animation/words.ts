@@ -6,7 +6,7 @@ import type { animationCues, RobotAction } from './schema';
  */
 export const robotActionLabels: Readonly<Record<RobotAction['do'], string>> = {
   goto: 'Aller à un point', turn: 'S’orienter', look: 'Tourner la tête', head: 'Monter ou baisser la tête', jump: 'Sauter', lamp: 'Lampe', interact: 'Actionner un objet',
-  grip: 'Pince (saisir ou poser)', react: 'Réaction',
+  grip: 'Pince (saisir ou poser)', react: 'Réaction', gesture: 'Geste',
 };
 
 /** Sound cues, as an author hears them (the names of `animationCues` are those of the audio files). */

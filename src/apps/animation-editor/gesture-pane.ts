@@ -1,0 +1,203 @@
+import {
+  addGesture, GESTURE_LIMITS, gestureChannels, gestureDuration, gestureTemplates, gestureUses, insertGestureKey, updateGesture,
+  type GestureChannelId, type GestureKey, type RobotGesture,
+} from '../../content/animation/gesture';
+import { gesturePose } from '../../runtime/robot-gesture';
+import { button, el, hint } from '../dom';
+import { icon } from '../icons';
+import { iconButton, numberInput, selectInput, textField, tidy } from './fields';
+import type { Workbench } from './workbench';
+
+/**
+ * « Gestes » of the pane « Robot » (docs/36 § 12): the author's gestures of R-01, made of key
+ * poses of its own joints — head, neck, hull, tracks. A slider shows its pose on the robot in the
+ * view at once; releasing it writes the key (one undo step). « Jouer » plays the gesture on the
+ * robot at the view's rate (20 images a second), then shows the chosen key again. The gestures
+ * belong to the room: animations (action « Geste ») and reactions play them.
+ */
+export interface GesturePanel {
+  /** Appends the section to `root` (called by the pane on each render). */
+  render(root: HTMLElement): void;
+  /** Puts R-01 back at rest in the view (the pane is left, the atelier closed). */
+  rest(): void;
+  /** Plays a gesture of the room on R-01 (asked by the previewed animation), then rest. */
+  perform(id: string): void;
+}
+
+const GROUPS = [['head', 'Tête et cou'], ['hull', 'Coque'], ['tracks', 'Chenilles']] as const;
+
+export function mountGestures(bench: Workbench): GesturePanel {
+  let chosen: string | undefined;
+  let key = 0;
+  let playing: ReturnType<typeof setInterval> | undefined;
+
+  const gestures = () => bench.animations().gestures ?? [];
+  const current = () => gestures().find(gesture => gesture.id === chosen);
+  const show = (pose: Parameters<ReturnType<Workbench['session']>['edit']['robotPose']>[0]) => bench.session().edit.robotPose(pose);
+
+  function stop() {
+    if (playing === undefined) return;
+    clearInterval(playing);
+    playing = undefined;
+  }
+
+  /** Shows a key of a gesture (its exact pose) on the robot. */
+  function showKey(gesture: RobotGesture | undefined, index: number) {
+    const at = gesture?.keys[index];
+    show(gesture && at ? gesturePose(gesture, at.t) : undefined);
+  }
+
+  function save(next: RobotGesture[] | string, text: string) {
+    if (typeof next === 'string') {
+      bench.report(next);
+      return false;
+    }
+    return bench.changeAnimations({ ...bench.animations(), gestures: next }, text);
+  }
+
+  function create(template: string) {
+    const made = addGesture(gestures(), gestureTemplates.find(item => item.id === template));
+    if (typeof made === 'string') return bench.report(made);
+    if (save(made.gestures, `Geste « ${made.gestures[made.gestures.length - 1]!.label} » créé : réglez ses clés, puis ajoutez l’action « Geste » à une animation ou à une réaction.`)) {
+      chosen = made.id;
+      key = 0;
+      bench.refresh();
+    }
+  }
+
+  function remove(gesture: RobotGesture) {
+    const room = bench.room();
+    const uses = room ? gestureUses(room, gesture.id) : [];
+    if (uses.length) return bench.report(`« ${gesture.label} » est utilisé par : ${uses.join(', ')}. Retirez d’abord ces actions.`);
+    const rest = gestures().filter(item => item.id !== gesture.id);
+    const animations = { ...bench.animations() };
+    if (rest.length) animations.gestures = rest;
+    else delete animations.gestures;
+    if (bench.changeAnimations(animations, `Geste « ${gesture.label} » supprimé (Ctrl+Z pour revenir).`)) {
+      chosen = rest[0]?.id;
+      key = 0;
+      bench.refresh();
+    }
+  }
+
+  /** `after`: what the robot shows at the end — the chosen key (the pane) or rest (a preview). */
+  function play(gesture: RobotGesture, after: 'key' | 'rest' = 'key') {
+    stop();
+    const start = performance.now();
+    const length = gestureDuration(gesture);
+    // The view's rate: one pose (one image) every 50 ms, never more.
+    playing = setInterval(() => {
+      const seconds = (performance.now() - start) / 1000;
+      if (seconds >= length) {
+        stop();
+        if (after === 'key') showKey(current(), key);
+        else show(undefined);
+        return;
+      }
+      show(gesturePose(gesture, seconds));
+    }, 50);
+  }
+
+  function keyEditor(gesture: RobotGesture) {
+    const at = gesture.keys[key]!;
+    const box = el('div', { className: 'anim-gesture-key' });
+    const write = (patch: Partial<GestureKey>, text: string) => save(updateGesture(gestures(), gesture.id, item => ({ ...item, keys: item.keys.map((k, i) => (i === key ? { ...k, ...patch } : k)) })), text);
+    const when = numberInput('gesture.key.t', at.t, { min: 0, max: GESTURE_LIMITS.duration, step: 0.05, title: 'Instant de la clé, en secondes depuis le début du geste' }, t => {
+      const moved = updateGesture(gestures(), gesture.id, item => ({ ...item, keys: item.keys.map((k, i) => (i === key ? { ...k, t } : k)) }));
+      if (typeof moved !== 'string') key = moved.find(item => item.id === gesture.id)!.keys.findIndex(k => k.t === t);
+      save(moved, `Clé à ${tidy(t)} s.`);
+    });
+    const ease = selectInput('gesture.key.ease', at.ease ?? 'smooth', [['smooth', 'Doux'], ['linear', 'Régulier'], ['snap', 'Sec (au dernier moment)']], value => write(value === 'smooth' ? { ease: undefined } : { ease: value }, 'Passage modifié.'));
+    ease.title = 'Comment le robot arrive à cette clé depuis la précédente';
+    box.append(el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Instant (s)'), when), el('label', { className: 'anim-field' }, el('span', {}, 'Arrivée'), ease)));
+    for (const [group, title] of GROUPS) {
+      box.append(el('div', { className: 'anim-sub' }, title));
+      for (const channel of gestureChannels.filter(item => item.group === group)) {
+        const value = at[channel.id] ?? 0;
+        const output = el('output', {}, `${tidy(value)} ${channel.unit}`);
+        const slider = el('input', { type: 'range', min: String(channel.min), max: String(channel.max), step: String(channel.step), value: String(value) });
+        slider.dataset.key = `gesture.ch.${channel.id}`;
+        slider.setAttribute('aria-label', channel.label);
+        const read = () => Number(slider.value);
+        const patch = (number: number): Partial<GestureKey> => ({ [channel.id]: number === 0 ? undefined : number } as Partial<Record<GestureChannelId, number | undefined>>);
+        // Dragging shows the pose at once; the key is written when the slider is released.
+        slider.oninput = () => {
+          stop();
+          output.textContent = `${tidy(read())} ${channel.unit}`;
+          const keys = gesture.keys.map((k, i) => (i === key ? { ...k, ...patch(read()) } : k));
+          show(gesturePose({ keys }, at.t));
+        };
+        slider.onchange = () => write(patch(read()), `${channel.label} : ${tidy(read())} ${channel.unit}.`);
+        box.append(el('label', { className: 'anim-field anim-gesture-channel' }, el('span', {}, channel.label), slider, output));
+      }
+    }
+    return box;
+  }
+
+  return {
+    render(root) {
+      const list = gestures();
+      if (chosen !== undefined && !list.some(gesture => gesture.id === chosen)) chosen = undefined;
+      chosen ??= list[0]?.id;
+      const gesture = current();
+      if (gesture) key = Math.min(key, gesture.keys.length - 1);
+      const section = el('section', { className: 'anim-gestures' });
+      section.dataset.animGestures = String(list.length);
+      section.append(el('h3', { className: 'anim-heading' }, `Gestes de R-01 (${list.length}/${GESTURE_LIMITS.gestures})`));
+      let template: string = gestureTemplates[0]!.id;
+      const templates = selectInput('gesture.template', template, [...gestureTemplates.map(item => [item.id, `Modèle : ${item.label}`] as const), ['vide', 'Modèle : pose libre'] as const], value => { template = value; });
+      templates.title = 'Point de départ du nouveau geste';
+      const make = button('Nouveau geste', () => create(template), 'Un geste de la tête, du cou, de la coque et des chenilles, joué par une animation ou une réaction');
+      make.dataset.animGestureNew = '';
+      section.append(el('div', { className: 'anim-row' }, templates, make));
+      if (!gesture) {
+        section.append(hint('Un geste est une suite de poses de R-01 : tête, cou, coque, chenilles. Visuel seulement : il ne déplace pas le robot et ne change rien au jeu.'));
+        show(undefined);
+        root.append(section);
+        return;
+      }
+      const pick = selectInput('gesture.chosen', gesture.id, list.map(item => [item.id, item.label] as const), value => { stop(); chosen = value; key = 0; bench.refresh(); });
+      pick.setAttribute('aria-label', 'Geste');
+      const playButton = iconButton(icon('play'), 'Jouer le geste sur R-01 dans la vue', () => play(gesture), { data: 'data-anim-gesture-play' });
+      const trash = iconButton(icon('trash'), 'Supprimer ce geste', () => remove(gesture), { data: 'data-anim-gesture-delete' });
+      const look = iconButton(icon('eye'), 'Cadrer R-01 dans la vue (vue « Robot »)', () => bench.viewRobot(), { data: 'data-anim-gesture-frame' });
+      section.append(el('div', { className: 'anim-row' }, pick, playButton, look, trash),
+        textField('gesture.label', 'Nom', gesture.label, 40, label => save(updateGesture(gestures(), gesture.id, item => ({ ...item, label })), `Geste renommé « ${label} ».`)));
+      // The keys, in time order: one button each; the chosen one is edited below.
+      const keys = el('div', { className: 'anim-gesture-keys' });
+      gesture.keys.forEach((at, index) => {
+        const control = button(`${tidy(at.t)} s`, () => { stop(); key = index; bench.refresh(); }, `Clé ${index + 1} : sa pose`);
+        control.dataset.animGestureKey = String(index);
+        control.setAttribute('aria-pressed', String(index === key));
+        keys.append(control);
+      });
+      const addKey = iconButton(icon('plus'), 'Ajouter une clé après celle-ci (même pose)', () => {
+        const made = insertGestureKey(gesture, key);
+        if (typeof made === 'string') return bench.report(made);
+        if (save(updateGesture(gestures(), gesture.id, () => made.gesture), `Clé ajoutée à ${tidy(made.gesture.keys[made.index]!.t)} s.`)) {
+          key = made.index;
+          bench.refresh();
+        }
+      }, { data: 'data-anim-gesture-key-add' });
+      const dropKey = iconButton(icon('trash'), 'Supprimer cette clé', () => {
+        if (gesture.keys.length <= 1) return bench.report('Un geste garde au moins une clé.');
+        if (save(updateGesture(gestures(), gesture.id, item => ({ ...item, keys: item.keys.filter((_, i) => i !== key) })), 'Clé supprimée.')) {
+          key = Math.max(0, key - 1);
+          bench.refresh();
+        }
+      }, { data: 'data-anim-gesture-key-remove', disabled: gesture.keys.length <= 1 });
+      keys.append(addKey, dropKey);
+      section.append(el('div', { className: 'anim-sub' }, `Clés · ${tidy(gestureDuration(gesture))} s`), keys, keyEditor(gesture));
+      if (playing === undefined) showKey(gesture, key);
+      root.append(section);
+    },
+    rest() {
+      stop();
+      show(undefined);
+    },
+    perform(id) {
+      const gesture = gestures().find(item => item.id === id);
+      if (gesture) play(gesture, 'rest');
+    },
+  };
+}

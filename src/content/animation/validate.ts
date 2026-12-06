@@ -80,6 +80,13 @@ export function validateAnimations<E extends EntityLike>(room: RoomLike<E>, kind
     if (camera.follow !== undefined && camera.follow !== 'robot' && !entities.has(camera.follow)) issue(['animations', 'cameras', index, 'follow'], 'La caméra suit un objet absent de la salle.');
   });
 
+  // Gestures of R-01 (docs/36 § 12): one id each.
+  const gestures = new Set<string>();
+  (animations.gestures ?? []).forEach((gesture, index) => {
+    if (gestures.has(gesture.id)) issue(['animations', 'gestures', index, 'id'], 'Deux gestes portent le même identifiant.');
+    gestures.add(gesture.id);
+  });
+
   const clipIds = new Set<string>();
   animations.clips.forEach((clip, clipIndex) => {
     const at = ['animations', 'clips', clipIndex];
@@ -175,6 +182,7 @@ export function validateAnimations<E extends EntityLike>(room: RoomLike<E>, kind
           ordered(track.actions.map(({ t }) => t), 'actions');
           track.actions.forEach((action, index) => {
             if (action.do === 'interact' && !entities.has(action.entity)) issue([...path, 'actions', index, 'entity'], 'Objet absent de la salle.');
+            if (action.do === 'gesture' && !gestures.has(action.gesture)) issue([...path, 'actions', index, 'gesture'], 'Ce geste de R-01 n’existe pas (volet « Robot » › Gestes).');
           });
           break;
         case 'sub': {

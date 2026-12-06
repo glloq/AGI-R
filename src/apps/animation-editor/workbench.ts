@@ -84,6 +84,8 @@ export interface Workbench {
   /** Looks through a virtual camera of the room (undefined: back to the editor's camera). */
   lookThrough(camera: string | undefined): void;
   looking(): string | undefined;
+  /** Places the view on R-01 (the « Robot » view of the preview), as when composing a gesture. */
+  viewRobot(): void;
   /** Leaves for the atelier « Automatiser », with this entity selected in its graph. */
   automate(select?: string): void;
   /** Signals forced by the test tools (`entity` or `entity:port`). */

@@ -1,0 +1,140 @@
+import { describe, expect, test } from 'vitest';
+import {
+  addGesture, gestureDuration, gestureSchema, gestureTemplates, gestureUses, insertGestureKey, updateGesture, GESTURE_LIMITS, type RobotGesture,
+} from '../src/content/animation/gesture';
+import { migrateRoom, roomSchema, ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { gesturePose } from '../src/runtime/robot-gesture';
+import { NEUTRAL_MOOD, RobotMood } from '../src/runtime/robot-mood';
+import { World } from '../src/runtime/world';
+import { animatedRoom, ticks, toggle } from './animation-helpers';
+
+/** Gestures of R-01 made by the author (docs/36 § 12, room schema v44). */
+const nod: RobotGesture = { id: 'nod', label: 'Hoche', keys: [{ t: 0 }, { t: 0.5, headPitch: -30, neck: -4 }, { t: 1, ease: 'snap', yaw: 60 }] };
+const RAD = Math.PI / 180;
+
+describe('schéma', () => {
+  test('clés dans l’ordre du temps, canaux bornés', () => {
+    expect(gestureSchema.safeParse(nod).success).toBe(true);
+    expect(gestureSchema.safeParse({ ...nod, keys: [{ t: 0.5 }, { t: 0.2 }] }).success).toBe(false);
+    expect(gestureSchema.safeParse({ ...nod, keys: [{ t: 0 }, { t: 0 }] }).success).toBe(false);
+    // The head never turns more than 90°; the neck never rises (a ceiling).
+    expect(gestureSchema.safeParse({ ...nod, keys: [{ t: 0, yaw: 120 }] }).success).toBe(false);
+    expect(gestureSchema.safeParse({ ...nod, keys: [{ t: 0, neck: 2 }] }).success).toBe(false);
+    for (const template of gestureTemplates) expect(gestureSchema.safeParse({ ...template, keys: template.keys }).success, template.id).toBe(true);
+  });
+
+  test('v43 → v44 à l’identique ; une action « geste » doit nommer un geste de la salle, dans une animation comme dans une réaction', () => {
+    expect(ROOM_SCHEMA_VERSION).toBe(44);
+    const base = roomSchema.parse(animatedRoom({ entities: [toggle('s')] }));
+    expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 43 }))).toEqual(base);
+    const clip = (gesture: string) => ({ id: 'c', label: 'C', duration: 2, tracks: [{ id: 'r', type: 'robot', actions: [{ t: 0.2, do: 'gesture', gesture }] }] });
+    expect(roomSchema.safeParse(animatedRoom({ animations: { clips: [clip('nod')], gestures: [nod] } })).success).toBe(true);
+    const missing = roomSchema.safeParse(animatedRoom({ animations: { clips: [clip('absent')], gestures: [nod] } }));
+    expect(missing.success).toBe(false);
+    expect(JSON.stringify(missing.error?.issues)).toContain('geste');
+    expect(roomSchema.safeParse(animatedRoom({ animations: { clips: [], gestures: [nod, nod] } })).success).toBe(false);
+    const reaction = (gesture: string) => ({ ...animatedRoom({ entities: [toggle('s')], animations: { clips: [], gestures: [nod] } }), reactions: [{ id: 'r', label: 'R', when: [{ on: 'turns-on', entity: 's' }], do: [{ do: 'robot', action: { do: 'gesture', gesture } }] }] });
+    expect(roomSchema.safeParse(reaction('nod')).success).toBe(true);
+    expect(roomSchema.safeParse(reaction('absent')).success).toBe(false);
+  });
+});
+
+describe('pose', () => {
+  test('aux clés : la pose exacte, en mètres et radians ; entre deux : doux par défaut ; « sec » : au dernier moment', () => {
+    expect(gesturePose(nod, 0)).toEqual(NEUTRAL_MOOD);
+    const half = gesturePose(nod, 0.5);
+    expect(half.headPitch).toBeCloseTo(-30 * RAD, 12);
+    expect(half.neck).toBeCloseTo(-0.04, 12);
+    // Smooth: halfway in time is halfway in value (symmetric smoothstep), a quarter is less than a quarter.
+    expect(gesturePose(nod, 0.25).headPitch).toBeCloseTo(-15 * RAD, 12);
+    expect(Math.abs(gesturePose(nod, 0.125).headPitch)).toBeLessThan(30 * RAD * 0.25);
+    // Snap: the previous pose is kept until the key's instant.
+    expect(gesturePose(nod, 0.99).yaw).toBe(0);
+    expect(gesturePose(nod, 0.99).headPitch).toBeCloseTo(-30 * RAD, 12);
+    expect(gesturePose(nod, 1).yaw).toBeCloseTo(60 * RAD, 12);
+    // Held after the last key.
+    expect(gesturePose(nod, 5).yaw).toBeCloseTo(60 * RAD, 12);
+    expect(gestureDuration(nod)).toBe(1);
+  });
+
+  test('chenilles et coque : gauche et droite à leur place', () => {
+    const pose = gesturePose({ keys: [{ t: 0, leftLift: 2, rightPitch: 10, roll: -5, shift: 1 }] }, 0);
+    expect(pose.tracks[0].lift).toBeCloseTo(0.02, 12);
+    expect(pose.tracks[1].pitch).toBeCloseTo(10 * RAD, 12);
+    expect(pose.roll).toBeCloseTo(-5 * RAD, 12);
+    expect(pose.shift).toBeCloseTo(0.01, 12);
+  });
+});
+
+describe('humeurs de R-01', () => {
+  const play = { id: 'nod', seconds: gestureDuration(nod), pose: (at: number) => gesturePose(nod, at) };
+
+  test('un geste se joue, puis le robot revient au repos', () => {
+    const mood = new RobotMood({ idleDelay: null, reduced: false }, 0);
+    mood.perform(play, 10);
+    expect(mood.current).toBe('gesture');
+    // After the blend in: the gesture's own pose.
+    expect(mood.pose(10.5).headPitch).toBeCloseTo(-30 * RAD, 9);
+    mood.update({ now: 11.1, edge: false, airborne: false, height: 0, empty: false });
+    expect(mood.current).toBeUndefined();
+    expect(mood.pose(12).yaw).toBe(0);
+  });
+
+  test('« animations réduites » le gardent (c’est un contenu) ; une batterie vide passe avant', () => {
+    const reduced = new RobotMood({ idleDelay: null, reduced: true }, 0);
+    reduced.perform(play, 1);
+    reduced.update({ now: 1.2, edge: false, airborne: false, height: 0, empty: false });
+    expect(reduced.current).toBe('gesture');
+    const empty = new RobotMood({ idleDelay: null, reduced: false }, 0);
+    empty.update({ now: 1, edge: false, airborne: false, height: 0, empty: true });
+    empty.perform(play, 1.1);
+    expect(empty.current).not.toBe('gesture');
+  });
+});
+
+describe('moteur d’animation', () => {
+  test('l’action « geste » est un signal de présentation : elle ne retient pas l’animation', () => {
+    const world = new World(roomSchema.parse(animatedRoom({
+      animations: {
+        gestures: [nod],
+        clips: [{ id: 'c', label: 'C', duration: 1, autoplay: true, tracks: [{ id: 'r', type: 'robot', actions: [{ t: 0.1, do: 'gesture', gesture: 'nod' }, { t: 0.2, do: 'react', mood: 'yes' }] }] }],
+      },
+    })));
+    const cues: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      ticks(world, 1);
+      cues.push(...world.animation!.cues.map(cue => (cue.type === 'gesture' ? `gesture:${cue.gesture}` : cue.type)));
+    }
+    expect(cues).toEqual(['gesture:nod', 'react']);
+  });
+});
+
+describe('commandes', () => {
+  test('créer, régler (ordre gardé, refus hors bornes), insérer une clé, limites', () => {
+    const made = addGesture(undefined, gestureTemplates[0]);
+    if (typeof made === 'string') throw new Error(made);
+    expect(made.id).toBe('salut');
+    const again = addGesture(made.gestures, gestureTemplates[0]);
+    if (typeof again === 'string') throw new Error(again);
+    expect(again.id).toBe('salut-2');
+    // Moving a key past the next one keeps the list in time order.
+    const moved = updateGesture(again.gestures, 'salut', gesture => ({ ...gesture, keys: gesture.keys.map((key, i) => (i === 1 ? { ...key, t: 1.1 } : key)) }));
+    if (typeof moved === 'string') throw new Error(moved);
+    expect(moved[0]!.keys.map(key => key.t)).toEqual([0, 0.6, 0.9, 1.1, 1.2]);
+    expect(typeof updateGesture(again.gestures, 'salut', gesture => ({ ...gesture, keys: [{ t: 0, headRoll: 90 }] }))).toBe('string');
+    const inserted = insertGestureKey(nod, 0);
+    if (typeof inserted === 'string') throw new Error(inserted);
+    expect(inserted.gesture.keys.map(key => key.t)).toEqual([0, 0.25, 0.5, 1]);
+    const full = Array.from({ length: GESTURE_LIMITS.gestures }, (_, i) => ({ ...nod, id: `g${i}` }));
+    expect(addGesture(full, undefined)).toMatch(/au plus/);
+  });
+
+  test('où un geste est utilisé : animations et réactions', () => {
+    const room = {
+      animations: { clips: [{ label: 'Intro', tracks: [{ type: 'robot', actions: [{ do: 'gesture', gesture: 'nod' }] }] }] },
+      reactions: [{ id: 'r', label: 'Bravo', do: [{ do: 'repeat', steps: [{ do: 'robot', action: { do: 'gesture', gesture: 'nod' } }] }] }],
+    };
+    expect(gestureUses(room, 'nod')).toEqual(['animation « Intro »', 'réaction « Bravo »']);
+    expect(gestureUses(room, 'other')).toEqual([]);
+  });
+});
