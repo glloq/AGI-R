@@ -12,7 +12,7 @@ AGI-R (à lire « agir ») est un jeu solo d'énigmes et de chasse au trésor en
 
 Version joueur : la salle seule, avec les boutons du jeu (Carnet, Recommencer, Aide, Réglages) et aucun outil du Lab. Ctrl+clic (ou clic molette) ouvre le niveau dans un nouvel onglet.
 
-- [Campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/#/play) — sept salles enchaînées, carnet et sauvegarde locale.
+- [Campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/game.html) — sept salles enchaînées, carnet et sauvegarde locale : le jeu seul, sans le Lab (`#/play` reste la même campagne dans le Lab, avec le kit et les modèles importés dans le navigateur).
 - [Démo 1 · Réveil](https://glloq.github.io/AGI-R/?page=jouer&scene=reveil) — premiers pas : interrupteur, caisse sur une plaque de poids, réserve sombre et code révélé par la lampe, terminal et sortie.
 - [Démo 2 · Bureaux](https://glloq.github.io/AGI-R/?page=jouer&scene=bureaux) — un étage de bureaux à taille humaine pour un robot de 38 cm, sur batterie limitée : une clé sous un bureau, un code sous la table de réunion.
 - [Démo 3 · Laboratoire](https://glloq.github.io/AGI-R/?page=jouer&scene=laboratoire) — faisceau, manivelle et miroir, détecteur ; une photo projetée sur un lecteur.

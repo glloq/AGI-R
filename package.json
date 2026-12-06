@@ -15,7 +15,9 @@
     "bench:reactions": "vitest run --config tools/engine-audit/vitest.bench.config.ts reactions-bench",
     "bench:terminals": "vitest run --config tools/engine-audit/vitest.bench.config.ts terminals-bench",
     "bench:push": "vitest run --config tools/engine-audit/vitest.bench.config.ts push-bench",
-    "audit:imports": "node tools/engine-audit/import-graph.mjs"
+    "audit:imports": "node tools/engine-audit/import-graph.mjs",
+    "budget:game": "node tools/bundle-budget.mjs --check",
+    "game:package": "AGI_R_WRITE_GAME_PACKAGE=1 vitest run tests/game-package.test.ts"
   },
   "repository": {
     "type": "git",

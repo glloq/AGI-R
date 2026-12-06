@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+// Weight of each built page before its first frame (lot G2, ADR 0101 DP8): the module script of
+// the page and every chunk it imports statically, plus the page's CSS, gzip-compressed. Chunks
+// reached only through `import()` are listed apart (loaded on demand). Reads `dist/` (run
+// `npm run build` first). `--check` fails when the game exceeds its recorded ceiling.
+//
+//   node tools/bundle-budget.mjs [--json] [--check]
+import { readFileSync, existsSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+import { join, dirname, posix } from 'node:path';
+
+const DIST = 'dist';
+/**
+ * Ceilings of the game page, in kB gzip. `target` is the DP8 goal (350 kB of initial JS); `ceiling`
+ * is the measure of the last lot, so that no change makes the game heavier without saying so:
+ * lower it when a lot makes the game lighter, never raise it without an ADR.
+ */
+export const GAME_BUDGET = { target: 350, ceiling: 482 };
+
+const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
+const kb = bytes => Math.round(bytes / 102.4) / 10;
+
+/** Chunk file of an asset URL written in a page or a chunk (`/AGI-R/assets/x.js` → dist/assets/x.js). */
+function fileOf(url, from) {
+  const clean = url.replace(/^\/AGI-R\//, '/');
+  return clean.startsWith('/') ? join(DIST, clean) : join(dirname(from), clean);
+}
+
+function measure(page) {
+  const html = readFileSync(join(DIST, page), 'utf8');
+  const htmlPath = join(DIST, page);
+  const entries = [...html.matchAll(/<script type="module"[^>]*src="([^"]+)"/g), ...html.matchAll(/<link rel="modulepreload"[^>]*href="([^"]+)"/g)]
+    .map(match => fileOf(match[1], htmlPath));
+  const css = [...html.matchAll(/<link rel="stylesheet"[^>]*href="([^"]+)"/g)].map(match => fileOf(match[1], htmlPath));
+  const initial = new Set();
+  const lazy = new Set();
+  const queue = [...entries];
+  while (queue.length) {
+    const file = queue.shift();
+    if (initial.has(file) || !existsSync(file)) continue;
+    initial.add(file);
+    const code = readFileSync(file, 'utf8');
+    for (const match of code.matchAll(/(?:^|[;}\n])\s*import\s*(?:[\w*{}\s,$]+from\s*)?["'`]([^"'`]+\.js)["'`]/g)) queue.push(fileOf(match[1], file));
+    for (const match of code.matchAll(/import\(\s*["'`]([^"'`]+\.js)["'`]\s*\)/g)) lazy.add(fileOf(match[1], file));
+  }
+  // Vite's preload helper lists dependencies of dynamic imports as plain strings: count only the
+  // chunks never reached statically.
+  for (const file of [...lazy]) if (initial.has(file)) lazy.delete(file);
+  const sum = files => [...files].reduce((total, file) => total + gz(file), 0);
+  return {
+    page,
+    js: kb(sum(initial)),
+    css: kb(sum(css)),
+    html: kb(gz(htmlPath)),
+    initialChunks: [...initial].map(file => ({ file: posix.basename(file), kb: kb(gz(file)) })).sort((a, b) => b.kb - a.kb),
+    lazyChunks: lazy.size,
+  };
+}
+
+if (!existsSync(join(DIST, 'game.html'))) {
+  console.error('dist/game.html absent : lancer « npm run build » d’abord.');
+  process.exit(1);
+}
+const results = ['game.html', 'index.html'].map(measure);
+if (process.argv.includes('--json')) console.log(JSON.stringify(results, null, 2));
+else {
+  for (const result of results) {
+    console.log(`${result.page} : JavaScript initial ${result.js} ko gz (${result.initialChunks.length} fichiers), CSS ${result.css} ko gz, HTML ${result.html} ko gz ; ${result.lazyChunks} module(s) à la demande`);
+    for (const chunk of result.initialChunks.slice(0, 8)) console.log(`  ${String(chunk.kb).padStart(7)} ko  ${chunk.file}`);
+  }
+  console.log(`Budget du jeu (DP8) : objectif ${GAME_BUDGET.target} ko, plafond actuel ${GAME_BUDGET.ceiling} ko.`);
+}
+if (process.argv.includes('--check')) {
+  const game = results[0];
+  if (game.js > GAME_BUDGET.ceiling) {
+    console.error(`Le jeu dépasse son plafond : ${game.js} ko > ${GAME_BUDGET.ceiling} ko de JavaScript initial.`);
+    process.exit(1);
+  }
+}

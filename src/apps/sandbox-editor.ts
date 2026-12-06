@@ -832,7 +832,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     setTool(tool);
     message.textContent = '';
     select(undefined);
-    const { listPictures } = await import('../loading/pictures');
+    const { listPictures } = await import('../loading/author-pictures');
     textures = await listPictures();
     if (editing()) fields.load(entity());
   }
@@ -1391,7 +1391,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     redo() { travel(future, past); },
     /** Reloads the imported textures offered as materials (after an import or a deletion). */
     async refreshTextures() {
-      const { listPictures } = await import('../loading/pictures');
+      const { listPictures } = await import('../loading/author-pictures');
       textures = await listPictures();
       if (editing()) fields.load(entity());
     },

@@ -5,6 +5,7 @@ import { graphicsProfile, layout } from './layout';
 import { startSession } from './session';
 import { followActiveKit } from './active-kit';
 import { modelCache } from './active-models';
+import { readAuthorModel } from './author-sources';
 
 /**
  * Player version of a demo room (`?page=jouer&scene=<clé>`, a scene or a station of the Lab
@@ -23,7 +24,7 @@ export function mount(host: HTMLElement) {
   let session: ReturnType<typeof startSession> | undefined;
   let room: unknown;
   const activeKit = followActiveKit(stage, lifecycle.signal, pack => session?.applyKitPack(pack));
-  const models = modelCache(lifecycle.signal);
+  const models = modelCache(lifecycle.signal, readAuthorModel);
   const viewPixels = () => {
     const view = stage.querySelector('canvas') ?? stage;
     return view.clientWidth * view.clientHeight * devicePixelRatio ** 2;

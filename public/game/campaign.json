@@ -1,0 +1,177 @@
+{
+  "format": "agi-r-game",
+  "version": 1,
+  "schemaVersion": 47,
+  "campaign": {
+    "id": "complexe-r01-v1",
+    "title": "Complexe R-01",
+    "entry": "reference",
+    "migratesFrom": [
+      "atelier-annexe-v1"
+    ],
+    "goal": {
+      "room": "core",
+      "entity": "ai-console",
+      "message": "Complexe R-01 terminé : l’IA et le robot agissent ensemble. Merci d’avoir joué."
+    },
+    "routes": [
+      {
+        "from": "reference",
+        "exit": "annex-exit",
+        "to": "annex",
+        "spawn": [
+          0,
+          0,
+          1.1
+        ]
+      },
+      {
+        "from": "annex",
+        "exit": "return",
+        "to": "reference",
+        "spawn": [
+          0,
+          0,
+          -0.5
+        ]
+      },
+      {
+        "from": "annex",
+        "exit": "deeper",
+        "to": "relay-hall",
+        "spawn": [
+          0,
+          0,
+          1.9
+        ]
+      },
+      {
+        "from": "relay-hall",
+        "exit": "back-annex",
+        "to": "annex",
+        "spawn": [
+          0,
+          0,
+          -0.9
+        ]
+      },
+      {
+        "from": "relay-hall",
+        "exit": "to-optics",
+        "to": "optics-bay",
+        "spawn": [
+          0,
+          0,
+          1.9
+        ]
+      },
+      {
+        "from": "optics-bay",
+        "exit": "back-relay",
+        "to": "relay-hall",
+        "spawn": [
+          0,
+          0,
+          -1.6
+        ]
+      },
+      {
+        "from": "optics-bay",
+        "exit": "to-vault",
+        "to": "vault",
+        "spawn": [
+          0,
+          0,
+          1.9
+        ]
+      },
+      {
+        "from": "vault",
+        "exit": "back-optics",
+        "to": "optics-bay",
+        "spawn": [
+          0,
+          0,
+          -1.6
+        ]
+      },
+      {
+        "from": "vault",
+        "exit": "to-core",
+        "to": "levels",
+        "spawn": [
+          0,
+          0,
+          1.9
+        ]
+      },
+      {
+        "from": "levels",
+        "exit": "back-vault",
+        "to": "vault",
+        "spawn": [
+          0,
+          0,
+          -1.6
+        ]
+      },
+      {
+        "from": "levels",
+        "exit": "to-core",
+        "to": "core",
+        "spawn": [
+          0,
+          0,
+          1.9
+        ]
+      },
+      {
+        "from": "core",
+        "exit": "back-vault",
+        "to": "levels",
+        "spawn": [
+          0,
+          0,
+          -1.6
+        ]
+      }
+    ]
+  },
+  "levels": [
+    {
+      "id": "reference",
+      "file": "levels/reference.json",
+      "bytes": 6814
+    },
+    {
+      "id": "annex",
+      "file": "levels/annex.json",
+      "bytes": 3518
+    },
+    {
+      "id": "relay-hall",
+      "file": "levels/relay-hall.json",
+      "bytes": 9682
+    },
+    {
+      "id": "optics-bay",
+      "file": "levels/optics-bay.json",
+      "bytes": 10022
+    },
+    {
+      "id": "vault",
+      "file": "levels/vault.json",
+      "bytes": 8785
+    },
+    {
+      "id": "levels",
+      "file": "levels/levels.json",
+      "bytes": 5806
+    },
+    {
+      "id": "core",
+      "file": "levels/core.json",
+      "bytes": 10280
+    }
+  ]
+}

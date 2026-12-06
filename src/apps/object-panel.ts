@@ -998,7 +998,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
    * is the second transparency; with snap, a close enough projection is held exactly over it.
    */
   async function superpositionSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'decal' }>) {
-    const { listPictures } = await import('../loading/pictures');
+    const { listPictures } = await import('../loading/author-pictures');
     const pictures = await listPictures().catch(() => []);
     const match = mechanism.match;
     const section = el('details', { className: 'settings-advanced', open: Boolean(match) }, el('summary', {}, 'Écran de superposition'));

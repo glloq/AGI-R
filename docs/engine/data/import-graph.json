@@ -1,22 +1,22 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 434,
- "lines": 96050,
+ "modules": 443,
+ "lines": 96299,
  "edges": {
-  "static": 1294,
-  "type": 430,
+  "static": 1314,
+  "type": 436,
   "dynamic": 177
  },
  "folders": [
   {
    "folder": "(racine)",
-   "modules": 1,
-   "lines": 79
+   "modules": 2,
+   "lines": 82
   },
   {
    "folder": "apps",
-   "modules": 112,
-   "lines": 30784
+   "modules": 114,
+   "lines": 30832
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 160,
-   "lines": 26644
+   "modules": 162,
+   "lines": 26770
   },
   {
    "folder": "core",
@@ -35,8 +35,8 @@
   },
   {
    "folder": "loading",
-   "modules": 14,
-   "lines": 843
+   "modules": 18,
+   "lines": 931
   },
   {
    "folder": "rendering",
@@ -46,23 +46,23 @@
   {
    "folder": "runtime",
    "modules": 49,
-   "lines": 12381
+   "lines": 12365
   }
  ],
  "folderEdges": [
   {
    "from": "(racine)",
    "to": "apps",
-   "static": 0,
+   "static": 1,
    "type": 0,
    "dynamic": 6
   },
   {
    "from": "(racine)",
    "to": "loading",
-   "static": 2,
+   "static": 4,
    "type": 0,
-   "dynamic": 0
+   "dynamic": 1
   },
   {
    "from": "apps",
@@ -75,7 +75,7 @@
    "from": "apps",
    "to": "content",
    "static": 284,
-   "type": 76,
+   "type": 77,
    "dynamic": 11
   },
   {
@@ -96,7 +96,7 @@
    "from": "apps",
    "to": "rendering",
    "static": 21,
-   "type": 21,
+   "type": 22,
    "dynamic": 24
   },
   {
@@ -130,7 +130,7 @@
   {
    "from": "loading",
    "to": "content",
-   "static": 9,
+   "static": 12,
    "type": 1,
    "dynamic": 0
   },
@@ -173,7 +173,7 @@
    "from": "runtime",
    "to": "content",
    "static": 41,
-   "type": 39,
+   "type": 41,
    "dynamic": 1
   },
   {
@@ -245,7 +245,7 @@
    "file": "content/room.ts",
    "lines": 1227,
    "fanOut": 17,
-   "fanIn": 52
+   "fanIn": 53
   },
   {
    "file": "apps/automation-editor/index.ts",
@@ -341,7 +341,7 @@
  "mostImported": [
   {
    "file": "content/room.ts",
-   "fanIn": 52
+   "fanIn": 53
   },
   {
    "file": "content/room-migrations.ts",
@@ -404,8 +404,8 @@
   "apps/active-kit.ts ⇢ rendering/kit/pack.ts",
   "apps/active-kit.ts ⇢ rendering/kit/pack.ts",
   "apps/active-models.ts ⇢ loading/bundled-models.ts",
-  "apps/active-models.ts ⇢ loading/model-store.ts",
   "apps/active-models.ts ⇢ rendering/imported-model.ts",
+  "apps/author-sources.ts ⇢ loading/model-store.ts",
   "apps/automation-editor/index.ts ⇢ apps/why-dialog.ts",
   "apps/entity-fields.ts ⇢ loading/pictures.ts",
   "apps/entity-fields.ts ⇢ loading/pictures.ts",
@@ -444,15 +444,15 @@
   "apps/object-panel.ts ⇢ content/image-library.ts",
   "apps/object-panel.ts ⇢ content/terminal-edit.ts",
   "apps/object-panel.ts ⇢ content/terminal-roles.ts",
-  "apps/object-panel.ts ⇢ loading/pictures.ts",
+  "apps/object-panel.ts ⇢ loading/author-pictures.ts",
   "apps/object-panel.ts ⇢ rendering/console/face-painter.ts",
   "apps/object-panel.ts ⇢ rendering/surfaces/artworks.ts",
   "apps/plan/kit-pictures.ts ⇢ rendering/thumbnails.ts",
   "apps/resource-monitor/monitor.ts ⇢ loading/model-store.ts",
   "apps/resource-monitor/monitor.ts ⇢ loading/texture-store.ts",
   "apps/sandbox-editor.ts ⇢ apps/why-dialog.ts",
-  "apps/sandbox-editor.ts ⇢ loading/pictures.ts",
-  "apps/sandbox-editor.ts ⇢ loading/pictures.ts",
+  "apps/sandbox-editor.ts ⇢ loading/author-pictures.ts",
+  "apps/sandbox-editor.ts ⇢ loading/author-pictures.ts",
   "apps/sandbox-editor.ts ⇢ runtime/world.ts",
   "apps/session.ts ⇢ apps/browser-protocol.ts",
   "apps/session.ts ⇢ apps/terminal-ui.ts",
@@ -566,8 +566,7 @@
   "content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts",
   "content/presentation-maps.ts ⇢ content/sandbox-objectives.ts",
   "content/presentation-maps.ts ⇢ content/terrain-lab.ts",
-  "loading/pictures.ts ⇢ loading/texture-store.ts",
-  "loading/pictures.ts ⇢ loading/texture-store.ts",
+  "loading/author-pictures.ts ⇢ loading/texture-store.ts",
   "loading/texture-store.ts ⇢ loading/webp-optimizer.ts",
   "loading/texture-store.ts ⇢ loading/webp-optimizer.ts",
   "main.ts ⇢ apps/benchmark.ts",
@@ -576,16 +575,16 @@
   "main.ts ⇢ apps/play.ts",
   "main.ts ⇢ apps/studio-test.ts",
   "main.ts ⇢ apps/studio.ts",
+  "main.ts ⇢ loading/texture-store.ts",
   "rendering/view.ts ⇢ rendering/debug-layers.ts",
   "runtime/world.ts ⇢ content/reactions.ts"
  ],
  "reach": {
-  "player": {
-   "modules": 193,
-   "lines": 47315,
+  "game": {
+   "modules": 197,
+   "lines": 46635,
    "three": true,
    "files": [
-    "apps/active-kit.ts",
     "apps/active-models.ts",
     "apps/announcement-hud.ts",
     "apps/capability-hud.ts",
@@ -596,7 +595,7 @@
     "apps/interaction-focus.ts",
     "apps/layout.ts",
     "apps/notebook-dialog.ts",
-    "apps/play.ts",
+    "apps/player.ts",
     "apps/robot-mode-hud.ts",
     "apps/robot-view-hud.ts",
     "apps/session-hud.ts",
@@ -612,6 +611,214 @@
     "content/animation/validate.ts",
     "content/answers.ts",
     "content/asset-kit.ts",
+    "content/campaign-manifest.ts",
+    "content/capability-catalog.ts",
+    "content/collision-bodies.ts",
+    "content/console-faces.ts",
+    "content/door-swing.ts",
+    "content/engine-settings.ts",
+    "content/fingerprint.ts",
+    "content/floor-plan-data.ts",
+    "content/game-package.ts",
+    "content/glb-json.ts",
+    "content/image-library.ts",
+    "content/level-container.ts",
+    "content/level-loader.ts",
+    "content/level-needs.ts",
+    "content/level-settings.ts",
+    "content/light-budget.ts",
+    "content/light-language.ts",
+    "content/light-shape.ts",
+    "content/mechanism-traits.ts",
+    "content/mesh-config.ts",
+    "content/model-manifest.ts",
+    "content/model-pieces.ts",
+    "content/positions.ts",
+    "content/reaction-clips.ts",
+    "content/reactions.ts",
+    "content/resources/profile.ts",
+    "content/robot-modes.ts",
+    "content/room-bundle.ts",
+    "content/room-edit.ts",
+    "content/room.ts",
+    "content/signal-compare.ts",
+    "content/static-entity.ts",
+    "content/surface-materials.ts",
+    "content/terminal-screen.ts",
+    "content/terminals.ts",
+    "content/texture-import.ts",
+    "content/uv.ts",
+    "content/visual-secret.ts",
+    "core/bus.ts",
+    "core/clock.ts",
+    "core/graphics-profiles.ts",
+    "core/loading.ts",
+    "core/profile-advisor.ts",
+    "core/resolution-governor.ts",
+    "core/sandbox-check.ts",
+    "core/segment.ts",
+    "game.ts",
+    "loading/boot-page.ts",
+    "loading/boot-screen.ts",
+    "loading/browser.ts",
+    "loading/game-package-fetch.ts",
+    "loading/transmissions.ts",
+    "rendering/animation/belt.ts",
+    "rendering/animation/binder.ts",
+    "rendering/animation/view-cone.ts",
+    "rendering/casts-shadow.ts",
+    "rendering/console/face-painter.ts",
+    "rendering/console/paint.ts",
+    "rendering/console/screen.ts",
+    "rendering/contact-shadows.ts",
+    "rendering/door-motion.ts",
+    "rendering/editor-pivot.ts",
+    "rendering/fill-light.ts",
+    "rendering/fixed-lights.ts",
+    "rendering/gpu-timer.ts",
+    "rendering/kit/assets-decor-10.ts",
+    "rendering/kit/assets-decor-11.ts",
+    "rendering/kit/assets-decor-12.ts",
+    "rendering/kit/assets-decor-13.ts",
+    "rendering/kit/assets-decor-14.ts",
+    "rendering/kit/assets-decor-15.ts",
+    "rendering/kit/assets-decor-16.ts",
+    "rendering/kit/assets-decor-17.ts",
+    "rendering/kit/assets-decor-18.ts",
+    "rendering/kit/assets-decor-19.ts",
+    "rendering/kit/assets-decor-20.ts",
+    "rendering/kit/assets-decor-21.ts",
+    "rendering/kit/assets-decor-22.ts",
+    "rendering/kit/assets-decor-23.ts",
+    "rendering/kit/assets-decor-24.ts",
+    "rendering/kit/assets-decor-25.ts",
+    "rendering/kit/assets-decor-26.ts",
+    "rendering/kit/assets-decor-27.ts",
+    "rendering/kit/assets-decor-3.ts",
+    "rendering/kit/assets-decor-4.ts",
+    "rendering/kit/assets-decor-5.ts",
+    "rendering/kit/assets-decor-6.ts",
+    "rendering/kit/assets-decor-7.ts",
+    "rendering/kit/assets-decor-8.ts",
+    "rendering/kit/assets-decor-9.ts",
+    "rendering/kit/assets-lamps-28.ts",
+    "rendering/kit/assets.ts",
+    "rendering/kit/build.ts",
+    "rendering/kit/console-layout.ts",
+    "rendering/kit/footprint.ts",
+    "rendering/kit/mesher.ts",
+    "rendering/kit/parts.ts",
+    "rendering/kit/scene.ts",
+    "rendering/kit/solids.ts",
+    "rendering/lease.ts",
+    "rendering/lit-material.ts",
+    "rendering/metrics.ts",
+    "rendering/print-motion.ts",
+    "rendering/projection-clip.ts",
+    "rendering/pushed-shadows.ts",
+    "rendering/reflection-environment.ts",
+    "rendering/reflections.ts",
+    "rendering/renderer-pool.ts",
+    "rendering/robot-lowpoly.ts",
+    "rendering/robot-photo.ts",
+    "rendering/room-lights.ts",
+    "rendering/room-mask.ts",
+    "rendering/shader-release.ts",
+    "rendering/shadow-filter.ts",
+    "rendering/subdivide.ts",
+    "rendering/surfaces/artworks.ts",
+    "rendering/surfaces/decal.ts",
+    "rendering/surfaces/geometry.ts",
+    "rendering/surfaces/library.ts",
+    "rendering/surfaces/marking.ts",
+    "rendering/surfaces/patches.ts",
+    "rendering/surfaces/procedural.ts",
+    "rendering/suspension-rig.ts",
+    "rendering/texture-memory.ts",
+    "rendering/view.ts",
+    "rendering/wall-finish.ts",
+    "runtime/affordance.ts",
+    "runtime/animation/compile.ts",
+    "runtime/animation/conveyors.ts",
+    "runtime/animation/engine.ts",
+    "runtime/announcements.ts",
+    "runtime/capabilities.ts",
+    "runtime/checkpoint.ts",
+    "runtime/console-screen.ts",
+    "runtime/consoles.ts",
+    "runtime/editor-pick.ts",
+    "runtime/elevators.ts",
+    "runtime/gripper.ts",
+    "runtime/head-sight.ts",
+    "runtime/journey.ts",
+    "runtime/lighting.ts",
+    "runtime/mesh-registry.ts",
+    "runtime/notebook.ts",
+    "runtime/optics/elements.ts",
+    "runtime/optics/photo-content.ts",
+    "runtime/optics/photo-path.ts",
+    "runtime/optics/spectrum.ts",
+    "runtime/optics/trace.ts",
+    "runtime/optics/vec.ts",
+    "runtime/orbit-camera.ts",
+    "runtime/photo-match.ts",
+    "runtime/photo-projectors.ts",
+    "runtime/photo-sight.ts",
+    "runtime/push-blocks.ts",
+    "runtime/reactions.ts",
+    "runtime/replay.ts",
+    "runtime/robot-body.ts",
+    "runtime/robot-mood.ts",
+    "runtime/robot-projector.ts",
+    "runtime/robot.ts",
+    "runtime/sequence.ts",
+    "runtime/signals.ts",
+    "runtime/surveillance.ts",
+    "runtime/suspension.ts",
+    "runtime/terminal-engine.ts",
+    "runtime/terminals.ts",
+    "runtime/terrain.ts",
+    "runtime/tracked-drive.ts",
+    "runtime/world-events.ts",
+    "runtime/world-snapshot.ts",
+    "runtime/world.ts"
+   ]
+  },
+  "player": {
+   "modules": 196,
+   "lines": 47373,
+   "three": true,
+   "files": [
+    "apps/active-kit.ts",
+    "apps/active-models.ts",
+    "apps/announcement-hud.ts",
+    "apps/author-sources.ts",
+    "apps/capability-hud.ts",
+    "apps/capability-sprite.ts",
+    "apps/checkpoint-store.ts",
+    "apps/controls.ts",
+    "apps/icons.ts",
+    "apps/interaction-focus.ts",
+    "apps/layout.ts",
+    "apps/notebook-dialog.ts",
+    "apps/play.ts",
+    "apps/player.ts",
+    "apps/robot-mode-hud.ts",
+    "apps/robot-view-hud.ts",
+    "apps/session-hud.ts",
+    "apps/session-photo.ts",
+    "apps/session.ts",
+    "apps/signal-text.ts",
+    "audio/cues.ts",
+    "audio/sound-player.ts",
+    "content/animation/behaviours.ts",
+    "content/animation/easing.ts",
+    "content/animation/properties.ts",
+    "content/animation/schema.ts",
+    "content/animation/validate.ts",
+    "content/answers.ts",
+    "content/asset-kit.ts",
+    "content/campaign-manifest.ts",
     "content/campaign.ts",
     "content/campaign/levels-room.ts",
     "content/campaign/rooms.ts",
@@ -781,13 +988,14 @@
    ]
   },
   "lab": {
-   "modules": 204,
-   "lines": 49049,
+   "modules": 205,
+   "lines": 49067,
    "three": true,
    "files": [
     "apps/active-kit.ts",
     "apps/active-models.ts",
     "apps/announcement-hud.ts",
+    "apps/author-sources.ts",
     "apps/capability-hud.ts",
     "apps/capability-sprite.ts",
     "apps/controls.ts",
@@ -1472,10 +1680,12 @@
    ]
   },
   "boot": {
-   "modules": 4,
-   "lines": 371,
+   "modules": 6,
+   "lines": 404,
    "three": false,
    "files": [
+    "loading/author-textures.ts",
+    "loading/boot-page.ts",
     "loading/boot-screen.ts",
     "loading/browser.ts",
     "loading/transmissions.ts",
@@ -1521,11 +1731,11 @@
      "kind": "static"
     },
     {
-     "to": "rendering/imported-model.ts",
-     "kind": "dynamic"
+     "to": "content/model-manifest.ts",
+     "kind": "type"
     },
     {
-     "to": "loading/model-store.ts",
+     "to": "rendering/imported-model.ts",
      "kind": "dynamic"
     },
     {
@@ -2157,6 +2367,27 @@
     {
      "to": "runtime/announcements.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/author-sources.ts",
+   "imports": [
+    {
+     "to": "apps/active-models.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/player.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/active-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/model-store.ts",
+     "kind": "dynamic"
     }
    ]
   },
@@ -2842,6 +3073,10 @@
     {
      "to": "apps/active-models.ts",
      "kind": "static"
+    },
+    {
+     "to": "apps/author-sources.ts",
+     "kind": "static"
     }
    ]
   },
@@ -3297,6 +3532,10 @@
     },
     {
      "to": "apps/active-models.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/author-sources.ts",
      "kind": "static"
     },
     {
@@ -3773,7 +4012,7 @@
      "kind": "dynamic"
     },
     {
-     "to": "loading/pictures.ts",
+     "to": "loading/author-pictures.ts",
      "kind": "dynamic"
     }
    ]
@@ -3846,6 +4085,23 @@
    "file": "apps/play.ts",
    "imports": [
     {
+     "to": "apps/player.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/author-sources.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/campaign.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/player.ts",
+   "imports": [
+    {
      "to": "loading/browser.ts",
      "kind": "static"
     },
@@ -3859,10 +4115,6 @@
     },
     {
      "to": "runtime/checkpoint.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/campaign.ts",
      "kind": "static"
     },
     {
@@ -3882,12 +4134,12 @@
      "kind": "static"
     },
     {
-     "to": "apps/active-kit.ts",
+     "to": "apps/active-models.ts",
      "kind": "static"
     },
     {
-     "to": "apps/active-models.ts",
-     "kind": "static"
+     "to": "rendering/kit/pack.ts",
+     "kind": "type"
     }
    ]
   },
@@ -4235,11 +4487,11 @@
      "kind": "dynamic"
     },
     {
-     "to": "loading/pictures.ts",
+     "to": "loading/author-pictures.ts",
      "kind": "dynamic"
     },
     {
-     "to": "loading/pictures.ts",
+     "to": "loading/author-pictures.ts",
      "kind": "dynamic"
     }
    ]
@@ -4824,6 +5076,10 @@
     },
     {
      "to": "apps/active-models.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/author-sources.ts",
      "kind": "static"
     },
     {
@@ -5724,6 +5980,15 @@
    ]
   },
   {
+   "file": "content/campaign-manifest.ts",
+   "imports": [
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "content/campaign.ts",
    "imports": [
     {
@@ -6175,6 +6440,31 @@
     },
     {
      "to": "content/terminals.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/campaign-manifest.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/game-package.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/game-package.ts",
+   "imports": [
+    {
+     "to": "content/campaign-manifest.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-loader.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
      "kind": "static"
     }
    ]
@@ -8414,8 +8704,55 @@
    "imports": []
   },
   {
+   "file": "game.ts",
+   "imports": [
+    {
+     "to": "loading/boot-page.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/game-package-fetch.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/player.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "loading/asset-db.ts",
    "imports": []
+  },
+  {
+   "file": "loading/author-pictures.ts",
+   "imports": [
+    {
+     "to": "content/image-library.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/texture-store.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "loading/author-textures.ts",
+   "imports": []
+  },
+  {
+   "file": "loading/boot-page.ts",
+   "imports": [
+    {
+     "to": "loading/boot-screen.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/browser.ts",
+     "kind": "static"
+    }
+   ]
   },
   {
    "file": "loading/boot-screen.ts",
@@ -8478,6 +8815,19 @@
    ]
   },
   {
+   "file": "loading/game-package-fetch.ts",
+   "imports": [
+    {
+     "to": "content/game-package.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-loader.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "loading/kit-store.ts",
    "imports": [
     {
@@ -8511,12 +8861,8 @@
      "kind": "static"
     },
     {
-     "to": "loading/texture-store.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "loading/texture-store.ts",
-     "kind": "dynamic"
+     "to": "loading/author-textures.ts",
+     "kind": "static"
     }
    ]
   },
@@ -8574,12 +8920,16 @@
    "file": "main.ts",
    "imports": [
     {
-     "to": "loading/boot-screen.ts",
+     "to": "loading/boot-page.ts",
      "kind": "static"
     },
     {
-     "to": "loading/browser.ts",
+     "to": "loading/author-textures.ts",
      "kind": "static"
+    },
+    {
+     "to": "loading/texture-store.ts",
+     "kind": "dynamic"
     },
     {
      "to": "apps/play.ts",
@@ -10444,7 +10794,15 @@
     },
     {
      "to": "content/level-settings.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/campaign-manifest.ts",
      "kind": "static"
+    },
+    {
+     "to": "content/campaign-manifest.ts",
+     "kind": "type"
     }
    ]
   },

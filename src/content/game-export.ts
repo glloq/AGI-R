@@ -2,6 +2,8 @@ import type * as z from 'zod/mini';
 import { type Room } from './room';
 import { roomSchema } from './room-migrations';
 import { gameTerminals } from './terminals';
+import { campaignManifestSchema } from './campaign-manifest';
+import { packGame } from './game-package';
 
 /**
  * « Exporter pour le jeu » (ADR 0097, ADR 0098): the smallest file that plays the same level.
@@ -263,4 +265,13 @@ const keepItem = (stripped: unknown, item: unknown) => (stripped === OMIT ? item
 function accepts(schema: unknown, value: unknown) {
   const result = (schema as z.ZodMiniType)['~standard'].validate(value);
   return !(result instanceof Promise) && !result.issues;
+}
+
+/**
+ * « Exporter le jeu » (lot G3, ADR 0103): every room of a campaign compiled for the game
+ * (`gameLevel`), then written as a package (manifest and one file per level). The rooms are read
+ * with migrations first: the Studio may hold older documents, the package holds the current version.
+ */
+export function gamePackageOf(rooms: readonly unknown[], campaign: unknown) {
+  return packGame(campaignManifestSchema.parse(campaign), rooms.map(room => ({ room: gameLevel(roomSchema.parse(room)).room })));
 }

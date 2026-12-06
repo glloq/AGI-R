@@ -21,15 +21,19 @@ test('les couches du moteur ne se croisent pas et aucun cycle d’imports n’ex
   expect(failed, output).toBe(false);
 });
 
-/** Modules a file reaches through static value imports (`import type` and `import()` excluded). */
-function staticClosure(entry: string) {
+/** Modules a file reaches through value imports (`import type` excluded; `import()` too unless `dynamic`). */
+function staticClosure(entry: string, { dynamic = false } = {}) {
   const seen = new Set([resolve(entry)]);
   const queue = [...seen];
   const pattern = /^\s*(?:import|export)\s+(?!type\b)[^'"]*?from\s+['"](\.[^'"]+)['"]|^\s*import\s+['"](\.[^'"]+)['"]/gm;
+  const lazy = /\bimport\(\s*['"](\.[^'"]+)['"]\s*\)/g;
   while (queue.length) {
     const file = queue.shift()!;
-    for (const match of readFileSync(file, 'utf8').matchAll(pattern)) {
-      const base = resolve(dirname(file), match[1] ?? match[2]!);
+    const text = readFileSync(file, 'utf8');
+    const found = [...text.matchAll(pattern)].map(match => match[1] ?? match[2]!);
+    if (dynamic) found.push(...[...text.matchAll(lazy)].map(match => match[1]!));
+    for (const specifier of found) {
+      const base = resolve(dirname(file), specifier);
       const target = [base, `${base}.ts`, `${base}/index.ts`].find(path => /\.(ts|json)$/.test(path) && existsSync(path));
       if (!target || seen.has(target)) continue;
       seen.add(target);
@@ -72,4 +76,32 @@ test('aucune salle livrée dans src/ n’est en retard sur la version courante',
   };
   visit('src');
   expect(late).toEqual([]);
+});
+
+/**
+ * Lot G2 (ADR 0101 DP1, DP6, DP11): the game entry, following its `import()` as well, reaches no
+ * module of the Studio or the Lab, no migration, no demonstration scene, and nothing the author
+ * keeps in a browser (kit packs, imported textures and models).
+ */
+test('l’entrée du jeu n’atteint ni le Studio, ni le Lab, ni les ressources de l’auteur', () => {
+  const reached = staticClosure('src/game.ts', { dynamic: true });
+  expect(reached).toContain('apps/player.ts');
+  const forbidden = [
+    /migration/,
+    /^apps\/(lab|studio|sandbox|benchmark|demo|play\.ts|author-sources|active-kit|level-|resource|object-panel|plan\/)/,
+    /-editor|editor\//,
+    /^loading\/(model-store|kit-store|texture-store|asset-db|game-images)/,
+    /^content\/.*-lab\.ts$/, /^content\/demos\//, /^content\/game-export/, /^content\/resources\/(analysis|budgets)/,
+    /^rendering\/kit\/pack/,
+    // The campaign arrives as a game package (lot G3): its sources and builders stay in the Studio.
+    /^content\/campaign(\.ts|\/)/, /^content\/connection-campaign/, /^content\/floor-plan\.ts$/, /^content\/room-builder/,
+  ];
+  expect(reached.filter(path => forbidden.some(rule => rule.test(path)))).toEqual([]);
+});
+
+test('game.html et index.html ont le même écran de démarrage', () => {
+  const strip = (html: string) => html.replace(/<title>[^<]*<\/title>/, '').replace(/<script type="module" src="[^"]+"><\/script>/, '');
+  const game = readFileSync('game.html', 'utf8');
+  expect(game).toContain('<script type="module" src="/src/game.ts"></script>');
+  expect(strip(game)).toBe(strip(readFileSync('index.html', 'utf8')));
 });

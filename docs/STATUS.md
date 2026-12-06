@@ -1,5 +1,36 @@
 # État du prototype AGI-R
 
+## Lots G2 (entrée du jeu) et G3 (paquet de jeu, première tranche) (2026-12-06)
+
+Base `7890c5d`, branche `claude/loving-hopper-lekix9`. [ADR 0103](adr/0103-entree-du-jeu-et-paquet-de-jeu.md), plan [docs/52](52-produit-final-jeu.md).
+
+**État : G2 implémenté et testé ; G3 première tranche implémentée et testée (restent le bouton « Exporter le jeu », les salles chargées à l'entrée, P1/P3). Non qualifié sur matériel.**
+
+- **Deux entrées** : `game.html` → `src/game.ts` (le jeu) ; `index.html` → `src/main.ts` (Studio et Lab). Le même écran de démarrage (`loading/boot-page.ts`) ; un test garde les deux HTML identiques au titre et au script près. Lien du README : la campagne pointe sur `game.html`.
+- **Un lecteur de campagne** : `apps/player.ts` (`mountPlayer(host, campaign, author?)`). `#/play` (Lab) lui passe la campagne source et les sources de l'auteur (`apps/author-sources.ts`). Le jeu lui passe son paquet, sans source de l'auteur. Les textures importées ne sont lues que si `main.ts` l'active (`loading/author-textures.ts`). `listPictures` (choix du Studio) passe dans `loading/author-pictures.ts`.
+- **Paquet de jeu** :
+  - format : `content/game-package.ts` (`agi-r-game` v1, version de schéma, campagne, niveaux `{ id, file, bytes }`) ;
+  - schéma de campagne déplacé dans `content/campaign-manifest.ts` ;
+  - écriture Studio : `gamePackageOf` dans `content/game-export.ts` ;
+  - lecture jeu : `loading/game-package-fetch.ts`, qui vérifie taille, version courante et identifiant ;
+  - publié dans `public/game/` et régénéré par `npm run game:package`.
+- **Garde-fous** :
+  - `tests/architecture.test.ts` : le jeu, imports dynamiques compris, n'atteint ni Studio, ni Lab, ni migration, ni magasin de l'auteur, ni campagne source ;
+  - `tests/game-package.test.ts` : `public/game/` égal à l'export du jour, relu sans migration, même monde que la campagne source à chaque tick (7 salles, 150 ticks, 27 interactions), liaisons tenues, refus des autres versions, export idempotent ;
+  - `tests/e2e/game-entry.spec.ts` : `game.html` joue (vue, progression, carnet), aucun bouton ni script du Lab, et un paquet d'une autre version est refusé à l'écran de démarrage.
+- **Budget** (`tools/bundle-budget.mjs`, `npm run budget:game` ajouté à la CI) : JavaScript initial du jeu 489,8 ko gz avec l'entrée seule, **481,3 ko** avec le paquet (objectif DP8 : 350) ; entrée du Studio 5,0 ko. Plafond enregistré : 482 ko. Paquet : 7 niveaux, 54,9 ko de JSON en tout.
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npm run audit:imports` : 443 modules, 1 314 imports, 0 cycle, 0 frontière ;
+  - `npx vitest run --maxWorkers=2` : 190 fichiers, 2 825 réussis, 2 ignorés ;
+  - `npm run build` : construit ;
+  - navigateur : `game-entry`, `player`, `loading` : 21 réussis. Suite complète de G1 : 222 réussis sur 222 (14,5 min). Ce passage a servi deux builds successifs, parce que `dist/` a été reconstruit pendant la course ; la suite complète est relancée sur G2/G3.
+- **Limites** :
+  - toutes les salles sont lues au démarrage (`Journey` vérifie les liaisons au départ) ;
+  - `session.ts` tire encore trois modules d'édition et `browser-protocol` (G7) ;
+  - le kit (150 à 180 ko) attend `lowpoly-mesh-review` pour P2.
+- **Suite** : bouton « Exporter le jeu » du Studio ; salles chargées à l'entrée ; G5 (registre des mécaniques). Prochain ADR libre : **0104**.
+
 ## Lot G1 (assainir le socle) : C1, C2, C8, C4 (2026-12-06)
 
 Base `60f4bc1`, branche `claude/loving-hopper-lekix9`. Plan : [docs/52](52-produit-final-jeu.md), [ADR 0101](adr/0101-produit-final-jeu-autonome.md) DP3.
@@ -21,7 +52,7 @@ Base `60f4bc1`, branche `claude/loving-hopper-lekix9`. Plan : [docs/52](52-produ
 - **C4, un chargeur de niveau** : `openLevel(bytes, read)` (`src/content/level-loader.ts`) reconnaît `.agir`, paquet JSON ou salle seule, et applique les limites (48 Mio, 1 Mio pour une salle seule). Il vérifie tout et ne stocke rien. Le lecteur de salle est obligatoire : `readRoom` (migrations, Studio) ou `readCurrentRoom` (jeu). `room-bundle.ts` n'importe plus les migrations. « Ouvrir un fichier de niveau » du Lab passe par lui. Tests : `tests/level-loader.test.ts` ; test d'architecture (le chargeur n'atteint aucune migration).
 - **C3 reporté** : valider une salle de la campagne coûte 0,22 à 0,54 ms, créer son `World` 0,39 à 1,13 ms (Node, à chaud). Partager une salle validée entre deux `World` coûterait un état partagé pour quelques ms. Le paquet de jeu (G3) validera chaque niveau une seule fois.
 - **Limite** : le jeu n'a pas encore de point d'entrée séparé (G2). Le gain en octets ne se mesurera qu'avec lui ; aucun chiffre n'est donné ici.
-- **Suite** : G2 (point d'entrée du jeu séparé). Prochain ADR libre : **0103**.
+- **Suite** : G2 (point d'entrée du jeu séparé).
 
 ## Synchronisation avec `main` et fusion (2026-12-06)
 

@@ -14,6 +14,7 @@ import { GAME_IMAGE_MAX } from '../content/texture-optimize';
 import { startSession } from './session';
 import { followActiveKit } from './active-kit';
 import { modelCache } from './active-models';
+import { readAuthorModel } from './author-sources';
 import { sandboxEditorMarkup } from './studio-markup';
 import type { LabEditing } from './lab-editing';
 import type { ResourceMonitorHandle } from './resource-monitor';
@@ -80,7 +81,7 @@ export function mount(host: HTMLElement) {
   const kitLifetime = new AbortController();
   const activeKit = followActiveKit(stage, kitLifetime.signal, pack => { if (active) session.applyKitPack(pack); });
   // Imported models (docs/37) of the room shown, applied once loaded (the kit draws them before).
-  const models = modelCache(kitLifetime.signal);
+  const models = modelCache(kitLifetime.signal, readAuthorModel);
   const dressModels = () => {
     const dressed = session;
     models.dress(dressed, editing?.editor.document ?? dressed.world.room, () => active && session === dressed);
