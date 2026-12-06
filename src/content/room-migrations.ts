@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { roomDocumentSchema, ROOM_SCHEMA_VERSION } from './room';
+import { roomDocumentSchema, ROOM_SCHEMA_VERSION, type Room } from './room';
 import { retiredKitAssets } from './asset-kit';
 import { toNumberSignals } from './signal-migration';
 
@@ -457,3 +457,6 @@ export function migrateRoom(input: unknown): unknown {
 
 /** Accepts every supported version and returns the current one (Studio, Lab content, tests). */
 export const roomSchema = z.pipe(z.transform(migrateRoom), roomDocumentSchema);
+
+/** Room reader of the Studio (level loader, ADR 0102): any supported version, upgraded. */
+export const readRoom = (input: unknown): Room => roomSchema.parse(input);

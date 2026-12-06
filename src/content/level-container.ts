@@ -2,7 +2,7 @@ import * as z from 'zod/mini';
 import { MAX_TEXTURES } from './texture-import';
 import { TEXTURE_ID } from './surface-materials';
 import { MODEL_ID, MODEL_LIMITS, type ModelManifest } from './model-manifest';
-import { checkLevelParts, MAX_BUNDLE_BYTES, modelIdsOf, textureIdsOf } from './room-bundle';
+import { checkLevelParts, MAX_BUNDLE_BYTES, modelIdsOf, textureIdsOf, type RoomReader } from './room-bundle';
 import type { Room } from './room';
 
 /**
@@ -84,7 +84,7 @@ export function packLevelContainer(
  * Reads a binary level file: header, chunk lengths and every resource range are checked against
  * the file before any byte is used, then the level is checked like a JSON bundle.
  */
-export function unpackLevelContainer(bytes: Uint8Array) {
+export function unpackLevelContainer(bytes: Uint8Array, read: RoomReader) {
   if (bytes.byteLength > MAX_BUNDLE_BYTES) throw new Error('Le fichier dépasse 48 Mio.');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const invalid = (what: string) => new Error(`Fichier de niveau .agir invalide : ${what}.`);
@@ -115,6 +115,7 @@ export function unpackLevelContainer(bytes: Uint8Array) {
     contents.room,
     contents.images.map(image => ({ id: image.id, label: image.label, bytes: slice(image, image.label) })),
     contents.models.map(model => ({ id: model.id, label: model.label, manifest: model.manifest, bytes: slice(model, model.label) })),
+    read,
   );
 }
 

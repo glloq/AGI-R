@@ -1,10 +1,10 @@
 # État du prototype AGI-R
 
-## Lot G1 (assainir le socle), première tranche : C1 et C2 (2026-12-06)
+## Lot G1 (assainir le socle) : C1, C2, C8, C4 (2026-12-06)
 
 Base `60f4bc1`, branche `claude/loving-hopper-lekix9`. Plan : [docs/52](52-produit-final-jeu.md), [ADR 0101](adr/0101-produit-final-jeu-autonome.md) DP3.
 
-**État : C1 et C2 implémentés et testés ; C8, C3 et C4 restent à faire ; G1 non terminé.**
+**État : G1 implémenté et testé (C1, C2, C8, C4) ; C3 reporté à G3 avec mesure ([ADR 0102](adr/0102-chargeur-de-niveau-et-lecteurs-de-salle.md)). Non qualifié sur matériel.**
 
 - **C1, comparateur hors des migrations** : `comparesWith`, `compareNumber`, `comparisonText` et le type `Comparison` passent dans `src/content/signal-compare.ts` ; `signal-migration.ts` les réexporte pour l'existant. Le runtime (`signals.ts`, `explain.ts`) et les panneaux importent le nouveau module.
 - **Migrations hors du chemin du jeu** : la chaîne v1 → v47 (`migrateRoom`, `roomSchema`) quitte `room.ts` pour `src/content/room-migrations.ts`. `room.ts` expose `currentRoomSchema` (version courante seulement). `World`, le plan au sol, les gabarits, les styles, les prefabs, le constructeur de salles et la campagne valident avec `currentRoomSchema`. Le Studio, le Lab, l'import et `presentation.ts` gardent `roomSchema` (migrations).
@@ -17,8 +17,11 @@ Base `60f4bc1`, branche `claude/loving-hopper-lekix9`. Plan : [docs/52](52-produ
   - `npm run audit:imports` : 432 modules, 1 286 imports, 0 cycle, 0 frontière ;
   - `npx vitest run --maxWorkers=2` : 187 fichiers, 2 810 réussis, 2 ignorés ;
   - `npm run build` : construit.
+- **C8, une table des profils** : `GRAPHICS_PROFILES` (`src/core/graphics-profiles.ts`) donne cadence, échelle, lumières, ombres et taille des cartes. `LIGHT_BUDGET` est cette table ; `session.setProfile`, la vue, le manifeste, l'onglet Moteur et le Resource Monitor la lisent. Le plafond « 8 branches » affiché vient de `OPTICAL_LIMITS`. Test : `tests/graphics-profiles.test.ts`.
+- **C4, un chargeur de niveau** : `openLevel(bytes, read)` (`src/content/level-loader.ts`) reconnaît `.agir`, paquet JSON ou salle seule, et applique les limites (48 Mio, 1 Mio pour une salle seule). Il vérifie tout et ne stocke rien. Le lecteur de salle est obligatoire : `readRoom` (migrations, Studio) ou `readCurrentRoom` (jeu). `room-bundle.ts` n'importe plus les migrations. « Ouvrir un fichier de niveau » du Lab passe par lui. Tests : `tests/level-loader.test.ts` ; test d'architecture (le chargeur n'atteint aucune migration).
+- **C3 reporté** : valider une salle de la campagne coûte 0,22 à 0,54 ms, créer son `World` 0,39 à 1,13 ms (Node, à chaud). Partager une salle validée entre deux `World` coûterait un état partagé pour quelques ms. Le paquet de jeu (G3) validera chaque niveau une seule fois.
 - **Limite** : le jeu n'a pas encore de point d'entrée séparé (G2). Le gain en octets ne se mesurera qu'avec lui ; aucun chiffre n'est donné ici.
-- **Suite** : C8 (une seule table des profils graphiques), puis C3/C4 (un chargeur de niveau unique, `ValidRoom`).
+- **Suite** : G2 (point d'entrée du jeu séparé). Prochain ADR libre : **0103**.
 
 ## Synchronisation avec `main` et fusion (2026-12-06)
 

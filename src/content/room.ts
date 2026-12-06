@@ -1220,4 +1220,7 @@ export const roomDocumentSchema = z.strictObject({
 export const currentRoomSchema = roomDocumentSchema;
 
 export type Room = z.infer<typeof roomDocumentSchema>;
+
+/** Room reader of the game (level loader, ADR 0102): the current version only, no migration. */
+export const readCurrentRoom = (input: unknown): Room => currentRoomSchema.parse(input);
 export type Entity = Room['entities'][number];

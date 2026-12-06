@@ -51,6 +51,12 @@ test('le jeu n’atteint aucune migration de document', () => {
   expect(reached.filter(path => /migration/.test(path))).toEqual([]);
 });
 
+test('le chargeur de niveau, que le jeu reprendra, n’atteint aucune migration (ADR 0102)', () => {
+  const reached = staticClosure('src/content/level-loader.ts');
+  expect(reached).toContain('content/level-container.ts');
+  expect(reached.filter(path => /migration/.test(path))).toEqual([]);
+});
+
 test('aucune salle livrée dans src/ n’est en retard sur la version courante', () => {
   const late: string[] = [];
   const visit = (directory: string) => {

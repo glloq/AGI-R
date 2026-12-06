@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
 import { type Room } from '../src/content/room';
-import { roomSchema } from '../src/content/room-migrations';
+import { readRoom, roomSchema } from '../src/content/room-migrations';
 import { isLevelContainer, LEVEL_CONTAINER_VERSION, packLevelContainer, unpackLevelContainer } from '../src/content/level-container';
 import { packRoomBundle } from '../src/content/room-bundle';
 
@@ -32,7 +32,7 @@ describe('fichier de niveau binaire .agir (ADR 0100)', () => {
     const bytes = packLevelContainer(room(), images);
     expect(isLevelContainer(bytes)).toBe(true);
     expect(bytes.byteLength % 4).toBe(0);
-    const read = unpackLevelContainer(bytes);
+    const read = unpackLevelContainer(bytes, readRoom);
     expect(read.room).toEqual(room());
     expect(read.images.map(image => [image.id, image.label])).toEqual([[A, 'Sol'], [B, 'Affiche']]);
     expect(read.images[0]!.bytes).toEqual(PHOTO);
@@ -50,7 +50,7 @@ describe('fichier de niveau binaire .agir (ADR 0100)', () => {
 
   it('une salle sans ressource n’a pas de bloc binaire', () => {
     const plain = roomSchema.parse(createClosedRoom('vide', 'Vide', { width: 4, depth: 4, height: 2.6 }));
-    expect(unpackLevelContainer(packLevelContainer(plain, [])).room.id).toBe('vide');
+    expect(unpackLevelContainer(packLevelContainer(plain, []), readRoom).room.id).toBe('vide');
   });
 
   it('refuse un fichier altéré avant d’en utiliser un octet', () => {
@@ -60,10 +60,10 @@ describe('fichier de niveau binaire .agir (ADR 0100)', () => {
       change(new DataView(copy.buffer), copy);
       return copy;
     };
-    expect(() => unpackLevelContainer(new TextEncoder().encode('{"format":"agi-r-room-bundle"}'))).toThrow(/en-tête/);
-    expect(() => unpackLevelContainer(altered(view => view.setUint32(4, LEVEL_CONTAINER_VERSION + 1, true)))).toThrow(/version/);
-    expect(() => unpackLevelContainer(good.subarray(0, good.byteLength - 4))).toThrow(/longueur/);
-    expect(() => unpackLevelContainer(altered(view => view.setUint32(12, 3, true)))).toThrow(/bloc JSON/);
+    expect(() => unpackLevelContainer(new TextEncoder().encode('{"format":"agi-r-room-bundle"}'), readRoom)).toThrow(/en-tête/);
+    expect(() => unpackLevelContainer(altered(view => view.setUint32(4, LEVEL_CONTAINER_VERSION + 1, true)), readRoom)).toThrow(/version/);
+    expect(() => unpackLevelContainer(good.subarray(0, good.byteLength - 4), readRoom)).toThrow(/longueur/);
+    expect(() => unpackLevelContainer(altered(view => view.setUint32(12, 3, true)), readRoom)).toThrow(/bloc JSON/);
     // An image that points past the end of the binary chunk.
     const json = JSON.parse(new TextDecoder().decode(good.subarray(20, 20 + new DataView(good.buffer).getUint32(12, true))));
     json.images[1].length += 1_000_000;
@@ -76,9 +76,9 @@ describe('fichier de niveau binaire .agir (ADR 0100)', () => {
     forged.set(bin, 20 + padded);
     new DataView(forged.buffer).setUint32(8, forged.byteLength, true);
     new DataView(forged.buffer).setUint32(12, padded, true);
-    expect(() => unpackLevelContainer(forged)).toThrow(/hors du fichier/);
+    expect(() => unpackLevelContainer(forged, readRoom)).toThrow(/hors du fichier/);
     // Same checks as the JSON bundle: unknown bytes, image the room does not use.
-    expect(() => unpackLevelContainer(packLevelContainer(room(), [{ id: A, label: 'Sol', bytes: new Uint8Array([1, 2, 3, 4]) }]))).toThrow(/PNG, JPEG ou WebP/);
-    expect(() => unpackLevelContainer(packLevelContainer(room(), [{ id: 'tex-1111111111111111', label: 'X', bytes: POSTER }]))).toThrow(/pas utilisée/);
+    expect(() => unpackLevelContainer(packLevelContainer(room(), [{ id: A, label: 'Sol', bytes: new Uint8Array([1, 2, 3, 4]) }]), readRoom)).toThrow(/PNG, JPEG ou WebP/);
+    expect(() => unpackLevelContainer(packLevelContainer(room(), [{ id: 'tex-1111111111111111', label: 'X', bytes: POSTER }]), readRoom)).toThrow(/pas utilisée/);
   });
 });

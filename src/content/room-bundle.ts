@@ -1,6 +1,5 @@
 import * as z from 'zod/mini';
 import { type Room } from './room';
-import { roomSchema } from './room-migrations';
 import { TEXTURE_ID } from './surface-materials';
 import { MAX_TEXTURE_BYTES, MAX_TEXTURES, sniffImage } from './texture-import';
 import { MODEL_ID, MODEL_LIMITS, modelManifestSchema, type ModelManifest } from './model-manifest';
@@ -15,6 +14,9 @@ export { modelIdsOf };
  * Version 2 (docs/37) adds the imported models the room names: GLB bytes and manifest, checked
  * again (header, size, manifest) here and fully (budgets) when they are drawn.
  */
+/** Validates a room document: `readRoom` (migrations, Studio) or `readCurrentRoom` (game). */
+export type RoomReader = (input: unknown) => Room;
+
 export const ROOM_BUNDLE_FORMAT = 'agi-r-room-bundle';
 export const ROOM_BUNDLE_VERSION = 2;
 /** Largest bundle read (base64 grows images by a third). */
@@ -97,26 +99,30 @@ export function packRoomBundle(
  * Reads a bundle: the room is validated like any room, each image must be a PNG, JPEG or WebP
  * of 8 Mio at most and be used by the room. Throws with a readable message otherwise.
  */
-export function unpackRoomBundle(input: unknown) {
+export function unpackRoomBundle(input: unknown, read: RoomReader) {
   const bundle = roomBundleSchema.parse(input);
   return checkLevelParts(
     bundle.room,
     bundle.images.map(image => ({ id: image.id, label: image.label, bytes: fromBase64(image.data) })),
     (bundle.models ?? []).map(model => ({ id: model.id, label: model.label, manifest: model.manifest, bytes: fromBase64(model.data) })),
+    read,
   );
 }
 
 /**
  * Checks a level and the resources it carries, whatever the container (JSON bundle or binary
  * `.agir` file, ADR 0100): valid room, each image a PNG, JPEG or WebP of 8 Mio at most, each model
- * a GLB of 25 Mio at most with a valid manifest, every resource used by the room.
+ * a GLB of 25 Mio at most with a valid manifest, every resource used by the room. `read` validates
+ * the room: with migrations in the Studio (`readRoom`), the current version only in the game
+ * (`readCurrentRoom`, ADR 0101 DP3).
  */
 export function checkLevelParts(
   roomInput: unknown,
   images: readonly { id: string; label: string; bytes: Uint8Array }[],
   models: readonly { id: string; label: string; manifest: unknown; bytes: Uint8Array }[],
+  read: RoomReader,
 ) {
-  const room = roomSchema.parse(roomInput);
+  const room = read(roomInput);
   const used = new Set(textureIdsOf(room));
   const checkedImages = images.map(image => {
     if (!used.has(image.id)) throw new Error(`Image ${image.id} jointe mais pas utilisée par la salle.`);

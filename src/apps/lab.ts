@@ -8,7 +8,7 @@ import { studioLayout } from './studio-shell';
 import { mountTextures, texturesMarkup } from './studio-textures';
 import { mountStudioKit, studioKitMarkup } from './studio-kit';
 import { modelsMarkup, mountModels } from './studio-models';
-import { roomSchema } from '../content/room-migrations';
+import { readRoom, roomSchema } from '../content/room-migrations';
 import { describeError } from '../content/validation-messages';
 import { GAME_IMAGE_MAX } from '../content/texture-optimize';
 import { startSession } from './session';
@@ -282,19 +282,14 @@ export function mount(host: HTMLElement) {
     roomFile.value = '';
     if (!selected) return;
     try {
-      const [{ MAX_BUNDLE_BYTES, isRoomBundle, unpackRoomBundle }, { isLevelContainer, unpackLevelContainer }] = await Promise.all([
-        import('../content/room-bundle'), import('../content/level-container'),
-      ]);
-      if (selected.size > MAX_BUNDLE_BYTES) throw new Error('Le fichier dépasse 48 Mio.');
-      // The kind of file is read from its first bytes (ADR 0100): binary `.agir`, or JSON.
-      const bytes = new Uint8Array(await selected.arrayBuffer());
-      const binary = isLevelContainer(bytes);
-      const parsed: unknown = binary ? undefined : JSON.parse(new TextDecoder().decode(bytes));
-      let room: Room;
+      const { openLevel, MAX_LEVEL_FILE_BYTES } = await import('../content/level-loader');
+      if (selected.size > MAX_LEVEL_FILE_BYTES) throw new Error('Le fichier dépasse 48 Mio.');
+      // One loader for every level file (ADR 0102): `.agir`, JSON bundle or plain room, all checked.
+      const bundle = openLevel(new Uint8Array(await selected.arrayBuffer()), readRoom);
+      const room: Room = bundle.room;
       let note = '';
-      if (binary || isRoomBundle(parsed)) {
-        // Room, images and models are all checked before anything is stored.
-        const bundle = binary ? unpackLevelContainer(bytes) : unpackRoomBundle(parsed);
+      if (bundle.format !== 'room') {
+        // Images and models are stored only once the whole file is known to be valid.
         const [{ storeTexture, listTextures }, { MAX_TEXTURES }] = await Promise.all([import('../loading/texture-store'), import('../content/texture-import')]);
         const known = new Set((await listTextures()).map(texture => texture.id));
         if (known.size + bundle.images.filter(image => !known.has(image.id)).length > MAX_TEXTURES) {
@@ -311,14 +306,10 @@ export function mount(host: HTMLElement) {
           models.reset()?.dispose();
           await modelPanel.refresh();
         }
-        room = bundle.room;
         // Models shipped with the game are never in the file: they are not missing.
         const { bundledModel } = await import('../content/bundled-models');
-        bundle.missingModels = bundle.missingModels.filter(id => bundledModel(id) === undefined);
-        note = ` · ${bundle.images.length} image(s) importée(s)${bundle.missing.length ? ` · ${bundle.missing.length} absente(s) : motif « texture absente »` : ''}${bundle.models.length ? ` · ${bundle.models.length} modèle(s) importé(s)` : ''}${bundle.missingModels.length ? ` · ${bundle.missingModels.length} modèle(s) absent(s) : dessinés avec le kit` : ''}`;
-      } else {
-        if (selected.size > 1024 * 1024) throw new Error('Le JSON dépasse 1 Mio.');
-        room = roomSchema.parse(parsed);
+        const missingModels = bundle.missingModels.filter(id => bundledModel(id) === undefined);
+        note = ` · ${bundle.images.length} image(s) importée(s)${bundle.missing.length ? ` · ${bundle.missing.length} absente(s) : motif « texture absente »` : ''}${bundle.models.length ? ` · ${bundle.models.length} modèle(s) importé(s)` : ''}${missingModels.length ? ` · ${missingModels.length} modèle(s) absent(s) : dessinés avec le kit` : ''}`;
       }
       await (await ensureEditing()).edit(room);
       editStatus.textContent = `Salle « ${room.title} » ouverte en édition${note}.`;

@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 433,
- "lines": 96010,
+ "modules": 434,
+ "lines": 96050,
  "edges": {
-  "static": 1293,
+  "static": 1294,
   "type": 430,
-  "dynamic": 178
+  "dynamic": 177
  },
  "folders": [
   {
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 112,
-   "lines": 30793
+   "lines": 30784
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 159,
-   "lines": 26595
+   "modules": 160,
+   "lines": 26644
   },
   {
    "folder": "core",
@@ -76,7 +76,7 @@
    "to": "content",
    "static": 284,
    "type": 76,
-   "dynamic": 12
+   "dynamic": 11
   },
   {
    "from": "apps",
@@ -243,7 +243,7 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1224,
+   "lines": 1227,
    "fanOut": 17,
    "fanIn": 52
   },
@@ -345,7 +345,7 @@
   },
   {
    "file": "content/room-migrations.ts",
-   "fanIn": 43
+   "fanIn": 42
   },
   {
    "file": "content/room-builder.ts",
@@ -426,8 +426,7 @@
   "apps/lab.ts ⇢ content/bundled-models.ts",
   "apps/lab.ts ⇢ content/game-export.ts",
   "apps/lab.ts ⇢ content/level-container.ts",
-  "apps/lab.ts ⇢ content/level-container.ts",
-  "apps/lab.ts ⇢ content/room-bundle.ts",
+  "apps/lab.ts ⇢ content/level-loader.ts",
   "apps/lab.ts ⇢ content/room-bundle.ts",
   "apps/lab.ts ⇢ content/texture-import.ts",
   "apps/lab.ts ⇢ loading/game-images.ts",
@@ -583,7 +582,7 @@
  "reach": {
   "player": {
    "modules": 193,
-   "lines": 47312,
+   "lines": 47315,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -783,7 +782,7 @@
   },
   "lab": {
    "modules": 204,
-   "lines": 49052,
+   "lines": 49049,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -994,7 +993,7 @@
   },
   "studio2d": {
    "modules": 96,
-   "lines": 27896,
+   "lines": 27902,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1097,7 +1096,7 @@
   },
   "benchmark": {
    "modules": 184,
-   "lines": 45707,
+   "lines": 45710,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1288,7 +1287,7 @@
   },
   "session": {
    "modules": 179,
-   "lines": 44934,
+   "lines": 44937,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -3337,11 +3336,7 @@
      "kind": "dynamic"
     },
     {
-     "to": "content/room-bundle.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/level-container.ts",
+     "to": "content/level-loader.ts",
      "kind": "dynamic"
     },
     {
@@ -6572,6 +6567,19 @@
    ]
   },
   {
+   "file": "content/level-loader.ts",
+   "imports": [
+    {
+     "to": "content/level-container.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-bundle.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "content/level-manifest.ts",
    "imports": [
     {
@@ -7472,10 +7480,6 @@
     {
      "to": "content/room.ts",
      "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
     },
     {
      "to": "content/surface-materials.ts",

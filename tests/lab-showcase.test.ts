@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LAB_SHOWCASE, findLabScene, groupedLabEntries, inShowcase, labCatalog, labEntries, labShowcase } from '../src/content/lab-catalog';
 import { createClosedRoom } from '../src/content/room-builder';
-import { roomSchema } from '../src/content/room-migrations';
+import { readRoom, roomSchema } from '../src/content/room-migrations';
 import { isLevelContainer, levelFile, unpackLevelContainer } from '../src/content/level-container';
 
 describe('« Charger » : un choix court et trié (ADR 0096)', () => {
@@ -46,7 +46,7 @@ describe('un seul fichier par niveau (ADR 0096)', () => {
     const room = roomSchema.parse({ ...plain, entities: [{ ...floor!, surface: { material: TEXTURE } }, ...rest] });
     const file = levelFile(room, [{ id: TEXTURE, label: 'Sol', bytes: PNG }]);
     expect(file.content instanceof Uint8Array && isLevelContainer(file.content)).toBe(true);
-    expect(unpackLevelContainer(file.content as Uint8Array).images[0]!.bytes).toEqual(PNG);
+    expect(unpackLevelContainer(file.content as Uint8Array, readRoom).images[0]!.bytes).toEqual(PNG);
     expect(file.images).toBe(1);
     expect(file.missing).toEqual([]);
   });
