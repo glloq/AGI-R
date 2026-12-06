@@ -85,7 +85,7 @@ Les sept niveaux du paquet pèsent 3,5 à 10,3 ko chacun (JSON non compressé), 
 
 - **Toutes les salles sont lues au démarrage**, parce que `Journey` vérifie les liaisons entre salles au départ. Le chargement salle par salle, au moment d'y entrer, reste à faire.
 - **« Exporter le jeu » n'est pas encore un bouton du Studio.** Le paquet de la campagne est écrit par `npm run game:package`, qui appelle la même fonction (`gamePackageOf`).
-- `session.ts`, partagé avec le Lab, tire encore trois modules d'édition (`content/room-edit`, `rendering/editor-pivot`, `runtime/editor-pick`) et les points de test `browser-protocol`. Ils seront sortis avec le découpage de la session (G7).
+- `session.ts`, partagé avec le Lab, tire encore trois modules d'édition (`content/room-edit`, `rendering/editor-pivot`, `runtime/editor-pick`), et ses points de test (`expose`, attributs `data-*` lus par les tests navigateur). Ils seront sortis avec le découpage de la session (G7). (`browser-protocol`, chargé à la demande, est une mécanique du jeu : journaux et cookies fictifs.)
 - Plus de 300 ko restent au-dessus de l'objectif :
   - kit de décor : 150 à 180 ko, rangé par famille au lot P2, qui attend la branche `lowpoly-mesh-review` ;
   - Three.js : 142 ko ;

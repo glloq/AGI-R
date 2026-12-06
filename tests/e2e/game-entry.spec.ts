@@ -8,6 +8,13 @@ test('game.html joue la campagne : vue, progression, carnet, sans en-tête ni fi
   const scripts: string[] = [];
   page.on('request', request => { if (request.resourceType() === 'script') scripts.push(request.url()); });
   await page.goto('./game.html');
+  // Home screen first (lot G7): a fresh browser has nothing to continue.
+  const home = page.locator('[data-game-home]');
+  await expect(home).toBeVisible();
+  await expect(home.getByRole('heading')).toHaveText('Complexe R-01');
+  await expect(home.getByRole('button', { name: 'Continuer' })).toBeHidden();
+  await home.getByRole('button', { name: 'Nouvelle partie' }).click();
+  await expect(home).toBeHidden();
   await untilPlayable(page);
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(1);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier de référence');
@@ -37,4 +44,34 @@ test('game.html refuse un paquet d’une autre version, avec un message et « R�
   await expect(page.locator('[data-boot-message]')).toHaveAttribute('role', 'alert');
   await expect(page.locator('[data-boot-retry]')).toBeVisible();
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
+});
+
+test('game.html : la pause arrête la partie, l’accueil propose de continuer puis confirme une nouvelle partie', async ({ page }) => {
+  await page.goto('./game.html');
+  await page.locator('[data-game-home]').getByRole('button', { name: 'Nouvelle partie' }).click();
+  await untilPlayable(page);
+  await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
+  // Pause: the menu is modal, the session waits, « Reprendre » gives the view back.
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  const menu = page.getByRole('dialog', { name: 'Pause' });
+  await expect(menu).toBeVisible();
+  await menu.getByRole('button', { name: 'Aide' }).click();
+  await expect(page.getByRole('dialog', { name: 'Aide' })).toBeVisible();
+  await page.getByRole('dialog', { name: 'Aide' }).getByRole('button', { name: 'Fermer' }).click();
+  await menu.getByRole('button', { name: 'Reprendre' }).click();
+  await expect(menu).toBeHidden();
+  // Back to the home screen: the visit was saved, « Continuer » is offered and resumes it.
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await menu.getByRole('button', { name: 'Retour à l’accueil' }).click();
+  const home = page.locator('[data-game-home]');
+  await expect(home.getByRole('button', { name: 'Continuer' })).toBeVisible();
+  await expect(home.locator('[data-home-note]')).toHaveText('Une partie est sauvegardée dans ce navigateur.');
+  // « Nouvelle partie » over a save asks to confirm first.
+  const fresh = home.locator('[data-home-new]');
+  await fresh.click();
+  await expect(fresh).toHaveText('Confirmer : effacer la partie sauvegardée');
+  await expect(home).toBeVisible();
+  await home.getByRole('button', { name: 'Continuer' }).click();
+  await untilPlayable(page);
+  await expect(page.locator('[data-checkpoint]')).toHaveText('Progression restaurée.');
 });

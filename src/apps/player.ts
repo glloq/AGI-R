@@ -7,6 +7,7 @@ import { adaptiveResolution, graphicsProfile, layout } from './layout';
 import { initialProfile, ProfileAdvisor, type GraphicsProfile, type ProfileSource } from '../core/profile-advisor';
 import { startSession } from './session';
 import { modelCache, type ModelReader } from './active-models';
+import { chooseStart, gameMenuMarkup, wirePauseMenu } from './game-menu';
 import type { KitPack } from '../rendering/kit/pack';
 
 /**
@@ -25,15 +26,24 @@ export interface CampaignSource {
   readonly manifest: unknown;
 }
 
+/** The game's own screens (home and pause, lot G7): the game turns them on, the Lab's Player does not. */
+export interface PlayerOptions {
+  readonly menus?: boolean;
+}
+
 /** The player of a campaign: game view, save, notebook, graphics profile (game and Lab). */
-export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author: AuthorSources = {}) {
+export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author: AuthorSources = {}, options: PlayerOptions = {}) {
   const journey = new Journey([...campaign.rooms], campaign.manifest);
-  const stage = layout(host, journey.active.room.title, 'AGI-R · Complexe R-01', `
-    <p class="game-completion" data-completion role="status" hidden></p>`, `
+  const campaignTitle = journey.campaignTitle ?? 'AGI-R';
+  const stage = layout(host, journey.active.room.title, `AGI-R · ${campaignTitle}`, `
+    <p class="game-completion" data-completion role="status" hidden></p>${options.menus ? gameMenuMarkup(campaignTitle) : ''}`, `${options.menus ? '\n    <button type="button" data-open-menu title="Pause, aide, réglages, accueil">Menu</button>' : ''}
     <span class="game-info"><span data-progress></span><span data-checkpoint role="status">Lecture de la sauvegarde…</span><span data-profile-note role="status" hidden></span></span>
     <button type="button" data-open-notebook title="Questions, indices, disquettes et photos notés (touche N)">Carnet (N)</button>
     <button type="button" data-restart hidden>Recommencer la salle</button>`);
   const restart = host.querySelector<HTMLButtonElement>('[data-restart]')!;
+  // The home screen covers the view (the stage is the positioned box).
+  const homeScreen = host.querySelector<HTMLElement>('[data-game-home]');
+  if (homeScreen) stage.append(homeScreen);
   const notebookOptions = {
     notebook: journey.notebook, roomTitle: (id: string) => journey.roomTitle(id),
     // A photo recorded on a floppy goes into the save: its picture as a PNG beside the checkpoint.
@@ -73,6 +83,14 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     },
   };
   host.querySelector<HTMLButtonElement>('[data-open-notebook]')!.onclick = () => session?.toggleNotebook();
+  if (options.menus) {
+    // Pause menu (lot G7): the session waits while it is open; « Retour à l'accueil » saves, then
+    // opens the page again on its home screen.
+    const openMenu = wirePauseMenu(host, paused => session?.setPaused(paused), () => {
+      void save().catch(() => undefined).finally(() => location.reload());
+    });
+    host.querySelector<HTMLButtonElement>('[data-open-menu]')!.onclick = openMenu;
+  }
   // A new note is saved like any other progress.
   journey.notebook.onChange(() => save());
   const progress = host.querySelector<HTMLElement>('[data-progress]')!;
@@ -124,14 +142,14 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     }, 'image/png');
   }
   function save() {
-    if (!database || !session) return;
+    if (!database || !session) return Promise.resolve();
     const checkpoint = journey.checkpoint();
     const signature = JSON.stringify(checkpoint);
-    if (signature === queued && !pictures.size) return;
+    if (signature === queued && !pictures.size) return Promise.resolve();
     queued = signature;
     const current = ++revision;
     const sent = new Map(pictures);
-    void writeCheckpoint(database, checkpoint, sent).then(() => {
+    return writeCheckpoint(database, checkpoint, sent).then(() => {
       for (const [key, blob] of sent) if (pictures.get(key) === blob) pictures.delete(key);
       if (current === revision && !encoding && !pictures.size) notice.textContent = 'Progression sauvegardée.';
     }).catch(() => {
@@ -152,10 +170,15 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
       database = opened;
       const saved = await readCheckpoint(opened);
       if (lifecycle.signal.aborted) return;
-      if (saved === undefined) notice.textContent = 'Nouvelle visite.';
+      // The game asks first (home screen): continue the saved visit, or start a new one over it.
+      const choice = options.menus ? await chooseStart(host, campaignTitle, saved !== undefined, lifecycle.signal) : 'continue';
+      if (lifecycle.signal.aborted) return;
+      if (choice === 'new') notice.textContent = 'Nouvelle partie.';
+      else if (saved === undefined) notice.textContent = 'Nouvelle visite.';
       else if (journey.restore(saved)) notice.textContent = 'Progression restaurée.';
       else notice.textContent = 'Sauvegarde incompatible. Nouvelle visite.';
-      queued = JSON.stringify(journey.checkpoint());
+      // A new game over a save writes its first checkpoint at once (the old one is replaced).
+      queued = choice === 'new' && saved !== undefined ? '' : JSON.stringify(journey.checkpoint());
       // The photos of the floppies come back (a picture missing from the store is forgotten).
       for (const saved of [...journey.photos.values()]) {
         const blob = await readPhotoBlob(opened, photoBlobKey(saved)).catch(() => undefined);
@@ -179,6 +202,8 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
       if (lifecycle.signal.aborted) return;
     } catch {
       notice.textContent = 'Sauvegarde locale indisponible.';
+      // Without a save the home screen still opens the game (nothing to continue).
+      if (options.menus && !database) await chooseStart(host, campaignTitle, false, lifecycle.signal);
     }
     if (lifecycle.signal.aborted) return;
     try {
@@ -190,6 +215,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
       dressModels();
       title.textContent = journey.active.room.title;
       describe();
+      if (!queued) void save();
     } catch (error) {
       reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
     }

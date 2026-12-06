@@ -27,7 +27,7 @@ Base `7890c5d`, branche `claude/loving-hopper-lekix9`. [ADR 0103](adr/0103-entre
   - navigateur : `game-entry`, `player`, `loading` : 21 réussis. Suite complète de G1 : 222 réussis sur 222 (14,5 min). Ce passage a servi deux builds successifs, parce que `dist/` a été reconstruit pendant la course ; la suite complète est relancée sur G2/G3.
 - **Limites** :
   - toutes les salles sont lues au démarrage (`Journey` vérifie les liaisons au départ) ;
-  - `session.ts` tire encore trois modules d'édition et `browser-protocol` (G7) ;
+  - `session.ts` tire encore trois modules d'édition et ses points de test `expose` (G7) ;
   - le kit (150 à 180 ko) attend `lowpoly-mesh-review` pour P2.
 - **Suite** : bouton « Exporter le jeu » du Studio ; salles chargées à l'entrée ; G5 (registre des mécaniques). Prochain ADR libre : **0104**.
 

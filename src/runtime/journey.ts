@@ -89,6 +89,11 @@ export class Journey {
     return this.manifest.id;
   }
 
+  /** Title of the campaign for the player (« Complexe R-01 »), if the manifest gives one. */
+  get campaignTitle() {
+    return this.manifest.title;
+  }
+
   /** Rooms in campaign order, for progress displays. */
   get roomIds() {
     return [...this.rooms.keys()];

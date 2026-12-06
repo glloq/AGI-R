@@ -14,7 +14,8 @@ showBoot({ state: 'loading', text: 'Chargement de la campagne…' });
 const base = new URL('game/', new URL(import.meta.env.BASE_URL, location.href));
 fetchGamePackage(base, (loaded, total) => showBoot({ state: 'loading', text: `Chargement des salles… ${loaded}/${total}` }))
   .then(({ manifest, rooms }) => {
-    showBoot({ state: 'loading', text: 'Chargement du moteur…' });
-    mountPlayer(app, { rooms, manifest: manifest.campaign });
+    mountPlayer(app, { rooms, manifest: manifest.campaign }, {}, { menus: true });
+    // The home screen waits for the player: the boot screen gives way to it.
+    showBoot({ state: 'ready' });
   })
   .catch((error: unknown) => showBoot({ state: 'error', text: error instanceof Error ? error.message : String(error) }));

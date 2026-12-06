@@ -1205,3 +1205,11 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .level-capability-icon[data-state="locked"] .capability-lock { display: block; }
 .level-capability-icon[data-state="hidden"] { opacity: .35; }
 .level-capability-icon[data-state="active"] { color: #ffb347; }
+/* The game's home screen and pause menu (lot G7): over the view, the player's choices only. */
+.game-home { position: absolute; inset: 0; z-index: 5; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 24px;
+  background: radial-gradient(ellipse at 50% 40%, #16303a 0%, #0b161b 75%); text-align: center; }
+.game-home[hidden] { display: none; }
+.game-home h2 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.6rem); }
+.game-home-note { margin: 0; min-height: 1.3em; color: var(--muted); }
+.game-home-actions { display: grid; gap: 8px; min-width: min(18rem, 80vw); }
+.game-home-actions button { padding: 10px 16px; font-size: 1rem; }
