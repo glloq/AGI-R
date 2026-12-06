@@ -125,7 +125,7 @@ npm ci
 npm run dev
 ```
 
-L’adresse affichée ouvre AGI-R Lab (`?page=studio&scene=<clé>` ouvre une salle précise, `&edit=1` directement en édition). `?page=jouer&scene=<clé>` joue une salle ou une station seule, sans outils du Lab. `#/play` lance la campagne. `#/benchmark` mesure le rendu en direct et exporte les scénarios B01–B06.
+L’adresse affichée ouvre AGI-R Lab (`?page=studio&scene=<clé>` ouvre une salle précise, `&edit=1` directement en édition, `&atelier=animer` — ou `meshs`, `automatiser`, `terminaux`, `construire` — directement dans un atelier). `?page=jouer&scene=<clé>` joue une salle ou une station seule, sans outils du Lab. `#/play` lance la campagne. `#/benchmark` mesure le rendu en direct et exporte les scénarios B01–B06.
 
 Vérifications (les mêmes qu’en CI) :
 

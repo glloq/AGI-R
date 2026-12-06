@@ -460,7 +460,7 @@ Demande du concepteur : comment disposer d'une page propre à la gestion des ani
 | Voie | Ce que c'est | État |
 |---|---|---|
 | A. Espace de travail dans le Lab | La fenêtre du Studio réorganisée (ce paragraphe 10) : même page, même moteur, même historique | **Fait** |
-| B. Adresse directe | Un lien (`?page=sandbox&scene=…&atelier=animer`) qui ouvre le Lab directement dans l'atelier, et une entrée dans le menu d'accueil | Non fait ; petit |
+| B. Adresse directe | Un lien (`?page=sandbox&scene=…&atelier=animer`) qui ouvre le Lab directement dans l'atelier, et une entrée dans le menu d'accueil | **Fait** (2026-12-06) : `atelier=animer`, `meshs`, `automatiser`, `terminaux` ou `construire` ; un nom inconnu est signalé dans la ligne d'état du Studio. Pas de menu d'accueil à part : le Lab est la page d'accueil, et le README donne les liens |
 | C. Fenêtre détachée | La timeline et les réglages dans une seconde fenêtre du navigateur (second écran), l'aperçu restant dans le Lab ; les deux se parlent par messages | Non fait ; moyen |
 | D. Page autonome | Une page `?page=animations` avec son propre moteur et sa propre vue, qui échange la salle avec le Lab comme « Plan 2D et fichiers » | Non fait ; lourd, second contexte WebGL |
 | E. Bibliothèque hors salle | Une page qui gère des fichiers `agi-r-animations` réutilisables, sans salle ouverte : classer, renommer, prévisualiser sur un objet témoin | Non fait ; moyen, complémentaire |

@@ -20,6 +20,15 @@ import type { Room } from '../content/room';
 import type { RoomModel } from '../rendering/glb';
 import type { EditLight } from '../rendering/view';
 
+/** The ateliers a link can open (`atelier=<nom>`), by the button that opens each. */
+const ATELIERS = {
+  construire: '[data-atelier-build]',
+  animer: '[data-animate-mode]',
+  automatiser: '[data-automate-mode]',
+  terminaux: '[data-terminals-mode]',
+  meshs: '[data-meshes-mode]',
+} as const;
+
 export function mount(host: HTMLElement) {
   const params = (name: string) => new URLSearchParams(location.search).get(name)
     ?? new URLSearchParams(location.hash.split('?')[1]).get(name);
@@ -408,7 +417,22 @@ export function mount(host: HTMLElement) {
   }
   if (fromPlan) void openDraft().then(opened => { if (!opened && mounted) void reset(); });
   // `edit=1` (the README's Lab link): the scene opens straight in the editor, not in « Tester ».
-  else if (params('edit') === '1') void reset().then(started => { if (started && mounted) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); });
+  // `atelier=<nom>` (docs/39 § 10.4, voie B): the editor, then that atelier.
+  else if (params('edit') === '1' || params('atelier')) void reset().then(async started => {
+    if (!started || !mounted) return;
+    const edit = host.querySelector<HTMLButtonElement>('[data-edit-mode]')!;
+    edit.click();
+    const name = params('atelier');
+    if (!name) return;
+    const control = Object.hasOwn(ATELIERS, name) ? ATELIERS[name as keyof typeof ATELIERS] : undefined;
+    if (!control) {
+      editStatus.textContent = `Atelier « ${name} » inconnu : ${Object.keys(ATELIERS).join(', ')}.`;
+      return;
+    }
+    // The editing tools load on the first click: wait until the editor is open (10 s at most).
+    for (let waited = 0; edit.getAttribute('aria-pressed') !== 'true' && waited < 10_000 && mounted; waited += 50) await new Promise(done => setTimeout(done, 50));
+    if (mounted && edit.getAttribute('aria-pressed') === 'true') host.querySelector<HTMLButtonElement>(control)?.click();
+  });
   else void reset();
   // « Pourquoi ? » while testing: read from the live world on demand, loaded when first asked.
   host.querySelector<HTMLButtonElement>('[data-open-why]')!.onclick = async () => {

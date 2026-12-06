@@ -1,5 +1,18 @@
 # État du prototype AGI-R
 
+## Lab : adresse directe des ateliers (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `2bd8380`. Document : docs/39 § 10.4 (voie B), README.
+
+**État : implémenté et testé (navigateur).**
+
+- `?page=studio&scene=<clé>&atelier=<nom>` ouvre la salle dans l'éditeur, puis l'atelier demandé. Noms acceptés : `animer`, `meshs`, `automatiser`, `terminaux`, `construire`.
+  - Même chemin que les boutons : les outils d'édition se chargent à la demande, et l'atelier s'ouvre une fois l'éditeur ouvert (10 s d'attente au plus).
+  - Un nom inconnu est signalé dans la ligne d'état du Studio. Les noms hérités de `Object` (`constructor`…) ne sont pas pris pour des ateliers.
+- **Test** : `tests/e2e/player.spec.ts` (Meshs, puis Animer, puis un nom inconnu), 2/2 avec `edit=1`.
+- **Vérifications** : `typecheck`, `lint`, `build` ; vitest complet : 196 fichiers, 3 013 réussis, 2 ignorés.
+- **Prochaine tâche** : couteau en ligne brisée, ou fenêtre détachée de la timeline (voie C).
+
 ## Meshs : agrandir, réduire, inverser la sélection (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `4089a50`. Document : docs/49 § 7.3.
