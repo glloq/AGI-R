@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { MODEL_ID, MODEL_LIMITS, modelRoles } from './model-manifest';
+import { MODEL_ID, MODEL_LIMITS, modelRoles, positionsSchema } from './model-manifest';
 import { bounds as meshBounds, type EditableMesh, type Vec3 } from '../geometry/mesh';
 import { applyMatrix, joinMeshes } from '../geometry/operations';
 import { triangleCount } from '../geometry/triangulate';
@@ -21,9 +21,10 @@ import { compose, multiply } from '../geometry/matrix';
 export const MESH_ASSET_FORMAT = 'agi-r-mesh-asset';
 /**
  * 2: `config.parts`, the moving parts (lot M10). 3: `collider` on mesh nodes, the asset's own
- * collision boxes (lot M10). Earlier versions are read and migrated (no part, no collision box).
+ * collision boxes (lot M10). 4: `positions` of a part moved by a number (its notches). Earlier
+ * versions are read and migrated (no part, no collision box, no notches).
  */
-export const MESH_ASSET_VERSION = 3;
+export const MESH_ASSET_VERSION = 4;
 export const MESH_ASSET_ID = /^ast-[0-9a-f]{16}$/;
 
 export const MESH_ASSET_LIMITS = {
@@ -141,6 +142,11 @@ export const assetPartSchema = z.strictObject({
   travel: z.number().check(z.gte(-3600), z.lte(3600)),
   input: z._default(z.enum(['in', 'value']), 'in'),
   seconds: z._default(z.number().check(z.gte(0), z.lte(10)), 0.4),
+  /**
+   * With input `value`: the share of the travel (percent) for each step of the number received
+   * (version 4), as for an imported model's part. Absent: step 1 at rest, step 2 at full travel.
+   */
+  positions: z.optional(positionsSchema),
 });
 export type AssetPart = z.infer<typeof assetPartSchema>;
 
@@ -298,7 +304,8 @@ export function migrateMeshAsset(raw: unknown): MeshAsset {
   if (value?.format !== MESH_ASSET_FORMAT) throw new Error('Ce fichier n’est pas un asset de l’atelier Meshs.');
   if (typeof value.version !== 'number' || value.version > MESH_ASSET_VERSION) throw new Error(`Version d’asset ${String(value.version)} inconnue : mettez AGI-R à jour.`);
   // 1 → 2: moving parts appear (`config.parts`, none in a version 1 asset). 2 → 3: collision boxes
-  // appear (`collider` on nodes, none before). Both only add optional data: the number changes.
+  // appear (`collider` on nodes, none before). 3 → 4: notches of parts (`positions`, none before).
+  // Each only adds optional data: the number changes.
   const migrated = value.version < MESH_ASSET_VERSION ? { ...value, version: MESH_ASSET_VERSION } : value;
   return meshAssetSchema.parse(migrated);
 }

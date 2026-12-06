@@ -37,7 +37,8 @@ const axis = z.enum(['x', 'y', 'z']);
 /** Node or clip names as GLTFLoader gives them (sanitised, no path characters). */
 const nodeName = z.string().check(z.minLength(1), z.maxLength(64), z.regex(/^[^\u0000-\u001f\u007f]+$/));
 const partId = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,31}$/));
-const positions = z.union([
+/** Positions by step of a part or clip moved by a number (`content/positions.ts`), shared with Meshs assets. */
+export const positionsSchema = z.union([
   z.strictObject({ start: num(-100000, 100000), step: num(-100000, 100000) }),
   z.strictObject({ table: z.array(num(-100000, 100000)).check(z.minLength(1), z.maxLength(32)) }),
 ]);
@@ -68,7 +69,7 @@ export const modelPartSchema = z.strictObject({
   travel: num(-3600, 3600),
   input: z.enum(['in', 'value']),
   seconds: z._default(num(0, 10), 0.4),
-  positions: z.optional(positions),
+  positions: z.optional(positionsSchema),
 });
 export type ModelPart = z.infer<typeof modelPartSchema>;
 
@@ -82,7 +83,7 @@ export const modelClipSchema = z.strictObject({
   id: partId,
   name: nodeName,
   input: z.enum(['in', 'value', 'loop']),
-  positions: z.optional(positions),
+  positions: z.optional(positionsSchema),
 });
 export type ModelClip = z.infer<typeof modelClipSchema>;
 

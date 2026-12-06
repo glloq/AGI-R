@@ -1210,7 +1210,9 @@ export class MeshEditorModel {
 
   updatePart(id: string, patch: Partial<Omit<AssetPart, 'id' | 'node'>>, key?: string) {
     if (!this.asset.config.parts.some(part => part.id === id)) return false;
-    return this.setParts('Régler la pièce mobile', this.asset.config.parts.map(part => (part.id === id ? { ...part, ...patch } : part)), key);
+    // A setting given as undefined is removed from the document (notches cleared).
+    const merge = (part: AssetPart) => Object.fromEntries(Object.entries({ ...part, ...patch }).filter(([, value]) => value !== undefined)) as AssetPart;
+    return this.setParts('Régler la pièce mobile', this.asset.config.parts.map(part => (part.id === id ? merge(part) : part)), key);
   }
 
   removePart(id: string) {

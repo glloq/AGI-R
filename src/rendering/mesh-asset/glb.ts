@@ -38,7 +38,7 @@ export function assetManifest(asset: MeshAsset, resolve?: AssetResolver): ModelM
     role: asset.config.parts.length ? 'articulated' : asset.config.role === 'articulated' ? 'decor' : asset.config.role,
     // The asset's collision boxes (lot M10), as fractions of the box measured above.
     solid: asset.config.solid, axis: asset.config.axis, colliders: manifestColliders(asset, { size, center: summary.center }).boxes, clips: [],
-    parts: asset.config.parts.map(part => ({ id: part.id, node: partNodeName(part.id), kind: part.kind, axis: part.axis, travel: part.travel, input: part.input, seconds: part.seconds })),
+    parts: asset.config.parts.map(part => ({ id: part.id, node: partNodeName(part.id), kind: part.kind, axis: part.axis, travel: part.travel, input: part.input, seconds: part.seconds, ...(part.positions ? { positions: part.positions } : {}) })),
   });
 }
 

@@ -226,7 +226,14 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
     { name: 'align', run: () => model.align(axis(), pick(['min', 'center', 'max'] as const)!) },
     { name: 'origin', run: () => model.originToBase() },
     { name: 'clean', run: () => model.clean() },
-    { name: 'part', run: () => { if (next() < 0.5) model.addPart(); else { const part = pick(model.asset.config.parts ?? []); if (part) model.removePart(part.id); } } },
+    { name: 'part', run: () => {
+      if (next() < 0.4) { model.addPart(); return; }
+      const part = pick(model.asset.config.parts ?? []);
+      if (!part) return;
+      // Notches of a part moved by a number (document v4), or none, or the part removed.
+      if (next() < 0.5) model.updatePart(part.id, { input: 'value', positions: next() < 0.3 ? undefined : { table: Array.from({ length: 1 + Math.floor(next() * 5) }, () => Math.round(amount(-50, 150))) } });
+      else model.removePart(part.id);
+    } },
     { name: 'collider', run: () => { if (next() < 0.4) model.addCollider(); else model.setCollider(next() < 0.7); } },
     { name: 'pivot', run: () => {
       // A side of the box or the selection, or the « Pivot » tool's arrows (a world vector).

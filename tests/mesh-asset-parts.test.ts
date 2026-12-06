@@ -5,6 +5,8 @@ import { addMeshNode, groupNodes, removeNodes, setPivot } from '../src/content/m
 import { partLayout, partMotion, partOfNode, pivotPoint, posedMatrices } from '../src/content/mesh-asset-parts';
 import { transformPoint } from '../src/geometry/matrix';
 import { MeshEditorModel } from '../src/apps/mesh-editor/model';
+import { readNotches } from '../src/content/positions';
+import { partTarget } from '../src/content/model-manifest';
 import { buildPrimitive } from '../src/geometry/primitives';
 import { analyseModel, findPartNode, ModelRig } from '../src/rendering/imported-model';
 import { compileAssetGlb } from '../src/rendering/mesh-asset/glb';
@@ -152,6 +154,41 @@ describe('pièces mobiles (M10)', () => {
     } finally {
       analysed.dispose();
     }
+  });
+});
+
+describe('crans d’une pièce commandée par un nombre (document v4)', () => {
+  test('écrits comme l’auteur les tape, publiés dans le manifeste, suivis par le moteur des salles', async () => {
+    expect(readNotches('0 25 50 75')).toEqual({ start: 0, step: 25 });
+    expect(readNotches('0 25 50 100')).toEqual({ table: [0, 25, 50, 100] });
+    expect(readNotches('0; 12,5; 100')).toEqual({ table: [0, 12.5, 100] });
+    expect(readNotches('0, 40, -10')).toEqual({ table: [0, 40, -10] });
+    expect(readNotches('  ')).toBeUndefined();
+    expect(readNotches('0 abc')).toMatch(/nombres en %/);
+    expect(readNotches(Array.from({ length: 33 }, () => '1').join(' '))).toMatch(/32 au plus/);
+    const { asset, door } = cabinet();
+    const lever = withParts(asset, [{ id: 'porte', node: door, kind: 'turn', axis: 'y', travel: 120, input: 'value', seconds: 0.4, positions: { table: [0, 25, 100] } }]);
+    const { manifest } = await compileAssetGlb(lever);
+    expect(manifest.parts[0]!.positions).toEqual({ table: [0, 25, 100] });
+    // The number 2 puts the door at a quarter of its swing; 3 at full swing; past the last, the last.
+    expect([1, 2, 3, 4].map(n => partTarget(manifest.parts[0]!, undefined, n))).toEqual([0, 0.25, 1, 1]);
+    // Without notches, nothing is written: 1 at rest, 2 at full travel.
+    const plain = await compileAssetGlb(withParts(asset, [{ id: 'porte', node: door, kind: 'turn', axis: 'y', travel: 120, input: 'value', seconds: 0.4 }]));
+    expect(plain.manifest.parts[0]).not.toHaveProperty('positions');
+  });
+
+  test('dans l’atelier : régler les crans, les retirer (une étape chacun)', () => {
+    let n = 0;
+    const model = new MeshEditorModel({ newId: () => `ast-${(++n).toString(16).padStart(16, '0')}`, now: () => NOW });
+    model.addPrimitive('box');
+    model.addPart();
+    const id = model.asset.config.parts[0]!.id;
+    expect(model.updatePart(id, { input: 'value', positions: { start: 0, step: 50 } })).toBe(true);
+    expect(model.asset.config.parts[0]!.positions).toEqual({ start: 0, step: 50 });
+    expect(model.updatePart(id, { positions: undefined })).toBe(true);
+    expect(model.asset.config.parts[0]).not.toHaveProperty('positions');
+    model.undo();
+    expect(model.asset.config.parts[0]!.positions).toEqual({ start: 0, step: 50 });
   });
 });
 

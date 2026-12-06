@@ -86,3 +86,38 @@ test('Meshs : rendre une porte mobile, placer son pivot, essayer, publier, la re
   await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
   await expect(canvas).toHaveAttribute('data-model-parts', new RegExp(`${id}=0\\.00`));
 });
+
+test('Meshs : crans d’une pièce commandée par un nombre — tapés, essayés, gardés', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=sandbox');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await expect(page.locator('[data-mesh-dock]')).toBeVisible();
+  const host = page.locator('[data-mesh-viewport]');
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="configure"]').click();
+  await page.locator('[data-mesh-part-add]').click();
+  const id = (await page.locator('[data-mesh-part]').getAttribute('data-mesh-part'))!;
+  // Moved by a number: the notches appear, two by default (rest, full travel).
+  await page.locator(`[data-mesh-field="part-${id}-input"]`).selectOption('value');
+  const notches = page.locator(`[data-mesh-field="part-${id}-positions"]`);
+  await expect(notches).toHaveValue('');
+  await expect(page.locator(`[data-mesh-part-notch^="${id}:"]`)).toHaveCount(2);
+  // Three notches typed with a decimal comma: kept as a table, one try button each.
+  await notches.fill('0; 12,5; 100');
+  await notches.press('Enter');
+  await expect(page.locator('[data-mesh-part]')).toContainText('Crans : 0%, 12,5%, 100%.');
+  await expect(page.locator(`[data-mesh-field="part-${id}-positions"]`)).toHaveValue('0 12.5 100');
+  await expect(page.locator(`[data-mesh-part-notch^="${id}:"]`)).toHaveCount(3);
+  await page.locator(`[data-mesh-part-notch="${id}:2"]`).click();
+  await expect(host).toHaveAttribute('data-mesh-posed', 'true');
+  // The try slider shows it (to its step of 0.01).
+  await expect(page.locator(`[data-mesh-part-try="${id}"]`)).toHaveValue(/^0\.1[23]$/);
+  // Unreadable: said, and nothing changes.
+  await page.locator(`[data-mesh-field="part-${id}-positions"]`).fill('0 beaucoup');
+  await page.locator(`[data-mesh-field="part-${id}-positions"]`).press('Enter');
+  await expect(page.locator('[data-mesh-message]')).toContainText('des nombres en %');
+  await expect(page.locator(`[data-mesh-field="part-${id}-positions"]`)).toHaveValue('0 12.5 100');
+});

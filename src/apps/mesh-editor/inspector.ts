@@ -1,6 +1,7 @@
 import { ASSET_PART_LIMIT, assetFamilies, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart } from '../../content/mesh-asset';
 import { partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
 import { MODEL_LIMITS, modelRoleLabels, modelRoles, type ModelRole } from '../../content/model-manifest';
+import { positionAt, positionsText, readNotches, type Positions } from '../../content/positions';
 import type { Vec3 } from '../../geometry/mesh';
 import { button, check, choice, h, type Pair } from '../terminal-editor/dom';
 import type { MeshEditorModel } from './model';
@@ -40,6 +41,13 @@ function vector(label: string, value: readonly number[], change: (value: Vec3) =
     return control;
   });
   return h('div', { className: 'mesh-field mesh-vector' }, h('span', { textContent: label }), ...fields);
+}
+
+/** The notches written as the author types them: values in percent, one per step (a regular run shows three). */
+function notchValues(positions: Positions | undefined): number[] {
+  if (!positions) return [];
+  if ('table' in positions) return positions.table;
+  return positions.step === 0 ? [positions.start] : [0, 1, 2].map(k => positions.start + k * positions.step);
 }
 
 function numberField(label: string, value: number, change: (value: number) => void, options: { step?: number; min?: number; max?: number; data?: string } = {}) {
@@ -267,6 +275,27 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     axis.dataset.meshField = field('axis');
     const input = choice([['in', 'Entrée (fermé/ouvert)'], ['value', 'Valeur 0–1']], part.input, value => model.updatePart(part.id, { input: value as AssetPart['input'] }), 'Commandée par');
     input.dataset.meshField = field('input');
+    // Notches of a part moved by a number (version 4): the share of the travel for steps 1, 2, 3…
+    const notchRows: HTMLElement[] = [];
+    if (part.input === 'value') {
+      const notches = h('input', { type: 'text', value: notchValues(part.positions).map(value => String(value)).join(' '), placeholder: '0 100' });
+      notches.dataset.meshField = field('positions');
+      notches.title = 'Part de la course pour le nombre reçu 1, 2, 3… en % (ex. 0 25 50 100). Vide : 1 au repos, 2 à fond.';
+      notches.setAttribute('aria-label', `Crans de ${part.id} (%)`);
+      notches.onchange = () => {
+        const read = readNotches(notches.value);
+        if (typeof read === 'string') { model.report(read); notches.value = notchValues(part.positions).join(' '); return; }
+        model.updatePart(part.id, { positions: read });
+      };
+      notchRows.push(h('label', { className: 'mesh-field' }, h('span', { textContent: 'Crans (%)' }), notches));
+      const steps = part.positions ? ('table' in part.positions ? part.positions.table.length : part.positions.step === 0 ? 1 : 3) : 2;
+      const shown = part.positions ?? { start: 0, step: 100 };
+      notchRows.push(h('p', { className: 'mesh-note', textContent: part.positions ? `Crans : ${positionsText(part.positions, '%')}.` : 'Sans crans : 1 au repos, 2 à fond.' }));
+      notchRows.push(h('div', { className: 'mesh-row' }, ...Array.from({ length: steps }, (_, k) => {
+        const share = positionAt(shown, k + 1) / 100;
+        return button(String(k + 1), () => { model.setPreview(part.id, share); draw(); }, `Essayer le cran ${k + 1} (${Math.round(share * 100)} % de la course)`, { meshPartNotch: `${part.id}:${k + 1}` });
+      })));
+    }
     const tryout = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(model.preview.get(part.id) ?? 0) });
     tryout.setAttribute('aria-label', `Essayer ${part.id}`);
     tryout.dataset.meshPartTry = part.id;
@@ -277,6 +306,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       numberField(part.kind === 'turn' ? 'Course (°)' : 'Course (m)', part.travel, value => model.updatePart(part.id, { travel: value }), part.kind === 'turn' ? { step: 5, min: -3600, max: 3600, data: field('travel') } : { step: 0.05, min: -10, max: 10, data: field('travel') }),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Commandée par' }), input),
       numberField('Durée (s)', part.seconds, value => model.updatePart(part.id, { seconds: value }), { step: 0.1, min: 0, max: 10, data: field('seconds') }),
+      ...notchRows,
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Essayer' }), tryout),
       h('div', { className: 'mesh-row' },
         button('Choisir', () => model.select([part.node]), 'Sélectionner l’élément de cette pièce', { meshPartSelect: part.id }),

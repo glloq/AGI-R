@@ -1,5 +1,27 @@
 # État du prototype AGI-R
 
+## Meshs : crans des pièces mobiles (document v4) (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `e197d21`. Document : docs/49 § 7.6.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié matériel.**
+
+- **Document d'asset v4** : `positions` d'une pièce (part de la course en % pour le nombre reçu 1, 2, 3…), même schéma que les modèles importés (`positionsSchema` exporté de `model-manifest.ts`). Migration v3 → v4 explicite, sans perte ; les sources embarquées dans les GLB et les assets stockés passent par elle.
+- **Publication** : crans écrits dans le manifeste ; `partTarget` du moteur des salles les suit (vérifié : 0, ¼, 1, 1 pour les nombres 1 à 4 avec « 0 25 100 »).
+- **Atelier** :
+  - « Crans (%) » pour une pièce commandée par une valeur (virgule décimale acceptée, 32 au plus) ;
+  - texte lisible des crans ; un bouton d'essai par cran ;
+  - saisie illisible refusée avec un message ;
+  - réglage retiré du document quand il est vidé.
+- **Tests** :
+  - `tests/mesh-asset-parts.test.ts` (13, dont 2 nouveaux) ;
+  - `tests/mesh-asset.test.ts` (migration v3 → v4) ;
+  - étape « part » du chaos avec crans au hasard (manifestes publiés validés par le schéma) ;
+  - `tests/e2e/meshs-parts.spec.ts` (2).
+- **Vérifications** : `typecheck`, `lint`, graphe des couches, vitest complet ; navigateur : `meshs-parts` (2/2).
+- **Limites** : pas de clips d'animation réglables dans l'atelier ; une suite régulière tapée montre ses trois premiers crans.
+- **Prochaine tâche** : audit suivant (ancres bloquées faute de consommateur ; voir les clips d'animation d'assets).
+
 ## Animer : gestes visibles dans la Timeline, geste coupé au Diagnostic (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `c263621`. Documents : docs/36 § 12.7, docs/39 (tableau des remarques).
