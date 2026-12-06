@@ -1,4 +1,4 @@
-import { terminalsSchema, type TerminalProgram, type TerminalProgramInput } from './terminals';
+import { NEW_TERMINAL_THEME, terminalsSchema, type TerminalProgram, type TerminalProgramInput } from './terminals';
 
 /**
  * Models of terminal programs (docs/47 § 18). Choosing one in the Lab copies it into the room:
@@ -34,7 +34,7 @@ export function passwordProgram(id: string, entity: string, label: string, ask: 
   if (!answers.length) throw new Error('Au moins une réponse acceptée.');
   const solved = { var: 'solved', is: true } as const;
   return {
-    id, entity, label, template: 'password', mode: 'hybrid', start: 'password',
+    id, entity, label, template: 'password', mode: 'hybrid', start: 'password', theme: NEW_TERMINAL_THEME,
     matching: { case: false, accents: true, spaces: false },
     variables: [{ id: 'solved', label: 'Mot de passe trouvé', kind: 'flag', initial: false, scope: 'terminal' }],
     dialogues: [{ id: 'password', label: 'Mot de passe', nodes: [
@@ -215,7 +215,8 @@ export const terminalTemplates: readonly TerminalTemplate[] = [
 export function fromTemplate(key: string, id: string, entity: string, label?: string): TerminalProgram {
   const template = terminalTemplates.find(item => item.key === key);
   if (!template) throw new Error(`Modèle de terminal inconnu : ${key}`);
-  return terminalsSchema.parse([structuredClone(template.make(id, entity, label))])[0]!;
+  // A new terminal takes today's look (docs/50); a model may still choose its own.
+  return terminalsSchema.parse([{ theme: NEW_TERMINAL_THEME, ...structuredClone(template.make(id, entity, label)) }])[0]!;
 }
 
 /** An independent copy of a program under a new id (and entity): ids inside stay, they are local to it. */

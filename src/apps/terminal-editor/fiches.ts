@@ -70,7 +70,7 @@ export function appearanceFiche(page: FichePage, target: TerminalProgram): HTMLE
     setApproach('camera', { ...approach.camera, [key]: value });
   };
   const fiche = h('div', { className: 'term-fiche', dataset: { termFiche: 'appearance' } },
-    field('Couleurs du texte', choice(terminalThemes.map(theme => [theme, terminalThemeWords[theme]] as const), target.theme, value => set('theme', value), undefined, 'general.theme')),
+    field('Apparence de l’écran', choice(terminalThemes.map(theme => [theme, terminalThemeWords[theme]] as const), target.theme, value => set('theme', value), undefined, 'general.theme')),
     field('Expression au repos', choice([['', '— celle de la console —'], ...faceWords], target.idleFace, value => set('idleFace', value || undefined), undefined, 'general.idleFace')),
     field('Défilement lettre par lettre', check(target.typing, value => set('typing', value), undefined, 'general.typing')),
     fold(page, 'general.approach', 'Approche du robot et cadrage', approachFields()));

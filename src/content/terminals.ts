@@ -456,10 +456,20 @@ export function variableStart(variable: TerminalVariable): VariableValue {
 export const terminalViews = ['shoulder', 'screen', 'manual'] as const;
 export type TerminalViewMode = (typeof terminalViews)[number];
 export const terminalViewWords: Record<TerminalViewMode, string> = { shoulder: 'Par-dessus l’épaule du robot', screen: 'Face à l’écran', manual: 'Réglée à la main' };
-/** Colours of the text of a session (v43): green phosphor, amber, ice blue, white paper. */
-export const terminalThemes = ['phosphor', 'amber', 'ice', 'paper'] as const;
+/**
+ * Look of a session: green phosphor, amber, ice blue, white paper (v43), and a cartoon messenger
+ * with a green or a brown header (v46, docs/50) — bubbles on a dotted background.
+ */
+export const terminalThemes = ['phosphor', 'amber', 'ice', 'paper', 'chat-green', 'chat-brown'] as const;
 export type TerminalTheme = (typeof terminalThemes)[number];
-export const terminalThemeWords: Record<TerminalTheme, string> = { phosphor: 'Phosphore vert', amber: 'Ambre', ice: 'Bleu glacier', paper: 'Papier (clair)' };
+export const terminalThemeWords: Record<TerminalTheme, string> = {
+  phosphor: 'Phosphore vert', amber: 'Ambre', ice: 'Bleu glacier', paper: 'Papier (clair)',
+  'chat-green': 'Messagerie (en-tête vert)', 'chat-brown': 'Messagerie (en-tête marron)',
+};
+/** The messenger themes: bubbles, the console's face in the header, quick replies. */
+export const isChatTheme = (theme: TerminalTheme) => theme.startsWith('chat-');
+/** The look of a terminal created from now on (an older one keeps its own). */
+export const NEW_TERMINAL_THEME: TerminalTheme = 'chat-green';
 
 /**
  * How the robot comes to the terminal (docs/47 § 4.1). Absent fields are worked out: the robot
