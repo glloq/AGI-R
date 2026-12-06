@@ -469,6 +469,11 @@ export class World {
       powered: () => (consoleEntity ? this.consoles.get(id)?.power === true : this.terminals?.powers.get(id) !== false),
       global: item => this.globals.get(item),
       setGlobal: (item, value) => { this.globals.set(item, value); },
+      // v44 (docs/49): a step of the objectives, as the level-state block reads it.
+      objective: step => {
+        const index = this.room.objectives?.steps.findIndex(item => item.id === step) ?? -1;
+        return index >= 0 && this.objectiveCheck?.proven.includes(index) === true;
+      },
       label: item => this.entities.get(item)?.label ?? this.room.memories?.find(memory => memory.id === item)?.label ?? item,
       send: (message, correlation) => {
         this.reactions?.post(message);

@@ -1,9 +1,9 @@
 import * as z from 'zod/mini';
 import { compareValue, termHolds, type Memory, type TerminalEvent, type TerminalOp } from '../content/reactions';
 import {
-  commandNames, DEFAULT_MATCHING, hintLevels, nextNode, normalizeInput, TERMINAL_LIMITS, typingModes, variableStart,
-  type Dialogue, type DialogueNode, type Matcher, type TerminalCommand, type TerminalCondition, type TerminalEffect, type TerminalHint,
-  type TerminalInbound, type TerminalMode, type TerminalProgram, type TerminalResponse, type TerminalTerm, type VariableValue,
+  commandNames, DEFAULT_MATCHING, expandedTerms, hintLevels, nextNode, normalizeInput, TERMINAL_LIMITS, typingModes, variableStart,
+  type Dialogue, type DialogueNode, type Matcher, type TerminalBlock, type TerminalCommand, type TerminalCondition, type TerminalEffect, type TerminalHint,
+  type TerminalInbound, type TerminalMode, type TerminalProgram, type TerminalResponse, type TerminalTerm, type TerminalTopic, type VariableValue,
 } from '../content/terminals';
 import { faceIds, type FaceId } from '../content/console-faces';
 import type { CapabilityId } from '../content/level-settings';
@@ -41,6 +41,8 @@ export interface TerminalHost {
   /** Variables of scope « game », shared by every room. */
   global(id: string): VariableValue | undefined;
   setGlobal(id: string, value: VariableValue): void;
+  /** v45 (docs/49): this step of the level's objectives is reached. Absent: no objective is. */
+  objective?(id: string): boolean;
   /** A name for a signal (diagnostics only). */
   label?(id: string): string;
   // ---- Intentions --------------------------------------------------------------------------
@@ -101,6 +103,10 @@ export const terminalStateSchema = z.strictObject({
   awaits: z.array(z.strictObject({ key: z.string(), message: z.string(), until: z.nullable(finite), correlation: z.int() })),
   delayed: z.array(z.strictObject({ key: z.string(), at: finite, correlation: z.int() })),
   correlation: z.int(),
+  /** v45 (docs/49): threads told, threads waiting for a free moment, live threads whose condition held at the last check. */
+  told: z._default(z.array(z.string()), []),
+  pending: z._default(z.array(z.string()), []),
+  armed: z._default(z.array(z.string()), []),
 });
 export type TerminalState = z.infer<typeof terminalStateSchema>;
 
@@ -157,6 +163,8 @@ function hash(text: string) {
 
 const SPEAK_SECONDS_PER_CHAR = 0.035;
 const LINES_KEPT = 200;
+/** Live threads read more than signals: checked this often too (docs/49), never at every frame. */
+const TOPIC_CHECK_SECONDS = 0.25;
 
 export class TerminalEngine {
   private state: TerminalState;
@@ -165,6 +173,11 @@ export class TerminalEngine {
   private readonly patterns = new Map<string, RegExp>();
   private readonly hints: ReadonlyMap<string, TerminalHint>;
   private readonly inbound: ReadonlyMap<string, TerminalInbound>;
+  private readonly topics: ReadonlyMap<string, TerminalTopic>;
+  private readonly blocks: ReadonlyMap<string, TerminalBlock>;
+  /** Threads told as soon as their condition becomes true (checked on events and every 0.25 s). */
+  private readonly live: readonly TerminalTopic[];
+  private nextCheck = 0;
   private readonly responsesByKey = new Map<string, TerminalResponse>();
   /** Messages and signals an inbound reaction listens to (the manager only hands those). */
   readonly listens: ReadonlySet<string>;
@@ -188,6 +201,10 @@ export class TerminalEngine {
     program.greeting.forEach(response => this.responsesByKey.set(`g:${response.id}`, response));
     program.unknown.forEach(response => this.responsesByKey.set(`u:${response.id}`, response));
     program.inbound.forEach(inbound => this.responsesByKey.set(`i:${inbound.id}`, inbound.response));
+    program.topics.forEach(topic => this.responsesByKey.set(`t:${topic.id}`, topic.response));
+    this.topics = new Map(program.topics.map(topic => [topic.id, topic]));
+    this.blocks = new Map(program.blocks.map(block => [block.id, block]));
+    this.live = program.topics.filter(topic => topic.when === 'live');
     this.hints = new Map(program.hints.map(hint => [hint.id, hint]));
     this.inbound = new Map(program.inbound.map(item => [item.id, item]));
     const listens = new Set<string>();
@@ -197,6 +214,15 @@ export class TerminalEngine {
       if ('entity' in item.on) entities.add(item.on.entity);
     }
     for (const dialogue of program.dialogues) for (const node of dialogue.nodes) if (node.type === 'wait-signal') listens.add(node.message);
+    // A live thread hears what its condition reads (blocks opened): told on the event, not a tick later.
+    for (const topic of this.live) {
+      for (const term of expandedTerms(program, topic.if)) {
+        if ('entity' in term) entities.add(term.entity);
+        else if ('memory' in term) entities.add(term.memory);
+        else if ('zone' in term) entities.add(term.zone);
+        else if ('received' in term) listens.add(term.received);
+      }
+    }
     for (const { response } of this.allResponses()) if (response.await) listens.add(response.await.message);
     this.listens = listens;
     this.entities = entities;
@@ -215,6 +241,7 @@ export class TerminalEngine {
       vars: Object.fromEntries(this.program.variables.filter(variable => variable.scope === 'terminal').map(variable => [variable.id, variableStart(variable)])),
       received: [], face: null, image: null, speaking: -1, lines: [], seq: 0, session: null, suspended: null,
       queue: [], notices: 0, awaits: [], delayed: [], correlation: 0,
+      told: [], pending: [], armed: [],
     };
   }
 
@@ -326,25 +353,52 @@ export class TerminalEngine {
     if ('capability' in term) { const can = this.host.capability(term.capability); return { value: can, holds: can }; }
     if ('mode' in term) return { value: this.mode, holds: this.mode === term.mode };
     if ('received' in term) { const got = this.state.received.includes(term.received); return { value: got, holds: got }; }
+    if ('zone' in term) { const inside = this.host.signal(term.zone) === true; return { value: inside, holds: inside === term.is }; }
+    if ('objective' in term) { const done = this.host.objective?.(term.objective) === true; return { value: done, holds: done === term.done }; }
+    if ('topic' in term) { const told = this.state.told.includes(term.topic); return { value: told, holds: told === term.told }; }
+    if ('block' in term) {
+      // A block is read like a term; the validator refuses cycles, the depth guard stops any left.
+      const block = this.blocks.get(term.block);
+      if (!block || this.blockDepth >= TERMINAL_LIMITS.blocks) return { value: undefined, holds: false };
+      const known = this.blockValues?.get(term.block);
+      if (known !== undefined) return { value: known, holds: known === term.is };
+      this.blockDepth++;
+      try {
+        const value = this.walkCondition(block.if);
+        this.blockValues?.set(term.block, value);
+        return { value, holds: value === term.is };
+      } finally { this.blockDepth--; }
+    }
     const arg = this.state.session?.args[term.arg];
     return { value: arg, holds: arg !== undefined && (term.equals === undefined || arg === normalizeInput(term.equals, this.program.matching)) };
   }
 
   private currentUses = 0;
 
+  private blockDepth = 0;
+  /** During one check of the live threads, each block is read once (nothing changes meanwhile). */
+  private blockValues: Map<string, boolean> | undefined;
+  private traced: TermTrace[] | undefined;
+
+  private walkCondition(item: TerminalCondition): boolean {
+    if ('all' in item) { let ok = true; for (const part of item.all) if (!this.walkCondition(part)) ok = false; return ok; }
+    if ('any' in item) { let ok = false; for (const part of item.any) if (this.walkCondition(part)) ok = true; return ok; }
+    if ('not' in item) return !this.walkCondition(item.not);
+    const { value, holds } = this.termValue(item);
+    // The terms of a block are traced inside it: the trace shows the block's own term only.
+    if (this.traced && this.blockDepth === 0) this.traced.push({ term: item, value, holds });
+    return holds;
+  }
+
   /** Evaluates a condition (with every term traced when the Lab's diagnostics are on). */
   evaluate(condition: TerminalCondition | undefined): ConditionTrace {
     if (!condition) return { holds: true, terms: [] };
+    const outer = this.traced;
     const terms: TermTrace[] = [];
-    const walk = (item: TerminalCondition): boolean => {
-      if ('all' in item) { let ok = true; for (const part of item.all) if (!walk(part)) ok = false; return ok; }
-      if ('any' in item) { let ok = false; for (const part of item.any) if (walk(part)) ok = true; return ok; }
-      if ('not' in item) return !walk(item.not);
-      const { value, holds } = this.termValue(item);
-      if (this.tracing) terms.push({ term: item, value, holds });
-      return holds;
-    };
-    return { holds: walk(condition), terms };
+    this.traced = this.tracing ? terms : undefined;
+    try {
+      return { holds: this.walkCondition(condition), terms };
+    } finally { this.traced = outer; }
   }
 
   private holds(condition: TerminalCondition | undefined) {
@@ -480,6 +534,8 @@ export class TerminalEngine {
     // What arrived while the player was away, by priority then in order.
     this.deliverStored();
     for (const inbound of this.program.inbound) if (inbound.on.on === 'connected') this.trigger(inbound, this.nextCorrelation());
+    // A thread: one waiting since the player left, or else the first that applies now (docs/49).
+    if (!this.state.suspended) this.tellAtConnection();
     if (this.state.suspended) {
       const { frame, stack } = this.state.suspended;
       this.state.suspended = null;
@@ -487,6 +543,7 @@ export class TerminalEngine {
       this.state.session.stack = stack;
       this.enter(frame);
     } else if (!this.state.session.frame && this.program.start) this.start(this.program.start, undefined, false);
+    this.checkTopics();
     this.revision++;
     return { ok: true };
   }
@@ -651,6 +708,77 @@ export class TerminalEngine {
     session.wait = null;
   }
 
+  // ---- Threads of discussion (v45, docs/49) -------------------------------------------------------
+
+  /** A thread may still be told: never told yet, or one told each time its moment comes. */
+  private untold(topic: TerminalTopic) {
+    return !topic.once || !this.state.told.includes(topic.id);
+  }
+
+  /** Highest priority first; same priority, the order of the program (never chance). */
+  private byPriority(topics: readonly TerminalTopic[]) {
+    const order = new Map(this.program.topics.map((topic, index) => [topic.id, index]));
+    return [...topics].sort((a, b) => b.priority - a.priority || order.get(a.id)! - order.get(b.id)!);
+  }
+
+  /** Tells a thread: its response (words, effects, and usually a conversation). */
+  private tell(topic: TerminalTopic, correlation = this.nextCorrelation()) {
+    this.state.pending = this.state.pending.filter(id => id !== topic.id);
+    if (!this.state.told.includes(topic.id)) this.state.told.push(topic.id);
+    this.diagnose('response', `fil « ${topic.label} » raconté`, { correlation });
+    this.host.event('topic', topic.id);
+    this.respond(`t:${topic.id}`, topic.response, correlation, true);
+  }
+
+  /** At connection: a thread kept for the player first, else the first connection thread whose condition holds. */
+  private tellAtConnection() {
+    const waiting = this.byPriority(this.state.pending.flatMap(id => this.topics.get(id) ?? []));
+    let next = waiting[0];
+    if (!next) {
+      for (const topic of this.byPriority(this.program.topics.filter(item => item.when === 'connection' && this.untold(item)))) {
+        const condition = this.evaluate(topic.if);
+        this.diagnose(condition.holds ? 'response' : 'rejected', `fil « ${topic.label} » : ${condition.holds ? 'sa condition est vraie' : 'condition fausse'}`, { priority: topic.priority, condition });
+        if (condition.holds) { next = topic; break; }
+      }
+    }
+    if (next) this.tell(next);
+  }
+
+  /**
+   * Live threads: a condition that has just become true keeps its thread for the player (told at
+   * once if the player is there and free). Edges only: a thread is told again only after its
+   * condition was false (and when it is not « once »).
+   */
+  private checkTopics() {
+    this.blockValues = new Map();
+    try {
+      for (const topic of this.live) {
+        const holds = this.untold(topic) && this.holds(topic.if);
+        const armed = this.state.armed.includes(topic.id);
+        if (holds && !armed) {
+          this.state.armed.push(topic.id);
+          if (!this.state.pending.includes(topic.id)) this.state.pending.push(topic.id);
+          this.diagnose('event', `fil « ${topic.label} » : sa condition devient vraie`);
+          this.revision++;
+        } else if (!holds && armed) this.state.armed = this.state.armed.filter(id => id !== topic.id);
+      }
+    } finally { this.blockValues = undefined; }
+    this.flushTopics();
+  }
+
+  /** A thread waiting is told when the player is there and no conversation is in progress. */
+  private flushTopics() {
+    const session = this.state.session;
+    if (!session || session.frame || !this.state.pending.length || this.unavailable() !== undefined) return;
+    const [next] = this.byPriority(this.state.pending.flatMap(id => this.topics.get(id) ?? []));
+    if (next) { this.tell(next); this.revision++; }
+  }
+
+  /** Threads told so far (the Lab shows them). */
+  get toldTopics(): readonly string[] {
+    return this.state.told;
+  }
+
   // ---- The player acts ------------------------------------------------------------------------------
 
   /** A line typed by the player: the answer of an input node, or a command. */
@@ -688,6 +816,7 @@ export class TerminalEngine {
     } else if (!this.view().typing) {
       this.print('error', this.mode === 'auth' ? 'Identification requise.' : this.state.locked ? (this.program.lockedText ?? 'Terminal verrouillé.') : this.mode === 'event' ? 'Séquence en cours.' : 'Saisie indisponible : choisissez une réponse.');
     } else this.interpret(typed);
+    this.checkTopics();
     this.diagnose('input', 'traitement terminé', { cost: Math.round((performance.now() - started) * 1000) });
     this.revision++;
     return true;
@@ -874,6 +1003,7 @@ export class TerminalEngine {
       else session.frame = { dialogue, node: next };
     }
     this.run();
+    this.checkTopics();
     this.revision++;
     return true;
   }
@@ -948,6 +1078,7 @@ export class TerminalEngine {
         : 'entity' in on && on.entity === event.entity && (on.on === 'changes' || (on.on === 'turns-on' ? event.value === true : event.value !== true && event.before === true));
       if (hit) this.trigger(inbound, correlation);
     }
+    this.checkTopics();
     if (this.tracing && event.kind === 'message') this.diagnose('signal-in', 'traité', { correlation, cost: Math.round((performance.now() - started) * 1000) });
     this.revision++;
   }
@@ -1115,6 +1246,11 @@ export class TerminalEngine {
         if (response) this.respond(due.key, { ...response, delay: 0 }, due.correlation);
       }
     }
+    // Live threads read more than signals (variables, items carried, objectives): checked every 0.25 s too.
+    if ((this.live.length || this.state.pending.length) && time + 1e-9 >= this.nextCheck) {
+      this.nextCheck = time + TOPIC_CHECK_SECONDS;
+      this.checkTopics();
+    }
     if (session && !session.idleFired) {
       for (const inbound of this.program.inbound) {
         if (inbound.on.on === 'idle' && time - session.input >= inbound.on.seconds) {
@@ -1129,7 +1265,8 @@ export class TerminalEngine {
   get busy() {
     const session = this.state.session;
     return this.state.awaits.length > 0 || this.state.delayed.length > 0 || session?.wait?.until !== undefined
-      || (session !== null && this.program.inbound.some(inbound => inbound.on.on === 'idle'));
+      || (session !== null && this.program.inbound.some(inbound => inbound.on.on === 'idle'))
+      || this.live.some(topic => this.untold(topic)) || (session !== null && this.state.pending.length > 0);
   }
 
   // ---- Save --------------------------------------------------------------------------------------
@@ -1149,6 +1286,9 @@ export class TerminalEngine {
     const frames = [state.session?.frame, ...(state.session?.stack ?? []), state.suspended?.frame].filter((frame): frame is { dialogue: string; node: string } => !!frame && frame.dialogue !== '');
     if (!frames.every(frame => this.node(frame))) return false;
     if (!state.queue.every(item => this.inbound.has(item.inbound))) return false;
+    // Threads removed from the program since the save are forgotten (their state means nothing).
+    state.pending = state.pending.filter(id => this.topics.has(id));
+    state.armed = state.armed.filter(id => this.topics.has(id));
     this.state = state;
     this.revision++;
     return true;

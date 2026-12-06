@@ -130,6 +130,17 @@ export function terminalsLabRoom(): Room {
           { id: 'disk', label: 'Disquette insérée', on: { on: 'message', message: 'disquette-maintenance' }, strategy: 'interrupt', priority: 5,
             response: say('disk', 'Disquette de maintenance détectée : diagnostic disponible.', { face: 'surprised' }) },
         ],
+        // Threads of discussion (docs/49): told when the room says so, built from reusable blocks.
+        blocks: [
+          { id: 'door-done', label: 'Porte ouverte avec autorisation', if: { all: [{ memory: 'access', is: true }, { memory: 'door-open', is: true }] } },
+        ],
+        topics: [
+          { id: 'door-opened', label: 'La porte est ouverte', group: 'Porte de maintenance', when: 'live', if: { block: 'door-done', is: true },
+            response: say('opened', 'Porte de maintenance ouverte. Il reste le diagnostic.', { face: 'complete' }) },
+          { id: 'diag-reminder', label: 'Rappel du diagnostic', group: 'Porte de maintenance', when: 'connection', priority: 5,
+            if: { all: [{ topic: 'door-opened', told: true }, { command: 'diag', used: false }] },
+            response: say('reminder', 'Rappel : le diagnostic attend la disquette de maintenance.', { face: 'curious' }) },
+        ],
         approach: { distance: 0.55 },
       },
     ],

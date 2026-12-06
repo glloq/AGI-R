@@ -1,5 +1,57 @@
 # État du prototype AGI-R
 
+## Synchronisation des fils de discussion avec `main` avant fusion (2026-12-06)
+
+- `main` (`6b876c6`) a ajouté la barre des capacités et les modes du robot : **ADR 0092**, salle **v44** (`settings.robotModes`).
+- Les fils de discussion deviennent donc la salle **v45** (`toV45`, version seule) et l'**ADR 0093** (fichier renommé, renvois corrigés dans le code, les tests, docs/47 et docs/49). Prochain ADR libre : **0094**.
+- Conflits résolus : `room.ts` (deux étapes de migration à la suite), `terminals.test.ts` (on garde la version de `main`, qui suit `ROOM_SCHEMA_VERSION`), STATUS (les deux entrées sont gardées).
+- Vérifications après fusion :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npx vitest run --maxWorkers=2` : **179 fichiers, 2 754 passés, 2 ignorés** ;
+  - `npm run build` réussi ;
+  - suite navigateur : CI de la PR.
+
+## Fils de discussion et blocs logiques du terminal du niveau (F1–F4) (2026-12-06)
+
+Branche `claude/gifted-hopper-8nghgz`, après la fusion `ae9e9e7` : `2e7d3b3` (F1), `2b496f2` (F2), `c83b1ab` (F3), puis ce commit (cache des blocs, documentation). ADR 0093 (0092 au départ : renuméroté à la synchronisation, main ayant pris 0092 pour les modes du robot), [docs/49](49-fils-de-discussion.md). Salle v45 (v44 au départ, même raison).
+
+**État : implémenté et testé (unitaires et navigateur en rendu logiciel). Pas qualifié sur matériel. Pas encore essayé par un auteur.**
+
+- **Demande** : construire facilement des fils de discussion selon des déclencheurs (première interaction, énigme ou action résolue, zone…), en réutilisant la logique existante et celle des autres onglets, avec des éléments combinables (automate, Scratch) plutôt que de nouvelles commandes.
+- **F1, données et moteur** :
+  - `topics` (fils : quand, si, alors, priorité, une seule fois) et `blocks` (conditions nommées) dans le programme ;
+  - nouvelles pièces de condition `zone`, `objective`, `block`, `topic` ; cycles de blocs refusés ;
+  - moteur : un fil par connexion ; « dès que » sur front montant, gardé pendant une conversation ou hors connexion ; écoute du bus et relecture toutes les 0,25 s ; état `told` / `pending` / `armed` sauvegardé ;
+  - hôte des objectifs dans le monde et le simulateur ; événement `terminal.topic` lisible par Automatiser.
+- **F2, catalogue** : les quatre pièces dans le constructeur de conditions ; portes logiques du câblage proposées comme signaux ; phrases (`termSentence`, `conditionSentence`, `topicSentence`, `blockSentence`) ; « Vérifier » signale un « dès que » sans condition, un bloc jamais lu et un fil caché par un autre.
+- **F3, interface** :
+  - sections « Fils de discussion » et « Blocs logiques » ;
+  - cartes QUAND / SI / ALORS / RÉGLAGES ;
+  - « Partir de » (9 déclencheurs usuels), « Garder comme bloc logique », « Créer une conversation » ;
+  - fiche de bloc avec « Lu par » en mots ;
+  - aperçu : le robot mis dans les zones lues par le programme ;
+  - logique pure dans `src/content/terminal-threads.ts`.
+- **F4** : la démo (`scene=terminals`) a un bloc et deux fils ; les blocs sont mis en cache pendant un contrôle ; docs/49, ADR 0093, docs/47 § 14.
+- **Mesures** :
+  - contrôle des fils « dès que », sous Node sur Xeon 2,1 GHz, 3 essais : 15–22 µs au plafond (32 fils × 24 blocs), contre 245–350 µs sans le cache ; 0,7 µs pour la démo ;
+  - taille : `terminal-editor` 116,85 → 129,99 kB (43,08 kB gzip, chargé à l'ouverture de la page) ; `terminal-ui` inchangé (14,41 kB).
+- **Limites** :
+  - l'aperçu ne calcule ni le câblage ni les objectifs à partir des objets ;
+  - « Partir de » remplace toute la condition ;
+  - la pièce « Bloc logique » propose aussi le bloc lui-même (refusé par le validateur) ;
+  - pas de glisser-déposer ;
+  - Réglages niveau et Ghost Protocol inchangés.
+- **Tests** :
+  - `tests/terminal-topics.test.ts` (17 tests) ;
+  - `terminal-parts.test.ts` : salle de test avec objectifs, bloc et fil ;
+  - navigateur : nouveau `tests/e2e/terminal-topics.spec.ts`.
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npx vitest run --maxWorkers=2` : **178 fichiers, 2 744 passés, 2 ignorés** ;
+  - `npm run build` réussi ;
+  - navigateur en local (polices de la CI) : `terminal-topics`, `terminal-forms`, `terminal-editor`, `terminals`, `test-from-ateliers`, `ghost-protocol` : **11 passés**. La suite complète n'a pas été relancée en local ; elle l'est par la CI d'une PR.
+- **Prochaine tâche** : essai par l'auteur ; une pièce « bloc » qui n'offre pas le bloc lui-même ; « ajouter ce déclencheur » à une condition existante ; aperçu du câblage.
+
 ## Synchronisation avec `main` avant fusion : barre des capacités et modes du robot (2026-12-06)
 
 Branche `claude/wizardly-fermi-s8krn5` (`5c423fb`) fusionnée avec `main` (`ae9e9e7`, 10 commits : page du terminal du niveau U1–U7, « Tester » depuis un atelier).
