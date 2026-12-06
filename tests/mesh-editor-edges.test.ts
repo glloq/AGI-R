@@ -319,6 +319,45 @@ describe('atelier Meshs : mode Arête', () => {
     expect(diagnose(model.activeMesh!).closed).toBe(true);
   });
 
+  test('Relier en Symétrie X : l’image de l’arête est faite de l’autre côté, en une étape ; sa propre image : une seule', () => {
+    const model = editor();
+    model.addPrimitive('plane', { w: 2, d: 1, cx: 2, cz: 1 });
+    model.setMode('model');
+    model.setElement('vertex');
+    model.setModelMirror(true);
+    const id = model.selection.active!;
+    const mesh = model.activeMesh!;
+    const at = (x: number, z: number) => mesh.positions.findIndex((_, i) => i % 3 === 0 && Math.abs(mesh.positions[i]! - x) < 1e-6 && Math.abs(mesh.positions[i + 2]! - z) < 1e-6) / 3;
+    const faces = mesh.faces.length;
+    // A diagonal of the +X quad: its image, in the −X quad, is joined too.
+    model.selectElements(id, [], [at(0, -0.5), at(1, 0.5)]);
+    expect(model.connectVertices()).toBe(true);
+    expect(model.activeMesh!.faces).toHaveLength(faces + 2);
+    expect(model.message).toContain('les deux images reliées');
+    expect(model.selection.vertices).toHaveLength(4);
+    model.undo();
+    expect(model.activeMesh!.faces).toHaveLength(faces);
+    // Without Symétrie X: one face cut.
+    model.setModelMirror(false);
+    model.selectElements(id, [], [at(0, -0.5), at(1, 0.5)]);
+    expect(model.connectVertices()).toBe(true);
+    expect(model.activeMesh!.faces).toHaveLength(faces + 1);
+    model.undo();
+    // One quad across X = 0 (no division): a diagonal's image is the other diagonal, which the
+    // first cut has crossed: one side only, and the message says so.
+    const single = editor();
+    single.addPrimitive('plane', { w: 2, d: 1, cx: 1, cz: 1 });
+    single.setMode('model');
+    single.setElement('vertex');
+    single.setModelMirror(true);
+    const plate = single.activeMesh!;
+    const corner = (x: number, z: number) => plate.positions.findIndex((_, i) => i % 3 === 0 && Math.abs(plate.positions[i]! - x) < 1e-6 && Math.abs(plate.positions[i + 2]! - z) < 1e-6) / 3;
+    single.selectElements(single.selection.active!, [], [corner(-1, -0.5), corner(1, 0.5)]);
+    expect(single.connectVertices()).toBe(true);
+    expect(single.activeMesh!.faces).toHaveLength(plate.faces.length + 1);
+    expect(single.message).toContain('pas d’image à relier');
+  });
+
   test('Biseau en mode Point : les coins choisis coupés en une étape, les nouveaux points choisis, Ctrl + Z', () => {
     const model = editor();
     model.addPrimitive('box');

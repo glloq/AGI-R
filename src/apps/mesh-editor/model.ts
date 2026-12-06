@@ -1233,13 +1233,28 @@ export class MeshEditorModel {
       return false;
     }
     let edge: number | undefined;
+    let image: readonly number[] | undefined;
+    const mirrored = this.modelMirror;
     const ok = this.editActive('Relier deux sommets', mesh => {
       const result = connectVertices(mesh, verts[0]!, verts[1]!);
       if (!result) throw new Error('Ces deux sommets ne sont pas sur une même face, ou sont déjà reliés par une arête.');
       edge = result.edge;
-      return result.mesh;
-    }, undefined, () => ({ vertices: [...verts] }));
-    if (ok && edge !== undefined) this.report('Face coupée : une nouvelle arête relie les deux sommets.');
+      if (!mirrored) return result.mesh;
+      // « Symétrie X » (docs/49 § 7.3 quinquies): the images of the two points joined too, in the
+      // same step, unless the new edge is its own image (both points on the plane, or each the other's).
+      const [ma] = mirrorImages(mesh, { vertices: [verts[0]!] }).vertices;
+      const [mb] = mirrorImages(mesh, { vertices: [verts[1]!] }).vertices;
+      if (ma === undefined || mb === undefined || ma === mb) { image = []; return result.mesh; }
+      if (new Set([ma, mb, verts[0]!, verts[1]!]).size < 4 && edgeKey(ma, mb) === result.edge) { image = undefined; return result.mesh; }
+      const other = connectVertices(result.mesh, ma, mb);
+      image = other ? [ma, mb] : [];
+      return other?.mesh ?? result.mesh;
+    }, undefined, () => ({ vertices: [...verts, ...(image ?? [])] }));
+    if (ok && edge !== undefined) {
+      const side = !mirrored ? '' : image === undefined ? ' Symétrie X : l’arête est sa propre image.'
+        : image.length ? ' Symétrie X : les deux images reliées de l’autre côté de X = 0.' : ' Symétrie X : pas d’image à relier de l’autre côté (points sans image, ou déjà reliés).';
+      this.report(`Face coupée : une nouvelle arête relie les deux sommets.${side}`);
+    }
     return ok;
   }
 

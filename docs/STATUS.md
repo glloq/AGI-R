@@ -1,5 +1,19 @@
 # État du prototype AGI-R
 
+## Meshs : « Relier » reproduit en Symétrie X (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `db1dc5f`. Document : docs/49 § 7.3 quinquies.
+
+**État : implémenté et testé (modèle ; le bouton et la touche J n'ont pas changé).**
+
+- Symétrie X allumée : relier deux points relie aussi leurs images, en une étape, les quatre points choisis.
+- Arête qui est sa propre image : une seule. Image impossible à relier (deux diagonales d'un même quad) : un seul côté, dit dans le message.
+- **Vérifications** :
+  - `typecheck`, `lint` 0 ; import-graph `--check` 0 ;
+  - vitest complet : 202 fichiers, **3070 passés**, 2 ignorés (dont le nouveau test et le chaos de l'atelier, qui relie des points avec Symétrie X allumée ou non).
+- **Limite** : le couteau reste d'un seul côté en Symétrie X.
+- **Prochaine tâche** : audit (autres réécritures de données qui oublient des champs, ateliers).
+
 ## Meshs : aperçu de la coupe en boucle miroir dans la vue (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `51a77c7`. Document : docs/49 § 7.3 quinquies.
