@@ -55,7 +55,7 @@ test('Lab : un objectif écrit dans les réglages est suivi en essai et expliqu�
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter', exact: true }).click();
   const exporter = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await exporter.getByRole('button', { name: 'Salle JSON' }).click();
+  await exporter.getByRole('button', { name: 'Exporter le niveau' }).click();
   await exporter.getByRole('button', { name: 'Fermer' }).click();
   const room = JSON.parse(readFileSync((await (await pending).path())!, 'utf8')) as { schemaVersion: number; objectives?: unknown };
   expect(room.schemaVersion).toBe(ROOM_SCHEMA_VERSION);

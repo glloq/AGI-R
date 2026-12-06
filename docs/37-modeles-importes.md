@@ -8,7 +8,7 @@ Un auteur fabrique un objet dans Blender, l’importe dans AGI-R Lab et le pose 
 
 | Action | Où |
 |---|---|
-| Importer un GLB | En-tête › **Ressources** › « Modèles importés (Blender) » › **Importer un modèle 3D…** |
+| Importer un GLB | Catalogue › **Textures et modèles importés…** (fenêtre Ressources) › « Modèles importés (Blender) » › **Importer un modèle 3D…** |
 | Poser un modèle | Catalogue › famille **Mes modèles** (glisser dans la vue, ou cliquer) |
 | Régler, remplacer, revenir en arrière, exporter pour Blender, retirer | Ressources › Modèles importés : boutons de la ligne du modèle |
 | Relier ses entrées | Inspecteur › Fonctionnement › Connexions (entrées « in » oui/non et « value » nombre d’un modèle articulé) |

@@ -30,7 +30,6 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
             </span></div>
           <button class="icon-button has-icon" type="button" data-open-load aria-label="Charger" title="Charger : un niveau ou une démo, ou un fichier de niveau AGI-R">${icon('folder')}</button>
           <button class="icon-button has-icon" type="button" data-open-export aria-label="Exporter" title="Exporter : télécharger la salle en cours, échanges avec Blender">${icon('download')}</button>
-          <button class="icon-button has-icon" type="button" data-open-assets aria-label="Ressources" title="Ressources : textures et modèles 3D importés pour construire (ils partent dans le fichier du niveau)">${icon('palette')}</button>
           <button class="icon-button has-icon" type="button" data-open-new aria-label="Nouvelle scène" title="Nouvelle scène : salle depuis un modèle ou un plan d’étage">${icon('plus')}</button>
           <span class="studio-rule" aria-hidden="true"></span>
           <button class="has-icon studio-run" type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
@@ -126,7 +125,9 @@ ${floorPlanMarkup}
             <button type="button" role="tab" data-left-tab="tree" aria-selected="false">Arborescence</button>
             <button type="button" role="tab" data-left-tab="animations" aria-selected="false" data-animate-only>Animations</button>
           </div>
-          <div data-left-catalog>${catalogMarkup}</div>
+          <div data-left-catalog>
+            <button type="button" class="has-icon catalog-assets" data-open-assets data-edit-only title="Ressources : textures et modèles 3D importés pour construire (ils partent dans le fichier du niveau)">${icon('palette')}<span>Textures et modèles importés…</span></button>
+            ${catalogMarkup}</div>
           ${sceneTreeMarkup}
           <div class="anim-library" data-anim-library hidden></div>
         </aside>

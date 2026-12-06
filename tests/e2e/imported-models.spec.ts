@@ -78,7 +78,9 @@ test('P3a : importe un décor de Blender, le glisse depuis « Mes modèles » et
   await page.locator('[data-edit-mode]').click();
   await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
   await expect(canvas).toHaveAttribute('data-imported-models', '1');
-  // The model goes to Blender with its settings (extras), as a GLB.
+  // The model goes to Blender with its settings (extras), as a GLB (« Ressources », in edit mode).
+  await page.locator('[data-edit-mode]').click();
+  await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   await openFiles(page, 'Ressources');
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter pour Blender Borne orange' }).click();

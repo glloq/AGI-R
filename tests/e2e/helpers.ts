@@ -281,7 +281,9 @@ export async function setProfile(page: Page, profile: 'eco' | 'normal' | 'fluid'
 /** Opens a file dialog of the header (« Charger », « Exporter » or « Ressources »: imported textures and models). */
 export async function openFiles(page: Page, name: 'Charger' | 'Exporter' | 'Ressources') {
   const dialog = page.getByRole('dialog', { name: name === 'Charger' ? 'Charger une scène' : name === 'Exporter' ? 'Exporter la scène' : 'Ressources' });
-  if (!await dialog.isVisible()) await page.getByRole('button', { name, exact: true }).click();
+  // « Ressources » opens from the top of the catalogue (edit mode), the others from the header.
+  const opener = name === 'Ressources' ? page.getByRole('button', { name: 'Textures et modèles importés…' }) : page.getByRole('button', { name, exact: true });
+  if (!await dialog.isVisible()) await opener.click();
   return dialog;
 }
 
