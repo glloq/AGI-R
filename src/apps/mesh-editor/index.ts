@@ -4,11 +4,13 @@ import { levelPalette } from '../../content/mesh-palette';
 import type { mountSandboxEditor } from '../sandbox-editor';
 import type { startSession } from '../session';
 import type { StoredModel } from '../../loading/model-store';
+import type { MeshDraft } from '../../loading/mesh-asset-store';
 import { button, h } from '../terminal-editor/dom';
 import { mountInspector } from './inspector';
 import { mountLibrary } from './library';
 import { MeshEditorModel, meshModes, type MeshMode } from './model';
 import { AssetLibrary, download, exportForBlender, importGlb, newAssetId, nowIso, publishAsset } from './persistence';
+import { DraftKeeper } from './recovery';
 import { mountViewport } from './viewport';
 import { mountTopBar } from './topbar';
 
@@ -37,6 +39,13 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   const model = new MeshEditorModel({ newId: newAssetId, now: nowIso, resolve: library.resolve });
   let on = false;
   let busy = false;
+  // Work not saved yet survives a reload or a crash (docs/49 § 15 bis): a draft written when the
+  // changes pause, offered back when the atelier opens.
+  const drafts = () => import('../../loading/mesh-asset-store');
+  const keeper = new DraftKeeper({
+    write: async draft => (await drafts()).storeDraft(draft),
+    clear: async id => (await drafts()).clearDraft(id),
+  }, { failed: error => model.report(`Brouillon de secours non écrit : ${describeError(error)}. Enregistrez (Ctrl+S) pour ne rien perdre.`) });
 
   // ——— Header ———
   const title = h('strong', { className: 'mesh-title' });
@@ -67,7 +76,10 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   // ——— View ———
   const view = h('div', { className: 'mesh-view' });
   view.dataset.meshViewport = '';
-  const center = h('section', { className: 'mesh-center' }, view);
+  const offers = h('div', { className: 'mesh-drafts', role: 'region', ariaLabel: 'Travail non enregistré' });
+  offers.dataset.meshDrafts = '';
+  offers.hidden = true;
+  const center = h('section', { className: 'mesh-center' }, offers, view);
 
   // ——— Status ———
   const status = h('footer', { className: 'mesh-status', role: 'status' });
@@ -141,6 +153,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
 
   /** Redraws what depends on what changed (panels are small: a full redraw stays cheap). */
   model.on(reason => {
+    if (reason === 'change' || reason === 'document' || reason === 'saved') keeper.note(model.asset, model.dirty);
     if (!on) return;
     // « Essayer » (a pose of the moving parts) only changes the view: the slider being dragged
     // must not be redrawn under the pointer.
@@ -192,7 +205,46 @@ export function mountMeshEditor(lab: MeshEditorHost) {
 
   async function confirmLeave() {
     if (!model.dirty || !model.asset.nodes.length) return true;
-    return window.confirm(`« ${model.asset.label} » a des modifications non enregistrées. Les abandonner ?`);
+    const ok = window.confirm(`« ${model.asset.label} » a des modifications non enregistrées. Les abandonner ?`);
+    // Abandoned on purpose: its recovery draft goes too.
+    if (ok) void keeper.discard(model.asset.id);
+    return ok;
+  }
+
+  /** The drafts left by an earlier visit (a reload, a closed tab, a crash), offered back once. */
+  async function offerDrafts() {
+    const list = (await (await drafts()).listDrafts()).filter(draft => {
+      // A draft no newer than the revision saved since (its clear did not go through) is stale.
+      const stored = library.get(draft.asset.id)?.asset;
+      return !stored || stored.revision <= draft.asset.revision && stored.updatedAt < draft.asset.updatedAt;
+    });
+    keeper.adopt(list.map(draft => draft.asset.id));
+    offers.replaceChildren(...list.map(offer));
+    offers.hidden = !list.length;
+    if (list.length) model.report(`${list.length === 1 ? 'Un asset a' : `${list.length} assets ont`} du travail non enregistré d’une visite précédente : Reprendre ou Écarter (au‑dessus de la vue).`);
+  }
+
+  function offer(draft: MeshDraft) {
+    const when = new Date(draft.at);
+    const today = when.toDateString() === new Date().toDateString();
+    const time = when.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const row = h('div', { className: 'mesh-draft' },
+      h('span', { textContent: `« ${draft.asset.label} » · ${draft.asset.nodes.length} élément(s) · non enregistré, ${today ? `à ${time}` : `le ${when.toLocaleDateString('fr-FR')} à ${time}`}` }),
+      button('Reprendre', () => void resume(), `Rouvrir « ${draft.asset.label} » tel qu’il était, puis l’enregistrer (Ctrl+S) pour le garder`, { meshDraftResume: draft.asset.id }),
+      button('Écarter', () => { void keeper.discard(draft.asset.id); drop(); model.report(`Travail non enregistré de « ${draft.asset.label} » écarté.`); }, 'Effacer ce brouillon de secours (la révision enregistrée reste)', { meshDraftDiscard: draft.asset.id }));
+    row.dataset.meshDraft = draft.asset.id;
+    function drop() {
+      row.remove();
+      offers.hidden = !offers.childElementCount;
+    }
+    async function resume() {
+      if (model.asset.id !== draft.asset.id && !(await confirmLeave())) return;
+      model.open(draft.asset, false);
+      drop();
+      viewport.frame();
+      model.report(`« ${draft.asset.label} » repris tel qu’il était ${today ? `à ${time}` : `le ${when.toLocaleDateString('fr-FR')}`} : Enregistrer (Ctrl+S) pour le garder.`);
+    }
+    return row;
   }
 
   function save() {
@@ -305,6 +357,10 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     }
   };
   window.addEventListener('keydown', keys, { capture: true });
+  const hidden = () => { if (document.visibilityState === 'hidden') void keeper.flush(); };
+  const leaving = () => void keeper.flush();
+  document.addEventListener('visibilitychange', hidden);
+  window.addEventListener('pagehide', leaving);
 
   // « Tester »: the atelier steps aside while the level plays and comes back with « Éditer ».
   let resume = false;
@@ -346,11 +402,17 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       inspector.draw();
       drawStatus();
       await left.refresh();
-      if (first) { first = false; viewport.frame(); model.report('Atelier Meshs : ajoutez une primitive (bibliothèque à gauche), puis modelez, peignez, enregistrez et publiez.'); }
+      if (first) {
+        first = false;
+        viewport.frame();
+        model.report('Atelier Meshs : ajoutez une primitive (bibliothèque à gauche), puis modelez, peignez, enregistrez et publiez.');
+        await offerDrafts().catch(() => undefined);
+      }
       viewport.focus();
       return;
     }
     on = false;
+    void keeper.flush();
     viewport.close();
     leased = undefined;
     toggle.setAttribute('aria-pressed', 'false');
@@ -363,12 +425,18 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     toggle: () => setOn(!on),
     setOn,
     model,
+    /** Waits for the recovery drafts asked so far (tests). */
+    drafted: () => keeper.flush(),
     dispose() {
       modeWatch.disconnect();
       clearInterval(sessionWatch);
       clearTimeout(panelsTimer);
       window.removeEventListener('keydown', keys, { capture: true });
+      document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener('pagehide', leaving);
       void setOn(false);
+      void keeper.flush();
+      keeper.dispose();
       topBar.dispose();
       viewport.dispose();
     },

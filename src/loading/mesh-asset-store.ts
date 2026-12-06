@@ -78,3 +78,56 @@ export async function restorePreviousAsset(id: string) {
 export function deleteAsset(id: string) {
   return run('readwrite', store => store.delete(id));
 }
+
+/**
+ * A recovery draft (store `mesh-drafts`, docs/49 § 15 bis): the document of the atelier while it
+ * holds changes not saved yet, written a moment after each change, so that a closed tab, a reload
+ * or a crash does not lose the work. One per asset id; the oldest go past `MESH_DRAFT_LIMIT`.
+ */
+export interface MeshDraft {
+  readonly asset: MeshAsset;
+  /** When it was written (ISO). */
+  readonly at: string;
+}
+
+export const MESH_DRAFT_LIMIT = 8;
+
+const drafts = <T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>) => runAssets('mesh-drafts', mode, action);
+
+function parseDraft(value: unknown): MeshDraft | undefined {
+  const record = value as Partial<MeshDraft> | undefined;
+  if (typeof record?.at !== 'string' || Number.isNaN(Date.parse(record.at))) return undefined;
+  try {
+    return { asset: migrateMeshAsset(record.asset), at: record.at };
+  } catch {
+    return undefined;
+  }
+}
+
+/** The drafts kept, newest first; a damaged one is skipped. */
+export async function listDrafts(): Promise<MeshDraft[]> {
+  if (typeof indexedDB === 'undefined') return [];
+  try {
+    const values: unknown[] = await drafts('readonly', store => store.getAll());
+    return values.map(parseDraft).filter((draft): draft is MeshDraft => draft !== undefined).sort((a, b) => b.at.localeCompare(a.at));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Writes the draft of an asset (replacing its earlier one), then drops the oldest past the limit.
+ * Not validated here: a draft is written often and checked when it is read back (`listDrafts`),
+ * the boundary where a damaged one is skipped. The full list is read only past the limit.
+ */
+export async function storeDraft(draft: MeshDraft) {
+  if (!MESH_ASSET_ID.test(draft.asset.id)) throw new Error('Identifiant d’asset invalide.');
+  await drafts('readwrite', store => store.put({ asset: draft.asset, at: draft.at }, draft.asset.id));
+  if (await drafts('readonly', store => store.count()) <= MESH_DRAFT_LIMIT) return;
+  const kept = new Set((await listDrafts()).slice(0, MESH_DRAFT_LIMIT).map(kept => kept.asset.id));
+  for (const key of await drafts('readonly', store => store.getAllKeys())) if (!kept.has(String(key))) await clearDraft(String(key));
+}
+
+export function clearDraft(id: string) {
+  return drafts('readwrite', store => store.delete(id));
+}

@@ -1,5 +1,21 @@
 # État du prototype AGI-R
 
+## Meshs : brouillon de secours (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `60f1321`. Documents : docs/49 § 15 bis, ADR 0101.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Avant** : le travail non enregistré de l'atelier Meshs était perdu au rechargement de la page, à la fermeture de l'onglet ou au plantage du navigateur.
+- **Maintenant** : un brouillon est écrit 1,5 s après la dernière modification, et tout de suite quand la page est cachée ou fermée. À la réouverture, l'atelier propose **Reprendre** ou **Écarter**. Le brouillon est effacé à l'enregistrement et à l'abandon voulu. 8 brouillons au plus.
+- **Base** : `agi-r-assets` passe en v5. La migration est additive, avec un nouveau magasin `mesh-drafts`.
+- **Mesure** (Chromium, rendu logiciel) : sur un asset de 23 552 triangles (1,4 Mio), une écriture occupe le fil principal 8,2 ms en médiane, 16 ms au pire. Il y a une seule écriture par pause. Non mesuré sur matériel ancien.
+- **Vérifications** :
+  - `typecheck`, `lint`, import-graph `--check`, `build` 0 ;
+  - vitest complet : 3045 tests passés, 2 ignorés ;
+  - navigateur : `meshs-*` 36/36 avant l'ajout du tri des brouillons ; après ce tri, `meshs-recovery` (rechargement, Reprendre, Enregistrer, Écarter, tri à 8) et `imported-models` + `meshs-atelier` 9/9.
+- **Prochaine tâche** : même secours pour les gestes et clips en cours dans Animer, ou écart réglable entre plusieurs boucles.
+
 ## Animer : Poser R-01 dans la vue (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `8920ff0`. Document : docs/36 § 12.7.
