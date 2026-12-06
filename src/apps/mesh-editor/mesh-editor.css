@@ -133,6 +133,8 @@
 .mesh-clip-mark[data-ease='snap'] { border-radius: 0; background: #d98f6a; }
 .mesh-clip-mark[data-ease='smooth'] { border-radius: 50% 0; }
 .mesh-clip-mark[data-dragging] { background: #ffd28a; }
+.mesh-clip-mark:focus-visible { outline: 2px solid #ffd28a; outline-offset: 2px; }
+.mesh-clip-strip:focus-visible { outline: 2px solid #6fb7d9; outline-offset: 1px; }
 .mesh-clip-head { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #e8f0f4; pointer-events: none; }
 .mesh-clip-key { display: grid; gap: 2px; padding: 4px; border-left: 2px solid #33505f; }
 

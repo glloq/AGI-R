@@ -1,5 +1,20 @@
 # État du prototype AGI-R
 
+## Meshs : frise des clips au clavier, raccourcis qui laissent le focus aux contrôles (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `75a569c`. Document : docs/49 § 7.6 ter.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Frise d'un clip** : la frise et chaque clé sont des curseurs atteints par Tab. Les flèches déplacent l'instant montré ou la clé (0,05 s ; Maj 0,25 s ; Ctrl 0,01 s). Entrée pose une clé, ou montre la clé choisie ; Suppr la retire. Le focus suit la clé à travers les redessins.
+- **Défaut corrigé** : le raccourci Tab (Point → Arête → Face) était pris même depuis un bouton de l'atelier, ce qui empêchait de le parcourir au clavier. Suppr sur un contrôle focalisé aurait supprimé la sélection. Ces touches reviennent maintenant au contrôle qui a le focus ; dans la vue, rien ne change.
+- **Frise des gestes de R‑01** : non modifiée ; elle a déjà un chemin clavier (boutons des clés, champ d'instant).
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 197 fichiers, 3028 tests passés, 2 ignorés ;
+  - navigateur : toutes les suites `meshs-*` et `robot-gestures`, 39/39, dont la nouvelle « frise d'un clip au clavier ».
+- **Prochaine tâche** : extrusion symétrique (Symétrie X pour les commandes qui changent la topologie), ou audit d'accessibilité des autres panneaux de l'atelier.
+
 ## Meshs : Symétrie X en Modélisation (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `be90f74`. Document : docs/49 § 7.3 bis bis.

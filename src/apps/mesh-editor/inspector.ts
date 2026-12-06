@@ -111,6 +111,9 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
    * a click on a key shows its pose; a double click on the strip adds a key there (past the end:
    * the clip gets longer). The fields below stay the way to reach keys without a pointer.
    */
+  /** Step of a key press on a strip: 0.05 s, Maj 0.25 s, Ctrl 0.01 s. */
+  const stepOf = (event: KeyboardEvent) => (event.ctrlKey || event.metaKey ? 0.01 : event.shiftKey ? 0.25 : 0.05);
+
   function clipStrip(clip: AssetClip) {
     const duration = clipDuration(clip);
     const span = Math.max(1, Math.min(MODEL_LIMITS.clipSeconds, Math.round(duration * 1.25 * 100) / 100));
@@ -142,6 +145,30 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       const at = timeAt(event.clientX, event.ctrlKey || event.metaKey);
       if (at > 0 && model.addClipKey(clip.id, at)) showClip(clip.id, at);
     };
+    // Keyboard (docs/49 § 7.6 ter): the strip is a slider of the instant shown; Enter adds a key there.
+    track.tabIndex = 0;
+    track.setAttribute('role', 'slider');
+    track.setAttribute('aria-label', `Frise du clip « ${clip.id} » : flèches pour l’instant montré (Maj : 0,25 s, Ctrl : 0,01 s), Entrée pour une clé à cet instant`);
+    track.setAttribute('aria-valuemin', '0');
+    track.setAttribute('aria-valuemax', String(duration));
+    track.setAttribute('aria-valuenow', String(shown ?? 0));
+    track.dataset.meshField = `clip-strip-${clip.id}`;
+    track.onkeydown = event => {
+      if (event.target !== track) return;
+      const now = clipTimes.get(clip.id) ?? 0;
+      const step = stepOf(event);
+      const next = event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? now - step : event.key === 'ArrowRight' || event.key === 'ArrowUp' ? now + step : event.key === 'Home' ? 0 : event.key === 'End' ? duration : undefined;
+      if (next !== undefined) {
+        stopMotion();
+        const at = Math.round(Math.min(duration, Math.max(0, next)) * 100) / 100;
+        showClip(clip.id, at);
+        track.setAttribute('aria-valuenow', String(at));
+      } else if (event.key === 'Enter') {
+        if (now > 0 && model.addClipKey(clip.id, now)) showClip(clip.id, now);
+        else if (!(now > 0)) model.report('Choisissez d’abord un instant après 0 s (flèches), puis Entrée.');
+      } else return;
+      event.preventDefault();
+    };
     clip.keys.forEach((key, index) => {
       const mark = h('span', { className: 'mesh-clip-mark' });
       mark.dataset.meshClipMark = `${clip.id}:${index}`;
@@ -149,6 +176,40 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       mark.title = `Clé ${index + 1} · ${String(key.at).replace('.', ',')} s${index ? '' : ' (le départ reste à 0 s)'}`;
       if (key.ease) mark.dataset.ease = key.ease;
       if (!index) mark.dataset.fixed = '';
+      // Keyboard: arrows move the key (as the drag), Entrée shows it, Suppr removes it.
+      const low = index === 0 ? 0 : clip.keys[index - 1]!.at + 0.01;
+      const high = index === 0 ? 0 : Math.min(MODEL_LIMITS.clipSeconds, clip.keys[index + 1] ? clip.keys[index + 1]!.at - 0.01 : span);
+      mark.tabIndex = 0;
+      mark.setAttribute('role', 'slider');
+      mark.setAttribute('aria-label', index ? `Clé ${index + 1} : flèches pour son instant (Maj : 0,25 s, Ctrl : 0,01 s), Entrée pour la montrer, Suppr pour la retirer` : 'Clé 1, le départ à 0 s : Entrée pour la montrer');
+      mark.setAttribute('aria-valuemin', String(low));
+      mark.setAttribute('aria-valuemax', String(high));
+      mark.setAttribute('aria-valuenow', String(key.at));
+      mark.setAttribute('aria-valuetext', `${String(key.at).replace('.', ',')} s`);
+      mark.dataset.meshField = `clip-mark-${clip.id}-${index}`;
+      mark.onkeydown = event => {
+        // The key as it is now: the strip is drawn again a little after each change.
+        const current = model.asset.config.clips.find(item => item.id === clip.id)?.keys[index];
+        if (!current) return;
+        const step = stepOf(event);
+        const delta = event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -step : event.key === 'ArrowRight' || event.key === 'ArrowUp' ? step : 0;
+        if (delta) {
+          stopMotion();
+          if (!index) model.report('La première clé reste à 0 s : c’est le départ du clip.');
+          else if (model.setClipKey(clip.id, index, { at: current.at + delta }, `clip-key-${clip.id}-${index}`)) {
+            const at = model.asset.config.clips.find(item => item.id === clip.id)?.keys[index]?.at ?? current.at;
+            showClip(clip.id, at);
+          }
+        } else if (event.key === 'Enter' || event.key === ' ') {
+          stopMotion();
+          showClip(clip.id, current.at);
+        } else if (event.key === 'Delete' || event.key === 'Backspace') {
+          stopMotion();
+          model.removeClipKey(clip.id, index);
+        } else return;
+        event.preventDefault();
+        event.stopPropagation();
+      };
       mark.onpointerdown = event => {
         if (event.button !== 0) return;
         event.preventDefault();
@@ -156,8 +217,6 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         stopMotion();
         mark.setPointerCapture(event.pointerId);
         const width = track.getBoundingClientRect().width || 1;
-        const low = index === 0 ? 0 : clip.keys[index - 1]!.at + 0.01;
-        const high = index === 0 ? 0 : Math.min(MODEL_LIMITS.clipSeconds, clip.keys[index + 1] ? clip.keys[index + 1]!.at - 0.01 : span);
         const x0 = event.clientX;
         let at = key.at;
         let moved = false;
@@ -589,7 +648,11 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     // Inputs keep their focus when the panel is drawn again by their own change.
     const focused = document.activeElement instanceof HTMLElement && element.contains(document.activeElement) ? document.activeElement.dataset.meshField : undefined;
     element.replaceChildren(...parts);
-    if (focused) element.querySelector<HTMLElement>(`[data-mesh-field="${focused}"]`)?.focus();
+    if (focused) {
+      // A key removed from a strip: the focus goes to the key before it.
+      const before = /^clip-mark-.+-(\d+)$/.test(focused) ? focused.replace(/(\d+)$/, index => String(Math.max(0, Number(index) - 1))) : undefined;
+      (element.querySelector<HTMLElement>(`[data-mesh-field="${focused}"]`) ?? (before ? element.querySelector<HTMLElement>(`[data-mesh-field="${before}"]`) : null))?.focus();
+    }
   }
 
   /** The « Essayer » sliders follow a pose set elsewhere (a part posed by hand in the view). */

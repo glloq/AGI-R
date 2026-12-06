@@ -363,3 +363,64 @@ test('Meshs : poser une pièce à la main dans la vue — essayée hors clip, é
   await page.mouse.click(x, y);
   await expect(page.locator('[data-mesh-message]')).not.toContainText('montrez d’abord');
 });
+
+test('Meshs : frise d’un clip au clavier — flèches pour l’instant, Entrée pour une clé, flèches et Suppr sur une clé, Tab passe', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=sandbox&atelier=meshs');
+  await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="configure"]').click();
+  await page.locator('[data-mesh-part-add]').click();
+  await page.locator('[data-mesh-clip-add]').click();
+  const clip = page.locator('[data-mesh-clip="clip"]');
+  const strip = clip.locator('[data-mesh-clip-strip]');
+  const time = page.locator('[data-mesh-clip-time="clip"]');
+  const undo = page.locator('[data-mesh-undo]');
+  // The strip: a slider of the instant shown (0.05 s, Maj 0.25 s; Fin, Début), nothing written.
+  const before = await undo.getAttribute('title');
+  await strip.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  await expect(time).toHaveValue('0.2');
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(time).toHaveValue('0.45');
+  await page.keyboard.press('End');
+  await expect(time).toHaveValue('1');
+  await page.keyboard.press('Home');
+  await expect(time).toHaveValue('0');
+  expect(await undo.getAttribute('title')).toBe(before);
+  // Entrée at 0.5 s: a key there (one step).
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(strip.locator('[data-mesh-clip-mark]')).toHaveCount(3);
+  await expect(page.locator('[data-mesh-field="clip-clip-key-1-at"]')).toHaveValue('0.5');
+  await expect(undo).toHaveAttribute('title', /Ajouter une clé/);
+  // The last key: arrows move it (the focus stays on it after each redraw), Ctrl by 0.01 s.
+  const last = () => strip.locator('[data-mesh-clip-mark="clip:2"]');
+  await last().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('[data-mesh-field="clip-clip-key-2-at"]')).toHaveValue('1.05');
+  await expect(last()).toBeFocused();
+  await page.keyboard.press('Control+ArrowLeft');
+  await expect(page.locator('[data-mesh-field="clip-clip-key-2-at"]')).toHaveValue('1.04');
+  await expect(last()).toHaveAttribute('aria-valuetext', '1,04 s');
+  await expect(undo).toHaveAttribute('title', /Régler une clé du clip/);
+  // Entrée shows it; Suppr removes it and the focus goes to the key before.
+  await page.keyboard.press('Enter');
+  await expect(time).toHaveValue('1.04');
+  await page.keyboard.press('Delete');
+  await expect(strip.locator('[data-mesh-clip-mark]')).toHaveCount(2);
+  await expect(strip.locator('[data-mesh-clip-mark="clip:1"]')).toBeFocused();
+  // The asset itself is untouched by those keys (Suppr did not delete faces or the element).
+  await expect(page.locator('[data-mesh-status]')).toHaveAttribute('data-triangles', '12');
+  // The first key stays at 0 s.
+  await strip.locator('[data-mesh-clip-mark="clip:0"]').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('[data-mesh-message]')).toContainText('La première clé reste à 0 s');
+  await expect(page.locator('[data-mesh-field="clip-clip-key-0-at"]')).toHaveValue('0');
+  // Tab moves the focus on to the next key (it used to switch Point / Face), Ctrl + Z still undoes.
+  await page.keyboard.press('Tab');
+  await expect(strip.locator('[data-mesh-clip-mark="clip:1"]')).toBeFocused();
+  await page.keyboard.press('Control+z');
+  await expect(strip.locator('[data-mesh-clip-mark]')).toHaveCount(3);
+});

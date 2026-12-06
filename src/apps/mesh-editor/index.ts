@@ -253,6 +253,10 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     if (target && target !== document.body && !dock.contains(target) && !(target instanceof HTMLCanvasElement)) return;
     const key = event.key.toLowerCase();
     const ctrl = event.ctrlKey || event.metaKey;
+    // A control of the atelier with the focus (a button, a key of a clip's strip…) keeps its own
+    // keys: Tab moves the focus on, Enter and Space press it, arrows and Delete act on it.
+    const control = target && target !== document.body && !(target instanceof HTMLCanvasElement) && !target.matches('[data-mesh-view]') ? target.closest('button, a[href], summary, [tabindex]') : null;
+    if (control && !ctrl && !event.altKey && /^(tab|enter| |delete|backspace|arrow\w+|home|end|pageup|pagedown)$/.test(key)) return;
     let handled = true;
     if (ctrl && key === 'z' && !event.shiftKey) model.undo();
     else if (ctrl && (key === 'y' || (key === 'z' && event.shiftKey))) model.redo();
