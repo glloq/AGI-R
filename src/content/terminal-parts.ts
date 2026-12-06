@@ -34,7 +34,7 @@ export type RefSource =
   | 'signal-flag' | 'signal-number' | 'memory-flag' | 'memory-counter' | 'memory-steps' | 'memory' | 'step'
   | 'clip' | 'var' | 'var-flag' | 'var-number' | 'var-text' | 'command' | 'dialogue' | 'node' | 'hint'
   | 'item' | 'disk' | 'objective' | 'entity' | 'choice'
-  /** v44 (docs/49): the room's presence detectors, the program's named blocks and threads. */
+  /** v45 (docs/49): the room's presence detectors, the program's named blocks and threads. */
   | 'zone' | 'block' | 'topic';
 
 export type FieldSpec =
@@ -154,7 +154,7 @@ export const termKinds: readonly PartKind[] = [
   term('hint-shown', 'Indice montré', 'Terminal', [ref('hint', 'Indice', 'hint'), bool('shown', 'Déjà', ['oui', 'non'])]),
   term('mode', 'Mode du terminal', 'Terminal', [choose('mode', 'Mode', modeChoices)]),
   term('arg', 'Argument de la commande', 'Terminal', [number('arg', 'Argument n°', 0, 3, 0, { integer: true }), words('equals', 'Égal à (vide : présent)', 40, undefined, { optional: true })]),
-  // v44 (docs/49): what the other tabs already hold, read as a condition.
+  // v45 (docs/49): what the other tabs already hold, read as a condition.
   term('zone', 'Le robot est dans une zone', 'Salle', [ref('zone', 'Zone', 'zone'), bool('is', 'Le robot', ['dedans', 'dehors'])]),
   term('objective', 'Étape d’objectif atteinte', 'Salle', [ref('objective', 'Étape', 'objective'), bool('done', 'Atteinte', ['oui', 'pas encore'])]),
   term('block', 'Bloc logique', 'Blocs', [ref('block', 'Bloc', 'block'), bool('is', 'Vaut', ['vrai', 'faux'])]),

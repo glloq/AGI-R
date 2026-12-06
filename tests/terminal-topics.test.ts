@@ -164,7 +164,7 @@ describe('fils de discussion (docs/49)', () => {
     expect(messages).toMatch(/fil absent/);
   });
 
-  it('sauvegarde : les fils racontés sont gardés ; un état d’avant v44 se restaure', () => {
+  it('sauvegarde : les fils racontés sont gardés ; un état d’avant v45 se restaure', () => {
     const room = roomWith({ topics: [{ id: 'first', label: 'Première', response: say('r', 'Bonjour.') }] });
     const sim = new TerminalSimulator(room, room.terminals![0]!);
     sim.act({ do: 'connect' });
@@ -180,12 +180,12 @@ describe('fils de discussion (docs/49)', () => {
     expect(engine.toldTopics).toEqual([]);
   });
 
-  it('Automatiser peut réagir à un fil raconté ; v43 → v44 ne change que la version', () => {
+  it('Automatiser peut réagir à un fil raconté ; v44 → v45 ne change que la version', () => {
     const room = roomWith({ topics: [{ id: 'first', label: 'Première', response: say('r', 'Bonjour.') }] });
     const parsed = roomSchema.safeParse({ ...room, reactions: [...room.reactions!, { id: 'on-topic', label: 'Fil raconté', when: [{ on: 'terminal', terminal: 'maintenance', event: 'topic', detail: 'first' }], do: [{ do: 'set-memory', memory: 'access', value: true }] }] });
     expect(parsed.success).toBe(true);
-    const old = { ...terminalsLabRoom(), schemaVersion: 43 };
-    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 44 });
+    const old = { ...terminalsLabRoom(), schemaVersion: 44 };
+    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 45 });
   });
 });
 

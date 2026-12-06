@@ -41,7 +41,7 @@ export interface TerminalHost {
   /** Variables of scope « game », shared by every room. */
   global(id: string): VariableValue | undefined;
   setGlobal(id: string, value: VariableValue): void;
-  /** v44 (docs/49): this step of the level's objectives is reached. Absent: no objective is. */
+  /** v45 (docs/49): this step of the level's objectives is reached. Absent: no objective is. */
   objective?(id: string): boolean;
   /** A name for a signal (diagnostics only). */
   label?(id: string): string;
@@ -103,7 +103,7 @@ export const terminalStateSchema = z.strictObject({
   awaits: z.array(z.strictObject({ key: z.string(), message: z.string(), until: z.nullable(finite), correlation: z.int() })),
   delayed: z.array(z.strictObject({ key: z.string(), at: finite, correlation: z.int() })),
   correlation: z.int(),
-  /** v44 (docs/49): threads told, threads waiting for a free moment, live threads whose condition held at the last check. */
+  /** v45 (docs/49): threads told, threads waiting for a free moment, live threads whose condition held at the last check. */
   told: z._default(z.array(z.string()), []),
   pending: z._default(z.array(z.string()), []),
   armed: z._default(z.array(z.string()), []),
@@ -708,7 +708,7 @@ export class TerminalEngine {
     session.wait = null;
   }
 
-  // ---- Threads of discussion (v44, docs/49) -------------------------------------------------------
+  // ---- Threads of discussion (v45, docs/49) -------------------------------------------------------
 
   /** A thread may still be told: never told yet, or one told each time its moment comes. */
   private untold(topic: TerminalTopic) {

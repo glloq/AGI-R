@@ -7,7 +7,7 @@ import { economyLoading, LoadingGovernor } from '../core/loading';
 import { loadingMode, reportBoot } from '../loading/browser';
 import { firstPhotoSurface, photoFrame, robotSight } from '../runtime/photo-sight';
 import { jumpPower } from '../runtime/terrain';
-import { AIM, clampAim, REST_AIM } from '../runtime/robot-body';
+import { AIM, clampAimFor, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
 import { announcementNote, diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountAnnouncementHud } from './announcement-hud';
@@ -36,6 +36,8 @@ import { metricsLine, statusLine } from './session-hud';
 import { capturePhoto } from './session-photo';
 import { LENS, mountRobotViewHud } from './robot-view-hud';
 import { mountCapabilityHud } from './capability-hud';
+import { mountRobotModeHud } from './robot-mode-hud';
+import { robotModeRefusal, type RobotModeId } from '../content/robot-modes';
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForAction, cueForSignal } from '../audio/cues';
@@ -144,6 +146,8 @@ export function startSession(
    */
   const aimGoal: [number, number, number] = [...world.body.aim];
   let aimSmooth: [number, number, number] = [...world.body.aim];
+  /** Mode the head goal was last bounded for (a mode change re-bounds it, and redraws the selector). */
+  let aimMode: RobotModeId | undefined;
   /** Space held to charge a jump: simulation ticks of charge (Space released: the jump). */
   let charging: { ticks: number } | undefined;
   let capturePending = false;
@@ -520,7 +524,16 @@ export function startSession(
    * is in use (robot view, zoom, jump charge, notebook, projection from the floppy). The bar is
    * written on those events only, never by the frame loop.
    */
-  const capabilityHud = mountCapabilityHud(host);
+  // The robot's own controls at the upper left: its mode (ADR 0092), then its capabilities.
+  const robotControls = Object.assign(document.createElement('div'), { className: 'robot-hud' });
+  host.append(robotControls);
+  const modeHud = mountRobotModeHud(robotControls, mode => queue.push({ type: 'mode', mode }));
+  /** Writes the mode selector when the mode changed (after a tick, never per frame). */
+  function presentMode() {
+    if (modeHud.set(world.robotModes, world.body.mode)) expose('robotModes', modeHud.describe());
+  }
+  presentMode();
+  const capabilityHud = mountCapabilityHud(robotControls);
   const capabilities = world.capabilities;
   const stopCapabilities = capabilities.events.subscribe(change => {
     capabilityHud.set(change);
@@ -542,7 +555,7 @@ export function startSession(
   const fixed = (digits: number, values: readonly number[]) => values.map(value => value.toFixed(digits)).join(',');
   /** Orbit input, bounded by what fits inside the closed room along the new direction. */
   function turnOrbit(change: Parameters<typeof adjustOrbit>[1]) {
-    const eye: [number, number, number] = focus ?? [world.player[0], world.player[1] + robotDimensions.eyeHeight, world.player[2]];
+    const eye: [number, number, number] = focus ?? [world.player[0], world.player[1] + robotDimensions.eyeHeight + ROBOT_MODES[world.body.mode].neck.rest, world.player[2]];
     // Editor: the camera is free (walls in the way are cut away by the view).
     orbit = editorCamera()
       ? adjustOrbit(orbit, change, () => Infinity, EDITOR_LIMITS)
@@ -651,12 +664,15 @@ export function startSession(
   const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
   /** Robot view: turns the head (within its limits) by `yaw` and `pitch` radians. */
   function turnHead(yaw: number, pitch: number) {
-    aimGoal[0] = clamp(aimGoal[0] + yaw, -AIM.yaw, AIM.yaw);
-    aimGoal[1] = clamp(aimGoal[1] + pitch, -AIM.pitch, AIM.pitch);
+    // The mode bounds the head: compact, the camera only tilts up and down (ADR 0092).
+    const limits = ROBOT_MODES[world.body.mode].aim;
+    aimGoal[0] = clamp(aimGoal[0] + yaw, -limits.yaw, limits.yaw);
+    aimGoal[1] = clamp(aimGoal[1] + pitch, -limits.pitch, limits.pitch);
   }
   /** Leans the head by one step to the left (−1) or the right (1), or straightens it (0). */
   function leanHead(direction: -1 | 0 | 1) {
-    aimGoal[2] = direction ? clamp(Math.round((aimGoal[2] + direction * LEAN_STEP) * 1000) / 1000, -AIM.roll, AIM.roll) : 0;
+    const { roll } = ROBOT_MODES[world.body.mode].aim;
+    aimGoal[2] = direction ? clamp(Math.round((aimGoal[2] + direction * LEAN_STEP) * 1000) / 1000, -roll, roll) : 0;
   }
   /**
    * Robot view on or off. The head keeps its aim: going in, the robot looks where the camera
@@ -698,13 +714,17 @@ export function startSession(
     }
     const damping = 1 - Math.exp(-18 * seconds);
     aimSmooth = aimSmooth.map((value, axis) => value + (aimGoal[axis]! - value) * damping) as [number, number, number];
-    const aim = clampAim(aimSmooth);
+    const aim = clampAimFor(world.body.mode, aimSmooth);
     if (aim.some((value, axis) => value !== world.body.aim[axis])) actions.push({ type: 'aim', yaw: aim[0], pitch: aim[1], roll: aim[2] });
     const immediate = applied.splice(0);
     // A cinematic that locks the controls: the keys drive nothing (the world refuses them too).
     const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' && !terminalUi?.busy ? [-z, x] as const : [0, 0] as const);
     simulateTick(world, { drive, actions }, (action, result) => {
       focusPanel.result(action, result);
+      if (action.type === 'mode' && result === false) {
+        const why = world.modeRefusal(action.mode);
+        if (why) capabilityNotice = ` · ${robotModeRefusal(action.mode, why)}`;
+      }
       // The photo taken becomes the last one only if World accepted it (battery, order of actions).
       if (action.type === 'photo') photo.settle(action.content, result === true);
       // World recorded or undid a photo (logic): the pixels follow, and the campaign saves them.
@@ -748,6 +768,13 @@ export function startSession(
         if (cue.type === 'react') react(cue.mood);
         else if (sounds.play(cue.cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       }
+    }
+    if (world.body.mode !== (aimMode ??= world.body.mode)) {
+      // A new mode: the head goal keeps within its limits (compact: straight ahead, no lean).
+      aimMode = world.body.mode;
+      const limits = ROBOT_MODES[aimMode].aim;
+      aimGoal.splice(0, 3, clamp(aimGoal[0], -limits.yaw, limits.yaw), clamp(aimGoal[1], -limits.pitch, limits.pitch), clamp(aimGoal[2], -limits.roll, limits.roll));
+      presentMode();
     }
     // Sounds the reactions asked for (docs/45), heard the same way.
     for (const cue of world.reactionCues) if (sounds.play(cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
@@ -1108,6 +1135,11 @@ export function startSession(
     }
     if (key === '&') queue.push({ type: 'head', direction: 1 });
     if (key === 'é') queue.push({ type: 'head', direction: -1 });
+    // The next mode the level allows (ADR 0092); a single mode: nothing to change.
+    if (key === 'm' && !event.repeat && world.robotModes.length > 1) {
+      const modes = world.robotModes;
+      queue.push({ type: 'mode', mode: modes[(modes.indexOf(world.body.mode) + 1) % modes.length]! });
+    }
     if (key === '"') turnHead(-0.12, 0);
     if (key === "'") turnHead(0.12, 0);
     // Lean the head left or right (the photo and the projected picture lean with it).
@@ -1376,6 +1408,8 @@ export function startSession(
       robotHud.dispose();
       stopCapabilities();
       capabilityHud.dispose();
+      modeHud.dispose();
+      robotControls.remove();
       announcementHud.dispose();
       chargeGauge.remove();
       interactButton.remove();

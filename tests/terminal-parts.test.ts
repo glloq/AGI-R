@@ -22,7 +22,7 @@ function room(): Room {
     ...program,
     variables: [...program.variables, { id: 'score', label: 'Score', kind: 'number' as const, scope: 'terminal' as const }, { id: 'nom', label: 'Nom', kind: 'text' as const, scope: 'session' as const },
       { id: 'vu', label: 'Vu', kind: 'flag' as const, scope: 'game' as const }],
-    // v44 (docs/49): a named block and a thread, read by the terms « Bloc logique » and « Fil déjà raconté ».
+    // v45 (docs/49): a named block and a thread, read by the terms « Bloc logique » and « Fil déjà raconté ».
     blocks: [{ id: 'pret', label: 'Prêt', if: { zone: 'center-plate', is: true } }],
     topics: [{ id: 'hello', label: 'Bonjour', response: { id: 'r', text: ['Bonjour.'] } }],
   } : program));

@@ -1,6 +1,6 @@
 # ADR 0087 — HUD des capacités du robot et états dynamiques des capacités
 
-Date : 2026-12-05. Statut : accepté. Implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v40 (additif, migration identité). Non qualifié sur matériel.
+Date : 2026-12-05. Statut : accepté. Implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v40 (additif, migration identité). Non qualifié sur matériel. Révisé le 2026-12-06 : barre en haut à gauche, seulement les capacités que le niveau propose (voir « Révision »).
 
 ## Contexte
 
@@ -33,15 +33,15 @@ Audit de l'existant :
 
    Une capacité `faulty` ou `suspended` est refusée à son point d'autorité, comme `off`. Elle éteint la lampe et le projecteur, comme à la restauration (`enforceCapabilities`). Un objet tenu reste tenu : le poser ne demande jamais la pince.
 3. **États du HUD** (`capabilityHudState`, pur), tirés du statut, de « connue » et de « en service » :
-   - `hidden` : inconnue ;
-   - `disabled` : `off` ou `suspended` ;
+   - `hidden` : inconnue, ou `off` (révision du 2026-12-06) ;
+   - `disabled` : `suspended` ;
    - `locked` ;
    - `faulty` ;
    - `active` : prête et en service ;
    - `available`.
 
    « En service » est de la **présentation seulement** : jamais sauvegardé, jamais lu par une garde. Côté World, ce sont la lampe allumée, le projecteur allumé et un objet dans la pince. Côté session, ce sont la vue robot (appareil photo), le zoom, la charge du saut, le carnet ouvert et la projection depuis la disquette photo. « Inconnue » ne bloque rien : seul le statut décide d'une action.
-4. **États de départ par niveau (v40)** : `room.settings.capabilityStates.<id> = { hidden?: true, faulty?: true }`. Objet strict, une clé par capacité moteur. Absent : connue et en état, comme avant v40. Un module déjà installé dans la visite est toujours connu.
+4. **États de départ par niveau (v40)** : `room.settings.capabilityStates.<id> = { hidden?: true, faulty?: true }`. Objet strict, une clé par capacité moteur. Absent : connue (si le niveau la propose, voir « Révision ») et en état. Un module déjà installé dans la visite est toujours connu.
 5. **Changements en jeu : l'action de réaction `{ do: 'capability', capability, op }` (v40)**. Les opérations sont `reveal`, `hide`, `fault`, `repair`, `disable`, `enable` et `grant`. `grant` installe le module pour la visite, comme sa disquette, le fait connaître et le répare. Elle couvre :
    - les événements : début de niveau, message, minuterie ;
    - les terminaux : « est actionné » quand la réponse est acceptée ;
@@ -79,3 +79,14 @@ Audit de l'existant :
   - pas de condition de réaction qui lise l'état d'une capacité ;
   - le motif pointillé d'une icône en panne dépend de l'héritage des styles dans `<use>` ; la couleur rouge et le cadre suffisent à la lecture ;
   - le laser et la transformation attendent leur moteur.
+
+## Révision du 2026-12-06 : en haut à gauche, seulement ce que le niveau propose
+
+Retour de jeu : la barre en bas à gauche montrait toutes les capacités du moteur, même celles dont le niveau ne parle pas. Huit icônes à 100 % dans chaque salle n'apprennent rien au joueur.
+
+- **Position** : en haut à gauche de la vue (`left: 12px; top: 12px`), l'infobulle sous l'icône. La ligne d'état reste en bas à gauche, à sa place d'origine. Les métriques sont en haut à droite ; en mode édition la barre est masquée.
+- **Capacité proposée par le niveau** (`capabilityOffered`, pur) : sa source est déclarée, « Dès le début » ou « Par disquette », dans la salle ou la campagne ; ou bien elle est réglée « En panne » au départ. Une capacité « Désactivée » (`off`) n'est jamais proposée : elle sort de la barre au lieu d'y rester en gris. Le gris (`disabled`) ne sert plus qu'à une capacité **coupée en jeu** par une réaction.
+- **Connue au départ** (`capabilityKnownAtStart`) : proposée et non « Inconnue », ou module déjà installé dans la visite. « Inconnue » n'a donc de sens que pour une capacité proposée ; une réaction `reveal` ou une disquette (`grant`) fait toujours entrer une capacité dans la barre.
+- **« Défaut » ne change pas le jeu** : la capacité reste utilisable, comme avant v40, mais n'est pas affichée. Aucune migration : seule la présentation change, les salles et instantanés existants se chargent tels quels. Une salle sans réglage n'a plus de barre.
+- Lab : l'option s'appelle « Défaut (…, hors de la barre) », l'aide de l'onglet Robot le dit, et l'aperçu des icônes suit la même règle.
+- Scène `capacites` : déclare pince, zoom (inconnu), lampe (en panne), appareil photo (disquette) et saut (interdit). Au départ : `gripper:available camera:locked lamp:faulty`.

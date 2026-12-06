@@ -1,4 +1,4 @@
-# ADR 0092 — Fils de discussion et blocs logiques du terminal du niveau
+# ADR 0093 — Fils de discussion et blocs logiques du terminal du niveau
 
 Date : 2026-12-06. Statut : accepté, implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Détail : [docs/49](../49-fils-de-discussion.md).
 
@@ -8,7 +8,7 @@ L'auteur veut construire facilement ce que le terminal raconte selon des déclen
 
 ## Décision
 
-1. **Deux éléments de programme** (salle v44, migration qui ne change que la version) : `topics`, les fils `{ when, if, priority, once, response }`, et `blocks`, les conditions nommées `{ label, note, if }`. Aucune nouvelle commande ni aucun nouvel effet.
+1. **Deux éléments de programme** (salle v45, migration qui ne change que la version) : `topics`, les fils `{ when, if, priority, once, response }`, et `blocks`, les conditions nommées `{ label, note, if }`. Aucune nouvelle commande ni aucun nouvel effet.
 2. **Quatre pièces de condition**, utilisables partout où une condition l'est :
    - `zone`, un détecteur de présence de la salle ;
    - `objective`, une étape des objectifs du niveau, lue par le contrôle des objectifs déjà en place ;
@@ -38,8 +38,8 @@ L'auteur veut construire facilement ce que le terminal raconte selon des déclen
 
 ## Conséquences
 
-- Salle v44 : `ROOM_SCHEMA_VERSION = 44`, migration `toV44` (version seule). L'état du terminal gagne `told`, `pending` et `armed`, avec des valeurs par défaut vides : un état sauvegardé avant la v44 se restaure.
+- Salle v45 : `ROOM_SCHEMA_VERSION = 45`, migration `toV45` (version seule). L'état du terminal gagne `told`, `pending` et `armed`, avec des valeurs par défaut vides : un état sauvegardé avant la v45 se restaure.
 - Mesures : contrôle des fils « dès que » de 15 à 22 µs au plafond (32 fils × 24 blocs ; 245 à 350 µs sans le cache des blocs), 0,7 µs pour la démo.
 - Taille : `terminal-editor` 116,85 → 129,99 kB (43,08 kB gzip, chargé à l'ouverture de la page) ; `terminal-ui` inchangé.
 - Les sections de la page passent de 6 à 8 (« Fils de discussion », « Blocs logiques »).
-- Prochain ADR libre : 0093.
+- Prochain ADR libre : 0094.

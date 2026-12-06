@@ -117,7 +117,7 @@ export type Condition = z.infer<typeof conditionSchema>;
 export const terminalEvents = [
   'connected', 'disconnected', 'command', 'choice', 'accepted', 'rejected', 'shown', 'hint',
   'dialogue-start', 'dialogue-end', 'variable', 'mode', 'received',
-  /** v44 (docs/49): a thread of discussion is told (its id as detail). */
+  /** v45 (docs/49): a thread of discussion is told (its id as detail). */
   'topic',
 ] as const;
 export type TerminalEvent = (typeof terminalEvents)[number];

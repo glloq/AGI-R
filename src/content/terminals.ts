@@ -33,7 +33,7 @@ const word = z.string().check(z.regex(/^[^\s]{1,24}$/));
 export const TERMINAL_LIMITS = {
   terminals: 16, dialogues: 32, nodes: 96, choices: 8, commands: 48, aliases: 8, responses: 12, variants: 6,
   effects: 12, hints: 24, inbound: 24, variables: 24, depth: 3, terms: 8, queue: 16, scenarios: 32, scenarioSteps: 64,
-  /** v44 (docs/49): threads of discussion and named logic blocks. */
+  /** v45 (docs/49): threads of discussion and named logic blocks. */
   topics: 32, blocks: 24,
   /** Lines a terminal keeps for the next visit (the session's history; the UI shows at most 200). */
   history: 60,
@@ -79,13 +79,13 @@ const terminalTermSchema = z.union([
   z.strictObject({ received: id }),
   /** An argument of the command typed (0 is the first after the name): present, or equal to a word. */
   z.strictObject({ arg: int(0, 3), equals: z.optional(text(1, 40)) }),
-  /** v44 (docs/49): the robot is in this zone (a presence detector of the room: zone, plate, camera…). */
+  /** v45 (docs/49): the robot is in this zone (a presence detector of the room: zone, plate, camera…). */
   z.strictObject({ zone: id, is: z.boolean() }),
-  /** v44: this step of the level's objectives is reached (or not yet). */
+  /** v45: this step of the level's objectives is reached (or not yet). */
   z.strictObject({ objective: id, done: z.boolean() }),
-  /** v44: this named block of the program is true (or false): a condition written once, used anywhere. */
+  /** v45: this named block of the program is true (or false): a condition written once, used anywhere. */
   z.strictObject({ block: id, is: z.boolean() }),
-  /** v44: this thread of discussion was already told (or not yet). */
+  /** v45: this thread of discussion was already told (or not yet). */
   z.strictObject({ topic: id, told: z.boolean() }),
 ]);
 export type TerminalTerm = Term | z.infer<typeof terminalTermSchema>;
@@ -491,7 +491,7 @@ const approachSchema = z.strictObject({
 });
 export type Approach = z.infer<typeof approachSchema>;
 
-// ---- Threads of discussion and named blocks (v44, docs/49) ----------------------------------------
+// ---- Threads of discussion and named blocks (v45, docs/49) ----------------------------------------
 
 /**
  * When a thread is told: at the next connection where its condition holds (`connection`), or as
@@ -549,9 +549,9 @@ const programSchema = z.strictObject({
   greeting: z._default(list(responseSchema, 0, TERMINAL_LIMITS.responses), []),
   /** The dialogue that starts at each connection (after the greeting), if any. */
   start: z.optional(id),
-  /** v44 (docs/49): threads of discussion, each told when its condition says so. */
+  /** v45 (docs/49): threads of discussion, each told when its condition says so. */
   topics: z._default(list(topicSchema, 0, TERMINAL_LIMITS.topics), []),
-  /** v44: named conditions (« Énigme du sas résolue »), the bricks of the other conditions. */
+  /** v45: named conditions (« Énigme du sas résolue »), the bricks of the other conditions. */
   blocks: z._default(list(blockSchema, 0, TERMINAL_LIMITS.blocks), []),
   idleFace: z.optional(z.enum(faceIds)),
   offText: z.optional(text(1, 200)),

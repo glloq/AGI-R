@@ -2,7 +2,7 @@
 
 > **2026-12-06** — audit UX de l'interface auteur : [docs/48](48-audit-ux-terminaux.md) (constats, besoins, refonte proposée en lots U1–U7).
 >
-> **2026-12-06** — fils de discussion et blocs logiques (salle v44) : [docs/49](49-fils-de-discussion.md), ADR 0092.
+> **2026-12-06** — fils de discussion et blocs logiques (salle v45) : [docs/49](49-fils-de-discussion.md), ADR 0093.
 
 Date : 2026-12-05. Branche `claude/gifted-hopper-8nghgz`. Décision : [ADR 0088](adr/0088-terminaux-programmables.md).
 
@@ -247,6 +247,6 @@ Test navigateur : `tests/e2e/terminal-forms.spec.ts` (commande, réponse, effet,
 
 Limites : le robot vu de dos reste le modèle bas-poly (pas d'animation de frappe) ; la place du robot n'est pas choisie pour la caméra (c'est la caméra qui s'adapte) ; le Lab sous 720 px de large n'affiche pas la scène (déjà le cas avant ce lot), la disposition étroite est donc vérifiée par le calcul (test unitaire) et non en navigateur ; non qualifié sur matériel ancien.
 
-## 14. Fils de discussion et blocs logiques (salle v44, ADR 0092)
+## 14. Fils de discussion et blocs logiques (salle v45, ADR 0093)
 
 Ce que le terminal raconte de lui-même, construit en cartes QUAND / SI / ALORS : à la connexion ou dès qu'une condition devient vraie. Les conditions gagnent quatre pièces : robot dans une zone, étape d'objectif, bloc logique, fil déjà raconté. Les portes logiques du câblage sont proposées comme signaux. Un bloc logique est une condition nommée, réutilisable partout. Détail, règles du moteur et mesures : [docs/49](49-fils-de-discussion.md).

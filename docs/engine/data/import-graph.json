@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 404,
- "lines": 90491,
+ "modules": 411,
+ "lines": 91552,
  "edges": {
-  "static": 1174,
-  "type": 364,
-  "dynamic": 165
+  "static": 1198,
+  "type": 373,
+  "dynamic": 168
  },
  "folders": [
   {
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 105,
-   "lines": 28477
+   "modules": 107,
+   "lines": 29027
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 142,
-   "lines": 24006
+   "modules": 147,
+   "lines": 24427
   },
   {
    "folder": "core",
@@ -41,12 +41,12 @@
   {
    "folder": "rendering",
    "modules": 85,
-   "lines": 23984
+   "lines": 23985
   },
   {
    "folder": "runtime",
    "modules": 49,
-   "lines": 12131
+   "lines": 12220
   }
  ],
  "folderEdges": [
@@ -74,9 +74,9 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 252,
-   "type": 65,
-   "dynamic": 5
+   "static": 256,
+   "type": 69,
+   "dynamic": 7
   },
   {
    "from": "apps",
@@ -102,7 +102,7 @@
   {
    "from": "apps",
    "to": "runtime",
-   "static": 36,
+   "static": 37,
    "type": 25,
    "dynamic": 1
   },
@@ -165,7 +165,7 @@
   {
    "from": "runtime",
    "to": "content",
-   "static": 38,
+   "static": 41,
    "type": 39,
    "dynamic": 1
   },
@@ -188,21 +188,21 @@
   },
   {
    "file": "runtime/world.ts",
-   "lines": 2542,
-   "fanOut": 47,
+   "lines": 2585,
+   "fanOut": 48,
    "fanIn": 6
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1690,
+   "lines": 1691,
    "fanOut": 45,
    "fanIn": 1
   },
   {
    "file": "content/room.ts",
-   "lines": 1613,
-   "fanOut": 16,
-   "fanIn": 86
+   "lines": 1628,
+   "fanOut": 17,
+   "fanIn": 87
   },
   {
    "file": "apps/automation-editor/reactions-panel.ts",
@@ -217,16 +217,22 @@
    "fanIn": 1
   },
   {
+   "file": "apps/session.ts",
+   "lines": 1429,
+   "fanOut": 42,
+   "fanIn": 6
+  },
+  {
    "file": "apps/animation-editor/index.ts",
-   "lines": 1416,
+   "lines": 1420,
    "fanOut": 23,
    "fanIn": 1
   },
   {
-   "file": "apps/session.ts",
-   "lines": 1395,
-   "fanOut": 40,
-   "fanIn": 6
+   "file": "apps/object-panel.ts",
+   "lines": 1258,
+   "fanOut": 23,
+   "fanIn": 1
   },
   {
    "file": "runtime/terminal-engine.ts",
@@ -235,14 +241,8 @@
    "fanIn": 2
   },
   {
-   "file": "apps/object-panel.ts",
-   "lines": 1191,
-   "fanOut": 21,
-   "fanIn": 1
-  },
-  {
    "file": "apps/automation-editor/index.ts",
-   "lines": 1174,
+   "lines": 1182,
    "fanOut": 20,
    "fanIn": 1
   },
@@ -274,12 +274,18 @@
    "file": "content/terminals.ts",
    "lines": 820,
    "fanOut": 5,
-   "fanIn": 16
+   "fanIn": 18
+  },
+  {
+   "file": "apps/terminal-editor/index.ts",
+   "lines": 802,
+   "fanOut": 18,
+   "fanIn": 1
   },
   {
    "file": "apps/level-dialog.ts",
-   "lines": 732,
-   "fanOut": 19,
+   "lines": 775,
+   "fanOut": 20,
    "fanIn": 1
   },
   {
@@ -307,12 +313,6 @@
    "fanIn": 1
   },
   {
-   "file": "apps/terminal-editor/index.ts",
-   "lines": 658,
-   "fanOut": 14,
-   "fanIn": 1
-  },
-  {
    "file": "rendering/kit/assets-decor-16.ts",
    "lines": 652,
    "fanOut": 2,
@@ -334,11 +334,11 @@
  "mostImported": [
   {
    "file": "content/room.ts",
-   "fanIn": 86
+   "fanIn": 87
   },
   {
    "file": "content/room-builder.ts",
-   "fanIn": 36
+   "fanIn": 37
   },
   {
    "file": "rendering/kit/mesher.ts",
@@ -358,6 +358,10 @@
   },
   {
    "file": "content/level-settings.ts",
+   "fanIn": 18
+  },
+  {
+   "file": "content/terminals.ts",
    "fanIn": 18
   },
   {
@@ -382,10 +386,6 @@
   },
   {
    "file": "content/surface-materials.ts",
-   "fanIn": 16
-  },
-  {
-   "file": "content/terminals.ts",
    "fanIn": 16
   },
   {
@@ -430,6 +430,8 @@
   "apps/model-dialog.ts ⇢ rendering/model-preview.ts",
   "apps/object-panel.ts ⇢ apps/focus-widgets.ts",
   "apps/object-panel.ts ⇢ content/image-library.ts",
+  "apps/object-panel.ts ⇢ content/terminal-edit.ts",
+  "apps/object-panel.ts ⇢ content/terminal-roles.ts",
   "apps/object-panel.ts ⇢ loading/pictures.ts",
   "apps/object-panel.ts ⇢ rendering/console/face-painter.ts",
   "apps/object-panel.ts ⇢ rendering/surfaces/artworks.ts",
@@ -515,6 +517,7 @@
   "content/lab-catalog.ts ⇢ content/push-lab.ts",
   "content/lab-catalog.ts ⇢ content/reactions-lab.ts",
   "content/lab-catalog.ts ⇢ content/robot-arm-lab.ts",
+  "content/lab-catalog.ts ⇢ content/robot-modes-lab.ts",
   "content/lab-catalog.ts ⇢ content/sandbox-objectives.ts",
   "content/lab-catalog.ts ⇢ content/single-lamp-room.ts",
   "content/lab-catalog.ts ⇢ content/stack-lab.ts",
@@ -562,8 +565,8 @@
  ],
  "reach": {
   "player": {
-   "modules": 189,
-   "lines": 47250,
+   "modules": 191,
+   "lines": 47557,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -578,6 +581,7 @@
     "apps/layout.ts",
     "apps/notebook-dialog.ts",
     "apps/play.ts",
+    "apps/robot-mode-hud.ts",
     "apps/robot-view-hud.ts",
     "apps/session-hud.ts",
     "apps/session-photo.ts",
@@ -617,6 +621,7 @@
     "content/positions.ts",
     "content/reaction-clips.ts",
     "content/reactions.ts",
+    "content/robot-modes.ts",
     "content/room-edit.ts",
     "content/room.ts",
     "content/signal-migration.ts",
@@ -758,8 +763,8 @@
    ]
   },
   "lab": {
-   "modules": 195,
-   "lines": 46835,
+   "modules": 197,
+   "lines": 47144,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -776,6 +781,7 @@
     "apps/lab.ts",
     "apps/layout.ts",
     "apps/notebook-dialog.ts",
+    "apps/robot-mode-hud.ts",
     "apps/robot-view-hud.ts",
     "apps/session-hud.ts",
     "apps/session-photo.ts",
@@ -819,6 +825,7 @@
     "content/positions.ts",
     "content/reaction-clips.ts",
     "content/reactions.ts",
+    "content/robot-modes.ts",
     "content/room-edit.ts",
     "content/room-template-list.ts",
     "content/room.ts",
@@ -960,8 +967,8 @@
    ]
   },
   "studio2d": {
-   "modules": 90,
-   "lines": 27370,
+   "modules": 91,
+   "lines": 27463,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1006,6 +1013,7 @@
     "content/reaction-clips.ts",
     "content/reactions.ts",
     "content/robot-arm-prefabs.ts",
+    "content/robot-modes.ts",
     "content/room-builder.ts",
     "content/room-edit.ts",
     "content/room.ts",
@@ -1057,8 +1065,8 @@
    ]
   },
   "benchmark": {
-   "modules": 180,
-   "lines": 45601,
+   "modules": 182,
+   "lines": 45910,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1071,6 +1079,7 @@
     "apps/interaction-focus.ts",
     "apps/layout.ts",
     "apps/notebook-dialog.ts",
+    "apps/robot-mode-hud.ts",
     "apps/robot-view-hud.ts",
     "apps/session-hud.ts",
     "apps/session-photo.ts",
@@ -1106,6 +1115,7 @@
     "content/positions.ts",
     "content/reaction-clips.ts",
     "content/reactions.ts",
+    "content/robot-modes.ts",
     "content/room-edit.ts",
     "content/room.ts",
     "content/signal-migration.ts",
@@ -1244,8 +1254,8 @@
    ]
   },
   "session": {
-   "modules": 175,
-   "lines": 44872,
+   "modules": 177,
+   "lines": 45179,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1256,6 +1266,7 @@
     "apps/interaction-focus.ts",
     "apps/layout.ts",
     "apps/notebook-dialog.ts",
+    "apps/robot-mode-hud.ts",
     "apps/robot-view-hud.ts",
     "apps/session-hud.ts",
     "apps/session-photo.ts",
@@ -1289,6 +1300,7 @@
     "content/positions.ts",
     "content/reaction-clips.ts",
     "content/reactions.ts",
+    "content/robot-modes.ts",
     "content/room-edit.ts",
     "content/room.ts",
     "content/signal-migration.ts",
@@ -3344,6 +3356,10 @@
      "kind": "static"
     },
     {
+     "to": "content/robot-modes.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/capability-sprite.ts",
      "kind": "static"
     },
@@ -3647,6 +3663,14 @@
      "kind": "static"
     },
     {
+     "to": "content/terminal-roles.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/terminal-edit.ts",
+     "kind": "dynamic"
+    },
+    {
      "to": "rendering/console/face-painter.ts",
      "kind": "dynamic"
     },
@@ -3777,6 +3801,23 @@
     },
     {
      "to": "apps/active-models.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/robot-mode-hud.ts",
+   "imports": [
+    {
+     "to": "content/capability-catalog.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/robot-modes.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/capability-sprite.ts",
      "kind": "static"
     }
    ]
@@ -4144,6 +4185,14 @@
     },
     {
      "to": "apps/capability-hud.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/robot-mode-hud.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/robot-modes.ts",
      "kind": "static"
     },
     {
@@ -4647,10 +4696,6 @@
      "kind": "static"
     },
     {
-     "to": "content/console-faces.ts",
-     "kind": "static"
-    },
-    {
      "to": "content/terminal-edit.ts",
      "kind": "static"
     },
@@ -4680,12 +4725,12 @@
      "kind": "static"
     },
     {
-     "to": "content/console-faces.ts",
+     "to": "content/terminals.ts",
      "kind": "static"
     },
     {
-     "to": "content/terminals.ts",
-     "kind": "static"
+     "to": "content/terminal-recipes.ts",
+     "kind": "type"
     },
     {
      "to": "apps/terminal-editor/dom.ts",
@@ -4702,6 +4747,10 @@
     },
     {
      "to": "content/terminal-nodes.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-parts.ts",
      "kind": "static"
     },
     {
@@ -4738,7 +4787,19 @@
      "kind": "static"
     },
     {
+     "to": "content/terminal-roles.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/terminal-templates.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-recipes.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-sentences.ts",
      "kind": "static"
     },
     {
@@ -4778,6 +4839,10 @@
      "kind": "static"
     },
     {
+     "to": "apps/terminal-editor/preview.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/terminal-editor/test-panel.ts",
      "kind": "static"
     }
@@ -4786,10 +4851,6 @@
   {
    "file": "apps/terminal-editor/node-fiche.ts",
    "imports": [
-    {
-     "to": "content/console-faces.ts",
-     "kind": "static"
-    },
     {
      "to": "content/terminal-nodes.ts",
      "kind": "static"
@@ -4808,6 +4869,27 @@
     },
     {
      "to": "apps/terminal-editor/forms.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/terminal-editor/preview.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/terminal-sim.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/terminal-editor/dom.ts",
      "kind": "static"
     }
    ]
@@ -5317,6 +5399,10 @@
    "imports": [
     {
      "to": "content/level-settings.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/robot-modes.ts",
      "kind": "static"
     }
    ]
@@ -5916,6 +6002,10 @@
     },
     {
      "to": "content/interior-plan-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/robot-modes-lab.ts",
      "kind": "dynamic"
     },
     {
@@ -6749,6 +6839,23 @@
    ]
   },
   {
+   "file": "content/robot-modes-lab.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/robot-modes.ts",
+   "imports": []
+  },
+  {
    "file": "content/room-builder.ts",
    "imports": [
     {
@@ -6871,6 +6978,10 @@
     },
     {
      "to": "content/level-settings.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/robot-modes.ts",
      "kind": "static"
     },
     {
@@ -7103,6 +7214,10 @@
      "kind": "static"
     },
     {
+     "to": "content/animation/words.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/surface-materials.ts",
      "kind": "static"
     },
@@ -7133,11 +7248,74 @@
    ]
   },
   {
+   "file": "content/terminal-recipes.ts",
+   "imports": [
+    {
+     "to": "content/reactions.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/reaction-words.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/terminal-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/terminal-roles.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/terminal-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-templates.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "content/terminal-screen.ts",
    "imports": [
     {
      "to": "content/room.ts",
      "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/terminal-sentences.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/terminal-parts.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
     }
    ]
   },
@@ -9768,6 +9946,10 @@
      "kind": "type"
     },
     {
+     "to": "content/robot-modes.ts",
+     "kind": "static"
+    },
+    {
      "to": "runtime/robot.ts",
      "kind": "static"
     }
@@ -9973,6 +10155,10 @@
      "kind": "static"
     },
     {
+     "to": "content/robot-modes.ts",
+     "kind": "static"
+    },
+    {
      "to": "runtime/capabilities.ts",
      "kind": "static"
     },
@@ -10131,6 +10317,10 @@
     },
     {
      "to": "runtime/robot-body.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/robot-modes.ts",
      "kind": "static"
     },
     {

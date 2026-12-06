@@ -1,8 +1,19 @@
 # État du prototype AGI-R
 
+## Synchronisation des fils de discussion avec `main` avant fusion (2026-12-06)
+
+- `main` (`6b876c6`) a ajouté la barre des capacités et les modes du robot : **ADR 0092**, salle **v44** (`settings.robotModes`).
+- Les fils de discussion deviennent donc la salle **v45** (`toV45`, version seule) et l'**ADR 0093** (fichier renommé, renvois corrigés dans le code, les tests, docs/47 et docs/49). Prochain ADR libre : **0094**.
+- Conflits résolus : `room.ts` (deux étapes de migration à la suite), `terminals.test.ts` (on garde la version de `main`, qui suit `ROOM_SCHEMA_VERSION`), STATUS (les deux entrées sont gardées).
+- Vérifications après fusion :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npx vitest run --maxWorkers=2` : **179 fichiers, 2 754 passés, 2 ignorés** ;
+  - `npm run build` réussi ;
+  - suite navigateur : CI de la PR.
+
 ## Fils de discussion et blocs logiques du terminal du niveau (F1–F4) (2026-12-06)
 
-Branche `claude/gifted-hopper-8nghgz`, après la fusion `ae9e9e7` : `2e7d3b3` (F1), `2b496f2` (F2), `c83b1ab` (F3), puis ce commit (cache des blocs, documentation). ADR 0092, [docs/49](49-fils-de-discussion.md). Salle v44.
+Branche `claude/gifted-hopper-8nghgz`, après la fusion `ae9e9e7` : `2e7d3b3` (F1), `2b496f2` (F2), `c83b1ab` (F3), puis ce commit (cache des blocs, documentation). ADR 0093 (0092 au départ : renuméroté à la synchronisation, main ayant pris 0092 pour les modes du robot), [docs/49](49-fils-de-discussion.md). Salle v45 (v44 au départ, même raison).
 
 **État : implémenté et testé (unitaires et navigateur en rendu logiciel). Pas qualifié sur matériel. Pas encore essayé par un auteur.**
 
@@ -20,7 +31,7 @@ Branche `claude/gifted-hopper-8nghgz`, après la fusion `ae9e9e7` : `2e7d3b3` (F
   - fiche de bloc avec « Lu par » en mots ;
   - aperçu : le robot mis dans les zones lues par le programme ;
   - logique pure dans `src/content/terminal-threads.ts`.
-- **F4** : la démo (`scene=terminals`) a un bloc et deux fils ; les blocs sont mis en cache pendant un contrôle ; docs/49, ADR 0092, docs/47 § 14.
+- **F4** : la démo (`scene=terminals`) a un bloc et deux fils ; les blocs sont mis en cache pendant un contrôle ; docs/49, ADR 0093, docs/47 § 14.
 - **Mesures** :
   - contrôle des fils « dès que », sous Node sur Xeon 2,1 GHz, 3 essais : 15–22 µs au plafond (32 fils × 24 blocs), contre 245–350 µs sans le cache ; 0,7 µs pour la démo ;
   - taille : `terminal-editor` 116,85 → 129,99 kB (43,08 kB gzip, chargé à l'ouverture de la page) ; `terminal-ui` inchangé (14,41 kB).
@@ -40,6 +51,41 @@ Branche `claude/gifted-hopper-8nghgz`, après la fusion `ae9e9e7` : `2e7d3b3` (F
   - `npm run build` réussi ;
   - navigateur en local (polices de la CI) : `terminal-topics`, `terminal-forms`, `terminal-editor`, `terminals`, `test-from-ateliers`, `ghost-protocol` : **11 passés**. La suite complète n'a pas été relancée en local ; elle l'est par la CI d'une PR.
 - **Prochaine tâche** : essai par l'auteur ; une pièce « bloc » qui n'offre pas le bloc lui-même ; « ajouter ce déclencheur » à une condition existante ; aperçu du câblage.
+
+## Synchronisation avec `main` avant fusion : barre des capacités et modes du robot (2026-12-06)
+
+Branche `claude/wizardly-fermi-s8krn5` (`5c423fb`) fusionnée avec `main` (`ae9e9e7`, 10 commits : page du terminal du niveau U1–U7, « Tester » depuis un atelier).
+
+- **Numéro pris deux fois.** `main` a donné l'**ADR 0091** à la page du terminal du niveau. Il reste le sien ; les modes du robot deviennent l'**ADR 0092** (fichier renommé, renvois corrigés dans le code, les tests et docs/30). Prochain ADR libre : **0093**.
+- **Schéma** : `main` est resté en v43 ; la v44 (`settings.robotModes`) suit sans conflit.
+- **Conflit** : `docs/STATUS.md` seulement (les deux entrées gardées). Fusion automatique de `src/style.css` et `tests/terminals.test.ts`. Graphe des imports régénéré.
+- **Vérifications après fusion** : `npm run typecheck` OK ; `npm run lint` OK ; `npm run audit:imports` : 411 modules, 0 cycle ; `npm test` : **178 fichiers, 2 737 passés, 2 ignorés** ; `npm run build` OK ; suite navigateur complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3`) : **215 passés** (11,5 min), aucun échec. `main` avancé en avance rapide sur ce commit, sans pull request.
+
+## Modes du robot : tank compact, tank debout, humanoïde (ADR 0092) (2026-12-06)
+
+Base `4ea93d2` (branche `claude/wizardly-fermi-s8krn5`). Schéma des salles **v44** (`settings.robotModes`, étape v43 → v44 sans effet). Écrit d'abord comme « ADR 0091 » ; `main` ayant donné ce numéro à la page du terminal du niveau, les modes du robot sont l'**ADR 0092**. Prochain ADR libre : **0093**.
+
+- **Demande** : un moyen de contrôler le mode du robot (tank compact, tank debout, humanoïde) et ses icônes sur l'écran du joueur. Compact : tête rentrée, vue robot en haut/bas seulement, même déplacement ; tank debout : le robot actuel ; humanoïde : voit à hauteur de table. Les modèles 3D viendront avec la v3.
+- **Moteur** (`runtime/robot-body.ts`, `runtime/world.ts`) : un profil par mode sur le cou télescopique existant (compact −10 cm fixe, visée en tangage seul ; debout −10 à +12 cm ; humanoïde +42 cm fixe, yeux à 76 cm). Collisions, yeux, lampe, projecteur, terminal suivent. Action `mode` rejouable, instantané `body.mode`, refus `off` (non autorisé) ou `space` (pas la place de se redresser).
+- **Données** (`content/robot-modes.ts`) : `allowed` (au moins un, sans doublon) et `start` (parmi eux) ; absent : tank debout seul.
+- **Écran du joueur** (`apps/robot-mode-hud.ts`) : sélecteur en haut à gauche, avant la barre des capacités ; masqué avec un seul mode ; M : mode suivant, clic : ce mode ; infobulle nom, état, touche. Trois glyphes ajoutés au sprite (13 symboles), à la place du glyphe « transformation » inutilisé. La caméra orbitale vise les yeux du mode.
+- **Lab** : « Réglages niveau » › Robot › « Modes du robot » (Autorisé, Au départ) ; scène `?scene=modes` (poutre basse franchissable en compact seulement, plaque derrière, table pour l'humanoïde), objectif Lab.
+- **Tests** : `tests/robot-modes.test.ts` (8 : migration, schéma, profils, refus, poutre, instantané et rejeu identique) ; `tests/e2e/robot-modes.spec.ts` (2 : position, M, clic, focus gardé, vue robot bridée en compact, refus sous la poutre ; salle à un mode sans sélecteur, réglages Lab puis essai) ; `capability-hud` mis à jour (13 symboles) ; `terminals.test.ts` ne fige plus la version du schéma.
+- **Commandes** : `npm run typecheck` OK ; `npm run lint` OK ; `npm run audit:imports` : 407 modules, 0 cycle ; `npm test` : **176 fichiers, 2 728 passés, 2 ignorés** ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test tests/e2e/robot-modes.spec.ts tests/e2e/capability-hud.spec.ts --trace off` : 4 passés ; suite complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3`) : **211 passés** (10,9 min), aucun échec.
+- **Limites** : modèle 3D du tank pour les trois modes (le cou s'étire en humanoïde) ; l'humanoïde roule comme le tank ; pas d'action de réaction ni de condition sur le mode ; pas de vérification de la place au départ ; non qualifié sur matériel.
+
+## Barre des capacités : en haut à gauche, seulement ce que le niveau propose (2026-12-06)
+
+Base `c5a365a` (`main`). Révision de l'[ADR 0087](adr/0087-hud-des-capacites.md) ; pas de nouveau schéma (présentation seulement, aucune migration).
+
+- **Demande** : barre en haut à gauche ; ne plus montrer toutes les capacités à 100 %, seulement celles que le niveau propose.
+- **Règle** (`content/level-settings.ts`) : `capabilityOffered` = source déclarée « Dès le début » ou « Par disquette » (salle ou campagne), ou « En panne » au départ ; jamais `off`. `capabilityKnownAtStart` = proposée et non « Inconnue », ou module déjà installé dans la visite. `capabilityHudState` : `off` → absente (au lieu de gris) ; le gris ne sert plus qu'à une coupure en jeu. `RobotCapabilities` part de cette règle ; `reveal` et `grant` ajoutent toujours à la barre.
+- **« Défaut » inchangé en jeu** : utilisable comme avant, simplement hors de la barre. Une salle sans réglage n'a plus de barre.
+- **Position** (`src/style.css`) : `left: 12px; top: 12px`, infobulle sous l'icône ; la ligne d'état n'est plus décalée.
+- **Lab** : option « Défaut (…, hors de la barre) », aide de l'onglet Robot réécrite, aperçu des icônes selon la même règle. Scène `capacites` : déclare pince, zoom (inconnu), lampe (en panne), appareil photo (disquette), saut (interdit) ; départ `gripper:available camera:locked lamp:faulty`.
+- **Tests** : `tests/capability-hud.test.ts` (21 : proposée/connue, salle sans réglage sans barre mais tout utilisable, interdite absente) ; `tests/e2e/capability-hud.spec.ts` (position en haut à gauche, états de départ, « Défaut » hors de la barre, essai du niveau).
+- **Commandes** : `npm run typecheck` OK ; `npm run lint` OK ; `npm run audit:imports` : 404 modules, 0 cycle ; `npm test` : **175 fichiers, 2 720 passés, 2 ignorés** ; `npm run build` OK ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test tests/e2e/capability-hud.spec.ts tests/e2e/reactions.spec.ts --trace off --workers 3` : **6 passés** ; suite complète (`… npx playwright test --trace off --workers 3`, 209 tests) : arrêtée par la limite de 30 min de l'environnement après **192 passés, 0 échec** ; les fichiers restants relancés seuls (`studio`, `terminal-editor`, `terminal-forms`, `terminals`, `warmup`, `why`) : **21 passés** (1,0 min). Aucun test de la suite n'a échoué.
+- **Limites** : non qualifié sur matériel ; les modes du robot (tank compact, tank debout, humanoïde) n'existent pas dans le moteur : aucune icône ni sélecteur tant qu'ils n'ont pas de gardes (docs/30 § 2). *Suite : entrée ci-dessus (modes du robot, ADR 0092).*
 
 ## Page du terminal du niveau : sections, aperçu, création par rôle, recettes (U3–U7) (2026-12-06)
 

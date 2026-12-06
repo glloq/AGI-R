@@ -13,7 +13,7 @@ export interface SimRoom {
   readonly memories?: readonly Memory[] | undefined;
   readonly reactions?: readonly Reaction[] | undefined;
   readonly terminals?: readonly TerminalProgram[] | undefined;
-  /** v44 (docs/49): the level's objectives, followed as in the game (a thread may wait for a step). */
+  /** v45 (docs/49): the level's objectives, followed as in the game (a thread may wait for a step). */
   readonly objectives?: {
     readonly order: 'sequence' | 'any';
     readonly steps: readonly { readonly id: string; readonly signal: string; readonly expected: Signal; readonly tolerance?: number | undefined }[];

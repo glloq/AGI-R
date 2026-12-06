@@ -5,7 +5,7 @@ import { capabilitiesLabRoom } from '../src/content/capabilities-lab';
 import { capabilityCatalog, capabilityGlyphs } from '../src/content/capability-catalog';
 import { levelIssues } from '../src/content/level-checks';
 import {
-  capabilityHudState, capabilityIds, capabilityOps, capabilityRefusal, capabilityStatus, type CapabilityId,
+  capabilityHudState, capabilityIds, capabilityKnownAtStart, capabilityOffered, capabilityOps, capabilityRefusal, capabilityStatus, type CapabilityId,
 } from '../src/content/level-settings';
 import { stepFamily, stepText } from '../src/content/reaction-words';
 import { migrateRoom, roomSchema, ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
@@ -82,10 +82,24 @@ describe('résolution pure', () => {
     expect(capabilityHudState('ready', false, true)).toBe('hidden');
     expect(capabilityHudState('ready', true, false)).toBe('available');
     expect(capabilityHudState('ready', true, true)).toBe('active');
-    expect(capabilityHudState('off', true, true)).toBe('disabled');
+    // Forbidden by the level: not in the bar at all (it is not offered).
+    expect(capabilityHudState('off', true, true)).toBe('hidden');
     expect(capabilityHudState('suspended', true, false)).toBe('disabled');
     expect(capabilityHudState('faulty', true, true)).toBe('faulty');
     expect(capabilityHudState('locked', true, false)).toBe('locked');
+  });
+
+  it('offerte par le niveau : déclarée (départ, disquette) ou en panne au départ ; jamais interdite', () => {
+    expect(capabilityOffered('lamp')).toBe(false);
+    expect(capabilityOffered('lamp', { lamp: 'start' })).toBe(true);
+    expect(capabilityOffered('lamp', { lamp: 'disk' })).toBe(true);
+    expect(capabilityOffered('lamp', undefined, { lamp: 'start' })).toBe(true);
+    expect(capabilityOffered('lamp', { lamp: 'off' }, { lamp: 'start' })).toBe(false);
+    expect(capabilityOffered('lamp', undefined, undefined, { lamp: { faulty: true } })).toBe(true);
+    expect(capabilityOffered('lamp', { lamp: 'off' }, undefined, { lamp: { faulty: true } })).toBe(false);
+    // Offered but unknown at the start; a module installed earlier in the visit is always known.
+    expect(capabilityKnownAtStart('zoom', { zoom: 'start' }, undefined, { zoom: { hidden: true } })).toBe(false);
+    expect(capabilityKnownAtStart('zoom', undefined, undefined, undefined, new Set(['zoom']))).toBe(true);
   });
 
   it('catalogue : chaque capacité du moteur a une place, un glyphe du sprite et des touches', () => {
@@ -96,15 +110,15 @@ describe('résolution pure', () => {
     }
     // Glyphs ready for future capabilities, never shown as engine capabilities (docs/30 § 2).
     expect(capabilityGlyphs).toContain('laser');
-    expect(capabilityGlyphs).toContain('transform');
-    expect(capabilityCatalog.some(item => item.glyph === 'laser' || item.glyph === 'transform')).toBe(false);
+    expect(capabilityGlyphs).toEqual(expect.arrayContaining(['mode-compact', 'mode-tall', 'mode-humanoid']));
+    expect(capabilityCatalog.some(item => item.glyph === 'laser' || item.glyph.startsWith('mode-'))).toBe(false);
   });
 });
 
 describe('gestionnaire RobotCapabilities', () => {
   it('annonce un changement seulement quand l’état du HUD change, livré par flush', () => {
     const acquired = new Set<CapabilityId>();
-    const capabilities = new RobotCapabilities({ sources: { lamp: 'disk' }, start: { zoom: { hidden: true } }, acquired });
+    const capabilities = new RobotCapabilities({ sources: { lamp: 'disk', zoom: 'start' }, start: { zoom: { hidden: true } }, acquired });
     const seen: CapabilityChange[] = [];
     capabilities.events.subscribe(change => seen.push(change));
     expect(capabilities.hudState('lamp')).toBe('locked');
@@ -147,19 +161,29 @@ describe('gestionnaire RobotCapabilities', () => {
     const capabilities = new RobotCapabilities({ sources: { lamp: 'off' }, acquired: new Set() });
     capabilities.setActive('lamp', true);
     expect(capabilities.can('lamp')).toBe(false);
-    expect(capabilities.hudState('lamp')).toBe('disabled');
+    expect(capabilities.hudState('lamp')).toBe('hidden');
     expect(capabilities.snapshot).toBeUndefined();
   });
 });
 
 describe('dans le monde', () => {
-  it('une salle sans réglage : tout est connu et disponible, comme avant v40', () => {
+  it('une salle sans réglage : tout reste utilisable, rien dans la barre (rien n’est proposé)', () => {
     const world = new World(room(undefined));
-    expect(Object.values(states(world)).every(state => state === 'available')).toBe(true);
+    expect(Object.values(states(world)).every(state => state === 'hidden')).toBe(true);
+    expect(capabilityIds.every(id => world.can(id))).toBe(true);
+  });
+
+  it('la barre ne montre que ce que le niveau propose ; une capacité interdite en est absente', () => {
+    const world = new World(room({ capabilities: { gripper: 'start', camera: 'disk', jump: 'off' } }));
+    expect(states(world)).toEqual({
+      gripper: 'available', camera: 'locked', projector: 'hidden', zoom: 'hidden', lamp: 'hidden', photoMemory: 'hidden', jump: 'hidden', notebook: 'hidden',
+    });
+    expect(world.can('lamp')).toBe(true);
+    expect(world.can('jump')).toBe(false);
   });
 
   it('une réaction met la lampe en panne : refusée, éteinte, HUD rouge ; réparée ensuite', () => {
-    const world = new World(room(undefined, [onSwitch(['fault', 'lamp'])]));
+    const world = new World(room({ capabilities: { lamp: 'start' } }, [onSwitch(['fault', 'lamp'])]));
     const seen = listen(world);
     expect(world.apply({ type: 'lamp' })).toBe(true);
     ticks(world, 1);
@@ -170,11 +194,11 @@ describe('dans le monde', () => {
     expect(world.body.lamp).toBe(false);
     expect(world.apply({ type: 'lamp' })).toBe(false);
     expect(seen.at(-1)).toEqual({ id: 'lamp', state: 'faulty', status: 'faulty' });
-    expect(world.snapshot().capabilityStates).toEqual({ known: [...capabilityIds], faulty: ['lamp'], suspended: [] });
+    expect(world.snapshot().capabilityStates).toEqual({ known: ['lamp'], faulty: ['lamp'], suspended: [] });
   });
 
   it('capacités inconnues au départ, révélées ; coupées puis rétablies par des réactions', () => {
-    const world = new World(room({ capabilityStates: { zoom: { hidden: true }, projector: { hidden: true } } },
+    const world = new World(room({ capabilities: { zoom: 'start', projector: 'start', gripper: 'start' }, capabilityStates: { zoom: { hidden: true }, projector: { hidden: true } } },
       [onSwitch(['reveal', 'zoom'], ['disable', 'gripper'])]));
     expect(states(world).zoom).toBe('hidden');
     expect(states(world).projector).toBe('hidden');
@@ -218,7 +242,7 @@ describe('dans le monde', () => {
   });
 
   it('instantané et rejeu : mêmes états, même résultat', () => {
-    const authored = room({ capabilityStates: { jump: { faulty: true } } }, [onSwitch(['repair', 'jump'], ['hide', 'notebook'])]);
+    const authored = room({ capabilities: { notebook: 'start' }, capabilityStates: { jump: { faulty: true } } }, [onSwitch(['repair', 'jump'], ['hide', 'notebook'])]);
     const world = new World(authored);
     press(world, 's');
     ticks(world, 2);
@@ -236,7 +260,7 @@ describe('dans le monde', () => {
   });
 
   it('rejeu déterministe : une réaction au début du niveau change les mêmes états', () => {
-    const authored = room({ capabilityStates: { jump: { faulty: true, hidden: true } } }, [{
+    const authored = room({ capabilities: { camera: 'start' }, capabilityStates: { jump: { faulty: true, hidden: true } } }, [{
       id: 'start', label: 'Départ', when: [{ on: 'level-starts' }],
       do: [{ do: 'wait', seconds: 0.2 }, { do: 'capability', op: 'grant', capability: 'jump' }, { do: 'capability', op: 'fault', capability: 'camera' }],
     }]);
@@ -260,7 +284,9 @@ describe('dans le monde', () => {
     const authored = capabilitiesLabRoom();
     expect(levelIssues(authored)).toEqual([]);
     const world = new World(authored);
-    expect(states(world)).toMatchObject({ lamp: 'faulty', jump: 'disabled', camera: 'locked', zoom: 'hidden', gripper: 'available' });
+    expect(states(world)).toEqual({
+      gripper: 'available', camera: 'locked', projector: 'hidden', zoom: 'hidden', lamp: 'faulty', photoMemory: 'hidden', jump: 'hidden', notebook: 'hidden',
+    });
     expect(press(world, 'repair-switch')).toBe(true);
     ticks(world, 2);
     expect(states(world).lamp).toBe('available');

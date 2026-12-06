@@ -1,6 +1,6 @@
 # 49 — Fils de discussion du terminal du niveau
 
-> **2026-12-06 — implémenté et testé** (unitaires, navigateur en rendu logiciel). Non qualifié sur matériel. ADR 0092. Salle v44.
+> **2026-12-06 — implémenté et testé** (unitaires, navigateur en rendu logiciel). Non qualifié sur matériel. ADR 0093. Salle v45.
 >
 > Demande de l'auteur : « une interface qui permet de construire facilement des fils de discussion en fonction de certaines variables déclencheurs (première interaction, énigme / action X résolue / activée, dans une zone spécifique, etc.) ; réutiliser les éléments de logique déjà existants et ceux des autres onglets ; pas beaucoup de commandes, mais des éléments de logique de type automate ou Scratch / Arduino, pour une modularité qui construit une bonne base des besoins ».
 
@@ -40,7 +40,7 @@ Dans l'autre sens, Automatiser peut réagir à un fil raconté : déclencheur «
 - **À la connexion** : après l'accueil, les messages gardés et les réactions « le joueur se connecte », le terminal raconte **un seul fil**. C'est d'abord un fil « dès que » en attente ; sinon le premier fil « à la connexion » dont la condition est vraie, par priorité puis par ordre de la liste. Une conversation suspendue passe avant, et aucun fil n'est alors raconté.
 - **Dès que** : sur un front montant de la condition (fausse → vraie). Le fil est mis en attente, puis raconté tout de suite si le joueur est connecté et qu'aucune conversation n'est en cours ; sinon après la conversation, ou à la prochaine connexion. Un fil qui n'est pas « une seule fois » est réarmé quand sa condition redevient fausse.
 - **Écoute** : les signaux et les messages qu'un fil « dès que » lit, blocs compris (`expandedTerms`), sont ajoutés à ce que le terminal écoute sur le bus. Le reste (variables, objets portés, objectifs, temps) est relu toutes les **0,25 s** par `step()`, jamais à chaque image. Pendant un contrôle, chaque bloc n'est évalué qu'une fois.
-- **Une seule fois** (par défaut) : le fil raconté est gardé dans l'état (`told`). L'état sauvegardé garde aussi les fils en attente (`pending`) et armés (`armed`). Un état d'avant la v44 se restaure sans eux.
+- **Une seule fois** (par défaut) : le fil raconté est gardé dans l'état (`told`). L'état sauvegardé garde aussi les fils en attente (`pending`) et armés (`armed`). Un état d’avant la v45 se restaure sans eux.
 - Un fil émet l'événement `terminal.topic <id>` et répond comme toute réponse : effets, `goto`, demande à confirmer.
 
 ## 4. Interface (page « Terminaux »)
@@ -75,7 +75,7 @@ Deux sections suivent « Accueil & aide » : **Fils de discussion** et **Blocs l
 - un bloc lu par personne ;
 - un fil « à la connexion » toujours caché par un fil plus prioritaire, sans condition et répété.
 
-## 5. Données (salle v44)
+## 5. Données (salle v45)
 
 ```json
 "blocks": [{ "id": "door-done", "label": "Porte ouverte avec autorisation",
@@ -99,7 +99,7 @@ Valeurs par défaut :
 - `once: true` ;
 - `topics` et `blocks` vides.
 
-Plafonds : 32 fils, 24 blocs. La migration v43 → v44 ne change que la version.
+Plafonds : 32 fils, 24 blocs. La migration v44 → v45 ne change que la version.
 
 Le validateur refuse :
 
@@ -131,7 +131,7 @@ Le validateur refuse :
   - objectif et conversation ouverte ;
   - blocs de blocs, cycle refusé ;
   - références ;
-  - sauvegarde et état d'avant v44 ;
+  - sauvegarde et état d’avant v45 ;
   - réaction d'Automatiser ;
   - catalogue et portes logiques du câblage ;
   - phrases ;
