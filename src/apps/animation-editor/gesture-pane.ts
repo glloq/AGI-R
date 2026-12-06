@@ -82,7 +82,9 @@ export function mountGestures(bench: Workbench): GesturePanel {
       const cut = session.edit.cutaway;
       const point = pickHit({ entities: world.room.entities.filter(item => !cut.has(item.id)) }, ray[0]!, ray[1]!)?.point ?? hitHorizontal(ray[0]!, ray[1]!, world.player[1]!);
       if (!point) { bench.report('Viser : rien sous le pointeur.'); bench.refresh(); return; }
-      const at = gesture.keys[index]!;
+      // Read again: the pane may have changed the gesture since « Viser » was pressed.
+      const at = gestures().find(item => item.id === gesture.id)?.keys[index];
+      if (!at) { bench.report('Viser : cette clé n’existe plus.'); bench.refresh(); return; }
       const head = world.body.head + ((at.neck ?? 0) + (at.lift ?? 0)) / 100;
       const [yaw, pitch] = aimToward(world.player, world.heading, head, point);
       // The key adds to the robot's own aim (at rest: none).

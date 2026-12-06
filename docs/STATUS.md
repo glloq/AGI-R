@@ -1,5 +1,24 @@
 # État du prototype AGI-R
 
+## Animer : robustesse des gestes de R-01 (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `6100e8c`. Document : docs/36 § 12.7.
+
+**État : testé (unitaire aléatoire, navigateur). Aucun défaut trouvé dans les fonctions ; un cas d'état corrigé dans « Viser ».**
+
+- **`tests/robot-gesture-chaos.test.ts`** : 8 graines × 300 commandes au hasard, en 0,65 s.
+  - Commandes : celles de l'atelier, avec des valeurs qu'un auteur peut taper, hors bornes comprises.
+  - Après chaque commande : gestes valides et dans leurs limites ; pose et courbes finies et dans les bornes à tout instant ; pose exacte aux clés ; deux miroirs rendent les mêmes poses ; chaque son entendu une fois.
+  - Un refus ne change rien. À la fin, le schéma de salle garde les gestes à l'identique.
+  - Une passe de 8 × 3 000 commandes, non gardée, n'a rien trouvé.
+- **`tests/e2e/robot-gestures-monkey.spec.ts`** : 120 actions au hasard (graine fixe), sans aucune erreur JavaScript : boutons, curseurs, listes, champs, clics dans la vue (Viser), Ctrl+Z, Échap. Trois graines de 220 actions, non gardées, n'en ont trouvé aucune non plus.
+- **Corrigé** : « Viser » relit le geste et la clé au moment du clic (l'auteur a pu supprimer la clé entre-temps dans le panneau).
+- **Vérifications** :
+  - `typecheck`, `lint` ;
+  - vitest complet : 194 fichiers, 2 981 réussis, 2 ignorés ;
+  - navigateur : `robot-gestures` et `robot-gestures-monkey` (5/5).
+- **Prochaine tâche** : biseau de sommets, ou une chasse du même genre sur l'atelier Meshs dans le navigateur.
+
 ## Meshs : glissement d'arête (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `22f1917`. Document : docs/49 § 7.3 bis.

@@ -339,6 +339,8 @@ Tests :
   - dupliquer, limite de 16 ;
   - copier et coller, repos ;
   - courbes : canaux utilisés seulement, chaque point égal à la pose du robot, marche droite d'une clé sèche, aucune courbe au repos.
+- `tests/robot-gesture-chaos.test.ts` (8 graines × 300 commandes au hasard : ajouter, dupliquer, miroir, durée, canal, insérer, supprimer, glisser ou taper un instant, arrivée, son, copier / coller, renommer) : après chaque commande, gestes valides et dans leurs limites, pose et courbes finies et dans les bornes de chaque canal à tout instant, pose exacte aux clés, deux miroirs rendent les mêmes poses, chaque son entendu une fois ; un refus ne change rien ; la salle les garde à l'identique. Une passe plus longue (8 × 3 000) n'a rien trouvé.
+- `tests/e2e/robot-gestures-monkey.spec.ts` : 120 actions au hasard (graine fixe) dans le panneau et la vue, sans aucune erreur JavaScript.
 - `tests/head-aim.test.ts` : viser est l'inverse exact de la ligne de visée (200 cas au hasard), point touché sur la boîte la plus proche.
 - `tests/e2e/robot-gestures.spec.ts`, un parcours :
   - pose à 0,2 s entre deux clés ;
