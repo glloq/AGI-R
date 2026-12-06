@@ -327,3 +327,21 @@ describe('« Poser » : un glisser sur R-01 dans la vue', () => {
     }
   });
 });
+
+describe('Jouer au ralenti et en boucle (atelier)', () => {
+  test('playbackTime : ralenti, fin, boucle et tours', async () => {
+    const { playbackTime } = await import('../src/apps/animation-editor/gesture-pane');
+    expect(playbackTime(1, 2, 1, false)).toEqual({ seconds: 1, done: false, turn: 0 });
+    expect(playbackTime(2, 2, 1, false)).toEqual({ seconds: 2, done: true, turn: 0 });
+    // Half speed: 2 real seconds are 1 second of the gesture; a quarter: 0.5.
+    expect(playbackTime(2, 2, 0.5, false)).toEqual({ seconds: 1, done: false, turn: 0 });
+    expect(playbackTime(2, 2, 0.25, false).seconds).toBeCloseTo(0.5, 9);
+    expect(playbackTime(8, 2, 0.25, false).done).toBe(true);
+    // Looped: never done, back to the start at each end, the turns counted.
+    expect(playbackTime(5, 2, 1, true)).toEqual({ seconds: 1, done: false, turn: 2 });
+    expect(playbackTime(6, 2, 0.5, true)).toEqual({ seconds: 1, done: false, turn: 1 });
+    // A gesture of no length is done at once, looped or not.
+    expect(playbackTime(1, 0, 1, true).done).toBe(true);
+    expect(playbackTime(-1, 2, 1, false).seconds).toBe(0);
+  });
+});

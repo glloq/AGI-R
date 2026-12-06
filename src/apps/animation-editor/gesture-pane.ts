@@ -42,12 +42,33 @@ const CURVE_COLORS: Readonly<Record<GestureChannelId, string>> = {
 };
 const SVG = 'http://www.w3.org/2000/svg';
 
+/** Preview speeds of « Jouer » (the game always plays a gesture at its own pace). */
+export const GESTURE_SPEEDS = [1, 0.5, 0.25] as const;
+
+/**
+ * Where the preview of a gesture is after `elapsed` real seconds: slowed by `speed`, and, when
+ * `loop`, started again at its end (each turn plays its last instant). `turn` counts the ends
+ * reached, so the sounds of the keys are heard again on each turn.
+ */
+export function playbackTime(elapsed: number, length: number, speed: number, loop: boolean): { seconds: number; done: boolean; turn: number } {
+  const played = Math.max(0, elapsed) * speed;
+  if (!(length > 0)) return { seconds: 0, done: true, turn: 0 };
+  if (!loop) return { seconds: Math.min(played, length), done: played >= length, turn: 0 };
+  const turn = Math.floor(played / length);
+  return { seconds: played - turn * length, done: false, turn };
+}
+
 export function mountGestures(bench: Workbench): GesturePanel {
   let chosen: string | undefined;
   let key = 0;
   /** The template of the next « Nouveau geste » (kept across the pane's renders). */
   let template: string = gestureTemplates[0]!.id;
   let playing: ReturnType<typeof setInterval> | undefined;
+  /** Preview speed of « Jouer » (1, 0.5, 0.25) and whether it plays again from the start. */
+  let speed: number = 1;
+  let looping = false;
+  /** The « Jouer » button of the current render: it shows whether a preview is playing. */
+  let playControl: HTMLButtonElement | undefined;
   /** A key's pose copied by « Copier la pose » (kept while the atelier is open, across gestures). */
   let copied: ReturnType<typeof keyPose> | undefined;
   /** The play head of the key strip (rebuilt by each render) and the seconds its width spans. */
@@ -293,6 +314,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
     clearInterval(playing);
     playing = undefined;
     setHead(undefined);
+    playControl?.setAttribute('aria-pressed', 'false');
   }
 
   /** Shows a key of a gesture (its exact pose) on the robot. */
@@ -374,30 +396,41 @@ export function mountGestures(bench: Workbench): GesturePanel {
   }
 
   /** `after`: what the robot shows at the end — the chosen key (the pane) or rest (a preview). */
-  function play(gesture: RobotGesture, after: 'key' | 'rest' = 'key') {
+  function play(gesture: RobotGesture, after: 'key' | 'rest' = 'key', preview = false) {
     stop();
     const start = performance.now();
     const length = gestureDuration(gesture);
-    // Sounds of the keys as they are reached (a key at 0 s at once), as in the game.
+    // The atelier's own « Jouer » may be slowed or looped; a gesture played for an animation is not.
+    const rate = preview ? speed : 1;
+    const again = preview && looping && length > 0;
+    // Sounds of the keys as they are reached (a key at 0 s at once), as in the game; again on each turn.
     let heard = -1;
+    let turn = 0;
     const hear = (seconds: number) => {
       const at = Math.min(seconds, length);
       for (const cue of gestureSounds(gesture, heard, at)) bench.sound(cue);
       heard = at;
     };
     hear(0);
+    if (preview) playControl?.setAttribute('aria-pressed', 'true');
     // The view's rate: one pose (one image) every 50 ms, never more.
     playing = setInterval(() => {
-      const seconds = (performance.now() - start) / 1000;
-      hear(seconds);
-      if (seconds >= length) {
+      const now = playbackTime((performance.now() - start) / 1000, length, rate, again);
+      if (now.turn !== turn) {
+        // The end of a turn: its last sounds, then the next turn from the start.
+        hear(length);
+        turn = now.turn;
+        heard = -1;
+      }
+      hear(now.seconds);
+      if (now.done) {
         stop();
         if (after === 'key') showKey(current(), key);
         else show(undefined);
         return;
       }
-      show(gesturePose(gesture, seconds));
-      setHead(seconds);
+      show(gesturePose(gesture, now.seconds));
+      setHead(now.seconds);
     }, 50);
   }
 
@@ -615,7 +648,13 @@ export function mountGestures(bench: Workbench): GesturePanel {
       }
       const pick = selectInput('gesture.chosen', gesture.id, list.map(item => [item.id, item.label] as const), value => { stop(); posing?.(); aiming?.(); chosen = value; key = 0; bench.refresh(); });
       pick.setAttribute('aria-label', 'Geste');
-      const playButton = iconButton(icon('play'), 'Jouer le geste sur R-01 dans la vue', () => play(gesture), { data: 'data-anim-gesture-play' });
+      // « Jouer » again while it plays: stopped, the chosen key shown.
+      const playButton = iconButton(icon('play'), 'Jouer le geste sur R-01 dans la vue (à nouveau : arrêter)', () => {
+        if (playing !== undefined) { stop(); showKey(current(), key); return; }
+        play(gesture, 'key', true);
+      }, { data: 'data-anim-gesture-play' });
+      playButton.setAttribute('aria-pressed', String(playing !== undefined));
+      playControl = playButton;
       const trash = iconButton(icon('trash'), 'Supprimer ce geste', () => remove(gesture), { data: 'data-anim-gesture-delete' });
       const look = iconButton(icon('eye'), 'Cadrer R-01 dans la vue (vue « Robot »)', () => bench.viewRobot(), { data: 'data-anim-gesture-frame' });
       const copyGesture = iconButton(icon('copy'), 'Dupliquer ce geste (pour en faire une variante)', () => duplicate(gesture), { data: 'data-anim-gesture-duplicate', disabled: list.length >= GESTURE_LIMITS.gestures });
@@ -641,7 +680,13 @@ export function mountGestures(bench: Workbench): GesturePanel {
         show(gesturePose(gesture, seconds));
         setHead(seconds);
       };
-      section.append(el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Durée (s)'), duration)),
+      // How « Jouer » previews: slowed down to study a pose, or again and again.
+      const pace = selectInput('gesture.speed', String(speed), GESTURE_SPEEDS.map(value => [String(value), value === 1 ? 'Vitesse réelle' : `Ralenti ×${String(value).replace('.', ',')}`] as const), value => { speed = Number(value); bench.report(speed === 1 ? 'Jouer : vitesse réelle.' : `Jouer : ralenti ×${value.replace('.', ',')} (dans l’atelier seulement ; le jeu joue le geste à sa vitesse).`); });
+      pace.title = 'Vitesse de « Jouer » dans l’atelier (le jeu joue toujours le geste à sa vitesse)';
+      const loopButton = button('Boucle', () => { looping = !looping; loopButton.setAttribute('aria-pressed', String(looping)); bench.report(looping ? 'Jouer en boucle : le geste reprend à son début jusqu’à « Jouer » à nouveau.' : 'Jouer une fois.'); }, '« Jouer » reprend le geste à son début jusqu’à ce qu’on l’arrête (« Jouer » à nouveau)');
+      loopButton.dataset.animGestureLoop = '';
+      loopButton.setAttribute('aria-pressed', String(looping));
+      section.append(el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Durée (s)'), duration), pace, loopButton),
         el('label', { className: 'anim-field anim-gesture-channel' }, el('span', {}, 'Temps'), scrub, time));
       // The keys, in time order: one button each; the chosen one is edited below.
       const keys = el('div', { className: 'anim-gesture-keys' });

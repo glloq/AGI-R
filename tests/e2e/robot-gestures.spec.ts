@@ -402,3 +402,50 @@ test('Animer : « Pelure » — R-01 dessiné en traits aux clés voisines de la
   await expect(canvas).toHaveAttribute('data-robot-ghosts', '0');
   expect(errors).toEqual([]);
 });
+
+test('Animer : jouer un geste au ralenti et en boucle ; « Jouer » à nouveau l’arrête', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('./?page=sandbox');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await switchMode(page);
+  await page.locator('[data-animate-mode]').click();
+  await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-anim-tab="robot"]').click();
+  await page.locator('[data-key="gesture.template"]').selectOption('salut');
+  await page.locator('[data-anim-gesture-new]').click();
+  const section = page.locator('[data-anim-gestures]');
+  const length = Number(await section.locator('[data-key="gesture.duration"]').inputValue());
+  expect(length).toBeGreaterThan(0.5);
+  const play = section.locator('[data-anim-gesture-play]');
+  const head = section.locator('.anim-gesture-head');
+  // A quarter of the speed: still playing well after the gesture's own length.
+  await section.locator('[data-key="gesture.speed"]').selectOption('0.25');
+  await play.click();
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(length * 1000 + 500);
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await expect(head).toBeVisible();
+  // « Jouer » again: stopped, the chosen key shown again.
+  await play.click();
+  await expect(play).toHaveAttribute('aria-pressed', 'false');
+  await expect(head).toBeHidden();
+  await expect(canvas).toHaveAttribute('data-edit-robot-pose', '0,0,0');
+  // Real speed, looped: still playing after two lengths, until stopped.
+  await section.locator('[data-key="gesture.speed"]').selectOption('1');
+  await section.locator('[data-anim-gesture-loop]').click();
+  await expect(section.locator('[data-anim-gesture-loop]')).toHaveAttribute('aria-pressed', 'true');
+  await play.click();
+  await page.waitForTimeout(length * 2000 + 300);
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await play.click();
+  await expect(play).toHaveAttribute('aria-pressed', 'false');
+  // Once, at real speed: over after its length.
+  await section.locator('[data-anim-gesture-loop]').click();
+  await play.click();
+  await expect(play).toHaveAttribute('aria-pressed', 'false', { timeout: length * 1000 + 3000 });
+  expect(errors).toEqual([]);
+});

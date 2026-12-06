@@ -1,5 +1,21 @@
 # État du prototype AGI-R
 
+## Animer : jouer un geste au ralenti et en boucle (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `4b5d434`. Document : docs/36 § 12.7.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Vitesse** de « Jouer » : réelle, ×0,5 ou ×0,25.
+- **Boucle** : le geste reprend à son début, avec ses sons à chaque tour.
+- **« Jouer » à nouveau** arrête la lecture.
+- **Portée** : atelier seulement. Une animation ou le jeu jouent toujours le geste à sa vitesse, une fois. Aucune donnée ni schéma ne change. La lecture garde son rythme d'une pose toutes les 50 ms.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ;
+  - vitest complet : 3051 tests passés, 2 ignorés ; import-graph `--check` 0 ;
+  - navigateur : `robot-gestures` et `robot-gestures-monkey` 8/8.
+- **Prochaine tâche** : audit des ateliers (accessibilité clavier de « Poser » et « Viser », réglages gardés d'une visite à l'autre).
+
 ## Meshs : écart réglable entre plusieurs boucles (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `91a392f`. Document : docs/49 § 7.3 quater.
