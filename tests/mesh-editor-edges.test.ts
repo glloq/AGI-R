@@ -278,4 +278,38 @@ describe('atelier Meshs : mode Arête', () => {
     expect(model.asset).toBe(now);
     expect(model.message).toMatch(/ne traverse aucune des faces choisies/);
   });
+  test('Inverser, Agrandir, Réduire : sur les points, arêtes ou faces du mode ; rien à agrandir sans choix ; inverser en Assemblage', () => {
+    const model = editor();
+    model.addPrimitive('box');
+    model.setMode('model');
+    model.setElement('face');
+    const id = model.selection.active!;
+    const first = model.activeMesh!.faces[0]!.id;
+    model.growSelection();
+    expect(model.message).toMatch(/Choisissez d’abord/);
+    model.selectElements(id, [first], []);
+    model.invertSelection();
+    expect(model.selection.faces).toHaveLength(5);
+    expect(model.selection.faces).not.toContain(first);
+    model.selectElements(id, [first], []);
+    // A face of a cube shares a corner with four others: five; shrunk, back to the first (the only
+    // one sharing no corner with the unchosen opposite face).
+    model.growSelection();
+    expect(model.selection.faces).toHaveLength(5);
+    model.growSelection(false);
+    expect(model.selection.faces).toEqual([first]);
+    model.setElement('edge');
+    model.selectElements(id, [], [], false, [allEdges(model.activeMesh!)[0]!]);
+    model.growSelection();
+    expect(model.edges).toHaveLength(5);
+    // Nothing changes in the document: choosing is not editing.
+    expect(model.undoLabel).toBe('Ajouter Cube');
+    // Assemblage: the other top elements.
+    model.addPrimitive('cylinder');
+    model.setMode('assemble');
+    const cylinder = model.selection.nodes[0]!;
+    model.invertSelection();
+    expect(model.selection.nodes).toEqual([id]);
+    expect(model.selection.nodes).not.toContain(cylinder);
+  });
 });

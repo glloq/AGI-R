@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { diagnose } from '../src/geometry/diagnostics';
-import { allEdges, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, loopCut, slideEdges, splitEdges, verticesOfEdges } from '../src/geometry/edges';
+import { allEdges, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, growSelection, invertSelection, loopCut, slideEdges, splitEdges, verticesOfEdges } from '../src/geometry/edges';
 import { edgeEnds, edgeKey, makeMesh, vertex, type EditableMesh } from '../src/geometry/mesh';
 import { buildPrimitive, plane } from '../src/geometry/primitives';
 
@@ -196,5 +196,44 @@ describe('arêtes (docs/49 § 7.3)', () => {
     expect(back.mesh.positions).toHaveLength(cylinder.positions.length);
     expect(back.mesh.faces.map(face => face.verts.length)).toEqual(cylinder.faces.map(face => face.verts.length));
     expect(diagnose(back.mesh).closed).toBe(true);
+  });
+});
+
+describe('agrandir, réduire, inverser (docs/49 § 7.3)', () => {
+  // A 4 × 4 grid of quads: 25 points on a 5 × 5 lattice.
+  const grid = plane(1, 1, 4, 4);
+  const at = (x: number, z: number) => [...new Set(grid.faces.flatMap(face => face.verts))].find(v => Math.abs(vertex(grid, v)[0] - (x / 4 - 0.5)) < 1e-9 && Math.abs(vertex(grid, v)[2] - (z / 4 - 0.5)) < 1e-9)!;
+
+  it('points: one edge further each time; shrinking takes the outer ring back', () => {
+    const centre = at(2, 2);
+    const one = growSelection(grid, 'vertex', [centre], true);
+    expect(one.sort()).toEqual([centre, at(1, 2), at(3, 2), at(2, 1), at(2, 3)].sort());
+    const two = growSelection(grid, 'vertex', one, true);
+    expect(two).toHaveLength(13);
+    expect(growSelection(grid, 'vertex', two, false).sort()).toEqual(one.sort());
+    expect(growSelection(grid, 'vertex', [centre], false)).toEqual([]);
+  });
+
+  it('faces: grown by a shared corner (diagonals too), shrunk to what touches no unchosen face', () => {
+    const corner = grid.faces.find(face => face.verts.includes(at(0, 0)))!.id;
+    const block = growSelection(grid, 'face', [corner], true);
+    expect(block).toHaveLength(4);
+    expect(growSelection(grid, 'face', block, false)).toEqual([corner]);
+    expect(growSelection(grid, 'face', block, true)).toHaveLength(9);
+    // Everything chosen: shrinking keeps everything (nothing unchosen around).
+    const all = grid.faces.map(face => face.id);
+    expect(growSelection(grid, 'face', all, false)).toEqual(all);
+  });
+
+  it('edges of a cube: grown to the edges meeting it, shrunk back; inverted', () => {
+    const cube = buildPrimitive('box', { w: 1, h: 1, d: 1 });
+    const edge = allEdges(cube)[0]!;
+    const grown = growSelection(cube, 'edge', [edge], true);
+    expect(grown).toHaveLength(5);
+    expect(growSelection(cube, 'edge', grown, false)).toEqual([edge]);
+    expect(invertSelection(cube, 'edge', grown)).toHaveLength(7);
+    expect(invertSelection(cube, 'edge', allEdges(cube))).toEqual([]);
+    expect(invertSelection(cube, 'face', [cube.faces[0]!.id, cube.faces[1]!.id])).toEqual(cube.faces.slice(2).map(face => face.id));
+    expect(invertSelection(cube, 'vertex', [0])).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 });

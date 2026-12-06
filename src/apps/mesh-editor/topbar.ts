@@ -112,6 +112,9 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
 
   const act = (label: string, action: () => unknown, title: string, data: string) => button(label, () => { action(); viewport.focus(); }, title, { meshAction: data });
   const group = (...children: HTMLElement[]) => h('span', { className: 'mesh-group' }, ...children);
+  /** « Agrandir » / « Réduire » the choice by one ring. */
+  const growGroup = () => group(act('Agrandir', () => model.growSelection(true), 'Agrandir la sélection d’un rang : les voisins des points, arêtes ou faces choisis', 'select-grow'),
+    act('Réduire', () => model.growSelection(false), 'Réduire la sélection d’un rang : retire ce qui touche le non-choisi', 'select-shrink'));
   const hint = (text: string) => {
     const element = h('span', { className: 'mesh-hint', textContent: text });
     element.dataset.meshHint = '';
@@ -220,11 +223,13 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
           break;
         }
         add(1, elementSwitch());
-        add(2, group(act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all'), act('Lié', () => model.selectLinked(), 'Partie connectée (L)', 'select-linked')));
+        add(2, group(act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all'), act('Lié', () => model.selectLinked(), 'Partie connectée (L)', 'select-linked'),
+          act('Inverser', () => model.invertSelection(), 'Inverser la sélection : choisir ce qui ne l’est pas (Ctrl + I)', 'select-invert')));
+        if (elements) add(2, growGroup());
         if (model.element === 'face' && faces) {
           add(1, group(extrudeDistance, act('Extruder', () => model.extrude(value(extrudeDistance, 0.05)), 'Extruder les faces (E)', 'extrude'),
             insetAmount, act('Inset', () => model.inset(value(insetAmount, 0.02)), 'Inset des faces (I)', 'inset')));
-          add(1, group(act('Supprimer', () => model.deleteElements(), 'Supprimer les faces (Suppr)', 'delete-elements'), act('Inverser', () => model.flip(), 'Inverser les normales', 'flip'),
+          add(1, group(act('Supprimer', () => model.deleteElements(), 'Supprimer les faces (Suppr)', 'delete-elements'), act('Retourner', () => model.flip(), 'Retourner les faces (inverser leurs normales)', 'flip'),
             act('Séparer', () => model.separate(), 'Les faces choisies deviennent un élément', 'separate')));
           add(2, group(act('Aplatir Y', () => model.flatten(1), 'Aligner les sommets choisis en Y', 'flatten-y')));
         } else if (model.element === 'edge' && edges) {
@@ -270,7 +275,9 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
         // « Peindre » (what is chosen) stays in the bar; choosing tools fold first.
         add(1, group(act('Peindre', () => model.paint(model.paintObject ? 'object' : 'selection'), elements ? 'Peindre la sélection (P)' : 'Peindre la sélection (P) : choisissez d’abord des faces ou des points', 'paint')));
         add(3, group(...(faces ? [act('Même couleur', () => model.selectSameColor(), 'Choisir les faces de même couleur', 'same-color')] : []),
-          act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all')));
+          act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all'),
+          act('Inverser', () => model.invertSelection(), 'Inverser la sélection : choisir ce qui ne l’est pas (Ctrl + I)', 'select-invert')));
+        if (elements) add(3, growGroup());
         break;
       }
       case 'uv':

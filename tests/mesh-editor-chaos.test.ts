@@ -222,6 +222,11 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
       model.selectElements(model.selection.active, [], [face.verts[0]!, face.verts[2]!]);
       model.connectVertices();
     } },
+    { name: 'reselect', run: () => {
+      // Inverser, Agrandir, Réduire on what the mode chooses (faces, edges, points, or elements).
+      const roll = next();
+      if (roll < 0.34) model.invertSelection(); else model.growSelection(roll < 0.67);
+    } },
     { name: 'delete', run: () => { if (next() < 0.3 && faces(1, 2)) model.deleteElements(); } },
     { name: 'separate', run: () => { if (model.asset.nodes.length < 8 && faces(1, 3)) model.separate(); } },
     { name: 'flip', run: () => model.flip() },

@@ -15,7 +15,7 @@ import { invert, transformPoint } from '../../geometry/matrix';
 import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, vertex as vertexOf, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
 import { bevelEdges, bevelVertices } from '../../geometry/bevel';
 import {
-  allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, knifeCut, loopCut, slideEdges, splitEdges, verticesOfEdges, type CutPlane,
+  allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, growSelection, invertSelection, knifeCut, loopCut, slideEdges, splitEdges, verticesOfEdges, type CutPlane,
 } from '../../geometry/edges';
 import {
   colorDistance, colorRegion, connectedFaces, GeometryError, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
@@ -292,6 +292,43 @@ export class MeshEditorModel {
     const chosen = current.length === everything.length ? [] : everything;
     this.selection = this.withElements({ [this.element === 'face' ? 'faces' : this.element === 'vertex' ? 'vertices' : 'edges']: chosen });
     this.emit('selection');
+  }
+
+  /** The chosen faces, edges or points of the element mode. */
+  private chosenElements() {
+    return { face: this.selection.faces, vertex: this.selection.vertices, edge: this.edges }[this.element];
+  }
+
+  private chooseElements(list: readonly number[]) {
+    this.selection = this.withElements({ [this.element === 'face' ? 'faces' : this.element === 'vertex' ? 'vertices' : 'edges']: list });
+    this.emit('selection');
+  }
+
+  /**
+   * « Inverser » (Ctrl + I): what is not chosen — faces, edges or points of the active mesh, or the
+   * asset's top elements in Assemblage.
+   */
+  invertSelection() {
+    if (this.mode === 'assemble' || this.mode === 'configure' && !this.activeMesh) {
+      const chosen = new Set(this.selection.nodes);
+      this.select(this.asset.nodes.filter(node => !node.parent && !chosen.has(node.id)).map(node => node.id));
+      return;
+    }
+    const mesh = this.activeMesh;
+    if (!mesh) return;
+    this.chooseElements(invertSelection(mesh, this.element, this.chosenElements()));
+  }
+
+  /** « Agrandir » / « Réduire »: the choice grown or shrunk by one ring (points, edges or faces). */
+  growSelection(grow = true) {
+    const mesh = this.activeMesh;
+    if (!mesh || this.mode === 'assemble') return;
+    const chosen = this.chosenElements();
+    if (!chosen.length) {
+      this.report('Choisissez d’abord quelques faces, arêtes ou points.');
+      return;
+    }
+    this.chooseElements(growSelection(mesh, this.element, chosen, grow));
   }
 
   /** The connected part of the active mesh around the selected faces (L). */

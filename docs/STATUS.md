@@ -1,5 +1,18 @@
 # État du prototype AGI-R
 
+## Meshs : agrandir, réduire, inverser la sélection (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `4089a50`. Document : docs/49 § 7.3.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- **Inverser** (Ctrl + I), **Agrandir** et **Réduire** d'un rang, en Modélisation et en Peinture, sur les points, arêtes ou faces du mode. En Assemblage, « Inverser » choisit les autres éléments.
+  - Règles des modeleurs : les faces s'agrandissent par un coin partagé ; Réduire retire ce qui touche le non-choisi.
+  - Fonctions pures `growSelection` et `invertSelection` (`geometry/edges.ts`). Aucune étape d'historique.
+- Le bouton qui inverse les normales s'appelle désormais **« Retourner »**, pour ne pas se confondre avec l'inversion de la sélection.
+- **Vérifications** : `typecheck`, `lint`, `build` ; vitest complet : 196 fichiers, 3 013 réussis, 2 ignorés ; navigateur `meshs-edges` 6/6 ; `meshs-view-tools`, `meshs-atelier` (4 tailles), `meshs-paint` et `meshs-monkey` : 14/14.
+- **Prochaine tâche** : couteau en ligne brisée, ou pistes de clips dans la frise d'Animer.
+
 ## Meshs : aimant du couteau (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `7188960`. Document : docs/49 § 7.3 ter.

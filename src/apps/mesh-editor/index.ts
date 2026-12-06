@@ -260,6 +260,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (ctrl && key === 'd') model.duplicate(false);
     else if (event.altKey && key === 'd') model.duplicate(true);
     else if (ctrl && key === 'g') model.group();
+    else if (ctrl && key === 'i') model.invertSelection();
     else if (ctrl && key === 'r' && model.mode === 'model' && model.element === 'edge') model.loopCut();
     else if (ctrl && key === 'b' && model.mode === 'model' && model.element !== 'face') model.bevel(topBar.bevelWidth(), topBar.bevelSegments());
     else if (event.altKey && key === 'z') topBar.press('xray');

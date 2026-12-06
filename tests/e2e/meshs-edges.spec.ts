@@ -311,3 +311,45 @@ test('Meshs : couteau aimanté — les bouts du trait se posent sur les coins et
   await expect(status).toHaveAttribute('data-triangles', '12');
   await expect(status).toContainText('1 arête(s)');
 });
+
+test('Meshs : Inverser (bouton et Ctrl + I), Agrandir et Réduire la sélection ; « Retourner » les faces', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="model"]').click();
+  const view = page.locator('[data-mesh-view]');
+  const status = page.locator('[data-mesh-status]');
+  const bar = page.locator('[data-mesh-tools]');
+  await bar.getByRole('button', { name: 'Point' }).click();
+  // A tool may be folded into « ⋯ » when the bar is full: opened first then.
+  const press = async (action: string) => {
+    const button = bar.locator(`[data-mesh-action="${action}"]`);
+    if (!await button.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+    await button.click();
+  };
+  // Inverse of nothing: every point; Ctrl + I again: none.
+  await press('select-invert');
+  await expect(status).toContainText('8 sommet(s)');
+  await view.focus();
+  await page.keyboard.press('Control+i');
+  await expect(status).toContainText('0 sommet(s)');
+  // Faces: one chosen by « Tout » then inverted twice comes back; grow from one face of the cube.
+  await bar.getByRole('button', { name: 'Face' }).click();
+  await view.focus();
+  await page.keyboard.press('a');
+  await expect(status).toContainText('6 face(s)');
+  await page.keyboard.press('Control+i');
+  await expect(status).toContainText('0 face(s)');
+  await expect(bar.locator('[data-mesh-action="select-grow"]')).toHaveCount(0);
+  // A click on the face in the middle of the view, then grown by a ring, then shrunk.
+  const rect = (await view.boundingBox())!;
+  await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  await expect(status).toContainText('1 face(s)');
+  await press('select-grow');
+  await expect(status).toContainText('5 face(s)');
+  await press('select-shrink');
+  await expect(status).toContainText('1 face(s)');
+  // Flipping faces is « Retourner » now (« Inverser » is the selection).
+  await expect(bar.locator('[data-mesh-action="flip"]')).toHaveText('Retourner');
+  // Choosing is not editing: nothing to undo but the cube.
+  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Ajouter Cube/);
+});

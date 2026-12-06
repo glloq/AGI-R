@@ -43,6 +43,39 @@ export function edgesOfVertices(mesh: Pick<EditableMesh, 'faces'>, verts: Iterab
   return allEdges(mesh).filter(key => edgeEnds(key).every(v => chosen.has(v)));
 }
 
+/**
+ * Grows or shrinks a choice by one ring (« Agrandir », « Réduire », docs/49 § 7.3), as modellers do:
+ * - points: grow adds the points one edge away; shrink keeps the points whose neighbours are all chosen;
+ * - edges: grow adds every edge meeting a chosen one; shrink keeps the edges whose two ends meet only chosen edges;
+ * - faces: grow adds the faces sharing a corner with a chosen one; shrink keeps the faces sharing no corner with an unchosen one.
+ * The result is in a stable order (the mesh's own), without repeats.
+ */
+export function growSelection(mesh: Pick<EditableMesh, 'faces'>, kind: 'vertex' | 'edge' | 'face', chosen: readonly number[], grow: boolean): number[] {
+  const set = new Set(chosen);
+  if (kind === 'face') {
+    // Corners touched by chosen faces (grow) or by unchosen ones (shrink).
+    const touched = new Set<number>();
+    for (const face of mesh.faces) if (set.has(face.id) === grow) for (const v of face.verts) touched.add(v);
+    return mesh.faces.filter(face => (grow ? set.has(face.id) || face.verts.some(v => touched.has(v)) : set.has(face.id) && !face.verts.some(v => touched.has(v)))).map(face => face.id);
+  }
+  const around = vertexEdges(mesh);
+  if (kind === 'vertex') {
+    const neighbours = (v: number) => [...(around.get(v) ?? [])].map(key => edgeEnds(key).find(end => end !== v)!);
+    const used = [...around.keys()].sort((a, b) => a - b);
+    return used.filter(v => (grow ? set.has(v) || neighbours(v).some(w => set.has(w)) : set.has(v) && neighbours(v).every(w => set.has(w))));
+  }
+  const ends = new Set(verticesOfEdges(set));
+  const inner = (v: number) => [...(around.get(v) ?? [])].every(key => set.has(key));
+  return allEdges(mesh).filter(key => (grow ? set.has(key) || edgeEnds(key).some(v => ends.has(v)) : set.has(key) && edgeEnds(key).every(inner)));
+}
+
+/** Every element of a kind that is not chosen (« Inverser la sélection »). */
+export function invertSelection(mesh: Pick<EditableMesh, 'faces'>, kind: 'vertex' | 'edge' | 'face', chosen: readonly number[]): number[] {
+  const set = new Set(chosen);
+  const all = kind === 'face' ? mesh.faces.map(face => face.id) : kind === 'edge' ? allEdges(mesh) : [...new Set(mesh.faces.flatMap(face => face.verts))].sort((a, b) => a - b);
+  return all.filter(item => !set.has(item));
+}
+
 /** Edges meeting at each vertex. */
 function vertexEdges(mesh: Pick<EditableMesh, 'faces'>) {
   const around = new Map<number, Set<number>>();
