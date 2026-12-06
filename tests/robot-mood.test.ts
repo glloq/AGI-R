@@ -200,6 +200,48 @@ describe('humeurs de R-01 (docs/36)', () => {
     expect(reduced.current).toBeUndefined();
   });
 
+  it('T7 effort : penché en avant et tremblant tant que dure l’effort ; un choc passe devant puis l’effort revient', () => {
+    const mood = new RobotMood({ idleDelay: null, reduced: false });
+    run(mood, 2, 20, now => ({ straining: now >= 1 }));
+    expect(mood.current).toBe('strain');
+    const a = mood.pose(2);
+    const b = mood.pose(2.03);
+    expect(a.pitch).toBeLessThan(-0.04);
+    expect(a.roll).not.toBeCloseTo(b.roll, 4);
+    expect(mood.animating(2)).toBe(true);
+    mood.update(ground(2.1, { straining: true, bumped: 'front' }));
+    expect(mood.current).toBe('bump');
+    run(mood, 3, 20, () => ({ straining: true }), 2.15);
+    expect(mood.current).toBe('strain');
+    mood.update(ground(3.05));
+    expect(mood.current).toBeUndefined();
+    const reduced = new RobotMood({ idleDelay: null, reduced: true });
+    run(reduced, 2, 20, () => ({ straining: true }));
+    expect(reduced.current).toBeUndefined();
+  });
+
+  it('T5 rebord atteint : tête haute 0,5 s en arrivant plus haut que le sol quitté ; rien pour un saut sur place', () => {
+    const jump = (mood: RobotMood, rise: number) => {
+      // 0.2 s up, 0.2 s down onto a floor `rise` higher.
+      run(mood, 1, 20, now => (now > 0.5 && now < 0.9 ? { airborne: true, height: 0.25 + rise * (now - 0.5) } : { height: now >= 0.9 ? rise : 0 }));
+    };
+    const ledge = new RobotMood({ idleDelay: null, reduced: false });
+    jump(ledge, 0.15);
+    expect(ledge.current).toBe('proud');
+    expect(ledge.pose(1.15).headPitch).toBeGreaterThan(0.2);
+    run(ledge, 1.5, 20, () => ({ height: 0.15 }), 1.05);
+    expect(ledge.current).toBeUndefined();
+    const flat = new RobotMood({ idleDelay: null, reduced: false });
+    jump(flat, 0);
+    expect(flat.current).toBeUndefined();
+    const step = new RobotMood({ idleDelay: null, reduced: false });
+    jump(step, 0.07);
+    expect(step.current).toBeUndefined();
+    const reduced = new RobotMood({ idleDelay: null, reduced: true });
+    jump(reduced, 0.15);
+    expect(reduced.current).toBeUndefined();
+  });
+
   it('réactions aux actions du joueur, comme les sons', () => {
     expect(reactionForAction({ type: 'answer' }, 'accepted')).toBe('answer');
     expect(reactionForAction({ type: 'answer' }, 'incorrect')).toBe('wrong');

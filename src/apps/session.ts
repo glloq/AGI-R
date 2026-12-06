@@ -816,7 +816,7 @@ export function startSession(
     }
     // The edge is only looked for when the waiting moods may play (a few bodies, twice).
     const edge = mood.waiting(now) && !world.airborne && world.dropAhead() > EDGE_DROP;
-    mood.update({ now, edge, airborne: world.airborne, height: world.player[1], empty: world.body.empty, bumped });
+    mood.update({ now, edge, airborne: world.airborne, height: world.player[1], empty: world.body.empty, bumped, straining: world.straining });
     // Sounds of a gesture's keys as the gesture reaches them (docs/36 § 12.6): a gesture cut short
     // by another mood hears no more.
     const playing = mood.gesture;

@@ -114,3 +114,21 @@ test('choc (T6) : lancé à reculons contre un mur, le robot bascule et secoue l
   expect((await moods()).filter(mood => mood === 'bump')).toHaveLength(1);
   await expect(canvas).toHaveAttribute('data-robot-mood', 'none');
 });
+
+test('effort (T7) : en poussant la caisse, R-01 se penche et tremble ; lâchée, il se redresse', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('./?page=sandbox&scene=poussee');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none');
+  await canvas.focus();
+  await page.keyboard.down('w');
+  try {
+    await expect(canvas).toHaveAttribute('data-robot-mood', 'strain', { timeout: 10_000 });
+    // It trembles: frames keep being drawn while the effort lasts.
+    await expect(canvas).not.toHaveAttribute('data-render-state', 'idle');
+  } finally {
+    await page.keyboard.up('w');
+  }
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+});

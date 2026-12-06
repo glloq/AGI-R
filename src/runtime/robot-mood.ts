@@ -38,7 +38,7 @@ export const NEUTRAL_MOOD: MoodPose = {
 export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise' | 'ghost' | 'grabbed';
 
 export type MoodId = Reaction | 'glance' | 'look-player' | 'sigh' | 'tap' | 'doze' | 'drowsy' | 'fall-asleep' | 'sleep' |
-  'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off' | 'gesture' | 'discouraged' | 'bump';
+  'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off' | 'gesture' | 'discouraged' | 'bump' | 'strain' | 'proud';
 
 /** An author's gesture (docs/36 § 12): its pose at a time from its start, and its length. */
 export interface GesturePlay {
@@ -49,9 +49,12 @@ export interface GesturePlay {
   sounds?(from: number, to: number): readonly AnimationCue[];
 }
 
-/** Seconds each animation lasts; held poses (`drowsy`, `sleep`, `edge`, `fall`, `off`) have none. */
+/**
+ * Seconds each animation lasts; held poses (`drowsy`, `sleep`, `edge`, `fall`, `off`) have none, nor
+ * `strain`, which lasts as long as the effort (and keeps trembling).
+ */
 export const MOOD_DURATIONS: Readonly<Partial<Record<MoodId, number>>> = {
-  yes: 0.5, answer: 0.8, victory: 1.8, no: 0.6, wrong: 1.0, surprise: 0.6, ghost: 1.2, grabbed: 0.4, discouraged: 1.8, bump: 0.4,
+  yes: 0.5, answer: 0.8, victory: 1.8, no: 0.6, wrong: 1.0, surprise: 0.6, ghost: 1.2, grabbed: 0.4, discouraged: 1.8, bump: 0.4, proud: 0.5,
   glance: 2, 'look-player': 1.6, sigh: 1.5, tap: 1.2, doze: 4, 'fall-asleep': 1.5, breathe: 3, wake: 0.4,
   vertigo: 2, dizzy: 1, shutdown: 1.5,
 };
@@ -79,7 +82,7 @@ export const DISCOURAGING = 60;
 
 /** Priority: energy > terrain > success and failure > surprise > waiting. */
 const PRIORITY: Partial<Record<MoodId, number>> = {
-  shutdown: 5, off: 5, fall: 4, dizzy: 4, yes: 3, answer: 3, victory: 3, no: 3, wrong: 3, ghost: 3, grabbed: 3, discouraged: 3, gesture: 3, surprise: 2, bump: 2, wake: 2,
+  shutdown: 5, off: 5, fall: 4, dizzy: 4, yes: 3, answer: 3, victory: 3, no: 3, wrong: 3, ghost: 3, grabbed: 3, discouraged: 3, gesture: 3, surprise: 2, bump: 2, strain: 2, proud: 2, wake: 2,
 };
 const priority = (id: MoodId | undefined) => (id ? PRIORITY[id] ?? 1 : 0);
 
@@ -90,6 +93,8 @@ export const MOOD_BLEND = 0.18;
 export const EDGE_DROP = 0.3;
 const FALL_POSE = 0.2;
 const STUNNING_FALL = 0.3;
+/** T5: a landing this much higher than the floor it jumped from (m), more than a step. */
+const LEDGE_RISE = 0.1;
 /** Seconds without input before a nearby change can startle the robot. */
 const SURPRISE_QUIET = 1.5;
 
@@ -113,6 +118,8 @@ export interface MoodFacts {
   readonly empty: boolean;
   /** T6: the robot just ran into an obstacle at more than half speed (World.bumps went up), front or rear. */
   readonly bumped?: 'front' | 'rear';
+  /** T7: the robot pushes a block, or presses against something that does not move (World.straining). */
+  readonly straining?: boolean;
 }
 
 interface Playing {
@@ -254,6 +261,17 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
         yaw: side * 1.2 * look, headRoll: side * 0.12 * look,
       });
     }
+    case 'strain': {
+      // T7, effort: the hull leans into the push and trembles in roll as long as it lasts.
+      const lean = smooth(Math.min(1, seconds / 0.3));
+      const tremble = Math.sin(2 * Math.PI * 9 * seconds);
+      return pose({ pitch: -0.05 * lean, roll: 0.012 * tremble * lean, neck: -0.012 * lean, headPitch: -0.06 * lean });
+    }
+    case 'proud': {
+      // T5, a ledge reached: the hull lifts, the head up high, then back.
+      const env = envelope(t, 0.3, 0.35);
+      return pose({ lift: 0.01 * env, pitch: 0.02 * env, headPitch: 0.3 * env });
+    }
     case 'bump': {
       // T6, a shock against an obstacle: the hull tips away from it a moment (back when the front
       // hits, forward when reversing into it), the head shakes it off.
@@ -308,6 +326,8 @@ export class RobotMood {
   private lookedAtPlayer = false;
   private dozed = false;
   private peak: number | undefined;
+  /** Height of the floor the robot last stood on (T5). */
+  private floor: number | undefined;
   private seed: number;
   /** Instants of the recent failures (E3), and whether the next failure ends in discouragement. */
   private failures: number[] = [];
@@ -404,12 +424,20 @@ export class RobotMood {
     if (facts.airborne) {
       this.peak = Math.max(this.peak ?? facts.height, facts.height);
       if (!settings.reduced && this.peak - facts.height > FALL_POSE && priority(this.playing?.id) <= priority('fall') && this.playing?.id !== 'fall') this.play('fall', now);
-    } else if (this.peak !== undefined) {
-      const drop = this.peak - facts.height;
-      this.peak = undefined;
-      if (this.playing?.id === 'fall') this.stop(now);
-      if (!settings.reduced && drop > STUNNING_FALL) this.play('dizzy', now);
+    } else {
+      if (this.peak !== undefined) {
+        const drop = this.peak - facts.height;
+        this.peak = undefined;
+        if (this.playing?.id === 'fall') this.stop(now);
+        if (!settings.reduced && drop > STUNNING_FALL) this.play('dizzy', now);
+        // T5: landed on a ledge higher than the floor it left.
+        else if (!settings.reduced && this.floor !== undefined && facts.height - this.floor > LEDGE_RISE && priority(this.playing?.id) <= priority('proud')) this.play('proud', now);
+      }
+      this.floor = facts.height;
     }
+    // T7: as long as the effort lasts; a stronger mood plays over it, and it comes back after.
+    if (this.playing?.id === 'strain' && (!facts.straining || settings.reduced)) this.stop(now);
+    else if (facts.straining && !settings.reduced && priority(this.playing?.id) < priority('strain')) this.play('strain', now);
     // T6: a shock replaces anything weaker, a surprise or a running shock included (cut short, it starts again).
     if (facts.bumped && !settings.reduced && !facts.airborne && priority(this.playing?.id) <= priority('bump')) this.play('bump', now, facts.bumped === 'rear' ? -1 : 1);
     this.finish(now);

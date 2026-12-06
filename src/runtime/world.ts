@@ -118,6 +118,9 @@ const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 
 
 /** Free way between two shocks of the robot against an obstacle (m, docs/36 § 6.3). */
 const BUMP_TRAVEL = 0.25;
+/** T7: pressing against something that does not move, at least this fast (m/s), for longer than this (s). */
+const STRAIN_SPEED = 0.2;
+const STRAIN_DELAY = 1;
 
 export class World {
   readonly room: Room;
@@ -257,6 +260,15 @@ export class World {
   private stride = 0;
   /** Way covered since the last shock (m). */
   private sinceBump = Infinity;
+  /**
+   * T7 (docs/36 § 6.3): the robot pushes a block this tick, or has pressed against something that
+   * does not move for more than STRAIN_DELAY. Presentation only, like `bumps`.
+   */
+  straining = false;
+  /** A block slid ahead of the robot during this tick. */
+  private pushed = false;
+  /** How long the robot has pressed against something that does not move (s). */
+  private pressing = 0;
   /** Vertical speed in m/s (negative while falling). */
   private fall = 0;
   /** Capabilities installed by floppy (shared by the rooms of one visit). */
@@ -1713,6 +1725,7 @@ export class World {
       this.blocks.revert();
       return undefined;
     }
+    this.pushed = true;
     this.changes++;
     return reached;
   }
@@ -1950,6 +1963,7 @@ export class World {
     if (this.conveyors.count) this.moveConveyors(seconds);
     const length = Math.hypot(x, z);
     this.moving = false;
+    this.pushed = false;
     if (length > 0) {
       const [fromX, , fromZ] = this.player;
       const nextX = this.player[0] + x / length * speed * seconds;
@@ -1975,7 +1989,9 @@ export class World {
         this.sinceBump = 0;
       }
       this.stride = stride;
-    } else this.stride = 0;
+      this.pressing = stride < 0.1 && speed >= STRAIN_SPEED ? this.pressing + seconds : 0;
+    } else this.stride = this.pressing = 0;
+    this.straining = this.pushed || this.pressing > STRAIN_DELAY;
     this.settle(seconds);
     for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate));
     for (const zone of this.zones) this.commitOutput(zone.id, this.inZone(zone));

@@ -1,5 +1,24 @@
 # État du prototype AGI-R
 
+## Humeurs de R‑01 : T5 rebord atteint, T7 effort (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `428749a`. Document : docs/36 § 6.3 et § 11.
+
+**État : implémenté et testé (navigateur en rendu logiciel ; mouvements non relus par le concepteur).**
+
+- **T7** (`strain`, tant que dure l'effort) : coque penchée en avant, petit tremblement en roulis.
+  - Fait lu dans le monde : `World.straining` (lecture seule, ni sauvegardé ni rejoué). Vrai quand une caisse glisse devant le robot pendant ce pas, ou quand il appuie depuis plus d'une seconde contre ce qui ne bouge pas.
+  - Un choc (T6) ou une réaction passe devant ; l'effort revient ensuite.
+  - Le tremblement fait dessiner des images tant que dure l'effort, sous le plafond de 20/30 images par seconde. `contact-push.spec.ts` garde son plafond de 5 redessins d'ombres par seconde pendant la poussée.
+- **T5** (`proud`, 0,5 s) : atterrir plus de 10 cm au‑dessus du sol quitté (plus qu'une marche de 7 cm) ; coque soulevée, tête haute. Un atterrissage dur garde T4.
+- Aucun des deux sous « animations réduites ».
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ; import-graph `--check` 0 ;
+  - vitest complet : 202 fichiers, **3079 passés**, 2 ignorés ;
+  - navigateur : `robot-mood.spec.ts` 6/6 (dont l'effort dans la scène `poussee`), `contact-push.spec.ts` 1/1.
+- **Limites** : T5 n'a pas de test navigateur (aucune scène de saut sur un rebord n'est prête). Le coût d'image de l'effort n'a pas été mesuré sur la machine cible.
+- **Prochaine tâche** : S2 peur, S3 curiosité, R5 photo prise, E5 hors de portée.
+
 ## Humeurs de R‑01 : T6 choc contre un obstacle (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `c9f98f3`. Document : docs/36 § 6.3 et § 11.
