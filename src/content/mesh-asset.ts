@@ -71,11 +71,10 @@ export const meshFaceSchema = z.strictObject({
   smooth: z.optional(z.literal(true)),
 });
 
-export const editableMeshSchema = z.strictObject({
-  positions: z.array(num(-100, 100)).check(z.maxLength(MESH_ASSET_LIMITS.vertices * 3)),
-  faces: z.array(meshFaceSchema).check(z.maxLength(MESH_ASSET_LIMITS.faces)),
-  nextFace: int(0, 10_000_001),
-}).check(z.superRefine((mesh, context) => {
+const meshPositionsSchema = z.array(num(-100, 100)).check(z.maxLength(MESH_ASSET_LIMITS.vertices * 3));
+interface MeshShape { readonly positions: readonly number[]; readonly faces: readonly { readonly id: number; readonly verts: readonly number[]; readonly corners?: readonly number[] | undefined; readonly uvs?: readonly number[] | undefined }[]; readonly nextFace: number }
+interface Issues { addIssue(issue: { code: 'custom'; path: (string | number)[]; message: string }): void }
+const refineMesh = (mesh: MeshShape, context: Issues) => {
   if (mesh.positions.length % 3) context.addIssue({ code: 'custom', path: ['positions'], message: 'Positions incomplètes (x, y, z par sommet).' });
   const count = mesh.positions.length / 3;
   const seen = new Set<number>();
@@ -86,7 +85,13 @@ export const editableMeshSchema = z.strictObject({
     if (face.corners && face.corners.length !== face.verts.length) context.addIssue({ code: 'custom', path: ['faces', index, 'corners'], message: 'Une couleur par coin.' });
     if (face.uvs && face.uvs.length !== face.verts.length * 2) context.addIssue({ code: 'custom', path: ['faces', index, 'uvs'], message: 'Un UV par coin.' });
   });
-}));
+};
+
+export const editableMeshSchema = z.strictObject({
+  positions: meshPositionsSchema,
+  faces: z.array(meshFaceSchema).check(z.maxLength(MESH_ASSET_LIMITS.faces)),
+  nextFace: int(0, 10_000_001),
+}).check(z.superRefine(refineMesh));
 
 export const assetMaterialSchema = z.strictObject({
   label: text(1, 40),
@@ -150,7 +155,7 @@ export const assetPartSchema = z.strictObject({
 });
 export type AssetPart = z.infer<typeof assetPartSchema>;
 
-export const meshAssetSchema = z.strictObject({
+const meshAssetShape = z.strictObject({
   format: z.literal(MESH_ASSET_FORMAT),
   version: z.literal(MESH_ASSET_VERSION),
   id: z.string().check(z.regex(MESH_ASSET_ID)),
@@ -179,7 +184,9 @@ export const meshAssetSchema = z.strictObject({
     revision: int(1, 1_000_000),
     at: text(10, 40),
   })).check(z.maxLength(MESH_ASSET_LIMITS.published)), []),
-}).check(z.superRefine((asset, context) => {
+});
+type MeshAssetShape = z.infer<typeof meshAssetShape>;
+const refineAsset = (asset: MeshAssetShape, context: Issues) => {
   const ids = new Map(asset.nodes.map((node, index) => [node.id, index]));
   if (ids.size !== asset.nodes.length) context.addIssue({ code: 'custom', path: ['nodes'], message: 'Identifiants de nœuds en double.' });
   asset.nodes.forEach((node, index) => {
@@ -225,7 +232,52 @@ export const meshAssetSchema = z.strictObject({
       seen.add(parent);
     }
   }
-}));
+};
+export const meshAssetSchema = meshAssetShape.check(z.superRefine(refineAsset));
+
+/*
+ * The editor's check (docs/49 § 13): the same rules as `meshAssetSchema`, but a mesh, a face or a
+ * positions array already found valid is not checked again. Meshes are never changed in place
+ * (read-only types, new objects at each edit, unchanged faces shared): identity is enough, as for
+ * `signless`. A brush touch on a mesh of 8 000 triangles checks the faces it painted, not all of them.
+ */
+const validMeshes = new WeakSet<object>();
+const validFaces = new WeakSet<object>();
+const validPositions = new WeakSet<object>();
+const meshSkeleton = z.strictObject({
+  positions: z.custom<readonly number[]>(value => Array.isArray(value)),
+  faces: z.custom<MeshShape['faces']>(value => Array.isArray(value) && value.length <= MESH_ASSET_LIMITS.faces),
+  nextFace: int(0, 10_000_001),
+}).check(z.superRefine(refineMesh));
+const assetSkeleton = z.extend(meshAssetShape, {
+  nodes: z.array(z.extend(assetNodeSchema, { mesh: z.optional(z.custom<EditableMesh>(value => typeof value === 'object' && value !== null)) })).check(z.maxLength(MESH_ASSET_LIMITS.nodes)),
+}).check(z.superRefine((asset, context) => refineAsset(asset as MeshAssetShape, context)));
+
+function meshValid(mesh: EditableMesh): boolean {
+  if (validMeshes.has(mesh)) return true;
+  if (!validPositions.has(mesh.positions)) {
+    if (!meshPositionsSchema.safeParse(mesh.positions).success) return false;
+    validPositions.add(mesh.positions);
+  }
+  for (const face of mesh.faces) {
+    if (validFaces.has(face)) continue;
+    if (!meshFaceSchema.safeParse(face).success) return false;
+    validFaces.add(face);
+  }
+  if (!meshSkeleton.safeParse(mesh).success) return false;
+  validMeshes.add(mesh);
+  return true;
+}
+
+/**
+ * Throws as `meshAssetSchema.parse` would (same message, same path) when the document breaks a
+ * rule; otherwise returns nothing — the document is kept as it is (no copy, defaults not filled).
+ */
+export function checkMeshAsset(asset: MeshAsset): void {
+  const valid = assetSkeleton.safeParse(asset).success && asset.nodes.every(node => !node.mesh || meshValid(node.mesh));
+  // On a refusal the full schema runs: it reports the problem where it is.
+  if (!valid) meshAssetSchema.parse(asset);
+}
 export type MeshAsset = Omit<z.infer<typeof meshAssetSchema>, 'nodes'> & { nodes: AssetNode[] };
 export type MeshAssetInput = z.input<typeof meshAssetSchema>;
 

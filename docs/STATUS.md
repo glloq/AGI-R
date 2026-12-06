@@ -1,5 +1,28 @@
 # État du prototype AGI-R
 
+## Meshs : validation incrémentale, touche de pinceau sur un mesh dense (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `7c946d4`. Document : docs/49 § 9 (historique), § 19.
+
+**État : implémenté et testé (unitaire, parité, navigateur). Mesuré sous Node ; non qualifié matériel.**
+
+- **Diagnostic** (Node, sol de 64 × 64 quads, 8 192 triangles) : sur 14 ms par touche, la validation du document par `meshAssetSchema` en prenait ≈ 14 ; le pinceau, le retrait des −0 et l'historique, moins de 0,3.
+- **`checkMeshAsset`** (`content/mesh-asset.ts`) : les mêmes règles, mais un mesh, une face ou un tableau de positions déjà trouvé valide n'est pas revérifié (objets jamais modifiés en place : identité). Les règles qui lient le mesh et l'asset sont toujours vérifiées. Sur un refus, le schéma complet s'exécute : même message, même chemin.
+- Utilisée par les commandes de l'atelier (`editMesh`, Configurer, pièces mobiles). Les frontières (fichier lu, stockage, GLB) gardent le schéma complet.
+- **Mesure** (même protocole, 3 × 120 touches, Node) :
+
+  | Rayon | Avant (médiane / p95) | Après (médiane / p95) |
+  |---|---|---|
+  | aucun | 17,1 / 24,5 ms | 1,1 / 2,3 ms |
+  | 0,1 m | 19,4 / 25,5 ms | 2,0 / 3,2 ms |
+  | 0,3 m | 16,0 / 25,1 ms | 5,1 / 8,3 ms |
+
+  Le reste est la recherche des faces dans le rayon.
+- **Tests** : `tests/mesh-asset-check.test.ts` (3, dont 22 règles cassées refusées avec le message exact du schéma) ; vitest complet 193 fichiers, 2 964 réussis, 2 ignorés.
+- **Vérifications** : `typecheck`, `lint`, graphe d'import, `build` ; navigateur : 19 tests `meshs*` réussis.
+- **Limite levée** : « au-delà d'environ 4 000 faces, une touche dépasse 16 ms ».
+- **Prochaine tâche** : la position de la coupe en boucle, ou la palette du niveau relue quand la salle change.
+
 ## Meshs : pinceau à rayon (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `cb89723`. Document : docs/49 § 7.5.

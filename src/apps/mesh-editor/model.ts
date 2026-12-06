@@ -1,6 +1,6 @@
 import { History } from '../../core/history';
 import {
-  ASSET_PART_LIMIT, assetFamilies, budgetAdvice, meshAssetSchema, meshOf, migrateMeshAsset, newMeshAsset, summarize, subtree, worldMatrix, type AssetMaterial, type AssetNode, type AssetPart, type AssetResolver, type MeshAsset,
+  ASSET_PART_LIMIT, assetFamilies, budgetAdvice, checkMeshAsset, meshOf, migrateMeshAsset, newMeshAsset, summarize, subtree, worldMatrix, type AssetMaterial, type AssetNode, type AssetPart, type AssetResolver, type MeshAsset,
   withoutNegativeZero,
 } from '../../content/mesh-asset';
 import { pivotPoint, type PivotPreset } from '../../content/mesh-asset-parts';
@@ -1163,7 +1163,7 @@ export class MeshEditorModel {
     return this.apply('Configurer l’asset', asset => {
       const next = { ...asset, ...patch, config: { ...asset.config, ...patch.config } };
       // Checked, not copied: the nodes and their meshes keep their identity (shared history, kept GPU buffers).
-      meshAssetSchema.parse(next);
+      checkMeshAsset(next);
       return next;
     });
   }
@@ -1243,7 +1243,7 @@ export class MeshEditorModel {
   private setParts(label: string, parts: AssetPart[], key?: string) {
     return this.apply(label, asset => {
       const next = { ...asset, config: { ...asset.config, parts, ...(parts.length ? { role: 'articulated' as const } : {}) } };
-      meshAssetSchema.parse(next);
+      checkMeshAsset(next);
       return next;
     }, key);
   }

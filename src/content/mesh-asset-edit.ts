@@ -1,5 +1,5 @@
 import {
-  hiddenInTree, MESH_ASSET_LIMITS, meshAssetSchema, meshOf, nextNodeId, subtree, worldMatrix, type AssetMaterial, type AssetNode, type MeshAsset,
+  hiddenInTree, MESH_ASSET_LIMITS, checkMeshAsset, meshOf, nextNodeId, subtree, worldMatrix, type AssetMaterial, type AssetNode, type MeshAsset,
 } from './mesh-asset';
 import { bounds, compact, faceIndex, quantize, type EditableMesh, type MeshFace, type Vec3 } from '../geometry/mesh';
 import { applyMatrix, separate } from '../geometry/operations';
@@ -26,7 +26,7 @@ const validate = (asset: MeshAsset) => {
   const parts = asset.config.parts;
   const kept = parts.length ? parts.filter(part => asset.nodes.some(node => node.id === part.node)) : parts;
   const next = kept.length === parts.length ? asset : { ...asset, config: { ...asset.config, parts: kept } };
-  meshAssetSchema.parse(next);
+  checkMeshAsset(next);
   return next;
 };
 
