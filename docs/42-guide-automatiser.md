@@ -593,7 +593,7 @@ Ce qui ne se change pas d'ici : la **source** d'une condition, « est actif » e
 
 ## Essayer et commander le jeu
 
-**Tester** lance le niveau sans quitter l'atelier : le jeu prend toute la largeur, le graphe reste dessous.
+**Tester** lance le niveau sans quitter l'atelier : le jeu prend toute la fenêtre et le panneau se replie en une barre (2026-12-06). Le bouton de repli, à droite de la barre, déplie le graphe dessous pour suivre les signaux ; chaque nouveau test repart replié. **Éditer** rouvre l'atelier comme il était.
 
 ![Le graphe pendant que le niveau joue](assets/automatiser/02-test.jpg)
 

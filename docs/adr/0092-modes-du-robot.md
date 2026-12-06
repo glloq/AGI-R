@@ -1,4 +1,4 @@
-# ADR 0091 — Modes du robot : tank compact, tank debout, humanoïde
+# ADR 0092 — Modes du robot : tank compact, tank debout, humanoïde
 
 Date : 2026-12-06. Statut : accepté. Implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v44 (additif, migration identité). Non qualifié sur matériel. Modèles 3D des modes : à faire (v3 du robot).
 

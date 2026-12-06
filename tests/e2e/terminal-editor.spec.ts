@@ -3,7 +3,7 @@
 // régression), contrôlée par le validateur, puis jouée dans la salle.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { faceTowards, goTo } from './helpers';
+import { faceTowards, goTo, selectEntity } from './helpers';
 
 const shots = process.env.AGI_R_TERMINAL_SHOTS;
 /** Downloads the room from the « Exporter » dialog with the given button, as JSON. */
@@ -37,6 +37,11 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   const message = page.locator('[data-term-message]');
   const panel = page.locator('[data-term-panel]');
   const tab = (name: string) => dock.locator(`[data-term-tab="${name}"]`);
+  /** A section of the page; those of « Avancé » once it is unfolded. */
+  const openSection = async (name: string) => {
+    if (!await tab(name).isVisible()) await dock.locator('[data-term-advanced] > summary').click();
+    await tab(name).click();
+  };
   const json = panel.locator('[data-term-fiche="node:ask"] [data-term-json]');
   /** The whole detail of the node « ask », opened if it is folded (it stays open once opened). */
   const openJson = async () => {
@@ -50,21 +55,34 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   await expect(shell).toHaveAttribute('data-terminals', 'edit', { timeout: 20_000 });
   await expect(ateliers.getByRole('button', { name: 'Construire' })).toHaveAttribute('aria-pressed', 'false');
   await expect(message).toContainText('Aucun terminal programmé');
+  // No program: the creation panel only (object, model and what it does), no empty tabs.
+  const create = dock.locator('[data-term-create]');
+  await expect(create).toBeVisible();
+  await expect(dock.locator('.term-columns')).toBeHidden();
 
   // 2. A riddle from its model, on the room's terminal.
   await dock.locator('[data-term-template]').selectOption('riddle');
+  await expect(dock.locator('[data-term-template-summary]')).toHaveText('Une question, une réponse libre, des indices progressifs.');
   await dock.locator('[data-term-entity]').selectOption('terminal');
-  await dock.locator('[data-term-add]').click();
+  await dock.locator('[data-term-create-program]').click();
   await expect(message).toContainText('créé depuis le modèle « Énigme textuelle »');
+  await expect(create).toBeHidden();
+  await expect(dock.locator('[data-term-title]')).toContainText('« Terminal de la salle »');
+  // One terminal per level: the program selector is not shown.
+  await expect(dock.locator('[data-term-program]')).toBeHidden();
   const id = await dock.locator('[data-term-program]').inputValue();
   expect(id).toBeTruthy();
-  await expect(dock.locator('[data-term-tree]')).toContainText('Énigme');
+  // The sections, with what each holds; « Avancé » folded.
+  await expect(dock.locator('[data-term-sections]')).toContainText('Conversations (1)');
+  await expect(tab('test')).toBeHidden();
+  // The preview plays the riddle as in the game, already connected.
+  await expect(dock.locator('[data-term-preview-history]')).toContainText('Qui suis-je ?');
   await panel.getByLabel('Nom', { exact: true }).fill('Énigme du terminal');
   await panel.getByLabel('Nom', { exact: true }).blur();
-  await expect(dock.locator(`[data-term-tree-program="${id}"]`)).toHaveText('Énigme du terminal');
+  await expect(dock.locator('[data-term-title]')).toContainText('Énigme du terminal');
 
   // 3. Its answer, changed in the dialogue: the node from the graph, its whole detail as JSON.
-  await tab('dialogues').click();
+  await openSection('dialogues');
   await dock.locator('[data-term-node="ask"]').click();
   await expect(panel.locator('[data-term-fiche="node:ask"]')).toBeVisible();
   await openJson();
@@ -78,7 +96,7 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   await shot(page, testInfo, 'terminal-editor-graph');
 
   // 4. The simulator plays it with the real engine, without the 3D room.
-  await tab('test').click();
+  await openSection('test');
   const transcript = dock.locator('[data-term-transcript]');
   await dock.locator('[data-term-sim-connect]').click();
   await expect(transcript).toContainText('Qui suis-je ?');
@@ -98,13 +116,13 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   await dock.locator('[data-term-save-scenario]').click();
   await dock.locator('[data-term-run-all]').click();
   await expect(dock.locator('.term-verdict').first()).toHaveText('PASS');
-  await tab('dialogues').click();
+  await openSection('dialogues');
   await dock.locator('[data-term-node="ask"]').click();
   await openJson();
   await json.fill((await json.inputValue()).replace('"robot"', '"machine"'));
   await panel.locator('[data-term-fiche="node:ask"] [data-term-apply-json]').click();
   await expect(message).toHaveText('Nœud remplacé.');
-  await tab('test').click();
+  await openSection('test');
   await dock.locator('[data-term-run-all]').click();
   await expect(dock.locator('.term-verdict').first()).toHaveText('FAIL');
   await dock.getByRole('button', { name: '↶' }).click();
@@ -115,7 +133,7 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   // 6. The validator: two commands under one name is a warning, listed beside the command.
   const badge = dock.locator('[data-term-badge]');
   await expect(badge).toHaveAttribute('data-level', /ok|warning/);
-  await tab('commands').click();
+  await openSection('commands');
   await dock.locator('[data-term-add-element="commands"]').click();
   await panel.getByLabel('Commande', { exact: true }).fill('indice');
   await panel.getByLabel('Commande', { exact: true }).blur();
@@ -133,8 +151,8 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   expect(game.terminals?.map(item => item.id)).toEqual([id]);
   expect(game.terminalScenarios).toBeUndefined();
 
-  // 8. In the room: the same program, played by the robot.
-  await dock.getByRole('button', { name: 'Tester dans la salle' }).click();
+  // 8. In the room: the same program, played by the robot (« Tester » of the header).
+  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Tester' }).click();
   await expect(dock).toBeHidden();
   await expect(shell).not.toHaveAttribute('data-terminals', /.*/);
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
@@ -162,4 +180,106 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   await input.press('Enter');
   await until(async () => (await history.textContent())?.includes('Exact !') ?? false);
   await shot(page, testInfo, 'terminal-editor-room');
+});
+
+test('« Construire » → objet : carte « Terminal du niveau », programmer, ouvrir, déplacer ; un seul terminal', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./?page=sandbox&scene=focus');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  const dock = page.locator('[data-term-dock]');
+  const settings = page.locator('[data-object-settings]');
+  const card = settings.locator('[data-level-terminal]');
+  await page.locator('[data-edit-mode]').click();
+  // The catalogue finds the Console AGI-R under « terminal ».
+  await page.locator('[data-catalog-search]').fill('terminal');
+  await expect(page.locator('[data-catalog-item="ai-console"]').first()).toBeVisible();
+  await page.locator('[data-catalog-search]').fill('');
+
+  // 1. The room's terminal, not programmed: its question and answers, and « Programmer… ».
+  await selectEntity(page, 'terminal');
+  await expect(card).toHaveAttribute('data-level-terminal', 'none');
+  await expect(settings.getByText('Réponses acceptées')).toBeVisible();
+  await card.locator('[data-level-terminal-action="program"]').click();
+  // The page opens on the creation panel, this object already chosen.
+  await expect(dock.locator('[data-term-create]')).toBeVisible({ timeout: 20_000 });
+  await expect(dock.locator('[data-term-entity]')).toHaveValue('terminal');
+  await dock.locator('[data-term-template]').selectOption('computer');
+  await dock.locator('[data-term-create-program]').click();
+  await expect(dock.locator('[data-term-title]')).toContainText('« Terminal de la salle »');
+  await dock.getByRole('button', { name: 'Fermer' }).click();
+  await expect(dock).toBeHidden();
+
+  // 2. Programmed: the card opens it; the simple question and answers, replaced, are not shown.
+  await selectEntity(page, 'terminal');
+  await expect(card).toHaveAttribute('data-level-terminal', 'here');
+  await expect(settings.locator('[data-terminal-programmed]')).toBeVisible();
+  await expect(settings.getByText('Réponses acceptées')).toHaveCount(0);
+  // Ghost Protocol stays as it was.
+  await expect(settings.getByText('Ghost Protocol : anciens codes')).toBeVisible();
+  await card.locator('[data-level-terminal-action="open"]').click();
+  await expect(dock).toBeVisible();
+  await expect(dock.locator('[data-term-columns], .term-columns')).toBeVisible();
+  // The rare actions are in « ⋯ »: no second terminal can be created from here.
+  await expect(dock.locator('[data-term-create-program]')).toBeHidden();
+  await dock.locator('[data-term-menu] > summary').click();
+  await expect(dock.getByRole('button', { name: 'Supprimer le programme' })).toBeVisible();
+  await dock.locator('[data-term-menu] > summary').click();
+  await dock.getByRole('button', { name: 'Fermer' }).click();
+
+  // 3. The room's console: the program is elsewhere; it moves here in one step (Ctrl+Z goes back).
+  await selectEntity(page, 'console');
+  await expect(card).toHaveAttribute('data-level-terminal', 'elsewhere');
+  await expect(card).toContainText('« Terminal de la salle »');
+  await card.locator('[data-level-terminal-action="move"]').click();
+  await expect(card).toHaveAttribute('data-level-terminal', 'here');
+  await selectEntity(page, 'terminal');
+  await expect(card).toHaveAttribute('data-level-terminal', 'elsewhere');
+  await expect(settings.getByText('Réponses acceptées')).toBeVisible();
+});
+
+test('terminal à question → « Convertir en mot de passe » ; Ghost Protocol laissé tel quel', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
+  const dock = page.locator('[data-term-dock]');
+  const settings = page.locator('[data-object-settings]');
+  const card = settings.locator('[data-level-terminal]');
+
+  // 1. A plain terminal (question, answers, hint): one click, the level's password terminal.
+  await page.goto('./?page=sandbox&scene=humeurs');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.locator('[data-edit-mode]').click();
+  await selectEntity(page, 'terminal');
+  await expect(card).toHaveAttribute('data-level-terminal', 'none');
+  await card.locator('[data-level-terminal-action="convert"]').click();
+  await expect(dock).toBeVisible({ timeout: 20_000 });
+  await expect(dock.locator('[data-term-title]')).toContainText('Terminal');
+  // Its question, played as in the game: wrong, then right.
+  const history = dock.locator('[data-term-preview-history]');
+  await expect(history).toContainText('Le robot a-t-il des humeurs ?');
+  const typed = dock.locator('[data-term-preview-input]');
+  await typed.fill('non');
+  await typed.press('Enter');
+  await expect(history).toContainText('Incorrect.');
+  await typed.fill('OUI');
+  await typed.press('Enter');
+  await expect(history).toContainText('Accès accordé.');
+  await dock.getByRole('button', { name: 'Fermer' }).click();
+  await selectEntity(page, 'terminal');
+  await expect(card).toHaveAttribute('data-level-terminal', 'here');
+
+  // 2. A terminal with Ghost Protocol codes: no conversion; the creation panel keeps its question out.
+  await page.goto('./?page=sandbox&scene=archives');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.locator('[data-edit-mode]').click();
+  await selectEntity(page, 'terminal');
+  await expect(card).toHaveAttribute('data-level-terminal', 'none');
+  await expect(card.locator('[data-level-terminal-action="convert"]')).toHaveCount(0);
+  await card.locator('[data-level-terminal-action="program"]').click();
+  await expect(dock.locator('[data-term-create]')).toBeVisible({ timeout: 20_000 });
+  await dock.locator('[data-term-template]').selectOption('password');
+  await expect(dock.locator('[data-term-ask-note]')).toContainText('Ghost Protocol');
+  await expect(dock.locator('[data-term-ask-answers]')).toHaveValue('');
 });

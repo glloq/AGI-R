@@ -721,7 +721,7 @@ export class View {
       this.batteryGauge.visible = !look.firstPerson;
     }
     this.lowPoly.update(world.player, world.heading);
-    // The camera aims at the eyes of the current mode (ADR 0091): unchanged for the tall tank.
+    // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
     const target = this.focus ? new T.Vector3(...this.focus) : this.robot.position.clone().add(new T.Vector3(0, robotDimensions.eyeHeight + ROBOT_MODES[world.body.mode].neck.rest, 0));
     const sight = robotSight(world, look);
     const eye = new T.Vector3(...sight.eye);

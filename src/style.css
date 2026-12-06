@@ -857,7 +857,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
    bezel; the terminal drawn on the right by the same view, framed like a camera feed. Four themes
    (data: `theme`). Old PCs: static gradients only (scanlines, vignette), small text glow, no blur
    filter, no animation but the opening, the cursor while a line is written and the wait. */
-.terminal-overlay, .terminal-feed {
+.terminal-overlay, .terminal-feed, .term-preview {
   --terminal-text: 60%;
   --t-bg: #04100c; --t-fg: #9ff5c4; --t-bright: #e2ffe9; --t-dim: #4f9a76; --t-accent: #7dffb2;
   --t-glow: rgb(80 255 160 / 0.35); --t-player: #fff1a8; --t-system: #8fd0ff; --t-error: #ff9a85;
@@ -1019,7 +1019,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .mesh-debug[aria-pressed="true"] { outline: 1px solid #59db73; }
 
 /*
- * The robot's controls at the upper left: its mode selector (ADR 0091), then its capability bar.
+ * The robot's controls at the upper left: its mode selector (ADR 0092), then its capability bar.
  * Both share the phosphor panel and the 30 px glyphs; each is hidden when it has nothing to show.
  */
 .robot-hud {

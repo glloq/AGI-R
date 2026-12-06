@@ -174,7 +174,7 @@ export class World {
   private readonly traction = new TrackedDrive();
   /** Neck height, head lamp and optional battery of R-01. */
   readonly body: RobotBody;
-  /** Robot modes this level allows (ADR 0091), in the order of the selector. */
+  /** Robot modes this level allows (ADR 0092), in the order of the selector. */
   readonly robotModes: readonly RobotModeId[];
   /** The robot projector, its last photo and the photo floppies (logical contents, robot-projector.ts). */
   readonly projector = new RobotProjector({
@@ -291,7 +291,7 @@ export class World {
     });
     this.player = [...this.room.spawn];
     this.body = new RobotBody(this.room.battery);
-    // The level's robot modes (ADR 0091): the robot starts in its start mode, neck at that height.
+    // The level's robot modes (ADR 0092): the robot starts in its start mode, neck at that height.
     this.robotModes = allowedRobotModes(this.room.settings?.robotModes);
     this.body.mode = startRobotMode(this.room.settings?.robotModes);
     this.body.head = ROBOT_MODES[this.body.mode].neck.rest;
@@ -1909,7 +1909,7 @@ export class World {
   }
 
   /**
-   * Why the robot cannot take `mode` now (ADR 0091): `off`, the level does not allow it; `space`,
+   * Why the robot cannot take `mode` now (ADR 0092): `off`, the level does not allow it; `space`,
    * no room above the robot to rise into it. Undefined: it can (or already has it).
    */
   modeRefusal(mode: RobotModeId): 'off' | 'space' | undefined {
@@ -1928,7 +1928,7 @@ export class World {
   }
 
   /**
-   * Takes another robot mode (ADR 0091): the neck goes to the mode's height, the head aim within
+   * Takes another robot mode (ADR 0092): the neck goes to the mode's height, the head aim within
    * its limits. Refused when the level does not allow it, or when rising would hit something.
    */
   private switchMode(mode: RobotModeId) {

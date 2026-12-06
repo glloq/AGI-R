@@ -394,3 +394,22 @@ export async function untilPlayable(page: Page) {
     return (await canvas.count()) > 0;
   }, { timeout: 30_000 }).toBe(true);
 }
+
+/**
+ * « Éditer » / « Tester ». While the level plays, the docks of « Animer » and « Automatiser » start
+ * folded (the game first); the tests that use their test tools unfold them, as an author would.
+ */
+export async function switchMode(page: Page) {
+  const mode = page.locator('[data-edit-mode]');
+  const editing = await mode.getAttribute('aria-pressed') === 'true';
+  await mode.click();
+  if (!editing) return;
+  await expect(mode).toHaveAttribute('aria-pressed', 'false');
+  for (const selector of ['[data-auto-collapse]', '[data-anim-collapse]']) {
+    const fold = page.locator(selector);
+    if (await fold.isVisible() && await fold.getAttribute('aria-pressed') === 'true') {
+      await fold.click();
+      await expect(fold).toHaveAttribute('aria-pressed', 'false');
+    }
+  }
+}

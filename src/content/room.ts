@@ -901,7 +901,7 @@ function toV43(document: Record<string, unknown>) {
 }
 
 /**
- * v43 → v44 (ADR 0091): a level may let the robot change shape (`settings.robotModes`: compact
+ * v43 → v44 (ADR 0092): a level may let the robot change shape (`settings.robotModes`: compact
  * tank, tall tank, humanoid). Optional: an older room is unchanged but for its version, its robot
  * the tall tank only, as before.
  */
@@ -1138,7 +1138,7 @@ export const roomDocumentSchema = z.strictObject({
      */
     capabilityStates: z.optional(capabilityStartSchema),
     /**
-     * Robot modes (v44, ADR 0091): the shapes the player may take here and the one at the start.
+     * Robot modes (v44, ADR 0092): the shapes the player may take here and the one at the start.
      * Absent: the tall tank only, as before v44.
      */
     robotModes: z.optional(robotModesSchema),

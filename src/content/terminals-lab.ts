@@ -9,8 +9,8 @@ import { roomSchema, type Room } from './room';
  * progressive hints, a dialogue with choices and faces. North-east, the maintenance door: only
  * Automatiser moves it — the console sends a request, a reaction checks the authorisation, opens
  * the door, then confirms; the console says « open » only on that confirmation. Centre, a plate
- * the console notices even when nobody uses it. East, the archives terminal: it sends its report
- * to the console (a message) and leaves a variable shared by the whole game.
+ * the console notices even when nobody uses it. One terminal per level (docs/48 § 8): the console
+ * is the level's terminal.
  */
 export function terminalsLabRoom(): Room {
   const shell = createClosedRoom('terminals-lab', 'Terminaux programmables', { width: 8, depth: 6, height: 2.6 });
@@ -30,8 +30,6 @@ export function terminalsLabRoom(): Room {
         mechanism: { type: 'door', travel: [0, 0.95, 0] } },
       { id: 'door-lamp', label: 'Voyant de la porte', position: [2.3, 1.15, -2.9], size: [0.16, 0.14, 0.16], color: '#7ee0a1', solid: false, mechanism: { type: 'lamp' } },
       { id: 'center-plate', label: 'Plaque centrale', position: [0, 0.02, -0.4], size: [0.6, 0.04, 0.6], color: '#8a5a5a', solid: false, mechanism: { type: 'plate' } },
-      { id: 'archive-term', label: 'Terminal des archives', position: [3.4, 0.32, 0.6], size: [0.4, 0.38, 0.22], color: '#eeae61', solid: true,
-        mechanism: { type: 'terminal', prompt: 'Archives (lecture seule).', answers: ['archives'] } },
       { id: 'maint-disk', label: 'Disquette « Maintenance »', position: [2.2, 0.01, 1.6], size: [0.12, 0.02, 0.12], color: '#3a6fd8', solid: false,
         mechanism: { type: 'item', disk: { kind: 'access', label: 'Maintenance', text: 'Profil de maintenance chargé.', face: 'happy' } } },
       { id: 'poster', label: 'Affiche « Procédure »', position: [-3.92, 1.2, 0.2], size: [0.02, 0.6, 0.9], color: '#f2e6c8', solid: false,
@@ -83,7 +81,7 @@ export function terminalsLabRoom(): Room {
           { id: 'login', name: 'login', description: 'S’identifier', responses: [{ id: 'go', goto: { dialogue: 'login' } }] },
           { id: 'diag', name: 'diag', aliases: ['diagnostic'], description: 'Diagnostic des équipements', enabled: false,
             lockedText: 'Diagnostic verrouillé : insérez la disquette de maintenance.',
-            responses: [say('report', 'Diagnostic : porte alimentée, plaque centrale fonctionnelle, archives en ligne.', { face: 'complete' })] },
+            responses: [say('report', 'Diagnostic : porte alimentée, plaque centrale fonctionnelle.', { face: 'complete' })] },
           { id: 'aurore', name: 'aurore', help: 'hidden', description: 'Secret : le mot de passe de l’affiche ouest.',
             responses: [say('secret', 'Protocole Aurore reconnu. Autorisation de maintenance accordée.', { face: 'surprised',
               effects: [{ do: 'set-memory', memory: 'access', value: true }, { do: 'unlock-hint', hint: 'method' }] })] },
@@ -91,8 +89,6 @@ export function terminalsLabRoom(): Room {
           { id: 'logs', name: 'logs', aliases: ['journal'], description: 'Journal du secteur',
             responses: [{ id: 'entries', repeat: 'evolve', text: ['Journal 1 : coupure de courant au secteur 3.', 'Journal 2 : la procédure de secours est affichée à l’ouest.', 'Fin du journal.'] }] },
           { id: 'talk', name: 'parler', aliases: ['talk'], description: 'Converser avec le terminal', responses: [{ id: 'go', goto: { dialogue: 'welcome' } }] },
-          { id: 'archives', name: 'archives', description: 'Rapport des archives',
-            responses: [say('read', 'Les archives m’ont transmis leur rapport : trois entrées.', { if: { var: 'archives-read', is: true } }), say('none', 'Aucune donnée des archives.')] },
           // A picture on the console's screen: the player's view turns to face it (docs/47 § 13).
           { id: 'plan', name: 'plan', aliases: ['carte'], description: 'Plan du secteur à l’écran',
             responses: [say('shown', 'Plan du secteur affiché à l’écran.', { effects: [{ do: 'image', image: 'map' }] })] },
@@ -129,32 +125,12 @@ export function terminalsLabRoom(): Room {
         inbound: [
           { id: 'plate', label: 'Mouvement sur la plaque', on: { on: 'turns-on', entity: 'center-plate' }, strategy: 'notify', cooldown: 5,
             response: say('moved', 'Mouvement détecté sur la plaque centrale.', { face: 'alert', effects: [{ do: 'sound', cue: 'detect' }] }) },
-          { id: 'report', label: 'Rapport des archives', on: { on: 'message', message: 'archives-transfert' }, strategy: 'store', priority: 2,
-            response: say('report', 'Rapport des archives reçu : trois entrées.') },
           { id: 'refused', label: 'Porte refusée', on: { on: 'message', message: 'porte-refusee' }, strategy: 'append',
             response: say('refused', 'La porte a refusé l’ouverture (sécurité).', { face: 'error' }) },
           { id: 'disk', label: 'Disquette insérée', on: { on: 'message', message: 'disquette-maintenance' }, strategy: 'interrupt', priority: 5,
             response: say('disk', 'Disquette de maintenance détectée : diagnostic disponible.', { face: 'surprised' }) },
         ],
-        variables: [{ id: 'archives-read', label: 'Archives lues', kind: 'flag', scope: 'game' }],
         approach: { distance: 0.55 },
-      },
-      {
-        id: 'archives', entity: 'archive-term', label: 'Archives', template: 'archives', mode: 'reading', start: 'index',
-        greeting: [say('hello', 'ARCHIVES DU SECTEUR 3 — LECTURE SEULE', { as: 'system' })],
-        dialogues: [
-          { id: 'index', label: 'Sommaire', nodes: [
-            { id: 'menu', type: 'choice', text: 'Sommaire :', choices: [
-              { id: 'report', label: 'Lire le rapport de coupure', next: 'report' },
-              { id: 'send', label: 'Transmettre le rapport à la maintenance', next: 'send' },
-              { id: 'quit', label: 'Quitter', next: 'quit' },
-            ] },
-            { id: 'report', type: 'message', text: ['Coupure à 03:12. Trois portes verrouillées. La console de maintenance garde la procédure.'], next: 'menu' },
-            { id: 'send', type: 'action', effects: [{ do: 'send', message: 'archives-transfert' }, { do: 'set-var', var: 'archives-read', value: true }, { do: 'print', text: 'Rapport transmis à la maintenance.' }], next: 'menu' },
-            { id: 'quit', type: 'end' },
-          ] },
-        ],
-        variables: [{ id: 'archives-read', label: 'Archives lues', kind: 'flag', scope: 'game' }],
       },
     ],
     terminalScenarios: [

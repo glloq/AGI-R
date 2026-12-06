@@ -3,7 +3,7 @@ import type { RobotModeId } from '../content/robot-modes';
 import { capabilityGlyph, ensureCapabilitySprite } from './capability-sprite';
 
 /**
- * Robot mode selector (ADR 0091): one icon per mode the level allows (compact tank, tall tank,
+ * Robot mode selector (ADR 0092): one icon per mode the level allows (compact tank, tall tank,
  * humanoid), the current one lit; next to the capability bar, in the same style and sprite.
  * Hidden when the level allows a single mode (nothing to choose). A click asks for the mode (the
  * World decides); M takes the next one. Written only when the allowed modes or the mode change.

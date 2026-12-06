@@ -2,7 +2,7 @@ import { createClosedRoom } from './room-builder';
 import { roomSchema, type Room } from './room';
 
 /**
- * Robot modes (ADR 0091): the selector at the upper left (M or a click) and what each mode
+ * Robot modes (ADR 0092): the selector at the upper left (M or a click) and what each mode
  * changes. The robot starts as the tall tank. Across the room a low beam (its underside at 33 cm)
  * stops the tall tank and the humanoid; the compact tank, head in the chassis, passes under it
  * to the plate behind. Under the beam the robot cannot stand up again (« pas la place »). East, a

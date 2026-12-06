@@ -417,7 +417,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
   }
 
   /**
-   * Robot modes (ADR 0091): which shapes the player may take here, and the one at the start. Two
+   * Robot modes (ADR 0092): which shapes the player may take here, and the one at the start. Two
    * or more: the selector appears at the upper left of the player's view (M or a click).
    */
   function modesBlock(room: Room) {

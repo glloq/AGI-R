@@ -9,7 +9,7 @@ import { robotModeIds, robotModeLabels, type RobotModeId } from './robot-modes';
  * guards (World.can at its point of authority), then its entry here; the record type refuses to
  * compile until it exists. A glyph not yet used by an engine capability may wait in
  * `capabilityGlyphs` (the laser, which has no engine yet: docs/30 § 2 forbids showing a function
- * that does not work). The robot modes (ADR 0091) have their own glyphs, in the same sprite.
+ * that does not work). The robot modes (ADR 0092) have their own glyphs, in the same sprite.
  */
 export const capabilityGlyphs = [
   'gripper', 'laser', 'camera', 'projector', 'zoom', 'lamp', 'floppy', 'jump', 'notebook', 'lock',
@@ -54,7 +54,7 @@ export interface RobotModeDescriptor {
   readonly glyph: CapabilityGlyph;
 }
 
-/** The robot mode selector (ADR 0091), left to right: from the lowest shape to the highest. */
+/** The robot mode selector (ADR 0092), left to right: from the lowest shape to the highest. */
 export const robotModeCatalog: readonly RobotModeDescriptor[] = Object.freeze(robotModeIds.map(id => Object.freeze({
   id, label: robotModeLabels[id], glyph: `mode-${id}` as const,
 })));

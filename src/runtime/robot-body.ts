@@ -20,7 +20,7 @@ export function clampAim([yaw, pitch, roll]: readonly number[]): Aim {
 }
 
 /**
- * Neck lift of the humanoid mode (ADR 0091): the eyes at table height (0.34 + 0.42 = 0.76 m), the
+ * Neck lift of the humanoid mode (ADR 0092): the eyes at table height (0.34 + 0.42 = 0.76 m), the
  * robot 0.80 m tall. Until the humanoid model exists, the telescopic neck carries the head there.
  */
 export const HUMANOID_LIFT = 0.42;
@@ -33,7 +33,7 @@ export interface RobotModeProfile {
 }
 
 /**
- * What each robot mode changes in the World (ADR 0091). Compact: the head sunk into the chassis
+ * What each robot mode changes in the World (ADR 0092). Compact: the head sunk into the chassis
  * (lowest neck, fixed), in the robot view the camera only tilts. Tall: the tank as before the
  * modes. Humanoid: the eyes at table height (fixed neck). The drive is the same in every mode.
  */
@@ -58,7 +58,7 @@ export interface BodyState {
   lamp: boolean;
   /** Head aim (yaw, pitch, roll); absent in older snapshots (the rest aim). */
   aim?: Aim;
-  /** Robot mode (v44, ADR 0091); absent: the tall tank (older snapshots, or that mode now). */
+  /** Robot mode (v44, ADR 0092); absent: the tall tank (older snapshots, or that mode now). */
   mode?: RobotModeId;
   /** Remaining charge, or null when the room has no battery rule. */
   charge: number | null;

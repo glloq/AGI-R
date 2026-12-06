@@ -1,7 +1,7 @@
 import * as z from 'zod/mini';
 
 /**
- * Robot modes (v44, ADR 0091): the shapes R-01 can take. One at a time, chosen by the player among
+ * Robot modes (v44, ADR 0092): the shapes R-01 can take. One at a time, chosen by the player among
  * those the level allows. Pure data and functions: no DOM, no rendering. What each mode changes in
  * the World (neck, collision height, head aim) is in `runtime/robot-body.ts`.
  *

@@ -1,4 +1,4 @@
-// Sélecteur des modes du robot (ADR 0091) : icônes en haut à gauche, M et clic, refus expliqué,
+// Sélecteur des modes du robot (ADR 0092) : icônes en haut à gauche, M et clic, refus expliqué,
 // vue robot bridée en tank compact, « Réglages niveau » du Lab.
 import { expect, test } from '@playwright/test';
 

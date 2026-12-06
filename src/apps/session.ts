@@ -524,7 +524,7 @@ export function startSession(
    * is in use (robot view, zoom, jump charge, notebook, projection from the floppy). The bar is
    * written on those events only, never by the frame loop.
    */
-  // The robot's own controls at the upper left: its mode (ADR 0091), then its capabilities.
+  // The robot's own controls at the upper left: its mode (ADR 0092), then its capabilities.
   const robotControls = Object.assign(document.createElement('div'), { className: 'robot-hud' });
   host.append(robotControls);
   const modeHud = mountRobotModeHud(robotControls, mode => queue.push({ type: 'mode', mode }));
@@ -664,7 +664,7 @@ export function startSession(
   const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
   /** Robot view: turns the head (within its limits) by `yaw` and `pitch` radians. */
   function turnHead(yaw: number, pitch: number) {
-    // The mode bounds the head: compact, the camera only tilts up and down (ADR 0091).
+    // The mode bounds the head: compact, the camera only tilts up and down (ADR 0092).
     const limits = ROBOT_MODES[world.body.mode].aim;
     aimGoal[0] = clamp(aimGoal[0] + yaw, -limits.yaw, limits.yaw);
     aimGoal[1] = clamp(aimGoal[1] + pitch, -limits.pitch, limits.pitch);
@@ -1135,7 +1135,7 @@ export function startSession(
     }
     if (key === '&') queue.push({ type: 'head', direction: 1 });
     if (key === 'é') queue.push({ type: 'head', direction: -1 });
-    // The next mode the level allows (ADR 0091); a single mode: nothing to change.
+    // The next mode the level allows (ADR 0092); a single mode: nothing to change.
     if (key === 'm' && !event.repeat && world.robotModes.length > 1) {
       const modes = world.robotModes;
       queue.push({ type: 'mode', mode: modes[(modes.indexOf(world.body.mode) + 1) % modes.length]! });

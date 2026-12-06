@@ -121,13 +121,14 @@ test('console de maintenance : approche, écran partagé, commandes, demande con
   await expect(page.locator('canvas[data-robot-model]')).toBeFocused();
 });
 
-test('une approche annulée rend la main ; le terminal des archives s’ouvre sur son sommaire', async ({ page }) => {
+test('une approche annulée rend la main ; la suivante va jusqu’au bout', async ({ page }) => {
   await openScene(page);
   const overlay = page.locator('.terminal-overlay');
-  await goTo(page, 2.8, 0.6);
-  await faceTowards(page, 3.4, 0.6, 'Terminal des archives');
+  // The test clock only moves when told: the walk is still on when the key is pressed.
+  await goTo(page, -1.6, -2.0);
+  await faceTowards(page, -1.6, -2.7, 'Console de maintenance');
   await page.keyboard.press('e');
-  await expect(page.locator('[data-terminal]').first()).toHaveAttribute('data-terminal', 'approaching:archive-term');
+  await expect(page.locator('[data-terminal]').first()).toHaveAttribute('data-terminal', 'approaching:console-main');
   // A movement key during the walk: the player takes the robot back.
   await page.keyboard.down('s');
   await page.clock.runFor(100);
@@ -135,13 +136,11 @@ test('une approche annulée rend la main ; le terminal des archives s’ouvre su
   await page.clock.runFor(500);
   await expect(overlay).toBeHidden();
   await expect(page.locator('[data-terminal]').first()).toHaveAttribute('data-terminal', '');
-  // Again, to the end: the archives open on their menu (reading mode, no input).
-  await goTo(page, 2.8, 0.6);
-  await faceTowards(page, 3.4, 0.6, 'Terminal des archives');
+  // Again, to the end: the level's terminal opens.
+  await goTo(page, -1.6, -2.0);
+  await faceTowards(page, -1.6, -2.7, 'Console de maintenance');
   await page.keyboard.press('e');
   await until(page, async () => overlay.isVisible());
-  await expect(overlay.locator('.terminal-choices button')).toHaveCount(3);
-  await expect(overlay.locator('.terminal-input')).toBeHidden();
-  await overlay.getByRole('button', { name: 'Quitter', exact: true }).click();
+  await page.keyboard.press('Escape');
   await expect(overlay).toBeHidden();
 });

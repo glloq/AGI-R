@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 407,
- "lines": 90873,
+ "modules": 411,
+ "lines": 91552,
  "edges": {
-  "static": 1186,
-  "type": 365,
-  "dynamic": 166
+  "static": 1198,
+  "type": 373,
+  "dynamic": 168
  },
  "folders": [
   {
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 106,
-   "lines": 28630
+   "modules": 107,
+   "lines": 29027
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 144,
-   "lines": 24145
+   "modules": 147,
+   "lines": 24427
   },
   {
    "folder": "core",
@@ -74,9 +74,9 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 255,
-   "type": 66,
-   "dynamic": 5
+   "static": 256,
+   "type": 69,
+   "dynamic": 7
   },
   {
    "from": "apps",
@@ -102,7 +102,7 @@
   {
    "from": "apps",
    "to": "runtime",
-   "static": 36,
+   "static": 37,
    "type": 25,
    "dynamic": 1
   },
@@ -224,7 +224,13 @@
   },
   {
    "file": "apps/animation-editor/index.ts",
-   "lines": 1416,
+   "lines": 1420,
+   "fanOut": 23,
+   "fanIn": 1
+  },
+  {
+   "file": "apps/object-panel.ts",
+   "lines": 1258,
    "fanOut": 23,
    "fanIn": 1
   },
@@ -235,14 +241,8 @@
    "fanIn": 2
   },
   {
-   "file": "apps/object-panel.ts",
-   "lines": 1191,
-   "fanOut": 21,
-   "fanIn": 1
-  },
-  {
    "file": "apps/automation-editor/index.ts",
-   "lines": 1174,
+   "lines": 1182,
    "fanOut": 20,
    "fanIn": 1
   },
@@ -274,7 +274,13 @@
    "file": "content/terminals.ts",
    "lines": 820,
    "fanOut": 5,
-   "fanIn": 16
+   "fanIn": 18
+  },
+  {
+   "file": "apps/terminal-editor/index.ts",
+   "lines": 802,
+   "fanOut": 18,
+   "fanIn": 1
   },
   {
    "file": "apps/level-dialog.ts",
@@ -304,12 +310,6 @@
    "file": "rendering/kit/assets-decor-18.ts",
    "lines": 676,
    "fanOut": 2,
-   "fanIn": 1
-  },
-  {
-   "file": "apps/terminal-editor/index.ts",
-   "lines": 658,
-   "fanOut": 14,
    "fanIn": 1
   },
   {
@@ -361,6 +361,10 @@
    "fanIn": 18
   },
   {
+   "file": "content/terminals.ts",
+   "fanIn": 18
+  },
+  {
    "file": "apps/icons.ts",
    "fanIn": 17
   },
@@ -382,10 +386,6 @@
   },
   {
    "file": "content/surface-materials.ts",
-   "fanIn": 16
-  },
-  {
-   "file": "content/terminals.ts",
    "fanIn": 16
   },
   {
@@ -430,6 +430,8 @@
   "apps/model-dialog.ts ⇢ rendering/model-preview.ts",
   "apps/object-panel.ts ⇢ apps/focus-widgets.ts",
   "apps/object-panel.ts ⇢ content/image-library.ts",
+  "apps/object-panel.ts ⇢ content/terminal-edit.ts",
+  "apps/object-panel.ts ⇢ content/terminal-roles.ts",
   "apps/object-panel.ts ⇢ loading/pictures.ts",
   "apps/object-panel.ts ⇢ rendering/console/face-painter.ts",
   "apps/object-panel.ts ⇢ rendering/surfaces/artworks.ts",
@@ -3661,6 +3663,14 @@
      "kind": "static"
     },
     {
+     "to": "content/terminal-roles.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/terminal-edit.ts",
+     "kind": "dynamic"
+    },
+    {
      "to": "rendering/console/face-painter.ts",
      "kind": "dynamic"
     },
@@ -4686,10 +4696,6 @@
      "kind": "static"
     },
     {
-     "to": "content/console-faces.ts",
-     "kind": "static"
-    },
-    {
      "to": "content/terminal-edit.ts",
      "kind": "static"
     },
@@ -4719,12 +4725,12 @@
      "kind": "static"
     },
     {
-     "to": "content/console-faces.ts",
+     "to": "content/terminals.ts",
      "kind": "static"
     },
     {
-     "to": "content/terminals.ts",
-     "kind": "static"
+     "to": "content/terminal-recipes.ts",
+     "kind": "type"
     },
     {
      "to": "apps/terminal-editor/dom.ts",
@@ -4741,6 +4747,10 @@
     },
     {
      "to": "content/terminal-nodes.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-parts.ts",
      "kind": "static"
     },
     {
@@ -4777,7 +4787,19 @@
      "kind": "static"
     },
     {
+     "to": "content/terminal-roles.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/terminal-templates.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-recipes.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-sentences.ts",
      "kind": "static"
     },
     {
@@ -4817,6 +4839,10 @@
      "kind": "static"
     },
     {
+     "to": "apps/terminal-editor/preview.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/terminal-editor/test-panel.ts",
      "kind": "static"
     }
@@ -4825,10 +4851,6 @@
   {
    "file": "apps/terminal-editor/node-fiche.ts",
    "imports": [
-    {
-     "to": "content/console-faces.ts",
-     "kind": "static"
-    },
     {
      "to": "content/terminal-nodes.ts",
      "kind": "static"
@@ -4847,6 +4869,27 @@
     },
     {
      "to": "apps/terminal-editor/forms.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/terminal-editor/preview.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/terminal-sim.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/terminal-editor/dom.ts",
      "kind": "static"
     }
    ]
@@ -7171,6 +7214,10 @@
      "kind": "static"
     },
     {
+     "to": "content/animation/words.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/surface-materials.ts",
      "kind": "static"
     },
@@ -7201,11 +7248,74 @@
    ]
   },
   {
+   "file": "content/terminal-recipes.ts",
+   "imports": [
+    {
+     "to": "content/reactions.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/reaction-words.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/terminal-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/terminal-roles.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/terminal-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminal-templates.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "content/terminal-screen.ts",
    "imports": [
     {
      "to": "content/room.ts",
      "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/terminal-sentences.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/terminal-parts.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/terminals.ts",
+     "kind": "static"
     }
    ]
   },

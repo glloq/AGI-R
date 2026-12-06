@@ -2,6 +2,9 @@ import { isFlatDecor, pieceMount, pieceOptions } from '../content/pieces';
 import { prefabLibrary } from '../content/prefabs';
 import { knownModels } from '../content/model-pieces';
 import type { KitAssetId } from '../content/asset-kit';
+
+/** Words an author may search for that the element's name does not say (docs/48, U1). */
+const searchAliases: Readonly<Record<string, string>> = { 'ai-console': 'terminal du niveau programmable ordinateur' };
 import { catalogFamilies as families, decorFunction, decorFunctions, itemValues, type CatalogItem, type DecorFunction } from '../content/catalog-sections';
 export { catalogMarkup } from './studio-markup';
 
@@ -215,7 +218,7 @@ export function mountCatalog(root: HTMLElement, actions: {
     filters.hidden = !filtering;
     for (const chip of filters.querySelectorAll<HTMLButtonElement>('[data-catalog-function]')) chip.setAttribute('aria-pressed', String(chip.dataset.catalogFunction === filter));
     const active = filtering && filter !== '';
-    const matches = (value: string, section: Section) => normalise(`${names.get(value) ?? value} ${section.label}`).includes(query);
+    const matches = (value: string, section: Section) => normalise(`${names.get(value) ?? value} ${section.label} ${searchAliases[value] ?? ''}`).includes(query);
 
     // Every element is in the page (pictures load once); only the chosen family, or the search
     // results across all families, are shown. A search lists every matching variant on its own.

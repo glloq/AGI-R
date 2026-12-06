@@ -55,7 +55,7 @@ export const worldSnapshotSchema = z.strictObject({
   })), {}),
   body: z._default(z.strictObject({
     head: finite, lamp: z.boolean(), charge: z.nullable(positive), aim: z.optional(z.tuple([finite, finite, finite])),
-    /** Robot mode (v44, ADR 0091); absent: the tall tank. */
+    /** Robot mode (v44, ADR 0092); absent: the tall tank. */
     mode: z.optional(z.enum(robotModeIds)),
   }), { head: 0, lamp: false, charge: null }),
   /** Fixed photo projectors: the floppy in each slot (null: empty); absent without projectors. */
@@ -130,7 +130,7 @@ export type WorldAction =
   | { readonly type: 'answer'; readonly entity: string; readonly text: string }
   /** Neck up or down by one step (refused if the head would hit something). */
   | { readonly type: 'head'; readonly direction: -1 | 1 }
-  /** Takes another robot mode allowed by the level (ADR 0091); refused if rising would hit something. */
+  /** Takes another robot mode allowed by the level (ADR 0092); refused if rising would hit something. */
   | { readonly type: 'mode'; readonly mode: RobotModeId }
   | { readonly type: 'lamp' }
   /** Head aim (radians: yaw, pitch, roll), clamped to its limits: camera, lamp and projector follow it. */

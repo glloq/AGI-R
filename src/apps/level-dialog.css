@@ -62,6 +62,6 @@
 .level-language { margin-top: 0.9rem; }
 .level-language output { display: inline-block; min-width: 2.4em; font-variant-numeric: tabular-nums; }
 .level-swatch { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.35); vertical-align: -0.05em; }
-/* Robot modes (ADR 0091): icon and name, allowed, start mode. */
+/* Robot modes (ADR 0092): icon and name, allowed, start mode. */
 .level-robot-modes { display: grid; grid-template-columns: minmax(10rem, max-content) max-content max-content; gap: 6px 14px; align-items: center; margin-bottom: 8px; }
 .level-robot-mode { display: inline-flex; align-items: center; gap: 6px; }

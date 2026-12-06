@@ -480,7 +480,7 @@ flowchart TB
 
 **Capture de pose.** En « Enregistrer », déplacer, tourner ou redimensionner un objet dans la vue règle une pose en attente à la tête de lecture. Les **trois anneaux** de l'outil « Tourner » règlent la rotation X, Y et Z de la pose par le pas du réglage « Rotation » (Maj : sens inverse), sans tourner la salle ; « Poser une clé » l'écrit (ou « Auto », désactivée par défaut).
 
-**« Tester »** garde le panneau ouvert sur le vrai jeu : état des clips, pause, tick suivant, ralenti et accéléré, signaux forcés (marqués, retirés en quittant), journal. La fenêtre se réorganise pour le jeu : la vue sur toute la largeur, le panneau dessous, plafonné à 34 % de la hauteur ; la bibliothèque, les réglages et le choix de vue sont retirés, et la barre du haut n'offre que « Éditer », qui ramène à l'atelier.
+**« Tester »** replie le panneau en une barre pour que le jeu prenne la fenêtre (2026-12-06) ; son bouton de repli le déplie sur le vrai jeu, chaque nouveau test repartant replié : état des clips, pause, tick suivant, ralenti et accéléré, signaux forcés (marqués, retirés en quittant), journal. La fenêtre se réorganise pour le jeu : la vue sur toute la largeur, le panneau dessous, plafonné à 34 % de la hauteur ; la bibliothèque, les réglages et le choix de vue sont retirés, et la barre du haut n'offre que « Éditer », qui ramène à l'atelier.
 
 **Aides visuelles** (trajectoires, pivots, poses fantômes, caméras) : tracées dans la vue d'édition seulement, jamais dans le jeu.
 
