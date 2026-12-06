@@ -276,7 +276,7 @@ Autres limites :
   - commandes et utilisations.
 - `tests/e2e/robot-gestures.spec.ts` couvre la chaîne entière :
   - créer, cadrer, choisir une clé, curseur (pose visible), ajouter une clé ;
-  - animation avec l’action à 0,5 s ;
+  - animation avec l’action à 0 s, jouée aussi par l’aperçu après « Début » ;
   - aperçu de la Timeline (le geste puis le repos) ;
   - en jeu (humeur `gesture` puis retour).
 - **Mesure** (1366 × 768, SwiftShader) :
@@ -287,7 +287,6 @@ Autres limites :
 
 ### 12.5 Limites
 
-- **Aperçu à 0 s** : dans l’aperçu de l’atelier, une action placée à 0 s exactement n’est pas rejouée après « Début ». Le moteur considère l’instant 0 comme déjà passé ; c’était déjà le cas avant les gestes. En jeu, elle part bien avec le niveau.
 - **Pas de test navigateur** pour l’action « Geste » d’une réaction dans Automatiser ; le schéma et la validation sont couverts par les tests unitaires.
 - **Pas de bras** : les gestes portent sur les articulations du low poly, et le robot n’a pas de bras.
 - **Pas de son attaché** à un geste.

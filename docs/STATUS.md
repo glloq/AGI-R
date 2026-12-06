@@ -1,5 +1,21 @@
 # État du prototype AGI-R
 
+## Aperçu d'animation : « Début » puis « Lire » rejoue les actions à 0 s (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `8bf269d`.
+
+**État : corrigé et testé (unitaire et navigateur en rendu logiciel).**
+
+- **Défaut** : `AnimationEngine.seek(id, 0)` marquait l'instant 0 comme déjà passé. L'aperçu de l'atelier Animer (« Début », « Arrêt ») et la pose des réactions sautaient donc les actions et les événements placés à 0 s exactement ; en jeu, ils partaient bien.
+- **Correctif** : une animation placée au tout début repart comme un départ (`fresh`). Ailleurs, rien ne change : ce qui est à l'endroit même compte comme fait.
+- **Tests** :
+  - `robot-gesture` : rejoue à 0 s, rien après un placement à 0,5 s ;
+  - `robot-gestures.spec.ts` : l'action « Geste » est désormais à 0 s, aperçu et jeu.
+- **Vérifications** :
+  - `typecheck`, `lint` : sans erreur ;
+  - vitest : 2 868 passés, 2 ignorés ;
+  - navigateur (gestes, atelier d'animation, Automatiser, réactions) : verts.
+
 ## Gestes de R-01 composés dans « Animer » (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `863f947`. Document : [docs/36 § 12](36-animations-robot.md) ; ADR 0097.
@@ -30,7 +46,6 @@ Branche `claude/friendly-turing-fypf7f`, après `863f947`. Document : [docs/36 �
   - vitest : 2 867 passés, 2 ignorés ;
   - navigateur (gestes, atelier d'animation, Automatiser, réactions, humeurs, vue robot, modèles importés, tout Meshs) : 59 passés.
 - **Limites** :
-  - dans l'aperçu, une action à 0 s exactement n'est pas rejouée après « Début » (comportement antérieur) ;
   - pas de test navigateur du verbe « Geste » d'une réaction ;
   - pas de son attaché à un geste.
 - **Prochaine tâche** : audit de la piste suivante.

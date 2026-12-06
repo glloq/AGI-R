@@ -42,11 +42,8 @@ test('Animer : composer un geste de R-01, le voir sur le robot, le jouer dans un
   await page.locator('[data-anim-robot-new]').click();
   await page.locator('[data-anim-robot-add="gesture"]').click();
   await expect(page.locator('[data-anim-robot-row][data-do="gesture"]')).toHaveCount(1);
-  // Half a second into the animation (in the game, after the level's first image).
-  const when = page.locator('[data-anim-robot-row][data-do="gesture"] [data-key="robot.0.t"]');
-  await when.fill('0.5');
-  await when.press('Enter');
-  await expect(page.locator('[data-anim-robot-row][data-do="gesture"] [data-key="robot.0.t"]')).toHaveValue('0.5');
+  // At 0 s, the very start: « Début » then « Lire » in the preview plays it too (engine `seek(0)`).
+  await expect(page.locator('[data-anim-robot-row][data-do="gesture"] [data-key="robot.0.t"]')).toHaveValue('0');
   // The inspector shows the action and its track first: the animation's settings are folded below.
   const settings = page.locator('[data-anim-clip-settings]');
   if (!await settings.evaluate(element => (element as HTMLDetailsElement).open)) await settings.locator('summary').click();

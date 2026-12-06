@@ -107,6 +107,30 @@ describe('moteur d’animation', () => {
     }
     expect(cues).toEqual(['gesture:nod', 'react']);
   });
+  test('placée au tout début (« Début » de l’aperçu), puis relancée, l’animation rejoue ses actions à 0 s ; ailleurs, ce qui est à l’endroit même compte comme fait', () => {
+    const world = new World(roomSchema.parse(animatedRoom({
+      animations: {
+        gestures: [nod],
+        clips: [{ id: 'c', label: 'C', duration: 1, autoplay: true, tracks: [{ id: 'r', type: 'robot', actions: [{ t: 0, do: 'gesture', gesture: 'nod' }, { t: 0.5, do: 'react', mood: 'yes' }] }] }],
+      },
+    })));
+    const engine = world.animation!;
+    const run = (count: number) => {
+      const cues: string[] = [];
+      for (let i = 0; i < count; i++) {
+        ticks(world, 1);
+        cues.push(...engine.cues.map(cue => cue.type));
+      }
+      return cues;
+    };
+    expect(run(40)).toEqual(['gesture', 'react']);
+    engine.seek('c', 0);
+    engine.pause('c', false);
+    expect(run(40)).toEqual(['gesture', 'react']);
+    engine.seek('c', 0.5);
+    engine.pause('c', false);
+    expect(run(40)).toEqual([]);
+  });
 });
 
 describe('commandes', () => {

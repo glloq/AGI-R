@@ -236,10 +236,14 @@ export class AnimationEngine {
     if (!player) return;
     const end = Number.isFinite(player.clip.whole) ? player.clip.whole : Infinity;
     player.head = Math.max(0, Math.min(end, time));
-    player.mark = player.head;
+    // Placed at the very start: playing on from there is a play from the start, whose actions and
+    // events at 0 s happen (the preview's « Début », then « Lire »). Anywhere else, what lies at the
+    // place itself counts as done: playing on runs what comes after it.
+    const start = player.head === 0;
+    player.mark = start ? -1e-9 : player.head;
     player.delay = 0;
     player.gate = -1;
-    player.fresh = false;
+    player.fresh = start;
     if (player.status === 'idle' || player.status === 'done') player.status = 'paused';
     this.change++;
     this.dirty = true;

@@ -24,5 +24,5 @@ Le robot avait des humeurs codées (attente, vertige, réussite, échec, panne) 
 ## Conséquences
 
 - Curseur : 0,1 ms de JavaScript par événement. « Jouer » dessine environ 18 images par seconde, sous les 20. Mesuré avec SwiftShader.
-- Une action « Geste » placée à 0 s n’est pas rejouée par l’aperçu après « Début ». Le comportement existait avant ; il est documenté.
+- Une action placée à 0 s n’était pas rejouée par l’aperçu après « Début », défaut antérieur aux gestes. `AnimationEngine.seek` au tout début en fait désormais un départ.
 - Prochain ADR libre : 0098.
