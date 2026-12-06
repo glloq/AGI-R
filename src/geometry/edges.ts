@@ -434,76 +434,11 @@ export interface CutPlane { readonly point: Vec3; readonly normal: Vec3 }
  * Two faces sharing both ends of a cut (a double-sided plate, a fold) : only the first is cut.
  * `faces` limits the cut to some faces (default: all). Returns the new edges and vertices.
  */
-export function knifeCut(mesh: EditableMesh, plane: CutPlane, options: { faces?: Iterable<number>; keep?: (point: Vec3) => boolean } = {}): { mesh: EditableMesh; edges: number[]; vertices: number[] } {
-  const span = length(plane.normal);
-  if (!(span > 1e-12)) throw new GeometryError('Couteau : le trait est trop court pour donner une coupe.');
-  const normal: Vec3 = [plane.normal[0] / span, plane.normal[1] / span, plane.normal[2] / span];
-  const box = bounds(mesh);
-  const size = box ? Math.max(1e-3, ...box.max.map((value, k) => value - box.min[k]!)) : 1;
-  const eps = size * 1e-7;
-  const sides = new Map<number, number>();
-  const side = (v: number) => {
-    let value = sides.get(v);
-    if (value === undefined) {
-      value = dot(sub(vertex(mesh, v), plane.point), normal);
-      if (Math.abs(value) <= eps) value = 0;
-      sides.set(v, value);
-    }
-    return value;
-  };
-  const wanted = options.faces ? new Set(options.faces) : undefined;
-  const keep = options.keep ?? (() => true);
-  /** A crossing: an existing vertex on the plane, or the point where an edge crosses it. */
-  type Crossing = { vertex?: number; edge?: number; share?: number; point: Vec3 };
-  const shares = new Map<number, number>();
-  const cuts: { face: number; pairs: [Crossing, Crossing][] }[] = [];
-  for (const face of mesh.faces) {
-    if (wanted && !wanted.has(face.id)) continue;
-    const n = face.verts.length;
-    const d = face.verts.map(side);
-    if (d.every(value => value >= 0) || d.every(value => value <= 0)) {
-      // All on one side (or touching): nothing to cut.
-      continue;
-    }
-    // An edge of the face lying in the plane between two sides: the cut is already there, or the
-    // face is bent; leave it.
-    if (d.some((value, k) => value === 0 && d[(k + 1) % n] === 0)) continue;
-    const crossings: Crossing[] = [];
-    for (let k = 0; k < n; k++) {
-      const a = face.verts[k]!;
-      const b = face.verts[(k + 1) % n]!;
-      const da = d[k]!;
-      const db = d[(k + 1) % n]!;
-      if (da === 0) {
-        // On the plane: a crossing if its neighbours are on opposite sides (else it only touches).
-        if (d[(k + n - 1) % n]! * db < 0) crossings.push({ vertex: a, point: vertex(mesh, a) });
-      } else if (da * db < 0) {
-        const t = da / (da - db);
-        const key = edgeKey(a, b);
-        // The share from the smaller index: the same point from both faces of the edge.
-        const share = a < b ? t : 1 - t;
-        const pa = vertex(mesh, Math.min(a, b));
-        const pb = vertex(mesh, Math.max(a, b));
-        crossings.push({ edge: key, share, point: [mix(pa[0], pb[0], share), mix(pa[1], pb[1], share), mix(pa[2], pb[2], share)] });
-      }
-    }
-    if (crossings.length < 2 || crossings.length % 2) continue;
-    // Along the cut's line in the face's plane.
-    const along = cross(normal, faceNormal(mesh, face));
-    if (length(along) < 1e-9) continue;
-    crossings.sort((p, q) => dot(p.point, along) - dot(q.point, along));
-    const pairs: [Crossing, Crossing][] = [];
-    for (let k = 0; k < crossings.length; k += 2) {
-      const pair: [Crossing, Crossing] = [crossings[k]!, crossings[k + 1]!];
-      if (!pair.every(item => keep(item.point))) continue;
-      pairs.push(pair);
-      for (const item of pair) if (item.edge !== undefined) shares.set(item.edge, item.share!);
-    }
-    if (pairs.length) cuts.push({ face: face.id, pairs });
-  }
+export function knifeCut(mesh: EditableMesh, plane: CutPlane, options: KnifeOptions = {}): { mesh: EditableMesh; edges: number[]; vertices: number[] } {
+  const { cuts, shares } = knifePairs(mesh, plane, options);
   if (!cuts.length) return { mesh, edges: [], vertices: [] };
   const split = splitEdgesAt(mesh, shares);
-  const at = (item: Crossing) => item.vertex ?? split.made.get(item.edge!)!;
+  const at = (item: KnifeCrossing) => item.vertex ?? split.made.get(item.edge!)!;
   let nextFace = mesh.nextFace;
   const pieces = new Map<number, MeshFace[]>();
   for (const face of split.mesh.faces) pieces.set(face.id, [face]);
@@ -534,6 +469,88 @@ export function knifeCut(mesh: EditableMesh, plane: CutPlane, options: { faces?:
   }
   const faces = split.mesh.faces.flatMap(face => pieces.get(face.id) ?? [face]);
   return { mesh: { positions: split.mesh.positions, faces, nextFace }, edges, vertices: [...split.made.values()] };
+}
+
+/** What limits a knife cut: some faces only, and the part of the plane kept. */
+export interface KnifeOptions { readonly faces?: Iterable<number>; readonly keep?: (point: Vec3) => boolean }
+/** A crossing of the knife's plane: an existing vertex on it, or the point where an edge crosses it. */
+type KnifeCrossing = { vertex?: number; edge?: number; share?: number; point: Vec3 };
+
+/** The pairs of crossings a knife cut joins, face by face, and where it splits the edges crossed. */
+function knifePairs(mesh: EditableMesh, plane: CutPlane, options: KnifeOptions) {
+  const span = length(plane.normal);
+  if (!(span > 1e-12)) throw new GeometryError('Couteau : le trait est trop court pour donner une coupe.');
+  const normal: Vec3 = [plane.normal[0] / span, plane.normal[1] / span, plane.normal[2] / span];
+  const box = bounds(mesh);
+  const size = box ? Math.max(1e-3, ...box.max.map((value, k) => value - box.min[k]!)) : 1;
+  const eps = size * 1e-7;
+  const sides = new Map<number, number>();
+  const side = (v: number) => {
+    let value = sides.get(v);
+    if (value === undefined) {
+      value = dot(sub(vertex(mesh, v), plane.point), normal);
+      if (Math.abs(value) <= eps) value = 0;
+      sides.set(v, value);
+    }
+    return value;
+  };
+  const wanted = options.faces ? new Set(options.faces) : undefined;
+  const keep = options.keep ?? (() => true);
+  const shares = new Map<number, number>();
+  const cuts: { face: number; pairs: [KnifeCrossing, KnifeCrossing][] }[] = [];
+  for (const face of mesh.faces) {
+    if (wanted && !wanted.has(face.id)) continue;
+    const n = face.verts.length;
+    const d = face.verts.map(side);
+    if (d.every(value => value >= 0) || d.every(value => value <= 0)) {
+      // All on one side (or touching): nothing to cut.
+      continue;
+    }
+    // An edge of the face lying in the plane between two sides: the cut is already there, or the
+    // face is bent; leave it.
+    if (d.some((value, k) => value === 0 && d[(k + 1) % n] === 0)) continue;
+    const crossings: KnifeCrossing[] = [];
+    for (let k = 0; k < n; k++) {
+      const a = face.verts[k]!;
+      const b = face.verts[(k + 1) % n]!;
+      const da = d[k]!;
+      const db = d[(k + 1) % n]!;
+      if (da === 0) {
+        // On the plane: a crossing if its neighbours are on opposite sides (else it only touches).
+        if (d[(k + n - 1) % n]! * db < 0) crossings.push({ vertex: a, point: vertex(mesh, a) });
+      } else if (da * db < 0) {
+        const t = da / (da - db);
+        const key = edgeKey(a, b);
+        // The share from the smaller index: the same point from both faces of the edge.
+        const share = a < b ? t : 1 - t;
+        const pa = vertex(mesh, Math.min(a, b));
+        const pb = vertex(mesh, Math.max(a, b));
+        crossings.push({ edge: key, share, point: [mix(pa[0], pb[0], share), mix(pa[1], pb[1], share), mix(pa[2], pb[2], share)] });
+      }
+    }
+    if (crossings.length < 2 || crossings.length % 2) continue;
+    // Along the cut's line in the face's plane.
+    const along = cross(normal, faceNormal(mesh, face));
+    if (length(along) < 1e-9) continue;
+    crossings.sort((p, q) => dot(p.point, along) - dot(q.point, along));
+    const pairs: [KnifeCrossing, KnifeCrossing][] = [];
+    for (let k = 0; k < crossings.length; k += 2) {
+      const pair: [KnifeCrossing, KnifeCrossing] = [crossings[k]!, crossings[k + 1]!];
+      if (!pair.every(item => keep(item.point))) continue;
+      pairs.push(pair);
+      for (const item of pair) if (item.edge !== undefined) shares.set(item.edge, item.share!);
+    }
+    if (pairs.length) cuts.push({ face: face.id, pairs });
+  }
+  return { cuts, shares };
+}
+
+/**
+ * The new edges a knife cut would make, as pairs of points, the mesh unchanged: the preview of a
+ * cut (docs/49 § 7.3 quinquies, Symétrie X). Same rules as `knifeCut`.
+ */
+export function knifeSegments(mesh: EditableMesh, plane: CutPlane, options: KnifeOptions = {}): [Vec3, Vec3][] {
+  return knifePairs(mesh, plane, options).cuts.flatMap(cut => cut.pairs.map(([p, q]) => [p.point, q.point] as [Vec3, Vec3]));
 }
 
 /**

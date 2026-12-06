@@ -2,11 +2,11 @@ import { Plane, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { AssetViewportScene, type DisplayMode, type ViewPreset } from '../../rendering/mesh-asset/viewport-scene';
 import { nodesBounds } from '../../content/mesh-asset-edit';
 import { cross, edgeEnds, edgeKey, faceCenter, faceNormal, sub, type EditableMesh, type Vec3 } from '../../geometry/mesh';
-import { edgeRingSides, edgesOfFaces, loopCutMirror, loopCutShares, LOOP_CUT_MOST, mirroredShares, slideEdges, type CutPlane } from '../../geometry/edges';
+import { edgeRingSides, edgesOfFaces, knifeSegments, loopCutMirror, loopCutShares, LOOP_CUT_MOST, mirroredShares, slideEdges, type CutPlane } from '../../geometry/edges';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { subtree, worldMatrix } from '../../content/mesh-asset';
 import { partOfNode, posedMatrices } from '../../content/mesh-asset-parts';
-import type { MeshEditorModel } from './model';
+import { mirroredCuts, type MeshEditorModel } from './model';
 import { mountViewTools, type ToolDrag } from './view-tools';
 import { mountCameraBar } from '../editor-camera-bar';
 import { editPivotShown } from '../edit-pivot-pref';
@@ -63,7 +63,11 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   const pathLine = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
   pathLine.dataset.meshKnifePath = '';
   pathLine.style.display = 'none';
-  blade.append(bladeLine, bladeStart, bladeEnd, loopLine, pathLine);
+  /** Symétrie X: the cut the knife's line also makes across X = 0, while it is drawn. */
+  const mirrorCut = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  mirrorCut.dataset.meshKnifeMirror = '';
+  mirrorCut.style.display = 'none';
+  blade.append(bladeLine, bladeStart, bladeEnd, loopLine, pathLine, mirrorCut);
   host.append(layer, box, blade);
   const tools = mountViewTools(model, scene, () => invalidate());
   host.append(tools.palette);
@@ -480,12 +484,48 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     if (cut) model.knife(cut.plane, cut.keep);
   }
 
+  /**
+   * Symétrie X (docs/49 § 7.3 quinquies): the edges the drawn segments would also make across the
+   * element's X = 0, drawn over the view while the line is drawn (none: hidden). The same planes,
+   * bounds and faces as the cut itself (`mirroredCuts`, `knifeFaces`, `knifeSegments`).
+   */
+  function showMirrorCut(segments: readonly (readonly [{ x: number; y: number }, { x: number; y: number }, boolean])[] | undefined) {
+    const active = model.selection.active;
+    const mesh = active ? model.meshOf(active) : undefined;
+    const cuts = segments && model.modelMirror && active && mesh ? segments.flatMap(([a, b, whole]) => {
+      const cut = Math.hypot(b.x - a.x, b.y - a.y) >= 3 ? cutOf(a, b, whole, true) : undefined;
+      return cut ? [cut] : [];
+    }) : [];
+    const faces = model.knifeFaces();
+    const view = size();
+    const drawn: string[] = [];
+    if (active && mesh) {
+      for (const cut of mirroredCuts(cuts)) {
+        let made: ReturnType<typeof knifeSegments> = [];
+        try { made = knifeSegments(mesh, cut.plane, { ...(faces ? { faces } : {}), ...(cut.keep ? { keep: cut.keep } : {}) }); } catch { made = []; }
+        for (const [p, q] of made) {
+          const a = scene.project(active, p, view);
+          const b = scene.project(active, q, view);
+          if (!a.behind && !b.behind) drawn.push(`M${a.x.toFixed(1)},${a.y.toFixed(1)}L${b.x.toFixed(1)},${b.y.toFixed(1)}`);
+        }
+      }
+    }
+    if (drawn.length) {
+      mirrorCut.setAttribute('d', drawn.join(''));
+      mirrorCut.style.display = '';
+      host.dataset.meshKnifeMirror = String(drawn.length);
+    } else {
+      mirrorCut.style.display = 'none';
+      delete host.dataset.meshKnifeMirror;
+    }
+  }
+
   /** The plane and the bound of a cut between two points of the view, in the active mesh's space. */
-  function cutOf(a: { x: number; y: number }, b: { x: number; y: number }, whole: boolean) {
+  function cutOf(a: { x: number; y: number }, b: { x: number; y: number }, whole: boolean, quiet = false) {
     const active = model.selection.active;
     const matrix = active ? scene.matrixOf(active) : undefined;
     if (!active || !matrix || !model.meshOf(active)) {
-      model.report('Choisissez d’abord un mesh (clic dans la vue ou dans l’arborescence), puis tracez le trait du couteau.');
+      if (!quiet) model.report('Choisissez d’abord un mesh (clic dans la vue ou dans l’arborescence), puis tracez le trait du couteau.');
       return undefined;
     }
     const rect = layer.getBoundingClientRect();
@@ -523,10 +563,12 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     if (!path) {
       pathLine.style.display = 'none';
       delete host.dataset.meshKnifePath;
+      showMirrorCut(undefined);
       if (bladeLine.style.display === 'none' && !host.dataset.meshKnifeSnap && loopLine.style.display === 'none') blade.style.display = 'none';
       return;
     }
     const points = hover ? [...path, hover] : path;
+    showMirrorCut(points.slice(1).map((point, i) => [points[i]!, point, false] as const));
     pathLine.setAttribute('points', points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
     pathLine.style.display = '';
     blade.style.display = '';
@@ -926,6 +968,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       bladeLine.setAttribute('y2', String(b.y));
       bladeLine.style.display = '';
       showSnaps(a, b);
+      showMirrorCut([[a, b, event.altKey]]);
     } else if (drag.kind === 'box') {
       const a = local(drag.x, drag.y);
       const b = local(event.clientX, event.clientY);
@@ -959,6 +1002,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     interacting = false;
     box.hidden = true;
     bladeLine.style.display = 'none';
+    if (!path) showMirrorCut(undefined);
     showSnaps(undefined, undefined);
     if (layer.hasPointerCapture(event.pointerId)) layer.releasePointerCapture(event.pointerId);
     if (current.kind === 'tool') current.tool!.end();

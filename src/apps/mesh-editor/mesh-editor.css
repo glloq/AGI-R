@@ -106,6 +106,7 @@
 .mesh-knife-line circle[data-kind='middle'] { stroke: #7fe0ff; }
 .mesh-knife-line path { fill: none; stroke: #ffe14a; stroke-width: 2; stroke-linecap: round; }
 .mesh-knife-line path[data-sliding] { stroke: #ffb648; }
+.mesh-knife-line path[data-mesh-knife-mirror] { stroke: #7fe0ff; stroke-dasharray: 3 3; }
 
 .mesh-box { display: grid; gap: 4px; padding: 6px; border: 1px solid #263844; border-radius: 6px; background: #0f1820; }
 .mesh-field { display: grid; grid-template-columns: minmax(70px, 38%) minmax(0, 1fr); gap: 4px; align-items: center; }

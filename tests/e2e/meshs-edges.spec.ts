@@ -696,3 +696,50 @@ test('Meshs : Symétrie X — la coupe en boucle d’une arête qui traverse X =
   await expect(status).toHaveAttribute('data-triangles', String(triangles + 16));
   await expect(message).toContainText('de l’autre côté de X = 0');
 });
+
+test('Meshs : Symétrie X — le trait du couteau montre aussi sa coupe de l’autre côté de X = 0 pendant le tracé', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="model"]').click();
+  const view = page.locator('[data-mesh-view]');
+  const host = page.locator('[data-mesh-viewport]');
+  const status = page.locator('[data-mesh-status]');
+  const message = page.locator('[data-mesh-message]');
+  const bar = page.locator('[data-mesh-tools]');
+  await view.focus();
+  await page.keyboard.press('f');
+  await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  const mirror = bar.locator('[data-mesh-model-mirror]');
+  if (!await mirror.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await mirror.click();
+  await expect(mirror).toHaveAttribute('aria-pressed', 'true');
+  await view.focus();
+  await page.keyboard.press('k');
+  await expect(host).toHaveAttribute('data-mesh-tool', 'knife');
+  const rect = (await view.boundingBox())!;
+  // Off the middle, top to bottom across the front face: its image is drawn too, on the other side.
+  const x = rect.x + rect.width / 2 + rect.width * 0.03;
+  await page.mouse.move(x, rect.y + rect.height * 0.08);
+  await page.mouse.down();
+  await page.mouse.move(x, rect.y + rect.height * 0.92, { steps: 6 });
+  await expect(host).toHaveAttribute('data-mesh-knife-mirror', '1');
+  const drawn = (await page.locator('path[data-mesh-knife-mirror]').getAttribute('d'))!.match(/[\d.]+/g)!.map(Number);
+  // The image is left of the middle, the line right of it.
+  expect(drawn[0]!).toBeLessThan(rect.width / 2 - rect.width * 0.01);
+  await page.mouse.up();
+  await expect(host).not.toHaveAttribute('data-mesh-knife-mirror', /.*/);
+  await expect(message).toContainText('Couteau : 2 arête(s) ajoutée(s)');
+  await expect(message).toContainText('refait de l’autre côté');
+  await expect(status).toHaveAttribute('data-triangles', '20');
+  // Without Symétrie X: no image drawn.
+  await page.locator('[data-mesh-undo]').click();
+  if (!await mirror.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await mirror.click();
+  await page.mouse.move(x, rect.y + rect.height * 0.08);
+  await page.mouse.down();
+  await page.mouse.move(x, rect.y + rect.height * 0.92, { steps: 6 });
+  await expect(page.locator('[data-mesh-knife-line]')).toBeVisible();
+  await expect(host).not.toHaveAttribute('data-mesh-knife-mirror', /.*/);
+  await page.mouse.up();
+});
