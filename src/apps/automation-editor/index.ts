@@ -877,6 +877,10 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   }
 
   // ---- Layout: the same grid as the editor, rearranged (as the atelier « Animer ») --------------
+  // While the level plays the game comes first: the panel starts folded (its bar stays, to unfold
+  // the test tools on demand); the author's own folding applies to editing only.
+  let testOpen = false;
+  const dockFolded = () => editor.editing ? prefs.collapsed : !testOpen;
   const applyLayout = () => {
     const top = Math.round(body.getBoundingClientRect().top + window.scrollY);
     const available = Math.max(VIEW_MIN + DOCK_MIN, window.innerHeight - top - 12);
@@ -886,20 +890,23 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     const viewMin = prefs.big && editor.editing ? BIG.view : VIEW_MIN;
     // The row of the views (« Réactions », « Câblage avancé ») is added to the panel, not taken from the graph.
     const head = q('.auto-head').offsetHeight;
-    const dockHeight = prefs.collapsed ? 44 : Math.max(DOCK_MIN, Math.min(available - viewMin - 6, Math.round(available * share) + head));
+    const dockHeight = dockFolded() ? 44 : Math.max(DOCK_MIN, Math.min(available - viewMin - 6, Math.round(available * share) + head));
     shell.style.setProperty('--auto-dock', `${dockHeight}px`);
     shell.style.setProperty('--auto-view', `${available - dockHeight - 6}px`);
     shell.style.setProperty('--auto-all', `${available}px`);
-    dock.dataset.collapsed = String(prefs.collapsed);
-    shell.toggleAttribute('data-auto-large', prefs.big && !prefs.collapsed);
+    dock.dataset.collapsed = String(dockFolded());
+    shell.toggleAttribute('data-auto-large', prefs.big && !dockFolded());
     const collapse = q<HTMLButtonElement>('[data-auto-collapse]');
-    collapse.innerHTML = icon(prefs.collapsed ? 'up' : 'down');
-    collapse.setAttribute('aria-pressed', String(prefs.collapsed));
-    collapse.setAttribute('aria-label', prefs.collapsed ? 'Déplier le panneau' : 'Replier le panneau');
+    collapse.innerHTML = icon(dockFolded() ? 'up' : 'down');
+    collapse.setAttribute('aria-pressed', String(dockFolded()));
+    collapse.setAttribute('aria-label', dockFolded() ? 'Déplier le panneau' : 'Replier le panneau');
     view.invalidate();
     return available;
   };
-  q<HTMLButtonElement>('[data-auto-collapse]').onclick = () => { prefs.collapsed = !prefs.collapsed; savePrefs(); applyLayout(); };
+  q<HTMLButtonElement>('[data-auto-collapse]').onclick = () => {
+    if (editor.editing) { prefs.collapsed = !prefs.collapsed; savePrefs(); } else testOpen = !testOpen;
+    applyLayout();
+  };
   const bigButton = q<HTMLButtonElement>('[data-auto-big]');
   bigButton.setAttribute('aria-pressed', String(prefs.big));
   bigButton.onclick = () => { prefs.big = !prefs.big; savePrefs(); bigButton.setAttribute('aria-pressed', String(prefs.big)); applyLayout(); };
@@ -950,7 +957,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   };
   // Ctrl+F from the graph or from the page goes to this search: the browser's own finds nothing in a drawing.
   window.addEventListener('keydown', event => {
-    if (!on || prefs.collapsed || rules.shown || !(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
+    if (!on || dockFolded() || rules.shown || !(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
     if (event.target !== document.body && !dock.contains(event.target as Node)) return;
     event.preventDefault();
     event.stopPropagation();
@@ -971,7 +978,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const clampShare = (value: number) => Math.max(SHARE.min, Math.min(SHARE.max, value));
   const grip = q('[data-auto-resize]');
   grip.addEventListener('pointerdown', event => {
-    if (prefs.collapsed || prefs.big) return;
+    if (dockFolded() || prefs.big) return;
     grip.setPointerCapture(event.pointerId);
     const startY = event.clientY;
     const key = dock.dataset.view === 'reactions' ? 'rxShare' : 'share';
@@ -1082,6 +1089,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       // Back from a test: its speed and its forced signals end with it.
       if (shell.dataset.automate === 'test') tools.leave();
       shell.dataset.automate = mode;
+      testOpen = false;
       reactionsPanel.test(!editing);
       applyLayout();
       if (editing) editor.setPose(hooks);

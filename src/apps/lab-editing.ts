@@ -15,7 +15,8 @@ import { buildTemplate, roomTemplates, type TemplateId } from '../content/room-t
 import { imagePicker } from './image-picker';
 import { describeError } from '../content/validation-messages';
 import { mountSandboxEditor } from './sandbox-editor';
-import type { Room } from '../content/room';
+import type { Entity, Room } from '../content/room';
+import type { CensusRoots } from '../rendering/resource-census';
 import type { EditLight } from '../rendering/view';
 import type { startSession } from './session';
 
@@ -29,6 +30,13 @@ export interface LabEditingHost {
   readonly editLight: { get(): EditLight; set(mode: EditLight): void };
   /** A room made here (model, floor plan) keeps its own title and guide when played. */
   authored(room: { id: string; guide: string }): void;
+  /** Opens the Resource Monitor's modal (docs/51), from the level settings. */
+  resources?(): void;
+  /**
+   * What adding these entities would cost, in one line (Resource Monitor, docs/51 § 13); their
+   * objects are built by the view, never drawn. Undefined while the monitor has no report.
+   */
+  impact?(entities: readonly Entity[], roots: CensusRoots, label: string): string | undefined;
 }
 
 /**
@@ -84,6 +92,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       test: () => { if (editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); },
       export: () => host.querySelector<HTMLDialogElement>('[data-export]')!.showModal(),
       view: editView,
+      ...(lab.resources ? { resources: lab.resources } : {}),
     }));
     levelDialog = await levelLoading;
     if (disposed) {
@@ -178,7 +187,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   });
   // Right panel: settings of the selection adapted to its type, or a summary of the room.
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, {
-    openLevel: () => void openLevel(), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
+    openLevel: () => void openLevel(), openTerminal: id => void terminalsMode().then(page => page?.open(id)), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
   });
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
   let dragged: string | undefined;
@@ -193,7 +202,35 @@ export function mountLabEditing(lab: LabEditingHost) {
       const rect = stage.getBoundingClientRect();
       tools.add(value, rect.left + rect.width / 2, rect.top + rect.height * 0.62);
     },
+    ...(lab.impact ? { hover: (value: string | undefined, label?: string, anchor?: HTMLElement) => hoverImpact(value, label, anchor) } : {}),
   });
+  // On a catalogue entry (pointer or keyboard), what adding it at the view centre would cost: a
+  // floating line beside the tile (it moves nothing, so the pointer stays on the tile), computed
+  // once the pointer rests (150 ms), never per frame.
+  const impactLine = host.querySelector<HTMLElement>('[data-catalog-impact]');
+  let impactTimer: ReturnType<typeof setTimeout> | undefined;
+  function hoverImpact(value: string | undefined, label?: string, anchor?: HTMLElement) {
+    if (impactTimer !== undefined) clearTimeout(impactTimer);
+    impactTimer = undefined;
+    if (!impactLine) return;
+    if (!value || !editor.editing || !lab.impact) {
+      impactLine.hidden = true;
+      return;
+    }
+    impactTimer = setTimeout(() => {
+      impactTimer = undefined;
+      const rect = stage.getBoundingClientRect();
+      const entities = tools.candidate(value, rect.left + rect.width / 2, rect.top + rect.height * 0.62);
+      const text = entities?.length && lab.active() ? lab.impact?.(entities, lab.session().edit.censusOf(entities), label ?? value) : undefined;
+      impactLine.textContent = text ?? '';
+      impactLine.hidden = !text;
+      if (text && anchor) {
+        const tile = anchor.getBoundingClientRect();
+        impactLine.style.left = `${Math.round(tile.right + 8)}px`;
+        impactLine.style.top = `${Math.round(Math.min(tile.top, window.innerHeight - impactLine.offsetHeight - 8))}px`;
+      }
+    }, 150);
+  }
   const drag = new AbortController();
   stage.addEventListener('dragover', event => {
     if (!dragged || !editor.editing) return;
@@ -276,13 +313,39 @@ export function mountLabEditing(lab: LabEditingHost) {
   // Header « Plan » : edits the plan of the room being edited, or starts a new one.
   host.querySelector<HTMLButtonElement>('[data-open-plan]')!.onclick = () => floorPlan.open();
 
+  /**
+   * From the Resource Monitor (docs/51 § 9): the element in the editor, selected in the view and
+   * the scene tree, framed, its inspector shown; a terminal opens its page. Nothing is changed.
+   */
+  async function reveal(id: string) {
+    if (!editor.editing) await editor.edit();
+    const entity = editor.document?.entities.find(item => item.id === id);
+    if (!entity) return false;
+    if (entity.mechanism?.type === 'terminal') {
+      await (await terminalsMode())?.open(id);
+      return true;
+    }
+    if (animation?.on) await animation.setOn(false);
+    if (automation?.on) await automation.setOn(false);
+    if (terminals?.on) await terminals.setOn(false);
+    editor.select(id);
+    editor.frame();
+    host.querySelector<HTMLButtonElement>('[data-left-tab="tree"]')?.click();
+    for (const side of ['left', 'right'] as const) {
+      if (shell.hasAttribute(`data-hide-${side}`)) host.querySelector<HTMLButtonElement>(`[data-toggle-panel="${side}"]`)?.click();
+    }
+    return true;
+  }
+
   return {
     editor,
     edit,
     syncMode,
+    reveal,
     /** The catalogue lists the imported models again (« Mes modèles »). */
     refreshCatalog: () => catalog.refresh(),
     dispose() {
+      if (impactTimer !== undefined) clearTimeout(impactTimer);
       modeWatch.disconnect();
       drag.abort();
       tools.dispose();

@@ -51,6 +51,11 @@ export function describeGameLevel(level: ReturnType<typeof gameLevel>) {
 function withoutEditData(room: Room): Room {
   const copy = structuredClone(room);
   if (copy.objectives) delete copy.objectives.note;
+  // The design resource profile (v47, docs/51) only steers the Lab's Resource Monitor.
+  if (copy.settings?.resources) {
+    delete copy.settings.resources;
+    if (!Object.keys(copy.settings).length) delete copy.settings;
+  }
   for (const clip of copy.animations?.clips ?? []) {
     delete clip.folder;
     for (const track of clip.tracks) {

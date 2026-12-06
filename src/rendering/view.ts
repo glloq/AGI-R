@@ -7,7 +7,7 @@ import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { HEAD_LAMP_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
-import { AIM, HEAD, REST_AIM } from '../runtime/robot-body';
+import { AIM, HEAD, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
 import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
 import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
 import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-filter';
@@ -721,7 +721,8 @@ export class View {
       this.batteryGauge.visible = !look.firstPerson;
     }
     this.lowPoly.update(world.player, world.heading);
-    const target = this.focus ? new T.Vector3(...this.focus) : this.robot.position.clone().add(new T.Vector3(0, robotDimensions.eyeHeight, 0));
+    // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
+    const target = this.focus ? new T.Vector3(...this.focus) : this.robot.position.clone().add(new T.Vector3(0, robotDimensions.eyeHeight + ROBOT_MODES[world.body.mode].neck.rest, 0));
     const sight = robotSight(world, look);
     const eye = new T.Vector3(...sight.eye);
     const direction = new T.Vector3(...sight.direction);
@@ -872,6 +873,41 @@ export class View {
     if (!this.editable) throw new Error('La vue n’est pas en mode édition.');
     this.previewEngine = engine;
     this.changes++;
+  }
+
+  /**
+   * Roots of what the view draws for the level, for the Lab's scene census (docs/51): one object
+   * per entity (all of them in the edit view; the moving and packed ones in play), the merged
+   * static batches and the robot. Never the Lab's helpers (gizmo, selection, wires, guides).
+   */
+  censusRoots() {
+    return {
+      entities: [...this.dynamic, ...this.packed].map(item => ({ id: item.entity.id, object: item.object })),
+      global: [
+        { id: 'robot', label: 'Robot R-01', object: this.robot as T.Object3D },
+        ...this.staticMeshes.map((mesh, index) => ({ id: `decor:${index}`, label: `Décor fusionné ${index + 1}`, object: mesh as T.Object3D })),
+      ],
+      perEntity: this.editable,
+    };
+  }
+
+  /**
+   * The objects entities would get, built like `addEntity` but never added to the scene nor drawn
+   * (no GPU upload): for the Lab's estimate of a catalogue entry before it is added (docs/51 § 13).
+   * Shared kit geometries keep their identity, so the census counts them once.
+   */
+  censusOf(entities: readonly Entity[]) {
+    const roots = entities.flatMap(entity => {
+      try {
+        const own = this.models?.instantiate(entity);
+        const packed = own || !packable(entity) ? undefined : this.kitPack?.instantiate(entity);
+        const object = own?.object ?? packed ?? this.kit.instantiate(entity).object;
+        return [{ id: entity.id, object }];
+      } catch {
+        return [];
+      }
+    });
+    return { entities: roots, global: [], perEntity: true };
   }
 
   /** Counters of the animation binder (diagnostics). */

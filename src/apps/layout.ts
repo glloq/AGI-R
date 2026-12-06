@@ -37,6 +37,22 @@ export function soundEnabled(on?: boolean): boolean {
   return on ?? true;
 }
 
+const typingKey = 'agi-r-terminal-typing';
+
+/**
+ * Text of the terminals written letter by letter (on unless the player turned it off; docs/50:
+ * in « Réglages », no longer a button of each session). Same key as before: a choice is kept.
+ */
+export function terminalTyping(on?: boolean): boolean {
+  try {
+    if (on === undefined) return localStorage.getItem(typingKey) !== 'off';
+    localStorage.setItem(typingKey, on ? 'on' : 'off');
+  } catch {
+    // Storage refused: the choice lasts for this page only.
+  }
+  return on ?? true;
+}
+
 const reducedKey = 'agi-r-reduced-motion';
 let reduced: boolean | undefined;
 
@@ -105,6 +121,7 @@ export const profileField = `<label>Profil <select data-profile>
 const PREFERENCES = [
   { data: 'show-metrics', label: 'Afficher les mesures (images par seconde, appels de rendu)', value: showMetrics },
   { data: 'sound', label: 'Sons (commandes, portes, plaques, réponses)', value: soundEnabled },
+  { data: 'terminal-typing', label: 'Texte des terminaux lettre par lettre (un clic ou Espace l’affiche d’un coup)', value: terminalTyping },
   { data: 'reduced-motion', label: 'Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)', value: reducedAnimations },
   { data: 'adaptive-resolution', label: 'Résolution adaptative (sur une machine lente : moins de netteté plutôt que moins d’images)', value: adaptiveResolution },
 ] as const;

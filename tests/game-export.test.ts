@@ -110,6 +110,15 @@ describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0097)', (
     }
   });
 
+  it('le profil de conception du Resource Monitor (v47) ne part pas, les réglages joués restent', async () => {
+    const base = await load('reveil');
+    const room = roomSchema.parse({ ...base, settings: { ...base.settings, resources: { target: 'balanced' } } });
+    const level = gameLevel(room);
+    expect(level.room.settings?.resources).toBeUndefined();
+    expect(JSON.stringify(level.room)).not.toContain('"resources"');
+    expect({ ...level.room.settings }).toEqual(Object.fromEntries(Object.entries(gameLevel(base).room.settings ?? {})));
+  });
+
   it('les scénarios de test et les notes des terminaux ne partent pas', async () => {
     const level = gameLevel(await load('terminals'));
     expect(level.room.terminalScenarios).toBeUndefined();

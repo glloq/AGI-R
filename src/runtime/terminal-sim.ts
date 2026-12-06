@@ -1,6 +1,7 @@
 import { commandedInputs, memoryStart, type Memory, type Reaction } from '../content/reactions';
 import { normalizeInput, type ScenarioStep, type TerminalProgram, type TerminalScenario, type VariableValue } from '../content/terminals';
 import type { CapabilityId } from '../content/level-settings';
+import { SandboxCheck } from '../core/sandbox-check';
 import { Reactions } from './reactions';
 import { TerminalEngine, type TerminalLine, type TerminalState } from './terminal-engine';
 
@@ -12,6 +13,11 @@ export interface SimRoom {
   readonly memories?: readonly Memory[] | undefined;
   readonly reactions?: readonly Reaction[] | undefined;
   readonly terminals?: readonly TerminalProgram[] | undefined;
+  /** v45 (docs/49): the level's objectives, followed as in the game (a thread may wait for a step). */
+  readonly objectives?: {
+    readonly order: 'sequence' | 'any';
+    readonly steps: readonly { readonly id: string; readonly signal: string; readonly expected: Signal; readonly tolerance?: number | undefined }[];
+  } | undefined;
 }
 
 export interface SimSetup {
@@ -54,6 +60,7 @@ export class TerminalSimulator {
   private readonly globals = new Map<string, VariableValue>();
   private readonly memories: ReadonlyMap<string, Memory>;
   private readonly reactions: Reactions | undefined;
+  private objectives: SandboxCheck | undefined;
   private readonly labels: ReadonlyMap<string, string>;
   private power: boolean;
   private disk: string | null = null;
@@ -88,6 +95,10 @@ export class TerminalSimulator {
       global: id => this.globals.get(id),
       setGlobal: (id, value) => { this.globals.set(id, value); },
       label: id => this.labels.get(id) ?? this.memories.get(id)?.label ?? id,
+      objective: step => {
+        const index = room.objectives?.steps.findIndex(item => item.id === step) ?? -1;
+        return index >= 0 && this.objectives?.proven.includes(index) === true;
+      },
       send: (message, correlation) => {
         this.sent.push(message);
         this.note('sent', `signal émis : ${message}`, correlation);
@@ -133,6 +144,10 @@ export class TerminalSimulator {
       // The test's starting state wins over the memories' declared start.
       for (const [id, value] of Object.entries(setup.signals ?? {})) if (this.memories.has(id)) this.reactions.writeMemory(id, value, 'set');
     }
+    const objectives = room.objectives;
+    if (objectives?.steps.length) {
+      this.objectives = new SandboxCheck(objectives.steps.map(step => (step.tolerance === undefined ? [step.signal, step.expected] as const : [step.signal, step.expected, step.tolerance] as const)), id => this.value(id), objectives.order);
+    }
   }
 
   private note(kind: SimEvent['kind'], text: string, correlation?: number) {
@@ -149,6 +164,7 @@ export class TerminalSimulator {
     const before = this.values.get(id);
     if (Object.is(before, value)) return;
     this.values.set(id, value);
+    this.objectives?.observe(id, value);
     this.note(this.memories.has(id) ? 'memory' : 'signal', `${this.labels.get(id) ?? this.memories.get(id)?.label ?? id} = ${String(value)} (${by})`);
     if (this.engine.entities.has(id)) this.engine.receive({ kind: 'signal', entity: id, value, before }, this.time);
   }

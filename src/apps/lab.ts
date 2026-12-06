@@ -16,6 +16,8 @@ import { followActiveKit } from './active-kit';
 import { modelCache } from './active-models';
 import { sandboxEditorMarkup } from './studio-markup';
 import type { LabEditing } from './lab-editing';
+import type { ResourceMonitorHandle } from './resource-monitor';
+import { roomAt } from '../content/floor-plan';
 import type { Room } from '../content/room';
 import type { RoomModel } from '../rendering/glb';
 import type { EditLight } from '../rendering/view';
@@ -166,6 +168,7 @@ export function mount(host: HTMLElement) {
       session.setProfile(profile.value);
       trace.textContent = '';
       describe(selected, station);
+      resources?.refresh();
       return true;
     } catch (error) {
       showScene(labCatalog.find(entry => entry.roomId === previous)?.key ?? initial.key);
@@ -194,6 +197,7 @@ export function mount(host: HTMLElement) {
     session.setProfile(profile.value);
     session.setPaused(editable);
     if (orbit) session.orbit = orbit;
+    resources?.refresh();
     if (!editable) {
       trace.textContent = '';
       // A room made in the Studio (model, floor plan) keeps its own title and guide when played.
@@ -220,14 +224,42 @@ export function mount(host: HTMLElement) {
         rebuild,
         editLight: { get: () => editLight, set: mode => { editLight = mode; } },
         authored: room => { authored = room; },
+        resources: () => resources?.open('summary'),
+        impact: (entities, roots, label) => resources?.impact(entities, roots, label),
       });
       // An imported model dropped from the catalogue is loaded and drawn at once.
       tools.editor.onChange(() => { if (active) dressModels(); });
+      // Every document change is analysed again (identical documents are skipped at once).
+      tools.editor.onChange(() => resources?.refresh());
       if (!mounted) tools.dispose();
       return tools;
     });
     return editingLoad;
   }
+  /**
+   * Resource Monitor (docs/51): the bar under the header, loaded on its own after the scene (it
+   * reads the edited document, else the running room, and the running view on demand only).
+   */
+  let resources: ResourceMonitorHandle | undefined;
+  void import('./resource-monitor').then(({ mountResourceMonitor }) => {
+    if (!mounted) return;
+    resources = mountResourceMonitor(host, stage, {
+      sources: {
+        room: () => editing?.editor.document ?? (active ? session.world.room : undefined),
+        view: () => (active ? { key: session, roots: () => session.edit.censusRoots() } : undefined),
+        diagnostics: () => (active ? session.diagnostics : undefined),
+        playing: () => host.querySelector<HTMLElement>('[data-studio]')?.dataset.mode === 'play',
+        robotRoom: () => {
+          if (!active) return undefined;
+          const plan = session.world.room.floorPlan;
+          return plan ? roomAt(plan, session.world.player[0], session.world.player[2])?.id : undefined;
+        },
+      },
+      editor: () => editing?.editor,
+      reveal: async id => (await ensureEditing()).reveal(id),
+      test: () => { if (editing?.editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); },
+    });
+  });
   // The first click on a control of the editing tools loads them, then reaches the control.
   // The host outlives the Lab (the page element): both listeners leave with it.
   const intents = '[data-edit-mode], [data-open-new], [data-animate-mode]';
@@ -468,6 +500,7 @@ export function mount(host: HTMLElement) {
     roomModel?.model.dispose();
     textures.dispose();
     modelPanel.dispose();
+    resources?.dispose();
     editing?.dispose();
     if (active) session.dispose();
   };

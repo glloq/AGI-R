@@ -2,12 +2,13 @@ import { createClosedRoom } from './room-builder';
 import { roomSchema, type Room } from './room';
 
 /**
- * Capability HUD (ADR 0087): every state of the bar at the lower left, and every way a level
- * changes them while playing. At the start: the lamp is out of order (red), the jump forbidden
- * (grey), the camera waits for its module (padlock), the zoom unknown (absent). West, the red
- * switch repairs the lamp. Centre, the terminal (« zoom ») makes the zoom known and installs the
- * camera. East, standing on the plate cuts the gripper; stepping off gives it back. Each change
- * is a reaction (« Capacité du robot »), stored with the room and replayed as written.
+ * Capability HUD (ADR 0087): every state of the bar at the upper left, and every way a level
+ * changes them while playing. The bar shows only what the level offers: the gripper, the lamp
+ * (out of order, red), the camera (its module to install, padlock); the zoom is offered but
+ * unknown (absent), the jump forbidden (absent too), the rest left to default (usable, not shown).
+ * West, the red switch repairs the lamp. Centre, the terminal (« zoom ») makes the zoom known and
+ * installs the camera. East, standing on the plate cuts the gripper (grey); stepping off gives it
+ * back. Each change is a reaction (« Capacité du robot »), stored with the room and replayed.
  */
 export function capabilitiesLabRoom(): Room {
   const shell = createClosedRoom('capabilities-lab', 'Capacités du robot', { width: 7, depth: 5, height: 2.5 });
@@ -17,7 +18,7 @@ export function capabilitiesLabRoom(): Room {
     spawn: [0, 0, 1.6],
     lighting: { ambient: 1.15, sun: false },
     settings: {
-      capabilities: { jump: 'off', camera: 'disk' },
+      capabilities: { gripper: 'start', zoom: 'start', lamp: 'start', camera: 'disk', jump: 'off' },
       capabilityStates: { lamp: { faulty: true }, zoom: { hidden: true } },
     },
     entities: [

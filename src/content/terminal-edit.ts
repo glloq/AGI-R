@@ -1,4 +1,4 @@
-import { fromTemplate, duplicateProgram } from './terminal-templates';
+import { fromTemplate } from './terminal-templates';
 import { linkNodes, removeNodes, uniqueId } from './terminal-nodes';
 import {
   nodeExits, nodeTypes, programConditions, programEffects, programResponses, terminalEntityTypes, variableStart,
@@ -17,14 +17,16 @@ export interface EditRoom {
 }
 
 /** The kinds of elements of a program the page lists, each on its tab. */
-export type ElementKind = 'dialogues' | 'commands' | 'hints' | 'inbound' | 'variables';
-export const elementKinds: readonly ElementKind[] = ['dialogues', 'commands', 'hints', 'inbound', 'variables'];
+export type ElementKind = 'dialogues' | 'commands' | 'hints' | 'inbound' | 'variables' | 'topics' | 'blocks';
+export const elementKinds: readonly ElementKind[] = ['dialogues', 'commands', 'hints', 'inbound', 'variables', 'topics', 'blocks'];
 export const elementWords: Readonly<Record<ElementKind, { one: string; many: string }>> = {
   dialogues: { one: 'dialogue', many: 'Dialogues' },
   commands: { one: 'commande', many: 'Commandes' },
   hints: { one: 'indice', many: 'Indices' },
   inbound: { one: 'réaction', many: 'Réactions' },
   variables: { one: 'variable', many: 'Variables' },
+  topics: { one: 'fil', many: 'Fils de discussion' },
+  blocks: { one: 'bloc', many: 'Blocs logiques' },
 };
 
 export { uniqueId };
@@ -60,7 +62,23 @@ export function setProgram<R extends EditRoom>(room: R, program: TerminalProgram
 }
 
 /** A new program from a model, on a free entity. */
+/**
+ * One terminal per level (docs/48 § 8): the room's program, if any. The engine could run several;
+ * the Lab creates one, and the checker flags a room that holds more.
+ */
+export function levelProgram(room: EditRoom) {
+  return room.terminals?.[0];
+}
+
+function refuseSecond(room: EditRoom) {
+  const existing = levelProgram(room);
+  if (!existing) return;
+  const entity = room.entities.find(item => item.id === existing.entity);
+  throw new Error(`Un seul terminal par niveau : « ${entity?.label ?? existing.label} » est déjà programmé. Déplacez son programme ou supprimez-le d’abord.`);
+}
+
 export function addProgram<R extends EditRoom>(room: R, template: string, entity: string, label?: string): { room: R; id: string } {
+  refuseSecond(room);
   const target = freeTerminalEntities(room).find(item => item.id === entity);
   if (!target) throw new Error('Cet objet ne peut pas recevoir de programme (ni console AGI-R, ni terminal libre).');
   const id = uniqueId(entity, (room.terminals ?? []).map(program => program.id));
@@ -68,13 +86,13 @@ export function addProgram<R extends EditRoom>(room: R, template: string, entity
   return { room: withTerminals(room, [...(room.terminals ?? []), program]), id };
 }
 
-/** An independent copy of a program on another free entity. */
-export function copyProgram<R extends EditRoom>(room: R, id: string, entity: string): { room: R; id: string } {
-  const source = room.terminals?.find(program => program.id === id);
-  if (!source) throw new Error(`Terminal inconnu : ${id}`);
-  if (!freeTerminalEntities(room).some(item => item.id === entity)) throw new Error('Choisissez une console ou un terminal sans programme.');
-  const copy = duplicateProgram(source, uniqueId(`${id}-copie`, (room.terminals ?? []).map(program => program.id)), entity);
-  return { room: withTerminals(room, [...(room.terminals ?? []), copy]), id: copy.id };
+/** The program goes to another console or terminal of the room (its scenarios and references follow: same id). */
+export function moveProgram<R extends EditRoom>(room: R, id: string, entity: string): R {
+  const program = room.terminals?.find(item => item.id === id);
+  if (!program) throw new Error(`Terminal inconnu : ${id}`);
+  if (program.entity === entity) return room;
+  if (!freeTerminalEntities(room).some(item => item.id === entity)) throw new Error('Choisissez une console AGI-R ou un terminal sans programme.');
+  return setProgram(room, { ...program, entity });
 }
 
 /** Removes a program and its scenarios (the entity stays, with its own behaviour). */
@@ -83,11 +101,16 @@ export function removeProgram<R extends EditRoom>(room: R, id: string): R {
   return { ...withTerminals(room, (room.terminals ?? []).filter(program => program.id !== id)), ...(room.terminalScenarios ? { terminalScenarios: scenarios } : {}) };
 }
 
-/** A program imported from a file (a shared library): a new id when its own is taken, on a free entity. */
-export function importProgram<R extends EditRoom>(room: R, program: TerminalProgram, entity: string): { room: R; id: string } {
-  if (!freeTerminalEntities(room).some(item => item.id === entity)) throw new Error('Choisissez une console ou un terminal sans programme.');
-  const id = uniqueId(program.id, (room.terminals ?? []).map(item => item.id));
-  return { room: withTerminals(room, [...(room.terminals ?? []), { ...structuredClone(program), id, entity }]), id };
+/**
+ * A program read from a file (a shared library). It replaces the level's program, on the same
+ * object, keeping its id (scenarios and references stay valid); in a level without a program it
+ * goes on a free console or terminal.
+ */
+export function importProgram<R extends EditRoom>(room: R, program: TerminalProgram, entity?: string): { room: R; id: string } {
+  const existing = levelProgram(room);
+  if (existing) return { room: setProgram(room, { ...structuredClone(program), id: existing.id, entity: existing.entity }, existing.id), id: existing.id };
+  if (!entity || !freeTerminalEntities(room).some(item => item.id === entity)) throw new Error('Choisissez une console AGI-R ou un terminal sans programme.');
+  return { room: withTerminals(room, [{ ...structuredClone(program), entity }]), id: program.id };
 }
 
 // ---- Lists of elements ---------------------------------------------------------------------------
@@ -109,6 +132,9 @@ export function blankElement(program: TerminalProgram, kind: ElementKind): Item 
     case 'hints': return { id, level: 1, text: '…' } as Item;
     case 'inbound': return { id, on: { on: 'connected' }, strategy: 'store', priority: 0, dedupe: true, reevaluate: false, response: { id: 'reponse', priority: 0, repeat: 'always', text: ['…'], as: 'terminal', effects: [] } } as Item;
     case 'variables': return { id, label: 'Nouvelle variable', kind: 'flag', initial: false, scope: 'terminal' } as Item;
+    // docs/49: a thread told at the next connection; a block true as soon as the terminal was visited.
+    case 'topics': return { id, label: 'Nouveau fil', when: 'connection', priority: 0, once: true, response: { id: 'reponse', priority: 0, repeat: 'always', text: ['…'], as: 'terminal', effects: [] } } as Item;
+    case 'blocks': return { id, label: 'Nouveau bloc', if: { count: 'visits', compare: 'at-least', value: 1 } } as Item;
   }
 }
 
@@ -249,7 +275,7 @@ export function placeOf(room: EditRoom, path: readonly (string | number)[]): Pla
   const index = typeof path[3] === 'number' ? path[3] : undefined;
   const base = terminal ? { terminal } : {};
   if (kind === 'dialogues') return { ...base, tab: 'dialogues', ...(index !== undefined ? { index } : {}), ...(path[4] === 'nodes' && typeof path[5] === 'number' ? { node: path[5] } : {}) };
-  if (kind === 'commands' || kind === 'hints' || kind === 'inbound' || kind === 'variables') return { ...base, tab: kind, ...(index !== undefined ? { index } : {}) };
+  if (kind === 'commands' || kind === 'hints' || kind === 'inbound' || kind === 'variables' || kind === 'topics' || kind === 'blocks') return { ...base, tab: kind, ...(index !== undefined ? { index } : {}) };
   return { ...base, tab: 'general' };
 }
 
@@ -267,7 +293,8 @@ export function usesOf(program: TerminalProgram, kind: ElementKind, id: string):
   for (const { condition, path } of programConditions(program)) {
     const text = JSON.stringify(condition);
     if ((kind === 'variables' && text.includes(`"var":"${id}"`)) || (kind === 'commands' && text.includes(`"command":"${id}"`))
-      || (kind === 'dialogues' && text.includes(`"dialogue":"${id}"`)) || (kind === 'hints' && text.includes(`"hint":"${id}"`))) found.push(`condition : ${where(path)}`);
+      || (kind === 'dialogues' && text.includes(`"dialogue":"${id}"`)) || (kind === 'hints' && text.includes(`"hint":"${id}"`))
+      || (kind === 'topics' && text.includes(`"topic":"${id}"`)) || (kind === 'blocks' && text.includes(`"block":"${id}"`))) found.push(`condition : ${where(path)}`);
   }
   if (kind === 'dialogues' && program.start === id) found.push('dialogue de départ');
   for (const dialogue of program.dialogues) for (const node of dialogue.nodes) {

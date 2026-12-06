@@ -9,7 +9,7 @@ const statusNotes: Readonly<Partial<Record<CapabilityStatus, string>>> = {
 };
 
 /**
- * Capability HUD (ADR 0087): a discreet bar of icons at the lower left of the view, one per
+ * Capability HUD (ADR 0087): a discreet bar of icons at the upper left of the view, one per
  * capability the player knows, coloured by state (CSS: `data-state`), a padlock over a module
  * not installed. Hovering an icon shows its name, state and keys. HTML over the canvas, glyphs
  * from the shared sprite; written only when a state changes (`set`), never per frame.

@@ -20,6 +20,7 @@ export const sceneTreeMarkup = `
 export const catalogMarkup = `
   <label class="catalog-search">Rechercher <input type="search" data-catalog-search placeholder="table, porte, lampe…"></label>
   <div class="catalog-families" role="group" aria-label="Familles du catalogue" data-catalog-families></div>
+  <p class="catalog-impact" data-catalog-impact aria-live="polite" hidden></p>
   <div class="catalog-groups" data-catalog-groups></div>`;
 
 export const lightingPanelMarkup = `
@@ -125,6 +126,7 @@ export const sandboxEditorMarkup = `
       <form data-edit-form>
         <label class="inspector-name" data-name-field>Nom <input data-edit-label maxlength="80"></label>
         <p class="inspector-kind" data-entity-kind hidden></p>
+        <p class="resource-cost" data-resource-cost aria-live="polite" hidden></p>
         <div data-room-settings></div>
         <details class="edit-group" data-room-wiring data-remember="room-wiring" hidden><summary>Câblage de la salle</summary>
           <ul class="connection-list" data-room-links></ul>

@@ -1383,6 +1383,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     /** A room rebuilt by the floor plan: may move its walls, floors and ceilings (one undo step). */
     commitPlan(candidate: unknown, id?: string) { return commit(candidate, id ?? selected, true); },
     select(id: string | undefined) { select(id); },
+    /** F : frames the selection (or the room), as the key does. */
+    frame() { frameSelection(); },
     /** Ctrl+Z / Ctrl+Y from a dialog that has the focus (level settings). */
     undo() { travel(past, future); },
     redo() { travel(future, past); },

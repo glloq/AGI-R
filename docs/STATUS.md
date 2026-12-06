@@ -1,5 +1,15 @@
 # État du prototype AGI-R
 
+## Synchronisation avec `main` et fusion (2026-12-06)
+
+Branche `claude/loving-hopper-lekix9` fusionnée avec `main` (`058a248` : terminaux en messagerie, fils de discussion, modes du robot, Resource Monitor, schéma v47).
+
+- **Numéros repris** : `main` a pris les ADR 0091–0095 et docs/48 pendant ce travail. Ceux de la branche deviennent **ADR 0096** (« Charger » court, fichier unique), **0097** (export pour le jeu minimal), **0098** (deuxième passe), **0099** (WebP sans perte, 1024 px pour le jeu), **0100** (fichier `.agir`), **0101** (produit final) ; docs/48-produit-final-jeu → **docs/52**. Références mises à jour dans le code, les tests et la documentation. Prochain ADR libre : **0102**.
+- **Conflits résolus** : fenêtre d'export (bouton « Exporter le niveau » de la branche + rapport du Resource Monitor de `main`) ; hauteur de la vue (`main`) + bouton des ressources (branche) ; aides des tests navigateur (les deux) ; docs/47 ; STATUS. Test du Resource Monitor : bouton « Exporter le niveau ».
+- **Ajout** : « Exporter pour le jeu » retire aussi `settings.resources` (profil de conception v47, lu seulement par le Resource Monitor du Lab) ; test.
+- **Vérifications** : `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 430 modules, 1 276 imports, 0 cycle, 0 frontière ; `npm run build` : construit ; `npx vitest run --maxWorkers=2` : 187 fichiers, **2 810 tests passés**, 2 ignorés ; navigateur (`--workers=3`) : **221 passés**, 1 échec `optics.spec.ts:181` (délai de 30 s dépassé sous charge, déjà vu) relancé seul : **4 passés** (deux variantes, deux fois).
+- **Branche en cours `lowpoly-mesh-review`** (maillages du kit) : touche `kit/build.ts`, `mesher.ts`, `scene.ts`, `assets.ts`. Les lots qui y touchent (cache des faces cachées P1, kit par famille P2/G6) attendront sa fusion ; G1 n'y touche pas.
+
 ## Produit final : décisions structurantes et travail (docs/52) (2026-12-06)
 
 Base `8921abf`, branche `claude/loving-hopper-lekix9`.
@@ -127,6 +137,292 @@ Base `c5a365a`, branche `claude/loving-hopper-lekix9`.
   - navigateur, suite complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **209 passés**, 0 échec (13,2 min). Avant cela, deux corrections trouvées par la suite : l'importateur de modèles fermait l'ancienne fenêtre « Charger » au lieu de « Ressources » ; le message d'export changeait la barre du haut (et l'image de la vue) : une salle seule s'exporte de nouveau sans message. Un premier essai avec le bouton « Ressources » dans l'en-tête faisait passer la barre sur deux lignes en 1 024 px : le bouton est en tête du catalogue.
 - **Limites** : le choix des 15 scènes est un premier tri à confirmer ; les scènes hors liste ne sont plus visibles dans le Lab que par leur lien ; non qualifié sur matériel.
 - **Prochaines tâches** : essai par un utilisateur ; README à aligner sur les deux groupes si les liens publics changent. Prochain ADR libre : 0097.
+## Resource Monitor : lisible sans jargon (2026-12-06)
+
+Branche `claude/pensive-maxwell-icuscr`, après `b24f7a1`. [docs/51](51-resource-monitor.md) § 5, 8, 9, 13 mis à jour. Pas de nouvel ADR (même décision, interface seulement) ; pas de changement de schéma (salle v47).
+
+**État : implémenté et testé (unitaires, navigateur en rendu logiciel). NON QUALIFIÉ sur matériel. Pas encore essayé par un auteur.**
+
+- **1. Vocabulaire** :
+  - chaque métrique a un nom simple et une fin de phrase (« Objets dessinés », « trop d’objets à dessiner ») ; le nom technique reste dans les détails ;
+  - profils « Très vieux PC / PC modeste / PC moyen / PC récent / Libre » (code anglais à côté) ;
+  - familles Affichage / Calcul / Mémoire / Poids ; « ≈ » devant les estimations ;
+  - module pur `content/resources/verdict.ts` (verdict, coût d'un objet, impact d'un ajout).
+- **2. Barre** :
+  - la machine visée à côté du pourcentage ;
+  - l'écart de la dernière modification affiché 6 s en texte fixe (« +3 depuis 75 % »), pas au passage édition ↔ jeu ;
+  - correction : le pourcentage prenait le style global des `<output>` (position absolue) et s'affichait à gauche de la barre.
+- **3. Synthèse** :
+  - verdict et bouton « Voir ce qui coûte dans « … » » d'abord ;
+  - jauges discrètes « OK » sous 35 % ;
+  - carte avec légende, un clic ouvre les éléments de la salle ;
+  - « À faire » avec le gain annoncé avant d'appliquer ;
+  - le reste replié dans « Détails techniques » ; le profil derrière « Changer ».
+- **4. Éléments et Mesures** :
+  - Éléments : 4 colonnes, 10 lignes puis « Voir tout », deux filtres visibles ;
+  - Mesures : verdict du test en grand, trois chiffres, le reste replié.
+- **5. Là où l'auteur travaille** :
+  - ligne « Coût : … » dans l'inspecteur, avec « Voir » ;
+  - bulle d'impact au survol ou au focus d'une entrée du catalogue : objets construits par la vue sans être ajoutés ni dessinés (`view.censusOf`), `assetImpact` sur plusieurs entités (prefabs).
+
+  Une première version insérée dans la liste décalait les tuiles et clignotait en boucle ; c'est maintenant une bulle en position fixe.
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npm test` : **183 fichiers, 2 782 passés, 2 ignorés** (dont `tests/resource-verdict.test.ts`, 6) ;
+  - `npm run build` réussi ;
+  - navigateur (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium`, rendu logiciel) : `tests/e2e/resource-monitor.spec.ts` 2 passés ; specs liées `engine-settings`, `level-settings`, `studio-header`, `interface`, `resource-monitor`, `agir-studio`, `studio` et `sandbox` : **97 passés** (13,6 min).
+- **Mesures** (sur `dist/`) :
+  - fermeture statique du Player **+953 octets (+393 gzip)** par rapport à `main`, soit +270 depuis le premier lot (`view.censusOf`, deux emplacements de balisage) ;
+  - chunks Lab : `resource-monitor` 58,5 kB (20,7 kB gzip), CSS 9,4 kB, `budgets` 15,2 kB (5,5 kB gzip).
+- **CI après fusion dans `main` (job « e2e reste 2/5 »)** : deux tests de specs que je n'avais pas lancées en local ont cassé. Corrigé dans le test seulement, sans changer ce qu'il vérifie :
+  - `automation-editor.spec.ts` (sélection par cadre) : la barre de ressources prend 18 px sous l'en-tête, le graphe est moins haut. Le point de départ du cadre tombait alors hors du graphe et Maj+glisser sélectionnait le texte de la page. Le test fait maintenant défiler le graphe jusqu'à ce que le cadre y tienne.
+  - `engine-settings.spec.ts:41` (instable) : en mode édition, les deux matériaux de marquage de la scène se compilent une à deux secondes après le reste, sans aucun changement de réglage. C'était déjà le cas sur `main` avant ce lot (mêmes 43 → 45 programmes). Le moniteur décale le chargement d'environ 0,7 s, et cette compilation tombait parfois après le premier comptage. Le test compte maintenant quand le nombre de programmes est stable depuis 1,5 s. Le passage aux ombres douces ne compile toujours aucun shader (45 → 45).
+  - Vérifié en local : `automation-editor.spec.ts` en entier, 14 passés ; `engine-settings.spec.ts` en entier répété 3 fois en parallèle, 15 passés.
+  - **Constat (non corrigé ici)** : le préchauffage des shaders ne couvre pas les matériaux de marquage en mode édition. Leur compilation tardive peut provoquer un à-coup. À traiter dans un lot moteur.
+- **Limites** :
+  - pas encore essayé par un auteur ;
+  - l'impact d'un ajout suppose un clic au centre de la vue ;
+  - les seuils restent initiaux (voir l'entrée précédente).
+
+## Resource Monitor et budgets de conception (2026-12-06)
+
+Branche `claude/pensive-maxwell-icuscr`, partie de `main` (`f83f06d`). ADR **0095**, [docs/51](51-resource-monitor.md). Salle **v47** (`settings.resources.target`). Prochain ADR libre : **0096**.
+
+**État : implémenté et testé (unitaires, navigateur en rendu logiciel). Seuils initiaux non mesurés. NON QUALIFIÉ sur matériel.**
+
+- **Audit** (docs/51 § 2) : le moniteur réutilise
+  - le manifeste (`compileLevel`), le planificateur de lumières ;
+  - le plan (`planRoomGroups`, `planSegments`, `roomAt`, `drawPlan` avec une couche `resources`) ;
+  - `textureBytes`, `animatedEntities`, `staticEntity` ;
+  - les diagnostics de session (événement `diagnostic`) ;
+  - `gameTerminals` et les magasins IndexedDB pour l'export ;
+  - `editor.commit` pour toute écriture.
+
+  `GpuTimer` reste dans la page Benchmark.
+- **Noyau** (`src/content/resources/`) :
+  - `profile.ts` : cinq profils, défaut Low Spec, seul import du Player ;
+  - `budgets.ts` : registre unique des seuils, v1, comparaison docs/03 ;
+  - `metrics.ts` : provenance, utilisation, états, maximum par catégorie ;
+  - `analysis.ts` : portées élément / salle / scénario / niveau, alertes, recommandations, `applyOptimization`, `assetImpact`.
+- **Recensement** (`src/rendering/resource-census.ts`, `view.censusRoots()`) : triangles, instances, géométries et textures dédupliquées. L'édition estime le décor statique fusionné par matériau, comme le jeu : **bureaux 78 % en jeu, 77 % en édition** (225 % avant cette correction).
+- **Interface Lab** (`src/apps/resource-monitor/`, chargé par `import()`) :
+  - barre sous l'en-tête et résumé au survol, au clic et au clavier ;
+  - fenêtre Synthèse / Éléments / Mesures avec la carte réelle des salles ;
+  - « Ouvrir » vers l'élément ;
+  - « Appliquer » (ombre décorative) par l'éditeur ;
+  - profil dans l'onglet Moteur de la fenêtre Niveau ;
+  - rapport et confirmation avant « Exporter pour le jeu ».
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npm test` : **182 fichiers, 2 776 passés, 2 ignorés** (`tests/resource-monitor.test.ts` 16, `tests/resource-census.test.ts` 1) ;
+  - `npm run build` réussi ;
+  - navigateur (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium`, rendu logiciel) : `tests/e2e/resource-monitor.spec.ts` 2 passés ; specs liées `engine-settings`, `level-settings`, `studio-header`, `interface`, `agir-studio` et `resource-monitor` : **52 passés** (7,9 min).
+- **Mesures** (ce conteneur, rendu logiciel SwiftShader : ne qualifie rien) :
+  - analyse 1,2–4,4 ms, recensement 0,8–1,6 ms (bureaux, optique ; jeu et édition) ;
+  - 0 analyse pendant 10 s de jeu immobile : les diagnostics à 2 Hz ne font qu'une comparaison d'identités ;
+  - ouvrir la fenêtre fait 2 analyses (forcée, puis après la mesure de l'export) ;
+  - fermeture statique du Player 1 701 420 → 1 702 103 octets (**+683**), 507 370 → 507 680 gzip (**+310**), aucun chunk du moniteur ;
+  - chunks Lab : `resource-monitor` 48,9 kB (17,8 kB gzip), CSS 5,3 kB, `budgets` 12,8 kB (4,9 kB gzip).
+- **Limites** :
+  - seuils non calibrés ; écarts avec docs/03 signalés par l'alerte de contrat (Ultra Low appels 60 > 50, Low Spec corps 25 > 15, lumières 4 > 3) ;
+  - appels de rendu estimés sans élimination hors champ (77 estimés pour 29 mesurés dans les bureaux) ;
+  - temps GPU seulement dans Benchmark ;
+  - `assetImpact` testé mais pas affiché au survol du catalogue ;
+  - une seule optimisation applicable, aucune classée « sûre » ;
+  - pas de barre sur la page 2D `/atelier` ; Mesh Studio absent du dépôt.
+- **Prochaines tâches** :
+  - calibrer les seuils par B01–B06 sur Intel HD 520 / HD 4400 (ADR) ;
+  - afficher l'impact d'un asset au survol du catalogue ;
+  - modéliser l'élimination hors champ dans l'estimation des appels ;
+  - d'autres optimisations réversibles (fusion de matériaux, éclairage fixe).
+
+## Terminal en messagerie cartoon (M1–M3) (2026-12-06)
+
+Branche `claude/gifted-hopper-8nghgz`, partie de `main` après la fusion des fils de discussion ([glloq/AGI-R#11](https://github.com/glloq/AGI-R/pull/11)). ADR **0094**, [docs/50](50-terminal-messagerie.md). Salle **v46**. Prochain ADR libre : **0095**.
+
+**État : implémenté et testé (unitaires et navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Demande** : un écran de terminal plus joyeux. Après trois séries de maquettes (joyeux, BD / manga, messagerie cartoon marron / vert), le choix est :
+  - fond de conversation à points ;
+  - angles arrondis ;
+  - bulles vertes à gauche, jaunes à droite ;
+  - en-tête vert ou marron.
+
+  Pour tous les thèmes : seulement ✕ dans l'en-tête, un clic à côté ferme, plus de bouton de vue.
+- **M1, données et style** :
+  - thèmes `chat-green` et `chat-brown` ; migration v45 → v46 qui ne change que la version ;
+  - un programme sans thème reste en phosphore (niveaux existants et Ghost Protocol inchangés) ;
+  - les terminaux **créés** prennent `chat-green` ; la démo aussi ;
+  - CSS statique, sans flou ni animation continue ;
+  - police Fredoka (OFL, 500 et 700) chargée seulement avec ces thèmes.
+- **M2, interface (tous thèmes)** :
+  - en-tête : voyant ou visage, nom, mode, ✕ ;
+  - barre du bas : 💡 Indice, champ « Écris un message… », ➤ Envoyer ;
+  - bouton « Vue » et touche V retirés (la vue se tourne seule vers une image) ;
+  - « Défilement » déplacé dans « Réglages » (même clé de stockage) ;
+  - clic sur la vue 3D : ferme la session, et le jeu ne reçoit pas ce clic ;
+  - partie 3D sans cadre de caméra ni étiquette de vue (« R-01 · VUE ARRIÈRE » retiré) ;
+  - visage réel de la console (`paintFace`) dans l'avatar, peint au changement de visage seulement.
+- **M3** : tests, docs/50, ADR 0094, docs/47 mis à jour (« Apparence de l’écran », fermeture, plus de « Vue »).
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npx vitest run --maxWorkers=2` : **180 fichiers, 2 759 passés, 2 ignorés** (dont `tests/terminal-chat-theme.test.ts`, 5) ;
+  - `npm run build` réussi ;
+  - navigateur : `terminals.spec.ts` (2 passés), puis 27 passés sur les specs liées (éditeur de terminaux, fils, formulaires, joueur, Ghost Protocol, humeur, capacités, « Tester » depuis les ateliers, réactions).
+- **Mesures** (par rapport à `main`) :
+  - CSS principal 58,06 → 65,38 kB (12,73 → 14,14 kB gzip) ;
+  - `terminal-ui` 14,41 → 14,32 kB ;
+  - police : 0 requête avant l'ouverture du terminal, 2 après (16,24 + 15,90 kB).
+- **Limites** :
+  - la bande basse des fenêtres étroites n'a pas été vérifiée en capture ;
+  - rien n'est qualifié sur matériel.
+
+## Synchronisation des fils de discussion avec `main` avant fusion (2026-12-06)
+
+- `main` (`6b876c6`) a ajouté la barre des capacités et les modes du robot : **ADR 0092**, salle **v44** (`settings.robotModes`).
+- Les fils de discussion deviennent donc la salle **v45** (`toV45`, version seule) et l'**ADR 0093** (fichier renommé, renvois corrigés dans le code, les tests, docs/47 et docs/49). Prochain ADR libre : **0094**.
+- Conflits résolus : `room.ts` (deux étapes de migration à la suite), `terminals.test.ts` (on garde la version de `main`, qui suit `ROOM_SCHEMA_VERSION`), STATUS (les deux entrées sont gardées).
+- Vérifications après fusion :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npx vitest run --maxWorkers=2` : **179 fichiers, 2 754 passés, 2 ignorés** ;
+  - `npm run build` réussi ;
+  - suite navigateur : CI de la PR.
+
+## Fils de discussion et blocs logiques du terminal du niveau (F1–F4) (2026-12-06)
+
+Branche `claude/gifted-hopper-8nghgz`, après la fusion `ae9e9e7` : `2e7d3b3` (F1), `2b496f2` (F2), `c83b1ab` (F3), puis ce commit (cache des blocs, documentation). ADR 0093 (0092 au départ : renuméroté à la synchronisation, main ayant pris 0092 pour les modes du robot), [docs/49](49-fils-de-discussion.md). Salle v45 (v44 au départ, même raison).
+
+**État : implémenté et testé (unitaires et navigateur en rendu logiciel). Pas qualifié sur matériel. Pas encore essayé par un auteur.**
+
+- **Demande** : construire facilement des fils de discussion selon des déclencheurs (première interaction, énigme ou action résolue, zone…), en réutilisant la logique existante et celle des autres onglets, avec des éléments combinables (automate, Scratch) plutôt que de nouvelles commandes.
+- **F1, données et moteur** :
+  - `topics` (fils : quand, si, alors, priorité, une seule fois) et `blocks` (conditions nommées) dans le programme ;
+  - nouvelles pièces de condition `zone`, `objective`, `block`, `topic` ; cycles de blocs refusés ;
+  - moteur : un fil par connexion ; « dès que » sur front montant, gardé pendant une conversation ou hors connexion ; écoute du bus et relecture toutes les 0,25 s ; état `told` / `pending` / `armed` sauvegardé ;
+  - hôte des objectifs dans le monde et le simulateur ; événement `terminal.topic` lisible par Automatiser.
+- **F2, catalogue** : les quatre pièces dans le constructeur de conditions ; portes logiques du câblage proposées comme signaux ; phrases (`termSentence`, `conditionSentence`, `topicSentence`, `blockSentence`) ; « Vérifier » signale un « dès que » sans condition, un bloc jamais lu et un fil caché par un autre.
+- **F3, interface** :
+  - sections « Fils de discussion » et « Blocs logiques » ;
+  - cartes QUAND / SI / ALORS / RÉGLAGES ;
+  - « Partir de » (9 déclencheurs usuels), « Garder comme bloc logique », « Créer une conversation » ;
+  - fiche de bloc avec « Lu par » en mots ;
+  - aperçu : le robot mis dans les zones lues par le programme ;
+  - logique pure dans `src/content/terminal-threads.ts`.
+- **F4** : la démo (`scene=terminals`) a un bloc et deux fils ; les blocs sont mis en cache pendant un contrôle ; docs/49, ADR 0093, docs/47 § 14.
+- **Mesures** :
+  - contrôle des fils « dès que », sous Node sur Xeon 2,1 GHz, 3 essais : 15–22 µs au plafond (32 fils × 24 blocs), contre 245–350 µs sans le cache ; 0,7 µs pour la démo ;
+  - taille : `terminal-editor` 116,85 → 129,99 kB (43,08 kB gzip, chargé à l'ouverture de la page) ; `terminal-ui` inchangé (14,41 kB).
+- **Limites** :
+  - l'aperçu ne calcule ni le câblage ni les objectifs à partir des objets ;
+  - « Partir de » remplace toute la condition ;
+  - la pièce « Bloc logique » propose aussi le bloc lui-même (refusé par le validateur) ;
+  - pas de glisser-déposer ;
+  - Réglages niveau et Ghost Protocol inchangés.
+- **Tests** :
+  - `tests/terminal-topics.test.ts` (17 tests) ;
+  - `terminal-parts.test.ts` : salle de test avec objectifs, bloc et fil ;
+  - navigateur : nouveau `tests/e2e/terminal-topics.spec.ts`.
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npx vitest run --maxWorkers=2` : **178 fichiers, 2 744 passés, 2 ignorés** ;
+  - `npm run build` réussi ;
+  - navigateur en local (polices de la CI) : `terminal-topics`, `terminal-forms`, `terminal-editor`, `terminals`, `test-from-ateliers`, `ghost-protocol` : **11 passés**. La suite complète n'a pas été relancée en local ; elle l'est par la CI d'une PR.
+- **Prochaine tâche** : essai par l'auteur ; une pièce « bloc » qui n'offre pas le bloc lui-même ; « ajouter ce déclencheur » à une condition existante ; aperçu du câblage.
+
+## Synchronisation avec `main` avant fusion : barre des capacités et modes du robot (2026-12-06)
+
+Branche `claude/wizardly-fermi-s8krn5` (`5c423fb`) fusionnée avec `main` (`ae9e9e7`, 10 commits : page du terminal du niveau U1–U7, « Tester » depuis un atelier).
+
+- **Numéro pris deux fois.** `main` a donné l'**ADR 0091** à la page du terminal du niveau. Il reste le sien ; les modes du robot deviennent l'**ADR 0092** (fichier renommé, renvois corrigés dans le code, les tests et docs/30). Prochain ADR libre : **0093**.
+- **Schéma** : `main` est resté en v43 ; la v44 (`settings.robotModes`) suit sans conflit.
+- **Conflit** : `docs/STATUS.md` seulement (les deux entrées gardées). Fusion automatique de `src/style.css` et `tests/terminals.test.ts`. Graphe des imports régénéré.
+- **Vérifications après fusion** : `npm run typecheck` OK ; `npm run lint` OK ; `npm run audit:imports` : 411 modules, 0 cycle ; `npm test` : **178 fichiers, 2 737 passés, 2 ignorés** ; `npm run build` OK ; suite navigateur complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3`) : **215 passés** (11,5 min), aucun échec. `main` avancé en avance rapide sur ce commit, sans pull request.
+
+## Modes du robot : tank compact, tank debout, humanoïde (ADR 0092) (2026-12-06)
+
+Base `4ea93d2` (branche `claude/wizardly-fermi-s8krn5`). Schéma des salles **v44** (`settings.robotModes`, étape v43 → v44 sans effet). Écrit d'abord comme « ADR 0091 » ; `main` ayant donné ce numéro à la page du terminal du niveau, les modes du robot sont l'**ADR 0092**. Prochain ADR libre : **0093**.
+
+- **Demande** : un moyen de contrôler le mode du robot (tank compact, tank debout, humanoïde) et ses icônes sur l'écran du joueur. Compact : tête rentrée, vue robot en haut/bas seulement, même déplacement ; tank debout : le robot actuel ; humanoïde : voit à hauteur de table. Les modèles 3D viendront avec la v3.
+- **Moteur** (`runtime/robot-body.ts`, `runtime/world.ts`) : un profil par mode sur le cou télescopique existant (compact −10 cm fixe, visée en tangage seul ; debout −10 à +12 cm ; humanoïde +42 cm fixe, yeux à 76 cm). Collisions, yeux, lampe, projecteur, terminal suivent. Action `mode` rejouable, instantané `body.mode`, refus `off` (non autorisé) ou `space` (pas la place de se redresser).
+- **Données** (`content/robot-modes.ts`) : `allowed` (au moins un, sans doublon) et `start` (parmi eux) ; absent : tank debout seul.
+- **Écran du joueur** (`apps/robot-mode-hud.ts`) : sélecteur en haut à gauche, avant la barre des capacités ; masqué avec un seul mode ; M : mode suivant, clic : ce mode ; infobulle nom, état, touche. Trois glyphes ajoutés au sprite (13 symboles), à la place du glyphe « transformation » inutilisé. La caméra orbitale vise les yeux du mode.
+- **Lab** : « Réglages niveau » › Robot › « Modes du robot » (Autorisé, Au départ) ; scène `?scene=modes` (poutre basse franchissable en compact seulement, plaque derrière, table pour l'humanoïde), objectif Lab.
+- **Tests** : `tests/robot-modes.test.ts` (8 : migration, schéma, profils, refus, poutre, instantané et rejeu identique) ; `tests/e2e/robot-modes.spec.ts` (2 : position, M, clic, focus gardé, vue robot bridée en compact, refus sous la poutre ; salle à un mode sans sélecteur, réglages Lab puis essai) ; `capability-hud` mis à jour (13 symboles) ; `terminals.test.ts` ne fige plus la version du schéma.
+- **Commandes** : `npm run typecheck` OK ; `npm run lint` OK ; `npm run audit:imports` : 407 modules, 0 cycle ; `npm test` : **176 fichiers, 2 728 passés, 2 ignorés** ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test tests/e2e/robot-modes.spec.ts tests/e2e/capability-hud.spec.ts --trace off` : 4 passés ; suite complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3`) : **211 passés** (10,9 min), aucun échec.
+- **Limites** : modèle 3D du tank pour les trois modes (le cou s'étire en humanoïde) ; l'humanoïde roule comme le tank ; pas d'action de réaction ni de condition sur le mode ; pas de vérification de la place au départ ; non qualifié sur matériel.
+
+## Barre des capacités : en haut à gauche, seulement ce que le niveau propose (2026-12-06)
+
+Base `c5a365a` (`main`). Révision de l'[ADR 0087](adr/0087-hud-des-capacites.md) ; pas de nouveau schéma (présentation seulement, aucune migration).
+
+- **Demande** : barre en haut à gauche ; ne plus montrer toutes les capacités à 100 %, seulement celles que le niveau propose.
+- **Règle** (`content/level-settings.ts`) : `capabilityOffered` = source déclarée « Dès le début » ou « Par disquette » (salle ou campagne), ou « En panne » au départ ; jamais `off`. `capabilityKnownAtStart` = proposée et non « Inconnue », ou module déjà installé dans la visite. `capabilityHudState` : `off` → absente (au lieu de gris) ; le gris ne sert plus qu'à une coupure en jeu. `RobotCapabilities` part de cette règle ; `reveal` et `grant` ajoutent toujours à la barre.
+- **« Défaut » inchangé en jeu** : utilisable comme avant, simplement hors de la barre. Une salle sans réglage n'a plus de barre.
+- **Position** (`src/style.css`) : `left: 12px; top: 12px`, infobulle sous l'icône ; la ligne d'état n'est plus décalée.
+- **Lab** : option « Défaut (…, hors de la barre) », aide de l'onglet Robot réécrite, aperçu des icônes selon la même règle. Scène `capacites` : déclare pince, zoom (inconnu), lampe (en panne), appareil photo (disquette), saut (interdit) ; départ `gripper:available camera:locked lamp:faulty`.
+- **Tests** : `tests/capability-hud.test.ts` (21 : proposée/connue, salle sans réglage sans barre mais tout utilisable, interdite absente) ; `tests/e2e/capability-hud.spec.ts` (position en haut à gauche, états de départ, « Défaut » hors de la barre, essai du niveau).
+- **Commandes** : `npm run typecheck` OK ; `npm run lint` OK ; `npm run audit:imports` : 404 modules, 0 cycle ; `npm test` : **175 fichiers, 2 720 passés, 2 ignorés** ; `npm run build` OK ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test tests/e2e/capability-hud.spec.ts tests/e2e/reactions.spec.ts --trace off --workers 3` : **6 passés** ; suite complète (`… npx playwright test --trace off --workers 3`, 209 tests) : arrêtée par la limite de 30 min de l'environnement après **192 passés, 0 échec** ; les fichiers restants relancés seuls (`studio`, `terminal-editor`, `terminal-forms`, `terminals`, `warmup`, `why`) : **21 passés** (1,0 min). Aucun test de la suite n'a échoué.
+- **Limites** : non qualifié sur matériel ; les modes du robot (tank compact, tank debout, humanoïde) n'existent pas dans le moteur : aucune icône ni sélecteur tant qu'ils n'ont pas de gardes (docs/30 § 2). *Suite : entrée ci-dessus (modes du robot, ADR 0092).*
+
+## Page du terminal du niveau : sections, aperçu, création par rôle, recettes (U3–U7) (2026-12-06)
+
+Branche `claude/gifted-hopper-8nghgz`, après `90d56d9` (U1–U2) : `0e7e280` (U3, U4, U7), `30426df` (U6), `9e883e3` (U5), puis ce commit de documentation. ADR 0091.
+
+**État : U3 à U7 implémentés et testés (unitaires et navigateur en rendu logiciel). Pas qualifié sur matériel. Critère « ≤ 35 commandes visibles par section » de U3 non atteint (3 sections sur 10).**
+
+- **Décisions appliquées** (docs/48 § 8) : recettes qui écrivent des réactions d'Automatiser (ADR 0088 gardé) ; place de la page : recommandation A (sans réponse de l'auteur), avec « Pleine largeur » ; terminaux à codes Ghost Protocol jamais convertis ; Réglages niveau et Ghost Protocol inchangés (aucun fichier touché).
+- **U3 — sections et phrases** : 6 sections et « Avancé » replié (4) au lieu de 10 onglets et d'un arbre ; chaque élément lu en une phrase (`src/content/terminal-sentences.ts`) ; fiches réordonnées (« Quand le joueur tape », « Le terminal répond », le reste replié) ; identifiant et JSON repliés ; inspecteur des références retiré ; réglages de console dans « Apparence ».
+- **U4 — panneau latéral et aperçu** (`src/apps/terminal-editor/preview.ts`) : page à droite, salle à gauche avec le terminal cadré ; aperçu = écran du jeu (mêmes classes, thème), connecté, réactions de la salle, mémoires réglables, rejoué à chaque modification ; minuteur de 0,25 s pendant 8 s après une action, aucune boucle d'image, aucun rendu 3D supplémentaire.
+- **U5 — création par rôle et conversion** (`src/content/terminal-roles.ts`, modèle `password` dans `terminal-templates.ts`) : « Que doit faire le terminal ? » (5 rôles) puis « Autres modèles » ; « Mot de passe » demande question, réponses, indice ; « Convertir en mot de passe » dans l'inspecteur d'un terminal à question (sortie oui / non activée à la bonne réponse, accents comptés comme avant, réglages simples gardés sur l'objet).
+- **U6 — recettes** (`src/content/terminal-recipes.ts`) : « Et faire dans la salle… » dans toute réponse ; message, réaction d'Automatiser (groupe « Terminal du niveau ») qui agit et confirme, attente de la réponse ; une étape d'annulation ; une recette par réponse.
+- **U7 — français** : visages, types de nœuds, sons et faces par leur libellé.
+- **Mesures** (docs/48 § 9 bis, 1 440 × 900, `checkVisibility()`, avant = `38a3b9a`) : commandes visibles par section 35–74 → 25–54 ; en-tête 13 → 5. Taille : `terminal-editor` 103,37 → 116,85 kB (38,88 kB gzip, chargé à l'ouverture de la page) ; `terminal-roles` 1,08 kB ; module joueur `terminal-ui` inchangé (14,41 kB).
+- **Limites** : critère ≤ 35 non atteint (listes en phrases et outils de la fiche) ; pas de questions minimales pour les rôles autres que Mot de passe, ni de « Changer de rôle » ; pas de « Voir dans Automatiser » ni de détection d'une réaction de recette modifiée à la main ; aperçu sans visage ni vignette 3D ; conversion manuelle (une salle ancienne se joue comme avant).
+- **Tests** : nouveaux `terminal-recipes.test.ts` (2), `terminal-roles.test.ts` (5), modèle `password` dans `terminal-lint.test.ts` (« valide, sans erreur, et jouable ») ; navigateur : sections, phrases et aperçu dans `terminal-editor` et `terminal-forms`, recette jouée dans l'aperçu, nouveau test « Convertir en mot de passe ; Ghost Protocol laissé tel quel » (scènes « Humeurs » et « Archives fictives »).
+- **Vérifications** : `npm run typecheck`, `npm run lint` : aucune erreur ; `npx vitest run --maxWorkers=2` : **177 fichiers, 2 727 passés, 2 ignorés** ; `npm run build` réussi ; navigateur : `terminal-editor` (3) et `terminal-forms` (1) passés en local ; suite complète en local arrêtée à 130 / 213 sans échec (redondante avec la CI) ; **CI GitHub de la PR sur `5cc9731` : `checks` et les 7 lots e2e (campagne 1–2, reste 1–5) réussis**.
+- **Prochaine tâche** : réduire les commandes visibles (outils de fiche dans un menu, filtrage des listes longues) ; questions minimales des autres rôles ; « Voir dans Automatiser » depuis une recette.
+
+## Terminal du niveau : entrée par l'objet (U1) et un terminal par niveau (U2) (2026-12-06)
+
+Branche `claude/gifted-hopper-8nghgz`, après `38a3b9a`.
+
+**État : U1 et U2 implémentés et testés (unitaires et navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Décisions de l'auteur** (docs/48 § 8) : un seul terminal par niveau ; l'ancien « Terminal à questions » sera converti en programme « Mot de passe » (U5, en enveloppant Ghost Protocol sans le modifier) ; relier le terminal à la salle (U6) ; Réglages niveau et Ghost Protocol inchangés.
+- **U2 — un terminal par niveau** :
+  - contenu (`src/content/terminal-edit.ts`) : `levelProgram`, `addProgram` refuse un second programme en nommant le terminal du niveau, `moveProgram` (autre objet, même identifiant, scénarios gardés), `importProgram` remplace le programme du niveau ; `copyProgram` retiré ;
+  - validation (`terminal-lint.ts`) : un second programme est une erreur (la salle ancienne reste lisible pour être corrigée) ;
+  - page « Terminaux » : titre « Terminal du niveau — « objet » », panneau de création quand rien n'est programmé (objet, modèle avec sa description, « Programmer », « Aller à Construire »), menu « ⋯ » (Placer ici, Exporter, Remplacer par un fichier, Supprimer), badge légendé ; retirés : liste des programmes (sauf salle ancienne à deux programmes), « + Terminal », « Dupliquer », « Tester dans la salle » (le « Tester » du Studio suffit) ; en-tête : 13 → 5 commandes (voyant, ↶, ↷, « ⋯ », Fermer) ;
+  - démonstration : le terminal des archives, sa commande `archives`, sa réaction et sa variable de partie sont retirés.
+- **U1 — entrée par l'objet** (`src/apps/object-panel.ts`, `lab-editing.ts`) : carte « Terminal du niveau » dans l'inspecteur de toute console AGI-R et de tout terminal (« Programmer… » ouvre la page sur la création avec l'objet choisi ; « Ouvrir le terminal du niveau » ; « Déplacer le programme ici », une étape d'annulation) ; terminal programmé : question, réponses, indice et essai masqués avec une mention ; Ghost Protocol affiché comme avant ; catalogue : « terminal » trouve la Console AGI-R.
+- **Limites** : les réglages de console en double (visage de repos, accueil) restent dans l'inspecteur (U3) ; supprimer le programme est refusé tant qu'une réaction d'Automatiser le vise (message du schéma) ; la page couvre toujours la salle (U4, décision 4 en attente).
+- **Tests** : unitaires réécrits pour un seul terminal (`terminal-edit` : créer, refuser un second, déplacer, remplacer, retirer ; `terminal-lint` : erreur du second programme, modèles posés seuls ; `terminals` : message d'Automatiser reçu hors connexion puis sauvegarde / restauration, variable de partie posée par une commande, migration v43 sur un programme ; `terminal-parts` : sortie oui / non refusée sur une console, acceptée sur un terminal) ; navigateur : nouveau test « Construire → objet » (catalogue, carte, programmer, ouvrir, menu, déplacer), approche annulée sur la console.
+- **Vérifications** : `npm run typecheck`, `npm run lint` : aucune erreur ; `npx vitest run --maxWorkers=2` : **175 fichiers, 2 719 passés, 2 ignorés** (avant correction, 3 échecs dans `terminal-parts.test.ts`, liés au terminal des archives retiré) ; `npm run build` réussi ; navigateur avec les polices de la CI (DejaVu Sans), un travailleur : `agir-studio`, `sandbox`, `studio-header`, `ghost-protocol`, `focus`, `terminal-editor`, `terminals`, `terminal-forms`, `test-from-ateliers` : **87 passés** (14,4 min).
+- **Prochaine tâche** : réponse à la question 4 (place de la page), puis U3 (sections et phrases) et U4 (aperçu).
+
+## Audit UX de la gestion des terminaux (docs/48) (2026-12-06)
+
+**État : étude seulement. Aucun code modifié par l'audit ; rien n'est implémenté de la refonte proposée.**
+
+- **Demande** : « toute la logique UI et UX est vraiment nulle » — audit complet de l'interface de gestion des terminaux pour mieux définir les besoins et comment y accéder.
+- **Méthode** : parcours dans l'application construite (1 440 × 900 et 1 366 × 768, scène « Terminaux programmables » et salle vide), 15 captures (`docs/assets/audit-terminaux/`), lecture des points d'entrée, mesure des commandes par onglet.
+- **Constats principaux** : deux modèles de terminal qui s'ignorent (champs de l'inspecteur sans effet quand un programme existe) ; aucun lien de l'objet vers son programme (`open(entity)` jamais appelé) ; la page cache la salle ; 10 onglets + un arbre + un inspecteur de références ; 85 à 93 commandes visibles à la fois ; identifiants, chemins internes et valeurs anglaises à l'écran ; « mot de passe → porte » en au moins une vingtaine d'actions sur trois ateliers ; tout pensé pour plusieurs terminaux alors qu'il n'y en a qu'un par niveau.
+- **Proposition** : entrée par l'objet, « terminal du niveau », 7 sections en phrases, aperçu du jeu permanent, création guidée par rôle, recettes pour relier la salle ; 7 lots U1–U7 avec critères d'acceptation ; 5 décisions à prendre par l'auteur (docs/48 § 8).
+- **Prochaine tâche** : décisions du § 8, puis lots U1 et U2 (faits, entrée ci-dessus).
+
+## « Tester » depuis un atelier : le jeu prend la fenêtre (2026-12-06)
+
+Base `c5a365a` (`main`), branche `claude/gifted-hopper-8nghgz`.
+
+**État : corrigé et testé (navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Constat (signalé par l'auteur)** : « Tester » depuis « Terminaux » laissait la page couvrir tout le jeu, vide (« Aucun terminal programmé ») ; depuis « Animer » ou « Automatiser », le panneau gardait le bas de l'écran (journal, signaux, graphe).
+- **Correctif** :
+  - « Terminaux » s'efface pendant le test (y compris par « Tester dans la salle ») et revient avec « Éditer » (`src/apps/terminal-editor/index.ts`, observation du bouton Éditer / Tester) ;
+  - « Animer » et « Automatiser » replient leur panneau en une barre à chaque test ; le bouton de repli déplie les outils de test à la demande ; le repli choisi par l'auteur en édition est inchangé (`dockFolded()` dans les deux ateliers ; CSS d'« Animer » : le bouton de repli reste visible pendant le test).
+- **Tests** : nouveau `tests/e2e/test-from-ateliers.spec.ts` (1 440 × 900 et 1 366 × 768 : vue ≥ 80 % de la hauteur, Terminaux masqué puis rouvert, panneaux repliés puis dépliés) ; aide `switchMode` (`tests/e2e/helpers.ts`) qui déplie les outils de test dans les 32 passages des tests d'« Animer », d'« Automatiser » et des réactions qui s'en servent.
+- **Vérifications** : `npm run typecheck`, `npm run lint` : aucune erreur ; `npx vitest run --maxWorkers=2` : 175 fichiers, 2 718 passés, 2 ignorés ; navigateur : `animation-editor`, `automation-editor`, `reactions` : **31 passés** ; `test-from-ateliers`, `studio-header`, `terminal-editor`, `terminal-forms`, `terminals` : **9 passés**. Avant adaptation des tests, 13 tests de ces ateliers échouaient (ils supposaient le panneau ouvert pendant le test).
+- **Docs** : guide d'Automatiser (docs/42) et atelier d'animation (docs/39) mis à jour.
 
 ## Correctif CI après la fusion des terminaux : barre du haut sur une ligne en 1 440 px (2026-12-05)
 

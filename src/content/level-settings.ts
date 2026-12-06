@@ -56,10 +56,32 @@ export const capabilityHudStateLabels: Readonly<Record<CapabilityHudState, strin
   hidden: 'Inconnue', available: 'Disponible', active: 'Active', disabled: 'Désactivée', faulty: 'Défaillante', locked: 'Verrouillée',
 };
 
-/** HUD state from the status, whether the player knows the capability and whether it is in use. */
+/**
+ * Whether the level offers a capability (ADR 0087): its source is set to « dès le début » or
+ * « par disquette » by the level or the campaign, or the level sets how it starts (faulty). The
+ * default source (key absent) keeps the capability usable as before, but out of the bar: the bar
+ * lists what this level offers, not every capability of the engine. A forbidden one is not offered.
+ */
+export function capabilityOffered(id: CapabilityId, room?: CapabilitySources, campaign?: CapabilitySources, start?: CapabilityStart): boolean {
+  const declared = room?.[id] ?? campaign?.[id];
+  if (declared === 'off') return false;
+  return declared !== undefined || start?.[id]?.faulty === true;
+}
+
+/** Known when the level starts: offered and not hidden by the level, or installed earlier in the visit. */
+export function capabilityKnownAtStart(id: CapabilityId, room?: CapabilitySources, campaign?: CapabilitySources, start?: CapabilityStart, acquired?: ReadonlySet<CapabilityId>): boolean {
+  if (acquired?.has(id)) return true;
+  return capabilityOffered(id, room, campaign, start) && !start?.[id]?.hidden;
+}
+
+/**
+ * HUD state from the status, whether the player knows the capability and whether it is in use.
+ * Forbidden by the level: not in the bar at all (not offered here); switched off by a reaction:
+ * grey.
+ */
 export function capabilityHudState(status: CapabilityStatus, known: boolean, active: boolean): CapabilityHudState {
-  if (!known) return 'hidden';
-  if (status === 'off' || status === 'suspended') return 'disabled';
+  if (!known || status === 'off') return 'hidden';
+  if (status === 'suspended') return 'disabled';
   if (status === 'locked') return 'locked';
   if (status === 'faulty') return 'faulty';
   return active ? 'active' : 'available';

@@ -3,6 +3,7 @@ import { BODY_BUDGET, compileLevel, profileLabels, PROJECTION_SLOTS, WORST_CASE,
 import { FIXED_LIGHTS, LIGHT_BUDGET, type LightProfile } from '../content/light-budget';
 import type { Room } from '../content/room';
 import { el, field, hint } from './dom';
+import { designProfileHints, designProfileLabels, designProfileOf, designProfiles, type DesignProfile } from '../content/resources/budgets';
 
 /**
  * « Moteur & performances » of the level settings (docs/engine/15-reglages-moteur-lab.md): what
@@ -15,6 +16,10 @@ export interface EngineTabContext {
   commit(engine: EngineSettings | undefined): unknown;
   /** The canvas of the view being edited, for the live figures. */
   canvas(): HTMLCanvasElement | null;
+  /** Stores the design resource profile of the level (docs/51), one undo step. */
+  target(profile: DesignProfile): unknown;
+  /** Opens the Resource Monitor's modal. */
+  resources?(): void;
 }
 
 const PROFILES = ['eco', 'normal', 'fluid'] as const;
@@ -108,7 +113,21 @@ export function engineTab(room: Room, context: EngineTabContext): Node[] {
     : 'Aucun avertissement du moteur pour ce niveau.');
   summary.dataset.engineSummary = warnings ? 'warning' : 'ok';
 
+  // Design budget (docs/51): what the level is built for, not how a player's machine draws it.
+  const target = el('select', {}, ...designProfiles.map(profile => new Option(designProfileLabels[profile], profile)));
+  target.dataset.resourceTarget = '';
+  target.value = designProfileOf(room.settings);
+  target.onchange = () => context.target(target.value as DesignProfile);
+  const monitor = el('button', { type: 'button', title: 'Moniteur de ressources : budget global, salles, éléments, mesures' }, 'Analyser et optimiser…');
+  monitor.dataset.openResources = '';
+  monitor.hidden = !context.resources;
+  monitor.onclick = () => context.resources?.();
+
   return [
+    el('h3', {}, 'Budget de conception'),
+    el('div', { className: 'level-columns' },
+      el('div', {}, field('Profil cible du niveau', target), hint(designProfileHints[designProfileOf(room.settings)])),
+      el('div', {}, monitor, hint('Le profil cible fixe les seuils du moniteur de ressources. Il ne change ni le contenu, ni les mécaniques, ni le profil graphique du joueur (Éco, Normal, Qualité).'))),
     hint('Ce que le moteur fera de ce niveau dans chaque profil graphique, calculé à partir de ses données, et les rares choix laissés à l’auteur. Aucun de ces réglages ne change ce qu’un capteur lit ni la solution d’une énigme : ils ne touchent que l’image.'),
     summary,
 

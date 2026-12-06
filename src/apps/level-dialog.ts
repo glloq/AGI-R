@@ -1,8 +1,9 @@
 import './level-dialog.css';
 import { normalizeAnswer } from '../content/answers';
 import { levelIssues, type LevelIssue } from '../content/level-checks';
-import { capabilityHudState, capabilityHudStateLabels, capabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource, type CapabilityStart } from '../content/level-settings';
-import { capabilityCatalog } from '../content/capability-catalog';
+import { capabilityHudState, capabilityHudStateLabels, capabilityKnownAtStart, capabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource, type CapabilityStart } from '../content/level-settings';
+import { capabilityCatalog, robotModeCatalog } from '../content/capability-catalog';
+import { allowedRobotModes, DEFAULT_ROBOT_MODE, robotModeIds, startRobotMode, type RobotModeId } from '../content/robot-modes';
 import { capabilityGlyph, ensureCapabilitySprite } from './capability-sprite';
 import { browserStyles, ports, type Room } from '../content/room';
 import { resizeRoom, roomSize } from '../content/room-edit';
@@ -53,6 +54,8 @@ export type LevelDialogActions = {
   export(): void;
   /** How the edit view is lit (editor tool, no effect in play). */
   view: { get(): EditLight; set(mode: EditLight): void };
+  /** The Resource Monitor's modal (docs/51). */
+  resources?(): void;
 };
 
 /** Removes empty settings blocks so a level without settings stays without `settings`. */
@@ -186,7 +189,12 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     }
     panel.setAttribute('aria-labelledby', `level-tab-${current}`);
     panel.dataset.tab = current;
-    const engine = (level: Room) => engineTab(level, { commit: next => commit(withSettings(editor.document!, { engine: next })), canvas: () => document.querySelector<HTMLCanvasElement>('canvas[data-robot-model]') });
+    const engine = (level: Room) => engineTab(level, {
+      commit: next => commit(withSettings(editor.document!, { engine: next })),
+      canvas: () => document.querySelector<HTMLCanvasElement>('canvas[data-robot-model]'),
+      target: next => commit(withSettings(editor.document!, { resources: { target: next } })),
+      ...(actions.resources ? { resources: () => { dialog.close(); actions.resources!(); } } : {}),
+    });
     const objectives = (level: Room) => objectivesTab(level, next => {
       const rest = without(editor.document!, 'objectives');
       return commit(next ? { ...rest, objectives: next } : rest);
@@ -339,7 +347,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     for (const id of capabilityIds) {
       const select = el('select');
       const fallback = DEFAULT_CAPABILITY_SOURCES[id];
-      select.add(new Option(`Défaut (${names[fallback].toLowerCase()})`, ''));
+      select.add(new Option(`Défaut (${names[fallback].toLowerCase()}, hors de la barre)`, ''));
       for (const value of ['start', 'disk', 'off'] as const) select.add(new Option(names[value], value));
       select.value = room.settings?.capabilities?.[id] ?? '';
       select.onchange = () => setCapability(id, select.value as CapabilitySource | '');
@@ -355,7 +363,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
         const status = capabilityStatus(id, { room: level.settings?.capabilities, faulty: new Set(start?.faulty ? [id] : []) });
         state.textContent = `Au départ : ${states[status]}`;
         state.dataset.state = status;
-        const shown = capabilityHudState(status, !start?.hidden, false);
+        const shown = capabilityHudState(status, capabilityKnownAtStart(id, level.settings?.capabilities, undefined, level.settings?.capabilityStates), false);
         glyph.dataset.state = shown;
         glyph.title = `HUD au départ : ${capabilityHudStateLabels[shown].toLowerCase()}`;
       };
@@ -379,8 +387,8 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     }
     block.append(el('h3', {}, 'Capacités du robot'),
       hint('« Par disquette » : la capacité s’installe en insérant une disquette de capacité qui l’accorde dans une console AGI-R qui l’accepte. « Désactivée » l’interdit dans ce niveau sans retirer une capacité acquise.'),
-      hint('« Inconnue » : absente de la barre des capacités au départ. « En panne » : refusée et affichée en rouge. Les réactions (action « Capacité du robot ») les changent en jeu : faire connaître, cacher, mettre en panne, réparer, couper, rétablir, installer.'),
-      table, idleBlock(room));
+      hint('La barre des capacités (en haut à gauche) ne montre que ce que le niveau propose : « Dès le début » ou « Par disquette ». « Défaut » garde la capacité utilisable sans l’afficher ; « Désactivée » la retire. « Inconnue » : proposée mais absente de la barre au départ. « En panne » : refusée et affichée en rouge. Les réactions (action « Capacité du robot ») les changent en jeu : faire connaître, cacher, mettre en panne, réparer, couper, rétablir, installer.'),
+      table, modesBlock(room), idleBlock(room));
     const battery = room.battery;
     const enabled = el('input', { type: 'checkbox', checked: Boolean(battery) });
     const numbers = {
@@ -413,6 +421,48 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
         field('Par seconde de lampe', numbers.lampPerSecond), field('Par action', numbers.perAction), field('Par seconde au repos', numbers.idlePerSecond)),
       hint(reach || 'Batterie vide : l’essai s’arrête et la salle se recommence.'));
     return [el('div', { className: 'level-columns' }, block, batteryBlock)];
+  }
+
+  /**
+   * Robot modes (ADR 0092): which shapes the player may take here, and the one at the start. Two
+   * or more: the selector appears at the upper left of the player's view (M or a click).
+   */
+  function modesBlock(room: Room) {
+    const allowed = allowedRobotModes(room.settings?.robotModes);
+    const start = startRobotMode(room.settings?.robotModes);
+    const grid = el('div', { className: 'level-robot-modes' });
+    for (const mode of robotModeCatalog) {
+      const icon = el('span', { className: 'level-capability-icon' });
+      icon.dataset.robotModeIcon = mode.id;
+      icon.dataset.state = !allowed.includes(mode.id) ? 'hidden' : mode.id === start ? 'active' : 'available';
+      icon.append(capabilityGlyph(mode.glyph, 'capability-glyph', 24));
+      const box = el('input', { type: 'checkbox', checked: allowed.includes(mode.id) });
+      box.dataset.robotModeAllowed = mode.id;
+      box.onchange = () => setRobotMode(mode.id, box.checked ? 'allow' : 'forbid');
+      const radio = el('input', { type: 'radio', name: 'level-robot-mode-start', checked: mode.id === start, disabled: !allowed.includes(mode.id) });
+      radio.dataset.robotModeStart = mode.id;
+      radio.onchange = () => { if (radio.checked) setRobotMode(mode.id, 'start'); };
+      grid.append(el('span', { className: 'level-robot-mode' }, icon, ` ${mode.label}`),
+        el('label', { className: 'inline' }, box, ' Autorisé'), el('label', { className: 'inline' }, radio, ' Au départ'));
+    }
+    return el('div', {}, el('h3', {}, 'Modes du robot'), grid,
+      hint('Tank compact : tête rentrée dans le châssis, le robot passe plus bas ; en vue robot la caméra ne fait que monter et descendre. Tank debout : le robot actuel. Humanoïde : les yeux à hauteur de table. Deux modes ou plus : le sélecteur apparaît en haut à gauche du joueur (touche M ou clic). Un seul : pas de sélecteur. Le modèle 3D définitif de chaque mode reste à faire.'));
+  }
+
+  function setRobotMode(id: RobotModeId, change: 'allow' | 'forbid' | 'start') {
+    const latest = editor.document!;
+    const allowed = new Set(allowedRobotModes(latest.settings?.robotModes));
+    let start = startRobotMode(latest.settings?.robotModes);
+    if (change === 'allow') allowed.add(id);
+    if (change === 'forbid') allowed.delete(id);
+    if (change === 'start') start = id;
+    // At least one mode: the last one cannot be removed (the panel redraws it checked).
+    if (!allowed.size) { render(true); return; }
+    const modes = robotModeIds.filter(mode => allowed.has(mode));
+    if (!allowed.has(start)) start = modes.includes(DEFAULT_ROBOT_MODE) ? DEFAULT_ROBOT_MODE : modes[0]!;
+    const plain = modes.length === 1 && modes[0] === DEFAULT_ROBOT_MODE;
+    commit(withSettings(latest, { robotModes: plain ? undefined : { allowed: modes, start } }));
+    render(true);
   }
 
   /** Waiting reactions of R-01 (docs/34 § 5): one delay D, the whole ladder follows it. */

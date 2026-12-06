@@ -32,11 +32,11 @@ function connected(world: World, entity = 'console-main') {
 
 describe('schéma v41', () => {
   it('migre une salle v40 à l’identique et refuse les références cassées', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(43);
+    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(43);
     const old = { ...room(), schemaVersion: 40, terminals: undefined, terminalScenarios: undefined };
     delete (old as Record<string, unknown>).terminals;
     delete (old as Record<string, unknown>).terminalScenarios;
-    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 43 });
+    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: ROOM_SCHEMA_VERSION });
     const broken = structuredClone(room());
     broken.terminals![0]!.commands[0]!.responses.push({ id: 'x', priority: 0, repeat: 'always', text: [], as: 'terminal', effects: [{ do: 'unlock-hint', hint: 'absent' }] });
     broken.terminals![0]!.dialogues[0]!.nodes[2] = { id: 'who', type: 'message', text: ['…'], as: 'terminal', repeat: 'always', next: 'nowhere' };
@@ -49,18 +49,18 @@ describe('schéma v41', () => {
 
   it('v42 → v43 : un cadrage réglé à la main reste à la main ; sinon la caméra est calculée', () => {
     const base = room();
-    const [first, second] = base.terminals!;
-    const old = { ...base, schemaVersion: 42, terminals: [
-      { ...first!, approach: { distance: 0.6, range: 3, camera: { distance: 0.5, height: 0.1, fov: 55, text: 0.6 } }, theme: undefined },
-      { ...second!, approach: { distance: 0.6, range: 3, camera: { distance: 0.35, height: 0.1, fov: 55, text: 0.6 } }, theme: undefined },
-    ] };
-    for (const program of old.terminals) delete (program as Record<string, unknown>).theme;
-    const migrated = migrateRoom(old) as Room;
-    expect(migrated.terminals![0]!.approach!.camera).toEqual({ distance: 0.5, height: 0.1, fov: 55, text: 0.6, view: 'manual' });
-    expect(migrated.terminals![1]!.approach!.camera).toEqual({ distance: 0.35, height: 0.1, fov: 55, text: 0.6 });
-    const parsed = roomSchema.parse(migrated);
-    expect(parsed.terminals![1]!.approach!.camera.view).toBe('shoulder');
-    expect(parsed.terminals![0]!.theme).toBe('phosphor');
+    const [first] = base.terminals!;
+    const at = (camera: { distance: number; height: number; fov: number; text: number }) => {
+      const old = { ...base, schemaVersion: 42, terminals: [{ ...first!, approach: { distance: 0.6, range: 3, camera } }] };
+      delete (old.terminals[0] as Record<string, unknown>).theme;
+      return migrateRoom(old) as Room;
+    };
+    const manual = at({ distance: 0.5, height: 0.1, fov: 55, text: 0.6 });
+    expect(manual.terminals![0]!.approach!.camera).toEqual({ distance: 0.5, height: 0.1, fov: 55, text: 0.6, view: 'manual' });
+    expect(roomSchema.parse(manual).terminals![0]!.theme).toBe('phosphor');
+    const computed = at({ distance: 0.35, height: 0.1, fov: 55, text: 0.6 });
+    expect(computed.terminals![0]!.approach!.camera).toEqual({ distance: 0.35, height: 0.1, fov: 55, text: 0.6 });
+    expect(roomSchema.parse(computed).terminals![0]!.approach!.camera.view).toBe('shoulder');
   });
 
   it('refuse les expressions dangereuses et normalise la saisie', () => {
@@ -243,32 +243,37 @@ describe('dans le monde (runtime réel)', () => {
     expect(world.terminalFace('console-main')?.face).toBe('complete');
   });
 
-  it('12, 13 — deux terminaux communiquent ; sauvegarde et restauration de l’état narratif', () => {
+  it('12, 13 — un message d’Automatiser reçu hors connexion ; sauvegarde et restauration de l’état narratif', () => {
+    // One terminal per level (docs/48 § 8): what used to come from a second terminal comes from Automatiser.
     const world = new World(room());
-    const archives = connected(world, 'archive-term');
-    expect(archives.view().choices.map(choice => choice.id)).toEqual(['report', 'send', 'quit']);
-    world.apply({ type: 'terminal', entity: 'archive-term', op: 'choose', choice: 'send' });
-    world.apply({ type: 'terminal', entity: 'archive-term', op: 'disconnect' });
+    world.events.emit({ kind: 'message', message: 'porte-refusee', source: 'reaction:door-request' });
     for (let i = 0; i < 3; i++) simulateTick(world);
     const console = world.terminals!.of('console-main')!;
     expect(console.counters.stored).toBe(1);
     const saved = JSON.parse(JSON.stringify(world.snapshot()));
     const restored = World.restore(room(), saved)!;
     expect(restored).toBeDefined();
+    expect(restored.terminals!.of('console-main')!.counters.stored).toBe(1);
     const again = connected(restored);
-    expect(text(again.view().lines)).toContain('Rapport des archives reçu');
-    restored.apply({ type: 'terminal', entity: 'console-main', op: 'submit', text: 'archives' });
-    expect(again.view().lines.at(-1)!.text).toContain('trois entrées');
+    expect(text(again.view().lines)).toContain('La porte a refusé l’ouverture');
   });
 
   it('variables de partie partagées entre salles (Journey) par une seule table', () => {
+    const base = room();
+    const [maintenance] = base.terminals!;
+    const status = maintenance!.commands[0]!;
+    // A game variable set by « status »: the next room of the journey reads it.
+    const shared = roomSchema.parse({ ...base, terminals: [{ ...maintenance!,
+      variables: [...maintenance!.variables, { id: 'status-read', label: 'Statut lu', kind: 'flag', scope: 'game' }],
+      commands: [{ ...status, responses: status.responses.map(response => ({ ...response, effects: [...response.effects, { do: 'set-var', var: 'status-read', value: true }] })) },
+        ...maintenance!.commands.slice(1)] }] });
     const globals = new Map();
-    const first = new World(room(), { globals });
-    const archives = connected(first, 'archive-term');
-    first.apply({ type: 'terminal', entity: 'archive-term', op: 'choose', choice: 'send' });
-    expect(archives.variable('archives-read')).toBe(true);
-    const other = new World(room(), { globals });
-    expect(other.terminals!.get('maintenance')!.variable('archives-read')).toBe(true);
+    const first = new World(shared, { globals });
+    const engine = connected(first);
+    first.apply({ type: 'terminal', entity: 'console-main', op: 'submit', text: status.name });
+    expect(engine.variable('status-read')).toBe(true);
+    const other = new World(shared, { globals });
+    expect(other.terminals!.get('maintenance')!.variable('status-read')).toBe(true);
   });
 
   it('une réaction qui prend la main bloque la saisie ; quitter le terminal reste permis', () => {
