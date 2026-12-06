@@ -1,7 +1,8 @@
 import { Plane, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { AssetViewportScene, type DisplayMode, type ViewPreset } from '../../rendering/mesh-asset/viewport-scene';
 import { nodesBounds } from '../../content/mesh-asset-edit';
-import { faceCenter, faceNormal, type Vec3 } from '../../geometry/mesh';
+import { edgeEnds, edgeKey, faceCenter, faceNormal, type Vec3 } from '../../geometry/mesh';
+import { edgesOfFaces } from '../../geometry/edges';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { worldMatrix } from '../../content/mesh-asset';
 import type { MeshEditorModel } from './model';
@@ -169,15 +170,22 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     timer = setTimeout(draw, Math.max(0, period - (performance.now() - last)));
   }
 
+  /** The edge lit under the pointer in edge mode (`node:key`, '' for none). */
+  let hoveredEdge = '';
   function sync() {
     const { selection } = model;
     scene.sync(model.asset, {
       nodes: new Set(selection.nodes), ...(selection.active ? { active: selection.active } : {}),
       faces: new Set(model.mode === 'assemble' ? [] : selection.faces), vertices: new Set(model.mode === 'assemble' ? [] : selection.vertices),
-      showVertices: model.mode === 'model' && model.element === 'vertex',
-      showEdges: model.mode === 'model' || model.mode === 'uv' || (model.mode === 'paint' && model.element === 'vertex'),
+      edges: new Set(model.mode === 'assemble' ? [] : model.edges),
+      showVertices: (model.mode === 'model' || model.mode === 'paint') && model.element === 'vertex',
+      showEdges: model.mode === 'model' || model.mode === 'uv' || (model.mode === 'paint' && model.element !== 'face'),
     }, model.resolve);
     synced = true;
+    // The lit edge may have moved or gone: lit again by the next pointer move.
+    hoveredEdge = '';
+    scene.hoverEdge(undefined);
+    delete host.dataset.meshHoverEdge;
     tools.update();
   }
 
@@ -190,24 +198,42 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     return { x: x - rect.left, y: y - rect.top };
   };
 
-  /** Element under the pointer: node, face, and the nearest vertex of that face (≤ 14 px). */
+  /**
+   * Element under the pointer: node, face, the nearest vertex of that face (≤ 14 px) and the
+   * nearest edge of that face (≤ 12 px from the segment on screen; else the nearest one, so that a
+   * click inside a face still names one of its edges).
+   */
   function hit(x: number, y: number) {
     if (!synced) sync();
     const found = scene.pick(ndc(x, y));
     if (!found) return undefined;
     const point = local(x, y);
     let vertex: number | undefined;
+    let edge: number | undefined;
+    let edgeNear = false;
     const mesh = model.meshOf(found.node);
     if (mesh && found.face !== undefined) {
       const face = mesh.faces.find(item => item.id === found.face);
+      const verts = face?.verts ?? [];
+      const view = size();
+      const screen = verts.map(v => scene.project(found.node, [mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!], view));
       let best = 14;
-      for (const v of face?.verts ?? []) {
-        const screen = scene.project(found.node, [mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!], size());
-        const d = Math.hypot(screen.x - point.x, screen.y - point.y);
-        if (d < best) { best = d; vertex = v; }
-      }
+      screen.forEach((p, i) => {
+        const d = Math.hypot(p.x - point.x, p.y - point.y);
+        if (d < best) { best = d; vertex = verts[i]; }
+      });
+      let nearest = Infinity;
+      screen.forEach((p, i) => {
+        const q = screen[(i + 1) % screen.length]!;
+        const dx = q.x - p.x;
+        const dy = q.y - p.y;
+        const t = Math.max(0, Math.min(1, ((point.x - p.x) * dx + (point.y - p.y) * dy) / Math.max(1e-9, dx * dx + dy * dy)));
+        const d = Math.hypot(p.x + dx * t - point.x, p.y + dy * t - point.y);
+        if (d < nearest) { nearest = d; edge = edgeKey(verts[i]!, verts[(i + 1) % verts.length]!); }
+      });
+      edgeNear = nearest <= 12;
     }
-    return { ...found, vertex };
+    return { ...found, vertex, edge, edgeNear };
   }
 
   /** The top-level node to select for a hit (a click on a group's child selects the group in Assemblage). */
@@ -222,7 +248,24 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     return node?.id ?? id;
   }
 
-  function click(x: number, y: number, add: boolean) {
+  /** In edge mode, the edge a click would choose is lit (preselection); `x` undefined: none. */
+  function hoverEdge(x?: number, y?: number) {
+    const on = x !== undefined && y !== undefined && model.mode === 'model' && model.element === 'edge' && tools.tool !== 'view' && !tools.hot;
+    const found = on ? hit(x, y) : undefined;
+    const mesh = found?.edgeNear && found.edge !== undefined ? model.meshOf(found.node) : undefined;
+    const key = mesh ? `${found!.node}:${found!.edge}` : '';
+    if (key === hoveredEdge) return;
+    hoveredEdge = key;
+    if (mesh) {
+      const matrix = worldMatrix(model.asset, found!.node);
+      const ends = edgeEnds(found!.edge!).map(v => transformPoint(matrix, [mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!])) as [Vec3, Vec3];
+      scene.hoverEdge(ends);
+    } else scene.hoverEdge(undefined);
+    if (key) host.dataset.meshHoverEdge = key; else delete host.dataset.meshHoverEdge;
+    invalidate();
+  }
+
+  function click(x: number, y: number, add: boolean, alt = false, ring = false) {
     const found = hit(x, y);
     if (model.mode === 'paint' && pipette && found?.face !== undefined) {
       model.pick(found.node, found.face);
@@ -241,6 +284,15 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     if (model.element === 'vertex') {
       if (found.vertex === undefined) { model.select([found.node], add && model.selection.active === found.node); return; }
       model.selectElements(found.node, [], [found.vertex], add);
+    } else if (model.element === 'edge') {
+      if (found.edge === undefined) { model.select([found.node], add && model.selection.active === found.node); return; }
+      // Alt: the loop through the edge; Ctrl + Alt: its ring.
+      if (alt) {
+        if (model.selection.active !== found.node) model.select([found.node]);
+        model.selectLoop(ring ? 'ring' : 'loop', found.edge, add);
+        return;
+      }
+      model.selectElements(found.node, [], [], add, [found.edge]);
     } else model.selectElements(found.node, [found.face], [], add);
   }
 
@@ -269,6 +321,22 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
         return inside(scene.project(active, p, view)) && scene.visible(active, p, view);
       });
       model.selectElements(active, [], add ? [...new Set([...model.selection.vertices, ...vertices])] : vertices, false);
+      return;
+    }
+    if (model.element === 'edge') {
+      // An edge whose two ends are inside and seen.
+      const seen = new Map<number, boolean>();
+      const ok = (v: number) => {
+        let value = seen.get(v);
+        if (value === undefined) {
+          const p = [mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!];
+          value = inside(scene.project(active, p, view)) && scene.visible(active, p, view);
+          seen.set(v, value);
+        }
+        return value;
+      };
+      const edges = edgesOfFaces(mesh, mesh.faces.map(face => face.id)).filter(key => edgeEnds(key).every(ok));
+      model.selectElements(active, [], [], false, add ? [...new Set([...model.edges, ...edges])] : edges);
       return;
     }
     const faces = mesh.faces.filter(face => {
@@ -333,6 +401,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     }
     drag = { kind: 'orbit', x: event.clientX, y: event.clientY, moved: false, add, key };
   });
+  layer.addEventListener('pointerleave', () => { if (!drag) hoverEdge(); });
   layer.addEventListener('pointermove', event => {
     if (!drag) {
       // A resting pointer over a handle lights it up (as in the rooms).
@@ -340,6 +409,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
         host.dataset.meshGizmo = `${scene.gizmo.mode}${tools.hot ? `:${tools.hot}` : ''}`;
         invalidate();
       }
+      if (event.buttons === 0) hoverEdge(event.clientX, event.clientY);
       return;
     }
     if (drag.kind === 'tool') {
@@ -400,7 +470,12 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     if (layer.hasPointerCapture(event.pointerId)) layer.releasePointerCapture(event.pointerId);
     if (current.kind === 'tool') current.tool!.end();
     else if (current.kind === 'box' && current.moved) rectangle(local(current.x, current.y), local(event.clientX, event.clientY), current.add);
-    else if (!current.moved && event.type === 'pointerup' && current.kind !== 'pan' && tools.tool !== 'view') click(event.clientX, event.clientY, current.add);
+    else if (!current.moved && event.type === 'pointerup' && current.kind !== 'pan' && tools.tool !== 'view') {
+      // Alt + clic: a loop of edges (Ctrl + Alt: a ring); Maj then adds to the choice.
+      const ring = event.ctrlKey || event.metaKey;
+      if (event.altKey && model.element === 'edge' && model.mode === 'model') click(event.clientX, event.clientY, event.shiftKey, true, ring);
+      else click(event.clientX, event.clientY, current.add);
+    }
     if (current.kind === 'orbit' || current.kind === 'pan') scene.showPivot(false);
     if (current.kind === 'move' || current.kind === 'push') model.seal();
     invalidate();

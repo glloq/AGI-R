@@ -1,0 +1,157 @@
+import { describe, expect, test } from 'vitest';
+import { MeshEditorModel } from '../src/apps/mesh-editor/model';
+import { diagnose } from '../src/geometry/diagnostics';
+import { allEdges, edgesOfFaces } from '../src/geometry/edges';
+import { edgeEnds, vertex } from '../src/geometry/mesh';
+
+/** Mode Arête of the atelier (docs/49 § 7.3): choice, conversions, edge commands, one step each. */
+function editor() {
+  let n = 0;
+  let clock = 0;
+  return new MeshEditorModel({ newId: () => `ast-${(++n).toString(16).padStart(16, '0')}`, now: () => '2026-12-06T00:00:00.000Z', clock: () => (clock += 100) });
+}
+
+/** A vertical side edge of the active cylinder. */
+function side(model: MeshEditorModel) {
+  const mesh = model.activeMesh!;
+  return allEdges(mesh).find(key => {
+    const [a, b] = edgeEnds(key);
+    const pa = vertex(mesh, a);
+    const pb = vertex(mesh, b);
+    return Math.abs(pa[0] - pb[0]) < 1e-9 && Math.abs(pa[2] - pb[2]) < 1e-9;
+  })!;
+}
+
+function cylinder() {
+  const model = editor();
+  model.addPrimitive('cylinder', { n: 8 });
+  model.setMode('model');
+  model.setElement('edge');
+  return model;
+}
+
+describe('atelier Meshs : mode Arête', () => {
+  test('Point, Arête, Face : le choix suit d’un mode à l’autre', () => {
+    const model = editor();
+    model.addPrimitive('box');
+    model.setMode('model');
+    const id = model.selection.active!;
+    const face = model.activeMesh!.faces[0]!.id;
+    model.selectElements(id, [face], []);
+    model.setElement('edge');
+    expect(model.edges).toHaveLength(4);
+    expect(model.selection.faces).toEqual([]);
+    model.setElement('vertex');
+    expect(model.selection.vertices).toHaveLength(4);
+    expect(model.edges).toHaveLength(0);
+    model.setElement('edge');
+    expect(model.edges).toHaveLength(4);
+    model.setElement('face');
+    expect(model.selection.faces).toEqual([face]);
+    // « Tout » chooses every edge, a second time none.
+    model.setElement('edge');
+    model.selectAll();
+    expect(model.edges).toHaveLength(12);
+    model.selectAll();
+    expect(model.edges).toHaveLength(0);
+  });
+
+  test('une arête choisie (clic, Maj + clic bascule) ; anneau et boucle', () => {
+    const model = cylinder();
+    const id = model.selection.active!;
+    const key = side(model);
+    model.selectElements(id, [], [], false, [key]);
+    expect(model.edges).toEqual([key]);
+    model.selectElements(id, [], [], true, [key]);
+    expect(model.edges).toEqual([]);
+    model.selectElements(id, [], [], false, [key]);
+    expect(model.selectLoop('ring')).toBe(true);
+    expect(model.edges).toHaveLength(8);
+    // The clicked edge stays the last (the active one).
+    expect(model.edges[model.edges.length - 1]).toBe(key);
+    // Selection of the whole part from an edge.
+    model.selectElements(id, [], [], false, [key]);
+    model.selectLinked();
+    expect(model.edges).toHaveLength(allEdges(model.activeMesh!).length);
+  });
+
+  test('Coupe en boucle puis Dissoudre : une étape chacune, le mesh reste fermé', () => {
+    const model = cylinder();
+    const id = model.selection.active!;
+    const before = model.activeMesh!.faces.length;
+    model.selectElements(id, [], [], false, [side(model)]);
+    expect(model.loopCut()).toBe(true);
+    expect(model.activeMesh!.faces.length).toBe(before + 8);
+    expect(model.edges).toHaveLength(8);
+    expect(diagnose(model.activeMesh!).closed).toBe(true);
+    expect(model.dissolveEdges()).toBe(true);
+    expect(model.activeMesh!.faces.length).toBe(before);
+    expect(diagnose(model.activeMesh!).closed).toBe(true);
+    model.undo();
+    expect(model.activeMesh!.faces.length).toBe(before + 8);
+    model.undo();
+    expect(model.activeMesh!.faces.length).toBe(before);
+  });
+
+  test('Subdiviser en trois parts égales ; les morceaux sont choisis', () => {
+    const model = cylinder();
+    const id = model.selection.active!;
+    const key = side(model);
+    const [a, b] = edgeEnds(key);
+    const length = Math.abs(vertex(model.activeMesh!, a)[1] - vertex(model.activeMesh!, b)[1]);
+    model.selectElements(id, [], [], false, [key]);
+    expect(model.subdivideEdges(2)).toBe(true);
+    const mesh = model.activeMesh!;
+    expect(model.edges).toHaveLength(3);
+    for (const piece of model.edges) {
+      const [p, q] = edgeEnds(piece);
+      expect(Math.abs(vertex(mesh, p)[1] - vertex(mesh, q)[1])).toBeCloseTo(length / 3, 9);
+    }
+    expect(diagnose(mesh).closed).toBe(true);
+  });
+
+  test('Supprimer des arêtes retire les faces de part et d’autre ; sans arête, un message', () => {
+    const model = editor();
+    model.addPrimitive('box');
+    model.setMode('model');
+    model.setElement('edge');
+    expect(model.dissolveEdges()).toBe(false);
+    expect(model.message).toContain('Choisissez des arêtes');
+    const id = model.selection.active!;
+    const mesh = model.activeMesh!;
+    const shared = edgesOfFaces(mesh, [mesh.faces[0]!.id])[0]!;
+    model.selectElements(id, [], [], false, [shared]);
+    expect(model.deleteElements()).toBe(true);
+    expect(model.activeMesh!.faces).toHaveLength(4);
+    expect(model.edges).toEqual([]);
+  });
+
+  test('Relier deux sommets coupe la face ; deux sommets voisins : refus', () => {
+    const model = editor();
+    model.addPrimitive('box');
+    model.setMode('model');
+    model.setElement('vertex');
+    const id = model.selection.active!;
+    const face = model.activeMesh!.faces[0]!;
+    const count = model.activeMesh!.faces.length;
+    model.selectElements(id, [], [face.verts[0]!, face.verts[1]!]);
+    expect(model.connectVertices()).toBe(false);
+    model.selectElements(id, [], [face.verts[0]!, face.verts[2]!]);
+    expect(model.connectVertices()).toBe(true);
+    expect(model.activeMesh!.faces).toHaveLength(count + 1);
+    expect(diagnose(model.activeMesh!).closed).toBe(true);
+  });
+
+  test('le gizmo déplace les sommets des arêtes choisies', () => {
+    const model = cylinder();
+    const id = model.selection.active!;
+    const key = side(model);
+    model.selectElements(id, [], [], false, [key]);
+    const target = model.transformTarget();
+    expect(target).toMatchObject({ kind: 'elements', node: id });
+    expect(target!.kind === 'elements' && target!.verts.sort()).toEqual([...edgeEnds(key)].sort());
+    expect(model.moveSelection([0.1, 0, 0])).toBe(true);
+    const [a] = edgeEnds(key);
+    expect(model.activeMesh!.positions[a * 3]).not.toBe(0);
+  });
+});

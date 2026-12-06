@@ -2,7 +2,7 @@ import type { DisplayMode } from '../../rendering/mesh-asset/viewport-scene';
 import { button, h } from '../terminal-editor/dom';
 import { icon } from '../icons';
 import { editPivotShown, setEditPivotShown } from '../edit-pivot-pref';
-import type { MeshEditorModel } from './model';
+import type { ElementMode, MeshEditorModel } from './model';
 import type { MeshViewport } from './viewport';
 
 /**
@@ -40,6 +40,9 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   const arrayCount = numberInput(3, 'Nombre de copies', 1, 'array-count');
   const arrayStep = numberInput(0.5, 'Pas (m) en X', 0.05, 'array-step');
   const uvDensity = numberInput(1, 'Densité UV (répétitions par mètre)', 0.25, 'uv-density');
+  const subdivideCuts = numberInput(1, 'Coupes par arête', 1, 'subdivide-cuts');
+  subdivideCuts.min = '1';
+  subdivideCuts.max = '16';
   const paintColor = h('input', { type: 'color', title: 'Couleur de peinture' });
   paintColor.setAttribute('aria-label', 'Couleur de peinture');
   paintColor.dataset.meshTool = 'paint-color';
@@ -77,12 +80,29 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
     return element;
   };
   const sep = () => h('span', { className: 'editor-topbar-sep', ariaHidden: 'true' });
-  const elementSwitch = () => {
-    const faces = act('Faces', () => model.setElement('face'), 'Choisir des faces (Tab)', 'element-face');
-    const vertices = act('Sommets', () => model.setElement('vertex'), 'Choisir des sommets (Tab)', 'element-vertex');
-    faces.setAttribute('aria-pressed', String(model.element === 'face'));
-    vertices.setAttribute('aria-pressed', String(model.element === 'vertex'));
-    return h('span', { className: 'mesh-segment' }, faces, vertices);
+  /** An icon button (its name for screen readers and as a tooltip). */
+  const iconAct = (name: Parameters<typeof icon>[0], label: string, action: () => unknown, title: string, data: string) => {
+    const control = act('', action, title, data);
+    control.innerHTML = icon(name);
+    control.classList.add('has-icon');
+    control.setAttribute('aria-label', label);
+    return control;
+  };
+  /** Point / Arête / Face (1, 2, 3 in the view, as in the usual modellers). */
+  const elementSwitch = (kinds: readonly ElementMode[] = ['vertex', 'edge', 'face']) => {
+    const meta: Record<ElementMode, [Parameters<typeof icon>[0], string, string]> = {
+      vertex: ['pick-vertex', 'Point', 'Choisir des points (sommets) — Tab passe au suivant'],
+      edge: ['pick-edge', 'Arête', 'Choisir des arêtes (Alt + clic : une boucle ; Ctrl + Alt + clic : un anneau)'],
+      face: ['pick-face', 'Face', 'Choisir des faces'],
+    };
+    const segment = h('span', { className: 'mesh-segment', role: 'group', ariaLabel: 'Choisir des' });
+    for (const kind of kinds) {
+      const [name, label, title] = meta[kind];
+      const control = iconAct(name, label, () => model.setElement(kind), title, `element-${kind}`);
+      control.setAttribute('aria-pressed', String(model.element === kind));
+      segment.append(control);
+    }
+    return segment;
   };
 
   /** The tools that fit the mode and the selection, in reading order, with their priority. */
@@ -93,7 +113,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
     const mesh = model.activeMesh;
     const faces = selection.faces.length;
     const vertices = selection.vertices.length;
-    const elements = model.element === 'face' ? faces : vertices;
+    const edges = model.edges.length;
+    const elements = model.element === 'face' ? faces : model.element === 'edge' ? edges : vertices;
     const list: Entry[] = [];
     const add = (priority: Priority, element: HTMLElement) => list.push({ element, priority });
     switch (model.mode) {
@@ -134,11 +155,23 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
           add(1, group(act('Supprimer', () => model.deleteElements(), 'Supprimer les faces (Suppr)', 'delete-elements'), act('Inverser', () => model.flip(), 'Inverser les normales', 'flip'),
             act('Séparer', () => model.separate(), 'Les faces choisies deviennent un élément', 'separate')));
           add(2, group(act('Aplatir Y', () => model.flatten(1), 'Aligner les sommets choisis en Y', 'flatten-y')));
+        } else if (model.element === 'edge' && edges) {
+          add(1, group(act('Boucle', () => model.selectLoop('loop'), 'La boucle d’arêtes passant par la dernière choisie (Alt + clic)', 'select-loop'),
+            act('Anneau', () => model.selectLoop('ring'), 'L’anneau d’arêtes en face de la dernière choisie (Ctrl + Alt + clic)', 'select-ring')));
+          add(1, group(act('Coupe en boucle', () => model.loopCut(), 'Une nouvelle boucle d’arêtes à travers l’anneau de la dernière arête choisie (Ctrl + R)', 'loop-cut'),
+            subdivideCuts, act('Subdiviser', () => model.subdivideEdges(value(subdivideCuts, 1)), 'Couper les arêtes choisies en parts égales', 'subdivide')));
+          add(1, group(act('Dissoudre', () => model.dissolveEdges(), 'Retirer les arêtes en réunissant les faces de part et d’autre (même matériau)', 'dissolve'),
+            act('Supprimer', () => model.deleteElements(), 'Supprimer les arêtes et leurs faces (Suppr)', 'delete-elements')));
         } else if (model.element === 'vertex' && vertices) {
           add(1, group(act('Supprimer', () => model.deleteElements(), 'Supprimer les sommets (Suppr)', 'delete-elements'), act('Aplatir Y', () => model.flatten(1), 'Aligner les sommets choisis en Y', 'flatten-y')));
+          if (vertices === 2) add(1, group(act('Relier', () => model.connectVertices(), 'Couper la face entre les deux sommets choisis (J)', 'connect')));
           add(1, group(weldDistance, act('Souder', () => model.weld(value(weldDistance, 0.001)), 'Souder les sommets proches', 'weld')));
         } else {
-          add(3, hint(model.element === 'face' ? 'Clic sur une face (Maj : ajouter) pour extruder, inset, supprimer…' : 'Clic sur un sommet (Maj : ajouter) pour le déplacer, le souder…'));
+          add(3, hint({
+            face: 'Clic sur une face (Maj : ajouter) pour extruder, inset, supprimer…',
+            edge: 'Clic près d’une arête (Maj : ajouter ; Alt : sa boucle) pour couper, subdiviser, dissoudre…',
+            vertex: 'Clic sur un point (Maj : ajouter) pour le déplacer, le souder, relier deux points…',
+          }[model.element]));
         }
         add(2, group(act('Boucher', () => model.fill(), 'Boucher les trous', 'fill'), act('Miroir X', () => model.mirrorGeometry(0), 'Symétrie de la géométrie en X (soudée)', 'mirror-x')));
         if (!(model.element === 'vertex' && vertices)) add(3, group(weldDistance, act('Souder', () => model.weld(value(weldDistance, 0.001)), 'Souder les sommets proches', 'weld')));
@@ -152,7 +185,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
           add(1, group(paintColor));
           break;
         }
-        add(1, elementSwitch());
+        add(1, elementSwitch(['vertex', 'face']));
         add(1, group(paintColor, act('Peindre', () => model.paint('selection'), elements ? 'Peindre la sélection (P)' : 'Peindre la sélection (P) : choisissez d’abord des faces ou des sommets', 'paint'),
           act('Tout l’élément', () => model.paint('object'), 'Peindre tout l’élément', 'paint-object')));
         add(2, group(act('Pipette', () => viewport.pipette(true), 'Prendre la couleur d’une face (clic dans la vue)', 'pipette'),
@@ -181,7 +214,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
         add(2, group(weldDistance, act('Souder', () => model.weld(value(weldDistance, 0.001)), 'Souder les sommets proches', 'weld')));
         break;
       case 'configure':
-        if (mesh) add(1, elementSwitch());
+        if (mesh) add(1, elementSwitch(['vertex', 'face']));
         if (mesh && faces) add(1, group(act('Protéger', () => model.protect(true), 'Protéger les faces choisies (indices)', 'protect'), act('Libérer', () => model.protect(false), 'Retirer la protection', 'unprotect')));
         else add(3, hint(mesh ? 'Choisissez les faces à protéger (indices : jamais retirées par une optimisation).' : 'Choisissez un élément pour protéger ses faces ; rôle et famille dans l’inspecteur.'));
         add(2, group(act('Origine', () => model.originToBase(), 'Origine au centre de la base', 'origin')));
@@ -207,7 +240,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   /** What the bar's content depends on: a drag that only moves geometry redraws nothing. */
   const context = () => {
     const { selection } = model;
-    return [model.mode, model.element, selection.nodes.length, model.active?.kind ?? '', !!model.activeMesh, selection.faces.length > 0, selection.vertices.length > 0, model.asset.nodes.length > 0, bar.clientWidth].join('|');
+    return [model.mode, model.element, selection.nodes.length, model.active?.kind ?? '', !!model.activeMesh, selection.faces.length > 0, Math.min(3, selection.vertices.length), model.edges.length > 0, model.asset.nodes.length > 0, bar.clientWidth].join('|');
   };
 
   function draw(force = false) {

@@ -1,0 +1,75 @@
+// Mode Arête de l'atelier Meshs (docs/49 § 7.3) : Point / Arête / Face dans la barre du haut,
+// l'arête sous le pointeur éclairée, clic pour la choisir, Ctrl + Alt + clic pour son anneau,
+// « Coupe en boucle » puis « Dissoudre » — une étape d'historique chacune.
+import { expect, test, type Page } from '@playwright/test';
+
+async function openMeshs(page: Page) {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('./?page=sandbox');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await expect(page.locator('[data-mesh-dock]')).toBeVisible();
+}
+
+test('Meshs : choisir une arête, son anneau, couper en boucle puis dissoudre', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
+  await page.locator('[data-mesh-mode="model"]').click();
+  const view = page.locator('[data-mesh-view]');
+  const host = page.locator('[data-mesh-viewport]');
+  const status = page.locator('[data-mesh-status]');
+  await view.focus();
+  await page.keyboard.press('f');
+  await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
+  const bar = page.locator('[data-mesh-tools]');
+  await bar.getByRole('button', { name: 'Arête' }).click();
+  await expect(bar.getByRole('button', { name: 'Arête' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(status).toContainText('0 arête(s)');
+  const triangles = Number(await status.getAttribute('data-triangles'));
+
+  // Along the middle line of the view, the pointer lights an edge (preselection).
+  await expect(host).not.toHaveAttribute('data-mesh-pending', /.*/);
+  const point = await view.evaluate(layer => {
+    const rect = layer.getBoundingClientRect();
+    const owner = layer.closest<HTMLElement>('[data-mesh-viewport]')!;
+    const y = rect.top + rect.height / 2;
+    for (let x = rect.left + rect.width / 2; x < rect.right; x += 2) {
+      layer.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, buttons: 0, bubbles: true }));
+      if (owner.dataset.meshHoverEdge) return { x, y };
+    }
+    return undefined;
+  });
+  expect(point, 'une arête éclairée sous le pointeur').toBeDefined();
+  await page.mouse.click(point!.x, point!.y);
+  await expect(status).toContainText('1 arête(s)');
+  await expect(bar.locator('[data-mesh-action="loop-cut"]')).toBeVisible();
+
+  // Ctrl + Alt + clic: the ring of the edge, round the cylinder (12 segments).
+  await page.keyboard.down('Control');
+  await page.keyboard.down('Alt');
+  await page.mouse.click(point!.x, point!.y);
+  await page.keyboard.up('Alt');
+  await page.keyboard.up('Control');
+  await expect(status).toContainText('12 arête(s)');
+
+  // « Coupe en boucle »: twelve quads more (24 triangles), the new loop chosen.
+  await bar.locator('[data-mesh-action="loop-cut"]').click();
+  await expect(status).toHaveAttribute('data-triangles', String(triangles + 24));
+  await expect(status).toContainText('12 arête(s)');
+  // « Dissoudre » gives the cylinder back; one undo brings the cut back.
+  await bar.locator('[data-mesh-action="dissolve"]').click();
+  await expect(status).toHaveAttribute('data-triangles', String(triangles));
+  await page.locator('[data-mesh-undo]').click();
+  await expect(status).toHaveAttribute('data-triangles', String(triangles + 24));
+
+  // Tab: Point → Arête → Face → Point.
+  await view.focus();
+  await page.keyboard.press('Tab');
+  await expect(bar.getByRole('button', { name: 'Face', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Tab');
+  await expect(bar.getByRole('button', { name: 'Point' })).toHaveAttribute('aria-pressed', 'true');
+  // Out of Modélisation, no edge: Peinture offers Point and Face.
+  await page.locator('[data-mesh-mode="paint"]').click();
+  await expect(bar.getByRole('button', { name: 'Arête' })).toHaveCount(0);
+});

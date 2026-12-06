@@ -119,7 +119,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     const { asset, selection } = model;
     const summary = model.summary();
     const measured = viewport.scene.measured;
-    const picked = model.mode === 'assemble' ? `${selection.nodes.length} élément(s)` : model.element === 'face' ? `${selection.faces.length} face(s)` : `${selection.vertices.length} sommet(s)`;
+    const picked = model.mode === 'assemble' ? `${selection.nodes.length} élément(s)` : model.element === 'face' ? `${selection.faces.length} face(s)` : model.element === 'edge' ? `${model.edges.length} arête(s)` : `${selection.vertices.length} sommet(s)`;
     status.textContent = `${summary.triangles} tri. · ${asset.nodes.length} élément(s) · ${summary.materials} mat. · vue ${measured.calls} appel(s) · ${picked} · historique ${(model.historyBytes / 1024 / 1024).toFixed(1)} Mio`;
     status.dataset.triangles = String(summary.triangles);
     status.dataset.calls = String(measured.calls);
@@ -254,6 +254,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (ctrl && key === 'd') model.duplicate(false);
     else if (event.altKey && key === 'd') model.duplicate(true);
     else if (ctrl && key === 'g') model.group();
+    else if (ctrl && key === 'r' && model.mode === 'model' && model.element === 'edge') model.loopCut();
     else if (ctrl || event.altKey) handled = false;
     else if (key === 'delete' || key === 'backspace') { if (model.mode === 'assemble') model.remove(); else model.deleteElements(); }
     else if (key === 'escape') model.select([]);
@@ -268,7 +269,9 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (key === 'r') viewport.tools.setTool('rotate');
     else if (key === 's') viewport.tools.setTool('scale');
     else if (key === 'p' && model.mode === 'paint') model.paint('selection');
-    else if (key === 'tab') model.setElement(model.element === 'face' ? 'vertex' : 'face');
+    else if (key === 'j' && model.mode === 'model') model.connectVertices();
+    // Tab: Point → Arête → Face (edges only in Modélisation).
+    else if (key === 'tab') model.setElement(model.mode === 'model' ? ({ vertex: 'edge', edge: 'face', face: 'vertex' } as const)[model.element] : model.element === 'face' ? 'vertex' : 'face');
     else if (/^[1-7]$/.test(key)) setMode(meshModes[Number(key) - 1]!.id);
     else if (key.startsWith('arrow') && model.mode === 'assemble') {
       const step = event.shiftKey ? 0.1 : 0.01;

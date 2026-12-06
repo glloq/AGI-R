@@ -154,7 +154,7 @@ Les outils de vue sont **ceux de l'éditeur de salle, partagés et non recopiés
 
 ### 5.5 Barre du haut de la vue (contextuelle)
 
-`apps/mesh-editor/topbar.ts`, au style de la barre des salles (`.editor-topbar`). Elle montre **les outils du mode et de ce qui est choisi** : rien de choisi → une indication de quoi choisir ; un élément → dupliquer, supprimer, au sol, miroir… ; deux et plus → grouper, fusionner, aligner ; un groupe → dégrouper ; des faces → extruder, inset, supprimer, séparer… ; des sommets → supprimer, aplatir, souder. À droite, les réglages de vue : affichage, Cadrer, Ortho, Grille, pivot. **Trop étroite pour la fenêtre**, elle replie dans « ⋯ » les outils occasionnels (priorité 3), puis fréquents (2), puis principaux (1), le premier outil du mode jamais ; une seconde passe remet ceux qui tiennent dans la place libérée. La barre ne se reconstruit que si le mode, le type de sélection ou la largeur changent (jamais à chaque mouvement d'un glisser).
+`apps/mesh-editor/topbar.ts`, au style de la barre des salles (`.editor-topbar`). Elle montre **les outils du mode et de ce qui est choisi** : rien de choisi → une indication de quoi choisir ; un élément → dupliquer, supprimer, au sol, miroir… ; deux et plus → grouper, fusionner, aligner ; un groupe → dégrouper ; des faces → extruder, inset, supprimer, séparer… ; des arêtes → boucle, anneau, coupe en boucle, subdiviser, dissoudre, supprimer ; des sommets → supprimer, aplatir, souder, relier (deux sommets). En Modélisation, le premier groupe est **Point / Arête / Face** (icônes ; Tab passe de l'un à l'autre) ; en Peinture et Configuration, Point / Face (les arêtes y deviennent les faces qu'elles ferment). À droite, les réglages de vue : affichage, Cadrer, Ortho, Grille, pivot. **Trop étroite pour la fenêtre**, elle replie dans « ⋯ » les outils occasionnels (priorité 3), puis fréquents (2), puis principaux (1), le premier outil du mode jamais ; une seconde passe remet ceux qui tiennent dans la place libérée. La barre ne se reconstruit que si le mode, le type de sélection ou la largeur changent (jamais à chaque mouvement d'un glisser).
 
 ---
 
@@ -163,7 +163,7 @@ Les outils de vue sont **ceux de l'éditeur de salle, partagés et non recopiés
 | Mode (touche) | Outils |
 | --- | --- |
 | Assemblage (1) | Dupliquer (Ctrl+D), Copie liée (Alt+D), Supprimer (Suppr), Grouper (Ctrl+G), Dégrouper, Fusionner, Au sol, Origine, Aligner X/Y/Z, Miroir X (copie liée), Répéter (n, pas), Cercle, Appliquer la transformation, flèches : déplacer de 1 cm (Maj : 10 cm) |
-| Modélisation (2) | Faces / Sommets (Tab), Tout (A), Lié (L), Extruder (E, distance), Inset (I, retrait), Supprimer, Inverser, Boucher, Séparer, Souder (distance), Miroir X, Aplatir Y, Lisse / Plat ; inspecteur : déplacer, échelle, rotation de la sélection |
+| Modélisation (2) | Point / Arête / Face (Tab), Tout (A), Lié (L) ; arêtes : clic près d'une arête (éclairée sous le pointeur), Alt + clic sa boucle, Ctrl + Alt + clic son anneau, Coupe en boucle (Ctrl + R), Subdiviser (n coupes), Dissoudre, Supprimer ; points : Relier deux points (J) ; Extruder (E, distance), Inset (I, retrait), Supprimer, Inverser, Boucher, Séparer, Souder (distance), Miroir X, Aplatir Y, Lisse / Plat ; inspecteur : déplacer, échelle, rotation de la sélection |
 | Peinture (3) | Couleur, Peindre (P), Tout l'élément, Pipette, Même couleur ; matériaux dans l'inspecteur ; peinture par sommet en mode Sommets |
 | UV (4) | Projections boîte, plane X/Y/Z, cylindrique (densité), Retirer, damier |
 | Textures (5) | Non disponible (lot M08), affiché comme tel |
@@ -187,6 +187,10 @@ Triangle tel quel ; quadrilatère convexe coupé selon la **plus courte diagonal
 ### 7.3 Opérations (`geometry/operations.ts`)
 
 Transformations de sommets (translation, échelle, rotation autour d'un pivot, aplatissement), pousser le long des normales, **extrusion de région** (faces latérales seulement sur le bord de la région), **inset** (en mètres, ≤ 95 %), suppression de faces / sommets, inversion, **soudure par distance** (grille, déterministe), retrait des faces dégénérées et sommets isolés, **miroir** soudé, séparation, duplication, jointure, application d'une matrice (inversion d'orientation si déterminant < 0), faces connexes, **bouchage de trous**, peinture par face et par sommet, matériau, lissage, sélection par couleur ou matériau, **orientation cohérente**. Les primitives volumiques sont fermées et orientées vers l'extérieur (testé pour chacune).
+
+### 7.3 bis Arêtes (`geometry/edges.ts`)
+
+Une arête est la paire non orientée de deux sommets (`edgeKey`), comme dans l'adjacence. Conversions faces ↔ arêtes ↔ sommets (le choix suit quand on change de type) ; **boucle** (à chaque sommet où se rejoignent quatre quads, l'arête « en face », sans face commune avec la précédente ; arrêt à un pôle, un bord ou au départ) ; **anneau** (l'arête opposée de chaque quad traversé) ; **subdivision** (un sommet par arête inséré dans *toutes* les faces qui l'utilisent : le mesh reste fermé ; couleurs par coin et UV interpolées ; n coupes = n + 1 parts égales) ; **coupe en boucle** (subdivision de l'anneau puis coupe de chaque quad traversé en deux quads) ; **dissolution** (deux faces de même matériau et d'orientation cohérente deviennent un polygone, deux couleurs gardées par coin ; les extrémités restées alignées sur une arête droite sont retirées, la forme ne change pas) ; **relier deux sommets** d'une face (coupe au couteau entre deux coins). Testé : mesh fermé après chaque opération, coupe puis dissolution rendent le cylindre d'origine (mêmes contours, mêmes sommets).
 
 ### 7.4 Diagnostics (`geometry/diagnostics.ts`)
 
@@ -376,8 +380,11 @@ Détail par fonction :
 | `tests/mesh-asset.test.ts` (14) | matrices contre three.js ; schéma et migration ; résumé et budget ; commandes ; références et cycles ; copie ; historique |
 | `tests/mesh-asset-pipeline.test.ts` (15) | GLB compilé passé à l'importeur ; déterminisme ; export Blender et réimport avec et sans source ; kit éditable |
 | `tests/mesh-editor-model.test.ts` (12) | commandes de l'atelier, coalescence, refus, protections, liens, kit, peinture, UV, configuration, mémoire |
+| `tests/mesh-edges.test.ts` (8) | conversions, boucle d'une grille, anneau d'un cylindre, subdivision (fermé, couleurs et UV interpolées), coupe en boucle, dissolution (couleurs par coin, coins alignés retirés, coin plié gardé), coupe puis dissolution = cylindre d'origine |
+| `tests/mesh-editor-edges.test.ts` (7) | Point / Arête / Face et conversions, Tout, bascule Maj, anneau, lié ; coupe et dissolution (une étape chacune) ; subdivision en trois parts égales ; suppression ; relier ; gizmo sur les arêtes |
 | `tests/mesh-editor-transform.test.ts` (6) | déplacer / tourner / échelle dans le monde, enfant d'un groupe tourné, faces, verrou, identité conservée |
 | `tests/e2e/meshs-view-tools.spec.ts` (4) | cube, zoom, hauteur ; gizmo au glisser réel (une étape d'historique) ; faces en Modélisation ; barre contextuelle et repli à 1024 × 600 |
+| `tests/e2e/meshs-edges.spec.ts` (1) | arête éclairée sous le pointeur, clic, Ctrl + Alt + clic (anneau de 12), coupe en boucle (+ 24 triangles), dissoudre, annuler ; Tab Point → Arête → Face ; pas d'Arête en Peinture |
 | `tests/e2e/meshs-atelier.spec.ts` (5) | parcours complet ; disposition en 1024×600, 1280×720, 1366×768, 1920×1080 (captures jointes au rapport) |
 | `tests/e2e/studio-header.spec.ts` | en-tête sur une ligne avec cinq ateliers |
 | `tests/architecture.test.ts` | couches et règle Player / éditeur |
@@ -385,7 +392,7 @@ Détail par fonction :
 
 ## 23. Limites connues
 
-- Pas de sélection d'arêtes ni d'outils d'arête (biseau, boucle).
+- Arêtes : pas de biseau ni de glissement d'arête ; la coupe en boucle coupe au milieu (pas de glisser pour la placer) ; la boucle s'arrête aux pôles (sommets qui ne joignent pas quatre quads), comme dans les modeleurs usuels.
 - Échelle au gizmo d'un élément tourné d'un angle quelconque : le facteur va à l'axe propre le plus proche de l'axe du monde (exact aux quarts de tour, le cas courant).
 - Paramètres d'une primitive choisis **avant** l'ajout ; ensuite le mesh est éditable mais n'est plus paramétrique.
 - Une référence verrouillée sur une révision lit la révision gardée si elle correspond, sinon la courante (une seule révision précédente est conservée).

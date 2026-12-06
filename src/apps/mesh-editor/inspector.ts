@@ -111,9 +111,9 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
 
   function selectionBox() {
     const mesh = model.activeMesh;
-    if (!mesh) return box('Sélection', h('p', { className: 'mesh-note', textContent: 'Choisissez un mesh, puis ses faces (clic) ou ses sommets (Tab).' }));
+    if (!mesh) return box('Sélection', h('p', { className: 'mesh-note', textContent: 'Choisissez un mesh, puis ses points, arêtes ou faces (Tab passe de l’un à l’autre).' }));
     const { faces, vertices } = model.selection;
-    const count = model.element === 'face' ? `${faces.length} face(s)` : `${vertices.length} sommet(s)`;
+    const count = model.element === 'face' ? `${faces.length} face(s)` : model.element === 'edge' ? `${model.edges.length} arête(s)` : `${vertices.length} sommet(s)`;
     const move: Vec3 = [0, 0, 0];
     const scale: Vec3 = [1, 1, 1];
     const pivot = model.pivotOf(mesh);

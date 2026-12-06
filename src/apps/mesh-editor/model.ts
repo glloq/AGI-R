@@ -8,7 +8,10 @@ import {
   toNodeSpace, ungroup, updateMaterial, updateNode, worldAxesOf,
 } from '../../content/mesh-asset-edit';
 import { invert, transformPoint } from '../../geometry/matrix';
-import { bounds, faceCenter, faceIndex, verticesOf, type EditableMesh, type Vec3 } from '../../geometry/mesh';
+import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, verticesOf, type EditableMesh, type Vec3 } from '../../geometry/mesh';
+import {
+  allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, loopCut, splitEdges, verticesOfEdges,
+} from '../../geometry/edges';
 import {
   connectedFaces, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
   mirror, moveAlongNormals, paintFaces, paintVertices, removeDegenerate, removeIsolated, rotateVertices, scaleVertices, setMaterial, setSmooth, translateVertices, unifyWinding,
@@ -35,7 +38,8 @@ export const meshModes = [
   { id: 'configure', label: 'Configuration', key: '7', hint: 'Rôle, solidité, famille, faces protégées, publication' },
 ] as const;
 export type MeshMode = typeof meshModes[number]['id'];
-export type ElementMode = 'face' | 'vertex';
+/** What a click chooses in Modélisation and Peinture: points, edges (vertex pairs) or faces. */
+export type ElementMode = 'vertex' | 'edge' | 'face';
 
 export interface MeshSelection {
   /** Selected nodes, in the order picked; `active` is the last one (the inspector's). */
@@ -44,6 +48,8 @@ export interface MeshSelection {
   /** Faces and vertices of the active mesh node (Modélisation, Peinture, UV). */
   readonly faces: readonly number[];
   readonly vertices: readonly number[];
+  /** Edges of the active mesh (`edgeKey` of their two vertices), in the order picked. */
+  readonly edges?: readonly number[];
 }
 
 const EMPTY: MeshSelection = { nodes: [], faces: [], vertices: [] };
@@ -179,23 +185,35 @@ export class MeshEditorModel {
     const faces = mesh ? (() => { const present = faceIndex(mesh); return selection.faces.filter(face => present.has(face)); })() : [];
     const count = mesh ? mesh.positions.length / 3 : 0;
     const vertices = mesh ? selection.vertices.filter(v => v < count && mesh.faces.some(face => face.verts.includes(v))) : [];
-    return { nodes, ...(active ? { active } : {}), faces, vertices };
+    const edges = mesh && selection.edges?.length ? (() => { const present = new Set(allEdges(mesh)); return selection.edges!.filter(key => present.has(key)); })() : [];
+    return { nodes, ...(active ? { active } : {}), faces, vertices, ...(edges.length ? { edges } : {}) };
   }
 
   setMode(mode: MeshMode) {
     if (mode === this.mode) return;
+    // Edges are a modelling choice: elsewhere the chosen edges become the faces they close.
+    if (mode !== 'model' && this.element === 'edge') this.setElement('face');
     this.mode = mode;
     this.emit('mode');
   }
 
   setElement(element: ElementMode) {
     if (element === this.element) return;
-    // Faces become their vertices and back (vertices → faces they fully cover).
+    // The choice carries over: faces → their edges or vertices; edges → their vertices or the faces
+    // they close; vertices → the edges and faces they fully cover.
     const mesh = this.activeMesh;
-    if (mesh && element === 'vertex') this.selection = { ...this.selection, vertices: verticesOf(mesh, this.selection.faces), faces: [] };
-    else if (mesh && element === 'face') {
-      const chosen = new Set(this.selection.vertices);
-      this.selection = { ...this.selection, faces: mesh.faces.filter(face => face.verts.every(v => chosen.has(v))).map(face => face.id), vertices: [] };
+    if (mesh) {
+      const { faces, vertices } = this.selection;
+      const edges = this.selection.edges ?? [];
+      const from = this.element;
+      const next: { faces: number[]; vertices: number[]; edges: number[] } = { faces: [], vertices: [], edges: [] };
+      if (element === 'vertex') next.vertices = from === 'face' ? verticesOf(mesh, faces) : verticesOfEdges(edges);
+      else if (element === 'edge') next.edges = from === 'face' ? edgesOfFaces(mesh, faces) : edgesOfVertices(mesh, vertices);
+      else {
+        const chosen = new Set(from === 'edge' ? verticesOfEdges(edges) : vertices);
+        next.faces = from === 'edge' ? facesOfEdges(mesh, edges) : mesh.faces.filter(face => face.verts.every(v => chosen.has(v))).map(face => face.id);
+      }
+      this.selection = this.withElements(next);
     }
     this.element = element;
     this.emit('selection');
@@ -224,11 +242,21 @@ export class MeshEditorModel {
     const toggled = add && nodes.length === 1 && this.selection.nodes.includes(nodes[0]!) ? this.selection.nodes.filter(id => id !== nodes[0]) : list;
     const active = toggled[toggled.length - 1];
     const keep = active === this.selection.active;
-    this.selection = { nodes: toggled, ...(active ? { active } : {}), faces: keep ? this.selection.faces : [], vertices: keep ? this.selection.vertices : [] };
+    this.selection = { nodes: toggled, ...(active ? { active } : {}), faces: keep ? this.selection.faces : [], vertices: keep ? this.selection.vertices : [], ...(keep && this.selection.edges?.length ? { edges: this.selection.edges } : {}) };
     this.emit('selection');
   }
 
-  selectElements(node: string, faces: readonly number[], vertices: readonly number[], add = false) {
+  /** The selection with these elements of the active mesh (empty `edges` left out). */
+  private withElements(elements: { faces?: readonly number[]; vertices?: readonly number[]; edges?: readonly number[] }): MeshSelection {
+    const rest: MeshSelection = { nodes: this.selection.nodes, ...(this.selection.active ? { active: this.selection.active } : {}), faces: [], vertices: [] };
+    const edges = elements.edges ?? [];
+    return { ...rest, faces: [...(elements.faces ?? [])], vertices: [...(elements.vertices ?? [])], ...(edges.length ? { edges: [...edges] } : {}) };
+  }
+
+  /** The chosen edges of the active mesh. */
+  get edges(): readonly number[] { return this.selection.edges ?? []; }
+
+  selectElements(node: string, faces: readonly number[], vertices: readonly number[], add = false, edges: readonly number[] = []) {
     const same = add && this.selection.active === node;
     const toggle = (current: readonly number[], next: readonly number[]) => {
       if (!same) return [...next];
@@ -237,7 +265,8 @@ export class MeshEditorModel {
       return [...set];
     };
     const nodes = this.selection.nodes.includes(node) ? this.selection.nodes : [...(add ? this.selection.nodes : []), node];
-    this.selection = { nodes, active: node, faces: toggle(this.selection.faces, faces), vertices: toggle(this.selection.vertices, vertices) };
+    const chosenEdges = toggle(this.selection.edges ?? [], edges);
+    this.selection = { nodes, active: node, faces: toggle(this.selection.faces, faces), vertices: toggle(this.selection.vertices, vertices), ...(chosenEdges.length ? { edges: chosenEdges } : {}) };
     this.emit('selection');
   }
 
@@ -249,8 +278,11 @@ export class MeshEditorModel {
     const mesh = this.activeMesh;
     if (!mesh) return;
     const allFaces = mesh.faces.map(face => face.id);
-    const all = this.element === 'face' ? this.selection.faces.length === allFaces.length : this.selection.vertices.length === verticesOf(mesh, allFaces).length;
-    this.selection = { ...this.selection, faces: this.element === 'face' && !all ? allFaces : [], vertices: this.element === 'vertex' && !all ? verticesOf(mesh, allFaces) : [] };
+    const everything = { face: allFaces, vertex: verticesOf(mesh, allFaces), edge: allEdges(mesh) }[this.element];
+    const current = { face: this.selection.faces, vertex: this.selection.vertices, edge: this.edges }[this.element];
+    // A second « Tout » clears.
+    const chosen = current.length === everything.length ? [] : everything;
+    this.selection = this.withElements({ [this.element === 'face' ? 'faces' : this.element === 'vertex' ? 'vertices' : 'edges']: chosen });
     this.emit('selection');
   }
 
@@ -258,9 +290,10 @@ export class MeshEditorModel {
   selectLinked() {
     const mesh = this.activeMesh;
     if (!mesh) return;
-    const seed = this.element === 'face' ? this.selection.faces : mesh.faces.filter(face => face.verts.some(v => this.selection.vertices.includes(v))).map(face => face.id);
+    const touched = new Set(this.element === 'edge' ? verticesOfEdges(this.edges) : this.selection.vertices);
+    const seed = this.element === 'face' ? this.selection.faces : mesh.faces.filter(face => face.verts.some(v => touched.has(v))).map(face => face.id);
     const faces = connectedFaces(mesh, seed);
-    this.selection = { ...this.selection, faces: this.element === 'face' ? faces : [], vertices: this.element === 'vertex' ? verticesOf(mesh, faces) : [] };
+    this.selection = this.withElements(this.element === 'face' ? { faces } : this.element === 'vertex' ? { vertices: verticesOf(mesh, faces) } : { edges: edgesOfFaces(mesh, faces) });
     this.emit('selection');
   }
 
@@ -283,9 +316,30 @@ export class MeshEditorModel {
     this.emit('selection');
   }
 
-  /** The vertices an operation acts on: chosen ones, or those of the chosen faces. */
+  /** The vertices an operation acts on: chosen ones, those of the chosen edges, or of the chosen faces. */
   private targetVertices(mesh: EditableMesh) {
-    return this.element === 'vertex' && this.selection.vertices.length ? [...this.selection.vertices] : verticesOf(mesh, this.selection.faces);
+    if (this.element === 'vertex' && this.selection.vertices.length) return [...this.selection.vertices];
+    if (this.element === 'edge' && this.edges.length) return verticesOfEdges(this.edges);
+    return verticesOf(mesh, this.selection.faces);
+  }
+
+  /**
+   * The edge loop (Alt + clic) or ring (Ctrl + Alt + clic) through the last chosen edge; `add`
+   * keeps the edges already chosen.
+   */
+  selectLoop(kind: 'loop' | 'ring' = 'loop', edge = this.edges[this.edges.length - 1], add = false) {
+    const mesh = this.activeMesh;
+    if (!mesh || edge === undefined) {
+      this.report('Choisissez d’abord une arête (mode Arête, clic près d’une arête).');
+      return false;
+    }
+    const found = kind === 'loop' ? edgeLoop(mesh, edge) : edgeRing(mesh, edge);
+    // The clicked edge last: it stays the active one.
+    const ordered = [...found.filter(key => key !== edge), edge];
+    this.selection = this.withElements({ edges: add ? [...new Set([...this.edges, ...ordered])] : ordered });
+    if (this.element !== 'edge') this.element = 'edge';
+    this.emit('selection');
+    return true;
   }
 
   private needFaces() {
@@ -660,6 +714,14 @@ export class MeshEditorModel {
   }
 
   deleteElements() {
+    if (this.element === 'edge' && this.edges.length) {
+      // As in the usual modellers: an edge goes with the faces on both sides.
+      const keys = new Set(this.edges);
+      return this.editActive('Supprimer des arêtes', mesh => {
+        const faces = mesh.faces.filter(face => face.verts.some((v, i) => keys.has(edgeKey(v, face.verts[(i + 1) % face.verts.length]!)))).map(face => face.id);
+        return deleteFaces(mesh, faces);
+      }, undefined, () => ({ faces: [], vertices: [], edges: [] }));
+    }
     if (this.element === 'vertex' && this.selection.vertices.length) {
       const verts = this.selection.vertices;
       return this.editActive('Supprimer des sommets', mesh => deleteVertices(mesh, verts), undefined, () => ({ vertices: [], faces: [] }));
@@ -667,6 +729,95 @@ export class MeshEditorModel {
     const { faces } = this.needFacesSafe() ?? {};
     if (!faces) return false;
     return this.editActive('Supprimer des faces', mesh => deleteFaces(mesh, faces), undefined, () => ({ faces: [], vertices: [] }));
+  }
+
+  private needEdges() {
+    if (!this.selection.active || !this.activeMesh) {
+      this.report('Choisissez d’abord un mesh (clic dans la vue ou dans l’arborescence).');
+      return undefined;
+    }
+    if (!this.edges.length) {
+      this.report('Choisissez des arêtes (mode Arête : clic près d’une arête, Alt + clic pour une boucle).');
+      return undefined;
+    }
+    return [...this.edges];
+  }
+
+  /** Cuts each chosen edge in `cuts + 1` equal parts; the parts are chosen. */
+  subdivideEdges(cuts = 1) {
+    const keys = this.needEdges();
+    if (!keys) return false;
+    const parts = Math.max(1, Math.min(16, Math.round(cuts)));
+    let made: number[] = [];
+    return this.editActive(parts > 1 ? `Subdiviser les arêtes (${parts + 1} parts)` : 'Subdiviser les arêtes', mesh => {
+      let current = mesh;
+      // What is left of each edge, from the part already cut to its far end.
+      let rest = keys.map(key => edgeEnds(key));
+      // Each pass cuts 1/(n+1) of the edge off the near end: at 1/(n+1), then 1/n of what is left, …
+      for (let pass = 0; pass < parts; pass++) {
+        const t = 1 / (parts + 1 - pass);
+        let next = current;
+        const following: [number, number][] = [];
+        for (const [from, to] of rest) {
+          // `splitEdges` measures `t` from the smaller index.
+          const split = splitEdges(next, [edgeKey(from, to)], from < to ? t : 1 - t);
+          next = split.mesh;
+          const middle = split.vertices[0]!;
+          made.push(edgeKey(from, middle));
+          following.push([middle, to]);
+        }
+        current = next;
+        rest = following;
+      }
+      made = [...made, ...rest.map(([from, to]) => edgeKey(from, to))];
+      return current;
+    }, undefined, () => ({ edges: made, faces: [], vertices: [] }));
+  }
+
+  /** A new edge loop across the ring of quads through the last chosen edge (Ctrl + R). */
+  loopCut() {
+    const keys = this.needEdges();
+    if (!keys) return false;
+    let edges: number[] = [];
+    const ok = this.editActive('Coupe en boucle', mesh => {
+      const result = loopCut(mesh, keys[keys.length - 1]!);
+      edges = result.edges;
+      return result.mesh;
+    }, undefined, () => ({ edges, faces: [], vertices: [] }));
+    if (ok) this.report(`Coupe en boucle : ${edges.length} quad(s) coupé(s) en deux.`);
+    return ok;
+  }
+
+  /** Removes the chosen edges by merging the two faces on their sides (same material only). */
+  dissolveEdges() {
+    const keys = this.needEdges();
+    if (!keys) return false;
+    let count = 0;
+    const ok = this.editActive('Dissoudre des arêtes', mesh => {
+      const result = dissolveEdges(mesh, keys, face => face.color ?? this.asset.materials[face.material]?.color ?? 0xffffff);
+      count = result.dissolved;
+      return count ? result.mesh : mesh;
+    }, undefined, () => ({ edges: [], faces: [], vertices: [] }));
+    if (ok) this.report(count === keys.length ? `${count} arête(s) dissoute(s).` : `${count} arête(s) dissoute(s) sur ${keys.length} : une arête de bord, entre deux matériaux ou entre faces mal orientées reste.`);
+    return ok;
+  }
+
+  /** Joins two chosen vertices of one face by a new edge: the face is cut in two (J). */
+  connectVertices() {
+    const verts = this.selection.vertices;
+    if (this.element !== 'vertex' || verts.length !== 2) {
+      this.report('Choisissez exactement deux sommets d’une même face (mode Point).');
+      return false;
+    }
+    let edge: number | undefined;
+    const ok = this.editActive('Relier deux sommets', mesh => {
+      const result = connectVertices(mesh, verts[0]!, verts[1]!);
+      if (!result) throw new Error('Ces deux sommets ne sont pas sur une même face, ou sont déjà reliés par une arête.');
+      edge = result.edge;
+      return result.mesh;
+    }, undefined, () => ({ vertices: [...verts] }));
+    if (ok && edge !== undefined) this.report('Face coupée : une nouvelle arête relie les deux sommets.');
+    return ok;
   }
 
   flip() {

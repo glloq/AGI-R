@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+import { diagnose } from '../src/geometry/diagnostics';
+import { allEdges, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, loopCut, splitEdges, verticesOfEdges } from '../src/geometry/edges';
+import { edgeEnds, edgeKey, makeMesh, vertex, type EditableMesh } from '../src/geometry/mesh';
+import { buildPrimitive, plane } from '../src/geometry/primitives';
+
+/** The side edge of a cylinder (vertical, between the two rings) through vertex `v` of the bottom ring. */
+function sideEdge(mesh: EditableMesh) {
+  return allEdges(mesh).find(key => {
+    const [a, b] = edgeEnds(key);
+    const pa = vertex(mesh, a);
+    const pb = vertex(mesh, b);
+    return Math.abs(pa[0] - pb[0]) < 1e-9 && Math.abs(pa[2] - pb[2]) < 1e-9 && Math.abs(pa[1] - pb[1]) > 0.1;
+  })!;
+}
+
+/** A ring edge of the cylinder's bottom (horizontal, both ends at the bottom). */
+function bottomEdge(mesh: EditableMesh) {
+  return allEdges(mesh).find(key => edgeEnds(key).every(v => vertex(mesh, v)[1] < -0.1))!;
+}
+
+describe('arêtes (docs/49 § 7.3)', () => {
+  const cylinder = buildPrimitive('cylinder', { r: 0.2, h: 0.4, n: 8 });
+
+  it('converts between faces, edges and vertices', () => {
+    const quad = makeMesh([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], [[0, 1, 2, 3]]);
+    const edges = edgesOfFaces(quad, [0]);
+    expect(edges).toHaveLength(4);
+    expect(verticesOfEdges(edges).sort()).toEqual([0, 1, 2, 3]);
+    expect(facesOfEdges(quad, edges)).toEqual([0]);
+    expect(facesOfEdges(quad, edges.slice(1))).toEqual([]);
+    expect(edgesOfVertices(quad, [0, 1, 2])).toHaveLength(2);
+  });
+
+  it('follows the loop round a cylinder and the ring along its side', () => {
+    expect(diagnose(cylinder).closed).toBe(true);
+    const side = sideEdge(cylinder);
+    // Side edge: its ends have three edges (ring, ring, side): no loop beyond itself.
+    expect(edgeLoop(cylinder, side)).toEqual([side]);
+    // The ring through a side edge crosses every side quad: the eight side edges.
+    expect(edgeRing(cylinder, side)).toHaveLength(8);
+    // The ring through a bottom edge: the side quad's opposite, the top edge (caps are not quads).
+    const bottom = bottomEdge(cylinder);
+    expect(edgeRing(cylinder, bottom)).toHaveLength(2);
+  });
+
+  it('loops round a grid of quads', () => {
+    const grid = plane(1, 1, 4, 4);
+    // An inner edge: across vertices of four quads, the loop crosses the whole grid (4 edges).
+    const inner = allEdges(grid).find(key => edgeEnds(key).every(v => {
+      const p = vertex(grid, v);
+      return Math.abs(p[0]) < 0.49 && Math.abs(p[2]) < 0.49;
+    }))!;
+    const loop = edgeLoop(grid, inner);
+    expect(loop.length).toBeGreaterThanOrEqual(2);
+    // Every edge of the loop is on one straight line (same x or same z for all ends).
+    const points = verticesOfEdges(loop).map(v => vertex(grid, v));
+    const sameX = points.every(p => Math.abs(p[0] - points[0]![0]) < 1e-9);
+    const sameZ = points.every(p => Math.abs(p[2] - points[0]![2]) < 1e-9);
+    expect(sameX || sameZ).toBe(true);
+  });
+
+  it('splits an edge in every face that uses it: the mesh stays closed', () => {
+    const side = sideEdge(cylinder);
+    const { mesh, vertices } = splitEdges(cylinder, [side]);
+    expect(vertices).toHaveLength(1);
+    expect(mesh.positions.length).toBe(cylinder.positions.length + 3);
+    const [a, b] = edgeEnds(side);
+    const middle = vertex(mesh, vertices[0]!);
+    const pa = vertex(cylinder, a);
+    const pb = vertex(cylinder, b);
+    for (let k = 0; k < 3; k++) expect(middle[k]).toBeCloseTo((pa[k]! + pb[k]!) / 2, 9);
+    expect(diagnose(mesh).closed).toBe(true);
+    // The two faces of the edge each have one more corner.
+    expect(mesh.faces.filter(face => face.verts.includes(vertices[0]!))).toHaveLength(2);
+    // The original is untouched.
+    expect(cylinder.faces.every(face => !face.verts.includes(vertices[0]!))).toBe(true);
+  });
+
+  it('interpolates corner colours and UVs where it inserts a corner', () => {
+    const quad = { ...makeMesh([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], [[0, 1, 2, 3]]) };
+    quad.faces = [{ ...quad.faces[0]!, corners: [0x000000, 0xff0000, 0xff0000, 0x000000], uvs: [0, 0, 1, 0, 1, 1, 0, 1] }];
+    const { mesh } = splitEdges(quad, [edgeKey(0, 1)]);
+    const face = mesh.faces[0]!;
+    expect(face.verts).toEqual([0, 4, 1, 2, 3]);
+    expect(face.corners![1]).toBe(0x800000);
+    expect(face.uvs!.slice(2, 4)).toEqual([0.5, 0]);
+  });
+
+  it('cuts a loop round a cylinder: eight more quads, a closed mesh, a new loop of eight edges', () => {
+    const side = sideEdge(cylinder);
+    const { mesh, edges } = loopCut(cylinder, side);
+    expect(mesh.faces.length).toBe(cylinder.faces.length + 8);
+    expect(edges).toHaveLength(8);
+    const report = diagnose(mesh);
+    expect(report.closed).toBe(true);
+    // Ids stay unique.
+    expect(new Set(mesh.faces.map(face => face.id)).size).toBe(mesh.faces.length);
+    // The new loop is at mid-height, and is itself a loop (each new vertex joins four quads).
+    for (const v of verticesOfEdges(edges)) expect(vertex(mesh, v)[1]).toBeCloseTo(0, 9);
+    expect(edgeLoop(mesh, edges[0]!).sort()).toEqual([...edges].sort());
+  });
+
+  it('dissolves an edge between two faces and keeps both colours per corner', () => {
+    const grid = plane(1, 1, 2, 1);
+    expect(grid.faces).toHaveLength(2);
+    const coloured: EditableMesh = { ...grid, faces: [{ ...grid.faces[0]!, color: 0xff0000 }, { ...grid.faces[1]!, color: 0x00ff00 }] };
+    const shared = edgesOfFaces(grid, [grid.faces[0]!.id]).find(key => edgesOfFaces(grid, [grid.faces[1]!.id]).includes(key))!;
+    const { mesh, dissolved } = dissolveEdges(coloured, [shared]);
+    expect(dissolved).toBe(1);
+    expect(mesh.faces).toHaveLength(1);
+    // The shared edge's ends were left on straight borders: dropped, one quad remains.
+    expect(mesh.faces[0]!.verts).toHaveLength(4);
+    expect(mesh.positions).toHaveLength(12);
+    expect(new Set(mesh.faces[0]!.corners)).toEqual(new Set([0xff0000, 0x00ff00]));
+    // Same colour: no per-corner colours.
+    const plain = dissolveEdges(grid, [shared]);
+    expect(plain.mesh.faces[0]!.corners).toBeUndefined();
+    // A border edge is left.
+    const border = allEdges(grid).find(key => key !== shared)!;
+    expect(dissolveEdges(grid, [border]).dissolved).toBe(0);
+  });
+
+  it('dissolving the loop it cut gives the cylinder back (same faces count, closed)', () => {
+    const { mesh, edges } = loopCut(cylinder, sideEdge(cylinder));
+    // A corner bent out of line is kept: only straight mid-points go.
+    const bent = { ...mesh, positions: mesh.positions.map((value, i) => (i === mesh.positions.length - 3 ? value + 0.05 : value)) };
+    expect(dissolveEdges(bent, edges).mesh.positions.length).toBe(cylinder.positions.length + 3);
+    const back = dissolveEdges(mesh, edges);
+    expect(back.dissolved).toBe(8);
+    expect(back.mesh.faces).toHaveLength(cylinder.faces.length);
+    // The loop's vertices go too: the same outlines as before the cut.
+    expect(back.mesh.positions).toHaveLength(cylinder.positions.length);
+    expect(back.mesh.faces.map(face => face.verts.length)).toEqual(cylinder.faces.map(face => face.verts.length));
+    expect(diagnose(back.mesh).closed).toBe(true);
+  });
+});

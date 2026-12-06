@@ -24,6 +24,8 @@ export interface SelectionView {
   readonly active?: string;
   readonly faces: ReadonlySet<number>;
   readonly vertices: ReadonlySet<number>;
+  /** Chosen edges (`edgeKey`) of the active mesh (edge mode). */
+  readonly edges?: ReadonlySet<number>;
   /** Show the vertices of the active mesh (vertex mode). */
   readonly showVertices: boolean;
   /** Show the topology edges of the active mesh (modelling). */
@@ -86,13 +88,18 @@ export class AssetViewportScene {
   readonly gizmo = new TransformGizmo(10);
   /** The point the camera turns around, shown while the camera moves (the rooms' pivot). */
   private readonly pivot = new EditorPivot();
+  /** The edge under a resting pointer (edge mode): one line, its two points rewritten in place. */
+  private readonly hovered = new LineSegments(new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(6), 3)), new LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.9 }));
 
   constructor() {
+    this.hovered.visible = false;
+    this.hovered.renderOrder = 4;
+    this.hovered.frustumCulled = false;
     this.scene.background = new Color('#101d27');
     const sun = new DirectionalLight(0xffffff, 2.2);
     sun.position.set(3, 6, 4);
-    this.scene.add(new HemisphereLight(0xe8f8ff, 0x445260, 1.2), new AmbientLight(0xffffff, 0.5), sun, this.grid, this.root, this.overlays, this.gizmo.group, this.pivot.group);
-    this.owned.push(this.grid, this.normalMaterial, this.gizmo, this.pivot);
+    this.scene.add(new HemisphereLight(0xe8f8ff, 0x445260, 1.2), new AmbientLight(0xffffff, 0.5), sun, this.grid, this.root, this.overlays, this.gizmo.group, this.pivot.group, this.hovered);
+    this.owned.push(this.grid, this.normalMaterial, this.gizmo, this.pivot, this.hovered.geometry, this.hovered.material);
   }
 
   get camera() {
@@ -216,6 +223,21 @@ export class AssetViewportScene {
       geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
       place(new LineSegments(geometry, new LineBasicMaterial({ color: 0x0b1218, transparent: true, opacity: 0.8 })));
     }
+    if (selection.edges?.size) {
+      // Chosen edges: drawn over everything, with their ends, so that a thin line stays visible.
+      const positions: number[] = [];
+      for (const key of selection.edges) {
+        for (const v of edgeEnds(key)) positions.push(mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!);
+      }
+      const geometry = new BufferGeometry();
+      geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+      const lines = new LineSegments(geometry, new LineBasicMaterial({ color: SELECT, depthTest: false }));
+      place(lines);
+      lines.renderOrder = 3;
+      const ends = new Points(geometry, new PointsMaterial({ color: SELECT, size: 5, sizeAttenuation: false, depthTest: false }));
+      place(ends);
+      ends.renderOrder = 3;
+    }
     if (selection.faces.size) {
       const positions: number[] = [];
       for (const face of mesh.faces) {
@@ -305,6 +327,16 @@ export class AssetViewportScene {
     return TransformGizmo.size(this.orthographic ? this.distance : this.cameraPosition().distanceTo(center));
   }
 
+  /** Lights the edge between two world points (undefined: none). */
+  hoverEdge(ends?: readonly [readonly number[], readonly number[]]) {
+    this.hovered.visible = !!ends;
+    if (!ends) return;
+    const attribute = this.hovered.geometry.getAttribute('position') as BufferAttribute;
+    attribute.setXYZ(0, ends[0][0]!, ends[0][1]!, ends[0][2]!);
+    attribute.setXYZ(1, ends[1][0]!, ends[1][1]!, ends[1][2]!);
+    attribute.needsUpdate = true;
+  }
+
   /** Shows or hides the camera's pivot (on the target, over the ground at y = 0). */
   showPivot(on: boolean) {
     return this.pivot.place(on ? [this.target.x, this.target.y, this.target.z] : undefined, this.distance, 0);
@@ -343,8 +375,8 @@ export class AssetViewportScene {
 
   /** Catalogue picture of the asset alone (96 px, transparent), drawn with the lent renderer. */
   picture(renderer: WebGLRenderer) {
-    const shown = [this.grid.visible, this.overlays.visible, this.gizmo.group.visible, this.pivot.group.visible];
-    this.grid.visible = this.overlays.visible = this.gizmo.group.visible = this.pivot.group.visible = false;
+    const shown = [this.grid.visible, this.overlays.visible, this.gizmo.group.visible, this.pivot.group.visible, this.hovered.visible];
+    this.grid.visible = this.overlays.visible = this.gizmo.group.visible = this.pivot.group.visible = this.hovered.visible = false;
     const background = this.scene.background;
     this.scene.background = null;
     const previous = { yaw: this.yaw, pitch: this.pitch, distance: this.distance, target: this.target.clone() };
@@ -359,6 +391,7 @@ export class AssetViewportScene {
     this.overlays.visible = shown[1]!;
     this.gizmo.group.visible = shown[2]!;
     this.pivot.group.visible = shown[3]!;
+    this.hovered.visible = shown[4]!;
     Object.assign(this, { yaw: previous.yaw, pitch: previous.pitch, distance: previous.distance });
     this.target.copy(previous.target);
     return url;

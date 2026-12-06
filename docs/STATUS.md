@@ -1,5 +1,25 @@
 # État du prototype AGI-R
 
+## Atelier Meshs : sélection Point / Arête / Face et outils d'arête (M05) (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `ff508ca`. Document : [docs/49 § 5.5, 6, 7.3 bis](49-atelier-meshs.md) ; ADR 0094.
+
+**État : implémenté et testé (unitaire et navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Point / Arête / Face** : boutons à icônes en tête de la barre du haut en Modélisation ; Tab passe de l'un à l'autre. Le choix suit d'un type à l'autre.
+- **Arêtes** :
+  - l'arête qu'un clic choisirait est éclairée sous le pointeur ; clic, Maj + clic pour ajouter ou retirer, rectangle (Maj + glisser) ;
+  - Alt + clic : sa boucle ; Ctrl + Alt + clic : son anneau ;
+  - Coupe en boucle (Ctrl + R), Subdiviser (n coupes, parts égales), Dissoudre, Supprimer ;
+  - le gizmo déplace, tourne et met à l'échelle les sommets des arêtes choisies.
+- **Points** : Relier deux points d'une face (J), qui coupe la face.
+- **Géométrie** (`geometry/edges.ts`, pure) : le mesh reste fermé après chaque opération ; une coupe en boucle puis sa dissolution rendent le mesh d'origine.
+- **Défaut trouvé par le test navigateur et corrigé** : la dissolution laissait des sommets alignés (hexagones, 68 triangles au lieu de 44) ; ils sont maintenant retirés, et un coin plié est gardé.
+- **Mesure** (1024 × 600, SwiftShader) : survol en mode Arête, moins de 0,1 ms médiane et 1,1 ms au maximum par mouvement.
+- **Tests** : `mesh-edges` (8), `mesh-editor-edges` (7), `meshs-edges.spec.ts` (1).
+- **Vérifications** : `typecheck` et `lint` sans erreur ; vitest : 2 839 passés, 2 ignorés ; `import-graph --check` à 0 ; navigateur Meshs : 10 passés.
+- **Prochaine tâche** : outils de Peinture (Pinceau, Remplir, Pipette ; Point / Face / Élément) et palette limitée aux couleurs du niveau ; puis M10 (pivots et pièces mobiles).
+
 ## Atelier Meshs : outils de vue des salles (cube, gizmo, palette) et barre contextuelle (M04/M06) (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `a23f564`. Document : [docs/49 § 5.4–5.5](49-atelier-meshs.md) ; ADR 0093.
