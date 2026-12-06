@@ -1,5 +1,35 @@
 # État du prototype AGI-R
 
+## Atelier Meshs : robustesse par suites de commandes au hasard (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `69a2d59`. Document : [docs/49 § 21–22](49-atelier-meshs.md).
+
+**État : implémenté et testé (unitaire).**
+
+- **`tests/mesh-editor-chaos.test.ts`** : des suites de commandes de l'atelier tirées au hasard, à graine fixe. Une erreur nomme sa graine et son étape, et se rejoue à l'identique.
+  - **Commandes** : 50 en tout. Ajout, sélection (objets, faces, points, arêtes, boucles et anneaux), modes, extrusion, incrustation, pousser/tirer, transformations, subdivision, coupe en boucle, dissolution, relier, suppression, séparation, miroir, soudure, boucher, aplatir, peinture et pinceau, palette, UV, dupliquer, grouper, fusionner, répéter, aligner, nettoyer, pièces mobiles et pivots, annuler et rétablir.
+  - **Préalables** : les commandes de modélisation reçoivent ce qu'un auteur choisit d'abord (un mesh, le mode, des éléments). Sans cela, 9 sur 10 étaient refusées et ne testaient rien ; ces comptes ont été mesurés avant et après.
+  - **Invariants après chaque commande** :
+    - schéma du document ;
+    - meshes bien formés, compilés en tampons finis ;
+    - un solide fermé reste fermé par les opérations qui ne peuvent pas l'ouvrir ;
+    - la sélection ne nomme que ce qui existe, sans doublon ;
+    - aucune erreur JavaScript, même déguisée en refus.
+  - **À la fin** : annuler jusqu'au début, puis rétablir, retrouve chaque document à l'identique.
+- **Défauts trouvés et corrigés** :
+  - **Extrusion de régions qui se touchent par un coin**, ou d'une région pincée en un point : une seule copie du coin joignait quatre parois sur une arête, et le mesh n'était plus fermé. La copie se fait maintenant par éventail de faces choisies autour de chaque point (`extrudeFaces`). Deux tests unitaires, chacun en échec sans le correctif.
+  - **Coupe en boucle d'une plaque double face** : la nouvelle arête était nommée deux fois dans la sélection. Test unitaire.
+- **Faux positif écarté** : une plaque double face (« Boucher » sur une face seule) passe pour fermée sans volume. La couper donne une arête de quatre faces, ce qui est correct ; l'invariant ne la compte donc pas comme un solide.
+- **Mesures** :
+  - commandes : 20 ms au plus à 6 000 faces ;
+  - suite commitée : 20 graines × 200 commandes, environ 9 s ;
+  - chasse non commitée : graines 1000–1079, 2000–2099 et 3000–3099, 250 à 300 commandes chacune ; vertes après correctifs (200 graines × 300, soit 60 000 commandes).
+- **Vérifications** :
+  - `typecheck`, `lint` : sans erreur ;
+  - vitest : 2 892 passés, 2 ignorés ;
+  - navigateur (tout Meshs) : 14 passés.
+- **Prochaine tâche** : biseau, ou ancres et collisions (fin de M10).
+
 ## Aperçu d'animation : « Début » puis « Lire » rejoue les actions à 0 s (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `8bf269d`.

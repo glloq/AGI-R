@@ -118,6 +118,34 @@ describe('opérations', () => {
     expect(report.faces).toBe(8);
   });
 
+  test('deux régions qui ne se touchent que par un coin s’extrudent chacune de son côté (trouvé par les suites au hasard)', () => {
+    // Two opposite sides of a pyramid share the apex only.
+    const mesh = buildPrimitive('pyramid', {});
+    const apex = mesh.faces.filter(face => face.verts.length === 3);
+    const [a] = apex;
+    const b = apex.find(face => face !== a && face.verts.filter(v => a!.verts.includes(v)).length === 1)!;
+    const result = extrudeFaces(mesh, [a!.id, b.id], 0.1);
+    const report = diagnose(result);
+    expect(report.nonManifoldEdges).toBe(0);
+    expect(report.closed).toBe(true);
+    // Each region has its own copy of the apex: 3 new corners each.
+    expect(vertexCount(result)).toBe(vertexCount(mesh) + 6);
+  });
+
+  test('une région pincée (deux de ses faces ne se touchent que par un coin) garde un mesh fermé (trouvé par les suites au hasard)', () => {
+    // A box bent by random edits: faces 0, 1 and 5 make one region, but faces 0 and 5 meet at corner 7
+    // only (faces 3 and 4, not chosen, lie between them around it).
+    const positions = [
+      -0.2414, -0.2, -0.1192, 0.099, -0.2, -0.2148, -0.0234, 0.2, 0.0032, 0.4082, -0.3532, 0.2457,
+      0.0236, 0.4307, 0.1708, -0.2658, -0.3532, 0.4349, -0.4089, -0.4307, -0.0722, 0.2666, -0.4307, -0.2618,
+    ];
+    const mesh = makeMesh(positions, [[4, 5, 3, 7], [6, 5, 4, 2, 0], [0, 2, 1], [3, 5, 6, 7], [1, 2, 4, 7], [0, 1, 7, 6]]);
+    expect(diagnose(mesh).closed).toBe(true);
+    const report = diagnose(extrudeFaces(mesh, [0, 1, 5], 0.1));
+    expect(report.nonManifoldEdges).toBe(0);
+    expect(report.closed).toBe(true);
+  });
+
   test('une extrusion sans face est refusée explicitement', () => {
     expect(() => extrudeFaces(box(), [], 1)).toThrow(GeometryError);
   });

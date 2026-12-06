@@ -380,7 +380,8 @@ Détail par fonction :
 | Barre du haut contextuelle (mode + sélection + largeur, repli « ⋯ ») | implémenté | navigateur (1024 × 600) |
 | Dupliquer, copie liée, grouper, dégrouper, parent, fusionner, séparer, répéter, miroir, aligner, au sol, origine, appliquer | implémenté | unitaire |
 | Extruder, inset, supprimer, inverser, boucher, souder, miroir de géométrie, aplatir, lisse/plat | implémenté | unitaire |
-| Biseau, coupe en boucle, subdivision, couteau, booléens | proposé | — |
+| Subdivision d'arêtes, coupe en boucle, dissolution, relier deux points | implémenté | unitaire, navigateur |
+| Biseau, couteau, booléens | proposé | — |
 | Peinture par face, par élément, par sommet ; pipette ; palette industrielle | implémenté | unitaire, navigateur |
 | Matériaux (couleur, rugosité, métal, lumineux), partage des identiques | implémenté | unitaire |
 | UV : projections boîte / plane / cylindrique, damier, faces sans UV | implémenté | unitaire |
@@ -402,6 +403,7 @@ Détail par fonction :
 | Annuler / rétablir, coalescence, budget mémoire | implémenté | unitaire, navigateur |
 | Disposition 1024×600 → 1920×1080 | implémenté | navigateur (4 tailles) |
 | Séparation Player / éditeur | implémenté | `architecture.test.ts` |
+| Robustesse : suites de commandes au hasard (invariants du document, des meshes, de la sélection, annuler / rétablir) | implémenté | unitaire (20 suites de 200 commandes ; chasse de 60 000 commandes) |
 | Qualification sur matériel ancien | non qualifié | — |
 
 ## 22. Tests
@@ -415,6 +417,7 @@ Détail par fonction :
 | `tests/mesh-edges.test.ts` (8) | conversions, boucle d'une grille, anneau d'un cylindre, subdivision (fermé, couleurs et UV interpolées), coupe en boucle, dissolution (couleurs par coin, coins alignés retirés, coin plié gardé), coupe puis dissolution = cylindre d'origine |
 | `tests/mesh-editor-edges.test.ts` (7) | Point / Arête / Face et conversions, Tout, bascule Maj, anneau, lié ; coupe et dissolution (une étape chacune) ; subdivision en trois parts égales ; suppression ; relier ; gizmo sur les arêtes |
 | `tests/mesh-palette.test.ts` (9) | palette du niveau (ordre, nuances réunies, 12 au plus, signaux à part), Remplir, Ramener à la palette, pinceau face / point / élément (un trait = une étape, sans effet sur la même couleur), pipette sur un coin, palette seulement, hors palette compté puis ramené |
+| `tests/mesh-editor-chaos.test.ts` (21) | 20 suites de 200 commandes au hasard (graines fixes), avec les préalables d'un auteur : un mesh choisi, le mode, des faces, arêtes ou points. Après chaque commande : schéma ; meshes bien formés (positions finies, coins dans les sommets et sans répétition, couleurs et UV par coin, ids uniques) et compilés en tampons finis ; un solide fermé le reste par extrusion, incrustation, pousser/tirer, subdivision, coupe en boucle, transformations, peinture, UV ; la sélection ne nomme que ce qui existe, sans doublon ; aucune erreur JavaScript, même rapportée comme un refus. À la fin : annuler jusqu'au début, puis rétablir, retrouve chaque document à l'identique |
 | `tests/mesh-editor-transform.test.ts` (6) | déplacer / tourner / échelle dans le monde, enfant d'un groupe tourné, faces, verrou, identité conservée |
 | `tests/e2e/meshs-view-tools.spec.ts` (5) | cube, zoom, hauteur ; gizmo au glisser réel (une étape d'historique) ; faces en Modélisation ; barre contextuelle et repli à 1024 × 600 ; Isoler ; Rayons X (le rectangle prend les 8 coins du cube au lieu des seuls visibles) |
 | `tests/e2e/meshs-edges.spec.ts` (1) | arête éclairée sous le pointeur, clic, Ctrl + Alt + clic (anneau de 12), coupe en boucle (+ 24 triangles), dissoudre, annuler ; Tab Point → Arête → Face ; pas d'Arête en Peinture |

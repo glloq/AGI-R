@@ -90,12 +90,21 @@ export function extrudeFaces(mesh: EditableMesh, faceIds: Faces, distance: numbe
       count.set(key, (count.get(key) ?? 0) + 1);
     }
   }
-  const normals = selectionNormals(mesh, chosen);
+  // Around a vertex, the chosen faces joined by an edge move together. Faces that only touch at
+  // the vertex (two regions meeting at a corner, or one region pinched there) each get their own
+  // copy of it: one shared copy would join four side walls on one edge (non-manifold).
+  const slot = cornerFans(mesh, chosen);
+  const sums = new Map<number, Vec3>();
+  for (const face of mesh.faces) {
+    if (!chosen.has(face.id)) continue;
+    const n = scale(faceNormal(mesh, face), Math.max(faceArea(mesh, face), EPSILON));
+    for (const v of face.verts) sums.set(slot(face, v), add(sums.get(slot(face, v)) ?? [0, 0, 0], n));
+  }
   const positions = [...mesh.positions];
   const copy = new Map<number, number>();
-  for (const [v, normal] of normals) {
-    copy.set(v, positions.length / 3);
-    const p = add(vertex(mesh, v), scale(normal, distance));
+  for (const [key, sum] of sums) {
+    copy.set(key, positions.length / 3);
+    const p = add(vertex(mesh, key % vertexCount(mesh)), scale(normalize(sum), distance));
     positions.push(p[0], p[1], p[2]);
   }
   let nextFace = mesh.nextFace;
@@ -104,21 +113,62 @@ export function extrudeFaces(mesh: EditableMesh, faceIds: Faces, distance: numbe
   for (const face of mesh.faces) {
     if (!chosen.has(face.id)) { faces.push(face); continue; }
     const n = face.verts.length;
+    const moved = (v: number) => copy.get(slot(face, v))!;
     for (let i = 0; i < n; i++) {
       const a = face.verts[i]!;
       const b = face.verts[(i + 1) % n]!;
       if (count.get(edgeKey(a, b)) !== 1) continue;
       // Border edge a → b: the side wall goes a, b, b', a' (opposite to the neighbour's b → a).
       sides.push({
-        id: nextFace++, verts: [a, b, copy.get(b)!, copy.get(a)!], material: face.material,
+        id: nextFace++, verts: [a, b, moved(b), moved(a)], material: face.material,
         ...(face.color === undefined ? {} : { color: face.color }),
         ...(face.corners ? { corners: [face.corners[i]!, face.corners[(i + 1) % n]!, face.corners[(i + 1) % n]!, face.corners[i]!] } : {}),
         ...(face.smooth ? { smooth: true } : {}),
       });
     }
-    faces.push({ ...face, verts: face.verts.map(v => copy.get(v)!) });
+    faces.push({ ...face, verts: face.verts.map(moved) });
   }
   return compact(withFaces(mesh, [...faces, ...sides], positions, nextFace)).mesh;
+}
+
+/**
+ * The fan of each corner of the chosen faces: corners of one vertex in chosen faces that share an
+ * edge through it are one fan. Returns a key per (face, vertex): fan index × vertex count + vertex
+ * (so `key % vertexCount` is the vertex).
+ */
+function cornerFans(mesh: EditableMesh, chosen: ReadonlySet<number>): (face: MeshFace, v: number) => number {
+  const vertices = vertexCount(mesh);
+  const corner = (face: MeshFace, v: number) => `${face.id}:${v}`;
+  const parent = new Map<string, string>();
+  const find = (key: string): string => {
+    let root = key;
+    while (parent.get(root) !== root) root = parent.get(root)!;
+    parent.set(key, root);
+    return root;
+  };
+  const join = (a: string, b: string) => parent.set(find(a), find(b));
+  const owner = new Map<number, MeshFace>();
+  for (const face of mesh.faces) {
+    if (!chosen.has(face.id)) continue;
+    for (const v of face.verts) parent.set(corner(face, v), corner(face, v));
+    const n = face.verts.length;
+    for (let i = 0; i < n; i++) {
+      const a = face.verts[i]!;
+      const b = face.verts[(i + 1) % n]!;
+      const key = edgeKey(a, b);
+      const other = owner.get(key);
+      if (!other) { owner.set(key, face); continue; }
+      join(corner(face, a), corner(other, a));
+      join(corner(face, b), corner(other, b));
+    }
+  }
+  const index = new Map<string, number>();
+  return (face, v) => {
+    const root = find(corner(face, v));
+    let fan = index.get(root);
+    if (fan === undefined) index.set(root, fan = index.size);
+    return fan * vertices + v;
+  };
 }
 
 /**

@@ -87,6 +87,13 @@ describe('arêtes (docs/49 § 7.3)', () => {
     expect(face.uvs!.slice(2, 4)).toEqual([0.5, 0]);
   });
 
+  it('a double-sided plate (two faces on the same corners) is cut by one new edge, named once', () => {
+    const plate = makeMesh([0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1], [[0, 1, 2, 3], [3, 2, 1, 0]]);
+    const { mesh, edges } = loopCut(plate, edgeKey(0, 1));
+    expect(mesh.faces).toHaveLength(4);
+    expect(edges).toHaveLength(1);
+  });
+
   it('cuts a loop round a cylinder: eight more quads, a closed mesh, a new loop of eight edges', () => {
     const side = sideEdge(cylinder);
     const { mesh, edges } = loopCut(cylinder, side);

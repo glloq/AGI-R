@@ -1,0 +1,312 @@
+import { describe, expect, test } from 'vitest';
+import { MeshEditorModel } from '../src/apps/mesh-editor/model';
+import { meshAssetSchema, type MeshAsset } from '../src/content/mesh-asset';
+import { diagnose } from '../src/geometry/diagnostics';
+import { allEdges } from '../src/geometry/edges';
+import type { EditableMesh } from '../src/geometry/mesh';
+import { primitives, type PrimitiveId } from '../src/geometry/primitives';
+import { compileFor } from '../src/rendering/mesh-asset/three-asset';
+
+/**
+ * Robustness of the Meshs atelier (docs/49 § 22): long random sequences of the commands the
+ * toolbox, the inspector and the view call, on random selections, with the invariants every
+ * document must keep after each of them:
+ * - the document passes its schema (what the store would refuse to save);
+ * - every mesh is well formed (finite positions, corners in range, per-corner data of the right
+ *   length, unique face ids below `nextFace`) and compiles to finite buffers;
+ * - a closed mesh stays closed through the operations that cannot open it;
+ * - the selection only names what exists;
+ * - no command throws (a refusal is a message, never a JavaScript error);
+ * - undo walks back through every document exactly, redo forwards again.
+ * Seeded: a failure names its seed and step, and replays the same.
+ */
+
+function random(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function editor() {
+  let n = 0;
+  let clock = 0;
+  // Each command far from the previous one in time: no step merges with another.
+  return new MeshEditorModel({ newId: () => `ast-${(++n).toString(16).padStart(16, '0')}`, now: () => '2026-12-06T00:00:00.000Z', clock: () => (clock += 10_000) });
+}
+
+/** JavaScript errors reported as if they were refusals. */
+const CRASH = /undefined|null|NaN|is not a function|is not iterable|Cannot read|Cannot set|Maximum call stack|Invalid array length|out of range/i;
+
+function wellFormed(mesh: EditableMesh, where: string) {
+  const count = mesh.positions.length / 3;
+  expect(Number.isInteger(count), `${where}: positions par 3`).toBe(true);
+  expect(mesh.positions.every(Number.isFinite), `${where}: positions finies`).toBe(true);
+  const ids = new Set<number>();
+  for (const face of mesh.faces) {
+    expect(face.verts.length, `${where}: face ${face.id} a au moins 3 coins`).toBeGreaterThanOrEqual(3);
+    expect(face.verts.every(v => Number.isInteger(v) && v >= 0 && v < count), `${where}: coins de la face ${face.id} dans les sommets`).toBe(true);
+    expect(new Set(face.verts).size, `${where}: face ${face.id} sans coin répété`).toBe(face.verts.length);
+    if (face.corners) expect(face.corners.length, `${where}: couleurs par coin de la face ${face.id}`).toBe(face.verts.length);
+    if (face.uvs) {
+      expect(face.uvs.length, `${where}: UV de la face ${face.id}`).toBe(face.verts.length * 2);
+      expect(face.uvs.every(Number.isFinite), `${where}: UV finies`).toBe(true);
+    }
+    expect(face.id < mesh.nextFace && !ids.has(face.id), `${where}: id de face ${face.id} unique et sous nextFace`).toBe(true);
+    ids.add(face.id);
+  }
+}
+
+function meshes(model: MeshEditorModel) {
+  return model.asset.nodes.flatMap(node => {
+    const mesh = model.meshOf(node.id);
+    return mesh ? [{ id: node.id, mesh }] : [];
+  });
+}
+
+/**
+ * Closed, and a real solid: no two faces on the same corners. A double-sided plate (« Boucher » on
+ * a single face gives one) passes `closed` with no volume; cutting it across makes an edge of four
+ * faces, as it must.
+ */
+const closedCache = new WeakMap<EditableMesh, boolean>();
+function closedOf(mesh: EditableMesh) {
+  let closed = closedCache.get(mesh);
+  if (closed === undefined) closedCache.set(mesh, closed = solid(mesh));
+  return closed;
+}
+function solid(mesh: EditableMesh) {
+  if (!mesh.faces.length || !diagnose(mesh).closed) return false;
+  const seen = new Set<string>();
+  for (const face of mesh.faces) {
+    const key = [...face.verts].sort((a, b) => a - b).join(',');
+    if (seen.has(key)) return false;
+    seen.add(key);
+  }
+  return true;
+}
+
+/** Operations that never open a closed mesh: what they do to its faces keeps every edge shared by two. */
+const KEEPS_CLOSED = new Set(['extrude', 'inset', 'subdivide', 'loopCut', 'move', 'rotate', 'scale', 'paint', 'brush', 'smooth', 'project', 'pushPull', 'transform', 'pivot', 'snap']);
+
+type Step = { name: string; run: () => void };
+
+function steps(model: MeshEditorModel, next: () => number): Step[] {
+  const pick = <T,>(list: readonly T[]): T | undefined => (list.length ? list[Math.floor(next() * list.length)] : undefined);
+  const amount = (min: number, max: number) => Math.round((min + next() * (max - min)) * 1000) / 1000;
+  const axis = () => Math.floor(next() * 3) as 0 | 1 | 2;
+  const ids: PrimitiveId[] = ['box', 'cylinder', 'cone', 'prism', 'pyramid', 'icosphere', 'tube', 'torus', 'profile-l', 'ramp', 'gear', 'sphere', 'plane'];
+  const active = () => model.activeMesh;
+  /** Chooses a node with its own geometry (not a group, not a reference). */
+  const focus = () => {
+    const node = pick(model.asset.nodes.filter(item => item.mesh));
+    if (!node) return undefined;
+    model.select([node.id]);
+    return model.activeMesh;
+  };
+  const faces = (min: number, max: number) => {
+    const mesh = focus();
+    if (!mesh || !model.selection.active || !mesh.faces.length) return false;
+    model.setMode('model');
+    model.setElement('face');
+    const start = Math.floor(next() * mesh.faces.length);
+    const count = Math.min(mesh.faces.length, min + Math.floor(next() * (max - min + 1)));
+    // Neighbouring ids are usually neighbouring faces: a patch rather than scattered faces.
+    const chosen = Array.from({ length: count }, (_, k) => mesh.faces[(start + k) % mesh.faces.length]!.id);
+    model.selectElements(model.selection.active, chosen, []);
+    return true;
+  };
+  const vertices = (min: number, max: number) => {
+    const mesh = focus();
+    if (!mesh || !model.selection.active) return false;
+    model.setMode('model');
+    model.setElement('vertex');
+    const used = [...new Set(mesh.faces.flatMap(face => face.verts))];
+    const count = Math.min(used.length, min + Math.floor(next() * (max - min + 1)));
+    const start = Math.floor(next() * Math.max(1, used.length));
+    model.selectElements(model.selection.active, [], Array.from({ length: count }, (_, k) => used[(start + k) % used.length]!));
+    return count > 0;
+  };
+  const edges = (min: number, max: number) => {
+    const mesh = focus();
+    if (!mesh || !model.selection.active) return false;
+    model.setMode('model');
+    model.setElement('edge');
+    const all = allEdges(mesh);
+    if (!all.length) return false;
+    const count = min + Math.floor(next() * (max - min + 1));
+    const chosen = Array.from({ length: count }, () => pick(all)!);
+    model.selectElements(model.selection.active, [], [], false, [...new Set(chosen)]);
+    if (next() < 0.3) model.selectLoop(next() < 0.5 ? 'loop' : 'ring');
+    return true;
+  };
+  return [
+    { name: 'add', run: () => { if (model.asset.nodes.length < 6) model.addPrimitive(pick(ids)!, {}, [amount(-1, 1), 0, amount(-1, 1)]); } },
+    { name: 'selectNode', run: () => { const node = pick(model.asset.nodes); if (node) model.select([node.id], next() < 0.2); } },
+    { name: 'mode', run: () => model.setMode(pick(['assemble', 'model', 'paint', 'uv', 'configure'] as const)!) },
+    { name: 'element', run: () => { if (model.mode === 'model') model.setElement(pick(['vertex', 'edge', 'face'] as const)!); } },
+    { name: 'selectFaces', run: () => {
+      const mesh = active();
+      if (!mesh || !model.selection.active) return;
+      const faces = mesh.faces.filter(() => next() < 0.25).map(face => face.id).slice(0, 6);
+      model.selectElements(model.selection.active, faces, []);
+    } },
+    { name: 'selectVertices', run: () => {
+      const mesh = active();
+      if (!mesh || !model.selection.active) return;
+      const used = [...new Set(mesh.faces.flatMap(face => face.verts))];
+      model.selectElements(model.selection.active, [], used.filter(() => next() < 0.15).slice(0, 6));
+    } },
+    { name: 'selectEdges', run: () => {
+      const mesh = active();
+      if (!mesh || !model.selection.active || model.mode !== 'model') return;
+      model.setElement('edge');
+      const edge = pick(allEdges(mesh));
+      if (edge !== undefined) model.selectElements(model.selection.active, [], [], false, [edge]);
+    } },
+    { name: 'selectLoop', run: () => { if (model.edges.length) model.selectLoop(next() < 0.5 ? 'loop' : 'ring'); } },
+    { name: 'selectAll', run: () => model.selectAll() },
+    { name: 'selectLinked', run: () => model.selectLinked() },
+    // Modelling commands with what an author does first: a mesh chosen, the mode, the elements.
+    { name: 'extrude', run: () => { if (faces(1, 4)) model.extrude(amount(0.01, 0.3)); } },
+    { name: 'inset', run: () => { if (faces(1, 4)) model.inset(amount(0.005, 0.05)); } },
+    { name: 'pushPull', run: () => { if (faces(1, 3)) model.pushPull(amount(-0.05, 0.2)); } },
+    { name: 'move', run: () => { if (next() < 0.5 ? faces(1, 4) : vertices(1, 6)) model.moveElements([amount(-0.2, 0.2), amount(-0.2, 0.2), amount(-0.2, 0.2)]); } },
+    { name: 'rotate', run: () => { if (faces(1, 6)) model.rotateElements(axis(), amount(-90, 90)); } },
+    { name: 'scale', run: () => { if (next() < 0.5 ? faces(1, 4) : vertices(2, 6)) model.scaleElements([amount(0.5, 1.5), amount(0.5, 1.5), amount(0.5, 1.5)]); } },
+    { name: 'subdivide', run: () => { if (edges(1, 3)) model.subdivideEdges(1 + Math.floor(next() * 3)); } },
+    { name: 'loopCut', run: () => { if (edges(1, 1)) model.loopCut(); } },
+    { name: 'dissolve', run: () => { if (edges(1, 3)) model.dissolveEdges(); } },
+    { name: 'connect', run: () => {
+      const mesh = focus();
+      const face = mesh && pick(mesh.faces.filter(item => item.verts.length >= 4));
+      if (!face || !model.selection.active) return;
+      model.setMode('model');
+      model.setElement('vertex');
+      model.selectElements(model.selection.active, [], [face.verts[0]!, face.verts[2]!]);
+      model.connectVertices();
+    } },
+    { name: 'delete', run: () => { if (next() < 0.3 && faces(1, 2)) model.deleteElements(); } },
+    { name: 'separate', run: () => { if (model.asset.nodes.length < 8 && faces(1, 3)) model.separate(); } },
+    { name: 'flip', run: () => model.flip() },
+    { name: 'smooth', run: () => model.smooth(next() < 0.5) },
+    { name: 'mirrorGeometry', run: () => model.mirrorGeometry(axis()) },
+    { name: 'weld', run: () => model.weld(amount(0.0005, 0.02)) },
+    { name: 'fill', run: () => model.fill() },
+    { name: 'flatten', run: () => model.flatten(axis()) },
+    { name: 'separate', run: () => model.separate() },
+    { name: 'paint', run: () => { model.setColor(Math.floor(next() * 0xffffff)); model.paint(next() < 0.3 ? 'object' : 'selection'); } },
+    { name: 'brush', run: () => {
+      const mesh = active();
+      const face = mesh && pick(mesh.faces);
+      if (face && model.selection.active) model.brush(model.selection.active, face.id, next() < 0.5 ? face.verts[0] : undefined);
+    } },
+    { name: 'snap', run: () => model.snapToPalette() },
+    { name: 'project', run: () => model.project(pick(['box', 'planar-x', 'planar-y', 'planar-z', 'cylinder'] as const)!) },
+    { name: 'clearUv', run: () => model.clearUv() },
+    { name: 'transform', run: () => model.moveSelection([amount(-0.3, 0.3), 0, amount(-0.3, 0.3)]) },
+    { name: 'rotateSelection', run: () => model.rotateSelection(axis(), amount(-45, 45)) },
+    { name: 'scaleSelection', run: () => model.scaleSelection([amount(0.6, 1.4), amount(0.6, 1.4), amount(0.6, 1.4)]) },
+    { name: 'duplicate', run: () => { if (model.asset.nodes.length < 8) model.duplicate(next() < 0.5); } },
+    { name: 'group', run: () => model.group() },
+    { name: 'ungroup', run: () => model.ungroup() },
+    { name: 'merge', run: () => model.merge() },
+    { name: 'applyTransform', run: () => model.applyTransform() },
+    { name: 'mirrorCopy', run: () => { if (model.asset.nodes.length < 8) model.mirrorCopy(axis(), next() < 0.5); } },
+    { name: 'array', run: () => { if (model.asset.nodes.length < 6) model.array(next() < 0.5 ? 'linear' : 'circular', 2 + Math.floor(next() * 2)); } },
+    { name: 'drop', run: () => model.dropToGround() },
+    { name: 'align', run: () => model.align(axis(), pick(['min', 'center', 'max'] as const)!) },
+    { name: 'origin', run: () => model.originToBase() },
+    { name: 'clean', run: () => model.clean() },
+    { name: 'part', run: () => { if (next() < 0.5) model.addPart(); else { const part = pick(model.asset.config.parts ?? []); if (part) model.removePart(part.id); } } },
+    { name: 'pivot', run: () => model.placePivot(model.selection.active, pick(['center', 'left', 'right', 'bottom', 'top', 'selection'] as const)!) },
+    { name: 'remove', run: () => { if (next() < 0.15) model.remove(); } },
+    { name: 'undo', run: () => model.undo() },
+    { name: 'redo', run: () => model.redo() },
+  ];
+}
+
+/** Runs `count` random commands; returns the documents of the history, oldest first. */
+function chaos(seed: number, count: number) {
+  const model = editor();
+  const next = random(seed);
+  const reports: string[] = [];
+  model.on(reason => { if (reason === 'message' && model.message) reports.push(model.message); });
+  const list = steps(model, next);
+  const checked = new WeakSet<EditableMesh>();
+  model.addPrimitive('box');
+  for (let index = 0; index < count; index++) {
+    const step = list[Math.floor(next() * list.length)]!;
+    const where = `graine ${seed}, étape ${index} (${step.name})`;
+    const before = new Map(meshes(model).map(item => [item.id, closedOf(item.mesh)]));
+    const document = model.asset;
+    const reported = reports.length;
+    expect(step.run, where).not.toThrow();
+    for (const message of reports.slice(reported)) expect(message, `${where} : erreur JavaScript rapportée comme un refus`).not.toMatch(CRASH);
+    const parsed = meshAssetSchema.safeParse(model.asset);
+    expect(parsed.success, `${where} : ${JSON.stringify(parsed.error?.issues.slice(0, 2))}`).toBe(true);
+    for (const { id, mesh } of meshes(model)) {
+      // A mesh a command left as it was (same object) was checked when it was made.
+      if (checked.has(mesh)) continue;
+      checked.add(mesh);
+      wellFormed(mesh, `${where}, nœud ${id}`);
+      if (KEEPS_CLOSED.has(step.name) && model.asset !== document && before.get(id) === true) expect(closedOf(mesh), `${where}, nœud ${id} : reste fermé`).toBe(true);
+      {
+        const compiled = compileFor(mesh, model.asset.materials);
+        for (const group of compiled.groups) {
+          expect(group.positions.every(Number.isFinite) && group.normals.every(Number.isFinite), `${where} : tampons finis`).toBe(true);
+          expect(group.indices.every(i => i < group.positions.length / 3), `${where} : indices dans les sommets`).toBe(true);
+        }
+      }
+    }
+    const nodes = new Set(model.asset.nodes.map(node => node.id));
+    expect(model.selection.nodes.every(id => nodes.has(id)), `${where} : sélection d’objets`).toBe(true);
+    for (const list of [model.selection.nodes, model.selection.faces, model.selection.vertices, model.edges] as readonly (readonly unknown[])[]) expect(new Set(list).size, `${where} : sélection sans doublon`).toBe(list.length);
+    const mesh = model.activeMesh;
+    if (mesh) {
+      const faces = new Set(mesh.faces.map(face => face.id));
+      expect(model.selection.faces.every(face => faces.has(face)), `${where} : sélection de faces`).toBe(true);
+      expect(model.selection.vertices.every(v => v < mesh.positions.length / 3), `${where} : sélection de sommets`).toBe(true);
+    }
+  }
+  return model;
+}
+
+/** Undo all the way, then redo all the way: the documents met are the same, in order. */
+function walk(model: MeshEditorModel, seed: number) {
+  const back: MeshAsset[] = [model.asset];
+  while (model.canUndo) {
+    model.undo();
+    back.push(model.asset);
+    expect(meshAssetSchema.safeParse(model.asset).success, `graine ${seed} : document annulé valide`).toBe(true);
+  }
+  for (let index = back.length - 2; index >= 0; index--) {
+    model.redo();
+    expect(JSON.stringify(model.asset), `graine ${seed} : rétablir ${back.length - 1 - index}`).toBe(JSON.stringify(back[index]));
+  }
+  // What was undone before the walk (the sequence may end with « undo ») is still there to redo.
+  while (model.canRedo) {
+    model.redo();
+    expect(meshAssetSchema.safeParse(model.asset).success, `graine ${seed} : document rétabli valide`).toBe(true);
+  }
+}
+
+describe('atelier Meshs : suites de commandes au hasard', () => {
+  for (const seed of [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181, 6765, 10946]) {
+    test(`graine ${seed} : 200 commandes, invariants à chaque pas, puis annuler et rétablir tout`, () => {
+      const model = chaos(seed, 200);
+      walk(model, seed);
+    });
+  }
+
+  test('les primitives de la bibliothèque sont fermées et bien formées (point de départ des suites)', () => {
+    for (const [id, spec] of Object.entries(primitives)) {
+      const mesh = spec.build(Object.fromEntries(spec.params.map(param => [param.key, param.value])));
+      wellFormed(mesh, id);
+    }
+  });
+});

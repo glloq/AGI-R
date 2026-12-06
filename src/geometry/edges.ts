@@ -194,7 +194,9 @@ export function loopCut(mesh: EditableMesh, start: number): { mesh: EditableMesh
     if (face.verts.length === 6 && corners.length === 2 && corners[1]! - corners[0]! === 3) {
       const [a, b] = cutFace(face, corners[0]!, corners[1]!, nextFace++);
       faces.push(a, b);
-      edges.push(edgeKey(face.verts[corners[0]!]!, face.verts[corners[1]!]!));
+      // Two faces on the same corners (a double-sided plate) are cut by the same new edge.
+      const key = edgeKey(face.verts[corners[0]!]!, face.verts[corners[1]!]!);
+      if (!edges.includes(key)) edges.push(key);
     } else faces.push(face);
   }
   return { mesh: { positions: split.mesh.positions, faces, nextFace }, edges };
