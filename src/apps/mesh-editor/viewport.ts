@@ -2,7 +2,7 @@ import { Plane, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { AssetViewportScene, type DisplayMode, type ViewPreset } from '../../rendering/mesh-asset/viewport-scene';
 import { nodesBounds } from '../../content/mesh-asset-edit';
 import { cross, edgeEnds, edgeKey, faceCenter, faceNormal, sub, type Vec3 } from '../../geometry/mesh';
-import { edgeRingSides, edgesOfFaces, type CutPlane } from '../../geometry/edges';
+import { edgeRingSides, edgesOfFaces, slideEdges, type CutPlane } from '../../geometry/edges';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { subtree, worldMatrix } from '../../content/mesh-asset';
 import { partOfNode, posedMatrices } from '../../content/mesh-asset-parts';
@@ -390,7 +390,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   }
 
   // ——— Pointer ———
-  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush' | 'knife' | 'loopcut' | 'pose'; x: number; y: number; moved: boolean; add: boolean; part?: string; base?: number; along?: Vector2; perPixel?: number; start?: Snap; plane?: Plane; from?: Vector3; key: string; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
+  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush' | 'knife' | 'loopcut' | 'pose' | 'slide'; x: number; y: number; moved: boolean; add: boolean; part?: string; base?: number; along?: Vector2; perPixel?: number; start?: Snap; plane?: Plane; from?: Vector3; key: string; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
   let drag: Drag | undefined;
   /** One touch of the brush under the pointer (a stroke shares one step of history). */
   function brushAt(x: number, y: number, key: string) {
@@ -641,6 +641,30 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     return { ...common, perPixel: part.kind === 'turn' ? 1 / Math.max(60, Math.abs(part.travel)) : 1 / 200 };
   }
 
+  /**
+   * Where a slide of the chosen edges goes on screen (docs/49 § 7.3 bis): the moved points' middle
+   * at +50 % against at rest. The pointer's motion along it gives the share, whatever the view.
+   * None when nothing would move, the edges cross, or the motion is too small to read (< 4 px).
+   */
+  function slideDirection() {
+    const active = model.selection.active;
+    const mesh = active ? model.meshOf(active) : undefined;
+    if (!active || !mesh || !model.edges.length) return undefined;
+    let result: ReturnType<typeof slideEdges>;
+    try { result = slideEdges(mesh, model.edges, 0.5); } catch { return undefined; }
+    if (!result.moved.length) return undefined;
+    const middle = (positions: readonly number[]): Vec3 => {
+      const sum: Vec3 = [0, 0, 0];
+      for (const v of result.moved) for (let k = 0; k < 3; k++) sum[k] = sum[k]! + positions[v * 3 + k]!;
+      return [sum[0] / result.moved.length, sum[1] / result.moved.length, sum[2] / result.moved.length];
+    };
+    const view = size();
+    const a = scene.project(active, middle(mesh.positions), view);
+    const b = scene.project(active, middle(result.mesh.positions), view);
+    const along = new Vector2(b.x - a.x, b.y - a.y);
+    return a.behind || b.behind || along.lengthSq() < 16 ? undefined : along;
+  }
+
   layer.addEventListener('contextmenu', event => event.preventDefault());
   layer.addEventListener('pointerdown', event => {
     layer.focus({ preventScroll: true });
@@ -716,6 +740,14 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
         return;
       }
     }
+    // Arête: dragging a chosen edge slides the chosen edges along their neighbours (« Glisser »).
+    if (found && model.mode === 'model' && model.element === 'edge' && found.node === model.selection.active && found.edgeNear && found.edge !== undefined && model.edges.includes(found.edge) && !add && !event.altKey) {
+      const along = slideDirection();
+      if (along) {
+        drag = { kind: 'slide', x: event.clientX, y: event.clientY, moved: false, add, key, along };
+        return;
+      }
+    }
     drag = { kind: 'orbit', x: event.clientX, y: event.clientY, moved: false, add, key };
   });
   layer.addEventListener('pointerleave', () => {
@@ -775,6 +807,12 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       drag.x = event.clientX;
       drag.y = event.clientY;
       invalidate();
+    } else if (drag.kind === 'slide' && drag.along) {
+      // Half the slide per length of `along`; steps of 1 % (Ctrl: free).
+      const share = (dx * drag.along.x + dy * drag.along.y) / drag.along.lengthSq() * 0.5;
+      const amount = Math.max(-0.95, Math.min(0.95, event.ctrlKey || event.metaKey ? share : Math.round(share * 100) / 100));
+      model.slideEdges(amount);
+      host.dataset.meshSliding = String(Math.round(amount * 100));
     } else if (drag.kind === 'pose' && drag.part) {
       const along = drag.along;
       const share = along
@@ -832,6 +870,11 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     showSnaps(undefined, undefined);
     if (layer.hasPointerCapture(event.pointerId)) layer.releasePointerCapture(event.pointerId);
     if (current.kind === 'tool') current.tool!.end();
+    else if (current.kind === 'slide') {
+      delete host.dataset.meshSliding;
+      if (current.moved) model.endSlide();
+      else if (event.type === 'pointerup') click(event.clientX, event.clientY, current.add);
+    }
     else if (current.kind === 'pose') {
       delete host.dataset.meshPosing;
       if (current.moved) model.seal();

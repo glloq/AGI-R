@@ -1,5 +1,23 @@
 # État du prototype AGI-R
 
+## Meshs : glisser des arêtes directement dans la vue (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `29b722f`. Document : docs/49 § 7.3 bis.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- En mode Arête, avec l'outil Sélection, **glisser une arête choisie** fait glisser les arêtes choisies le long de leurs voisines. C'est le pendant de « pousser une face » en mode Face.
+- **Calcul de la part** : au début du geste, l'atelier projette à l'écran le déplacement du milieu des points pour +50 %. Le pointeur, le long de cette direction, donne la part, quelle que soit la vue.
+- **Réglages** : pas de 1 % (Ctrl : libre), une étape d'historique par geste.
+- **Retombées** :
+  - sans direction lisible, le glisser tourne la vue, comme avant ;
+  - un clic choisit l'arête.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 196 fichiers, 3017 tests passés, 2 ignorés ;
+  - navigateur : `meshs-edges` 9/9, et `meshs-monkey` passé.
+- **Prochaine tâche** : fenêtre détachée d'Animer (voie C), ou plusieurs coupes en boucle en un geste (molette).
+
 ## Meshs : couteau en ligne brisée (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `0c0b67a`. Document : docs/49 § 7.3 ter.

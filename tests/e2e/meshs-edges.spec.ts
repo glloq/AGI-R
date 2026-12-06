@@ -488,3 +488,47 @@ test('Meshs : couteau en ligne brisée — des clics posent les points, Entrée 
   await page.mouse.up();
   await expect(message).toContainText('Couteau : 1 arête(s) ajoutée(s).');
 });
+
+test('Meshs : glisser une boucle choisie directement dans la vue — une étape, un clic choisit encore', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
+  await page.locator('[data-mesh-mode="model"]').click();
+  const view = page.locator('[data-mesh-view]');
+  const host = page.locator('[data-mesh-viewport]');
+  const message = page.locator('[data-mesh-message]');
+  const undo = page.locator('[data-mesh-undo]');
+  await page.locator('[data-mesh-tools]').getByRole('button', { name: 'Arête' }).click();
+  await view.focus();
+  await page.keyboard.press('f');
+  await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
+  await view.focus();
+  // A loop around the middle (the loop cut tool, a click), chosen as edges.
+  await page.keyboard.press('c');
+  const rect = (await view.boundingBox())!;
+  const x = rect.x + rect.width / 2 + 3;
+  const y = rect.y + rect.height / 2;
+  await page.mouse.move(x, y, { steps: 2 });
+  await expect(host).toHaveAttribute('data-mesh-loop-cut', /:50$/);
+  await page.mouse.click(x, y);
+  await expect(message).toContainText('Coupe en boucle');
+  await expect(page.locator('[data-mesh-status]')).toContainText('12 arête(s)');
+  // « Sélection »: the chosen loop dragged up by 40 px slides along the sides.
+  await page.keyboard.press('v');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 20, { steps: 3 });
+  await expect(host).toHaveAttribute('data-mesh-sliding', /^-?\d+$/);
+  await page.mouse.move(x, y - 40, { steps: 3 });
+  const amount = Number(await host.getAttribute('data-mesh-sliding'));
+  expect(Math.abs(amount)).toBeGreaterThan(5);
+  await page.mouse.up();
+  await expect(host).not.toHaveAttribute('data-mesh-sliding', /.*/);
+  await expect(message).toContainText(`Glisser : 12 point(s) à ${Math.abs(amount)} %`);
+  await expect(undo).toHaveAttribute('title', /Glisser/);
+  // The whole drag is one step.
+  await undo.click();
+  await expect(undo).toHaveAttribute('title', /Coupe en boucle/);
+  // A click without a drag on a chosen edge still chooses it alone.
+  await page.mouse.click(x, y);
+  await expect(page.locator('[data-mesh-status]')).toContainText('1 arête(s)');
+});
