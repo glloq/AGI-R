@@ -1,7 +1,7 @@
 import './level-dialog.css';
 import { normalizeAnswer } from '../content/answers';
 import { levelIssues, type LevelIssue } from '../content/level-checks';
-import { capabilityHudState, capabilityHudStateLabels, capabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource, type CapabilityStart } from '../content/level-settings';
+import { capabilityHudState, capabilityHudStateLabels, capabilityKnownAtStart, capabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource, type CapabilityStart } from '../content/level-settings';
 import { capabilityCatalog } from '../content/capability-catalog';
 import { capabilityGlyph, ensureCapabilitySprite } from './capability-sprite';
 import { browserStyles, ports, type Room } from '../content/room';
@@ -339,7 +339,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     for (const id of capabilityIds) {
       const select = el('select');
       const fallback = DEFAULT_CAPABILITY_SOURCES[id];
-      select.add(new Option(`Défaut (${names[fallback].toLowerCase()})`, ''));
+      select.add(new Option(`Défaut (${names[fallback].toLowerCase()}, hors de la barre)`, ''));
       for (const value of ['start', 'disk', 'off'] as const) select.add(new Option(names[value], value));
       select.value = room.settings?.capabilities?.[id] ?? '';
       select.onchange = () => setCapability(id, select.value as CapabilitySource | '');
@@ -355,7 +355,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
         const status = capabilityStatus(id, { room: level.settings?.capabilities, faulty: new Set(start?.faulty ? [id] : []) });
         state.textContent = `Au départ : ${states[status]}`;
         state.dataset.state = status;
-        const shown = capabilityHudState(status, !start?.hidden, false);
+        const shown = capabilityHudState(status, capabilityKnownAtStart(id, level.settings?.capabilities, undefined, level.settings?.capabilityStates), false);
         glyph.dataset.state = shown;
         glyph.title = `HUD au départ : ${capabilityHudStateLabels[shown].toLowerCase()}`;
       };
@@ -379,7 +379,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     }
     block.append(el('h3', {}, 'Capacités du robot'),
       hint('« Par disquette » : la capacité s’installe en insérant une disquette de capacité qui l’accorde dans une console AGI-R qui l’accepte. « Désactivée » l’interdit dans ce niveau sans retirer une capacité acquise.'),
-      hint('« Inconnue » : absente de la barre des capacités au départ. « En panne » : refusée et affichée en rouge. Les réactions (action « Capacité du robot ») les changent en jeu : faire connaître, cacher, mettre en panne, réparer, couper, rétablir, installer.'),
+      hint('La barre des capacités (en haut à gauche) ne montre que ce que le niveau propose : « Dès le début » ou « Par disquette ». « Défaut » garde la capacité utilisable sans l’afficher ; « Désactivée » la retire. « Inconnue » : proposée mais absente de la barre au départ. « En panne » : refusée et affichée en rouge. Les réactions (action « Capacité du robot ») les changent en jeu : faire connaître, cacher, mettre en panne, réparer, couper, rétablir, installer.'),
       table, idleBlock(room));
     const battery = room.battery;
     const enabled = el('input', { type: 'checkbox', checked: Boolean(battery) });

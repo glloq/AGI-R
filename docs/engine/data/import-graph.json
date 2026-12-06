@@ -1,7 +1,7 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 404,
- "lines": 90491,
+ "lines": 90513,
  "edges": {
   "static": 1174,
   "type": 364,
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 142,
-   "lines": 24006
+   "lines": 24029
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "runtime",
    "modules": 49,
-   "lines": 12131
+   "lines": 12130
   }
  ],
  "folderEdges": [
@@ -563,7 +563,7 @@
  "reach": {
   "player": {
    "modules": 189,
-   "lines": 47250,
+   "lines": 47271,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -759,7 +759,7 @@
   },
   "lab": {
    "modules": 195,
-   "lines": 46835,
+   "lines": 46856,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -961,7 +961,7 @@
   },
   "studio2d": {
    "modules": 90,
-   "lines": 27370,
+   "lines": 27392,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1058,7 +1058,7 @@
   },
   "benchmark": {
    "modules": 180,
-   "lines": 45601,
+   "lines": 45622,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1245,7 +1245,7 @@
   },
   "session": {
    "modules": 175,
-   "lines": 44872,
+   "lines": 44893,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",

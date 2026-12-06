@@ -2,7 +2,7 @@ import * as z from 'zod/mini';
 import { EventBus } from '../core/bus';
 import { capabilityCatalog } from '../content/capability-catalog';
 import {
-  capabilityHudState, capabilityIds, capabilityStatus,
+  capabilityHudState, capabilityIds, capabilityKnownAtStart, capabilityStatus,
   type CapabilityHudState, type CapabilityId, type CapabilityOp, type CapabilitySources, type CapabilityStart, type CapabilityStatus,
 } from '../content/level-settings';
 
@@ -54,10 +54,9 @@ export class RobotCapabilities {
 
   constructor(private readonly setup: CapabilitySetup) {
     for (const id of capabilityIds) {
-      const start = setup.start?.[id];
-      // A module installed in an earlier room is known, whatever this level hides.
-      if (!start?.hidden || setup.acquired.has(id)) this.known.add(id);
-      if (start?.faulty) this.faulty.add(id);
+      // Only what the level offers is in the bar; a module installed earlier in the visit too.
+      if (capabilityKnownAtStart(id, setup.sources, setup.campaign, setup.start, setup.acquired)) this.known.add(id);
+      if (setup.start?.[id]?.faulty) this.faulty.add(id);
     }
     this.initial = this.state;
     for (const id of capabilityIds) this.shown.set(id, this.hudState(id));

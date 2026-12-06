@@ -1,5 +1,18 @@
 # État du prototype AGI-R
 
+## Barre des capacités : en haut à gauche, seulement ce que le niveau propose (2026-12-06)
+
+Base `c5a365a` (`main`). Révision de l'[ADR 0087](adr/0087-hud-des-capacites.md) ; pas de nouveau schéma (présentation seulement, aucune migration).
+
+- **Demande** : barre en haut à gauche ; ne plus montrer toutes les capacités à 100 %, seulement celles que le niveau propose.
+- **Règle** (`content/level-settings.ts`) : `capabilityOffered` = source déclarée « Dès le début » ou « Par disquette » (salle ou campagne), ou « En panne » au départ ; jamais `off`. `capabilityKnownAtStart` = proposée et non « Inconnue », ou module déjà installé dans la visite. `capabilityHudState` : `off` → absente (au lieu de gris) ; le gris ne sert plus qu'à une coupure en jeu. `RobotCapabilities` part de cette règle ; `reveal` et `grant` ajoutent toujours à la barre.
+- **« Défaut » inchangé en jeu** : utilisable comme avant, simplement hors de la barre. Une salle sans réglage n'a plus de barre.
+- **Position** (`src/style.css`) : `left: 12px; top: 12px`, infobulle sous l'icône ; la ligne d'état n'est plus décalée.
+- **Lab** : option « Défaut (…, hors de la barre) », aide de l'onglet Robot réécrite, aperçu des icônes selon la même règle. Scène `capacites` : déclare pince, zoom (inconnu), lampe (en panne), appareil photo (disquette), saut (interdit) ; départ `gripper:available camera:locked lamp:faulty`.
+- **Tests** : `tests/capability-hud.test.ts` (21 : proposée/connue, salle sans réglage sans barre mais tout utilisable, interdite absente) ; `tests/e2e/capability-hud.spec.ts` (position en haut à gauche, états de départ, « Défaut » hors de la barre, essai du niveau).
+- **Commandes** : `npm run typecheck` OK ; `npm run lint` OK ; `npm run audit:imports` : 404 modules, 0 cycle ; `npm test` : **175 fichiers, 2 720 passés, 2 ignorés** ; `npm run build` OK ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test tests/e2e/capability-hud.spec.ts tests/e2e/reactions.spec.ts --trace off --workers 3` : **6 passés** ; suite complète : en cours au moment du commit (résultat ajouté au commit suivant).
+- **Limites** : non qualifié sur matériel ; les modes du robot (tank compact, tank debout, humanoïde) n'existent pas dans le moteur : aucune icône ni sélecteur tant qu'ils n'ont pas de gardes (docs/30 § 2).
+
 ## Correctif CI après la fusion des terminaux : barre du haut sur une ligne en 1 440 px (2026-12-05)
 
 Base `f2054ed` (fusion de glloq/AGI-R#8 dans `main`).
