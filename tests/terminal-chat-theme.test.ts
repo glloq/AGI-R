@@ -8,7 +8,7 @@ import { terminalsLabRoom } from '../src/content/terminals-lab';
 
 describe('thèmes messagerie (v46)', () => {
   it('deux thèmes de plus, nommés en français ; les quatre anciens restent', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(46);
+    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(46);
     expect(terminalThemes).toEqual(['phosphor', 'amber', 'ice', 'paper', 'chat-green', 'chat-brown']);
     expect(terminalThemeWords['chat-green']).toBe('Messagerie (en-tête vert)');
     expect(terminalThemeWords['chat-brown']).toBe('Messagerie (en-tête marron)');
@@ -23,7 +23,7 @@ describe('thèmes messagerie (v46)', () => {
       return copy;
     }) };
     const migrated = migrateRoom(old) as Room;
-    expect(migrated).toEqual({ ...old, schemaVersion: 46 });
+    expect(migrated).toEqual({ ...old, schemaVersion: ROOM_SCHEMA_VERSION });
     expect(roomSchema.parse(migrated).terminals![0]!.theme).toBe('phosphor');
   });
 

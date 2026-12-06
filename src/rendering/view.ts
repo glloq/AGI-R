@@ -875,6 +875,22 @@ export class View {
     this.changes++;
   }
 
+  /**
+   * Roots of what the view draws for the level, for the Lab's scene census (docs/51): one object
+   * per entity (all of them in the edit view; the moving and packed ones in play), the merged
+   * static batches and the robot. Never the Lab's helpers (gizmo, selection, wires, guides).
+   */
+  censusRoots() {
+    return {
+      entities: [...this.dynamic, ...this.packed].map(item => ({ id: item.entity.id, object: item.object })),
+      global: [
+        { id: 'robot', label: 'Robot R-01', object: this.robot as T.Object3D },
+        ...this.staticMeshes.map((mesh, index) => ({ id: `decor:${index}`, label: `Décor fusionné ${index + 1}`, object: mesh as T.Object3D })),
+      ],
+      perEntity: this.editable,
+    };
+  }
+
   /** Counters of the animation binder (diagnostics). */
   get animationStats() {
     return { visuals: this.binder.count, written: this.binder.written, skipped: this.binder.skipped };

@@ -54,6 +54,8 @@ export type LevelDialogActions = {
   export(): void;
   /** How the edit view is lit (editor tool, no effect in play). */
   view: { get(): EditLight; set(mode: EditLight): void };
+  /** The Resource Monitor's modal (docs/51). */
+  resources?(): void;
 };
 
 /** Removes empty settings blocks so a level without settings stays without `settings`. */
@@ -187,7 +189,12 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     }
     panel.setAttribute('aria-labelledby', `level-tab-${current}`);
     panel.dataset.tab = current;
-    const engine = (level: Room) => engineTab(level, { commit: next => commit(withSettings(editor.document!, { engine: next })), canvas: () => document.querySelector<HTMLCanvasElement>('canvas[data-robot-model]') });
+    const engine = (level: Room) => engineTab(level, {
+      commit: next => commit(withSettings(editor.document!, { engine: next })),
+      canvas: () => document.querySelector<HTMLCanvasElement>('canvas[data-robot-model]'),
+      target: next => commit(withSettings(editor.document!, { resources: { target: next } })),
+      ...(actions.resources ? { resources: () => { dialog.close(); actions.resources!(); } } : {}),
+    });
     const objectives = (level: Room) => objectivesTab(level, next => {
       const rest = without(editor.document!, 'objectives');
       return commit(next ? { ...rest, objectives: next } : rest);

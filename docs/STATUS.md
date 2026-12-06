@@ -1,5 +1,57 @@
 # État du prototype AGI-R
 
+## Resource Monitor et budgets de conception (2026-12-06)
+
+Branche `claude/pensive-maxwell-icuscr`, partie de `main` (`f83f06d`). ADR **0095**, [docs/51](51-resource-monitor.md). Salle **v47** (`settings.resources.target`). Prochain ADR libre : **0096**.
+
+**État : implémenté et testé (unitaires, navigateur en rendu logiciel). Seuils initiaux non mesurés. NON QUALIFIÉ sur matériel.**
+
+- **Audit** (docs/51 § 2) : le moniteur réutilise
+  - le manifeste (`compileLevel`), le planificateur de lumières ;
+  - le plan (`planRoomGroups`, `planSegments`, `roomAt`, `drawPlan` avec une couche `resources`) ;
+  - `textureBytes`, `animatedEntities`, `staticEntity` ;
+  - les diagnostics de session (événement `diagnostic`) ;
+  - `gameTerminals` et les magasins IndexedDB pour l'export ;
+  - `editor.commit` pour toute écriture.
+
+  `GpuTimer` reste dans la page Benchmark.
+- **Noyau** (`src/content/resources/`) :
+  - `profile.ts` : cinq profils, défaut Low Spec, seul import du Player ;
+  - `budgets.ts` : registre unique des seuils, v1, comparaison docs/03 ;
+  - `metrics.ts` : provenance, utilisation, états, maximum par catégorie ;
+  - `analysis.ts` : portées élément / salle / scénario / niveau, alertes, recommandations, `applyOptimization`, `assetImpact`.
+- **Recensement** (`src/rendering/resource-census.ts`, `view.censusRoots()`) : triangles, instances, géométries et textures dédupliquées. L'édition estime le décor statique fusionné par matériau, comme le jeu : **bureaux 78 % en jeu, 77 % en édition** (225 % avant cette correction).
+- **Interface Lab** (`src/apps/resource-monitor/`, chargé par `import()`) :
+  - barre sous l'en-tête et résumé au survol, au clic et au clavier ;
+  - fenêtre Synthèse / Éléments / Mesures avec la carte réelle des salles ;
+  - « Ouvrir » vers l'élément ;
+  - « Appliquer » (ombre décorative) par l'éditeur ;
+  - profil dans l'onglet Moteur de la fenêtre Niveau ;
+  - rapport et confirmation avant « Exporter pour le jeu ».
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npm test` : **182 fichiers, 2 776 passés, 2 ignorés** (`tests/resource-monitor.test.ts` 16, `tests/resource-census.test.ts` 1) ;
+  - `npm run build` réussi ;
+  - navigateur (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium`, rendu logiciel) : `tests/e2e/resource-monitor.spec.ts` 2 passés ; specs liées `engine-settings`, `level-settings`, `studio-header`, `interface`, `agir-studio` et `resource-monitor` : **52 passés** (7,9 min).
+- **Mesures** (ce conteneur, rendu logiciel SwiftShader : ne qualifie rien) :
+  - analyse 1,2–4,4 ms, recensement 0,8–1,6 ms (bureaux, optique ; jeu et édition) ;
+  - 0 analyse pendant 10 s de jeu immobile : les diagnostics à 2 Hz ne font qu'une comparaison d'identités ;
+  - ouvrir la fenêtre fait 2 analyses (forcée, puis après la mesure de l'export) ;
+  - fermeture statique du Player 1 701 420 → 1 702 103 octets (**+683**), 507 370 → 507 680 gzip (**+310**), aucun chunk du moniteur ;
+  - chunks Lab : `resource-monitor` 48,9 kB (17,8 kB gzip), CSS 5,3 kB, `budgets` 12,8 kB (4,9 kB gzip).
+- **Limites** :
+  - seuils non calibrés ; écarts avec docs/03 signalés par l'alerte de contrat (Ultra Low appels 60 > 50, Low Spec corps 25 > 15, lumières 4 > 3) ;
+  - appels de rendu estimés sans élimination hors champ (77 estimés pour 29 mesurés dans les bureaux) ;
+  - temps GPU seulement dans Benchmark ;
+  - `assetImpact` testé mais pas affiché au survol du catalogue ;
+  - une seule optimisation applicable, aucune classée « sûre » ;
+  - pas de barre sur la page 2D `/atelier` ; Mesh Studio absent du dépôt.
+- **Prochaines tâches** :
+  - calibrer les seuils par B01–B06 sur Intel HD 520 / HD 4400 (ADR) ;
+  - afficher l'impact d'un asset au survol du catalogue ;
+  - modéliser l'élimination hors champ dans l'estimation des appels ;
+  - d'autres optimisations réversibles (fusion de matériaux, éclairage fixe).
+
 ## Terminal en messagerie cartoon (M1–M3) (2026-12-06)
 
 Branche `claude/gifted-hopper-8nghgz`, partie de `main` après la fusion des fils de discussion ([glloq/AGI-R#11](https://github.com/glloq/AGI-R/pull/11)). ADR **0094**, [docs/50](50-terminal-messagerie.md). Salle **v46**. Prochain ADR libre : **0095**.

@@ -49,6 +49,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <button type="button" class="icon-button has-icon" data-open-settings aria-label="Réglages" title="Réglages">${icon('settings')}</button>
         </div>
       </div>
+      <div class="resource-bar" data-resource-bar data-state="unknown" aria-label="Budget de ressources du niveau"></div>
       <dialog class="studio-modal" data-load aria-label="Charger une scène">
         <h2>Charger une scène</h2>
         <label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select>
@@ -62,6 +63,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
       <dialog class="studio-modal" data-export aria-label="Exporter la scène">
         <h2>Exporter la scène</h2>
         <p class="hint">La salle telle qu’elle est (éditée ou non), validée par le schéma.</p>
+        <div class="resource-export" data-resource-export></div>
         <p class="actions"><button type="button" data-room-export>Exporter la salle JSON</button>
           <button type="button" data-room-bundle title="Un seul fichier : la salle et les textures importées qu’elle utilise">Exporter la salle avec ses images</button>
           <button type="button" data-room-game-export title="La salle sans ce qui ne sert qu’à l’édition : scénarios de test des terminaux, positions des nœuds de leurs graphes">Exporter pour le jeu</button></p>

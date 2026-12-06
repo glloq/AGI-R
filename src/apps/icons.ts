@@ -51,6 +51,7 @@ const paths = {
   leanLeft: '<path d="M7 7.5A7 7 0 1 1 5 12"/><path d="M3.5 6.5L7 7.5l-1 3.6"/><path d="M9 15.5l6-3.5"/>',
   leanRight: '<path d="M17 7.5A7 7 0 1 0 19 12"/><path d="M20.5 6.5L17 7.5l1 3.6"/><path d="M15 15.5l-6-3.5"/>',
   level: '<path d="M4 12h16"/><circle cx="12" cy="12" r="2"/>',
+  gauge: '<path d="M3.5 17a8.5 8.5 0 1 1 17 0"/><path d="M12 17l4.5-5.5"/><path d="M6.5 12.5l1 .6M12 8.5v1.2M17.5 12.5l-1 .6"/>',
   sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   /** Projection corrections: keystone left or right side taller, top or bottom wider, mirrors. */
   keystoneLeft: '<path d="M4 4l16 4v8L4 20z"/>',

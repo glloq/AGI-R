@@ -1349,6 +1349,8 @@ export function startSession(
       guides: (segments: Parameters<View['setGuides']>[0]) => view.setGuides(segments),
       /** Counters of the animated visuals (diagnostics of the Studio). */
       get animationStats() { return view.animationStats; },
+      /** Roots of the scene census of the Resource Monitor (docs/51), read on demand only. */
+      censusRoots: () => view.censusRoots(),
       /** Walls and ceiling cut away by the editor camera (not pickable). */
       get cutaway() { return view.cutaway; },
       /** Current editor focus (the point the camera turns around). */

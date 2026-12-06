@@ -29,6 +29,8 @@ export interface LabEditingHost {
   readonly editLight: { get(): EditLight; set(mode: EditLight): void };
   /** A room made here (model, floor plan) keeps its own title and guide when played. */
   authored(room: { id: string; guide: string }): void;
+  /** Opens the Resource Monitor's modal (docs/51), from the level settings. */
+  resources?(): void;
 }
 
 /**
@@ -84,6 +86,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       test: () => { if (editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); },
       export: () => host.querySelector<HTMLDialogElement>('[data-export]')!.showModal(),
       view: editView,
+      ...(lab.resources ? { resources: lab.resources } : {}),
     }));
     levelDialog = await levelLoading;
     if (disposed) {
@@ -276,10 +279,35 @@ export function mountLabEditing(lab: LabEditingHost) {
   // Header « Plan » : edits the plan of the room being edited, or starts a new one.
   host.querySelector<HTMLButtonElement>('[data-open-plan]')!.onclick = () => floorPlan.open();
 
+  /**
+   * From the Resource Monitor (docs/51 § 9): the element in the editor, selected in the view and
+   * the scene tree, framed, its inspector shown; a terminal opens its page. Nothing is changed.
+   */
+  async function reveal(id: string) {
+    if (!editor.editing) await editor.edit();
+    const entity = editor.document?.entities.find(item => item.id === id);
+    if (!entity) return false;
+    if (entity.mechanism?.type === 'terminal') {
+      await (await terminalsMode())?.open(id);
+      return true;
+    }
+    if (animation?.on) await animation.setOn(false);
+    if (automation?.on) await automation.setOn(false);
+    if (terminals?.on) await terminals.setOn(false);
+    editor.select(id);
+    editor.frame();
+    host.querySelector<HTMLButtonElement>('[data-left-tab="tree"]')?.click();
+    for (const side of ['left', 'right'] as const) {
+      if (shell.hasAttribute(`data-hide-${side}`)) host.querySelector<HTMLButtonElement>(`[data-toggle-panel="${side}"]`)?.click();
+    }
+    return true;
+  }
+
   return {
     editor,
     edit,
     syncMode,
+    reveal,
     /** The catalogue lists the imported models again (« Mes modèles »). */
     refreshCatalog: () => catalog.refresh(),
     dispose() {
