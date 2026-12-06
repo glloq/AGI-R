@@ -1,7 +1,7 @@
 // Les yeux de R-01 (schéma v47, docs/36 § 12.9) : une clé de geste peut les fermer ; les humeurs
 // d'endormissement, de panne, de batterie faible les ferment aussi ; le modèle les écrase.
 import { describe, expect, test } from 'vitest';
-import { gestureChannels, gestureSchema, mirrorGesture } from '../src/content/animation/gesture';
+import { gestureChannels, gestureSchema, gestureTemplates, mirrorGesture } from '../src/content/animation/gesture';
 import { migrateRoom, roomSchema, ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { LowPolyRobot } from '../src/rendering/robot-lowpoly';
 import { gesturePose, poseChannel } from '../src/runtime/robot-gesture';
@@ -23,6 +23,17 @@ describe('yeux de R-01 (v47)', () => {
     expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 46 }))).toEqual(base);
     // A mirrored gesture keeps its eyes.
     expect(mirrorGesture(wink).keys[1]!.eyes).toBe(100);
+  });
+
+  test('modèles « Clin d’œil » et « S’assoupit » : les yeux se ferment puis se rouvrent ; « Salut » reste le premier', () => {
+    expect(gestureTemplates[0]!.id).toBe('salut');
+    const wink = { keys: [...gestureTemplates.find(item => item.id === 'clin-d-oeil')!.keys] };
+    const doze = { keys: [...gestureTemplates.find(item => item.id === 's-assoupit')!.keys] };
+    expect(gesturePose(wink, 0.2).eyes).toBeCloseTo(1, 5);
+    expect(gesturePose(wink, 0.7).eyes).toBe(0);
+    expect(gesturePose(doze, 1.6).eyes).toBeCloseTo(1, 5);
+    expect(gesturePose(doze, 1.6).headPitch).toBeLessThan(gesturePose(doze, 0.8).headPitch);
+    expect(gesturePose(doze, 2.2).eyes).toBe(0);
   });
 
   test('pose d’un geste : les yeux se ferment entre les clés, en pour cent dans l’atelier', () => {

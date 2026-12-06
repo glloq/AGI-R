@@ -1,5 +1,12 @@
 # État du prototype AGI-R
 
+## 2026-12-06 — Modèles de gestes avec les yeux : « Clin d’œil », « S’assoupit »
+
+- **Implémenté** : deux modèles de départ dans « Nouveau geste » (Animer), qui se servent du canal « Yeux : fermer » (v47). « Clin d’œil » penche la tête et ferme les yeux 0,2 s. « S’assoupit » laisse tomber la tête, ferme les yeux, puis se réveille d’un sursaut (2,2 s). « Salut » reste le modèle par défaut. Docs : docs/36 § 12.3 et § 12.9.
+- **Testé** : `tests/robot-eyes.test.ts` (5, +1 : les yeux de chaque modèle se ferment et se rouvrent, « Salut » reste le premier). Les modèles sont aussi validés par `robot-gesture.test.ts`. e2e `robot-gestures.spec.ts` : 11/11.
+- **Contrôles** : tsc, lint, vitest (208 fichiers, 3114 réussis, 2 ignorés) et build réussis.
+- **Limites** : aucune nouvelle mesure, car aucun coût nouveau : ce sont des données de modèle, jouées par le moteur de gestes existant.
+
 ## Les yeux de R‑01 : gestes et humeurs (schéma v47, 2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`. Document : docs/36 § 12.9.

@@ -87,6 +87,9 @@ export const gestureTemplates: readonly { id: string; label: string; keys: reado
   { id: 'montre', label: 'Montre à gauche', keys: [{ t: 0 }, { t: 0.4, yaw: 60, headPitch: -10 }, { t: 1.4, yaw: 60, headPitch: -10 }, { t: 1.8 }] },
   { id: 's-incline', label: 'S’incline', keys: [{ t: 0 }, { t: 0.5, pitch: -6, neck: -4, headPitch: -25 }, { t: 1.1, pitch: -6, neck: -4, headPitch: -25 }, { t: 1.6 }] },
   { id: 'impatient', label: 'Impatient', keys: [{ t: 0 }, { t: 0.15, rightPitch: 10, rightLift: 1 }, { t: 0.3 }, { t: 0.45, rightPitch: 10, rightLift: 1 }, { t: 0.6 }, { t: 0.75, rightPitch: 10, rightLift: 1 }, { t: 0.9 }] },
+  // With the eyes (v47): a wink, and nodding off then waking with a start.
+  { id: 'clin-d-oeil', label: 'Clin d’œil', keys: [{ t: 0 }, { t: 0.2, headRoll: 10, eyes: 100 }, { t: 0.4, headRoll: 10 }, { t: 0.7 }] },
+  { id: 's-assoupit', label: 'S’assoupit', keys: [{ t: 0 }, { t: 0.8, neck: -3, headPitch: -20, eyes: 70 }, { t: 1.6, neck: -5, headPitch: -30, eyes: 100 }, { t: 1.8, ease: 'snap', lift: 1, headPitch: 5 }, { t: 2.2 }] },
 ];
 
 /**

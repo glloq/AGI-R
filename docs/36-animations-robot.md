@@ -277,7 +277,7 @@ Autres limites :
 
 ### 12.3 Atelier
 
-- **Modèles de départ** : « Salut », « Montre à gauche », « S’incline », « Impatient », ou une pose libre.
+- **Modèles de départ** : « Salut », « Montre à gauche », « S’incline », « Impatient », « Clin d’œil », « S’assoupit » (ces deux derniers ferment les yeux, v47), ou une pose libre.
 - **Clés** : une ligne de boutons ; ajouter une clé copie la pose choisie, un peu plus tard.
 - **Curseurs** : un par canal. Glisser montre la pose sur le robot de la vue tout de suite ; relâcher écrit la clé, ce qui fait une seule étape d’annulation.
 - **Lecture et cadrage** :
@@ -421,6 +421,7 @@ Les deux lentilles de la visière se ferment : écrasées autour de leur milieu,
   - coup d'œil : un clignement au milieu ; réveil : un clignement ;
   - étourdi après une chute, découragé : mi‑clos ;
   - batterie faible (N1) : au moins 35 %, sous toutes les humeurs.
+- **Modèles** : « Clin d’œil » (tête penchée, yeux fermés 0,2 s, 0,7 s) et « S’assoupit » (la tête tombe, les yeux se ferment, sursaut à 1,8 s, 2,2 s).
 - **Coût** : aucune image de plus. Les yeux bougent seulement pendant des humeurs déjà animées, ou restent fixes (tenue).
 - **Schéma v47** : `eyes` est un canal optionnel des clés ; migration v46 → v47 à l'identique.
 - **Tests** : `tests/robot-eyes.test.ts` (4 : canal, bornes, migration, miroir ; pose d'un geste ; humeurs ; le modèle écrase les lentilles autour de leur milieu) ; e2e `robot-gestures.spec.ts` « Yeux : fermer » (le curseur ferme les yeux de R‑01 dans la vue, `data-edit-robot-eyes`, la clé le garde).
