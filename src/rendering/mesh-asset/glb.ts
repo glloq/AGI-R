@@ -1,4 +1,4 @@
-import { Euler, Group, Mesh, Quaternion, SkinnedMesh, Vector3, type BufferGeometry, type Material, type MeshStandardMaterial } from 'three';
+import { type AnimationClip, Euler, Group, Mesh, Quaternion, SkinnedMesh, Vector3, type BufferGeometry, type Material, type MeshStandardMaterial } from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { readGlbJson, rootNodes } from '../../content/glb-json';
@@ -12,6 +12,7 @@ import { mergedAssetObject, treeAssetObject } from './three-asset';
 import { manifestColliders } from '../../content/mesh-asset-colliders';
 import { partLayout } from '../../content/mesh-asset-parts';
 import { decompose, invert } from '../../geometry/matrix';
+import { assetAnimations } from './asset-clips';
 
 /**
  * GLB exchanges of the Meshs atelier (docs/49 § 12 and § 17):
@@ -22,8 +23,8 @@ import { decompose, invert } from '../../geometry/matrix';
  * - `editableFromGlb`: back to an editable asset — the embedded source when the file has one
  *   (exact round trip), otherwise the GLB's meshes welded into editable meshes.
  */
-async function writeGlb(root: Group) {
-  const result = await new GLTFExporter().parseAsync(root, { binary: true, onlyVisible: true });
+async function writeGlb(root: Group, animations: AnimationClip[] = []) {
+  const result = await new GLTFExporter().parseAsync(root, { binary: true, onlyVisible: true, animations });
   if (!(result instanceof ArrayBuffer)) throw new Error('Échec de l’export binaire GLB.');
   return new Uint8Array(result);
 }
@@ -31,14 +32,18 @@ async function writeGlb(root: Group) {
 /** The manifest of a compiled asset: its use in a room, its measured box. */
 export function assetManifest(asset: MeshAsset, resolve?: AssetResolver): ModelManifest {
   const summary = summarize(asset, resolve);
+  const clipped = new Set(asset.config.clips.flatMap(clip => clip.parts));
   const size = summary.size.map(value => Math.min(MODEL_LIMITS.maxSize, Math.max(MODEL_LIMITS.minSize, value))) as [number, number, number];
   return modelManifestSchema.parse({
     version: 1, label: asset.label, size, center: summary.center,
     // Moving parts (lot M10) make an articulated model; without any, « articulé » has nothing to move.
     role: asset.config.parts.length ? 'articulated' : asset.config.role === 'articulated' ? 'decor' : asset.config.role,
     // The asset's collision boxes (lot M10), as fractions of the box measured above.
-    solid: asset.config.solid, axis: asset.config.axis, colliders: manifestColliders(asset, { size, center: summary.center }).boxes, clips: [],
-    parts: asset.config.parts.map(part => ({ id: part.id, node: partNodeName(part.id), kind: part.kind, axis: part.axis, travel: part.travel, input: part.input, seconds: part.seconds, ...(part.positions ? { positions: part.positions } : {}) })),
+    solid: asset.config.solid, axis: asset.config.axis, colliders: manifestColliders(asset, { size, center: summary.center }).boxes,
+    // Clips (version 5): the GLB animation of the same name. Their parts leave the parts below:
+    // one driver per node, the clip's.
+    clips: asset.config.clips.map(clip => ({ id: clip.id, name: clip.id, input: clip.input, ...(clip.positions ? { positions: clip.positions } : {}) })),
+    parts: asset.config.parts.filter(part => !clipped.has(part.id)).map(part => ({ id: part.id, node: partNodeName(part.id), kind: part.kind, axis: part.axis, travel: part.travel, input: part.input, seconds: part.seconds, ...(part.positions ? { positions: part.positions } : {}) })),
   });
 }
 
@@ -92,7 +97,7 @@ export async function compileAssetGlb(asset: MeshAsset, resolve?: AssetResolver)
       groups.set(bucket.part.id, group);
     }
     const drawCalls = pieces.reduce((total, piece) => total + piece.merged.drawCalls, 0);
-    return { bytes: await writeGlb(root), manifest, triangles, drawCalls };
+    return { bytes: await writeGlb(root, assetAnimations(asset, layout.parts, partNodeName)), manifest, triangles, drawCalls };
   } finally {
     for (const piece of pieces) piece.merged.dispose();
   }

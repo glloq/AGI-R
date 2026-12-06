@@ -1,9 +1,9 @@
 import { History } from '../../core/history';
 import {
-  ASSET_PART_LIMIT, assetFamilies, budgetAdvice, checkMeshAsset, meshOf, migrateMeshAsset, newMeshAsset, summarize, subtree, worldMatrix, type AssetMaterial, type AssetNode, type AssetPart, type AssetResolver, type MeshAsset,
+  ASSET_CLIP_KEYS, ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, budgetAdvice, checkMeshAsset, keepClipParts, meshOf, migrateMeshAsset, newMeshAsset, summarize, subtree, worldMatrix, type AssetClip, type AssetMaterial, type AssetNode, type AssetPart, type AssetResolver, type MeshAsset,
   withoutNegativeZero,
 } from '../../content/mesh-asset';
-import { pivotPoint, type PivotPreset } from '../../content/mesh-asset-parts';
+import { clipDuration, clipShares, pivotPoint, type PivotPreset } from '../../content/mesh-asset-parts';
 import {
   addMaterial, addMeshNode, applyTransform, arrayCircular, arrayLinear, dropToGround, duplicateNodes, editMesh, groupNodes, makeIndependent, materialUses,
   mergeNodes, mirrorNode, nodesBounds, originToBase, removeMaterial, removeNodes, reparent, rotateNodes, scaleNodes, separateFaces, setProtected, shareMaterials,
@@ -1319,10 +1319,142 @@ export class MeshEditorModel {
 
   private setParts(label: string, parts: AssetPart[], key?: string) {
     return this.apply(label, asset => {
-      const next = { ...asset, config: { ...asset.config, parts, ...(parts.length ? { role: 'articulated' as const } : {}) } };
+      // A part taken away leaves the clips that moved it.
+      const next = { ...asset, config: { ...asset.config, parts, clips: keepClipParts(asset.config.clips, parts), ...(parts.length ? { role: 'articulated' as const } : {}) } };
       checkMeshAsset(next);
       return next;
     }, key);
+  }
+
+  // ——— Clips (document v5, docs/49 § 7.6 bis) ———
+
+  /** Parts free to join a clip (each part is moved by one clip at most). */
+  freeParts() {
+    const used = new Set(this.asset.config.clips.flatMap(clip => clip.parts));
+    return this.asset.config.parts.filter(part => !used.has(part.id));
+  }
+
+  /** A new clip moving every free part: from rest at 0 s to full travel at 1 s. */
+  addClip() {
+    const parts = this.freeParts();
+    if (!parts.length) {
+      this.report(this.asset.config.parts.length ? 'Chaque pièce mobile est déjà dans un clip : retirez-la d’un clip, ou ajoutez une pièce.' : 'Un clip anime des pièces mobiles : rendez d’abord un élément mobile.');
+      return false;
+    }
+    if (this.asset.config.clips.length >= ASSET_CLIP_LIMIT) {
+      this.report(`Au plus ${ASSET_CLIP_LIMIT} clips par asset (limite des modèles importés).`);
+      return false;
+    }
+    const taken = new Set([...this.asset.config.parts.map(part => part.id), ...this.asset.config.clips.map(clip => clip.id)]);
+    let id = 'clip';
+    for (let n = 2; taken.has(id); n++) id = `clip-${n}`;
+    const clip: AssetClip = { id, input: 'in', parts: parts.map(part => part.id), keys: [{ at: 0, shares: parts.map(() => 0) }, { at: 1, shares: parts.map(() => 1) }] };
+    const ok = this.setClips('Nouveau clip', [...this.asset.config.clips, clip]);
+    if (ok) this.report(`Clip « ${id} » : ${parts.map(part => `« ${part.id} »`).join(', ')} du repos (0 s) à fond (1 s). Ajoutez des clés, réglez les parts, puis « Jouer ».`);
+    return ok;
+  }
+
+  private clip(id: string) {
+    return this.asset.config.clips.find(clip => clip.id === id);
+  }
+
+  private changeClip(label: string, id: string, change: (clip: AssetClip) => AssetClip | string, key?: string) {
+    const clip = this.clip(id);
+    if (!clip) return false;
+    const next = change(clip);
+    if (typeof next === 'string') {
+      this.report(next);
+      return false;
+    }
+    return this.setClips(label, this.asset.config.clips.map(item => (item.id === id ? next : item)), key);
+  }
+
+  /** Input and notches of a clip (`positions: undefined` clears the notches). */
+  updateClip(id: string, patch: Partial<Pick<AssetClip, 'input' | 'positions'>>) {
+    return this.changeClip('Régler le clip', id, clip => Object.fromEntries(Object.entries({ ...clip, ...patch }).filter(([, value]) => value !== undefined)) as AssetClip);
+  }
+
+  /** Adds a part to a clip (at rest in every key) or takes it out (the last part stays). */
+  setClipPart(id: string, part: string, on: boolean) {
+    return this.changeClip(on ? 'Pièce dans le clip' : 'Pièce hors du clip', id, clip => {
+      const index = clip.parts.indexOf(part);
+      if (on === index >= 0) return clip;
+      if (on) {
+        if (!this.freeParts().some(item => item.id === part)) return `La pièce « ${part} » est déjà animée par un autre clip.`;
+        return { ...clip, parts: [...clip.parts, part], keys: clip.keys.map(key => ({ ...key, shares: [...key.shares, 0] })) };
+      }
+      if (clip.parts.length === 1) return 'Un clip anime au moins une pièce : retirez plutôt le clip.';
+      return { ...clip, parts: clip.parts.filter(item => item !== part), keys: clip.keys.map(key => ({ ...key, shares: key.shares.filter((_, k) => k !== index) })) };
+    });
+  }
+
+  /**
+   * A key at `at` seconds (default: one second after the last, 30 s at most) holding the pose the
+   * clip shows there, so that adding a key changes nothing until it is set.
+   */
+  addClipKey(id: string, at?: number) {
+    return this.changeClip('Ajouter une clé', id, clip => {
+      if (clip.keys.length >= ASSET_CLIP_KEYS) return `Au plus ${ASSET_CLIP_KEYS} clés par clip.`;
+      const last = clipDuration(clip);
+      const time = Math.round(Math.min(MODEL_LIMITS.clipSeconds, Math.max(0, at ?? last + 1)) * 100) / 100;
+      if (clip.keys.some(key => Math.abs(key.at - time) < 0.005)) return `Une clé est déjà à ${time} s.`;
+      const shares = clipShares(clip, time);
+      const key = { at: time, shares: clip.parts.map(part => shares.get(part)!) };
+      return { ...clip, keys: [...clip.keys, key].sort((a, b) => a.at - b.at) };
+    });
+  }
+
+  /**
+   * Sets a key: its time (kept between its neighbours, the first stays at 0 s) and the shares of
+   * some parts (0..1, by part id). Steps sharing `key` are one step of history (a slider).
+   */
+  setClipKey(id: string, index: number, patch: { at?: number; shares?: Readonly<Record<string, number>> }, key?: string) {
+    return this.changeClip('Régler une clé du clip', id, clip => {
+      const current = clip.keys[index];
+      if (!current) return clip;
+      let at = current.at;
+      if (patch.at !== undefined && index > 0) {
+        const low = clip.keys[index - 1]!.at + 0.01;
+        const high = Math.min(MODEL_LIMITS.clipSeconds, clip.keys[index + 1]?.at ?? Infinity) - (clip.keys[index + 1] ? 0.01 : 0);
+        at = Math.round(Math.min(high, Math.max(low, patch.at)) * 100) / 100;
+      }
+      const shares = clip.parts.map((part, k) => {
+        const value = patch.shares?.[part];
+        return value === undefined ? current.shares[k]! : Math.round(Math.min(1, Math.max(0, value)) * 1000) / 1000;
+      });
+      return { ...clip, keys: clip.keys.map((item, k) => (k === index ? { at, shares } : item)) };
+    }, key);
+  }
+
+  /** Removes a key (the first, at 0 s, stays; a clip keeps two keys). */
+  removeClipKey(id: string, index: number) {
+    return this.changeClip('Retirer une clé', id, clip => {
+      if (index === 0) return 'La première clé (0 s) reste : c’est le départ du clip.';
+      if (clip.keys.length <= 2) return 'Un clip garde au moins deux clés.';
+      return { ...clip, keys: clip.keys.filter((_, k) => k !== index) };
+    });
+  }
+
+  removeClip(id: string) {
+    return this.setClips('Retirer le clip', this.asset.config.clips.filter(clip => clip.id !== id));
+  }
+
+  private setClips(label: string, clips: AssetClip[], key?: string) {
+    return this.apply(label, asset => {
+      const next = { ...asset, config: { ...asset.config, clips } };
+      checkMeshAsset(next);
+      return next;
+    }, key);
+  }
+
+  /** Shows a clip at `time` seconds in the view (its parts' shares). Never saved, never in the history. */
+  previewClip(id: string, time: number) {
+    const clip = this.clip(id);
+    if (!clip) return;
+    for (const [part, share] of clipShares(clip, time)) {
+      if (share === 0) this.preview.delete(part); else this.preview.set(part, share);
+    }
+    this.emit('preview');
   }
 
   /**

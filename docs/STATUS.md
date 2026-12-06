@@ -1,5 +1,37 @@
 # État du prototype AGI-R
 
+## Meshs : clips d'animation des pièces mobiles (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `5256868`. Documents : docs/49 § 7.6 bis, ADR 0099.
+
+**État : implémenté et testé (unitaire jusqu'au rig des salles, aléatoire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Document v5** : `config.clips`, au plus 8 clips, chacun avec 2 à 16 clés.
+  - Une clé = un instant (0 s pour la première, puis croissant, 30 s au plus) et la part de la course de chaque pièce du clip.
+  - Migration v4 → v5 sans perte (`clips: []`).
+  - Règles : pièces existantes, un clip par pièce, identifiants distincts des pièces.
+  - Retirer une pièce la retire de son clip ; un clip qui n'a plus de pièce disparaît.
+- **Atelier (Configuration)**, boîte « Clips » :
+  - « Nouveau clip » prend les pièces libres, du repos à 0 s à la course entière à 1 s ;
+  - commandé par Entrée, Valeur (avec crans) ou Boucle ;
+  - une case par pièce, et pour chaque clé son instant, un curseur de part par pièce, « Voir » et « Retirer » ; « Ajouter une clé » à l'instant montré ;
+  - « Essayer » et « Jouer » (20 poses par seconde au plus) : vue seulement ;
+  - un glisser de curseur = une étape d'historique.
+- **Publication** :
+  - une animation GLB par clip, une piste par pièce sur `PIVOT_<id>`, avec les poses du rig des salles ;
+  - les tours sont découpés en pas de 90° au plus (un pas de plus de 180° tournerait à l'envers) ;
+  - le manifeste liste les clips et retire leurs pièces des pièces ;
+  - le message de publication les nomme.
+- **Parité** (`tests/mesh-asset-clips.test.ts`) : `ModelRig` contre l'atelier.
+  - Une armoire (porte de 270°, tiroir) à 7 instants : écart < 0,1 mm.
+  - 25 clips tirés au hasard (±1000°, axes, éléments tournés) : écart < 1 mm.
+  - Contre-épreuve : sans découpe, ou avec des pas de 200°, le test échoue ; avec 170°, il passe.
+- **Mesure** : construire les animations du pire cas permis (8 clips × 16 clés, tours de 3 600°, 4 808 échantillons) prend 1,19 ms en médiane sous Node. Environ 96 Kio de GLB.
+- **Vérifications** : `typecheck`, `lint`, `build` ; vitest complet ; navigateur `meshs-parts` (4/4), `meshs-monkey` et `meshs-edges` (3/3). Une chasse aléatoire de 40 graines × 300 commandes avec publication, non gardée : rien.
+- **Limites** : parts linéaires entre clés (pas de courbe) ; l'export pour Blender garde les clips dans la source embarquée, pas encore comme animations Blender.
+- **En cours** : une chasse au singe dans la boîte « Clips » (200 actions par graine, non gardée) s'est arrêtée sans erreur JavaScript après 98 actions, avec le rendu non bloqué ; la cause est en cours d'analyse.
+- **Prochaine tâche** : conclure cette chasse, puis biseau de sommets.
+
 ## Meshs : test singe de l'atelier (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `71f3b88`. Document : docs/49 § 22.

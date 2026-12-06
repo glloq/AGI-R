@@ -1,6 +1,6 @@
 import { compose, invert, multiply, transformPoint } from '../geometry/matrix';
 import type { Vec3 } from '../geometry/mesh';
-import { localMatrix, meshOf, subtree, worldMatrix, type AssetNode, type AssetPart, type MeshAsset } from './mesh-asset';
+import { localMatrix, meshOf, subtree, worldMatrix, type AssetClip, type AssetNode, type AssetPart, type MeshAsset } from './mesh-asset';
 
 /**
  * Moving parts of an asset (lot M10, docs/49 § 7.6). Pure: what a part's motion is, where the
@@ -152,3 +152,21 @@ export function pivotPoint(asset: MeshAsset, id: string, preset: PivotPreset): V
     case 'front': return [centre[0], centre[1], box.max[2]];
   }
 }
+
+/**
+ * Shares of a clip's parts at `time` seconds (version 5): linear between the two keys around it,
+ * the first key before 0, the last after the end — what the published animation plays.
+ */
+export function clipShares(clip: Pick<AssetClip, 'parts' | 'keys'>, time: number): Map<string, number> {
+  const keys = clip.keys;
+  let next = keys.findIndex(key => key.at > time);
+  if (next < 0) next = keys.length;
+  const before = keys[Math.max(0, next - 1)]!;
+  const after = keys[Math.min(keys.length - 1, next)]!;
+  const span = after.at - before.at;
+  const t = span > 0 ? Math.min(1, Math.max(0, (time - before.at) / span)) : 0;
+  return new Map(clip.parts.map((part, index) => [part, before.shares[index]! + (after.shares[index]! - before.shares[index]!) * t]));
+}
+
+/** Length of a clip: the time of its last key. */
+export const clipDuration = (clip: Pick<AssetClip, 'keys'>) => clip.keys[clip.keys.length - 1]!.at;

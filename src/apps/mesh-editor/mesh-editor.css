@@ -117,6 +117,10 @@
 .mesh-part { border-top: 1px solid var(--line, #2a3640); padding-top: 6px; margin-top: 6px; display: grid; gap: 4px; }
 .mesh-part h5 { margin: 0; font-size: 0.85em; color: #ffb84d; }
 .mesh-part input[type="range"] { flex: 1; min-width: 0; }
+.mesh-clip h5 { color: #7fd1ff; }
+.mesh-clip-parts { flex-wrap: wrap; }
+.mesh-check { display: inline-flex; gap: 3px; align-items: center; font-size: 0.85em; }
+.mesh-clip-key { display: grid; gap: 2px; padding: 4px; border-left: 2px solid #33505f; }
 
 .mesh-statusbar { display: flex; gap: 12px; align-items: center; height: 24px; padding: 0 8px; border-top: 1px solid var(--line); background: #0f1820; white-space: nowrap; overflow: hidden; }
 .mesh-status { color: var(--muted); font-variant-numeric: tabular-nums; }

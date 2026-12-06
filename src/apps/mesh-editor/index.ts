@@ -218,7 +218,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       model.markSaved(record.asset);
       left.reveal('mine');
       await lab.published(result.model);
-      return `Publié : ${result.triangles} triangles, ${result.drawCalls} appel(s) de dessin, ${(result.bytes / 1024).toFixed(1)} Kio${result.manifest.parts.length ? `, ${result.manifest.parts.length} pièce(s) mobile(s) (${result.manifest.parts.map(part => part.id).join(', ')})` : ''}${result.manifest.colliders.length ? `, ${result.manifest.colliders.length} boîte(s) de collision` : ''} — catalogue › Mes modèles.`;
+      return `Publié : ${result.triangles} triangles, ${result.drawCalls} appel(s) de dessin, ${(result.bytes / 1024).toFixed(1)} Kio${result.manifest.parts.length ? `, ${result.manifest.parts.length} pièce(s) mobile(s) (${result.manifest.parts.map(part => part.id).join(', ')})` : ''}${result.manifest.clips.length ? `, ${result.manifest.clips.length} clip(s) (${result.manifest.clips.map(clip => clip.id).join(', ')})` : ''}${result.manifest.colliders.length ? `, ${result.manifest.colliders.length} boîte(s) de collision` : ''} — catalogue › Mes modèles.`;
     });
   }
 

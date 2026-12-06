@@ -43,14 +43,16 @@ describe('matrices', () => {
 describe('document d’asset', () => {
   test('un asset vide est valide, versionné, migrable ; un format inconnu est refusé', () => {
     const asset = empty();
-    expect(asset).toMatchObject({ format: 'agi-r-mesh-asset', version: 4, revision: 1, status: 'draft', family: 'decor' });
+    expect(asset).toMatchObject({ format: 'agi-r-mesh-asset', version: 5, revision: 1, status: 'draft', family: 'decor' });
     expect(migrateMeshAsset(JSON.parse(JSON.stringify(asset)))).toEqual(asset);
     // Version 2 (before collision boxes): read and migrated, with none.
     expect(migrateMeshAsset({ ...JSON.parse(JSON.stringify(asset)), version: 2 })).toEqual(asset);
     expect(migrateMeshAsset({ ...JSON.parse(JSON.stringify(asset)), version: 3 })).toEqual(asset);
+    expect(migrateMeshAsset({ ...JSON.parse(JSON.stringify(asset)), version: 4 })).toEqual(asset);
     // Version 1 (before moving parts): read and migrated, with no part.
     const { config, ...rest } = JSON.parse(JSON.stringify(asset));
     const old = { ...rest, version: 1, config: { role: config.role, solid: config.solid, axis: config.axis } };
+    expect(config.clips).toEqual([]);
     expect(migrateMeshAsset(old)).toEqual(asset);
     expect(() => migrateMeshAsset({ format: 'agi-r-room' })).toThrow(/asset de l’atelier Meshs/);
     expect(() => migrateMeshAsset({ ...asset, version: 99 })).toThrow(/mettez AGI-R à jour/);

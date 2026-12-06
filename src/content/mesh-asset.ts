@@ -21,10 +21,11 @@ import { compose, multiply } from '../geometry/matrix';
 export const MESH_ASSET_FORMAT = 'agi-r-mesh-asset';
 /**
  * 2: `config.parts`, the moving parts (lot M10). 3: `collider` on mesh nodes, the asset's own
- * collision boxes (lot M10). 4: `positions` of a part moved by a number (its notches). Earlier
- * versions are read and migrated (no part, no collision box, no notches).
+ * collision boxes (lot M10). 4: `positions` of a part moved by a number (its notches). 5:
+ * `config.clips`, animation clips moving several parts by keys. Earlier versions are read and
+ * migrated (no part, no collision box, no notches, no clip).
  */
-export const MESH_ASSET_VERSION = 4;
+export const MESH_ASSET_VERSION = 5;
 export const MESH_ASSET_ID = /^ast-[0-9a-f]{16}$/;
 
 export const MESH_ASSET_LIMITS = {
@@ -155,6 +156,28 @@ export const assetPartSchema = z.strictObject({
 });
 export type AssetPart = z.infer<typeof assetPartSchema>;
 
+/**
+ * An animation clip of the asset (version 5, docs/49 § 7.6 bis): several moving parts follow
+ * keys in time. Key `at` (seconds, the first at 0) gives the share of its travel (0..1) of each
+ * part of `parts`, in the same order; between keys the share goes linearly. Published as a GLB
+ * animation named by the clip's id and a clip of the manifest (input `in`, `value` or `loop`,
+ * as for an imported model's clip). A part moved by a clip leaves the manifest's parts (one
+ * driver per node), and belongs to one clip at most.
+ */
+export const ASSET_CLIP_LIMIT = MODEL_LIMITS.clips;
+export const ASSET_CLIP_KEYS = 16;
+export const assetClipSchema = z.strictObject({
+  id: z.string().check(z.regex(/^[a-z][a-z0-9-]{0,31}$/)),
+  input: z._default(z.enum(['in', 'value', 'loop']), 'in'),
+  positions: z.optional(positionsSchema),
+  parts: z.array(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,31}$/))).check(z.minLength(1), z.maxLength(ASSET_PART_LIMIT)),
+  keys: z.array(z.strictObject({
+    at: num(0, MODEL_LIMITS.clipSeconds),
+    shares: z.array(num(0, 1)).check(z.minLength(1), z.maxLength(ASSET_PART_LIMIT)),
+  })).check(z.minLength(2), z.maxLength(ASSET_CLIP_KEYS)),
+});
+export type AssetClip = z.infer<typeof assetClipSchema>;
+
 const meshAssetShape = z.strictObject({
   format: z.literal(MESH_ASSET_FORMAT),
   version: z.literal(MESH_ASSET_VERSION),
@@ -178,7 +201,8 @@ const meshAssetShape = z.strictObject({
     solid: z._default(z.boolean(), true),
     axis: z._default(z.enum(['x', 'y', 'z']), 'x'),
     parts: z._default(z.array(assetPartSchema).check(z.maxLength(ASSET_PART_LIMIT)), []),
-  }), { role: 'decor', solid: true, axis: 'x', parts: [] }),
+    clips: z._default(z.array(assetClipSchema).check(z.maxLength(ASSET_CLIP_LIMIT)), []),
+  }), { role: 'decor', solid: true, axis: 'x', parts: [], clips: [] }),
   published: z._default(z.array(z.strictObject({
     model: z.string().check(z.regex(MODEL_ID)),
     revision: int(1, 1_000_000),
@@ -223,6 +247,24 @@ const refineAsset = (asset: MeshAssetShape, context: Issues) => {
     if (part.kind === 'slide' && Math.abs(part.travel) > 10) context.addIssue({ code: 'custom', path, message: 'Une coulisse va de 10 m au plus.' });
     partIds.add(part.id);
     partNodes.add(part.node);
+  });
+  // Clips: an id of their own, existing parts, one clip per part, keys in order from 0.
+  const clipIds = new Set<string>();
+  const clipped = new Set<string>();
+  asset.config.clips.forEach((clip, index) => {
+    const path = ['config', 'clips', index];
+    if (clipIds.has(clip.id) || partIds.has(clip.id)) context.addIssue({ code: 'custom', path, message: `Le clip « ${clip.id} » porte le nom d’une pièce ou d’un autre clip.` });
+    clipIds.add(clip.id);
+    for (const part of clip.parts) {
+      if (!partIds.has(part)) context.addIssue({ code: 'custom', path, message: `Le clip « ${clip.id} » anime une pièce absente (« ${part} »).` });
+      else if (clipped.has(part)) context.addIssue({ code: 'custom', path, message: `La pièce « ${part} » est animée par deux clips (ou deux fois).` });
+      clipped.add(part);
+    }
+    if (clip.keys[0]!.at !== 0) context.addIssue({ code: 'custom', path: [...path, 'keys'], message: `Le clip « ${clip.id} » commence par une clé à 0 s.` });
+    clip.keys.forEach((key, k) => {
+      if (k && key.at <= clip.keys[k - 1]!.at) context.addIssue({ code: 'custom', path: [...path, 'keys', k], message: `Les clés du clip « ${clip.id} » se suivent dans le temps.` });
+      if (key.shares.length !== clip.parts.length) context.addIssue({ code: 'custom', path: [...path, 'keys', k], message: `Une clé du clip « ${clip.id} » donne une part par pièce.` });
+    });
   });
   // Parent chains end (no cycle).
   for (const node of asset.nodes) {
@@ -357,7 +399,7 @@ export function migrateMeshAsset(raw: unknown): MeshAsset {
   if (typeof value.version !== 'number' || value.version > MESH_ASSET_VERSION) throw new Error(`Version d’asset ${String(value.version)} inconnue : mettez AGI-R à jour.`);
   // 1 → 2: moving parts appear (`config.parts`, none in a version 1 asset). 2 → 3: collision boxes
   // appear (`collider` on nodes, none before). 3 → 4: notches of parts (`positions`, none before).
-  // Each only adds optional data: the number changes.
+  // 4 → 5: clips (`config.clips`, none before). Each only adds optional data: the number changes.
   const migrated = value.version < MESH_ASSET_VERSION ? { ...value, version: MESH_ASSET_VERSION } : value;
   return meshAssetSchema.parse(migrated);
 }
@@ -529,4 +571,19 @@ export function readEmbeddedAsset(extras: Record<string, unknown> | undefined): 
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The clips once the parts not in `parts` are gone (a part removed, or its node deleted): their
+ * column leaves every key, and a clip left with no part goes. The same array when nothing changes.
+ */
+export function keepClipParts(clips: readonly AssetClip[], parts: readonly Pick<AssetPart, 'id'>[]): AssetClip[] {
+  const ids = new Set(parts.map(part => part.id));
+  if (clips.every(clip => clip.parts.every(part => ids.has(part)))) return clips as AssetClip[];
+  return clips.flatMap(clip => {
+    const kept = clip.parts.flatMap((part, index) => ids.has(part) ? [index] : []);
+    if (kept.length === clip.parts.length) return [clip];
+    if (!kept.length) return [];
+    return [{ ...clip, parts: kept.map(index => clip.parts[index]!), keys: clip.keys.map(key => ({ ...key, shares: kept.map(index => key.shares[index]!) })) }];
+  });
 }

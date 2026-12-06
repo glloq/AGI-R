@@ -167,3 +167,87 @@ test('Meshs : « Ouvrir » et « Fermer » jouent la pièce dans sa durée, comm
   await expect(host).toHaveAttribute('data-mesh-posed', 'false');
   await expect(page.locator(`[data-mesh-part-run="${id}"]`)).toHaveText('Ouvrir');
 });
+
+test('Meshs : un clip enchaîne deux pièces — clés, parts, jouer, publier ; la salle le joue', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  page.on('dialog', dialog => void dialog.accept());
+  await page.goto('./?page=sandbox');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await expect(page.locator('[data-mesh-dock]')).toBeVisible();
+  const message = page.locator('[data-mesh-message]');
+  const host = page.locator('[data-mesh-viewport]');
+  const inspector = page.locator('[data-mesh-inspector]');
+
+  // Two pieces, each made a moving part.
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="configure"]').click();
+  await page.locator('[data-mesh-part-add]').click();
+  await page.locator('[data-mesh-mode="assemble"]').click();
+  await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
+  await expect(page.locator('[data-mesh-status]')).toHaveAttribute('data-triangles', /^[1-9]/);
+  await page.locator('[data-mesh-asset-label]').fill('Clip e2e');
+  await page.locator('[data-mesh-asset-label]').press('Enter');
+  await page.locator('[data-mesh-mode="configure"]').click();
+  await page.locator('[data-mesh-part-add]').click();
+  await expect(page.locator('[data-mesh-part]')).toHaveCount(2);
+  const [a, b] = await page.locator('[data-mesh-part]').evaluateAll(items => items.map(item => (item as HTMLElement).dataset.meshPart!));
+
+  // A clip with both: from rest (0 s) to full travel (1 s).
+  await expect(inspector).toContainText('Clips (0/8)');
+  await page.locator('[data-mesh-clip-add]').click();
+  await expect(message).toContainText('Clip « clip »');
+  const clip = page.locator('[data-mesh-clip="clip"]');
+  await expect(clip.locator('[data-mesh-clip-key]')).toHaveCount(2);
+  await expect(page.locator('[data-mesh-clip-add]')).toBeDisabled();
+  // A third key, 1 s after the last; then the second part back at rest there.
+  await page.locator('[data-mesh-clip-key-add="clip"]').click();
+  await expect(clip.locator('[data-mesh-clip-key]')).toHaveCount(3);
+  await expect(clip.locator('h5')).toContainText('2 s');
+  await page.locator(`[data-mesh-clip-share="clip:2:${b}"]`).fill('0');
+  await expect(host).toHaveAttribute('data-mesh-posed', 'true');
+  // Its time typed: kept after the key before it.
+  const at = page.locator('[data-mesh-field="clip-clip-key-2-at"]');
+  await at.fill('2.5');
+  await at.press('Enter');
+  await expect(clip.locator('h5')).toContainText('2,5 s');
+
+  // « Essayer » and « Jouer »: view only, nothing written.
+  const undo = await page.locator('[data-mesh-undo]').getAttribute('title');
+  await page.locator('[data-mesh-clip-time="clip"]').fill('0');
+  await expect(host).toHaveAttribute('data-mesh-posed', 'false');
+  await page.locator('[data-mesh-clip-play="clip"]').click();
+  await expect(inspector).toHaveAttribute('data-mesh-clip-playing', 'clip');
+  await expect(host).toHaveAttribute('data-mesh-posed', 'true');
+  await expect(inspector).not.toHaveAttribute('data-mesh-clip-playing', /.*/, { timeout: 6_000 });
+  await expect(page.locator('[data-mesh-clip-time="clip"]')).toHaveValue('2.5');
+  expect(await page.locator('[data-mesh-undo]').getAttribute('title')).toBe(undo);
+
+  // Played by a number: three notches.
+  await page.locator('[data-mesh-field="clip-clip-input"]').selectOption('value');
+  const notches = page.locator('[data-mesh-field="clip-clip-notches"]');
+  await notches.fill('0 40 100');
+  await notches.press('Enter');
+  await expect(page.locator('[data-mesh-field="clip-clip-notches"]')).toHaveValue('0 40 100');
+
+  // Published: the clip, not its parts, drives the pieces.
+  await page.locator('[data-mesh-publish]').click();
+  await expect(message).toContainText('1 clip(s) (clip)');
+  await expect(message).not.toContainText('pièce(s) mobile(s)');
+
+  // In the room: the rig holds the clip at its start.
+  await page.locator('[data-mesh-close]').click();
+  await expect(page.locator('[data-mesh-dock]')).toBeHidden();
+  await page.locator('[data-catalog-family="models"]').click();
+  const item = page.locator('[data-catalog-item^="model:"]').filter({ hasText: 'Clip e2e' });
+  await expect(item).toHaveCount(1);
+  await item.click();
+  await expect(canvas).toHaveAttribute('data-imported-models', /[1-9]/);
+  await page.locator('[data-edit-mode]').click();
+  await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
+  await expect(canvas).toHaveAttribute('data-model-parts', /clip=0\.00/);
+  expect([a, b].every(Boolean)).toBe(true);
+});

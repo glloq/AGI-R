@@ -248,6 +248,21 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
       if (next() < 0.5) model.updatePart(part.id, { input: 'value', positions: next() < 0.3 ? undefined : { table: Array.from({ length: 1 + Math.floor(next() * 5) }, () => Math.round(amount(-50, 150))) } });
       else model.removePart(part.id);
     } },
+    { name: 'clip', run: () => {
+      // Clips (document v5): new, keys added, moved, set, removed; parts in and out; preview.
+      const clip = pick(model.asset.config.clips);
+      const roll = next();
+      if (!clip || roll < 0.2) { model.addClip(); return; }
+      const index = Math.floor(next() * clip.keys.length);
+      if (roll < 0.35) model.addClipKey(clip.id, next() < 0.5 ? undefined : amount(0, 32));
+      else if (roll < 0.5) model.setClipKey(clip.id, index, { at: amount(-1, 35) });
+      else if (roll < 0.7) model.setClipKey(clip.id, index, { shares: { [pick(clip.parts)!]: amount(-0.2, 1.2) } }, next() < 0.5 ? 'clip-drag' : undefined);
+      else if (roll < 0.78) model.removeClipKey(clip.id, index);
+      else if (roll < 0.86) model.setClipPart(clip.id, pick(model.asset.config.parts)?.id ?? 'x', next() < 0.5);
+      else if (roll < 0.92) model.updateClip(clip.id, { input: pick(['in', 'value', 'loop'] as const)!, positions: next() < 0.5 ? undefined : { start: 0, step: 50 } });
+      else if (roll < 0.96) model.previewClip(clip.id, amount(-1, 31));
+      else model.removeClip(clip.id);
+    } },
     { name: 'collider', run: () => { if (next() < 0.4) model.addCollider(); else model.setCollider(next() < 0.7); } },
     { name: 'pivot', run: () => {
       // A side of the box or the selection, or the « Pivot » tool's arrows (a world vector).
@@ -397,7 +412,13 @@ describe('atelier Meshs : publier ce que les suites laissent', () => {
         expect(analysed.report.errors, `graine ${seed} : importeur`).toEqual([]);
         expect(analysed.report.triangles).toBe(compiled.triangles);
         const manifest = modelManifestSchema.parse(analysed.manifest);
-        expect(manifest.parts.map(part => part.id)).toEqual((asset.config.parts ?? []).map(part => part.id));
+        // A part moved by a clip (document v5) leaves the parts: its clip drives it.
+        const clipped = new Set(asset.config.clips.flatMap(clip => clip.parts));
+        expect(manifest.parts.map(part => part.id)).toEqual(asset.config.parts.filter(part => !clipped.has(part.id)).map(part => part.id));
+        expect(manifest.clips.map(clip => clip.id)).toEqual(asset.config.clips.map(clip => clip.id));
+        expect(analysed.match.brokenClips, `graine ${seed} : clips joués`).toEqual([]);
+        // Durations as the GLB stores times (32-bit floats).
+        asset.config.clips.forEach((clip, k) => expect(analysed.animations[k]!.duration).toBeCloseTo(clip.keys[clip.keys.length - 1]!.at, 5));
         // Collision boxes: not drawn, carried by the manifest (fractions of the visible box), refused nowhere.
         expect(manifest.colliders, `graine ${seed} : boîtes de collision`).toEqual(compiled.manifest.colliders);
         for (const box of manifest.colliders) expect(box.min.every((value, k) => value >= 0 && value < box.max[k]! && box.max[k]! <= 1)).toBe(true);

@@ -1,5 +1,5 @@
-import { ASSET_PART_LIMIT, assetFamilies, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart } from '../../content/mesh-asset';
-import { partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
+import { ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, type AssetClip, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart } from '../../content/mesh-asset';
+import { clipDuration, partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
 import { eased, MODEL_LIMITS, modelRoleLabels, modelRoles, type ModelRole } from '../../content/model-manifest';
 import { positionAt, positionsText, readNotches, type Positions } from '../../content/positions';
 import type { Vec3 } from '../../geometry/mesh';
@@ -87,6 +87,30 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     if (motion !== undefined) clearInterval(motion);
     motion = undefined;
     delete element.dataset.meshPartMoving;
+    delete element.dataset.meshClipPlaying;
+  }
+  /** Time shown of each clip (its « Essayer » slider), in seconds. */
+  const clipTimes = new Map<string, number>();
+  function showClip(id: string, time: number) {
+    clipTimes.set(id, time);
+    model.previewClip(id, time);
+    const slider = element.querySelector<HTMLInputElement>(`[data-mesh-clip-time="${id}"]`);
+    if (slider) slider.value = String(time);
+  }
+  /** « Jouer »: the clip from 0 to its end at its own speed, 20 poses a second at most (view only). */
+  function playClip(id: string) {
+    stopMotion();
+    const since = performance.now() / 1000;
+    element.dataset.meshClipPlaying = id;
+    const step = () => {
+      const clip = model.asset.config.clips.find(item => item.id === id);
+      if (model.mode !== 'configure' || !clip) { stopMotion(); return; }
+      const time = Math.min(clipDuration(clip), performance.now() / 1000 - since);
+      showClip(id, time);
+      if (time >= clipDuration(clip)) stopMotion();
+    };
+    step();
+    if (element.dataset.meshClipPlaying === id) motion = setInterval(step, 50);
   }
   function movePart(part: AssetPart, open: boolean) {
     stopMotion();
@@ -352,6 +376,88 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     return section;
   }
 
+  /** Clips (document v5, docs/49 § 7.6 bis): several parts moved by keys in time; « Jouer ». */
+  function clipsBox() {
+    const { asset } = model;
+    const add = button('Nouveau clip', () => model.addClip(), 'Un clip anime ensemble des pièces mobiles par des clés dans le temps (publié comme animation du modèle)', { meshClipAdd: '' });
+    add.disabled = !model.freeParts().length || asset.config.clips.length >= ASSET_CLIP_LIMIT;
+    const list = asset.config.clips.map(clip => clipEditor(clip));
+    return box(`Clips (${asset.config.clips.length}/${ASSET_CLIP_LIMIT})`, h('div', { className: 'mesh-row' }, add), ...list,
+      ...(list.length ? [] : [h('p', { className: 'mesh-note', textContent: asset.config.parts.length
+        ? 'Aucun : chaque pièce suit l’entrée seule. Un clip enchaîne plusieurs pièces (ouvrir la porte puis sortir le tiroir).'
+        : 'Rendez d’abord des éléments mobiles : un clip anime des pièces.' })]));
+  }
+
+  function clipEditor(clip: AssetClip) {
+    const field = (name: string) => `clip-${clip.id}-${name}`;
+    const duration = clipDuration(clip);
+    const input = choice([['in', 'Entrée : aller, puis retour'], ['value', 'Valeur : part du clip'], ['loop', 'Boucle tant que l’entrée est active']], clip.input,
+      value => model.updateClip(clip.id, { input: value as AssetClip['input'] }), `Commande du clip ${clip.id}`);
+    input.dataset.meshField = field('input');
+    const rows: HTMLElement[] = [];
+    if (clip.input === 'value') {
+      const notches = h('input', { type: 'text', value: notchValues(clip.positions).map(value => String(value)).join(' '), placeholder: '0 100' });
+      notches.dataset.meshField = field('notches');
+      notches.title = 'Part du clip pour le nombre reçu 1, 2, 3… en % (ex. 0 50 100). Vide : 1 au départ, 2 à la fin.';
+      notches.setAttribute('aria-label', `Crans du clip ${clip.id} (%)`);
+      notches.onchange = () => {
+        const read = readNotches(notches.value);
+        if (typeof read === 'string') { model.report(read); notches.value = notchValues(clip.positions).join(' '); return; }
+        model.updateClip(clip.id, { positions: read });
+      };
+      rows.push(h('label', { className: 'mesh-field' }, h('span', { textContent: 'Crans (%)' }), notches));
+    }
+    // Which parts the clip moves; a part of another clip cannot join.
+    const free = new Set(model.freeParts().map(part => part.id));
+    const partChecks = model.asset.config.parts.map(part => {
+      const on = clip.parts.includes(part.id);
+      const control = check(on, value => model.setClipPart(clip.id, part.id, value), `${part.id} dans le clip ${clip.id}`);
+      control.dataset.meshClipPart = `${clip.id}:${part.id}`;
+      control.disabled = !on && !free.has(part.id);
+      return h('label', { className: 'mesh-check' }, control, h('span', { textContent: part.id }));
+    });
+    const keys = clip.keys.map((key, k) => {
+      const at = numberField(`Clé ${k + 1} (s)`, key.at, value => model.setClipKey(clip.id, k, { at: value }), { step: 0.1, min: 0, max: MODEL_LIMITS.clipSeconds, data: field(`key-${k}-at`) });
+      if (k === 0) at.querySelector('input')!.disabled = true;
+      const shares = clip.parts.map((part, p) => {
+        const slider = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(key.shares[p]) });
+        slider.setAttribute('aria-label', `Part de ${part} à la clé ${k + 1}`);
+        slider.dataset.meshClipShare = `${clip.id}:${k}:${part}`;
+        slider.oninput = () => {
+          stopMotion();
+          if (model.setClipKey(clip.id, k, { shares: { [part]: Number(slider.value) } }, `clip-share-${clip.id}-${k}-${part}`)) showClip(clip.id, key.at);
+        };
+        slider.onchange = () => model.seal();
+        return h('label', { className: 'mesh-field' }, h('span', { textContent: part }), slider);
+      });
+      const row = h('div', { className: 'mesh-clip-key' }, at, ...shares, h('div', { className: 'mesh-row' },
+        button('Voir', () => { stopMotion(); showClip(clip.id, key.at); }, `Montre la pose de la clé ${k + 1} dans la vue`, { meshClipKeyShow: `${clip.id}:${k}` }),
+        ...(k ? [button('Retirer', () => model.removeClipKey(clip.id, k), `Retire la clé ${k + 1}`, { meshClipKeyRemove: `${clip.id}:${k}` })] : [])));
+      row.dataset.meshClipKey = `${clip.id}:${k}`;
+      return row;
+    });
+    const time = h('input', { type: 'range', min: '0', max: String(duration), step: '0.01', value: String(Math.min(duration, clipTimes.get(clip.id) ?? 0)) });
+    time.setAttribute('aria-label', `Instant du clip ${clip.id}`);
+    time.dataset.meshClipTime = clip.id;
+    time.oninput = () => { stopMotion(); showClip(clip.id, Number(time.value)); };
+    const playing = element.dataset.meshClipPlaying === clip.id;
+    const section = h('div', { className: 'mesh-part mesh-clip' },
+      h('h5', { textContent: `${clip.id} · ${String(duration).replace('.', ',')} s` }),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Commandé par' }), input),
+      ...rows,
+      h('div', { className: 'mesh-row mesh-clip-parts' }, ...partChecks),
+      ...keys,
+      h('div', { className: 'mesh-row' },
+        button('Ajouter une clé', () => model.addClipKey(clip.id, clipTimes.has(clip.id) && !clip.keys.some(key => Math.abs(key.at - clipTimes.get(clip.id)!) < 0.005) && clipTimes.get(clip.id)! > 0 && clipTimes.get(clip.id)! < duration ? clipTimes.get(clip.id) : undefined),
+          'Une clé à l’instant montré (entre deux clés), sinon une seconde après la dernière', { meshClipKeyAdd: clip.id })),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Essayer' }), time),
+      h('div', { className: 'mesh-row' },
+        button(playing ? 'Arrêter' : 'Jouer', () => { if (playing) stopMotion(); else playClip(clip.id); draw(); }, `Joue le clip de 0 à ${duration} s dans la vue`, { meshClipPlay: clip.id }),
+        button('Retirer le clip', () => { stopMotion(); clipTimes.delete(clip.id); model.removeClip(clip.id); }, 'Les pièces restent mobiles, chacune suit de nouveau l’entrée seule', { meshClipRemove: clip.id })));
+    section.dataset.meshClip = clip.id;
+    return section;
+  }
+
   function draw() {
     const node = model.active;
     const parts: HTMLElement[] = [assetBox()];
@@ -378,7 +484,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         parts.push(diagnosticsBox());
         break;
       case 'configure':
-        parts.push(configureBox(), collidersBox(), partsBox());
+        parts.push(configureBox(), collidersBox(), partsBox(), clipsBox());
         if (node && model.activeMesh) parts.push(box('Faces protégées', h('p', { className: 'mesh-note', textContent: 'Les faces d’indice (symboles, codes, repères) protégées ne sont jamais retirées, fusionnées ni simplifiées.' }),
           h('div', { className: 'mesh-row' }, button('Protéger la sélection', () => model.protect(true)), button('Libérer', () => model.protect(false)))));
         break;
