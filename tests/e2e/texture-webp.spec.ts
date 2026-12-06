@@ -1,7 +1,7 @@
 // Textures importées : un PNG est gardé en WebP sans perte quand c'est plus léger (ADR 0094).
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { openFiles, selectEntity } from './helpers';
+import { openFiles, readLevelFile, selectEntity } from './helpers';
 
 const FILES = ['affiche.png', 'brique.png', 'cafe.png', 'logo.png', 'texte.png', 'icone.png', 'chat.jpg'];
 
@@ -101,16 +101,18 @@ test('le fichier pour le jeu réduit une image trop grande à 1024 px en gardant
   const exporting = await openFiles(page, 'Exporter');
   const pending = page.waitForEvent('download');
   await exporting.getByRole('button', { name: 'Exporter pour le jeu' }).click();
-  const level = JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
+  const download = await pending;
+  expect(download.suggestedFilename()).toMatch(/-jeu\.agir$/);
+  const level = readLevelFile((await download.path())!);
   await exporting.getByRole('button', { name: 'Fermer' }).click();
   await expect(page.locator('[data-edit-status]')).toContainText('affiche-grande 2048×1365 → 1024×683');
   // Same id (the room names it), smaller picture, proportions kept.
   expect(level.images).toHaveLength(1);
-  expect(level.images[0].id).toBe(id);
+  expect(level.images[0]!.id).toBe(id);
   const size = await page.evaluate(async data => {
-    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(data), char => char.charCodeAt(0))]));
+    const bitmap = await createImageBitmap(new Blob([new Uint8Array(data)]));
     return [bitmap.width, bitmap.height];
-  }, level.images[0].data as string);
+  }, [...level.images[0]!.bytes]);
   expect(size).toEqual([1024, 683]);
   // The Lab keeps its original.
   await openFiles(page, 'Ressources');

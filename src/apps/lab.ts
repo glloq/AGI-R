@@ -250,14 +250,19 @@ export function mount(host: HTMLElement) {
     roomFile.value = '';
     if (!selected) return;
     try {
-      const { MAX_BUNDLE_BYTES, isRoomBundle, unpackRoomBundle } = await import('../content/room-bundle');
+      const [{ MAX_BUNDLE_BYTES, isRoomBundle, unpackRoomBundle }, { isLevelContainer, unpackLevelContainer }] = await Promise.all([
+        import('../content/room-bundle'), import('../content/level-container'),
+      ]);
       if (selected.size > MAX_BUNDLE_BYTES) throw new Error('Le fichier dépasse 48 Mio.');
-      const parsed: unknown = JSON.parse(await selected.text());
+      // The kind of file is read from its first bytes (ADR 0095): binary `.agir`, or JSON.
+      const bytes = new Uint8Array(await selected.arrayBuffer());
+      const binary = isLevelContainer(bytes);
+      const parsed: unknown = binary ? undefined : JSON.parse(new TextDecoder().decode(bytes));
       let room: Room;
       let note = '';
-      if (isRoomBundle(parsed)) {
-        // Room and images are all checked before anything is stored.
-        const bundle = unpackRoomBundle(parsed);
+      if (binary || isRoomBundle(parsed)) {
+        // Room, images and models are all checked before anything is stored.
+        const bundle = binary ? unpackLevelContainer(bytes) : unpackRoomBundle(parsed);
         const [{ storeTexture, listTextures }, { MAX_TEXTURES }] = await Promise.all([import('../loading/texture-store'), import('../content/texture-import')]);
         const known = new Set((await listTextures()).map(texture => texture.id));
         if (known.size + bundle.images.filter(image => !known.has(image.id)).length > MAX_TEXTURES) {
@@ -295,8 +300,8 @@ export function mount(host: HTMLElement) {
    */
   async function exportLevel(room: Room, name: string, done: string, game = false) {
     try {
-      const [{ levelFile, textureIdsOf, modelIdsOf }, { bundledModel }] = await Promise.all([
-        import('../content/room-bundle'), import('../content/bundled-models'),
+      const [{ textureIdsOf, modelIdsOf }, { levelFile, LEVEL_EXTENSION, LEVEL_MIME }, { bundledModel }] = await Promise.all([
+        import('../content/room-bundle'), import('../content/level-container'), import('../content/bundled-models'),
       ]);
       const shipped = (id: string) => bundledModel(id) !== undefined;
       const images: { id: string; label: string; bytes: Uint8Array }[] = [];
@@ -328,10 +333,12 @@ export function mount(host: HTMLElement) {
         }
       }
       const file = levelFile(room, images, stored, shipped);
-      download(name, !game && file.content === room ? JSON.stringify(room, null, 2) : JSON.stringify(file.content), 'application/json');
+      // Resources travel in the binary `.agir` (ADR 0095); a room alone stays a readable `.json`.
+      if (file.content instanceof Uint8Array) download(name.replace(/\.json$/, LEVEL_EXTENSION), file.content, LEVEL_MIME);
+      else download(name, game ? JSON.stringify(file.content) : JSON.stringify(file.content, null, 2), 'application/json');
       const carried = [file.images ? `${file.images} image(s)` : '', file.models ? `${file.models} modèle(s)` : ''].filter(Boolean).join(' et ');
       // A room alone downloads silently for the editor (as before); the game export always reports; a file that carries or misses resources says so.
-      if (file.content === room && !game) return;
+      if (!(file.content instanceof Uint8Array) && !game) return;
       editStatus.textContent = `${done}${carried ? ` avec ${carried}` : ''}${file.missing.length ? ` · ${file.missing.length} image(s) absente(s) de ce navigateur` : ''}${file.missingModels.length ? ` · ${file.missingModels.length} modèle(s) absent(s)` : ''}${reduced.length ? ` · réduite(s) à ${GAME_IMAGE_MAX} px, lisibilité à vérifier : ${reduced.join(', ')}` : ''}.`;
     } catch (error) {
       editStatus.textContent = describeError(error);

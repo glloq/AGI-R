@@ -55,7 +55,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select>
         <span class="studio-scene" data-station-wrap hidden><label for="lab-station">Station</label> <select id="lab-station" data-station></select></span>
         <label for="studio-room-file">Ouvrir un fichier de niveau</label>
-        <input id="studio-room-file" type="file" accept=".json,application/json" data-room-file>
+        <input id="studio-room-file" type="file" accept=".agir,.json,application/json" data-room-file>
         <p class="hint">Un seul fichier : il contient la salle et ses textures et modèles importés.</p>
         <p><button type="button" data-edit-scene title="La salle en cours s’ouvre dans le plan 2D ; « Revenir au Studio 3D » la rapporte ici">Plan 2D et fichiers</button></p>
         <form method="dialog"><button>Fermer</button></form>

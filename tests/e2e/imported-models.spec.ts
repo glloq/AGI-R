@@ -1,7 +1,7 @@
 // Modèles importés de Blender (docs/37) : objet simple, pièces mobiles, clips, réimport.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { approachPrompt, openFiles } from './helpers';
+import { approachPrompt, openFiles, readLevelFile } from './helpers';
 
 const fixture = (name: string) => readFileSync(`tests/fixtures/models/${name}`);
 
@@ -34,13 +34,12 @@ async function exportFile(page: Page) {
   await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
   const download = await pending;
   await dialog.getByRole('button', { name: 'Fermer' }).click();
-  return JSON.parse(readFileSync((await download.path())!, 'utf8'));
+  return { name: download.suggestedFilename(), ...readLevelFile((await download.path())!) };
 }
 
 /** The room of the exported level file. */
 async function exportRoom(page: Page) {
-  const file = await exportFile(page);
-  return file.format === 'agi-r-room-bundle' ? file.room : file;
+  return (await exportFile(page)).room;
 }
 
 test('P3a : importe un décor de Blender, le glisse depuis « Mes modèles » et le dessine en jeu', async ({ page }) => {
@@ -66,7 +65,8 @@ test('P3a : importe un décor de Blender, le glisse depuis « Mes modèles » et
   await expect(page.locator('[data-entity-kind]')).toHaveText('Modèle importé · Borne orange');
   // The level file carries the model: nothing else to send with it.
   const file = await exportFile(page);
-  expect(file.format).toBe('agi-r-room-bundle');
+  expect(file.binary).toBe(true);
+  expect(file.name).toMatch(/\.agir$/);
   expect(file.models).toHaveLength(1);
   const room = file.room;
   const borne = room.entities.find((entity: { id: string }) => entity.id === 'borne-orange-1');

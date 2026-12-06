@@ -396,3 +396,26 @@ export async function untilPlayable(page: Page) {
     return (await canvas.count()) > 0;
   }, { timeout: 30_000 }).toBe(true);
 }
+
+/**
+ * A downloaded level file: a room alone (`.json`), or the binary `.agir` (ADR 0095: header
+ * "AGIR", JSON chunk, BIN chunk), split here without the app's code (the Lab checks it).
+ * `start` is where each resource begins in the file, to alter it in a test.
+ */
+export function readLevelFile(path: string) {
+  const bytes = new Uint8Array(readFileSync(path));
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(0, true) !== 0x52494741) {
+    return { binary: false as const, room: JSON.parse(new TextDecoder().decode(bytes)), images: [], models: [], bytes };
+  }
+  const jsonLength = view.getUint32(12, true);
+  const contents = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength)));
+  const bin = 20 + jsonLength + 8;
+  const part = <T extends { offset: number; length: number }>(item: T) => ({ ...item, start: bin + item.offset, bytes: bytes.slice(bin + item.offset, bin + item.offset + item.length) });
+  return {
+    binary: true as const, room: contents.room,
+    images: (contents.images as { id: string; label: string; offset: number; length: number }[]).map(part),
+    models: (contents.models as { id: string; label: string; offset: number; length: number; manifest: unknown }[]).map(part),
+    bytes,
+  };
+}

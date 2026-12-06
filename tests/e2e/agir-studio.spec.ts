@@ -1,6 +1,6 @@
 // AGI-R Studio : une seule interface pour construire, configurer et tester.
 import { expect, test, type Page } from '@playwright/test';
-import { approachPrompt, editorAction, editorTool, entityCount, frameSelection, openFiles, selectEntity, setProfile, ROOM_SCHEMA_VERSION } from './helpers';
+import { approachPrompt, editorAction, editorTool, entityCount, frameSelection, openFiles, readLevelFile, selectEntity, setProfile, ROOM_SCHEMA_VERSION } from './helpers';
 
 /** The room as it is (edited or not), from « Exporter » in the header. */
 async function downloadRoom(page: Page) {
@@ -708,12 +708,11 @@ test('exporte le niveau et ses images en un seul fichier, puis la rouvre dans un
   await exporting.getByRole('button', { name: 'Exporter le niveau' }).click();
   const download = await pending;
   await exporting.getByRole('button', { name: 'Fermer' }).click();
-  expect(download.suggestedFilename()).toMatch(/\.json$/);
-  const { readFileSync } = await import('node:fs');
-  const text = readFileSync((await download.path())!, 'utf8');
-  const bundle = JSON.parse(text);
-  expect(bundle.format).toBe('agi-r-room-bundle');
-  expect(bundle.images).toHaveLength(2);
+  // Binary level file (ADR 0095): the images travel as bytes, not base64.
+  expect(download.suggestedFilename()).toMatch(/\.agir$/);
+  const level = readLevelFile((await download.path())!);
+  expect(level.binary).toBe(true);
+  expect(level.images).toHaveLength(2);
   // The textures disappear from this browser…
   await openFiles(page, 'Ressources');
   const rows = page.locator('[data-texture-list] li');
@@ -723,14 +722,25 @@ test('exporte le niveau et ses images en un seul fichier, puis la rouvre dans un
     await expect(rows).toHaveCount(left);
   }
   // …and come back with the room.
-  await page.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'salle-images.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+  await page.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'salle-images.agir', mimeType: 'application/octet-stream', buffer: Buffer.from(level.bytes) });
   await expect(page.locator('[data-edit-status]')).toContainText('2 image(s) importée(s)');
   await expect(rows).toHaveCount(2);
   await expect(canvas).toHaveAttribute('data-imported-textures', '2');
   // A tampered bundle is refused before anything is stored.
-  bundle.images[0].data = Buffer.from('pas une image').toString('base64');
-  await page.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'alteree.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bundle)) });
+  const broken = Buffer.from(level.bytes);
+  broken.write('pas une image', level.images[0]!.start, 'latin1');
+  await page.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'alteree.agir', mimeType: 'application/octet-stream', buffer: Buffer.from(broken) });
   await expect(page.locator('[data-edit-status]')).toContainText('PNG, JPEG ou WebP attendu');
+  // A truncated file is refused by its header, before any image is read.
+  await page.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'coupee.agir', mimeType: 'application/octet-stream', buffer: Buffer.from(level.bytes.subarray(0, 64)) });
+  await expect(page.locator('[data-edit-status]')).toContainText('.agir invalide');
+  // A former JSON bundle (ADR 0091) is still read.
+  const legacy = {
+    format: 'agi-r-room-bundle', version: 2, room: level.room, models: [],
+    images: level.images.map(image => ({ id: image.id, label: image.label, data: Buffer.from(image.bytes).toString('base64') })),
+  };
+  await page.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'ancienne.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(legacy)) });
+  await expect(page.locator('[data-edit-status]')).toContainText('2 image(s) importée(s)');
 });
 
 test('les textures résidentes estimées restent sous 128 Mio dans les salles de présentation et la démo Bureaux', async ({ page }) => {

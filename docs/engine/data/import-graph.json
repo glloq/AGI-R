@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 409,
- "lines": 91116,
+ "modules": 410,
+ "lines": 91262,
  "edges": {
-  "static": 1182,
-  "type": 366,
-  "dynamic": 169
+  "static": 1186,
+  "type": 367,
+  "dynamic": 171
  },
  "folders": [
   {
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 105,
-   "lines": 28562
+   "lines": 28569
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 144,
-   "lines": 24396
+   "modules": 145,
+   "lines": 24535
   },
   {
    "folder": "core",
@@ -76,7 +76,7 @@
    "to": "content",
    "static": 253,
    "type": 65,
-   "dynamic": 8
+   "dynamic": 10
   },
   {
    "from": "apps",
@@ -369,6 +369,10 @@
    "fanIn": 17
   },
   {
+   "file": "content/surface-materials.ts",
+   "fanIn": 17
+  },
+  {
    "file": "content/animation/properties.ts",
    "fanIn": 16
   },
@@ -378,10 +382,6 @@
   },
   {
    "file": "content/room-edit.ts",
-   "fanIn": 16
-  },
-  {
-   "file": "content/surface-materials.ts",
    "fanIn": 16
   },
   {
@@ -417,6 +417,8 @@
   "apps/lab.ts ⇢ content/bundled-models.ts",
   "apps/lab.ts ⇢ content/bundled-models.ts",
   "apps/lab.ts ⇢ content/game-export.ts",
+  "apps/lab.ts ⇢ content/level-container.ts",
+  "apps/lab.ts ⇢ content/level-container.ts",
   "apps/lab.ts ⇢ content/room-bundle.ts",
   "apps/lab.ts ⇢ content/room-bundle.ts",
   "apps/lab.ts ⇢ content/texture-import.ts",
@@ -763,7 +765,7 @@
   },
   "lab": {
    "modules": 196,
-   "lines": 47029,
+   "lines": 47036,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -3280,6 +3282,10 @@
      "kind": "dynamic"
     },
     {
+     "to": "content/level-container.ts",
+     "kind": "dynamic"
+    },
+    {
      "to": "loading/texture-store.ts",
      "kind": "dynamic"
     },
@@ -3297,6 +3303,10 @@
     },
     {
      "to": "content/room-bundle.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/level-container.ts",
      "kind": "dynamic"
     },
     {
@@ -6071,6 +6081,31 @@
     {
      "to": "content/light-language.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/level-container.ts",
+   "imports": [
+    {
+     "to": "content/texture-import.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/model-manifest.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-bundle.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
     }
    ]
   },

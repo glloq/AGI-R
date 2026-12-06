@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LAB_SHOWCASE, findLabScene, groupedLabEntries, inShowcase, labCatalog, labEntries, labShowcase } from '../src/content/lab-catalog';
 import { createClosedRoom } from '../src/content/room-builder';
 import { roomSchema } from '../src/content/room';
-import { isRoomBundle, levelFile } from '../src/content/room-bundle';
+import { isLevelContainer, levelFile, unpackLevelContainer } from '../src/content/level-container';
 
 describe('« Charger » : un choix court et trié (ADR 0091)', () => {
   it('offre 5 à 10 niveaux complets et 5 à 10 démos techniques, toutes connues et sans doublon', () => {
@@ -45,14 +45,15 @@ describe('un seul fichier par niveau (ADR 0091)', () => {
     const [floor, ...rest] = plain.entities;
     const room = roomSchema.parse({ ...plain, entities: [{ ...floor!, surface: { material: TEXTURE } }, ...rest] });
     const file = levelFile(room, [{ id: TEXTURE, label: 'Sol', bytes: PNG }]);
-    expect(isRoomBundle(file.content)).toBe(true);
+    expect(file.content instanceof Uint8Array && isLevelContainer(file.content)).toBe(true);
+    expect(unpackLevelContainer(file.content as Uint8Array).images[0]!.bytes).toEqual(PNG);
     expect(file.images).toBe(1);
     expect(file.missing).toEqual([]);
   });
 
   it('un modèle fourni avec le jeu n’est jamais copié ni compté absent', () => {
     const room = { ...plain, entities: [...plain.entities, { ...plain.entities[0]!, id: 'bras', importedModel: 'agi-r-bras' }] };
-    const file = levelFile(room, [], [], id => id === 'agi-r-bras');
+    const file = levelFile(room, [], [], (id: string) => id === 'agi-r-bras');
     expect(file.content).toBe(room);
     expect(file.missingModels).toEqual([]);
   });

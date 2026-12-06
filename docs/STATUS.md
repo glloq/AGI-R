@@ -1,5 +1,22 @@
 # État du prototype AGI-R
 
+## Fichier de niveau binaire `.agir` (ADR 0095) (2026-12-06)
+
+Base `9498239`, branche `claude/loving-hopper-lekix9`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Demande** : après le WebP (ADR 0094), un fichier unique binaire au lieu des images en base64.
+- **Format** (`src/content/level-container.ts`) : en-tête `AGIR` (version, longueur), bloc JSON (salle, liste des images et modèles avec leur place), bloc binaire aligné sur 4 octets ; écriture déterministe. Lecture : en-tête, longueurs et plages vérifiées avant tout usage, puis les mêmes contrôles que le paquet JSON (`checkLevelParts`, partagé). Une salle sans ressource reste un `.json` ; les anciens paquets JSON restent lus ; le type est reconnu par les premiers octets.
+- **Lab** : « Ouvrir un fichier de niveau » accepte `.agir` et `.json` ; « Exporter le niveau » et « Exporter pour le jeu » écrivent `.agir` quand la salle emporte des images ou des modèles.
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 410 modules, 1 186 imports, 0 cycle, 0 frontière franchie ;
+  - `npx vitest run --maxWorkers=2` : 179 fichiers, **2 744 tests passés**, 2 ignorés ; nouveau `tests/level-container.test.ts` (4) : aller-retour octet pour octet, déterminisme, < 80 % du JSON, salle sans bloc binaire, refus d'un fichier altéré (en-tête, version, longueur, bloc JSON, plage hors du fichier, image inconnue, image non utilisée) ;
+  - navigateur : `agir-studio:673` (export `.agir`, rouvert sans les textures, image altérée refusée, fichier coupé refusé, ancien paquet JSON relu), `imported-models` (4), `texture-webp` (2), `game-export` : **8 passés**. Suite complète (`… npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **212 passés**, 0 échec (13,4 min).
+- **Mesures** (Node, non qualifiantes) : 11 images du corpus dans une salle : JSON 1 335 172 o → `.agir` 1 002 692 o (−25 %) ; lecture 6,7 → 1,0 ms.
+- **Limites** : un `.agir` n'est pas lisible à l'œil (le `.json` d'une salle seule l'est toujours) ; élagage des GLB importés toujours ouvert.
+- **Prochaines tâches** : mesurer sur un vrai niveau d'auteur ; élagage des GLB importés. Prochain ADR libre : 0096.
+
 ## Textures importées en WebP sans perte, taille maximale pour le jeu (ADR 0094) (2026-12-06)
 
 Base `124a985`, branche `claude/loving-hopper-lekix9`.
