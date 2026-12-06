@@ -41,7 +41,7 @@ import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForAction, cueForSignal } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
 import { adaptiveResolution, reducedAnimations, soundEnabled } from './layout';
-import { bodyOnly, EDGE_DROP, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
+import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
 import { gestureDuration, gesturePose, gestureSounds } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
 
@@ -52,6 +52,8 @@ const REST_SLEEP_MIN = 17;
 const LISTEN_DISTANCE = 3;
 /** S3: a marking revealed closer than this to the robot (m) makes it curious (docs/36 § 6.5). */
 const CURIOUS_DISTANCE = 3;
+/** T10: travel (m) after which the robot's darkness is looked at again (a few rays per light). */
+const DARK_STEP = 0.1;
 /** How long the pivot of the edit camera stays after the camera stopped moving (ms). */
 const PIVOT_LINGER = 1000;
 
@@ -274,6 +276,12 @@ export function startSession(
   let booted = false;
   /** B1: objects within reach the robot has already looked at during this visit. */
   const noticed = new Set<string>();
+  /**
+   * T10: where the darkness was last looked at, and the answer. Looked at again after DARK_STEP of
+   * travel; forgotten when a light or the lamp changes (the room going dark around a still robot
+   * is S2; switching the lamp off is the player's choice) and while the moods are off.
+   */
+  let shade: { x: number; z: number; lamp: boolean; dark: boolean } | undefined;
   // Browser Protocol (docs/33 § 4): only for levels that declare it, never in the editor or a
   // benchmark. Loaded on demand; events seen before the module arrives wait for it.
   type Protocol = ReturnType<typeof import('./browser-protocol').createBrowserProtocol>;
@@ -330,6 +338,7 @@ export function startSession(
       sounds.tune(changed.mechanism.tones);
       note(announcementNote(world.room.id, changed));
     }
+    if (type === 'light') shade = undefined;
     if (type === 'exit' && (value === true || (typeof value === 'number' && value !== 0))) react('victory');
     else if (type === 'light' && value === false && roomLights.length && roomLights.every(light => !world.active(light.id))) {
       // S2: the last light of the room goes out, the room is suddenly dark.
@@ -847,13 +856,21 @@ export function startSession(
     if (!moods || firstPerson || paused || !readyToSimulate()) {
       mood.input(now);
       moodPose = undefined;
+      shade = undefined;
       return;
     }
     // The edge is only looked for when the waiting moods may play (a few bodies, twice).
     const edge = mood.waiting(now) && !world.airborne && world.dropAhead() > EDGE_DROP;
     mood.update({ now, edge, airborne: world.airborne, height: world.player[1], empty: world.body.empty, bumped, straining: world.straining, riding: world.riding,
       perched: !edge && !world.airborne && world.player[1] > PERCHED_HEIGHT, listening: listening(),
-      low: world.room.battery !== undefined && world.body.level < LOW_BATTERY });
+      low: world.room.battery !== undefined && world.body.level < LOW_BATTERY, incline: inclineOf(world.groundPitch()) });
+    // T10: driving from a lit place into the dark, lamp off; the neck pulls in, the head sweeps.
+    const [x, , z] = world.player;
+    if (!shade || shade.lamp !== world.body.lamp || Math.hypot(x - shade.x, z - shade.z) >= DARK_STEP) {
+      const dark = world.inDark();
+      if (dark && shade?.lamp === world.body.lamp && !shade.dark) react('dark');
+      shade = { x, z, lamp: world.body.lamp, dark };
+    }
     // B1: standing still, an object within reach seen for the first time; the head turns to it.
     if (!world.moving && mood.current === undefined) {
       const { target } = targets();
@@ -1044,6 +1061,7 @@ export function startSession(
       } else previousRenderAt = undefined;
       expose('renderState', idle ? 'idle' : 'active');
       expose('robotMood', mood.current ?? 'none');
+      expose('robotIncline', String(mood.incline));
       exposeNumbers('projectionThrow', () => projector.throwRatio.toFixed(2), projector.throwRatio);
       // The photo frame follows the view size; it is only drawn in the robot view.
       const size = view.viewSize;

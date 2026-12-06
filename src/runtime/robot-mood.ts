@@ -35,7 +35,7 @@ export const NEUTRAL_MOOD: MoodPose = {
 };
 
 /** Reactions to what the player did or to what happened near the robot. */
-export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise' | 'ghost' | 'grabbed' | 'reach' | 'notice' | 'curious' | 'fear' |
+export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise' | 'ghost' | 'grabbed' | 'reach' | 'notice' | 'curious' | 'fear' | 'dark' |
   /** Played only when an animation or a reaction of the room asks for them (« Réagir », v46). */
   'discouraged' | 'bump' | 'proud' | 'boot' | 'relief';
 
@@ -56,7 +56,7 @@ export interface GesturePlay {
  * `strain`, which lasts as long as the effort (and keeps trembling).
  */
 export const MOOD_DURATIONS: Readonly<Partial<Record<MoodId, number>>> = {
-  yes: 0.5, answer: 0.8, victory: 1.8, no: 0.6, wrong: 1.0, surprise: 0.6, ghost: 1.2, grabbed: 0.4, discouraged: 1.8, bump: 0.4, proud: 0.5, reach: 0.6, boot: 1.0, relief: 0.8, notice: 1.2, curious: 1.0, perched: 2, fear: 1.2,
+  yes: 0.5, answer: 0.8, victory: 1.8, no: 0.6, wrong: 1.0, surprise: 0.6, ghost: 1.2, grabbed: 0.4, discouraged: 1.8, bump: 0.4, proud: 0.5, reach: 0.6, boot: 1.0, relief: 0.8, notice: 1.2, curious: 1.0, perched: 2, fear: 1.2, dark: 1.2,
   glance: 2, 'look-player': 1.6, sigh: 1.5, tap: 1.2, doze: 4, 'fall-asleep': 1.5, breathe: 3, wake: 0.4,
   vertigo: 2, dizzy: 1, shutdown: 1.5,
 };
@@ -84,7 +84,7 @@ export const DISCOURAGING = 60;
 
 /** Priority: energy > terrain > success and failure > surprise > waiting. */
 const PRIORITY: Partial<Record<MoodId, number>> = {
-  shutdown: 5, off: 5, fall: 4, dizzy: 4, yes: 3, answer: 3, victory: 3, no: 3, wrong: 3, ghost: 3, grabbed: 3, discouraged: 3, gesture: 3, surprise: 2, bump: 2, strain: 2, proud: 2, reach: 2, boot: 2, curious: 2, fear: 2, wake: 2,
+  shutdown: 5, off: 5, fall: 4, dizzy: 4, yes: 3, answer: 3, victory: 3, no: 3, wrong: 3, ghost: 3, grabbed: 3, discouraged: 3, gesture: 3, surprise: 2, bump: 2, strain: 2, proud: 2, reach: 2, boot: 2, curious: 2, fear: 2, dark: 2, wake: 2,
 };
 const priority = (id: MoodId | undefined) => (id ? PRIORITY[id] ?? 1 : 0);
 
@@ -105,6 +105,15 @@ export const PERCHED_HEIGHT = 0.3;
 export const LOW_BATTERY = 0.2;
 const LOW_NECK = -0.012;
 const LOW_HEAD = -0.1;
+/**
+ * T8: a ground steeper than this (rad, about 20 cm a metre) under the robot along its heading:
+ * the head held low climbing, raised going down (ramps reach 0.29 rad, stairs 0.54).
+ */
+export const STEEP_SLOPE = 0.19;
+/** T8: the slope state for a ground pitch (rad, nose up positive). */
+export const inclineOf = (pitch: number): -1 | 0 | 1 => (pitch > STEEP_SLOPE ? 1 : pitch < -STEEP_SLOPE ? -1 : 0);
+const INCLINE_HEAD = 0.16;
+const INCLINE_NECK = -0.008;
 /** T5: a landing this much higher than the floor it jumped from (m), more than a step. */
 const LEDGE_RISE = 0.1;
 /** Seconds without input before a nearby change can startle the robot. */
@@ -140,6 +149,8 @@ export interface MoodFacts {
   readonly riding?: -1 | 0 | 1;
   /** N1: the battery of a battery room is under LOW_BATTERY (and not empty). */
   readonly low?: boolean;
+  /** T8: on a steep slope, climbing (1) or going down (-1) (see STEEP_SLOPE). */
+  readonly incline?: -1 | 0 | 1;
 }
 
 interface Playing {
@@ -308,6 +319,12 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
       const shiver = 0.02 * Math.sin(2 * Math.PI * 10 * t) * bell(clamp01((t - 0.25) / 0.6));
       return pose({ neck: -0.035 * env, pitch: 0.05 * env, lift: -0.006 * env, headPitch: -0.12 * env, roll: shiver });
     }
+    case 'dark': {
+      // T10, driving into the dark with the lamp off: the neck pulls in, the head sweeps slowly
+      // from one side to the other, looking.
+      const env = envelope(t, 0.15, 0.25);
+      return pose({ neck: -0.03 * env, headPitch: -0.05 * env, yaw: side * 0.4 * Math.sin(2 * Math.PI * t) * env, lift: -0.004 * env });
+    }
     case 'listen': {
       // B2, a console speaks: the head turns to its screen and sways a little, as long as it speaks.
       const turn = playing.towards === undefined ? 0 : playing.towards - headYaw;
@@ -405,6 +422,13 @@ export class RobotMood {
   private peak: number | undefined;
   /** N1: battery low. */
   private low = false;
+  /** T8: steep slope under the robot (1 climbing, -1 going down). */
+  private inclined: -1 | 0 | 1 = 0;
+
+  /** T8: the slope state shown now (1 climbing, -1 going down, 0 none). */
+  get incline() {
+    return this.inclined;
+  }
   /** Height of the floor the robot last stood on (T5). */
   private floor: number | undefined;
   private seed: number;
@@ -507,6 +531,12 @@ export class RobotMood {
       this.from = { pose: this.at(now), start: now };
       this.low = low;
     }
+    // T8: also blended in and out, never under « animations réduites ».
+    const incline = settings.reduced || facts.airborne || facts.empty ? 0 : facts.incline ?? 0;
+    if (incline !== this.inclined) {
+      this.from = { pose: this.at(now), start: now };
+      this.inclined = incline;
+    }
     // Settings changed to reduced: drop what is no longer allowed.
     if (this.playing && settings.reduced && !ESSENTIAL.has(this.playing.id)) this.stop(now);
     // Battery empty: the robot switches off and stays so; recharged (restart): it wakes up.
@@ -564,6 +594,8 @@ export class RobotMood {
     let target = playing ? moodPose(playing, now - playing.start, this.headYaw) : NEUTRAL_MOOD;
     // N1: a low battery lowers the head and the neck under every mood (added, held: no frame of its own).
     if (this.low) target = { ...target, neck: target.neck + LOW_NECK, headPitch: target.headPitch + LOW_HEAD };
+    // T8: on a steep slope, the head low climbing, up going down (added under every mood, held).
+    if (this.inclined) target = { ...target, neck: target.neck + INCLINE_NECK, headPitch: target.headPitch - this.inclined * INCLINE_HEAD };
     if (this.from) {
       const k = (now - this.from.start) / MOOD_BLEND;
       if (k < 1) target = mix(this.from.pose, target, smooth(k));
@@ -574,7 +606,7 @@ export class RobotMood {
 
   /** A short text that changes whenever the drawn pose may change (the session's frame signature). */
   signature(now: number) {
-    return this.animating(now) ? `${this.playing?.id ?? 'blend'}@${now.toFixed(3)}` : `${this.playing?.id ?? ''}${this.low ? '~low' : ''}`;
+    return this.animating(now) ? `${this.playing?.id ?? 'blend'}@${now.toFixed(3)}` : `${this.playing?.id ?? ''}${this.low ? '~low' : ''}${this.inclined ? `~slope${this.inclined}` : ''}`;
   }
 
   private play(id: MoodId, now: number, towards?: number) {

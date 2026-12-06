@@ -38,6 +38,7 @@ import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registr
 import { sampleTracks } from './suspension';
 import { Elevators } from './elevators';
 import { illuminates, illumination, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
+import { headSight } from './head-sight';
 import { crankIndex, describe, detentIndex, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
 import { normalizeAnswer } from '../content/answers';
 import type { CapabilityId, CapabilityOp, CapabilityStatus, CapabilitySources } from '../content/level-settings';
@@ -121,6 +122,8 @@ const BUMP_TRAVEL = 0.25;
 /** T7: pressing against something that does not move, at least this fast (m/s), for longer than this (s). */
 const STRAIN_SPEED = 0.2;
 const STRAIN_DELAY = 1;
+/** T10: ambient light at or below which a room without sun can be dark (`World.inDark`). */
+export const DIM_AMBIENT = 0.6;
 
 export class World {
   readonly room: Room;
@@ -1841,6 +1844,19 @@ export class World {
     }));
   }
 
+  /**
+   * T10 (read only, never called by the tick): the robot's eye is in the dark. Only in a dim room
+   * (no overhead sun, ambient at most DIM_AMBIENT) that has lights: the head lamp is off and no
+   * active light of the room reaches the eye. A bright room, or one without lights, is never dark.
+   */
+  inDark() {
+    const lighting = this.room.lighting;
+    if (!this.lights.length || this.body.lamp || !lighting || lighting.sun || lighting.ambient > DIM_AMBIENT) return false;
+    const { eye } = headSight(this.player, this.heading, this.body.head, [0, 0, 0]);
+    const blocked = (start: Position, end: Position, ignore?: string) => this.obstruction(start, end, 0, ignore);
+    return !this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), eye, blocked));
+  }
+
   /** In the air: rising from a hop or falling (the tracks hang at full travel). */
   get airborne() {
     return this.fall !== 0;
@@ -1869,6 +1885,16 @@ export class World {
   /** Ground normal under the robot (tilts the visual on ramps). */
   get groundNormal() {
     return groundNormal(this.layers.slopes, this.locate, this.player[0], this.player[2], this.player[1]);
+  }
+
+  /**
+   * T8 (read only): nose-up angle (rad) of the ramp or stairs under the robot along its heading;
+   * positive climbing, negative going down, 0 on flat ground or in the air.
+   */
+  groundPitch() {
+    if (this.fall !== 0) return 0;
+    const [nx, ny, nz] = this.groundNormal;
+    return Math.atan2(nx * Math.sin(this.heading) + nz * Math.cos(this.heading), ny);
   }
 
   /** The robot's centre (feet height) inside a trigger volume. */

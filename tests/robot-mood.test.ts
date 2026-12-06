@@ -139,7 +139,7 @@ describe('humeurs de R-01 (docs/36)', () => {
   it('le cou ne monte jamais au-dessus de sa hauteur : la tête ne rentre pas dans un plafond bas', () => {
     const ids: MoodId[] = ['yes', 'answer', 'victory', 'no', 'wrong', 'surprise', 'glance', 'look-player', 'sigh', 'tap', 'doze', 'drowsy',
       'fall-asleep', 'sleep', 'breathe', 'wake', 'vertigo', 'edge', 'fall', 'dizzy', 'shutdown', 'off', 'ghost', 'grabbed', 'discouraged',
-      'bump', 'strain', 'proud', 'reach', 'boot', 'relief', 'notice', 'curious', 'lift', 'perched', 'fear', 'listen'];
+      'bump', 'strain', 'proud', 'reach', 'boot', 'relief', 'notice', 'curious', 'lift', 'perched', 'fear', 'listen', 'dark'];
     for (const id of ids) {
       for (let step = 0; step <= 40; step++) {
         const pose = moodPose({ id, start: 0, side: step % 2 ? 1 : -1, towards: 1 }, step / 10);

@@ -1,5 +1,21 @@
 # État du prototype AGI-R
 
+## Humeurs de R‑01 : T8 pente forte, T10 entrée dans le noir (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `f5da95c`. Document : docs/36 § 11.
+
+**État : implémenté et testé (navigateur en rendu logiciel ; mouvements non relus par le concepteur).**
+
+- **T8** : sur une rampe ou un escalier de plus de 19 cm par mètre, tête plus basse en montée, levée en descente. Ajouté à l'humeur jouée, en fondu, tenu : aucune image de plus. `World.groundPitch()` (lecture seule) ; exposé en `data-robot-incline`.
+- **T10** (`dark`, 1,2 s) : lampe éteinte, le robot passe d'un endroit éclairé à un endroit qu'aucune lumière allumée n'atteint, dans une salle sombre (sans soleil, ambiance ≤ 0,6) ; cou rentré, la tête balaie. `World.inDark()` (lecture seule, mêmes tests que les capteurs de lumière), regardé tous les 10 cm parcourus.
+- Ni l'un ni l'autre n'est proposé par « Réagir » (pas de changement de schéma).
+- **Mesure** (Node, pas navigateur) : `inDark` 0,036 ms médiane, 0,56 ms max, 16 lumières et 100 obstacles.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe d'imports : 0 erreur ; vitest complet : 206 fichiers, **3099 passés**, 2 ignorés (dont `robot-dark.test.ts`, 4, et `robot-slope.test.ts`, 3) ;
+  - e2e `robot-mood.spec.ts` : **9 passés** dont T10 (scène « lighting ») et T8 (scène « terrain ») ; « terrain » de `sandbox.spec.ts` passé.
+- **Limite** : la limite de tangage du châssis n'est jamais atteinte par les rampes autorisées ; le seuil de T8 est pris sur la pente du sol.
+- **Prochaine tâche** : S2 bruit fort et objet qui tombe.
+
 ## Meshs : le couteau montre sa coupe miroir en Symétrie X (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`. Document : docs/49 § 7.3 quinquies.
