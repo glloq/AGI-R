@@ -77,3 +77,38 @@ test('Meshs : pinceau, pastilles du niveau, signaux réservés, pipette, couleur
   await expect(message).toContainText('Couleur prélevée');
   await expect(host).toHaveAttribute('data-mesh-tool', 'brush');
 });
+
+test('Meshs : pinceau à rayon — un clic peint les faces autour du point touché', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="paint"]').click();
+  const bar = page.locator('[data-mesh-tools]');
+  const view = page.locator('[data-mesh-view]');
+  await view.focus();
+  await page.keyboard.press('f');
+  await bar.locator('[data-mesh-tool="paint-color"]').fill('#123456');
+  const box = (await view.boundingBox())!;
+  const offPalette = async () => {
+    await page.locator('[data-mesh-mode="optimize"]').click();
+    await expect(page.locator('[data-mesh-mode="optimize"]')).toHaveAttribute('aria-pressed', 'true');
+    // None outside the palette: the count is not shown at all.
+    const shown = bar.locator('[data-mesh-off-palette]');
+    const count = await shown.count() ? await shown.getAttribute('data-mesh-off-palette') : '0';
+    await page.locator('[data-mesh-mode="paint"]').click();
+    return Number(count ?? 0);
+  };
+  // No radius: the face under the pointer.
+  const radius = bar.locator('[data-mesh-tool="brush-radius"]');
+  await expect(radius).toHaveValue('0');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  expect(await offPalette()).toBe(1);
+  await page.locator('[data-mesh-undo]').click();
+  // A radius of 1 m (the most) round a 40 cm box: every face at once, one step.
+  await radius.fill('5');
+  await radius.press('Enter');
+  await expect(radius).toHaveValue('1');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  expect(await offPalette()).toBe(6);
+  await page.locator('[data-mesh-undo]').click();
+  expect(await offPalette()).toBe(0);
+});

@@ -44,6 +44,13 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   const subdivideCuts = numberInput(1, 'Coupes par arête', 1, 'subdivide-cuts');
   const bevelWidth = numberInput(0.02, 'Largeur du biseau (m)', 0.005, 'bevel-width');
   bevelWidth.min = '0';
+  const brushRadius = numberInput(0, 'Rayon du pinceau (m) : 0 = la face ou le point sous le pointeur', 0.01, 'brush-radius');
+  brushRadius.min = '0';
+  brushRadius.max = '1';
+  brushRadius.onchange = () => {
+    model.setBrushRadius(value(brushRadius, 0));
+    brushRadius.value = String(model.brushRadius);
+  };
   subdivideCuts.min = '1';
   subdivideCuts.max = '16';
   const paintColor = h('input', { type: 'color', title: 'Couleur de peinture' });
@@ -228,6 +235,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
         add(2, swatches(signals, 'Couleurs de signal (réservées aux témoins)', 'signal'));
         add(3, swatches(industrial, 'Palette industrielle', 'industrial'));
         add(2, group(paletteOnly, ...(model.paletteOnly ? [] : [paintColor])));
+        // The brush's radius: faces or points around the touch (not for « Élément », which paints all).
+        if (!model.paintObject) add(2, group(h('span', { className: 'mesh-note', textContent: 'Rayon' }), brushRadius));
         if (!mesh) {
           add(3, hint('Pinceau : clic ou glisser sur un élément. Ou choisissez des faces, puis « Peindre ».'));
           break;

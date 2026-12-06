@@ -207,7 +207,9 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
     { name: 'brush', run: () => {
       const mesh = active();
       const face = mesh && pick(mesh.faces);
-      if (face && model.selection.active) model.brush(model.selection.active, face.id, next() < 0.5 ? face.verts[0] : undefined);
+      // Sometimes with a radius round a point of the asset (lot « pinceau à rayon »).
+      model.setBrushRadius(next() < 0.3 ? amount(0, 0.5) : 0);
+      if (face && model.selection.active) model.brush(model.selection.active, face.id, next() < 0.5 ? face.verts[0] : undefined, undefined, [amount(-0.5, 0.5), amount(-0.5, 0.5), amount(-0.5, 0.5)]);
     } },
     { name: 'snap', run: () => model.snapToPalette() },
     { name: 'project', run: () => model.project(pick(['box', 'planar-x', 'planar-y', 'planar-z', 'cylinder'] as const)!) },

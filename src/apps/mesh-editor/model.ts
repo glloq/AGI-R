@@ -12,7 +12,7 @@ import {
 import { manifestColliders } from '../../content/mesh-asset-colliders';
 import { MODEL_LIMITS } from '../../content/model-manifest';
 import { invert, transformPoint } from '../../geometry/matrix';
-import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
+import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, vertex as vertexOf, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
 import { bevelEdges } from '../../geometry/bevel';
 import {
   allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, loopCut, splitEdges, verticesOfEdges,
@@ -922,6 +922,18 @@ export class MeshEditorModel {
   paletteOnly = false;
   /** Peinture: the brush and the fill paint the whole element (« Élément ») instead of faces or points. */
   paintObject = false;
+  /**
+   * Peinture: radius of the brush in metres (0: the face or the point under the pointer only).
+   * With a radius, a touch paints every face whose centre, or every point, of the touched element
+   * lies within it of the point touched — measured in the asset's space, so a stretched element
+   * keeps a round brush.
+   */
+  brushRadius = 0;
+
+  setBrushRadius(metres: number) {
+    this.brushRadius = Number.isFinite(metres) ? Math.min(1, Math.max(0, metres)) : 0;
+    this.emit('palette');
+  }
 
   setPalette(palette: LevelPalette) {
     this.palette = palette;
@@ -966,9 +978,15 @@ export class MeshEditorModel {
    * pointer takes the paint colour. A stroke is one step of history (`key`); a touch on what
    * already has the colour changes nothing.
    */
-  brush(node: string, face: number | undefined, vertex: number | undefined, key?: string) {
+  brush(node: string, face: number | undefined, vertex: number | undefined, key?: string, at?: Vec3) {
     const mesh = this.meshOf(node);
     if (!mesh) return false;
+    // With a radius: what lies within it of the point touched (`at`, in the asset's space).
+    const world = this.brushRadius > 0 && at ? worldMatrix(this.asset, node) : undefined;
+    const near = (point: Vec3) => {
+      const p = transformPoint(world!, point);
+      return Math.hypot(p[0] - at![0], p[1] - at![1], p[2] - at![2]) <= this.brushRadius;
+    };
     const color = this.color;
     const fallback = this.colorOfFace;
     let edit: ((mesh: EditableMesh) => EditableMesh) | undefined;
@@ -979,15 +997,17 @@ export class MeshEditorModel {
       label = 'Pinceau (élément)';
     } else if (this.element === 'vertex') {
       if (vertex === undefined) return false;
-      const touched = mesh.faces.filter(item => item.verts.includes(vertex));
-      if (touched.every(item => (item.corners ? item.corners[item.verts.indexOf(vertex)] : fallback(item)) === color)) return true;
-      edit = current => paintVertices(current, [vertex], color, fallback);
+      const verts = world ? [...new Set([vertex, ...verticesOf(mesh, mesh.faces.map(item => item.id)).filter(v => near(vertexOf(mesh, v)))])] : [vertex];
+      const done = (v: number) => mesh.faces.filter(item => item.verts.includes(v)).every(item => (item.corners ? item.corners[item.verts.indexOf(v)] : fallback(item)) === color);
+      if (verts.every(done)) return true;
+      edit = current => paintVertices(current, verts, color, fallback);
       label = 'Pinceau (points)';
     } else {
       const found = mesh.faces.find(item => item.id === face);
       if (!found) return false;
-      if (found.color === color && !found.corners) return true;
-      edit = current => paintFaces(current, [found.id], color);
+      const faces = world ? [found, ...mesh.faces.filter(item => item !== found && near(faceCenter(mesh, item)))] : [found];
+      if (faces.every(item => item.color === color && !item.corners)) return true;
+      edit = current => paintFaces(current, faces.map(item => item.id), color);
     }
     return this.apply(label, asset => editMesh(asset, node, edit!), key);
   }

@@ -367,7 +367,8 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   function brushAt(x: number, y: number, key: string) {
     const found = hit(x, y);
     if (!found || found.face === undefined || !model.meshOf(found.node)) return;
-    model.brush(found.node, found.face, found.vertex, key);
+    // The point touched (the view's root is the asset's space): the brush radius counts from it.
+    model.brush(found.node, found.face, found.vertex, key, [found.point.x, found.point.y, found.point.z]);
   }
 
   layer.addEventListener('contextmenu', event => event.preventDefault());

@@ -1,5 +1,26 @@
 # État du prototype AGI-R
 
+## Meshs : pinceau à rayon (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `cb89723`. Document : docs/49 § 7.5.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur). Mesuré sous Node ; non qualifié matériel.**
+
+- **« Rayon »** dans la barre de Peinture (0 à 1 m) :
+  - une touche peint aussi les faces, ou les points, de l'élément touché qui sont dans le rayon ;
+  - distance mesurée dans l'espace de l'asset (élément étiré : pinceau rond) ;
+  - un trait = une étape d'historique ; sans effet en « Élément ».
+- **Mesure** (Node, 3 × 120 touches, sol de 8 192 triangles, au-delà du plus grand budget de famille) : 17,1 ms médiane sans rayon, 16,0 à 19,4 ms avec. Le rayon ne coûte rien de mesurable ; le coût, déjà là avant, vient de la validation et de l'historique d'un mesh aussi dense.
+- **Tests** :
+  - `tests/mesh-palette.test.ts` (10) ;
+  - `tests/e2e/meshs-paint.spec.ts` (2) ;
+  - chaos : pinceau parfois à rayon.
+- **Vérifications** : `typecheck`, `lint`, vitest complet ; navigateur : `meshs-paint` (2/2).
+- **Limites** :
+  - pas de dégradé (il sortirait de la palette du niveau) ;
+  - au-delà d'environ 4 000 faces, une touche dépasse 16 ms.
+- **Prochaine tâche** : alléger la touche de pinceau sur un mesh dense (valider seulement le mesh changé), ou la position de la coupe en boucle.
+
 ## Meshs : « Ouvrir / Fermer » d'une pièce mobile dans sa durée (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `616c8a4`. Document : docs/49 § 7.6.

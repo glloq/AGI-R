@@ -140,3 +140,52 @@ describe('outils de peinture', () => {
     expect(model.activeMesh!.faces.every(face => face.color === 0x00ff00)).toBe(true);
   });
 });
+
+describe('pinceau à rayon', () => {
+  test('les faces dont le centre, ou les points, sont dans le rayon — mesuré dans l’asset, étirement compris ; un trait = une étape', async () => {
+    const { newMeshAsset } = await import('../src/content/mesh-asset');
+    const { addMeshNode, updateNode } = await import('../src/content/mesh-asset-edit');
+    // A floor of 10 × 10 faces of 10 cm, centred on the origin.
+    const made = addMeshNode(newMeshAsset('ast-00000000000000d1', 'Sol', '2026-12-06T00:00:00.000Z'), plane(1, 1, 10, 10), 'Sol');
+    const model = editor();
+    model.open(made.asset);
+    const id = made.id;
+    model.select([id]);
+    model.setMode('paint');
+    const centre = model.activeMesh!.faces.find(face => face.verts.some(v => model.activeMesh!.positions[v * 3] === 0 && model.activeMesh!.positions[v * 3 + 2] === 0))!;
+    model.color = 0x334455;
+    const painted = () => model.activeMesh!.faces.filter(face => face.color === 0x334455).length;
+    // No radius: the face touched only.
+    model.brush(id, centre.id, undefined, 'a', [0, 0, 0]);
+    expect(painted()).toBe(1);
+    model.undo();
+    // 17 cm: the 4 faces round the point and the 8 next to them (centres at 7 and 16 cm).
+    model.setBrushRadius(0.17);
+    expect(model.brush(id, centre.id, undefined, 'b', [0, 0, 0])).toBe(true);
+    model.seal();
+    expect(painted()).toBe(12);
+    expect(model.undoLabel).toBe('Pinceau');
+    model.undo();
+    expect(painted()).toBe(0);
+    // Stretched twice along X: in the asset the faces are 20 cm wide; the brush stays round.
+    model.open(updateNode(made.asset, id, { scale: [2, 1, 1] }));
+    model.select([id]);
+    model.setMode('paint');
+    model.brush(id, centre.id, undefined, 'c', [0, 0, 0]);
+    expect(painted()).toBe(4);
+    // Points: every point within the radius — 25 cm here: on x = 0, z from −0.2 to 0.2 (5); on x = ±0.2, z from −0.1 to 0.1 (2 × 3).
+    model.setElement('vertex');
+    model.color = 0x998877;
+    const v = centre.verts.find(index => model.activeMesh!.positions[index * 3] === 0 && model.activeMesh!.positions[index * 3 + 2] === 0)!;
+    model.setBrushRadius(0.25);
+    model.brush(id, centre.id, v, 'd', [0, 0, 0]);
+    const reached = new Set<number>();
+    for (const face of model.activeMesh!.faces) face.verts.forEach((index, k) => { if (face.corners?.[k] === 0x998877) reached.add(index); });
+    expect(reached.size).toBe(11);
+    // The radius is bounded: 0 to 1 m.
+    model.setBrushRadius(5);
+    expect(model.brushRadius).toBe(1);
+    model.setBrushRadius(-1);
+    expect(model.brushRadius).toBe(0);
+  });
+});
