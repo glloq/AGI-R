@@ -4,6 +4,8 @@ import { terminalsLabRoom } from '../src/content/terminals-lab';
 import { lintTerminals } from '../src/content/terminal-lint';
 import { refChoices, termKinds } from '../src/content/terminal-parts';
 import { blockSentence, conditionSentence, topicSentence } from '../src/content/terminal-sentences';
+import { applyStarter, blockFromTopic, blockReaders, conversationForTopic, starterCondition, topicStarters } from '../src/content/terminal-threads';
+import { addElement, setProgram, usesOf } from '../src/content/terminal-edit';
 import { blockCycle, expandedTerms, type TerminalProgramInput } from '../src/content/terminals';
 import { TerminalEngine } from '../src/runtime/terminal-engine';
 import { TerminalSimulator } from '../src/runtime/terminal-sim';
@@ -28,7 +30,7 @@ function roomWith(extra: Extra): Room {
       { id: 'door-step', label: 'Ouvrir la porte', signal: 'door-open', expected: true },
       { id: 'plate-step', label: 'Monter sur la plaque', signal: 'center-plate', expected: true },
     ] },
-    terminals: [{ ...program, greeting: [], start: undefined, ...extra, dialogues: [...program.dialogues, ...(extra.dialogues ?? [])] }],
+    terminals: [{ ...program, greeting: [], start: undefined, topics: [], blocks: [], ...extra, dialogues: [...program.dialogues, ...(extra.dialogues ?? [])] }],
   });
 }
 
@@ -234,5 +236,77 @@ describe('fils de discussion : catalogue, phrases, vérification (docs/49, F2)',
     expect(messages).toMatch(/« Tout de suite » est « dès que » sans condition/);
     expect(messages).toMatch(/« Inutile » n’est lu par aucun fil/);
     expect(messages).toMatch(/« Caché » n’est jamais raconté : « Toujours »/);
+  });
+});
+
+describe('fils de discussion : construire sans écrire (docs/49, F3)', () => {
+  const base = () => roomWith({ topics: [{ id: 'one', label: 'Un', response: say('r', 'Bonjour R-01.') }] });
+
+  it('chaque déclencheur rapide donne un fil valide, ou dit ce qui manque', () => {
+    const room = base();
+    const outcome: Record<string, string> = {};
+    for (const starter of topicStarters) {
+      try {
+        const program = applyStarter({ room, program: room.terminals![0]! }, 0, starter.key);
+        expect(program.topics[0]!.when).toBe(starter.when);
+        outcome[starter.key] = roomSchema.safeParse(setProgram(room, program)).success ? 'valid' : 'invalid';
+      } catch (error) { outcome[starter.key] = (error as Error).message; }
+    }
+    // No block yet, no other thread: said in words; everything else is ready to use.
+    expect(outcome.block).toMatch(/aucun bloc logique/);
+    expect(outcome.after).toMatch(/Aucun autre fil/);
+    for (const key of ['first-visit', 'return', 'zone', 'solved', 'objective', 'message', 'time']) expect(outcome[key], key).toBe('valid');
+    expect(starterCondition({ room, program: room.terminals![0]! }, 'zone')).toEqual({ zone: 'center-plate', is: true });
+  });
+
+  it('« Garder comme bloc logique » : la condition devient un bloc nommé, lu par le fil, réutilisable', () => {
+    const room = roomWith({ topics: [{ id: 'near', label: 'Près', when: 'live', if: { all: [{ zone: 'console-zone', is: true }, { memory: 'door-open', is: true }] }, response: say('r', 'Tu es là.') }] });
+    const { program, id } = blockFromTopic(room.terminals![0]!, 0);
+    expect(program.blocks).toEqual([{ id, label: 'Condition de « Près »', if: { all: [{ zone: 'console-zone', is: true }, { memory: 'door-open', is: true }] } }]);
+    expect(program.topics[0]!.if).toEqual({ block: id, is: true });
+    const parsed = roomSchema.parse(setProgram(room, program));
+    expect(usesOf(parsed.terminals![0]!, 'blocks', id)).toEqual(['condition : topics › 0 › if']);
+    expect(blockReaders(parsed.terminals![0]!, id)).toEqual(['le fil « Près »']);
+    // Same behaviour as before: told when both are true.
+    const sim = new TerminalSimulator(parsed, parsed.terminals![0]!);
+    sim.act({ do: 'connect' });
+    sim.act({ do: 'signal', entity: 'console-zone', value: true });
+    expect(said(sim)).not.toContain('Tu es là.');
+    sim.act({ do: 'signal', entity: 'door-open', value: true });
+    expect(said(sim)).toContain('Tu es là.');
+    expect(() => blockFromTopic(program, 0)).toThrow(/déjà un bloc/);
+    expect(() => blockFromTopic(base().terminals![0]!, 0)).toThrow(/pas de condition/);
+  });
+
+  it('« Créer une conversation » : les mots du fil passent dans une conversation qu’il ouvre', () => {
+    const room = base();
+    const { program, id } = conversationForTopic(room.terminals![0]!, 0);
+    expect(program.topics[0]!.response).toMatchObject({ text: [], goto: { dialogue: id } });
+    const parsed = roomSchema.parse(setProgram(room, program));
+    const sim = new TerminalSimulator(parsed, parsed.terminals![0]!);
+    sim.act({ do: 'connect' });
+    expect(said(sim).match(/Bonjour R-01\./g)).toHaveLength(1);
+  });
+
+  it('un fil et un bloc vierges sont valides tels quels', () => {
+    const room = base();
+    let program = addElement(room.terminals![0]!, 'topics').program;
+    program = addElement(program, 'blocks').program;
+    expect(roomSchema.safeParse(setProgram(room, program)).success).toBe(true);
+  });
+});
+
+describe('fils de la salle de démonstration (docs/49)', () => {
+  it('porte ouverte avec autorisation → fil raconté ; à la connexion suivante, le rappel du diagnostic', () => {
+    const room = terminalsLabRoom();
+    const sim = new TerminalSimulator(room, room.terminals![0]!);
+    sim.act({ do: 'connect' });
+    sim.act({ do: 'signal', entity: 'access', value: true });
+    expect(said(sim)).not.toContain('Porte de maintenance ouverte');
+    sim.act({ do: 'signal', entity: 'door-open', value: true });
+    expect(said(sim)).toContain('Porte de maintenance ouverte. Il reste le diagnostic.');
+    sim.act({ do: 'disconnect' });
+    sim.act({ do: 'connect' });
+    expect(said(sim)).toContain('Rappel : le diagnostic attend la disquette de maintenance.');
   });
 });

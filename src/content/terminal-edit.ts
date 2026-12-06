@@ -17,14 +17,16 @@ export interface EditRoom {
 }
 
 /** The kinds of elements of a program the page lists, each on its tab. */
-export type ElementKind = 'dialogues' | 'commands' | 'hints' | 'inbound' | 'variables';
-export const elementKinds: readonly ElementKind[] = ['dialogues', 'commands', 'hints', 'inbound', 'variables'];
+export type ElementKind = 'dialogues' | 'commands' | 'hints' | 'inbound' | 'variables' | 'topics' | 'blocks';
+export const elementKinds: readonly ElementKind[] = ['dialogues', 'commands', 'hints', 'inbound', 'variables', 'topics', 'blocks'];
 export const elementWords: Readonly<Record<ElementKind, { one: string; many: string }>> = {
   dialogues: { one: 'dialogue', many: 'Dialogues' },
   commands: { one: 'commande', many: 'Commandes' },
   hints: { one: 'indice', many: 'Indices' },
   inbound: { one: 'réaction', many: 'Réactions' },
   variables: { one: 'variable', many: 'Variables' },
+  topics: { one: 'fil', many: 'Fils de discussion' },
+  blocks: { one: 'bloc', many: 'Blocs logiques' },
 };
 
 export { uniqueId };
@@ -130,6 +132,9 @@ export function blankElement(program: TerminalProgram, kind: ElementKind): Item 
     case 'hints': return { id, level: 1, text: '…' } as Item;
     case 'inbound': return { id, on: { on: 'connected' }, strategy: 'store', priority: 0, dedupe: true, reevaluate: false, response: { id: 'reponse', priority: 0, repeat: 'always', text: ['…'], as: 'terminal', effects: [] } } as Item;
     case 'variables': return { id, label: 'Nouvelle variable', kind: 'flag', initial: false, scope: 'terminal' } as Item;
+    // docs/49: a thread told at the next connection; a block true as soon as the terminal was visited.
+    case 'topics': return { id, label: 'Nouveau fil', when: 'connection', priority: 0, once: true, response: { id: 'reponse', priority: 0, repeat: 'always', text: ['…'], as: 'terminal', effects: [] } } as Item;
+    case 'blocks': return { id, label: 'Nouveau bloc', if: { count: 'visits', compare: 'at-least', value: 1 } } as Item;
   }
 }
 
@@ -270,7 +275,7 @@ export function placeOf(room: EditRoom, path: readonly (string | number)[]): Pla
   const index = typeof path[3] === 'number' ? path[3] : undefined;
   const base = terminal ? { terminal } : {};
   if (kind === 'dialogues') return { ...base, tab: 'dialogues', ...(index !== undefined ? { index } : {}), ...(path[4] === 'nodes' && typeof path[5] === 'number' ? { node: path[5] } : {}) };
-  if (kind === 'commands' || kind === 'hints' || kind === 'inbound' || kind === 'variables') return { ...base, tab: kind, ...(index !== undefined ? { index } : {}) };
+  if (kind === 'commands' || kind === 'hints' || kind === 'inbound' || kind === 'variables' || kind === 'topics' || kind === 'blocks') return { ...base, tab: kind, ...(index !== undefined ? { index } : {}) };
   return { ...base, tab: 'general' };
 }
 
@@ -288,7 +293,8 @@ export function usesOf(program: TerminalProgram, kind: ElementKind, id: string):
   for (const { condition, path } of programConditions(program)) {
     const text = JSON.stringify(condition);
     if ((kind === 'variables' && text.includes(`"var":"${id}"`)) || (kind === 'commands' && text.includes(`"command":"${id}"`))
-      || (kind === 'dialogues' && text.includes(`"dialogue":"${id}"`)) || (kind === 'hints' && text.includes(`"hint":"${id}"`))) found.push(`condition : ${where(path)}`);
+      || (kind === 'dialogues' && text.includes(`"dialogue":"${id}"`)) || (kind === 'hints' && text.includes(`"hint":"${id}"`))
+      || (kind === 'topics' && text.includes(`"topic":"${id}"`)) || (kind === 'blocks' && text.includes(`"block":"${id}"`))) found.push(`condition : ${where(path)}`);
   }
   if (kind === 'dialogues' && program.start === id) found.push('dialogue de départ');
   for (const dialogue of program.dialogues) for (const node of dialogue.nodes) {

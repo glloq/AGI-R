@@ -12,13 +12,13 @@ import { knownMessages, nodeTypeWords, type PartsContext } from '../../content/t
 import { addPasswordProgram, otherTemplates, plainTerminalAsk, terminalRoles } from '../../content/terminal-roles';
 import { terminalTemplates } from '../../content/terminal-templates';
 import { addRecipe, recipeChoices, RECIPE_GROUP } from '../../content/terminal-recipes';
-import { commandSentence, dialogueSentence, hintSentence, inboundSentence, variableSentence } from '../../content/terminal-sentences';
+import { blockSentence, commandSentence, dialogueSentence, hintSentence, inboundSentence, topicSentence, variableSentence } from '../../content/terminal-sentences';
 import { programConditions, terminalsSchema, type Dialogue, type DialogueNode, type NodeType, type TerminalProgram } from '../../content/terminals';
 import { paintFace } from '../../rendering/console/face-painter';
 import type { mountSandboxEditor } from '../sandbox-editor';
 import type { startSession } from '../session';
 import { button, field, h, input, options } from './dom';
-import { appearanceFiche, commandFiche, generalFiche, hintFiche, inboundFiche, variableFiche, type FichePage } from './fiches';
+import { appearanceFiche, blockFiche, commandFiche, generalFiche, hintFiche, inboundFiche, topicFiche, variableFiche, type FichePage } from './fiches';
 import { conditionForm } from './forms';
 import { DialogueGraph } from './graph';
 import { nodeFiche, type NodePage } from './node-fiche';
@@ -40,6 +40,8 @@ interface Section { readonly id: Tab; readonly label: string; readonly count?: E
 /** The sections of the level's terminal (docs/48 § 6.4, U3): what the author does often first. */
 const sections: readonly Section[] = [
   { id: 'general', label: 'Accueil & aide', hint: 'Nom, mode, accueil, aide, réponse aux commandes inconnues' },
+  { id: 'topics', label: 'Fils de discussion', count: 'topics', hint: 'Ce que le terminal raconte, et quand : première visite, zone, énigme résolue, objectif atteint…' },
+  { id: 'blocks', label: 'Blocs logiques', count: 'blocks', hint: 'Des conditions nommées, écrites une fois, réutilisées par les fils et les commandes' },
   { id: 'commands', label: 'Commandes', count: 'commands', hint: 'Ce que le joueur tape et ce que le terminal répond' },
   { id: 'dialogues', label: 'Conversations', count: 'dialogues', hint: 'Dialogues à choix et saisies, en graphe' },
   { id: 'inbound', label: 'Dans la salle', count: 'inbound', hint: 'Ce que le terminal fait quand la salle change' },
@@ -447,6 +449,8 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       if (kind === 'hints') return hintSentence(element as TerminalProgram['hints'][number]);
       if (kind === 'inbound') return inboundSentence(document, element as TerminalProgram['inbound'][number]);
       if (kind === 'variables') return variableSentence(element as TerminalProgram['variables'][number]);
+      if (kind === 'topics') return topicSentence(document, target, element as TerminalProgram['topics'][number]);
+      if (kind === 'blocks') return blockSentence(document, target, element as TerminalProgram['blocks'][number]);
       return dialogueSentence(target.dialogues[at]!);
     };
     const rows = h('ol', { className: 'term-sentences' });
@@ -507,6 +511,8 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     else if (kind === 'hints') fiche.append(...hintFiche(forms, target.hints[index]!, index));
     else if (kind === 'inbound') fiche.append(...inboundFiche(forms, target.inbound[index]!, index));
     else if (kind === 'variables') fiche.append(...variableFiche(forms, target.variables[index]!, index));
+    else if (kind === 'topics') fiche.append(...topicFiche(forms, target.topics[index]!, index));
+    else if (kind === 'blocks') fiche.append(...blockFiche(forms, target.blocks[index]!, index));
     // No id on screen but here (docs/48 § 6.1): the identifier and the whole detail, folded.
     const identity = h('details', { className: 'term-fold term-identity' }, h('summary', { textContent: `Identifiant et détail : « ${element.id} »` }),
       h('div', { className: 'term-fiche' }, field('Identifiant', input(element.id, value => update(item => replaceElement(item, kind, index, { ...element, id: value.trim() }), 'Identifiant changé.'), 'text', undefined, `${kind}.${index}.id`))),
@@ -668,6 +674,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     else if (tab === 'signals') renderSignals();
     else if (tab === 'animations') renderAnimations(target);
     else renderElements(target, tab);
+    if (tab === 'topics') panel.prepend(h('p', { className: 'term-note', textContent: 'Un fil se lit QUAND → SI → ALORS. Ses conditions reprennent les zones, les objectifs, les mémoires et les portes logiques des autres onglets ; une condition qui sert souvent devient un bloc logique.' }));
     if (tab === 'inbound') panel.append(h('p', { className: 'term-note' }, 'Ce que le terminal envoie à la salle et ce qu’il en reçoit : ', button('Messages de la salle', () => { tab = 'signals'; render(); }, 'Qui envoie, qui écoute chaque message', { termOpenSignals: '' }), '.'));
   }
 
