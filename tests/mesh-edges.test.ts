@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { diagnose } from '../src/geometry/diagnostics';
-import { allEdges, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, growSelection, invertSelection, loopCut, loopCuts, LOOP_CUT_MOST, slideEdges, splitEdges, verticesOfEdges } from '../src/geometry/edges';
+import { allEdges, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, growSelection, invertSelection, loopCut, loopCuts, loopCutShares, LOOP_CUT_MOST, slideEdges, splitEdges, verticesOfEdges } from '../src/geometry/edges';
 import { edgeEnds, edgeKey, makeMesh, vertex, type EditableMesh } from '../src/geometry/mesh';
 import { buildPrimitive, plane } from '../src/geometry/primitives';
 
@@ -127,6 +127,34 @@ describe('arêtes (docs/49 § 7.3)', () => {
     for (const v of verticesOfEdges(cut.edges)) expect(vertex(cut.mesh, v)[1]).toBeCloseTo(height, 9);
     // Bounded: never on a corner.
     for (const v of verticesOfEdges(loopCut(strip, edgeKey(0, 3), 0).edges)) expect(vertex(loopCut(strip, edgeKey(0, 3), 0).mesh, v)[2]).toBeCloseTo(0.99, 9);
+  });
+
+  it('places several loops anywhere on the ring: shares from « Écart » and « Position », kept inside the edge', () => {
+    const close = (actual: number[], expected: number[]) => actual.forEach((value, k) => expect(value).toBeCloseTo(expected[k]!, 9));
+    close(loopCutShares(3), [0.25, 0.5, 0.75]);
+    close(loopCutShares(3, 0.5), [0.375, 0.5, 0.625]);
+    close(loopCutShares(1, 0.5, 0.3), [0.3]);
+    // Past an end: the group moves back inside (2 % from it), its gaps kept.
+    close(loopCutShares(3, 1, 0.9), [0.48, 0.73, 0.98]);
+    close(loopCutShares(3, 0.2, 0.01), [0.02, 0.07, 0.12]);
+    // Bounds: 5 % at least, the whole edge at most, 16 loops at most.
+    close(loopCutShares(2, 0, 0.5), loopCutShares(2, 0.05, 0.5));
+    expect(loopCutShares(40)).toHaveLength(LOOP_CUT_MOST);
+    const side = sideEdge(cylinder);
+    const [first, second] = edgeEnds(side);
+    const [low, high] = [vertex(cylinder, first)[1], vertex(cylinder, second)[1]];
+    for (const shares of [[0.1, 0.2, 0.9], loopCutShares(4, 0.3, 0.7), loopCutShares(16, 0.05, 0.5)]) {
+      const { mesh, edges } = loopCuts(cylinder, side, shares);
+      expect(mesh.faces.length).toBe(cylinder.faces.length + 8 * shares.length);
+      expect(diagnose(mesh).closed).toBe(true);
+      expect(new Set(mesh.faces.map(face => face.id)).size).toBe(mesh.faces.length);
+      const heights = [...new Set(verticesOfEdges(edges).map(v => vertex(mesh, v)[1]))].sort((p, q) => p - q);
+      close(heights, shares.map(share => low + (high - low) * share).sort((p, q) => p - q));
+    }
+    // Out of the edge, or two at the same place: refused.
+    expect(() => loopCuts(cylinder, side, [0.2, 0.2])).toThrow();
+    expect(() => loopCuts(cylinder, side, [0, 0.5])).toThrow();
+    expect(() => loopCuts(cylinder, side, [])).toThrow();
   });
 
   it('cuts several loops at once, evenly spaced, round a cylinder and across a strip', () => {

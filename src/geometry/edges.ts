@@ -242,8 +242,13 @@ function cutFace(face: MeshFace, i: number, j: number, id: number): [MeshFace, M
  * new vertex in their outline (the mesh stays closed). Returns the new loop's edges.
  */
 export function loopCut(mesh: EditableMesh, start: number, t = 0.5): { mesh: EditableMesh; edges: number[] } {
+  return cutRing(mesh, start, Math.min(0.99, Math.max(0.01, t)));
+}
+
+/** `loopCut` at exactly `t` (0 < t < 1): several loops packed close together need more than 1 %. */
+function cutRing(mesh: EditableMesh, start: number, t: number): { mesh: EditableMesh; edges: number[] } {
   const sides = edgeRingSides(mesh, start);
-  const split = splitEdges(mesh, [...sides.keys()], Math.min(0.99, Math.max(0.01, t)), sides);
+  const split = splitEdges(mesh, [...sides.keys()], t, sides);
   const isMiddle = new Set(split.vertices);
   let nextFace = mesh.nextFace;
   const faces: MeshFace[] = [];
@@ -266,13 +271,32 @@ export function loopCut(mesh: EditableMesh, start: number, t = 0.5): { mesh: Edi
 export const LOOP_CUT_MOST = 16;
 
 /**
- * `count` loop cuts across the ring through `start`, evenly spaced (n loops: n + 1 equal parts of
- * each ring edge). Made from the far end: each cut splits the part of the ring edge left on the
- * side of `start`'s first end, so that every loop crosses the same quads as one cut would. Returns
- * the edges of all the new loops.
+ * Where `count` loops sit on each edge of the ring (shares from its first end, increasing): evenly
+ * spaced over `spread` of the edge (1: n + 1 equal parts, the loops spread over the whole edge;
+ * 0.5: packed in its middle half), the group centred on `centre`, and moved back inside the edge
+ * (2 % from its ends) when it would go past one.
  */
-export function loopCuts(mesh: EditableMesh, start: number, count: number): { mesh: EditableMesh; edges: number[] } {
+export function loopCutShares(count: number, spread = 1, centre = 0.5): number[] {
   const n = Math.max(1, Math.min(LOOP_CUT_MOST, Math.floor(Number.isFinite(count) ? count : 1)));
+  const width = Math.min(1, Math.max(0.05, Number.isFinite(spread) ? spread : 1));
+  const middle = Math.min(0.98, Math.max(0.02, Number.isFinite(centre) ? centre : 0.5));
+  if (n === 1) return [middle];
+  const shares = Array.from({ length: n }, (_, k) => middle + width * ((k + 1) / (n + 1) - 0.5));
+  const shift = shares[0]! < 0.02 ? 0.02 - shares[0]! : shares[n - 1]! > 0.98 ? 0.98 - shares[n - 1]! : 0;
+  return shift ? shares.map(share => share + shift) : shares;
+}
+
+/**
+ * Loop cuts across the ring through `start`, at `shares` of each ring edge (from `loopCutShares`;
+ * a number: that many, evenly spaced — n + 1 equal parts). Made from the far end: each cut splits
+ * the part of the ring edge left on the side of `start`'s first end, so that every loop crosses
+ * the same quads as one cut would. Returns the edges of all the new loops.
+ */
+export function loopCuts(mesh: EditableMesh, start: number, count: number | readonly number[]): { mesh: EditableMesh; edges: number[] } {
+  const places = typeof count === 'number' ? loopCutShares(count) : [...count].slice(0, LOOP_CUT_MOST).sort((x, y) => x - y);
+  const n = places.length;
+  if (!n || places.some((share, k) => !(share > 0 && share < 1) || (k > 0 && share <= places[k - 1]!))) throw new GeometryError('Coupe en boucle : places hors de l’arête ou confondues.');
+  const at = (k: number) => (k > n ? 1 : places[k - 1]!);
   const [a, b] = edgeEnds(start);
   const pa = vertex(mesh, a);
   const pb = vertex(mesh, b);
@@ -280,16 +304,16 @@ export function loopCuts(mesh: EditableMesh, start: number, count: number): { me
   let edge = start;
   const edges: number[] = [];
   for (let k = n; k >= 1; k--) {
-    // The point at k / (n + 1) of the original edge from `a`, on the edge (a, far) that remains.
-    const share = k / (k + 1);
+    // The point at `at(k)` of the original edge from `a`, on the edge (a, far) that remains.
+    const share = at(k) / at(k + 1);
     const t = edgeEnds(edge)[0] === a ? share : 1 - share;
-    const result = loopCut(current, edge, t);
+    const result = cutRing(current, edge, t);
     if (!result.edges.length) break;
     current = result.mesh;
     edges.push(...result.edges);
     if (k === 1) break;
     // The new point on the original edge: the next cut splits (a, it).
-    const target: Vec3 = [pa[0] + (pb[0] - pa[0]) * (k / (n + 1)), pa[1] + (pb[1] - pa[1]) * (k / (n + 1)), pa[2] + (pb[2] - pa[2]) * (k / (n + 1))];
+    const target: Vec3 = [pa[0] + (pb[0] - pa[0]) * at(k), pa[1] + (pb[1] - pa[1]) * at(k), pa[2] + (pb[2] - pa[2]) * at(k)];
     let best = -1;
     let distance = Infinity;
     for (const key of result.edges) {

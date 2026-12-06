@@ -446,9 +446,18 @@ test('Meshs : coupe en boucle dans la vue — la boucle survolée, un clic coupe
   const count = page.locator('[data-mesh-tool="loop-cut-count"]');
   if (!await count.isVisible()) await page.locator('[data-mesh-more] summary').click();
   await expect(count).toHaveValue('3');
+  // « Écart » 50 % right after: the same three loops packed in the middle half, the same step.
+  const spread = page.locator('[data-mesh-tool="loop-cut-spread"]');
+  await expect(spread).toBeEnabled();
+  await spread.fill('50');
+  await spread.press('Enter');
+  await expect(message).toContainText('3 boucles régulièrement espacées sur 50 % de l’arête');
+  await expect(status).toHaveAttribute('data-triangles', '36');
   await count.fill('1');
   await count.press('Enter');
   await expect(status).toHaveAttribute('data-triangles', '20');
+  // One loop: « Écart » has nothing to spread.
+  await expect(spread).toBeDisabled();
   await page.locator('[data-mesh-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', '12');
   // Over empty space: no loop, a click there chooses nothing.

@@ -15,7 +15,7 @@ import { invert, transformPoint } from '../../geometry/matrix';
 import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, vertex as vertexOf, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
 import { bevelEdges, bevelVertices } from '../../geometry/bevel';
 import {
-  allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, growSelection, invertSelection, knifeCut, loopCut, loopCuts, LOOP_CUT_MOST, slideEdges, splitEdges, verticesOfEdges, type CutPlane,
+  allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, growSelection, invertSelection, knifeCut, loopCut, loopCuts, loopCutShares, LOOP_CUT_MOST, slideEdges, splitEdges, verticesOfEdges, type CutPlane,
 } from '../../geometry/edges';
 import {
   colorDistance, colorRegion, connectedFaces, GeometryError, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
@@ -951,6 +951,26 @@ export class MeshEditorModel {
     return false;
   }
 
+  /**
+   * How much of each ring edge several loops spread over (0.05 to 1; 1: evenly over the whole edge,
+   * n + 1 equal parts), the group centred on « Position » (docs/49 § 7.3 quater).
+   */
+  loopCutSpread = 1;
+
+  /** Sets the spread of several loops; right after a cut of several, it is made again (one undo step). */
+  setLoopCutSpread(spread: number) {
+    const next = Number.isFinite(spread) ? Math.min(1, Math.max(0.05, Math.round(spread * 100) / 100)) : 1;
+    const changed = next !== this.loopCutSpread;
+    this.loopCutSpread = next;
+    if (!changed) return false;
+    if (this.loopCutCount > 1 && this.recut()) return true;
+    this.emit('settings');
+    return false;
+  }
+
+  /** Where the loops of the next cut sit on each ring edge (shares from its first end). */
+  get loopCutShares() { return loopCutShares(this.loopCutCount, this.loopCutSpread, this.loopCutAt); }
+
   /** The last cut made again with the current settings, in its own undo step. */
   private recut() {
     const last = this.lastCut;
@@ -969,8 +989,10 @@ export class MeshEditorModel {
     let edges: number[] = [];
     const at = this.loopCutAt;
     const count = this.loopCutCount;
+    const spread = this.loopCutSpread;
+    const shares = this.loopCutShares;
     const ok = this.editActive('Coupe en boucle', mesh => {
-      const result = count > 1 ? loopCuts(mesh, start, count) : loopCut(mesh, start, at);
+      const result = count > 1 ? loopCuts(mesh, start, shares) : loopCut(mesh, start, at);
       if (!result.edges.length) throw new GeometryError('Coupe en boucle : aucun quad autour de cette arête (il faut des faces à quatre côtés).');
       edges = result.edges;
       return result.mesh;
@@ -983,7 +1005,7 @@ export class MeshEditorModel {
     if (ok) {
       this.lastCut = { start, selection, after: this.asset, byElement };
       this.report(count > 1
-        ? `Coupe en boucle : ${count} boucles régulières, ${edges.length / count} quad(s) coupé(s) en ${count + 1}.`
+        ? `Coupe en boucle : ${count} boucles ${spread === 1 && at === 0.5 ? 'régulières' : `régulièrement espacées sur ${Math.round(spread * 100)} % de l’arête, centrées à ${Math.round(at * 100)} %`}, ${edges.length / count} quad(s) coupé(s) en ${count + 1}.`
         : `Coupe en boucle : ${edges.length} quad(s) coupé(s) en deux${at === 0.5 ? '' : `, à ${Math.round(at * 100)} %`}.`);
     }
     return ok;
@@ -997,8 +1019,8 @@ export class MeshEditorModel {
     const next = Number.isFinite(share) ? Math.min(0.95, Math.max(0.05, Math.round(share * 100) / 100)) : 0.5;
     const changed = next !== this.loopCutAt;
     this.loopCutAt = next;
-    // Several loops are evenly spaced: the position is only kept for the next single cut.
-    return changed && this.loopCutCount === 1 ? this.recut() : false;
+    // Several loops: the position is the centre of the group.
+    return changed ? this.recut() : false;
   }
 
   /**

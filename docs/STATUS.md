@@ -1,5 +1,22 @@
 # État du prototype AGI-R
 
+## Meshs : écart réglable entre plusieurs boucles (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `91a392f`. Document : docs/49 § 7.3 quater.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **« Écart »** (5 à 100 %, barre du haut en mode Arête) : la part de l'arête sur laquelle plusieurs boucles se répartissent régulièrement.
+- **« Position »** devient le centre du groupe. Dans la vue, c'est l'endroit survolé ou glissé, et l'aperçu le suit. Un groupe qui dépasserait un bout est ramené dans l'arête.
+- Changés juste après une coupe, ces réglages la refont dans la même étape d'annulation.
+- **Défaut corrigé** (trouvé en testant 16 boucles sur 5 % de l'arête) : la borne de 1 % d'une coupe seule faussait les coupes successives d'un groupe serré. Elles se font désormais à la place exacte.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ;
+  - vitest complet : 3050 tests passés, 2 ignorés ; import-graph `--check` 0 ;
+  - test aléatoire de l'atelier (avec « Écart » et 16 boucles) : 20 graines ; une passe de 150 graines n'a trouvé aucune violation d'invariant, mais deux graines dépassent le budget de 5 s (5,1 et 5,3 s) et passent avec un délai plus long ;
+  - navigateur : `meshs-edges` 10/10, `meshs-monkey` et `meshs-view-tools` 7/7.
+- **Prochaine tâche** : fenêtre détachée d'Animer, ou audit des limites restantes (docs/49 § 23).
+
 ## Animer : pelure d'oignon de R-01 (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `aa8546e`. Document : docs/36 § 12.7.

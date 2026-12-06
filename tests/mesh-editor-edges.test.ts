@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { MeshEditorModel } from '../src/apps/mesh-editor/model';
 import { diagnose } from '../src/geometry/diagnostics';
-import { allEdges, edgesOfFaces } from '../src/geometry/edges';
+import { allEdges, edgesOfFaces, verticesOfEdges } from '../src/geometry/edges';
 import { edgeEnds, vertex } from '../src/geometry/mesh';
 
 /** Mode Arête of the atelier (docs/49 § 7.3): choice, conversions, edge commands, one step each. */
@@ -184,13 +184,14 @@ describe('atelier Meshs : mode Arête', () => {
     expect(count).toBe(before);
   });
 
-  test('Plusieurs boucles : le nombre réglé avant ou juste après la coupe (une étape), régulièrement espacées ; la position ne vaut que pour une boucle', () => {
+  test('Plusieurs boucles : le nombre réglé avant ou juste après la coupe (une étape) ; « Position » centre le groupe, « Écart » le resserre', () => {
     const model = cylinder();
     const id = model.selection.active!;
     const key = side(model);
     const before = model.activeMesh!.faces.length;
+    const heights = () => [...new Set(verticesOfEdges(model.edges).map(v => Math.round(vertex(model.activeMesh!, v)[1] * 1e6) / 1e6))].sort((a, b) => a - b);
     model.select([id]);
-    expect(model.loopCutThrough(key, 0.3)).toBe(true);
+    expect(model.loopCutThrough(key, 0.5)).toBe(true);
     expect(model.activeMesh!.faces.length).toBe(before + 8);
     // Right after: three loops instead, the same step.
     expect(model.setLoopCutCount(3)).toBe(true);
@@ -199,20 +200,39 @@ describe('atelier Meshs : mode Arête', () => {
     expect(model.edges).toHaveLength(24);
     expect(model.message).toMatch(/3 boucles régulières, 8 quad\(s\) coupé\(s\) en 4/);
     expect(diagnose(model.activeMesh!).closed).toBe(true);
-    // Position does not move several loops.
-    expect(model.setLoopCutPosition(0.6)).toBe(false);
+    const even = heights();
+    expect(even).toHaveLength(3);
+    const gap = even[1]! - even[0]!;
+    expect(even[2]! - even[1]!).toBeCloseTo(gap, 6);
+    // « Écart » 50 %: the same three loops, packed in the middle half (gaps halved), one step.
+    expect(model.setLoopCutSpread(0.5)).toBe(true);
     expect(model.activeMesh!.faces.length).toBe(before + 24);
+    const packed = heights();
+    expect(packed[1]).toBeCloseTo(even[1]!, 6);
+    expect(packed[1]! - packed[0]!).toBeCloseTo(gap / 2, 6);
+    expect(model.message).toMatch(/3 boucles régulièrement espacées sur 50 % de l’arête, centrées à 50 %/);
+    // « Position » moves the group (its centre), the same step; past an end, it stays inside.
+    expect(model.setLoopCutPosition(0.95)).toBe(true);
+    const moved = heights();
+    expect(moved[1]! - moved[0]!).toBeCloseTo(gap / 2, 6);
+    expect(moved[2]).toBeGreaterThan(packed[2]!);
+    expect(diagnose(model.activeMesh!).closed).toBe(true);
     model.undo();
     expect(model.activeMesh!.faces.length).toBe(before);
-    // Bounded 1–16; set before a cut, it applies to the next one (Ctrl + R).
+    // Bounded 1–16 and 5–100 %; set before a cut, they apply to the next one (Ctrl + R).
     expect(model.setLoopCutCount(40)).toBe(false);
     expect(model.loopCutCount).toBe(16);
+    model.setLoopCutSpread(0);
+    expect(model.loopCutSpread).toBe(0.05);
+    model.setLoopCutSpread(1);
+    model.setLoopCutPosition(0.5);
     model.setLoopCutCount(2);
     model.selectElements(id, [], [], false, [key]);
     expect(model.loopCut()).toBe(true);
     expect(model.activeMesh!.faces.length).toBe(before + 16);
     model.setLoopCutCount(1);
     expect(model.activeMesh!.faces.length).toBe(before + 8);
+    expect(model.setLoopCutPosition(0.6)).toBe(true);
     expect(model.loopCutAt).toBe(0.6);
   });
 

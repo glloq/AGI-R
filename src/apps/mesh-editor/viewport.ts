@@ -2,7 +2,7 @@ import { Plane, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { AssetViewportScene, type DisplayMode, type ViewPreset } from '../../rendering/mesh-asset/viewport-scene';
 import { nodesBounds } from '../../content/mesh-asset-edit';
 import { cross, edgeEnds, edgeKey, faceCenter, faceNormal, sub, type Vec3 } from '../../geometry/mesh';
-import { edgeRingSides, edgesOfFaces, slideEdges, type CutPlane } from '../../geometry/edges';
+import { edgeRingSides, edgesOfFaces, loopCutShares, slideEdges, type CutPlane } from '../../geometry/edges';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { subtree, worldMatrix } from '../../content/mesh-asset';
 import { partOfNode, posedMatrices } from '../../content/mesh-asset-parts';
@@ -636,9 +636,9 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       known.set(id, shown);
       return shown;
     });
-    // Several loops: evenly spaced, whatever the drag.
+    // Several loops: spread by « Écart », the group centred where the pointer is along the edge.
     const count = model.loopCutCount;
-    const shares = count > 1 ? Array.from({ length: count }, (_, i) => (i + 1) / (count + 1)) : [share];
+    const shares = loopCutShares(count, model.loopCutSpread, share);
     let d = '';
     for (const value of shares) {
       const points = new Map([...next.sides.keys()].map(key => [key, at(key, value)]));
