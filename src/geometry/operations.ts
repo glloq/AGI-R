@@ -1,5 +1,5 @@
 import {
-  add, compact, cross, dot, edgeFaces, edgeKey, EPSILON, faceArea, faceCenter, faceIndex, faceNormal, normalize, scale, sub, vertex, vertexCount,
+  add, compact, cross, dot, edgeEnds, edgeFaces, edgeKey, EPSILON, faceArea, faceCenter, faceIndex, faceNormal, normalize, scale, sub, vertex, vertexCount,
   type EditableMesh, type MeshFace, type Vec3,
 } from './mesh';
 
@@ -98,6 +98,67 @@ export function mirrorFollow(before: EditableMesh, after: EditableMesh, toleranc
   if (!followers.size) return { mesh: after, followed: 0 };
   for (const v of onPlane) positions[v * 3] = 0;
   return { mesh: withFaces(after, after.faces, positions), followed: followers.size };
+}
+
+/**
+ * The images across the mesh's own X = 0 of chosen faces, points and edges (« Symétrie X »,
+ * docs/49 § 7.3 bis bis): a point whose mirror place holds a point (to `tolerance`), a face whose
+ * mirror centre is a face's centre with as many corners, an edge whose two ends have images joined
+ * by an edge. An element on the plane is its own image. Ids in the mesh's order, without repeats.
+ */
+export function mirrorImages(mesh: EditableMesh, chosen: { faces?: Iterable<number>; vertices?: Iterable<number>; edges?: Iterable<number> }, tolerance = 1e-4) {
+  const cell = (p: readonly number[]) => p.map(value => Math.round(value / tolerance));
+  const near = <T>(map: Map<string, T[]>, p: Vec3, same: (item: T) => boolean) => {
+    const [x, y, z] = cell([-p[0], p[1], p[2]]) as [number, number, number];
+    const found: T[] = [];
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+      for (const item of map.get(`${x + dx},${y + dy},${z + dz}`) ?? []) if (same(item)) found.push(item);
+    }
+    return found;
+  };
+  const used = [...new Set(mesh.faces.flatMap(face => face.verts))];
+  const points = new Map<string, number[]>();
+  for (const v of used) {
+    const key = cell(vertex(mesh, v)).join(',');
+    points.set(key, [...(points.get(key) ?? []), v]);
+  }
+  const imagesOf = (v: number) => {
+    const [x, y, z] = vertex(mesh, v);
+    return near(points, [x, y, z], m => { const [mx, my, mz] = vertex(mesh, m); return Math.hypot(mx + x, my - y, mz - z) <= tolerance; });
+  };
+  const vertices = new Set<number>();
+  for (const v of chosen.vertices ?? []) for (const m of imagesOf(v)) vertices.add(m);
+  const faces = new Set<number>();
+  const wanted = new Set(chosen.faces ?? []);
+  if (wanted.size) {
+    const centres = new Map<string, MeshFace[]>();
+    for (const face of mesh.faces) {
+      const key = cell(faceCenter(mesh, face)).join(',');
+      centres.set(key, [...(centres.get(key) ?? []), face]);
+    }
+    for (const face of mesh.faces) {
+      if (!wanted.has(face.id)) continue;
+      const centre = faceCenter(mesh, face);
+      for (const other of near(centres, centre, item => item.verts.length === face.verts.length)) {
+        const c = faceCenter(mesh, other);
+        if (Math.hypot(c[0] + centre[0], c[1] - centre[1], c[2] - centre[2]) <= tolerance) faces.add(other.id);
+      }
+    }
+  }
+  const edges = new Set<number>();
+  const wantedEdges = [...(chosen.edges ?? [])];
+  if (wantedEdges.length) {
+    const existing = new Set<number>();
+    for (const face of mesh.faces) face.verts.forEach((v, i) => existing.add(edgeKey(v, face.verts[(i + 1) % face.verts.length]!)));
+    for (const key of wantedEdges) {
+      const [a, b] = edgeEnds(key);
+      for (const ma of imagesOf(a)) for (const mb of imagesOf(b)) {
+        if (ma !== mb && existing.has(edgeKey(ma, mb))) edges.add(edgeKey(ma, mb));
+      }
+    }
+  }
+  const order = (set: Set<number>) => [...set].sort((p, q) => p - q);
+  return { faces: order(faces), vertices: order(vertices), edges: order(edges) };
 }
 
 /** Average normal of the selected faces around each of their vertices (area-weighted). */

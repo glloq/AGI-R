@@ -1,5 +1,21 @@
 # État du prototype AGI-R
 
+## Meshs : Symétrie X pour extruder, inset, biseau, subdiviser, dissoudre, supprimer (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `d5a2309`. Document : docs/49 § 7.3 bis bis.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- Avec **Symétrie X** en Modélisation, les commandes qui changent la topologie prennent aussi l'image de la sélection de l'autre côté du plan X = 0 de l'élément : Extruder, Inset, Retourner, Supprimer, Biseau (arêtes et points), Subdiviser, Dissoudre. Une seule étape ; le message compte les images ajoutées.
+- **Géométrie** : `mirrorImages` (`geometry/operations.ts`), fonction pure : images des faces (centre et nombre de coins), des points et des arêtes, à 0,1 mm.
+- **Choix après la commande** : seulement du côté de l'auteur, pour que le déplacement suivant reste en miroir.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 197 fichiers, 3033 tests passés, 2 ignorés (`mesh-editor-symmetry` 13/13, chaos 30/30 avec la symétrie basculée au hasard) ;
+  - navigateur : `meshs-symmetry` 1/1 (touche E), `meshs-edges` 9/9, `meshs-view-tools` 6/6, `meshs-monkey` passé.
+- **Limites** : coupe en boucle, couteau et « Relier » ne sont pas reproduits ; un élément sans image est traité d'un seul côté.
+- **Prochaine tâche** : audit d'accessibilité et de robustesse des autres panneaux (arborescence, inspecteur), ou retour sur l'atelier Animer (gestes de R‑01).
+
 ## Meshs : frise des clips au clavier, raccourcis qui laissent le focus aux contrôles (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `75a569c`. Document : docs/49 § 7.6 ter.

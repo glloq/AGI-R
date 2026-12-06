@@ -19,7 +19,7 @@ import {
 } from '../../geometry/edges';
 import {
   colorDistance, colorRegion, connectedFaces, GeometryError, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
-  mirror, mirrorFollow, moveAlongNormals, paintFaces, paintVertices, removeDegenerate, removeIsolated, replaceColor, rotateVertices, scaleVertices, setMaterial, setSmooth, snapColors, translateVertices, unifyWinding,
+  mirror, mirrorFollow, mirrorImages, moveAlongNormals, paintFaces, paintVertices, removeDegenerate, removeIsolated, replaceColor, rotateVertices, scaleVertices, setMaterial, setSmooth, snapColors, translateVertices, unifyWinding,
 } from '../../geometry/operations';
 import { buildPrimitive, primitives, type PrimitiveId } from '../../geometry/primitives';
 import { allowedColors, levelPalette, signalOf, type LevelPalette } from '../../content/mesh-palette';
@@ -718,16 +718,70 @@ export class MeshEditorModel {
     return ok;
   }
 
+  /**
+   * « Symétrie X » for the commands that change the topology (docs/49 § 7.3 bis bis): the chosen
+   * faces, points or edges and, when it is on, their images across the mesh's X = 0. `side` is the
+   * side of X the author chose (1, −1; 0: both, or on the plane), `added` the images not chosen.
+   */
+  private withImages(chosen: { faces?: readonly number[]; vertices?: readonly number[]; edges?: readonly number[] }) {
+    const faces = [...chosen.faces ?? []];
+    const vertices = [...chosen.vertices ?? []];
+    const edges = [...chosen.edges ?? []];
+    const mesh = this.activeMesh;
+    if (!this.modelMirror || !mesh) return { faces, vertices, edges, side: 0, added: 0 };
+    const images = mirrorImages(mesh, chosen);
+    let added = 0;
+    const join = (list: number[], more: readonly number[]) => {
+      const set = new Set(list);
+      for (const id of more) if (!set.has(id)) { set.add(id); list.push(id); added++; }
+    };
+    // The side: the mean X of the chosen points.
+    const xs = [
+      ...mesh.faces.filter(face => faces.includes(face.id)).flatMap(face => face.verts),
+      ...vertices,
+      ...edges.flatMap(key => edgeEnds(key)),
+    ].map(v => mesh.positions[v * 3]!);
+    const mean = xs.length ? xs.reduce((sum, x) => sum + x, 0) / xs.length : 0;
+    join(faces, images.faces);
+    join(vertices, images.vertices);
+    join(edges, images.edges);
+    return { faces, vertices, edges, side: Math.abs(mean) <= 1e-4 ? 0 : Math.sign(mean), added };
+  }
+
+  /** The part of a new choice on the author's side of X = 0 (`side` 0: all of it). */
+  private sideOf(mesh: EditableMesh, chosen: Partial<MeshSelection>, side: number): Partial<MeshSelection> {
+    if (!side) return chosen;
+    const keep = (x: number) => x * side >= -1e-4;
+    const x = (v: number) => mesh.positions[v * 3]!;
+    return {
+      ...chosen,
+      ...(chosen.faces ? { faces: chosen.faces.filter(id => { const face = mesh.faces.find(item => item.id === id); return !face || keep(faceCenter(mesh, face)[0]); }) } : {}),
+      ...(chosen.vertices ? { vertices: chosen.vertices.filter(v => keep(x(v))) } : {}),
+      ...(chosen.edges ? { edges: chosen.edges.filter(key => { const [a, b] = edgeEnds(key); return keep((x(a) + x(b)) / 2); }) } : {}),
+    };
+  }
+
+  /** Says, after a command (its message just written), that the images were part of it. */
+  private noteImages(added: number) {
+    if (added) this.report(`${(this.message ?? '').replace(/\.$/, '')} — image comprise de l’autre côté de X = 0 (Symétrie X : ${added} de plus).`);
+  }
+
   extrude(distance: number) {
-    const { faces } = this.needFacesSafe() ?? {};
-    if (!faces) return false;
-    return this.editActive('Extruder', mesh => extrudeFaces(mesh, faces, distance));
+    const { faces: chosen } = this.needFacesSafe() ?? {};
+    if (!chosen) return false;
+    const { faces, added } = this.withImages({ faces: chosen });
+    const ok = this.editActive('Extruder', mesh => extrudeFaces(mesh, faces, distance));
+    if (ok) this.noteImages(added);
+    return ok;
   }
 
   inset(amount: number) {
-    const { faces } = this.needFacesSafe() ?? {};
-    if (!faces) return false;
-    return this.editActive('Inset', mesh => insetFaces(mesh, faces, amount));
+    const { faces: chosen } = this.needFacesSafe() ?? {};
+    if (!chosen) return false;
+    const { faces, added } = this.withImages({ faces: chosen });
+    const ok = this.editActive('Inset', mesh => insetFaces(mesh, faces, amount));
+    if (ok) this.noteImages(added);
+    return ok;
   }
 
   pushPull(distance: number, key?: string) {
@@ -795,19 +849,27 @@ export class MeshEditorModel {
   deleteElements() {
     if (this.element === 'edge' && this.edges.length) {
       // As in the usual modellers: an edge goes with the faces on both sides.
-      const keys = new Set(this.edges);
-      return this.editActive('Supprimer des arêtes', mesh => {
+      const { edges, added } = this.withImages({ edges: this.edges });
+      const keys = new Set(edges);
+      const ok = this.editActive('Supprimer des arêtes', mesh => {
         const faces = mesh.faces.filter(face => face.verts.some((v, i) => keys.has(edgeKey(v, face.verts[(i + 1) % face.verts.length]!)))).map(face => face.id);
         return deleteFaces(mesh, faces);
       }, undefined, () => ({ faces: [], vertices: [], edges: [] }));
+      if (ok) this.noteImages(added);
+      return ok;
     }
     if (this.element === 'vertex' && this.selection.vertices.length) {
-      const verts = this.selection.vertices;
-      return this.editActive('Supprimer des sommets', mesh => deleteVertices(mesh, verts), undefined, () => ({ vertices: [], faces: [] }));
+      const { vertices: verts, added } = this.withImages({ vertices: this.selection.vertices });
+      const ok = this.editActive('Supprimer des sommets', mesh => deleteVertices(mesh, verts), undefined, () => ({ vertices: [], faces: [] }));
+      if (ok) this.noteImages(added);
+      return ok;
     }
-    const { faces } = this.needFacesSafe() ?? {};
-    if (!faces) return false;
-    return this.editActive('Supprimer des faces', mesh => deleteFaces(mesh, faces), undefined, () => ({ faces: [], vertices: [] }));
+    const { faces: chosen } = this.needFacesSafe() ?? {};
+    if (!chosen) return false;
+    const { faces, added } = this.withImages({ faces: chosen });
+    const ok = this.editActive('Supprimer des faces', mesh => deleteFaces(mesh, faces), undefined, () => ({ faces: [], vertices: [] }));
+    if (ok) this.noteImages(added);
+    return ok;
   }
 
   private needEdges() {
@@ -824,11 +886,13 @@ export class MeshEditorModel {
 
   /** Cuts each chosen edge in `cuts + 1` equal parts; the parts are chosen. */
   subdivideEdges(cuts = 1) {
-    const keys = this.needEdges();
-    if (!keys) return false;
+    const chosen = this.needEdges();
+    if (!chosen) return false;
+    const { edges: keys, side, added } = this.withImages({ edges: chosen });
     const parts = Math.max(1, Math.min(16, Math.round(cuts)));
     let made: number[] = [];
-    return this.editActive(parts > 1 ? `Subdiviser les arêtes (${parts + 1} parts)` : 'Subdiviser les arêtes', mesh => {
+    const label = parts > 1 ? `Subdiviser les arêtes (${parts + 1} parts)` : 'Subdiviser les arêtes';
+    const ok = this.editActive(label, mesh => {
       let current = mesh;
       // What is left of each edge, from the part already cut to its far end.
       let rest = keys.map(key => edgeEnds(key));
@@ -850,7 +914,9 @@ export class MeshEditorModel {
       }
       made = [...made, ...rest.map(([from, to]) => edgeKey(from, to))];
       return current;
-    }, undefined, () => ({ edges: made, faces: [], vertices: [] }));
+    }, undefined, mesh => this.sideOf(mesh, { edges: made, faces: [], vertices: [] }, side));
+    if (ok) this.noteImages(added);
+    return ok;
   }
 
   /**
@@ -1003,15 +1069,17 @@ export class MeshEditorModel {
   bevel(width: number, segments = 1) {
     // Point mode: the chosen corners are cut off (flat: an arc of a corner is not offered).
     if (this.element === 'vertex') return this.bevelVertices(width);
-    const keys = this.needEdges();
-    if (!keys) return false;
+    const chosen = this.needEdges();
+    if (!chosen) return false;
+    const { edges: keys, side, added } = this.withImages({ edges: chosen });
     let made: number[] = [];
     const ok = this.editActive(segments > 1 ? 'Biseau arrondi' : 'Biseau', mesh => {
       const result = bevelEdges(mesh, keys, width, segments);
       made = result.faces;
       return result.mesh;
-    }, undefined, mesh => ({ edges: edgesOfFaces(mesh, made), faces: [], vertices: [] }));
+    }, undefined, mesh => this.sideOf(mesh, { edges: edgesOfFaces(mesh, made), faces: [], vertices: [] }, side));
     if (ok) this.report(`Biseau${segments > 1 ? ` arrondi (${segments} segments)` : ''} : ${keys.length} arête(s), ${made.length} face(s) ajoutée(s).`);
+    if (ok) this.noteImages(added);
     return ok;
   }
 
@@ -1021,18 +1089,19 @@ export class MeshEditorModel {
       this.report('Choisissez d’abord un mesh (clic dans la vue ou dans l’arborescence).');
       return false;
     }
-    const verts = [...this.selection.vertices];
-    if (!verts.length) {
+    if (!this.selection.vertices.length) {
       this.report('Choisissez des points (mode Point : clic sur un point, Maj pour en ajouter).');
       return false;
     }
+    const { vertices: verts, side, added } = this.withImages({ vertices: this.selection.vertices });
     let made: number[] = [];
     const ok = this.editActive('Biseau des points', mesh => {
       const result = bevelVertices(mesh, verts, width);
       made = result.faces;
       return result.mesh;
-    }, undefined, mesh => ({ faces: [], vertices: [...verticesOf(mesh, made)], edges: [] }));
+    }, undefined, mesh => this.sideOf(mesh, { faces: [], vertices: [...verticesOf(mesh, made)], edges: [] }, side));
     if (ok) this.report(`Biseau : ${verts.length} point(s) coupé(s), ${made.length} face(s) ajoutée(s).`);
+    if (ok) this.noteImages(added);
     return ok;
   }
 
@@ -1111,8 +1180,9 @@ export class MeshEditorModel {
 
   /** Removes the chosen edges by merging the two faces on their sides (same material only). */
   dissolveEdges() {
-    const keys = this.needEdges();
-    if (!keys) return false;
+    const chosen = this.needEdges();
+    if (!chosen) return false;
+    const { edges: keys, added } = this.withImages({ edges: chosen });
     let count = 0;
     const ok = this.editActive('Dissoudre des arêtes', mesh => {
       const result = dissolveEdges(mesh, keys, face => face.color ?? this.asset.materials[face.material]?.color ?? 0xffffff);
@@ -1120,6 +1190,7 @@ export class MeshEditorModel {
       return count ? result.mesh : mesh;
     }, undefined, () => ({ edges: [], faces: [], vertices: [] }));
     if (ok) this.report(count === keys.length ? `${count} arête(s) dissoute(s).` : `${count} arête(s) dissoute(s) sur ${keys.length} : une arête de bord, entre deux matériaux ou entre faces mal orientées reste.`);
+    if (ok) this.noteImages(added);
     return ok;
   }
 
@@ -1142,9 +1213,12 @@ export class MeshEditorModel {
   }
 
   flip() {
-    const { faces } = this.needFacesSafe() ?? {};
-    if (!faces) return false;
-    return this.editActive('Inverser les normales', mesh => flipFaces(mesh, faces));
+    const { faces: chosen } = this.needFacesSafe() ?? {};
+    if (!chosen) return false;
+    const { faces, added } = this.withImages({ faces: chosen });
+    const ok = this.editActive('Inverser les normales', mesh => flipFaces(mesh, faces));
+    if (ok) this.noteImages(added);
+    return ok;
   }
 
   smooth(on: boolean) {

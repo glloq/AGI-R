@@ -2,7 +2,7 @@
 // déplacer de 10 cm élargit le cube des deux côtés quand la symétrie est mise ; une étape.
 import { expect, test } from '@playwright/test';
 
-test('Meshs : Symétrie X en Modélisation — déplacer la face droite déplace aussi la gauche, une étape', async ({ page }) => {
+test('Meshs : Symétrie X en Modélisation — déplacer ou extruder la face droite fait de même à gauche, une étape', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('./?page=sandbox&atelier=meshs');
   await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
@@ -46,4 +46,14 @@ test('Meshs : Symétrie X en Modélisation — déplacer la face droite déplace
   // One undo takes both sides back.
   await page.locator('[data-mesh-undo]').click();
   await expect.poll(width).toBeCloseTo(start, 2);
+  // E (Extruder, 5 cm) on the right face: the left one is extruded too, in the same step.
+  await page.locator('[data-mesh-mode="model"]').click();
+  await page.locator('[data-mesh-view]').focus();
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-mesh-message]')).toContainText('image comprise');
+  await expect(page.locator('[data-mesh-status]')).toHaveAttribute('data-triangles', '28');
+  await page.locator('[data-mesh-mode="assemble"]').click();
+  await expect.poll(width).toBeCloseTo(start + 0.1, 2);
+  await page.locator('[data-mesh-undo]').click();
+  await expect(page.locator('[data-mesh-status]')).toHaveAttribute('data-triangles', '12');
 });

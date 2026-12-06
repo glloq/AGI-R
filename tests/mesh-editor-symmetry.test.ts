@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { MeshEditorModel } from '../src/apps/mesh-editor/model';
-import { bounds, edgeKey, vertex } from '../src/geometry/mesh';
-import { mirrorFollow, translateVertices, rotateVertices } from '../src/geometry/operations';
+import { bounds, edgeEnds, edgeKey, vertex } from '../src/geometry/mesh';
+import { mirrorFollow, mirrorImages, translateVertices, rotateVertices } from '../src/geometry/operations';
 import { plane } from '../src/geometry/primitives';
 
 /** « Symétrie X » de la Modélisation (docs/49 § 7.2 bis) : un point déplacé déplace son image. */
@@ -168,5 +168,99 @@ describe('Symétrie X de la Modélisation', () => {
     model.undo();
     close(vertex(model.activeMesh!, a!), before);
     close(vertex(model.activeMesh!, image), [-before[0], before[1], before[2]]);
+  });
+});
+
+describe('mirrorImages (géométrie)', () => {
+  test('faces, points et arêtes ont leur image de l’autre côté de X = 0 ; sur le plan, eux-mêmes', () => {
+    // Faces: left (x −1..0) and right (x 0..1); points 0–2 then 3–5 from x = −1 to 1.
+    const mesh = plane(2, 1, 2, 1);
+    const [left, right] = mesh.faces.map(face => face.id) as [number, number];
+    expect(mirrorImages(mesh, { faces: [right] }).faces).toEqual([left]);
+    expect(mirrorImages(mesh, { vertices: [2, 1] }).vertices).toEqual([0, 1]);
+    expect(mirrorImages(mesh, { edges: [edgeKey(2, 5)] }).edges).toEqual([edgeKey(0, 3)]);
+    // An edge on the plane is its own image; nothing for what has no image.
+    expect(mirrorImages(mesh, { edges: [edgeKey(1, 4)] }).edges).toEqual([edgeKey(1, 4)]);
+    const lopsided = translateVertices(mesh, [0, 3], [0, 0.5, 0]);
+    expect(mirrorImages(lopsided, { faces: [right], vertices: [2], edges: [edgeKey(2, 5)] })).toEqual({ faces: [], vertices: [], edges: [] });
+  });
+});
+
+describe('Symétrie X des commandes qui changent la topologie', () => {
+  /** The box with its +X face chosen (Face mode). */
+  const rightFace = () => {
+    const model = box();
+    model.setElement('face');
+    const mesh = model.activeMesh!;
+    const face = mesh.faces.find(item => item.verts.every(v => Math.abs(vertex(mesh, v)[0] - 0.2) < 1e-9))!.id;
+    model.selectElements(model.selection.active!, [face], []);
+    return { model, face };
+  };
+
+  test('extruder la face +X extrude aussi la −X ; le choix reste à droite ; déplacer ensuite suit encore', () => {
+    const { model, face } = rightFace();
+    expect(model.extrude(0.1)).toBe(true);
+    expect(model.message).toMatch(/image comprise .*1 de plus/);
+    expect(model.activeMesh!.faces).toHaveLength(14);
+    close(bounds(model.activeMesh!)!.min, [-0.3, -0.2, -0.2]);
+    close(bounds(model.activeMesh!)!.max, [0.3, 0.2, 0.2]);
+    expect(model.selection.faces).toEqual([face]);
+    model.moveElements([0.05, 0, 0]);
+    close(bounds(model.activeMesh!)!.min, [-0.35, -0.2, -0.2]);
+    model.undo();
+    model.undo();
+    expect(model.activeMesh!.faces).toHaveLength(6);
+  });
+
+  test('arrêtée, seule la face choisie ; inset, retourner et supprimer prennent l’image', () => {
+    const { model } = rightFace();
+    model.setModelMirror(false);
+    model.extrude(0.1);
+    expect(model.activeMesh!.faces).toHaveLength(10);
+    close(bounds(model.activeMesh!)!.min, [-0.2, -0.2, -0.2]);
+    model.undo();
+    model.setModelMirror(true);
+    model.inset(0.05);
+    expect(model.activeMesh!.faces).toHaveLength(14);
+    model.undo();
+    model.flip();
+    expect(model.message).toMatch(/Symétrie X : 1 de plus/);
+    model.undo();
+    model.deleteElements();
+    expect(model.activeMesh!.faces).toHaveLength(4);
+  });
+
+  test('biseau d’une arête et de son image ; le choix ne garde que le côté de l’auteur ; subdiviser aussi', () => {
+    const model = box();
+    model.setElement('edge');
+    const id = model.selection.active!;
+    const a = at(model, [0.2, 0.2, -0.2]);
+    const b = at(model, [0.2, 0.2, 0.2]);
+    model.selectElements(id, [], [], false, [edgeKey(a, b)]);
+    expect(model.bevel(0.05)).toBe(true);
+    expect(model.activeMesh!.faces).toHaveLength(8);
+    expect(model.message).toMatch(/2 arête\(s\).*Symétrie X : 1 de plus/);
+    const mesh = model.activeMesh!;
+    expect(model.edges.length).toBe(4);
+    for (const key of model.edges) {
+      const [p, q] = edgeEnds(key);
+      expect(vertex(mesh, p)[0] + vertex(mesh, q)[0]).toBeGreaterThan(0);
+    }
+    model.undo();
+    model.selectElements(id, [], [], false, [edgeKey(a, b)]);
+    expect(model.subdivideEdges(1)).toBe(true);
+    // Both edges cut: 8 + 2 points; the two halves of the chosen edge only.
+    expect(new Set(model.activeMesh!.faces.flatMap(face => face.verts)).size).toBe(10);
+    expect(model.edges).toHaveLength(2);
+  });
+
+  test('biseau d’un coin et de son image ; les nouveaux points choisis du même côté', () => {
+    const model = box();
+    const id = model.selection.active!;
+    model.selectElements(id, [], [at(model, [0.2, 0.2, 0.2])]);
+    expect(model.bevel(0.05)).toBe(true);
+    expect(model.activeMesh!.faces).toHaveLength(8);
+    expect(model.selection.vertices).toHaveLength(3);
+    for (const v of model.selection.vertices) expect(vertex(model.activeMesh!, v)[0]).toBeGreaterThan(0);
   });
 });
