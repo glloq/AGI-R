@@ -1,4 +1,4 @@
-import { add, edgeEnds, edgeKey, length, normalize, scale, sub, vertex, type EditableMesh, type MeshFace, type Vec3 } from './mesh';
+import { add, dot, edgeEnds, edgeKey, faceNormal, length, normalize, scale, sub, vertex, type EditableMesh, type MeshFace, type Vec3 } from './mesh';
 import { GeometryError, removeIsolated } from './operations';
 
 /**
@@ -271,4 +271,148 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 function mixColor(a: number, b: number, t: number) {
   const channel = (shift: number) => Math.round(mix((a >> shift) & 255, (b >> shift) & 255, t));
   return (channel(16) << 16) | (channel(8) << 8) | channel(0);
+}
+
+/**
+ * Bevel of vertices (« Biseau » in point mode, docs/49 § 7.3 bis): each chosen vertex is cut off.
+ * On every edge leaving it, a point about `width` away (see `reach` below) replaces it in the faces around (a face walking
+ * p → v → n now walks p → (v→p) → (v→n) → n); a new face, the cut, closes the hole, wound so that
+ * it faces out like its neighbours. A closed mesh stays closed. Colours and UVs of the cut faces
+ * slide with their corners; the new face takes the material and colour of a face around, and the
+ * corner colours of the faces around when they have some.
+ *
+ * Refused, with a message: a vertex on a border, or joining two sheets of faces, a vertex of no
+ * face, a width larger than its edges allow (two cut vertices on one edge share it).
+ */
+export function bevelVertices(mesh: EditableMesh, verts: readonly number[], width: number): { mesh: EditableMesh; faces: number[] } {
+  if (!(width > 0)) throw new GeometryError('La largeur du biseau doit être positive.');
+  const chosen = new Set(verts);
+  if (!chosen.size) throw new GeometryError('Choisissez les points à biseauter.');
+  const walks = new Map<string, number>();
+  mesh.faces.forEach((face, index) => face.verts.forEach((v, k) => {
+    const key = `${v}>${face.verts[(k + 1) % face.verts.length]!}`;
+    if (walks.has(key)) throw new GeometryError('Biseau impossible : deux faces parcourent une arête dans le même sens (normales incohérentes).');
+    walks.set(key, index);
+  }));
+  const fans = new Map<number, number[]>();
+  for (const v of chosen) {
+    const start = mesh.faces.findIndex(face => face.verts.includes(v));
+    if (start < 0) throw new GeometryError('Biseau impossible : un point choisi n’appartient à aucune face.');
+    const fan: number[] = [];
+    let index = start;
+    for (let guard = 0; guard <= mesh.faces.length; guard++) {
+      fan.push(index);
+      const face = mesh.faces[index]!;
+      const k = face.verts.indexOf(v);
+      const next = walks.get(`${face.verts[(k + 1) % face.verts.length]!}>${v}`);
+      if (next === undefined) throw new GeometryError('Biseau impossible : un point choisi est au bord du mesh (le trou ne se refermerait pas).');
+      index = next;
+      if (index === start) break;
+    }
+    if (index !== start || fan.length !== mesh.faces.filter(face => face.verts.includes(v)).length) {
+      throw new GeometryError('Biseau impossible : un point choisi joint deux nappes de faces (non-manifold).');
+    }
+    if (mesh.faces.some(face => face.verts.indexOf(v) !== face.verts.lastIndexOf(v))) throw new GeometryError('Biseau impossible : une face passe deux fois par un point choisi.');
+    fans.set(v, fan);
+  }
+  const edgeLength = (a: number, b: number) => length(sub(vertex(mesh, b), vertex(mesh, a)));
+  /**
+   * How far along each edge the cut goes, per vertex (`v>other` → share of `width`). A point whose
+   * edges all go down from it (seen along its normal, the mean of its faces') is cut by a plane
+   * across that normal: the cut face is flat whatever the edges' directions, and the mean distance
+   * along the edges is `width`. A point where some edge goes up (a saddle, a hollow) is cut at
+   * `width` along each edge (its cut face may then be warped, and is drawn as triangles).
+   */
+  const reach = new Map<string, number>();
+  for (const v of chosen) {
+    const fan = fans.get(v)!;
+    const around = fan.map(index => {
+      const face = mesh.faces[index]!;
+      return face.verts[(face.verts.indexOf(v) + 1) % face.verts.length]!;
+    });
+    let normal: Vec3 = [0, 0, 0];
+    for (const index of fan) normal = add(normal, faceNormal(mesh, mesh.faces[index]!));
+    normal = normalize(normal);
+    const drops = around.map(other => -dot(normalize(sub(vertex(mesh, other), vertex(mesh, v))), normal));
+    const flat = length(normal) > 0.5 && drops.every(drop => drop > 0.05);
+    // Distance along edge k = depth / drop k; the depth makes their mean `width`.
+    const inverse = drops.reduce((sum, drop) => sum + 1 / drop, 0) / drops.length;
+    around.forEach((other, k) => reach.set(`${v}>${other}`, flat ? 1 / (drops[k]! * inverse) : 1));
+  }
+  // Width allowed: the cut stays on each edge leaving a cut vertex, shared by its two ends when both are cut.
+  let limit = Infinity;
+  for (const [key, share] of reach) {
+    const [v, other] = key.split('>').map(Number) as [number, number];
+    const used = share + (reach.get(`${other}>${v}`) ?? 0);
+    limit = Math.min(limit, edgeLength(v, other) / used);
+  }
+  if (width >= limit - 1e-9) {
+    const most = Math.floor(limit * 1000 - 1) / 10;
+    throw new GeometryError(most > 0 ? `Biseau trop large : au plus ${most} cm ici.` : 'Biseau impossible : des arêtes touchées font moins de 2 mm.');
+  }
+  const distance = (v: number, other: number) => width * (reach.get(`${v}>${other}`) ?? 1);
+  const positions = [...mesh.positions];
+  const onEdge = new Map<string, number>();
+  const pointOn = (v: number, other: number) => {
+    const key = `${v}>${other}`;
+    let index = onEdge.get(key);
+    if (index === undefined) {
+      const at = add(vertex(mesh, v), scale(normalize(sub(vertex(mesh, other), vertex(mesh, v))), distance(v, other)));
+      positions.push(at[0], at[1], at[2]);
+      onEdge.set(key, index = positions.length / 3 - 1);
+    }
+    return index;
+  };
+  // Per face and cut vertex: the colour of the corner on the p side (the cut face's corner there).
+  const cutCorner = new Map<string, number>();
+  const faces: MeshFace[] = mesh.faces.map((face, index) => {
+    if (!face.verts.some(v => chosen.has(v))) return face;
+    const out: number[] = [];
+    const corners: number[] = [];
+    const uvs: number[] = [];
+    const size = face.verts.length;
+    face.verts.forEach((v, k) => {
+      if (!chosen.has(v)) {
+        out.push(v);
+        if (face.corners) corners.push(face.corners[k]!);
+        if (face.uvs) uvs.push(face.uvs[k * 2]!, face.uvs[k * 2 + 1]!);
+        return;
+      }
+      for (const target of [(k + size - 1) % size, (k + 1) % size]) {
+        const other = face.verts[target]!;
+        out.push(pointOn(v, other));
+        const t = Math.min(1, distance(v, other) / Math.max(1e-12, edgeLength(v, other)));
+        const color = face.corners ? mixColor(face.corners[k]!, face.corners[target]!, t) : undefined;
+        if (color !== undefined) corners.push(color);
+        if (target !== (k + 1) % size) cutCorner.set(`${index}@${v}`, color ?? face.color ?? -1);
+        if (face.uvs) uvs.push(mix(face.uvs[k * 2]!, face.uvs[target * 2]!, t), mix(face.uvs[k * 2 + 1]!, face.uvs[target * 2 + 1]!, t));
+      }
+    });
+    return { ...face, verts: out, ...(face.corners ? { corners } : {}), ...(face.uvs ? { uvs } : {}) };
+  });
+  let nextFace = mesh.nextFace;
+  const made: number[] = [];
+  for (const v of chosen) {
+    const fan = fans.get(v)!;
+    // Face f walks (v→p) → (v→n); the next face of the fan starts where f ends: the cut walks back.
+    const ring = fan.map(index => {
+      const face = mesh.faces[index]!;
+      const k = face.verts.indexOf(v);
+      return pointOn(v, face.verts[(k + face.verts.length - 1) % face.verts.length]!);
+    }).reverse();
+    // Two faces round the point (a point in the middle of an edge): they close on each other.
+    if (ring.length < 3) continue;
+    const first = mesh.faces[fan[0]!]!;
+    const painted = fan.some(index => mesh.faces[index]!.corners);
+    const corners = painted ? fan.map(index => {
+      const value = cutCorner.get(`${index}@${v}`)!;
+      return value >= 0 ? value : mesh.faces[index]!.color ?? first.color ?? 0xffffff;
+    }).reverse() : undefined;
+    faces.push({
+      id: nextFace, verts: ring, material: first.material, ...(first.color === undefined ? {} : { color: first.color }),
+      ...(corners ? { corners } : {}), ...(first.smooth ? { smooth: true as const } : {}),
+    });
+    made.push(nextFace++);
+  }
+  return { mesh: removeIsolated({ positions, faces, nextFace }).mesh, faces: made };
 }

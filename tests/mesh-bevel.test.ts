@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BEVEL_SEGMENTS, bevelEdges } from '../src/geometry/bevel';
-import { diagnose } from '../src/geometry/diagnostics';
-import { allEdges } from '../src/geometry/edges';
-import { dot, edgeEnds, edgeKey, faceArea, faceCenter, faceNormal, makeMesh, vertex, type EditableMesh, type Vec3 } from '../src/geometry/mesh';
+import { BEVEL_SEGMENTS, bevelEdges, bevelVertices } from '../src/geometry/bevel';
+import { diagnose, signedVolume } from '../src/geometry/diagnostics';
+import { allEdges, splitEdges } from '../src/geometry/edges';
+import { dot, edgeEnds, edgeKey, faceArea, faceCenter, faceNormal, makeMesh, sub, vertex, type EditableMesh, type Vec3 } from '../src/geometry/mesh';
 import { GeometryError } from '../src/geometry/operations';
 import { buildPrimitive, plane } from '../src/geometry/primitives';
 
@@ -175,5 +175,92 @@ describe('biseau des arêtes (docs/49 § 7.3)', () => {
     const mesh = makeMesh(positions, [...tetra(0, 1, 2, 3), ...tetra(0, 4, 6, 5)]);
     expect(diagnose(mesh).closed).toBe(true);
     expect(() => bevelEdges(mesh, [edgeKey(0, 1)], 0.1)).toThrow(GeometryError);
+  });
+});
+
+describe('biseau des points (docs/49 § 7.3 bis)', () => {
+  const corner = (mesh: EditableMesh, test: (p: Vec3) => boolean) => Array.from({ length: mesh.positions.length / 3 }, (_, v) => v).filter(v => test(vertex(mesh, v)));
+
+  it('cuts one corner of a box: a triangle facing out, three faces gain a corner, still closed, the volume of a tetrahedron less', () => {
+    const [top] = corner(box, p => p[0] > 0 && p[1] > 0 && p[2] > 0);
+    const { mesh, faces } = bevelVertices(box, [top!], 0.2);
+    expect(faces).toHaveLength(1);
+    expect(mesh.faces).toHaveLength(7);
+    expect(diagnose(mesh).closed).toBe(true);
+    expect(mesh.faces.map(face => face.verts.length).sort()).toEqual([3, 4, 4, 4, 5, 5, 5]);
+    const cut = mesh.faces.find(face => face.id === faces[0])!;
+    // The cut is an equilateral triangle of side 0.2·√2, facing (1, 1, 1).
+    expect(faceArea(mesh, cut)).toBeCloseTo((Math.sqrt(3) / 4) * 2 * 0.04, 9);
+    expect(dot(faceNormal(mesh, cut), [1 / Math.sqrt(3), 1 / Math.sqrt(3), 1 / Math.sqrt(3)])).toBeCloseTo(1, 9);
+    expect(signedVolume(mesh)).toBeCloseTo(1 - 0.2 ** 3 / 6, 9);
+  });
+
+  it('cuts the eight corners: eight triangles, octagon-like faces, closed, outward', () => {
+    const all = corner(box, () => true);
+    const { mesh, faces } = bevelVertices(box, all, 0.25);
+    expect(faces).toHaveLength(8);
+    expect(diagnose(mesh).closed).toBe(true);
+    expect(mesh.faces.filter(face => face.verts.length === 8)).toHaveLength(6);
+    expect(signedVolume(mesh)).toBeCloseTo(1 - 8 * 0.25 ** 3 / 6, 9);
+    for (const id of faces) {
+      const face = mesh.faces.find(item => item.id === id)!;
+      expect(dot(faceNormal(mesh, face), faceCenter(mesh, face))).toBeGreaterThan(0);
+    }
+    // Two cut ends share an edge: half of it at most.
+    expect(() => bevelVertices(box, all, 0.5)).toThrow(/au plus 49\.9 cm/);
+    expect(bevelVertices(box, all, 0.499).mesh.faces).toHaveLength(14);
+  });
+
+  it('the apex of a pyramid and the top of a cylinder: a polygon cut, colours of the corners slide', () => {
+    const cone = buildPrimitive('cone', { r: 0.5, h: 1, n: 8 });
+    const top = Math.max(...corner(cone, () => true).map(v => vertex(cone, v)[1]));
+    const tip = corner(cone, p => p[1] === top);
+    expect(tip).toHaveLength(1);
+    const [apex] = tip;
+    const painted = { ...cone, faces: cone.faces.map(face => ({ ...face, corners: face.verts.map(v => (v === apex ? 0xff0000 : 0x0000ff)) })) };
+    const { mesh, faces } = bevelVertices(painted, [apex!], 0.3);
+    const cut = mesh.faces.find(face => face.id === faces[0])!;
+    expect(cut.verts).toHaveLength(8);
+    expect(diagnose(mesh).closed).toBe(true);
+    expect(faceNormal(mesh, cut)[1]).toBeCloseTo(1, 6);
+    // 0.3 along slanted edges of length √1.25: red mixed towards blue by 0.3/√1.25.
+    const t = 0.3 / Math.sqrt(1.25);
+    const expected = (Math.round(255 * (1 - t)) << 16) | Math.round(255 * t);
+    expect(cut.corners).toEqual(Array.from({ length: 8 }, () => expected));
+  });
+
+  it('a point whose edges go off unevenly (a sphere): cut by a plane, the cut face flat, the mean distance along the edges = the width', () => {
+    for (const id of ['sphere', 'icosphere'] as const) {
+      const ball = buildPrimitive(id);
+      for (const v of [3, 7, 11]) {
+        const { mesh, faces } = bevelVertices(ball, [v], 0.03);
+        const cut = mesh.faces.find(face => face.id === faces[0])!;
+        const n = faceNormal(mesh, cut);
+        const p0 = vertex(mesh, cut.verts[0]!);
+        for (const w of cut.verts) expect(Math.abs(dot(sub(vertex(mesh, w), p0), n))).toBeLessThan(1e-9);
+        const centre = vertex(ball, v);
+        const mean = cut.verts.reduce((sum, w) => sum + Math.hypot(...sub(vertex(mesh, w), centre)), 0) / cut.verts.length;
+        expect(mean).toBeCloseTo(0.03, 9);
+        expect(diagnose(mesh).closed).toBe(true);
+        expect(diagnose(mesh).nonPlanar).toEqual([]);
+      }
+    }
+  });
+
+  it('a point in the middle of an edge: no cut face, the two faces close on each other', () => {
+    const top = edgeWhere(box, (a, b) => a[1] > 0 && b[1] > 0 && a[2] > 0 && b[2] > 0);
+    const split = splitEdges(box, [top], 0.5);
+    const { mesh, faces } = bevelVertices(split.mesh, split.vertices, 0.1);
+    expect(faces).toEqual([]);
+    expect(diagnose(mesh).closed).toBe(true);
+    expect(signedVolume(mesh)).toBeCloseTo(1, 9);
+  });
+
+  it('refuses a border point, a width too large or not positive, an empty choice', () => {
+    const flat = plane(1, 1, 1);
+    expect(() => bevelVertices(flat, [0], 0.1)).toThrow(/au bord/);
+    expect(() => bevelVertices(box, [0], 1)).toThrow(/trop large/);
+    expect(() => bevelVertices(box, [0], 0)).toThrow(GeometryError);
+    expect(() => bevelVertices(box, [], 0.1)).toThrow(/Choisissez/);
   });
 });

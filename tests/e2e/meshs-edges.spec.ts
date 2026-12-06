@@ -160,3 +160,35 @@ test('Meshs : biseauter une arête (bouton et Ctrl + B), annuler', async ({ page
   await page.keyboard.press('Control+b');
   await expect(status).toHaveAttribute('data-triangles', String(rounded));
 });
+
+test('Meshs : biseau des points — les huit coins d’un cube coupés (bouton et Ctrl + B), annuler', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="model"]').click();
+  const view = page.locator('[data-mesh-view]');
+  const status = page.locator('[data-mesh-status]');
+  const message = page.locator('[data-mesh-message]');
+  const bar = page.locator('[data-mesh-tools]');
+  await bar.getByRole('button', { name: 'Point' }).click();
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  await view.focus();
+  await page.keyboard.press('a');
+  const width = bar.locator('[data-mesh-tool="bevel-width"]');
+  // Too wide for the cube's edges (shared by two cut corners): refused with the width allowed.
+  await width.fill('1');
+  await bar.locator('[data-mesh-action="bevel"]').click();
+  await expect(message).toContainText('Biseau trop large');
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  // Six octagons (six triangles each) and eight corner triangles.
+  await width.fill('0.05');
+  await bar.locator('[data-mesh-action="bevel"]').click();
+  await expect(message).toContainText('Biseau : 8 point(s) coupé(s), 8 face(s) ajoutée(s)');
+  await expect(status).toHaveAttribute('data-triangles', '44');
+  // Undone in one step, the eight corners chosen again: Ctrl + B cuts them again.
+  await page.locator('[data-mesh-undo]').click();
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  await expect(status).toContainText('8 sommet(s)');
+  await view.focus();
+  await page.keyboard.press('Control+b');
+  await expect(status).toHaveAttribute('data-triangles', '44');
+});

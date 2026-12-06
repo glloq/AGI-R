@@ -211,6 +211,28 @@ describe('atelier Meshs : mode Arête', () => {
     expect(diagnose(model.activeMesh!).closed).toBe(true);
   });
 
+  test('Biseau en mode Point : les coins choisis coupés en une étape, les nouveaux points choisis, Ctrl + Z', () => {
+    const model = editor();
+    model.addPrimitive('box');
+    model.setMode('model');
+    model.setElement('vertex');
+    const id = model.selection.active!;
+    const before = model.activeMesh!;
+    expect(model.bevel(0.02)).toBe(false);
+    expect(model.message).toMatch(/Choisissez des points/);
+    model.selectElements(id, [], [0, 1]);
+    // Segments are for edges: a point bevel stays flat.
+    expect(model.bevel(0.05, 4)).toBe(true);
+    expect(model.message).toMatch(/2 point\(s\) coupé\(s\), 2 face\(s\)/);
+    expect(model.activeMesh!.faces).toHaveLength(8);
+    expect(diagnose(model.activeMesh!).closed).toBe(true);
+    expect(model.selection.vertices).toHaveLength(6);
+    expect(model.bevel(5)).toBe(false);
+    expect(model.message).toMatch(/trop large/);
+    model.undo();
+    expect(model.activeMesh).toBe(before);
+  });
+
   test('le gizmo déplace les sommets des arêtes choisies', () => {
     const model = cylinder();
     const id = model.selection.active!;

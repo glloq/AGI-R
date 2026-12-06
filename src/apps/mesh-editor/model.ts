@@ -13,7 +13,7 @@ import { manifestColliders } from '../../content/mesh-asset-colliders';
 import { MODEL_LIMITS } from '../../content/model-manifest';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, vertex as vertexOf, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
-import { bevelEdges } from '../../geometry/bevel';
+import { bevelEdges, bevelVertices } from '../../geometry/bevel';
 import {
   allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, loopCut, slideEdges, splitEdges, verticesOfEdges,
 } from '../../geometry/edges';
@@ -875,6 +875,8 @@ export class MeshEditorModel {
    * faces are chosen. `segments` above 1 rounds it (an arc across, docs/49 § 7.3 bis).
    */
   bevel(width: number, segments = 1) {
+    // Point mode: the chosen corners are cut off (flat: an arc of a corner is not offered).
+    if (this.element === 'vertex') return this.bevelVertices(width);
     const keys = this.needEdges();
     if (!keys) return false;
     let made: number[] = [];
@@ -884,6 +886,27 @@ export class MeshEditorModel {
       return result.mesh;
     }, undefined, mesh => ({ edges: edgesOfFaces(mesh, made), faces: [], vertices: [] }));
     if (ok) this.report(`Biseau${segments > 1 ? ` arrondi (${segments} segments)` : ''} : ${keys.length} arête(s), ${made.length} face(s) ajoutée(s).`);
+    return ok;
+  }
+
+  /** Cuts off the chosen vertices: a face closes each cut; it is chosen. */
+  bevelVertices(width: number) {
+    if (!this.selection.active || !this.activeMesh) {
+      this.report('Choisissez d’abord un mesh (clic dans la vue ou dans l’arborescence).');
+      return false;
+    }
+    const verts = [...this.selection.vertices];
+    if (!verts.length) {
+      this.report('Choisissez des points (mode Point : clic sur un point, Maj pour en ajouter).');
+      return false;
+    }
+    let made: number[] = [];
+    const ok = this.editActive('Biseau des points', mesh => {
+      const result = bevelVertices(mesh, verts, width);
+      made = result.faces;
+      return result.mesh;
+    }, undefined, mesh => ({ faces: [], vertices: [...verticesOf(mesh, made)], edges: [] }));
+    if (ok) this.report(`Biseau : ${verts.length} point(s) coupé(s), ${made.length} face(s) ajoutée(s).`);
     return ok;
   }
 

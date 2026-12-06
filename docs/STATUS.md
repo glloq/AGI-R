@@ -1,5 +1,29 @@
 # État du prototype AGI-R
 
+## Meshs : biseau des points (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `5be25fb`. Document : docs/49 § 7.3 bis.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié sur matériel.**
+
+- En mode **Point**, « Biseau » ou Ctrl + B coupe les coins choisis.
+  - Un nouveau point sur chaque arête qui part du coin, et une face de coupe tournée vers l'extérieur ; un solide fermé le reste.
+  - Les couleurs par coin et les UV glissent avec les coins.
+  - Une étape d'historique ; les points de la coupe deviennent la sélection.
+- **Coupe plane** : un point dont les arêtes descendent toutes est coupé par un plan perpendiculaire à sa normale. La face de coupe est plane, et la distance moyenne le long des arêtes vaut la largeur.
+  - La chasse aléatoire a montré le besoin : avec la même distance sur chaque arête, 499 faces de coupe sur 949 étaient gauches (jusqu'à 2,7 cm).
+  - Avec la coupe plane, il en reste 12, seulement aux points en selle ou en creux des formes creuses.
+- **Refus avec message** : point au bord, deux nappes, largeur trop grande (la largeur permise est donnée).
+- **Tests** :
+  - `mesh-bevel` (18 ; 6 nouveaux) ; `mesh-editor-edges` (10) ;
+  - chaos Meshs : commande `bevelPoints`, le solide reste fermé ;
+  - navigateur `meshs-edges` (3/3 ; le test de la boucle a échoué une fois au démarrage avec 4 navigateurs en parallèle, puis passé seul), `meshs-monkey`.
+  - Chasse non gardée : 1 500 biseaux sur les 20 primitives, aucune exception hors refus, jamais ouvert.
+- **Mesure** : couper tous les points, sous Node, prend 0,44 ms pour un cube, 2,6 ms pour une icosphère et 20 ms pour une sphère de 362 points (commande ponctuelle).
+- **Vérifications** : `typecheck`, `lint` ; vitest complet : 195 fichiers, 2 998 réussis, 2 ignorés.
+- **Limites** : pas de biseau arrondi des points ; une face de coupe en selle peut être gauche (dessinée en triangles).
+- **Prochaine tâche** : une piste « Clip » dans Animer pour jouer un clip d'asset par l'horloge d'une animation, ou le couteau libre.
+
 ## Meshs : clips exportés vers Blender (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `1f204d9`. Documents : docs/49 § 7.6 bis, ADR 0099.

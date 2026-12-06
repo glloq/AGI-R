@@ -239,6 +239,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
         } else if (model.element === 'vertex' && vertices) {
           add(1, group(act('Supprimer', () => model.deleteElements(), 'Supprimer les sommets (Suppr)', 'delete-elements'), act('Aplatir Y', () => model.flatten(1), 'Aligner les sommets choisis en Y', 'flatten-y')));
           if (vertices === 2) add(1, group(act('Relier', () => model.connectVertices(), 'Couper la face entre les deux sommets choisis (J)', 'connect')));
+          add(1, group(bevelWidth, act('Biseau', () => model.bevel(value(bevelWidth, 0.02)), 'Couper les coins choisis : une face à cette distance sur chaque arête (Ctrl + B)', 'bevel')));
           add(1, group(weldDistance, act('Souder', () => model.weld(value(weldDistance, 0.001)), 'Souder les sommets proches', 'weld')));
         } else {
           add(3, hint({
