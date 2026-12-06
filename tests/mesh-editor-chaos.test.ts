@@ -293,6 +293,15 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
       else if (roll < 0.96) model.previewClip(clip.id, amount(-1, 31));
       else model.removeClip(clip.id);
     } },
+    { name: 'pose', run: () => {
+      // A part posed by hand in the view: a clip shown at a time (or not), then a drag of a few steps.
+      const part = pick(model.asset.config.parts);
+      if (!part) return;
+      const clip = model.asset.config.clips.find(item => item.parts.includes(part.id));
+      if (clip && next() < 0.8) model.previewClip(clip.id, next() < 0.4 ? clip.keys[Math.floor(next() * clip.keys.length)]!.at : amount(0, 31));
+      for (let i = 1 + Math.floor(next() * 3); i > 0; i--) model.posePart(part.id, amount(-0.3, 1.3), 'pose-drag');
+      model.seal();
+    } },
     { name: 'collider', run: () => { if (next() < 0.4) model.addCollider(); else model.setCollider(next() < 0.7); } },
     { name: 'pivot', run: () => {
       // A side of the box or the selection, or the « Pivot » tool's arrows (a world vector).

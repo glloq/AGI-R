@@ -592,5 +592,13 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     if (focused) element.querySelector<HTMLElement>(`[data-mesh-field="${focused}"]`)?.focus();
   }
 
-  return { element, draw };
+  /** The « Essayer » sliders follow a pose set elsewhere (a part posed by hand in the view). */
+  function syncPreview() {
+    for (const slider of element.querySelectorAll<HTMLInputElement>('[data-mesh-part-try]')) {
+      const value = String(model.preview.get(slider.dataset.meshPartTry!) ?? 0);
+      if (slider.value !== value) slider.value = value;
+    }
+  }
+
+  return { element, draw, syncPreview };
 }

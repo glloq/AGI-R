@@ -1,5 +1,26 @@
 # État du prototype AGI-R
 
+## Meshs : poser une pièce à la main dans la vue (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `621cef6`. Document : docs/49 § 7.6 quater.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- En Configuration, avec l'outil Sélection, **on attrape une pièce mobile dans la vue** et on la glisse :
+  - une pièce qui glisse suit le pointeur le long de son axe vu à l'écran ;
+  - une pièce qui tourne avance d'un pixel par degré ;
+  - pas de 1 % (Ctrl : libre).
+- **Pièce hors clip** : la pose est seulement essayée (vue et curseur « Essayer »).
+- **Pièce d'un clip** : la pose est écrite dans la clé à l'instant montré, ou dans une clé ajoutée à cet instant. Un glisser compte pour une étape d'historique, « Poser une pièce ».
+- Animer une armoire revient donc à faire comme pour R-01 : choisir un instant sur la frise, puis poser les pièces à la main.
+- Les curseurs « Essayer » suivent maintenant une pose faite ailleurs que dans le panneau.
+- **Vérifications** : `typecheck`, `lint`, `build`, import-graph `--check` 0 ; vitest complet 196 fichiers, 3016 passés, 2 ignorés ; chaos 30/30 avec une nouvelle étape « pose » ; navigateur `meshs-parts` 6/6 et `meshs-monkey` passés.
+- **Limites** :
+  - une pièce posée à la fois ;
+  - la pose suit le pointeur à l'écran, pas un point de la pièce suivi en 3D ;
+  - le sens de rotation ne dépend pas de la vue (toujours « vers la droite = plus de course »).
+- **Prochaine tâche** : fenêtre détachée d'Animer (voie C), ou outil de pose de R-01 dans la vue au gizmo.
+
 ## Meshs : frise des clés d'un clip (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `b03e506`. Document : docs/49 § 7.6 ter.

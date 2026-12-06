@@ -5,7 +5,7 @@ import { cross, edgeEnds, edgeKey, faceCenter, faceNormal, sub, type Vec3 } from
 import { edgeRingSides, edgesOfFaces, type CutPlane } from '../../geometry/edges';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { subtree, worldMatrix } from '../../content/mesh-asset';
-import { posedMatrices } from '../../content/mesh-asset-parts';
+import { partOfNode, posedMatrices } from '../../content/mesh-asset-parts';
 import type { MeshEditorModel } from './model';
 import { mountViewTools, type ToolDrag } from './view-tools';
 import { mountCameraBar } from '../editor-camera-bar';
@@ -385,7 +385,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   }
 
   // ——— Pointer ———
-  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush' | 'knife' | 'loopcut'; x: number; y: number; moved: boolean; add: boolean; start?: Snap; plane?: Plane; from?: Vector3; key: string; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
+  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush' | 'knife' | 'loopcut' | 'pose'; x: number; y: number; moved: boolean; add: boolean; part?: string; base?: number; along?: Vector2; perPixel?: number; start?: Snap; plane?: Plane; from?: Vector3; key: string; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
   let drag: Drag | undefined;
   /** One touch of the brush under the pointer (a stroke shares one step of history). */
   function brushAt(x: number, y: number, key: string) {
@@ -558,6 +558,32 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     return Math.min(0.95, Math.max(0.05, Math.round(share / step) * step));
   }
 
+  /**
+   * A moving part under the pointer, to pose by a drag: a slide follows the pointer along its axis
+   * as seen on screen (its whole travel between where it starts and ends); a turn takes one pixel
+   * a degree to the right (at least 60 pixels for the whole travel), so that a door opens under
+   * the hand whatever the view.
+   */
+  function poseStart(x: number, y: number, key: string): Drag | undefined {
+    const found = hit(x, y);
+    const part = found ? partOfNode(model.asset, found.node) : undefined;
+    if (!part) return undefined;
+    const base = model.preview.get(part.id) ?? 0;
+    const common = { kind: 'pose' as const, x, y, moved: false, add: false, key, part: part.id, base };
+    if (part.kind === 'slide') {
+      const node = model.node(part.node);
+      const view = size();
+      const scale = node?.scale[{ x: 0, y: 1, z: 2 }[part.axis]] || 1;
+      const end: Vec3 = [0, 0, 0];
+      end[{ x: 0, y: 1, z: 2 }[part.axis]] = part.travel / scale;
+      const a = scene.project(part.node, [0, 0, 0], view);
+      const b = scene.project(part.node, end, view);
+      const along = new Vector2(b.x - a.x, b.y - a.y);
+      if (!a.behind && !b.behind && along.lengthSq() >= 400) return { ...common, along };
+    }
+    return { ...common, perPixel: part.kind === 'turn' ? 1 / Math.max(60, Math.abs(part.travel)) : 1 / 200 };
+  }
+
   layer.addEventListener('contextmenu', event => event.preventDefault());
   layer.addEventListener('pointerdown', event => {
     layer.focus({ preventScroll: true });
@@ -601,6 +627,11 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
         showLoop(under, 0.5);
         return;
       }
+    }
+    // Configuration, « Sélection »: a moving part grabbed in the view is posed (docs/49 § 7.6 quater).
+    if (model.mode === 'configure' && tools.tool === 'select' && !event.shiftKey && !add) {
+      const grabbed = poseStart(event.clientX, event.clientY, key);
+      if (grabbed) { drag = grabbed; return; }
     }
     if (event.shiftKey && !event.altKey) { drag = { kind: 'box', x: event.clientX, y: event.clientY, moved: false, add: event.ctrlKey || event.metaKey || event.shiftKey, key }; return; }
     const found = hit(event.clientX, event.clientY);
@@ -684,6 +715,15 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       drag.x = event.clientX;
       drag.y = event.clientY;
       invalidate();
+    } else if (drag.kind === 'pose' && drag.part) {
+      const along = drag.along;
+      const share = along
+        ? drag.base! + (dx * along.x + dy * along.y) / along.lengthSq()
+        : drag.base! + dx * drag.perPixel!;
+      // Steps of 1 % (Ctrl: free) keep keys tidy.
+      const stepped = event.ctrlKey || event.metaKey ? share : Math.round(share * 100) / 100;
+      if (!model.posePart(drag.part, stepped, drag.key)) drag.part = undefined;
+      host.dataset.meshPosing = drag.part ?? '';
     } else if (drag.kind === 'loopcut') {
       if (loop) showLoop(loop, loopShareAt(event.clientX, event.clientY, event.ctrlKey || event.metaKey));
     } else if (drag.kind === 'knife') {
@@ -732,6 +772,11 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     showSnaps(undefined, undefined);
     if (layer.hasPointerCapture(event.pointerId)) layer.releasePointerCapture(event.pointerId);
     if (current.kind === 'tool') current.tool!.end();
+    else if (current.kind === 'pose') {
+      delete host.dataset.meshPosing;
+      if (current.moved) model.seal();
+      else if (event.type === 'pointerup') click(event.clientX, event.clientY, current.add);
+    }
     else if (current.kind === 'loopcut') {
       const placed = loop;
       const share = current.moved ? loopShare : 0.5;

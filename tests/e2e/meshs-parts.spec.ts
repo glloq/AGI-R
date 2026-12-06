@@ -311,3 +311,55 @@ test('Meshs : frise d’un clip — glisser une clé, voir un instant, double-cl
   await page.locator('[data-mesh-undo]').click();
   await expect(clip.locator('h5')).toContainText('1 s');
 });
+
+test('Meshs : poser une pièce à la main dans la vue — essayée hors clip, écrite dans la clé montrée d’un clip', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=sandbox&atelier=meshs');
+  await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
+  const host = page.locator('[data-mesh-viewport]');
+  const view = page.locator('[data-mesh-view]');
+  const undoButton = page.locator('[data-mesh-undo]');
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="configure"]').click();
+  await page.locator('[data-mesh-part-add]').click();
+  const part = (await page.locator('[data-mesh-part]').first().getAttribute('data-mesh-part'))!;
+  await expect(host).toHaveAttribute('data-mesh-tool', 'select');
+  const rect = (await view.boundingBox())!;
+  const x = rect.x + rect.width / 2;
+  const y = rect.y + rect.height / 2 + 20;
+  const drag = async (dx: number) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx / 2, y, { steps: 3 });
+    await expect(host).toHaveAttribute('data-mesh-posing', part);
+    await page.mouse.move(x + dx, y, { steps: 3 });
+    await page.mouse.up();
+    await expect(host).not.toHaveAttribute('data-mesh-posing', /.*/);
+  };
+  // No clip: the part is tried (a quarter turn, 90 px for the whole travel), nothing written.
+  const before = await undoButton.getAttribute('title');
+  await drag(45);
+  await expect(host).toHaveAttribute('data-mesh-posed', 'true');
+  await expect(page.locator(`[data-mesh-part-try="${part}"]`)).toHaveValue('0.5');
+  expect(await undoButton.getAttribute('title')).toBe(before);
+  // In a clip, at the key shown (1 s, full travel): posed back to half, written in that key.
+  await page.locator('[data-mesh-clip-add]').click();
+  await page.locator('[data-mesh-clip-key-show="clip:1"]').click();
+  await expect(page.locator(`[data-mesh-clip-share="clip:1:${part}"]`)).toHaveValue('1');
+  await drag(-45);
+  await expect(page.locator(`[data-mesh-clip-share="clip:1:${part}"]`)).toHaveValue('0.5');
+  await expect(undoButton).toHaveAttribute('title', /Poser une pièce/);
+  // Between the keys (0.25 s, on the strip): a third key there.
+  const strip = page.locator('[data-mesh-clip-strip]');
+  const box = (await strip.boundingBox())!;
+  await page.mouse.click(box.x + box.width * (0.25 / 1.25), box.y + 3);
+  await expect(page.locator('[data-mesh-clip-time="clip"]')).toHaveValue('0.25');
+  await drag(30);
+  await expect(page.locator('[data-mesh-clip-key]')).toHaveCount(3);
+  await expect(page.locator('[data-mesh-field="clip-clip-key-1-at"]')).toHaveValue('0.25');
+  await undoButton.click();
+  await expect(page.locator('[data-mesh-clip-key]')).toHaveCount(2);
+  // A click without a drag still chooses.
+  await page.mouse.click(x, y);
+  await expect(page.locator('[data-mesh-message]')).not.toContainText('montrez d’abord');
+});

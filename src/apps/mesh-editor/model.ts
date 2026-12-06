@@ -199,6 +199,7 @@ export class MeshEditorModel {
     if (mode === this.mode) return;
     // The « Essayer » pose belongs to Configuration: elsewhere the asset is shown at rest.
     this.preview.clear();
+    this.clipShown = undefined;
     // Edges are a modelling choice: elsewhere the chosen edges become the faces they close.
     if (mode !== 'model' && this.element === 'edge') this.setElement('face');
     this.mode = mode;
@@ -1616,14 +1617,59 @@ export class MeshEditorModel {
     }, key);
   }
 
+  /** The clip and the time last shown in the view (« Essayer », its strip, « Voir »), if any. */
+  clipShown?: { id: string; time: number };
+
   /** Shows a clip at `time` seconds in the view (its parts' shares). Never saved, never in the history. */
   previewClip(id: string, time: number) {
     const clip = this.clip(id);
     if (!clip) return;
+    this.clipShown = { id, time };
     for (const [part, share] of clipShares(clip, time)) {
       if (share === 0) this.preview.delete(part); else this.preview.set(part, share);
     }
     this.emit('preview');
+  }
+
+  /**
+   * A part posed by hand in the view (Configuration, docs/49 § 7.6 quater): `share` of its travel
+   * (0..1). A part of a clip is posed in the key at the time the clip shows — a key is added there
+   * when there is none, with the pose the clip shows — and the steps sharing `key` are one step of
+   * history (a drag). A part in no clip is only tried (« Essayer »: the view, nothing written).
+   * Returns 'key', 'try', or false when refused (a clip not shown, the key limit).
+   */
+  posePart(partId: string, share: number, key?: string): 'key' | 'try' | false {
+    const part = this.asset.config.parts.find(item => item.id === partId);
+    if (!part) return false;
+    const value = Math.round(Math.min(1, Math.max(0, Number.isFinite(share) ? share : 0)) * 1000) / 1000;
+    const clip = this.asset.config.clips.find(item => item.parts.includes(partId));
+    if (!clip) {
+      this.setPreview(partId, value);
+      return 'try';
+    }
+    const shown = this.clipShown?.id === clip.id ? this.clipShown.time : undefined;
+    if (shown === undefined) {
+      this.report(`« ${partId} » est dans le clip « ${clip.id} » : montrez d’abord un instant du clip (sa frise, « Essayer » ou « Voir »), la pose y sera écrite.`);
+      return false;
+    }
+    const time = Math.round(Math.min(MODEL_LIMITS.clipSeconds, Math.max(0, shown)) * 100) / 100;
+    const index = clip.parts.indexOf(partId);
+    const ok = this.changeClip('Poser une pièce', clip.id, current => {
+      let keys = current.keys;
+      let at = keys.findIndex(item => Math.abs(item.at - time) < 0.005);
+      if (at < 0) {
+        if (keys.length >= ASSET_CLIP_KEYS) return `Au plus ${ASSET_CLIP_KEYS} clés par clip : placez la tête de lecture sur une clé pour la poser.`;
+        const shares = clipShares(current, time);
+        const last = clipDuration(current);
+        const ease = keys.find(item => item.at > time)?.ease ?? (time > last ? 'smooth' : undefined);
+        keys = [...keys, { at: time, shares: current.parts.map(item => Math.round(shares.get(item)! * 1000) / 1000), ...(ease ? { ease } : {}) }].sort((a, b) => a.at - b.at);
+        at = keys.findIndex(item => item.at === time);
+      }
+      return { ...current, keys: keys.map((item, k) => (k === at ? { ...item, shares: item.shares.map((old, p) => (p === index ? value : old)) } : item)) };
+    }, key);
+    if (!ok) return false;
+    this.previewClip(clip.id, time);
+    return 'key';
   }
 
   /**
@@ -1687,6 +1733,7 @@ export class MeshEditorModel {
 
   /** Shows a part at a share of its travel (0: rest) in the view. Never saved, never in the history. */
   setPreview(id: string, share: number) {
+    if (this.clipShown && this.clip(this.clipShown.id)?.parts.includes(id)) this.clipShown = undefined;
     if (share === 0) this.preview.delete(id); else this.preview.set(id, Math.max(-1, Math.min(1, share)));
     this.emit('preview');
   }

@@ -363,6 +363,62 @@ describe('clips dans l’atelier', () => {
     expect(model.asset.config.parts).toEqual([]);
   });
 
+  test('poser à la main (vue) : dans la clé à l’instant montré, ajoutée au besoin ; un glisser = une étape ; hors clip : essayé seulement', () => {
+    const model = editor();
+    const [a, b] = model.asset.config.parts.map(part => part.id) as [string, string];
+    // A part in no clip is only tried: nothing written.
+    const start = model.asset;
+    expect(model.posePart(a, 0.4)).toBe('try');
+    expect(model.preview.get(a)).toBe(0.4);
+    expect(model.asset).toBe(start);
+    expect(model.posePart('absente', 0.4)).toBe(false);
+    model.addClip();
+    const clip = () => model.asset.config.clips[0]!;
+    // In a clip, a time must be shown first.
+    expect(model.posePart(a, 0.3)).toBe(false);
+    expect(model.message).toMatch(/montrez d’abord un instant/);
+    // On a key (1 s): that key, the drag one step, the view following.
+    model.previewClip('clip', 1);
+    for (const value of [0.9, 0.8, 0.7]) expect(model.posePart(a, value, 'pose-1')).toBe('key');
+    model.seal();
+    expect(clip().keys[1]!.shares).toEqual([0.7, 1]);
+    expect(model.preview.get(a)).toBeCloseTo(0.7, 9);
+    expect(model.undoLabel).toBe('Poser une pièce');
+    model.undo();
+    expect(clip().keys[1]!.shares).toEqual([1, 1]);
+    // Between keys (0.25 s): a key added there with the pose shown, arriving as the stretch it cuts.
+    model.previewClip('clip', 0.25);
+    const shown = clipShares(clip(), 0.25).get(b)!;
+    for (const value of [0.5, 0.6, 2]) model.posePart(b, value, 'pose-2');
+    model.seal();
+    expect(clip().keys).toHaveLength(3);
+    expect(clip().keys[1]).toEqual({ at: 0.25, shares: [Math.round(shown * 1000) / 1000, 1], ease: 'smooth' });
+    model.undo();
+    expect(clip().keys).toHaveLength(2);
+    // Past the end: the clip gets longer.
+    model.previewClip('clip', 2.5);
+    expect(model.posePart(a, 0, 'pose-3')).toBe('key');
+    expect(clipDuration(clip())).toBe(2.5);
+    expect(clip().keys[2]).toEqual({ at: 2.5, shares: [0, 1], ease: 'smooth' });
+    // « Essayer » on a part of the clip forgets the time shown; leaving Configuration too.
+    model.setPreview(b, 0.2);
+    expect(model.posePart(a, 0.5)).toBe(false);
+    model.setMode('configure');
+    model.previewClip('clip', 1);
+    model.setMode('assemble');
+    expect(model.clipShown).toBeUndefined();
+    // Key limit: no key added past 16, an existing key still posed.
+    model.setMode('configure');
+    for (let k = 3; k < 16; k++) model.addClipKey('clip', 2.5 + k);
+    expect(clip().keys).toHaveLength(16);
+    model.previewClip('clip', 0.3);
+    expect(model.posePart(a, 0.5)).toBe(false);
+    expect(model.message).toMatch(/Au plus 16 clés/);
+    model.previewClip('clip', 1);
+    expect(model.posePart(a, 0.5)).toBe('key');
+    migrateMeshAsset(JSON.parse(JSON.stringify(model.asset)));
+  });
+
   test('publié depuis l’atelier : le clip joue dans le modèle compilé', async () => {
     const model = editor();
     model.addClip();

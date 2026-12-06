@@ -144,7 +144,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     if (!on) return;
     // « Essayer » (a pose of the moving parts) only changes the view: the slider being dragged
     // must not be redrawn under the pointer.
-    if (reason === 'preview') return;
+    if (reason === 'preview') { inspector.syncPreview(); return; }
     if (reason === 'mode') {
       for (const control of modeButtons) control.setAttribute('aria-pressed', String(control.dataset.meshMode === model.mode));
       dock.dataset.activeMode = model.mode;
