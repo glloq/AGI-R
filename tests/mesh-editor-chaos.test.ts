@@ -94,7 +94,7 @@ function solid(mesh: EditableMesh) {
 }
 
 /** Operations that never open a closed mesh: what they do to its faces keeps every edge shared by two. */
-const KEEPS_CLOSED = new Set(['extrude', 'inset', 'subdivide', 'loopCut', 'bevel', 'move', 'rotate', 'scale', 'paint', 'brush', 'smooth', 'project', 'pushPull', 'transform', 'pivot', 'snap']);
+const KEEPS_CLOSED = new Set(['extrude', 'inset', 'subdivide', 'loopCut', 'slide', 'bevel', 'move', 'rotate', 'scale', 'paint', 'brush', 'smooth', 'project', 'pushPull', 'transform', 'pivot', 'snap']);
 
 type Step = { name: string; run: () => void };
 
@@ -187,6 +187,13 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
       // At the middle or elsewhere; sometimes moved right after (the same undo step).
       model.setLoopCutPosition(next() < 0.5 ? 0.5 : amount(0, 1));
       if (model.loopCut() && next() < 0.4) model.setLoopCutPosition(amount(0, 1));
+    } },
+    { name: 'slide', run: () => {
+      if (!edges(1, 4)) return;
+      // A drag of the slider: one to three positions, then released.
+      for (let i = 1 + Math.floor(next() * 3); i > 0; i--) model.slideEdges(amount(-1, 1));
+      model.endSlide();
+      model.seal();
     } },
     { name: 'dissolve', run: () => { if (edges(1, 3)) model.dissolveEdges(); } },
     { name: 'bevel', run: () => { if (edges(1, 4)) model.bevel(pick([0.005, 0.02, 0.05, 0.2])!, next() < 0.4 ? 1 + Math.floor(next() * 4) : 1); } },

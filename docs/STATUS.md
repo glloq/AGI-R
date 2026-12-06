@@ -1,5 +1,33 @@
 # État du prototype AGI-R
 
+## Meshs : glissement d'arête (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `22f1917`. Document : docs/49 § 7.3 bis.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié matériel.**
+
+- **« Glisser »** : curseur du mode Arête, de −95 à 95 % ; dans « ⋯ » si la barre est étroite.
+  - Les points des arêtes choisies glissent le long des arêtes qui les quittent d'un côté de la ligne. Le signe choisit le côté.
+  - Ni la forme ni les faces ne changent : seuls ces points bougent.
+- **Lignes et côtés** (`slideEdges`, `geometry/edges.ts`) :
+  - les arêtes choisies forment des lignes ou des boucles ; un point où trois s'en joignent est refusé ;
+  - chaque ligne est parcourue dans un sens, et le sens de parcours des faces donne les côtés ;
+  - à un coin, le point va vers le milieu des deux arêtes ; un bord laisse le point.
+- **Un geste = une étape** :
+  - tant que le curseur bouge, le glissement est refait depuis la forme du début ;
+  - relâché, le curseur revient à 0 et le glissement suivant part de la forme obtenue.
+- **Tests** :
+  - `tests/mesh-edges.test.ts` (10) : grille, boucle d'un cylindre, bornes, refus ;
+  - `tests/mesh-editor-edges.test.ts` (9) : un geste = une étape, retour à 0, geste suivant ;
+  - chaos : un à trois crans puis relâché ; mesh fermé, annuler / rétablir à l'identique ;
+  - `tests/e2e/meshs-edges.spec.ts` (2) : 50 % sur la boucle coupée, curseur revenu à 0, une étape.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe d'import ;
+  - vitest complet : 193 fichiers, 2 973 réussis, 2 ignorés ;
+  - `build` ; navigateur : 19 tests `meshs*` réussis.
+- **Limites** : pas de glisser direct dans la vue (le curseur seulement).
+- **Prochaine tâche** : un audit de robustesse des ateliers (chasse aléatoire sur les commandes de gestes et la frise), ou le biseau de sommets.
+
 ## Animer : « Viser » pour une clé de geste de R-01 (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `8d104b7`. Document : docs/36 § 12.7.

@@ -69,6 +69,8 @@
 .mesh-topbar { overflow: visible; gap: 6px; }
 .mesh-topbar .mesh-group, .mesh-topbar .mesh-segment { flex: none; flex-wrap: nowrap; }
 .mesh-topbar .mesh-number { height: 24px; width: 54px; padding: 0 3px; font-size: .74rem; }
+.mesh-topbar .mesh-slide { width: 90px; }
+.mesh-slide-label { font-size: .74rem; color: var(--muted, #9fb0ba); }
 .mesh-topbar select { max-width: 96px; }
 .mesh-topbar input[type="color"] { flex: none; width: 30px; height: 24px; padding: 0 2px; }
 .mesh-topbar button[aria-pressed="true"] { background: #273942; border-color: #8fd0ea; color: var(--accent); }

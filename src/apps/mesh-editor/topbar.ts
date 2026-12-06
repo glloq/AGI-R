@@ -63,6 +63,18 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
     model.setLoopCutPosition(value(loopCutAt, 50) / 100);
     loopCutAt.value = String(Math.round(model.loopCutAt * 100));
   };
+  // « Glisser »: the chosen edges slide while the slider moves (one undo step); released, it is back at 0.
+  const slide = h('input', { type: 'range', min: '-95', max: '95', step: '5', value: '0' });
+  slide.setAttribute('aria-label', 'Glisser les arêtes choisies le long de leurs voisines (%, le signe choisit le côté)');
+  slide.title = 'Glisser les arêtes choisies le long de leurs voisines : à gauche un côté, à droite l’autre ; relâché, le curseur revient à 0';
+  slide.dataset.meshTool = 'slide';
+  slide.className = 'mesh-slide';
+  slide.oninput = () => model.slideEdges(value(slide, 0) / 100);
+  slide.onchange = () => {
+    model.endSlide();
+    model.seal();
+    slide.value = '0';
+  };
   subdivideCuts.min = '1';
   subdivideCuts.max = '16';
   const paintColor = h('input', { type: 'color', title: 'Couleur de peinture' });
@@ -220,6 +232,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
             act('Anneau', () => model.selectLoop('ring'), 'L’anneau d’arêtes en face de la dernière choisie (Ctrl + Alt + clic)', 'select-ring')));
           add(1, group(act('Coupe en boucle', () => model.loopCut(), 'Une nouvelle boucle d’arêtes à travers l’anneau de la dernière arête choisie (Ctrl + R)', 'loop-cut'), loopCutAt,
             subdivideCuts, act('Subdiviser', () => model.subdivideEdges(value(subdivideCuts, 1)), 'Couper les arêtes choisies en parts égales', 'subdivide')));
+          add(2, group(h('span', { className: 'mesh-slide-label' }, 'Glisser'), slide));
           add(1, group(bevelWidth, bevelSegments, act('Biseau', () => model.bevel(value(bevelWidth, 0.02), segmentsOf()), 'Chanfreiner les arêtes choisies : une bande de cette largeur, les coins refermés ; arrondie avec plusieurs segments (Ctrl + B)', 'bevel')));
           add(1, group(act('Dissoudre', () => model.dissolveEdges(), 'Retirer les arêtes en réunissant les faces de part et d’autre (même matériau)', 'dissolve'),
             act('Supprimer', () => model.deleteElements(), 'Supprimer les arêtes et leurs faces (Suppr)', 'delete-elements')));

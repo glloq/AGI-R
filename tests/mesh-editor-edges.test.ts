@@ -128,6 +128,40 @@ describe('atelier Meshs : mode Arête', () => {
     expect(model.undoLabel).not.toBe('Coupe en boucle');
   });
 
+  test('Glisser : refait depuis le début du geste, une étape ; relâché, le suivant part de la forme obtenue', () => {
+    const model = cylinder();
+    const id = model.selection.active!;
+    model.selectElements(id, [], [], false, [side(model)]);
+    expect(model.loopCut()).toBe(true);
+    const loop = [...model.edges];
+    const y = () => [...new Set(loop.flatMap(edge => edgeEnds(edge)).map(v => Math.round(vertex(model.activeMesh!, v)[1] * 1e6) / 1e6))];
+    expect(y()).toEqual([0]);
+    const before = model.activeMesh;
+    // A drag: 30 %, then 60 % — from where it started, not 30 % then 60 % of what is left.
+    expect(model.slideEdges(0.3)).toBe(true);
+    const third = y()[0]!;
+    expect(Math.abs(third)).toBeCloseTo(0.06, 6);
+    expect(model.slideEdges(0.6)).toBe(true);
+    expect(y()).toEqual([Math.round(third * 2 * 1e6) / 1e6]);
+    expect(model.undoLabel).toBe('Glisser');
+    expect(model.edges).toEqual(loop);
+    // Back to 0 in the same drag: the shape before the slide.
+    model.slideEdges(0);
+    expect(y()).toEqual([0]);
+    model.slideEdges(0.5);
+    model.endSlide();
+    model.seal();
+    // A second drag starts from the shape left by the first.
+    model.slideEdges(0.5);
+    model.endSlide();
+    expect(Math.abs(y()[0]!)).toBeCloseTo(0.15, 6);
+    model.undo();
+    expect(Math.abs(y()[0]!)).toBeCloseTo(0.1, 6);
+    model.undo();
+    expect(model.activeMesh).toBe(before);
+    expect(model.undoLabel).toBe('Coupe en boucle');
+  });
+
   test('Subdiviser en trois parts égales ; les morceaux sont choisis', () => {
     const model = cylinder();
     const id = model.selection.active!;

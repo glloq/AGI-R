@@ -15,7 +15,7 @@ import { invert, transformPoint } from '../../geometry/matrix';
 import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, vertex as vertexOf, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
 import { bevelEdges } from '../../geometry/bevel';
 import {
-  allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, loopCut, splitEdges, verticesOfEdges,
+  allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, loopCut, slideEdges, splitEdges, verticesOfEdges,
 } from '../../geometry/edges';
 import {
   colorDistance, colorRegion, connectedFaces, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
@@ -830,6 +830,44 @@ export class MeshEditorModel {
     this.selection = this.prune(this.selection);
     this.emit('change');
     return false;
+  }
+
+  /** The slide being dragged (« Glisser »): the edges, and the documents before and after it. */
+  private sliding?: { edges: number[]; before: MeshAsset; after: MeshAsset };
+
+  /**
+   * Slides the chosen edges along their neighbours by `amount` (−0.95 to 0.95, the sign picks the
+   * side; docs/49 § 7.3 bis). While the slider moves, the slide is made again from the document it
+   * started from: one undo step for the whole drag. `endSlide` ends the drag.
+   */
+  slideEdges(amount: number) {
+    const last = this.sliding && this.sliding.after === this.asset ? this.sliding : undefined;
+    const undone = !!last && last.after !== last.before && this.history.canUndo;
+    if (undone) this.history.undo();
+    const keys = last ? last.edges : this.needEdges();
+    if (!keys) return false;
+    const before = this.asset;
+    let moved = 0;
+    const ok = this.editActive('Glisser', mesh => {
+      const result = slideEdges(mesh, keys, amount);
+      moved = result.moved.length;
+      return result.mesh;
+    });
+    if (!ok) {
+      // Refused (it should not be, once started): the slide made before comes back.
+      if (undone) this.history.redo();
+      this.sliding = undefined;
+      return false;
+    }
+    this.sliding = { edges: keys, before, after: this.asset };
+    this.message = moved ? `Glisser : ${moved} point(s) à ${Math.round(Math.abs(amount) * 100)} % ${amount > 0 ? 'd’un côté' : 'de l’autre'}.` : 'Glisser : rien ne bouge à 0 %.';
+    this.emit('change');
+    return true;
+  }
+
+  /** Ends a slide (the slider released): the next one starts from the document as it is. */
+  endSlide() {
+    this.sliding = undefined;
   }
 
   /**

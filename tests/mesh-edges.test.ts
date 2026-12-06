@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { diagnose } from '../src/geometry/diagnostics';
-import { allEdges, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, loopCut, splitEdges, verticesOfEdges } from '../src/geometry/edges';
+import { allEdges, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, loopCut, slideEdges, splitEdges, verticesOfEdges } from '../src/geometry/edges';
 import { edgeEnds, edgeKey, makeMesh, vertex, type EditableMesh } from '../src/geometry/mesh';
 import { buildPrimitive, plane } from '../src/geometry/primitives';
 
@@ -127,6 +127,41 @@ describe('arêtes (docs/49 § 7.3)', () => {
     for (const v of verticesOfEdges(cut.edges)) expect(vertex(cut.mesh, v)[1]).toBeCloseTo(height, 9);
     // Bounded: never on a corner.
     for (const v of verticesOfEdges(loopCut(strip, edgeKey(0, 3), 0).edges)) expect(vertex(loopCut(strip, edgeKey(0, 3), 0).mesh, v)[2]).toBeCloseTo(0.99, 9);
+  });
+
+  it('slides a line of a grid and a loop of a cylinder along their neighbours, one side or the other', () => {
+    // A 3 × 3 grid: the line x = −1/6 from z = −0.5 to 0.5 (three edges, four points).
+    const grid = plane(1, 1, 3, 3);
+    const onLine = (mesh: EditableMesh, v: number) => Math.abs(vertex(mesh, v)[0] + 1 / 6) < 1e-9;
+    const line = allEdges(grid).filter(key => edgeEnds(key).every(v => onLine(grid, v)));
+    expect(line).toHaveLength(3);
+    const xs = (mesh: EditableMesh, moved: number[]) => [...new Set(moved.map(v => Math.round(vertex(mesh, v)[0] * 1e9) / 1e9))];
+    const one = slideEdges(grid, line, 0.5);
+    expect(one.moved).toHaveLength(4);
+    const other = slideEdges(grid, line, -0.5);
+    // Half-way to one neighbour column, then to the other: x = −1/3 and 0, whichever the sign picks.
+    expect([xs(one.mesh, one.moved), xs(other.mesh, other.moved)].flat().sort()).toEqual([-1 / 3, 0].map(x => Math.round(x * 1e9) / 1e9).sort());
+    // Only x changes; faces and other points stay.
+    expect(one.mesh.faces).toBe(grid.faces);
+    for (let v = 0; v < grid.positions.length / 3; v++) {
+      expect(vertex(one.mesh, v)[2]).toBe(vertex(grid, v)[2]);
+      if (!one.moved.includes(v)) expect(vertex(one.mesh, v)).toEqual(vertex(grid, v));
+    }
+    // Bounded to 95 %; 0 changes nothing.
+    expect(xs(slideEdges(grid, line, 3).mesh, one.moved)).toHaveLength(1);
+    expect(slideEdges(grid, line, 0).mesh).toBe(grid);
+    // Three chosen edges meeting at a point: refused.
+    const centre = edgeEnds(line[1]!)[0];
+    const cross = allEdges(grid).filter(key => edgeEnds(key).includes(centre));
+    expect(() => slideEdges(grid, cross, 0.3)).toThrow(/se croisent/);
+    // A loop round a cylinder (cut at mid-height): every point of it slides to the same height.
+    const { mesh: cut, edges } = loopCut(cylinder, sideEdge(cylinder));
+    const slid = slideEdges(cut, edges, 0.5);
+    expect(slid.moved).toHaveLength(8);
+    const heights = [...new Set(slid.moved.map(v => Math.round(vertex(slid.mesh, v)[1] * 1e9)))];
+    expect(heights).toHaveLength(1);
+    expect(Math.abs(heights[0]! / 1e9)).toBeCloseTo(0.1, 9);
+    expect(diagnose(slid.mesh).closed).toBe(true);
   });
 
   it('dissolves an edge between two faces and keeps both colours per corner', () => {

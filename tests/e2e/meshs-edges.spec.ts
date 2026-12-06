@@ -65,6 +65,17 @@ test('Meshs : choisir une arête, son anneau, couper en boucle puis dissoudre', 
   await expect(page.locator('[data-mesh-message]')).toContainText('à 25 %');
   await expect(status).toHaveAttribute('data-triangles', String(triangles + 24));
   await expect(status).toContainText('12 arête(s)');
+  // « Glisser »: the new loop slides along its neighbours (same triangles), the slider back at 0, one undo step.
+  const slide = bar.locator('[data-mesh-tool="slide"]');
+  // An occasional tool: in « ⋯ » when the bar is too narrow.
+  if (!await slide.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await slide.fill('50');
+  await expect(page.locator('[data-mesh-message]')).toContainText('Glisser : 12 point(s) à 50 %');
+  await expect(slide).toHaveValue('0');
+  await expect(status).toHaveAttribute('data-triangles', String(triangles + 24));
+  await page.locator('[data-mesh-undo]').click();
+  await expect(page.locator('[data-mesh-message]')).toContainText('Annulé : Glisser');
+  await expect(status).toContainText('12 arête(s)');
   // « Dissoudre » gives the cylinder back; one undo brings the cut back.
   await bar.locator('[data-mesh-action="dissolve"]').click();
   await expect(status).toHaveAttribute('data-triangles', String(triangles));

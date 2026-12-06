@@ -1,5 +1,5 @@
 import { cross, edgeEnds, edgeFaces, edgeKey, length, sub, vertex, type EditableMesh, type MeshFace } from './mesh';
-import { removeIsolated } from './operations';
+import { GeometryError, removeIsolated } from './operations';
 
 /**
  * Edge tools of the Meshs atelier (docs/49 § 7.3): an edge is the undirected pair of two vertex
@@ -306,4 +306,81 @@ export function connectVertices(mesh: EditableMesh, a: number, b: number): { mes
   const [first, second] = cutFace(face, Math.min(i, j), Math.max(i, j), mesh.nextFace);
   const faces = [...mesh.faces.slice(0, index), first, second, ...mesh.faces.slice(index + 1)];
   return { mesh: { ...mesh, faces, nextFace: mesh.nextFace + 1 }, edge: edgeKey(a, b) };
+}
+
+/**
+ * Edge slide (« Glisser », docs/49 § 7.3 bis): the vertices of the chosen edges slide along the
+ * edges that leave them on one side of the chosen line, by `amount` of each such edge (from −0.95
+ * to 0.95: the sign picks the side). The shape and the faces stay; only those vertices move.
+ *
+ * The chosen edges must make lines (no vertex where three or more meet). Each line is walked in one
+ * direction; a face walking one of its edges that way is on the positive side, the other on the
+ * negative side. At each vertex, the slide edge of a side is the face's other edge at the vertex;
+ * where the faces of a side name two different ones (a corner), the vertex moves towards their
+ * middle. A side without a face (a border) keeps the vertex. Returns the vertices that moved.
+ */
+export function slideEdges(mesh: EditableMesh, keys: readonly number[], amount: number): { mesh: EditableMesh; moved: number[] } {
+  const share = Math.max(-0.95, Math.min(0.95, amount));
+  const chosen = [...new Set(keys)];
+  const around = new Map<number, number[]>();
+  for (const key of chosen) for (const v of edgeEnds(key)) around.set(v, [...(around.get(v) ?? []), key]);
+  if ([...around.values()].some(list => list.length > 2)) throw new GeometryError('Glisser : les arêtes choisies se croisent (un point en joint trois ou plus). Choisissez une ligne ou une boucle.');
+  if (!chosen.length || share === 0) return { mesh, moved: [] };
+  // Walk each line: its edges in one direction (from → to).
+  const directed: [number, number][] = [];
+  const done = new Set<number>();
+  for (const first of chosen) {
+    if (done.has(first)) continue;
+    // Go back to an end of an open line (or stay on the loop), then walk forward.
+    let [from, to] = edgeEnds(first);
+    let key = first;
+    for (let guard = 0; guard < chosen.length; guard++) {
+      const before = (around.get(from) ?? []).find(other => other !== key);
+      if (before === undefined || before === first) break;
+      const [a, b] = edgeEnds(before);
+      [to, from] = [from, a === from ? b : a];
+      key = before;
+    }
+    for (let guard = 0; guard <= chosen.length && !done.has(key); guard++) {
+      done.add(key);
+      directed.push([from, to]);
+      const after = (around.get(to) ?? []).find(other => other !== key);
+      if (after === undefined) break;
+      const [a, b] = edgeEnds(after);
+      [from, to] = [to, a === to ? b : a];
+      key = after;
+    }
+  }
+  // The faces walking each directed edge one way (+) or the other (−), and their other edge at each end.
+  const targets = new Map<number, { plus: Set<number>; minus: Set<number> }>();
+  const side = (v: number) => {
+    let found = targets.get(v);
+    if (!found) targets.set(v, found = { plus: new Set(), minus: new Set() });
+    return found;
+  };
+  for (const face of mesh.faces) {
+    const n = face.verts.length;
+    face.verts.forEach((a, k) => {
+      const b = face.verts[(k + 1) % n]!;
+      for (const [from, to] of directed) {
+        if (edgeKey(a, b) !== edgeKey(from, to)) continue;
+        const plus = a === from;
+        // The face's other edge at each end of the chosen edge.
+        side(a)[plus ? 'plus' : 'minus'].add(face.verts[(k + n - 1) % n]!);
+        side(b)[plus ? 'plus' : 'minus'].add(face.verts[(k + 2) % n]!);
+      }
+    });
+  }
+  const positions = [...mesh.positions];
+  const moved: number[] = [];
+  const chosenVertices = new Set(around.keys());
+  for (const [v, sides] of targets) {
+    const ends = [...(share > 0 ? sides.plus : sides.minus)].filter(other => !chosenVertices.has(other));
+    if (!ends.length) continue;
+    const p = vertex(mesh, v);
+    const goal = ends.map(other => vertex(mesh, other)).reduce((sum, q) => [sum[0] + q[0] / ends.length, sum[1] + q[1] / ends.length, sum[2] + q[2] / ends.length], [0, 0, 0]);
+    for (let axis = 0; axis < 3; axis++) positions[v * 3 + axis] = p[axis]! + (goal[axis]! - p[axis]!) * Math.abs(share);
+    moved.push(v);
+  }
+  return { mesh: moved.length ? { ...mesh, positions } : mesh, moved };
 }
