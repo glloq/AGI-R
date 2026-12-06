@@ -96,6 +96,94 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     model.previewClip(id, time);
     const slider = element.querySelector<HTMLInputElement>(`[data-mesh-clip-time="${id}"]`);
     if (slider) slider.value = String(time);
+    const head = element.querySelector<HTMLElement>(`[data-mesh-clip-head="${id}"]`);
+    const span = Number(head?.parentElement?.dataset.meshClipStrip);
+    if (head && span > 0) {
+      head.hidden = false;
+      head.style.left = `${(Math.min(time, span) / span) * 100}%`;
+    }
+  }
+
+  /**
+   * The clip's keys on a strip, by their time (docs/49 § 7.6 ter): a click or a drag on the strip
+   * shows the clip at that time (the play head); dragging a key moves its time (by 0.05 s, Ctrl:
+   * free; between its neighbours; the first stays at 0 s) and writes it on release, one undo step;
+   * a click on a key shows its pose; a double click on the strip adds a key there (past the end:
+   * the clip gets longer). The fields below stay the way to reach keys without a pointer.
+   */
+  function clipStrip(clip: AssetClip) {
+    const duration = clipDuration(clip);
+    const span = Math.max(1, Math.min(MODEL_LIMITS.clipSeconds, Math.round(duration * 1.25 * 100) / 100));
+    const track = h('div', { className: 'mesh-clip-strip' });
+    track.dataset.meshClipStrip = String(span);
+    track.title = 'Frise du clip : clic ou glisser pour voir un instant ; glisser une clé change son instant (pas de 0,05 s, Ctrl : libre) ; double-clic pour une clé à cet instant';
+    const head = h('span', { className: 'mesh-clip-head' });
+    head.dataset.meshClipHead = clip.id;
+    const shown = clipTimes.get(clip.id);
+    head.hidden = shown === undefined;
+    if (shown !== undefined) head.style.left = `${(Math.min(shown, span) / span) * 100}%`;
+    const timeAt = (x: number, free: boolean) => {
+      const rect = track.getBoundingClientRect();
+      const raw = ((x - rect.left) / Math.max(1, rect.width)) * span;
+      const stepped = free ? Math.round(raw * 100) / 100 : Math.round(raw / 0.05) * 0.05;
+      return Math.round(Math.min(span, Math.max(0, stepped)) * 100) / 100;
+    };
+    track.onpointerdown = event => {
+      if (event.button !== 0 || event.target !== track) return;
+      event.preventDefault();
+      track.setPointerCapture(event.pointerId);
+      const scrub = (x: number, free: boolean) => { stopMotion(); showClip(clip.id, Math.min(duration, timeAt(x, free))); };
+      scrub(event.clientX, event.ctrlKey || event.metaKey);
+      track.onpointermove = move => scrub(move.clientX, move.ctrlKey || move.metaKey);
+      track.onpointerup = () => { track.onpointermove = null; track.onpointerup = null; };
+    };
+    track.ondblclick = event => {
+      if (event.target !== track) return;
+      const at = timeAt(event.clientX, event.ctrlKey || event.metaKey);
+      if (at > 0 && model.addClipKey(clip.id, at)) showClip(clip.id, at);
+    };
+    clip.keys.forEach((key, index) => {
+      const mark = h('span', { className: 'mesh-clip-mark' });
+      mark.dataset.meshClipMark = `${clip.id}:${index}`;
+      mark.style.left = `${(key.at / span) * 100}%`;
+      mark.title = `Clé ${index + 1} · ${String(key.at).replace('.', ',')} s${index ? '' : ' (le départ reste à 0 s)'}`;
+      if (key.ease) mark.dataset.ease = key.ease;
+      if (!index) mark.dataset.fixed = '';
+      mark.onpointerdown = event => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        stopMotion();
+        mark.setPointerCapture(event.pointerId);
+        const width = track.getBoundingClientRect().width || 1;
+        const low = index === 0 ? 0 : clip.keys[index - 1]!.at + 0.01;
+        const high = index === 0 ? 0 : Math.min(MODEL_LIMITS.clipSeconds, clip.keys[index + 1] ? clip.keys[index + 1]!.at - 0.01 : span);
+        const x0 = event.clientX;
+        let at = key.at;
+        let moved = false;
+        mark.onpointermove = move => {
+          if (!index) return;
+          const raw = key.at + ((move.clientX - x0) / width) * span;
+          const stepped = move.ctrlKey || move.metaKey ? Math.round(raw * 100) / 100 : Math.round(raw / 0.05) * 0.05;
+          at = Math.round(Math.min(high, Math.max(low, stepped)) * 100) / 100;
+          moved ||= Math.abs(move.clientX - x0) > 2;
+          mark.style.left = `${(at / span) * 100}%`;
+          mark.title = `Clé ${index + 1} · ${String(at).replace('.', ',')} s`;
+          mark.dataset.dragging = '';
+        };
+        mark.onpointerup = () => {
+          mark.onpointermove = null;
+          mark.onpointerup = null;
+          delete mark.dataset.dragging;
+          if (moved && at !== key.at) {
+            if (model.setClipKey(clip.id, index, { at })) showClip(clip.id, at);
+          } else showClip(clip.id, key.at);
+        };
+      };
+      track.append(mark);
+    });
+    track.append(head);
+    return track;
   }
   /** « Jouer »: the clip from 0 to its end at its own speed, 20 poses a second at most (view only). */
   function playClip(id: string) {
@@ -454,6 +542,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Commandé par' }), input),
       ...rows,
       h('div', { className: 'mesh-row mesh-clip-parts' }, ...partChecks),
+      clipStrip(clip),
       ...keys,
       h('div', { className: 'mesh-row' },
         button('Ajouter une clé', () => model.addClipKey(clip.id, clipTimes.has(clip.id) && !clip.keys.some(key => Math.abs(key.at - clipTimes.get(clip.id)!) < 0.005) && clipTimes.get(clip.id)! > 0 && clipTimes.get(clip.id)! < duration ? clipTimes.get(clip.id) : undefined),

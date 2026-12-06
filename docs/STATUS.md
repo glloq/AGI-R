@@ -1,5 +1,20 @@
 # État du prototype AGI-R
 
+## Meshs : frise des clés d'un clip (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `b03e506`. Document : docs/49 § 7.6 ter.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- Chaque clip d'asset a une **frise** qui montre ses clés à leur instant. La forme d'une clé indique son arrivée : douce, sèche ou régulière.
+- **Glisser une clé** change son instant, par pas de 0,05 s (Ctrl : au centième), sans dépasser ses voisines. C'est une étape d'historique.
+- **Cliquer ou glisser** sur la frise montre le clip à cet instant (tête de lecture), sans rien écrire.
+- **Double-cliquer** ajoute une clé ; après la fin, le clip s'allonge.
+- C'est la même manipulation que la frise des gestes de R-01. Animer les pièces d'un objet se fait donc à la souris, comme animer le robot.
+- **Vérifications** : `typecheck`, `lint`, `build`, import-graph `--check` 0 ; vitest complet 196 fichiers, 3015 passés, 2 ignorés ; navigateur `meshs-parts` 5/5.
+- **Limites** : les clés se glissent seulement au pointeur ; au clavier, on passe par les champs. Pas de sélection de plusieurs clés.
+- **Prochaine tâche** : poser une clé de clip depuis la pose de la vue, ou fenêtre détachée d'Animer.
+
 ## Meshs : Coupe en boucle dans la vue (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `c91a08f`. Document : docs/49 § 7.3 quater.

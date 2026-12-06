@@ -126,6 +126,14 @@
 .mesh-clip h5 { color: #7fd1ff; }
 .mesh-clip-parts { flex-wrap: wrap; }
 .mesh-check { display: inline-flex; gap: 3px; align-items: center; font-size: 0.85em; }
+/* The clip's key strip (docs/49 § 7.6 ter): keys at their time, dragged to move them; the play head. */
+.mesh-clip-strip { position: relative; height: 22px; margin: 2px 7px; border-radius: 3px; background: repeating-linear-gradient(90deg, #1d2c36 0 1px, transparent 1px 10%), #0c151c; border: 1px solid #263844; touch-action: none; cursor: crosshair; }
+.mesh-clip-mark { position: absolute; top: 4px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg); background: #8fa6b4; border: 1px solid #0c151c; cursor: ew-resize; }
+.mesh-clip-mark[data-fixed] { cursor: pointer; background: #5d7482; }
+.mesh-clip-mark[data-ease='snap'] { border-radius: 0; background: #d98f6a; }
+.mesh-clip-mark[data-ease='smooth'] { border-radius: 50% 0; }
+.mesh-clip-mark[data-dragging] { background: #ffd28a; }
+.mesh-clip-head { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #e8f0f4; pointer-events: none; }
 .mesh-clip-key { display: grid; gap: 2px; padding: 4px; border-left: 2px solid #33505f; }
 
 .mesh-statusbar { display: flex; gap: 12px; align-items: center; height: 24px; padding: 0 8px; border-top: 1px solid var(--line); background: #0f1820; white-space: nowrap; overflow: hidden; }

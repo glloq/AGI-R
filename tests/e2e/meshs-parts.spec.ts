@@ -259,3 +259,55 @@ test('Meshs : un clip enchaîne deux pièces — clés, parts, jouer, publier ; 
   await expect(canvas).toHaveAttribute('data-model-parts', /clip=0\.00/);
   expect([a, b].every(Boolean)).toBe(true);
 });
+
+test('Meshs : frise d’un clip — glisser une clé, voir un instant, double-clic pour une clé', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=sandbox&atelier=meshs');
+  await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
+  const host = page.locator('[data-mesh-viewport]');
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="configure"]').click();
+  await page.locator('[data-mesh-part-add]').click();
+  await page.locator('[data-mesh-clip-add]').click();
+  const clip = page.locator('[data-mesh-clip="clip"]');
+  const strip = clip.locator('[data-mesh-clip-strip]');
+  // Two keys (0 s, 1 s) on a strip of 1.25 s; the first stays at the start.
+  await expect(strip).toHaveAttribute('data-mesh-clip-strip', '1.25');
+  await expect(strip.locator('[data-mesh-clip-mark]')).toHaveCount(2);
+  await expect(strip.locator('[data-mesh-clip-mark="clip:0"]')).toHaveAttribute('data-fixed', '');
+  await expect(clip.locator('[data-mesh-clip-head]')).toBeHidden();
+  const box = (await strip.boundingBox())!;
+  // The second key dragged by 0.2 s: written on release, one undo step.
+  const mark = (await strip.locator('[data-mesh-clip-mark="clip:1"]').boundingBox())!;
+  await page.mouse.move(mark.x + mark.width / 2, mark.y + mark.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(mark.x + mark.width / 2 + box.width * (0.2 / 1.25), mark.y + mark.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.locator('[data-mesh-field="clip-clip-key-1-at"]')).toHaveValue('1.2');
+  await expect(clip.locator('h5')).toContainText('1,2 s');
+  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Régler une clé du clip/);
+  // The first key does not move.
+  const first = (await strip.locator('[data-mesh-clip-mark="clip:0"]').boundingBox())!;
+  await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(first.x + first.width / 2 + 40, first.y + first.height / 2, { steps: 3 });
+  await page.mouse.up();
+  await expect(page.locator('[data-mesh-field="clip-clip-key-0-at"]')).toHaveValue('0');
+  // A click on the strip shows that time (play head, « Essayer »), nothing written: span now 1.5 s.
+  const undo = await page.locator('[data-mesh-undo]').getAttribute('title');
+  await expect(strip).toHaveAttribute('data-mesh-clip-strip', '1.5');
+  const wide = (await strip.boundingBox())!;
+  await page.mouse.click(wide.x + wide.width * 0.4, wide.y + 3);
+  await expect(page.locator('[data-mesh-clip-time="clip"]')).toHaveValue('0.6');
+  await expect(clip.locator('[data-mesh-clip-head]')).toBeVisible();
+  await expect(host).toHaveAttribute('data-mesh-posed', 'true');
+  expect(await page.locator('[data-mesh-undo]').getAttribute('title')).toBe(undo);
+  // A double click past the end: a third key there, the clip longer.
+  await page.mouse.dblclick(wide.x + wide.width * 0.9, wide.y + 3);
+  await expect(strip.locator('[data-mesh-clip-mark]')).toHaveCount(3);
+  await expect(clip.locator('h5')).toContainText('1,35 s');
+  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Ajouter une clé/);
+  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-mesh-undo]').click();
+  await expect(clip.locator('h5')).toContainText('1 s');
+});
