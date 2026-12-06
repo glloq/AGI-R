@@ -1,6 +1,5 @@
-import { faceIds } from '../../content/console-faces';
 import { nodeOutputs, setNodeOutput } from '../../content/terminal-nodes';
-import { blankPart, nodeFieldKinds, repeatChoices, speakerWords, termKinds } from '../../content/terminal-parts';
+import { blankPart, nodeFieldKinds, repeatChoices, speakerWords, termKinds, faceChoices as faceWords, nodeTypeWords } from '../../content/terminal-parts';
 import { speakers, TERMINAL_LIMITS, type Dialogue, type DialogueNode, type TerminalCondition } from '../../content/terminals';
 import { area, button, check, choice, field, h, input, lines, without, type Pair } from './dom';
 import { conditionForm, conditionSummary, effectsForm, fold, matcherForm, partFields, type FormContext } from './forms';
@@ -17,14 +16,14 @@ export interface NodePage extends FormContext {
   json(value: unknown, apply: (parsed: unknown) => void, label?: string): HTMLElement;
 }
 
-const faceChoices: Pair[] = [['', '—'], ...faceIds.map(face => [face, face] as const)];
+const faceChoices: Pair[] = [['', '—'], ...faceWords];
 const section = (title: string) => h('h4', { textContent: title });
 
 export function nodeFiche(page: NodePage, dialogue: Dialogue, node: DialogueNode): HTMLElement {
   const key = `node.${dialogue.id}.${node.id}`;
   const set = (name: string, value: unknown, done?: string) => page.setNode(item => without(item, name, value), done);
   const fiche = h('div', { className: 'term-fiche', dataset: { termFiche: `node:${node.id}` } },
-    h('h4', { textContent: `Nœud « ${node.id} » — ${node.type}` }),
+    h('h4', { textContent: `Nœud « ${node.id} » — ${nodeTypeWords[node.type]}` }),
     field('Identifiant', input(node.id, value => page.renameNode(node.id, value.trim()), 'text', undefined, `${key}.id`)),
     field('Note de l’auteur', input(node.note, value => set('note', value.trim() || undefined), 'text', 'Note de l’auteur', `${key}.note`)));
   const firstTerm = (): TerminalCondition => {

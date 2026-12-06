@@ -1,7 +1,6 @@
 import { artworkIds, artworkNames } from '../../content/surface-materials';
-import { faceIds } from '../../content/console-faces';
 import { replaceElement } from '../../content/terminal-edit';
-import { hintLevelChoices, inboundTriggerKinds, matchChoices, parseNumber, refChoices, strategyChoices } from '../../content/terminal-parts';
+import { faceChoices as faceWords, hintLevelChoices, inboundTriggerKinds, matchChoices, parseNumber, refChoices, strategyChoices } from '../../content/terminal-parts';
 import {
   helpModes, terminalModes, terminalModeWords, terminalThemes, terminalThemeWords, terminalViews, terminalViewWords, TERMINAL_LIMITS, variableScopes,
   type TerminalCommand, type TerminalHint, type TerminalInbound, type TerminalProgram, type TerminalVariable,
@@ -21,7 +20,7 @@ export interface FichePage extends FormContext {
   json(value: unknown, apply: (parsed: unknown) => void, label?: string): HTMLElement;
 }
 
-const faceChoices: Pair[] = [['', '—'], ...faceIds.map(face => [face, face] as const)];
+const faceChoices: Pair[] = [['', '—'], ...faceWords];
 const helpWords = { auto: 'générée', custom: 'écrite', mixed: 'texte puis liste', partial: 'incomplète (secteur illisible)', off: 'aucune' } as const;
 const section = (title: string) => h('h4', { textContent: title });
 
@@ -31,38 +30,47 @@ export function generalFiche(page: FichePage, target: TerminalProgram): HTMLElem
   const { commands: _c, dialogues: _d, hints: _h, inbound: _i, variables: _v, ...rest } = target;
   void _c; void _d; void _h; void _i; void _v;
   const matching = (key: 'case' | 'accents' | 'spaces', value: boolean) => page.update(item => ({ ...item, matching: { ...item.matching, [key]: value } }), 'Comparaison modifiée.');
+  // « Accueil & aide » (docs/48 § 6.4): who it is, how it greets, how it helps; the rest folded.
+  const fiche = h('div', { className: 'term-fiche', dataset: { termFiche: 'general' } },
+    field('Nom', input(target.label, value => set('label', value), 'text', undefined, 'general.label')),
+    field('Mode', choice(terminalModes.map(mode => [mode, terminalModeWords[mode]] as const), target.mode, value => set('mode', value), undefined, 'general.mode')),
+    field('Invite', input(target.prompt, value => set('prompt', value), 'text', undefined, 'general.prompt')),
+    field('Dialogue de départ', choice(dialogues, target.start, value => set('start', value || undefined), undefined, 'general.start')),
+    fold(page, 'general.greeting', `Accueil à chaque connexion (${target.greeting.length})`, [h('p', { className: 'term-note', textContent: 'La première réponse qui convient est dite (première visite, visites suivantes…).' }),
+      responsesForm(page, target.greeting, value => page.update(item => ({ ...item, greeting: value }), 'Accueil modifié.'), 'general.greeting')], true),
+    field('Aide', choice(helpModes.map(mode => [mode, helpWords[mode]] as const), target.help.mode, value => page.update(item => ({ ...item, help: { ...item.help, mode: value as TerminalProgram['help']['mode'] } })), undefined, 'general.help')),
+    field('Texte de l’aide', area(target.help.text ?? '', value => page.update(item => ({ ...item, help: without(item.help, 'text', value || undefined) })), 3, undefined, 'general.helpText')),
+    field('Mots qui ouvrent l’aide (virgules)', input(target.help.names.join(', '), value => page.update(item => ({ ...item, help: { ...item.help, names: value.split(',').map(word => word.trim()).filter(Boolean) } }), 'Aide modifiée.'), 'text', 'Mots de l’aide', 'general.helpNames')),
+    fold(page, 'general.unknown', `Commande inconnue (${target.unknown.length})`, [h('p', { className: 'term-note', textContent: 'Vide : une phrase générique répond.' }),
+      responsesForm(page, target.unknown, value => page.update(item => ({ ...item, unknown: value }), 'Réponse modifiée.'), 'general.unknown', 6)]),
+    fold(page, 'general.advanced', 'Avancé : identifiant, alimentation, verrouillage, saisie, détail', [h('div', { className: 'term-fiche' },
+      field('Identifiant', input(target.id, value => set('id', value, 'Identifiant changé : les scénarios et les réactions qui le nomment suivent.'), 'text', undefined, 'general.id')),
+      field('Allumé au départ', check(target.power, value => set('power', value), undefined, 'general.power')),
+      field('Hors tension', input(target.offText, value => set('offText', value || undefined), 'text', undefined, 'general.offText')),
+      field('Verrouillé', input(target.lockedText, value => set('lockedText', value || undefined), 'text', undefined, 'general.lockedText')),
+      field('Réactions gardées au plus', input(target.queue, value => set('queue', Math.max(1, Math.min(TERMINAL_LIMITS.queue, Math.round(Number(value) || 1)))), 'number', 'File d’attente', 'general.queue')),
+      section('Comparer ce que tape le joueur'),
+      field('Compter les majuscules', check(target.matching.case, value => matching('case', value), 'Compter les majuscules', 'general.case')),
+      field('Compter les accents', check(target.matching.accents, value => matching('accents', value), 'Compter les accents', 'general.accents')),
+      field('Compter les espaces', check(target.matching.spaces, value => matching('spaces', value), 'Compter les espaces', 'general.spaces')),
+      page.json(rest, parsed => page.update(item => ({ ...item, ...(parsed as object), commands: item.commands, dialogues: item.dialogues, hints: item.hints, inbound: item.inbound, variables: item.variables } as TerminalProgram), 'Programme modifié.'), 'Programme sans ses listes (accueil, commande inconnue, approche, comparaison…)'))]));
+  return fiche;
+}
+
+/** « Apparence »: the screen's colours, the idle face, the typing, the robot's approach and camera. */
+export function appearanceFiche(page: FichePage, target: TerminalProgram): HTMLElement {
+  const set = (key: string, value: unknown, done = 'Programme modifié.') => page.update(item => without(item, key, value), done);
   const approach = target.approach;
   const setApproach = (key: string, value: unknown) => page.update(item => ({ ...item, approach: without(item.approach ?? { distance: 0.6, range: 3, camera: { view: 'shoulder' as const, distance: 0.35, height: 0.1, fov: 55, text: 0.6 } }, key, value) }), 'Approche modifiée.');
   const setCamera = (key: string, value: number | string | undefined) => {
     if (value === undefined || !approach) return;
     setApproach('camera', { ...approach.camera, [key]: value });
   };
-  const fiche = h('div', { className: 'term-fiche', dataset: { termFiche: 'general' } },
-    field('Nom', input(target.label, value => set('label', value), 'text', undefined, 'general.label')),
-    field('Identifiant', input(target.id, value => set('id', value, 'Identifiant changé : les scénarios et les réactions qui le nomment suivent.'), 'text', undefined, 'general.id')),
-    field('Mode', choice(terminalModes.map(mode => [mode, terminalModeWords[mode]] as const), target.mode, value => set('mode', value), undefined, 'general.mode')),
-    field('Invite', input(target.prompt, value => set('prompt', value), 'text', undefined, 'general.prompt')),
-    field('Dialogue de départ', choice(dialogues, target.start, value => set('start', value || undefined), undefined, 'general.start')),
-    field('Expression au repos', choice([['', '— celle de la console —'], ...faceIds.map(face => [face, face] as const)], target.idleFace, value => set('idleFace', value || undefined), undefined, 'general.idleFace')),
-    field('Défilement lettre par lettre', check(target.typing, value => set('typing', value), undefined, 'general.typing')),
+  const fiche = h('div', { className: 'term-fiche', dataset: { termFiche: 'appearance' } },
     field('Couleurs du texte', choice(terminalThemes.map(theme => [theme, terminalThemeWords[theme]] as const), target.theme, value => set('theme', value), undefined, 'general.theme')),
-    field('Allumé au départ', check(target.power, value => set('power', value), undefined, 'general.power')),
-    field('Aide', choice(helpModes.map(mode => [mode, helpWords[mode]] as const), target.help.mode, value => page.update(item => ({ ...item, help: { ...item.help, mode: value as TerminalProgram['help']['mode'] } })), undefined, 'general.help')),
-    field('Texte de l’aide', area(target.help.text ?? '', value => page.update(item => ({ ...item, help: without(item.help, 'text', value || undefined) })), 3, undefined, 'general.helpText')),
-    field('Mots qui ouvrent l’aide (virgules)', input(target.help.names.join(', '), value => page.update(item => ({ ...item, help: { ...item.help, names: value.split(',').map(word => word.trim()).filter(Boolean) } }), 'Aide modifiée.'), 'text', 'Mots de l’aide', 'general.helpNames')),
-    field('Hors tension', input(target.offText, value => set('offText', value || undefined), 'text', undefined, 'general.offText')),
-    field('Verrouillé', input(target.lockedText, value => set('lockedText', value || undefined), 'text', undefined, 'general.lockedText')),
-    field('Réactions gardées au plus', input(target.queue, value => set('queue', Math.max(1, Math.min(TERMINAL_LIMITS.queue, Math.round(Number(value) || 1)))), 'number', 'File d’attente', 'general.queue')),
-    section('Comparer ce que tape le joueur'),
-    field('Compter les majuscules', check(target.matching.case, value => matching('case', value), 'Compter les majuscules', 'general.case')),
-    field('Compter les accents', check(target.matching.accents, value => matching('accents', value), 'Compter les accents', 'general.accents')),
-    field('Compter les espaces', check(target.matching.spaces, value => matching('spaces', value), 'Compter les espaces', 'general.spaces')),
-    fold(page, 'general.greeting', `Accueil à chaque connexion (${target.greeting.length})`, [h('p', { className: 'term-note', textContent: 'La première réponse qui convient est dite (première visite, visites suivantes…).' }),
-      responsesForm(page, target.greeting, value => page.update(item => ({ ...item, greeting: value }), 'Accueil modifié.'), 'general.greeting')]),
-    fold(page, 'general.unknown', `Commande inconnue (${target.unknown.length})`, [h('p', { className: 'term-note', textContent: 'Vide : une phrase générique répond.' }),
-      responsesForm(page, target.unknown, value => page.update(item => ({ ...item, unknown: value }), 'Réponse modifiée.'), 'general.unknown', 6)]),
-    fold(page, 'general.approach', 'Approche du robot et cadrage', approachFields()),
-    page.json(rest, parsed => page.update(item => ({ ...item, ...(parsed as object), commands: item.commands, dialogues: item.dialogues, hints: item.hints, inbound: item.inbound, variables: item.variables } as TerminalProgram), 'Programme modifié.'), 'Programme sans ses listes (accueil, commande inconnue, approche, comparaison…)'));
+    field('Expression au repos', choice([['', '— celle de la console —'], ...faceWords], target.idleFace, value => set('idleFace', value || undefined), undefined, 'general.idleFace')),
+    field('Défilement lettre par lettre', check(target.typing, value => set('typing', value), undefined, 'general.typing')),
+    fold(page, 'general.approach', 'Approche du robot et cadrage', approachFields()));
   return fiche;
 
   function approachFields(): HTMLElement[] {
@@ -101,15 +109,21 @@ export function commandFiche(page: FichePage, command: TerminalCommand, index: n
   const set = (key: string, value: unknown) => replace(without(command, key, value));
   const args = command.args;
   const setArgs = (key: string, value: unknown) => set('args', without(args ?? { min: 0, max: 1 }, key, value));
+  // What the author sets for every command first (docs/48 § 6.4): what is typed, what is answered.
   const items: HTMLElement[] = [
+    section('Quand le joueur tape'),
     field('Commande', input(command.name, value => set('name', value), 'text', undefined, `commands.${index}.name`)),
     field('Alias (virgules)', input(command.aliases.join(', '), value => set('aliases', value.split(',').map(word => word.trim()).filter(Boolean)), 'text', undefined, `commands.${index}.aliases`)),
     field('Description', input(command.description, value => set('description', value || undefined), 'text', undefined, `commands.${index}.description`)),
     field('Dans l’aide', choice([['visible', 'visible'], ['hidden', 'secrète']], command.help, value => set('help', value), undefined, `commands.${index}.help`)),
-    field('Reconnaître', choice(matchChoices, command.match, value => set('match', value), 'Reconnaître', `commands.${index}.match`)),
+    section(`Le terminal répond (${command.responses.length})`),
+    h('p', { className: 'term-note', textContent: 'La réponse de plus haute priorité dont la condition est vraie répond ; à priorité égale, la première de la liste.' }),
+    responsesForm(page, command.responses, value => set('responses', value), `commands.${index}.responses`),
   ];
-  if (command.match === 'pattern') items.push(field('Expression (ligne entière)', input(command.pattern, value => set('pattern', value || undefined), 'text', 'Expression de la commande', `commands.${index}.pattern`)));
-  items.push(
+  // The rest, rare: folded.
+  const rare: HTMLElement[] = [field('Reconnaître', choice(matchChoices, command.match, value => set('match', value), 'Reconnaître', `commands.${index}.match`))];
+  if (command.match === 'pattern') rare.push(field('Expression (ligne entière)', input(command.pattern, value => set('pattern', value || undefined), 'text', 'Expression de la commande', `commands.${index}.pattern`)));
+  rare.push(
     field('Active au départ', check(command.enabled, value => set('enabled', value), undefined, `commands.${index}.enabled`)),
     field('Priorité', input(command.priority, value => set('priority', Math.max(0, Math.min(99, Math.round(Number(value) || 0)))), 'number', undefined, `commands.${index}.priority`)),
     field('Utilisations max.', input(command.maxUses, value => set('maxUses', parseNumber(value)), 'number', undefined, `commands.${index}.maxUses`)),
@@ -118,24 +132,23 @@ export function commandFiche(page: FichePage, command: TerminalCommand, index: n
     section('Arguments'),
     field('Accepte des arguments', check(args !== undefined, value => set('args', value ? { min: 0, max: 1 } : undefined), 'Accepte des arguments', `commands.${index}.args`)));
   if (args) {
-    items.push(
+    rare.push(
       field('Au moins', input(args.min, value => setArgs('min', Math.max(0, Math.min(3, Math.round(Number(value) || 0)))), 'number', 'Arguments au moins', `commands.${index}.args.min`)),
       field('Au plus', input(args.max, value => setArgs('max', Math.max(0, Math.min(3, Math.round(Number(value) || 0)))), 'number', 'Arguments au plus', `commands.${index}.args.max`)),
       field('Seuls mots acceptés (virgules, vide : tous)', input(args.values?.join(', '), value => { const words = value.split(',').map(word => word.trim()).filter(Boolean); setArgs('values', words.length ? words : undefined); }, 'text', 'Mots acceptés', `commands.${index}.args.values`)),
       field('Usage (affiché en cas d’erreur)', input(args.usage, value => setArgs('usage', value || undefined), 'text', 'Usage', `commands.${index}.args.usage`)),
       field('Réponse aux mauvais arguments', input(command.argsText, value => set('argsText', value || undefined), 'text', 'Réponse aux mauvais arguments', `commands.${index}.argsText`)));
   }
-  items.push(
+  rare.push(
     section('Existe seulement si'),
     conditionForm(page, command.showIf, value => set('showIf', value), `commands.${index}.showIf`, 'Toujours (sinon la commande est inconnue, même de l’aide).'),
     section('Utilisable seulement si'),
     conditionForm(page, command.enabledIf, value => set('enabledIf', value), `commands.${index}.enabledIf`, 'Toujours (sinon l’aide la montre verrouillée).'),
-    section(`Réponses (${command.responses.length})`),
-    h('p', { className: 'term-note', textContent: 'La réponse de plus haute priorité dont la condition est vraie répond ; à priorité égale, la première de la liste.' }),
-    responsesForm(page, command.responses, value => set('responses', value), `commands.${index}.responses`),
     section('Réponse de secours'),
     field('Quand aucune réponse ne convient', check(command.otherwise !== undefined, value => set('otherwise', value ? { id: 'secours', priority: 0, repeat: 'always', text: ['Rien à signaler.'], as: 'terminal', effects: [] } : undefined), 'Réponse de secours', `commands.${index}.otherwise`)));
-  if (command.otherwise) items.push(fold(page, `commands.${index}.otherwise`, 'Réponse de secours', [responseForm(page, command.otherwise, value => set('otherwise', value), `commands.${index}.otherwise`)], true));
+  if (command.otherwise) rare.push(fold(page, `commands.${index}.otherwise`, 'Réponse de secours', [responseForm(page, command.otherwise, value => set('otherwise', value), `commands.${index}.otherwise`)], true));
+  const advancedCount = [command.match !== 'normalized', !command.enabled, command.priority > 0, command.maxUses, args, command.showIf, command.enabledIf, command.otherwise].filter(Boolean).length;
+  items.push(fold(page, `commands.${index}.advanced`, `Avancé : reconnaissance, verrouillage, arguments, conditions, secours${advancedCount ? ` (${advancedCount} réglé${advancedCount > 1 ? 's' : ''})` : ''}`, [h('div', { className: 'term-fiche' }, ...rare)]));
   return items;
 }
 

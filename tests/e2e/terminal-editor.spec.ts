@@ -37,6 +37,11 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   const message = page.locator('[data-term-message]');
   const panel = page.locator('[data-term-panel]');
   const tab = (name: string) => dock.locator(`[data-term-tab="${name}"]`);
+  /** A section of the page; those of « Avancé » once it is unfolded. */
+  const openSection = async (name: string) => {
+    if (!await tab(name).isVisible()) await dock.locator('[data-term-advanced] > summary').click();
+    await tab(name).click();
+  };
   const json = panel.locator('[data-term-fiche="node:ask"] [data-term-json]');
   /** The whole detail of the node « ask », opened if it is folded (it stays open once opened). */
   const openJson = async () => {
@@ -67,13 +72,17 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   await expect(dock.locator('[data-term-program]')).toBeHidden();
   const id = await dock.locator('[data-term-program]').inputValue();
   expect(id).toBeTruthy();
-  await expect(dock.locator('[data-term-tree]')).toContainText('Énigme');
+  // The sections, with what each holds; « Avancé » folded.
+  await expect(dock.locator('[data-term-sections]')).toContainText('Conversations (1)');
+  await expect(tab('test')).toBeHidden();
+  // The preview plays the riddle as in the game, already connected.
+  await expect(dock.locator('[data-term-preview-history]')).toContainText('Qui suis-je ?');
   await panel.getByLabel('Nom', { exact: true }).fill('Énigme du terminal');
   await panel.getByLabel('Nom', { exact: true }).blur();
-  await expect(dock.locator(`[data-term-tree-program="${id}"]`)).toHaveText('Énigme du terminal');
+  await expect(dock.locator('[data-term-title]')).toContainText('Énigme du terminal');
 
   // 3. Its answer, changed in the dialogue: the node from the graph, its whole detail as JSON.
-  await tab('dialogues').click();
+  await openSection('dialogues');
   await dock.locator('[data-term-node="ask"]').click();
   await expect(panel.locator('[data-term-fiche="node:ask"]')).toBeVisible();
   await openJson();
@@ -87,7 +96,7 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   await shot(page, testInfo, 'terminal-editor-graph');
 
   // 4. The simulator plays it with the real engine, without the 3D room.
-  await tab('test').click();
+  await openSection('test');
   const transcript = dock.locator('[data-term-transcript]');
   await dock.locator('[data-term-sim-connect]').click();
   await expect(transcript).toContainText('Qui suis-je ?');
@@ -107,13 +116,13 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   await dock.locator('[data-term-save-scenario]').click();
   await dock.locator('[data-term-run-all]').click();
   await expect(dock.locator('.term-verdict').first()).toHaveText('PASS');
-  await tab('dialogues').click();
+  await openSection('dialogues');
   await dock.locator('[data-term-node="ask"]').click();
   await openJson();
   await json.fill((await json.inputValue()).replace('"robot"', '"machine"'));
   await panel.locator('[data-term-fiche="node:ask"] [data-term-apply-json]').click();
   await expect(message).toHaveText('Nœud remplacé.');
-  await tab('test').click();
+  await openSection('test');
   await dock.locator('[data-term-run-all]').click();
   await expect(dock.locator('.term-verdict').first()).toHaveText('FAIL');
   await dock.getByRole('button', { name: '↶' }).click();
@@ -124,7 +133,7 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   // 6. The validator: two commands under one name is a warning, listed beside the command.
   const badge = dock.locator('[data-term-badge]');
   await expect(badge).toHaveAttribute('data-level', /ok|warning/);
-  await tab('commands').click();
+  await openSection('commands');
   await dock.locator('[data-term-add-element="commands"]').click();
   await panel.getByLabel('Commande', { exact: true }).fill('indice');
   await panel.getByLabel('Commande', { exact: true }).blur();

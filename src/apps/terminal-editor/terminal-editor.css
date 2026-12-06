@@ -3,7 +3,13 @@
  * fiches, graph or simulator, inspector. The 3D view stays behind it (one renderer, no extra
  * frame: the editor only draws when something changes).
  */
-.studio-shell[data-terminals] .studio-body { position: relative; }
+/* Beside the room (docs/48 § 6.3, U4): the side panels leave, the view keeps the left part (the
+   level's terminal framed in it), the page takes the right; « Pleine largeur » covers the view. */
+.studio-shell[data-terminals] .studio-body { position: relative; --term-width: clamp(720px, 68%, 1280px); grid-template-columns: 0 0 minmax(0, 1fr) 0 0; }
+.studio-shell[data-terminals] [data-panel="left"], .studio-shell[data-terminals] [data-panel="right"],
+.studio-shell[data-terminals] .studio-splitter, .studio-shell[data-terminals] .studio-edge { display: none !important; }
+.studio-shell[data-terminals="edit"] .studio-center { padding-right: calc(var(--term-width) + 8px); }
+.studio-shell[data-terminals="edit"] .term-dock { left: auto; width: var(--term-width); }
 .term-dock { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #121c25; font-size: .82rem; min-height: 520px; overflow: hidden; }
 .term-dock[hidden], .term-dock [hidden] { display: none !important; }
 .term-dock button, .term-dock select, .term-dock input, .term-dock textarea { font-size: .8rem; }
@@ -28,21 +34,36 @@
 .term-badge[data-level="error"] { color: #ffb4a8; border-color: #8a4a40; }
 .term-badge[data-level="warning"] { color: #ffd98a; }
 .term-badge[data-level="ok"] { color: var(--accent); }
-.term-columns { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(170px, 230px) minmax(0, 1fr) minmax(190px, 260px); gap: 8px; }
+.term-columns { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(150px, 190px) minmax(0, 1fr) minmax(250px, 320px); gap: 8px; }
+.term-inspector { display: flex; flex-direction: column; gap: 8px; }
+/* The preview: the game's screen (same colours, same themes, style.css) in a small bezel. */
+.term-preview { display: flex; flex-direction: column; gap: 6px; min-height: 260px; flex: 0 0 auto; }
+.term-preview-head { display: flex; align-items: center; gap: 6px; }
+.term-preview-head h3 { margin: 0 auto 0 0; font-size: .85rem; }
+.term-preview .terminal-glass { height: 300px; flex: none; font: 13px/1.4 ui-monospace, 'Cascadia Mono', Consolas, monospace; color: var(--t-fg); padding: 10px; }
+.term-preview-choices { display: grid; gap: 3px; }
+.term-preview-choices button, .term-preview-input input { font: inherit; color: var(--t-fg); background: transparent; border: 1px solid var(--t-line); border-radius: 3px; text-align: left; padding: 2px 6px; }
+.term-preview-choices button:hover { border-color: var(--t-accent); color: var(--t-bright); }
+.term-preview-input input { width: 100%; box-sizing: border-box; }
+.term-preview-input[hidden] { display: none; }
+.term-preview-memories { display: grid; gap: 2px; }
+.term-preview-memories h4 { margin: 4px 0 2px; font-size: .78rem; color: var(--muted); }
+.term-facts h4:first-child { margin-top: 0; }
 .term-left, .term-main, .term-inspector { min-height: 0; overflow: auto; border: 1px solid #263844; border-radius: 6px; background: #0f1820; padding: 6px; }
 .term-left { display: flex; flex-direction: column; gap: 6px; }
-.term-tree { display: block; padding: 0; }
-.term-tree details { margin: 0 0 2px 0; }
-.term-tree details details { margin-left: 10px; }
-.term-tree summary { cursor: pointer; color: var(--muted); }
-.term-tree ul { list-style: none; margin: 0; padding: 0 0 0 12px; }
-.term-tree li button, .term-tree summary button { border: 0; background: none; color: inherit; text-align: left; padding: 1px 4px; width: 100%; }
-.term-tree summary button { width: auto; color: #e3ecf1; font-weight: 600; }
-.term-tree button[aria-current="true"] { background: #23404a; color: var(--accent); border-radius: 4px; }
+.term-sections, .term-advanced { display: grid; gap: 2px; }
+.term-sections button, .term-advanced button { border: 0; background: none; color: #d6e2e8; text-align: left; padding: 5px 8px; border-radius: 5px; }
+.term-sections button:hover, .term-advanced button:hover { background: #1a2b36; }
+.term-sections button[aria-current="true"], .term-advanced button[aria-current="true"] { background: #23404a; color: var(--accent); font-weight: 600; }
+.term-advanced { margin-top: 6px; padding-top: 6px; border-top: 1px solid #263844; }
+.term-advanced > summary { cursor: pointer; color: var(--muted); padding: 2px 8px; }
+.term-advanced button { font-size: .76rem; }
+.term-sentences { flex: none; list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 260px; overflow: auto; border: 1px solid #263844; border-radius: 6px; }
+.term-sentences li > button { width: 100%; border: 0; border-radius: 0; background: none; color: #d6e2e8; text-align: left; padding: 5px 8px; line-height: 1.35; white-space: normal; }
+.term-sentences li > button:hover { background: #1a2b36; }
+.term-sentences li > button[aria-current="true"] { background: #23404a; color: #e9f5f8; box-shadow: inset 3px 0 0 var(--accent); }
+.term-sentences li.term-hint { padding: 5px 8px; }
 .term-main { display: flex; flex-direction: column; gap: 6px; }
-.term-tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); }
-.term-tabs button { border-radius: 5px 5px 0 0; border-bottom: 0; }
-.term-tabs button[aria-selected="true"] { background: #23404a; color: var(--accent); }
 .term-panel { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .term-listbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .term-inline { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
@@ -82,7 +103,6 @@
 .term-checks li[data-level="warning"] { border-left-color: #e0b85a; }
 .term-checks li[data-level="suggestion"] { border-left-color: #6aa0c0; }
 .term-checks button { border: 0; background: none; color: inherit; text-align: left; padding: 0; }
-.term-pickers { display: grid; gap: 4px; }
 .term-status { margin: 0; color: var(--muted); min-height: 1.2em; }
 /* Test tab: simulator left, state and timeline right, scenarios and checks below. */
 .term-test-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 8px; }
@@ -151,3 +171,5 @@
 .term-edge.is-implicit { stroke-opacity: .55; }
 .term-scenario .term-fold { margin-top: 4px; }
 .term-part.is-failed { border-color: #e07a68; background: #2a1a18; }
+.term-identity { margin-top: 6px; }
+.term-identity > summary { color: var(--muted); }

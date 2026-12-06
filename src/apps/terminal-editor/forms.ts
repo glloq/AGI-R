@@ -1,9 +1,7 @@
 import {
   addToCondition, blankPart, conditionAt, effectKinds, emptyText, groupItems, isGroup, isOptional, kindOf, matchChoices, parseNumber,
   refChoices, repeatChoices, replaceCondition, setGroupMode, setPartField, speakerWords, termKinds, toggleNot, valueFromChoice, valueShape,
-  type ConditionPath, type FieldSpec, type PartKind, type PartsContext,
-} from '../../content/terminal-parts';
-import { faceIds } from '../../content/console-faces';
+  type ConditionPath, type FieldSpec, type PartKind, type PartsContext, faceChoices as faceWords } from '../../content/terminal-parts';
 import { patternProblem, speakers, TERMINAL_LIMITS, type Matcher, type TerminalCondition, type TerminalEffect, type TerminalResponse } from '../../content/terminals';
 import { area, button, check, choice, field, h, input, keyed, lines, options, without, type Pair } from './dom';
 
@@ -25,7 +23,7 @@ export interface FormContext {
 }
 
 type Item = Record<string, unknown>;
-const faceChoices: Pair[] = [['', '—'], ...faceIds.map(face => [face, face] as const)];
+const faceChoices: Pair[] = [['', '—'], ...faceWords];
 
 /** A message name as the schema wants it: lower case, digits and dashes. */
 export function messageId(text: string): string | undefined {
