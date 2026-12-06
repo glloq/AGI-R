@@ -1,5 +1,21 @@
 # État du prototype AGI-R
 
+## Meshs : « Ouvrir / Fermer » d'une pièce mobile dans sa durée (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `616c8a4`. Document : docs/49 § 7.6.
+
+**État : implémenté et testé (navigateur). Mesuré en rendu logiciel seulement.**
+
+- Pour une pièce commandée par l'entrée, « Ouvrir » / « Fermer » joue la pose jusqu'à l'autre bout :
+  - dans la durée de la pièce, avec la courbe `eased` du rig des salles ;
+  - 20 poses par seconde au plus ;
+  - vue seulement (ni document ni historique) ;
+  - s'arrête en quittant Configuration ou au toucher du curseur « Essayer ».
+- **Mesure** (Chromium, SwiftShader, 1366 × 768) : 12 images dessinées pendant une ouverture de 1,5 s, sous le plafond de 30 par seconde. Non qualifié matériel.
+- **Test** : `tests/e2e/meshs-parts.spec.ts` (3/3).
+- **Vérifications** : `typecheck`, `lint`, vitest complet.
+- **Prochaine tâche** : audit suivant.
+
 ## Meshs : crans des pièces mobiles (document v4) (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `e197d21`. Document : docs/49 § 7.6.

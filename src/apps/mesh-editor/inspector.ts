@@ -1,6 +1,6 @@
 import { ASSET_PART_LIMIT, assetFamilies, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart } from '../../content/mesh-asset';
 import { partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
-import { MODEL_LIMITS, modelRoleLabels, modelRoles, type ModelRole } from '../../content/model-manifest';
+import { eased, MODEL_LIMITS, modelRoleLabels, modelRoles, type ModelRole } from '../../content/model-manifest';
 import { positionAt, positionsText, readNotches, type Positions } from '../../content/positions';
 import type { Vec3 } from '../../geometry/mesh';
 import { button, check, choice, h, type Pair } from '../terminal-editor/dom';
@@ -75,6 +75,37 @@ function box(title: string, ...children: (Node | string)[]) {
 
 export function mountInspector(model: MeshEditorModel, context: InspectorContext) {
   const element = h('aside', { className: 'mesh-right', ariaLabel: 'Inspecteur de l’asset' });
+  /**
+   * « Ouvrir » / « Fermer » of a part moved by the yes/no input: the pose goes to the other end over
+   * the part's duration, by the curve of the rooms' rig (`eased`), 20 poses a second at most.
+   * View only, like « Essayer »; stops when Configuration is left or another motion starts.
+   */
+  let motion: ReturnType<typeof setInterval> | undefined;
+  /** Where the last « Ouvrir » / « Fermer » sends each part (the button offers the other way). */
+  const heading = new Map<string, number>();
+  function stopMotion() {
+    if (motion !== undefined) clearInterval(motion);
+    motion = undefined;
+    delete element.dataset.meshPartMoving;
+  }
+  function movePart(part: AssetPart, open: boolean) {
+    stopMotion();
+    const from = model.preview.get(part.id) ?? 0;
+    const to = open ? 1 : 0;
+    heading.set(part.id, to);
+    const since = performance.now() / 1000;
+    element.dataset.meshPartMoving = part.id;
+    const step = () => {
+      if (model.mode !== 'configure' || !model.asset.config.parts.some(item => item.id === part.id)) { stopMotion(); return; }
+      const share = eased(from, to, since, performance.now() / 1000, part.seconds);
+      model.setPreview(part.id, share);
+      const slider = element.querySelector<HTMLInputElement>(`[data-mesh-part-try="${part.id}"]`);
+      if (slider) slider.value = String(share);
+      if (share === to) stopMotion();
+    };
+    step();
+    if (motion === undefined && element.dataset.meshPartMoving === part.id) motion = setInterval(step, 50);
+  }
   element.dataset.meshInspector = '';
 
   function assetBox() {
@@ -296,10 +327,16 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         return button(String(k + 1), () => { model.setPreview(part.id, share); draw(); }, `Essayer le cran ${k + 1} (${Math.round(share * 100)} % de la course)`, { meshPartNotch: `${part.id}:${k + 1}` });
       })));
     }
+    if (part.input === 'in') {
+      // While it moves, the way it goes decides; at rest, where it stands (left Configuration: closed).
+      const open = ((element.dataset.meshPartMoving === part.id ? heading.get(part.id) : undefined) ?? model.preview.get(part.id) ?? 0) < 0.5;
+      notchRows.push(h('div', { className: 'mesh-row' }, button(open ? 'Ouvrir' : 'Fermer', () => { movePart(part, open); draw(); },
+        `${open ? 'Ouvre' : 'Ferme'} la pièce en ${String(part.seconds).replace('.', ',')} s, comme l’entrée de la salle (vue seulement)`, { meshPartRun: part.id })));
+    }
     const tryout = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(model.preview.get(part.id) ?? 0) });
     tryout.setAttribute('aria-label', `Essayer ${part.id}`);
     tryout.dataset.meshPartTry = part.id;
-    tryout.oninput = () => model.setPreview(part.id, Number(tryout.value));
+    tryout.oninput = () => { stopMotion(); heading.delete(part.id); model.setPreview(part.id, Number(tryout.value)); };
     const section = h('div', { className: 'mesh-part' },
       h('h5', { textContent: `${part.id} · ${node?.label ?? '?'}` }),
       h('div', { className: 'mesh-row' }, h('label', { className: 'mesh-field' }, h('span', { textContent: 'Mouvement' }), kind), h('label', { className: 'mesh-field' }, h('span', { textContent: 'Axe' }), axis)),

@@ -121,3 +121,49 @@ test('Meshs : crans d’une pièce commandée par un nombre — tapés, essayés
   await expect(page.locator('[data-mesh-message]')).toContainText('des nombres en %');
   await expect(page.locator(`[data-mesh-field="part-${id}-positions"]`)).toHaveValue('0 12.5 100');
 });
+
+test('Meshs : « Ouvrir » et « Fermer » jouent la pièce dans sa durée, comme l’entrée de la salle', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=sandbox');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await expect(page.locator('[data-mesh-dock]')).toBeVisible();
+  const host = page.locator('[data-mesh-viewport]');
+  const inspector = page.locator('[data-mesh-inspector]');
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="configure"]').click();
+  await page.locator('[data-mesh-part-add]').click();
+  const id = (await page.locator('[data-mesh-part]').getAttribute('data-mesh-part'))!;
+  // A slow swing: 1.5 s.
+  const seconds = page.locator(`[data-mesh-field="part-${id}-seconds"]`);
+  await seconds.fill('1.5');
+  await seconds.press('Enter');
+  const undo = await page.locator('[data-mesh-undo]').getAttribute('title');
+  const run = page.locator(`[data-mesh-part-run="${id}"]`);
+  await expect(run).toHaveText('Ouvrir');
+  await expect(host).not.toHaveAttribute('data-mesh-pending', /.*/);
+  const framesBefore = Number(await host.getAttribute('data-mesh-frames'));
+  await run.click();
+  // Under way, then fully open after its duration; the button then closes it.
+  await expect(inspector).toHaveAttribute('data-mesh-part-moving', id);
+  await expect(page.locator(`[data-mesh-part-run="${id}"]`)).toHaveText('Fermer');
+  await expect(host).toHaveAttribute('data-mesh-posed', 'true');
+  const middle = Number(await page.locator(`[data-mesh-part-try="${id}"]`).inputValue());
+  expect(middle).toBeLessThan(1);
+  await expect(inspector).not.toHaveAttribute('data-mesh-part-moving', /.*/, { timeout: 5_000 });
+  await expect(page.locator(`[data-mesh-part-try="${id}"]`)).toHaveValue('1');
+  // The view's rate: one image per pose (20 a second), never more than 30 a second over the swing.
+  await expect(host).not.toHaveAttribute('data-mesh-pending', /.*/);
+  const drawn = Number(await host.getAttribute('data-mesh-frames')) - framesBefore;
+  console.log(`images pendant l’ouverture de 1,5 s : ${drawn}`);
+  expect(drawn).toBeGreaterThan(5);
+  expect(drawn).toBeLessThanOrEqual(Math.ceil(1.5 * 30) + 3);
+  // Nothing written: the history is as before.
+  expect(await page.locator('[data-mesh-undo]').getAttribute('title')).toBe(undo);
+  await page.locator(`[data-mesh-part-run="${id}"]`).click();
+  await expect(inspector).not.toHaveAttribute('data-mesh-part-moving', /.*/, { timeout: 5_000 });
+  await expect(host).toHaveAttribute('data-mesh-posed', 'false');
+  await expect(page.locator(`[data-mesh-part-run="${id}"]`)).toHaveText('Ouvrir');
+});
