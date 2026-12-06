@@ -381,6 +381,18 @@ test('Meshs : coupe en boucle dans la vue — la boucle survolée, un clic coupe
   await expect(preview).not.toHaveAttribute('style', /display: none/);
   await expect(host).toHaveAttribute('data-mesh-loop-cut', '4:50');
   expect(await preview.getAttribute('d')).toMatch(/^M[\d.]+ [\d.]+L/);
+  // Drawn only across the quads seen: not across the back face (« Rayons X »: all four).
+  await expect(host).toHaveAttribute('data-mesh-loop-seen', /^[1-3]$/);
+  const drawn = (await preview.getAttribute('d'))!.split('M').length - 1;
+  expect(drawn).toBe(Number(await host.getAttribute('data-mesh-loop-seen')));
+  await page.keyboard.press('Alt+z');
+  await page.mouse.move(rect.x + 5, rect.y + 5);
+  await page.mouse.move(x, y, { steps: 3 });
+  await expect(host).toHaveAttribute('data-mesh-loop-seen', '4');
+  await page.keyboard.press('Alt+z');
+  await page.mouse.move(rect.x + 5, rect.y + 5);
+  await page.mouse.move(x, y, { steps: 3 });
+  await expect(host).toHaveAttribute('data-mesh-loop-seen', /^[1-3]$/);
   await expect(status).toHaveAttribute('data-triangles', '12');
   // A click: the loop at the middle.
   await page.mouse.down();
@@ -424,7 +436,8 @@ test('Meshs : coupe en boucle dans la vue — la boucle survolée, un clic coupe
   await page.mouse.wheel(0, -100);
   await expect(host).toHaveAttribute('data-mesh-loop-count', '3');
   await expect(message).toContainText('3 boucle(s)');
-  expect((await preview.getAttribute('d'))!.split('M').length - 1).toBeGreaterThanOrEqual(3 * 4);
+  // Three loops across each quad seen.
+  expect((await preview.getAttribute('d'))!.split('M').length - 1).toBe(3 * Number(await host.getAttribute('data-mesh-loop-seen')));
   await page.mouse.down();
   await page.mouse.up();
   await expect(message).toContainText('3 boucles régulières, 4 quad(s) coupé(s) en 4');

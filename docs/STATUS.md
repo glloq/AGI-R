@@ -1,5 +1,23 @@
 # État du prototype AGI-R
 
+## Meshs : aperçu de la coupe en boucle limité à ce qui est vu (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `02a4736`. Document : docs/49 § 7.3 quater.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Avant** : l'aperçu de la coupe en boucle traversait aussi les faces cachées, derrière le mesh (limite connue). **Maintenant** : il n'est tracé qu'à travers les quads vus. Avec « Rayons X », il traverse tous les quads.
+- **Calcul** : un rayon par quad de l'anneau, gardé tant que ni l'anneau ni la caméra ne changent.
+- **Mesure** (Chromium, rendu logiciel, 80 survols) :
+  - sphère de 100 triangles : 0,4 ms médiane, 4,2 ms au pire (premier survol d'un anneau) ;
+  - tore de 244 triangles : 0,2 ms médiane.
+  - Non mesuré sur un mesh de plusieurs milliers de triangles, ni sur matériel ancien.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ;
+  - vitest complet : 3036 tests passés, 2 ignorés ;
+  - navigateur : `meshs-edges` 10/10 (le test de la coupe en boucle vérifie le nombre de quads vus, avec et sans Rayons X), `meshs-monkey` passé.
+- **Prochaine tâche** : écart réglable entre plusieurs boucles, ou mesure de ce survol sur un mesh lourd.
+
 ## Meshs : couteau à angle contraint (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `8948435`. Document : docs/49 § 7.3 ter.

@@ -562,7 +562,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
    * mesh nearest the pointer, each crossed quad as the pair of its two ring edges, and each ring edge
    * with its end on the side the share counts from (`edgeRingSides`).
    */
-  type LoopHover = { node: string; edge: number; sides: Map<number, number>; quads: [number, number][]; asset: unknown };
+  type LoopHover = { node: string; edge: number; sides: Map<number, number>; quads: [number, number][]; asset: unknown; seen?: { at: string; quads: boolean[] } };
   let loop: LoopHover | undefined;
   let loopShare = 0.5;
   function loopUnder(x: number, y: number): LoopHover | undefined {
@@ -590,6 +590,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
         loopLine.removeAttribute('d');
         delete host.dataset.meshLoopCut;
         delete host.dataset.meshLoopCount;
+        delete host.dataset.meshLoopSeen;
         if (bladeLine.style.display === 'none' && !host.dataset.meshKnifeSnap) blade.style.display = 'none';
       }
       return;
@@ -604,24 +605,40 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       const p = (v: number, i: number) => mesh.positions[v * 3 + i]!;
       return scene.project(next.node, [0, 1, 2].map(i => p(side, i) + (p(other, i) - p(side, i)) * share) as unknown as Vec3, view);
     };
+    // Only across the quads seen (as the knife and the box): the centre of each quad crossed, seen
+    // first along its ray — worked out once per ring and per camera (« Rayons X »: all of them).
+    const camera = `${scene.camera.matrixWorld.elements.join()}|${scene.camera.projectionMatrix.elements.join()}|${scene.xrayOn}|${view.width}x${view.height}`;
+    if (next.seen?.at !== camera) {
+      const middle = (key: number) => {
+        const [a, b] = edgeEnds(key);
+        return [0, 1, 2].map(i => (mesh.positions[a * 3 + i]! + mesh.positions[b * 3 + i]!) / 2);
+      };
+      next.seen = { at: camera, quads: next.quads.map(([a, b]) => {
+        const p = middle(a);
+        const q = middle(b);
+        return scene.visible(next.node, p.map((value, i) => (value + q[i]!) / 2), view);
+      }) };
+    }
+    const seen = next.seen.quads;
     // Several loops: evenly spaced, whatever the drag.
     const count = model.loopCutCount;
     const shares = count > 1 ? Array.from({ length: count }, (_, i) => (i + 1) / (count + 1)) : [share];
     let d = '';
     for (const value of shares) {
       const points = new Map([...next.sides.keys()].map(key => [key, at(key, value)]));
-      for (const [a, b] of next.quads) {
+      next.quads.forEach(([a, b], index) => {
         const p = points.get(a)!;
         const q = points.get(b)!;
-        if (p.behind || q.behind) continue;
+        if (p.behind || q.behind || !seen[index]) return;
         d += `M${p.x.toFixed(1)} ${p.y.toFixed(1)}L${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
-      }
+      });
     }
     loopLine.setAttribute('d', d);
     loopLine.style.display = '';
     if (drag?.kind === 'loopcut') loopLine.dataset.sliding = ''; else delete loopLine.dataset.sliding;
     blade.style.display = '';
     host.dataset.meshLoopCut = `${next.quads.length}:${Math.round(share * 100)}`;
+    host.dataset.meshLoopSeen = String(seen.filter(Boolean).length);
     host.dataset.meshLoopCount = String(count);
   }
   /** The share of the hovered edge under the pointer (steps of 5 %; `free`: 1 %). */
