@@ -1,0 +1,87 @@
+// Sélecteur des modes du robot (ADR 0091) : icônes en haut à gauche, M et clic, refus expliqué,
+// vue robot bridée en tank compact, « Réglages niveau » du Lab.
+import { expect, test } from '@playwright/test';
+
+test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot bridée en compact', async ({ page }) => {
+  await page.goto('./?page=sandbox&scene=modes');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  const modes = page.locator('[data-mode-selector]');
+  await expect(modes).toBeVisible();
+  await expect(modes).toHaveAttribute('role', 'radiogroup');
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active humanoid');
+  await expect(modes.locator('[data-robot-mode="tall"]')).toHaveAttribute('aria-checked', 'true');
+  // The same sprite as the capabilities: three more glyphs.
+  await expect(page.locator('#agir-capability-sprite symbol')).toHaveCount(13);
+  const stage = (await page.locator('.stage').boundingBox())!;
+  const area = (await modes.boundingBox())!;
+  expect(area.x - stage.x).toBeLessThan(40);
+  expect(area.y - stage.y).toBeLessThan(40);
+  const box = (await modes.locator('[data-robot-mode="compact"] .capability-glyph').boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(28);
+  expect(box.width).toBeLessThanOrEqual(32);
+  await modes.locator('[data-robot-mode="humanoid"]').hover();
+  await expect(modes.locator('[data-robot-mode="humanoid"] .capability-tip')).toHaveText(/Humanoïde.*Disponible.*Touche : M/);
+
+  // M: the next mode; the head rises to table height.
+  await canvas.focus();
+  await page.keyboard.press('m');
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall humanoid:active');
+  await expect(canvas).toHaveAttribute('data-head-height', '0.42');
+  // A click: compact, the head in the chassis; the canvas keeps the keyboard.
+  await modes.locator('[data-robot-mode="compact"]').click();
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact:active tall humanoid');
+  await expect(canvas).toHaveAttribute('data-head-height', '-0.10');
+  await expect(canvas).toBeFocused();
+
+  // Robot view in compact: the camera only tilts; turning the head does nothing.
+  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  await page.keyboard.press('Digit4');
+  await page.keyboard.press('Digit4');
+  await page.waitForTimeout(300);
+  await expect(canvas).toHaveAttribute('data-head-yaw', '0.00');
+  await page.keyboard.press('KeyQ');
+
+  // Under the beam, standing up is refused, and the status line says why.
+  const depth = async () => Number((await canvas.getAttribute('data-robot-position'))!.split(',')[2]);
+  // Short pushes forward, so the robot stops under the beam instead of running past it.
+  for (let push = 0; push < 60 && await depth() > 0.15; push++) {
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(await depth() > 0.8 ? 250 : 60);
+    await page.keyboard.up('KeyW');
+    await page.waitForTimeout(80);
+  }
+  // Under the beam: 20 cm deep plus the robot's 20 cm radius on each side.
+  expect(Math.abs(await depth())).toBeLessThan(0.3);
+  await page.keyboard.press('m');
+  await expect(page.locator('[data-status]')).toContainText('Tank debout : pas la place de se redresser ici');
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact:active tall humanoid');
+});
+
+test('une salle à un seul mode n’a pas de sélecteur ; « Réglages niveau » autorise les modes, l’essai les montre', async ({ page }) => {
+  await page.goto('./?page=studio&scene=capacites');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await expect(page.locator('[data-mode-selector]')).toBeHidden();
+  await expect(canvas).toHaveAttribute('data-robot-modes', '');
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await dialog.getByRole('tab', { name: 'Robot' }).click();
+  await expect(dialog.locator('[data-robot-mode-icon="tall"]')).toHaveAttribute('data-state', 'active');
+  await expect(dialog.locator('[data-robot-mode-icon="compact"]')).toHaveAttribute('data-state', 'hidden');
+  await dialog.locator('[data-robot-mode-allowed="compact"]').check();
+  await expect(dialog.locator('[data-robot-mode-icon="compact"]')).toHaveAttribute('data-state', 'available');
+  // The last mode cannot go: unchecking the tall tank then the compact one keeps the compact one.
+  await dialog.locator('[data-robot-mode-allowed="tall"]').uncheck();
+  await expect(dialog.locator('[data-robot-mode-icon="compact"]')).toHaveAttribute('data-state', 'active');
+  await dialog.locator('[data-robot-mode-allowed="compact"]').click();
+  await expect(dialog.locator('[data-robot-mode-allowed="compact"]')).toBeChecked();
+  await dialog.locator('[data-robot-mode-allowed="tall"]').check();
+  await dialog.locator('[data-robot-mode-start="tall"]').check();
+  await dialog.getByRole('button', { name: 'Tester le niveau' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active');
+  await expect(page.locator('[data-mode-selector]')).toBeVisible();
+});

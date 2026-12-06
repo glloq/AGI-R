@@ -4,6 +4,7 @@ import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, isSurfaceMateria
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
+import { robotModesSchema } from './robot-modes';
 import { engineSettingsSchema } from './engine-settings';
 import { lightLanguageSchema } from './light-language';
 import { toNumberSignals } from './signal-migration';
@@ -562,7 +563,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 43;
+export const ROOM_SCHEMA_VERSION = 44;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -899,8 +900,17 @@ function toV43(document: Record<string, unknown>) {
   return { ...document, ...(terminals ? { terminals } : {}), schemaVersion: 43 };
 }
 
+/**
+ * v43 → v44 (ADR 0091): a level may let the robot change shape (`settings.robotModes`: compact
+ * tank, tall tank, humanoid). Optional: an older room is unchanged but for its version, its robot
+ * the tall tank only, as before.
+ */
+function toV44(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 44 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -1127,6 +1137,11 @@ export const roomDocumentSchema = z.strictObject({
      * from the capability HUD) or faulty. Absent: known and working, as before v40.
      */
     capabilityStates: z.optional(capabilityStartSchema),
+    /**
+     * Robot modes (v44, ADR 0091): the shapes the player may take here and the one at the start.
+     * Absent: the tall tank only, as before v44.
+     */
+    robotModes: z.optional(robotModesSchema),
     /**
      * Ghost Protocol (v13): the only switch of the decoy codes of this level's terminals; `message`
      * is their default reaction (a terminal's own message comes first). Absent: off.

@@ -1,5 +1,18 @@
 # État du prototype AGI-R
 
+## Modes du robot : tank compact, tank debout, humanoïde (ADR 0091) (2026-12-06)
+
+Base `4ea93d2` (branche `claude/wizardly-fermi-s8krn5`). Schéma des salles **v44** (`settings.robotModes`, étape v43 → v44 sans effet). Prochain ADR libre : **0092**.
+
+- **Demande** : un moyen de contrôler le mode du robot (tank compact, tank debout, humanoïde) et ses icônes sur l'écran du joueur. Compact : tête rentrée, vue robot en haut/bas seulement, même déplacement ; tank debout : le robot actuel ; humanoïde : voit à hauteur de table. Les modèles 3D viendront avec la v3.
+- **Moteur** (`runtime/robot-body.ts`, `runtime/world.ts`) : un profil par mode sur le cou télescopique existant (compact −10 cm fixe, visée en tangage seul ; debout −10 à +12 cm ; humanoïde +42 cm fixe, yeux à 76 cm). Collisions, yeux, lampe, projecteur, terminal suivent. Action `mode` rejouable, instantané `body.mode`, refus `off` (non autorisé) ou `space` (pas la place de se redresser).
+- **Données** (`content/robot-modes.ts`) : `allowed` (au moins un, sans doublon) et `start` (parmi eux) ; absent : tank debout seul.
+- **Écran du joueur** (`apps/robot-mode-hud.ts`) : sélecteur en haut à gauche, avant la barre des capacités ; masqué avec un seul mode ; M : mode suivant, clic : ce mode ; infobulle nom, état, touche. Trois glyphes ajoutés au sprite (13 symboles), à la place du glyphe « transformation » inutilisé. La caméra orbitale vise les yeux du mode.
+- **Lab** : « Réglages niveau » › Robot › « Modes du robot » (Autorisé, Au départ) ; scène `?scene=modes` (poutre basse franchissable en compact seulement, plaque derrière, table pour l'humanoïde), objectif Lab.
+- **Tests** : `tests/robot-modes.test.ts` (8 : migration, schéma, profils, refus, poutre, instantané et rejeu identique) ; `tests/e2e/robot-modes.spec.ts` (2 : position, M, clic, focus gardé, vue robot bridée en compact, refus sous la poutre ; salle à un mode sans sélecteur, réglages Lab puis essai) ; `capability-hud` mis à jour (13 symboles) ; `terminals.test.ts` ne fige plus la version du schéma.
+- **Commandes** : `npm run typecheck` OK ; `npm run lint` OK ; `npm test` : relancé après la suite navigateur (résultat au commit suivant) ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test tests/e2e/robot-modes.spec.ts tests/e2e/capability-hud.spec.ts --trace off` : 4 passés ; suite complète : en cours au moment du commit (résultat au commit suivant).
+- **Limites** : modèle 3D du tank pour les trois modes (le cou s'étire en humanoïde) ; l'humanoïde roule comme le tank ; pas d'action de réaction ni de condition sur le mode ; pas de vérification de la place au départ ; non qualifié sur matériel.
+
 ## Barre des capacités : en haut à gauche, seulement ce que le niveau propose (2026-12-06)
 
 Base `c5a365a` (`main`). Révision de l'[ADR 0087](adr/0087-hud-des-capacites.md) ; pas de nouveau schéma (présentation seulement, aucune migration).

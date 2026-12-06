@@ -1,0 +1,53 @@
+import * as z from 'zod/mini';
+
+/**
+ * Robot modes (v44, ADR 0091): the shapes R-01 can take. One at a time, chosen by the player among
+ * those the level allows. Pure data and functions: no DOM, no rendering. What each mode changes in
+ * the World (neck, collision height, head aim) is in `runtime/robot-body.ts`.
+ *
+ * - `compact`: the head sunk into the chassis, the robot at its lowest; in the robot view the
+ *   camera only tilts up and down. Drives like the tall tank.
+ * - `tall`: the tank with its neck up, the robot as it was before the modes (default).
+ * - `humanoid`: standing up, the eyes at table height.
+ */
+export const robotModeIds = ['compact', 'tall', 'humanoid'] as const;
+export type RobotModeId = typeof robotModeIds[number];
+
+export const DEFAULT_ROBOT_MODE: RobotModeId = 'tall';
+
+export const robotModeLabels: Readonly<Record<RobotModeId, string>> = {
+  compact: 'Tank compact', tall: 'Tank debout', humanoid: 'Humanoïde',
+};
+
+/**
+ * `room.settings.robotModes`: the modes the player may take here (at least one, each once) and the
+ * one the robot starts in (one of them). Absent: the tall tank only, as before v44.
+ */
+export const robotModesSchema = z.strictObject({
+  allowed: z.array(z.enum(robotModeIds)).check(
+    z.minLength(1), z.maxLength(robotModeIds.length),
+    z.refine(modes => new Set(modes).size === modes.length, 'Un mode du robot est cité deux fois.'),
+  ),
+  start: z.optional(z.enum(robotModeIds)),
+}).check(z.refine(modes => modes.start === undefined || modes.allowed.includes(modes.start), {
+  message: 'Le mode de départ doit être un mode autorisé.', path: ['start'],
+}));
+export type RobotModes = z.infer<typeof robotModesSchema>;
+
+/** The modes allowed in a level, in the order of the selector (compact, tall, humanoid). */
+export function allowedRobotModes(settings?: RobotModes): readonly RobotModeId[] {
+  const allowed = settings?.allowed ?? [DEFAULT_ROBOT_MODE];
+  return robotModeIds.filter(id => allowed.includes(id));
+}
+
+/** The mode the robot starts in: the one set, else the tall tank if allowed, else the first allowed. */
+export function startRobotMode(settings?: RobotModes): RobotModeId {
+  const allowed = allowedRobotModes(settings);
+  if (settings?.start && allowed.includes(settings.start)) return settings.start;
+  return allowed.includes(DEFAULT_ROBOT_MODE) ? DEFAULT_ROBOT_MODE : allowed[0]!;
+}
+
+/** Why the robot did not take `mode`, as the status line says it. */
+export function robotModeRefusal(mode: RobotModeId, why: 'off' | 'space') {
+  return why === 'off' ? `${robotModeLabels[mode]} : interdit dans cette salle` : `${robotModeLabels[mode]} : pas la place de se redresser ici`;
+}

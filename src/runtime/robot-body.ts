@@ -1,4 +1,5 @@
 import type { Room } from '../content/room';
+import { DEFAULT_ROBOT_MODE, robotModeIds, type RobotModeId } from '../content/robot-modes';
 import { robotDimensions } from './robot';
 
 /** Neck travel relative to the rest pose, in metres (lowering the head lets R-01 pass under). */
@@ -18,6 +19,38 @@ export function clampAim([yaw, pitch, roll]: readonly number[]): Aim {
   return [limit(yaw, AIM.yaw), limit(pitch, AIM.pitch), limit(roll, AIM.roll)];
 }
 
+/**
+ * Neck lift of the humanoid mode (ADR 0091): the eyes at table height (0.34 + 0.42 = 0.76 m), the
+ * robot 0.80 m tall. Until the humanoid model exists, the telescopic neck carries the head there.
+ */
+export const HUMANOID_LIFT = 0.42;
+
+export interface RobotModeProfile {
+  /** Neck travel allowed in this mode, and where the neck goes when the robot takes it. */
+  readonly neck: { readonly min: number; readonly max: number; readonly rest: number };
+  /** Head aim limits (radians); 0: that axis is locked straight. */
+  readonly aim: { readonly yaw: number; readonly pitch: number; readonly roll: number };
+}
+
+/**
+ * What each robot mode changes in the World (ADR 0091). Compact: the head sunk into the chassis
+ * (lowest neck, fixed), in the robot view the camera only tilts. Tall: the tank as before the
+ * modes. Humanoid: the eyes at table height (fixed neck). The drive is the same in every mode.
+ */
+export const ROBOT_MODES: Readonly<Record<RobotModeId, RobotModeProfile>> = {
+  compact: { neck: { min: HEAD.min, max: HEAD.min, rest: HEAD.min }, aim: { yaw: 0, pitch: AIM.pitch, roll: 0 } },
+  tall: { neck: { min: HEAD.min, max: HEAD.max, rest: 0 }, aim: AIM },
+  humanoid: { neck: { min: HUMANOID_LIFT, max: HUMANOID_LIFT, rest: HUMANOID_LIFT }, aim: AIM },
+};
+
+/** An aim within the limits of a mode, rounded to the millirad. */
+export function clampAimFor(mode: RobotModeId, aim: readonly number[]): Aim {
+  const limits = ROBOT_MODES[mode].aim;
+  const [yaw, pitch, roll] = clampAim(aim);
+  const limit = (value: number, max: number) => Math.round(Math.max(-max, Math.min(max, value)) * 1000) / 1000;
+  return [limit(yaw, limits.yaw), limit(pitch, limits.pitch), limit(roll, limits.roll)];
+}
+
 export type BatteryConfig = NonNullable<Room['battery']>;
 
 export interface BodyState {
@@ -25,6 +58,8 @@ export interface BodyState {
   lamp: boolean;
   /** Head aim (yaw, pitch, roll); absent in older snapshots (the rest aim). */
   aim?: Aim;
+  /** Robot mode (v44, ADR 0091); absent: the tall tank (older snapshots, or that mode now). */
+  mode?: RobotModeId;
   /** Remaining charge, or null when the room has no battery rule. */
   charge: number | null;
 }
@@ -37,6 +72,7 @@ export class RobotBody {
   head = 0;
   lamp = false;
   aim: Aim = [...REST_AIM];
+  mode: RobotModeId = DEFAULT_ROBOT_MODE;
   charge: number | null;
 
   constructor(readonly battery: BatteryConfig | undefined) {
@@ -66,18 +102,22 @@ export class RobotBody {
   }
 
   get state(): BodyState {
-    return { head: this.head, lamp: this.lamp, charge: this.charge, aim: [...this.aim] };
+    return { head: this.head, lamp: this.lamp, charge: this.charge, aim: [...this.aim], ...(this.mode !== DEFAULT_ROBOT_MODE ? { mode: this.mode } : {}) };
   }
 
   restore(state: BodyState) {
-    if (state.head < HEAD.min - 1e-9 || state.head > HEAD.max + 1e-9) return false;
+    const mode = state.mode ?? DEFAULT_ROBOT_MODE;
+    if (!robotModeIds.includes(mode)) return false;
+    const { neck } = ROBOT_MODES[mode];
+    if (state.head < neck.min - 1e-9 || state.head > neck.max + 1e-9) return false;
     if ((state.charge === null) !== (this.battery === undefined)) return false;
     if (state.charge !== null && (state.charge < 0 || state.charge > this.battery!.capacity)) return false;
     const aim = state.aim ?? REST_AIM;
-    if (clampAim(aim).some((value, axis) => Math.abs(value - aim[axis]!) > 1e-3)) return false;
+    if (clampAimFor(mode, aim).some((value, axis) => Math.abs(value - aim[axis]!) > 1e-3)) return false;
+    this.mode = mode;
     this.head = state.head;
     this.lamp = state.lamp;
-    this.aim = clampAim(aim);
+    this.aim = clampAimFor(mode, aim);
     this.charge = state.charge;
     return true;
   }

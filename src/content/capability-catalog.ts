@@ -1,4 +1,5 @@
 import { capabilityIds, capabilityLabels, type CapabilityId } from './level-settings';
+import { robotModeIds, robotModeLabels, type RobotModeId } from './robot-modes';
 
 /**
  * How the capability HUD presents each robot capability (ADR 0087): its glyph in the shared SVG
@@ -7,11 +8,12 @@ import { capabilityIds, capabilityLabels, type CapabilityId } from './level-sett
  * Adding a capability: add its id to `capabilityIds` (content/level-settings.ts) with its engine
  * guards (World.can at its point of authority), then its entry here; the record type refuses to
  * compile until it exists. A glyph not yet used by an engine capability may wait in
- * `capabilityGlyphs` (the laser and the transformation, which have no engine yet: docs/30 § 2
- * forbids showing a function that does not work).
+ * `capabilityGlyphs` (the laser, which has no engine yet: docs/30 § 2 forbids showing a function
+ * that does not work). The robot modes (ADR 0091) have their own glyphs, in the same sprite.
  */
 export const capabilityGlyphs = [
-  'gripper', 'laser', 'camera', 'projector', 'zoom', 'lamp', 'floppy', 'transform', 'jump', 'notebook', 'lock',
+  'gripper', 'laser', 'camera', 'projector', 'zoom', 'lamp', 'floppy', 'jump', 'notebook', 'lock',
+  'mode-compact', 'mode-tall', 'mode-humanoid',
 ] as const;
 export type CapabilityGlyph = typeof capabilityGlyphs[number];
 
@@ -45,3 +47,17 @@ export const capabilityCatalog: readonly CapabilityDescriptor[] = Object.freeze(
 if (order.length !== capabilityIds.length || capabilityIds.some(id => !order.includes(id))) {
   throw new Error('Barre des capacités : ordre incomplet.');
 }
+
+export interface RobotModeDescriptor {
+  readonly id: RobotModeId;
+  readonly label: string;
+  readonly glyph: CapabilityGlyph;
+}
+
+/** The robot mode selector (ADR 0091), left to right: from the lowest shape to the highest. */
+export const robotModeCatalog: readonly RobotModeDescriptor[] = Object.freeze(robotModeIds.map(id => Object.freeze({
+  id, label: robotModeLabels[id], glyph: `mode-${id}` as const,
+})));
+
+/** Keys of the mode selector, as the player reads them. */
+export const ROBOT_MODE_KEYS = 'M (mode suivant)';

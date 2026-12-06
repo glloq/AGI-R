@@ -32,7 +32,8 @@ import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
 import { ports, roomSchema, type Entity, type Mechanism, type Room } from '../content/room';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
-import { clampAim, HEAD, RobotBody } from './robot-body';
+import { clampAimFor, HEAD, ROBOT_MODES, RobotBody } from './robot-body';
+import { allowedRobotModes, DEFAULT_ROBOT_MODE, startRobotMode, type RobotModeId } from '../content/robot-modes';
 import { GRAVITY, groundAt, groundNormal, JUMP_HEIGHT, jumpHeight, rampTop, STEP_HEIGHT } from './terrain';
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks } from './suspension';
@@ -173,6 +174,8 @@ export class World {
   private readonly traction = new TrackedDrive();
   /** Neck height, head lamp and optional battery of R-01. */
   readonly body: RobotBody;
+  /** Robot modes this level allows (ADR 0091), in the order of the selector. */
+  readonly robotModes: readonly RobotModeId[];
   /** The robot projector, its last photo and the photo floppies (logical contents, robot-projector.ts). */
   readonly projector = new RobotProjector({
     // Without the photo memory capability (docs/30 § 3 bis), carried photo floppies are inert for
@@ -288,6 +291,10 @@ export class World {
     });
     this.player = [...this.room.spawn];
     this.body = new RobotBody(this.room.battery);
+    // The level's robot modes (ADR 0091): the robot starts in its start mode, neck at that height.
+    this.robotModes = allowedRobotModes(this.room.settings?.robotModes);
+    this.body.mode = startRobotMode(this.room.settings?.robotModes);
+    this.body.head = ROBOT_MODES[this.body.mode].neck.rest;
     this.graph = new SignalGraph(this.room, links);
     // A hinged door collides in two states, closed and open (content/door-swing.ts).
     this.bodies = collisionBodies(this.room.entities).flatMap(swingBodies);
@@ -744,6 +751,7 @@ export class World {
     if (!this.speakers.restore(state.speakers)) return false;
     if (state.animations && !this.animation) return false;
     if (this.animation && !this.animation.restore(state.animations)) return false;
+    if (!this.robotModes.includes(state.body.mode ?? DEFAULT_ROBOT_MODE)) return false;
     if (!this.body.restore(state.body)) return false;
     if (state.reactions && !this.reactions) return false;
     if (this.reactions && !this.reactions.restore(state.reactions)) return false;
@@ -856,6 +864,7 @@ export class World {
 
   private perform(action: WorldAction): boolean | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
     if (action.type === 'head') return this.moveHead(action.direction);
+    if (action.type === 'mode') return this.switchMode(action.mode);
     if (action.type === 'lamp') {
       // Switching off always works; switching on needs the capability.
       if (!this.body.lamp && !this.can('lamp')) return false;
@@ -865,7 +874,7 @@ export class World {
     }
     if (action.type === 'jump') return this.jump(action.power);
     if (action.type === 'aim') {
-      const aim = clampAim([action.yaw, action.pitch, action.roll]);
+      const aim = clampAimFor(this.body.mode, [action.yaw, action.pitch, action.roll]);
       if (aim.every((value, axis) => value === this.body.aim[axis])) return true;
       this.body.aim = aim;
       this.changes++;
@@ -1899,10 +1908,44 @@ export class World {
     if (this.moving || this.heading !== heading) this.changes++;
   }
 
+  /**
+   * Why the robot cannot take `mode` now (ADR 0091): `off`, the level does not allow it; `space`,
+   * no room above the robot to rise into it. Undefined: it can (or already has it).
+   */
+  modeRefusal(mode: RobotModeId): 'off' | 'space' | undefined {
+    if (!this.robotModes.includes(mode)) return 'off';
+    return this.fitsNeck(ROBOT_MODES[mode].neck.rest) ? undefined : 'space';
+  }
+
+  /** Whether the robot fits where it stands with its neck at `head` (lowering always fits). */
+  private fitsNeck(head: number) {
+    const previous = this.body.head;
+    if (head <= previous) return true;
+    this.body.head = head;
+    const fits = !this.collides(this.player[0], this.player[2]);
+    this.body.head = previous;
+    return fits;
+  }
+
+  /**
+   * Takes another robot mode (ADR 0091): the neck goes to the mode's height, the head aim within
+   * its limits. Refused when the level does not allow it, or when rising would hit something.
+   */
+  private switchMode(mode: RobotModeId) {
+    if (mode === this.body.mode) return this.robotModes.includes(mode);
+    if (this.modeRefusal(mode)) return false;
+    this.body.mode = mode;
+    this.body.head = ROBOT_MODES[mode].neck.rest;
+    this.body.aim = clampAimFor(mode, this.body.aim);
+    this.changes++;
+    return true;
+  }
+
   /** Raises or lowers the neck by one step; raising needs free space above the robot. */
   private moveHead(direction: -1 | 1) {
     const previous = this.body.head;
-    const next = Math.round(Math.max(HEAD.min, Math.min(HEAD.max, previous + direction * HEAD.step)) * 1000) / 1000;
+    const { neck } = ROBOT_MODES[this.body.mode];
+    const next = Math.round(Math.max(neck.min, Math.min(neck.max, previous + direction * HEAD.step)) * 1000) / 1000;
     if (next === previous) return false;
     this.body.head = next;
     if (direction > 0 && this.collides(this.player[0], this.player[2])) {

@@ -110,8 +110,8 @@ describe('résolution pure', () => {
     }
     // Glyphs ready for future capabilities, never shown as engine capabilities (docs/30 § 2).
     expect(capabilityGlyphs).toContain('laser');
-    expect(capabilityGlyphs).toContain('transform');
-    expect(capabilityCatalog.some(item => item.glyph === 'laser' || item.glyph === 'transform')).toBe(false);
+    expect(capabilityGlyphs).toEqual(expect.arrayContaining(['mode-compact', 'mode-tall', 'mode-humanoid']));
+    expect(capabilityCatalog.some(item => item.glyph === 'laser' || item.glyph.startsWith('mode-'))).toBe(false);
   });
 });
 
