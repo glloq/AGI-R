@@ -166,6 +166,30 @@ const reachOf = Object.fromEntries(Object.entries(entries).map(([name, file]) =>
   return [name, { modules: set.size, lines: [...set].reduce((sum, path) => sum + lines(path), 0), three, files: [...set].map(id).sort() }];
 }));
 
+/** Modules reached from `entry` through static and dynamic imports (everything it may ever load). */
+function reachAll(entry) {
+  const seen = new Set([entry]);
+  const queue = [entry];
+  while (queue.length) {
+    for (const edge of graph.get(queue.pop())) {
+      if (edge.to && edge.kind !== 'type' && !seen.has(edge.to)) {
+        seen.add(edge.to);
+        queue.push(edge.to);
+      }
+    }
+  }
+  return seen;
+}
+
+/**
+ * Editor-only code (docs/49 § 18): the Player plays published models and never loads the atelier
+ * Meshs, its editable geometry nor its history, even lazily. The Lab loads it only on demand.
+ */
+const EDITOR_ONLY = [/^apps\/mesh-editor\//, /^geometry\//, /^content\/mesh-asset/, /^rendering\/mesh-asset\//, /^loading\/mesh-asset-store\.ts$/, /^core\/history\.ts$/];
+const editorOnly = file => EDITOR_ONLY.some(pattern => pattern.test(file));
+for (const file of [...reachAll(join(src, entries.player))].map(id).filter(editorOnly)) violations.push(`Player → ${file} (code d’édition)`);
+for (const file of reachOf.lab.files.filter(file => /^apps\/mesh-editor\//.test(file))) violations.push(`Lab (statique) → ${file} (l’atelier Meshs se charge à la demande)`);
+
 const report = {
   generated: 'tools/engine-audit/import-graph.mjs',
   modules: files.length,

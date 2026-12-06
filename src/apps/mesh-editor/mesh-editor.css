@@ -37,8 +37,14 @@
 .mesh-item { flex: 1 1 calc(50% - 3px); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mesh-params { display: grid; gap: 3px; }
 .mesh-params:empty { display: none; }
-.mesh-params { padding: 5px; border: 1px solid #2c4a55; border-radius: 6px; background: #13232c; }
-.mesh-asset-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto; gap: 3px; align-items: center; width: 100%; }
+.mesh-params { margin-bottom: 5px; padding: 5px; border: 1px solid #2c4a55; border-radius: 6px; background: #13232c; }
+.mesh-asset-row { display: grid; grid-template-columns: 32px auto auto auto minmax(0, 1fr); gap: 2px 3px; align-items: center; width: 100%; }
+.mesh-asset-row > :first-child { grid-row: span 2; }
+.mesh-asset-row > span:nth-child(2) { grid-column: 2 / -1; }
+.mesh-menu { position: relative; }
+.mesh-menu > summary { list-style: none; cursor: pointer; padding: 0 6px; border: 1px solid var(--line); border-radius: 5px; }
+.mesh-menu > summary::-webkit-details-marker { display: none; }
+.mesh-menu-body { position: absolute; right: 0; top: calc(100% + 2px); z-index: 3; display: grid; gap: 3px; min-width: 160px; padding: 5px; border: 1px solid var(--line); border-radius: 6px; background: #16232d; box-shadow: 0 8px 18px #0008; }
 .mesh-asset-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mesh-asset-row img, .mesh-thumb { width: 32px; height: 32px; border-radius: 4px; background: #1c2a33; }
 .mesh-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(22px, 1fr)); gap: 3px; width: 100%; }

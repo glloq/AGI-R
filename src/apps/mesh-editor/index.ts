@@ -240,7 +240,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     if (!on) return;
     if (reason === 'mode') {
       for (const control of modeButtons) control.setAttribute('aria-pressed', String(control.dataset.meshMode === model.mode));
-      dock.dataset.meshMode = model.mode;
+      dock.dataset.activeMode = model.mode;
       if (model.mode === 'uv' && display.value !== 'checker') { display.value = 'checker'; viewport.display('checker'); }
       else if (model.mode !== 'uv' && display.value === 'checker') { display.value = 'solid'; viewport.display('solid'); }
       drawTools();
@@ -280,7 +280,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       const record = await library.save(model.asset, picture);
       // The saved revision becomes the document (same content, revision number moved on).
       model.markSaved(record.asset);
-      left.draw();
+      left.reveal('mine');
       return `« ${record.asset.label} » enregistré (révision ${record.asset.revision}) dans « Mes créations ».`;
     });
   }
@@ -295,7 +295,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       model.apply('Publier', asset => ({ ...asset, published }));
       const record = await library.save(model.asset, picture);
       model.markSaved(record.asset);
-      left.draw();
+      left.reveal('mine');
       await lab.published(result.model);
       return `Publié : ${result.triangles} triangles, ${result.drawCalls} appel(s) de dessin, ${(result.bytes / 1024).toFixed(1)} Kio — catalogue › Mes modèles.`;
     });
@@ -393,7 +393,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       editor.select(undefined);
       viewport.open();
       for (const control of modeButtons) control.setAttribute('aria-pressed', String(control.dataset.meshMode === model.mode));
-      dock.dataset.meshMode = model.mode;
+      dock.dataset.activeMode = model.mode;
       drawTools();
       left.drawTree();
       inspector.draw();

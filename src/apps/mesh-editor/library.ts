@@ -30,7 +30,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
   const tree = h('ul', { className: 'mesh-tree', role: 'tree', ariaLabel: 'Éléments de l’asset' });
   tree.dataset.meshTree = '';
   const element = h('aside', { className: 'mesh-left', ariaLabel: 'Bibliothèque et éléments' },
-    h('div', { className: 'mesh-library' }, h('h3', { textContent: 'Bibliothèque' }), search, params, sections),
+    h('div', { className: 'mesh-library' }, h('h3', { textContent: 'Bibliothèque' }), search, sections),
     h('div', { className: 'mesh-tree-box' }, h('h3', { textContent: 'Éléments' }), tree));
   const open = new Set(['primitives']);
   let chosen: PrimitiveId | undefined;
@@ -55,7 +55,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
 
   /** The parameters of the chosen primitive, then « Ajouter ». */
   function drawParams() {
-    if (!chosen) { params.replaceChildren(); return; }
+    if (!chosen) { params.replaceChildren(); params.remove(); return; }
     const spec = primitives[chosen];
     const fields = spec.params.map(param => {
       const control = h('input', { type: 'number', min: String(param.min), max: String(param.max), step: String(param.step), value: String(values[param.key] ?? param.value) });
@@ -67,6 +67,8 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     const add = button('Ajouter', () => model.addPrimitive(chosen!, values), `Ajouter ${spec.label} avec ces paramètres, posé au sol`, { meshAddPrimitive: '' });
     add.className = 'primary';
     params.replaceChildren(h('strong', { textContent: spec.label }), ...fields, h('div', { className: 'mesh-row' }, add, button('×', () => { chosen = undefined; drawParams(); }, 'Fermer les paramètres')));
+    // Below the list of its section: choosing an item never moves the items above the pointer.
+    sections.querySelector(`[data-mesh-section="${spec.family}"]`)?.append(params);
   }
 
   function primitiveItems(family: 'primitives' | 'profiles' | 'mechanical') {
@@ -87,6 +89,23 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     }
   }
 
+  /** Rare actions on a saved asset, folded: copy, previous revision, removal (never silent). */
+  function menu(id: string, previous: boolean) {
+    const run = (action: () => Promise<string>) => () => void action().then(text => { actions.status(text); draw(); }, error => actions.status(describeError(error)));
+    const label = () => library.get(id)?.asset.label ?? id;
+    const body = h('div', { className: 'mesh-menu-body' },
+      button('Copie indépendante', run(async () => `« ${(await library.duplicate(id)).asset.label} » créé.`), 'Nouvel asset, copie de celui-ci (nouvel identifiant)', { meshCopyAsset: '' }),
+      ...(previous ? [button('Version précédente', run(async () => `« ${label()} » revient à la révision ${(await library.restorePrevious(id)).asset.revision}.`), 'Remettre la révision enregistrée avant la dernière', { meshPreviousAsset: '' })] : []),
+      button('Supprimer…', run(async () => {
+        const name = label();
+        if (!window.confirm(`Supprimer « ${name} » de « Mes créations » ? Ses modèles publiés restent dans le catalogue.`)) return 'Suppression annulée.';
+        await library.remove(id);
+        return `« ${name} » supprimé ; ses modèles publiés restent dans le catalogue.`;
+      }), 'Supprimer (refusé si un autre asset le référence)', { meshDeleteAsset: '' }));
+    const details = h('details', { className: 'mesh-menu' }, h('summary', { textContent: '⋯', title: 'Autres actions' }), body);
+    return details;
+  }
+
   function draw() {
     const kit = kitAssetIds.map(id => item(kitAssets[id].label, () => void addKit(id), `${kitAssets[id].label} (${kitAssets[id].category}) : une copie éditable, au sol`, { meshKit: id }));
     const mine = library.list.map(record => {
@@ -94,7 +113,8 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
         record.picture ? h('img', { src: record.picture, alt: '', width: 32, height: 32 }) : h('span', { className: 'mesh-thumb' }),
         h('span', { textContent: `${record.asset.label} · r${record.asset.revision}`, title: `${record.asset.label} — révision ${record.asset.revision}${record.asset.published.length ? `, publié ${record.asset.published.length} fois` : ''}` }),
         button('Ouvrir', () => void actions.open(record.id), `Éditer « ${record.asset.label} »`),
-        button('Insérer', () => actions.reference(record.id), `Référencer « ${record.asset.label} » dans l’asset ouvert (il suivra ses révisions)`));
+        button('Insérer', () => actions.reference(record.id), `Référencer « ${record.asset.label} » dans l’asset ouvert (il suivra ses révisions)`),
+        menu(record.id, !!record.previous));
       row.dataset.search = record.asset.label;
       row.dataset.meshAsset = record.id;
       return row;
@@ -126,6 +146,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       section('models', 'Modèles importés', imported),
       section('materials', 'Matériaux industriels', [h('div', { className: 'mesh-swatches' }, ...swatches)]),
     );
+    if (chosen) drawParams();
   }
 
   /** The elements of the asset, as a tree (indent = depth), with visibility and lock. */
@@ -169,5 +190,10 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     },
     draw,
     drawTree,
+    /** Unfolds a section (« Mes créations » after a save) and draws the library again. */
+    reveal(id: string) {
+      open.add(id);
+      draw();
+    },
   };
 }

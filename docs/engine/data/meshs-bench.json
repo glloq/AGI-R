@@ -1,0 +1,193 @@
+{
+ "generated": "npm run bench:meshs",
+ "date": "2026-12-06",
+ "node": "v22.23.5",
+ "runs": 7,
+ "primitives": [
+  {
+   "id": "box",
+   "triangles": 12,
+   "buildMs": 0.005,
+   "compileMs": 0.06
+  },
+  {
+   "id": "plane",
+   "triangles": 2,
+   "buildMs": 0.002,
+   "compileMs": 0.008
+  },
+  {
+   "id": "cylinder",
+   "triangles": 44,
+   "buildMs": 0.01,
+   "compileMs": 0.14
+  },
+  {
+   "id": "cone",
+   "triangles": 22,
+   "buildMs": 0.013,
+   "compileMs": 0.101
+  },
+  {
+   "id": "frustum",
+   "triangles": 44,
+   "buildMs": 0.016,
+   "compileMs": 0.159
+  },
+  {
+   "id": "prism",
+   "triangles": 20,
+   "buildMs": 0.01,
+   "compileMs": 0.081
+  },
+  {
+   "id": "pyramid",
+   "triangles": 6,
+   "buildMs": 0.011,
+   "compileMs": 0.038
+  },
+  {
+   "id": "sphere",
+   "triangles": 100,
+   "buildMs": 0.089,
+   "compileMs": 0.303
+  },
+  {
+   "id": "icosphere",
+   "triangles": 80,
+   "buildMs": 0.04,
+   "compileMs": 0.159
+  },
+  {
+   "id": "tube",
+   "triangles": 96,
+   "buildMs": 0.042,
+   "compileMs": 0.209
+  },
+  {
+   "id": "ring",
+   "triangles": 32,
+   "buildMs": 0.03,
+   "compileMs": 0.081
+  },
+  {
+   "id": "torus",
+   "triangles": 144,
+   "buildMs": 0.099,
+   "compileMs": 0.224
+  },
+  {
+   "id": "polygon",
+   "triangles": 20,
+   "buildMs": 0.01,
+   "compileMs": 0.026
+  },
+  {
+   "id": "profile-u",
+   "triangles": 28,
+   "buildMs": 0.015,
+   "compileMs": 0.047
+  },
+  {
+   "id": "profile-l",
+   "triangles": 20,
+   "buildMs": 0.011,
+   "compileMs": 0.031
+  },
+  {
+   "id": "profile-t",
+   "triangles": 28,
+   "buildMs": 0.015,
+   "compileMs": 0.043
+  },
+  {
+   "id": "profile-i",
+   "triangles": 44,
+   "buildMs": 0.018,
+   "compileMs": 0.054
+  },
+  {
+   "id": "profile-h",
+   "triangles": 44,
+   "buildMs": 0.014,
+   "compileMs": 0.053
+  },
+  {
+   "id": "square-tube",
+   "triangles": 32,
+   "buildMs": 0.011,
+   "compileMs": 0.036
+  },
+  {
+   "id": "ramp",
+   "triangles": 8,
+   "buildMs": 0.006,
+   "compileMs": 0.016
+  },
+  {
+   "id": "gear",
+   "triangles": 188,
+   "buildMs": 0.036,
+   "compileMs": 0.264
+  },
+  {
+   "id": "wheel",
+   "triangles": 124,
+   "buildMs": 0.026,
+   "compileMs": 0.192
+  },
+  {
+   "id": "knob",
+   "triangles": 68,
+   "buildMs": 0.024,
+   "compileMs": 0.11
+  },
+  {
+   "id": "pulley",
+   "triangles": 92,
+   "buildMs": 0.031,
+   "compileMs": 0.142
+  },
+  {
+   "id": "axle",
+   "triangles": 28,
+   "buildMs": 0.009,
+   "compileMs": 0.045
+  }
+ ],
+ "assets": [
+  {
+   "label": "Armoire électrique",
+   "family": "door",
+   "nodes": 4,
+   "triangles": 132,
+   "drawCalls": 2,
+   "glbBytes": 18836,
+   "sourceBytes": 5966,
+   "summarizeMs": 0.162,
+   "diagnoseMs": 0.42,
+   "publishCompileMs": 1.589,
+   "reopenMs": 0.352
+  },
+  {
+   "label": "Machine",
+   "family": "machine",
+   "nodes": 16,
+   "triangles": 560,
+   "drawCalls": 1,
+   "glbBytes": 55836,
+   "sourceBytes": 15523,
+   "summarizeMs": 0.411,
+   "diagnoseMs": 0.464,
+   "publishCompileMs": 2.251,
+   "reopenMs": 0.894
+  }
+ ],
+ "history": {
+  "faces": 512,
+  "edits": 120,
+  "estimatedBytes": 10754480,
+  "heapGrowthBytes": 10475984,
+  "meanEditMs": 1.881
+ }
+}

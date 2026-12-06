@@ -45,9 +45,13 @@ export interface MeshSelection {
 }
 
 const EMPTY: MeshSelection = { nodes: [], faces: [], vertices: [] };
-/** Undo memory: about 32 Mio of documents (shared meshes are counted each time: a bound, not a measure). */
+/**
+ * Undo memory: about 32 Mio of documents. Shared meshes are counted each time (a bound, not a
+ * measure); a face costs about 150 bytes as a JS object (`npm run bench:meshs`: estimate 10.8 Mio
+ * for 10.5 Mio of heap measured after 120 edits of a 512-face mesh).
+ */
 const HISTORY_BUDGET = 32 * 1024 * 1024;
-const sizeOf = (asset: MeshAsset) => asset.nodes.reduce((total, node) => total + (node.mesh ? node.mesh.positions.length * 8 + node.mesh.faces.length * 64 : 64), 512);
+const sizeOf = (asset: MeshAsset) => asset.nodes.reduce((total, node) => total + (node.mesh ? node.mesh.positions.length * 8 + node.mesh.faces.length * 150 : 96), 512);
 
 export interface MeshEditorOptions {
   /** A fresh id for a new asset (random in the browser, fixed in tests). */
