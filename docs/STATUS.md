@@ -1,5 +1,19 @@
 # État du prototype AGI-R
 
+## Meshs : test singe de l'atelier (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `71f3b88`. Document : docs/49 § 22.
+
+**État : testé (navigateur). Aucune erreur trouvée.**
+
+- **`tests/e2e/meshs-monkey.spec.ts`** : 120 actions au hasard (graine fixe), sans aucune erreur JavaScript.
+  - Actions : primitives, boutons de la barre, des modes, de l'inspecteur et de l'arborescence, champs (valeurs hors bornes comprises), listes, clics et glissers dans la vue (Maj, Alt, bouton droit), raccourcis.
+  - Pas d'export, d'import ni de publication.
+  - Le seul bouton qui fermait l'atelier, « Revenir à Construire », est exclu ; l'atelier refermé autrement serait rouvert.
+- **Chasse plus longue**, non gardée : 4 graines × 400 actions, aucune erreur.
+- **Vérifications** : `typecheck`, `lint` ; navigateur `meshs-monkey` (1/1, 1,1 min).
+- **Prochaine tâche** : biseau de sommets, ou les clips d'animation des pièces mobiles d'un asset.
+
 ## Animer : robustesse des gestes de R-01 (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `6100e8c`. Document : docs/36 § 12.7.
