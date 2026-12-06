@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## Étude : nouvelles pistes d'optimisation sur cinq axes (2026-12-06)
+
+Base `f229af7`, branche `claude/loving-hopper-lekix9`.
+
+**État : étude faite, aucun code modifié.** Document : [docs/engine/32-pistes-optimisation-2026-12.md](engine/32-pistes-optimisation-2026-12.md).
+
+- **Axes** : précalcul et mémoire côté joueur ; ombres et lumières ; réutilisation d'assets ; cohérence du moteur et héritage du Lab ; relief des textures.
+- **Constat principal** : le Player ne lit pas encore les fichiers « Exporter pour le jeu » (la campagne est jouée telle qu'écrite) : il faut la même étape au build.
+- **Mesures** (machine de développement, non qualifiantes) : `hiddenTriangles` ≈ 85 % du maillage du kit (par salle 7–29 ms → 0,7–5,5 ms avec cache) ; générateurs de décor 89 Ko gzip dans le Player pour 47 objets utilisés sur 515 ; données de campagne −11 % avec `gameLevel` ; 19 salles livrées en `schemaVersion: 1` (42 migrations à chaque chargement) ; 45 % des objets dynamiques ont un double exact dans leur salle, le GPU absorbe déjà la répétition (23–80 appels) ; carte de hauteur R8 18 Ko (256², WebP) contre 55–79 Ko de normales.
+- **Ordre proposé** (9 lots) : profils uniques + comparateur hors migration + salles en version courante ; cache des masques de faces cachées ; chargeur de niveau unique ; build de campagne et décor par famille ; cavité/arêtes/chanfreins ; angle libre et assemblages par référence ; invalidation des ombres par zone puis occlusion des lampes au sommet par la logique ; normal map ; registre des mécanismes.
+- **Prochaine tâche** : lot 1 (risque nul à faible). Prochain ADR libre : 0096.
+
 ## Textures existantes passées en WebP sans perte (complément ADR 0094) (2026-12-06)
 
 Base `9605bfb`, branche `claude/loving-hopper-lekix9`.
