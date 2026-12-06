@@ -200,6 +200,17 @@
 .anim-gesture-mark[data-active] { background: #d7a464; }
 .anim-gesture-mark[data-sound]::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: #0c151c; }
 .anim-gesture-head { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #e8f0f4; pointer-events: none; }
+.anim-gesture-curves { margin: 2px 7px 4px; display: grid; gap: 3px; }
+.anim-gesture-curves svg { display: block; width: 100%; height: 64px; border-radius: 3px; background: #0c151c; border: 1px solid var(--line); cursor: crosshair; touch-action: none; }
+.anim-curve { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.anim-curve-zero { stroke: #2b3d49; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.anim-curve-key { stroke: #24343f; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.anim-curve-key-active { stroke: #6b5636; }
+.anim-curve-head { stroke: #e8f0f4; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
+.anim-gesture-legend { display: flex; flex-wrap: wrap; gap: 3px; }
+.anim-gesture-legend button { font-size: 11px; padding: 1px 6px; min-height: 0; }
+.anim-gesture-legend button::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--curve); vertical-align: 0; }
+.anim-gesture-legend button[aria-pressed="true"] { border-color: var(--curve); }
 .anim-gesture-channel { display: grid !important; grid-template-columns: minmax(0, 1fr) 90px 52px; gap: 6px; align-items: center; }
 .anim-gesture-channel input[type="range"] { width: 100%; min-width: 0; }
 .anim-gesture-channel output { position: static; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }

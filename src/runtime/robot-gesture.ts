@@ -1,4 +1,4 @@
-import { gestureDuration, type GestureKey, type RobotGesture } from '../content/animation/gesture';
+import { gestureChannelIds, gestureDuration, type GestureChannelId, type GestureKey, type RobotGesture } from '../content/animation/gesture';
 import { NEUTRAL_MOOD, type MoodPose } from './robot-mood';
 
 /**
@@ -55,6 +55,49 @@ export function gesturePose(gesture: Pick<RobotGesture, 'keys'>, seconds: number
  */
 export function gestureSounds(gesture: Pick<RobotGesture, 'keys'>, from: number, to: number) {
   return gesture.keys.filter(key => key.sound !== undefined && key.t > from && key.t <= to).map(key => key.sound!);
+}
+
+/** A channel of a robot pose in the author's units (centimetres, degrees): the inverse of `poseOf`. */
+export function poseChannel(pose: MoodPose, id: GestureChannelId): number {
+  const value = (() => {
+    switch (id) {
+      case 'yaw': return pose.yaw / RAD;
+      case 'headPitch': return pose.headPitch / RAD;
+      case 'headRoll': return pose.headRoll / RAD;
+      case 'neck': return pose.neck * 100;
+      case 'lift': return pose.lift * 100;
+      case 'pitch': return pose.pitch / RAD;
+      case 'roll': return pose.roll / RAD;
+      case 'shift': return pose.shift * 100;
+      case 'leftLift': return pose.tracks[0].lift * 100;
+      case 'leftPitch': return pose.tracks[0].pitch / RAD;
+      case 'rightLift': return pose.tracks[1].lift * 100;
+      case 'rightPitch': return pose.tracks[1].pitch / RAD;
+    }
+  })();
+  // Back from radians and metres: no 29.999999999999996 for 30.
+  return Math.round(value * 1e6) / 1e6 || 0;
+}
+
+/**
+ * The curves of a gesture (docs/36 § 12.7): for each channel some key sets, its value (author's
+ * units) from 0 to `span` seconds, read from `gesturePose` — the very pose the robot takes. Points
+ * at `samples` regular instants, at each key, and just before a « sèche » key (the step is drawn
+ * upright). Channels at rest in every key have no curve.
+ */
+export function gestureCurves(gesture: Pick<RobotGesture, 'keys'>, span: number, samples = 80): { id: GestureChannelId; points: [number, number][] }[] {
+  const used = gestureChannelIds.filter(id => gesture.keys.some(key => (key[id] ?? 0) !== 0));
+  if (!used.length || !(span > 0)) return [];
+  const times = new Set<number>();
+  for (let i = 0; i <= samples; i++) times.add(Math.round((span * i) / samples * 1e6) / 1e6);
+  for (const key of gesture.keys) {
+    if (key.t > span) continue;
+    times.add(key.t);
+    if (key.ease === 'snap' && key.t > 0) times.add(Math.round((key.t - 1e-4) * 1e6) / 1e6);
+  }
+  const instants = [...times].sort((a, b) => a - b);
+  const poses = instants.map(t => gesturePose(gesture, t));
+  return used.map(id => ({ id, points: instants.map((t, i) => [t, poseChannel(poses[i]!, id)] as [number, number]) }));
 }
 
 export { gestureDuration };

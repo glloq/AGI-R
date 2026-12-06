@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import {
   addGesture, duplicateGesture, gestureDuration, gestureSchema, gestureTemplates, gestureUses, insertGestureKey, keyPose, mirrorGesture, mirrorLabel,
-  retimeGesture, updateGesture, withPose, GESTURE_LIMITS, type RobotGesture,
+  retimeGesture, updateGesture, withPose, gestureChannels, GESTURE_LIMITS, type RobotGesture,
 } from '../src/content/animation/gesture';
 import { migrateRoom, roomSchema, ROOM_SCHEMA_VERSION } from '../src/content/room';
-import { gesturePose, gestureSounds } from '../src/runtime/robot-gesture';
+import { gestureCurves, gesturePose, gestureSounds, poseChannel } from '../src/runtime/robot-gesture';
 import { NEUTRAL_MOOD, RobotMood } from '../src/runtime/robot-mood';
 import { World } from '../src/runtime/world';
 import { animatedRoom, ticks, toggle } from './animation-helpers';
@@ -259,5 +259,31 @@ describe('outils d’animation des gestes', () => {
     expect(pasted).toEqual({ t: 1.2, ease: 'snap', ...pose });
     // An empty pose is rest.
     expect(withPose(lean.keys[1]!, {})).toEqual({ t: 0.4, sound: 'click' });
+  });
+
+  test('courbes : les canaux utilisés seulement, la pose du jeu à chaque point, une marche droite pour une clé sèche', () => {
+    // Each channel back to the author's units, exactly, at its bounds.
+    for (const channel of gestureChannels) {
+      for (const value of [channel.min, channel.max]) expect(poseChannel(gesturePose({ keys: [{ t: 0, [channel.id]: value }] }, 0), channel.id), channel.id).toBe(value);
+    }
+    const curves = gestureCurves(nod, 2, 20);
+    expect(curves.map(curve => curve.id)).toEqual(['yaw', 'headPitch', 'neck']);
+    for (const curve of curves) {
+      // Every key is a point, at its value; every point is the robot's pose at that instant.
+      for (const at of nod.keys) expect(curve.points.find(([t]) => t === at.t)![1]).toBe(at[curve.id] ?? 0);
+      for (const [t, value] of curve.points) expect(value).toBeCloseTo(poseChannel(gesturePose(nod, t), curve.id), 9);
+      // In time order, from 0 to the span (held after the last key).
+      expect(curve.points.map(([t]) => t)).toEqual([...curve.points.map(([t]) => t)].sort((a, b) => a - b));
+      expect(curve.points[curve.points.length - 1]![0]).toBe(2);
+    }
+    // The « sèche » key at 1 s: 0 just before, 60 at the key — the step is upright.
+    const yaw = curves[0]!.points;
+    const step = yaw.findIndex(([t]) => t === 1);
+    expect(yaw[step - 1]![0]).toBeCloseTo(0.9999, 6);
+    expect(yaw[step - 1]![1]).toBe(0);
+    expect(yaw[step]![1]).toBe(60);
+    // A gesture at rest has no curve; a span of 0 neither.
+    expect(gestureCurves({ keys: [{ t: 0 }, { t: 1 }] }, 2)).toEqual([]);
+    expect(gestureCurves(nod, 0)).toEqual([]);
   });
 });

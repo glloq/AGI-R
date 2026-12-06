@@ -325,19 +325,22 @@ Ce qu’un animateur attend pour composer, sans changer le schéma (v45) :
 | **Copier la pose / Coller** | les canaux d’une clé, collés sur une autre clé (du même geste ou d’un autre). L’instant, l’arrivée et le son de la clé restent les siens | une étape (coller) |
 | **Repos** | tous les canaux de la clé à zéro | une étape |
 | **Frise des clés** | les clés posées à leur instant (♦ ; point au centre : clé avec son). Un clic choisit une clé ; la glisser change son instant, par pas de 0,05 s (Ctrl : au centième), jamais au‑delà de ses voisines. La tête de lecture suit « Jouer » et le curseur « Temps ». Les boutons des clés restent le chemin sans pointeur | une étape au relâcher |
+| **Courbes** | sous la frise, à la même échelle : la valeur de chaque canal utilisé au fil du temps, chacun contre sa propre borne (0 sur la ligne du milieu), les clés en traits fins ; une clé « sèche » fait une marche droite. Lues dans la pose même du robot (`gestureCurves`, `runtime/robot-gesture.ts`). Un clic ou un glisser sur les courbes déplace le **Temps** ; un canal de la légende se montre seul, un second clic les remontre tous | rien (vue seulement) |
 
 Dans la **Timeline**, l’action « Geste » d’une piste Robot porte le nom du geste et une barre de sa durée : on voit où il chevauche l’action suivante. Un geste absent est écrit « (absent) ». Le **Diagnostic** signale un geste coupé (`gesture-cut`, docs/39) : un geste, ou une réaction autre que « surprise », placé avant la fin du geste précédent de la même piste le remplace. L’avis donne l’instant de fin du geste coupé.
 
-Fonctions pures dans `content/animation/gesture.ts` : `duplicateGesture`, `mirrorGesture` (et `mirrorKey`, `mirrorLabel`), `retimeGesture`, `keyPose`, `withPose`. Les bornes des canaux échangés ou inversés par le miroir sont symétriques, donc un miroir est toujours valide.
+Fonctions pures dans `content/animation/gesture.ts` : `duplicateGesture`, `mirrorGesture` (et `mirrorKey`, `mirrorLabel`), `retimeGesture`, `keyPose`, `withPose`. Dans `runtime/robot-gesture.ts` : `gestureCurves` (points à 80 instants réguliers, à chaque clé et juste avant une clé sèche) et `poseChannel` (un canal d'une pose du robot, rendu aux unités de l'auteur, exact aux bornes). Les bornes des canaux échangés ou inversés par le miroir sont symétriques, donc un miroir est toujours valide.
 
 Tests :
 - `tests/robot-gesture.test.ts`, 4 tests :
   - miroir pose par pose aux instants clés et entre eux ;
   - durée, avec la pose à l’instant mis à l’échelle égale à l’originale ;
   - dupliquer, limite de 16 ;
-  - copier et coller, repos.
+  - copier et coller, repos ;
+  - courbes : canaux utilisés seulement, chaque point égal à la pose du robot, marche droite d'une clé sèche, aucune courbe au repos.
 - `tests/e2e/robot-gestures.spec.ts`, un parcours :
   - pose à 0,2 s entre deux clés ;
+  - courbes des deux canaux de « Montre à gauche », clic à 1 s (pose tenue, tête de lecture), un canal seul puis tous ;
   - durée doublée ;
   - pose copiée puis remise au repos ;
   - copie en miroir, puis Ctrl+Z ;

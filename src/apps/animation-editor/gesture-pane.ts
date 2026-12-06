@@ -3,7 +3,7 @@ import {
   mirrorGesture, mirrorLabel, retimeGesture, updateGesture, withPose, type GestureChannelId, type GestureKey, type RobotGesture,
 } from '../../content/animation/gesture';
 import { animationCues } from '../../content/animation/cues';
-import { gesturePose, gestureSounds } from '../../runtime/robot-gesture';
+import { gestureCurves, gesturePose, gestureSounds } from '../../runtime/robot-gesture';
 import { button, el, hint } from '../dom';
 import { icon } from '../icons';
 import { iconButton, numberInput, selectInput, textField, tidy } from './fields';
@@ -31,6 +31,13 @@ export interface GesturePanel {
 }
 
 const GROUPS = [['head', 'Tête et cou'], ['hull', 'Coque'], ['tracks', 'Chenilles']] as const;
+/** One colour per channel for the curves, in the channels' order (head warm, hull cool, tracks green). */
+const CURVE_COLORS: Readonly<Record<GestureChannelId, string>> = {
+  yaw: '#e8a25c', headPitch: '#e0d06a', headRoll: '#e57b7b', neck: '#c79be0',
+  lift: '#6fb7e8', pitch: '#7fd6d0', roll: '#9aa8f0', shift: '#5f8fd0',
+  leftLift: '#8fd47a', leftPitch: '#c2e07a', rightLift: '#5fc08f', rightPitch: '#a6d9a0',
+};
+const SVG = 'http://www.w3.org/2000/svg';
 
 export function mountGestures(bench: Workbench): GesturePanel {
   let chosen: string | undefined;
@@ -43,10 +50,19 @@ export function mountGestures(bench: Workbench): GesturePanel {
   /** The play head of the key strip (rebuilt by each render) and the seconds its width spans. */
   let head: HTMLElement | undefined;
   let span = 1;
+  /** The curves' play head (rebuilt by each render), and the one channel shown alone, if any. */
+  let curveHead: SVGLineElement | undefined;
+  let solo: GestureChannelId | undefined;
   function setHead(seconds: number | undefined) {
     if (!head) return;
     head.hidden = seconds === undefined;
     if (seconds !== undefined) head.style.left = `${(Math.min(seconds, span) / span) * 100}%`;
+    if (curveHead) {
+      curveHead.style.display = seconds === undefined ? 'none' : '';
+      const x = String(((Math.min(seconds ?? 0, span)) / span) * 1000);
+      curveHead.setAttribute('x1', x);
+      curveHead.setAttribute('x2', x);
+    }
   }
 
   const gestures = () => bench.animations().gestures ?? [];
@@ -205,6 +221,77 @@ export function mountGestures(bench: Workbench): GesturePanel {
     return track;
   }
 
+  /**
+   * The curves of the channels the gesture uses, over the strip's span (docs/36 § 12.7): each
+   * channel against its own bound (0 on the middle line), the keys as thin upright lines. A click or
+   * a drag on them moves the time (as the « Temps » slider: the pose is shown, nothing written). A
+   * channel of the legend shows it alone; again, all of them.
+   */
+  function curves(gesture: RobotGesture, seek: (seconds: number) => void) {
+    const box = el('div', { className: 'anim-gesture-curves' });
+    const lines = gestureCurves(gesture, span);
+    if (!lines.length) {
+      box.append(hint('Toutes les clés sont au repos : pas de courbe.'));
+      return box;
+    }
+    if (solo && !lines.some(line => line.id === solo)) solo = undefined;
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', '0 0 1000 100');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('role', 'img');
+    const named = lines.map(line => gestureChannels.find(channel => channel.id === line.id)!);
+    svg.setAttribute('aria-label', `Courbes : ${named.map(channel => channel.label).join(', ')}`);
+    svg.dataset.animGestureCurves = lines.map(line => line.id).join(' ');
+    const line = (x1: number, y1: number, x2: number, y2: number, className: string) => {
+      const item = document.createElementNS(SVG, 'line');
+      item.setAttribute('x1', String(x1));
+      item.setAttribute('y1', String(y1));
+      item.setAttribute('x2', String(x2));
+      item.setAttribute('y2', String(y2));
+      item.setAttribute('class', className);
+      svg.append(item);
+      return item;
+    };
+    line(0, 50, 1000, 50, 'anim-curve-zero');
+    gesture.keys.forEach((at, index) => { if (at.t <= span) line((at.t / span) * 1000, 0, (at.t / span) * 1000, 100, index === key ? 'anim-curve-key anim-curve-key-active' : 'anim-curve-key'); });
+    lines.forEach((curve, index) => {
+      const channel = named[index]!;
+      const bound = Math.max(Math.abs(channel.min), Math.abs(channel.max)) || 1;
+      const path = document.createElementNS(SVG, 'polyline');
+      path.setAttribute('points', curve.points.map(([t, value]) => `${((t / span) * 1000).toFixed(1)},${(50 - (value / bound) * 45).toFixed(2)}`).join(' '));
+      path.setAttribute('class', 'anim-curve');
+      path.setAttribute('stroke', CURVE_COLORS[curve.id]);
+      path.dataset.channel = curve.id;
+      if (solo && solo !== curve.id) path.setAttribute('opacity', '0.15');
+      svg.append(path);
+    });
+    curveHead = line(0, 0, 0, 100, 'anim-curve-head');
+    curveHead.style.display = 'none';
+    const at = (clientX: number) => {
+      const rect = svg.getBoundingClientRect();
+      return Math.round(Math.min(gestureDuration(gesture), Math.max(0, ((clientX - rect.left) / (rect.width || 1)) * span)) * 100) / 100;
+    };
+    svg.onpointerdown = event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      svg.setPointerCapture(event.pointerId);
+      seek(at(event.clientX));
+      svg.onpointermove = move => seek(at(move.clientX));
+      svg.onpointerup = () => { svg.onpointermove = null; svg.onpointerup = null; };
+    };
+    const legend = el('div', { className: 'anim-gesture-legend' });
+    lines.forEach((curve, index) => {
+      const channel = named[index]!;
+      const chip = button(channel.label.replace(/ \(.*\)$/, ''), () => { solo = solo === curve.id ? undefined : curve.id; bench.refresh(); }, `${channel.label} : ${solo === curve.id ? 'montrer toutes les courbes' : 'montrer cette courbe seule'}`);
+      chip.dataset.animGestureCurve = curve.id;
+      chip.style.setProperty('--curve', CURVE_COLORS[curve.id]);
+      chip.setAttribute('aria-pressed', String(solo === curve.id));
+      legend.append(chip);
+    });
+    box.append(svg, legend);
+    return box;
+  }
+
   function keyEditor(gesture: RobotGesture) {
     const at = gesture.keys[key]!;
     const box = el('div', { className: 'anim-gesture-key' });
@@ -337,7 +424,11 @@ export function mountGestures(bench: Workbench): GesturePanel {
         }
       }, { data: 'data-anim-gesture-key-remove', disabled: gesture.keys.length <= 1 });
       keys.append(addKey, dropKey);
-      section.append(el('div', { className: 'anim-sub' }, `Clés · ${tidy(gestureDuration(gesture))} s`), keys, strip(gesture), keyEditor(gesture));
+      const seek = (seconds: number) => {
+        scrub.value = String(seconds);
+        scrub.dispatchEvent(new Event('input'));
+      };
+      section.append(el('div', { className: 'anim-sub' }, `Clés · ${tidy(gestureDuration(gesture))} s`), keys, strip(gesture), curves(gesture, seek), keyEditor(gesture));
       if (playing === undefined) showKey(gesture, key);
       root.append(section);
     },

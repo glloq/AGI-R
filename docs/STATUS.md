@@ -1,5 +1,31 @@
 # État du prototype AGI-R
 
+## Animer : courbes des canaux d'un geste de R-01 (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `8e4f942`. Document : docs/36 § 12.7.
+
+**État : implémenté et testé (unitaire, navigateur). Non qualifié matériel.**
+
+- **Courbes** sous la frise des clés, à la même échelle de temps :
+  - la valeur de chaque canal utilisé, contre sa propre borne (0 sur la ligne du milieu) ;
+  - les clés en traits fins ;
+  - une clé « sèche » fait une marche droite.
+- **Interactions** :
+  - un clic ou un glisser déplace le « Temps » (pose montrée, rien n'est écrit) ;
+  - la tête de lecture suit « Jouer » et le curseur ;
+  - un canal de la légende se montre seul, un second clic les remontre tous.
+- **Source unique** : `gestureCurves` (`runtime/robot-gesture.ts`) lit `gesturePose`, la pose même du jeu. `poseChannel` la ramène aux unités de l'auteur (exact aux bornes). Aucun changement de schéma (v45).
+- **Tests** :
+  - `tests/robot-gesture.test.ts` (18) : chaque canal exact aux bornes, points égaux à la pose, marche d'une clé sèche, rien au repos ;
+  - `tests/e2e/robot-gestures.spec.ts` (3) : canaux de « Montre à gauche », clic à 1 s (pose tenue), canal seul puis tous.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe d'import ;
+  - vitest complet : 193 fichiers, 2 967 réussis, 2 ignorés ;
+  - `build` ; navigateur `robot-gestures` (3/3) ;
+  - capture 1366 × 768 regardée.
+- **Mesure** : 13 polylignes de 80 à 100 points, refaites seulement au rendu du panneau (pas à chaque image). Non mesurée finement.
+- **Prochaine tâche** : biseau arrondi (plusieurs segments) dans Meshs, ou une clé posée depuis la vue (gizmo sur la tête de R-01).
+
 ## Meshs : position de la coupe en boucle (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `437819d`. Document : docs/49 § 7.3 bis (arêtes).

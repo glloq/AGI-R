@@ -141,6 +141,25 @@ test('Animer : outils de geste — temps entre les clés, durée, copier la pose
   await expect(section).toHaveAttribute('data-anim-gesture-time', '0.2');
   await expect(canvas).toHaveAttribute('data-edit-robot-pose', '30,-5,0');
 
+  // The curves: the two channels used; a click at 1 s (the pose held) moves the time there.
+  const curves = section.locator('[data-anim-gesture-curves]');
+  await expect(curves).toHaveAttribute('data-anim-gesture-curves', 'yaw headPitch');
+  const graph = (await curves.boundingBox())!;
+  // Span of the strip and the curves: 1.8 × 1.25 = 2.25 s.
+  await page.mouse.click(graph.x + (graph.width * 1) / 2.25, graph.y + graph.height / 2);
+  await expect(section).toHaveAttribute('data-anim-gesture-time', /^(0\.99|1|1\.01)$/);
+  await expect(canvas).toHaveAttribute('data-edit-robot-pose', '60,-10,0');
+  // The curves' play head at 1 s (an upright line: no width, so checked by its place).
+  await expect(section.locator('.anim-curve-head')).not.toHaveCSS('display', 'none');
+  await expect(section.locator('.anim-curve-head')).toHaveAttribute('x1', /^44\d/);
+  // A channel of the legend alone, then all again.
+  await section.locator('[data-anim-gesture-curve="yaw"]').click();
+  await expect(section.locator('[data-anim-gesture-curve="yaw"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(section.locator('polyline[data-channel="headPitch"]')).toHaveAttribute('opacity', '0.15');
+  await expect(section.locator('polyline[data-channel="yaw"]')).not.toHaveAttribute('opacity', /./);
+  await section.locator('[data-anim-gesture-curve="yaw"]').click();
+  await expect(section.locator('polyline[data-channel="headPitch"]')).not.toHaveAttribute('opacity', /./);
+
   // Twice as slow: every key follows.
   await section.locator('[data-key="gesture.duration"]').fill('3.6');
   await section.locator('[data-key="gesture.duration"]').press('Enter');

@@ -485,7 +485,7 @@ Détail par fonction :
 - L'historique n'est pas persistant (il vit le temps de la session de l'atelier).
 - Textures, coutures UV, ancres : non implémentés (lots M07, M08, M10). Boîtes de collision : décor fixe seulement, alignées sur les axes (règle du moteur).
 - Pièces mobiles : pas de clips d'animation réglables dans l'atelier (ils restent possibles par import GLB) ; le pivot se déplace au gizmo en translation seulement (l'orientation de l'axe d'une pièce est celle de l'élément : la tourner, c'est tourner l'élément en Assemblage).
-- Palette du niveau : lue à l'ouverture de l'atelier (une salle modifiée pendant que l'atelier est ouvert ne la change qu'à la réouverture) ; pas de dégradé (il sortirait des couleurs du niveau) .
+- Palette du niveau : lue à l'ouverture de l'atelier (une salle modifiée pendant que l'atelier est ouvert ne la change qu'à la réouverture) ; pas de dégradé (il sortirait des couleurs du niveau).
 - Mesures sur matériel réel absentes.
 
 ## 24. Guide d'utilisation
