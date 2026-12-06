@@ -3,6 +3,7 @@ import {
   refChoices, repeatChoices, replaceCondition, setGroupMode, setPartField, speakerWords, termKinds, toggleNot, valueFromChoice, valueShape,
   type ConditionPath, type FieldSpec, type PartKind, type PartsContext, faceChoices as faceWords } from '../../content/terminal-parts';
 import { patternProblem, speakers, TERMINAL_LIMITS, type Matcher, type TerminalCondition, type TerminalEffect, type TerminalResponse } from '../../content/terminals';
+import type { RecipeChoice } from '../../content/terminal-recipes';
 import { area, button, check, choice, field, h, input, keyed, lines, options, without, type Pair } from './dom';
 
 /**
@@ -20,6 +21,10 @@ export interface FormContext {
   readonly messages: string;
   /** Keys of the `<details>` the author opened (kept across redraws). */
   readonly open: Set<string>;
+  /** The orders the terminal may give in the room (docs/48 § 6.6): none, no recipe offered. */
+  recipes?(): readonly RecipeChoice[];
+  /** Adds the recipe `choice` to the response at `key`, in one step. */
+  recipe?(key: string, choice: string): void;
 }
 
 type Item = Record<string, unknown>;
@@ -273,6 +278,7 @@ export function responseForm(context: FormContext, response: TerminalResponse, c
     conditionForm(context, response.if, value => set('if', value), `${key}.if`),
     h('h5', { textContent: 'Effets' }),
     effectsForm(context, response.effects, value => set('effects', value), `${key}.effects`),
+    ...recipeField(context, response, key),
     h('h5', { textContent: 'Ensuite' }),
     field('Aller au dialogue', choice(dialogues, goto?.dialogue, value => set('goto', value ? { dialogue: value } : undefined), 'Aller au dialogue', `${key}.goto`)),
   );
@@ -301,6 +307,19 @@ export function blankResponse(taken: readonly { id: string }[], base = 'reponse'
   let id = base;
   for (let index = 2; ids.has(id); index++) id = `${base}-${index}`;
   return { id, priority: 0, repeat: 'always', text: ['…'], as: 'terminal', effects: [] };
+}
+
+/**
+ * « Et faire dans la salle… » (docs/48 § 6.6, U6): one choice writes the request, the reaction of
+ * Automatiser that acts and confirms, and the wait of this response. Offered while the response
+ * waits for nothing (one confirmation per response).
+ */
+function recipeField(context: FormContext, response: TerminalResponse, key: string): Node[] {
+  const recipes = context.recipes?.() ?? [];
+  if (!context.recipe || response.await || !recipes.length) return [];
+  const pick = choice([['', '— choisir un objet et un ordre —'], ...recipes.map(item => [item.value, item.label] as const)], '', value => { if (value) context.recipe!(key, value); }, 'Et faire dans la salle', `${key}.recipe`);
+  pick.dataset.termRecipe = key;
+  return [field('Et faire dans la salle…', pick), h('p', { className: 'term-note', textContent: 'Écrit la demande, la réaction d’Automatiser qui agit puis confirme, et l’attente de la confirmation (groupe « Terminal du niveau » dans Automatiser).' })];
 }
 
 /** A list of responses, each folded under a line that reads it back. */

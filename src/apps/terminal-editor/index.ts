@@ -10,6 +10,7 @@ import {
 import { copyNodes, linkNodes, moveNodesBy, pasteNodes, removeNodes, renameNode } from '../../content/terminal-nodes';
 import { knownMessages, nodeTypeWords, type PartsContext } from '../../content/terminal-parts';
 import { terminalTemplates } from '../../content/terminal-templates';
+import { addRecipe, recipeChoices, RECIPE_GROUP } from '../../content/terminal-recipes';
 import { commandSentence, dialogueSentence, hintSentence, inboundSentence, variableSentence } from '../../content/terminal-sentences';
 import { programConditions, terminalsSchema, type Dialogue, type DialogueNode, type NodeType, type TerminalProgram } from '../../content/terminals';
 import { paintFace } from '../../rendering/console/face-painter';
@@ -127,6 +128,18 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     report,
     messages: 'term-messages',
     open,
+    recipes: () => (room() && program() ? recipeChoices(room()!, program()!.entity) : []),
+    recipe: (key, choice) => {
+      const document = room();
+      const current = program();
+      if (!document || !current) return;
+      // `general.greeting.0` → ['greeting', 0]: the form's key is the response's path.
+      const path = key.replace(/^general\./, '').split('.').map(part => (/^\d+$/.test(part) ? Number(part) : part));
+      try {
+        const made = addRecipe(document, current.id, path, choice);
+        if (commitRoom(made.room)) report(`Recette ajoutée : le terminal envoie « ${made.message} », Automatiser agit puis confirme (groupe « ${RECIPE_GROUP} »).`);
+      } catch (error) { report((error as Error).message); }
+    },
     update: (change, done) => update(change, done),
     json: (value, apply, label) => jsonEditor(value, apply, label),
     setNode: (change, done = 'Nœud modifié.') => {

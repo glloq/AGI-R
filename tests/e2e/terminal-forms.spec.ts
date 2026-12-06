@@ -57,6 +57,14 @@ test('page « Terminaux » : commande, condition, effet, scénario et graphe par
   await previewInput.fill('scan');
   await previewInput.press('Enter');
   await expect(dock.locator('[data-term-preview-history]')).toContainText('Balayage lancé.');
+  // « Et faire dans la salle… »: one choice writes the request, Automatiser's reaction, the wait.
+  await response.locator('[data-term-recipe]').selectOption('maint-door|on:in');
+  await expect(message).toContainText('Recette ajoutée');
+  await expect(response.locator('[data-term-recipe]')).toHaveCount(0);
+  await expect(response.getByLabel('Texte à la confirmation')).toHaveValue('« Porte de maintenance » : ouvrir, c’est fait.');
+  await previewInput.fill('scan');
+  await previewInput.press('Enter');
+  await expect(dock.locator('[data-term-preview-history]')).toContainText('« Porte de maintenance » : ouvrir, c’est fait.');
 
   // 2. A scenario written step by step, run: PASS.
   await openSection('test');
