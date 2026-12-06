@@ -16,7 +16,7 @@ export const GESTURE_LIMITS = { gestures: 16, keys: 16, duration: 10 } as const;
 export interface GestureChannel {
   readonly id: GestureChannelId;
   readonly label: string;
-  readonly unit: 'cm' | '°';
+  readonly unit: 'cm' | '°' | '%';
   readonly min: number;
   readonly max: number;
   readonly step: number;
@@ -29,6 +29,8 @@ export const gestureChannels = [
   { id: 'headPitch', label: 'Tête : lever (haut +)', unit: '°', min: -35, max: 35, step: 5, group: 'head' },
   { id: 'headRoll', label: 'Tête : pencher (droite +)', unit: '°', min: -25, max: 25, step: 5, group: 'head' },
   { id: 'neck', label: 'Cou : rentrer', unit: 'cm', min: -8, max: 0, step: 0.5, group: 'head' },
+  /** Schema v47: the lids over the visor's two lenses (0 % open, 100 % shut). */
+  { id: 'eyes', label: 'Yeux : fermer', unit: '%', min: 0, max: 100, step: 10, group: 'head' },
   { id: 'lift', label: 'Coque : hauteur', unit: 'cm', min: -3, max: 3, step: 0.5, group: 'hull' },
   { id: 'pitch', label: 'Coque : cabrer (avant +)', unit: '°', min: -8, max: 8, step: 1, group: 'hull' },
   { id: 'roll', label: 'Coque : pencher (droite +)', unit: '°', min: -8, max: 8, step: 1, group: 'hull' },

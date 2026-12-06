@@ -18,6 +18,7 @@ function poseOf(key: GestureKey | undefined): MoodPose {
     lift: cm(key.lift), pitch: deg(key.pitch), roll: deg(key.roll), shift: cm(key.shift),
     tracks: [{ lift: cm(key.leftLift), pitch: deg(key.leftPitch) }, { lift: cm(key.rightLift), pitch: deg(key.rightPitch) }],
     neck: cm(key.neck), yaw: deg(key.yaw), headPitch: deg(key.headPitch), headRoll: deg(key.headRoll),
+    eyes: (key.eyes ?? 0) / 100,
   };
 }
 
@@ -30,6 +31,7 @@ function blend(a: MoodPose, b: MoodPose, k: number): MoodPose {
       { lift: at(a.tracks[1].lift, b.tracks[1].lift), pitch: at(a.tracks[1].pitch, b.tracks[1].pitch) },
     ],
     neck: at(a.neck, b.neck), yaw: at(a.yaw, b.yaw), headPitch: at(a.headPitch, b.headPitch), headRoll: at(a.headRoll, b.headRoll),
+    eyes: at(a.eyes, b.eyes),
   };
 }
 
@@ -65,6 +67,7 @@ export function poseChannel(pose: MoodPose, id: GestureChannelId): number {
       case 'headPitch': return pose.headPitch / RAD;
       case 'headRoll': return pose.headRoll / RAD;
       case 'neck': return pose.neck * 100;
+      case 'eyes': return pose.eyes * 100;
       case 'lift': return pose.lift * 100;
       case 'pitch': return pose.pitch / RAD;
       case 'roll': return pose.roll / RAD;

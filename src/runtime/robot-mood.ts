@@ -22,6 +22,8 @@ export interface MoodPose {
   readonly yaw: number;
   readonly headPitch: number;
   readonly headRoll: number;
+  /** Eyes: 0 open, 1 shut (the lids close over the two lenses of the visor). */
+  readonly eyes: number;
 }
 
 export interface MoodTrack {
@@ -31,7 +33,7 @@ export interface MoodTrack {
 
 export const NEUTRAL_MOOD: MoodPose = {
   lift: 0, pitch: 0, roll: 0, shift: 0, tracks: [{ lift: 0, pitch: 0 }, { lift: 0, pitch: 0 }],
-  neck: 0, yaw: 0, headPitch: 0, headRoll: 0,
+  neck: 0, yaw: 0, headPitch: 0, headRoll: 0, eyes: 0,
 };
 
 /** Reactions to what the player did or to what happened near the robot. */
@@ -105,6 +107,8 @@ export const PERCHED_HEIGHT = 0.3;
 export const LOW_BATTERY = 0.2;
 const LOW_NECK = -0.012;
 const LOW_HEAD = -0.1;
+/** N1: the eyes half shut. */
+const LOW_EYES = 0.35;
 /**
  * T8: a ground steeper than this (rad, about 20 cm a metre) under the robot along its heading:
  * the head held low climbing, raised going down (ramps reach 0.29 rad, stairs 0.54).
@@ -178,11 +182,13 @@ function pose(partial: Partial<Omit<MoodPose, 'tracks'>> & { tracks?: readonly [
   return { ...NEUTRAL_MOOD, ...partial };
 }
 
-const SLEEP_POSE = pose({ lift: -0.02, neck: -0.08, headPitch: -0.4 });
-const DROWSY_POSE = pose({ neck: -0.03, headPitch: -0.15 });
+const SLEEP_POSE = pose({ lift: -0.02, neck: -0.08, headPitch: -0.4, eyes: 1 });
+const DROWSY_POSE = pose({ neck: -0.03, headPitch: -0.15, eyes: 0.6 });
 const EDGE_POSE = pose({ pitch: 0.05, neck: -0.04, headPitch: -0.1, tracks: [{ lift: 0, pitch: 0.04 }, { lift: 0, pitch: 0.04 }] });
 const FALLING_POSE = pose({ neck: -0.04, headPitch: 0.2 });
-const OFF_POSE = pose({ lift: -0.02, neck: -0.08, headPitch: -0.5 });
+const OFF_POSE = pose({ lift: -0.02, neck: -0.08, headPitch: -0.5, eyes: 1 });
+/** A blink: the lids shut and open again within `width` of a mood's normalised time around `at`. */
+const blink = (t: number, at: number, width = 0.08) => bell(clamp01((t - at) / width + 0.5));
 
 /**
  * The pose of one mood at `seconds` from its start. `headYaw` is where the head looks now
@@ -197,7 +203,7 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
     case 'glance': {
       // Left, right, back: one full turn of a sine, softened at both ends.
       const env = envelope(t, 0.15, 0.15);
-      return pose({ yaw: side * 0.7 * Math.sin(2 * Math.PI * t) * env, headPitch: 0.05 * env });
+      return pose({ yaw: side * 0.7 * Math.sin(2 * Math.PI * t) * env, headPitch: 0.05 * env, eyes: blink(t, 0.5) });
     }
     case 'look-player': {
       const env = envelope(t, 0.2, 0.2);
@@ -216,7 +222,8 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
       const half = (t * 2) % 1;
       const nod = half < 0.8 ? smooth(half / 0.8) : 1 - smooth((half - 0.8) / 0.2);
       const settle = smooth(t / 0.1);
-      return pose({ neck: -0.03 * settle, headPitch: -0.45 * nod * settle + DROWSY_POSE.headPitch * smooth((t - 0.9) / 0.1) });
+      // The lids fall with each nod and open with the jerk.
+      return pose({ neck: -0.03 * settle, headPitch: -0.45 * nod * settle + DROWSY_POSE.headPitch * smooth((t - 0.9) / 0.1), eyes: Math.max(0.9 * nod * settle, DROWSY_POSE.eyes * smooth((t - 0.9) / 0.1)) });
     }
     case 'drowsy':
       return DROWSY_POSE;
@@ -230,7 +237,7 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
     }
     case 'wake':
       // A start: the hull jumps up a little (the blend brings the neck back up meanwhile).
-      return pose({ lift: 0.01 * bell(t), pitch: 0.03 * bell(t) });
+      return pose({ lift: 0.01 * bell(t), pitch: 0.03 * bell(t), eyes: blink(t, 0.6, 0.5) * 0.5 });
     case 'vertigo': {
       // Looks down over the edge, recoils, shivers; then holds the edge pose.
       const look = t < 0.4 ? smooth(t / 0.4) : 1 - smooth((t - 0.4) / 0.2);
@@ -250,7 +257,7 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
       // The head draws two small circles, slowing down.
       const env = 1 - smooth(t);
       const angle = 4 * Math.PI * t;
-      return pose({ headPitch: 0.12 * Math.sin(angle) * env, headRoll: 0.15 * Math.cos(angle) * env, yaw: 0.1 * Math.sin(angle / 2) * env });
+      return pose({ headPitch: 0.12 * Math.sin(angle) * env, headRoll: 0.15 * Math.cos(angle) * env, yaw: 0.1 * Math.sin(angle / 2) * env, eyes: 0.5 * env });
     }
     case 'yes':
       return pose({ headPitch: -0.3 * bell(t) });
@@ -289,7 +296,7 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
       const look = envelope((t - 0.55) / 0.45, 0.3, 0.35);
       return pose({
         lift: -0.018 * sigh, neck: -0.022 * sigh, headPitch: -0.4 * sigh + 0.22 * look,
-        yaw: side * 1.2 * look, headRoll: side * 0.12 * look,
+        yaw: side * 1.2 * look, headRoll: side * 0.12 * look, eyes: 0.5 * sigh,
       });
     }
     case 'reach': {
@@ -398,6 +405,7 @@ export function mix(a: MoodPose, b: MoodPose, k: number): MoodPose {
       { lift: at(a.tracks[1].lift, b.tracks[1].lift), pitch: at(a.tracks[1].pitch, b.tracks[1].pitch) },
     ],
     neck: at(a.neck, b.neck), yaw: at(a.yaw, b.yaw), headPitch: at(a.headPitch, b.headPitch), headRoll: at(a.headRoll, b.headRoll),
+    eyes: at(a.eyes, b.eyes),
   };
 }
 
@@ -593,7 +601,7 @@ export class RobotMood {
     const playing = this.playing;
     let target = playing ? moodPose(playing, now - playing.start, this.headYaw) : NEUTRAL_MOOD;
     // N1: a low battery lowers the head and the neck under every mood (added, held: no frame of its own).
-    if (this.low) target = { ...target, neck: target.neck + LOW_NECK, headPitch: target.headPitch + LOW_HEAD };
+    if (this.low) target = { ...target, neck: target.neck + LOW_NECK, headPitch: target.headPitch + LOW_HEAD, eyes: Math.max(target.eyes, LOW_EYES) };
     // T8: on a steep slope, the head low climbing, up going down (added under every mood, held).
     if (this.inclined) target = { ...target, neck: target.neck + INCLINE_NECK, headPitch: target.headPitch - this.inclined * INCLINE_HEAD };
     if (this.from) {

@@ -1392,6 +1392,7 @@ export function startSession(
         editPose = pose;
         // Visible to tests and diagnostics: head turn and pitch shown (degrees), or rest.
         expose('editRobotPose', pose ? `${Math.round(pose.yaw * 180 / Math.PI)},${Math.round(pose.headPitch * 180 / Math.PI)},${Math.round(pose.headRoll * 180 / Math.PI)}` : 'rest');
+        expose('editRobotEyes', pose ? String(Math.round(pose.eyes * 100)) : 'rest');
         drawnSignature = undefined;
         wake();
       },

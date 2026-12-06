@@ -21,6 +21,8 @@ const steel = rgb('#4e585e');
 /** Track axle height (centre of the end wheels) at rest, and the chassis pivot height. */
 const AXLE = 0.068;
 const CHASSIS_PIVOT = 0.1;
+/** Height of the visor's lenses in the head's tilt frame (they shut towards it). */
+const EYE_MIDDLE = 0.003;
 /** How far the hull sinks onto the tracks while a jump charges (m). */
 const CROUCH = 0.035;
 const TRACK_X = 0.165;
@@ -112,6 +114,8 @@ export class LowPolyRobot {
   private readonly tilt = new Group();
   private readonly neck: Mesh;
   private readonly jaws: Mesh;
+  /** The two lenses of the visor: shut by squashing them (`closeEyes`). */
+  private readonly eyes: Mesh;
   /** Grousers of each track (one instanced mesh per side, one draw call each). */
   private readonly grousers: InstancedMesh[] = [];
   private readonly matrix = new Matrix4();
@@ -236,7 +240,7 @@ export class LowPolyRobot {
       m.box([0, 0.048, 0.02], [0.05, 0.016, 0.05], white);
       for (const side of [-1, 1]) m.box([side * 0.108, 0, 0.005], [0.016, 0.05, 0.07], yellowDark);
     });
-    add(this.tilt, m => {
+    this.eyes = add(this.tilt, m => {
       for (const side of [-1, 1]) m.box([side * 0.045, 0.003, -0.08], [0.045, 0.022, 0.006], lens);
     }, glow);
     // Gripper jaws, shown while holding an object.
@@ -292,6 +296,17 @@ export class LowPolyRobot {
     this.chassis.position.x += mood.shift;
     this.chassis.rotation.x += mood.pitch;
     this.chassis.rotation.z += mood.roll;
+  }
+
+  /**
+   * Eyes from open (0) to shut (1): the lenses squashed about their own middle (2.2 cm high,
+   * 3 mm left at 1 so that a lit visor still reads as a robot asleep, not as a broken one).
+   */
+  closeEyes(closed: number) {
+    const open = 1 - 0.85 * Math.max(0, Math.min(1, closed));
+    if (this.eyes.scale.y === open) return;
+    this.eyes.scale.y = open;
+    this.eyes.position.y = EYE_MIDDLE * (1 - open);
   }
 
   /** Neck height offset (metres, from the rest pose), head yaw, pitch and lean to the right (radians). */

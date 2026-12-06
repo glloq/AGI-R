@@ -736,6 +736,7 @@ export class View {
     // A mood adds to the aim, within the neck's travel and the head's limits.
     const express = (mood: MoodPose) => {
       this.lowPoly.express(mood);
+      this.lowPoly.closeEyes(mood.eyes);
       this.lowPoly.pointHead(Math.max(HEAD.min, world.body.head + mood.neck),
         clampAngle(look.yaw + mood.yaw, AIM.yaw), clampAngle(look.pitch + mood.headPitch, AIM.pitch), clampAngle((look.roll ?? 0) + mood.headRoll, AIM.roll));
     };

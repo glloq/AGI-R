@@ -43,7 +43,7 @@ export interface GesturePanel {
 const GROUPS = [['head', 'Tête et cou'], ['hull', 'Coque'], ['tracks', 'Chenilles']] as const;
 /** One colour per channel for the curves, in the channels' order (head warm, hull cool, tracks green). */
 const CURVE_COLORS: Readonly<Record<GestureChannelId, string>> = {
-  yaw: '#e8a25c', headPitch: '#e0d06a', headRoll: '#e57b7b', neck: '#c79be0',
+  yaw: '#e8a25c', headPitch: '#e0d06a', headRoll: '#e57b7b', neck: '#c79be0', eyes: '#7fe0ff',
   lift: '#6fb7e8', pitch: '#7fd6d0', roll: '#9aa8f0', shift: '#5f8fd0',
   leftLift: '#8fd47a', leftPitch: '#c2e07a', rightLift: '#5fc08f', rightPitch: '#a6d9a0',
 };

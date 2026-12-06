@@ -16,7 +16,7 @@ const reaction = (mood: string) => ({
 
 describe('« Réagir » : humeurs de R-01 au choix de l’auteur (v46)', () => {
   test('v45 → v46 à l’identique', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(46);
+    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(46);
     const base = roomSchema.parse(animatedRoom({ entities: [toggle('s')] }));
     expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 45 }))).toEqual(base);
   });

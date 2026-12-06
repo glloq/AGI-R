@@ -1,5 +1,37 @@
 # État du prototype AGI-R
 
+## Les yeux de R‑01 : gestes et humeurs (schéma v47, 2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`. Document : docs/36 § 12.9.
+
+**État : implémenté et testé (navigateur en rendu logiciel ; mouvements non relus par le concepteur).**
+
+- Un canal « Yeux : fermer » (0 à 100 %) dans les gestes d'Animer ; la vue le montre sur R‑01 en glissant le curseur.
+- Les humeurs ferment les yeux : endormi, panne, somnolent (60 %), un clignement en regardant autour, mi‑clos quand R‑01 est étourdi, découragé ou à court de batterie.
+- Le modèle low poly écrase les deux lentilles de la visière ; un trait reste. Aucune image de plus.
+- Schéma de salle **v47** ; migration v46 → v47 à l'identique.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe d'imports : 0 erreur ; vitest complet : 208 fichiers, **3113 passés**, 2 ignorés (dont `robot-eyes.test.ts`, 4, et `mesh-symmetry-axes.test.ts`, 10) ;
+  - e2e : `robot-gestures.spec.ts` 13 passés (dont « Yeux : fermer »), `robot-mood.spec.ts` 9 passés ;
+  - capture : yeux ouverts puis fermés sur R‑01 dans Animer, relue.
+- **Prochaine tâche** : à choisir après audit.
+
+## Meshs : plan de la symétrie au choix, X, Y ou Z (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`. Document : docs/49 § 7.3 sexies.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- Une liste X / Y / Z à côté du bouton Symétrie, en Modélisation et en Peinture, choisit le plan : gauche‑droite, haut‑bas ou avant‑arrière. Le bouton et les messages nomment le plan.
+- Tout ce que faisait la Symétrie X marche sur le plan choisi : points qui suivent, commandes qui changent la forme, Symétriser, Image, coupe en boucle, couteau (et leurs aperçus), relier deux points, pinceau, remplissage.
+- Les fonctions de géométrie prennent l'axe en dernier paramètre, X par défaut : les appels existants ne changent pas.
+- Docs/36 : S2 « bruit fort » et « objet qui tombe » notés sans objet dans le moteur actuel (aucun objet ne tombe, les sons ne sont pas situés). Docs/49 : la matrice des lots corrigée (couteau et clips implémentés).
+- **Mesure** (Node) : `mirrorFollow` sur 1 280 faces, 40 points, 60 pas : 0,57 à 0,73 ms médian selon l'axe, 2,2 ms au plus au 95ᵉ centile. Même coût qu'avant.
+- **Vérifications** :
+  - `tests/mesh-symmetry-axes.test.ts` (10) ; la chasse de `mesh-editor-chaos.test.ts` change aussi de plan ;
+  - e2e Meshs complet (40 tests, 1 worker) : 38 passés, 2 échecs relancés seuls et passés (`meshs-paint` « Symétrie X », pipette prise avant la fin du tour de caméra ; `meshs-recovery`, 12 brouillons au lieu de 11, déjà vu dans la suite complète précédente) ; `meshs-symmetry.spec.ts` « le plan se choisit » passé.
+- **Prochaine tâche** : les yeux de R‑01 (entrée suivante).
+
 ## Humeurs de R‑01 : T8 pente forte, T10 entrée dans le noir (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `f5da95c`. Document : docs/36 § 11.

@@ -544,3 +544,32 @@ test('Animer : « Réagir » propose les humeurs de R-01 (v46) et l’aperçu de
   await expect(canvas).not.toHaveAttribute('data-edit-robot-pose', 'rest');
   await expect(canvas).toHaveAttribute('data-edit-robot-pose', 'rest', { timeout: 5_000 });
 });
+
+test('Animer : « Yeux : fermer » (v47) — le curseur ferme les yeux de R-01 dans la vue, la clé le garde', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  page.on('dialog', dialog => void dialog.accept());
+  await page.goto('./?page=sandbox');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await switchMode(page);
+  await page.locator('[data-animate-mode]').click();
+  await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-anim-tab="robot"]').click();
+  const section = page.locator('[data-anim-gestures]');
+  await page.locator('[data-anim-gesture-new]').click();
+  await expect(canvas).toHaveAttribute('data-edit-robot-eyes', '0');
+  await section.locator('[data-anim-gesture-key="1"]').click();
+  const eyes = section.locator('[data-key="gesture.ch.eyes"]');
+  await expect(eyes).toHaveValue('0');
+  // Dragged (input): seen on the robot at once; released (change): written in the key.
+  await eyes.fill('100');
+  await expect(canvas).toHaveAttribute('data-edit-robot-eyes', '100');
+  await eyes.dispatchEvent('change');
+  await expect(page.locator('[data-anim-message]')).toContainText('Yeux : fermer : 100 %');
+  await section.locator('[data-anim-gesture-key="0"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-robot-eyes', '0');
+  await section.locator('[data-anim-gesture-key="1"]').click();
+  await expect(eyes).toHaveValue('100');
+  await expect(canvas).toHaveAttribute('data-edit-robot-eyes', '100');
+});

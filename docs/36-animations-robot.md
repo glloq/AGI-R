@@ -215,7 +215,7 @@ Déclencheurs : les mêmes que les sons (`cueForSignal`, `cueForAction`), plus l
 | Énergie : N2 panne, N3 remise en marche (réveil) | | Implémenté |
 | T8 pente forte (2026-12-06) | `World.groundPitch()` (lecture seule : angle de la rampe ou de l’escalier sous le robot dans son sens de marche), `inclineOf`, `STEEP_SLOPE` = 0,19 rad ; fait `incline` | Implémenté, testé. Au‑delà de 19 cm par mètre (rampes jusqu’à 30 cm/m, escaliers jusqu’à 60 cm/m) : tête plus basse en montée, levée en descente, cou un peu rentré. Ajouté à l’humeur jouée comme N1, en fondu, tenu (aucune image de plus). Rien en l’air ni en animations réduites. Note : la limite du châssis (`CHASSIS.maxPitch` 0,18 à 45 % de la pente) n’est jamais atteinte par les rampes autorisées ; le seuil est donc pris sur la pente du sol. Exposé en `data-robot-incline` |
 | T10 entrée dans le noir (2026-12-06) | `World.inDark()` (lecture seule) ; humeur `dark` (1,2 s) ; session | Implémenté, testé. Seulement dans une salle sombre (sans soleil, ambiance ≤ 0,6, `DIM_AMBIENT`) qui a des lumières : lampe du robot éteinte, aucune lumière allumée n’atteint l’œil (mêmes tests géométriques que les capteurs de lumière). Regardé de nouveau tous les 10 cm parcourus ; oublié quand une lumière ou la lampe change (la pièce qui s’éteint autour du robot immobile est S2). Cou rentré, tête qui balaie d’un côté puis de l’autre. Mesure (Node) : `inDark` 0,036 ms médiane, 0,56 ms max avec 16 lumières et 100 obstacles |
-| S2 (bruit fort, objet qui tombe) | | À faire |
+| S2 (bruit fort, objet qui tombe) | | Sans objet dans le moteur actuel (2026-12-06) : aucun objet ne tombe (les objets n’ont pas de gravité, seul le robot tombe) et les sons ne sont pas situés dans la salle (pas de distance à mesurer). Quand une salle fait un bruit fort par une animation, l’auteur ajoute « Réagir → peur » au même instant (piste Robot d’Animer ou réaction d’Automatiser). À reprendre si des objets tombants ou des sons situés arrivent |
 
 Tests :
 - `tests/robot-mood.test.ts` : paliers de l’attente, réveil, interruption en moins de 0,2 s, vertige seulement au bord après D, animations réduites, priorités et panne, chute, surprise, cou jamais au-dessus de sa hauteur, mêmes poses à 20 et à 30 Hz, réactions aux actions, `dropAhead` sans effet sur l’état, schéma v15.
@@ -249,6 +249,7 @@ Chaque clé donne un instant (0 à 10 s) et tout ou partie des canaux ci‑desso
 | | lever (haut +) | ±35° |
 | | pencher (droite +) | ±25° |
 | | rentrer le cou | −8 à 0 cm (jamais au‑dessus de sa hauteur) |
+| | fermer les yeux (v47) | 0 à 100 % |
 | Coque | hauteur | ±3 cm |
 | | cabrer, pencher | ±8° |
 | | glisser | ±3 cm |
@@ -408,3 +409,20 @@ L’action « Réagir » d’une piste Robot (Animer) et d’une réaction (Auto
 - Aperçu dans Animer : choisir une humeur dans « Réagir » (liste de la piste Robot ou inspecteur) la joue une fois sur R‑01 dans la vue. Quand la Timeline lit une action « Réagir », R‑01 joue l’humeur dans la vue de l’atelier, avec la pose même du jeu (`moodPose`, fonction du temps seul, une pose toutes les 50 ms), puis revient au repos. Comme pour les gestes, l’aperçu ne connaît pas les priorités du jeu : une action suivante remplace la précédente.
 - Tests : `tests/robot-react-moods.test.ts` (migration ; les 16 humeurs acceptées dans une animation et dans une réaction, une inconnue refusée ; mots dans Animer et Automatiser, durée, lecture).
 - Navigateur : `tests/e2e/robot-gestures.spec.ts`, « Réagir propose les humeurs… » (16 choix ; « Fier » choisi : joué une fois dans la vue ; « Choc » choisi, lu depuis la Timeline : la pose de R‑01 change, puis repos).
+
+### 12.9 Les yeux de R‑01 (schéma v47, 2026-12-06)
+
+Les deux lentilles de la visière se ferment : écrasées autour de leur milieu, il en reste un trait (15 % de leur hauteur), pour qu'un robot endormi se lise encore comme un robot.
+
+- **Gestes** : canal « Yeux : fermer », de 0 % (ouverts) à 100 % (fermés), dans le groupe Tête. Il s'interpole comme les autres canaux (arrivée douce, régulière ou sèche). Le miroir d'un geste le garde tel quel. Courbe bleu clair dans l'aperçu des courbes.
+- **Humeurs** (`MoodPose.eyes`, 0 ouverts à 1 fermés) :
+  - endormi, respiration du sommeil, panne : fermés ; s'endormir et s'éteindre les ferment peu à peu ;
+  - somnolent : à 60 % ; en somnolant, les paupières tombent à chaque hochement et se rouvrent au sursaut ;
+  - coup d'œil : un clignement au milieu ; réveil : un clignement ;
+  - étourdi après une chute, découragé : mi‑clos ;
+  - batterie faible (N1) : au moins 35 %, sous toutes les humeurs.
+- **Coût** : aucune image de plus. Les yeux bougent seulement pendant des humeurs déjà animées, ou restent fixes (tenue).
+- **Schéma v47** : `eyes` est un canal optionnel des clés ; migration v46 → v47 à l'identique.
+- **Tests** : `tests/robot-eyes.test.ts` (4 : canal, bornes, migration, miroir ; pose d'un geste ; humeurs ; le modèle écrase les lentilles autour de leur milieu) ; e2e `robot-gestures.spec.ts` « Yeux : fermer » (le curseur ferme les yeux de R‑01 dans la vue, `data-edit-robot-eyes`, la clé le garde).
+- **Limite** : pas de paupière dessinée ni d'expression des yeux (colère, surprise) ; seulement l'ouverture.
+
