@@ -117,6 +117,8 @@ export type Condition = z.infer<typeof conditionSchema>;
 export const terminalEvents = [
   'connected', 'disconnected', 'command', 'choice', 'accepted', 'rejected', 'shown', 'hint',
   'dialogue-start', 'dialogue-end', 'variable', 'mode', 'received',
+  /** v44 (docs/49): a thread of discussion is told (its id as detail). */
+  'topic',
 ] as const;
 export type TerminalEvent = (typeof terminalEvents)[number];
 /** How the atelier phrases a terminal event (« quand le terminal … »). */
@@ -124,7 +126,7 @@ export const terminalEventWords: Readonly<Record<TerminalEvent, string>> = {
   connected: 'reçoit une connexion', disconnected: 'est quitté', command: 'reçoit une commande', choice: 'reçoit un choix',
   accepted: 'accepte une réponse', rejected: 'refuse une réponse', shown: 'affiche un message', hint: 'donne un indice',
   'dialogue-start': 'commence un dialogue', 'dialogue-end': 'termine un dialogue', variable: 'change une variable',
-  mode: 'change de mode', received: 'reçoit un signal',
+  mode: 'change de mode', received: 'reçoit un signal', topic: 'raconte un fil de discussion',
 };
 
 /** What Automatiser may ask of a terminal (v41): messages, dialogues, modes, commands, hints… */

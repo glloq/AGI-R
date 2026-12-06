@@ -32,11 +32,11 @@ function connected(world: World, entity = 'console-main') {
 
 describe('schéma v41', () => {
   it('migre une salle v40 à l’identique et refuse les références cassées', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(43);
+    expect(ROOM_SCHEMA_VERSION).toBe(44);
     const old = { ...room(), schemaVersion: 40, terminals: undefined, terminalScenarios: undefined };
     delete (old as Record<string, unknown>).terminals;
     delete (old as Record<string, unknown>).terminalScenarios;
-    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 43 });
+    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 44 });
     const broken = structuredClone(room());
     broken.terminals![0]!.commands[0]!.responses.push({ id: 'x', priority: 0, repeat: 'always', text: [], as: 'terminal', effects: [{ do: 'unlock-hint', hint: 'absent' }] });
     broken.terminals![0]!.dialogues[0]!.nodes[2] = { id: 'who', type: 'message', text: ['…'], as: 'terminal', repeat: 'always', next: 'nowhere' };

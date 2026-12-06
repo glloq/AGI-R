@@ -33,6 +33,8 @@ const word = z.string().check(z.regex(/^[^\s]{1,24}$/));
 export const TERMINAL_LIMITS = {
   terminals: 16, dialogues: 32, nodes: 96, choices: 8, commands: 48, aliases: 8, responses: 12, variants: 6,
   effects: 12, hints: 24, inbound: 24, variables: 24, depth: 3, terms: 8, queue: 16, scenarios: 32, scenarioSteps: 64,
+  /** v44 (docs/49): threads of discussion and named logic blocks. */
+  topics: 32, blocks: 24,
   /** Lines a terminal keeps for the next visit (the session's history; the UI shows at most 200). */
   history: 60,
   /** Effects and nodes one step of a terminal may run: a dialogue that never waits stops there. */
@@ -77,6 +79,14 @@ const terminalTermSchema = z.union([
   z.strictObject({ received: id }),
   /** An argument of the command typed (0 is the first after the name): present, or equal to a word. */
   z.strictObject({ arg: int(0, 3), equals: z.optional(text(1, 40)) }),
+  /** v44 (docs/49): the robot is in this zone (a presence detector of the room: zone, plate, camera…). */
+  z.strictObject({ zone: id, is: z.boolean() }),
+  /** v44: this step of the level's objectives is reached (or not yet). */
+  z.strictObject({ objective: id, done: z.boolean() }),
+  /** v44: this named block of the program is true (or false): a condition written once, used anywhere. */
+  z.strictObject({ block: id, is: z.boolean() }),
+  /** v44: this thread of discussion was already told (or not yet). */
+  z.strictObject({ topic: id, told: z.boolean() }),
 ]);
 export type TerminalTerm = Term | z.infer<typeof terminalTermSchema>;
 export type TerminalCondition = TerminalTerm
@@ -481,6 +491,42 @@ const approachSchema = z.strictObject({
 });
 export type Approach = z.infer<typeof approachSchema>;
 
+// ---- Threads of discussion and named blocks (v44, docs/49) ----------------------------------------
+
+/**
+ * When a thread is told: at the next connection where its condition holds (`connection`), or as
+ * soon as its condition becomes true (`live`) — said at once when the player is there and nothing
+ * else is being told, otherwise at the next free moment or connection.
+ */
+export const topicTriggers = ['connection', 'live'] as const;
+export type TopicTrigger = (typeof topicTriggers)[number];
+
+const topicSchema = z.strictObject({
+  id,
+  label: text(1, 80),
+  /** A free name grouping the list (« Accueil », « Énigme du sas »…). */
+  group: z.optional(text(1, 40)),
+  when: z._default(z.enum(topicTriggers), 'connection'),
+  /** What must be true: the trigger variables (first visit, zone, puzzle solved…), as blocks. */
+  if: z.optional(condition),
+  /** Higher first when several threads may be told; same priority, the first of the list. */
+  priority: z._default(int(0, 99), 0),
+  /** Told once in the game (the default), or each time its moment comes again. */
+  once: z._default(z.boolean(), true),
+  /** What is told: words, effects, and usually a conversation (`goto`). */
+  response: responseSchema,
+});
+export type TerminalTopic = z.infer<typeof topicSchema>;
+
+/** A condition with a name, written once and used by threads, responses, commands, hints… */
+const blockSchema = z.strictObject({
+  id,
+  label: text(1, 60),
+  note: z.optional(text(1, 200)),
+  if: condition,
+});
+export type TerminalBlock = z.infer<typeof blockSchema>;
+
 // ---- The program --------------------------------------------------------------------------------
 
 const programSchema = z.strictObject({
@@ -503,6 +549,10 @@ const programSchema = z.strictObject({
   greeting: z._default(list(responseSchema, 0, TERMINAL_LIMITS.responses), []),
   /** The dialogue that starts at each connection (after the greeting), if any. */
   start: z.optional(id),
+  /** v44 (docs/49): threads of discussion, each told when its condition says so. */
+  topics: z._default(list(topicSchema, 0, TERMINAL_LIMITS.topics), []),
+  /** v44: named conditions (« Énigme du sas résolue »), the bricks of the other conditions. */
+  blocks: z._default(list(blockSchema, 0, TERMINAL_LIMITS.blocks), []),
   idleFace: z.optional(z.enum(faceIds)),
   offText: z.optional(text(1, 200)),
   lockedText: z.optional(text(1, 200)),
@@ -580,6 +630,8 @@ export interface TerminalRoom {
 
 /** Entities a program may drive. */
 export const terminalEntityTypes = ['ai-console', 'terminal'] as const;
+/** Detectors a « zone » term may name (docs/49): they say whether the robot is there. */
+export const presenceTypes = ['zone', 'plate', 'weight-plate', 'facing-sensor', 'security-camera'] as const;
 
 /** Every effect of a program, with where it is (for validation and the Lab's reading). */
 export function* programEffects(program: TerminalProgram): Generator<{ effect: TerminalEffect; path: (string | number)[] }> {
@@ -594,6 +646,7 @@ export function* programEffects(program: TerminalProgram): Generator<{ effect: T
     yield* ofResponse(command.otherwise, ['commands', c, 'otherwise']);
   }
   for (const [index, inbound] of program.inbound.entries()) yield* ofResponse(inbound.response, ['inbound', index, 'response']);
+  for (const [index, topic] of program.topics.entries()) yield* ofResponse(topic.response, ['topics', index, 'response']);
   for (const [d, dialogue] of program.dialogues.entries()) {
     for (const [n, node] of dialogue.nodes.entries()) {
       const path = ['dialogues', d, 'nodes', n];
@@ -629,6 +682,11 @@ export function* programConditions(program: TerminalProgram): Generator<{ condit
     yield* of(inbound.response.if, ['inbound', index, 'response', 'if']);
   }
   yield* of(program.approach?.if, ['approach', 'if']);
+  for (const [index, topic] of program.topics.entries()) {
+    yield* of(topic.if, ['topics', index, 'if']);
+    yield* of(topic.response.if, ['topics', index, 'response', 'if']);
+  }
+  for (const [index, block] of program.blocks.entries()) yield* of(block.if, ['blocks', index, 'if']);
   for (const [d, dialogue] of program.dialogues.entries()) {
     for (const [n, node] of dialogue.nodes.entries()) {
       const path = ['dialogues', d, 'nodes', n];
@@ -648,6 +706,37 @@ export function* programResponses(program: TerminalProgram): Generator<{ respons
     if (command.otherwise) yield { response: command.otherwise, path: ['commands', c, 'otherwise'] };
   }
   for (const [index, inbound] of program.inbound.entries()) yield { response: inbound.response, path: ['inbound', index, 'response'] };
+  for (const [index, topic] of program.topics.entries()) yield { response: topic.response, path: ['topics', index, 'response'] };
+}
+
+/**
+ * The leaves of a condition with the named blocks it uses opened (each block once: a cycle is the
+ * validator's error, never an endless walk). What a thread really reads in the room.
+ */
+export function* expandedTerms(program: Pick<TerminalProgram, 'blocks'>, item: TerminalCondition | undefined, seen = new Set<string>()): Generator<TerminalTerm> {
+  for (const term of conditionTerms(item)) {
+    yield term;
+    if ('block' in term && !seen.has(term.block)) {
+      seen.add(term.block);
+      yield* expandedTerms(program, program.blocks.find(block => block.id === term.block)?.if, seen);
+    }
+  }
+}
+
+/** The blocks a block uses, directly or through others, in a cycle with itself: the first found. */
+export function blockCycle(program: Pick<TerminalProgram, 'blocks'>, start: string): string[] | undefined {
+  const blocks = new Map(program.blocks.map(block => [block.id, block]));
+  const walk = (id: string, path: string[]): string[] | undefined => {
+    for (const term of conditionTerms(blocks.get(id)?.if)) {
+      if (!('block' in term)) continue;
+      if (term.block === start) return [...path, term.block];
+      if (path.includes(term.block)) continue;
+      const found = walk(term.block, [...path, term.block]);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  return walk(start, [start]);
 }
 
 /** What may follow a word the player typed, normalized as the terminal compares it. */
@@ -697,6 +786,14 @@ export function validateTerminals(room: TerminalRoom, issue: (path: (string | nu
     unique(program.hints, [...base, 'hints'], 'indices');
     unique(program.inbound, [...base, 'inbound'], 'réactions');
     unique(program.variables, [...base, 'variables'], 'variables');
+    unique(program.topics, [...base, 'topics'], 'fils de discussion');
+    unique(program.blocks, [...base, 'blocks'], 'blocs');
+    const blocks = new Set(program.blocks.map(block => block.id));
+    const topics = new Set(program.topics.map(topic => topic.id));
+    program.blocks.forEach((block, at) => {
+      const cycle = blockCycle(program, block.id);
+      if (cycle) issueAt(['blocks', at, 'if'], `Le bloc « ${block.label} » se lit lui-même : ${cycle.join(' → ')}.`);
+    });
     const dialogues = new Map(program.dialogues.map(dialogue => [dialogue.id, dialogue]));
     const commands = new Set(program.commands.map(command => command.id));
     const hints = new Set(program.hints.map(hint => hint.id));
@@ -751,6 +848,13 @@ export function validateTerminals(room: TerminalRoom, issue: (path: (string | nu
         else if ('dialogue' in term && !dialogues.has(term.dialogue)) issueAt(path, `La condition nomme un dialogue absent : « ${term.dialogue} ».`);
         else if ('hint' in term && !hints.has(term.hint)) issueAt(path, `La condition nomme un indice absent : « ${term.hint} ».`);
         else if (('carries' in term && !entities.has(term.carries)) || ('disk' in term && !entities.has(term.disk))) issueAt(path, 'La condition nomme un objet absent de la salle.');
+        else if ('zone' in term) {
+          const zone = entities.get(term.zone);
+          if (!zone) issueAt(path, `La condition nomme une zone absente : « ${term.zone} ».`);
+          else if (!(presenceTypes as readonly string[]).includes(zone.mechanism?.type ?? '')) issueAt(path, `« ${zone.label} » ne détecte pas le robot (zone, plaque, caméra…).`);
+        } else if ('objective' in term && !objectives.has(term.objective)) issueAt(path, `La condition nomme une étape d’objectif absente : « ${term.objective} ».`);
+        else if ('block' in term && !blocks.has(term.block)) issueAt(path, `La condition nomme un bloc absent : « ${term.block} ».`);
+        else if ('topic' in term && !topics.has(term.topic)) issueAt(path, `La condition nomme un fil absent : « ${term.topic} ».`);
       }
     }
     program.dialogues.forEach((dialogue, d) => {
