@@ -92,3 +92,25 @@ test('découragement (E3) : trois mauvaises réponses en moins d’une minute, p
   await expect(canvas).toHaveAttribute('data-robot-mood', 'discouraged', { timeout: 3_000 });
   await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 4_000 });
 });
+
+test('choc (T6) : lancé à reculons contre un mur, le robot bascule et secoue la tête ; il ne recommence pas en poussant', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('./?page=sandbox&scene=archives');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  // Every mood the page shows, however short (the shock lasts 0.4 s).
+  await canvas.evaluate(element => {
+    const seen: string[] = [];
+    (window as unknown as { moods: string[] }).moods = seen;
+    new MutationObserver(() => seen.push(element.getAttribute('data-robot-mood') ?? '')).observe(element, { attributeFilter: ['data-robot-mood'] });
+  });
+  const moods = () => page.evaluate(() => (window as unknown as { moods: string[] }).moods.slice());
+  await canvas.focus();
+  await page.keyboard.down('s');
+  await expect.poll(moods, { timeout: 15_000 }).toContain('bump');
+  // Still pushing against the wall: no second shock.
+  await page.waitForTimeout(1_500);
+  await page.keyboard.up('s');
+  expect((await moods()).filter(mood => mood === 'bump')).toHaveLength(1);
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none');
+});

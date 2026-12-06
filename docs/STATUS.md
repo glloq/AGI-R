@@ -1,5 +1,24 @@
 # État du prototype AGI-R
 
+## Humeurs de R‑01 : T6 choc contre un obstacle (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `c9f98f3`. Document : docs/36 § 6.3 et § 11.
+
+**État : implémenté et testé (navigateur en rendu logiciel ; mouvement non relu par le concepteur).**
+
+- **T6** (`bump`, 0,4 s) : lancé à plus de la moitié de sa vitesse contre un mur ou un objet, R‑01 bascule un instant à l'opposé (en arrière, ou en avant s'il reculait) et secoue la tête.
+- Le monde compte les chocs (`World.bumps`, `World.bumpedBackward`) : lecture seule, ni sauvegardés ni rejoués, sans effet sur la partie.
+  - Un choc : un pas qui ne couvre presque rien de son chemin juste après un pas libre.
+  - Ce qui n'en est pas un : longer un mur en biais, pousser un bloc, rester appuyé, arriver lentement.
+  - Défaut trouvé en testant : les collisions arrêtent le robot un pas avant le mur ; en ralentissant, il avançait les derniers centimètres et « choquait » une deuxième fois. Il faut maintenant 25 cm de chemin libre entre deux chocs.
+- La session donne le fait `bumped` (avant ou arrière) aux humeurs. Priorité d'une surprise : le choc coupe une surprise, jamais une réussite ni un échec ; rien en l'air ni sous « animations réduites ».
+- Coût : un calcul de longueur par pas de simulation ; non mesuré séparément sur machine cible.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ; import-graph `--check` 0 ;
+  - vitest complet : 202 fichiers, **3076 passés**, 2 ignorés ;
+  - navigateur : `robot-mood.spec.ts` 5/5 (dont le choc à reculons aux archives) et `robot-gestures.spec.ts` 9/9.
+- **Prochaine tâche** : T5 atterrissage réussi, T7 effort (pousser un bloc), S2, S3.
+
 ## Humeurs de R‑01 : R4 objet saisi, E3 découragement, E4 fausse piste Ghost (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `ee3d7f6`. Document : docs/36 § 6.4 et § 11.

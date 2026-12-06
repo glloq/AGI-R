@@ -116,6 +116,9 @@ const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 
 
 
 
+/** Free way between two shocks of the robot against an obstacle (m, docs/36 § 6.3). */
+const BUMP_TRAVEL = 0.25;
+
 export class World {
   readonly room: Room;
   /** Animation players of the room (docs/39); undefined when the room has no animation at all. */
@@ -240,6 +243,20 @@ export class World {
   private readonly away = new Set<string>();
   heading = 0;
   moving = false;
+  /**
+   * Shocks against an obstacle since the world was made (docs/36 § 6.3, T6): at more than half
+   * speed, a tick that covers almost none of its way right after a tick that covered most of it.
+   * Sliding along a wall or pushing a block is no shock, nor creeping the last centimetres to the
+   * wall (collisions stop a step short): BUMP_TRAVEL of free way first. Presentation only: neither
+   * saved nor replayed.
+   */
+  bumps = 0;
+  /** The last shock was the rear of the robot (reversing into the obstacle). */
+  bumpedBackward = false;
+  /** Share of its way the last tick of travel covered (0 when standing). */
+  private stride = 0;
+  /** Way covered since the last shock (m). */
+  private sinceBump = Infinity;
   /** Vertical speed in m/s (negative while falling). */
   private fall = 0;
   /** Capabilities installed by floppy (shared by the rooms of one visit). */
@@ -1919,7 +1936,9 @@ export class World {
     // Normalising through atan2 is not idempotent to the last bit: only do it when turning.
     if (turn !== 0) this.heading = Math.atan2(Math.sin(this.heading + turn), Math.cos(this.heading + turn));
     const sign = Math.sign(speed);
+    const bumps = this.bumps;
     this.step(-Math.sin(middle) * sign, -Math.cos(middle) * sign, seconds, false, Math.abs(speed));
+    if (this.bumps !== bumps) this.bumpedBackward = sign < 0;
   }
 
   step(x: number, z: number, seconds: number, turn = true, speed: number = robotDimensions.speed) {
@@ -1932,6 +1951,7 @@ export class World {
     const length = Math.hypot(x, z);
     this.moving = false;
     if (length > 0) {
+      const [fromX, , fromZ] = this.player;
       const nextX = this.player[0] + x / length * speed * seconds;
       const nextZ = this.player[2] + z / length * speed * seconds;
       if (turn) this.heading = Math.atan2(-x, -z);
@@ -1946,7 +1966,16 @@ export class World {
         this.moving ||= this.player[2] !== reachedZ;
         this.player[2] = reachedZ;
       }
-    }
+      const way = speed * seconds;
+      const covered = Math.hypot(this.player[0] - fromX, this.player[2] - fromZ);
+      const stride = way > 0 ? covered / way : 0;
+      this.sinceBump += covered;
+      if (stride < 0.1 && this.stride >= 0.5 && speed >= robotDimensions.speed / 2 && this.sinceBump >= BUMP_TRAVEL) {
+        this.bumps++;
+        this.sinceBump = 0;
+      }
+      this.stride = stride;
+    } else this.stride = 0;
     this.settle(seconds);
     for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate));
     for (const zone of this.zones) this.commitOutput(zone.id, this.inZone(zone));

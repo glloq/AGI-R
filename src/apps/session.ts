@@ -264,6 +264,8 @@ export function startSession(
   };
   /** The gesture whose key sounds are being heard: its start, and how far they were heard. */
   let gestureHeard: { start: number; at: number } | undefined;
+  /** Shocks of the world already shown (T6): only a new one makes the robot react. */
+  let bumpsSeen = world.bumps;
   // Browser Protocol (docs/33 § 4): only for levels that declare it, never in the editor or a
   // benchmark. Loaded on demand; events seen before the module arrives wait for it.
   type Protocol = ReturnType<typeof import('./browser-protocol').createBrowserProtocol>;
@@ -805,6 +807,8 @@ export function startSession(
   function updateMood() {
     const now = seconds();
     if (mood.settings.reduced !== reducedAnimations()) mood.settings = { ...mood.settings, reduced: reducedAnimations() };
+    const bumped = world.bumps === bumpsSeen ? undefined : world.bumpedBackward ? 'rear' as const : 'front' as const;
+    bumpsSeen = world.bumps;
     if (!moods || firstPerson || paused || !readyToSimulate()) {
       mood.input(now);
       moodPose = undefined;
@@ -812,7 +816,7 @@ export function startSession(
     }
     // The edge is only looked for when the waiting moods may play (a few bodies, twice).
     const edge = mood.waiting(now) && !world.airborne && world.dropAhead() > EDGE_DROP;
-    mood.update({ now, edge, airborne: world.airborne, height: world.player[1], empty: world.body.empty });
+    mood.update({ now, edge, airborne: world.airborne, height: world.player[1], empty: world.body.empty, bumped });
     // Sounds of a gesture's keys as the gesture reaches them (docs/36 § 12.6): a gesture cut short
     // by another mood hears no more.
     const playing = mood.gesture;

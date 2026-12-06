@@ -38,7 +38,7 @@ export const NEUTRAL_MOOD: MoodPose = {
 export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise' | 'ghost' | 'grabbed';
 
 export type MoodId = Reaction | 'glance' | 'look-player' | 'sigh' | 'tap' | 'doze' | 'drowsy' | 'fall-asleep' | 'sleep' |
-  'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off' | 'gesture' | 'discouraged';
+  'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off' | 'gesture' | 'discouraged' | 'bump';
 
 /** An author's gesture (docs/36 § 12): its pose at a time from its start, and its length. */
 export interface GesturePlay {
@@ -51,7 +51,7 @@ export interface GesturePlay {
 
 /** Seconds each animation lasts; held poses (`drowsy`, `sleep`, `edge`, `fall`, `off`) have none. */
 export const MOOD_DURATIONS: Readonly<Partial<Record<MoodId, number>>> = {
-  yes: 0.5, answer: 0.8, victory: 1.8, no: 0.6, wrong: 1.0, surprise: 0.6, ghost: 1.2, grabbed: 0.4, discouraged: 1.8,
+  yes: 0.5, answer: 0.8, victory: 1.8, no: 0.6, wrong: 1.0, surprise: 0.6, ghost: 1.2, grabbed: 0.4, discouraged: 1.8, bump: 0.4,
   glance: 2, 'look-player': 1.6, sigh: 1.5, tap: 1.2, doze: 4, 'fall-asleep': 1.5, breathe: 3, wake: 0.4,
   vertigo: 2, dizzy: 1, shutdown: 1.5,
 };
@@ -79,7 +79,7 @@ export const DISCOURAGING = 60;
 
 /** Priority: energy > terrain > success and failure > surprise > waiting. */
 const PRIORITY: Partial<Record<MoodId, number>> = {
-  shutdown: 5, off: 5, fall: 4, dizzy: 4, yes: 3, answer: 3, victory: 3, no: 3, wrong: 3, ghost: 3, grabbed: 3, discouraged: 3, gesture: 3, surprise: 2, wake: 2,
+  shutdown: 5, off: 5, fall: 4, dizzy: 4, yes: 3, answer: 3, victory: 3, no: 3, wrong: 3, ghost: 3, grabbed: 3, discouraged: 3, gesture: 3, surprise: 2, bump: 2, wake: 2,
 };
 const priority = (id: MoodId | undefined) => (id ? PRIORITY[id] ?? 1 : 0);
 
@@ -111,6 +111,8 @@ export interface MoodFacts {
   readonly height: number;
   /** The battery is empty. */
   readonly empty: boolean;
+  /** T6: the robot just ran into an obstacle at more than half speed (World.bumps went up), front or rear. */
+  readonly bumped?: 'front' | 'rear';
 }
 
 interface Playing {
@@ -251,6 +253,13 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
         lift: -0.018 * sigh, neck: -0.022 * sigh, headPitch: -0.4 * sigh + 0.22 * look,
         yaw: side * 1.2 * look, headRoll: side * 0.12 * look,
       });
+    }
+    case 'bump': {
+      // T6, a shock against an obstacle: the hull tips away from it a moment (back when the front
+      // hits, forward when reversing into it), the head shakes it off.
+      const knock = bell(Math.min(1, t / 0.6));
+      const env = envelope(t, 0.1, 0.3);
+      return pose({ pitch: (playing.towards ?? 1) * 0.07 * knock, lift: 0.006 * knock, yaw: side * 0.18 * Math.sin(2 * Math.PI * 2.5 * t) * env, headPitch: 0.12 * knock });
     }
     case 'surprise': {
       const env = envelope(t, 0.15, 0.35);
@@ -401,6 +410,8 @@ export class RobotMood {
       if (this.playing?.id === 'fall') this.stop(now);
       if (!settings.reduced && drop > STUNNING_FALL) this.play('dizzy', now);
     }
+    // T6: a shock replaces anything weaker, a surprise or a running shock included (cut short, it starts again).
+    if (facts.bumped && !settings.reduced && !facts.airborne && priority(this.playing?.id) <= priority('bump')) this.play('bump', now, facts.bumped === 'rear' ? -1 : 1);
     this.finish(now);
     this.wait(facts);
   }

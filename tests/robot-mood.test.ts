@@ -169,6 +169,37 @@ describe('humeurs de R-01 (docs/36)', () => {
     }
   });
 
+  it('T6 choc : coque basculée en arrière et tête secouée 0,4 s ; jamais sous une réussite, ni en vol, ni réduit', () => {
+    const mood = new RobotMood({ idleDelay: null, reduced: false });
+    mood.update(ground(1, { bumped: 'front' }));
+    expect(mood.current).toBe('bump');
+    const peak = moodPose({ id: 'bump', start: 0, side: 1 }, 0.12);
+    expect(peak.pitch).toBeGreaterThan(0.05);
+    // Reversing into it: the hull tips forward.
+    expect(moodPose({ id: 'bump', start: 0, side: 1, towards: -1 }, 0.12).pitch).toBeLessThan(-0.05);
+    const backing = new RobotMood({ idleDelay: null, reduced: false });
+    backing.update(ground(1, { bumped: 'rear' }));
+    expect(backing.pose(1.12).pitch).toBeLessThan(-0.03);
+    expect(Math.abs(peak.yaw)).toBeGreaterThan(0.05);
+    expect(near(moodPose({ id: 'bump', start: 0, side: 1 }, 0.4), NEUTRAL_MOOD)).toBe(true);
+    run(mood, 1.45, 20, () => ({}), 1.05);
+    expect(mood.current).toBeUndefined();
+    // A success under way is not cut by a shock; a surprise is.
+    mood.react('victory', 2);
+    mood.update(ground(2.1, { bumped: 'front' }));
+    expect(mood.current).toBe('victory');
+    const startled = new RobotMood({ idleDelay: null, reduced: false });
+    startled.react('surprise', 30);
+    startled.update(ground(30.1, { bumped: 'front' }));
+    expect(startled.current).toBe('bump');
+    const flying = new RobotMood({ idleDelay: null, reduced: false });
+    flying.update(ground(1, { bumped: 'front', airborne: true, height: 0.2 }));
+    expect(flying.current).toBeUndefined();
+    const reduced = new RobotMood({ idleDelay: null, reduced: true });
+    reduced.update(ground(1, { bumped: 'front' }));
+    expect(reduced.current).toBeUndefined();
+  });
+
   it('réactions aux actions du joueur, comme les sons', () => {
     expect(reactionForAction({ type: 'answer' }, 'accepted')).toBe('answer');
     expect(reactionForAction({ type: 'answer' }, 'incorrect')).toBe('wrong');
