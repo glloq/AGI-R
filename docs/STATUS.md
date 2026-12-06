@@ -1,5 +1,24 @@
 # État du prototype AGI-R
 
+## Textures importées en WebP sans perte, taille maximale pour le jeu (ADR 0094) (2026-12-06)
+
+Base `124a985`, branche `claude/loving-hopper-lekix9`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Demandes** : améliorer les images (format) avec un corpus de test libre, de taille raisonnable pour le low poly ; puis définir une taille maximale et réduire automatiquement, proportions gardées, les images gardées pour le jeu.
+- **Corpus** `tests/fixtures/images` : 11 images libres (CC0 ou domaine public, licences dans son README), 64 à 512 px.
+- **Import** (`storeTexture`) : un PNG devient WebP sans perte (`@jsquash/webp`, Worker module chargé à la demande, method 5 jusqu'à 1 Mpx, 2 au-delà) seulement s'il est plus petit et redonne exactement les mêmes pixels décodés ; JPEG et WebP inchangés ; tout échec garde l'original. Conseil affiché au-delà de 1024 px.
+- **Export pour le jeu** : `GAME_IMAGE_MAX = 1024` ; plus grand côté réduit à 1024, proportions gardées, par moitiés puis taille exacte, écrit dans le plus petit format sans perte (JPEG 0,92 si l'original était JPEG) ; même identifiant ; le message nomme les images réduites (« lisibilité à vérifier »). Lab et fichier du niveau gardent l'original.
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 409 modules, 1 182 imports, 0 cycle, 0 frontière franchie (`@jsquash/webp` autorisé dans `loading`) ;
+  - `npx vitest run --maxWorkers=2` : 178 fichiers, **2 740 tests passés**, 2 ignorés ; nouveau `tests/texture-optimize.test.ts` (8) : réglages, règle « plus petit et identique », encodage puis décodage identiques au pixel (affiche, matière bruitée, panneau semi-transparent), déterminisme, taille pour le jeu (proportions, jamais agrandie), étapes de réduction ;
+  - `npm run build` : construit ; encodeur hors du Player (`webp-worker` 1,4 kB, wasm 281/346 kB chargés à la demande, `game-images` 1,2 kB) ;
+  - navigateur : nouveau `texture-webp.spec.ts` **2 passés** (corpus importé : pixels identiques, JPEG gardé, PNG −35 % ; affiche 2048×1365 exportée pour le jeu en 1024×683, même identifiant, original gardé dans le Lab). Suite complète (`… npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **211 passés**, 1 échec (`game-export.spec.ts:6`, robot à 0,34 m du point de passage au lieu de 0,3 sous la charge de 3 workers, salle sans texture) ; relancé seul avec `texture-webp` : **3 passés** (14,2 min).
+- **Mesures** (non qualifiantes) : Node, 9 PNG : −35 % en 861 ms (method 5) ; Chromium, 6 PNG du corpus 651 543 → 422 114 o (−35 %), 7 images importées en 1,35 à 1,6 s.
+- **Limites** : textures déjà stockées non reconverties ; ralentissement CPU simulé sans effet sur le worker, temps sur ancien PC à mesurer ; lisibilité d'un indice réduit vérifiée par l'auteur (message), pas automatiquement.
+- **Prochaines tâches** : fichier de niveau binaire (images hors base64). Prochain ADR libre : 0095.
+
 ## Export pour le jeu, deuxième passe de vérification (ADR 0093) (2026-12-06)
 
 Base `716fdb3`, branche `claude/loving-hopper-lekix9`.

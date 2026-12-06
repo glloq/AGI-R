@@ -14,6 +14,10 @@ function commit() {
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? '/AGI-R/' : '/',
   define: { __AGI_R_COMMIT__: JSON.stringify(commit()) },
+  // The WebP encoder finds its wasm next to its module (`new URL(…, import.meta.url)`): no pre-bundling.
+  optimizeDeps: { exclude: ['@jsquash/webp'] },
+  // Module worker: the encoder loads its codec with a dynamic import (ADR 0094).
+  worker: { format: 'es' },
   build: {
     rollupOptions: {
       output: {

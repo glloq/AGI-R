@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 405 modules TypeScript, 90870 lignes.
-- Arêtes entre modules : 1175 statiques, 167 dynamiques (`import()`), 364 de types seuls (effacées au build).
+- 409 modules TypeScript, 91116 lignes.
+- Arêtes entre modules : 1182 statiques, 169 dynamiques (`import()`), 366 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,25 +12,25 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>1 modules · 79 lignes"]
-  apps["apps<br/>105 modules · 28533 lignes"]
+  apps["apps<br/>105 modules · 28562 lignes"]
   audio["audio<br/>2 modules · 202 lignes"]
-  content["content<br/>143 modules · 24329 lignes"]
+  content["content<br/>144 modules · 24396 lignes"]
   core["core<br/>9 modules · 962 lignes"]
-  loading["loading<br/>11 modules · 650 lignes"]
+  loading["loading<br/>14 modules · 800 lignes"]
   rendering["rendering<br/>85 modules · 23984 lignes"]
   runtime["runtime<br/>49 modules · 12131 lignes"]
   racine -.->|6 dyn.| apps
   racine -->|2| loading
   apps -->|2| audio
-  apps -->|251 · 8 dyn. · 65 types| content
+  apps -->|253 · 8 dyn. · 65 types| content
   apps -->|9 · 1 types| core
-  apps -->|9 · 26 dyn. · 2 types| loading
+  apps -->|9 · 27 dyn. · 2 types| loading
   apps -->|18 · 24 dyn. · 20 types| rendering
   apps -->|36 · 1 dyn. · 25 types| runtime
   audio -.-|1 types| content
   audio -->|1| runtime
   content -.-|1 types| core
-  loading -->|6| content
+  loading -->|9 · 1 types| content
   loading -.-|2 types| core
   rendering -->|42 · 58 types| content
   rendering -->|2| loading
@@ -46,15 +46,15 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | (racine) | apps | 0 | 6 | 0 |
 | (racine) | loading | 2 | 0 | 0 |
 | apps | audio | 2 | 0 | 0 |
-| apps | content | 251 | 8 | 65 |
+| apps | content | 253 | 8 | 65 |
 | apps | core | 9 | 0 | 1 |
-| apps | loading | 9 | 26 | 2 |
+| apps | loading | 9 | 27 | 2 |
 | apps | rendering | 18 | 24 | 20 |
 | apps | runtime | 36 | 1 | 25 |
 | audio | content | 0 | 0 | 1 |
 | audio | runtime | 1 | 0 | 0 |
 | content | core | 0 | 0 | 1 |
-| loading | content | 6 | 0 | 0 |
+| loading | content | 9 | 0 | 1 |
 | loading | core | 0 | 0 | 2 |
 | rendering | content | 42 | 0 | 58 |
 | rendering | loading | 2 | 0 | 0 |
@@ -67,8 +67,8 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
 | player | `apps/play.ts` | 189 | 47272 | oui |
-| lab | `apps/lab.ts` | 195 | 46933 | oui |
-| studio2d | `apps/studio.ts` | 90 | 27434 | oui |
+| lab | `apps/lab.ts` | 196 | 47029 | oui |
+| studio2d | `apps/studio.ts` | 91 | 27519 | oui |
 | benchmark | `apps/benchmark.ts` | 180 | 45665 | oui |
 | session | `apps/session.ts` | 175 | 44894 | oui |
 | boot | `main.ts` | 4 | 371 | non |
@@ -131,7 +131,7 @@ Aucun.
 
 Aucune.
 
-## Imports dynamiques (167)
+## Imports dynamiques (169)
 
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
@@ -159,6 +159,7 @@ Aucune.
 - `apps/lab.ts ⇢ content/room-bundle.ts`
 - `apps/lab.ts ⇢ content/room-bundle.ts`
 - `apps/lab.ts ⇢ content/texture-import.ts`
+- `apps/lab.ts ⇢ loading/game-images.ts`
 - `apps/lab.ts ⇢ loading/model-store.ts`
 - `apps/lab.ts ⇢ loading/model-store.ts`
 - `apps/lab.ts ⇢ loading/texture-store.ts`
@@ -292,6 +293,7 @@ Aucune.
 - `content/presentation-maps.ts ⇢ content/terrain-lab.ts`
 - `loading/pictures.ts ⇢ loading/texture-store.ts`
 - `loading/pictures.ts ⇢ loading/texture-store.ts`
+- `loading/texture-store.ts ⇢ loading/webp-optimizer.ts`
 - `main.ts ⇢ apps/benchmark.ts`
 - `main.ts ⇢ apps/demo.ts`
 - `main.ts ⇢ apps/lab.ts`

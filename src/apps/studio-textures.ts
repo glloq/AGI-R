@@ -1,6 +1,9 @@
 import { describeError } from '../content/validation-messages';
 import type { Choice } from './entity-fields';
 import { download } from './layout';
+import { ADVISED_SIZE } from '../content/texture-optimize';
+
+const kib = (bytes: number) => `${Math.ceil(bytes / 1024)} Kio`;
 
 export const texturesMarkup = `
       <fieldset class="studio-textures" data-textures>
@@ -67,10 +70,25 @@ export function mountTextures(host: HTMLElement, changed: () => void) {
   file.onchange = () => busy(async () => {
     const { storeTexture } = await store();
     const added: string[] = [];
-    for (const selected of file.files ?? []) added.push((await storeTexture(selected, selected.name)).label);
+    let before = 0;
+    let after = 0;
+    const large: string[] = [];
+    const selection = [...file.files ?? []];
     file.value = '';
+    for (const [index, selected] of selection.entries()) {
+      status.textContent = `Optimisation des images… ${index + 1}/${selection.length}`;
+      const stored = await storeTexture(selected, selected.name);
+      added.push(stored.label);
+      before += selected.size;
+      after += stored.bytes.size;
+      if (Math.max(stored.width, stored.height) > ADVISED_SIZE) large.push(stored.label);
+    }
     await refresh();
-    status.textContent = `${added.length} texture(s) importée(s) : choisissez-les dans « Matériau » de l’inspecteur.`;
+    status.textContent = [
+      `${added.length} texture(s) importée(s) : choisissez-les dans « Matériau » de l’inspecteur.`,
+      after < before ? `Sans perte : ${kib(before)} → ${kib(after)}.` : '',
+      large.length ? `${large.join(', ')} : plus de ${ADVISED_SIZE} px, gardée(s) telle(s) dans le Lab et réduite(s) à ${ADVISED_SIZE} px dans le fichier pour le jeu.` : '',
+    ].filter(Boolean).join(' ');
   });
 
   packFile.onchange = () => busy(async () => {

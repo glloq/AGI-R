@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 405,
- "lines": 90870,
+ "modules": 409,
+ "lines": 91116,
  "edges": {
-  "static": 1175,
-  "type": 364,
-  "dynamic": 167
+  "static": 1182,
+  "type": 366,
+  "dynamic": 169
  },
  "folders": [
   {
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 105,
-   "lines": 28533
+   "lines": 28562
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 143,
-   "lines": 24329
+   "modules": 144,
+   "lines": 24396
   },
   {
    "folder": "core",
@@ -35,8 +35,8 @@
   },
   {
    "folder": "loading",
-   "modules": 11,
-   "lines": 650
+   "modules": 14,
+   "lines": 800
   },
   {
    "folder": "rendering",
@@ -74,7 +74,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 251,
+   "static": 253,
    "type": 65,
    "dynamic": 8
   },
@@ -90,7 +90,7 @@
    "to": "loading",
    "static": 9,
    "type": 2,
-   "dynamic": 26
+   "dynamic": 27
   },
   {
    "from": "apps",
@@ -130,8 +130,8 @@
   {
    "from": "loading",
    "to": "content",
-   "static": 6,
-   "type": 0,
+   "static": 9,
+   "type": 1,
    "dynamic": 0
   },
   {
@@ -420,6 +420,7 @@
   "apps/lab.ts ⇢ content/room-bundle.ts",
   "apps/lab.ts ⇢ content/room-bundle.ts",
   "apps/lab.ts ⇢ content/texture-import.ts",
+  "apps/lab.ts ⇢ loading/game-images.ts",
   "apps/lab.ts ⇢ loading/model-store.ts",
   "apps/lab.ts ⇢ loading/model-store.ts",
   "apps/lab.ts ⇢ loading/texture-store.ts",
@@ -553,6 +554,7 @@
   "content/presentation-maps.ts ⇢ content/terrain-lab.ts",
   "loading/pictures.ts ⇢ loading/texture-store.ts",
   "loading/pictures.ts ⇢ loading/texture-store.ts",
+  "loading/texture-store.ts ⇢ loading/webp-optimizer.ts",
   "main.ts ⇢ apps/benchmark.ts",
   "main.ts ⇢ apps/demo.ts",
   "main.ts ⇢ apps/lab.ts",
@@ -760,8 +762,8 @@
    ]
   },
   "lab": {
-   "modules": 195,
-   "lines": 46933,
+   "modules": 196,
+   "lines": 47029,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -829,6 +831,7 @@
     "content/surface-materials.ts",
     "content/terminal-screen.ts",
     "content/terminals.ts",
+    "content/texture-optimize.ts",
     "content/uv.ts",
     "content/validation-messages.ts",
     "content/visual-secret.ts",
@@ -962,8 +965,8 @@
    ]
   },
   "studio2d": {
-   "modules": 90,
-   "lines": 27434,
+   "modules": 91,
+   "lines": 27519,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1017,6 +1020,7 @@
     "content/surveillance-prefabs.ts",
     "content/terminal-screen.ts",
     "content/terminals.ts",
+    "content/texture-optimize.ts",
     "content/uv.ts",
     "content/validation-messages.ts",
     "core/profile-advisor.ts",
@@ -3232,6 +3236,10 @@
      "kind": "static"
     },
     {
+     "to": "content/texture-optimize.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/session.ts",
      "kind": "static"
     },
@@ -3297,6 +3305,10 @@
     },
     {
      "to": "loading/texture-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/game-images.ts",
      "kind": "dynamic"
     },
     {
@@ -4499,6 +4511,10 @@
     },
     {
      "to": "apps/layout.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/texture-optimize.ts",
      "kind": "static"
     },
     {
@@ -7230,6 +7246,15 @@
    ]
   },
   {
+   "file": "content/texture-optimize.ts",
+   "imports": [
+    {
+     "to": "content/texture-import.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "content/uv.ts",
    "imports": [
     {
@@ -7575,6 +7600,27 @@
    ]
   },
   {
+   "file": "loading/game-images.ts",
+   "imports": [
+    {
+     "to": "content/texture-optimize.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/texture-import.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/texture-store.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/webp-optimizer.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "loading/kit-store.ts",
    "imports": [
     {
@@ -7631,6 +7677,10 @@
     {
      "to": "content/surface-materials.ts",
      "kind": "static"
+    },
+    {
+     "to": "loading/webp-optimizer.ts",
+     "kind": "dynamic"
     }
    ]
   },
@@ -7640,6 +7690,23 @@
   },
   {
    "file": "loading/transmissions.ts",
+   "imports": []
+  },
+  {
+   "file": "loading/webp-optimizer.ts",
+   "imports": [
+    {
+     "to": "content/texture-optimize.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/texture-import.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "loading/webp-worker.ts",
    "imports": []
   },
   {

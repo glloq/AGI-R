@@ -43,7 +43,8 @@ export function deleteTexture(id: string) {
   return run('readwrite', store => store.delete(id));
 }
 
-async function decode(blob: Blob) {
+/** Decodes a picture the way the renderer uploads it (2D canvas). */
+export async function decode(blob: Blob) {
   const bitmap = await createImageBitmap(blob);
   // Drawn into a canvas so imported pictures follow the same upload path (and flip) as generated ones.
   const canvas = document.createElement('canvas');
@@ -59,8 +60,11 @@ async function decode(blob: Blob) {
  * ids of the textures it replaces, so rooms that use them stay valid).
  */
 export async function storeTexture(blob: Blob, name: string, id?: string): Promise<StoredTexture> {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const original = new Uint8Array(await blob.arrayBuffer());
   const canvas = await decode(blob).catch(() => { throw new Error('Image illisible.'); });
+  // A PNG is kept as lossless WebP when that is smaller and gives the same pixels (ADR 0094).
+  const { optimizeTexture } = await import('./webp-optimizer');
+  const bytes = await optimizeTexture(original, checkTexture(original, canvas.width, canvas.height), canvas, decode);
   const kind = checkTexture(bytes, canvas.width, canvas.height);
   const finalId = id ?? await textureId(bytes);
   if (!TEXTURE_ID.test(finalId)) throw new Error('Identifiant de texture invalide.');
@@ -69,7 +73,7 @@ export async function storeTexture(blob: Blob, name: string, id?: string): Promi
     throw new Error(`Au plus ${MAX_TEXTURES} textures importées.`);
   }
   const record: StoredTexture = {
-    id: finalId, label: textureLabel(name), bytes: new Blob([bytes], { type: `image/${kind}` }),
+    id: finalId, label: textureLabel(name), bytes: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: `image/${kind}` }),
     width: canvas.width, height: canvas.height, importedAt: new Date().toISOString(),
   };
   await run('readwrite', store => store.put(record, finalId));

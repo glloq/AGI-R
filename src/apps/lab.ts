@@ -10,6 +10,7 @@ import { mountStudioKit, studioKitMarkup } from './studio-kit';
 import { modelsMarkup, mountModels } from './studio-models';
 import { roomSchema } from '../content/room';
 import { describeError } from '../content/validation-messages';
+import { GAME_IMAGE_MAX } from '../content/texture-optimize';
 import { startSession } from './session';
 import { followActiveKit } from './active-kit';
 import { modelCache } from './active-models';
@@ -262,7 +263,7 @@ export function mount(host: HTMLElement) {
         if (known.size + bundle.images.filter(image => !known.has(image.id)).length > MAX_TEXTURES) {
           throw new Error(`Au plus ${MAX_TEXTURES} textures importées : retirez-en avant d’ouvrir cette salle.`);
         }
-        for (const image of bundle.images) await storeTexture(new Blob([image.bytes]), image.label, image.id);
+        for (const image of bundle.images) await storeTexture(new Blob([image.bytes as Uint8Array<ArrayBuffer>]), image.label, image.id);
         await textures.refresh();
         // Imported models travel with the room (bundle v2): stored under their ids, checked again when drawn.
         if (bundle.models.length) {
@@ -298,8 +299,9 @@ export function mount(host: HTMLElement) {
         import('../content/room-bundle'), import('../content/bundled-models'),
       ]);
       const shipped = (id: string) => bundledModel(id) !== undefined;
-      const images = [];
+      const images: { id: string; label: string; bytes: Uint8Array }[] = [];
       const stored = [];
+      const reduced: string[] = [];
       const textureIds = textureIdsOf(room);
       const modelIds = modelIdsOf(room).filter(id => !shipped(id));
       if (textureIds.length) {
@@ -307,6 +309,15 @@ export function mount(host: HTMLElement) {
         for (const id of textureIds) {
           const texture = await readTexture(id);
           if (texture) images.push({ id, label: texture.label, bytes: new Uint8Array(await texture.bytes.arrayBuffer()) });
+        }
+        // The game file keeps no image larger than it needs (ADR 0094): reduced, proportions kept.
+        if (game && images.length) {
+          const { gameImage } = await import('../loading/game-images');
+          for (const [index, image] of images.entries()) {
+            const written = await gameImage(image);
+            images[index] = written;
+            if (written.reduced) reduced.push(`${written.label} ${written.reduced.from.join('×')} → ${written.reduced.to.join('×')}`);
+          }
         }
       }
       if (modelIds.length) {
@@ -321,7 +332,7 @@ export function mount(host: HTMLElement) {
       const carried = [file.images ? `${file.images} image(s)` : '', file.models ? `${file.models} modèle(s)` : ''].filter(Boolean).join(' et ');
       // A room alone downloads silently for the editor (as before); the game export always reports; a file that carries or misses resources says so.
       if (file.content === room && !game) return;
-      editStatus.textContent = `${done}${carried ? ` avec ${carried}` : ''}${file.missing.length ? ` · ${file.missing.length} image(s) absente(s) de ce navigateur` : ''}${file.missingModels.length ? ` · ${file.missingModels.length} modèle(s) absent(s)` : ''}.`;
+      editStatus.textContent = `${done}${carried ? ` avec ${carried}` : ''}${file.missing.length ? ` · ${file.missing.length} image(s) absente(s) de ce navigateur` : ''}${file.missingModels.length ? ` · ${file.missingModels.length} modèle(s) absent(s)` : ''}${reduced.length ? ` · réduite(s) à ${GAME_IMAGE_MAX} px, lisibilité à vérifier : ${reduced.join(', ')}` : ''}.`;
     } catch (error) {
       editStatus.textContent = describeError(error);
     }

@@ -67,7 +67,7 @@ Audit du 2026-12-01. Chaque panneau a une seule responsabilité.
 
 Ce qui a changé :
 
-- **Matériaux et textures importées** : ils ne sont plus dans le catalogue, qui ne contient que des éléments à ajouter. Le matériau se règle sur la sélection, dans l’inspecteur, à la face cliquée ou sur toutes les faces, avec texture en vignettes, teinte, motif, rotation, rugosité, émission et métal. Une texture importée rejoint aussitôt les choix de l’inspecteur.
+- **Matériaux et textures importées** : ils ne sont plus dans le catalogue, qui ne contient que des éléments à ajouter. Le matériau se règle sur la sélection, dans l’inspecteur, à la face cliquée ou sur toutes les faces, avec texture en vignettes, teinte, motif, rotation, rugosité, émission et métal. Une texture importée rejoint aussitôt les choix de l’inspecteur. Un PNG importé est gardé en WebP sans perte quand c’est plus léger (mêmes pixels, vérifiés) ; dans le fichier pour le jeu, une image de plus de 1024 px est réduite à 1024 px, proportions gardées, et le message d’export la nomme pour vérifier sa lisibilité ([ADR 0094](adr/0094-textures-webp-sans-perte-et-taille-jeu.md)).
 - **Ajout** : la liste « Élément / Ajouter au centre de la vue » a quitté l’inspecteur. Un clic dans le catalogue fait la même chose, avec la recherche et les vignettes. Si le centre est occupé, l’élément est posé à la place libre la plus proche.
 - **Choix de l’objet** : d’un clic dans la vue, ou dans l’arborescence (avec « Rechercher dans la salle »). La liste déroulante « Entité » est retirée.
 - **Inspecteur adapté à l’objet** (`content/inspector-profile.ts`, pur et testé) :

@@ -142,8 +142,9 @@ const ALLOWED = {
   apps: ['core', 'content', 'runtime', 'audio', 'loading', 'rendering'],
   '(racine)': ['loading', 'apps'],
 };
+// `loading` reaches the WebP encoder only from its Lab worker (ADR 0094), never from the Player.
 const EXTERNAL = {
-  core: [], content: ['zod'], runtime: ['zod'], audio: [], loading: ['zod'],
+  core: [], content: ['zod'], runtime: ['zod'], audio: [], loading: ['zod', '@jsquash/webp'],
   rendering: ['three'], apps: ['three', 'zod'], '(racine)': [],
 };
 const violations = [];
