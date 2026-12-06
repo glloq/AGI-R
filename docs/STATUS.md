@@ -7,7 +7,7 @@ Branche `claude/wizardly-fermi-s8krn5` (`5c423fb`) fusionnée avec `main` (`ae9e
 - **Numéro pris deux fois.** `main` a donné l'**ADR 0091** à la page du terminal du niveau. Il reste le sien ; les modes du robot deviennent l'**ADR 0092** (fichier renommé, renvois corrigés dans le code, les tests et docs/30). Prochain ADR libre : **0093**.
 - **Schéma** : `main` est resté en v43 ; la v44 (`settings.robotModes`) suit sans conflit.
 - **Conflit** : `docs/STATUS.md` seulement (les deux entrées gardées). Fusion automatique de `src/style.css` et `tests/terminals.test.ts`. Graphe des imports régénéré.
-- **Vérifications après fusion** : `npm run typecheck` OK ; `npm run lint` OK ; `npm run audit:imports` : 411 modules, 0 cycle ; `npm test` : **178 fichiers, 2 737 passés, 2 ignorés** ; `npm run build` OK ; suite navigateur complète : en cours au moment du commit de fusion (résultat au commit suivant).
+- **Vérifications après fusion** : `npm run typecheck` OK ; `npm run lint` OK ; `npm run audit:imports` : 411 modules, 0 cycle ; `npm test` : **178 fichiers, 2 737 passés, 2 ignorés** ; `npm run build` OK ; suite navigateur complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3`) : **215 passés** (11,5 min), aucun échec. `main` avancé en avance rapide sur ce commit, sans pull request.
 
 ## Modes du robot : tank compact, tank debout, humanoïde (ADR 0092) (2026-12-06)
 
