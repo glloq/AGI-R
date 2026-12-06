@@ -41,13 +41,17 @@ import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForAction, cueForSignal } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
 import { adaptiveResolution, reducedAnimations, soundEnabled } from './layout';
-import { bodyOnly, EDGE_DROP, LOW_BATTERY, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
+import { bodyOnly, EDGE_DROP, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
 import { gestureDuration, gesturePose, gestureSounds } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
 
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 /** At rest, the loop only sleeps when the next pass is further than this (ms): a refresh of the screen. */
 const REST_SLEEP_MIN = 17;
+/** B2: a console speaking closer than this to the robot (m) makes it listen (docs/36 § 6.1). */
+const LISTEN_DISTANCE = 3;
+/** S3: a marking revealed closer than this to the robot (m) makes it curious (docs/36 § 6.5). */
+const CURIOUS_DISTANCE = 3;
 /** How long the pivot of the edit camera stays after the camera stopped moving (ms). */
 const PIVOT_LINGER = 1000;
 
@@ -268,6 +272,8 @@ export function startSession(
   let bumpsSeen = world.bumps;
   /** B3 played (or passed over) once the room is ready to play. */
   let booted = false;
+  /** B1: objects within reach the robot has already looked at during this visit. */
+  const noticed = new Set<string>();
   // Browser Protocol (docs/33 § 4): only for levels that declare it, never in the editor or a
   // benchmark. Loaded on demand; events seen before the module arrives wait for it.
   type Protocol = ReturnType<typeof import('./browser-protocol').createBrowserProtocol>;
@@ -291,6 +297,27 @@ export function startSession(
       browserEvents.length = 0;
     });
   }
+  /** B2: the AI consoles of the room (when one within reach speaks, the robot listens). */
+  const roomConsoles = world.room.entities.filter(entity => entity.mechanism?.type === 'ai-console');
+  /** S2: the lights of the room (when the last one goes out, the robot is afraid). */
+  const roomLights = world.room.entities.filter(entity => entity.mechanism?.type === 'light');
+  /** B2: the head turn towards a console within LISTEN_DISTANCE that speaks now, if any. */
+  function listening() {
+    for (const entity of roomConsoles) {
+      if (!world.terminalFace(entity.id)?.speaking) continue;
+      const seen = sight(entity);
+      if (seen.distance < LISTEN_DISTANCE) return seen.towards;
+    }
+    return undefined;
+  }
+  /** Where an entity is from the robot: distance on the floor, and the head turn towards it (relative to the body). */
+  function sight(entity: Entity) {
+    const [x, , z] = world.position(entity);
+    const dx = x - world.player[0];
+    const dz = z - world.player[2];
+    const towards = Math.atan2(-dx, -dz) - world.heading;
+    return { distance: Math.hypot(dx, dz), towards: Math.atan2(Math.sin(towards), Math.cos(towards)) };
+  }
   const unsubscribe = world.events.subscribe(event => {
     if (event.kind !== 'signal') return;
     const { entity, value } = event;
@@ -304,15 +331,17 @@ export function startSession(
       note(announcementNote(world.room.id, changed));
     }
     if (type === 'exit' && (value === true || (typeof value === 'number' && value !== 0))) react('victory');
-    else if (changed && type && STARTLING.has(type)) {
+    else if (type === 'light' && value === false && roomLights.length && roomLights.every(light => !world.active(light.id))) {
+      // S2: the last light of the room goes out, the room is suddenly dark.
+      react('fear');
+    } else if (changed && type && STARTLING.has(type)) {
       // A door, a light or a lift moving near the robot startles it; its head turns to look.
-      const [x, , z] = world.position(changed);
-      const dx = x - world.player[0];
-      const dz = z - world.player[2];
-      if (Math.hypot(dx, dz) < 2) {
-        const towards = Math.atan2(-dx, -dz) - world.heading;
-        react('surprise', Math.atan2(Math.sin(towards), Math.cos(towards)));
-      }
+      const seen = sight(changed);
+      if (seen.distance < 2) react('surprise', seen.towards);
+    } else if (changed?.mechanism?.type === 'decal' && changed.mechanism.reveal !== 'always' && value === true) {
+      // S3: a marking the lamp or a light just revealed near the robot; it looks, head tilted.
+      const seen = sight(changed);
+      if (seen.distance < CURIOUS_DISTANCE) react('curious', seen.towards);
     }
     trace.unshift(`${entity} · ${signalText(entityById.get(entity), value)}`);
     trace.length = Math.min(trace.length, 12);
@@ -822,8 +851,17 @@ export function startSession(
     }
     // The edge is only looked for when the waiting moods may play (a few bodies, twice).
     const edge = mood.waiting(now) && !world.airborne && world.dropAhead() > EDGE_DROP;
-    mood.update({ now, edge, airborne: world.airborne, height: world.player[1], empty: world.body.empty, bumped, straining: world.straining,
+    mood.update({ now, edge, airborne: world.airborne, height: world.player[1], empty: world.body.empty, bumped, straining: world.straining, riding: world.riding,
+      perched: !edge && !world.airborne && world.player[1] > PERCHED_HEIGHT, listening: listening(),
       low: world.room.battery !== undefined && world.body.level < LOW_BATTERY });
+    // B1: standing still, an object within reach seen for the first time; the head turns to it.
+    if (!world.moving && mood.current === undefined) {
+      const { target } = targets();
+      if (target && !noticed.has(target.id)) {
+        noticed.add(target.id);
+        react('notice', sight(target).towards);
+      }
+    }
     // Sounds of a gesture's keys as the gesture reaches them (docs/36 § 12.6): a gesture cut short
     // by another mood hears no more.
     const playing = mood.gesture;

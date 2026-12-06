@@ -1,4 +1,4 @@
-// « Réagir » étendu (schéma v46, docs/36 § 12.8) : huit humeurs de plus, dans une animation comme
+// « Réagir » étendu (schéma v46, docs/36 § 12.8) : dix humeurs de plus, dans une animation comme
 // dans une réaction ; migration v45 → v46 à l'identique.
 import { describe, expect, test } from 'vitest';
 import { animationMoods } from '../src/content/animation/schema';
@@ -22,7 +22,7 @@ describe('« Réagir » : humeurs de R-01 au choix de l’auteur (v46)', () => {
   });
 
   test('chaque humeur est acceptée dans une animation et dans une réaction ; une humeur inconnue est refusée', () => {
-    expect(animationMoods).toHaveLength(14);
+    expect(animationMoods).toHaveLength(16);
     for (const mood of animationMoods) {
       expect(roomSchema.safeParse(animatedRoom({ animations: { clips: [clip(mood)] } })).success, mood).toBe(true);
       expect(roomSchema.safeParse(reaction(mood)).success, mood).toBe(true);

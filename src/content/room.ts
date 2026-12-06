@@ -916,7 +916,7 @@ function toV45(document: Record<string, unknown>) {
 }
 
 /**
- * v45 → v46 (docs/36 § 12.8): « Réagir » offers eight more moods of R-01. Only new values are
+ * v45 → v46 (docs/36 § 12.8): « Réagir » offers ten more moods of R-01. Only new values are
  * allowed: the document is unchanged.
  */
 function toV46(document: Record<string, unknown>) {
@@ -982,7 +982,7 @@ function upgrade(document: Record<string, unknown>) {
  * v42 → v43 adds the computed terminal camera and the theme of a session (docs/47 § 13).
  * v43 → v44 adds the gestures of R-01 (docs/36 § 12).
  * v44 → v45 adds the sounds of gesture keys (docs/36 § 12.6).
- * v45 → v46 adds eight moods to « Réagir » (docs/36 § 12.8).
+ * v45 → v46 adds ten moods to « Réagir » (docs/36 § 12.8).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {

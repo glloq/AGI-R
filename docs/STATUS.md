@@ -1,12 +1,46 @@
 # État du prototype AGI-R
 
-## « Réagir » : huit humeurs de R‑01 de plus au choix de l'auteur (schéma v46, 2026-12-06)
+## Meshs : le couteau montre sa coupe miroir en Symétrie X (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`. Document : docs/49 § 7.3 quinquies.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- Avec Symétrie X, pendant le tracé du couteau (trait ou chemin), la coupe faite de l'autre côté de X = 0 est dessinée en pointillé bleu clair dans la vue (`data-mesh-knife-mirror` = nombre de segments).
+- Le dessin vient du même calcul que la coupe : `knifeSegments` (src/geometry/edges.ts) partage `knifePairs` avec `knifeCut`, et `mirroredCuts` celle du modèle. Ce qu'on voit est ce qui sera coupé.
+- Sans Symétrie X, rien n'est dessiné en plus.
+- **Mesure** (Node, pas navigateur) : `knifeSegments` sur 10 000 quads et 120 arêtes coupées : médiane 7 ms, max 28 ms. Les tests de visibilité de la vue ne sont pas mesurés.
+- **Vérifications** : `tests/mesh-knife-segments.test.ts` ; e2e `meshs-edges.spec.ts` « Symétrie X — le trait du couteau montre aussi sa coupe… » passé ; voir l'entrée suivante pour la suite complète.
+- **Limite** : l'aperçu est recalculé à chaque mouvement du pointeur, pas limité à la cadence de rendu ; sur un très gros mesh il peut coûter un rendu de retard.
+
+## Humeurs de R‑01 : B1, B2, S2, S3, T2, T9 ; aperçu de « Réagir » dans Animer (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `782df51`. Document : docs/36 § 6, § 11 et § 12.8.
+
+**État : implémenté et testé (navigateur en rendu logiciel ; mouvements non relus par le concepteur).**
+
+- **B1** (`notice`, 1,2 s) : robot immobile, la cible de E vue pour la première fois de la visite ; la tête se tourne vers elle.
+- **B2** (`listen`) : une console IA à moins de 3 m parle ; tête vers l'écran, léger roulis, tant qu'elle parle.
+- **S2** (`fear`, 1,2 s) : la dernière lumière de la salle s'éteint. Bruit fort et objet qui tombe : pas encore.
+- **S3** (`curious`, 1 s) : un marquage révélé par la lampe ou une lumière à moins de 3 m ; tête tournée vers lui et penchée.
+- **T2** (`perched`, 2 s) : pendant l'attente, perché à plus de 30 cm du sol ; deux regards vers le bas à la place des coups d'œil.
+- **T9** (`lift`, tenue) : le sol sous le robot immobile monte ou descend (`World.riding`, lecture seule) ; tête vers où il va.
+- « Réagir » propose aussi la peur et la curiosité (16 humeurs, schéma v46 non encore poussé).
+- Dans Animer, choisir une humeur la joue une fois sur R‑01 dans la vue. La Timeline joue aussi les actions « Réagir ».
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe d'imports : 0 erreur ;
+  - vitest complet : 204 fichiers, **3092 passés**, 2 ignorés ;
+  - `build` OK ;
+  - suite navigateur complète (2 workers, 29 min) : 12 échecs, dont 9 dus au schéma v46 modifié pendant la course (source v46, build v45). Les 78 tests concernés relancés seuls (1 worker) : **77 passés**, 1 échec du nouveau test du couteau (sélecteur ambigu), corrigé puis **passé** ; `meshs-recovery`, « bouton temporisé » et `photo-optics` passent seuls.
+- **Prochaine tâche** : T8 pente, T10 entrée dans le noir, S2 bruit fort et objet qui tombe.
+
+## « Réagir » : dix humeurs de R‑01 de plus au choix de l'auteur (schéma v46, 2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `9538b2b`. Document : docs/36 § 12.8, docs/42.
 
 **État : implémenté et testé (modèle et schéma ; l'atelier lit la même liste).**
 
-- L'action « Réagir » (piste Robot dans Animer, action Robot dans Automatiser) propose 14 humeurs au lieu de 6. Nouvelles : fausse piste, objet saisi, découragé, choc, fier, hors de portée, démarrage, soulagé.
+- L'action « Réagir » (piste Robot dans Animer, action Robot dans Automatiser) propose 16 humeurs au lieu de 6. Nouvelles : fausse piste, objet saisi, découragé, choc, fier, hors de portée, démarrage, soulagé, curieux, peur.
 - Schéma de salle **v46** ; migration v45 → v46 à l'identique.
 - Les états tenus (vertige, effort, sommeil, panne) restent réservés au monde.
 - **Vérifications** :

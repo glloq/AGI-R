@@ -337,7 +337,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     }, '', locked));
     switch (event.do) {
       case 'sound': box.append(selectField('item.cue', 'Son', event.cue, animationCues.map(cue => [cue, cue] as const), cue => set({ ...event, cue }), '', locked)); break;
-      case 'react': box.append(selectField('item.mood', 'Réaction', event.mood, Object.entries(MOODS) as [typeof event.mood, string][], mood => set({ ...event, mood }), '', locked)); break;
+      case 'react': box.append(selectField('item.mood', 'Réaction', event.mood, Object.entries(MOODS) as [typeof event.mood, string][], mood => { set({ ...event, mood }); bench.previewMood(mood); }, '', locked)); break;
       case 'wait':
         box.append(
           selectField('item.signal', 'Signal attendu', event.signal, entityOptions(booleanSources()), signal => set({ ...event, signal }), 'L’animation reste à cet instant tant que le signal n’a pas la valeur demandée.', locked),

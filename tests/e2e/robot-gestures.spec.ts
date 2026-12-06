@@ -514,3 +514,33 @@ test('Animer : un geste exporté seul se réimporte (renommé), « Importer… �
   await expect(section).toHaveAttribute('data-anim-gestures', '2');
   expect(errors).toEqual([]);
 });
+
+test('Animer : « Réagir » propose les humeurs de R-01 (v46) et l’aperçu de la Timeline les montre sur le robot', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  page.setDefaultTimeout(15_000);
+  await page.goto('./?page=sandbox');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await switchMode(page);
+  await page.locator('[data-animate-mode]').click();
+  await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-anim-tab="robot"]').click();
+  await page.locator('[data-anim-robot-new]').click();
+  await page.locator('[data-anim-robot-add="react"]').click();
+  const mood = page.locator('[data-anim-robot-row][data-do="react"] [data-key="robot.0.mood"]');
+  await expect(mood.locator('option')).toHaveCount(16);
+  await mood.selectOption('proud');
+  await expect(mood).toHaveValue('proud');
+  // Chosen, the mood plays once on the robot of the view: head up, then rest.
+  await expect(canvas).not.toHaveAttribute('data-edit-robot-pose', 'rest');
+  await expect(canvas).toHaveAttribute('data-edit-robot-pose', 'rest', { timeout: 5_000 });
+  await mood.selectOption('bump');
+  await page.locator('[data-anim-tab="timeline"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-robot-pose', 'rest');
+  await page.locator('[data-anim-go="start"]').click();
+  await page.locator('[data-anim-go="play"]').click();
+  // The shock: the head shakes (yaw) and looks up, then R-01 rests.
+  await expect(canvas).not.toHaveAttribute('data-edit-robot-pose', 'rest');
+  await expect(canvas).toHaveAttribute('data-edit-robot-pose', 'rest', { timeout: 5_000 });
+});

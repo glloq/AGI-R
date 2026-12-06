@@ -205,10 +205,15 @@ Déclencheurs : les mêmes que les sons (`cueForSignal`, `cueForAction`), plus l
 | T6 choc contre un obstacle (2026-12-06) | `World.bumps` et `World.bumpedBackward` (lecture seule, ni sauvegardés ni rejoués), humeur `bump`, fait `bumped` lu par la session | Implémenté, testé. Choc : à plus de la moitié de la vitesse, un pas qui ne couvre presque rien de son chemin (< 10 %) juste après un pas qui en couvrait au moins la moitié. Longer un mur en biais, pousser un bloc ou rester appuyé contre le mur n’en est pas un, ni avancer les derniers centimètres jusqu’au mur (25 cm de chemin libre entre deux chocs). La coque bascule à l’opposé de l’obstacle : en arrière pour l’avant, en avant à reculons. Priorité d’une surprise : coupe une surprise, jamais une réussite ni un échec ; pas en l’air ni sous « animations réduites » |
 | T5 rebord atteint, T7 effort (2026-12-06) | `robot-mood.ts` : humeurs `proud`, `strain` ; `World.straining` (lecture seule) | Implémenté, testé. T5 : atterrir plus de 10 cm au‑dessus du sol quitté (plus qu’une marche) ; un atterrissage dur garde T4. T7 : une caisse glisse devant le robot pendant ce pas, ou le robot appuie depuis plus d’une seconde contre ce qui ne bouge pas ; la pose tremble tant que dure l’effort (images dessinées, plafond de rendu inchangé), un choc ou une réaction passe devant puis l’effort revient. Ni l’un ni l’autre sous « animations réduites » |
 | B3 démarrage, E5 hors de portée, S4 soulagement, N1 batterie faible (2026-12-06) | `robot-mood.ts` : humeurs `boot`, `reach`, `relief`, `RobotMood.boot`, fait `low` ; session | Implémenté, testé. B3 : une fois par session, quand la salle est prête à jouer, en vue de dessus seulement (la reprise d’une sauvegarde ouvre une session). E5 : E sans aucune cible. S4 : une entrée pendant le vertige ou la pose au bord. N1 : batterie sous 20 % (salles à batterie, pas vide) ; décalage ajouté sous toutes les humeurs, fondu à l’entrée et à la sortie, puis aucune image de plus. Aucun sous « animations réduites », sauf N1 qui est un état |
+| B1 regard vers l’objet proche, S3 curiosité (2026-12-06) | `robot-mood.ts` : humeurs `notice`, `curious` ; session | Implémenté, testé. B1 : robot immobile et sans autre humeur, la cible de E vue pour la première fois de la visite ; la tête se tourne vers elle et revient (1,2 s, priorité la plus basse). S3 : un marquage révélé (lampe ou lumière, `reveal` autre que `always`) à moins de 3 m ; tête tournée vers lui et penchée (1 s). Ni l’un ni l’autre sous « animations réduites » |
+| B2 écoute de la console (2026-12-06) | humeur `listen`, fait `listening` (session : une console IA à moins de 3 m dont le programme parle, `World.terminalFace`) | Implémenté, testé. Tête vers l’écran, léger roulis, tant qu’elle parle ; tournée de nouveau si le robot a tourné de plus de 15° ; une réaction passe devant puis l’écoute reprend. Pas sous « animations réduites » |
+| S2 peur, cas « pièce soudain noire » (2026-12-06) | humeur `fear` ; session | Implémenté, testé. La dernière lumière (`light`) de la salle s’éteint : cou rentré, coque en arrière, puis frisson (1,2 s). Passe devant une surprise, jamais devant une réussite. Bruit fort et objet qui tombe : pas encore |
+| T2 perché (2026-12-06) | humeur d’attente `perched`, fait `perched` (pieds à plus de 30 cm du sol de la pièce, pas de vide devant, pas en l’air) | Implémenté, testé. Au premier palier de l’attente (après D), à la place des coups d’œil : cou rentré, deux regards rapides vers le bas (2 s) ; le vertige au bord passe avant ; une entrée l’arrête |
+| T9 ascenseur (2026-12-06) | `World.riding` (lecture seule : le sol sous le robot immobile monte ou descend pendant ce pas), humeur tenue `lift` | Implémenté, testé. Tête vers où il va, coque un peu abaissée ; pose tenue (aucune image à elle : le trajet redessine déjà la vue) ; un changement de sens la rejoue ; une réaction passe devant puis le trajet se montre de nouveau. Pas sous « animations réduites » |
 | R5 photo prise | | Sans objet tant que la photo ne se prend qu’en vue robot : le corps n’y est pas dessiné |
 | Émotions : S1 étonnement (porte, coulisse, lumière, lampe, ascenseur à moins de 2 m, 1,5 s après la dernière entrée) | | Implémenté |
 | Énergie : N2 panne, N3 remise en marche (réveil) | | Implémenté |
-| B1, B2, T2, T8 à T10, S2, S3 | | À faire |
+| T8, T10, S2 (bruit fort, objet qui tombe) | | À faire |
 
 Tests :
 - `tests/robot-mood.test.ts` : paliers de l’attente, réveil, interruption en moins de 0,2 s, vertige seulement au bord après D, animations réduites, priorités et panne, chute, surprise, cou jamais au-dessus de sa hauteur, mêmes poses à 20 et à 30 Hz, réactions aux actions, `dropAhead` sans effet sur l’état, schéma v15.
@@ -380,7 +385,7 @@ Tests :
 
 ### 12.8 « Réagir » : les humeurs au choix de l’auteur (schéma v46, 2026-12-06)
 
-L’action « Réagir » d’une piste Robot (Animer) et d’une réaction (Automatiser) proposait six humeurs : oui, non, réponse, erreur, surprise, victoire. Elle propose aussi, depuis le schéma v46, celles que le jeu joue de lui‑même :
+L’action « Réagir » d’une piste Robot (Animer) et d’une réaction (Automatiser) proposait six humeurs (seize désormais) : oui, non, réponse, erreur, surprise, victoire. Elle propose aussi, depuis le schéma v46, celles que le jeu joue de lui‑même :
 
 | Choix | Humeur | Ce que fait R‑01 |
 |---|---|---|
@@ -392,8 +397,12 @@ L’action « Réagir » d’une piste Robot (Animer) et d’une réaction (Auto
 | Hors de portée | E5 `reach` | tête penchée, coque tendue vers l’avant |
 | Démarrage | B3 `boot` | cou par crans, regard à gauche puis à droite, chenilles tour à tour |
 | Soulagé | S4 `relief` | coque qui descend puis remonte |
+| Curieux | S3 `curious` | tête penchée, coque qui se penche en avant (sans direction : devant lui) |
+| Peur | S2 `fear` | cou rentré, coque en arrière, frisson |
 
 - Les états tenus (vertige, effort, sommeil, panne) ne se demandent pas : ils suivent le monde.
 - Mêmes règles que les six premières : priorités du § 7, rien en vue robot. « Animations réduites » ne garde que les humeurs essentielles (réussites, échecs, fausse piste, objet saisi). Pour montrer un mouvement au joueur quoi qu’il arrive, faire un geste (§ 12).
 - Migration v45 → v46 à l’identique. Une application v45 refuse une salle v46.
-- Tests : `tests/robot-react-moods.test.ts` (migration ; les 14 humeurs acceptées dans une animation et dans une réaction, une inconnue refusée ; mots dans Animer et Automatiser, durée, lecture).
+- Aperçu dans Animer : choisir une humeur dans « Réagir » (liste de la piste Robot ou inspecteur) la joue une fois sur R‑01 dans la vue. Quand la Timeline lit une action « Réagir », R‑01 joue l’humeur dans la vue de l’atelier, avec la pose même du jeu (`moodPose`, fonction du temps seul, une pose toutes les 50 ms), puis revient au repos. Comme pour les gestes, l’aperçu ne connaît pas les priorités du jeu : une action suivante remplace la précédente.
+- Tests : `tests/robot-react-moods.test.ts` (migration ; les 16 humeurs acceptées dans une animation et dans une réaction, une inconnue refusée ; mots dans Animer et Automatiser, durée, lecture).
+- Navigateur : `tests/e2e/robot-gestures.spec.ts`, « Réagir propose les humeurs… » (16 choix ; « Fier » choisi : joué une fois dans la vue ; « Choc » choisi, lu depuis la Timeline : la pose de R‑01 change, puis repos).

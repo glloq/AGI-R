@@ -398,6 +398,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     // Gestures of R-01 asked by the previewed clip: shown on the robot of the view; its sounds heard.
     for (const cue of preview.engine.cues) {
       if (cue.type === 'gesture') robotPane.perform(cue.gesture);
+      else if (cue.type === 'react') robotPane.react(cue.mood);
       else if (cue.type === 'sound') bench.sound(cue.cue);
     }
     const running = preview.running;
@@ -946,6 +947,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     sound(cue) {
       if (sounds.play(cue)) dock.dataset.animSounds = `${sounds.played}:${sounds.lastCue}`;
     },
+    previewMood: mood => robotPane.react(mood),
     automate: select => lab.automate(select),
     forced: () => (editor.editing ? forced : lab.session().world.forcedSignals),
     force(key, value) {

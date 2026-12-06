@@ -265,6 +265,11 @@ export class World {
    * does not move for more than STRAIN_DELAY. Presentation only, like `bumps`.
    */
   straining = false;
+  /**
+   * T9 (docs/36 § 6.3): the floor under the still robot rose (1) or sank (-1) during this tick, as
+   * a lift does; 0 otherwise. Presentation only, like `bumps`.
+   */
+  riding: -1 | 0 | 1 = 0;
   /** A block slid ahead of the robot during this tick. */
   private pushed = false;
   /** How long the robot has pressed against something that does not move (s). */
@@ -1957,6 +1962,9 @@ export class World {
   step(x: number, z: number, seconds: number, turn = true, speed: number = robotDimensions.speed) {
     this.reactionCues.length = 0;
     if (this.pendingCues.length) this.reactionCues.push(...this.pendingCues.splice(0));
+    // T9: the height before anything moves (a lift carries its rider before the robot's own move).
+    const [startX, floor, startZ] = this.player;
+    const grounded = this.fall === 0;
     // Animations first: controllers read the signals of the previous tick, solids move, outputs follow.
     if (this.animation && !this.animation.idle) this.animation.step(seconds);
     if (this.elevators.count) this.moveElevators(seconds);
@@ -1993,6 +2001,10 @@ export class World {
     } else this.stride = this.pressing = 0;
     this.straining = this.pushed || this.pressing > STRAIN_DELAY;
     this.settle(seconds);
+    // T9: carried up or down by a lift while standing still (its own moves are not a ride).
+    const rise = this.player[1] - floor;
+    const still = this.player[0] === startX && this.player[2] === startZ;
+    this.riding = grounded && this.fall === 0 && still && Math.abs(rise) > 1e-6 ? Math.sign(rise) as 1 | -1 : 0;
     for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate));
     for (const zone of this.zones) this.commitOutput(zone.id, this.inZone(zone));
     // Fixed projectors before the sensors their light may reach.

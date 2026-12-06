@@ -1,4 +1,5 @@
 import { addItem, addTrack, deleteItems, itemAt, replaceItem, trackId, updateTrack } from '../../content/animation/edit';
+import type { MoodId } from '../../runtime/robot-mood';
 import { ANIMATION_LIMITS, type AnimationClip, type AnimationTrack, type RobotAction } from '../../content/animation/schema';
 import { button, el, hint } from '../dom';
 import { icon } from '../icons';
@@ -16,7 +17,7 @@ const LOCKS = [['none', 'Libres'], ['move', 'Déplacement et actions verrouillé
  * the robot track is made when the animation has none. The data are the robot track's: the
  * timeline and the inspector show the same actions.
  */
-export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(): void; perform(gesture: string): void } {
+export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(): void; perform(gesture: string): void; react(mood: MoodId): void } {
   const gestures = mountGestures(bench);
   const robotTrack = (clip: AnimationClip | undefined) => clip?.tracks.find((track): track is RobotTrack => track.type === 'robot');
   const round = (value: number) => Math.round(value * 100) / 100;
@@ -132,5 +133,6 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
     },
     rest: () => gestures.rest(),
     perform: gesture => gestures.perform(gesture),
+    react: mood => gestures.react(mood),
   };
 }

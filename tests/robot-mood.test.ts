@@ -3,7 +3,7 @@ import fixture from '../src/content/reference.json';
 import { idleDelay, IDLE_DELAY } from '../src/content/level-settings';
 import { migrateRoom, ROOM_SCHEMA_VERSION, roomSchema } from '../src/content/room';
 import {
-  EDGE_DROP, LOW_BATTERY, MOOD_BLEND, moodPose, NEUTRAL_MOOD, reactionForAction, RobotMood, type MoodFacts, type MoodId, type MoodPose,
+  EDGE_DROP, LOW_BATTERY, MOOD_BLEND, MOOD_DURATIONS, moodPose, NEUTRAL_MOOD, reactionForAction, RobotMood, type MoodFacts, type MoodId, type MoodPose,
 } from '../src/runtime/robot-mood';
 import { World } from '../src/runtime/world';
 
@@ -139,7 +139,7 @@ describe('humeurs de R-01 (docs/36)', () => {
   it('le cou ne monte jamais au-dessus de sa hauteur : la tête ne rentre pas dans un plafond bas', () => {
     const ids: MoodId[] = ['yes', 'answer', 'victory', 'no', 'wrong', 'surprise', 'glance', 'look-player', 'sigh', 'tap', 'doze', 'drowsy',
       'fall-asleep', 'sleep', 'breathe', 'wake', 'vertigo', 'edge', 'fall', 'dizzy', 'shutdown', 'off', 'ghost', 'grabbed', 'discouraged',
-      'bump', 'strain', 'proud', 'reach', 'boot', 'relief'];
+      'bump', 'strain', 'proud', 'reach', 'boot', 'relief', 'notice', 'curious', 'lift', 'perched', 'fear', 'listen'];
     for (const id of ids) {
       for (let step = 0; step <= 40; step++) {
         const pose = moodPose({ id, start: 0, side: step % 2 ? 1 : -1, towards: 1 }, step / 10);
@@ -300,6 +300,108 @@ describe('humeurs de R-01 (docs/36)', () => {
     const empty = new RobotMood({ idleDelay: null, reduced: false });
     empty.update(ground(0, { low: true, empty: true }));
     expect(empty.pose(5).headPitch).toBe(moodPose({ id: 'off', start: 0, side: 1 }, 0).headPitch);
+  });
+
+  it('B1 regard vers l’objet proche et S3 curiosité : la tête se tourne vers la source puis revient ; rien réduit', () => {
+    for (const id of ['notice', 'curious'] as const) {
+      const look = moodPose({ id, start: 0, side: 1, towards: 0.8 }, (MOOD_DURATIONS[id] ?? 0) / 2);
+      expect(look.yaw, id).toBeGreaterThan(0.7);
+      // From a head already turned by the lamp's aim, the turn goes from there.
+      expect(moodPose({ id, start: 0, side: 1, towards: 0.8 }, (MOOD_DURATIONS[id] ?? 0) / 2, 0.8).yaw, id).toBeCloseTo(0, 5);
+      expect(near(moodPose({ id, start: 0, side: 1, towards: 0.8 }, MOOD_DURATIONS[id] ?? 0), NEUTRAL_MOOD), id).toBe(true);
+    }
+    expect(Math.abs(moodPose({ id: 'curious', start: 0, side: -1, towards: 0 }, 0.5).headRoll)).toBeGreaterThan(0.2);
+    const mood = new RobotMood({ idleDelay: null, reduced: false });
+    mood.react('notice', 1, 0.5);
+    expect(mood.current).toBe('notice');
+    // Anything else goes over a look at an object.
+    mood.react('curious', 1.2, 0.5);
+    expect(mood.current).toBe('curious');
+    const reduced = new RobotMood({ idleDelay: null, reduced: true });
+    reduced.react('notice', 1, 0.5);
+    reduced.react('curious', 1, 0.5);
+    expect(reduced.current).toBeUndefined();
+  });
+
+  it('T9 ascenseur : tête vers où il va, coque abaissée ; pose tenue sans image ; finie à l’arrêt', () => {
+    const mood = new RobotMood({ idleDelay: null, reduced: false });
+    run(mood, 1, 20, now => ({ riding: now >= 0.5 ? 1 : 0 }));
+    expect(mood.current).toBe('lift');
+    expect(mood.pose(1).headPitch).toBeGreaterThan(0.15);
+    expect(mood.pose(1).lift).toBeLessThan(0);
+    expect(mood.animating(1)).toBe(false);
+    // Down: the head looks down.
+    run(mood, 2, 20, () => ({ riding: -1 }), 1.05);
+    expect(mood.current).toBe('lift');
+    expect(mood.pose(2).headPitch).toBeLessThan(-0.15);
+    // A reaction goes first, then the ride shows again; stopped: back to rest.
+    mood.react('yes', 2);
+    expect(mood.current).toBe('yes');
+    run(mood, 3, 20, () => ({ riding: -1 }), 2.05);
+    expect(mood.current).toBe('lift');
+    mood.update(ground(3.05));
+    expect(mood.current).toBeUndefined();
+    const reduced = new RobotMood({ idleDelay: null, reduced: true });
+    run(reduced, 1, 20, () => ({ riding: 1 }));
+    expect(reduced.current).toBeUndefined();
+  });
+
+  it('T2 perché : après D, regards vers le bas au lieu des coups d’œil ; jamais avant D ni au bord ; une entrée l’arrête', () => {
+    const mood = new RobotMood({ idleDelay: 10, reduced: false });
+    expect(run(mood, 9.9, 20, () => ({ perched: true })).size).toBe(0);
+    const seen = run(mood, 14.9, 20, () => ({ perched: true }), 10);
+    expect(seen).toContain('perched');
+    expect(seen.has('glance')).toBe(false);
+    expect(moodPose({ id: 'perched', start: 0, side: 1 }, 0.6).headPitch).toBeLessThan(-0.25);
+    const stopped = new RobotMood({ idleDelay: 10, reduced: false });
+    run(stopped, 10.5, 20, () => ({ perched: true }));
+    expect(stopped.current).toBe('perched');
+    stopped.input(10.5);
+    expect(stopped.current).toBeUndefined();
+    // At an edge, the vertigo goes first.
+    const edge = new RobotMood({ idleDelay: 10, reduced: false });
+    const atEdge = run(edge, 14, 20, () => ({ perched: true, edge: true }));
+    expect(atEdge).toContain('vertigo');
+    expect(atEdge.has('perched')).toBe(false);
+  });
+
+  it('S2 peur : cou rentré, coque en arrière, puis frisson ; passe devant une surprise, jamais devant une réussite', () => {
+    const fear = (seconds: number) => moodPose({ id: 'fear', start: 0, side: 1 }, seconds);
+    expect(fear(0.3).neck).toBeLessThan(-0.025);
+    expect(fear(0.3).pitch).toBeGreaterThan(0.03);
+    expect(Math.max(...[0.5, 0.52, 0.55, 0.57, 0.6].map(at => Math.abs(fear(at).roll)))).toBeGreaterThan(0.01);
+    expect(near(fear(1.2), NEUTRAL_MOOD)).toBe(true);
+    const mood = new RobotMood({ idleDelay: null, reduced: false });
+    mood.react('surprise', 10);
+    mood.react('fear', 10.1);
+    expect(mood.current).toBe('fear');
+    mood.react('victory', 11);
+    mood.react('fear', 11.1);
+    expect(mood.current).toBe('victory');
+  });
+
+  it('B2 écoute : tête vers la console tant qu’elle parle, tournée de nouveau si le robot a tourné ; une réaction passe devant', () => {
+    const mood = new RobotMood({ idleDelay: null, reduced: false });
+    run(mood, 1, 20, () => ({ listening: 0.6 }));
+    expect(mood.current).toBe('listen');
+    expect(mood.pose(1).yaw).toBeCloseTo(0.6, 1);
+    // Across ±π: the same direction, nothing played again.
+    const back = new RobotMood({ idleDelay: null, reduced: false });
+    back.update(ground(0, { listening: Math.PI - 0.05 }));
+    const started = back.pose(0.5);
+    back.update(ground(0.5, { listening: -Math.PI + 0.05 }));
+    expect(back.current).toBe('listen');
+    expect(near(back.pose(0.5), started)).toBe(true);
+    mood.update(ground(1.05, { listening: 1.2 }));
+    expect(mood.current).toBe('listen');
+    expect(mood.pose(2).yaw).toBeCloseTo(1.2, 1);
+    mood.react('wrong', 2);
+    run(mood, 2.9, 20, () => ({ listening: 1.2 }), 2.05);
+    expect(mood.current).toBe('wrong');
+    run(mood, 3.2, 20, () => ({ listening: 1.2 }), 2.95);
+    expect(mood.current).toBe('listen');
+    mood.update(ground(3.25));
+    expect(mood.current).toBeUndefined();
   });
 
   it('réactions aux actions du joueur, comme les sons', () => {

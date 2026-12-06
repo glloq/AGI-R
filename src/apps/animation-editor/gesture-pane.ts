@@ -7,6 +7,7 @@ import { pickHit, hitHorizontal } from '../../runtime/editor-pick';
 import { aimToward } from '../../runtime/head-sight';
 import { robotDimensions } from '../../runtime/robot';
 import { gestureCurves, gesturePose, gestureSounds } from '../../runtime/robot-gesture';
+import { MOOD_DURATIONS, moodPose, type MoodId } from '../../runtime/robot-mood';
 import { button, el, hint } from '../dom';
 import { GESTURE_PREFS_KEY, KeptPrefs } from '../kept-prefs';
 import { download } from '../layout';
@@ -35,6 +36,8 @@ export interface GesturePanel {
   rest(): void;
   /** Plays a gesture of the room on R-01 (asked by the previewed animation), then rest. */
   perform(id: string): void;
+  /** Plays one of R-01's moods (« Réagir » of the previewed animation, docs/36 § 12.8), then rest. */
+  react(mood: MoodId): void;
 }
 
 const GROUPS = [['head', 'Tête et cou'], ['hull', 'Coque'], ['tracks', 'Chenilles']] as const;
@@ -758,6 +761,23 @@ export function mountGestures(bench: Workbench): GesturePanel {
     perform(id) {
       const gesture = gestures().find(item => item.id === id);
       if (gesture) play(gesture, 'rest');
+    },
+    react(mood) {
+      const length = MOOD_DURATIONS[mood];
+      if (!length) return;
+      stop();
+      // The game's own pose of the mood, by time only, at the view's rate; then rest.
+      const start = performance.now();
+      const side = Math.random() < 0.5 ? -1 : 1;
+      playing = setInterval(() => {
+        const seconds = (performance.now() - start) / 1000;
+        if (seconds >= length) {
+          stop();
+          show(undefined);
+          return;
+        }
+        show(moodPose({ id: mood, start: 0, side }, seconds));
+      }, 50);
     },
   };
 }

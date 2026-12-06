@@ -26,7 +26,7 @@ export const ROBOT_HINTS: Record<RobotAction['do'], string> = {
 export const MOODS: Record<typeof animationMoods[number], string> = {
   yes: 'Oui', no: 'Non', answer: 'Réponse', wrong: 'Erreur', surprise: 'Surprise', victory: 'Victoire',
   ghost: 'Fausse piste', grabbed: 'Objet saisi', discouraged: 'Découragé', bump: 'Choc', proud: 'Fier',
-  reach: 'Hors de portée', boot: 'Démarrage', relief: 'Soulagé',
+  reach: 'Hors de portée', boot: 'Démarrage', relief: 'Soulagé', curious: 'Curieux', fear: 'Peur',
 };
 
 type RobotTrack = Extract<AnimationTrack, { type: 'robot' }>;
@@ -109,7 +109,7 @@ export function actionFields(bench: Workbench, box: HTMLElement, track: RobotTra
     case 'jump': box.append(numberField(`${prefix}.power`, 'Charge du saut', action.power, { min: 0, max: 1, step: 0.05, disabled: locked }, power => set({ ...action, power }))); break;
     case 'lamp': box.append(checkField(`${prefix}.on`, 'Lampe allumée', action.on, on => set({ ...action, on }), '', locked)); break;
     case 'interact': box.append(selectField(`${prefix}.entity`, 'Objet actionné', action.entity, interactive(bench).map(entity => [entity.id, entity.label] as const), entity => set({ ...action, entity }), 'Le robot doit être à portée, comme le joueur.', locked)); break;
-    case 'react': box.append(selectField(`${prefix}.mood`, 'Réaction', action.mood, Object.entries(MOODS) as [typeof action.mood, string][], mood => set({ ...action, mood }), '', locked)); break;
+    case 'react': box.append(selectField(`${prefix}.mood`, 'Réaction', action.mood, Object.entries(MOODS) as [typeof action.mood, string][], mood => { set({ ...action, mood }); bench.previewMood(mood); }, '', locked)); break;
     case 'gesture': {
       const gestures = bench.animations().gestures ?? [];
       const known = gestures.some(gesture => gesture.id === action.gesture);

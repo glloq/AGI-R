@@ -35,12 +35,12 @@ export const NEUTRAL_MOOD: MoodPose = {
 };
 
 /** Reactions to what the player did or to what happened near the robot. */
-export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise' | 'ghost' | 'grabbed' | 'reach' |
+export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise' | 'ghost' | 'grabbed' | 'reach' | 'notice' | 'curious' | 'fear' |
   /** Played only when an animation or a reaction of the room asks for them (« Réagir », v46). */
   'discouraged' | 'bump' | 'proud' | 'boot' | 'relief';
 
 export type MoodId = Reaction | 'glance' | 'look-player' | 'sigh' | 'tap' | 'doze' | 'drowsy' | 'fall-asleep' | 'sleep' |
-  'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off' | 'gesture' | 'discouraged' | 'bump' | 'strain' | 'proud' | 'boot' | 'relief';
+  'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off' | 'gesture' | 'discouraged' | 'bump' | 'strain' | 'proud' | 'boot' | 'relief' | 'lift' | 'perched' | 'fear' | 'listen';
 
 /** An author's gesture (docs/36 § 12): its pose at a time from its start, and its length. */
 export interface GesturePlay {
@@ -56,7 +56,7 @@ export interface GesturePlay {
  * `strain`, which lasts as long as the effort (and keeps trembling).
  */
 export const MOOD_DURATIONS: Readonly<Partial<Record<MoodId, number>>> = {
-  yes: 0.5, answer: 0.8, victory: 1.8, no: 0.6, wrong: 1.0, surprise: 0.6, ghost: 1.2, grabbed: 0.4, discouraged: 1.8, bump: 0.4, proud: 0.5, reach: 0.6, boot: 1.0, relief: 0.8,
+  yes: 0.5, answer: 0.8, victory: 1.8, no: 0.6, wrong: 1.0, surprise: 0.6, ghost: 1.2, grabbed: 0.4, discouraged: 1.8, bump: 0.4, proud: 0.5, reach: 0.6, boot: 1.0, relief: 0.8, notice: 1.2, curious: 1.0, perched: 2, fear: 1.2,
   glance: 2, 'look-player': 1.6, sigh: 1.5, tap: 1.2, doze: 4, 'fall-asleep': 1.5, breathe: 3, wake: 0.4,
   vertigo: 2, dizzy: 1, shutdown: 1.5,
 };
@@ -67,10 +67,10 @@ const AFTER: Partial<Record<MoodId, MoodId>> = {
 };
 
 /** Held poses: still, no frame needed once reached. */
-const HELD = new Set<MoodId>(['drowsy', 'sleep', 'edge', 'fall', 'off']);
+const HELD = new Set<MoodId>(['drowsy', 'sleep', 'edge', 'fall', 'off', 'lift']);
 
 /** Moods of the waiting ladder: any input of the player ends them at once. */
-const IDLE = new Set<MoodId>(['glance', 'look-player', 'sigh', 'tap', 'doze', 'drowsy', 'fall-asleep', 'sleep', 'breathe', 'vertigo', 'edge']);
+const IDLE = new Set<MoodId>(['glance', 'look-player', 'sigh', 'tap', 'doze', 'drowsy', 'fall-asleep', 'sleep', 'breathe', 'vertigo', 'edge', 'perched']);
 
 /** The robot was asleep or dozing: an input wakes it with a start. */
 const SLEEPY = new Set<MoodId>(['doze', 'drowsy', 'fall-asleep', 'sleep', 'breathe']);
@@ -84,7 +84,7 @@ export const DISCOURAGING = 60;
 
 /** Priority: energy > terrain > success and failure > surprise > waiting. */
 const PRIORITY: Partial<Record<MoodId, number>> = {
-  shutdown: 5, off: 5, fall: 4, dizzy: 4, yes: 3, answer: 3, victory: 3, no: 3, wrong: 3, ghost: 3, grabbed: 3, discouraged: 3, gesture: 3, surprise: 2, bump: 2, strain: 2, proud: 2, reach: 2, boot: 2, wake: 2,
+  shutdown: 5, off: 5, fall: 4, dizzy: 4, yes: 3, answer: 3, victory: 3, no: 3, wrong: 3, ghost: 3, grabbed: 3, discouraged: 3, gesture: 3, surprise: 2, bump: 2, strain: 2, proud: 2, reach: 2, boot: 2, curious: 2, fear: 2, wake: 2,
 };
 const priority = (id: MoodId | undefined) => (id ? PRIORITY[id] ?? 1 : 0);
 
@@ -95,6 +95,12 @@ export const MOOD_BLEND = 0.18;
 export const EDGE_DROP = 0.3;
 const FALL_POSE = 0.2;
 const STUNNING_FALL = 0.3;
+/** Angle between two head turns (radians, 0 to π). */
+const turned = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+/** B2: the robot turned this much (radians) since it started listening: its head turns again. */
+const LISTEN_TURN = 0.25;
+/** T2: a support this much above the room's floor (m) makes the robot look down from time to time. */
+export const PERCHED_HEIGHT = 0.3;
 /** N1: below this share of its charge, R-01 holds its head and neck a little lower (docs/36 § 6.6). */
 export const LOW_BATTERY = 0.2;
 const LOW_NECK = -0.012;
@@ -126,6 +132,12 @@ export interface MoodFacts {
   readonly bumped?: 'front' | 'rear';
   /** T7: the robot pushes a block, or presses against something that does not move (World.straining). */
   readonly straining?: boolean;
+  /** T2: standing on a support more than PERCHED_HEIGHT above the room's floor (no drop just ahead: `edge`). */
+  readonly perched?: boolean;
+  /** B2: a console within reach speaks; the head turn towards its screen (radians, relative to the body). */
+  readonly listening?: number;
+  /** T9: carried up (1) or down (-1) by a lift while standing still (World.riding). */
+  readonly riding?: -1 | 0 | 1;
   /** N1: the battery of a battery room is under LOW_BATTERY (and not empty). */
   readonly low?: boolean;
 }
@@ -290,6 +302,30 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
       const up = bell(clamp01((t - 0.45) / 0.55));
       return pose({ lift: -0.014 * down + 0.004 * up, headPitch: -0.06 * down });
     }
+    case 'fear': {
+      // S2, the room suddenly dark: neck in, hull leaning back, then a shiver in roll.
+      const env = envelope(t, 0.12, 0.3);
+      const shiver = 0.02 * Math.sin(2 * Math.PI * 10 * t) * bell(clamp01((t - 0.25) / 0.6));
+      return pose({ neck: -0.035 * env, pitch: 0.05 * env, lift: -0.006 * env, headPitch: -0.12 * env, roll: shiver });
+    }
+    case 'listen': {
+      // B2, a console speaks: the head turns to its screen and sways a little, as long as it speaks.
+      const turn = playing.towards === undefined ? 0 : playing.towards - headYaw;
+      const settle = smooth(Math.min(1, seconds / 0.35));
+      return pose({ yaw: turn * settle, headPitch: 0.06 * settle, headRoll: 0.07 * Math.sin(2 * Math.PI * 0.6 * seconds) * settle });
+    }
+    case 'perched': {
+      // T2, high up: the neck sinks in, two quick looks down over the side.
+      const env = envelope(t, 0.15, 0.2);
+      const looks = Math.max(bell((t - 0.15) / 0.3), bell((t - 0.55) / 0.3));
+      return pose({ neck: -0.02 * env, headPitch: -0.35 * looks, yaw: side * 0.35 * looks * (t < 0.5 ? 1 : -1) });
+    }
+    case 'lift': {
+      // T9, riding a lift: the head looks the way it goes, the hull sits a little lower. Held, so
+      // nothing is drawn for it once in place (the ride itself redraws the view).
+      const dir = playing.towards ?? 1;
+      return pose({ headPitch: 0.22 * dir, lift: -0.008, neck: -0.006 });
+    }
     case 'strain': {
       // T7, effort: the hull leans into the push and trembles in roll as long as it lasts.
       const lean = smooth(Math.min(1, seconds / 0.3));
@@ -307,6 +343,18 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
       const knock = bell(Math.min(1, t / 0.6));
       const env = envelope(t, 0.1, 0.3);
       return pose({ pitch: (playing.towards ?? 1) * 0.07 * knock, lift: 0.006 * knock, yaw: side * 0.18 * Math.sin(2 * Math.PI * 2.5 * t) * env, headPitch: 0.12 * knock });
+    }
+    case 'notice': {
+      // B1, an object within reach seen for the first time: the head turns to it, then back.
+      const env = envelope(t, 0.25, 0.3);
+      const turn = playing.towards === undefined ? 0 : playing.towards - headYaw;
+      return pose({ yaw: turn * env, headPitch: 0.05 * env });
+    }
+    case 'curious': {
+      // S3, a marking revealed near the robot: the head turns to it and tilts, the hull leans in.
+      const env = envelope(t, 0.2, 0.3);
+      const turn = playing.towards === undefined ? 0 : playing.towards - headYaw;
+      return pose({ yaw: turn * env, headRoll: side * 0.25 * env, headPitch: 0.12 * env, pitch: -0.025 * env });
     }
     case 'surprise': {
       const env = envelope(t, 0.15, 0.35);
@@ -483,6 +531,14 @@ export class RobotMood {
       }
       this.floor = facts.height;
     }
+    // B2: as long as a console within reach speaks; turned again if the robot turned meanwhile.
+    const listening = facts.listening;
+    if (this.playing?.id === 'listen' && (listening === undefined || settings.reduced || turned(listening, this.playing.towards ?? 0) > LISTEN_TURN)) this.stop(now);
+    if (listening !== undefined && !settings.reduced && priority(this.playing?.id) < priority('listen')) this.play('listen', now, listening);
+    // T9: while riding, the way it goes; a change of way plays again; a stronger mood goes first.
+    const riding = facts.riding ?? 0;
+    if (this.playing?.id === 'lift' && (riding !== this.playing.towards || settings.reduced)) this.stop(now);
+    if (riding !== 0 && !settings.reduced && priority(this.playing?.id) < priority('lift')) this.play('lift', now, riding);
     // T7: as long as the effort lasts; a stronger mood plays over it, and it comes back after.
     if (this.playing?.id === 'strain' && (!facts.straining || settings.reduced)) this.stop(now);
     else if (facts.straining && !settings.reduced && priority(this.playing?.id) < priority('strain')) this.play('strain', now);
@@ -600,6 +656,12 @@ export class RobotMood {
       return;
     }
     if (id === 'edge') this.stop(now);
+    // Perched high (no drop just ahead): looks down over the side instead of a glance.
+    if (facts.perched && idle < 1.5 * delay) {
+      this.play('perched', start);
+      this.nextEpisode = start + 8 + this.random() * 7;
+      return;
+    }
     if (idle >= 1.5 * delay && !this.lookedAtPlayer) {
       this.lookedAtPlayer = true;
       this.play('look-player', start);
