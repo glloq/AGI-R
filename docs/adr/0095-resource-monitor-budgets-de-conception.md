@@ -59,3 +59,9 @@ Un auteur peut donc dépasser le contrat de [docs/03](../03-performance.md) sans
 - Mesuré sur `dist/` :
   - fermeture statique du Player +683 octets (+310 gzip) ;
   - chunks Lab : `resource-monitor` 48,9 kB (17,8 kB gzip), CSS 5,3 kB, `budgets` 12,8 kB (4,9 kB gzip).
+- **Lisibilité (même jour, interface seulement)** :
+  - noms simples (« Objets dessinés », « PC modeste ») et verdict en une phrase qui nomme la salle ; « ≈ » devant les estimations ;
+  - écart affiché 6 s dans la barre après une modification ;
+  - coût de la sélection dans l'inspecteur ; impact d'un ajout au survol du catalogue.
+
+  Aucun graphique animé, aucun clignotement, aucune note globale en plus. Fermeture du Player alors à +953 octets (+393 gzip) ; `resource-monitor` 58,5 kB (20,7 kB gzip). Voir docs/51 § 5, 8, 9, 13.

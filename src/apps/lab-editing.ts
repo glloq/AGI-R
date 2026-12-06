@@ -15,7 +15,8 @@ import { buildTemplate, roomTemplates, type TemplateId } from '../content/room-t
 import { imagePicker } from './image-picker';
 import { describeError } from '../content/validation-messages';
 import { mountSandboxEditor } from './sandbox-editor';
-import type { Room } from '../content/room';
+import type { Entity, Room } from '../content/room';
+import type { CensusRoots } from '../rendering/resource-census';
 import type { EditLight } from '../rendering/view';
 import type { startSession } from './session';
 
@@ -31,6 +32,11 @@ export interface LabEditingHost {
   authored(room: { id: string; guide: string }): void;
   /** Opens the Resource Monitor's modal (docs/51), from the level settings. */
   resources?(): void;
+  /**
+   * What adding these entities would cost, in one line (Resource Monitor, docs/51 § 13); their
+   * objects are built by the view, never drawn. Undefined while the monitor has no report.
+   */
+  impact?(entities: readonly Entity[], roots: CensusRoots, label: string): string | undefined;
 }
 
 /**
@@ -196,7 +202,35 @@ export function mountLabEditing(lab: LabEditingHost) {
       const rect = stage.getBoundingClientRect();
       tools.add(value, rect.left + rect.width / 2, rect.top + rect.height * 0.62);
     },
+    ...(lab.impact ? { hover: (value: string | undefined, label?: string, anchor?: HTMLElement) => hoverImpact(value, label, anchor) } : {}),
   });
+  // On a catalogue entry (pointer or keyboard), what adding it at the view centre would cost: a
+  // floating line beside the tile (it moves nothing, so the pointer stays on the tile), computed
+  // once the pointer rests (150 ms), never per frame.
+  const impactLine = host.querySelector<HTMLElement>('[data-catalog-impact]');
+  let impactTimer: ReturnType<typeof setTimeout> | undefined;
+  function hoverImpact(value: string | undefined, label?: string, anchor?: HTMLElement) {
+    if (impactTimer !== undefined) clearTimeout(impactTimer);
+    impactTimer = undefined;
+    if (!impactLine) return;
+    if (!value || !editor.editing || !lab.impact) {
+      impactLine.hidden = true;
+      return;
+    }
+    impactTimer = setTimeout(() => {
+      impactTimer = undefined;
+      const rect = stage.getBoundingClientRect();
+      const entities = tools.candidate(value, rect.left + rect.width / 2, rect.top + rect.height * 0.62);
+      const text = entities?.length && lab.active() ? lab.impact?.(entities, lab.session().edit.censusOf(entities), label ?? value) : undefined;
+      impactLine.textContent = text ?? '';
+      impactLine.hidden = !text;
+      if (text && anchor) {
+        const tile = anchor.getBoundingClientRect();
+        impactLine.style.left = `${Math.round(tile.right + 8)}px`;
+        impactLine.style.top = `${Math.round(Math.min(tile.top, window.innerHeight - impactLine.offsetHeight - 8))}px`;
+      }
+    }, 150);
+  }
   const drag = new AbortController();
   stage.addEventListener('dragover', event => {
     if (!dragged || !editor.editing) return;
@@ -311,6 +345,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     /** The catalogue lists the imported models again (« Mes modèles »). */
     refreshCatalog: () => catalog.refresh(),
     dispose() {
+      if (impactTimer !== undefined) clearTimeout(impactTimer);
       modeWatch.disconnect();
       drag.abort();
       tools.dispose();

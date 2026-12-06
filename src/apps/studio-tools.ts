@@ -163,6 +163,22 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     clear() {
       if (editor.editing) session().edit.ghost();
     },
+    /**
+     * The entities a catalogue click at this screen point would add, without adding them (the
+     * Resource Monitor's estimate, docs/51 § 13); undefined when nothing can go there.
+     */
+    candidate(choice: string, x: number, y: number): Entity[] | undefined {
+      const room = editor.document;
+      const proposal = editor.editing ? propose(choice, x, y) : undefined;
+      if (!room || !proposal) return undefined;
+      if (proposal.kind === 'entity') return [proposal.entity];
+      try {
+        const inserted = insertPrefab(room, proposal.key, proposal.at);
+        return inserted.entities.filter(entity => !room.entities.some(item => item.id === entity.id));
+      } catch {
+        return undefined;
+      }
+    },
     /** Arms a pointer tool: 'aim' (spot or projector of the selection), 'spawn' or 'link' (wire from the selection). */
     arm(kind: 'aim' | 'spawn' | 'link') {
       const current = editor.selection;

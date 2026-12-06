@@ -1351,6 +1351,7 @@ export function startSession(
       get animationStats() { return view.animationStats; },
       /** Roots of the scene census of the Resource Monitor (docs/51), read on demand only. */
       censusRoots: () => view.censusRoots(),
+      censusOf: (entities: readonly Entity[]) => view.censusOf(entities),
       /** Walls and ceiling cut away by the editor camera (not pickable). */
       get cutaway() { return view.cutaway; },
       /** Current editor focus (the point the camera turns around). */

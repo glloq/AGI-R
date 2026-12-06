@@ -1,18 +1,21 @@
 import './resource-monitor.css';
 import { applyOptimization } from '../../content/resources/analysis';
-import { categoryLabels, designProfileLabels, type DesignProfile } from '../../content/resources/budgets';
+import { designProfileLabels, type DesignProfile } from '../../content/resources/budgets';
+import { elementCost, impactText, verdictOf } from '../../content/resources/verdict';
+import { sceneCensus, type CensusRoots } from '../../rendering/resource-census';
 import { formatValue, stateLabels } from '../../content/resources/metrics';
-import type { Room } from '../../content/room';
+import type { Entity, Room } from '../../content/room';
 import { el, hint } from '../dom';
 import { mountBar } from './bar';
 import { createDialog, type MonitorFocus, type MonitorTab } from './dialog';
 import { ResourceMonitor, type MonitorSources } from './monitor';
-import { percentText, shade } from './ui';
+import { percentText, shade, stateMarks } from './ui';
 
 /** The part of the 3D editor the monitor uses: its document and its undoable commits. */
 interface EditorLike {
   readonly editing: boolean;
   readonly document: Room | undefined;
+  readonly selection: { readonly id: string } | undefined;
   commit(candidate: unknown, id?: string): boolean;
 }
 
@@ -85,16 +88,14 @@ export function mountResourceMonitor(host: HTMLElement, stage: HTMLElement, lab:
     const summary = report.level.summary;
     const state = shade(report, summary.percent);
     const size = report.level.metrics.find(item => item.id === 'export.size')!;
-    const worst = report.rooms.find(item => item.id === report.worst);
     const warnings = report.alerts.filter(alert => alert.severity === 'warning');
     exportReport.dataset.state = state;
     const analyse = el('button', { type: 'button', className: 'resource-link' }, 'Analyser et optimiser');
     analyse.onclick = () => { exportDialog?.close(); open('summary'); };
     exportReport.replaceChildren(
-      el('p', {}, el('strong', {}, `Budget ${designProfileLabels[report.profile]} : ${percentText(report, summary.percent)} (${stateLabels[state]})`),
-        summary.limiting ? ` · limité par ${categoryLabels[summary.limiting]}` : '', worst && report.hasPlan ? ` · salle critique : ${worst.label}` : ''),
-      hint(`Poids joueur ${size.provenance === 'measured' ? 'mesuré' : 'estimé'} : ${formatValue(size.value, 'MB')} · ${warnings.length} alerte(s) · ${monitor.samples.length ? 'mesures de test disponibles' : 'aucune mesure de test'}${summary.partial ? ' · analyse partielle' : ''}.`),
-      ...(report.recommendations[0] ? [hint(`À regarder d’abord : ${report.recommendations[0].label} — ${report.recommendations[0].text}`)] : []),
+      el('p', {}, el('strong', {}, `Budget « ${designProfileLabels[report.profile]} » : ${stateMarks[state]} ${percentText(report, summary.percent)} (${stateLabels[state]})`)),
+      el('p', {}, verdictOf(report).text),
+      hint(`Poids à télécharger ${size.provenance === 'measured' ? 'mesuré' : 'estimé'} : ${formatValue(size.value, 'MB')} · ${warnings.length} alerte(s) technique(s) · ${monitor.samples.length ? 'mesures de test disponibles' : 'aucune mesure de test'}${summary.partial ? ' · analyse partielle' : ''}.`),
       el('p', {}, analyse),
     );
   }
@@ -120,13 +121,45 @@ export function mountResourceMonitor(host: HTMLElement, stage: HTMLElement, lab:
     exportReport?.prepend(el('p', { className: 'resource-message' }, 'Le niveau dépasse son budget de conception. L’export reste possible : cliquez encore pour confirmer.'));
   }, { capture: true, signal });
 
+  // The inspector (docs/51 § 9): the cost of the selected object in one line, and a way to its row.
+  const costLine = host.querySelector<HTMLElement>('[data-resource-cost]');
+  function renderCost() {
+    if (!costLine) return;
+    const id = editable()?.selection?.id;
+    const report = monitor.report;
+    const cost = id && report ? elementCost(report, id) : undefined;
+    if (!id || !cost) {
+      costLine.hidden = true;
+      costLine.replaceChildren();
+      return;
+    }
+    const element = report!.elements.find(row => row.id === id);
+    const see = el('button', { type: 'button', className: 'resource-link' }, 'Voir');
+    see.title = 'Ce qui coûte autour de cet objet (Analyser et optimiser)';
+    see.onclick = () => open('elements', { element: id, ...(element?.rooms[0] ? { room: element.rooms[0] } : {}) });
+    costLine.hidden = false;
+    costLine.dataset.state = cost.percent === null ? 'unknown' : cost.percent >= 25 ? 'watch' : 'optimal';
+    costLine.replaceChildren(el('span', {}, cost.text), ' ', see);
+  }
+  const unsubscribeCost = monitor.subscribe(renderCost);
+
   monitor.analyse();
   return {
     monitor,
-    /** The document, the session or the scene changed: analysed again shortly. */
-    refresh: () => monitor.invalidate(),
+    /** The document, the selection, the session or the scene changed: analysed again shortly. */
+    refresh: () => {
+      monitor.invalidate();
+      renderCost();
+    },
+    /** What adding entities would cost, in one line (catalogue); their objects are never drawn. */
+    impact(entities: readonly Entity[], roots: CensusRoots, label: string) {
+      const value = monitor.impact(entities, sceneCensus(roots));
+      return value ? impactText(label, value) : undefined;
+    },
     open,
     dispose() {
+      unsubscribeCost();
+      if (costLine) costLine.hidden = true;
       lifetime.abort();
       bar.dispose();
       dialog?.dispose();

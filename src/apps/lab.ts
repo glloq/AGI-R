@@ -220,6 +220,7 @@ export function mount(host: HTMLElement) {
         editLight: { get: () => editLight, set: mode => { editLight = mode; } },
         authored: room => { authored = room; },
         resources: () => resources?.open('summary'),
+        impact: (entities, roots, label) => resources?.impact(entities, roots, label),
       });
       // An imported model dropped from the catalogue is loaded and drawn at once.
       tools.editor.onChange(() => { if (active) dressModels(); });

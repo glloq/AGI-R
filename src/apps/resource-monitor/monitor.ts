@@ -1,11 +1,11 @@
-import { analyzeLevel, type ExportDependency, type ExportInfo, type ResourceReport } from '../../content/resources/analysis';
+import { analyzeLevel, applyOptimization, assetImpact, type AnalysisInput, type ExportDependency, type ExportInfo, type OptimizationAction, type ResourceReport } from '../../content/resources/analysis';
 import type { SceneCensus } from '../../content/resources/census';
 import type { DesignProfile } from '../../content/resources/budgets';
 import { textureIdsOf, modelIdsOf } from '../../content/room-bundle';
 import { bundledModel } from '../../content/bundled-models';
 import { gameTerminals } from '../../content/terminals';
 import { sceneCensus, type CensusRoots } from '../../rendering/resource-census';
-import type { Room } from '../../content/room';
+import type { Entity, Room } from '../../content/room';
 import type { startSession } from '../session';
 
 type Diagnostics = NonNullable<ReturnType<typeof startSession>['diagnostics']>;
@@ -55,7 +55,7 @@ const DEBOUNCE_MS = 250;
  */
 export class ResourceMonitor {
   private current: ResourceReport | undefined;
-  private analysed: { room: Room; view: object | undefined; profile: DesignProfile | undefined; exportInfo: ExportInfo | undefined } | undefined;
+  private analysed: { room: Room; view: object | undefined; profile: DesignProfile | undefined; exportInfo: ExportInfo | undefined; playing: boolean } | undefined;
   private census: { room: Room; view: object; value: SceneCensus } | undefined;
   private exportInfo: { room: Room; value: ExportInfo } | undefined;
   /** Bytes of stored dependencies, by id (they never change under an id). */
@@ -71,6 +71,13 @@ export class ResourceMonitor {
   /** Sample with the longest p95 interval since the last « Tester les performances ». */
   worst: RuntimeSample | undefined;
   readonly cost = { analyses: 0, lastMs: 0, totalMs: 0, censusMs: 0 };
+  /**
+   * The last change of the global percentage caused by the author (an edit of the same level or a
+   * new profile), for the bar's « 78 % → 81 % »; not a change of view (edit ↔ play) or of level.
+   */
+  change: { readonly before: number | null; readonly after: number | null; readonly at: number } | undefined;
+  /** Inputs of the last analysis, to try a change without making it (gain, catalogue). */
+  private inputs: AnalysisInput | undefined;
 
   constructor(private readonly sources: MonitorSources) {}
 
@@ -107,12 +114,22 @@ export class ResourceMonitor {
     if (!force && known && known.room === room && known.view === view?.key && known.profile === this.preview && known.exportInfo === exportInfo) return this.current;
     const started = performance.now();
     const census = this.censusFor(room, view, force);
-    this.current = analyzeLevel({ room, ...(this.preview ? { profile: this.preview } : {}), ...(census ? { census } : {}), ...(exportInfo ? { exportInfo } : {}) });
+    const previous = this.current;
+    this.inputs = { room, ...(this.preview ? { profile: this.preview } : {}), ...(census ? { census } : {}), ...(exportInfo ? { exportInfo } : {}) };
+    this.current = analyzeLevel(this.inputs);
+    // An edit of the same level, or another profile: the bar shows the move for a moment.
+    const playing = this.sources.playing();
+    const authored = known && known.room.id === room.id && !playing && !known.playing && (known.room !== room || known.profile !== this.preview);
+    if (authored && previous) {
+      const before = previous.level.summary.percent;
+      const after = this.current.level.summary.percent;
+      if (Math.round(before ?? -1) !== Math.round(after ?? -1)) this.change = { before, after, at: performance.now() };
+    } else if (!known || known.room.id !== room.id) this.change = undefined;
     const spent = performance.now() - started;
     this.cost.analyses++;
     this.cost.lastMs = spent;
     this.cost.totalMs += spent;
-    this.analysed = { room, view: view?.key, profile: this.preview, exportInfo };
+    this.analysed = { room, view: view?.key, profile: this.preview, exportInfo, playing };
     this.emit();
     return this.current;
   }
@@ -202,6 +219,25 @@ export class ResourceMonitor {
     return value;
   }
 
+  /** The level as it would be with an optimisation applied (nothing is changed); undefined if refused. */
+  tryOptimization(action: OptimizationAction) {
+    if (!this.inputs) return undefined;
+    const room = applyOptimization(this.inputs.room, action);
+    return room ? analyzeLevel({ ...this.inputs, room }) : undefined;
+  }
+
+  /**
+   * What adding entities would cost (catalogue): `added` is the census of their objects, built
+   * for this and never drawn. Undefined before the first analysis.
+   */
+  impact(entities: readonly Entity[], added?: SceneCensus) {
+    if (!this.inputs || !entities.length) return undefined;
+    const started = performance.now();
+    const value = assetImpact(this.inputs, entities, added);
+    this.cost.lastMs = performance.now() - started;
+    return value;
+  }
+
   /** A diagnostic of the running engine (2 Hz while it draws): kept while the level is tested. */
   record() {
     if (this.disposed || !this.sources.playing()) return;
@@ -237,6 +273,7 @@ export class ResourceMonitor {
     this.census = undefined;
     this.exportInfo = undefined;
     this.current = undefined;
+    this.inputs = undefined;
     this.samples.length = 0;
   }
 }

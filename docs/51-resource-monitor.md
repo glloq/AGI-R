@@ -55,13 +55,15 @@ Provenances :
 
 Cinq profils, enregistrés **dans le niveau** : `settings.resources.target`, salle **v47**. La migration v46 → v47 ne change que la version ; un niveau sans profil est en Low Spec.
 
-| Profil | Pour | Profil graphique comparé (docs/03) |
+| Nom affiché (code) | Pour | Profil graphique comparé (docs/03) |
 |---|---|---|
-| Ultra Low | Très vieux PC, contenu minimal | Éco |
-| **Low Spec** (défaut) | Référence du projet (Intel HD 520) | Normal |
-| Balanced | Marge modérée | Normal |
-| Standard | Machines récentes d'entrée de gamme | Qualité (`fluid`) |
+| Très vieux PC (Ultra Low) | Contenu minimal | Éco |
+| **PC modeste (Low Spec)**, défaut | Référence du projet (Intel HD 520) | Normal |
+| PC moyen (Balanced) | Marge modérée | Normal |
+| PC récent (Standard) | Machines récentes d'entrée de gamme | Qualité (`fluid`) |
 | Libre | Prototypage : statistiques sans pourcentage | Qualité (`fluid`) |
+
+L'interface dit « machine visée » et montre le nom lisible ; le code anglais reste à côté, en petit (`designProfileLabels`, `designProfileCodes`).
 
 Le profil de conception **n'est pas** le profil graphique du joueur (Éco / Normal / Qualité) : il ne change aucun contenu, aucun réglage moteur, aucun manifeste (test unitaire).
 
@@ -124,18 +126,23 @@ Ajuster un seuil : changer `METRICS`, incrémenter `RESOURCE_BUDGETS_VERSION` et
   | Libre | sans budget | bleu | ∞ |
 
   Chaque état a aussi son libellé, et `*` signale une analyse partielle.
+- **Vocabulaire** (`budgets.ts`) : chaque métrique a un **nom simple** (`plain` : « Objets dessinés », « Calculs de visée », « Poids à télécharger »), une **fin de phrase** (`excess` : « trop d’objets à dessiner ») et garde son nom technique (`label` : « Draw calls (passe principale) ») pour la table des détails. Les familles s'affichent Affichage / Calcul / Mémoire / Poids (GPU, CPU, Mémoire, Export dans l'info-bulle). « ≈ » précède toute valeur estimée.
+- **Phrases** (`content/resources/verdict.ts`, pur et testé) :
+  - `verdictOf` : l'état, puis où et pourquoi. Par exemple « À surveiller : « Couloir » est la salle la plus chargée, trop d’objets à dessiner (≈ 77 objets pour 100 conseillés). » La salle est celle où la métrique limitante est la plus haute ; à égalité, celle où se trouve le plus gros contributeur. Un budget nul se dit « 1 alors qu’aucune n’est permise ». Une analyse partielle le dit ;
+  - `elementCost` : le coût d'un objet (§ 9) ;
+  - `impactText` : le coût d'un ajout du catalogue (§ 13).
 - **Barre permanente** sous l'en-tête du Lab :
   - piste de 5 px dans une ligne de 18 px, remplissage plafonné à 100 % ;
-  - pourcentage et marque à droite, icône « jauge » qui ouvre la fenêtre ;
+  - à droite : la **machine visée** (« PC modeste »), la marque et le pourcentage, puis l'icône « jauge » qui ouvre la fenêtre ;
+  - après une modification du niveau ou du profil, l'**écart** reste affiché 6 s en texte fixe (« +3 depuis 75 % »), sans animation. Ni le passage édition ↔ jeu ni le chargement d'un autre niveau ne le déclenchent ;
   - attributs `data-state` et `data-percent`.
 - **Survol** (160 ms ; fermeture 280 ms après la sortie de la ligne). Le résumé s'ouvre aussi au **clic** et au **clavier** (Entrée / Espace) ; Échap le ferme. Il montre :
-  - le profil et le pourcentage ;
-  - les quatre jauges ;
-  - le facteur limitant ;
-  - la salle critique (lien) ;
-  - les trois premiers contributeurs ;
-  - la mention « Estimation statique / mesuré en test » ;
-  - le bouton « Analyser et optimiser ».
+  - « Budget « PC modeste » » et le pourcentage ;
+  - une phrase d'aide : « Ce que ce niveau coûte sur la machine visée. » ;
+  - le **verdict** en une phrase ;
+  - les quatre jauges ; une jauge sous 35 % est discrète et dit « OK » (le pourcentage reste dans l'info-bulle) ;
+  - les trois objets qui pèsent le plus dans la salle du verdict (liens vers Éléments) ;
+  - estimation ou mesure, et le bouton « Analyser et optimiser ».
 
 ## 6. Analyse statique
 
@@ -204,29 +211,26 @@ Sans recensement (vue en reconstruction, tests) : triangles, appels, matériaux,
 
 ## 8. Fenêtre « Analyser et optimiser »
 
-Une fenêtre modale redimensionnable avec trois onglets (motif WAI-ARIA, flèches), redessinée seulement quand elle est ouverte et qu'un rapport arrive.
+Une fenêtre modale redimensionnable avec trois onglets (motif WAI-ARIA, flèches), redessinée seulement quand elle est ouverte et qu'un rapport arrive. Chaque niveau d'information répond à une question : la barre (« est-ce que ça passe ? »), le survol (« qu'est-ce qui coûte ? »), la fenêtre (« que dois-je faire ? »). Ce qui ne sert pas à décider est replié.
 
-- **Synthèse** :
-  - profil cible (enregistré par l'éditeur ; aperçu seulement s'il n'y a pas de document à éditer), avec son explication ;
-  - jauges, facteur limitant, export ;
-  - qualification « mesuré dans le Lab … — NON QUALIFIÉ matériel » ;
-  - **carte des salles** : `drawPlan` réel en lecture seule, couche `resources`, filtre de coloration par catégorie, glisser, molette, clic pour choisir une salle, info-bulle ;
-  - détail de la salle (sans plan : une liste) ;
-  - alertes, recommandations, table de toutes les métriques (valeur, budget, %, provenance, contrat) ;
-  - **coût du moniteur lui-même**.
+- **Synthèse**, de haut en bas :
+  1. **Verdict** : marque, pourcentage et état, la phrase, un bouton « Voir ce qui coûte dans « Couloir » » (Éléments, cette salle, cette ressource) ; « Machine visée : PC modeste (Low Spec) · Changer » déplie le choix du profil (enregistré par l'éditeur ; aperçu seulement sans document édité).
+  2. **Quatre jauges**, les discrètes disent « OK ».
+  3. **Carte des salles** : `drawPlan` réel en lecture seule, couche `resources`, coloration par famille, **légende** (✓ moins de 70 %, ! 70 à 85 %, !! 85 à 100 %, ▲ dépassé, pointillés : salle la plus chargée). Survol : détail de la salle ; **clic : ce qui coûte dans la salle** (onglet Éléments) ; glisser, molette. Sans plan : une liste.
+  4. **À faire** : jusqu'à cinq recommandations actionnables, chacune avec son texte, « Ouvrir » et, si elle s'applique, son **gain annoncé avant d'appliquer** (« Budget : 81 % → 72 % », calculé sans rien modifier par `monitor.tryOptimization`). Les éléments d'énigme ne sont pas « à faire » : ils sont comptés à part, jamais réduits.
+  5. **Détails techniques** (replié) : alertes, toutes les valeurs (nom simple, nom technique et méthode en info-bulle, valeur / limite, utilisation, contrat docs/03, source), poids à télécharger, mention NON QUALIFIÉ, coût du moniteur.
 - **Éléments** :
-  - filtres : portée, catégorie, famille, métrique, alertes seulement ;
-  - pages de 60 lignes ;
-  - par ligne : part, % du budget, ressource partagée, recommandation, « Ouvrir ».
+  - deux filtres visibles (« Où » : tout le niveau, une salle, robot et moteur ; « Classer par » : les ressources par famille) ; « Plus de filtres » replié (type d'objet, seulement ce qui dépasse) ;
+  - une ligne qui situe le total (« Objets dessinés, « Couloir » et ses voisines : ≈ 77 objets pour 100 conseillés ») ;
+  - **quatre colonnes** : objet (icône, nom, étiquettes « énigme » et « partagée », conseil en petit), salle, part du budget (valeur, mini-barre, %), « Ouvrir » ;
+  - les **dix** plus lourds, puis « Voir tout (N) » ; l'élément demandé (survol, inspecteur) est toujours montré.
 - **Mesures** :
   - « Tester les performances » ;
-  - verdict qui distingue la **cadence plafonnée** (intervalle = plafond, travail CPU < 90 % de la période) du **ralentissement** ;
-  - FPS, intervalles p50 / p95 / p99, CPU p95, temps GPU (indisponible ici) ;
-  - appels et triangles mesurés à côté de l'estimation ;
-  - textures résidentes, premier état jouable, salle du robot, rendu logiciel ;
-  - historique court (SVG statique) et pire échantillon.
+  - le **verdict du test** en grand (« Cadence tenue dans « Couloir » : 20 images/s, le moteur a de la marge » ou « Ralentissement… »), qui distingue la cadence plafonnée d'un ralentissement ;
+  - **trois chiffres** : images par seconde, pire intervalle (p95), objets dessinés (mesurés, et l'estimation) ;
+  - « Détails des mesures » replié : intervalles p50 / p95 / p99, CPU p95, temps GPU (indisponible ici), triangles, textures, chargement, rendu logiciel, historique court, pire moment, mention de non-qualification.
 
-## 9. Recommandations et navigation
+## 9. Recommandations, navigation, inspecteur
 
 Recommandations sur les **trois premiers contributeurs** des métriques ≥ 70 %. Quatre genres :
 
@@ -238,6 +242,7 @@ Recommandations sur les **trois premiers contributeurs** des métriques ≥ 70 %
 | Interdit | Spot d'indice, élément critique du manifeste (optique, lecteurs, terminaux, sortie…) | Jamais d'action ; texte « aucune réduction sans test de lisibilité » |
 
 - « Appliquer » passe par `applyOptimization`. Elle rend un **nouveau document**, ou refuse (spot, lampe sans ombre). L'éditeur le valide par `commit` : une étape d'annulation. Le résultat avant → après est affiché.
+- **Inspecteur** : sous le nom de l'objet choisi, une ligne `[data-resource-cost]` dit son coût. Par exemple « Coût : 50 % du budget de « Bureau 1 » (ombres décoratives). Voir ». C'est sa plus grande part d'un budget de sa salle (ou du niveau), « négligeable » sous 1 %, sans pourcentage en Libre. « Voir » ouvre Éléments sur sa salle, l'objet surligné. Elle suit la sélection et chaque nouveau rapport.
 - « Ouvrir » appelle `reveal(id)` :
   - le Lab passe en édition ;
   - un terminal ouvre sa page ;
@@ -265,9 +270,9 @@ Recommandations sur les **trois premiers contributeurs** des métriques ≥ 70 %
 
 ## 12. Séparation Lab / Player et coût
 
-- Le code du moniteur (`src/apps/resource-monitor/`, `analysis.ts`, `budgets.ts`, `metrics.ts`, `census.ts`, `resource-census.ts`) est dans des chunks chargés **par le Lab seulement** : `resource-monitor` 48,9 kB (17,8 kB gzip), CSS 5,3 kB, `budgets` 12,8 kB (4,9 kB gzip).
+- Le code du moniteur (`src/apps/resource-monitor/`, `analysis.ts`, `budgets.ts`, `metrics.ts`, `verdict.ts`, `census.ts`, `resource-census.ts`) est dans des chunks chargés **par le Lab seulement** : `resource-monitor` 58,5 kB (20,7 kB gzip), CSS 9,4 kB (2,5 kB gzip), `budgets` 15,2 kB (5,5 kB gzip).
 - Le Player n'importe que `profile.ts` : enum et schéma du réglage `settings.resources`, utilisé par le schéma de salle.
-- **Fermeture statique du Player** (chunk `play-*` et ses imports statiques, mesurée sur `dist/`) : **1 701 420 → 1 702 103 octets (+683), 507 370 → 507 680 gzip (+310)**. Aucun chunk du moniteur n'en fait partie.
+- **Fermeture statique du Player** (chunk `play-*` et ses imports statiques, mesurée sur `dist/`) : **1 701 420 → 1 702 373 octets (+953), 507 370 → 507 763 gzip (+393)**, dont `view.censusOf` (partagé par la vue, appelé par le Lab seulement) et les deux emplacements de balisage. Aucun chunk du moniteur n'en fait partie.
 - **Coût du moniteur** : il est affiché dans la Synthèse (dernière analyse, recensement, nombre d'analyses) ; voir les mesures de [STATUS](STATUS.md). Le pas d'analyse est en O(entités + segments du plan × salles). Le recensement parcourt la scène une fois par document et par vue.
 
 ## 13. Étendre
@@ -276,7 +281,13 @@ Recommandations sur les **trois premiers contributeurs** des métriques ≥ 70 %
   1. une ligne dans `METRICS` (identifiant stable, catégorie, unité, portée, budgets, contrat éventuel, méthode) ;
   2. son calcul dans `analysis.ts` (part additive `Share` pour une métrique de scénario, sinon métrique de niveau), avec ses contributeurs ;
   3. un test.
-- **Coût d'un ajout** : `assetImpact(input, entity)` rend les résumés avant / après et le delta par métrique. La géométrie d'un modèle déjà présent est reprise de son jumeau ; sinon `geometryKnown = false`. L'API est prête et testée ; son affichage au survol du catalogue n'est **pas encore branché**.
+- **Coût d'un ajout (catalogue)** : au repos du pointeur (150 ms) ou au focus clavier sur une entrée, en édition, une bulle flottante à côté de la tuile dit ce que l'ajout au centre de la vue coûterait. Par exemple « Caisse renforcée : +136 tri. · +14 Kio en mémoire · « Couloir » reste à 77 % ». La bulle est en position fixe : elle ne décale rien. Une première version insérée dans la liste décalait les tuiles, le pointeur quittait la tuile et la ligne clignotait en boucle. Le calcul :
+  - les entités sont celles qu'un clic ajouterait (`tools.candidate`, prefabs compris) ;
+  - leurs objets sont construits par la vue comme en jeu (`view.censusOf`), **jamais ajoutés à la scène ni dessinés**, puis recensés ; les géométries partagées du kit gardent leur identité et ne comptent qu'une fois ;
+  - `assetImpact(input, entities, added)` analyse le niveau avant et après, et donne la salle d'arrivée ;
+  - `impactText` montre d'abord les triangles, puis le plus gros autre changement, une seule fois par unité.
+
+  Sans objets construits ni jumeau du même modèle : « triangles connus après l'ajout », jamais 0.
 - **Nouvelle optimisation** : un type d'`OptimizationAction`, une fonction pure qui rend un document neuf ou refuse, et un test qui vérifie le refus sur un élément d'énigme.
 
 ## 14. Tests
@@ -294,10 +305,18 @@ Recommandations sur les **trois premiers contributeurs** des métriques ≥ 70 %
   - vue de jeu annotée, décor statique fusionné par matériau ;
   - refus d'optimisation, impact d'un jumeau.
 - `tests/resource-census.test.ts` (1) : géométries et textures partagées, instances, enfants d'une autre entité.
+- `tests/resource-verdict.test.ts` (6) :
+  - noms simples, profils lisibles, « 1 objet » ;
+  - une limite dite une fois ;
+  - verdict (état, salle du plus gros contributeur, budget nul, Libre, analyse partielle) ;
+  - coût dans l'inspecteur ;
+  - impact d'un ajout (triangles d'abord, une fois par unité, « reste à », géométrie inconnue).
 - `tests/e2e/resource-monitor.spec.ts` (2) :
-  - barre Low Spec, survol, clavier, fenêtre à trois onglets, édition ≈ jeu ;
-  - profil Ultra Low enregistré et exporté (`schemaVersion`), annulation ;
-  - « Ouvrir » sélectionne l'élément ;
+  - barre « PC modeste », survol, clavier, verdict en phrase sans mot technique, édition ≈ jeu ;
+  - Synthèse (verdict, légende, détails repliés), « Voir ce qui coûte » (dix lignes, quatre colonnes) ;
+  - profil « Très vieux PC » enregistré et exporté (`schemaVersion`), écart affiché dans la barre, annulation ;
+  - « Ouvrir » sélectionne l'élément, ligne de coût dans l'inspecteur ;
+  - bulle d'impact au survol du catalogue ;
   - confirmation à l'export.
 
 ## 15. Limites
@@ -306,6 +325,6 @@ Recommandations sur les **trois premiers contributeurs** des métriques ≥ 70 %
 - Appels de rendu estimés **sans élimination hors champ**. Le scénario (salle + voisines) est pessimiste par rapport au compteur mesuré, qui ne voit que le champ de la caméra.
 - Temps GPU : page Benchmark seulement.
 - Le moniteur ne vit que dans le Lab (page studio / sandbox). Mesh Studio n'existe pas dans ce dépôt ; la page 2D `/atelier` n'a pas de barre.
-- L'impact d'un asset avant insertion (`assetImpact`) n'est pas affiché dans le catalogue.
+- L'impact d'un ajout suppose un clic au centre de la vue : déposé ailleurs, il peut tomber dans une autre salle.
 - Une seule optimisation applicable (ombre décorative d'une ponctuelle). Aucune n'est « sûre ».
 - La taille des modèles fournis avec le jeu n'est pas comptée dans l'export d'un niveau : ils sont dans le Player.

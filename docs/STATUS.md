@@ -1,5 +1,47 @@
 # État du prototype AGI-R
 
+## Resource Monitor : lisible sans jargon (2026-12-06)
+
+Branche `claude/pensive-maxwell-icuscr`, après `b24f7a1`. [docs/51](51-resource-monitor.md) § 5, 8, 9, 13 mis à jour. Pas de nouvel ADR (même décision, interface seulement) ; pas de changement de schéma (salle v47).
+
+**État : implémenté et testé (unitaires, navigateur en rendu logiciel). NON QUALIFIÉ sur matériel. Pas encore essayé par un auteur.**
+
+- **1. Vocabulaire** :
+  - chaque métrique a un nom simple et une fin de phrase (« Objets dessinés », « trop d’objets à dessiner ») ; le nom technique reste dans les détails ;
+  - profils « Très vieux PC / PC modeste / PC moyen / PC récent / Libre » (code anglais à côté) ;
+  - familles Affichage / Calcul / Mémoire / Poids ; « ≈ » devant les estimations ;
+  - module pur `content/resources/verdict.ts` (verdict, coût d'un objet, impact d'un ajout).
+- **2. Barre** :
+  - la machine visée à côté du pourcentage ;
+  - l'écart de la dernière modification affiché 6 s en texte fixe (« +3 depuis 75 % »), pas au passage édition ↔ jeu ;
+  - correction : le pourcentage prenait le style global des `<output>` (position absolue) et s'affichait à gauche de la barre.
+- **3. Synthèse** :
+  - verdict et bouton « Voir ce qui coûte dans « … » » d'abord ;
+  - jauges discrètes « OK » sous 35 % ;
+  - carte avec légende, un clic ouvre les éléments de la salle ;
+  - « À faire » avec le gain annoncé avant d'appliquer ;
+  - le reste replié dans « Détails techniques » ; le profil derrière « Changer ».
+- **4. Éléments et Mesures** :
+  - Éléments : 4 colonnes, 10 lignes puis « Voir tout », deux filtres visibles ;
+  - Mesures : verdict du test en grand, trois chiffres, le reste replié.
+- **5. Là où l'auteur travaille** :
+  - ligne « Coût : … » dans l'inspecteur, avec « Voir » ;
+  - bulle d'impact au survol ou au focus d'une entrée du catalogue : objets construits par la vue sans être ajoutés ni dessinés (`view.censusOf`), `assetImpact` sur plusieurs entités (prefabs).
+
+  Une première version insérée dans la liste décalait les tuiles et clignotait en boucle ; c'est maintenant une bulle en position fixe.
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npm test` : **183 fichiers, 2 782 passés, 2 ignorés** (dont `tests/resource-verdict.test.ts`, 6) ;
+  - `npm run build` réussi ;
+  - navigateur (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium`, rendu logiciel) : `tests/e2e/resource-monitor.spec.ts` 2 passés ; specs liées (97 tests) : en cours au moment de ce commit, résultat ajouté dans le commit suivant.
+- **Mesures** (sur `dist/`) :
+  - fermeture statique du Player **+953 octets (+393 gzip)** par rapport à `main`, soit +270 depuis le premier lot (`view.censusOf`, deux emplacements de balisage) ;
+  - chunks Lab : `resource-monitor` 58,5 kB (20,7 kB gzip), CSS 9,4 kB, `budgets` 15,2 kB (5,5 kB gzip).
+- **Limites** :
+  - pas encore essayé par un auteur ;
+  - l'impact d'un ajout suppose un clic au centre de la vue ;
+  - les seuils restent initiaux (voir l'entrée précédente).
+
 ## Resource Monitor et budgets de conception (2026-12-06)
 
 Branche `claude/pensive-maxwell-icuscr`, partie de `main` (`f83f06d`). ADR **0095**, [docs/51](51-resource-monitor.md). Salle **v47** (`settings.resources.target`). Prochain ADR libre : **0096**.

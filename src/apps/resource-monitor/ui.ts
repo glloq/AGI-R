@@ -1,4 +1,4 @@
-import { categoryLabels, designProfileLabels, metricDefinition, type MetricId, type ResourceCategory } from '../../content/resources/budgets';
+import { categoryHints, categoryPlain, designProfileCodes, designProfileLabels, metricDefinition, resourceCategories, type MetricId } from '../../content/resources/budgets';
 import { formatPercent, formatValue, stateLabels, usageState, utilisation, type ElementFamily, type Metric, type Provenance, type UsageState } from '../../content/resources/metrics';
 import type { ResourceReport, ScopeReport } from '../../content/resources/analysis';
 import { el } from '../dom';
@@ -23,7 +23,7 @@ export const familyIcon = (family: ElementFamily) => {
 };
 
 export const provenanceLabels: Readonly<Record<Provenance, string>> = {
-  calculated: 'calculé', estimated: 'estimé', measured: 'mesuré', unknown: 'inconnu',
+  calculated: 'calculé', estimated: '≈ estimé', measured: 'mesuré', unknown: 'inconnu',
 };
 
 /** Text that says the state without colour (docs/51 § 5: colour is never the only sign). */
@@ -36,32 +36,39 @@ export function shade(report: ResourceReport | undefined, percent: number | null
   return usageState(percent);
 }
 
-/** A small horizontal gauge: label, bar (width capped at 100 %), value. */
+/** Under this share of its budget, a gauge has nothing to say: drawn quiet, « OK » (docs/51 § 5). */
+const QUIET = 35;
+
+/** A small horizontal gauge: label, bar (width capped at 100 %), value; quiet when far from the budget. */
 export function gauge(label: string, percent: number | null, state: UsageState, detail?: string) {
   const row = el('div', { className: 'resource-gauge' });
   row.dataset.state = state;
+  const quiet = state === 'optimal' && percent !== null && percent < QUIET;
+  if (quiet) row.dataset.quiet = 'true';
   const track = el('span', { className: 'resource-gauge-track' });
   const fill = el('span', { className: 'resource-gauge-fill' });
   fill.style.width = `${Math.min(100, Math.max(0, percent ?? 0))}%`;
   track.append(fill);
-  row.append(el('span', { className: 'resource-gauge-label' }, label), track,
-    el('span', { className: 'resource-gauge-value' }, state === 'free' ? 'libre' : `${formatPercent(percent)}${state === 'over' ? ' ▲' : ''}`));
-  if (detail) row.title = detail;
+  const value = state === 'free' ? 'libre' : quiet ? 'OK' : `${formatPercent(percent)}${state === 'over' ? ' ▲' : ''}`;
+  row.append(el('span', { className: 'resource-gauge-label' }, label), track, el('span', { className: 'resource-gauge-value' }, value));
+  row.title = [detail, quiet ? `${formatPercent(percent)} du budget : rien à faire.` : ''].filter(Boolean).join('\n');
   return row;
 }
 
 export function categoryGauges(scope: ScopeReport, report: ResourceReport) {
-  return (Object.keys(categoryLabels) as ResourceCategory[]).map(category => {
+  return resourceCategories.map(category => {
     const summary = scope.summary.categories[category];
-    const limiting = summary.limiting ? metricDefinition(summary.limiting).label : undefined;
-    const node = gauge(categoryLabels[category], summary.percent, shade(report, summary.percent),
-      [limiting ? `Limité par : ${limiting}` : 'Aucune métrique budgétée connue', summary.partial ? 'Analyse partielle (valeurs inconnues).' : ''].filter(Boolean).join('\n'));
+    const limiting = summary.limiting ? metricDefinition(summary.limiting).plain : undefined;
+    const node = gauge(categoryPlain[category], summary.percent, shade(report, summary.percent),
+      [categoryHints[category], limiting ? `Le plus chargé : ${limiting}.` : 'Aucune valeur budgétée connue.', summary.partial ? 'Analyse partielle (valeurs inconnues).' : ''].filter(Boolean).join('\n'));
     node.dataset.category = category;
     return node;
   });
 }
 
 export const profileName = (report: ResourceReport) => designProfileLabels[report.profile];
+/** « PC modeste (Low Spec) ». */
+export const profileFull = (report: ResourceReport) => (report.profile === 'free' ? 'Libre' : `${designProfileLabels[report.profile]} (${designProfileCodes[report.profile]})`);
 
 /** « 42 % » with its state, or « Libre » / « Non évalué ». */
 export function percentText(report: ResourceReport | undefined, percent: number | null) {
@@ -73,15 +80,16 @@ export function percentText(report: ResourceReport | undefined, percent: number 
 
 export function metricLine(metric: Metric) {
   const definition = metricDefinition(metric.id);
-  return `${formatValue(metric.value, definition.unit)}${metric.budget !== undefined ? ` / ${formatValue(metric.budget, definition.unit)}` : ''}`;
+  return `${metric.provenance === 'estimated' ? '≈ ' : ''}${formatValue(metric.value, definition.unit)}${metric.budget !== undefined ? ` / ${formatValue(metric.budget, definition.unit)}` : ''}`;
 }
 
 export function metricPercent(metric: Metric) {
   return utilisation(metric.value, metric.budget);
 }
 
+/** The plain name of a metric (the technical one is in the details). */
 export function metricLabel(id: MetricId) {
-  return metricDefinition(id).label;
+  return metricDefinition(id).plain;
 }
 
 export { stateLabels };

@@ -564,23 +564,47 @@ export function applyOptimization<R extends Pick<Room, 'entities'>>(room: R, act
 }
 
 /**
- * Estimated impact of adding one entity (an asset of the catalogue) before it is added (docs/51
- * § 10): the level analysed with and without it. Its geometry is the one an entity of the same
- * model already uses when there is one (shared: resident memory unchanged), else unknown.
+ * What adding entities would cost (catalogue, docs/51 § 13): the level and the room they land in,
+ * before and after, and the change of each metric. Their geometry comes from `added` (a census of
+ * the objects built for them, never drawn) or from a twin already in the level (same model);
+ * otherwise `geometryKnown` is false and their triangles are not counted.
  */
-export function assetImpact(input: AnalysisInput, entity: Entity) {
+export function assetImpact(input: AnalysisInput, entities: Entity | readonly Entity[], added?: SceneCensus) {
+  const list: readonly Entity[] = Array.isArray(entities) ? entities : [entities as Entity];
   const before = analyzeLevel(input);
-  const room = { ...input.room, entities: [...input.room.entities, entity] };
+  const room = { ...input.room, entities: [...input.room.entities, ...list] };
   let census = input.census;
   if (census) {
-    const twin = input.room.entities.find(item => (entity.importedModel ? item.importedModel === entity.importedModel : entity.model && item.model === entity.model && !item.importedModel));
-    const found = twin ? census.entities.get(twin.id) : undefined;
-    if (found) census = { ...census, entities: new Map([...census.entities, [entity.id, found]]) };
+    const extra = new Map(census.entities);
+    const geometries = new Map(census.geometries);
+    const textures = new Map(census.textures);
+    for (const entity of list) {
+      const own = added?.entities.get(entity.id);
+      const twin = own ? undefined : input.room.entities.find(item => (entity.importedModel ? item.importedModel === entity.importedModel : entity.model && item.model === entity.model && !item.importedModel));
+      const found = own ?? (twin ? census.entities.get(twin.id) : undefined);
+      if (found) extra.set(entity.id, found);
+    }
+    if (added) {
+      for (const [key, value] of added.geometries) if (!geometries.has(key)) geometries.set(key, value);
+      for (const [key, value] of added.textures) if (!textures.has(key)) textures.set(key, value);
+    }
+    census = { ...census, entities: extra, geometries, textures };
   }
   const after = analyzeLevel({ ...input, room, ...(census ? { census } : {}) });
   const delta = Object.fromEntries(after.level.metrics.map(metric => {
     const previous = before.level.metrics.find(item => item.id === metric.id)?.value ?? null;
     return [metric.id, metric.value === null || previous === null ? null : metric.value - previous];
   })) as Record<MetricId, number | null>;
-  return { before: before.level.summary, after: after.level.summary, delta, geometryKnown: Boolean(census?.entities.has(entity.id)) };
+  // The room of the first entity: the one the author looks at.
+  const landing = after.elements.find(row => row.id === list[0]?.id)?.rooms[0];
+  const roomBefore = landing ? before.rooms.find(item => item.id === landing) : undefined;
+  const roomAfter = landing ? after.rooms.find(item => item.id === landing) : undefined;
+  return {
+    before: before.level.summary, after: after.level.summary, delta,
+    geometryKnown: list.every(entity => Boolean(census?.entities.has(entity.id))),
+    ...(roomBefore && roomAfter ? { room: { id: roomAfter.id, label: roomAfter.label, before: roomBefore.summary, after: roomAfter.summary } } : {}),
+    profile: after.profile,
+  };
 }
+
+export type AssetImpact = ReturnType<typeof assetImpact>;

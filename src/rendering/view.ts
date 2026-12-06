@@ -891,6 +891,25 @@ export class View {
     };
   }
 
+  /**
+   * The objects entities would get, built like `addEntity` but never added to the scene nor drawn
+   * (no GPU upload): for the Lab's estimate of a catalogue entry before it is added (docs/51 § 13).
+   * Shared kit geometries keep their identity, so the census counts them once.
+   */
+  censusOf(entities: readonly Entity[]) {
+    const roots = entities.flatMap(entity => {
+      try {
+        const own = this.models?.instantiate(entity);
+        const packed = own || !packable(entity) ? undefined : this.kitPack?.instantiate(entity);
+        const object = own?.object ?? packed ?? this.kit.instantiate(entity).object;
+        return [{ id: entity.id, object }];
+      } catch {
+        return [];
+      }
+    });
+    return { entities: roots, global: [], perEntity: true };
+  }
+
   /** Counters of the animation binder (diagnostics). */
   get animationStats() {
     return { visuals: this.binder.count, written: this.binder.written, skipped: this.binder.skipped };

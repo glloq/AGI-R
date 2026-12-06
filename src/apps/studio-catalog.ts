@@ -80,6 +80,8 @@ export function mountCatalog(root: HTMLElement, actions: {
   dragStart(value: string): void;
   dragEnd(): void;
   add(value: string): void;
+  /** The pointer or the keyboard is on an entry (its label and tile), or left it (undefined). */
+  hover?(value: string | undefined, label?: string, anchor?: HTMLElement): void;
 }) {
   const groups = root.querySelector<HTMLElement>('[data-catalog-groups]')!;
   const search = root.querySelector<HTMLInputElement>('[data-catalog-search]')!;
@@ -186,6 +188,13 @@ export function mountCatalog(root: HTMLElement, actions: {
     };
     button.ondragend = () => actions.dragEnd();
     button.onclick = () => actions.add(value);
+    if (actions.hover) {
+      const hover = actions.hover;
+      button.addEventListener('pointerenter', () => hover(value, shortName(label), button));
+      button.addEventListener('focus', () => hover(value, shortName(label), button));
+      button.addEventListener('pointerleave', () => hover(undefined));
+      button.addEventListener('blur', () => hover(undefined));
+    }
     row.append(button);
     if (variants && groupKey) {
       const more = document.createElement('button');

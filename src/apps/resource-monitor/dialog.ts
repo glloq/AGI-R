@@ -1,9 +1,10 @@
 import {
-  categoryLabels, designProfileHints, designProfileLabels, designProfiles, metricDefinition, METRICS, resourceCategories,
+  categoryPlain, designProfileCodes, designProfileHints, designProfileLabels, designProfiles, metricDefinition, METRICS, resourceCategories,
   type DesignProfile, type MetricId, type ResourceCategory,
 } from '../../content/resources/budgets';
+import { againstBudget, valueText, verdictOf } from '../../content/resources/verdict';
 import { adviceLabels, type ElementRow, type OptimizationAction, type ResourceReport, type ScopeReport } from '../../content/resources/analysis';
-import { formatPercent, formatValue, utilisation, type ElementFamily } from '../../content/resources/metrics';
+import { formatPercent, formatValue, utilisation, type ElementFamily, type UsageState } from '../../content/resources/metrics';
 import { planBounds, roomAt } from '../../content/floor-plan';
 import type { FloorPlan } from '../../content/room';
 import { drawPlan } from '../plan/render';
@@ -11,7 +12,7 @@ import { fitView, panBy, toGround, zoomAt, type PlanView } from '../plan/view';
 import { el, field, hint, tabStep } from '../dom';
 import type { ResourceMonitor, RuntimeSample } from './monitor';
 import {
-  categoryGauges, familyIcon, familyLabels, gauge, metricLine, metricPercent, percentText, profileName, provenanceLabels, shade, stateLabels,
+  categoryGauges, familyIcon, familyLabels, metricLine, metricPercent, percentText, profileFull, provenanceLabels, shade, stateLabels, stateMarks,
 } from './ui';
 
 export type MonitorTab = 'summary' | 'elements' | 'measures';
@@ -35,7 +36,8 @@ export interface DialogActions {
 const TABS: readonly { id: MonitorTab; label: string }[] = [
   { id: 'summary', label: 'Synthèse' }, { id: 'elements', label: 'Éléments' }, { id: 'measures', label: 'Mesures' },
 ];
-const PAGE = 60;
+/** Rows shown first in « Éléments »: the heaviest; « Voir tout » shows the others. */
+const TOP = 10;
 
 /**
  * The one modal of the Resource Monitor (docs/51 § 8): Synthèse, Éléments, Mesures. Built on its
@@ -60,11 +62,13 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     room: undefined as string | undefined,
     planCategory: 'all' as 'all' | ResourceCategory,
     scope: 'level' as 'level' | 'room' | 'global',
-    category: 'all' as 'all' | ResourceCategory,
     family: 'all' as 'all' | ElementFamily,
     alertsOnly: false,
     metric: undefined as MetricId | undefined,
-    page: 1,
+    /** « Voir tout » in Éléments. */
+    all: false,
+    /** The profile choice is unfolded (« Changer »). */
+    profileOpen: false,
     highlight: undefined as string | undefined,
     message: '',
   };
@@ -123,7 +127,7 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
       step: 0, resources: { rooms, ...(report.worst ? { critical: report.worst } : {}) },
       ...(state.room ? { selection: { kind: 'room', id: state.room } } : {}),
     });
-    canvas.setAttribute('aria-label', `Plan des salles colorées selon leur consommation (${state.planCategory === 'all' ? 'globale' : categoryLabels[state.planCategory]}).`);
+    canvas.setAttribute('aria-label', `Plan des salles colorées selon leur consommation (${state.planCategory === 'all' ? 'globale' : categoryPlain[state.planCategory]}).`);
   }
   const roomPercent = (item: ScopeReport) => (state.planCategory === 'all' ? item.summary.percent : item.summary.categories[state.planCategory].percent);
   const roomUnder = (event: PointerEvent | MouseEvent) => {
@@ -163,8 +167,9 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     tooltip.style.top = `${event.clientY - rect.top + 10}px`;
     tooltip.replaceChildren(
       el('strong', {}, `${item.label} — ${percentText(report, item.summary.percent)}`),
-      ...resourceCategories.map(category => el('div', {}, `${categoryLabels[category]} : ${formatPercent(item.summary.categories[category].percent)}`)),
-      el('div', { className: 'hint' }, item.rooms.length > 1 ? `Vues ensemble : ${item.rooms.map(room => report.rooms.find(entry => entry.id === room)?.label ?? room).join(', ')}` : 'Aucune salle voisine visible'),
+      ...resourceCategories.map(category => el('div', {}, `${categoryPlain[category]} : ${formatPercent(item.summary.categories[category].percent)}`)),
+      el('div', { className: 'hint' }, item.rooms.length > 1 ? `Comptée avec ce qu’on voit par ses portes : ${item.rooms.filter(room => room !== item.id).map(room => report.rooms.find(entry => entry.id === room)?.label ?? room).join(', ')}` : 'Aucune salle voisine visible'),
+      el('div', { className: 'hint' }, 'Clic : ce qui coûte dans cette salle.'),
     );
   });
   canvas.addEventListener('pointerleave', () => { tooltip.hidden = true; });
@@ -172,10 +177,11 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     const moved = drag?.moved;
     drag = undefined;
     if (moved) return;
+    // A room of the map opens what costs in it (Éléments, that room).
     const id = roomUnder(event);
-    state.room = id === state.room ? undefined : id;
-    if (state.room) state.scope = 'room';
-    render();
+    if (!id) return;
+    tooltip.hidden = true;
+    showElements(id);
   });
   canvas.addEventListener('wheel', event => {
     if (!view) return;
@@ -194,7 +200,7 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     panel.setAttribute('aria-labelledby', `resource-tab-${state.tab}`);
     panel.dataset.tab = state.tab;
     const report = monitor.report;
-    heading.textContent = report ? `Ressources du niveau — ${profileName(report)}` : 'Ressources du niveau';
+    heading.textContent = 'Ressources du niveau';
     if (!report) {
       panel.replaceChildren(hint('Aucune salle à analyser : ouvrez ou créez une scène.'));
       return;
@@ -206,127 +212,174 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
   }
 
   function profileSelect(report: ResourceReport) {
-    const select = el('select', {}, ...designProfiles.map(profile => new Option(designProfileLabels[profile], profile)));
+    const select = el('select', {}, ...designProfiles.map(profile => new Option(
+      profile === 'free' ? 'Libre — sans limite' : `${designProfileLabels[profile]} — ${designProfileCodes[profile]}`, profile)));
     select.dataset.resourceProfile = '';
     select.value = report.profile;
     select.onchange = () => {
       const chosen = select.value as DesignProfile;
       if (actions.commitProfile(chosen)) {
         monitor.preview = undefined;
-        state.message = `Profil cible « ${designProfileLabels[chosen]} » enregistré dans le niveau (Ctrl+Z pour revenir).`;
+        state.message = `Machine visée « ${designProfileLabels[chosen]} » enregistrée dans le niveau (Ctrl+Z pour revenir).`;
       } else {
         monitor.preview = chosen;
-        state.message = 'Aperçu seulement : passez en « Éditer » pour enregistrer le profil dans le niveau.';
+        state.message = 'Aperçu seulement : passez en « Éditer » pour enregistrer ce choix dans le niveau.';
       }
       monitor.analyse(true);
     };
     return select;
   }
 
+  /** Opens the Éléments tab on a room (or the level) and a metric. */
+  function showElements(room: string | undefined, metric?: MetricId) {
+    state.tab = 'elements';
+    state.scope = room ? 'room' : 'level';
+    state.room = room;
+    if (metric) state.metric = metric;
+    state.all = false;
+    render();
+  }
+
+  // Synthèse (docs/51 § 8): the verdict and its action first, then the gauges, the map, what to
+  // do; every figure that is not needed to decide is folded in « Détails techniques ».
   function summary(report: ResourceReport): Node[] {
     const level = report.level;
-    const worst = report.rooms.find(item => item.id === report.worst);
-    const exportMetric = level.metrics.find(item => item.id === 'export.size')!;
-    const limiting = level.summary.limiting;
-    const limitingMetric = limiting ? level.summary.categories[limiting].limiting : undefined;
-    const last = monitor.samples.at(-1);
-    const nodes: Node[] = [
-      el('div', { className: 'resource-columns' },
-        el('div', {},
-          field('Profil cible', profileSelect(report)),
-          hint(designProfileHints[report.profile]),
-          hint('Le profil cible n’est pas le profil graphique du joueur (Éco, Normal, Qualité) : il ne change aucun contenu.'),
-          ...(state.message ? [el('p', { className: 'resource-message' }, state.message)] : [])),
-        el('div', {},
-          gauge('Budget global', level.summary.percent, shade(report, level.summary.percent)),
-          ...categoryGauges(level, report),
-          el('p', {}, limiting ? `Facteur limitant : ${categoryLabels[limiting]}${limitingMetric ? ` — ${metricDefinition(limitingMetric).label}` : ''}.` : 'Aucun facteur limitant connu.'),
-          el('p', { className: 'hint' }, `Export joueur : ${formatValue(exportMetric.value, 'MB')} (${provenanceLabels[exportMetric.provenance]}). ${worst && report.hasPlan ? `Salle la plus coûteuse : ${worst.label} (${percentText(report, worst.summary.percent)}).` : ''}`),
-          el('p', { className: 'hint' }, last ? `Qualification : mesuré dans le Lab à ${last.fps?.toFixed(1) ?? '—'} images/s sur cette machine — NON QUALIFIÉ matériel (page Benchmark).` : 'Qualification : estimation statique, aucune mesure — NON QUALIFIÉ.'))),
-    ];
-    // The plan of the rooms, or their list without one (no plan is invented).
+    const verdict = verdictOf(report);
+    const levelState = shade(report, level.summary.percent);
+    const where = verdict.room ? report.rooms.find(item => item.id === verdict.room) : undefined;
+    const look = el('button', { type: 'button', className: 'resource-primary' },
+      where && report.hasPlan ? `Voir ce qui coûte dans « ${where.label} »` : 'Voir ce qui coûte');
+    look.dataset.resourceLook = '';
+    look.onclick = () => showElements(where && report.hasPlan ? where.id : undefined, verdict.metric);
+    const change = el('button', { type: 'button', className: 'resource-link' }, state.profileOpen ? 'Masquer' : 'Changer');
+    change.dataset.resourceChangeProfile = '';
+    change.setAttribute('aria-expanded', String(state.profileOpen));
+    change.onclick = () => { state.profileOpen = !state.profileOpen; render(); };
+    const box = el('div', { className: 'resource-verdict-box' },
+      el('p', { className: 'resource-verdict-head' }, el('span', { className: 'resource-verdict-percent' }, `${stateMarks[levelState]} ${percentText(report, level.summary.percent)}${level.summary.partial ? '*' : ''}`),
+        ' ', el('span', {}, stateLabels[levelState])),
+      el('p', { className: 'resource-verdict' }, verdict.detail),
+      el('p', { className: 'resource-verdict-actions' }, look),
+      el('p', { className: 'hint' }, `Machine visée : ${profileFull(report)} · `, change));
+    box.dataset.state = levelState;
+    box.dataset.resourceVerdict = '';
+    const nodes: Node[] = [box];
+    if (state.profileOpen) {
+      nodes.push(el('div', { className: 'resource-profile' }, field('Machine visée par ce niveau', profileSelect(report)),
+        hint(designProfileHints[report.profile]),
+        hint('Ce choix ne change rien au niveau : seulement les limites auxquelles il est comparé. Ce n’est pas le réglage graphique du joueur.')));
+    }
+    if (state.message) nodes.push(el('p', { className: 'resource-message' }, state.message));
+    nodes.push(el('div', { className: 'resource-gauges' }, ...categoryGauges(level, report)));
+
+    // The map of the rooms, or their list without a plan (no plan is invented).
     if (report.hasPlan && actions.plan()) {
-      const filter = el('select', {}, new Option('Toutes ressources', 'all'), ...resourceCategories.map(category => new Option(categoryLabels[category], category)));
+      const filter = el('select', {}, new Option('Tout', 'all'), ...resourceCategories.map(category => new Option(categoryPlain[category], category)));
       filter.value = state.planCategory;
       filter.dataset.resourcePlanFilter = '';
       filter.onchange = () => { state.planCategory = filter.value as typeof state.planCategory; drawMap(); };
       const fit = el('button', { type: 'button' }, 'Recadrer');
       fit.onclick = () => { view = undefined; drawMap(); };
-      const wrap = el('div', { className: 'resource-plan-wrap' }, canvas, tooltip);
       nodes.push(el('h3', {}, 'Carte des salles'),
-        el('div', { className: 'resource-toolbar' }, field('Coloration', filter), fit,
-          el('span', { className: 'hint' }, 'Clic : choisir une salle · glisser : déplacer · molette : zoom. Pointillés : salle critique.')),
-        wrap);
-      if (state.room) {
-        const chosen = report.rooms.find(item => item.id === state.room);
-        if (chosen) nodes.push(roomDetail(report, chosen));
-      }
+        el('div', { className: 'resource-toolbar' }, field('Colorer selon', filter), fit,
+          el('span', { className: 'hint' }, 'Survol : détail · clic : ce qui coûte dans la salle · glisser, molette : déplacer, zoomer.')),
+        el('div', { className: 'resource-plan-wrap' }, canvas, tooltip),
+        legend());
     } else {
-      nodes.push(el('h3', {}, 'Salles'), hint('Niveau sans plan d’étage : une seule salle est analysée.'),
-        el('ul', {}, ...report.rooms.map(item => el('li', {}, `${item.label} — ${percentText(report, item.summary.percent)}`))));
+      nodes.push(el('h3', {}, 'Salle'), el('ul', { className: 'resource-rooms' }, ...report.rooms.map(item => {
+        const open = el('button', { type: 'button', className: 'resource-link' }, item.label);
+        open.onclick = () => showElements(undefined);
+        return el('li', {}, open, ` — ${stateMarks[shade(report, item.summary.percent)]} ${percentText(report, item.summary.percent)}`);
+      })), hint('Niveau sans plan d’étage : il est analysé comme une seule salle.'));
     }
+    nodes.push(el('h3', {}, 'À faire'), todo(report));
+
+    // Everything else, folded: alerts, all the metrics, the export, the monitor's own cost.
     const alerts = report.alerts.filter(alert => alert.severity === 'warning');
-    nodes.push(el('h3', {}, `Alertes (${alerts.length})`),
+    const exportMetric = level.metrics.find(item => item.id === 'export.size')!;
+    const last = monitor.samples.at(-1);
+    const details = el('details', { className: 'resource-details' }, el('summary', {}, `Détails techniques${alerts.length ? ` · ${alerts.length} alerte(s)` : ''}`),
+      el('h4', {}, `Alertes (${alerts.length})`),
       alerts.length ? el('ul', { className: 'level-issues' }, ...alerts.slice(0, 8).map(alert => {
         const item = el('li', {}, el('span', { className: 'level-severity' }, 'Avertissement'), ` ${alert.text}`);
         item.dataset.severity = 'warning';
         return item;
-      })) : hint('Aucun dépassement : le niveau tient son budget.'));
-    nodes.push(el('h3', {}, 'Recommandations'), recommendations(report));
-    nodes.push(metricsDetails(level, report));
-    nodes.push(hint(`Seuils v${report.budgetsVersion}, analyse en ${monitor.cost.lastMs.toFixed(1)} ms (recensement de la scène ${monitor.cost.censusMs.toFixed(1)} ms) ; ${monitor.cost.analyses} analyse(s) depuis l’ouverture du Lab.`));
+      })) : hint('Aucun dépassement.'),
+      el('h4', {}, 'Toutes les valeurs'), metricsTable(level, report),
+      hint('Survolez un nom pour sa méthode. « ≈ » : estimation. « inconnu » n’est jamais 0.'),
+      hint(`Poids à télécharger : ${valueText(exportMetric)} (${provenanceLabels[exportMetric.provenance]}).`),
+      hint(last ? `Mesuré dans le Lab à ${last.fps?.toFixed(1) ?? '—'} images/s sur cette machine — NON QUALIFIÉ matériel (page Benchmark).` : 'Estimation à partir du niveau, aucune mesure — NON QUALIFIÉ matériel.'),
+      hint(`Seuils v${report.budgetsVersion}, analyse en ${monitor.cost.lastMs.toFixed(1)} ms (recensement de la scène ${monitor.cost.censusMs.toFixed(1)} ms) ; ${monitor.cost.analyses} analyse(s) depuis l’ouverture du Lab.`));
+    details.dataset.resourceDetails = '';
+    nodes.push(details);
     return nodes;
   }
 
-  function roomDetail(report: ResourceReport, item: ScopeReport) {
-    const see = el('button', { type: 'button' }, 'Voir ses éléments');
-    see.onclick = () => { state.tab = 'elements'; state.scope = 'room'; render(); };
-    return el('div', { className: 'resource-room' },
-      el('h4', {}, `${item.label} — ${percentText(report, item.summary.percent)}`),
-      ...categoryGauges(item, report),
-      hint(item.rooms.length > 1 ? `Scénario : salle et voisines visibles par les ouvertures (${item.rooms.length} salles), plus les ressources globales.` : 'Scénario : la salle seule et les ressources globales.'),
-      see);
+  /** What the colours and marks of the map mean (colour is never the only sign). */
+  function legend() {
+    const item = (state: UsageState, text: string) => {
+      const node = el('span', { className: 'resource-legend-item' }, el('i', { className: 'resource-legend-swatch' }), `${stateMarks[state]} ${text}`);
+      node.dataset.state = state;
+      return node;
+    };
+    return el('p', { className: 'resource-legend' }, item('optimal', 'moins de 70 %'), item('watch', '70 à 85 %'), item('near', '85 à 100 %'), item('over', 'dépassé'),
+      el('span', { className: 'resource-legend-item' }, '┄ salle la plus chargée'));
   }
 
-  function recommendations(report: ResourceReport) {
-    if (!report.recommendations.length) return hint('Rien à optimiser en priorité (aucune métrique au-delà de 70 % de son budget).');
-    return el('ul', { className: 'resource-advice' }, ...report.recommendations.slice(0, 8).map(item => {
-      const row = el('li', {}, familyIcon(item.family), el('strong', {}, item.label), ` — ${metricDefinition(item.metric).label} : ${item.text} `,
-        el('span', { className: 'resource-kind' }, adviceLabels[item.kind]));
+  /**
+   * The recommendations an author can act on, each with what it would change; puzzle elements are
+   * not « to do »: they are counted apart, never reduced.
+   */
+  function todo(report: ResourceReport) {
+    const actionable = report.recommendations.filter(item => item.kind !== 'forbidden');
+    const kept = report.recommendations.filter(item => item.kind === 'forbidden');
+    if (!actionable.length) {
+      return el('div', {}, hint(report.recommendations.length
+        ? `Rien à faire automatiquement. ${kept.length} élément(s) d’énigme pèsent mais restent tels quels (jamais réduits).`
+        : 'Rien à faire : aucune ressource au-delà de 70 % de son budget.'));
+    }
+    const list = el('ul', { className: 'resource-advice' }, ...actionable.slice(0, 5).map(item => {
+      const row = el('li', {}, familyIcon(item.family), el('strong', {}, item.label), el('span', { className: 'resource-kind' }, adviceLabels[item.kind]),
+        el('span', { className: 'resource-advice-text' }, item.text));
       row.dataset.kind = item.kind;
       const open = el('button', { type: 'button', className: 'resource-link' }, 'Ouvrir');
       open.onclick = () => void reveal(item.element);
-      row.append(' ', open);
-      if (item.action && item.kind !== 'forbidden') {
-        const apply = el('button', { type: 'button' }, `Appliquer (${item.gain! > 0 ? '+' : ''}${item.gain} ${metricDefinition(item.metric).unit === 'count' ? '' : metricDefinition(item.metric).unit})`);
+      const buttons = el('span', { className: 'resource-advice-actions' }, open);
+      if (item.action) {
+        const tried = monitor.tryOptimization(item.action);
+        const before = report.level.summary.percent;
+        const after = tried?.level.summary.percent ?? null;
+        if (tried) buttons.prepend(el('span', { className: 'resource-gain' }, `Budget : ${percentText(report, before)} → ${percentText(tried, after)}`));
+        const apply = el('button', { type: 'button' }, 'Appliquer');
         apply.dataset.resourceApply = item.element;
-        apply.disabled = !actions.editing();
-        apply.title = actions.editing() ? 'Modifie le niveau par l’éditeur (Ctrl+Z pour revenir), puis recalcule.' : 'Passez en « Éditer » pour appliquer.';
+        apply.disabled = !actions.editing() || !tried;
+        apply.title = actions.editing() ? 'Modifie le niveau par l’éditeur : Ctrl+Z pour revenir.' : 'Passez en « Éditer » pour appliquer.';
         apply.onclick = () => {
-          const before = report.level.metrics.find(metric => metric.id === item.metric)?.value;
           if (!actions.apply(item.action!)) {
             state.message = 'Optimisation refusée.';
             render();
             return;
           }
-          const after = monitor.analyse(true)?.level.metrics.find(metric => metric.id === item.metric)?.value;
-          state.message = `Appliqué : ${metricDefinition(item.metric).label} ${before ?? '?'} → ${after ?? '?'} (Ctrl+Z pour revenir).`;
+          const now = monitor.analyse(true);
+          state.message = `Appliqué : budget ${percentText(report, before)} → ${percentText(now, now?.level.summary.percent ?? null)} (Ctrl+Z pour revenir).`;
           render();
         };
-        row.append(' ', apply);
+        buttons.append(apply);
       }
+      row.append(buttons);
       return row;
     }));
+    return el('div', {}, list, ...(kept.length ? [hint(`${kept.length} élément(s) d’énigme pèsent aussi : gardés tels quels, jamais réduits.`)] : []));
   }
 
-  function metricsDetails(scope: ScopeReport, report: ResourceReport) {
+  function metricsTable(scope: ScopeReport, report: ResourceReport) {
     const table = el('table', { className: 'level-engine-table resource-metrics' });
-    table.createTHead().append(el('tr', {}, ...['Métrique', 'Valeur / budget', 'Utilisation', 'Contrat docs/03', 'Source'].map(text => el('th', { scope: 'col' }, text))));
+    table.createTHead().append(el('tr', {}, ...['Ressource', 'Valeur / limite', 'Utilisation', 'Contrat docs/03', 'Source'].map(text => el('th', { scope: 'col' }, text))));
     const body = table.createTBody();
     for (const metric of scope.metrics) {
       const definition = metricDefinition(metric.id);
       const percent = metricPercent(metric);
-      const row = el('tr', {}, el('th', { scope: 'row', title: definition.method }, definition.label), el('td', {}, metricLine(metric)),
+      const row = el('tr', {}, el('th', { scope: 'row', title: `${definition.label} — ${definition.method}` }, definition.plain), el('td', {}, metricLine(metric)),
         el('td', {}, percent === null ? (metric.budget === undefined ? 'info' : '—') : `${formatPercent(percent)} ${stateLabels[shade(report, percent)]}`),
         el('td', {}, metric.contract === undefined ? '—' : formatValue(metric.contract, definition.unit)),
         el('td', { title: metric.note ?? definition.method }, `${provenanceLabels[metric.provenance]}${metric.note ? ' *' : ''}`));
@@ -334,9 +387,7 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
       row.dataset.state = percent === null ? 'unknown' : shade(report, percent);
       body.append(row);
     }
-    const details = el('details', { className: 'resource-details' }, el('summary', {}, 'Toutes les métriques'), table,
-      hint('Survolez un nom pour sa méthode, une source marquée * pour sa limite. « inconnu » n’est jamais 0.'));
-    return details;
+    return table;
   }
 
   function filteredRows(report: ResourceReport, metric: MetricId) {
@@ -345,47 +396,54 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
       if (state.scope === 'room' && state.room && !row.rooms.includes(state.room)) return false;
       if (state.scope === 'global' && row.rooms.length) return false;
       if (state.family !== 'all' && row.family !== state.family) return false;
-      if (state.category !== 'all' && !Object.keys(row.values).some(id => metricDefinition(id as MetricId).category === state.category)) return false;
       if (state.alertsOnly && !Object.keys(row.values).some(id => alertMetrics.has(id as MetricId))) return false;
       return row.values[metric] !== undefined;
     }).sort((a, b) => (b.values[metric] ?? 0) - (a.values[metric] ?? 0));
   }
 
+  // Éléments: four columns, the ten heaviest first for the resource that limits the level.
   function elements(report: ResourceReport): Node[] {
     const level = report.level;
-    const defaultMetric = (level.summary.limiting ? level.summary.categories[level.summary.limiting].limiting : undefined) ?? 'gpu.triangles';
+    const defaultMetric = verdictOf(report).metric ?? 'gpu.triangles';
     const metricId = state.metric ?? defaultMetric;
-    const metricOptions = METRICS.filter(item => state.category === 'all' || item.category === state.category);
-    const metricSelect = el('select', {}, ...metricOptions.map(item => new Option(`${categoryLabels[item.category]} — ${item.label}`, item.id)));
-    metricSelect.value = metricOptions.some(item => item.id === metricId) ? metricId : metricOptions[0]!.id;
+    const metricSelect = el('select', {}, ...resourceCategories.map(category => {
+      const group = document.createElement('optgroup');
+      group.label = categoryPlain[category];
+      group.append(...METRICS.filter(item => item.category === category).map(item => new Option(item.plain, item.id)));
+      return group;
+    }));
+    metricSelect.value = metricId;
     metricSelect.dataset.resourceMetric = '';
-    metricSelect.onchange = () => { state.metric = metricSelect.value as MetricId; state.page = 1; render(); };
-    const scope = el('select', {}, new Option('Niveau complet', 'level'), ...report.rooms.filter(() => report.hasPlan).map(item => new Option(`Salle : ${item.label}`, `room:${item.id}`)), new Option('Ressources globales', 'global'));
+    metricSelect.onchange = () => { state.metric = metricSelect.value as MetricId; state.all = false; render(); };
+    const scope = el('select', {}, new Option('Tout le niveau', 'level'), ...report.rooms.filter(() => report.hasPlan).map(item => new Option(`Salle « ${item.label} »`, `room:${item.id}`)), new Option('Robot et moteur', 'global'));
     scope.value = state.scope === 'room' && state.room ? `room:${state.room}` : state.scope === 'room' ? 'level' : state.scope;
     scope.dataset.resourceScope = '';
     scope.onchange = () => {
       const value = scope.value;
       if (value.startsWith('room:')) { state.scope = 'room'; state.room = value.slice(5); } else state.scope = value as 'level' | 'global';
-      state.page = 1;
+      state.all = false;
       render();
     };
-    const category = el('select', {}, new Option('Toutes', 'all'), ...resourceCategories.map(item => new Option(categoryLabels[item], item)));
-    category.value = state.category;
-    category.onchange = () => { state.category = category.value as typeof state.category; state.metric = undefined; state.page = 1; render(); };
     const families = [...new Set(report.elements.map(row => row.family))].sort();
     const family = el('select', {}, new Option('Toutes', 'all'), ...families.map(item => new Option(familyLabels[item], item)));
     family.value = state.family;
-    family.onchange = () => { state.family = family.value as typeof state.family; state.page = 1; render(); };
+    family.onchange = () => { state.family = family.value as typeof state.family; state.all = false; render(); };
     const alerts = el('input', { type: 'checkbox', checked: state.alertsOnly });
-    alerts.onchange = () => { state.alertsOnly = alerts.checked; state.page = 1; render(); };
+    alerts.onchange = () => { state.alertsOnly = alerts.checked; state.all = false; render(); };
+    const more = el('details', { className: 'resource-more-filters' }, el('summary', {}, 'Plus de filtres'),
+      el('div', { className: 'resource-toolbar' }, field('Type d’objet', family), el('label', { className: 'inline' }, alerts, ' Seulement ce qui dépasse')));
+    more.open = state.family !== 'all' || state.alertsOnly;
     const chosen = metricSelect.value as MetricId;
     const definition = metricDefinition(chosen);
-    const metric = (state.scope === 'room' && state.room ? report.rooms.find(item => item.id === state.room) : undefined)?.metrics.find(item => item.id === chosen)
-      ?? level.metrics.find(item => item.id === chosen);
+    const scopeReport = (state.scope === 'room' && state.room ? report.rooms.find(item => item.id === state.room) : undefined) ?? level;
+    const metric = scopeReport.metrics.find(item => item.id === chosen) ?? level.metrics.find(item => item.id === chosen);
     const rows = filteredRows(report, chosen);
-    const shown = rows.slice(0, state.page * PAGE);
+    // The highlighted element is always shown, even past the first ten.
+    const highlighted = state.highlight ? rows.findIndex(row => row.id === state.highlight) : -1;
+    const count = state.all ? rows.length : Math.max(TOP, highlighted + 1);
+    const shown = rows.slice(0, count);
     const table = el('table', { className: 'level-engine-table resource-elements' });
-    table.createTHead().append(el('tr', {}, ...['', 'Élément', 'Salle', definition.label, 'Part du budget', 'Ressource', 'Recommandation', ''].map(text => el('th', { scope: 'col' }, text))));
+    table.createTHead().append(el('tr', {}, ...['Objet', 'Salle', `Part du budget (${definition.plain.toLowerCase()})`, ''].map(text => el('th', { scope: 'col' }, text))));
     const body = table.createTBody();
     const advice = new Map(report.recommendations.map(item => [item.element, item]));
     for (const row of shown) {
@@ -394,24 +452,32 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
       const open = el('button', { type: 'button', className: 'resource-link' }, 'Ouvrir');
       open.disabled = row.id.includes(':') || row.family === 'robot' || row.family === 'engine';
       open.onclick = () => void reveal(row.id);
-      const tr = el('tr', {}, el('td', {}, familyIcon(row.family)), el('th', { scope: 'row' }, row.label, row.critical ? el('span', { className: 'resource-kind', title: 'Élément d’énigme : jamais réduit automatiquement' }, ' énigme') : ''),
-        el('td', {}, roomNames(report, row)), el('td', {}, `${formatValue(value, definition.unit)}${row.estimated ? ' (estimé)' : ''}`),
-        el('td', {}, percent === null ? '—' : formatPercent(percent)), el('td', {}, row.shared ? 'partagée' : 'exclusive'),
-        el('td', { className: 'hint' }, advice.get(row.id)?.text ?? ''), el('td', {}, open));
+      const tip = advice.get(row.id);
+      const name = el('th', { scope: 'row' }, el('span', { className: 'resource-element-name' }, familyIcon(row.family), row.label,
+        row.critical ? el('span', { className: 'resource-kind', title: 'Élément d’énigme : jamais réduit automatiquement' }, 'énigme') : '',
+        row.shared ? el('span', { className: 'resource-kind', title: 'Sa forme ou sa texture sert aussi ailleurs : comptée une fois en mémoire' }, 'partagée') : ''),
+        ...(tip ? [el('span', { className: 'resource-element-tip' }, tip.text)] : []));
+      const bar = el('span', { className: 'resource-share-track' }, el('span', { className: 'resource-share-fill' }));
+      (bar.firstChild as HTMLElement).style.width = `${Math.min(100, Math.max(0, percent ?? 0))}%`;
+      const share = el('td', { className: 'resource-share' },
+        el('span', {}, `${row.estimated ? '≈ ' : ''}${formatValue(value, definition.unit)}`), bar,
+        el('span', { className: 'hint' }, percent === null ? '' : formatPercent(percent)));
+      const tr = el('tr', {}, name, el('td', {}, roomNames(report, row)), share, el('td', {}, open));
       tr.dataset.element = row.id;
       if (state.highlight === row.id) tr.dataset.highlight = 'true';
       body.append(tr);
     }
     const nodes: Node[] = [
-      el('div', { className: 'resource-toolbar' }, field('Périmètre', scope), field('Famille de ressources', category), field('Famille d’éléments', family),
-        field('Classer par', metricSelect), el('label', { className: 'inline' }, alerts, ' Alertes seulement')),
-      hint(`${definition.method}${metric?.note ? ` — ${metric.note}` : ''} Total du périmètre : ${metric ? metricLine(metric) : '—'}. Les unités ne s’additionnent jamais entre métriques.`),
-      rows.length ? table : hint('Aucun élément pour ces filtres.'),
+      el('div', { className: 'resource-toolbar' }, field('Où', scope), field('Classer par', metricSelect)),
+      more,
+      el('p', { className: 'hint', title: definition.method }, `${definition.plain}, ${scopeReport === level ? 'tout le niveau' : `« ${scopeReport.label} » et ses voisines`} : ${metric ? againstBudget(metric) : '—'}.`),
+      rows.length ? table : hint('Aucun objet pour ces filtres.'),
     ];
     if (rows.length > shown.length) {
-      const more = el('button', { type: 'button' }, `Afficher ${Math.min(PAGE, rows.length - shown.length)} de plus (${rows.length - shown.length} restants)`);
-      more.onclick = () => { state.page++; render(); };
-      nodes.push(more);
+      const all = el('button', { type: 'button' }, `Voir tout (${rows.length})`);
+      all.dataset.resourceAll = '';
+      all.onclick = () => { state.all = true; render(); };
+      nodes.push(all);
     }
     if (state.highlight) requestAnimationFrame(() => panel.querySelector(`[data-highlight="true"]`)?.scrollIntoView({ block: 'center' }));
     return nodes;
@@ -419,8 +485,9 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
 
   const roomNames = (report: ResourceReport, row: ElementRow) => (row.rooms.length
     ? row.rooms.map(id => report.rooms.find(item => item.id === id)?.label ?? id).join(', ')
-    : 'Global');
+    : 'Partout');
 
+  // Mesures: the verdict of the test and three figures; the rest folded.
   function measures(report: ResourceReport): Node[] {
     const samples = monitor.samples;
     const last = samples.at(-1);
@@ -429,49 +496,54 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     testButton.onclick = () => {
       monitor.resetMeasures();
       actions.test();
-      state.message = 'Test lancé : jouez la salle (moteur du joueur, sans outils du Lab) ; les mesures arrivent deux fois par seconde.';
+      state.message = 'Test lancé : jouez la salle ; les mesures arrivent deux fois par seconde.';
       render();
     };
     const nodes: Node[] = [
-      el('p', {}, testButton, ' ', el('span', { className: 'hint' }, 'Mesure le moteur du joueur dans le Lab : sans gizmo, grille, sélection ni aide d’édition. La qualification matérielle se fait dans la page Benchmark (B01–B06).')),
+      el('p', {}, testButton, ' ', el('span', { className: 'hint' }, 'Joue le niveau avec le moteur du joueur, sans les outils du Lab.')),
       ...(state.message ? [el('p', { className: 'resource-message' }, state.message)] : []),
     ];
     if (!last) {
-      nodes.push(hint('Aucune mesure : lancez « Tester les performances » (ou « Tester » dans l’en-tête).'));
+      nodes.push(hint('Aucune mesure pour l’instant : lancez « Tester les performances » (ou « Tester » dans l’en-tête).'));
       return nodes;
     }
     const target = last.targetFps;
     const period = 1000 / target;
     const capped = last.fps !== null && last.fps >= target - 0.5 && (last.cpuP95 ?? Infinity) < period * 0.9;
     const slow = last.intervalP95 !== null && last.intervalP95 > period * 1.1;
-    const verdict = capped ? `Cadence plafonnée volontairement à ${target} images/s : l’intervalle suit le plafond, le moteur a de la marge (travail CPU p95 ${fmt(last.cpuP95)} ms sur ${period.toFixed(1)} ms).`
-      : slow ? `Ralentissement : p95 des intervalles ${fmt(last.intervalP95)} ms pour ${period.toFixed(1)} ms visés.`
-        : 'Cadence dans la cible.';
-    const estimate = last.room ? report.rooms.find(item => item.id === last.room) : report.rooms[0];
-    const estimated = (id: MetricId) => estimate?.metrics.find(item => item.id === id)?.value ?? null;
+    const robotRoom = last.room ? report.rooms.find(item => item.id === last.room) : undefined;
+    const where = robotRoom && report.hasPlan ? ` dans « ${robotRoom.label} »` : '';
+    const verdict = capped ? `Cadence tenue${where} : ${target} images/s, le moteur a de la marge.`
+      : slow ? `Ralentissement${where} : ${fmt(last.fps)} images/s pour ${target} visées.`
+        : `Cadence dans la cible${where}.`;
+    const verdictNode = el('p', { className: 'resource-verdict resource-verdict-big' }, verdict);
+    verdictNode.dataset.state = slow ? 'over' : 'optimal';
+    const estimate = robotRoom ?? report.rooms[0];
+    const estimated = estimate?.metrics.find(item => item.id === 'gpu.draw-calls');
+    const figure = (label: string, value: string, detail: string) => el('div', { className: 'resource-figure' },
+      el('span', { className: 'resource-figure-value' }, value), el('span', { className: 'resource-figure-label' }, label), el('span', { className: 'hint' }, detail));
+    nodes.push(verdictNode, el('div', { className: 'resource-figures' },
+      figure('images par seconde', fmt(last.fps), `cible ${target}`),
+      figure('pire intervalle (p95)', `${fmt(last.intervalP95)} ms`, `visé ${period.toFixed(1)} ms`),
+      figure('objets dessinés', String(last.calls), estimated?.value != null ? `≈ ${estimated.value} estimés (sans élimination hors champ)` : 'mesurés')));
     const rows: [string, string][] = [
-      ['Images par seconde (cible)', `${last.fps?.toFixed(1) ?? '—'} (${target})`],
       ['Intervalles p50 / p95 / p99', `${fmt(last.intervalP50)} / ${fmt(last.intervalP95)} / ${fmt(last.intervalP99)} ms`],
       ['Travail CPU du rendu, p95', `${fmt(last.cpuP95)} ms`],
-      ['Temps GPU', 'indisponible ici (requête de temps : page Benchmark seulement)'],
-      ['Appels de rendu (toutes passes)', `${last.calls} mesurés · ${estimated('gpu.draw-calls') ?? '—'} estimés (salle et voisines, décor fusionné par matériau, sans élimination hors champ)`],
-      ['Triangles dessinés', `${last.triangles.toLocaleString('fr-FR')} mesurés · ${estimated('gpu.triangles')?.toLocaleString('fr-FR') ?? '—'} estimés (salle et voisines)`],
+      ['Temps GPU', 'indisponible ici (page Benchmark seulement)'],
+      ['Triangles dessinés', `${last.triangles.toLocaleString('fr-FR')} mesurés · ${estimate?.metrics.find(item => item.id === 'gpu.triangles')?.value?.toLocaleString('fr-FR') ?? '—'} estimés (salle et voisines)`],
       ['Textures résidentes (estimation)', `${(last.textureBytes / 1048576).toFixed(1)} Mio`],
       ['Géométries / textures du contexte', `${last.geometries} / ${last.textures}`],
       ['Premier état jouable · chargement', `${fmt(last.firstPlayableMs)} ms · ${fmt(last.loadMs)} ms`],
-      ['Salle du robot', estimate?.label ?? '—'],
       ['Rendu logiciel', last.software === null ? 'inconnu' : last.software ? 'oui : ne qualifie rien' : 'non'],
     ];
-    nodes.push(el('p', {}, verdict));
     const table = el('table', { className: 'level-engine-table' });
     const body = table.createTBody();
     for (const [label, value] of rows) body.append(el('tr', {}, el('th', { scope: 'row' }, label), el('td', {}, value)));
-    nodes.push(table, el('h3', {}, `Historique court (${samples.length} mesures, 2 par seconde)`), history(samples, period));
-    if (monitor.worst) {
-      const worst = monitor.worst;
-      nodes.push(hint(`Pire scénario observé : p95 ${fmt(worst.intervalP95)} ms, ${worst.calls} appels, ${worst.triangles.toLocaleString('fr-FR')} triangles${worst.room ? `, salle « ${report.rooms.find(item => item.id === worst.room)?.label ?? worst.room} »` : ''}.`));
-    }
-    nodes.push(hint('Mesures de cette machine dans le Lab : elles ne qualifient aucun matériel (docs/03). Un intervalle égal au plafond n’est pas un ralentissement.'));
+    const details = el('details', { className: 'resource-details' }, el('summary', {}, 'Détails des mesures'), table,
+      el('h4', {}, `Historique court (${samples.length} mesures, 2 par seconde)`), history(samples, period),
+      ...(monitor.worst ? [hint(`Pire moment observé : p95 ${fmt(monitor.worst.intervalP95)} ms, ${monitor.worst.calls} objets dessinés, ${monitor.worst.triangles.toLocaleString('fr-FR')} triangles${monitor.worst.room ? `, salle « ${report.rooms.find(item => item.id === monitor.worst!.room)?.label ?? monitor.worst.room} »` : ''}.`)] : []),
+      hint('Mesures de cette machine dans le Lab : elles ne qualifient aucun matériel (docs/03, page Benchmark). Un intervalle égal au plafond n’est pas un ralentissement.'));
+    nodes.push(details);
     return nodes;
   }
 
@@ -494,7 +566,12 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     show(tab: MonitorTab = state.tab, focus?: MonitorFocus) {
       state.tab = tab;
       if (focus?.room) { state.room = focus.room; state.scope = 'room'; }
-      if (focus?.element) { state.highlight = focus.element; state.scope = 'level'; state.family = 'all'; state.alertsOnly = false; }
+      if (focus?.element) {
+        state.highlight = focus.element;
+        if (!focus.room) state.scope = 'level';
+        state.family = 'all';
+        state.alertsOnly = false;
+      }
       if (!dialog.open) dialog.showModal();
       monitor.analyse(true);
       render();

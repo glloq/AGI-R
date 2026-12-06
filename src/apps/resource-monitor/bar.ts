@@ -1,10 +1,12 @@
-import { categoryLabels } from '../../content/resources/budgets';
-import { formatValue } from '../../content/resources/metrics';
-import { metricDefinition } from '../../content/resources/budgets';
+import { categoryPlain } from '../../content/resources/budgets';
+import { valueText, verdictOf } from '../../content/resources/verdict';
 import { el } from '../dom';
 import { icon } from '../icons';
 import type { ResourceMonitor } from './monitor';
-import { categoryGauges, familyIcon, metricLabel, percentText, profileName, shade, stateLabels, stateMarks } from './ui';
+import { categoryGauges, familyIcon, percentText, profileName, shade, stateLabels, stateMarks } from './ui';
+
+/** How long the bar shows the move of the last edit (« +3 depuis 78 % »): fixed text, no animation. */
+const CHANGE_MS = 6000;
 
 export interface BarActions {
   /** Opens the modal, on a tab and optionally a room or an element. */
@@ -24,8 +26,13 @@ export function mountBar(node: HTMLElement, monitor: ResourceMonitor, actions: B
   track.setAttribute('aria-expanded', 'false');
   const fill = el('span', { className: 'resource-fill' });
   track.append(fill);
+  const target = el('span', { className: 'resource-target' });
+  target.dataset.resourceTarget = '';
   const value = el('output', { className: 'resource-value' });
   value.dataset.resourceValue = '';
+  const delta = el('span', { className: 'resource-delta' });
+  delta.dataset.resourceDelta = '';
+  delta.hidden = true;
   const open = el('button', { type: 'button', className: 'icon-button has-icon resource-open', title: 'Analyser et optimiser le niveau' });
   open.innerHTML = icon('gauge');
   open.setAttribute('aria-label', 'Analyser et optimiser le niveau');
@@ -37,8 +44,9 @@ export function mountBar(node: HTMLElement, monitor: ResourceMonitor, actions: B
   popover.setAttribute('aria-label', 'Budget du niveau');
   popover.hidden = true;
   track.setAttribute('aria-controls', popover.id);
-  node.append(track, value, open, popover);
+  node.append(track, target, value, delta, open, popover);
 
+  let changeTimer: ReturnType<typeof setTimeout> | undefined;
   let hideTimer: ReturnType<typeof setTimeout> | undefined;
   let showTimer: ReturnType<typeof setTimeout> | undefined;
   const clear = () => {
@@ -90,14 +98,36 @@ export function mountBar(node: HTMLElement, monitor: ResourceMonitor, actions: B
     node.dataset.percent = percent === null ? '' : String(Math.round(percent));
     fill.style.width = `${Math.min(100, Math.max(0, percent ?? 0))}%`;
     const partial = report?.level.summary.partial ? '*' : '';
+    target.textContent = report ? profileName(report) : '';
+    target.title = report ? 'Machine visée par ce niveau (profil de conception). À changer dans « Analyser et optimiser ».' : '';
     value.textContent = report ? `${stateMarks[state]} ${percentText(report, percent)}${partial}` : '—';
     const limiting = report?.level.summary.limiting;
     const label = report
-      ? `Budget ${profileName(report)} : ${percentText(report, percent)} (${stateLabels[state]})${limiting ? `, limité par ${categoryLabels[limiting]}` : ''}${partial ? ', analyse partielle' : ''}`
+      ? `Budget « ${profileName(report)} » : ${percentText(report, percent)} (${stateLabels[state]})${limiting ? `, le plus chargé : ${categoryPlain[limiting]}` : ''}${partial ? ', analyse partielle' : ''}`
       : 'Budget du niveau : aucune salle analysée';
     track.setAttribute('aria-label', `${label}. Détails`);
     track.title = label;
+    renderChange();
     if (!popover.hidden) renderPopover();
+  }
+
+  /** The move of the last edit, shown a few seconds after it, then removed (one timer). */
+  function renderChange() {
+    const change = monitor.change;
+    const age = change ? performance.now() - change.at : Infinity;
+    if (changeTimer !== undefined) clearTimeout(changeTimer);
+    changeTimer = undefined;
+    if (!change || age >= CHANGE_MS || change.before === null || change.after === null) {
+      delta.hidden = true;
+      delta.textContent = '';
+      return;
+    }
+    const diff = Math.round(change.after) - Math.round(change.before);
+    delta.hidden = false;
+    delta.dataset.direction = diff > 0 ? 'up' : 'down';
+    delta.textContent = `${diff > 0 ? '+' : '−'}${Math.abs(diff)} depuis ${Math.round(change.before)} %`;
+    delta.title = `Dernière modification : ${Math.round(change.before)} % → ${Math.round(change.after)} %.`;
+    changeTimer = setTimeout(renderChange, CHANGE_MS - age);
   }
 
   function renderPopover() {
@@ -107,34 +137,28 @@ export function mountBar(node: HTMLElement, monitor: ResourceMonitor, actions: B
       return;
     }
     const summary = report.level.summary;
-    const worst = report.rooms.find(item => item.id === report.worst);
-    const limiting = summary.limiting ? summary.categories[summary.limiting].limiting : undefined;
-    const top = limiting ? report.level.metrics.find(item => item.id === limiting)?.contributors.filter(item => item.family !== 'engine').slice(0, 3) ?? [] : [];
+    const verdict = verdictOf(report);
+    const room = verdict.room ? report.rooms.find(item => item.id === verdict.room) : undefined;
+    const metric = verdict.metric ? (room ?? report.level).metrics.find(item => item.id === verdict.metric) : undefined;
+    const top = metric?.contributors.filter(item => item.family !== 'engine').slice(0, 3) ?? [];
     const measured = monitor.samples.at(-1);
     const analyse = el('button', { type: 'button', className: 'resource-primary' }, 'Analyser et optimiser');
     analyse.onclick = () => { hide(); actions.open('summary'); };
     const head = el('div', { className: 'resource-popover-head' },
-      el('strong', {}, `Budget niveau — ${profileName(report)}`), el('span', { className: 'resource-popover-percent' }, percentText(report, summary.percent)));
-    const lines: Node[] = [head, ...categoryGauges(report.level, report)];
-    if (summary.limiting) lines.push(el('p', {}, `Facteur limitant : ${categoryLabels[summary.limiting]}${limiting ? ` — ${metricLabel(limiting)}` : ''}`));
-    if (worst && report.hasPlan) {
-      const link = el('button', { type: 'button', className: 'resource-link' }, worst.label);
-      link.onclick = () => { hide(); actions.open('summary', { room: worst.id }); };
-      lines.push(el('p', {}, 'Salle critique : ', link, ` (${percentText(report, worst.summary.percent)})`));
-    }
-    if (top.length && limiting) {
-      const unit = metricDefinition(limiting).unit;
+      el('strong', {}, `Budget « ${profileName(report)} »`), el('span', { className: 'resource-popover-percent' }, `${stateMarks[shade(report, summary.percent)]} ${percentText(report, summary.percent)}`));
+    const lines: Node[] = [head, el('p', { className: 'hint' }, 'Ce que ce niveau coûte sur la machine visée.'), el('p', { className: 'resource-verdict' }, verdict.text), ...categoryGauges(report.level, report)];
+    if (top.length && metric) {
+      lines.push(el('p', { className: 'resource-top-title' }, room && report.hasPlan ? `Ce qui pèse le plus dans « ${room.label} » :` : 'Ce qui pèse le plus :'));
       lines.push(el('ul', { className: 'resource-top' }, ...top.map(item => {
         const link = el('button', { type: 'button', className: 'resource-link' }, item.label);
-        link.onclick = () => { hide(); actions.open('elements', { element: item.id }); };
-        return el('li', {}, familyIcon(item.family), link, el('span', { className: 'hint' }, formatValue(item.value, unit)));
+        link.onclick = () => { hide(); actions.open('elements', { element: item.id, ...(room ? { room: room.id } : {}) }); };
+        return el('li', {}, familyIcon(item.family), link, el('span', { className: 'hint' }, valueText({ ...metric, provenance: item.estimated ? 'estimated' : metric.provenance }, item.value)));
       })));
     }
     lines.push(el('p', { className: 'hint' }, [
-      summary.partial ? 'Analyse partielle (valeurs inconnues).' : 'Estimation statique.',
-      measured?.fps != null ? `Mesuré en test : ${measured.fps.toFixed(1)} images/s.` : 'Aucune mesure de test.',
-      'Ne garantit aucune cadence.',
-    ].join(' ')));
+      summary.partial ? 'Analyse partielle (valeurs inconnues).' : 'Estimation à partir du niveau.',
+      measured?.fps != null ? `Mesuré en test : ${measured.fps.toFixed(1)} images/s.` : '',
+    ].filter(Boolean).join(' ')));
     lines.push(analyse);
     popover.replaceChildren(...lines);
   }
@@ -145,6 +169,7 @@ export function mountBar(node: HTMLElement, monitor: ResourceMonitor, actions: B
     hide,
     dispose() {
       clear();
+      if (changeTimer !== undefined) clearTimeout(changeTimer);
       lifetime.abort();
       unsubscribe();
       node.replaceChildren();

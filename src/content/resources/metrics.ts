@@ -134,7 +134,7 @@ export function formatValue(value: number | null, unit: MetricUnit): string {
   }
   const rounded = unit === 'MiB' || unit === 'MB' ? (value < 10 ? Math.round(value * 100) / 100 : Math.round(value * 10) / 10) : Math.round(value);
   const text = rounded.toLocaleString('fr-FR');
-  const suffix = { count: '', triangles: ' tri.', calls: ' appels', MiB: ' Mio', MB: ' Mo', 'per-tick': ' / image', depth: '' }[unit];
+  const suffix = { count: '', triangles: ' tri.', calls: Math.abs(rounded) <= 1 ? ' objet' : ' objets', MiB: ' Mio', MB: ' Mo', 'per-tick': ' / image', depth: '' }[unit];
   return `${text}${suffix}`;
 }
 
