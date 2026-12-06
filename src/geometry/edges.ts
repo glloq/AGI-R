@@ -89,24 +89,34 @@ export function edgeLoop(mesh: Pick<EditableMesh, 'faces'>, start: number): numb
 
 /** The edge ring through an edge: the opposite edge of each quad crossed, both ways. */
 export function edgeRing(mesh: Pick<EditableMesh, 'faces'>, start: number): number[] {
+  return [...edgeRingSides(mesh, start).keys()];
+}
+
+/**
+ * The edge ring through `start`, each edge with its end on the same side as the first end of
+ * `start` (`edgeEnds(start)[0]`): in a quad crossed, a corner and the corner next to it across the
+ * quad lie on the same side. A loop cut uses it to place its new loop at the same share all along.
+ */
+export function edgeRingSides(mesh: Pick<EditableMesh, 'faces'>, start: number): Map<number, number> {
   const adjacency = edgeFaces(mesh);
-  const ring = new Set([start]);
+  const ring = new Map([[start, edgeEnds(start)[0]]]);
   const queue = [start];
   while (queue.length) {
     const key = queue.pop()!;
+    const side = ring.get(key)!;
     for (const index of adjacency.get(key) ?? []) {
       const face = mesh.faces[index]!;
       if (face.verts.length !== 4) continue;
       const i = face.verts.findIndex((v, k) => edgeKey(v, face.verts[(k + 1) % 4]!) === key);
       if (i < 0) continue;
       const opposite = edgeKey(face.verts[(i + 2) % 4]!, face.verts[(i + 3) % 4]!);
-      if (!ring.has(opposite)) {
-        ring.add(opposite);
-        queue.push(opposite);
-      }
+      if (ring.has(opposite)) continue;
+      // Corner i is next to corner i + 3, corner i + 1 to corner i + 2.
+      ring.set(opposite, face.verts[i] === side ? face.verts[(i + 3) % 4]! : face.verts[(i + 2) % 4]!);
+      queue.push(opposite);
     }
   }
-  return [...ring];
+  return ring;
 }
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -133,15 +143,19 @@ function insertCorner(face: MeshFace, i: number, v: number, t: number): MeshFace
  * Splits edges at `t` (0.5: the middle): one new vertex per edge, inserted in every face that uses
  * the edge (the mesh stays closed). Returns the new vertices, one per edge in the given order.
  */
-export function splitEdges(mesh: EditableMesh, keys: readonly number[], t = 0.5): { mesh: EditableMesh; vertices: number[] } {
+export function splitEdges(mesh: EditableMesh, keys: readonly number[], t = 0.5, from?: ReadonlyMap<number, number>): { mesh: EditableMesh; vertices: number[] } {
   const positions = [...mesh.positions];
   const made = new Map<number, number>();
+  /** Per edge, the share from its smaller end (`from`: the end where `t` starts, else the smaller). */
+  const shares = new Map<number, number>();
   const vertices: number[] = [];
   for (const key of new Set(keys)) {
     const [a, b] = edgeEnds(key);
+    const share = from?.get(key) === b ? 1 - t : t;
     const index = positions.length / 3;
-    for (let k = 0; k < 3; k++) positions.push(mix(mesh.positions[a * 3 + k]!, mesh.positions[b * 3 + k]!, t));
+    for (let k = 0; k < 3; k++) positions.push(mix(mesh.positions[a * 3 + k]!, mesh.positions[b * 3 + k]!, share));
     made.set(key, index);
+    shares.set(key, share);
     vertices.push(index);
   }
   const faces = mesh.faces.map(face => {
@@ -150,10 +164,12 @@ export function splitEdges(mesh: EditableMesh, keys: readonly number[], t = 0.5)
     for (let i = face.verts.length - 1; i >= 0; i--) {
       const a = face.verts[i]!;
       const b = face.verts[(i + 1) % face.verts.length]!;
-      const v = made.get(edgeKey(a, b));
+      const key = edgeKey(a, b);
+      const v = made.get(key);
       if (v === undefined) continue;
-      // `t` runs from the smaller index to the larger: the same point whichever way the face goes.
-      current = insertCorner(current, i, v, a < b ? t : 1 - t);
+      // The share runs from the smaller index to the larger: the same point whichever way the face goes.
+      const share = shares.get(key)!;
+      current = insertCorner(current, i, v, a < b ? share : 1 - share);
     }
     return current;
   });
@@ -177,13 +193,14 @@ function cutFace(face: MeshFace, i: number, j: number, id: number): [MeshFace, M
 }
 
 /**
- * Loop cut: a new edge loop across the ring of quads through `start`, at the middle of each ring
- * edge. The quads crossed become two quads each; faces at the ends of an open ring get the new
- * vertex in their outline (the mesh stays closed). Returns the new loop's edges.
+ * Loop cut: a new edge loop across the ring of quads through `start`, at share `t` of each ring
+ * edge (0.5: the middle), counted from the side of `start`'s first end (`edgeEnds(start)[0]`) all
+ * along the ring. The quads crossed become two quads each; faces at the ends of an open ring get the
+ * new vertex in their outline (the mesh stays closed). Returns the new loop's edges.
  */
-export function loopCut(mesh: EditableMesh, start: number): { mesh: EditableMesh; edges: number[] } {
-  const ring = edgeRing(mesh, start);
-  const split = splitEdges(mesh, ring);
+export function loopCut(mesh: EditableMesh, start: number, t = 0.5): { mesh: EditableMesh; edges: number[] } {
+  const sides = edgeRingSides(mesh, start);
+  const split = splitEdges(mesh, [...sides.keys()], Math.min(0.99, Math.max(0.01, t)), sides);
   const isMiddle = new Set(split.vertices);
   let nextFace = mesh.nextFace;
   const faces: MeshFace[] = [];

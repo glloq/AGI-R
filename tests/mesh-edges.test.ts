@@ -108,6 +108,27 @@ describe('arêtes (docs/49 § 7.3)', () => {
     expect(edgeLoop(mesh, edges[0]!).sort()).toEqual([...edges].sort());
   });
 
+  it('places the loop at a share of the ring edges, from the same side all along, whatever the vertex order', () => {
+    // Two quads in a strip; the ring edges' smaller index is at the top, then the bottom, then the top.
+    const strip = makeMesh([0, 0, 1, 1, 0, 0, 2, 0, 1, 0, 0, 0, 1, 0, 1, 2, 0, 0], [[3, 1, 4, 0], [1, 5, 2, 4]]);
+    // From vertex 0's side (the top, z = 1), a quarter of the way: z = 0.75 everywhere.
+    const { mesh, edges } = loopCut(strip, edgeKey(0, 3), 0.25);
+    expect(edges).toHaveLength(2);
+    const made = verticesOfEdges(edges);
+    expect(made).toHaveLength(3);
+    for (const v of made) expect(vertex(mesh, v)[2]).toBeCloseTo(0.75, 9);
+    expect(diagnose(mesh).closed).toBe(diagnose(strip).closed);
+    // Round a cylinder from the side edge's first end: a loop at a quarter of the height from it.
+    const side = sideEdge(cylinder);
+    const [first, second] = edgeEnds(side);
+    const height = vertex(cylinder, first)[1] + (vertex(cylinder, second)[1] - vertex(cylinder, first)[1]) * 0.25;
+    const cut = loopCut(cylinder, side, 0.25);
+    expect(diagnose(cut.mesh).closed).toBe(true);
+    for (const v of verticesOfEdges(cut.edges)) expect(vertex(cut.mesh, v)[1]).toBeCloseTo(height, 9);
+    // Bounded: never on a corner.
+    for (const v of verticesOfEdges(loopCut(strip, edgeKey(0, 3), 0).edges)) expect(vertex(loopCut(strip, edgeKey(0, 3), 0).mesh, v)[2]).toBeCloseTo(0.99, 9);
+  });
+
   it('dissolves an edge between two faces and keeps both colours per corner', () => {
     const grid = plane(1, 1, 2, 1);
     expect(grid.faces).toHaveLength(2);

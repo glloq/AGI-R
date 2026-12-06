@@ -51,6 +51,13 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
     model.setBrushRadius(value(brushRadius, 0));
     brushRadius.value = String(model.brushRadius);
   };
+  const loopCutAt = numberInput(Math.round(model.loopCutAt * 100), 'Position de la coupe en boucle (%), le long de l’anneau ; juste après une coupe, la déplace', 5, 'loop-cut-at');
+  loopCutAt.min = '5';
+  loopCutAt.max = '95';
+  loopCutAt.onchange = () => {
+    model.setLoopCutPosition(value(loopCutAt, 50) / 100);
+    loopCutAt.value = String(Math.round(model.loopCutAt * 100));
+  };
   subdivideCuts.min = '1';
   subdivideCuts.max = '16';
   const paintColor = h('input', { type: 'color', title: 'Couleur de peinture' });
@@ -206,7 +213,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
         } else if (model.element === 'edge' && edges) {
           add(1, group(act('Boucle', () => model.selectLoop('loop'), 'La boucle d’arêtes passant par la dernière choisie (Alt + clic)', 'select-loop'),
             act('Anneau', () => model.selectLoop('ring'), 'L’anneau d’arêtes en face de la dernière choisie (Ctrl + Alt + clic)', 'select-ring')));
-          add(1, group(act('Coupe en boucle', () => model.loopCut(), 'Une nouvelle boucle d’arêtes à travers l’anneau de la dernière arête choisie (Ctrl + R)', 'loop-cut'),
+          add(1, group(act('Coupe en boucle', () => model.loopCut(), 'Une nouvelle boucle d’arêtes à travers l’anneau de la dernière arête choisie (Ctrl + R)', 'loop-cut'), loopCutAt,
             subdivideCuts, act('Subdiviser', () => model.subdivideEdges(value(subdivideCuts, 1)), 'Couper les arêtes choisies en parts égales', 'subdivide')));
           add(1, group(bevelWidth, act('Biseau', () => model.bevel(value(bevelWidth, 0.02)), 'Chanfreiner les arêtes choisies : une bande de cette largeur, les coins refermés (Ctrl + B)', 'bevel')));
           add(1, group(act('Dissoudre', () => model.dissolveEdges(), 'Retirer les arêtes en réunissant les faces de part et d’autre (même matériau)', 'dissolve'),

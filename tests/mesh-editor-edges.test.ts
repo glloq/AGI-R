@@ -93,6 +93,41 @@ describe('atelier Meshs : mode Arête', () => {
     expect(model.activeMesh!.faces.length).toBe(before);
   });
 
+  test('Position de la coupe : juste après une coupe, la déplace en restant une étape ; après une autre commande, vaut pour la suivante', () => {
+    const model = cylinder();
+    const id = model.selection.active!;
+    const key = side(model);
+    const [first, second] = edgeEnds(key);
+    const y = (v: number) => vertex(model.activeMesh!, v)[1];
+    const [low, high] = [y(first), y(second)];
+    const before = model.activeMesh!.faces.length;
+    model.selectElements(id, [], [], false, [key]);
+    expect(model.loopCut()).toBe(true);
+    const heights = () => [...new Set(model.edges.flatMap(edge => edgeEnds(edge)).map(v => Math.round(y(v) * 1e6) / 1e6))];
+    expect(heights()).toEqual([Math.round(((low + high) / 2) * 1e6) / 1e6]);
+    // Moved to 25 %: same faces count, the loop at a quarter from the first end, still one step.
+    expect(model.setLoopCutPosition(0.25)).toBe(true);
+    expect(model.activeMesh!.faces.length).toBe(before + 8);
+    expect(heights()).toEqual([Math.round((low + (high - low) * 0.25) * 1e6) / 1e6]);
+    expect(diagnose(model.activeMesh!).closed).toBe(true);
+    expect(model.undoLabel).toBe('Coupe en boucle');
+    // Bounded to 5–95 %, by steps of 1 %.
+    model.setLoopCutPosition(2);
+    expect(model.loopCutAt).toBe(0.95);
+    expect(heights()).toEqual([Math.round((low + (high - low) * 0.95) * 1e6) / 1e6]);
+    // Another command since: the setting only applies to the next cut.
+    expect(model.dissolveEdges()).toBe(true);
+    const dissolved = model.activeMesh!;
+    expect(model.setLoopCutPosition(0.3)).toBe(false);
+    expect(model.activeMesh).toBe(dissolved);
+    // The cut and its two moves are one step: two undos go back to before the cut.
+    model.undo();
+    expect(model.activeMesh!.faces.length).toBe(before + 8);
+    model.undo();
+    expect(model.activeMesh!.faces.length).toBe(before);
+    expect(model.undoLabel).not.toBe('Coupe en boucle');
+  });
+
   test('Subdiviser en trois parts égales ; les morceaux sont choisis', () => {
     const model = cylinder();
     const id = model.selection.active!;

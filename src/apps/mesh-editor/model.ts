@@ -782,18 +782,54 @@ export class MeshEditorModel {
     }, undefined, () => ({ edges: made, faces: [], vertices: [] }));
   }
 
+  /**
+   * Where « Coupe en boucle » places its loop on each edge of the ring (0.05 to 0.95; 0.5: the
+   * middle), counted from the same side all along the ring.
+   */
+  loopCutAt = 0.5;
+  /** The cut just made, while it is the document's last change: « Position » moves it. */
+  private lastCut?: { start: number; selection: MeshSelection; after: MeshAsset };
+
   /** A new edge loop across the ring of quads through the last chosen edge (Ctrl + R). */
   loopCut() {
     const keys = this.needEdges();
     if (!keys) return false;
+    return this.cutLoop(keys[keys.length - 1]!, this.selection);
+  }
+
+  private cutLoop(start: number, selection: MeshSelection) {
     let edges: number[] = [];
+    const at = this.loopCutAt;
     const ok = this.editActive('Coupe en boucle', mesh => {
-      const result = loopCut(mesh, keys[keys.length - 1]!);
+      const result = loopCut(mesh, start, at);
       edges = result.edges;
       return result.mesh;
     }, undefined, () => ({ edges, faces: [], vertices: [] }));
-    if (ok) this.report(`Coupe en boucle : ${edges.length} quad(s) coupé(s) en deux.`);
+    if (ok) {
+      this.lastCut = { start, selection, after: this.asset };
+      this.report(`Coupe en boucle : ${edges.length} quad(s) coupé(s) en deux${at === 0.5 ? '' : `, à ${Math.round(at * 100)} %`}.`);
+    }
     return ok;
+  }
+
+  /**
+   * Sets the loop cut's position. Right after a cut (nothing changed since), the cut moves there:
+   * it is made again from the document before it, and stays one undo step. Returns whether a cut moved.
+   */
+  setLoopCutPosition(share: number) {
+    const next = Number.isFinite(share) ? Math.min(0.95, Math.max(0.05, Math.round(share * 100) / 100)) : 0.5;
+    const changed = next !== this.loopCutAt;
+    this.loopCutAt = next;
+    const last = this.lastCut;
+    if (!changed || !last || last.after !== this.asset || !this.history.canUndo) return false;
+    this.history.undo();
+    this.selection = last.selection;
+    if (this.cutLoop(last.start, last.selection)) return true;
+    // Refused (it never should be): the cut made before comes back.
+    this.history.redo();
+    this.selection = this.prune(this.selection);
+    this.emit('change');
+    return false;
   }
 
   /** Chamfers the chosen edges `width` wide, in the mesh's own units (Ctrl + B); the edges of the new faces are chosen. */

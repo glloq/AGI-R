@@ -1,5 +1,25 @@
 # État du prototype AGI-R
 
+## Meshs : position de la coupe en boucle (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `437819d`. Document : docs/49 § 7.3 bis (arêtes).
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié matériel.**
+
+- **« Position » (%)** à côté de « Coupe en boucle » en mode Arête, de 5 à 95 %, 50 par défaut.
+  - Comptée du même côté tout le long de l'anneau (`edgeRingSides` : dans un quad traversé, un coin et son voisin d'en face sont du même côté), quel que soit l'ordre des indices.
+  - Juste après une coupe, changer la position la refait à la nouvelle place depuis le document d'avant : toujours une seule étape d'annulation. Après une autre commande, le réglage vaut pour la coupe suivante.
+  - Le message dit « à 25 % » hors du milieu.
+- **Géométrie** : `splitEdges` accepte l'extrémité d'où part la part de chaque arête ; `loopCut(mesh, start, t)` ; `edgeRing` inchangé (bâti sur `edgeRingSides`).
+- **Tests** :
+  - `tests/mesh-edges.test.ts` (9) : bande aux indices alternés coupée à z = 0,75 partout ; quart de hauteur d'un cylindre ; bornes.
+  - `tests/mesh-editor-edges.test.ts` (8) : déplacée deux fois juste après en une étape, bornée, sans effet après Dissoudre.
+  - chaos : coupe placée au hasard, parfois déplacée juste après (annuler / rétablir à l'identique).
+  - `tests/e2e/meshs-edges.spec.ts` (2) : Position 25 % juste après la coupe, mêmes triangles, une étape.
+- **Vérifications** : `typecheck`, `lint`, graphe d'import, vitest complet (193 fichiers, 2 966 réussis, 2 ignorés), `build`, navigateur `meshs-edges` (2/2).
+- **Limites** : pas de glisser dans la vue ni d'aperçu avant la coupe.
+- **Prochaine tâche** : la palette du niveau relue quand la salle change, ou les clips d'animation d'un asset.
+
 ## Meshs : validation incrémentale, touche de pinceau sur un mesh dense (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `7c946d4`. Document : docs/49 § 9 (historique), § 19.

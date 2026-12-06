@@ -182,7 +182,12 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
     { name: 'rotate', run: () => { if (faces(1, 6)) model.rotateElements(axis(), amount(-90, 90)); } },
     { name: 'scale', run: () => { if (next() < 0.5 ? faces(1, 4) : vertices(2, 6)) model.scaleElements([amount(0.5, 1.5), amount(0.5, 1.5), amount(0.5, 1.5)]); } },
     { name: 'subdivide', run: () => { if (edges(1, 3)) model.subdivideEdges(1 + Math.floor(next() * 3)); } },
-    { name: 'loopCut', run: () => { if (edges(1, 1)) model.loopCut(); } },
+    { name: 'loopCut', run: () => {
+      if (!edges(1, 1)) return;
+      // At the middle or elsewhere; sometimes moved right after (the same undo step).
+      model.setLoopCutPosition(next() < 0.5 ? 0.5 : amount(0, 1));
+      if (model.loopCut() && next() < 0.4) model.setLoopCutPosition(amount(0, 1));
+    } },
     { name: 'dissolve', run: () => { if (edges(1, 3)) model.dissolveEdges(); } },
     { name: 'bevel', run: () => { if (edges(1, 4)) model.bevel(pick([0.005, 0.02, 0.05, 0.2])!); } },
     { name: 'connect', run: () => {
