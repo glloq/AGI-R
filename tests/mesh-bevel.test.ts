@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bevelEdges } from '../src/geometry/bevel';
+import { BEVEL_SEGMENTS, bevelEdges } from '../src/geometry/bevel';
 import { diagnose } from '../src/geometry/diagnostics';
 import { allEdges } from '../src/geometry/edges';
 import { dot, edgeEnds, edgeKey, faceArea, faceCenter, faceNormal, makeMesh, vertex, type EditableMesh, type Vec3 } from '../src/geometry/mesh';
@@ -73,6 +73,74 @@ describe('biseau des arêtes (docs/49 § 7.3)', () => {
     }
     for (const face of mesh.faces) if (face.corners) expect(face.corners).toHaveLength(face.verts.length);
     expect(mesh.faces.flatMap(face => face.corners ?? []).some(color => color !== 0xff0000 && color !== 0x0000ff)).toBe(true);
+  });
+
+  it('rounds one edge in four segments: a quarter-round of arcs, ends flat and taking the arc, still closed', () => {
+    const top = edgeWhere(box, (a, b) => a[1] > 0 && b[1] > 0 && a[2] > 0 && b[2] > 0);
+    const { mesh, faces } = bevelEdges(box, [top], 0.1, 4);
+    expect(faces).toHaveLength(4);
+    const report = diagnose(mesh);
+    expect(report.closed).toBe(true);
+    expect(report.nonPlanar).toEqual([]);
+    expect(report.degenerate).toEqual([]);
+    // Two ends of five corners + three arc points: eight each.
+    expect(mesh.faces.map(face => face.verts.length).sort((a, b) => a - b)).toEqual([4, 4, 4, 4, 4, 4, 4, 4, 8, 8]);
+    // Every new point lies on the quadratic arc between (0.4, 0.5) and (0.5, 0.4) in Y–Z with control (0.5, 0.5):
+    // inside the corner, never beyond the box.
+    const arc = (t: number): [number, number] => [(1 - t) ** 2 * 0.4 + 2 * t * (1 - t) * 0.5 + t * t * 0.5, (1 - t) ** 2 * 0.5 + 2 * t * (1 - t) * 0.5 + t * t * 0.4];
+    for (const id of faces) {
+      for (const v of mesh.faces.find(face => face.id === id)!.verts) {
+        const [, y, z] = vertex(mesh, v);
+        expect(y).toBeLessThanOrEqual(0.5 + 1e-12);
+        expect(z).toBeLessThanOrEqual(0.5 + 1e-12);
+        expect([0, 0.25, 0.5, 0.75, 1].some(t => { const [ay, az] = arc(t); return Math.abs(ay - y) < 1e-9 && Math.abs(az - z) < 1e-9; }) || [0, 0.25, 0.5, 0.75, 1].some(t => { const [ay, az] = arc(t); return Math.abs(az - y) < 1e-9 && Math.abs(ay - z) < 1e-9; })).toBe(true);
+      }
+    }
+    // Rounder than the chamfer: more area kept (the arc bulges out of the flat strip).
+    expect(area(mesh)).toBeGreaterThan(area(bevelEdges(box, [top], 0.1).mesh));
+    expect(area(mesh)).toBeLessThan(6);
+  });
+
+  it('rounds every edge of a box: corners filled by flat triangles round a centre, closed, facing out', () => {
+    const { mesh } = bevelEdges(box, allEdges(box), 0.1, 3);
+    const report = diagnose(mesh);
+    expect(report.closed).toBe(true);
+    expect(report.nonPlanar).toEqual([]);
+    expect(report.degenerate).toEqual([]);
+    expect(report.flippedEdges).toBe(0);
+    expect(report.duplicateVertices).toBe(0);
+    for (const face of mesh.faces) expect(dot(faceNormal(mesh, face), faceCenter(mesh, face))).toBeGreaterThan(0);
+    // Nothing beyond the box; the corners rounded in (no point at a box corner).
+    for (let v = 0; v < mesh.positions.length / 3; v++) {
+      const p = vertex(mesh, v);
+      expect(Math.max(...p.map(Math.abs))).toBeLessThanOrEqual(0.5 + 1e-12);
+      expect(p.filter(c => Math.abs(Math.abs(c) - 0.5) < 1e-9)).not.toHaveLength(3);
+    }
+    // One segment is the flat bevel, unchanged; bounds of the count.
+    expect(bevelEdges(box, allEdges(box), 0.1, 1)).toEqual(bevelEdges(box, allEdges(box), 0.1));
+    expect(() => bevelEdges(box, [allEdges(box)[0]!], 0.1, 0)).toThrow(GeometryError);
+    expect(() => bevelEdges(box, [allEdges(box)[0]!], 0.1, BEVEL_SEGMENTS + 1)).toThrow(GeometryError);
+    expect(() => bevelEdges(box, [allEdges(box)[0]!], 0.1, 1.5)).toThrow(GeometryError);
+  });
+
+  it('rounds the rim of a cylinder and two edges meeting at a corner, colours interpolated along the arc', () => {
+    const cylinder = buildPrimitive('cylinder', { r: 0.2, h: 0.4, n: 8 });
+    const rim = allEdges(cylinder).filter(key => edgeEnds(key).every(v => vertex(cylinder, v)[1] > 0.1));
+    const round = bevelEdges(cylinder, rim, 0.02, 4).mesh;
+    expect(diagnose(round).closed).toBe(true);
+    expect(diagnose(round).nonPlanar).toEqual([]);
+    const top = edgeWhere(box, (a, b) => a[1] > 0 && b[1] > 0 && a[2] > 0 && b[2] > 0);
+    const down = edgeWhere(box, (p, q) => p[0] > 0 && q[0] > 0 && p[2] > 0 && q[2] > 0);
+    const two = bevelEdges(box, [top, down], 0.1, 3).mesh;
+    expect(diagnose(two).closed).toBe(true);
+    expect(diagnose(two).nonPlanar).toEqual([]);
+    expect(two.faces.every(face => faceArea(two, face) > 1e-6)).toBe(true);
+    const coloured: EditableMesh = { ...box, faces: box.faces.map(face => ({ ...face, corners: face.verts.map((_, k) => (k % 2 ? 0xff0000 : 0x0000ff)), uvs: face.verts.flatMap((_, k) => [k, 0]) })) };
+    const painted = bevelEdges(coloured, [top], 0.1, 3).mesh;
+    for (const face of painted.faces) {
+      if (face.corners) expect(face.corners).toHaveLength(face.verts.length);
+      if (face.uvs) expect(face.uvs).toHaveLength(face.verts.length * 2);
+    }
   });
 
   it('refuses borders, a missing width and a width larger than the edges', () => {

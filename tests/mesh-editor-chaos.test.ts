@@ -189,7 +189,7 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
       if (model.loopCut() && next() < 0.4) model.setLoopCutPosition(amount(0, 1));
     } },
     { name: 'dissolve', run: () => { if (edges(1, 3)) model.dissolveEdges(); } },
-    { name: 'bevel', run: () => { if (edges(1, 4)) model.bevel(pick([0.005, 0.02, 0.05, 0.2])!); } },
+    { name: 'bevel', run: () => { if (edges(1, 4)) model.bevel(pick([0.005, 0.02, 0.05, 0.2])!, next() < 0.4 ? 1 + Math.floor(next() * 4) : 1); } },
     { name: 'connect', run: () => {
       const mesh = focus();
       const face = mesh && pick(mesh.faces.filter(item => item.verts.length >= 4));

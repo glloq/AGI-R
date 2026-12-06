@@ -1,5 +1,40 @@
 # État du prototype AGI-R
 
+## Meshs : biseau arrondi (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `c781b37`. Document : docs/49 § 7.3 bis.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur). Mesuré sous Node ; non qualifié matériel.**
+
+- **« Segments »** (1 à 8) à côté de la largeur du biseau, en mode Arête ; Ctrl + B les reprend.
+- **Arrondi** :
+  - chaque bout de bande est un arc quadratique dont le contrôle est le sommet coupé ; la bande compte autant de quads que de segments ;
+  - les points de l'arc sont partagés avec la face voisine du bout, insérés dans son contour (dans son plan) : le mesh reste fermé ;
+  - une face de coin qui reçoit des arcs devient un éventail de triangles autour d'un point tiré vers le sommet : toutes les faces restent planes ;
+  - couleurs par coin et UV interpolées le long de l'arc ;
+  - un segment donne exactement le chanfrein d'avant.
+- **Chasse aléatoire** (495 biseaux sur 9 primitives, comparés au biseau plat des mêmes arêtes) :
+  - jamais moins fermé ;
+  - jamais plus de faces dégénérées ou retournées, ni de sommets en double.
+  - Sur l'engrenage, les bandes déjà vrillées à un segment le restent, sur chacun de leurs quads : limite connue, pas une régression.
+- **Mesure** (Node, toutes les arêtes, 30 fois) :
+
+  | Segments | Cube | Cylindre de 32 côtés |
+  |---|---|---|
+  | 1 | 0,32 ms (44 triangles) | 1,21 ms (380 triangles) |
+  | 4 | 0,63 ms (204 triangles) | 2,42 ms (1 660 triangles) |
+  | 8 | 0,43 ms (396 triangles) | 2,48 ms (3 196 triangles, signalé par le budget) |
+- **Tests** :
+  - `tests/mesh-bevel.test.ts` (12, dont 3 neufs) ;
+  - chaos : biseau parfois arrondi (fermé à chaque fois, annuler / rétablir à l'identique) ;
+  - `tests/e2e/meshs-edges.spec.ts` (2) : arrondi en 4 segments, refait par Ctrl + B.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe d'import ;
+  - vitest complet : 193 fichiers, 2 970 réussis, 2 ignorés ;
+  - `build` ; navigateur `meshs-edges` (2/2).
+- **Limites** : profil fixe (arc quadratique, pas de réglage de forme) ; pas de biseau de sommets.
+- **Prochaine tâche** : une clé de geste posée depuis la vue (gizmo sur la tête de R-01), ou le glissement d'arête.
+
 ## Animer : courbes des canaux d'un geste de R-01 (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `8e4f942`. Document : docs/36 § 12.7.

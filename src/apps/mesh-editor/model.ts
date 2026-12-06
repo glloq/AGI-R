@@ -832,17 +832,20 @@ export class MeshEditorModel {
     return false;
   }
 
-  /** Chamfers the chosen edges `width` wide, in the mesh's own units (Ctrl + B); the edges of the new faces are chosen. */
-  bevel(width: number) {
+  /**
+   * Chamfers the chosen edges `width` wide, in the mesh's own units (Ctrl + B); the edges of the new
+   * faces are chosen. `segments` above 1 rounds it (an arc across, docs/49 § 7.3 bis).
+   */
+  bevel(width: number, segments = 1) {
     const keys = this.needEdges();
     if (!keys) return false;
     let made: number[] = [];
-    const ok = this.editActive('Biseau', mesh => {
-      const result = bevelEdges(mesh, keys, width);
+    const ok = this.editActive(segments > 1 ? 'Biseau arrondi' : 'Biseau', mesh => {
+      const result = bevelEdges(mesh, keys, width, segments);
       made = result.faces;
       return result.mesh;
     }, undefined, mesh => ({ edges: edgesOfFaces(mesh, made), faces: [], vertices: [] }));
-    if (ok) this.report(`Biseau : ${keys.length} arête(s), ${made.length} face(s) ajoutée(s).`);
+    if (ok) this.report(`Biseau${segments > 1 ? ` arrondi (${segments} segments)` : ''} : ${keys.length} arête(s), ${made.length} face(s) ajoutée(s).`);
     return ok;
   }
 

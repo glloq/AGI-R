@@ -1,3 +1,4 @@
+import { BEVEL_SEGMENTS } from '../../geometry/bevel';
 import type { DisplayMode } from '../../rendering/mesh-asset/viewport-scene';
 import { button, h } from '../terminal-editor/dom';
 import { icon } from '../icons';
@@ -44,6 +45,10 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   const subdivideCuts = numberInput(1, 'Coupes par arête', 1, 'subdivide-cuts');
   const bevelWidth = numberInput(0.02, 'Largeur du biseau (m)', 0.005, 'bevel-width');
   bevelWidth.min = '0';
+  const bevelSegments = numberInput(1, 'Segments du biseau : 1 = chanfrein plat, plus = arrondi', 1, 'bevel-segments');
+  bevelSegments.min = '1';
+  bevelSegments.max = String(BEVEL_SEGMENTS);
+  const segmentsOf = () => Math.min(BEVEL_SEGMENTS, Math.max(1, Math.round(value(bevelSegments, 1))));
   const brushRadius = numberInput(0, 'Rayon du pinceau (m) : 0 = la face ou le point sous le pointeur', 0.01, 'brush-radius');
   brushRadius.min = '0';
   brushRadius.max = '1';
@@ -215,7 +220,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
             act('Anneau', () => model.selectLoop('ring'), 'L’anneau d’arêtes en face de la dernière choisie (Ctrl + Alt + clic)', 'select-ring')));
           add(1, group(act('Coupe en boucle', () => model.loopCut(), 'Une nouvelle boucle d’arêtes à travers l’anneau de la dernière arête choisie (Ctrl + R)', 'loop-cut'), loopCutAt,
             subdivideCuts, act('Subdiviser', () => model.subdivideEdges(value(subdivideCuts, 1)), 'Couper les arêtes choisies en parts égales', 'subdivide')));
-          add(1, group(bevelWidth, act('Biseau', () => model.bevel(value(bevelWidth, 0.02)), 'Chanfreiner les arêtes choisies : une bande de cette largeur, les coins refermés (Ctrl + B)', 'bevel')));
+          add(1, group(bevelWidth, bevelSegments, act('Biseau', () => model.bevel(value(bevelWidth, 0.02), segmentsOf()), 'Chanfreiner les arêtes choisies : une bande de cette largeur, les coins refermés ; arrondie avec plusieurs segments (Ctrl + B)', 'bevel')));
           add(1, group(act('Dissoudre', () => model.dissolveEdges(), 'Retirer les arêtes en réunissant les faces de part et d’autre (même matériau)', 'dissolve'),
             act('Supprimer', () => model.deleteElements(), 'Supprimer les arêtes et leurs faces (Suppr)', 'delete-elements')));
         } else if (model.element === 'vertex' && vertices) {
@@ -379,6 +384,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
     extrudeDistance: () => value(extrudeDistance, 0.05),
     insetAmount: () => value(insetAmount, 0.02),
     bevelWidth: () => value(bevelWidth, 0.02),
+    bevelSegments: segmentsOf,
     dispose() { resize.disconnect(); },
   };
 }

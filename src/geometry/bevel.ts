@@ -16,11 +16,20 @@ import { GeometryError, removeIsolated } from './operations';
  * Faces keep their ids; strips and corner faces are new, with the material and colour of a face
  * beside them. Corner colours and UVs of the cut faces are interpolated along their edges.
  *
+ * Rounded (`segments` > 1): each end of a strip is an arc from one side's point to the other's, a
+ * quadratic curve whose control is the vertex cut; the strip is `segments` quads across. The arc's
+ * points are shared by the face beside the strip's end (inserted in its outline, in its plane: both
+ * ends lie on its edges at the vertex). A corner face that gets arcs becomes a fan of triangles
+ * round a point drawn towards the vertex, so every face stays flat. One segment: the flat bevel.
+ *
  * Refused, with a message: an edge with a border or more than two faces, a vertex whose faces do
  * not close round it, a width larger than the edges allow.
  */
-export function bevelEdges(mesh: EditableMesh, keys: readonly number[], width: number): { mesh: EditableMesh; faces: number[] } {
+export const BEVEL_SEGMENTS = 8;
+
+export function bevelEdges(mesh: EditableMesh, keys: readonly number[], width: number, segments = 1): { mesh: EditableMesh; faces: number[] } {
   if (!(width > 0)) throw new GeometryError('La largeur du biseau doit être positive.');
+  if (!Number.isInteger(segments) || segments < 1 || segments > BEVEL_SEGMENTS) throw new GeometryError(`Un biseau a de 1 à ${BEVEL_SEGMENTS} segments.`);
   const chosen = new Set(keys);
   if (!chosen.size) throw new GeometryError('Choisissez les arêtes à biseauter.');
   // Directed edge → the face (index) and the corner index walking it (a face walks a → b at corner of a).
@@ -155,6 +164,25 @@ export function bevelEdges(mesh: EditableMesh, keys: readonly number[], width: n
     material: face.material, ...(face.color === undefined ? {} : { color: face.color }), ...(face.smooth ? { smooth: true } : {}),
   });
 
+  /** Rounded ends: `u>w` → the arc's inner points from u to w (both ways), shared by its faces. */
+  const arcs = new Map<string, number[]>();
+  const arc = (from: number, to: number, v: number) => {
+    const known = arcs.get(`${from}>${to}`);
+    if (known) return known;
+    const p = vertex({ positions }, from);
+    const q = vertex({ positions }, to);
+    const c = vertex(mesh, v);
+    const inner: number[] = [];
+    for (let i = 1; i < segments; i++) {
+      const t = i / segments;
+      const [k0, k1, k2] = [(1 - t) * (1 - t), 2 * t * (1 - t), t * t];
+      inner.push(place([k0 * p[0] + k1 * c[0] + k2 * q[0], k0 * p[1] + k1 * c[1] + k2 * q[1], k0 * p[2] + k1 * c[2] + k2 * q[2]]));
+    }
+    arcs.set(`${from}>${to}`, inner);
+    arcs.set(`${to}>${from}`, [...inner].reverse());
+    return inner;
+  };
+
   // A strip per edge: a → b walked by f1, b → a by f2.
   for (const key of chosen) {
     const [a, b] = edgeEnds(key);
@@ -167,8 +195,45 @@ export function bevelEdges(mesh: EditableMesh, keys: readonly number[], width: n
     const verts = [end(f1, b, true), end(f1, a, false), end(f2, a, true), end(f2, b, false)];
     // Faces back to back (a plate without thickness): both sides cut the same points, no strip between.
     if (new Set(verts).size < 4) throw new GeometryError('Biseau impossible : les faces de part et d’autre de l’arête sont dos à dos (plaque sans épaisseur).');
-    faces.push({ id: nextFace, verts, ...style(mesh.faces[f1]!) });
-    made.push(nextFace++);
+    if (segments === 1) {
+      faces.push({ id: nextFace, verts, ...style(mesh.faces[f1]!) });
+      made.push(nextFace++);
+      continue;
+    }
+    // Across the strip, from f1's side to f2's: the arc at b and the arc at a, quad by quad.
+    const atB = [verts[0]!, ...arc(verts[0]!, verts[3]!, b), verts[3]!];
+    const atA = [verts[1]!, ...arc(verts[1]!, verts[2]!, a), verts[2]!];
+    for (let i = 0; i < segments; i++) {
+      faces.push({ id: nextFace, verts: [atB[i]!, atA[i]!, atA[i + 1]!, atB[i + 1]!], ...style(mesh.faces[f1]!) });
+      made.push(nextFace++);
+    }
+  }
+
+  // The faces beside a strip's rounded end take its arc into their outline.
+  if (segments > 1) {
+    for (let index = 0; index < mesh.faces.length; index++) {
+      const face = faces[index]!;
+      if (face === mesh.faces[index]) continue;
+      const n = face.verts.length;
+      if (!face.verts.some((u, k) => arcs.has(`${u}>${face.verts[(k + 1) % n]}`))) continue;
+      const verts: number[] = [];
+      const corners: number[] = [];
+      const uvs: number[] = [];
+      face.verts.forEach((u, k) => {
+        verts.push(u);
+        if (face.corners) corners.push(face.corners[k]!);
+        if (face.uvs) uvs.push(face.uvs[k * 2]!, face.uvs[k * 2 + 1]!);
+        const next = (k + 1) % n;
+        const inner = arcs.get(`${u}>${face.verts[next]}`) ?? [];
+        inner.forEach((point, i) => {
+          const t = (i + 1) / (inner.length + 1);
+          verts.push(point);
+          if (face.corners) corners.push(mixColor(face.corners[k]!, face.corners[next]!, t));
+          if (face.uvs) uvs.push(mix(face.uvs[k * 2]!, face.uvs[next * 2]!, t), mix(face.uvs[k * 2 + 1]!, face.uvs[next * 2 + 1]!, t));
+        });
+      });
+      faces[index] = { ...face, verts, ...(face.corners ? { corners } : {}), ...(face.uvs ? { uvs } : {}) };
+    }
   }
 
   // A corner face where the new corners leave a hole round a vertex (three points or more).
@@ -182,8 +247,21 @@ export function bevelEdges(mesh: EditableMesh, keys: readonly number[], width: n
     // (an average of normals is wrong on a strongly bent corner).
     ring.reverse();
     const fan = fans.get(v)!;
-    faces.push({ id: nextFace, verts: ring, ...style(mesh.faces[fan[0]!]!) });
-    made.push(nextFace++);
+    const rounded = segments > 1 ? ring.flatMap((point, k) => [point, ...(arcs.get(`${point}>${ring[(k + 1) % ring.length]}`) ?? [])]) : ring;
+    if (rounded.length === ring.length) {
+      faces.push({ id: nextFace, verts: ring, ...style(mesh.faces[fan[0]!]!) });
+      made.push(nextFace++);
+      continue;
+    }
+    // Rounded: a fan of triangles round a point drawn towards the vertex (the centre of a quadratic
+    // patch whose corners are the ring's and whose controls are the vertex: a third, two thirds).
+    const base = ring.map(point => vertex({ positions }, point));
+    const middle = base.reduce((sum, p) => add(sum, p), [0, 0, 0] as Vec3);
+    const centre = place(add(scale(middle, 1 / (3 * base.length)), scale(vertex(mesh, v), 2 / 3)));
+    rounded.forEach((point, k) => {
+      faces.push({ id: nextFace, verts: [point, rounded[(k + 1) % rounded.length]!, centre], ...style(mesh.faces[fan[0]!]!) });
+      made.push(nextFace++);
+    });
   }
 
   return { mesh: removeIsolated({ positions, faces, nextFace }).mesh, faces: made };

@@ -134,4 +134,18 @@ test('Meshs : biseauter une arête (bouton et Ctrl + B), annuler', async ({ page
   await view.focus();
   await page.keyboard.press('Control+b');
   await expect(status).toHaveAttribute('data-triangles', String(bevelled));
+  // Rounded in four segments: four quads across, the ends take the arc; Ctrl + B keeps the count.
+  await page.locator('[data-mesh-undo]').click();
+  await expect(status).toHaveAttribute('data-triangles', String(triangles));
+  await page.mouse.click(point!.x, point!.y);
+  await bar.locator('[data-mesh-tool="bevel-segments"]').fill('4');
+  await bar.locator('[data-mesh-action="bevel"]').click();
+  await expect(message).toContainText('Biseau arrondi (4 segments) : 1 arête(s), 4 face(s) ajoutée(s)');
+  const rounded = Number(await status.getAttribute('data-triangles'));
+  expect(rounded).toBeGreaterThan(bevelled);
+  await page.locator('[data-mesh-undo]').click();
+  await page.mouse.click(point!.x, point!.y);
+  await view.focus();
+  await page.keyboard.press('Control+b');
+  await expect(status).toHaveAttribute('data-triangles', String(rounded));
 });
