@@ -37,6 +37,11 @@ Branche `claude/pensive-maxwell-icuscr`, après `b24f7a1`. [docs/51](51-resource
 - **Mesures** (sur `dist/`) :
   - fermeture statique du Player **+953 octets (+393 gzip)** par rapport à `main`, soit +270 depuis le premier lot (`view.censusOf`, deux emplacements de balisage) ;
   - chunks Lab : `resource-monitor` 58,5 kB (20,7 kB gzip), CSS 9,4 kB, `budgets` 15,2 kB (5,5 kB gzip).
+- **CI après fusion dans `main` (job « e2e reste 2/5 »)** : deux tests de specs que je n'avais pas lancées en local ont cassé. Corrigé dans le test seulement, sans changer ce qu'il vérifie :
+  - `automation-editor.spec.ts` (sélection par cadre) : la barre de ressources prend 18 px sous l'en-tête, le graphe est moins haut. Le point de départ du cadre tombait alors hors du graphe et Maj+glisser sélectionnait le texte de la page. Le test fait maintenant défiler le graphe jusqu'à ce que le cadre y tienne.
+  - `engine-settings.spec.ts:41` (instable) : en mode édition, les deux matériaux de marquage de la scène se compilent une à deux secondes après le reste, sans aucun changement de réglage. C'était déjà le cas sur `main` avant ce lot (mêmes 43 → 45 programmes). Le moniteur décale le chargement d'environ 0,7 s, et cette compilation tombait parfois après le premier comptage. Le test compte maintenant quand le nombre de programmes est stable depuis 1,5 s. Le passage aux ombres douces ne compile toujours aucun shader (45 → 45).
+  - Vérifié en local : `automation-editor.spec.ts` en entier, 14 passés ; `engine-settings.spec.ts` en entier répété 3 fois en parallèle, 15 passés.
+  - **Constat (non corrigé ici)** : le préchauffage des shaders ne couvre pas les matériaux de marquage en mode édition. Leur compilation tardive peut provoquer un à-coup. À traiter dans un lot moteur.
 - **Limites** :
   - pas encore essayé par un auteur ;
   - l'impact d'un ajout suppose un clic au centre de la vue ;

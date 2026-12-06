@@ -1294,8 +1294,17 @@ test('atelier « Automatiser » : plusieurs nœuds sélectionnés, un montage du
 
   // 3. Maj + glisser on the background frames nodes and adds them to the selection; the active node stays the active one.
   await press('flip-lamp');
-  const places = await ports();
   const box = (await graph.boundingBox())!;
+  // The frame starts 40 px above the door montage: scroll until it starts and ends inside the graph,
+  // whatever the height left to the graph under the header.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  for (let turn = 0; turn < 10; turn++) {
+    const at = await ports();
+    if (at['pulse-door']!.in.in![1] - 40 > 8 && at['pulse-plate']!.out![1] + 10 < box.height - 8) break;
+    await page.mouse.wheel(0, -100);
+    await page.waitForTimeout(80);
+  }
+  const places = await ports();
   const far = [box.x + places['pulse-door']!.in.in![0] + 300, box.y + places['pulse-door']!.in.in![1] - 40] as const;
   await page.keyboard.down('Shift');
   await page.mouse.move(far[0], far[1]);
