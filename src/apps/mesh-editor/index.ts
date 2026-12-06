@@ -268,6 +268,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (ctrl || event.altKey) handled = false;
     else if (key === 'delete' || key === 'backspace') { if (model.mode === 'assemble') model.remove(); else model.deleteElements(); }
     else if (key === 'escape') { if (!viewport.cancel()) model.select([]); }
+    else if (key === 'enter' && viewport.finish()) { /* the knife's line cut */ }
     else if (key === '/') topBar.press('isolate');
     else if (key === 'f') viewport.frame();
     else if (key === 'a') model.selectAll();

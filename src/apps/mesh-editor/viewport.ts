@@ -59,13 +59,17 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   const loopLine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
   loopLine.dataset.meshLoopPreview = '';
   loopLine.style.display = 'none';
-  blade.append(bladeLine, bladeStart, bladeEnd, loopLine);
+  /** The knife's line of several segments, point by point (its last segment follows the pointer). */
+  const pathLine = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  pathLine.dataset.meshKnifePath = '';
+  pathLine.style.display = 'none';
+  blade.append(bladeLine, bladeStart, bladeEnd, loopLine, pathLine);
   host.append(layer, box, blade);
   const tools = mountViewTools(model, scene, () => invalidate());
   host.append(tools.palette);
   tools.onTool(tool => {
     host.dataset.meshTool = tool;
-    if (tool !== 'knife') showSnaps(undefined, undefined);
+    if (tool !== 'knife') { showSnaps(undefined, undefined); dropPath(); }
     if (tool !== 'loopcut') showLoop(undefined);
   });
   host.dataset.meshTool = tools.tool;
@@ -113,6 +117,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   let pivotTimer: ReturnType<typeof setTimeout> | undefined;
   function moved() {
     if (!drag) showLoop(undefined);
+    abandonPath();
     if (editPivotShown() || pivotTimer) {
       scene.showPivot(editPivotShown());
       clearTimeout(pivotTimer);
@@ -447,11 +452,17 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
    * the line prolonged) and, without « Rayons X », are seen.
    */
   function knife(a: { x: number; y: number }, b: { x: number; y: number }, whole: boolean) {
+    const cut = cutOf(a, b, whole);
+    if (cut) model.knife(cut.plane, cut.keep);
+  }
+
+  /** The plane and the bound of a cut between two points of the view, in the active mesh's space. */
+  function cutOf(a: { x: number; y: number }, b: { x: number; y: number }, whole: boolean) {
     const active = model.selection.active;
     const matrix = active ? scene.matrixOf(active) : undefined;
     if (!active || !matrix || !model.meshOf(active)) {
       model.report('Choisissez d’abord un mesh (clic dans la vue ou dans l’arborescence), puis tracez le trait du couteau.');
-      return;
+      return undefined;
     }
     const rect = layer.getBoundingClientRect();
     const rayA = scene.ray(ndc(rect.left + a.x, rect.top + a.y));
@@ -465,15 +476,61 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     const view = size();
     const dx = b.x - a.x;
     const dy = b.y - a.y;
-    const span = dx * dx + dy * dy;
+    const span = Math.max(1e-9, dx * dx + dy * dy);
     // Two pixels of slack at each end: a line drawn to an edge reaches it.
     const slack = 2 / Math.sqrt(span);
-    model.knife(plane, point => {
+    const keep = (point: Vec3) => {
       const p = scene.project(active, point, view);
       if (p.behind) return false;
       const s = ((p.x - a.x) * dx + (p.y - a.y) * dy) / span;
       return (whole || (s >= -slack && s <= 1 + slack)) && scene.visible(active, point, view);
-    });
+    };
+    return { plane, keep };
+  }
+
+  /**
+   * The knife's line of several segments (docs/49 § 7.3 ter): a click puts a point (snapped as the
+   * ends of a line), the next segment follows the pointer; a click on the last point (a double
+   * click), or Entrée, cuts along every segment in one undo step; Échap drops it. The view moving
+   * drops it too (the points are on the screen).
+   */
+  let path: Snap[] | undefined;
+  function drawPath(hover?: Snap) {
+    if (!path) {
+      pathLine.style.display = 'none';
+      delete host.dataset.meshKnifePath;
+      if (bladeLine.style.display === 'none' && !host.dataset.meshKnifeSnap && loopLine.style.display === 'none') blade.style.display = 'none';
+      return;
+    }
+    const points = hover ? [...path, hover] : path;
+    pathLine.setAttribute('points', points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
+    pathLine.style.display = '';
+    blade.style.display = '';
+    host.dataset.meshKnifePath = String(path.length);
+  }
+  function dropPath() {
+    if (!path) return false;
+    path = undefined;
+    drawPath();
+    return true;
+  }
+  function abandonPath() {
+    if (dropPath()) model.report('Couteau : ligne abandonnée (la vue a bougé). Cliquez de nouveau ses points.');
+  }
+  /** Cuts along the line of points (two at least). Returns whether there was a line. */
+  function finishPath() {
+    const points = path;
+    if (!points) return false;
+    dropPath();
+    if (points.length < 2) { model.report('Couteau : posez au moins deux points (clics), puis Entrée ou double-clic.'); return true; }
+    const cuts: { plane: CutPlane; keep: (point: Vec3) => boolean }[] = [];
+    for (let i = 1; i < points.length; i++) {
+      const cut = cutOf(points[i - 1]!, points[i]!, false);
+      if (!cut) return true;
+      cuts.push(cut);
+    }
+    model.knifePath(cuts);
+    return true;
   }
 
   /**
@@ -678,7 +735,9 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       // « Couteau »: where the line would start.
       if (event.buttons === 0 && tools.tool === 'knife' && model.mode === 'model') {
         const here = local(event.clientX, event.clientY);
-        showSnaps(undefined, snapAt(here.x, here.y, event.ctrlKey || event.metaKey));
+        const end = snapAt(here.x, here.y, event.ctrlKey || event.metaKey);
+        showSnaps(undefined, end);
+        if (path) drawPath(end);
       }
       // « Coupe en boucle »: the loop through the edge under the pointer, in the middle.
       if (event.buttons === 0 && tools.tool === 'loopcut' && model.mode === 'model') {
@@ -702,6 +761,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       drag.moved = true;
       interacting = true;
       if (drag.kind !== 'loopcut') showLoop(undefined);
+      if (drag.kind === 'orbit' || drag.kind === 'pan') abandonPath();
       if ((drag.kind === 'orbit' || drag.kind === 'pan') && editPivotShown()) scene.showPivot(true);
     }
     if (drag.kind === 'orbit') {
@@ -784,10 +844,21 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       if (placed && event.type === 'pointerup') model.loopCutThrough(placed.edge, share);
     }
     else if (current.kind === 'knife') {
-      // A click (no line) still chooses, as with « Sélection ».
+      // A line drawn: cut at once. A click: a point of a line of several segments; on the last
+      // point again (a double click), the line is cut.
       const here = local(event.clientX, event.clientY);
-      if (current.moved && event.type === 'pointerup') knife(current.start ?? local(current.x, current.y), snapAt(here.x, here.y, event.ctrlKey || event.metaKey), event.altKey);
-      else if (!current.moved && event.type === 'pointerup') click(event.clientX, event.clientY, current.add);
+      const end = snapAt(here.x, here.y, event.ctrlKey || event.metaKey);
+      if (event.type !== 'pointerup') { /* cancelled */ }
+      else if (current.moved && !path) knife(current.start ?? local(current.x, current.y), end, event.altKey);
+      else {
+        const last = path?.[path.length - 1];
+        if (last && Math.hypot(last.x - end.x, last.y - end.y) < 5) finishPath();
+        else {
+          path = [...(path ?? []), end];
+          drawPath();
+          if (path.length === 1) model.report('Couteau : cliquez les points suivants ; Entrée ou double-clic pour couper, Échap pour abandonner.');
+        }
+      }
     }
     else if (current.kind === 'box' && current.moved) rectangle(local(current.x, current.y), local(event.clientX, event.clientY), current.add);
     else if (!current.moved && event.type === 'pointerup' && current.kind !== 'pan' && tools.tool !== 'view') {
@@ -871,8 +942,11 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       return url;
     },
     focus() { layer.focus({ preventScroll: true }); },
-    /** Échap: stops placing a loop cut (nothing is cut). Returns whether there was one to stop. */
+    /** Entrée: cuts along the knife's line of points, if one is being drawn. */
+    finish() { return finishPath(); },
+    /** Échap: drops the knife's line, or stops placing a loop cut (nothing is cut). Returns whether there was one. */
     cancel() {
+      if (dropPath()) { model.report('Couteau : ligne abandonnée.'); return true; }
       if (drag?.kind !== 'loopcut') return false;
       drag = undefined;
       interacting = false;

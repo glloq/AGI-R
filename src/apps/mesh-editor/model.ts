@@ -59,6 +59,9 @@ export interface MeshSelection {
 }
 
 const EMPTY: MeshSelection = { nodes: [], faces: [], vertices: [] };
+const sub3 = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot3 = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
 /**
  * Undo memory: about 32 Mio of documents. Shared meshes are counted each time (a bound, not a
  * measure); a face costs about 150 bytes as a JS object (`npm run bench:meshs`: estimate 10.8 Mio
@@ -983,6 +986,15 @@ export class MeshEditorModel {
    * its cut are kept). The new edges become the choice, in the current element mode.
    */
   knife(plane: CutPlane, keep?: (point: Vec3) => boolean) {
+    return this.knifePath([{ plane, ...(keep ? { keep } : {}) }]);
+  }
+
+  /**
+   * « Couteau » along a line of several segments (docs/49 § 7.3 ter): each segment's cut, one after
+   * the other, in one undo step. In Face mode with chosen faces, only those and the pieces cut from
+   * them. A segment that crosses no face is passed; none crossing any is refused, nothing written.
+   */
+  knifePath(cuts: readonly { plane: CutPlane; keep?: (point: Vec3) => boolean }[]) {
     if (!this.selection.active || !this.activeMesh) {
       this.report('Choisissez d’abord un mesh (clic dans la vue ou dans l’arborescence).');
       return false;
@@ -990,12 +1002,45 @@ export class MeshEditorModel {
     const chosen = this.element === 'face' && this.selection.faces.length ? [...this.selection.faces] : undefined;
     let edges: number[] = [];
     let first = 0;
+    let used = 0;
     const ok = this.editActive('Couteau', mesh => {
       first = mesh.nextFace;
-      const result = knifeCut(mesh, plane, { ...(chosen ? { faces: chosen } : {}), ...(keep ? { keep } : {}) });
-      if (!result.edges.length) throw new GeometryError(chosen ? 'Couteau : le trait ne traverse aucune des faces choisies d’un bord à l’autre.' : 'Couteau : le trait ne traverse aucune face d’un bord à l’autre.');
-      edges = result.edges;
-      return result.mesh;
+      const made = new Set<number>();
+      const points = new Set<number>();
+      let current = mesh;
+      for (const cut of cuts) {
+        const faces = chosen ? [...chosen, ...current.faces.filter(face => face.id >= first).map(face => face.id)] : undefined;
+        const result = knifeCut(current, cut.plane, { ...(faces ? { faces } : {}), ...(cut.keep ? { keep: cut.keep } : {}) });
+        if (!result.edges.length) continue;
+        used++;
+        current = result.mesh;
+        for (const key of result.edges) made.add(key);
+        for (const v of result.vertices) points.add(v);
+      }
+      if (!made.size) throw new GeometryError(chosen ? 'Couteau : le trait ne traverse aucune des faces choisies d’un bord à l’autre.' : 'Couteau : le trait ne traverse aucune face d’un bord à l’autre.');
+      // A later segment may have split an edge an earlier one made: its pieces, through the new
+      // points lying on it, are chosen in its place.
+      const present = new Set(edgesOfFaces(current, current.faces.map(face => face.id)));
+      const final = current;
+      edges = [...made].flatMap(key => {
+        if (present.has(key)) return [key];
+        const [a, b] = edgeEnds(key);
+        const pa = vertexOf(final, a);
+        const along = sub3(vertexOf(final, b), pa);
+        const span = dot3(along, along);
+        if (span < 1e-18) return [];
+        const on = [...points].map(v => {
+          const offset = sub3(vertexOf(final, v), pa);
+          const t = dot3(offset, along) / span;
+          const off = sub3(offset, [along[0] * t, along[1] * t, along[2] * t]);
+          return { v, t, far: dot3(off, off) / span };
+        }).filter(item => item.t > 1e-9 && item.t < 1 - 1e-9 && item.far < 1e-12).sort((p, q) => p.t - q.t).map(item => item.v);
+        const chain = [a, ...on, b];
+        const pieces = chain.slice(1).map((v, i) => edgeKey(chain[i]!, v));
+        return pieces.filter(piece => present.has(piece));
+      });
+      edges = [...new Set(edges)];
+      return current;
     }, undefined, mesh => {
       if (this.element === 'edge') return { edges, faces: [], vertices: [] };
       if (this.element === 'vertex') return { vertices: verticesOfEdges(edges), faces: [], edges: [] };
@@ -1003,7 +1048,7 @@ export class MeshEditorModel {
       const kept = new Set(chosen ?? []);
       return { faces: mesh.faces.filter(face => kept.has(face.id) || face.id >= first).map(face => face.id), vertices: [], edges: [] };
     });
-    if (ok) this.report(`Couteau : ${edges.length} arête(s) ajoutée(s)${chosen ? ' dans les faces choisies' : ''}.`);
+    if (ok) this.report(`Couteau : ${edges.length} arête(s) ajoutée(s)${cuts.length > 1 ? ` en ${used} trait(s) sur ${cuts.length}` : ''}${chosen ? ' dans les faces choisies' : ''}.`);
     return ok;
   }
 

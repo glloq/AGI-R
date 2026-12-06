@@ -94,7 +94,7 @@ function solid(mesh: EditableMesh) {
 }
 
 /** Operations that never open a closed mesh: what they do to its faces keeps every edge shared by two. */
-const KEEPS_CLOSED = new Set(['extrude', 'inset', 'subdivide', 'loopCut', 'loopView', 'slide', 'bevel', 'bevelPoints', 'knife', 'move', 'rotate', 'scale', 'paint', 'replaceColor', 'brush', 'smooth', 'project', 'pushPull', 'transform', 'pivot', 'snap']);
+const KEEPS_CLOSED = new Set(['extrude', 'inset', 'subdivide', 'loopCut', 'loopView', 'slide', 'bevel', 'bevelPoints', 'knife', 'knifePath', 'move', 'rotate', 'scale', 'paint', 'replaceColor', 'brush', 'smooth', 'project', 'pushPull', 'transform', 'pivot', 'snap']);
 
 type Step = { name: string; run: () => void };
 
@@ -219,6 +219,24 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
       const normal: Vec3 = [next() - 0.5, next() - 0.5, next() - 0.5];
       const limit = next() < 0.5 ? undefined : (p: Vec3) => p[0] - point[0] + p[2] - point[2] < 0.2;
       model.knife({ point, normal }, limit);
+    } },
+    { name: 'knifePath', run: () => {
+      // A line of two to four segments, each bounded to a band of its plane, in one step.
+      if (next() < 0.3) { if (!faces(1, 4)) return; } else {
+        if (!focus() || !model.selection.active) return;
+        model.setMode('model');
+        model.setElement(pick(['vertex', 'edge', 'face'] as const)!);
+      }
+      const mesh = model.activeMesh;
+      const box = mesh && bounds(mesh);
+      if (!box) return;
+      const cuts = Array.from({ length: 2 + Math.floor(next() * 3) }, () => {
+        const point = box.min.map((value, k) => value + next() * (box.max[k]! - value)) as Vec3;
+        const normal: Vec3 = [next() - 0.5, next() - 0.5, next() - 0.5];
+        const reach = amount(0.05, 0.4);
+        return { plane: { point, normal }, keep: (p: Vec3) => Math.abs(p[0] - point[0]) + Math.abs(p[2] - point[2]) < reach };
+      });
+      model.knifePath(cuts);
     } },
     { name: 'connect', run: () => {
       const mesh = focus();

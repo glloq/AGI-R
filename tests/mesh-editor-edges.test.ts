@@ -334,6 +334,52 @@ describe('atelier Meshs : mode Arête', () => {
     expect(model.asset).toBe(now);
     expect(model.message).toMatch(/ne traverse aucune des faces choisies/);
   });
+  test('Couteau en ligne brisée : chaque trait à la suite, une étape ; un trait qui ne traverse rien passé ; aucun : refusé ; faces choisies et leurs morceaux', () => {
+    const model = editor();
+    model.addPrimitive('box');
+    model.setMode('model');
+    model.setElement('edge');
+    const before = model.activeMesh!;
+    const top = Math.max(...before.faces.flatMap(face => face.verts.map(v => vertex(before, v)[1])));
+    const onTop = (point: readonly number[]) => point[1]! > top - 0.01;
+    // An L on the lid: across X, then across Z — the second splits the first's edge in two.
+    expect(model.knifePath([
+      { plane: { point: [0.05, 0, 0], normal: [1, 0, 0] }, keep: onTop },
+      { plane: { point: [0, 0, 0.05], normal: [0, 0, 1] }, keep: onTop },
+    ]), model.message).toBe(true);
+    expect(model.message).toMatch(/en 2 trait\(s\) sur 2/);
+    expect(diagnose(model.activeMesh!).closed).toBe(true);
+    expect(model.activeMesh!.faces.filter(face => face.verts.every(v => vertex(model.activeMesh!, v)[1] > top - 1e-9))).toHaveLength(4);
+    // Every chosen edge exists in the result.
+    const present = new Set(allEdges(model.activeMesh!));
+    expect(model.edges.length).toBeGreaterThanOrEqual(3);
+    expect(model.edges.every(key => present.has(key))).toBe(true);
+    expect(model.undoLabel).toBe('Couteau');
+    model.undo();
+    expect(model.activeMesh).toEqual(before);
+    // One segment crossing nothing is passed.
+    expect(model.knifePath([
+      { plane: { point: [5, 0, 0], normal: [1, 0, 0] } },
+      { plane: { point: [0.05, 0, 0], normal: [1, 0, 0] } },
+    ])).toBe(true);
+    expect(model.message).toMatch(/4 arête\(s\) ajoutée\(s\) en 1 trait\(s\) sur 2/);
+    model.undo();
+    // None: refused, nothing written.
+    const now = model.asset;
+    expect(model.knifePath([{ plane: { point: [5, 0, 0], normal: [1, 0, 0] } }, { plane: { point: [0, 9, 0], normal: [0, 1, 0] } }])).toBe(false);
+    expect(model.asset).toBe(now);
+    // Face mode: the chosen lid only, cut in four; the selection is the lid and its pieces.
+    model.setElement('face');
+    const lid = before.faces.find(face => face.verts.every(v => vertex(before, v)[1] > top - 1e-9))!;
+    model.selectElements(model.selection.active!, [lid.id], []);
+    expect(model.knifePath([
+      { plane: { point: [0, 0, 0], normal: [1, 0, 0] } },
+      { plane: { point: [0, 0, 0], normal: [0, 0, 1] } },
+    ]), model.message).toBe(true);
+    expect(model.selection.faces).toHaveLength(4);
+    expect(model.activeMesh!.faces).toHaveLength(9);
+    expect(diagnose(model.activeMesh!).closed).toBe(true);
+  });
   test('Inverser, Agrandir, Réduire : sur les points, arêtes ou faces du mode ; rien à agrandir sans choix ; inverser en Assemblage', () => {
     const model = editor();
     model.addPrimitive('box');

@@ -1,5 +1,28 @@
 # État du prototype AGI-R
 
+## Meshs : couteau en ligne brisée (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `0c0b67a`. Document : docs/49 § 7.3 ter.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- **Points** : avec le Couteau, des clics posent les points d'une ligne. Ils sont aimantés comme les bouts d'un trait.
+- **Couper** : Entrée, ou un double-clic sur le dernier point, coupe le long de chaque segment en une étape d'historique.
+- **Abandonner** : Échap abandonne la ligne. Si la vue bouge, la ligne est abandonnée aussi, avec un message.
+- **Trait droit** : un glisser reste le trait droit, coupé aussitôt.
+- **Modèle** : `knifePath`. Les traits qui ne traversent rien sont passés, et le message les compte. Une arête faite par un trait puis coupée par le suivant reste choisie par ses morceaux. En mode Face, la coupe se limite aux faces choisies et à leurs morceaux.
+- **Audit** :
+  - Meshs, test singe : 3 graines de plus, 200 actions chacune ;
+  - chaos : 150 graines de plus, avec la nouvelle étape « ligne brisée ».
+  
+  Rien trouvé. Ces passes ne sont pas gardées.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 196 fichiers, 3017 tests passés, 2 ignorés ;
+  - navigateur : `meshs-edges` 8/8, et `meshs-monkey` passé.
+- **Limite** : les points sont posés sur l'écran, pas sur le mesh. C'est pourquoi la ligne est abandonnée si la vue bouge.
+- **Prochaine tâche** : fenêtre détachée d'Animer (voie C), ou glisser d'arête direct dans la vue.
+
 ## Animer : « Viser » suit le pointeur (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `631ed10`. Document : docs/36 § 12.7.

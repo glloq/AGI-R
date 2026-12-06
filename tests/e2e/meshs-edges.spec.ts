@@ -420,3 +420,71 @@ test('Meshs : coupe en boucle dans la vue — la boucle survolée, un clic coupe
   await page.mouse.move(rect.x + 20, rect.y + rect.height - 20);
   await expect(preview).toHaveAttribute('style', /display: none/);
 });
+
+test('Meshs : couteau en ligne brisée — des clics posent les points, Entrée ou double-clic coupe en une étape, Échap et la vue qui bouge abandonnent', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="model"]').click();
+  const view = page.locator('[data-mesh-view]');
+  const host = page.locator('[data-mesh-viewport]');
+  const status = page.locator('[data-mesh-status]');
+  const message = page.locator('[data-mesh-message]');
+  await page.locator('[data-mesh-tools]').getByRole('button', { name: 'Arête' }).click();
+  await view.focus();
+  await page.keyboard.press('f');
+  await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
+  await view.focus();
+  await page.keyboard.press('k');
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  const rect = (await view.boundingBox())!;
+  const at = (x: number, y: number) => [rect.x + rect.width * x, rect.y + rect.height * y] as const;
+  const [p0, p1, p2] = [at(0.1, 0.4), at(0.9, 0.4), at(0.1, 0.6)];
+  // Three points: two segments across the front face, then Entrée.
+  await page.mouse.click(...p0);
+  await expect(host).toHaveAttribute('data-mesh-knife-path', '1');
+  await expect(message).toContainText('cliquez les points suivants');
+  await page.mouse.move(...p1, { steps: 3 });
+  await expect(page.locator('[data-mesh-knife-path]').last()).toHaveAttribute('points', /^[\d.]+,[\d.]+ [\d.]+,[\d.]+$/);
+  await page.mouse.click(...p1);
+  await page.mouse.click(...p2);
+  await expect(host).toHaveAttribute('data-mesh-knife-path', '3');
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  await page.keyboard.press('Enter');
+  await expect(message).toContainText('en 2 trait(s) sur 2');
+  await expect(host).not.toHaveAttribute('data-mesh-knife-path', /.*/);
+  await expect.poll(async () => Number(await status.getAttribute('data-triangles'))).toBeGreaterThan(12);
+  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Couteau/);
+  await page.locator('[data-mesh-undo]').click();
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  // A double click on the last point ends the line: one segment, one cut.
+  await view.focus();
+  await page.mouse.click(...p0);
+  await page.mouse.dblclick(...p1);
+  await expect(message).toContainText('Couteau : 1 arête(s) ajoutée(s).');
+  await expect(status).toHaveAttribute('data-triangles', '16');
+  await page.locator('[data-mesh-undo]').click();
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  // Échap: the line dropped, nothing cut.
+  await view.focus();
+  await page.mouse.click(...p0);
+  await page.mouse.click(...p1);
+  await page.keyboard.press('Escape');
+  await expect(message).toContainText('ligne abandonnée');
+  await expect(host).not.toHaveAttribute('data-mesh-knife-path', /.*/);
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  // The view moving (wheel) drops it too: its points were on the screen.
+  await page.mouse.click(...p0);
+  await expect(host).toHaveAttribute('data-mesh-knife-path', '1');
+  await page.mouse.wheel(0, 120);
+  await expect(message).toContainText('la vue a bougé');
+  await expect(host).not.toHaveAttribute('data-mesh-knife-path', /.*/);
+  // A drag is still the straight line, cut at once.
+  await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
+  await view.focus();
+  await page.mouse.move(...at(0.5, 0.08));
+  await page.mouse.down();
+  await page.mouse.move(...at(0.5, 0.5), { steps: 4 });
+  await page.mouse.move(...at(0.5, 0.92), { steps: 4 });
+  await page.mouse.up();
+  await expect(message).toContainText('Couteau : 1 arête(s) ajoutée(s).');
+});

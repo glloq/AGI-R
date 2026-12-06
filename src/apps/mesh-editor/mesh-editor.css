@@ -98,7 +98,7 @@
 .mesh-view[data-pipette="true"] .mesh-view-input { cursor: crosshair; }
 .mesh-select-box { position: absolute; border: 1px dashed #ffb648; background: #ffb64822; pointer-events: none; }
 .mesh-knife-line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.mesh-knife-line line { stroke: #ffb648; stroke-width: 2; stroke-dasharray: 6 4; }
+.mesh-knife-line line, .mesh-knife-line polyline { fill: none; stroke: #ffb648; stroke-width: 2; stroke-dasharray: 6 4; stroke-linejoin: round; }
 .mesh-knife-line circle { fill: none; stroke: #ffe14a; stroke-width: 2; }
 .mesh-knife-line circle[data-kind='middle'] { stroke: #7fe0ff; }
 .mesh-knife-line path { fill: none; stroke: #ffe14a; stroke-width: 2; stroke-linecap: round; }
