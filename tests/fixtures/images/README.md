@@ -1,8 +1,8 @@
-# Corpus d'images de test (textures importées, ADR 0094)
+# Corpus d'images de test (textures importées, ADR 0099)
 
 Images libres de droits, de taille raisonnable pour une salle low poly (64 à 512 px), choisies pour
 couvrir les cas d'un niveau : affiche à lire, matériaux bruités, photos, logo transparent, texte,
-pixel art. Elles servent aux tests (`tests/e2e/texture-webp.spec.ts`) et aux mesures de l'ADR 0094.
+pixel art. Elles servent aux tests (`tests/e2e/texture-webp.spec.ts`) et aux mesures de l'ADR 0099.
 
 | Fichier | Taille | Contenu | Origine et licence |
 |---|---|---|---|

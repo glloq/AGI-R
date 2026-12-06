@@ -704,11 +704,11 @@ test('exporte le niveau et ses images en un seul fichier, puis la rouvre dans un
   }
   const exporting = await openFiles(page, 'Exporter');
   const pending = page.waitForEvent('download');
-  // One level file (ADR 0091): the room carries its images, nothing else to send.
+  // One level file (ADR 0096): the room carries its images, nothing else to send.
   await exporting.getByRole('button', { name: 'Exporter le niveau' }).click();
   const download = await pending;
   await exporting.getByRole('button', { name: 'Fermer' }).click();
-  // Binary level file (ADR 0095): the images travel as bytes, not base64.
+  // Binary level file (ADR 0100): the images travel as bytes, not base64.
   expect(download.suggestedFilename()).toMatch(/\.agir$/);
   const level = readLevelFile((await download.path())!);
   expect(level.binary).toBe(true);
@@ -734,7 +734,7 @@ test('exporte le niveau et ses images en un seul fichier, puis la rouvre dans un
   // A truncated file is refused by its header, before any image is read.
   await page.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'coupee.agir', mimeType: 'application/octet-stream', buffer: Buffer.from(level.bytes.subarray(0, 64)) });
   await expect(page.locator('[data-edit-status]')).toContainText('.agir invalide');
-  // A former JSON bundle (ADR 0091) is still read.
+  // A former JSON bundle (ADR 0096) is still read.
   const legacy = {
     format: 'agi-r-room-bundle', version: 2, room: level.room, models: [],
     images: level.images.map(image => ({ id: image.id, label: image.label, data: Buffer.from(image.bytes).toString('base64') })),

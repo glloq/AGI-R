@@ -1,10 +1,10 @@
-# ADR 0092 — « Exporter pour le jeu » n'écrit que ce que le niveau utilise
+# ADR 0097 — « Exporter pour le jeu » n'écrit que ce que le niveau utilise
 
 Date : 2026-12-06. Statut : accepté, implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.
 
 ## Contexte
 
-L'export pour le jeu retirait seulement les données d'édition des terminaux (scénarios de test, place et note des nœuds). Il écrivait le reste tel que l'éditeur le garde : valeurs par défaut remplies par le schéma, mémoires, mouvements, clips et caméras laissés par l'auteur sans usage, note de l'auteur sur les objectifs, dossier de bibliothèque des clips, bruit de calcul des positions (`0.9000000000000004`). Les textures et modèles importés étaient déjà limités à ceux que la salle utilise (ADR 0091). Tout ce qui ne sert pas pèse au téléchargement et à la lecture du niveau.
+L'export pour le jeu retirait seulement les données d'édition des terminaux (scénarios de test, place et note des nœuds). Il écrivait le reste tel que l'éditeur le garde : valeurs par défaut remplies par le schéma, mémoires, mouvements, clips et caméras laissés par l'auteur sans usage, note de l'auteur sur les objectifs, dossier de bibliothèque des clips, bruit de calcul des positions (`0.9000000000000004`). Les textures et modèles importés étaient déjà limités à ceux que la salle utilise (ADR 0096). Tout ce qui ne sert pas pèse au téléchargement et à la lecture du niveau.
 
 ## Décision
 
@@ -15,7 +15,7 @@ L'export pour le jeu retirait seulement les données d'édition des terminaux (s
 3. **Les valeurs par défaut ne sont pas écrites** : le parcours suit le schéma (défauts, objets, listes, unions dans l'ordre où le parseur les essaie) ; le schéma les remet à la lecture.
 4. **Bruit de calcul arrondi** à 12 chiffres significatifs (écart au plus 1e-9 de la valeur).
 
-Les passes 3 et 4 sont **vérifiées, jamais supposées** : relu par le schéma, le résultat doit redonner la même salle (à 1e-9 près pour la passe 4) ; sinon la passe n'est pas appliquée. Le message d'export donne la taille obtenue et ce qui a été retiré. Le fichier reste un JSON de salle versionné (ou le paquet de l'ADR 0091 quand il porte des ressources importées), validé à l'ouverture comme tout niveau.
+Les passes 3 et 4 sont **vérifiées, jamais supposées** : relu par le schéma, le résultat doit redonner la même salle (à 1e-9 près pour la passe 4) ; sinon la passe n'est pas appliquée. Le message d'export donne la taille obtenue et ce qui a été retiré. Le fichier reste un JSON de salle versionné (ou le paquet de l'ADR 0096 quand il porte des ressources importées), validé à l'ouverture comme tout niveau.
 
 ## Options écartées
 
@@ -27,4 +27,4 @@ Les passes 3 et 4 sont **vérifiées, jamais supposées** : relu par le schéma,
 
 - Mesures sur les 46 scènes du catalogue (Node 22, machine de développement) : 549 223 → 496 409 caractères (−10 %) ; Réveil −7 %, Bureaux −7 %, Terminaux −24 %, ANIM-07 −10 %. Les démos n'ont rien d'inutilisé : le gain y vient des défauts et du bruit ; un niveau d'auteur avec des restes gagne davantage. Calcul à l'export : 12 à 25 ms (médiane) sur les plus grandes salles, une fois par clic.
 - `tests/game-export.test.ts` : chaque scène du catalogue se relit à l'identique, en plus petit, et un second export ne retire plus rien ; éléments inutilisés retirés, éléments cités ou lancés au démarrage gardés.
-- Prochain ADR libre : 0093 (ADR 0093 : deuxième passe — noms jamais vus, plan réduit, logique qui ne tourne jamais).
+- Prochain ADR libre : 0098 (ADR 0098 : deuxième passe — noms jamais vus, plan réduit, logique qui ne tourne jamais).

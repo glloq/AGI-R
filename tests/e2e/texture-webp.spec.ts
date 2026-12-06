@@ -1,4 +1,4 @@
-// Textures importées : un PNG est gardé en WebP sans perte quand c'est plus léger (ADR 0094).
+// Textures importées : un PNG est gardé en WebP sans perte quand c'est plus léger (ADR 0099).
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { openFiles, readLevelFile, selectEntity } from './helpers';
@@ -123,7 +123,7 @@ test('les textures importées avant le WebP sont optimisées une fois, sans chan
   test.setTimeout(90_000);
   await page.goto('./?page=studio');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  // Two textures stored as before ADR 0094: PNG bytes, no « optimized » mark; and a JPEG.
+  // Two textures stored as before ADR 0099: PNG bytes, no « optimized » mark; and a JPEG.
   const seeded = ['brique.png', 'logo.png', 'chat.jpg'].map((name, index) => ({
     id: `tex-00000000000000${index}${index}`, label: name.replace(/\.\w+$/, ''), type: name.endsWith('.jpg') ? 'image/jpeg' : 'image/png',
     data: readFileSync(`tests/fixtures/images/${name}`).toString('base64'),

@@ -175,7 +175,7 @@ export const labEntries: readonly { readonly key: string; readonly label: string
   scene.stations ? scene.stations.map(station => ({ key: station.key, label: `${station.label} (${scene.label})` })) : [{ key: scene.key, label: scene.label }]);
 
 /**
- * What « Charger » offers (ADR 0091): a short, sorted choice instead of every scene. Complete
+ * What « Charger » offers (ADR 0096): a short, sorted choice instead of every scene. Complete
  * demonstration levels on one side, one room per family of mechanisms and controls on the other,
  * 5 to 10 each. Every other scene stays reachable by its link (`?scene=<clé>`): tests, benchmarks
  * and documentation open them directly.

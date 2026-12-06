@@ -132,7 +132,7 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   const game = await download(page, '[data-room-game-export]');
   expect(game.terminals?.map(item => item.id)).toEqual([id]);
   expect(game.terminalScenarios).toBeUndefined();
-  // Only what plays (ADR 0092): smaller than the room's file, and the export says by how much.
+  // Only what plays (ADR 0097): smaller than the room's file, and the export says by how much.
   expect(JSON.stringify(game).length).toBeLessThan(JSON.stringify(edited).length);
   await expect(page.locator('[data-edit-status]')).toContainText(/exportée pour le jeu \(.* ko au lieu de .* ko/);
 

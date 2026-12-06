@@ -4,7 +4,7 @@ import { createClosedRoom } from '../src/content/room-builder';
 import { roomSchema } from '../src/content/room';
 import { isLevelContainer, levelFile, unpackLevelContainer } from '../src/content/level-container';
 
-describe('« Charger » : un choix court et trié (ADR 0091)', () => {
+describe('« Charger » : un choix court et trié (ADR 0096)', () => {
   it('offre 5 à 10 niveaux complets et 5 à 10 démos techniques, toutes connues et sans doublon', () => {
     const groups = labShowcase();
     expect(groups.map(group => group.label)).toEqual(['Niveaux de démonstration', 'Démos techniques']);
@@ -30,7 +30,7 @@ describe('« Charger » : un choix court et trié (ADR 0091)', () => {
   });
 });
 
-describe('un seul fichier par niveau (ADR 0091)', () => {
+describe('un seul fichier par niveau (ADR 0096)', () => {
   const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3]);
   const TEXTURE = 'tex-0123456789abcdef';
   const plain = roomSchema.parse(createClosedRoom('simple', 'Salle simple', { width: 4, depth: 4, height: 2.6 }));

@@ -1,6 +1,6 @@
-# ADR 0095 — Fichier de niveau binaire `.agir` : images et modèles sans base64
+# ADR 0100 — Fichier de niveau binaire `.agir` : images et modèles sans base64
 
-Date : 2026-12-06. Statut : accepté, implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Complète l'ADR 0091 (un seul fichier par niveau) ; point ouvert de l'ADR 0093.
+Date : 2026-12-06. Statut : accepté, implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Complète l'ADR 0096 (un seul fichier par niveau) ; point ouvert de l'ADR 0098.
 
 ## Contexte
 
@@ -28,4 +28,4 @@ Le fichier unique d'un niveau à ressources importées était un JSON (`agi-r-ro
 
 - Mesuré sur les 11 images du corpus (998 155 o) dans une salle : bundle JSON 1 335 172 o → `.agir` 1 002 692 o (**−25 %**, 4,5 Kio au-dessus des images seules) ; lecture et contrôles (Node) 6,7 → 1,0 ms. `tests/level-container.test.ts` garde « moins de 80 % du JSON ».
 - Les anciens bundles JSON restent lisibles ; ils ne sont plus écrits.
-- Prochain ADR libre : 0096.
+- Prochain ADR libre : 0101.

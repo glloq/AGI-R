@@ -12,7 +12,7 @@ Un auteur fabrique un objet dans Blender, l’importe dans AGI-R Lab et le pose 
 | Poser un modèle | Catalogue › famille **Mes modèles** (glisser dans la vue, ou cliquer) |
 | Régler, remplacer, revenir en arrière, exporter pour Blender, retirer | Ressources › Modèles importés : boutons de la ligne du modèle |
 | Relier ses entrées | Inspecteur › Fonctionnement › Connexions (entrées « in » oui/non et « value » nombre d’un modèle articulé) |
-| Partager une salle avec ses modèles | Exporter › « Exporter le niveau » (un seul fichier `.agir` binaire avec ses modèles, ADR 0095 ; anciens paquets JSON v2 toujours lus ; les modèles fournis avec le jeu n’y sont pas copiés) |
+| Partager une salle avec ses modèles | Exporter › « Exporter le niveau » (un seul fichier `.agir` binaire avec ses modèles, ADR 0100 ; anciens paquets JSON v2 toujours lus ; les modèles fournis avec le jeu n’y sont pas copiés) |
 | Préparer dans Blender | Addon `tools/blender/agir_addon.py` (panneau « AGI-R » de la barre latérale N) |
 
 ## 2. Contrat du fichier

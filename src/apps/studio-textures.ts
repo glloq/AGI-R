@@ -69,7 +69,7 @@ export function mountTextures(host: HTMLElement, changed: () => void) {
 
   /**
    * Textures imported before the lossless WebP pass are brought up to date once, in the background,
-   * when the Lab mounts (ADR 0094): same ids, same pixels, fewer bytes in the level files.
+   * when the Lab mounts (ADR 0099): same ids, same pixels, fewer bytes in the level files.
    */
   async function optimizeExisting() {
     const textures = await store();

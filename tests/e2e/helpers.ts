@@ -398,7 +398,7 @@ export async function untilPlayable(page: Page) {
 }
 
 /**
- * A downloaded level file: a room alone (`.json`), or the binary `.agir` (ADR 0095: header
+ * A downloaded level file: a room alone (`.json`), or the binary `.agir` (ADR 0100: header
  * "AGIR", JSON chunk, BIN chunk), split here without the app's code (the Lab checks it).
  * `start` is where each resource begins in the file, to alter it in a test.
  */

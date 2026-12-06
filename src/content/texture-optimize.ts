@@ -1,7 +1,7 @@
 import type { ImageKind } from './texture-import';
 
 /**
- * Lossless WebP re-encoding of imported PNG textures (ADR 0094). Pure rules only: the encoder
+ * Lossless WebP re-encoding of imported PNG textures (ADR 0099). Pure rules only: the encoder
  * lives in a Lab worker (`loading/webp-optimizer`), nothing here reaches the Player.
  */
 

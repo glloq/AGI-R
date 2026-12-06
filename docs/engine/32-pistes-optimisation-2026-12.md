@@ -6,7 +6,7 @@ Méthode : un audit par axe, chacun après lecture des audits et décisions exis
 
 ## Constat transversal
 
-**Le jeu ne lit pas encore les niveaux exportés par le créateur.** « Exporter pour le jeu » (ADR 0092–0095) est une action du créateur dans le Studio ; mais le jeu actuel (`#/play`) joue une campagne écrite en TypeScript (`content/campaign.ts`), dont les salles sont générées depuis leur plan au chargement (`campaign/rooms.ts`). Les optimisations de l'export n'atteignent donc pas encore le joueur : le jeu doit lire le paquet exporté par le créateur. Voir le plan du produit final, [docs/48](../48-produit-final-jeu.md) (DP2, DP3).
+**Le jeu ne lit pas encore les niveaux exportés par le créateur.** « Exporter pour le jeu » (ADR 0097–0100) est une action du créateur dans le Studio ; mais le jeu actuel (`#/play`) joue une campagne écrite en TypeScript (`content/campaign.ts`), dont les salles sont générées depuis leur plan au chargement (`campaign/rooms.ts`). Les optimisations de l'export n'atteignent donc pas encore le joueur : le jeu doit lire le paquet exporté par le créateur. Voir le plan du produit final, [docs/52](../52-produit-final-jeu.md) (DP2, DP3).
 
 ## Axe 1 — Précalcul et mémoire côté joueur
 
@@ -105,7 +105,7 @@ Architecture cible, compatible : `content/schema` (pur, seule source des limites
 
 Prototype (Sobel enroulé sur `tests/fixtures/images/brique.png`) : hauteur R8 en WebP 18 Ko (256²) contre 55–79 Ko pour une carte de normales ; déterministe, donc recalculable au chargement. Limite : une zone sombre n'est pas toujours un creux (taches, rouille) → intensité et inversion réglables.
 
-Conception recommandée : intensité de relief par défaut par matériau procédural (`surfaceMaterials`), surcharge auteur `relief` (0–1) dans `surface` et `faces` (schéma v44 additif) ; `materialKey` + `|r…` ; procédural : les peintres dessinent aussi la hauteur (exact, sans Sobel) ; importé : Sobel dans le worker du Lab (ADR 0094), hauteur gardée avec la texture ; Player : normales construites sur le CPU (quelques ms) en RGBA8 (RGB normale, A hauteur), partagées par id. Éco : aucune variante de programme, cavité cuite seule. Option : `vAgiFixed` × terme de cavité (~3 ALU) pour que les lampes au sommet voient un peu le relief. **Règle des indices** : le relief n'est jamais le seul porteur d'un indice ni lu par la logique ; test de lisibilité en Éco, relief coupé.
+Conception recommandée : intensité de relief par défaut par matériau procédural (`surfaceMaterials`), surcharge auteur `relief` (0–1) dans `surface` et `faces` (schéma v44 additif) ; `materialKey` + `|r…` ; procédural : les peintres dessinent aussi la hauteur (exact, sans Sobel) ; importé : Sobel dans le worker du Lab (ADR 0099), hauteur gardée avec la texture ; Player : normales construites sur le CPU (quelques ms) en RGBA8 (RGB normale, A hauteur), partagées par id. Éco : aucune variante de programme, cavité cuite seule. Option : `vAgiFixed` × terme de cavité (~3 ALU) pour que les lampes au sommet voient un peu le relief. **Règle des indices** : le relief n'est jamais le seul porteur d'un indice ni lu par la logique ; test de lisibilité en Éco, relief coupé.
 
 ## Ordre proposé (lots)
 

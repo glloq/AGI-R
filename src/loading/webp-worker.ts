@@ -1,6 +1,6 @@
 import encode from '@jsquash/webp/encode';
 
-/** Lossless WebP encoder for imported textures, off the main thread (ADR 0094). */
+/** Lossless WebP encoder for imported textures, off the main thread (ADR 0099). */
 interface Job {
   readonly pixels: Uint8ClampedArray<ArrayBuffer>;
   readonly width: number;

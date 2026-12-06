@@ -1,12 +1,12 @@
 # Produit final : le jeu autonome — décisions structurantes et travail à faire
 
-Date : 2026-12-06. Statut : **décisions acceptées le 2026-12-06** ([ADR 0096](adr/0096-produit-final-jeu-autonome.md)) ; les trois choix ouverts ont été tranchés par l'auteur du projet (DP2, DP7, DP10). Budgets DP8 à confirmer par mesure.
+Date : 2026-12-06. Statut : **décisions acceptées le 2026-12-06** ([ADR 0101](adr/0101-produit-final-jeu-autonome.md)) ; les trois choix ouverts ont été tranchés par l'auteur du projet (DP2, DP7, DP10). Budgets DP8 à confirmer par mesure.
 
 ## Objectif
 
 Le produit fini du projet est **un jeu pour navigateur, léger, qui tourne facilement sur un ancien PC, et qui garde des mécaniques complexes là où un niveau en a besoin, sans que leur existence coûte quoi que ce soit aux niveaux qui ne les utilisent pas.**
 
-Le Lab (Studio) est l'**outil du créateur**. Le créateur construit, teste puis **exporte** ses niveaux et sa campagne pour le jeu (ADR 0091 à 0095). Le joueur ne voit jamais le Lab : ni en-tête d'atelier, ni lien, ni réglage d'édition, ni code d'édition téléchargé.
+Le Lab (Studio) est l'**outil du créateur**. Le créateur construit, teste puis **exporte** ses niveaux et sa campagne pour le jeu (ADR 0096 à 0100). Le joueur ne voit jamais le Lab : ni en-tête d'atelier, ni lien, ni réglage d'édition, ni code d'édition téléchargé.
 
 ## Où on en est (mesuré le 2026-12-06)
 
@@ -36,7 +36,7 @@ Constats structurants :
 
 ## Décisions structurantes proposées
 
-Chaque décision deviendra un ADR quand elle sera validée (prochain numéro libre : 0096).
+Chaque décision deviendra un ADR quand elle sera validée (ADR 0101).
 
 **DP1 — Deux produits, deux constructions.**
 - Le **jeu** a son propre point d'entrée (`game.html` ou la racine du site) et son propre graphe d'imports, qui ne contient que le runtime, le rendu, l'interface du joueur et la sauvegarde.
@@ -52,7 +52,7 @@ Chaque décision deviendra un ADR quand elle sera validée (prochain numéro lib
 - **Décidé : un manifeste plus un fichier par niveau**, chargé à l'entrée de chaque salle (la suivante peut être préchargée). On ne télécharge que ce qui sert, le cache HTTP fait le reste, et l'entrée dans une salle reste mesurable.
 
 **DP3 — Compiler, c'est le travail du créateur, pas du joueur.**
-- Tout ce qui se déduit des données est fait à l'export : retrait du non-utilisé (ADR 0092 et 0093), images ≤ 1024 px en WebP (ADR 0094), salles déjà générées depuis leur plan, masques de faces cachées du kit, liste des besoins du niveau (`levelNeeds` / `compileLevel`), version de schéma courante.
+- Tout ce qui se déduit des données est fait à l'export : retrait du non-utilisé (ADR 0097 et 0098), images ≤ 1024 px en WebP (ADR 0099), salles déjà générées depuis leur plan, masques de faces cachées du kit, liste des besoins du niveau (`levelNeeds` / `compileLevel`), version de schéma courante.
 - Le jeu **refuse** un niveau d'une autre version de schéma ou de moteur, avec un message clair. Il ne contient donc **aucune migration**.
 - Le Studio garde toutes les migrations pour ouvrir les anciens fichiers et les réexporter.
 - La validation zod reste à la frontière du jeu, une seule fois par niveau (0,3 à 1,1 ms mesurés). AGENTS.md exige une validation aux frontières.
@@ -110,7 +110,7 @@ Chaque décision deviendra un ADR quand elle sera validée (prochain numéro lib
 - Le Studio 2D séparé (`page=atelier`) est fondu dans le Studio (docs/engine/32, C9).
 
 **DP12 — Aucune perte d'indice dans le jeu.** Les règles d'AGENTS.md s'appliquent au paquet :
-- l'export vérifie la lisibilité des indices réduits (ADR 0094) ;
+- l'export vérifie la lisibilité des indices réduits (ADR 0099) ;
 - les familles chargées à la demande ne peuvent jamais manquer, sinon le niveau refuse de démarrer, avec un message, plutôt que de démarrer sans un mécanisme ;
 - le profil Éco garde tous les indices.
 
@@ -120,7 +120,7 @@ Ordre proposé. Chaque lot doit fournir des tests, une mesure avant/après et un
 
 | Lot | Contenu | Dépend de | Fini quand |
 |---|---|---|---|
-| **G0** | Valider DP1 à DP12 (ADR 0096). Arrêter les budgets DP8. | — | ✅ décisions acceptées (ADR 0096) ; budgets DP8 à confirmer par la mesure de G9 |
+| **G0** | Valider DP1 à DP12 (ADR 0101). Arrêter les budgets DP8. | — | ✅ décisions acceptées (ADR 0101) ; budgets DP8 à confirmer par la mesure de G9 |
 | **G1** | Assainir le socle : une seule table des profils (C8) ; le comparateur des signaux sorti des migrations (C1) ; les salles livrées en version courante (C2) ; un chargeur de niveau unique et `ValidRoom` (C3, C4) | G0 | `play` n'atteint plus aucune migration ; une seule validation par niveau ; tests d'empreinte identiques |
 | **G2** | Point d'entrée du jeu séparé (DP1) : `game.html`, `apps/game/`, graphe vérifié en CI, test de budget du paquet | G1 | Le build produit deux sorties ; le jeu n'atteint aucun module du Studio ; la mesure réseau est enregistrée |
 | **G3** | Paquet de jeu (DP2, DP3) : format du manifeste de campagne (schéma versionné), « Exporter le jeu » dans le Studio, compilation des niveaux (P1, P3 : faces cachées, plans générés, besoins), refus des versions étrangères | G1 | La campagne actuelle est exportée par le Studio et jouée par le jeu avec un rejeu identique (même monde, mêmes noms proposés) |

@@ -10,7 +10,7 @@ export interface StoredTexture {
   readonly width: number;
   readonly height: number;
   readonly importedAt: string;
-  /** Already through the lossless WebP pass (ADR 0094): never tried again. */
+  /** Already through the lossless WebP pass (ADR 0099): never tried again. */
   readonly optimized?: boolean;
 }
 
@@ -64,7 +64,7 @@ export async function decode(blob: Blob) {
 export async function storeTexture(blob: Blob, name: string, id?: string): Promise<StoredTexture> {
   const original = new Uint8Array(await blob.arrayBuffer());
   const canvas = await decode(blob).catch(() => { throw new Error('Image illisible.'); });
-  // A PNG is kept as lossless WebP when that is smaller and gives the same pixels (ADR 0094).
+  // A PNG is kept as lossless WebP when that is smaller and gives the same pixels (ADR 0099).
   const { optimizeTexture } = await import('./webp-optimizer');
   const bytes = await optimizeTexture(original, checkTexture(original, canvas.width, canvas.height), canvas, decode);
   const kind = checkTexture(bytes, canvas.width, canvas.height);
@@ -84,12 +84,12 @@ export async function storeTexture(blob: Blob, name: string, id?: string): Promi
   return record;
 }
 
-/** Stored textures that predate the lossless WebP pass (ADR 0094): PNG, not yet tried. */
+/** Stored textures that predate the lossless WebP pass (ADR 0099): PNG, not yet tried. */
 export const awaitingOptimization = (textures: readonly StoredTexture[]) =>
   textures.filter(texture => !texture.optimized && texture.bytes.type === 'image/png');
 
 /**
- * Brings the textures imported before ADR 0094 to the same state as new ones: each PNG is kept as
+ * Brings the textures imported before ADR 0099 to the same state as new ones: each PNG is kept as
  * lossless WebP when smaller with the same decoded pixels. Id, label, size and import date do not
  * change, so every room that names them is untouched. A texture removed or replaced meanwhile is
  * left alone; a failure keeps the original and marks it tried. Returns the bytes before and after.

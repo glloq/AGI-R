@@ -3,7 +3,7 @@ import { roomSchema, type Room } from './room';
 import { gameTerminals } from './terminals';
 
 /**
- * « Exporter pour le jeu » (ADR 0092, ADR 0093): the smallest file that plays the same level.
+ * « Exporter pour le jeu » (ADR 0097, ADR 0098): the smallest file that plays the same level.
  *
  * 1. Edit-only data: terminal test scenarios and the place and note of dialogue nodes (docs/47 § 19),
  *    the author's note of the objectives, the library folder of animation clips, the groups of
@@ -11,7 +11,7 @@ import { gameTerminals } from './terminals';
  * 2. What nothing uses or never runs: a memory, a saved motion, a camera or a clip (not started with
  *    the level) whose id no other part of the level names; a reaction turned off and a track that is
  *    never played (muted, or beside solo tracks), when nothing names them. Ids are read only by name.
- * 3. Names the player never sees (ADR 0093): labels of reactions, memories, motions, clips, cameras
+ * 3. Names the player never sees (ADR 0098): labels of reactions, memories, motions, clips, cameras
  *    and plan rooms, and of the objects that are neither a control nor something to read and that no
  *    other part names (walls, floors, decor). They become « - »: the schema wants one.
  * 4. The floor plan keeps what the game reads (the rooms' rectangles, for the light of each room);

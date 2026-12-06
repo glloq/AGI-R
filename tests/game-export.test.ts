@@ -25,7 +25,7 @@ function expectClose(actual: unknown, expected: unknown, path = '') {
   expect(actual, path).toBe(expected);
 }
 
-describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0092)', () => {
+describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0097)', () => {
   it('chaque scène du catalogue se relit, en plus petit, et un second export ne retire plus rien', async () => {
     for (const scene of labCatalog) {
       const room = roomSchema.parse(await scene.load());

@@ -27,7 +27,7 @@ async function newEmptyRoom(page: Page) {
   return canvas;
 }
 
-/** « Exporter le niveau »: one file, the room with the imported models it uses (ADR 0091). */
+/** « Exporter le niveau »: one file, the room with the imported models it uses (ADR 0096). */
 async function exportFile(page: Page) {
   const dialog = await openFiles(page, 'Exporter');
   const pending = page.waitForEvent('download');

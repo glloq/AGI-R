@@ -1,16 +1,16 @@
 # État du prototype AGI-R
 
-## Produit final : décisions structurantes et travail (docs/48) (2026-12-06)
+## Produit final : décisions structurantes et travail (docs/52) (2026-12-06)
 
 Base `8921abf`, branche `claude/loving-hopper-lekix9`.
 
-**État : décisions acceptées (ADR 0096), rien d’implémenté.** Document : [docs/48-produit-final-jeu.md](48-produit-final-jeu.md).
+**État : décisions acceptées (ADR 0101), rien d’implémenté.** Document : [docs/52-produit-final-jeu.md](52-produit-final-jeu.md).
 
 - **Demande** : lister le travail et les décisions structurantes pour le produit fini : un jeu pour navigateur léger, autonome (pas de Lab ni d'en-tête d'atelier), qui garde des mécaniques complexes sans coût quand un niveau ne les utilise pas. Le créateur exporte, le joueur joue.
 - **Mesure** (build de production, `#/play`, rendu logiciel, non qualifiante) : 538 Ko compressés avant la première image jouable (JavaScript 520 Ko, 27 requêtes), vue prête en 6,1 s, tas 20,7 Mo.
 - **Décisions proposées** : DP1 deux points d'entrée (jeu, Studio) sur le même moteur ; DP2 le jeu ne lit que le paquet exporté par le Studio (manifeste de campagne et niveaux compilés) ; DP3 compilation à l'export, aucune migration dans le jeu ; DP4 registre des mécaniques chargées par famille selon le niveau ; DP5 décor et ressources selon le niveau ; DP6 aucun état de navigateur du créateur ; DP7 interface de jeu sans atelier ni points de test ; DP8 contrat de poids et de temps en CI (≤ 350 Ko de JavaScript initial proposé) ; DP9 sauvegarde liée à la campagne ; DP10 publication (jeu à la racine, Studio sous `/studio/`) ; DP11 ce qui reste au Studio ; DP12 aucun indice perdu.
 - **Lots** G0 (valider) à G10 (publier) ; G1 assainissement du socle d'abord.
-- **Décidé par l’auteur** ([ADR 0096](adr/0096-produit-final-jeu-autonome.md)) : un fichier par niveau ; aucun accès au Studio depuis le jeu (jeu à la racine, Studio sous `/studio/`) ; pas de hors-ligne en première version. Prochain ADR libre : 0097.
+- **Décidé par l’auteur** ([ADR 0101](adr/0101-produit-final-jeu-autonome.md)) : un fichier par niveau ; aucun accès au Studio depuis le jeu (jeu à la racine, Studio sous `/studio/`) ; pas de hors-ligne en première version. Prochain ADR libre : 0102.
 
 ## Étude : nouvelles pistes d'optimisation sur cinq axes (2026-12-06)
 
@@ -22,29 +22,29 @@ Base `f229af7`, branche `claude/loving-hopper-lekix9`.
 - **Constat principal** : le Player ne lit pas encore les fichiers « Exporter pour le jeu » (la campagne est jouée telle qu'écrite) : il faut la même étape au build.
 - **Mesures** (machine de développement, non qualifiantes) : `hiddenTriangles` ≈ 85 % du maillage du kit (par salle 7–29 ms → 0,7–5,5 ms avec cache) ; générateurs de décor 89 Ko gzip dans le Player pour 47 objets utilisés sur 515 ; données de campagne −11 % avec `gameLevel` ; 19 salles livrées en `schemaVersion: 1` (42 migrations à chaque chargement) ; 45 % des objets dynamiques ont un double exact dans leur salle, le GPU absorbe déjà la répétition (23–80 appels) ; carte de hauteur R8 18 Ko (256², WebP) contre 55–79 Ko de normales.
 - **Ordre proposé** (9 lots) : profils uniques + comparateur hors migration + salles en version courante ; cache des masques de faces cachées ; chargeur de niveau unique ; build de campagne et décor par famille ; cavité/arêtes/chanfreins ; angle libre et assemblages par référence ; invalidation des ombres par zone puis occlusion des lampes au sommet par la logique ; normal map ; registre des mécanismes.
-- **Prochaine tâche** : lot 1 (risque nul à faible). Prochain ADR libre : 0096.
+- **Prochaine tâche** : lot 1 (risque nul à faible). Prochain ADR libre : 0101.
 
-## Textures existantes passées en WebP sans perte (complément ADR 0094) (2026-12-06)
+## Textures existantes passées en WebP sans perte (complément ADR 0099) (2026-12-06)
 
 Base `9605bfb`, branche `claude/loving-hopper-lekix9`.
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
 
 - **Demande** : finir le travail avec les textures déjà importées.
-- **Fait** : à l'ouverture du Lab, les PNG stockés avant l'ADR 0094 sont repris une fois en tâche de fond (`optimizeStoredTextures`, même Worker) : WebP gardé seulement s'il est plus petit avec les mêmes pixels ; identifiant, nom, taille et date inchangés (les salles qui les nomment ne bougent pas) ; JPEG et WebP non touchés ; marque `optimized` pour ne jamais recommencer ; texture retirée ou remplacée pendant l'encodage laissée telle quelle ; progression et gain dans le statut des ressources. L'identifiant d'une nouvelle texture est l'empreinte de l'image importée (avant WebP) : la même image réimportée reste la même texture.
+- **Fait** : à l'ouverture du Lab, les PNG stockés avant l'ADR 0099 sont repris une fois en tâche de fond (`optimizeStoredTextures`, même Worker) : WebP gardé seulement s'il est plus petit avec les mêmes pixels ; identifiant, nom, taille et date inchangés (les salles qui les nomment ne bougent pas) ; JPEG et WebP non touchés ; marque `optimized` pour ne jamais recommencer ; texture retirée ou remplacée pendant l'encodage laissée telle quelle ; progression et gain dans le statut des ressources. L'identifiant d'une nouvelle texture est l'empreinte de l'image importée (avant WebP) : la même image réimportée reste la même texture.
 - **Vérifications (commandes et résultats exacts)** :
   - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 410 modules, 1 186 imports, 0 cycle, 0 frontière franchie ; `npm run build` : construit ;
   - `npx vitest run --maxWorkers=2` : 179 fichiers, **2 745 tests passés**, 2 ignorés (nouveau : seuls les PNG jamais passés sont repris) ;
   - navigateur : nouveau test `texture-webp.spec.ts:122` (deux PNG et un JPEG stockés « à l'ancienne », page rechargée : les deux PNG en WebP, mêmes identifiants, noms, dates et pixels, JPEG inchangé ; rechargée encore : rien à refaire) **1 passé**. Suite complète (`… npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **213 passés**, 0 échec (13,7 min).
 - **Limites** : la reprise s'exécute dans le Lab seulement (le Player lit les mêmes textures, plus légères ensuite).
 
-## Fichier de niveau binaire `.agir` (ADR 0095) (2026-12-06)
+## Fichier de niveau binaire `.agir` (ADR 0100) (2026-12-06)
 
 Base `9498239`, branche `claude/loving-hopper-lekix9`.
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
 
-- **Demande** : après le WebP (ADR 0094), un fichier unique binaire au lieu des images en base64.
+- **Demande** : après le WebP (ADR 0099), un fichier unique binaire au lieu des images en base64.
 - **Format** (`src/content/level-container.ts`) : en-tête `AGIR` (version, longueur), bloc JSON (salle, liste des images et modèles avec leur place), bloc binaire aligné sur 4 octets ; écriture déterministe. Lecture : en-tête, longueurs et plages vérifiées avant tout usage, puis les mêmes contrôles que le paquet JSON (`checkLevelParts`, partagé). Une salle sans ressource reste un `.json` ; les anciens paquets JSON restent lus ; le type est reconnu par les premiers octets.
 - **Lab** : « Ouvrir un fichier de niveau » accepte `.agir` et `.json` ; « Exporter le niveau » et « Exporter pour le jeu » écrivent `.agir` quand la salle emporte des images ou des modèles.
 - **Vérifications (commandes et résultats exacts)** :
@@ -53,9 +53,9 @@ Base `9498239`, branche `claude/loving-hopper-lekix9`.
   - navigateur : `agir-studio:673` (export `.agir`, rouvert sans les textures, image altérée refusée, fichier coupé refusé, ancien paquet JSON relu), `imported-models` (4), `texture-webp` (2), `game-export` : **8 passés**. Suite complète (`… npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **212 passés**, 0 échec (13,4 min).
 - **Mesures** (Node, non qualifiantes) : 11 images du corpus dans une salle : JSON 1 335 172 o → `.agir` 1 002 692 o (−25 %) ; lecture 6,7 → 1,0 ms.
 - **Limites** : un `.agir` n'est pas lisible à l'œil (le `.json` d'une salle seule l'est toujours) ; élagage des GLB importés toujours ouvert.
-- **Prochaines tâches** : mesurer sur un vrai niveau d'auteur ; élagage des GLB importés. Prochain ADR libre : 0096.
+- **Prochaines tâches** : mesurer sur un vrai niveau d'auteur ; élagage des GLB importés. Prochain ADR libre : 0101.
 
-## Textures importées en WebP sans perte, taille maximale pour le jeu (ADR 0094) (2026-12-06)
+## Textures importées en WebP sans perte, taille maximale pour le jeu (ADR 0099) (2026-12-06)
 
 Base `124a985`, branche `claude/loving-hopper-lekix9`.
 
@@ -72,9 +72,9 @@ Base `124a985`, branche `claude/loving-hopper-lekix9`.
   - navigateur : nouveau `texture-webp.spec.ts` **2 passés** (corpus importé : pixels identiques, JPEG gardé, PNG −35 % ; affiche 2048×1365 exportée pour le jeu en 1024×683, même identifiant, original gardé dans le Lab). Suite complète (`… npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **211 passés**, 1 échec (`game-export.spec.ts:6`, robot à 0,34 m du point de passage au lieu de 0,3 sous la charge de 3 workers, salle sans texture) ; relancé seul avec `texture-webp` : **3 passés** (14,2 min).
 - **Mesures** (non qualifiantes) : Node, 9 PNG : −35 % en 861 ms (method 5) ; Chromium, 6 PNG du corpus 651 543 → 422 114 o (−35 %), 7 images importées en 1,35 à 1,6 s.
 - **Limites** : textures déjà stockées non reconverties ; ralentissement CPU simulé sans effet sur le worker, temps sur ancien PC à mesurer ; lisibilité d'un indice réduit vérifiée par l'auteur (message), pas automatiquement.
-- **Prochaines tâches** : fichier de niveau binaire (images hors base64). Prochain ADR libre : 0095.
+- **Prochaines tâches** : fichier de niveau binaire (images hors base64). Prochain ADR libre : 0100.
 
-## Export pour le jeu, deuxième passe de vérification (ADR 0093) (2026-12-06)
+## Export pour le jeu, deuxième passe de vérification (ADR 0098) (2026-12-06)
 
 Base `716fdb3`, branche `claude/loving-hopper-lekix9`.
 
@@ -83,7 +83,7 @@ Base `716fdb3`, branche `claude/loving-hopper-lekix9`.
 - **Demande** : refaire une passe pour vérifier qu'il ne reste pas d'autre optimisation pour la version jeu.
 - **Méthode** : poids de chaque champ sur les 46 scènes, puis pour chacun, recherche de ses lecteurs côté jeu (runtime, rendu, interface du joueur) et côté Lab.
 - **Ajouté à `gameLevel`** : champs d'édition (groupes des réactions, dialogues et pistes, verrou et nom des pistes, verrou de LOD) ; réactions désactivées et pistes jamais jouées que rien ne nomme ; noms jamais vus par le joueur remplacés par « - » (murs, sols, décor non nommé ailleurs, réactions, mémoires, mouvements, clips, caméras, pièces du plan) ; plan d'étage réduit aux rectangles des pièces. Trouvé par le test : une piste de signal est lue par son canal, couvert par la règle « nommé ailleurs ».
-- **Gardé, car lu par le jeu** : `structure`, collisions précalculées, noms des commandes et des objets à lire ou nommés ailleurs, dialogues. **Écarté** : identifiants raccourcis, format binaire, recompression des textures (indices), élagage des GLB et images hors base64 (points ouverts, ADR 0093).
+- **Gardé, car lu par le jeu** : `structure`, collisions précalculées, noms des commandes et des objets à lire ou nommés ailleurs, dialogues. **Écarté** : identifiants raccourcis, format binaire, recompression des textures (indices), élagage des GLB et images hors base64 (points ouverts, ADR 0098).
 - **Vérifications (commandes et résultats exacts)** :
   - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 405 modules, 1 175 imports, 0 cycle, 0 frontière franchie ;
   - `npx vitest run --maxWorkers=2` : 177 fichiers, **2 732 tests passés**, 2 ignorés. `tests/game-export.test.ts` (8) : chaque scène se relit (mêmes objets, mêmes noms pour ce que voit le joueur), export stable ; **rejeu côte à côte de chaque scène et station** (180 ticks, même parcours, plus de 50 appuis sur E) : même monde (`snapshot` à 1e-9) et même nom proposé à chaque tick ; réaction désactivée, piste muette ou hors solo retirées, piste lue par son canal gardée ; plan réduit, portes toujours objets ;
@@ -91,16 +91,16 @@ Base `716fdb3`, branche `claude/loving-hopper-lekix9`.
   - navigateur : nouveau `game-export.spec.ts` (Réveil exporté pour le jeu, rouvert, joué : l'interrupteur proposé par son nom ouvre la réserve) **1 passé** ; `terminal-editor`, `agir-studio:673`, `imported-models`, `automation-editor`, `animation-editor` : **33 passés**. Suite complète (`… npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **210 passés**, 0 échec (13,3 min).
 - **Mesures** (Node 22, machine de développement, non qualifiant) : catalogue 549 223 → 475 933 caractères (−13 %) ; Réveil 16 732 → 14 632, Bureaux 39 116 → 33 985, Hangar 17 336 → 14 745, Terminaux 15 861 → 11 825 ; gzip Réveil 3 308 → 2 809 o, Bureaux 4 748 → 3 987 o. Calcul 9 à 21 ms (médiane), au clic.
 - **Limites** : un fichier pour le jeu rouvert dans le Lab montre « - » pour ce que le joueur ne voit pas ; élagage des GLB importés et images en base64 non traités.
-- **Prochaines tâches** : mesurer sur un vrai niveau d'auteur avec textures et modèles ; décider des deux points ouverts. Prochain ADR libre : 0094.
+- **Prochaines tâches** : mesurer sur un vrai niveau d'auteur avec textures et modèles ; décider des deux points ouverts. Prochain ADR libre : 0099.
 
-## Export pour le jeu réduit à ce que le niveau utilise (ADR 0092) (2026-12-06)
+## Export pour le jeu réduit à ce que le niveau utilise (ADR 0097) (2026-12-06)
 
 Base `3cc4184`, branche `claude/loving-hopper-lekix9`.
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
 
 - **Demande** : « Exporter pour le jeu » ne doit garder que ce qui sert au niveau (ressources, textures, logique) ; tout ajout inutile pénalise.
-- **`gameLevel`** (`src/content/game-export.ts`, pur, chargé au clic) : données d'édition retirées (scénarios et notes des terminaux, note des objectifs, dossier des clips) ; mémoires, mouvements, caméras et clips (hors démarrage automatique) que rien ne nomme retirés ; valeurs égales aux défauts du schéma non écrites ; bruit de calcul arrondi à 12 chiffres. Défauts et arrondi vérifiés par relecture (sinon non appliqués). Textures et modèles importés : seulement ceux que la salle utilise (déjà le cas, ADR 0091). Le message d'export donne la taille et ce qui a été retiré.
+- **`gameLevel`** (`src/content/game-export.ts`, pur, chargé au clic) : données d'édition retirées (scénarios et notes des terminaux, note des objectifs, dossier des clips) ; mémoires, mouvements, caméras et clips (hors démarrage automatique) que rien ne nomme retirés ; valeurs égales aux défauts du schéma non écrites ; bruit de calcul arrondi à 12 chiffres. Défauts et arrondi vérifiés par relecture (sinon non appliqués). Textures et modèles importés : seulement ceux que la salle utilise (déjà le cas, ADR 0096). Le message d'export donne la taille et ce qui a été retiré.
 - **Vérifications (commandes et résultats exacts)** :
   - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 405 modules, 1 175 imports, 0 cycle, 0 frontière franchie ;
   - `npx vitest run --maxWorkers=2` : 177 fichiers, **2 729 tests passés**, 2 ignorés (dont `tests/game-export.test.ts`, 5 nouveaux : les 46 scènes se relisent à l'identique, en plus petit, export stable ; retrait des inutilisés, conservation des éléments cités et des clips au démarrage) ;
@@ -108,9 +108,9 @@ Base `3cc4184`, branche `claude/loving-hopper-lekix9`.
   - navigateur : `terminal-editor.spec.ts` (étendu : fichier du jeu plus petit que celui de la salle, message de taille), `agir-studio.spec.ts:673`, `imported-models.spec.ts` : **6 passés** ; suite complète (`… npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **208 passés, 1 échec** (17,6 min) : `optics.spec.ts:181` (« moire »), délai de 30 s dépassé sous la charge de trois travailleurs, sans lien avec l'export ; relancé seul trois fois (`--repeat-each=3`) : **6 passés**.
 - **Mesures** (Node 22, machine de développement, non qualifiant) : catalogue entier 549 223 → 496 409 caractères (−10 %) ; Réveil 16 732 → 15 607 (−7 %), Bureaux 39 116 → 36 279 (−7 %), Terminaux 15 861 → 12 078 (−24 %), ANIM-07 10 118 → 9 140 (−10 %). Calcul : 12 à 25 ms (médiane) sur Bureaux, Galerie des portes 2, ANIM-06, Terminaux.
 - **Limites** : les objets, liaisons, réactions et le plan d'étage ne sont jamais élagués (un objet se voit, une réaction peut se déclencher) ; un élément dont l'identifiant apparaît par hasard ailleurs est gardé (jamais l'inverse).
-- **Prochaines tâches** : essai par un auteur sur un vrai niveau ; qualification sur PC ancien. Prochain ADR libre : 0093.
+- **Prochaines tâches** : essai par un auteur sur un vrai niveau ; qualification sur PC ancien. Prochain ADR libre : 0098.
 
-## « Charger » court et trié, un niveau = un seul fichier, fenêtre « Ressources » (ADR 0091) (2026-12-06)
+## « Charger » court et trié, un niveau = un seul fichier, fenêtre « Ressources » (ADR 0096) (2026-12-06)
 
 Base `c5a365a`, branche `claude/loving-hopper-lekix9`.
 
@@ -126,7 +126,7 @@ Base `c5a365a`, branche `claude/loving-hopper-lekix9`.
   - `npm run build` : construit ;
   - navigateur, suite complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **209 passés**, 0 échec (13,2 min). Avant cela, deux corrections trouvées par la suite : l'importateur de modèles fermait l'ancienne fenêtre « Charger » au lieu de « Ressources » ; le message d'export changeait la barre du haut (et l'image de la vue) : une salle seule s'exporte de nouveau sans message. Un premier essai avec le bouton « Ressources » dans l'en-tête faisait passer la barre sur deux lignes en 1 024 px : le bouton est en tête du catalogue.
 - **Limites** : le choix des 15 scènes est un premier tri à confirmer ; les scènes hors liste ne sont plus visibles dans le Lab que par leur lien ; non qualifié sur matériel.
-- **Prochaines tâches** : essai par un utilisateur ; README à aligner sur les deux groupes si les liens publics changent. Prochain ADR libre : 0092.
+- **Prochaines tâches** : essai par un utilisateur ; README à aligner sur les deux groupes si les liens publics changent. Prochain ADR libre : 0097.
 
 ## Correctif CI après la fusion des terminaux : barre du haut sur une ligne en 1 440 px (2026-12-05)
 

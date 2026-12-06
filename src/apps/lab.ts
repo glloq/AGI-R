@@ -254,7 +254,7 @@ export function mount(host: HTMLElement) {
         import('../content/room-bundle'), import('../content/level-container'),
       ]);
       if (selected.size > MAX_BUNDLE_BYTES) throw new Error('Le fichier dépasse 48 Mio.');
-      // The kind of file is read from its first bytes (ADR 0095): binary `.agir`, or JSON.
+      // The kind of file is read from its first bytes (ADR 0100): binary `.agir`, or JSON.
       const bytes = new Uint8Array(await selected.arrayBuffer());
       const binary = isLevelContainer(bytes);
       const parsed: unknown = binary ? undefined : JSON.parse(new TextDecoder().decode(bytes));
@@ -295,7 +295,7 @@ export function mount(host: HTMLElement) {
     }
   };
   /**
-   * One file per level (ADR 0091): the room, with the imported textures and models of this browser
+   * One file per level (ADR 0096): the room, with the imported textures and models of this browser
    * it uses (models shipped with the game stay out: every AGI-R has them).
    */
   async function exportLevel(room: Room, name: string, done: string, game = false) {
@@ -315,7 +315,7 @@ export function mount(host: HTMLElement) {
           const texture = await readTexture(id);
           if (texture) images.push({ id, label: texture.label, bytes: new Uint8Array(await texture.bytes.arrayBuffer()) });
         }
-        // The game file keeps no image larger than it needs (ADR 0094): reduced, proportions kept.
+        // The game file keeps no image larger than it needs (ADR 0099): reduced, proportions kept.
         if (game && images.length) {
           const { gameImage } = await import('../loading/game-images');
           for (const [index, image] of images.entries()) {
@@ -333,7 +333,7 @@ export function mount(host: HTMLElement) {
         }
       }
       const file = levelFile(room, images, stored, shipped);
-      // Resources travel in the binary `.agir` (ADR 0095); a room alone stays a readable `.json`.
+      // Resources travel in the binary `.agir` (ADR 0100); a room alone stays a readable `.json`.
       if (file.content instanceof Uint8Array) download(name.replace(/\.json$/, LEVEL_EXTENSION), file.content, LEVEL_MIME);
       else download(name, game ? JSON.stringify(file.content) : JSON.stringify(file.content, null, 2), 'application/json');
       const carried = [file.images ? `${file.images} image(s)` : '', file.models ? `${file.models} modèle(s)` : ''].filter(Boolean).join(' et ');
@@ -351,7 +351,7 @@ export function mount(host: HTMLElement) {
   };
   // For the game (docs/47 § 19): what only the editor reads stays out (terminal test scenarios,
   // positions of dialogue nodes). The answers stay readable in the file: nothing is hidden.
-  // Only what the level uses (ADR 0092): no edit data, no unused memory, motion, clip or camera, no
+  // Only what the level uses (ADR 0097): no edit data, no unused memory, motion, clip or camera, no
   // value the schema fills by default; imported textures and models limited to those it shows.
   host.querySelector<HTMLButtonElement>('[data-room-game-export]')!.onclick = async () => {
     if (!active) return;

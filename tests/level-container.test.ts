@@ -26,7 +26,7 @@ function room(): Room {
 
 const images = [{ id: A, label: 'Sol', bytes: PHOTO }, { id: B, label: 'Affiche', bytes: POSTER }];
 
-describe('fichier de niveau binaire .agir (ADR 0095)', () => {
+describe('fichier de niveau binaire .agir (ADR 0100)', () => {
   it('aller-retour exact : salle, images octet pour octet, alignées sur 4 octets', () => {
     const bytes = packLevelContainer(room(), images);
     expect(isLevelContainer(bytes)).toBe(true);

@@ -40,7 +40,7 @@ function same(a: Uint8ClampedArray, b: Uint8ClampedArray) {
 }
 
 /**
- * Smaller lossless bytes for an imported texture (ADR 0094): a PNG becomes a WebP only if the
+ * Smaller lossless bytes for an imported texture (ADR 0099): a PNG becomes a WebP only if the
  * WebP, decoded like the renderer decodes it, gives exactly the same pixels. Any failure keeps
  * the original: the optimisation never blocks an import.
  */

@@ -107,7 +107,7 @@ export function unpackRoomBundle(input: unknown) {
 
 /**
  * Checks a level and the resources it carries, whatever the container (JSON bundle or binary
- * `.agir` file, ADR 0095): valid room, each image a PNG, JPEG or WebP of 8 Mio at most, each model
+ * `.agir` file, ADR 0100): valid room, each image a PNG, JPEG or WebP of 8 Mio at most, each model
  * a GLB of 25 Mio at most with a valid manifest, every resource used by the room.
  */
 export function checkLevelParts(

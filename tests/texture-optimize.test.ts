@@ -30,7 +30,7 @@ const corpus = {
   panneau: picture(64, 64, (x, y) => ((x - 32) ** 2 + (y - 32) ** 2 < 600 ? [200, 30, 30, 128 + (x % 64)] : [17, 99, 3, 0])),
 };
 
-describe('textures importées en WebP sans perte (ADR 0094)', () => {
+describe('textures importées en WebP sans perte (ADR 0099)', () => {
   it('choisit l’effort selon la taille et ne convertit que le PNG', () => {
     expect(webpSettings(1024, 1024)).toEqual({ method: 5, quality: 75 });
     expect(webpSettings(1024, 1025)).toEqual({ method: 2, quality: 50 });

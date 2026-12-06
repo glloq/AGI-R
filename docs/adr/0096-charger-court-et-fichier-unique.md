@@ -1,4 +1,4 @@
-# ADR 0091 — « Charger » offre un choix court et trié ; un niveau tient en un seul fichier
+# ADR 0096 — « Charger » offre un choix court et trié ; un niveau tient en un seul fichier
 
 Date : 2026-12-06. Statut : accepté, implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.
 
@@ -25,4 +25,4 @@ La fenêtre « Charger » du Lab listait les 44 scènes du catalogue dans un seu
 
 - Le bouton « Exporter la salle avec ses images » disparaît ; le fichier se nomme `<salle>.json` dans les deux cas.
 - « Ressources » s’ouvre en tête du catalogue (édition seulement), pas dans l’en-tête : la barre du haut garde sa largeur (une ligne dès 1 024 px, `studio-header.spec.ts`).
-- Prochain ADR libre : 0093 (0092 : export pour le jeu réduit à ce que le niveau utilise).
+- Suite : ADR 0097 (export pour le jeu réduit à ce que le niveau utilise).

@@ -1,10 +1,10 @@
-# ADR 0094 — Textures importées en WebP sans perte, taille maximale dans le fichier pour le jeu
+# ADR 0099 — Textures importées en WebP sans perte, taille maximale dans le fichier pour le jeu
 
-Date : 2026-12-06. Statut : accepté, implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Revient sur deux options écartées par l'ADR 0093 (recompression sans perte, réduction).
+Date : 2026-12-06. Statut : accepté, implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Revient sur deux options écartées par l'ADR 0098 (recompression sans perte, réduction).
 
 ## Contexte
 
-Les images importées sont gardées telles quelles (PNG, JPEG ou WebP, 2048 px et 8 Mio au plus, 64 au plus) et copiées dans le fichier du niveau (ADR 0091). Un PNG d'auteur est souvent mal compressé ; une image de 2048 px coûte environ 21 Mio une fois envoyée au GPU (RGBA8 + mipmaps), quatre fois une image de 1024 px, pour un gain visuel faible dans une salle low poly vue à 20 FPS sur un ancien PC.
+Les images importées sont gardées telles quelles (PNG, JPEG ou WebP, 2048 px et 8 Mio au plus, 64 au plus) et copiées dans le fichier du niveau (ADR 0096). Un PNG d'auteur est souvent mal compressé ; une image de 2048 px coûte environ 21 Mio une fois envoyée au GPU (RGBA8 + mipmaps), quatre fois une image de 1024 px, pour un gain visuel faible dans une salle low poly vue à 20 FPS sur un ancien PC.
 
 ## Mesures (corpus `tests/fixtures/images`, 11 images libres)
 
@@ -43,4 +43,4 @@ Encodeur `@jsquash/webp` 1.5.0 (libwebp en wasm, Apache-2.0), Node 22, machine d
 - **Textures déjà stockées** (complément, même date) : à l'ouverture du Lab, les PNG importés avant cette décision passent une fois, en tâche de fond, par la même règle (`optimizeStoredTextures`) ; identifiant, nom, taille et date d'import inchangés, donc aucune salle n'est touchée. Une texture retirée ou réimportée pendant l'encodage est laissée telle quelle. Chaque texture porte la marque `optimized` : jamais retentée. Le message donne le gain (« 2 texture(s) existante(s) optimisée(s) sans perte : … Kio → … Kio »).
 - **Identifiant** : l'empreinte des octets que l'auteur a importés (avant WebP), pour qu'une même image réimportée soit la même texture, avant comme après cette décision.
 - Prochaine étape : fichier de niveau binaire (images hors base64, +33 % aujourd'hui).
-- Prochain ADR libre : 0095.
+- Prochain ADR libre : 0100.

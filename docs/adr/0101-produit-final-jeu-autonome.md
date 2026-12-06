@@ -1,6 +1,6 @@
-# ADR 0096 — Produit final : un jeu autonome, nourri par les exports du Studio
+# ADR 0101 — Produit final : un jeu autonome, nourri par les exports du Studio
 
-Date : 2026-12-06. Statut : accepté (décisions) ; rien n'est implémenté. Détail, mesures de départ et lots : [docs/48](../48-produit-final-jeu.md).
+Date : 2026-12-06. Statut : accepté (décisions) ; rien n'est implémenté. Détail, mesures de départ et lots : [docs/52](../52-produit-final-jeu.md).
 
 ## Contexte
 
@@ -28,6 +28,6 @@ Le produit livré est un jeu pour navigateur, léger, qui tourne sur un ancien P
 
 ## Conséquences
 
-- Lots G1 à G10 de docs/48, dans cet ordre ; G1 (assainir le socle : profils uniques, comparateur hors migration, salles livrées en version courante, chargeur et validation uniques) en premier.
+- Lots G1 à G10 de docs/52, dans cet ordre ; G1 (assainir le socle : profils uniques, comparateur hors migration, salles livrées en version courante, chargeur et validation uniques) en premier.
 - Les anciens fichiers restent lisibles par le Studio, plus par le jeu.
-- Prochain ADR libre : 0097.
+- Prochain ADR libre : 0102.

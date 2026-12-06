@@ -6,7 +6,7 @@ import { checkLevelParts, MAX_BUNDLE_BYTES, modelIdsOf, textureIdsOf } from './r
 import type { Room } from './room';
 
 /**
- * The binary level file (`.agir`, ADR 0095): one file, like the JSON bundle (ADR 0091), without
+ * The binary level file (`.agir`, ADR 0100): one file, like the JSON bundle (ADR 0096), without
  * base64 (+33 %). Laid out like a GLB: a 12-byte header, a JSON chunk (the room and the list of
  * resources with their place), a binary chunk (the bytes of images and models, 4-byte aligned).
  *
@@ -119,7 +119,7 @@ export function unpackLevelContainer(bytes: Uint8Array) {
 }
 
 /**
- * The one file of a level (ADR 0091, 0095): the room alone (JSON) when it uses no imported texture
+ * The one file of a level (ADR 0096, 0100): the room alone (JSON) when it uses no imported texture
  * or model of the browser, otherwise the binary `.agir` file that carries them, without base64.
  * Only what the room uses is written; models shipped with the game (`shipped`) never are: every
  * AGI-R has them. Opening a level asks for this file and nothing else.
