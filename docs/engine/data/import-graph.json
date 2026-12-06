@@ -1,7 +1,7 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 405,
- "lines": 90787,
+ "lines": 90870,
  "edges": {
   "static": 1175,
   "type": 364,
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 143,
-   "lines": 24246
+   "lines": 24329
   },
   {
    "folder": "core",

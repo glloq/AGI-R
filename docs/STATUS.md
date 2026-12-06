@@ -1,5 +1,24 @@
 # État du prototype AGI-R
 
+## Export pour le jeu, deuxième passe de vérification (ADR 0093) (2026-12-06)
+
+Base `716fdb3`, branche `claude/loving-hopper-lekix9`.
+
+**État : implémenté et testé (unitaire, rejeu côte à côte, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Demande** : refaire une passe pour vérifier qu'il ne reste pas d'autre optimisation pour la version jeu.
+- **Méthode** : poids de chaque champ sur les 46 scènes, puis pour chacun, recherche de ses lecteurs côté jeu (runtime, rendu, interface du joueur) et côté Lab.
+- **Ajouté à `gameLevel`** : champs d'édition (groupes des réactions, dialogues et pistes, verrou et nom des pistes, verrou de LOD) ; réactions désactivées et pistes jamais jouées que rien ne nomme ; noms jamais vus par le joueur remplacés par « - » (murs, sols, décor non nommé ailleurs, réactions, mémoires, mouvements, clips, caméras, pièces du plan) ; plan d'étage réduit aux rectangles des pièces. Trouvé par le test : une piste de signal est lue par son canal, couvert par la règle « nommé ailleurs ».
+- **Gardé, car lu par le jeu** : `structure`, collisions précalculées, noms des commandes et des objets à lire ou nommés ailleurs, dialogues. **Écarté** : identifiants raccourcis, format binaire, recompression des textures (indices), élagage des GLB et images hors base64 (points ouverts, ADR 0093).
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 405 modules, 1 175 imports, 0 cycle, 0 frontière franchie ;
+  - `npx vitest run --maxWorkers=2` : 177 fichiers, **2 732 tests passés**, 2 ignorés. `tests/game-export.test.ts` (8) : chaque scène se relit (mêmes objets, mêmes noms pour ce que voit le joueur), export stable ; **rejeu côte à côte de chaque scène et station** (180 ticks, même parcours, plus de 50 appuis sur E) : même monde (`snapshot` à 1e-9) et même nom proposé à chaque tick ; réaction désactivée, piste muette ou hors solo retirées, piste lue par son canal gardée ; plan réduit, portes toujours objets ;
+  - `npm run build` : construit (`game-export` 5,33 kB, 2,14 kB compressé) ;
+  - navigateur : nouveau `game-export.spec.ts` (Réveil exporté pour le jeu, rouvert, joué : l'interrupteur proposé par son nom ouvre la réserve) **1 passé** ; `terminal-editor`, `agir-studio:673`, `imported-models`, `automation-editor`, `animation-editor` : **33 passés**.
+- **Mesures** (Node 22, machine de développement, non qualifiant) : catalogue 549 223 → 475 933 caractères (−13 %) ; Réveil 16 732 → 14 632, Bureaux 39 116 → 33 985, Hangar 17 336 → 14 745, Terminaux 15 861 → 11 825 ; gzip Réveil 3 308 → 2 809 o, Bureaux 4 748 → 3 987 o. Calcul 9 à 21 ms (médiane), au clic.
+- **Limites** : un fichier pour le jeu rouvert dans le Lab montre « - » pour ce que le joueur ne voit pas ; élagage des GLB importés et images en base64 non traités.
+- **Prochaines tâches** : mesurer sur un vrai niveau d'auteur avec textures et modèles ; décider des deux points ouverts. Prochain ADR libre : 0094.
+
 ## Export pour le jeu réduit à ce que le niveau utilise (ADR 0092) (2026-12-06)
 
 Base `3cc4184`, branche `claude/loving-hopper-lekix9`.

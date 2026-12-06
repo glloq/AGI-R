@@ -27,4 +27,4 @@ Les passes 3 et 4 sont **vérifiées, jamais supposées** : relu par le schéma,
 
 - Mesures sur les 46 scènes du catalogue (Node 22, machine de développement) : 549 223 → 496 409 caractères (−10 %) ; Réveil −7 %, Bureaux −7 %, Terminaux −24 %, ANIM-07 −10 %. Les démos n'ont rien d'inutilisé : le gain y vient des défauts et du bruit ; un niveau d'auteur avec des restes gagne davantage. Calcul à l'export : 12 à 25 ms (médiane) sur les plus grandes salles, une fois par clic.
 - `tests/game-export.test.ts` : chaque scène du catalogue se relit à l'identique, en plus petit, et un second export ne retire plus rien ; éléments inutilisés retirés, éléments cités ou lancés au démarrage gardés.
-- Prochain ADR libre : 0093.
+- Prochain ADR libre : 0093 (ADR 0093 : deuxième passe — noms jamais vus, plan réduit, logique qui ne tourne jamais).

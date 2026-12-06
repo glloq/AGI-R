@@ -3,16 +3,25 @@ import { roomSchema, type Room } from './room';
 import { gameTerminals } from './terminals';
 
 /**
- * « Exporter pour le jeu » (ADR 0092): the smallest file that plays the same level. Three passes,
- * each one checked: the result, read back by the room schema, must give exactly the room it came
- * from (once the edit-only data is out); otherwise that pass is dropped and the file only loses less.
+ * « Exporter pour le jeu » (ADR 0092, ADR 0093): the smallest file that plays the same level.
  *
  * 1. Edit-only data: terminal test scenarios and the place and note of dialogue nodes (docs/47 § 19),
- *    the author's note of the objectives, the library folder of animation clips.
- * 2. What nothing uses: a memory, a saved motion, a camera or a clip (not started with the level)
- *    whose id no other part of the level names. Ids are stable names, read only by name.
- * 3. Values equal to the schema's default: the schema puts them back when the file is read.
- * 4. Float noise of computed values (`0.9000000000000004` → `0.9`): 12 significant digits, a
+ *    the author's note of the objectives, the library folder of animation clips, the groups of
+ *    reactions, dialogues and tracks, locked tracks and their names, the LOD lock of a mesh.
+ * 2. What nothing uses or never runs: a memory, a saved motion, a camera or a clip (not started with
+ *    the level) whose id no other part of the level names; a reaction turned off and a track that is
+ *    never played (muted, or beside solo tracks), when nothing names them. Ids are read only by name.
+ * 3. Names the player never sees (ADR 0093): labels of reactions, memories, motions, clips, cameras
+ *    and plan rooms, and of the objects that are neither a control nor something to read and that no
+ *    other part names (walls, floors, decor). They become « - »: the schema wants one.
+ * 4. The floor plan keeps what the game reads (the rooms' rectangles, for the light of each room);
+ *    the walls, floors, doors, pillars and lamps it generated are already objects of the level.
+ *
+ * Then two passes checked, never assumed: the result, read back by the schema, must give the same
+ * room; otherwise the pass is not applied.
+ *
+ * 5. Values equal to the schema's default: the schema puts them back when the file is read.
+ * 6. Float noise of computed values (`0.9000000000000004` → `0.9`): 12 significant digits, a
  *    change below 1e-9 of the value, checked as such.
  *
  * Imported textures and models are already limited to those the room uses (`levelFile`).
@@ -20,7 +29,8 @@ import { gameTerminals } from './terminals';
 export function gameLevel(input: Room) {
   const before = JSON.stringify(input).length;
   const edited = withoutEditData(roomSchema.parse(gameTerminals(input)));
-  const { room: used, removed } = withoutUnused(edited);
+  const { room: kept, removed } = withoutUnused(edited);
+  const used = roomSchema.parse(withPlanForPlay(withoutHiddenNames(kept)));
   const reference = roomSchema.parse(used);
   // Checked, never assumed: a pass that changes the level read back is not applied.
   const compact = withoutDefaults(roomDocumentOf(roomSchema), used) as Room;
@@ -33,7 +43,7 @@ export function gameLevel(input: Room) {
 /** « 12,1 ko au lieu de 15,9 ko, 1 mémoire et 2 clips inutilisés retirés » (the room text, before its resources). */
 export function describeGameLevel(level: ReturnType<typeof gameLevel>) {
   const kb = (bytes: number) => `${(bytes / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} ko`;
-  const names = { memories: 'mémoire(s)', motions: 'mouvement(s)', clips: 'clip(s)', cameras: 'caméra(s)' } as const;
+  const names = { memories: 'mémoire(s)', motions: 'mouvement(s)', clips: 'clip(s)', cameras: 'caméra(s)', reactions: 'réaction(s) désactivée(s)', tracks: 'piste(s) jamais jouée(s)' } as const;
   const parts = (Object.keys(names) as (keyof typeof names)[]).filter(key => level.removed[key] > 0).map(key => `${level.removed[key]} ${names[key]}`);
   return `${kb(level.bytes.after)} au lieu de ${kb(level.bytes.before)}${parts.length ? ` ; inutilisés, retirés : ${parts.join(', ')}` : ''}`;
 }
@@ -41,8 +51,60 @@ export function describeGameLevel(level: ReturnType<typeof gameLevel>) {
 function withoutEditData(room: Room): Room {
   const copy = structuredClone(room);
   if (copy.objectives) delete copy.objectives.note;
-  for (const clip of copy.animations?.clips ?? []) delete clip.folder;
+  for (const clip of copy.animations?.clips ?? []) {
+    delete clip.folder;
+    for (const track of clip.tracks) {
+      delete track.group;
+      delete track.locked;
+      delete track.label;
+    }
+  }
+  for (const reaction of copy.reactions ?? []) delete reaction.group;
+  for (const program of copy.terminals ?? []) for (const dialogue of program.dialogues) delete dialogue.group;
+  for (const entity of copy.entities) {
+    if (!entity.mesh?.lock) continue;
+    delete entity.mesh.lock;
+    if (!Object.keys(entity.mesh).length) delete entity.mesh;
+  }
   return copy;
+}
+
+/** The label the schema asks for, where nobody reads it. */
+const UNSEEN = '-';
+
+/**
+ * Labels only the Lab shows. An object keeps its name when the player can meet it: a control or a
+ * mechanism (prompt « E · … », panels, announcements, notebook, a terminal's status), something to
+ * read, or an object another part of the level names (a terminal may print it).
+ */
+function withoutHiddenNames(room: Room): Room {
+  const named = strings({ ...room, entities: room.entities.map(entity => ({ ...entity, id: undefined, label: undefined })) }, new Set());
+  const copy = structuredClone(room);
+  for (const entity of copy.entities) {
+    if (entity.mechanism === undefined && entity.inspect === undefined && !named.has(entity.id)) entity.label = UNSEEN;
+  }
+  for (const list of [copy.reactions, copy.memories, copy.motions, copy.animations?.clips, copy.animations?.cameras, copy.floorPlan?.rooms]) {
+    for (const item of list ?? []) item.label = UNSEEN;
+  }
+  return copy;
+}
+
+/**
+ * The floor plan in play: its rooms' rectangles light each room alone (`room-mask.ts`, `levelNeeds`).
+ * The game never rebuilds the plan: doors, pillars, lamps, interior walls, ambience and the themes and
+ * generated lights of the rooms are already objects and lighting of the level.
+ */
+function withPlanForPlay(room: Room): Room {
+  const plan = room.floorPlan;
+  if (!plan) return room;
+  return {
+    ...room,
+    floorPlan: {
+      version: plan.version, height: plan.height, wall: plan.wall,
+      rooms: plan.rooms.map(({ id, label, x, z, width, depth, parts, floor, ceiling, walls }) => ({ id, label, x, z, width, depth, parts, floor, ceiling, walls })),
+      pillars: [], lamps: [], partitions: [], doors: [],
+    },
+  } as Room;
 }
 
 /** Every string of a value (ids are read by name: a name nowhere else is used nowhere). */
@@ -53,35 +115,56 @@ function strings(value: unknown, into: Set<string>) {
   return into;
 }
 
+const channelOf = (item: object) => ('channel' in item && typeof item.channel === 'string' ? item.channel : undefined);
+
 function withoutUnused(room: Room) {
   type Named = { id: string };
+  // Clips and tracks first: a track that never plays names nothing (its clip, camera or motion).
+  const unplayed = new Set<Named>();
+  for (const clip of room.animations?.clips ?? []) {
+    const solo = clip.tracks.some(track => track.solo && track.enabled);
+    for (const track of clip.tracks) if (!track.enabled || (solo && !track.solo)) unplayed.add(track);
+  }
   const lists = {
     memories: room.memories ?? [],
     motions: room.motions ?? [],
     clips: room.animations?.clips ?? [],
     cameras: room.animations?.cameras ?? [],
+    reactions: (room.reactions ?? []).filter(reaction => reaction.enabled === false),
+    tracks: [...unplayed],
   };
-  // Roots: the level without these lists, plus the clips that start with the level.
-  const roots = { ...room, memories: undefined, motions: undefined, animations: undefined };
+  const off = new Set<Named>([...lists.reactions, ...lists.tracks]);
+  const without = <T extends Named>(items: readonly T[] | undefined) => items?.filter(item => !off.has(item));
+  // Roots: the level without these lists and what never runs, plus the clips that start with the level.
+  const roots = { ...room, memories: undefined, motions: undefined, animations: undefined, reactions: without(room.reactions) };
   const kept = new Set<Named>(lists.clips.filter(clip => clip.autoplay));
-  const candidates: Named[] = [...lists.memories, ...lists.motions, ...lists.clips, ...lists.cameras];
+  const candidates: Named[] = [...lists.memories, ...lists.motions, ...lists.clips, ...lists.cameras, ...lists.reactions, ...lists.tracks];
+  const played = (clip: Named) => ({ ...clip, id: undefined, tracks: without((clip as { tracks?: Named[] }).tracks) });
   for (;;) {
-    const named = strings([...kept].map(item => ({ ...item, id: undefined })), strings(roots, new Set()));
-    const next = candidates.filter(item => !kept.has(item) && named.has(item.id));
+    const named = strings([...kept].map(item => (lists.clips as Named[]).includes(item) ? played(item) : off.has(item) ? undefined : { ...item, id: undefined }), strings(roots, new Set()));
+    // A signal track is read by its channel name (`animation-value`, `animation-state`), not its id.
+    const next = candidates.filter(item => !kept.has(item) && (named.has(item.id) || channelOf(item) !== undefined && named.has(channelOf(item)!)));
     if (!next.length) break;
     for (const item of next) kept.add(item);
   }
   const keep = <T extends Named>(items: readonly T[]) => items.filter(item => kept.has(item));
+  const drop = <T extends Named>(items: readonly T[]) => items.filter(item => !off.has(item) || kept.has(item));
+  const count = (items: readonly Named[]) => items.length - keep(items).length;
   const removed = {
-    memories: lists.memories.length - keep(lists.memories).length,
-    motions: lists.motions.length - keep(lists.motions).length,
-    clips: lists.clips.length - keep(lists.clips).length,
-    cameras: lists.cameras.length - keep(lists.cameras).length,
+    memories: count(lists.memories), motions: count(lists.motions), clips: count(lists.clips),
+    cameras: count(lists.cameras), reactions: count(lists.reactions), tracks: count(lists.tracks),
   };
   const copy: Room = { ...room };
   if (room.memories) copy.memories = keep(room.memories);
   if (room.motions) copy.motions = keep(room.motions);
-  if (room.animations) copy.animations = { ...room.animations, clips: keep(room.animations.clips), cameras: keep(room.animations.cameras) };
+  if (room.reactions) copy.reactions = drop(room.reactions);
+  if (room.animations) {
+    copy.animations = {
+      ...room.animations,
+      clips: keep(room.animations.clips).map(clip => ({ ...clip, tracks: drop(clip.tracks) })),
+      cameras: keep(room.animations.cameras),
+    };
+  }
   return { room: copy, removed };
 }
 

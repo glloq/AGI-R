@@ -3,6 +3,10 @@ import { findLabScene, labCatalog } from '../src/content/lab-catalog';
 import { roomSchema, type Room } from '../src/content/room';
 import { gameTerminals } from '../src/content/terminals';
 import { describeGameLevel, gameLevel } from '../src/content/game-export';
+import { trajectory } from '../src/core/benchmark-scenarios';
+import { simulateTick } from '../src/runtime/replay';
+import { World } from '../src/runtime/world';
+import { loadLabScenes } from './lab-scenes';
 
 const load = async (key: string) => roomSchema.parse(await findLabScene(key)!.load());
 
@@ -22,19 +26,44 @@ function expectClose(actual: unknown, expected: unknown, path = '') {
 }
 
 describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0092)', () => {
-  it('chaque scène du catalogue se relit à l’identique, en plus petit', async () => {
+  it('chaque scène du catalogue se relit, en plus petit, et un second export ne retire plus rien', async () => {
     for (const scene of labCatalog) {
       const room = roomSchema.parse(await scene.load());
       const level = gameLevel(room);
-      const reference = roomSchema.parse(gameTerminals(room));
-      if (reference.objectives) delete reference.objectives.note;
-      for (const clip of reference.animations?.clips ?? []) delete clip.folder;
-      expectClose(roomSchema.parse(level.room), reference, scene.key);
-      expect(level.bytes.after, scene.key).toBeLessThan(JSON.stringify(reference).length);
-      // Exported again: nothing more to take out.
-      expect(JSON.stringify(gameLevel(roomSchema.parse(level.room)).room), scene.key).toBe(JSON.stringify(level.room));
+      const read = roomSchema.parse(level.room);
+      // The same objects in the same places; only names nobody sees in play may change.
+      expect(read.entities.map(entity => entity.id), scene.key).toEqual(room.entities.map(entity => entity.id));
+      const strip = (entity: Room['entities'][number]) => { const copy: Record<string, unknown> = { ...entity, label: undefined }; if (entity.mesh) copy.mesh = { ...entity.mesh, lock: undefined }; return copy; };
+      expectClose(read.entities.map(strip), room.entities.map(strip), scene.key);
+      expectClose(read.links, room.links, scene.key);
+      for (const [index, entity] of room.entities.entries()) {
+        if (entity.mechanism || entity.inspect) expect(read.entities[index]!.label, `${scene.key} ${entity.id}`).toBe(entity.label);
+      }
+      expect(level.bytes.after, scene.key).toBeLessThan(JSON.stringify(roomSchema.parse(gameTerminals(room))).length);
+      expect(JSON.stringify(gameLevel(read).room), scene.key).toBe(JSON.stringify(level.room));
     }
   });
+
+  it('joué côte à côte avec la salle d’origine, même parcours et mêmes E : le même monde à chaque tick', async () => {
+    const rooms = await loadLabScenes();
+    let pressed = 0;
+    for (const [index, scene] of rooms.entries()) {
+      const original = new World(scene.room);
+      const game = new World(gameLevel(roomSchema.parse(scene.room)).room);
+      const pilot = trajectory(3000 + index);
+      for (let tick = 0; tick < 180; tick++) {
+        const target = tick % 30 === 29 ? original.nearestInteractable() : undefined;
+        // What the player is offered is the same object, under the same name.
+        expect(game.nearestInteractable()?.label, `${scene.key}, tick ${tick}`).toBe(original.nearestInteractable()?.label);
+        if (target) pressed++;
+        const input = { drive: pilot.at(tick), actions: target ? [{ type: 'interact' as const, entity: target.id }] : [] };
+        simulateTick(original, input);
+        simulateTick(game, input);
+        if (tick % 30 === 0 || tick === 179) expectClose(game.snapshot(), original.snapshot(), `${scene.key}, tick ${tick}`);
+      }
+    }
+    expect(pressed).toBeGreaterThan(50);
+  }, 120_000);
 
   it('les valeurs par défaut ne sont pas écrites : le schéma les remet à la lecture', async () => {
     const level = gameLevel(await load('anim-cinematique'));
@@ -63,7 +92,7 @@ describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0092)', (
       objectives: base.objectives ? { ...base.objectives, note: 'Vérifier à l’œil.' } : undefined,
     });
     const level = gameLevel(room);
-    expect(level.removed).toEqual({ memories: 1, motions: 1, clips: 1, cameras: 1 });
+    expect(level.removed).toEqual({ memories: 1, motions: 1, clips: 1, cameras: 1, reactions: 0, tracks: 0 });
     expect(level.room.motions?.map(item => item.id)).toEqual(base.motions!.map(item => item.id));
     expect(level.room.memories?.some(item => item.id === 'oubliee') ?? false).toBe(false);
     expect(level.room.animations!.clips.map(item => item.id)).toEqual(['au-demarrage']);
@@ -77,7 +106,7 @@ describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0092)', (
       // Clips started by a control, a reaction or another clip, never with the level.
       expect(room.animations!.clips.some(clip => !clip.autoplay), key).toBe(true);
       const level = gameLevel(room);
-      expect(level.removed, key).toEqual({ memories: 0, motions: 0, clips: 0, cameras: 0 });
+      expect(level.removed, key).toEqual({ memories: 0, motions: 0, clips: 0, cameras: 0, reactions: 0, tracks: 0 });
     }
   });
 
@@ -85,5 +114,51 @@ describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0092)', (
     const level = gameLevel(await load('terminals'));
     expect(level.room.terminalScenarios).toBeUndefined();
     expect(JSON.stringify(level.room.terminals)).not.toMatch(/"at":|"note":/);
+  });
+
+  it('retire une réaction désactivée, une piste muette ou hors solo, les champs d’édition ; garde le nom de ce que le joueur voit', async () => {
+    const base = await load('reactions');
+    const room: Room = roomSchema.parse({
+      ...base,
+      reactions: [...base.reactions!.map(reaction => ({ ...reaction, group: 'Énigme A' })), { ...base.reactions![0]!, id: 'eteinte', label: 'Éteinte', enabled: false }],
+    });
+    const level = gameLevel(room);
+    expect(level.removed.reactions).toBe(1);
+    expect(level.room.reactions!.map(reaction => reaction.id)).toEqual(base.reactions!.map(reaction => reaction.id));
+    expect(JSON.stringify(level.room)).not.toContain('"group":"Énigme A"');
+    for (const [index, entity] of room.entities.entries()) {
+      const label = level.room.entities[index]!.label;
+      if (entity.mechanism || entity.inspect) expect(label, entity.id).toBe(entity.label);
+    }
+    expect(level.room.reactions!.every(reaction => reaction.label === '-')).toBe(true);
+
+    const lit = await load('anim-eclairage');
+    const clip = lit.animations!.clips.find(item => item.tracks.length >= 2)!;
+    const [first, second, ...others] = clip.tracks;
+    const tracked = gameLevel(roomSchema.parse({
+      ...lit,
+      animations: { ...lit.animations!, clips: lit.animations!.clips.map(item => item !== clip ? item : { ...clip, tracks: [{ ...first!, solo: true, group: 'Lumières', locked: true }, { ...second!, enabled: false }, ...others] }) },
+    }));
+    // A silenced signal track an object reads by its channel name stays (the reader needs it).
+    const read = new Set(lit.entities.map(entity => (entity.mechanism as { channel?: string } | undefined)?.channel).filter(Boolean));
+    const silenced = [second!, ...others];
+    const stays = silenced.filter(track => track.type === 'signal' && read.has(track.channel));
+    expect(stays.length).toBeGreaterThan(0);
+    expect(tracked.removed.tracks).toBe(silenced.length - stays.length);
+    expect(tracked.room.animations!.clips.find(item => item.id === clip.id)!.tracks.map(track => track.id)).toEqual([first!.id, ...stays.map(track => track.id)]);
+    expect(JSON.stringify(tracked.room)).not.toMatch(/"group":"Lumières"|"locked":true/);
+    expect(describeGameLevel(level)).toContain('1 réaction(s) désactivée(s)');
+  });
+
+  it('le plan d’étage ne garde que les rectangles des pièces ; murs, portes et lampes restent des objets', async () => {
+    const room = await load('bureaux');
+    const level = gameLevel(room);
+    const plan = roomSchema.parse(level.room).floorPlan!;
+    expect(plan.rooms.map(item => [item.id, item.x, item.z, item.width, item.depth])).toEqual(room.floorPlan!.rooms.map(item => [item.id, item.x, item.z, item.width, item.depth]));
+    expect([plan.doors.length, plan.pillars.length, plan.lamps.length, plan.partitions.length]).toEqual([0, 0, 0, 0]);
+    expect(room.floorPlan!.doors.length).toBeGreaterThan(0);
+    expect(level.room.entities.filter(entity => entity.structure === 'door').length).toBe(room.entities.filter(entity => entity.structure === 'door').length);
+    // A wall says nothing to the player: its name is not written.
+    expect(level.room.entities.find(entity => entity.structure === 'wall')!.label).toBe('-');
   });
 });
