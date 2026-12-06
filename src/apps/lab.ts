@@ -14,6 +14,7 @@ import { describeError } from '../content/validation-messages';
 import { startSession } from './session';
 import { followActiveKit } from './active-kit';
 import { modelCache } from './active-models';
+import { mountRoomRecovery } from './room-recovery';
 import { sandboxEditorMarkup } from './studio-markup';
 import type { LabEditing } from './lab-editing';
 import type { Room } from '../content/room';
@@ -91,6 +92,15 @@ export function mount(host: HTMLElement) {
   const editStatus = host.querySelector('[data-edit-status]')!;
   let active = false;
   let mounted = true;
+  // A room edited and not exported survives a reload or a crash (docs/39 § 10.6).
+  const recovery = mountRoomRecovery({
+    region: host.querySelector<HTMLElement>('[data-room-drafts]')!,
+    status: editStatus,
+    document: () => editing?.editor.document,
+    edit: async room => { await (await ensureEditing()).edit(room); },
+  });
+  /** Drafts are offered once the first scene runs, then for each scene loaded. */
+  let offered = false;
   edit.onclick = async () => {
     if (!active) return;
     edit.disabled = true;
@@ -170,6 +180,9 @@ export function mount(host: HTMLElement) {
       session.setProfile(profile.value);
       trace.textContent = '';
       describe(selected, station);
+      recovery.loaded(session.world.room.id);
+      void recovery.offer(offered ? session.world.room.id : undefined);
+      offered = true;
       return true;
     } catch (error) {
       scene.value = labCatalog.find(entry => entry.roomId === previous)?.key ?? initial.key;
@@ -234,6 +247,7 @@ export function mount(host: HTMLElement) {
       });
       // An imported model dropped from the catalogue is loaded and drawn at once.
       tools.editor.onChange(() => { if (active) dressModels(); });
+      tools.editor.onChange(() => recovery.changed());
       if (!mounted) tools.dispose();
       return tools;
     });
@@ -291,6 +305,7 @@ export function mount(host: HTMLElement) {
         if (selected.size > 1024 * 1024) throw new Error('Le JSON dépasse 1 Mio.');
         room = roomSchema.parse(parsed);
       }
+      recovery.loaded(room.id);
       await (await ensureEditing()).edit(room);
       editStatus.textContent = `Salle « ${room.title} » ouverte en édition${note}.`;
     } catch (error) {
@@ -301,6 +316,7 @@ export function mount(host: HTMLElement) {
     if (!active) return;
     const room = editing?.editor.document ?? session.world.room;
     download(`${room.id}.json`, JSON.stringify(room, null, 2), 'application/json');
+    recovery.exported(room);
   };
   // For the game (docs/47 § 19): what only the editor reads stays out (terminal test scenarios,
   // positions of dialogue nodes). The answers stay readable in the file: nothing is hidden.
@@ -330,6 +346,7 @@ export function mount(host: HTMLElement) {
       }
       const { bundle, missing, missingModels } = packRoomBundle(room, images, stored);
       download(`${room.id}-avec-images.json`, JSON.stringify(bundle), 'application/json');
+      recovery.exported(room);
       editStatus.textContent = `Salle exportée avec ${bundle.images.length} image(s)${bundle.models?.length ? ` et ${bundle.models.length} modèle(s)` : ''}${missing.length ? ` · ${missing.length} image(s) absente(s) de ce navigateur` : ''}${missingModels.length ? ` · ${missingModels.length} modèle(s) absent(s)` : ''}.`;
     } catch (error) {
       editStatus.textContent = describeError(error);
@@ -407,6 +424,8 @@ export function mount(host: HTMLElement) {
     try {
       const room = roomSchema.parse(JSON.parse(draft.json));
       const tools = await ensureEditing();
+      // Changed before the trip to the plan, never exported: kept as a draft from the start.
+      recovery.unsaved(room.id);
       await tools.edit(room);
       tools.editor.report('Salle rapportée du plan 2D : vous éditez le même monde.');
       return true;
@@ -415,7 +434,10 @@ export function mount(host: HTMLElement) {
       return false;
     }
   }
-  if (fromPlan) void openDraft().then(opened => { if (!opened && mounted) void reset(); });
+  if (fromPlan) void openDraft().then(opened => {
+    if (!opened && mounted) void reset();
+    else if (mounted) { offered = true; void recovery.offer(); }
+  });
   // `edit=1` (the README's Lab link): the scene opens straight in the editor, not in « Tester ».
   // `atelier=<nom>` (docs/39 § 10.4, voie B): the editor, then that atelier.
   else if (params('edit') === '1' || params('atelier')) void reset().then(async started => {
@@ -455,6 +477,7 @@ export function mount(host: HTMLElement) {
     roomModel?.model.dispose();
     textures.dispose();
     modelPanel.dispose();
+    recovery.dispose();
     editing?.dispose();
     if (active) session.dispose();
   };

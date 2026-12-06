@@ -529,6 +529,20 @@ Où elles se lisent : en tête du volet Diagnostic (« À corriger ou à savoir 
 
 **Découpage.** Le volet Diagnostic a son module (`diagnostics.ts`), sorti de `panes.ts`.
 
+### 10.6 Brouillon de secours de la salle (2026-12-06)
+
+Dans le Lab, une salle modifiée (Construire, Animer, Automatiser, Terminaux, plan d'étage, réglages du niveau) n'était gardée que par « Exporter » : un rechargement, un onglet fermé ou un plantage perdait le travail. Désormais :
+
+- Une salle modifiée est écrite dans le magasin `rooms` de la base `agi-r-studio` (version 2, migration additive), une entrée par identifiant de salle. L'écriture a lieu **1,5 s après la dernière modification**, une fois par pause. Elle a lieu aussi tout de suite quand on passe en « Tester », quand on change de scène, quand la page est cachée ou fermée. Gardien commun avec Meshs : `DraftKeeper` (`apps/draft-keeper.ts`), câblé par `apps/room-recovery.ts`.
+- « Modifiée » se juge à l'échéance, une fois par pause : la salle est comparée à ce qu'elle était quand l'éditeur l'a ouverte pour la première fois depuis son chargement. Entrer dans l'éditeur et en sortir sans rien changer n'écrit rien ; revenir par Ctrl+Z à l'état d'origine efface le brouillon. Une salle rapportée du plan 2D compte comme modifiée dès son retour.
+- **Exporter** (la salle, ou la salle avec ses images) l'enregistre dans un fichier : son brouillon est effacé. L'export « pour le jeu » ne l'efface pas, car il retire des données d'édition.
+- Les brouillons sont proposés en bas à gauche de la vue : « Salle « Titre » · n élément(s) · modifiée à HH:MM, non exportée », avec **Reprendre** et **Écarter**. Tous sont proposés à l'ouverture du Lab ; à chaque scène chargée ensuite, seul celui de cette salle l'est. **Reprendre** ouvre la salle dans l'éditeur, comme un fichier de salle. **Écarter** efface le brouillon.
+- Un brouillon est relu par le schéma de salle, avec sa migration : un brouillon refusé n'est pas proposé. Au plus **8** brouillons, les plus récents.
+- Un geste de R‑01 créé dans Animer, comme toute autre donnée de la salle, est donc repris (testé).
+- Non gardés : l'historique d'annulation, la sélection, la vue.
+
+Tests : `tests/draft-keeper.test.ts` (3 : « inchangé » lu à l'échéance, document déjà écrit non réécrit, écarter puis réécrire et adopter) ; `tests/e2e/room-recovery.spec.ts` (geste créé dans Animer, rechargement, Reprendre : le geste est là ; Exporter : le fichier a le geste, plus rien proposé ; Écarter ; entrer puis sortir de l'éditeur sans changement n'écrit rien ; aucune erreur JavaScript).
+
 ## 11. Scènes de référence (lot AN-14)
 
 Sept scènes du catalogue du Lab, faites uniquement de données génériques. Chacune a ses objectifs (docs/15) et un test qui la résout dans le monde (`tests/animation-scenes.test.ts`).
@@ -797,6 +811,7 @@ Ce que le système ne fait pas, dit sans détour.
 - Un préréglage crée son propre clip, en boucle et démarré avec le niveau (sauf quand une animation vide est ouverte : il va dedans) ; pour le commander par un signal, décocher « Démarre avec le niveau ».
 - L'usage d'une animation est déduit, pas choisi : on ne peut pas ranger à la main une animation dans un autre groupe, ni créer ses propres groupes (le champ « dossier » existe toujours, visible en info-bulle).
 - Dans le mode, le catalogue et l'inspecteur d'objet sont retirés : poser ou régler un objet demande de quitter le mode (un clic), la sélection reste.
+- Le brouillon de secours (§ 10.6) garde une salle par identifiant : deux onglets qui modifient la même salle écrivent tour à tour le même brouillon, et le dernier écrit l'emporte. Il ne garde pas l'historique d'annulation.
 - Les vues de l'aperçu cadrent une boîte englobante : une animation qui n'anime rien de situé (sons, signaux) garde la vue en place ; la vue « Robot » suit la doublure, pas le vrai robot.
 - Pas de page à part pour les animations : voir § 10.4.
 - Le robot de l'aperçu est une doublure cinématique : il montre la trajectoire demandée, pas les blocages. « Tester » montre le vrai.

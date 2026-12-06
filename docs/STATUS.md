@@ -1,5 +1,27 @@
 # État du prototype AGI-R
 
+## Lab : brouillon de secours des salles éditées (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `7e5cd24`. Documents : docs/39 § 10.6, ADR 0102.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Avant** : une salle modifiée dans le Lab n'était gardée que par « Exporter ». C'est le cas des gestes de R‑01 faits dans Animer, de la timeline, du câblage, des terminaux et du plan. Un rechargement perdait tout.
+- **Maintenant** : la salle modifiée est écrite 1,5 s après la dernière modification (magasin `rooms` de `agi-r-studio` v2). Elle est aussi écrite en passant en « Tester », en changeant de scène, et quand la page est cachée ou fermée.
+- **Proposition** : en bas à gauche de la vue, avec **Reprendre** ou **Écarter**. Exporter efface le brouillon. Entrer dans l'éditeur et en sortir sans rien changer n'écrit rien. 8 brouillons au plus.
+- **Gardien commun** : `DraftKeeper` est devenu générique (`apps/draft-keeper.ts`) et sert aussi à Meshs.
+- **Mesure** (Chromium, rendu logiciel, une écriture par pause) :
+  - Démo 2 « Bureaux » (115 éléments, 38 Kio de JSON) : comparaison JSON 0,1 ms, écriture 0,3 ms (médianes ; au pire 0,3 et 0,5 ms) ;
+  - « Réveil » et « Hangar » : du même ordre.
+  - Non mesuré sur matériel ancien.
+- **Vérifications** :
+  - `typecheck`, `lint`, import-graph `--check`, `build` 0 ;
+  - vitest complet : 3048 tests passés, 2 ignorés ;
+  - navigateur : `room-recovery` (geste créé dans Animer, rechargement, Reprendre, Exporter, Écarter, éditeur ouvert et fermé sans rien écrire) ;
+  - les specs qui rechargent le Lab (`sandbox`, `animation-editor`, `terminal-editor`, `automation-editor`, `robot-gestures`, `level-settings`, `studio`) : 82/82.
+  - La suite navigateur complète (257 tests) n'a pas été relancée en entier.
+- **Prochaine tâche** : pelure d'oignon de R‑01 dans Animer (silhouette aux clés voisines).
+
 ## Meshs : brouillon de secours (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `60f1321`. Documents : docs/49 § 15 bis, ADR 0101.

@@ -5,12 +5,13 @@ import type { mountSandboxEditor } from '../sandbox-editor';
 import type { startSession } from '../session';
 import type { StoredModel } from '../../loading/model-store';
 import type { MeshDraft } from '../../loading/mesh-asset-store';
+import type { MeshAsset } from '../../content/mesh-asset';
 import { button, h } from '../terminal-editor/dom';
 import { mountInspector } from './inspector';
 import { mountLibrary } from './library';
 import { MeshEditorModel, meshModes, type MeshMode } from './model';
 import { AssetLibrary, download, exportForBlender, importGlb, newAssetId, nowIso, publishAsset } from './persistence';
-import { DraftKeeper } from './recovery';
+import { DraftKeeper } from '../draft-keeper';
 import { mountViewport } from './viewport';
 import { mountTopBar } from './topbar';
 
@@ -42,10 +43,13 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   // Work not saved yet survives a reload or a crash (docs/49 § 15 bis): a draft written when the
   // changes pause, offered back when the atelier opens.
   const drafts = () => import('../../loading/mesh-asset-store');
-  const keeper = new DraftKeeper({
-    write: async draft => (await drafts()).storeDraft(draft),
+  const keeper = new DraftKeeper<MeshAsset>({
+    write: async draft => (await drafts()).storeDraft({ asset: draft.doc, at: draft.at }),
     clear: async id => (await drafts()).clearDraft(id),
-  }, { failed: error => model.report(`Brouillon de secours non écrit : ${describeError(error)}. Enregistrez (Ctrl+S) pour ne rien perdre.`) });
+  }, {
+    // An emptied asset is nothing to recover: the draft before it stays.
+    worth: asset => asset.nodes.length > 0,
+    failed: error => model.report(`Brouillon de secours non écrit : ${describeError(error)}. Enregistrez (Ctrl+S) pour ne rien perdre.`) });
 
   // ——— Header ———
   const title = h('strong', { className: 'mesh-title' });

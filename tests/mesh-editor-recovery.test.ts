@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { MeshEditorModel } from '../src/apps/mesh-editor/model';
-import { DraftKeeper, type DraftStore } from '../src/apps/mesh-editor/recovery';
+import { DraftKeeper, type DraftStore } from '../src/apps/draft-keeper';
 import type { MeshAsset } from '../src/content/mesh-asset';
 import { migrateMeshAsset } from '../src/content/mesh-asset';
 
@@ -18,11 +18,11 @@ function rig(failing = false) {
   const timers = new Map<number, () => void>();
   let next = 0;
   const errors: unknown[] = [];
-  const backend: DraftStore = {
+  const backend: DraftStore<MeshAsset> = {
     write: async draft => {
       if (failing) throw new Error('quota');
-      log.push(`write ${draft.asset.id}`);
-      store.set(draft.asset.id, { asset: structuredClone(draft.asset), at: draft.at });
+      log.push(`write ${draft.doc.id}`);
+      store.set(draft.doc.id, { asset: structuredClone(draft.doc), at: draft.at });
     },
     clear: async id => {
       log.push(`clear ${id}`);
@@ -32,6 +32,7 @@ function rig(failing = false) {
   let minute = 0;
   const keeper = new DraftKeeper(backend, {
     delay: 1500,
+    worth: asset => asset.nodes.length > 0,
     now: () => `2026-12-06T10:${String(minute++).padStart(2, '0')}:00.000Z`,
     setTimer: run => { timers.set(++next, run); return next; },
     clearTimer: id => timers.delete(id as number),
