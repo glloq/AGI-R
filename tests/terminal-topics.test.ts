@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { migrateRoom, roomSchema, type Room } from '../src/content/room';
 import { terminalsLabRoom } from '../src/content/terminals-lab';
+import { lintTerminals } from '../src/content/terminal-lint';
+import { refChoices, termKinds } from '../src/content/terminal-parts';
+import { blockSentence, conditionSentence, topicSentence } from '../src/content/terminal-sentences';
 import { blockCycle, expandedTerms, type TerminalProgramInput } from '../src/content/terminals';
 import { TerminalEngine } from '../src/runtime/terminal-engine';
 import { TerminalSimulator } from '../src/runtime/terminal-sim';
@@ -181,5 +184,55 @@ describe('fils de discussion (docs/49)', () => {
     expect(parsed.success).toBe(true);
     const old = { ...terminalsLabRoom(), schemaVersion: 43 };
     expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 44 });
+  });
+});
+
+describe('fils de discussion : catalogue, phrases, vérification (docs/49, F2)', () => {
+  it('les pièces de condition lisent les autres onglets : zones, objectifs, blocs, fils, portes logiques du câblage', () => {
+    const base = roomWith({
+      blocks: [{ id: 'ready', label: 'Prêt', if: { zone: 'console-zone', is: true } }],
+      topics: [{ id: 'first', label: 'Première rencontre', response: say('r', 'Bonjour.') }],
+    });
+    const room = roomSchema.parse({ ...base, entities: [...base.entities,
+      { id: 'both', label: 'Porte et plaque', position: [0, 0.05, 1], size: [0.1, 0.1, 0.1], color: '#486572', solid: false, mechanism: { type: 'and' } }] });
+    const context = { room, program: room.terminals![0]! };
+    for (const key of ['zone', 'objective', 'block', 'topic']) expect(termKinds.some(kind => kind.key === key)).toBe(true);
+    expect(refChoices(context, 'zone').map(([id]) => id)).toEqual(['center-plate', 'console-zone']);
+    expect(refChoices(context, 'objective')).toEqual([['door-step', 'Ouvrir la porte'], ['plate-step', 'Monter sur la plaque']]);
+    expect(refChoices(context, 'block')).toEqual([['ready', 'Prêt']]);
+    expect(refChoices(context, 'topic')).toEqual([['first', 'Première rencontre']]);
+    // A gate of the wiring is offered after the objects and the memories: reused, not rewritten.
+    expect(refChoices(context, 'signal-flag').at(-1)).toEqual(['both', 'Porte et plaque (câblage)']);
+  });
+
+  it('une condition, un fil, un bloc se lisent en une phrase', () => {
+    const room = roomWith({
+      blocks: [{ id: 'ready', label: 'Prêt', if: { all: [{ memory: 'door-open', is: true }, { any: [{ zone: 'console-zone', is: true }, { not: { objective: 'plate-step', done: true } }] }] } }],
+      topics: [
+        { id: 'first', label: 'Première', priority: 10, if: { count: 'visits', compare: 'equal', value: 1 }, response: say('r', 'Enchantée.') },
+        { id: 'go', label: 'Allons-y', when: 'live', if: { block: 'ready', is: true }, once: false, response: { id: 'r', text: [], goto: { dialogue: 'welcome' } } },
+      ],
+    });
+    const program = room.terminals![0]!;
+    expect(blockSentence(room, program, program.blocks[0]!)).toBe('« Prêt » = « Porte ouverte » est à oui et (le robot est dans « Devant la console » ou pas : l’étape « Monter sur la plaque » est atteinte)');
+    expect(topicSentence(room, program, program.topics[0]!)).toBe('À la connexion, si visites du terminal : vaut 1 : répond « Enchantée. » (une seule fois, priorité 10)');
+    expect(topicSentence(room, program, program.topics[1]!)).toMatch(/^Dès que « Prêt » est vrai : ouvre la conversation « .+ » \(à chaque fois\)$/);
+    expect(conditionSentence(room, program, { topic: 'first', told: false })).toBe('le fil « Première » n’a pas encore été raconté');
+    expect(conditionSentence(room, program, undefined)).toBe('toujours');
+  });
+
+  it('vérifier : « dès que » sans condition, bloc jamais lu, fil caché par un autre', () => {
+    const room = roomWith({
+      blocks: [{ id: 'unused', label: 'Inutile', if: { zone: 'console-zone', is: true } }],
+      topics: [
+        { id: 'always', label: 'Toujours', priority: 5, once: false, response: say('r', 'Salut.') },
+        { id: 'hidden', label: 'Caché', priority: 1, response: say('r', 'Jamais.') },
+        { id: 'now', label: 'Tout de suite', when: 'live', response: say('r', 'Maintenant.') },
+      ],
+    });
+    const messages = lintTerminals(room).map(item => item.message).join('\n');
+    expect(messages).toMatch(/« Tout de suite » est « dès que » sans condition/);
+    expect(messages).toMatch(/« Inutile » n’est lu par aucun fil/);
+    expect(messages).toMatch(/« Caché » n’est jamais raconté : « Toujours »/);
   });
 });
