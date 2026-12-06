@@ -86,6 +86,8 @@ export interface AnimationSnapshot {
   order: number;
   clips: Record<string, { s: PlayerStatus; h: number; d: number; g: number; w: number; m: number; o: number; f: number }>;
   controllers: Record<string, number>;
+  /** Solids held away from where their clips put them (see `snapshot`). */
+  held?: Record<string, [number, number, number]>;
 }
 
 export interface AnimationLogEntry { readonly time: number; readonly clip: string; readonly what: string }
@@ -912,7 +914,19 @@ export class AnimationEngine {
       const flags = (player.queued ? FLAG.queued : 0) | (player.error ? FLAG.error : 0) | (player.reverse ? FLAG.reverse : 0) | (player.fresh ? FLAG.fresh : 0) | (player.scrubbed ? FLAG.scrubbed : 0);
       clips[player.clip.clip.id] = { s: player.status, h: player.head, d: player.delay, g: player.gate, w: player.wait, m: player.mark, o: player.order, f: flags };
     }
-    return { order: this.order, clips, controllers: Object.fromEntries(this.controllers.map(controller => [controller.entity, controller.edges])) };
+    // A solid is normally where its clips put it, and its place derives from the play positions.
+    // An obstacle can hold it elsewhere when no playing clip can be held back instead (a stop, a
+    // seek, an interruption moved its clip away): that place is saved, or a reload would put the
+    // solid in the obstacle (the robot) and refuse the save.
+    let held: Record<string, [number, number, number]> | undefined;
+    for (const group of this.compiled.functional) {
+      if (group.property !== 'motion.offset') continue;
+      const value = this.evaluate(group, this.result) as readonly number[];
+      const current = this.offsets.get(group.target)!;
+      if (Math.abs(value[0]! - current[0]) < 1e-9 && Math.abs(value[1]! - current[1]) < 1e-9 && Math.abs(value[2]! - current[2]) < 1e-9) continue;
+      (held ??= {})[group.target] = [current[0], current[1], current[2]];
+    }
+    return { order: this.order, clips, controllers: Object.fromEntries(this.controllers.map(controller => [controller.entity, controller.edges])), ...(held ? { held } : {}) };
   }
 
   /**
@@ -924,6 +938,7 @@ export class AnimationEngine {
     const stateful = new Map(this.stateful.map(player => [player.clip.clip.id, player]));
     const controllers = new Map(this.controllers.map(controller => [controller.entity, controller]));
     if (!Object.keys(state.clips).every(id => stateful.has(id)) || !Object.keys(state.controllers).every(id => controllers.has(id))) return false;
+    if (state.held && !Object.keys(state.held).every(id => this.offsets.has(id))) return false;
     for (const [id, saved] of Object.entries(state.clips)) {
       const player = stateful.get(id)!;
       if (saved.g >= player.clip.gates.length) return false;
@@ -944,10 +959,11 @@ export class AnimationEngine {
     }
     for (const [id, edges] of Object.entries(state.controllers)) controllers.get(id)!.edges = edges;
     this.order = state.order;
-    // Solids are where their clips put them: positions derive from play positions, never saved twice.
+    // Solids are where their clips put them (positions derive from play positions), except those
+    // the save shows held elsewhere by an obstacle.
     for (const group of this.compiled.functional) {
       if (group.property !== 'motion.offset') continue;
-      const value = this.evaluate(group, this.result) as readonly number[];
+      const value = state.held?.[group.target] ?? this.evaluate(group, this.result) as readonly number[];
       const current = this.offsets.get(group.target)!;
       current[0] = value[0]!; current[1] = value[1]!; current[2] = value[2]!;
     }

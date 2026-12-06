@@ -1,5 +1,31 @@
 # État du prototype AGI-R
 
+## Moteur d'animation : salles et commandes au hasard ; solides retenus sauvegardés (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `53b36d1`. Document : docs/39 (§ instantané).
+
+**État : implémenté et testé (unitaire).**
+
+- **`tests/animation-chaos.test.ts`** : des salles d'animations tirées au hasard, à graine fixe. Chaque salle a 2 à 6 clips qui combinent :
+  - pistes : déplacements de solides, lumières, signaux, sous-séquences ;
+  - événements : sons, commandes d'autres clips, attentes de signal et de fin de clip avec délai ;
+  - actions du robot : gestes, regard, lampe, aller, tourner ;
+  - réglages : boucles, retards, vitesses, priorités, groupes exclusifs.
+
+  Elles reçoivent des commandes au hasard : lire, arrêter, mettre en pause, déplacer la tête de lecture, remettre au début, appuyer sur les interrupteurs, conduire le robot. À chaque pas : rien ne lève d'erreur, les têtes de lecture et toutes les places restent finies. Quatre fois par partie, la sauvegarde passe par JSON et est relue ; les deux parties reçoivent ensuite les mêmes commandes et doivent rester identiques.
+- **Défaut trouvé : sauvegarde refusée au rechargement.** Le scénario :
+  1. un solide animé bouge ;
+  2. le robot prend sa place de départ ;
+  3. le clip est arrêté, et le solide ne peut pas revenir.
+
+  Le solide restait retenu par le robot, mais la sauvegarde ne gardait que la tête de lecture. Au rechargement, le solide était remis à la place donnée par son clip, dans le robot, et `World.load` refusait toute la sauvegarde. La place des solides retenus est maintenant sauvegardée (`animations.held`, facultatif : les anciennes sauvegardes restent lisibles, celles sans solide retenu sont inchangées). Un test ciblé échoue sans le correctif.
+- **Générateur vérifié** : plus de 80 % des salles tirées passent le schéma (71 % au premier essai : piste robot en double, noms de signaux répétés, sous-séquence avec des actions du robot, corrigés dans le générateur).
+- **Chasse non commitée** : 300 graines de 600 pas, toutes vertes ; la suite commitée en fait 16 (environ 2 s).
+- **Vérifications** :
+  - `typecheck`, `lint`, `import-graph --check` : sans erreur ;
+  - vitest : 2 919 passés, 2 ignorés.
+- **Prochaine tâche** : étendre les suites au hasard aux réactions (Automatiser), puis biseau, ou ancres et collisions (fin de M10).
+
 ## Atelier Meshs : publier ce que les suites laissent ; plus de −0 dans les documents (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `d472163`.

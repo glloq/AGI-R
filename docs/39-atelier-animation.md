@@ -379,7 +379,7 @@ Une action qui dure (`goto`, `turn`) tient le clip à une porte : la tête de le
 
 ## 9. Sauvegarde et rejeu
 
-L'instantané du monde porte l'état des lecteurs (statut, tête de lecture, retard, porte tenue, ordre de départ) et des convoyeurs. Il est absent quand tout est au repos. Les clips d'ambiance n'y sont pas : ils se recalculent depuis le temps. `tests/animation-engine.test.ts` et `tests/animation-scenes.test.ts` vérifient qu'un monde restauré au milieu d'un clip finit dans le même état qu'un monde qui n'a pas été interrompu.
+L'instantané du monde porte l'état des lecteurs (statut, tête de lecture, retard, porte tenue, ordre de départ) et des convoyeurs. Il est absent quand tout est au repos. Les clips d'ambiance n'y sont pas : ils se recalculent depuis le temps. `tests/animation-engine.test.ts` et `tests/animation-scenes.test.ts` vérifient qu'un monde restauré au milieu d'un clip finit dans le même état qu'un monde qui n'a pas été interrompu. Un solide animé est normalement là où ses clips le mettent : sa place se déduit des têtes de lecture. Il peut pourtant en être tenu à l'écart. C'est le cas quand un arrêt, un saut de tête de lecture ou une interruption lui demande de bouger alors que le robot ou un autre obstacle est en travers, et qu'aucun clip en lecture ne peut être retenu à la place. Sa place est alors sauvegardée (`held`, facultatif) : sinon le rechargement le mettrait dans l'obstacle et refuserait la sauvegarde. `tests/animation-chaos.test.ts` tire des salles et des commandes au hasard (300 graines de 600 pas en chasse) et vérifie qu'une partie relue de sa sauvegarde continue à l'identique.
 
 ## 10. Mode « Animer » du Studio
 
