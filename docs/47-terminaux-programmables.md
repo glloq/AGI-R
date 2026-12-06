@@ -1,5 +1,7 @@
 # Terminaux programmables
 
+> **2026-12-06** — audit UX de l'interface auteur : [docs/48](48-audit-ux-terminaux.md) (constats, besoins, refonte proposée en lots U1–U7).
+
 Date : 2026-12-05. Branche `claude/gifted-hopper-8nghgz`. Décision : [ADR 0088](adr/0088-terminaux-programmables.md).
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût mesuré sur la machine de développement (non qualifiant, docs/03). Pas qualifié sur matériel. Aucun auteur humain ne l'a encore essayé.**

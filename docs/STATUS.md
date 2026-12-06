@@ -1,5 +1,15 @@
 # État du prototype AGI-R
 
+## Audit UX de la gestion des terminaux (docs/48) (2026-12-06)
+
+**État : étude seulement. Aucun code modifié par l'audit ; rien n'est implémenté de la refonte proposée.**
+
+- **Demande** : « toute la logique UI et UX est vraiment nulle » — audit complet de l'interface de gestion des terminaux pour mieux définir les besoins et comment y accéder.
+- **Méthode** : parcours dans l'application construite (1 440 × 900 et 1 366 × 768, scène « Terminaux programmables » et salle vide), 15 captures (`docs/assets/audit-terminaux/`), lecture des points d'entrée, mesure des commandes par onglet.
+- **Constats principaux** : deux modèles de terminal qui s'ignorent (champs de l'inspecteur sans effet quand un programme existe) ; aucun lien de l'objet vers son programme (`open(entity)` jamais appelé) ; la page cache la salle ; 10 onglets + un arbre + un inspecteur de références ; 85 à 93 commandes visibles à la fois ; identifiants, chemins internes et valeurs anglaises à l'écran ; « mot de passe → porte » en au moins une vingtaine d'actions sur trois ateliers ; tout pensé pour plusieurs terminaux alors qu'il n'y en a qu'un par niveau.
+- **Proposition** : entrée par l'objet, « terminal du niveau », 7 sections en phrases, aperçu du jeu permanent, création guidée par rôle, recettes pour relier la salle ; 7 lots U1–U7 avec critères d'acceptation ; 5 décisions à prendre par l'auteur (docs/48 § 8).
+- **Prochaine tâche** : décisions du § 8, puis lots U1 et U2.
+
 ## « Tester » depuis un atelier : le jeu prend la fenêtre (2026-12-06)
 
 Base `c5a365a` (`main`), branche `claude/gifted-hopper-8nghgz`.
