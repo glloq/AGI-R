@@ -1,6 +1,6 @@
 # Produit final : le jeu autonome — décisions structurantes et travail à faire
 
-Date : 2026-12-06. Statut : **proposition**, à valider (les points « à décider » attendent l'auteur du projet). Aucun code modifié.
+Date : 2026-12-06. Statut : **décisions acceptées le 2026-12-06** ([ADR 0096](adr/0096-produit-final-jeu-autonome.md)) ; les trois choix ouverts ont été tranchés par l'auteur du projet (DP2, DP7, DP10). Budgets DP8 à confirmer par mesure.
 
 ## Objectif
 
@@ -49,7 +49,7 @@ Chaque décision deviendra un ADR quand elle sera validée (prochain numéro lib
   - Le manifeste donne l'identifiant et la version de la campagne, l'ordre des salles, la salle de départ, les passages entre salles et la version du moteur visée.
   - Les niveaux sont compilés en `.agir`, ou en `.json` quand ils n'ont pas de ressource.
 - La campagne actuelle, écrite en TypeScript, est convertie une fois en données de campagne éditables dans le Studio. Plus aucune campagne n'est écrite en code.
-- **À décider** : un fichier unique pour toute la campagne (un `.agir` de campagne) ou un manifeste plus un fichier par niveau, chargés à l'entrée de chaque salle. Recommandation : **un fichier par niveau**. On ne télécharge que la salle en cours et la suivante, le cache HTTP fait le reste, et l'entrée dans une salle reste mesurable.
+- **Décidé : un manifeste plus un fichier par niveau**, chargé à l'entrée de chaque salle (la suivante peut être préchargée). On ne télécharge que ce qui sert, le cache HTTP fait le reste, et l'entrée dans une salle reste mesurable.
 
 **DP3 — Compiler, c'est le travail du créateur, pas du joueur.**
 - Tout ce qui se déduit des données est fait à l'export : retrait du non-utilisé (ADR 0092 et 0093), images ≤ 1024 px en WebP (ADR 0094), salles déjà générées depuis leur plan, masques de faces cachées du kit, liste des besoins du niveau (`levelNeeds` / `compileLevel`), version de schéma courante.
@@ -84,7 +84,7 @@ Chaque décision deviendra un ADR quand elle sera validée (prochain numéro lib
 - Écran de démarrage, menu (Continuer, Nouvelle partie, Réglages, Aide), HUD minimal, carnet, pause.
 - Rien qui vienne du Lab : pas d'en-tête d'atelier, pas de « Charger » ni d'« Exporter », pas de lien vers le Studio.
 - Les points de test (`expose`) passent derrière un drapeau de build absent du paquet publié, ou bien vers un module de test chargé seulement par les tests navigateur.
-- **À décider** : faut-il garder un moyen discret d'ouvrir le Studio depuis le jeu (par exemple une adresse séparée) ? Recommandation : **non**, une adresse séparée pour le Studio.
+- **Décidé : aucun accès au Studio depuis le jeu.** Le Studio a sa propre adresse (DP10).
 
 **DP8 — Un contrat de poids et de temps pour le jeu, vérifié en CI.** Valeurs proposées, à ajuster par ADR après mesure sur matériel :
 - JavaScript initial ≤ 350 Ko compressés, Three.js compris, contre 520 aujourd'hui ;
@@ -102,8 +102,8 @@ Chaque décision deviendra un ADR quand elle sera validée (prochain numéro lib
 
 **DP10 — Publication.**
 - Site statique.
-- **À décider** : le jeu à la racine du site et le Studio sous `/studio/`, ou deux sites séparés ? Faut-il un **mode hors ligne** (service worker et cache du paquet) ?
-- Recommandation : le jeu à la racine et le Studio sous `/studio/`, sur le même dépôt, sans hors-ligne pour la première version (à ajouter ensuite, le paquet s'y prête).
+- **Décidé : le jeu à la racine du site, le Studio sous `/studio/`**, même dépôt, même build.
+- **Décidé : pas de mode hors ligne dans la première version.** Le format (un fichier par niveau, versionné) permettra de l'ajouter ensuite avec un service worker.
 
 **DP11 — Ce qui reste au Studio seulement.**
 - Les migrations, l'éditeur, les ateliers (animation, automatisation, terminaux), « Pourquoi ? », les bancs de mesure, le plan 2D, l'import et l'export Blender, l'encodeur WebP, les scènes de démonstration et techniques.
@@ -120,7 +120,7 @@ Ordre proposé. Chaque lot doit fournir des tests, une mesure avant/après et un
 
 | Lot | Contenu | Dépend de | Fini quand |
 |---|---|---|---|
-| **G0** | Valider DP1 à DP12 (ADR 0096 et suivants). Arrêter les budgets DP8. | — | ADR acceptés |
+| **G0** | Valider DP1 à DP12 (ADR 0096). Arrêter les budgets DP8. | — | ✅ décisions acceptées (ADR 0096) ; budgets DP8 à confirmer par la mesure de G9 |
 | **G1** | Assainir le socle : une seule table des profils (C8) ; le comparateur des signaux sorti des migrations (C1) ; les salles livrées en version courante (C2) ; un chargeur de niveau unique et `ValidRoom` (C3, C4) | G0 | `play` n'atteint plus aucune migration ; une seule validation par niveau ; tests d'empreinte identiques |
 | **G2** | Point d'entrée du jeu séparé (DP1) : `game.html`, `apps/game/`, graphe vérifié en CI, test de budget du paquet | G1 | Le build produit deux sorties ; le jeu n'atteint aucun module du Studio ; la mesure réseau est enregistrée |
 | **G3** | Paquet de jeu (DP2, DP3) : format du manifeste de campagne (schéma versionné), « Exporter le jeu » dans le Studio, compilation des niveaux (P1, P3 : faces cachées, plans générés, besoins), refus des versions étrangères | G1 | La campagne actuelle est exportée par le Studio et jouée par le jeu avec un rejeu identique (même monde, mêmes noms proposés) |

@@ -4,13 +4,13 @@
 
 Base `8921abf`, branche `claude/loving-hopper-lekix9`.
 
-**État : proposition, à valider. Aucun code modifié.** Document : [docs/48-produit-final-jeu.md](48-produit-final-jeu.md).
+**État : décisions acceptées (ADR 0096), rien d’implémenté.** Document : [docs/48-produit-final-jeu.md](48-produit-final-jeu.md).
 
 - **Demande** : lister le travail et les décisions structurantes pour le produit fini : un jeu pour navigateur léger, autonome (pas de Lab ni d'en-tête d'atelier), qui garde des mécaniques complexes sans coût quand un niveau ne les utilise pas. Le créateur exporte, le joueur joue.
 - **Mesure** (build de production, `#/play`, rendu logiciel, non qualifiante) : 538 Ko compressés avant la première image jouable (JavaScript 520 Ko, 27 requêtes), vue prête en 6,1 s, tas 20,7 Mo.
 - **Décisions proposées** : DP1 deux points d'entrée (jeu, Studio) sur le même moteur ; DP2 le jeu ne lit que le paquet exporté par le Studio (manifeste de campagne et niveaux compilés) ; DP3 compilation à l'export, aucune migration dans le jeu ; DP4 registre des mécaniques chargées par famille selon le niveau ; DP5 décor et ressources selon le niveau ; DP6 aucun état de navigateur du créateur ; DP7 interface de jeu sans atelier ni points de test ; DP8 contrat de poids et de temps en CI (≤ 350 Ko de JavaScript initial proposé) ; DP9 sauvegarde liée à la campagne ; DP10 publication (jeu à la racine, Studio sous `/studio/`) ; DP11 ce qui reste au Studio ; DP12 aucun indice perdu.
 - **Lots** G0 (valider) à G10 (publier) ; G1 assainissement du socle d'abord.
-- **À décider par l'auteur** : un fichier par niveau ou un fichier de campagne ; accès au Studio depuis le jeu ; hors ligne.
+- **Décidé par l’auteur** ([ADR 0096](adr/0096-produit-final-jeu-autonome.md)) : un fichier par niveau ; aucun accès au Studio depuis le jeu (jeu à la racine, Studio sous `/studio/`) ; pas de hors-ligne en première version. Prochain ADR libre : 0097.
 
 ## Étude : nouvelles pistes d'optimisation sur cinq axes (2026-12-06)
 
