@@ -311,3 +311,31 @@ Une clé peut nommer un **son** (`sound`), entendu quand le geste atteint la cl�
   Ces aperçus passent par un lecteur de sons de l’atelier, soumis au même réglage « Son ».
 - **Tests** : 3 tests unitaires (schéma et migration, clés franchies et ordre, geste coupé), et le parcours navigateur de § 12.4.
 - **Mesure** : aucun rendu en plus ; le coût est un filtre de 16 clés au plus par mise à jour des humeurs. Non qualifié sur matériel (son compris).
+
+### 12.7 Outils d’animation des gestes (2026-12-06)
+
+Ce qu’un animateur attend pour composer, sans changer le schéma (v45) :
+
+| Outil | Ce qu’il fait | Écrit |
+|---|---|---|
+| **Temps** (curseur) | montre sur le robot la pose à n’importe quel instant du geste, entre les clés | rien (vue seulement) |
+| **Durée (s)** | plus vite ou plus lentement : toutes les clés gardent leur place relative, au centième de seconde ; refusé si deux clés se rejoindraient | une étape |
+| **Dupliquer** | une copie « … (copie) » juste après, choisie : le départ d’une variante | une étape |
+| **Miroir** | la gauche devient la droite : tête tournée et penchée, coque penchée et glissée de l’autre côté, chenilles échangées ; « gauche » et « droite » échangés dans le nom. Deux miroirs rendent l’original | une étape |
+| **Copier la pose / Coller** | les canaux d’une clé, collés sur une autre clé (du même geste ou d’un autre). L’instant, l’arrivée et le son de la clé restent les siens | une étape (coller) |
+| **Repos** | tous les canaux de la clé à zéro | une étape |
+
+Fonctions pures dans `content/animation/gesture.ts` : `duplicateGesture`, `mirrorGesture` (et `mirrorKey`, `mirrorLabel`), `retimeGesture`, `keyPose`, `withPose`. Les bornes des canaux échangés ou inversés par le miroir sont symétriques, donc un miroir est toujours valide.
+
+Tests :
+- `tests/robot-gesture.test.ts`, 4 tests :
+  - miroir pose par pose aux instants clés et entre eux ;
+  - durée, avec la pose à l’instant mis à l’échelle égale à l’originale ;
+  - dupliquer, limite de 16 ;
+  - copier et coller, repos.
+- `tests/e2e/robot-gestures.spec.ts`, un parcours :
+  - pose à 0,2 s entre deux clés ;
+  - durée doublée ;
+  - pose copiée puis remise au repos ;
+  - copie en miroir, puis Ctrl+Z.
+

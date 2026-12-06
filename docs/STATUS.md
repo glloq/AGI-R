@@ -1,5 +1,27 @@
 # État du prototype AGI-R
 
+## Animer : outils d'animation des gestes de R-01 (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `cd6edc4`. Document : docs/36 § 12.7. Schéma inchangé (v45).
+
+**État : implémenté et testé (unitaire, navigateur). Non qualifié matériel.**
+
+- **Curseur « Temps »** : la pose entre les clés, sur le robot de la vue, sans rien écrire.
+- **Durée du geste** : toutes les clés à l'échelle, au centième ; refus si deux clés se rejoignent.
+- **Dupliquer**, **Miroir** (gauche ↔ droite, nom compris ; deux miroirs = l'original).
+- **Clé** : « Copier la pose », « Coller » (même geste ou un autre), « Repos ».
+- Chaque changement = une étape d'annulation.
+- **Tests** : `tests/robot-gesture.test.ts` (17, dont 4 nouveaux) ; `tests/e2e/robot-gestures.spec.ts` (3, dont 1 nouveau).
+- **Vérifications** :
+  - `typecheck`, `lint` ;
+  - vitest complet ;
+  - navigateur : `robot-gestures` et `animation-editor` (16/16).
+- **Limites** :
+  - pas de courbes par canal (une arrivée par clé) ;
+  - pas de déplacement d'une clé à la souris sur une frise (instant au clavier) ;
+  - le presse-papiers de pose vit le temps de l'atelier.
+- **Prochaine tâche** : frise des clés du geste glissable (instant à la souris), ou aperçu du geste dans la Timeline à l'échelle de la piste Robot.
+
 ## Meshs : pivot des pièces mobiles au gizmo (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `f9d9968`. Document : docs/49 § 7.6.

@@ -138,3 +138,77 @@ export function insertGestureKey(gesture: RobotGesture, index: number): { gestur
   keys.splice(index + 1, 0, { ...from, t: Math.round(t * 100) / 100 });
   return { gesture: { ...gesture, keys }, index: index + 1 };
 }
+
+/**
+ * A copy of a gesture, named « … (copie) », placed after it: the start of a variant. Its keys,
+ * sounds included, are the same.
+ */
+export function duplicateGesture(gestures: Gestures, id: string): { gestures: RobotGesture[]; id: string } | string {
+  const list = gestures ?? [];
+  const source = list.find(gesture => gesture.id === id);
+  if (!source) return 'Ce geste n’existe plus.';
+  if (list.length >= GESTURE_LIMITS.gestures) return `Une salle a au plus ${GESTURE_LIMITS.gestures} gestes.`;
+  const label = `${source.label.slice(0, 32)} (copie)`;
+  const copy = { id: gestureIdOf(label, new Set(list.map(gesture => gesture.id))), label, keys: source.keys.map(key => ({ ...key })) };
+  const index = list.indexOf(source);
+  return { gestures: [...list.slice(0, index + 1), copy, ...list.slice(index + 1)], id: copy.id };
+}
+
+/** Channels exchanged by a left-right mirror, and those whose sign turns (all bounds are symmetric). */
+const MIRROR_SWAP = [['leftLift', 'rightLift'], ['leftPitch', 'rightPitch']] as const;
+const MIRROR_SIGN = ['yaw', 'headRoll', 'roll', 'shift'] as const;
+
+/** A key seen in a mirror: left becomes right (head turned and leaning the other way, tracks swapped). */
+export function mirrorKey(key: GestureKey): GestureKey {
+  const next: GestureKey = { ...key };
+  for (const id of MIRROR_SIGN) if (key[id] !== undefined && key[id] !== 0) next[id] = -key[id]!; else delete next[id];
+  for (const [a, b] of MIRROR_SWAP) {
+    delete next[a];
+    delete next[b];
+    if (key[b] !== undefined) next[a] = key[b];
+    if (key[a] !== undefined) next[b] = key[a];
+  }
+  return next;
+}
+
+/** The gesture's label seen in a mirror: « gauche » and « droite » exchanged. */
+export function mirrorLabel(label: string) {
+  const swapped = label.replace(/gauche|droite/gi, word => {
+    const other = word.toLowerCase() === 'gauche' ? 'droite' : 'gauche';
+    return word[0] === word[0]!.toUpperCase() ? other[0]!.toUpperCase() + other.slice(1) : other;
+  });
+  return swapped;
+}
+
+/** The whole gesture mirrored left to right (same times, sounds and arrivals). */
+export function mirrorGesture(gesture: RobotGesture): RobotGesture {
+  return { ...gesture, keys: gesture.keys.map(mirrorKey) };
+}
+
+/**
+ * The gesture played faster or slower: every key's time scaled so that the last key falls at
+ * `duration` seconds (rounded to the hundredth). Refused when two keys would meet.
+ */
+export function retimeGesture(gesture: RobotGesture, duration: number): RobotGesture | string {
+  const length = gestureDuration(gesture);
+  if (!(length > 0)) return 'Un geste d’une seule clé à 0 s n’a pas de durée à changer : ajoutez une clé.';
+  if (!(duration > 0) || duration > GESTURE_LIMITS.duration) return `La durée d’un geste va de 0,01 à ${GESTURE_LIMITS.duration} s.`;
+  const factor = duration / length;
+  const keys = gesture.keys.map(key => ({ ...key, t: Math.round(key.t * factor * 100) / 100 }));
+  if (keys.some((key, k) => k > 0 && key.t <= keys[k - 1]!.t)) return 'Trop court : deux clés se rejoindraient (au centième de seconde).';
+  return { ...gesture, keys };
+}
+
+/** The pose of a key alone (its channels, without time, arrival or sound): what « Copier la pose » keeps. */
+export function keyPose(key: GestureKey): Partial<Record<GestureChannelId, number>> {
+  const pose: Partial<Record<GestureChannelId, number>> = {};
+  for (const id of gestureChannelIds) if (key[id] !== undefined && key[id] !== 0) pose[id] = key[id];
+  return pose;
+}
+
+/** A key given a pose: its channels replaced by `pose` (an empty pose is rest), time, arrival and sound kept. */
+export function withPose(key: GestureKey, pose: Partial<Record<GestureChannelId, number>>): GestureKey {
+  const next: GestureKey = { ...key };
+  for (const id of gestureChannelIds) delete next[id];
+  return { ...next, ...keyPose(pose as GestureKey) };
+}

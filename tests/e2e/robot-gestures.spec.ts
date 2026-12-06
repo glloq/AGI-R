@@ -116,3 +116,57 @@ test('Automatiser : une réaction fait faire un geste de R-01, et « Essayer » 
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
   await expect(canvas).toHaveAttribute('data-robot-mood', 'gesture', { timeout: 20_000 });
 });
+
+test('Animer : outils de geste — temps entre les clés, durée, copier la pose, dupliquer, miroir', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  page.on('dialog', dialog => void dialog.accept());
+  page.setDefaultTimeout(15_000);
+  await page.goto('./?page=sandbox');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await switchMode(page);
+  await page.locator('[data-animate-mode]').click();
+  await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-anim-tab="robot"]').click();
+  const section = page.locator('[data-anim-gestures]');
+  const message = page.locator('[data-anim-message]');
+  // « Montre à gauche »: rest, head turned left 60° and down 10°, held, rest (0 – 0.4 – 1.4 – 1.8 s).
+  await page.locator('[data-key="gesture.template"]').selectOption('montre');
+  await page.locator('[data-anim-gesture-new]').click();
+  await expect(section).toHaveAttribute('data-anim-gestures', '1');
+
+  // The time slider: half-way to the second key, the pose in between (smooth arrival).
+  await section.locator('[data-key="gesture.scrub"]').fill('0.2');
+  await expect(section).toHaveAttribute('data-anim-gesture-time', '0.2');
+  await expect(canvas).toHaveAttribute('data-edit-robot-pose', '30,-5,0');
+
+  // Twice as slow: every key follows.
+  await section.locator('[data-key="gesture.duration"]').fill('3.6');
+  await section.locator('[data-key="gesture.duration"]').press('Enter');
+  await expect(message).toContainText('dure 3.6 s');
+  await expect(section.locator('[data-anim-gesture-key]')).toHaveText(['0 s', '0.8 s', '2.8 s', '3.6 s']);
+
+  // The pose of the second key copied onto the last one (rest), then that key back at rest.
+  await section.locator('[data-anim-gesture-key="1"]').click();
+  await section.locator('[data-anim-gesture-copy]').click();
+  await section.locator('[data-anim-gesture-key="3"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-robot-pose', '0,0,0');
+  await section.locator('[data-anim-gesture-paste]').click();
+  await expect(canvas).toHaveAttribute('data-edit-robot-pose', '60,-10,0');
+  await section.locator('[data-anim-gesture-rest]').click();
+  await expect(canvas).toHaveAttribute('data-edit-robot-pose', '0,0,0');
+  await expect(section.locator('[data-key="gesture.ch.yaw"]')).toHaveValue('0');
+
+  // Duplicated, then mirrored: « Montre à droite », the head turns the other way.
+  await section.locator('[data-anim-gesture-duplicate]').click();
+  await expect(section).toHaveAttribute('data-anim-gestures', '2');
+  await expect(page.locator('[data-key="gesture.label"]')).toHaveValue('Montre à gauche (copie)');
+  await section.locator('[data-anim-gesture-mirror]').click();
+  await expect(page.locator('[data-key="gesture.label"]')).toHaveValue('Montre à droite (copie)');
+  await section.locator('[data-anim-gesture-key="1"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-robot-pose', '-60,-10,0');
+  // One undo step each: the mirror goes back.
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('[data-key="gesture.label"]')).toHaveValue('Montre à gauche (copie)');
+});

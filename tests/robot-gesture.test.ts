@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
-  addGesture, gestureDuration, gestureSchema, gestureTemplates, gestureUses, insertGestureKey, updateGesture, GESTURE_LIMITS, type RobotGesture,
+  addGesture, duplicateGesture, gestureDuration, gestureSchema, gestureTemplates, gestureUses, insertGestureKey, keyPose, mirrorGesture, mirrorLabel,
+  retimeGesture, updateGesture, withPose, GESTURE_LIMITS, type RobotGesture,
 } from '../src/content/animation/gesture';
 import { migrateRoom, roomSchema, ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { gesturePose, gestureSounds } from '../src/runtime/robot-gesture';
@@ -196,5 +197,67 @@ describe('commandes', () => {
     };
     expect(gestureUses(room, 'nod')).toEqual(['animation « Intro »', 'réaction « Bravo »']);
     expect(gestureUses(room, 'other')).toEqual([]);
+  });
+});
+
+describe('outils d’animation des gestes', () => {
+  const lean: RobotGesture = {
+    id: 'montre', label: 'Montre à gauche',
+    keys: [{ t: 0 }, { t: 0.4, yaw: 60, headRoll: 10, roll: 3, shift: 1, leftLift: 2, leftPitch: 8, sound: 'click' }, { t: 1.2, ease: 'snap', rightPitch: -4 }],
+  };
+
+  test('miroir : la gauche devient la droite, la pose est le reflet exact, deux miroirs rendent l’original', () => {
+    const mirrored = mirrorGesture(lean);
+    expect(gestureSchema.safeParse(mirrored).success).toBe(true);
+    expect(mirrored.keys[1]).toEqual({ t: 0.4, yaw: -60, headRoll: -10, roll: -3, shift: -1, rightLift: 2, rightPitch: 8, sound: 'click' });
+    expect(mirrored.keys[2]).toEqual({ t: 1.2, ease: 'snap', leftPitch: -4 });
+    expect(mirrorGesture(mirrored)).toEqual(lean);
+    // Pose by pose: what turns changes sign, the tracks swap, the rest is the same.
+    for (const t of [0.2, 0.4, 0.9, 1.2]) {
+      const a = gesturePose(lean, t);
+      const b = gesturePose(mirrored, t);
+      expect(b.yaw).toBeCloseTo(-a.yaw, 9);
+      expect(b.headRoll).toBeCloseTo(-a.headRoll, 9);
+      expect(b.roll).toBeCloseTo(-a.roll, 9);
+      expect(b.shift).toBeCloseTo(-a.shift, 9);
+      expect(b.tracks[0]).toEqual(a.tracks[1]);
+      expect(b.tracks[1]).toEqual(a.tracks[0]);
+      expect([b.pitch, b.lift, b.neck, b.headPitch]).toEqual([a.pitch, a.lift, a.neck, a.headPitch]);
+    }
+    expect(mirrorLabel('Montre à gauche')).toBe('Montre à droite');
+    expect(mirrorLabel('Droite puis gauche')).toBe('Gauche puis droite');
+    expect(mirrorLabel('Salut')).toBe('Salut');
+  });
+
+  test('durée : les instants à l’échelle, au centième ; refusé si deux clés se rejoignent ou hors bornes', () => {
+    const slow = retimeGesture(lean, 2.4) as RobotGesture;
+    expect(slow.keys.map(key => key.t)).toEqual([0, 0.8, 2.4]);
+    expect(slow.keys[1]!.sound).toBe('click');
+    // The pose at a scaled instant is the pose at the original one.
+    expect(gesturePose(slow, 1.6)).toEqual(gesturePose(lean, 0.8));
+    expect(retimeGesture(lean, 0.01)).toMatch(/rejoindraient/);
+    expect(retimeGesture(lean, 11)).toMatch(/10 s/);
+    expect(retimeGesture({ ...lean, keys: [{ t: 0, yaw: 10 }] }, 1)).toMatch(/une seule clé/);
+  });
+
+  test('dupliquer : une copie juste après, nouvel identifiant, mêmes clés ; 16 au plus', () => {
+    const list = [nod, lean];
+    const made = duplicateGesture(list, 'nod');
+    if (typeof made === 'string') throw new Error(made);
+    expect(made.gestures.map(gesture => gesture.id)).toEqual(['nod', made.id, 'montre']);
+    expect(made.gestures[1]).toEqual({ id: 'hoche-copie', label: 'Hoche (copie)', keys: nod.keys });
+    expect(made.gestures[1]!.keys).not.toBe(nod.keys);
+    const full = Array.from({ length: GESTURE_LIMITS.gestures }, (_, k) => ({ ...nod, id: `g${k}` }));
+    expect(duplicateGesture(full, 'g0')).toMatch(/16/);
+    expect(duplicateGesture(list, 'absent')).toMatch(/existe plus/);
+  });
+
+  test('copier et coller une pose : les canaux seulement ; instant, arrivée et son restent ceux de la clé', () => {
+    const pose = keyPose(lean.keys[1]!);
+    expect(pose).toEqual({ yaw: 60, headRoll: 10, roll: 3, shift: 1, leftLift: 2, leftPitch: 8 });
+    const pasted = withPose(lean.keys[2]!, pose);
+    expect(pasted).toEqual({ t: 1.2, ease: 'snap', ...pose });
+    // An empty pose is rest.
+    expect(withPose(lean.keys[1]!, {})).toEqual({ t: 0.4, sound: 'click' });
   });
 });

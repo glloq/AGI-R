@@ -1,6 +1,6 @@
 import {
-  addGesture, GESTURE_LIMITS, gestureChannels, gestureDuration, gestureTemplates, gestureUses, insertGestureKey, updateGesture,
-  type GestureChannelId, type GestureKey, type RobotGesture,
+  addGesture, duplicateGesture, GESTURE_LIMITS, gestureChannels, gestureDuration, gestureTemplates, gestureUses, insertGestureKey, keyPose,
+  mirrorGesture, mirrorLabel, retimeGesture, updateGesture, withPose, type GestureChannelId, type GestureKey, type RobotGesture,
 } from '../../content/animation/gesture';
 import { animationCues } from '../../content/animation/cues';
 import { gesturePose, gestureSounds } from '../../runtime/robot-gesture';
@@ -16,6 +16,10 @@ import type { Workbench } from './workbench';
  * robot at the view's rate (20 images a second), with the sounds of its keys, then shows the chosen
  * key again. The gestures
  * belong to the room: animations (action « Geste ») and reactions play them.
+ *
+ * Tools of an animator (docs/36 § 12.7): a time slider shows the pose between the keys; a gesture
+ * is duplicated, mirrored left to right, made faster or slower as a whole; a key's pose is copied,
+ * pasted on another key, or put back at rest. Each change is one undo step.
  */
 export interface GesturePanel {
   /** Appends the section to `root` (called by the pane on each render). */
@@ -34,6 +38,8 @@ export function mountGestures(bench: Workbench): GesturePanel {
   /** The template of the next « Nouveau geste » (kept across the pane's renders). */
   let template: string = gestureTemplates[0]!.id;
   let playing: ReturnType<typeof setInterval> | undefined;
+  /** A key's pose copied by « Copier la pose » (kept while the atelier is open, across gestures). */
+  let copied: ReturnType<typeof keyPose> | undefined;
 
   const gestures = () => bench.animations().gestures ?? [];
   const current = () => gestures().find(gesture => gesture.id === chosen);
@@ -84,6 +90,31 @@ export function mountGestures(bench: Workbench): GesturePanel {
     }
   }
 
+  function duplicate(gesture: RobotGesture) {
+    const made = duplicateGesture(gestures(), gesture.id);
+    if (typeof made === 'string') return bench.report(made);
+    if (save(made.gestures, `« ${gesture.label} » dupliqué : la copie est choisie.`)) {
+      chosen = made.id;
+      bench.refresh();
+    }
+  }
+
+  /** Left becomes right; « gauche » and « droite » are exchanged in the name too. */
+  function mirror(gesture: RobotGesture) {
+    const label = mirrorLabel(gesture.label);
+    if (save(updateGesture(gestures(), gesture.id, item => ({ ...mirrorGesture(item), label })), `« ${gesture.label} » en miroir : la gauche devient la droite${label !== gesture.label ? ` (renommé « ${label} »)` : ''}.`)) bench.refresh();
+  }
+
+  function retime(gesture: RobotGesture, duration: number) {
+    const made = retimeGesture(gesture, duration);
+    if (typeof made === 'string') {
+      bench.report(made);
+      bench.refresh();
+      return;
+    }
+    if (save(updateGesture(gestures(), gesture.id, () => made), `« ${gesture.label} » dure ${tidy(gestureDuration(made))} s : toutes ses clés suivent.`)) bench.refresh();
+  }
+
   /** `after`: what the robot shows at the end — the chosen key (the pane) or rest (a preview). */
   function play(gesture: RobotGesture, after: 'key' | 'rest' = 'key') {
     stop();
@@ -115,6 +146,8 @@ export function mountGestures(bench: Workbench): GesturePanel {
     const at = gesture.keys[key]!;
     const box = el('div', { className: 'anim-gesture-key' });
     const write = (patch: Partial<GestureKey>, text: string) => save(updateGesture(gestures(), gesture.id, item => ({ ...item, keys: item.keys.map((k, i) => (i === key ? { ...k, ...patch } : k)) })), text);
+    /** The key replaced as a whole (a pose pasted or put back at rest: channels it lacks are removed). */
+    const replace = (next: GestureKey, text: string) => save(updateGesture(gestures(), gesture.id, item => ({ ...item, keys: item.keys.map((k, i) => (i === key ? next : k)) })), text);
     const when = numberInput('gesture.key.t', at.t, { min: 0, max: GESTURE_LIMITS.duration, step: 0.05, title: 'Instant de la clé, en secondes depuis le début du geste' }, t => {
       const moved = updateGesture(gestures(), gesture.id, item => ({ ...item, keys: item.keys.map((k, i) => (i === key ? { ...k, t } : k)) }));
       if (typeof moved !== 'string') key = moved.find(item => item.id === gesture.id)!.keys.findIndex(k => k.t === t);
@@ -127,8 +160,24 @@ export function mountGestures(bench: Workbench): GesturePanel {
       if (value) bench.sound(value as NonNullable<GestureKey['sound']>);
     });
     sound.title = 'Son entendu quand le geste arrive à cette clé (comme les sons d’une animation)';
+    // The key's pose: copied, pasted on another key (of this gesture or another), or back at rest.
+    const copy = button('Copier la pose', () => {
+      copied = keyPose(at);
+      bench.report(`Pose de la clé à ${tidy(at.t)} s copiée.`);
+      bench.refresh();
+    }, 'Garde les canaux de cette clé (pas son instant, son arrivée ni son son)');
+    copy.dataset.animGestureCopy = '';
+    const paste = button('Coller', () => {
+      if (!copied) return;
+      if (replace(withPose(at, copied), `Pose collée sur la clé à ${tidy(at.t)} s.`)) bench.refresh();
+    }, copied ? 'Donne à cette clé la pose copiée' : 'Copiez d’abord la pose d’une clé');
+    paste.dataset.animGesturePaste = '';
+    paste.disabled = copied === undefined;
+    const rest = button('Repos', () => { if (replace(withPose(at, {}), `Clé à ${tidy(at.t)} s au repos.`)) bench.refresh(); }, 'Remet tous les canaux de cette clé à zéro (le robot au repos)');
+    rest.dataset.animGestureRest = '';
     box.append(el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Instant (s)'), when), el('label', { className: 'anim-field' }, el('span', {}, 'Arrivée'), ease)),
-      el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Son'), sound)));
+      el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Son'), sound)),
+      el('div', { className: 'anim-row' }, copy, paste, rest));
     for (const [group, title] of GROUPS) {
       box.append(el('div', { className: 'anim-sub' }, title));
       for (const channel of gestureChannels.filter(item => item.group === group)) {
@@ -179,8 +228,27 @@ export function mountGestures(bench: Workbench): GesturePanel {
       const playButton = iconButton(icon('play'), 'Jouer le geste sur R-01 dans la vue', () => play(gesture), { data: 'data-anim-gesture-play' });
       const trash = iconButton(icon('trash'), 'Supprimer ce geste', () => remove(gesture), { data: 'data-anim-gesture-delete' });
       const look = iconButton(icon('eye'), 'Cadrer R-01 dans la vue (vue « Robot »)', () => bench.viewRobot(), { data: 'data-anim-gesture-frame' });
-      section.append(el('div', { className: 'anim-row' }, pick, playButton, look, trash),
+      const copyGesture = iconButton(icon('copy'), 'Dupliquer ce geste (pour en faire une variante)', () => duplicate(gesture), { data: 'data-anim-gesture-duplicate', disabled: list.length >= GESTURE_LIMITS.gestures });
+      const mirrorButton = iconButton(icon('flipH'), 'Miroir : la gauche devient la droite (tête, coque, chenilles)', () => mirror(gesture), { data: 'data-anim-gesture-mirror' });
+      section.append(el('div', { className: 'anim-row' }, pick, playButton, look, copyGesture, mirrorButton, trash),
         textField('gesture.label', 'Nom', gesture.label, 40, label => save(updateGesture(gestures(), gesture.id, item => ({ ...item, label })), `Geste renommé « ${label} ».`)));
+      const length = gestureDuration(gesture);
+      const duration = numberInput('gesture.duration', length, { min: 0.05, max: GESTURE_LIMITS.duration, step: 0.05, title: 'Durée du geste : toutes les clés gardent leur place relative (plus vite, plus lentement)', disabled: length <= 0 }, value => retime(gesture, value));
+      // The time slider: the pose between the keys, shown on the robot (nothing is written).
+      const scrub = el('input', { type: 'range', min: '0', max: String(length), step: '0.01', value: String(gesture.keys[key]?.t ?? 0) });
+      scrub.dataset.key = 'gesture.scrub';
+      scrub.setAttribute('aria-label', 'Temps du geste');
+      scrub.disabled = length <= 0;
+      const time = el('output', {}, `${tidy(Number(scrub.value))} s`);
+      scrub.oninput = () => {
+        stop();
+        const seconds = Number(scrub.value);
+        time.textContent = `${tidy(seconds)} s`;
+        section.dataset.animGestureTime = String(seconds);
+        show(gesturePose(gesture, seconds));
+      };
+      section.append(el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Durée (s)'), duration)),
+        el('label', { className: 'anim-field anim-gesture-channel' }, el('span', {}, 'Temps'), scrub, time));
       // The keys, in time order: one button each; the chosen one is edited below.
       const keys = el('div', { className: 'anim-gesture-keys' });
       gesture.keys.forEach((at, index) => {
