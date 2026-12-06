@@ -194,6 +194,12 @@
 .anim-gesture-keys { display: flex; flex-wrap: wrap; gap: 3px; }
 .anim-gesture-keys button[aria-pressed="true"] { border-color: #d7a464; background: #1b2c37; }
 .anim-gesture-key { display: grid; gap: 3px; }
+/* The key strip: keys placed by their time, dragged to move it; the play head follows « Jouer ». */
+.anim-gesture-strip { position: relative; height: 22px; margin: 2px 7px; border-radius: 3px; background: repeating-linear-gradient(90deg, #1d2c36 0 1px, transparent 1px 10%), #0c151c; border: 1px solid var(--line); touch-action: none; }
+.anim-gesture-mark { position: absolute; top: 4px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg); background: #8fa6b4; border: 1px solid #0c151c; cursor: ew-resize; }
+.anim-gesture-mark[data-active] { background: #d7a464; }
+.anim-gesture-mark[data-sound]::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: #0c151c; }
+.anim-gesture-head { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #e8f0f4; pointer-events: none; }
 .anim-gesture-channel { display: grid !important; grid-template-columns: minmax(0, 1fr) 90px 52px; gap: 6px; align-items: center; }
 .anim-gesture-channel input[type="range"] { width: 100%; min-width: 0; }
 .anim-gesture-channel output { position: static; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }

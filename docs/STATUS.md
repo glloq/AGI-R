@@ -1,5 +1,23 @@
 # État du prototype AGI-R
 
+## Animer : frise des clés des gestes (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `fe5ef72`. Document : docs/36 § 12.7.
+
+**État : implémenté et testé (navigateur). Non qualifié matériel.**
+
+- **Frise** sous les boutons des clés :
+  - chaque clé à son instant ; la clé choisie en orange ; un point pour une clé avec son ;
+  - glisser une clé change son instant (pas de 0,05 s, Ctrl : centième), borné par ses voisines ;
+  - écrit au relâcher, en une étape d'annulation ;
+  - tête de lecture pendant « Jouer » et avec le curseur « Temps ».
+- **Test navigateur** : glisser réel d'une seconde, butée à 2,79 s contre la clé de 2,8 s, tête de lecture visible puis cachée. `robot-gestures` (3/3).
+- **Vérifications** : `typecheck`, `lint`, vitest complet. Capture relue à 1440 × 900.
+- **Limites** :
+  - rien de neuf au clavier : l'instant reste dans le champ « Instant » ;
+  - pas de sélection de plusieurs clés à déplacer ensemble.
+- **Prochaine tâche** : audit des ateliers pour la suite (aperçu des gestes à l'échelle dans la Timeline, ou contrôle de l'atelier Meshs à 1024 × 600).
+
 ## Animer : outils d'animation des gestes de R-01 (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `cd6edc4`. Document : docs/36 § 12.7. Schéma inchangé (v45).

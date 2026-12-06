@@ -169,4 +169,27 @@ test('Animer : outils de geste — temps entre les clés, durée, copier la pose
   // One undo step each: the mirror goes back.
   await page.keyboard.press('Control+z');
   await expect(page.locator('[data-key="gesture.label"]')).toHaveValue('Montre à gauche (copie)');
+  // The key strip: the second key dragged one second later (span of the strip: 3.6 × 1.25 = 4.5 s).
+  const strip = section.locator('[data-anim-gesture-strip]');
+  await expect(strip).toHaveAttribute('data-anim-gesture-strip', '4.5');
+  const track = (await strip.boundingBox())!;
+  const mark = (await section.locator('[data-anim-gesture-mark="1"]').boundingBox())!;
+  const from = { x: mark.x + mark.width / 2, y: mark.y + mark.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 6; i++) await page.mouse.move(from.x + (track.width / 4.5) * i / 6, from.y);
+  await page.mouse.up();
+  await expect(section.locator('[data-anim-gesture-key]')).toHaveText(['0 s', '1.8 s', '2.8 s', '3.6 s']);
+  await expect(section.locator('[data-anim-gesture-key="1"]')).toHaveAttribute('aria-pressed', 'true');
+  // Never past its neighbour: dragged far right, it stops just before the next key.
+  const moved = (await section.locator('[data-anim-gesture-mark="1"]').boundingBox())!;
+  await page.mouse.move(moved.x + moved.width / 2, moved.y + moved.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(moved.x + track.width, moved.y + moved.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(section.locator('[data-anim-gesture-key]')).toHaveText(['0 s', '2.79 s', '2.8 s', '3.6 s']);
+  // « Jouer » shows the play head on the strip while it plays.
+  await section.locator('[data-anim-gesture-play]').click();
+  await expect(section.locator('.anim-gesture-head')).toBeVisible();
+  await expect(section.locator('.anim-gesture-head')).toBeHidden({ timeout: 10_000 });
 });

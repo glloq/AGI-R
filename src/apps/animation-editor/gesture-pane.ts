@@ -40,6 +40,14 @@ export function mountGestures(bench: Workbench): GesturePanel {
   let playing: ReturnType<typeof setInterval> | undefined;
   /** A key's pose copied by « Copier la pose » (kept while the atelier is open, across gestures). */
   let copied: ReturnType<typeof keyPose> | undefined;
+  /** The play head of the key strip (rebuilt by each render) and the seconds its width spans. */
+  let head: HTMLElement | undefined;
+  let span = 1;
+  function setHead(seconds: number | undefined) {
+    if (!head) return;
+    head.hidden = seconds === undefined;
+    if (seconds !== undefined) head.style.left = `${(Math.min(seconds, span) / span) * 100}%`;
+  }
 
   const gestures = () => bench.animations().gestures ?? [];
   const current = () => gestures().find(gesture => gesture.id === chosen);
@@ -49,6 +57,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
     if (playing === undefined) return;
     clearInterval(playing);
     playing = undefined;
+    setHead(undefined);
   }
 
   /** Shows a key of a gesture (its exact pose) on the robot. */
@@ -139,7 +148,61 @@ export function mountGestures(bench: Workbench): GesturePanel {
         return;
       }
       show(gesturePose(gesture, seconds));
+      setHead(seconds);
     }, 50);
+  }
+
+  /**
+   * The keys on a strip, placed by their time: a click chooses a key; dragging one moves its time
+   * (by 0.05 s, Ctrl: free), never past its neighbours, and writes it when released (one undo
+   * step). The play head follows « Jouer » and the time slider. The buttons above stay the way
+   * to reach keys without a pointer.
+   */
+  function strip(gesture: RobotGesture) {
+    const length = gestureDuration(gesture);
+    span = Math.max(1, Math.min(GESTURE_LIMITS.duration, length * 1.25));
+    const track = el('div', { className: 'anim-gesture-strip' });
+    track.dataset.animGestureStrip = String(span);
+    track.title = 'Glisser une clé change son instant (pas de 0,05 s, Ctrl : libre)';
+    head = el('span', { className: 'anim-gesture-head' });
+    head.hidden = true;
+    track.append(head);
+    gesture.keys.forEach((at, index) => {
+      const mark = el('span', { className: 'anim-gesture-mark' });
+      mark.dataset.animGestureMark = String(index);
+      mark.style.left = `${(at.t / span) * 100}%`;
+      if (index === key) mark.dataset.active = '';
+      if (at.sound) mark.dataset.sound = '';
+      mark.onpointerdown = event => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        stop();
+        mark.setPointerCapture(event.pointerId);
+        const width = track.getBoundingClientRect().width || 1;
+        const low = index === 0 ? 0 : gesture.keys[index - 1]!.t + 0.01;
+        const high = index === gesture.keys.length - 1 ? GESTURE_LIMITS.duration : gesture.keys[index + 1]!.t - 0.01;
+        const x0 = event.clientX;
+        let t = at.t;
+        let moved = false;
+        mark.onpointermove = move => {
+          const raw = at.t + ((move.clientX - x0) / width) * span;
+          const stepped = move.ctrlKey || move.metaKey ? Math.round(raw * 100) / 100 : Math.round(raw / 0.05) * 0.05;
+          t = Math.round(Math.min(high, Math.max(low, stepped)) * 100) / 100;
+          moved ||= Math.abs(move.clientX - x0) > 2;
+          mark.style.left = `${(t / span) * 100}%`;
+          mark.title = `${tidy(t)} s`;
+        };
+        mark.onpointerup = () => {
+          mark.onpointermove = null;
+          mark.onpointerup = null;
+          key = index;
+          if (moved && t !== at.t) save(updateGesture(gestures(), gesture.id, item => ({ ...item, keys: item.keys.map((k, i) => (i === index ? { ...k, t } : k)) })), `Clé à ${tidy(t)} s.`);
+          bench.refresh();
+        };
+      };
+      track.append(mark);
+    });
+    return track;
   }
 
   function keyEditor(gesture: RobotGesture) {
@@ -246,6 +309,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
         time.textContent = `${tidy(seconds)} s`;
         section.dataset.animGestureTime = String(seconds);
         show(gesturePose(gesture, seconds));
+        setHead(seconds);
       };
       section.append(el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Durée (s)'), duration)),
         el('label', { className: 'anim-field anim-gesture-channel' }, el('span', {}, 'Temps'), scrub, time));
@@ -273,7 +337,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
         }
       }, { data: 'data-anim-gesture-key-remove', disabled: gesture.keys.length <= 1 });
       keys.append(addKey, dropKey);
-      section.append(el('div', { className: 'anim-sub' }, `Clés · ${tidy(gestureDuration(gesture))} s`), keys, keyEditor(gesture));
+      section.append(el('div', { className: 'anim-sub' }, `Clés · ${tidy(gestureDuration(gesture))} s`), keys, strip(gesture), keyEditor(gesture));
       if (playing === undefined) showKey(gesture, key);
       root.append(section);
     },

@@ -324,6 +324,7 @@ Ce qu’un animateur attend pour composer, sans changer le schéma (v45) :
 | **Miroir** | la gauche devient la droite : tête tournée et penchée, coque penchée et glissée de l’autre côté, chenilles échangées ; « gauche » et « droite » échangés dans le nom. Deux miroirs rendent l’original | une étape |
 | **Copier la pose / Coller** | les canaux d’une clé, collés sur une autre clé (du même geste ou d’un autre). L’instant, l’arrivée et le son de la clé restent les siens | une étape (coller) |
 | **Repos** | tous les canaux de la clé à zéro | une étape |
+| **Frise des clés** | les clés posées à leur instant (♦ ; point au centre : clé avec son). Un clic choisit une clé ; la glisser change son instant, par pas de 0,05 s (Ctrl : au centième), jamais au‑delà de ses voisines. La tête de lecture suit « Jouer » et le curseur « Temps ». Les boutons des clés restent le chemin sans pointeur | une étape au relâcher |
 
 Fonctions pures dans `content/animation/gesture.ts` : `duplicateGesture`, `mirrorGesture` (et `mirrorKey`, `mirrorLabel`), `retimeGesture`, `keyPose`, `withPose`. Les bornes des canaux échangés ou inversés par le miroir sont symétriques, donc un miroir est toujours valide.
 
@@ -337,5 +338,7 @@ Tests :
   - pose à 0,2 s entre deux clés ;
   - durée doublée ;
   - pose copiée puis remise au repos ;
-  - copie en miroir, puis Ctrl+Z.
+  - copie en miroir, puis Ctrl+Z ;
+  - clé glissée d’une seconde sur la frise, puis butée contre sa voisine ;
+  - tête de lecture pendant « Jouer ».
 
