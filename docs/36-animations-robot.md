@@ -200,13 +200,16 @@ Déclencheurs : les mêmes que les sons (`cueForSignal`, `cueForAction`), plus l
 | Scène Lab « Humeurs de R‑01 » (`scene=humeurs`) | `content/mood-lab.ts` | Implémenté |
 | Attente : I1 à I7 | | Implémenté |
 | Terrain : T1 vertige, T3 chute, T4 étourdi | | Implémenté |
-| Réussite et échec : R1 (aussi pour un objet saisi ou posé), R2, R3, E1, E2 | `reactionForAction`, sortie déverrouillée | Implémenté. Une fausse piste Ghost joue E2 |
+| Réussite et échec : R1 (objet posé), R2, R3, E1, E2 | `reactionForAction`, sortie déverrouillée | Implémenté |
+| R4 objet saisi, E3 découragement, E4 fausse piste Ghost (2026-12-06) | `robot-mood.ts` : humeurs `grabbed`, `discouraged`, `ghost` | Implémenté, testé. E3 suit le troisième échec (non, erreur, Ghost) en moins de 60 s ; un succès entre deux remet le compte à zéro ; pas sous « animations réduites », qui garde R4 et E4 |
 | Émotions : S1 étonnement (porte, coulisse, lumière, lampe, ascenseur à moins de 2 m, 1,5 s après la dernière entrée) | | Implémenté |
 | Énergie : N2 panne, N3 remise en marche (réveil) | | Implémenté |
-| B1 à B3, T2, T5 à T10, R4 (regard vers l’objet), R5, E3, E4, E5, S2 à S4, N1 | | À faire |
+| B1 à B3, T2, T5 à T10, R5, E5, S2 à S4, N1 | | À faire |
 
 Tests :
 - `tests/robot-mood.test.ts` : paliers de l’attente, réveil, interruption en moins de 0,2 s, vertige seulement au bord après D, animations réduites, priorités et panne, chute, surprise, cou jamais au-dessus de sa hauteur, mêmes poses à 20 et à 30 Hz, réactions aux actions, `dropAhead` sans effet sur l’état, schéma v15.
+- `tests/robot-mood.test.ts` (2026-12-06) : E4 et R4 finis et revenus au neutre, gardés par « animations réduites », tête penchée des deux côtés (E4), regard vers le bas (R4) ; E3 au troisième échec en moins d’une minute (soupir puis regard), compte remis à zéro après, pas d’E3 pour des échecs étalés, avec un succès entre deux, ni réduit ; cou jamais au‑dessus de sa hauteur pour les trois.
+- `tests/e2e/robot-mood.spec.ts`, « découragement (E3) » : trois mauvaises réponses au terminal des archives, puis `discouraged`, puis le neutre.
 - `tests/e2e/robot-mood.spec.ts` : vertige puis pose tenue sans image dessinée et sans déplacement, une touche l’arrête ; animations réduites (ni attente ni vertige, mais E2 et R2 au terminal) ; délai réglé dans l’onglet Robot et exporté.
 
 Limites : coût par image et nombre d’images dessinées par minute d’attente non mesurés sur machine cible. Le modèle GLB détaillé n’a pas d’humeur (il sera retiré).

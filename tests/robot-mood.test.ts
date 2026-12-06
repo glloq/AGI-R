@@ -138,7 +138,7 @@ describe('humeurs de R-01 (docs/36)', () => {
 
   it('le cou ne monte jamais au-dessus de sa hauteur : la tête ne rentre pas dans un plafond bas', () => {
     const ids: MoodId[] = ['yes', 'answer', 'victory', 'no', 'wrong', 'surprise', 'glance', 'look-player', 'sigh', 'tap', 'doze', 'drowsy',
-      'fall-asleep', 'sleep', 'breathe', 'wake', 'vertigo', 'edge', 'fall', 'dizzy', 'shutdown', 'off'];
+      'fall-asleep', 'sleep', 'breathe', 'wake', 'vertigo', 'edge', 'fall', 'dizzy', 'shutdown', 'off', 'ghost', 'grabbed', 'discouraged'];
     for (const id of ids) {
       for (let step = 0; step <= 40; step++) {
         const pose = moodPose({ id, start: 0, side: step % 2 ? 1 : -1, towards: 1 }, step / 10);
@@ -172,12 +172,13 @@ describe('humeurs de R-01 (docs/36)', () => {
   it('réactions aux actions du joueur, comme les sons', () => {
     expect(reactionForAction({ type: 'answer' }, 'accepted')).toBe('answer');
     expect(reactionForAction({ type: 'answer' }, 'incorrect')).toBe('wrong');
-    expect(reactionForAction({ type: 'answer' }, 'ghost')).toBe('wrong');
+    expect(reactionForAction({ type: 'answer' }, 'ghost')).toBe('ghost');
     expect(reactionForAction({ type: 'interact' }, true, 'switch')).toBe('yes');
     expect(reactionForAction({ type: 'interact' }, false, 'switch')).toBe('no');
     expect(reactionForAction({ type: 'interact' }, true, 'push-block')).toBeUndefined();
     expect(reactionForAction({ type: 'grip' }, 'empty')).toBe('no');
-    expect(reactionForAction({ type: 'grip' }, 'picked')).toBe('yes');
+    expect(reactionForAction({ type: 'grip' }, 'picked')).toBe('grabbed');
+    expect(reactionForAction({ type: 'grip' }, 'placed')).toBe('yes');
     expect(reactionForAction({ type: 'console', op: 'insert' }, true)).toBe('yes');
     expect(reactionForAction({ type: 'console', op: 'power' }, false)).toBe('no');
     expect(reactionForAction({ type: 'set-step' }, false)).toBe('no');
@@ -220,5 +221,65 @@ describe('réglage du niveau : réactions d’inactivité (schéma v17)', () => 
     expect(parse({ delay: 121 }).success).toBe(false);
     expect(parse({ delay: 30.5 }).success).toBe(false);
     expect(parse({ delay: 30, extra: 1 }).success).toBe(false);
+  });
+
+  it('E4 fausse piste, R4 objet saisi : des mouvements à eux, finis, revenus au neutre ; gardés par « animations réduites »', () => {
+    for (const [reaction, length] of [['ghost', 1.2], ['grabbed', 0.4]] as const) {
+      for (const reduced of [false, true]) {
+        const mood = new RobotMood({ idleDelay: null, reduced }, 0, 3);
+        mood.react(reaction, 1);
+        expect(mood.current).toBe(reaction);
+        const middle = mood.pose(1 + length / 2);
+        expect(near(middle, NEUTRAL_MOOD)).toBe(false);
+        run(mood, 1 + length + MOOD_BLEND + 0.1, 20, () => ({}), 1);
+        expect(mood.current).toBeUndefined();
+        expect(near(mood.pose(1 + length + MOOD_BLEND + 0.2), NEUTRAL_MOOD)).toBe(true);
+      }
+    }
+    // The ghost tilts the head both ways; the grab looks down.
+    const rolls = Array.from({ length: 13 }, (_, k) => moodPose({ id: 'ghost', start: 0, side: 1 }, k / 10).headRoll);
+    expect(Math.max(...rolls)).toBeGreaterThan(0.1);
+    expect(Math.min(...rolls)).toBeLessThan(-0.1);
+    expect(moodPose({ id: 'grabbed', start: 0, side: 1 }, 0.15).headPitch).toBeLessThan(-0.15);
+  });
+
+  it('E3 découragement : le troisième échec en moins de 60 s est suivi d’un long soupir puis d’un regard au joueur ; pas avec un succès entre, ni réduit', () => {
+    const mood = new RobotMood({ idleDelay: null, reduced: false }, 0, 5);
+    const fail = (reaction: 'no' | 'wrong' | 'ghost', at: number) => { mood.react(reaction, at); run(mood, at + 1.3, 20, () => ({}), at); };
+    fail('no', 1);
+    fail('wrong', 20);
+    expect(mood.current).toBeUndefined();
+    mood.react('ghost', 50);
+    expect(mood.current).toBe('ghost');
+    run(mood, 51.3, 20, () => ({}), 50);
+    expect(mood.current).toBe('discouraged');
+    // Sigh first (head hung), then the look (turned, raised).
+    const start = 51.2;
+    expect(mood.pose(start + 0.6).headPitch).toBeLessThan(-0.2);
+    const look = mood.pose(start + 1.4);
+    expect(Math.abs(look.yaw)).toBeGreaterThan(0.5);
+    run(mood, start + 1.8 + MOOD_BLEND + 0.2, 20, () => ({}), 51.3);
+    expect(mood.current).toBeUndefined();
+    // Counted again from zero: two more failures are not enough.
+    fail('no', 60);
+    fail('no', 62);
+    expect(mood.current).toBeUndefined();
+
+    // Failures spread over more than a minute: not discouraged.
+    const slow = new RobotMood({ idleDelay: null, reduced: false }, 0, 5);
+    for (const at of [0, 40, 80]) { slow.react('no', at); run(slow, at + 1, 20, () => ({}), at); }
+    expect(slow.current).toBeUndefined();
+    // A success between: the third failure is not followed by it.
+    const mixed = new RobotMood({ idleDelay: null, reduced: false }, 0, 5);
+    mixed.react('no', 0); run(mixed, 1, 20, () => ({}), 0);
+    mixed.react('no', 5); run(mixed, 6, 20, () => ({}), 5);
+    mixed.react('no', 10);
+    mixed.react('yes', 10.2);
+    run(mixed, 12, 20, () => ({}), 10.2);
+    expect(mixed.current).toBeUndefined();
+    // « Animations réduites »: the failures show, the discouragement does not.
+    const reduced = new RobotMood({ idleDelay: null, reduced: true }, 0, 5);
+    for (const at of [0, 5, 10]) { reduced.react('no', at); expect(reduced.current).toBe('no'); run(reduced, at + 1, 20, () => ({}), at); }
+    expect(reduced.current).toBeUndefined();
   });
 });

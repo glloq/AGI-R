@@ -72,3 +72,23 @@ test('le délai d’inactivité se règle dans l’onglet Robot des réglages du
   await level.locator('[data-idle-enabled]').uncheck();
   await expect(level.locator('[data-idle-delay]')).toBeDisabled();
 });
+
+test('découragement (E3) : trois mauvaises réponses en moins d’une minute, puis un long soupir et un regard au joueur', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('./?page=sandbox&scene=archives');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await canvas.focus();
+  await expect(page.locator('[data-status]')).toContainText('Terminal du relais');
+  await page.keyboard.press('e');
+  const terminal = page.getByRole('dialog', { name: 'Terminal du relais' });
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await terminal.getByLabel('Réponse').fill('rouge');
+    await terminal.getByRole('button', { name: 'Valider' }).click();
+    await expect(canvas).toHaveAttribute('data-robot-mood', 'wrong');
+    if (attempt < 3) await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+  }
+  // The third failure shown, the discouragement follows, then the robot is itself again.
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'discouraged', { timeout: 3_000 });
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 4_000 });
+});

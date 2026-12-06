@@ -35,10 +35,10 @@ export const NEUTRAL_MOOD: MoodPose = {
 };
 
 /** Reactions to what the player did or to what happened near the robot. */
-export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise';
+export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise' | 'ghost' | 'grabbed';
 
 export type MoodId = Reaction | 'glance' | 'look-player' | 'sigh' | 'tap' | 'doze' | 'drowsy' | 'fall-asleep' | 'sleep' |
-  'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off' | 'gesture';
+  'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off' | 'gesture' | 'discouraged';
 
 /** An author's gesture (docs/36 § 12): its pose at a time from its start, and its length. */
 export interface GesturePlay {
@@ -51,7 +51,7 @@ export interface GesturePlay {
 
 /** Seconds each animation lasts; held poses (`drowsy`, `sleep`, `edge`, `fall`, `off`) have none. */
 export const MOOD_DURATIONS: Readonly<Partial<Record<MoodId, number>>> = {
-  yes: 0.5, answer: 0.8, victory: 1.8, no: 0.6, wrong: 1.0, surprise: 0.6,
+  yes: 0.5, answer: 0.8, victory: 1.8, no: 0.6, wrong: 1.0, surprise: 0.6, ghost: 1.2, grabbed: 0.4, discouraged: 1.8,
   glance: 2, 'look-player': 1.6, sigh: 1.5, tap: 1.2, doze: 4, 'fall-asleep': 1.5, breathe: 3, wake: 0.4,
   vertigo: 2, dizzy: 1, shutdown: 1.5,
 };
@@ -71,11 +71,15 @@ const IDLE = new Set<MoodId>(['glance', 'look-player', 'sigh', 'tap', 'doze', 'd
 const SLEEPY = new Set<MoodId>(['doze', 'drowsy', 'fall-asleep', 'sleep', 'breathe']);
 
 /** Reactions kept by « animations réduites » (the player still sees success and failure). */
-const ESSENTIAL = new Set<MoodId>(['yes', 'answer', 'victory', 'no', 'wrong', 'gesture', 'shutdown', 'off']);
+const ESSENTIAL = new Set<MoodId>(['yes', 'answer', 'victory', 'no', 'wrong', 'ghost', 'grabbed', 'gesture', 'shutdown', 'off']);
+
+/** Failures (docs/36 § 6.4): three of them within `DISCOURAGING` seconds discourage the robot (E3). */
+const FAILURES = new Set<MoodId>(['no', 'wrong', 'ghost']);
+export const DISCOURAGING = 60;
 
 /** Priority: energy > terrain > success and failure > surprise > waiting. */
 const PRIORITY: Partial<Record<MoodId, number>> = {
-  shutdown: 5, off: 5, fall: 4, dizzy: 4, yes: 3, answer: 3, victory: 3, no: 3, wrong: 3, gesture: 3, surprise: 2, wake: 2,
+  shutdown: 5, off: 5, fall: 4, dizzy: 4, yes: 3, answer: 3, victory: 3, no: 3, wrong: 3, ghost: 3, grabbed: 3, discouraged: 3, gesture: 3, surprise: 2, wake: 2,
 };
 const priority = (id: MoodId | undefined) => (id ? PRIORITY[id] ?? 1 : 0);
 
@@ -228,6 +232,26 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
       const env = envelope(t, 0.25, 0.3);
       return pose({ headPitch: -0.35 * env, neck: -0.03 * env, lift: -0.012 * env });
     }
+    case 'ghost': {
+      // E4, a false lead: the head tilts to one side, then the other (« hmm? »), the hull shrugs.
+      const env = envelope(t, 0.15, 0.25);
+      return pose({ headRoll: side * 0.28 * Math.sin(2 * Math.PI * t) * env, headPitch: 0.08 * env, lift: 0.008 * bell(t / 0.5) - 0.006 * bell((t - 0.5) / 0.5) });
+    }
+    case 'grabbed': {
+      // R4: a quick look down at what the gripper holds, then a small nod.
+      const look = bell(t / 0.55);
+      const nod = bell((t - 0.5) / 0.5);
+      return pose({ headPitch: -0.28 * look - 0.18 * nod, neck: -0.008 * look });
+    }
+    case 'discouraged': {
+      // E3, after three failures within a minute: a long sigh, head hung, then a look at the player.
+      const sigh = bell(Math.min(1, t / 0.65));
+      const look = envelope((t - 0.55) / 0.45, 0.3, 0.35);
+      return pose({
+        lift: -0.018 * sigh, neck: -0.022 * sigh, headPitch: -0.4 * sigh + 0.22 * look,
+        yaw: side * 1.2 * look, headRoll: side * 0.12 * look,
+      });
+    }
     case 'surprise': {
       const env = envelope(t, 0.15, 0.35);
       const turn = playing.towards === undefined ? 0 : playing.towards - headYaw;
@@ -276,6 +300,9 @@ export class RobotMood {
   private dozed = false;
   private peak: number | undefined;
   private seed: number;
+  /** Instants of the recent failures (E3), and whether the next failure ends in discouragement. */
+  private failures: number[] = [];
+  private discouraging = false;
 
   constructor(public settings: MoodSettings, now = 0, seed = 1) {
     this.lastInput = now;
@@ -330,6 +357,14 @@ export class RobotMood {
     // A surprise never cuts a success or a failure of the same moment.
     if (reaction === 'surprise' && this.playing && priority(this.playing.id) >= priority('surprise')) return;
     this.play(reaction, now, towards);
+    if (FAILURES.has(reaction)) {
+      // E3: the third failure within a minute; counted again from zero afterwards.
+      this.failures = [...this.failures.filter(at => now - at < DISCOURAGING), now];
+      if (this.failures.length >= 3 && !this.settings.reduced) {
+        this.failures = [];
+        this.discouraging = true;
+      }
+    } else if (reaction !== 'surprise') this.discouraging = false;
   }
 
   /**
@@ -413,6 +448,12 @@ export class RobotMood {
     if (!playing) return;
     const duration = playing.id === 'gesture' ? playing.gesture?.seconds ?? 0 : MOOD_DURATIONS[playing.id];
     if (duration === undefined || now - playing.start < duration) return;
+    if (this.discouraging && FAILURES.has(playing.id)) {
+      // The failure shown, the discouragement follows it (blended: it starts from the hung head).
+      this.discouraging = false;
+      this.play('discouraged', now);
+      return;
+    }
     const next = AFTER[playing.id];
     if (next) {
       // A held pose continues the animation exactly: no blend needed.
@@ -496,7 +537,8 @@ export class RobotMood {
 export function reactionForAction(action: { type: string; op?: string }, result: unknown, mechanism?: string): Reaction | undefined {
   switch (action.type) {
     case 'answer':
-      return result === 'accepted' ? 'answer' : result === 'incorrect' || result === 'ghost' ? 'wrong' : undefined;
+      // A false lead of Ghost (E4) puzzles rather than saddens.
+      return result === 'accepted' ? 'answer' : result === 'ghost' ? 'ghost' : result === 'incorrect' ? 'wrong' : undefined;
     case 'set-step':
       return result ? undefined : 'no';
     case 'console':
@@ -505,7 +547,8 @@ export function reactionForAction(action: { type: string; op?: string }, result:
       // Pushing a block is effort, not a success to celebrate.
       return mechanism === 'push-block' ? undefined : result ? 'yes' : 'no';
     case 'grip':
-      return result === 'picked' || result === 'placed' ? 'yes' : result === 'blocked' || result === 'empty' ? 'no' : undefined;
+      // An object picked up: a look at it and a nod (R4); put down: a nod.
+      return result === 'picked' ? 'grabbed' : result === 'placed' ? 'yes' : result === 'blocked' || result === 'empty' ? 'no' : undefined;
     default:
       return undefined;
   }

@@ -1,5 +1,23 @@
 # État du prototype AGI-R
 
+## Humeurs de R‑01 : R4 objet saisi, E3 découragement, E4 fausse piste Ghost (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `ee3d7f6`. Document : docs/36 § 6.4 et § 11.
+
+**État : implémenté et testé (navigateur en rendu logiciel ; mouvements non relus par le concepteur).**
+
+- **R4** (`grabbed`, 0,4 s) : la pince saisit un objet ; regard rapide vers le bas, puis petit hochement. Un objet posé garde R1.
+- **E4** (`ghost`, 1,2 s) : une fausse piste de Ghost ; tête penchée d'un côté puis de l'autre, petit haussement du châssis. Elle jouait E2 jusqu'ici.
+- **E3** (`discouraged`, 1,8 s) : le troisième échec (non, erreur, Ghost) en moins de 60 s est suivi d'un long soupir, tête basse, puis d'un regard au joueur.
+  - Un succès entre deux échecs annule E3 ; le compte repart de zéro après.
+  - « Animations réduites » garde R4 et E4, pas E3.
+- Aucun schéma ne change : ces humeurs ne sont pas proposées dans l'action « Réagir » des animations, qui garde ses six choix.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ; import-graph `--check` 0 ;
+  - vitest complet : 202 fichiers, **3073 passés**, 2 ignorés ;
+  - navigateur : `robot-mood.spec.ts` 4/4 (dont E3 au terminal des archives).
+- **Prochaine tâche** : autres humeurs à faire (T6 choc, P1 ; T5, T7, S2, S3).
+
 ## Meshs : le couteau reproduit en Symétrie X (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `0c14023`. Document : docs/49 § 7.3 quinquies.
