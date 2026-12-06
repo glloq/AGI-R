@@ -193,7 +193,12 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
       const mesh = model.activeMesh;
       if (!mesh || model.mode !== 'model') return;
       model.setElement(pick(['vertex', 'edge', 'face'] as const)!);
-      if (model.loopCutThrough(pick(allEdges(mesh))!, amount(0, 1)) && next() < 0.3) model.setLoopCutPosition(amount(0, 1));
+      // One loop or several (the wheel), set before or right after the cut.
+      model.setLoopCutCount(next() < 0.6 ? 1 : 1 + Math.floor(next() * 4));
+      if (model.loopCutThrough(pick(allEdges(mesh))!, amount(0, 1))) {
+        if (next() < 0.3) model.setLoopCutPosition(amount(0, 1));
+        else if (next() < 0.3) model.setLoopCutCount(1 + Math.floor(next() * 4));
+      }
     } },
     { name: 'slide', run: () => {
       if (!edges(1, 4)) return;

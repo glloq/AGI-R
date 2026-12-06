@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { diagnose } from '../src/geometry/diagnostics';
-import { allEdges, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, growSelection, invertSelection, loopCut, slideEdges, splitEdges, verticesOfEdges } from '../src/geometry/edges';
+import { allEdges, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, growSelection, invertSelection, loopCut, loopCuts, LOOP_CUT_MOST, slideEdges, splitEdges, verticesOfEdges } from '../src/geometry/edges';
 import { edgeEnds, edgeKey, makeMesh, vertex, type EditableMesh } from '../src/geometry/mesh';
 import { buildPrimitive, plane } from '../src/geometry/primitives';
 
@@ -127,6 +127,30 @@ describe('arêtes (docs/49 § 7.3)', () => {
     for (const v of verticesOfEdges(cut.edges)) expect(vertex(cut.mesh, v)[1]).toBeCloseTo(height, 9);
     // Bounded: never on a corner.
     for (const v of verticesOfEdges(loopCut(strip, edgeKey(0, 3), 0).edges)) expect(vertex(loopCut(strip, edgeKey(0, 3), 0).mesh, v)[2]).toBeCloseTo(0.99, 9);
+  });
+
+  it('cuts several loops at once, evenly spaced, round a cylinder and across a strip', () => {
+    const side = sideEdge(cylinder);
+    const [first, second] = edgeEnds(side);
+    const [low, high] = [vertex(cylinder, first)[1], vertex(cylinder, second)[1]];
+    for (const count of [1, 2, 3, 5]) {
+      const { mesh, edges } = loopCuts(cylinder, side, count);
+      expect(mesh.faces.length).toBe(cylinder.faces.length + 8 * count);
+      expect(edges).toHaveLength(8 * count);
+      expect(diagnose(mesh).closed).toBe(true);
+      expect(new Set(mesh.faces.map(face => face.id)).size).toBe(mesh.faces.length);
+      const heights = [...new Set(verticesOfEdges(edges).map(v => Math.round(vertex(mesh, v)[1] * 1e9) / 1e9))].sort((p, q) => p - q);
+      const expected = Array.from({ length: count }, (_, i) => Math.round((low + (high - low) * (i + 1) / (count + 1)) * 1e9) / 1e9).sort((p, q) => p - q);
+      expect(heights).toEqual(expected);
+    }
+    // Whatever the vertex order of the strip's ring edges.
+    const strip = makeMesh([0, 0, 1, 1, 0, 0, 2, 0, 1, 0, 0, 0, 1, 0, 1, 2, 0, 0], [[3, 1, 4, 0], [1, 5, 2, 4]]);
+    const three = loopCuts(strip, edgeKey(0, 3), 3);
+    expect(three.edges).toHaveLength(6);
+    expect([...new Set(verticesOfEdges(three.edges).map(v => Math.round(vertex(three.mesh, v)[2] * 1e9) / 1e9))].sort()).toEqual([0.25, 0.5, 0.75]);
+    // Bounded count.
+    expect(loopCuts(cylinder, side, 99).edges).toHaveLength(8 * LOOP_CUT_MOST);
+    expect(loopCuts(cylinder, side, Number.NaN).edges).toHaveLength(8);
   });
 
   it('slides a line of a grid and a loop of a cylinder along their neighbours, one side or the other', () => {

@@ -1,5 +1,22 @@
 # État du prototype AGI-R
 
+## Meshs : plusieurs coupes en boucle en un geste (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `6afd325`. Document : docs/49 § 7.3 quater.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- Avec l'outil Coupe en boucle, la **molette** au-dessus d'une boucle survolée change le nombre de boucles, de 1 à 16. L'aperçu les montre toutes, et un clic les coupe régulièrement espacées.
+- Le nombre est aussi un champ de la barre du haut (mode Arête). Changé juste après une coupe, il la refait, dans la même étape d'historique.
+- **Géométrie** : `loopCuts`, des coupes successives depuis le bout opposé. Les hauteurs sont exactes, le mesh reste fermé.
+- **Correction** : l'aperçu de la boucle disparaissait au moindre réglage. Il reste maintenant tant que le document ne change pas.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 196 fichiers, 3019 tests passés, 2 ignorés ;
+  - chaos 30/30, nombre de boucles tiré au hasard ;
+  - navigateur : `meshs-edges` 9/9, et `meshs-monkey` passé.
+- **Prochaine tâche** : fenêtre détachée d'Animer (voie C), ou audit d'accessibilité clavier des nouveaux outils.
+
 ## Meshs : glisser des arêtes directement dans la vue (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `29b722f`. Document : docs/49 § 7.3 bis.

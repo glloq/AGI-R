@@ -184,6 +184,38 @@ describe('atelier Meshs : mode Arête', () => {
     expect(count).toBe(before);
   });
 
+  test('Plusieurs boucles : le nombre réglé avant ou juste après la coupe (une étape), régulièrement espacées ; la position ne vaut que pour une boucle', () => {
+    const model = cylinder();
+    const id = model.selection.active!;
+    const key = side(model);
+    const before = model.activeMesh!.faces.length;
+    model.select([id]);
+    expect(model.loopCutThrough(key, 0.3)).toBe(true);
+    expect(model.activeMesh!.faces.length).toBe(before + 8);
+    // Right after: three loops instead, the same step.
+    expect(model.setLoopCutCount(3)).toBe(true);
+    expect(model.loopCutCount).toBe(3);
+    expect(model.activeMesh!.faces.length).toBe(before + 24);
+    expect(model.edges).toHaveLength(24);
+    expect(model.message).toMatch(/3 boucles régulières, 8 quad\(s\) coupé\(s\) en 4/);
+    expect(diagnose(model.activeMesh!).closed).toBe(true);
+    // Position does not move several loops.
+    expect(model.setLoopCutPosition(0.6)).toBe(false);
+    expect(model.activeMesh!.faces.length).toBe(before + 24);
+    model.undo();
+    expect(model.activeMesh!.faces.length).toBe(before);
+    // Bounded 1–16; set before a cut, it applies to the next one (Ctrl + R).
+    expect(model.setLoopCutCount(40)).toBe(false);
+    expect(model.loopCutCount).toBe(16);
+    model.setLoopCutCount(2);
+    model.selectElements(id, [], [], false, [key]);
+    expect(model.loopCut()).toBe(true);
+    expect(model.activeMesh!.faces.length).toBe(before + 16);
+    model.setLoopCutCount(1);
+    expect(model.activeMesh!.faces.length).toBe(before + 8);
+    expect(model.loopCutAt).toBe(0.6);
+  });
+
   test('Glisser : refait depuis le début du geste, une étape ; relâché, le suivant part de la forme obtenue', () => {
     const model = cylinder();
     const id = model.selection.active!;

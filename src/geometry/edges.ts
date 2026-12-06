@@ -262,6 +262,49 @@ export function loopCut(mesh: EditableMesh, start: number, t = 0.5): { mesh: Edi
   return { mesh: { positions: split.mesh.positions, faces, nextFace }, edges };
 }
 
+/** Most loops a single loop cut makes (docs/49 § 7.3 quater). */
+export const LOOP_CUT_MOST = 16;
+
+/**
+ * `count` loop cuts across the ring through `start`, evenly spaced (n loops: n + 1 equal parts of
+ * each ring edge). Made from the far end: each cut splits the part of the ring edge left on the
+ * side of `start`'s first end, so that every loop crosses the same quads as one cut would. Returns
+ * the edges of all the new loops.
+ */
+export function loopCuts(mesh: EditableMesh, start: number, count: number): { mesh: EditableMesh; edges: number[] } {
+  const n = Math.max(1, Math.min(LOOP_CUT_MOST, Math.floor(Number.isFinite(count) ? count : 1)));
+  const [a, b] = edgeEnds(start);
+  const pa = vertex(mesh, a);
+  const pb = vertex(mesh, b);
+  let current = mesh;
+  let edge = start;
+  const edges: number[] = [];
+  for (let k = n; k >= 1; k--) {
+    // The point at k / (n + 1) of the original edge from `a`, on the edge (a, far) that remains.
+    const share = k / (k + 1);
+    const t = edgeEnds(edge)[0] === a ? share : 1 - share;
+    const result = loopCut(current, edge, t);
+    if (!result.edges.length) break;
+    current = result.mesh;
+    edges.push(...result.edges);
+    if (k === 1) break;
+    // The new point on the original edge: the next cut splits (a, it).
+    const target: Vec3 = [pa[0] + (pb[0] - pa[0]) * (k / (n + 1)), pa[1] + (pb[1] - pa[1]) * (k / (n + 1)), pa[2] + (pb[2] - pa[2]) * (k / (n + 1))];
+    let best = -1;
+    let distance = Infinity;
+    for (const key of result.edges) {
+      for (const v of edgeEnds(key)) {
+        const p = vertex(current, v);
+        const d = (p[0] - target[0]) ** 2 + (p[1] - target[1]) ** 2 + (p[2] - target[2]) ** 2;
+        if (d < distance) { distance = d; best = v; }
+      }
+    }
+    if (best < 0) break;
+    edge = edgeKey(a, best);
+  }
+  return { mesh: current, edges: [...new Set(edges)] };
+}
+
 /**
  * Removes the given vertices from the outlines where they only sit on a straight edge: two edges
  * meeting in a line (a mid-point left by a dissolved loop). The shape does not change; vertices

@@ -221,7 +221,8 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     hoveredEdge = '';
     scene.hoverEdge(undefined);
     delete host.dataset.meshHoverEdge;
-    if (drag?.kind !== 'loopcut') showLoop(undefined);
+    // The loop shown stays while the document is the same (a setting changed, a selection).
+    if (drag?.kind !== 'loopcut' && loop && loop.asset !== model.asset) showLoop(undefined);
     tools.update();
   }
 
@@ -538,7 +539,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
    * mesh nearest the pointer, each crossed quad as the pair of its two ring edges, and each ring edge
    * with its end on the side the share counts from (`edgeRingSides`).
    */
-  type LoopHover = { node: string; edge: number; sides: Map<number, number>; quads: [number, number][] };
+  type LoopHover = { node: string; edge: number; sides: Map<number, number>; quads: [number, number][]; asset: unknown };
   let loop: LoopHover | undefined;
   let loopShare = 0.5;
   function loopUnder(x: number, y: number): LoopHover | undefined {
@@ -546,7 +547,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     const found = active ? hit(x, y) : undefined;
     const mesh = found && found.node === active ? model.meshOf(active) : undefined;
     if (!found || !mesh || found.edge === undefined) return undefined;
-    if (loop && loop.node === found.node && loop.edge === found.edge) return loop;
+    if (loop && loop.node === found.node && loop.edge === found.edge && loop.asset === model.asset) return loop;
     const sides = edgeRingSides(mesh, found.edge);
     const quads: [number, number][] = [];
     for (const face of mesh.faces) {
@@ -554,7 +555,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       const crossed = face.verts.map((v, k) => edgeKey(v, face.verts[(k + 1) % 4]!)).filter(key => sides.has(key));
       if (crossed.length === 2) quads.push([crossed[0]!, crossed[1]!]);
     }
-    return quads.length ? { node: found.node, edge: found.edge, sides, quads } : undefined;
+    return quads.length ? { node: found.node, edge: found.edge, sides, quads, asset: model.asset } : undefined;
   }
   /** Draws the loop at `share` (or hides it). */
   function showLoop(next: LoopHover | undefined, share = 0.5) {
@@ -565,6 +566,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
         loopLine.style.display = 'none';
         loopLine.removeAttribute('d');
         delete host.dataset.meshLoopCut;
+        delete host.dataset.meshLoopCount;
         if (bladeLine.style.display === 'none' && !host.dataset.meshKnifeSnap) blade.style.display = 'none';
       }
       return;
@@ -572,26 +574,32 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     const mesh = model.meshOf(next.node);
     if (!mesh) return showLoop(undefined);
     const view = size();
-    const at = (key: number) => {
+    const at = (key: number, share: number) => {
       const side = next.sides.get(key)!;
       const [a, b] = edgeEnds(key);
       const other = side === a ? b : a;
       const p = (v: number, i: number) => mesh.positions[v * 3 + i]!;
       return scene.project(next.node, [0, 1, 2].map(i => p(side, i) + (p(other, i) - p(side, i)) * share) as unknown as Vec3, view);
     };
-    const points = new Map([...next.sides.keys()].map(key => [key, at(key)]));
+    // Several loops: evenly spaced, whatever the drag.
+    const count = model.loopCutCount;
+    const shares = count > 1 ? Array.from({ length: count }, (_, i) => (i + 1) / (count + 1)) : [share];
     let d = '';
-    for (const [a, b] of next.quads) {
-      const p = points.get(a)!;
-      const q = points.get(b)!;
-      if (p.behind || q.behind) continue;
-      d += `M${p.x.toFixed(1)} ${p.y.toFixed(1)}L${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
+    for (const value of shares) {
+      const points = new Map([...next.sides.keys()].map(key => [key, at(key, value)]));
+      for (const [a, b] of next.quads) {
+        const p = points.get(a)!;
+        const q = points.get(b)!;
+        if (p.behind || q.behind) continue;
+        d += `M${p.x.toFixed(1)} ${p.y.toFixed(1)}L${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
+      }
     }
     loopLine.setAttribute('d', d);
     loopLine.style.display = '';
     if (drag?.kind === 'loopcut') loopLine.dataset.sliding = ''; else delete loopLine.dataset.sliding;
     blade.style.display = '';
     host.dataset.meshLoopCut = `${next.quads.length}:${Math.round(share * 100)}`;
+    host.dataset.meshLoopCount = String(count);
   }
   /** The share of the hovered edge under the pointer (steps of 5 %; `free`: 1 %). */
   function loopShareAt(x: number, y: number, free: boolean) {
@@ -918,6 +926,13 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   layer.addEventListener('pointercancel', end);
   layer.addEventListener('wheel', event => {
     event.preventDefault();
+    // « Coupe en boucle » over a loop: the wheel sets how many loops (as in the usual modellers).
+    if (loop && tools.tool === 'loopcut' && model.mode === 'model' && event.deltaY !== 0) {
+      model.setLoopCutCount(model.loopCutCount + (event.deltaY < 0 ? 1 : -1));
+      showLoop(loop, loopShare);
+      model.report(`Coupe en boucle : ${model.loopCutCount} boucle(s) ; molette pour en changer, clic pour couper.`);
+      return;
+    }
     scene.zoom(Math.exp(Math.sign(event.deltaY) * Math.min(0.25, Math.abs(event.deltaY) * 0.0015)));
     moved();
   }, { passive: false });

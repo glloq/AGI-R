@@ -416,6 +416,28 @@ test('Meshs : coupe en boucle dans la vue — la boucle survolée, un clic coupe
   await expect(preview).toHaveAttribute('style', /display: none/);
   await page.mouse.up();
   await expect(status).toHaveAttribute('data-triangles', '12');
+  // The wheel over the loop: three loops shown, a click cuts them evenly spaced; the count stays in
+  // the top bar, and set back to one there right after the cut, the cut is one loop again.
+  await page.mouse.move(x, y);
+  await expect(host).toHaveAttribute('data-mesh-loop-count', '1');
+  await page.mouse.wheel(0, -100);
+  await page.mouse.wheel(0, -100);
+  await expect(host).toHaveAttribute('data-mesh-loop-count', '3');
+  await expect(message).toContainText('3 boucle(s)');
+  expect((await preview.getAttribute('d'))!.split('M').length - 1).toBeGreaterThanOrEqual(3 * 4);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(message).toContainText('3 boucles régulières, 4 quad(s) coupé(s) en 4');
+  await expect(status).toHaveAttribute('data-triangles', '36');
+  await page.locator('[data-mesh-tools]').getByRole('button', { name: 'Arête' }).click();
+  const count = page.locator('[data-mesh-tool="loop-cut-count"]');
+  if (!await count.isVisible()) await page.locator('[data-mesh-more] summary').click();
+  await expect(count).toHaveValue('3');
+  await count.fill('1');
+  await count.press('Enter');
+  await expect(status).toHaveAttribute('data-triangles', '20');
+  await page.locator('[data-mesh-undo]').click();
+  await expect(status).toHaveAttribute('data-triangles', '12');
   // Over empty space: no loop, a click there chooses nothing.
   await page.mouse.move(rect.x + 20, rect.y + rect.height - 20);
   await expect(preview).toHaveAttribute('style', /display: none/);

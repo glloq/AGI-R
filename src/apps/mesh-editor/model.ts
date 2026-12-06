@@ -15,7 +15,7 @@ import { invert, transformPoint } from '../../geometry/matrix';
 import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, vertex as vertexOf, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
 import { bevelEdges, bevelVertices } from '../../geometry/bevel';
 import {
-  allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, growSelection, invertSelection, knifeCut, loopCut, slideEdges, splitEdges, verticesOfEdges, type CutPlane,
+  allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, growSelection, invertSelection, knifeCut, loopCut, loopCuts, LOOP_CUT_MOST, slideEdges, splitEdges, verticesOfEdges, type CutPlane,
 } from '../../geometry/edges';
 import {
   colorDistance, colorRegion, connectedFaces, GeometryError, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
@@ -838,11 +838,43 @@ export class MeshEditorModel {
     return this.cutLoop(keys[keys.length - 1]!, this.selection);
   }
 
+  /** How many loops « Coupe en boucle » makes at once, evenly spaced (1 to 16; one: at « Position »). */
+  loopCutCount = 1;
+
+  /**
+   * Sets how many loops a cut makes. Right after a cut (nothing changed since), the cut is made
+   * again with that many, one undo step. Returns whether a cut changed.
+   */
+  setLoopCutCount(count: number) {
+    const next = Math.max(1, Math.min(LOOP_CUT_MOST, Math.round(Number.isFinite(count) ? count : 1)));
+    const changed = next !== this.loopCutCount;
+    this.loopCutCount = next;
+    if (!changed) return false;
+    if (this.recut()) return true;
+    this.emit('settings');
+    return false;
+  }
+
+  /** The last cut made again with the current settings, in its own undo step. */
+  private recut() {
+    const last = this.lastCut;
+    if (!last || last.after !== this.asset || !this.history.canUndo) return false;
+    this.history.undo();
+    this.selection = last.selection;
+    if (this.cutLoop(last.start, last.selection, last.byElement)) return true;
+    // Refused (it never should be): the cut made before comes back.
+    this.history.redo();
+    this.selection = this.prune(this.selection);
+    this.emit('change');
+    return false;
+  }
+
   private cutLoop(start: number, selection: MeshSelection, byElement = false) {
     let edges: number[] = [];
     const at = this.loopCutAt;
+    const count = this.loopCutCount;
     const ok = this.editActive('Coupe en boucle', mesh => {
-      const result = loopCut(mesh, start, at);
+      const result = count > 1 ? loopCuts(mesh, start, count) : loopCut(mesh, start, at);
       if (!result.edges.length) throw new GeometryError('Coupe en boucle : aucun quad autour de cette arête (il faut des faces à quatre côtés).');
       edges = result.edges;
       return result.mesh;
@@ -854,7 +886,9 @@ export class MeshEditorModel {
     });
     if (ok) {
       this.lastCut = { start, selection, after: this.asset, byElement };
-      this.report(`Coupe en boucle : ${edges.length} quad(s) coupé(s) en deux${at === 0.5 ? '' : `, à ${Math.round(at * 100)} %`}.`);
+      this.report(count > 1
+        ? `Coupe en boucle : ${count} boucles régulières, ${edges.length / count} quad(s) coupé(s) en ${count + 1}.`
+        : `Coupe en boucle : ${edges.length} quad(s) coupé(s) en deux${at === 0.5 ? '' : `, à ${Math.round(at * 100)} %`}.`);
     }
     return ok;
   }
@@ -867,16 +901,8 @@ export class MeshEditorModel {
     const next = Number.isFinite(share) ? Math.min(0.95, Math.max(0.05, Math.round(share * 100) / 100)) : 0.5;
     const changed = next !== this.loopCutAt;
     this.loopCutAt = next;
-    const last = this.lastCut;
-    if (!changed || !last || last.after !== this.asset || !this.history.canUndo) return false;
-    this.history.undo();
-    this.selection = last.selection;
-    if (this.cutLoop(last.start, last.selection, last.byElement)) return true;
-    // Refused (it never should be): the cut made before comes back.
-    this.history.redo();
-    this.selection = this.prune(this.selection);
-    this.emit('change');
-    return false;
+    // Several loops are evenly spaced: the position is only kept for the next single cut.
+    return changed && this.loopCutCount === 1 ? this.recut() : false;
   }
 
   /**

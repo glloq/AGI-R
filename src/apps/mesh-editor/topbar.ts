@@ -63,6 +63,13 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
     model.setLoopCutPosition(value(loopCutAt, 50) / 100);
     loopCutAt.value = String(Math.round(model.loopCutAt * 100));
   };
+  const loopCutCount = numberInput(model.loopCutCount, 'Nombre de boucles de la coupe, régulièrement espacées (1 à 16 ; avec l’outil Coupe en boucle : la molette) ; juste après une coupe, la refait', 1, 'loop-cut-count');
+  loopCutCount.min = '1';
+  loopCutCount.max = '16';
+  loopCutCount.onchange = () => {
+    model.setLoopCutCount(value(loopCutCount, 1));
+    loopCutCount.value = String(model.loopCutCount);
+  };
   // « Glisser »: the chosen edges slide while the slider moves (one undo step); released, it is back at 0.
   const slide = h('input', { type: 'range', min: '-95', max: '95', step: '5', value: '0' });
   slide.setAttribute('aria-label', 'Glisser les arêtes choisies le long de leurs voisines (%, le signe choisit le côté)');
@@ -235,7 +242,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
         } else if (model.element === 'edge' && edges) {
           add(1, group(act('Boucle', () => model.selectLoop('loop'), 'La boucle d’arêtes passant par la dernière choisie (Alt + clic)', 'select-loop'),
             act('Anneau', () => model.selectLoop('ring'), 'L’anneau d’arêtes en face de la dernière choisie (Ctrl + Alt + clic)', 'select-ring')));
-          add(1, group(act('Coupe en boucle', () => model.loopCut(), 'Une nouvelle boucle d’arêtes à travers l’anneau de la dernière arête choisie (Ctrl + R)', 'loop-cut'), loopCutAt,
+          add(1, group(act('Coupe en boucle', () => model.loopCut(), 'Une nouvelle boucle d’arêtes à travers l’anneau de la dernière arête choisie (Ctrl + R)', 'loop-cut'), loopCutAt, loopCutCount,
             subdivideCuts, act('Subdiviser', () => model.subdivideEdges(value(subdivideCuts, 1)), 'Couper les arêtes choisies en parts égales', 'subdivide')));
           add(2, group(h('span', { className: 'mesh-slide-label' }, 'Glisser'), slide));
           add(1, group(bevelWidth, bevelSegments, act('Biseau', () => model.bevel(value(bevelWidth, 0.02), segmentsOf()), 'Chanfreiner les arêtes choisies : une bande de cette largeur, les coins refermés ; arrondie avec plusieurs segments (Ctrl + B)', 'bevel')));
@@ -342,6 +349,10 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   };
 
   function draw(force = false) {
+    // Settings the view may change (« Coupe en boucle » tool): shown as they are, unless being typed.
+    for (const [field, shown] of [[loopCutAt, Math.round(model.loopCutAt * 100)], [loopCutCount, model.loopCutCount]] as const) {
+      if (document.activeElement !== field) field.value = String(shown);
+    }
     const key = context();
     if (!force && key === drawn) return;
     drawn = key;
