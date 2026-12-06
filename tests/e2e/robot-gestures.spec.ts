@@ -273,3 +273,94 @@ test('Animer : « Viser » — la tête suit le pointeur, un clic dans la vue to
   await expect(yaw).toHaveValue('0');
   await expect(pitch).toHaveValue('10');
 });
+
+test('Animer : « Poser » — glisser la tête, la coque ou une chenille de R-01 dans la vue pose la clé ; Échap rend la pose', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  page.setDefaultTimeout(15_000);
+  await page.goto('./?page=sandbox');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await switchMode(page);
+  await page.locator('[data-animate-mode]').click();
+  await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-anim-tab="robot"]').click();
+  const section = page.locator('[data-anim-gestures]');
+  const message = page.locator('[data-anim-message]');
+  await page.locator('[data-key="gesture.template"]').selectOption('salut');
+  await page.locator('[data-anim-gesture-new]').click();
+  await section.locator('[data-anim-gesture-frame]').click();
+  await section.locator('[data-anim-gesture-key="1"]').click();
+  const channel = (id: string) => section.locator(`[data-key="gesture.ch.${id}"]`);
+  await expect(channel('yaw')).toHaveValue('0');
+  await expect(channel('headPitch')).toHaveValue('10');
+
+  const pose = section.locator('[data-anim-gesture-pose]');
+  await pose.click();
+  await expect(pose).toHaveAttribute('aria-pressed', 'true');
+  await expect(message).toContainText('Poser : glissez');
+  // Where each part of R-01 (framed in the middle) is on the screen: the hover says it.
+  const box = (await canvas.boundingBox())!;
+  const find = async (part: string) => {
+    for (let row = 0; row <= 16; row++) for (let col = 0; col <= 16; col++) {
+      const x = box.x + box.width * (0.3 + 0.4 * col / 16);
+      const y = box.y + box.height * (0.2 + 0.6 * row / 16);
+      await page.mouse.move(x, y);
+      if (await page.locator('[data-anim-gestures]').getAttribute('data-anim-gesture-pose-hover') === part) return [x, y] as const;
+    }
+    throw new Error(`${part} introuvable dans la vue`);
+  };
+  const drag = async (from: readonly [number, number], dx: number, dy: number, shift = false) => {
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    if (shift) await page.keyboard.down('Shift');
+    await page.mouse.move(from[0] + dx, from[1] + dy, { steps: 6 });
+    await expect(section).toHaveAttribute('data-anim-gesture-posing', /.+/);
+  };
+  const release = async (shift = false) => {
+    await page.mouse.up();
+    if (shift) await page.keyboard.up('Shift');
+    await expect(section).not.toHaveAttribute('data-anim-gesture-posing', /.*/);
+  };
+
+  // The head dragged 60 px sideways: turned by 30° (left or right, as R-01 faces the camera), the
+  // pose shown on R-01 during the drag, written at the release (one undo step).
+  const head = await find('head');
+  const before = await canvas.getAttribute('data-edit-robot-pose');
+  await drag(head, 60, 0);
+  await expect(section).toHaveAttribute('data-anim-gesture-posing', 'head');
+  await expect.poll(() => canvas.getAttribute('data-edit-robot-pose')).not.toBe(before);
+  await expect(channel('yaw')).toHaveValue('0');
+  await release();
+  await expect(message).toContainText('posée sur la tête');
+  await expect.poll(async () => Math.abs(Number(await channel('yaw').inputValue()))).toBe(30);
+  await expect(channel('headPitch')).toHaveValue('10');
+  await page.keyboard.press('Control+z');
+  await expect(channel('yaw')).toHaveValue('0');
+
+  // The hull dragged 50 px up: 1.5 cm higher. A track, Maj: its front raised by 6°.
+  await drag(await find('hull'), 0, -50);
+  await release();
+  await expect(channel('lift')).toHaveValue('1.5');
+  await expect(message).toContainText('posée sur la coque');
+  const track = await find('left').catch(() => find('right'));
+  const side = await section.getAttribute('data-anim-gesture-pose-hover');
+  await drag(track, 0, -50, true);
+  await release(true);
+  await expect(channel(side === 'left' ? 'leftPitch' : 'rightPitch')).toHaveValue('6');
+
+  // Échap during a drag: the key's pose back on R-01, nothing written; the tool stays armed.
+  const shown = await canvas.getAttribute('data-edit-robot-pose');
+  await drag(await find('head'), 0, -60);
+  await expect.poll(() => canvas.getAttribute('data-edit-robot-pose')).not.toBe(shown);
+  await page.keyboard.press('Escape');
+  await expect(message).toContainText('pose rendue');
+  await expect.poll(() => canvas.getAttribute('data-edit-robot-pose')).toBe(shown);
+  await page.mouse.up();
+  await expect(channel('headPitch')).toHaveValue('10');
+  await expect(pose).toHaveAttribute('aria-pressed', 'true');
+  // Échap again: the tool stops.
+  await page.keyboard.press('Escape');
+  await expect(message).toContainText('Poser : arrêté');
+  await expect(pose).toHaveAttribute('aria-pressed', 'false');
+});

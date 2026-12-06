@@ -1,10 +1,11 @@
 import {
-  addGesture, duplicateGesture, GESTURE_LIMITS, gestureChannels, gestureDuration, gestureTemplates, gestureUses, insertGestureKey, keyPose,
-  mirrorGesture, mirrorLabel, retimeGesture, updateGesture, withPose, type GestureChannelId, type GestureKey, type RobotGesture,
+  addGesture, dragPose, duplicateGesture, GESTURE_LIMITS, gestureChannels, gestureDuration, gestureTemplates, gestureUses, insertGestureKey, keyPose,
+  mirrorGesture, mirrorLabel, retimeGesture, updateGesture, withPose, type GestureChannelId, type GestureKey, type PosePart, type RobotGesture,
 } from '../../content/animation/gesture';
 import { animationCues } from '../../content/animation/cues';
 import { pickHit, hitHorizontal } from '../../runtime/editor-pick';
 import { aimToward } from '../../runtime/head-sight';
+import { robotDimensions } from '../../runtime/robot';
 import { gestureCurves, gesturePose, gestureSounds } from '../../runtime/robot-gesture';
 import { button, el, hint } from '../dom';
 import { icon } from '../icons';
@@ -66,6 +67,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
    */
   function aim(gesture: RobotGesture, index: number) {
     if (aiming) { aiming(); showKey(gestures().find(item => item.id === gesture.id), index); bench.report('Viser : annulé.'); bench.refresh(); return; }
+    posing?.();
     const swallow = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
     const onStage = (event: PointerEvent) => {
       const target = event.target instanceof Element ? event.target : undefined;
@@ -141,6 +143,135 @@ export function mountGestures(bench: Workbench): GesturePanel {
     bench.report('Viser : cliquez dans la vue l’endroit que R-01 doit regarder à cette clé (Échap : annuler).');
     bench.refresh();
   }
+  /** « Poser » armed: drags on R-01 in the view pose the chosen key. Ends it. */
+  let posing: (() => void) | undefined;
+  const PART_NAMES: Record<PosePart, string> = { head: 'la tête', hull: 'la coque', left: 'la chenille gauche', right: 'la chenille droite' };
+
+  /**
+   * « Poser » (docs/36 § 12.7): while armed, a drag that starts on R-01 in the view poses the
+   * chosen key — on the head (turn, lift; Maj: lean, neck), the hull (height, lean; Maj: raise the
+   * front, slide) or a track (lift; Maj: raise its front). The pose follows the pointer on the robot;
+   * the release writes it (one undo step); Échap during the drag gives it back. A drag that starts
+   * off the robot moves the camera as usual. Échap or the button again: the tool stops.
+   */
+  function poseTool(gesture: RobotGesture) {
+    if (posing) { posing(); bench.report('Poser : arrêté.'); bench.refresh(); return; }
+    if (aiming) aiming();
+    const swallow = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
+    const onStage = (event: PointerEvent) => {
+      const target = event.target instanceof Element ? event.target : undefined;
+      return target instanceof HTMLCanvasElement && !!target.closest('.stage');
+    };
+    const chosenKey = () => {
+      const found = gestures().find(item => item.id === gesture.id);
+      return found ? { found, at: found.keys[key] } : undefined;
+    };
+    /** The part of R-01 nearest the pointer on the screen, if the pointer is on R-01. */
+    const partAt = (x: number, y: number): { part: PosePart; facing: number } | undefined => {
+      const session = bench.session();
+      const world = session.world;
+      const [px, py, pz] = world.player as readonly number[] as [number, number, number];
+      const right = [Math.cos(world.heading), 0, -Math.sin(world.heading)] as const;
+      const at = chosenKey()?.at;
+      const neck = ((at?.neck ?? 0) + (at?.lift ?? 0)) / 100;
+      const point = (side: number, height: number) => session.edit.project([px + right[0] * side, py + height, pz + right[2] * side]);
+      const anchors: [PosePart, readonly [number, number]][] = [
+        ['head', point(0, robotDimensions.eyeHeight + world.body.head + neck)],
+        ['hull', point(0, 0.2)],
+        ['left', point(-0.15, 0.05)],
+        ['right', point(0.15, 0.05)],
+      ];
+      const centre = anchors[1]![1];
+      const head = anchors[0]![1];
+      // Within about R-01's size on the screen.
+      const reach = Math.max(24, Math.hypot(head[0] - centre[0], head[1] - centre[1]) * 0.9);
+      let best: PosePart | undefined;
+      let distance = reach;
+      for (const [part, [ax, ay]] of anchors) {
+        const d = Math.hypot(ax - x, ay - y);
+        if (d <= distance) { distance = d; best = part; }
+      }
+      if (!best) return undefined;
+      // R-01's right on the screen: a drag to it moves to the robot's right, whichever way it faces.
+      const facing = Math.sign(anchors[3]![1][0] - anchors[2]![1][0]) || 1;
+      return { part: best, facing };
+    };
+    let drag: { part: PosePart; facing: number; x: number; y: number; index: number; base: GestureKey; next?: GestureKey } | undefined;
+    const marker = (name: 'posing' | 'poseHover', value: string | undefined) => {
+      const pane = document.querySelector<HTMLElement>('[data-anim-gestures]');
+      if (!pane) return;
+      const keyName = name === 'posing' ? 'animGesturePosing' : 'animGesturePoseHover';
+      if (value === undefined) delete pane.dataset[keyName]; else pane.dataset[keyName] = value;
+    };
+    const down = (event: PointerEvent) => {
+      if (event.button !== 0 || !onStage(event)) return;
+      const found = partAt(event.clientX, event.clientY);
+      const at = chosenKey()?.at;
+      if (!found || !at) return;
+      swallow(event);
+      window.addEventListener('click', swallow, { capture: true, once: true });
+      stop();
+      drag = { ...found, x: event.clientX, y: event.clientY, index: key, base: at };
+      marker('posing', found.part);
+    };
+    const move = (event: PointerEvent) => {
+      if (!drag) {
+        if (event.buttons === 0 && onStage(event)) marker('poseHover', partAt(event.clientX, event.clientY)?.part);
+        return;
+      }
+      swallow(event);
+      const found = chosenKey()?.found;
+      if (!found) return;
+      const next = dragPose(drag.base, drag.part, (event.clientX - drag.x) * drag.facing, drag.y - event.clientY, event.shiftKey);
+      drag.next = next;
+      show(gesturePose({ keys: found.keys.map((item, i) => (i === drag!.index ? next : item)) }, next.t));
+    };
+    const up = (event: PointerEvent) => {
+      if (!drag) return;
+      swallow(event);
+      const { next, index, part, base } = drag;
+      drag = undefined;
+      marker('posing', undefined);
+      const found = gestures().find(item => item.id === gesture.id);
+      if (!next || JSON.stringify(next) === JSON.stringify(base)) { showKey(found, index); return; }
+      const changed = gestureChannels.filter(channel => next[channel.id] !== base[channel.id]).map(channel => `${channel.label.toLowerCase()} ${tidy(next[channel.id] ?? 0)} ${channel.unit}`);
+      if (save(updateGesture(gestures(), gesture.id, item => ({ ...item, keys: item.keys.map((k, i) => (i === index ? next : k)) })), `Clé à ${tidy(next.t)} s posée sur ${PART_NAMES[part]} : ${changed.join(', ')}.`)) key = index;
+      bench.refresh();
+    };
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      swallow(event);
+      if (drag) {
+        const index = drag.index;
+        drag = undefined;
+        marker('posing', undefined);
+        showKey(gestures().find(item => item.id === gesture.id), index);
+        bench.report('Poser : pose rendue (rien d’écrit).');
+        return;
+      }
+      posing?.();
+      bench.report('Poser : arrêté.');
+      bench.refresh();
+    };
+    window.addEventListener('pointerdown', down, { capture: true });
+    window.addEventListener('pointermove', move, { capture: true });
+    window.addEventListener('pointerup', up, { capture: true });
+    window.addEventListener('keydown', keydown, { capture: true });
+    posing = () => {
+      window.removeEventListener('pointerdown', down, { capture: true });
+      window.removeEventListener('pointermove', move, { capture: true });
+      window.removeEventListener('pointerup', up, { capture: true });
+      window.removeEventListener('keydown', keydown, { capture: true });
+      if (drag) showKey(gestures().find(item => item.id === gesture.id), drag.index);
+      drag = undefined;
+      marker('posing', undefined);
+      marker('poseHover', undefined);
+      posing = undefined;
+    };
+    bench.report('Poser : glissez la tête, la coque ou une chenille de R-01 dans la vue (Maj : les autres réglages ; Échap : arrêter).');
+    bench.refresh();
+  }
+
   function setHead(seconds: number | undefined) {
     if (!head) return;
     head.hidden = seconds === undefined;
@@ -189,6 +320,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
   }
 
   function remove(gesture: RobotGesture) {
+    posing?.();
     const room = bench.room();
     const uses = room ? gestureUses(room, gesture.id) : [];
     if (uses.length) return bench.report(`« ${gesture.label} » est utilisé par : ${uses.join(', ')}. Retirez d’abord ces actions.`);
@@ -416,9 +548,12 @@ export function mountGestures(bench: Workbench): GesturePanel {
     const look = button('Viser', () => aim(gesture, key), 'Cliquez ensuite dans la vue : la tête de R-01 regarde ce point à cette clé (tourner et lever)');
     look.dataset.animGestureAim = '';
     look.setAttribute('aria-pressed', String(aiming !== undefined));
+    const pose = button('Poser', () => poseTool(gesture), 'Glisser R-01 dans la vue pour poser cette clé : la tête (tourner, lever), la coque (hauteur, pencher) ou une chenille (lever) ; Maj : pencher la tête et rentrer le cou, cabrer et glisser la coque, cabrer la chenille');
+    pose.dataset.animGesturePose = '';
+    pose.setAttribute('aria-pressed', String(posing !== undefined));
     box.append(el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Instant (s)'), when), el('label', { className: 'anim-field' }, el('span', {}, 'Arrivée'), ease)),
       el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Son'), sound)),
-      el('div', { className: 'anim-row' }, copy, paste, rest, look));
+      el('div', { className: 'anim-row' }, copy, paste, rest, look, pose));
     for (const [group, title] of GROUPS) {
       box.append(el('div', { className: 'anim-sub' }, title));
       for (const channel of gestureChannels.filter(item => item.group === group)) {
@@ -464,7 +599,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
         root.append(section);
         return;
       }
-      const pick = selectInput('gesture.chosen', gesture.id, list.map(item => [item.id, item.label] as const), value => { stop(); chosen = value; key = 0; bench.refresh(); });
+      const pick = selectInput('gesture.chosen', gesture.id, list.map(item => [item.id, item.label] as const), value => { stop(); posing?.(); aiming?.(); chosen = value; key = 0; bench.refresh(); });
       pick.setAttribute('aria-label', 'Geste');
       const playButton = iconButton(icon('play'), 'Jouer le geste sur R-01 dans la vue', () => play(gesture), { data: 'data-anim-gesture-play' });
       const trash = iconButton(icon('trash'), 'Supprimer ce geste', () => remove(gesture), { data: 'data-anim-gesture-delete' });
@@ -526,6 +661,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
     rest() {
       stop();
       aiming?.();
+      posing?.();
       show(undefined);
     },
     perform(id) {

@@ -1,5 +1,19 @@
 # État du prototype AGI-R
 
+## Animer : Poser R-01 dans la vue (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `8920ff0`. Document : docs/36 § 12.7.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Poser** (à côté de « Viser ») : glisser la tête, la coque ou une chenille de R‑01 dans la vue pose la clé choisie. Maj donne les seconds canaux (penché et cou, cabrer et glisser, cabrer la chenille). Pas et bornes de chaque champ respectés ; une étape d'annulation au relâcher ; Échap pendant le glisser rend la pose.
+- **Mesure** (Chromium, rendu logiciel) : un mouvement du pointeur, survol ou glisser, 200 de chaque : p95 0,1 ms, max 1,2 ms. Non mesuré sur matériel ancien.
+- **Vérifications** :
+  - `typecheck`, `lint`, import-graph `--check`, `build` 0 ;
+  - vitest complet : 3038 tests passés, 2 ignorés ;
+  - navigateur : `robot-gestures` et `robot-gestures-monkey` 6/6.
+- **Prochaine tâche** : fenêtre détachée d'Animer, ou écart réglable entre plusieurs boucles (Meshs).
+
 ## Meshs : aperçu de la coupe en boucle limité à ce qui est vu (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `02a4736`. Document : docs/49 § 7.3 quater.

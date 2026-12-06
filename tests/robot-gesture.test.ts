@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  dragPose,
   addGesture, duplicateGesture, gestureDuration, gestureSchema, gestureTemplates, gestureUses, insertGestureKey, keyPose, mirrorGesture, mirrorLabel,
   retimeGesture, updateGesture, withPose, gestureChannels, GESTURE_LIMITS, type RobotGesture,
 } from '../src/content/animation/gesture';
@@ -285,5 +286,44 @@ describe('outils d’animation des gestes', () => {
     // A gesture at rest has no curve; a span of 0 neither.
     expect(gestureCurves({ keys: [{ t: 0 }, { t: 1 }] }, 2)).toEqual([]);
     expect(gestureCurves(nod, 0)).toEqual([]);
+  });
+});
+
+describe('« Poser » : un glisser sur R-01 dans la vue', () => {
+  const at = { t: 0.5, yaw: 10, headPitch: 10, ease: 'snap' as const, sound: 'click' as const };
+  test('la tête : vers sa droite la tourne à droite, vers le haut la lève ; au pas du canal, dans ses bornes', () => {
+    expect(dragPose(at, 'head', 40, 0)).toMatchObject({ yaw: -10, headPitch: 10, t: 0.5, ease: 'snap' });
+    expect(dragPose(at, 'head', 0, 40).headPitch).toBe(20);
+    // Within its travel (±90°, ±35°), by its step (5°).
+    expect(dragPose(at, 'head', -1000, 1000)).toMatchObject({ yaw: 90, headPitch: 35 });
+    expect(dragPose(at, 'head', 3, 3)).toMatchObject({ yaw: 10, headPitch: 10 });
+    // Back at 0: the channel is removed (rest).
+    expect('yaw' in dragPose(at, 'head', 20, 0)).toBe(false);
+    // Maj: lean the head, retract the neck (never above its height).
+    expect(dragPose(at, 'head', 40, -50, true)).toMatchObject({ headRoll: 10, neck: -2, yaw: 10 });
+    expect(dragPose(at, 'head', 0, 500, true).neck ?? 0).toBe(0);
+  });
+  test('la coque et les chenilles ; les autres canaux, l’instant, l’arrivée et le son restent', () => {
+    expect(dragPose(at, 'hull', 50, 50)).toMatchObject({ lift: 1.5, roll: 4, yaw: 10 });
+    expect(dragPose(at, 'hull', 50, 50, true)).toMatchObject({ pitch: 4, shift: 1.5 });
+    expect(dragPose(at, 'left', 0, 50)).toMatchObject({ leftLift: 1.5 });
+    expect(dragPose(at, 'left', 0, -50).leftLift).toBeUndefined();
+    expect(dragPose(at, 'right', 0, 50, true)).toMatchObject({ rightPitch: 6 });
+    expect(dragPose(at, 'right', 0, -500, true)).toMatchObject({ rightPitch: -6 });
+    const moved = dragPose(at, 'hull', 50, 50);
+    expect([moved.t, moved.ease, moved.sound]).toEqual([0.5, 'snap', 'click']);
+    // Every result stays a valid key, wherever the drag goes.
+    for (const part of ['head', 'hull', 'left', 'right'] as const) {
+      for (let i = 0; i < 50; i++) {
+        const key = dragPose(at, part, Math.sin(i) * 900, Math.cos(i * 1.7) * 900, i % 2 === 0);
+        for (const channel of gestureChannels) {
+          const value = key[channel.id];
+          if (value === undefined) continue;
+          expect(value).toBeGreaterThanOrEqual(channel.min);
+          expect(value).toBeLessThanOrEqual(channel.max);
+          expect(Math.abs(value / channel.step - Math.round(value / channel.step))).toBeLessThan(1e-9);
+        }
+      }
+    }
   });
 });

@@ -212,3 +212,41 @@ export function withPose(key: GestureKey, pose: Partial<Record<GestureChannelId,
   for (const id of gestureChannelIds) delete next[id];
   return { ...next, ...keyPose(pose as GestureKey) };
 }
+
+/** A part of R-01 grabbed in the view by « Poser » (docs/36 § 12.7). */
+export type PosePart = 'head' | 'hull' | 'left' | 'right';
+
+/**
+ * Channels moved by a drag on each part, per pixel of the drag (screen right and screen up;
+ * `right` already turned to R-01's own right by the caller): the first pair, then the second
+ * (Maj held). A pixel's worth stays well under each channel's step, so the drag feels fine.
+ */
+type PoseMove = readonly [channel: GestureChannelId, perPixel: number, along: 'right' | 'up'];
+const POSE_DRAG: Record<PosePart, readonly [first: readonly PoseMove[], second: readonly PoseMove[]]> = {
+  // Head: right turns it right (yaw left +), up lifts it; Maj: right leans it right, down retracts the neck.
+  head: [[['yaw', -0.5, 'right'], ['headPitch', 0.25, 'up']], [['headRoll', 0.25, 'right'], ['neck', 0.04, 'up']]],
+  // Hull: up raises it, right leans it right; Maj: up raises the front, right slides it right.
+  hull: [[['lift', 0.03, 'up'], ['roll', 0.08, 'right']], [['pitch', 0.08, 'up'], ['shift', 0.03, 'right']]],
+  // A track: up lifts it; Maj: up raises its front.
+  left: [[['leftLift', 0.03, 'up']], [['leftPitch', 0.12, 'up']]],
+  right: [[['rightLift', 0.03, 'up']], [['rightPitch', 0.12, 'up']]],
+};
+
+/**
+ * « Poser » (docs/36 § 12.7): the key `key` after a drag of `right` and `up` pixels on `part`
+ * of R-01 in the view, from the key as it was at the press (pure). Each channel moved goes from its
+ * value at the press, to its step, within its bounds; a channel back at 0 is removed (at rest).
+ * The other channels, the instant, the arrival and the sound stay.
+ */
+export function dragPose(key: GestureKey, part: PosePart, right: number, up: number, second = false): GestureKey {
+  const next: GestureKey = { ...key };
+  for (const [id, perPixel, along] of POSE_DRAG[part][second ? 1 : 0]) {
+    const channel = gestureChannels.find(entry => entry.id === id)!;
+    const raw = (key[id] ?? 0) + perPixel * (along === 'right' ? right : up);
+    const stepped = Math.round(raw / channel.step) * channel.step;
+    const value = Math.round(Math.min(channel.max, Math.max(channel.min, stepped)) * 100) / 100;
+    if (value === 0) delete next[id];
+    else next[id] = value;
+  }
+  return next;
+}
