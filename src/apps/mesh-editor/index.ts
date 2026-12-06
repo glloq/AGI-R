@@ -221,7 +221,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     status.dataset.triangles = String(summary.triangles);
     status.dataset.calls = String(measured.calls);
     message.textContent = model.message;
-    title.textContent = `${asset.label}${model.dirty ? ' •' : ''} · r${asset.revision}`;
+    title.textContent = `${asset.label} · r${asset.revision}${model.dirty ? ' •' : ''}`;
     title.title = model.dirty ? 'Modifications non enregistrées' : 'Enregistré';
     dock.dataset.dirty = String(model.dirty);
     undo.disabled = !model.canUndo;

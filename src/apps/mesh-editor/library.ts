@@ -37,10 +37,10 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
   let values: Record<string, number> = {};
   let models: StoredModel[] = [];
 
-  function section(id: string, title: string, items: HTMLElement[]) {
+  function section(id: string, title: string, items: HTMLElement[], count = items.length) {
     const query = search.value.trim().toLowerCase();
     const shown = query ? items.filter(item => (item.dataset.search ?? item.textContent ?? '').toLowerCase().includes(query)) : items;
-    const box = h('details', { className: 'mesh-section', open: open.has(id) || !!query }, h('summary', { textContent: `${title} (${shown.length})` }), h('div', { className: 'mesh-items' }, ...shown));
+    const box = h('details', { className: 'mesh-section', open: open.has(id) || !!query }, h('summary', { textContent: `${title} (${query ? shown.length : count})` }), h('div', { className: 'mesh-items' }, ...shown));
     box.dataset.meshSection = id;
     box.addEventListener('toggle', () => { if (box.open) open.add(id); else open.delete(id); });
     return box;
@@ -144,7 +144,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       section('kit', 'Kit AGI-R', kit),
       section('mine', 'Mes créations', mine),
       section('models', 'Modèles importés', imported),
-      section('materials', 'Matériaux industriels', [h('div', { className: 'mesh-swatches' }, ...swatches)]),
+      section('materials', 'Matériaux industriels', [h('div', { className: 'mesh-swatches' }, ...swatches)], swatches.length),
     );
     if (chosen) drawParams();
   }

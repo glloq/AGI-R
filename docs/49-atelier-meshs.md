@@ -1,0 +1,380 @@
+# 49 — Atelier « Meshs » : audit, architecture et suivi
+
+Date : 2026-12-06. Branche `claude/friendly-turing-fypf7f`. ADR [0092](adr/0092-atelier-meshs.md).
+
+**État : M01–M05 et M11 implémentés et testés ; M06, M07, M09, M10 partiels ; M08 non commencé ; M12 mesuré sous Node et en rendu logiciel, non qualifié sur matériel.** Le détail par fonction est dans la matrice du § 21. Un outil n'y est déclaré « implémenté » que s'il modifie, enregistre, compile ou configure réellement l'asset et qu'un test le vérifie.
+
+L'atelier Meshs sert à produire, dans le navigateur, les objets 3D low-poly des salles. On part d'une primitive, d'un élément du kit ou d'un modèle importé. On l'assemble, on le modèle, on le peint, on le projette en UV, on le vérifie contre son budget et on le configure. On l'enregistre dans « Mes créations », puis on le publie au catalogue comme modèle importé, utilisable dans toute salle et dans le Player. L'atelier ne crée ni nouvelle application, ni second moteur, ni second contexte WebGL.
+
+---
+
+## 1. Ce que demandait la spécification, ce qui a été retenu
+
+| Demande | Retenu |
+| --- | --- |
+| Nouvel atelier dans le sélecteur du Studio, pas une nouvelle application | Bouton « Meshs » dans le groupe « Ateliers » (`studio-shell.ts`), page chargée à la demande (`apps/mesh-editor/`). |
+| Pas de second moteur 3D ni de second contexte WebGL ; état de la salle préservé | La vue **emprunte** le renderer et le canvas de la session (`session.edit.lend()`), qui est suspendue puis rendue intacte (§ 11). |
+| Documents séparés Salle / Asset / Texture | Asset = document `agi-r-mesh-asset` v1 dans son propre magasin IndexedDB (`mesh-assets`) ; la salle ne référence que le **modèle publié** (`model:mdl-…`). Texture : magasin existant, inchangé (lot M08). |
+| Représentation éditable, pas seulement `BufferGeometry` ; triangulation déterministe | `src/geometry/` : polygones indexés à identifiants de face stables, triangulation déterministe, compilation vers des tampons (§ 7). |
+| GLB comme échange avec Blender, pas d'import `.blend` | Export de l'arborescence et réimport ; la source éditable voyage dans les *extras* (§ 12). Squelettes et morph targets refusés à l'édition. |
+| Annuler / rétablir transactionnel, coalescence, limite mémoire, IndexedDB, pas de gros binaires en localStorage | `core/history.ts` (§ 9) ; rien dans localStorage. |
+| Rendu économe : une boucle, rendu à la demande, plafonds FPS | Dessin seulement sur changement : 20 FPS au repos, 30 FPS pendant un geste, **0 image au repos** (mesuré, § 19). |
+| Budgets par famille, protection des énigmes | Conseils de budget par famille (jamais un blocage, sauf la limite moteur) ; faces protégées que nulle opération ne retire (§ 13–14). |
+| Compilation déterministe, versionnée | Mêmes octets pour la même source (testé) ; révisions numérotées ; la publication garde la révision publiée (§ 16). |
+| Séparation éditeur / Player vérifiée par le graphe d'imports | Règle dans `tools/engine-audit/import-graph.mjs --check` (§ 18). |
+| Export autonome du projet | Le GLB publié embarque la source ; les paquets de salle (`room-bundle` v2) emportent déjà les GLB des modèles (§ 17). |
+| Lots M01–M12, scénarios A–G, documentation, matrice d'état | §§ 20–21. Les scénarios sont **adaptés** (définis ci-dessous) : leur liste détaillée n'est pas dans le dépôt. |
+
+---
+
+## 2. Audit du dépôt (avant l'atelier)
+
+Mesuré sur `ae9e9e7` (main), par lecture du code et `npm run audit:imports` : 409 modules, ~90 800 lignes de TypeScript dans `src/`, couches `core ← content ← runtime ← rendering ← apps` contrôlées par `tests/architecture.test.ts`.
+
+### 2.1 Cartographie utile à l'atelier
+
+| Domaine | Modules | Rôle pour Meshs |
+| --- | --- | --- |
+| Studio / Lab | `apps/studio-shell.ts`, `apps/lab.ts`, `apps/lab-editing.ts` | Coque à quatre ateliers (Construire, Animer, Automatiser, Terminaux), chargés à la demande, un seul ouvert, masqués pendant « Tester ». Patron repris tel quel. |
+| Rendu | `rendering/renderer-pool.ts`, `rendering/view.ts`, `apps/session.ts` | **Un seul** `WebGLRenderer` pour la visite ; boucle de session qui dort au repos (`suspend`/`run`/`wake`). |
+| Modèles importés | `content/model-manifest.ts`, `rendering/imported-model.ts`, `loading/model-store.ts`, `content/model-pieces.ts`, `apps/studio-models.ts`, `apps/model-dialog.ts` | GLB + manifeste validé (`agirModel` dans les *extras*), identifiant = SHA-256 des octets, catalogue « Mes modèles », Player. **C'est la sortie de l'atelier.** |
+| Échanges | `rendering/glb-core.ts`, `content/glb-json.ts`, `rendering/model-export.ts` | Validation GLB, lecture/écriture du chunk JSON, export pour Blender. |
+| Kit | `rendering/kit/build.ts`, `mesher.ts`, `content/asset-kit.ts` | Générateur procédural des éléments du kit (corps + voyant) : source éditable « Kit AGI-R ». |
+| Stockage | `loading/asset-db.ts` (IndexedDB `agi-r-assets` v3 : `kit-packs`, `textures`, `models`) | Ajout d'un magasin `mesh-assets` (v4). |
+| Paquets | `content/room-bundle.ts` (v2) | Emporte déjà les GLB des modèles utilisés : rien à changer. |
+
+### 2.2 Réutilisable tel quel
+
+Le pipeline des modèles importés (validation, manifeste, catalogue, Player, paquets) ; `GLTFExporter`/`GLTFLoader` de three ; le renderer partagé ; les aides DOM de `terminal-editor/dom.ts` ; le patron d'atelier (bouton à `aria-pressed`, dock, `MutationObserver` sur « Tester ») ; le générateur du kit.
+
+### 2.3 Manquant (créé)
+
+Une géométrie éditable (polygones, faces stables, opérations, triangulation, diagnostics) ; un document d'asset versionné avec nœuds, liens, références, matériaux ; un historique générique ; une vue d'édition (sélection de faces/sommets, recouvrements) ; la publication d'un asset en modèle ; une API de prêt du renderer.
+
+### 2.4 Dépendances
+
+Aucune ajoutée : `three` 0.187 (déjà là, exportateur et chargeur GLTF compris) et `zod` 4. Pas de bibliothèque de géométrie : les opérations nécessaires tiennent dans ~1 600 lignes testées (`src/geometry/`).
+
+### 2.5 Modules surdimensionnés (constat, non modifiés)
+
+`rendering/kit/assets.ts` (2 690 lignes), `runtime/world.ts` (2 542), `rendering/view.ts` (1 690), `content/room.ts` (1 613), `apps/sandbox-editor.ts` (1 442), `apps/session.ts` (1 429). L'atelier n'y ajoute que 36 lignes (`session.ts`, prêt du renderer) et 2 lignes (`sandbox-editor.ts`, raccourcis). L'atelier ajoute 23 modules (~5 400 lignes) ; le plus gros, `apps/mesh-editor/model.ts` (795 lignes), regroupe les commandes des sept modes sans DOM ni WebGL ; tous les autres font moins de 430 lignes.
+
+### 2.6 Risques identifiés et réponses
+
+| Risque | Réponse |
+| --- | --- |
+| Second contexte WebGL (mémoire GPU, perte de contexte sur vieux PC) | Prêt du renderer existant ; le canvas est déplacé dans la vue de l'atelier puis rendu (§ 11). |
+| Boucle de rendu concurrente | La session est suspendue pendant le prêt (`run`/`wake` ignorés) ; l'atelier dessine par minuterie, jamais par `requestAnimationFrame` continu. |
+| Raccourcis de la salle actifs sous l'atelier (Suppr effacerait un objet de la salle) | Garde `[data-atelier-keys]` dans `sandbox-editor.ts` ; la sélection de la salle est vidée à l'ouverture. |
+| Mémoire de l'historique (copies de meshes) | Documents immuables à partage structurel ; budget de 32 Mio estimé et recalé sur le tas mesuré (§ 9, § 19). |
+| Stockage (IndexedDB plein, gros binaires) | Limites : 128 assets, 20 000 sommets/faces par asset ; rien dans localStorage ; une révision précédente gardée. |
+| Le Player charge du code d'édition | Règle d'imports statiques **et** dynamiques (§ 18). |
+| Indice d'énigme effacé par une optimisation | Faces protégées refusées par toute opération qui les supprimerait (§ 14). |
+
+---
+
+## 3. Décisions structurantes
+
+Résumées ici, argumentées dans l'ADR 0092 :
+
+1. **Publier dans le pipeline des modèles importés**, sans nouveau chemin d'exécution : un asset publié est un GLB validé par `analyseModel`, stocké comme modèle. Le moteur, les salles, les paquets et le Player ne changent pas.
+2. **Source éditable embarquée** dans le GLB (`agirMeshAsset` dans les *extras* du nœud racine) : aller-retour exact, paquets de salle autonomes.
+3. **Prêt du renderer** au lieu d'un second contexte.
+4. **Géométrie éditable pure** (`src/geometry/`, aucune dépendance) dans une couche à part, autorisée pour `content`, `rendering` et `apps`.
+5. **Documents immuables** et commandes pures : l'historique garde des références, pas des copies profondes.
+
+---
+
+## 4. Architecture
+
+```mermaid
+flowchart LR
+  subgraph geometry["geometry/ (pur)"]
+    mesh[mesh.ts] --- tri[triangulate.ts] --- prim[primitives.ts] --- ops[operations.ts] --- comp[compile.ts] --- diag[diagnostics.ts] --- uv[uv.ts] --- soup[soup.ts] --- mat[matrix.ts]
+  end
+  subgraph content["content/"]
+    asset[mesh-asset.ts<br/>schéma v1, résolution, résumé] --- edit[mesh-asset-edit.ts<br/>commandes pures]
+  end
+  core[core/history.ts]
+  subgraph loading["loading/"]
+    store[mesh-asset-store.ts] --- db[(IndexedDB agi-r-assets v4<br/>mesh-assets · models)]
+  end
+  subgraph rendering["rendering/mesh-asset/"]
+    three[three-asset.ts] --- glb[glb.ts<br/>compile, Blender, réimport] --- vp[viewport-scene.ts] --- kit[kit-source.ts]
+  end
+  subgraph apps["apps/mesh-editor/ (chargé à la demande)"]
+    model[model.ts<br/>état + commandes, sans DOM] --- view[viewport.ts] --- lib[library.ts] --- insp[inspector.ts] --- pers[persistence.ts] --- idx[index.ts]
+  end
+  geometry --> content --> rendering --> apps
+  core --> apps
+  loading --> apps
+  pers -- publier --> models[(models)] --> catalogue[Catalogue « Mes modèles »] --> salle[Salle / paquet / Player]
+```
+
+**Flux.** Une commande de l'interface appelle `MeshEditorModel` ; celui-ci applique une commande pure (`mesh-asset-edit` / `geometry/operations`), valide le document (zod), l'inscrit dans l'historique et notifie la vue, l'arborescence et l'inspecteur. Le dessin n'a lieu qu'à ce moment. « Enregistrer » écrit une révision dans `mesh-assets`. « Publier » compile, vérifie par l'importeur et écrit un modèle dans `models` ; le Lab rafraîchit alors le catalogue et charge le modèle pour la salle (`modelPublished`).
+
+**Contrats.**
+
+| Contrat | Où |
+| --- | --- |
+| Document d'asset `agi-r-mesh-asset` v1 | `content/mesh-asset.ts` (`meshAssetSchema`, `migrateMeshAsset`) |
+| Sortie : modèle importé (GLB + manifeste v1) | `content/model-manifest.ts` (inchangé) |
+| Source dans le GLB | *extras* du premier nœud racine : `agirModel` (manifeste), `agirVersion`, `agirMeshAsset` (document JSON) |
+| Prêt du renderer | `session.edit.lend()` → `{ renderer, canvas, release() }` ; `session.edit.lent` ; `canvas.dataset.lent` |
+| Atelier ↔ Lab | `mountMeshEditor({ host, editor, session, published })` → `{ on, setOn, toggle, model, dispose }` |
+
+---
+
+## 5. Interface
+
+Disposition (captures : `docs/assets/meshs/`) : en-tête (nom · révision · « • » si modifié ; Nouveau, Enregistrer, Publier, Importer GLB, Exporter GLB, ↶, ↷, Fermer), **barre des modes (32 px)**, trois colonnes, **barre d'état (24 px)**. Utilisable dès **1024 × 600** (testé : aucun débordement, vue ≥ 45 % de la largeur, colonnes ≥ 160 et ≥ 200 px).
+
+### 5.1 Bibliothèque (gauche, haut)
+
+Recherche ; sections repliables : **Primitives** (13 : cube, plan, cylindre, cône, tronc de cône, prisme, pyramide, sphère, icosphère, tube, anneau, tore, polygone), **Profilés** (U, L, T, I, H, tube carré, rampe), **Pièces mécaniques** (roue dentée, roue, bouton, poulie, axe), **Kit AGI-R** (copie éditable d'un élément du kit, voyant en matériau lumineux), **Mes créations** (Ouvrir, Insérer comme référence, ⋯ : copie indépendante, version précédente, supprimer), **Modèles importés** (copie éditable d'un modèle du catalogue), **Matériaux industriels** (15 teintes). Un clic sur une primitive ouvre ses paramètres sous sa section (les éléments au-dessus ne bougent pas), « Ajouter » la pose au sol ; un double-clic l'ajoute telle quelle.
+
+### 5.2 Arborescence (gauche, bas)
+
+Nœuds avec profondeur, type (◆ mesh, ⛓ copie liée, ⧉ référence, ▸ groupe), nombre de faces, visibilité, verrou. Clic : choisir ; Maj/Ctrl : ajouter. Le parent se change dans l'inspecteur (liste des groupes, cycles refusés).
+
+### 5.3 Inspecteur (droite)
+
+Toujours : **Asset** (nom, famille, taille, triangles, conseil de budget). Puis selon le mode : élément (nom, parent, position/rotation/échelle numériques, lien, référence, faces protégées) ; sélection (nombre, centre, déplacer de, échelle ×, rotations de 90°) ; matériaux (nom, couleur, rugosité, métal, lumineux, affecter, choisir ses faces, supprimer si inutilisé) ; UV ; diagnostic ; configuration et publications.
+
+### 5.4 Vue (centre)
+
+Canvas de la salle prêté, scène propre (grille, lumières), surimpressions : boîtes de sélection, arêtes, faces choisies (orange), faces protégées (cyan), sommets. Commandes flottantes : affichage (solide, plat, couleurs, filaire, damier UV, normales), vues (3/4, face, arrière, gauche, droite, dessus, dessous), orthographique, Cadrer. Souris : gauche dans le vide = tourner ; Maj + gauche = rectangle ; droit/milieu = déplacer la vue ; molette = zoom ; clic = choisir ; glisser un élément choisi = le déplacer au sol (Alt : verticalement ; pas de 1 cm, Ctrl : libre) ; en Modélisation, glisser une face choisie = la pousser/tirer le long de sa normale (pas de 5 mm).
+
+---
+
+## 6. Modes et raccourcis
+
+| Mode (touche) | Outils |
+| --- | --- |
+| Assemblage (1) | Dupliquer (Ctrl+D), Copie liée (Alt+D), Supprimer (Suppr), Grouper (Ctrl+G), Dégrouper, Fusionner, Au sol, Origine, Aligner X/Y/Z, Miroir X (copie liée), Répéter (n, pas), Cercle, Appliquer la transformation, flèches : déplacer de 1 cm (Maj : 10 cm) |
+| Modélisation (2) | Faces / Sommets (Tab), Tout (A), Lié (L), Extruder (E, distance), Inset (I, retrait), Supprimer, Inverser, Boucher, Séparer, Souder (distance), Miroir X, Aplatir Y, Lisse / Plat ; inspecteur : déplacer, échelle, rotation de la sélection |
+| Peinture (3) | Couleur, Peindre (P), Tout l'élément, Pipette, Même couleur ; matériaux dans l'inspecteur ; peinture par sommet en mode Sommets |
+| UV (4) | Projections boîte, plane X/Y/Z, cylindrique (densité), Retirer, damier |
+| Textures (5) | Non disponible (lot M08), affiché comme tel |
+| Optimisation (6) | Nettoyer (soudure, faces dégénérées, sommets isolés, orientation), Souder, Partager les matériaux ; diagnostic complet |
+| Configuration (7) | Rôle en jeu, solide, axe, étiquettes, statut, faces protégées, Enregistrer, Publier |
+
+Communs : Ctrl+Z / Ctrl+Y (ou Ctrl+Maj+Z), Ctrl+S, F (cadrer), Échap (vider la sélection). Les raccourcis de la salle se taisent tant que l'atelier est ouvert.
+
+---
+
+## 7. Représentation éditable et opérations
+
+### 7.1 Modèle de données
+
+`EditableMesh = { positions: number[] (x,y,z), faces: MeshFace[], nextFace }` ; `MeshFace = { id, verts (≥ 3, sens trigonométrique vu de l'extérieur), material, color?, corners? (couleur par coin), uvs?, smooth? }`. Les **identifiants de face sont stables** : extrusion, inset, peinture, protection les gardent ; seules les faces nouvelles reçoivent `nextFace++`. Un nœud d'asset porte un mesh, ou `link` (copie liée : il partage le mesh d'un autre nœud), ou `asset` (référence à un autre asset de « Mes créations », révision optionnelle).
+
+### 7.2 Triangulation déterministe
+
+Triangle tel quel ; quadrilatère convexe coupé selon la **plus courte diagonale** (égalité à 10⁻⁹ près : diagonale 0–2) ; n-gone : *ear clipping* dans son plan (normale de Newell), repli en éventail. Même entrée → mêmes triangles, testé.
+
+### 7.3 Opérations (`geometry/operations.ts`)
+
+Transformations de sommets (translation, échelle, rotation autour d'un pivot, aplatissement), pousser le long des normales, **extrusion de région** (faces latérales seulement sur le bord de la région), **inset** (en mètres, ≤ 95 %), suppression de faces / sommets, inversion, **soudure par distance** (grille, déterministe), retrait des faces dégénérées et sommets isolés, **miroir** soudé, séparation, duplication, jointure, application d'une matrice (inversion d'orientation si déterminant < 0), faces connexes, **bouchage de trous**, peinture par face et par sommet, matériau, lissage, sélection par couleur ou matériau, **orientation cohérente**. Les primitives volumiques sont fermées et orientées vers l'extérieur (testé pour chacune).
+
+### 7.4 Diagnostics (`geometry/diagnostics.ts`)
+
+Sommets, arêtes, faces, triangles, sommets envoyés au GPU, matériaux, **bords ouverts, arêtes non manifold, normales incohérentes, faces dégénérées, non planes (> 1 mm), sommets isolés, en double**, fermé, octets GPU estimés. Tout est **calculé** ; seuls les appels de dessin de la vue sont **mesurés** (`renderer.info`).
+
+---
+
+## 8. Assemblage, liens et références
+
+- **Copie indépendante** (défaut) ; **copie liée** : elle suit la géométrie de l'original ; la modifier la rend indépendante (copy-on-write, message à l'auteur) ; supprimer l'original donne sa géométrie aux copies (jamais de perte silencieuse).
+- **Référence** à un asset de « Mes créations » : elle suit ses révisions ; cycles refusés à l'enregistrement (`dependencyCycle`) ; supprimer un asset référencé est refusé en nommant ceux qui le référencent.
+- Grouper / dégrouper / changer de parent gardent la place dans le monde ; fusion géométrique (couleurs, matériaux, protections gardés ; intersections non reconstruites) ; répétitions linéaire et circulaire (copies liées) ; copie miroir (échelle négative, faces gardées vers l'extérieur) ; poser au sol ; origine au centre de la base (comme le jeu pose un modèle).
+
+## 9. Historique
+
+`core/history.ts` (générique, testé) : une étape par commande ; **coalescence** des commandes de même clé dans une fenêtre de 800 ms (un glisser, une saisie numérique répétée) et `seal()` en fin de geste ; 120 étapes au plus ; **budget de 32 Mio** estimé (≈ 150 octets par face, recalé sur le tas mesuré : 10,8 Mio estimés pour 10,5 Mio mesurés) ; `amend()` pour la révision écrite par un enregistrement (pas d'étape). L'historique est en mémoire ; il est remis à zéro à l'ouverture d'un autre asset. Un document refusé par le schéma n'entre jamais dans l'historique.
+
+## 10. Calculé et mesuré
+
+| Valeur | Nature |
+| --- | --- |
+| Triangles, taille, matériaux, budget, diagnostics, octets GPU | calculés depuis les données |
+| Appels de dessin et triangles de la vue, images dessinées (`data-mesh-calls`, `data-mesh-frames`) | mesurés (`renderer.info`) |
+| Appels de dessin du modèle publié | mesurés à la compilation (un groupe par matériau utilisé) |
+
+## 11. Rendu et ressources
+
+- **Aucun second contexte WebGL.** `session.edit.lend()` suspend la boucle de la salle, renvoie le renderer et son canvas ; l'atelier déplace le canvas dans sa vue et y dessine sa propre scène. `release()` remet taille, ratio et cible de rendu, force un redessin de la salle et relance sa boucle ; le canvas retourne à sa place. Pendant le prêt, la session ignore `run`, `wake` et ses entrées pointeur.
+- Si la salle est reconstruite pendant le prêt (nouvelle session), l'atelier emprunte la nouvelle.
+- **Dessin à la demande** : une image seulement après un changement, au plus tôt 50 ms après la précédente au repos (20 FPS), 33 ms pendant un geste (30 FPS). **0 image au repos** (test navigateur : compteur inchangé pendant 700 ms).
+- Ratio de pixels 1 dans la vue (docs/03) ; géométrie reconstruite par nœud seulement quand son mesh change (les meshes sont immuables) ; ressources de la scène libérées à la fermeture.
+
+## 12. Échanges GLB et Blender
+
+- **Exporter GLB** : un nœud par élément (noms, transformations), la source complète dans les *extras* (propriétés personnalisées dans Blender), libellés gardés (`agirLabel`).
+- **Importer GLB** : si le fichier porte une source Meshs, elle est reprise exactement (en **copie**, nouvel identifiant) ; sinon les meshes sont soudés et retransformés en quads, couleurs et matériaux repris, place conservée (transformation monde décomposée). **Refusés** : squelettes (`SkinnedMesh`) et morph targets — leur topologie ne peut pas changer sans casser poids ou formes : ils restent des modèles importés. **Signalés** : textures (non reprises, lot M08 ; leurs UV le sont), animations ignorées.
+- Pas d'import `.blend`.
+
+## 13. Budgets par famille
+
+| Famille | Triangles indicatifs |
+| --- | --- |
+| Petit décor | 12–80 |
+| Bouton ou interrupteur | 20–100 |
+| Objet ramassable | 30–150 |
+| Mobilier | 50–300 |
+| Porte ou armoire | 100–500 |
+| Terminal | 150–600 |
+| Machine | 300–1 200 |
+| Machine articulée | 500–2 000 |
+| Robot complexe | 1 500–4 000 |
+
+Au-dessus de la cible : avertissement (« possible, mais à justifier ») ; au-delà de la limite moteur des modèles (8 000 triangles) : publication refusée. Un asset publié coûte **un appel de dessin par matériau utilisé**.
+
+## 14. Protection des énigmes
+
+Une face peut être **protégée** (Configuration ou inspecteur) : toute modification de mesh qui la ferait disparaître est refusée avec un message (suppression de faces ou de sommets, nettoyage, miroir…) ; la fusion et la séparation remappent les protections. Il n'existe ni LOD ni décimation automatique qui pourrait retirer un indice. Les faces protégées sont dessinées en cyan.
+
+## 15. Stockage, versions, cycle de vie
+
+- IndexedDB `agi-r-assets` **v4**, magasin `mesh-assets` (migration additive : les magasins existants sont gardés). Chaque enregistrement est validé à la lecture (un enregistrement abîmé est ignoré, jamais à moitié lu). Au plus 128 assets.
+- **Identifiant stable** `ast-` + 16 hex (aléatoire) ; **révision** +1 à chaque enregistrement ; la révision précédente est gardée (« Version précédente »).
+- Document versionné (`version: 1`) avec migration explicite (`migrateMeshAsset`) : un format ou une version inconnus sont refusés avec un message.
+- Ouvrir un modèle importé ou un GLB crée une **copie** (nouvel identifiant) : l'original ne change jamais par surprise.
+- Supprimer un asset : confirmation ; refus s'il est référencé ; ses modèles publiés restent au catalogue (les salles qui les utilisent continuent de fonctionner).
+
+## 16. Compilation
+
+`compileAssetGlb` : nœuds visibles aplatis (références résolues, profondeur bornée), meshes fusionnés **par matériau** (un groupe = un appel de dessin), couleurs sRGB → linéaires, normales plates ou lissées (angle 60°), UV si présentes, puis `GLTFExporter`. Le résultat passe **`analyseModel`** (le contrôle de tout modèle importé) avant d'être stocké : un asset que l'importeur refuserait n'est jamais publié. **Déterministe** : mêmes octets pour la même source (testé). Identifiant du modèle = SHA-256 des octets : une nouvelle publication d'un asset modifié crée un nouveau modèle ; les salles qui utilisent l'ancien le gardent. Pas de cache : la compilation coûte 2,4 à 3 ms (mesuré, § 19).
+
+## 17. Export autonome
+
+Le GLB publié contient la source éditable ; le paquet de salle « avec images » (`room-bundle` v2) emporte déjà les GLB des modèles qu'elle utilise. Une salle exportée puis ouverte dans un autre navigateur rejoue les modèles et permet de **reprendre leur édition** (Importer GLB, ou « Modèles importés › copie éditable »).
+
+## 18. Séparation éditeur / Player
+
+`tools/engine-audit/import-graph.mjs --check` (exécuté par `tests/architecture.test.ts`) échoue si :
+- le **Player** (`apps/play.ts`) atteint, par imports statiques **ou dynamiques**, `apps/mesh-editor/`, `geometry/`, `content/mesh-asset*`, `rendering/mesh-asset/`, `loading/mesh-asset-store.ts` ou `core/history.ts` ;
+- le **Lab** atteint `apps/mesh-editor/` par un import statique (l'atelier se charge à la demande).
+
+Vérifié : la règle pointée sur le Lab (imports dynamiques compris) signale bien l'atelier ; sur le Player, aucune violation.
+
+## 19. Performance (mesures réelles)
+
+**Node 22, machine de développement** (`npm run bench:meshs` → `docs/engine/data/meshs-bench.json`, meilleur de 7). Ces temps comparent des variantes ; ils ne qualifient aucun matériel.
+
+| Mesure | Armoire (A) | Machine (B) |
+| --- | --- | --- |
+| Nœuds · triangles | 4 · 132 | 16 · 560 |
+| Appels de dessin publiés | 2 | 1 |
+| GLB publié · source JSON | 18,8 ko · 6,0 ko | 55,8 ko · 15,5 ko |
+| Résumé · diagnostic | 0,28 ms · 0,66 ms | 0,40 ms · 0,80 ms |
+| Compilation GLB | 2,4 ms | 3,0 ms |
+| Réouverture (source embarquée) | 0,7 ms | 1,3 ms |
+
+Primitives : construction ≤ 0,1 ms, compilation ≤ 0,43 ms (roue dentée, 188 triangles). Historique : 120 modifications d'un mesh de 512 faces, 1,9 ms par commande (validation comprise), 10,5 Mio de tas mesurés.
+
+**Navigateur, rendu logiciel SwiftShader** (Playwright) : 0 image au repos ; vue d'un cube : 3 à 5 appels de dessin (asset, grille, surimpressions).
+
+**Taille du build de production** (avant `ae9e9e7` → après) : `play` 33,18 kB inchangé ; `session` 321,95 → 322,31 kB ; `lab-editing` 224,83 → 225,64 kB ; `lab` 44,06 → 44,57 kB. Chargés seulement à l'ouverture de l'atelier : `mesh-editor` 95,88 kB (32,58 kB gzip) + CSS 7,20 kB, `mesh-asset` 12,05 kB, `operations` 10,32 kB, `soup` 2,10 kB, `mesh-asset-store` 1,54 kB, `kit-source` 0,42 kB.
+
+**Non qualifié sur matériel** : aucune mesure sur un vieux PC ni sur GPU réel ; pas de mesure du temps de rendu par image de la vue Meshs.
+
+## 20. Scénarios de référence (adaptés)
+
+| | Scénario | Preuve |
+| --- | --- | --- |
+| A | Armoire électrique : corps extrudé, porte en inset peinte et **protégée**, pieds en copies liées, voyant émissif ; compilée, importée, réouverte | `mesh-asset-pipeline.test.ts`, `meshs-bench` |
+| B | Machine de 16 nœuds (roue dentée, 12 boulons en cercle liés, poulie, axe) dans son budget | `meshs-bench` |
+| C | Élément du kit rendu éditable (12 éléments testés sans triangle perdu) ; voyant en matériau lumineux | `mesh-asset-pipeline.test.ts`, `mesh-editor-model.test.ts` |
+| D | GLB d'un autre outil (sans source) : soudé, éditable, fermé, couleurs et places gardées | `mesh-asset-pipeline.test.ts` |
+| E | Bouton configuré (famille, rôle « interrupteur », non solide) | `mesh-editor-model.test.ts` |
+| F | Indice protégé : suppression refusée | `mesh-asset.test.ts`, `mesh-editor-model.test.ts` |
+| G | Parcours complet dans le navigateur : créer, extruder, peindre, enregistrer, publier, revenir à Construire (salle intacte), poser le modèle dans la salle | `tests/e2e/meshs-atelier.spec.ts` |
+
+## 21. Lots M01–M12 et matrice de suivi
+
+États : **implémenté** (fonctionne et testé), **partiel** (une partie implémentée et testée, le reste listé), **proposé** (rien d'implémenté), **non qualifié** (pas mesuré sur matériel).
+
+| Lot | Contenu | État |
+| --- | --- | --- |
+| M01 | Audit, architecture, plan | implémenté (ce document, ADR 0092) |
+| M02 | Géométrie éditable : modèle, triangulation, primitives, compilation, diagnostics | implémenté |
+| M03 | Document d'asset, stockage, révisions, historique, liens, références, cycles | implémenté |
+| M04 | Atelier : coque, modes, vue prêtée, caméra, sélection objet/face/sommet, rectangle | implémenté |
+| M05 | Assemblage | implémenté |
+| M06 | Modélisation | partiel |
+| M07 | Peinture, matériaux, UV | partiel (peinture et matériaux implémentés ; UV : projections seulement) |
+| M08 | Textures | proposé |
+| M09 | Optimisation | partiel |
+| M10 | Configuration fonctionnelle (collisions, pivots, ancres, pièces mobiles) | partiel |
+| M11 | Publication, catalogue, réutilisation, export Blender, autonomie | implémenté |
+| M12 | Performance, qualification, guide | partiel (mesures Node et SwiftShader, guide ; **non qualifié sur matériel**) |
+
+Détail par fonction :
+
+| Fonction | État | Test |
+| --- | --- | --- |
+| Primitives paramétrées (25), posées au sol | implémenté | unitaire, navigateur |
+| Kit AGI-R éditable ; modèles importés éditables (copie) | implémenté | unitaire |
+| Sélection objet / face / sommet, rectangle, tout, connexe, même couleur, par matériau | implémenté | unitaire, navigateur (clic) |
+| Sélection d'**arêtes**, boucles d'arêtes | proposé | — |
+| Déplacer / tourner / échelle numériques ; glisser au sol ; pousser/tirer une face | implémenté | unitaire, navigateur (clic, extrusion) |
+| Gizmo de transformation 3D (poignées) | proposé | — |
+| Dupliquer, copie liée, grouper, dégrouper, parent, fusionner, séparer, répéter, miroir, aligner, au sol, origine, appliquer | implémenté | unitaire |
+| Extruder, inset, supprimer, inverser, boucher, souder, miroir de géométrie, aplatir, lisse/plat | implémenté | unitaire |
+| Biseau, coupe en boucle, subdivision, couteau, booléens | proposé | — |
+| Peinture par face, par élément, par sommet ; pipette ; palette industrielle | implémenté | unitaire, navigateur |
+| Matériaux (couleur, rugosité, métal, lumineux), partage des identiques | implémenté | unitaire |
+| UV : projections boîte / plane / cylindrique, damier, faces sans UV | implémenté | unitaire |
+| UV : coutures, dépliage, éditeur 2D des UV | proposé | — |
+| Textures (application, peinture de texture) | proposé (M08) | — |
+| Diagnostic complet ; nettoyage ; appels de dessin mesurés | implémenté | unitaire, navigateur |
+| Décimation, LOD | proposé (et jamais sur faces protégées) | — |
+| Rôle en jeu, solide, axe, famille, étiquettes, statut | implémenté | unitaire |
+| Rôle « Modèle articulé » | partiel : choisissable, publié comme décor fixe (pièces mobiles : M10) | unitaire |
+| Collisions dédiées, pivots, ancres, pièces mobiles, clips | proposé (la collision est la boîte de l'objet) | — |
+| Faces protégées | implémenté | unitaire |
+| Enregistrer (révisions), version précédente, copie, suppression contrôlée | implémenté | unitaire, navigateur |
+| Publier au catalogue (GLB vérifié), réutiliser dans une salle | implémenté | unitaire, navigateur |
+| Export / import GLB Blender, source embarquée | implémenté | unitaire |
+| Annuler / rétablir, coalescence, budget mémoire | implémenté | unitaire, navigateur |
+| Disposition 1024×600 → 1920×1080 | implémenté | navigateur (4 tailles) |
+| Séparation Player / éditeur | implémenté | `architecture.test.ts` |
+| Qualification sur matériel ancien | non qualifié | — |
+
+## 22. Tests
+
+| Fichier | Contenu |
+| --- | --- |
+| `tests/mesh-geometry.test.ts` (50) | primitives fermées, orientées, dans leur budget ; triangulation ; opérations ; compilation ; soudure/quads ; UV |
+| `tests/mesh-asset.test.ts` (14) | matrices contre three.js ; schéma et migration ; résumé et budget ; commandes ; références et cycles ; copie ; historique |
+| `tests/mesh-asset-pipeline.test.ts` (15) | GLB compilé passé à l'importeur ; déterminisme ; export Blender et réimport avec et sans source ; kit éditable |
+| `tests/mesh-editor-model.test.ts` (12) | commandes de l'atelier, coalescence, refus, protections, liens, kit, peinture, UV, configuration, mémoire |
+| `tests/e2e/meshs-atelier.spec.ts` (5) | parcours complet ; disposition en 1024×600, 1280×720, 1366×768, 1920×1080 (captures jointes au rapport) |
+| `tests/e2e/studio-header.spec.ts` | en-tête sur une ligne avec cinq ateliers |
+| `tests/architecture.test.ts` | couches et règle Player / éditeur |
+| `npm run bench:meshs` | § 19 |
+
+## 23. Limites connues
+
+- Pas de sélection d'arêtes ni d'outils d'arête (biseau, boucle) ; pas de gizmo 3D (transformations numériques, glisser au sol, pousser/tirer).
+- Paramètres d'une primitive choisis **avant** l'ajout ; ensuite le mesh est éditable mais n'est plus paramétrique.
+- Une référence verrouillée sur une révision lit la révision gardée si elle correspond, sinon la courante (une seule révision précédente est conservée).
+- Publier un asset modifié crée un nouveau modèle (identifiant = empreinte) : les salles gardent l'ancien jusqu'à ce qu'on remplace l'objet ; les modèles publiés comptent dans la limite de 32 modèles du navigateur.
+- Glisser au sol : le déplacement est appliqué dans l'espace du parent tel que calculé dans le monde (exact pour les éléments racine et les groupes non tournés).
+- L'historique n'est pas persistant (il vit le temps de la session de l'atelier).
+- Textures, coutures UV, pièces mobiles, collisions dédiées : non implémentés (lots M07, M08, M10).
+- Mesures sur matériel réel absentes.
+
+## 24. Guide d'utilisation
+
+1. Studio › **Éditer** › atelier **Meshs**. La salle reste telle quelle derrière.
+2. Bibliothèque › **Primitives** › « Cube » : régler largeur, hauteur, profondeur › **Ajouter**. (Ou **Kit AGI-R**, **Modèles importés** pour partir d'un objet existant.)
+3. **Assemblage** : placer (glisser au sol, champs numériques), dupliquer (Ctrl+D) ou copier lié (Alt+D), grouper (Ctrl+G), aligner, répéter.
+4. **Modélisation** : cliquer une face (Tab pour les sommets), **E** extruder, **I** inset, glisser une face choisie pour la pousser ; Suppr, Boucher, Souder, Miroir.
+5. **Peinture** : choisir une teinte (palette ou couleur), **P** peindre la sélection ; matériaux dans l'inspecteur (lumineux pour un voyant).
+6. **UV** si l'objet recevra une texture : projection boîte ou cylindrique, vérifier au damier.
+7. **Optimisation** : vérifier « Fermé : oui », zéro bord ouvert, le budget de la famille ; **Nettoyer** si besoin.
+8. **Configuration** : rôle en jeu (décor, objet à saisir, interrupteur, porte, coulisse, levier, manivelle), solide, axe ; **protéger** les faces d'indice.
+9. **Enregistrer** (Ctrl+S) : une révision dans « Mes créations ». **Publier** : le modèle apparaît dans le catalogue › « Mes modèles ».
+10. **Fermer** : retour à Construire ; poser le modèle depuis le catalogue. **Exporter GLB** pour le reprendre dans Blender ; **Importer GLB** pour le rapporter.

@@ -43,7 +43,7 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
 
   // 1. The atelier belongs to the editor; it rearranges the window around the graph.
   await switchMode(page);
-  await expect(ateliers.getByRole('button')).toHaveText(['Construire', 'Animer', 'Automatiser', 'Terminaux']);
+  await expect(ateliers.getByRole('button')).toHaveText(['Construire', 'Animer', 'Automatiser', 'Terminaux', 'Meshs']);
   await ateliers.getByRole('button', { name: 'Automatiser' }).click();
   await expect(shell).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
   await expect(ateliers.getByRole('button', { name: 'Automatiser' })).toHaveAttribute('aria-pressed', 'true');
