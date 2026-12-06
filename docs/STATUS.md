@@ -14,7 +14,7 @@ Base `c5a365a`, branche `claude/loving-hopper-lekix9`.
   - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 404 modules, 1 174 imports, 0 cycle, 0 frontière franchie ;
   - `npx vitest run --maxWorkers=2` : 176 fichiers, **2 724 tests passés**, 2 ignorés (dont `tests/lab-showcase.test.ts`, 6 nouveaux) ;
   - `npm run build` : construit ;
-  - navigateur : `studio-header`, `imported-models`, `agir-studio`, `studio`, `sandbox` relancés (résultat ajouté au commit suivant).
+  - navigateur, suite complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **209 passés**, 0 échec (13,2 min). Avant cela, deux corrections trouvées par la suite : l'importateur de modèles fermait l'ancienne fenêtre « Charger » au lieu de « Ressources » ; le message d'export changeait la barre du haut (et l'image de la vue) : une salle seule s'exporte de nouveau sans message. Un premier essai avec le bouton « Ressources » dans l'en-tête faisait passer la barre sur deux lignes en 1 024 px : le bouton est en tête du catalogue.
 - **Limites** : le choix des 15 scènes est un premier tri à confirmer ; les scènes hors liste ne sont plus visibles dans le Lab que par leur lien ; non qualifié sur matériel.
 - **Prochaines tâches** : essai par un utilisateur ; README à aligner sur les deux groupes si les liens publics changent. Prochain ADR libre : 0092.
 
