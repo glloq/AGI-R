@@ -1,4 +1,4 @@
-import { cross, edgeEnds, edgeFaces, edgeKey, length, sub, vertex, type EditableMesh, type MeshFace } from './mesh';
+import { bounds, cross, dot, edgeEnds, edgeFaces, edgeKey, faceNormal, length, sub, vertex, type EditableMesh, type MeshFace, type Vec3 } from './mesh';
 import { GeometryError, removeIsolated } from './operations';
 
 /**
@@ -144,19 +144,29 @@ function insertCorner(face: MeshFace, i: number, v: number, t: number): MeshFace
  * the edge (the mesh stays closed). Returns the new vertices, one per edge in the given order.
  */
 export function splitEdges(mesh: EditableMesh, keys: readonly number[], t = 0.5, from?: ReadonlyMap<number, number>): { mesh: EditableMesh; vertices: number[] } {
-  const positions = [...mesh.positions];
-  const made = new Map<number, number>();
   /** Per edge, the share from its smaller end (`from`: the end where `t` starts, else the smaller). */
   const shares = new Map<number, number>();
-  const vertices: number[] = [];
-  for (const key of new Set(keys)) {
+  for (const key of keys) {
+    if (shares.has(key)) continue;
+    const [, b] = edgeEnds(key);
+    shares.set(key, from?.get(key) === b ? 1 - t : t);
+  }
+  const split = splitEdgesAt(mesh, shares);
+  return { mesh: split.mesh, vertices: [...split.made.values()] };
+}
+
+/**
+ * Splits each edge of `shares` at its own share, counted from the edge's smaller vertex index
+ * (`edgeEnds(key)[0]`). Returns the new vertex of each edge.
+ */
+function splitEdgesAt(mesh: EditableMesh, shares: ReadonlyMap<number, number>): { mesh: EditableMesh; made: Map<number, number> } {
+  const positions = [...mesh.positions];
+  const made = new Map<number, number>();
+  for (const [key, share] of shares) {
     const [a, b] = edgeEnds(key);
-    const share = from?.get(key) === b ? 1 - t : t;
     const index = positions.length / 3;
     for (let k = 0; k < 3; k++) positions.push(mix(mesh.positions[a * 3 + k]!, mesh.positions[b * 3 + k]!, share));
     made.set(key, index);
-    shares.set(key, share);
-    vertices.push(index);
   }
   const faces = mesh.faces.map(face => {
     let current = face;
@@ -173,7 +183,7 @@ export function splitEdges(mesh: EditableMesh, keys: readonly number[], t = 0.5,
     }
     return current;
   });
-  return { mesh: { ...mesh, positions, faces }, vertices };
+  return { mesh: { ...mesh, positions, faces }, made };
 }
 
 /** A face cut into two along the corners `i` and `j` (i < j): the first part keeps the id. */
@@ -306,6 +316,124 @@ export function connectVertices(mesh: EditableMesh, a: number, b: number): { mes
   const [first, second] = cutFace(face, Math.min(i, j), Math.max(i, j), mesh.nextFace);
   const faces = [...mesh.faces.slice(0, index), first, second, ...mesh.faces.slice(index + 1)];
   return { mesh: { ...mesh, faces, nextFace: mesh.nextFace + 1 }, edge: edgeKey(a, b) };
+}
+
+/** A cutting plane: a point on it and its normal (any length). */
+export interface CutPlane { readonly point: Vec3; readonly normal: Vec3 }
+
+/**
+ * Knife (« Couteau », docs/49 § 7.3 ter): cuts faces along a plane, as a line drawn across the view
+ * defines one. In each face crossed, the points where the outline crosses the plane are paired along
+ * the cut (first with second, third with fourth: a concave face crossed four times gets two cuts),
+ * and each pair becomes a new edge. `keep` limits the cut to the drawn segment: a pair is cut only
+ * if both its points are kept (a face is never cut half way: its cut would end inside it).
+ *
+ * The crossed edges get a new vertex, in every face using them (the mesh stays closed); a vertex
+ * lying on the plane is used as it is. Faces lying in the plane, touching it at one corner or with
+ * an edge lying in it, are left; so is a face crossed an odd number of times (bent out of its plane).
+ * Two faces sharing both ends of a cut (a double-sided plate, a fold) : only the first is cut.
+ * `faces` limits the cut to some faces (default: all). Returns the new edges and vertices.
+ */
+export function knifeCut(mesh: EditableMesh, plane: CutPlane, options: { faces?: Iterable<number>; keep?: (point: Vec3) => boolean } = {}): { mesh: EditableMesh; edges: number[]; vertices: number[] } {
+  const span = length(plane.normal);
+  if (!(span > 1e-12)) throw new GeometryError('Couteau : le trait est trop court pour donner une coupe.');
+  const normal: Vec3 = [plane.normal[0] / span, plane.normal[1] / span, plane.normal[2] / span];
+  const box = bounds(mesh);
+  const size = box ? Math.max(1e-3, ...box.max.map((value, k) => value - box.min[k]!)) : 1;
+  const eps = size * 1e-7;
+  const sides = new Map<number, number>();
+  const side = (v: number) => {
+    let value = sides.get(v);
+    if (value === undefined) {
+      value = dot(sub(vertex(mesh, v), plane.point), normal);
+      if (Math.abs(value) <= eps) value = 0;
+      sides.set(v, value);
+    }
+    return value;
+  };
+  const wanted = options.faces ? new Set(options.faces) : undefined;
+  const keep = options.keep ?? (() => true);
+  /** A crossing: an existing vertex on the plane, or the point where an edge crosses it. */
+  type Crossing = { vertex?: number; edge?: number; share?: number; point: Vec3 };
+  const shares = new Map<number, number>();
+  const cuts: { face: number; pairs: [Crossing, Crossing][] }[] = [];
+  for (const face of mesh.faces) {
+    if (wanted && !wanted.has(face.id)) continue;
+    const n = face.verts.length;
+    const d = face.verts.map(side);
+    if (d.every(value => value >= 0) || d.every(value => value <= 0)) {
+      // All on one side (or touching): nothing to cut.
+      continue;
+    }
+    // An edge of the face lying in the plane between two sides: the cut is already there, or the
+    // face is bent; leave it.
+    if (d.some((value, k) => value === 0 && d[(k + 1) % n] === 0)) continue;
+    const crossings: Crossing[] = [];
+    for (let k = 0; k < n; k++) {
+      const a = face.verts[k]!;
+      const b = face.verts[(k + 1) % n]!;
+      const da = d[k]!;
+      const db = d[(k + 1) % n]!;
+      if (da === 0) {
+        // On the plane: a crossing if its neighbours are on opposite sides (else it only touches).
+        if (d[(k + n - 1) % n]! * db < 0) crossings.push({ vertex: a, point: vertex(mesh, a) });
+      } else if (da * db < 0) {
+        const t = da / (da - db);
+        const key = edgeKey(a, b);
+        // The share from the smaller index: the same point from both faces of the edge.
+        const share = a < b ? t : 1 - t;
+        const pa = vertex(mesh, Math.min(a, b));
+        const pb = vertex(mesh, Math.max(a, b));
+        crossings.push({ edge: key, share, point: [mix(pa[0], pb[0], share), mix(pa[1], pb[1], share), mix(pa[2], pb[2], share)] });
+      }
+    }
+    if (crossings.length < 2 || crossings.length % 2) continue;
+    // Along the cut's line in the face's plane.
+    const along = cross(normal, faceNormal(mesh, face));
+    if (length(along) < 1e-9) continue;
+    crossings.sort((p, q) => dot(p.point, along) - dot(q.point, along));
+    const pairs: [Crossing, Crossing][] = [];
+    for (let k = 0; k < crossings.length; k += 2) {
+      const pair: [Crossing, Crossing] = [crossings[k]!, crossings[k + 1]!];
+      if (!pair.every(item => keep(item.point))) continue;
+      pairs.push(pair);
+      for (const item of pair) if (item.edge !== undefined) shares.set(item.edge, item.share!);
+    }
+    if (pairs.length) cuts.push({ face: face.id, pairs });
+  }
+  if (!cuts.length) return { mesh, edges: [], vertices: [] };
+  const split = splitEdgesAt(mesh, shares);
+  const at = (item: Crossing) => item.vertex ?? split.made.get(item.edge!)!;
+  let nextFace = mesh.nextFace;
+  const pieces = new Map<number, MeshFace[]>();
+  for (const face of split.mesh.faces) pieces.set(face.id, [face]);
+  const edges: number[] = [];
+  for (const { face, pairs } of cuts) {
+    const list = pieces.get(face)!;
+    for (const [p, q] of pairs) {
+      const a = at(p);
+      const b = at(q);
+      const index = list.findIndex(piece => {
+        const i = piece.verts.indexOf(a);
+        const j = piece.verts.indexOf(b);
+        if (i < 0 || j < 0) return false;
+        const gap = Math.abs(i - j);
+        return gap > 1 && gap < piece.verts.length - 1;
+      });
+      const key = edgeKey(a, b);
+      // Two faces sharing both ends of a cut (a double-sided plate, a fold): the first is cut, the
+      // other only keeps the new points — the same edge in four faces would no longer be a surface.
+      if (index < 0 || edges.includes(key)) continue;
+      const piece = list[index]!;
+      const i = piece.verts.indexOf(a);
+      const j = piece.verts.indexOf(b);
+      const [first, second] = cutFace(piece, Math.min(i, j), Math.max(i, j), nextFace++);
+      list.splice(index, 1, first, second);
+      edges.push(key);
+    }
+  }
+  const faces = split.mesh.faces.flatMap(face => pieces.get(face.id) ?? [face]);
+  return { mesh: { positions: split.mesh.positions, faces, nextFace }, edges, vertices: [...split.made.values()] };
 }
 
 /**

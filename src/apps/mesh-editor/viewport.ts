@@ -1,8 +1,8 @@
 import { Plane, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { AssetViewportScene, type DisplayMode, type ViewPreset } from '../../rendering/mesh-asset/viewport-scene';
 import { nodesBounds } from '../../content/mesh-asset-edit';
-import { edgeEnds, edgeKey, faceCenter, faceNormal, type Vec3 } from '../../geometry/mesh';
-import { edgesOfFaces } from '../../geometry/edges';
+import { cross, edgeEnds, edgeKey, faceCenter, faceNormal, sub, type Vec3 } from '../../geometry/mesh';
+import { edgesOfFaces, type CutPlane } from '../../geometry/edges';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { subtree, worldMatrix } from '../../content/mesh-asset';
 import { posedMatrices } from '../../content/mesh-asset-parts';
@@ -42,7 +42,14 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   const box = document.createElement('div');
   box.className = 'mesh-select-box';
   box.hidden = true;
-  host.append(layer, box);
+  /** The knife's line while it is drawn. */
+  const blade = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  blade.classList.add('mesh-knife-line');
+  blade.dataset.meshKnifeLine = '';
+  blade.style.display = 'none';
+  const bladeLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  blade.append(bladeLine);
+  host.append(layer, box, blade);
   const tools = mountViewTools(model, scene, () => invalidate());
   host.append(tools.palette);
   tools.onTool(tool => { host.dataset.meshTool = tool; });
@@ -361,7 +368,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   }
 
   // ——— Pointer ———
-  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush'; x: number; y: number; moved: boolean; add: boolean; plane?: Plane; from?: Vector3; key: string; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
+  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush' | 'knife'; x: number; y: number; moved: boolean; add: boolean; plane?: Plane; from?: Vector3; key: string; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
   let drag: Drag | undefined;
   /** One touch of the brush under the pointer (a stroke shares one step of history). */
   function brushAt(x: number, y: number, key: string) {
@@ -369,6 +376,41 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     if (!found || found.face === undefined || !model.meshOf(found.node)) return;
     // The point touched (the view's root is the asset's space): the brush radius counts from it.
     model.brush(found.node, found.face, found.vertex, key, [found.point.x, found.point.y, found.point.z]);
+  }
+
+  /**
+   * The knife's cut (docs/49 § 7.3 ter): the plane through the eye and the drawn line, in the active
+   * mesh's own space; a face is cut where both ends of its cut fall between the line's ends (Alt:
+   * the line prolonged) and, without « Rayons X », are seen.
+   */
+  function knife(a: { x: number; y: number }, b: { x: number; y: number }, whole: boolean) {
+    const active = model.selection.active;
+    const matrix = active ? scene.matrixOf(active) : undefined;
+    if (!active || !matrix || !model.meshOf(active)) {
+      model.report('Choisissez d’abord un mesh (clic dans la vue ou dans l’arborescence), puis tracez le trait du couteau.');
+      return;
+    }
+    const rect = layer.getBoundingClientRect();
+    const rayA = scene.ray(ndc(rect.left + a.x, rect.top + a.y));
+    const rayB = scene.ray(ndc(rect.left + b.x, rect.top + b.y));
+    const back = invert(Array.from(matrix.elements));
+    const toLocal = (point: Vector3) => transformPoint(back, [point.x, point.y, point.z]);
+    const a0 = toLocal(rayA.origin);
+    const a1 = toLocal(rayA.origin.clone().add(rayA.direction));
+    const b1 = toLocal(rayB.origin.clone().add(rayB.direction));
+    const plane: CutPlane = { point: a0, normal: cross(sub(a1, a0), sub(b1, a0)) };
+    const view = size();
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const span = dx * dx + dy * dy;
+    // Two pixels of slack at each end: a line drawn to an edge reaches it.
+    const slack = 2 / Math.sqrt(span);
+    model.knife(plane, point => {
+      const p = scene.project(active, point, view);
+      if (p.behind) return false;
+      const s = ((p.x - a.x) * dx + (p.y - a.y) * dy) / span;
+      return (whole || (s >= -slack && s <= 1 + slack)) && scene.visible(active, point, view);
+    });
   }
 
   layer.addEventListener('contextmenu', event => event.preventDefault());
@@ -395,6 +437,12 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       interacting = true;
       drag = { kind: 'brush', x: event.clientX, y: event.clientY, moved: true, add, key };
       brushAt(event.clientX, event.clientY, key);
+      return;
+    }
+    // « Couteau »: a line drawn across the mesh.
+    if (tools.tool === 'knife' && model.mode === 'model' && !event.shiftKey) {
+      interacting = true;
+      drag = { kind: 'knife', x: event.clientX, y: event.clientY, moved: false, add, key };
       return;
     }
     if (event.shiftKey && !event.altKey) { drag = { kind: 'box', x: event.clientX, y: event.clientY, moved: false, add: event.ctrlKey || event.metaKey || event.shiftKey, key }; return; }
@@ -463,6 +511,14 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       drag.x = event.clientX;
       drag.y = event.clientY;
       invalidate();
+    } else if (drag.kind === 'knife') {
+      const a = local(drag.x, drag.y);
+      const b = local(event.clientX, event.clientY);
+      bladeLine.setAttribute('x1', String(a.x));
+      bladeLine.setAttribute('y1', String(a.y));
+      bladeLine.setAttribute('x2', String(b.x));
+      bladeLine.setAttribute('y2', String(b.y));
+      blade.style.display = '';
     } else if (drag.kind === 'box') {
       const a = local(drag.x, drag.y);
       const b = local(event.clientX, event.clientY);
@@ -495,8 +551,14 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     drag = undefined;
     interacting = false;
     box.hidden = true;
+    blade.style.display = 'none';
     if (layer.hasPointerCapture(event.pointerId)) layer.releasePointerCapture(event.pointerId);
     if (current.kind === 'tool') current.tool!.end();
+    else if (current.kind === 'knife') {
+      // A click (no line) still chooses, as with « Sélection ».
+      if (current.moved && event.type === 'pointerup') knife(local(current.x, current.y), local(event.clientX, event.clientY), event.altKey);
+      else if (!current.moved && event.type === 'pointerup') click(event.clientX, event.clientY, current.add);
+    }
     else if (current.kind === 'box' && current.moved) rectangle(local(current.x, current.y), local(event.clientX, event.clientY), current.add);
     else if (!current.moved && event.type === 'pointerup' && current.kind !== 'pan' && tools.tool !== 'view') {
       // Alt + clic: a loop of edges (Ctrl + Alt: a ring); Maj then adds to the choice.

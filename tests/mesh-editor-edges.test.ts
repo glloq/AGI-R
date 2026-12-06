@@ -245,4 +245,37 @@ describe('atelier Meshs : mode Arête', () => {
     const [a] = edgeEnds(key);
     expect(model.activeMesh!.positions[a * 3]).not.toBe(0);
   });
+  test('Couteau : une étape, les nouvelles arêtes choisies, les faces choisies seulement en mode Face, un trait qui ne traverse rien refusé', () => {
+    const model = editor();
+    model.addPrimitive('box');
+    model.setMode('model');
+    model.setElement('edge');
+    const before = model.activeMesh!;
+    const top = Math.max(...before.faces.flatMap(face => face.verts.map(v => vertex(before, v)[1])));
+    expect(model.knife({ point: [0.1, 0, 0], normal: [1, 0, 0] })).toBe(true);
+    expect(model.edges).toHaveLength(4);
+    expect(model.activeMesh!.faces).toHaveLength(10);
+    expect(diagnose(model.activeMesh!).closed).toBe(true);
+    expect(model.message).toMatch(/Couteau : 4 arête/);
+    model.undo();
+    expect(model.activeMesh).toEqual(before);
+    // The drawn line reaches the top only.
+    model.setElement('vertex');
+    expect(model.knife({ point: [0.1, 0, 0], normal: [1, 0, 0] }, point => point[1] > top - 0.01), model.message).toBe(true);
+    expect(model.selection.vertices).toHaveLength(2);
+    expect(model.activeMesh!.faces).toHaveLength(7);
+    model.undo();
+    // Face mode: the chosen face only; the result chooses its two pieces.
+    model.setElement('face');
+    const lid = before.faces.find(face => face.verts.every(v => vertex(before, v)[1] > top - 1e-9))!;
+    model.selectElements(model.selection.active!, [lid.id], []);
+    expect(model.knife({ point: [0, 0, 0], normal: [1, 0, 0] }), model.message).toBe(true);
+    expect(model.selection.faces).toHaveLength(2);
+    expect(model.activeMesh!.faces).toHaveLength(7);
+    // Nothing crossed: refused, nothing changes.
+    const now = model.asset;
+    expect(model.knife({ point: [5, 0, 0], normal: [1, 0, 0] })).toBe(false);
+    expect(model.asset).toBe(now);
+    expect(model.message).toMatch(/ne traverse aucune des faces choisies/);
+  });
 });

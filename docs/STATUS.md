@@ -1,5 +1,26 @@
 # État du prototype AGI-R
 
+## Meshs : couteau (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `4a5d312`. Document : docs/49 § 7.3 ter.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Outil « Couteau »** (palette de la vue en Modélisation, touche K) : un trait tracé dans la vue coupe le mesh choisi.
+  - Le trait et l'œil donnent un plan, dans l'espace propre du mesh.
+  - Seules sont coupées les faces dont la coupe tombe entre les deux bouts du trait (Alt : le trait prolongé) et qui sont vues (Rayons X : tout ce qui est sous le trait). En mode Face, seulement les faces choisies.
+  - Une étape d'historique ; les nouvelles arêtes deviennent la sélection. Un trait qui ne traverse rien est refusé, sans rien changer.
+- **Géométrie** (`knifeCut`, `geometry/edges.ts`) :
+  - les points de traversée de chaque face sont rangés le long de la coupe et pris deux par deux, donc une face creuse traversée quatre fois reçoit deux coupes ;
+  - les coins posés sur le plan servent tels quels ; couleurs par coin et UV interpolées ;
+  - une arête traversée reçoit son point dans toutes ses faces, donc le mesh reste fermé.
+  - `splitEdges` passe par une découpe à part propre à chaque arête (même résultat qu'avant).
+- **Trouvé par les suites au hasard** : un pli laissé par d'autres commandes (deux faces partageant deux arêtes) devenait non manifold. Désormais, la seconde face garde les points sans être coupée. 300 suites de 200 commandes de plus, non gardées : plus rien.
+- **Mesure** (Node, médiane de 30) : cube 0,06 ms, icosphère 0,29 ms, sphère de 1 472 triangles 0,94 ms.
+- **Vérifications** : `typecheck`, `lint`, `build`, `import-graph --check` ; vitest complet : 196 fichiers, 3 007 réussis, 2 ignorés ; navigateur `meshs-edges` 4/4, `meshs-monkey`, `meshs-view-tools`.
+- **Limites** : trait droit seulement (pas de ligne brisée, pas d'aimant sur les sommets) ; une coupe ne finit jamais au milieu d'une face.
+- **Prochaine tâche** : courbes d'accélération entre les clés des clips (avec clés supplémentaires dans le GLB), ou aimant du couteau sur les sommets et milieux d'arêtes.
+
 ## Meshs : biseau des points (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `5be25fb`. Document : docs/49 § 7.3 bis.

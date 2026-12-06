@@ -192,3 +192,61 @@ test('Meshs : biseau des points — les huit coins d’un cube coupés (bouton e
   await page.keyboard.press('Control+b');
   await expect(status).toHaveAttribute('data-triangles', '44');
 });
+
+test('Meshs : couteau — un trait à travers un cube coupe ce qui est vu (Rayons X : de part en part), annuler', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="model"]').click();
+  const view = page.locator('[data-mesh-view]');
+  const host = page.locator('[data-mesh-viewport]');
+  const status = page.locator('[data-mesh-status]');
+  const message = page.locator('[data-mesh-message]');
+  const bar = page.locator('[data-mesh-tools]');
+  await bar.getByRole('button', { name: 'Arête' }).click();
+  await view.focus();
+  await page.keyboard.press('f');
+  await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  await view.focus();
+  await page.keyboard.press('k');
+  await expect(host).toHaveAttribute('data-mesh-tool', 'knife');
+  await expect(page.locator('[data-mesh-view-tool="knife"]')).toHaveAttribute('aria-pressed', 'true');
+  const rect = (await view.boundingBox())!;
+  const x = rect.x + rect.width / 2;
+  const draw = async (from: number, to: number) => {
+    await page.mouse.move(x, rect.y + rect.height * from);
+    await page.mouse.down();
+    await page.mouse.move(x, rect.y + rect.height * (from + to) / 2, { steps: 4 });
+    await expect(page.locator('[data-mesh-knife-line]')).toBeVisible();
+    await page.mouse.move(x, rect.y + rect.height * to, { steps: 4 });
+    await page.mouse.up();
+    await expect(page.locator('[data-mesh-knife-line]')).toBeHidden();
+  };
+  // Seen from the front: only the front face is crossed where it is seen — two quads; the top and
+  // bottom keep the new points on their front edges (pentagons: a triangle more each).
+  await draw(0.08, 0.92);
+  await expect(message).toContainText('Couteau : 1 arête(s) ajoutée(s)');
+  await expect(status).toHaveAttribute('data-triangles', '16');
+  await expect(status).toContainText('1 arête(s)');
+  await page.locator('[data-mesh-undo]').click();
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  // A line ending inside the face cuts nothing.
+  await draw(0.08, 0.5);
+  await expect(message).toContainText('ne traverse aucune face');
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  // Alt: the same line prolonged, the front face cut again.
+  await page.keyboard.down('Alt');
+  await draw(0.08, 0.5);
+  await page.keyboard.up('Alt');
+  await expect(message).toContainText('Couteau : 1 arête(s) ajoutée(s)');
+  await expect(status).toHaveAttribute('data-triangles', '16');
+  await page.locator('[data-mesh-undo]').click();
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  // « Rayons X »: through the cube, front, top, back and bottom.
+  await view.focus();
+  await page.keyboard.press('Alt+z');
+  await expect(host).toHaveAttribute('data-mesh-xray', 'true');
+  await draw(0.08, 0.92);
+  await expect(message).toContainText('Couteau : 4 arête(s) ajoutée(s)');
+  await expect(status).toHaveAttribute('data-triangles', '20');
+});

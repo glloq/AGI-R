@@ -3,7 +3,7 @@ import { MeshEditorModel } from '../src/apps/mesh-editor/model';
 import { meshAssetSchema, type MeshAsset } from '../src/content/mesh-asset';
 import { diagnose } from '../src/geometry/diagnostics';
 import { allEdges } from '../src/geometry/edges';
-import type { EditableMesh } from '../src/geometry/mesh';
+import { bounds, type EditableMesh, type Vec3 } from '../src/geometry/mesh';
 import { primitives, type PrimitiveId } from '../src/geometry/primitives';
 import { modelManifestSchema } from '../src/content/model-manifest';
 import { analyseModel } from '../src/rendering/imported-model';
@@ -94,7 +94,7 @@ function solid(mesh: EditableMesh) {
 }
 
 /** Operations that never open a closed mesh: what they do to its faces keeps every edge shared by two. */
-const KEEPS_CLOSED = new Set(['extrude', 'inset', 'subdivide', 'loopCut', 'slide', 'bevel', 'bevelPoints', 'move', 'rotate', 'scale', 'paint', 'brush', 'smooth', 'project', 'pushPull', 'transform', 'pivot', 'snap']);
+const KEEPS_CLOSED = new Set(['extrude', 'inset', 'subdivide', 'loopCut', 'slide', 'bevel', 'bevelPoints', 'knife', 'move', 'rotate', 'scale', 'paint', 'brush', 'smooth', 'project', 'pushPull', 'transform', 'pivot', 'snap']);
 
 type Step = { name: string; run: () => void };
 
@@ -198,6 +198,21 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
     { name: 'dissolve', run: () => { if (edges(1, 3)) model.dissolveEdges(); } },
     { name: 'bevel', run: () => { if (edges(1, 4)) model.bevel(pick([0.005, 0.02, 0.05, 0.2])!, next() < 0.4 ? 1 + Math.floor(next() * 4) : 1); } },
     { name: 'bevelPoints', run: () => { if (vertices(1, 4)) model.bevel(pick([0.005, 0.02, 0.05, 0.2])!); } },
+    { name: 'knife', run: () => {
+      // Sometimes limited to some faces (Face mode), sometimes to a band of the plane (the drawn line).
+      if (next() < 0.3) { if (!faces(1, 4)) return; } else {
+        if (!focus() || !model.selection.active) return;
+        model.setMode('model');
+        model.setElement(pick(['vertex', 'edge'] as const)!);
+      }
+      const mesh = model.activeMesh;
+      const box = mesh && bounds(mesh);
+      if (!box) return;
+      const point = box.min.map((value, k) => value + next() * (box.max[k]! - value)) as Vec3;
+      const normal: Vec3 = [next() - 0.5, next() - 0.5, next() - 0.5];
+      const limit = next() < 0.5 ? undefined : (p: Vec3) => p[0] - point[0] + p[2] - point[2] < 0.2;
+      model.knife({ point, normal }, limit);
+    } },
     { name: 'connect', run: () => {
       const mesh = focus();
       const face = mesh && pick(mesh.faces.filter(item => item.verts.length >= 4));

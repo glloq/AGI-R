@@ -15,10 +15,10 @@ import { invert, transformPoint } from '../../geometry/matrix';
 import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, vertex as vertexOf, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
 import { bevelEdges, bevelVertices } from '../../geometry/bevel';
 import {
-  allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, loopCut, slideEdges, splitEdges, verticesOfEdges,
+  allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, knifeCut, loopCut, slideEdges, splitEdges, verticesOfEdges, type CutPlane,
 } from '../../geometry/edges';
 import {
-  colorDistance, colorRegion, connectedFaces, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
+  colorDistance, colorRegion, connectedFaces, GeometryError, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
   mirror, moveAlongNormals, paintFaces, paintVertices, removeDegenerate, removeIsolated, rotateVertices, scaleVertices, setMaterial, setSmooth, snapColors, translateVertices, unifyWinding,
 } from '../../geometry/operations';
 import { buildPrimitive, primitives, type PrimitiveId } from '../../geometry/primitives';
@@ -907,6 +907,37 @@ export class MeshEditorModel {
       return result.mesh;
     }, undefined, mesh => ({ faces: [], vertices: [...verticesOf(mesh, made)], edges: [] }));
     if (ok) this.report(`Biseau : ${verts.length} point(s) coupé(s), ${made.length} face(s) ajoutée(s).`);
+    return ok;
+  }
+
+  /**
+   * Knife (« Couteau », docs/49 § 7.3 ter): cuts the active mesh along a plane given in its own
+   * space — the view's drawn line and the eye make it. With faces chosen in Face mode, only those;
+   * else every face. `keep` limits the cut to the drawn line (a face is cut only if both ends of
+   * its cut are kept). The new edges become the choice, in the current element mode.
+   */
+  knife(plane: CutPlane, keep?: (point: Vec3) => boolean) {
+    if (!this.selection.active || !this.activeMesh) {
+      this.report('Choisissez d’abord un mesh (clic dans la vue ou dans l’arborescence).');
+      return false;
+    }
+    const chosen = this.element === 'face' && this.selection.faces.length ? [...this.selection.faces] : undefined;
+    let edges: number[] = [];
+    let first = 0;
+    const ok = this.editActive('Couteau', mesh => {
+      first = mesh.nextFace;
+      const result = knifeCut(mesh, plane, { ...(chosen ? { faces: chosen } : {}), ...(keep ? { keep } : {}) });
+      if (!result.edges.length) throw new GeometryError(chosen ? 'Couteau : le trait ne traverse aucune des faces choisies d’un bord à l’autre.' : 'Couteau : le trait ne traverse aucune face d’un bord à l’autre.');
+      edges = result.edges;
+      return result.mesh;
+    }, undefined, mesh => {
+      if (this.element === 'edge') return { edges, faces: [], vertices: [] };
+      if (this.element === 'vertex') return { vertices: verticesOfEdges(edges), faces: [], edges: [] };
+      // Face mode: the chosen faces and their new pieces.
+      const kept = new Set(chosen ?? []);
+      return { faces: mesh.faces.filter(face => kept.has(face.id) || face.id >= first).map(face => face.id), vertices: [], edges: [] };
+    });
+    if (ok) this.report(`Couteau : ${edges.length} arête(s) ajoutée(s)${chosen ? ' dans les faces choisies' : ''}.`);
     return ok;
   }
 

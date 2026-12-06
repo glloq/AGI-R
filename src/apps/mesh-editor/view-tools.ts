@@ -12,9 +12,10 @@ import type { MeshEditorModel } from './model';
  * rooms' (`runtime/editor-pick.ts`). A handle dragged acts in world space on what is chosen —
  * elements in Assemblage, faces or vertices in Modélisation — one step of history per drag. In
  * Configuration, « Pivot » puts the arrows on the active element's origin: dragging them moves the
- * pivot (a moving part's hinge) and leaves the element where it is.
+ * pivot (a moving part's hinge) and leaves the element where it is. In Modélisation, « Couteau »
+ * cuts the active mesh along a line drawn across the view (`viewport.ts`, docs/49 § 7.3 ter).
  */
-export type ViewTool = 'view' | 'select' | 'move' | 'rotate' | 'scale' | 'brush' | 'fill' | 'pipette' | 'pivot';
+export type ViewTool = 'view' | 'select' | 'move' | 'rotate' | 'scale' | 'knife' | 'brush' | 'fill' | 'pipette' | 'pivot';
 
 const AXIS_INDEX = { x: 0, y: 1, z: 2 } as const;
 const UNIT: Record<Axis, Vec3> = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
@@ -29,6 +30,7 @@ const TOOLS: readonly { id: ViewTool; icon: Parameters<typeof icon>[0]; label: s
   { id: 'move', icon: 'move', label: 'Déplacer', title: 'Déplacer (G) : flèches X (rouge), Y (vert), Z (bleu), par pas de 1 cm (Ctrl : libre)' },
   { id: 'rotate', icon: 'rotate', label: 'Tourner', title: 'Tourner (R) : glisser un anneau, par pas de 15° (Ctrl : libre)' },
   { id: 'scale', icon: 'scale', label: 'Échelle', title: 'Échelle (S) : glisser une poignée X, Y ou Z, par pas de 5 % (Ctrl : libre ; Maj ou « Garder les proportions » : les trois axes)' },
+  { id: 'knife', icon: 'knife', label: 'Couteau', title: 'Couteau (K) : tracer un trait sur le mesh ; les faces traversées d’un bord à l’autre entre ses deux bouts sont coupées le long du trait (Alt : le trait prolongé, de part en part ; sans Rayons X, seulement ce qui est vu ; en mode Face, seulement les faces choisies)' },
   { id: 'brush', icon: 'brush', label: 'Pinceau', title: 'Pinceau (B) : clic ou glisser sur les faces, les points ou l’élément (selon Point / Face / Élément) ; un trait = une étape' },
   { id: 'fill', icon: 'bucket', label: 'Remplir', title: 'Remplir (K) : les faces de même couleur reliées à celle cliquée' },
   { id: 'pipette', icon: 'pipette', label: 'Pipette', title: 'Pipette (I) : prendre la couleur sous le pointeur, puis revenir à l’outil précédent' },
@@ -41,6 +43,7 @@ const TRANSFORM: readonly ViewTool[] = ['move', 'rotate', 'scale'];
 const PAINT: readonly ViewTool[] = ['brush', 'fill', 'pipette'];
 /** The tools of the palette in a mode: transform tools to build, paint tools to paint. */
 export function toolsOf(mode: MeshEditorModel['mode']): readonly ViewTool[] {
+  if (mode === 'model') return ['view', 'select', ...TRANSFORM, 'knife'];
   if (transformsIn(mode)) return ['view', 'select', ...TRANSFORM];
   if (mode === 'paint') return ['view', 'select', ...PAINT];
   if (mode === 'configure') return ['view', 'select', 'pivot'];
@@ -102,7 +105,7 @@ export function mountViewTools(model: MeshEditorModel, scene: AssetViewportScene
   let before: ViewTool = 'brush';
   function setTool(next: ViewTool) {
     if (!toolsOf(model.mode).includes(next)) {
-      model.report(TRANSFORM.includes(next) ? 'Déplacer, Tourner et Échelle servent en Assemblage et en Modélisation.' : next === 'pivot' ? 'Pivot sert en Configuration.' : 'Pinceau, Remplir et Pipette servent en Peinture.');
+      model.report(TRANSFORM.includes(next) ? 'Déplacer, Tourner et Échelle servent en Assemblage et en Modélisation.' : next === 'pivot' ? 'Pivot sert en Configuration.' : next === 'knife' ? 'Le couteau sert en Modélisation.' : 'Pinceau, Remplir et Pipette servent en Peinture.');
       return;
     }
     if (next === 'pipette' && tool !== 'pipette') before = tool;

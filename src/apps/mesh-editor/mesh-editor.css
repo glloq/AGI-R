@@ -97,6 +97,8 @@
 .mesh-view-input:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .mesh-view[data-pipette="true"] .mesh-view-input { cursor: crosshair; }
 .mesh-select-box { position: absolute; border: 1px dashed #ffb648; background: #ffb64822; pointer-events: none; }
+.mesh-knife-line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.mesh-knife-line line { stroke: #ffb648; stroke-width: 2; stroke-dasharray: 6 4; }
 
 .mesh-box { display: grid; gap: 4px; padding: 6px; border: 1px solid #263844; border-radius: 6px; background: #0f1820; }
 .mesh-field { display: grid; grid-template-columns: minmax(70px, 38%) minmax(0, 1fr); gap: 4px; align-items: center; }

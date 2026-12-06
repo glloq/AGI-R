@@ -274,6 +274,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (key === 'i' && model.mode === 'model') model.inset(topBar.insetAmount());
     else if (key === 'b' && model.mode === 'paint') viewport.tools.setTool('brush');
     else if (key === 'k' && model.mode === 'paint') viewport.tools.setTool('fill');
+    else if (key === 'k' && model.mode === 'model') viewport.tools.setTool('knife');
     else if (key === 'i' && model.mode === 'paint') viewport.tools.setTool('pipette');
     else if (key === 'h') viewport.tools.setTool('view');
     else if (key === 'v') viewport.tools.setTool('select');
