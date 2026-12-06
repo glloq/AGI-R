@@ -125,6 +125,35 @@ test('Meshs : déplacer, tourner, mettre à l’échelle au gizmo — un pas d�
   expect(Number(await field(page, 'scale-1').inputValue())).toBe(1);
 });
 
+test('Meshs : en Configuration, l’outil « Pivot » déplace l’origine au gizmo, pas l’élément', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  const view = page.locator('[data-mesh-view]');
+  await page.locator('[data-mesh-mode="configure"]').click();
+  // Configuration's palette: Vue, Sélection, Pivot — and G chooses Pivot there.
+  await expect(page.locator('[data-mesh-view-tool="pivot"]')).toBeVisible();
+  await expect(page.locator('[data-mesh-view-tool="move"]')).toBeHidden();
+  await view.focus();
+  await page.keyboard.press('f');
+  await page.keyboard.press('g');
+  await expect(viewport(page)).toHaveAttribute('data-mesh-tool', 'pivot');
+  await expect(viewport(page)).toHaveAttribute('data-mesh-gizmo', 'move');
+  const at = page.locator('[data-mesh-fact="pivot-at"]');
+  const size = page.locator('[data-mesh-fact="size"]');
+  const before = (await at.textContent())!;
+  const sized = (await size.textContent())!;
+  const point = await handle(page, view, 'x');
+  await drag(page, point, { x: point.x + point.dx * 80, y: point.y + point.dy * 80 });
+  // The pivot went along X; the box itself did not move nor change size.
+  await expect.poll(async () => Number((await at.textContent())!.split(' · ')[0])).toBeGreaterThan(Number(before.split(' · ')[0]) + 0.03);
+  expect((await at.textContent())!.split(' · ').slice(1)).toEqual(before.split(' · ').slice(1));
+  await expect(size).toHaveText(sized);
+  // One step of history for the drag.
+  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Déplacer le pivot/);
+  await page.locator('[data-mesh-undo]').click();
+  await expect(at).toHaveText(before);
+});
+
 test('Meshs : en Modélisation, le gizmo déplace la face choisie', async ({ page }) => {
   await openMeshs(page);
   await page.locator('[data-mesh-primitive="box"]').dblclick();

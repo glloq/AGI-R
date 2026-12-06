@@ -10,9 +10,11 @@ import type { MeshEditorModel } from './model';
  * « Sélection », « Déplacer » (arrows), « Tourner » (rings), « Échelle » (handles, « Garder les
  * proportions »); in Peinture, « Pinceau », « Remplir » and « Pipette » take their place. The gizmo is the rooms' (`rendering/transform-gizmo.ts`), its hit tests the
  * rooms' (`runtime/editor-pick.ts`). A handle dragged acts in world space on what is chosen —
- * elements in Assemblage, faces or vertices in Modélisation — one step of history per drag.
+ * elements in Assemblage, faces or vertices in Modélisation — one step of history per drag. In
+ * Configuration, « Pivot » puts the arrows on the active element's origin: dragging them moves the
+ * pivot (a moving part's hinge) and leaves the element where it is.
  */
-export type ViewTool = 'view' | 'select' | 'move' | 'rotate' | 'scale' | 'brush' | 'fill' | 'pipette';
+export type ViewTool = 'view' | 'select' | 'move' | 'rotate' | 'scale' | 'brush' | 'fill' | 'pipette' | 'pivot';
 
 const AXIS_INDEX = { x: 0, y: 1, z: 2 } as const;
 const UNIT: Record<Axis, Vec3> = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
@@ -30,6 +32,7 @@ const TOOLS: readonly { id: ViewTool; icon: Parameters<typeof icon>[0]; label: s
   { id: 'brush', icon: 'brush', label: 'Pinceau', title: 'Pinceau (B) : clic ou glisser sur les faces, les points ou l’élément (selon Point / Face / Élément) ; un trait = une étape' },
   { id: 'fill', icon: 'bucket', label: 'Remplir', title: 'Remplir (K) : les faces de même couleur reliées à celle cliquée' },
   { id: 'pipette', icon: 'pipette', label: 'Pipette', title: 'Pipette (I) : prendre la couleur sous le pointeur, puis revenir à l’outil précédent' },
+  { id: 'pivot', icon: 'pivot', label: 'Pivot', title: 'Pivot (G) : les flèches déplacent l’origine de l’élément choisi — le point autour duquel une pièce mobile tourne — sans déplacer l’élément ; pas de 1 cm (Ctrl : libre)' },
 ];
 
 /** Whether the transform tools apply in a mode (elsewhere the view only navigates and chooses). */
@@ -40,6 +43,7 @@ const PAINT: readonly ViewTool[] = ['brush', 'fill', 'pipette'];
 export function toolsOf(mode: MeshEditorModel['mode']): readonly ViewTool[] {
   if (transformsIn(mode)) return ['view', 'select', ...TRANSFORM];
   if (mode === 'paint') return ['view', 'select', ...PAINT];
+  if (mode === 'configure') return ['view', 'select', 'pivot'];
   return ['view', 'select'];
 }
 
@@ -65,14 +69,17 @@ export function mountViewTools(model: MeshEditorModel, scene: AssetViewportScene
   const keepButton = palette.querySelector<HTMLButtonElement>('[data-mesh-keep]')!;
   let listener: ((tool: ViewTool) => void) | undefined;
 
+  /** The gizmo the tool shows: « Pivot » uses the arrows. */
   function gizmoTool() {
+    if (tool === 'pivot') return 'move';
     return tool === 'move' || tool === 'rotate' || tool === 'scale' ? tool : undefined;
   }
+  const pivoting = () => tool === 'pivot' && model.mode === 'configure';
 
   /** Places the gizmo on what is chosen (none: hidden). Returns whether it is shown. */
   function update() {
-    const kind = transformsIn(model.mode) ? gizmoTool() : undefined;
-    const center = kind ? model.transformCenter() : undefined;
+    const kind = transformsIn(model.mode) || pivoting() ? gizmoTool() : undefined;
+    const center = !kind ? undefined : pivoting() ? model.pivotCenter() : model.transformCenter();
     if (!center) hot = undefined;
     scene.gizmo.set(kind, center, hot);
     return Boolean(center);
@@ -95,12 +102,16 @@ export function mountViewTools(model: MeshEditorModel, scene: AssetViewportScene
   let before: ViewTool = 'brush';
   function setTool(next: ViewTool) {
     if (!toolsOf(model.mode).includes(next)) {
-      model.report(TRANSFORM.includes(next) ? 'Déplacer, Tourner et Échelle servent en Assemblage et en Modélisation.' : 'Pinceau, Remplir et Pipette servent en Peinture.');
+      model.report(TRANSFORM.includes(next) ? 'Déplacer, Tourner et Échelle servent en Assemblage et en Modélisation.' : next === 'pivot' ? 'Pivot sert en Configuration.' : 'Pinceau, Remplir et Pipette servent en Peinture.');
       return;
     }
     if (next === 'pipette' && tool !== 'pipette') before = tool;
     tool = next;
     draw();
+    if (pivoting()) {
+      const refusal = model.pivotRefusal();
+      if (refusal) model.report(refusal);
+    }
     update();
     invalidate();
     listener?.(tool);
@@ -155,7 +166,8 @@ export function mountViewTools(model: MeshEditorModel, scene: AssetViewportScene
           const total = free ? t - t0 : Math.round((t - t0) / MOVE_STEP) * MOVE_STEP;
           const step = total - applied;
           if (Math.abs(step) < 1e-9) return;
-          if (model.moveSelection(UNIT[axis].map(value => value * step) as Vec3, key)) applied = total;
+          const delta = UNIT[axis].map(value => value * step) as Vec3;
+          if (pivoting() ? model.movePivot(delta, key) : model.moveSelection(delta, key)) applied = total;
           show();
         },
         end: finish,

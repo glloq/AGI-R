@@ -277,7 +277,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (key === 'i' && model.mode === 'paint') viewport.tools.setTool('pipette');
     else if (key === 'h') viewport.tools.setTool('view');
     else if (key === 'v') viewport.tools.setTool('select');
-    else if (key === 'g') viewport.tools.setTool('move');
+    else if (key === 'g') viewport.tools.setTool(model.mode === 'configure' ? 'pivot' : 'move');
     else if (key === 'r') viewport.tools.setTool('rotate');
     else if (key === 's') viewport.tools.setTool('scale');
     else if (key === 'p' && model.mode === 'paint') model.paint('selection');

@@ -248,6 +248,10 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         h('label', { className: 'mesh-field' }, h('span', { textContent: 'Pivot' }), presets),
         button('Placer', () => model.placePivot(node.id, preset), 'Déplace l’origine de l’élément sur ce côté de sa boîte, sans le déplacer', { meshPivotPlace: '' }),
         button('Sur la sélection', () => model.placePivot(node.id, 'selection'), 'Origine au centre des faces, arêtes ou points choisis (choisis en Modélisation)', { meshPivotSelection: '' })));
+      // Where the pivot is in the asset's space; the view's « Pivot » tool moves it freely.
+      const at = model.pivotCenter();
+      if (at) head.push(row('Pivot (m)', at.map(value => value.toFixed(3)).join(' · '), 'pivot-at'),
+        h('p', { className: 'mesh-note', textContent: 'Ailleurs : outil « Pivot » de la vue (G), glisser ses flèches — l’élément ne bouge pas.' }));
     }
     const list = asset.config.parts.map(part => partEditor(part));
     return box(`Pièces mobiles (${asset.config.parts.length}/${ASSET_PART_LIMIT})`, ...head, ...list,

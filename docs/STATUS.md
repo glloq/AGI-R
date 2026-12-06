@@ -1,5 +1,27 @@
 # État du prototype AGI-R
 
+## Meshs : pivot des pièces mobiles au gizmo (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `f9d9968`. Document : docs/49 § 7.6.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié matériel.**
+
+- **Outil de vue « Pivot »** (Configuration, touche G ; palette Vue / Sélection / Pivot) :
+  - les flèches du gizmo des salles se posent sur l'origine de l'élément actif ;
+  - les glisser déplace le pivot le long des axes du monde (pas de 1 cm, Ctrl : libre) sans déplacer l'élément ;
+  - un glisser = une étape d'historique (« Déplacer le pivot ») ;
+  - refus dits : plusieurs éléments, verrouillé, référence d'asset.
+- **Modèle** : `pivotRefusal`, `pivotCenter`, `movePivot` (vecteur ramené dans l'espace de l'élément, puis `setPivot`, déjà testé pour ne rien déplacer à l'écran).
+- **Inspecteur** : « Pivot (m) » dans « Pièces mobiles », avec l'indication de l'outil.
+- **Tests** :
+  - `tests/mesh-asset-parts.test.ts` (11) : élément tourné d'un quart de tour et étiré, deux pas d'un même glisser, sommets immobiles, une étape, refus ;
+  - étape « pivot » du chaos complétée par `movePivot` ;
+  - `tests/e2e/meshs-view-tools.spec.ts` (6) : glisser réel de la flèche X ; le pivot avance, la taille de l'asset ne change pas ; annuler.
+- **Chasse non commitée** : 200 graines × 200 commandes, 678 changements de pivot appliqués, avec un contrôle ajouté pour la chasse : la boîte et le centre de l'asset ne bougent jamais. Vert.
+- **Vérifications** : `typecheck`, `lint`, graphe des couches ; vitest complet ; navigateur : `meshs-view-tools` et `meshs-parts` (7/7).
+- **Limites** : translation seulement (l'axe d'une pièce suit l'orientation de l'élément).
+- **Prochaine tâche** : audit de l'atelier Animer pour animer R-01 dans la durée (aperçu des gestes dans la Timeline, clés copiées-collées), ou ancres des assets (bloquées : pas de consommateur au runtime).
+
 ## Gestes de R-01 avec sons (schéma v45) (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `3f70ade`. Documents : docs/36 § 12.6, complément d'ADR 0097.

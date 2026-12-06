@@ -228,7 +228,11 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
     { name: 'clean', run: () => model.clean() },
     { name: 'part', run: () => { if (next() < 0.5) model.addPart(); else { const part = pick(model.asset.config.parts ?? []); if (part) model.removePart(part.id); } } },
     { name: 'collider', run: () => { if (next() < 0.4) model.addCollider(); else model.setCollider(next() < 0.7); } },
-    { name: 'pivot', run: () => model.placePivot(model.selection.active, pick(['center', 'left', 'right', 'bottom', 'top', 'selection'] as const)!) },
+    { name: 'pivot', run: () => {
+      // A side of the box or the selection, or the « Pivot » tool's arrows (a world vector).
+      if (next() < 0.6) model.placePivot(model.selection.active, pick(['center', 'left', 'right', 'bottom', 'top', 'selection'] as const)!);
+      else model.movePivot([amount(-0.2, 0.2), amount(-0.2, 0.2), amount(-0.2, 0.2)], next() < 0.5 ? 'pivot-drag' : undefined);
+    } },
     { name: 'remove', run: () => { if (next() < 0.15) model.remove(); } },
     { name: 'undo', run: () => model.undo() },
     { name: 'redo', run: () => model.redo() },

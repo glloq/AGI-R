@@ -223,6 +223,44 @@ describe('pièces mobiles dans l’atelier (M10)', () => {
     origin.forEach((value, k) => expect(value).toBeCloseTo(centre[k]!, 6));
   });
 
+  test('outil « Pivot » : les flèches déplacent l’origine (dans le monde), pas l’élément ; un glisser = une étape', () => {
+    const { asset, door } = cabinet();
+    // A door turned a quarter turn and stretched: the arrows still move the pivot along the world axes.
+    const turned = migrateMeshAsset({ ...asset, nodes: asset.nodes.map(node => node.id === door ? { ...node, rotation: [0, 90, 0], scale: [1, 1.5, 1] } : node) }) as MeshAsset;
+    const model = editor();
+    model.open(turned);
+    model.setMode('configure');
+    model.select([door]);
+    const corners = () => {
+      const node = model.node(door)!;
+      const world = worldMatrix(model.asset, door);
+      return Array.from({ length: node.mesh!.positions.length / 3 }, (_, v) => transformPoint(world, [node.mesh!.positions[v * 3]!, node.mesh!.positions[v * 3 + 1]!, node.mesh!.positions[v * 3 + 2]!]));
+    };
+    const seen = corners();
+    const start = model.pivotCenter()!;
+    expect(model.movePivot([0.1, 0, 0], 'drag-1')).toBe(true);
+    expect(model.movePivot([0, 0.05, 0], 'drag-1')).toBe(true);
+    model.seal();
+    const moved = model.pivotCenter()!;
+    [0.1, 0.05, 0].forEach((step, k) => expect(moved[k]! - start[k]!).toBeCloseTo(step, 6));
+    corners().forEach((point, v) => point.forEach((value, k) => expect(value).toBeCloseTo(seen[v]![k]!, 6)));
+    // One step of history for the drag.
+    expect(model.undoLabel).toBe('Déplacer le pivot');
+    model.undo();
+    model.pivotCenter()!.forEach((value, k) => expect(value).toBeCloseTo(start[k]!, 9));
+    // Refused: two elements, or a locked one — said, nothing changes.
+    model.select([door, model.asset.nodes[0]!.id]);
+    expect(model.pivotCenter()).toBeUndefined();
+    expect(model.movePivot([0.1, 0, 0])).toBe(false);
+    expect(model.message).toMatch(/un seul élément/);
+    model.select([door]);
+    model.setLocked(door, true);
+    const locked = model.asset;
+    expect(model.movePivot([0.1, 0, 0])).toBe(false);
+    expect(model.asset).toBe(locked);
+    expect(model.message).toMatch(/verrouillé/);
+  });
+
   test('au plus huit pièces', () => {
     const model = editor();
     for (let i = 0; i < 9; i++) model.addPrimitive('box');

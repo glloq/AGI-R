@@ -1254,6 +1254,37 @@ export class MeshEditorModel {
     return this.apply('Placer le pivot', asset => setPivot(asset, node.id, at));
   }
 
+  /**
+   * Why the pivot of the active element cannot be moved with the view's « Pivot » tool
+   * (undefined: it can). One element at a time, never locked nor a referenced asset.
+   */
+  pivotRefusal(): string | undefined {
+    const node = this.node(this.selection.active);
+    if (!node || this.selection.nodes.length !== 1) return 'Choisissez un seul élément : ses flèches déplacent son pivot.';
+    if (node.locked) return `« ${node.label} » est verrouillé.`;
+    if (node.asset) return 'Le pivot d’un asset référencé ne se déplace pas : groupez-le, puis placez le pivot du groupe.';
+    return undefined;
+  }
+
+  /** World position of the active element's pivot (its origin), where the « Pivot » tool's arrows stand. */
+  pivotCenter(): Vec3 | undefined {
+    if (this.pivotRefusal()) return undefined;
+    const world = worldMatrix(this.asset, this.selection.active!);
+    return [world[12]!, world[13]!, world[14]!];
+  }
+
+  /**
+   * Moves the active element's pivot by the world vector `delta` without moving the element on
+   * screen (gizmo of the « Pivot » tool): a moving part then turns about the new point. Steps
+   * sharing `key` are one step of history.
+   */
+  movePivot(delta: Vec3, key?: string) {
+    const refusal = this.pivotRefusal();
+    if (refusal) { this.report(refusal); return false; }
+    const id = this.selection.active!;
+    return this.apply('Déplacer le pivot', asset => setPivot(asset, id, toNodeSpace(asset, id, delta)), key);
+  }
+
   /** Shows a part at a share of its travel (0: rest) in the view. Never saved, never in the history. */
   setPreview(id: string, share: number) {
     if (share === 0) this.preview.delete(id); else this.preview.set(id, Math.max(-1, Math.min(1, share)));
