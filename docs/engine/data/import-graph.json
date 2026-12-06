@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 432,
- "lines": 95967,
+ "modules": 433,
+ "lines": 96010,
  "edges": {
-  "static": 1286,
-  "type": 427,
+  "static": 1293,
+  "type": 430,
   "dynamic": 178
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 112,
-   "lines": 30789
+   "lines": 30793
   },
   {
    "folder": "audio",
@@ -26,12 +26,12 @@
   {
    "folder": "content",
    "modules": 159,
-   "lines": 26597
+   "lines": 26595
   },
   {
    "folder": "core",
-   "modules": 9,
-   "lines": 962
+   "modules": 10,
+   "lines": 1002
   },
   {
    "folder": "loading",
@@ -41,7 +41,7 @@
   {
    "folder": "rendering",
    "modules": 86,
-   "lines": 24114
+   "lines": 24115
   },
   {
    "folder": "runtime",
@@ -81,7 +81,7 @@
   {
    "from": "apps",
    "to": "core",
-   "static": 9,
+   "static": 12,
    "type": 1,
    "dynamic": 0
   },
@@ -102,7 +102,7 @@
   {
    "from": "apps",
    "to": "runtime",
-   "static": 37,
+   "static": 38,
    "type": 25,
    "dynamic": 1
   },
@@ -123,8 +123,8 @@
   {
    "from": "content",
    "to": "core",
-   "static": 0,
-   "type": 1,
+   "static": 2,
+   "type": 2,
    "dynamic": 0
   },
   {
@@ -146,6 +146,13 @@
    "to": "content",
    "static": 43,
    "type": 59,
+   "dynamic": 0
+  },
+  {
+   "from": "rendering",
+   "to": "core",
+   "static": 0,
+   "type": 1,
    "dynamic": 0
   },
   {
@@ -194,7 +201,7 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1726,
+   "lines": 1727,
    "fanOut": 45,
    "fanIn": 1
   },
@@ -212,8 +219,8 @@
   },
   {
    "file": "apps/session.ts",
-   "lines": 1432,
-   "fanOut": 42,
+   "lines": 1433,
+   "fanOut": 43,
    "fanIn": 6
   },
   {
@@ -575,8 +582,8 @@
  ],
  "reach": {
   "player": {
-   "modules": 192,
-   "lines": 47274,
+   "modules": 193,
+   "lines": 47312,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -644,6 +651,7 @@
     "content/visual-secret.ts",
     "core/bus.ts",
     "core/clock.ts",
+    "core/graphics-profiles.ts",
     "core/loading.ts",
     "core/profile-advisor.ts",
     "core/resolution-governor.ts",
@@ -774,8 +782,8 @@
    ]
   },
   "lab": {
-   "modules": 203,
-   "lines": 49014,
+   "modules": 204,
+   "lines": 49052,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -856,6 +864,7 @@
     "content/visual-secret.ts",
     "core/bus.ts",
     "core/clock.ts",
+    "core/graphics-profiles.ts",
     "core/loading.ts",
     "core/profile-advisor.ts",
     "core/resolution-governor.ts",
@@ -984,8 +993,8 @@
    ]
   },
   "studio2d": {
-   "modules": 95,
-   "lines": 27856,
+   "modules": 96,
+   "lines": 27896,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1046,6 +1055,7 @@
     "content/texture-optimize.ts",
     "content/uv.ts",
     "content/validation-messages.ts",
+    "core/graphics-profiles.ts",
     "core/profile-advisor.ts",
     "rendering/kit/assets-decor-10.ts",
     "rendering/kit/assets-decor-11.ts",
@@ -1086,8 +1096,8 @@
    ]
   },
   "benchmark": {
-   "modules": 183,
-   "lines": 45669,
+   "modules": 184,
+   "lines": 45707,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1150,6 +1160,7 @@
     "core/benchmark-scenarios.ts",
     "core/bus.ts",
     "core/clock.ts",
+    "core/graphics-profiles.ts",
     "core/loading.ts",
     "core/profile-advisor.ts",
     "core/resolution-governor.ts",
@@ -1276,8 +1287,8 @@
    ]
   },
   "session": {
-   "modules": 178,
-   "lines": 44896,
+   "modules": 179,
+   "lines": 44934,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1335,6 +1346,7 @@
     "content/visual-secret.ts",
     "core/bus.ts",
     "core/clock.ts",
+    "core/graphics-profiles.ts",
     "core/loading.ts",
     "core/profile-advisor.ts",
     "core/resolution-governor.ts",
@@ -3496,6 +3508,10 @@
    "file": "apps/level-engine-tab.ts",
    "imports": [
     {
+     "to": "core/graphics-profiles.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/engine-settings.ts",
      "kind": "static"
     },
@@ -3510,6 +3526,10 @@
     {
      "to": "content/room.ts",
      "kind": "type"
+    },
+    {
+     "to": "runtime/optics/trace.ts",
+     "kind": "static"
     },
     {
      "to": "apps/dom.ts",
@@ -3541,6 +3561,10 @@
   {
    "file": "apps/lighting-panel.ts",
    "imports": [
+    {
+     "to": "core/graphics-profiles.ts",
+     "kind": "static"
+    },
     {
      "to": "content/light-budget.ts",
      "kind": "static"
@@ -4389,6 +4413,10 @@
     },
     {
      "to": "core/clock.ts",
+     "kind": "static"
+    },
+    {
+     "to": "core/graphics-profiles.ts",
      "kind": "static"
     },
     {
@@ -6547,6 +6575,10 @@
    "file": "content/level-manifest.ts",
    "imports": [
     {
+     "to": "core/graphics-profiles.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/engine-settings.ts",
      "kind": "static"
     },
@@ -6603,6 +6635,10 @@
     {
      "to": "content/engine-settings.ts",
      "kind": "type"
+    },
+    {
+     "to": "core/graphics-profiles.ts",
+     "kind": "static"
     }
    ]
   },
@@ -7261,6 +7297,10 @@
   {
    "file": "content/resources/analysis.ts",
    "imports": [
+    {
+     "to": "core/graphics-profiles.ts",
+     "kind": "type"
+    },
     {
      "to": "content/level-manifest.ts",
      "kind": "static"
@@ -8332,6 +8372,15 @@
    "imports": []
   },
   {
+   "file": "core/graphics-profiles.ts",
+   "imports": [
+    {
+     "to": "core/clock.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "core/load-queue.ts",
    "imports": []
   },
@@ -8341,7 +8390,12 @@
   },
   {
    "file": "core/profile-advisor.ts",
-   "imports": []
+   "imports": [
+    {
+     "to": "core/graphics-profiles.ts",
+     "kind": "static"
+    }
+   ]
   },
   {
    "file": "core/resolution-governor.ts",
@@ -9956,6 +10010,10 @@
     {
      "to": "rendering/fill-light.ts",
      "kind": "static"
+    },
+    {
+     "to": "core/graphics-profiles.ts",
+     "kind": "type"
     },
     {
      "to": "content/room.ts",

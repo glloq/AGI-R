@@ -1,3 +1,4 @@
+import { GRAPHICS_PROFILE_IDS } from '../core/graphics-profiles';
 import { planLights, plannedLights, type LightProfile } from '../content/light-budget';
 import { lampShadowRule } from '../content/engine-settings';
 import type { Entity, Mechanism, Room } from '../content/room';
@@ -93,7 +94,7 @@ const PROFILE_LABELS: Record<LightProfile, string> = { eco: 'Économique', norma
 export function shadowSummary(room: Room) {
   const lights = plannedLights(room.entities);
   const sunOn = room.lighting?.sun ?? true;
-  return (['eco', 'normal', 'fluid'] as const).map(profile => {
+  return GRAPHICS_PROFILE_IDS.map(profile => {
     // The same rule as the view: in a dark room the robot lamp casts in every profile (ADR 0045 § 2).
     const plan = planLights(lights, profile, sunOn, lampShadowRule(room.lighting, room.settings?.engine));
     const names = lights.flatMap((item, index) => (plan.casting[index] ? [item.entity.label] : []));

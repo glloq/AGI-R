@@ -19,6 +19,7 @@ import type { Entity } from '../content/room';
 import { signalText } from './signal-text';
 import { capabilityRefusal, type CapabilityId } from '../content/level-settings';
 import { EngineClock, type RenderRate } from '../core/clock';
+import { GRAPHICS_PROFILES, graphicsProfileOf } from '../core/graphics-profiles';
 import { controlKey } from './controls';
 import { adjustOrbit, defaultOrbit, EDITOR_LIMITS, interiorReach, orbitDirection, placeOrbit, type Orbit } from '../runtime/orbit-camera';
 import { robotDimensions } from '../runtime/robot';
@@ -1391,10 +1392,10 @@ export function startSession(
       return view.applyModels(models);
     },
     setProfile(profile: string) {
-      rate = profile === 'fluid' ? 30 : 20;
-      scale = profile === 'eco' ? 0.65 : 1;
-      view.setShadowQuality(profile === 'eco' ? 512 : 1024);
-      view.setLightProfile(profile === 'eco' || profile === 'fluid' ? profile : 'normal');
+      const chosen = graphicsProfileOf(profile);
+      ({ rate, scale } = GRAPHICS_PROFILES[chosen]);
+      view.setShadowQuality(GRAPHICS_PROFILES[chosen].map);
+      view.setLightProfile(chosen);
       drawnSignature = undefined;
       resolution.reset();
       metrics.reset();

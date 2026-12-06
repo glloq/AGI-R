@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 432 modules TypeScript, 95967 lignes.
-- Arêtes entre modules : 1286 statiques, 178 dynamiques (`import()`), 427 de types seuls (effacées au build).
+- 433 modules TypeScript, 96010 lignes.
+- Arêtes entre modules : 1293 statiques, 178 dynamiques (`import()`), 430 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,27 +12,28 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>1 modules · 79 lignes"]
-  apps["apps<br/>112 modules · 30789 lignes"]
+  apps["apps<br/>112 modules · 30793 lignes"]
   audio["audio<br/>2 modules · 202 lignes"]
-  content["content<br/>159 modules · 26597 lignes"]
-  core["core<br/>9 modules · 962 lignes"]
+  content["content<br/>159 modules · 26595 lignes"]
+  core["core<br/>10 modules · 1002 lignes"]
   loading["loading<br/>14 modules · 843 lignes"]
-  rendering["rendering<br/>86 modules · 24114 lignes"]
+  rendering["rendering<br/>86 modules · 24115 lignes"]
   runtime["runtime<br/>49 modules · 12381 lignes"]
   racine -.->|6 dyn.| apps
   racine -->|2| loading
   apps -->|2| audio
   apps -->|284 · 12 dyn. · 76 types| content
-  apps -->|9 · 1 types| core
+  apps -->|12 · 1 types| core
   apps -->|9 · 29 dyn. · 2 types| loading
   apps -->|21 · 24 dyn. · 21 types| rendering
-  apps -->|37 · 1 dyn. · 25 types| runtime
+  apps -->|38 · 1 dyn. · 25 types| runtime
   audio -.-|1 types| content
   audio -->|1| runtime
-  content -.-|1 types| core
+  content -->|2 · 2 types| core
   loading -->|9 · 1 types| content
   loading -.-|2 types| core
   rendering -->|43 · 59 types| content
+  rendering -.-|1 types| core
   rendering -->|2| loading
   rendering -->|21 · 12 types| runtime
   runtime -->|41 · 1 dyn. · 39 types| content
@@ -47,16 +48,17 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | (racine) | loading | 2 | 0 | 0 |
 | apps | audio | 2 | 0 | 0 |
 | apps | content | 284 | 12 | 76 |
-| apps | core | 9 | 0 | 1 |
+| apps | core | 12 | 0 | 1 |
 | apps | loading | 9 | 29 | 2 |
 | apps | rendering | 21 | 24 | 21 |
-| apps | runtime | 37 | 1 | 25 |
+| apps | runtime | 38 | 1 | 25 |
 | audio | content | 0 | 0 | 1 |
 | audio | runtime | 1 | 0 | 0 |
-| content | core | 0 | 0 | 1 |
+| content | core | 2 | 0 | 2 |
 | loading | content | 9 | 0 | 1 |
 | loading | core | 0 | 0 | 2 |
 | rendering | content | 43 | 0 | 59 |
+| rendering | core | 0 | 0 | 1 |
 | rendering | loading | 2 | 0 | 0 |
 | rendering | runtime | 21 | 0 | 12 |
 | runtime | content | 41 | 1 | 39 |
@@ -66,11 +68,11 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| player | `apps/play.ts` | 192 | 47274 | oui |
-| lab | `apps/lab.ts` | 203 | 49014 | oui |
-| studio2d | `apps/studio.ts` | 95 | 27856 | oui |
-| benchmark | `apps/benchmark.ts` | 183 | 45669 | oui |
-| session | `apps/session.ts` | 178 | 44896 | oui |
+| player | `apps/play.ts` | 193 | 47312 | oui |
+| lab | `apps/lab.ts` | 204 | 49052 | oui |
+| studio2d | `apps/studio.ts` | 96 | 27896 | oui |
+| benchmark | `apps/benchmark.ts` | 184 | 45707 | oui |
+| session | `apps/session.ts` | 179 | 44934 | oui |
 | boot | `main.ts` | 4 | 371 | non |
 
 ## Modules les plus gros
@@ -79,10 +81,10 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 |---|---|---|---|
 | `rendering/kit/assets.ts` | 2690 | 29 | 1 |
 | `runtime/world.ts` | 2590 | 48 | 6 |
-| `rendering/view.ts` | 1726 | 45 | 1 |
+| `rendering/view.ts` | 1727 | 45 | 1 |
 | `apps/automation-editor/reactions-panel.ts` | 1550 | 20 | 1 |
 | `apps/sandbox-editor.ts` | 1443 | 26 | 1 |
-| `apps/session.ts` | 1432 | 42 | 6 |
+| `apps/session.ts` | 1433 | 43 | 6 |
 | `apps/animation-editor/index.ts` | 1420 | 23 | 1 |
 | `runtime/terminal-engine.ts` | 1334 | 3 | 2 |
 | `apps/object-panel.ts` | 1258 | 23 | 1 |

@@ -1,7 +1,9 @@
+import { GRAPHICS_PROFILE_IDS } from '../core/graphics-profiles';
 import { DEFAULT_ENGINE_SETTINGS, type EnginePolicy, type EngineSettings } from '../content/engine-settings';
 import { BODY_BUDGET, compileLevel, profileLabels, PROJECTION_SLOTS, WORST_CASE, type LevelAlert } from '../content/level-manifest';
 import { FIXED_LIGHTS, LIGHT_BUDGET, type LightProfile } from '../content/light-budget';
 import type { Room } from '../content/room';
+import { OPTICAL_LIMITS } from '../runtime/optics/trace';
 import { el, field, hint } from './dom';
 import { designProfileHints, designProfileLabels, designProfileOf, designProfiles, type DesignProfile } from '../content/resources/budgets';
 
@@ -22,7 +24,7 @@ export interface EngineTabContext {
   resources?(): void;
 }
 
-const PROFILES = ['eco', 'normal', 'fluid'] as const;
+const PROFILES = GRAPHICS_PROFILE_IDS;
 const POLICY_LABELS: Readonly<Record<EnginePolicy, string>> = { auto: 'Automatique', off: 'Désactivée', required: 'Obligatoire' };
 const SECTION_LABELS: Readonly<Record<LevelAlert['section'], string>> = {
   lighting: 'Éclairage', shadows: 'Ombres', optics: 'Optique', geometry: 'Géométrie', adaptive: 'Optimisation adaptative', loading: 'Chargement',
@@ -164,7 +166,7 @@ export function engineTab(room: Room, context: EngineTabContext): Node[] {
       : 'Aucun spot d’indice : aucune ombre de cette salle n’est nécessaire à une énigme.'),
 
     el('h3', {}, 'Optique'),
-    hint(`Plafonds identiques dans tous les profils : ${PROJECTION_SLOTS} projections photo, 8 branches par faisceau laser. Projecteur du robot : ${lighting.projector ? 'autorisé' : 'interdit dans ce niveau'}. ${counts.optics} optique(s), ${counts.lasers} émetteur(s) laser, ${counts.lightSensors} capteur(s) de lumière, ${counts.hiddenMarkings} marquage(s) révélé(s) par la lumière. La logique optique est géométrique : elle ne lit aucun pixel.`),
+    hint(`Plafonds identiques dans tous les profils : ${PROJECTION_SLOTS} projections photo, ${OPTICAL_LIMITS.branches} branches par faisceau laser. Projecteur du robot : ${lighting.projector ? 'autorisé' : 'interdit dans ce niveau'}. ${counts.optics} optique(s), ${counts.lasers} émetteur(s) laser, ${counts.lightSensors} capteur(s) de lumière, ${counts.hiddenMarkings} marquage(s) révélé(s) par la lumière. La logique optique est géométrique : elle ne lit aucun pixel.`),
 
     el('h3', {}, 'Géométrie'),
     table('Objets du niveau', ['', 'Nombre'], [

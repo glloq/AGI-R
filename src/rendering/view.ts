@@ -1,4 +1,5 @@
 import { fillHarmonics } from './fill-light';
+import type { GraphicsProfile } from '../core/graphics-profiles';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
 import { nextPaint } from '../loading/browser';
@@ -220,7 +221,7 @@ export class View {
   private editLight: EditLight = 'work';
   private sunOn = true;
   private environment: T.Texture | undefined;
-  private profile: 'eco' | 'normal' | 'fluid' = 'normal';
+  private profile: GraphicsProfile = 'normal';
   private engine: EngineSettings | undefined;
   private world: World | undefined;
   private lighting: World['room']['lighting'];
@@ -1057,9 +1058,9 @@ export class View {
     this.shadowsDirty = true;
   }
 
-  /** Shadow map texels follow the graphics budget (eco 512², normal/fluid 1024²). */
+  /** Shadow map texels follow the graphics budget (GRAPHICS_PROFILES.map). */
   /** Profile budget for room lights (dynamic count, shadow casters, map size). */
-  setLightProfile(profile: 'eco' | 'normal' | 'fluid') {
+  setLightProfile(profile: GraphicsProfile) {
     this.profile = profile;
     this.applyShadowPlan();
     // Reflections follow the profile when the room leaves them to the engine.

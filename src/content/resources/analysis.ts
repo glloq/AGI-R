@@ -1,3 +1,4 @@
+import type { GraphicsProfile } from '../../core/graphics-profiles';
 import { compileLevel } from '../level-manifest';
 import { LIGHT_BUDGET } from '../light-budget';
 import { planRoomGroups } from '../room-groups';
@@ -161,7 +162,7 @@ export function familyOf(entity: Entity): ElementFamily {
   return 'mesh';
 }
 
-function shareOf(entity: Entity, runtime: 'eco' | 'normal' | 'fluid', animated: ReadonlySet<string>): Share {
+function shareOf(entity: Entity, runtime: GraphicsProfile, animated: ReadonlySet<string>): Share {
   const share = { ...ZERO };
   const mechanism = entity.mechanism;
   const type = mechanism?.type;

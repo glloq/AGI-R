@@ -1,3 +1,5 @@
+import { GRAPHICS_PROFILE_IDS, type GraphicsProfile } from './graphics-profiles';
+
 /**
  * Graphics profile of a first launch (docs/32 M2, docs/engine/21). The player's own choice always
  * wins and is remembered. Without one, a machine that draws in software starts in « Économique »,
@@ -6,7 +8,8 @@
  * renderer; fed with the interval between two consecutive drawn frames, like the resolution
  * governor. It never touches the simulation nor anything a puzzle reads.
  */
-export type GraphicsProfile = 'eco' | 'normal' | 'fluid';
+export type { GraphicsProfile };
+
 /** Who chose the profile: the player, the software-rendering rule, the measure, or nobody yet. */
 export type ProfileSource = 'manual' | 'auto-software' | 'auto-measured' | 'default';
 
@@ -74,7 +77,7 @@ export const AUTO_PROFILE_DAYS = 7;
  * hold « Normal » there. A larger view only makes the same machine slower: the choice stands.
  */
 export const VIEW_SHRINK = 1.5;
-const PROFILES: readonly string[] = ['eco', 'normal', 'fluid'];
+const PROFILES: readonly string[] = GRAPHICS_PROFILE_IDS;
 
 export interface StoredProfile {
   readonly profile: GraphicsProfile;
