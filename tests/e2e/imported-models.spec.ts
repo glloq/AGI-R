@@ -5,9 +5,9 @@ import { approachPrompt, openFiles } from './helpers';
 
 const fixture = (name: string) => readFileSync(`tests/fixtures/models/${name}`);
 
-/** Opens the importer from « Charger » and reads a GLB. */
+/** Opens the importer from « Ressources » and reads a GLB. */
 async function importer(page: Page, name: string, bytes = fixture(name)) {
-  await openFiles(page, 'Charger');
+  await openFiles(page, 'Ressources');
   await page.getByRole('button', { name: 'Importer un modèle 3D…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Importer un modèle 3D' });
   await dialog.getByLabel('Fichier GLB').setInputFiles({ name, mimeType: 'model/gltf-binary', buffer: bytes });
@@ -27,13 +27,20 @@ async function newEmptyRoom(page: Page) {
   return canvas;
 }
 
-async function exportRoom(page: Page, button: string) {
+/** « Exporter le niveau »: one file, the room with the imported models it uses (ADR 0091). */
+async function exportFile(page: Page) {
   const dialog = await openFiles(page, 'Exporter');
   const pending = page.waitForEvent('download');
-  await dialog.getByRole('button', { name: button }).click();
+  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
   const download = await pending;
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   return JSON.parse(readFileSync((await download.path())!, 'utf8'));
+}
+
+/** The room of the exported level file. */
+async function exportRoom(page: Page) {
+  const file = await exportFile(page);
+  return file.format === 'agi-r-room-bundle' ? file.room : file;
 }
 
 test('P3a : importe un décor de Blender, le glisse depuis « Mes modèles » et le dessine en jeu', async ({ page }) => {
@@ -57,7 +64,11 @@ test('P3a : importe un décor de Blender, le glisse depuis « Mes modèles » et
   await expect(canvas).toHaveAttribute('data-edit-selection', 'borne-orange-1');
   await expect(canvas).toHaveAttribute('data-imported-models', '1');
   await expect(page.locator('[data-entity-kind]')).toHaveText('Modèle importé · Borne orange');
-  const room = await exportRoom(page, 'Exporter la salle JSON');
+  // The level file carries the model: nothing else to send with it.
+  const file = await exportFile(page);
+  expect(file.format).toBe('agi-r-room-bundle');
+  expect(file.models).toHaveLength(1);
+  const room = file.room;
   const borne = room.entities.find((entity: { id: string }) => entity.id === 'borne-orange-1');
   expect(borne.importedModel).toMatch(/^mdl-[0-9a-f]{16}$/);
   expect(borne.size.map((value: number) => Number(value.toFixed(2)))).toEqual([0.3, 0.9, 0.3]);
@@ -68,7 +79,7 @@ test('P3a : importe un décor de Blender, le glisse depuis « Mes modèles » et
   await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
   await expect(canvas).toHaveAttribute('data-imported-models', '1');
   // The model goes to Blender with its settings (extras), as a GLB.
-  await openFiles(page, 'Charger');
+  await openFiles(page, 'Ressources');
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter pour Blender Borne orange' }).click();
   expect((await pending).suggestedFilename()).toBe('Borne orange.glb');
@@ -102,7 +113,7 @@ test('P3b/P3c : coffre articulé, couvercle et clip pilotés par un interrupteur
   await expect(dialog).toHaveCount(0);
   await expect(page.locator('[data-model-list]')).toContainText('2 pièce(s) · 1 clip(s)');
   // A room that drives it: a switch to `in`, a lever to `value` (opened as a room file).
-  const room = await exportRoom(page, 'Exporter la salle JSON');
+  const room = await exportRoom(page);
   const id = await page.locator('[data-model-list] li').first().getAttribute('data-model-id');
   room.spawn = [0, 0, 0.6];
   room.entities.push(
@@ -111,7 +122,8 @@ test('P3b/P3c : coffre articulé, couvercle et clip pilotés par un interrupteur
     { id: 'levier', label: 'Levier', position: [-0.8, 0.2, -0.6], size: [0.1, 0.4, 0.1], color: '#d8a45f', solid: false, mechanism: { type: 'lever', axis: 'x', detents: [-0.6, 0, 0.6] } },
   );
   room.links.push({ from: 'bouton', to: 'coffre', input: 'in' }, { from: 'levier', to: 'coffre', input: 'value' });
-  await page.getByLabel('Ouvrir une salle JSON').setInputFiles({ name: 'coffre.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(room)) });
+  await openFiles(page, 'Charger');
+  await page.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'coffre.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(room)) });
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   await expect(canvas).toHaveAttribute('data-imported-models', '1');
   await page.locator('[data-edit-mode]').click();
@@ -138,9 +150,9 @@ test('P3d : remplace le modèle, résout une référence cassée, garde les obje
   const box = (await canvas.boundingBox())!;
   await page.locator('[data-catalog-item^="model:mdl-"]').dragTo(canvas, { targetPosition: { x: box.width * 0.5, y: box.height * 0.7 } });
   await expect(canvas).toHaveAttribute('data-edit-selection', 'coffre-1');
-  const before = (await exportRoom(page, 'Exporter la salle JSON')).entities.find((entity: { id: string }) => entity.id === 'coffre-1');
+  const before = (await exportRoom(page)).entities.find((entity: { id: string }) => entity.id === 'coffre-1');
   // The new version from Blender: the drawer is gone (a broken reference), the borne is a new file.
-  await openFiles(page, 'Charger');
+  await openFiles(page, 'Ressources');
   await page.getByRole('button', { name: 'Remplacer coffre' }).click();
   const dialog = page.getByRole('dialog', { name: 'Remplacer « coffre »' });
   await dialog.getByLabel('Fichier GLB').setInputFiles({ name: 'borne.glb', mimeType: 'model/gltf-binary', buffer: fixture('borne.glb') });
@@ -157,11 +169,11 @@ test('P3d : remplace le modèle, résout une référence cassée, garde les obje
   await expect(page.locator('[data-model-status]')).toContainText('gardent leur boîte');
   await expect(page.locator('[data-model-list]')).toContainText('1 pièce(s)');
   // The object in the room keeps its id, box, position and settings: only the visual changed.
-  const after = (await exportRoom(page, 'Exporter la salle JSON')).entities.find((entity: { id: string }) => entity.id === 'coffre-1');
+  const after = (await exportRoom(page)).entities.find((entity: { id: string }) => entity.id === 'coffre-1');
   expect(after).toEqual(before);
   await expect(canvas).toHaveAttribute('data-imported-models', '1');
   // One step back: the previous version returns.
-  await openFiles(page, 'Charger');
+  await openFiles(page, 'Ressources');
   await page.getByRole('button', { name: 'Revenir à la version précédente de coffre' }).click();
   await expect(page.locator('[data-model-list]')).toContainText('2 pièce(s) · 1 clip(s)');
 });

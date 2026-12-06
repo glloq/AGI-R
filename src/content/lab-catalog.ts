@@ -173,3 +173,45 @@ export function resolveLabScene(key: string | null | undefined): { scene: LabSce
 /** Every entry to try and check: scenes without stations, and each station of the rooms. */
 export const labEntries: readonly { readonly key: string; readonly label: string }[] = labCatalog.flatMap(scene =>
   scene.stations ? scene.stations.map(station => ({ key: station.key, label: `${station.label} (${scene.label})` })) : [{ key: scene.key, label: scene.label }]);
+
+/**
+ * What « Charger » offers (ADR 0091): a short, sorted choice instead of every scene. Complete
+ * demonstration levels on one side, one room per family of mechanisms and controls on the other,
+ * 5 to 10 each. Every other scene stays reachable by its link (`?scene=<clé>`): tests, benchmarks
+ * and documentation open them directly.
+ */
+export const LAB_SHOWCASE = {
+  levels: { label: 'Niveaux de démonstration', keys: ['reveil', 'bureaux', 'laboratoire', 'hangar', 'hauteurs', 'anim-enigme'] },
+  techniques: { label: 'Démos techniques', keys: ['portes', 'logique', 'objets', 'plateformes', 'lumieres', 'optique', 'photo', 'terminals', 'galerie-portes'] },
+} as const;
+
+export type ShowcaseGroup = keyof typeof LAB_SHOWCASE;
+
+/** The showcase groups with their scenes, in the order shown. */
+export function labShowcase(): { group: ShowcaseGroup; label: string; scenes: LabScene[] }[] {
+  return (Object.keys(LAB_SHOWCASE) as ShowcaseGroup[]).map(group => ({
+    group,
+    label: LAB_SHOWCASE[group].label,
+    scenes: LAB_SHOWCASE[group].keys.map(key => findLabScene(key)!),
+  }));
+}
+
+/** Whether a scene is offered in « Charger » (the others open by their link only). */
+export function inShowcase(key: string) {
+  return Object.values(LAB_SHOWCASE).some(group => (group.keys as readonly string[]).includes(key));
+}
+
+/**
+ * Every entry (`labEntries`) sorted for an « Exemple » list: the showcase first (a room of
+ * stations gives its stations), then the other scenes, kept for development.
+ */
+export function groupedLabEntries() {
+  const entriesOf = (scene: LabScene) => scene.stations
+    ? scene.stations.map(station => ({ key: station.key, label: `${station.label} (${scene.label})` }))
+    : [{ key: scene.key, label: scene.label }];
+  const others = labCatalog.filter(scene => !inShowcase(scene.key));
+  return [
+    ...labShowcase().map(group => ({ label: group.label, scenes: group.scenes.flatMap(entriesOf) })),
+    { label: 'Autres scènes (développement)', scenes: others.flatMap(entriesOf) },
+  ];
+}

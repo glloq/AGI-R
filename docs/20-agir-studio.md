@@ -20,8 +20,9 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 | AGI-R Lab | Nom de l’outil |
 | **Bloc fichier** (encadré) | Tout ce qui concerne le fichier de la salle, juste après « AGI-R Lab » : |
 | · Nom de la scène, ↶ ↷ | Scène ou fichier ouvert ; en édition, Annuler et Rétablir à côté du nom (<kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd>). Le bouton « Réinitialiser la scène » est retiré : recharger la page relance la scène |
-| · Charger (icône dossier) | Fenêtre : scène, station d’une salle de présentation, ouverture d’un fichier de salle JSON (seule ou avec ses images et modèles), « Plan 2D et fichiers », textures importées, **modèles importés** (importateur, réglages, remplacement, version précédente, export pour Blender, [docs/37](37-modeles-importes.md)) |
-| · Exporter (icône flèche vers le bas) | Fenêtre : salle JSON, salle avec ses images en un seul fichier, kit low poly et échanges Blender (GLB de la salle, pack de kit) |
+| · Charger (icône dossier) | Fenêtre : choix court et trié (ADR 0091) — « Niveaux de démonstration » (6) et « Démos techniques » (9), station d’une salle de présentation ; « Ouvrir un fichier de niveau » (un seul fichier, qui contient ses textures et modèles importés) ; « Plan 2D et fichiers ». Les autres scènes s’ouvrent par leur lien (`?scene=<clé>`). |
+| · Ressources (icône palette) | Fenêtre : textures importées et pack de textures, **modèles importés** (importateur, réglages, remplacement, version précédente, export pour Blender, [docs/37](37-modeles-importes.md)) ; ceux qu’un niveau utilise partent dans son fichier |
+| · Exporter (icône flèche vers le bas) | Fenêtre : « Exporter le niveau » (un seul fichier : la salle seule, ou le paquet avec les textures et modèles importés qu’elle utilise), « Exporter pour le jeu », kit low poly et échanges Blender (GLB de la salle, pack de kit) |
 | · Nouvelle scène (icône +) | Fenêtre : modèle de salle en vignettes et dimensions, ou « Plan d’étage… » |
 | · Éditer / Tester | Dernier bouton du bloc fichier, le seul à garder son mot : passe en édition (crayon), ou joue la salle éditée (▶ Tester, en couleur) |
 | · Statut | Une ligne sous le bloc après une ouverture ou un export (erreur de schéma, images importées) |

@@ -1,5 +1,23 @@
 # État du prototype AGI-R
 
+## « Charger » court et trié, un niveau = un seul fichier, fenêtre « Ressources » (ADR 0091) (2026-12-06)
+
+Base `c5a365a`, branche `claude/loving-hopper-lekix9`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel. Aucun utilisateur ne l'a essayé.**
+
+- **Demande** : trop de choix non triés pour ouvrir un niveau ou une démo ; séparer démos de niveaux et démos techniques (5 à 10 chacune) ; l'ouverture d'un niveau ne doit demander qu'un fichier, qui contient tout.
+- **Charger** : deux groupes (`LAB_SHOWCASE`, `src/content/lab-catalog.ts`) — « Niveaux de démonstration » (6 : Réveil, Bureaux, Laboratoire, Hangar, Hauteurs, ANIM-07 Énigme temporelle) et « Démos techniques » (9 : portes et commandes, mémoire et séquences, objets et console, plateformes, lumières, rayons et miroirs, photo, terminaux, galerie des portes). Les 44 scènes restent ouvrables par leur lien ; une scène ouverte par lien apparaît seule sous « Ouverte par lien ». « Exemple » du plan 2D : mêmes groupes, puis « Autres scènes (développement) ».
+- **Un seul fichier** : « Ouvrir un fichier de niveau » est le seul champ de la fenêtre. « Exporter le niveau » remplace « Exporter la salle JSON » et « Exporter la salle avec ses images » : salle seule si elle n'utilise aucune ressource importée, sinon paquet v2 avec ses textures et modèles (`levelFile`). « Exporter pour le jeu » emporte aussi ses ressources. Les modèles fournis avec le jeu ne sont ni copiés ni comptés absents (ni à l'export ni à l'ouverture).
+- **Ressources** : textures importées, pack de textures GLB et modèles importés passent dans une nouvelle fenêtre de l'en-tête (icône palette).
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 404 modules, 1 174 imports, 0 cycle, 0 frontière franchie ;
+  - `npx vitest run --maxWorkers=2` : 176 fichiers, **2 724 tests passés**, 2 ignorés (dont `tests/lab-showcase.test.ts`, 6 nouveaux) ;
+  - `npm run build` : construit ;
+  - navigateur : `studio-header`, `imported-models`, `agir-studio`, `studio`, `sandbox` relancés (résultat ajouté au commit suivant).
+- **Limites** : le choix des 15 scènes est un premier tri à confirmer ; les scènes hors liste ne sont plus visibles dans le Lab que par leur lien ; non qualifié sur matériel.
+- **Prochaines tâches** : essai par un utilisateur ; README à aligner sur les deux groupes si les liens publics changent. Prochain ADR libre : 0092.
+
 ## Correctif CI après la fusion des terminaux : barre du haut sur une ligne en 1 440 px (2026-12-05)
 
 Base `f2054ed` (fusion de glloq/AGI-R#8 dans `main`).

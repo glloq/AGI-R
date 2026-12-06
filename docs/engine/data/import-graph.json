@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 404,
- "lines": 90491,
+ "lines": 90600,
  "edges": {
   "static": 1174,
   "type": 364,
-  "dynamic": 165
+  "dynamic": 166
  },
  "folders": [
   {
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 105,
-   "lines": 28477
+   "lines": 28524
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 142,
-   "lines": 24006
+   "lines": 24068
   },
   {
    "folder": "core",
@@ -76,7 +76,7 @@
    "to": "content",
    "static": 252,
    "type": 65,
-   "dynamic": 5
+   "dynamic": 7
   },
   {
    "from": "apps",
@@ -90,7 +90,7 @@
    "to": "loading",
    "static": 9,
    "type": 2,
-   "dynamic": 27
+   "dynamic": 26
   },
   {
    "from": "apps",
@@ -414,10 +414,11 @@
   "apps/lab.ts ⇢ apps/lab-editing.ts",
   "apps/lab.ts ⇢ apps/studio-draft.ts",
   "apps/lab.ts ⇢ apps/why-dialog.ts",
+  "apps/lab.ts ⇢ content/bundled-models.ts",
+  "apps/lab.ts ⇢ content/bundled-models.ts",
   "apps/lab.ts ⇢ content/room-bundle.ts",
   "apps/lab.ts ⇢ content/room-bundle.ts",
   "apps/lab.ts ⇢ content/texture-import.ts",
-  "apps/lab.ts ⇢ loading/bundled-models.ts",
   "apps/lab.ts ⇢ loading/model-store.ts",
   "apps/lab.ts ⇢ loading/model-store.ts",
   "apps/lab.ts ⇢ loading/texture-store.ts",
@@ -563,7 +564,7 @@
  "reach": {
   "player": {
    "modules": 189,
-   "lines": 47250,
+   "lines": 47272,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -759,7 +760,7 @@
   },
   "lab": {
    "modules": 195,
-   "lines": 46835,
+   "lines": 46924,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -961,7 +962,7 @@
   },
   "studio2d": {
    "modules": 90,
-   "lines": 27370,
+   "lines": 27434,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1058,7 +1059,7 @@
   },
   "benchmark": {
    "modules": 180,
-   "lines": 45601,
+   "lines": 45665,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1245,7 +1246,7 @@
   },
   "session": {
    "modules": 175,
-   "lines": 44872,
+   "lines": 44894,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -3286,7 +3287,15 @@
      "kind": "dynamic"
     },
     {
+     "to": "content/bundled-models.ts",
+     "kind": "dynamic"
+    },
+    {
      "to": "content/room-bundle.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/bundled-models.ts",
      "kind": "dynamic"
     },
     {
@@ -3295,10 +3304,6 @@
     },
     {
      "to": "loading/model-store.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "loading/bundled-models.ts",
      "kind": "dynamic"
     },
     {

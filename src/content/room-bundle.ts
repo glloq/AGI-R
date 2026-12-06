@@ -124,3 +124,23 @@ export function unpackRoomBundle(input: unknown) {
 
 /** Whether parsed JSON looks like a bundle (rather than a plain room). */
 export const isRoomBundle = (value: unknown) => typeof value === 'object' && value !== null && (value as { format?: unknown }).format === ROOM_BUNDLE_FORMAT;
+
+/**
+ * The one file of a level (ADR 0091): the room alone when it uses no imported texture or model
+ * of the browser, otherwise the bundle that carries them. Models shipped with the game (`shipped`)
+ * are never copied in: every AGI-R has them. Opening a level asks for this file and nothing else.
+ */
+export function levelFile(
+  room: Room, images: readonly { id: string; label: string; bytes: Uint8Array }[],
+  models: readonly { id: string; label: string; bytes: Uint8Array; manifest: ModelManifest }[] = [],
+  shipped: (id: string) => boolean = () => false,
+) {
+  const own = models.filter(model => !shipped(model.id));
+  const usesOwn = textureIdsOf(room).length > 0 || modelIdsOf(room).some(id => !shipped(id));
+  if (!usesOwn) return { content: room as Room | RoomBundle, images: 0, models: 0, missing: [] as string[], missingModels: [] as string[] };
+  const { bundle, missing, missingModels } = packRoomBundle(room, images, own);
+  return {
+    content: bundle as Room | RoomBundle, images: bundle.images.length, models: bundle.models?.length ?? 0,
+    missing, missingModels: missingModels.filter(id => !shipped(id)),
+  };
+}

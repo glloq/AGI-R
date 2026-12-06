@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 404 modules TypeScript, 90491 lignes.
-- Arêtes entre modules : 1174 statiques, 165 dynamiques (`import()`), 364 de types seuls (effacées au build).
+- 404 modules TypeScript, 90600 lignes.
+- Arêtes entre modules : 1174 statiques, 166 dynamiques (`import()`), 364 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,9 +12,9 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>1 modules · 79 lignes"]
-  apps["apps<br/>105 modules · 28477 lignes"]
+  apps["apps<br/>105 modules · 28524 lignes"]
   audio["audio<br/>2 modules · 202 lignes"]
-  content["content<br/>142 modules · 24006 lignes"]
+  content["content<br/>142 modules · 24068 lignes"]
   core["core<br/>9 modules · 962 lignes"]
   loading["loading<br/>11 modules · 650 lignes"]
   rendering["rendering<br/>85 modules · 23984 lignes"]
@@ -22,9 +22,9 @@ flowchart LR
   racine -.->|6 dyn.| apps
   racine -->|2| loading
   apps -->|2| audio
-  apps -->|252 · 5 dyn. · 65 types| content
+  apps -->|252 · 7 dyn. · 65 types| content
   apps -->|9 · 1 types| core
-  apps -->|9 · 27 dyn. · 2 types| loading
+  apps -->|9 · 26 dyn. · 2 types| loading
   apps -->|18 · 24 dyn. · 20 types| rendering
   apps -->|36 · 1 dyn. · 25 types| runtime
   audio -.-|1 types| content
@@ -46,9 +46,9 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | (racine) | apps | 0 | 6 | 0 |
 | (racine) | loading | 2 | 0 | 0 |
 | apps | audio | 2 | 0 | 0 |
-| apps | content | 252 | 5 | 65 |
+| apps | content | 252 | 7 | 65 |
 | apps | core | 9 | 0 | 1 |
-| apps | loading | 9 | 27 | 2 |
+| apps | loading | 9 | 26 | 2 |
 | apps | rendering | 18 | 24 | 20 |
 | apps | runtime | 36 | 1 | 25 |
 | audio | content | 0 | 0 | 1 |
@@ -66,11 +66,11 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| player | `apps/play.ts` | 189 | 47250 | oui |
-| lab | `apps/lab.ts` | 195 | 46835 | oui |
-| studio2d | `apps/studio.ts` | 90 | 27370 | oui |
-| benchmark | `apps/benchmark.ts` | 180 | 45601 | oui |
-| session | `apps/session.ts` | 175 | 44872 | oui |
+| player | `apps/play.ts` | 189 | 47272 | oui |
+| lab | `apps/lab.ts` | 195 | 46924 | oui |
+| studio2d | `apps/studio.ts` | 90 | 27434 | oui |
+| benchmark | `apps/benchmark.ts` | 180 | 45665 | oui |
+| session | `apps/session.ts` | 175 | 44894 | oui |
 | boot | `main.ts` | 4 | 371 | non |
 
 ## Modules les plus gros
@@ -131,7 +131,7 @@ Aucun.
 
 Aucune.
 
-## Imports dynamiques (165)
+## Imports dynamiques (166)
 
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
@@ -153,10 +153,11 @@ Aucune.
 - `apps/lab.ts ⇢ apps/lab-editing.ts`
 - `apps/lab.ts ⇢ apps/studio-draft.ts`
 - `apps/lab.ts ⇢ apps/why-dialog.ts`
+- `apps/lab.ts ⇢ content/bundled-models.ts`
+- `apps/lab.ts ⇢ content/bundled-models.ts`
 - `apps/lab.ts ⇢ content/room-bundle.ts`
 - `apps/lab.ts ⇢ content/room-bundle.ts`
 - `apps/lab.ts ⇢ content/texture-import.ts`
-- `apps/lab.ts ⇢ loading/bundled-models.ts`
 - `apps/lab.ts ⇢ loading/model-store.ts`
 - `apps/lab.ts ⇢ loading/model-store.ts`
 - `apps/lab.ts ⇢ loading/texture-store.ts`

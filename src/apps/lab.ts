@@ -2,8 +2,8 @@ import type { GraphicsProfile } from '../core/profile-advisor';
 import { editPivotShown } from './edit-pivot-pref';
 import { writeStudioDraft } from './studio-draft';
 import { loadingMode, nextPaint, reportBoot, saveLoadingMode, type LoadingMode } from '../loading/browser';
-import { findLabScene, labCatalog, resolveLabScene, type LabScene } from '../content/lab-catalog';
-import { download, fillSceneOptions, graphicsProfile } from './layout';
+import { findLabScene, labCatalog, labShowcase, resolveLabScene, type LabScene } from '../content/lab-catalog';
+import { download, ensureSceneOption, fillGroupedOptions, graphicsProfile } from './layout';
 import { studioLayout } from './studio-shell';
 import { mountTextures, texturesMarkup } from './studio-textures';
 import { mountStudioKit, studioKitMarkup } from './studio-kit';
@@ -28,7 +28,7 @@ export function mount(host: HTMLElement) {
   const initial = requested.scene;
   let currentStation = requested.station ?? (initial.stations?.some(item => item.key === params('station')) ? params('station')! : undefined);
   // File tools live in the header's « Charger » and « Exporter » dialogs, beside the file opened.
-  const stage = studioLayout(host, initial.label, sandboxEditorMarkup, { load: texturesMarkup + modelsMarkup, export: studioKitMarkup });
+  const stage = studioLayout(host, initial.label, sandboxEditorMarkup, { assets: texturesMarkup + modelsMarkup, export: studioKitMarkup });
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   // The author's own profile choice is kept by the browser (docs/engine/21). The Lab never
   // chooses a profile for the author: it shows « Normal » until told otherwise.
@@ -46,8 +46,13 @@ export function mount(host: HTMLElement) {
   const guide = host.querySelector<HTMLElement>('[data-guide]')!;
   /** Address of the scene or station shown (kept in the location bar). */
   let sceneUrl = location.href;
-  fillSceneOptions(scene, labCatalog);
-  scene.value = initial.key;
+  // A short sorted choice (demonstration levels, technical demos); a scene opened by its link is added.
+  fillGroupedOptions(scene, labShowcase());
+  const showScene = (key: string) => {
+    ensureSceneOption(scene, findLabScene(key));
+    scene.value = key;
+  };
+  showScene(initial.key);
   // Stations of a presentation room: choosing one places the robot in front of it.
   const stationSelect = host.querySelector<HTMLSelectElement>('[data-station]')!;
   const stationWrap = host.querySelector<HTMLElement>('[data-station-wrap]')!;
@@ -132,7 +137,7 @@ export function mount(host: HTMLElement) {
       if (token === generation && mounted) {
         // Keep the selector on the scene that is actually running.
         const running = active ? labCatalog.find(entry => entry.roomId === session.world.room.id) : undefined;
-        scene.value = running?.key ?? initial.key;
+        showScene(running?.key ?? initial.key);
         reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
       }
       return false;
@@ -163,7 +168,7 @@ export function mount(host: HTMLElement) {
       describe(selected, station);
       return true;
     } catch (error) {
-      scene.value = labCatalog.find(entry => entry.roomId === previous)?.key ?? initial.key;
+      showScene(labCatalog.find(entry => entry.roomId === previous)?.key ?? initial.key);
       reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
       return false;
     }
@@ -270,6 +275,9 @@ export function mount(host: HTMLElement) {
           await modelPanel.refresh();
         }
         room = bundle.room;
+        // Models shipped with the game are never in the file: they are not missing.
+        const { bundledModel } = await import('../content/bundled-models');
+        bundle.missingModels = bundle.missingModels.filter(id => bundledModel(id) === undefined);
         note = ` · ${bundle.images.length} image(s) importée(s)${bundle.missing.length ? ` · ${bundle.missing.length} absente(s) : motif « texture absente »` : ''}${bundle.models.length ? ` · ${bundle.models.length} modèle(s) importé(s)` : ''}${bundle.missingModels.length ? ` · ${bundle.missingModels.length} modèle(s) absent(s) : dessinés avec le kit` : ''}`;
       } else {
         if (selected.size > 1024 * 1024) throw new Error('Le JSON dépasse 1 Mio.');
@@ -281,43 +289,53 @@ export function mount(host: HTMLElement) {
       editStatus.textContent = describeError(error);
     }
   };
+  /**
+   * One file per level (ADR 0091): the room, with the imported textures and models of this browser
+   * it uses (models shipped with the game stay out: every AGI-R has them).
+   */
+  async function exportLevel(room: Room, name: string, done: string, pretty = true) {
+    try {
+      const [{ levelFile, textureIdsOf, modelIdsOf }, { bundledModel }] = await Promise.all([
+        import('../content/room-bundle'), import('../content/bundled-models'),
+      ]);
+      const shipped = (id: string) => bundledModel(id) !== undefined;
+      const images = [];
+      const stored = [];
+      const textureIds = textureIdsOf(room);
+      const modelIds = modelIdsOf(room).filter(id => !shipped(id));
+      if (textureIds.length) {
+        const { readTexture } = await import('../loading/texture-store');
+        for (const id of textureIds) {
+          const texture = await readTexture(id);
+          if (texture) images.push({ id, label: texture.label, bytes: new Uint8Array(await texture.bytes.arrayBuffer()) });
+        }
+      }
+      if (modelIds.length) {
+        const { readModel } = await import('../loading/model-store');
+        for (const id of modelIds) {
+          const model = await readModel(id);
+          if (model) stored.push({ id, label: model.label, manifest: model.manifest, bytes: new Uint8Array(await model.bytes.arrayBuffer()) });
+        }
+      }
+      const file = levelFile(room, images, stored, shipped);
+      download(name, pretty && file.content === room ? JSON.stringify(room, null, 2) : JSON.stringify(file.content), 'application/json');
+      const carried = [file.images ? `${file.images} image(s)` : '', file.models ? `${file.models} modèle(s)` : ''].filter(Boolean).join(' et ');
+      editStatus.textContent = `${done}${carried ? ` avec ${carried}` : ''}${file.missing.length ? ` · ${file.missing.length} image(s) absente(s) de ce navigateur` : ''}${file.missingModels.length ? ` · ${file.missingModels.length} modèle(s) absent(s)` : ''}.`;
+    } catch (error) {
+      editStatus.textContent = describeError(error);
+    }
+  }
   host.querySelector<HTMLButtonElement>('[data-room-export]')!.onclick = () => {
     if (!active) return;
     const room = editing?.editor.document ?? session.world.room;
-    download(`${room.id}.json`, JSON.stringify(room, null, 2), 'application/json');
+    void exportLevel(room, `${room.id}.json`, `Niveau « ${room.title} » exporté`);
   };
   // For the game (docs/47 § 19): what only the editor reads stays out (terminal test scenarios,
   // positions of dialogue nodes). The answers stay readable in the file: nothing is hidden.
   host.querySelector<HTMLButtonElement>('[data-room-game-export]')!.onclick = () => {
     if (!active) return;
     const room = roomSchema.parse(gameTerminals(editing?.editor.document ?? session.world.room));
-    download(`${room.id}-jeu.json`, JSON.stringify(room), 'application/json');
-    editStatus.textContent = `Salle « ${room.title} » exportée pour le jeu (sans données d’édition).`;
-  };
-  host.querySelector<HTMLButtonElement>('[data-room-bundle]')!.onclick = async () => {
-    if (!active) return;
-    const room = editing?.editor.document ?? session.world.room;
-    try {
-      const [{ packRoomBundle, textureIdsOf, modelIdsOf }, { readTexture }, { readModel: readStored }, { readBundledModel }] = await Promise.all([
-        import('../content/room-bundle'), import('../loading/texture-store'), import('../loading/model-store'), import('../loading/bundled-models'),
-      ]);
-      const readModel = async (id: string) => await readBundledModel(id) ?? await readStored(id);
-      const images = [];
-      for (const id of textureIdsOf(room)) {
-        const stored = await readTexture(id);
-        if (stored) images.push({ id, label: stored.label, bytes: new Uint8Array(await stored.bytes.arrayBuffer()) });
-      }
-      const stored = [];
-      for (const id of modelIdsOf(room)) {
-        const model = await readModel(id);
-        if (model) stored.push({ id, label: model.label, manifest: model.manifest, bytes: new Uint8Array(await model.bytes.arrayBuffer()) });
-      }
-      const { bundle, missing, missingModels } = packRoomBundle(room, images, stored);
-      download(`${room.id}-avec-images.json`, JSON.stringify(bundle), 'application/json');
-      editStatus.textContent = `Salle exportée avec ${bundle.images.length} image(s)${bundle.models?.length ? ` et ${bundle.models.length} modèle(s)` : ''}${missing.length ? ` · ${missing.length} image(s) absente(s) de ce navigateur` : ''}${missingModels.length ? ` · ${missingModels.length} modèle(s) absent(s)` : ''}.`;
-    } catch (error) {
-      editStatus.textContent = describeError(error);
-    }
+    void exportLevel(room, `${room.id}-jeu.json`, `Salle « ${room.title} » exportée pour le jeu (sans données d’édition)`, false);
   };
   // Imported models (« Mes modèles »): a new one is loaded for the room, a changed one redraws it.
   const modelPanel = mountModels(host, {

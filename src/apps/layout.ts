@@ -173,6 +173,28 @@ export function download(name: string, content: BlobPart, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function fillSceneOptions(select: HTMLSelectElement, scenes: readonly { key: string; label: string }[]) {
-  for (const { key, label } of scenes) select.add(new Option(label, key));
+/** Scenes in labelled groups (`<optgroup>`), in the order given. */
+export function fillGroupedOptions(select: HTMLSelectElement, groups: readonly { label: string; scenes: readonly { key: string; label: string }[] }[]) {
+  for (const group of groups) {
+    const element = document.createElement('optgroup');
+    element.label = group.label;
+    for (const { key, label } of group.scenes) element.append(new Option(label, key));
+    select.append(element);
+  }
+}
+
+/**
+ * Makes sure the select can show `key`: a scene opened by its link but not offered in the list is
+ * added, alone, under « Ouverte par lien », so the select never shows another scene than the one running.
+ */
+export function ensureSceneOption(select: HTMLSelectElement, scene: { key: string; label: string } | undefined) {
+  if (!scene || [...select.options].some(option => option.value === scene.key)) return;
+  let group = select.querySelector<HTMLOptGroupElement>('optgroup[data-linked]');
+  if (!group) {
+    group = document.createElement('optgroup');
+    group.label = 'Ouverte par lien';
+    group.dataset.linked = '';
+    select.append(group);
+  }
+  group.append(new Option(scene.label, scene.key));
 }

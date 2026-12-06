@@ -278,9 +278,9 @@ export async function setProfile(page: Page, profile: 'eco' | 'normal' | 'fluid'
   await settings(page, dialog => dialog.locator('[data-profile]').selectOption(profile));
 }
 
-/** Opens a file dialog of the header (« Charger » or « Exporter »), where the file tools are. */
-export async function openFiles(page: Page, name: 'Charger' | 'Exporter') {
-  const dialog = page.getByRole('dialog', { name: name === 'Charger' ? 'Charger une scène' : 'Exporter la scène' });
+/** Opens a file dialog of the header (« Charger », « Exporter » or « Ressources »: imported textures and models). */
+export async function openFiles(page: Page, name: 'Charger' | 'Exporter' | 'Ressources') {
+  const dialog = page.getByRole('dialog', { name: name === 'Charger' ? 'Charger une scène' : name === 'Exporter' ? 'Exporter la scène' : 'Ressources' });
   if (!await dialog.isVisible()) await page.getByRole('button', { name, exact: true }).click();
   return dialog;
 }

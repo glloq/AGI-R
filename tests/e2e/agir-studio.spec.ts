@@ -204,16 +204,16 @@ test('exporte la salle en JSON puis la rouvre en édition depuis les fenêtres d
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   const exporting = await openFiles(page, 'Exporter');
   const pending = page.waitForEvent('download');
-  await exporting.getByRole('button', { name: 'Exporter la salle JSON' }).click();
+  await exporting.getByRole('button', { name: 'Exporter le niveau' }).click();
   await exporting.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   const text = readFileSync((await (await pending).path())!, 'utf8');
   // « materials » is now a station of the « Lumières et marquages » room.
   expect(JSON.parse(text).id).toBe('presentation-lights');
-  await page.getByLabel('Ouvrir une salle JSON').setInputFiles({ name: 'salle.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+  await page.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'salle.json', mimeType: 'application/json', buffer: Buffer.from(text) });
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lumières et marquages');
-  await page.getByLabel('Ouvrir une salle JSON').setInputFiles({ name: 'cassee.json', mimeType: 'application/json', buffer: Buffer.from('{"schemaVersion":99}') });
+  await page.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'cassee.json', mimeType: 'application/json', buffer: Buffer.from('{"schemaVersion":99}') });
   await expect(page.locator('[data-edit-status]')).toContainText(/schemaVersion|version/i);
 });
 
@@ -670,7 +670,7 @@ test('style de salle : habille sol, murs, plafond et lumière en une étape annu
   expect(undone.entities.find((entity: { id: string }) => entity.id === 'floor').surface.material).not.toBe('tread-plate');
 });
 
-test('exporte la salle avec ses images en un fichier, puis la rouvre dans un navigateur qui ne les a plus', async ({ page }) => {
+test('exporte le niveau et ses images en un seul fichier, puis la rouvre dans un navigateur qui ne les a plus', async ({ page }) => {
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
@@ -678,8 +678,8 @@ test('exporte la salle avec ses images en un fichier, puis la rouvre dans un nav
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
-  // Two imported textures (« Charger »), painted on the floor and on the north wall: the room uses them.
-  const loading = await openFiles(page, 'Charger');
+  // Two imported textures (« Ressources »), painted on the floor and on the north wall: the room uses them.
+  const loading = await openFiles(page, 'Ressources');
   const picture = (colour: string) => page.evaluate(fill => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 32;
@@ -704,17 +704,18 @@ test('exporte la salle avec ses images en un fichier, puis la rouvre dans un nav
   }
   const exporting = await openFiles(page, 'Exporter');
   const pending = page.waitForEvent('download');
-  await exporting.getByRole('button', { name: 'Exporter la salle avec ses images' }).click();
+  // One level file (ADR 0091): the room carries its images, nothing else to send.
+  await exporting.getByRole('button', { name: 'Exporter le niveau' }).click();
   const download = await pending;
   await exporting.getByRole('button', { name: 'Fermer' }).click();
-  expect(download.suggestedFilename()).toMatch(/-avec-images\.json$/);
+  expect(download.suggestedFilename()).toMatch(/\.json$/);
   const { readFileSync } = await import('node:fs');
   const text = readFileSync((await download.path())!, 'utf8');
   const bundle = JSON.parse(text);
   expect(bundle.format).toBe('agi-r-room-bundle');
   expect(bundle.images).toHaveLength(2);
   // The textures disappear from this browser…
-  await openFiles(page, 'Charger');
+  await openFiles(page, 'Ressources');
   const rows = page.locator('[data-texture-list] li');
   await expect(rows).toHaveCount(2);
   for (const left of [1, 0]) {
@@ -722,13 +723,13 @@ test('exporte la salle avec ses images en un fichier, puis la rouvre dans un nav
     await expect(rows).toHaveCount(left);
   }
   // …and come back with the room.
-  await page.getByLabel('Ouvrir une salle JSON').setInputFiles({ name: 'salle-images.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+  await page.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'salle-images.json', mimeType: 'application/json', buffer: Buffer.from(text) });
   await expect(page.locator('[data-edit-status]')).toContainText('2 image(s) importée(s)');
   await expect(rows).toHaveCount(2);
   await expect(canvas).toHaveAttribute('data-imported-textures', '2');
   // A tampered bundle is refused before anything is stored.
   bundle.images[0].data = Buffer.from('pas une image').toString('base64');
-  await page.getByLabel('Ouvrir une salle JSON').setInputFiles({ name: 'alteree.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bundle)) });
+  await page.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'alteree.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bundle)) });
   await expect(page.locator('[data-edit-status]')).toContainText('PNG, JPEG ou WebP attendu');
 });
 
