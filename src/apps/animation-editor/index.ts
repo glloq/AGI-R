@@ -1,3 +1,5 @@
+import { soundEnabled } from '../layout';
+import { SoundPlayer } from '../../audio/sound-player';
 import './animation-editor.css';
 import { animationAdvice } from '../../content/animation/advice';
 import { behaviour as findBehaviour, behaviours } from '../../content/animation/behaviours';
@@ -392,8 +394,11 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function onTick(seconds: number) {
     if (!preview) return;
     preview.tick(seconds);
-    // Gestures of R-01 asked by the previewed clip: shown on the robot of the view.
-    for (const cue of preview.engine.cues) if (cue.type === 'gesture') robotPane.perform(cue.gesture);
+    // Gestures of R-01 asked by the previewed clip: shown on the robot of the view; its sounds heard.
+    for (const cue of preview.engine.cues) {
+      if (cue.type === 'gesture') robotPane.perform(cue.gesture);
+      else if (cue.type === 'sound') bench.sound(cue.cue);
+    }
     const running = preview.running;
     if (!running && !wasRunning) return;
     const state = clipId ? preview.state(clipId) : undefined;
@@ -872,6 +877,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   }
 
   // ---- Panels -----------------------------------------------------------------------------------
+  /** Sounds of the previews (the session's own stay silent while editing): the player's sound setting decides. */
+  const sounds = new SoundPlayer(() => soundEnabled());
   const bench: Workbench = {
     editor,
     session: lab.session,
@@ -931,6 +938,9 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     },
     looking: () => looking,
     viewRobot: () => setView('robot'),
+    sound(cue) {
+      if (sounds.play(cue)) dock.dataset.animSounds = `${sounds.played}:${sounds.lastCue}`;
+    },
     automate: select => lab.automate(select),
     forced: () => (editor.editing ? forced : lab.session().world.forcedSignals),
     force(key, value) {

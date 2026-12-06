@@ -1,5 +1,6 @@
 import type { ItemSelection } from '../../content/animation/edit';
 import type { AnimationValue, PropertyId } from '../../content/animation/properties';
+import type { AnimationCue } from '../../content/animation/cues';
 import type { AnimationClip, Animations, AnimationTrack } from '../../content/animation/schema';
 import type { ClipUsage } from '../../content/animation/usage';
 import type { ModelMotion } from '../../content/model-manifest';
@@ -86,6 +87,8 @@ export interface Workbench {
   looking(): string | undefined;
   /** Places the view on R-01 (the « Robot » view of the preview), as when composing a gesture. */
   viewRobot(): void;
+  /** Plays a sound cue of a preview (the clip's sounds, a gesture's keys) when sounds are on. */
+  sound(cue: AnimationCue): void;
   /** Leaves for the atelier « Automatiser », with this entity selected in its graph. */
   automate(select?: string): void;
   /** Signals forced by the test tools (`entity` or `entity:port`). */

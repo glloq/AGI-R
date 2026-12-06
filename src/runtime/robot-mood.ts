@@ -1,3 +1,4 @@
+import type { AnimationCue } from '../content/animation/cues';
 /**
  * R-01's small moods (docs/36-animations-robot.md): what the robot does when the player waits,
  * succeeds, fails, falls or stands at an edge. Presentation only: it reads a few facts given by
@@ -44,6 +45,8 @@ export interface GesturePlay {
   readonly id: string;
   readonly seconds: number;
   pose(seconds: number): MoodPose;
+  /** Sounds of the keys passed from `from` (excluded) to `to` (included), seconds from its start. */
+  sounds?(from: number, to: number): readonly AnimationCue[];
 }
 
 /** Seconds each animation lasts; held poses (`drowsy`, `sleep`, `edge`, `fall`, `off`) have none. */
@@ -282,6 +285,11 @@ export class RobotMood {
   /** The mood shown now (undefined: neutral). */
   get current(): MoodId | undefined {
     return this.playing?.id;
+  }
+
+  /** The author's gesture playing now, with its start (undefined: none, or cut short by another mood). */
+  get gesture(): { play: GesturePlay; start: number } | undefined {
+    return this.playing?.id === 'gesture' && this.playing.gesture ? { play: this.playing.gesture, start: this.playing.start } : undefined;
   }
 
   /**

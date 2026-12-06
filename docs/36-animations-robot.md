@@ -217,7 +217,7 @@ L’auteur compose ses propres gestes de R‑01 dans « Animer » › Robot › 
 - par l’action « Geste » d’une piste Robot ;
 - par l’action robot « Geste » d’une réaction (Automatiser).
 
-Schéma de salle **v44** (`animations.gestures`, migration v43 → v44 à l’identique). ADR 0097.
+Schéma de salle **v44** (`animations.gestures`, migration v43 → v44 à l’identique). ADR 0097. Sons des clés : schéma **v45** (§ 12.6).
 
 ### 12.1 Canaux et bornes
 
@@ -267,7 +267,7 @@ Autres limites :
 
 ### 12.4 Tests et mesures
 
-- `tests/robot-gesture.test.ts` (9) :
+- `tests/robot-gesture.test.ts` (13, dont 3 pour les sons, § 12.6) :
   - schéma et migration ;
   - validation dans les animations et les réactions ;
   - poses : valeurs exactes aux clés, arrivées douce et sèche, maintien après la dernière clé, chenilles gauche et droite ;
@@ -278,7 +278,8 @@ Autres limites :
   - créer, cadrer, choisir une clé, curseur (pose visible), ajouter une clé ;
   - animation avec l’action à 0 s, jouée aussi par l’aperçu après « Début » ;
   - aperçu de la Timeline (le geste puis le repos) ;
-  - en jeu (humeur `gesture` puis retour) ;
+  - son d’une clé : entendu au choix, ♪ sur la clé, réentendu par « Jouer » ;
+  - en jeu (humeur `gesture` puis retour, son de la clé entendu). Le geste est court et peut commencer pendant que les panneaux se replient : le test relève les humeurs dès avant le passage en jeu ;
   - dans Automatiser : verbe « geste » d’une action « Faire agir R-01 », phrase de la fiche, « Essayer » joue le geste en jeu.
 - **Mesure** (1366 × 768, SwiftShader) :
   - curseur : 0,1 ms de JavaScript par événement en médiane, 0,4 ms au plus ;
@@ -289,4 +290,24 @@ Autres limites :
 ### 12.5 Limites
 
 - **Pas de bras** : les gestes portent sur les articulations du low poly, et le robot n’a pas de bras.
-- **Pas de son attaché** à un geste.
+- **Un son par clé** au plus, parmi les sons de l’animation (pas de son importé, pas de volume par clé).
+
+### 12.6 Sons des clés (schéma v45, 2026-12-06)
+
+Une clé peut nommer un **son** (`sound`), entendu quand le geste atteint la clé : un ronronnement de moteur au départ, un clic à l’arrêt de la tête. Les sons sont ceux des animations (`content/animation/cues.ts`, les noms de `audio/cues.ts`) : aucun nouveau fichier, aucune nouvelle voie de lecture.
+
+- **Schéma** : champ optionnel de la clé ; migration v44 → v45 à l’identique (aucun son avant).
+- **Moteur** (`runtime/robot-gesture.ts`, `gestureSounds`) : les sons des clés franchies entre deux instants, dans l’ordre. Fonction pure du temps du geste :
+  - une clé à 0 s sonne au départ ;
+  - une image qui saute plusieurs clés les entend toutes ;
+  - un geste coupé par une humeur prioritaire (chute, batterie) n’en fait plus entendre.
+- **Jeu** (`apps/session.ts`) : à chaque mise à jour des humeurs, les sons des clés franchies depuis la précédente passent par le lecteur de sons de la session, avec le réglage « Son » du joueur et les mêmes limites que les autres sons. Présentation seulement : ni le rejeu ni la sauvegarde ne changent.
+- **Atelier** :
+  - liste « Son » de la clé (Aucun, puis les sons), qui fait entendre le son choisi ;
+  - ♪ sur le bouton d’une clé qui a un son ;
+  - « Jouer » fait entendre les sons aux instants des clés ;
+  - l’aperçu de la Timeline fait aussi entendre les sons des pistes Son, qui étaient muets jusqu’ici.
+
+  Ces aperçus passent par un lecteur de sons de l’atelier, soumis au même réglage « Son ».
+- **Tests** : 3 tests unitaires (schéma et migration, clés franchies et ordre, geste coupé), et le parcours navigateur de § 12.4.
+- **Mesure** : aucun rendu en plus ; le coût est un filtre de 16 clés au plus par mise à jour des humeurs. Non qualifié sur matériel (son compris).

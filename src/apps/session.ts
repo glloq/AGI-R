@@ -42,7 +42,7 @@ import { cueForAction, cueForSignal } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
 import { adaptiveResolution, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
-import { gestureDuration, gesturePose } from '../runtime/robot-gesture';
+import { gestureDuration, gesturePose, gestureSounds } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
 
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
@@ -260,8 +260,10 @@ export function startSession(
   const gesture = (id: string) => {
     if (!moods || firstPerson) return;
     const made = world.room.animations?.gestures?.find(item => item.id === id);
-    if (made) mood.perform({ id, seconds: gestureDuration(made), pose: at => gesturePose(made, at) }, seconds());
+    if (made) mood.perform({ id, seconds: gestureDuration(made), pose: at => gesturePose(made, at), sounds: (from, to) => gestureSounds(made, from, to) }, seconds());
   };
+  /** The gesture whose key sounds are being heard: its start, and how far they were heard. */
+  let gestureHeard: { start: number; at: number } | undefined;
   // Browser Protocol (docs/33 § 4): only for levels that declare it, never in the editor or a
   // benchmark. Loaded on demand; events seen before the module arrives wait for it.
   type Protocol = ReturnType<typeof import('./browser-protocol').createBrowserProtocol>;
@@ -811,6 +813,15 @@ export function startSession(
     // The edge is only looked for when the waiting moods may play (a few bodies, twice).
     const edge = mood.waiting(now) && !world.airborne && world.dropAhead() > EDGE_DROP;
     mood.update({ now, edge, airborne: world.airborne, height: world.player[1], empty: world.body.empty });
+    // Sounds of a gesture's keys as the gesture reaches them (docs/36 § 12.6): a gesture cut short
+    // by another mood hears no more.
+    const playing = mood.gesture;
+    if (playing?.play.sounds) {
+      if (gestureHeard?.start !== playing.start) gestureHeard = { start: playing.start, at: -1 };
+      const at = Math.min(now - playing.start, playing.play.seconds);
+      for (const cue of playing.play.sounds(gestureHeard.at, at)) if (sounds.play(cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      gestureHeard.at = at;
+    } else gestureHeard = undefined;
     // Lamp or projector on: the head and the neck follow the aim exactly (the beam starts there).
     const pose = mood.pose(now, world.body.aim[0]);
     moodPose = world.body.lamp || projector.on ? bodyOnly(pose) : pose;

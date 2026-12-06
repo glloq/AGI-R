@@ -2,7 +2,8 @@ import {
   addGesture, GESTURE_LIMITS, gestureChannels, gestureDuration, gestureTemplates, gestureUses, insertGestureKey, updateGesture,
   type GestureChannelId, type GestureKey, type RobotGesture,
 } from '../../content/animation/gesture';
-import { gesturePose } from '../../runtime/robot-gesture';
+import { animationCues } from '../../content/animation/cues';
+import { gesturePose, gestureSounds } from '../../runtime/robot-gesture';
 import { button, el, hint } from '../dom';
 import { icon } from '../icons';
 import { iconButton, numberInput, selectInput, textField, tidy } from './fields';
@@ -12,7 +13,8 @@ import type { Workbench } from './workbench';
  * « Gestes » of the pane « Robot » (docs/36 § 12): the author's gestures of R-01, made of key
  * poses of its own joints — head, neck, hull, tracks. A slider shows its pose on the robot in the
  * view at once; releasing it writes the key (one undo step). « Jouer » plays the gesture on the
- * robot at the view's rate (20 images a second), then shows the chosen key again. The gestures
+ * robot at the view's rate (20 images a second), with the sounds of its keys, then shows the chosen
+ * key again. The gestures
  * belong to the room: animations (action « Geste ») and reactions play them.
  */
 export interface GesturePanel {
@@ -87,9 +89,18 @@ export function mountGestures(bench: Workbench): GesturePanel {
     stop();
     const start = performance.now();
     const length = gestureDuration(gesture);
+    // Sounds of the keys as they are reached (a key at 0 s at once), as in the game.
+    let heard = -1;
+    const hear = (seconds: number) => {
+      const at = Math.min(seconds, length);
+      for (const cue of gestureSounds(gesture, heard, at)) bench.sound(cue);
+      heard = at;
+    };
+    hear(0);
     // The view's rate: one pose (one image) every 50 ms, never more.
     playing = setInterval(() => {
       const seconds = (performance.now() - start) / 1000;
+      hear(seconds);
       if (seconds >= length) {
         stop();
         if (after === 'key') showKey(current(), key);
@@ -111,7 +122,13 @@ export function mountGestures(bench: Workbench): GesturePanel {
     });
     const ease = selectInput('gesture.key.ease', at.ease ?? 'smooth', [['smooth', 'Doux'], ['linear', 'Régulier'], ['snap', 'Sec (au dernier moment)']], value => write(value === 'smooth' ? { ease: undefined } : { ease: value }, 'Passage modifié.'));
     ease.title = 'Comment le robot arrive à cette clé depuis la précédente';
-    box.append(el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Instant (s)'), when), el('label', { className: 'anim-field' }, el('span', {}, 'Arrivée'), ease)));
+    const sound = selectInput('gesture.key.sound', at.sound ?? '', [['', 'Aucun'], ...animationCues.map(cue => [cue, cue] as const)], value => {
+      write(value ? { sound: value as GestureKey['sound'] } : { sound: undefined }, value ? `Son « ${value} » à cette clé.` : 'Son retiré.');
+      if (value) bench.sound(value as NonNullable<GestureKey['sound']>);
+    });
+    sound.title = 'Son entendu quand le geste arrive à cette clé (comme les sons d’une animation)';
+    box.append(el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Instant (s)'), when), el('label', { className: 'anim-field' }, el('span', {}, 'Arrivée'), ease)),
+      el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Son'), sound)));
     for (const [group, title] of GROUPS) {
       box.append(el('div', { className: 'anim-sub' }, title));
       for (const channel of gestureChannels.filter(item => item.group === group)) {
@@ -167,7 +184,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
       // The keys, in time order: one button each; the chosen one is edited below.
       const keys = el('div', { className: 'anim-gesture-keys' });
       gesture.keys.forEach((at, index) => {
-        const control = button(`${tidy(at.t)} s`, () => { stop(); key = index; bench.refresh(); }, `Clé ${index + 1} : sa pose`);
+        const control = button(`${tidy(at.t)} s${at.sound ? ' ♪' : ''}`, () => { stop(); key = index; bench.refresh(); }, `Clé ${index + 1} : sa pose${at.sound ? `, son « ${at.sound} »` : ''}`);
         control.dataset.animGestureKey = String(index);
         control.setAttribute('aria-pressed', String(index === key));
         keys.append(control);

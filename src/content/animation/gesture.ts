@@ -1,4 +1,5 @@
 import * as z from 'zod/mini';
+import { animationCues } from './cues';
 
 /**
  * Gestures of R-01 (docs/36 § 12): short poses of the robot's own joints made by the author — the
@@ -7,7 +8,7 @@ import * as z from 'zod/mini';
  * gesture never moves the robot in the world, never changes the replay, the save or a puzzle.
  *
  * Plain data: keys at times, each giving some of the channels below (a channel a key leaves out is
- * at rest there). Every channel is bounded so that no gesture can push the head into the hull or a
+ * at rest there), and optionally a sound heard as the key is reached (presentation as well). Every channel is bounded so that no gesture can push the head into the hull or a
  * ceiling, or tip the robot further than its suspension does on a step.
  */
 export const GESTURE_LIMITS = { gestures: 16, keys: 16, duration: 10 } as const;
@@ -49,6 +50,8 @@ const pose = Object.fromEntries(gestureChannels.map(channel => [channel.id, chan
 export const gestureKeySchema = z.strictObject({
   t: z.number().check(z.gte(0), z.lte(GESTURE_LIMITS.duration)),
   ease: z.optional(z.enum(['smooth', 'linear', 'snap'])),
+  /** A sound heard when the gesture reaches this key (schema v45): a whirr, a click, a chime. */
+  sound: z.optional(z.enum(animationCues)),
   ...pose,
 });
 

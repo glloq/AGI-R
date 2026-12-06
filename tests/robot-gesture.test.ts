@@ -3,12 +3,12 @@ import {
   addGesture, gestureDuration, gestureSchema, gestureTemplates, gestureUses, insertGestureKey, updateGesture, GESTURE_LIMITS, type RobotGesture,
 } from '../src/content/animation/gesture';
 import { migrateRoom, roomSchema, ROOM_SCHEMA_VERSION } from '../src/content/room';
-import { gesturePose } from '../src/runtime/robot-gesture';
+import { gesturePose, gestureSounds } from '../src/runtime/robot-gesture';
 import { NEUTRAL_MOOD, RobotMood } from '../src/runtime/robot-mood';
 import { World } from '../src/runtime/world';
 import { animatedRoom, ticks, toggle } from './animation-helpers';
 
-/** Gestures of R-01 made by the author (docs/36 § 12, room schema v44). */
+/** Gestures of R-01 made by the author (docs/36 § 12, room schema v44; sounds of keys v45). */
 const nod: RobotGesture = { id: 'nod', label: 'Hoche', keys: [{ t: 0 }, { t: 0.5, headPitch: -30, neck: -4 }, { t: 1, ease: 'snap', yaw: 60 }] };
 const RAD = Math.PI / 180;
 
@@ -23,10 +23,11 @@ describe('schéma', () => {
     for (const template of gestureTemplates) expect(gestureSchema.safeParse({ ...template, keys: template.keys }).success, template.id).toBe(true);
   });
 
-  test('v43 → v44 à l’identique ; une action « geste » doit nommer un geste de la salle, dans une animation comme dans une réaction', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(44);
+  test('v43 → v44 → v45 à l’identique ; une action « geste » doit nommer un geste de la salle, dans une animation comme dans une réaction', () => {
+    expect(ROOM_SCHEMA_VERSION).toBe(45);
     const base = roomSchema.parse(animatedRoom({ entities: [toggle('s')] }));
     expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 43 }))).toEqual(base);
+    expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 44 }))).toEqual(base);
     const clip = (gesture: string) => ({ id: 'c', label: 'C', duration: 2, tracks: [{ id: 'r', type: 'robot', actions: [{ t: 0.2, do: 'gesture', gesture }] }] });
     expect(roomSchema.safeParse(animatedRoom({ animations: { clips: [clip('nod')], gestures: [nod] } })).success).toBe(true);
     const missing = roomSchema.safeParse(animatedRoom({ animations: { clips: [clip('absent')], gestures: [nod] } }));
@@ -36,6 +37,41 @@ describe('schéma', () => {
     const reaction = (gesture: string) => ({ ...animatedRoom({ entities: [toggle('s')], animations: { clips: [], gestures: [nod] } }), reactions: [{ id: 'r', label: 'R', when: [{ on: 'turns-on', entity: 's' }], do: [{ do: 'robot', action: { do: 'gesture', gesture } }] }] });
     expect(roomSchema.safeParse(reaction('nod')).success).toBe(true);
     expect(roomSchema.safeParse(reaction('absent')).success).toBe(false);
+  });
+});
+
+describe('sons des clés (v45)', () => {
+  const beep: RobotGesture = { id: 'beep', label: 'Bip', keys: [{ t: 0, sound: 'click' }, { t: 0.4 }, { t: 0.5, sound: 'lamp', headPitch: 10 }, { t: 1, sound: 'success' }] };
+
+  test('un son connu par clé, rien d’autre', () => {
+    expect(gestureSchema.safeParse(beep).success).toBe(true);
+    expect(gestureSchema.safeParse({ ...beep, keys: [{ t: 0, sound: 'boum' }] }).success).toBe(false);
+    expect(roomSchema.safeParse(animatedRoom({ animations: { clips: [], gestures: [beep] } })).success).toBe(true);
+  });
+
+  test('entendus quand le geste passe leurs clés : une fois chacun, dans l’ordre, même si une image en saute plusieurs', () => {
+    // A key at 0 s sounds as the gesture starts (heard from below 0).
+    expect(gestureSounds(beep, -1, 0)).toEqual(['click']);
+    expect(gestureSounds(beep, 0, 0.45)).toEqual([]);
+    expect(gestureSounds(beep, 0.45, 0.5)).toEqual(['lamp']);
+    // One long frame: both later keys, in order; frame by frame: the same sounds, once each.
+    expect(gestureSounds(beep, 0, 1)).toEqual(['lamp', 'success']);
+    const heard: string[] = [];
+    for (let at = -1, t = 0; t <= 1.0001; t += 0.05) { heard.push(...gestureSounds(beep, at, Math.min(t, 1))); at = Math.min(t, 1); }
+    expect(heard).toEqual(['click', 'lamp', 'success']);
+    // The sounds change neither the pose nor the length.
+    expect(gesturePose(beep, 0.5).headPitch).toBeCloseTo(10 * RAD, 12);
+    expect(gestureDuration(beep)).toBe(1);
+  });
+
+  test('l’humeur dit quel geste joue et depuis quand ; coupé par la batterie vide, il n’y en a plus', () => {
+    const mood = new RobotMood({ idleDelay: null, reduced: false }, 0);
+    const play = { id: 'beep', seconds: 1, pose: (at: number) => gesturePose(beep, at), sounds: (from: number, to: number) => gestureSounds(beep, from, to) };
+    mood.perform(play, 3);
+    expect(mood.gesture?.start).toBe(3);
+    expect(mood.gesture?.play.sounds?.(-1, 0)).toEqual(['click']);
+    mood.update({ now: 3.2, edge: false, airborne: false, height: 0, empty: true });
+    expect(mood.gesture).toBeUndefined();
   });
 });
 

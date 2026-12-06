@@ -37,6 +37,14 @@ test('Animer : composer un geste de R-01, le voir sur le robot, le jouer dans un
   await section.locator('[data-anim-gesture-key-add]').click();
   await expect(section.locator('[data-anim-gesture-key]')).toHaveCount(6);
   await expect(section.locator('[data-anim-gesture-key="2"]')).toHaveAttribute('aria-pressed', 'true');
+  // A sound at this key (v45): heard when chosen, marked ♪ on the key, heard again by « Jouer ».
+  const dock = page.locator('[data-anim-dock]');
+  await section.locator('[data-key="gesture.key.sound"]').selectOption('lamp');
+  await expect(dock).toHaveAttribute('data-anim-sounds', /^\d+:lamp$/);
+  const chosenSound = Number((await dock.getAttribute('data-anim-sounds'))!.split(':')[0]);
+  await expect(section.locator('[data-anim-gesture-key="2"]')).toContainText('♪');
+  await section.locator('[data-anim-gesture-play]').click();
+  await expect(dock).toHaveAttribute('data-anim-sounds', new RegExp(`^(${chosenSound + 1}|${chosenSound + 2}):lamp$`), { timeout: 10_000 });
 
   // An animation of the robot that makes the gesture.
   await page.locator('[data-anim-robot-new]').click();
@@ -57,9 +65,17 @@ test('Animer : composer un geste de R-01, le voir sur le robot, le jouer dans un
   await expect(canvas).not.toHaveAttribute('data-edit-robot-pose', 'rest');
   await expect(canvas).toHaveAttribute('data-edit-robot-pose', 'rest', { timeout: 15_000 });
 
-  // In the game: the clip starts with the level, R-01 plays the gesture among its moods.
+  // In the game: the clip starts with the level, R-01 plays the gesture among its moods. The gesture
+  // is short and may start while the panels fold: the moods are recorded from before the switch.
+  await canvas.evaluate(element => {
+    const seen: string[] = [];
+    (window as unknown as { moodsSeen: string[] }).moodsSeen = seen;
+    new MutationObserver(() => { seen.push(element.getAttribute('data-robot-mood') ?? ''); }).observe(element, { attributeFilter: ['data-robot-mood'] });
+  });
   await switchMode(page);
-  await expect(canvas).toHaveAttribute('data-robot-mood', 'gesture', { timeout: 15_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { moodsSeen: string[] }).moodsSeen), { timeout: 15_000 }).toContain('gesture');
+  // The key's sound is heard in the game as the gesture reaches it.
+  await expect(canvas).toHaveAttribute('data-sound-cues', /:lamp$/, { timeout: 15_000 });
   await expect(canvas).not.toHaveAttribute('data-robot-mood', 'gesture', { timeout: 15_000 });
 });
 

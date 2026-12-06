@@ -1,5 +1,27 @@
 # État du prototype AGI-R
 
+## Gestes de R-01 avec sons (schéma v45) (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `3f70ade`. Documents : docs/36 § 12.6, complément d'ADR 0097.
+
+**État : implémenté et testé (unitaire, navigateur). Non qualifié matériel, son compris.**
+
+- **Schéma v45** : une clé de geste peut nommer un son (`sound`), parmi les sons des animations ; migration v44 → v45 à l'identique. La liste des sons est sortie dans `content/animation/cues.ts`, partagée par les pistes Son et les clés.
+- **Moteur** : `gestureSounds(geste, de, à)` donne les sons des clés franchies, dans l'ordre. Une clé à 0 s sonne au départ ; une image qui saute des clés les entend toutes ; un geste coupé n'en fait plus entendre. `RobotMood.gesture` dit quel geste joue et depuis quand.
+- **Jeu** : la session fait entendre ces sons à la mise à jour des humeurs, par son lecteur de sons (réglage « Son » du joueur).
+- **Atelier « Animer »** :
+  - liste « Son » de la clé, qui fait entendre le choix ; ♪ sur la clé ;
+  - « Jouer » fait entendre les sons ;
+  - l'aperçu de la Timeline fait aussi entendre les pistes Son, muettes jusqu'ici ;
+  - un lecteur de sons de l'atelier, soumis au même réglage.
+- **Test navigateur rendu fiable** : le geste en jeu est court et pouvait finir pendant que `switchMode` repliait les panneaux. Le test échouait de façon reproductible après la montée de version, qui avait seulement décalé le minutage. Le test relève maintenant les humeurs par un observateur posé avant le passage en jeu. Le moteur était correct : humeur `gesture` bien jouée et exposée, vérifié par traces.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe des couches sans erreur ;
+  - vitest : 2 952 passés, 2 ignorés (dont `tests/robot-gesture.test.ts`, 13) ;
+  - navigateur : `robot-gestures` trois fois de suite (6/6), puis `animation-editor`, `robot-mood`, `robot-view` (18/18).
+- **Limites** : un son par clé ; pas de son importé ni de volume par clé.
+- **Prochaine tâche** : pivot des pièces mobiles placé au gizmo dans Meshs (docs/49, limite de M10).
+
 ## Meshs : boîtes de collision des assets (fin de M10, sauf ancres) (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `3cab618`. Documents : docs/49 § 7.7, ADR 0098.

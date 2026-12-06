@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 import { easings, turns } from './easing';
 import { propertyIds } from './properties';
+import { animationCues } from './cues';
 import { GESTURE_LIMITS, gestureSchema } from './gesture';
 
 /**
@@ -54,7 +55,7 @@ const param = z.union([z.number(), z.boolean(), z.string().check(z.maxLength(32)
 /** Robot moods a track may ask for (presentation only; names of runtime/robot-mood.ts). */
 export const animationMoods = ['yes', 'no', 'answer', 'wrong', 'surprise', 'victory'] as const;
 /** Sound cues a track may play (names of audio/cues.ts). */
-export const animationCues = ['click', 'door-open', 'door-close', 'unlock', 'success', 'error', 'thud', 'insert', 'lift', 'detect', 'shutter', 'lamp', 'hop'] as const;
+export { animationCues } from './cues';
 
 const otherwise = z._default(z.enum(['continue', 'stop']), 'continue');
 
