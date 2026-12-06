@@ -41,7 +41,7 @@ import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForAction, cueForSignal } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
 import { adaptiveResolution, reducedAnimations, soundEnabled } from './layout';
-import { bodyOnly, EDGE_DROP, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
+import { bodyOnly, EDGE_DROP, LOW_BATTERY, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
 import { gestureDuration, gesturePose, gestureSounds } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
 
@@ -266,6 +266,8 @@ export function startSession(
   let gestureHeard: { start: number; at: number } | undefined;
   /** Shocks of the world already shown (T6): only a new one makes the robot react. */
   let bumpsSeen = world.bumps;
+  /** B3 played (or passed over) once the room is ready to play. */
+  let booted = false;
   // Browser Protocol (docs/33 § 4): only for levels that declare it, never in the editor or a
   // benchmark. Loaded on demand; events seen before the module arrives wait for it.
   type Protocol = ReturnType<typeof import('./browser-protocol').createBrowserProtocol>;
@@ -809,6 +811,10 @@ export function startSession(
     if (mood.settings.reduced !== reducedAnimations()) mood.settings = { ...mood.settings, reduced: reducedAnimations() };
     const bumped = world.bumps === bumpsSeen ? undefined : world.bumpedBackward ? 'rear' as const : 'front' as const;
     bumpsSeen = world.bumps;
+    if (!booted && readyToSimulate()) {
+      booted = true;
+      if (moods && !firstPerson && !paused) mood.boot(now);
+    }
     if (!moods || firstPerson || paused || !readyToSimulate()) {
       mood.input(now);
       moodPose = undefined;
@@ -816,7 +822,8 @@ export function startSession(
     }
     // The edge is only looked for when the waiting moods may play (a few bodies, twice).
     const edge = mood.waiting(now) && !world.airborne && world.dropAhead() > EDGE_DROP;
-    mood.update({ now, edge, airborne: world.airborne, height: world.player[1], empty: world.body.empty, bumped, straining: world.straining });
+    mood.update({ now, edge, airborne: world.airborne, height: world.player[1], empty: world.body.empty, bumped, straining: world.straining,
+      low: world.room.battery !== undefined && world.body.level < LOW_BATTERY });
     // Sounds of a gesture's keys as the gesture reaches them (docs/36 § 12.6): a gesture cut short
     // by another mood hears no more.
     const playing = mood.gesture;
@@ -1163,6 +1170,8 @@ export function startSession(
       else {
         const { target } = targets();
         if (target) activate(target);
+        // E5: nothing within reach.
+        else react('reach');
       }
     }
     if (key === 'f' && !event.repeat) queue.push({ type: 'lamp' });

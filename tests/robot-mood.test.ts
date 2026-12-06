@@ -3,7 +3,7 @@ import fixture from '../src/content/reference.json';
 import { idleDelay, IDLE_DELAY } from '../src/content/level-settings';
 import { migrateRoom, ROOM_SCHEMA_VERSION, roomSchema } from '../src/content/room';
 import {
-  EDGE_DROP, MOOD_BLEND, moodPose, NEUTRAL_MOOD, reactionForAction, RobotMood, type MoodFacts, type MoodId, type MoodPose,
+  EDGE_DROP, LOW_BATTERY, MOOD_BLEND, moodPose, NEUTRAL_MOOD, reactionForAction, RobotMood, type MoodFacts, type MoodId, type MoodPose,
 } from '../src/runtime/robot-mood';
 import { World } from '../src/runtime/world';
 
@@ -138,7 +138,8 @@ describe('humeurs de R-01 (docs/36)', () => {
 
   it('le cou ne monte jamais au-dessus de sa hauteur : la tête ne rentre pas dans un plafond bas', () => {
     const ids: MoodId[] = ['yes', 'answer', 'victory', 'no', 'wrong', 'surprise', 'glance', 'look-player', 'sigh', 'tap', 'doze', 'drowsy',
-      'fall-asleep', 'sleep', 'breathe', 'wake', 'vertigo', 'edge', 'fall', 'dizzy', 'shutdown', 'off', 'ghost', 'grabbed', 'discouraged'];
+      'fall-asleep', 'sleep', 'breathe', 'wake', 'vertigo', 'edge', 'fall', 'dizzy', 'shutdown', 'off', 'ghost', 'grabbed', 'discouraged',
+      'bump', 'strain', 'proud', 'reach', 'boot', 'relief'];
     for (const id of ids) {
       for (let step = 0; step <= 40; step++) {
         const pose = moodPose({ id, start: 0, side: step % 2 ? 1 : -1, towards: 1 }, step / 10);
@@ -240,6 +241,65 @@ describe('humeurs de R-01 (docs/36)', () => {
     const reduced = new RobotMood({ idleDelay: null, reduced: true });
     jump(reduced, 0.15);
     expect(reduced.current).toBeUndefined();
+  });
+
+  it('E5 hors de portée, B3 démarrage, S4 soulagement : joués puis finis ; aucun sous « animations réduites »', () => {
+    const mood = new RobotMood({ idleDelay: 10, reduced: false });
+    mood.boot(0);
+    expect(mood.current).toBe('boot');
+    // The neck comes up by notches, the head sweeps.
+    expect(moodPose({ id: 'boot', start: 0, side: 1 }, 0).neck).toBeLessThan(-0.03);
+    expect(Math.abs(moodPose({ id: 'boot', start: 0, side: 1 }, 0.45).yaw)).toBeGreaterThan(0.3);
+    expect(near(moodPose({ id: 'boot', start: 0, side: 1 }, 1), NEUTRAL_MOOD)).toBe(true);
+    run(mood, 1.1);
+    expect(mood.current).toBeUndefined();
+    mood.react('reach', 2);
+    expect(mood.current).toBe('reach');
+    expect(Math.abs(moodPose({ id: 'reach', start: 0, side: -1 }, 0.3).headRoll)).toBeGreaterThan(0.15);
+    run(mood, 2.7, 20, undefined, 2.05);
+    expect(mood.current).toBeUndefined();
+    // At the edge, the vertigo then the edge pose; the player takes the robot back: relief.
+    const edge = new RobotMood({ idleDelay: 10, reduced: false });
+    run(edge, 14, 20, () => ({ edge: true }));
+    expect(edge.current).toBe('edge');
+    edge.input(14);
+    expect(edge.current).toBe('relief');
+    expect(edge.pose(14.3).lift).toBeLessThan(-0.008);
+    run(edge, 14.9, 20, undefined, 14.05);
+    expect(edge.current).toBeUndefined();
+    const reduced = new RobotMood({ idleDelay: 10, reduced: true });
+    reduced.boot(0);
+    reduced.react('reach', 0);
+    expect(reduced.current).toBeUndefined();
+    // Never over a stronger mood.
+    const off = new RobotMood({ idleDelay: 10, reduced: false });
+    off.update(ground(0, { empty: true }));
+    off.boot(0.1);
+    expect(off.current).toBe('shutdown');
+  });
+
+  it('N1 batterie faible : tête et cou un peu plus bas, sous toutes les humeurs, sans image en plus une fois posés', () => {
+    expect(LOW_BATTERY).toBe(0.2);
+    const mood = new RobotMood({ idleDelay: null, reduced: false });
+    mood.update(ground(0, { low: true }));
+    expect(mood.animating(0.1)).toBe(true);
+    run(mood, 1, 20, () => ({ low: true }), 0.05);
+    const held = mood.pose(1);
+    expect(held.neck).toBeLessThan(-0.005);
+    expect(held.headPitch).toBeLessThan(-0.05);
+    expect(mood.animating(1)).toBe(false);
+    expect(mood.signature(1)).toBe(mood.signature(1.5));
+    expect(mood.signature(1)).not.toBe(new RobotMood({ idleDelay: null, reduced: false }).signature(1));
+    // A reaction plays on top of it.
+    mood.react('yes', 1);
+    mood.update(ground(1.25, { low: true }));
+    expect(mood.pose(1.25).headPitch).toBeLessThan(moodPose({ id: 'yes', start: 0, side: 1 }, 0.25).headPitch + 1e-9);
+    // Recharged, or empty: back to the neutral head.
+    run(mood, 3, 20, () => ({}), 1.3);
+    expect(near(mood.pose(3), NEUTRAL_MOOD)).toBe(true);
+    const empty = new RobotMood({ idleDelay: null, reduced: false });
+    empty.update(ground(0, { low: true, empty: true }));
+    expect(empty.pose(5).headPitch).toBe(moodPose({ id: 'off', start: 0, side: 1 }, 0).headPitch);
   });
 
   it('réactions aux actions du joueur, comme les sons', () => {

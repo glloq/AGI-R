@@ -35,10 +35,10 @@ export const NEUTRAL_MOOD: MoodPose = {
 };
 
 /** Reactions to what the player did or to what happened near the robot. */
-export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise' | 'ghost' | 'grabbed';
+export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise' | 'ghost' | 'grabbed' | 'reach';
 
 export type MoodId = Reaction | 'glance' | 'look-player' | 'sigh' | 'tap' | 'doze' | 'drowsy' | 'fall-asleep' | 'sleep' |
-  'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off' | 'gesture' | 'discouraged' | 'bump' | 'strain' | 'proud';
+  'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off' | 'gesture' | 'discouraged' | 'bump' | 'strain' | 'proud' | 'boot' | 'relief';
 
 /** An author's gesture (docs/36 § 12): its pose at a time from its start, and its length. */
 export interface GesturePlay {
@@ -54,7 +54,7 @@ export interface GesturePlay {
  * `strain`, which lasts as long as the effort (and keeps trembling).
  */
 export const MOOD_DURATIONS: Readonly<Partial<Record<MoodId, number>>> = {
-  yes: 0.5, answer: 0.8, victory: 1.8, no: 0.6, wrong: 1.0, surprise: 0.6, ghost: 1.2, grabbed: 0.4, discouraged: 1.8, bump: 0.4, proud: 0.5,
+  yes: 0.5, answer: 0.8, victory: 1.8, no: 0.6, wrong: 1.0, surprise: 0.6, ghost: 1.2, grabbed: 0.4, discouraged: 1.8, bump: 0.4, proud: 0.5, reach: 0.6, boot: 1.0, relief: 0.8,
   glance: 2, 'look-player': 1.6, sigh: 1.5, tap: 1.2, doze: 4, 'fall-asleep': 1.5, breathe: 3, wake: 0.4,
   vertigo: 2, dizzy: 1, shutdown: 1.5,
 };
@@ -82,7 +82,7 @@ export const DISCOURAGING = 60;
 
 /** Priority: energy > terrain > success and failure > surprise > waiting. */
 const PRIORITY: Partial<Record<MoodId, number>> = {
-  shutdown: 5, off: 5, fall: 4, dizzy: 4, yes: 3, answer: 3, victory: 3, no: 3, wrong: 3, ghost: 3, grabbed: 3, discouraged: 3, gesture: 3, surprise: 2, bump: 2, strain: 2, proud: 2, wake: 2,
+  shutdown: 5, off: 5, fall: 4, dizzy: 4, yes: 3, answer: 3, victory: 3, no: 3, wrong: 3, ghost: 3, grabbed: 3, discouraged: 3, gesture: 3, surprise: 2, bump: 2, strain: 2, proud: 2, reach: 2, boot: 2, wake: 2,
 };
 const priority = (id: MoodId | undefined) => (id ? PRIORITY[id] ?? 1 : 0);
 
@@ -93,6 +93,10 @@ export const MOOD_BLEND = 0.18;
 export const EDGE_DROP = 0.3;
 const FALL_POSE = 0.2;
 const STUNNING_FALL = 0.3;
+/** N1: below this share of its charge, R-01 holds its head and neck a little lower (docs/36 § 6.6). */
+export const LOW_BATTERY = 0.2;
+const LOW_NECK = -0.012;
+const LOW_HEAD = -0.1;
 /** T5: a landing this much higher than the floor it jumped from (m), more than a step. */
 const LEDGE_RISE = 0.1;
 /** Seconds without input before a nearby change can startle the robot. */
@@ -120,6 +124,8 @@ export interface MoodFacts {
   readonly bumped?: 'front' | 'rear';
   /** T7: the robot pushes a block, or presses against something that does not move (World.straining). */
   readonly straining?: boolean;
+  /** N1: the battery of a battery room is under LOW_BATTERY (and not empty). */
+  readonly low?: boolean;
 }
 
 interface Playing {
@@ -261,6 +267,27 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
         yaw: side * 1.2 * look, headRoll: side * 0.12 * look,
       });
     }
+    case 'reach': {
+      // E5, nothing within reach: the head tilts, the hull leans forward as if to reach further.
+      const env = envelope(t, 0.25, 0.35);
+      return pose({ headRoll: side * 0.22 * env, pitch: -0.035 * env, headPitch: 0.1 * env });
+    }
+    case 'boot': {
+      // B3, start of a level: the neck rises in three notches, the head looks left then right,
+      // the tracks lift in turn.
+      const notches = Math.min(3, Math.floor(t / 0.12) + smooth((t / 0.12) % 1 / 0.5)) / 3;
+      const sweep = Math.sin(2 * Math.PI * clamp01((t - 0.3) / 0.6)) * bell(clamp01((t - 0.3) / 0.6));
+      return pose({
+        neck: -0.035 * (1 - notches), headPitch: -0.25 * (1 - notches), yaw: side * 0.45 * sweep,
+        tracks: [{ lift: 0.008 * bell((t - 0.55) / 0.2), pitch: 0.05 * bell((t - 0.55) / 0.2) }, { lift: 0.008 * bell((t - 0.75) / 0.2), pitch: 0.05 * bell((t - 0.75) / 0.2) }],
+      });
+    }
+    case 'relief': {
+      // S4, the vertigo over: the hull sinks, then comes back up (a breath out).
+      const down = bell(clamp01(t / 0.55));
+      const up = bell(clamp01((t - 0.45) / 0.55));
+      return pose({ lift: -0.014 * down + 0.004 * up, headPitch: -0.06 * down });
+    }
     case 'strain': {
       // T7, effort: the hull leans into the push and trembles in roll as long as it lasts.
       const lean = smooth(Math.min(1, seconds / 0.3));
@@ -326,6 +353,8 @@ export class RobotMood {
   private lookedAtPlayer = false;
   private dozed = false;
   private peak: number | undefined;
+  /** N1: battery low. */
+  private low = false;
   /** Height of the floor the robot last stood on (T5). */
   private floor: number | undefined;
   private seed: number;
@@ -371,6 +400,8 @@ export class RobotMood {
     const id = this.playing?.id;
     if (!id || !IDLE.has(id)) return;
     if (SLEEPY.has(id) && !this.settings.reduced) this.play('wake', now);
+    // S4: the player takes the robot back from the edge, a breath out.
+    else if ((id === 'vertigo' || id === 'edge') && !this.settings.reduced) this.play('relief', now);
     else this.stop(now);
   }
 
@@ -407,10 +438,25 @@ export class RobotMood {
     this.playing = { id: 'gesture', start: now, side: 1, gesture };
   }
 
+  /**
+   * B3: the start of a level or of a saved game; the robot switches on (not under « animations
+   * réduites », nor over anything stronger).
+   */
+  boot(now: number) {
+    if (this.settings.reduced || priority(this.playing?.id) > priority('boot')) return;
+    this.play('boot', now);
+  }
+
   /** Advances the moods: ends finished animations, follows falls, the battery and the waiting. */
   update(facts: MoodFacts) {
     const { now } = facts;
     const settings = this.settings;
+    const low = Boolean(facts.low) && !facts.empty;
+    if (low !== this.low) {
+      // Blended in and out like a mood.
+      this.from = { pose: this.at(now), start: now };
+      this.low = low;
+    }
     // Settings changed to reduced: drop what is no longer allowed.
     if (this.playing && settings.reduced && !ESSENTIAL.has(this.playing.id)) this.stop(now);
     // Battery empty: the robot switches off and stays so; recharged (restart): it wakes up.
@@ -458,6 +504,8 @@ export class RobotMood {
   private at(now: number): MoodPose {
     const playing = this.playing;
     let target = playing ? moodPose(playing, now - playing.start, this.headYaw) : NEUTRAL_MOOD;
+    // N1: a low battery lowers the head and the neck under every mood (added, held: no frame of its own).
+    if (this.low) target = { ...target, neck: target.neck + LOW_NECK, headPitch: target.headPitch + LOW_HEAD };
     if (this.from) {
       const k = (now - this.from.start) / MOOD_BLEND;
       if (k < 1) target = mix(this.from.pose, target, smooth(k));
@@ -468,7 +516,7 @@ export class RobotMood {
 
   /** A short text that changes whenever the drawn pose may change (the session's frame signature). */
   signature(now: number) {
-    return this.animating(now) ? `${this.playing?.id ?? 'blend'}@${now.toFixed(3)}` : this.playing?.id ?? '';
+    return this.animating(now) ? `${this.playing?.id ?? 'blend'}@${now.toFixed(3)}` : `${this.playing?.id ?? ''}${this.low ? '~low' : ''}`;
   }
 
   private play(id: MoodId, now: number, towards?: number) {

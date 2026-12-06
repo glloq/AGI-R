@@ -132,3 +132,26 @@ test('effort (T7) : en poussant la caisse, R-01 se penche et tremble ; lâchée,
   }
   await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
 });
+
+test('démarrage (B3) à l’arrivée dans la salle, puis « hors de portée » (E5) quand E ne trouve rien', async ({ page }) => {
+  test.setTimeout(90_000);
+  // Every mood the page shows, from the very first frame.
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { moods: string[] }).moods = seen;
+    new MutationObserver(records => {
+      for (const record of records) seen.push((record.target as Element).getAttribute('data-robot-mood') ?? '');
+    }).observe(document, { subtree: true, attributeFilter: ['data-robot-mood'] });
+  });
+  const moods = () => page.evaluate(() => (window as unknown as { moods: string[] }).moods.slice());
+  await page.goto('./?page=sandbox&scene=humeurs');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await expect.poll(moods).toContain('boot');
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+  await canvas.focus();
+  await page.keyboard.press('e');
+  await expect.poll(moods).toContain('reach');
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});

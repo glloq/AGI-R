@@ -1,5 +1,22 @@
 # État du prototype AGI-R
 
+## Humeurs de R‑01 : B3 démarrage, E5 hors de portée, S4 soulagement, N1 batterie faible (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `047331a`. Document : docs/36 § 6 et § 11.
+
+**État : implémenté et testé (navigateur en rendu logiciel ; mouvements non relus par le concepteur).**
+
+- **B3** (`boot`, 1 s) : à l'arrivée dans une salle, une fois la salle prête à jouer. Le cou monte par crans, la tête regarde à gauche puis à droite, les chenilles se soulèvent tour à tour. Pas en vue robot, ni en pause.
+- **E5** (`reach`, 0,6 s) : E sans rien à portée ; tête penchée, coque qui se tend vers l'avant.
+- **S4** (`relief`, 0,8 s) : le joueur reprend la main pendant le vertige ou la pose au bord ; la coque descend puis remonte.
+- **N1** : batterie sous 20 % dans une salle à batterie ; tête et cou un peu plus bas, ajoutés sous toutes les humeurs, avec un fondu. Une fois posé, aucune image de plus (la signature ne change pas).
+- **R5** (photo prise) : sans objet. La photo ne se prend qu'en vue robot, où le corps n'est pas dessiné.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ; import-graph `--check` 0 ;
+  - vitest complet : 202 fichiers, **3081 passés**, 2 ignorés ;
+  - navigateur : `robot-mood.spec.ts` 7/7 ; les specs qui lisent l'état de rendu (animation-editor, focus, rest, sandbox, studio) 64/64, parce que B3 ajoute 1 s d'images à l'arrivée.
+- **Prochaine tâche** : S2 peur, S3 curiosité, B1 regard vers l'objet proche.
+
 ## Humeurs de R‑01 : T5 rebord atteint, T7 effort (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `428749a`. Document : docs/36 § 6.3 et § 11.
