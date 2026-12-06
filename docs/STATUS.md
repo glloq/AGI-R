@@ -1,5 +1,28 @@
 # État du prototype AGI-R
 
+## Atelier Meshs : outils de Peinture et palette du niveau (M05) (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `a4c19f9`. Document : [docs/49 § 5.4, 6, 7.5](49-atelier-meshs.md) ; ADR 0095.
+
+**État : implémenté et testé (unitaire et navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Palette d'outils selon le mode** : en Peinture, Pinceau (B), Remplir (K), Pipette (I) remplacent Déplacer, Tourner et Échelle ; la Peinture s'ouvre pinceau en main.
+- **Barre du haut de Peinture** :
+  - Point / Face / Élément ;
+  - pastilles des couleurs du niveau (calculées depuis la salle : 12 au plus, les plus utilisées) ;
+  - les 4 couleurs de signal, réservées (avertissement si on les choisit) ;
+  - la palette industrielle ;
+  - « Palette du niveau » seulement (la couleur libre disparaît, une couleur prise ailleurs est ramenée à la plus proche) ;
+  - « Peindre » la sélection.
+- **Pinceau** : un clic ou un trait fait une étape d'historique ; repasser sur ce qui a déjà la couleur ne crée rien. **Remplir** : les faces de même couleur reliées. **Pipette** : face ou coin, puis retour à l'outil d'avant.
+- **Optimisation** : nombre de faces hors de la palette du niveau, et « Ramener à la palette » en une étape (les couleurs de signal restent).
+- **Défaut trouvé par le test navigateur et corrigé** : « Peindre » était replié dans « ⋯ » à 1280 px.
+- **Mesure** (1024 × 600, SwiftShader) : trait de pinceau sur 180 triangles, 0,1 ms médiane et 2,1 ms au maximum par mouvement.
+- **Captures** : `docs/assets/meshs/meshs-1024x600-peinture.png`, `meshs-1920x1080-peinture.png`, `meshs-1920x1080-aretes.png`.
+- **Tests** : `mesh-palette` (9), `meshs-paint.spec.ts` (1) ; `meshs-view-tools.spec.ts` mis à jour (pinceau en main en Peinture).
+- **Vérifications** : `typecheck` et `lint` sans erreur ; vitest : 2 848 passés, 2 ignorés ; navigateur Meshs : 11 passés.
+- **Prochaine tâche** : M10, pivots et pièces mobiles dans la configuration de l'asset, publiés avec le modèle pour que l'atelier Animer les anime.
+
 ## Atelier Meshs : sélection Point / Arête / Face et outils d'arête (M05) (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `ff508ca`. Document : [docs/49 § 5.5, 6, 7.3 bis](49-atelier-meshs.md) ; ADR 0094.

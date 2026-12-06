@@ -1,5 +1,6 @@
 import './mesh-editor.css';
 import { describeError } from '../../content/validation-messages';
+import { levelPalette } from '../../content/mesh-palette';
 import type { mountSandboxEditor } from '../sandbox-editor';
 import type { startSession } from '../session';
 import type { StoredModel } from '../../loading/model-store';
@@ -147,6 +148,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       if (model.mode === 'uv' && topBar.display !== 'checker') topBar.setDisplay('checker');
       else if (model.mode !== 'uv' && topBar.display === 'checker') topBar.setDisplay('solid');
       viewport.tools.draw();
+      // Peinture starts with the brush in hand.
+      if (model.mode === 'paint' && viewport.tools.tool === 'select') viewport.tools.setTool('brush');
     }
     if (reason !== 'message' && reason !== 'saved') topBar.draw();
     if (reason === 'document') left.draw();
@@ -263,6 +266,9 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (key === 'l') model.selectLinked();
     else if (key === 'e' && model.mode === 'model') model.extrude(topBar.extrudeDistance());
     else if (key === 'i' && model.mode === 'model') model.inset(topBar.insetAmount());
+    else if (key === 'b' && model.mode === 'paint') viewport.tools.setTool('brush');
+    else if (key === 'k' && model.mode === 'paint') viewport.tools.setTool('fill');
+    else if (key === 'i' && model.mode === 'paint') viewport.tools.setTool('pipette');
     else if (key === 'h') viewport.tools.setTool('view');
     else if (key === 'v') viewport.tools.setTool('select');
     else if (key === 'g') viewport.tools.setTool('move');
@@ -314,6 +320,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       shell.dataset.meshes = 'on';
       // The room's selection and shortcuts rest while the atelier is open.
       editor.select(undefined);
+      // The colours of the room being edited: the palette of « Peinture » (docs/49 § 7.5).
+      model.palette = levelPalette(editor.document);
       viewport.open();
       for (const control of modeButtons) control.setAttribute('aria-pressed', String(control.dataset.meshMode === model.mode));
       dock.dataset.activeMode = model.mode;

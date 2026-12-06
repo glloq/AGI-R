@@ -431,6 +431,75 @@ export function facesOfColor(mesh: EditableMesh, color: number, fallback: (face:
   return mesh.faces.filter(face => (face.color ?? fallback(face)) === color).map(face => face.id);
 }
 
+/**
+ * The region of one colour around a face (« Remplir »): faces reached across shared edges whose
+ * colour (own, else `fallback`) is the start face's. Faces with per-corner colours stop the fill.
+ */
+export function colorRegion(mesh: EditableMesh, start: number, fallback: (face: MeshFace) => number): number[] {
+  const index = faceIndex(mesh);
+  const first = index.get(start);
+  if (first === undefined) return [];
+  const colorOf = (face: MeshFace) => face.color ?? fallback(face);
+  const target = colorOf(mesh.faces[first]!);
+  const edges = edgeFaces(mesh);
+  const seen = new Set([first]);
+  const queue = [first];
+  while (queue.length) {
+    const face = mesh.faces[queue.pop()!]!;
+    const n = face.verts.length;
+    for (let k = 0; k < n; k++) {
+      for (const other of edges.get(edgeKey(face.verts[k]!, face.verts[(k + 1) % n]!)) ?? []) {
+        if (seen.has(other)) continue;
+        const next = mesh.faces[other]!;
+        if (next.corners || colorOf(next) !== target) continue;
+        seen.add(other);
+        queue.push(other);
+      }
+    }
+  }
+  return [...seen].map(i => mesh.faces[i]!.id);
+}
+
+/**
+ * Brings every face colour and corner colour to the nearest colour of a palette (« Ramener à la
+ * palette »); colours in `keep` stay (chosen on purpose). Returns how many faces changed.
+ */
+export function snapColors(mesh: EditableMesh, palette: readonly number[], fallback: (face: MeshFace) => number, keep: ReadonlySet<number> = new Set()): { mesh: EditableMesh; changed: number } {
+  if (!palette.length) return { mesh, changed: 0 };
+  const nearest = (color: number) => {
+    if (keep.has(color)) return color;
+    let best = palette[0]!;
+    let distance = Infinity;
+    for (const candidate of palette) {
+      const d = colorDistance(color, candidate);
+      if (d < distance) { distance = d; best = candidate; }
+    }
+    return best;
+  };
+  let changed = 0;
+  const faces = mesh.faces.map(face => {
+    const color = nearest(face.color ?? fallback(face));
+    const corners = face.corners?.map(nearest);
+    const same = color === (face.color ?? fallback(face)) && (!corners || corners.every((value, i) => value === face.corners![i]));
+    if (same) return face;
+    changed++;
+    return { ...face, color, ...(corners ? { corners } : {}) };
+  });
+  return changed ? { mesh: withFaces(mesh, faces), changed } : { mesh, changed };
+}
+
+/**
+ * Perceived distance of two 0xrrggbb colours (« redmean » weighting: a cheap, well-known
+ * approximation of how far apart two colours look, good enough to pick the nearest swatch).
+ */
+export function colorDistance(a: number, b: number) {
+  const r1 = (a >> 16) & 255, g1 = (a >> 8) & 255, b1 = a & 255;
+  const r2 = (b >> 16) & 255, g2 = (b >> 8) & 255, b2 = b & 255;
+  const mean = (r1 + r2) / 2;
+  const dr = r1 - r2, dg = g1 - g2, db = b1 - b2;
+  return Math.sqrt((2 + mean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - mean) / 256) * db * db);
+}
+
 export function facesOfMaterial(mesh: EditableMesh, material: number) {
   return mesh.faces.filter(face => face.material === material).map(face => face.id);
 }

@@ -267,10 +267,14 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
 
   function click(x: number, y: number, add: boolean, alt = false, ring = false) {
     const found = hit(x, y);
-    if (model.mode === 'paint' && pipette && found?.face !== undefined) {
-      model.pick(found.node, found.face);
-      pipette = false;
-      host.dataset.pipette = 'false';
+    if (model.mode === 'paint' && tools.tool === 'pipette') {
+      if (found?.face === undefined) return;
+      model.pick(found.node, found.face, model.element === 'vertex' ? found.vertex : undefined);
+      tools.afterPipette();
+      return;
+    }
+    if (model.mode === 'paint' && tools.tool === 'fill') {
+      if (found?.face !== undefined) model.fillAt(found.node, found.face);
       return;
     }
     if (!found) {
@@ -350,9 +354,14 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   }
 
   // ——— Pointer ———
-  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool'; x: number; y: number; moved: boolean; add: boolean; plane?: Plane; from?: Vector3; key: string; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
+  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush'; x: number; y: number; moved: boolean; add: boolean; plane?: Plane; from?: Vector3; key: string; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
   let drag: Drag | undefined;
-  let pipette = false;
+  /** One touch of the brush under the pointer (a stroke shares one step of history). */
+  function brushAt(x: number, y: number, key: string) {
+    const found = hit(x, y);
+    if (!found || found.face === undefined || !model.meshOf(found.node)) return;
+    model.brush(found.node, found.face, found.vertex, key);
+  }
 
   layer.addEventListener('contextmenu', event => event.preventDefault());
   layer.addEventListener('pointerdown', event => {
@@ -371,6 +380,13 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     if (handle) {
       interacting = true;
       drag = { kind: 'tool', x: event.clientX, y: event.clientY, moved: true, add, key, tool: handle };
+      return;
+    }
+    // « Pinceau »: paints at once, then along the drag.
+    if (tools.tool === 'brush' && model.mode === 'paint' && !event.shiftKey) {
+      interacting = true;
+      drag = { kind: 'brush', x: event.clientX, y: event.clientY, moved: true, add, key };
+      brushAt(event.clientX, event.clientY, key);
       return;
     }
     if (event.shiftKey && !event.altKey) { drag = { kind: 'box', x: event.clientX, y: event.clientY, moved: false, add: event.ctrlKey || event.metaKey || event.shiftKey, key }; return; }
@@ -414,6 +430,10 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     }
     if (drag.kind === 'tool') {
       drag.tool!.move(scene.ray(ndc(event.clientX, event.clientY)), event.ctrlKey || event.metaKey, event.shiftKey);
+      return;
+    }
+    if (drag.kind === 'brush') {
+      brushAt(event.clientX, event.clientY, drag.key);
       return;
     }
     const dx = event.clientX - drag.x;
@@ -477,7 +497,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       else click(event.clientX, event.clientY, current.add);
     }
     if (current.kind === 'orbit' || current.kind === 'pan') scene.showPivot(false);
-    if (current.kind === 'move' || current.kind === 'push') model.seal();
+    if (current.kind === 'move' || current.kind === 'push' || current.kind === 'brush') model.seal();
     invalidate();
   };
   layer.addEventListener('pointerup', end);
@@ -525,7 +545,6 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       cameraBar.sync();
       invalidate();
     },
-    pipette(on: boolean) { pipette = on; host.dataset.pipette = String(on); },
     /** Catalogue picture (96 px) drawn with the lent renderer, then the view again. */
     picture() {
       if (!lease) return undefined;

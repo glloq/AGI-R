@@ -148,7 +148,7 @@ Canvas de la salle prêté, scène propre (grille, lumières), surimpressions : 
 Les outils de vue sont **ceux de l'éditeur de salle, partagés et non recopiés** (ADR 0093) :
 
 - **Cube de navigation, zoom et hauteur** (bas à droite) : `mountCameraBar` (`apps/editor-camera-bar.ts`), le widget des salles rendu générique par un « port » de caméra orbitale. Faces : Dessus, Face, Droite, Arrière, Gauche et **Dessous** (cliquable ici) ; glisser le cube tourne autour ; le zoom couvre l'asset (de 0,3 à 12 fois son rayon), la hauteur va du sol à 1,2 fois le haut de l'asset.
-- **Palette d'outils** (droite, sous la barre) : **Vue** (H, ne fait que naviguer), **Sélection** (V), **Déplacer** (G), **Tourner** (R), **Échelle** (S) et « Garder les proportions » ; mêmes icônes et mêmes styles que les salles. Déplacer / Tourner / Échelle servent en Assemblage et Modélisation (grisés ailleurs).
+- **Palette d'outils** (droite, sous la barre) : **Vue** (H, ne fait que naviguer), **Sélection** (V), **Déplacer** (G), **Tourner** (R), **Échelle** (S) et « Garder les proportions » ; mêmes icônes et mêmes styles que les salles. Déplacer / Tourner / Échelle servent en Assemblage et Modélisation. **La palette est celle du mode** : en Peinture, **Pinceau** (B), **Remplir** (K) et **Pipette** (I) remplacent les outils de transformation (la Peinture s'ouvre pinceau en main) ; dans les autres modes, Vue et Sélection seulement.
 - **Gizmo** : `rendering/transform-gizmo.ts`, extrait de la vue des salles qui l'utilise aussi ; tests de poignée de `runtime/editor-pick.ts`. Flèches par pas de 1 cm, anneaux par pas de 15°, poignées d'échelle par pas de 5 % (Ctrl : libre ; Maj ou « Garder les proportions » : uniforme). Il agit **dans le monde** : sur les éléments (Assemblage) ou sur les faces / sommets choisis (Modélisation), autour du centre de la sélection ; un glisser = une étape d'historique.
 - **Pivot de la caméra** (`rendering/editor-pivot.ts`) montré pendant qu'elle bouge, réglage commun avec les salles.
 
@@ -164,10 +164,10 @@ Les outils de vue sont **ceux de l'éditeur de salle, partagés et non recopiés
 | --- | --- |
 | Assemblage (1) | Dupliquer (Ctrl+D), Copie liée (Alt+D), Supprimer (Suppr), Grouper (Ctrl+G), Dégrouper, Fusionner, Au sol, Origine, Aligner X/Y/Z, Miroir X (copie liée), Répéter (n, pas), Cercle, Appliquer la transformation, flèches : déplacer de 1 cm (Maj : 10 cm) |
 | Modélisation (2) | Point / Arête / Face (Tab), Tout (A), Lié (L) ; arêtes : clic près d'une arête (éclairée sous le pointeur), Alt + clic sa boucle, Ctrl + Alt + clic son anneau, Coupe en boucle (Ctrl + R), Subdiviser (n coupes), Dissoudre, Supprimer ; points : Relier deux points (J) ; Extruder (E, distance), Inset (I, retrait), Supprimer, Inverser, Boucher, Séparer, Souder (distance), Miroir X, Aplatir Y, Lisse / Plat ; inspecteur : déplacer, échelle, rotation de la sélection |
-| Peinture (3) | Couleur, Peindre (P), Tout l'élément, Pipette, Même couleur ; matériaux dans l'inspecteur ; peinture par sommet en mode Sommets |
+| Peinture (3) | Pinceau (B : clic ou trait = une étape), Remplir (K : faces de même couleur reliées), Pipette (I : puis retour à l'outil d'avant) ; Point / Face / Élément ; pastilles du niveau, signaux réservés, palette industrielle ; « Palette du niveau » seulement ; couleur libre ; Peindre la sélection (P), Même couleur, Tout ; matériaux dans l'inspecteur |
 | UV (4) | Projections boîte, plane X/Y/Z, cylindrique (densité), Retirer, damier |
 | Textures (5) | Non disponible (lot M08), affiché comme tel |
-| Optimisation (6) | Nettoyer (soudure, faces dégénérées, sommets isolés, orientation), Souder, Partager les matériaux ; diagnostic complet |
+| Optimisation (6) | Faces hors palette du niveau et « Ramener à la palette », Nettoyer (soudure, faces dégénérées, sommets isolés, orientation), Souder, Partager les matériaux ; diagnostic complet |
 | Configuration (7) | Rôle en jeu, solide, axe, étiquettes, statut, faces protégées, Enregistrer, Publier |
 
 Communs : Ctrl+Z / Ctrl+Y (ou Ctrl+Maj+Z), Ctrl+S, F (cadrer), Échap (vider la sélection) ; outils de la vue : H (Vue), V (Sélection), G (Déplacer), R (Tourner), S (Échelle). Les raccourcis de la salle se taisent tant que l'atelier est ouvert.
@@ -195,6 +195,18 @@ Une arête est la paire non orientée de deux sommets (`edgeKey`), comme dans l'
 ### 7.4 Diagnostics (`geometry/diagnostics.ts`)
 
 Sommets, arêtes, faces, triangles, sommets envoyés au GPU, matériaux, **bords ouverts, arêtes non manifold, normales incohérentes, faces dégénérées, non planes (> 1 mm), sommets isolés, en double**, fermé, octets GPU estimés. Tout est **calculé** ; seuls les appels de dessin de la vue sont **mesurés** (`renderer.info`).
+
+### 7.5 Palette du niveau et outils de peinture (`content/mesh-palette.ts`)
+
+Un niveau se lit comme un lieu quand ses objets partagent quelques couleurs. La palette est **calculée depuis la salle en cours d'édition** à l'ouverture de l'atelier (rien n'est stocké dans l'asset) :
+
+- **Couleurs du niveau** : couleurs des entités et teintes de surface (faces comprises), les plus utilisées d'abord, nuances proches réunies (distance « redmean » < 30 sur 765), **12 au plus** ;
+- **Signaux** : les quatre couleurs du langage lumineux (R-01, Validé, Manipulable, Défaut), **réservées aux témoins**. Elles ne sont jamais des couleurs du niveau ; les choisir est permis, avec un avertissement : un corps de cette couleur se lirait comme un signal ;
+- **Palette industrielle** de l'atelier (acier, jaune sécurité…).
+
+« **Palette du niveau** » seulement : la couleur libre disparaît, une couleur prise ailleurs (pipette) est ramenée à la plus proche. En Optimisation, le nombre de **faces hors palette** (signaux comptés dedans) et « **Ramener à la palette** » : chaque couleur de face et de coin prend la plus proche, une étape d'historique ; les couleurs de signal restent.
+
+Outils : **Pinceau** — la face, le point (couleurs par coin, fondues sur les faces) ou tout l'élément sous le pointeur, selon Point / Face / Élément ; un trait = une étape d'historique ; repasser sur ce qui a déjà la couleur ne crée rien. **Remplir** — les faces de même couleur reliées par une arête à celle cliquée (`colorRegion` ; une face à couleurs par coin arrête le remplissage). **Pipette** — la couleur de la face, ou du coin en mode Point, puis retour à l'outil d'avant.
 
 ---
 
@@ -300,6 +312,8 @@ Outils de vue (1024 × 600, SwiftShader, scripts Playwright de mesure, une exéc
 | Survol d'une poignée (rayon + 3 tests d'axe) | 0,0125 ms par événement |
 | Changement de mode complet (barre avec repli, arborescence, inspecteur) | 9,5 ms médiane, 10,3 ms p95 |
 | Repos après un geste | 0 image (une dernière image 600 ms après pour effacer le pivot) |
+| Survol en mode Arête (rayon + arête la plus proche à l'écran), 600 mouvements | < 0,1 ms médiane, 0,2 ms p95, 1,1 ms max |
+| Trait de pinceau sur une icosphère de 180 triangles (rayon + commande + historique), 3 × 120 mouvements | 0,1 ms médiane, 0,9 ms p95, 2,1 ms max |
 
 Constat annexe : pendant ces mesures, la génération en tâche de fond des vignettes du catalogue de la salle (`thumbnails`, `toDataURL`) occupe le fil principal plusieurs secondes après l'ouverture du Studio ; elle n'est pas liée à l'atelier.
 
@@ -382,9 +396,11 @@ Détail par fonction :
 | `tests/mesh-editor-model.test.ts` (12) | commandes de l'atelier, coalescence, refus, protections, liens, kit, peinture, UV, configuration, mémoire |
 | `tests/mesh-edges.test.ts` (8) | conversions, boucle d'une grille, anneau d'un cylindre, subdivision (fermé, couleurs et UV interpolées), coupe en boucle, dissolution (couleurs par coin, coins alignés retirés, coin plié gardé), coupe puis dissolution = cylindre d'origine |
 | `tests/mesh-editor-edges.test.ts` (7) | Point / Arête / Face et conversions, Tout, bascule Maj, anneau, lié ; coupe et dissolution (une étape chacune) ; subdivision en trois parts égales ; suppression ; relier ; gizmo sur les arêtes |
+| `tests/mesh-palette.test.ts` (9) | palette du niveau (ordre, nuances réunies, 12 au plus, signaux à part), Remplir, Ramener à la palette, pinceau face / point / élément (un trait = une étape, sans effet sur la même couleur), pipette sur un coin, palette seulement, hors palette compté puis ramené |
 | `tests/mesh-editor-transform.test.ts` (6) | déplacer / tourner / échelle dans le monde, enfant d'un groupe tourné, faces, verrou, identité conservée |
 | `tests/e2e/meshs-view-tools.spec.ts` (4) | cube, zoom, hauteur ; gizmo au glisser réel (une étape d'historique) ; faces en Modélisation ; barre contextuelle et repli à 1024 × 600 |
 | `tests/e2e/meshs-edges.spec.ts` (1) | arête éclairée sous le pointeur, clic, Ctrl + Alt + clic (anneau de 12), coupe en boucle (+ 24 triangles), dissoudre, annuler ; Tab Point → Arête → Face ; pas d'Arête en Peinture |
+| `tests/e2e/meshs-paint.spec.ts` (1) | pinceau en main en Peinture, pastilles du niveau et signaux (avertissement), Élément en un clic, 6 faces hors palette ramenées puis annulées, palette seulement, trait de pinceau, pipette (I) puis retour au pinceau |
 | `tests/e2e/meshs-atelier.spec.ts` (5) | parcours complet ; disposition en 1024×600, 1280×720, 1366×768, 1920×1080 (captures jointes au rapport) |
 | `tests/e2e/studio-header.spec.ts` | en-tête sur une ligne avec cinq ateliers |
 | `tests/architecture.test.ts` | couches et règle Player / éditeur |
@@ -399,6 +415,7 @@ Détail par fonction :
 - Publier un asset modifié crée un nouveau modèle (identifiant = empreinte) : les salles gardent l'ancien jusqu'à ce qu'on remplace l'objet ; les modèles publiés comptent dans la limite de 32 modèles du navigateur.
 - L'historique n'est pas persistant (il vit le temps de la session de l'atelier).
 - Textures, coutures UV, pièces mobiles, collisions dédiées : non implémentés (lots M07, M08, M10).
+- Palette du niveau : lue à l'ouverture de l'atelier (une salle modifiée pendant que l'atelier est ouvert ne la change qu'à la réouverture) ; pas de dégradé ni de pinceau à rayon (une face ou un point par touche).
 - Mesures sur matériel réel absentes.
 
 ## 24. Guide d'utilisation

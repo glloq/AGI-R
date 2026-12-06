@@ -8,15 +8,16 @@ import {
   toNodeSpace, ungroup, updateMaterial, updateNode, worldAxesOf,
 } from '../../content/mesh-asset-edit';
 import { invert, transformPoint } from '../../geometry/matrix';
-import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, verticesOf, type EditableMesh, type Vec3 } from '../../geometry/mesh';
+import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
 import {
   allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, loopCut, splitEdges, verticesOfEdges,
 } from '../../geometry/edges';
 import {
-  connectedFaces, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
-  mirror, moveAlongNormals, paintFaces, paintVertices, removeDegenerate, removeIsolated, rotateVertices, scaleVertices, setMaterial, setSmooth, translateVertices, unifyWinding,
+  colorDistance, colorRegion, connectedFaces, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
+  mirror, moveAlongNormals, paintFaces, paintVertices, removeDegenerate, removeIsolated, rotateVertices, scaleVertices, setMaterial, setSmooth, snapColors, translateVertices, unifyWinding,
 } from '../../geometry/operations';
 import { buildPrimitive, primitives, type PrimitiveId } from '../../geometry/primitives';
+import { allowedColors, levelPalette, signalOf, type LevelPalette } from '../../content/mesh-palette';
 import { diagnose } from '../../geometry/diagnostics';
 import { facesWithoutUv, projectBox, projectCylinder, projectPlanar } from '../../geometry/uv';
 
@@ -882,13 +883,139 @@ export class MeshEditorModel {
   }
 
   /** The colour under a face (pipette). */
-  pick(node: string, face: number) {
+  pick(node: string, face: number, vertex?: number) {
     const mesh = this.meshOf(node);
     const found = mesh?.faces.find(item => item.id === face);
     if (!found) return;
-    this.color = found.color ?? this.asset.materials[found.material]?.color ?? this.color;
+    // On a corner colour (vertex painting), the corner's; else the face's, else its material's.
+    const corner = vertex !== undefined && found.corners ? found.corners[found.verts.indexOf(vertex)] : undefined;
     this.material = found.material;
-    this.report(`Couleur prélevée : #${this.color.toString(16).padStart(6, '0')}.`);
+    this.setColor(corner ?? found.color ?? this.asset.materials[found.material]?.color ?? this.color, 'Couleur prélevée');
+  }
+
+  // ——— Palette du niveau (docs/49 § 7.5) ———
+
+  /** The colours of the level being edited, the reserved signal colours and the industrial base. */
+  palette: LevelPalette = levelPalette(undefined);
+  /** « Palette du niveau seulement »: the paint colour is one of the palette's. */
+  paletteOnly = false;
+  /** Peinture: the brush and the fill paint the whole element (« Élément ») instead of faces or points. */
+  paintObject = false;
+
+  setPalette(palette: LevelPalette) {
+    this.palette = palette;
+    this.emit('palette');
+  }
+
+  setPaletteOnly(on: boolean) {
+    this.paletteOnly = on;
+    if (on) this.setColor(this.color);
+    this.emit('palette');
+  }
+
+  setPaintObject(on: boolean) {
+    if (on === this.paintObject) return;
+    this.paintObject = on;
+    this.emit('selection');
+  }
+
+  /**
+   * The paint colour. Restricted to the palette, a colour outside it becomes the nearest allowed
+   * one; a signal colour is accepted with a warning (reserved for indicators).
+   */
+  setColor(color: number, reason = 'Couleur') {
+    const allowed = allowedColors(this.palette);
+    const signal = signalOf(color);
+    let next = color;
+    if (this.paletteOnly && !signal && allowed.length && !allowed.includes(color)) {
+      next = allowed.reduce((best, item) => (colorDistance(item, color) < colorDistance(best, color) ? item : best), allowed[0]!);
+    }
+    this.color = next;
+    const name = `#${next.toString(16).padStart(6, '0')}`;
+    if (signal) this.report(`${reason} : ${name} — couleur de signal « ${signal.label.replace(' (signal)', '')} », réservée aux témoins : un corps de cette couleur se lirait comme un signal.`);
+    else if (next !== color) this.report(`${reason} : ramenée à ${name}, la plus proche de la palette du niveau.`);
+    else this.report(`${reason} : ${name}.`);
+    this.emit('palette');
+  }
+
+  private colorOfFace = (face: MeshFace) => face.color ?? this.asset.materials[face.material]?.color ?? 0;
+
+  /**
+   * One touch of the brush (Peinture): the face, the point or the whole element under the
+   * pointer takes the paint colour. A stroke is one step of history (`key`); a touch on what
+   * already has the colour changes nothing.
+   */
+  brush(node: string, face: number | undefined, vertex: number | undefined, key?: string) {
+    const mesh = this.meshOf(node);
+    if (!mesh) return false;
+    const color = this.color;
+    const fallback = this.colorOfFace;
+    let edit: ((mesh: EditableMesh) => EditableMesh) | undefined;
+    let label = 'Pinceau';
+    if (this.paintObject) {
+      if (mesh.faces.every(item => item.color === color && !item.corners)) return true;
+      edit = current => paintFaces(current, current.faces.map(item => item.id), color);
+      label = 'Pinceau (élément)';
+    } else if (this.element === 'vertex') {
+      if (vertex === undefined) return false;
+      const touched = mesh.faces.filter(item => item.verts.includes(vertex));
+      if (touched.every(item => (item.corners ? item.corners[item.verts.indexOf(vertex)] : fallback(item)) === color)) return true;
+      edit = current => paintVertices(current, [vertex], color, fallback);
+      label = 'Pinceau (points)';
+    } else {
+      const found = mesh.faces.find(item => item.id === face);
+      if (!found) return false;
+      if (found.color === color && !found.corners) return true;
+      edit = current => paintFaces(current, [found.id], color);
+    }
+    return this.apply(label, asset => editMesh(asset, node, edit!), key);
+  }
+
+  /** « Remplir »: the faces of the same colour joined to `face` (Élément: the whole element). */
+  fillAt(node: string, face: number) {
+    const mesh = this.meshOf(node);
+    if (!mesh) return false;
+    const color = this.color;
+    const region = this.paintObject ? mesh.faces.map(item => item.id) : colorRegion(mesh, face, this.colorOfFace);
+    if (!region.length) return false;
+    const ok = this.apply('Remplir', asset => editMesh(asset, node, current => paintFaces(current, region, color)));
+    if (ok) this.report(`Remplir : ${region.length} face(s) de même couleur peinte(s).`);
+    return ok;
+  }
+
+  /** Faces of the asset whose colour is outside the level palette (signal colours count as in it). */
+  offPalette() {
+    const allowed = new Set([...allowedColors(this.palette), ...this.palette.signals.map(item => item.color)]);
+    let faces = 0;
+    for (const node of this.asset.nodes) {
+      if (!node.mesh) continue;
+      for (const face of node.mesh.faces) {
+        const colors = face.corners ?? [this.colorOfFace(face)];
+        if (colors.some(value => !allowed.has(value))) faces++;
+      }
+    }
+    return faces;
+  }
+
+  /** « Ramener à la palette »: every face of the asset takes the nearest colour of the palette (one step). */
+  snapToPalette() {
+    const allowed = allowedColors(this.palette);
+    const signals = new Set(this.palette.signals.map(item => item.color));
+    let changed = 0;
+    const ok = this.apply('Ramener à la palette', asset => {
+      let next = asset;
+      for (const node of asset.nodes) {
+        if (!node.mesh || node.locked) continue;
+        next = editMesh(next, node.id, mesh => {
+          const result = snapColors(mesh, allowed, this.colorOfFace, signals);
+          changed += result.changed;
+          return result.mesh;
+        });
+      }
+      return next;
+    });
+    if (ok) this.report(changed ? `${changed} face(s) ramenée(s) à la palette du niveau.` : 'Toutes les couleurs sont déjà dans la palette du niveau.');
+    return ok;
   }
 
   assignMaterial(material: number) {

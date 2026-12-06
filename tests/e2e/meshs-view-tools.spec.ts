@@ -144,9 +144,11 @@ test('Meshs : en Modélisation, le gizmo déplace la face choisie', async ({ pag
   await drag(page, point, { x: point.x + point.dx * 50, y: point.y + point.dy * 50 });
   await expect(page.locator('[data-mesh-fact="size"]')).not.toHaveText('0.40 × 0.40 × 0.40 m');
   await expect(page.locator('[data-mesh-status]')).toHaveAttribute('data-triangles', '12');
-  // Outside Assemblage and Modélisation the transform tools rest.
+  // Outside Assemblage and Modélisation the transform tools rest; Peinture starts with the brush.
   await page.locator('[data-mesh-mode="paint"]').click();
   await expect(page.locator('[data-mesh-view-tool="move"]')).toBeDisabled();
+  await expect(viewport(page)).toHaveAttribute('data-mesh-tool', 'brush');
+  await page.locator('[data-mesh-mode="uv"]').click();
   await expect(viewport(page)).toHaveAttribute('data-mesh-tool', 'select');
 });
 

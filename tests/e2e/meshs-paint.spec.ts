@@ -1,0 +1,79 @@
+// Peinture de l'atelier Meshs (docs/49 § 7.5) : la palette de la vue devient Pinceau / Remplir /
+// Pipette, la barre du haut montre Point / Face / Élément et les pastilles du niveau (couleurs de la
+// salle, signaux réservés, palette industrielle) ; Optimisation compte et ramène les couleurs hors
+// palette.
+import { expect, test, type Page } from '@playwright/test';
+
+async function openMeshs(page: Page) {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('./?page=sandbox');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await expect(page.locator('[data-mesh-dock]')).toBeVisible();
+}
+
+test('Meshs : pinceau, pastilles du niveau, signaux réservés, pipette, couleurs ramenées à la palette', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="paint"]').click();
+  const host = page.locator('[data-mesh-viewport]');
+  const bar = page.locator('[data-mesh-tools]');
+  const message = page.locator('[data-mesh-message]');
+  const view = page.locator('[data-mesh-view]');
+  // The brush in hand; move, turn and scale are not offered in Peinture.
+  await expect(host).toHaveAttribute('data-mesh-tool', 'brush');
+  await expect(page.locator('[data-mesh-view-tool="move"]')).toBeHidden();
+  await expect(page.locator('[data-mesh-view-tool="fill"]')).toBeVisible();
+  // The level's colours (the sandbox room has entities), then the reserved signals.
+  await expect(bar.locator('.is-level [data-mesh-paint-swatch]').first()).toBeVisible();
+  await expect(bar.locator('.is-signal [data-mesh-paint-swatch]')).toHaveCount(4);
+  const signal = bar.locator('.is-signal [data-mesh-paint-swatch]').last();
+  // Too narrow for every swatch: the rest is in « ⋯ ».
+  if (!await signal.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await signal.click();
+  await expect(message).toContainText('réservée aux témoins');
+
+  // A free colour, « Élément », one click: the whole box.
+  await view.focus();
+  await page.keyboard.press('f');
+  await bar.locator('[data-mesh-tool="paint-color"]').fill('#123456');
+  await bar.locator('[data-mesh-action="paint-object"]').click();
+  await expect(bar.locator('[data-mesh-action="paint-object"]')).toHaveAttribute('aria-pressed', 'true');
+  const box = (await view.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(message).toHaveText('Pinceau (élément)');
+
+  // Optimisation: six faces outside the level's palette, brought back in one step.
+  await page.locator('[data-mesh-mode="optimize"]').click();
+  await expect(bar.locator('[data-mesh-off-palette]')).toHaveAttribute('data-mesh-off-palette', '6');
+  await bar.locator('[data-mesh-action="snap-palette"]').click();
+  await expect(message).toContainText('ramenée(s) à la palette');
+  await expect(bar.locator('[data-mesh-off-palette]')).toHaveCount(0);
+  await page.locator('[data-mesh-undo]').click();
+  await expect(bar.locator('[data-mesh-off-palette]')).toHaveAttribute('data-mesh-off-palette', '6');
+
+  // « Palette du niveau » only: no free colour; a swatch chosen is pressed.
+  await page.locator('[data-mesh-mode="paint"]').click();
+  await bar.locator('[data-mesh-palette-only]').click();
+  await expect(bar.locator('[data-mesh-tool="paint-color"]')).toHaveCount(0);
+  const swatch = bar.locator('.is-level [data-mesh-paint-swatch]').first();
+  await swatch.click();
+  await expect(swatch).toHaveAttribute('aria-pressed', 'true');
+
+  // Face, a stroke across the box: one step of history.
+  await bar.locator('[data-mesh-action="paint-face"]').click();
+  await page.mouse.move(box.x + box.width / 2 - 60, box.y + box.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + box.width / 2 - 60 + i * 15, box.y + box.height / 2);
+  await page.mouse.up();
+  await expect(message).toHaveText('Pinceau');
+
+  // Pipette (I): takes the colour under the pointer, then the brush is back.
+  await view.focus();
+  await page.keyboard.press('i');
+  await expect(host).toHaveAttribute('data-mesh-tool', 'pipette');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(message).toContainText('Couleur prélevée');
+  await expect(host).toHaveAttribute('data-mesh-tool', 'brush');
+});

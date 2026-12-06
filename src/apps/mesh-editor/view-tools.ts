@@ -8,11 +8,11 @@ import type { MeshEditorModel } from './model';
 /**
  * Tools of the Meshs view (docs/49 § 5.3), those of the room editor: « Vue » (only navigate),
  * « Sélection », « Déplacer » (arrows), « Tourner » (rings), « Échelle » (handles, « Garder les
- * proportions »). The gizmo is the rooms' (`rendering/transform-gizmo.ts`), its hit tests the
+ * proportions »); in Peinture, « Pinceau », « Remplir » and « Pipette » take their place. The gizmo is the rooms' (`rendering/transform-gizmo.ts`), its hit tests the
  * rooms' (`runtime/editor-pick.ts`). A handle dragged acts in world space on what is chosen —
  * elements in Assemblage, faces or vertices in Modélisation — one step of history per drag.
  */
-export type ViewTool = 'view' | 'select' | 'move' | 'rotate' | 'scale';
+export type ViewTool = 'view' | 'select' | 'move' | 'rotate' | 'scale' | 'brush' | 'fill' | 'pipette';
 
 const AXIS_INDEX = { x: 0, y: 1, z: 2 } as const;
 const UNIT: Record<Axis, Vec3> = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
@@ -27,10 +27,21 @@ const TOOLS: readonly { id: ViewTool; icon: Parameters<typeof icon>[0]; label: s
   { id: 'move', icon: 'move', label: 'Déplacer', title: 'Déplacer (G) : flèches X (rouge), Y (vert), Z (bleu), par pas de 1 cm (Ctrl : libre)' },
   { id: 'rotate', icon: 'rotate', label: 'Tourner', title: 'Tourner (R) : glisser un anneau, par pas de 15° (Ctrl : libre)' },
   { id: 'scale', icon: 'scale', label: 'Échelle', title: 'Échelle (S) : glisser une poignée X, Y ou Z, par pas de 5 % (Ctrl : libre ; Maj ou « Garder les proportions » : les trois axes)' },
+  { id: 'brush', icon: 'brush', label: 'Pinceau', title: 'Pinceau (B) : clic ou glisser sur les faces, les points ou l’élément (selon Point / Face / Élément) ; un trait = une étape' },
+  { id: 'fill', icon: 'bucket', label: 'Remplir', title: 'Remplir (K) : les faces de même couleur reliées à celle cliquée' },
+  { id: 'pipette', icon: 'pipette', label: 'Pipette', title: 'Pipette (I) : prendre la couleur sous le pointeur, puis revenir à l’outil précédent' },
 ];
 
 /** Whether the transform tools apply in a mode (elsewhere the view only navigates and chooses). */
 export const transformsIn = (mode: MeshEditorModel['mode']) => mode === 'assemble' || mode === 'model';
+const TRANSFORM: readonly ViewTool[] = ['move', 'rotate', 'scale'];
+const PAINT: readonly ViewTool[] = ['brush', 'fill', 'pipette'];
+/** The tools of the palette in a mode: transform tools to build, paint tools to paint. */
+export function toolsOf(mode: MeshEditorModel['mode']): readonly ViewTool[] {
+  if (transformsIn(mode)) return ['view', 'select', ...TRANSFORM];
+  if (mode === 'paint') return ['view', 'select', ...PAINT];
+  return ['view', 'select'];
+}
 
 /** A drag of a handle: follows the pointer until it is released. */
 export interface ToolDrag {
@@ -68,21 +79,26 @@ export function mountViewTools(model: MeshEditorModel, scene: AssetViewportScene
   }
 
   function draw() {
+    const shown = toolsOf(model.mode);
     for (const button of palette.querySelectorAll<HTMLButtonElement>('[data-mesh-view-tool]')) {
       const id = button.dataset.meshViewTool as ViewTool;
       button.setAttribute('aria-pressed', String(id === tool));
-      // Move, turn and scale belong to Assemblage and Modélisation.
-      button.disabled = (id === 'move' || id === 'rotate' || id === 'scale') && !transformsIn(model.mode);
+      // The palette is the mode's: move, turn and scale to build, brush, fill and pipette to paint.
+      button.disabled = !shown.includes(id);
+      button.hidden = button.disabled;
     }
     keepButton.hidden = tool !== 'scale';
     keepButton.setAttribute('aria-pressed', String(keep));
   }
 
+  /** The tool to come back to after a pipette. */
+  let before: ViewTool = 'brush';
   function setTool(next: ViewTool) {
-    if ((next === 'move' || next === 'rotate' || next === 'scale') && !transformsIn(model.mode)) {
-      model.report('Déplacer, Tourner et Échelle servent en Assemblage et en Modélisation.');
+    if (!toolsOf(model.mode).includes(next)) {
+      model.report(TRANSFORM.includes(next) ? 'Déplacer, Tourner et Échelle servent en Assemblage et en Modélisation.' : 'Pinceau, Remplir et Pipette servent en Peinture.');
       return;
     }
+    if (next === 'pipette' && tool !== 'pipette') before = tool;
     tool = next;
     draw();
     update();
@@ -206,13 +222,17 @@ export function mountViewTools(model: MeshEditorModel, scene: AssetViewportScene
     setTool,
     get hot() { return hot; },
     update,
-    /** Redraws the buttons (the mode changed: move, turn and scale only in Assemblage and Modélisation). */
+    /** Redraws the buttons (the mode changed: each mode has its own tools; others fall back to Sélection). */
     draw() {
-      if (!transformsIn(model.mode) && gizmoTool()) {
+      if (!toolsOf(model.mode).includes(tool)) {
         tool = 'select';
         listener?.(tool);
       }
       draw();
+    },
+    /** After a colour is taken: back to the tool used before the pipette. */
+    afterPipette() {
+      if (tool === 'pipette') setTool(before === 'pipette' ? 'brush' : before);
     },
     start,
     hover,

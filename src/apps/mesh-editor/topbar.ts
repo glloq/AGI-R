@@ -3,6 +3,7 @@ import { button, h } from '../terminal-editor/dom';
 import { icon } from '../icons';
 import { editPivotShown, setEditPivotShown } from '../edit-pivot-pref';
 import type { ElementMode, MeshEditorModel } from './model';
+import type { PaletteSwatch } from '../../content/mesh-palette';
 import type { MeshViewport } from './viewport';
 
 /**
@@ -46,7 +47,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   const paintColor = h('input', { type: 'color', title: 'Couleur de peinture' });
   paintColor.setAttribute('aria-label', 'Couleur de peinture');
   paintColor.dataset.meshTool = 'paint-color';
-  paintColor.oninput = () => { model.color = Number.parseInt(paintColor.value.slice(1), 16); };
+  paintColor.onchange = () => model.setColor(Number.parseInt(paintColor.value.slice(1), 16));
   const value = (input: HTMLInputElement, fallback: number) => (Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : fallback);
 
   // ——— View settings (right of the bar) ———
@@ -104,6 +105,40 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
     }
     return segment;
   };
+
+  /** Peinture: Point / Face / Élément — what the brush, the fill and « Peindre » colour. */
+  const paintSwitch = () => {
+    const segment = h('span', { className: 'mesh-segment', role: 'group', ariaLabel: 'Peindre' });
+    const items: [string, Parameters<typeof icon>[0], string, string, boolean, () => void][] = [
+      ['vertex', 'pick-vertex', 'Point', 'Peindre des points : couleurs par sommet, fondues sur les faces', !model.paintObject && model.element === 'vertex', () => { model.setPaintObject(false); model.setElement('vertex'); }],
+      ['face', 'pick-face', 'Face', 'Peindre des faces', !model.paintObject && model.element !== 'vertex', () => { model.setPaintObject(false); model.setElement('face'); }],
+      ['object', 'mesh', 'Élément', 'Peindre tout l’élément d’un coup', model.paintObject, () => model.setPaintObject(true)],
+    ];
+    for (const [id, name, label, title, pressed, run] of items) {
+      const control = iconAct(name, label, run, title, `paint-${id}`);
+      control.setAttribute('aria-pressed', String(pressed));
+      segment.append(control);
+    }
+    return segment;
+  };
+  /** A row of colour swatches; the paint colour is pressed. */
+  const swatches = (list: readonly PaletteSwatch[], label: string, kind: string) => {
+    const row = h('span', { className: `mesh-paint-swatches is-${kind}`, role: 'group', ariaLabel: label });
+    row.title = label;
+    for (const swatch of list) {
+      const name = `#${swatch.color.toString(16).padStart(6, '0')}`;
+      const control = h('button', { type: 'button', className: 'mesh-paint-swatch' });
+      control.style.setProperty('--swatch', name);
+      control.dataset.meshPaintSwatch = name.slice(1);
+      control.setAttribute('aria-label', `${swatch.label} (${name})`);
+      control.title = kind === 'signal' ? `${swatch.label} — réservée aux témoins` : swatch.label;
+      control.setAttribute('aria-pressed', String(model.color === swatch.color));
+      control.onclick = () => { model.setColor(swatch.color); viewport.focus(); };
+      row.append(control);
+    }
+    return row;
+  };
+  const paletteOnly = toggle('Palette du niveau', 'Palette du niveau seulement : la couleur de peinture est une des pastilles (une autre couleur est ramenée à la plus proche)', 'meshPaletteOnly', false, on => model.setPaletteOnly(on));
 
   /** The tools that fit the mode and the selection, in reading order, with their priority. */
   function entries(): Entry[] {
@@ -180,16 +215,19 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
       }
       case 'paint': {
         paintColor.value = `#${model.color.toString(16).padStart(6, '0')}`;
+        add(1, paintSwitch());
+        const { level, signals, industrial } = model.palette;
+        add(1, level.length ? swatches(level, 'Couleurs du niveau', 'level') : hint('Le niveau n’a pas encore de couleurs : palette industrielle.'));
+        add(2, swatches(signals, 'Couleurs de signal (réservées aux témoins)', 'signal'));
+        add(3, swatches(industrial, 'Palette industrielle', 'industrial'));
+        add(2, group(paletteOnly, ...(model.paletteOnly ? [] : [paintColor])));
         if (!mesh) {
-          add(3, hint('Choisissez l’élément à peindre (clic dans la vue).'));
-          add(1, group(paintColor));
+          add(3, hint('Pinceau : clic ou glisser sur un élément. Ou choisissez des faces, puis « Peindre ».'));
           break;
         }
-        add(1, elementSwitch(['vertex', 'face']));
-        add(1, group(paintColor, act('Peindre', () => model.paint('selection'), elements ? 'Peindre la sélection (P)' : 'Peindre la sélection (P) : choisissez d’abord des faces ou des sommets', 'paint'),
-          act('Tout l’élément', () => model.paint('object'), 'Peindre tout l’élément', 'paint-object')));
-        add(2, group(act('Pipette', () => viewport.pipette(true), 'Prendre la couleur d’une face (clic dans la vue)', 'pipette'),
-          ...(faces ? [act('Même couleur', () => model.selectSameColor(), 'Choisir les faces de même couleur', 'same-color')] : []),
+        // « Peindre » (what is chosen) stays in the bar; choosing tools fold first.
+        add(1, group(act('Peindre', () => model.paint(model.paintObject ? 'object' : 'selection'), elements ? 'Peindre la sélection (P)' : 'Peindre la sélection (P) : choisissez d’abord des faces ou des points', 'paint')));
+        add(3, group(...(faces ? [act('Même couleur', () => model.selectSameColor(), 'Choisir les faces de même couleur', 'same-color')] : []),
           act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all')));
         break;
       }
@@ -208,11 +246,18 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
       case 'textures':
         add(1, h('span', { className: 'mesh-note', textContent: 'Textures : lot M08, non disponible dans cette version.' }));
         break;
-      case 'optimize':
+      case 'optimize': {
+        const off = model.offPalette();
+        if (off) {
+          const note = hint(`${off} face(s) hors de la palette du niveau`);
+          note.dataset.meshOffPalette = String(off);
+          add(1, group(note, act('Ramener à la palette', () => model.snapToPalette(), 'Chaque couleur hors palette prend la plus proche de la palette du niveau (les couleurs de signal restent)', 'snap-palette')));
+        }
         add(1, group(act('Nettoyer', () => model.clean(), 'Souder, retirer les faces dégénérées et sommets isolés, réorienter', 'clean'),
           act('Partager les matériaux', () => model.shareMaterials(), 'Fusionner les matériaux identiques (moins d’appels de dessin)', 'share-materials')));
         add(2, group(weldDistance, act('Souder', () => model.weld(value(weldDistance, 0.001)), 'Souder les sommets proches', 'weld')));
         break;
+      }
       case 'configure':
         if (mesh) add(1, elementSwitch(['vertex', 'face']));
         if (mesh && faces) add(1, group(act('Protéger', () => model.protect(true), 'Protéger les faces choisies (indices)', 'protect'), act('Libérer', () => model.protect(false), 'Retirer la protection', 'unprotect')));
@@ -240,7 +285,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   /** What the bar's content depends on: a drag that only moves geometry redraws nothing. */
   const context = () => {
     const { selection } = model;
-    return [model.mode, model.element, selection.nodes.length, model.active?.kind ?? '', !!model.activeMesh, selection.faces.length > 0, Math.min(3, selection.vertices.length), model.edges.length > 0, model.asset.nodes.length > 0, bar.clientWidth].join('|');
+    const paint = model.mode === 'paint' ? [model.color, model.paletteOnly, model.paintObject, model.palette.level.length] : model.mode === 'optimize' ? [model.offPalette()] : [];
+    return [model.mode, model.element, ...paint, selection.nodes.length, model.active?.kind ?? '', !!model.activeMesh, selection.faces.length > 0, Math.min(3, selection.vertices.length), model.edges.length > 0, model.asset.nodes.length > 0, bar.clientWidth].join('|');
   };
 
   function draw(force = false) {
