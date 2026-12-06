@@ -432,6 +432,29 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     return found ? { x: found.x, y: found.y, kind: found.kind } : { x, y };
   }
 
+  /** Angle steps of the knife's line with Maj held (docs/49 § 7.3 ter), in degrees. */
+  const KNIFE_ANGLE = 15;
+  /**
+   * The point `to` brought onto the nearest direction from `from` by steps of `KNIFE_ANGLE`
+   * degrees on the screen (its length along that direction kept). The angle is noted on the view.
+   */
+  function constrained(from: { x: number; y: number }, to: { x: number; y: number }): Snap {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const step = (KNIFE_ANGLE * Math.PI) / 180;
+    const angle = Math.round(Math.atan2(dy, dx) / step) * step;
+    const along = dx * Math.cos(angle) + dy * Math.sin(angle);
+    host.dataset.meshKnifeAngle = String(((Math.round((-angle * 180) / Math.PI) % 360) + 360) % 360);
+    return { x: from.x + Math.cos(angle) * along, y: from.y + Math.sin(angle) * along };
+  }
+  /** An end of the knife's line: constrained from `from` with Maj, else snapped (Ctrl: free). */
+  function knifeEnd(from: { x: number; y: number } | undefined, event: { clientX: number; clientY: number; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }): Snap {
+    const here = local(event.clientX, event.clientY);
+    if (from && event.shiftKey) return constrained(from, here);
+    delete host.dataset.meshKnifeAngle;
+    return snapAt(here.x, here.y, event.ctrlKey || event.metaKey);
+  }
+
   /** Shows the knife's snap marks (`end` only while hovering). */
   function showSnaps(start: Snap | undefined, end: Snap | undefined) {
     for (const [mark, snap] of [[bladeStart, start], [bladeEnd, end]] as const) {
@@ -700,7 +723,8 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       return;
     }
     // « Couteau »: a line drawn across the mesh.
-    if (tools.tool === 'knife' && model.mode === 'model' && !event.shiftKey) {
+    // With a line of points begun, Maj + clic puts the next point at a step of 15°.
+    if (tools.tool === 'knife' && model.mode === 'model' && (!event.shiftKey || path)) {
       interacting = true;
       const here = local(event.clientX, event.clientY);
       const start = snapAt(here.x, here.y, event.ctrlKey || event.metaKey);
@@ -774,8 +798,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       if (event.buttons === 0) hoverEdge(event.clientX, event.clientY);
       // « Couteau »: where the line would start.
       if (event.buttons === 0 && tools.tool === 'knife' && model.mode === 'model') {
-        const here = local(event.clientX, event.clientY);
-        const end = snapAt(here.x, here.y, event.ctrlKey || event.metaKey);
+        const end = knifeEnd(path?.[path.length - 1], event);
         showSnaps(undefined, end);
         if (path) drawPath(end);
       }
@@ -834,8 +857,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       if (loop) showLoop(loop, loopShareAt(event.clientX, event.clientY, event.ctrlKey || event.metaKey));
     } else if (drag.kind === 'knife') {
       const a = drag.start ?? local(drag.x, drag.y);
-      const here = local(event.clientX, event.clientY);
-      const b = snapAt(here.x, here.y, event.ctrlKey || event.metaKey);
+      const b = knifeEnd(a, event);
       bladeLine.setAttribute('x1', String(a.x));
       bladeLine.setAttribute('y1', String(a.y));
       bladeLine.setAttribute('x2', String(b.x));
@@ -897,8 +919,8 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     else if (current.kind === 'knife') {
       // A line drawn: cut at once. A click: a point of a line of several segments; on the last
       // point again (a double click), the line is cut.
-      const here = local(event.clientX, event.clientY);
-      const end = snapAt(here.x, here.y, event.ctrlKey || event.metaKey);
+      const end = knifeEnd(current.moved && !path ? current.start ?? local(current.x, current.y) : path?.[path.length - 1], event);
+      delete host.dataset.meshKnifeAngle;
       if (event.type !== 'pointerup') { /* cancelled */ }
       else if (current.moved && !path) knife(current.start ?? local(current.x, current.y), end, event.altKey);
       else {

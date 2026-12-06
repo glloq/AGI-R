@@ -1,5 +1,20 @@
 # État du prototype AGI-R
 
+## Meshs : couteau à angle contraint (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `8948435`. Document : docs/49 § 7.3 ter.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Maj** tenue pendant le tracé du couteau ramène le trait par pas de 15° à l'écran. Dans une ligne brisée commencée, **Maj + clic** pose le point suivant de même. L'angle tenu est noté sur la vue.
+- **Audit d'accessibilité** (script jetable, non gardé) : dans les six modes de l'atelier, tous les boutons, champs, listes et curseurs visibles ont un nom accessible.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 197 fichiers, 3036 tests passés, 2 ignorés ;
+  - navigateur : `meshs-edges` 10/10 (dont le nouveau), `meshs-monkey` passé.
+- **Limite** : l'angle est pris à l'écran, pas dans l'espace du mesh.
+- **Prochaine tâche** : aperçu de la coupe en boucle caché derrière le mesh (limite connue), ou écart réglable entre plusieurs boucles.
+
 ## Meshs : Symétriser et Image (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `24f0640`. Document : docs/49 § 7.3 bis bis.

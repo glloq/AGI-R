@@ -554,3 +554,48 @@ test('Meshs : glisser une boucle choisie directement dans la vue — une étape,
   await page.mouse.click(x, y);
   await expect(page.locator('[data-mesh-status]')).toContainText('1 arête(s)');
 });
+
+test('Meshs : couteau à angle contraint — Maj pendant le tracé ou Maj + clic d’une ligne brisée : par pas de 15°', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="model"]').click();
+  const view = page.locator('[data-mesh-view]');
+  const host = page.locator('[data-mesh-viewport]');
+  const status = page.locator('[data-mesh-status]');
+  await page.locator('[data-mesh-tools]').getByRole('button', { name: 'Arête' }).click();
+  await view.focus();
+  await page.keyboard.press('f');
+  await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
+  await view.focus();
+  await page.keyboard.press('k');
+  const rect = (await view.boundingBox())!;
+  const at = (x: number, y: number) => [rect.x + rect.width * x, rect.y + rect.height * y] as const;
+  const line = page.locator('[data-mesh-knife-line] line').first();
+  // A slanted drag (about 4° off the vertical) with Maj held once begun: straight down, cut at once.
+  await page.mouse.move(...at(0.5, 0.08));
+  await page.mouse.down();
+  await page.mouse.move(...at(0.505, 0.3), { steps: 3 });
+  await page.keyboard.down('Shift');
+  await page.mouse.move(...at(0.53, 0.92), { steps: 4 });
+  await expect(host).toHaveAttribute('data-mesh-knife-angle', '270');
+  const [x1, x2] = await Promise.all([line.getAttribute('x1'), line.getAttribute('x2')]);
+  expect(Math.abs(Number(x1) - Number(x2))).toBeLessThan(0.01);
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await expect(host).not.toHaveAttribute('data-mesh-knife-angle', /.*/);
+  await expect(status).toHaveAttribute('data-triangles', '16');
+  await page.locator('[data-mesh-undo]').click();
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  // A line of points: Maj + clic puts the second point level with the first (0°), then 45°.
+  await page.mouse.click(...at(0.1, 0.45));
+  await page.keyboard.down('Shift');
+  await page.mouse.move(...at(0.9, 0.48), { steps: 3 });
+  await expect(host).toHaveAttribute('data-mesh-knife-angle', '0');
+  await page.mouse.click(...at(0.9, 0.48));
+  await page.keyboard.up('Shift');
+  await expect(host).toHaveAttribute('data-mesh-knife-path', '2');
+  const points = (await page.locator('[data-mesh-knife-path]').last().getAttribute('points'))!.split(' ').map(pair => pair.split(',').map(Number));
+  expect(Math.abs(points[0]![1]! - points[1]![1]!)).toBeLessThan(0.2);
+  await page.keyboard.press('Escape');
+  await expect(host).not.toHaveAttribute('data-mesh-knife-path', /.*/);
+});
