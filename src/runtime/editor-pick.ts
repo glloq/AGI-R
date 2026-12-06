@@ -30,15 +30,21 @@ export function rayBox(origin: Vec3, direction: Vec3, center: Vec3, size: Vec3) 
  * selectable. Thin markings win over the wall they are painted on.
  */
 export function pickEntity(room: Pick<Room, 'entities'>, origin: Vec3, direction: Vec3): Entity | undefined {
-  let best: { entity: Entity; distance: number } | undefined;
+  return pickHit(room, origin, direction)?.entity;
+}
+
+/** The nearest collision box hit by a ray (the rule of `pickEntity`), with the point where it is hit. */
+export function pickHit(room: Pick<Room, 'entities'>, origin: Vec3, direction: Vec3): { entity: Entity; point: [number, number, number] } | undefined {
+  let best: { entity: Entity; distance: number; hit: number } | undefined;
   for (const entity of room.entities) {
     const distance = entity.angle ? rayTurnedBox(origin, direction, entity) : rayBox(origin, direction, entity.position, entity.size);
     if (distance === undefined || distance <= 0) continue;
     // A marking sits on its host face: prefer it on a near tie.
     const bias = entity.mechanism?.type === 'decal' ? 0.02 : 0;
-    if (!best || distance - bias < best.distance) best = { entity, distance: distance - bias };
+    if (!best || distance - bias < best.distance) best = { entity, distance: distance - bias, hit: distance };
   }
-  return best?.entity;
+  if (!best) return undefined;
+  return { entity: best.entity, point: [origin[0] + direction[0] * best.hit, origin[1] + direction[1] * best.hit, origin[2] + direction[2] * best.hit] };
 }
 
 /** The ray in the frame of a freely turned entity (turned back by its angle about its centre). */

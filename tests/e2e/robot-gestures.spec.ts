@@ -212,3 +212,51 @@ test('Animer : outils de geste — temps entre les clés, durée, copier la pose
   await expect(section.locator('.anim-gesture-head')).toBeVisible();
   await expect(section.locator('.anim-gesture-head')).toBeHidden({ timeout: 10_000 });
 });
+
+test('Animer : « Viser » — un clic dans la vue tourne la tête de la clé vers ce point ; Échap annule', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  page.setDefaultTimeout(15_000);
+  await page.goto('./?page=sandbox');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await switchMode(page);
+  await page.locator('[data-animate-mode]').click();
+  await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-anim-tab="robot"]').click();
+  const section = page.locator('[data-anim-gestures]');
+  const message = page.locator('[data-anim-message]');
+  await page.locator('[data-key="gesture.template"]').selectOption('salut');
+  await page.locator('[data-anim-gesture-new]').click();
+  await section.locator('[data-anim-gesture-frame]').click();
+  await section.locator('[data-anim-gesture-key="1"]').click();
+  const yaw = section.locator('[data-key="gesture.ch.yaw"]');
+  const pitch = section.locator('[data-key="gesture.ch.headPitch"]');
+  await expect(yaw).toHaveValue('0');
+  await expect(pitch).toHaveValue('10');
+
+  // Armed, then Échap: nothing written.
+  const aim = section.locator('[data-anim-gesture-aim]');
+  await aim.click();
+  await expect(aim).toHaveAttribute('aria-pressed', 'true');
+  await expect(message).toContainText('cliquez dans la vue');
+  await page.keyboard.press('Escape');
+  await expect(message).toContainText('Viser : annulé');
+  await expect(aim).toHaveAttribute('aria-pressed', 'false');
+
+  // Armed, a click in the view well to the left of R-01 (framed in the middle): the head turns left.
+  await aim.click();
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.12, box.y + box.height * 0.5);
+  await expect(message).toContainText('R-01 regarde ce point à 0.3 s');
+  await expect(aim).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => Number(await yaw.inputValue())).toBeGreaterThan(0);
+  const pose = await canvas.getAttribute('data-edit-robot-pose');
+  expect(Number(pose!.split(',')[0])).toBeGreaterThan(0);
+  // The other channels of the key stay (the lean of « Salut »).
+  await expect(section.locator('[data-key="gesture.ch.headRoll"]')).toHaveValue('15');
+  // One undo step.
+  await page.keyboard.press('Control+z');
+  await expect(yaw).toHaveValue('0');
+  await expect(pitch).toHaveValue('10');
+});

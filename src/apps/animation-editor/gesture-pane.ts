@@ -3,6 +3,8 @@ import {
   mirrorGesture, mirrorLabel, retimeGesture, updateGesture, withPose, type GestureChannelId, type GestureKey, type RobotGesture,
 } from '../../content/animation/gesture';
 import { animationCues } from '../../content/animation/cues';
+import { pickHit, hitHorizontal } from '../../runtime/editor-pick';
+import { aimToward } from '../../runtime/head-sight';
 import { gestureCurves, gesturePose, gestureSounds } from '../../runtime/robot-gesture';
 import { button, el, hint } from '../dom';
 import { icon } from '../icons';
@@ -53,6 +55,65 @@ export function mountGestures(bench: Workbench): GesturePanel {
   /** The curves' play head (rebuilt by each render), and the one channel shown alone, if any. */
   let curveHead: SVGLineElement | undefined;
   let solo: GestureChannelId | undefined;
+  /** « Viser » armed: the next click in the view sets where the chosen key's head looks. Ends it. */
+  let aiming: (() => void) | undefined;
+
+  /**
+   * « Viser » (docs/36 § 12.7): the next click in the view — on an object, else on the floor —
+   * turns the chosen key's head towards that point (yaw and pitch, from R-01's eye at the key's
+   * neck height, within the head's travel). One undo step. Échap or the button again: cancelled.
+   */
+  function aim(gesture: RobotGesture, index: number) {
+    if (aiming) { aiming(); bench.report('Viser : annulé.'); bench.refresh(); return; }
+    const swallow = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
+    const down = (event: PointerEvent) => {
+      const target = event.target instanceof Element ? event.target : undefined;
+      if (event.button !== 0 || !(target instanceof HTMLCanvasElement) || !target.closest('.stage')) return;
+      swallow(event);
+      // The click that ends this press must not select an object in the view either.
+      window.addEventListener('pointerup', swallow, { capture: true, once: true });
+      window.addEventListener('click', swallow, { capture: true, once: true });
+      aiming?.();
+      const session = bench.session();
+      const world = session.world;
+      const { origin, direction } = session.edit.ray(event.clientX, event.clientY);
+      const ray = [origin, direction].map(v => [v[0]!, v[1]!, v[2]!] as const);
+      // Walls and ceiling cut away by the camera are not aimed at (what is behind them is).
+      const cut = session.edit.cutaway;
+      const point = pickHit({ entities: world.room.entities.filter(item => !cut.has(item.id)) }, ray[0]!, ray[1]!)?.point ?? hitHorizontal(ray[0]!, ray[1]!, world.player[1]!);
+      if (!point) { bench.report('Viser : rien sous le pointeur.'); bench.refresh(); return; }
+      const at = gesture.keys[index]!;
+      const head = world.body.head + ((at.neck ?? 0) + (at.lift ?? 0)) / 100;
+      const [yaw, pitch] = aimToward(world.player, world.heading, head, point);
+      // The key adds to the robot's own aim (at rest: none).
+      const degrees = (radians: number, base: number, bound: number) => {
+        const value = Math.round((radians - base) * 180 / Math.PI);
+        return { value: Math.max(-bound, Math.min(bound, value)), clamped: Math.abs(value) > bound };
+      };
+      const turn = degrees(yaw, world.body.aim[0], 90);
+      const lift = degrees(pitch, world.body.aim[1], 35);
+      const written = save(updateGesture(gestures(), gesture.id, item => ({ ...item, keys: item.keys.map((k, i) => (i === index ? { ...k, yaw: turn.value || undefined, headPitch: lift.value || undefined } : k)) })),
+        `R-01 regarde ce point à ${tidy(at.t)} s : tête tournée de ${turn.value}°, levée de ${lift.value}°${turn.clamped || lift.clamped ? ' (au bout de sa course : le point est hors de portée)' : ''}.`);
+      if (written) key = index;
+      bench.refresh();
+    };
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      swallow(event);
+      aiming?.();
+      bench.report('Viser : annulé.');
+      bench.refresh();
+    };
+    window.addEventListener('pointerdown', down, { capture: true });
+    window.addEventListener('keydown', keydown, { capture: true });
+    aiming = () => {
+      window.removeEventListener('pointerdown', down, { capture: true });
+      window.removeEventListener('keydown', keydown, { capture: true });
+      aiming = undefined;
+    };
+    bench.report('Viser : cliquez dans la vue l’endroit que R-01 doit regarder à cette clé (Échap : annuler).');
+    bench.refresh();
+  }
   function setHead(seconds: number | undefined) {
     if (!head) return;
     head.hidden = seconds === undefined;
@@ -325,9 +386,12 @@ export function mountGestures(bench: Workbench): GesturePanel {
     paste.disabled = copied === undefined;
     const rest = button('Repos', () => { if (replace(withPose(at, {}), `Clé à ${tidy(at.t)} s au repos.`)) bench.refresh(); }, 'Remet tous les canaux de cette clé à zéro (le robot au repos)');
     rest.dataset.animGestureRest = '';
+    const look = button('Viser', () => aim(gesture, key), 'Cliquez ensuite dans la vue : la tête de R-01 regarde ce point à cette clé (tourner et lever)');
+    look.dataset.animGestureAim = '';
+    look.setAttribute('aria-pressed', String(aiming !== undefined));
     box.append(el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Instant (s)'), when), el('label', { className: 'anim-field' }, el('span', {}, 'Arrivée'), ease)),
       el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Son'), sound)),
-      el('div', { className: 'anim-row' }, copy, paste, rest));
+      el('div', { className: 'anim-row' }, copy, paste, rest, look));
     for (const [group, title] of GROUPS) {
       box.append(el('div', { className: 'anim-sub' }, title));
       for (const channel of gestureChannels.filter(item => item.group === group)) {
@@ -434,6 +498,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
     },
     rest() {
       stop();
+      aiming?.();
       show(undefined);
     },
     perform(id) {

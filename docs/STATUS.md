@@ -1,5 +1,30 @@
 # État du prototype AGI-R
 
+## Animer : « Viser » pour une clé de geste de R-01 (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `8d104b7`. Document : docs/36 § 12.7.
+
+**État : implémenté et testé (unitaire, navigateur). Non qualifié matériel.**
+
+- **« Viser »** dans l'éditeur de clé : le clic suivant dans la vue tourne et lève la tête de la clé vers le point cliqué.
+  - Point visé : sur un objet (boîte la plus proche, murs coupés par la caméra exclus), sinon sur le sol.
+  - L'angle est pris depuis l'œil de R-01, à la hauteur du cou de la clé.
+  - Il est borné à la course de la tête ; le message prévient si le point est hors de portée.
+  - Les autres canaux de la clé restent. Une étape d'annulation.
+  - Échap ou le bouton à nouveau annule. Le clic ne choisit aucun objet dans la vue.
+- **Fonctions pures** :
+  - `aimToward` (`runtime/head-sight.ts`) : l'inverse exact de `headSight`, la ligne de visée du jeu ;
+  - `pickHit` (`runtime/editor-pick.ts`) : la règle de `pickEntity`, avec le point touché ; `pickEntity` est bâti dessus.
+- **Tests** :
+  - `tests/head-aim.test.ts` : 200 cas au hasard où la visée retrouve la direction exacte, signes (gauche +, haut +), point sur la boîte la plus proche ;
+  - `tests/e2e/robot-gestures.spec.ts` (4) : Échap, clic à gauche de R-01 cadré (tête à gauche), autres canaux gardés, Ctrl+Z.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe d'import ;
+  - vitest complet : 193 fichiers, 2 971 réussis, 2 ignorés ;
+  - `build` ; navigateur `robot-gestures` (4/4).
+- **Limites** : vise depuis la position de départ de R-01 dans la salle (celle de la vue d'édition).
+- **Prochaine tâche** : le glissement d'arête dans Meshs, ou un audit de robustesse des ateliers (chasse aléatoire sur Animer).
+
 ## Meshs : biseau arrondi (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `c781b37`. Document : docs/49 § 7.3 bis.
