@@ -1,0 +1,791 @@
+import { History } from '../../core/history';
+import {
+  assetFamilies, budgetAdvice, meshOf, migrateMeshAsset, newMeshAsset, summarize, subtree, type AssetMaterial, type AssetNode, type AssetResolver, type MeshAsset,
+} from '../../content/mesh-asset';
+import {
+  addMaterial, addMeshNode, applyTransform, arrayCircular, arrayLinear, dropToGround, duplicateNodes, editMesh, groupNodes, makeIndependent, materialUses,
+  mergeNodes, mirrorNode, nodesBounds, originToBase, removeMaterial, removeNodes, reparent, separateFaces, setProtected, shareMaterials, ungroup, updateMaterial, updateNode,
+} from '../../content/mesh-asset-edit';
+import { bounds, faceCenter, faceIndex, verticesOf, type EditableMesh, type Vec3 } from '../../geometry/mesh';
+import {
+  connectedFaces, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
+  mirror, moveAlongNormals, paintFaces, paintVertices, removeDegenerate, removeIsolated, rotateVertices, scaleVertices, setMaterial, setSmooth, translateVertices, unifyWinding,
+} from '../../geometry/operations';
+import { buildPrimitive, primitives, type PrimitiveId } from '../../geometry/primitives';
+import { diagnose } from '../../geometry/diagnostics';
+import { facesWithoutUv, projectBox, projectCylinder, projectPlanar } from '../../geometry/uv';
+
+/**
+ * The state of the Meshs atelier (docs/49 § 6–9) without DOM nor WebGL: the asset being edited,
+ * its undo history, the selection, the mode, and every command the toolbox, the inspector and the
+ * shortcuts call. A command takes the current document, returns a new one through the pure
+ * commands of `content/mesh-asset-edit` and `geometry/operations`, and is recorded in the history
+ * (one step, or merged with the previous one when it carries the same key: a drag, a slider).
+ * Errors are messages for the author; the document is unchanged.
+ */
+export const meshModes = [
+  { id: 'assemble', label: 'Assemblage', key: '1', hint: 'Ajouter, placer, grouper, dupliquer, fusionner des éléments' },
+  { id: 'model', label: 'Modélisation', key: '2', hint: 'Faces et sommets : extruder, inset, supprimer, miroir, souder' },
+  { id: 'paint', label: 'Peinture', key: '3', hint: 'Couleurs par face ou par sommet, matériaux industriels' },
+  { id: 'uv', label: 'UV', key: '4', hint: 'Projections boîte, plane, cylindrique ; damier de contrôle' },
+  { id: 'textures', label: 'Textures', key: '5', hint: 'Lot M08 : non disponible dans cette version' },
+  { id: 'optimize', label: 'Optimisation', key: '6', hint: 'Diagnostic, budget, nettoyage, matériaux partagés' },
+  { id: 'configure', label: 'Configuration', key: '7', hint: 'Rôle, solidité, famille, faces protégées, publication' },
+] as const;
+export type MeshMode = typeof meshModes[number]['id'];
+export type ElementMode = 'face' | 'vertex';
+
+export interface MeshSelection {
+  /** Selected nodes, in the order picked; `active` is the last one (the inspector's). */
+  readonly nodes: readonly string[];
+  readonly active?: string;
+  /** Faces and vertices of the active mesh node (Modélisation, Peinture, UV). */
+  readonly faces: readonly number[];
+  readonly vertices: readonly number[];
+}
+
+const EMPTY: MeshSelection = { nodes: [], faces: [], vertices: [] };
+/** Undo memory: about 32 Mio of documents (shared meshes are counted each time: a bound, not a measure). */
+const HISTORY_BUDGET = 32 * 1024 * 1024;
+const sizeOf = (asset: MeshAsset) => asset.nodes.reduce((total, node) => total + (node.mesh ? node.mesh.positions.length * 8 + node.mesh.faces.length * 64 : 64), 512);
+
+export interface MeshEditorOptions {
+  /** A fresh id for a new asset (random in the browser, fixed in tests). */
+  newId(): string;
+  now(): string;
+  /** Other assets of « Mes créations », for references and cycle checks. */
+  resolve?: AssetResolver;
+  clock?: () => number;
+}
+
+export class MeshEditorModel {
+  private history: History<MeshAsset>;
+  private listeners = new Set<(reason: string) => void>();
+  private savedDocument: MeshAsset | undefined;
+  selection: MeshSelection = EMPTY;
+  mode: MeshMode = 'assemble';
+  element: ElementMode = 'face';
+  /** Paint colour and material of « Peinture ». */
+  color = 0x6c7a83;
+  material = 0;
+  message = '';
+
+  constructor(private readonly options: MeshEditorOptions, asset?: MeshAsset) {
+    const initial = asset ?? newMeshAsset(options.newId(), 'Nouvel asset', options.now());
+    this.history = new History(initial, { limit: 120, budget: HISTORY_BUDGET, sizeOf, ...(options.clock ? { now: options.clock } : {}) });
+    this.savedDocument = asset;
+  }
+
+  get asset() { return this.history.document; }
+  get canUndo() { return this.history.canUndo; }
+  get canRedo() { return this.history.canRedo; }
+  get undoLabel() { return this.history.undoLabel; }
+  get redoLabel() { return this.history.redoLabel; }
+  /** Changed since it was last saved (or never saved). */
+  get dirty() { return this.history.document !== this.savedDocument; }
+  get historyBytes() { return this.history.bytes; }
+  get resolve() { return this.options.resolve; }
+
+  on(listener: (reason: string) => void) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private emit(reason: string) {
+    for (const listener of this.listeners) listener(reason);
+  }
+
+  report(message: string) {
+    this.message = message;
+    this.emit('message');
+  }
+
+  /** Loads another document (new history: the previous one belonged to the other asset). */
+  open(asset: MeshAsset, saved = true) {
+    const valid = migrateMeshAsset(asset);
+    this.history.reset(valid);
+    this.savedDocument = saved ? valid : undefined;
+    this.selection = EMPTY;
+    this.emit('document');
+  }
+
+  create(label = 'Nouvel asset') {
+    this.open(newMeshAsset(this.options.newId(), label, this.options.now()), false);
+  }
+
+  /**
+   * The document as it was saved (its new revision number): it replaces the current state without
+   * an undo step, the selection and the history stay.
+   */
+  markSaved(asset: MeshAsset) {
+    this.history.amend(asset);
+    this.savedDocument = asset;
+    this.emit('saved');
+  }
+
+  /**
+   * Runs a command. `key` merges consecutive changes of one gesture into one undo step.
+   * Returns false (and reports why) when the command was refused.
+   */
+  apply(label: string, change: (asset: MeshAsset) => MeshAsset | { asset: MeshAsset; select?: MeshSelection; message?: string }, key?: string): boolean {
+    try {
+      const result = change(this.asset);
+      const next = 'format' in result ? result : result.asset;
+      const select = 'format' in result ? undefined : result.select;
+      if (next === this.asset && !select) return true;
+      if (next !== this.asset) this.history.commit({ ...next, updatedAt: this.options.now() }, label, key);
+      this.selection = this.prune(select ?? this.selection);
+      this.message = ('format' in result ? undefined : result.message) ?? label;
+      this.emit('change');
+      return true;
+    } catch (error) {
+      this.report(error instanceof Error ? error.message : String(error));
+      return false;
+    }
+  }
+
+  /** Ends a merged gesture (pointer up, slider released). */
+  seal() { this.history.seal(); }
+
+  undo() {
+    if (!this.history.canUndo) return;
+    const label = this.history.undoLabel;
+    this.history.undo();
+    this.selection = this.prune(this.selection);
+    this.message = `Annulé : ${label}`;
+    this.emit('change');
+  }
+
+  redo() {
+    if (!this.history.canRedo) return;
+    this.history.redo();
+    this.selection = this.prune(this.selection);
+    this.message = `Rétabli : ${this.history.undoLabel}`;
+    this.emit('change');
+  }
+
+  /** Drops selected ids that no longer exist (after undo, a removal, a topology change). */
+  private prune(selection: MeshSelection): MeshSelection {
+    const ids = new Set(this.asset.nodes.map(node => node.id));
+    const nodes = selection.nodes.filter(id => ids.has(id));
+    const active = selection.active && ids.has(selection.active) ? selection.active : nodes[nodes.length - 1];
+    const mesh = active ? this.meshOf(active) : undefined;
+    const faces = mesh ? (() => { const present = faceIndex(mesh); return selection.faces.filter(face => present.has(face)); })() : [];
+    const count = mesh ? mesh.positions.length / 3 : 0;
+    const vertices = mesh ? selection.vertices.filter(v => v < count && mesh.faces.some(face => face.verts.includes(v))) : [];
+    return { nodes, ...(active ? { active } : {}), faces, vertices };
+  }
+
+  setMode(mode: MeshMode) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    this.emit('mode');
+  }
+
+  setElement(element: ElementMode) {
+    if (element === this.element) return;
+    // Faces become their vertices and back (vertices → faces they fully cover).
+    const mesh = this.activeMesh;
+    if (mesh && element === 'vertex') this.selection = { ...this.selection, vertices: verticesOf(mesh, this.selection.faces), faces: [] };
+    else if (mesh && element === 'face') {
+      const chosen = new Set(this.selection.vertices);
+      this.selection = { ...this.selection, faces: mesh.faces.filter(face => face.verts.every(v => chosen.has(v))).map(face => face.id), vertices: [] };
+    }
+    this.element = element;
+    this.emit('selection');
+  }
+
+  // ——— Selection ———
+
+  node(id: string | undefined): AssetNode | undefined {
+    return id ? this.asset.nodes.find(node => node.id === id) : undefined;
+  }
+
+  get active() { return this.node(this.selection.active); }
+
+  meshOf(id: string) {
+    const node = this.node(id);
+    return node ? meshOf(this.asset, node) : undefined;
+  }
+
+  get activeMesh(): EditableMesh | undefined {
+    return this.selection.active ? this.meshOf(this.selection.active) : undefined;
+  }
+
+  select(nodes: readonly string[], add = false) {
+    const list = add ? [...this.selection.nodes.filter(id => !nodes.includes(id)), ...nodes] : [...nodes];
+    // Toggling: Ctrl/Maj on an already selected node removes it.
+    const toggled = add && nodes.length === 1 && this.selection.nodes.includes(nodes[0]!) ? this.selection.nodes.filter(id => id !== nodes[0]) : list;
+    const active = toggled[toggled.length - 1];
+    const keep = active === this.selection.active;
+    this.selection = { nodes: toggled, ...(active ? { active } : {}), faces: keep ? this.selection.faces : [], vertices: keep ? this.selection.vertices : [] };
+    this.emit('selection');
+  }
+
+  selectElements(node: string, faces: readonly number[], vertices: readonly number[], add = false) {
+    const same = add && this.selection.active === node;
+    const toggle = (current: readonly number[], next: readonly number[]) => {
+      if (!same) return [...next];
+      const set = new Set(current);
+      for (const item of next) if (set.has(item) && next.length === 1) set.delete(item); else set.add(item);
+      return [...set];
+    };
+    const nodes = this.selection.nodes.includes(node) ? this.selection.nodes : [...(add ? this.selection.nodes : []), node];
+    this.selection = { nodes, active: node, faces: toggle(this.selection.faces, faces), vertices: toggle(this.selection.vertices, vertices) };
+    this.emit('selection');
+  }
+
+  selectAll() {
+    if (this.mode === 'assemble' || this.mode === 'configure' && !this.activeMesh) {
+      this.select(this.asset.nodes.filter(node => !node.parent).map(node => node.id));
+      return;
+    }
+    const mesh = this.activeMesh;
+    if (!mesh) return;
+    const allFaces = mesh.faces.map(face => face.id);
+    const all = this.element === 'face' ? this.selection.faces.length === allFaces.length : this.selection.vertices.length === verticesOf(mesh, allFaces).length;
+    this.selection = { ...this.selection, faces: this.element === 'face' && !all ? allFaces : [], vertices: this.element === 'vertex' && !all ? verticesOf(mesh, allFaces) : [] };
+    this.emit('selection');
+  }
+
+  /** The connected part of the active mesh around the selected faces (L). */
+  selectLinked() {
+    const mesh = this.activeMesh;
+    if (!mesh) return;
+    const seed = this.element === 'face' ? this.selection.faces : mesh.faces.filter(face => face.verts.some(v => this.selection.vertices.includes(v))).map(face => face.id);
+    const faces = connectedFaces(mesh, seed);
+    this.selection = { ...this.selection, faces: this.element === 'face' ? faces : [], vertices: this.element === 'vertex' ? verticesOf(mesh, faces) : [] };
+    this.emit('selection');
+  }
+
+  /** Faces of the active mesh with the same colour as `face` (pipette, select similar). */
+  selectSameColor(face?: number) {
+    const mesh = this.activeMesh;
+    const target = face ?? this.selection.faces[0];
+    if (!mesh || target === undefined) return;
+    const fallback = (item: { material: number }) => this.asset.materials[item.material]?.color ?? 0;
+    const found = mesh.faces.find(item => item.id === target);
+    if (!found) return;
+    this.selection = { ...this.selection, faces: facesOfColor(mesh, found.color ?? fallback(found), fallback), vertices: [] };
+    this.emit('selection');
+  }
+
+  selectMaterial(material: number) {
+    const mesh = this.activeMesh;
+    if (!mesh) return;
+    this.selection = { ...this.selection, faces: facesOfMaterial(mesh, material), vertices: [] };
+    this.emit('selection');
+  }
+
+  /** The vertices an operation acts on: chosen ones, or those of the chosen faces. */
+  private targetVertices(mesh: EditableMesh) {
+    return this.element === 'vertex' && this.selection.vertices.length ? [...this.selection.vertices] : verticesOf(mesh, this.selection.faces);
+  }
+
+  private needFaces() {
+    if (!this.selection.active || !this.activeMesh) throw new Error('Choisissez d’abord un mesh (clic dans la vue ou dans l’arborescence).');
+    if (!this.selection.faces.length) throw new Error('Choisissez des faces (mode Faces, clic ; Maj + clic pour ajouter).');
+    return { id: this.selection.active, faces: this.selection.faces };
+  }
+
+  private needMesh() {
+    if (!this.selection.active || !this.activeMesh) throw new Error('Choisissez d’abord un mesh (clic dans la vue ou dans l’arborescence).');
+    return this.selection.active;
+  }
+
+  private needNodes(min = 1) {
+    if (this.selection.nodes.length < min) throw new Error(min > 1 ? `Choisissez au moins ${min} éléments (Maj + clic).` : 'Choisissez d’abord un élément.');
+    return this.selection.nodes;
+  }
+
+  // ——— Assemblage ———
+
+  /** Adds a primitive resting on the ground at the centre (or `at`), selected. */
+  addPrimitive(id: PrimitiveId, values: Readonly<Record<string, number>> = {}, at?: Vec3) {
+    return this.addMesh(buildPrimitive(id, values, { color: this.color }), primitives[id].label, at, `Ajouter ${primitives[id].label}`);
+  }
+
+  addMesh(mesh: EditableMesh, label: string, at: Vec3 = [0, 0, 0], action = `Ajouter ${label}`) {
+    const box = bounds(mesh);
+    const lift = box ? -box.min[1] : 0;
+    return this.apply(action, asset => {
+      const made = addMeshNode(asset, mesh, label, { position: [at[0], at[1] + lift, at[2]] });
+      return { asset: made.asset, select: { nodes: [made.id], active: made.id, faces: [], vertices: [] }, message: `« ${label} » ajouté.` };
+    });
+  }
+
+  /**
+   * A kit element as an editable copy: its body takes the current material, its indicator
+   * (lamp, screen) an emissive material, added once if the asset has none.
+   */
+  addKit(mesh: EditableMesh, label: string, indicator: boolean) {
+    const box = bounds(mesh);
+    const lift = box ? -box.min[1] : 0;
+    return this.apply(`Ajouter ${label}`, asset => {
+      let next = asset;
+      let light = next.materials.findIndex(material => material.emissive !== undefined);
+      if (indicator && light < 0) {
+        const made = addMaterial(next, { label: 'Voyant', color: 0x5ee07a, roughness: 0.3, metalness: 0, emissive: 0x5ee07a });
+        next = made.asset;
+        light = made.index;
+      }
+      const body = Math.min(this.material, next.materials.length - 1);
+      const remapped = { ...mesh, faces: mesh.faces.map(face => ({ ...face, material: face.material === 1 && indicator ? light : body })) };
+      const made = addMeshNode(next, remapped, label, { position: [0, lift, 0] });
+      return { asset: made.asset, select: { nodes: [made.id], active: made.id, faces: [], vertices: [] }, message: `« ${label} » ajouté : une copie éditable, l’original du kit ne change pas.` };
+    });
+  }
+
+  /** A reference to another asset of the library (updated with it, never copied). */
+  addReference(source: MeshAsset) {
+    return this.apply(`Référencer ${source.label}`, asset => {
+      if (source.id === asset.id) throw new Error('Un asset ne peut pas se contenir lui-même.');
+      const made = addMeshNode(asset, { positions: [], faces: [], nextFace: 0 }, source.label);
+      const nodes = made.asset.nodes.map(node => {
+        if (node.id !== made.id) return node;
+        const { mesh: _mesh, ...rest } = node;
+        void _mesh;
+        return { ...rest, asset: { id: source.id, revision: source.revision } };
+      });
+      const next = { ...made.asset, nodes };
+      return { asset: migrateMeshAsset(next), select: { nodes: [made.id], active: made.id, faces: [], vertices: [] }, message: `« ${source.label} » référencé (révision ${source.revision}).` };
+    });
+  }
+
+  rename(id: string, label: string) {
+    return this.apply('Renommer', asset => updateNode(asset, id, { label: label.trim().slice(0, 40) || 'Élément' }));
+  }
+
+  transform(id: string, patch: Partial<Pick<AssetNode, 'position' | 'rotation' | 'scale'>>, key?: string) {
+    return this.apply('Transformer', asset => updateNode(asset, id, patch), key);
+  }
+
+  /** Moves the selected nodes by `delta` (a drag merges its moves with `key`). */
+  moveNodes(delta: Vec3, key?: string) {
+    const ids = this.needNodesSafe();
+    if (!ids) return false;
+    return this.apply('Déplacer', asset => ids.reduce((next, id) => {
+      const node = next.nodes.find(item => item.id === id)!;
+      if (node.locked) return next;
+      return updateNode(next, id, { position: node.position.map((value, k) => Math.round((value + delta[k]!) * 1e5) / 1e5) as Vec3 });
+    }, asset), key);
+  }
+
+  private needNodesSafe() {
+    // A child moves with its parent: only the top-most of the selected nodes move.
+    const chosen = new Set(this.selection.nodes);
+    const ids = this.selection.nodes.filter(id => {
+      let parent = this.node(id)?.parent;
+      while (parent) { if (chosen.has(parent)) return false; parent = this.node(parent)?.parent; }
+      return true;
+    });
+    if (!ids.length) { this.report('Choisissez d’abord un élément.'); return undefined; }
+    return ids;
+  }
+
+  setVisible(id: string, hidden: boolean) {
+    return this.apply(hidden ? 'Masquer' : 'Afficher', asset => updateNode(asset, id, { hidden: hidden ? true : undefined }));
+  }
+
+  setLocked(id: string, locked: boolean) {
+    return this.apply(locked ? 'Verrouiller' : 'Déverrouiller', asset => updateNode(asset, id, { locked: locked ? true : undefined }));
+  }
+
+  remove() {
+    const ids = this.needNodesSafe();
+    if (!ids) return false;
+    const label = ids.length > 1 ? `${ids.length} éléments` : `« ${this.node(ids[0])?.label} »`;
+    return this.apply('Supprimer', asset => ({ asset: removeNodes(asset, ids), select: EMPTY, message: `${label} supprimé(s) — Ctrl+Z pour revenir.` }));
+  }
+
+  duplicate(linked = false) {
+    const ids = this.needNodesSafe();
+    if (!ids) return false;
+    return this.apply(linked ? 'Dupliquer lié' : 'Dupliquer', asset => {
+      const made = duplicateNodes(asset, ids, linked, [0.1, 0, 0.1]);
+      return { asset: made.asset, select: { nodes: made.ids, active: made.ids[made.ids.length - 1]!, faces: [], vertices: [] },
+        message: linked ? 'Copie liée : elle suit la géométrie de l’original (une modification la rend indépendante).' : 'Copie indépendante.' };
+    });
+  }
+
+  independent() {
+    const id = this.selection.active;
+    if (!id) return this.report('Choisissez d’abord une copie liée.');
+    return this.apply('Rendre indépendant', asset => makeIndependent(asset, id));
+  }
+
+  group() {
+    return this.apply('Grouper', asset => {
+      const ids = this.needNodes(1);
+      const made = groupNodes(asset, ids);
+      return { asset: made.asset, select: { nodes: [made.id], active: made.id, faces: [], vertices: [] } };
+    });
+  }
+
+  ungroup() {
+    return this.apply('Dégrouper', asset => {
+      const id = this.selection.active;
+      const node = this.node(id);
+      if (!id || node?.kind !== 'group') throw new Error('Choisissez un groupe.');
+      const children = asset.nodes.filter(item => item.parent === id).map(item => item.id);
+      return { asset: ungroup(asset, id), select: { nodes: children, ...(children.length ? { active: children[children.length - 1]! } : {}), faces: [], vertices: [] } };
+    });
+  }
+
+  parent(id: string, parent: string | undefined) {
+    return this.apply('Changer de parent', asset => {
+      if (parent && subtree(asset, id).includes(parent)) throw new Error('Un élément ne peut pas devenir l’enfant de son propre descendant.');
+      if (parent && this.node(parent)?.kind !== 'group') throw new Error('Seul un groupe peut contenir des éléments.');
+      return reparent(asset, id, parent, true);
+    });
+  }
+
+  merge() {
+    return this.apply('Fusionner', asset => {
+      const ids = this.needNodes(2);
+      const made = mergeNodes(asset, ids);
+      return { asset: made.asset, select: { nodes: [made.id], active: made.id, faces: [], vertices: [] }, message: `${ids.length} meshes fusionnés en un seul (les faces gardent couleurs et protections).` };
+    });
+  }
+
+  applyTransform() {
+    return this.apply('Appliquer la transformation', asset => applyTransform(asset, this.needMesh()));
+  }
+
+  array(kind: 'linear' | 'circular', count: number, step: Vec3 = [0.5, 0, 0], linked = true) {
+    return this.apply(kind === 'linear' ? 'Répétition linéaire' : 'Répétition circulaire', asset => {
+      const id = this.needNodes(1)[this.selection.nodes.length - 1]!;
+      const made = kind === 'linear' ? arrayLinear(asset, id, count, step, linked) : arrayCircular(asset, id, count, linked);
+      return { asset: made.asset, select: { nodes: [id, ...made.ids], active: id, faces: [], vertices: [] }, message: `${made.ids.length} copie(s)${linked ? ' liées' : ''}.` };
+    });
+  }
+
+  mirrorCopy(axis: 0 | 1 | 2, linked = true) {
+    return this.apply('Copie miroir', asset => {
+      const id = this.needNodes(1)[this.selection.nodes.length - 1]!;
+      const made = mirrorNode(asset, id, axis, linked);
+      return { asset: made.asset, select: { nodes: [made.id], active: made.id, faces: [], vertices: [] } };
+    });
+  }
+
+  dropToGround() {
+    const ids = this.needNodesSafe();
+    if (!ids) return false;
+    return this.apply('Poser au sol', asset => dropToGround(asset, ids));
+  }
+
+  /** Aligns the selected nodes' boxes on the active one along an axis (min, centre or max). */
+  align(axis: 0 | 1 | 2, side: 'min' | 'center' | 'max') {
+    return this.apply('Aligner', asset => {
+      const ids = this.needNodes(2);
+      const reference = nodesBounds(asset, [this.selection.active!]);
+      if (!reference) throw new Error('L’élément actif n’a pas de géométrie visible.');
+      const value = (box: { min: number[]; max: number[] }) => (side === 'min' ? box.min[axis]! : side === 'max' ? box.max[axis]! : (box.min[axis]! + box.max[axis]!) / 2);
+      let next = asset;
+      for (const id of ids) {
+        if (id === this.selection.active) continue;
+        const box = nodesBounds(next, [id]);
+        const node = next.nodes.find(item => item.id === id)!;
+        if (!box || node.locked) continue;
+        const position = [...node.position] as Vec3;
+        position[axis] = Math.round((position[axis] + value(reference) - value(box)) * 1e5) / 1e5;
+        next = updateNode(next, id, { position });
+      }
+      return next;
+    });
+  }
+
+  originToBase() {
+    return this.apply('Origine au centre de la base', asset => originToBase(asset));
+  }
+
+  // ——— Modélisation ———
+
+  private editActive(label: string, edit: (mesh: EditableMesh) => EditableMesh, key?: string, select?: (mesh: EditableMesh) => Partial<MeshSelection>) {
+    return this.apply(label, asset => {
+      const id = this.needMesh();
+      const linked = !!this.node(id)?.link;
+      const next = editMesh(asset, id, edit);
+      const mesh = meshOf(next, next.nodes.find(node => node.id === id)!)!;
+      return { asset: next, select: { ...this.selection, ...(select ? select(mesh) : {}) }, ...(linked ? { message: `${label} — la copie liée est devenue indépendante.` } : {}) };
+    }, key);
+  }
+
+  extrude(distance: number) {
+    const { faces } = this.needFacesSafe() ?? {};
+    if (!faces) return false;
+    return this.editActive('Extruder', mesh => extrudeFaces(mesh, faces, distance));
+  }
+
+  inset(amount: number) {
+    const { faces } = this.needFacesSafe() ?? {};
+    if (!faces) return false;
+    return this.editActive('Inset', mesh => insetFaces(mesh, faces, amount));
+  }
+
+  pushPull(distance: number, key?: string) {
+    const { faces } = this.needFacesSafe() ?? {};
+    if (!faces) return false;
+    return this.editActive('Pousser / tirer', mesh => moveAlongNormals(mesh, faces, distance), key);
+  }
+
+  private needFacesSafe() {
+    try {
+      return this.needFaces();
+    } catch (error) {
+      this.report((error as Error).message);
+      return undefined;
+    }
+  }
+
+  /** Moves the chosen vertices (or the chosen faces' vertices) in the node's space. */
+  moveElements(delta: Vec3, key?: string) {
+    return this.editActive('Déplacer la sélection', mesh => {
+      const verts = this.targetVertices(mesh);
+      if (!verts.length) throw new Error('Choisissez des faces ou des sommets.');
+      return translateVertices(mesh, verts, delta);
+    }, key);
+  }
+
+  scaleElements(factor: Vec3, key?: string) {
+    return this.editActive('Mettre à l’échelle la sélection', mesh => {
+      const verts = this.targetVertices(mesh);
+      if (!verts.length) throw new Error('Choisissez des faces ou des sommets.');
+      return scaleVertices(mesh, verts, factor, this.pivotOf(mesh, verts));
+    }, key);
+  }
+
+  rotateElements(axis: 0 | 1 | 2, degrees: number, key?: string) {
+    return this.editActive('Tourner la sélection', mesh => {
+      const verts = this.targetVertices(mesh);
+      if (!verts.length) throw new Error('Choisissez des faces ou des sommets.');
+      const direction: Vec3 = [axis === 0 ? 1 : 0, axis === 1 ? 1 : 0, axis === 2 ? 1 : 0];
+      return rotateVertices(mesh, verts, direction, (degrees * Math.PI) / 180, this.pivotOf(mesh, verts));
+    }, key);
+  }
+
+  flatten(axis: 0 | 1 | 2) {
+    return this.editActive('Aplatir', mesh => {
+      const verts = this.targetVertices(mesh);
+      if (verts.length < 2) throw new Error('Choisissez au moins deux sommets (ou une face).');
+      return flattenVertices(mesh, verts, axis);
+    });
+  }
+
+  /** Centre of the selection (vertices' box centre), in the node's space. */
+  pivotOf(mesh: EditableMesh, verts = this.targetVertices(mesh)): Vec3 {
+    if (!verts.length) return [0, 0, 0];
+    const min: Vec3 = [Infinity, Infinity, Infinity];
+    const max: Vec3 = [-Infinity, -Infinity, -Infinity];
+    for (const v of verts) for (let k = 0; k < 3; k++) {
+      const value = mesh.positions[v * 3 + k]!;
+      min[k] = Math.min(min[k]!, value);
+      max[k] = Math.max(max[k]!, value);
+    }
+    return [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
+  }
+
+  deleteElements() {
+    if (this.element === 'vertex' && this.selection.vertices.length) {
+      const verts = this.selection.vertices;
+      return this.editActive('Supprimer des sommets', mesh => deleteVertices(mesh, verts), undefined, () => ({ vertices: [], faces: [] }));
+    }
+    const { faces } = this.needFacesSafe() ?? {};
+    if (!faces) return false;
+    return this.editActive('Supprimer des faces', mesh => deleteFaces(mesh, faces), undefined, () => ({ faces: [], vertices: [] }));
+  }
+
+  flip() {
+    const { faces } = this.needFacesSafe() ?? {};
+    if (!faces) return false;
+    return this.editActive('Inverser les normales', mesh => flipFaces(mesh, faces));
+  }
+
+  smooth(on: boolean) {
+    const { faces } = this.needFacesSafe() ?? {};
+    if (!faces) return false;
+    return this.editActive(on ? 'Ombrage lisse' : 'Ombrage plat', mesh => setSmooth(mesh, faces, on));
+  }
+
+  mirrorGeometry(axis: 0 | 1 | 2) {
+    return this.editActive('Miroir de la géométrie', mesh => mirror(mesh, axis, true), undefined, () => ({ faces: [], vertices: [] }));
+  }
+
+  weld(distance: number) {
+    let merged = 0;
+    const ok = this.editActive('Souder les sommets proches', mesh => {
+      const only = this.selection.faces.length || this.selection.vertices.length ? this.targetVertices(mesh) : undefined;
+      const result = mergeByDistance(mesh, distance, only);
+      merged = result.merged;
+      return result.merged ? result.mesh : mesh;
+    }, undefined, () => ({ vertices: [] }));
+    if (ok) this.report(merged ? `${merged} sommet(s) soudé(s) (distance ${distance} m).` : 'Aucun sommet à souder à cette distance.');
+    return ok;
+  }
+
+  fill() {
+    let made = 0;
+    const ok = this.editActive('Boucher les trous', mesh => {
+      const result = fillHoles(mesh, this.material, this.color);
+      made = result.faces.length;
+      return made ? result.mesh : mesh;
+    }, undefined, mesh => ({ faces: mesh.faces.slice(-made).map(face => face.id) }));
+    if (ok) this.report(made ? `${made} trou(s) bouché(s).` : 'Aucun bord ouvert : le mesh est fermé.');
+    return ok;
+  }
+
+  separate() {
+    return this.apply('Séparer', asset => {
+      const { id, faces } = this.needFaces();
+      const made = separateFaces(asset, id, faces);
+      return { asset: made.asset, select: { nodes: [made.id], active: made.id, faces: [], vertices: [] } };
+    });
+  }
+
+  // ——— Peinture et matériaux ———
+
+  paint(scope: 'selection' | 'object' = 'selection') {
+    const color = this.color;
+    if (scope === 'object') return this.editActive('Peindre l’élément', mesh => paintFaces(mesh, mesh.faces.map(face => face.id), color));
+    if (this.element === 'vertex' && this.selection.vertices.length) {
+      const verts = this.selection.vertices;
+      return this.editActive('Peindre des sommets', mesh => paintVertices(mesh, verts, color, face => face.color ?? this.asset.materials[face.material]?.color ?? 0));
+    }
+    const { faces } = this.needFacesSafe() ?? {};
+    if (!faces) return false;
+    return this.editActive('Peindre des faces', mesh => paintFaces(mesh, faces, color));
+  }
+
+  /** The colour under a face (pipette). */
+  pick(node: string, face: number) {
+    const mesh = this.meshOf(node);
+    const found = mesh?.faces.find(item => item.id === face);
+    if (!found) return;
+    this.color = found.color ?? this.asset.materials[found.material]?.color ?? this.color;
+    this.material = found.material;
+    this.report(`Couleur prélevée : #${this.color.toString(16).padStart(6, '0')}.`);
+  }
+
+  assignMaterial(material: number) {
+    const { faces } = this.needFacesSafe() ?? {};
+    if (!faces) return false;
+    return this.editActive('Affecter le matériau', mesh => setMaterial(mesh, faces, material));
+  }
+
+  addMaterial(material: AssetMaterial) {
+    return this.apply('Nouveau matériau', asset => {
+      const made = addMaterial(asset, material);
+      this.material = made.index;
+      return made.asset;
+    });
+  }
+
+  updateMaterial(index: number, patch: Partial<AssetMaterial>, key?: string) {
+    return this.apply('Modifier le matériau', asset => updateMaterial(asset, index, patch), key);
+  }
+
+  removeMaterial(index: number) {
+    return this.apply('Supprimer le matériau', asset => {
+      if (materialUses(asset, index)) throw new Error('Ce matériau est utilisé : affectez d’abord ses faces à un autre matériau.');
+      this.material = 0;
+      return removeMaterial(asset, index);
+    });
+  }
+
+  materialUses(index: number) { return materialUses(this.asset, index); }
+
+  // ——— UV ———
+
+  project(kind: 'box' | 'planar-x' | 'planar-y' | 'planar-z' | 'cylinder', density = 1) {
+    return this.editActive('Projection UV', mesh => {
+      const faces = this.selection.faces.length ? this.selection.faces : mesh.faces.map(face => face.id);
+      if (kind === 'box') return projectBox(mesh, faces, density);
+      if (kind === 'cylinder') return projectCylinder(mesh, faces, density);
+      return projectPlanar(mesh, faces, kind === 'planar-x' ? 0 : kind === 'planar-y' ? 1 : 2, density);
+    });
+  }
+
+  clearUv() {
+    return this.editActive('Retirer les UV', mesh => {
+      const chosen = new Set(this.selection.faces.length ? this.selection.faces : mesh.faces.map(face => face.id));
+      return { ...mesh, faces: mesh.faces.map(face => {
+        if (!chosen.has(face.id) || !face.uvs) return face;
+        const { uvs: _uvs, ...rest } = face;
+        void _uvs;
+        return rest;
+      }) };
+    });
+  }
+
+  uvMissing() {
+    const mesh = this.activeMesh;
+    return mesh ? facesWithoutUv(mesh).length : 0;
+  }
+
+  // ——— Optimisation ———
+
+  diagnostics() {
+    const mesh = this.activeMesh;
+    return mesh ? diagnose(mesh) : undefined;
+  }
+
+  summary() {
+    const summary = summarize(this.asset, this.options.resolve);
+    return { ...summary, budget: budgetAdvice(this.asset, summary.triangles), family: assetFamilies[this.asset.family] };
+  }
+
+  /** Cleaning of the active mesh: welding, degenerate faces, loose vertices, consistent winding. */
+  clean(distance = 0.0005) {
+    const report: string[] = [];
+    const ok = this.editActive('Nettoyer le mesh', mesh => {
+      let next = mesh;
+      const welded = mergeByDistance(next, distance);
+      if (welded.merged) { next = welded.mesh; report.push(`${welded.merged} sommet(s) soudé(s)`); }
+      const degenerate = removeDegenerate(next);
+      if (degenerate.removed) { next = degenerate.mesh; report.push(`${degenerate.removed} face(s) dégénérée(s) retirée(s)`); }
+      const winding = unifyWinding(next);
+      if (winding.flipped) { next = winding.mesh; report.push(`${winding.flipped} face(s) réorientée(s)`); }
+      const isolated = removeIsolated(next);
+      if (isolated.removed) { next = isolated.mesh; report.push(`${isolated.removed} sommet(s) isolé(s) retiré(s)`); }
+      return report.length ? next : mesh;
+    }, undefined, () => ({ faces: [], vertices: [] }));
+    if (ok) this.report(report.length ? `Nettoyage : ${report.join(', ')}.` : 'Rien à nettoyer : le mesh est propre.');
+    return ok;
+  }
+
+  shareMaterials() {
+    let removed = 0;
+    const ok = this.apply('Partager les matériaux identiques', asset => {
+      const result = shareMaterials(asset);
+      removed = result.removed;
+      return result.asset;
+    });
+    if (ok) this.report(removed ? `${removed} matériau(x) identique(s) partagé(s) : moins d’appels de dessin.` : 'Aucun matériau en double.');
+    return ok;
+  }
+
+  // ——— Configuration ———
+
+  configure(patch: Partial<Pick<MeshAsset, 'label' | 'family' | 'tags' | 'status'>> & { config?: Partial<MeshAsset['config']> }) {
+    return this.apply('Configurer l’asset', asset => migrateMeshAsset({ ...asset, ...patch, config: { ...asset.config, ...patch.config } }));
+  }
+
+  protect(on: boolean) {
+    const { id, faces } = this.needFacesSafe() ?? {};
+    if (!id || !faces) return false;
+    return this.apply(on ? 'Protéger des faces' : 'Retirer la protection', asset => ({
+      asset: setProtected(asset, id, faces, on),
+      message: on ? `${faces.length} face(s) protégée(s) : aucune optimisation ne les retirera.` : `${faces.length} face(s) libérée(s).`,
+    }));
+  }
+
+  /** Centre of the selected faces in world space (focus of the view). */
+  focusPoint(): Vec3 | undefined {
+    const mesh = this.activeMesh;
+    const id = this.selection.active;
+    if (!mesh || !id || !this.selection.faces.length) return undefined;
+    const faces = new Map(mesh.faces.map(face => [face.id, face]));
+    const centres = this.selection.faces.map(face => faceCenter(mesh, faces.get(face)!));
+    return centres.reduce((sum, c) => [sum[0] + c[0] / centres.length, sum[1] + c[1] / centres.length, sum[2] + c[2] / centres.length], [0, 0, 0] as Vec3);
+  }
+}

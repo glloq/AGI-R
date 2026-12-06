@@ -1,0 +1,371 @@
+import { Plane, Vector2, Vector3, type WebGLRenderer } from 'three';
+import { AssetViewportScene, type DisplayMode, type ViewPreset } from '../../rendering/mesh-asset/viewport-scene';
+import { nodesBounds } from '../../content/mesh-asset-edit';
+import { faceCenter, faceNormal, type Vec3 } from '../../geometry/mesh';
+import { invert, transformPoint } from '../../geometry/matrix';
+import { worldMatrix } from '../../content/mesh-asset';
+import type { MeshEditorModel } from './model';
+
+/** What the view borrows from the Studio: the room's renderer and canvas (no second WebGL context). */
+export interface ViewLease {
+  readonly renderer: WebGLRenderer;
+  readonly canvas: HTMLCanvasElement;
+  release(): void;
+}
+
+/**
+ * The view of the Meshs atelier (docs/49 § 11): the Studio's canvas moved into the atelier while
+ * it is open, a scene of its own, drawn only when something changed — at most 30 images per
+ * second while the author drags, none at rest (docs/03). The room keeps its state: its session is
+ * suspended, not closed, and gets its canvas back on « Fermer ».
+ *
+ * Mouse: left button on empty space turns around the asset, Maj + left draws a selection box,
+ * right or middle button pans, the wheel zooms. A click selects (Maj / Ctrl add); dragging a
+ * selected element moves it (Assemblage, Alt: vertically) or pushes its faces (Modélisation).
+ */
+export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: () => ViewLease | undefined) {
+  const scene = new AssetViewportScene();
+  const layer = document.createElement('div');
+  layer.className = 'mesh-view-input';
+  layer.tabIndex = 0;
+  layer.setAttribute('role', 'application');
+  layer.setAttribute('aria-label', 'Vue 3D de l’asset : clic pour choisir, glisser pour tourner, molette pour zoomer');
+  layer.dataset.meshView = '';
+  const box = document.createElement('div');
+  box.className = 'mesh-select-box';
+  box.hidden = true;
+  host.append(layer, box);
+
+  let lease: ViewLease | undefined;
+  let home: { parent: ParentNode; next: ChildNode | null; style: string } | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let last = 0;
+  let synced = false;
+  let disposed = false;
+  let interacting = false;
+  let snap = 0;
+
+  function attach() {
+    if (lease) return true;
+    lease = lend();
+    if (!lease) return false;
+    const { canvas } = lease;
+    home = { parent: canvas.parentNode!, next: canvas.nextSibling, style: canvas.style.cssText };
+    canvas.style.cssText = '';
+    host.prepend(canvas);
+    return true;
+  }
+
+  function detach() {
+    if (timer) clearTimeout(timer);
+    timer = undefined;
+    if (!lease) return;
+    const { canvas } = lease;
+    // The canvas goes back where the room had it, unless the room moved on (a new session took it).
+    if (home && canvas.parentNode === host && (home.parent as Node).isConnected) {
+      home.parent.insertBefore(canvas, home.next && home.next.parentNode === home.parent ? home.next : null);
+      canvas.style.cssText = home.style;
+    }
+    const current = lease;
+    lease = undefined;
+    home = undefined;
+    current.release();
+  }
+
+  const size = () => ({ width: Math.max(1, host.clientWidth), height: Math.max(1, host.clientHeight) });
+
+  function draw() {
+    timer = undefined;
+    if (disposed || !lease || host.hidden || !host.isConnected) return;
+    if (!synced) sync();
+    const { width, height } = size();
+    scene.render(lease.renderer, width, height);
+    last = performance.now();
+    host.dataset.meshFrames = String(scene.measured.frames);
+    host.dataset.meshCalls = String(scene.measured.calls);
+    host.dataset.meshTriangles = String(scene.measured.triangles);
+    stats?.(scene.measured);
+  }
+
+  /**
+   * Asks for one image: at rest it comes after 50 ms (20 FPS), during a gesture after 33 ms
+   * (the 30 FPS cap of docs/03). Asking again before it is drawn costs nothing.
+   */
+  function invalidate(content = false) {
+    if (content) synced = false;
+    if (timer || disposed) return;
+    const period = interacting ? 1000 / 30 : 1000 / 20;
+    timer = setTimeout(draw, Math.max(0, period - (performance.now() - last)));
+  }
+
+  function sync() {
+    const { selection } = model;
+    scene.sync(model.asset, {
+      nodes: new Set(selection.nodes), ...(selection.active ? { active: selection.active } : {}),
+      faces: new Set(model.mode === 'assemble' ? [] : selection.faces), vertices: new Set(model.mode === 'assemble' ? [] : selection.vertices),
+      showVertices: model.mode === 'model' && model.element === 'vertex',
+      showEdges: model.mode === 'model' || model.mode === 'uv' || (model.mode === 'paint' && model.element === 'vertex'),
+    }, model.resolve);
+    synced = true;
+  }
+
+  const ndc = (x: number, y: number) => {
+    const rect = layer.getBoundingClientRect();
+    return new Vector2(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2);
+  };
+  const local = (x: number, y: number) => {
+    const rect = layer.getBoundingClientRect();
+    return { x: x - rect.left, y: y - rect.top };
+  };
+
+  /** Element under the pointer: node, face, and the nearest vertex of that face (≤ 14 px). */
+  function hit(x: number, y: number) {
+    if (!synced) sync();
+    const found = scene.pick(ndc(x, y));
+    if (!found) return undefined;
+    const point = local(x, y);
+    let vertex: number | undefined;
+    const mesh = model.meshOf(found.node);
+    if (mesh && found.face !== undefined) {
+      const face = mesh.faces.find(item => item.id === found.face);
+      let best = 14;
+      for (const v of face?.verts ?? []) {
+        const screen = scene.project(found.node, [mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!], size());
+        const d = Math.hypot(screen.x - point.x, screen.y - point.y);
+        if (d < best) { best = d; vertex = v; }
+      }
+    }
+    return { ...found, vertex };
+  }
+
+  /** The top-level node to select for a hit (a click on a group's child selects the group in Assemblage). */
+  function selectable(id: string) {
+    if (model.mode !== 'assemble') return id;
+    let node = model.node(id);
+    while (node?.parent) {
+      const parent = model.node(node.parent);
+      if (!parent || model.selection.nodes.includes(id)) break;
+      node = parent;
+    }
+    return node?.id ?? id;
+  }
+
+  function click(x: number, y: number, add: boolean) {
+    const found = hit(x, y);
+    if (model.mode === 'paint' && pipette && found?.face !== undefined) {
+      model.pick(found.node, found.face);
+      pipette = false;
+      host.dataset.pipette = 'false';
+      return;
+    }
+    if (!found) {
+      if (!add) model.select([]);
+      return;
+    }
+    if (model.mode === 'assemble' || model.mode === 'configure' && !model.selection.active || found.face === undefined || !model.meshOf(found.node)) {
+      model.select([selectable(found.node)], add);
+      return;
+    }
+    if (model.element === 'vertex') {
+      if (found.vertex === undefined) { model.select([found.node], add && model.selection.active === found.node); return; }
+      model.selectElements(found.node, [], [found.vertex], add);
+    } else model.selectElements(found.node, [found.face], [], add);
+  }
+
+  /** Rectangle selection: nodes (Assemblage) or visible faces / vertices of the active mesh. */
+  function rectangle(a: { x: number; y: number }, b: { x: number; y: number }, add: boolean) {
+    const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
+    const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+    const inside = (p: { x: number; y: number; behind: boolean }) => !p.behind && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
+    const view = size();
+    const active = model.selection.active;
+    const mesh = active ? model.meshOf(active) : undefined;
+    if (model.mode === 'assemble' || !active || !mesh) {
+      const ids = model.asset.nodes.filter(node => !node.parent && !node.hidden).filter(node => {
+        const bounds = nodesBounds(model.asset, [node.id]);
+        if (!bounds) return false;
+        const centre = transformPoint(invert(worldMatrix(model.asset, node.id)), bounds.min.map((value, k) => (value + bounds.max[k]!) / 2) as Vec3);
+        return inside(scene.project(node.id, centre, view));
+      }).map(node => node.id);
+      model.select(ids, add);
+      return;
+    }
+    if (model.element === 'vertex') {
+      const used = new Set(mesh.faces.flatMap(face => face.verts));
+      const vertices = [...used].filter(v => {
+        const p = [mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!];
+        return inside(scene.project(active, p, view)) && scene.visible(active, p, view);
+      });
+      model.selectElements(active, [], add ? [...new Set([...model.selection.vertices, ...vertices])] : vertices, false);
+      return;
+    }
+    const faces = mesh.faces.filter(face => {
+      const centre = faceCenter(mesh, face);
+      const normal = faceNormal(mesh, face);
+      // Slightly off the face, so that the face itself does not hide its own centre.
+      const probe = [centre[0] + normal[0] * 1e-3, centre[1] + normal[1] * 1e-3, centre[2] + normal[2] * 1e-3];
+      return inside(scene.project(active, centre, view)) && scene.visible(active, probe, view);
+    }).map(face => face.id);
+    model.selectElements(active, add ? [...new Set([...model.selection.faces, ...faces])] : faces, [], false);
+  }
+
+  // ——— Pointer ———
+  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push'; x: number; y: number; moved: boolean; add: boolean; plane?: Plane; from?: Vector3; key: string; normal?: Vec3; screen?: Vector2 };
+  let drag: Drag | undefined;
+  let pipette = false;
+
+  layer.addEventListener('contextmenu', event => event.preventDefault());
+  layer.addEventListener('pointerdown', event => {
+    layer.focus({ preventScroll: true });
+    if (!attach()) return;
+    layer.setPointerCapture(event.pointerId);
+    const key = `drag-${++snap}`;
+    const add = event.shiftKey || event.ctrlKey || event.metaKey;
+    if (event.button === 1 || event.button === 2) { drag = { kind: 'pan', x: event.clientX, y: event.clientY, moved: false, add, key }; return; }
+    if (event.button !== 0) return;
+    if (event.shiftKey && !event.altKey) { drag = { kind: 'box', x: event.clientX, y: event.clientY, moved: false, add: event.ctrlKey || event.metaKey || event.shiftKey, key }; return; }
+    const found = hit(event.clientX, event.clientY);
+    // Dragging what is selected moves it.
+    if (found && model.mode === 'assemble' && model.selection.nodes.includes(selectable(found.node)) && !add) {
+      const vertical = event.altKey;
+      const normal = vertical ? scene.camera.getWorldDirection(new Vector3()).setY(0).normalize().negate() : new Vector3(0, 1, 0);
+      if (vertical && normal.lengthSq() < 1e-6) normal.set(0, 0, 1);
+      const plane = new Plane().setFromNormalAndCoplanarPoint(normal, found.point);
+      drag = { kind: 'move', x: event.clientX, y: event.clientY, moved: false, add, plane, from: found.point.clone(), key };
+      return;
+    }
+    if (found && model.mode === 'model' && model.element === 'face' && found.node === model.selection.active && found.face !== undefined && model.selection.faces.includes(found.face) && !add) {
+      const mesh = model.meshOf(found.node)!;
+      const face = mesh.faces.find(item => item.id === found.face)!;
+      const normal = faceNormal(mesh, face);
+      // Screen direction of the face normal: dragging along it pushes or pulls the faces.
+      const centre = faceCenter(mesh, face);
+      const view = size();
+      const a = scene.project(found.node, centre, view);
+      const b = scene.project(found.node, [centre[0] + normal[0] * 0.1, centre[1] + normal[1] * 0.1, centre[2] + normal[2] * 0.1], view);
+      const screen = new Vector2(b.x - a.x, b.y - a.y);
+      if (screen.lengthSq() > 4) {
+        drag = { kind: 'push', x: event.clientX, y: event.clientY, moved: false, add, key, normal, screen };
+        return;
+      }
+    }
+    drag = { kind: 'orbit', x: event.clientX, y: event.clientY, moved: false, add, key };
+  });
+  layer.addEventListener('pointermove', event => {
+    if (!drag) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    if (!drag.moved) { drag.moved = true; interacting = true; }
+    if (drag.kind === 'orbit') {
+      scene.orbit(dx * 0.008, dy * 0.008);
+      drag.x = event.clientX;
+      drag.y = event.clientY;
+      invalidate();
+    } else if (drag.kind === 'pan') {
+      scene.pan(dx, dy);
+      drag.x = event.clientX;
+      drag.y = event.clientY;
+      invalidate();
+    } else if (drag.kind === 'box') {
+      const a = local(drag.x, drag.y);
+      const b = local(event.clientX, event.clientY);
+      Object.assign(box.style, { left: `${Math.min(a.x, b.x)}px`, top: `${Math.min(a.y, b.y)}px`, width: `${Math.abs(a.x - b.x)}px`, height: `${Math.abs(a.y - b.y)}px` });
+      box.hidden = false;
+    } else if (drag.kind === 'move' && drag.plane && drag.from) {
+      const ray = scene.ray(ndc(event.clientX, event.clientY));
+      const point = ray.intersectPlane(drag.plane, new Vector3());
+      if (!point) return;
+      const delta = point.clone().sub(drag.from);
+      // Steps of 1 cm (Ctrl: free) keep the asset tidy for the game's grid.
+      const step = event.ctrlKey ? 0 : 0.01;
+      const snapped = delta.toArray().map(value => (step ? Math.round(value / step) * step : value)) as Vec3;
+      if (snapped.every(value => Math.abs(value) < 1e-9)) return;
+      model.moveNodes(snapped, drag.key);
+      drag.from.add(new Vector3(...snapped));
+    } else if (drag.kind === 'push' && drag.normal && drag.screen) {
+      const along = (dx * drag.screen.x + dy * drag.screen.y) / drag.screen.lengthSq() * 0.1;
+      const step = event.ctrlKey ? 0 : 0.005;
+      const distance = step ? Math.round(along / step) * step : along;
+      if (Math.abs(distance) < 1e-9) return;
+      model.pushPull(distance, drag.key);
+      drag.x = event.clientX;
+      drag.y = event.clientY;
+    }
+  });
+  const end = (event: PointerEvent) => {
+    if (!drag) return;
+    const current = drag;
+    drag = undefined;
+    interacting = false;
+    box.hidden = true;
+    if (layer.hasPointerCapture(event.pointerId)) layer.releasePointerCapture(event.pointerId);
+    if (current.kind === 'box' && current.moved) rectangle(local(current.x, current.y), local(event.clientX, event.clientY), current.add);
+    else if (!current.moved && event.type === 'pointerup' && (current.kind !== 'pan')) click(event.clientX, event.clientY, current.add);
+    if (current.kind === 'move' || current.kind === 'push') model.seal();
+    invalidate();
+  };
+  layer.addEventListener('pointerup', end);
+  layer.addEventListener('pointercancel', end);
+  layer.addEventListener('wheel', event => {
+    event.preventDefault();
+    scene.zoom(Math.exp(Math.sign(event.deltaY) * Math.min(0.25, Math.abs(event.deltaY) * 0.0015)));
+    invalidate();
+  }, { passive: false });
+
+  const resize = new ResizeObserver(() => invalidate());
+  resize.observe(host);
+  const unsubscribe = model.on(reason => { if (reason !== 'message' && reason !== 'saved') invalidate(true); });
+  let stats: ((measured: { calls: number; triangles: number; frames: number }) => void) | undefined;
+
+  return {
+    scene,
+    get leased() { return !!lease; },
+    /** Takes the Studio's canvas (atelier opened). False when the room view could not lend it. */
+    open() {
+      const ok = attach();
+      if (ok) {
+        synced = false;
+        invalidate(true);
+      }
+      return ok;
+    },
+    /** Gives the canvas back to the room (atelier closed, « Tester »). */
+    close: detach,
+    invalidate,
+    onStats(listener: typeof stats) { stats = listener; },
+    display(mode: DisplayMode) { scene.setDisplay(mode); invalidate(); },
+    view(preset: ViewPreset) { scene.view(preset); invalidate(); },
+    projection(orthographic: boolean) { scene.orthographic = orthographic; invalidate(); },
+    grid(visible: boolean) { scene.grid.visible = visible; invalidate(); },
+    /** Frames the selection (or the whole asset). */
+    frame() {
+      if (!synced) sync();
+      const ids = model.selection.nodes;
+      scene.frame(ids.length ? nodesBounds(model.asset, ids) : undefined);
+      invalidate();
+    },
+    pipette(on: boolean) { pipette = on; host.dataset.pipette = String(on); },
+    /** Catalogue picture (96 px) drawn with the lent renderer, then the view again. */
+    picture() {
+      if (!lease) return undefined;
+      if (!synced) sync();
+      const url = scene.picture(lease.renderer);
+      invalidate();
+      return url;
+    },
+    focus() { layer.focus({ preventScroll: true }); },
+    get element() { return layer; },
+    dispose() {
+      disposed = true;
+      unsubscribe();
+      resize.disconnect();
+      detach();
+      scene.dispose();
+      layer.remove();
+      box.remove();
+    },
+  };
+}
+
+export type MeshViewport = ReturnType<typeof mountViewport>;

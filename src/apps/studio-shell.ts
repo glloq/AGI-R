@@ -40,6 +40,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <button class="has-icon" type="button" data-animate-mode aria-pressed="false" title="Animer : l’atelier d’animation de la salle (comportements, timeline, robot, séquences et cinématiques)">${icon('film')}<span>Animer</span></button>
           <button class="has-icon" type="button" data-automate-mode aria-pressed="false" title="Automatiser : le câblage de la salle en graphe — ce qui déclenche quoi, de gauche à droite">${icon('chain')}<span>Automatiser</span></button>
           <button class="has-icon" type="button" data-terminals-mode aria-pressed="false" title="Terminaux : programmer les consoles et terminaux de la salle — dialogues, commandes, indices, réactions, test sans la salle 3D">${icon('terminal')}<span>Terminaux</span></button>
+          <button class="has-icon" type="button" data-meshes-mode aria-pressed="false" title="Meshs : créer et modifier des objets 3D low-poly (primitives, kit, modèles importés), les peindre, les vérifier et les publier dans le catalogue">${icon('mesh')}<span>Meshs</span></button>
         </div>
         <div class="studio-actions">
           <button class="icon-button has-icon" type="button" data-open-plan data-edit-only data-animate-hide aria-label="Plan" title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}</button>
@@ -144,6 +145,7 @@ ${floorPlanMarkup}
         <section class="anim-dock" data-anim-dock aria-label="Animation" hidden></section>
         <section class="auto-dock" data-auto-dock aria-label="Automatismes" hidden></section>
         <section class="term-dock" data-term-dock aria-label="Terminaux" hidden></section>
+        <section class="mesh-dock" data-mesh-dock data-atelier-keys aria-label="Meshs" hidden></section>
       </div>
     </section>`;
   host.querySelector('h1')!.textContent = title;
@@ -228,7 +230,7 @@ ${floorPlanMarkup}
   // Ateliers (docs/41): « Construire » is the editor itself, so it only has to close the atelier
   // that is open. Its pressed state mirrors the other segments'.
   const build = host.querySelector<HTMLButtonElement>('[data-atelier-build]')!;
-  const others = [...host.querySelectorAll<HTMLButtonElement>('[data-animate-mode], [data-automate-mode], [data-terminals-mode]')];
+  const others = [...host.querySelectorAll<HTMLButtonElement>('[data-animate-mode], [data-automate-mode], [data-terminals-mode], [data-meshes-mode]')];
   const pressed = () => others.find(other => other.getAttribute('aria-pressed') === 'true');
   build.onclick = () => pressed()?.click();
   const ateliers = new MutationObserver(() => build.setAttribute('aria-pressed', String(!pressed())));

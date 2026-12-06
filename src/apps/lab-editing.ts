@@ -11,6 +11,7 @@ import type { LevelDialog, LevelTab } from './level-dialog';
 import type { AnimationEditor } from './animation-editor';
 import type { AutomationEditor } from './automation-editor';
 import type { TerminalEditor } from './terminal-editor';
+import type { MeshEditor } from './mesh-editor';
 import { buildTemplate, roomTemplates, type TemplateId } from '../content/room-templates';
 import { imagePicker } from './image-picker';
 import { describeError } from '../content/validation-messages';
@@ -27,6 +28,8 @@ export interface LabEditingHost {
   active(): boolean;
   rebuild(room: Room, editable: boolean): void;
   readonly editLight: { get(): EditLight; set(mode: EditLight): void };
+  /** A model published by the atelier Meshs: listed in the catalogue, loaded for the room. */
+  modelPublished?(id: string): Promise<void>;
   /** A room made here (model, floor plan) keeps its own title and guide when played. */
   authored(room: { id: string; guide: string }): void;
 }
@@ -113,6 +116,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   async function animationMode() {
     if (automation?.on) await automation.setOn(false);
     if (terminals?.on) await terminals.setOn(false);
+    if (meshes?.on) await meshes.setOn(false);
     animationLoading ??= import('./animation-editor').then(({ mountAnimationEditor }) => mountAnimationEditor({
       host, editor, session: lab.session,
       restart: () => lab.rebuild(lab.session().world.room, false),
@@ -139,6 +143,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   async function automationMode() {
     if (animation?.on) await animation.setOn(false);
     if (terminals?.on) await terminals.setOn(false);
+    if (meshes?.on) await meshes.setOn(false);
     automationLoading ??= import('./automation-editor').then(({ mountAutomationEditor }) => mountAutomationEditor({
       host, editor, session: lab.session,
       // From the wiring to what is written in time: « Animer », on the animation a block commands.
@@ -163,6 +168,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   async function terminalsMode() {
     if (animation?.on) await animation.setOn(false);
     if (automation?.on) await automation.setOn(false);
+    if (meshes?.on) await meshes.setOn(false);
     terminalsLoading ??= import('./terminal-editor').then(({ mountTerminalEditor }) => mountTerminalEditor({ host, editor, session: lab.session }));
     terminals = await terminalsLoading;
     if (disposed) {
@@ -172,6 +178,25 @@ export function mountLabEditing(lab: LabEditingHost) {
     return terminals;
   }
   host.querySelector<HTMLButtonElement>('[data-terminals-mode]')!.onclick = async () => { await (await terminalsMode())?.toggle(); };
+  // Atelier « Meshs » (docs/49): the room's assets made, modelled and published, loaded on first use.
+  let meshes: MeshEditor | undefined;
+  let meshesLoading: Promise<MeshEditor> | undefined;
+  async function meshesMode() {
+    if (animation?.on) await animation.setOn(false);
+    if (automation?.on) await automation.setOn(false);
+    if (terminals?.on) await terminals.setOn(false);
+    meshesLoading ??= import('./mesh-editor').then(({ mountMeshEditor }) => mountMeshEditor({
+      host, editor, session: lab.session,
+      published: async id => { await lab.modelPublished?.(id); },
+    }));
+    meshes = await meshesLoading;
+    if (disposed) {
+      meshes.dispose();
+      return undefined;
+    }
+    return meshes;
+  }
+  host.querySelector<HTMLButtonElement>('[data-meshes-mode]')!.onclick = async () => { await (await meshesMode())?.toggle(); };
   // « Config Mesh » (ADR 0079), just above « Apparence »: collisions, light, shadows, visibility.
   const meshPanel = mountMeshPanel(host.querySelector<HTMLDetailsElement>('[data-mesh-config]')!, editor, on => {
     if (lab.active()) lab.session().setDebug({ colliders: on, zones: on, lights: false, optics: false });
@@ -292,6 +317,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       animation?.dispose();
       automation?.dispose();
       terminals?.dispose();
+      meshes?.dispose();
       settings.dispose();
       meshPanel.dispose();
       sceneTreePanel.dispose();

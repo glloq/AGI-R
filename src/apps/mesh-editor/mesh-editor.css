@@ -1,0 +1,99 @@
+/*
+ * Atelier « Meshs » of the Studio (docs/49 § 5): a page over the studio body — library and tree on
+ * the left, the 3D view (the room's own canvas, lent) with the mode's tools in the centre, the
+ * inspector on the right; a mode bar of 32 px above and a status bar of 24 px below. Usable from
+ * 1024 × 600: columns narrow, tool groups wrap, panels scroll.
+ */
+.studio-shell[data-meshes] .studio-body { position: relative; grid-template-columns: 0 0 minmax(0, 1fr) 0 0; }
+.studio-shell[data-meshes] [data-panel="left"], .studio-shell[data-meshes] [data-panel="right"],
+.studio-shell[data-meshes] .studio-splitter, .studio-shell[data-meshes] .studio-edge { display: none !important; }
+.mesh-dock { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; min-height: 440px; border: 1px solid var(--line); border-radius: 8px; background: #121c25; font-size: .8rem; overflow: hidden; }
+.mesh-dock[hidden], .mesh-dock [hidden] { display: none !important; }
+.mesh-dock button, .mesh-dock select, .mesh-dock input { font-size: .78rem; }
+.mesh-dock button { padding: 2px 7px; min-height: 24px; }
+.mesh-dock input:not([type="checkbox"]):not([type="color"]):not([type="file"]) { padding: 2px 4px; min-width: 0; }
+.mesh-dock output { position: static; padding: 0; background: none; color: #e3ecf1; pointer-events: auto; font-variant-numeric: tabular-nums; }
+.mesh-dock h3, .mesh-dock h4, .mesh-dock h5 { margin: 0; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.mesh-dock[data-busy="true"] { cursor: progress; }
+
+.mesh-header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.mesh-brand { font-weight: 700; color: var(--accent); }
+.mesh-title { flex: 1; min-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e3ecf1; }
+.mesh-header [data-mesh-publish] { border-color: #4f8f80; color: var(--accent); }
+
+.mesh-modes { display: flex; flex-wrap: nowrap; gap: 2px; height: 32px; align-items: center; padding: 0 6px; overflow-x: auto; border-bottom: 1px solid var(--line); background: #0f1820; }
+.mesh-modes button { border-radius: 5px; white-space: nowrap; }
+.mesh-modes button[aria-pressed="true"] { background: #273942; color: var(--accent); border-color: #4f8f80; }
+.mesh-modes .mesh-mode-off { opacity: .6; }
+
+.mesh-body { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(170px, 19%, 250px) minmax(0, 1fr) clamp(200px, 22%, 300px); }
+.mesh-left, .mesh-right { min-height: 0; overflow: hidden; background: #101921; }
+.mesh-left { display: flex; flex-direction: column; border-right: 1px solid var(--line); }
+.mesh-right { overflow-y: auto; border-left: 1px solid var(--line); padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+.mesh-library { flex: 1 1 58%; min-height: 0; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.mesh-tree-box { flex: 1 1 42%; min-height: 90px; overflow-y: auto; padding: 6px; border-top: 1px solid var(--line); }
+.mesh-section > summary { cursor: pointer; padding: 2px 0; color: #d3dfe6; }
+.mesh-items { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px 0 5px; }
+.mesh-item { flex: 1 1 calc(50% - 3px); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mesh-params { display: grid; gap: 3px; }
+.mesh-params:empty { display: none; }
+.mesh-params { padding: 5px; border: 1px solid #2c4a55; border-radius: 6px; background: #13232c; }
+.mesh-asset-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto; gap: 3px; align-items: center; width: 100%; }
+.mesh-asset-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mesh-asset-row img, .mesh-thumb { width: 32px; height: 32px; border-radius: 4px; background: #1c2a33; }
+.mesh-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(22px, 1fr)); gap: 3px; width: 100%; }
+.mesh-swatch { width: 100%; min-height: 22px !important; padding: 0 !important; border-radius: 4px; border: 1px solid #0008; }
+
+.mesh-tree { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 1px; }
+.mesh-tree-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 24px 24px; gap: 2px; align-items: center; border-radius: 4px; }
+.mesh-tree-row[aria-selected="true"] { background: #22343e; }
+.mesh-tree-row[data-active="true"] .mesh-tree-name { color: #ffcf85; }
+.mesh-tree-name { text-align: left; border: 0 !important; background: none !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mesh-tree-meta { color: var(--muted); font-size: .7rem; white-space: nowrap; }
+.mesh-tree-row > button:not(.mesh-tree-name) { padding: 0 !important; min-height: 20px; border: 0; background: none; }
+.mesh-empty { color: var(--muted); padding: 4px; }
+
+.mesh-center { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.mesh-bar { display: flex; align-items: flex-start; gap: 6px; padding: 3px 6px; border-bottom: 1px solid var(--line); background: #0f1820; }
+.mesh-tools { flex: 1; display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: center; min-width: 0; }
+.mesh-group, .mesh-segment { display: inline-flex; flex-wrap: wrap; gap: 2px; align-items: center; }
+.mesh-segment button[aria-pressed="true"] { background: #273942; color: var(--accent); }
+.mesh-camera { position: absolute; top: 4px; right: 4px; z-index: 2; display: flex; gap: 3px; align-items: center; padding: 2px 4px; border-radius: 6px; background: #0f1820cc; }
+.mesh-dock select { height: 24px; padding: 0 4px; }
+.mesh-camera select { width: auto; }
+.mesh-inline { display: inline-flex; gap: 3px; align-items: center; }
+.mesh-number { width: 58px; }
+.mesh-view { position: relative; flex: 1; min-height: 0; background: #16252c; overflow: hidden; }
+.mesh-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mesh-view-input { position: absolute; inset: 0; outline: none; touch-action: none; cursor: grab; }
+.mesh-view-input:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.mesh-view[data-pipette="true"] .mesh-view-input { cursor: crosshair; }
+.mesh-select-box { position: absolute; border: 1px dashed #ffb648; background: #ffb64822; pointer-events: none; }
+
+.mesh-box { display: grid; gap: 4px; padding: 6px; border: 1px solid #263844; border-radius: 6px; background: #0f1820; }
+.mesh-field { display: grid; grid-template-columns: minmax(70px, 38%) minmax(0, 1fr); gap: 4px; align-items: center; }
+.mesh-field > span { color: var(--muted); }
+.mesh-vector { grid-template-columns: minmax(70px, 38%) repeat(3, minmax(0, 1fr)); }
+.mesh-fact { display: flex; justify-content: space-between; gap: 6px; }
+.mesh-fact > span { color: var(--muted); }
+.mesh-row { display: flex; flex-wrap: wrap; gap: 3px; }
+.mesh-note { margin: 0; color: var(--muted); }
+.mesh-warning, .mesh-budget-refused { margin: 0; color: #ffb4a8; }
+.mesh-budget { margin: 0; }
+.mesh-budget-over { color: #ffd98a; }
+.mesh-budget-ok { color: var(--accent); }
+.mesh-material > summary { cursor: pointer; display: flex; gap: 6px; align-items: center; }
+.mesh-material > div, .mesh-material > label { margin-top: 3px; }
+.mesh-dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid #0008; }
+.mesh-published { margin: 0; padding-left: 16px; color: var(--muted); }
+
+.mesh-statusbar { display: flex; gap: 12px; align-items: center; height: 24px; padding: 0 8px; border-top: 1px solid var(--line); background: #0f1820; white-space: nowrap; overflow: hidden; }
+.mesh-status { color: var(--muted); font-variant-numeric: tabular-nums; }
+.mesh-message { flex: 1; overflow: hidden; text-overflow: ellipsis; color: #e3ecf1; }
+
+@media (max-width: 1100px) {
+  .mesh-body { grid-template-columns: 168px minmax(0, 1fr) 210px; }
+  .mesh-number { width: 50px; }
+  .mesh-tree-meta { display: none; }
+  .mesh-tree-row { grid-template-columns: minmax(0, 1fr) 22px 22px; }
+}

@@ -67,7 +67,7 @@ export class AssetViewportScene {
   distance = 2.2;
   private readonly root = new Group();
   private readonly overlays = new Group();
-  private readonly grid = new GridHelper(4, 40, 0x51626e, 0x2a3640);
+  readonly grid = new GridHelper(4, 40, 0x51626e, 0x2a3640);
   private readonly nodes = new Map<string, NodeEntry>();
   private materials: Material[] = [];
   private materialSource: MeshAsset['materials'] | undefined;

@@ -215,6 +215,12 @@ export function mount(host: HTMLElement) {
         rebuild,
         editLight: { get: () => editLight, set: mode => { editLight = mode; } },
         authored: room => { authored = room; },
+        // A model published by « Meshs »: « Mes modèles » lists it, the room can place it at once.
+        modelPublished: async id => {
+          await modelPanel.refresh();
+          const loaded = await models.ensure([id]);
+          if (loaded && active) session.applyModels(loaded.library);
+        },
       });
       // An imported model dropped from the catalogue is loaded and drawn at once.
       tools.editor.onChange(() => { if (active) dressModels(); });

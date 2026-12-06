@@ -78,6 +78,14 @@ export class History<T> {
     return this.current.document;
   }
 
+  /**
+   * Replaces the current state without a new step (bookkeeping the author did not do: a revision
+   * number written by a save). Undo still goes back to the previous step.
+   */
+  amend(document: T) {
+    this.current = { ...this.current, document };
+  }
+
   /** Forgets every step (a document opened or saved as new). */
   reset(document: T) {
     this.past = [];
