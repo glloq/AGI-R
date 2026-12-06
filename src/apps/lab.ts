@@ -293,7 +293,7 @@ export function mount(host: HTMLElement) {
    * One file per level (ADR 0091): the room, with the imported textures and models of this browser
    * it uses (models shipped with the game stay out: every AGI-R has them).
    */
-  async function exportLevel(room: Room, name: string, done: string, pretty = true) {
+  async function exportLevel(room: Room, name: string, done: string, game = false) {
     try {
       const [{ levelFile, textureIdsOf, modelIdsOf }, { bundledModel }] = await Promise.all([
         import('../content/room-bundle'), import('../content/bundled-models'),
@@ -318,8 +318,10 @@ export function mount(host: HTMLElement) {
         }
       }
       const file = levelFile(room, images, stored, shipped);
-      download(name, pretty && file.content === room ? JSON.stringify(room, null, 2) : JSON.stringify(file.content), 'application/json');
+      download(name, !game && file.content === room ? JSON.stringify(room, null, 2) : JSON.stringify(file.content), 'application/json');
       const carried = [file.images ? `${file.images} image(s)` : '', file.models ? `${file.models} modèle(s)` : ''].filter(Boolean).join(' et ');
+      // A room alone downloads silently for the editor (as before); the game export always reports; a file that carries or misses resources says so.
+      if (file.content === room && !game) return;
       editStatus.textContent = `${done}${carried ? ` avec ${carried}` : ''}${file.missing.length ? ` · ${file.missing.length} image(s) absente(s) de ce navigateur` : ''}${file.missingModels.length ? ` · ${file.missingModels.length} modèle(s) absent(s)` : ''}.`;
     } catch (error) {
       editStatus.textContent = describeError(error);
@@ -335,7 +337,7 @@ export function mount(host: HTMLElement) {
   host.querySelector<HTMLButtonElement>('[data-room-game-export]')!.onclick = () => {
     if (!active) return;
     const room = roomSchema.parse(gameTerminals(editing?.editor.document ?? session.world.room));
-    void exportLevel(room, `${room.id}-jeu.json`, `Salle « ${room.title} » exportée pour le jeu (sans données d’édition)`, false);
+    void exportLevel(room, `${room.id}-jeu.json`, `Salle « ${room.title} » exportée pour le jeu (sans données d’édition)`, true);
   };
   // Imported models (« Mes modèles »): a new one is loaded for the room, a changed one redraws it.
   const modelPanel = mountModels(host, {

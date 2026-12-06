@@ -43,8 +43,8 @@ export function mountModels(host: HTMLElement, context: {
   }
 
   async function open(options: Parameters<typeof import('./model-dialog')['openModelDialog']>[1]) {
-    // The Charger window is modal too: it closes so the importer is the only dialog.
-    host.querySelector<HTMLDialogElement>('[data-load]')?.close();
+    // The Ressources window is modal too: it closes so the importer is the only dialog.
+    host.querySelector<HTMLDialogElement>('[data-assets]')?.close();
     const { openModelDialog } = await import('./model-dialog');
     return openModelDialog(dialogHost, options);
   }
