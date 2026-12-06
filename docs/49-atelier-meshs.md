@@ -306,6 +306,19 @@ En Modélisation, l'outil **Coupe en boucle** (palette de la vue, touche C ; Ctr
 
 ![Coupe en boucle glissée à 55 % sur un cylindre (1366 × 768)](assets/meshs/meshs-1366x768-coupe-en-boucle.png)
 
+### 7.3 quinquies Coupe en boucle et Symétrie X (`mirroredLoopCuts`, 2026-12-06)
+
+Avec « Symétrie X » allumée en Modélisation, la coupe en boucle (Ctrl + R, bouton, clic dans la vue, « Position », « Nombre », « Écart ») est faite **et** son image de l'autre côté de X = 0 de l'élément, dans la même étape d'annulation. L'image d'une place p comptée depuis un bout de l'arête est la place p comptée depuis l'image de ce bout. Quatre cas, que le message nomme :
+
+| Cas | Exemple | Ce qui est coupé |
+|---|---|---|
+| L'image de l'arête est dans **un autre anneau** | une arête de x = 0 à 0,5 | les deux anneaux, aux places miroir (deux fois plus de boucles) |
+| L'anneau est **sa propre image**, pas la coupe | une arête qui traverse X = 0 | les places et leurs miroirs dans le même anneau : 30 % donne 30 % et 70 % ; 16 places au plus, sinon d'un seul côté |
+| La coupe est **sa propre image** | au milieu d'une arête qui traverse X = 0 ; un anneau parallèle au plan | rien de plus |
+| **Pas d'image** | mesh dissymétrique ; image croisée par la première coupe | un seul côté, et le message le dit |
+
+Tests : `tests/mesh-mirror-loop-cut.test.ts` (5 : les quatre cas, un cube coupé selon X, Y et Z toujours symétrique et fermé) ; le test de chaos de l'atelier allume et éteint Symétrie X entre ses coupes (invariants : mesh fermé, valide) ; navigateur, `meshs-edges.spec.ts` « Symétrie X — la coupe en boucle… » : l'arête du haut d'un cube coupée à 30 % donne 16 triangles de plus (deux boucles), 8 sans Symétrie X.
+
 ### 7.4 Diagnostics (`geometry/diagnostics.ts`)
 
 Sommets, arêtes, faces, triangles, sommets envoyés au GPU, matériaux, **bords ouverts, arêtes non manifold, normales incohérentes, faces dégénérées, non planes (> 1 mm), sommets isolés, en double**, fermé, octets GPU estimés. Tout est **calculé** ; seuls les appels de dessin de la vue sont **mesurés** (`renderer.info`).
@@ -662,7 +675,7 @@ Détail par fonction :
 
 - Couteau : trait droit ou ligne brisée de points posés à l'écran (abandonnée si la vue bouge) ; aimant sur les sommets et milieux d'arêtes seulement (pas sur une arête quelconque) ; angle contraint par pas de 15° à l'écran (pas dans l'espace du mesh) ; une coupe ne finit jamais au milieu d'une face.
 - Arêtes : biseau arrondi en arc quadratique (pas de réglage du profil) ; glissement d'arête par un curseur ou en glissant une arête choisie dans la vue (direction lue au début du geste) ; la coupe en boucle se place au glisser le long d'une arête ou par un pourcentage, jusqu'à 16 boucles en un geste (molette), régulièrement espacées sur une part réglable de l'arête (« Écart »), pas d'espacement libre boucle par boucle ; la boucle s'arrête aux pôles (sommets qui ne joignent pas quatre quads), comme dans les modeleurs usuels.
-- Symétrie X de la Modélisation : plan X = 0 de l'élément seulement (pas d'axe Y ou Z, pas d'un élément à l'autre) ; coupe en boucle, couteau et « Relier » ne sont pas reproduits de l'autre côté — « Miroir X » refait la moitié si besoin ; un élément sans image (mesh déjà dissymétrique) est fait d'un seul côté, sans avertissement autre que le compte du message.
+- Symétrie X de la Modélisation : plan X = 0 de l'élément seulement (pas d'axe Y ou Z, pas d'un élément à l'autre) ; la coupe en boucle est reproduite de l'autre côté (§ 7.3 quinquies), mais son aperçu dans la vue ne montre que l'anneau survolé ; couteau et « Relier » ne sont pas reproduits — « Miroir X » refait la moitié si besoin ; un élément sans image (mesh déjà dissymétrique) est fait d'un seul côté, sans avertissement autre que le compte du message.
 - Échelle au gizmo d'un élément tourné d'un angle quelconque : le facteur va à l'axe propre le plus proche de l'axe du monde (exact aux quarts de tour, le cas courant).
 - Paramètres d'une primitive choisis **avant** l'ajout ; ensuite le mesh est éditable mais n'est plus paramétrique.
 - Une référence verrouillée sur une révision lit la révision gardée si elle correspond, sinon la courante (une seule révision précédente est conservée).

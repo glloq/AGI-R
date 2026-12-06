@@ -1,5 +1,20 @@
 # État du prototype AGI-R
 
+## Meshs : Symétrie X reproduit la coupe en boucle de l'autre côté de X = 0 (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `db89b78`. Document : docs/49 § 7.3 quinquies.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- Avec Symétrie X allumée, la coupe en boucle est faite avec son image, en une étape d'annulation. Quatre cas : autre anneau, même anneau (places miroir), coupe déjà symétrique, pas d'image.
+- Fonction pure `mirroredLoopCuts` (`geometry/edges.ts`), appelée par `cutLoop` : le bouton, Ctrl + R, le clic dans la vue et la recoupe par « Position », « Nombre » ou « Écart » en profitent tous.
+- **Limite** : l'aperçu de la vue ne montre que l'anneau survolé ; couteau et « Relier » restent d'un seul côté.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ; import-graph `--check` 0 ;
+  - vitest complet : 202 fichiers, 3069 passés, 2 ignorés ; `mesh-mirror-loop-cut` (5) et chaos de l’atelier : 35 passés ;
+  - navigateur, deux travailleurs : `meshs-*.spec.ts` **38/38** (3,3 min).
+- **Prochaine tâche** : audit (aperçu de la coupe miroir, « Relier » en symétrie, autres données de salle réécrites sans leurs champs).
+
 ## Gestes de R‑01 perdus par six modifications : corrigé ; fichier d'animations v2 avec les gestes (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `9b23b57`. ADR 0103. Documents : docs/36 § 12.7, docs/40 § 10.

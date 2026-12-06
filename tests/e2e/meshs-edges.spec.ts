@@ -621,3 +621,54 @@ test('Meshs : couteau à angle contraint — Maj pendant le tracé ou Maj + clic
   await page.keyboard.press('Escape');
   await expect(host).not.toHaveAttribute('data-mesh-knife-path', /.*/);
 });
+
+test('Meshs : Symétrie X — la coupe en boucle d’une arête qui traverse X = 0 est faite aux deux places miroir', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="model"]').click();
+  const view = page.locator('[data-mesh-view]');
+  const host = page.locator('[data-mesh-viewport]');
+  const status = page.locator('[data-mesh-status]');
+  const message = page.locator('[data-mesh-message]');
+  await view.focus();
+  await page.keyboard.press('f');
+  await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
+  const bar = page.locator('[data-mesh-tools]');
+  await bar.getByRole('button', { name: 'Arête' }).click();
+  const triangles = Number(await status.getAttribute('data-triangles'));
+  // Up the middle column of the view: the top front edge, along X, across X = 0.
+  const point = await view.evaluate(layer => {
+    const rect = layer.getBoundingClientRect();
+    const owner = layer.closest<HTMLElement>('[data-mesh-viewport]')!;
+    const x = rect.left + rect.width / 2;
+    for (let y = rect.top + rect.height / 2; y > rect.top; y -= 2) {
+      layer.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, buttons: 0, bubbles: true }));
+      if (owner.dataset.meshHoverEdge) return { x, y };
+    }
+    return undefined;
+  });
+  expect(point, 'l’arête du haut éclairée').toBeDefined();
+  await page.mouse.click(point!.x, point!.y);
+  await expect(status).toContainText('1 arête(s)');
+  const at = bar.locator('[data-mesh-tool="loop-cut-at"]');
+  await at.fill('30');
+  await at.dispatchEvent('change');
+  const mirror = bar.locator('[data-mesh-model-mirror]');
+  if (!await mirror.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await mirror.click();
+  await expect(mirror).toHaveAttribute('aria-pressed', 'true');
+  // Two loops (30 % and its image, 70 %): 4 quads cut twice, 16 triangles more, one step.
+  await bar.locator('[data-mesh-action="loop-cut"]').click();
+  await expect(status).toHaveAttribute('data-triangles', String(triangles + 16));
+  await expect(message).toContainText('la même coupe de l’autre côté de X = 0');
+  await expect(host).not.toHaveAttribute('data-mesh-error', /.*/);
+  await page.locator('[data-mesh-undo]').click();
+  await expect(status).toHaveAttribute('data-triangles', String(triangles));
+  // Without Symétrie X: one loop only.
+  if (!await mirror.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await mirror.click();
+  await expect(mirror).toHaveAttribute('aria-pressed', 'false');
+  await page.mouse.click(point!.x, point!.y);
+  await bar.locator('[data-mesh-action="loop-cut"]').click();
+  await expect(status).toHaveAttribute('data-triangles', String(triangles + 8));
+});

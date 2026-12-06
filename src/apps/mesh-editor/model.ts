@@ -15,7 +15,7 @@ import { invert, transformPoint } from '../../geometry/matrix';
 import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, vertex as vertexOf, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
 import { bevelEdges, bevelVertices } from '../../geometry/bevel';
 import {
-  allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, growSelection, invertSelection, knifeCut, loopCut, loopCuts, loopCutShares, LOOP_CUT_MOST, slideEdges, splitEdges, verticesOfEdges, type CutPlane,
+  allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, growSelection, invertSelection, knifeCut, loopCut, loopCuts, loopCutShares, LOOP_CUT_MOST, mirroredLoopCuts, slideEdges, splitEdges, verticesOfEdges, type CutPlane, type LoopCutImage,
 } from '../../geometry/edges';
 import {
   colorDistance, colorRegion, connectedFaces, GeometryError, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
@@ -987,14 +987,19 @@ export class MeshEditorModel {
 
   private cutLoop(start: number, selection: MeshSelection, byElement = false) {
     let edges: number[] = [];
+    let image: LoopCutImage | undefined;
     const at = this.loopCutAt;
     const count = this.loopCutCount;
     const spread = this.loopCutSpread;
     const shares = this.loopCutShares;
+    const mirrored = this.modelMirror;
     const ok = this.editActive('Coupe en boucle', mesh => {
-      const result = count > 1 ? loopCuts(mesh, start, shares) : loopCut(mesh, start, at);
+      // « Symétrie X »: the cut and its image across X = 0 (docs/49 § 7.3 quinquies).
+      const both = mirrored ? mirroredLoopCuts(mesh, start, count > 1 ? shares : [at]) : undefined;
+      const result = both ?? (count > 1 ? loopCuts(mesh, start, shares) : loopCut(mesh, start, at));
       if (!result.edges.length) throw new GeometryError('Coupe en boucle : aucun quad autour de cette arête (il faut des faces à quatre côtés).');
       edges = result.edges;
+      image = both?.image;
       return result.mesh;
     }, undefined, mesh => {
       if (!byElement || this.element === 'edge') return { edges, faces: [], vertices: [] };
@@ -1004,9 +1009,13 @@ export class MeshEditorModel {
     });
     if (ok) {
       this.lastCut = { start, selection, after: this.asset, byElement };
-      this.report(count > 1
-        ? `Coupe en boucle : ${count} boucles ${spread === 1 && at === 0.5 ? 'régulières' : `régulièrement espacées sur ${Math.round(spread * 100)} % de l’arête, centrées à ${Math.round(at * 100)} %`}, ${edges.length / count} quad(s) coupé(s) en ${count + 1}.`
-        : `Coupe en boucle : ${edges.length} quad(s) coupé(s) en deux${at === 0.5 ? '' : `, à ${Math.round(at * 100)} %`}.`);
+      const side = image === 'ring' || image === 'other-ring' ? ' Symétrie X : la même coupe de l’autre côté de X = 0.'
+        : image === 'own' ? ' Symétrie X : la coupe est sa propre image.'
+          : image === 'none' ? ' Symétrie X : pas d’image de cette arête de l’autre côté de X = 0, coupe d’un seul côté.' : '';
+      const cut = image === 'ring' || image === 'other-ring' ? edges.length / 2 : edges.length;
+      this.report((count > 1
+        ? `Coupe en boucle : ${count} boucles ${spread === 1 && at === 0.5 ? 'régulières' : `régulièrement espacées sur ${Math.round(spread * 100)} % de l’arête, centrées à ${Math.round(at * 100)} %`}, ${cut / count} quad(s) coupé(s) en ${count + 1}.`
+        : `Coupe en boucle : ${cut} quad(s) coupé(s) en deux${at === 0.5 ? '' : `, à ${Math.round(at * 100)} %`}.`) + side);
     }
     return ok;
   }
