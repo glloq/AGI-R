@@ -25,6 +25,7 @@ Branche `claude/gifted-hopper-8nghgz`, partie de `main` après la fusion des fil
   - bouton « Vue » et touche V retirés (la vue se tourne seule vers une image) ;
   - « Défilement » déplacé dans « Réglages » (même clé de stockage) ;
   - clic sur la vue 3D : ferme la session, et le jeu ne reçoit pas ce clic ;
+  - partie 3D sans cadre de caméra ni étiquette de vue (« R-01 · VUE ARRIÈRE » retiré) ;
   - visage réel de la console (`paintFace`) dans l'avatar, peint au changement de visage seulement.
 - **M3** : tests, docs/50, ADR 0094, docs/47 mis à jour (« Apparence de l’écran », fermeture, plus de « Vue »).
 - **Vérifications** :
@@ -33,8 +34,8 @@ Branche `claude/gifted-hopper-8nghgz`, partie de `main` après la fusion des fil
   - `npm run build` réussi ;
   - navigateur : `terminals.spec.ts` (2 passés), puis 27 passés sur les specs liées (éditeur de terminaux, fils, formulaires, joueur, Ghost Protocol, humeur, capacités, « Tester » depuis les ateliers, réactions).
 - **Mesures** (par rapport à `main`) :
-  - CSS principal 58,06 → 66,70 kB (12,73 → 14,33 kB gzip) ;
-  - `terminal-ui` 14,41 → 14,73 kB ;
+  - CSS principal 58,06 → 65,38 kB (12,73 → 14,14 kB gzip) ;
+  - `terminal-ui` 14,41 → 14,32 kB ;
   - police : 0 requête avant l'ouverture du terminal, 2 après (16,24 + 15,90 kB).
 - **Limites** :
   - la bande basse des fenêtres étroites n'a pas été vérifiée en capture ;

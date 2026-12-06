@@ -181,14 +181,8 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
   }
   glass.append(history, waiting, choiceText, choices, bar);
   overlay.append(header, glass, footer);
-  /** The other side: the terminal seen by the camera, framed like a feed (nothing drawn in 3D). */
-  const feed = document.createElement('div');
-  feed.className = 'terminal-feed';
-  feed.setAttribute('aria-hidden', 'true');
-  feed.hidden = true;
-  const feedLabel = document.createElement('span');
-  feed.append(feedLabel);
-  host.append(overlay, feed);
+  // The other side is the 3D view alone: no camera frame, no label of the view (docs/50).
+  host.append(overlay);
 
   const items = new Map<number, HTMLLIElement>();
 
@@ -389,8 +383,6 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
     if (!force && key === framedKey) return;
     framedKey = key;
     overlay.dataset.terminalView = view;
-    feed.dataset.view = view;
-    feedLabel.textContent = `R-01 · ${view === 'shoulder' ? 'VUE ARRIÈRE' : view === 'screen' ? 'ÉCRAN' : 'VUE FIXE'}`;
     options.frame(camera(state.entity, state.engine, view));
   }
 
@@ -407,9 +399,7 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
     overlay.dataset.terminal = entity.id;
     const text = engine.program.approach?.camera.text ?? 0.6;
     overlay.style.setProperty('--terminal-text', `${Math.round(text * 100)}%`);
-    feed.style.setProperty('--terminal-text', `${Math.round(text * 100)}%`);
     overlay.dataset.terminalTheme = engine.program.theme;
-    feed.dataset.terminalTheme = engine.program.theme;
     // The face is drawn at the screen's density (once per session; then only when it changes).
     const density = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
     avatar.width = avatar.height = Math.round(FACE_SIZE * density);
@@ -422,7 +412,6 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
     shownRevision = -1;
     writing = undefined;
     overlay.hidden = false;
-    feed.hidden = false;
     // The screen lights up once (a short CSS animation, none with reduced motion).
     overlay.classList.add('is-booting');
     clearTimeout(bootTimer);
@@ -440,7 +429,6 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
     state = undefined;
     writing = undefined;
     overlay.hidden = true;
-    feed.hidden = true;
     framedKey = '';
     host.dataset.terminal = '';
     if (!current) return;
@@ -501,7 +489,7 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
   overlay.addEventListener('keyup', event => event.stopPropagation());
   history.addEventListener('click', () => finishWriting());
   quit.onclick = () => leave();
-  // A click beside the text (the 3D view, the feed) closes the session, as Échap. Caught before
+  // A click beside the text (the 3D view) closes the session, as Échap. Caught before
   // the game sees it: the same click does not also pick an object or turn the view.
   host.addEventListener('pointerdown', event => {
     if (state?.kind !== 'open' || overlay.contains(event.target as Node)) return;
@@ -581,7 +569,6 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
       clearTimeout(bootTimer);
       if (typeof window !== 'undefined') window.removeEventListener('resize', onResize);
       overlay.remove();
-      feed.remove();
       toast.remove();
     },
   };

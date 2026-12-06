@@ -54,8 +54,8 @@ test('console de maintenance : approche, écran partagé, commandes, demande con
   const box = (await overlay.boundingBox())!;
   expect(box.width / 1280).toBeGreaterThan(0.55);
   expect(box.width / 1280).toBeLessThan(0.65);
-  // The shot (docs/47 § 13): from behind the robot, the robot in the picture, the camera feed
-  // framed on the right; the messenger theme (docs/50); the robot's head turns to the screen (it
+  // The shot (docs/47 § 13): from behind the robot, the robot in the picture, the 3D view alone on
+  // the right (no camera frame, no label of the view: docs/50); the messenger theme; the robot's head turns to the screen (it
   // is below its eyes: the head looks down).
   await expect(overlay).toHaveAttribute('data-terminal-view', 'shoulder');
   await expect(overlay).toHaveAttribute('data-terminal-robot', 'shown');
@@ -66,7 +66,8 @@ test('console de maintenance : approche, écran partagé, commandes, demande con
   await expect(overlay.locator('.terminal-avatar')).toBeVisible();
   await expect(overlay.locator('footer')).not.toContainText('vue');
   await expect(input).toHaveAttribute('placeholder', 'Écris un message…');
-  await expect(page.locator('.terminal-feed')).toBeVisible();
+  await expect(page.locator('.terminal-feed')).toHaveCount(0);
+  await expect(page.getByText('VUE ARRIÈRE')).toHaveCount(0);
   const canvas = page.locator('canvas[data-robot-model]');
   await until(page, async () => Number((await canvas.getAttribute('data-head-aim'))?.split(',')[1]) < -0.08);
   // Progressive display, completed by the clock.

@@ -854,10 +854,10 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .announcement-tune { margin: 4px 0 0; font-family: ui-monospace, monospace; font-size: 17px; font-weight: 700; color: #ffd166; }
 
 /* Programmable terminals (docs/47 § 5, § 13): the text on the left over the canvas, in a CRT
-   bezel; the terminal drawn on the right by the same view, framed like a camera feed. Four themes
+   bezel; the terminal drawn on the right by the same view, with nothing over it (docs/50). Themes
    (data: `theme`). Old PCs: static gradients only (scanlines, vignette), small text glow, no blur
    filter, no animation but the opening, the cursor while a line is written and the wait. */
-.terminal-overlay, .terminal-feed, .term-preview {
+.terminal-overlay, .term-preview {
   --terminal-text: 60%;
   --t-bg: #04100c; --t-fg: #9ff5c4; --t-bright: #e2ffe9; --t-dim: #4f9a76; --t-accent: #7dffb2;
   --t-glow: rgb(80 255 160 / 0.35); --t-player: #fff1a8; --t-system: #8fd0ff; --t-error: #ff9a85;
@@ -892,7 +892,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
   /* Above the scene guide (stage-toast); room announcements (6) stay readable over it. */
   z-index: 5;
 }
-.terminal-overlay[hidden], .terminal-feed[hidden] { display: none; }
+.terminal-overlay[hidden] { display: none; }
 .terminal-overlay header { display: flex; align-items: center; gap: 8px; min-height: 26px; }
 .terminal-led { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--t-accent); box-shadow: 0 0 6px var(--t-glow); }
 .terminal-overlay[data-terminal-waiting='confirmation'] .terminal-led, .terminal-overlay[data-terminal-waiting='signal'] .terminal-led { background: #ffd27a; }
@@ -966,25 +966,6 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .terminal-overlay footer kbd {
   display: inline-block; margin-right: 2px; padding: 0 4px; border: 1px solid var(--t-bezel-edge); border-bottom-width: 2px;
   border-radius: 3px; font: inherit; color: #dfe9e4;
-}
-/* The terminal's side: corner marks and a label, like the robot's camera feed (DOM, no 3D). */
-.terminal-feed {
-  position: absolute; inset: 0 0 0 var(--terminal-text); z-index: 4; pointer-events: none;
-  --corner: var(--t-accent);
-  background:
-    linear-gradient(var(--corner), var(--corner)) 14px 14px / 22px 2px no-repeat,
-    linear-gradient(var(--corner), var(--corner)) 14px 14px / 2px 22px no-repeat,
-    linear-gradient(var(--corner), var(--corner)) calc(100% - 14px) 14px / 22px 2px no-repeat,
-    linear-gradient(var(--corner), var(--corner)) calc(100% - 14px) 14px / 2px 22px no-repeat,
-    linear-gradient(var(--corner), var(--corner)) 14px calc(100% - 14px) / 22px 2px no-repeat,
-    linear-gradient(var(--corner), var(--corner)) 14px calc(100% - 14px) / 2px 22px no-repeat,
-    linear-gradient(var(--corner), var(--corner)) calc(100% - 14px) calc(100% - 14px) / 22px 2px no-repeat,
-    linear-gradient(var(--corner), var(--corner)) calc(100% - 14px) calc(100% - 14px) / 2px 22px no-repeat;
-  opacity: 0.8;
-}
-.terminal-feed span {
-  position: absolute; left: 22px; top: 20px; padding: 1px 6px; font: 600 11px/1.4 ui-monospace, Consolas, monospace;
-  letter-spacing: 0.08em; color: var(--t-bg); background: var(--t-accent);
 }
 .terminal-toast {
   position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 4;
@@ -1115,8 +1096,6 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 /* Shortcuts, discreet. */
 .terminal-overlay[data-terminal-theme^='chat-'] footer { padding: 6px 14px 8px; background: var(--c-chat-color); color: var(--c-foot); font-size: 0.75rem; }
 .terminal-overlay[data-terminal-theme^='chat-'] footer kbd { color: var(--c-ink); background: var(--c-field); border: 2px solid var(--c-ink); border-radius: 6px; }
-.terminal-feed[data-terminal-theme^='chat-'] { --corner: #fff; }
-.terminal-feed[data-terminal-theme^='chat-'] span { padding: 2px 10px; border: 2.5px solid #222; border-radius: 999px; color: #222; background: #fff; }
 @media (max-width: 720px) {
   .terminal-overlay[data-terminal-theme^='chat-'] { border-right: 0; border-top: 4px solid var(--c-ink); }
 }
@@ -1130,7 +1109,6 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 @media (max-width: 720px) {
   /* Narrow screens: the text takes the bottom band, the terminal stays visible above. */
   .terminal-overlay { inset: auto 0 0 0; width: auto; height: 55%; border-right: 0; border-top: 2px solid var(--t-line); }
-  .terminal-feed { inset: 0 0 55% 0; }
 }
 /* « Config Mesh » (ADR 0079): the kind mark (scene tree and inspector) and the compact panel. */
 .mesh-kind, .tree-mark { display: inline-flex; flex: none; width: 14px; height: 14px; color: #9aa6ad; }

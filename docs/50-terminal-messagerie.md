@@ -20,9 +20,11 @@
 | Bas | **💡** (s'il y a des indices), champ arrondi « Écris un message… », **➤ Envoyer** | « Indice », champ, ▸ |
 | Aide | Entrée, ↑ ↓, Espace, Échap (plus de « V vue ») | idem |
 
-Pour **fermer** : ✕, Échap, ou **un clic à côté du texte** (la vue 3D, le cadre de la caméra). Le jeu ne voit pas ce clic : il ne choisit pas d'objet et ne tourne pas la vue. Une conversation en cours reprend à la connexion suivante.
+Pour **fermer** : ✕, Échap, ou **un clic à côté du texte** (sur la vue 3D). Le jeu ne voit pas ce clic : il ne choisit pas d'objet et ne tourne pas la vue. Une conversation en cours reprend à la connexion suivante.
 
 Le **défilement lettre par lettre** est une case de « Réglages » : « Texte des terminaux lettre par lettre ». Le choix déjà fait par le joueur est gardé (même clé). Un clic ou Espace affichent la ligne d'un coup.
+
+La **partie 3D** n'a plus de cadre de caméra (coins) ni d'étiquette « R-01 · VUE ARRIÈRE / ÉCRAN » : on n'y voit que le terminal.
 
 La **vue** n'a plus de bouton ni de touche V. Elle suit le programme (`approach.camera.view`) et se tourne seule vers l'écran quand une image s'affiche (docs/47 § 13).
 
@@ -63,6 +65,7 @@ La **vue** n'a plus de bouton ni de touche V. Elle suit le programme (`approach.
   - « Écris un message… » ;
   - **Envoyer** au clic ;
   - image puis retour de la vue sans bascule ;
+  - plus de cadre de caméra ni d'étiquette de vue ;
   - **clic sur la vue 3D qui ferme**, la main rendue au jeu, et rien de rouvert ensuite.
 - Specs liées relancées (27 passés) :
   - éditeur de terminaux ;
@@ -79,8 +82,8 @@ La **vue** n'a plus de bouton ni de touche V. Elle suit le programme (`approach.
 
 - Police, mesurée dans le navigateur (démo) : 0 requête avant l'ouverture du terminal, 2 après (`fredoka-latin-500` 16,24 kB, `-700` 15,90 kB).
 - Build par rapport à `main` :
-  - CSS principal : 58,06 → 66,70 kB (12,73 → 14,33 kB gzip) ;
-  - `terminal-ui` : 14,41 → 14,73 kB (5,76 → 5,88 kB gzip).
+  - CSS principal : 58,06 → 65,38 kB (12,73 → 14,14 kB gzip) ;
+  - `terminal-ui` : 14,41 → 14,32 kB (5,76 kB gzip).
 - Aucun rendu supplémentaire ni travail par image ; l'avatar n'est peint qu'au changement de visage.
 
 ## 6. Limites

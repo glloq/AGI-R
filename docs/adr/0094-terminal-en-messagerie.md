@@ -23,12 +23,13 @@ Il demande aussi que l'en-tête ne garde que le bouton fermer, qu'un clic à cô
    - Les thèmes messagerie font du voyant un avatar où le **vrai visage de la console** (`paintFace`) est dessiné dans un petit canevas 2D, seulement quand le visage change.
 3. **Plus de bascule de vue** : bouton, touche V et aide « V vue » sont retirés. La vue reste celle du programme et se tourne seule vers l'écran quand une image s'affiche (docs/47 § 13).
 4. **Défilement lettre par lettre** : c'est maintenant une case de « Réglages », avec la même clé du navigateur, donc le choix du joueur est gardé. Un clic ou Espace affichent toujours la ligne d'un coup.
-5. **Fermer par un clic à côté du texte** (vue 3D, cadre de la caméra) : le clic est pris en phase de capture et arrêté, le jeu ne le voit pas. Le même clic ne choisit donc pas un objet et ne tourne pas la vue. La session se ferme comme avec Échap, et une conversation en cours reprend à la connexion suivante.
-6. **Police** : Fredoka (SIL OFL 1.1, latin, graisses 500 et 700 ; 16,24 + 15,90 kB), dans `src/assets/fonts` avec sa licence. Elle n'est demandée par le navigateur qu'à l'affichage d'un thème messagerie : mesuré, 0 requête avant l'ouverture, 2 après.
+5. **Fermer par un clic à côté du texte** (sur la vue 3D) : le clic est pris en phase de capture et arrêté, le jeu ne le voit pas. Le même clic ne choisit donc pas un objet et ne tourne pas la vue. La session se ferme comme avec Échap, et une conversation en cours reprend à la connexion suivante.
+6. **La partie 3D sans habillage** : les coins de caméra et l'étiquette de la vue (« R-01 · VUE ARRIÈRE ») sont retirés. On n'y voit que le terminal.
+7. **Police** : Fredoka (SIL OFL 1.1, latin, graisses 500 et 700 ; 16,24 + 15,90 kB), dans `src/assets/fonts` avec sa licence. Elle n'est demandée par le navigateur qu'à l'affichage d'un thème messagerie : mesuré, 0 requête avant l'ouverture, 2 après.
 
 ## Conséquences
 
 - Pas de rendu en plus et pas de travail par image : fond à points, bulles, ombres décalées et contours sont statiques, sans flou ni animation continue. L'avatar n'est redessiné que lorsque le visage change.
 - Les quatre anciens thèmes gardent leur style, avec le nouvel en-tête et la nouvelle barre du bas.
 - La saisie reste du texte (`textContent`), jamais du HTML. Les réponses ne sont pas protégées contre l'inspection du navigateur ; rien ne change sur ce point.
-- Mesuré par rapport à `main` : CSS principal 58,06 → 66,70 kB (12,73 → 14,33 kB gzip) ; module `terminal-ui` 14,41 → 14,73 kB (5,76 → 5,88 kB gzip) ; plus les deux fichiers de police, chargés seulement à l'affichage d'un thème messagerie.
+- Mesuré par rapport à `main` : CSS principal 58,06 → 65,38 kB (12,73 → 14,14 kB gzip) ; module `terminal-ui` 14,41 → 14,32 kB (5,76 kB gzip) ; plus les deux fichiers de police, chargés seulement à l'affichage d'un thème messagerie.
