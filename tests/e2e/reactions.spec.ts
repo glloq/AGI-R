@@ -3,7 +3,7 @@
 // journal, « Câblage avancé » pour le graphe.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { selectEntity } from './helpers';
+import { selectEntity, switchMode } from './helpers';
 
 const shots = process.env.AGI_R_AUTO_SHOTS;
 async function shot(page: Page, testInfo: { outputPath: (name: string) => string }, name: string) {
@@ -15,7 +15,7 @@ async function openReactions(page: Page, scene: string, size = { width: 1440, he
   await page.setViewportSize(size);
   await page.goto(`./?page=sandbox&scene=${scene}`);
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
 }
@@ -131,7 +131,7 @@ test('réactions : modèle, mémoire, puis le test — réaction en cours, actio
   await expect(page.locator('[data-rx-warnings]')).toContainText('n’est lue par aucune réaction');
 
   // 3. The test: the same panel, read-only, with what runs.
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
   await expect(page.locator('[data-rx-journal]')).toBeVisible();
   await page.locator('[data-rx-tab="reactions"]').click();
@@ -152,7 +152,7 @@ test('réactions : modèle, mémoire, puis le test — réaction en cours, actio
   await page.locator('[data-rx-tab="memories"]').click();
   await expect(page.locator('[data-rx-memory="presses"]')).toContainText('= 0');
   // Back to the atelier: the card is editable again.
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit');
   await expect(card.locator('[data-key="label"]')).toBeEnabled();
 });
@@ -247,7 +247,7 @@ test('réactions : sélection, « + action » à sa place, dupliquer, glisser, i
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
   await expect(page.locator('[data-rx-reaction="open-hall"]')).toHaveAttribute('data-running', '');
   await expect(page.locator('[data-rx-log]')).toContainText('lancée à la main');
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit');
 
   // 6. « Construire »: the inspector says which reactions name the object, and opens them.

@@ -234,8 +234,9 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
   .anim-logic, .anim-diag { grid-template-columns: minmax(0, 1fr); }
   .anim-tabs { margin-left: 0; }
 }
-/* While the level plays, the dock keeps its tabs and messages only: the test tools are in the pane. */
-.studio-shell[data-animate="test"] .anim-dock > header.anim-bar,
+/* While the level plays, the dock keeps its tabs and messages only: the test tools are in the pane.
+   It starts folded (the game comes first); its fold button stays, to unfold the test tools. */
+.studio-shell[data-animate="test"] .anim-dock > header.anim-bar > :not([data-anim-collapse]):not(.anim-gap),
 .studio-shell[data-animate="test"] .anim-bar-pose > :not(.anim-tabs):not(.anim-message):not([data-anim-collapse]) { display: none; }
 .studio-shell[data-animate="test"] .anim-bar-pose { padding-top: 2px; }
 

@@ -261,7 +261,10 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   }
   async function playRoom() {
     await setOn(false);
-    if (editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')?.click();
+    if (editor.editing) {
+      resume = true;
+      host.querySelector<HTMLButtonElement>('[data-edit-mode]')?.click();
+    }
   }
 
   /** From a checker item (or a path) to its tab and element. */
@@ -597,6 +600,16 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     render();
   });
 
+  // « Tester » (or « Tester dans la salle »): the page steps aside while the level plays — it would
+  // cover the whole game — and comes back with « Éditer ».
+  let resume = false;
+  const modeWatch = new MutationObserver(() => {
+    if (!editor.editing && on) { resume = true; void setOn(false); }
+    else if (editor.editing && resume && !on) { resume = false; void setOn(true); }
+  });
+  const modeButton = host.querySelector('[data-edit-mode]');
+  if (modeButton) modeWatch.observe(modeButton, { attributes: true, attributeFilter: ['aria-pressed'] });
+
   async function setOn(value: boolean) {
     if (value === on) return;
     if (value) {
@@ -649,6 +662,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       if (target) { current = target.id; tab = 'general'; render(); }
     },
     dispose() {
+      modeWatch.disconnect();
       void setOn(false);
       stop();
       test.dispose();

@@ -1,5 +1,19 @@
 # État du prototype AGI-R
 
+## « Tester » depuis un atelier : le jeu prend la fenêtre (2026-12-06)
+
+Base `c5a365a` (`main`), branche `claude/gifted-hopper-8nghgz`.
+
+**État : corrigé et testé (navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Constat (signalé par l'auteur)** : « Tester » depuis « Terminaux » laissait la page couvrir tout le jeu, vide (« Aucun terminal programmé ») ; depuis « Animer » ou « Automatiser », le panneau gardait le bas de l'écran (journal, signaux, graphe).
+- **Correctif** :
+  - « Terminaux » s'efface pendant le test (y compris par « Tester dans la salle ») et revient avec « Éditer » (`src/apps/terminal-editor/index.ts`, observation du bouton Éditer / Tester) ;
+  - « Animer » et « Automatiser » replient leur panneau en une barre à chaque test ; le bouton de repli déplie les outils de test à la demande ; le repli choisi par l'auteur en édition est inchangé (`dockFolded()` dans les deux ateliers ; CSS d'« Animer » : le bouton de repli reste visible pendant le test).
+- **Tests** : nouveau `tests/e2e/test-from-ateliers.spec.ts` (1 440 × 900 et 1 366 × 768 : vue ≥ 80 % de la hauteur, Terminaux masqué puis rouvert, panneaux repliés puis dépliés) ; aide `switchMode` (`tests/e2e/helpers.ts`) qui déplie les outils de test dans les 32 passages des tests d'« Animer », d'« Automatiser » et des réactions qui s'en servent.
+- **Vérifications** : `npm run typecheck`, `npm run lint` : aucune erreur ; `npx vitest run --maxWorkers=2` : 175 fichiers, 2 718 passés, 2 ignorés ; navigateur : `animation-editor`, `automation-editor`, `reactions` : **31 passés** ; `test-from-ateliers`, `studio-header`, `terminal-editor`, `terminal-forms`, `terminals` : **9 passés**. Avant adaptation des tests, 13 tests de ces ateliers échouaient (ils supposaient le panneau ouvert pendant le test).
+- **Docs** : guide d'Automatiser (docs/42) et atelier d'animation (docs/39) mis à jour.
+
 ## Correctif CI après la fusion des terminaux : barre du haut sur une ligne en 1 440 px (2026-12-05)
 
 Base `f2054ed` (fusion de glloq/AGI-R#8 dans `main`).
