@@ -4,7 +4,7 @@ import { nodesBounds } from '../../content/mesh-asset-edit';
 import { edgeEnds, edgeKey, faceCenter, faceNormal, type Vec3 } from '../../geometry/mesh';
 import { edgesOfFaces } from '../../geometry/edges';
 import { invert, transformPoint } from '../../geometry/matrix';
-import { worldMatrix } from '../../content/mesh-asset';
+import { subtree, worldMatrix } from '../../content/mesh-asset';
 import type { MeshEditorModel } from './model';
 import { mountViewTools, type ToolDrag } from './view-tools';
 import { mountCameraBar } from '../editor-camera-bar';
@@ -537,6 +537,23 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     view(preset: ViewPreset) { scene.view(preset); cameraBar.sync(); invalidate(); },
     projection(orthographic: boolean) { scene.orthographic = orthographic; invalidate(); },
     grid(visible: boolean) { scene.grid.visible = visible; invalidate(); },
+    /** « Rayons X »: see and choose through the surfaces (a rectangle then takes hidden faces and points too). */
+    xray(on: boolean) { scene.setXray(on); host.dataset.meshXray = String(on); invalidate(); },
+    /**
+     * « Isoler »: only the chosen elements (and what they hold) are drawn, until it is turned off;
+     * the asset is unchanged. Returns false when nothing is chosen.
+     */
+    isolate(on: boolean) {
+      const ids = on ? new Set(model.selection.nodes.flatMap(id => subtree(model.asset, id))) : undefined;
+      if (on && !ids!.size) {
+        model.report('Isoler : choisissez d’abord un ou des éléments.');
+        return false;
+      }
+      scene.setIsolated(ids);
+      if (ids) host.dataset.meshIsolated = String(ids.size); else delete host.dataset.meshIsolated;
+      invalidate(true);
+      return true;
+    },
     /** Frames the selection (or the whole asset). */
     frame() {
       if (!synced) sync();

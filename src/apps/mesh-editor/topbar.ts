@@ -66,6 +66,10 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
     return control;
   };
   const ortho = toggle('Ortho', 'Projection orthographique (sans perspective) : mesures et alignements', 'meshOrtho', false, on => viewport.projection(on));
+  const xray = toggle('Rayons X', 'Rayons X (Alt + Z) : voir à travers les surfaces ; un rectangle prend aussi les faces et points cachés', 'meshXray', false, on => viewport.xray(on));
+  const isolate = toggle('Isoler', 'Isoler (/) : ne montrer que les éléments choisis (la vue seulement, l’asset ne change pas)', 'meshIsolate', false, on => {
+    if (!viewport.isolate(on)) isolate.setAttribute('aria-pressed', 'false');
+  });
   const grid = toggle('Grille', 'Grille au sol (1 case = 10 cm à l’échelle 1)', 'meshGrid', true, on => viewport.grid(on));
   const pivot = toggle('', 'Repère de rotation de la caméra, montré pendant qu’elle bouge (réglage commun avec les salles)', 'meshPivot', editPivotShown(), on => setEditPivotShown(on));
   pivot.innerHTML = icon('pivot');
@@ -272,6 +276,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   const settings: Entry[] = [
     { element: display, priority: 1 },
     { element: frame, priority: 1 },
+    { element: xray, priority: 2 },
+    { element: isolate, priority: 3 },
     { element: ortho, priority: 3 },
     { element: grid, priority: 3 },
     { element: pivot, priority: 3 },
@@ -309,7 +315,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
     if (!bar.clientWidth || fits()) return;
     more.hidden = false;
     // The first tool of the mode never folds: the bar always shows what the mode is for.
-    const order = all.filter(entry => entry !== tools[0]).sort((a, b) => b.priority - a.priority || all.indexOf(b) - all.indexOf(a));
+    // A hint never folds (in « ⋯ » it would tell nothing): it shrinks, with an ellipsis.
+    const order = all.filter(entry => entry !== tools[0] && !entry.element.classList.contains('mesh-hint')).sort((a, b) => b.priority - a.priority || all.indexOf(b) - all.indexOf(a));
     for (const entry of order) {
       if (fits()) break;
       folded.add(entry);
@@ -348,6 +355,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
       display.value = mode;
       viewport.display(mode);
     },
+    /** Toggles a view setting as its button would (keyboard shortcuts). */
+    press(setting: 'xray' | 'isolate') { (setting === 'xray' ? xray : isolate).click(); },
     extrudeDistance: () => value(extrudeDistance, 0.05),
     insetAmount: () => value(insetAmount, 0.02),
     dispose() { resize.disconnect(); },

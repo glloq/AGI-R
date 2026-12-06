@@ -258,9 +258,11 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (event.altKey && key === 'd') model.duplicate(true);
     else if (ctrl && key === 'g') model.group();
     else if (ctrl && key === 'r' && model.mode === 'model' && model.element === 'edge') model.loopCut();
+    else if (event.altKey && key === 'z') topBar.press('xray');
     else if (ctrl || event.altKey) handled = false;
     else if (key === 'delete' || key === 'backspace') { if (model.mode === 'assemble') model.remove(); else model.deleteElements(); }
     else if (key === 'escape') model.select([]);
+    else if (key === '/') topBar.press('isolate');
     else if (key === 'f') viewport.frame();
     else if (key === 'a') model.selectAll();
     else if (key === 'l') model.selectLinked();

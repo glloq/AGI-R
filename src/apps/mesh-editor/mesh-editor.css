@@ -73,7 +73,7 @@
 .mesh-topbar input[type="color"] { flex: none; width: 30px; height: 24px; padding: 0 2px; }
 .mesh-topbar button[aria-pressed="true"] { background: #273942; border-color: #8fd0ea; color: var(--accent); }
 .mesh-topbar-space { flex: 1 1 0; min-width: 0; }
-.mesh-hint { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.mesh-hint { flex: 0 1 auto; min-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .mesh-topbar .mesh-note { white-space: nowrap; }
 .mesh-more { position: relative; flex: none; }
 .mesh-more[hidden] { display: none; }

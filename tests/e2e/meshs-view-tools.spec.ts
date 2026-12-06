@@ -184,3 +184,44 @@ test('Meshs : la barre du haut montre les outils du mode et de la sélection ; t
   const overflow = await bar.evaluate(element => element.scrollWidth - element.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
+
+test('Meshs : Isoler montre les seuls éléments choisis ; Rayons X fait prendre au rectangle les points cachés', async ({ page }) => {
+  await openMeshs(page, 1600, 900);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
+  const bar = page.locator('[data-mesh-tools]');
+  // « Isoler »: only the cylinder (chosen) is drawn; again: everything.
+  await bar.locator('[data-mesh-isolate]').click();
+  await expect(viewport(page)).toHaveAttribute('data-mesh-isolated', '1');
+  await bar.locator('[data-mesh-isolate]').click();
+  await expect(viewport(page)).not.toHaveAttribute('data-mesh-isolated', /.*/);
+  // Modélisation, points of the cube: a rectangle over the whole view takes the points seen …
+  await page.locator('[data-mesh-tree] [data-mesh-node] .mesh-tree-name').first().click();
+  await page.locator('[data-mesh-mode="model"]').click();
+  await bar.locator('[data-mesh-action="element-vertex"]').click();
+  const view = page.locator('[data-mesh-view]');
+  await view.focus();
+  await page.keyboard.press('f');
+  const box = (await view.boundingBox())!;
+  const sweep = async () => {
+    await page.keyboard.down('Shift');
+    await page.mouse.move(box.x + 30, box.y + 60);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width - 90, box.y + box.height - 30, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+  };
+  await sweep();
+  const status = page.locator('[data-mesh-status]');
+  await expect(status).toContainText('sommet(s)');
+  const seen = Number((await status.textContent())!.match(/(\d+) sommet\(s\)/)![1]);
+  expect(seen).toBeLessThan(8);
+  // … with « Rayons X » (Alt + Z), the hidden ones too: the eight corners.
+  await page.keyboard.press('Escape');
+  await page.locator('[data-mesh-tree] [data-mesh-node] .mesh-tree-name').first().click();
+  await view.focus();
+  await page.keyboard.press('Alt+z');
+  await expect(viewport(page)).toHaveAttribute('data-mesh-xray', 'true');
+  await sweep();
+  await expect(status).toContainText('8 sommet(s)');
+});

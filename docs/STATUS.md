@@ -21,6 +21,7 @@ Branche `claude/friendly-turing-fypf7f`, après `a4c19f9`. Document : [docs/49 �
 - **Captures** : `docs/assets/meshs/meshs-1024x600-peinture.png`, `meshs-1920x1080-peinture.png`, `meshs-1920x1080-aretes.png`.
 - **Tests** : `mesh-palette` (9), `meshs-paint.spec.ts` (1) ; `meshs-view-tools.spec.ts` mis à jour (pinceau en main en Peinture).
 - **Vérifications** : `typecheck` et `lint` sans erreur ; vitest : 2 848 passés, 2 ignorés ; navigateur Meshs : 11 passés.
+- **Vue** (commit suivant) : Isoler (/) et Rayons X (Alt + Z, le rectangle prend aussi ce qui est caché) ; une indication de la barre ne se replie plus dans « ⋯ » (elle se rétrécit) ; `meshs-view-tools.spec.ts` (5), navigateur Meshs : 12 passés.
 - **Prochaine tâche** : M10, pivots et pièces mobiles dans la configuration de l'asset, publiés avec le modèle pour que l'atelier Animer les anime.
 
 ## Atelier Meshs : sélection Point / Arête / Face et outils d'arête (M05) (2026-12-06)

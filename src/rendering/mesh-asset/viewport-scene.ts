@@ -76,6 +76,10 @@ export class AssetViewportScene {
   private materials: Material[] = [];
   private materialSource: MeshAsset['materials'] | undefined;
   private display: DisplayMode = 'solid';
+  /** « Rayons X »: surfaces see-through, so that what is behind can be seen and chosen. */
+  private xray = false;
+  /** « Isoler »: only these nodes are drawn (view only; the asset is unchanged). */
+  private isolated: ReadonlySet<string> | undefined;
   private checker?: CanvasTexture;
   private readonly normalMaterial = new MeshNormalMaterial();
   private readonly owned: { dispose(): void }[] = [];
@@ -121,8 +125,29 @@ export class AssetViewportScene {
         }
       }
     });
+    if (this.xray) {
+      for (const material of this.materials) {
+        if (material === this.normalMaterial) continue;
+        material.transparent = true;
+        material.opacity = Math.min(material.opacity, 0.35);
+        material.depthWrite = false;
+      }
+    }
     this.materialSource = asset.materials;
     for (const entry of this.nodes.values()) if (!entry.ref) entry.object.material = this.materials;
+  }
+
+  setXray(on: boolean) {
+    if (on === this.xray) return;
+    this.xray = on;
+    if (this.asset) this.buildMaterials(this.asset);
+  }
+
+  get xrayOn() { return this.xray; }
+
+  /** Draws only these nodes (undefined: all). Takes effect at the next `sync`. */
+  setIsolated(ids: ReadonlySet<string> | undefined) {
+    this.isolated = ids;
   }
 
   setDisplay(mode: DisplayMode) {
@@ -167,7 +192,7 @@ export class AssetViewportScene {
       }
       entry.object.matrix.fromArray(worldMatrix(asset, node.id));
       entry.object.matrixWorldNeedsUpdate = true;
-      entry.object.visible = !hiddenInTree(asset, node.id);
+      entry.object.visible = !hiddenInTree(asset, node.id) && (!this.isolated || this.isolated.has(node.id));
     }
     for (const [id, entry] of this.nodes) {
       if (seen.has(id)) continue;
@@ -428,6 +453,8 @@ export class AssetViewportScene {
 
   /** Whether a point of a node's space is the first thing seen along its ray (visible). */
   visible(node: string, point: readonly number[], size: { width: number; height: number }) {
+    // Through the surfaces (« Rayons X »), everything in the frame is seen.
+    if (this.xray) return true;
     const screen = this.project(node, point, size);
     const hit = this.pick(new Vector2(screen.x / size.width * 2 - 1, 1 - screen.y / size.height * 2));
     return !hit || hit.distance >= screen.depth - Math.max(1e-3, screen.depth * 1e-3);
