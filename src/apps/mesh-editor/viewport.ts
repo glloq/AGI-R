@@ -562,7 +562,9 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
    * mesh nearest the pointer, each crossed quad as the pair of its two ring edges, and each ring edge
    * with its end on the side the share counts from (`edgeRingSides`).
    */
-  type LoopHover = { node: string; edge: number; sides: Map<number, number>; quads: [number, number][]; asset: unknown; seen?: { at: string; quads: boolean[] } };
+  type LoopHover = { node: string; edge: number; sides: Map<number, number>; quads: [number, number][]; faces: number[]; asset: unknown };
+  /** Whether each face of the hovered mesh is seen, for one camera and one document (`showLoop`). */
+  let seenFaces: { at: string; node: string; asset: unknown; faces: Map<number, boolean> } | undefined;
   let loop: LoopHover | undefined;
   let loopShare = 0.5;
   function loopUnder(x: number, y: number): LoopHover | undefined {
@@ -573,12 +575,13 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     if (loop && loop.node === found.node && loop.edge === found.edge && loop.asset === model.asset) return loop;
     const sides = edgeRingSides(mesh, found.edge);
     const quads: [number, number][] = [];
+    const faces: number[] = [];
     for (const face of mesh.faces) {
       if (face.verts.length !== 4) continue;
       const crossed = face.verts.map((v, k) => edgeKey(v, face.verts[(k + 1) % 4]!)).filter(key => sides.has(key));
-      if (crossed.length === 2) quads.push([crossed[0]!, crossed[1]!]);
+      if (crossed.length === 2) { quads.push([crossed[0]!, crossed[1]!]); faces.push(face.id); }
     }
-    return quads.length ? { node: found.node, edge: found.edge, sides, quads, asset: model.asset } : undefined;
+    return quads.length ? { node: found.node, edge: found.edge, sides, quads, faces, asset: model.asset } : undefined;
   }
   /** Draws the loop at `share` (or hides it). */
   function showLoop(next: LoopHover | undefined, share = 0.5) {
@@ -605,21 +608,34 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       const p = (v: number, i: number) => mesh.positions[v * 3 + i]!;
       return scene.project(next.node, [0, 1, 2].map(i => p(side, i) + (p(other, i) - p(side, i)) * share) as unknown as Vec3, view);
     };
-    // Only across the quads seen (as the knife and the box): the centre of each quad crossed, seen
-    // first along its ray — worked out once per ring and per camera (« Rayons X »: all of them).
+    // Only across the quads seen (as the knife and the box): a quad turned away from the eye is
+    // not; else its centre must be the first thing along its ray. Kept per face for one camera and
+    // one document, so that the rings hovered next reuse it (« Rayons X »: all of them).
     const camera = `${scene.camera.matrixWorld.elements.join()}|${scene.camera.projectionMatrix.elements.join()}|${scene.xrayOn}|${view.width}x${view.height}`;
-    if (next.seen?.at !== camera) {
-      const middle = (key: number) => {
-        const [a, b] = edgeEnds(key);
-        return [0, 1, 2].map(i => (mesh.positions[a * 3 + i]! + mesh.positions[b * 3 + i]!) / 2);
-      };
-      next.seen = { at: camera, quads: next.quads.map(([a, b]) => {
-        const p = middle(a);
-        const q = middle(b);
-        return scene.visible(next.node, p.map((value, i) => (value + q[i]!) / 2), view);
-      }) };
+    if (!seenFaces || seenFaces.at !== camera || seenFaces.node !== next.node || seenFaces.asset !== model.asset) {
+      seenFaces = { at: camera, node: next.node, asset: model.asset, faces: new Map() };
     }
-    const seen = next.seen.quads;
+    const known = seenFaces.faces;
+    const matrix = scene.matrixOf(next.node);
+    const eye = scene.camera.position;
+    const orthographic = 'isOrthographicCamera' in scene.camera && scene.camera.isOrthographicCamera === true;
+    const forward = scene.camera.getWorldDirection(new Vector3());
+    const seen = next.faces.map(id => {
+      const cached = known.get(id);
+      if (cached !== undefined) return cached;
+      const face = mesh.faces.find(item => item.id === id);
+      let shown = false;
+      if (face) {
+        const centre = new Vector3(...faceCenter(mesh, face));
+        const tip = new Vector3(...faceCenter(mesh, face)).add(new Vector3(...faceNormal(mesh, face)));
+        if (matrix) { centre.applyMatrix4(matrix); tip.applyMatrix4(matrix); }
+        // Turned away (seen from behind): not seen, without a ray; through the surfaces, all are.
+        const towards = orthographic ? forward.clone().negate() : eye.clone().sub(centre);
+        shown = scene.xrayOn || (tip.sub(centre).dot(towards) > 0 && scene.visible(next.node, faceCenter(mesh, face), view));
+      }
+      known.set(id, shown);
+      return shown;
+    });
     // Several loops: evenly spaced, whatever the drag.
     const count = model.loopCutCount;
     const shares = count > 1 ? Array.from({ length: count }, (_, i) => (i + 1) / (count + 1)) : [share];

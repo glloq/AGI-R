@@ -7,11 +7,11 @@ Branche `claude/friendly-turing-fypf7f`, après `02a4736`. Document : docs/49 §
 **État : implémenté et testé (navigateur en rendu logiciel).**
 
 - **Avant** : l'aperçu de la coupe en boucle traversait aussi les faces cachées, derrière le mesh (limite connue). **Maintenant** : il n'est tracé qu'à travers les quads vus. Avec « Rayons X », il traverse tous les quads.
-- **Calcul** : un rayon par quad de l'anneau, gardé tant que ni l'anneau ni la caméra ne changent.
-- **Mesure** (Chromium, rendu logiciel, 80 survols) :
-  - sphère de 100 triangles : 0,4 ms médiane, 4,2 ms au pire (premier survol d'un anneau) ;
-  - tore de 244 triangles : 0,2 ms médiane.
-  - Non mesuré sur un mesh de plusieurs milliers de triangles, ni sur matériel ancien.
+- **Calcul** : une face tournée à l'opposé de l'œil est écartée sans rayon ; les autres, un rayon chacune. La réponse est gardée par face, pour une caméra et un document : les anneaux voisins la réutilisent.
+- **Mesure** (Chromium, rendu logiciel, survols alternant les anneaux) :
+  - sphère 32 × 24 (1 472 triangles), 120 survols : 1,2 ms médiane, 4,1 ms p95, 19,6 ms au pire (premier survol d'un anneau neuf). Sans ce calcul : 1,1 · 2,0 · 7,2 ms. Une première version, sans cache par face ni tri des faces de dos, coûtait 4,0 ms en médiane.
+  - sphère de 100 triangles : 0,4 ms médiane.
+  - Non mesuré sur matériel ancien.
 - **Vérifications** :
   - `typecheck`, `lint`, `build` 0 ;
   - vitest complet : 3036 tests passés, 2 ignorés ;
