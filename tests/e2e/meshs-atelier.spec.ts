@@ -70,6 +70,8 @@ test('Meshs : créer, modeler, peindre, enregistrer, publier, réutiliser dans l
   await expect(page.locator('[data-mesh-fact="closed"]')).toHaveText('oui');
   const viewport = page.locator('[data-mesh-viewport]');
   await expect(viewport).toHaveAttribute('data-mesh-calls', /^[1-9]/);
+  // The image asked by the mode change is drawn; then nothing more while nothing changes.
+  await expect(viewport).not.toHaveAttribute('data-mesh-pending', /.*/);
   const frames = await viewport.getAttribute('data-mesh-frames');
   await page.waitForTimeout(700);
   await expect(viewport).toHaveAttribute('data-mesh-frames', frames!);

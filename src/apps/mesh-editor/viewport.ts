@@ -59,6 +59,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   function detach() {
     if (timer) clearTimeout(timer);
     timer = undefined;
+    delete host.dataset.meshPending;
     if (!lease) return;
     const { canvas } = lease;
     // The canvas goes back where the room had it, unless the room moved on (a new session took it).
@@ -76,6 +77,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
 
   function draw() {
     timer = undefined;
+    delete host.dataset.meshPending;
     if (disposed || !lease || host.hidden || !host.isConnected) return;
     if (!synced) sync();
     const { width, height } = size();
@@ -95,6 +97,8 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     if (content) synced = false;
     if (timer || disposed) return;
     const period = interacting ? 1000 / 30 : 1000 / 20;
+    // Visible to tests and diagnostics: an image is due (none is, at rest).
+    host.dataset.meshPending = 'true';
     timer = setTimeout(draw, Math.max(0, period - (performance.now() - last)));
   }
 
