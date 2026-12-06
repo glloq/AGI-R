@@ -1,7 +1,7 @@
 // Atelier d’animation du Studio (docs/39, docs/40) : parcours complet, tailles de fenêtre, scènes de référence.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { approachPrompt, editorTool, frameSelection, openFiles, ROOM_SCHEMA_VERSION, selectEntity } from './helpers';
+import { approachPrompt, editorTool, frameSelection, openFiles, ROOM_SCHEMA_VERSION, selectEntity, switchMode } from './helpers';
 
 /**
  * Screenshots of the interface: attached to the test, and written to AGI_R_ANIM_SHOTS when it is
@@ -21,7 +21,7 @@ async function animate(page: Page, scene: string) {
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   // « Animer » belongs to the editor: while the level plays the header only offers « Éditer ».
   await expect(page.locator('[data-animate-mode]')).toBeHidden();
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await page.locator('[data-animate-mode]').click();
   await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-animate', 'edit');
@@ -161,7 +161,7 @@ test.describe('atelier d’animation', () => {
     await expect(controller.locator('[data-anim-input="start"]')).toHaveValue('lamp-switch');
 
     // 12–14. The same in the real simulation: pause, one tick, a forced signal, restart.
-    await page.locator('[data-edit-mode]').click();
+    await switchMode(page);
     await expect(shell).toHaveAttribute('data-animate', 'test');
     await expect(canvas).toHaveAttribute('data-animation-clips', /:idle$/);
     await page.locator('[data-anim-test-pause]').click();
@@ -178,7 +178,7 @@ test.describe('atelier d’animation', () => {
     await page.locator('[data-anim-test-restart]').click();
     await expect(canvas).toHaveAttribute('data-animation-clips', /:idle$/);
     await expect(page.locator('[data-anim-forced-list]')).toContainText('Aucun signal forcé');
-    await page.locator('[data-edit-mode]').click();
+    await switchMode(page);
     await expect(shell).toHaveAttribute('data-animate', 'edit');
 
     // 17. Export.
@@ -210,7 +210,7 @@ test.describe('atelier d’animation', () => {
 
     // 19. The real level (a loaded room opens in the editor: « Tester » plays it): R-01 presses the switch, the animation plays.
     if (await load.isVisible()) await load.getByRole('button', { name: 'Fermer' }).click();
-    if (await page.locator('[data-edit-mode]').getAttribute('aria-pressed') === 'true') await page.locator('[data-edit-mode]').click();
+    if (await page.locator('[data-edit-mode]').getAttribute('aria-pressed') === 'true') await switchMode(page);
     await expect(page.locator('.studio-shell')).toHaveAttribute('data-mode', 'play');
     await again.focus();
     await approachPrompt(page, 1.107, 'Interrupteur de la lampe');
@@ -392,7 +392,7 @@ test.describe('atelier d’animation', () => {
     await page.locator('[data-left-tab="tree"]').click();
     await page.locator('[data-tree-filter]').fill(block.id);
     await expect(page.locator(`[data-tree-item="${block.id}"] .scene-tree-eye`).first()).toHaveAttribute('data-hidden', 'true');
-    await page.locator('[data-edit-mode]').click();
+    await switchMode(page);
     await expect(page.locator('.studio-shell')).toHaveAttribute('data-animate', 'test');
     await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-backstage', '1');
     expect(errors).toEqual([]);
@@ -502,14 +502,14 @@ test.describe('atelier d’animation', () => {
     expect(exported.animations.cameras).toHaveLength(1);
 
     // 7. While the level plays the header has no « Animer »; the view comes first, the test tools under it.
-    await page.locator('[data-edit-mode]').click();
+    await switchMode(page);
     await expect(shell).toHaveAttribute('data-animate', 'test');
     await expect(page.locator('[data-animate-mode]')).toBeHidden();
     await expect(page.locator('[data-anim-view]')).toBeHidden();
     await expect.poll(async () => (await box('.stage')).height).toBeGreaterThan((await box('[data-anim-dock]')).height * 1.4);
     const status = await box('.anim-status');
     expect(status.y + status.height).toBeLessThanOrEqual(900);
-    await page.locator('[data-edit-mode]').click();
+    await switchMode(page);
     await expect(shell).toHaveAttribute('data-animate', 'edit');
     // 8. Closing the mode gives the editor back: catalogue, object inspector, a view of full height.
     await page.locator('[data-animate-mode]').click();
@@ -626,7 +626,7 @@ test.describe('atelier d’animation', () => {
     await page.goto('./?page=sandbox&scene=anim-cellule');
     await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
     const before = JSON.parse(await exportRoom(page)) as unknown;
-    await page.locator('[data-edit-mode]').click();
+    await switchMode(page);
     await page.locator('[data-animate-mode]').click();
     await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
     await page.locator('[data-anim-clip]').selectOption('cycle');
@@ -751,7 +751,7 @@ test('un bloc logique en coulisses est caché dans l’éditeur, se remet en sc�
   await page.goto('./?page=sandbox&scene=anim-eclairage');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-backstage', '3');
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   // The editor hides backstage blocks when it opens the room; the tree lists them, eye closed.
   await page.locator('[data-left-tab="tree"]').click();
   await page.locator('[data-tree-filter]').fill('alarm');
@@ -764,7 +764,7 @@ test('un bloc logique en coulisses est caché dans l’éditeur, se remet en sc�
   // Unchecked, it is a visible module of the room again: one block less is kept out of the game's picture.
   await presence.locator('input[type="checkbox"]').uncheck();
   await expect(page.locator('section[data-backstage]')).toHaveAttribute('data-backstage', 'false');
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-backstage', '2');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-animation-clips', 'allumage:idle alarme:idle');
 });

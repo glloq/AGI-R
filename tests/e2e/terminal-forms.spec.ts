@@ -13,12 +13,17 @@ test('page « Terminaux » : commande, condition, effet, scénario et graphe par
   const panel = page.locator('[data-term-panel]');
   const message = page.locator('[data-term-message]');
   const tab = (name: string) => dock.locator(`[data-term-tab="${name}"]`);
+  /** A section of the page; those of « Avancé » once it is unfolded. */
+  const openSection = async (name: string) => {
+    if (!await tab(name).isVisible()) await dock.locator('[data-term-advanced] > summary').click();
+    await tab(name).click();
+  };
   await page.locator('[data-edit-mode]').click();
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Terminaux' }).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-terminals', 'edit', { timeout: 20_000 });
 
   // 1. A new command, its response, the response's condition (NON) and effect: forms only.
-  await tab('commands').click();
+  await openSection('commands');
   await dock.locator('[data-term-add-element="commands"]').click();
   const fiche = panel.locator('[data-term-fiche^="commands:"]');
   await fiche.getByLabel('Commande', { exact: true }).fill('scan');
@@ -46,9 +51,23 @@ test('page « Terminaux » : commande, condition, effet, scénario et graphe par
   await expect(condition.locator('.term-cond-item.is-not')).toHaveCount(1);
   // Nothing typed as JSON: the program is valid as it is.
   await expect(dock.locator('[data-term-badge]')).not.toHaveAttribute('data-level', 'error');
+  // The command reads as one sentence in the list; the preview, as in the game, answers it.
+  await expect(panel.locator('[data-term-sentences="commands"] [aria-current="true"]')).toHaveText('scan — si sa condition est vraie : répond « Balayage lancé. », envoie « scan-demande »');
+  const previewInput = dock.locator('[data-term-preview-input]');
+  await previewInput.fill('scan');
+  await previewInput.press('Enter');
+  await expect(dock.locator('[data-term-preview-history]')).toContainText('Balayage lancé.');
+  // « Et faire dans la salle… »: one choice writes the request, Automatiser's reaction, the wait.
+  await response.locator('[data-term-recipe]').selectOption('maint-door|on:in');
+  await expect(message).toContainText('Recette ajoutée');
+  await expect(response.locator('[data-term-recipe]')).toHaveCount(0);
+  await expect(response.getByLabel('Texte à la confirmation')).toHaveValue('« Porte de maintenance » : ouvrir, c’est fait.');
+  await previewInput.fill('scan');
+  await previewInput.press('Enter');
+  await expect(dock.locator('[data-term-preview-history]')).toContainText('« Porte de maintenance » : ouvrir, c’est fait.');
 
   // 2. A scenario written step by step, run: PASS.
-  await tab('test').click();
+  await openSection('test');
   await dock.locator('[data-term-add-scenario]').click();
   const scenario = dock.locator('[data-term-scenario="scenario-1"]');
   await expect(scenario).toBeVisible();
@@ -69,8 +88,8 @@ test('page « Terminaux » : commande, condition, effet, scénario et graphe par
   await expect(scenario.locator('.term-part.is-failed')).toHaveCount(1);
 
   // 3. A choice's third answer linked from its fiche, then two nodes copied and pasted.
-  await tab('dialogues').click();
-  await dock.locator('[data-term-tree-item="dialogues:welcome"]').click();
+  await openSection('dialogues');
+  await dock.locator('[data-term-item="dialogues:welcome"]').click();
   await dock.locator('[data-term-node="menu"]').click();
   const menu = panel.locator('[data-term-fiche="node:menu"]');
   await menu.locator('[data-term-link-output="choices.2"]').click();
@@ -93,15 +112,15 @@ test('page « Terminaux » : commande, condition, effet, scénario et graphe par
   await expect(panel.locator('[data-term-fiche="node:door"] [data-term-output="else"]')).toHaveValue('door-shut');
 
   // 4. The message renamed everywhere; the conditions and the faces listed.
-  await tab('signals').click();
+  await openSection('signals');
   const name = panel.locator('[data-term-signal="scan-demande"] input');
   await name.fill('scan-go');
   await name.blur();
   await expect(message).toContainText('renommé « scan-go » partout');
   await expect(panel.locator('[data-term-signal="scan-go"]')).toBeVisible();
-  await tab('conditions').click();
+  await openSection('conditions');
   await expect(panel.locator('[data-term-condition]').first()).toBeVisible();
-  await tab('animations').click();
+  await openSection('animations');
   await expect(panel.locator('canvas.term-face').first()).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('terminal-forms.jpg'), type: 'jpeg', quality: 80 });
 });

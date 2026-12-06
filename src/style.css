@@ -857,7 +857,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
    bezel; the terminal drawn on the right by the same view, framed like a camera feed. Four themes
    (data: `theme`). Old PCs: static gradients only (scanlines, vignette), small text glow, no blur
    filter, no animation but the opening, the cursor while a line is written and the wait. */
-.terminal-overlay, .terminal-feed {
+.terminal-overlay, .terminal-feed, .term-preview {
   --terminal-text: 60%;
   --t-bg: #04100c; --t-fg: #9ff5c4; --t-bright: #e2ffe9; --t-dim: #4f9a76; --t-accent: #7dffb2;
   --t-glow: rgb(80 255 160 / 0.35); --t-player: #fff1a8; --t-system: #8fd0ff; --t-error: #ff9a85;

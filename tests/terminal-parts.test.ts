@@ -20,7 +20,8 @@ function room(): Room {
     { id: 'phase', label: 'Phase', kind: 'steps' as const, values: ['avant', 'pendant', 'après'] }];
   const terminals = base.terminals!.map((program, index) => (index === 0 ? {
     ...program,
-    variables: [...program.variables, { id: 'score', label: 'Score', kind: 'number' as const, scope: 'terminal' as const }, { id: 'nom', label: 'Nom', kind: 'text' as const, scope: 'session' as const }],
+    variables: [...program.variables, { id: 'score', label: 'Score', kind: 'number' as const, scope: 'terminal' as const }, { id: 'nom', label: 'Nom', kind: 'text' as const, scope: 'session' as const },
+      { id: 'vu', label: 'Vu', kind: 'flag' as const, scope: 'game' as const }],
   } : program));
   return valid({ ...base, memories, terminals });
 }
@@ -33,13 +34,13 @@ const isValid = (candidate: unknown) => roomSchema.safeParse(candidate).success;
 const context = (current: Room, index = 0): PartsContext => ({ room: current, program: current.terminals![index]! });
 const withProgram = (current: Room, program: TerminalProgram) => setProgram(current, program);
 
-/** A part of every kind: valid in one of the room's two programs, or refused in words. */
+/** A part of every kind: valid in the level's program, or refused in words. */
 function eachKind(kinds: readonly PartKind[], place: (current: Room, index: number, part: Record<string, unknown>) => unknown) {
   const current = room();
   const outcome: Record<string, 'valid' | string> = {};
   for (const kind of kinds) {
     let result = '';
-    for (const index of [0, 1]) {
+    for (const index of [0]) {
       try {
         const part = blankPart(context(current, index), kind);
         expect(kindOf(kinds, part)?.key).toBe(kind.key);
@@ -63,10 +64,20 @@ describe('formulaires de la page « Terminaux » : catalogue des parties', () =>
       const node = { id: 'essai', type: 'action', effects: [effect] } as DialogueNode;
       return withProgram(current, { ...program, dialogues: [{ ...dialogue, nodes: [...dialogue.nodes, node] }, ...program.dialogues.slice(1)] });
     });
-    // The room has no animation: « Jouer » and « Arrêter » say so; every other effect fits.
+    // The room has no animation: « Jouer » and « Arrêter » say so. The level's terminal is a
+    // console: « Sortie oui / non » (a plain terminal's own output) is refused by the schema.
     expect(outcome.play).toContain(emptyText('clip'));
     expect(outcome.stop).toContain(emptyText('clip'));
-    for (const [key, result] of Object.entries(outcome)) if (key !== 'play' && key !== 'stop') expect(result, key).toBe('valid');
+    expect(outcome.output).toBe('invalid');
+    for (const [key, result] of Object.entries(outcome)) if (!['play', 'stop', 'output'].includes(key)) expect(result, key).toBe('valid');
+    // On a plain terminal, the same effect fits.
+    const base = room();
+    const spare = { id: 'spare', label: 'Terminal', position: [3, 0.3, 0], size: [0.4, 0.6, 0.3], color: '#56636b', solid: true,
+      mechanism: { type: 'terminal', prompt: 'Code ?', answers: ['1'] } } as Room['entities'][number];
+    const program = { ...base.terminals![0]!, entity: 'spare' };
+    const dialogue = program.dialogues[0]!;
+    expect(isValid({ ...base, entities: [...base.entities, spare], terminals: [{ ...program,
+      dialogues: [{ ...dialogue, nodes: [...dialogue.nodes, { id: 'essai', type: 'action', effects: [{ do: 'output', value: true }] } as DialogueNode] }, ...program.dialogues.slice(1)] }] })).toBe(true);
   });
 
   it('les termes de condition : chacun valide, ou refusé faute de ce qu’il nomme', () => {
@@ -122,7 +133,7 @@ describe('formulaires de la page « Terminaux » : catalogue des parties', () =>
   });
 
   it('arbre de conditions : ajouter, grouper, NON, changer de groupe, retirer', () => {
-    const a = { var: 'archives-read', is: true } as TerminalCondition;
+    const a = { var: 'vu', is: true } as TerminalCondition;
     const b = { count: 'visits', compare: 'at-least', value: 2 } as TerminalCondition;
     const c = { mode: 'command' } as TerminalCondition;
     let tree = addToCondition(undefined, [], a);
@@ -218,7 +229,7 @@ describe('formulaires : salle entière (messages, visages, chemins, notes v37)',
     const withFaces = valid(addConsoleFaces(current, program.entity, ['happy', 'error']));
     const faces = (withFaces.entities.find(entity => entity.id === program.entity)!.mechanism as { faces: string[] }).faces;
     expect(faces).toEqual(expect.arrayContaining(['happy', 'error']));
-    expect(() => addConsoleFaces(current, current.terminals![1]!.entity, ['happy'])).toThrow(/console AGI-R/);
+    expect(() => addConsoleFaces(current, 'maint-door', ['happy'])).toThrow(/console AGI-R/);
     const path = ['commands', 0, 'showIf'];
     const changed = setIn(program, path, { mode: 'command' });
     expect(getIn(changed, path)).toEqual({ mode: 'command' });

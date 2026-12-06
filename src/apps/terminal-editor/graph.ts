@@ -1,5 +1,6 @@
 import { layoutDialogue } from '../../content/terminal-edit';
 import { nodeOutputs } from '../../content/terminal-nodes';
+import { nodeTypeWords } from '../../content/terminal-parts';
 import type { Dialogue, DialogueNode } from '../../content/terminals';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -210,7 +211,7 @@ export class DialogueGraph {
           edges.append(label);
         }
       }
-      const group = el('g', { class: 'term-node', transform: `translate(${x} ${y})`, tabindex: 0, role: 'button', 'data-term-node': node.id, 'aria-label': `Nœud ${node.id}, ${node.type}` });
+      const group = el('g', { class: 'term-node', transform: `translate(${x} ${y})`, tabindex: 0, role: 'button', 'data-term-node': node.id, 'aria-label': `Nœud ${node.id}, ${nodeTypeWords[node.type]}` });
       if (node.id === this.selected) group.classList.add('is-selected');
       if (this.picked.has(node.id)) group.classList.add('is-picked');
       if (node.note) {
@@ -221,10 +222,10 @@ export class DialogueGraph {
       if (this.flagged.has(node.id)) group.classList.add('is-flagged');
       if (index === 0) group.classList.add('is-start');
       const preview = nodePreview(node);
-      if (this.search && !`${node.id} ${node.type} ${preview}`.toLowerCase().includes(this.search)) group.classList.add('is-dimmed');
+      if (this.search && !`${node.id} ${node.type} ${nodeTypeWords[node.type]} ${preview}`.toLowerCase().includes(this.search)) group.classList.add('is-dimmed');
       group.append(el('rect', { width: W, height: H, rx: 4 }));
       const title = el('text', { x: 8, y: 18, class: 'term-node-title' });
-      title.textContent = `${node.note ? '✎ ' : ''}${node.id} · ${node.type}`;
+      title.textContent = `${node.note ? '✎ ' : ''}${node.id} · ${nodeTypeWords[node.type]}`;
       const body = el('text', { x: 8, y: 40, class: 'term-node-text' });
       body.textContent = preview.length > 26 ? `${preview.slice(0, 25)}…` : preview;
       group.append(title, body);

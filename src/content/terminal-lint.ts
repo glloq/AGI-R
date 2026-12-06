@@ -184,6 +184,10 @@ export function lintTerminals(room: LintRoom): LintItem[] {
     const terminal = terminalAt(path);
     items.push({ level: 'error', ...(terminal ? { terminal } : {}), path, message });
   });
+  // One terminal per level (docs/48 § 8): the Lab creates one; a room that holds more is flagged.
+  programs.slice(1).forEach((program, index) => {
+    items.push({ level: 'error', terminal: program.id, path: ['terminals', index + 1], message: `Un seul terminal par niveau : « ${program.label} » est en trop (le terminal du niveau est « ${programs[0]!.label} »). Supprimez-le ou fusionnez son contenu.` });
+  });
 
   // What the whole room sends and listens to (reactions, terminals), and what Automatiser orders.
   const roomSends = new Set<string>();

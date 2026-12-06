@@ -14,9 +14,52 @@ export interface TerminalTemplate {
   readonly make: (id: string, entity: string, label?: string) => TerminalProgramInput;
 }
 
+/** What the author answers when creating a password terminal (or what a plain terminal had). */
+export interface PasswordAsk {
+  readonly prompt: string;
+  readonly answers: readonly string[];
+  readonly hint?: string | undefined;
+  /** A plain terminal's own yes / no output turns on (what its links already wait for). */
+  readonly output?: boolean;
+}
+
+/**
+ * A password terminal (docs/48 § 6.5, U5): the question, the accepted answers, the hint. Accents
+ * count as on a plain terminal (case and spaces do not). Once found, the terminal says so again
+ * instead of asking; the room hears `<id>-ok`. The hint comes with the player's hint key (what is
+ * typed during the question is an answer).
+ */
+export function passwordProgram(id: string, entity: string, label: string, ask: PasswordAsk): TerminalProgramInput {
+  const answers = ask.answers.map(answer => answer.trim()).filter(Boolean);
+  if (!answers.length) throw new Error('Au moins une réponse acceptée.');
+  const solved = { var: 'solved', is: true } as const;
+  return {
+    id, entity, label, template: 'password', mode: 'hybrid', start: 'password',
+    matching: { case: false, accents: true, spaces: false },
+    variables: [{ id: 'solved', label: 'Mot de passe trouvé', kind: 'flag', initial: false, scope: 'terminal' }],
+    dialogues: [{ id: 'password', label: 'Mot de passe', nodes: [
+      { id: 'done', type: 'condition', if: solved, then: 'already', else: 'ask' },
+      { id: 'ask', type: 'input', text: ask.prompt, accept: { accept: answers }, failText: 'Incorrect.', next: 'win' },
+      { id: 'win', type: 'action', effects: [
+        { do: 'set-var', var: 'solved', value: true },
+        ...(ask.output ? [{ do: 'output', value: true } as const] : []),
+        { do: 'send', message: `${id}-ok` },
+        { do: 'print', text: 'Accès accordé.', as: 'system' },
+      ] },
+      { id: 'end', type: 'end' },
+      { id: 'already', type: 'message', text: ['Accès déjà accordé.'], as: 'system' },
+    ] }],
+    hints: ask.hint ? [{ id: 'h1', level: 1, text: ask.hint, obsoleteIf: solved }] : [],
+  };
+}
+
 const say = (id: string, text: string, extra: Record<string, unknown> = {}) => ({ id, text: [text], ...extra });
 
 export const terminalTemplates: readonly TerminalTemplate[] = [
+  {
+    key: 'password', label: 'Mot de passe', summary: 'Une question, les réponses acceptées, un indice : la bonne réponse prévient la salle (et active la sortie d’un terminal à réponse).',
+    make: (id, entity, label = 'Mot de passe') => passwordProgram(id, entity, label, { prompt: 'Mot de passe :', answers: ['changez-moi'] }),
+  },
   {
     key: 'narrative', label: 'Terminal narratif', summary: 'Une IA qui parle : accueil, dialogue à choix, souvenirs qui évoluent.',
     make: (id, entity, label = 'Terminal narratif') => ({

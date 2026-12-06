@@ -2,7 +2,7 @@
 // phrase, bloc logique, fil tiré à la souris, fil coupé, sélection liée à la vue, valeurs en direct.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { openFiles, selectEntity } from './helpers';
+import { openFiles, selectEntity, switchMode } from './helpers';
 
 const shots = process.env.AGI_R_AUTO_SHOTS;
 async function shot(page: Page, testInfo: { outputPath: (name: string) => string }, name: string) {
@@ -42,7 +42,7 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
   };
 
   // 1. The atelier belongs to the editor; it rearranges the window around the graph.
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(ateliers.getByRole('button')).toHaveText(['Construire', 'Animer', 'Automatiser', 'Terminaux']);
   await ateliers.getByRole('button', { name: 'Automatiser' }).click();
   await expect(shell).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
@@ -170,7 +170,7 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
   expect(room.links).toHaveLength(4);
 
   // 8. While the level plays the graph stays under it, with the live values.
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(shell).toHaveAttribute('data-automate', 'test');
   await expect(page.locator('[data-auto-rule]')).toBeHidden();
   await expect(page.locator('[data-auto-palette]')).toBeHidden();
@@ -198,7 +198,7 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
   expect((await values())['lamp-switch']).toBe('inactif');
 
   // 9. Back to the editor, then « Construire » closes the atelier.
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(shell).toHaveAttribute('data-automate', 'edit');
   await ateliers.getByRole('button', { name: 'Animer' }).click();
   await expect(shell).toHaveAttribute('data-animate', 'edit', { timeout: 20_000 });
@@ -218,7 +218,7 @@ test('atelier « Automatiser » : une scène câblée s’ouvre en énigmes, à 
     await page.setViewportSize({ width, height });
     await page.goto('./?page=sandbox&scene=logique');
     await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-    await page.locator('[data-edit-mode]').click();
+    await switchMode(page);
     await page.locator('[data-automate-mode]').click();
     const graph = page.locator('[data-auto-graph]');
     await expect(graph).toHaveAttribute('data-nodes', '35', { timeout: 20_000 });
@@ -246,7 +246,7 @@ async function openAtelier(page: Page, scene: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`./?page=sandbox&scene=${scene}`);
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
 }
@@ -354,7 +354,7 @@ test('atelier « Automatiser » : actions nommées, animations lancées par une 
   expect(room.animations.clips.find(clip => clip.id === 'chenillard')!.autoplay).toBe(true);
 
   // 6. While the level plays: the commands of the game replace the rule.
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(shell).toHaveAttribute('data-automate', 'test');
   await expect(page.locator('[data-auto-rule]')).toBeHidden();
   await expect(page.locator('[data-auto-test]')).toBeVisible();
@@ -407,7 +407,7 @@ test('atelier « Automatiser » : actions nommées, animations lancées par une 
   await expect(strip.locator('[data-auto-node-value]')).toHaveText('inactif');
 
   // 10. Back to the editor: the rule comes back, nothing of the test is left in the room.
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(shell).toHaveAttribute('data-automate', 'edit');
   await expect(page.locator('[data-auto-test]')).toBeHidden();
   await expect(page.locator('[data-auto-rule]')).toBeVisible();
@@ -420,7 +420,7 @@ test('atelier « Automatiser » : pendant le test, un nombre se tient à une val
   const status = page.locator('[data-auto-message]');
   const strip = page.locator('[data-auto-node]');
   const { values, press } = graphOf(page);
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
 
   // A selector emits a number: it is held at the value typed in the bar.
@@ -595,7 +595,7 @@ test('atelier « Automatiser » : durée et valeur dans la phrase, bloc « Combi
   expect(room.links).toHaveLength(16);
 
   // 4. The level plays: a beacon blinks by itself, the level says it has started.
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
   await expect.poll(async () => (await values())['running-lamp']).toBe('actif');
   // (At normal speed: the graph reads the values four times a second, the beacon changes twice.)
@@ -743,7 +743,7 @@ test('atelier « Automatiser » : phrase à plusieurs conditions, seuil, « N fo
   await shot(page, testInfo, '11-grand');
 
   // 6. The level plays, the graph still large: two presses light the beacon, and it stays.
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
   expect(await height('[data-auto-graph]')).toBeGreaterThan(300);
   // « Pourquoi ce nœud ? »: while it is on, a click explains and forces nothing.
@@ -776,7 +776,7 @@ test('atelier « Automatiser » : phrase à plusieurs conditions, seuil, « N fo
   await expect(rules.locator('[data-auto-sentence="pulse-door/in"]')).not.toHaveAttribute('data-active', 'true');
   await read.click();
   // Back to the editor: the explanation and the marks go with the test.
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit');
   await expect(why).toBeHidden();
   await page.locator('[data-auto-big]').click();
@@ -911,7 +911,7 @@ test('atelier « Automatiser » : portes à plus de deux entrées, « au moins 2
   await expect(graph).toHaveAttribute('data-nodes', '14');
 
   // 5. In play: one switch, then two, then three; the button against the threshold that moves.
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
   const lit = async () => { const now = await values(); return [now['single-lamp'], now['two-lamp'], now['all-door']]; };
   await press('switch-a');
@@ -1218,7 +1218,7 @@ test('atelier « Automatiser » : une règle se modifie depuis sa phrase — dur
   const undo = page.locator('[data-edit-undo]');
   await undo.click();
   await expect(sentence('product-lamp/in')).toHaveText('Quand « Valeur × cran » vaut au plus 2,5 : Allumer « Voyant « 6 ou plus » »');
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
   await expect(rules.locator('[data-auto-sentence]')).toHaveCount(7);
   await expect(rules.locator('[data-auto-edit]')).toHaveCount(0);
@@ -1356,7 +1356,7 @@ test('atelier « Automatiser » : plusieurs nœuds sélectionnés, un montage du
   await expect(graph).toHaveAttribute('data-nodes', '23');
 
   // 7. While the level plays a click commands a node: no multiple selection, no duplication.
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
   await expect(copy).toBeHidden();
   await also('pulse-plate');
@@ -1566,7 +1566,7 @@ test('atelier « Automatiser » : le graphe au clavier, un fil tiré sans souris
   expect((await exportRoom(page)).links).toHaveLength(16);
 
   // 9. While the level plays: arrows pick a node without forcing it, Espace forces and releases, the menu explains.
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
   await graph.focus();
   await page.keyboard.press('ArrowRight');
@@ -1674,7 +1674,7 @@ test('pont entre « Automatiser » et « Animer » : d’un contrôleur à son a
 
   // 7. While the level plays the way is not offered (an atelier opens the editor, which would end the try);
   // the state of the controller is said in the words of the diagnostic of « Animer ».
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(shell).toHaveAttribute('data-automate', 'test');
   await page.mouse.click(...(await head('power')), { button: 'right' });
   expect(await context.locator('button').evaluateAll(items => items.map(item => (item as HTMLElement).dataset.autoDo))).toEqual(['why', 'force']);
@@ -1800,7 +1800,7 @@ test('suite d’actions (A13) : « alors une suite d’actions… » écrit une 
   await expect(panel).toBeHidden();
 
   // 5. In play: the lamp and the door at once, the door shut once the switch is released, then a second turn.
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(shell).toHaveAttribute('data-automate', 'test');
   await press('free-switch');
   await expect.poll(async () => (await values())['free-door']).toBe('actif');
@@ -1815,7 +1815,7 @@ test('suite d’actions (A13) : « alors une suite d’actions… » écrit une 
   expect((await values())['free-door']).not.toBe('actif');
 
   // 6. Back in the atelier: deleting the rule that starts the stack takes the stack with it.
-  await page.locator('[data-edit-mode]').click();
+  await switchMode(page);
   await expect(shell).toHaveAttribute('data-automate', 'edit');
   await page.locator('[data-auto-read]').click();
   await line.locator('[data-auto-edit]').click();

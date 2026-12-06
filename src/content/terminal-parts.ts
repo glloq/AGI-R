@@ -1,14 +1,15 @@
 import { capabilityIds, capabilityLabels } from './level-settings';
 import { animationCues } from './animation/schema';
+import { cueLabels } from './animation/words';
 import { artworkIds, artworkNames } from './surface-materials';
-import { faceIds } from './console-faces';
+import { consoleFaces, faceIds } from './console-faces';
 import { comparisonWords, comparisons } from './reactions';
 import { objectSignal, reactionObjects } from './reaction-words';
 import type { Room } from './room';
 import { messageTable } from './terminal-edit';
 import {
   hintLevels, inboundStrategies, matchModes, repeatModes, speakers, terminalCounters, terminalModes, terminalModeWords,
-  type TerminalCondition, type TerminalProgram,
+  type NodeType, type TerminalCondition, type TerminalProgram,
 } from './terminals';
 
 /**
@@ -73,8 +74,15 @@ export const strategyWords = {
 } as const;
 const compareChoices = pairs(comparisons, comparisonWords);
 const speakerChoices = pairs(speakers, speakerWords);
-const faceChoices = pairs(faceIds);
-const cueChoices = pairs(animationCues);
+/** Faces by their French name (the id stays in the data). */
+export const faceChoices: Pair[] = faceIds.map(face => [face, consoleFaces[face].label] as const);
+const cueChoices = pairs(animationCues, cueLabels);
+/** Dialogue node types in words (docs/48, U7). */
+export const nodeTypeWords: Readonly<Record<NodeType, string>> = {
+  message: 'message', choice: 'choix', input: 'saisie', condition: 'condition', branch: 'aiguillage', action: 'action', emit: 'signal envoyé',
+  'wait-signal': 'attente d’un signal', wait: 'pause', hint: 'indice', animation: 'animation', sound: 'son', 'set-var': 'variable',
+  mode: 'changement de mode', call: 'appel', return: 'retour', end: 'fin',
+};
 const modeChoices = pairs(terminalModes, terminalModeWords);
 const artworkChoices = pairs(artworkIds, artworkNames);
 export const repeatChoices = pairs(repeatModes, repeatWords);

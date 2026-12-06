@@ -1,5 +1,7 @@
 # Terminaux programmables
 
+> **2026-12-06** — audit UX de l'interface auteur : [docs/48](48-audit-ux-terminaux.md) (constats, besoins, refonte proposée en lots U1–U7).
+
 Date : 2026-12-05. Branche `claude/gifted-hopper-8nghgz`. Décision : [ADR 0088](adr/0088-terminaux-programmables.md).
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût mesuré sur la machine de développement (non qualifiant, docs/03). Pas qualifié sur matériel. Aucun auteur humain ne l'a encore essayé.**
@@ -109,7 +111,8 @@ Bouton **Terminaux** dans les ateliers du Studio (un seul atelier ouvert à la f
 - **Fiches** : tout se règle par formulaires (§ 12) — général, commandes et leurs réponses, nœuds des dialogues avec leurs sorties, indices, réactions entrantes et leurs déclencheurs, variables, scénarios. « Tout le détail (JSON) » reste disponible, appliqué en bloc et validé par le schéma de la salle ; un refus laisse la salle intacte et dit pourquoi.
 - **Liste** : ajouter, dupliquer, monter / descendre, copier / coller, supprimer. Chaque modification est un pas d'annulation de l'éditeur (↶ ↷, Ctrl+Z / Ctrl+Y).
 - **Inspecteur** : où l'élément est utilisé, ce que le validateur en dit (cliquer y mène), sélecteurs qui insèrent un identifiant existant dans le JSON.
-- **Programmes** : « + Terminal » depuis un modèle sur une console ou un terminal libre, dupliquer (copie indépendante), supprimer, exporter / importer un fichier `agi-r-terminal` (bibliothèque partageable), renommer (scénarios et réactions qui le nomment suivent), « Tester dans la salle ».
+- **Un terminal par niveau** (docs/48 § 8, U1–U2) : sans programme, la page montre un panneau de création (objet : une Console AGI-R ou un terminal de la salle ; modèle et ce qu'il fait ; « Programmer »). Avec un programme, l'en-tête dit « Terminal du niveau — « objet » » ; « ⋯ » regroupe « Placer ici » (autre objet, sans perdre l'identifiant ni les scénarios), « Exporter le programme » (fichier `agi-r-terminal`, bibliothèque partageable), « Remplacer par un fichier… » et « Supprimer le programme ». Renommer : scénarios et réactions qui le nomment suivent. Pour jouer dans la salle : le « Tester » du Studio (la page revient avec « Éditer »). Un second programme (salle ancienne) est une erreur du validateur.
+- **Depuis l'objet** : dans « Construire », l'inspecteur de toute console AGI-R et de tout terminal porte une carte « Terminal du niveau » — « Programmer… », « Ouvrir le terminal du niveau » ou « Déplacer le programme ici ». Un terminal programmé n'affiche plus sa question ni ses réponses simples (sans effet ; elles restent dans le fichier) ; Ghost Protocol et les Réglages niveau sont inchangés. Le catalogue trouve la Console AGI-R en cherchant « terminal ».
 
 ### Onglet Test
 
@@ -138,16 +141,16 @@ Narratif, informatique, maintenance, sécurité, archives, diagnostic, défectue
 ## 8. Guide : créer une énigme de terminal sans code
 
 1. **Construire** : posez une console AGI-R ou un terminal, une porte et son voyant.
-2. **Terminaux** : choisissez un modèle (par exemple « Énigme textuelle » ou « Contrôle d'équipement ») et l'objet, puis « + Terminal ».
+2. **Terminal du niveau** : sélectionnez la console ou le terminal, « Programmer… » dans son inspecteur (ou l'atelier « Terminaux »), choisissez ce que doit faire le terminal (Mot de passe, Conversation, Terminal de commandes, Lecture d'archives, Terminal en panne, ou un autre modèle), puis « Programmer ». « Mot de passe » demande d'emblée la question, les réponses et l'indice ; un terminal à question les reprend (« Convertir en mot de passe » dans son inspecteur ; jamais un terminal à codes Ghost Protocol). La page s'ouvre à droite, la salle reste visible, l'aperçu joue le terminal comme en jeu (docs/48, ADR 0091).
 3. **Général** : nom, mode (« Hybride » pour des commandes et des choix), invite, dialogue de départ, aide.
 4. **Dialogues** : écrivez la question (nœud « saisie »), la réponse attendue (liste « accepter »), le texte d'échec, puis l'action qui envoie un message, par exemple `porte-demande` (« + effet » → « Envoyer un message »). Reliez les nœuds dans le graphe, ou par « Relier » dans la fiche, sortie par sortie. Aucun JSON n'est nécessaire.
-5. **Automatiser** : une réaction « Quand `porte-demande` est envoyé — Seulement si l'alimentation est là — Faire : ouvrir la porte, puis envoyer `porte-ouverte` ». Dans le terminal, la réponse attend `porte-ouverte` (`await`) avant de dire « Porte ouverte ».
+5. **Relier à la salle** : dans une réponse, « Et faire dans la salle… » → « Porte : ouvrir » écrit en une étape le message, la réaction d'Automatiser (groupe « Terminal du niveau ») et l'attente de la confirmation ; la suite de ce point détaille ce qu'elle écrit, à faire à la main pour un cas plus riche. **Automatiser** : une réaction « Quand `porte-demande` est envoyé — Seulement si l'alimentation est là — Faire : ouvrir la porte, puis envoyer `porte-ouverte` ». Dans le terminal, la réponse attend `porte-ouverte` (`await`) avant de dire « Porte ouverte ».
 6. **Indices** : du plus vague au plus précis ; « après 2 erreurs », « obsolète quand la porte est ouverte ».
 7. **Test** : Connecter, jouez la solution, « Enregistrer la session comme scénario », « Lancer tous les scénarios » → PASS. Ouvrez la chronologie, cliquez le numéro de corrélation de la demande pour suivre la chaîne.
 8. **Validation** : traitez erreurs et avertissements (cliquer mène à l'élément).
-9. **Tester dans la salle**, puis **Exporter pour le jeu** (sans scénarios ni positions du graphe).
+9. **Tester** (en haut), puis **Exporter pour le jeu** (sans scénarios ni positions du graphe).
 
-La scène « Terminaux programmables » du Lab (`?page=sandbox&scene=terminals`) montre un exemple complet : console de maintenance hybride (mot de passe sur une affiche, demande d'ouverture confirmée par Automatiser, disquette qui débloque des commandes, indices, réaction à la plaque), terminal d'archives en lecture qui parle à la console.
+La scène « Terminaux programmables » du Lab (`?page=sandbox&scene=terminals`) montre un exemple complet : console de maintenance hybride (mot de passe sur une affiche, demande d'ouverture confirmée par Automatiser, disquette qui débloque des commandes, indices, réaction à la plaque, messages d'Automatiser reçus même hors connexion). Un seul terminal par niveau : le terminal d'archives des premières versions de la scène est retiré.
 
 ## 9. Démonstrations et tests
 
@@ -167,13 +170,15 @@ La scène « Terminaux programmables » du Lab (`?page=sandbox&scene=terminals`)
 | 18 changement de salle sans abonnement résiduel | « 18 — … » |
 | 19 approche impossible : interaction annulée | « 19 — … » |
 | variables de partie entre salles ; rejeu déterministe ; perte d'alimentation | tests dédiés |
-| validateur | `terminal-lint.test.ts` (16 cas) |
+| validateur (dont « un seul terminal par niveau ») | `terminal-lint.test.ts` (17 cas) |
 | moteur, cas limites (appels, utilisations, variantes, file, attente, saisie inerte) | `terminal-engine.test.ts` (7) |
 | opérations de la page du Lab | `terminal-edit.test.ts` (6), `terminal-parts.test.ts` (11) |
+| recette « Et faire dans la salle » (réaction, attente, refus d'une seconde, jouée) | `terminal-recipes.test.ts` (2) |
+| rôles, modèle « Mot de passe », conversion d'un terminal à question, Ghost Protocol laissé | `terminal-roles.test.ts` (5) |
 | page du Lab par formulaires, sans JSON | `tests/e2e/terminal-forms.spec.ts` |
-| joueur : approche, écran partagé, commandes, confirmation, Échap ; approche annulée ; sommaire des archives ; vue par-dessus l'épaule avec le robot, thème, regard du robot vers l'écran, vue « Écran » quand une image s'affiche, bascule « Vue » | `tests/e2e/terminals.spec.ts` (2) |
+| joueur : approche, écran partagé, commandes, confirmation, Échap ; approche annulée puis reprise ; vue par-dessus l'épaule avec le robot, thème, regard du robot vers l'écran, vue « Écran » quand une image s'affiche, bascule « Vue » | `tests/e2e/terminals.spec.ts` (2) |
 | cadrage : écran entier dans la partie libre, jamais caché par le robot, robot visible, écran étroit, salle qui bloque ; regard ; approche devant l'écran ; migration v43 | `terminal-framing.test.ts` (7), `terminals.test.ts` |
-| énigme construite, modifiée, simulée, protégée par un scénario (PASS, FAIL, PASS), validée, exportée pour le jeu, jouée dans la salle | `tests/e2e/terminal-editor.spec.ts` |
+| énigme construite, modifiée, simulée, protégée par un scénario (PASS, FAIL, PASS), validée, exportée pour le jeu, jouée dans la salle ; depuis l'objet : programmer, ouvrir, déplacer, champs sans effet masqués | `tests/e2e/terminal-editor.spec.ts` (2) |
 
 ## 10. Performances (mesurées)
 
@@ -236,6 +241,6 @@ Test navigateur : `tests/e2e/terminal-forms.spec.ts` (commande, réponse, effet,
 - **Zone de texte** : cadre d'écran cathodique (verre arrondi, vignette et lignes de balayage **statiques**, légère lueur du texte), barre d'état (voyant, nom, mode, Vue, Indice, Défilement, Quitter), étiquettes `[SYS]` / `[ERR]`, invite du programme devant ce que tape le joueur, curseur clignotant au bout de la ligne qui s'écrit, choix numérotés en touches (surbrillance inversée), aide en touches (`kbd`), allumage bref à l'ouverture. **Thèmes** (`theme`) : phosphore vert (défaut), ambre, bleu glacier, papier clair. `prefers-reduced-motion` coupe l'allumage, le curseur et le clignotement d'attente.
 - **Côté 3D** : coins et étiquette « R-01 · VUE ARRIÈRE / ÉCRAN / VUE FIXE », en DOM : rien n'est ajouté à la scène ni au rendu.
 - **Lab** : fiche Général → « Couleurs du texte » ; « Approche du robot et cadrage » → « Caméra » (épaule, écran, à la main ; distance et hauteur seulement à la main).
-- **Démonstration** : console de maintenance, `plan` (carte à l'écran : la vue passe face à l'écran) et `effacer` ; terminal des archives abordé par le côté : le robot contourne le coin et se place devant.
+- **Démonstration** : console de maintenance, `plan` (carte à l'écran : la vue passe face à l'écran) et `effacer`. (Le terminal des archives, abordé par le côté, a été retiré avec la règle « un terminal par niveau » ; l'approche par le côté reste couverte par `terminals.test.ts`.)
 
 Limites : le robot vu de dos reste le modèle bas-poly (pas d'animation de frappe) ; la place du robot n'est pas choisie pour la caméra (c'est la caméra qui s'adapte) ; le Lab sous 720 px de large n'affiche pas la scène (déjà le cas avant ce lot), la disposition étroite est donc vérifiée par le calcul (test unitaire) et non en navigateur ; non qualifié sur matériel ancien.

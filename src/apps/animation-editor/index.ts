@@ -165,6 +165,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const addSelect = q<HTMLSelectElement>('[data-anim-add]');
   const lifetime = new AbortController();
   const prefs = loadPrefs();
+  // While the level plays the game comes first: the dock starts folded (its bar stays, to unfold
+  // the test tools on demand); the author's own folding applies to editing only.
+  let testOpen = false;
+  const dockFolded = () => editor.editing ? prefs.collapsed : !testOpen;
   const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* Private browsing: the panel still works, with its default layout next time. */ } };
 
   // Over the view, bottom left: where the preview looks (docs/39 § 10.2). Its own element of the stage, shown with the mode.
@@ -943,7 +947,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function fitTimeline() {
     const open = clip();
     const key = open ? `${open.id}:${open.duration}` : '';
-    if (key === fittedKey || prefs.tab !== 'timeline' || prefs.collapsed || !timelineCanvas.parentElement?.clientWidth) return;
+    if (key === fittedKey || prefs.tab !== 'timeline' || dockFolded() || !timelineCanvas.parentElement?.clientWidth) return;
     fittedKey = key;
     timeline.fit();
   }
@@ -1114,6 +1118,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const session = lab.session();
     if (shell.dataset.animate !== (editing ? 'edit' : 'test')) {
       shell.dataset.animate = editing ? 'edit' : 'test';
+      testOpen = false;
       applyLayout();
     }
     viewBar.hidden = !editing;
@@ -1153,7 +1158,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
         message.title = message.textContent;
         session.setSpeed(testSpeed);
         // A test panel has no simulation step of its own to follow: it reads the state a few times a second.
-        if (!poll) poll = window.setInterval(() => { if (lab.session() !== attached) sync(); else if (!dock.hidden && !prefs.collapsed) diagnostics.tick(); }, 250);
+        if (!poll) poll = window.setInterval(() => { if (lab.session() !== attached) sync(); else if (!dock.hidden && !dockFolded()) diagnostics.tick(); }, 250);
       }
     }
     render();
@@ -1220,7 +1225,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const budget = mountBudget(q<HTMLButtonElement>('[data-anim-budget]'), room, () => showTab('diagnostic'));
   function showTab(tab: Tab) {
     prefs.tab = tab;
-    if (prefs.collapsed) setCollapsed(false);
+    if (dockFolded()) setCollapsed(false);
     savePrefs();
     render();
     if (tab === 'timeline') timeline.invalidate();
@@ -1254,28 +1259,27 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const available = Math.max(VIEW_MIN + DOCK_MIN, window.innerHeight - top - 12);
     // While the level plays the view comes first: the dock only carries the test tools.
     const share = editor.editing ? prefs.share : Math.min(prefs.share, 0.34);
-    const dockHeight = prefs.collapsed ? 46 : Math.max(DOCK_MIN, Math.min(available - VIEW_MIN - 6, Math.round(available * share)));
+    const dockHeight = dockFolded() ? 46 : Math.max(DOCK_MIN, Math.min(available - VIEW_MIN - 6, Math.round(available * share)));
     shell.style.setProperty('--anim-dock', `${dockHeight}px`);
     shell.style.setProperty('--anim-view', `${available - dockHeight - 6}px`);
     shell.style.setProperty('--anim-all', `${available}px`);
-    dock.dataset.collapsed = String(prefs.collapsed);
+    dock.dataset.collapsed = String(dockFolded());
     const collapse = q<HTMLButtonElement>('[data-anim-collapse]');
-    collapse.innerHTML = icon(prefs.collapsed ? 'up' : 'down');
-    collapse.setAttribute('aria-pressed', String(prefs.collapsed));
-    collapse.setAttribute('aria-label', prefs.collapsed ? 'Déplier le panneau' : 'Replier le panneau');
+    collapse.innerHTML = icon(dockFolded() ? 'up' : 'down');
+    collapse.setAttribute('aria-pressed', String(dockFolded()));
+    collapse.setAttribute('aria-label', dockFolded() ? 'Déplier le panneau' : 'Replier le panneau');
     timeline.invalidate();
     return available;
   };
   function setCollapsed(value: boolean) {
-    prefs.collapsed = value;
-    savePrefs();
+    if (editor.editing) { prefs.collapsed = value; savePrefs(); } else testOpen = !value;
     applyLayout();
   }
-  q<HTMLButtonElement>('[data-anim-collapse]').onclick = () => setCollapsed(!prefs.collapsed);
+  q<HTMLButtonElement>('[data-anim-collapse]').onclick = () => setCollapsed(!dockFolded());
   const clampShare = (value: number) => Math.max(SHARE.min, Math.min(SHARE.max, value));
   const grip = q('[data-anim-resize]');
   grip.addEventListener('pointerdown', event => {
-    if (prefs.collapsed) return;
+    if (dockFolded()) return;
     grip.setPointerCapture(event.pointerId);
     const startY = event.clientY;
     const startShare = prefs.share;
