@@ -29,6 +29,8 @@ const GROUPS = [['head', 'Tête et cou'], ['hull', 'Coque'], ['tracks', 'Chenill
 export function mountGestures(bench: Workbench): GesturePanel {
   let chosen: string | undefined;
   let key = 0;
+  /** The template of the next « Nouveau geste » (kept across the pane's renders). */
+  let template: string = gestureTemplates[0]!.id;
   let playing: ReturnType<typeof setInterval> | undefined;
 
   const gestures = () => bench.animations().gestures ?? [];
@@ -144,7 +146,6 @@ export function mountGestures(bench: Workbench): GesturePanel {
       const section = el('section', { className: 'anim-gestures' });
       section.dataset.animGestures = String(list.length);
       section.append(el('h3', { className: 'anim-heading' }, `Gestes de R-01 (${list.length}/${GESTURE_LIMITS.gestures})`));
-      let template: string = gestureTemplates[0]!.id;
       const templates = selectInput('gesture.template', template, [...gestureTemplates.map(item => [item.id, `Modèle : ${item.label}`] as const), ['vide', 'Modèle : pose libre'] as const], value => { template = value; });
       templates.title = 'Point de départ du nouveau geste';
       const make = button('Nouveau geste', () => create(template), 'Un geste de la tête, du cou, de la coque et des chenilles, joué par une animation ou une réaction');

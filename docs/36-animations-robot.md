@@ -278,7 +278,8 @@ Autres limites :
   - créer, cadrer, choisir une clé, curseur (pose visible), ajouter une clé ;
   - animation avec l’action à 0 s, jouée aussi par l’aperçu après « Début » ;
   - aperçu de la Timeline (le geste puis le repos) ;
-  - en jeu (humeur `gesture` puis retour).
+  - en jeu (humeur `gesture` puis retour) ;
+  - dans Automatiser : verbe « geste » d’une action « Faire agir R-01 », phrase de la fiche, « Essayer » joue le geste en jeu.
 - **Mesure** (1366 × 768, SwiftShader) :
   - curseur : 0,1 ms de JavaScript par événement en médiane, 0,4 ms au plus ;
   - « Jouer » : environ 18 images par seconde, sous les 20.
@@ -287,6 +288,5 @@ Autres limites :
 
 ### 12.5 Limites
 
-- **Pas de test navigateur** pour l’action « Geste » d’une réaction dans Automatiser ; le schéma et la validation sont couverts par les tests unitaires.
 - **Pas de bras** : les gestes portent sur les articulations du low poly, et le robot n’a pas de bras.
 - **Pas de son attaché** à un geste.

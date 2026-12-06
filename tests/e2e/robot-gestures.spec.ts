@@ -62,3 +62,41 @@ test('Animer : composer un geste de R-01, le voir sur le robot, le jouer dans un
   await expect(canvas).toHaveAttribute('data-robot-mood', 'gesture', { timeout: 15_000 });
   await expect(canvas).not.toHaveAttribute('data-robot-mood', 'gesture', { timeout: 15_000 });
 });
+
+test('Automatiser : une réaction fait faire un geste de R-01, et « Essayer » le joue en jeu', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  page.on('dialog', dialog => void dialog.accept());
+  page.setDefaultTimeout(15_000);
+  await page.goto('./?page=sandbox&scene=mouvements');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await switchMode(page);
+  // A gesture from the « S’incline » template, made in « Animer ».
+  await page.locator('[data-animate-mode]').click();
+  await page.locator('[data-anim-tab="robot"]').click();
+  const template = page.locator('[data-key="gesture.template"]');
+  await template.selectOption('s-incline');
+  await page.locator('[data-anim-gesture-new]').click();
+  await expect(page.locator('[data-anim-gestures]')).toHaveAttribute('data-anim-gestures', '1');
+  // The template chosen stays chosen for the next gesture.
+  await expect(template).toHaveValue('s-incline');
+
+  // « Automatiser »: the action « Faire agir R-01 » offers the verb « geste », with the room's gestures.
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+  await page.locator('[data-rx-reaction="present"]').click();
+  const card = page.locator('[data-rx-card]');
+  const sentence = card.locator('[data-rx-sentence]');
+  const steps = await card.locator('.rx-steps > .rx-step').count();
+  await card.locator('[data-key="do.add"]').click();
+  await card.locator('[data-rx-pick="robot"]').click();
+  await card.locator(`[data-key="do.${steps}.verb"]`).selectOption('gesture');
+  await expect(card.locator(`[data-key="do.${steps}.gesture"]`)).toHaveValue('s-incline');
+  await expect(sentence).toContainText('R-01 fait le geste « S’incline »');
+
+  // « Essayer »: the reaction runs in the game, R-01 bows among its moods.
+  await card.locator('[data-rx-try]').click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'gesture', { timeout: 20_000 });
+});

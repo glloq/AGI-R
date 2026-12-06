@@ -11,6 +11,9 @@ Branche `claude/friendly-turing-fypf7f`, après `8bf269d`.
 - **Tests** :
   - `robot-gesture` : rejoue à 0 s, rien après un placement à 0,5 s ;
   - `robot-gestures.spec.ts` : l'action « Geste » est désormais à 0 s, aperçu et jeu.
+- **Aussi** :
+  - le modèle choisi pour « Nouveau geste » reste choisi d'un redessin à l'autre (il revenait à « Salut ») ;
+  - nouveau test navigateur du verbe « geste » d'une réaction : fiche, phrase, « Essayer » joue le geste en jeu.
 - **Vérifications** :
   - `typecheck`, `lint` : sans erreur ;
   - vitest : 2 868 passés, 2 ignorés ;
@@ -46,7 +49,6 @@ Branche `claude/friendly-turing-fypf7f`, après `863f947`. Document : [docs/36 �
   - vitest : 2 867 passés, 2 ignorés ;
   - navigateur (gestes, atelier d'animation, Automatiser, réactions, humeurs, vue robot, modèles importés, tout Meshs) : 59 passés.
 - **Limites** :
-  - pas de test navigateur du verbe « Geste » d'une réaction ;
   - pas de son attaché à un geste.
 - **Prochaine tâche** : audit de la piste suivante.
 
