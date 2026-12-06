@@ -1,5 +1,20 @@
 # État du prototype AGI-R
 
+## Meshs : Remplacer une couleur (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `4767858`. Document : docs/49 § 7.5.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- En Peinture, **« Remplacer »** fait passer la couleur de la face (ou du point) choisie à celle du pinceau, **partout dans l'asset** :
+  - couleurs de face, en comptant celle du matériau pour une face sans couleur propre, et couleurs de coin ;
+  - une seule étape d'historique ;
+  - les éléments verrouillés restent tels quels, et le message les compte.
+- C'est le moyen de faire passer un objet d'une palette de niveau à une autre.
+- Fonction pure `replaceColor` (`geometry/operations.ts`).
+- **Vérifications** : `typecheck`, `lint`, `build` ; import-graph `--check` 0 ; vitest complet 196 fichiers, 3014 passés, 2 ignorés ; navigateur `meshs-paint` 3/3.
+- **Prochaine tâche** : couteau en ligne brisée, ou fenêtre détachée de la timeline d'Animer (voie C).
+
 ## Lab : adresse directe des ateliers (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `2bd8380`. Document : docs/39 § 10.4 (voie B), README.

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { MeshEditorModel } from '../src/apps/mesh-editor/model';
 import { allowedColors, levelPalette, signalOf, SIGNAL_SWATCHES } from '../src/content/mesh-palette';
 import { industrialPalette } from '../src/content/mesh-asset';
-import { colorDistance, colorRegion, snapColors } from '../src/geometry/operations';
+import { colorDistance, colorRegion, replaceColor, snapColors } from '../src/geometry/operations';
 import { plane } from '../src/geometry/primitives';
 import type { Room } from '../src/content/room';
 
@@ -128,6 +128,46 @@ describe('outils de peinture', () => {
     expect(model.activeMesh!.faces.every(face => face.color === 0x336699)).toBe(true);
     model.undo();
     expect(model.offPalette()).toBe(6);
+  });
+
+  test('Remplacer : une couleur devient celle du pinceau partout (faces, coins, autres éléments), pas sur un élément verrouillé ; une étape', () => {
+    const quad = plane(1, 1, 2, 1, 0xff0000);
+    // A face of the material's colour (no own colour) counts with the material's.
+    const mixed = { ...quad, faces: [{ ...quad.faces[0]!, corners: [0xff0000, 0x00ff00, 0x00ff00, 0xff0000] }, { ...quad.faces[1]!, color: undefined }] };
+    const result = replaceColor(mixed, 0xff0000, 0x0000ff, () => 0xff0000);
+    expect(result.changed).toBe(2);
+    expect(result.mesh.faces[0]!.color).toBe(0x0000ff);
+    expect(result.mesh.faces[0]!.corners).toEqual([0x0000ff, 0x00ff00, 0x00ff00, 0x0000ff]);
+    expect(result.mesh.faces[1]!.color).toBe(0x0000ff);
+    expect(replaceColor(mixed, 0x123456, 0x0000ff, () => 0xff0000).mesh).toBe(mixed);
+
+    const model = editor();
+    model.color = 0xaa0000;
+    model.addPrimitive('box');
+    const box = model.selection.active!;
+    model.addPrimitive('cylinder');
+    const cylinder = model.selection.active!;
+    model.addPrimitive('cone');
+    const cone = model.selection.active!;
+    model.setLocked(cone, true);
+    model.select([box]);
+    model.setMode('paint');
+    // Nothing chosen: refused with how to do it.
+    expect(model.replaceColor()).toBe(false);
+    expect(model.message).toMatch(/choisissez une face/);
+    model.selectElements(box, [model.activeMesh!.faces[0]!.id], []);
+    model.color = 0x00aa00;
+    expect(model.replaceColor()).toBe(true);
+    const colors = (id: string) => new Set(model.meshOf(id)!.faces.map(face => face.color));
+    expect(colors(box)).toEqual(new Set([0x00aa00]));
+    expect(colors(cylinder)).toEqual(new Set([0x00aa00]));
+    expect(colors(cone)).toEqual(new Set([0xaa0000]));
+    expect(model.message).toMatch(/1 élément\(s\) verrouillé/);
+    expect(model.undoLabel).toBe('Remplacer une couleur');
+    // Same colour as the brush: refused, nothing written.
+    expect(model.replaceColor()).toBe(false);
+    model.undo();
+    expect(colors(cylinder)).toEqual(new Set([0xaa0000]));
   });
 
   test('Remplir dans le modèle : la région, une étape', () => {

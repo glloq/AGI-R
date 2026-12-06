@@ -94,7 +94,7 @@ function solid(mesh: EditableMesh) {
 }
 
 /** Operations that never open a closed mesh: what they do to its faces keeps every edge shared by two. */
-const KEEPS_CLOSED = new Set(['extrude', 'inset', 'subdivide', 'loopCut', 'slide', 'bevel', 'bevelPoints', 'knife', 'move', 'rotate', 'scale', 'paint', 'brush', 'smooth', 'project', 'pushPull', 'transform', 'pivot', 'snap']);
+const KEEPS_CLOSED = new Set(['extrude', 'inset', 'subdivide', 'loopCut', 'slide', 'bevel', 'bevelPoints', 'knife', 'move', 'rotate', 'scale', 'paint', 'replaceColor', 'brush', 'smooth', 'project', 'pushPull', 'transform', 'pivot', 'snap']);
 
 type Step = { name: string; run: () => void };
 
@@ -237,6 +237,7 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
     { name: 'flatten', run: () => model.flatten(axis()) },
     { name: 'separate', run: () => model.separate() },
     { name: 'paint', run: () => { model.setColor(Math.floor(next() * 0xffffff)); model.paint(next() < 0.3 ? 'object' : 'selection'); } },
+    { name: 'replaceColor', run: () => { if (faces(1, 2)) { model.setColor(Math.floor(next() * 0xffffff)); model.replaceColor(); } } },
     { name: 'brush', run: () => {
       const mesh = active();
       const face = mesh && pick(mesh.faces);

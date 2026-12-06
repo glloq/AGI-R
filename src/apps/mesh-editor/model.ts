@@ -19,7 +19,7 @@ import {
 } from '../../geometry/edges';
 import {
   colorDistance, colorRegion, connectedFaces, GeometryError, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
-  mirror, moveAlongNormals, paintFaces, paintVertices, removeDegenerate, removeIsolated, rotateVertices, scaleVertices, setMaterial, setSmooth, snapColors, translateVertices, unifyWinding,
+  mirror, moveAlongNormals, paintFaces, paintVertices, removeDegenerate, removeIsolated, replaceColor, rotateVertices, scaleVertices, setMaterial, setSmooth, snapColors, translateVertices, unifyWinding,
 } from '../../geometry/operations';
 import { buildPrimitive, primitives, type PrimitiveId } from '../../geometry/primitives';
 import { allowedColors, levelPalette, signalOf, type LevelPalette } from '../../content/mesh-palette';
@@ -1204,6 +1204,50 @@ export class MeshEditorModel {
       }
     }
     return faces;
+  }
+
+  /**
+   * « Remplacer »: the colour of the chosen face (or point, or the active element's first face)
+   * becomes the brush's colour everywhere in the asset — faces and corners, locked elements left.
+   * One step of history.
+   */
+  replaceColor() {
+    const mesh = this.activeMesh;
+    const face = mesh?.faces.find(item => item.id === this.selection.faces[0])
+      ?? (this.selection.vertices.length ? mesh?.faces.find(item => item.verts.includes(this.selection.vertices[0]!)) : undefined);
+    if (!mesh || !face) {
+      this.report('Remplacer : choisissez une face (ou un point) de la couleur à remplacer, puis la couleur du pinceau.');
+      return false;
+    }
+    const vertex = this.selection.faces.length ? undefined : this.selection.vertices[0];
+    const corner = vertex !== undefined && face.corners ? face.corners[face.verts.indexOf(vertex)] : undefined;
+    const from = corner ?? this.colorOfFace(face);
+    const to = this.color;
+    const hex = (value: number) => `#${value.toString(16).padStart(6, '0')}`;
+    if (from === to) {
+      this.report(`Remplacer : la face est déjà de la couleur du pinceau (${hex(to)}).`);
+      return false;
+    }
+    let changed = 0;
+    let locked = 0;
+    const ok = this.apply('Remplacer une couleur', asset => {
+      let next = asset;
+      for (const node of asset.nodes) {
+        if (!node.mesh) continue;
+        if (node.locked) {
+          if (replaceColor(node.mesh, from, to, this.colorOfFace).changed) locked++;
+          continue;
+        }
+        next = editMesh(next, node.id, item => {
+          const result = replaceColor(item, from, to, this.colorOfFace);
+          changed += result.changed;
+          return result.mesh;
+        });
+      }
+      return next;
+    });
+    if (ok) this.report(`Remplacer ${hex(from)} par ${hex(to)} : ${changed} face(s)${locked ? ` ; ${locked} élément(s) verrouillé(s) laissé(s)` : ''}.`);
+    return ok;
   }
 
   /** « Ramener à la palette »: every face of the asset takes the nearest colour of the palette (one step). */

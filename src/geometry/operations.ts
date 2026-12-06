@@ -539,6 +539,24 @@ export function snapColors(mesh: EditableMesh, palette: readonly number[], fallb
 }
 
 /**
+ * « Remplacer » (docs/49 § 7.5): every face colour and corner colour equal to `from` becomes `to`
+ * (a face without its own colour counts with its material's, `fallback`). Returns how many faces changed.
+ */
+export function replaceColor(mesh: EditableMesh, from: number, to: number, fallback: (face: MeshFace) => number): { mesh: EditableMesh; changed: number } {
+  if (from === to) return { mesh, changed: 0 };
+  let changed = 0;
+  const faces = mesh.faces.map(face => {
+    const own = face.color ?? fallback(face);
+    const corners = face.corners?.map(value => (value === from ? to : value));
+    const cornersChanged = !!corners && corners.some((value, i) => value !== face.corners![i]);
+    if (own !== from && !cornersChanged) return face;
+    changed++;
+    return { ...face, ...(own === from ? { color: to } : {}), ...(corners ? { corners } : {}) };
+  });
+  return changed ? { mesh: withFaces(mesh, faces), changed } : { mesh, changed };
+}
+
+/**
  * Perceived distance of two 0xrrggbb colours (« redmean » weighting: a cheap, well-known
  * approximation of how far apart two colours look, good enough to pick the nearest swatch).
  */

@@ -274,6 +274,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
         }
         // « Peindre » (what is chosen) stays in the bar; choosing tools fold first.
         add(1, group(act('Peindre', () => model.paint(model.paintObject ? 'object' : 'selection'), elements ? 'Peindre la sélection (P)' : 'Peindre la sélection (P) : choisissez d’abord des faces ou des points', 'paint')));
+        if (elements) add(2, group(act('Remplacer', () => model.replaceColor(), 'Remplacer partout dans l’asset la couleur de la face (ou du point) choisie par celle du pinceau : une étape', 'replace-color')));
         add(3, group(...(faces ? [act('Même couleur', () => model.selectSameColor(), 'Choisir les faces de même couleur', 'same-color')] : []),
           act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all'),
           act('Inverser', () => model.invertSelection(), 'Inverser la sélection : choisir ce qui ne l’est pas (Ctrl + I)', 'select-invert')));

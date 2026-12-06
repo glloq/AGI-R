@@ -112,3 +112,38 @@ test('Meshs : pinceau à rayon — un clic peint les faces autour du point touch
   await page.locator('[data-mesh-undo]').click();
   expect(await offPalette()).toBe(0);
 });
+
+test('Meshs : Remplacer — la couleur de la face choisie devient celle du pinceau partout, en une étape', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="paint"]').click();
+  const bar = page.locator('[data-mesh-tools]');
+  const view = page.locator('[data-mesh-view]');
+  const message = page.locator('[data-mesh-message]');
+  await view.focus();
+  await page.keyboard.press('f');
+  // The whole box in a colour outside the level's palette.
+  await bar.locator('[data-mesh-tool="paint-color"]').fill('#123456');
+  await bar.locator('[data-mesh-action="paint-object"]').click();
+  const box = (await view.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await bar.locator('[data-mesh-action="paint-object"]').click();
+  // « Sélection » (V): a face of that colour chosen; « Remplacer » appears.
+  await view.focus();
+  await page.keyboard.press('v');
+  await expect(bar.locator('[data-mesh-action="replace-color"]')).toHaveCount(0);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // A colour of the level, then « Remplacer »: the six faces in one step.
+  const swatch = bar.locator('.is-level [data-mesh-paint-swatch]').first();
+  if (!await swatch.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await swatch.click();
+  const replace = bar.locator('[data-mesh-action="replace-color"]');
+  if (!await replace.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await replace.click();
+  await expect(message).toContainText('Remplacer #123456 par');
+  await expect(message).toContainText('6 face(s)');
+  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Remplacer une couleur/);
+  // Nothing outside the palette any more.
+  await page.locator('[data-mesh-mode="optimize"]').click();
+  await expect(bar.locator('[data-mesh-off-palette]')).toHaveCount(0);
+});
