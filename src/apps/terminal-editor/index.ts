@@ -3,8 +3,8 @@ import { consoleFaces, faceIds } from '../../content/console-faces';
 import type { Room } from '../../content/room';
 import { lintCounts, lintTerminals, type LintItem } from '../../content/terminal-lint';
 import {
-  addConsoleFaces, addElement, addNode, addProgram, copyProgram, duplicateElement, elementWords, faceTable, freeTerminalEntities, getIn,
-  importProgram, layoutDialogue, messageTable, moveElement, moveNodeTo, nodeTypes, placeOf, removeElement, removeProgram,
+  addConsoleFaces, addElement, addNode, addProgram, duplicateElement, elementWords, faceTable, freeTerminalEntities, getIn,
+  importProgram, layoutDialogue, messageTable, moveElement, moveNodeTo, moveProgram, nodeTypes, placeOf, removeElement, removeProgram,
   renameMessage, replaceElement, setIn, setProgram, usesOf, type ElementKind, type Place,
 } from '../../content/terminal-edit';
 import { copyNodes, linkNodes, moveNodesBy, pasteNodes, removeNodes, renameNode } from '../../content/terminal-nodes';
@@ -39,8 +39,8 @@ const tabs: readonly { id: Tab; label: string }[] = [
 ];
 
 /**
- * The « Terminaux » page of the Lab (docs/47 § 12): every terminal program of the room, edited as
- * data, in the same document and the same undo history as the rest of the editor. Left, the tree
+ * The « Terminaux » page of the Lab (docs/47 § 12, docs/48): the level's terminal — one program per
+ * level, on a Console AGI-R or a terminal of the room — edited as data, in the same document and the same undo history as the rest of the editor. Left, the tree
  * of the room's terminals and their elements; centre, the tabs (fiches whose forms cover every
  * field — effects, conditions, responses, triggers, node outputs — with the element's JSON folded
  * below; the dialogue graph; the simulator and its scenarios); right, the inspector: where the
@@ -135,31 +135,52 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     forms,
   });
 
-  // Add a terminal: a model on a free console or terminal.
+  // No program yet: the creation panel — an object of the room (a free console or terminal) and a model.
   const templateSelect = options(h('select'), terminalTemplates.map(template => [template.key, template.label] as const));
   templateSelect.setAttribute('aria-label', 'Modèle');
   templateSelect.dataset.termTemplate = '';
+  const templateSummary = h('p', { className: 'term-hint' });
+  templateSummary.dataset.termTemplateSummary = '';
   const entitySelect = h('select');
   entitySelect.setAttribute('aria-label', 'Console ou terminal');
   entitySelect.dataset.termEntity = '';
+  const noObject = h('p', { className: 'term-hint', textContent: 'Aucune console AGI-R ni aucun terminal dans la salle : placez une « Console AGI-R » depuis le catalogue de « Construire », puis revenez ici (ou sélectionnez-la et « Programmer… » dans son inspecteur).' });
+  noObject.dataset.termNoObject = '';
+  const create = h('section', { className: 'term-create', ariaLabel: 'Programmer le terminal du niveau' },
+    h('h3', { textContent: 'Programmer le terminal du niveau' }),
+    h('p', { className: 'term-hint', textContent: 'Un seul terminal par niveau : le programme se pose sur une Console AGI-R ou un terminal de la salle. Le joueur s’en approche et l’utilise comme dans le jeu.' }),
+    field('Objet', entitySelect), noObject,
+    field('Modèle', templateSelect), templateSummary,
+    h('div', { className: 'term-row' },
+      button('Programmer', () => createProgram(), 'Pose le modèle choisi sur l’objet choisi', { termCreateProgram: '' }),
+      button('Aller à « Construire »', () => void toBuild(), 'Ferme la page pour placer une Console AGI-R')));
+  create.dataset.termCreate = '';
+
+  // A program: its object in the title, everything else rare in the menu « ⋯ ».
+  const title = h('span', { className: 'term-title' });
+  title.dataset.termTitle = '';
+  const moveSelect = h('select');
+  moveSelect.setAttribute('aria-label', 'Autre objet');
+  moveSelect.dataset.termMoveTo = '';
   const importInput = h('input', { type: 'file', accept: '.json,application/json', hidden: true });
+  const menu = h('details', { className: 'term-menu' },
+    h('summary', { textContent: '⋯', title: 'Placer ailleurs, exporter, remplacer, supprimer' }),
+    h('div', { className: 'term-menu-body' },
+      h('div', { className: 'term-row' }, moveSelect, button('Placer ici', () => moveTo(), 'Le programme quitte son objet pour celui-ci', { termMove: '' })),
+      button('Exporter le programme', () => exportProgram(), 'Télécharger ce programme (bibliothèque partageable)', { termExport: '' }),
+      button('Remplacer par un fichier…', () => importInput.click(), 'Le programme du niveau est remplacé par celui du fichier (Ctrl+Z pour revenir)', { termImport: '' }),
+      button('Supprimer le programme', () => deleteProgram(), 'Retire le programme : l’objet garde son comportement d’origine', { termDelete: '' })));
+  menu.dataset.termMenu = '';
+  const columns = h('div', { className: 'term-columns' }, h('div', { className: 'term-left' }, filter, tree), h('div', { className: 'term-main' }, tabBar, panel), inspector);
 
   dock.replaceChildren(
     h('div', { className: 'term-head' },
-      h('strong', { textContent: 'Terminaux' }), programSelect, badge,
-      h('span', { className: 'term-sep' }),
-      templateSelect, entitySelect,
-      button('+ Terminal', () => createProgram(), 'Nouveau programme depuis le modèle choisi, sur la console ou le terminal choisi', { termAdd: '' }),
-      button('Dupliquer', () => duplicateProgramTo(), 'Copie indépendante sur la console ou le terminal choisi'),
-      button('Supprimer', () => deleteProgram(), 'Retire ce programme (l’objet garde son comportement d’origine)'),
-      button('Exporter', () => exportProgram(), 'Télécharger ce programme (bibliothèque partageable)'),
-      button('Importer…', () => importInput.click(), 'Ajouter un programme depuis un fichier, sur la console ou le terminal choisi'),
-      importInput,
+      h('strong', { textContent: 'Terminal du niveau' }), title, programSelect, badge,
       h('span', { className: 'term-spring' }),
       button('↶', () => editor.undo(), 'Annuler (Ctrl+Z)'), button('↷', () => editor.redo(), 'Rétablir (Ctrl+Y)'),
-      button('Tester dans la salle', () => void playRoom(), 'Ferme la page et joue la salle avec ce programme'),
+      menu, importInput,
       button('Fermer', () => void setOn(false))),
-    h('div', { className: 'term-columns' }, h('div', { className: 'term-left' }, filter, tree), h('div', { className: 'term-main' }, tabBar, panel), inspector),
+    create, columns,
     h('p', { className: 'term-status' }, message), messageList);
 
   for (const item of tabs) {
@@ -171,6 +192,8 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   badge.onclick = () => { tab = 'test'; render(); };
   filter.oninput = () => { search = filter.value; renderTree(); if (tab === 'dialogues') renderPanel(); };
   importInput.onchange = () => void importFile();
+  templateSelect.onchange = () => { templateSummary.textContent = terminalTemplates.find(item => item.key === templateSelect.value)?.summary ?? ''; };
+  templateSelect.onchange(new Event('change'));
 
   // ---- Document --------------------------------------------------------------------------------
   const room = () => editor.document ?? undefined;
@@ -211,7 +234,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   function createProgram() {
     const document = room();
     if (!document) return;
-    if (!entitySelect.value) return report('Aucune console AGI-R ni aucun terminal libre dans la salle : ajoutez-en un dans « Construire ».');
+    if (!entitySelect.value) return report('Aucune console AGI-R ni aucun terminal libre dans la salle : placez-en un depuis « Construire ».');
     try {
       const result = addProgram(document, templateSelect.value, entitySelect.value);
       if (commitRoom(result.room)) {
@@ -221,20 +244,20 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       }
     } catch (error) { report((error as Error).message); }
   }
-  function duplicateProgramTo() {
+  function moveTo() {
     const document = room();
-    const source = program();
-    if (!document || !source) return;
+    const target = program();
+    if (!document || !target || !moveSelect.value) return report('Aucun autre objet libre : placez une Console AGI-R depuis « Construire ».');
+    const label = moveSelect.selectedOptions[0]?.textContent ?? moveSelect.value;
     try {
-      const result = copyProgram(document, source.id, entitySelect.value);
-      if (commitRoom(result.room)) { current = result.id; report(`Copie indépendante « ${result.id} » créée.`); }
+      if (commitRoom(moveProgram(document, target.id, moveSelect.value))) { menu.open = false; report(`Le programme est maintenant sur « ${label} ».`); }
     } catch (error) { report((error as Error).message); }
   }
   function deleteProgram() {
     const document = room();
     const target = program();
     if (!document || !target) return;
-    if (commitRoom(removeProgram(document, target.id))) { current = undefined; report(`Programme « ${target.label} » retiré (Ctrl+Z pour revenir).`); }
+    if (commitRoom(removeProgram(document, target.id))) { current = undefined; menu.open = false; report(`Programme « ${target.label} » retiré (Ctrl+Z pour revenir).`); }
   }
   function exportProgram() {
     const target = program();
@@ -255,16 +278,13 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       if (data.format !== 'agi-r-terminal' || !data.program) throw new Error('Ce fichier n’est pas un programme de terminal AGI-R.');
       const parsed = terminalsSchema.safeParse([data.program]);
       if (!parsed.success) throw new Error(`Programme invalide : ${parsed.error.issues[0]?.message ?? ''}`);
-      const result = importProgram(document, parsed.data[0]!, entitySelect.value);
-      if (commitRoom(result.room)) { current = result.id; report(`Programme importé sous « ${result.id} ».`); }
+      const result = importProgram(document, parsed.data[0]!, entitySelect.value || undefined);
+      if (commitRoom(result.room)) { current = result.id; menu.open = false; report(`Programme du fichier « ${file.name} » posé sur le terminal du niveau (Ctrl+Z pour revenir).`); }
     } catch (error) { report((error as Error).message); }
   }
-  async function playRoom() {
+  /** To « Construire », to place a console: the page closes. */
+  async function toBuild() {
     await setOn(false);
-    if (editor.editing) {
-      resume = true;
-      host.querySelector<HTMLButtonElement>('[data-edit-mode]')?.click();
-    }
   }
 
   /** From a checker item (or a path) to its tab and element. */
@@ -289,13 +309,28 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   function renderHead(items: readonly LintItem[]) {
     const document = room();
     const list = document?.terminals ?? [];
-    options(programSelect, list.map(item => [item.id, `${item.label} (${item.id})`] as const), program()?.id);
-    programSelect.disabled = !list.length;
+    const target = program();
+    const entity = target ? document?.entities.find(item => item.id === target.entity) : undefined;
+    const holder = entity?.label ?? target?.entity;
+    title.textContent = !target ? '— à programmer —' : holder === target.label ? `« ${holder} »` : `« ${holder} » — ${target.label}`;
+    // Several programs only in a file from before « one per level »: the checker asks to keep one.
+    options(programSelect, list.map(item => [item.id, `${item.label} (${item.id})`] as const), target?.id);
+    programSelect.hidden = list.length < 2;
     const free = document ? freeTerminalEntities(document) : [];
-    options(entitySelect, free.length ? free.map(entity => [entity.id, entity.label] as const) : [['', '— aucune console libre —'] as const]);
-    entitySelect.disabled = !free.length;
+    options(entitySelect, free.map(item => [item.id, item.label] as const), entitySelect.value || undefined);
+    entitySelect.closest('label')!.hidden = !free.length;
+    noObject.hidden = free.length > 0;
+    options(moveSelect, free.length ? free.map(item => [item.id, item.label] as const) : [['', '— aucun autre objet libre —'] as const]);
+    moveSelect.disabled = !free.length;
+    create.hidden = Boolean(target);
+    columns.hidden = !target;
+    badge.hidden = !target;
+    menu.hidden = !target;
     const counts = lintCounts(items);
+    const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
     badge.textContent = `${counts.errors} ✖ · ${counts.warnings} ⚠ · ${counts.suggestions} ✎`;
+    badge.title = `Validation : ${plural(counts.errors, 'erreur')} (✖), ${plural(counts.warnings, 'avertissement')} (⚠), ${plural(counts.suggestions, 'suggestion')} (✎) — ouvrir la liste (onglet Test)`;
+    badge.setAttribute('aria-label', badge.title);
     badge.dataset.level = counts.errors ? 'error' : counts.warnings ? 'warning' : 'ok';
     for (const item of tabBar.children as HTMLCollectionOf<HTMLElement>) item.setAttribute('aria-selected', String(item.dataset.termTab === tab));
   }
@@ -600,7 +635,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     render();
   });
 
-  // « Tester » (or « Tester dans la salle »): the page steps aside while the level plays — it would
+  // « Tester »: the page steps aside while the level plays — it would
   // cover the whole game — and comes back with « Éditer ».
   let resume = false;
   const modeWatch = new MutationObserver(() => {
@@ -621,8 +656,8 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       const document = room();
       if (!document?.terminals?.length) tab = 'general';
       render();
-      report(document?.terminals?.length ? 'Page « Terminaux » : les programmes de la salle, leurs dialogues, commandes, indices et réactions. « Test » les joue sans la salle 3D.'
-        : 'Aucun terminal programmé : choisissez un modèle et une console ou un terminal libres, puis « + Terminal ».');
+      report(document?.terminals?.length ? 'Terminal du niveau : dialogues, commandes, indices et réactions. « Test » le joue sans la salle 3D ; « Tester » (en haut) dans la salle.'
+        : 'Aucun terminal programmé : choisissez l’objet et un modèle, puis « Programmer ».');
       return;
     }
     on = false;
@@ -655,11 +690,13 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     get on() { return on; },
     toggle: () => setOn(!on),
     setOn,
-    /** Opens the page on a terminal (from the inspector of « Construire »). */
-    async open(entity: string) {
+    /** Opens the page from an object (the inspector of « Construire »): its program, or the creation panel on it. */
+    async open(entity?: string) {
       await setOn(true);
-      const target = room()?.terminals?.find(item => item.entity === entity);
-      if (target) { current = target.id; tab = 'general'; render(); }
+      const target = entity ? room()?.terminals?.find(item => item.entity === entity) : undefined;
+      if (target) { current = target.id; tab = 'general'; }
+      else if (entity && freeTerminalEntities(room()!).some(item => item.id === entity)) entitySelect.value = entity;
+      render();
     },
     dispose() {
       modeWatch.disconnect();

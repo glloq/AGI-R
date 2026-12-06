@@ -76,11 +76,23 @@ describe('validateur des terminaux', () => {
   });
 });
 
+describe('un seul terminal par niveau', () => {
+  it('un second programme est une erreur qui nomme le terminal du niveau', () => {
+    const base = room();
+    const extra = fromTemplate('riddle', 'extra', 'console-main');
+    const items = lintTerminals({ ...base, terminals: [base.terminals![0]!, { ...extra, label: 'En trop' }] });
+    const error = items.find(item => item.message.startsWith('Un seul terminal par niveau'))!;
+    expect(error).toMatchObject({ level: 'error', terminal: 'extra', path: ['terminals', 1] });
+    expect(error.message).toContain('« En trop » est en trop (le terminal du niveau est « Maintenance »)');
+  });
+});
+
 describe('modèles de terminaux', () => {
   it.each(terminalTemplates.map(template => [template.key, template] as const))('%s : valide, sans erreur, et jouable', (key) => {
     const base = room();
-    const program = fromTemplate(key, 'model', 'archive-term');
-    const placed = roomSchema.parse({ ...base, terminals: [base.terminals![0]!, program], terminalScenarios: [] });
+    // One terminal per level: the model replaces the demo's program (and the reactions that named it).
+    const program = fromTemplate(key, 'model', 'console-main');
+    const placed = roomSchema.parse({ ...base, reactions: [], terminals: [program], terminalScenarios: [] });
     expect(lintCounts(lintTerminals(placed)).errors).toBe(0);
     const sim = new TerminalSimulator(placed, program, { reactions: false });
     expect(sim.act({ do: 'connect' })).toBeUndefined();
@@ -92,8 +104,8 @@ describe('modèles de terminaux', () => {
   });
 
   it('énigme : indices selon les essais, résolution, message envoyé', () => {
-    const program = fromTemplate('riddle', 'riddle', 'archive-term');
-    const sim = new TerminalSimulator({ ...room(), terminals: [program] }, program, { reactions: false });
+    const program = fromTemplate('riddle', 'riddle', 'console-main');
+    const sim = new TerminalSimulator({ ...room(), reactions: [], terminals: [program] }, program, { reactions: false });
     sim.act({ do: 'connect' });
     sim.act({ do: 'type', text: 'vent' });
     sim.act({ do: 'type', text: 'pierre' });
@@ -105,8 +117,8 @@ describe('modèles de terminaux', () => {
   });
 
   it('sécurité : trois essais puis verrouillage et alerte', () => {
-    const program = fromTemplate('security', 'sec', 'archive-term');
-    const sim = new TerminalSimulator({ ...room(), terminals: [program] }, program, { reactions: false });
+    const program = fromTemplate('security', 'sec', 'console-main');
+    const sim = new TerminalSimulator({ ...room(), reactions: [], terminals: [program] }, program, { reactions: false });
     sim.act({ do: 'connect' });
     for (const guess of ['a', 'b', 'c']) sim.act({ do: 'type', text: guess });
     expect(sim.sent).toContain('sec-alerte');
@@ -114,11 +126,11 @@ describe('modèles de terminaux', () => {
   });
 
   it('copie indépendante du modèle et des autres copies', () => {
-    const one = fromTemplate('computer', 'one', 'archive-term');
+    const one = fromTemplate('computer', 'one', 'console-main');
     const two = duplicateProgram(one, 'two', 'console-main');
     (two.commands[0]!.responses[0]!.text as string[])[0] = 'modifié';
     expect(one.commands[0]!.responses[0]!.text[0]).toBe('journal.txt   notes.txt');
-    expect(fromTemplate('computer', 'three', 'archive-term').commands[0]!.responses[0]!.text[0]).toBe('journal.txt   notes.txt');
+    expect(fromTemplate('computer', 'three', 'console-main').commands[0]!.responses[0]!.text[0]).toBe('journal.txt   notes.txt');
     expect(two.template).toBe('computer');
   });
 });

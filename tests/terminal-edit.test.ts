@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { roomSchema } from '../src/content/room';
 import { terminalsLabRoom } from '../src/content/terminals-lab';
 import {
-  addElement, addNode, addProgram, blankElement, blankNode, connectNodes, copyProgram, duplicateElement, elementKinds, faceTable,
-  freeTerminalEntities, importProgram, layoutDialogue, messageTable, moveElement, moveNodeTo, nodeTypes, placeOf, removeElement,
+  addElement, addNode, addProgram, blankElement, blankNode, connectNodes, duplicateElement, elementKinds, faceTable,
+  freeTerminalEntities, importProgram, layoutDialogue, levelProgram, messageTable, moveElement, moveNodeTo, moveProgram, nodeTypes, placeOf, removeElement,
   removeNode, removeProgram, setProgram, uniqueId, usesOf,
 } from '../src/content/terminal-edit';
 import { lintTerminals } from '../src/content/terminal-lint';
@@ -37,21 +37,37 @@ describe('édition des terminaux (page « Terminaux » du Lab)', () => {
     valid(setProgram(current, { ...program, dialogues: [...program.dialogues.slice(0, -1), dialogue] }));
   });
 
-  it('ajoute un terminal depuis un modèle, le copie, l’importe, le retire', () => {
-    const base = removeProgram(room(), 'archives');
-    expect(base.terminalScenarios!.every(scenario => scenario.terminal !== 'archives')).toBe(true);
-    expect(freeTerminalEntities(base).map(entity => entity.id)).toEqual(['archive-term']);
-    const added = addProgram(base, 'riddle', 'archive-term');
-    expect(added.id).toBe('archive-term');
+  it('un seul terminal par niveau : créer, refuser un second, déplacer, remplacer par un fichier, retirer', () => {
+    // A second object able to hold the program: a plain terminal of the room.
+    const withTerminal = valid({ ...room(), entities: [...room().entities, {
+      id: 'spare', label: 'Terminal de secours', position: [3, 0.3, 0], size: [0.4, 0.6, 0.3], color: '#56636b', solid: true,
+      mechanism: { type: 'terminal', prompt: 'Code ?', answers: ['1234'] },
+    }] });
+    expect(levelProgram(withTerminal)?.id).toBe('maintenance');
+    expect(freeTerminalEntities(withTerminal).map(entity => entity.id)).toEqual(['spare']);
+    expect(() => addProgram(withTerminal, 'riddle', 'spare')).toThrow(/Un seul terminal par niveau/);
+    // Moved: the same program (scenarios kept), on the other object.
+    const moved = valid(moveProgram(withTerminal, 'maintenance', 'spare'));
+    expect(moved.terminals!.map(item => [item.id, item.entity])).toEqual([['maintenance', 'spare']]);
+    expect(moved.terminalScenarios!.every(scenario => scenario.terminal === 'maintenance')).toBe(true);
+    expect(() => moveProgram(moved, 'maintenance', 'nowhere')).toThrow();
+    // A file replaces the level's program (id and object kept): still one terminal.
+    // Without the program, the Automatiser reactions that named it go too (the schema refuses them otherwise).
+    const empty = { ...removeProgram(withTerminal, 'maintenance'), reactions: [] };
+    const riddle = addProgram(empty, 'riddle', 'spare');
+    valid(riddle.room);
+    const replaced = importProgram(withTerminal, riddle.room.terminals![0]!);
+    expect(replaced.id).toBe('maintenance');
+    expect(replaced.room.terminals).toHaveLength(1);
+    expect(replaced.room.terminals![0]!.entity).toBe('console-main');
+    expect(replaced.room.terminals![0]!.template).toBe('riddle');
+    // No program yet: the file needs an object.
+    expect(empty.terminalScenarios!.every(scenario => scenario.terminal !== 'maintenance')).toBe(true);
+    expect(() => importProgram(empty, riddle.room.terminals![0]!)).toThrow(/Choisissez/);
+    expect(importProgram(empty, riddle.room.terminals![0]!, 'console-main').room.terminals![0]!.entity).toBe('console-main');
+    const added = addProgram(empty, 'riddle', 'spare');
+    expect(added.id).toBe('spare');
     valid(added.room);
-    expect(() => addProgram(added.room, 'riddle', 'archive-term')).toThrow(/ne peut pas recevoir/);
-    const freed = removeProgram(room(), 'archives');
-    const copied = copyProgram(freed, 'maintenance', 'archive-term');
-    expect(copied.id).toBe('maintenance-copie');
-    valid(copied.room);
-    const imported = importProgram(freed, room().terminals![0]!, 'archive-term');
-    expect(imported.id).toBe('maintenance-2');
-    valid(imported.room);
   });
 
   it('dupliquer, déplacer, retirer des éléments ; renommer garde les scénarios', () => {
@@ -87,7 +103,6 @@ describe('édition des terminaux (page « Terminaux » du Lab)', () => {
   it('chemins du validateur → onglet et élément ; utilisations ; tables des signaux et des visages', () => {
     const current = room();
     expect(placeOf(current, ['terminals', 0, 'dialogues', 1, 'nodes', 2, 'next'])).toEqual({ terminal: 'maintenance', tab: 'dialogues', index: 1, node: 2 });
-    expect(placeOf(current, ['terminals', 1, 'commands', 3])).toEqual({ terminal: 'archives', tab: 'commands', index: 3 });
     expect(placeOf(current, ['terminalScenarios', 1, 'steps'])).toEqual({ tab: 'test', index: 1 });
     const broken = structuredClone(current);
     broken.terminals![0]!.dialogues.push({ id: 'orphan', label: 'Orphelin', nodes: [{ id: 'a', type: 'end' }] });
@@ -95,7 +110,9 @@ describe('édition des terminaux (page « Terminaux » du Lab)', () => {
     expect(placeOf(broken, item.path)).toMatchObject({ terminal: 'maintenance', tab: 'dialogues', index: 2 });
     const program = current.terminals![0]!;
     expect(usesOf(program, 'hints', 'method')).toEqual(['effet : commands › 5 › responses › 0 › effects › 1']);
-    expect(usesOf(program, 'variables', 'archives-read')).toEqual(['condition : commands › 9 › responses › 0 › if']);
+    const flagged = { ...program, variables: [{ id: 'seen', label: 'Vu', kind: 'flag' as const, scope: 'terminal' as const }],
+      commands: program.commands.map((command, index) => (index === 1 ? { ...command, responses: [{ ...command.responses[0]!, if: { var: 'seen', is: true } }, ...command.responses.slice(1)] } : command)) };
+    expect(usesOf(flagged, 'variables', 'seen')).toEqual(['condition : commands › 1 › responses › 0 › if']);
     const table = messageTable(current);
     const request = table.find(entry => entry.message === 'porte-demande')!;
     expect(request.senders).toEqual(['terminal « Maintenance »']);

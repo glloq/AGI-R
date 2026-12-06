@@ -1,5 +1,23 @@
 # État du prototype AGI-R
 
+## Terminal du niveau : entrée par l'objet (U1) et un terminal par niveau (U2) (2026-12-06)
+
+Branche `claude/gifted-hopper-8nghgz`, après `38a3b9a`.
+
+**État : U1 et U2 implémentés et testés (unitaires et navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Décisions de l'auteur** (docs/48 § 8) : un seul terminal par niveau ; l'ancien « Terminal à questions » sera converti en programme « Mot de passe » (U5, en enveloppant Ghost Protocol sans le modifier) ; relier le terminal à la salle (U6) ; Réglages niveau et Ghost Protocol inchangés.
+- **U2 — un terminal par niveau** :
+  - contenu (`src/content/terminal-edit.ts`) : `levelProgram`, `addProgram` refuse un second programme en nommant le terminal du niveau, `moveProgram` (autre objet, même identifiant, scénarios gardés), `importProgram` remplace le programme du niveau ; `copyProgram` retiré ;
+  - validation (`terminal-lint.ts`) : un second programme est une erreur (la salle ancienne reste lisible pour être corrigée) ;
+  - page « Terminaux » : titre « Terminal du niveau — « objet » », panneau de création quand rien n'est programmé (objet, modèle avec sa description, « Programmer », « Aller à Construire »), menu « ⋯ » (Placer ici, Exporter, Remplacer par un fichier, Supprimer), badge légendé ; retirés : liste des programmes (sauf salle ancienne à deux programmes), « + Terminal », « Dupliquer », « Tester dans la salle » (le « Tester » du Studio suffit) ; en-tête : 13 → 5 commandes (voyant, ↶, ↷, « ⋯ », Fermer) ;
+  - démonstration : le terminal des archives, sa commande `archives`, sa réaction et sa variable de partie sont retirés.
+- **U1 — entrée par l'objet** (`src/apps/object-panel.ts`, `lab-editing.ts`) : carte « Terminal du niveau » dans l'inspecteur de toute console AGI-R et de tout terminal (« Programmer… » ouvre la page sur la création avec l'objet choisi ; « Ouvrir le terminal du niveau » ; « Déplacer le programme ici », une étape d'annulation) ; terminal programmé : question, réponses, indice et essai masqués avec une mention ; Ghost Protocol affiché comme avant ; catalogue : « terminal » trouve la Console AGI-R.
+- **Limites** : les réglages de console en double (visage de repos, accueil) restent dans l'inspecteur (U3) ; supprimer le programme est refusé tant qu'une réaction d'Automatiser le vise (message du schéma) ; la page couvre toujours la salle (U4, décision 4 en attente).
+- **Tests** : unitaires réécrits pour un seul terminal (`terminal-edit` : créer, refuser un second, déplacer, remplacer, retirer ; `terminal-lint` : erreur du second programme, modèles posés seuls ; `terminals` : message d'Automatiser reçu hors connexion puis sauvegarde / restauration, variable de partie posée par une commande, migration v43 sur un programme ; `terminal-parts` : sortie oui / non refusée sur une console, acceptée sur un terminal) ; navigateur : nouveau test « Construire → objet » (catalogue, carte, programmer, ouvrir, menu, déplacer), approche annulée sur la console.
+- **Vérifications** : `npx tsc --noEmit`, `npm run lint` : aucune erreur ; `npx vitest run --maxWorkers=2` : 175 fichiers, 2 716 passés, 2 ignorés, 3 échecs dans `terminal-parts.test.ts` (tests liés au terminal des archives), corrigés puis `terminal-parts` : 11 passés ; `terminal-edit`, `terminal-lint`, `terminals` : 50 passés ; navigateur : `terminal-editor`, `terminals`, `terminal-forms`, `test-from-ateliers` : 7 passés puis, après correctifs, les 3 tests modifiés : 3 passés. Lot élargi (studio, sandbox, en-tête, Ghost Protocol, focus) : en cours au moment du commit.
+- **Prochaine tâche** : réponse à la question 4 (place de la page), puis U3 (sections et phrases) et U4 (aperçu).
+
 ## Audit UX de la gestion des terminaux (docs/48) (2026-12-06)
 
 **État : étude seulement. Aucun code modifié par l'audit ; rien n'est implémenté de la refonte proposée.**
@@ -8,7 +26,7 @@
 - **Méthode** : parcours dans l'application construite (1 440 × 900 et 1 366 × 768, scène « Terminaux programmables » et salle vide), 15 captures (`docs/assets/audit-terminaux/`), lecture des points d'entrée, mesure des commandes par onglet.
 - **Constats principaux** : deux modèles de terminal qui s'ignorent (champs de l'inspecteur sans effet quand un programme existe) ; aucun lien de l'objet vers son programme (`open(entity)` jamais appelé) ; la page cache la salle ; 10 onglets + un arbre + un inspecteur de références ; 85 à 93 commandes visibles à la fois ; identifiants, chemins internes et valeurs anglaises à l'écran ; « mot de passe → porte » en au moins une vingtaine d'actions sur trois ateliers ; tout pensé pour plusieurs terminaux alors qu'il n'y en a qu'un par niveau.
 - **Proposition** : entrée par l'objet, « terminal du niveau », 7 sections en phrases, aperçu du jeu permanent, création guidée par rôle, recettes pour relier la salle ; 7 lots U1–U7 avec critères d'acceptation ; 5 décisions à prendre par l'auteur (docs/48 § 8).
-- **Prochaine tâche** : décisions du § 8, puis lots U1 et U2.
+- **Prochaine tâche** : décisions du § 8, puis lots U1 et U2 (faits, entrée ci-dessus).
 
 ## « Tester » depuis un atelier : le jeu prend la fenêtre (2026-12-06)
 

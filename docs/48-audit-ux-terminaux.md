@@ -244,13 +244,20 @@ Chaque lot : livrable utilisable, tests unitaires et navigateur, captures avant 
 
 Ordre conseillé : U1 → U2 → U3 → U4 → U5 → U6, U7 en continu. U1 et U2 sont petits et lèvent les blocages A1, A2, A6 ; U3 et U4 sont la refonte de la page.
 
-## 8. Décisions à prendre (par l'auteur)
+## 8. Décisions de l'auteur (2026-12-06)
 
-1. **Un terminal par niveau** : imposé par la validation (un second programme refusé) ou seulement par l'interface (signalé) ?
-2. **Ancien « Terminal à questions »** : migré en programme « Mot de passe » (un seul modèle) ou gardé comme objet simple distinct, renommé (« Digicode à question ») ?
-3. **Relier à la salle** : recettes qui écrivent des réactions d'Automatiser (garde ADR 0088) ou effets directs du terminal sur les objets (plus simple, nouvel ADR) ?
-4. **Place de la page** : panneau latéral sur la vue 3D (la salle reste visible) ou page pleine avec vignette ?
-5. **Ghost Protocol** (anciens codes) : dans « Avancé » du terminal, ou retiré des Réglages niveau seulement ?
+1. **Un terminal par niveau** : oui, sans exception. La validation signale un second programme comme une **erreur** (il reste lisible pour qu'une salle ancienne puisse être corrigée) ; la page ne permet plus d'en créer un second (U2).
+2. **Ancien « Terminal à questions »** : **converti** en programme « Mot de passe » (U5). Point d'attention : Ghost Protocol (anciens codes) est lu aujourd'hui sur l'objet terminal par le monde (`World.submitAnswer`), pas par le moteur des programmes ; la conversion devra **envelopper** ce comportement à l'identique (mêmes réponses, mêmes anciens codes, même message du niveau), sans le recopier ni le modifier.
+3. **Relier le terminal à la salle** : oui (U6). Par défaut, les recettes écrivent des réactions d'Automatiser (ADR 0088 conservé) ; à confirmer avant U6.
+4. **Place de la page** : question reformulée, en attente de réponse (voir le message de livraison de U1–U2).
+5. **Réglages niveau et Ghost Protocol** : **inchangés**. Les Réglages niveau restent tels quels ; les champs Ghost Protocol de l'objet terminal restent affichés et modifiables comme avant, programmé ou non.
+
+## 8 bis. Avancement
+
+| Lot | État | Ce qui est fait | Limites |
+| --- | --- | --- | --- |
+| U1 | implémenté, testé (unitaires + navigateur) | Inspecteur de « Construire » : carte « Terminal du niveau » sur toute console AGI-R et tout terminal — « Programmer… » (page ouverte sur la création, objet déjà choisi), « Ouvrir le terminal du niveau », « Déplacer le programme ici » (une étape d'annulation). Terminal programmé : question, réponses, indice et essai masqués avec une mention (les données restent dans le fichier) ; Ghost Protocol affiché comme avant. Catalogue : « terminal » trouve la Console AGI-R. | Les réglages de console en double (visage de repos, accueil) ne sont pas encore renvoyés à la page : à traiter avec U3. |
+| U2 | implémenté, testé (unitaires + navigateur) | Contenu : `addProgram` refuse un second programme, `moveProgram` (déplacer sans perdre id ni scénarios), `importProgram` remplace le programme du niveau ; `copyProgram` retiré. Validation : un second programme est une erreur qui nomme le terminal du niveau. Page : titre « Terminal du niveau — « objet » — programme » ; sans programme, un panneau de création (objet, modèle et ce qu'il fait, « Programmer ») au lieu d'onglets vides ; « Placer ailleurs / Exporter / Remplacer par un fichier / Supprimer » dans « ⋯ » ; « Tester dans la salle » retiré (le « Tester » du Studio fait la même chose et la page revient avec « Éditer ») ; badge de validation légendé (infobulle et nom accessible). Démo « Terminaux programmables » : un seul terminal (le terminal des archives et son rapport sont retirés). | Supprimer le programme est refusé tant qu'une réaction d'Automatiser le vise (message du schéma affiché). |
 
 ## 9. Mesures de référence (avant refonte)
 
