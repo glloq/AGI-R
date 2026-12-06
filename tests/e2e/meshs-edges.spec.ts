@@ -671,4 +671,28 @@ test('Meshs : Symétrie X — la coupe en boucle d’une arête qui traverse X =
   await page.mouse.click(point!.x, point!.y);
   await bar.locator('[data-mesh-action="loop-cut"]').click();
   await expect(status).toHaveAttribute('data-triangles', String(triangles + 8));
+  await page.locator('[data-mesh-undo]').click();
+  await expect(status).toHaveAttribute('data-triangles', String(triangles));
+
+  // In the view (C), Symétrie X on: the preview shows the image too; in the middle, its own image.
+  if (!await mirror.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await mirror.click();
+  await view.focus();
+  await page.keyboard.press('c');
+  await expect(host).toHaveAttribute('data-mesh-tool', 'loopcut');
+  const rect = (await view.boundingBox())!;
+  const y = rect.y + rect.height / 2 - rect.height * 0.05;
+  await page.mouse.move(rect.x + rect.width / 2, y, { steps: 3 });
+  await expect(host).toHaveAttribute('data-mesh-loop-cut', /^4:/);
+  await expect(host).toHaveAttribute('data-mesh-loop-mirror', 'own');
+  const single = ((await page.locator('[data-mesh-loop-preview]').getAttribute('d')) ?? '').split('M').length;
+  // Dragged off the middle: two loops drawn, and the release cuts both (one step).
+  await page.mouse.down();
+  await page.mouse.move(rect.x + rect.width / 2 + rect.width * 0.04, y, { steps: 4 });
+  await expect(host).not.toHaveAttribute('data-mesh-loop-cut', /:50$/);
+  await expect(host).toHaveAttribute('data-mesh-loop-mirror', 'ring');
+  expect(((await page.locator('[data-mesh-loop-preview]').getAttribute('d')) ?? '').split('M').length).toBeGreaterThan(single);
+  await page.mouse.up();
+  await expect(status).toHaveAttribute('data-triangles', String(triangles + 16));
+  await expect(message).toContainText('de l’autre côté de X = 0');
 });

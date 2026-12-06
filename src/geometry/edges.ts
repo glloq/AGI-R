@@ -1,5 +1,5 @@
 import { bounds, cross, dot, edgeEnds, edgeFaces, edgeKey, faceNormal, length, sub, vertex, type EditableMesh, type MeshFace, type Vec3 } from './mesh';
-import { GeometryError, mirrorImages, removeIsolated } from './operations';
+import { GeometryError, removeIsolated } from './operations';
 
 /**
  * Edge tools of the Meshs atelier (docs/49 § 7.3): an edge is the undirected pair of two vertex
@@ -617,6 +617,53 @@ export function slideEdges(mesh: EditableMesh, keys: readonly number[], amount: 
 export type LoopCutImage = 'own' | 'ring' | 'other-ring' | 'none';
 
 /**
+ * Where the image of a loop cut through `start` lies across the mesh's X = 0. `same`: in the ring of
+ * `start`, the image of a place p (from `edgeEnds(start)[0]`, the ring's measure) being 1 − p when
+ * `flip`; `other`: in the ring of `edge`, the image of p being, from `edgeEnds(edge)[0]` (that ring's
+ * measure), 1 − p when `flip`; `none`: no image (an asymmetric mesh).
+ */
+export function loopCutMirror(mesh: EditableMesh, start: number, tolerance = 1e-4): { ring: 'same' | 'other' | 'none'; edge: number; flip: boolean } {
+  const [a, b] = edgeEnds(start);
+  // The images of the two ends only: one numeric pass over the points (the hover asks it for each
+  // new edge; `mirrorImages` hashes the whole mesh), then the faces for an edge joining them.
+  const images = (v: number) => {
+    const [x, y, z] = vertex(mesh, v);
+    const found: number[] = [];
+    const p = mesh.positions;
+    for (let i = 0; i * 3 < p.length; i++) {
+      if (Math.abs(p[i * 3]! + x) <= tolerance && Math.abs(p[i * 3 + 1]! - y) <= tolerance && Math.abs(p[i * 3 + 2]! - z) <= tolerance) found.push(i);
+    }
+    return found;
+  };
+  const ofA = images(a);
+  const ofB = new Set(images(b));
+  let image: number | undefined;
+  let imageA: number | undefined;
+  if (ofA.length && ofB.size) {
+    const fromA = new Set(ofA);
+    for (const face of mesh.faces) {
+      for (let k = 0; k < face.verts.length && image === undefined; k++) {
+        const u = face.verts[k]!;
+        const w = face.verts[(k + 1) % face.verts.length]!;
+        if (u === w) continue;
+        if (fromA.has(u) && ofB.has(w)) { image = edgeKey(u, w); imageA = u; } else if (fromA.has(w) && ofB.has(u)) { image = edgeKey(u, w); imageA = w; }
+      }
+      if (image !== undefined) break;
+    }
+  }
+  if (image === undefined || imageA === undefined) return { ring: 'none', edge: start, flip: false };
+  const ring = edgeRingSides(mesh, start);
+  // The ring's own places on `image` are counted from its side; the image's from `imageA`.
+  if (ring.has(image)) return { ring: 'same', edge: image, flip: ring.get(image) !== imageA };
+  return { ring: 'other', edge: image, flip: edgeEnds(image)[0] !== imageA };
+}
+
+/** The places `shares` and their images in one ring (`flip`: p ↦ 1 − p), sorted, without doubles. */
+export function mirroredShares(shares: readonly number[], flip: boolean): number[] {
+  return [...shares, ...shares.map(p => (flip ? 1 - p : p))].sort((x, y) => x - y).filter((p, k, list) => k === 0 || p - list[k - 1]! > 1e-6);
+}
+
+/**
  * A loop cut and its image across the mesh's X = 0 (« Symétrie X », docs/49 § 7.3 quinquies): the
  * ring through `start` cut at `shares` (from `edgeEnds(start)[0]`, as `loopCuts`), then its image.
  * - `own`: the cut is its own image (a ring across the plane cut at mirror places): nothing more.
@@ -626,26 +673,17 @@ export type LoopCutImage = 'own' | 'ring' | 'other-ring' | 'none';
  */
 export function mirroredLoopCuts(mesh: EditableMesh, start: number, shares: readonly number[]): { mesh: EditableMesh; edges: number[]; image: LoopCutImage } {
   const places = [...shares].sort((x, y) => x - y);
-  const [a] = edgeEnds(start);
-  const found = mirrorImages(mesh, { edges: [start], vertices: [a] });
-  const image = found.edges[0];
-  const imageA = found.vertices[0];
-  const single = () => ({ ...loopCuts(mesh, start, places), image: 'none' as const });
-  if (image === undefined || imageA === undefined || !edgeEnds(image).includes(imageA)) return single();
-  // The image of the place p from `a` is the place p from `imageA` on `image`.
-  const fromFirst = (edge: number) => (edgeEnds(edge)[0] === imageA ? places : places.map(p => 1 - p));
-  const ring = edgeRingSides(mesh, start);
-  if (ring.has(image)) {
-    // The ring's own places on `image` are counted from its side; the image's are from `imageA`.
-    const mirrored = ring.get(image) === imageA ? places : places.map(p => 1 - p);
-    const all = [...places, ...mirrored].sort((x, y) => x - y).filter((p, k, list) => k === 0 || p - list[k - 1]! > 1e-6);
-    if (all.length === places.length && all.every((p, k) => Math.abs(p - places[k]!) <= 1e-6)) return { ...loopCuts(mesh, start, places), image: 'own' };
-    if (all.length > LOOP_CUT_MOST) return single();
+  const mirror = loopCutMirror(mesh, start);
+  if (mirror.ring === 'none') return { ...loopCuts(mesh, start, places), image: 'none' };
+  if (mirror.ring === 'same') {
+    const all = mirroredShares(places, mirror.flip);
+    if (all.length === places.length) return { ...loopCuts(mesh, start, places), image: 'own' };
+    if (all.length > LOOP_CUT_MOST) return { ...loopCuts(mesh, start, places), image: 'none' };
     return { ...loopCuts(mesh, start, all), image: 'ring' };
   }
   const first = loopCuts(mesh, start, places);
   // The image edge crossed by the first cut (a ring across it): one side only.
-  if (!edgeFaces(first.mesh).has(image)) return { ...first, image: 'none' };
-  const second = loopCuts(first.mesh, image, fromFirst(image).slice().sort((x, y) => x - y));
+  if (!edgeFaces(first.mesh).has(mirror.edge)) return { ...first, image: 'none' };
+  const second = loopCuts(first.mesh, mirror.edge, places.map(p => (mirror.flip ? 1 - p : p)).sort((x, y) => x - y));
   return { mesh: second.mesh, edges: [...first.edges, ...second.edges], image: 'other-ring' };
 }

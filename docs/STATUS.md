@@ -1,5 +1,20 @@
 # État du prototype AGI-R
 
+## Meshs : aperçu de la coupe en boucle miroir dans la vue (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `51a77c7`. Document : docs/49 § 7.3 quinquies.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- Outil C avec Symétrie X : l'aperçu dessine aussi l'image de la boucle, dans le même anneau ou dans l'autre, avec la règle des faces vues.
+- `loopCutMirror` et `mirroredShares` (`geometry/edges.ts`) servent à la fois à la coupe et à l'aperçu : les deux ne peuvent pas différer.
+- **Mesure** (Node, grille de 10 000 quads, médiane / maximum sur 15) : côté de l'image 4,4 / 10 ms par arête nouvellement survolée, contre 9 / 20 ms pour l'anneau ; première version par `mirrorImages`, 16,3 ms, remplacée par un passage numérique sur les points. Coupe miroir complète : 12,7 ms. Non mesuré dans un navigateur ni sur matériel ancien.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ; import-graph `--check` 0 ;
+  - vitest complet : 202 fichiers, 3069 passés, 2 ignorés ;
+  - navigateur, deux travailleurs : `meshs-edges` et `meshs-view-tools` 17/17.
+- **Prochaine tâche** : « Relier » (deux points) reproduit en Symétrie X ; audit des réécritures de données qui oublient des champs.
+
 ## Meshs : Symétrie X reproduit la coupe en boucle de l'autre côté de X = 0 (2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `db89b78`. Document : docs/49 § 7.3 quinquies.

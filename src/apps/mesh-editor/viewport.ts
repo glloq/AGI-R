@@ -1,8 +1,8 @@
 import { Plane, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { AssetViewportScene, type DisplayMode, type ViewPreset } from '../../rendering/mesh-asset/viewport-scene';
 import { nodesBounds } from '../../content/mesh-asset-edit';
-import { cross, edgeEnds, edgeKey, faceCenter, faceNormal, sub, type Vec3 } from '../../geometry/mesh';
-import { edgeRingSides, edgesOfFaces, loopCutShares, slideEdges, type CutPlane } from '../../geometry/edges';
+import { cross, edgeEnds, edgeKey, faceCenter, faceNormal, sub, type EditableMesh, type Vec3 } from '../../geometry/mesh';
+import { edgeRingSides, edgesOfFaces, loopCutMirror, loopCutShares, LOOP_CUT_MOST, mirroredShares, slideEdges, type CutPlane } from '../../geometry/edges';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { subtree, worldMatrix } from '../../content/mesh-asset';
 import { partOfNode, posedMatrices } from '../../content/mesh-asset-parts';
@@ -562,7 +562,10 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
    * mesh nearest the pointer, each crossed quad as the pair of its two ring edges, and each ring edge
    * with its end on the side the share counts from (`edgeRingSides`).
    */
-  type LoopHover = { node: string; edge: number; sides: Map<number, number>; quads: [number, number][]; faces: number[]; asset: unknown };
+  type Ring = { sides: Map<number, number>; quads: [number, number][]; faces: number[] };
+  /** With « Symétrie X » (§ 7.3 quinquies): where the cut's image is drawn, as `loopCutMirror` says. */
+  type LoopImage = { ring: 'same' | 'other' | 'none'; flip: boolean; other?: Ring };
+  type LoopHover = Ring & { node: string; edge: number; asset: unknown; mirror: boolean; image?: LoopImage };
   /** Whether each face of the hovered mesh is seen, for one camera and one document (`showLoop`). */
   let seenFaces: { at: string; node: string; asset: unknown; faces: Map<number, boolean> } | undefined;
   let loop: LoopHover | undefined;
@@ -572,8 +575,20 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     const found = active ? hit(x, y) : undefined;
     const mesh = found && found.node === active ? model.meshOf(active) : undefined;
     if (!found || !mesh || found.edge === undefined) return undefined;
-    if (loop && loop.node === found.node && loop.edge === found.edge && loop.asset === model.asset) return loop;
-    const sides = edgeRingSides(mesh, found.edge);
+    const mirror = model.modelMirror;
+    if (loop && loop.node === found.node && loop.edge === found.edge && loop.asset === model.asset && loop.mirror === mirror) return loop;
+    const ring = ringOf(mesh, found.edge);
+    if (!ring.quads.length) return undefined;
+    let image: LoopImage | undefined;
+    if (mirror) {
+      const where = loopCutMirror(mesh, found.edge);
+      image = { ring: where.ring, flip: where.flip, ...(where.ring === 'other' ? { other: ringOf(mesh, where.edge) } : {}) };
+    }
+    return { node: found.node, edge: found.edge, ...ring, asset: model.asset, mirror, ...(image ? { image } : {}) };
+  }
+  /** The ring of quads through `edge`: each edge with its measuring end, each quad by its two ring edges. */
+  function ringOf(mesh: EditableMesh, edge: number): Ring {
+    const sides = edgeRingSides(mesh, edge);
     const quads: [number, number][] = [];
     const faces: number[] = [];
     for (const face of mesh.faces) {
@@ -581,7 +596,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       const crossed = face.verts.map((v, k) => edgeKey(v, face.verts[(k + 1) % 4]!)).filter(key => sides.has(key));
       if (crossed.length === 2) { quads.push([crossed[0]!, crossed[1]!]); faces.push(face.id); }
     }
-    return quads.length ? { node: found.node, edge: found.edge, sides, quads, faces, asset: model.asset } : undefined;
+    return { sides, quads, faces };
   }
   /** Draws the loop at `share` (or hides it). */
   function showLoop(next: LoopHover | undefined, share = 0.5) {
@@ -594,6 +609,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
         delete host.dataset.meshLoopCut;
         delete host.dataset.meshLoopCount;
         delete host.dataset.meshLoopSeen;
+        delete host.dataset.meshLoopMirror;
         if (bladeLine.style.display === 'none' && !host.dataset.meshKnifeSnap) blade.style.display = 'none';
       }
       return;
@@ -601,8 +617,8 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     const mesh = model.meshOf(next.node);
     if (!mesh) return showLoop(undefined);
     const view = size();
-    const at = (key: number, share: number) => {
-      const side = next.sides.get(key)!;
+    const at = (sides: Map<number, number>, key: number, share: number) => {
+      const side = sides.get(key)!;
       const [a, b] = edgeEnds(key);
       const other = side === a ? b : a;
       const p = (v: number, i: number) => mesh.positions[v * 3 + i]!;
@@ -620,7 +636,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     const eye = scene.camera.position;
     const orthographic = 'isOrthographicCamera' in scene.camera && scene.camera.isOrthographicCamera === true;
     const forward = scene.camera.getWorldDirection(new Vector3());
-    const seen = next.faces.map(id => {
+    const seenOf = (ids: readonly number[]) => ids.map(id => {
       const cached = known.get(id);
       if (cached !== undefined) return cached;
       const face = mesh.faces.find(item => item.id === id);
@@ -636,18 +652,29 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       known.set(id, shown);
       return shown;
     });
+    const seen = seenOf(next.faces);
     // Several loops: spread by « Écart », the group centred where the pointer is along the edge.
     const count = model.loopCutCount;
     const shares = loopCutShares(count, model.loopCutSpread, share);
     let d = '';
-    for (const value of shares) {
-      const points = new Map([...next.sides.keys()].map(key => [key, at(key, value)]));
-      next.quads.forEach(([a, b], index) => {
-        const p = points.get(a)!;
-        const q = points.get(b)!;
-        if (p.behind || q.behind || !seen[index]) return;
-        d += `M${p.x.toFixed(1)} ${p.y.toFixed(1)}L${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
-      });
+    const draw = (ring: Ring, values: readonly number[], shown: readonly boolean[]) => {
+      for (const value of values) {
+        const points = new Map([...ring.sides.keys()].map(key => [key, at(ring.sides, key, value)]));
+        ring.quads.forEach(([a, b], index) => {
+          const p = points.get(a)!;
+          const q = points.get(b)!;
+          if (p.behind || q.behind || !shown[index]) return;
+          d += `M${p.x.toFixed(1)} ${p.y.toFixed(1)}L${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
+        });
+      }
+    };
+    // « Symétrie X »: the image is drawn too, where the cut will make it (in this ring or another).
+    const image = next.image;
+    const mirrored = image?.ring === 'same' ? mirroredShares(shares, image.flip) : shares;
+    const own = image?.ring === 'same' && mirrored.length <= LOOP_CUT_MOST ? mirrored : shares;
+    draw(next, own, seen);
+    if (image?.ring === 'other' && image.other?.quads.length) {
+      draw(image.other, shares.map(p => (image.flip ? 1 - p : p)), seenOf(image.other.faces));
     }
     loopLine.setAttribute('d', d);
     loopLine.style.display = '';
@@ -656,6 +683,8 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     host.dataset.meshLoopCut = `${next.quads.length}:${Math.round(share * 100)}`;
     host.dataset.meshLoopSeen = String(seen.filter(Boolean).length);
     host.dataset.meshLoopCount = String(count);
+    if (image) host.dataset.meshLoopMirror = image.ring === 'same' ? (own.length > shares.length ? 'ring' : 'own') : image.ring;
+    else delete host.dataset.meshLoopMirror;
   }
   /** The share of the hovered edge under the pointer (steps of 5 %; `free`: 1 %). */
   function loopShareAt(x: number, y: number, free: boolean) {
