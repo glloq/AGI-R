@@ -1,5 +1,28 @@
 # État du prototype AGI-R
 
+## Lot G7, première tranche : accueil et pause du jeu (2026-12-06)
+
+Base `369ce49`, branche `claude/loving-hopper-lekix9`. Plan [docs/52](52-produit-final-jeu.md) DP7.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). G7 non terminé : les points de test `expose` et les modules d'édition de `session.ts` restent dans le paquet.**
+
+- **Accueil** (`apps/game-menu.ts`, activé par `mountPlayer(…, { menus: true })`, donc dans `game.html` seulement) :
+  - titre de la campagne ;
+  - « Continuer », seulement si une partie est sauvegardée ;
+  - « Nouvelle partie » : au-dessus d'une sauvegarde, un second clic confirme, puis le premier point de reprise remplace l'ancien aussitôt ;
+  - « Aide », « Réglages » ;
+  - sans stockage local, l'accueil propose quand même « Nouvelle partie ».
+- **Pause** : bouton « Menu » de la barre. La session attend pendant la pause (`setPaused`). Choix : « Reprendre », « Aide », « Réglages », « Retour à l'accueil » (sauvegarde, puis rouvre la page sur l'accueil).
+- `Journey.campaignTitle` donne le titre de la campagne au jeu. La route `#/play` du Lab démarre toujours directement, sans accueil.
+- **Tests** (`tests/e2e/game-entry.spec.ts`) :
+  - accueil d'un navigateur vierge ;
+  - pause modale et aide ;
+  - retour à l'accueil avec « Continuer » et « Progression restaurée » ;
+  - confirmation de « Nouvelle partie ».
+  Avec l'export du Lab relancé : 4 réussis.
+- **Vérifications** : `npx vitest run --maxWorkers=2` : 2 825 réussis, 2 ignorés ; typecheck, lint, architecture : aucune erreur.
+- **Suite** : G10 (jeu à la racine, Studio sous `/studio/`, anciens liens redirigés).
+
 ## Lots G2 (entrée du jeu) et G3 (paquet de jeu, première tranche) (2026-12-06)
 
 Base `7890c5d`, branche `claude/loving-hopper-lekix9`. [ADR 0103](adr/0103-entree-du-jeu-et-paquet-de-jeu.md), plan [docs/52](52-produit-final-jeu.md).
@@ -24,7 +47,7 @@ Base `7890c5d`, branche `claude/loving-hopper-lekix9`. [ADR 0103](adr/0103-entre
   - `npm run audit:imports` : 443 modules, 1 314 imports, 0 cycle, 0 frontière ;
   - `npx vitest run --maxWorkers=2` : 190 fichiers, 2 825 réussis, 2 ignorés ;
   - `npm run build` : construit ;
-  - navigateur : `game-entry`, `player`, `loading` : 21 réussis. Suite complète de G1 : 222 réussis sur 222 (14,5 min). Ce passage a servi deux builds successifs, parce que `dist/` a été reconstruit pendant la course ; la suite complète est relancée sur G2/G3.
+  - navigateur : `game-entry`, `player`, `loading` : 21 réussis. Suite complète de G1 : 222 réussis sur 222 (14,5 min). Ce passage a servi deux builds successifs, parce que `dist/` a été reconstruit pendant la course. Suite complète relancée sur G2/G3 (`369ce49`) : **223 réussis**, 1 échec `game-export.spec.ts:6` (trajet en temps réel arrivé à 0,37 m du point visé, seuil 0,3, sous charge), réussi une fois relancé seul.
 - **Limites** :
   - toutes les salles sont lues au démarrage (`Journey` vérifie les liaisons au départ) ;
   - `session.ts` tire encore trois modules d'édition et ses points de test `expose` (G7) ;
