@@ -24,4 +24,4 @@ Ce calcul aide à démarrer, mais il ne peut pas tenir un niveau aux couleurs li
 
 - Ctrl + Z dans Meshs annule l'asset, pas la palette. La palette s'annule dans l'éditeur de salle, une fois l'atelier fermé.
 - Un asset ne garde aucune trace de la palette : le même asset peut servir dans des salles de palettes différentes. « Remplacer » et « Ramener à la palette » le font passer de l'une à l'autre.
-- Les sélecteurs de couleur de Construire ne proposent pas encore la palette fixée : c'est la suite naturelle.
+- Construire montre la palette (fixée ou calculée) sous ses champs de couleur, sans l'imposer (docs/49 § 7.5 ter).

@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — La palette du niveau dans Construire
+
+- **Implémenté** : dans l’inspecteur de Construire, les couleurs du niveau s’affichent sous « Couleur » et sous « Couleur du matériau ». C’est la palette fixée (marquée « fixée ») ou, sinon, les couleurs les plus utilisées de la salle. Un clic applique la couleur comme le sélecteur lui-même : une étape d’historique, annulable avec Ctrl + Z. Le module `apps/palette-swatches.ts` ne recalcule la palette que lorsque la salle change. Docs : docs/49 § 7.5 ter, ADR 0104 mis à jour.
+- **Testé** : e2e `level-palette.spec.ts`, 1/1. Il colore une caisse, annule, puis fait proposer par Construire une couleur ajoutée dans Meshs. Capture vérifiée à l’œil : la rangée de pastilles s’affiche sous « Couleur du matériau ».
+- **Limites** : la palette n’est qu’indicative dans Construire, qui ne propose pas de mode strict. Elle n’est pas proposée non plus dans les autres sélecteurs (éclairage, plan, réactions).
+
 ## 2026-12-07 — Palette fixée du niveau (salle v48) ; correctif « Relier » en symétrie
 
 - **Implémenté** : une salle peut fixer sa palette (`palette`, 1 à 16 couleurs, schéma v48, migration v47 → v48 à l’identique). En Peinture, l’atelier Meshs a quatre boutons : « Fixer la palette », « + Couleur », « − Couleur » et « Libérer ». Ces changements passent par l’éditeur de salle (validés, une étape de son historique). Une palette fixée est stricte : « Palette du niveau » n’accepte qu’elle, sans la palette industrielle. Les refus sont expliqués : couleur de signal, nuance déjà présente, palette pleine. Docs : docs/49 § 7.5 bis et ADR 0104.

@@ -1,3 +1,5 @@
+import { levelPalette, type LevelPalette } from '../content/mesh-palette';
+import { paletteSwatches } from './palette-swatches';
 import { entityUsage, removeEntityReferences } from '../content/animation/edit';
 import { reactionEntities } from '../content/reactions';
 import { ambianceCost, ambianceOf, ambiancePresets, ambianceRefusal, setAmbiance, type AmbianceMode } from '../content/ambiance';
@@ -160,6 +162,20 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   fields.onFaceChange(() => highlightFace());
   // The body colour, like the other appearance settings, applies at once.
   color.addEventListener('change', () => { if (entity()) form.requestSubmit(); });
+  // The level's palette under the body colour and the material's tint (docs/49 § 7.5 ter).
+  const colorSwatches = paletteSwatches(color, 'Palette du niveau');
+  color.after(colorSwatches.element);
+  const tintInput = form.querySelector<HTMLInputElement>('[data-surface-tint]');
+  const tintSwatches = tintInput ? paletteSwatches(tintInput, 'Palette du niveau (teinte)') : undefined;
+  if (tintInput && tintSwatches) tintInput.after(tintSwatches.element);
+  /** The palette of the draft shown last (computed again only when the room changed). */
+  let paletteOf: { room: Room; palette: LevelPalette } | undefined;
+  function showPalette() {
+    if (!draft) return;
+    if (paletteOf?.room !== draft) paletteOf = { room: draft, palette: levelPalette(draft) };
+    colorSwatches.update(paletteOf.palette);
+    tintSwatches?.update(paletteOf.palette);
+  }
 
   let draft: Room | undefined;
   let selected: string | undefined;
@@ -358,6 +374,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     sizes.forEach((field, i) => { field.value = current ? String(current.size[i]) : ''; });
     color.value = current?.color ?? '#000000';
     fields.load(current);
+    showPalette();
     if (editing()) highlightFace();
     for (const control of form.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) {
       if (!control.closest('[data-object-settings], [data-reading-slot], [data-room-wiring], [data-connections]')) control.disabled = !current;
