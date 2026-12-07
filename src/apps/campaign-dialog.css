@@ -1,0 +1,9 @@
+/* « Assembler le jeu » (ADR 0104). */
+.campaign-dialog { width: min(56rem, calc(100% - 2rem)); }
+.campaign-levels table { width: 100%; border-collapse: collapse; }
+.campaign-levels td, .campaign-levels th { padding: 6px 4px; border-top: 1px solid rgba(255, 255, 255, .12); vertical-align: top; text-align: left; }
+.campaign-exit { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 4px; }
+.campaign-exit input { width: 9rem; }
+.campaign-check { padding: 6px 8px; border-left: 3px solid #6b7c86; }
+.campaign-check[data-state="valid"] { border-color: #5fbf7f; }
+.campaign-check[data-state="invalid"] { border-color: #e08a5a; }

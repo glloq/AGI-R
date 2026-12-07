@@ -94,7 +94,7 @@ test('l’entrée du jeu n’atteint ni le Studio, ni le Lab, ni les ressources 
     /^content\/.*-lab\.ts$/, /^content\/demos\//, /^content\/game-export/, /^content\/resources\/(analysis|budgets)/,
     /^rendering\/kit\/pack/,
     // The campaign arrives as a game package (lot G3): its sources and builders stay in the Studio.
-    /^content\/campaign(\.ts|\/)/, /^content\/connection-campaign/, /^content\/floor-plan\.ts$/, /^content\/room-builder/,
+    /^content\/campaign(\.ts|\/|-draft)/, /^content\/zip/, /^apps\/campaign-dialog/, /^content\/connection-campaign/, /^content\/floor-plan\.ts$/, /^content\/room-builder/,
   ];
   expect(reached.filter(path => forbidden.some(rule => rule.test(path)))).toEqual([]);
 });

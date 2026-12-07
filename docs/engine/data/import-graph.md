@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 443 modules TypeScript, 96299 lignes.
-- Arêtes entre modules : 1314 statiques, 177 dynamiques (`import()`), 436 de types seuls (effacées au build).
+- 447 modules TypeScript, 97003 lignes.
+- Arêtes entre modules : 1328 statiques, 180 dynamiques (`import()`), 440 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -11,22 +11,22 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 
 ```mermaid
 flowchart LR
-  racine["(racine)<br/>2 modules · 82 lignes"]
-  apps["apps<br/>114 modules · 30832 lignes"]
+  racine["(racine)<br/>2 modules · 83 lignes"]
+  apps["apps<br/>116 modules · 31218 lignes"]
   audio["audio<br/>2 modules · 202 lignes"]
-  content["content<br/>162 modules · 26770 lignes"]
+  content["content<br/>164 modules · 27082 lignes"]
   core["core<br/>10 modules · 1002 lignes"]
   loading["loading<br/>18 modules · 931 lignes"]
   rendering["rendering<br/>86 modules · 24115 lignes"]
-  runtime["runtime<br/>49 modules · 12365 lignes"]
+  runtime["runtime<br/>49 modules · 12370 lignes"]
   racine -->|1 · 6 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|2| audio
-  apps -->|284 · 11 dyn. · 77 types| content
+  apps -->|288 · 12 dyn. · 78 types| content
   apps -->|12 · 1 types| core
-  apps -->|9 · 29 dyn. · 2 types| loading
+  apps -->|9 · 30 dyn. · 2 types| loading
   apps -->|21 · 24 dyn. · 22 types| rendering
-  apps -->|38 · 1 dyn. · 25 types| runtime
+  apps -->|39 · 1 dyn. · 25 types| runtime
   audio -.-|1 types| content
   audio -->|1| runtime
   content -->|2 · 2 types| core
@@ -47,11 +47,11 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | (racine) | apps | 1 | 6 | 0 |
 | (racine) | loading | 4 | 1 | 0 |
 | apps | audio | 2 | 0 | 0 |
-| apps | content | 284 | 11 | 77 |
+| apps | content | 288 | 12 | 78 |
 | apps | core | 12 | 0 | 1 |
-| apps | loading | 9 | 29 | 2 |
+| apps | loading | 9 | 30 | 2 |
 | apps | rendering | 21 | 24 | 22 |
-| apps | runtime | 38 | 1 | 25 |
+| apps | runtime | 39 | 1 | 25 |
 | audio | content | 0 | 0 | 1 |
 | audio | runtime | 1 | 0 | 0 |
 | content | core | 2 | 0 | 2 |
@@ -68,9 +68,9 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 197 | 46635 | oui |
-| player | `apps/play.ts` | 196 | 47373 | oui |
-| lab | `apps/lab.ts` | 205 | 49067 | oui |
+| game | `game.ts` | 198 | 46758 | oui |
+| player | `apps/play.ts` | 197 | 47495 | oui |
+| lab | `apps/lab.ts` | 205 | 49097 | oui |
 | studio2d | `apps/studio.ts` | 96 | 27902 | oui |
 | benchmark | `apps/benchmark.ts` | 184 | 45710 | oui |
 | session | `apps/session.ts` | 179 | 44937 | oui |
@@ -111,12 +111,12 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | Fichier | Importé par |
 |---|---|
 | `content/room.ts` | 53 |
-| `content/room-migrations.ts` | 42 |
+| `content/room-migrations.ts` | 43 |
 | `content/room-builder.ts` | 37 |
 | `rendering/kit/mesher.ts` | 29 |
 | `rendering/kit/parts.ts` | 27 |
+| `apps/dom.ts` | 25 |
 | `content/asset-kit.ts` | 25 |
-| `apps/dom.ts` | 24 |
 | `content/terminals.ts` | 21 |
 | `apps/icons.ts` | 19 |
 | `content/level-settings.ts` | 19 |
@@ -134,7 +134,7 @@ Aucun.
 
 Aucune.
 
-## Imports dynamiques (177)
+## Imports dynamiques (180)
 
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
@@ -142,6 +142,7 @@ Aucune.
 - `apps/active-models.ts ⇢ rendering/imported-model.ts`
 - `apps/author-sources.ts ⇢ loading/model-store.ts`
 - `apps/automation-editor/index.ts ⇢ apps/why-dialog.ts`
+- `apps/campaign-dialog.ts ⇢ loading/game-images.ts`
 - `apps/entity-fields.ts ⇢ loading/pictures.ts`
 - `apps/entity-fields.ts ⇢ loading/pictures.ts`
 - `apps/entity-fields.ts ⇢ loading/pictures.ts`
@@ -153,10 +154,12 @@ Aucune.
 - `apps/lab-editing.ts ⇢ apps/level-dialog.ts`
 - `apps/lab-editing.ts ⇢ apps/terminal-editor/index.ts`
 - `apps/lab-editing.ts ⇢ rendering/thumbnails.ts`
+- `apps/lab.ts ⇢ apps/campaign-dialog.ts`
 - `apps/lab.ts ⇢ apps/lab-editing.ts`
 - `apps/lab.ts ⇢ apps/resource-monitor/index.ts`
 - `apps/lab.ts ⇢ apps/studio-draft.ts`
 - `apps/lab.ts ⇢ apps/why-dialog.ts`
+- `apps/lab.ts ⇢ content/bundled-models.ts`
 - `apps/lab.ts ⇢ content/bundled-models.ts`
 - `apps/lab.ts ⇢ content/bundled-models.ts`
 - `apps/lab.ts ⇢ content/game-export.ts`

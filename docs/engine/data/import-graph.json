@@ -1,22 +1,22 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 443,
- "lines": 96299,
+ "modules": 447,
+ "lines": 97003,
  "edges": {
-  "static": 1314,
-  "type": 436,
-  "dynamic": 177
+  "static": 1328,
+  "type": 440,
+  "dynamic": 180
  },
  "folders": [
   {
    "folder": "(racine)",
    "modules": 2,
-   "lines": 82
+   "lines": 83
   },
   {
    "folder": "apps",
-   "modules": 114,
-   "lines": 30832
+   "modules": 116,
+   "lines": 31218
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 162,
-   "lines": 26770
+   "modules": 164,
+   "lines": 27082
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "runtime",
    "modules": 49,
-   "lines": 12365
+   "lines": 12370
   }
  ],
  "folderEdges": [
@@ -74,9 +74,9 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 284,
-   "type": 77,
-   "dynamic": 11
+   "static": 288,
+   "type": 78,
+   "dynamic": 12
   },
   {
    "from": "apps",
@@ -90,7 +90,7 @@
    "to": "loading",
    "static": 9,
    "type": 2,
-   "dynamic": 29
+   "dynamic": 30
   },
   {
    "from": "apps",
@@ -102,7 +102,7 @@
   {
    "from": "apps",
    "to": "runtime",
-   "static": 38,
+   "static": 39,
    "type": 25,
    "dynamic": 1
   },
@@ -345,7 +345,7 @@
   },
   {
    "file": "content/room-migrations.ts",
-   "fanIn": 42
+   "fanIn": 43
   },
   {
    "file": "content/room-builder.ts",
@@ -360,12 +360,12 @@
    "fanIn": 27
   },
   {
-   "file": "content/asset-kit.ts",
+   "file": "apps/dom.ts",
    "fanIn": 25
   },
   {
-   "file": "apps/dom.ts",
-   "fanIn": 24
+   "file": "content/asset-kit.ts",
+   "fanIn": 25
   },
   {
    "file": "content/terminals.ts",
@@ -407,6 +407,7 @@
   "apps/active-models.ts ⇢ rendering/imported-model.ts",
   "apps/author-sources.ts ⇢ loading/model-store.ts",
   "apps/automation-editor/index.ts ⇢ apps/why-dialog.ts",
+  "apps/campaign-dialog.ts ⇢ loading/game-images.ts",
   "apps/entity-fields.ts ⇢ loading/pictures.ts",
   "apps/entity-fields.ts ⇢ loading/pictures.ts",
   "apps/entity-fields.ts ⇢ loading/pictures.ts",
@@ -418,10 +419,12 @@
   "apps/lab-editing.ts ⇢ apps/level-dialog.ts",
   "apps/lab-editing.ts ⇢ apps/terminal-editor/index.ts",
   "apps/lab-editing.ts ⇢ rendering/thumbnails.ts",
+  "apps/lab.ts ⇢ apps/campaign-dialog.ts",
   "apps/lab.ts ⇢ apps/lab-editing.ts",
   "apps/lab.ts ⇢ apps/resource-monitor/index.ts",
   "apps/lab.ts ⇢ apps/studio-draft.ts",
   "apps/lab.ts ⇢ apps/why-dialog.ts",
+  "apps/lab.ts ⇢ content/bundled-models.ts",
   "apps/lab.ts ⇢ content/bundled-models.ts",
   "apps/lab.ts ⇢ content/bundled-models.ts",
   "apps/lab.ts ⇢ content/game-export.ts",
@@ -581,8 +584,8 @@
  ],
  "reach": {
   "game": {
-   "modules": 197,
-   "lines": 46635,
+   "modules": 198,
+   "lines": 46758,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -591,6 +594,7 @@
     "apps/capability-sprite.ts",
     "apps/checkpoint-store.ts",
     "apps/controls.ts",
+    "apps/game-menu.ts",
     "apps/icons.ts",
     "apps/interaction-focus.ts",
     "apps/layout.ts",
@@ -785,8 +789,8 @@
    ]
   },
   "player": {
-   "modules": 196,
-   "lines": 47373,
+   "modules": 197,
+   "lines": 47495,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -797,6 +801,7 @@
     "apps/capability-sprite.ts",
     "apps/checkpoint-store.ts",
     "apps/controls.ts",
+    "apps/game-menu.ts",
     "apps/icons.ts",
     "apps/interaction-focus.ts",
     "apps/layout.ts",
@@ -989,7 +994,7 @@
   },
   "lab": {
    "modules": 205,
-   "lines": 49067,
+   "lines": 49097,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -2968,6 +2973,43 @@
    ]
   },
   {
+   "file": "apps/campaign-dialog.ts",
+   "imports": [
+    {
+     "to": "content/campaign-draft.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-loader.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-migrations.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/validation-messages.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/journey.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/dom.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/layout.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/game-images.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
    "file": "apps/capability-hud.ts",
    "imports": [
     {
@@ -3318,6 +3360,10 @@
    "imports": []
   },
   {
+   "file": "apps/game-menu.ts",
+   "imports": []
+  },
+  {
    "file": "apps/icons.ts",
    "imports": []
   },
@@ -3559,6 +3605,10 @@
      "kind": "type"
     },
     {
+     "to": "content/model-manifest.ts",
+     "kind": "type"
+    },
+    {
      "to": "rendering/glb.ts",
      "kind": "type"
     },
@@ -3595,10 +3645,6 @@
      "kind": "dynamic"
     },
     {
-     "to": "content/room-bundle.ts",
-     "kind": "dynamic"
-    },
-    {
      "to": "content/level-container.ts",
      "kind": "dynamic"
     },
@@ -3607,19 +3653,31 @@
      "kind": "dynamic"
     },
     {
-     "to": "loading/texture-store.ts",
-     "kind": "dynamic"
-    },
-    {
      "to": "loading/game-images.ts",
      "kind": "dynamic"
     },
     {
-     "to": "loading/model-store.ts",
+     "to": "content/game-export.ts",
      "kind": "dynamic"
     },
     {
-     "to": "content/game-export.ts",
+     "to": "apps/campaign-dialog.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/bundled-models.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/room-bundle.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/texture-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/model-store.ts",
      "kind": "dynamic"
     },
     {
@@ -4135,6 +4193,10 @@
     },
     {
      "to": "apps/active-models.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/game-menu.ts",
      "kind": "static"
     },
     {
@@ -5975,6 +6037,47 @@
     },
     {
      "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/campaign-draft.ts",
+   "imports": [
+    {
+     "to": "content/campaign-manifest.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/game-export.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/game-package.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-container.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-loader.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/model-manifest.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-bundle.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/zip.ts",
      "kind": "static"
     }
    ]
@@ -8652,6 +8755,10 @@
      "kind": "static"
     }
    ]
+  },
+  {
+   "file": "content/zip.ts",
+   "imports": []
   },
   {
    "file": "core/benchmark-scenarios.ts",

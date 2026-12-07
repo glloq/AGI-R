@@ -72,7 +72,8 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <p class="hint">Le niveau tel qu’il est (édité ou non), validé par le schéma, en un seul fichier avec les textures et modèles importés qu’il utilise.</p>
         <div class="resource-export" data-resource-export></div>
         <p class="actions"><button type="button" data-room-export>Exporter le niveau</button>
-          <button type="button" data-room-game-export title="La salle sans ce qui ne sert qu’à l’édition : scénarios de test des terminaux, positions des nœuds de leurs graphes">Exporter pour le jeu</button></p>
+          <button type="button" data-room-game-export title="La salle sans ce qui ne sert qu’à l’édition : scénarios de test des terminaux, positions des nœuds de leurs graphes">Exporter pour le jeu</button>
+          <button type="button" data-open-campaign title="Les niveaux du jeu, la salle de départ et où mène chaque sortie : le jeu complet à publier (.zip)">Assembler le jeu…</button></p>
         ${files.export}
         <form method="dialog"><button>Fermer</button></form>
       </dialog>

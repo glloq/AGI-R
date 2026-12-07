@@ -20,6 +20,7 @@ import type { LabEditing } from './lab-editing';
 import type { ResourceMonitorHandle } from './resource-monitor';
 import { roomAt } from '../content/floor-plan';
 import type { Room } from '../content/room';
+import type { ModelManifest } from '../content/model-manifest';
 import type { RoomModel } from '../rendering/glb';
 import type { EditLight } from '../rendering/view';
 
@@ -324,36 +325,19 @@ export function mount(host: HTMLElement) {
    */
   async function exportLevel(room: Room, name: string, done: string, game = false) {
     try {
-      const [{ textureIdsOf, modelIdsOf }, { levelFile, LEVEL_EXTENSION, LEVEL_MIME }, { bundledModel }] = await Promise.all([
-        import('../content/room-bundle'), import('../content/level-container'), import('../content/bundled-models'),
+      const [{ levelFile, LEVEL_EXTENSION, LEVEL_MIME }, { bundledModel }] = await Promise.all([
+        import('../content/level-container'), import('../content/bundled-models'),
       ]);
       const shipped = (id: string) => bundledModel(id) !== undefined;
-      const images: { id: string; label: string; bytes: Uint8Array }[] = [];
-      const stored = [];
+      const { images, models: stored } = await levelResources(room, shipped);
       const reduced: string[] = [];
-      const textureIds = textureIdsOf(room);
-      const modelIds = modelIdsOf(room).filter(id => !shipped(id));
-      if (textureIds.length) {
-        const { readTexture } = await import('../loading/texture-store');
-        for (const id of textureIds) {
-          const texture = await readTexture(id);
-          if (texture) images.push({ id, label: texture.label, bytes: new Uint8Array(await texture.bytes.arrayBuffer()) });
-        }
-        // The game file keeps no image larger than it needs (ADR 0099): reduced, proportions kept.
-        if (game && images.length) {
-          const { gameImage } = await import('../loading/game-images');
-          for (const [index, image] of images.entries()) {
-            const written = await gameImage(image);
-            images[index] = written;
-            if (written.reduced) reduced.push(`${written.label} ${written.reduced.from.join('×')} → ${written.reduced.to.join('×')}`);
-          }
-        }
-      }
-      if (modelIds.length) {
-        const { readModel } = await import('../loading/model-store');
-        for (const id of modelIds) {
-          const model = await readModel(id);
-          if (model) stored.push({ id, label: model.label, manifest: model.manifest, bytes: new Uint8Array(await model.bytes.arrayBuffer()) });
+      // The game file keeps no image larger than it needs (ADR 0099): reduced, proportions kept.
+      if (game && images.length) {
+        const { gameImage } = await import('../loading/game-images');
+        for (const [index, image] of images.entries()) {
+          const written = await gameImage(image);
+          images[index] = written;
+          if (written.reduced) reduced.push(`${written.label} ${written.reduced.from.join('×')} → ${written.reduced.to.join('×')}`);
         }
       }
       const file = levelFile(room, images, stored, shipped);
@@ -387,6 +371,51 @@ export function mount(host: HTMLElement) {
       editStatus.textContent = describeError(error);
     }
   };
+  // « Assembler le jeu » (ADR 0104): the game the players get, from levels of the Studio.
+  let campaignDialog: { open(): void } | undefined;
+  host.querySelector<HTMLButtonElement>('[data-open-campaign]')!.onclick = async () => {
+    try {
+      if (!campaignDialog) {
+        const [{ mountCampaignDialog }, { bundledModel }] = await Promise.all([import('./campaign-dialog'), import('../content/bundled-models')]);
+        const shipped = (id: string) => bundledModel(id) !== undefined;
+        campaignDialog = mountCampaignDialog(host, {
+          shipped,
+          currentLevel: async () => {
+            if (!active) return undefined;
+            const room = editing?.editor.document ?? session.world.room;
+            return { room, ...await levelResources(room, shipped) };
+          },
+        });
+      }
+      host.querySelector<HTMLDialogElement>('[data-export]')!.close();
+      campaignDialog.open();
+    } catch (error) {
+      editStatus.textContent = describeError(error);
+    }
+  };
+  /** The imported textures and models of this browser a room uses (models shipped with the game left out). */
+  async function levelResources(room: Room, shipped: (id: string) => boolean) {
+    const { textureIdsOf, modelIdsOf } = await import('../content/room-bundle');
+    const images: { id: string; label: string; bytes: Uint8Array }[] = [];
+    const models: { id: string; label: string; bytes: Uint8Array; manifest: ModelManifest }[] = [];
+    const textureIds = textureIdsOf(room);
+    if (textureIds.length) {
+      const { readTexture } = await import('../loading/texture-store');
+      for (const id of textureIds) {
+        const texture = await readTexture(id);
+        if (texture) images.push({ id, label: texture.label, bytes: new Uint8Array(await texture.bytes.arrayBuffer()) });
+      }
+    }
+    const modelIds = modelIdsOf(room).filter(id => !shipped(id));
+    if (modelIds.length) {
+      const { readModel } = await import('../loading/model-store');
+      for (const id of modelIds) {
+        const model = await readModel(id);
+        if (model) models.push({ id, label: model.label, manifest: model.manifest, bytes: new Uint8Array(await model.bytes.arrayBuffer()) });
+      }
+    }
+    return { images, models };
+  }
   // Imported models (« Mes modèles »): a new one is loaded for the room, a changed one redraws it.
   const modelPanel = mountModels(host, {
     added: async id => {
