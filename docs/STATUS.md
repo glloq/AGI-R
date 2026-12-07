@@ -28,7 +28,7 @@ Base `e9ab574`, branche `claude/ecstatic-hamilton-grjna9`. Détail : [docs/54 §
   - `npm run typecheck`, `npm run lint` : réussis ;
   - `npm test` : 244 fichiers, 3 372 tests réussis, 2 ignorés ;
   - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 515 modules, 0 cycle, 0 frontière franchie ;
-  - `npm run test:e2e` (`--workers=3`, rendu logiciel) : **en cours sur cet état**, résultat au commit suivant.
+  - `npm run test:e2e` (`--workers=3`, rendu logiciel) : 307 tests réussis, **1 en échec par délai dépassé** en 19,8 min : `game-export.spec.ts:6` (démo Réveil jouée après export), arrêté à 30 s pendant un trajet du robot. Relancé seul : 3 réussites sur 3 en 18,7 à 24,0 s. Dans les deux passes complètes précédentes il réussissait en 29,1 s puis 21,3 s : ce test est à la limite de son délai sous trois processus. Seconde passe complète en cours, résultat au commit suivant.
 - **Limites** : mesures sous Node seulement ; le coût GPU de l'animation (envoi des tampons d'instances, matrices) n'est pas mesuré ; rien sur un vrai PC ni sur Firefox.
 - **Prochaines tâches** : cache du sol tenu par ce qui bouge près du robot plutôt que par tout le monde ; mesure GPU de l'animation des crampons sur un vrai PC.
 

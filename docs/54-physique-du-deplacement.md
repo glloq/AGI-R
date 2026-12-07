@@ -237,7 +237,7 @@ Ce que la session et la vue font à chaque image dessinée pour que R‑01 suive
 | modèle | pose, tête, crampons le long des chenilles | 3,6 → 2,9 | 3,5 → 2,5 | 0,6 → 0,4 |
 | **total** | | **7,4 → 5,8** | **17,2 → 7,9** | **18,0 → 5,1** |
 
-**Ce qui dépendait de la salle.** La lecture du sol parcourait cinq fois tous les corps de la salle (la pente, puis les quatre contacts) : son coût suivait le nombre de corps, pas ce que le robot touche. Un seul parcours retient maintenant les corps à portée des chenilles (33 cm du centre au plus) ; les cinq tests ne lisent que ceux‑là. Les hauteurs sont les mêmes (`tests/suspension.test.ts` compare 600 poses à l'ancien calcul).
+**Ce qui dépendait de la salle.** La lecture du sol parcourait cinq fois tous les corps de la salle (la pente, puis les quatre contacts) : son coût suivait le nombre de corps, pas ce que le robot touche. Un seul parcours retient maintenant les corps à portée des chenilles (31,5 cm du centre au plus) ; les cinq tests ne lisent que ceux‑là. Les hauteurs sont les mêmes (`tests/suspension.test.ts` compare 600 poses à l'ancien calcul).
 
 **Ce qui était recalculé pour rien.**
 
