@@ -301,6 +301,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     else session.edit.camera(undefined);
   }
 
+  /** A robot destination being dragged in the view (drawn, not written). */
+  let routeDraft: { index: number; to: readonly [number, number] } | undefined;
   function drawGuides() {
     if (!editor.editing) return;
     const current = clip();
@@ -317,6 +319,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       aid: name => prefs.aids[name],
       eye: lab.session().edit.cameraPose.position,
       robotStart: (room() ?? lab.session().world.room).spawn,
+      routeDraft,
     }));
   }
 
@@ -923,6 +926,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     setAid(name, value) {
       prefs.aids[name] = value;
       savePrefs();
+      drawGuides();
+    },
+    draftRoute(draft) {
+      routeDraft = draft;
       drawGuides();
     },
     editLight: () => lab.editLight.get(),

@@ -76,6 +76,8 @@ export interface Workbench {
 
   aid(name: Aid): boolean;
   setAid(name: Aid, value: boolean): void;
+  /** A robot destination being dragged in the view: the route is drawn through it, nothing written (undefined: none). */
+  draftRoute(draft: { index: number; to: readonly [number, number] } | undefined): void;
   /**
    * Shows the lamps of the room lit in the edit view when one of these entities is a light and the
    * view is on the work light, where an animated lamp would show nothing. True when the view changed.

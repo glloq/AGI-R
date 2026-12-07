@@ -483,6 +483,31 @@ test.describe('atelier d’animation', () => {
     await expect(page.locator('[data-anim-robot-pick="1"]')).toHaveAttribute('aria-pressed', 'false');
     await expect(drive).not.toHaveAttribute('title', before!);
     await expect(page.locator('.anim-status')).toContainText('Destination : X');
+    // That destination dragged in the view: the post is under the click; the route follows, the release writes.
+    const spot = { x: stage.x + stage.width * 0.3, y: stage.y + stage.height * 0.75 };
+    await page.mouse.move(spot.x + 30, spot.y - 40);
+    await page.mouse.move(spot.x, spot.y - 2);
+    await expect(page.locator('[data-anim-robot-list]')).toHaveAttribute('data-anim-robot-hover', '1');
+    const placed = await drive.getAttribute('title');
+    const drawn = await canvas.getAttribute('data-animation-guides');
+    await page.mouse.down();
+    await expect(page.locator('[data-anim-pane="robot"]')).toHaveAttribute('data-anim-robot-dragging', '1');
+    await page.mouse.move(spot.x + 60, spot.y - 30, { steps: 4 });
+    await expect(drive).toHaveAttribute('title', placed!);
+    await expect(canvas).toHaveAttribute('data-animation-guides', drawn!);
+    await page.mouse.up();
+    await expect(page.locator('[data-anim-pane="robot"]')).not.toHaveAttribute('data-anim-robot-dragging', /./);
+    await expect(drive).not.toHaveAttribute('title', placed!);
+    const dragged = await drive.getAttribute('title');
+    // Échap during a drag gives it back.
+    await page.mouse.move(spot.x + 60, spot.y - 32);
+    await expect(page.locator('[data-anim-robot-list]')).toHaveAttribute('data-anim-robot-hover', '1');
+    await page.mouse.down();
+    await page.mouse.move(spot.x - 40, spot.y + 10, { steps: 3 });
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(page.locator('.anim-status')).toContainText('Destination : rien changé.');
+    await expect(drive).toHaveAttribute('title', dragged!);
     await seek(page, 3);
     await page.locator('[data-anim-robot-add="lamp"]').click();
     await expect(rows).toHaveCount(3);

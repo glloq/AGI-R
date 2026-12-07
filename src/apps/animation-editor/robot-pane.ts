@@ -103,6 +103,106 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
     bench.refresh();
   }
 
+  /**
+   * Destinations dragged in the view (docs/39 § 10.3): while the pane is shown, a press on the post
+   * or the cross of an « Aller à » destination drags it over the floor; the route follows the
+   * pointer (nothing written), the release writes it (one undo step), Échap gives it back. A press
+   * elsewhere moves the camera as usual. Removed when the pane is left.
+   */
+  let dragging: (() => void) | undefined;
+  function dragDestinations() {
+    if (dragging) return;
+    const swallow = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
+    const onStage = (event: PointerEvent) => event.target instanceof HTMLCanvasElement && !!event.target.closest('.stage');
+    /** The « Aller à » whose post or cross is under the pointer (within 12 px on the screen). */
+    const destinationAt = (x: number, y: number) => {
+      const track = robotTrack(bench.clip());
+      if (!track || !track.enabled || track.locked || !bench.aid('paths')) return undefined;
+      const edit = bench.session().edit;
+      const project = edit.project;
+      // A destination behind the camera would project mirrored onto the screen: not taken.
+      const { position: eye, target } = edit.cameraPose;
+      const forward = [target[0]! - eye[0]!, target[1]! - eye[1]!, target[2]! - eye[2]!];
+      const ahead = (x: number, z: number) => (x - eye[0]!) * forward[0]! + (0.03 - eye[1]!) * forward[1]! + (z - eye[2]!) * forward[2]! > 0;
+      let best: number | undefined;
+      let distance = 12;
+      track.actions.forEach((action, index) => {
+        if (action.do !== 'goto' || !ahead(action.to[0], action.to[1])) return;
+        const foot = project([action.to[0], 0.03, action.to[1]]);
+        const top = project([action.to[0], 0.45, action.to[1]]);
+        // Distance to the post, from its foot to its top.
+        const [dx, dy] = [top[0] - foot[0], top[1] - foot[1]];
+        const along = Math.max(0, Math.min(1, ((x - foot[0]) * dx + (y - foot[1]) * dy) / (dx * dx + dy * dy || 1)));
+        const d = Math.hypot(x - foot[0] - dx * along, y - foot[1] - dy * along);
+        if (d <= distance) { distance = d; best = index; }
+      });
+      return best === undefined ? undefined : { track, index: best };
+    };
+    /** The floor point under the pointer (the plane the route is drawn on). */
+    const floorAt = (x: number, y: number) => {
+      const { origin, direction } = bench.session().edit.ray(x, y);
+      const point = hitHorizontal([origin[0]!, origin[1]!, origin[2]!], [direction[0]!, direction[1]!, direction[2]!], 0.03);
+      return point ? [round(point[0]!), round(point[2]!)] as [number, number] : undefined;
+    };
+    let drag: { track: string; index: number; to?: [number, number] } | undefined;
+    const hover = (value: number | undefined) => {
+      const list = root.querySelector<HTMLElement>('[data-anim-robot-list]');
+      if (!list) return;
+      if (value === undefined) delete list.dataset.animRobotHover; else list.dataset.animRobotHover = String(value);
+    };
+    const end = () => { drag = undefined; delete root.dataset.animRobotDragging; bench.draftRoute(undefined); };
+    const down = (event: PointerEvent) => {
+      if (event.button !== 0 || placing || !onStage(event)) return;
+      const found = destinationAt(event.clientX, event.clientY);
+      if (!found) return;
+      swallow(event);
+      window.addEventListener('click', swallow, { capture: true, once: true });
+      drag = { track: found.track.id, index: found.index };
+      root.dataset.animRobotDragging = String(found.index);
+    };
+    const move = (event: PointerEvent) => {
+      if (!drag) {
+        if (event.buttons === 0 && onStage(event)) hover(destinationAt(event.clientX, event.clientY)?.index);
+        return;
+      }
+      swallow(event);
+      const to = floorAt(event.clientX, event.clientY);
+      if (!to) return;
+      drag.to = to;
+      bench.draftRoute({ index: drag.index, to });
+    };
+    const up = (event: PointerEvent) => {
+      if (!drag) return;
+      swallow(event);
+      const { track: id, index, to } = drag;
+      end();
+      const track = robotTrack(bench.clip());
+      const action = track?.id === id ? track.actions[index] : undefined;
+      if (!to || action?.do !== 'goto' || (to[0] === action.to[0] && to[1] === action.to[1])) return;
+      const next: RobotAction = { ...action, to };
+      if (bench.changeClip(clip => updateTrack(clip, id, item => replaceItem(item, index, next)), `Destination : X ${to[0]} · Z ${to[1]} m.`)) bench.select(new Map([[id, new Set([index])]]), id);
+    };
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !drag) return;
+      swallow(event);
+      end();
+      bench.report('Destination : rien changé.');
+    };
+    window.addEventListener('pointerdown', down, { capture: true });
+    window.addEventListener('pointermove', move, { capture: true });
+    window.addEventListener('pointerup', up, { capture: true });
+    window.addEventListener('keydown', keydown, { capture: true });
+    dragging = () => {
+      window.removeEventListener('pointerdown', down, { capture: true });
+      window.removeEventListener('pointermove', move, { capture: true });
+      window.removeEventListener('pointerup', up, { capture: true });
+      window.removeEventListener('keydown', keydown, { capture: true });
+      if (drag) end();
+      hover(undefined);
+      dragging = undefined;
+    };
+  }
+
   function palette(clip: AnimationClip) {
     const box = el('div', { className: 'anim-robot-palette' });
     box.append(el('h3', { className: 'anim-heading' }, `Ajouter à ${tidy(bench.time())} s`));
@@ -169,6 +269,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
 
   return {
     render() {
+      dragDestinations();
       keepFocus(root, () => {
         root.replaceChildren();
         const room = bench.room();
@@ -195,7 +296,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
         gestures.render(root);
       });
     },
-    rest: () => { placing?.stop(); gestures.rest(); },
+    rest: () => { placing?.stop(); dragging?.(); gestures.rest(); },
     perform: gesture => gestures.perform(gesture),
     react: mood => gestures.react(mood),
   };

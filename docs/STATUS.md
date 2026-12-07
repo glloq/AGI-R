@@ -9,7 +9,8 @@
 - **Testé** :
   - `tests/animation-preview.test.ts` : 5/5, dont le trajet (départ, ordre, piquets, aide coupée, piste désactivée) ;
   - e2e `animation-editor.spec.ts`, parcours « fenêtre réorganisée » : 4 segments de plus à la première destination, prise armée puis annulée par Échap, puis clic dans la vue (destination changée, message). 1/1 (chromium).
-- **Limites** : le trajet est la ligne droite de la doublure, pas le chemin réel ; tracé au niveau 0 (passe sous un sol surélevé) ; les destinations ne se glissent pas encore dans la vue.
+- **Destinations glissées dans la vue** (même jour) : survol à 12 px du piquet ou de la croix, appui puis glisser sur le sol (au centimètre) ; le trajet suit sans rien écrire, le relâcher écrit (une étape), Échap rend. e2e « fenêtre réorganisée » : survol désigné, rien d'écrit pendant le glisser, écrit au relâcher, Échap. Mesuré (SwiftShader, 6 destinations, 200 mouvements) : 0,045 ms en moyenne, 0,1 ms p95, 0,4 ms max par mouvement. Non qualifié sur matériel.
+- **Limites** : le trajet est la ligne droite de la doublure, pas le chemin réel ; tracé et glissé au niveau 0 (passe sous un sol surélevé) ; une destination derrière la caméra n'est pas prise.
 
 ## 2026-12-07 — Test au hasard de Meshs : frise et courbes des clips
 

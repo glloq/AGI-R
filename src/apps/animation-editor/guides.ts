@@ -85,6 +85,8 @@ export interface GuideInput {
   readonly eye: readonly number[] | undefined;
   /** Where R-01 starts (the room's spawn): the first leg of its route leaves from there. */
   readonly robotStart?: readonly number[];
+  /** A destination being dragged in the view: drawn there, not yet written (action index, X, Z). */
+  readonly routeDraft?: { readonly index: number; readonly to: readonly [number, number] } | undefined;
 }
 
 /** Height of the robot's guides above the floor (the stand-in ring and the route). */
@@ -95,11 +97,12 @@ const FLOOR = 0.03;
  * « Aller à » destination in the order of the track — the straight line the stand-in follows in
  * the preview, not the real path, which « Tester » shows — and a post at each destination.
  */
-function route(points: number[], start: readonly number[], track: Extract<AnimationTrack, { type: 'robot' }>) {
+function route(points: number[], start: readonly number[], track: Extract<AnimationTrack, { type: 'robot' }>, draft: GuideInput['routeDraft']) {
   let from: readonly number[] = [start[0]!, FLOOR, start[2]!];
-  for (const action of track.actions) {
+  for (const [index, action] of track.actions.entries()) {
     if (action.do !== 'goto') continue;
-    const to = [action.to[0], FLOOR, action.to[1]];
+    const [x, z] = draft?.index === index ? draft.to : action.to;
+    const to = [x, FLOOR, z];
     segment(points, from, to);
     segment(points, to, [to[0]!, 0.45, to[2]!]);
     segment(points, [to[0]! - 0.08, FLOOR, to[2]! - 0.08], [to[0]! + 0.08, FLOOR, to[2]! + 0.08]);
@@ -139,7 +142,7 @@ export function buildGuides(input: GuideInput): Guide[] {
     }
   }
   const robotTrack = input.clip?.tracks.find((track): track is Extract<AnimationTrack, { type: 'robot' }> => track.type === 'robot');
-  if (input.aid('paths') && input.robotStart && robotTrack?.enabled) route(lines.route, input.robotStart, robotTrack);
+  if (input.aid('paths') && input.robotStart && robotTrack?.enabled) route(lines.route, input.robotStart, robotTrack, input.routeDraft);
   if (input.robot && robotTrack) {
     // Stand-in robot of the preview: a ring on the floor and where it heads.
     const { position, heading } = input.robot;
