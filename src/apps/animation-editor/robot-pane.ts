@@ -82,8 +82,8 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
     /** The look that faces a point from where R-01 stands at this action (degrees, and whether it is out of reach). */
     const lookAt = (point: readonly number[]) => {
       const current = robotTrack(bench.clip());
-      const start = bench.room()?.spawn;
-      const mark = current && start ? routeMarks(start, current).find(item => item.index === index) : undefined;
+      const { position: start, heading } = bench.robotStart();
+      const mark = current && bench.room() ? routeMarks(start, current, undefined, heading).find(item => item.index === index) : undefined;
       if (!start || mark?.kind !== 'look') return undefined;
       const [yaw, pitch] = aimToward([mark.at[0], start[1], mark.at[1]], mark.heading * Math.PI / 180, mark.head, point);
       const degrees = (radians: number, bound: number) => Math.max(-bound, Math.min(bound, Math.round(radians * 180 / Math.PI)));
@@ -176,8 +176,8 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
      */
     const markAt = (x: number, y: number) => {
       const track = robotTrack(bench.clip());
-      const start = bench.room()?.spawn;
-      if (!track || !start || !track.enabled || track.locked || !bench.aid('paths')) return undefined;
+      const { position: start, heading } = bench.robotStart();
+      if (!track || !bench.room() || !track.enabled || track.locked || !bench.aid('paths')) return undefined;
       const edit = bench.session().edit;
       const project = edit.project;
       // A mark behind the camera would project mirrored onto the screen: not taken.
@@ -194,7 +194,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
       };
       let best: RouteMark | undefined;
       let distance = 12;
-      for (const mark of routeMarks(start, track)) {
+      for (const mark of routeMarks(start, track, undefined, heading)) {
         if (mark.kind === 'look' || mark.kind === 'interact') continue;
         const spot = mark.kind === 'goto' ? mark.at : mark.tip;
         if (!ahead(spot)) continue;
@@ -303,7 +303,57 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
       if (value === 'none') { const rest = { ...current }; delete rest.cinematic; return rest; }
       return { ...current, cinematic: { lock: value, skippable: false } };
     }), 'Ce que le joueur peut encore faire pendant que l’animation joue.'));
+    box.append(startBox(clip));
     return box;
+  }
+
+  /**
+   * « Départ supposé » (docs/39 § 10.3): where R-01 is when this animation starts, for the route in
+   * the view and the checks of the diagnostic; the game starts it from wherever R-01 is. The room's
+   * start until the author sets it (one step each).
+   */
+  function startBox(clip: AnimationClip) {
+    const start = bench.robotStart();
+    const wrap = el('div', { className: 'anim-robot-start' });
+    wrap.dataset.animRobotStart = start.assumed ? 'clip' : 'room';
+    const set = (at: readonly [number, number], heading: number, text: string) => bench.changeClip(current => ({ ...current, robotFrom: { at: [round(at[0]), round(at[1])], heading: Math.round(heading) } }), text);
+    const [x, , z] = start.position;
+    const fieldX = numberInput('robot.from.x', x, { min: -100, max: 100, step: 0.05 }, value => set([value, z], start.heading, `Départ supposé : X ${tidy(round(value))} · Z ${tidy(z)} m.`));
+    const fieldZ = numberInput('robot.from.z', z, { min: -100, max: 100, step: 0.05 }, value => set([x, value], start.heading, `Départ supposé : X ${tidy(x)} · Z ${tidy(round(value))} m.`));
+    const fieldHeading = numberInput('robot.from.heading', start.heading, { min: -360, max: 360, step: 5 }, value => set([x, z], value, `Départ supposé : cap ${Math.round(value)}°.`));
+    fieldHeading.title = 'Cap de R-01 au départ (0° : vers −Z ; 90° : vers −X), comme « Se tourner »';
+    const centre = button('Point visé', () => {
+      const point = bench.session().edit.focusPoint;
+      if (!point) return bench.report('La vue n’a pas de point visé.');
+      set([point[0]!, point[2]!], start.heading, `Départ supposé : X ${tidy(round(point[0]!))} · Z ${tidy(round(point[2]!))} m (centre de la vue).`);
+    }, 'R-01 part du point du sol au centre de la vue.');
+    centre.dataset.animRobotFrom = 'view';
+    // In front of the object, on the side of the room's start, facing it: where R-01 stands to press a button.
+    const object = button('Devant l’objet', () => {
+      const chosen = bench.selected()[0];
+      const room = bench.room();
+      if (!chosen || !room) return bench.report('Sélectionnez d’abord un objet dans la vue.');
+      const away = [room.spawn[0] - chosen.position[0], room.spawn[2] - chosen.position[2]];
+      const length = Math.hypot(away[0]!, away[1]!) || 1;
+      const gap = Math.max(chosen.size[0], chosen.size[2]) / 2 + 0.35;
+      const at: [number, number] = [chosen.position[0] + away[0]! / length * gap, chosen.position[2] + away[1]! / length * gap];
+      const facing = Math.atan2(-(chosen.position[0] - at[0]), -(chosen.position[2] - at[1])) * 180 / Math.PI;
+      set(at, facing, `Départ supposé : devant « ${chosen.label} », tourné vers lui.`);
+    }, 'R-01 part devant l’objet sélectionné (du côté du départ de la salle), tourné vers lui : là où il se tient pour actionner un bouton.');
+    object.dataset.animRobotFrom = 'object';
+    const reset = button('Celui de la salle', () => bench.changeClip(current => { const rest = { ...current }; delete rest.robotFrom; return rest; }, 'Départ supposé : le départ de la salle.'),
+      'R-01 part du point de départ de la salle, cap 0°, comme au lancement du niveau.');
+    reset.dataset.animRobotFrom = 'room';
+    reset.disabled = !start.assumed;
+    wrap.append(
+      el('h3', { className: 'anim-heading' }, 'Départ supposé'),
+      el('div', { className: 'anim-row' }, el('label', {}, 'X ', fieldX), el('label', {}, 'Z ', fieldZ), el('label', {}, 'Cap ', fieldHeading)),
+      el('div', { className: 'anim-row' }, centre, object, reset),
+    );
+    // Started by a signal, never at the level's start: R-01 may well be elsewhere.
+    if (!start.assumed && !clip.autoplay) wrap.append(hint('Cette animation n’est pas lancée au départ du niveau : R-01 sera peut-être ailleurs. Le trajet et les remarques partent du départ de la salle tant que vous ne réglez pas ce départ.'));
+    else wrap.append(hint('Pour le trajet dessiné et les remarques du diagnostic seulement : en jeu, R-01 part d’où il se trouve.'));
+    return wrap;
   }
 
   function row(clip: AnimationClip, track: RobotTrack, index: number) {

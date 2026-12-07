@@ -1,4 +1,5 @@
 import { roomObstacles, type SolidLike } from '../../content/animation/robot-route-check';
+import { robotStartOf } from '../../content/animation/robot-start';
 import { MAX_SAMPLES, recordInto, type DriveSample, type HandSample } from '../../content/animation/robot-recording';
 import { levelPaletteFields } from '../palette-fields';
 import { ROBOT_BODY } from './robot-body';
@@ -229,6 +230,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const animations = (): Animations => room()?.animations ?? { clips: [], cameras: [] };
   const clip = () => findClip(room()?.animations, clipId);
   const track = () => findTrack(clip(), activeTrack);
+  /** Where R-01 is supposed to be when the open clip starts (docs/39 § 10.3). */
+  const robotStart = () => robotStartOf(clip(), (room() ?? lab.session().world.room).spawn);
   const entityOf = (id: string) => (room() ?? lab.session().world.room).entities.find(entity => entity.id === id);
   const selected = () => editor.selectedIds.map(entityOf).filter((entity): entity is Entity => entity !== undefined);
 
@@ -291,10 +294,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     clipId = done.clip;
     const open = clip();
     if (!current || !open) return report('L’animation de l’enregistrement n’existe plus : rien n’est écrit.');
-    const made = recordInto(open, done.samples, Math.min(done.at, open.duration), current.spawn, roomObstacles(current, ROBOT_BODY), ROBOT_BODY, done.hands);
+    const made = recordInto(open, done.samples, Math.min(done.at, open.duration), robotStartOf(open, current.spawn).position, roomObstacles(current, ROBOT_BODY), ROBOT_BODY, done.hands);
     if (typeof made === 'string') return report(made);
     const { recorded } = made;
-    const text = `Trajet enregistré : ${made.added} action(s) à ${tidy(done.at)} s (${tidy(recorded.metres)} m en ${tidy(recorded.seconds)} s${recorded.hands ? ` ; ${recorded.hands} action(s) sur place : Actionner, pince, lampe, saut ou tête` : ''}${made.shifted ? `, les actions d’après décalées de ${tidy(made.shifted)} s` : ''}). Ctrl+Z pour revenir.`;
+    const text = `Trajet enregistré : ${made.added} action(s) à ${tidy(done.at)} s (${tidy(recorded.metres)} m en ${tidy(recorded.seconds)} s${recorded.hands ? ` ; ${recorded.hands} action(s) sur place : Actionner, pince, lampe, saut ou tête` : ''}${made.shifted ? `, les actions d’après décalées de ${tidy(made.shifted)} s` : ''})${made.assumed ? `. L’animation n’étant pas lancée au départ du niveau, son départ supposé est là où l’enregistrement a commencé (X ${tidy(made.assumed.at[0])} · Z ${tidy(made.assumed.at[1])}, cap ${made.assumed.heading}°)` : ''}. Ctrl+Z pour revenir.`;
     if (changeClip(() => made.clip, text)) {
       activeTrack = made.track;
       showTab('robot');
@@ -342,7 +345,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function rebuildPreview() {
     const current = room();
     if (!current) return;
-    preview = new AnimationPreview(workingRoom(current));
+    preview = new AnimationPreview(workingRoom(current), robotStart());
     preview.speed = speed;
     for (const [key, value] of forced) preview.forced.set(key, value);
     if (clip()) preview.seek(clipId!, time, prefs.mode);
@@ -387,7 +390,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       robot: preview?.robot,
       aid: name => prefs.aids[name],
       eye: lab.session().edit.cameraPose.position,
-      robotStart: (room() ?? lab.session().world.room).spawn,
+      robotStart: robotStart().position,
+      robotHeading: robotStart().heading,
       routeDraft,
       routeObstacles: obstaclesOf(room() ?? lab.session().world.room),
     }));
@@ -998,6 +1002,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     },
     report,
     refresh: () => render(),
+    robotStart,
     aid: name => prefs.aids[name],
     setAid(name, value) {
       prefs.aids[name] = value;

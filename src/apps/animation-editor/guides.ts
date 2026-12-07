@@ -87,8 +87,10 @@ export interface GuideInput {
   aid(name: Aid): boolean;
   /** Where the editor's own camera stands: a virtual camera at that very place would only frame the whole view. */
   readonly eye: readonly number[] | undefined;
-  /** Where R-01 starts (the room's spawn): the first leg of its route leaves from there. */
+  /** Where R-01 is supposed to start (`robotStartOf`): the first leg of its route leaves from there. */
   readonly robotStart?: readonly number[];
+  /** Its heading there (degrees, as « Se tourner »). */
+  readonly robotHeading?: number;
   /** A destination or a heading being dragged in the view: drawn so, not yet written. */
   readonly routeDraft?: RouteDraft | undefined;
   /** The fixed solids a route may cross (`roomObstacles`): a leg through one is drawn red from where R-01 meets it. */
@@ -131,13 +133,13 @@ export type RouteMark =
  * (the last destination before it, else the start), with the tip of its arrow; each « Regarder »
  * from the robot's eye (the neck as the « Tête » actions before it left it), along the body's
  * heading then turned by the look.
- * The heading follows the game: 0° faces −Z, 90° faces −X; the robot starts facing 0°, as the
- * preview's stand-in, and faces its way along each leg. A draft replaces the value of its action.
+ * The heading follows the game: 0° faces −Z, 90° faces −X; the robot starts facing `startHeading`
+ * (the clip's supposed start, 0° by default), as the preview's stand-in, and faces its way along each leg. A draft replaces the value of its action.
  */
-export function routeMarks(start: readonly number[], track: Extract<AnimationTrack, { type: 'robot' }>, draft?: RouteDraft): RouteMark[] {
+export function routeMarks(start: readonly number[], track: Extract<AnimationTrack, { type: 'robot' }>, draft?: RouteDraft, startHeading = 0): RouteMark[] {
   const marks: RouteMark[] = [];
   let here: readonly [number, number] = [start[0]!, start[2]!];
-  let facing = 0;
+  let facing = startHeading;
   let head = 0;
   let destination: readonly [number, number] | undefined;
   for (const [index, action] of track.actions.entries()) {
@@ -258,7 +260,7 @@ export function buildGuides(input: GuideInput): Guide[] {
     }
   }
   const robotTrack = input.clip?.tracks.find((track): track is Extract<AnimationTrack, { type: 'robot' }> => track.type === 'robot');
-  if (input.aid('paths') && input.robotStart && robotTrack?.enabled) route(lines, routeMarks(input.robotStart, robotTrack, input.routeDraft), input.robotStart, input.entity, input.routeObstacles);
+  if (input.aid('paths') && input.robotStart && robotTrack?.enabled) route(lines, routeMarks(input.robotStart, robotTrack, input.routeDraft, input.robotHeading), input.robotStart, input.entity, input.routeObstacles);
   if (input.robot && robotTrack) {
     // Stand-in robot of the preview: a ring on the floor and where it heads.
     const { position, heading } = input.robot;

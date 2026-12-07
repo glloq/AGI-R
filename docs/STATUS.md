@@ -1,5 +1,20 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Animer : départ supposé de R-01 par animation (salle v50)
+
+- **Implémenté** (docs/39 § 10.3, ADR 0110) :
+  - Une animation peut dire où R‑01 est quand elle démarre : `robotFrom { at, heading }`, salle v50 (migration v49 → v50 sans changement).
+  - `content/animation/robot-start.ts` (`robotStartOf`) est la seule règle, lue par le trajet dessiné (caps et regards selon le cap de départ), le volet Robot (nouvel « Aller à »), le diagnostic (portée, trajet barré, « Contourner »), l'aperçu (doublure) et l'enregistrement.
+  - Volet Robot, « Départ supposé » : X, Z, cap ; « Point visé », « Devant l'objet » (tourné vers l'objet sélectionné), « Celui de la salle ». Une étape chacun. Le volet signale une animation non lancée au départ du niveau sans départ réglé.
+  - Un enregistrement dans une animation lancée par un signal (sans départ réglé ni déplacement avant la tête de lecture) règle ce départ là où il a commencé, au lieu d'un « Aller à » depuis la salle (`recordedStart`).
+  - Le jeu ne lit pas ce champ.
+- **Testé** :
+  - `tests/robot-start.test.ts` 5/5 (règle, migration et validation, trajet et regard, diagnostic depuis le départ, doublure) ; `tests/robot-recording.test.ts` 12/12 (+1 : départ pris de l'enregistrement).
+  - e2e `robot-start.spec.ts` 1/1 ; `animation-editor`, `robot-route-blocked`, `robot-recording`, `robot-route-monkey` rejoués.
+  - vitest 221 fichiers, 3 192 réussis, 2 ignorés ; tsc, lint, graphe d’imports, build : verts. e2e rejoués : 18/18 avant l’ajout de `recordedStart`, puis `robot-recording` et `robot-start` 2/2.
+- **Mesuré** : aucun travail par image (lecture d'un champ). Non qualifié sur un ancien PC.
+- **Limites** : le départ supposé est une hypothèse de l'auteur ; rien ne vérifie qu'en jeu R‑01 y est quand le signal arrive.
+
 ## 2026-12-07 — Plan d'étage : la palette du niveau sous les teintes des finitions
 
 - **Implémenté** (docs/49 § 7.5 quater) :

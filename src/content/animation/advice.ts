@@ -1,3 +1,4 @@
+import { robotStartOf } from './robot-start';
 import { properties, type AnimationTarget } from './properties';
 import type { AnimationClip, Animations } from './schema';
 import { gestureDuration } from './gesture';
@@ -179,7 +180,7 @@ export function animationAdvice(room: RoomLike, robot?: RobotReach): AnimationAd
     }
     for (const track of live) {
       if (track.type !== 'robot' || !robot || !room.spawn) continue;
-      for (const far of outOfReach(room.spawn, track, entities, robot)) {
+      for (const far of outOfReach(robotStartOf(clip, room.spawn).position, track, entities, robot)) {
         advice.push({
           kind: 'out-of-reach', clip: clip.id, track: track.id, action: far.index,
           text: `Dans ${name}, à ${round(far.t)} s, R-01 actionne « ${far.label} » à ${round(far.distance)} m de son œil, là où son trajet le mène : il n’atteint qu’à ${round(robot.reach)} m, l’action sera refusée.`,
@@ -189,7 +190,7 @@ export function animationAdvice(room: RoomLike, robot?: RobotReach): AnimationAd
     }
     for (const track of live) {
       if (track.type !== 'robot' || !obstacles || !room.spawn) continue;
-      for (const block of routeBlocks(room.spawn, track, obstacles, body!)) {
+      for (const block of routeBlocks(robotStartOf(clip, room.spawn).position, track, obstacles, body!)) {
         advice.push({
           kind: 'route-blocked', clip: clip.id, track: track.id, action: block.index, entity: block.entity,
           text: block.inside

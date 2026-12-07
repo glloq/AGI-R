@@ -57,6 +57,9 @@ test('Animer : piloter R-01 pendant le test, « Arrêter et écrire » → des �
   expect(written).toBeLessThanOrEqual(6);
   await expect(page.locator('[data-anim-robot-row][data-do="lamp"]')).toHaveCount(1);
   await expect(page.locator('.anim-status')).toContainText('1 action(s) sur place');
+  // Not started with the level: its supposed start is where the recording began (docs/39 § 10.3).
+  await expect(page.locator('.anim-status')).toContainText('départ supposé est là où l’enregistrement a commencé');
+  await expect(page.locator('[data-anim-robot-start]')).toHaveAttribute('data-anim-robot-start', 'clip');
   // The last destination is where R-01 stopped (to a few centimetres: the last reading, rounded).
   const title = (await gotos.last().getAttribute('title'))!;
   const [, tx, tz] = /vers X (-?[\d.]+) · Z (-?[\d.]+)/.exec(title)!;
@@ -65,6 +68,7 @@ test('Animer : piloter R-01 pendant le test, « Arrêter et écrire » → des �
   await page.locator('[data-edit-undo]').click();
   await expect(gotos).toHaveCount(0);
   await expect(page.locator('[data-anim-robot-row]')).toHaveCount(before);
+  await expect(page.locator('[data-anim-robot-start]')).toHaveAttribute('data-anim-robot-start', 'room');
 
   // Back to editing some other way while recording: nothing is written, and it is said.
   await switchMode(page);

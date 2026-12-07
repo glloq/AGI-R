@@ -36,7 +36,7 @@ const interactive = (bench: Workbench) => (bench.room()?.entities ?? []).filter(
 /** What a new action of this kind starts with, or why it cannot be made in this room. */
 export function defaultAction(bench: Workbench, kind: RobotAction['do'], t: number): RobotAction | string {
   switch (kind) {
-    case 'goto': { const spawn = bench.room()?.spawn ?? [0, 0, 0]; return { t, do: 'goto', to: [spawn[0], spawn[2]], timeout: 12, otherwise: 'continue' }; }
+    case 'goto': { const start = bench.robotStart().position; return { t, do: 'goto', to: [start[0], start[2]], timeout: 12, otherwise: 'continue' }; }
     case 'turn': return { t, do: 'turn', heading: 90, timeout: 6, otherwise: 'continue' };
     case 'look': return { t, do: 'look', yaw: 0, pitch: 0 };
     case 'head': return { t, do: 'head', direction: 'up', steps: 1 };

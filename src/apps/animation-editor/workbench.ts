@@ -1,3 +1,4 @@
+import type { RobotStart } from '../../content/animation/robot-start';
 import type { RouteDraft } from './guides';
 import type { ItemSelection } from '../../content/animation/edit';
 import type { MoodId } from '../../runtime/robot-mood';
@@ -75,6 +76,8 @@ export interface Workbench {
   /** Draws the panels again (after a change of what is open or selected). */
   refresh(): void;
 
+  /** Where R-01 is supposed to be when the open clip starts (its `robotFrom`, else the room's start). */
+  robotStart(): RobotStart;
   aid(name: Aid): boolean;
   setAid(name: Aid, value: boolean): void;
   /** A robot destination or heading being dragged in the view: the route is drawn with it, nothing written (undefined: none). */

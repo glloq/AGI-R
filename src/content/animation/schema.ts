@@ -159,6 +159,12 @@ export const clipSchema = z.strictObject({
   end: z._default(z.enum(['hold', 'reset']), 'hold'),
   /** Starts with the level. */
   autoplay: z._default(z.boolean(), false),
+  /**
+   * Where R-01 is supposed to be when the clip starts (v50, docs/39 § 10.3), for the Studio only:
+   * its route, reach and blocked legs are drawn and checked from there. Absent: the room's start,
+   * heading 0°. The game never reads it: R-01 starts from wherever it is.
+   */
+  robotFrom: z.optional(z.strictObject({ at: z.tuple([coordinate, coordinate]), heading: z._default(num(-360, 360), 0) })),
   /** Shift of the starting time (seconds into the clip), to desynchronise copies. */
   phase: z._default(time, 0),
   /** Two clips writing one property: the higher priority wins, then the last started. */

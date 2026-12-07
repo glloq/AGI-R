@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { AnimationClip, RobotAction } from '../src/content/animation/schema';
 import { animationsSchema } from '../src/content/animation/schema';
-import { cleanSamples, recordedActions, recordInto, SPACING, type DriveSample, type HandSample } from '../src/content/animation/robot-recording';
+import { cleanSamples, recordedActions, recordedStart, recordInto, SPACING, type DriveSample, type HandSample } from '../src/content/animation/robot-recording';
 import { legBlock, type SolidLike } from '../src/content/animation/robot-route-check';
 
 /** « Enregistrer le trajet » (docs/39 § 10.3): R-01 driven by hand becomes « Aller à » actions. */
@@ -105,6 +105,37 @@ describe('trajet enregistré en pilotant', () => {
     expect(fresh.clip.tracks).toHaveLength(1);
     expect(fresh.shifted).toBe(0);
     expect(recordInto({ ...clip, tracks: [{ ...clip.tracks[0]!, locked: true }] } as AnimationClip, drive([[0, 0], [0, -2]]), 0, [0, 0, 0], [], body)).toContain('verrouillée');
+  });
+
+  test('départ supposé pris de l’enregistrement : animation lancée par un signal, sans départ ni trajet avant la tête de lecture', () => {
+    const clip = { id: 'c', label: 'C', duration: 4, loop: 'none', autoplay: false, tracks: [] } as unknown as AnimationClip;
+    // Starts at (2, 1) facing +X (−90°), then drives on.
+    const samples: DriveSample[] = [{ t: 0, x: 2, z: 1, heading: -Math.PI / 2 }, { t: 0.1, x: 2, z: 1, heading: -Math.PI / 2 }, ...drive([[2, 1], [4, 1]]).map(sample => ({ ...sample, t: sample.t + 0.2, heading: -Math.PI / 2 }))];
+    expect(recordedStart(clip, samples, 0)).toEqual({ at: [2, 1], heading: -90 });
+    // Facing +Z: 180°, not −180°.
+    expect(recordedStart(clip, [{ t: 0, x: 0, z: 0, heading: Math.PI }], 0)!.heading).toBe(180);
+    const made = recordInto(clip, samples, 0, [0, 0, 0], [], body);
+    if (typeof made === 'string') throw new Error(made);
+    expect(made.assumed).toEqual({ at: [2, 1], heading: -90 });
+    expect(made.clip.robotFrom).toEqual({ at: [2, 1], heading: -90 });
+    // No « Aller à » back to where the room starts: the way begins where R-01 is supposed to be.
+    const track = made.clip.tracks[0] as Extract<AnimationClip['tracks'][number], { type: 'robot' }>;
+    expect(track.actions.filter(action => action.do === 'goto').map(action => (action as Extract<RobotAction, { do: 'goto' }>).to)).toEqual([[4, 1]]);
+    expect(animationsSchema.safeParse({ clips: [made.clip] }).success).toBe(true);
+    // Not for a clip played at the level's start, one with its own start, or a track that already moves R-01 before.
+    expect(recordedStart({ ...clip, autoplay: true }, samples, 0)).toBeUndefined();
+    expect(recordedStart({ ...clip, robotFrom: { at: [0, 0], heading: 0 } }, samples, 0)).toBeUndefined();
+    const moved = { ...clip, tracks: [{ id: 'r', type: 'robot', enabled: true, actions: [{ t: 0.5, do: 'turn', heading: 90, timeout: 6, otherwise: 'continue' }] }] } as unknown as AnimationClip;
+    expect(recordedStart(moved, samples, 1)).toBeUndefined();
+    // A lamp before the instant does not move R-01: the start is still taken.
+    const lit = { ...clip, tracks: [{ id: 'r', type: 'robot', enabled: true, actions: [{ t: 0.5, do: 'lamp', on: true }] }] } as unknown as AnimationClip;
+    expect(recordedStart(lit, samples, 1)).toEqual({ at: [2, 1], heading: -90 });
+    expect(recordedStart(clip, [], 0)).toBeUndefined();
+    // Started by the level: a « Aller à » to where the recording began, as before.
+    const auto = recordInto({ ...clip, autoplay: true }, samples, 0, [0, 0, 0], [], body);
+    if (typeof auto === 'string') throw new Error(auto);
+    expect(auto.assumed).toBeUndefined();
+    expect((auto.clip.tracks[0] as Extract<AnimationClip['tracks'][number], { type: 'robot' }>).actions[0]).toMatchObject({ do: 'goto', to: [2, 1] });
   });
 
   test('au hasard (graine fixe) : 300 pilotages, actions valides, ordonnées, dans la place ; chaque jambe gardée libre', () => {

@@ -227,6 +227,25 @@ export interface RecordedClip {
   /** Clip seconds the actions after the instant were pushed back. */
   readonly shifted: number;
   readonly recorded: Recorded;
+  /** The start R-01 is now supposed to have in this clip (`robotFrom`), when the recording set it. */
+  readonly assumed?: NonNullable<AnimationClip['robotFrom']>;
+}
+
+/**
+ * Where an animation that does not start with the level supposes R-01 is, taken from a recording
+ * (docs/39 § 10.3): the point and heading the recording began at, when nothing in the clip says
+ * otherwise. Not for a clip played at the level's start (R-01 is at the room's start then), one
+ * with a start of its own, nor when the track already moves or turns R-01 before the instant.
+ */
+export function recordedStart(clip: AnimationClip, samples: readonly DriveSample[], t: number): NonNullable<AnimationClip['robotFrom']> | undefined {
+  if (clip.autoplay || clip.robotFrom) return undefined;
+  const track = clip.tracks.find((item): item is RobotTrack => item.type === 'robot');
+  if (track?.actions.some(action => (action.do === 'goto' || action.do === 'turn') && action.t < t - 1e-9)) return undefined;
+  const first = cleanSamples(samples)[0];
+  if (!first) return undefined;
+  const degrees = Math.round(first.heading * 180 / Math.PI);
+  const heading = ((degrees + 180) % 360 + 360) % 360 - 180;
+  return { at: [round2(first.x), round2(first.z)], heading: heading === -180 ? 180 : heading };
 }
 
 /**
@@ -240,7 +259,8 @@ export function recordInto(clip: AnimationClip, samples: readonly DriveSample[],
   if (!existing && clip.tracks.length >= ANIMATION_LIMITS.tracks) return `Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes.`;
   const room = 32 - (existing?.actions.length ?? 0);
   if (room <= 0) return 'La piste « Robot » est pleine (32 actions).';
-  const recorded = recordedActions(samples, placeAt(existing, t, start), obstacles, body, room, hands);
+  const assumed = recordedStart(clip, samples, t);
+  const recorded = recordedActions(samples, assumed ? assumed.at : placeAt(existing, t, start), obstacles, body, room, hands);
   if (typeof recorded === 'string') return recorded;
   const placed = recorded.actions.map(action => ({ ...action, t: round3(action.t + t) }));
   const span = placed.at(-1)!.t - t + SPACING;
@@ -254,11 +274,13 @@ export function recordInto(clip: AnimationClip, samples: readonly DriveSample[],
   const end = Math.max(clip.duration, actions.at(-1)!.t + 0.5);
   if (end > ANIMATION_LIMITS.duration) return `L’animation dépasserait ${ANIMATION_LIMITS.duration} s : enregistrez un trajet plus court.`;
   const duration = round3(end);
+  const base = assumed ? { ...clip, robotFrom: assumed } : clip;
+  const extra = assumed ? { assumed } : {};
   if (existing) {
     const track: RobotTrack = { ...existing, actions };
-    return { clip: { ...clip, duration, tracks: clip.tracks.map(item => (item === existing ? track : item)) }, track: existing.id, added: placed.length, shifted, recorded };
+    return { clip: { ...base, duration, tracks: clip.tracks.map(item => (item === existing ? track : item)) }, track: existing.id, added: placed.length, shifted, recorded, ...extra };
   }
   const id = trackId(clip, 'robot');
   const made: RobotTrack = { id, type: 'robot', enabled: true, actions };
-  return { clip: { ...addTrack(clip, made), duration }, track: id, added: placed.length, shifted, recorded };
+  return { clip: { ...addTrack(base, made), duration }, track: id, added: placed.length, shifted, recorded, ...extra };
 }

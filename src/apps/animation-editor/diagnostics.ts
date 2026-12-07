@@ -1,6 +1,7 @@
 import { ROBOT_BODY } from './robot-body';
 import { approachBefore } from '../../content/animation/robot-approach';
 import { detourBefore, roomObstacles } from '../../content/animation/robot-route-check';
+import { robotStartOf } from '../../content/animation/robot-start';
 import { animationAdvice, conditionRemarks, failureNote, noteText, type AnimationAdvice } from '../../content/animation/advice';
 import { properties, type PropertyId } from '../../content/animation/properties';
 import { animationConflicts } from '../../content/animation/validate';
@@ -186,7 +187,7 @@ export function mountDiagnostics(root: HTMLElement, bench: Workbench, tools: Tes
         const track = clip?.tracks.find(item => item.id === remark.track);
         if (!room || !clip || track?.type !== 'robot' || remark.action === undefined) return bench.report('Contourner : cette action n’existe plus.');
         if (track.locked) return bench.report('La piste « Robot » est verrouillée.');
-        const made = detourBefore(room.spawn, track, remark.action, roomObstacles({ ...room, animations }, ROBOT_BODY), ROBOT_BODY, 32);
+        const made = detourBefore(robotStartOf(clip, room.spawn).position, track, remark.action, roomObstacles({ ...room, animations }, ROBOT_BODY), ROBOT_BODY, 32);
         if (typeof made === 'string') return bench.report(made);
         const added = made.actions.filter(item => !track.actions.includes(item));
         bench.changeAnimations({ ...animations, clips: animations.clips.map(item => (item.id === clip.id ? { ...item, tracks: item.tracks.map(other => (other.id === track.id ? made : other)) } : item)) },
