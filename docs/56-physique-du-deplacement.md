@@ -79,6 +79,8 @@ Regardé seulement au‑dessus du sol de base, hors rampe et hors saut.
 
 Deux dalles jointives, une marche basse, un ascenseur à quai ne font pas vaciller : le point a un sol.
 
+**Conséquence dans la campagne (« Puits des niveaux »).** Le lest de la mezzanine se pousse dans le vide par l'ouverture du garde‑corps. Dès qu'il tombe, plus rien ne retient R‑01, qui roule encore une quinzaine de centimètres sur son élan. Selon l'instant où la touche est relâchée, son centre s'arrête entre 15 cm avant le bord et 5 cm après (dans le navigateur, sur 12 décalages d'horloge : x de 1,152 à 1,349 pour un bord à 1,2 ; un cas sur douze au‑delà). Avant la physique, il restait posé là, le centre dans le vide. Maintenant il vacille, puis bascule après `tip` s'il ne recule pas, et retombe sur le lest 1,2 m plus bas. Ce n'est pas une impasse : la plaque est enfoncée et la sortie est à ce niveau (`tests/levels-room.test.ts`, deux tests). Le parcours navigateur de la campagne recule du bord après la poussée, comme un joueur.
+
 ### 4.3 `BASE_FLOOR`
 
 Étudié, **gardé** : toutes les salles existantes s'appuient sur ce sol implicite en béton à y = 0. De vrais vides (fosses) demanderaient de le retirer salle par salle, avec migration ; hors périmètre, noté au § 15.

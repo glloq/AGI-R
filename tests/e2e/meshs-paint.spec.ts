@@ -158,6 +158,7 @@ test('Meshs : Symétrie X — peindre la face droite peint aussi la gauche (pipe
   const message = page.locator('[data-mesh-message]');
   const color = page.locator('[data-mesh-tool="paint-color"]');
   const camera = page.locator('.editor-camera');
+  const host = page.locator('[data-mesh-viewport]');
   const rect = (await view.boundingBox())!;
   const centre = [rect.x + rect.width / 2, rect.y + rect.height / 2] as const;
   // The colour field may be folded in « ⋯ »: set as its own change event would.
@@ -165,11 +166,15 @@ test('Meshs : Symétrie X — peindre la face droite peint aussi la gauche (pipe
   const paintRightThenPickLeft = async () => {
     await setColor('#aa2211');
     await camera.getByRole('button', { name: 'Vue de droite' }).press('Enter');
+    // The camera is placed when the view is drawn (at most 20 images a second, later under
+    // load): a click before that image would aim through the previous view.
+    await expect(host).not.toHaveAttribute('data-mesh-pending', /.*/);
     await view.focus();
     await page.keyboard.press('b');
     await page.mouse.click(...centre);
     await setColor('#11aa22');
     await camera.getByRole('button', { name: 'Vue de gauche' }).press('Enter');
+    await expect(host).not.toHaveAttribute('data-mesh-pending', /.*/);
     await view.focus();
     await page.keyboard.press('i');
     await page.mouse.click(...centre);

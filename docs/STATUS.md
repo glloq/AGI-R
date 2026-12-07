@@ -16,9 +16,15 @@
 - **Comportement** : les empreintes de `bench:sim` des 105 scènes communes sont identiques à celles d'avant la fusion (420 sur 420) ; deux scènes de `main` s'ajoutent (`lignes-au-sol`, `cables-et-tuyaux`).
 - **Vérifications** (Node v22.23.5, état fusionné) :
   - `npm run typecheck`, `npm run lint` : réussis ;
-  - `npm test` : 252 fichiers, 3 449 tests réussis, 2 ignorés ;
+  - `npm test` : 252 fichiers, 3 451 tests réussis, 2 ignorés (3 449 à la fusion, plus les deux tests du « Puits des niveaux ») ;
   - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 530 modules, 0 cycle, 0 frontière franchie ;
-  - `npm run test:e2e` (`--workers=3`, rendu logiciel) : **en cours sur l'état fusionné**, résultat au commit suivant.
+  - `npm run test:e2e` (`--workers=3`, rendu logiciel), trois passes complètes sur l'état fusionné : la première (`eee0e83`) 315 réussis et 2 échecs en 19,8 min ; la deuxième, campagne corrigée, 316 réussis et 1 échec en 18,6 min ; la troisième, les deux tests corrigés, **317 réussis sur 317** en 18,7 min.
+- **Ce que la suite navigateur a montré après la fusion** (deux échecs à la première passe, tous deux expliqués) :
+  - `player.spec.ts:32` (campagne au clavier), **dû à la physique** ([docs/56 § 4.2](56-physique-du-deplacement.md)). Dans « Puits des niveaux », une fois le lest tombé plus rien ne retient R‑01, qui roule encore une quinzaine de centimètres sur son élan. Selon l'instant où la touche est relâchée, son centre s'arrête avant le bord de la mezzanine ou jusqu'à 5 cm au‑delà. Avant la physique il restait posé là ; maintenant il bascule après 0,5 s et tombe, et le test ne pouvait plus redescendre l'escalier. Mesuré dans le navigateur sur 12 décalages d'horloge (sonde temporaire, non gardée) : 1 chute sur 12 avec l'ancien test (x = 1,152, bord à 1,2 ; les 11 autres entre 1,28 et 1,35). Le test réussissait donc par chance dans les passes précédentes de cette branche.
+    - Le test recule maintenant du bord dès le lest tombé, comme un joueur : 12 sur 12 dans la même sonde (arrêt entre x = 1,51 et 1,56). `pushUntil` prend un délai d'arrêt réglable.
+    - Ce n'est pas une impasse pour le joueur : R‑01 retombe sur le lest, la plaque est enfoncée et la sortie est à ce niveau. Deux tests ajoutés dans `tests/levels-room.test.ts` (reculer garde le robot sur la mezzanine ; laissé au‑delà du bord, il tombe et atteint la sortie).
+    - **Changement de jeu à connaître** : dans cette salle, un joueur qui ne relâche pas à temps tombe de la mezzanine avec le lest. C'est le comportement demandé par PHY‑03, mais personne ne l'a encore essayé en jouant.
+  - `meshs-paint.spec.ts:151` (Symétrie X), **sans lien avec la physique ni avec la fusion** : deux échecs dans les deux premières passes complètes, réussi seul et à 12 sur 12 avec ses voisins. Dans Meshs, un clic vise à travers la caméra de la dernière image dessinée (`ViewportScene.pick`) ; un clic arrivé avant l'image qui suit un changement de vue prélève donc la face de la vue précédente. Le test attend maintenant cette image (`data-mesh-pending`), comme les autres tests Meshs. Le défaut du produit lui‑même (clic dans les 50 ms qui suivent un changement de vue) n'est pas corrigé ici.
 - **Limites** : les bancs `bench:physics` et `bench:feel` n'ont pas été refaits après la fusion (le code mesuré n'a pas changé) ; les lignes au sol, câbles et tuyaux n'ont pas été mesurés avec des matériaux physiques ; rien n'est qualifié sur matériel.
 - **Prochaines tâches** : celles des entrées ci‑dessous ; regagner du poids de jeu (objectif 350 ko).
 
@@ -50,7 +56,7 @@ Base `e9ab574`, branche `claude/ecstatic-hamilton-grjna9`. Détail : [docs/56 §
   - `npm run typecheck`, `npm run lint` : réussis ;
   - `npm test` : 244 fichiers, 3 372 tests réussis, 2 ignorés ;
   - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 515 modules, 0 cycle, 0 frontière franchie ;
-  - `npm run test:e2e` (`--workers=3`, rendu logiciel) : 307 tests réussis, **1 en échec par délai dépassé** en 19,8 min : `game-export.spec.ts:6` (démo Réveil jouée après export), arrêté à 30 s pendant un trajet du robot. Relancé seul : 3 réussites sur 3 en 18,7 à 24,0 s. Dans les deux passes complètes précédentes il réussissait en 29,1 s puis 21,3 s : ce test est à la limite de son délai sous trois processus. Seconde passe complète en cours, résultat au commit suivant.
+  - `npm run test:e2e` (`--workers=3`, rendu logiciel) : 307 tests réussis, **1 en échec par délai dépassé** en 19,8 min : `game-export.spec.ts:6` (démo Réveil jouée après export), arrêté à 30 s pendant un trajet du robot. Relancé seul : 3 réussites sur 3 en 18,7 à 24,0 s. Dans les deux passes complètes précédentes il réussissait en 29,1 s puis 21,3 s : ce test est à la limite de son délai sous trois processus. La seconde passe a été arrêtée pour la fusion de `main` ; la suite complète a été refaite sur l'état fusionné (entrée ci‑dessus), où ce test réussit en 26,9 s puis 26,6 s.
 - **Limites** : mesures sous Node seulement ; le coût GPU de l'animation (envoi des tampons d'instances, matrices) n'est pas mesuré ; rien sur un vrai PC ni sur Firefox.
 - **Prochaines tâches** : cache du sol tenu par ce qui bouge près du robot plutôt que par tout le monde ; mesure GPU de l'animation des crampons sur un vrai PC.
 
