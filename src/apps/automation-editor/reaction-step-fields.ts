@@ -271,6 +271,7 @@ export function motionFields(context: FieldsContext, step: Step): { inline: (Nod
           case 'color': {
             const input = el('input', { type: 'color', 'data-key': `${key}.to.color`, 'aria-label': 'Couleur d’arrivée' });
             input.value = String(to);
+            if (step.tracks[0]?.property === 'material.color') input.dataset.surfaceColor = '';
             input.onchange = () => put(setSimple(step, { to: input.value }));
             inline.push(' vers ', input);
             break;

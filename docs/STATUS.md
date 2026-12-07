@@ -1,5 +1,25 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Palette fixée tenue partout : « hors palette », « Tout ramener à la palette », pastilles dans Animer et Réagir
+
+- **Implémenté** (docs/49 § 7.5 quater, ADR 0107) :
+  - `content/palette-check.ts` (pur) : un seul parcours des couleurs de surface de la salle — objets (corps, teintes, faces), finitions du plan, clés et comportements `material.color` d'Animer, actions de Réagir (imbriquées comprises), mouvements enregistrés. Les lumières, les zones et les couleurs de signal en sont exclues.
+  - `offPalette` liste les couleurs hors palette fixée, chacune avec la plus proche. `snapToPalette` les ramène, **sauf** sur un objet à mécanisme : sa couleur peut être un indice, elle reste à régler à la main.
+  - « Vérification » des réglages du niveau : un avertissement par place (8 au plus, puis le compte du reste), « Sélectionner », « Tout ramener à la palette » en une étape (message : ramenées / laissées).
+  - Sous les champs de couleur : « hors palette » dans la rangée de Construire. Rangée de la palette sous chaque couleur de surface d'Animer (sélection, clés, comportements) et de Réagir (« Changer la couleur ») — `apps/palette-fields.ts`, branché par `MutationObserver` ; pas sous une couleur de lumière.
+  - Pas de changement de schéma.
+- **Testé** :
+  - `tests/palette-check.test.ts` : 6/6, dont 200 salles au hasard (graine fixe) — après « Ramener », seules les couleurs à mécanisme restent hors palette, salle valide, sans effet une seconde fois.
+  - e2e `level-palette.spec.ts` : 3/3 (chromium). Hors palette marqué, « Tout ramener » puis Ctrl + Z, pastilles d'Animer qui écrivent la clé (aucune sous « Couleur de la lumière »), Réagir « Changer la couleur ». Captures vérifiées à l'œil : rangée sur sa propre ligne dans l'inspecteur d'Animer, en ligne dans la fiche de Réagir.
+- **Mesuré** :
+  - Chromium : 0,1 ms par passage de l'observateur ; 1 passage pendant 1,5 s de lecture puis l'arrêt, aucun par image.
+  - Node : `levelIssues` (palette comprise) en 0,8 ms (médiane) pour 200 objets, 5 ms pour 1 500 objets.
+  - Non mesuré sur un vieux PC.
+- **Limites** :
+  - La protection des indices repose sur le mécanisme : un objet décoratif dont la couleur compte serait ramené.
+  - Les couleurs d'un asset importé ne sont pas vues : elles se ramènent dans Meshs (« Ramener à la palette »).
+  - Les champs de couleur de l'éclairage et des réglages du plan n'ont pas de rangée.
+
 ## 2026-12-07 — Diagnostic d'Animer : « Approcher » règle un « Actionner » hors de portée ; objet d'« Actionner » pris dans la vue
 
 - **Implémenté** : la remarque `out-of-reach` porte l'action visée et propose **« Approcher »** : un « Aller à » sur l'objet (au centimètre), à mi-chemin entre l'action d'avant (ou 0 s) et « Actionner », en une étape. Refus dits : « Actionner » à 0 s ou sans place avant lui, piste pleine. Fonction pure `approachBefore` (`content/animation/robot-approach.ts`). Pas de changement de schéma.

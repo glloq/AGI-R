@@ -1,6 +1,7 @@
 import './level-dialog.css';
 import { normalizeAnswer } from '../content/answers';
 import { levelIssues, type LevelIssue } from '../content/level-checks';
+import { snapToPalette } from '../content/palette-check';
 import { capabilityHudState, capabilityHudStateLabels, capabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource, type CapabilityStart } from '../content/level-settings';
 import { capabilityCatalog } from '../content/capability-catalog';
 import { capabilityGlyph, ensureCapabilitySprite } from './capability-sprite';
@@ -701,6 +702,15 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       item.dataset.severity = issue.severity;
       if (issue.entity) item.append(button('Sélectionner', () => select_(issue.entity!)));
       if (issue.tab) item.append(button(`Ouvrir « ${tabNames[issue.tab]} »`, () => show(issue.tab!)));
+      if (issue.fix === 'palette') {
+        const fix = button('Tout ramener à la palette', () => {
+          const { room: next, changed, kept } = snapToPalette(editor.document!);
+          if (changed && commit(next)) editor.report(`${changed} couleur(s) ramenée(s) à la palette du niveau${kept ? ` ; ${kept} laissée(s) sur des objets à mécanisme` : ''} (Ctrl+Z pour revenir).`);
+        });
+        fix.dataset.levelFix = 'palette';
+        fix.title = 'Chaque couleur hors palette devient la couleur de la palette la plus proche, en une étape. Les témoins et les objets à mécanisme ne changent pas.';
+        item.append(fix);
+      }
       return item;
     }));
     return [list, hint('Erreur : le niveau ne se joue pas tel quel. Avertissement : erreur probable, à vous de juger (une autre salle de la campagne peut la régler).')];

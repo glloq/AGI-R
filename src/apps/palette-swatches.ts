@@ -1,10 +1,12 @@
-import { colorName, type LevelPalette } from '../content/mesh-palette';
+import { colorDistance } from '../geometry/operations';
+import { colorName, SAME_SHADE, signalOf, type LevelPalette } from '../content/mesh-palette';
 
 /**
  * The level's palette under a colour field of Construire (docs/49 § 7.5 ter): one small button per
  * colour (the author's fixed palette, or the colours the room uses most). A click writes the colour
  * into the field and sends `change` (bubbling), the field's own way of applying a colour: no other
- * path into the room. The row is hidden when the level has no colour yet.
+ * path into the room. The row is hidden when the level has no colour yet. With a fixed palette, a
+ * colour off it (and not a signal) is marked « hors palette » (docs/49 § 7.5 quater).
  */
 export interface PaletteSwatches {
   readonly element: HTMLElement;
@@ -20,15 +22,24 @@ export function paletteSwatches(input: HTMLInputElement, label: string): Palette
   row.dataset.levelPalette = '';
   row.hidden = true;
   let shown = '';
+  let current: LevelPalette | undefined;
+  const off = document.createElement('span');
+  off.className = 'level-palette-off';
+  off.textContent = 'hors palette';
+  off.title = 'Cette couleur n’est pas dans la palette fixée du niveau : choisissez une pastille (ou « Vérification » des réglages du niveau, « Tout ramener à la palette »).';
+  off.hidden = true;
   const press = () => {
     const value = input.value.toLowerCase();
     for (const button of row.querySelectorAll<HTMLButtonElement>('button')) button.setAttribute('aria-pressed', String(button.dataset.levelSwatch === value.slice(1)));
+    off.hidden = !offPalette(current, value);
+    row.toggleAttribute('data-level-off', !off.hidden);
   };
   input.addEventListener('input', press);
   input.addEventListener('change', press);
   return {
     element: row,
     update(palette) {
+      current = palette;
       const names = palette.level.map(item => colorName(item.color));
       const key = `${palette.fixed}|${names.join()}`;
       if (key !== shown) {
@@ -49,7 +60,7 @@ export function paletteSwatches(input: HTMLInputElement, label: string): Palette
             input.dispatchEvent(new Event('change', { bubbles: true }));
           });
           return button;
-        }));
+        }), off);
         row.dataset.levelPalette = palette.fixed ? 'fixed' : 'computed';
         row.title = palette.fixed ? `${label} (fixée)` : `${label} (couleurs les plus utilisées)`;
       }
@@ -57,4 +68,12 @@ export function paletteSwatches(input: HTMLInputElement, label: string): Palette
       press();
     },
   };
+}
+
+/** Whether a `#rrggbb` colour is off a fixed palette: not one of its shades, and not a signal. */
+function offPalette(palette: LevelPalette | undefined, value: string): boolean {
+  if (!palette?.fixed || !palette.level.length || !/^#[0-9a-f]{6}$/.test(value)) return false;
+  const color = Number.parseInt(value.slice(1), 16);
+  if (signalOf(color)) return false;
+  return !palette.level.some(item => colorDistance(item.color, color) < SAME_SHADE);
 }

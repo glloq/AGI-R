@@ -1,3 +1,4 @@
+import { levelPaletteFields } from '../palette-fields';
 import { robotDimensions } from '../../runtime/robot';
 import { soundEnabled } from '../layout';
 import { SoundPlayer } from '../../audio/sound-player';
@@ -221,6 +222,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   let cameraBefore: { focus: [number, number, number] | undefined; orbit: Session['orbit'] } | undefined;
 
   const room = () => (editor.editing ? editor.document : undefined);
+  // The level's palette under the surface colours of keys and behaviours (docs/49 § 7.5 quater).
+  const paletteFields = [dock, inspectorRoot].map(root => levelPaletteFields(root, () => room() ?? lab.session().world.room));
   const animations = (): Animations => room()?.animations ?? { clips: [], cameras: [] };
   const clip = () => findClip(room()?.animations, clipId);
   const track = () => findTrack(clip(), activeTrack);
@@ -1461,6 +1464,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       clearTimeout(guideTimer);
       timeline.dispose();
       budget.dispose();
+      for (const fields of paletteFields) fields.dispose();
       dock.replaceChildren();
       viewBar.remove();
       libraryRoot.replaceChildren();

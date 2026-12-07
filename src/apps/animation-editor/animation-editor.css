@@ -260,3 +260,5 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 .anim-warning { color: #f0c27a !important; }
 /* Curves of a keys track in the inspector (docs/39 § 10.5): the shared graph (apps/curve-graph.css). */
 .anim-track-curves { display: grid; gap: 3px; margin: 2px 10px 6px; }
+/* The level palette under a surface colour (docs/49 § 7.5 quater): a line of its own. */
+.anim-prop > .level-palette-swatches, .anim-field > .level-palette-swatches { grid-row: 2; grid-column: 1 / -1; margin: 0 0 2px; }
