@@ -1,4 +1,4 @@
-import type { GraphicsProfile } from '../../core/graphics-profiles';
+import { pointShadowSide, shadowMapBytes, type GraphicsProfile } from '../../core/graphics-profiles';
 import { compileLevel } from '../level-manifest';
 import { LIGHT_BUDGET } from '../light-budget';
 import { planRoomGroups } from '../room-groups';
@@ -223,6 +223,21 @@ function sumShares(items: readonly Share[]): Share {
   return total;
 }
 
+/** Side of the shadow map of the robot's head lamp, the same in every profile (rendering/view.ts). */
+const LAMP_SHADOW_SIDE = 512;
+
+/**
+ * Memory of the shadow maps at the worst moment of a lighting plan: the maps of spots, sun and
+ * projections at the profile size, the head lamp at its own, and for each point light a cube of
+ * six faces of half that side. Depth and colour attachment both counted (shadowMapBytes).
+ */
+export function worstShadowBytes(plan: { readonly shadowMaps: number; readonly shadowViews: number; readonly lampShadow: boolean; readonly worstShadowMaps: number }, map: number) {
+  const points = (plan.shadowViews - plan.shadowMaps) / 5;
+  const lamp = plan.lampShadow ? 1 : 0;
+  const flat = Math.max(0, plan.worstShadowMaps - points - lamp);
+  return flat * shadowMapBytes(map) + points * shadowMapBytes(pointShadowSide(map), true) + lamp * shadowMapBytes(LAMP_SHADOW_SIDE);
+}
+
 /** The analysis of a level; see `AnalysisInput`. */
 export function analyzeLevel(input: AnalysisInput): ResourceReport {
   const { room, census } = input;
@@ -352,7 +367,7 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
         .map(key => ({ id: key, label: `${label(key)} (partagée par ${users.get(key)})`, family, value: size(key) / unit, shared: true }) satisfies Contributor);
     const geometrySize = (key: string) => census.geometries.get(key)?.bytes ?? 0;
     const textureSize = (key: string) => census.textures.get(key)?.bytes ?? 0;
-    const shadowBytes = plan.worstShadowMaps * LIGHT_BUDGET[runtime].map ** 2 * 4;
+    const shadowBytes = worstShadowBytes(plan, LIGHT_BUDGET[runtime].map);
     levelMetrics.push(
       metric('gpu.triangles-resident', residentTriangles, 'calculated', [
         ...exclusive(item => item.geometries, key => census.geometries.get(key)?.triangles ?? 0, 1),
@@ -377,7 +392,7 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
     for (const id of ['gpu.triangles-resident', 'memory.textures', 'memory.geometry', 'memory.gpu'] as const) {
       levelMetrics.push(metric(id, null, 'unknown', [], 'Recensement de la scène indisponible.'));
     }
-    const shadowBytes = plan.worstShadowMaps * LIGHT_BUDGET[runtime].map ** 2 * 4;
+    const shadowBytes = worstShadowBytes(plan, LIGHT_BUDGET[runtime].map);
     levelMetrics.push(metric('memory.shadow-maps', shadowBytes / MIB, 'estimated', []));
   }
   const count = (type: string) => room.entities.filter(entity => entity.mechanism?.type === type);

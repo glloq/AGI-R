@@ -2,7 +2,7 @@
 
 Suite de l'étude Low Resource, sur `main` = `3078b73` (mode BD en service). Question : maintenant que l'image est faite de traits noirs et d'aplats ([08](08-mode-bd.md)), que peut-on adapter ou retirer, et où reste-t-il de la mémoire ou du calcul à gagner ?
 
-**Statut : étude. Aucun fichier de `src/` n'est modifié.** Les variantes ont été mesurées avec un correctif provisoire, retiré ensuite et gardé dans `data/essais-09.patch`. Tous les chiffres viennent de Node et d'un Chromium qui dessine sur le processeur : ils classent les pistes, ils ne qualifient aucun matériel. Rien n'est mesuré sur Firefox.
+**Statut : étude, puis deux lots mis en service (LX-13 et LX-14, § 7 bis).** L'étude elle-même n'a modifié aucun fichier de `src/` : les variantes ont été mesurées avec un correctif provisoire, retiré ensuite et gardé dans `data/essais-09.patch`. Tous les chiffres viennent de Node et d'un Chromium qui dessine sur le processeur : ils classent les pistes, ils ne qualifient aucun matériel. Rien n'est mesuré sur Firefox.
 
 ## 1. En bref
 
@@ -189,12 +189,12 @@ Relevés dans le code, non mesurés un par un (fractions de la milliseconde d'un
 
 ## 7. Lots proposés
 
-À la suite de LX-12 ([05](05-backlog-experimentation.md)). Aucun n'est commencé.
+À la suite de LX-12 ([05](05-backlog-experimentation.md)). LX-13 et LX-14 sont faits (§ 7 bis) ; les autres ne sont pas commencés.
 
 | Lot | Contenu | Gain mesuré | Risque | Taille |
 |---|---|---|---|---|
-| LX-13 | Cartes d'ombre créées par le moteur, couleur d'un octet (M1) | −3 Mo par carte de 1024², −4,5 Mo par lampe ponctuelle ; image identique | dépend d'un champ interne de Three.js (`shadow.map`) ; test de garde à écrire | petite |
-| LX-14 | Estimation des ombres corrigée dans le Resource Monitor (M2) | budget exact au lieu de 2 à 6 fois trop bas | des niveaux passent « au-dessus du budget » sans avoir changé | petite |
+| LX-13 (**fait**, § 7 bis) | Cartes d'ombre créées par le moteur, couleur d'un octet (M1) | −3 Mo par carte de 1024², −4,5 Mo par lampe ponctuelle ; image identique | dépend d'un champ interne de Three.js (`shadow.map`) ; test de garde à écrire | petite |
+| LX-14 (**fait**, § 7 bis) | Estimation des ombres corrigée dans le Resource Monitor (M2) | budget exact au lieu de 2 à 6 fois trop bas | des niveaux passent « au-dessus du budget » sans avoir changé | petite |
 | LX-15 | Échelle de rendu en mode BD : 0,8 fixe ou adaptative par défaut (B1) | +12 % au moins, +24 % dans B04 | netteté ; test de lisibilité des indices à refaire | petite |
 | LX-16 | Ombres franches en Qualité et cartes de 512 en Normal, en mode BD (B3, B4) | mémoire d'ombre ÷ 4 ; cadence non mesurée | bord d'ombre plus grossier sur une ombre-indice | petite |
 | LX-17 | Canevas 2D rendus après l'envoi (M3) | 1 à 4 Mo de mémoire vive par salle, estimé | texture à repeindre après une perte de contexte | petite |
@@ -203,6 +203,46 @@ Relevés dans le code, non mesurés un par un (fractions de la milliseconde d'un
 | — | Matériau mat (B2), profondeur 16 bits (M1) | non démontré en rendu logiciel | — | à qualifier sur matériel (LX-08) |
 
 Ordre conseillé : LX-13 et LX-14 ensemble, puis LX-15 après avis sur la planche.
+
+## 7 bis. Lots mis en service : LX-13 et LX-14
+
+Demandés par l'auteur après lecture de l'étude. **Implémentés et testés (unitaire et navigateur), mesurés en rendu logiciel. Non qualifiés sur matériel, non essayés sur Firefox.**
+
+### LX-13 — Cartes d'ombre sans image de couleur lourde
+
+- `src/rendering/shadow-target.ts` : `leanShadowMap` crée la cible d'une lampe qui projette, comme Three.js le ferait, avec une couleur d'un octet par texel. Profondeur inchangée (24 bits).
+- `src/rendering/view.ts` l'appelle pour chaque lampe à ombre, avant l'image qui dessine les ombres.
+- Hors du cas prévu (autre filtrage que celui du moteur, taille au-delà de ce que le pilote accepte), la carte est laissée à Three.js.
+
+| Scène (Normal) | Mémoire graphique avant | Après | Textures avant | Après |
+|---|---|---|---|---|
+| Laboratoire | 33,7 Mo | 24,7 Mo | 27,0 Mo | 18,0 Mo |
+| Lumières | 18,3 Mo | 15,3 Mo | 11,9 Mo | 8,9 Mo |
+| Plateformes | 16,2 Mo | 13,2 Mo | 10,1 Mo | 7,1 Mo |
+| Réveil (aucune carte allouée) | 10,2 Mo | 10,2 Mo | 3,8 Mo | 3,8 Mo |
+
+Image : 0 pixel différent sur 758 910 dans le laboratoire, les lumières, la salle à une lampe et la galerie du kit (`data/memory-census-lx13.json` pour la mémoire).
+
+Tests :
+
+- `tests/shadow-target.test.ts` : format de la cible, cube pour une lampe ponctuelle, projection de la caméra d'ombre mise à jour, cas laissés à Three.js ;
+- garde-fou dans le même fichier : trois lignes du texte de `WebGLShadowMap.js` dont le module dépend ; s'il échoue après une montée de version de Three.js, relire le module ;
+- `tests/e2e/shadow-target.spec.ts` : sur les appels WebGL de la page, la carte du soleil et les cubes des lampes ponctuelles ont leur profondeur et une couleur d'un octet, aucune couleur RGBA de cette taille ; quatre changements de profil rendent chaque fois les textures allouées.
+
+Dépendance assumée : le champ `shadow.map` et la condition « créer seulement s'il est nul » de Three.js r187.
+
+### LX-14 — Estimation des ombres corrigée
+
+- `src/core/graphics-profiles.ts` : `SHADOW_TEXEL_BYTES` (5 : profondeur et attache de couleur), `shadowMapBytes`, `pointShadowSide`.
+- `src/rendering/texture-memory.ts` : `estimateTextureMemory` compte 5 octets par texel et six faces pour une lampe ponctuelle ; une lampe cachée qui n'a jamais projeté ne compte plus (projections au repos).
+- `src/content/resources/analysis.ts` : `worstShadowBytes` pour le Resource Monitor : cartes au côté du profil, cube de demi-côté par lampe ponctuelle, 512² pour la lampe du robot.
+
+| Carte | Estimé avant | Estimé maintenant | Alloué (mesuré, après LX-13) |
+|---|---|---|---|
+| Projecteur ou soleil, 1024² | 4 Mo | 5 Mo | 5 Mo |
+| Lampe ponctuelle, cube de 512² | 2 Mo | 7,5 Mo | 7,5 Mo |
+
+Conséquence pour un auteur : la « mémoire graphique estimée » d'un niveau à lampes ponctuelles monte, sans que le niveau ait changé. Aucun seuil n'est modifié.
 
 ## 8. Limites
 

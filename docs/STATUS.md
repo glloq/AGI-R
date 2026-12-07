@@ -1,5 +1,27 @@
 # État du prototype AGI-R
 
+## LX-13 et LX-14 : cartes d'ombre allégées, estimation corrigée (2026-12-07)
+
+Base `0867b5b`, branche `claude/nifty-bohr-52w75i`. Fiche : [docs/engine/low-resource/09-memoire-et-style-bd.md § 7 bis](engine/low-resource/09-memoire-et-style-bd.md), [ADR 0129](adr/0129-cartes-d-ombre-creees-par-le-moteur.md).
+
+**État : implémenté, testé (unitaire et navigateur), mesuré en rendu logiciel. Non qualifié sur matériel, non essayé sur Firefox.**
+
+- **LX-13** (`src/rendering/shadow-target.ts`, appelé par `view.ts`) : le moteur crée la cible de chaque carte d'ombre avant Three.js, avec une couleur d'un octet par texel au lieu de quatre. Profondeur et filtrage inchangés.
+- **LX-14** (`core/graphics-profiles.ts`, `rendering/texture-memory.ts`, `content/resources/analysis.ts`) : une carte d'ombre compte 5 octets par texel, six faces pour une lampe ponctuelle, 512² pour la lampe du robot ; une lampe cachée qui n'a jamais projeté ne compte plus.
+- **Mesures** (1280 × 720, Normal, `data/memory-census-lx13.json`) :
+  - mémoire graphique : laboratoire 33,7 → 24,7 Mo, lumières 18,3 → 15,3 Mo, plateformes 16,2 → 13,2 Mo ; réveil inchangé (aucune carte allouée) ;
+  - image : 0 pixel différent sur 758 910 dans quatre scènes (lampes ponctuelles, projecteur, lampe seule, sans ombre) ;
+  - JavaScript initial du jeu : 403,5 → 403,9 ko gz, plafond 404 ko (ADR 0128) : **il reste 0,1 ko de marge**.
+- **Défaut rencontré pendant l'étude** : sans mise à jour de la projection de la caméra d'ombre, les ombres des lampes ponctuelles changeaient (66 % des pixels). Three.js ne la fait qu'en créant la carte lui-même ; le module la fait à sa place, un test le couvre.
+- **Effet pour un auteur** : la « mémoire graphique estimée » d'un niveau à lampes ponctuelles monte (2 → 7,5 Mo par lampe en Normal) sans que le niveau ait changé. Aucun seuil modifié.
+- **Vérifications** (Node v22.23.5, état final) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 239 fichiers, 3 317 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 510 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`) : 308 tests réussis en 19,8 min, dont les 2 des cartes d’ombre.
+- **Limites** : dépend du champ `shadow.map` de Three.js r187 (test de garde sur le texte de `WebGLShadowMap.js`) ; profondeur 16 bits non retenue (à qualifier sur matériel) ; octets demandés au pilote, non mémoire réellement tenue.
+- **Prochaines tâches** : avis de l'auteur sur l'échelle de rendu, les ombres franches, les aplats des murs (fiche 09 § 9) ; le prochain ajout de code au jeu demandera un allègement ou un ADR de budget.
+
 ## Étude : mémoire, calcul et style BD (2026-12-07)
 
 Base `3078b73` (`main`), branche `claude/nifty-bohr-52w75i`. Fiche : [docs/engine/low-resource/09-memoire-et-style-bd.md](engine/low-resource/09-memoire-et-style-bd.md).

@@ -34,3 +34,18 @@ export const GRAPHICS_PROFILES: Readonly<Record<GraphicsProfile, GraphicsProfile
 export function graphicsProfileOf(value: string): GraphicsProfile {
   return (GRAPHICS_PROFILE_IDS as readonly string[]).includes(value) ? value as GraphicsProfile : 'normal';
 }
+
+/**
+ * Bytes of one texel of a shadow map: 4 of depth (24 bits kept on 32) and 1 of the colour
+ * attachment its framebuffer needs (rendering/shadow-target.ts). Measured on the WebGL calls of
+ * the page (docs/engine/low-resource/09).
+ */
+export const SHADOW_TEXEL_BYTES = 5;
+
+/** Side of one face of a point light's shadow cube, for a profile map (rendering/room-lights.ts). */
+export const pointShadowSide = (map: number) => map / 2;
+
+/** Bytes of one shadow map: a square of `side` texels, six of them for a point light. */
+export function shadowMapBytes(side: number, point = false) {
+  return side * side * SHADOW_TEXEL_BYTES * (point ? 6 : 1);
+}

@@ -16,6 +16,7 @@ import { needsLights } from './lit-material';
 import { darkRoom, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
 import { Outlines, outlinedEntity } from './outline';
+import { leanShadowMap } from './shadow-target';
 import { bdTones } from './bd-tones';
 import { applyReflections, installSpecularReflections } from './reflections';
 import { releaseLinkedShaders } from './shader-release';
@@ -507,6 +508,8 @@ export class View {
         for (const light of this.castingLights) light.shadow.radius = radius;
       }
       for (const light of this.castingLights) {
+        // Before Three.js creates the map: ours has no colour image to keep (shadow-target.ts).
+        leanShadowMap(this.renderer, light as T.Light & { shadow: T.LightShadow });
         light.shadow.autoUpdate = false;
         light.shadow.needsUpdate = this.shadowsDirty || this.dirtyLights.has(light);
       }
