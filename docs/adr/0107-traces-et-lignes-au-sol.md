@@ -1,6 +1,6 @@
 # ADR 0107 — Tracés et lignes au sol : chemin calculé dans le Studio, rubans dans le jeu
 
-Date : 2026-12-07. Statut : **proposé**, rien d'implémenté. Étude : [docs/53](../53-lignes-au-sol.md).
+Date : 2026-12-07. Statut : **accepté**. Lot L0 implémenté et testé (unitaire, navigateur en rendu logiciel), non qualifié sur matériel ; L1 à L4 à faire. Étude : [docs/53](../53-lignes-au-sol.md).
 
 ## Contexte
 
@@ -34,7 +34,9 @@ Contraintes : docs/03 (20 i/s, vieux PC, appels de dessin comptés), budget du p
 
 ## Conséquences
 
-- La campagne actuelle n'a pas de lignes : 0 ko de plus pour elle. Un niveau avec des lignes télécharge environ 1,5 ko gz de plus (estimé).
+- La campagne actuelle n'a pas de lignes : 0 ko de plus pour elle. Un niveau avec des lignes télécharge 3,5 ko gz de plus (mesuré).
+- Le premier téléchargement du jeu passe de 393,2 à 394,0 ko gz : le schéma et le branchement. C'est exactement le plafond : le prochain ajout au paquet du jeu devra être compensé.
+- **Relief** (décidé avec l'auteur) : une ligne suit les rampes, les escaliers (marche et contremarche) et les marches basses, selon les règles du robot (`runtime/terrain.ts`), que la vue passe au générateur. Un escalier de 5 marches coûte 20 triangles.
 - Une ligne ne bouge pas quand un meuble est poussé en jeu : elle est peinte. Dans le Studio, déplacer un meuble relance le calcul des tronçons évités qui le croisent, dans la même action d'annulation.
 - Les câbles et tuyaux réutiliseront le schéma, les ancres, les aimants et l'outil. Seuls leur générateur et leur calcul d'itinéraire en 3D seront nouveaux.
 - Les chiffres de docs/53 sont des estimations. Le lot L0 les remplace par des mesures sur la scène de qualification, avant tout réglage de plafond.

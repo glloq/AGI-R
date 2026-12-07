@@ -1,10 +1,10 @@
 # 53 — Lignes au sol : outil de tracé, bandes de couleur, évitement des meubles
 
-Date : 2026-12-07. Statut : **étude, rien d'implémenté**. Décision : [ADR 0107](adr/0107-traces-et-lignes-au-sol.md) (proposé).
+Date : 2026-12-07. Statut : **lot L0 implémenté et testé** (unitaire, navigateur en rendu logiciel), non qualifié sur matériel ; L1 à L4 restent à faire. Décision : [ADR 0107](adr/0107-traces-et-lignes-au-sol.md).
 
 Première famille du système de **tracés** : lignes au sol d'abord, puis câbles, tuyaux et chemins de câbles qui reprendront le même socle. Pour l'instant, les lignes sont du **décor**. Le format prévoit qu'elles puissent devenir des indices ou des mécaniques plus tard, selon leur coût et leur rendu mesurés.
 
-Tous les chiffres de cette étude sont des **estimations non mesurées**. Ils seront remplacés par les mesures de la scène de qualification (§ 8).
+Les chiffres de cette étude sont des **estimations**, sauf ceux marqués « mesuré », relevés au lot L0 (§ 8).
 
 ## 1. Ce qu'on veut
 
@@ -20,7 +20,7 @@ C'est la décision qui rend le système léger :
 | Où | Ce qui se passe | Coût |
 |---|---|---|
 | **Studio**, au moment du tracé | Les clics de l'auteur sont des **ancres**. Entre deux ancres, un calcul d'itinéraire contourne les meubles et passe par les ouvertures. Le résultat, une liste de points, est **écrit dans le niveau**. | Quelques ms par tronçon, seulement sur clic ou relâchement |
-| **Jeu**, au chargement | Il lit la liste de points et génère des rubans plats. Pas d'itinéraire, pas de collision, pas de texture. | Bien moins de 1 ms, environ 1,5 ko gz chargé à la demande |
+| **Jeu**, au chargement | Il lit la liste de points et génère des rubans plats. Pas d'itinéraire, pas de collision, pas de texture. | 1 à 3 ms pour la scène de qualification (mesuré, Node) ; 3,5 ko gz chargés à la demande (mesuré) |
 | **Jeu**, à chaque image | Rien. Les lignes sont dans **un seul maillage** pour tout le niveau. | 1 appel de dessin, rien à calculer |
 
 Le jeu ne contient donc ni le calcul d'itinéraire ni l'outil. Un meuble poussé pendant la partie ne déplace pas la ligne : elle est peinte au sol, comme une vraie.
@@ -44,7 +44,13 @@ Les lignes vont dans un nouveau tableau `routes` à la racine du document de sal
 ```
 
 - **Limites** : 32 lignes par niveau, 64 points et 16 ancres par ligne. Un tronçon mesure au moins 2 cm.
-- **Hauteur** : une ligne est posée sur le dessus du sol (`structure: 'floor'`) sous ses points, c'est-à-dire y = 0 pour un plan d'étage. La v48 refuse une ligne dont deux points consécutifs ne sont pas au même niveau de sol : marches et rampes viendront plus tard.
+- **Hauteur** (décidé le 2026-12-07 : les lignes s'adaptent au relief) : `points` ne donne que x et z. La ligne est posée sur ce que le robot peut parcourir, avec les règles de `runtime/terrain.ts` :
+  - le sol (y = 0) ;
+  - les rampes, dont elle suit la pente ;
+  - les escaliers : une bande sur chaque marche et sur chaque contremarche ;
+  - les objets solides et immobiles à moins d'un pas (7 cm) de la surface où elle arrive : marche, palier.
+  
+  On monte une rampe par son pied, jamais par le côté. Un meuble haut, un objet qui bouge (plaque, bloc poussé) ou une rampe prise de côté ne sont pas escaladés : la ligne reste au sol, dessous. Un changement de hauteur devient une bande verticale sur la contremarche.
 - **Export pour le jeu** : `gameLevel` retire `anchors` et `avoid`, comme il retire déjà les scénarios de test. Le jeu ne lit que `points`.
 - **Validation** (`level-checks`, messages en français) :
   - une ligne ne traverse un mur du plan **que par une ouverture** ;
@@ -57,7 +63,13 @@ Les marquages actuels (`rendering/surfaces/decal.ts`) sont des plans texturés :
 
 ### 4.1 Géométrie
 
-Un générateur pur, `content/floor-line-mesh.ts`, sans Three.js donc testable en Node. Il renvoie des positions, des couleurs et des indices.
+**Relief.** Chaque tronçon est coupé là où le support change : bord d'une rampe, d'un palier, d'une marche, chaque nez de marche. Chaque morceau est un plan : horizontal, ou la pente d'une rampe, évaluée à chaque sommet, ce qui fait qu'une ligne en travers d'une rampe reste à plat dessus. Deux morceaux à des hauteurs différentes sont reliés par une bande verticale, décalée de 2 mm vers le bas de la marche. La hauteur portée d'un morceau à l'autre suit `groundAt` : une ligne peut partir sur une rampe.
+
+Mesuré : un escalier de 30 cm (5 marches) coûte 20 triangles, une rampe 2.
+
+**Limite connue** : une ligne qui croise en biais le bord d'une marche voit sa bande verticale posée à la coupe de l'axe de la ligne. Sur un bord oblique, chaque côté de la bande déborde ou manque d'au plus largeur × tan(angle) / 2. Sans effet pour un tracé à angles droits, qui croise les bords d'équerre.
+
+Un générateur pur, `rendering/floor-line-mesh.ts`, sans Three.js donc testable en Node. Il renvoie des positions, des couleurs et des indices.
 
 - **Ruban** : la ligne est décalée de ± largeur/2. Les angles droits se raccordent par un onglet exact. Au-delà d'une limite d'onglet, un angle se coupe en biseau (1 triangle de plus).
 - **Tirets** : 30 cm de trait, 20 cm de vide, réglés sur la longueur totale, si bien que le motif continue à travers les angles.
@@ -72,13 +84,14 @@ Un générateur pur, `content/floor-line-mesh.ts`, sans Three.js donc testable e
 | 30 m en tirets | environ 120 |
 | 30 m hachurés (bandes de 20 cm) | environ 300 |
 | Niveau chargé (12 lignes, styles mêlés) | 1 000 à 2 000 |
+| Scène de qualification : 7 lignes, rampe, palier, escalier (mesuré) | **179** |
 
 Le **plafond proposé est de 4 000 triangles de lignes par niveau, le même pour tous les profils**. Il n'y a pas de version allégée : c'est bon marché, et une ligne pourra devenir un indice.
 
 ### 4.2 Matériau et appels de dessin
 
 - **Un seul maillage pour toutes les lignes du niveau**, avec un seul matériau standard : couleurs par sommet, `roughness` 0,8, opaque.
-- **Contre le scintillement avec le sol** : la ligne est relevée de 1 mm et le matériau a un décalage de profondeur (`polygonOffset`), comme les marquages. Ce décalage interdit de fusionner les lignes dans les lots statiques, dont il toucherait tout le décor. D'où ce lot à part : **+1 appel par niveau**, quel que soit le nombre de lignes.
+- **Contre le scintillement avec le sol** : la ligne est relevée de 2 mm et le matériau a un décalage de profondeur (`polygonOffset`), comme les marquages. Ce décalage interdit de fusionner les lignes dans les lots statiques, dont il toucherait tout le décor. D'où ce lot à part : **+1 appel par niveau**, quel que soit le nombre de lignes. Mesuré au navigateur sur la scène de qualification : sans le module des lignes, la même image compte exactement un appel de moins (`tests/e2e/floor-lines.spec.ts`).
 - **Lumière** : le masque de pièce (`room-mask.ts`) agit par fragment, donc un maillage commun à plusieurs pièces est éclairé correctement, chaque morceau par les lampes de sa pièce.
 - **Ombres** : les lignes reçoivent les ombres mais n'en projettent pas. Pas d'ombre de contact.
 - **Mémoire** : environ 2 000 sommets indexés × 28 octets, soit environ 60 Ko.
@@ -178,19 +191,27 @@ Le clic est refusé et la pastille devient rouge. Un clic près du bord est dép
 | Module | Côté | Rôle |
 |---|---|---|
 | `content/room.ts`, `room-migrations.ts` | partagé | Schéma `routes` v48, migration v47 → v48 |
-| `content/floor-line-mesh.ts` | jeu (chargé à la demande) | Générateur pur : rubans, tirets, hachures, flèches, découpe sur les supports |
+| `rendering/floor-line-mesh.ts` | jeu (chargé à la demande) | Générateur pur, sans Three.js : rubans, tirets, hachures, flèches, relief ; plus tard la découpe sur les supports mobiles |
 | `rendering/floor-lines.ts` | jeu (chargé à la demande) | Maillage Three.js, matériau, morceaux rattachés aux supports |
+| `rendering/floor-lines-loader.ts` | jeu (premier téléchargement) | Chargement à la demande : `player.ts` (avant la visite, via `session.ts`) ; une session le charge si sa salle a des lignes |
 | `content/floor-line-route.ts` | Studio | Obstacles, grille, A\*, simplification |
 | `apps/floor-line-tool.ts` | Studio | Outil 3D, barre contextuelle, poignées, aimants, annulation |
 | `content/game-export.ts` | Studio | Retire `anchors` et `avoid` |
 
-**Paquet du jeu** : environ 1,5 ko gz, importé seulement si le niveau a des lignes. La campagne actuelle n'en a pas, donc 0 ko pour elle ; le plafond de 394 ko ne bouge pas. **Studio** : environ 5 à 8 ko gz.
+**Paquet du jeu** (mesuré au lot L0) :
+- `rendering/floor-lines.ts` et le générateur : **3,5 ko gz**, importés seulement si le niveau a des lignes. La campagne actuelle n'en a pas, donc 0 ko pour elle.
+- Premier téléchargement du jeu : **393,2 → 394,0 ko gz**, toujours 29 fichiers. Le schéma `routes` coûte 0,4 ko, le branchement dans la vue et la session 0,4 ko. Le plafond de 394 ko tient, mais il ne reste plus de marge.
+- Deux essais ont été écartés parce qu'ils ajoutaient un fichier au premier téléchargement :
+  - le chargeur importé par `player.ts` et `studio-decor.ts` (+0,3 ko) : il est maintenant réexporté par `session.ts` ;
+  - `runtime/terrain.ts` importé par le générateur (+0,2 ko) : ses règles sont maintenant passées par la vue (`GroundRules`).
+
+**Studio** : estimé à 5 à 8 ko gz pour L1 et L2.
 
 ## 8. Lots, tests et qualification
 
 | Lot | Contenu | Tests |
 |---|---|---|
-| **L0** | Schéma v48 et migration, générateur, rendu en jeu et en édition, export | Unitaires du générateur (triangles par style, onglets, continuité des tirets, déterminisme), schéma et migration, export sans ancres ; navigateur : une salle JSON avec des lignes, 1 appel de dessin compté |
+| **L0** ✅ | Schéma v48 et migration, générateur avec relief (rampes, escaliers, marches), rendu en jeu et en édition, export, scène de qualification | Unitaires du générateur (triangles par style, onglets, continuité des tirets, déterminisme), schéma et migration, export sans ancres ; navigateur : une salle JSON avec des lignes, 1 appel de dessin compté |
 | **L1** | Outil 3D : ancres, tronçons droits, barre, poignées, annulation, sélection | Navigateur : tracer 3 ancres puis Entrée, déplacer une ancre, insérer, supprimer, annuler et rétablir |
 | **L2** | Évitement : obstacles, A\*, aperçu, recalcul quand un meuble bouge, avertissement | Unitaires : contourne une boîte, passe par une porte, aucun chemin, nombre de virages minimal, temps sur 20 × 20 m sous 10 ms en Node ; navigateur : déplacer un meuble recalcule la ligne |
 | **L3** | Supports mobiles (trappes) | Unitaires du découpage ; navigateur : la trappe s'ouvre et le morceau bascule avec elle |
@@ -202,7 +223,7 @@ On y mesure, en Éco et en Normal : les appels de dessin (+1 attendu, +1 par tra
 
 ## 9. Ce qui est exclu de la v48
 
-- Lignes sur des marches, des rampes ou des sols de hauteurs différentes.
+- Lignes qui grimpent un meuble haut ou une plateforme de plus d'un pas sans rampe ni escalier : elles restent au sol, dessous.
 - Courbes libres (arcs) : les lignes au sol réelles sont droites, et les tubes viendront avec les câbles.
 - Édition depuis le plan 2D.
 - Lignes qui changent de couleur avec un signal, et robot qui suit une ligne. Le format le permet : la logique lira `points`, jamais des pixels.

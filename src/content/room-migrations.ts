@@ -373,8 +373,16 @@ function toV47(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 47 };
 }
 
+/**
+ * v47 → v48 (docs/53, ADR 0107): the level may hold routes (`routes`), floor lines for now.
+ * Additive: an older room has none and is unchanged but for its version.
+ */
+function toV48(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 48 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47, toV48] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -434,6 +442,7 @@ function upgrade(document: Record<string, unknown>) {
  * v44 → v45 adds threads of discussion and named blocks to terminal programs (docs/49).
  * v45 → v46 adds the cartoon messenger themes of a terminal session (docs/50).
  * v46 → v47 adds the design resource profile of the level (docs/51).
+ * v47 → v48 adds routes, floor lines for now (docs/53).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {

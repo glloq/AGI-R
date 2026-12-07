@@ -31,7 +31,7 @@ import { animatedEntities } from '../content/animation/validate';
 import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
 import type { DebugLayers } from './debug-layers';
 import { EditorPivot } from './editor-pivot';
-import { groundAt } from '../runtime/terrain';
+import { BASE_FLOOR, groundAt, isSlope, STEP_HEIGHT, stairSteps, surfaceUnder } from '../runtime/terrain';
 
 /** Lab debug layers (colliders, lights, zones, optics): their module loads when one is first ticked. */
 type DebugModule = typeof import('./debug-layers');
@@ -67,6 +67,7 @@ import { RoomLightMask } from './room-mask';
 import { DoorMotion, doorPose, doorSeconds } from './door-motion';
 import { kitAssetRules, type KitAssetRule } from '../content/asset-kit';
 import { sheetPosition } from './print-motion';
+import { floorLines } from './floor-lines-loader';
 
 export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
@@ -254,6 +255,12 @@ export class View {
   private castingLights?: (T.Object3D & { shadow: T.LightShadow })[];
   private disposed = false;
   private changes = 0;
+  /** Floor lines of the level (docs/53): one mesh, rebuilt in edit mode when a route or the ground changes. */
+  private lines: T.Mesh | undefined;
+  private routes: NonNullable<World['room']['routes']> = [];
+  /** The entities as authored (and as edited in edit mode): the ground the lines are painted on. */
+  private readonly lineEntities = new Map<string, Entity>();
+  private linesDirty = false;
   /** Strength of the environment reflections (0: none) and whether materials wait for them. */
   private reflections = 0;
   private reflectionsDirty = false;
@@ -378,6 +385,9 @@ export class View {
     this.scene.add(this.guides);
     this.statics = statics;
     this.buildStatics();
+    this.routes = world.room.routes ?? [];
+    for (const entity of world.room.entities) this.lineEntities.set(entity.id, entity);
+    this.buildLines(world.room.entities);
 
     // Default robot: procedural low-poly R-01, on screen from the first frame (no download).
     this.placeholder.add(this.lowPoly.group);
@@ -468,6 +478,8 @@ export class View {
   }
 
   draw(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
+    // Edits since the last frame rebuild the lines once, never more often than frames are drawn.
+    if (this.linesDirty) this.buildLines([...this.lineEntities.values()]);
     this.stage(world, orbit, zoom, scale, ticks, lamp, look);
     const pushed = this.pushedShadows.due(world.seconds, this.shadowsDirty);
     if (pushed.redraw) this.shadowsDirty = true;
@@ -1269,10 +1281,46 @@ export class View {
     this.addEntity(entity);
     this.contactDirty = true;
     this.invalidateShadows();
+    this.lineEntities.set(entity.id, entity);
+    if (this.routes.length) this.linesDirty = true;
+  }
+
+  /** Replaces the routes of the level (an edit, or their module just loaded): drawn at the next frame. */
+  setRoutes(routes: NonNullable<World['room']['routes']>) {
+    if (this.disposed) return;
+    this.routes = routes;
+    this.linesDirty = true;
+    this.changes++;
+  }
+
+  /**
+   * Builds the floor lines on the ground of these entities, if the level has some and their module
+   * is loaded (`floor-lines-loader.ts`). Read by the tests: `data-floor-lines` (triangles).
+   */
+  private buildLines(entities: readonly Entity[]) {
+    this.linesDirty = false;
+    const module = floorLines();
+    if (this.lines) {
+      module?.disposeFloorLines(this.lines);
+      this.lines = undefined;
+    }
+    const canvas = this.renderer.domElement;
+    if (!this.routes.length || !module) {
+      delete canvas.dataset.floorLines;
+      return;
+    }
+    this.lines = module.buildFloorLines(this.routes, entities, { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder });
+    if (this.lines) {
+      this.lines.updateMatrix();
+      this.scene.add(this.lines);
+    }
+    canvas.dataset.floorLines = String(this.lines?.userData.triangles ?? 0);
+    this.changes++;
   }
 
   /** Edit mode: removes the visual of an entity (its kit resources stay cached for reuse). */
   removeEntity(id: string) {
+    if (this.lineEntities.delete(id) && this.routes.length) this.linesDirty = true;
     const index = this.dynamic.findIndex(item => item.entity.id === id);
     if (index < 0) return;
     const [item] = this.dynamic.splice(index, 1);
@@ -1714,6 +1762,7 @@ export class View {
     this.wires.material.dispose();
     this.guides.geometry.dispose();
     this.guides.material.dispose();
+    if (this.lines) floorLines()?.disposeFloorLines(this.lines);
     for (const resource of this.zoneResources) resource.dispose();
     for (const { screen } of this.screens.values()) screen.dispose();
     for (const material of this.materials.values()) material.dispose();

@@ -734,6 +734,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const after = new Set(next.entities.map(item => item.id));
     for (const id of before.keys()) if (!after.has(id)) edit.remove(id);
     for (const item of next.entities) if (before.get(item.id) !== JSON.stringify(item)) edit.upsert(item);
+    if (JSON.stringify(previous.routes ?? []) !== JSON.stringify(next.routes ?? [])) edit.routes(next.routes ?? []);
   }
 
   /** Validates a candidate document; on success it becomes the draft (undoable). */

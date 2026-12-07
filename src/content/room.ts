@@ -563,7 +563,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 47;
+export const ROOM_SCHEMA_VERSION = 48;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -668,6 +668,35 @@ export type FloorPlan = z.output<typeof floorPlanSchema>;
 /** A plan as written (defaults not applied yet: an opening without `kind` is a passage). */
 export type FloorPlanInput = z.input<typeof floorPlanSchema>;
 
+/** Colours of floor lines (v48, docs/53): a closed palette that keeps its contrast on every floor of the kit. */
+export const ROUTE_COLORS = ['yellow', 'white', 'red', 'green', 'blue', 'orange'] as const;
+/** Styles of floor lines: `hazard` is always yellow and black stripes. */
+export const ROUTE_STYLES = ['solid', 'dashed', 'double', 'hazard'] as const;
+export const ROUTE_ARROWS = ['none', 'forward', 'both'] as const;
+export const ROUTE_LIMITS = { routes: 32, points: 64, anchors: 16, segment: 0.02 } as const;
+const groundPoint = z.tuple([coordinate, coordinate]);
+
+/**
+ * Routes of the level (v48, docs/53, ADR 0107): paths drawn from point to point, generated as
+ * geometry by the engine. `floor-line` is a band of colour painted on the ground, following its
+ * ramps and stairs. `points` is the path the game reads; `anchors` (the author's clicks) and
+ * `avoid` (furniture avoided by the Studio) are edit data, removed from a level exported for the
+ * game. Routes are not entities: they use none of the 150 objects of a room.
+ */
+export const routeSchema = z.strictObject({
+  id,
+  profile: z.literal('floor-line'),
+  color: z._default(z.enum(ROUTE_COLORS), 'yellow'),
+  /** Width of the band (m). */
+  width: z._default(num(0.03, 0.2), 0.08),
+  style: z._default(z.enum(ROUTE_STYLES), 'solid'),
+  arrows: z._default(z.enum(ROUTE_ARROWS), 'none'),
+  points: list(groundPoint, 2, ROUTE_LIMITS.points),
+  anchors: z.optional(list(groundPoint, 2, ROUTE_LIMITS.anchors)),
+  avoid: z.optional(z.boolean()),
+});
+export type Route = z.output<typeof routeSchema>;
+
 /** Browser Protocol (v14): when a console message or a cookie is written. */
 const browserTrigger = z.union([
   z.strictObject({ type: z.literal('enter') }),
@@ -677,6 +706,21 @@ const browserTrigger = z.union([
 export const browserStyles = ['plain', 'terminal', 'warning', 'glitch'] as const;
 /** Cookie value characters (RFC 6265 cookie-octet): no space, quote, comma, semicolon, backslash. */
 const COOKIE_VALUE = /^[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]+$/;
+
+/** Unique ids, no segment shorter than 2 cm (a band needs a direction). */
+function validateRoutes(routes: readonly Route[], issue: (path: (string | number)[], message: string) => void) {
+  const ids = new Set<string>();
+  routes.forEach((route, index) => {
+    if (ids.has(route.id)) issue(['routes', index, 'id'], `Deux tracés portent l’identifiant « ${route.id} ».`);
+    ids.add(route.id);
+    route.points.forEach((point, at) => {
+      const previous = route.points[at - 1];
+      if (previous && Math.hypot(point[0] - previous[0], point[1] - previous[1]) < ROUTE_LIMITS.segment) {
+        issue(['routes', index, 'points', at], 'Deux points consécutifs d’un tracé sont à moins de 2 cm : retirez-en un.');
+      }
+    });
+  });
+}
 
 /** Current document schema, without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
@@ -938,7 +982,10 @@ export const roomDocumentSchema = z.strictObject({
   terminals: z.optional(terminalsSchema),
   /** Their test scenarios (v36): Lab data, removed from a level exported for the game. */
   terminalScenarios: z.optional(terminalScenariosSchema),
+  /** Routes (v48, docs/53): floor lines for now; cables and pipes later. */
+  routes: z.optional(z.array(routeSchema).check(z.maxLength(ROUTE_LIMITS.routes))),
 }).check(z.superRefine((room, context) => {
+  validateRoutes(room.routes ?? [], (path, message) => context.addIssue({ code: 'custom', path, message }));
   validateTerminals(room, (path, message) => context.addIssue({ code: 'custom', path, message }));
   validateAnimations(room, entity => entity.mechanism && signalKind(entity.mechanism), (path, message) => context.addIssue({ code: 'custom', path, message }));
   validateReactions(room, {

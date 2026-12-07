@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 452,
- "lines": 97797,
+ "modules": 456,
+ "lines": 98505,
  "edges": {
-  "static": 1315,
-  "type": 445,
-  "dynamic": 207
+  "static": 1322,
+  "type": 450,
+  "dynamic": 209
  },
  "folders": [
   {
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 117,
-   "lines": 31278
+   "lines": 31286
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 165,
-   "lines": 27656
+   "modules": 166,
+   "lines": 27794
   },
   {
    "folder": "core",
@@ -40,8 +40,8 @@
   },
   {
    "folder": "rendering",
-   "modules": 88,
-   "lines": 24172
+   "modules": 91,
+   "lines": 24734
   },
   {
    "folder": "runtime",
@@ -95,7 +95,7 @@
   {
    "from": "apps",
    "to": "rendering",
-   "static": 23,
+   "static": 25,
    "type": 22,
    "dynamic": 24
   },
@@ -145,7 +145,7 @@
    "from": "rendering",
    "to": "content",
    "static": 44,
-   "type": 60,
+   "type": 63,
    "dynamic": 0
   },
   {
@@ -165,7 +165,7 @@
   {
    "from": "rendering",
    "to": "runtime",
-   "static": 21,
+   "static": 22,
    "type": 12,
    "dynamic": 0
   },
@@ -201,8 +201,8 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1727,
-   "fanOut": 45,
+   "lines": 1775,
+   "fanOut": 46,
    "fanIn": 1
   },
   {
@@ -213,13 +213,13 @@
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1443,
+   "lines": 1444,
    "fanOut": 26,
    "fanIn": 1
   },
   {
    "file": "apps/session.ts",
-   "lines": 1433,
+   "lines": 1435,
    "fanOut": 43,
    "fanIn": 6
   },
@@ -236,16 +236,16 @@
    "fanIn": 2
   },
   {
+   "file": "content/room.ts",
+   "lines": 1274,
+   "fanOut": 17,
+   "fanIn": 53
+  },
+  {
    "file": "apps/object-panel.ts",
    "lines": 1258,
    "fanOut": 23,
    "fanIn": 1
-  },
-  {
-   "file": "content/room.ts",
-   "lines": 1227,
-   "fanOut": 17,
-   "fanIn": 53
   },
   {
    "file": "apps/automation-editor/index.ts",
@@ -511,6 +511,7 @@
   "content/lab-catalog.ts ⇢ content/demos/reveil.ts",
   "content/lab-catalog.ts ⇢ content/door-gallery-2-lab.ts",
   "content/lab-catalog.ts ⇢ content/door-gallery-lab.ts",
+  "content/lab-catalog.ts ⇢ content/floor-lines-lab.ts",
   "content/lab-catalog.ts ⇢ content/focus-lab.ts",
   "content/lab-catalog.ts ⇢ content/heights-room.ts",
   "content/lab-catalog.ts ⇢ content/interior-plan-lab.ts",
@@ -580,6 +581,7 @@
   "main.ts ⇢ apps/studio-test.ts",
   "main.ts ⇢ apps/studio.ts",
   "main.ts ⇢ loading/texture-store.ts",
+  "rendering/floor-lines-loader.ts ⇢ rendering/floor-lines.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-10.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-11.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-12.ts",
@@ -611,8 +613,8 @@
  ],
  "reach": {
   "game": {
-   "modules": 175,
-   "lines": 35634,
+   "modules": 176,
+   "lines": 35758,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -706,6 +708,7 @@
     "rendering/editor-pivot.ts",
     "rendering/fill-light.ts",
     "rendering/fixed-lights.ts",
+    "rendering/floor-lines-loader.ts",
     "rendering/gpu-timer.ts",
     "rendering/kit/assets-lamps-28.ts",
     "rendering/kit/assets.ts",
@@ -793,8 +796,8 @@
    ]
   },
   "player": {
-   "modules": 174,
-   "lines": 36371,
+   "modules": 175,
+   "lines": 36495,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -887,6 +890,7 @@
     "rendering/editor-pivot.ts",
     "rendering/fill-light.ts",
     "rendering/fixed-lights.ts",
+    "rendering/floor-lines-loader.ts",
     "rendering/gpu-timer.ts",
     "rendering/kit/assets-lamps-28.ts",
     "rendering/kit/assets.ts",
@@ -974,8 +978,8 @@
    ]
   },
   "lab": {
-   "modules": 181,
-   "lines": 37848,
+   "modules": 182,
+   "lines": 37980,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1078,6 +1082,7 @@
     "rendering/editor-pivot.ts",
     "rendering/fill-light.ts",
     "rendering/fixed-lights.ts",
+    "rendering/floor-lines-loader.ts",
     "rendering/gpu-timer.ts",
     "rendering/kit/assets-lamps-28.ts",
     "rendering/kit/assets.ts",
@@ -1163,7 +1168,7 @@
   },
   "studio2d": {
    "modules": 73,
-   "lines": 17215,
+   "lines": 17273,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1242,8 +1247,8 @@
    ]
   },
   "benchmark": {
-   "modules": 160,
-   "lines": 34461,
+   "modules": 161,
+   "lines": 34584,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1325,6 +1330,7 @@
     "rendering/editor-pivot.ts",
     "rendering/fill-light.ts",
     "rendering/fixed-lights.ts",
+    "rendering/floor-lines-loader.ts",
     "rendering/gpu-timer.ts",
     "rendering/kit/assets-lamps-28.ts",
     "rendering/kit/assets.ts",
@@ -1409,8 +1415,8 @@
    ]
   },
   "session": {
-   "modules": 155,
-   "lines": 33688,
+   "modules": 156,
+   "lines": 33809,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1487,6 +1493,7 @@
     "rendering/editor-pivot.ts",
     "rendering/fill-light.ts",
     "rendering/fixed-lights.ts",
+    "rendering/floor-lines-loader.ts",
     "rendering/gpu-timer.ts",
     "rendering/kit/assets-lamps-28.ts",
     "rendering/kit/assets.ts",
@@ -4078,6 +4085,10 @@
      "kind": "static"
     },
     {
+     "to": "rendering/floor-lines-loader.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/layout.ts",
      "kind": "static"
     },
@@ -4803,6 +4814,10 @@
    "imports": [
     {
      "to": "rendering/kit/decor-lots.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/floor-lines-loader.ts",
      "kind": "static"
     }
    ]
@@ -6357,6 +6372,23 @@
    "imports": []
   },
   {
+   "file": "content/floor-lines-lab.ts",
+   "imports": [
+    {
+     "to": "content/demos/demo-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-data.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "content/floor-plan-data.ts",
    "imports": [
     {
@@ -6731,6 +6763,10 @@
     },
     {
      "to": "content/interior-plan-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/floor-lines-lab.ts",
      "kind": "dynamic"
     },
     {
@@ -9211,6 +9247,49 @@
    ]
   },
   {
+   "file": "rendering/floor-line-mesh.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/terrain.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/floor-lines-loader.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/floor-lines.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/floor-lines.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "rendering/floor-lines.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/floor-line-mesh.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "rendering/glb-core.ts",
    "imports": []
   },
@@ -10639,6 +10718,10 @@
     },
     {
      "to": "rendering/print-motion.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/floor-lines-loader.ts",
      "kind": "static"
     },
     {
