@@ -1095,7 +1095,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
 
   // Keyboard: capture on window so the paused session never sees edit shortcuts.
   window.addEventListener('keydown', event => {
-    if (!editing() || (event.target !== document.body && !(event.target instanceof HTMLCanvasElement))) return;
+    // Undo and redo also from a control of « Animer » that has the focus but takes no text (a
+    // button, a key's point on the gesture curves): its changes are the room's history. Other
+    // panels (terminals, dialogs) keep their own; otherwise only from the view or the page.
+    const history = (event.ctrlKey || event.metaKey) && !event.altKey && ['z', 'y'].includes(event.key.toLowerCase())
+      && event.target instanceof Element && !!event.target.closest('[data-anim-dock]') && !event.target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], dialog');
+    if (!editing() || (event.target !== document.body && !(event.target instanceof HTMLCanvasElement) && !history)) return;
     // An atelier that has the keyboard (Meshs, docs/49 § 6) takes its own shortcuts: the room's rest.
     if (document.querySelector('[data-atelier-keys]:not([hidden])')) return;
     // A canvas of a dialog (the floor plan's) has its own keys: Échap, Suppr, R, I… are not the view's.

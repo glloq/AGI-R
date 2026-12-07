@@ -268,3 +268,8 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 .studio-shell[data-animate="test"] .anim-bar-pose { padding-top: 2px; }
 
 .anim-warning { color: #f0c27a !important; }
+/* Key points on the gesture curves (docs/36 § 12.7): dragged up or down, they set the key's channel. */
+.anim-gesture-plot { position: relative; }
+.anim-curve-dot { position: absolute; width: 9px; height: 9px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--curve); border: 1px solid #0c151c; cursor: ns-resize; touch-action: none; }
+.anim-curve-dot[data-active] { width: 11px; height: 11px; margin: -6px 0 0 -6px; border-color: #d7a464; }
+.anim-curve-dot:focus-visible { outline: 2px solid #e8f0f4; outline-offset: 1px; }

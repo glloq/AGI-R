@@ -592,3 +592,76 @@ test('Animer : « Yeux : fermer » (v47) — le curseur ferme les yeux de R-01 d
   await expect(eyes).toHaveValue('100');
   await expect(canvas).toHaveAttribute('data-edit-robot-eyes', '100');
 });
+
+test('Animer : courbes — glisser un point de clé règle son canal (pose suivie, une étape) ; flèches ; Échap rend la valeur', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  page.setDefaultTimeout(15_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('./?page=sandbox');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await switchMode(page);
+  await page.locator('[data-animate-mode]').click();
+  await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-anim-tab="robot"]').click();
+  const section = page.locator('[data-anim-gestures]');
+  const message = page.locator('[data-anim-message]');
+  // « Montre à gauche »: rest, head turned left 60° and down 10°, held, rest (0 – 0.4 – 1.4 – 1.8 s).
+  await page.locator('[data-key="gesture.template"]').selectOption('montre');
+  await page.locator('[data-anim-gesture-new]').click();
+  await expect(section).toHaveAttribute('data-anim-gestures', '1');
+  // Every key is a point on each curve: 4 keys × 2 channels.
+  await expect(section.locator('[data-anim-curve-dot]')).toHaveCount(8);
+  const dot = section.locator('[data-anim-curve-dot="1:yaw"]');
+  await expect(dot).toHaveAttribute('aria-valuenow', '60');
+
+  // Dragged down by a sixth of the graph's height (±90° over 90 % of it): 60° → 30°, the pose
+  // following the pointer before the release.
+  const plot = (await section.locator('[data-anim-gesture-curves]').boundingBox())!;
+  const start = (await dot.boundingBox())!;
+  const x = start.x + start.width / 2;
+  const y = start.y + start.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + plot.height * 0.075, { steps: 3 });
+  await page.mouse.move(x, y + plot.height * 0.15, { steps: 3 });
+  await expect(dot).toHaveAttribute('aria-valuenow', '30');
+  await expect(canvas).toHaveAttribute('data-edit-robot-pose', '30,-10,0');
+  await page.mouse.up();
+  await expect(message).toContainText('tête : tourner (gauche +) à 30 °');
+  // Written: the key's slider and the curve agree; the key chosen.
+  await expect(section.locator('[data-anim-gesture-key="1"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(section.locator('[data-key="gesture.ch.yaw"]')).toHaveValue('30');
+  await expect(section.locator('[data-anim-curve-dot="1:yaw"]')).toHaveAttribute('aria-valuenow', '30');
+  // One undo step.
+  await page.keyboard.press('Control+z');
+  await expect(section.locator('[data-key="gesture.ch.yaw"]')).toHaveValue('60');
+
+  // The keyboard: ↑ by a step (5°), → to the next key's point, ↓ there; the focus stays on the curves.
+  const again = section.locator('[data-anim-curve-dot="1:yaw"]');
+  await again.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(section.locator('[data-anim-curve-dot="1:yaw"]')).toHaveAttribute('aria-valuenow', '65');
+  await expect(section.locator('[data-anim-curve-dot="1:yaw"]')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(section.locator('[data-anim-curve-dot="2:yaw"]')).toBeFocused();
+  await expect(section.locator('[data-anim-gesture-key="2"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('ArrowDown');
+  await expect(section.locator('[data-anim-curve-dot="2:yaw"]')).toHaveAttribute('aria-valuenow', '55');
+  await expect(canvas).toHaveAttribute('data-edit-robot-pose', '55,-10,0');
+
+  // Échap during a drag: nothing written, the value back.
+  const third = section.locator('[data-anim-curve-dot="2:headPitch"]');
+  const box = (await third.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y - plot.height * 0.2, { steps: 4 });
+  await expect(third).not.toHaveAttribute('aria-valuenow', '-10');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(message).toContainText('Courbe : rien changé');
+  await expect(section.locator('[data-anim-curve-dot="2:headPitch"]')).toHaveAttribute('aria-valuenow', '-10');
+  expect(errors).toEqual([]);
+});

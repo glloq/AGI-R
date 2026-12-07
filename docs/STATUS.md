@@ -1,5 +1,24 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Gestes de R‑01 : valeurs réglées sur les courbes
+
+- **Implémenté** (Animer › Robot › Gestes) :
+  - **Points de clé** : chaque clé est un point sur chaque courbe montrée.
+  - **Souris** : le glisser vers le haut ou le bas règle ce canal de la clé, au pas du canal (Ctrl : au dixième), dans ses bornes. La pose de R‑01 et la courbe suivent le pointeur ; la valeur est écrite au relâcher, en une étape. Échap rend la valeur.
+  - **Clavier** : ↑ ↓ changent la valeur d'un pas, ← → passent à la clé voisine ; le focus reste sur la courbe d'un rendu à l'autre.
+  - **Annuler** : Ctrl+Z et Ctrl+Y marchent aussi depuis un contrôle d'Animer qui ne prend pas de texte (bouton, point de clé). Les terminaux et les boîtes de dialogue gardent leur propre historique.
+  - **Code** : fonction pure `setKeyChannel` (`content/animation/gesture.ts`). Pas de changement de schéma.
+  - **Docs** : docs/36 § 12.7, docs/39 § 10.5.
+- **Testé** :
+  - `tests/robot-gesture.test.ts` et `robot-gesture-chaos.test.ts` : 32/32 ; la chasse gagne la commande « point de courbe », jamais refusée ;
+  - vitest : 214 fichiers, 3 148 réussis, 2 ignorés ; e2e `animation-editor.spec.ts` 13/13 ;
+  - e2e : `robot-gestures.spec.ts`, `robot-gestures-monkey.spec.ts` et `gesture-library.spec.ts`, 14/14 (chromium).
+- **Mesuré** (SwiftShader, 1366 × 768, 4 courbes, 5 clés, 200 mouvements) : 0,2 ms médiane, 0,3 ms p95, 0,8 ms max de JavaScript par mouvement. Non qualifié sur matériel.
+- **Limites** :
+  - un canal au repos dans toutes les clés n'a pas de courbe : on le commence par son curseur ;
+  - l'instant d'une clé se glisse sur la frise, pas sur les courbes ;
+  - pas de poignées de tangente : les arrivées restent douce, régulière ou sèche.
+
 ## 2026-12-07 — Aimant du couteau sur toute l'arête
 
 - **Implémenté** : sans sommet ni milieu d'arête à 10 pixels, un bout du couteau se pose sur le point le plus proche d'une arête vue, à 6 pixels au plus (cercle violet, `data-mesh-knife-snap="edge"`). Les faces cachées ne comptent pas. Docs : docs/49 § 7.3 (Aimant) et § 19.

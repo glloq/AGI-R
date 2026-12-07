@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { animationCues } from '../src/content/animation/cues';
 import {
   addGesture, duplicateGesture, GESTURE_LIMITS, gestureChannels, gestureSchema, gestureTemplates, insertGestureKey, keyPose, mirrorGesture,
-  retimeGesture, updateGesture, withPose, type GestureKey, type RobotGesture,
+  retimeGesture, setKeyChannel, updateGesture, withPose, type GestureKey, type RobotGesture,
 } from '../src/content/animation/gesture';
 import { roomSchema } from '../src/content/room';
 import { gestureCurves, gestureDuration, gesturePose, gestureSounds, poseChannel } from '../src/runtime/robot-gesture';
@@ -69,6 +69,19 @@ function run(seed: number, steps: number) {
       const channel = pick(gestureChannels);
       const value = channelValue(channel);
       apply('channel', updateGesture(gestures, gesture.id, item => ({ ...item, keys: item.keys.map((k, i) => (i === index ? { ...k, [channel.id]: value === 0 ? undefined : value } : k)) })));
+    } },
+    // A key's point dragged on a curve (docs/36 § 12.7): anywhere, the value is taken to the channel.
+    { name: 'curve', run: () => {
+      const gesture = current();
+      if (!gesture) return;
+      const index = Math.floor(next() * gesture.keys.length);
+      const channel = pick(gestureChannels);
+      const value = amount(channel.min - channel.step * 4, channel.max + channel.step * 4);
+      const fine = next() < 0.5;
+      const result = updateGesture(gestures, gesture.id, item => ({ ...item, keys: item.keys.map((k, i) => (i === index ? setKeyChannel(k, channel.id, value, fine) : k)) }));
+      // Never refused: the value is always brought to a valid one.
+      expect(result, `${channel.id} ${value}`).not.toBeTypeOf('string');
+      apply('curve', result);
     } },
     { name: 'insert', run: () => {
       const gesture = current();

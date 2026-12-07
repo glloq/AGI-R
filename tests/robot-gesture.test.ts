@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import {
-  dragPose,
+  dragPose, setKeyChannel,
   addGesture, duplicateGesture, gestureDuration, gestureSchema, gestureTemplates, gestureUses, insertGestureKey, keyPose, mirrorGesture, mirrorLabel,
-  retimeGesture, updateGesture, withPose, gestureChannels, GESTURE_LIMITS, type RobotGesture,
+  retimeGesture, updateGesture, withPose, gestureChannels, gestureKeySchema, GESTURE_LIMITS, type RobotGesture,
 } from '../src/content/animation/gesture';
 import { migrateRoom, roomSchema, ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { gestureCurves, gesturePose, gestureSounds, poseChannel } from '../src/runtime/robot-gesture';
@@ -365,5 +365,32 @@ describe('volume des sons des clés (v49)', () => {
     const slow = retimeGesture(soft, 1) as RobotGesture;
     expect(gestureSounds(slow, -1, 1)[0]!.volume).toBe(0.3);
     expect(withPose(soft.keys[0]!, { yaw: 10 }).volume).toBe(30);
+  });
+});
+
+describe('Courbes : un point de clé glissé règle son canal', () => {
+  const at = { t: 0.5, yaw: 10, ease: 'snap' as const, sound: 'click' as const, volume: 50 };
+  test('au pas du canal (Ctrl : un dixième), dans ses bornes ; 0 retire le canal ; le reste de la clé tenu', () => {
+    expect(setKeyChannel(at, 'yaw', 23)).toEqual({ ...at, yaw: 25 });
+    expect(setKeyChannel(at, 'yaw', 23.3, true).yaw).toBe(23.5);
+    expect(setKeyChannel(at, 'headPitch', 400).headPitch).toBe(35);
+    expect(setKeyChannel(at, 'neck', 3)).not.toHaveProperty('neck');
+    expect(setKeyChannel(at, 'neck', -3.3).neck).toBe(-3.5);
+    expect(setKeyChannel(at, 'neck', -3.33, true).neck).toBe(-3.35);
+    expect(setKeyChannel(at, 'eyes', 47).eyes).toBe(50);
+    expect(setKeyChannel(at, 'leftPitch', -40).leftPitch).toBe(-6);
+    // Back at 0 (or not a number): at rest, the channel removed.
+    expect('yaw' in setKeyChannel(at, 'yaw', 1)).toBe(false);
+    expect('yaw' in setKeyChannel(at, 'yaw', Number.NaN)).toBe(false);
+    const moved = setKeyChannel(at, 'roll', -4);
+    expect([moved.t, moved.ease, moved.sound, moved.volume, moved.yaw]).toEqual([0.5, 'snap', 'click', 50, 10]);
+    // Anywhere the pointer goes, a valid key whose pose shows that very value.
+    for (const channel of gestureChannels) {
+      for (let i = 0; i < 40; i++) {
+        const key = setKeyChannel(at, channel.id, Math.sin(i * 2.3) * channel.max * 1.6 + channel.min * 0.3, i % 3 === 0);
+        expect(gestureKeySchema.safeParse(key).success, `${channel.id} ${i}`).toBe(true);
+        expect(poseChannel(gesturePose({ keys: [key] }, 0.5), channel.id)).toBeCloseTo(key[channel.id] ?? 0, 6);
+      }
+    }
   });
 });

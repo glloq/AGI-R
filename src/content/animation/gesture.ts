@@ -261,3 +261,19 @@ export function dragPose(key: GestureKey, part: PosePart, right: number, up: num
   }
   return next;
 }
+
+/**
+ * A key with one channel set from the curves (docs/36 § 12.7): `value` taken to the channel's step
+ * (`fine`: a tenth of it) and within its bounds; at 0 the channel is removed (at rest). The other
+ * channels, the instant, the arrival and the sound stay. Pure.
+ */
+export function setKeyChannel(key: GestureKey, id: GestureChannelId, value: number, fine = false): GestureKey {
+  const channel = gestureChannels.find(entry => entry.id === id)!;
+  const step = fine ? channel.step / 10 : channel.step;
+  const stepped = Number.isFinite(value) ? Math.round(value / step) * step : 0;
+  const clamped = Math.round(Math.min(channel.max, Math.max(channel.min, stepped)) * 100) / 100 || 0;
+  const next: GestureKey = { ...key };
+  if (clamped === 0) delete next[id];
+  else next[id] = clamped;
+  return next;
+}

@@ -527,6 +527,8 @@ Où elles se lisent : en tête du volet Diagnostic (« À corriger ou à savoir 
 
 **Confirmation sur place** (`confirm.ts`). La boîte de dialogue du navigateur n'est plus utilisée dans le mode. Une question n'est posée que si la suppression emporte autre chose : une animation commandée ou lue par des blocs de signal, ou citée par d'autres animations ; une caméra dont des plans se servent. Elle s'ouvre sous le bouton, liste les conséquences une par ligne, donne le focus à « Annuler » ; Échap ou un clic ailleurs renonce et rend le focus au bouton. Une animation que rien ne cite part sans question, comme la dernière action du robot (qui emporte sa piste : l'info-bulle et la ligne d'état le disent). Dans tous les cas Ctrl+Z ramène tout.
 
+**Annuler depuis un contrôle** (2026-12-07). Ctrl+Z et Ctrl+Y marchent aussi quand le focus est sur un contrôle du panneau d'« Animer » qui ne prend pas de texte : un bouton, un point de clé des courbes d'un geste (docs/36 § 12.7). Avant, il fallait d'abord rendre le focus à la vue. Un champ de texte, une liste ou un curseur garde ses propres touches. Les autres panneaux (terminaux, boîtes de dialogue) gardent leur propre historique.
+
 **Découpage.** Le volet Diagnostic a son module (`diagnostics.ts`), sorti de `panes.ts`.
 
 ### 10.6 Brouillon de secours de la salle (2026-12-06)
