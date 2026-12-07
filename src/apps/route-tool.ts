@@ -97,7 +97,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   const win = createFloatingWindow(stage, { key: 'routes', title: 'Tracés', label: 'Tracés : marquages, câbles et tuyaux', x: 12, y: 46, onClose: () => host.leave() });
   win.body.innerHTML = `
     <div class="route-assets" role="group" aria-label="Que tracer">${ASSETS.map(([asset, key]) =>
-      `<button type="button" data-route-profile="${key}" title="${ASSET_NAMES[asset]}">${ASSET_ICONS[asset]}<span>${asset === 'marking' ? 'Marquage' : ASSET_NAMES[asset]}</span></button>`).join('')}</div>
+      `<button type="button" class="has-icon" data-route-profile="${key}" title="${ASSET_NAMES[asset]}">${ASSET_ICONS[asset]}<span>${asset === 'marking' ? 'Marquage' : ASSET_NAMES[asset]}</span></button>`).join('')}</div>
     <div class="route-presets" role="group" aria-label="Modèle" data-route-presets></div>
     <div class="route-methods" role="group" aria-label="Méthode">
       <button type="button" data-route-method="draw" title="Un clic par point, sur le sol, un mur ou un objet">Point par point</button>

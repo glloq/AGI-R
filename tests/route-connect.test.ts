@@ -73,6 +73,9 @@ describe('relier deux objets (docs/55 § 5.6)', () => {
     expect(corner).toContainEqual([-2.895, 0.6, -2.895, 1]);
     expect(corner.at(-1)).toEqual([1, 0.6, -2.63, 6]);
     for (let i = 1; i < corner.length; i++) expect([0, 1, 2].filter(axis => Math.abs(corner[i]![axis]! - corner[i - 1]![axis]!) > 1e-9)).toHaveLength(1);
+    // A cabinet against the wall (2 cm off it): the pipe arrives on its side along the wall.
+    const against: ConnectBox = { position: [-2.605, 0.5, -1.5], size: [0.6, 1, 0.6] };
+    expect((connectTube(westA, against, 0.03, { kind: 'walls', height: 0.6 }, true, withWalls) as number[][]).at(-1)).toEqual([-2.895, 0.6, -1.17, 5]);
     // No wall in the room: said.
     expect(connectTube(westA, north, 0.03, { kind: 'walls', height: 0.6 }, true, room)).toMatch(/Pas de mur/);
   });

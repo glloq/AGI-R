@@ -213,23 +213,36 @@ function alongWalls(a: ConnectBox, b: ConnectBox, radius: number, height: number
     const across = box.position[face.axis === 0 ? 2 : 0]!;
     return face.axis === 0 ? at(side, y, across, sideFace(0, -face.sign)) : at(across, y, side, sideFace(2, -face.sign));
   };
-  const acrossA = a.position[wallA.axis === 0 ? 2 : 0]!;
-  const acrossB = b.position[wallB.axis === 0 ? 2 : 0]!;
-  const points: TubePoint[] = [onSide(a, wallA, startY), onWall(wallA, acrossA, startY)];
+  const runA = wallA.axis === 0 ? 2 : 0;
+  const runB = wallB.axis === 0 ? 2 : 0;
   const sameFace = wallA.axis === wallB.axis && Math.abs(wallA.at - wallB.at) < SAME && wallA.sign === wallB.sign;
-  if (sameFace) {
-    points.push(onWall(wallA, acrossB, startY));
-  } else if (wallA.axis !== wallB.axis) {
-    // Two walls at right angles: their faces meet at a corner, a radius off each.
-    const cornerA = wallB.at + wallB.sign * radius;
-    const cornerB = wallA.at + wallA.sign * radius;
-    // The corner must be at the end of both walls' runs: between the objects and the walls' ends.
-    points.push(onWall(wallA, cornerA, startY), onWall(wallB, cornerB, startY));
-    points.push(onWall(wallB, acrossB, startY));
+  if (!sameFace && wallA.axis === wallB.axis) return 'Ces objets sont le long de deux murs qui se font face : choisissez un modèle en hauteur ou au plafond.';
+  // Where the run along the wall of `a` goes (to `b`, or to the corner), and where the run of `b` comes from.
+  const cornerA = wallB.at + wallB.sign * radius;
+  const cornerB = wallA.at + wallA.sign * radius;
+  const towards = sameFace ? b.position[runA]! : cornerA;
+  const from = sameFace ? a.position[runB]! : cornerB;
+  /** An object against its wall (no room for the tube behind it): the run starts or ends on its side along the wall. */
+  const against = (face: WallFace) => face.distance < 2 * radius + SAME;
+  /** The point on the side of `box` that faces `direction` along the run, against the wall. */
+  const sideAlong = (box: ConnectBox, face: WallFace, run: number, direction: number, y: number): TubePoint => {
+    const along = (direction > 0 ? high(box, run) : low(box, run)) + direction * radius;
+    const point = onWall(face, along, y);
+    return [point[0], point[1], point[2], sideFace(run, direction)];
+  };
+  const points: TubePoint[] = [];
+  if (against(wallA)) points.push(sideAlong(a, wallA, runA, Math.sign(towards - a.position[runA]!) || 1, startY));
+  else points.push(onSide(a, wallA, startY), onWall(wallA, a.position[runA]!, startY));
+  // Two walls at right angles: their faces meet at a corner, a radius off each.
+  if (!sameFace) points.push(onWall(wallA, cornerA, startY));
+  const arriving = Math.sign(b.position[runB]! - from) || 1;
+  if (against(wallB)) {
+    if (Math.abs(endY - startY) >= SAME) points.push(sideAlong(b, wallB, runB, -arriving, startY));
+    points.push(sideAlong(b, wallB, runB, -arriving, endY));
   } else {
-    return 'Ces objets sont le long de deux murs qui se font face : choisissez un modèle en hauteur ou au plafond.';
+    points.push(onWall(wallB, b.position[runB]!, startY));
+    if (Math.abs(endY - startY) >= SAME) points.push(onWall(wallB, b.position[runB]!, endY));
+    points.push(onSide(b, wallB, endY));
   }
-  if (Math.abs(endY - startY) >= SAME) points.push(onWall(wallB, acrossB, endY));
-  points.push(onSide(b, wallB, endY));
   return tidy(points);
 }

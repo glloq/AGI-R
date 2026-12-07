@@ -2,7 +2,7 @@
 .floating-window[data-window="routes"] { width: 300px; }
 .route-assets, .route-methods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .route-methods { grid-template-columns: 1fr 1fr; }
-.route-assets button { display: flex; flex-direction: column; align-items: center; gap: 2px; height: auto; margin: 0; padding: 6px 2px; font-size: 12px; }
+.route-assets button, .route-assets button.has-icon { display: flex; flex-direction: column; align-items: center; gap: 2px; height: auto; margin: 0; padding: 6px 2px; font-size: 12px; }
 .route-assets button svg { width: 22px; height: 22px; }
 .route-methods button { height: 28px; margin: 0; padding: 0 4px; font-size: 12px; }
 .route-assets button[aria-pressed="true"], .route-methods button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
