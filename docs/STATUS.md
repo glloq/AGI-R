@@ -1,5 +1,30 @@
 # État du prototype AGI-R
 
+## Lot L2 : les lignes au sol contournent les gros meubles (2026-12-07)
+
+Base `bcda8e7` (L1), branche `claude/gallant-mayer-9zjd4g`, commit `ea61615` et suivant. [docs/53 § 6](53-lignes-au-sol.md), [ADR 0107](adr/0107-traces-et-lignes-au-sol.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** L3 (trappes), L4 (plan 2D, Resource Monitor) : à faire.
+
+- **Évitement** (`content/floor-line-avoid.ts`, pur) :
+  - obstacles : solides et fixes, posés au sol, plus de 5 cm de haut, au moins 0,25 m² ; murs et piliers du plan. Jamais les chaises, les objets mobiles, les vantaux de porte, ni ce sur quoi la ligne monte (rampes, escaliers, palier, marches) ;
+  - grille de 10 cm, A\* à 4 directions, pénalité de 0,5 m par virage, petit coût près des obstacles, sur les seuls sols du plan ; la ligne passe par les portes toute seule.
+- **Outil** : case « Éviter » cochée par défaut. Une ancre dans un gros meuble est poussée au bord à moins de 20 cm, sinon refusée (pastille rouge). Sans passage, le tronçon reste en L et la barre le dit. L'aperçu ne recalcule que le tronçon sous le pointeur.
+- **Éditeur** : un objet déplacé, tourné, agrandi, ajouté ou supprimé recalcule les lignes évitées qu'il touche, dans le même pas d'annulation (commit de l'éditeur).
+- **Vérification du niveau** : « La ligne « … » passe sous « … » : déplacez un point de la ligne ou l'objet. »
+- **Mesures** :
+  - itinéraire sur 20 × 20 m avec 24 meubles : **médiane 2,2 ms** (Node) ;
+  - évitement ≈ 3,7 ko gz dans le module d'édition du Lab ;
+  - jeu toujours **394,0 ko gz**, 29 fichiers.
+- **Vérifications** :
+  - `npx vitest run` : 2 873 réussis, 2 ignorés (dont 13 nouveaux dans `tests/floor-line-avoid.test.ts`) ;
+  - typecheck, lint, `audit:imports` (0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur, suite complète : 230 réussis sur 231 (13,4 min). L'échec, `game-export.spec.ts` (point de passage du robot à 0,37 m au lieu de < 0,3 m dans la démo Réveil, qui n'a pas de lignes), passe 2 fois sur 2 seul : instable sous charge, sans lien avec L2.
+- **Limites** : un tronçon droit (Maj) parallèle à un axe peut être recalculé si un meuble vient dessus (le format ne garde pas ce choix). « Pas de point hors de tout sol » reste à vérifier. Remarque : dans l'inspecteur, valider une cote avec Entrée semble créer deux pas d'annulation (le test utilise Tab) ; non examiné.
+- **Suite** : L3, les lignes sur les trappes (morceau découpé qui suit le support), puis L4 (plan 2D, Resource Monitor).
+
+  Prochain ADR libre : **0108**.
+
 ## Lot L1 : outil « Ligne au sol » dans Construire (2026-12-07)
 
 Base `aab6e77` (L0), branche `claude/gallant-mayer-9zjd4g`, commit `b289167` et suivant. [docs/53 § 5](53-lignes-au-sol.md), [ADR 0107](adr/0107-traces-et-lignes-au-sol.md).
