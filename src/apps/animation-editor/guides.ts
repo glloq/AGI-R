@@ -1,3 +1,4 @@
+import { legBlock, type SolidLike } from '../../content/animation/robot-route-check';
 import type { AnimationClip, AnimationCamera, AnimationTrack } from '../../content/animation/schema';
 import type { Entity } from '../../content/room';
 import { trackValueAt } from '../../runtime/animation/compile';
@@ -90,6 +91,8 @@ export interface GuideInput {
   readonly robotStart?: readonly number[];
   /** A destination or a heading being dragged in the view: drawn so, not yet written. */
   readonly routeDraft?: RouteDraft | undefined;
+  /** The fixed solids a route may cross (`roomObstacles`): a leg through one is drawn red from where R-01 meets it. */
+  readonly routeObstacles?: readonly SolidLike[] | undefined;
 }
 
 /** Height of the robot's guides above the floor (the stand-in ring and the route). */
@@ -176,7 +179,7 @@ export function routeMarks(start: readonly number[], track: Extract<AnimationTra
  * « Tester » shows — a post at each destination, an arrow for each « Se tourner », and a line of
  * sight for each « Regarder ».
  */
-function route(lines: { route: number[]; sight: number[]; reach: number[]; far: number[] }, marks: readonly RouteMark[], start: readonly number[], entity: (id: string) => Entity | undefined) {
+function route(lines: { route: number[]; sight: number[]; reach: number[]; far: number[] }, marks: readonly RouteMark[], start: readonly number[], entity: (id: string) => Entity | undefined, obstacles: readonly SolidLike[] = []) {
   const points = lines.route;
   const sight = lines.sight;
   let from: readonly number[] = [start[0]!, FLOOR, start[2]!];
@@ -199,7 +202,14 @@ function route(lines: { route: number[]; sight: number[]; reach: number[]; far: 
     }
     if (mark.kind === 'goto') {
       const to = [x, FLOOR, z];
-      segment(points, from, to);
+      // Straight through a fixed solid (the game drives straight): red from where R-01 meets it, and a cross there.
+      const block = obstacles.length ? legBlock([from[0]!, from[2]!], [x, z], obstacles, robotDimensions.radius) : undefined;
+      if (block) {
+        const at = [block.at[0], FLOOR, block.at[1]];
+        segment(points, from, at);
+        segment(lines.far, at, to);
+        cross(lines.far, at, 0.08);
+      } else segment(points, from, to);
       segment(points, to, [x, 0.45, z]);
       segment(points, [x - 0.08, FLOOR, z - 0.08], [x + 0.08, FLOOR, z + 0.08]);
       segment(points, [x - 0.08, FLOOR, z + 0.08], [x + 0.08, FLOOR, z - 0.08]);
@@ -248,7 +258,7 @@ export function buildGuides(input: GuideInput): Guide[] {
     }
   }
   const robotTrack = input.clip?.tracks.find((track): track is Extract<AnimationTrack, { type: 'robot' }> => track.type === 'robot');
-  if (input.aid('paths') && input.robotStart && robotTrack?.enabled) route(lines, routeMarks(input.robotStart, robotTrack, input.routeDraft), input.robotStart, input.entity);
+  if (input.aid('paths') && input.robotStart && robotTrack?.enabled) route(lines, routeMarks(input.robotStart, robotTrack, input.routeDraft), input.robotStart, input.entity, input.routeObstacles);
   if (input.robot && robotTrack) {
     // Stand-in robot of the preview: a ring on the floor and where it heads.
     const { position, heading } = input.robot;

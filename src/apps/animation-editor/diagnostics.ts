@@ -1,5 +1,6 @@
-import { robotDimensions } from '../../runtime/robot';
+import { ROBOT_BODY } from './robot-body';
 import { approachBefore } from '../../content/animation/robot-approach';
+import { detourBefore, roomObstacles } from '../../content/animation/robot-route-check';
 import { animationAdvice, conditionRemarks, failureNote, noteText, type AnimationAdvice } from '../../content/animation/advice';
 import { properties, type PropertyId } from '../../content/animation/properties';
 import { animationConflicts } from '../../content/animation/validate';
@@ -158,11 +159,29 @@ export function mountDiagnostics(root: HTMLElement, bench: Workbench, tools: Tes
       approach.dataset.adviceFix = 'approach';
       return [approach, show];
     }
+    if (remark.kind === 'route-blocked') {
+      const detour = button('Contourner', () => {
+        const room = bench.room();
+        const animations = bench.animations();
+        const clip = animations.clips.find(item => item.id === remark.clip);
+        const track = clip?.tracks.find(item => item.id === remark.track);
+        if (!room || !clip || track?.type !== 'robot' || remark.action === undefined) return bench.report('Contourner : cette action n’existe plus.');
+        if (track.locked) return bench.report('La piste « Robot » est verrouillée.');
+        const made = detourBefore(room.spawn, track, remark.action, roomObstacles({ ...room, animations }, ROBOT_BODY), ROBOT_BODY, 32);
+        if (typeof made === 'string') return bench.report(made);
+        const added = made.actions.filter(item => !track.actions.includes(item));
+        bench.changeAnimations({ ...animations, clips: animations.clips.map(item => (item.id === clip.id ? { ...item, tracks: item.tracks.map(other => (other.id === track.id ? made : other)) } : item)) },
+          `${added.length === 1 ? '« Aller à » ajouté' : `${added.length} « Aller à » ajoutés`} : R-01 contourne « ${remark.entity ? names.entity(remark.entity) : 'l’objet'} » (Ctrl+Z pour revenir).`);
+      }, 'Ajoute un passage par le coin de l’objet, juste avant ce « Aller à ».');
+      detour.dataset.adviceFix = 'detour';
+      // A destination inside the object is moved, not gone round.
+      return remark.fix.includes('« Contourner »') ? [detour, show] : [show];
+    }
     return remark.kind === 'never-starts' || remark.kind === 'no-start-wire' ? [autoplay, wire] : [show];
   }
 
   function adviceSection(room: Parameters<typeof animationAdvice>[0]): HTMLElement[] {
-    const advice = animationAdvice(room, robotDimensions);
+    const advice = animationAdvice(room, ROBOT_BODY);
     const list = el('ul', { className: 'anim-advice' });
     list.dataset.animAdvice = String(advice.length);
     for (const remark of advice) {

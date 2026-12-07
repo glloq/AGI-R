@@ -559,10 +559,17 @@ test.describe('atelier d’animation', () => {
     // remark in the diagnostic; removed, both go.
     await drive.locator('[data-key="robot.1.to.0"]').fill('-6');
     await drive.locator('[data-key="robot.1.to.0"]').press('Enter');
+    await expect(drive).toHaveAttribute('title', /vers X -6/);
+    // 6 m away, the straight leg crosses a fixed solid of the room: red beyond it, a cross (§ 10.3).
+    const moved = Number(drawn) + 4;
+    await expect(canvas).toHaveAttribute('data-animation-guides', String(moved));
+    await tab(page, 'diagnostic');
+    await expect(page.locator('[data-anim-advice] > li[data-advice="route-blocked"]')).toHaveCount(1);
+    await tab(page, 'robot');
     await page.locator('[data-anim-robot-add="interact"]').click();
     const press = page.locator('[data-anim-robot-row][data-do="interact"]');
     await expect(press).toHaveCount(1);
-    await expect(canvas).toHaveAttribute('data-animation-guides', String(Number(drawn) + 1));
+    await expect(canvas).toHaveAttribute('data-animation-guides', String(moved + 1));
     await tab(page, 'diagnostic');
     const far = page.locator('[data-anim-advice] > li[data-advice="out-of-reach"]');
     await expect(far).toContainText('R-01 actionne');

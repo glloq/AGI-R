@@ -1,6 +1,8 @@
 import { properties, type AnimationTarget } from './properties';
 import type { AnimationClip, Animations } from './schema';
 import { gestureDuration } from './gesture';
+import type { Step } from '../reactions';
+import { roomObstacles, routeBlocks, type SolidLike } from './robot-route-check';
 
 /**
  * What an author should know about the animations of a room, said in their words, each remark
@@ -8,14 +10,14 @@ import { gestureDuration } from './gesture';
  * room with remarks saves and plays. They are the silent cases: an animation nothing starts, a
  * solid that turns at the picture while its obstacle stays put.
  */
-export type AdviceKind = 'never-starts' | 'no-start-wire' | 'nothing-played' | 'solid-turn' | 'solid-hidden' | 'gesture-cut' | 'out-of-reach';
+export type AdviceKind = 'never-starts' | 'no-start-wire' | 'nothing-played' | 'solid-turn' | 'solid-hidden' | 'gesture-cut' | 'out-of-reach' | 'route-blocked';
 
 export interface AnimationAdvice {
   readonly kind: AdviceKind;
   readonly clip: string;
   /** The track to open, when the remark is about one. */
   readonly track?: string;
-  /** The block of the wiring the remark is about (the controller left without a start). */
+  /** The object the remark is about: the block of the wiring left without a start, or the object in the way of a route. */
   readonly entity?: string;
   /** The action of the robot track the remark is about (its index in the track). */
   readonly action?: number;
@@ -25,9 +27,14 @@ export interface AnimationAdvice {
   readonly fix: string;
 }
 
-type EntityLike = AnimationTarget & { readonly label: string; readonly mechanism?: { readonly type: string; readonly clip?: string } | undefined; readonly position?: readonly number[] };
+type EntityLike = AnimationTarget & {
+  readonly label: string; readonly mechanism?: { readonly type: string; readonly clip?: string } | undefined; readonly position?: readonly number[];
+  readonly size?: readonly number[]; readonly shape?: string | undefined; readonly mesh?: { readonly robot?: boolean | undefined } | undefined;
+};
 interface RoomLike {
   readonly spawn?: readonly number[];
+  /** Reactions: the objects their mouvements move are no fixed obstacle for the route. */
+  readonly reactions?: readonly { readonly do: readonly Step[] }[] | undefined;
   readonly entities: readonly EntityLike[];
   readonly links: readonly { readonly from: string; readonly to: string; readonly input?: string | undefined }[];
   readonly animations?: Animations | undefined;
@@ -80,8 +87,17 @@ function cutGestures(track: Extract<AnimationClip['tracks'][number], { type: 'ro
   return cuts;
 }
 
-/** What the reach remark needs to know of R-01 (runtime/robot.ts, `robotDimensions`): metres. */
-export interface RobotReach { readonly reach: number; readonly eyeHeight: number }
+/**
+ * What the robot remarks need to know of R-01 (runtime/robot.ts, `robotDimensions`, and the step
+ * of runtime/terrain.ts): metres. Without the body (`radius`, `height`, `step`), routes are not read.
+ */
+export interface RobotReach {
+  readonly reach: number;
+  readonly eyeHeight: number;
+  readonly radius?: number;
+  readonly height?: number;
+  readonly step?: number;
+}
 
 /**
  * « Actionner » out of reach on a robot track (docs/39 § 10.3): where the route of the track leaves
@@ -118,6 +134,9 @@ export function animationAdvice(room: RoomLike, robot?: RobotReach): AnimationAd
   if (!animations) return [];
   const entities = new Map(room.entities.map(entity => [entity.id, entity]));
   const started = startedByClips(animations);
+  // The fixed solids a route may cross (only when the editor gave the robot's body).
+  const body = robot?.radius !== undefined && robot.height !== undefined && robot.step !== undefined ? { radius: robot.radius, height: robot.height, step: robot.step } : undefined;
+  const obstacles = body && room.spawn ? roomObstacles({ ...room, spawn: room.spawn, entities: room.entities.filter((entity): entity is EntityLike & SolidLike => entity.position !== undefined && entity.size !== undefined) }, body) : undefined;
   const advice: AnimationAdvice[] = [];
   for (const clip of animations.clips) {
     const name = `« ${clip.label} »`;
@@ -165,6 +184,20 @@ export function animationAdvice(room: RoomLike, robot?: RobotReach): AnimationAd
           kind: 'out-of-reach', clip: clip.id, track: track.id, action: far.index,
           text: `Dans ${name}, à ${round(far.t)} s, R-01 actionne « ${far.label} » à ${round(far.distance)} m de son œil, là où son trajet le mène : il n’atteint qu’à ${round(robot.reach)} m, l’action sera refusée.`,
           fix: `« Approcher » place un « Aller à » sur « ${far.label} » juste avant ; ou posez-le vous-même (volet « Robot » › « Objet sélectionné »).`,
+        });
+      }
+    }
+    for (const track of live) {
+      if (track.type !== 'robot' || !obstacles || !room.spawn) continue;
+      for (const block of routeBlocks(room.spawn, track, obstacles, body!)) {
+        advice.push({
+          kind: 'route-blocked', clip: clip.id, track: track.id, action: block.index, entity: block.entity,
+          text: block.inside
+            ? `Dans ${name}, à ${round(block.t)} s, la destination de « Aller à » est dans « ${block.label} » : R-01 ne l’atteindra pas, il attendra la fin de sa patience.`
+            : `Dans ${name}, à ${round(block.t)} s, « Aller à » mène R-01 tout droit à travers « ${block.label} » : il s’y arrêtera et attendra la fin de sa patience.`,
+          fix: block.inside
+            ? `Déplacez la destination hors de « ${block.label} » (glissez son piquet dans la vue, ou « Dans la vue »).`
+            : `« Contourner » ajoute un « Aller à » par le coin de « ${block.label} » juste avant ; ou glissez la destination dans la vue.`,
         });
       }
     }

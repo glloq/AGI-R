@@ -1,5 +1,6 @@
+import { roomObstacles, type SolidLike } from '../../content/animation/robot-route-check';
 import { levelPaletteFields } from '../palette-fields';
-import { robotDimensions } from '../../runtime/robot';
+import { ROBOT_BODY } from './robot-body';
 import { soundEnabled } from '../layout';
 import { SoundPlayer } from '../../audio/sound-player';
 import './animation-editor.css';
@@ -324,7 +325,14 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       eye: lab.session().edit.cameraPose.position,
       robotStart: (room() ?? lab.session().world.room).spawn,
       routeDraft,
+      routeObstacles: obstaclesOf(room() ?? lab.session().world.room),
     }));
+  }
+  /** The fixed solids a route may cross, computed again only when the room changes. */
+  let obstacles: { room: Room; solids: SolidLike[] } | undefined;
+  function obstaclesOf(of: Room) {
+    if (obstacles?.room !== of) obstacles = { room: of, solids: roomObstacles(of, ROBOT_BODY) };
+    return obstacles.solids;
   }
 
   /**
@@ -1018,7 +1026,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   /** Remarks of the diagnostic on a room, counted once per version of the document (the bar is drawn far more often). */
   let counted: { readonly room: Room; readonly count: number } | undefined;
   function remarkCount(of: Room) {
-    if (counted?.room !== of) counted = { room: of, count: animationAdvice(of, robotDimensions).length };
+    if (counted?.room !== of) counted = { room: of, count: animationAdvice(of, ROBOT_BODY).length };
     return counted.count;
   }
 

@@ -1,5 +1,41 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Animer : trajet barré — « Aller à » à travers un solide fixe : trait rouge, remarque, « Contourner »
+
+- **Implémenté** (docs/39 § 10.3 et § 10.5, ADR 0108) :
+  - `content/animation/robot-route-check.ts` (pur) : obstacles d'un trajet de R‑01 selon la règle du monde. Retenus : boîtes solides, sans forme ni mécanisme, vues par le robot, entre une marche (7 cm) et sa hauteur (38 cm), que ni une animation ni une réaction ne déplace. `legBlock` donne le premier contact de la ligne droite (boîte grossie du rayon, 20 cm). Ne comptent pas : départ contre un objet, objet pris comme destination, contact à moins de 9 cm de la destination. `routeBlocks` parcourt chaque « Aller à » dans l'ordre des temps.
+  - Remarque `route-blocked` au diagnostic (`advice.ts`). La remarque dit si la destination est dans l'objet.
+  - Dans la vue (`guides.ts`) : la jambe est mauve jusqu'au contact, rouge au‑delà, avec une croix rouge au point de contact.
+  - **« Contourner »** : jusqu'à 4 « Aller à » de passage, répartis dans le temps avant l'action barrée, en une étape (Ctrl+Z). Le chemin est un A* sur une grille de 10 cm dans une fenêtre de 3 m, puis raccourci. Refus dits : trajet libre, destination dans l'objet, pas de passage, trop de passages, piste pleine, pas de place avant l'action.
+  - `apps/animation-editor/robot-body.ts` : un seul corps de R‑01 (portée, œil, rayon, hauteur, marche) pour le diagnostic, l'inspecteur et la vue.
+  - Pas de changement de schéma ni du jeu (toujours en ligne droite).
+- **Testé** :
+  - `tests/robot-route-check.test.ts` 5/5, dont 500 trajets au hasard (graine fixe) : chaque détour accepté libère la jambe qu'il remplace.
+  - `tests/animation-advice.test.ts` 11/11 ; `tests/animation-preview.test.ts` 9/9.
+  - `tests/e2e/robot-route-blocked.spec.ts` 1/1 (scène `materials`), qui vérifie dans l'ordre :
+    - un « Aller à » à travers la caisse ajoute 4 segments à la vue ;
+    - la remarque apparaît ;
+    - « Contourner » ajoute 2 à 3 « Aller à » ;
+    - le rouge disparaît ;
+    - Ctrl+Z revient en une étape.
+
+    Capture de la vue vérifiée : croix et jambe rouges visibles au bord de la caisse.
+  - `tests/e2e/animation-editor.spec.ts` 14/14 : la destination envoyée à 6 m traverse un solide de la salle ; le test l'attend désormais (+4 segments, remarque `route-blocked`) au lieu de compter un trajet libre.
+  - Aussi rejoués : `robot-route-monkey.spec.ts`, `level-palette.spec.ts` (19 tests e2e au total, tous verts).
+  - Commandes : `npx tsc --noEmit -p .` OK ; `npm run lint` 0 ; import-graph `--check` 0 ; `npx vitest run` 219 fichiers, 3 175 réussis, 2 ignorés ; `npm run build` OK.
+- **Mesuré** (Node, 300 boîtes, 32 « Aller à ») :
+  - obstacles de la salle : 0,009 ms en médiane ;
+  - vérification du trajet : 0,56 ms en médiane, 1,1 ms au p95 ;
+  - « Contourner » : 1 ms en médiane, 19 ms au pire, sur un clic.
+
+  Calculé au changement de la piste ou de la salle seulement. Non qualifié sur un ancien PC.
+- **Limites** :
+  - départ supposé au point de départ de la salle ;
+  - sol de départ seulement (ni rampe ni sol surélevé) ;
+  - solides à mécanisme et objets animés ignorés ;
+  - fenêtre de recherche de 3 m, au plus 4 passages.
+- **Prochaines tâches** : poursuivre l'audit du volet Robot (sols surélevés, objets animés).
+
 ## 2026-12-07 — Palette fixée tenue partout : « hors palette », « Tout ramener à la palette », pastilles dans Animer et Réagir
 
 - **Implémenté** (docs/49 § 7.5 quater, ADR 0107) :

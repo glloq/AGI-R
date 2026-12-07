@@ -1,4 +1,4 @@
-import { robotDimensions } from '../../runtime/robot';
+import { ROBOT_BODY } from './robot-body';
 import { behaviour as findBehaviour, behaviours } from '../../content/animation/behaviours';
 import { animationAdvice } from '../../content/animation/advice';
 import type { Easing } from '../../content/animation/easing';
@@ -220,7 +220,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       box.append(el('p', { className: 'hint' }, `${property.label} — ${property.description}`));
       if (track.type === 'keys' && curveComponents(track)) box.append(curveBox(clip, track));
       // A solid that turns or vanishes at the picture keeps its obstacle: said here, where the track is set.
-      for (const remark of animationAdvice(room, robotDimensions).filter(item => item.clip === clip.id && item.track === track.id)) {
+      for (const remark of animationAdvice(room, ROBOT_BODY).filter(item => item.clip === clip.id && item.track === track.id)) {
         const warning = el('p', { className: 'hint anim-warning' }, `${remark.text} ${remark.fix}`);
         warning.dataset.animTrackAdvice = remark.kind;
         box.append(warning);

@@ -209,3 +209,23 @@ test('« Actionner » dans la vue : de l’œil de R-01 à l’objet, vert à po
   // An object the room no longer has: nothing drawn for it.
   expect(guides([{ ...interact, entity: 'gone' }])).toEqual([]);
 });
+
+test('trajet barré dans la vue : la jambe qui traverse un solide fixe devient rouge là où R-01 le touche, avec une croix', () => {
+  const crate = { id: 'crate', label: 'Caisse', position: [0, 0.25, -2], size: [0.5, 0.5, 0.5], solid: true };
+  const goto = (t: number, to: [number, number]) => ({ t, do: 'goto' as const, to, timeout: 12, otherwise: 'continue' as const });
+  const guides = (actions: unknown[], obstacles = [crate]) => buildGuides({
+    clip: { id: 'c', label: 'c', duration: 4, tracks: [{ id: 'r', type: 'robot', enabled: true, actions }] } as unknown as AnimationClip,
+    activeTrack: undefined, cameras: [], looking: undefined, entity: () => undefined, locate: () => undefined, robot: undefined,
+    aid: name => name === 'paths', eye: undefined, robotStart: [0, 0, 0], routeObstacles: obstacles,
+  });
+  const red = [1, 0.3, 0.25].join();
+  // Clear: no red.
+  expect(guides([goto(1, [2, -4])]).some(item => item.color.join() === red)).toBe(false);
+  // Through the crate: red from 0.45 m before its centre (its half-size and the robot's radius) to the destination, and a cross there.
+  const through = guides([goto(1, [0, -4])]);
+  const blocked = through.find(item => item.color.join() === red)!;
+  expect(blocked.points.slice(0, 6).map(value => Math.round(value * 1000) / 1000)).toEqual([0, 0.03, -1.55, 0, 0.03, -4]);
+  expect(blocked.points).toHaveLength(6 * 4);
+  // The same leg without obstacles given: drawn as before.
+  expect(guides([goto(1, [0, -4])], []).some(item => item.color.join() === red)).toBe(false);
+});

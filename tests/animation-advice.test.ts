@@ -194,3 +194,26 @@ test('« Actionner » hors de portée : là où le trajet mène R-01, l’objet 
   // Too far from a destination elsewhere.
   expect(animationAdvice(room([goto(0, [1, 1]), interact(1, 'lever')]), robot)[0]!.text).toContain('à 2,24 m');
 });
+
+test('trajet barré : un « Aller à » tout droit à travers un solide fixe est dit, avec l’objet ; rien sans le corps du robot, ni pour un objet qui bouge', () => {
+  const body = { reach: 0.85, eyeHeight: 0.34, radius: 0.2, height: 0.38, step: 0.07 };
+  const goto = (t: number, to: [number, number]) => ({ t, do: 'goto' as const, to, timeout: 12, otherwise: 'continue' as const });
+  const track = (actions: unknown[]) => ({ id: 'r', type: 'robot', enabled: true, actions }) as unknown as Track;
+  const crate = { id: 'crate', label: 'Caisse', solid: true, position: [0, 0.25, -2], size: [0.5, 0.5, 0.5] };
+  const room = (actions: unknown[], more: Record<string, unknown> = {}) => ({ spawn: [0, 0, 0], entities: [crate], links: [], animations: { clips: [clipOf('walk', [track(actions)], { autoplay: true })], cameras: [] } satisfies Animations, ...more });
+  const said = animationAdvice(room([goto(1, [0, -4])]), body);
+  expect(said.map(item => [item.kind, item.action, item.entity])).toEqual([['route-blocked', 0, 'crate']]);
+  expect(said[0]!.text).toContain('à 1 s, « Aller à » mène R-01 tout droit à travers « Caisse »');
+  expect(said[0]!.fix).toContain('« Contourner »');
+  // A destination inside it: said so; the fix is to move it.
+  const inside = animationAdvice(room([goto(1, [0.1, -2])]), body)[0]!;
+  expect(inside.text).toContain('est dans « Caisse »');
+  expect(inside.fix).not.toContain('« Contourner »');
+  // Beside it, onto it (« Objet sélectionné »), or without the robot's body: nothing.
+  expect(animationAdvice(room([goto(1, [2, -4])]), body)).toEqual([]);
+  expect(animationAdvice(room([goto(1, [0, -2])]), body)).toEqual([]);
+  expect(animationAdvice(room([goto(1, [0, -4])]), { reach: 0.85, eyeHeight: 0.34 })).toEqual([]);
+  // Moved by a reaction: not a fixed obstacle.
+  const moved = { reactions: [{ do: [{ do: 'animate', entity: 'crate', tracks: [{ property: 'motion.offset', keys: [{ t: 0, v: [1, 0, 0] }] }] }] }] };
+  expect(animationAdvice(room([goto(1, [0, -4])], moved), body)).toEqual([]);
+});
