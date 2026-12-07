@@ -101,6 +101,15 @@ export function gimbalFrame(yaw: number, tilt: number): MirrorFrame {
   return { normal: mix(base.normal, base.vertical, c, s), horizontal: base.horizontal, vertical: mix(base.vertical, base.normal, c, -s) };
 }
 
+/** Mechanisms that emit, bend, filter or receive light: without any, a room has nothing to trace. */
+const OPTICAL_TYPES: ReadonlySet<string> = new Set(['projector', 'mirror', 'lens', 'optical-filter', 'splitter', 'prism', 'aperture', 'receiver']);
+
+/**
+ * Whether `opticalScene` would list anything but blockers for these entities. A room without any
+ * such body has no beam and no optic for the robot's projector, whatever moves in it.
+ */
+export const hasOptics = (entities: readonly Entity[]) => entities.some(entity => entity.mechanism !== undefined && OPTICAL_TYPES.has(entity.mechanism.type));
+
 export function opticalScene(
   entities: readonly Entity[],
   signal: (id: string) => Signal,

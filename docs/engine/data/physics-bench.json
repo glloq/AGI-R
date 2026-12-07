@@ -6,17 +6,17 @@
  "note": "Minimum de plusieurs passes, chaque pas chronométré seul (moyenne et 95ᵉ centile, µs par pas de 33,3 ms) ; machine de développement, non qualifiant (docs/03).",
  "beton": {
   "repos": {
-   "meanMicros": 2.47,
-   "p95Micros": 3.02,
-   "bytesPerTick": 2710,
+   "meanMicros": 2.61,
+   "p95Micros": 2.87,
+   "bytesPerTick": 2358,
    "groundQueriesPerTick": 1,
    "blockTestsPerTick": 0,
    "awakeAtEnd": 0
   },
   "conduite": {
-   "meanMicros": 2.55,
-   "p95Micros": 2.77,
-   "bytesPerTick": 2968,
+   "meanMicros": 2.41,
+   "p95Micros": 2.88,
+   "bytesPerTick": 2120,
    "groundQueriesPerTick": 1,
    "blockTestsPerTick": 0,
    "awakeAtEnd": 0
@@ -24,17 +24,17 @@
  },
  "betonDeclare": {
   "repos": {
-   "meanMicros": 1.82,
+   "meanMicros": 1.76,
    "p95Micros": 1.85,
-   "bytesPerTick": 2518,
+   "bytesPerTick": 2102,
    "groundQueriesPerTick": 1,
    "blockTestsPerTick": 0,
    "awakeAtEnd": 0
   },
   "conduite": {
-   "meanMicros": 2.78,
-   "p95Micros": 2.79,
-   "bytesPerTick": 2941,
+   "meanMicros": 1.42,
+   "p95Micros": 1.73,
+   "bytesPerTick": 1800,
    "groundQueriesPerTick": 1,
    "blockTestsPerTick": 0,
    "awakeAtEnd": 0
@@ -42,9 +42,9 @@
  },
  "huile": {
   "conduite": {
-   "meanMicros": 2.47,
-   "p95Micros": 2.61,
-   "bytesPerTick": 3882,
+   "meanMicros": 2.6,
+   "p95Micros": 3.33,
+   "bytesPerTick": 3114,
    "groundQueriesPerTick": 1,
    "blockTestsPerTick": 0,
    "awakeAtEnd": 0
@@ -52,9 +52,9 @@
  },
  "pont": {
   "conduite": {
-   "meanMicros": 3,
-   "p95Micros": 3.47,
-   "bytesPerTick": 3760,
+   "meanMicros": 2.78,
+   "p95Micros": 3.41,
+   "bytesPerTick": 2672,
    "groundQueriesPerTick": 1.03,
    "blockTestsPerTick": 0,
    "awakeAtEnd": 0
@@ -62,9 +62,9 @@
  },
  "rampe": {
   "navette": {
-   "meanMicros": 2.9,
-   "p95Micros": 2.88,
-   "bytesPerTick": 3626,
+   "meanMicros": 1.33,
+   "p95Micros": 1.67,
+   "bytesPerTick": 1738,
    "groundQueriesPerTick": 1,
    "blockTestsPerTick": 0,
    "awakeAtEnd": 0
@@ -72,25 +72,25 @@
  },
  "chargee": {
   "repos": {
-   "meanMicros": 9.23,
-   "p95Micros": 9.76,
-   "bytesPerTick": 22200,
+   "meanMicros": 4.37,
+   "p95Micros": 4.72,
+   "bytesPerTick": 1477,
    "groundQueriesPerTick": 1,
    "blockTestsPerTick": 0,
    "awakeAtEnd": 0
   },
   "conduite": {
-   "meanMicros": 31.59,
-   "p95Micros": 36.55,
-   "bytesPerTick": 53841,
+   "meanMicros": 20.22,
+   "p95Micros": 22.51,
+   "bytesPerTick": 1229,
    "groundQueriesPerTick": 1,
    "blockTestsPerTick": 0,
    "awakeAtEnd": 0
   },
   "poussee": {
-   "meanMicros": 157.09,
-   "p95Micros": 202.36,
-   "bytesPerTick": 229229,
+   "meanMicros": 89.77,
+   "p95Micros": 128.59,
+   "bytesPerTick": 9773,
    "groundQueriesPerTick": 1,
    "blockTestsPerTick": 149,
    "awakeAtEnd": 1
@@ -98,9 +98,9 @@
  },
  "chute": {
   "blocs": {
-   "meanMicros": 63.37,
-   "p95Micros": 87.87,
-   "bytesPerTick": 28503,
+   "meanMicros": 38.79,
+   "p95Micros": 70.67,
+   "bytesPerTick": 7207,
    "groundQueriesPerTick": 1,
    "blockTestsPerTick": 352,
    "awakeAtEnd": 16
@@ -108,17 +108,17 @@
  },
  "scenePhysique": {
   "repos": {
-   "meanMicros": 9.4,
-   "p95Micros": 12.08,
-   "bytesPerTick": 21432,
+   "meanMicros": 5.86,
+   "p95Micros": 6.7,
+   "bytesPerTick": 6656,
    "groundQueriesPerTick": 1,
    "blockTestsPerTick": 0,
    "awakeAtEnd": 0
   },
   "conduite": {
-   "meanMicros": 25.21,
-   "p95Micros": 29.94,
-   "bytesPerTick": 47958,
+   "meanMicros": 17.6,
+   "p95Micros": 20.37,
+   "bytesPerTick": 8389,
    "groundQueriesPerTick": 1,
    "blockTestsPerTick": 0,
    "awakeAtEnd": 0

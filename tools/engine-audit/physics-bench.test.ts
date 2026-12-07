@@ -146,6 +146,10 @@ it('mesure le coût de la physique du déplacement', () => {
   expect(report.huile.conduite.groundQueriesPerTick).toBeLessThanOrEqual(report.beton.conduite.groundQueriesPerTick + 1);
   expect(report.chargee.repos.blockTestsPerTick).toBe(0);
   expect(report.chargee.repos.awakeAtEnd).toBe(0);
+  // No copy of a position per body and per test any more: 64 sleeping blocks and 78 posts cost a
+  // twentieth of what they did (22 kB per tick before, about 1 kB now).
+  expect(report.chargee.repos.bytesPerTick).toBeLessThan(8000);
+  expect(report.chargee.conduite.bytesPerTick).toBeLessThan(16000);
   expect(report.scenePhysique.repos.awakeAtEnd).toBe(0);
   expect(report.chute.blocs.blockTestsPerTick).toBeGreaterThan(0);
   mkdirSync('docs/engine/data', { recursive: true });

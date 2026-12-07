@@ -1,5 +1,37 @@
 # État du prototype AGI-R
 
+## Physique du déplacement : seconde passe d'optimisation (2026-12-07)
+
+Base `42e5153`, branche `claude/ecstatic-hamilton-grjna9`. Détail : [docs/54 § 11.1](54-physique-du-deplacement.md). Aucun comportement ne change : les 840 empreintes de `bench:sim` relevées (105 scènes × 4 modes × 2 séries) sont identiques à celles de l'entrée précédente.
+
+**État : implémenté, testé (unitaire, navigateur en rendu logiciel), mesuré sous Node et dans Chromium en rendu logiciel. Non qualifié sur matériel.**
+
+- **Méthode** : profil des allocations d'un pas par fonction (`npm run bench:alloc`, nouveau) ; profil du JavaScript de 10 s de conduite dans le navigateur (scène « physique », build non minifié, échantillonnage à 200 µs).
+- **Constat** : en rendu logiciel, le JavaScript occupe environ 5 % du temps ; le rendu natif fait le reste. La simulation n'est pas un goulet. Quatre gaspillages trouvés, tous antérieurs aux lots PHY :
+  - une copie de position par corps mobile et par test de sol ou de mur (`World.where` → `position`) ;
+  - un itérateur alloué par test, derrière les tableaux déstructurés de `surfaceUnder`, `hits`, `position` ;
+  - la scène optique retracée et le graphe de signaux réévalué à chaque pas où un bloc bouge, même dans une salle sans optique ; la vue reconstruisait alors la géométrie des faisceaux à chaque image ;
+  - le programme de shader du corps de R‑01 recherché deux fois par image, dans toutes les salles : les crampons instanciés partageaient son matériau.
+- **Corrections** :
+  - `where` rend la place enregistrée d'un bloc poussé sans la copier ; lecture par indice dans les fonctions de sol et de collision ;
+  - salle sans émetteur, miroir, lentille, filtre, séparateur, prisme, diaphragme ni récepteur : rien n'est retracé, le résultat optique vide reste le même objet ; si aucune sortie n'a changé, le graphe de signaux n'est pas relu (un signal forcé le relance) ;
+  - un matériau propre aux crampons de R‑01 : même nombre de programmes, d'appels de dessin et de triangles.
+- **Mesures** (Node v22.23.5, machine de développement ; avant = entrée précédente) :
+  - `npm run bench:physics` (7 passes, µs par pas) : salle chargée, repos 9,2 → 4,4, conduite 31,6 → 20,2, poussée 157,1 → 89,8 (68,8 sur une autre série : le bruit est fort sur ce cas) ; chute de 16 blocs 63,4 → 38,8 ; scène « physique », repos 9,4 → 5,9, conduite 25,2 → 17,6 ; salles nues : inchangé au bruit près (2,5 → 2,4 en conduite) ;
+  - octets alloués par pas : salle chargée, repos 22 200 → 1 477, conduite 53 841 → 1 229, poussée 229 229 → 9 773 ; scène « physique », conduite 47 958 → 8 389 ;
+  - `npm run bench:sim`, somme sur 104 scènes, minimum de deux séries de trois passes : repos 199,3 µs, conduite 378,2 µs, avec lampe 368,3 µs, avec projecteur 496,6 µs. Contre la meilleure série de l'entrée précédente (230,5 et 436,9 µs) : **−13 %** ; contre la série enregistrée (`sim-bench-phy-apres.json`) : −25 à −30 %. Le pas est aussi sous son niveau d'avant la physique (215,3 et 422,2 µs) ;
+  - navigateur, 10 s de conduite, **une passe avant, une après, bruit non mesuré** : JavaScript 520 → 358 ms (Three.js 234 → 149, session 158 → 109, monde 85 → 66) ; `getProgram`, `getParameters` et `getProgramCacheKey` (26 ms) ont disparu du profil ;
+  - JavaScript initial du jeu : 409,4 → 409,6 ko gz (plafond 410, ADR 0130 toujours à confirmer).
+- **Examiné, non changé** : l'animation de R‑01 (transformations et ressorts, 5 ms sur 10 s : rien de moins cher à comportement égal) ; les matrices de Three.js (17 à 30 ms sur 10 s, le décor fixe est déjà fusionné) ; la boucle d'image (elle ne dessine déjà rien quand rien ne change) ; les positions des mécanismes, encore copiées (environ 5 ko par pas dans la scène « physique »).
+- **Tests ajoutés** : `tests/world-quiet-commit.test.ts` (plaque et porte dans une salle sans optique, signal forcé, laser retracé quand un bloc bouge) ; `tests/robot-lowpoly.test.ts` (aucun matériau partagé entre mesh instancié et mesh simple) ; deux seuils d'allocation dans `bench:physics`. `tests/bd-tones.test.ts` adapté : deux matériaux à aplats sur R‑01 au lieu d'un.
+- **Vérifications** (Node v22.23.5, état final) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 244 fichiers, 3 371 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 515 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`, rendu logiciel) : **en cours sur cet état**, résultat au commit suivant.
+- **Limites** : le rendu natif (95 % du temps ici) n'est pas mesurable en rendu logiciel ; le profil du navigateur vient d'une seule scène ; rien n'est mesuré sur un vrai PC ni sur Firefox.
+- **Prochaines tâches** : profil du rendu sur un vrai PC ancien (c'est là que se trouve le temps) ; positions des mécanismes sans copie si un profil le justifie.
+
 ## Physique du déplacement : matériaux, équilibre au bord, blocs dynamiques, vivacité de R‑01 (2026-12-07)
 
 Base `3078b73`, branche `claude/ecstatic-hamilton-grjna9`. Document : [docs/54-physique-du-deplacement.md](54-physique-du-deplacement.md) (audit, modèle, guide d'auteur, scène, bilan). Décisions : [ADR 0129](adr/0129-physique-du-deplacement.md) (architecture, acceptée), [ADR 0130](adr/0130-plafond-du-jeu-physique.md) (plafond du jeu, **proposée : à confirmer par le concepteur**).

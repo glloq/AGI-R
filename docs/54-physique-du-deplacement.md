@@ -201,6 +201,29 @@ La sonde (`physics-probe.ts`) est lue par la couche de débogage, chargée à la
 - Aucune géométrie, texture, passe GPU ni appel de dessin ajoutés en jeu. Aucune dépendance.
 - Pas de grille spatiale : aucune mesure ne la justifie (§ 13).
 
+### 11.1 Seconde passe : ce que le profil a montré
+
+Après les lots, deux profils ont été relevés : les allocations d'un pas par fonction (`npm run bench:alloc`) et le JavaScript de dix secondes de conduite dans un navigateur (scène « physique », build non minifié).
+
+**Constat.** Le JavaScript occupe environ 5 % du temps d'une image en rendu logiciel ; le reste est le rendu natif. Dans ces 5 %, trois gaspillages, tous antérieurs à la physique :
+
+| Gaspillage | Cause | Correction |
+|---|---|---|
+| Une copie de position par corps mobile et par test de sol ou de mur | `World.position` reconstruit un triplet ; un bloc poussé n'est jamais « immobile » pour `where` | `where` rend la place enregistrée du bloc, sans copie (ces places sont remplacées, jamais modifiées) |
+| Un itérateur alloué par test | paramètres et tailles déstructurés (`[cx, cy, cz]`) dans `surfaceUnder`, `hits`, `position` | lecture par indice |
+| Scène optique retracée et graphe de signaux réévalué à chaque pas où un bloc bouge | `commitOutputs(…, true)` relance tout, même sans optique dans la salle | salle sans émetteur, miroir, lentille, filtre, séparateur, prisme, diaphragme ni récepteur : rien n'est retracé ; si aucune sortie n'a changé, le graphe n'est pas relu |
+| Programme de shader recherché deux fois par image, dans toutes les salles | les crampons instanciés de R‑01 partageaient le matériau du corps (instancié, puis non) | un matériau propre aux crampons ; même nombre de programmes, d'appels de dessin et de triangles |
+
+**Effet mesuré** (Node, machine de développement ; chiffres dans [STATUS](STATUS.md)) : salle chargée au repos 9,2 → 4,4 µs par pas et 22 → 1,5 ko alloués ; en poussée 157 → 90 µs et 229 → 10 ko ; 104 scènes : −13 % au moins sur le pas, empreintes toutes identiques.
+
+**Examiné, non changé.**
+
+- *Animation de R‑01* : des transformations sur quelques groupes et des ressorts ; `updateMood` pèse 5 ms sur 10 s. Un squelette ou des cibles de morphing coûteraient plus. Rien de moins cher n'existe à comportement égal.
+- *Matrices de Three.js* (`updateMatrixWorld`, 17 à 30 ms sur 10 s) : le décor fixe est déjà fusionné ; ce qui reste bouge. Figer des objets un par un risquerait des objets immobiles à tort dans l'éditeur.
+- *Boucle d'image* : elle ne dessine déjà rien quand rien ne change (signature d'image).
+- *Positions des mécanismes* (portes, ascenseurs, glissières) : encore copiées, environ 5 ko par pas dans la scène « physique ». Les rendre sans copie demande un tampon par corps ; gain faible.
+- *Rendu natif* (95 % du temps ici) : il dépend du GPU. Le rendu logiciel de cette machine ne dit rien d'un vrai PC ancien.
+
 ## 12. Déterminisme et compatibilité (PHY‑09)
 
 - **Schéma v55**, migration v54 → v55 sans transformation ; paquet du jeu régénéré.

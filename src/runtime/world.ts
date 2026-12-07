@@ -23,7 +23,7 @@ import type { TerminalProgram } from '../content/terminals';
 import { reactionClips, type ReactionClips } from '../content/reaction-clips';
 import type { animationCues } from '../content/animation/schema';
 import { defaultPositions, positionAt } from '../content/positions';
-import { opticalScene, type OpticalElement } from './optics/elements';
+import { hasOptics, opticalScene, type OpticalElement } from './optics/elements';
 import { followRay, photoProjections, lights as photoLights, projectorFrame, type PhotoScene, type ProjectorFrame, type VirtualProjector } from './optics/photo-path';
 import { traceOptics, type OpticalResult } from './optics/trace';
 import { intersectBox } from '../core/segment';
@@ -104,6 +104,7 @@ export interface SharedProjection {
 }
 
 const NO_FLIP = [false, false] as const;
+const NO_RECEIVERS: ReadonlySet<string> = new Set();
 const NO_PROJECTIONS: readonly SharedProjection[] = [];
 const NO_PROJECTORS: readonly VirtualProjector[] = [];
 /** How near a source is to being read by a photo reader, in the order an author fixes it. */
@@ -246,6 +247,8 @@ export class World {
   private readonly pushables: readonly Entity[];
   /** Solid bodies that never move (no mechanism, not carried, mounted nor animated). */
   private readonly still: ReadonlySet<Entity>;
+  /** Pushed blocks that no carriage moves: `where` reads their place without a copy. */
+  private readonly plainBlocks: ReadonlySet<Entity>;
   /** `where`, bound once: handed to the blocks at each tick of a push. */
   private readonly locate = (entity: Entity) => this.where(entity);
   private readonly leverSteps = new Map<string, number>();
@@ -276,7 +279,11 @@ export class World {
   /** What powers each fixed projector that asks for it (`controlled`). */
   private readonly slidePower = new Map<string, string>();
   private signals = new Map<string, Signal>();
-  private optics!: OpticalResult;
+  private optics: OpticalResult = traceOptics([], []);
+  /** Whether a body of the room emits, bends, filters or receives light (else nothing is traced). */
+  private optical = false;
+  /** A forced signal changed since the last commit: the graph must be read again. */
+  private forcedChanged = false;
   /** Mirrors and lenses of the current optical state (photo projections go through them). */
   private photoOptics: Extract<OpticalElement, { kind: 'mirror' | 'lens' | 'filter' | 'splitter' | 'prism' }>[] = [];
   private apertures: Extract<OpticalElement, { kind: 'aperture' }>[] = [];
@@ -397,6 +404,7 @@ export class World {
     this.graph = new SignalGraph(this.room, links);
     // A hinged door collides in two states, closed and open (content/door-swing.ts).
     this.bodies = collisionBodies(this.room.entities).flatMap(swingBodies);
+    this.optical = hasOptics(this.bodies);
     this.layers = meshRegistry(this.bodies);
     this.pushables = this.layers.robot.filter(body => body.mechanism?.type === 'push-block');
     this.consoles = new Consoles(this.room.entities);
@@ -439,6 +447,7 @@ export class World {
     this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined || this.animatedBodies.has(entity.id)));
     const moving = new Set(this.movingBodies);
     this.still = new Set(this.bodies.filter(entity => entity.solid && !moving.has(entity)));
+    this.plainBlocks = new Set(this.bodies.filter(entity => entity.mechanism?.type === 'push-block' && entity.mount === undefined));
     this.decals = this.room.entities.filter(entity => entity.mechanism?.type === 'decal');
     for (const decal of this.decals) {
       if (decal.mechanism?.type === 'decal') this.outputs.set(decal.id, decal.mechanism.reveal === 'always');
@@ -1466,6 +1475,7 @@ export class World {
     if (!this.entities.get(id)?.mechanism) return false;
     if (value === undefined) this.forced.delete(id);
     else this.forced.set(id, value);
+    this.forcedChanged = true;
     this.commitOutputs([], true);
     this.changes++;
     return true;
@@ -1482,7 +1492,13 @@ export class World {
   }
 
   private refreshFrom(outputs: ReadonlyMap<string, Signal>) {
-    const direct = this.graph.evaluate(outputs, new Set());
+    const direct = this.graph.evaluate(outputs, NO_RECEIVERS);
+    if (!this.optical) {
+      // Nothing emits, bends or receives light here: the empty result made with the room stays
+      // (the same object, so the view does not rebuild its beams when a block moves).
+      this.signals = direct;
+      return;
+    }
     // Validation excludes immediate feedback from detectors to optical controls.
     const scene = opticalScene(this.bodies, id => {
       const value = direct.get(id);
@@ -1510,7 +1526,10 @@ export class World {
         return [entity.position[0] + moved[0] - carrier.position[0], entity.position[1] + moved[1] - carrier.position[1], entity.position[2] + moved[2] - carrier.position[2]];
       }
     }
-    const [x, base, z] = this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
+    const source = this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
+    const x = source[0];
+    const base = source[1];
+    const z = source[2];
     const mechanism = entity.mechanism;
     if (!mechanism && this.animatedBodies.size) {
       // A solid moved by an animation: where its clips put it at this tick.
@@ -1539,12 +1558,13 @@ export class World {
   /** Whether the robot standing at (`x`, `z`) with its feet at `floor` would be inside this body. */
   private hits(entity: Entity, x: number, z: number, floor: number) {
     if (!entity.solid) return false;
-    const [cx, cy, cz] = this.where(entity);
+    const at = this.where(entity);
+    const size = entity.size;
     // Ledges up to a step are climbed (terrain), not walls.
-    return cy - entity.size[1] / 2 < floor + this.body.height &&
-      cy + entity.size[1] / 2 > floor + (this.barred !== undefined && this.barred.has(entity) ? 0 : STEP_HEIGHT) + 1e-9 &&
-      Math.abs(x - cx) < robotDimensions.radius + entity.size[0] / 2 &&
-      Math.abs(z - cz) < robotDimensions.radius + entity.size[2] / 2;
+    return at[1] - size[1] / 2 < floor + this.body.height &&
+      at[1] + size[1] / 2 > floor + (this.barred !== undefined && this.barred.has(entity) ? 0 : STEP_HEIGHT) + 1e-9 &&
+      Math.abs(x - at[0]) < robotDimensions.radius + size[0] / 2 &&
+      Math.abs(z - at[2]) < robotDimensions.radius + size[2] / 2;
   }
 
   /**
@@ -1862,7 +1882,12 @@ export class World {
    * is read where the room puts it, without the copy `position` makes (ADR 0086, « astuce 3 »).
    */
   private where(entity: Entity): Position {
-    return this.still.has(entity) ? entity.position : this.position(entity);
+    if (this.still.has(entity)) return entity.position;
+    // A pushed block is where the blocks (or a belt that carried it) last put it: `position`
+    // would only copy that place. Those places are replaced, never written in, so the array
+    // itself is safe to hand out (64 sleeping blocks: 64 copies less per ground or wall test).
+    if (this.plainBlocks.has(entity)) return this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
+    return this.position(entity);
   }
 
   /** Free of walls and not against the high side of a ramp. */
@@ -2916,9 +2941,13 @@ export class World {
     for (const [id, value] of updates) this.outputs.set(id, value);
     const previousSignals = this.signals;
     const previousOptics = this.optics;
-    this.refreshSignals();
+    // Only bodies moved, in a room without optics: no output changed, so no signal can, and no
+    // door or slider moved. The graph is not evaluated again (a pushed block: once per tick).
+    const settled = !changed.size && !this.optical && !this.forcedChanged;
+    this.forcedChanged = false;
+    if (!settled) this.refreshSignals();
     if (this.collides(this.player[0], this.player[2]) ||
-        this.blocks.intersectsMovedActuator(entity => this.position(entity, previousSignals), entity => this.position(entity))) {
+        (!settled && this.blocks.intersectsMovedActuator(entity => this.position(entity, previousSignals), entity => this.position(entity)))) {
       for (const [id, prior] of changed) if (prior === undefined) this.outputs.delete(id); else this.outputs.set(id, prior);
       this.signals = previousSignals;
       this.optics = previousOptics;

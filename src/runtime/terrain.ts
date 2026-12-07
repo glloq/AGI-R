@@ -37,30 +37,32 @@ export const isSlope = (entity: Pick<Entity, 'shape'>) => entity.shape === 'ramp
 export const stairSteps = (height: number) => Math.max(1, Math.ceil(height / STAIR_RISER - 1e-9));
 
 /** Walkable top of an entity under a square footprint, or undefined when it does not support. */
-export function surfaceUnder(entity: Entity, [cx, cy, cz]: Vec3, x: number, z: number, radius: number): number | undefined {
-  const [w, h, d] = entity.size;
-  if (Math.abs(x - cx) >= w / 2 + radius || Math.abs(z - cz) >= d / 2 + radius) return undefined;
-  const bottom = cy - h / 2;
-  if (isSlope(entity) && entity.slope) return slopeSurface(entity, cx, cz, bottom, x, z, radius, radius);
-  return entity.solid ? bottom + h : undefined;
+export function surfaceUnder(entity: Entity, at: Vec3, x: number, z: number, radius: number): number | undefined {
+  // Read by index: this runs for every body at every tick, and a destructured array allocates
+  // an iterator there until the optimising compiler removes it.
+  const size = entity.size;
+  if (Math.abs(x - at[0]) >= size[0] / 2 + radius || Math.abs(z - at[2]) >= size[2] / 2 + radius) return undefined;
+  const bottom = at[1] - size[1] / 2;
+  if (isSlope(entity) && entity.slope) return slopeSurface(entity, at[0], at[2], bottom, x, z, radius, radius);
+  return entity.solid ? bottom + size[1] : undefined;
 }
 
 /** The same under a rectangular footprint (half extents along X and Z): a pushed block (ADR 0129). */
-export function surfaceUnderRect(entity: Entity, [cx, cy, cz]: Vec3, x: number, z: number, halfX: number, halfZ: number): number | undefined {
-  const [w, h, d] = entity.size;
-  if (Math.abs(x - cx) >= w / 2 + halfX || Math.abs(z - cz) >= d / 2 + halfZ) return undefined;
-  const bottom = cy - h / 2;
-  if (isSlope(entity) && entity.slope) return slopeSurface(entity, cx, cz, bottom, x, z, halfX, halfZ);
-  return entity.solid ? bottom + h : undefined;
+export function surfaceUnderRect(entity: Entity, at: Vec3, x: number, z: number, halfX: number, halfZ: number): number | undefined {
+  const size = entity.size;
+  if (Math.abs(x - at[0]) >= size[0] / 2 + halfX || Math.abs(z - at[2]) >= size[2] / 2 + halfZ) return undefined;
+  const bottom = at[1] - size[1] / 2;
+  if (isSlope(entity) && entity.slope) return slopeSurface(entity, at[0], at[2], bottom, x, z, halfX, halfZ);
+  return entity.solid ? bottom + size[1] : undefined;
 }
 
 /** Highest point of a ramp or stairs under a footprint that overlaps it (tracks rest on the upper edge). */
 function slopeSurface(entity: Entity, cx: number, cz: number, bottom: number, x: number, z: number, halfX: number, halfZ: number) {
-  const [w, h, d] = entity.size;
+  const h = entity.size[1];
   const axis = entity.slope![1] === 'x' ? 0 : 2;
   const rising = entity.slope![0] === '+' ? 1 : -1;
   const centre = axis === 0 ? cx : cz;
-  const half = (axis === 0 ? w : d) / 2;
+  const half = entity.size[axis] / 2;
   const reach = (axis === 0 ? x : z) + rising * (axis === 0 ? halfX : halfZ);
   const t = Math.max(0, Math.min(1, (Math.max(centre - half, Math.min(centre + half, reach)) - (centre - rising * half)) * rising / (2 * half)));
   if (entity.shape !== 'stairs') return bottom + t * h;
@@ -78,8 +80,8 @@ function slopeSurface(entity: Entity, cx: number, cz: number, bottom: number, x:
 export type Barred = ReadonlySet<Entity> | undefined;
 
 /** True for solids low enough to be climbed onto instead of blocking (steps, plates, platforms). */
-export function isStep(entity: Entity, [, cy]: Vec3, floor: number) {
-  return entity.solid && cy + entity.size[1] / 2 <= floor + STEP_HEIGHT + 1e-9;
+export function isStep(entity: Entity, at: Vec3, floor: number) {
+  return entity.solid && at[1] + entity.size[1] / 2 <= floor + STEP_HEIGHT + 1e-9;
 }
 
 /**

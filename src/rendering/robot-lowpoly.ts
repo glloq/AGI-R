@@ -134,7 +134,11 @@ export class LowPolyRobot {
     const body = new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 });
     patchTones(body);
     const glow = new MeshStandardMaterial({ color: 0x0b2a33, emissive: 0x7fe8ff, emissiveIntensity: 1.2, roughness: 0.3 });
-    this.materials = [body, glow];
+    // The instanced grousers have a material of their own: sharing `body` with plain meshes made
+    // the renderer look its program up again twice per frame (instanced, then not), in every room.
+    const tread = new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 });
+    patchTones(tread);
+    this.materials = [body, glow, tread];
     let triangles = 0;
     const add = (parent: Group, build: (m: Mesher) => void, material = body) => {
       const m = new Mesher();
@@ -222,7 +226,7 @@ export class LowPolyRobot {
       const geometry = ridge.geometry(true)!;
       this.geometries.push(geometry);
       triangles += ridge.triangles * GROUSERS;
-      const grousers = new InstancedMesh(geometry, body, GROUSERS);
+      const grousers = new InstancedMesh(geometry, tread, GROUSERS);
       grousers.castShadow = true;
       grousers.receiveShadow = true;
       track.add(grousers);
