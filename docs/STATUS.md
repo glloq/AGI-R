@@ -1,5 +1,9 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Test au hasard du volet Robot et de son trajet
+
+- **Testé** : nouveau `tests/e2e/robot-route-monkey.spec.ts` : 120 actions au hasard (graine fixe) dans le volet « Robot » d'Animer — actions ajoutées à un instant au hasard, champs et listes des actions, « Dans la vue » suivi d'un clic ou d'Échap, destinations et caps trouvés au survol puis glissés (Ctrl parfois, Échap parfois), glissers de caméra, Ctrl+Z, Ctrl+Y, onglets. Aucune erreur JavaScript, et au moins 6 marques réellement glissées. 1/1 (chromium). Chasse ponctuelle : 8 autres graines, de 17 à 41 marques glissées chacune, aucune erreur.
+
 ## 2026-12-07 — Animer : caps de R-01 dans la vue
 
 - **Implémenté** (volet « Robot », docs/39 § 10.3) : chaque « Se tourner » est dessiné en flèche au sol, là où R‑01 se tient à ce point du trajet ; sa pointe se glisse pour tourner le cap (5°, Ctrl : 1°), écrit au relâcher en une étape, Échap le rend. Les marques du trajet (destinations, caps) viennent d'une seule fonction pure, `routeMarks` (`guides.ts`), pour le dessin comme pour la prise au pointeur. Pas de changement de schéma.
