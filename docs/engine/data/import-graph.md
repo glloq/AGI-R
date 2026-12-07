@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 517 modules TypeScript, 118545 lignes.
-- Arêtes entre modules : 1557 statiques, 221 dynamiques (`import()`), 507 de types seuls (effacées au build).
+- 520 modules TypeScript, 119379 lignes.
+- Arêtes entre modules : 1564 statiques, 221 dynamiques (`import()`), 511 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,9 +12,9 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 86 lignes"]
-  apps["apps<br/>135 modules · 40801 lignes"]
+  apps["apps<br/>137 modules · 41433 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>184 modules · 31936 lignes"]
+  content["content<br/>185 modules · 32138 lignes"]
   core["core<br/>11 modules · 1110 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1100 lignes"]
@@ -23,11 +23,11 @@ flowchart LR
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|3| audio
-  apps -->|342 · 12 dyn. · 89 types| content
+  apps -->|344 · 12 dyn. · 91 types| content
   apps -->|13 · 1 types| core
   apps -->|15 · 3 types| geometry
   apps -->|10 · 34 dyn. · 6 types| loading
-  apps -->|26 · 30 dyn. · 24 types| rendering
+  apps -->|27 · 30 dyn. · 24 types| rendering
   apps -->|58 · 1 dyn. · 27 types| runtime
   audio -.-|1 types| content
   audio -->|1| runtime
@@ -51,11 +51,11 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | (racine) | apps | 1 | 7 | 0 |
 | (racine) | loading | 4 | 1 | 0 |
 | apps | audio | 3 | 0 | 0 |
-| apps | content | 342 | 12 | 89 |
+| apps | content | 344 | 12 | 91 |
 | apps | core | 13 | 0 | 1 |
 | apps | geometry | 15 | 0 | 3 |
 | apps | loading | 10 | 34 | 6 |
-| apps | rendering | 26 | 30 | 24 |
+| apps | rendering | 27 | 30 | 24 |
 | apps | runtime | 58 | 1 | 27 |
 | audio | content | 0 | 0 | 1 |
 | audio | runtime | 1 | 0 | 0 |
@@ -94,7 +94,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/session.ts` | 1606 | 45 | 6 |
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
 | `apps/automation-editor/reactions-panel.ts` | 1550 | 20 | 1 |
-| `apps/sandbox-editor.ts` | 1526 | 31 | 1 |
+| `apps/sandbox-editor.ts` | 1530 | 32 | 1 |
 | `runtime/terminal-engine.ts` | 1334 | 3 | 2 |
 | `apps/object-panel.ts` | 1258 | 23 | 1 |
 | `content/room.ts` | 1246 | 17 | 55 |
@@ -124,7 +124,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/dom.ts` | 27 |
 | `rendering/kit/parts.ts` | 27 |
 | `content/asset-kit.ts` | 26 |
-| `apps/icons.ts` | 23 |
+| `apps/icons.ts` | 24 |
 | `content/terminals.ts` | 21 |
 | `content/reactions.ts` | 20 |
 | `content/level-settings.ts` | 19 |

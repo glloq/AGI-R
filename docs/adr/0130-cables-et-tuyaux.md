@@ -1,6 +1,6 @@
 # ADR 0130 — Câbles et tuyaux : tubes générés, un appel de dessin, validation à la demande
 
-Date : 2026-12-07. Statut : **accepté** (décisions de l'auteur : voie B, palettes fermées, décor sans collision, demi-tubes plaqués). Lot T0 implémenté et testé (unitaire, navigateur en rendu logiciel), non qualifié sur matériel. Étude : [docs/55](../55-cables-et-tuyaux.md). Suite de l'[ADR 0128](0128-traces-et-lignes-au-sol.md) (lignes au sol).
+Date : 2026-12-07. Statut : **accepté** (décisions de l'auteur : voie B, palettes fermées, décor sans collision, demi-tubes plaqués). Lots T0 et T1 implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel. Étude : [docs/55](../55-cables-et-tuyaux.md). Suite de l'[ADR 0128](0128-traces-et-lignes-au-sol.md) (lignes au sol).
 
 ## Contexte
 
@@ -32,6 +32,8 @@ On veut maintenant des câbles et des tuyaux qui courent sur toutes les surfaces
 - **Mesuré** (T0) : la salle chargée, 15 câbles et 6 tuyaux, coûte **776 triangles** (6 000 estimés sans les économies) et **1 appel de dessin**. Elle est générée en 0,8 ms (médiane en Node).
 - **Mesuré** : la voie B fait passer le premier téléchargement de 401,7 à **401,5 ko gz**. Le module des tracés, chargé à la demande, grossit de 2,45 ko gz, et le schéma complet (1,3 ko gz) est à la demande lui aussi. Un tracé invalide dans un niveau du jeu est ignoré, au lieu de faire refuser le niveau.
 - Le câble passe par ses points avec un angle vif à chacun, au lieu de la courbe de Catmull-Rom prévue : une courbe aurait demandé des anneaux le long des murs pour un gain invisible.
+- **Mesuré** (T1) : l'outil « Tracé » ajoute 4,4 ko gz au morceau d'édition du Lab, chargé à la demande ; le jeu ne change pas. Il compose deux outils, lignes au sol et tubes, au lieu de tout fondre en un seul : chacun garde son état, la composition fusionne les aperçus (les lignes de l'un, les tubes de l'autre) et les repères.
+- Un point de tuyau qu'on fait glisser n'est pas remis à angle droit : ses segments voisins peuvent devenir obliques. L'auteur repose le point, ou corrige au clic suivant.
 - Les données d'un tube restent petites : 32 points au plus, environ 300 octets en JSON.
 
 ## Alternatives écartées

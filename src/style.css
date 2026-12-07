@@ -442,6 +442,14 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .line-bar select { width: auto; min-width: 0; height: 26px; margin: 0; padding: 0 4px; font-size: 12px; }
 .line-bar button.has-icon { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; }
 .line-bar button[hidden] { display: none; }
+.route-profiles { display: inline-flex; gap: 0; }
+.route-profiles[hidden] { display: none; }
+.route-profiles button { height: 26px; margin: 0; padding: 0 8px; border-radius: 0; font-size: 12px; }
+.route-profiles button:first-child { border-radius: 4px 0 0 4px; }
+.route-profiles button:last-child { border-radius: 0 4px 4px 0; }
+.route-profiles button[aria-pressed="true"] { background: #d7a464; color: #111; }
+.line-avoid[hidden] { display: none; }
+.line-avoid input[type="range"] { width: 80px; }
 .line-bar-info { opacity: .8; font-variant-numeric: tabular-nums; }
 .line-avoid { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
 .line-avoid input { margin: 0; }

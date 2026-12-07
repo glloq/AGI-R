@@ -393,6 +393,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   }
 
   return {
+    bar,
     /** The tool is on (« Ligne au sol » in the tools of the view) or off. */
     setActive(on: boolean) {
       if (active === on) return;

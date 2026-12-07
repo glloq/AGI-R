@@ -23,7 +23,8 @@ import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { mountEntityFields, type Choice } from './entity-fields';
 import type { startSession } from './session';
 import { editPivotShown, setEditPivotShown } from './edit-pivot-pref';
-import { FLOOR_LINE_ICON, mountFloorLineTool } from './floor-line-tool';
+import { FLOOR_LINE_ICON } from './floor-line-tool';
+import { mountRouteTool } from './route-tool';
 import { reroute } from '../content/floor-line-avoid';
 import { isSlope } from '../runtime/terrain';
 export { sandboxEditorMarkup } from './studio-markup';
@@ -209,11 +210,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     <button class="has-icon" type="button" data-tool-mode="move" aria-label="Déplacer" title="Déplacer : flèches X (rouge), Y (vert), Z (bleu) sur un axe ; glisser l’objet au sol">${icon('move')}</button>
     <button class="has-icon" type="button" data-tool-mode="rotate" aria-label="Tourner" title="Tourner : clic sur un anneau ; l’anneau vertical tourne du pas de rotation, les autres d’un quart de tour (Maj : sens inverse)">${icon('rotate')}</button>
     <button class="has-icon" type="button" data-tool-mode="scale" aria-label="Échelle" title="Échelle : glisser une poignée X, Y ou Z, au pas de la grille">${icon('scale')}</button>
-    <button class="has-icon" type="button" data-tool-mode="line" aria-label="Ligne au sol" title="Ligne au sol : un clic par point de passage, Entrée pour terminer (T)">${FLOOR_LINE_ICON}</button>
+    <button class="has-icon" type="button" data-tool-mode="line" aria-label="Tracé" title="Tracé : ligne au sol, câble ou tuyau ; un clic par point de passage, Entrée pour terminer (T)">${FLOOR_LINE_ICON}</button>
     <button type="button" class="editor-keep has-icon" data-keep-all aria-pressed="false" aria-label="Garder les proportions" title="Garder les proportions de l’outil Échelle : les poignées et les dimensions de l’inspecteur changent les trois axes ensemble" hidden>${icon('ratio')}</button>`;
   stage.append(toolBar);
-  // « Ligne au sol » (docs/54, lot L1): its bar, its clicks and keys, through the editor's commit.
-  const lines = mountFloorLineTool(stage, {
+  // « Tracé » (docs/54 and 55): floor lines, cables and pipes; their bars, clicks and keys, through the editor's commit.
+  const lines = mountRouteTool(stage, {
     room: () => draft,
     commit: room => commit(room),
     ray: (x, y) => host.session().edit.ray(x, y),
@@ -228,6 +229,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const t = rayBox(origin, direction, item.position, item.size);
       return t !== undefined && t > 0 && t < distance;
     }),
+    // A tube is laid on any shown box but invisible volumes; hidden and cut-away objects let the click through.
+    surfaces: () => (draft?.entities ?? []).filter(item => item.structure !== 'trigger' && item.mechanism?.type !== 'zone'
+      && !hidden.has(item.id) && !host.session().edit.cutaway.has(item.id)),
     chose: () => select(undefined),
     leave: () => setTool('select'),
   });

@@ -1,6 +1,6 @@
 # 55 — Câbles et tuyaux : tracés en 3D sur le socle des lignes au sol
 
-Date : 2026-12-07. Statut : **lot T0 implémenté et testé** (unitaire, navigateur en rendu logiciel), non qualifié sur matériel ; T1 à T3 restent à faire. Décision : [ADR 0130](adr/0130-cables-et-tuyaux.md) (accepté). Socle : [docs/54](54-lignes-au-sol.md) et [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
+Date : 2026-12-07. Statut : **lots T0 et T1 implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; T2 et T3 restent à faire. Décision : [ADR 0130](adr/0130-cables-et-tuyaux.md) (accepté). Socle : [docs/54](54-lignes-au-sol.md) et [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
 
 Deuxième famille du système de **tracés**, après les lignes au sol (lots L0 à L3 faits). Les câbles et les tuyaux sont du **décor** dans un premier temps. Le format prévoit qu'un câble puisse plus tard montrer une liaison de signal (§ 8).
 
@@ -148,6 +148,21 @@ Ce sont les gestes des lignes au sol :
 - `Suppr` retire le point choisi, ou le tube entier s'il n'en reste que deux ;
 - changer la couleur, le rayon, le mou ou les colliers : une seule annulation.
 
+### 5.5 Ce que fait l'outil livré (lot T1)
+
+- **Bouton « Tracé »** (`T`) dans les outils de la vue ; trois boutons de profil en tête de sa barre : Ligne au sol, Câble, Tuyau. Choisir un tube ou une ligne passe sur son profil.
+- **Clic sur une surface** : le rayon vise les boîtes des objets montrés (pas les volumes invisibles ni les objets masqués ou découpés). La face vient de la normale de la boîte ; une face de biais (objet tourné) donne un point sans face, donc sans demi-tube. Aimant de 5 cm dans le plan de la surface, quel que soit le pas de la grille.
+- **Tuyau à 90°** : un clic ajoute un chemin parallèle aux axes, de 1 à 3 segments. D'abord le long des axes communs aux deux surfaces, puis vers la surface d'arrivée, puis sur elle. Un coin garde la face du départ tant qu'il est sur sa surface. Retour arrière retire tout ce qu'un clic a ajouté. `Maj` : segment libre.
+- **Câble** : il passe par les points cliqués ; « Mou » est un curseur de 0 à 0,5, lu au lâcher (une annulation).
+- **Diamètre** : câbles 10, 16, 24, 40 mm ; tuyaux 4, 6, 8, 12, 16, 24 cm. Changer le diamètre d'un tube posé décale ses points posés le long de leur normale : il reste contre ses surfaces.
+- **Poignées** : une croix 3D par point ; on la glisse, le point suit les surfaces sous le pointeur.
+- **Choisir un tube** : outil Sélection, ou Vue avec `Maj`. Le test rayon contre segment est analytique ; une surface devant le tube l'emporte.
+- **Diagnostics** : `data-route-profile`, `data-tube-draft`, `data-tube-selected`, `data-tube-path`, `data-tube-probe` → `data-tube-probe-screen`.
+- **Limites** :
+  - un point d'un tuyau qu'on fait glisser peut rendre ses segments voisins obliques : le tuyau n'est pas recalculé à angle droit ;
+  - un clic dans le vide (sans surface) ne pose rien : un point en l'air se règle après coup dans le JSON ;
+  - le Studio grandit de **+4,4 ko gz** (morceau d'édition du Lab chargé à la demande, 83,5 → 87,9 ko gz) ; le jeu ne change pas (401,5 ko gz).
+
 ## 6. Ce que le système ne fait pas en v56
 
 - **Collision** : les tubes sont du décor et le robot passe au travers. Un tuyau au sol sur le trajet du robot donne un avertissement dans la vérification du niveau.
@@ -186,13 +201,13 @@ Décidé avec l'auteur (voie B de l'étude, ADR 0130) :
 | `rendering/floor-lines.ts` | jeu, à la demande | valide les tracés, puis dessine les lignes et les tubes (un maillage et un matériau pour les tubes) |
 | `content/tubes-lab.ts` | Lab | scène de qualification « Câbles et tuyaux » |
 | `content/tube-route.ts` | Studio | pur : clic sur une surface avec sa normale, décalage, contrainte d'axe, test de clic sur un tube |
-| `apps/floor-line-tool.ts` → outil « Tracé » | Studio | profils dans la barre, poignées en 3D |
+| `apps/route-tool.ts`, `apps/tube-tool.ts`, `apps/floor-line-tool.ts` | Studio | outil « Tracé » : bascule de profil, outil des tubes (barre, croix en 3D), outil des lignes au sol |
 
 ## 10. Lots, tests et qualification
 
 | Lot | Contenu | Tests |
 |---|---|---|
 | **T0** ✅ | Schéma v56 et migration, validation (§ 7), générateur de tubes, rendu à la demande, scène de qualification du Lab | Unitaires : triangles par cas, portée droite en 2 anneaux, coudes sans retournement, déterminisme, limites du schéma ; navigateur : la scène compte 1 appel de dessin pour les tubes, la salle tient sans leur module. **Mesuré** : 776 triangles, 0,8 ms, +2,45 ko gz à la demande, jeu −0,2 ko (§ 4.5) |
-| **T1** | Outil « Tracé » : profils, clic sur surface et normale, tuyaux à 90°, mou, poignées, insertion, annulation | Unitaires de `tube-route` ; navigateur : poser un câble sur un mur et un plafond, un tuyau à 90°, glisser un point, annuler |
+| **T1** ✅ | Outil « Tracé » : profils, clic sur surface et normale, tuyaux à 90°, mou, poignées, insertion, annulation | Unitaires de `tube-route` (8) ; navigateur : un câble du sol au mur, un tuyau à 90° du sol au mur, glisser un point, changer le diamètre, annuler deux fois, supprimer, choisir d'un clic. **Mesuré** : Studio +4,4 ko gz à la demande, jeu inchangé (§ 5.5) |
 | **T2** | Avertissement « tuyau sur le trajet du robot », affichage dans le plan 2D et ligne « tracés » du Resource Monitor (avec L4) | Unitaires et navigateur |
 | **T3** | Ports des objets du kit ; tuyaux solides (une boîte par segment droit) ; câbles de signal, plafond de 8, test de lisibilité | À détailler après les mesures de T0 |

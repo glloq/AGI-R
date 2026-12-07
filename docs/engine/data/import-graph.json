@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 517,
- "lines": 118545,
+ "modules": 520,
+ "lines": 119379,
  "edges": {
-  "static": 1557,
-  "type": 507,
+  "static": 1564,
+  "type": 511,
   "dynamic": 221
  },
  "folders": [
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 135,
-   "lines": 40801
+   "modules": 137,
+   "lines": 41433
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 184,
-   "lines": 31936
+   "modules": 185,
+   "lines": 32138
   },
   {
    "folder": "core",
@@ -79,8 +79,8 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 342,
-   "type": 89,
+   "static": 344,
+   "type": 91,
    "dynamic": 12
   },
   {
@@ -107,7 +107,7 @@
   {
    "from": "apps",
    "to": "rendering",
-   "static": 26,
+   "static": 27,
    "type": 24,
    "dynamic": 30
   },
@@ -257,8 +257,8 @@
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1526,
-   "fanOut": 31,
+   "lines": 1530,
+   "fanOut": 32,
    "fanIn": 1
   },
   {
@@ -395,7 +395,7 @@
   },
   {
    "file": "apps/icons.ts",
-   "fanIn": 23
+   "fanIn": 24
   },
   {
    "file": "content/terminals.ts",
@@ -5197,6 +5197,23 @@
    ]
   },
   {
+   "file": "apps/route-tool.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/floor-line-tool.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/tube-tool.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "apps/sandbox-editor.ts",
    "imports": [
     {
@@ -5301,6 +5318,10 @@
     },
     {
      "to": "apps/floor-line-tool.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/route-tool.ts",
      "kind": "static"
     },
     {
@@ -6417,6 +6438,31 @@
     },
     {
      "to": "apps/layout.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/tube-tool.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/route-schema.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/tube-route.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/tube-mesh.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/icons.ts",
      "kind": "static"
     }
    ]
@@ -9623,6 +9669,19 @@
    "imports": [
     {
      "to": "content/texture-import.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/tube-route.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/route-schema.ts",
      "kind": "type"
     }
    ]

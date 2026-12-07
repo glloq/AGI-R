@@ -1,5 +1,32 @@
 # État du prototype AGI-R
 
+## Lot T1 : outil « Tracé », câbles et tuyaux posés dans Construire (2026-12-07)
+
+Branche `claude/gallant-mayer-9zjd4g`, après `419a1f9`. [docs/55 § 5.5](55-cables-et-tuyaux.md), [ADR 0130](adr/0130-cables-et-tuyaux.md).
+
+**État : T1 implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** T2 et T3 : à faire.
+
+- **Outil « Tracé »** (`T`, ex-« Ligne au sol ») : trois profils en tête de sa barre, Ligne au sol, Câble, Tuyau (`apps/route-tool.ts` compose l'outil des lignes au sol et celui des tubes).
+- **Tubes** (`apps/tube-tool.ts`) :
+  - clic sur toute surface montrée, par les boîtes des objets, avec la normale de la face ; centre décalé du rayon ; aimant de 5 cm le long de la surface ;
+  - tuyau à angle droit (1 à 3 segments par clic), `Maj` pour un segment libre ; câble par ses points, curseur « Mou » ;
+  - couleurs des palettes fermées, diamètre, colliers ; changer le diamètre garde le tube contre ses surfaces ;
+  - croix 3D sur les points à glisser le long des surfaces, Alt+clic pour insérer, Suppr, une annulation par geste ;
+  - Entrée ou double-clic termine, Retour arrière retire le dernier clic, Échap abandonne.
+- **Pur et testé** : `content/tube-route.ts` (surface et face sous un rayon, point décalé, chemin à angle droit, tube sous un rayon, insertion et retrait de points).
+- **Mesures** : Studio (morceau d'édition du Lab, à la demande) 83,5 → **87,9 ko gz** (+4,4) ; jeu **401,5 ko gz**, inchangé.
+- **Vérifications** :
+  - `npx vitest run` : 3 363 réussis, 2 ignorés (8 nouveaux dans `tests/tube-route.test.ts`) ;
+  - typecheck, lint, `audit:imports` (520 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur : `tube-tool.spec.ts` (câble du sol au mur, tuyau à 90°, glisser un point, diamètre, deux annulations, suppression, choix d'un clic) et les tests des lignes au sol : réussis ; suite complète : en cours au moment du commit, résultat dans le commit suivant.
+- **Limites** :
+  - un point de tuyau glissé peut rendre ses segments voisins obliques ;
+  - pas de point en l'air au clic (il faut une surface) ;
+  - toujours sans collision, sans suivi d'un objet déplacé, absent du plan 2D (T2, T3).
+- **Suite** : T2 (avertissement « tuyau sur le trajet du robot », plan 2D, Resource Monitor avec L4).
+
+  Prochain ADR libre : **0131**.
+
 ## Lot T0 : câbles et tuyaux, tubes générés en un appel de dessin (2026-12-07)
 
 Branche `claude/gallant-mayer-9zjd4g`, après `75cd193`. [docs/55](55-cables-et-tuyaux.md), [ADR 0130](adr/0130-cables-et-tuyaux.md) (accepté).

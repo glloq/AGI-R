@@ -33,7 +33,7 @@ test('ligne au sol : tracer, choisir, déplacer un point, recolorer, annuler, su
   await view.focus();
   await page.keyboard.press('t');
   await expect(view).toHaveAttribute('data-edit-tool', 'line');
-  await expect(page.locator('.line-bar')).toBeVisible();
+  await expect(page.locator('.line-bar[aria-label="Ligne au sol"]')).toBeVisible();
 
   // Blue, then three clicks on the quay's floor, Entrée: a new blue line, chosen.
   await page.locator('[data-line-color="blue"]').click();
