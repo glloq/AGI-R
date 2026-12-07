@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 452,
- "lines": 97797,
+ "modules": 453,
+ "lines": 98039,
  "edges": {
-  "static": 1315,
-  "type": 445,
+  "static": 1318,
+  "type": 446,
   "dynamic": 207
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 117,
-   "lines": 31278
+   "lines": 31303
   },
   {
    "folder": "audio",
@@ -40,8 +40,8 @@
   },
   {
    "folder": "rendering",
-   "modules": 88,
-   "lines": 24172
+   "modules": 89,
+   "lines": 24389
   },
   {
    "folder": "runtime",
@@ -145,7 +145,7 @@
    "from": "rendering",
    "to": "content",
    "static": 44,
-   "type": 60,
+   "type": 61,
    "dynamic": 0
   },
   {
@@ -201,8 +201,8 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1727,
-   "fanOut": 45,
+   "lines": 1749,
+   "fanOut": 46,
    "fanIn": 1
   },
   {
@@ -219,7 +219,7 @@
   },
   {
    "file": "apps/session.ts",
-   "lines": 1433,
+   "lines": 1434,
    "fanOut": 43,
    "fanIn": 6
   },
@@ -611,8 +611,8 @@
  ],
  "reach": {
   "game": {
-   "modules": 175,
-   "lines": 35634,
+   "modules": 176,
+   "lines": 35876,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -721,6 +721,7 @@
     "rendering/lease.ts",
     "rendering/lit-material.ts",
     "rendering/metrics.ts",
+    "rendering/outline.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
     "rendering/pushed-shadows.ts",
@@ -793,8 +794,8 @@
    ]
   },
   "player": {
-   "modules": 174,
-   "lines": 36371,
+   "modules": 175,
+   "lines": 36613,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -902,6 +903,7 @@
     "rendering/lease.ts",
     "rendering/lit-material.ts",
     "rendering/metrics.ts",
+    "rendering/outline.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
     "rendering/pushed-shadows.ts",
@@ -974,8 +976,8 @@
    ]
   },
   "lab": {
-   "modules": 181,
-   "lines": 37848,
+   "modules": 182,
+   "lines": 38090,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1092,6 +1094,7 @@
     "rendering/lease.ts",
     "rendering/lit-material.ts",
     "rendering/metrics.ts",
+    "rendering/outline.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
     "rendering/pushed-shadows.ts",
@@ -1163,7 +1166,7 @@
   },
   "studio2d": {
    "modules": 73,
-   "lines": 17215,
+   "lines": 17239,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1242,8 +1245,8 @@
    ]
   },
   "benchmark": {
-   "modules": 160,
-   "lines": 34461,
+   "modules": 161,
+   "lines": 34703,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1339,6 +1342,7 @@
     "rendering/lease.ts",
     "rendering/lit-material.ts",
     "rendering/metrics.ts",
+    "rendering/outline.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
     "rendering/pushed-shadows.ts",
@@ -1409,8 +1413,8 @@
    ]
   },
   "session": {
-   "modules": 155,
-   "lines": 33688,
+   "modules": 156,
+   "lines": 33930,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1501,6 +1505,7 @@
     "rendering/lease.ts",
     "rendering/lit-material.ts",
     "rendering/metrics.ts",
+    "rendering/outline.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
     "rendering/pushed-shadows.ts",
@@ -10048,6 +10053,10 @@
     {
      "to": "rendering/fixed-lights.ts",
      "kind": "static"
+    },
+    {
+     "to": "rendering/outline.ts",
+     "kind": "static"
     }
    ]
   },
@@ -10083,6 +10092,19 @@
   {
    "file": "rendering/model-preview.ts",
    "imports": []
+  },
+  {
+   "file": "rendering/outline.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/lit-material.ts",
+     "kind": "static"
+    }
+   ]
   },
   {
    "file": "rendering/print-motion.ts",
@@ -10499,6 +10521,10 @@
     },
     {
      "to": "rendering/renderer-pool.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/outline.ts",
      "kind": "static"
     },
     {

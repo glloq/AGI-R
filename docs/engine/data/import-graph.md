@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 452 modules TypeScript, 97797 lignes.
-- Arêtes entre modules : 1315 statiques, 207 dynamiques (`import()`), 445 de types seuls (effacées au build).
+- 453 modules TypeScript, 98039 lignes.
+- Arêtes entre modules : 1318 statiques, 207 dynamiques (`import()`), 446 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,12 +12,12 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 86 lignes"]
-  apps["apps<br/>117 modules · 31278 lignes"]
+  apps["apps<br/>117 modules · 31303 lignes"]
   audio["audio<br/>2 modules · 202 lignes"]
   content["content<br/>165 modules · 27656 lignes"]
   core["core<br/>10 modules · 1002 lignes"]
   loading["loading<br/>18 modules · 931 lignes"]
-  rendering["rendering<br/>88 modules · 24172 lignes"]
+  rendering["rendering<br/>89 modules · 24389 lignes"]
   runtime["runtime<br/>50 modules · 12470 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
@@ -32,7 +32,7 @@ flowchart LR
   content -->|2 · 2 types| core
   loading -->|12 · 1 types| content
   loading -.-|2 types| core
-  rendering -->|44 · 60 types| content
+  rendering -->|44 · 61 types| content
   rendering -.-|1 types| core
   rendering -->|2| loading
   rendering -->|21 · 12 types| runtime
@@ -57,7 +57,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | content | core | 2 | 0 | 2 |
 | loading | content | 12 | 0 | 1 |
 | loading | core | 0 | 0 | 2 |
-| rendering | content | 44 | 0 | 60 |
+| rendering | content | 44 | 0 | 61 |
 | rendering | core | 0 | 0 | 1 |
 | rendering | loading | 2 | 0 | 0 |
 | rendering | runtime | 21 | 0 | 12 |
@@ -68,12 +68,12 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 175 | 35634 | oui |
-| player | `apps/play.ts` | 174 | 36371 | oui |
-| lab | `apps/lab.ts` | 181 | 37848 | oui |
-| studio2d | `apps/studio.ts` | 73 | 17215 | oui |
-| benchmark | `apps/benchmark.ts` | 160 | 34461 | oui |
-| session | `apps/session.ts` | 155 | 33688 | oui |
+| game | `game.ts` | 176 | 35876 | oui |
+| player | `apps/play.ts` | 175 | 36613 | oui |
+| lab | `apps/lab.ts` | 182 | 38090 | oui |
+| studio2d | `apps/studio.ts` | 73 | 17239 | oui |
+| benchmark | `apps/benchmark.ts` | 161 | 34703 | oui |
+| session | `apps/session.ts` | 156 | 33930 | oui |
 | boot | `main.ts` | 6 | 407 | non |
 
 ## Modules les plus gros
@@ -82,10 +82,10 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 |---|---|---|---|
 | `rendering/kit/assets.ts` | 2645 | 5 | 2 |
 | `runtime/world.ts` | 2590 | 48 | 6 |
-| `rendering/view.ts` | 1727 | 45 | 1 |
+| `rendering/view.ts` | 1749 | 46 | 1 |
 | `apps/automation-editor/reactions-panel.ts` | 1550 | 20 | 1 |
 | `apps/sandbox-editor.ts` | 1443 | 26 | 1 |
-| `apps/session.ts` | 1433 | 43 | 6 |
+| `apps/session.ts` | 1434 | 43 | 6 |
 | `apps/animation-editor/index.ts` | 1420 | 23 | 1 |
 | `runtime/terminal-engine.ts` | 1334 | 3 | 2 |
 | `apps/object-panel.ts` | 1258 | 23 | 1 |

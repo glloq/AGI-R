@@ -15,6 +15,7 @@ import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-
 import { needsLights } from './lit-material';
 import { darkRoom, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
+import { Outlines, outlinedEntity } from './outline';
 import { applyReflections, installSpecularReflections } from './reflections';
 import { releaseLinkedShaders } from './shader-release';
 import { hasReflectionEnvironment, reflectionEnvironment } from './reflection-environment';
@@ -197,6 +198,8 @@ export class View {
   /** Which lights got a shadow slot in the current profile (sun, robot lamp, room lights). */
   /** The static decor was built cut for the lamps lit at the vertices (docs/engine/22). */
   private staticCut = false;
+  /** Ink outline of the objects, when the view draws it. */
+  private readonly outlines = new Outlines();
 
   /**
    * Builds the merged static decor. When the profile lights lamps at the vertices, the large
@@ -207,7 +210,10 @@ export class View {
     const lamps = this.roomLights.fixable;
     this.staticCut = lamps.length > 0;
     this.staticMeshes = this.kit.buildStatic(this.statics, this.staticCut ? { maxEdge: FIXED_GRID, wanted: reachedByLamps(lamps) } : undefined);
-    for (const mesh of this.staticMeshes) this.scene.add(mesh);
+    for (const mesh of this.staticMeshes) {
+      this.scene.add(mesh);
+      this.outlines.add(mesh);
+    }
     this.reflectionsDirty = true;
   }
 
@@ -267,6 +273,13 @@ export class View {
   steadyIndicators = false;
   /** Increments when the view needs a new frame for reasons outside the world (resize, model, shadows). */
   get revision() { return this.changes; }
+  /** Whether the ink outline of the objects is drawn (a preference of the player, « Réglages »). */
+  get outlined() { return this.outlines.material.visible; }
+  set outlined(on: boolean) {
+    if (this.outlines.material.visible === on) return;
+    this.outlines.material.visible = on;
+    this.changes++;
+  }
   /** Run of the background shader warm-up; a new run or dispose() stops the previous one. */
   private warmRun = 0;
   /** Light sets to warm (set by the session), kept for the robot model that arrives later. */
@@ -408,6 +421,7 @@ export class View {
     // Shadow maps are cached (rendered only when the room changes): R-01 stays out of them, or
     // its shadow would stay where it was. Its own soft shadow follows it (ContactShadows).
     this.noCachedShadow(this.robot);
+    this.outlines.add(this.robot);
     this.beam.frustumCulled = false;
     this.scene.add(this.robot, this.beam);
 
@@ -543,6 +557,7 @@ export class View {
       this.height = height;
       this.camera.aspect = width / height;
       this.renderer.setSize(width, height, false);
+      this.outlines.setViewport(hostWidth, hostHeight, height);
       // The terminal's split view (docs/47 § 5): the picture's centre moves right, under the text.
       this.appliedShift = this.lensShift;
       this.appliedRise = this.lensRise;
@@ -749,6 +764,8 @@ export class View {
     // The spotlight is parented to the robot. In first person its housing is hidden independently.
     this.placeholder.visible = !hideRobot;
     this.expose('viewMode', look.cinematic ? 'cinematic' : look.firstPerson ? 'robot' : 'orbit');
+    this.expose('outline', this.outlined ? String(this.outlines.hulls) : 'off');
+    this.expose('outlineMs', this.outlines.ms.toFixed(1));
     // Mirror, lens, prism and filter meshes live on their own layer (seen by the view and the projector's shadow only).
     for (const entity of world.room.entities) {
       const type = entity.mechanism?.type;
@@ -979,6 +996,7 @@ export class View {
         item.lit = undefined;
       }
       this.scene.add(replacement);
+      if (outlinedEntity(item.entity)) this.outlines.add(replacement);
       this.reflectionsDirty = true;
       count++;
     }
@@ -994,6 +1012,7 @@ export class View {
       const replacement = prepare(item.entity, made.object);
       replacement.position.set(...item.entity.position);
       this.scene.add(replacement);
+      if (outlinedEntity(item.entity)) this.outlines.add(replacement);
       this.reflectionsDirty = true;
       packed.push({ entity: item.entity, object: replacement, own });
       count++;
@@ -1010,6 +1029,7 @@ export class View {
       replacement.position.set(...entity.position);
       this.packed.push({ entity, object: replacement, own });
       this.scene.add(replacement);
+      if (outlinedEntity(entity)) this.outlines.add(replacement);
       this.reflectionsDirty = true;
       count++;
     }
@@ -1257,6 +1277,7 @@ export class View {
     }
     this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}) });
     this.scene.add(object);
+    if (outlinedEntity(entity)) this.outlines.add(object);
     this.reflectionsDirty = true;
     return true;
   }
@@ -1646,7 +1667,7 @@ export class View {
           this.lamp.visible = withLamp;
           spots.forEach((spot, index) => { spot.visible = index < count; });
           // The mesh alone, lit by the lights of the whole scene.
-          pending = this.renderer.compileAsync(mesh, this.camera, this.scene);
+          pending = this.outlines.without(mesh, () => this.renderer.compileAsync(mesh, this.camera, this.scene));
         } finally {
           this.lamp.visible = lampNow;
           spots.forEach((spot, index) => { spot.visible = spotsNow[index]!; });
@@ -1680,6 +1701,7 @@ export class View {
   }
 
   dispose() {
+    this.outlines.dispose();
     this.debug?.overlay.dispose();
     this.pivot?.dispose();
     this.disposed = true;

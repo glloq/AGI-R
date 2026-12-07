@@ -91,6 +91,29 @@ export function adaptiveResolution(on?: boolean): boolean {
   return adaptive;
 }
 
+const outlineKey = 'agi-r-object-outline';
+let outline: boolean | undefined;
+
+/**
+ * Ink outline around the objects (rendering/outline.ts): part of the look of the game, on unless
+ * the player turns it off. `?outline=0` or `?outline=1` in the address wins over the stored choice
+ * (measurements compare the same room with and without it).
+ */
+export function objectOutline(on?: boolean): boolean {
+  if (on !== undefined) {
+    outline = on;
+    try { localStorage.setItem(outlineKey, on ? 'on' : 'off'); } catch { /* this page only */ }
+    return on;
+  }
+  if (outline === undefined) {
+    let asked: string | null = null;
+    try { asked = new URLSearchParams(location.search).get('outline'); } catch { /* no address */ }
+    if (asked === '0' || asked === '1') outline = asked === '1';
+    else try { outline = localStorage.getItem(outlineKey) !== 'off'; } catch { outline = true; }
+  }
+  return outline;
+}
+
 /**
  * « Animations réduites » (docs/36): R-01 keeps its success and failure reactions only (no
  * waiting, sleep, vertigo or shivers). Remembered by the browser; by default, the system's
@@ -123,6 +146,7 @@ const PREFERENCES = [
   { data: 'sound', label: 'Sons (commandes, portes, plaques, réponses)', value: soundEnabled },
   { data: 'terminal-typing', label: 'Texte des terminaux lettre par lettre (un clic ou Espace l’affiche d’un coup)', value: terminalTyping },
   { data: 'reduced-motion', label: 'Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)', value: reducedAnimations },
+  { data: 'object-outline', label: 'Contour noir autour des objets', value: objectOutline },
   { data: 'adaptive-resolution', label: 'Résolution adaptative (sur une machine lente : moins de netteté plutôt que moins d’images)', value: adaptiveResolution },
 ] as const;
 
