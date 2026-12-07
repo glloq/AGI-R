@@ -190,3 +190,63 @@ test('Meshs : Symétrie X — peindre la face droite peint aussi la gauche (pipe
   await expect(message).toContainText('Couleur prélevée : #aa2211');
   await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Pinceau/);
 });
+
+test('Meshs : palette fixée du niveau (v48) — fixer, ajouter, retirer, gardée avec la salle, libérer', async ({ page }) => {
+  await openMeshs(page);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="paint"]').click();
+  const bar = page.locator('[data-mesh-tools]');
+  const message = page.locator('[data-mesh-message]');
+  /** A control of the bar, from « ⋯ » when the bar is too narrow for it. */
+  const reveal = async (selector: string) => {
+    const control = bar.locator(selector);
+    if (!await control.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+    return control;
+  };
+  const press = async (action: string) => (await reveal(`[data-mesh-action="${action}"]`)).click();
+  const level = bar.locator('.is-level');
+  const computed = await level.locator('[data-mesh-paint-swatch]').count();
+  expect(computed).toBeGreaterThan(0);
+  await expect(level).toHaveAttribute('aria-label', 'Couleurs du niveau');
+
+  // Fixed: the same colours, now the room's palette.
+  await press('palette-fix');
+  await expect(message).toContainText(`Palette du niveau fixée : ${computed} couleur(s)`);
+  await expect(level).toHaveAttribute('aria-label', 'Palette fixée du niveau');
+  await expect(level.locator('[data-mesh-paint-swatch]')).toHaveCount(computed);
+
+  // A free colour added: one swatch more; a signal colour refused.
+  await (await reveal('[data-mesh-tool="paint-color"]')).fill('#123456');
+  await press('palette-add');
+  await expect(message).toContainText('#123456 ajoutée');
+  await expect(level.locator('[data-mesh-paint-swatch="123456"]')).toHaveCount(1);
+  await bar.locator('.is-signal [data-mesh-paint-swatch]').first().click({ force: true });
+  await press('palette-add');
+  await expect(message).toContainText('réservée aux témoins');
+  await expect(level.locator('[data-mesh-paint-swatch]')).toHaveCount(computed + 1);
+
+  // Kept with the room: closed and opened again, the palette is still the fixed one.
+  const atelier = page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' });
+  await atelier.click();
+  await expect(page.locator('[data-mesh-dock]')).toBeHidden();
+  await atelier.click();
+  await page.locator('[data-mesh-mode="paint"]').click();
+  await expect(level).toHaveAttribute('aria-label', 'Palette fixée du niveau');
+  await expect(level.locator('[data-mesh-paint-swatch="123456"]')).toHaveCount(1);
+
+  // « Palette du niveau » only: strict, the industrial base leaves; the colour removed is replaced.
+  await (await reveal('[data-mesh-palette-only]')).click();
+  await expect(bar.locator('.is-industrial')).toHaveCount(0);
+  await (await reveal('.is-level [data-mesh-paint-swatch="123456"]')).click();
+  await press('palette-remove');
+  await expect(message).toContainText('#123456 retirée');
+  await expect(message).toContainText('ramenée');
+  await expect(level.locator('[data-mesh-paint-swatch="123456"]')).toHaveCount(0);
+  await (await reveal('[data-mesh-palette-only]')).click();
+
+  // Released: the palette follows the room's colours again.
+  await press('palette-release');
+  await expect(message).toContainText('Palette libérée');
+  await expect(level).toHaveAttribute('aria-label', 'Couleurs du niveau');
+  await expect(bar.locator('[data-mesh-action="palette-fix"]')).toHaveCount(1);
+});

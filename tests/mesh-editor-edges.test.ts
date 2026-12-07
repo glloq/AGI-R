@@ -334,7 +334,9 @@ describe('atelier Meshs : mode Arête', () => {
     expect(model.connectVertices()).toBe(true);
     expect(model.activeMesh!.faces).toHaveLength(faces + 2);
     expect(model.message).toContain('les deux images reliées');
-    expect(model.selection.vertices).toHaveLength(4);
+    // The point on X = 0 is its own image: chosen once (three points, no double).
+    expect(model.selection.vertices).toHaveLength(3);
+    expect(new Set(model.selection.vertices).size).toBe(3);
     model.undo();
     expect(model.activeMesh!.faces).toHaveLength(faces);
     // Without Symétrie X: one face cut.

@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Palette fixée du niveau (salle v48) ; correctif « Relier » en symétrie
+
+- **Implémenté** : une salle peut fixer sa palette (`palette`, 1 à 16 couleurs, schéma v48, migration v47 → v48 à l’identique). En Peinture, l’atelier Meshs a quatre boutons : « Fixer la palette », « + Couleur », « − Couleur » et « Libérer ». Ces changements passent par l’éditeur de salle (validés, une étape de son historique). Une palette fixée est stricte : « Palette du niveau » n’accepte qu’elle, sans la palette industrielle. Les refus sont expliqués : couleur de signal, nuance déjà présente, palette pleine. Docs : docs/49 § 7.5 bis et ADR 0104.
+- **Correctif** : « Relier deux sommets » en Symétrie, avec un point sur le plan, mettait ce point deux fois dans la sélection. La chasse aléatoire l’a trouvé une fois décalée par la nouvelle commande. L’ancien test vérifiait 4 points ; il en vérifie maintenant 3, sans doublon.
+- **Testé** :
+  - `tests/mesh-level-palette.test.ts` (4) ;
+  - `mesh-editor-chaos.test.ts` : nouvelle commande « palette », 30/30 ;
+  - `mesh-editor-edges.test.ts` : 17/17 ;
+  - e2e `meshs-paint.spec.ts` : 5/5, dont « palette fixée du niveau » (fixer, ajouter, refus d’un signal, gardée en rouvrant l’atelier, stricte, retirer, libérer) ;
+  - e2e `meshs-symmetry` et `meshs-edges` réussis.
+- **Limites** : pas de mesure de performance, car rien n’est calculé par image. La palette ne se règle que dans Meshs ; les couleurs de Construire ne la proposent pas encore.
+
 ## 2026-12-06 — Modèles de gestes avec les yeux : « Clin d’œil », « S’assoupit »
 
 - **Implémenté** : deux modèles de départ dans « Nouveau geste » (Animer), qui se servent du canal « Yeux : fermer » (v47). « Clin d’œil » penche la tête et ferme les yeux 0,2 s. « S’assoupit » laisse tomber la tête, ferme les yeux, puis se réveille d’un sursaut (2,2 s). « Salut » reste le modèle par défaut. Docs : docs/36 § 12.3 et § 12.9.

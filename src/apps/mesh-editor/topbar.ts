@@ -319,10 +319,19 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
         paintMirror.setAttribute('aria-pressed', String(model.paintMirror));
         nameMirrors();
         add(2, group(paintMirror, mirrorAxis));
-        const { level, signals, industrial } = model.palette;
-        add(1, level.length ? swatches(level, 'Couleurs du niveau', 'level') : hint('Le niveau n’a pas encore de couleurs : palette industrielle.'));
+        const { level, signals, industrial, fixed } = model.palette;
+        add(1, level.length ? swatches(level, fixed ? 'Palette fixée du niveau' : 'Couleurs du niveau', 'level') : hint('Le niveau n’a pas encore de couleurs : palette industrielle.'));
+        // The level's palette as its author wants it (v48): kept with the room, one step of its history.
+        // Less used than the colour itself: folded into « ⋯ » first.
+        add(3, fixed
+          ? group(act('+ Couleur', () => model.editPalette('add'), 'Ajouter la couleur du pinceau à la palette fixée du niveau (16 au plus ; pas une couleur de signal ni une nuance déjà là)', 'palette-add'),
+            act('− Couleur', () => model.editPalette('remove'), 'Retirer la couleur du pinceau de la palette fixée du niveau', 'palette-remove'),
+            act('Libérer', () => model.editPalette('release'), 'Libérer la palette : elle suit de nouveau les couleurs que la salle utilise', 'palette-release'))
+          : group(act('Fixer la palette', () => model.editPalette('fix'), 'Fixer la palette du niveau : ces couleurs, gardées avec la salle, deviennent la palette stricte du niveau (« Palette du niveau » n’accepte plus qu’elles)', 'palette-fix'),
+            act('+ Couleur', () => model.editPalette('add'), 'Fixer la palette avec la couleur du pinceau en plus', 'palette-add')));
         add(2, swatches(signals, 'Couleurs de signal (réservées aux témoins)', 'signal'));
-        add(3, swatches(industrial, 'Palette industrielle', 'industrial'));
+        // A fixed palette, strict, leaves the industrial base aside.
+        if (!(fixed && model.paletteOnly && level.length)) add(3, swatches(industrial, 'Palette industrielle', 'industrial'));
         add(2, group(paletteOnly, ...(model.paletteOnly ? [] : [paintColor])));
         // The brush's radius: faces or points around the touch (not for « Élément », which paints all).
         if (!model.paintObject) add(2, group(h('span', { className: 'mesh-note', textContent: 'Rayon' }), brushRadius));
@@ -395,7 +404,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   /** What the bar's content depends on: a drag that only moves geometry redraws nothing. */
   const context = () => {
     const { selection } = model;
-    const paint = model.mode === 'paint' ? [model.color, model.paletteOnly, model.paintObject, model.paintMirror, model.mirrorAxis, model.palette.level.length] : model.mode === 'model' ? [model.modelMirror, model.mirrorAxis] : model.mode === 'optimize' ? [model.offPalette()] : [];
+    const paint = model.mode === 'paint' ? [model.color, model.paletteOnly, model.paintObject, model.paintMirror, model.mirrorAxis, model.palette.level.map(item => item.color).join(), model.palette.fixed] : model.mode === 'model' ? [model.modelMirror, model.mirrorAxis] : model.mode === 'optimize' ? [model.offPalette()] : [];
     return [model.mode, model.element, ...paint, selection.nodes.length, model.active?.kind ?? '', !!model.activeMesh, selection.faces.length > 0, Math.min(3, selection.vertices.length), model.edges.length > 0, model.asset.nodes.length > 0, bar.clientWidth].join('|');
   };
 

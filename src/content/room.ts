@@ -562,7 +562,9 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 47;
+export const ROOM_SCHEMA_VERSION = 48;
+/** Colours an author may fix as the level's palette (v48, docs/49 § 7.5 bis). */
+export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -931,8 +933,16 @@ function toV47(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 47 };
 }
 
+/**
+ * v47 → v48 (docs/49 § 7.5 bis): a room may fix its palette (`palette`, the colours its objects
+ * should share). New and optional: the document is unchanged.
+ */
+function toV48(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 48 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47, toV48] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -992,6 +1002,7 @@ function upgrade(document: Record<string, unknown>) {
  * v44 → v45 adds the sounds of gesture keys (docs/36 § 12.6).
  * v45 → v46 adds ten moods to « Réagir » (docs/36 § 12.8).
  * v46 → v47 adds the eyes channel of gesture keys (docs/36 § 12.9).
+ * v47 → v48 adds the palette an author may fix for the level (docs/49 § 7.5 bis).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
@@ -1366,6 +1377,12 @@ export const roomDocumentSchema = z.strictObject({
   terminals: z.optional(terminalsSchema),
   /** Their test scenarios (v36): Lab data, removed from a level exported for the game. */
   terminalScenarios: z.optional(terminalScenariosSchema),
+  /**
+   * Palette of the level fixed by its author (v48, docs/49 § 7.5 bis): the colours its objects
+   * should share, offered first in the Meshs atelier's « Peinture ». Absent: the palette is
+   * computed from the colours the room uses. Presentation only, never read by the simulation.
+   */
+  palette: z.optional(list(color, 1, MAX_LEVEL_PALETTE).check(z.refine(colors => new Set(colors.map(item => item.toLowerCase())).size === colors.length, 'Couleur en double dans la palette.'))),
 }).check(z.superRefine((room, context) => {
   validateTerminals(room, (path, message) => context.addIssue({ code: 'custom', path, message }));
   validateAnimations(room, entity => entity.mechanism && signalKind(entity.mechanism), (path, message) => context.addIssue({ code: 'custom', path, message }));

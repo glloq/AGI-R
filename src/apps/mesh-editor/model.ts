@@ -22,7 +22,7 @@ import {
   mirror, mirrorFollow, mirrorImages, moveAlongNormals, reflect, type MirrorAxis, symmetrize, paintFaces, paintVertices, removeDegenerate, removeIsolated, replaceColor, rotateVertices, scaleVertices, setMaterial, setSmooth, snapColors, translateVertices, unifyWinding,
 } from '../../geometry/operations';
 import { buildPrimitive, primitives, type PrimitiveId } from '../../geometry/primitives';
-import { allowedColors, levelPalette, signalOf, type LevelPalette } from '../../content/mesh-palette';
+import { addToPalette, allowedColors, colorName, fixPalette, levelPalette, removeFromPalette, signalOf, type LevelPalette, type PaletteEdit } from '../../content/mesh-palette';
 import { diagnose } from '../../geometry/diagnostics';
 import { facesWithoutUv, projectBox, projectCylinder, projectPlanar } from '../../geometry/uv';
 
@@ -1301,7 +1301,8 @@ export class MeshEditorModel {
       const other = connectVertices(result.mesh, ma, mb);
       image = other ? [ma, mb] : [];
       return other?.mesh ?? result.mesh;
-    }, undefined, () => ({ vertices: [...verts, ...(image ?? [])] }));
+    // A point on the plane is its own image: chosen once.
+    }, undefined, () => ({ vertices: [...new Set([...verts, ...(image ?? [])])] }));
     if (ok && edge !== undefined) {
       const n = this.mirrorName;
       const side = !mirrored ? '' : image === undefined ? ` Symétrie ${n} : l’arête est sa propre image.`
@@ -1448,6 +1449,41 @@ export class MeshEditorModel {
 
   setPalette(palette: LevelPalette) {
     this.palette = palette;
+    this.emit('palette');
+  }
+
+  /**
+   * Writes the room's fixed palette (`room.palette`, v48): set by the atelier's host, which commits
+   * it as one step of the room's history and returns the new palette, or why it refused. Absent
+   * (an atelier without a room): the palette can't be fixed.
+   */
+  writeRoomPalette?: (palette: string[] | undefined) => LevelPalette | string;
+
+  /**
+   * « Fixer la palette », « Ajouter à la palette » (the paint colour), « Retirer de la palette »
+   * (the paint colour), « Libérer la palette »: the level's palette as its author wants it.
+   */
+  editPalette(kind: 'fix' | 'add' | 'remove' | 'release') {
+    if (!this.writeRoomPalette) return void this.report('Pas de salle ouverte : la palette du niveau ne peut pas être fixée.');
+    const edit: PaletteEdit = kind === 'fix' ? fixPalette(this.palette)
+      : kind === 'add' ? addToPalette(this.palette, this.color)
+      : kind === 'remove' ? (this.palette.fixed ? removeFromPalette(this.palette, this.color) : { ok: false, reason: 'La palette n’est pas fixée : elle suit les couleurs du niveau.' })
+      : { ok: true, palette: undefined };
+    if (!edit.ok) return void this.report(edit.reason);
+    const written = this.writeRoomPalette(edit.palette);
+    if (typeof written === 'string') return void this.report(written);
+    this.palette = written;
+    const count = written.level.length;
+    const said = kind === 'fix' ? `Palette du niveau fixée : ${count} couleur(s), gardée(s) avec la salle.`
+      : kind === 'add' ? `${colorName(this.color)} ajoutée à la palette du niveau (${count} couleur(s)).`
+      : kind === 'remove' ? (written.fixed ? `${colorName(this.color)} retirée de la palette du niveau (${count} couleur(s)).` : 'Dernière couleur retirée : la palette suit de nouveau les couleurs du niveau.')
+      : 'Palette libérée : elle suit de nouveau les couleurs du niveau.';
+    // A strict palette keeps the paint colour in it (« Palette du niveau » seulement).
+    const allowed = allowedColors(written);
+    if (this.paletteOnly && allowed.length && !allowed.includes(this.color)) {
+      this.setColor(this.color);
+      this.report(`${said} Couleur de peinture ramenée à ${colorName(this.color)}.`);
+    } else this.report(said);
     this.emit('palette');
   }
 

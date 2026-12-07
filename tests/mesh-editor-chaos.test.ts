@@ -6,6 +6,8 @@ import { allEdges } from '../src/geometry/edges';
 import { bounds, type EditableMesh, type Vec3 } from '../src/geometry/mesh';
 import { primitives, type PrimitiveId } from '../src/geometry/primitives';
 import { modelManifestSchema } from '../src/content/model-manifest';
+import { levelPalette } from '../src/content/mesh-palette';
+import { MAX_LEVEL_PALETTE } from '../src/content/room';
 import { analyseModel } from '../src/rendering/imported-model';
 import { blenderAssetGlb, compileAssetGlb, editableFromGlb, embeddedAsset } from '../src/rendering/mesh-asset/glb';
 import { compileFor } from '../src/rendering/mesh-asset/three-asset';
@@ -276,6 +278,15 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
     { name: 'flatten', run: () => model.flatten(axis()) },
     { name: 'separate', run: () => model.separate() },
     { name: 'paint', run: () => { model.setColor(Math.floor(next() * 0xffffff)); model.paint(next() < 0.3 ? 'object' : 'selection'); } },
+    // Palette fixée du niveau (v48): fixed, grown, shrunk, released at random; what is written stays valid.
+    { name: 'levelPalette', run: () => {
+      model.writeRoomPalette ??= colors => {
+        if (colors && (!colors.length || colors.length > MAX_LEVEL_PALETTE || new Set(colors).size !== colors.length || colors.some(item => !/^#[0-9a-f]{6}$/.test(item)))) throw new Error(`palette invalide ${colors.join()}`);
+        return levelPalette({ entities: [], ...(colors ? { palette: colors } : {}) });
+      };
+      model.setColor(Math.floor(next() * 0xffffff));
+      model.editPalette(pick(['fix', 'add', 'add', 'remove', 'release'] as const)!);
+    } },
     { name: 'replaceColor', run: () => { if (faces(1, 2)) { model.setColor(Math.floor(next() * 0xffffff)); model.replaceColor(); } } },
     { name: 'brush', run: () => {
       const mesh = active();

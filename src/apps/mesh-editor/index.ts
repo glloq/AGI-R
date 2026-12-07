@@ -397,6 +397,15 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       editor.select(undefined);
       // The colours of the room being edited: the palette of « Peinture » (docs/49 § 7.5).
       model.palette = levelPalette(editor.document);
+      // The palette the author fixes here is the room's (v48): one step of the room's history.
+      model.writeRoomPalette = colors => {
+        const room = editor.document;
+        if (!room) return 'Pas de salle en édition.';
+        const next: Record<string, unknown> = { ...room, palette: colors };
+        if (!colors) delete next.palette;
+        if (!editor.commit(next)) return 'La salle a refusé la palette.';
+        return levelPalette(editor.document);
+      };
       viewport.open();
       for (const control of modeButtons) control.setAttribute('aria-pressed', String(control.dataset.meshMode === model.mode));
       dock.dataset.activeMode = model.mode;
