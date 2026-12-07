@@ -183,7 +183,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     return terminals;
   }
   host.querySelector<HTMLButtonElement>('[data-terminals-mode]')!.onclick = async () => { await (await terminalsMode())?.toggle(); };
-  // Atelier « Meshs » (docs/49): the room's assets made, modelled and published, loaded on first use.
+  // Atelier « Meshs » (docs/53): the room's assets made, modelled and published, loaded on first use.
   let meshes: MeshEditor | undefined;
   let meshesLoading: Promise<MeshEditor> | undefined;
   async function meshesMode() {

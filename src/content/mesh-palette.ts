@@ -4,7 +4,7 @@ import { industrialPalette } from './mesh-asset';
 import { MAX_LEVEL_PALETTE, type Room } from './room';
 
 /**
- * The palette of the level for the Meshs atelier's « Peinture » (docs/49 § 7.5): a level reads as
+ * The palette of the level for the Meshs atelier's « Peinture » (docs/53 § 7.5): a level reads as
  * one place when its objects share a few colours. Pure: from the room being edited.
  *
  * - `level`: the colours the room already uses (entity colours and surface tints), the most used
@@ -22,7 +22,7 @@ export interface PaletteSwatch {
 
 export interface LevelPalette {
   readonly level: readonly PaletteSwatch[];
-  /** The level colours are the ones the author fixed (`room.palette`, v48), not computed. */
+  /** The level colours are the ones the author fixed (`room.palette`, v52), not computed. */
   readonly fixed: boolean;
   readonly signals: readonly PaletteSwatch[];
   readonly industrial: readonly PaletteSwatch[];
@@ -53,7 +53,7 @@ export function levelPalette(room: Pick<Room, 'entities'> & { readonly palette?:
     count(entity.surface?.tint);
     for (const face of Object.values(entity.surface?.faces ?? {})) count(face?.tint);
   }
-  // Fixed by the author (v48): those colours, in the author's order, each with the uses of its shade.
+  // Fixed by the author (v52): those colours, in the author's order, each with the uses of its shade.
   if (room?.palette?.length) {
     const level = room.palette.map(hex).filter(color => !signalOf(color)).map(color => {
       let uses = 0;

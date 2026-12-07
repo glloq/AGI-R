@@ -13,7 +13,7 @@ import { blenderAssetGlb, compileAssetGlb, editableFromGlb } from '../src/render
 import { World } from '../src/runtime/world';
 
 /**
- * Collision boxes of a Meshs asset (lot M10, docs/49 § 7.7): not drawn, published as the model's
+ * Collision boxes of a Meshs asset (lot M10, docs/53 § 7.7): not drawn, published as the model's
  * collision boxes, and what R-01 really collides with once the model is placed in a room.
  */
 beforeAll(() => {

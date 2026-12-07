@@ -1,6 +1,6 @@
-# ADR 0109 — Trajet enregistré en pilotant : lu dans la simulation, réduit, chronométré par les attentes
+# ADR 0124 — Trajet enregistré en pilotant : lu dans la simulation, réduit, chronométré par les attentes
 
-Date : 2026-12-07. Statut : accepté. Documents : docs/39 § 10.3. Suite de l'ADR 0108 (trajet barré).
+Date : 2026-12-07. Statut : accepté. Documents : docs/39 § 10.3. Suite de l'ADR 0123 (trajet barré).
 
 ## Contexte
 
@@ -9,7 +9,7 @@ Poser un trajet de R‑01 destination par destination est long dès que le chemi
 ## Décision
 
 1. **Lire la simulation, pas les touches.** Pendant le test, l'atelier relève dix fois par seconde `world.seconds`, `world.player` et `world.heading`. Il n'y a ni rendu en plus ni crochet dans la boucle du jeu. Le trajet relevé est le vrai, collisions comprises. Un niveau relancé fait reculer le temps : l'enregistrement repart de là.
-2. **Écrire des actions de haut niveau, pas des clés de position.** Le jeu ne téléporte jamais R‑01 : il roule vers des « Aller à ». Le trajet est donc réduit à quelques destinations (Douglas–Peucker, 12 cm). Une destination est aussi gardée là où la ligne droite toucherait un solide fixe, selon la règle de l'ADR 0108 : un trajet écrit n'est pas barré.
+2. **Écrire des actions de haut niveau, pas des clés de position.** Le jeu ne téléporte jamais R‑01 : il roule vers des « Aller à ». Le trajet est donc réduit à quelques destinations (Douglas–Peucker, 12 cm). Une destination est aussi gardée là où la ligne droite toucherait un solide fixe, selon la règle de l'ADR 0123 : un trajet écrit n'est pas barré.
 3. **Chronométrer par les attentes.** Un « Aller à » est une porte : l'animation s'arrête jusqu'à l'arrivée. Le temps passé à rouler n'est donc pas du temps d'animation. Chaque action est placée au temps cumulé où l'auteur a attendu, puis 0,05 s après la précédente : deux actions au même instant ne se suivraient pas.
 4. **Une seule étape, à la tête de lecture.** Les actions suivantes sont décalées, l'animation est allongée si besoin, la tolérance est doublée pour tenir dans 32 actions, sinon c'est refusé.
 

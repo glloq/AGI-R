@@ -5,7 +5,7 @@ import type { EditableMesh, Vec3 } from '../src/geometry/mesh';
 import { joinMeshes, transformVertices } from '../src/geometry/operations';
 import { buildPrimitive, icosphere, lathe } from '../src/geometry/primitives';
 
-/** Booleans of the Meshs atelier (docs/49 § 7.3 septies): closed in, closed out, volumes exact. */
+/** Booleans of the Meshs atelier (docs/53 § 7.3 septies): closed in, closed out, volumes exact. */
 const box = (w = 1, h = 1, d = 1, color?: number) => {
   const mesh = buildPrimitive('box', { w, h, d });
   return color === undefined ? mesh : { ...mesh, faces: mesh.faces.map(face => ({ ...face, color })) };

@@ -1,4 +1,4 @@
-// Brouillon de secours de l'atelier Meshs (docs/49 § 15 bis) : le travail non enregistré survit à un
+// Brouillon de secours de l'atelier Meshs (docs/53 § 15 bis) : le travail non enregistré survit à un
 // rechargement de la page ; il est proposé à la réouverture (Reprendre / Écarter), effacé une fois
 // enregistré.
 import { expect, test } from '@playwright/test';

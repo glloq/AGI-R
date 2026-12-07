@@ -1,10 +1,10 @@
-# ADR 0106 — Booléens de l'atelier Meshs : BSP écrit dans le dépôt, résultat fermé ou refusé
+# ADR 0121 — Booléens de l'atelier Meshs : BSP écrit dans le dépôt, résultat fermé ou refusé
 
-Date : 2026-12-07. Statut : accepté. Documents : docs/49 § 7.3 septies. Suite des ADR 0092 (atelier Meshs).
+Date : 2026-12-07. Statut : accepté. Documents : docs/53 § 7.3 septies. Suite des ADR 0107 (atelier Meshs).
 
 ## Contexte
 
-La matrice de docs/49 § 21 proposait des booléens (union, différence, intersection) pour percer, assembler ou rogner des pièces sans passer par Blender. Les outils de l'atelier (diagnostic, nettoyage, peinture, biseau, publication) supposent un mesh **fermé** et **manifold** : un booléen qui rend une coque trouée casserait tout ce qui suit sans que l'auteur le voie. Les règles du dépôt (AGENTS.md) excluent toute dépendance lourde sans justification ni mesure, et la logique doit rester séparée du rendu.
+La matrice de docs/53 § 21 proposait des booléens (union, différence, intersection) pour percer, assembler ou rogner des pièces sans passer par Blender. Les outils de l'atelier (diagnostic, nettoyage, peinture, biseau, publication) supposent un mesh **fermé** et **manifold** : un booléen qui rend une coque trouée casserait tout ce qui suit sans que l'auteur le voie. Les règles du dépôt (AGENTS.md) excluent toute dépendance lourde sans justification ni mesure, et la logique doit rester séparée du rendu.
 
 ## Décision
 

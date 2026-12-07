@@ -4,7 +4,7 @@ import {
 } from './mesh';
 
 /**
- * Modelling operations of the Meshs atelier (docs/49 § 7.2–7.4). Pure functions: each returns a
+ * Modelling operations of the Meshs atelier (docs/53 § 7.2–7.4). Pure functions: each returns a
  * new mesh and leaves its input untouched. An operation that cannot run cleanly throws an Error
  * with a message for the author (never a silent partial result).
  */
@@ -64,7 +64,7 @@ export function reflect(p: readonly number[], axis: MirrorAxis = 0): Vec3 {
 const apart = (p: readonly number[], q: readonly number[]) => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!);
 
 /**
- * « Symétrie X » of modelling (docs/49 § 7.2 bis), across the plane `axis` = 0 (X by default; Y
+ * « Symétrie X » of modelling (docs/53 § 7.2 bis), across the plane `axis` = 0 (X by default; Y
  * or Z since 2026-12-06): after a change of positions only (`before` and `after` share their
  * faces), each point that moved and had a mirror image across the mesh's own plane in `before` — a
  * point that did not move itself — takes the mirror of the new place. A point on the plane stays
@@ -112,7 +112,7 @@ export function mirrorFollow(before: EditableMesh, after: EditableMesh, toleranc
 }
 
 /**
- * The images across the mesh's own plane `axis` = 0 (« Symétrie », docs/49 § 7.3 bis bis) of chosen
+ * The images across the mesh's own plane `axis` = 0 (« Symétrie », docs/53 § 7.3 bis bis) of chosen
  * faces, points and edges: a point whose mirror place holds a point (to `tolerance`), a face whose
  * mirror centre is a face's centre with as many corners, an edge whose two ends have images joined
  * by an edge. An element on the plane is its own image. Ids in the mesh's order, without repeats.
@@ -174,7 +174,7 @@ export function mirrorImages(mesh: EditableMesh, chosen: { faces?: Iterable<numb
 }
 
 /**
- * « Symétriser » (docs/49 § 7.3 bis bis): makes a mesh symmetric across its own plane `axis` = 0
+ * « Symétriser » (docs/53 § 7.3 bis bis): makes a mesh symmetric across its own plane `axis` = 0
  * again, the side `side` (1: positive, −1: negative) leading. A point within `plane` of the plane
  * goes onto it; every point of the other side takes the mirror place of the nearest point of the
  * leading side, if that place is within `reach`; the others are left and counted. Positions only.
@@ -704,7 +704,7 @@ export function snapColors(mesh: EditableMesh, palette: readonly number[], fallb
 }
 
 /**
- * « Remplacer » (docs/49 § 7.5): every face colour and corner colour equal to `from` becomes `to`
+ * « Remplacer » (docs/53 § 7.5): every face colour and corner colour equal to `from` becomes `to`
  * (a face without its own colour counts with its material's, `fallback`). Returns how many faces changed.
  */
 export function replaceColor(mesh: EditableMesh, from: number, to: number, fallback: (face: MeshFace) => number): { mesh: EditableMesh; changed: number } {

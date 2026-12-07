@@ -1,7 +1,7 @@
 /**
  * Local asset database shared by the kit pack slot, imported textures and imported models.
  * Version 2 adds the texture store, version 3 the model store (P3), version 4 the editable assets
- * of the Meshs atelier (docs/49), version 5 their recovery drafts (work not saved yet, docs/49 § 15 bis), version 6
+ * of the Meshs atelier (docs/53), version 5 their recovery drafts (work not saved yet, docs/53 § 15 bis), version 6
  * « Mes gestes », R-01's gestures kept outside any room (docs/36 § 12.10); every opener uses this module so versions never conflict. An
  * upgrade only adds stores: the existing ones keep their records.
  */

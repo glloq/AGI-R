@@ -6,14 +6,14 @@ import { icon } from '../icons';
 import type { MeshEditorModel } from './model';
 
 /**
- * Tools of the Meshs view (docs/49 § 5.3), those of the room editor: « Vue » (only navigate),
+ * Tools of the Meshs view (docs/53 § 5.3), those of the room editor: « Vue » (only navigate),
  * « Sélection », « Déplacer » (arrows), « Tourner » (rings), « Échelle » (handles, « Garder les
  * proportions »); in Peinture, « Pinceau », « Remplir » and « Pipette » take their place. The gizmo is the rooms' (`rendering/transform-gizmo.ts`), its hit tests the
  * rooms' (`runtime/editor-pick.ts`). A handle dragged acts in world space on what is chosen —
  * elements in Assemblage, faces or vertices in Modélisation — one step of history per drag. In
  * Configuration, « Pivot » puts the arrows on the active element's origin: dragging them moves the
  * pivot (a moving part's hinge) and leaves the element where it is. In Modélisation, « Couteau »
- * cuts the active mesh along a line drawn across the view (`viewport.ts`, docs/49 § 7.3 ter) and
+ * cuts the active mesh along a line drawn across the view (`viewport.ts`, docs/53 § 7.3 ter) and
  * « Coupe en boucle » shows the loop through the edge under the pointer, placed by a drag (§ 7.3 quater).
  */
 export type ViewTool = 'view' | 'select' | 'move' | 'rotate' | 'scale' | 'knife' | 'loopcut' | 'brush' | 'fill' | 'pipette' | 'pivot';

@@ -8,7 +8,7 @@ import { button, check, choice, h, type Pair } from '../terminal-editor/dom';
 import type { MeshEditorModel } from './model';
 
 /**
- * Right column of the Meshs atelier (docs/49 § 5.3): what the mode acts on — the asset, the
+ * Right column of the Meshs atelier (docs/53 § 5.3): what the mode acts on — the asset, the
  * element chosen (transform, links, references), the selection of faces or vertices, materials,
  * diagnostics with the measured draw calls, configuration and publication.
  */
@@ -113,7 +113,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
   }
 
   /**
-   * The clip's keys on a strip, by their time (docs/49 § 7.6 ter): a click or a drag on the strip
+   * The clip's keys on a strip, by their time (docs/53 § 7.6 ter): a click or a drag on the strip
    * shows the clip at that time (the play head); dragging a key moves its time (by 0.05 s, Ctrl:
    * free; between its neighbours; the first stays at 0 s) and writes it on release, one undo step;
    * a click on a key shows its pose; a double click on the strip adds a key there (past the end:
@@ -153,7 +153,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       const at = timeAt(event.clientX, event.ctrlKey || event.metaKey);
       if (at > 0 && model.addClipKey(clip.id, at)) showClip(clip.id, at);
     };
-    // Keyboard (docs/49 § 7.6 ter): the strip is a slider of the instant shown; Enter adds a key there.
+    // Keyboard (docs/53 § 7.6 ter): the strip is a slider of the instant shown; Enter adds a key there.
     track.tabIndex = 0;
     track.setAttribute('role', 'slider');
     track.setAttribute('aria-label', `Frise du clip « ${clip.id} » : flèches pour l’instant montré (Maj : 0,25 s, Ctrl : 0,01 s), Entrée pour une clé à cet instant`);
@@ -253,7 +253,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     return track;
   }
   /**
-   * The curves of a clip (docs/49 § 7.6 ter): the share of each part's travel over time, as the
+   * The curves of a clip (docs/53 § 7.6 ter): the share of each part's travel over time, as the
    * clip plays it (`clipPoints`: the GLB's own points), under its strip and on the same time scale.
    * Each key is a point on each part's curve: dragged up or down, it sets that part's share in the
    * key (by 5 %, Ctrl: 0.5 %, from 0 to 100 %), the part posed in the view as it goes; released,
@@ -500,7 +500,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       ...(published.length ? [h('h5', { textContent: 'Publications' }), h('ul', { className: 'mesh-published' }, ...published)] : []));
   }
 
-  /** Collision boxes (lot M10, docs/49 § 7.7): how many, whether the published model uses them, what sticks out. */
+  /** Collision boxes (lot M10, docs/53 § 7.7): how many, whether the published model uses them, what sticks out. */
   function collidersBox() {
     const report = model.colliders();
     const nodes = model.asset.nodes.filter(node => node.collider);
@@ -523,7 +523,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     return box(`Collisions (${nodes.length}/${MODEL_LIMITS.colliders})`, ...facts, h('div', { className: 'mesh-row' }, add), ...(list.length ? [h('div', { className: 'mesh-row' }, ...list)] : []));
   }
 
-  /** Moving parts (lot M10, docs/49 § 7.6): which node moves, how, about which pivot; « Essayer ». */
+  /** Moving parts (lot M10, docs/53 § 7.6): which node moves, how, about which pivot; « Essayer ». */
   function partsBox() {
     const { asset } = model;
     const node = model.active;
@@ -610,7 +610,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     return section;
   }
 
-  /** Clips (document v5, docs/49 § 7.6 bis): several parts moved by keys in time; « Jouer ». */
+  /** Clips (document v5, docs/53 § 7.6 bis): several parts moved by keys in time; « Jouer ». */
   function clipsBox() {
     const { asset } = model;
     const add = button('Nouveau clip', () => model.addClip(), 'Un clip anime ensemble des pièces mobiles par des clés dans le temps (publié comme animation du modèle)', { meshClipAdd: '' });

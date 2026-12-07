@@ -1,4 +1,4 @@
-// Peinture de l'atelier Meshs (docs/49 § 7.5) : la palette de la vue devient Pinceau / Remplir /
+// Peinture de l'atelier Meshs (docs/53 § 7.5) : la palette de la vue devient Pinceau / Remplir /
 // Pipette, la barre du haut montre Point / Face / Élément et les pastilles du niveau (couleurs de la
 // salle, signaux réservés, palette industrielle) ; Optimisation compte et ramène les couleurs hors
 // palette.
@@ -191,7 +191,7 @@ test('Meshs : Symétrie X — peindre la face droite peint aussi la gauche (pipe
   await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Pinceau/);
 });
 
-test('Meshs : palette fixée du niveau (v48) — fixer, ajouter, retirer, gardée avec la salle, libérer', async ({ page }) => {
+test('Meshs : palette fixée du niveau (v52) — fixer, ajouter, retirer, gardée avec la salle, libérer', async ({ page }) => {
   await openMeshs(page);
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="paint"]').click();

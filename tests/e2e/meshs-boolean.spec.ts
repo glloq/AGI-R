@@ -1,4 +1,4 @@
-// Booléens de l'atelier Meshs (docs/49 § 7.3 septies) : deux éléments choisis en Assemblage,
+// Booléens de l'atelier Meshs (docs/53 § 7.3 septies) : deux éléments choisis en Assemblage,
 // l'actif creusé, augmenté ou réduit par l'autre ; une étape d'historique ; « Garder l'outil ».
 import { expect, test, type Locator, type Page } from '@playwright/test';
 

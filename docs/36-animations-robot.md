@@ -237,7 +237,7 @@ L’auteur compose ses propres gestes de R‑01 dans « Animer » › Robot › 
 - par l’action « Geste » d’une piste Robot ;
 - par l’action robot « Geste » d’une réaction (Automatiser).
 
-Schéma de salle **v44** (`animations.gestures`, migration v43 → v44 à l’identique). ADR 0097. Sons des clés : schéma **v45** (§ 12.6).
+Schéma de salle **v48** (`animations.gestures`, migration v47 → v48 à l’identique). ADR 0112. Sons des clés : schéma **v49** (§ 12.6).
 
 ### 12.1 Canaux et bornes
 
@@ -249,7 +249,7 @@ Chaque clé donne un instant (0 à 10 s) et tout ou partie des canaux ci‑desso
 | | lever (haut +) | ±35° |
 | | pencher (droite +) | ±25° |
 | | rentrer le cou | −8 à 0 cm (jamais au‑dessus de sa hauteur) |
-| | fermer les yeux (v47) | 0 à 100 % |
+| | fermer les yeux (v51) | 0 à 100 % |
 | Coque | hauteur | ±3 cm |
 | | cabrer, pencher | ±8° |
 | | glisser | ±3 cm |
@@ -277,7 +277,7 @@ Autres limites :
 
 ### 12.3 Atelier
 
-- **Modèles de départ** : « Salut », « Montre à gauche », « S’incline », « Impatient », « Clin d’œil », « S’assoupit » (ces deux derniers ferment les yeux, v47), ou une pose libre.
+- **Modèles de départ** : « Salut », « Montre à gauche », « S’incline », « Impatient », « Clin d’œil », « S’assoupit » (ces deux derniers ferment les yeux, v51), ou une pose libre.
 - **Clés** : une ligne de boutons ; ajouter une clé copie la pose choisie, un peu plus tard.
 - **Curseurs** : un par canal. Glisser montre la pose sur le robot de la vue tout de suite ; relâcher écrit la clé, ce qui fait une seule étape d’annulation.
 - **Lecture et cadrage** :
@@ -311,13 +311,13 @@ Autres limites :
 ### 12.5 Limites
 
 - **Pas de bras** : les gestes portent sur les articulations du low poly, et le robot n’a pas de bras.
-- **Un son par clé** au plus, parmi les sons de l’animation (pas de son importé). Son volume se règle depuis la v49 (§ 12.6).
+- **Un son par clé** au plus, parmi les sons de l’animation (pas de son importé). Son volume se règle depuis la v53 (§ 12.6).
 
-### 12.6 Sons des clés (schéma v45, 2026-12-06)
+### 12.6 Sons des clés (schéma v49, 2026-12-06)
 
 Une clé peut nommer un **son** (`sound`), entendu quand le geste atteint la clé : un ronronnement de moteur au départ, un clic à l’arrêt de la tête. Les sons sont ceux des animations (`content/animation/cues.ts`, les noms de `audio/cues.ts`) : aucun nouveau fichier, aucune nouvelle voie de lecture.
 
-- **Schéma** : champ optionnel de la clé ; migration v44 → v45 à l’identique (aucun son avant).
+- **Schéma** : champ optionnel de la clé ; migration v48 → v49 à l’identique (aucun son avant).
 - **Moteur** (`runtime/robot-gesture.ts`, `gestureSounds`) : les sons des clés franchies entre deux instants, dans l’ordre. Fonction pure du temps du geste :
   - une clé à 0 s sonne au départ ;
   - une image qui saute plusieurs clés les entend toutes ;
@@ -332,8 +332,8 @@ Une clé peut nommer un **son** (`sound`), entendu quand le geste atteint la cl�
   Ces aperçus passent par un lecteur de sons de l’atelier, soumis au même réglage « Son ».
 - **Tests** : 3 tests unitaires (schéma et migration, clés franchies et ordre, geste coupé), et le parcours navigateur de § 12.4.
 - **Mesure** : aucun rendu en plus ; le coût est un filtre de 16 clés au plus par mise à jour des humeurs. Non qualifié sur matériel (son compris).
-- **Volume par clé (schéma v49, 2026-12-07)** :
-  - champ `volume` de la clé : 10 à 100 %, par dizaines ; il n'existe qu'avec un son (le schéma refuse un volume seul, et retirer le son retire le volume) ; 100 % s'écrit par l'absence du champ ; migration v48 → v49 à l'identique ;
+- **Volume par clé (schéma v53, 2026-12-07)** :
+  - champ `volume` de la clé : 10 à 100 %, par dizaines ; il n'existe qu'avec un son (le schéma refuse un volume seul, et retirer le son retire le volume) ; 100 % s'écrit par l'absence du champ ; migration v52 → v53 à l'identique ;
   - `gestureSounds` rend `{ cue, volume }` (0,1 à 1) ; le lecteur de sons (`SoundPlayer.play(cue, now, volume)`) multiplie le gain de chaque note par ce volume, et ne programme rien à 0 ;
   - atelier : liste « Volume » à côté de « Son », grisée sans son ; le choix fait entendre le son à ce volume ; le miroir, la durée, le copier-coller de pose et la duplication le gardent ;
   - diagnostics : `data-sound-volume` (jeu) et `data-anim-sound-volume` (atelier) donnent le volume du dernier son, sans changer `data-sound-cues` ni `data-anim-sounds` ;
@@ -341,7 +341,7 @@ Une clé peut nommer un **son** (`sound`), entendu quand le geste atteint la cl�
 
 ### 12.7 Outils d’animation des gestes (2026-12-06)
 
-Ce qu’un animateur attend pour composer, sans changer le schéma (v45) :
+Ce qu’un animateur attend pour composer, sans changer le schéma (v49) :
 
 | Outil | Ce qu’il fait | Écrit |
 |---|---|---|
@@ -395,9 +395,9 @@ Tests :
 - **Mesure** (1366 × 768, SwiftShader, « S'assoupit » : 4 courbes, 5 clés, 200 mouvements) : 0,2 ms médiane, 0,3 ms p95, 0,8 ms max de JavaScript par mouvement du pointeur (courbe recalculée, pose montrée). Non qualifié sur matériel.
 - `tests/e2e/robot-gestures.spec.ts`, ralenti et boucle : au quart de la vitesse, toujours en cours après la durée du geste ; « Jouer » à nouveau l'arrête et remontre la clé ; en boucle, toujours en cours après deux durées ; une fois, fini après sa durée.
 
-### 12.8 « Réagir » : les humeurs au choix de l’auteur (schéma v46, 2026-12-06)
+### 12.8 « Réagir » : les humeurs au choix de l’auteur (schéma v50, 2026-12-06)
 
-L’action « Réagir » d’une piste Robot (Animer) et d’une réaction (Automatiser) proposait six humeurs (seize désormais) : oui, non, réponse, erreur, surprise, victoire. Elle propose aussi, depuis le schéma v46, celles que le jeu joue de lui‑même :
+L’action « Réagir » d’une piste Robot (Animer) et d’une réaction (Automatiser) proposait six humeurs (seize désormais) : oui, non, réponse, erreur, surprise, victoire. Elle propose aussi, depuis le schéma v50, celles que le jeu joue de lui‑même :
 
 | Choix | Humeur | Ce que fait R‑01 |
 |---|---|---|
@@ -414,12 +414,12 @@ L’action « Réagir » d’une piste Robot (Animer) et d’une réaction (Auto
 
 - Les états tenus (vertige, effort, sommeil, panne) ne se demandent pas : ils suivent le monde.
 - Mêmes règles que les six premières : priorités du § 7, rien en vue robot. « Animations réduites » ne garde que les humeurs essentielles (réussites, échecs, fausse piste, objet saisi). Pour montrer un mouvement au joueur quoi qu’il arrive, faire un geste (§ 12).
-- Migration v45 → v46 à l’identique. Une application v45 refuse une salle v46.
+- Migration v49 → v50 à l’identique. Une application v49 refuse une salle v50.
 - Aperçu dans Animer : choisir une humeur dans « Réagir » (liste de la piste Robot ou inspecteur) la joue une fois sur R‑01 dans la vue. Quand la Timeline lit une action « Réagir », R‑01 joue l’humeur dans la vue de l’atelier, avec la pose même du jeu (`moodPose`, fonction du temps seul, une pose toutes les 50 ms), puis revient au repos. Comme pour les gestes, l’aperçu ne connaît pas les priorités du jeu : une action suivante remplace la précédente.
 - Tests : `tests/robot-react-moods.test.ts` (migration ; les 16 humeurs acceptées dans une animation et dans une réaction, une inconnue refusée ; mots dans Animer et Automatiser, durée, lecture).
 - Navigateur : `tests/e2e/robot-gestures.spec.ts`, « Réagir propose les humeurs… » (16 choix ; « Fier » choisi : joué une fois dans la vue ; « Choc » choisi, lu depuis la Timeline : la pose de R‑01 change, puis repos).
 
-### 12.9 Les yeux de R‑01 (schéma v47, 2026-12-06)
+### 12.9 Les yeux de R‑01 (schéma v51, 2026-12-06)
 
 Les deux lentilles de la visière se ferment : écrasées autour de leur milieu, il en reste un trait (15 % de leur hauteur), pour qu'un robot endormi se lise encore comme un robot.
 
@@ -432,7 +432,7 @@ Les deux lentilles de la visière se ferment : écrasées autour de leur milieu,
   - batterie faible (N1) : au moins 35 %, sous toutes les humeurs.
 - **Modèles** : « Clin d’œil » (tête penchée, yeux fermés 0,2 s, 0,7 s) et « S’assoupit » (la tête tombe, les yeux se ferment, sursaut à 1,8 s, 2,2 s).
 - **Coût** : aucune image de plus. Les yeux bougent seulement pendant des humeurs déjà animées, ou restent fixes (tenue).
-- **Schéma v47** : `eyes` est un canal optionnel des clés ; migration v46 → v47 à l'identique.
+- **Schéma v51** : `eyes` est un canal optionnel des clés ; migration v50 → v51 à l'identique.
 - **Tests** : `tests/robot-eyes.test.ts` (4 : canal, bornes, migration, miroir ; pose d'un geste ; humeurs ; le modèle écrase les lentilles autour de leur milieu) ; e2e `robot-gestures.spec.ts` « Yeux : fermer » (le curseur ferme les yeux de R‑01 dans la vue, `data-edit-robot-eyes`, la clé le garde).
 - **Limite** : pas de paupière dessinée ni d'expression des yeux (colère, surprise) ; seulement l'ouverture.
 

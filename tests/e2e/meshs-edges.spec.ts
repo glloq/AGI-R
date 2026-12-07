@@ -1,4 +1,4 @@
-// Mode Arête de l'atelier Meshs (docs/49 § 7.3) : Point / Arête / Face dans la barre du haut,
+// Mode Arête de l'atelier Meshs (docs/53 § 7.3) : Point / Arête / Face dans la barre du haut,
 // l'arête sous le pointeur éclairée, clic pour la choisir, Ctrl + Alt + clic pour son anneau,
 // « Coupe en boucle » puis « Dissoudre » — une étape d'historique chacune.
 import { expect, test, type Page } from '@playwright/test';

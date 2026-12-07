@@ -29,7 +29,7 @@ export const gestureChannels = [
   { id: 'headPitch', label: 'Tête : lever (haut +)', unit: '°', min: -35, max: 35, step: 5, group: 'head' },
   { id: 'headRoll', label: 'Tête : pencher (droite +)', unit: '°', min: -25, max: 25, step: 5, group: 'head' },
   { id: 'neck', label: 'Cou : rentrer', unit: 'cm', min: -8, max: 0, step: 0.5, group: 'head' },
-  /** Schema v47: the lids over the visor's two lenses (0 % open, 100 % shut). */
+  /** Schema v51: the lids over the visor's two lenses (0 % open, 100 % shut). */
   { id: 'eyes', label: 'Yeux : fermer', unit: '%', min: 0, max: 100, step: 10, group: 'head' },
   { id: 'lift', label: 'Coque : hauteur', unit: 'cm', min: -3, max: 3, step: 0.5, group: 'hull' },
   { id: 'pitch', label: 'Coque : cabrer (avant +)', unit: '°', min: -8, max: 8, step: 1, group: 'hull' },
@@ -44,7 +44,7 @@ export const gestureChannels = [
 export type GestureChannelId = typeof gestureChannels[number]['id'];
 export const gestureChannelIds = gestureChannels.map(channel => channel.id) as [GestureChannelId, ...GestureChannelId[]];
 
-/** Loudness of a key's sound, in per cent (schema v49). */
+/** Loudness of a key's sound, in per cent (schema v53). */
 export const GESTURE_VOLUME = { min: 10, max: 100, step: 10 } as const;
 
 const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
@@ -55,9 +55,9 @@ const pose = Object.fromEntries(gestureChannels.map(channel => [channel.id, chan
 export const gestureKeySchema = z.strictObject({
   t: z.number().check(z.gte(0), z.lte(GESTURE_LIMITS.duration)),
   ease: z.optional(z.enum(['smooth', 'linear', 'snap'])),
-  /** A sound heard when the gesture reaches this key (schema v45): a whirr, a click, a chime. */
+  /** A sound heard when the gesture reaches this key (schema v49): a whirr, a click, a chime. */
   sound: z.optional(z.enum(animationCues)),
-  /** Its loudness in per cent (schema v49), 10 to 100 by tens; absent: full. Only with a sound. */
+  /** Its loudness in per cent (schema v53), 10 to 100 by tens; absent: full. Only with a sound. */
   volume: z.optional(z.int().check(z.gte(GESTURE_VOLUME.min), z.lte(GESTURE_VOLUME.max), z.multipleOf(GESTURE_VOLUME.step))),
   ...pose,
 }).check(z.refine(key => key.volume === undefined || key.sound !== undefined, 'Un volume de clé va avec son son.'));
@@ -93,7 +93,7 @@ export const gestureTemplates: readonly { id: string; label: string; keys: reado
   { id: 'montre', label: 'Montre à gauche', keys: [{ t: 0 }, { t: 0.4, yaw: 60, headPitch: -10 }, { t: 1.4, yaw: 60, headPitch: -10 }, { t: 1.8 }] },
   { id: 's-incline', label: 'S’incline', keys: [{ t: 0 }, { t: 0.5, pitch: -6, neck: -4, headPitch: -25 }, { t: 1.1, pitch: -6, neck: -4, headPitch: -25 }, { t: 1.6 }] },
   { id: 'impatient', label: 'Impatient', keys: [{ t: 0 }, { t: 0.15, rightPitch: 10, rightLift: 1 }, { t: 0.3 }, { t: 0.45, rightPitch: 10, rightLift: 1 }, { t: 0.6 }, { t: 0.75, rightPitch: 10, rightLift: 1 }, { t: 0.9 }] },
-  // With the eyes (v47): a wink, and nodding off then waking with a start.
+  // With the eyes (v51): a wink, and nodding off then waking with a start.
   { id: 'clin-d-oeil', label: 'Clin d’œil', keys: [{ t: 0 }, { t: 0.2, headRoll: 10, eyes: 100 }, { t: 0.4, headRoll: 10 }, { t: 0.7 }] },
   { id: 's-assoupit', label: 'S’assoupit', keys: [{ t: 0 }, { t: 0.8, neck: -3, headPitch: -20, eyes: 70 }, { t: 1.6, neck: -5, headPitch: -30, eyes: 100 }, { t: 1.8, ease: 'snap', lift: 1, headPitch: 5 }, { t: 2.2 }] },
 ];

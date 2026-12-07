@@ -11,7 +11,7 @@ import { TransformGizmo } from '../transform-gizmo';
 import { EditorPivot } from '../editor-pivot';
 
 /**
- * The 3D scene of the Meshs atelier (docs/49 § 11). It owns its geometries and materials; it
+ * The 3D scene of the Meshs atelier (docs/53 § 11). It owns its geometries and materials; it
  * draws with a renderer it is lent (the Studio's own, never a second WebGL context) and only when
  * asked. Geometry is rebuilt per node, only when that node's mesh object changes (meshes are
  * immutable: a moved node keeps its buffers).
@@ -35,7 +35,7 @@ export interface SelectionView {
   /** Moving parts to mark (Configuration): their pivot and axis, in the node's world frame. */
   readonly pivots?: readonly PivotView[];
   /**
-   * Faces hidden in the view (« Cacher », docs/49 § 5.4 bis), per node: neither drawn nor picked;
+   * Faces hidden in the view (« Cacher », docs/53 § 5.4 bis), per node: neither drawn nor picked;
    * a new set (not the same one changed) redraws the node.
    */
   readonly hiddenFaces?: ReadonlyMap<string, ReadonlySet<number>>;

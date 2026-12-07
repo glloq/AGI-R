@@ -686,7 +686,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
       if (value) bench.sound(value as NonNullable<GestureKey['sound']>, (at.volume ?? 100) / 100);
     });
     sound.title = 'Son entendu quand le geste arrive à cette clé (comme les sons d’une animation)';
-    // Its loudness (v49): 10 to 100 %, by tens; full is written as nothing.
+    // Its loudness (v53): 10 to 100 %, by tens; full is written as nothing.
     const volumes = Array.from({ length: (GESTURE_VOLUME.max - GESTURE_VOLUME.min) / GESTURE_VOLUME.step + 1 }, (_, k) => GESTURE_VOLUME.max - k * GESTURE_VOLUME.step);
     const volume = selectInput('gesture.key.volume', String(at.volume ?? GESTURE_VOLUME.max), volumes.map(item => [String(item), `${item} %`] as const), value => {
       const percent = Number(value);

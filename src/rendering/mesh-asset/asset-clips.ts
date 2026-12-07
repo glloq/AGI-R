@@ -4,7 +4,7 @@ import { clipPoints } from '../../content/mesh-asset-parts';
 import { decompose } from '../../geometry/matrix';
 
 /**
- * The asset's clips (version 5, docs/49 § 7.6 bis) as GLB animations: one per clip, named by the
+ * The asset's clips (version 5, docs/53 § 7.6 bis) as GLB animations: one per clip, named by the
  * clip's id, with one track per part on the node that moves it (`PIVOT_<id>` in the game's GLB,
  * the part's own node in the Blender export). Each pose is the one the room's
  * `ModelRig` gives a part (`rendering/imported-model.ts`): for a turn `rest × axisAngle`, for a

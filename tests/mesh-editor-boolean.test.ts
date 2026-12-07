@@ -4,7 +4,7 @@ import { meshAssetSchema, meshOf } from '../src/content/mesh-asset';
 import { booleanNodes } from '../src/content/mesh-asset-edit';
 import { diagnose, signedVolume } from '../src/geometry/diagnostics';
 
-/** Booleans in the Meshs atelier (docs/49 § 7.3 septies): two meshes, one step, the tool removed or kept. */
+/** Booleans in the Meshs atelier (docs/53 § 7.3 septies): two meshes, one step, the tool removed or kept. */
 function editor() {
   let n = 0;
   let clock = 0;

@@ -1,7 +1,7 @@
 import { makeMesh, type EditableMesh } from './mesh';
 
 /**
- * Parametric low-poly primitives (docs/49 § 7.1). Two generators cover almost every shape:
+ * Parametric low-poly primitives (docs/53 § 7.1). Two generators cover almost every shape:
  * `lathe` (a profile turned around Y: cylinders, cones, spheres, tubes, tori, pulleys, knobs) and
  * `extrudeOutline` (a 2D outline pushed along Z: boxes, industrial profiles, gears, ramps, custom
  * polygons). Faces are wound counter-clockwise from outside, quads where the shape allows, caps as
@@ -220,8 +220,8 @@ const size = (key: string, label: string, value: number, max = 4): PrimitivePara
 const count = (key: string, label: string, value: number, min: number, max: number): PrimitiveParam => ({ key, label, min, max, step: 1, value });
 
 /**
- * The library's primitives and industrial parts (docs/49 § 5.1), with their parameters. Default
- * sizes are those of a small prop; segments stay low (the budgets of docs/49 § 13).
+ * The library's primitives and industrial parts (docs/53 § 5.1), with their parameters. Default
+ * sizes are those of a small prop; segments stay low (the budgets of docs/53 § 13).
  */
 export const primitives: Record<PrimitiveId, PrimitiveSpec> = {
   box: { label: 'Cube', family: 'primitives', axis: 'z', params: [size('w', 'Largeur', 0.4), size('h', 'Hauteur', 0.4), size('d', 'Profondeur', 0.4)],

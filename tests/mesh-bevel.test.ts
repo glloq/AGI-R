@@ -12,7 +12,7 @@ const area = (mesh: EditableMesh) => mesh.faces.reduce((sum, face) => sum + face
 const edgeWhere = (mesh: EditableMesh, test: (a: Vec3, b: Vec3) => boolean) =>
   allEdges(mesh).find(key => { const [a, b] = edgeEnds(key); return test(vertex(mesh, a), vertex(mesh, b)); })!;
 
-describe('biseau des arêtes (docs/49 § 7.3)', () => {
+describe('biseau des arêtes (docs/53 § 7.3)', () => {
   it('chamfers one edge of a box: a strip, five-sided ends, still closed', () => {
     const top = edgeWhere(box, (a, b) => a[1] > 0 && b[1] > 0 && a[2] > 0 && b[2] > 0);
     const { mesh, faces } = bevelEdges(box, [top], 0.1);
@@ -178,7 +178,7 @@ describe('biseau des arêtes (docs/49 § 7.3)', () => {
   });
 });
 
-describe('biseau des points (docs/49 § 7.3 bis)', () => {
+describe('biseau des points (docs/53 § 7.3 bis)', () => {
   const corner = (mesh: EditableMesh, test: (p: Vec3) => boolean) => Array.from({ length: mesh.positions.length / 3 }, (_, v) => v).filter(v => test(vertex(mesh, v)));
 
   it('cuts one corner of a box: a triangle facing out, three faces gain a corner, still closed, the volume of a tetrahedron less', () => {

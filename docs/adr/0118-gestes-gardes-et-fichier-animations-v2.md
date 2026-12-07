@@ -1,10 +1,10 @@
-# ADR 0103 — Gestes de R‑01 gardés par les modifications, fichier d'animations v2
+# ADR 0118 — Gestes de R‑01 gardés par les modifications, fichier d'animations v2
 
-Date : 2026-12-06. Statut : accepté. Documents : docs/36 § 12.7, docs/40 § 10. Suite de l'ADR 0097 (gestes).
+Date : 2026-12-06. Statut : accepté. Documents : docs/36 § 12.7, docs/40 § 10. Suite de l'ADR 0112 (gestes).
 
 ## Contexte
 
-Les gestes de R‑01 (`animations.gestures`, schéma de salle v44) sont rangés à côté des clips et des caméras. Plusieurs fonctions réécrivaient les animations d'une salle en ne reprenant que `{ clips, cameras }`, et perdaient donc **tous les gestes** en passant :
+Les gestes de R‑01 (`animations.gestures`, schéma de salle v48) sont rangés à côté des clips et des caméras. Plusieurs fonctions réécrivaient les animations d'une salle en ne reprenant que `{ clips, cameras }`, et perdaient donc **tous les gestes** en passant :
 
 | Action de l'auteur | Fonction |
 |---|---|
@@ -27,5 +27,5 @@ Rien ne le signalait : la salle restait valide tant qu'aucune action « Geste »
 
 ## Conséquences
 
-- Les salles déjà abîmées (gestes perdus avant ce correctif) ne sont pas réparées : les gestes perdus ne sont plus nulle part. Le brouillon de secours (ADR 0102) ou un export antérieur peuvent les rendre.
+- Les salles déjà abîmées (gestes perdus avant ce correctif) ne sont pas réparées : les gestes perdus ne sont plus nulle part. Le brouillon de secours (ADR 0117) ou un export antérieur peuvent les rendre.
 - Une application qui ne connaît que la v1 refuse un fichier v2 (`version` littérale) : elle n'existe pas hors de ce dépôt.

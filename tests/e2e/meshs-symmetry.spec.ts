@@ -1,4 +1,4 @@
-// « Symétrie X » de la Modélisation (docs/49 § 7.2 bis) : choisir la face droite d'un cube et la
+// « Symétrie X » de la Modélisation (docs/53 § 7.2 bis) : choisir la face droite d'un cube et la
 // déplacer de 10 cm élargit le cube des deux côtés quand la symétrie est mise ; une étape.
 import { expect, test } from '@playwright/test';
 

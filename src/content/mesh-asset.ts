@@ -6,7 +6,7 @@ import { triangleCount } from '../geometry/triangulate';
 import { compose, multiply } from '../geometry/matrix';
 
 /**
- * Asset document of the Meshs atelier (docs/49 § 6, ADR 0092): the editable source of an asset,
+ * Asset document of the Meshs atelier (docs/53 § 6, ADR 0107): the editable source of an asset,
  * kept apart from rooms. Pure data, versioned, validated at every frontier (storage, file, GLB
  * extras); never code.
  *
@@ -41,7 +41,7 @@ export const MESH_ASSET_LIMITS = {
   stored: 128,
 } as const;
 
-/** Families and their indicative triangle budgets (docs/49 § 13; to be adjusted by measurement). */
+/** Families and their indicative triangle budgets (docs/53 § 13; to be adjusted by measurement). */
 export const assetFamilies = {
   decor: { label: 'Petit décor', triangles: [12, 80] },
   button: { label: 'Bouton ou interrupteur', triangles: [20, 100] },
@@ -123,19 +123,19 @@ export const assetNodeSchema = z.strictObject({
   hidden: z.optional(z.literal(true)),
   locked: z.optional(z.literal(true)),
   /**
-   * A collision box of the asset, not a visible piece (lot M10, docs/49 § 7.7): never drawn in
+   * A collision box of the asset, not a visible piece (lot M10, docs/53 § 7.7): never drawn in
    * the game nor counted in its triangles; its box becomes one of the published model's collision
    * boxes (`COL_` in Blender). A mesh node with its own or a linked mesh only.
    */
   collider: z.optional(z.literal(true)),
-  /** Faces an optimisation must never remove, merge or simplify (docs/49 § 14). */
+  /** Faces an optimisation must never remove, merge or simplify (docs/53 § 14). */
   protectedFaces: z.optional(z.array(int(0, 10_000_000)).check(z.maxLength(MESH_ASSET_LIMITS.faces))),
 });
 /** A node as edited: its mesh is the geometry module's (read-only, shared between versions). */
 export type AssetNode = Omit<z.infer<typeof assetNodeSchema>, 'mesh'> & { mesh?: EditableMesh };
 
 /**
- * A moving part of the asset (lot M10, docs/49 § 7.6): node `node` (a group or a mesh) turns
+ * A moving part of the asset (lot M10, docs/53 § 7.6): node `node` (a group or a mesh) turns
  * around (`turn`, degrees) or slides along (`slide`, metres) its **own** local `axis`, about its
  * own origin (the pivot), by `travel`. Published as a part of the imported model's manifest
  * (`content/model-manifest.ts`, same fields), so that rooms and the « Animer » atelier move it.
@@ -158,7 +158,7 @@ export const assetPartSchema = z.strictObject({
 export type AssetPart = z.infer<typeof assetPartSchema>;
 
 /**
- * An animation clip of the asset (version 5, docs/49 § 7.6 bis): several moving parts follow
+ * An animation clip of the asset (version 5, docs/53 § 7.6 bis): several moving parts follow
  * keys in time. Key `at` (seconds, the first at 0) gives the share of its travel (0..1) of each
  * part of `parts`, in the same order; between keys the share goes linearly. Published as a GLB
  * animation named by the clip's id and a clip of the manifest (input `in`, `value` or `loop`,
@@ -285,7 +285,7 @@ const refineAsset = (asset: MeshAssetShape, context: Issues) => {
 export const meshAssetSchema = meshAssetShape.check(z.superRefine(refineAsset));
 
 /*
- * The editor's check (docs/49 § 13): the same rules as `meshAssetSchema`, but a mesh, a face or a
+ * The editor's check (docs/53 § 13): the same rules as `meshAssetSchema`, but a mesh, a face or a
  * positions array already found valid is not checked again. Meshes are never changed in place
  * (read-only types, new objects at each edit, unchanged faces shared): identity is enough, as for
  * `signless`. A brush touch on a mesh of 8 000 triangles checks the faces it painted, not all of them.
@@ -330,7 +330,7 @@ export function checkMeshAsset(asset: MeshAsset): void {
 export type MeshAsset = Omit<z.infer<typeof meshAssetSchema>, 'nodes'> & { nodes: AssetNode[] };
 export type MeshAssetInput = z.input<typeof meshAssetSchema>;
 
-/** The industrial palette of the atelier (docs/49 § 8.2), sRGB. */
+/** The industrial palette of the atelier (docs/53 § 8.2), sRGB. */
 export const industrialPalette: readonly { readonly label: string; readonly color: number; readonly roughness: number; readonly metalness: number }[] = [
   { label: 'Acier', color: 0x6c7a83, roughness: 0.5, metalness: 0.6 },
   { label: 'Aluminium', color: 0xb8c2c8, roughness: 0.4, metalness: 0.7 },
@@ -499,7 +499,7 @@ export function directDependencies(asset: Pick<MeshAsset, 'nodes'>) {
 
 /**
  * A reference cycle through the library if `asset` were saved as it is (the chain of ids), or
- * undefined. Saving such a document is refused (docs/49 § 15).
+ * undefined. Saving such a document is refused (docs/53 § 15).
  */
 export function dependencyCycle(asset: Pick<MeshAsset, 'id' | 'nodes'>, library: (id: string) => Pick<MeshAsset, 'id' | 'nodes'> | undefined): string[] | undefined {
   const visit = (id: string, path: string[]): string[] | undefined => {
@@ -535,7 +535,7 @@ export interface AssetSummary {
   readonly missing: readonly string[];
 }
 
-/** Size, triangles and materials of the visible asset (calculated, docs/49 § 10). */
+/** Size, triangles and materials of the visible asset (calculated, docs/53 § 10). */
 export function summarize(asset: MeshAsset, resolve?: AssetResolver): AssetSummary {
   const { meshes, missing } = flattenAsset(asset, resolve);
   const whole = joinMeshes(meshes.map(item => item.mesh));
@@ -556,7 +556,7 @@ export function summarize(asset: MeshAsset, resolve?: AssetResolver): AssetSumma
 }
 
 /**
- * Budget advice for the asset's family (never a block: docs/49 § 13). `over` when the triangles
+ * Budget advice for the asset's family (never a block: docs/53 § 13). `over` when the triangles
  * exceed the family's indicative range; `refused` only past the engine's hard limit for models.
  */
 export function budgetAdvice(asset: Pick<MeshAsset, 'family'>, triangles: number) {

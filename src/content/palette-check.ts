@@ -5,7 +5,7 @@ import { walkSteps, type Motion, type MotionTrack, type Step } from './reactions
 import type { Room } from './room';
 
 /**
- * A fixed level palette held everywhere a surface colour is written (docs/49 § 7.5 quater): the
+ * A fixed level palette held everywhere a surface colour is written (docs/53 § 7.5 quater): the
  * body colours and tints of objects, the floor plan's finishes, the « Couleur » keys and colour
  * behaviours of « Animer », the colour mouvements of « Réagir ». Light colours are not surfaces and
  * stay free. A signal colour (light language) is never off the palette: it is an indicator, and an

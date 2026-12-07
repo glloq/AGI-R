@@ -3,7 +3,7 @@ import type { Vec3 } from '../geometry/mesh';
 import { localMatrix, meshOf, subtree, worldMatrix, type AssetClip, type AssetNode, type AssetPart, type MeshAsset } from './mesh-asset';
 
 /**
- * Moving parts of an asset (lot M10, docs/49 § 7.6). Pure: what a part's motion is, where the
+ * Moving parts of an asset (lot M10, docs/53 § 7.6). Pure: what a part's motion is, where the
  * nodes are for a given pose (the atelier's « Essayer » slider), how the published GLB is cut
  * into a fixed body and moving parts, and the pivot presets of a node.
  *

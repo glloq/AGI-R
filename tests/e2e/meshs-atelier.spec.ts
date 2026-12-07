@@ -1,4 +1,4 @@
-// Atelier « Meshs » (docs/49) : un cube créé, extrudé, peint, enregistré, publié dans le catalogue,
+// Atelier « Meshs » (docs/53) : un cube créé, extrudé, peint, enregistré, publié dans le catalogue,
 // puis retour à « Construire » avec la salle intacte et le modèle disponible. La vue emprunte le
 // renderer de la salle (aucun second contexte WebGL) et ne dessine rien au repos.
 import { expect, test, type Page } from '@playwright/test';

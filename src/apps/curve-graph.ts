@@ -3,7 +3,7 @@ import { el } from './dom';
 
 /**
  * A graph of curves over time whose keys are points to drag (docs/36 § 12.7, docs/39 § 10.5,
- * docs/49 § 7.6 ter): the gestures of R-01, the keys tracks of « Animer » and the clips of the
+ * docs/53 § 7.6 ter): the gestures of R-01, the keys tracks of « Animer » and the clips of the
  * moving parts of Meshs share it. It draws, it reports; the caller owns the values, the steps,
  * the bounds and the document.
  *

@@ -210,7 +210,7 @@ export function startSession(
   const LEAN_STEP = 0.16;
   let unavailable = false;
   /**
-   * The view's renderer is lent to another scene (atelier Meshs, docs/49 § 11): the room keeps its
+   * The view's renderer is lent to another scene (atelier Meshs, docs/53 § 11): the room keeps its
    * state but neither simulates nor draws, and no second WebGL context exists.
    */
   let lent = false;

@@ -1,5 +1,5 @@
-// « Réagir » étendu (schéma v46, docs/36 § 12.8) : dix humeurs de plus, dans une animation comme
-// dans une réaction ; migration v45 → v46 à l'identique.
+// « Réagir » étendu (schéma v50, docs/36 § 12.8) : dix humeurs de plus, dans une animation comme
+// dans une réaction ; migration v49 → v50 à l'identique.
 import { describe, expect, test } from 'vitest';
 import { animationMoods } from '../src/content/animation/schema';
 import { robotMoodWords } from '../src/content/reaction-words';
@@ -14,8 +14,8 @@ const reaction = (mood: string) => ({
   reactions: [{ id: 'r', label: 'R', when: [{ on: 'turns-on', entity: 's' }], do: [{ do: 'robot', action: { do: 'react', mood } }] }],
 });
 
-describe('« Réagir » : humeurs de R-01 au choix de l’auteur (v46)', () => {
-  test('v45 → v46 à l’identique', () => {
+describe('« Réagir » : humeurs de R-01 au choix de l’auteur (v50)', () => {
+  test('v49 → v50 à l’identique', () => {
     expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(46);
     const base = roomSchema.parse(animatedRoom({ entities: [toggle('s')] }));
     expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 45 }))).toEqual(base);

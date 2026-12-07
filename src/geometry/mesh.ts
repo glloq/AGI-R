@@ -1,5 +1,5 @@
 /**
- * Editable polygon mesh of the Meshs atelier (docs/49 § 6, ADR 0092). Pure data, no three.js, no
+ * Editable polygon mesh of the Meshs atelier (docs/53 § 6, ADR 0107). Pure data, no three.js, no
  * DOM: the same structure is stored (JSON), edited, compiled for the view and for the game, and
  * tested in Node.
  *

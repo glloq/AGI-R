@@ -3,7 +3,7 @@ import { buildKitAsset } from '../kit/build';
 import { fromSoups } from '../../geometry/soup';
 
 /**
- * A kit asset as an editable mesh (docs/49 § 5.1, « Kit AGI-R »): the game's own builder at the
+ * A kit asset as an editable mesh (docs/53 § 5.1, « Kit AGI-R »): the game's own builder at the
  * asset's reference size, hidden faces already removed, welded and turned back into quads. The
  * body takes material 0; indicator parts (lamps, screens) material 1, so they can stay emissive.
  */

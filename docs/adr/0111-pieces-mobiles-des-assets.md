@@ -1,6 +1,6 @@
-# ADR 0096 — Pièces mobiles et pivots des assets de l'atelier Meshs
+# ADR 0111 — Pièces mobiles et pivots des assets de l'atelier Meshs
 
-Date : 2026-12-06. Statut : accepté. Implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Détail : [docs/49 § 7.6](../49-atelier-meshs.md).
+Date : 2026-12-06. Statut : accepté. Implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Détail : [docs/53 § 7.6](../53-atelier-meshs.md).
 
 ## Contexte
 
@@ -26,4 +26,4 @@ Un asset de l'atelier se publiait comme un bloc : le rôle « Modèle articulé 
 - Pose de 7 pièces (800 triangles, 1366 × 768, SwiftShader) : ≤ 0,3 ms de JavaScript par mouvement du curseur. L'image coûte 23,2 ms de médiane, autant que sans pose.
 - Un asset articulé coûte un appel de dessin de plus par pièce et par matériau.
 - Le test navigateur couvre toute la chaîne : Meshs, Configuration, publication, salle, Animer, jeu.
-- Prochain ADR libre : 0097.
+- Prochain ADR libre : 0112.

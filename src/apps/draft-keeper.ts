@@ -25,7 +25,7 @@ export interface DraftKeeperOptions<T extends Drafted> {
 }
 
 /**
- * Keeps a recovery draft of the document being edited (Meshs: docs/49 § 15 bis; rooms of the Lab:
+ * Keeps a recovery draft of the document being edited (Meshs: docs/53 § 15 bis; rooms of the Lab:
  * docs/39 § 10.6). The editor tells it each change; a changed document is written once the changes
  * pause (one write per pause, never one per pointer move), and its draft is cleared when it is
  * saved again or its changes are abandoned. Another document's pending draft is written at once

@@ -1,6 +1,6 @@
-# ADR 0105 — « Mes gestes » : bibliothèque de gestes dans le navigateur
+# ADR 0120 — « Mes gestes » : bibliothèque de gestes dans le navigateur
 
-Date : 2026-12-07. Statut : accepté. Documents : docs/36 § 12.10. Suite des ADR 0097 (gestes) et 0103 (gestes gardés, fichier v2).
+Date : 2026-12-07. Statut : accepté. Documents : docs/36 § 12.10. Suite des ADR 0112 (gestes) et 0118 (gestes gardés, fichier v2).
 
 ## Contexte
 

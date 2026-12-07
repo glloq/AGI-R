@@ -1,6 +1,6 @@
-# ADR 0095 — Palette du niveau et outils de peinture de l'atelier Meshs
+# ADR 0110 — Palette du niveau et outils de peinture de l'atelier Meshs
 
-Date : 2026-12-06. Statut : accepté. Implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Détail : [docs/49 § 5.4, 6, 7.5](../49-atelier-meshs.md).
+Date : 2026-12-06. Statut : accepté. Implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Détail : [docs/53 § 5.4, 6, 7.5](../53-atelier-meshs.md).
 
 ## Contexte
 
@@ -24,4 +24,4 @@ La Peinture de l'atelier ne proposait qu'un sélecteur de couleur libre, une pip
 
 - Trait de pinceau sur 180 triangles : 0,1 ms médiane, 2,1 ms au maximum par mouvement (1024 × 600, SwiftShader).
 - Le test navigateur de l'atelier a révélé que « Peindre » était replié dans « ⋯ » à 1280 px : il est passé en priorité 1.
-- Prochain ADR libre : 0096.
+- Prochain ADR libre : 0111.

@@ -9,7 +9,7 @@ import type { PaletteSwatch } from '../../content/mesh-palette';
 import type { MeshViewport } from './viewport';
 
 /**
- * The bar over the top of the Meshs view (docs/49 § 5.4), like the room editor's: the tools that
+ * The bar over the top of the Meshs view (docs/53 § 5.4), like the room editor's: the tools that
  * fit the mode **and** what is chosen, then the view settings. A tool that does not apply to the
  * selection is not shown (a short hint says what to choose); when the bar is too narrow for the
  * window, the least used tools go into « ⋯ », most used last.
@@ -98,7 +98,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   paintColor.onchange = () => model.setColor(Number.parseInt(paintColor.value.slice(1), 16));
   const value = (input: HTMLInputElement, fallback: number) => (Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : fallback);
 
-  // Amounts kept from one visit to the next (docs/49 § 7.8): each field gets its kept value
+  // Amounts kept from one visit to the next (docs/53 § 7.8): each field gets its kept value
   // within its bounds, and keeps what it shows once its own change (and its normalising) is done.
   const prefs = new KeptPrefs(MESH_PREFS_KEY);
   const bound = (text: string, fallback: number) => (text === '' ? fallback : Number(text));
@@ -133,7 +133,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   const xray = toggle('Rayons X', 'Rayons X (Alt + Z) : voir à travers les surfaces ; un rectangle prend aussi les faces et points cachés', 'meshXray', false, on => viewport.xray(on));
   const paintMirror = toggle('Symétrie X', '', 'meshPaintMirror', model.paintMirror, on => model.setPaintMirror(on));
   const modelMirror = toggle('Symétrie X', '', 'meshModelMirror', model.modelMirror, on => model.setModelMirror(on));
-  /** « Simplifier » (docs/49 § 7.3 octies): the share of triangles to keep, and the error allowed. */
+  /** « Simplifier » (docs/53 § 7.3 octies): the share of triangles to keep, and the error allowed. */
   const simplifyRatio = h('select', { title: 'Part des triangles à garder (au plus) : la simplification s’arrête avant si l’écart permis serait dépassé' });
   simplifyRatio.setAttribute('aria-label', 'Triangles gardés');
   simplifyRatio.dataset.meshSimplifyRatio = '';
@@ -150,7 +150,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   model.setSimplify(prefs.number('simplify-ratio', model.simplifyRatio, 0.05, 0.95), prefs.number('simplify-tolerance', model.simplifyTolerance, 0.001, 0.2));
   simplifyRatio.onchange = simplifyChanged;
   simplifyTolerance.onchange = simplifyChanged;
-  /** The symmetry plane (X, Y or Z = 0), shared by Modélisation and Peinture (docs/49 § 7.3 sexies). */
+  /** The symmetry plane (X, Y or Z = 0), shared by Modélisation and Peinture (docs/53 § 7.3 sexies). */
   const mirrorAxis = h('select', { title: 'Plan de la symétrie : X = 0 (gauche et droite), Y = 0 (haut et bas), Z = 0 (avant et arrière)' });
   mirrorAxis.setAttribute('aria-label', 'Plan de la symétrie');
   mirrorAxis.dataset.meshMirrorAxis = '';
@@ -178,7 +178,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
 
   const act = (label: string, action: () => unknown, title: string, data: string) => button(label, () => { action(); viewport.focus(); }, title, { meshAction: data });
   const group = (...children: HTMLElement[]) => h('span', { className: 'mesh-group' }, ...children);
-  /** « Cacher » the chosen faces (view only) and « Tout montrer » (docs/49 § 5.4 bis). */
+  /** « Cacher » the chosen faces (view only) and « Tout montrer » (docs/53 § 5.4 bis). */
   const hideGroup = (elements: number) => {
     const hidden = model.hiddenCount();
     const items = [
@@ -255,7 +255,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   };
   const paletteOnly = toggle('Palette du niveau', 'Palette du niveau seulement : la couleur de peinture est une des pastilles (une autre couleur est ramenée à la plus proche)', 'meshPaletteOnly', prefs.flag('palette-only', false), on => { model.setPaletteOnly(on); prefs.set('palette-only', on); });
   if (prefs.flag('palette-only', false)) model.setPaletteOnly(true);
-  // Booleans (docs/49 § 7.3 septies): the tool is removed unless « Garder l’outil ».
+  // Booleans (docs/53 § 7.3 septies): the tool is removed unless « Garder l’outil ».
   const keepTool = toggle('Garder l’outil', 'Garder l’outil : après le booléen, le second mesh reste en place (pour couper ailleurs)', 'meshBooleanKeep', model.keepBooleanTool, on => model.setKeepBooleanTool(on));
 
   /** The tools that fit the mode and the selection, in reading order, with their priority. */
@@ -356,7 +356,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
         add(2, group(paintMirror, mirrorAxis));
         const { level, signals, industrial, fixed } = model.palette;
         add(1, level.length ? swatches(level, fixed ? 'Palette fixée du niveau' : 'Couleurs du niveau', 'level') : hint('Le niveau n’a pas encore de couleurs : palette industrielle.'));
-        // The level's palette as its author wants it (v48): kept with the room, one step of its history.
+        // The level's palette as its author wants it (v52): kept with the room, one step of its history.
         // Less used than the colour itself: folded into « ⋯ » first.
         add(3, fixed
           ? group(act('+ Couleur', () => model.editPalette('add'), 'Ajouter la couleur du pinceau à la palette fixée du niveau (16 au plus ; pas une couleur de signal ni une nuance déjà là)', 'palette-add'),

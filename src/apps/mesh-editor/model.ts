@@ -29,7 +29,7 @@ import type { BooleanOperation } from '../../geometry/boolean';
 import { facesWithoutUv, projectBox, projectCylinder, projectPlanar } from '../../geometry/uv';
 
 /**
- * The state of the Meshs atelier (docs/49 § 6–9) without DOM nor WebGL: the asset being edited,
+ * The state of the Meshs atelier (docs/53 § 6–9) without DOM nor WebGL: the asset being edited,
  * its undo history, the selection, the mode, and every command the toolbox, the inspector and the
  * shortcuts call. A command takes the current document, returns a new one through the pure
  * commands of `content/mesh-asset-edit` and `geometry/operations`, and is recorded in the history
@@ -83,7 +83,7 @@ export interface MeshEditorOptions {
 
 
 /**
- * « Symétrie » for the knife (docs/49 § 7.3 quinquies): each cut again across the element's plane
+ * « Symétrie » for the knife (docs/53 § 7.3 quinquies): each cut again across the element's plane
  * `axis` = 0 (X by default), its plane and the part of it kept mirrored. Shared by the cut and its preview.
  */
 export function mirroredCuts(cuts: readonly { plane: CutPlane; keep?: (point: Vec3) => boolean }[], axis: MirrorAxis = 0) {
@@ -294,7 +294,7 @@ export class MeshEditorModel {
     this.emit('selection');
   }
 
-  // ——— Faces cachées (vue seulement, docs/49 § 5.4 bis) ———
+  // ——— Faces cachées (vue seulement, docs/53 § 5.4 bis) ———
 
   private hidden = new Map<string, ReadonlySet<number>>();
 
@@ -704,7 +704,7 @@ export class MeshEditorModel {
   }
 
   /**
-   * Booleans (docs/49 § 7.3 septies): two meshes chosen; the active one becomes its union,
+   * Booleans (docs/53 § 7.3 septies): two meshes chosen; the active one becomes its union,
    * difference or intersection with the other (the tool), in one step of history.
    */
   boolean(operation: BooleanOperation) {
@@ -788,13 +788,13 @@ export class MeshEditorModel {
     }, key);
   }
 
-  /** Modélisation: « Symétrie X » — a point moved also moves its image across the mesh's X = 0 (docs/49 § 7.2 bis). */
+  /** Modélisation: « Symétrie X » — a point moved also moves its image across the mesh's X = 0 (docs/53 § 7.2 bis). */
   modelMirror = false;
   /** Points moved by their image in the last edit (« Symétrie X »). */
   mirrorFollowed = 0;
   /**
    * Plane of « Symétrie » in Modélisation and Peinture: X = 0 (0, the default), Y = 0 (1) or Z = 0
-   * (2), the element's own in Modélisation, the asset's in Peinture (docs/49 § 7.3 sexies).
+   * (2), the element's own in Modélisation, the asset's in Peinture (docs/53 § 7.3 sexies).
    */
   mirrorAxis: MirrorAxis = 0;
 
@@ -842,7 +842,7 @@ export class MeshEditorModel {
   }
 
   /**
-   * « Symétrie X » for the commands that change the topology (docs/49 § 7.3 bis bis): the chosen
+   * « Symétrie X » for the commands that change the topology (docs/53 § 7.3 bis bis): the chosen
    * faces, points or edges and, when it is on, their images across the mesh's X = 0. `side` is the
    * side of X the author chose (1, −1; 0: both, or on the plane), `added` the images not chosen.
    */
@@ -1079,7 +1079,7 @@ export class MeshEditorModel {
 
   /**
    * How much of each ring edge several loops spread over (0.05 to 1; 1: evenly over the whole edge,
-   * n + 1 equal parts), the group centred on « Position » (docs/49 § 7.3 quater).
+   * n + 1 equal parts), the group centred on « Position » (docs/53 § 7.3 quater).
    */
   loopCutSpread = 1;
 
@@ -1120,7 +1120,7 @@ export class MeshEditorModel {
     const shares = this.loopCutShares;
     const mirrored = this.modelMirror;
     const ok = this.editActive('Coupe en boucle', mesh => {
-      // « Symétrie X »: the cut and its image across X = 0 (docs/49 § 7.3 quinquies).
+      // « Symétrie X »: the cut and its image across X = 0 (docs/53 § 7.3 quinquies).
       const both = mirrored ? mirroredLoopCuts(mesh, start, count > 1 ? shares : [at], this.mirrorAxis) : undefined;
       const result = both ?? (count > 1 ? loopCuts(mesh, start, shares) : loopCut(mesh, start, at));
       if (!result.edges.length) throw new GeometryError('Coupe en boucle : aucun quad autour de cette arête (il faut des faces à quatre côtés).');
@@ -1160,7 +1160,7 @@ export class MeshEditorModel {
   }
 
   /**
-   * « Coupe en boucle » from the view (docs/49 § 7.3 quater): a new loop across the ring of quads
+   * « Coupe en boucle » from the view (docs/53 § 7.3 quater): a new loop across the ring of quads
    * through `edge` of the active mesh, at `share` of each edge of the ring (counted from the side of
    * `edgeEnds(edge)[0]`, 0.05 to 0.95). It becomes the setting « Position » shows, and « Position »
    * moves it right after, as after Ctrl + R. The new edges are chosen (their points in Point mode,
@@ -1186,7 +1186,7 @@ export class MeshEditorModel {
 
   /**
    * Slides the chosen edges along their neighbours by `amount` (−0.95 to 0.95, the sign picks the
-   * side; docs/49 § 7.3 bis). While the slider moves, the slide is made again from the document it
+   * side; docs/53 § 7.3 bis). While the slider moves, the slide is made again from the document it
    * started from: one undo step for the whole drag. `endSlide` ends the drag.
    */
   slideEdges(amount: number) {
@@ -1222,7 +1222,7 @@ export class MeshEditorModel {
 
   /**
    * Chamfers the chosen edges `width` wide, in the mesh's own units (Ctrl + B); the edges of the new
-   * faces are chosen. `segments` above 1 rounds it (an arc across, docs/49 § 7.3 bis).
+   * faces are chosen. `segments` above 1 rounds it (an arc across, docs/53 § 7.3 bis).
    */
   bevel(width: number, segments = 1) {
     // Point mode: the chosen corners are cut off (flat: an arc of a corner is not offered).
@@ -1264,7 +1264,7 @@ export class MeshEditorModel {
   }
 
   /**
-   * Knife (« Couteau », docs/49 § 7.3 ter): cuts the active mesh along a plane given in its own
+   * Knife (« Couteau », docs/53 § 7.3 ter): cuts the active mesh along a plane given in its own
    * space — the view's drawn line and the eye make it. With faces chosen in Face mode, only those;
    * else every face. `keep` limits the cut to the drawn line (a face is cut only if both ends of
    * its cut are kept). The new edges become the choice, in the current element mode.
@@ -1274,7 +1274,7 @@ export class MeshEditorModel {
   }
 
   /**
-   * « Couteau » along a line of several segments (docs/49 § 7.3 ter): each segment's cut, one after
+   * « Couteau » along a line of several segments (docs/53 § 7.3 ter): each segment's cut, one after
    * the other, in one undo step. In Face mode with chosen faces, only those and the pieces cut from
    * them. A segment that crosses no face is passed; none crossing any is refused, nothing written.
    */
@@ -1382,7 +1382,7 @@ export class MeshEditorModel {
       if (!result) throw new Error('Ces deux sommets ne sont pas sur une même face, ou sont déjà reliés par une arête.');
       edge = result.edge;
       if (!mirrored) return result.mesh;
-      // « Symétrie X » (docs/49 § 7.3 quinquies): the images of the two points joined too, in the
+      // « Symétrie X » (docs/53 § 7.3 quinquies): the images of the two points joined too, in the
       // same step, unless the new edge is its own image (both points on the plane, or each the other's).
       const [ma] = mirrorImages(mesh, { vertices: [verts[0]!] }, 1e-4, this.mirrorAxis).vertices;
       const [mb] = mirrorImages(mesh, { vertices: [verts[1]!] }, 1e-4, this.mirrorAxis).vertices;
@@ -1418,7 +1418,7 @@ export class MeshEditorModel {
   }
 
   /**
-   * « Symétriser » (docs/49 § 7.3 bis bis): the points of one side of the mesh's X = 0 take the
+   * « Symétriser » (docs/53 § 7.3 bis bis): the points of one side of the mesh's X = 0 take the
    * mirror places of the other's (to 1 cm), points within 1 mm of the plane go onto it. The side
    * of the chosen points leads (+X when nothing is chosen, or both sides are).
    */
@@ -1516,7 +1516,7 @@ export class MeshEditorModel {
     this.setColor(corner ?? found.color ?? this.asset.materials[found.material]?.color ?? this.color, 'Couleur prélevée');
   }
 
-  // ——— Palette du niveau (docs/49 § 7.5) ———
+  // ——— Palette du niveau (docs/53 § 7.5) ———
 
   /** The colours of the level being edited, the reserved signal colours and the industrial base. */
   palette: LevelPalette = levelPalette(undefined);
@@ -1543,7 +1543,7 @@ export class MeshEditorModel {
   }
 
   /**
-   * Writes the room's fixed palette (`room.palette`, v48): set by the atelier's host, which commits
+   * Writes the room's fixed palette (`room.palette`, v52): set by the atelier's host, which commits
    * it as one step of the room's history and returns the new palette, or why it refused. Absent
    * (an atelier without a room): the palette can't be fixed.
    */
@@ -1944,7 +1944,7 @@ export class MeshEditorModel {
   }
 
   /**
-   * « Simplifier » (docs/49 § 7.3 octies): fewer triangles for the active mesh, protected faces,
+   * « Simplifier » (docs/53 § 7.3 octies): fewer triangles for the active mesh, protected faces,
    * borders and colour outlines untouched, never further from the shape than the tolerance. A closed
    * mesh that would not stay closed is refused.
    */
@@ -1992,7 +1992,7 @@ export class MeshEditorModel {
     });
   }
 
-  // ——— Collisions (lot M10, docs/49 § 7.7) ———
+  // ——— Collisions (lot M10, docs/53 § 7.7) ———
 
   /** Makes the chosen elements collision boxes of the asset (`on`), or visible pieces again. */
   setCollider(on: boolean, ids: readonly string[] = this.selection.nodes) {
@@ -2023,7 +2023,7 @@ export class MeshEditorModel {
     return manifestColliders(this.asset, { size, center: summary.center });
   }
 
-  // ——— Pièces mobiles (lot M10, docs/49 § 7.6) ———
+  // ——— Pièces mobiles (lot M10, docs/53 § 7.6) ———
 
   /** « Essayer »: the share (0..1) each part is shown at in the view; never saved. */
   preview = new Map<string, number>();
@@ -2073,7 +2073,7 @@ export class MeshEditorModel {
     }, key);
   }
 
-  // ——— Clips (document v5, docs/49 § 7.6 bis) ———
+  // ——— Clips (document v5, docs/53 § 7.6 bis) ———
 
   /** Parts free to join a clip (each part is moved by one clip at most). */
   freeParts() {
@@ -2215,7 +2215,7 @@ export class MeshEditorModel {
   }
 
   /**
-   * A part posed by hand in the view (Configuration, docs/49 § 7.6 quater): `share` of its travel
+   * A part posed by hand in the view (Configuration, docs/53 § 7.6 quater): `share` of its travel
    * (0..1). A part of a clip is posed in the key at the time the clip shows — a key is added there
    * when there is none, with the pose the clip shows — and the steps sharing `key` are one step of
    * history (a drag). A part in no clip is only tried (« Essayer »: the view, nothing written).

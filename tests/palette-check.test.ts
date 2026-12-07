@@ -6,7 +6,7 @@ import { offPalette, snapToPalette } from '../src/content/palette-check';
 import { roomSchema, type Room } from '../src/content/room';
 import { animatedRoom, light, prop, toggle } from './animation-helpers';
 
-/** A fixed palette held everywhere a surface colour is written (docs/49 § 7.5 quater). */
+/** A fixed palette held everywhere a surface colour is written (docs/53 § 7.5 quater). */
 const signal = LANGUAGE_COLORS[0]!.color;
 
 /** The colours of the empty closed test room (walls, floor…), plus `extra` colours: a fixed palette. */

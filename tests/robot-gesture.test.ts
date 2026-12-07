@@ -10,7 +10,7 @@ import { NEUTRAL_MOOD, RobotMood } from '../src/runtime/robot-mood';
 import { World } from '../src/runtime/world';
 import { animatedRoom, ticks, toggle } from './animation-helpers';
 
-/** Gestures of R-01 made by the author (docs/36 § 12, room schema v44; sounds of keys v45). */
+/** Gestures of R-01 made by the author (docs/36 § 12, room schema v48; sounds of keys v49). */
 const nod: RobotGesture = { id: 'nod', label: 'Hoche', keys: [{ t: 0 }, { t: 0.5, headPitch: -30, neck: -4 }, { t: 1, ease: 'snap', yaw: 60 }] };
 const RAD = Math.PI / 180;
 
@@ -25,7 +25,7 @@ describe('schéma', () => {
     for (const template of gestureTemplates) expect(gestureSchema.safeParse({ ...template, keys: template.keys }).success, template.id).toBe(true);
   });
 
-  test('v43 → v44 → v45 à l’identique ; une action « geste » doit nommer un geste de la salle, dans une animation comme dans une réaction', () => {
+  test('v47 → v48 → v49 à l’identique ; une action « geste » doit nommer un geste de la salle, dans une animation comme dans une réaction', () => {
     expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(45);
     const base = roomSchema.parse(animatedRoom({ entities: [toggle('s')] }));
     expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 43 }))).toEqual(base);
@@ -42,7 +42,7 @@ describe('schéma', () => {
   });
 });
 
-describe('sons des clés (v45)', () => {
+describe('sons des clés (v49)', () => {
   const beep: RobotGesture = { id: 'beep', label: 'Bip', keys: [{ t: 0, sound: 'click' }, { t: 0.4 }, { t: 0.5, sound: 'lamp', headPitch: 10 }, { t: 1, sound: 'success' }] };
 
   test('un son connu par clé, rien d’autre', () => {
@@ -347,10 +347,10 @@ describe('Jouer au ralenti et en boucle (atelier)', () => {
   });
 });
 
-describe('volume des sons des clés (v49)', () => {
+describe('volume des sons des clés (v53)', () => {
   const soft: RobotGesture = { id: 'doux', label: 'Doux', keys: [{ t: 0, sound: 'click', volume: 30 }, { t: 0.5, sound: 'lamp' }] };
 
-  test('10 à 100 % par dizaines, seulement avec un son ; v48 → v49 à l’identique', () => {
+  test('10 à 100 % par dizaines, seulement avec un son ; v52 → v53 à l’identique', () => {
     expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(49);
     expect(gestureSchema.safeParse(soft).success).toBe(true);
     for (const volume of [0, 5, 35, 110, 50.5]) expect(gestureSchema.safeParse({ ...soft, keys: [{ t: 0, sound: 'click', volume }] }).success, String(volume)).toBe(false);

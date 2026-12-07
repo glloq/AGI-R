@@ -1,4 +1,4 @@
-// Aperçu du couteau (docs/49 § 7.3 quinquies) : les arêtes qu'une coupe ferait, le mesh inchangé ;
+// Aperçu du couteau (docs/53 § 7.3 quinquies) : les arêtes qu'une coupe ferait, le mesh inchangé ;
 // mêmes règles que la coupe elle-même.
 import { describe, expect, it } from 'vitest';
 import { knifeCut, knifeSegments } from '../src/geometry/edges';

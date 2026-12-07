@@ -28,7 +28,7 @@ describe('primitives', () => {
     expect(report.degenerate).toEqual([]);
     expect(report.isolatedVertices).toBe(0);
     expect(signedVolume(mesh)).toBeGreaterThan(0);
-    // Default parameters stay inside the budget of a small prop (docs/49 § 13).
+    // Default parameters stay inside the budget of a small prop (docs/53 § 13).
     expect(report.triangles).toBeLessThanOrEqual(400);
   });
 

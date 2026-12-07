@@ -22,10 +22,10 @@ test('le départ supposé : celui de l’animation s’il est réglé (hauteur d
   expect(robotStartOf({ robotFrom: { at: [-3, 4], heading: 90 } }, [1, 0.1, 2])).toEqual({ position: [-3, 0.1, 4], heading: 90, assumed: true });
 });
 
-test('salle v50 : une salle v49 se lit sans changement ; le départ est validé (bornes, pas de clé inconnue) et gardé', () => {
+test('salle v54 : une salle v53 se lit sans changement ; le départ est validé (bornes, pas de clé inconnue) et gardé', () => {
   const room = animatedRoom({ animations: { clips: [{ id: 'walk', label: 'Marche', duration: 2, tracks: [] }], cameras: [] } });
-  const v49 = { ...JSON.parse(JSON.stringify(room)), schemaVersion: 49 };
-  const read = roomSchema.parse(v49);
+  const v53 = { ...JSON.parse(JSON.stringify(room)), schemaVersion: 49 };
+  const read = roomSchema.parse(v53);
   expect(read.schemaVersion).toBe(50);
   expect(read.animations!.clips[0]!.robotFrom).toBeUndefined();
   const withStart = (robotFrom: unknown) => roomSchema.safeParse({ ...room, animations: { clips: [{ ...room.animations!.clips[0]!, robotFrom }], cameras: [] } });

@@ -5,7 +5,7 @@ import { nodesBounds } from '../src/content/mesh-asset-edit';
 import { triangleCount } from '../src/geometry/triangulate';
 import { editableFromKit } from '../src/rendering/mesh-asset/kit-source';
 
-/** The atelier's state and commands, without DOM nor WebGL (docs/49 § 6–9). */
+/** The atelier's state and commands, without DOM nor WebGL (docs/53 § 6–9). */
 function editor() {
   let n = 0;
   let clock = 0;

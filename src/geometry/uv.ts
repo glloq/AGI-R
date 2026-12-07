@@ -1,7 +1,7 @@
 import { faceNormal, vertex, type EditableMesh } from './mesh';
 
 /**
- * UV projections (docs/49 § 9, lot M07, first part): UVs per corner, in metres × `density`
+ * UV projections (docs/53 § 9, lot M07, first part): UVs per corner, in metres × `density`
  * (1 UV unit per metre at density 1), so a repeated texture keeps its scale on every face. The
  * mesh is never cut: a corner holds its own UV, which is what a seam needs.
  */

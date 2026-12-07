@@ -4,7 +4,7 @@ import { MODEL_LIMITS, modelIdOf } from '../../content/model-manifest';
 import type { StoredAsset } from '../../loading/mesh-asset-store';
 
 /**
- * Saving, publishing and file exchanges of the Meshs atelier (docs/49 § 12, § 15–17). The editable
+ * Saving, publishing and file exchanges of the Meshs atelier (docs/53 § 12, § 15–17). The editable
  * asset goes to the store `mesh-assets`; « Publier » compiles it into a GLB checked by the same
  * importer as Blender files, stored as a catalogue model (`models`): rooms, room bundles and the
  * Player use it like any imported model and never load the editor.
@@ -30,7 +30,7 @@ export class AssetLibrary {
     if (!record) return undefined;
     if (revision === undefined || record.asset.revision === revision) return record.asset;
     // A reference locked on a revision reads the kept previous one when it matches; otherwise the
-    // current one (the lock is a wish, not a copy: docs/49 § 8).
+    // current one (the lock is a wish, not a copy: docs/53 § 8).
     return record.previous?.asset.revision === revision ? record.previous.asset : record.asset;
   };
 

@@ -563,7 +563,7 @@ export function signalOrder(
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
 export const ROOM_SCHEMA_VERSION = 50;
-/** Colours an author may fix as the level's palette (v48, docs/49 § 7.5 bis). */
+/** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
@@ -902,7 +902,7 @@ function toV43(document: Record<string, unknown>) {
 }
 
 /**
- * v43 → v44 (docs/36 § 12, ADR 0097): gestures of R-01 made by the author (`animations.gestures`)
+ * v47 → v48 (docs/36 § 12, ADR 0112): gestures of R-01 made by the author (`animations.gestures`)
  * and the robot action `gesture`. Only optional data is added: the document is unchanged.
  */
 function toV44(document: Record<string, unknown>) {
@@ -910,7 +910,7 @@ function toV44(document: Record<string, unknown>) {
 }
 
 /**
- * v44 → v45 (docs/36 § 12.6): a gesture key may name a sound heard when the gesture reaches it.
+ * v48 → v49 (docs/36 § 12.6): a gesture key may name a sound heard when the gesture reaches it.
  * Only optional data is added: the document is unchanged.
  */
 function toV45(document: Record<string, unknown>) {
@@ -918,7 +918,7 @@ function toV45(document: Record<string, unknown>) {
 }
 
 /**
- * v45 → v46 (docs/36 § 12.8): « Réagir » offers ten more moods of R-01. Only new values are
+ * v49 → v50 (docs/36 § 12.8): « Réagir » offers ten more moods of R-01. Only new values are
  * allowed: the document is unchanged.
  */
 function toV46(document: Record<string, unknown>) {
@@ -926,7 +926,7 @@ function toV46(document: Record<string, unknown>) {
 }
 
 /**
- * v46 → v47 (docs/36 § 12.9): a gesture key may shut R-01's eyes (`eyes`, 0 to 100 %). A new
+ * v50 → v51 (docs/36 § 12.9): a gesture key may shut R-01's eyes (`eyes`, 0 to 100 %). A new
  * optional channel: the document is unchanged.
  */
 function toV47(document: Record<string, unknown>) {
@@ -934,7 +934,7 @@ function toV47(document: Record<string, unknown>) {
 }
 
 /**
- * v47 → v48 (docs/49 § 7.5 bis): a room may fix its palette (`palette`, the colours its objects
+ * v51 → v52 (docs/53 § 7.5 bis): a room may fix its palette (`palette`, the colours its objects
  * should share). New and optional: the document is unchanged.
  */
 function toV48(document: Record<string, unknown>) {
@@ -942,7 +942,7 @@ function toV48(document: Record<string, unknown>) {
 }
 
 /**
- * v48 → v49 (docs/36 § 12.6): a gesture key's sound may be quieter (`volume`, 10 to 100 %). New
+ * v52 → v53 (docs/36 § 12.6): a gesture key's sound may be quieter (`volume`, 10 to 100 %). New
  * and optional: the document is unchanged.
  */
 function toV49(document: Record<string, unknown>) {
@@ -950,7 +950,7 @@ function toV49(document: Record<string, unknown>) {
 }
 
 /**
- * v49 → v50 (docs/39 § 10.3): an animation may say where R-01 is supposed to be when it starts
+ * v53 → v54 (docs/39 § 10.3): an animation may say where R-01 is supposed to be when it starts
  * (`robotFrom`, read by the Studio only). New and optional: the document is unchanged.
  */
 function toV50(document: Record<string, unknown>) {
@@ -1014,13 +1014,13 @@ function upgrade(document: Record<string, unknown>) {
  * v40 → v41 adds programmable terminals and their test scenarios (docs/47).
  * v41 → v42 adds the author's notes on the nodes of terminal dialogues (docs/47 § 12).
  * v42 → v43 adds the computed terminal camera and the theme of a session (docs/47 § 13).
- * v43 → v44 adds the gestures of R-01 (docs/36 § 12).
- * v44 → v45 adds the sounds of gesture keys (docs/36 § 12.6).
- * v45 → v46 adds ten moods to « Réagir » (docs/36 § 12.8).
- * v46 → v47 adds the eyes channel of gesture keys (docs/36 § 12.9).
- * v47 → v48 adds the palette an author may fix for the level (docs/49 § 7.5 bis).
- * v48 → v49 adds the volume of a gesture key's sound (docs/36 § 12.6).
- * v49 → v50 adds the start of R-01 an animation supposes, for the Studio (docs/39 § 10.3).
+ * v47 → v48 adds the gestures of R-01 (docs/36 § 12).
+ * v48 → v49 adds the sounds of gesture keys (docs/36 § 12.6).
+ * v49 → v50 adds ten moods to « Réagir » (docs/36 § 12.8).
+ * v50 → v51 adds the eyes channel of gesture keys (docs/36 § 12.9).
+ * v51 → v52 adds the palette an author may fix for the level (docs/53 § 7.5 bis).
+ * v52 → v53 adds the volume of a gesture key's sound (docs/36 § 12.6).
+ * v53 → v54 adds the start of R-01 an animation supposes, for the Studio (docs/39 § 10.3).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
@@ -1396,7 +1396,7 @@ export const roomDocumentSchema = z.strictObject({
   /** Their test scenarios (v36): Lab data, removed from a level exported for the game. */
   terminalScenarios: z.optional(terminalScenariosSchema),
   /**
-   * Palette of the level fixed by its author (v48, docs/49 § 7.5 bis): the colours its objects
+   * Palette of the level fixed by its author (v52, docs/53 § 7.5 bis): the colours its objects
    * should share, offered first in the Meshs atelier's « Peinture ». Absent: the palette is
    * computed from the colours the room uses. Presentation only, never read by the simulation.
    */

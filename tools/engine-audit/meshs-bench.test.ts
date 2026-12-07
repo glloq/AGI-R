@@ -1,7 +1,7 @@
 /**
- * Cost of the Meshs atelier's data path (docs/49 § 19): primitives, editing commands, compilation
+ * Cost of the Meshs atelier's data path (docs/53 § 19): primitives, editing commands, compilation
  * per material, diagnostics, GLB publication and re-import, undo memory — on the reference assets
- * of docs/49 § 20 (A: electrical cabinet; B: a machine of linked parts near its family budget).
+ * of docs/53 § 20 (A: electrical cabinet; B: a machine of linked parts near its family budget).
  * Without WebGL nor DOM; best of several runs.
  *
  *   npm run bench:meshs   → docs/engine/data/meshs-bench.json

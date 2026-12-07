@@ -752,7 +752,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   }, signal);
 
   // ---- Reactions (docs/45): « Quand… seulement si… faire… », the first view of the atelier --------
-  // The level's palette under the surface colours of the mouvements (docs/49 § 7.5 quater).
+  // The level's palette under the surface colours of the mouvements (docs/53 § 7.5 quater).
   const paletteFields = levelPaletteFields(dock, room);
   signal.addEventListener('abort', () => paletteFields.dispose());
   const reactionsPanel = mountReactionsPanel(q('[data-auto-reactions]'), {

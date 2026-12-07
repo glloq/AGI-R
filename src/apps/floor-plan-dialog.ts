@@ -694,7 +694,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         material.innerHTML = materialOptions;
         material.value = chosenRoom[side].material;
         const tint = el('input', { type: 'color', value: chosenRoom[side].tint ?? '#ffffff', ariaLabel: `${label} : teinte` });
-        // A surface colour: the level's palette under it (docs/49 § 7.5 quater).
+        // A surface colour: the level's palette under it (docs/53 § 7.5 quater).
         tint.dataset.surfaceColor = '';
         tint.dataset.key = `plan.${side}`;
         // A finish changed by hand: the room is no longer exactly its theme.

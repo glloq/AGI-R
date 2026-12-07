@@ -19,7 +19,7 @@ function bottomEdge(mesh: EditableMesh) {
   return allEdges(mesh).find(key => edgeEnds(key).every(v => vertex(mesh, v)[1] < -0.1))!;
 }
 
-describe('arêtes (docs/49 § 7.3)', () => {
+describe('arêtes (docs/53 § 7.3)', () => {
   const cylinder = buildPrimitive('cylinder', { r: 0.2, h: 0.4, n: 8 });
 
   it('converts between faces, edges and vertices', () => {
@@ -251,7 +251,7 @@ describe('arêtes (docs/49 § 7.3)', () => {
   });
 });
 
-describe('agrandir, réduire, inverser (docs/49 § 7.3)', () => {
+describe('agrandir, réduire, inverser (docs/53 § 7.3)', () => {
   // A 4 × 4 grid of quads: 25 points on a 5 × 5 lattice.
   const grid = plane(1, 1, 4, 4);
   const at = (x: number, z: number) => [...new Set(grid.faces.flatMap(face => face.verts))].find(v => Math.abs(vertex(grid, v)[0] - (x / 4 - 0.5)) < 1e-9 && Math.abs(vertex(grid, v)[2] - (z / 4 - 0.5)) < 1e-9)!;

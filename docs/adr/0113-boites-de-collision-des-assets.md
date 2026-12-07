@@ -1,6 +1,6 @@
-# ADR 0098 — Boîtes de collision des assets de l'atelier Meshs
+# ADR 0113 — Boîtes de collision des assets de l'atelier Meshs
 
-Date : 2026-12-06. Statut : accepté. Implémenté et testé (unitaire jusqu'au robot dans `World`, aléatoire, navigateur en rendu logiciel). Non qualifié sur matériel : rien de nouveau n'est dessiné en jeu. Détail : [docs/49 § 7.7](../49-atelier-meshs.md).
+Date : 2026-12-06. Statut : accepté. Implémenté et testé (unitaire jusqu'au robot dans `World`, aléatoire, navigateur en rendu logiciel). Non qualifié sur matériel : rien de nouveau n'est dessiné en jeu. Détail : [docs/53 § 7.7](../53-atelier-meshs.md).
 
 ## Contexte
 
@@ -37,4 +37,4 @@ Il manquait seulement un moyen de les faire dans l'atelier.
 
 - Une table faite dans l'atelier laisse passer R-01 dessous, comme la table du kit (test : asset → publication → salle → `World`).
 - Pas de coût en jeu : aucun triangle, aucun appel de dessin. Dans l'atelier, un appel de dessin de plus par boîte, plus un pour ses arêtes (vue d'édition seulement).
-- Prochain ADR libre : 0099.
+- Prochain ADR libre : 0114.

@@ -55,7 +55,7 @@ const param = z.union([z.number(), z.boolean(), z.string().check(z.maxLength(32)
 /** Robot moods a track may ask for (presentation only; names of runtime/robot-mood.ts). */
 /**
  * Moods an animation or a reaction may ask of R-01 (docs/36 § 6). The first six from the start;
- * the others since v46: false lead, object picked up, discouraged, shock, ledge reached, out of
+ * the others since v50: false lead, object picked up, discouraged, shock, ledge reached, out of
  * reach, start-up, relief, curiosity, fear.
  */
 export const animationMoods = ['yes', 'no', 'answer', 'wrong', 'surprise', 'victory', 'ghost', 'grabbed', 'discouraged', 'bump', 'proud', 'reach', 'boot', 'relief', 'curious', 'fear'] as const;
@@ -160,7 +160,7 @@ export const clipSchema = z.strictObject({
   /** Starts with the level. */
   autoplay: z._default(z.boolean(), false),
   /**
-   * Where R-01 is supposed to be when the clip starts (v50, docs/39 § 10.3), for the Studio only:
+   * Where R-01 is supposed to be when the clip starts (v54, docs/39 § 10.3), for the Studio only:
    * its route, reach and blocked legs are drawn and checked from there. Absent: the room's start,
    * heading 0°. The game never reads it: R-01 starts from wherever it is.
    */
@@ -202,7 +202,7 @@ export const cameraSchema = z.strictObject({
 export const animationsSchema = z.strictObject({
   clips: z._default(list(clipSchema, 0, ANIMATION_LIMITS.clips), []),
   cameras: z._default(list(cameraSchema, 0, ANIMATION_LIMITS.cameras), []),
-  /** Gestures of R-01 made by the author (room schema v44, docs/36 § 12). */
+  /** Gestures of R-01 made by the author (room schema v48, docs/36 § 12). */
   gestures: z.optional(list(gestureSchema, 1, GESTURE_LIMITS.gestures)),
 });
 

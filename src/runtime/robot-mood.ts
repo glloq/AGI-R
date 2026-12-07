@@ -1,6 +1,6 @@
 import type { AnimationCue } from '../content/animation/cues';
 
-/** A sound of a gesture's key and its loudness, 0 to 1 (docs/36 § 12.6, volume v49). */
+/** A sound of a gesture's key and its loudness, 0 to 1 (docs/36 § 12.6, volume v53). */
 export interface GestureSound {
   readonly cue: AnimationCue;
   readonly volume: number;
@@ -44,7 +44,7 @@ export const NEUTRAL_MOOD: MoodPose = {
 
 /** Reactions to what the player did or to what happened near the robot. */
 export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise' | 'ghost' | 'grabbed' | 'reach' | 'notice' | 'curious' | 'fear' | 'dark' |
-  /** Played only when an animation or a reaction of the room asks for them (« Réagir », v46). */
+  /** Played only when an animation or a reaction of the room asks for them (« Réagir », v50). */
   'discouraged' | 'bump' | 'proud' | 'boot' | 'relief';
 
 export type MoodId = Reaction | 'glance' | 'look-player' | 'sigh' | 'tap' | 'doze' | 'drowsy' | 'fall-asleep' | 'sleep' |

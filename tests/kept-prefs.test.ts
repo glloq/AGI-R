@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { GESTURE_PREFS_KEY, KeptPrefs, MESH_PREFS_KEY } from '../src/apps/kept-prefs';
 
-/** Réglages des ateliers gardés d'une visite à l'autre (Meshs, docs/49 § 7.8 ; Animer, docs/36 § 12.7). */
+/** Réglages des ateliers gardés d'une visite à l'autre (Meshs, docs/53 § 7.8 ; Animer, docs/36 § 12.7). */
 function storage(initial?: string) {
   const data = new Map<string, string>();
   if (initial !== undefined) data.set(MESH_PREFS_KEY, initial);

@@ -129,7 +129,7 @@ function run(seed: number, steps: number) {
       // As the atelier does: no sound, no volume.
       apply('sound', updateGesture(gestures, gesture.id, item => ({ ...item, keys: item.keys.map((k, i) => (i === index ? { ...k, sound, ...(sound ? {} : { volume: undefined }) } as GestureKey : k)) })));
     } },
-    // Volume of a key's sound (v49): 0 to 120 by tens, some refused (out of bounds, or a key without sound).
+    // Volume of a key's sound (v53): 0 to 120 by tens, some refused (out of bounds, or a key without sound).
     { name: 'volume', run: () => {
       const gesture = current();
       if (!gesture) return;

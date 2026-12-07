@@ -4,7 +4,7 @@ import { loopCuts, mirroredLoopCuts } from '../src/geometry/edges';
 import { edgeEnds, edgeKey, vertex, type EditableMesh } from '../src/geometry/mesh';
 import { buildPrimitive, plane } from '../src/geometry/primitives';
 
-/** « Symétrie X » et coupe en boucle (docs/49 § 7.3 quinquies) : la coupe et son image. */
+/** « Symétrie X » et coupe en boucle (docs/53 § 7.3 quinquies) : la coupe et son image. */
 function symmetric(mesh: EditableMesh) {
   const used = [...new Set(mesh.faces.flatMap(face => face.verts))].map(v => vertex(mesh, v));
   return used.every(([x, y, z]) => used.some(([mx, my, mz]) => Math.hypot(mx + x, my - y, mz - z) < 1e-6));

@@ -1,10 +1,10 @@
-# ADR 0107 — Palette fixée tenue partout ; les couleurs des objets à mécanisme ne sont jamais ramenées d'office
+# ADR 0122 — Palette fixée tenue partout ; les couleurs des objets à mécanisme ne sont jamais ramenées d'office
 
-Date : 2026-12-07. Statut : accepté. Documents : docs/49 § 7.5 quater. Suite de l'ADR 0104 (palette fixée du niveau).
+Date : 2026-12-07. Statut : accepté. Documents : docs/53 § 7.5 quater. Suite de l'ADR 0119 (palette fixée du niveau).
 
 ## Contexte
 
-L'ADR 0104 donne à la salle une palette fixée, stricte dans Meshs. Partout ailleurs, la palette n'est qu'une proposition : une couleur de Construire, une clé « Couleur » d'Animer ou un mouvement « Changer la couleur » de Réagir peuvent en sortir sans que l'auteur le voie. Le niveau perd alors l'unité de couleurs qu'il avait demandée.
+L'ADR 0119 donne à la salle une palette fixée, stricte dans Meshs. Partout ailleurs, la palette n'est qu'une proposition : une couleur de Construire, une clé « Couleur » d'Animer ou un mouvement « Changer la couleur » de Réagir peuvent en sortir sans que l'auteur le voie. Le niveau perd alors l'unité de couleurs qu'il avait demandée.
 
 Ramener chaque couleur à la plus proche de la palette est facile, mais dangereux pour une énigme. Deux leviers de couleurs voisines (un rouge et un orange) peuvent devenir identiques, et un voyant animé peut changer de teinte. Les règles du dépôt interdisent de retirer un indice nécessaire.
 

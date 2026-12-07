@@ -1,6 +1,6 @@
-# ADR 0102 — Brouillon de secours des salles du Lab
+# ADR 0117 — Brouillon de secours des salles du Lab
 
-Date : 2026-12-06. Statut : accepté. Document : docs/39 § 10.6. Suite de l'ADR 0101 (Meshs).
+Date : 2026-12-06. Statut : accepté. Document : docs/39 § 10.6. Suite de l'ADR 0116 (Meshs).
 
 ## Contexte
 

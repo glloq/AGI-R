@@ -19,7 +19,7 @@ export interface ViewLease {
 }
 
 /**
- * The view of the Meshs atelier (docs/49 § 11): the Studio's canvas moved into the atelier while
+ * The view of the Meshs atelier (docs/53 § 11): the Studio's canvas moved into the atelier while
  * it is open, a scene of its own, drawn only when something changed — at most 30 images per
  * second while the author drags, none at rest (docs/03). The room keeps its state: its session is
  * suspended, not closed, and gets its canvas back on « Fermer ».
@@ -27,7 +27,7 @@ export interface ViewLease {
  * Mouse: left button on empty space turns around the asset, Maj + left draws a selection box,
  * right or middle button pans, the wheel zooms. A click selects (Maj / Ctrl add); dragging a
  * selected element moves it (Assemblage, Alt: vertically) or pushes its faces (Modélisation).
- * The tools of the room editor are there too (docs/49 § 5.3): the palette « Vue, Sélection,
+ * The tools of the room editor are there too (docs/53 § 5.3): the palette « Vue, Sélection,
  * Déplacer, Tourner, Échelle » with the rooms' gizmo, the navigation cube with its zoom and height
  * sliders, and the pivot of the camera shown while it moves.
  */
@@ -462,7 +462,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     return found ? { x: found.x, y: found.y, kind: found.kind } : { x, y };
   }
 
-  /** Angle steps of the knife's line with Maj held (docs/49 § 7.3 ter), in degrees. */
+  /** Angle steps of the knife's line with Maj held (docs/53 § 7.3 ter), in degrees. */
   const KNIFE_ANGLE = 15;
   /**
    * The point `to` brought onto the nearest direction from `from` by steps of `KNIFE_ANGLE`
@@ -501,7 +501,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   }
 
   /**
-   * The knife's cut (docs/49 § 7.3 ter): the plane through the eye and the drawn line, in the active
+   * The knife's cut (docs/53 § 7.3 ter): the plane through the eye and the drawn line, in the active
    * mesh's own space; a face is cut where both ends of its cut fall between the line's ends (Alt:
    * the line prolonged) and, without « Rayons X », are seen.
    */
@@ -511,7 +511,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   }
 
   /**
-   * Symétrie X (docs/49 § 7.3 quinquies): the edges the drawn segments would also make across the
+   * Symétrie X (docs/53 § 7.3 quinquies): the edges the drawn segments would also make across the
    * element's X = 0, drawn over the view while the line is drawn (none: hidden). The same planes,
    * bounds and faces as the cut itself (`mirroredCuts`, `knifeFaces`, `knifeSegments`).
    */
@@ -579,7 +579,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   }
 
   /**
-   * The knife's line of several segments (docs/49 § 7.3 ter): a click puts a point (snapped as the
+   * The knife's line of several segments (docs/53 § 7.3 ter): a click puts a point (snapped as the
    * ends of a line), the next segment follows the pointer; a click on the last point (a double
    * click), or Entrée, cuts along every segment in one undo step; Échap drops it. The view moving
    * drops it too (the points are on the screen).
@@ -626,7 +626,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   }
 
   /**
-   * « Coupe en boucle » (docs/49 § 7.3 quater): the ring of quads through the edge of the active
+   * « Coupe en boucle » (docs/53 § 7.3 quater): the ring of quads through the edge of the active
    * mesh nearest the pointer, each crossed quad as the pair of its two ring edges, and each ring edge
    * with its end on the side the share counts from (`edgeRingSides`).
    */
@@ -804,7 +804,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   }
 
   /**
-   * Where a slide of the chosen edges goes on screen (docs/49 § 7.3 bis): the moved points' middle
+   * Where a slide of the chosen edges goes on screen (docs/53 § 7.3 bis): the moved points' middle
    * at +50 % against at rest. The pointer's motion along it gives the share, whatever the view.
    * None when nothing would move, the edges cross, or the motion is too small to read (< 4 px).
    */
@@ -872,7 +872,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
         return;
       }
     }
-    // Configuration, « Sélection »: a moving part grabbed in the view is posed (docs/49 § 7.6 quater).
+    // Configuration, « Sélection »: a moving part grabbed in the view is posed (docs/53 § 7.6 quater).
     if (model.mode === 'configure' && tools.tool === 'select' && !event.shiftKey && !add) {
       const grabbed = poseStart(event.clientX, event.clientY, key);
       if (grabbed) { drag = grabbed; return; }

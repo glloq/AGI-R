@@ -6,7 +6,7 @@ import { transformPoint } from '../src/geometry/matrix';
 import { bounds } from '../src/geometry/mesh';
 
 /**
- * Transform tools of the Meshs view (docs/49 § 5.3): the gizmo's arrows, rings and handles act in
+ * Transform tools of the Meshs view (docs/53 § 5.3): the gizmo's arrows, rings and handles act in
  * world space, on elements (Assemblage) or on the chosen faces / vertices (Modélisation).
  */
 function editor() {

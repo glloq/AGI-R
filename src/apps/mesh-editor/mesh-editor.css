@@ -1,5 +1,5 @@
 /*
- * Atelier « Meshs » of the Studio (docs/49 § 5): a page over the studio body — library and tree on
+ * Atelier « Meshs » of the Studio (docs/53 § 5): a page over the studio body — library and tree on
  * the left, the 3D view (the room's own canvas, lent) with the mode's tools in the centre, the
  * inspector on the right; a mode bar of 32 px above and a status bar of 24 px below. Usable from
  * 1024 × 600: columns narrow, tool groups wrap, panels scroll.
@@ -131,7 +131,7 @@
 .mesh-clip h5 { color: #7fd1ff; }
 .mesh-clip-parts { flex-wrap: wrap; }
 .mesh-check { display: inline-flex; gap: 3px; align-items: center; font-size: 0.85em; }
-/* The clip's key strip (docs/49 § 7.6 ter): keys at their time, dragged to move them; the play head. */
+/* The clip's key strip (docs/53 § 7.6 ter): keys at their time, dragged to move them; the play head. */
 .mesh-clip-strip { position: relative; height: 22px; margin: 2px 7px; border-radius: 3px; background: repeating-linear-gradient(90deg, #1d2c36 0 1px, transparent 1px 10%), #0c151c; border: 1px solid #263844; touch-action: none; cursor: crosshair; }
 .mesh-clip-mark { position: absolute; top: 4px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg); background: #8fa6b4; border: 1px solid #0c151c; cursor: ew-resize; }
 .mesh-clip-mark[data-fixed] { cursor: pointer; background: #5d7482; }
@@ -153,7 +153,7 @@
   .mesh-tree-meta { display: none; }
   .mesh-tree-row { grid-template-columns: minmax(0, 1fr) 22px 22px; }
 }
-/* Peinture: the palette of the level as swatches in the top bar (docs/49 § 7.5). */
+/* Peinture: the palette of the level as swatches in the top bar (docs/53 § 7.5). */
 .mesh-paint-swatches { display: inline-flex; flex: none; gap: 2px; align-items: center; padding: 0 2px; }
 .mesh-paint-swatch { flex: none; width: 18px; min-width: 18px; height: 22px; min-height: 22px; padding: 0; border-radius: 3px; border: 1px solid #0009; background: var(--swatch); box-shadow: inset 0 0 0 1px #ffffff1f; }
 .mesh-topbar .mesh-paint-swatch[aria-pressed="true"] { background: var(--swatch); border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
@@ -162,7 +162,7 @@
 .mesh-paint-swatches.is-signal { border-left: 1px solid #3d535e; padding-left: 5px; }
 .mesh-paint-swatches.is-industrial { border-left: 1px solid #3d535e; padding-left: 5px; }
 .mesh-more-body .mesh-paint-swatches { flex-wrap: wrap; }
-/* Curves of a clip (docs/49 § 7.6 ter): the shared graph (apps/curve-graph.css), under the strip. */
+/* Curves of a clip (docs/53 § 7.6 ter): the shared graph (apps/curve-graph.css), under the strip. */
 .mesh-clip-curves { display: grid; gap: 3px; margin: 2px 7px 4px; }
 .mesh-clip-legend { font-size: 11px; color: #b9c7cd; }
 .mesh-clip-legend::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--curve); }

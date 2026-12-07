@@ -162,7 +162,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   fields.onFaceChange(() => highlightFace());
   // The body colour, like the other appearance settings, applies at once.
   color.addEventListener('change', () => { if (entity()) form.requestSubmit(); });
-  // The level's palette under the body colour and the material's tint (docs/49 § 7.5 ter).
+  // The level's palette under the body colour and the material's tint (docs/53 § 7.5 ter).
   const colorSwatches = paletteSwatches(color, 'Palette du niveau');
   color.after(colorSwatches.element);
   const tintInput = form.querySelector<HTMLInputElement>('[data-surface-tint]');
@@ -1101,7 +1101,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const history = (event.ctrlKey || event.metaKey) && !event.altKey && ['z', 'y'].includes(event.key.toLowerCase())
       && event.target instanceof Element && !!event.target.closest('[data-anim-dock], [data-anim-inspector]') && !event.target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], dialog');
     if (!editing() || (event.target !== document.body && !(event.target instanceof HTMLCanvasElement) && !history)) return;
-    // An atelier that has the keyboard (Meshs, docs/49 § 6) takes its own shortcuts: the room's rest.
+    // An atelier that has the keyboard (Meshs, docs/53 § 6) takes its own shortcuts: the room's rest.
     if (document.querySelector('[data-atelier-keys]:not([hidden])')) return;
     // A canvas of a dialog (the floor plan's) has its own keys: Échap, Suppr, R, I… are not the view's.
     if (event.target instanceof HTMLCanvasElement && event.target.closest('dialog')) return;

@@ -4,7 +4,7 @@ import { bounds, edgeEnds, edgeKey, vertex } from '../src/geometry/mesh';
 import { mirrorFollow, mirrorImages, symmetrize, translateVertices, rotateVertices } from '../src/geometry/operations';
 import { plane } from '../src/geometry/primitives';
 
-/** « Symétrie X » de la Modélisation (docs/49 § 7.2 bis) : un point déplacé déplace son image. */
+/** « Symétrie X » de la Modélisation (docs/53 § 7.2 bis) : un point déplacé déplace son image. */
 function editor() {
   let n = 0;
   let clock = 0;

@@ -11,7 +11,7 @@ import { buildPrimitive } from '../src/geometry/primitives';
 import { analyseModel, findPartNode, ModelRig } from '../src/rendering/imported-model';
 import { compileAssetGlb } from '../src/rendering/mesh-asset/glb';
 
-/** Moving parts of an asset (lot M10, docs/49 § 7.6): pure model, pivot, compilation, parity with the rooms' rig. */
+/** Moving parts of an asset (lot M10, docs/53 § 7.6): pure model, pivot, compilation, parity with the rooms' rig. */
 beforeAll(() => {
   class NodeFileReader {
     result: ArrayBuffer | null = null;

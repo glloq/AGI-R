@@ -225,7 +225,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   let cameraBefore: { focus: [number, number, number] | undefined; orbit: Session['orbit'] } | undefined;
 
   const room = () => (editor.editing ? editor.document : undefined);
-  // The level's palette under the surface colours of keys and behaviours (docs/49 § 7.5 quater).
+  // The level's palette under the surface colours of keys and behaviours (docs/53 § 7.5 quater).
   const paletteFields = [dock, inspectorRoot].map(root => levelPaletteFields(root, () => room() ?? lab.session().world.room));
   const animations = (): Animations => room()?.animations ?? { clips: [], cameras: [] };
   const clip = () => findClip(room()?.animations, clipId);

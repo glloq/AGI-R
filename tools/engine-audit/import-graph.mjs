@@ -134,7 +134,7 @@ for (const [from, edges] of graph) {
  */
 const ALLOWED = {
   core: [],
-  // Editable geometry of the Meshs atelier (docs/49): pure arithmetic, no dependency.
+  // Editable geometry of the Meshs atelier (docs/53): pure arithmetic, no dependency.
   geometry: [],
   content: ['core', 'geometry'],
   runtime: ['core', 'content'],
@@ -182,7 +182,7 @@ function reachAll(entry) {
 }
 
 /**
- * Editor-only code (docs/49 § 18): the Player plays published models and never loads the atelier
+ * Editor-only code (docs/53 § 18): the Player plays published models and never loads the atelier
  * Meshs, its editable geometry nor its history, even lazily. The Lab loads it only on demand.
  */
 const EDITOR_ONLY = [/^apps\/mesh-editor\//, /^geometry\//, /^content\/mesh-asset/, /^rendering\/mesh-asset\//, /^loading\/mesh-asset-store\.ts$/, /^core\/history\.ts$/];

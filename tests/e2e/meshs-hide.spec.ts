@@ -1,4 +1,4 @@
-// « Cacher » des faces dans la vue de Meshs (docs/49 § 5.4 bis) : la face de droite d'un cube
+// « Cacher » des faces dans la vue de Meshs (docs/53 § 5.4 bis) : la face de droite d'un cube
 // cachée (Maj + H) n'est plus dessinée ni choisie ; « Tout » en prend cinq ; « Tout montrer ».
 import { expect, test } from '@playwright/test';
 

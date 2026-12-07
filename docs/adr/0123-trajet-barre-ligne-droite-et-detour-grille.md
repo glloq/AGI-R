@@ -1,4 +1,4 @@
-# ADR 0108 — Trajet barré : la ligne droite du jeu vérifiée dans l'éditeur, le détour cherché sur une grille
+# ADR 0123 — Trajet barré : la ligne droite du jeu vérifiée dans l'éditeur, le détour cherché sur une grille
 
 Date : 2026-12-07. Statut : accepté. Documents : docs/39 § 10.3 et § 10.5.
 

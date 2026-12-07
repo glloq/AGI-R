@@ -52,9 +52,9 @@ export function gesturePose(gesture: Pick<RobotGesture, 'keys'>, seconds: number
 
 /**
  * The sounds of the keys a gesture passes from `from` (excluded) to `to` (included), seconds from
- * its start, in order (schema v45). A key at 0 s sounds as the gesture starts (`from` below 0). A
+ * its start, in order (schema v49). A key at 0 s sounds as the gesture starts (`from` below 0). A
  * frame that skips several keys hears each of them; a gesture cut short hears no more. Each comes
- * with its loudness, 0 to 1 (the key's volume, v49; full when the key has none).
+ * with its loudness, 0 to 1 (the key's volume, v53; full when the key has none).
  */
 export function gestureSounds(gesture: Pick<RobotGesture, 'keys'>, from: number, to: number): GestureSound[] {
   return gesture.keys.filter(key => key.sound !== undefined && key.t > from && key.t <= to).map(key => ({ cue: key.sound!, volume: (key.volume ?? 100) / 100 }));

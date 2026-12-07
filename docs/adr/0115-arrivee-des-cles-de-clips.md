@@ -1,10 +1,10 @@
-# ADR 0100 — Arrivée des clés des clips d'asset
+# ADR 0115 — Arrivée des clés des clips d'asset
 
-Date : 2026-12-06. Statut : accepté. Implémenté et testé (unitaire jusqu'au rig des salles, aléatoire, navigateur en rendu logiciel). Non qualifié sur matériel. Détail : [docs/49 § 7.6 bis](../49-atelier-meshs.md). Suite de l'[ADR 0099](0099-clips-des-assets.md).
+Date : 2026-12-06. Statut : accepté. Implémenté et testé (unitaire jusqu'au rig des salles, aléatoire, navigateur en rendu logiciel). Non qualifié sur matériel. Détail : [docs/53 § 7.6 bis](../53-atelier-meshs.md). Suite de l'[ADR 0114](0114-clips-des-assets.md).
 
 ## Contexte
 
-Les clips d'asset (ADR 0099) allaient linéairement d'une clé à l'autre : une porte démarrait et s'arrêtait d'un coup. Les gestes de R‑01 (docs/36 § 12) offrent déjà trois arrivées par clé : douce, régulière, sèche. Le GLB publié n'a qu'une interpolation par piste, `LINEAR` (ou `STEP`, ou `CUBICSPLINE`, que l'importeur des salles ne garde pas par clé). L'ADR 0099 avait reporté les courbes pour cette raison.
+Les clips d'asset (ADR 0114) allaient linéairement d'une clé à l'autre : une porte démarrait et s'arrêtait d'un coup. Les gestes de R‑01 (docs/36 § 12) offrent déjà trois arrivées par clé : douce, régulière, sèche. Le GLB publié n'a qu'une interpolation par piste, `LINEAR` (ou `STEP`, ou `CUBICSPLINE`, que l'importeur des salles ne garde pas par clé). L'ADR 0114 avait reporté les courbes pour cette raison.
 
 ## Décision
 

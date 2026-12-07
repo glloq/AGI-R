@@ -7,7 +7,7 @@ import { booleanMeshes, type BooleanOperation } from '../geometry/boolean';
 import { compose, decompose, IDENTITY, invert, multiply, transformPoint } from '../geometry/matrix';
 
 /**
- * Editing commands of the Meshs atelier on asset documents (docs/49 § 7–8). Pure: each takes a
+ * Editing commands of the Meshs atelier on asset documents (docs/53 § 7–8). Pure: each takes a
  * document and returns a new one (validated), or throws an Error whose message is shown to the
  * author. Unchanged nodes and meshes are shared between the two documents (copy-on-write), which
  * keeps the undo history small.
@@ -239,7 +239,7 @@ export function mergeNodes(asset: MeshAsset, ids: readonly string[], label?: str
 }
 
 /**
- * Booleans (docs/49 § 7.3 septies): the mesh `target` becomes its union, difference or
+ * Booleans (docs/53 § 7.3 septies): the mesh `target` becomes its union, difference or
  * intersection with `tool`, in the target's own space. The tool is removed (or kept, `keepTool`).
  * Both must be meshes with their own geometry, unlocked, drawn (not collision boxes), without
  * protected faces (a boolean could cut them), and closed (a boolean of an open shell has no
@@ -486,7 +486,7 @@ export function removeMaterial(asset: MeshAsset, index: number): MeshAsset {
 }
 
 /**
- * Identical materials (same colour and shading) become one (docs/49 § 8.3): faces follow, unused
+ * Identical materials (same colour and shading) become one (docs/53 § 8.3): faces follow, unused
  * duplicates leave. Returns the number of materials removed.
  */
 export function shareMaterials(asset: MeshAsset): { asset: MeshAsset; removed: number } {
@@ -552,7 +552,7 @@ export function setPivot(asset: MeshAsset, id: string, point: Vec3): MeshAsset {
 }
 
 /**
- * Makes mesh nodes collision boxes of the asset, or visible pieces again (lot M10, docs/49 § 7.7).
+ * Makes mesh nodes collision boxes of the asset, or visible pieces again (lot M10, docs/53 § 7.7).
  * Refused: a group, a reference to another asset, a moving part, more than the engine's 12 boxes.
  */
 export function setColliders(asset: MeshAsset, ids: readonly string[], on: boolean): MeshAsset {

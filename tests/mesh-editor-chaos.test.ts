@@ -13,7 +13,7 @@ import { blenderAssetGlb, compileAssetGlb, editableFromGlb, embeddedAsset } from
 import { compileFor } from '../src/rendering/mesh-asset/three-asset';
 
 /**
- * Robustness of the Meshs atelier (docs/49 § 22): long random sequences of the commands the
+ * Robustness of the Meshs atelier (docs/53 § 22): long random sequences of the commands the
  * toolbox, the inspector and the view call, on random selections, with the invariants every
  * document must keep after each of them:
  * - the document passes its schema (what the store would refuse to save);
@@ -278,7 +278,7 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
     { name: 'flatten', run: () => model.flatten(axis()) },
     { name: 'separate', run: () => model.separate() },
     { name: 'paint', run: () => { model.setColor(Math.floor(next() * 0xffffff)); model.paint(next() < 0.3 ? 'object' : 'selection'); } },
-    // Booleans (docs/49 § 7.3 septies): two meshes, an operation, the tool kept or not; refused
+    // Booleans (docs/53 § 7.3 septies): two meshes, an operation, the tool kept or not; refused
     // (with a message) for an open, locked or protected mesh, or when nothing would be left.
     { name: 'boolean', run: () => {
       const meshes = model.asset.nodes.filter(node => node.kind === 'mesh' && !node.asset);
@@ -290,7 +290,7 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
       if (next() < 0.3) model.setKeepBooleanTool(!model.keepBooleanTool);
       model.boolean(pick(['union', 'difference', 'intersection'] as const)!);
     } },
-    // Palette fixée du niveau (v48): fixed, grown, shrunk, released at random; what is written stays valid.
+    // Palette fixée du niveau (v52): fixed, grown, shrunk, released at random; what is written stays valid.
     { name: 'levelPalette', run: () => {
       model.writeRoomPalette ??= colors => {
         if (colors && (!colors.length || colors.length > MAX_LEVEL_PALETTE || new Set(colors).size !== colors.length || colors.some(item => !/^#[0-9a-f]{6}$/.test(item)))) throw new Error(`palette invalide ${colors.join()}`);
@@ -366,7 +366,7 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
       if (next() < 0.6) model.placePivot(model.selection.active, pick(['center', 'left', 'right', 'bottom', 'top', 'selection'] as const)!);
       else model.movePivot([amount(-0.2, 0.2), amount(-0.2, 0.2), amount(-0.2, 0.2)], next() < 0.5 ? 'pivot-drag' : undefined);
     } },
-    // Faces hidden in the view (docs/49 § 5.4 bis): never written in the document.
+    // Faces hidden in the view (docs/53 § 5.4 bis): never written in the document.
     { name: 'hide', run: () => {
       const document = model.asset;
       if (next() < 0.6) model.hideFaces();

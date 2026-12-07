@@ -1,6 +1,6 @@
-# ADR 0094 — Sélection Point / Arête / Face et outils d'arête dans l'atelier Meshs
+# ADR 0109 — Sélection Point / Arête / Face et outils d'arête dans l'atelier Meshs
 
-Date : 2026-12-06. Statut : accepté. Implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Détail : [docs/49 § 5.5, 6, 7.3 bis](../49-atelier-meshs.md).
+Date : 2026-12-06. Statut : accepté. Implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Détail : [docs/53 § 5.5, 6, 7.3 bis](../53-atelier-meshs.md).
 
 ## Contexte
 
@@ -23,4 +23,4 @@ L'atelier ne choisissait que des faces ou des sommets. Les opérations courantes
 ## Conséquences
 
 - Survol en mode Arête : moins de 0,1 ms médiane, 0,2 ms au 95ᵉ centile, 1,1 ms au maximum par mouvement (1024 × 600, SwiftShader, 600 mouvements).
-- Prochain ADR libre : 0095.
+- Prochain ADR libre : 0110.

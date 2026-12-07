@@ -1,10 +1,10 @@
-# ADR 0099 — Clips d'animation des assets de l'atelier Meshs
+# ADR 0114 — Clips d'animation des assets de l'atelier Meshs
 
-Date : 2026-12-06. Statut : accepté. Implémenté et testé (unitaire jusqu'au rig des salles, aléatoire, navigateur en rendu logiciel). Non qualifié sur matériel. Détail : [docs/49 § 7.6 bis](../49-atelier-meshs.md).
+Date : 2026-12-06. Statut : accepté. Implémenté et testé (unitaire jusqu'au rig des salles, aléatoire, navigateur en rendu logiciel). Non qualifié sur matériel. Détail : [docs/53 § 7.6 bis](../53-atelier-meshs.md).
 
 ## Contexte
 
-Les pièces mobiles d'un asset (ADR 0096) bougent chacune seule, d'un repos à une course, sur l'entrée ou une valeur. Une machine qui enchaîne plusieurs gestes (la porte s'ouvre, puis le tiroir sort) demandait un clip d'animation fait dans Blender et un import GLB. Le moteur sait déjà jouer des clips (`ModelRig`, P3c) : il manquait de pouvoir les faire dans l'atelier.
+Les pièces mobiles d'un asset (ADR 0111) bougent chacune seule, d'un repos à une course, sur l'entrée ou une valeur. Une machine qui enchaîne plusieurs gestes (la porte s'ouvre, puis le tiroir sort) demandait un clip d'animation fait dans Blender et un import GLB. Le moteur sait déjà jouer des clips (`ModelRig`, P3c) : il manquait de pouvoir les faire dans l'atelier.
 
 ## Décision
 

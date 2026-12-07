@@ -6,7 +6,7 @@ import { paintFaces } from '../src/geometry/operations';
 import { icosphere, plane } from '../src/geometry/primitives';
 
 /**
- * The editor's incremental check (docs/49 § 13): what the full schema refuses, it refuses, with the
+ * The editor's incremental check (docs/53 § 13): what the full schema refuses, it refuses, with the
  * same message — even when the broken document reuses meshes and faces already found valid.
  */
 const base = () => {

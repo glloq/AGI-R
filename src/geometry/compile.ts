@@ -2,7 +2,7 @@ import { add, dot, faceArea, newell, normalize, scale, vertexCount, type Editabl
 import { triangulateFace } from './triangulate';
 
 /**
- * Compiles an editable mesh to render buffers (docs/49 § 11): one group per material, corners
+ * Compiles an editable mesh to render buffers (docs/53 § 11): one group per material, corners
  * as render vertices (a face never shares its vertices with a face of another normal, colour or
  * UV), triangles from the deterministic triangulation, and for each triangle the id of the face it
  * comes from (picking in the editor, protections in the optimiser).

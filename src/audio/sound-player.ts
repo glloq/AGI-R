@@ -64,7 +64,7 @@ export class SoundPlayer {
     return this.context;
   }
 
-  /** Plays a cue at `volume` (0 to 1, full by default: a gesture key's volume, v49). */
+  /** Plays a cue at `volume` (0 to 1, full by default: a gesture key's volume, v53). */
   play(cue: Cue | undefined, now = performance.now(), volume = 1) {
     if (!cue || !this.enabled()) return false;
     const previous = this.last.get(cue);

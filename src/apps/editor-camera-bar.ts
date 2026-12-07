@@ -113,7 +113,7 @@ export interface CameraBarPort {
  * camera (click a face to look from that side, drag it to orbit), the zoom on its left (up: closest)
  * and the height of the camera on its right (up: higher). Mouse and keyboard stay available in the
  * view: left drag turns, right/middle drag or Shift+drag or arrows slide, wheel zooms. The same
- * widget serves the rooms (`mountEditorCameraBar`) and the Meshs atelier (docs/49 § 5.3).
+ * widget serves the rooms (`mountEditorCameraBar`) and the Meshs atelier (docs/53 § 5.3).
  */
 export function mountCameraBar(stage: HTMLElement, port: CameraBarPort, options: { faces?: readonly CubeFace[]; bottom?: CubeFace; heightName?: string; heightStep?: number } = {}) {
   const faces = options.faces ?? ROOM_FACES;

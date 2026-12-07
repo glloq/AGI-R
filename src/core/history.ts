@@ -1,5 +1,5 @@
 /**
- * Transactional undo history of immutable documents (docs/49 § 16). Each entry is a whole
+ * Transactional undo history of immutable documents (docs/53 § 16). Each entry is a whole
  * document; documents share what did not change (operations return new objects only for what
  * they touch), so an entry costs the size of the changed parts, not of the document.
  *

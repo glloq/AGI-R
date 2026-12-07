@@ -8,7 +8,7 @@ import type { MeshEditorModel } from './model';
 import type { AssetLibrary } from './persistence';
 
 /**
- * Left column of the Meshs atelier (docs/49 § 5.1–5.2): the library (primitives with their
+ * Left column of the Meshs atelier (docs/53 § 5.1–5.2): the library (primitives with their
  * parameters, profiles, mechanical parts, the AGI-R kit, « Mes créations », imported models,
  * industrial materials), searchable, above the tree of the asset's elements.
  */

@@ -4,7 +4,7 @@ import { hiddenInTree, meshOf, worldMatrix, type MeshAsset } from './mesh-asset'
 import { MODEL_LIMITS, type ModelManifest } from './model-manifest';
 
 /**
- * Collision boxes of a Meshs asset (lot M10, docs/49 § 7.7). A mesh node marked `collider` is not
+ * Collision boxes of a Meshs asset (lot M10, docs/53 § 7.7). A mesh node marked `collider` is not
  * drawn: its box, in the asset's space, becomes one of the published model's collision boxes,
  * written as fractions of the model's visible box like the `COL_` boxes of an imported model
  * (`rendering/imported-model.ts`). The engine collides axis-aligned boxes only: a turned collider

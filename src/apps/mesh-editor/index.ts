@@ -25,7 +25,7 @@ export interface MeshEditorHost {
 }
 
 /**
- * The « Meshs » atelier of the Studio (docs/49): create and edit low-poly assets for the rooms —
+ * The « Meshs » atelier of the Studio (docs/53): create and edit low-poly assets for the rooms —
  * primitives, kit elements and imported models made editable, assembled, modelled, painted,
  * projected in UV, checked against their budget, configured, saved in « Mes créations » and
  * published to the catalogue as models. A page of the Studio: loaded on first use only, drawing
@@ -40,7 +40,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   const model = new MeshEditorModel({ newId: newAssetId, now: nowIso, resolve: library.resolve });
   let on = false;
   let busy = false;
-  // Work not saved yet survives a reload or a crash (docs/49 § 15 bis): a draft written when the
+  // Work not saved yet survives a reload or a crash (docs/53 § 15 bis): a draft written when the
   // changes pause, offered back when the atelier opens.
   const drafts = () => import('../../loading/mesh-asset-store');
   const keeper = new DraftKeeper<MeshAsset>({
@@ -399,9 +399,9 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       shell.dataset.meshes = 'on';
       // The room's selection and shortcuts rest while the atelier is open.
       editor.select(undefined);
-      // The colours of the room being edited: the palette of « Peinture » (docs/49 § 7.5).
+      // The colours of the room being edited: the palette of « Peinture » (docs/53 § 7.5).
       model.palette = levelPalette(editor.document);
-      // The palette the author fixes here is the room's (v48): one step of the room's history.
+      // The palette the author fixes here is the room's (v52): one step of the room's history.
       model.writeRoomPalette = colors => {
         const room = editor.document;
         if (!room) return 'Pas de salle en édition.';

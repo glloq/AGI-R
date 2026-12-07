@@ -4,7 +4,7 @@ import { addToPalette, allowedColors, fixPalette, levelPalette, removeFromPalett
 import { MAX_LEVEL_PALETTE, migrateRoom, roomSchema, ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
 import { animatedRoom, toggle } from './animation-helpers';
 
-/** Palette fixée du niveau (schéma v48, docs/49 § 7.5 bis): the author's colours, kept with the room. */
+/** Palette fixée du niveau (schéma v52, docs/53 § 7.5 bis): the author's colours, kept with the room. */
 type Entity = Room['entities'][number];
 const entity = (id: string, color: string): Entity => ({ id, label: id, position: [0, 0, 0], size: [1, 1, 1], color, solid: true });
 
@@ -16,8 +16,8 @@ function editor() {
 
 const grey = (index: number) => `#${(0x101010 * (index + 1)).toString(16).padStart(6, '0')}`;
 
-describe('palette fixée du niveau (v48)', () => {
-  test('schéma : v47 → v48 à l’identique ; 1 à 16 couleurs #rrggbb, sans double', () => {
+describe('palette fixée du niveau (v52)', () => {
+  test('schéma : v51 → v52 à l’identique ; 1 à 16 couleurs #rrggbb, sans double', () => {
     expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(48);
     const base = roomSchema.parse(animatedRoom({ entities: [toggle('s')] }));
     expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 47 }))).toEqual(base);

@@ -2,7 +2,7 @@ import { add, dot, edgeEnds, edgeKey, faceNormal, length, normalize, scale, sub,
 import { GeometryError, removeIsolated } from './operations';
 
 /**
- * Bevel of edges (« Biseau », docs/49 § 7.3), one segment: each chosen edge becomes a flat strip
+ * Bevel of edges (« Biseau », docs/53 § 7.3), one segment: each chosen edge becomes a flat strip
  * `width` wide, measured along the faces' edges, and every vertex it touches is cut. Around such a
  * vertex, each face corner moves:
  * - a face between two bevelled edges: its corner moves in along both (`v + w·(p − v) + w·(n − v)`,
@@ -274,7 +274,7 @@ function mixColor(a: number, b: number, t: number) {
 }
 
 /**
- * Bevel of vertices (« Biseau » in point mode, docs/49 § 7.3 bis): each chosen vertex is cut off.
+ * Bevel of vertices (« Biseau » in point mode, docs/53 § 7.3 bis): each chosen vertex is cut off.
  * On every edge leaving it, a point about `width` away (see `reach` below) replaces it in the faces around (a face walking
  * p → v → n now walks p → (v→p) → (v→n) → n); a new face, the cut, closes the hole, wound so that
  * it faces out like its neighbours. A closed mesh stays closed. Colours and UVs of the cut faces

@@ -1,4 +1,4 @@
-// Réglages de l'atelier Meshs gardés d'une visite à l'autre (docs/49 § 7.8) : une quantité de la
+// Réglages de l'atelier Meshs gardés d'une visite à l'autre (docs/53 § 7.8) : une quantité de la
 // barre du haut et « Palette du niveau » retrouvées après un rechargement ; Symétrie X repart éteinte.
 import { expect, test, type Page } from '@playwright/test';
 

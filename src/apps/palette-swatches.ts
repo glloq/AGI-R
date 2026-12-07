@@ -2,11 +2,11 @@ import { colorDistance } from '../geometry/operations';
 import { colorName, SAME_SHADE, signalOf, type LevelPalette } from '../content/mesh-palette';
 
 /**
- * The level's palette under a colour field of Construire (docs/49 § 7.5 ter): one small button per
+ * The level's palette under a colour field of Construire (docs/53 § 7.5 ter): one small button per
  * colour (the author's fixed palette, or the colours the room uses most). A click writes the colour
  * into the field and sends `change` (bubbling), the field's own way of applying a colour: no other
  * path into the room. The row is hidden when the level has no colour yet. With a fixed palette, a
- * colour off it (and not a signal) is marked « hors palette » (docs/49 § 7.5 quater).
+ * colour off it (and not a signal) is marked « hors palette » (docs/53 § 7.5 quater).
  */
 export interface PaletteSwatches {
   readonly element: HTMLElement;

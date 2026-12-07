@@ -2,7 +2,7 @@ import { runAssets } from './asset-db';
 import { MESH_ASSET_ID, MESH_ASSET_LIMITS, meshAssetSchema, migrateMeshAsset, type MeshAsset } from '../content/mesh-asset';
 
 /**
- * Editable assets of the Meshs atelier (store `mesh-assets` of `agi-r-assets`, docs/49 § 15),
+ * Editable assets of the Meshs atelier (store `mesh-assets` of `agi-r-assets`, docs/53 § 15),
  * apart from the compiled models (`models`) the game draws. Each record is validated again when
  * read; a damaged one is skipped, never half-read. `previous` is the revision before the last
  * save: one level of « revenir à la version précédente ».
@@ -80,7 +80,7 @@ export function deleteAsset(id: string) {
 }
 
 /**
- * A recovery draft (store `mesh-drafts`, docs/49 § 15 bis): the document of the atelier while it
+ * A recovery draft (store `mesh-drafts`, docs/53 § 15 bis): the document of the atelier while it
  * holds changes not saved yet, written a moment after each change, so that a closed tab, a reload
  * or a crash does not lose the work. One per asset id; the oldest go past `MESH_DRAFT_LIMIT`.
  */

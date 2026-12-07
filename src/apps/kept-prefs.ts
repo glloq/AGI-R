@@ -1,6 +1,6 @@
 /**
  * Settings of an atelier kept by the browser from one visit to the next, under one storage key per
- * atelier: the amounts of the Meshs top bar and « Palette du niveau seulement » (docs/49 § 7.8), the
+ * atelier: the amounts of the Meshs top bar and « Palette du niveau seulement » (docs/53 § 7.8), the
  * preview pace of the gestures in Animer (docs/36 § 12.7). Never a document, never a mode that
  * changes what an edit does without being seen (Symétrie X, Rayons X stay off at each visit).
  * Versioned, read defensively: a value that is not a finite number or a boolean is dropped, a

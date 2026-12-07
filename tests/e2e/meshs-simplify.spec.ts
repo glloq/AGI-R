@@ -1,4 +1,4 @@
-// « Simplifier » de l'atelier Meshs (docs/49 § 7.3 octies) : en Optimisation, part des triangles
+// « Simplifier » de l'atelier Meshs (docs/53 § 7.3 octies) : en Optimisation, part des triangles
 // gardés et écart permis, une étape ; trop serré, rien n'est fait et c'est dit.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 

@@ -1,5 +1,5 @@
-// Palette du niveau dans Construire (docs/49 § 7.5 ter) : sous la couleur d'un objet, les couleurs
-// du niveau ; un clic colore l'objet (une étape d'historique) ; une palette fixée dans Meshs (v48)
+// Palette du niveau dans Construire (docs/53 § 7.5 ter) : sous la couleur d'un objet, les couleurs
+// du niveau ; un clic colore l'objet (une étape d'historique) ; une palette fixée dans Meshs (v52)
 // remplace les couleurs les plus utilisées.
 import { expect, test } from '@playwright/test';
 import { selectEntity } from './helpers';

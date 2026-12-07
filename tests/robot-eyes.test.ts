@@ -1,4 +1,4 @@
-// Les yeux de R-01 (schéma v47, docs/36 § 12.9) : une clé de geste peut les fermer ; les humeurs
+// Les yeux de R-01 (schéma v51, docs/36 § 12.9) : une clé de geste peut les fermer ; les humeurs
 // d'endormissement, de panne, de batterie faible les ferment aussi ; le modèle les écrase.
 import { describe, expect, test } from 'vitest';
 import { gestureChannels, gestureSchema, gestureTemplates, mirrorGesture } from '../src/content/animation/gesture';
@@ -10,8 +10,8 @@ import { animatedRoom, toggle } from './animation-helpers';
 
 const ground = (now: number, extra: Partial<MoodFacts> = {}): MoodFacts => ({ now, edge: false, airborne: false, height: 0, empty: false, ...extra });
 
-describe('yeux de R-01 (v47)', () => {
-  test('canal « Yeux : fermer » de 0 à 100 % ; v46 → v47 à l’identique ; une clé hors bornes est refusée', () => {
+describe('yeux de R-01 (v51)', () => {
+  test('canal « Yeux : fermer » de 0 à 100 % ; v50 → v51 à l’identique ; une clé hors bornes est refusée', () => {
     expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(47);
     const eyes = gestureChannels.find(channel => channel.id === 'eyes')!;
     expect([eyes.unit, eyes.min, eyes.max, eyes.group]).toEqual(['%', 0, 100, 'head']);

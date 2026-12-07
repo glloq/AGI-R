@@ -2,7 +2,7 @@
 
 ## 2026-12-07 — Animer : tester depuis le départ supposé ; l'enregistrement suit les relances
 
-- **Implémenté** (docs/39 § 10.3, ADR 0111) :
+- **Implémenté** (docs/39 § 10.3, ADR 0126) :
   - Barre de test : « Depuis le départ supposé » relance le niveau avec R‑01 posé au départ supposé de l'animation ouverte, à son cap. La salle n'est pas modifiée ; « Recommencer » repart du départ de la salle.
   - `World.placeRobot(x, z, heading)` (générique, refusé une fois le temps lancé), appliqué par la session (`start`) avant l'instantané initial du rejeu.
   - Diagnostic `start-inside` : un départ supposé dans un solide fixe est dit, et « Devant l'objet » le pose devant, tourné vers lui (`frontOf`, partagé avec le volet Robot).
@@ -11,10 +11,10 @@
 - **Mesuré** : aucun travail par image. Non qualifié sur un ancien PC.
 - **Limites** : le monde ne refuse pas un départ dans un solide (l'atelier le signale avant) ; « Depuis le départ supposé » ne lance pas l'animation (l'auteur appuie sur son bouton ou force son signal).
 
-## 2026-12-07 — Animer : départ supposé de R-01 par animation (salle v50)
+## 2026-12-07 — Animer : départ supposé de R-01 par animation (salle v54)
 
-- **Implémenté** (docs/39 § 10.3, ADR 0110) :
-  - Une animation peut dire où R‑01 est quand elle démarre : `robotFrom { at, heading }`, salle v50 (migration v49 → v50 sans changement).
+- **Implémenté** (docs/39 § 10.3, ADR 0125) :
+  - Une animation peut dire où R‑01 est quand elle démarre : `robotFrom { at, heading }`, salle v54 (migration v53 → v54 sans changement).
   - `content/animation/robot-start.ts` (`robotStartOf`) est la seule règle, lue par le trajet dessiné (caps et regards selon le cap de départ), le volet Robot (nouvel « Aller à »), le diagnostic (portée, trajet barré, « Contourner »), l'aperçu (doublure) et l'enregistrement.
   - Volet Robot, « Départ supposé » : X, Z, cap ; « Point visé », « Devant l'objet » (tourné vers l'objet sélectionné), « Celui de la salle ». Une étape chacun. Le volet signale une animation non lancée au départ du niveau sans départ réglé.
   - Un enregistrement dans une animation lancée par un signal (sans départ réglé ni déplacement avant la tête de lecture) règle ce départ là où il a commencé, au lieu d'un « Aller à » depuis la salle (`recordedStart`).
@@ -28,7 +28,7 @@
 
 ## 2026-12-07 — Plan d'étage : la palette du niveau sous les teintes des finitions
 
-- **Implémenté** (docs/49 § 7.5 quater) :
+- **Implémenté** (docs/53 § 7.5 quater) :
   - Les teintes du sol, du plafond et des murs de la pièce choisie (« Plus… ») sont marquées comme couleurs de surface. `levelPaletteFields` y pose la rangée du niveau, avec « hors palette » si la palette est fixée.
   - Une pastille teinte la pièce comme le sélecteur ; « Plus… » reste ouvert quand la barre est redessinée pour la même pièce.
   - Avec ce plan d'étage, toutes les couleurs de surface de la salle ont la palette sous leur champ : Construire, Meshs, Animer, Réagir.
@@ -40,9 +40,9 @@
 
 ## 2026-12-07 — Animer : trajet et actions enregistrés en pilotant R‑01 pendant le test du niveau
 
-- **Implémenté** (docs/39 § 10.3, ADR 0109) :
+- **Implémenté** (docs/39 § 10.3, ADR 0124) :
   - `content/animation/robot-recording.ts` (pur) transforme les relevés (temps, position, cap) en actions :
-    - réduction Douglas–Peucker à 12 cm, avec une destination gardée là où la ligne droite toucherait un solide fixe (règle de l'ADR 0108) ;
+    - réduction Douglas–Peucker à 12 cm, avec une destination gardée là où la ligne droite toucherait un solide fixe (règle de l'ADR 0123) ;
     - un « Aller à » vers le départ s'il est ailleurs que dans la piste ;
     - les actions sur place acceptées par le monde (Actionner, pince, lampe, saut, tête), là où R‑01 se trouvait : point gardé, « Se tourner » avant si besoin, crans de tête fusionnés ;
     - un « Se tourner » final à 12° et plus.
@@ -76,7 +76,7 @@
 
 ## 2026-12-07 — Animer : trajet barré — « Aller à » à travers un solide fixe : trait rouge, remarque, « Contourner »
 
-- **Implémenté** (docs/39 § 10.3 et § 10.5, ADR 0108) :
+- **Implémenté** (docs/39 § 10.3 et § 10.5, ADR 0123) :
   - `content/animation/robot-route-check.ts` (pur) : obstacles d'un trajet de R‑01 selon la règle du monde. Retenus : boîtes solides, sans forme ni mécanisme, vues par le robot, entre une marche (7 cm) et sa hauteur (38 cm), que ni une animation ni une réaction ne déplace. `legBlock` donne le premier contact de la ligne droite (boîte grossie du rayon, 20 cm). Ne comptent pas : départ contre un objet, objet pris comme destination, contact à moins de 9 cm de la destination. `routeBlocks` parcourt chaque « Aller à » dans l'ordre des temps.
   - Remarque `route-blocked` au diagnostic (`advice.ts`). La remarque dit si la destination est dans l'objet.
   - Dans la vue (`guides.ts`) : la jambe est mauve jusqu'au contact, rouge au‑delà, avec une croix rouge au point de contact.
@@ -112,7 +112,7 @@
 
 ## 2026-12-07 — Palette fixée tenue partout : « hors palette », « Tout ramener à la palette », pastilles dans Animer et Réagir
 
-- **Implémenté** (docs/49 § 7.5 quater, ADR 0107) :
+- **Implémenté** (docs/53 § 7.5 quater, ADR 0122) :
   - `content/palette-check.ts` (pur) : un seul parcours des couleurs de surface de la salle — objets (corps, teintes, faces), finitions du plan, clés et comportements `material.color` d'Animer, actions de Réagir (imbriquées comprises), mouvements enregistrés. Les lumières, les zones et les couleurs de signal en sont exclues.
   - `offPalette` liste les couleurs hors palette fixée, chacune avec la plus proche. `snapToPalette` les ramène, **sauf** sur un objet à mécanisme : sa couleur peut être un indice, elle reste à régler à la main.
   - « Vérification » des réglages du niveau : un avertissement par place (8 au plus, puis le compte du reste), « Sélectionner », « Tout ramener à la palette » en une étape (message : ramenées / laissées).
@@ -198,7 +198,7 @@
 
 - **Implémenté** :
   - **Composant partagé** `apps/curve-graph.ts` (+ `curve-graph.css`) : graphe des courbes, points de clé glissés (proposition au pas, Échap, ↑ ↓ ← →, focus gardé après chaque dessin par `CurveFocus`), tête de lecture, clic ou glisser pour l'instant. Les courbes des gestes (docs/36) et des pistes d'Animer (docs/39 § 10.5) l'utilisent désormais ; leur comportement est inchangé.
-  - **Courbes d'un clip de Meshs** (docs/49 § 7.6 ter) : sous la frise, la part de la course de chaque pièce au fil du temps, telle que le GLB la joue (`clipPoints`). Glisser un point règle la part de la pièce dans la clé (5 %, Ctrl : 0,5 %), la pièce posée pendant le glisser, écrite au relâcher en une étape ; Échap rend la valeur ; flèches au clavier ; Ctrl + Z depuis le point. Pas de changement de schéma.
+  - **Courbes d'un clip de Meshs** (docs/53 § 7.6 ter) : sous la frise, la part de la course de chaque pièce au fil du temps, telle que le GLB la joue (`clipPoints`). Glisser un point règle la part de la pièce dans la clé (5 %, Ctrl : 0,5 %), la pièce posée pendant le glisser, écrite au relâcher en une étape ; Échap rend la valeur ; flèches au clavier ; Ctrl + Z depuis le point. Pas de changement de schéma.
 - **Testé** :
   - e2e `meshs-parts.spec.ts` : « courbes d’un clip » ajouté ;
   - e2e gestes, test au hasard des gestes et `animation-editor.spec.ts` repassés après le passage au composant partagé : 27/27 (chromium).
@@ -256,7 +256,7 @@
 
 ## 2026-12-07 — Aimant du couteau sur toute l'arête
 
-- **Implémenté** : sans sommet ni milieu d'arête à 10 pixels, un bout du couteau se pose sur le point le plus proche d'une arête vue, à 6 pixels au plus (cercle violet, `data-mesh-knife-snap="edge"`). Les faces cachées ne comptent pas. Docs : docs/49 § 7.3 (Aimant) et § 19.
+- **Implémenté** : sans sommet ni milieu d'arête à 10 pixels, un bout du couteau se pose sur le point le plus proche d'une arête vue, à 6 pixels au plus (cercle violet, `data-mesh-knife-snap="edge"`). Les faces cachées ne comptent pas. Docs : docs/53 § 7.3 (Aimant) et § 19.
 - **Testé** : e2e `meshs-edges.spec.ts` 13/13 (chromium), dont le balayage qui trouve « edge » puis « middle ».
 - **Mesuré** (Chromium sans GPU, sphère de 1 472 triangles, 1366 × 768, 200 mouvements) : 1,0 ms médiane, 2,4 ms p95, 6,3 ms max de JavaScript par mouvement (avant : 1,0 / 2,3 / 4,7 ms). Non qualifié sur vieux PC.
 - **Limites** : aimant à l'écran seulement, pas sur une face ni à une distance en mètres.
@@ -267,7 +267,7 @@
   - **La vue seulement** : rien n’est écrit dans l’asset ni dans l’historique.
   - **Effets** : une face cachée n’est ni dessinée, ni prise au clic ou au rectangle. « Tout », « Inverser », « Agrandir », « Lié » et « Même couleur » choisissent parmi les faces montrées.
   - **Code** : `shownMesh` (`geometry/mesh.ts`) est partagé par la vue et le modèle ; l’hôte de la vue porte `data-mesh-hidden-faces`.
-  - **Docs** : docs/49 § 5.4 bis et raccourcis § 6.
+  - **Docs** : docs/53 § 5.4 bis et raccourcis § 6.
 - **Testé** :
   - `tests/mesh-editor-hide.test.ts` : 4/4 ;
   - vitest : 214 fichiers, 3 146 réussis, 2 ignorés ;
@@ -283,7 +283,7 @@
   - **Fusions refusées** : celles qui retourneraient un triangle, noueraient la surface ou doubleraient un triangle. Un mesh fermé reste fermé, et l’atelier le vérifie.
   - **Faces non touchées** : elles restent entières.
   - **UV** : celles des faces touchées sont retirées et comptées dans le message.
-  - **Docs** : docs/49 § 7.3 octies, matrice (la décimation est implémentée ; le LOD reste proposé), tests et limites.
+  - **Docs** : docs/53 § 7.3 octies, matrice (la décimation est implémentée ; le LOD reste proposé), tests et limites.
 - **Mesuré** (Node, médiane) :
   - icosphère de 1 280 → 640 triangles : 30 ms ;
   - sol de 8 192 triangles → 2 : 206 ms. Avant, il prenait 361 ms et s’arrêtait à 48.
@@ -297,12 +297,12 @@
 
 - **Implémenté** :
   - **Atelier, mode Assemblage** : avec deux meshes choisis, la barre propose Union, Différence et Intersection, plus le bouton « Garder l’outil ». L’élément actif (choisi en dernier) est celui qui change ; l’autre sert d’outil, retiré après l’opération ou gardé. Une opération = une étape d’historique.
-  - **Calcul** : `geometry/boolean.ts`, méthode BSP de csg.js réécrite, pure et sans three.js (ADR 0106). L’outil est ramené dans l’espace de l’élément actif.
+  - **Calcul** : `geometry/boolean.ts`, méthode BSP de csg.js réécrite, pure et sans three.js (ADR 0121). L’outil est ramené dans l’espace de l’élément actif.
   - **Faces** : une face gauche ou concave est découpée en triangles ; une face loin de l’autre solide n’est pas coupée ; les morceaux coupés pour rien sont recollés.
   - **Reconstruction** : soudure à 0,01 mm, réparation des jonctions en T. Les couleurs de coin restent dans la palette ; les UV sont interpolées ; les faces de l’élément actif qui sortent entières gardent leur identifiant.
   - **Robustesse** : les parcours de l’arbre sont des boucles, pas des récursions. Les limites sont de 4 000 faces à deux et de 60 000 polygones par arbre.
   - **Refus expliqués, sans rien écrire** : nombre de meshes autre que deux, mesh ouvert, verrouillé, boîte de collision, faces protégées, rien en commun, plus rien du tout. Un **résultat qui ne serait pas fermé** est aussi refusé (formes tangentes par une arête, faces gauches), vérifié sur le résultat avant écriture.
-  - Docs : docs/49 § 7.3 septies, matrice § 21, tests § 22, limites § 23 ; ADR 0106.
+  - Docs : docs/53 § 7.3 septies, matrice § 21, tests § 22, limites § 23 ; ADR 0121.
 - **Corrigé en cours de lot** :
   - un solide convexe de plus de 1 500 faces était refusé, car l’arbre d’un solide convexe est une chaîne et la profondeur était bornée à 1 500 ;
   - l’union émiettait les faces : 8 271 faces pour 2 × 1 152 en entrée, 2 951 après recollage ;
@@ -325,7 +325,7 @@
 
 ## 2026-12-07 — « Mes gestes » : les gestes de R-01 réutilisables d’une salle à l’autre
 
-- **Implémenté** : dans Animer › Robot › Gestes, trois actions sur les gestes : « Garder » (dans le navigateur), « Mettre dans la salle » et « Retirer ». Un geste mis dans une salle où son nom est déjà pris est renommé. Les gestes sont rangés dans une nouvelle partie `gestures` du stockage du navigateur (version 6, simple ajout), au plus 64, et chacun est revérifié à la lecture. Docs : docs/36 § 12.10, ADR 0105.
+- **Implémenté** : dans Animer › Robot › Gestes, trois actions sur les gestes : « Garder » (dans le navigateur), « Mettre dans la salle » et « Retirer ». Un geste mis dans une salle où son nom est déjà pris est renommé. Les gestes sont rangés dans une nouvelle partie `gestures` du stockage du navigateur (version 6, simple ajout), au plus 64, et chacun est revérifié à la lecture. Docs : docs/36 § 12.10, ADR 0120.
 - **Correctif** : le nom interne d’un geste garde les ligatures (« Clin d’œil » donne `clin-d-oeil`).
 - **Testé** :
   - `tests/gesture-library.test.ts` : 4/4 ;
@@ -334,10 +334,10 @@
   - e2e meshs-recovery, imported-models, robot-gestures et meshs-atelier : 21/21, sans régression avec la nouvelle version du stockage.
 - **Limites** : pas de classement ni de dossiers. Le passage d’un navigateur à l’autre se fait toujours par fichier.
 
-## 2026-12-07 — Volume du son d’une clé de geste (schéma v49)
+## 2026-12-07 — Volume du son d’une clé de geste (schéma v53)
 
 - **Implémenté** :
-  - **Schéma** : une clé de geste qui a un son peut le jouer plus bas (`volume`, de 10 à 100 % par dizaines). Le schéma refuse un volume sans son. Migration v48 → v49 à l’identique.
+  - **Schéma** : une clé de geste qui a un son peut le jouer plus bas (`volume`, de 10 à 100 % par dizaines). Le schéma refuse un volume sans son. Migration v52 → v53 à l’identique.
   - **Lecture** : `gestureSounds` rend `{ cue, volume }`. `SoundPlayer.play(cue, now, volume)` multiplie le gain de chaque note par le volume et ne programme rien à 0.
   - **Atelier Animer** : nouvelle liste « Volume », grisée sans son. Retirer le son retire aussi le volume.
   - **Diagnostics** : nouveaux attributs `data-sound-volume` (jeu) et `data-anim-sound-volume` (atelier) ; les attributs existants ne changent pas.
@@ -353,13 +353,13 @@
 
 ## 2026-12-07 — La palette du niveau dans Construire
 
-- **Implémenté** : dans l’inspecteur de Construire, les couleurs du niveau s’affichent sous « Couleur » et sous « Couleur du matériau ». C’est la palette fixée (marquée « fixée ») ou, sinon, les couleurs les plus utilisées de la salle. Un clic applique la couleur comme le sélecteur lui-même : une étape d’historique, annulable avec Ctrl + Z. Le module `apps/palette-swatches.ts` ne recalcule la palette que lorsque la salle change. Docs : docs/49 § 7.5 ter, ADR 0104 mis à jour.
+- **Implémenté** : dans l’inspecteur de Construire, les couleurs du niveau s’affichent sous « Couleur » et sous « Couleur du matériau ». C’est la palette fixée (marquée « fixée ») ou, sinon, les couleurs les plus utilisées de la salle. Un clic applique la couleur comme le sélecteur lui-même : une étape d’historique, annulable avec Ctrl + Z. Le module `apps/palette-swatches.ts` ne recalcule la palette que lorsque la salle change. Docs : docs/53 § 7.5 ter, ADR 0119 mis à jour.
 - **Testé** : e2e `level-palette.spec.ts`, 1/1. Il colore une caisse, annule, puis fait proposer par Construire une couleur ajoutée dans Meshs. Capture vérifiée à l’œil : la rangée de pastilles s’affiche sous « Couleur du matériau ».
 - **Limites** : la palette n’est qu’indicative dans Construire, qui ne propose pas de mode strict. Elle n’est pas proposée non plus dans les autres sélecteurs (éclairage, plan, réactions).
 
-## 2026-12-07 — Palette fixée du niveau (salle v48) ; correctif « Relier » en symétrie
+## 2026-12-07 — Palette fixée du niveau (salle v52) ; correctif « Relier » en symétrie
 
-- **Implémenté** : une salle peut fixer sa palette (`palette`, 1 à 16 couleurs, schéma v48, migration v47 → v48 à l’identique). En Peinture, l’atelier Meshs a quatre boutons : « Fixer la palette », « + Couleur », « − Couleur » et « Libérer ». Ces changements passent par l’éditeur de salle (validés, une étape de son historique). Une palette fixée est stricte : « Palette du niveau » n’accepte qu’elle, sans la palette industrielle. Les refus sont expliqués : couleur de signal, nuance déjà présente, palette pleine. Docs : docs/49 § 7.5 bis et ADR 0104.
+- **Implémenté** : une salle peut fixer sa palette (`palette`, 1 à 16 couleurs, schéma v52, migration v51 → v52 à l’identique). En Peinture, l’atelier Meshs a quatre boutons : « Fixer la palette », « + Couleur », « − Couleur » et « Libérer ». Ces changements passent par l’éditeur de salle (validés, une étape de son historique). Une palette fixée est stricte : « Palette du niveau » n’accepte qu’elle, sans la palette industrielle. Les refus sont expliqués : couleur de signal, nuance déjà présente, palette pleine. Docs : docs/53 § 7.5 bis et ADR 0119.
 - **Correctif** : « Relier deux sommets » en Symétrie, avec un point sur le plan, mettait ce point deux fois dans la sélection. La chasse aléatoire l’a trouvé une fois décalée par la nouvelle commande. L’ancien test vérifiait 4 points ; il en vérifie maintenant 3, sans doublon.
 - **Testé** :
   - `tests/mesh-level-palette.test.ts` (4) ;
@@ -371,12 +371,12 @@
 
 ## 2026-12-06 — Modèles de gestes avec les yeux : « Clin d’œil », « S’assoupit »
 
-- **Implémenté** : deux modèles de départ dans « Nouveau geste » (Animer), qui se servent du canal « Yeux : fermer » (v47). « Clin d’œil » penche la tête et ferme les yeux 0,2 s. « S’assoupit » laisse tomber la tête, ferme les yeux, puis se réveille d’un sursaut (2,2 s). « Salut » reste le modèle par défaut. Docs : docs/36 § 12.3 et § 12.9.
+- **Implémenté** : deux modèles de départ dans « Nouveau geste » (Animer), qui se servent du canal « Yeux : fermer » (v51). « Clin d’œil » penche la tête et ferme les yeux 0,2 s. « S’assoupit » laisse tomber la tête, ferme les yeux, puis se réveille d’un sursaut (2,2 s). « Salut » reste le modèle par défaut. Docs : docs/36 § 12.3 et § 12.9.
 - **Testé** : `tests/robot-eyes.test.ts` (5, +1 : les yeux de chaque modèle se ferment et se rouvrent, « Salut » reste le premier). Les modèles sont aussi validés par `robot-gesture.test.ts`. e2e `robot-gestures.spec.ts` : 11/11.
 - **Contrôles** : tsc, lint, vitest (208 fichiers, 3114 réussis, 2 ignorés) et build réussis.
 - **Limites** : aucune nouvelle mesure, car aucun coût nouveau : ce sont des données de modèle, jouées par le moteur de gestes existant.
 
-## Les yeux de R‑01 : gestes et humeurs (schéma v47, 2026-12-06)
+## Les yeux de R‑01 : gestes et humeurs (schéma v51, 2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`. Document : docs/36 § 12.9.
 
@@ -385,7 +385,7 @@ Branche `claude/friendly-turing-fypf7f`. Document : docs/36 § 12.9.
 - Un canal « Yeux : fermer » (0 à 100 %) dans les gestes d'Animer ; la vue le montre sur R‑01 en glissant le curseur.
 - Les humeurs ferment les yeux : endormi, panne, somnolent (60 %), un clignement en regardant autour, mi‑clos quand R‑01 est étourdi, découragé ou à court de batterie.
 - Le modèle low poly écrase les deux lentilles de la visière ; un trait reste. Aucune image de plus.
-- Schéma de salle **v47** ; migration v46 → v47 à l'identique.
+- Schéma de salle **v51** ; migration v50 → v51 à l'identique.
 - **Vérifications** :
   - `typecheck`, `lint`, graphe d'imports : 0 erreur ; vitest complet : 208 fichiers, **3113 passés**, 2 ignorés (dont `robot-eyes.test.ts`, 4, et `mesh-symmetry-axes.test.ts`, 10) ;
   - e2e : `robot-gestures.spec.ts` 13 passés (dont « Yeux : fermer »), `robot-mood.spec.ts` 9 passés ;
@@ -394,7 +394,7 @@ Branche `claude/friendly-turing-fypf7f`. Document : docs/36 § 12.9.
 
 ## Meshs : plan de la symétrie au choix, X, Y ou Z (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`. Document : docs/49 § 7.3 sexies.
+Branche `claude/friendly-turing-fypf7f`. Document : docs/53 § 7.3 sexies.
 
 **État : implémenté et testé (navigateur en rendu logiciel).**
 
@@ -426,7 +426,7 @@ Branche `claude/friendly-turing-fypf7f`, après `f5da95c`. Document : docs/36 §
 
 ## Meshs : le couteau montre sa coupe miroir en Symétrie X (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`. Document : docs/49 § 7.3 quinquies.
+Branche `claude/friendly-turing-fypf7f`. Document : docs/53 § 7.3 quinquies.
 
 **État : implémenté et testé (navigateur en rendu logiciel).**
 
@@ -449,23 +449,23 @@ Branche `claude/friendly-turing-fypf7f`, après `782df51`. Document : docs/36 §
 - **S3** (`curious`, 1 s) : un marquage révélé par la lampe ou une lumière à moins de 3 m ; tête tournée vers lui et penchée.
 - **T2** (`perched`, 2 s) : pendant l'attente, perché à plus de 30 cm du sol ; deux regards vers le bas à la place des coups d'œil.
 - **T9** (`lift`, tenue) : le sol sous le robot immobile monte ou descend (`World.riding`, lecture seule) ; tête vers où il va.
-- « Réagir » propose aussi la peur et la curiosité (16 humeurs, schéma v46 non encore poussé).
+- « Réagir » propose aussi la peur et la curiosité (16 humeurs, schéma v50 non encore poussé).
 - Dans Animer, choisir une humeur la joue une fois sur R‑01 dans la vue. La Timeline joue aussi les actions « Réagir ».
 - **Vérifications** :
   - `typecheck`, `lint`, graphe d'imports : 0 erreur ;
   - vitest complet : 204 fichiers, **3092 passés**, 2 ignorés ;
   - `build` OK ;
-  - suite navigateur complète (2 workers, 29 min) : 12 échecs, dont 9 dus au schéma v46 modifié pendant la course (source v46, build v45). Les 78 tests concernés relancés seuls (1 worker) : **77 passés**, 1 échec du nouveau test du couteau (sélecteur ambigu), corrigé puis **passé** ; `meshs-recovery`, « bouton temporisé » et `photo-optics` passent seuls.
+  - suite navigateur complète (2 workers, 29 min) : 12 échecs, dont 9 dus au schéma v50 modifié pendant la course (source v50, build v49). Les 78 tests concernés relancés seuls (1 worker) : **77 passés**, 1 échec du nouveau test du couteau (sélecteur ambigu), corrigé puis **passé** ; `meshs-recovery`, « bouton temporisé » et `photo-optics` passent seuls.
 - **Prochaine tâche** : T8 pente, T10 entrée dans le noir, S2 bruit fort et objet qui tombe.
 
-## « Réagir » : dix humeurs de R‑01 de plus au choix de l'auteur (schéma v46, 2026-12-06)
+## « Réagir » : dix humeurs de R‑01 de plus au choix de l'auteur (schéma v50, 2026-12-06)
 
 Branche `claude/friendly-turing-fypf7f`, après `9538b2b`. Document : docs/36 § 12.8, docs/42.
 
 **État : implémenté et testé (modèle et schéma ; l'atelier lit la même liste).**
 
 - L'action « Réagir » (piste Robot dans Animer, action Robot dans Automatiser) propose 16 humeurs au lieu de 6. Nouvelles : fausse piste, objet saisi, découragé, choc, fier, hors de portée, démarrage, soulagé, curieux, peur.
-- Schéma de salle **v46** ; migration v45 → v46 à l'identique.
+- Schéma de salle **v50** ; migration v49 → v50 à l'identique.
 - Les états tenus (vertige, effort, sommeil, panne) restent réservés au monde.
 - **Vérifications** :
   - `typecheck`, `lint` 0 ;
@@ -547,7 +547,7 @@ Branche `claude/friendly-turing-fypf7f`, après `ee3d7f6`. Document : docs/36 §
 
 ## Meshs : le couteau reproduit en Symétrie X (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `0c14023`. Document : docs/49 § 7.3 quinquies.
+Branche `claude/friendly-turing-fypf7f`, après `0c14023`. Document : docs/53 § 7.3 quinquies.
 
 **État : implémenté et testé (modèle ; navigateur non régressé).**
 
@@ -565,7 +565,7 @@ Branche `claude/friendly-turing-fypf7f`, après `0c14023`. Document : docs/49 §
 
 ## Meshs : « Relier » reproduit en Symétrie X (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `db1dc5f`. Document : docs/49 § 7.3 quinquies.
+Branche `claude/friendly-turing-fypf7f`, après `db1dc5f`. Document : docs/53 § 7.3 quinquies.
 
 **État : implémenté et testé (modèle ; le bouton et la touche J n'ont pas changé).**
 
@@ -579,7 +579,7 @@ Branche `claude/friendly-turing-fypf7f`, après `db1dc5f`. Document : docs/49 §
 
 ## Meshs : aperçu de la coupe en boucle miroir dans la vue (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `51a77c7`. Document : docs/49 § 7.3 quinquies.
+Branche `claude/friendly-turing-fypf7f`, après `51a77c7`. Document : docs/53 § 7.3 quinquies.
 
 **État : implémenté et testé (navigateur en rendu logiciel).**
 
@@ -594,7 +594,7 @@ Branche `claude/friendly-turing-fypf7f`, après `51a77c7`. Document : docs/49 §
 
 ## Meshs : Symétrie X reproduit la coupe en boucle de l'autre côté de X = 0 (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `db89b78`. Document : docs/49 § 7.3 quinquies.
+Branche `claude/friendly-turing-fypf7f`, après `db89b78`. Document : docs/53 § 7.3 quinquies.
 
 **État : implémenté et testé (navigateur en rendu logiciel).**
 
@@ -609,7 +609,7 @@ Branche `claude/friendly-turing-fypf7f`, après `db89b78`. Document : docs/49 §
 
 ## Gestes de R‑01 perdus par six modifications : corrigé ; fichier d'animations v2 avec les gestes (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `9b23b57`. ADR 0103. Documents : docs/36 § 12.7, docs/40 § 10.
+Branche `claude/friendly-turing-fypf7f`, après `9b23b57`. ADR 0118. Documents : docs/36 § 12.7, docs/40 § 10.
 
 **État : implémenté et testé (navigateur en rendu logiciel).**
 
@@ -638,7 +638,7 @@ Branche `claude/friendly-turing-fypf7f`, après `9b23b57`. ADR 0103. Documents :
 
 ## Réglages gardés d'une visite à l'autre : Meshs et Animer (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `9b23b57`. Documents : docs/49 § 7.8, docs/36 § 12.7.
+Branche `claude/friendly-turing-fypf7f`, après `9b23b57`. Documents : docs/53 § 7.8, docs/36 § 12.7.
 
 **État : implémenté et testé (navigateur en rendu logiciel).**
 
@@ -671,7 +671,7 @@ Branche `claude/friendly-turing-fypf7f`, après `4b5d434`. Document : docs/36 §
 
 ## Meshs : écart réglable entre plusieurs boucles (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `91a392f`. Document : docs/49 § 7.3 quater.
+Branche `claude/friendly-turing-fypf7f`, après `91a392f`. Document : docs/53 § 7.3 quater.
 
 **État : implémenté et testé (navigateur en rendu logiciel).**
 
@@ -684,7 +684,7 @@ Branche `claude/friendly-turing-fypf7f`, après `91a392f`. Document : docs/49 §
   - vitest complet : 3050 tests passés, 2 ignorés ; import-graph `--check` 0 ;
   - test aléatoire de l'atelier (avec « Écart » et 16 boucles) : 20 graines ; une passe de 150 graines n'a trouvé aucune violation d'invariant, mais deux graines dépassent le budget de 5 s (5,1 et 5,3 s) et passent avec un délai plus long ;
   - navigateur : `meshs-edges` 10/10, `meshs-monkey` et `meshs-view-tools` 7/7.
-- **Prochaine tâche** : fenêtre détachée d'Animer, ou audit des limites restantes (docs/49 § 23).
+- **Prochaine tâche** : fenêtre détachée d'Animer, ou audit des limites restantes (docs/53 § 23).
 
 ## Animer : pelure d'oignon de R-01 (2026-12-06)
 
@@ -703,7 +703,7 @@ Branche `claude/friendly-turing-fypf7f`, après `aa8546e`. Document : docs/36 §
 
 ## Lab : brouillon de secours des salles éditées (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `7e5cd24`. Documents : docs/39 § 10.6, ADR 0102.
+Branche `claude/friendly-turing-fypf7f`, après `7e5cd24`. Documents : docs/39 § 10.6, ADR 0117.
 
 **État : implémenté et testé (navigateur en rendu logiciel).**
 
@@ -725,7 +725,7 @@ Branche `claude/friendly-turing-fypf7f`, après `7e5cd24`. Documents : docs/39 �
 
 ## Meshs : brouillon de secours (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `60f1321`. Documents : docs/49 § 15 bis, ADR 0101.
+Branche `claude/friendly-turing-fypf7f`, après `60f1321`. Documents : docs/53 § 15 bis, ADR 0116.
 
 **État : implémenté et testé (navigateur en rendu logiciel).**
 
@@ -755,7 +755,7 @@ Branche `claude/friendly-turing-fypf7f`, après `8920ff0`. Document : docs/36 §
 
 ## Meshs : aperçu de la coupe en boucle limité à ce qui est vu (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `02a4736`. Document : docs/49 § 7.3 quater.
+Branche `claude/friendly-turing-fypf7f`, après `02a4736`. Document : docs/53 § 7.3 quater.
 
 **État : implémenté et testé (navigateur en rendu logiciel).**
 
@@ -773,7 +773,7 @@ Branche `claude/friendly-turing-fypf7f`, après `02a4736`. Document : docs/49 §
 
 ## Meshs : couteau à angle contraint (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `8948435`. Document : docs/49 § 7.3 ter.
+Branche `claude/friendly-turing-fypf7f`, après `8948435`. Document : docs/53 § 7.3 ter.
 
 **État : implémenté et testé (navigateur en rendu logiciel).**
 
@@ -788,7 +788,7 @@ Branche `claude/friendly-turing-fypf7f`, après `8948435`. Document : docs/49 §
 
 ## Meshs : Symétriser et Image (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `24f0640`. Document : docs/49 § 7.3 bis bis.
+Branche `claude/friendly-turing-fypf7f`, après `24f0640`. Document : docs/53 § 7.3 bis bis.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
 
@@ -803,7 +803,7 @@ Branche `claude/friendly-turing-fypf7f`, après `24f0640`. Document : docs/49 §
 
 ## Meshs : Symétrie X pour extruder, inset, biseau, subdiviser, dissoudre, supprimer (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `d5a2309`. Document : docs/49 § 7.3 bis bis.
+Branche `claude/friendly-turing-fypf7f`, après `d5a2309`. Document : docs/53 § 7.3 bis bis.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
 
@@ -819,7 +819,7 @@ Branche `claude/friendly-turing-fypf7f`, après `d5a2309`. Document : docs/49 §
 
 ## Meshs : frise des clips au clavier, raccourcis qui laissent le focus aux contrôles (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `75a569c`. Document : docs/49 § 7.6 ter.
+Branche `claude/friendly-turing-fypf7f`, après `75a569c`. Document : docs/53 § 7.6 ter.
 
 **État : implémenté et testé (navigateur en rendu logiciel).**
 
@@ -834,7 +834,7 @@ Branche `claude/friendly-turing-fypf7f`, après `75a569c`. Document : docs/49 §
 
 ## Meshs : Symétrie X en Modélisation (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `be90f74`. Document : docs/49 § 7.3 bis bis.
+Branche `claude/friendly-turing-fypf7f`, après `be90f74`. Document : docs/53 § 7.3 bis bis.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel). Coût mesuré en Node, pas sur matériel ancien.**
 
@@ -852,7 +852,7 @@ Branche `claude/friendly-turing-fypf7f`, après `be90f74`. Document : docs/49 §
 
 ## Meshs : Symétrie X en Peinture (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `1393608`. Document : docs/49 § 7.5.
+Branche `claude/friendly-turing-fypf7f`, après `1393608`. Document : docs/53 § 7.5.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
 
@@ -872,7 +872,7 @@ Branche `claude/friendly-turing-fypf7f`, après `1393608`. Document : docs/49 §
 
 ## Meshs : plusieurs coupes en boucle en un geste (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `6afd325`. Document : docs/49 § 7.3 quater.
+Branche `claude/friendly-turing-fypf7f`, après `6afd325`. Document : docs/53 § 7.3 quater.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
 
@@ -889,7 +889,7 @@ Branche `claude/friendly-turing-fypf7f`, après `6afd325`. Document : docs/49 §
 
 ## Meshs : glisser des arêtes directement dans la vue (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `29b722f`. Document : docs/49 § 7.3 bis.
+Branche `claude/friendly-turing-fypf7f`, après `29b722f`. Document : docs/53 § 7.3 bis.
 
 **État : implémenté et testé (navigateur en rendu logiciel).**
 
@@ -907,7 +907,7 @@ Branche `claude/friendly-turing-fypf7f`, après `29b722f`. Document : docs/49 §
 
 ## Meshs : couteau en ligne brisée (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `0c0b67a`. Document : docs/49 § 7.3 ter.
+Branche `claude/friendly-turing-fypf7f`, après `0c0b67a`. Document : docs/53 § 7.3 ter.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
 
@@ -942,7 +942,7 @@ Branche `claude/friendly-turing-fypf7f`, après `631ed10`. Document : docs/36 §
 
 ## Meshs : poser une pièce à la main dans la vue (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `621cef6`. Document : docs/49 § 7.6 quater.
+Branche `claude/friendly-turing-fypf7f`, après `621cef6`. Document : docs/53 § 7.6 quater.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
 
@@ -963,7 +963,7 @@ Branche `claude/friendly-turing-fypf7f`, après `621cef6`. Document : docs/49 §
 
 ## Meshs : frise des clés d'un clip (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `b03e506`. Document : docs/49 § 7.6 ter.
+Branche `claude/friendly-turing-fypf7f`, après `b03e506`. Document : docs/53 § 7.6 ter.
 
 **État : implémenté et testé (navigateur en rendu logiciel).**
 
@@ -978,7 +978,7 @@ Branche `claude/friendly-turing-fypf7f`, après `b03e506`. Document : docs/49 §
 
 ## Meshs : Coupe en boucle dans la vue (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `c91a08f`. Document : docs/49 § 7.3 quater.
+Branche `claude/friendly-turing-fypf7f`, après `c91a08f`. Document : docs/53 § 7.3 quater.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
 
@@ -997,7 +997,7 @@ Branche `claude/friendly-turing-fypf7f`, après `c91a08f`. Document : docs/49 §
 
 ## Meshs : Remplacer une couleur (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `4767858`. Document : docs/49 § 7.5.
+Branche `claude/friendly-turing-fypf7f`, après `4767858`. Document : docs/53 § 7.5.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
 
@@ -1025,7 +1025,7 @@ Branche `claude/friendly-turing-fypf7f`, après `2bd8380`. Document : docs/39 §
 
 ## Meshs : agrandir, réduire, inverser la sélection (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `4089a50`. Document : docs/49 § 7.3.
+Branche `claude/friendly-turing-fypf7f`, après `4089a50`. Document : docs/53 § 7.3.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
 
@@ -1039,7 +1039,7 @@ Branche `claude/friendly-turing-fypf7f`, après `4089a50`. Document : docs/49 §
 
 ## Meshs : aimant du couteau (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `7188960`. Document : docs/49 § 7.3 ter.
+Branche `claude/friendly-turing-fypf7f`, après `7188960`. Document : docs/53 § 7.3 ter.
 
 **État : implémenté et testé (navigateur en rendu logiciel). Non qualifié sur matériel.**
 
@@ -1052,7 +1052,7 @@ Branche `claude/friendly-turing-fypf7f`, après `7188960`. Document : docs/49 §
 
 ## Meshs : arrivée des clés de clips (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `fc304a0`. Documents : docs/49 § 7.6 bis, ADR 0100.
+Branche `claude/friendly-turing-fypf7f`, après `fc304a0`. Documents : docs/53 § 7.6 bis, ADR 0115.
 
 **État : implémenté et testé (unitaire jusqu'au rig des salles, aléatoire, navigateur en rendu logiciel). Non qualifié sur matériel.**
 
@@ -1071,7 +1071,7 @@ Branche `claude/friendly-turing-fypf7f`, après `fc304a0`. Documents : docs/49 �
 
 ## Meshs : couteau (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `4a5d312`. Document : docs/49 § 7.3 ter.
+Branche `claude/friendly-turing-fypf7f`, après `4a5d312`. Document : docs/53 § 7.3 ter.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel). Non qualifié sur matériel.**
 
@@ -1092,7 +1092,7 @@ Branche `claude/friendly-turing-fypf7f`, après `4a5d312`. Document : docs/49 §
 
 ## Meshs : biseau des points (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `5be25fb`. Document : docs/49 § 7.3 bis.
+Branche `claude/friendly-turing-fypf7f`, après `5be25fb`. Document : docs/53 § 7.3 bis.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié sur matériel.**
 
@@ -1116,7 +1116,7 @@ Branche `claude/friendly-turing-fypf7f`, après `5be25fb`. Document : docs/49 §
 
 ## Meshs : clips exportés vers Blender (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `1f204d9`. Documents : docs/49 § 7.6 bis, ADR 0099.
+Branche `claude/friendly-turing-fypf7f`, après `1f204d9`. Documents : docs/53 § 7.6 bis, ADR 0114.
 
 **État : implémenté et testé (unitaire). Non qualifié sur matériel ; pas d'ouverture réelle dans Blender ici.**
 
@@ -1129,7 +1129,7 @@ Branche `claude/friendly-turing-fypf7f`, après `1f204d9`. Documents : docs/49 �
 
 ## Meshs : clips d'animation des pièces mobiles (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `5256868`. Documents : docs/49 § 7.6 bis, ADR 0099.
+Branche `claude/friendly-turing-fypf7f`, après `5256868`. Documents : docs/53 § 7.6 bis, ADR 0114.
 
 **État : implémenté et testé (unitaire jusqu'au rig des salles, aléatoire, navigateur en rendu logiciel). Non qualifié sur matériel.**
 
@@ -1164,7 +1164,7 @@ Branche `claude/friendly-turing-fypf7f`, après `5256868`. Documents : docs/49 �
 
 ## Meshs : test singe de l'atelier (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `71f3b88`. Document : docs/49 § 22.
+Branche `claude/friendly-turing-fypf7f`, après `71f3b88`. Document : docs/53 § 22.
 
 **État : testé (navigateur). Aucune erreur trouvée.**
 
@@ -1197,7 +1197,7 @@ Branche `claude/friendly-turing-fypf7f`, après `6100e8c`. Document : docs/36 §
 
 ## Meshs : glissement d'arête (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `22f1917`. Document : docs/49 § 7.3 bis.
+Branche `claude/friendly-turing-fypf7f`, après `22f1917`. Document : docs/53 § 7.3 bis.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié matériel.**
 
@@ -1250,7 +1250,7 @@ Branche `claude/friendly-turing-fypf7f`, après `8d104b7`. Document : docs/36 §
 
 ## Meshs : biseau arrondi (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `c781b37`. Document : docs/49 § 7.3 bis.
+Branche `claude/friendly-turing-fypf7f`, après `c781b37`. Document : docs/53 § 7.3 bis.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur). Mesuré sous Node ; non qualifié matériel.**
 
@@ -1297,7 +1297,7 @@ Branche `claude/friendly-turing-fypf7f`, après `8e4f942`. Document : docs/36 §
   - un clic ou un glisser déplace le « Temps » (pose montrée, rien n'est écrit) ;
   - la tête de lecture suit « Jouer » et le curseur ;
   - un canal de la légende se montre seul, un second clic les remontre tous.
-- **Source unique** : `gestureCurves` (`runtime/robot-gesture.ts`) lit `gesturePose`, la pose même du jeu. `poseChannel` la ramène aux unités de l'auteur (exact aux bornes). Aucun changement de schéma (v45).
+- **Source unique** : `gestureCurves` (`runtime/robot-gesture.ts`) lit `gesturePose`, la pose même du jeu. `poseChannel` la ramène aux unités de l'auteur (exact aux bornes). Aucun changement de schéma (v49).
 - **Tests** :
   - `tests/robot-gesture.test.ts` (18) : chaque canal exact aux bornes, points égaux à la pose, marche d'une clé sèche, rien au repos ;
   - `tests/e2e/robot-gestures.spec.ts` (3) : canaux de « Montre à gauche », clic à 1 s (pose tenue), canal seul puis tous.
@@ -1311,7 +1311,7 @@ Branche `claude/friendly-turing-fypf7f`, après `8e4f942`. Document : docs/36 §
 
 ## Meshs : position de la coupe en boucle (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `437819d`. Document : docs/49 § 7.3 bis (arêtes).
+Branche `claude/friendly-turing-fypf7f`, après `437819d`. Document : docs/53 § 7.3 bis (arêtes).
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié matériel.**
 
@@ -1331,7 +1331,7 @@ Branche `claude/friendly-turing-fypf7f`, après `437819d`. Document : docs/49 §
 
 ## Meshs : validation incrémentale, touche de pinceau sur un mesh dense (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `7c946d4`. Document : docs/49 § 9 (historique), § 19.
+Branche `claude/friendly-turing-fypf7f`, après `7c946d4`. Document : docs/53 § 9 (historique), § 19.
 
 **État : implémenté et testé (unitaire, parité, navigateur). Mesuré sous Node ; non qualifié matériel.**
 
@@ -1354,7 +1354,7 @@ Branche `claude/friendly-turing-fypf7f`, après `7c946d4`. Document : docs/49 §
 
 ## Meshs : pinceau à rayon (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `cb89723`. Document : docs/49 § 7.5.
+Branche `claude/friendly-turing-fypf7f`, après `cb89723`. Document : docs/53 § 7.5.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur). Mesuré sous Node ; non qualifié matériel.**
 
@@ -1375,7 +1375,7 @@ Branche `claude/friendly-turing-fypf7f`, après `cb89723`. Document : docs/49 §
 
 ## Meshs : « Ouvrir / Fermer » d'une pièce mobile dans sa durée (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `616c8a4`. Document : docs/49 § 7.6.
+Branche `claude/friendly-turing-fypf7f`, après `616c8a4`. Document : docs/53 § 7.6.
 
 **État : implémenté et testé (navigateur). Mesuré en rendu logiciel seulement.**
 
@@ -1391,7 +1391,7 @@ Branche `claude/friendly-turing-fypf7f`, après `616c8a4`. Document : docs/49 §
 
 ## Meshs : crans des pièces mobiles (document v4) (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `e197d21`. Document : docs/49 § 7.6.
+Branche `claude/friendly-turing-fypf7f`, après `e197d21`. Document : docs/53 § 7.6.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié matériel.**
 
@@ -1445,7 +1445,7 @@ Branche `claude/friendly-turing-fypf7f`, après `fe5ef72`. Document : docs/36 §
 
 ## Animer : outils d'animation des gestes de R-01 (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `cd6edc4`. Document : docs/36 § 12.7. Schéma inchangé (v45).
+Branche `claude/friendly-turing-fypf7f`, après `cd6edc4`. Document : docs/36 § 12.7. Schéma inchangé (v49).
 
 **État : implémenté et testé (unitaire, navigateur). Non qualifié matériel.**
 
@@ -1467,7 +1467,7 @@ Branche `claude/friendly-turing-fypf7f`, après `cd6edc4`. Document : docs/36 §
 
 ## Meshs : pivot des pièces mobiles au gizmo (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `f9d9968`. Document : docs/49 § 7.6.
+Branche `claude/friendly-turing-fypf7f`, après `f9d9968`. Document : docs/53 § 7.6.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié matériel.**
 
@@ -1487,13 +1487,13 @@ Branche `claude/friendly-turing-fypf7f`, après `f9d9968`. Document : docs/49 §
 - **Limites** : translation seulement (l'axe d'une pièce suit l'orientation de l'élément).
 - **Prochaine tâche** : audit de l'atelier Animer pour animer R-01 dans la durée (aperçu des gestes dans la Timeline, clés copiées-collées), ou ancres des assets (bloquées : pas de consommateur au runtime).
 
-## Gestes de R-01 avec sons (schéma v45) (2026-12-06)
+## Gestes de R-01 avec sons (schéma v49) (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `3f70ade`. Documents : docs/36 § 12.6, complément d'ADR 0097.
+Branche `claude/friendly-turing-fypf7f`, après `3f70ade`. Documents : docs/36 § 12.6, complément d'ADR 0112.
 
 **État : implémenté et testé (unitaire, navigateur). Non qualifié matériel, son compris.**
 
-- **Schéma v45** : une clé de geste peut nommer un son (`sound`), parmi les sons des animations ; migration v44 → v45 à l'identique. La liste des sons est sortie dans `content/animation/cues.ts`, partagée par les pistes Son et les clés.
+- **Schéma v49** : une clé de geste peut nommer un son (`sound`), parmi les sons des animations ; migration v48 → v49 à l'identique. La liste des sons est sortie dans `content/animation/cues.ts`, partagée par les pistes Son et les clés.
 - **Moteur** : `gestureSounds(geste, de, à)` donne les sons des clés franchies, dans l'ordre. Une clé à 0 s sonne au départ ; une image qui saute des clés les entend toutes ; un geste coupé n'en fait plus entendre. `RobotMood.gesture` dit quel geste joue et depuis quand.
 - **Jeu** : la session fait entendre ces sons à la mise à jour des humeurs, par son lecteur de sons (réglage « Son » du joueur).
 - **Atelier « Animer »** :
@@ -1507,11 +1507,11 @@ Branche `claude/friendly-turing-fypf7f`, après `3f70ade`. Documents : docs/36 �
   - vitest : 2 952 passés, 2 ignorés (dont `tests/robot-gesture.test.ts`, 13) ;
   - navigateur : `robot-gestures` trois fois de suite (6/6), puis `animation-editor`, `robot-mood`, `robot-view` (18/18).
 - **Limites** : un son par clé ; pas de son importé ni de volume par clé.
-- **Prochaine tâche** : pivot des pièces mobiles placé au gizmo dans Meshs (docs/49, limite de M10).
+- **Prochaine tâche** : pivot des pièces mobiles placé au gizmo dans Meshs (docs/53, limite de M10).
 
 ## Meshs : boîtes de collision des assets (fin de M10, sauf ancres) (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `3cab618`. Documents : docs/49 § 7.7, ADR 0098.
+Branche `claude/friendly-turing-fypf7f`, après `3cab618`. Documents : docs/53 § 7.7, ADR 0113.
 
 **État : implémenté et testé (unitaire jusqu'au robot dans `World`, aléatoire, navigateur). Non qualifié matériel ; rien de nouveau n'est dessiné en jeu.**
 
@@ -1549,7 +1549,7 @@ Branche `claude/friendly-turing-fypf7f`, après `3cab618`. Documents : docs/49 �
 
 ## Meshs : biseau des arêtes (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `dccfe0a`. Document : docs/49 § 7.3 bis.
+Branche `claude/friendly-turing-fypf7f`, après `dccfe0a`. Document : docs/53 § 7.3 bis.
 
 **État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié matériel (calcul seul, aucun coût de rendu nouveau).**
 
@@ -1652,7 +1652,7 @@ Branche `claude/friendly-turing-fypf7f`, après `d472163`.
 
 ## Atelier Meshs : robustesse par suites de commandes au hasard (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `69a2d59`. Document : [docs/49 § 21–22](49-atelier-meshs.md).
+Branche `claude/friendly-turing-fypf7f`, après `69a2d59`. Document : [docs/53 § 21–22](53-atelier-meshs.md).
 
 **État : implémenté et testé (unitaire).**
 
@@ -1701,7 +1701,7 @@ Branche `claude/friendly-turing-fypf7f`, après `8bf269d`.
 
 ## Gestes de R-01 composés dans « Animer » (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `863f947`. Document : [docs/36 § 12](36-animations-robot.md) ; ADR 0097.
+Branche `claude/friendly-turing-fypf7f`, après `863f947`. Document : [docs/36 § 12](36-animations-robot.md) ; ADR 0112.
 
 **État : implémenté et testé (unitaire et navigateur en rendu logiciel). Non qualifié sur matériel.**
 
@@ -1714,7 +1714,7 @@ Branche `claude/friendly-turing-fypf7f`, après `863f947`. Document : [docs/36 �
   Chaque canal a ses bornes. L'atelier propose 4 modèles de départ et une pose libre. Un curseur montre la pose sur le robot tout de suite ; le relâcher écrit la clé (une étape d'annulation). Boutons : « Jouer », « Cadrer R-01 », ajouter ou retirer une clé, instant et arrivée de chaque clé (douce, régulière, sèche).
 - **Action « Geste »** sur les pistes Robot des animations et dans les réactions (Automatiser). Le moteur émet un signal sans retenir l'animation ; R-01 joue le geste comme une humeur de priorité 3, même avec les animations réduites. Présentation seulement : monde, rejeu et sauvegarde inchangés.
 - **Aperçu de la Timeline** : le robot de la vue joue le geste, puis revient au repos.
-- **Schéma de salle v44** (`animations.gestures`), migration v43 → v44 à l'identique. Validation : un geste nommé par une action doit exister ; ids uniques ; un geste utilisé ne se supprime pas.
+- **Schéma de salle v48** (`animations.gestures`), migration v47 → v48 à l'identique. Validation : un geste nommé par une action doit exister ; ids uniques ; un geste utilisé ne se supprime pas.
 - **Mesure** (1366 × 768, SwiftShader) :
   - curseur : 0,1 ms de JavaScript par événement en médiane, 0,4 ms au plus ;
   - « Jouer » : environ 18 images par seconde, sous les 20.
@@ -1723,7 +1723,7 @@ Branche `claude/friendly-turing-fypf7f`, après `863f947`. Document : [docs/36 �
   - les réactions perdaient les gestes à la validation ;
   - la valeur d'un curseur passait sous son libellé (style global).
 - **Captures** : `docs/assets/animer/gestes-1440x900.png`, `gestes-1024x600.png`.
-- **Tests** : `robot-gesture` (9), `robot-gestures.spec.ts` (1) ; `animation-engine` et `terminals` mis à jour (v44).
+- **Tests** : `robot-gesture` (9), `robot-gestures.spec.ts` (1) ; `animation-engine` et `terminals` mis à jour (v48).
 - **Vérifications** :
   - `typecheck`, `lint`, `import-graph --check` : sans erreur ;
   - vitest : 2 867 passés, 2 ignorés ;
@@ -1734,7 +1734,7 @@ Branche `claude/friendly-turing-fypf7f`, après `863f947`. Document : [docs/36 �
 
 ## Atelier Meshs : pièces mobiles et pivots, jusqu'à l'atelier Animer (M10) (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `0eef319`. Document : [docs/49 § 7.6](49-atelier-meshs.md) ; ADR 0096.
+Branche `claude/friendly-turing-fypf7f`, après `0eef319`. Document : [docs/53 § 7.6](53-atelier-meshs.md) ; ADR 0111.
 
 **État : implémenté et testé (unitaire et navigateur en rendu logiciel). Non qualifié sur matériel.**
 
@@ -1769,7 +1769,7 @@ Branche `claude/friendly-turing-fypf7f`, après `0eef319`. Document : [docs/49 �
 
 ## Atelier Meshs : outils de Peinture et palette du niveau (M05) (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `a4c19f9`. Document : [docs/49 § 5.4, 6, 7.5](49-atelier-meshs.md) ; ADR 0095.
+Branche `claude/friendly-turing-fypf7f`, après `a4c19f9`. Document : [docs/53 § 5.4, 6, 7.5](53-atelier-meshs.md) ; ADR 0110.
 
 **État : implémenté et testé (unitaire et navigateur en rendu logiciel). Non qualifié sur matériel.**
 
@@ -1793,7 +1793,7 @@ Branche `claude/friendly-turing-fypf7f`, après `a4c19f9`. Document : [docs/49 �
 
 ## Atelier Meshs : sélection Point / Arête / Face et outils d'arête (M05) (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `ff508ca`. Document : [docs/49 § 5.5, 6, 7.3 bis](49-atelier-meshs.md) ; ADR 0094.
+Branche `claude/friendly-turing-fypf7f`, après `ff508ca`. Document : [docs/53 § 5.5, 6, 7.3 bis](53-atelier-meshs.md) ; ADR 0109.
 
 **État : implémenté et testé (unitaire et navigateur en rendu logiciel). Non qualifié sur matériel.**
 
@@ -1813,7 +1813,7 @@ Branche `claude/friendly-turing-fypf7f`, après `ff508ca`. Document : [docs/49 �
 
 ## Atelier Meshs : outils de vue des salles (cube, gizmo, palette) et barre contextuelle (M04/M06) (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `a23f564`. Document : [docs/49 § 5.4–5.5](49-atelier-meshs.md) ; ADR 0093.
+Branche `claude/friendly-turing-fypf7f`, après `a23f564`. Document : [docs/53 § 5.4–5.5](53-atelier-meshs.md) ; ADR 0108.
 
 **État : implémenté et testé (unitaire et navigateur en rendu logiciel). Non qualifié sur matériel.**
 
@@ -1849,7 +1849,7 @@ Branche `claude/friendly-turing-fypf7f`, après `a23f564`. Document : [docs/49 �
 
 ## Atelier « Meshs » : objets 3D low-poly créés, modelés et publiés dans le Studio (M01–M12) (2026-12-06)
 
-Branche `claude/friendly-turing-fypf7f`, après `ae9e9e7` : `85526d6` (noyau géométrique, document d'asset, historique, compilation GLB), `8fe42a1` (atelier), `5ea63f8` (tests navigateur, règle d'imports, banc), puis ce commit (documentation, tests d'ateliers mis à jour). Document : [docs/49](49-atelier-meshs.md) ; ADR 0092.
+Branche `claude/friendly-turing-fypf7f`, après `ae9e9e7` : `85526d6` (noyau géométrique, document d'asset, historique, compilation GLB), `8fe42a1` (atelier), `5ea63f8` (tests navigateur, règle d'imports, banc), puis ce commit (documentation, tests d'ateliers mis à jour). Document : [docs/53](53-atelier-meshs.md) ; ADR 0107.
 
 **État : M01–M05 et M11 implémentés et testés ; M06, M07, M09, M10 partiels ; M08 (textures) non commencé ; M12 mesuré sous Node et en rendu logiciel, non qualifié sur matériel.**
 

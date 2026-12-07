@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 // Every read of an element has a timeout: a panel drawn again can take away the element just
 // counted, and a read without a timeout would then wait until the end of the test.
-// Robustesse de l'atelier Meshs (docs/49) : 120 actions au hasard (graine fixe) — primitives, boutons
+// Robustesse de l'atelier Meshs (docs/53) : 120 actions au hasard (graine fixe) — primitives, boutons
 // de la barre, des modes, de l'inspecteur et de l'arborescence, champs, listes, clics et glissers dans
 // la vue, curseurs du panneau (frise et courbes d'un clip), raccourcis — sans aucune erreur JavaScript. Une action sur un élément disparu est passée ;
 // l'atelier refermé par un bouton est rouvert. Ni export, ni import, ni publication.

@@ -2,7 +2,7 @@ import { edgeFaces, edgeKey, faceArea, faceNormal, newell, vertex, vertexCount, 
 import { triangleCount } from './triangulate';
 
 /**
- * Topology and cost of an editable mesh (docs/49 § 7.4 and § 10): what the modelling mode and the
+ * Topology and cost of an editable mesh (docs/53 § 7.4 and § 10): what the modelling mode and the
  * optimisation mode show. Every number is computed from the data (« calculé »), none is measured
  * on a GPU; the view reports its measured draw calls separately.
  */

@@ -1,4 +1,4 @@
-// Pièces mobiles de l'atelier Meshs (docs/49 § 7.6, lot M10) : un élément rendu mobile en
+// Pièces mobiles de l'atelier Meshs (docs/53 § 7.6, lot M10) : un élément rendu mobile en
 // Configuration, son pivot placé sur un côté, essayé dans la vue (sans rien enregistrer), publié
 // comme modèle articulé ; placé dans la salle, le rig des modèles importés trouve la pièce.
 import { expect, test } from '@playwright/test';

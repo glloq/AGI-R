@@ -6,7 +6,7 @@ import { bounds, edgeKey, vertex, type EditableMesh } from '../src/geometry/mesh
 import { mirrorFollow, mirrorImages, reflect, symmetrize, translateVertices } from '../src/geometry/operations';
 import { buildPrimitive } from '../src/geometry/primitives';
 
-/** « Symétrie » sur les plans Y = 0 et Z = 0 (docs/49 § 7.3 sexies) : les mêmes règles qu'en X. */
+/** « Symétrie » sur les plans Y = 0 et Z = 0 (docs/53 § 7.3 sexies) : les mêmes règles qu'en X. */
 function editor() {
   let n = 0;
   let clock = 0;

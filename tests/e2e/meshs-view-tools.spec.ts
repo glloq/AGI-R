@@ -1,4 +1,4 @@
-// Outils de la vue Meshs (docs/49 § 5.3–5.4) : ceux de l'éditeur de salle — cube de navigation,
+// Outils de la vue Meshs (docs/53 § 5.3–5.4) : ceux de l'éditeur de salle — cube de navigation,
 // zoom et hauteur ; palette Vue / Sélection / Déplacer / Tourner / Échelle avec le gizmo des salles —
 // et la barre du haut, qui montre les outils du mode et de la sélection et replie le reste dans « ⋯ ».
 import { expect, test, type Locator, type Page } from '@playwright/test';

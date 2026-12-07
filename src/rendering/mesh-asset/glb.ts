@@ -15,7 +15,7 @@ import { decompose, invert } from '../../geometry/matrix';
 import { assetAnimations } from './asset-clips';
 
 /**
- * GLB exchanges of the Meshs atelier (docs/49 § 12 and § 17):
+ * GLB exchanges of the Meshs atelier (docs/53 § 12 and § 17):
  * - `compileAssetGlb`: the asset as the game draws it — visible meshes merged per material, the
  *   imported-model manifest and the full editable source in the root node's extras. Stored as a
  *   catalogue model, it goes everywhere a model goes (rooms, room bundles, Player).
@@ -149,7 +149,7 @@ function materialOf(material: Material): AssetMaterial {
 /**
  * An editable asset from a GLB (Blender, an imported model). `id` and `now` come from the caller.
  * Skinned meshes and morph targets are refused: editing their topology would corrupt their
- * weights (docs/49 § 12). Textures are not kept in this version (their UVs are).
+ * weights (docs/53 § 12). Textures are not kept in this version (their UVs are).
  */
 export async function editableFromGlb(bytes: ArrayBuffer, label: string, id: string, now: string): Promise<{ asset: MeshAsset; warnings: string[]; exact: boolean }> {
   validateGlb(bytes);

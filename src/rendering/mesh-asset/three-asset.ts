@@ -6,7 +6,7 @@ import type { EditableMesh } from '../../geometry/mesh';
 import { flattenAsset, meshOf, type AssetMaterial, type AssetResolver, type MeshAsset } from '../../content/mesh-asset';
 
 /**
- * Three.js side of an asset (docs/49 § 11): compiled groups become one BufferGeometry per mesh
+ * Three.js side of an asset (docs/53 § 11): compiled groups become one BufferGeometry per mesh
  * (one draw call per material), materials are shared per asset material. Typed arrays of the
  * compiler are used as they are (no copy).
  */
@@ -59,7 +59,7 @@ export function compileFor(mesh: EditableMesh, materials: readonly AssetMaterial
 
 /**
  * The asset as one object for export or the game: every visible mesh in the asset's space, merged
- * per material (static fusion: one draw call per material, docs/49 § 10.3). References to other
+ * per material (static fusion: one draw call per material, docs/53 § 10.3). References to other
  * assets are expanded; their materials stay theirs. `only`: some nodes, in the frame `base` (the
  * pieces of one moving part, in its node's space).
  */

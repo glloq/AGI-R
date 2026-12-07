@@ -2,7 +2,7 @@ import { bounds, cross, dot, edgeEnds, edgeFaces, edgeKey, faceNormal, length, s
 import { GeometryError, removeIsolated, type MirrorAxis } from './operations';
 
 /**
- * Edge tools of the Meshs atelier (docs/49 § 7.3): an edge is the undirected pair of two vertex
+ * Edge tools of the Meshs atelier (docs/53 § 7.3): an edge is the undirected pair of two vertex
  * indices (`edgeKey`), as the adjacency already names it. Pure, immutable: each operation returns a
  * new mesh; faces keep their ids (a split face keeps its id on one side, the other side gets a new
  * one). Corner colours and UVs are interpolated where a corner is created.
@@ -44,7 +44,7 @@ export function edgesOfVertices(mesh: Pick<EditableMesh, 'faces'>, verts: Iterab
 }
 
 /**
- * Grows or shrinks a choice by one ring (« Agrandir », « Réduire », docs/49 § 7.3), as modellers do:
+ * Grows or shrinks a choice by one ring (« Agrandir », « Réduire », docs/53 § 7.3), as modellers do:
  * - points: grow adds the points one edge away; shrink keeps the points whose neighbours are all chosen;
  * - edges: grow adds every edge meeting a chosen one; shrink keeps the edges whose two ends meet only chosen edges;
  * - faces: grow adds the faces sharing a corner with a chosen one; shrink keeps the faces sharing no corner with an unchosen one.
@@ -267,7 +267,7 @@ function cutRing(mesh: EditableMesh, start: number, t: number): { mesh: Editable
   return { mesh: { positions: split.mesh.positions, faces, nextFace }, edges };
 }
 
-/** Most loops a single loop cut makes (docs/49 § 7.3 quater). */
+/** Most loops a single loop cut makes (docs/53 § 7.3 quater). */
 export const LOOP_CUT_MOST = 16;
 
 /**
@@ -422,7 +422,7 @@ export function connectVertices(mesh: EditableMesh, a: number, b: number): { mes
 export interface CutPlane { readonly point: Vec3; readonly normal: Vec3 }
 
 /**
- * Knife (« Couteau », docs/49 § 7.3 ter): cuts faces along a plane, as a line drawn across the view
+ * Knife (« Couteau », docs/53 § 7.3 ter): cuts faces along a plane, as a line drawn across the view
  * defines one. In each face crossed, the points where the outline crosses the plane are paired along
  * the cut (first with second, third with fourth: a concave face crossed four times gets two cuts),
  * and each pair becomes a new edge. `keep` limits the cut to the drawn segment: a pair is cut only
@@ -547,14 +547,14 @@ function knifePairs(mesh: EditableMesh, plane: CutPlane, options: KnifeOptions) 
 
 /**
  * The new edges a knife cut would make, as pairs of points, the mesh unchanged: the preview of a
- * cut (docs/49 § 7.3 quinquies, Symétrie X). Same rules as `knifeCut`.
+ * cut (docs/53 § 7.3 quinquies, Symétrie X). Same rules as `knifeCut`.
  */
 export function knifeSegments(mesh: EditableMesh, plane: CutPlane, options: KnifeOptions = {}): [Vec3, Vec3][] {
   return knifePairs(mesh, plane, options).cuts.flatMap(cut => cut.pairs.map(([p, q]) => [p.point, q.point] as [Vec3, Vec3]));
 }
 
 /**
- * Edge slide (« Glisser », docs/49 § 7.3 bis): the vertices of the chosen edges slide along the
+ * Edge slide (« Glisser », docs/53 § 7.3 bis): the vertices of the chosen edges slide along the
  * edges that leave them on one side of the chosen line, by `amount` of each such edge (from −0.95
  * to 0.95: the sign picks the side). The shape and the faces stay; only those vertices move.
  *
@@ -682,7 +682,7 @@ export function mirroredShares(shares: readonly number[], flip: boolean): number
 }
 
 /**
- * A loop cut and its image across the mesh's plane `axis` = 0 (X by default; « Symétrie », docs/49 § 7.3 quinquies): the
+ * A loop cut and its image across the mesh's plane `axis` = 0 (X by default; « Symétrie », docs/53 § 7.3 quinquies): the
  * ring through `start` cut at `shares` (from `edgeEnds(start)[0]`, as `loopCuts`), then its image.
  * - `own`: the cut is its own image (a ring across the plane cut at mirror places): nothing more.
  * - `ring`: the ring is its own image but the cut is not: the mirror places are cut in the same ring.

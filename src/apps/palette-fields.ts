@@ -7,7 +7,7 @@ export const SURFACE_COLOR = 'surfaceColor';
 
 /**
  * The level's palette under every surface colour field of an atelier (« Animer », « Réagir »,
- * docs/49 § 7.5 quater): the same row of swatches as in Construire (`paletteSwatches`), added to
+ * docs/53 § 7.5 quater): the same row of swatches as in Construire (`paletteSwatches`), added to
  * each `input[type=color][data-surface-color]` the atelier draws, whenever it draws it. The fields
  * are not changed: a swatch writes the field and sends its `change`, as the colour picker does.
  * Light colours are not marked: they are lights, not surfaces. Work is done only when the atelier

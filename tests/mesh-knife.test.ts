@@ -18,7 +18,7 @@ function inPlane(mesh: EditableMesh, edges: readonly number[], plane: CutPlane) 
   }
 }
 
-describe('couteau (docs/49 § 7.3 ter)', () => {
+describe('couteau (docs/53 § 7.3 ter)', () => {
   it('cuts a box through: the four faces crossed become two each, the box stays closed and whole', () => {
     const plane: CutPlane = { point: [0.1, 0, 0], normal: [1, 0, 0] };
     const { mesh, edges, vertices } = knifeCut(box, plane);

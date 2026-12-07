@@ -11,7 +11,7 @@ import { analyseModel, ModelRig } from '../src/rendering/imported-model';
 import { blenderAssetGlb, compileAssetGlb, editableFromGlb } from '../src/rendering/mesh-asset/glb';
 import { MeshEditorModel } from '../src/apps/mesh-editor/model';
 
-/** Animation clips of an asset (document v5, docs/49 § 7.6 bis): schema, compilation, parity with the rooms' rig. */
+/** Animation clips of an asset (document v5, docs/53 § 7.6 bis): schema, compilation, parity with the rooms' rig. */
 beforeAll(() => {
   class NodeFileReader {
     result: ArrayBuffer | null = null;

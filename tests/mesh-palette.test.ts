@@ -6,7 +6,7 @@ import { colorDistance, colorRegion, replaceColor, snapColors } from '../src/geo
 import { plane } from '../src/geometry/primitives';
 import type { Room } from '../src/content/room';
 
-/** Palette du niveau and paint tools of the Meshs atelier (docs/49 § 7.5). */
+/** Palette du niveau and paint tools of the Meshs atelier (docs/53 § 7.5). */
 type Entity = Room['entities'][number];
 const entity = (id: string, color: string, extra: Partial<Entity> = {}): Entity => ({ id, label: id, position: [0, 0, 0], size: [1, 1, 1], color, solid: true, ...extra });
 

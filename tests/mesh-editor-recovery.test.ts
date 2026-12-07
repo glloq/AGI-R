@@ -4,7 +4,7 @@ import { DraftKeeper, type DraftStore } from '../src/apps/draft-keeper';
 import type { MeshAsset } from '../src/content/mesh-asset';
 import { migrateMeshAsset } from '../src/content/mesh-asset';
 
-/** Brouillon de secours de l'atelier Meshs (docs/49 § 15 bis). */
+/** Brouillon de secours de l'atelier Meshs (docs/53 § 15 bis). */
 function editor() {
   let n = 0;
   let clock = 0;

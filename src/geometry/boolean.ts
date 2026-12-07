@@ -2,7 +2,7 @@ import { cross, dot, EPSILON, length, sub, vertex, type EditableMesh, type MeshF
 import { triangulateFace } from './triangulate';
 
 /**
- * Booleans of the Meshs atelier (docs/49 § 7.3 septies): union, difference and intersection of two
+ * Booleans of the Meshs atelier (docs/53 § 7.3 septies): union, difference and intersection of two
  * closed meshes given in the same space. Pure, no three.js.
  *
  * Method: the classic BSP-tree CSG (polygons split by the planes of the other solid, those inside

@@ -7,7 +7,7 @@ import { vertex, type EditableMesh, type MeshFace } from '../src/geometry/mesh';
 import { paintFaces } from '../src/geometry/operations';
 import { buildPrimitive, icosphere, plane } from '../src/geometry/primitives';
 
-/** « Simplifier » (docs/49 § 7.3 octies): fewer triangles, same look, nothing protected touched. */
+/** « Simplifier » (docs/53 § 7.3 octies): fewer triangles, same look, nothing protected touched. */
 const sound = (mesh: EditableMesh) => {
   const report = diagnose(mesh);
   return report.closed && report.nonManifoldEdges === 0;

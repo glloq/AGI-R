@@ -2,7 +2,7 @@ import { dot, edgeFaces, edgeKey, faceNormal, makeMesh, type EditableMesh, type 
 import { mergeByDistance } from './operations';
 
 /**
- * Editable meshes from triangle soups (docs/49 § 7.1, « Kit AGI-R » and GLB import): the kit's
+ * Editable meshes from triangle soups (docs/53 § 7.1, « Kit AGI-R » and GLB import): the kit's
  * mesher and GLTFLoader give unindexed or indexed triangles; here they are welded, then pairs of
  * coplanar triangles of one colour become quads again, so the author edits faces rather than
  * triangles.

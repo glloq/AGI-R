@@ -156,7 +156,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     issues.push({ severity: 'warning', text: 'Écran de chargement « messages du niveau seulement » sans message : ceux du jeu s’affichent.', tab: 'loading' });
   }
 
-  // A fixed palette (docs/49 § 7.5 quater): surface colours off it, one warning per place.
+  // A fixed palette (docs/53 § 7.5 quater): surface colours off it, one warning per place.
   issues.push(...paletteIssues(room));
 
   // Engine and performance: what the level compiler warns about (budgets, forced policies).

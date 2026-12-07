@@ -3,7 +3,7 @@ import { MeshEditorModel } from '../src/apps/mesh-editor/model';
 import { meshOf } from '../src/content/mesh-asset';
 import { shownMesh } from '../src/geometry/mesh';
 
-/** « Cacher » des faces dans la vue de Meshs (docs/49 § 5.4 bis): view only, never in the asset. */
+/** « Cacher » des faces dans la vue de Meshs (docs/53 § 5.4 bis): view only, never in the asset. */
 function editor() {
   let n = 0;
   let clock = 0;

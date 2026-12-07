@@ -1,7 +1,7 @@
 import { newell, type EditableMesh, type Vec3 } from './mesh';
 
 /**
- * Deterministic triangulation of one face (docs/49 § 6.3). Triangles and quads are split along
+ * Deterministic triangulation of one face (docs/53 § 6.3). Triangles and quads are split along
  * their first diagonal, or the shorter one for a non-planar quad (the same split every time for
  * the same positions). Larger polygons are ear-clipped in the plane of their Newell normal,
  * starting from the first corner: same input, same triangles, so compiled data and exports are

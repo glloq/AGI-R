@@ -37,7 +37,7 @@ test('Animer : composer un geste de R-01, le voir sur le robot, le jouer dans un
   await section.locator('[data-anim-gesture-key-add]').click();
   await expect(section.locator('[data-anim-gesture-key]')).toHaveCount(6);
   await expect(section.locator('[data-anim-gesture-key="2"]')).toHaveAttribute('aria-pressed', 'true');
-  // A sound at this key (v45): heard when chosen, marked ♪ on the key, heard again by « Jouer ».
+  // A sound at this key (v49): heard when chosen, marked ♪ on the key, heard again by « Jouer ».
   const dock = page.locator('[data-anim-dock]');
   await section.locator('[data-key="gesture.key.sound"]').selectOption('lamp');
   await expect(dock).toHaveAttribute('data-anim-sounds', /^\d+:lamp$/);
@@ -48,7 +48,7 @@ test('Animer : composer un geste de R-01, le voir sur le robot, le jouer dans un
   await expect(dock).toHaveAttribute('data-anim-sound-volume', '100');
   // The gesture played to its end (« Jouer » again would stop it).
   await expect(section.locator('[data-anim-gesture-play]')).toHaveAttribute('aria-pressed', 'false', { timeout: 10_000 });
-  // Its volume (v49): 30 %, heard at once and by « Jouer » at that loudness; no volume without a sound.
+  // Its volume (v53): 30 %, heard at once and by « Jouer » at that loudness; no volume without a sound.
   const volume = section.locator('[data-key="gesture.key.volume"]');
   await expect(volume).toBeEnabled();
   await volume.selectOption('30');
@@ -93,7 +93,7 @@ test('Animer : composer un geste de R-01, le voir sur le robot, le jouer dans un
   await expect.poll(() => page.evaluate(() => (window as unknown as { moodsSeen: string[] }).moodsSeen), { timeout: 15_000 }).toContain('gesture');
   // The key's sound is heard in the game as the gesture reaches it.
   await expect(canvas).toHaveAttribute('data-sound-cues', /:lamp$/, { timeout: 15_000 });
-  // In play too, at the key's volume (v49).
+  // In play too, at the key's volume (v53).
   await expect(canvas).toHaveAttribute('data-sound-volume', '30');
   await expect(canvas).not.toHaveAttribute('data-robot-mood', 'gesture', { timeout: 15_000 });
 });
@@ -534,7 +534,7 @@ test('Animer : un geste exporté seul se réimporte (renommé), « Importer… �
   expect(errors).toEqual([]);
 });
 
-test('Animer : « Réagir » propose les humeurs de R-01 (v46) et l’aperçu de la Timeline les montre sur le robot', async ({ page }) => {
+test('Animer : « Réagir » propose les humeurs de R-01 (v50) et l’aperçu de la Timeline les montre sur le robot', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   page.setDefaultTimeout(15_000);
@@ -564,7 +564,7 @@ test('Animer : « Réagir » propose les humeurs de R-01 (v46) et l’aperçu de
   await expect(canvas).toHaveAttribute('data-edit-robot-pose', 'rest', { timeout: 5_000 });
 });
 
-test('Animer : « Yeux : fermer » (v47) — le curseur ferme les yeux de R-01 dans la vue, la clé le garde', async ({ page }) => {
+test('Animer : « Yeux : fermer » (v51) — le curseur ferme les yeux de R-01 dans la vue, la clé le garde', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   page.on('dialog', dialog => void dialog.accept());

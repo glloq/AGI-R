@@ -4,7 +4,7 @@ import { diagnose } from '../src/geometry/diagnostics';
 import { allEdges, edgesOfFaces, verticesOfEdges } from '../src/geometry/edges';
 import { edgeEnds, vertex } from '../src/geometry/mesh';
 
-/** Mode Arête of the atelier (docs/49 § 7.3): choice, conversions, edge commands, one step each. */
+/** Mode Arête of the atelier (docs/53 § 7.3): choice, conversions, edge commands, one step each. */
 function editor() {
   let n = 0;
   let clock = 0;

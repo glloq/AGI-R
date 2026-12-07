@@ -3,7 +3,7 @@ import { removeIsolated } from './operations';
 import { triangulateFace } from './triangulate';
 
 /**
- * « Simplifier » of the Meshs atelier (docs/49 § 7.3 octies): fewer faces for the same look, by
+ * « Simplifier » of the Meshs atelier (docs/53 § 7.3 octies): fewer faces for the same look, by
  * collapsing edges (a vertex merged into a neighbour), the cheapest first by the quadric error of
  * Garland and Heckbert (mean squared distance to the planes of the merged vertices' triangles),
  * under a distance the author chooses. Pure, no three.js.

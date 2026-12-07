@@ -1,10 +1,10 @@
-# ADR 0111 — Tester depuis le départ supposé : R‑01 posé par la session avant l'instantané initial
+# ADR 0126 — Tester depuis le départ supposé : R‑01 posé par la session avant l'instantané initial
 
-Date : 2026-12-07. Statut : accepté. Documents : docs/39 § 10.3. Suite de l'ADR 0110 (départ supposé).
+Date : 2026-12-07. Statut : accepté. Documents : docs/39 § 10.3. Suite de l'ADR 0125 (départ supposé).
 
 ## Contexte
 
-Le départ supposé (ADR 0110) rend justes le trajet dessiné et le diagnostic d'une animation lancée par un signal, mais « Tester » partait toujours du départ de la salle : pour voir le vrai trajet, l'auteur devait d'abord conduire R‑01 jusqu'au bouton. Modifier le `spawn` de la salle testée aurait fait repartir « Recommencer » de là et aurait mélangé une donnée du niveau avec un réglage de test.
+Le départ supposé (ADR 0125) rend justes le trajet dessiné et le diagnostic d'une animation lancée par un signal, mais « Tester » partait toujours du départ de la salle : pour voir le vrai trajet, l'auteur devait d'abord conduire R‑01 jusqu'au bouton. Modifier le `spawn` de la salle testée aurait fait repartir « Recommencer » de là et aurait mélangé une donnée du niveau avec un réglage de test.
 
 ## Décision
 
