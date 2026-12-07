@@ -22,7 +22,7 @@
     - un « Se tourner » final à 12° et plus.
 
     Les actions sont chronométrées par le temps d'attente (un « Aller à » retient l'animation). `recordInto` écrit à la tête de lecture : décale les actions suivantes, allonge l'animation, crée la piste au besoin, double la tolérance pour tenir dans 32 actions, sinon refuse.
-  - Barre de test du Diagnostic : « ● Enregistrer le trajet » donne le clavier à la vue. L'atelier relève `world.seconds`, `world.player` et `world.heading` toutes les 100 ms, sans rendu en plus, et reçoit les actions acceptées par la nouvelle méthode `onAction(listener)` de la session (action et résultat, appelée dans le rappel existant de `simulateTick`). « ■ Arrêter et écrire » revient à l'édition et écrit en une étape (Ctrl+Z). Revenir à l'édition autrement abandonne l'enregistrement, et le message le dit.
+  - Barre de test du Diagnostic : « ● Enregistrer le trajet » donne le clavier à la vue. L'atelier relève `world.seconds`, `world.player` et `world.heading` toutes les 100 ms, sans rendu en plus, et reçoit les actions acceptées par la nouvelle méthode `onAction(listener)` de la session (action et résultat, appelée dans le rappel existant de `simulateTick`). Pendant l'enregistrement, le bouton compte les secondes et les mètres. « ■ Arrêter et écrire » revient à l'édition et écrit en une étape (Ctrl+Z). Revenir à l'édition autrement abandonne l'enregistrement, et le message le dit.
   - Pas de changement de schéma ni du jeu.
 - **Testé** :
   - `tests/robot-recording.test.ts` 11/11, dont :
@@ -30,7 +30,7 @@
     - un pilotage dans le vrai `World` autour d'une caisse, écrit puis rejoué par le jeu : fin à moins de 15 cm et au même cap, terminé avant `durée enregistrée + 6 s` ;
     - un pilotage jusqu'à un interrupteur actionné, puis reparti : au rejeu, l'interrupteur est basculé et R‑01 revenu.
   - `tests/e2e/robot-recording.spec.ts` 1/1 (scène `materials`), qui vérifie :
-    - le clavier dans la vue, la lampe allumée en route (F), puis « Arrêter et écrire » ;
+    - le clavier dans la vue, la lampe allumée en route (F), le compteur du bouton (secondes, mètres non nuls), puis « Arrêter et écrire » ;
     - 1 à 6 « Aller à » et la lampe écrits, le dernier « Aller à » à moins de 8 cm de l'arrêt ;
     - Ctrl+Z en une étape ;
     - un abandon dit.

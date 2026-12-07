@@ -1062,6 +1062,18 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     speed: () => testSpeed,
     restart: () => { lab.restart(); sync(); },
     recording: () => take !== undefined,
+    recorded: () => {
+      if (!take?.samples.length) return undefined;
+      const { samples } = take;
+      // From the last restart of the level (its time went back): what will be written.
+      let metres = 0;
+      let first = 0;
+      for (let index = 1; index < samples.length; index++) {
+        if (samples[index]!.t < samples[index - 1]!.t) { metres = 0; first = index; continue; }
+        metres += Math.hypot(samples[index]!.x - samples[index - 1]!.x, samples[index]!.z - samples[index - 1]!.z);
+      }
+      return { seconds: Math.max(0, samples.at(-1)!.t - samples[first]!.t), metres };
+    },
     record: on => (on ? startRecording() : (void stopRecording(true), '')),
   }, tab => showTab(tab));
 

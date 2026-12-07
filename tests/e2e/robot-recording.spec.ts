@@ -40,6 +40,9 @@ test('Animer : piloter R-01 pendant le test, « Arrêter et écrire » → des �
   }
   // The lamp, switched on the spot (F), is one of the hands' actions written with the way.
   await expect(canvas).not.toHaveAttribute('data-robot-lamp', lampBefore!);
+  // The button counts what is recorded: seconds and metres.
+  await expect(record).toHaveText(/Arrêter et écrire \(\d+ s · [\d,.]+ m\)/);
+  await expect(record).not.toHaveText(/· 0 m\)/);
   await page.waitForTimeout(400);
   await expect(canvas).not.toHaveAttribute('data-robot-position', start);
   const [ex, , ez] = (await canvas.getAttribute('data-robot-position'))!.split(',').map(Number) as [number, number, number];

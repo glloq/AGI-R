@@ -36,6 +36,8 @@ export interface TestTools {
   recording(): boolean;
   /** Starts (what to do now, or why not) or stops and writes the recording (empty). */
   record(on: boolean): string;
+  /** While recording: seconds of simulation and metres driven so far. */
+  recorded(): { seconds: number; metres: number } | undefined;
 }
 
 /**
@@ -104,6 +106,10 @@ export function mountDiagnostics(root: HTMLElement, bench: Workbench, tools: Tes
       return chip;
     }));
     if (!forced.length) forcedList.append(el('small', {}, 'Aucun signal forcé.'));
+    // The recording runs: how long and how far, on its button.
+    const counted = tools.recorded();
+    const record = root.querySelector<HTMLButtonElement>('[data-anim-test-record="on"]');
+    if (record && counted) record.textContent = `■ Arrêter et écrire (${tidy(Math.round(counted.seconds))} s · ${tidy(Math.round(counted.metres * 10) / 10)} m)`;
   }
 
   function testBar() {
