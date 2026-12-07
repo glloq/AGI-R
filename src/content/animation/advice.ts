@@ -3,7 +3,7 @@ import { properties, type AnimationTarget } from './properties';
 import type { AnimationClip, Animations } from './schema';
 import { gestureDuration } from './gesture';
 import type { Step } from '../reactions';
-import { roomObstacles, routeBlocks, type SolidLike } from './robot-route-check';
+import { roomObstacles, routeBlocks, standsIn, type SolidLike } from './robot-route-check';
 
 /**
  * What an author should know about the animations of a room, said in their words, each remark
@@ -11,7 +11,7 @@ import { roomObstacles, routeBlocks, type SolidLike } from './robot-route-check'
  * room with remarks saves and plays. They are the silent cases: an animation nothing starts, a
  * solid that turns at the picture while its obstacle stays put.
  */
-export type AdviceKind = 'never-starts' | 'no-start-wire' | 'nothing-played' | 'solid-turn' | 'solid-hidden' | 'gesture-cut' | 'out-of-reach' | 'route-blocked';
+export type AdviceKind = 'never-starts' | 'no-start-wire' | 'nothing-played' | 'solid-turn' | 'solid-hidden' | 'gesture-cut' | 'out-of-reach' | 'route-blocked' | 'start-inside';
 
 export interface AnimationAdvice {
   readonly kind: AdviceKind;
@@ -187,6 +187,16 @@ export function animationAdvice(room: RoomLike, robot?: RobotReach): AnimationAd
           fix: `« Approcher » place un « Aller à » sur « ${far.label} » juste avant ; ou posez-le vous-même (volet « Robot » › « Objet sélectionné »).`,
         });
       }
+    }
+    // A supposed start inside a fixed solid: the route and the remarks start where R-01 cannot be.
+    const robotTrack = live.find(track => track.type === 'robot');
+    const inside = clip.robotFrom && robotTrack && obstacles ? standsIn(clip.robotFrom.at, obstacles, body!.radius) : undefined;
+    if (inside) {
+      advice.push({
+        kind: 'start-inside', clip: clip.id, track: robotTrack!.id, entity: inside.id,
+        text: `Le départ supposé de R-01 dans ${name} est dans « ${inside.label} » : il ne peut pas s’y trouver, le trajet dessiné et les remarques partent d’un point faux.`,
+        fix: `« Devant l’objet » le pose devant « ${inside.label} », tourné vers lui ; ou réglez X et Z (volet « Robot » › Départ supposé).`,
+      });
     }
     for (const track of live) {
       if (track.type !== 'robot' || !obstacles || !room.spawn) continue;

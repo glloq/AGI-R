@@ -1,7 +1,7 @@
 import { ROBOT_BODY } from './robot-body';
 import { approachBefore } from '../../content/animation/robot-approach';
 import { detourBefore, roomObstacles } from '../../content/animation/robot-route-check';
-import { robotStartOf } from '../../content/animation/robot-start';
+import { frontOf, robotStartOf } from '../../content/animation/robot-start';
 import { animationAdvice, conditionRemarks, failureNote, noteText, type AnimationAdvice } from '../../content/animation/advice';
 import { properties, type PropertyId } from '../../content/animation/properties';
 import { animationConflicts } from '../../content/animation/validate';
@@ -33,6 +33,10 @@ export interface TestTools {
   setSpeed(factor: number): void;
   speed(): number;
   restart(): void;
+  /** Restarts with R-01 at the supposed start of the open animation (what was done, or why not). */
+  restartFrom(): string;
+  /** The open animation has a supposed start of R-01. */
+  assumedStart(): boolean;
   /** « Enregistrer le trajet » (docs/39 § 10.3): R-01 driven by hand is being recorded. */
   recording(): boolean;
   /** Starts (what to do now, or why not) or stops and writes the recording (empty). */
@@ -126,6 +130,12 @@ export function mountDiagnostics(root: HTMLElement, bench: Workbench, tools: Tes
     speed.dataset.animTestSpeed = '';
     const restart = button('Recommencer', () => tools.restart(), 'Relance le niveau depuis son état initial.');
     restart.dataset.animTestRestart = '';
+    // An animation started by a signal, tested from where it supposes R-01 is (docs/39 § 10.3).
+    const from = button('Depuis le départ supposé', () => bench.report(tools.restartFrom()),
+      tools.assumedStart() ? 'Relance le niveau avec R-01 au départ supposé de l’animation ouverte, à son cap (test seulement : le jeu part du départ de la salle).'
+        : 'L’animation ouverte n’a pas de départ supposé (volet Robot).');
+    from.dataset.animTestFrom = '';
+    from.disabled = !tools.assumedStart();
     // Any entity with an output can be forced: a button, a sensor, a logic block.
     const room = bench.session().world.room;
     const sources = room.entities.filter(entity => entity.mechanism && signalKind(entity.mechanism) === 'boolean');
@@ -144,7 +154,7 @@ export function mountDiagnostics(root: HTMLElement, bench: Workbench, tools: Tes
       : 'Pilotez R-01 pendant le test : son vrai trajet devient des « Aller à » de l’animation ouverte, à la tête de lecture.');
     record.dataset.animTestRecord = recording ? 'on' : 'off';
     record.setAttribute('aria-pressed', String(recording));
-    bar.append(pause, step, el('label', {}, 'Vitesse ', speed), restart, record, pick);
+    bar.append(pause, step, el('label', {}, 'Vitesse ', speed), restart, from, record, pick);
     return bar;
   }
 
@@ -196,6 +206,19 @@ export function mountDiagnostics(root: HTMLElement, bench: Workbench, tools: Tes
       detour.dataset.adviceFix = 'detour';
       // A destination inside the object is moved, not gone round.
       return remark.fix.includes('« Contourner »') ? [detour, show] : [show];
+    }
+    if (remark.kind === 'start-inside') {
+      const front = button('Devant l’objet', () => {
+        const room = bench.room();
+        const object = remark.entity ? bench.entity(remark.entity) : undefined;
+        const animations = bench.animations();
+        if (!room || !object || !animations.clips.some(item => item.id === remark.clip)) return bench.report('Devant l’objet : cet objet ou cette animation n’existe plus.');
+        const robotFrom = frontOf(object, room.spawn);
+        bench.changeAnimations({ ...animations, clips: animations.clips.map(item => (item.id === remark.clip ? { ...item, robotFrom } : item)) },
+          `Départ supposé : devant « ${names.entity(remark.entity!)} », tourné vers lui (Ctrl+Z pour revenir).`);
+      }, 'Pose le départ supposé devant l’objet, du côté du départ de la salle, tourné vers lui.');
+      front.dataset.adviceFix = 'front';
+      return [front, show];
     }
     return remark.kind === 'never-starts' || remark.kind === 'no-start-wire' ? [autoplay, wire] : [show];
   }

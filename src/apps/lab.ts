@@ -193,13 +193,13 @@ export function mount(host: HTMLElement) {
   /** Editor rebuilds keep the camera; play mode restarts objectives and the trace. */
   /** The room created in the Studio being edited and played (not one of the scenes). */
   let authored: { id: string; guide: string } | undefined;
-  function rebuild(room: Room, editable: boolean) {
+  function rebuild(room: Room, editable: boolean, start?: { readonly x: number; readonly z: number; readonly heading: number }) {
     const orbit = active ? session.orbit : undefined;
     if (active) session.dispose();
     active = false;
     if (roomModel && roomModel.roomId !== room.id) dropModel();
     // Entities added since the import have no GLB root: the view draws them with the kit.
-    session = startSession(stage, room, roomModel?.model, undefined, undefined, { editable });
+    session = startSession(stage, room, roomModel?.model, undefined, undefined, { editable, ...(start ? { start } : {}) });
     active = true;
     if (editable) {
       session.edit.lightingView(editLight);

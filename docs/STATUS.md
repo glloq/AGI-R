@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Animer : tester depuis le départ supposé ; l'enregistrement suit les relances
+
+- **Implémenté** (docs/39 § 10.3, ADR 0111) :
+  - Barre de test : « Depuis le départ supposé » relance le niveau avec R‑01 posé au départ supposé de l'animation ouverte, à son cap. La salle n'est pas modifiée ; « Recommencer » repart du départ de la salle.
+  - `World.placeRobot(x, z, heading)` (générique, refusé une fois le temps lancé), appliqué par la session (`start`) avant l'instantané initial du rejeu.
+  - Diagnostic `start-inside` : un départ supposé dans un solide fixe est dit, et « Devant l'objet » le pose devant, tourné vers lui (`frontOf`, partagé avec le volet Robot).
+  - Corrigé : un enregistrement perdait les actions sur place après « Recommencer » (il écoutait l'ancienne session) ; il suit maintenant la session courante et oublie ce qui précède la relance.
+- **Testé** : vitest 221 fichiers, 3 194 réussis, 2 ignorés ; typecheck, lint, graphe d’imports, build verts ; e2e `animation-editor`, `robot-route-blocked`, `robot-recording`, `robot-start`, `robot-route-monkey` 18/18. `tests/robot-start.test.ts` 7/7 (+2 : `placeRobot`, instantané, restauration, trajet du jeu depuis là ; `frontOf` et `start-inside`) ; e2e `robot-start.spec.ts` 1/1 (test et enregistrement depuis le départ, lampe gardée après la relance, « Recommencer », départ dans une caisse réglé).
+- **Mesuré** : aucun travail par image. Non qualifié sur un ancien PC.
+- **Limites** : le monde ne refuse pas un départ dans un solide (l'atelier le signale avant) ; « Depuis le départ supposé » ne lance pas l'animation (l'auteur appuie sur son bouton ou force son signal).
+
 ## 2026-12-07 — Animer : départ supposé de R-01 par animation (salle v50)
 
 - **Implémenté** (docs/39 § 10.3, ADR 0110) :

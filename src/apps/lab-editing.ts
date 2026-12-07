@@ -27,7 +27,8 @@ export interface LabEditingHost {
   readonly stage: HTMLElement;
   session(): ReturnType<typeof startSession>;
   active(): boolean;
-  rebuild(room: Room, editable: boolean): void;
+  /** `start`: the Studio's test from elsewhere than the room's start (`startSession`). */
+  rebuild(room: Room, editable: boolean, start?: { readonly x: number; readonly z: number; readonly heading: number }): void;
   readonly editLight: { get(): EditLight; set(mode: EditLight): void };
   /** A model published by the atelier Meshs: listed in the catalogue, loaded for the room. */
   modelPublished?(id: string): Promise<void>;
@@ -123,7 +124,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     animationLoading ??= import('./animation-editor').then(({ mountAnimationEditor }) => mountAnimationEditor({
       host, editor, session: lab.session,
       ...(lab.modelManifest ? { modelManifest: lab.modelManifest } : {}),
-      restart: () => lab.rebuild(lab.session().world.room, false),
+      restart: start => lab.rebuild(lab.session().world.room, false, start),
       editLight: editView,
       // From an animation to its wiring: « Automatiser », on the block that commands it.
       automate: select => void (async () => {

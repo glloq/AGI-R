@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 import { selectEntity, switchMode } from './helpers';
 
-test('Animer : départ supposé réglé (X, Z, cap, centre de la vue, devant l’objet), suivi par les « Aller à » nouveaux ; retiré ; Ctrl+Z', async ({ page }) => {
+test('Animer : départ supposé réglé (X, Z, cap, centre de la vue, devant l’objet), testé et enregistré depuis là, dans un solide dit et réglé, suivi par les « Aller à » nouveaux ; retiré ; Ctrl+Z', async ({ page }) => {
   test.setTimeout(90_000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -56,6 +56,44 @@ test('Animer : départ supposé réglé (X, Z, cap, centre de la vue, devant l�
   await page.locator('[data-edit-undo]').click();
   await expect(page.locator('[data-anim-robot-start] [data-key="robot.from.x"]')).toHaveValue('1.5');
 
+  // Tested from there: the level restarts with R-01 at that start, facing 90° (−X); the room's own
+  // start is untouched (« Recommencer »). Recording from there: the hands are kept across the restart.
+  await switchMode(page);
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-animate', 'test');
+  const from = page.locator('[data-anim-test-from]');
+  await expect(from).toBeEnabled();
+  const spawn = (await canvas.getAttribute('data-robot-position'))!;
+  await page.locator('[data-anim-test-record]').click();
+  await from.click();
+  await expect(page.locator('.anim-status')).toContainText('au départ supposé');
+  await expect.poll(async () => (await canvas.getAttribute('data-robot-position'))!.split(',').map(Number)).toEqual([1.5, expect.any(Number), -0.5]);
+  await canvas.focus();
+  await page.keyboard.press('f');
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(700);
+  await page.keyboard.up('ArrowUp');
+  await page.waitForTimeout(300);
+  const [ex, , ez] = (await canvas.getAttribute('data-robot-position'))!.split(',').map(Number) as [number, number, number];
+  // Facing −X: it went towards −X.
+  expect(ex).toBeLessThan(1.4);
+  expect(Math.abs(ez + 0.5)).toBeLessThan(0.1);
+  await page.locator('[data-anim-test-record]').click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-animate', 'edit');
+  await expect(page.locator('.anim-status')).toContainText('1 action(s) sur place');
+  await expect(page.locator('[data-anim-robot-row][data-do="lamp"]')).toHaveCount(1);
+  // Already where R-01 started: no « Aller à » back there, the start unchanged.
+  await expect(page.locator('[data-anim-robot-start] [data-key="robot.from.x"]')).toHaveValue('1.5');
+  const first = (await page.locator('[data-anim-robot-row][data-do="goto"]').first().getAttribute('title'))!;
+  expect(first).not.toMatch(/vers X 1\.5 · Z -0\.5/);
+  await page.locator('[data-edit-undo]').click();
+  await expect(page.locator('[data-anim-robot-row][data-do="lamp"]')).toHaveCount(0);
+  // « Recommencer »: from the room's start again.
+  await switchMode(page);
+  await page.locator('[data-anim-test-restart]').click();
+  await expect(canvas).toHaveAttribute('data-robot-position', spawn);
+  await switchMode(page);
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-animate', 'edit');
+
   // The point the view looks at.
   await page.locator('[data-anim-robot-from="view"]').click();
   await expect(page.locator('.anim-status')).toContainText('(centre de la vue)');
@@ -65,5 +103,22 @@ test('Animer : départ supposé réglé (X, Z, cap, centre de la vue, devant l�
   await page.locator('[data-anim-robot-from="room"]').click();
   await expect(page.locator('[data-anim-robot-start]')).toHaveAttribute('data-anim-robot-start', 'room');
   await expect(page.locator('.anim-status')).toContainText('le départ de la salle');
+
+  // A start inside the crate: the diagnostic says so; « Devant l’objet » puts it in front, facing it.
+  await page.locator('[data-anim-robot-start] [data-key="robot.from.x"]').fill('0');
+  await page.locator('[data-anim-robot-start] [data-key="robot.from.x"]').press('Enter');
+  await page.locator('[data-anim-robot-start] [data-key="robot.from.z"]').fill('-1.6');
+  await page.locator('[data-anim-robot-start] [data-key="robot.from.z"]').press('Enter');
+  await page.locator('[data-anim-robot-add="goto"]').click();
+  await page.locator('[data-anim-tab="diagnostic"]').click();
+  const inside = page.locator('[data-anim-advice] > li[data-advice="start-inside"]');
+  await expect(inside).toHaveCount(1);
+  await expect(inside).toContainText('est dans « Caisse »');
+  await inside.locator('[data-advice-fix="front"]').click();
+  await expect(page.locator('.anim-status')).toContainText('devant « Caisse »');
+  await expect(inside).toHaveCount(0);
+  await page.locator('[data-anim-tab="robot"]').click();
+  await expect(page.locator('[data-anim-robot-start] [data-key="robot.from.z"]')).toHaveValue('-0.95');
+  await expect(page.locator('[data-anim-robot-start] [data-key="robot.from.heading"]')).toHaveValue('0');
   expect(errors).toEqual([]);
 });

@@ -45,8 +45,8 @@ export interface AnimationEditorHost {
   readonly host: HTMLElement;
   readonly editor: Editor;
   session(): Session;
-  /** Plays the room again from its start (test tools). */
-  restart(): void;
+  /** Plays the room again from its start (test tools), or with R-01 at `start` (heading in radians). */
+  restart(start?: { readonly x: number; readonly z: number; readonly heading: number }): void;
   /** How the edit view is lit (the same setting as « Réglages niveau » › « Ambiance »). */
   readonly editLight: { get(): EditLight; set(mode: EditLight): void };
   /** Leaves for the atelier « Automatiser », with this entity selected there (the controller of an animation). */
@@ -248,10 +248,32 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
    * test began. « Arrêter et écrire » goes back to editing and writes the way as « Aller à » at that
    * instant, in one step (`recordInto`).
    */
-  let take: { samples: DriveSample[]; hands: HandSample[]; timer: number; stop: () => void; clip: string; at: number } | undefined;
+  let take: { samples: DriveSample[]; hands: HandSample[]; timer: number; stop: () => void; session: Session; clip: string; at: number } | undefined;
+  /**
+   * The hands as the world took them (refused actions are not written): Actionner, la pince, la
+   * lampe, un saut, la tête. A restart makes a new session: the recording listens to the new one.
+   */
+  function listen(session: Session, hands: HandSample[]) {
+    return session.onAction((action, result) => {
+      const t = session.world.seconds;
+      if (action.type === 'interact' && result === true) hands.push({ t, action: { do: 'interact', entity: action.entity } });
+      else if (action.type === 'grip' && (result === 'picked' || result === 'placed')) hands.push({ t, action: { do: 'grip' } });
+      else if (action.type === 'lamp' && result === true) hands.push({ t, action: { do: 'lamp', on: session.world.body.lamp } });
+      else if (action.type === 'jump' && result === true) hands.push({ t, action: { do: 'jump', power: action.power ?? 0 } });
+      else if (action.type === 'head' && result === true) hands.push({ t, action: { do: 'head', direction: action.direction > 0 ? 'up' : 'down', steps: 1 } });
+    });
+  }
   function readDrive() {
     if (!take) return;
-    const world = lab.session().world;
+    const session = lab.session();
+    if (session !== take.session) {
+      // The level was restarted: what the hands did before belongs to a run that is not written.
+      take.stop();
+      take.hands.length = 0;
+      take.session = session;
+      take.stop = listen(session, take.hands);
+    }
+    const world = session.world;
     take.samples.push({ t: world.seconds, x: world.player[0], z: world.player[2], heading: world.heading });
     if (take.samples.length >= MAX_SAMPLES) void stopRecording(true);
   }
@@ -261,17 +283,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     cancelRecording();
     const session = lab.session();
     const hands: HandSample[] = [];
-    // The hands as the world took them (refused actions are not written): Actionner, la pince, la
-    // lampe, un saut, la tête.
-    const stop = session.onAction((action, result) => {
-      const t = session.world.seconds;
-      if (action.type === 'interact' && result === true) hands.push({ t, action: { do: 'interact', entity: action.entity } });
-      else if (action.type === 'grip' && (result === 'picked' || result === 'placed')) hands.push({ t, action: { do: 'grip' } });
-      else if (action.type === 'lamp' && result === true) hands.push({ t, action: { do: 'lamp', on: session.world.body.lamp } });
-      else if (action.type === 'jump' && result === true) hands.push({ t, action: { do: 'jump', power: action.power ?? 0 } });
-      else if (action.type === 'head' && result === true) hands.push({ t, action: { do: 'head', direction: action.direction > 0 ? 'up' : 'down', steps: 1 } });
-    });
-    take = { samples: [], hands, timer: window.setInterval(readDrive, 100), stop, clip: clipId, at: time };
+    take = { samples: [], hands, timer: window.setInterval(readDrive, 100), stop: listen(session, hands), session, clip: clipId, at: time };
     readDrive();
     // The keys drive R-01 only from the view: it takes the focus from the button.
     host.querySelector<HTMLCanvasElement>('canvas[data-robot-model]')?.focus();
@@ -1066,6 +1078,16 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     setSpeed: factor => { testSpeed = factor; lab.session().setSpeed(factor); },
     speed: () => testSpeed,
     restart: () => { lab.restart(); sync(); },
+    restartFrom: () => {
+      // While the level plays, the open animation is read from the room being tested.
+      const open = findClip(lab.session().world.room.animations, clipId);
+      if (!open?.robotFrom) return 'Cette animation n’a pas de départ supposé : réglez-le dans le volet Robot.';
+      const { position, heading } = robotStartOf(open, lab.session().world.room.spawn);
+      lab.restart({ x: position[0], z: position[2], heading: heading * Math.PI / 180 });
+      sync();
+      return `Niveau relancé avec R-01 au départ supposé de « ${open.label} » (X ${tidy(position[0])} · Z ${tidy(position[2])}, cap ${tidy(heading)}°) : lancez l’animation comme en jeu, ou forcez son signal.`;
+    },
+    assumedStart: () => findClip((room() ?? lab.session().world.room).animations, clipId)?.robotFrom !== undefined,
     recording: () => take !== undefined,
     recorded: () => {
       if (!take?.samples.length) return undefined;

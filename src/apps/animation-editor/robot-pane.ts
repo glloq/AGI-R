@@ -1,3 +1,4 @@
+import { frontOf } from '../../content/animation/robot-start';
 import { pickHit, hitHorizontal } from '../../runtime/editor-pick';
 import { aimToward } from '../../runtime/head-sight';
 import { AIM } from '../../runtime/robot-body';
@@ -333,11 +334,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
       const chosen = bench.selected()[0];
       const room = bench.room();
       if (!chosen || !room) return bench.report('Sélectionnez d’abord un objet dans la vue.');
-      const away = [room.spawn[0] - chosen.position[0], room.spawn[2] - chosen.position[2]];
-      const length = Math.hypot(away[0]!, away[1]!) || 1;
-      const gap = Math.max(chosen.size[0], chosen.size[2]) / 2 + 0.35;
-      const at: [number, number] = [chosen.position[0] + away[0]! / length * gap, chosen.position[2] + away[1]! / length * gap];
-      const facing = Math.atan2(-(chosen.position[0] - at[0]), -(chosen.position[2] - at[1])) * 180 / Math.PI;
+      const { at, heading: facing } = frontOf(chosen, room.spawn);
       set(at, facing, `Départ supposé : devant « ${chosen.label} », tourné vers lui.`);
     }, 'R-01 part devant l’objet sélectionné (du côté du départ de la salle), tourné vers lui : là où il se tient pour actionner un bouton.');
     object.dataset.animRobotFrom = 'object';

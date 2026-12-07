@@ -113,6 +113,14 @@ function entry(a: readonly [number, number], b: readonly [number, number], box: 
 const insideBox = (point: readonly [number, number], box: SolidLike, grow: number) =>
   Math.abs(point[0] - box.position[0]!) < box.size[0]! / 2 + grow && Math.abs(point[1] - box.position[2]!) < box.size[2]! / 2 + grow;
 
+/**
+ * The fixed solid R-01 would stand in at `at` (its body overlapping it by more than the arrival
+ * margin), or undefined: a supposed start placed there cannot be (docs/39 § 10.3).
+ */
+export function standsIn(at: readonly [number, number], obstacles: readonly SolidLike[], radius: number): SolidLike | undefined {
+  return obstacles.find(box => insideBox(at, box, radius - ARRIVED));
+}
+
 /** The object chosen as a destination (« Objet sélectionné » writes its place). */
 const chosen = (to: readonly [number, number], box: SolidLike) => Math.abs(box.position[0]! - to[0]) <= ON_OBJECT && Math.abs(box.position[2]! - to[1]) <= ON_OBJECT;
 

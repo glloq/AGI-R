@@ -81,6 +81,8 @@ export function startSession(
      * whether the machine holds the profile of a first launch (docs/engine/21).
      */
     onInterval?: (interval: number | undefined, rate: number) => void;
+    /** Studio test: R-01 starts here instead of the room's start (`World.placeRobot`, heading in radians). */
+    start?: { readonly x: number; readonly z: number; readonly heading: number };
   } = {},
 ) {
   const loadingStarted = performance.now();
@@ -88,6 +90,8 @@ export function startSession(
   const world = input instanceof World ? input : new World(input);
   /** A world made here is released with the session (its terminals unsubscribe from its bus). */
   const ownsWorld = !(input instanceof World);
+  // Before anything reads where R-01 is, and before the initial snapshot of the replay log.
+  if (options.start) world.placeRobot(options.start.x, options.start.z, options.start.heading);
   // The level's own loading screen, known from its first load (docs/33 § 5): before the first frame.
   const levelScreen = world.room.settings?.loading;
   if (levelScreen) {

@@ -676,6 +676,20 @@ export class World {
     return true;
   }
 
+  /**
+   * Puts R-01 elsewhere before the level runs, facing `heading` (radians, 0 towards −Z, as the
+   * world's heading): the Studio tests an animation from the start it supposes (docs/39 § 10.3).
+   * Refused once time has run or with a value that is not a number; the height stays the start's.
+   */
+  placeRobot(x: number, z: number, heading: number): boolean {
+    if (this.time > 0 || ![x, z, heading].every(Number.isFinite)) return false;
+    this.player[0] = x;
+    this.player[2] = z;
+    this.heading = Math.atan2(Math.sin(heading), Math.cos(heading));
+    this.changes++;
+    return true;
+  }
+
   /** Complete, JSON-safe logical state (see world-snapshot.ts). */
   snapshot(): WorldSnapshot {
     const record = <V>(map: ReadonlyMap<string, V>) => Object.fromEntries(map);
