@@ -182,7 +182,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
       let best: RouteMark | undefined;
       let distance = 12;
       for (const mark of routeMarks(start, track)) {
-        if (mark.kind === 'look') continue;
+        if (mark.kind === 'look' || mark.kind === 'interact') continue;
         const spot = mark.kind === 'goto' ? mark.at : mark.tip;
         if (!ahead(spot)) continue;
         const d = mark.kind === 'goto' ? near([spot[0], 0.03, spot[1]], [spot[0], 0.45, spot[1]]) : near([spot[0], 0.03, spot[1]], [spot[0], 0.03, spot[1]]);

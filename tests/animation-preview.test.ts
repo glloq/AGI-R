@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { roomSchema } from '../src/content/room';
+import { roomSchema, type Entity } from '../src/content/room';
 import { AnimationPreview } from '../src/apps/animation-editor/preview';
 import { buildGuides, HEADING_REACH, routeMarks, SIGHT_REACH } from '../src/apps/animation-editor/guides';
 import type { AnimationClip } from '../src/content/animation/schema';
@@ -185,4 +185,27 @@ test('les regards de R-01 : depuis l’œil, selon le cap du moment (départ, tr
   // A drafted aim replaces the action's.
   const drafted = routeMarks([0, 0, 0], track, { index: 0, aim: [90, 0] }).find(mark => mark.index === 0)!;
   expect(drafted.kind === 'look' && round(drafted.sight)).toEqual([-SIGHT_REACH, 0.34, 0]);
+});
+
+test('« Actionner » dans la vue : de l’œil de R-01 à l’objet, vert à portée, rouge au-delà', () => {
+  const lever = { id: 'lever', position: [3, 0.5, 0], size: [0.2, 0.2, 0.2] } as unknown as Entity;
+  const goto = (t: number, to: [number, number]) => ({ t, do: 'goto' as const, to, timeout: 12, otherwise: 'continue' as const });
+  const guides = (actions: unknown[]) => buildGuides({
+    clip: { id: 'c', label: 'c', duration: 4, tracks: [{ id: 'r', type: 'robot', enabled: true, actions }] } as unknown as AnimationClip,
+    activeTrack: undefined, cameras: [], looking: undefined, entity: id => (id === 'lever' ? lever : undefined), locate: () => undefined, robot: undefined,
+    aid: name => name === 'paths', eye: undefined, robotStart: [0, 0, 0],
+  });
+  const interact = { t: 2, do: 'interact' as const, entity: 'lever' };
+  const red = [1, 0.3, 0.25];
+  const green = [0.45, 0.9, 0.45];
+  // From the start: one red segment, from the eye to the lever.
+  const far = guides([interact]);
+  expect(far).toHaveLength(1);
+  expect(far[0]!.color).toEqual(red);
+  expect(far[0]!.points).toEqual([0, 0.34, 0, 3, 0.5, 0]);
+  // After a destination on the lever, or beside it: green.
+  expect(guides([goto(0, [3, 0]), interact]).find(item => item.color.join() === green.join())?.points.slice(0, 3)).toEqual([3, 0.34, 0]);
+  expect(guides([goto(0, [2.4, 0]), interact]).some(item => item.color.join() === green.join())).toBe(true);
+  // An object the room no longer has: nothing drawn for it.
+  expect(guides([{ ...interact, entity: 'gone' }])).toEqual([]);
 });

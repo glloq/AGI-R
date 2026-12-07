@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Animer : « Actionner » hors de portée, dans la vue et au diagnostic
+
+- **Implémenté** :
+  - **Diagnostic** : nouvelle remarque `out-of-reach` (`content/animation/advice.ts`). Un « Actionner » d'une piste Robot vise un objet plus loin de l'œil de R‑01 que sa portée (0,85 m), là où son trajet le mène à cet instant ; le jeu refuserait l'action. Une destination sur l'objet compte comme atteinte. La portée et la hauteur d'œil sont passées par l'éditeur (`content` n'importe pas `runtime`) ; la lecture du câblage, sans elles, ne la donne pas.
+  - **Vue** : chaque « Actionner » est un trait de l'œil à l'objet, vert à portée, rouge au‑delà (`routeMarks`, `guides.ts`).
+  - Pas de changement de schéma.
+- **Testé** :
+  - `tests/animation-advice.test.ts` : 10/10, dont la portée ;
+  - `tests/animation-preview.test.ts` : 8/8, dont les traits vert et rouge ;
+  - e2e `animation-editor.spec.ts`, « fenêtre réorganisée » : destination envoyée à 6 m, « Actionner » ajouté (un segment de plus, remarque `out-of-reach` au diagnostic), retiré (remarque partie). 1/1 (chromium).
+- **Limites** : les obstacles entre l'œil et l'objet ne sont pas vérifiés (le jeu les vérifie) ; le point d'action d'un marquage peint (1 cm devant sa face) est pris au centre de l'objet.
+
 ## 2026-12-07 — Animer : regards de R-01 dans la vue, « Viser »
 
 - **Implémenté** (volet « Robot », docs/39 § 10.3) : chaque « Regarder » est tracé en ligne de visée depuis l'œil de R‑01, là où il se tient sur son trajet et selon son cap du moment (départ à 0°, sens de la marche, « Se tourner »), dans la course du cou telle que le monde la prend. « Viser » : la ligne suit le pointeur sans rien écrire, un clic écrit le regard (une étape), hors de portée dit, Échap annule. `routeMarks` porte désormais le cap du moment et les regards ; « Dans la vue » et « Viser » partagent un même outil de prise. Pas de changement de schéma.

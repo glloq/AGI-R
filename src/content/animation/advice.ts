@@ -8,7 +8,7 @@ import { gestureDuration } from './gesture';
  * room with remarks saves and plays. They are the silent cases: an animation nothing starts, a
  * solid that turns at the picture while its obstacle stays put.
  */
-export type AdviceKind = 'never-starts' | 'no-start-wire' | 'nothing-played' | 'solid-turn' | 'solid-hidden' | 'gesture-cut';
+export type AdviceKind = 'never-starts' | 'no-start-wire' | 'nothing-played' | 'solid-turn' | 'solid-hidden' | 'gesture-cut' | 'out-of-reach';
 
 export interface AnimationAdvice {
   readonly kind: AdviceKind;
@@ -23,8 +23,9 @@ export interface AnimationAdvice {
   readonly fix: string;
 }
 
-type EntityLike = AnimationTarget & { readonly label: string; readonly mechanism?: { readonly type: string; readonly clip?: string } | undefined };
+type EntityLike = AnimationTarget & { readonly label: string; readonly mechanism?: { readonly type: string; readonly clip?: string } | undefined; readonly position?: readonly number[] };
 interface RoomLike {
+  readonly spawn?: readonly number[];
   readonly entities: readonly EntityLike[];
   readonly links: readonly { readonly from: string; readonly to: string; readonly input?: string | undefined }[];
   readonly animations?: Animations | undefined;
@@ -77,8 +78,40 @@ function cutGestures(track: Extract<AnimationClip['tracks'][number], { type: 'ro
   return cuts;
 }
 
-/** The remarks on the animations of a room, clip by clip in document order. */
-export function animationAdvice(room: RoomLike): AnimationAdvice[] {
+/** What the reach remark needs to know of R-01 (runtime/robot.ts, `robotDimensions`): metres. */
+export interface RobotReach { readonly reach: number; readonly eyeHeight: number }
+
+/**
+ * « Actionner » out of reach on a robot track (docs/39 § 10.3): where the route of the track leaves
+ * R-01 when the action comes (the start, then each « Aller à » destination, in the track's order),
+ * the object is further from its eye than its arm reaches. The game refuses it there. The robot
+ * stops before a solid destination, so a destination on the object itself is taken as reached.
+ */
+function outOfReach(start: readonly number[], track: Extract<AnimationClip['tracks'][number], { type: 'robot' }>, entities: ReadonlyMap<string, EntityLike>, robot: RobotReach) {
+  const far: { t: number; label: string; distance: number }[] = [];
+  let here: readonly [number, number] = [start[0]!, start[2]!];
+  let target: string | undefined;
+  for (const action of [...track.actions].sort((a, b) => a.t - b.t)) {
+    if (action.do === 'goto') {
+      here = action.to;
+      // « Objet sélectionné » writes the object's place, to the centimetre.
+      target = [...entities.values()].find(entity => entity.position && Math.abs(entity.position[0]! - action.to[0]) <= 0.006 && Math.abs(entity.position[2]! - action.to[1]) <= 0.006)?.id;
+      continue;
+    }
+    if (action.do !== 'interact' || action.entity === target) continue;
+    const entity = entities.get(action.entity);
+    if (!entity?.position) continue;
+    const distance = Math.hypot(entity.position[0]! - here[0], entity.position[1]! - (start[1]! + robot.eyeHeight), entity.position[2]! - here[1]);
+    if (distance > robot.reach + 1e-6) far.push({ t: action.t, label: entity.label, distance });
+  }
+  return far;
+}
+
+/**
+ * The remarks on the animations of a room, clip by clip in document order. With `robot`, the
+ * actions of R-01 that its route leaves out of reach are said too (the editor knows the robot).
+ */
+export function animationAdvice(room: RoomLike, robot?: RobotReach): AnimationAdvice[] {
   const animations = room.animations;
   if (!animations) return [];
   const entities = new Map(room.entities.map(entity => [entity.id, entity]));
@@ -120,6 +153,16 @@ export function animationAdvice(room: RoomLike): AnimationAdvice[] {
           kind: 'gesture-cut', clip: clip.id, track: track.id,
           text: `Dans ${name}, le geste « ${cut.gesture} » est coupé à ${round(cut.at)} s par ${cut.by} : il durerait jusqu’à ${round(cut.end)} s.`,
           fix: `Placez l’action suivante à ${round(cut.end)} s ou plus tard, ou raccourcissez « ${cut.gesture} » (volet « Robot » › Gestes › Durée).`,
+        });
+      }
+    }
+    for (const track of live) {
+      if (track.type !== 'robot' || !robot || !room.spawn) continue;
+      for (const far of outOfReach(room.spawn, track, entities, robot)) {
+        advice.push({
+          kind: 'out-of-reach', clip: clip.id, track: track.id,
+          text: `Dans ${name}, à ${round(far.t)} s, R-01 actionne « ${far.label} » à ${round(far.distance)} m de son œil, là où son trajet le mène : il n’atteint qu’à ${round(robot.reach)} m, l’action sera refusée.`,
+          fix: `Placez un « Aller à » juste avant, sur « ${far.label} » (volet « Robot » › « Objet sélectionné ») ou tout près.`,
         });
       }
     }

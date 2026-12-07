@@ -1,3 +1,4 @@
+import { robotDimensions } from '../../runtime/robot';
 import { animationAdvice, conditionRemarks, failureNote, noteText, type AnimationAdvice } from '../../content/animation/advice';
 import { properties, type PropertyId } from '../../content/animation/properties';
 import { animationConflicts } from '../../content/animation/validate';
@@ -141,7 +142,7 @@ export function mountDiagnostics(root: HTMLElement, bench: Workbench, tools: Tes
   }
 
   function adviceSection(room: Parameters<typeof animationAdvice>[0]): HTMLElement[] {
-    const advice = animationAdvice(room);
+    const advice = animationAdvice(room, robotDimensions);
     const list = el('ul', { className: 'anim-advice' });
     list.dataset.animAdvice = String(advice.length);
     for (const remark of advice) {

@@ -555,6 +555,22 @@ test.describe('atelier d’animation', () => {
     await expect(page.locator('[data-anim-robot-aim="2"]')).toHaveAttribute('aria-pressed', 'false');
     await look.getByRole('button', { name: 'Supprimer cette action' }).click();
     await expect(look).toHaveCount(0);
+    // « Actionner » with the destination sent 6 m away: out of reach, a red line in the view and a
+    // remark in the diagnostic; removed, both go.
+    await drive.locator('[data-key="robot.1.to.0"]').fill('-6');
+    await drive.locator('[data-key="robot.1.to.0"]').press('Enter');
+    await page.locator('[data-anim-robot-add="interact"]').click();
+    const press = page.locator('[data-anim-robot-row][data-do="interact"]');
+    await expect(press).toHaveCount(1);
+    await expect(canvas).toHaveAttribute('data-animation-guides', String(Number(drawn) + 1));
+    await tab(page, 'diagnostic');
+    await expect(page.locator('[data-anim-advice] > li[data-advice="out-of-reach"]')).toContainText('R-01 actionne');
+    await tab(page, 'robot');
+    await press.getByRole('button', { name: 'Supprimer cette action' }).click();
+    await expect(press).toHaveCount(0);
+    await tab(page, 'diagnostic');
+    await expect(page.locator('[data-anim-advice] > li[data-advice="out-of-reach"]')).toHaveCount(0);
+    await tab(page, 'robot');
     await seek(page, 3);
     await page.locator('[data-anim-robot-add="lamp"]').click();
     await expect(rows).toHaveCount(3);

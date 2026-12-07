@@ -3,6 +3,7 @@ import type { Entity } from '../../content/room';
 import { trackValueAt } from '../../runtime/animation/compile';
 import { clampAim, HEAD } from '../../runtime/robot-body';
 import { headSight } from '../../runtime/head-sight';
+import { robotDimensions } from '../../runtime/robot';
 import type { Aid } from './workbench';
 
 /**
@@ -15,7 +16,7 @@ export interface Guide { readonly points: number[]; readonly color: readonly [nu
 
 const COLOURS = {
   path: [1, 0.72, 0.3], key: [1, 0.92, 0.6], ghost: [0.55, 0.8, 1], x: [1, 0.35, 0.3], y: [0.45, 0.9, 0.4], z: [0.35, 0.6, 1],
-  camera: [0.4, 0.75, 0.9], looking: [1, 0.85, 0.3], robot: [0.9, 0.5, 0.6], route: [0.95, 0.45, 0.85], sight: [0.55, 0.95, 0.85],
+  camera: [0.4, 0.75, 0.9], looking: [1, 0.85, 0.3], robot: [0.9, 0.5, 0.6], route: [0.95, 0.45, 0.85], sight: [0.55, 0.95, 0.85], reach: [0.45, 0.9, 0.45], far: [1, 0.3, 0.25],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 const segment = (points: number[], a: readonly number[], b: readonly number[]) => { points.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!); };
@@ -117,7 +118,9 @@ export type RouteMark =
     readonly head: number;
     readonly eye: readonly [number, number, number];
     readonly sight: readonly [number, number, number];
-  };
+  }
+  /** « Actionner »: from where the robot stands, its eye and the object; `on` when a destination is the object itself. */
+  | { readonly kind: 'interact'; readonly index: number; readonly at: readonly [number, number]; readonly entity: string; readonly eye: readonly [number, number, number]; readonly on: boolean };
 
 /**
  * The marks of R-01's route in a robot track (docs/39 § 10.3), in the track's order: each
@@ -133,10 +136,14 @@ export function routeMarks(start: readonly number[], track: Extract<AnimationTra
   let here: readonly [number, number] = [start[0]!, start[2]!];
   let facing = 0;
   let head = 0;
+  let destination: readonly [number, number] | undefined;
   for (const [index, action] of track.actions.entries()) {
     const drafted = draft?.index === index ? draft : undefined;
-    if (action.do === 'goto') {
+    if (action.do === 'interact') {
+      marks.push({ kind: 'interact', index, at: here, entity: action.entity, eye: [here[0], start[1]! + robotDimensions.eyeHeight + head, here[1]], on: destination !== undefined && destination === here });
+    } else if (action.do === 'goto') {
       const to = drafted?.to ?? action.to;
+      destination = to;
       if (Math.hypot(to[0] - here[0], to[1] - here[1]) >= 0.1) facing = Math.atan2(-(to[0] - here[0]), -(to[1] - here[1])) * 180 / Math.PI;
       here = to;
       marks.push({ kind: 'goto', index, at: here });
@@ -169,10 +176,21 @@ export function routeMarks(start: readonly number[], track: Extract<AnimationTra
  * « Tester » shows — a post at each destination, an arrow for each « Se tourner », and a line of
  * sight for each « Regarder ».
  */
-function route(points: number[], sight: number[], marks: readonly RouteMark[], start: readonly number[]) {
+function route(lines: { route: number[]; sight: number[]; reach: number[]; far: number[] }, marks: readonly RouteMark[], start: readonly number[], entity: (id: string) => Entity | undefined) {
+  const points = lines.route;
+  const sight = lines.sight;
   let from: readonly number[] = [start[0]!, FLOOR, start[2]!];
   for (const mark of marks) {
     const [x, z] = mark.at;
+    if (mark.kind === 'interact') {
+      // From the eye to the object: green within the arm's reach (or on a destination on the object), red beyond.
+      const target = entity(mark.entity);
+      if (!target) continue;
+      const near = (Math.abs(target.position[0] - x) <= 0.006 && Math.abs(target.position[2] - z) <= 0.006 && mark.on)
+        || Math.hypot(target.position[0] - mark.eye[0], target.position[1] - mark.eye[1], target.position[2] - mark.eye[2]) <= robotDimensions.reach + 1e-6;
+      segment(near ? lines.reach : lines.far, mark.eye, target.position);
+      continue;
+    }
     if (mark.kind === 'look') {
       // The line of sight, and a small cross where it ends.
       segment(sight, mark.eye, mark.sight);
@@ -200,7 +218,7 @@ function route(points: number[], sight: number[], marks: readonly RouteMark[], s
 }
 
 export function buildGuides(input: GuideInput): Guide[] {
-  const lines = { path: [] as number[], key: [] as number[], ghost: [] as number[], x: [] as number[], y: [] as number[], z: [] as number[], camera: [] as number[], looking: [] as number[], robot: [] as number[], route: [] as number[], sight: [] as number[] };
+  const lines = { path: [] as number[], key: [] as number[], ghost: [] as number[], x: [] as number[], y: [] as number[], z: [] as number[], camera: [] as number[], looking: [] as number[], robot: [] as number[], route: [] as number[], sight: [] as number[], reach: [] as number[], far: [] as number[] };
   for (const track of input.clip?.tracks ?? []) {
     if ((track.type !== 'keys' && track.type !== 'behaviour') || !track.enabled) continue;
     for (const id of track.targets) {
@@ -230,7 +248,7 @@ export function buildGuides(input: GuideInput): Guide[] {
     }
   }
   const robotTrack = input.clip?.tracks.find((track): track is Extract<AnimationTrack, { type: 'robot' }> => track.type === 'robot');
-  if (input.aid('paths') && input.robotStart && robotTrack?.enabled) route(lines.route, lines.sight, routeMarks(input.robotStart, robotTrack, input.routeDraft), input.robotStart);
+  if (input.aid('paths') && input.robotStart && robotTrack?.enabled) route(lines, routeMarks(input.robotStart, robotTrack, input.routeDraft), input.robotStart, input.entity);
   if (input.robot && robotTrack) {
     // Stand-in robot of the preview: a ring on the floor and where it heads.
     const { position, heading } = input.robot;

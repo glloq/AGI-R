@@ -170,3 +170,27 @@ test('un geste de R-01 coupé par l’action suivante de sa piste est signalé (
   // Exactly at the end: not cut.
   expect(kinds(withGestures([robot([{ t: 0, do: 'gesture', gesture: 'salut' }, { t: 1.2, do: 'gesture', gesture: 'hoche' }])]))).toEqual([]);
 });
+
+test('« Actionner » hors de portée : là où le trajet mène R-01, l’objet est trop loin ; un « Aller à » dessus ou tout près règle la remarque', () => {
+  const robot = { reach: 0.85, eyeHeight: 0.34 };
+  const goto = (t: number, to: [number, number]) => ({ t, do: 'goto' as const, to, timeout: 12, otherwise: 'continue' as const });
+  const interact = (t: number, id: string) => ({ t, do: 'interact' as const, entity: id });
+  const track = (actions: unknown[]) => ({ id: 'r', type: 'robot', enabled: true, actions }) as unknown as Track;
+  const lever = { id: 'lever', label: 'Levier', solid: true, mechanism: { type: 'switch' }, position: [3, 0.5, 0] };
+  const room = (actions: unknown[]) => ({ spawn: [0, 0, 0], entities: [lever], links: [], animations: { clips: [clipOf('walk', [track(actions)], { autoplay: true })], cameras: [] } satisfies Animations });
+  // From the start, 3 m away: said, with the time, the distance and the reach.
+  const far = animationAdvice(room([interact(1, 'lever')]), robot);
+  expect(far.map(item => item.kind)).toEqual(['out-of-reach']);
+  expect(far[0]!.text).toContain('à 1 s, R-01 actionne « Levier » à 3 m de son œil');
+  expect(far[0]!.text).toContain('0,85 m');
+  expect(far[0]!.track).toBe('r');
+  // Without the robot's measures (content alone), nothing about reach.
+  expect(animationAdvice(room([interact(1, 'lever')]))).toEqual([]);
+  // A destination on the object (to the centimetre), or near enough: nothing to say.
+  expect(animationAdvice(room([goto(0, [3, 0]), interact(1, 'lever')]), robot)).toEqual([]);
+  expect(animationAdvice(room([goto(0, [2.5, 0]), interact(1, 'lever')]), robot)).toEqual([]);
+  // The order is the times': a destination after the action does not help.
+  expect(animationAdvice(room([goto(2, [3, 0]), interact(1, 'lever')]), robot).map(item => item.kind)).toEqual(['out-of-reach']);
+  // Too far from a destination elsewhere.
+  expect(animationAdvice(room([goto(0, [1, 1]), interact(1, 'lever')]), robot)[0]!.text).toContain('à 2,24 m');
+});

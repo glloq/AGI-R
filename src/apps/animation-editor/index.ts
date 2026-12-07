@@ -1,3 +1,4 @@
+import { robotDimensions } from '../../runtime/robot';
 import { soundEnabled } from '../layout';
 import { SoundPlayer } from '../../audio/sound-player';
 import './animation-editor.css';
@@ -1014,7 +1015,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   /** Remarks of the diagnostic on a room, counted once per version of the document (the bar is drawn far more often). */
   let counted: { readonly room: Room; readonly count: number } | undefined;
   function remarkCount(of: Room) {
-    if (counted?.room !== of) counted = { room: of, count: animationAdvice(of).length };
+    if (counted?.room !== of) counted = { room: of, count: animationAdvice(of, robotDimensions).length };
     return counted.count;
   }
 
