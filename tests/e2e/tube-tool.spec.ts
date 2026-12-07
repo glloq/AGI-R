@@ -273,3 +273,31 @@ test('fenêtre « Tracés » : modèles, relier deux objets, fenêtre déplacée
   expect(after.y - before.y).toBeGreaterThan(80);
   expect(await page.evaluate(() => localStorage.getItem('agi-r.window.routes'))).toContain('"x"');
 });
+
+test('fenêtre « Tracés » : eau le long des murs, liaisons enchaînées (docs/55 § 5.6)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const view = await open(page);
+  await view.focus();
+  await page.keyboard.press('t');
+  const win = page.locator('[data-window="routes"]');
+  await win.locator('[data-route-profile="pipe"]').click();
+  await win.locator('[data-route-preset="eau"]').click();
+  await win.locator('[data-route-method="connect"]').click();
+  const [[tx, ty], [dx, dy], [bx, by]] = await screen(view, [[3, 1, 1.8], [1.9, 0.6, 0.6], [-1.65, 0.8, -1.9]]) as [[number, number], [number, number], [number, number]];
+  await page.mouse.click(tx, ty);
+  await page.mouse.click(dx, dy);
+  await expect(view).toHaveAttribute('data-tube-selected', 'tuyau-1');
+  // Chained: the desk is now the start, a third click links it on.
+  await expect(view).toHaveAttribute('data-route-first', 'bureau');
+  await expect(win.locator('[data-route-message]')).toContainText('« Bureau »');
+  await page.mouse.click(bx, by);
+  await expect(view).toHaveAttribute('data-tube-selected', 'tuyau-2');
+  const pipe = await path(view);
+  // Along the east wall, round the corner, along the north wall, all at 0.6 m.
+  expect(pipe.some(point => Math.abs(point[0]! - 3.895) < 1e-3 && Math.abs(point[2]! + 2.895) < 1e-3)).toBe(true);
+  for (const point of pipe) expect(point[1]).toBeCloseTo(0.6, 3);
+  await expect(win.locator('[data-route-list-title]')).toHaveText('Dans la salle (26)');
+  // Escape ends the chain.
+  await page.keyboard.press('Escape');
+  await expect(view).not.toHaveAttribute('data-route-first', /./);
+});

@@ -1,9 +1,9 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 528,
- "lines": 121174,
+ "lines": 121287,
  "edges": {
-  "static": 1593,
+  "static": 1594,
   "type": 519,
   "dynamic": 221
  },
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 138,
-   "lines": 42090
+   "lines": 42109
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 190,
-   "lines": 32780
+   "lines": 32874
   },
   {
    "folder": "core",
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 352,
+   "static": 353,
    "type": 92,
    "dynamic": 12
   },
@@ -5247,6 +5247,10 @@
     },
     {
      "to": "content/tube-route.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-line-avoid.ts",
      "kind": "static"
     },
     {

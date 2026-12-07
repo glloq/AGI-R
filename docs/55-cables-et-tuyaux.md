@@ -207,11 +207,14 @@ Pour ce type d'outil d'édition, c'est jouable : une fenêtre non modale laisse 
 - deux clics : le premier objet (ou un mur), puis le second. L'objet sous le pointeur est encadré, le premier reste encadré ;
 - le tracé part du flanc du premier qui fait face au second, sur l'axe où ils sont le plus éloignés, et arrive sur le flanc du second qui lui fait face. Entre les deux, il va à angle droit en « Z » : jusqu'à mi-chemin, en travers, puis la suite ;
 - les règles des modèles :
-  - **au sol** : à plat, sur le sol (câble au sol, câble de terre, tuyau-obstacle) ;
+  - **au sol** : à plat, sur le sol, en contournant les meubles entre les deux objets (même calcul que les marquages, largeur du tube) (câble au sol, câble de terre, tuyau-obstacle) ;
+  - **le long des murs** : à la hauteur du modèle, l'objet rejoint son mur le plus proche, le tracé longe ce mur, tourne au plus un coin, et rejoint l'autre objet par son mur. Un objet collé à son mur (pas la place derrière) est rejoint par son côté le long du mur. Deux objets sur deux murs qui se font face : refusé, avec le conseil de prendre un modèle en hauteur ou au plafond (eau, gaine) ;
   - **à une hauteur** : contre les deux flancs, dans la hauteur de chaque objet, jamais sous le sol, en descendant à mi-chemin si l'autre est plus bas (eau 60 cm, gaz et gaine 1 m, incendie 1,2 m) ;
   - **par le dessus** : d'un dessus à l'autre, le câble pend (câble suspendu) ;
   - **par le plafond** : monte au plafond, le longe, redescend sur l'autre (canalisation, collecteur). Le plafond compte même quand l'éditeur le cache ;
   - un marquage part devant le flanc de l'un et arrive devant le flanc de l'autre. L'outil des lignes le fait contourner les meubles si le modèle le dit ;
+- **en chaîne** : après une liaison réussie, le second objet devient le départ de la suivante (« Relié à « Bureau ». Cliquez l'objet suivant… »). Échap ou « Annuler » arrête la chaîne ; changer d'asset aussi ;
+- le modèle dont les réglages sont ceux affichés est marqué (bouton enfoncé) ; une retouche à la main le démarque ;
 - le résultat passe par le même chemin qu'un tracé dessiné : schéma, attaches (§ 8.1), boîtes des tuyaux solides (§ 8.3), une étape d'annulation. Il est choisi, prêt à être retouché.
 - **Refus expliqués** : deux objets collés ; pas de plafond au-dessus ; le même objet cliqué deux fois ; le sol ou le plafond cliqué.
 
@@ -220,8 +223,9 @@ Pour ce type d'outil d'édition, c'est jouable : une fenêtre non modale laisse 
 **Limites** :
 - la fenêtre couvre une partie de la vue : on la déplace ou on la replie ;
 - « Relier » lit la boîte de chaque objet, pas sa forme : un objet tourné librement est relié par sa boîte englobante ;
-- un câble au sol ne contourne pas les meubles (seuls les marquages le font) ;
-- pas encore de mode « le long d'un mur ».
+- le contournement au sol ne vaut que pour « Relier » ; en point par point, l'auteur place lui-même ses coudes ;
+- « le long des murs » ne tourne qu'un coin : deux murs opposés demandent un autre modèle ;
+- une liaison en hauteur ne contourne pas un meuble plus haut qu'elle entre les deux objets.
 
 ## 6. Ce que le système ne fait pas en v56
 
@@ -334,4 +338,4 @@ Fait autrement que prévu : **pas de ports déclarés par les objets du kit**, m
 | **T3a** ✅ | Tubes attachés à un objet qui le suivent (v58, § 8.1) | Unitaires (5) : attaches déduites, refus des attaches fausses, déplacer, agrandir, tourner, supprimer ; navigateur : un câble posé sur la cuve la suit, une annulation défait les deux |
 | **T3b** ✅ | Câbles de signal (v59, § 8.2) : un câble s'allume avec son objet ; plafond de 8, test de lisibilité | Unitaires (3) : plafond de 8, un maillage et un matériau chacun, allumage et diagnostic, source absente ; navigateur : lisibilité (pixels verts avant et après), la scène du Lab perd 2 appels sans le module |
 | **T3c** ✅ | Tuyaux solides (v60, § 8.3) : une boîte par partie droite, rangées dans la salle, lues par le jeu | Unitaires (6) : boîtes d'un coude, d'une partie en biais, plafond de 64, mise à jour et boîtes périmées, schéma du jeu, le robot bute sur le tuyau solide et traverse le même en décor, plus d'avertissement ; navigateur : case « Solide », boîtes qui suivent le diamètre, retirées avec la case. **Mesuré** : jeu +0,1 ko gz, scène 828 triangles |
-| **T4** ✅ | Fenêtre « Tracés » et « Relier deux objets » (§ 5.6) ; premier tracé d'une salle dessiné aussitôt | Unitaires (6) : règles au sol, en hauteur, par le dessus, par le plafond, refus, chaque modèle valide ; navigateur : premier tube dans la démo Réveil, relier la cuve au bureau (tuyau et marquage), liste et suppression, fenêtre déplacée et gardée. **Mesuré** : jeu +0,1 ko gz, Studio +5,7 ko gz à la demande |
+| **T4** ✅ | Fenêtre « Tracés » et « Relier deux objets » (§ 5.6) ; premier tracé d'une salle dessiné aussitôt | Unitaires (8) : règles au sol (avec contournement), en hauteur, par le dessus, par le plafond, le long des murs (même mur, coin, objet collé au mur), refus, chaque modèle valide ; navigateur : premier tube dans la démo Réveil, relier la cuve au bureau (tuyau et marquage), liste et suppression, fenêtre déplacée et gardée, eau le long des murs en chaîne. **Mesuré** : jeu +0,1 ko gz, Studio +5,7 ko gz à la demande |

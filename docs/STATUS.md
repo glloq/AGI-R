@@ -1,5 +1,25 @@
 # État du prototype AGI-R
 
+## Lot T4 : fenêtre « Tracés », modèles et « Relier deux objets » (2026-12-07)
+
+Branche `claude/gallant-mayer-9zjd4g`, commits `2e5502b` à `8de1491`. [docs/55 § 5.6](55-cables-et-tuyaux.md), [ADR 0131](adr/0131-cables-et-tuyaux.md) (décisions 11 et 12).
+
+**État : T4 implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** Retour de l'auteur : outil peu intuitif, rien de dessiné dans le Lab.
+
+- **Défaut corrigé** : dans une salle sans tracé au départ, le module de rendu des tracés n'était jamais chargé ; `View.setRoutes` le charge au premier tracé.
+- **Fenêtre flottante non modale** (`apps/floating-window.ts`, réutilisable) : déplacée par son titre (souris ou flèches), place gardée, repliable, fermable ; la vue reste cliquable autour.
+- **Fenêtre « Tracés »** : asset (Marquage, Câble, Tuyau), modèles par asset (`content/route-presets.ts`, 15 modèles en données), méthode (point par point ou « Relier deux objets »), étapes, boutons Terminer / Dernier point / Annuler, message d'erreur ou d'info, réglages, liste « Dans la salle » avec suppression.
+- **Relier deux objets** (`content/route-connect.ts`, pur) : deux clics, tracé à angle droit d'un flanc à l'autre selon la règle du modèle : au sol (contourne les meubles), à une hauteur, par le dessus, par le plafond, le long des murs (un coin au plus, objet collé au mur rejoint par son côté). Liaisons en chaîne. Refus expliqués.
+- **Mesures** : jeu 404,2 → **404,3 ko gz** (33 fichiers, plafond 405) ; morceau d'édition du Lab 89,4 → **96,1 ko gz**, à la demande.
+- **Vérifications** :
+  - `npx vitest run` : 3 403 réussis, 2 ignorés (8 dans `tests/route-connect.test.ts`) ;
+  - typecheck, lint, build, `budget:game`, `audit:imports` (528 modules, 0 cycle, 0 frontière franchie) : réussis ;
+  - navigateur ciblé (`tube-tool`, `interface`, `floor-line-tool`) : 10 réussis, dont la fenêtre (modèle incendie cuve → bureau, marquage, suppression, déplacement) et l'eau le long des murs en chaîne ;
+  - navigateur, suite complète : en cours.
+- **Limites** : la fenêtre couvre une partie de la vue (on la déplace ou la replie) ; « Relier » lit la boîte englobante des objets ; « le long des murs » ne tourne qu'un coin ; une liaison en hauteur ne contourne pas un meuble plus haut qu'elle.
+
+  Prochain ADR libre : **0132**.
+
 ## Lot T3c : tuyaux solides (2026-12-07)
 
 Branche `claude/gallant-mayer-9zjd4g`, commit `67f0a87`, après la fusion de `main` (`ca824ee`, poussée sur `main`). [docs/55 § 8.3](55-cables-et-tuyaux.md), [ADR 0131](adr/0131-cables-et-tuyaux.md) (décision 11).
