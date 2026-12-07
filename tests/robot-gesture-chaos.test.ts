@@ -113,7 +113,16 @@ function run(seed: number, steps: number) {
       if (!gesture) return;
       const index = Math.floor(next() * gesture.keys.length);
       const sound = next() < 0.3 ? undefined : pick(animationCues);
-      apply('sound', updateGesture(gestures, gesture.id, item => ({ ...item, keys: item.keys.map((k, i) => (i === index ? { ...k, sound } as GestureKey : k)) })));
+      // As the atelier does: no sound, no volume.
+      apply('sound', updateGesture(gestures, gesture.id, item => ({ ...item, keys: item.keys.map((k, i) => (i === index ? { ...k, sound, ...(sound ? {} : { volume: undefined }) } as GestureKey : k)) })));
+    } },
+    // Volume of a key's sound (v49): 0 to 120 by tens, some refused (out of bounds, or a key without sound).
+    { name: 'volume', run: () => {
+      const gesture = current();
+      if (!gesture) return;
+      const index = Math.floor(next() * gesture.keys.length);
+      const volume = next() < 0.2 ? undefined : Math.floor(next() * 13) * 10;
+      apply('volume', updateGesture(gestures, gesture.id, item => ({ ...item, keys: item.keys.map((k, i) => (i === index ? { ...k, volume } as GestureKey : k)) })));
     } },
     { name: 'copyPaste', run: () => {
       const gesture = current();
@@ -172,7 +181,10 @@ function run(seed: number, steps: number) {
         }
       }
       // Sounds: each key's once across the whole gesture.
-      if (gestureSounds(gesture, -1, length).length !== gesture.keys.filter(key => key.sound).length) fail(where, 'sons');
+      const heard = gestureSounds(gesture, -1, length);
+      if (heard.length !== gesture.keys.filter(key => key.sound).length) fail(where, 'sons');
+      if (heard.some(item => !(item.volume >= 0.1 && item.volume <= 1))) fail(where, 'volume des sons');
+      if (gesture.keys.some(key => key.volume !== undefined && key.sound === undefined)) fail(where, 'volume sans son');
       checked.add(gesture);
     }
   };

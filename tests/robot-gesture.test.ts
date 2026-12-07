@@ -53,13 +53,14 @@ describe('sons des clés (v45)', () => {
 
   test('entendus quand le geste passe leurs clés : une fois chacun, dans l’ordre, même si une image en saute plusieurs', () => {
     // A key at 0 s sounds as the gesture starts (heard from below 0).
-    expect(gestureSounds(beep, -1, 0)).toEqual(['click']);
-    expect(gestureSounds(beep, 0, 0.45)).toEqual([]);
-    expect(gestureSounds(beep, 0.45, 0.5)).toEqual(['lamp']);
+    const cues = (from: number, to: number) => gestureSounds(beep, from, to).map(item => item.cue);
+    expect(gestureSounds(beep, -1, 0)).toEqual([{ cue: 'click', volume: 1 }]);
+    expect(cues(0, 0.45)).toEqual([]);
+    expect(cues(0.45, 0.5)).toEqual(['lamp']);
     // One long frame: both later keys, in order; frame by frame: the same sounds, once each.
-    expect(gestureSounds(beep, 0, 1)).toEqual(['lamp', 'success']);
+    expect(cues(0, 1)).toEqual(['lamp', 'success']);
     const heard: string[] = [];
-    for (let at = -1, t = 0; t <= 1.0001; t += 0.05) { heard.push(...gestureSounds(beep, at, Math.min(t, 1))); at = Math.min(t, 1); }
+    for (let at = -1, t = 0; t <= 1.0001; t += 0.05) { heard.push(...cues(at, Math.min(t, 1))); at = Math.min(t, 1); }
     expect(heard).toEqual(['click', 'lamp', 'success']);
     // The sounds change neither the pose nor the length.
     expect(gesturePose(beep, 0.5).headPitch).toBeCloseTo(10 * RAD, 12);
@@ -71,7 +72,7 @@ describe('sons des clés (v45)', () => {
     const play = { id: 'beep', seconds: 1, pose: (at: number) => gesturePose(beep, at), sounds: (from: number, to: number) => gestureSounds(beep, from, to) };
     mood.perform(play, 3);
     expect(mood.gesture?.start).toBe(3);
-    expect(mood.gesture?.play.sounds?.(-1, 0)).toEqual(['click']);
+    expect(mood.gesture?.play.sounds?.(-1, 0)).toEqual([{ cue: 'click', volume: 1 }]);
     mood.update({ now: 3.2, edge: false, airborne: false, height: 0, empty: true });
     expect(mood.gesture).toBeUndefined();
   });
@@ -343,5 +344,26 @@ describe('Jouer au ralenti et en boucle (atelier)', () => {
     // A gesture of no length is done at once, looped or not.
     expect(playbackTime(1, 0, 1, true).done).toBe(true);
     expect(playbackTime(-1, 2, 1, false).seconds).toBe(0);
+  });
+});
+
+describe('volume des sons des clés (v49)', () => {
+  const soft: RobotGesture = { id: 'doux', label: 'Doux', keys: [{ t: 0, sound: 'click', volume: 30 }, { t: 0.5, sound: 'lamp' }] };
+
+  test('10 à 100 % par dizaines, seulement avec un son ; v48 → v49 à l’identique', () => {
+    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(49);
+    expect(gestureSchema.safeParse(soft).success).toBe(true);
+    for (const volume of [0, 5, 35, 110, 50.5]) expect(gestureSchema.safeParse({ ...soft, keys: [{ t: 0, sound: 'click', volume }] }).success, String(volume)).toBe(false);
+    expect(gestureSchema.safeParse({ ...soft, keys: [{ t: 0, volume: 50 }] }).success).toBe(false);
+    const base = roomSchema.parse(animatedRoom({ animations: { clips: [], gestures: [soft] } }));
+    expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 48 }))).toEqual(base);
+  });
+
+  test('entendu à son volume (plein sans volume) ; le miroir, la durée et le copier-coller le gardent', () => {
+    expect(gestureSounds(soft, -1, 1)).toEqual([{ cue: 'click', volume: 0.3 }, { cue: 'lamp', volume: 1 }]);
+    expect(gestureSounds(mirrorGesture(soft), -1, 1)[0]).toEqual({ cue: 'click', volume: 0.3 });
+    const slow = retimeGesture(soft, 1) as RobotGesture;
+    expect(gestureSounds(slow, -1, 1)[0]!.volume).toBe(0.3);
+    expect(withPose(soft.keys[0]!, { yaw: 10 }).volume).toBe(30);
   });
 });

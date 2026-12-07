@@ -1,4 +1,10 @@
 import type { AnimationCue } from '../content/animation/cues';
+
+/** A sound of a gesture's key and its loudness, 0 to 1 (docs/36 § 12.6, volume v49). */
+export interface GestureSound {
+  readonly cue: AnimationCue;
+  readonly volume: number;
+}
 /**
  * R-01's small moods (docs/36-animations-robot.md): what the robot does when the player waits,
  * succeeds, fails, falls or stands at an edge. Presentation only: it reads a few facts given by
@@ -50,7 +56,7 @@ export interface GesturePlay {
   readonly seconds: number;
   pose(seconds: number): MoodPose;
   /** Sounds of the keys passed from `from` (excluded) to `to` (included), seconds from its start. */
-  sounds?(from: number, to: number): readonly AnimationCue[];
+  sounds?(from: number, to: number): readonly GestureSound[];
 }
 
 /**

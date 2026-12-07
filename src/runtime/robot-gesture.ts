@@ -1,5 +1,5 @@
 import { gestureChannelIds, gestureDuration, type GestureChannelId, type GestureKey, type RobotGesture } from '../content/animation/gesture';
-import { NEUTRAL_MOOD, type MoodPose } from './robot-mood';
+import { NEUTRAL_MOOD, type GestureSound, type MoodPose } from './robot-mood';
 
 /**
  * The pose of an author's gesture of R-01 (docs/36 § 12) at `seconds` from its start: the keys
@@ -53,10 +53,11 @@ export function gesturePose(gesture: Pick<RobotGesture, 'keys'>, seconds: number
 /**
  * The sounds of the keys a gesture passes from `from` (excluded) to `to` (included), seconds from
  * its start, in order (schema v45). A key at 0 s sounds as the gesture starts (`from` below 0). A
- * frame that skips several keys hears each of them; a gesture cut short hears no more.
+ * frame that skips several keys hears each of them; a gesture cut short hears no more. Each comes
+ * with its loudness, 0 to 1 (the key's volume, v49; full when the key has none).
  */
-export function gestureSounds(gesture: Pick<RobotGesture, 'keys'>, from: number, to: number) {
-  return gesture.keys.filter(key => key.sound !== undefined && key.t > from && key.t <= to).map(key => key.sound!);
+export function gestureSounds(gesture: Pick<RobotGesture, 'keys'>, from: number, to: number): GestureSound[] {
+  return gesture.keys.filter(key => key.sound !== undefined && key.t > from && key.t <= to).map(key => ({ cue: key.sound!, volume: (key.volume ?? 100) / 100 }));
 }
 
 /** A channel of a robot pose in the author's units (centimetres, degrees): the inverse of `poseOf`. */

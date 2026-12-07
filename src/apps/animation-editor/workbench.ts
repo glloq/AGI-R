@@ -89,7 +89,8 @@ export interface Workbench {
   /** Places the view on R-01 (the « Robot » view of the preview), as when composing a gesture. */
   viewRobot(): void;
   /** Plays a sound cue of a preview (the clip's sounds, a gesture's keys) when sounds are on. */
-  sound(cue: AnimationCue): void;
+  /** Plays a cue at a loudness from 0 to 1 (full when absent). */
+  sound(cue: AnimationCue, volume?: number): void;
   /** Plays one of R-01's moods once on the robot of the view (a « Réagir » just chosen). */
   previewMood(mood: MoodId): void;
   /** Leaves for the atelier « Automatiser », with this entity selected in its graph. */

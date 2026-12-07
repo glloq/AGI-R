@@ -1,5 +1,22 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Volume du son d’une clé de geste (schéma v49)
+
+- **Implémenté** :
+  - **Schéma** : une clé de geste qui a un son peut le jouer plus bas (`volume`, de 10 à 100 % par dizaines). Le schéma refuse un volume sans son. Migration v48 → v49 à l’identique.
+  - **Lecture** : `gestureSounds` rend `{ cue, volume }`. `SoundPlayer.play(cue, now, volume)` multiplie le gain de chaque note par le volume et ne programme rien à 0.
+  - **Atelier Animer** : nouvelle liste « Volume », grisée sans son. Retirer le son retire aussi le volume.
+  - **Diagnostics** : nouveaux attributs `data-sound-volume` (jeu) et `data-anim-sound-volume` (atelier) ; les attributs existants ne changent pas.
+  - Docs : docs/36 § 12.5 et § 12.6.
+- **Testé** :
+  - `robot-gesture.test.ts` : 2 tests de plus ;
+  - `robot-gesture-chaos.test.ts` : nouvelle commande « volume », qui vérifie qu’aucun volume n’existe sans son et que chaque volume entendu est entre 0,1 et 1 ;
+  - e2e `robot-gestures.spec.ts` : 30 % entendu au choix, par « Jouer » et en jeu, et liste grisée sur une clé sans son. Cette suite, plus les tests « Animer » et « sons » des suites animation-editor et sandbox : 18/18 ;
+  - vitest : 209 fichiers, 3 120 tests réussis ;
+  - build réussi ;
+  - suites e2e sandbox, studio, agir-studio et room-recovery (palette dans Construire) : 85/85.
+- **Limites** : le volume n’est pas mesuré à l’oreille ; seul le gain programmé est vérifié. Aucun son importé.
+
 ## 2026-12-07 — La palette du niveau dans Construire
 
 - **Implémenté** : dans l’inspecteur de Construire, les couleurs du niveau s’affichent sous « Couleur » et sous « Couleur du matériau ». C’est la palette fixée (marquée « fixée ») ou, sinon, les couleurs les plus utilisées de la salle. Un clic applique la couleur comme le sélecteur lui-même : une étape d’historique, annulable avec Ctrl + Z. Le module `apps/palette-swatches.ts` ne recalcule la palette que lorsque la salle change. Docs : docs/49 § 7.5 ter, ADR 0104 mis à jour.

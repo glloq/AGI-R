@@ -45,6 +45,23 @@ test('Animer : composer un geste de R-01, le voir sur le robot, le jouer dans un
   await expect(section.locator('[data-anim-gesture-key="2"]')).toContainText('♪');
   await section.locator('[data-anim-gesture-play]').click();
   await expect(dock).toHaveAttribute('data-anim-sounds', new RegExp(`^(${chosenSound + 1}|${chosenSound + 2}):lamp$`), { timeout: 10_000 });
+  await expect(dock).toHaveAttribute('data-anim-sound-volume', '100');
+  // The gesture played to its end (« Jouer » again would stop it).
+  await expect(section.locator('[data-anim-gesture-play]')).toHaveAttribute('aria-pressed', 'false', { timeout: 10_000 });
+  // Its volume (v49): 30 %, heard at once and by « Jouer » at that loudness; no volume without a sound.
+  const volume = section.locator('[data-key="gesture.key.volume"]');
+  await expect(volume).toBeEnabled();
+  await volume.selectOption('30');
+  await expect(dock).toHaveAttribute('data-anim-sound-volume', '30');
+  await expect(page.locator('[data-anim-message]')).toContainText('Volume du son : 30 %');
+  await section.locator('[data-anim-gesture-play]').click();
+  await expect(dock).toHaveAttribute('data-anim-sounds', new RegExp(`^(${chosenSound + 3}|${chosenSound + 4}):lamp$`), { timeout: 10_000 });
+  await expect(dock).toHaveAttribute('data-anim-sound-volume', '30');
+  await expect(section.locator('[data-anim-gesture-play]')).toHaveAttribute('aria-pressed', 'false', { timeout: 10_000 });
+  await section.locator('[data-anim-gesture-key="1"]').click();
+  await expect(section.locator('[data-key="gesture.key.volume"]')).toBeDisabled();
+  await section.locator('[data-anim-gesture-key="2"]').click();
+  await expect(section.locator('[data-key="gesture.key.volume"]')).toHaveValue('30');
 
   // An animation of the robot that makes the gesture.
   await page.locator('[data-anim-robot-new]').click();
@@ -76,6 +93,8 @@ test('Animer : composer un geste de R-01, le voir sur le robot, le jouer dans un
   await expect.poll(() => page.evaluate(() => (window as unknown as { moodsSeen: string[] }).moodsSeen), { timeout: 15_000 }).toContain('gesture');
   // The key's sound is heard in the game as the gesture reaches it.
   await expect(canvas).toHaveAttribute('data-sound-cues', /:lamp$/, { timeout: 15_000 });
+  // In play too, at the key's volume (v49).
+  await expect(canvas).toHaveAttribute('data-sound-volume', '30');
   await expect(canvas).not.toHaveAttribute('data-robot-mood', 'gesture', { timeout: 15_000 });
 });
 

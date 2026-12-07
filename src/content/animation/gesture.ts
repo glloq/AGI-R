@@ -44,6 +44,9 @@ export const gestureChannels = [
 export type GestureChannelId = typeof gestureChannels[number]['id'];
 export const gestureChannelIds = gestureChannels.map(channel => channel.id) as [GestureChannelId, ...GestureChannelId[]];
 
+/** Loudness of a key's sound, in per cent (schema v49). */
+export const GESTURE_VOLUME = { min: 10, max: 100, step: 10 } as const;
+
 const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
 const channelValue = (channel: typeof gestureChannels[number]) => z.optional(z.number().check(z.gte(channel.min), z.lte(channel.max)));
 const pose = Object.fromEntries(gestureChannels.map(channel => [channel.id, channelValue(channel)])) as { [K in GestureChannelId]: z.ZodMiniOptional<z.ZodMiniNumber> };
@@ -54,8 +57,10 @@ export const gestureKeySchema = z.strictObject({
   ease: z.optional(z.enum(['smooth', 'linear', 'snap'])),
   /** A sound heard when the gesture reaches this key (schema v45): a whirr, a click, a chime. */
   sound: z.optional(z.enum(animationCues)),
+  /** Its loudness in per cent (schema v49), 10 to 100 by tens; absent: full. Only with a sound. */
+  volume: z.optional(z.int().check(z.gte(GESTURE_VOLUME.min), z.lte(GESTURE_VOLUME.max), z.multipleOf(GESTURE_VOLUME.step))),
   ...pose,
-});
+}).check(z.refine(key => key.volume === undefined || key.sound !== undefined, 'Un volume de clé va avec son son.'));
 
 export const gestureSchema = z.strictObject({
   id,

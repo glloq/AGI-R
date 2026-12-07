@@ -885,7 +885,10 @@ export function startSession(
     if (playing?.play.sounds) {
       if (gestureHeard?.start !== playing.start) gestureHeard = { start: playing.start, at: -1 };
       const at = Math.min(now - playing.start, playing.play.seconds);
-      for (const cue of playing.play.sounds(gestureHeard.at, at)) if (sounds.play(cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      for (const { cue, volume } of playing.play.sounds(gestureHeard.at, at)) if (sounds.play(cue, performance.now(), volume)) {
+        expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+        expose('soundVolume', String(Math.round(sounds.lastVolume * 100)));
+      }
       gestureHeard.at = at;
     } else gestureHeard = undefined;
     // Lamp or projector on: the head and the neck follow the aim exactly (the beam starts there).

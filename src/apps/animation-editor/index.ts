@@ -944,8 +944,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     },
     looking: () => looking,
     viewRobot: () => setView('robot'),
-    sound(cue) {
-      if (sounds.play(cue)) dock.dataset.animSounds = `${sounds.played}:${sounds.lastCue}`;
+    sound(cue, volume = 1) {
+      if (!sounds.play(cue, performance.now(), volume)) return;
+      dock.dataset.animSounds = `${sounds.played}:${sounds.lastCue}`;
+      dock.dataset.animSoundVolume = String(Math.round(sounds.lastVolume * 100));
     },
     previewMood: mood => robotPane.react(mood),
     automate: select => lab.automate(select),

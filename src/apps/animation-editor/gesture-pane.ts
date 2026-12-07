@@ -1,5 +1,5 @@
 import {
-  addGesture, dragPose, duplicateGesture, GESTURE_LIMITS, gestureChannels, gestureDuration, gestureTemplates, gestureUses, insertGestureKey, keyPose,
+  addGesture, dragPose, duplicateGesture, GESTURE_LIMITS, GESTURE_VOLUME, gestureChannels, gestureDuration, gestureTemplates, gestureUses, insertGestureKey, keyPose,
   mirrorGesture, mirrorLabel, retimeGesture, updateGesture, withPose, type GestureChannelId, type GestureKey, type PosePart, type RobotGesture,
 } from '../../content/animation/gesture';
 import { animationCues } from '../../content/animation/cues';
@@ -434,7 +434,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
     let turn = 0;
     const hear = (seconds: number) => {
       const at = Math.min(seconds, length);
-      for (const cue of gestureSounds(gesture, heard, at)) bench.sound(cue);
+      for (const { cue, volume } of gestureSounds(gesture, heard, at)) bench.sound(cue, volume);
       heard = at;
     };
     hear(0);
@@ -598,10 +598,20 @@ export function mountGestures(bench: Workbench): GesturePanel {
     const ease = selectInput('gesture.key.ease', at.ease ?? 'smooth', [['smooth', 'Doux'], ['linear', 'Régulier'], ['snap', 'Sec (au dernier moment)']], value => write(value === 'smooth' ? { ease: undefined } : { ease: value }, 'Passage modifié.'));
     ease.title = 'Comment le robot arrive à cette clé depuis la précédente';
     const sound = selectInput('gesture.key.sound', at.sound ?? '', [['', 'Aucun'], ...animationCues.map(cue => [cue, cue] as const)], value => {
-      write(value ? { sound: value as GestureKey['sound'] } : { sound: undefined }, value ? `Son « ${value} » à cette clé.` : 'Son retiré.');
-      if (value) bench.sound(value as NonNullable<GestureKey['sound']>);
+      // No sound, no volume (a volume goes with its sound).
+      write(value ? { sound: value as GestureKey['sound'] } : { sound: undefined, volume: undefined }, value ? `Son « ${value} » à cette clé.` : 'Son retiré.');
+      if (value) bench.sound(value as NonNullable<GestureKey['sound']>, (at.volume ?? 100) / 100);
     });
     sound.title = 'Son entendu quand le geste arrive à cette clé (comme les sons d’une animation)';
+    // Its loudness (v49): 10 to 100 %, by tens; full is written as nothing.
+    const volumes = Array.from({ length: (GESTURE_VOLUME.max - GESTURE_VOLUME.min) / GESTURE_VOLUME.step + 1 }, (_, k) => GESTURE_VOLUME.max - k * GESTURE_VOLUME.step);
+    const volume = selectInput('gesture.key.volume', String(at.volume ?? GESTURE_VOLUME.max), volumes.map(item => [String(item), `${item} %`] as const), value => {
+      const percent = Number(value);
+      write({ volume: percent >= GESTURE_VOLUME.max ? undefined : percent }, `Volume du son : ${percent} %.`);
+      if (at.sound) bench.sound(at.sound, percent / 100);
+    });
+    volume.title = 'Volume du son de cette clé (100 % : comme les sons d’une animation)';
+    volume.disabled = at.sound === undefined;
     // The key's pose: copied, pasted on another key (of this gesture or another), or back at rest.
     const copy = button('Copier la pose', () => {
       copied = keyPose(at);
@@ -624,7 +634,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
     pose.dataset.animGesturePose = '';
     pose.setAttribute('aria-pressed', String(posing !== undefined));
     box.append(el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Instant (s)'), when), el('label', { className: 'anim-field' }, el('span', {}, 'Arrivée'), ease)),
-      el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Son'), sound)),
+      el('div', { className: 'anim-row' }, el('label', { className: 'anim-field' }, el('span', {}, 'Son'), sound), el('label', { className: 'anim-field' }, el('span', {}, 'Volume'), volume)),
       el('div', { className: 'anim-row' }, copy, paste, rest, look, pose));
     for (const [group, title] of GROUPS) {
       box.append(el('div', { className: 'anim-sub' }, title));

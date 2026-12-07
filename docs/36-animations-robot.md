@@ -311,7 +311,7 @@ Autres limites :
 ### 12.5 Limites
 
 - **Pas de bras** : les gestes portent sur les articulations du low poly, et le robot n’a pas de bras.
-- **Un son par clé** au plus, parmi les sons de l’animation (pas de son importé, pas de volume par clé).
+- **Un son par clé** au plus, parmi les sons de l’animation (pas de son importé). Son volume se règle depuis la v49 (§ 12.6).
 
 ### 12.6 Sons des clés (schéma v45, 2026-12-06)
 
@@ -332,6 +332,12 @@ Une clé peut nommer un **son** (`sound`), entendu quand le geste atteint la cl�
   Ces aperçus passent par un lecteur de sons de l’atelier, soumis au même réglage « Son ».
 - **Tests** : 3 tests unitaires (schéma et migration, clés franchies et ordre, geste coupé), et le parcours navigateur de § 12.4.
 - **Mesure** : aucun rendu en plus ; le coût est un filtre de 16 clés au plus par mise à jour des humeurs. Non qualifié sur matériel (son compris).
+- **Volume par clé (schéma v49, 2026-12-07)** :
+  - champ `volume` de la clé : 10 à 100 %, par dizaines ; il n'existe qu'avec un son (le schéma refuse un volume seul, et retirer le son retire le volume) ; 100 % s'écrit par l'absence du champ ; migration v48 → v49 à l'identique ;
+  - `gestureSounds` rend `{ cue, volume }` (0,1 à 1) ; le lecteur de sons (`SoundPlayer.play(cue, now, volume)`) multiplie le gain de chaque note par ce volume, et ne programme rien à 0 ;
+  - atelier : liste « Volume » à côté de « Son », grisée sans son ; le choix fait entendre le son à ce volume ; le miroir, la durée, le copier-coller de pose et la duplication le gardent ;
+  - diagnostics : `data-sound-volume` (jeu) et `data-anim-sound-volume` (atelier) donnent le volume du dernier son, sans changer `data-sound-cues` ni `data-anim-sounds` ;
+  - tests : `robot-gesture.test.ts` (bornes, dizaines, volume sans son refusé, migration ; volume entendu, gardé par le miroir, la durée, la pose) ; la chasse `robot-gesture-chaos.test.ts` règle des volumes au hasard (dont des refusés) et vérifie qu'aucun volume n'existe sans son ; e2e `robot-gestures.spec.ts` (30 % entendu au choix et par « Jouer », grisé sur une clé sans son).
 
 ### 12.7 Outils d’animation des gestes (2026-12-06)
 
