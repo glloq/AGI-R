@@ -43,7 +43,8 @@ export interface AnimationHost {
 }
 
 /** What the session plays for the player: never part of the simulation state. */
-export type AnimationCue = { readonly type: 'sound'; readonly cue: typeof animationCues[number]; readonly clip: string } | { readonly type: 'react'; readonly mood: typeof animationMoods[number]; readonly clip: string };
+export type AnimationCue = { readonly type: 'sound'; readonly cue: typeof animationCues[number]; readonly clip: string } | { readonly type: 'react'; readonly mood: typeof animationMoods[number]; readonly clip: string }
+  | { readonly type: 'gesture'; readonly gesture: string; readonly clip: string };
 
 export interface CameraPose { position: Vec3; target: Vec3; fov: number; roll: number }
 
@@ -85,6 +86,8 @@ export interface AnimationSnapshot {
   order: number;
   clips: Record<string, { s: PlayerStatus; h: number; d: number; g: number; w: number; m: number; o: number; f: number }>;
   controllers: Record<string, number>;
+  /** Solids held away from where their clips put them (see `snapshot`). */
+  held?: Record<string, [number, number, number]>;
 }
 
 export interface AnimationLogEntry { readonly time: number; readonly clip: string; readonly what: string }
@@ -235,10 +238,14 @@ export class AnimationEngine {
     if (!player) return;
     const end = Number.isFinite(player.clip.whole) ? player.clip.whole : Infinity;
     player.head = Math.max(0, Math.min(end, time));
-    player.mark = player.head;
+    // Placed at the very start: playing on from there is a play from the start, whose actions and
+    // events at 0 s happen (the preview's « Début », then « Lire »). Anywhere else, what lies at the
+    // place itself counts as done: playing on runs what comes after it.
+    const start = player.head === 0;
+    player.mark = start ? -1e-9 : player.head;
     player.delay = 0;
     player.gate = -1;
-    player.fresh = false;
+    player.fresh = start;
     if (player.status === 'idle' || player.status === 'done') player.status = 'paused';
     this.change++;
     this.dirty = true;
@@ -483,6 +490,8 @@ export class AnimationEngine {
           // Done once, even if a blocked solid then keeps the clip from advancing this tick.
           player.mark = at;
           if (gate.action.do === 'react') this.cues.push({ type: 'react', mood: gate.action.mood, clip: clip.id });
+          // A gesture of R-01 is presentation, like a reaction: the session plays it, nothing waits for it.
+          else if (gate.action.do === 'gesture') this.cues.push({ type: 'gesture', gesture: gate.action.gesture, clip: clip.id });
           else if (!this.host.robot(gate.action)) {
             player.error = true;
             this.note(player, `action du robot refusée (${gate.action.do})`);
@@ -905,7 +914,19 @@ export class AnimationEngine {
       const flags = (player.queued ? FLAG.queued : 0) | (player.error ? FLAG.error : 0) | (player.reverse ? FLAG.reverse : 0) | (player.fresh ? FLAG.fresh : 0) | (player.scrubbed ? FLAG.scrubbed : 0);
       clips[player.clip.clip.id] = { s: player.status, h: player.head, d: player.delay, g: player.gate, w: player.wait, m: player.mark, o: player.order, f: flags };
     }
-    return { order: this.order, clips, controllers: Object.fromEntries(this.controllers.map(controller => [controller.entity, controller.edges])) };
+    // A solid is normally where its clips put it, and its place derives from the play positions.
+    // An obstacle can hold it elsewhere when no playing clip can be held back instead (a stop, a
+    // seek, an interruption moved its clip away): that place is saved, or a reload would put the
+    // solid in the obstacle (the robot) and refuse the save.
+    let held: Record<string, [number, number, number]> | undefined;
+    for (const group of this.compiled.functional) {
+      if (group.property !== 'motion.offset') continue;
+      const value = this.evaluate(group, this.result) as readonly number[];
+      const current = this.offsets.get(group.target)!;
+      if (Math.abs(value[0]! - current[0]) < 1e-9 && Math.abs(value[1]! - current[1]) < 1e-9 && Math.abs(value[2]! - current[2]) < 1e-9) continue;
+      (held ??= {})[group.target] = [current[0], current[1], current[2]];
+    }
+    return { order: this.order, clips, controllers: Object.fromEntries(this.controllers.map(controller => [controller.entity, controller.edges])), ...(held ? { held } : {}) };
   }
 
   /**
@@ -917,6 +938,7 @@ export class AnimationEngine {
     const stateful = new Map(this.stateful.map(player => [player.clip.clip.id, player]));
     const controllers = new Map(this.controllers.map(controller => [controller.entity, controller]));
     if (!Object.keys(state.clips).every(id => stateful.has(id)) || !Object.keys(state.controllers).every(id => controllers.has(id))) return false;
+    if (state.held && !Object.keys(state.held).every(id => this.offsets.has(id))) return false;
     for (const [id, saved] of Object.entries(state.clips)) {
       const player = stateful.get(id)!;
       if (saved.g >= player.clip.gates.length) return false;
@@ -937,10 +959,11 @@ export class AnimationEngine {
     }
     for (const [id, edges] of Object.entries(state.controllers)) controllers.get(id)!.edges = edges;
     this.order = state.order;
-    // Solids are where their clips put them: positions derive from play positions, never saved twice.
+    // Solids are where their clips put them (positions derive from play positions), except those
+    // the save shows held elsewhere by an obstacle.
     for (const group of this.compiled.functional) {
       if (group.property !== 'motion.offset') continue;
-      const value = this.evaluate(group, this.result) as readonly number[];
+      const value = state.held?.[group.target] ?? this.evaluate(group, this.result) as readonly number[];
       const current = this.offsets.get(group.target)!;
       current[0] = value[0]!; current[1] = value[1]!; current[2] = value[2]!;
     }

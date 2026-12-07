@@ -3,7 +3,7 @@ import type { Entity, Route } from '../content/room';
 import { floorLinesMesh, type GroundRules, type LineMesh } from './floor-line-mesh';
 
 /**
- * The floor lines of a room as one mesh (docs/53 § 4.2, ADR 0107): vertex colours, one material,
+ * The floor lines of a room as one mesh (docs/54 § 4.2, ADR 0128): vertex colours, one material,
  * one draw for every line of the level. Loaded on demand (`floor-lines-loader.ts`): a level
  * without routes never downloads it. The material is pushed towards the camera like the markings
  * (`surfaces/decal.ts`), so a line never flickers on its floor on a depth buffer of an old GPU;
@@ -84,7 +84,7 @@ export interface Support {
 
 /**
  * The floor lines of a level: one mesh for the level, and one per moving support a line crosses
- * (a floor hatch, docs/53 § 4.3), with the same material. Each of those is in the level's frame at
+ * (a floor hatch, docs/54 § 4.3), with the same material. Each of those is in the level's frame at
  * the support's rest; `follow`, called by the view every frame it draws, moves it with the support.
  */
 export interface FloorLines {

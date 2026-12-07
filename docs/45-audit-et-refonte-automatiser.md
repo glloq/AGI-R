@@ -365,7 +365,7 @@ Un module `runtime/reactions.ts`, appelé une fois par pas de simulation (1/30 s
 3. **Avancer** chaque instance en cours : exécuter ses actions jusqu'à une attente. Garde-fou : 256 actions par instance et par pas ; au-delà, l'instance s'arrête et « À vérifier » le dit (« Répéter » sans attente).
 4. **Écrire** l'état commandé des objets et des mémoires, lu par le circuit au pas suivant (même latence d'un pas que `tick-delay` aujourd'hui, 33 ms). Un message envoyé est reçu au pas suivant : pas de récursion dans un même pas.
 
-**État à sauver** : par instance, la position dans la liste (chemin dans les blocs imbriqués), le temps d'attente restant, les tours de « Répéter » ; les mémoires ; les réactions « une seule fois » déjà jouées ; la valeur précédente des signaux surveillés. Quelques octets par réaction, sérialisables avec le point de reprise existant.
+**État à sauver** : par instance, la position dans la liste (chemin dans les blocs imbriqués), le temps d'attente restant, les tours de « Répéter » ; les mémoires ; les réactions « une seule fois » déjà jouées ; la valeur précédente des signaux surveillés. Quelques octets par réaction, sérialisables avec le point de reprise existant. `tests/reaction-chaos.test.ts` tire des réactions au hasard (déclencheurs, actions, « Répéter », « Si », mémoires, robot et gestes) et des commandes au hasard. Il vérifie les bornes des mémoires, les places finies et qu'une partie relue de sa sauvegarde continue à l'identique : 12 graines de 600 pas dans la suite, 300 en chasse, sans défaut trouvé.
 
 **Déterminisme** : pas fixe, ordre fixe (celui de la liste), aucun hasard. Les rejeux et `tests/optics-parity.test.ts` ne sont pas concernés tant qu'aucune action ne touche l'optique hors de ses entrées existantes.
 

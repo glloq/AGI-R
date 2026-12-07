@@ -1,13 +1,13 @@
-import { addCamera, clipReferences, clipUsers, duplicateClip, exportLibrary, importLibrary, removeCamera, removeClip, retargetClip, updateCamera } from '../../content/animation/edit';
-import { ANIMATION_LIMITS, animationLibrarySchema, type AnimationCamera, type AnimationClip } from '../../content/animation/schema';
+import { addCamera, clipReferences, clipUsers, duplicateClip, exportLibrary, removeCamera, removeClip, retargetClip, updateCamera } from '../../content/animation/edit';
+import { ANIMATION_LIMITS, type AnimationCamera, type AnimationClip } from '../../content/animation/schema';
 import { clipUsages, clipsByUsage, usageLabels } from '../../content/animation/usage';
 import { roomSize } from '../../content/room-edit';
-import { describeError } from '../../content/validation-messages';
 import type { EditLight } from '../../rendering/view';
 import { button, el, hint } from '../dom';
 import { icon } from '../icons';
 import { download } from '../layout';
 import { confirmNear } from './confirm';
+import { importAnimationFile } from './library-import';
 import { checkField, iconButton, keepFocus, numberField, section, selectField, textField, vectorInput } from './fields';
 import { aidLabels, aidNames, type Panel, type Workbench } from './workbench';
 
@@ -28,19 +28,7 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
   picker.onchange = async () => {
     const file = picker.files?.[0];
     picker.value = '';
-    const room = bench.room();
-    if (!file || !room) return;
-    try {
-      const library = animationLibrarySchema.parse(JSON.parse(await file.text()));
-      const known = new Set(room.entities.map(entity => entity.id));
-      const { animations, report } = importLibrary(room.animations, library, known, bench.selected().map(entity => entity.id));
-      if (animations.clips.length > ANIMATION_LIMITS.clips || animations.cameras.length > ANIMATION_LIMITS.cameras) return bench.report('Import refusé : la salle dépasserait le nombre maximal d’animations ou de caméras.');
-      const done = bench.changeAnimations(animations,
-        `${report.clips.length} animation(s) et ${report.cameras.length} caméra(s) importées${report.retargeted ? `, ${report.retargeted} piste(s) reportée(s) sur la sélection` : ''}${report.dropped.length ? ` ; ignoré : ${report.dropped.join(' ; ')}` : ''}.`);
-      if (done && report.clips[0]) bench.openClip(report.clips[0]);
-    } catch (error) {
-      bench.report(`Fichier d’animations refusé : ${describeError(error)}`);
-    }
+    if (file) await importAnimationFile(bench, file);
   };
 
   function remove(clip: AnimationClip, asked: HTMLElement) {
@@ -117,13 +105,13 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     const all = button('Exporter la bibliothèque…', () => {
       const room = bench.room();
       if (room) download(`${room.id}.animations.json`, JSON.stringify(exportLibrary(room.animations), null, 2), 'application/json');
-    }, 'Toutes les animations et caméras de la salle, dans un fichier réutilisable dans une autre salle.');
+    }, 'Toutes les animations, caméras et gestes de R-01 de la salle, dans un fichier réutilisable dans une autre salle.');
     all.dataset.animExportAll = '';
-    all.disabled = !bench.animations().clips.length;
+    all.disabled = !bench.animations().clips.length && !bench.animations().gestures?.length;
     const one = button('Exporter cette animation…', () => {
       const room = bench.room();
       if (room && clip) download(`${clip.id}.animation.json`, JSON.stringify(exportLibrary(room.animations, [clip.id]), null, 2), 'application/json');
-    }, 'L’animation ouverte, avec les animations et caméras qu’elle utilise.');
+    }, 'L’animation ouverte, avec les animations, caméras et gestes de R-01 qu’elle utilise.');
     one.dataset.animExportOne = '';
     one.disabled = !clip;
     const load = button('Importer…', () => picker.click(), 'Ajoute les animations d’un fichier. Une piste dont la cible n’existe pas ici est reportée sur la sélection, sinon ignorée (et signalée).');

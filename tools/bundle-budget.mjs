@@ -14,8 +14,10 @@ const DIST = 'dist';
  * Ceilings of the game page, in kB gzip. `target` is the DP8 goal (350 kB of initial JS); `ceiling`
  * is the measure of the last lot, so that no change makes the game heavier without saying so:
  * lower it when a lot makes the game lighter, never raise it without an ADR.
+ * 394 → 401: ADR 0127 (gestures and moods of R-01 merged into the game).
+ * 401 → 402: ADR 0129 (schema and wiring of the floor lines merged into the game).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 394 };
+export const GAME_BUDGET = { target: 350, ceiling: 402 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

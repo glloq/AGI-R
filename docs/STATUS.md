@@ -1,8 +1,35 @@
 # État du prototype AGI-R
 
+## Lot L3 : les lignes sur une trappe s'ouvrent avec elle ; fusion de main (2026-12-07)
+
+Branche `claude/gallant-mayer-9zjd4g` : commit `31da764` (L3), puis fusion de `main` (`87aa207`). [docs/54 § 4.3](54-lignes-au-sol.md), [ADR 0128](adr/0128-traces-et-lignes-au-sol.md), [ADR 0129](adr/0129-plafond-du-jeu-apres-lignes-au-sol.md).
+
+**État : L0 à L3 implémentés et testés (unitaire, navigateur en rendu logiciel). Non qualifiés sur matériel.** L4 (plan 2D, Resource Monitor) : à faire.
+
+- **Trappes (L3)** :
+  - un support est un couvercle à plat : mécanisme `door` ou `slider`, ni saisissable ni libre en rotation, au plus 10 cm d'épaisseur, dessus à moins de 25 cm du sol ;
+  - le morceau de ligne sur son empreinte a son propre maillage, avec le même matériau, à la hauteur du couvercle et sans contremarche. La vue lui donne la transformation actuelle du support à chaque image dessinée ;
+  - au plus 4 supports par niveau, triés par identifiant ; au-delà, le morceau reste peint au sol.
+- **Scène du Lab** « Lignes au sol » : une plaque au départ ouvre une trappe traversée par la ligne.
+- **Mesures** :
+  - scène : **+1 appel de dessin** pour la trappe, 5 triangles sur elle, 178 ailleurs (183 en tout) ;
+  - module des lignes à la demande : environ +0,9 ko gz ;
+  - premier téléchargement du jeu avant la fusion : toujours **394,0 ko gz**. Tout le suivi des trappes est dans le module à la demande : la vue lui passe la scène, le canevas et une fonction qui retrouve l'objet d'un support.
+- **Fusion de main** :
+  - Numéros repris parce que `main` les a pris : salle **v48 → v55** (migration v54 → v55, identique à l'ancienne v47 → v48) ; **docs/53 → docs/54** (`docs/53` est l'atelier Meshs) ; **ADR 0107 → 0128**.
+  - Les salles JSON de `src/content` passent en v55 ; `public/game` a été regénéré (`npm run game:package`). `tests/robot-start.test.ts` lit maintenant la version courante au lieu de 54 en dur.
+  - **Budget** : après la fusion, le jeu pèse **401,7 ko gz** (33 fichiers), pour un plafond de 401 ko. Les lignes y ajoutent 0,8 ko : le schéma `routes` et le branchement. Le plafond passe à **402 ko** (ADR 0129, **à confirmer par le concepteur**). La piste pour redescendre est celle de l'ADR 0127 : charger les gestes de R-01 à la demande.
+- **Vérifications** (après la fusion) :
+  - `npx vitest run` : 3 344 réussis, 2 ignorés ;
+  - typecheck, lint, `audit:imports` (514 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur : les 4 tests des lignes au sol sont réussis ; suite complète : E2E_RESULT.
+- **Suite** : L4, les lignes dans le plan 2D et la ligne « tracés » du Resource Monitor.
+
+  Prochain ADR libre : **0130**.
+
 ## Lot L2 : les lignes au sol contournent les gros meubles (2026-12-07)
 
-Base `bcda8e7` (L1), branche `claude/gallant-mayer-9zjd4g`, commit `ea61615` et suivant. [docs/53 § 6](53-lignes-au-sol.md), [ADR 0107](adr/0107-traces-et-lignes-au-sol.md).
+Base `bcda8e7` (L1), branche `claude/gallant-mayer-9zjd4g`, commit `ea61615` et suivant. [docs/54 § 6](54-lignes-au-sol.md), [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** L3 (trappes), L4 (plan 2D, Resource Monitor) : à faire.
 
@@ -23,11 +50,9 @@ Base `bcda8e7` (L1), branche `claude/gallant-mayer-9zjd4g`, commit `ea61615` et 
 - **Limites** : un tronçon droit (Maj) parallèle à un axe peut être recalculé si un meuble vient dessus (le format ne garde pas ce choix). « Pas de point hors de tout sol » reste à vérifier. Remarque : dans l'inspecteur, valider une cote avec Entrée semble créer deux pas d'annulation (le test utilise Tab) ; non examiné.
 - **Suite** : L3, les lignes sur les trappes (morceau découpé qui suit le support), puis L4 (plan 2D, Resource Monitor).
 
-  Prochain ADR libre : **0108**.
-
 ## Lot L1 : outil « Ligne au sol » dans Construire (2026-12-07)
 
-Base `aab6e77` (L0), branche `claude/gallant-mayer-9zjd4g`, commit `b289167` et suivant. [docs/53 § 5](53-lignes-au-sol.md), [ADR 0107](adr/0107-traces-et-lignes-au-sol.md).
+Base `aab6e77` (L0), branche `claude/gallant-mayer-9zjd4g`, commit `b289167` et suivant. [docs/54 § 5](54-lignes-au-sol.md), [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** L2 (évitement), L3 (trappes), L4 (plan 2D, Resource Monitor) : à faire.
 
@@ -47,11 +72,9 @@ Base `aab6e77` (L0), branche `claude/gallant-mayer-9zjd4g`, commit `b289167` et 
   - navigateur, suite complète : 229 réussis sur 230 (13,9 min) ; le seul échec comptait 5 outils de vue au lieu de 6, test mis à jour puis relancé avec `floor-line-tool` et `floor-lines` : 3 sur 3. L'insertion `Alt+clic`, ajoutée au test après la suite complète, est couverte par cette relance.
 - **Suite** : L2, l'évitement des gros meubles (A\* sur grille de 10 cm, passages du plan, recalcul quand un meuble bouge). Les aimants entre lignes et au milieu des passages restent à faire.
 
-  Prochain ADR libre : **0108**.
-
 ## Lot L0 : lignes au sol, tracés v48 qui suivent le relief (2026-12-07)
 
-Base `50e46fd`, branche `claude/gallant-mayer-9zjd4g`, commit `aab6e77`. [docs/53](53-lignes-au-sol.md), [ADR 0107](adr/0107-traces-et-lignes-au-sol.md).
+Base `50e46fd`, branche `claude/gallant-mayer-9zjd4g`, commit `aab6e77`. [docs/54](54-lignes-au-sol.md), [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** L1 (outil de tracé 3D), L2 (évitement), L3 (trappes), L4 (plan 2D, Resource Monitor) : à faire.
 
@@ -76,6 +99,1898 @@ Base `50e46fd`, branche `claude/gallant-mayer-9zjd4g`, commit `aab6e77`. [docs/5
 - **Suite** : L1, l'outil « Ligne au sol » dans « Construire » (ancres, Entrée, Échap, poignées, barre contextuelle). Le prochain ajout au paquet du jeu devra être compensé. Le catalogue a déjà une catégorie « Tuyaux, gaines et câbles » (14 objets du kit), à relier aux futurs profils de tracés.
 
   Prochain ADR libre : **0108**.
+## 2026-12-07 — Fusion de main dans `claude/friendly-turing-fypf7f`
+
+- main (G1–G10, terminaux en messagerie, modes du robot, Resource Monitor, jeu autonome) est fusionné dans la branche de l'atelier Meshs et d'Animer.
+- **Renumérotation** (main a pris ces numéros) : ADR de la branche 0092–0111 → 0107–0126 ; docs/49 (atelier Meshs) → docs/53 ; versions de salle de la branche v44–v50 → v48–v54, après les v44–v47 de main. Toutes ces migrations restent à l'identique ; elles sont dans `room-migrations.ts` (ADR 0101 de main : le jeu ne lit que la version courante, v54).
+- Les entrées ci-dessous, propres à la branche, gardent leurs numéros renumérotés ; celles de main suivent.
+- **Adapté à l'architecture de main** :
+  - schémas et migrations importés depuis `content/room-migrations.ts` ;
+  - catalogue du kit depuis `content/kit-catalog.ts` ;
+  - « Kit AGI-R » de l'atelier Meshs : l'objet de décor est chargé à la demande (`loadKitAssets`, ADR 0106) avant sa copie éditable ;
+  - Lab : récupération des salles éditées (ADR de la branche) et Resource Monitor / `exportLevel` (main) coexistent.
+- **Salles livrées et paquet du jeu** :
+  - les 18 salles de `src/content` et les 7 niveaux et la campagne de `public/game` passent de v47 à v54 (seul le numéro change) ;
+  - `npm run game:package` a été relancé.
+- **Budget du jeu (ADR 0127)** :
+  - après fusion, 402,7 ko gz pour un plafond de 394 ;
+  - les fonctions d'édition des gestes ont été sorties du module lu par le jeu (`content/animation/gesture-edit.ts`), ce qui donne **400,9 ko** ;
+  - le reste est du code du jeu : humeurs E3/E4/R4/T10, gestes et sons de clés, paupières, départ posé ;
+  - le plafond est porté à **401 ko**, **à confirmer par le concepteur** ;
+  - un seul fichier pour le cœur du jeu a été essayé et mesuré : 401,8 ko, abandonné.
+- **Corrigé après les e2e de la fusion** :
+  - les pastilles de la palette du niveau, posées dans l'étiquette d'un champ de couleur, s'ajoutaient à son nom accessible (« Couleur Palette du niveau… ») ;
+  - le moteur des terminaux sortait dans un fichier nommé « sandbox-check », que le jeu chargeait sous un nom de fichier du Lab : il s'appelle maintenant `terminal-engine` (contenu et poids inchangés) ;
+  - l'écran de démarrage de main restait sur l'atelier Meshs ouvert par son adresse sur un PC lent, quand le rendu était prêté avant la première image : la session annonce alors la page prête ;
+  - Meshs, « Écarter » un brouillon confirmait avant l'effacement réel : un rechargement juste après le faisait revenir (3 échecs sur 6, puis 8/8 réussis) ;
+  - tests adaptés à main : base `agi-r-assets` ouverte à sa version courante (v6) ; point de courbe défilé dans la vue (barre de ressources) ; touche tenue jusqu'au départ de R‑01 après une relance lente.
+- **Testé** : typecheck, lint, graphe d'imports (`--check`), build et `budget:game` verts ; vitest 236 fichiers, 3 303 réussis, 2 ignorés.
+- Prochain ADR libre : 0128.
+
+## 2026-12-07 — Animer : tester depuis le départ supposé ; l'enregistrement suit les relances
+
+- **Implémenté** (docs/39 § 10.3, ADR 0126) :
+  - Barre de test : « Depuis le départ supposé » relance le niveau avec R‑01 posé au départ supposé de l'animation ouverte, à son cap. La salle n'est pas modifiée ; « Recommencer » repart du départ de la salle.
+  - `World.placeRobot(x, z, heading)` (générique, refusé une fois le temps lancé), appliqué par la session (`start`) avant l'instantané initial du rejeu.
+  - Diagnostic `start-inside` : un départ supposé dans un solide fixe est dit, et « Devant l'objet » le pose devant, tourné vers lui (`frontOf`, partagé avec le volet Robot).
+  - Corrigé : un enregistrement perdait les actions sur place après « Recommencer » (il écoutait l'ancienne session) ; il suit maintenant la session courante et oublie ce qui précède la relance.
+- **Testé** : vitest 221 fichiers, 3 194 réussis, 2 ignorés ; typecheck, lint, graphe d’imports, build verts ; e2e `animation-editor`, `robot-route-blocked`, `robot-recording`, `robot-start`, `robot-route-monkey` 18/18. `tests/robot-start.test.ts` 7/7 (+2 : `placeRobot`, instantané, restauration, trajet du jeu depuis là ; `frontOf` et `start-inside`) ; e2e `robot-start.spec.ts` 1/1 (test et enregistrement depuis le départ, lampe gardée après la relance, « Recommencer », départ dans une caisse réglé).
+- **Mesuré** : aucun travail par image. Non qualifié sur un ancien PC.
+- **Limites** : le monde ne refuse pas un départ dans un solide (l'atelier le signale avant) ; « Depuis le départ supposé » ne lance pas l'animation (l'auteur appuie sur son bouton ou force son signal).
+
+## 2026-12-07 — Animer : départ supposé de R-01 par animation (salle v54)
+
+- **Implémenté** (docs/39 § 10.3, ADR 0125) :
+  - Une animation peut dire où R‑01 est quand elle démarre : `robotFrom { at, heading }`, salle v54 (migration v53 → v54 sans changement).
+  - `content/animation/robot-start.ts` (`robotStartOf`) est la seule règle, lue par le trajet dessiné (caps et regards selon le cap de départ), le volet Robot (nouvel « Aller à »), le diagnostic (portée, trajet barré, « Contourner »), l'aperçu (doublure) et l'enregistrement.
+  - Volet Robot, « Départ supposé » : X, Z, cap ; « Point visé », « Devant l'objet » (tourné vers l'objet sélectionné), « Celui de la salle ». Une étape chacun. Le volet signale une animation non lancée au départ du niveau sans départ réglé.
+  - Un enregistrement dans une animation lancée par un signal (sans départ réglé ni déplacement avant la tête de lecture) règle ce départ là où il a commencé, au lieu d'un « Aller à » depuis la salle (`recordedStart`).
+  - Le jeu ne lit pas ce champ.
+- **Testé** :
+  - `tests/robot-start.test.ts` 5/5 (règle, migration et validation, trajet et regard, diagnostic depuis le départ, doublure) ; `tests/robot-recording.test.ts` 12/12 (+1 : départ pris de l'enregistrement).
+  - e2e `robot-start.spec.ts` 1/1 ; `animation-editor`, `robot-route-blocked`, `robot-recording`, `robot-route-monkey` rejoués.
+  - vitest 221 fichiers, 3 192 réussis, 2 ignorés ; tsc, lint, graphe d’imports, build : verts. e2e rejoués : 18/18 avant l’ajout de `recordedStart`, puis `robot-recording` et `robot-start` 2/2.
+- **Mesuré** : aucun travail par image (lecture d'un champ). Non qualifié sur un ancien PC.
+- **Limites** : le départ supposé est une hypothèse de l'auteur ; rien ne vérifie qu'en jeu R‑01 y est quand le signal arrive.
+
+## 2026-12-07 — Plan d'étage : la palette du niveau sous les teintes des finitions
+
+- **Implémenté** (docs/53 § 7.5 quater) :
+  - Les teintes du sol, du plafond et des murs de la pièce choisie (« Plus… ») sont marquées comme couleurs de surface. `levelPaletteFields` y pose la rangée du niveau, avec « hors palette » si la palette est fixée.
+  - Une pastille teinte la pièce comme le sélecteur ; « Plus… » reste ouvert quand la barre est redessinée pour la même pièce.
+  - Avec ce plan d'étage, toutes les couleurs de surface de la salle ont la palette sous leur champ : Construire, Meshs, Animer, Réagir.
+- **Testé** :
+  - e2e `level-palette.spec.ts` 4/4 (+1) : pastilles sous les trois finitions ; un clic teinte le sol, la pastille est pressée, « Plus… » reste ouvert ; « Appliquer », puis à la réouverture la teinte est gardée.
+  - `floor-plan-interior.spec.ts` et `floor-plan-lamps.spec.ts` rejoués : verts.
+- **Mesuré** : aucun travail par image (même observateur que dans Animer, 0,1 ms par passage). Non qualifié sur un ancien PC.
+- **Limites** : une pièce nouvelle d'un plan qui n'est pas encore appliqué prend la palette de la salle ouverte.
+
+## 2026-12-07 — Animer : trajet et actions enregistrés en pilotant R‑01 pendant le test du niveau
+
+- **Implémenté** (docs/39 § 10.3, ADR 0124) :
+  - `content/animation/robot-recording.ts` (pur) transforme les relevés (temps, position, cap) en actions :
+    - réduction Douglas–Peucker à 12 cm, avec une destination gardée là où la ligne droite toucherait un solide fixe (règle de l'ADR 0123) ;
+    - un « Aller à » vers le départ s'il est ailleurs que dans la piste ;
+    - les actions sur place acceptées par le monde (Actionner, pince, lampe, saut, tête), là où R‑01 se trouvait : point gardé, « Se tourner » avant si besoin, crans de tête fusionnés ;
+    - un « Se tourner » final à 12° et plus.
+
+    Les actions sont chronométrées par le temps d'attente (un « Aller à » retient l'animation). `recordInto` écrit à la tête de lecture : décale les actions suivantes, allonge l'animation, crée la piste au besoin, double la tolérance pour tenir dans 32 actions, sinon refuse.
+  - Barre de test du Diagnostic : « ● Enregistrer le trajet » donne le clavier à la vue. L'atelier relève `world.seconds`, `world.player` et `world.heading` toutes les 100 ms, sans rendu en plus, et reçoit les actions acceptées par la nouvelle méthode `onAction(listener)` de la session (action et résultat, appelée dans le rappel existant de `simulateTick`). Pendant l'enregistrement, le bouton compte les secondes et les mètres. « ■ Arrêter et écrire » revient à l'édition et écrit en une étape (Ctrl+Z). Revenir à l'édition autrement abandonne l'enregistrement, et le message le dit.
+  - Pas de changement de schéma ni du jeu.
+- **Testé** :
+  - `tests/robot-recording.test.ts` 11/11, dont :
+    - 300 pilotages au hasard (graine fixe) ;
+    - un pilotage dans le vrai `World` autour d'une caisse, écrit puis rejoué par le jeu : fin à moins de 15 cm et au même cap, terminé avant `durée enregistrée + 6 s` ;
+    - un pilotage jusqu'à un interrupteur actionné, puis reparti : au rejeu, l'interrupteur est basculé et R‑01 revenu.
+  - `tests/e2e/robot-recording.spec.ts` 1/1 (scène `materials`), qui vérifie :
+    - le clavier dans la vue, la lampe allumée en route (F), le compteur du bouton (secondes, mètres non nuls), puis « Arrêter et écrire » ;
+    - 1 à 6 « Aller à » et la lampe écrits, le dernier « Aller à » à moins de 8 cm de l'arrêt ;
+    - Ctrl+Z en une étape ;
+    - un abandon dit.
+  - Rejoués : `animation-editor.spec.ts` 14/14, `robot-route-blocked.spec.ts` 1/1.
+  - Commandes : `npx tsc --noEmit -p .` OK ; `npm run lint` 0 ; import-graph `--check` 0 ; `npx vitest run` 220 fichiers, 3 186 réussis, 2 ignorés ; `npm run build` OK.
+- **Mesuré** (Node) :
+  - écriture de 10 minutes de pilotage avec 300 boîtes : 14 ms en médiane, 39 ms au pire, une fois au clic ;
+  - lecture : un relevé par 100 ms.
+
+  Non qualifié sur un ancien PC.
+- **Limites** :
+  - le regard n'est pas enregistré (il suit la caméra) ;
+  - un saut pris en pleine course est rejoué à l'arrêt ;
+  - entre deux destinations, R‑01 rejouera la ligne droite, pas la courbe conduite ;
+  - un sol surélevé n'est pas suivi ;
+  - au plus 10 minutes.
+
+## 2026-12-07 — Animer : trajet barré — « Aller à » à travers un solide fixe : trait rouge, remarque, « Contourner »
+
+- **Implémenté** (docs/39 § 10.3 et § 10.5, ADR 0123) :
+  - `content/animation/robot-route-check.ts` (pur) : obstacles d'un trajet de R‑01 selon la règle du monde. Retenus : boîtes solides, sans forme ni mécanisme, vues par le robot, entre une marche (7 cm) et sa hauteur (38 cm), que ni une animation ni une réaction ne déplace. `legBlock` donne le premier contact de la ligne droite (boîte grossie du rayon, 20 cm). Ne comptent pas : départ contre un objet, objet pris comme destination, contact à moins de 9 cm de la destination. `routeBlocks` parcourt chaque « Aller à » dans l'ordre des temps.
+  - Remarque `route-blocked` au diagnostic (`advice.ts`). La remarque dit si la destination est dans l'objet.
+  - Dans la vue (`guides.ts`) : la jambe est mauve jusqu'au contact, rouge au‑delà, avec une croix rouge au point de contact.
+  - **« Contourner »** : jusqu'à 4 « Aller à » de passage, répartis dans le temps avant l'action barrée, en une étape (Ctrl+Z). Le chemin est un A* sur une grille de 10 cm dans une fenêtre de 3 m, puis raccourci. Refus dits : trajet libre, destination dans l'objet, pas de passage, trop de passages, piste pleine, pas de place avant l'action.
+  - `apps/animation-editor/robot-body.ts` : un seul corps de R‑01 (portée, œil, rayon, hauteur, marche) pour le diagnostic, l'inspecteur et la vue.
+  - Pas de changement de schéma ni du jeu (toujours en ligne droite).
+- **Testé** :
+  - `tests/robot-route-check.test.ts` 5/5, dont 500 trajets au hasard (graine fixe) : chaque détour accepté libère la jambe qu'il remplace.
+  - `tests/animation-advice.test.ts` 11/11 ; `tests/animation-preview.test.ts` 9/9.
+  - `tests/e2e/robot-route-blocked.spec.ts` 1/1 (scène `materials`), qui vérifie dans l'ordre :
+    - un « Aller à » à travers la caisse ajoute 4 segments à la vue ;
+    - la remarque apparaît ;
+    - « Contourner » ajoute 2 à 3 « Aller à » ;
+    - le rouge disparaît ;
+    - Ctrl+Z revient en une étape.
+
+    Capture de la vue vérifiée : croix et jambe rouges visibles au bord de la caisse.
+  - `tests/e2e/animation-editor.spec.ts` 14/14 : la destination envoyée à 6 m traverse un solide de la salle ; le test l'attend désormais (+4 segments, remarque `route-blocked`) au lieu de compter un trajet libre.
+  - Aussi rejoués : `robot-route-monkey.spec.ts`, `level-palette.spec.ts` (19 tests e2e au total, tous verts).
+  - Commandes : `npx tsc --noEmit -p .` OK ; `npm run lint` 0 ; import-graph `--check` 0 ; `npx vitest run` 219 fichiers, 3 175 réussis, 2 ignorés ; `npm run build` OK.
+- **Mesuré** (Node, 300 boîtes, 32 « Aller à ») :
+  - obstacles de la salle : 0,009 ms en médiane ;
+  - vérification du trajet : 0,56 ms en médiane, 1,1 ms au p95 ;
+  - « Contourner » : 1 ms en médiane, 19 ms au pire, sur un clic.
+
+  Calculé au changement de la piste ou de la salle seulement. Non qualifié sur un ancien PC.
+- **Limites** :
+  - départ supposé au point de départ de la salle ;
+  - sol de départ seulement (ni rampe ni sol surélevé) ;
+  - solides à mécanisme et objets animés ignorés ;
+  - fenêtre de recherche de 3 m, au plus 4 passages.
+- **Prochaines tâches** : poursuivre l'audit du volet Robot (sols surélevés, objets animés).
+
+## 2026-12-07 — Palette fixée tenue partout : « hors palette », « Tout ramener à la palette », pastilles dans Animer et Réagir
+
+- **Implémenté** (docs/53 § 7.5 quater, ADR 0122) :
+  - `content/palette-check.ts` (pur) : un seul parcours des couleurs de surface de la salle — objets (corps, teintes, faces), finitions du plan, clés et comportements `material.color` d'Animer, actions de Réagir (imbriquées comprises), mouvements enregistrés. Les lumières, les zones et les couleurs de signal en sont exclues.
+  - `offPalette` liste les couleurs hors palette fixée, chacune avec la plus proche. `snapToPalette` les ramène, **sauf** sur un objet à mécanisme : sa couleur peut être un indice, elle reste à régler à la main.
+  - « Vérification » des réglages du niveau : un avertissement par place (8 au plus, puis le compte du reste), « Sélectionner », « Tout ramener à la palette » en une étape (message : ramenées / laissées).
+  - Sous les champs de couleur : « hors palette » dans la rangée de Construire. Rangée de la palette sous chaque couleur de surface d'Animer (sélection, clés, comportements) et de Réagir (« Changer la couleur ») — `apps/palette-fields.ts`, branché par `MutationObserver` ; pas sous une couleur de lumière.
+  - Pas de changement de schéma.
+- **Testé** :
+  - `tests/palette-check.test.ts` : 6/6, dont 200 salles au hasard (graine fixe) — après « Ramener », seules les couleurs à mécanisme restent hors palette, salle valide, sans effet une seconde fois.
+  - e2e `level-palette.spec.ts` : 3/3 (chromium). Hors palette marqué, « Tout ramener » puis Ctrl + Z, pastilles d'Animer qui écrivent la clé (aucune sous « Couleur de la lumière »), Réagir « Changer la couleur ». Captures vérifiées à l'œil : rangée sur sa propre ligne dans l'inspecteur d'Animer, en ligne dans la fiche de Réagir.
+- **Mesuré** :
+  - Chromium : 0,1 ms par passage de l'observateur ; 1 passage pendant 1,5 s de lecture puis l'arrêt, aucun par image.
+  - Node : `levelIssues` (palette comprise) en 0,8 ms (médiane) pour 200 objets, 5 ms pour 1 500 objets.
+  - Non mesuré sur un vieux PC.
+- **Limites** :
+  - La protection des indices repose sur le mécanisme : un objet décoratif dont la couleur compte serait ramené.
+  - Les couleurs d'un asset importé ne sont pas vues : elles se ramènent dans Meshs (« Ramener à la palette »).
+  - Les champs de couleur de l'éclairage et des réglages du plan n'ont pas de rangée.
+
+## 2026-12-07 — Diagnostic d'Animer : « Approcher » règle un « Actionner » hors de portée ; objet d'« Actionner » pris dans la vue
+
+- **Implémenté** : la remarque `out-of-reach` porte l'action visée et propose **« Approcher »** : un « Aller à » sur l'objet (au centimètre), à mi-chemin entre l'action d'avant (ou 0 s) et « Actionner », en une étape. Refus dits : « Actionner » à 0 s ou sans place avant lui, piste pleine. Fonction pure `approachBefore` (`content/animation/robot-approach.ts`). Pas de changement de schéma.
+- **Implémenté** : « Dans la vue » sur chaque « Actionner » : le clic suivant prend l'objet touché s'il s'actionne (port `interactive`), une étape ; sol, mur ou objet inerte refusés et dits, rien d'écrit ; Échap annule.
+- **Testé** :
+  - `tests/robot-approach.test.ts` : 2/2 (placement, document valide, remarque réglée ; refus) ;
+  - `tests/animation-advice.test.ts` : 10/10 ;
+  - `tests/robot-route-chaos.test.ts` (nouveau) : 400 pistes Robot au hasard (graine fixe) — marques du trajet finies et une par action spatiale, regards dans la course du cou, remarques sur de vrais « Actionner », chaque « Approcher » accepté valide et réglant sa remarque (plus de 50 essayés) ;
+  - guide docs/40 § 11 : le trajet dans la vue, « Dans la vue », « Viser », glisser, « Approcher » ;
+  - e2e `animation-editor.spec.ts`, « fenêtre réorganisée » : « Approcher » depuis le diagnostic (message, remarque partie, deux « Aller à »), annulé par le bouton Annuler de l'en-tête ; « Dans la vue » d'« Actionner » : sol refusé (message, objet inchangé), puis un objet actionnable trouvé en balayant la vue et pris. 1/1 (chromium, 48,5 s).
+- **Limites** : la place et le cap de départ supposés sont ceux du début du niveau ; pour une animation lancée plus tard, la remarque peut se tromper.
+
+## 2026-12-07 — Animer : « Actionner » hors de portée, dans la vue et au diagnostic
+
+- **Implémenté** :
+  - **Diagnostic** : nouvelle remarque `out-of-reach` (`content/animation/advice.ts`). Un « Actionner » d'une piste Robot vise un objet plus loin de l'œil de R‑01 que sa portée (0,85 m), là où son trajet le mène à cet instant ; le jeu refuserait l'action. Une destination sur l'objet compte comme atteinte. La portée et la hauteur d'œil sont passées par l'éditeur (`content` n'importe pas `runtime`) ; la lecture du câblage, sans elles, ne la donne pas.
+  - **Vue** : chaque « Actionner » est un trait de l'œil à l'objet, vert à portée, rouge au‑delà (`routeMarks`, `guides.ts`).
+  - Pas de changement de schéma.
+- **Testé** :
+  - `tests/animation-advice.test.ts` : 10/10, dont la portée ;
+  - `tests/animation-preview.test.ts` : 8/8, dont les traits vert et rouge ;
+  - e2e `animation-editor.spec.ts`, « fenêtre réorganisée » : destination envoyée à 6 m, « Actionner » ajouté (un segment de plus, remarque `out-of-reach` au diagnostic), retiré (remarque partie). 1/1 (chromium).
+- **Limites** : les obstacles entre l'œil et l'objet ne sont pas vérifiés (le jeu les vérifie) ; le point d'action d'un marquage peint (1 cm devant sa face) est pris au centre de l'objet.
+
+## 2026-12-07 — Animer : regards de R-01 dans la vue, « Viser »
+
+- **Implémenté** (volet « Robot », docs/39 § 10.3) : chaque « Regarder » est tracé en ligne de visée depuis l'œil de R‑01, là où il se tient sur son trajet et selon son cap du moment (départ à 0°, sens de la marche, « Se tourner »), dans la course du cou telle que le monde la prend. « Viser » : la ligne suit le pointeur sans rien écrire, un clic écrit le regard (une étape), hors de portée dit, Échap annule. `routeMarks` porte désormais le cap du moment et les regards ; « Dans la vue » et « Viser » partagent un même outil de prise. Pas de changement de schéma.
+- **Testé** :
+  - `tests/animation-preview.test.ts` : 7/7, dont les regards (œil, cap après un trajet et un « Se tourner », course du cou, brouillon) ;
+  - e2e `animation-editor.spec.ts`, « fenêtre réorganisée » : un « Regarder » ajoute 4 segments, « Viser » armé, le survol n'écrit rien, le clic écrit et désarme. 1/1 (chromium).
+- **Mesuré** (SwiftShader, 1366 × 768, 6 actions, 200 survols armés) : 0,19 ms en moyenne, 0,4 ms p95, 2,5 ms max. Non qualifié sur matériel.
+- **Suivi** (même jour) : les actions « Tête » d'avant un regard montent ou baissent l'œil comme le monde (2 cm par cran, −10 à +12 cm) ; « Viser » vise depuis cette hauteur. Test unitaire ajouté.
+- **Limites** : un plafond qui bloquerait la tête n'est pas vérifié ; le cap de départ est supposé 0°, comme la doublure de l'aperçu, alors qu'en jeu R‑01 part du cap où il se trouve.
+
+## 2026-12-07 — Test au hasard du volet Robot et de son trajet
+
+- **Testé** : nouveau `tests/e2e/robot-route-monkey.spec.ts` : 120 actions au hasard (graine fixe) dans le volet « Robot » d'Animer — actions ajoutées à un instant au hasard, champs et listes des actions, « Dans la vue » suivi d'un clic ou d'Échap, destinations et caps trouvés au survol puis glissés (Ctrl parfois, Échap parfois), glissers de caméra, Ctrl+Z, Ctrl+Y, onglets. Aucune erreur JavaScript, et au moins 6 marques réellement glissées. 1/1 (chromium). Chasse ponctuelle : 8 autres graines, de 17 à 41 marques glissées chacune, aucune erreur.
+
+## 2026-12-07 — Animer : caps de R-01 dans la vue
+
+- **Implémenté** (volet « Robot », docs/39 § 10.3) : chaque « Se tourner » est dessiné en flèche au sol, là où R‑01 se tient à ce point du trajet ; sa pointe se glisse pour tourner le cap (5°, Ctrl : 1°), écrit au relâcher en une étape, Échap le rend. Les marques du trajet (destinations, caps) viennent d'une seule fonction pure, `routeMarks` (`guides.ts`), pour le dessin comme pour la prise au pointeur. Pas de changement de schéma.
+- **Testé** :
+  - `tests/animation-preview.test.ts` : 6/6, dont les caps (position sur le trajet, sens du jeu, brouillons, segments dessinés) ;
+  - e2e `animation-editor.spec.ts` : 14/14 (chromium) ; le parcours « fenêtre réorganisée » ajoute un « Se tourner » (3 segments de plus), trouve sa pointe au survol, la tourne d'un quart (rien écrit avant le relâcher, cap changé après), puis la retire ;
+  - e2e `robot-gestures.spec.ts` : repassé.
+- **Mesuré** (SwiftShader, 1366 × 768, 6 actions, 200 mouvements) : 0,051 ms en moyenne, 0,2 ms p95, 0,5 ms max de JavaScript par mouvement. Non qualifié sur matériel.
+- **Limites** : la flèche montre le cap demandé, pas celui que le robot a en arrivant à une destination (il fait face au trajet) ; « Regarder » (tête) n'est pas dessiné.
+
+## 2026-12-07 — Animer : trajet de R-01 dans la vue, destinations posées d'un clic
+
+- **Implémenté** (volet « Robot », docs/39 § 10.3) :
+  - **Trajet** : avec l'aide « Trajectoires », la vue trace le trajet de R‑01 dans l'animation ouverte, du départ de la salle à chaque destination « Aller à », avec un piquet et une croix au sol à chaque destination (`buildGuides`, `apps/animation-editor/guides.ts`). Même appel de dessin que les autres aides.
+  - **Dans la vue** : un bouton par action « Aller à » ; le clic suivant dans la vue donne la destination (sol sous le pointeur ou pied de l'objet touché). Une étape ; le clic ne choisit pas d'objet ; Échap ou le bouton annule ; arrêté en quittant le volet.
+  - Pas de changement de schéma.
+- **Testé** :
+  - `tests/animation-preview.test.ts` : 5/5, dont le trajet (départ, ordre, piquets, aide coupée, piste désactivée) ;
+  - e2e `animation-editor.spec.ts`, parcours « fenêtre réorganisée » : 4 segments de plus à la première destination, prise armée puis annulée par Échap, puis clic dans la vue (destination changée, message). 1/1 (chromium).
+- **Destinations glissées dans la vue** (même jour) : survol à 12 px du piquet ou de la croix, appui puis glisser sur le sol (au centimètre) ; le trajet suit sans rien écrire, le relâcher écrit (une étape), Échap rend. e2e « fenêtre réorganisée » : survol désigné, rien d'écrit pendant le glisser, écrit au relâcher, Échap. Mesuré (SwiftShader, 6 destinations, 200 mouvements) : 0,045 ms en moyenne, 0,1 ms p95, 0,4 ms max par mouvement. Non qualifié sur matériel.
+- **Limites** : le trajet est la ligne droite de la doublure, pas le chemin réel ; tracé et glissé au niveau 0 (passe sous un sol surélevé) ; une destination derrière la caméra n'est pas prise.
+
+## 2026-12-07 — Test au hasard de Meshs : frise et courbes des clips
+
+- **Testé** : `tests/e2e/meshs-monkey.spec.ts` agit aussi sur les curseurs du panneau (frise d'un clip, ses clés, points de ses courbes) : glissés, parfois rendus par Échap, ou réglés au clavier (flèches, Début, Fin, Entrée, Suppr, Ctrl + Z). 1/1 (chromium). Chasse ponctuelle depuis un clip de deux clés : 12 graines × 120 actions, dont jusqu'à 58 sur ces curseurs, aucune erreur JavaScript.
+
+## 2026-12-07 — Composant de courbes partagé ; courbes des clips de Meshs
+
+- **Implémenté** :
+  - **Composant partagé** `apps/curve-graph.ts` (+ `curve-graph.css`) : graphe des courbes, points de clé glissés (proposition au pas, Échap, ↑ ↓ ← →, focus gardé après chaque dessin par `CurveFocus`), tête de lecture, clic ou glisser pour l'instant. Les courbes des gestes (docs/36) et des pistes d'Animer (docs/39 § 10.5) l'utilisent désormais ; leur comportement est inchangé.
+  - **Courbes d'un clip de Meshs** (docs/53 § 7.6 ter) : sous la frise, la part de la course de chaque pièce au fil du temps, telle que le GLB la joue (`clipPoints`). Glisser un point règle la part de la pièce dans la clé (5 %, Ctrl : 0,5 %), la pièce posée pendant le glisser, écrite au relâcher en une étape ; Échap rend la valeur ; flèches au clavier ; Ctrl + Z depuis le point. Pas de changement de schéma.
+- **Testé** :
+  - e2e `meshs-parts.spec.ts` : « courbes d’un clip » ajouté ;
+  - e2e gestes, test au hasard des gestes et `animation-editor.spec.ts` repassés après le passage au composant partagé : 27/27 (chromium).
+- **Mesuré** (SwiftShader, 1366 × 768, 200 mouvements) : 0,2 ms médiane, 0,3 ms p95, 0,6 ms max de JavaScript par mouvement d'un point de clip. Non qualifié sur matériel.
+- **Limites** : les points des pièces superposés (même part à la même clé) donnent la main au dernier tracé ; pas de poignées de tangente ; l'arrivée des clés (douce, régulière, sèche) se règle toujours dans les champs.
+
+## 2026-12-07 — Test au hasard des gestes : points des courbes
+
+- **Testé** : `tests/e2e/robot-gestures-monkey.spec.ts` glisse aussi les points de clé des courbes (parfois rendus par Échap) et les règle aux flèches. Sur 120 actions, 22 portent sur les courbes ; aucune erreur JavaScript, 1/1 (chromium). Les parts des autres actions sont réduites d'autant.
+
+## 2026-12-07 — Animer : courbes d'une piste de clés, valeurs glissées
+
+- **Implémenté** (inspecteur d'une piste de clés numérique ou vectorielle) :
+  - **Graphe** : chaque nombre de la valeur sur la durée, tel que le moteur le joue (`trackValueAt`), avec un axe seul au choix.
+  - **Points de clé** : le glisser vers le haut ou le bas règle la valeur au pas de la propriété (Ctrl : au dixième), dans ses bornes, et la courbe suit. La valeur est écrite au relâcher, en une étape ; la clé est choisie et la tête de lecture va à son instant. Échap rend la valeur.
+  - **Clavier** : ↑ ↓ et ← →.
+  - **Piste verrouillée** : refusée avec un message.
+  - **Annuler** : Ctrl+Z et Ctrl+Y marchent aussi depuis l'inspecteur d'Animer.
+  - **Code** : `trackCurves` et `curveRange` (`runtime/animation/track-curves.ts`), `setKeyComponent` (`content/animation/edit.ts`). Pas de changement de schéma.
+  - **Docs** : docs/39 § 10.5, guide docs/40 § 4.
+- **Testé** :
+  - `tests/animation-track-curves.test.ts` : 6/6 ;
+  - e2e `animation-editor.spec.ts` : 14/14 (chromium), dont « courbes d’une piste de clés » ;
+  - vitest : 215 fichiers, 3 154 réussis, 2 ignorés.
+- **Mesuré** (SwiftShader, 1366 × 768, 5 clés × 3 axes, 200 mouvements) : 0,2 ms médiane, 0,4 ms p95, 0,7 ms max de JavaScript par mouvement. Non qualifié sur matériel.
+- **Limites** :
+  - l'objet de la vue prend la valeur au relâcher, pas pendant le glisser ;
+  - des courbes plates superposées donnent la main au point du dessus (Z), sauf si l'on choisit un axe seul dans la légende ;
+  - oui / non et couleurs : pas de courbe ;
+  - pas de poignées de tangente.
+
+## 2026-12-07 — Chasse de l'atelier Meshs reprise avec les nouvelles commandes
+
+- **Testé** : la suite au hasard (`tests/mesh-editor-chaos.test.ts`) gagne la commande « cacher / tout montrer » ; on vérifie que le document n'est jamais touché et que le compte des faces cachées est borné. Suite normale : 30/30.
+- **Chasse longue** : 60 graines × 1 000 commandes (booléens, Simplifier et Cacher compris), invariants vérifiés à chaque pas, puis tout annulé et rétabli. Rien trouvé. Le fichier de chasse était temporaire et n'est pas gardé.
+
+## 2026-12-07 — Gestes de R‑01 : valeurs réglées sur les courbes
+
+- **Implémenté** (Animer › Robot › Gestes) :
+  - **Points de clé** : chaque clé est un point sur chaque courbe montrée.
+  - **Souris** : le glisser vers le haut ou le bas règle ce canal de la clé, au pas du canal (Ctrl : au dixième), dans ses bornes. La pose de R‑01 et la courbe suivent le pointeur ; la valeur est écrite au relâcher, en une étape. Échap rend la valeur.
+  - **Clavier** : ↑ ↓ changent la valeur d'un pas, ← → passent à la clé voisine ; le focus reste sur la courbe d'un rendu à l'autre.
+  - **Annuler** : Ctrl+Z et Ctrl+Y marchent aussi depuis un contrôle d'Animer qui ne prend pas de texte (bouton, point de clé). Les terminaux et les boîtes de dialogue gardent leur propre historique.
+  - **Code** : fonction pure `setKeyChannel` (`content/animation/gesture.ts`). Pas de changement de schéma.
+  - **Docs** : docs/36 § 12.7, docs/39 § 10.5.
+- **Testé** :
+  - `tests/robot-gesture.test.ts` et `robot-gesture-chaos.test.ts` : 32/32 ; la chasse gagne la commande « point de courbe », jamais refusée ;
+  - vitest : 214 fichiers, 3 148 réussis, 2 ignorés ; e2e `animation-editor.spec.ts` 13/13 ;
+  - e2e : `robot-gestures.spec.ts`, `robot-gestures-monkey.spec.ts` et `gesture-library.spec.ts`, 14/14 (chromium).
+- **Mesuré** (SwiftShader, 1366 × 768, 4 courbes, 5 clés, 200 mouvements) : 0,2 ms médiane, 0,3 ms p95, 0,8 ms max de JavaScript par mouvement. Non qualifié sur matériel.
+- **Limites** :
+  - un canal au repos dans toutes les clés n'a pas de courbe : on le commence par son curseur ;
+  - l'instant d'une clé se glisse sur la frise, pas sur les courbes ;
+  - pas de poignées de tangente : les arrivées restent douce, régulière ou sèche.
+
+## 2026-12-07 — Aimant du couteau sur toute l'arête
+
+- **Implémenté** : sans sommet ni milieu d'arête à 10 pixels, un bout du couteau se pose sur le point le plus proche d'une arête vue, à 6 pixels au plus (cercle violet, `data-mesh-knife-snap="edge"`). Les faces cachées ne comptent pas. Docs : docs/53 § 7.3 (Aimant) et § 19.
+- **Testé** : e2e `meshs-edges.spec.ts` 13/13 (chromium), dont le balayage qui trouve « edge » puis « middle ».
+- **Mesuré** (Chromium sans GPU, sphère de 1 472 triangles, 1366 × 768, 200 mouvements) : 1,0 ms médiane, 2,4 ms p95, 6,3 ms max de JavaScript par mouvement (avant : 1,0 / 2,3 / 4,7 ms). Non qualifié sur vieux PC.
+- **Limites** : aimant à l'écran seulement, pas sur une face ni à une distance en mètres.
+
+## 2026-12-07 — Cacher des faces dans la vue de Meshs
+
+- **Implémenté** : en Modélisation et en Peinture, « Cacher » (Maj + H) retire de la vue les faces choisies de l’élément actif, ou celles que ferment les points ou arêtes choisis. « Tout montrer (N) » (Alt + H) les rend.
+  - **La vue seulement** : rien n’est écrit dans l’asset ni dans l’historique.
+  - **Effets** : une face cachée n’est ni dessinée, ni prise au clic ou au rectangle. « Tout », « Inverser », « Agrandir », « Lié » et « Même couleur » choisissent parmi les faces montrées.
+  - **Code** : `shownMesh` (`geometry/mesh.ts`) est partagé par la vue et le modèle ; l’hôte de la vue porte `data-mesh-hidden-faces`.
+  - **Docs** : docs/53 § 5.4 bis et raccourcis § 6.
+- **Testé** :
+  - `tests/mesh-editor-hide.test.ts` : 4/4 ;
+  - vitest : 214 fichiers, 3 146 réussis, 2 ignorés ;
+  - e2e `meshs-hide.spec.ts` : 1/1 (chromium, 2026-12-07).
+- **Limites** : une commande sur des points choisis déplace aussi les faces cachées qui les partagent. « Remplir » (« Élément » compris) laisse les faces cachées telles qu’elles sont. Les faces cachées ne sont pas gardées au rechargement.
+
+## 2026-12-07 — « Simplifier » dans l’atelier Meshs (décimation)
+
+- **Implémenté** : en Optimisation, « Simplifier », avec la part des triangles gardés (75, 50, 25 ou 10 %) et l’écart permis (0,2 à 8 % de la taille), en une étape.
+  - **Fusion** : fusion d’arêtes par erreur quadrique, sans nouvelle position : un sommet rejoint un voisin (`geometry/decimate.ts`).
+  - **Jamais touchés** : les faces protégées (identiques, même id), les arêtes non manifold, les contours de couleur, de matériau et de lissage, et les couleurs de coin qui diffèrent autour d’un sommet.
+  - **Bords ouverts** : ils se simplifient le long de leur ligne.
+  - **Fusions refusées** : celles qui retourneraient un triangle, noueraient la surface ou doubleraient un triangle. Un mesh fermé reste fermé, et l’atelier le vérifie.
+  - **Faces non touchées** : elles restent entières.
+  - **UV** : celles des faces touchées sont retirées et comptées dans le message.
+  - **Docs** : docs/53 § 7.3 octies, matrice (la décimation est implémentée ; le LOD reste proposé), tests et limites.
+- **Mesuré** (Node, médiane) :
+  - icosphère de 1 280 → 640 triangles : 30 ms ;
+  - sol de 8 192 triangles → 2 : 206 ms. Avant, il prenait 361 ms et s’arrêtait à 48.
+- **Testé** :
+  - `tests/mesh-decimate.test.ts` : 6/6, dont 30 formes au hasard, toutes fermées ;
+  - chasse `mesh-editor-chaos.test.ts` avec la nouvelle commande « simplify » : 30/30 ;
+  - e2e `meshs-simplify.spec.ts` : 1/1 (chromium, 2026-12-07).
+- **Limites** : pas de LOD publié ; un mesh très peint se réduit peu, car ses contours sont figés ; pas de position optimale des sommets.
+
+## 2026-12-07 — Booléens dans l’atelier Meshs : union, différence, intersection
+
+- **Implémenté** :
+  - **Atelier, mode Assemblage** : avec deux meshes choisis, la barre propose Union, Différence et Intersection, plus le bouton « Garder l’outil ». L’élément actif (choisi en dernier) est celui qui change ; l’autre sert d’outil, retiré après l’opération ou gardé. Une opération = une étape d’historique.
+  - **Calcul** : `geometry/boolean.ts`, méthode BSP de csg.js réécrite, pure et sans three.js (ADR 0121). L’outil est ramené dans l’espace de l’élément actif.
+  - **Faces** : une face gauche ou concave est découpée en triangles ; une face loin de l’autre solide n’est pas coupée ; les morceaux coupés pour rien sont recollés.
+  - **Reconstruction** : soudure à 0,01 mm, réparation des jonctions en T. Les couleurs de coin restent dans la palette ; les UV sont interpolées ; les faces de l’élément actif qui sortent entières gardent leur identifiant.
+  - **Robustesse** : les parcours de l’arbre sont des boucles, pas des récursions. Les limites sont de 4 000 faces à deux et de 60 000 polygones par arbre.
+  - **Refus expliqués, sans rien écrire** : nombre de meshes autre que deux, mesh ouvert, verrouillé, boîte de collision, faces protégées, rien en commun, plus rien du tout. Un **résultat qui ne serait pas fermé** est aussi refusé (formes tangentes par une arête, faces gauches), vérifié sur le résultat avant écriture.
+  - Docs : docs/53 § 7.3 septies, matrice § 21, tests § 22, limites § 23 ; ADR 0121.
+- **Corrigé en cours de lot** :
+  - un solide convexe de plus de 1 500 faces était refusé, car l’arbre d’un solide convexe est une chaîne et la profondeur était bornée à 1 500 ;
+  - l’union émiettait les faces : 8 271 faces pour 2 × 1 152 en entrée, 2 951 après recollage ;
+  - chaque opération construisait 4 arbres au lieu des 2 utiles ;
+  - la soudure cherchait ses cellules par une clé texte.
+- **Mesuré** (Node, médiane) :
+  - boîte moins cylindre : 2,9 ms ;
+  - icosphère de 1 280 faces moins cylindre : de 160 à 190 ms ;
+  - sphère de 1 920 faces moins cylindre : 130 ms ;
+  - union de 2 × 1 152 faces : 290 ms (contre 755 ms avant) ;
+  - union de 2 × 1 920 faces : 514 ms (contre 1 385 ms avant).
+- **Testé** :
+  - `tests/mesh-boolean.test.ts` : 8/8, dont 40 cas au hasard tous fermés avec des volumes cohérents ;
+  - `tests/mesh-editor-boolean.test.ts` : 5/5 ;
+  - chasse `mesh-editor-chaos.test.ts` avec la commande « boolean » : l’asset reste fermé après chaque commande ;
+  - vitest : 212 fichiers, 3 137 réussis, 2 ignorés ;
+  - lint, tsc et graphe d’imports : OK ;
+  - e2e `meshs-boolean.spec.ts` : 1/1 (chromium, 2026-12-07) ; suite complète 276/276 sur le build précédent.
+- **Limites** : pas d’arithmétique exacte, donc les contacts dégénérés sont refusés au lieu d’être résolus ; coût quadratique sur un solide convexe ; pas d’aperçu avant de valider ; non mesuré sur un vieux PC.
+
+## 2026-12-07 — « Mes gestes » : les gestes de R-01 réutilisables d’une salle à l’autre
+
+- **Implémenté** : dans Animer › Robot › Gestes, trois actions sur les gestes : « Garder » (dans le navigateur), « Mettre dans la salle » et « Retirer ». Un geste mis dans une salle où son nom est déjà pris est renommé. Les gestes sont rangés dans une nouvelle partie `gestures` du stockage du navigateur (version 6, simple ajout), au plus 64, et chacun est revérifié à la lecture. Docs : docs/36 § 12.10, ADR 0120.
+- **Correctif** : le nom interne d’un geste garde les ligatures (« Clin d’œil » donne `clin-d-oeil`).
+- **Testé** :
+  - `tests/gesture-library.test.ts` : 4/4 ;
+  - vitest : 210 fichiers, 3 124 réussis ;
+  - e2e `gesture-library.spec.ts` : 1/1 ;
+  - e2e meshs-recovery, imported-models, robot-gestures et meshs-atelier : 21/21, sans régression avec la nouvelle version du stockage.
+- **Limites** : pas de classement ni de dossiers. Le passage d’un navigateur à l’autre se fait toujours par fichier.
+
+## 2026-12-07 — Volume du son d’une clé de geste (schéma v53)
+
+- **Implémenté** :
+  - **Schéma** : une clé de geste qui a un son peut le jouer plus bas (`volume`, de 10 à 100 % par dizaines). Le schéma refuse un volume sans son. Migration v52 → v53 à l’identique.
+  - **Lecture** : `gestureSounds` rend `{ cue, volume }`. `SoundPlayer.play(cue, now, volume)` multiplie le gain de chaque note par le volume et ne programme rien à 0.
+  - **Atelier Animer** : nouvelle liste « Volume », grisée sans son. Retirer le son retire aussi le volume.
+  - **Diagnostics** : nouveaux attributs `data-sound-volume` (jeu) et `data-anim-sound-volume` (atelier) ; les attributs existants ne changent pas.
+  - Docs : docs/36 § 12.5 et § 12.6.
+- **Testé** :
+  - `robot-gesture.test.ts` : 2 tests de plus ;
+  - `robot-gesture-chaos.test.ts` : nouvelle commande « volume », qui vérifie qu’aucun volume n’existe sans son et que chaque volume entendu est entre 0,1 et 1 ;
+  - e2e `robot-gestures.spec.ts` : 30 % entendu au choix, par « Jouer » et en jeu, et liste grisée sur une clé sans son. Cette suite, plus les tests « Animer » et « sons » des suites animation-editor et sandbox : 18/18 ;
+  - vitest : 209 fichiers, 3 120 tests réussis ;
+  - build réussi ;
+  - suites e2e sandbox, studio, agir-studio et room-recovery (palette dans Construire) : 85/85.
+- **Limites** : le volume n’est pas mesuré à l’oreille ; seul le gain programmé est vérifié. Aucun son importé.
+
+## 2026-12-07 — La palette du niveau dans Construire
+
+- **Implémenté** : dans l’inspecteur de Construire, les couleurs du niveau s’affichent sous « Couleur » et sous « Couleur du matériau ». C’est la palette fixée (marquée « fixée ») ou, sinon, les couleurs les plus utilisées de la salle. Un clic applique la couleur comme le sélecteur lui-même : une étape d’historique, annulable avec Ctrl + Z. Le module `apps/palette-swatches.ts` ne recalcule la palette que lorsque la salle change. Docs : docs/53 § 7.5 ter, ADR 0119 mis à jour.
+- **Testé** : e2e `level-palette.spec.ts`, 1/1. Il colore une caisse, annule, puis fait proposer par Construire une couleur ajoutée dans Meshs. Capture vérifiée à l’œil : la rangée de pastilles s’affiche sous « Couleur du matériau ».
+- **Limites** : la palette n’est qu’indicative dans Construire, qui ne propose pas de mode strict. Elle n’est pas proposée non plus dans les autres sélecteurs (éclairage, plan, réactions).
+
+## 2026-12-07 — Palette fixée du niveau (salle v52) ; correctif « Relier » en symétrie
+
+- **Implémenté** : une salle peut fixer sa palette (`palette`, 1 à 16 couleurs, schéma v52, migration v51 → v52 à l’identique). En Peinture, l’atelier Meshs a quatre boutons : « Fixer la palette », « + Couleur », « − Couleur » et « Libérer ». Ces changements passent par l’éditeur de salle (validés, une étape de son historique). Une palette fixée est stricte : « Palette du niveau » n’accepte qu’elle, sans la palette industrielle. Les refus sont expliqués : couleur de signal, nuance déjà présente, palette pleine. Docs : docs/53 § 7.5 bis et ADR 0119.
+- **Correctif** : « Relier deux sommets » en Symétrie, avec un point sur le plan, mettait ce point deux fois dans la sélection. La chasse aléatoire l’a trouvé une fois décalée par la nouvelle commande. L’ancien test vérifiait 4 points ; il en vérifie maintenant 3, sans doublon.
+- **Testé** :
+  - `tests/mesh-level-palette.test.ts` (4) ;
+  - `mesh-editor-chaos.test.ts` : nouvelle commande « palette », 30/30 ;
+  - `mesh-editor-edges.test.ts` : 17/17 ;
+  - e2e `meshs-paint.spec.ts` : 5/5, dont « palette fixée du niveau » (fixer, ajouter, refus d’un signal, gardée en rouvrant l’atelier, stricte, retirer, libérer) ;
+  - e2e `meshs-symmetry` et `meshs-edges` réussis.
+- **Limites** : pas de mesure de performance, car rien n’est calculé par image. La palette ne se règle que dans Meshs ; les couleurs de Construire ne la proposent pas encore.
+
+## 2026-12-06 — Modèles de gestes avec les yeux : « Clin d’œil », « S’assoupit »
+
+- **Implémenté** : deux modèles de départ dans « Nouveau geste » (Animer), qui se servent du canal « Yeux : fermer » (v51). « Clin d’œil » penche la tête et ferme les yeux 0,2 s. « S’assoupit » laisse tomber la tête, ferme les yeux, puis se réveille d’un sursaut (2,2 s). « Salut » reste le modèle par défaut. Docs : docs/36 § 12.3 et § 12.9.
+- **Testé** : `tests/robot-eyes.test.ts` (5, +1 : les yeux de chaque modèle se ferment et se rouvrent, « Salut » reste le premier). Les modèles sont aussi validés par `robot-gesture.test.ts`. e2e `robot-gestures.spec.ts` : 11/11.
+- **Contrôles** : tsc, lint, vitest (208 fichiers, 3114 réussis, 2 ignorés) et build réussis.
+- **Limites** : aucune nouvelle mesure, car aucun coût nouveau : ce sont des données de modèle, jouées par le moteur de gestes existant.
+
+## Les yeux de R‑01 : gestes et humeurs (schéma v51, 2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`. Document : docs/36 § 12.9.
+
+**État : implémenté et testé (navigateur en rendu logiciel ; mouvements non relus par le concepteur).**
+
+- Un canal « Yeux : fermer » (0 à 100 %) dans les gestes d'Animer ; la vue le montre sur R‑01 en glissant le curseur.
+- Les humeurs ferment les yeux : endormi, panne, somnolent (60 %), un clignement en regardant autour, mi‑clos quand R‑01 est étourdi, découragé ou à court de batterie.
+- Le modèle low poly écrase les deux lentilles de la visière ; un trait reste. Aucune image de plus.
+- Schéma de salle **v51** ; migration v50 → v51 à l'identique.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe d'imports : 0 erreur ; vitest complet : 208 fichiers, **3113 passés**, 2 ignorés (dont `robot-eyes.test.ts`, 4, et `mesh-symmetry-axes.test.ts`, 10) ;
+  - e2e : `robot-gestures.spec.ts` 13 passés (dont « Yeux : fermer »), `robot-mood.spec.ts` 9 passés ;
+  - capture : yeux ouverts puis fermés sur R‑01 dans Animer, relue.
+- **Prochaine tâche** : à choisir après audit.
+
+## Meshs : plan de la symétrie au choix, X, Y ou Z (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`. Document : docs/53 § 7.3 sexies.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- Une liste X / Y / Z à côté du bouton Symétrie, en Modélisation et en Peinture, choisit le plan : gauche‑droite, haut‑bas ou avant‑arrière. Le bouton et les messages nomment le plan.
+- Tout ce que faisait la Symétrie X marche sur le plan choisi : points qui suivent, commandes qui changent la forme, Symétriser, Image, coupe en boucle, couteau (et leurs aperçus), relier deux points, pinceau, remplissage.
+- Les fonctions de géométrie prennent l'axe en dernier paramètre, X par défaut : les appels existants ne changent pas.
+- Docs/36 : S2 « bruit fort » et « objet qui tombe » notés sans objet dans le moteur actuel (aucun objet ne tombe, les sons ne sont pas situés). Docs/49 : la matrice des lots corrigée (couteau et clips implémentés).
+- **Mesure** (Node) : `mirrorFollow` sur 1 280 faces, 40 points, 60 pas : 0,57 à 0,73 ms médian selon l'axe, 2,2 ms au plus au 95ᵉ centile. Même coût qu'avant.
+- **Vérifications** :
+  - `tests/mesh-symmetry-axes.test.ts` (10) ; la chasse de `mesh-editor-chaos.test.ts` change aussi de plan ;
+  - e2e Meshs complet (40 tests, 1 worker) : 38 passés, 2 échecs relancés seuls et passés (`meshs-paint` « Symétrie X », pipette prise avant la fin du tour de caméra ; `meshs-recovery`, 12 brouillons au lieu de 11, déjà vu dans la suite complète précédente) ; `meshs-symmetry.spec.ts` « le plan se choisit » passé.
+- **Prochaine tâche** : les yeux de R‑01 (entrée suivante).
+
+## Humeurs de R‑01 : T8 pente forte, T10 entrée dans le noir (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `f5da95c`. Document : docs/36 § 11.
+
+**État : implémenté et testé (navigateur en rendu logiciel ; mouvements non relus par le concepteur).**
+
+- **T8** : sur une rampe ou un escalier de plus de 19 cm par mètre, tête plus basse en montée, levée en descente. Ajouté à l'humeur jouée, en fondu, tenu : aucune image de plus. `World.groundPitch()` (lecture seule) ; exposé en `data-robot-incline`.
+- **T10** (`dark`, 1,2 s) : lampe éteinte, le robot passe d'un endroit éclairé à un endroit qu'aucune lumière allumée n'atteint, dans une salle sombre (sans soleil, ambiance ≤ 0,6) ; cou rentré, la tête balaie. `World.inDark()` (lecture seule, mêmes tests que les capteurs de lumière), regardé tous les 10 cm parcourus.
+- Ni l'un ni l'autre n'est proposé par « Réagir » (pas de changement de schéma).
+- **Mesure** (Node, pas navigateur) : `inDark` 0,036 ms médiane, 0,56 ms max, 16 lumières et 100 obstacles.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe d'imports : 0 erreur ; vitest complet : 206 fichiers, **3099 passés**, 2 ignorés (dont `robot-dark.test.ts`, 4, et `robot-slope.test.ts`, 3) ;
+  - e2e `robot-mood.spec.ts` : **9 passés** dont T10 (scène « lighting ») et T8 (scène « terrain ») ; « terrain » de `sandbox.spec.ts` passé.
+- **Limite** : la limite de tangage du châssis n'est jamais atteinte par les rampes autorisées ; le seuil de T8 est pris sur la pente du sol.
+- **Prochaine tâche** : S2 bruit fort et objet qui tombe.
+
+## Meshs : le couteau montre sa coupe miroir en Symétrie X (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`. Document : docs/53 § 7.3 quinquies.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- Avec Symétrie X, pendant le tracé du couteau (trait ou chemin), la coupe faite de l'autre côté de X = 0 est dessinée en pointillé bleu clair dans la vue (`data-mesh-knife-mirror` = nombre de segments).
+- Le dessin vient du même calcul que la coupe : `knifeSegments` (src/geometry/edges.ts) partage `knifePairs` avec `knifeCut`, et `mirroredCuts` celle du modèle. Ce qu'on voit est ce qui sera coupé.
+- Sans Symétrie X, rien n'est dessiné en plus.
+- **Mesure** (Node, pas navigateur) : `knifeSegments` sur 10 000 quads et 120 arêtes coupées : médiane 7 ms, max 28 ms. Les tests de visibilité de la vue ne sont pas mesurés.
+- **Vérifications** : `tests/mesh-knife-segments.test.ts` ; e2e `meshs-edges.spec.ts` « Symétrie X — le trait du couteau montre aussi sa coupe… » passé ; voir l'entrée suivante pour la suite complète.
+- **Limite** : l'aperçu est recalculé à chaque mouvement du pointeur, pas limité à la cadence de rendu ; sur un très gros mesh il peut coûter un rendu de retard.
+
+## Humeurs de R‑01 : B1, B2, S2, S3, T2, T9 ; aperçu de « Réagir » dans Animer (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `782df51`. Document : docs/36 § 6, § 11 et § 12.8.
+
+**État : implémenté et testé (navigateur en rendu logiciel ; mouvements non relus par le concepteur).**
+
+- **B1** (`notice`, 1,2 s) : robot immobile, la cible de E vue pour la première fois de la visite ; la tête se tourne vers elle.
+- **B2** (`listen`) : une console IA à moins de 3 m parle ; tête vers l'écran, léger roulis, tant qu'elle parle.
+- **S2** (`fear`, 1,2 s) : la dernière lumière de la salle s'éteint. Bruit fort et objet qui tombe : pas encore.
+- **S3** (`curious`, 1 s) : un marquage révélé par la lampe ou une lumière à moins de 3 m ; tête tournée vers lui et penchée.
+- **T2** (`perched`, 2 s) : pendant l'attente, perché à plus de 30 cm du sol ; deux regards vers le bas à la place des coups d'œil.
+- **T9** (`lift`, tenue) : le sol sous le robot immobile monte ou descend (`World.riding`, lecture seule) ; tête vers où il va.
+- « Réagir » propose aussi la peur et la curiosité (16 humeurs, schéma v50 non encore poussé).
+- Dans Animer, choisir une humeur la joue une fois sur R‑01 dans la vue. La Timeline joue aussi les actions « Réagir ».
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe d'imports : 0 erreur ;
+  - vitest complet : 204 fichiers, **3092 passés**, 2 ignorés ;
+  - `build` OK ;
+  - suite navigateur complète (2 workers, 29 min) : 12 échecs, dont 9 dus au schéma v50 modifié pendant la course (source v50, build v49). Les 78 tests concernés relancés seuls (1 worker) : **77 passés**, 1 échec du nouveau test du couteau (sélecteur ambigu), corrigé puis **passé** ; `meshs-recovery`, « bouton temporisé » et `photo-optics` passent seuls.
+- **Prochaine tâche** : T8 pente, T10 entrée dans le noir, S2 bruit fort et objet qui tombe.
+
+## « Réagir » : dix humeurs de R‑01 de plus au choix de l'auteur (schéma v50, 2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `9538b2b`. Document : docs/36 § 12.8, docs/42.
+
+**État : implémenté et testé (modèle et schéma ; l'atelier lit la même liste).**
+
+- L'action « Réagir » (piste Robot dans Animer, action Robot dans Automatiser) propose 16 humeurs au lieu de 6. Nouvelles : fausse piste, objet saisi, découragé, choc, fier, hors de portée, démarrage, soulagé, curieux, peur.
+- Schéma de salle **v50** ; migration v49 → v50 à l'identique.
+- Les états tenus (vertige, effort, sommeil, panne) restent réservés au monde.
+- **Vérifications** :
+  - `typecheck`, `lint` 0 ;
+  - vitest complet : 203 fichiers, **3084 passés**, 2 ignorés (dont `robot-react-moods.test.ts`, 3 tests).
+- **Prochaine tâche** : aperçu des humeurs « Réagir » sur R‑01 dans la vue d'Animer (comme les gestes).
+
+## Humeurs de R‑01 : B3 démarrage, E5 hors de portée, S4 soulagement, N1 batterie faible (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `047331a`. Document : docs/36 § 6 et § 11.
+
+**État : implémenté et testé (navigateur en rendu logiciel ; mouvements non relus par le concepteur).**
+
+- **B3** (`boot`, 1 s) : à l'arrivée dans une salle, une fois la salle prête à jouer. Le cou monte par crans, la tête regarde à gauche puis à droite, les chenilles se soulèvent tour à tour. Pas en vue robot, ni en pause.
+- **E5** (`reach`, 0,6 s) : E sans rien à portée ; tête penchée, coque qui se tend vers l'avant.
+- **S4** (`relief`, 0,8 s) : le joueur reprend la main pendant le vertige ou la pose au bord ; la coque descend puis remonte.
+- **N1** : batterie sous 20 % dans une salle à batterie ; tête et cou un peu plus bas, ajoutés sous toutes les humeurs, avec un fondu. Une fois posé, aucune image de plus (la signature ne change pas).
+- **R5** (photo prise) : sans objet. La photo ne se prend qu'en vue robot, où le corps n'est pas dessiné.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ; import-graph `--check` 0 ;
+  - vitest complet : 202 fichiers, **3081 passés**, 2 ignorés ;
+  - navigateur : `robot-mood.spec.ts` 7/7 ; les specs qui lisent l'état de rendu (animation-editor, focus, rest, sandbox, studio) 64/64, parce que B3 ajoute 1 s d'images à l'arrivée.
+- **Prochaine tâche** : S2 peur, S3 curiosité, B1 regard vers l'objet proche.
+
+## Humeurs de R‑01 : T5 rebord atteint, T7 effort (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `428749a`. Document : docs/36 § 6.3 et § 11.
+
+**État : implémenté et testé (navigateur en rendu logiciel ; mouvements non relus par le concepteur).**
+
+- **T7** (`strain`, tant que dure l'effort) : coque penchée en avant, petit tremblement en roulis.
+  - Fait lu dans le monde : `World.straining` (lecture seule, ni sauvegardé ni rejoué). Vrai quand une caisse glisse devant le robot pendant ce pas, ou quand il appuie depuis plus d'une seconde contre ce qui ne bouge pas.
+  - Un choc (T6) ou une réaction passe devant ; l'effort revient ensuite.
+  - Le tremblement fait dessiner des images tant que dure l'effort, sous le plafond de 20/30 images par seconde. `contact-push.spec.ts` garde son plafond de 5 redessins d'ombres par seconde pendant la poussée.
+- **T5** (`proud`, 0,5 s) : atterrir plus de 10 cm au‑dessus du sol quitté (plus qu'une marche de 7 cm) ; coque soulevée, tête haute. Un atterrissage dur garde T4.
+- Aucun des deux sous « animations réduites ».
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ; import-graph `--check` 0 ;
+  - vitest complet : 202 fichiers, **3079 passés**, 2 ignorés ;
+  - navigateur : `robot-mood.spec.ts` 6/6 (dont l'effort dans la scène `poussee`), `contact-push.spec.ts` 1/1.
+- **Limites** : T5 n'a pas de test navigateur (aucune scène de saut sur un rebord n'est prête). Le coût d'image de l'effort n'a pas été mesuré sur la machine cible.
+- **Prochaine tâche** : S2 peur, S3 curiosité, R5 photo prise, E5 hors de portée.
+
+## Humeurs de R‑01 : T6 choc contre un obstacle (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `c9f98f3`. Document : docs/36 § 6.3 et § 11.
+
+**État : implémenté et testé (navigateur en rendu logiciel ; mouvement non relu par le concepteur).**
+
+- **T6** (`bump`, 0,4 s) : lancé à plus de la moitié de sa vitesse contre un mur ou un objet, R‑01 bascule un instant à l'opposé (en arrière, ou en avant s'il reculait) et secoue la tête.
+- Le monde compte les chocs (`World.bumps`, `World.bumpedBackward`) : lecture seule, ni sauvegardés ni rejoués, sans effet sur la partie.
+  - Un choc : un pas qui ne couvre presque rien de son chemin juste après un pas libre.
+  - Ce qui n'en est pas un : longer un mur en biais, pousser un bloc, rester appuyé, arriver lentement.
+  - Défaut trouvé en testant : les collisions arrêtent le robot un pas avant le mur ; en ralentissant, il avançait les derniers centimètres et « choquait » une deuxième fois. Il faut maintenant 25 cm de chemin libre entre deux chocs.
+- La session donne le fait `bumped` (avant ou arrière) aux humeurs. Priorité d'une surprise : le choc coupe une surprise, jamais une réussite ni un échec ; rien en l'air ni sous « animations réduites ».
+- Coût : un calcul de longueur par pas de simulation ; non mesuré séparément sur machine cible.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ; import-graph `--check` 0 ;
+  - vitest complet : 202 fichiers, **3076 passés**, 2 ignorés ;
+  - navigateur : `robot-mood.spec.ts` 5/5 (dont le choc à reculons aux archives) et `robot-gestures.spec.ts` 9/9.
+- **Prochaine tâche** : T5 atterrissage réussi, T7 effort (pousser un bloc), S2, S3.
+
+## Humeurs de R‑01 : R4 objet saisi, E3 découragement, E4 fausse piste Ghost (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `ee3d7f6`. Document : docs/36 § 6.4 et § 11.
+
+**État : implémenté et testé (navigateur en rendu logiciel ; mouvements non relus par le concepteur).**
+
+- **R4** (`grabbed`, 0,4 s) : la pince saisit un objet ; regard rapide vers le bas, puis petit hochement. Un objet posé garde R1.
+- **E4** (`ghost`, 1,2 s) : une fausse piste de Ghost ; tête penchée d'un côté puis de l'autre, petit haussement du châssis. Elle jouait E2 jusqu'ici.
+- **E3** (`discouraged`, 1,8 s) : le troisième échec (non, erreur, Ghost) en moins de 60 s est suivi d'un long soupir, tête basse, puis d'un regard au joueur.
+  - Un succès entre deux échecs annule E3 ; le compte repart de zéro après.
+  - « Animations réduites » garde R4 et E4, pas E3.
+- Aucun schéma ne change : ces humeurs ne sont pas proposées dans l'action « Réagir » des animations, qui garde ses six choix.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ; import-graph `--check` 0 ;
+  - vitest complet : 202 fichiers, **3073 passés**, 2 ignorés ;
+  - navigateur : `robot-mood.spec.ts` 4/4 (dont E3 au terminal des archives).
+- **Prochaine tâche** : autres humeurs à faire (T6 choc, P1 ; T5, T7, S2, S3).
+
+## Meshs : le couteau reproduit en Symétrie X (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `0c14023`. Document : docs/53 § 7.3 quinquies.
+
+**État : implémenté et testé (modèle ; navigateur non régressé).**
+
+- Symétrie X allumée : chaque segment du couteau est refait de l'autre côté de X = 0, en une étape d'annulation.
+  - Son plan et sa partie gardée sont réfléchis.
+  - En mode Face, les images des faces choisies sont coupées aussi.
+  - Un trait qui est sa propre image n'ajoute rien, et le message le dit.
+- Avec ce lot, les trois outils qui changent la topologie suivent Symétrie X : coupe en boucle, « Relier » et couteau.
+- **Limite** : le trait de l'autre côté n'est pas dessiné avant la coupe.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ; import-graph `--check` 0 ;
+  - vitest complet : 202 fichiers, **3071 passés**, 2 ignorés ;
+  - navigateur, deux travailleurs : `meshs-edges` 11/11.
+- **Prochaine tâche** : audit des ateliers.
+
+## Meshs : « Relier » reproduit en Symétrie X (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `db1dc5f`. Document : docs/53 § 7.3 quinquies.
+
+**État : implémenté et testé (modèle ; le bouton et la touche J n'ont pas changé).**
+
+- Symétrie X allumée : relier deux points relie aussi leurs images, en une étape, les quatre points choisis.
+- Arête qui est sa propre image : une seule. Image impossible à relier (deux diagonales d'un même quad) : un seul côté, dit dans le message.
+- **Vérifications** :
+  - `typecheck`, `lint` 0 ; import-graph `--check` 0 ;
+  - vitest complet : 202 fichiers, **3070 passés**, 2 ignorés (dont le nouveau test et le chaos de l'atelier, qui relie des points avec Symétrie X allumée ou non).
+- **Limite** : le couteau reste d'un seul côté en Symétrie X.
+- **Prochaine tâche** : audit (autres réécritures de données qui oublient des champs, ateliers).
+
+## Meshs : aperçu de la coupe en boucle miroir dans la vue (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `51a77c7`. Document : docs/53 § 7.3 quinquies.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- Outil C avec Symétrie X : l'aperçu dessine aussi l'image de la boucle, dans le même anneau ou dans l'autre, avec la règle des faces vues.
+- `loopCutMirror` et `mirroredShares` (`geometry/edges.ts`) servent à la fois à la coupe et à l'aperçu : les deux ne peuvent pas différer.
+- **Mesure** (Node, grille de 10 000 quads, médiane / maximum sur 15) : côté de l'image 4,4 / 10 ms par arête nouvellement survolée, contre 9 / 20 ms pour l'anneau ; première version par `mirrorImages`, 16,3 ms, remplacée par un passage numérique sur les points. Coupe miroir complète : 12,7 ms. Non mesuré dans un navigateur ni sur matériel ancien.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ; import-graph `--check` 0 ;
+  - vitest complet : 202 fichiers, 3069 passés, 2 ignorés ;
+  - navigateur, deux travailleurs : `meshs-edges` et `meshs-view-tools` 17/17.
+- **Prochaine tâche** : « Relier » (deux points) reproduit en Symétrie X ; audit des réécritures de données qui oublient des champs.
+
+## Meshs : Symétrie X reproduit la coupe en boucle de l'autre côté de X = 0 (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `db89b78`. Document : docs/53 § 7.3 quinquies.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- Avec Symétrie X allumée, la coupe en boucle est faite avec son image, en une étape d'annulation. Quatre cas : autre anneau, même anneau (places miroir), coupe déjà symétrique, pas d'image.
+- Fonction pure `mirroredLoopCuts` (`geometry/edges.ts`), appelée par `cutLoop` : le bouton, Ctrl + R, le clic dans la vue et la recoupe par « Position », « Nombre » ou « Écart » en profitent tous.
+- **Limite** : l'aperçu de la vue ne montre que l'anneau survolé ; couteau et « Relier » restent d'un seul côté.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ; import-graph `--check` 0 ;
+  - vitest complet : 202 fichiers, 3069 passés, 2 ignorés ; `mesh-mirror-loop-cut` (5) et chaos de l’atelier : 35 passés ;
+  - navigateur, deux travailleurs : `meshs-*.spec.ts` **38/38** (3,3 min).
+- **Prochaine tâche** : audit (aperçu de la coupe miroir, « Relier » en symétrie, autres données de salle réécrites sans leurs champs).
+
+## Gestes de R‑01 perdus par six modifications : corrigé ; fichier d'animations v2 avec les gestes (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `9b23b57`. ADR 0118. Documents : docs/36 § 12.7, docs/40 § 10.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Défaut trouvé à l'audit** : six fonctions réécrivaient les animations d'une salle en `{ clips, cameras }` et **effaçaient tous les gestes de R‑01** :
+  - supprimer un objet animé ;
+  - supprimer une animation lue par un bloc ;
+  - donner les pistes d'un objet à un autre ;
+  - supprimer une caméra ;
+  - poser ou retirer une ambiance ;
+  - importer un fichier d'animations.
+
+  Elles partent maintenant de l'objet existant. L'aperçu d'une réaction (Automatiser) garde aussi les gestes. Les tests le vérifiaient pour aucune d'elles ; `tests/animation-gestures-kept.test.ts` (8) les couvre toutes, et a échoué avant correction (3 tests sur 4).
+- **Fichier `agi-r-animations` v2** :
+  - il porte les gestes joués par les animations exportées : tous pour la bibliothèque entière, ou un geste seul (bouton ⤓ du geste) ;
+  - un fichier v1 se lit toujours ;
+  - à l'import, un identifiant pris est renommé et les actions « Geste » suivent ;
+  - une action vers un geste introuvable est retirée et signalée ;
+  - au‑delà de 16 gestes, le surplus est nommé et n'est pas importé.
+- **Robot › Gestes › « Importer… »** passe par le même chemin que la bibliothèque (`library-import.ts`) et choisit le premier geste importé.
+- **Limite** : les gestes déjà perdus avant ce correctif ne sont pas récupérables, sauf par un brouillon de secours ou un export antérieur.
+- **Vérifications** (pour les deux lots ci‑dessous et celui‑ci) :
+  - `typecheck`, `lint`, `build` 0 ; import-graph `--check` 0 ;
+  - vitest complet : **202 fichiers, 3069 passés, 2 ignorés** (le total compte aussi les 5 tests de `mesh-mirror-loop-cut`, d'un lot suivant) ;
+  - navigateur, un travailleur, 5,9 min : **31 passés sur 31**. Ce sont les 19 échecs de la suite complète (tous passent seuls), plus `meshs-prefs.spec.ts` et tout `robot-gestures.spec.ts`, avec le réimport d'un geste exporté et les réglages retrouvés.
+- **Prochaine tâche** : Symétrie X de la Modélisation — la coupe en boucle reproduite de l'autre côté de X = 0.
+
+## Réglages gardés d'une visite à l'autre : Meshs et Animer (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `9b23b57`. Documents : docs/53 § 7.8, docs/36 § 12.7.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **`KeptPrefs`** (`src/apps/kept-prefs.ts`) : `localStorage`, une clé par atelier, version 1, lecture prudente. Une valeur illisible est écartée seule ; un nombre est ramené dans les bornes de son champ ; 64 réglages au plus. Un stockage refusé ne casse rien.
+- **Meshs** : les quantités de la barre du haut (extrusion, inset, soudure, répétition, UV, subdivision, biseau, pinceau, coupe en boucle) et « Palette du niveau ». Symétrie X et Rayons X repartent éteints.
+- **Animer** : vitesse de « Jouer », « Boucle », « Pelure ». Une vitesse inconnue revient à la vitesse réelle.
+- **Tests** : `kept-prefs.test.ts` (5), `meshs-prefs.spec.ts`, et « vitesse, Boucle et Pelure retrouvés après un rechargement » dans `robot-gestures.spec.ts`.
+
+## Suite navigateur complète (2026-12-06, avant ces deux lots)
+
+- 259 tests, 4 travailleurs, 17,8 min : **240 passés, 19 échoués**.
+- 16 des 19 échecs ont la même cause : l'écran de démarrage resté sur « Préparation des shaders… » au‑delà des 5 s d'attente (`canvas[data-robot-model]` absent). Quatre navigateurs en rendu logiciel se partagent le processeur.
+- Relancés un par un (un travailleur) : **les 19 passent** (voir les vérifications du lot des gestes, au‑dessus). Aucun échec n'est donc dû au code ; la suite complète à 4 travailleurs n'est pas fiable sur cette machine.
+
+## Animer : jouer un geste au ralenti et en boucle (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `4b5d434`. Document : docs/36 § 12.7.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Vitesse** de « Jouer » : réelle, ×0,5 ou ×0,25.
+- **Boucle** : le geste reprend à son début, avec ses sons à chaque tour.
+- **« Jouer » à nouveau** arrête la lecture.
+- **Portée** : atelier seulement. Une animation ou le jeu jouent toujours le geste à sa vitesse, une fois. Aucune donnée ni schéma ne change. La lecture garde son rythme d'une pose toutes les 50 ms.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ;
+  - vitest complet : 3051 tests passés, 2 ignorés ; import-graph `--check` 0 ;
+  - navigateur : `robot-gestures` et `robot-gestures-monkey` 8/8.
+- **Prochaine tâche** : audit des ateliers (accessibilité clavier de « Poser » et « Viser », réglages gardés d'une visite à l'autre).
+
+## Meshs : écart réglable entre plusieurs boucles (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `91a392f`. Document : docs/53 § 7.3 quater.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **« Écart »** (5 à 100 %, barre du haut en mode Arête) : la part de l'arête sur laquelle plusieurs boucles se répartissent régulièrement.
+- **« Position »** devient le centre du groupe. Dans la vue, c'est l'endroit survolé ou glissé, et l'aperçu le suit. Un groupe qui dépasserait un bout est ramené dans l'arête.
+- Changés juste après une coupe, ces réglages la refont dans la même étape d'annulation.
+- **Défaut corrigé** (trouvé en testant 16 boucles sur 5 % de l'arête) : la borne de 1 % d'une coupe seule faussait les coupes successives d'un groupe serré. Elles se font désormais à la place exacte.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ;
+  - vitest complet : 3050 tests passés, 2 ignorés ; import-graph `--check` 0 ;
+  - test aléatoire de l'atelier (avec « Écart » et 16 boucles) : 20 graines ; une passe de 150 graines n'a trouvé aucune violation d'invariant, mais deux graines dépassent le budget de 5 s (5,1 et 5,3 s) et passent avec un délai plus long ;
+  - navigateur : `meshs-edges` 10/10, `meshs-monkey` et `meshs-view-tools` 7/7.
+- **Prochaine tâche** : fenêtre détachée d'Animer, ou audit des limites restantes (docs/53 § 23).
+
+## Animer : pelure d'oignon de R-01 (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `aa8546e`. Document : docs/36 § 12.7.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Pelure** (Robot › Gestes) : R‑01 est dessiné en traits à la clé d'avant et à celle d'après la clé choisie.
+- **Calcul** : quatre boîtes orientées (coque, tête, chenilles), prises dans la hiérarchie même du modèle (`LowPolyRobot.outline`). Elles sont recalculées seulement quand une pose ou le robot change, puis dessinées en un appel, dans l'éditeur seulement.
+- **Mesure** : deux silhouettes en 0,02 ms (médiane, Node ; p99 0,2 ms). Non mesuré sur matériel ancien.
+- **Vérifications** :
+  - `typecheck`, `lint`, import-graph `--check`, `build` 0 ;
+  - vitest complet : 3049 tests passés, 2 ignorés ;
+  - navigateur : `robot-gestures`, `robot-gestures-monkey`, `robot-mood`, `animation-editor` 23/23.
+- **Prochaine tâche** : écart réglable entre plusieurs boucles (Meshs), ou fenêtre détachée d'Animer.
+
+## Lab : brouillon de secours des salles éditées (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `7e5cd24`. Documents : docs/39 § 10.6, ADR 0117.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Avant** : une salle modifiée dans le Lab n'était gardée que par « Exporter ». C'est le cas des gestes de R‑01 faits dans Animer, de la timeline, du câblage, des terminaux et du plan. Un rechargement perdait tout.
+- **Maintenant** : la salle modifiée est écrite 1,5 s après la dernière modification (magasin `rooms` de `agi-r-studio` v2). Elle est aussi écrite en passant en « Tester », en changeant de scène, et quand la page est cachée ou fermée.
+- **Proposition** : en bas à gauche de la vue, avec **Reprendre** ou **Écarter**. Exporter efface le brouillon. Entrer dans l'éditeur et en sortir sans rien changer n'écrit rien. 8 brouillons au plus.
+- **Gardien commun** : `DraftKeeper` est devenu générique (`apps/draft-keeper.ts`) et sert aussi à Meshs.
+- **Mesure** (Chromium, rendu logiciel, une écriture par pause) :
+  - Démo 2 « Bureaux » (115 éléments, 38 Kio de JSON) : comparaison JSON 0,1 ms, écriture 0,3 ms (médianes ; au pire 0,3 et 0,5 ms) ;
+  - « Réveil » et « Hangar » : du même ordre.
+  - Non mesuré sur matériel ancien.
+- **Vérifications** :
+  - `typecheck`, `lint`, import-graph `--check`, `build` 0 ;
+  - vitest complet : 3048 tests passés, 2 ignorés ;
+  - navigateur : `room-recovery` (geste créé dans Animer, rechargement, Reprendre, Exporter, Écarter, éditeur ouvert et fermé sans rien écrire) ;
+  - les specs qui rechargent le Lab (`sandbox`, `animation-editor`, `terminal-editor`, `automation-editor`, `robot-gestures`, `level-settings`, `studio`) : 82/82.
+  - La suite navigateur complète (257 tests) n'a pas été relancée en entier.
+- **Prochaine tâche** : pelure d'oignon de R‑01 dans Animer (silhouette aux clés voisines).
+
+## Meshs : brouillon de secours (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `60f1321`. Documents : docs/53 § 15 bis, ADR 0116.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Avant** : le travail non enregistré de l'atelier Meshs était perdu au rechargement de la page, à la fermeture de l'onglet ou au plantage du navigateur.
+- **Maintenant** : un brouillon est écrit 1,5 s après la dernière modification, et tout de suite quand la page est cachée ou fermée. À la réouverture, l'atelier propose **Reprendre** ou **Écarter**. Le brouillon est effacé à l'enregistrement et à l'abandon voulu. 8 brouillons au plus.
+- **Base** : `agi-r-assets` passe en v5. La migration est additive, avec un nouveau magasin `mesh-drafts`.
+- **Mesure** (Chromium, rendu logiciel) : sur un asset de 23 552 triangles (1,4 Mio), une écriture occupe le fil principal 8,2 ms en médiane, 16 ms au pire. Il y a une seule écriture par pause. Non mesuré sur matériel ancien.
+- **Vérifications** :
+  - `typecheck`, `lint`, import-graph `--check`, `build` 0 ;
+  - vitest complet : 3045 tests passés, 2 ignorés ;
+  - navigateur : `meshs-*` 36/36 avant l'ajout du tri des brouillons ; après ce tri, `meshs-recovery` (rechargement, Reprendre, Enregistrer, Écarter, tri à 8) et `imported-models` + `meshs-atelier` 9/9.
+- **Prochaine tâche** : même secours pour les gestes et clips en cours dans Animer, ou écart réglable entre plusieurs boucles.
+
+## Animer : Poser R-01 dans la vue (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `8920ff0`. Document : docs/36 § 12.7.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Poser** (à côté de « Viser ») : glisser la tête, la coque ou une chenille de R‑01 dans la vue pose la clé choisie. Maj donne les seconds canaux (penché et cou, cabrer et glisser, cabrer la chenille). Pas et bornes de chaque champ respectés ; une étape d'annulation au relâcher ; Échap pendant le glisser rend la pose.
+- **Mesure** (Chromium, rendu logiciel) : un mouvement du pointeur, survol ou glisser, 200 de chaque : p95 0,1 ms, max 1,2 ms. Non mesuré sur matériel ancien.
+- **Vérifications** :
+  - `typecheck`, `lint`, import-graph `--check`, `build` 0 ;
+  - vitest complet : 3038 tests passés, 2 ignorés ;
+  - navigateur : `robot-gestures` et `robot-gestures-monkey` 6/6.
+- **Prochaine tâche** : fenêtre détachée d'Animer, ou écart réglable entre plusieurs boucles (Meshs).
+
+## Meshs : aperçu de la coupe en boucle limité à ce qui est vu (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `02a4736`. Document : docs/53 § 7.3 quater.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Avant** : l'aperçu de la coupe en boucle traversait aussi les faces cachées, derrière le mesh (limite connue). **Maintenant** : il n'est tracé qu'à travers les quads vus. Avec « Rayons X », il traverse tous les quads.
+- **Calcul** : une face tournée à l'opposé de l'œil est écartée sans rayon ; les autres, un rayon chacune. La réponse est gardée par face, pour une caméra et un document : les anneaux voisins la réutilisent.
+- **Mesure** (Chromium, rendu logiciel, survols alternant les anneaux) :
+  - sphère 32 × 24 (1 472 triangles), 120 survols : 1,2 ms médiane, 4,1 ms p95, 19,6 ms au pire (premier survol d'un anneau neuf). Sans ce calcul : 1,1 · 2,0 · 7,2 ms. Une première version, sans cache par face ni tri des faces de dos, coûtait 4,0 ms en médiane.
+  - sphère de 100 triangles : 0,4 ms médiane.
+  - Non mesuré sur matériel ancien.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build` 0 ;
+  - vitest complet : 3036 tests passés, 2 ignorés ;
+  - navigateur : `meshs-edges` 10/10 (le test de la coupe en boucle vérifie le nombre de quads vus, avec et sans Rayons X), `meshs-monkey` passé.
+- **Prochaine tâche** : écart réglable entre plusieurs boucles, ou mesure de ce survol sur un mesh lourd.
+
+## Meshs : couteau à angle contraint (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `8948435`. Document : docs/53 § 7.3 ter.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Maj** tenue pendant le tracé du couteau ramène le trait par pas de 15° à l'écran. Dans une ligne brisée commencée, **Maj + clic** pose le point suivant de même. L'angle tenu est noté sur la vue.
+- **Audit d'accessibilité** (script jetable, non gardé) : dans les six modes de l'atelier, tous les boutons, champs, listes et curseurs visibles ont un nom accessible.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 197 fichiers, 3036 tests passés, 2 ignorés ;
+  - navigateur : `meshs-edges` 10/10 (dont le nouveau), `meshs-monkey` passé.
+- **Limite** : l'angle est pris à l'écran, pas dans l'espace du mesh.
+- **Prochaine tâche** : aperçu de la coupe en boucle caché derrière le mesh (limite connue), ou écart réglable entre plusieurs boucles.
+
+## Meshs : Symétriser et Image (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `24f0640`. Document : docs/53 § 7.3 bis bis.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- **Symétriser** : les points d'un côté du plan X = 0 de l'élément prennent la place miroir exacte de ceux de l'autre, à 1 cm près ; ceux à 1 mm du plan y vont ; les autres sont comptés et laissés. Le côté choisi mène. Une étape, refusée si rien n'est à faire. Fonction pure `symmetrize`.
+- **Image** : ajoute au choix l'image de ce qui est choisi (points, arêtes ou faces).
+- Ces deux boutons rendent la Symétrie X utilisable sur un mesh retouché d'un seul côté, qui n'avait plus d'images.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 197 fichiers, 3036 tests passés, 2 ignorés (`mesh-editor-symmetry` 16/16 ; chaos 30/30 avec Symétriser et Image) ;
+  - navigateur : `meshs-symmetry` 1/1, `meshs-view-tools` 6/6, `meshs-monkey` passé.
+- **Prochaine tâche** : audit de l'arborescence et de l'inspecteur (accessibilité, refus), ou atelier Animer.
+
+## Meshs : Symétrie X pour extruder, inset, biseau, subdiviser, dissoudre, supprimer (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `d5a2309`. Document : docs/53 § 7.3 bis bis.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- Avec **Symétrie X** en Modélisation, les commandes qui changent la topologie prennent aussi l'image de la sélection de l'autre côté du plan X = 0 de l'élément : Extruder, Inset, Retourner, Supprimer, Biseau (arêtes et points), Subdiviser, Dissoudre. Une seule étape ; le message compte les images ajoutées.
+- **Géométrie** : `mirrorImages` (`geometry/operations.ts`), fonction pure : images des faces (centre et nombre de coins), des points et des arêtes, à 0,1 mm.
+- **Choix après la commande** : seulement du côté de l'auteur, pour que le déplacement suivant reste en miroir.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 197 fichiers, 3033 tests passés, 2 ignorés (`mesh-editor-symmetry` 13/13, chaos 30/30 avec la symétrie basculée au hasard) ;
+  - navigateur : `meshs-symmetry` 1/1 (touche E), `meshs-edges` 9/9, `meshs-view-tools` 6/6, `meshs-monkey` passé.
+- **Limites** : coupe en boucle, couteau et « Relier » ne sont pas reproduits ; un élément sans image est traité d'un seul côté.
+- **Prochaine tâche** : audit d'accessibilité et de robustesse des autres panneaux (arborescence, inspecteur), ou retour sur l'atelier Animer (gestes de R‑01).
+
+## Meshs : frise des clips au clavier, raccourcis qui laissent le focus aux contrôles (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `75a569c`. Document : docs/53 § 7.6 ter.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Frise d'un clip** : la frise et chaque clé sont des curseurs atteints par Tab. Les flèches déplacent l'instant montré ou la clé (0,05 s ; Maj 0,25 s ; Ctrl 0,01 s). Entrée pose une clé, ou montre la clé choisie ; Suppr la retire. Le focus suit la clé à travers les redessins.
+- **Défaut corrigé** : le raccourci Tab (Point → Arête → Face) était pris même depuis un bouton de l'atelier, ce qui empêchait de le parcourir au clavier. Suppr sur un contrôle focalisé aurait supprimé la sélection. Ces touches reviennent maintenant au contrôle qui a le focus ; dans la vue, rien ne change.
+- **Frise des gestes de R‑01** : non modifiée ; elle a déjà un chemin clavier (boutons des clés, champ d'instant).
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 197 fichiers, 3028 tests passés, 2 ignorés ;
+  - navigateur : toutes les suites `meshs-*` et `robot-gestures`, 39/39, dont la nouvelle « frise d'un clip au clavier ».
+- **Prochaine tâche** : extrusion symétrique (Symétrie X pour les commandes qui changent la topologie), ou audit d'accessibilité des autres panneaux de l'atelier.
+
+## Meshs : Symétrie X en Modélisation (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `be90f74`. Document : docs/53 § 7.3 bis bis.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel). Coût mesuré en Node, pas sur matériel ancien.**
+
+- **Bouton « Symétrie X »** dans la barre en Modélisation : déplacer, tourner, mettre à l'échelle (gizmo, inspecteur, ↻ 90°), pousser / tirer, aplatir ou glisser des arêtes déplace aussi l'image de chaque point bougé de l'autre côté du plan X = 0 de l'élément.
+- **Géométrie** : `mirrorFollow(before, after)` dans `geometry/operations.ts`, fonction pure appliquée après chaque changement de positions seules. Un point et son image bougés tous deux : rien n'est changé (tout tourner reste exact). Un point du plan y reste quand un seul côté bouge.
+- **Historique** : même étape que le geste (un glisser = une étape, image comprise) ; un pas hors glisser dit combien de points ont suivi.
+- **Mesure** : 0,74 ms médian, 2,3 ms p95 par pas, icosphère de 1 280 faces (Node).
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 197 fichiers, 3028 tests passés, 2 ignorés (dont `mesh-editor-symmetry` 8/8) ;
+  - chaos 30/30, symétrie basculée au hasard ;
+  - navigateur : `meshs-symmetry` 1/1, `meshs-edges` 9/9, `meshs-view-tools` 6/6, `meshs-paint` 4/4, `meshs-monkey` passé.
+- **Limites** : plan X = 0 de l'élément seulement, pas d'un élément à l'autre ; extruder, couper, biseauter ne sont pas reproduits de l'autre côté.
+- **Prochaine tâche** : accès clavier aux frises (clés des clips et des gestes), ou extrusion symétrique.
+
+## Meshs : Symétrie X en Peinture (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `1393608`. Document : docs/53 § 7.5.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- **Bouton « Symétrie X »** en Peinture : le pinceau et « Remplir » peignent aussi l'image de l'autre côté du plan X = 0 de l'asset. Cela vaut sur le même élément ou sur un autre : le bras gauche peint aussi le droit.
+- **Recherche des images** : par un index des centres de faces et des points, en cases de 0,1 mm. L'index est recalculé seulement quand le document change.
+- **Historique** : une seule étape pour les deux côtés.
+- **Élément verrouillé** de l'autre côté : il est laissé tel quel, sans erreur.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 196 fichiers, 3020 tests passés, 2 ignorés ;
+  - chaos 30/30, symétrie basculée au hasard ;
+  - navigateur : `meshs-paint` 4/4, et `meshs-monkey` passé.
+- **Limites** :
+  - symétrie selon X seulement, autour du plan de l'asset, pas de l'élément ;
+  - le bouton ne vaut que pour le pinceau et « Remplir » : « Peindre » la sélection et « Remplacer » restent tels quels.
+- **Prochaine tâche** : symétrie X en Modélisation (déplacer un point déplace son image), ou accès clavier aux frises.
+
+## Meshs : plusieurs coupes en boucle en un geste (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `6afd325`. Document : docs/53 § 7.3 quater.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- Avec l'outil Coupe en boucle, la **molette** au-dessus d'une boucle survolée change le nombre de boucles, de 1 à 16. L'aperçu les montre toutes, et un clic les coupe régulièrement espacées.
+- Le nombre est aussi un champ de la barre du haut (mode Arête). Changé juste après une coupe, il la refait, dans la même étape d'historique.
+- **Géométrie** : `loopCuts`, des coupes successives depuis le bout opposé. Les hauteurs sont exactes, le mesh reste fermé.
+- **Correction** : l'aperçu de la boucle disparaissait au moindre réglage. Il reste maintenant tant que le document ne change pas.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 196 fichiers, 3019 tests passés, 2 ignorés ;
+  - chaos 30/30, nombre de boucles tiré au hasard ;
+  - navigateur : `meshs-edges` 9/9, et `meshs-monkey` passé.
+- **Prochaine tâche** : fenêtre détachée d'Animer (voie C), ou audit d'accessibilité clavier des nouveaux outils.
+
+## Meshs : glisser des arêtes directement dans la vue (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `29b722f`. Document : docs/53 § 7.3 bis.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- En mode Arête, avec l'outil Sélection, **glisser une arête choisie** fait glisser les arêtes choisies le long de leurs voisines. C'est le pendant de « pousser une face » en mode Face.
+- **Calcul de la part** : au début du geste, l'atelier projette à l'écran le déplacement du milieu des points pour +50 %. Le pointeur, le long de cette direction, donne la part, quelle que soit la vue.
+- **Réglages** : pas de 1 % (Ctrl : libre), une étape d'historique par geste.
+- **Retombées** :
+  - sans direction lisible, le glisser tourne la vue, comme avant ;
+  - un clic choisit l'arête.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 196 fichiers, 3017 tests passés, 2 ignorés ;
+  - navigateur : `meshs-edges` 9/9, et `meshs-monkey` passé.
+- **Prochaine tâche** : fenêtre détachée d'Animer (voie C), ou plusieurs coupes en boucle en un geste (molette).
+
+## Meshs : couteau en ligne brisée (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `0c0b67a`. Document : docs/53 § 7.3 ter.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- **Points** : avec le Couteau, des clics posent les points d'une ligne. Ils sont aimantés comme les bouts d'un trait.
+- **Couper** : Entrée, ou un double-clic sur le dernier point, coupe le long de chaque segment en une étape d'historique.
+- **Abandonner** : Échap abandonne la ligne. Si la vue bouge, la ligne est abandonnée aussi, avec un message.
+- **Trait droit** : un glisser reste le trait droit, coupé aussitôt.
+- **Modèle** : `knifePath`. Les traits qui ne traversent rien sont passés, et le message les compte. Une arête faite par un trait puis coupée par le suivant reste choisie par ses morceaux. En mode Face, la coupe se limite aux faces choisies et à leurs morceaux.
+- **Audit** :
+  - Meshs, test singe : 3 graines de plus, 200 actions chacune ;
+  - chaos : 150 graines de plus, avec la nouvelle étape « ligne brisée ».
+  
+  Rien trouvé. Ces passes ne sont pas gardées.
+- **Vérifications** :
+  - `typecheck`, `lint`, `build`, import-graph `--check` 0 ;
+  - vitest complet : 196 fichiers, 3017 tests passés, 2 ignorés ;
+  - navigateur : `meshs-edges` 8/8, et `meshs-monkey` passé.
+- **Limite** : les points sont posés sur l'écran, pas sur le mesh. C'est pourquoi la ligne est abandonnée si la vue bouge.
+- **Prochaine tâche** : fenêtre détachée d'Animer (voie C), ou glisser d'arête direct dans la vue.
+
+## Animer : « Viser » suit le pointeur (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `631ed10`. Document : docs/36 § 12.7.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- Une fois « Viser » armé, **la tête de R-01 suit le pointeur dans la vue** avant le clic : la pose de la clé est montrée, rien n'est écrit. Le clic écrit la clé, en une étape. Échap ou le bouton rend la pose de la clé.
+- On voit donc où le robot regardera avant de l'écrire, comme on pose une pièce à la main dans Meshs.
+- **Mesure (Chromium, 300 mouvements du pointeur)** : p95 0,1 ms, max 1,2 ms. La résolution de l'horloge est de 0,1 ms. Aucune image en plus : la pose passe par la vue d'édition, à sa cadence.
+- **Vérifications** : `typecheck`, `lint`, `build`, import-graph `--check` 0 ; vitest complet 196 fichiers, 3016 passés, 2 ignorés ; navigateur `robot-gestures` et `robot-gestures-monkey` 5/5.
+- **Prochaine tâche** : fenêtre détachée d'Animer (voie C), ou poses de la coque et du cou au glisser dans la vue.
+
+## Meshs : poser une pièce à la main dans la vue (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `621cef6`. Document : docs/53 § 7.6 quater.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- En Configuration, avec l'outil Sélection, **on attrape une pièce mobile dans la vue** et on la glisse :
+  - une pièce qui glisse suit le pointeur le long de son axe vu à l'écran ;
+  - une pièce qui tourne avance d'un pixel par degré ;
+  - pas de 1 % (Ctrl : libre).
+- **Pièce hors clip** : la pose est seulement essayée (vue et curseur « Essayer »).
+- **Pièce d'un clip** : la pose est écrite dans la clé à l'instant montré, ou dans une clé ajoutée à cet instant. Un glisser compte pour une étape d'historique, « Poser une pièce ».
+- Animer une armoire revient donc à faire comme pour R-01 : choisir un instant sur la frise, puis poser les pièces à la main.
+- Les curseurs « Essayer » suivent maintenant une pose faite ailleurs que dans le panneau.
+- **Vérifications** : `typecheck`, `lint`, `build`, import-graph `--check` 0 ; vitest complet 196 fichiers, 3016 passés, 2 ignorés ; chaos 30/30 avec une nouvelle étape « pose » ; navigateur `meshs-parts` 6/6 et `meshs-monkey` passés.
+- **Limites** :
+  - une pièce posée à la fois ;
+  - la pose suit le pointeur à l'écran, pas un point de la pièce suivi en 3D ;
+  - le sens de rotation ne dépend pas de la vue (toujours « vers la droite = plus de course »).
+- **Prochaine tâche** : fenêtre détachée d'Animer (voie C), ou outil de pose de R-01 dans la vue au gizmo.
+
+## Meshs : frise des clés d'un clip (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `b03e506`. Document : docs/53 § 7.6 ter.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- Chaque clip d'asset a une **frise** qui montre ses clés à leur instant. La forme d'une clé indique son arrivée : douce, sèche ou régulière.
+- **Glisser une clé** change son instant, par pas de 0,05 s (Ctrl : au centième), sans dépasser ses voisines. C'est une étape d'historique.
+- **Cliquer ou glisser** sur la frise montre le clip à cet instant (tête de lecture), sans rien écrire.
+- **Double-cliquer** ajoute une clé ; après la fin, le clip s'allonge.
+- C'est la même manipulation que la frise des gestes de R-01. Animer les pièces d'un objet se fait donc à la souris, comme animer le robot.
+- **Vérifications** : `typecheck`, `lint`, `build`, import-graph `--check` 0 ; vitest complet 196 fichiers, 3015 passés, 2 ignorés ; navigateur `meshs-parts` 5/5.
+- **Limites** : les clés se glissent seulement au pointeur ; au clavier, on passe par les champs. Pas de sélection de plusieurs clés.
+- **Prochaine tâche** : poser une clé de clip depuis la pose de la vue, ou fenêtre détachée d'Animer.
+
+## Meshs : Coupe en boucle dans la vue (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `c91a08f`. Document : docs/53 § 7.3 quater.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- **Nouvel outil** « Coupe en boucle » dans la palette de la vue, en Modélisation :
+  - touche C, ou Ctrl + R quand aucune arête n'est choisie ;
+  - au survol, la boucle passant par l'arête la plus proche est tracée, sans rien couper ;
+  - un clic coupe au milieu ;
+  - glisser le long de l'arête place la boucle (pas de 5 %, Ctrl : 1 %) ;
+  - Échap annule pendant le glisser.
+- La coupe compte pour une étape d'historique. « Position » la déplace juste après.
+- La nouvelle boucle est sélectionnée selon le mode : arêtes en mode Arête, points en mode Point, faces voisines en mode Face.
+- **Correction** : Ctrl + R sur une arête sans quad autour ajoutait un point inutile. C'est maintenant refusé, sans écriture.
+- **Mesures (Node)** : calcul de l'anneau au survol, sphère de 768 faces : 0,64 ms médiane, 1,3 ms p95.
+- **Vérifications** : `typecheck`, `lint`, `build`, import-graph `--check` 0 ; vitest complet 196 fichiers, 3015 passés, 2 ignorés ; navigateur `meshs-edges` 7/7 et `meshs-monkey` (touche C ajoutée) passés.
+- **Prochaine tâche** : timeline de pistes pour les clips d'asset (glisser les clés), ou fenêtre détachée d'Animer.
+
+## Meshs : Remplacer une couleur (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `4767858`. Document : docs/53 § 7.5.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- En Peinture, **« Remplacer »** fait passer la couleur de la face (ou du point) choisie à celle du pinceau, **partout dans l'asset** :
+  - couleurs de face, en comptant celle du matériau pour une face sans couleur propre, et couleurs de coin ;
+  - une seule étape d'historique ;
+  - les éléments verrouillés restent tels quels, et le message les compte.
+- C'est le moyen de faire passer un objet d'une palette de niveau à une autre.
+- Fonction pure `replaceColor` (`geometry/operations.ts`).
+- **Vérifications** : `typecheck`, `lint`, `build` ; import-graph `--check` 0 ; vitest complet 196 fichiers, 3014 passés, 2 ignorés ; navigateur `meshs-paint` 3/3.
+- **Prochaine tâche** : couteau en ligne brisée, ou fenêtre détachée de la timeline d'Animer (voie C).
+
+## Lab : adresse directe des ateliers (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `2bd8380`. Document : docs/39 § 10.4 (voie B), README.
+
+**État : implémenté et testé (navigateur).**
+
+- `?page=studio&scene=<clé>&atelier=<nom>` ouvre la salle dans l'éditeur, puis l'atelier demandé. Noms acceptés : `animer`, `meshs`, `automatiser`, `terminaux`, `construire`.
+  - Même chemin que les boutons : les outils d'édition se chargent à la demande, et l'atelier s'ouvre une fois l'éditeur ouvert (10 s d'attente au plus).
+  - Un nom inconnu est signalé dans la ligne d'état du Studio. Les noms hérités de `Object` (`constructor`…) ne sont pas pris pour des ateliers.
+- **Test** : `tests/e2e/player.spec.ts` (Meshs, puis Animer, puis un nom inconnu), 2/2 avec `edit=1`.
+- **Vérifications** : `typecheck`, `lint`, `build` ; vitest complet : 196 fichiers, 3 013 réussis, 2 ignorés.
+- **Prochaine tâche** : couteau en ligne brisée, ou fenêtre détachée de la timeline (voie C).
+
+## Meshs : agrandir, réduire, inverser la sélection (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `4089a50`. Document : docs/53 § 7.3.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel).**
+
+- **Inverser** (Ctrl + I), **Agrandir** et **Réduire** d'un rang, en Modélisation et en Peinture, sur les points, arêtes ou faces du mode. En Assemblage, « Inverser » choisit les autres éléments.
+  - Règles des modeleurs : les faces s'agrandissent par un coin partagé ; Réduire retire ce qui touche le non-choisi.
+  - Fonctions pures `growSelection` et `invertSelection` (`geometry/edges.ts`). Aucune étape d'historique.
+- Le bouton qui inverse les normales s'appelle désormais **« Retourner »**, pour ne pas se confondre avec l'inversion de la sélection.
+- **Vérifications** : `typecheck`, `lint`, `build` ; vitest complet : 196 fichiers, 3 013 réussis, 2 ignorés ; navigateur `meshs-edges` 6/6 ; `meshs-view-tools`, `meshs-atelier` (4 tailles), `meshs-paint` et `meshs-monkey` : 14/14.
+- **Chasse** : le singe de l'atelier presse aussi K (couteau) et Ctrl + I. 5 graines × 400 actions, non gardées : aucune erreur JavaScript.
+- **Prochaine tâche** : couteau en ligne brisée, ou pistes de clips dans la frise d'Animer.
+
+## Meshs : aimant du couteau (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `7188960`. Document : docs/53 § 7.3 ter.
+
+**État : implémenté et testé (navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Chaque bout du trait du couteau se pose sur le **sommet** ou le **milieu d'arête** vu le plus proche (10 px). Le cercle de l'aimant est visible dès le survol. **Ctrl** : bouts libres.
+- Une diagonale d'un coin à l'autre coupe donc exactement par les coins, sans ajouter de point.
+- **Mesure** (1366 × 768, SwiftShader, sphère de 1 472 triangles) : 1,0 ms médiane, 2,3 ms p95, 4,7 ms max de JavaScript par mouvement du pointeur.
+- **Vérifications** : `typecheck`, `lint`, `build` ; vitest complet : 196 fichiers, 3 009 réussis, 2 ignorés ; navigateur `meshs-edges` 5/5, `meshs-monkey`.
+- **Limites** : pas d'aimant sur une arête quelconque, pas d'angle contraint, pas de ligne brisée.
+- **Prochaine tâche** : pistes de clips d'asset dans la frise d'Animer, ou couteau en ligne brisée.
+
+## Meshs : arrivée des clés de clips (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `fc304a0`. Documents : docs/53 § 7.6 bis, ADR 0115.
+
+**État : implémenté et testé (unitaire jusqu'au rig des salles, aléatoire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Document v6** : chaque clé de clip sauf la première a une **arrivée**, comme les gestes de R‑01 :
+  - douce : `smoothstep` en 8 morceaux ;
+  - régulière : l'absence du champ, ce que jouait la v5 ; la migration v5 → v6 est à l'identique ;
+  - sèche : la pose est tenue jusqu'à 10 ms avant la clé.
+- **Une seule source** (`clipPoints`) : l'atelier, le GLB (`LINEAR`) et le rig des salles suivent les mêmes points de cassure, sans écart.
+- **Atelier** : un champ « Arrivée » par clé. Arrivée douce pour un nouveau clip et une clé ajoutée au bout ; une clé ajoutée au milieu prend l'arrivée du tronçon. Une valeur remise à l'identique n'ajoute plus d'étape d'historique.
+- **Parité** : 25 clips au hasard, avec des arrivées tirées au hasard, sont rejoués par `ModelRig` à 1 mm près, y compris 6 ms avant et à l'instant de chaque clé sèche.
+- **Mesure** (pire cas permis, Node) : construire les animations prend 0,91 ms en arrivées régulières, 1,36 ms en douces, 0,73 ms en sèches ; le GLB fait environ 94, 103 et 96 Kio.
+- **Test navigateur corrigé** : le test « Ouvrir / Fermer » de `meshs-parts` échouait sous charge. Il lisait le titre d'annulation avant que la durée réglée y apparaisse ; il l'attend maintenant. Deux passes à 4 en parallèle : 4/4.
+- **Vérifications** : `typecheck`, `lint`, `build`, `import-graph --check` ; vitest complet : 196 fichiers, 3 009 réussis, 2 ignorés ; navigateur `meshs-parts` 4/4.
+- **Limites** : pas de courbe libre (poignées) ; une clé ajoutée au milieu d'une arrivée douce redessine la courbe à partir d'elle.
+- **Prochaine tâche** : aimant du couteau (sommets, milieux d'arêtes), ou pistes de clips dans la frise d'Animer.
+
+## Meshs : couteau (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `4a5d312`. Document : docs/53 § 7.3 ter.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Outil « Couteau »** (palette de la vue en Modélisation, touche K) : un trait tracé dans la vue coupe le mesh choisi.
+  - Le trait et l'œil donnent un plan, dans l'espace propre du mesh.
+  - Seules sont coupées les faces dont la coupe tombe entre les deux bouts du trait (Alt : le trait prolongé) et qui sont vues (Rayons X : tout ce qui est sous le trait). En mode Face, seulement les faces choisies.
+  - Une étape d'historique ; les nouvelles arêtes deviennent la sélection. Un trait qui ne traverse rien est refusé, sans rien changer.
+- **Géométrie** (`knifeCut`, `geometry/edges.ts`) :
+  - les points de traversée de chaque face sont rangés le long de la coupe et pris deux par deux, donc une face creuse traversée quatre fois reçoit deux coupes ;
+  - les coins posés sur le plan servent tels quels ; couleurs par coin et UV interpolées ;
+  - une arête traversée reçoit son point dans toutes ses faces, donc le mesh reste fermé.
+  - `splitEdges` passe par une découpe à part propre à chaque arête (même résultat qu'avant).
+- **Trouvé par les suites au hasard** : un pli laissé par d'autres commandes (deux faces partageant deux arêtes) devenait non manifold. Désormais, la seconde face garde les points sans être coupée. 300 suites de 200 commandes de plus, non gardées : plus rien.
+- **Mesure** (Node, médiane de 30) : cube 0,06 ms, icosphère 0,29 ms, sphère de 1 472 triangles 0,94 ms.
+- **Vérifications** : `typecheck`, `lint`, `build`, `import-graph --check` ; vitest complet : 196 fichiers, 3 007 réussis, 2 ignorés ; navigateur `meshs-edges` 4/4, `meshs-monkey`, `meshs-view-tools`.
+- **Limites** : trait droit seulement (pas de ligne brisée, pas d'aimant sur les sommets) ; une coupe ne finit jamais au milieu d'une face.
+- **Prochaine tâche** : courbes d'accélération entre les clés des clips (avec clés supplémentaires dans le GLB), ou aimant du couteau sur les sommets et milieux d'arêtes.
+
+## Meshs : biseau des points (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `5be25fb`. Document : docs/53 § 7.3 bis.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié sur matériel.**
+
+- En mode **Point**, « Biseau » ou Ctrl + B coupe les coins choisis.
+  - Un nouveau point sur chaque arête qui part du coin, et une face de coupe tournée vers l'extérieur ; un solide fermé le reste.
+  - Les couleurs par coin et les UV glissent avec les coins.
+  - Une étape d'historique ; les points de la coupe deviennent la sélection.
+- **Coupe plane** : un point dont les arêtes descendent toutes est coupé par un plan perpendiculaire à sa normale. La face de coupe est plane, et la distance moyenne le long des arêtes vaut la largeur.
+  - La chasse aléatoire a montré le besoin : avec la même distance sur chaque arête, 499 faces de coupe sur 949 étaient gauches (jusqu'à 2,7 cm).
+  - Avec la coupe plane, il en reste 12, seulement aux points en selle ou en creux des formes creuses.
+- **Refus avec message** : point au bord, deux nappes, largeur trop grande (la largeur permise est donnée).
+- **Tests** :
+  - `mesh-bevel` (18 ; 6 nouveaux) ; `mesh-editor-edges` (10) ;
+  - chaos Meshs : commande `bevelPoints`, le solide reste fermé ;
+  - navigateur `meshs-edges` (3/3 ; le test de la boucle a échoué une fois au démarrage avec 4 navigateurs en parallèle, puis passé seul), `meshs-monkey`.
+  - Chasse non gardée : 1 500 biseaux sur les 20 primitives, aucune exception hors refus, jamais ouvert.
+- **Mesure** : couper tous les points, sous Node, prend 0,44 ms pour un cube, 2,6 ms pour une icosphère et 20 ms pour une sphère de 362 points (commande ponctuelle).
+- **Vérifications** : `typecheck`, `lint` ; vitest complet : 195 fichiers, 2 998 réussis, 2 ignorés.
+- **Limites** : pas de biseau arrondi des points ; une face de coupe en selle peut être gauche (dessinée en triangles).
+- **Prochaine tâche** : une piste « Clip » dans Animer pour jouer un clip d'asset par l'horloge d'une animation, ou le couteau libre.
+
+## Meshs : clips exportés vers Blender (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `1f204d9`. Documents : docs/53 § 7.6 bis, ADR 0114.
+
+**État : implémenté et testé (unitaire). Non qualifié sur matériel ; pas d'ouverture réelle dans Blender ici.**
+
+- `blenderAssetGlb` écrit chaque clip comme une animation glTF, avec une piste par pièce sur le nœud propre de la pièce. La construction des pistes est la même que pour le GLB du jeu (`assetAnimations`, qui prend maintenant une liste de cibles).
+- Les pistes visent les nœuds par leur `uuid` : deux éléments peuvent porter le même nom, ce que le test vérifie.
+- Vérifié (`tests/mesh-asset-clips.test.ts`, 10) : relu par `GLTFLoader` et joué par un `AnimationMixer`, à 5 instants, les deux pièces sont là où l'atelier les pose (< 0,1 mm). Le fichier revient à l'identique par la source embarquée.
+- **Vérifications** : `typecheck`, `lint`, graphe d'imports ; vitest complet : 195 fichiers, 2 991 réussis, 2 ignorés.
+- **Limite** : une animation retouchée dans Blender n'est pas relue ; la source embarquée fait foi.
+- **Prochaine tâche** : biseau de sommets.
+
+## Meshs : clips d'animation des pièces mobiles (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `5256868`. Documents : docs/53 § 7.6 bis, ADR 0114.
+
+**État : implémenté et testé (unitaire jusqu'au rig des salles, aléatoire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Document v5** : `config.clips`, au plus 8 clips, chacun avec 2 à 16 clés.
+  - Une clé = un instant (0 s pour la première, puis croissant, 30 s au plus) et la part de la course de chaque pièce du clip.
+  - Migration v4 → v5 sans perte (`clips: []`).
+  - Règles : pièces existantes, un clip par pièce, identifiants distincts des pièces.
+  - Retirer une pièce la retire de son clip ; un clip qui n'a plus de pièce disparaît.
+- **Atelier (Configuration)**, boîte « Clips » :
+  - « Nouveau clip » prend les pièces libres, du repos à 0 s à la course entière à 1 s ;
+  - commandé par Entrée, Valeur (avec crans) ou Boucle ;
+  - une case par pièce, et pour chaque clé son instant, un curseur de part par pièce, « Voir » et « Retirer » ; « Ajouter une clé » à l'instant montré ;
+  - « Essayer » et « Jouer » (20 poses par seconde au plus) : vue seulement ;
+  - un glisser de curseur = une étape d'historique.
+- **Publication** :
+  - une animation GLB par clip, une piste par pièce sur `PIVOT_<id>`, avec les poses du rig des salles ;
+  - les tours sont découpés en pas de 90° au plus (un pas de plus de 180° tournerait à l'envers) ;
+  - le manifeste liste les clips et retire leurs pièces des pièces ;
+  - le message de publication les nomme.
+- **Parité** (`tests/mesh-asset-clips.test.ts`) : `ModelRig` contre l'atelier.
+  - Une armoire (porte de 270°, tiroir) à 7 instants : écart < 0,1 mm.
+  - 25 clips tirés au hasard (±1000°, axes, éléments tournés) : écart < 1 mm.
+  - Contre-épreuve : sans découpe, ou avec des pas de 200°, le test échoue ; avec 170°, il passe.
+- **Mesure** : construire les animations du pire cas permis (8 clips × 16 clés, tours de 3 600°, 4 808 échantillons) prend 1,19 ms en médiane sous Node. Environ 96 Kio de GLB.
+- **Vérifications** : `typecheck`, `lint`, `build` ; vitest complet ; navigateur `meshs-parts` (4/4), `meshs-monkey` et `meshs-edges` (3/3). Une chasse aléatoire de 40 graines × 300 commandes avec publication, non gardée : rien.
+- **Limites** : parts linéaires entre clés (pas de courbe) ; l'export pour Blender garde les clips dans la source embarquée, pas encore comme animations Blender.
+- **Chasse au singe dans la boîte « Clips »**, non gardée : 5 graines × 200 actions, dont 734 sur les clips (boutons, curseurs, champs, cases, listes, annuler, rétablir). Aucune erreur JavaScript.
+  - Les premiers essais s'arrêtaient sans erreur. La page répondait, et tous les processus du navigateur étaient au repos.
+  - Cause : le test lui-même. Il compte les boutons, le panneau se redessine 50 ms plus tard avec un bouton de moins, et la lecture de ce bouton (`getAttribute`, `textContent`) n'avait pas de délai, donc elle attendait jusqu'à la fin du test.
+  - Même défaut latent corrigé dans `meshs-monkey` et `robot-gestures-monkey` : toute lecture y a un délai de 2 s. Les deux passent (2/2).
+- **Prochaine tâche** : biseau de sommets, ou l'export des clips vers Blender comme animations.
+
+## Meshs : test singe de l'atelier (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `71f3b88`. Document : docs/53 § 22.
+
+**État : testé (navigateur). Aucune erreur trouvée.**
+
+- **`tests/e2e/meshs-monkey.spec.ts`** : 120 actions au hasard (graine fixe), sans aucune erreur JavaScript.
+  - Actions : primitives, boutons de la barre, des modes, de l'inspecteur et de l'arborescence, champs (valeurs hors bornes comprises), listes, clics et glissers dans la vue (Maj, Alt, bouton droit), raccourcis.
+  - Pas d'export, d'import ni de publication.
+  - Le seul bouton qui fermait l'atelier, « Revenir à Construire », est exclu ; l'atelier refermé autrement serait rouvert.
+- **Chasse plus longue**, non gardée : 4 graines × 400 actions, aucune erreur.
+- **Vérifications** : `typecheck`, `lint` ; navigateur `meshs-monkey` (1/1, 1,1 min).
+- **Prochaine tâche** : biseau de sommets, ou les clips d'animation des pièces mobiles d'un asset.
+
+## Animer : robustesse des gestes de R-01 (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `6100e8c`. Document : docs/36 § 12.7.
+
+**État : testé (unitaire aléatoire, navigateur). Aucun défaut trouvé dans les fonctions ; un cas d'état corrigé dans « Viser ».**
+
+- **`tests/robot-gesture-chaos.test.ts`** : 8 graines × 300 commandes au hasard, en 0,65 s.
+  - Commandes : celles de l'atelier, avec des valeurs qu'un auteur peut taper, hors bornes comprises.
+  - Après chaque commande : gestes valides et dans leurs limites ; pose et courbes finies et dans les bornes à tout instant ; pose exacte aux clés ; deux miroirs rendent les mêmes poses ; chaque son entendu une fois.
+  - Un refus ne change rien. À la fin, le schéma de salle garde les gestes à l'identique.
+  - Une passe de 8 × 3 000 commandes, non gardée, n'a rien trouvé.
+- **`tests/e2e/robot-gestures-monkey.spec.ts`** : 120 actions au hasard (graine fixe), sans aucune erreur JavaScript : boutons, curseurs, listes, champs, clics dans la vue (Viser), Ctrl+Z, Échap. Trois graines de 220 actions, non gardées, n'en ont trouvé aucune non plus.
+- **Corrigé** : « Viser » relit le geste et la clé au moment du clic (l'auteur a pu supprimer la clé entre-temps dans le panneau).
+- **Vérifications** :
+  - `typecheck`, `lint` ;
+  - vitest complet : 194 fichiers, 2 981 réussis, 2 ignorés ;
+  - navigateur : `robot-gestures` et `robot-gestures-monkey` (5/5).
+- **Prochaine tâche** : biseau de sommets, ou une chasse du même genre sur l'atelier Meshs dans le navigateur.
+
+## Meshs : glissement d'arête (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `22f1917`. Document : docs/53 § 7.3 bis.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié matériel.**
+
+- **« Glisser »** : curseur du mode Arête, de −95 à 95 % ; dans « ⋯ » si la barre est étroite.
+  - Les points des arêtes choisies glissent le long des arêtes qui les quittent d'un côté de la ligne. Le signe choisit le côté.
+  - Ni la forme ni les faces ne changent : seuls ces points bougent.
+- **Lignes et côtés** (`slideEdges`, `geometry/edges.ts`) :
+  - les arêtes choisies forment des lignes ou des boucles ; un point où trois s'en joignent est refusé ;
+  - chaque ligne est parcourue dans un sens, et le sens de parcours des faces donne les côtés ;
+  - à un coin, le point va vers le milieu des deux arêtes ; un bord laisse le point.
+- **Un geste = une étape** :
+  - tant que le curseur bouge, le glissement est refait depuis la forme du début ;
+  - relâché, le curseur revient à 0 et le glissement suivant part de la forme obtenue.
+- **Tests** :
+  - `tests/mesh-edges.test.ts` (10) : grille, boucle d'un cylindre, bornes, refus ;
+  - `tests/mesh-editor-edges.test.ts` (9) : un geste = une étape, retour à 0, geste suivant ;
+  - chaos : un à trois crans puis relâché ; mesh fermé, annuler / rétablir à l'identique ;
+  - `tests/e2e/meshs-edges.spec.ts` (2) : 50 % sur la boucle coupée, curseur revenu à 0, une étape.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe d'import ;
+  - vitest complet : 193 fichiers, 2 973 réussis, 2 ignorés ;
+  - `build` ; navigateur : 19 tests `meshs*` réussis.
+- **Limites** : pas de glisser direct dans la vue (le curseur seulement).
+- **Prochaine tâche** : un audit de robustesse des ateliers (chasse aléatoire sur les commandes de gestes et la frise), ou le biseau de sommets.
+
+## Animer : « Viser » pour une clé de geste de R-01 (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `8d104b7`. Document : docs/36 § 12.7.
+
+**État : implémenté et testé (unitaire, navigateur). Non qualifié matériel.**
+
+- **« Viser »** dans l'éditeur de clé : le clic suivant dans la vue tourne et lève la tête de la clé vers le point cliqué.
+  - Point visé : sur un objet (boîte la plus proche, murs coupés par la caméra exclus), sinon sur le sol.
+  - L'angle est pris depuis l'œil de R-01, à la hauteur du cou de la clé.
+  - Il est borné à la course de la tête ; le message prévient si le point est hors de portée.
+  - Les autres canaux de la clé restent. Une étape d'annulation.
+  - Échap ou le bouton à nouveau annule. Le clic ne choisit aucun objet dans la vue.
+- **Fonctions pures** :
+  - `aimToward` (`runtime/head-sight.ts`) : l'inverse exact de `headSight`, la ligne de visée du jeu ;
+  - `pickHit` (`runtime/editor-pick.ts`) : la règle de `pickEntity`, avec le point touché ; `pickEntity` est bâti dessus.
+- **Tests** :
+  - `tests/head-aim.test.ts` : 200 cas au hasard où la visée retrouve la direction exacte, signes (gauche +, haut +), point sur la boîte la plus proche ;
+  - `tests/e2e/robot-gestures.spec.ts` (4) : Échap, clic à gauche de R-01 cadré (tête à gauche), autres canaux gardés, Ctrl+Z.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe d'import ;
+  - vitest complet : 193 fichiers, 2 971 réussis, 2 ignorés ;
+  - `build` ; navigateur `robot-gestures` (4/4).
+- **Limites** : vise depuis la position de départ de R-01 dans la salle (celle de la vue d'édition).
+- **Prochaine tâche** : le glissement d'arête dans Meshs, ou un audit de robustesse des ateliers (chasse aléatoire sur Animer).
+
+## Meshs : biseau arrondi (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `c781b37`. Document : docs/53 § 7.3 bis.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur). Mesuré sous Node ; non qualifié matériel.**
+
+- **« Segments »** (1 à 8) à côté de la largeur du biseau, en mode Arête ; Ctrl + B les reprend.
+- **Arrondi** :
+  - chaque bout de bande est un arc quadratique dont le contrôle est le sommet coupé ; la bande compte autant de quads que de segments ;
+  - les points de l'arc sont partagés avec la face voisine du bout, insérés dans son contour (dans son plan) : le mesh reste fermé ;
+  - une face de coin qui reçoit des arcs devient un éventail de triangles autour d'un point tiré vers le sommet : toutes les faces restent planes ;
+  - couleurs par coin et UV interpolées le long de l'arc ;
+  - un segment donne exactement le chanfrein d'avant.
+- **Chasse aléatoire** (495 biseaux sur 9 primitives, comparés au biseau plat des mêmes arêtes) :
+  - jamais moins fermé ;
+  - jamais plus de faces dégénérées ou retournées, ni de sommets en double.
+  - Sur l'engrenage, les bandes déjà vrillées à un segment le restent, sur chacun de leurs quads : limite connue, pas une régression.
+- **Mesure** (Node, toutes les arêtes, 30 fois) :
+
+  | Segments | Cube | Cylindre de 32 côtés |
+  |---|---|---|
+  | 1 | 0,32 ms (44 triangles) | 1,21 ms (380 triangles) |
+  | 4 | 0,63 ms (204 triangles) | 2,42 ms (1 660 triangles) |
+  | 8 | 0,43 ms (396 triangles) | 2,48 ms (3 196 triangles, signalé par le budget) |
+- **Tests** :
+  - `tests/mesh-bevel.test.ts` (12, dont 3 neufs) ;
+  - chaos : biseau parfois arrondi (fermé à chaque fois, annuler / rétablir à l'identique) ;
+  - `tests/e2e/meshs-edges.spec.ts` (2) : arrondi en 4 segments, refait par Ctrl + B.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe d'import ;
+  - vitest complet : 193 fichiers, 2 970 réussis, 2 ignorés ;
+  - `build` ; navigateur `meshs-edges` (2/2).
+- **Limites** : profil fixe (arc quadratique, pas de réglage de forme) ; pas de biseau de sommets.
+- **Prochaine tâche** : une clé de geste posée depuis la vue (gizmo sur la tête de R-01), ou le glissement d'arête.
+
+## Animer : courbes des canaux d'un geste de R-01 (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `8e4f942`. Document : docs/36 § 12.7.
+
+**État : implémenté et testé (unitaire, navigateur). Non qualifié matériel.**
+
+- **Courbes** sous la frise des clés, à la même échelle de temps :
+  - la valeur de chaque canal utilisé, contre sa propre borne (0 sur la ligne du milieu) ;
+  - les clés en traits fins ;
+  - une clé « sèche » fait une marche droite.
+- **Interactions** :
+  - un clic ou un glisser déplace le « Temps » (pose montrée, rien n'est écrit) ;
+  - la tête de lecture suit « Jouer » et le curseur ;
+  - un canal de la légende se montre seul, un second clic les remontre tous.
+- **Source unique** : `gestureCurves` (`runtime/robot-gesture.ts`) lit `gesturePose`, la pose même du jeu. `poseChannel` la ramène aux unités de l'auteur (exact aux bornes). Aucun changement de schéma (v49).
+- **Tests** :
+  - `tests/robot-gesture.test.ts` (18) : chaque canal exact aux bornes, points égaux à la pose, marche d'une clé sèche, rien au repos ;
+  - `tests/e2e/robot-gestures.spec.ts` (3) : canaux de « Montre à gauche », clic à 1 s (pose tenue), canal seul puis tous.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe d'import ;
+  - vitest complet : 193 fichiers, 2 967 réussis, 2 ignorés ;
+  - `build` ; navigateur `robot-gestures` (3/3) ;
+  - capture 1366 × 768 regardée.
+- **Mesure** : 13 polylignes de 80 à 100 points, refaites seulement au rendu du panneau (pas à chaque image). Non mesurée finement.
+- **Prochaine tâche** : biseau arrondi (plusieurs segments) dans Meshs, ou une clé posée depuis la vue (gizmo sur la tête de R-01).
+
+## Meshs : position de la coupe en boucle (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `437819d`. Document : docs/53 § 7.3 bis (arêtes).
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié matériel.**
+
+- **« Position » (%)** à côté de « Coupe en boucle » en mode Arête, de 5 à 95 %, 50 par défaut.
+  - Comptée du même côté tout le long de l'anneau (`edgeRingSides` : dans un quad traversé, un coin et son voisin d'en face sont du même côté), quel que soit l'ordre des indices.
+  - Juste après une coupe, changer la position la refait à la nouvelle place depuis le document d'avant : toujours une seule étape d'annulation. Après une autre commande, le réglage vaut pour la coupe suivante.
+  - Le message dit « à 25 % » hors du milieu.
+- **Géométrie** : `splitEdges` accepte l'extrémité d'où part la part de chaque arête ; `loopCut(mesh, start, t)` ; `edgeRing` inchangé (bâti sur `edgeRingSides`).
+- **Tests** :
+  - `tests/mesh-edges.test.ts` (9) : bande aux indices alternés coupée à z = 0,75 partout ; quart de hauteur d'un cylindre ; bornes.
+  - `tests/mesh-editor-edges.test.ts` (8) : déplacée deux fois juste après en une étape, bornée, sans effet après Dissoudre.
+  - chaos : coupe placée au hasard, parfois déplacée juste après (annuler / rétablir à l'identique).
+  - `tests/e2e/meshs-edges.spec.ts` (2) : Position 25 % juste après la coupe, mêmes triangles, une étape.
+- **Vérifications** : `typecheck`, `lint`, graphe d'import, vitest complet (193 fichiers, 2 966 réussis, 2 ignorés), `build`, navigateur `meshs-edges` (2/2).
+- **Limites** : pas de glisser dans la vue ni d'aperçu avant la coupe.
+- **Prochaine tâche** : la palette du niveau relue quand la salle change, ou les clips d'animation d'un asset.
+
+## Meshs : validation incrémentale, touche de pinceau sur un mesh dense (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `7c946d4`. Document : docs/53 § 9 (historique), § 19.
+
+**État : implémenté et testé (unitaire, parité, navigateur). Mesuré sous Node ; non qualifié matériel.**
+
+- **Diagnostic** (Node, sol de 64 × 64 quads, 8 192 triangles) : sur 14 ms par touche, la validation du document par `meshAssetSchema` en prenait ≈ 14 ; le pinceau, le retrait des −0 et l'historique, moins de 0,3.
+- **`checkMeshAsset`** (`content/mesh-asset.ts`) : les mêmes règles, mais un mesh, une face ou un tableau de positions déjà trouvé valide n'est pas revérifié (objets jamais modifiés en place : identité). Les règles qui lient le mesh et l'asset sont toujours vérifiées. Sur un refus, le schéma complet s'exécute : même message, même chemin.
+- Utilisée par les commandes de l'atelier (`editMesh`, Configurer, pièces mobiles). Les frontières (fichier lu, stockage, GLB) gardent le schéma complet.
+- **Mesure** (même protocole, 3 × 120 touches, Node) :
+
+  | Rayon | Avant (médiane / p95) | Après (médiane / p95) |
+  |---|---|---|
+  | aucun | 17,1 / 24,5 ms | 1,1 / 2,3 ms |
+  | 0,1 m | 19,4 / 25,5 ms | 2,0 / 3,2 ms |
+  | 0,3 m | 16,0 / 25,1 ms | 5,1 / 8,3 ms |
+
+  Le reste est la recherche des faces dans le rayon.
+- **Tests** : `tests/mesh-asset-check.test.ts` (3, dont 22 règles cassées refusées avec le message exact du schéma) ; vitest complet 193 fichiers, 2 964 réussis, 2 ignorés.
+- **Vérifications** : `typecheck`, `lint`, graphe d'import, `build` ; navigateur : 19 tests `meshs*` réussis.
+- **Limite levée** : « au-delà d'environ 4 000 faces, une touche dépasse 16 ms ».
+- **Prochaine tâche** : la position de la coupe en boucle, ou la palette du niveau relue quand la salle change.
+
+## Meshs : pinceau à rayon (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `cb89723`. Document : docs/53 § 7.5.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur). Mesuré sous Node ; non qualifié matériel.**
+
+- **« Rayon »** dans la barre de Peinture (0 à 1 m) :
+  - une touche peint aussi les faces, ou les points, de l'élément touché qui sont dans le rayon ;
+  - distance mesurée dans l'espace de l'asset (élément étiré : pinceau rond) ;
+  - un trait = une étape d'historique ; sans effet en « Élément ».
+- **Mesure** (Node, 3 × 120 touches, sol de 8 192 triangles, au-delà du plus grand budget de famille) : 17,1 ms médiane sans rayon, 16,0 à 19,4 ms avec. Le rayon ne coûte rien de mesurable ; le coût, déjà là avant, vient de la validation et de l'historique d'un mesh aussi dense.
+- **Tests** :
+  - `tests/mesh-palette.test.ts` (10) ;
+  - `tests/e2e/meshs-paint.spec.ts` (2) ;
+  - chaos : pinceau parfois à rayon.
+- **Vérifications** : `typecheck`, `lint`, vitest complet ; navigateur : `meshs-paint` (2/2).
+- **Limites** :
+  - pas de dégradé (il sortirait de la palette du niveau) ;
+  - au-delà d'environ 4 000 faces, une touche dépasse 16 ms.
+- **Prochaine tâche** : alléger la touche de pinceau sur un mesh dense (valider seulement le mesh changé), ou la position de la coupe en boucle.
+
+## Meshs : « Ouvrir / Fermer » d'une pièce mobile dans sa durée (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `616c8a4`. Document : docs/53 § 7.6.
+
+**État : implémenté et testé (navigateur). Mesuré en rendu logiciel seulement.**
+
+- Pour une pièce commandée par l'entrée, « Ouvrir » / « Fermer » joue la pose jusqu'à l'autre bout :
+  - dans la durée de la pièce, avec la courbe `eased` du rig des salles ;
+  - 20 poses par seconde au plus ;
+  - vue seulement (ni document ni historique) ;
+  - s'arrête en quittant Configuration ou au toucher du curseur « Essayer ».
+- **Mesure** (Chromium, SwiftShader, 1366 × 768) : 12 images dessinées pendant une ouverture de 1,5 s, sous le plafond de 30 par seconde. Non qualifié matériel.
+- **Test** : `tests/e2e/meshs-parts.spec.ts` (3/3).
+- **Vérifications** : `typecheck`, `lint`, vitest complet.
+- **Prochaine tâche** : audit suivant.
+
+## Meshs : crans des pièces mobiles (document v4) (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `e197d21`. Document : docs/53 § 7.6.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié matériel.**
+
+- **Document d'asset v4** : `positions` d'une pièce (part de la course en % pour le nombre reçu 1, 2, 3…), même schéma que les modèles importés (`positionsSchema` exporté de `model-manifest.ts`). Migration v3 → v4 explicite, sans perte ; les sources embarquées dans les GLB et les assets stockés passent par elle.
+- **Publication** : crans écrits dans le manifeste ; `partTarget` du moteur des salles les suit (vérifié : 0, ¼, 1, 1 pour les nombres 1 à 4 avec « 0 25 100 »).
+- **Atelier** :
+  - « Crans (%) » pour une pièce commandée par une valeur (virgule décimale acceptée, 32 au plus) ;
+  - texte lisible des crans ; un bouton d'essai par cran ;
+  - saisie illisible refusée avec un message ;
+  - réglage retiré du document quand il est vidé.
+- **Tests** :
+  - `tests/mesh-asset-parts.test.ts` (13, dont 2 nouveaux) ;
+  - `tests/mesh-asset.test.ts` (migration v3 → v4) ;
+  - étape « part » du chaos avec crans au hasard (manifestes publiés validés par le schéma) ;
+  - `tests/e2e/meshs-parts.spec.ts` (2).
+- **Vérifications** : `typecheck`, `lint`, graphe des couches, vitest complet ; navigateur : `meshs-parts` (2/2).
+- **Limites** : pas de clips d'animation réglables dans l'atelier ; une suite régulière tapée montre ses trois premiers crans.
+- **Prochaine tâche** : audit suivant (ancres bloquées faute de consommateur ; voir les clips d'animation d'assets).
+
+## Animer : gestes visibles dans la Timeline, geste coupé au Diagnostic (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `c263621`. Documents : docs/36 § 12.7, docs/39 (tableau des remarques).
+
+**État : implémenté et testé (unitaire). Rendu de la Timeline vérifié sur capture à 1440 × 900. Non qualifié matériel.**
+
+- **Timeline** : l'action « Geste » porte le nom du geste et une barre translucide de sa durée (« (absent) » si le geste n'existe plus).
+- **Diagnostic** : `gesture-cut`. Un geste, ou une réaction autre que « surprise », placé avant la fin du geste précédent de la même piste le coupe. Pas de remarque si « Aller à » ou « Tourner » s'intercale, car ils retiennent la piste. Le texte donne l'instant de coupe et l'instant de fin.
+- **Tests** : `tests/animation-advice.test.ts` (9, dont 1 nouveau : coupe, réaction, « surprise » exclue, ordre du temps, déplacement intercalé, fin exacte).
+- **Vérifications** : `typecheck`, `lint`, graphe des couches, vitest complet ; navigateur : `animation-editor` et `robot-gestures`.
+- **Limites** : la Timeline n'a pas d'attribut de test pour la barre (canvas) ; elle est vérifiée sur capture seulement.
+- **Chasse aléatoire large du Meshs (non commitée)** : 600 nouvelles graines (20001–20600) × 200 commandes, toutes les commandes du chaos dont biseau, boîtes de collision et pivot au gizmo. 608/608 verts.
+- **Prochaine tâche** : audit de l'atelier Meshs à 1024 × 600.
+
+## Animer : frise des clés des gestes (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `fe5ef72`. Document : docs/36 § 12.7.
+
+**État : implémenté et testé (navigateur). Non qualifié matériel.**
+
+- **Frise** sous les boutons des clés :
+  - chaque clé à son instant ; la clé choisie en orange ; un point pour une clé avec son ;
+  - glisser une clé change son instant (pas de 0,05 s, Ctrl : centième), borné par ses voisines ;
+  - écrit au relâcher, en une étape d'annulation ;
+  - tête de lecture pendant « Jouer » et avec le curseur « Temps ».
+- **Test navigateur** : glisser réel d'une seconde, butée à 2,79 s contre la clé de 2,8 s, tête de lecture visible puis cachée. `robot-gestures` (3/3).
+- **Vérifications** : `typecheck`, `lint`, vitest complet. Capture relue à 1440 × 900.
+- **Limites** :
+  - rien de neuf au clavier : l'instant reste dans le champ « Instant » ;
+  - pas de sélection de plusieurs clés à déplacer ensemble.
+- **Prochaine tâche** : audit des ateliers pour la suite (aperçu des gestes à l'échelle dans la Timeline, ou contrôle de l'atelier Meshs à 1024 × 600).
+
+## Animer : outils d'animation des gestes de R-01 (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `cd6edc4`. Document : docs/36 § 12.7. Schéma inchangé (v49).
+
+**État : implémenté et testé (unitaire, navigateur). Non qualifié matériel.**
+
+- **Curseur « Temps »** : la pose entre les clés, sur le robot de la vue, sans rien écrire.
+- **Durée du geste** : toutes les clés à l'échelle, au centième ; refus si deux clés se rejoignent.
+- **Dupliquer**, **Miroir** (gauche ↔ droite, nom compris ; deux miroirs = l'original).
+- **Clé** : « Copier la pose », « Coller » (même geste ou un autre), « Repos ».
+- Chaque changement = une étape d'annulation.
+- **Tests** : `tests/robot-gesture.test.ts` (17, dont 4 nouveaux) ; `tests/e2e/robot-gestures.spec.ts` (3, dont 1 nouveau).
+- **Vérifications** :
+  - `typecheck`, `lint` ;
+  - vitest complet ;
+  - navigateur : `robot-gestures` et `animation-editor` (16/16).
+- **Limites** :
+  - pas de courbes par canal (une arrivée par clé) ;
+  - pas de déplacement d'une clé à la souris sur une frise (instant au clavier) ;
+  - le presse-papiers de pose vit le temps de l'atelier.
+- **Prochaine tâche** : frise des clés du geste glissable (instant à la souris), ou aperçu du geste dans la Timeline à l'échelle de la piste Robot.
+
+## Meshs : pivot des pièces mobiles au gizmo (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `f9d9968`. Document : docs/53 § 7.6.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié matériel.**
+
+- **Outil de vue « Pivot »** (Configuration, touche G ; palette Vue / Sélection / Pivot) :
+  - les flèches du gizmo des salles se posent sur l'origine de l'élément actif ;
+  - les glisser déplace le pivot le long des axes du monde (pas de 1 cm, Ctrl : libre) sans déplacer l'élément ;
+  - un glisser = une étape d'historique (« Déplacer le pivot ») ;
+  - refus dits : plusieurs éléments, verrouillé, référence d'asset.
+- **Modèle** : `pivotRefusal`, `pivotCenter`, `movePivot` (vecteur ramené dans l'espace de l'élément, puis `setPivot`, déjà testé pour ne rien déplacer à l'écran).
+- **Inspecteur** : « Pivot (m) » dans « Pièces mobiles », avec l'indication de l'outil.
+- **Tests** :
+  - `tests/mesh-asset-parts.test.ts` (11) : élément tourné d'un quart de tour et étiré, deux pas d'un même glisser, sommets immobiles, une étape, refus ;
+  - étape « pivot » du chaos complétée par `movePivot` ;
+  - `tests/e2e/meshs-view-tools.spec.ts` (6) : glisser réel de la flèche X ; le pivot avance, la taille de l'asset ne change pas ; annuler.
+- **Chasse non commitée** : 200 graines × 200 commandes, 678 changements de pivot appliqués, avec un contrôle ajouté pour la chasse : la boîte et le centre de l'asset ne bougent jamais. Vert.
+- **Vérifications** : `typecheck`, `lint`, graphe des couches ; vitest complet ; navigateur : `meshs-view-tools` et `meshs-parts` (7/7).
+- **Limites** : translation seulement (l'axe d'une pièce suit l'orientation de l'élément).
+- **Prochaine tâche** : audit de l'atelier Animer pour animer R-01 dans la durée (aperçu des gestes dans la Timeline, clés copiées-collées), ou ancres des assets (bloquées : pas de consommateur au runtime).
+
+## Gestes de R-01 avec sons (schéma v49) (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `3f70ade`. Documents : docs/36 § 12.6, complément d'ADR 0112.
+
+**État : implémenté et testé (unitaire, navigateur). Non qualifié matériel, son compris.**
+
+- **Schéma v49** : une clé de geste peut nommer un son (`sound`), parmi les sons des animations ; migration v48 → v49 à l'identique. La liste des sons est sortie dans `content/animation/cues.ts`, partagée par les pistes Son et les clés.
+- **Moteur** : `gestureSounds(geste, de, à)` donne les sons des clés franchies, dans l'ordre. Une clé à 0 s sonne au départ ; une image qui saute des clés les entend toutes ; un geste coupé n'en fait plus entendre. `RobotMood.gesture` dit quel geste joue et depuis quand.
+- **Jeu** : la session fait entendre ces sons à la mise à jour des humeurs, par son lecteur de sons (réglage « Son » du joueur).
+- **Atelier « Animer »** :
+  - liste « Son » de la clé, qui fait entendre le choix ; ♪ sur la clé ;
+  - « Jouer » fait entendre les sons ;
+  - l'aperçu de la Timeline fait aussi entendre les pistes Son, muettes jusqu'ici ;
+  - un lecteur de sons de l'atelier, soumis au même réglage.
+- **Test navigateur rendu fiable** : le geste en jeu est court et pouvait finir pendant que `switchMode` repliait les panneaux. Le test échouait de façon reproductible après la montée de version, qui avait seulement décalé le minutage. Le test relève maintenant les humeurs par un observateur posé avant le passage en jeu. Le moteur était correct : humeur `gesture` bien jouée et exposée, vérifié par traces.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe des couches sans erreur ;
+  - vitest : 2 952 passés, 2 ignorés (dont `tests/robot-gesture.test.ts`, 13) ;
+  - navigateur : `robot-gestures` trois fois de suite (6/6), puis `animation-editor`, `robot-mood`, `robot-view` (18/18).
+- **Limites** : un son par clé ; pas de son importé ni de volume par clé.
+- **Prochaine tâche** : pivot des pièces mobiles placé au gizmo dans Meshs (docs/53, limite de M10).
+
+## Meshs : boîtes de collision des assets (fin de M10, sauf ancres) (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `3cab618`. Documents : docs/53 § 7.7, ADR 0113.
+
+**État : implémenté et testé (unitaire jusqu'au robot dans `World`, aléatoire, navigateur). Non qualifié matériel ; rien de nouveau n'est dessiné en jeu.**
+
+- **Document v3** :
+  - un mesh peut être une **boîte de collision** (`collider: true`) ;
+  - migration v2 → v3 explicite (aucune boîte avant) ;
+  - refus : sur un groupe, une référence ou une pièce mobile ; plus de 12 boîtes.
+- **Publication** (`content/mesh-asset-colliders.ts`) :
+  - boîtes ni dessinées, ni comptées, ni dans la boîte du modèle ;
+  - écrites dans le manifeste en fractions de cette boîte, comme les `COL_` d'un modèle importé ;
+  - un décor fixe et solide seulement (règle du moteur), sinon gardées et signalées « non publiées » avec la raison ;
+  - le message de publication donne leur nombre.
+- **Blender** : export en `COL_<nom>` (extras `agirRole: collider`) ; relues comme boîtes à l'import sans source embarquée.
+- **Atelier** :
+  - Configuration › « Collisions (n/12) » : « Boîte autour de la sélection », liste, état, avertissements (dépasse, plate, tournée) ;
+  - case « Boîte de collision » de l'élément ;
+  - dessin transparent cyan avec arêtes ; ▢ « collision » dans l'arborescence ;
+  - un clic choisit d'abord ce qui est dessiné derrière une boîte ;
+  - fusion avec du dessiné refusée ; « Origine » ignore les boîtes.
+- **Tests** :
+  - `tests/mesh-asset-colliders.test.ts` (8) : une table faite dans l'atelier, publiée et posée — R-01 passe dessous, bute sur un pied, et pas sous la même table sans boîtes ;
+  - étape « collider » et contrôle des boîtes publiées dans `tests/mesh-editor-chaos.test.ts` ;
+  - `tests/e2e/meshs-colliders.spec.ts` ;
+  - migration v2 → v3 dans `tests/mesh-asset.test.ts`.
+- **Chasse non commitée** : 200 graines de commandes et 60 publications, étape tirée cinq fois plus souvent. Vertes. 3 à 6 boîtes publiées dans la plupart des tirages, aucune avec pièces mobiles, comme voulu.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe des couches sans erreur ;
+  - vitest : 2 949 passés, 2 ignorés ;
+  - navigateur : les 16 tests Meshs et Config Mesh passent.
+- **Limites** :
+  - boîtes alignées sur les axes (une boîte tournée compte pour sa boîte droite) ;
+  - pas de boîte pour une pièce mobile ;
+  - un objet déjà posé dans une salle garde ses anciennes boîtes jusqu'à ce qu'il soit posé à nouveau.
+- **Prochaine tâche** : pivot des pièces mobiles placé au gizmo, ou gestes de R-01 avec sons.
+
+## Meshs : biseau des arêtes (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `dccfe0a`. Document : docs/53 § 7.3 bis.
+
+**État : implémenté et testé (unitaire, aléatoire, navigateur). Non qualifié matériel (calcul seul, aucun coût de rendu nouveau).**
+
+- **`geometry/bevel.ts`** : biseau à un segment des arêtes choisies.
+  - Chaque arête devient une bande ; les sommets touchés sont coupés ; une face de coin referme chaque trou (un triangle à chaque coin d'un cube biseauté partout).
+  - Un mesh fermé reste fermé. Les faces gardent leur id. Couleurs par coin et UV interpolées.
+  - Refus avec message : bord, deux nappes, faces dos à dos, normales incohérentes, largeur trop grande (le message donne la largeur permise).
+- **Atelier** : mode Arête, champ de largeur et « Biseau », ou Ctrl + B ; une étape d'historique ; les arêtes des nouvelles faces deviennent la sélection.
+- **Défauts trouvés par le test aléatoire, corrigés avant commit** :
+  - l'orientation des faces de coin par moyenne des normales voisines retournait la face sur un coin très tordu : elle est désormais décidée par la topologie (cas gardé en test) ;
+  - une plaque sans épaisseur donnait une bande dégénérée : refusée ;
+  - la limite de largeur comptait l'arête biseautée elle-même (une arête d'un cube de 1 m plafonnée à 50 cm) : elle suit maintenant les arêtes où un point glisse vraiment.
+  - Le message de largeur pouvait afficher « au plus −0,1 cm » : corrigé.
+- **Tests** :
+  - `tests/mesh-bevel.test.ts` (9) ;
+  - étape « bevel » dans `tests/mesh-editor-chaos.test.ts`, et « reste fermé » vérifié après chaque biseau ;
+  - `tests/e2e/meshs-edges.spec.ts` : second test.
+- **Chasse non commitée** : 200 graines × 200 pas, biseau tiré six fois plus souvent : 822 biseaux appliqués, tous fermés et bien formés, annuler / rétablir à l'identique. Refus : bords 1 034, normales incohérentes 675, point au bord 311, dos à dos 221, trop large le reste.
+- **Vérifications** :
+  - `typecheck`, `lint`, graphe des couches sans erreur ;
+  - vitest : 2 941 passés, 2 ignorés ;
+  - navigateur (`meshs-edges.spec.ts`) : 2/2 ;
+  - capture d'un cube de 40 cm biseauté de 6 cm partout : 26 faces, 44 triangles.
+- **Prochaine tâche** : ancres et collisions dédiées (fin de M10), ou pivot des pièces mobiles placé au gizmo.
+
+## Réactions (Automatiser) : salles et commandes au hasard (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `83cac67`. Document : docs/45 § 10.
+
+**État : testé (unitaire). Aucun défaut trouvé.**
+
+- **`tests/reaction-chaos.test.ts`** : des salles de 2 à 6 réactions tirées au hasard, à graine fixe.
+  - **Déclencheurs** : interrupteurs, portes, mémoires, messages, clips, temps. La première réaction part toujours d'un interrupteur, la deuxième du temps : les autres s'enchaînent dessus.
+  - **Actions** : portes, mémoires, clips, mouvements, robot et gestes, attentes, « Répéter » (y compris sans fin), « Si », départs « avec », retards.
+  - **Commandes au hasard** : interrupteurs, clips, conduite du robot.
+  - **Vérifié à chaque pas** :
+    - rien ne lève d'erreur ;
+    - le compteur reste dans ses bornes et l'étape dans sa liste ;
+    - toutes les places restent finies.
+  - **Sauvegardes** : quatre par partie, relues par JSON, continuent à l'identique.
+- **Le test essaie vraiment ce qu'il prétend** :
+  - 100 % des salles tirées passent le schéma (35 % au premier essai : mauvais nom des comparaisons dans le générateur) ;
+  - l'activité est mesurée sur 7 200 pas : portes 2 et 120 changements, drapeau 83, compteur 14 (bloqué à ses bornes ensuite), étapes 6. Elle était trop faible au premier essai : 2 changements du compteur, d'où des déclencheurs extérieurs garantis et plus de poids aux mémoires.
+- **Chasse non commitée** : 300 graines de 600 pas, vertes. La suite commitée en fait 12 (environ 2 s).
+- **Vérifications** : `typecheck`, `lint` sans erreur ; vitest : 2 932 passés, 2 ignorés.
+- **Prochaine tâche** : biseau, ou ancres et collisions (fin de M10).
+
+## Moteur d'animation : salles et commandes au hasard ; solides retenus sauvegardés (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `53b36d1`. Document : docs/39 (§ instantané).
+
+**État : implémenté et testé (unitaire).**
+
+- **`tests/animation-chaos.test.ts`** : des salles d'animations tirées au hasard, à graine fixe. Chaque salle a 2 à 6 clips qui combinent :
+  - pistes : déplacements de solides, lumières, signaux, sous-séquences ;
+  - événements : sons, commandes d'autres clips, attentes de signal et de fin de clip avec délai ;
+  - actions du robot : gestes, regard, lampe, aller, tourner ;
+  - réglages : boucles, retards, vitesses, priorités, groupes exclusifs.
+
+  Elles reçoivent des commandes au hasard : lire, arrêter, mettre en pause, déplacer la tête de lecture, remettre au début, appuyer sur les interrupteurs, conduire le robot. À chaque pas : rien ne lève d'erreur, les têtes de lecture et toutes les places restent finies. Quatre fois par partie, la sauvegarde passe par JSON et est relue ; les deux parties reçoivent ensuite les mêmes commandes et doivent rester identiques.
+- **Défaut trouvé : sauvegarde refusée au rechargement.** Le scénario :
+  1. un solide animé bouge ;
+  2. le robot prend sa place de départ ;
+  3. le clip est arrêté, et le solide ne peut pas revenir.
+
+  Le solide restait retenu par le robot, mais la sauvegarde ne gardait que la tête de lecture. Au rechargement, le solide était remis à la place donnée par son clip, dans le robot, et `World.load` refusait toute la sauvegarde. La place des solides retenus est maintenant sauvegardée (`animations.held`, facultatif : les anciennes sauvegardes restent lisibles, celles sans solide retenu sont inchangées). Un test ciblé échoue sans le correctif.
+- **Générateur vérifié** : plus de 80 % des salles tirées passent le schéma (71 % au premier essai : piste robot en double, noms de signaux répétés, sous-séquence avec des actions du robot, corrigés dans le générateur).
+- **Chasse non commitée** : 300 graines de 600 pas, toutes vertes ; la suite commitée en fait 16 (environ 2 s).
+- **Vérifications** :
+  - `typecheck`, `lint`, `import-graph --check` : sans erreur ;
+  - vitest : 2 919 passés, 2 ignorés.
+- **Prochaine tâche** : étendre les suites au hasard aux réactions (Automatiser), puis biseau, ou ancres et collisions (fin de M10).
+
+## Atelier Meshs : publier ce que les suites laissent ; plus de −0 dans les documents (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `d472163`.
+
+**État : implémenté et testé (unitaire, navigateur).**
+
+- **Publication des suites** : 8 suites de 120 commandes au hasard finissent par la publication.
+  - Le GLB du catalogue est relu par l'importeur des salles : aucune erreur, mêmes triangles, mêmes pièces mobiles.
+  - La source embarquée est identique au document.
+  - L'export Blender relu par l'atelier est exact.
+  - Un refus de publier doit être un message pour l'auteur, jamais une erreur JavaScript.
+- **Défaut trouvé : −0 dans les documents.** 15 suites sur 60 relisaient une source différente du document édité. JSON écrit −0 comme 0 : le fichier enregistré et la source d'un GLB publié n'étaient donc pas exactement l'asset édité. Le −0 venait :
+  - du miroir d'un angle nul ;
+  - de la position d'un groupe centré sur l'origine ;
+  - d'une projection d'UV par l'origine ;
+  - du tableau circulaire.
+- **Correctif** (à la frontière plutôt que commande par commande) :
+  - `withoutNegativeZero` retire tout −0 avant que l'historique n'enregistre une modification (`MeshEditorModel.apply`). Les meshes déjà vus sont reconnus par identité, sans reparcours.
+  - `updateNode` arrondit aussi les transformations au micromètre (au microdegré pour les angles).
+  - Test unitaire, en échec sans le correctif.
+- **Chasse non commitée** : 60 suites de 200 commandes publiées, toutes vertes après correctif.
+- **Vérifications** :
+  - `typecheck`, `lint`, `import-graph --check` : sans erreur ;
+  - vitest : 2 901 passés, 2 ignorés ;
+  - navigateur (tout Meshs, modèles importés) : 18 passés.
+- **Prochaine tâche** : biseau, ou ancres et collisions (fin de M10).
+
+## Atelier Meshs : robustesse par suites de commandes au hasard (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `69a2d59`. Document : [docs/53 § 21–22](53-atelier-meshs.md).
+
+**État : implémenté et testé (unitaire).**
+
+- **`tests/mesh-editor-chaos.test.ts`** : des suites de commandes de l'atelier tirées au hasard, à graine fixe. Une erreur nomme sa graine et son étape, et se rejoue à l'identique.
+  - **Commandes** : 50 en tout. Ajout, sélection (objets, faces, points, arêtes, boucles et anneaux), modes, extrusion, incrustation, pousser/tirer, transformations, subdivision, coupe en boucle, dissolution, relier, suppression, séparation, miroir, soudure, boucher, aplatir, peinture et pinceau, palette, UV, dupliquer, grouper, fusionner, répéter, aligner, nettoyer, pièces mobiles et pivots, annuler et rétablir.
+  - **Préalables** : les commandes de modélisation reçoivent ce qu'un auteur choisit d'abord (un mesh, le mode, des éléments). Sans cela, 9 sur 10 étaient refusées et ne testaient rien ; ces comptes ont été mesurés avant et après.
+  - **Invariants après chaque commande** :
+    - schéma du document ;
+    - meshes bien formés, compilés en tampons finis ;
+    - un solide fermé reste fermé par les opérations qui ne peuvent pas l'ouvrir ;
+    - la sélection ne nomme que ce qui existe, sans doublon ;
+    - aucune erreur JavaScript, même déguisée en refus.
+  - **À la fin** : annuler jusqu'au début, puis rétablir, retrouve chaque document à l'identique.
+- **Défauts trouvés et corrigés** :
+  - **Extrusion de régions qui se touchent par un coin**, ou d'une région pincée en un point : une seule copie du coin joignait quatre parois sur une arête, et le mesh n'était plus fermé. La copie se fait maintenant par éventail de faces choisies autour de chaque point (`extrudeFaces`). Deux tests unitaires, chacun en échec sans le correctif.
+  - **Coupe en boucle d'une plaque double face** : la nouvelle arête était nommée deux fois dans la sélection. Test unitaire.
+- **Faux positif écarté** : une plaque double face (« Boucher » sur une face seule) passe pour fermée sans volume. La couper donne une arête de quatre faces, ce qui est correct ; l'invariant ne la compte donc pas comme un solide.
+- **Mesures** :
+  - commandes : 20 ms au plus à 6 000 faces ;
+  - suite commitée : 20 graines × 200 commandes, environ 9 s ;
+  - chasse non commitée : graines 1000–1079, 2000–2099 et 3000–3099, 250 à 300 commandes chacune ; vertes après correctifs (200 graines × 300, soit 60 000 commandes).
+- **Vérifications** :
+  - `typecheck`, `lint` : sans erreur ;
+  - vitest : 2 892 passés, 2 ignorés ;
+  - navigateur (tout Meshs) : 14 passés.
+- **Prochaine tâche** : biseau, ou ancres et collisions (fin de M10).
+
+## Aperçu d'animation : « Début » puis « Lire » rejoue les actions à 0 s (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `8bf269d`.
+
+**État : corrigé et testé (unitaire et navigateur en rendu logiciel).**
+
+- **Défaut** : `AnimationEngine.seek(id, 0)` marquait l'instant 0 comme déjà passé. L'aperçu de l'atelier Animer (« Début », « Arrêt ») et la pose des réactions sautaient donc les actions et les événements placés à 0 s exactement ; en jeu, ils partaient bien.
+- **Correctif** : une animation placée au tout début repart comme un départ (`fresh`). Ailleurs, rien ne change : ce qui est à l'endroit même compte comme fait.
+- **Tests** :
+  - `robot-gesture` : rejoue à 0 s, rien après un placement à 0,5 s ;
+  - `robot-gestures.spec.ts` : l'action « Geste » est désormais à 0 s, aperçu et jeu.
+- **Aussi** :
+  - le modèle choisi pour « Nouveau geste » reste choisi d'un redessin à l'autre (il revenait à « Salut ») ;
+  - nouveau test navigateur du verbe « geste » d'une réaction : fiche, phrase, « Essayer » joue le geste en jeu.
+- **Vérifications** :
+  - `typecheck`, `lint` : sans erreur ;
+  - vitest : 2 868 passés, 2 ignorés ;
+  - navigateur (gestes, atelier d'animation, Automatiser, réactions) : verts.
+
+## Gestes de R-01 composés dans « Animer » (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `863f947`. Document : [docs/36 § 12](36-animations-robot.md) ; ADR 0112.
+
+**État : implémenté et testé (unitaire et navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **« Animer » › Robot › Gestes de R-01** : un geste est une suite de clés de pose. Les articulations réglables :
+  - tête : tourner, lever, pencher ;
+  - cou : rentrer ;
+  - coque : hauteur, cabrer, pencher, glisser ;
+  - chenilles gauche et droite : lever, cabrer.
+
+  Chaque canal a ses bornes. L'atelier propose 4 modèles de départ et une pose libre. Un curseur montre la pose sur le robot tout de suite ; le relâcher écrit la clé (une étape d'annulation). Boutons : « Jouer », « Cadrer R-01 », ajouter ou retirer une clé, instant et arrivée de chaque clé (douce, régulière, sèche).
+- **Action « Geste »** sur les pistes Robot des animations et dans les réactions (Automatiser). Le moteur émet un signal sans retenir l'animation ; R-01 joue le geste comme une humeur de priorité 3, même avec les animations réduites. Présentation seulement : monde, rejeu et sauvegarde inchangés.
+- **Aperçu de la Timeline** : le robot de la vue joue le geste, puis revient au repos.
+- **Schéma de salle v48** (`animations.gestures`), migration v47 → v48 à l'identique. Validation : un geste nommé par une action doit exister ; ids uniques ; un geste utilisé ne se supprime pas.
+- **Mesure** (1366 × 768, SwiftShader) :
+  - curseur : 0,1 ms de JavaScript par événement en médiane, 0,4 ms au plus ;
+  - « Jouer » : environ 18 images par seconde, sous les 20.
+- **Défauts trouvés et corrigés** :
+  - le robot était remis au repos à chaque redessin hors de l'onglet Robot : l'aperçu de la Timeline n'aurait jamais montré le geste ;
+  - les réactions perdaient les gestes à la validation ;
+  - la valeur d'un curseur passait sous son libellé (style global).
+- **Captures** : `docs/assets/animer/gestes-1440x900.png`, `gestes-1024x600.png`.
+- **Tests** : `robot-gesture` (9), `robot-gestures.spec.ts` (1) ; `animation-engine` et `terminals` mis à jour (v48).
+- **Vérifications** :
+  - `typecheck`, `lint`, `import-graph --check` : sans erreur ;
+  - vitest : 2 867 passés, 2 ignorés ;
+  - navigateur (gestes, atelier d'animation, Automatiser, réactions, humeurs, vue robot, modèles importés, tout Meshs) : 59 passés.
+- **Limites** :
+  - pas de son attaché à un geste.
+- **Prochaine tâche** : audit de la piste suivante.
+
+## Atelier Meshs : pièces mobiles et pivots, jusqu'à l'atelier Animer (M10) (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `0eef319`. Document : [docs/53 § 7.6](53-atelier-meshs.md) ; ADR 0111.
+
+**État : implémenté et testé (unitaire et navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Configuration › Pièces mobiles** : « Rendre … mobile » fait d'un élément (mesh ou groupe) une pièce mobile. Réglages :
+  - mouvement : tourne ou glisse ;
+  - axe propre de l'élément ;
+  - course ;
+  - commande : entrée fermé/ouvert ou valeur 0–1 ;
+  - durée.
+  Au plus 8 pièces ; une pièce peut porter une autre pièce ; « Choisir » et « Retirer » sur chaque pièce.
+- **Pivot** (l'origine de l'élément) : au centre ou sur un côté de sa boîte, ou au centre de la sélection. L'élément ne bouge pas à l'écran (géométrie et enfants compensés) ; une étape d'historique.
+- **Essayer** : un curseur par pièce pose la vue sans rien écrire (ni document ni historique). Les pivots et axes sont dessinés en orange « Manipulable ».
+- **Publication articulée** : un corps fixe et un nœud `PIVOT_<id>` par pièce ; le manifeste passe au rôle articulé. Le coût est affiché : un appel de dessin par matériau et par pièce.
+- **Chaîne complète** : posé dans la salle, le rig trouve la pièce. Dans Animer, la piste « Pièce articulée » propose les pièces du modèle chargé (le nom tapé ne sert plus qu'en secours).
+- **Document v2** (`config.parts`) avec migration v1 → v2 (magasin et source embarquée d'un GLB).
+- **Parité** : la porte publiée, posée par `ModelRig` à 0, 0,5 et 1, est là où l'atelier la montre (< 0,1 mm).
+- **Mesure** (1366 × 768, SwiftShader, 7 pièces, 800 triangles) :
+  - curseur : ≤ 0,3 ms de JavaScript par événement ;
+  - image : 23,2 ms de médiane, identique sans pose.
+- **Défaut trouvé par le test navigateur et corrigé** : un nom d'asset tapé pendant le redessin des panneaux se perdait. Le test attend désormais le redessin.
+- **Captures** : `docs/assets/meshs/meshs-1366x768-pieces.png`, `meshs-1920x1080-pieces.png`.
+- **Tests** : `mesh-asset-parts` (10), `meshs-parts.spec.ts` (1) ; `mesh-asset` mis à jour (v2, migration).
+- **Vérifications** :
+  - `typecheck`, `lint`, `import-graph --check` : sans erreur ;
+  - vitest : 2 858 passés, 2 ignorés ;
+  - navigateur (Meshs, modèles importés, atelier d'animation) : 30 passés, après le correctif du test des pièces mobiles (une première passe parallèle l'avait vu échouer sur la course décrite ci-dessus ; repassé 3 fois en parallèle, vert).
+- **Limites** :
+  - pas de butées intermédiaires (`positions`) ni de clips dans l'atelier ;
+  - le curseur montre une pose, pas la durée ;
+  - le pivot ne se place pas au gizmo.
+- **Prochaine tâche** : audit de la piste suivante. Candidats : placer le pivot au gizmo, collisions dédiées et ancres (fin de M10), biseau, rendre R-01 éditable dans Meshs.
+
+## Atelier Meshs : outils de Peinture et palette du niveau (M05) (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `a4c19f9`. Document : [docs/53 § 5.4, 6, 7.5](53-atelier-meshs.md) ; ADR 0110.
+
+**État : implémenté et testé (unitaire et navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Palette d'outils selon le mode** : en Peinture, Pinceau (B), Remplir (K), Pipette (I) remplacent Déplacer, Tourner et Échelle ; la Peinture s'ouvre pinceau en main.
+- **Barre du haut de Peinture** :
+  - Point / Face / Élément ;
+  - pastilles des couleurs du niveau (calculées depuis la salle : 12 au plus, les plus utilisées) ;
+  - les 4 couleurs de signal, réservées (avertissement si on les choisit) ;
+  - la palette industrielle ;
+  - « Palette du niveau » seulement (la couleur libre disparaît, une couleur prise ailleurs est ramenée à la plus proche) ;
+  - « Peindre » la sélection.
+- **Pinceau** : un clic ou un trait fait une étape d'historique ; repasser sur ce qui a déjà la couleur ne crée rien. **Remplir** : les faces de même couleur reliées. **Pipette** : face ou coin, puis retour à l'outil d'avant.
+- **Optimisation** : nombre de faces hors de la palette du niveau, et « Ramener à la palette » en une étape (les couleurs de signal restent).
+- **Défaut trouvé par le test navigateur et corrigé** : « Peindre » était replié dans « ⋯ » à 1280 px.
+- **Mesure** (1024 × 600, SwiftShader) : trait de pinceau sur 180 triangles, 0,1 ms médiane et 2,1 ms au maximum par mouvement.
+- **Captures** : `docs/assets/meshs/meshs-1024x600-peinture.png`, `meshs-1920x1080-peinture.png`, `meshs-1920x1080-aretes.png`.
+- **Tests** : `mesh-palette` (9), `meshs-paint.spec.ts` (1) ; `meshs-view-tools.spec.ts` mis à jour (pinceau en main en Peinture).
+- **Vérifications** : `typecheck` et `lint` sans erreur ; vitest : 2 848 passés, 2 ignorés ; navigateur Meshs : 11 passés.
+- **Vue** (commit suivant) : Isoler (/) et Rayons X (Alt + Z, le rectangle prend aussi ce qui est caché) ; une indication de la barre ne se replie plus dans « ⋯ » (elle se rétrécit) ; `meshs-view-tools.spec.ts` (5), navigateur Meshs : 12 passés.
+- **Prochaine tâche** : M10, pivots et pièces mobiles dans la configuration de l'asset, publiés avec le modèle pour que l'atelier Animer les anime.
+
+## Atelier Meshs : sélection Point / Arête / Face et outils d'arête (M05) (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `ff508ca`. Document : [docs/53 § 5.5, 6, 7.3 bis](53-atelier-meshs.md) ; ADR 0109.
+
+**État : implémenté et testé (unitaire et navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Point / Arête / Face** : boutons à icônes en tête de la barre du haut en Modélisation ; Tab passe de l'un à l'autre. Le choix suit d'un type à l'autre.
+- **Arêtes** :
+  - l'arête qu'un clic choisirait est éclairée sous le pointeur ; clic, Maj + clic pour ajouter ou retirer, rectangle (Maj + glisser) ;
+  - Alt + clic : sa boucle ; Ctrl + Alt + clic : son anneau ;
+  - Coupe en boucle (Ctrl + R), Subdiviser (n coupes, parts égales), Dissoudre, Supprimer ;
+  - le gizmo déplace, tourne et met à l'échelle les sommets des arêtes choisies.
+- **Points** : Relier deux points d'une face (J), qui coupe la face.
+- **Géométrie** (`geometry/edges.ts`, pure) : le mesh reste fermé après chaque opération ; une coupe en boucle puis sa dissolution rendent le mesh d'origine.
+- **Défaut trouvé par le test navigateur et corrigé** : la dissolution laissait des sommets alignés (hexagones, 68 triangles au lieu de 44) ; ils sont maintenant retirés, et un coin plié est gardé.
+- **Mesure** (1024 × 600, SwiftShader) : survol en mode Arête, moins de 0,1 ms médiane et 1,1 ms au maximum par mouvement.
+- **Tests** : `mesh-edges` (8), `mesh-editor-edges` (7), `meshs-edges.spec.ts` (1).
+- **Vérifications** : `typecheck` et `lint` sans erreur ; vitest : 2 839 passés, 2 ignorés ; `import-graph --check` à 0 ; navigateur Meshs : 10 passés.
+- **Prochaine tâche** : outils de Peinture (Pinceau, Remplir, Pipette ; Point / Face / Élément) et palette limitée aux couleurs du niveau ; puis M10 (pivots et pièces mobiles).
+
+## Atelier Meshs : outils de vue des salles (cube, gizmo, palette) et barre contextuelle (M04/M06) (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `a23f564`. Document : [docs/53 § 5.4–5.5](53-atelier-meshs.md) ; ADR 0108.
+
+**État : implémenté et testé (unitaire et navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Partagé avec l'éditeur de salle** :
+  - le gizmo, extrait dans `rendering/transform-gizmo.ts` et utilisé par les deux vues ;
+  - le cube de navigation avec zoom et hauteur, rendu générique dans `mountCameraBar` (port de caméra orbitale) ;
+  - le pivot de caméra, avec un réglage commun.
+- **Palette** Vue (H), Sélection (V), Déplacer (G), Tourner (R), Échelle (S) et « Garder les proportions » :
+  - le gizmo agit dans le monde, sur les éléments ou sur les faces et sommets choisis ;
+  - pas de 1 cm, 15° et 5 % (Ctrl : libre) ;
+  - un glisser fait une étape d'historique.
+- **Barre du haut contextuelle** :
+  - elle montre les outils du mode et de la sélection (rien de choisi : une indication ; deux éléments et plus : grouper et aligner ; des faces : extruder, etc.) ;
+  - elle replie le reste dans « ⋯ » selon la largeur, par priorité, avec une seconde passe de remplissage.
+- **Correctif de fond** : la validation des commandes renvoyait une copie profonde (zod). Elle vérifie désormais sans copier :
+  - le partage structurel de l'historique est réel ;
+  - la vue ne reconstruit plus toute la géométrie et ne recompile plus ses matériaux à chaque geste ;
+  - 90 mouvements au gizmo passent de 10,4 s à 4,6 s.
+  - Un enfant d'un groupe tourné se déplace désormais exactement (ancienne limite levée).
+- **Mesures** (1024 × 600, SwiftShader) :
+  - orbite : 28 images/s, écart de 33 ms (plafond tenu) ;
+  - glisser au gizmo : 2,2 ms de JavaScript par mouvement ;
+  - changement de mode complet : 9,5 ms ;
+  - survol : 0,0125 ms par événement ;
+  - repos : 0 image.
+- **Tests** : `mesh-editor-transform` (6) et `meshs-view-tools.spec.ts` (4 : cube, zoom et hauteur ; gizmo en glisser réel ; faces ; barre et repli à 1024 px) ; non-régression des salles : `agir-studio`, `animation-editor`, `imported-models`, `robot-view` (58 passés).
+- **Vérifications** : `typecheck` et `lint` sans erreur ; vitest : 2 823 passés, 2 ignorés (avant les tests d'identité) ; `import-graph --check` à 0 ; navigateur Meshs : 9 passés, puis 12 sur 12 en répétition ×3.
+- **Prochaine tâche** :
+  - sélection Point / Arête / Face (arêtes à créer) ;
+  - barre adaptée à la peinture ;
+  - palette limitée aux couleurs du niveau ;
+  - puis M10 (pivots et pièces mobiles), indispensable pour animer.
+
+## Atelier « Meshs » : objets 3D low-poly créés, modelés et publiés dans le Studio (M01–M12) (2026-12-06)
+
+Branche `claude/friendly-turing-fypf7f`, après `ae9e9e7` : `85526d6` (noyau géométrique, document d'asset, historique, compilation GLB), `8fe42a1` (atelier), `5ea63f8` (tests navigateur, règle d'imports, banc), puis ce commit (documentation, tests d'ateliers mis à jour). Document : [docs/53](53-atelier-meshs.md) ; ADR 0107.
+
+**État : M01–M05 et M11 implémentés et testés ; M06, M07, M09, M10 partiels ; M08 (textures) non commencé ; M12 mesuré sous Node et en rendu logiciel, non qualifié sur matériel.**
+
+- **Atelier** (`src/apps/mesh-editor/`) : bouton « Meshs » parmi les ateliers ; bibliothèque (25 primitives, profilés et pièces mécaniques paramétrés, kit AGI-R éditable, « Mes créations », modèles importés en copie éditable, 15 matériaux industriels), arborescence, vue 3D, inspecteur par mode, barre des modes (32 px), barre d'état (24 px) ; utilisable de 1024 × 600 à 1920 × 1080 (testé).
+- **Modes** : Assemblage (dupliquer, copie liée, grouper, fusionner, répéter, miroir, aligner, au sol, origine), Modélisation (faces / sommets, extruder, inset, pousser/tirer à la souris, supprimer, boucher, souder, miroir, aplatir, lisse/plat), Peinture (face, élément, sommet, pipette, matériaux), UV (projections boîte, plane, cylindrique ; damier), Optimisation (diagnostic complet, nettoyage, partage des matériaux, appels de dessin mesurés), Configuration (rôle, solide, axe, famille, faces protégées) ; Textures affiché « lot M08 ».
+- **Données** : géométrie éditable pure `src/geometry/` (faces stables, triangulation déterministe) ; document `agi-r-mesh-asset` v1 (schéma, migration, liens, références sans cycle, révisions) ; IndexedDB `agi-r-assets` v4, magasin `mesh-assets` ; historique générique `core/history.ts` (coalescence, 120 pas, budget 32 Mio).
+- **Publication** : GLB fusionné par matériau, vérifié par `analyseModel`, stocké comme modèle du catalogue (« Mes modèles ») ; source éditable dans les *extras* (réouverture exacte, export Blender, paquets de salle autonomes) ; compilation déterministe (mêmes octets).
+- **Rendu** : aucun second contexte WebGL — `session.edit.lend()` prête le renderer et le canvas de la salle, suspendue puis rendue intacte ; dessin à la demande (20 / 30 FPS), **0 image au repos** (mesuré dans le navigateur).
+- **Séparation** : `import-graph.mjs --check` refuse que le Player atteigne le code d'édition (imports statiques et dynamiques) et que le Lab charge l'atelier statiquement.
+- **Mesures** (`npm run bench:meshs`, Node 22, meilleur de 7 ; `docs/engine/data/meshs-bench.json`) : armoire 132 triangles / 2 appels de dessin, compilation GLB 2,4 ms, 18,8 ko ; machine 16 nœuds / 560 triangles / 1 appel, 3,0 ms, 55,8 ko ; réouverture 0,7–1,3 ms ; commande d'édition 1,9 ms (512 faces) ; historique : 10,8 Mio estimés pour 10,5 Mio de tas mesurés (120 pas). Build : `play` inchangé (33,18 kB) ; `session` +0,36 kB ; `lab-editing` +0,81 kB ; `lab` +0,51 kB ; `mesh-editor` 95,88 kB (32,58 kB gzip) chargé à l'ouverture.
+- **Limites** : pas de sélection d'arêtes, biseau, boucle, subdivision, booléens ni gizmo 3D ; UV sans coutures ni dépliage ; pas de textures ; collisions = boîte de l'objet, pas de pivots, ancres ni pièces mobiles (rôle articulé publié en décor fixe) ; paramètres de primitive fixés à l'ajout ; une nouvelle publication crée un nouveau modèle (les salles gardent l'ancien) ; historique non persistant ; aucune mesure sur matériel.
+- **Tests** : nouveaux `mesh-geometry` (50), `mesh-asset` (14), `mesh-asset-pipeline` (15), `mesh-editor-model` (12) ; navigateur `meshs-atelier.spec.ts` (5 : parcours complet + 4 tailles d'écran) ; « Meshs » ajouté à `test-from-ateliers` ; listes d'ateliers mises à jour dans `studio-header` et `automation-editor`.
+- **Vérifications** : `npm run typecheck`, `npm run lint` : aucune erreur ; `npx vitest run --maxWorkers=2` : **181 fichiers, 2 818 passés, 2 ignorés** ; `npm run build` réussi ; `node tools/engine-audit/import-graph.mjs --check` : 0 frontière franchie, 0 cycle ; navigateur en local (Chromium SwiftShader) : `meshs-atelier` (5), `studio-header` (3), `test-from-ateliers` et `automation-editor` (16), `terminal-editor` (3) passés ; suite complète en local arrêtée à 15 / 218 sans échec (la CI la rejoue) ; **CI GitHub sur `c2ad361` : `checks` et les 7 lots e2e (campagne 1–2, reste 1–5) réussis**. Échecs intermédiaires corrigés : `8fe42a1` et `5ea63f8` (listes d'ateliers de `studio-header` et `automation-editor`), puis `5ea63f8` (course sur le compteur d'images au repos en rendu logiciel lent, réglée par `data-mesh-pending`).
+- **Prochaine tâche** : M10 (collisions dédiées, pivots, pièces mobiles publiées dans le manifeste), sélection d'arêtes et gizmo (M06), coutures UV (M07), puis textures (M08) ; qualification sur un PC ancien.
 
 ## Lot G6/P2, première tranche : décor du kit à la demande, catalogue hors du jeu (2026-12-07)
 

@@ -1,4 +1,4 @@
-// « Tester » depuis un atelier : le jeu occupe la fenêtre. « Terminaux » s'efface pendant le test et
+// « Tester » depuis un atelier : le jeu occupe la fenêtre. « Terminaux » et « Meshs » s'effacent pendant le test et
 // revient avec « Éditer » ; « Animer » et « Automatiser » replient leur panneau (outils de test à déplier).
 import { expect, test } from '@playwright/test';
 
@@ -18,7 +18,8 @@ for (const [width, height] of [[1440, 900], [1366, 768]] as const) {
       await expect.poll(async () => (await canvas.boundingBox())!.height).toBeGreaterThan(0.8 * (height - top.y - top.height));
     };
 
-    for (const [name, fold] of [['Animer', '[data-anim-collapse]'], ['Automatiser', '[data-auto-collapse]'], ['Terminaux', '']] as const) {
+    const docks: Record<string, [string, string]> = { Terminaux: ['[data-term-dock]', 'data-terminals'], Meshs: ['[data-mesh-dock]', 'data-meshes'] };
+    for (const [name, fold] of [['Animer', '[data-anim-collapse]'], ['Automatiser', '[data-auto-collapse]'], ['Terminaux', ''], ['Meshs', '']] as const) {
       await ateliers.getByRole('button', { name }).click();
       await expect(ateliers.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
       await file.getByRole('button', { name: 'Tester' }).click();
@@ -35,13 +36,14 @@ for (const [width, height] of [[1440, 900], [1366, 768]] as const) {
         await button.click();
         await gameFills();
       } else {
-        await expect(page.locator('[data-term-dock]')).toBeHidden();
-        await expect(shell).not.toHaveAttribute('data-terminals', /.*/);
+        const [dock, flag] = docks[name]!;
+        await expect(page.locator(dock)).toBeHidden();
+        await expect(shell).not.toHaveAttribute(flag, /.*/);
       }
       // « Éditer » brings the atelier back as it was.
       await file.getByRole('button', { name: 'Éditer' }).click();
       await expect(ateliers.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
-      if (!fold) await expect(page.locator('[data-term-dock]')).toBeVisible();
+      if (!fold) await expect(page.locator(docks[name]![0])).toBeVisible();
       await ateliers.getByRole('button', { name: 'Construire' }).click();
       await expect(ateliers.getByRole('button', { name: 'Construire' })).toHaveAttribute('aria-pressed', 'true');
     }

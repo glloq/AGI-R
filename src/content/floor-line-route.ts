@@ -7,7 +7,7 @@ import type { Route } from './room';
 export const LINE_LIMITS = { routes: 32, points: 64, anchors: 16, segment: 0.02 } as const;
 
 /**
- * The path of a floor line from its anchors (docs/53 § 5.3, lot L1), for the Studio: the game reads
+ * The path of a floor line from its anchors (docs/54 § 5.3, lot L1), for the Studio: the game reads
  * `points` only. Between two anchors a leg is either an L — one corner, along the axes, like the
  * markings of a workshop floor — or straight (Maj while drawing). With the avoidance of furniture
  * (lot L2, `floor-line-avoid.ts`, a `Router`), a leg that is not straight is a computed path round

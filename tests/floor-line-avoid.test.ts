@@ -156,7 +156,7 @@ describe('recalcul quand un meuble bouge', () => {
   it('le tronçon évité se recalcule, dans la même modification ; un meuble loin ne change rien', () => {
     const line = drawn();
     expect(line.points).toHaveLength(4);
-    const room = { schemaVersion: 48, entities, routes: [line] } as never;
+    const room = { schemaVersion: 55, entities, routes: [line] } as never;
     const moved = entities.map(entity => (entity.id === 'meuble' ? { ...entity, position: [0, 0.5, 3] as Entity['position'] } : entity));
     const next = reroute(room, { ...(room as object), entities: moved } as never);
     expect(next.routes![0]!.points).toEqual([[-3, 0], [3, 0]]);
@@ -170,7 +170,7 @@ describe('recalcul quand un meuble bouge', () => {
   it('un tronçon droit (Maj) ne bouge jamais ; une ligne sans évitement non plus', () => {
     const straight = route({ points: [[-3, 0.5], [3, -0.5]], anchors: [[-3, 0.5], [3, -0.5]] });
     const plain = route({ id: 'ligne-2', avoid: false, points: [[-3, 0], [3, 0]] });
-    const room = { schemaVersion: 48, entities: [floor(10)], routes: [straight, plain] } as never;
+    const room = { schemaVersion: 55, entities: [floor(10)], routes: [straight, plain] } as never;
     const next = reroute(room, { ...(room as object), entities } as never);
     expect(next.routes).toEqual([straight, plain]);
   });
@@ -178,7 +178,7 @@ describe('recalcul quand un meuble bouge', () => {
   it('plus de passage : la ligne garde son tracé, la vérification du niveau la signale', () => {
     const line = drawn();
     const wall = box('cloison', [2, 2.2], [-5, 5], 2);
-    const room = { schemaVersion: 48, entities, routes: [line] } as never;
+    const room = { schemaVersion: 55, entities, routes: [line] } as never;
     const next = reroute(room, { ...(room as object), entities: [...entities, wall] } as never);
     expect(next.routes![0]!.points).toEqual(line.points);
     expect(routeCrossings(next).map(({ route: item, obstacle }) => `${item.id}/${obstacle.id}`)).toEqual(['ligne-1/cloison']);

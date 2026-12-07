@@ -53,3 +53,16 @@ export const degreesOf = (radians: number) => radians * 180 / Math.PI;
 export function positionsOfDetents(detents: readonly number[], factor = 1): Positions {
   return describePositions(detents.map(angle => degreesOf(angle * factor)));
 }
+
+/**
+ * Notches typed by the author: numbers in percent separated by spaces, commas or semicolons (a
+ * decimal comma between digits is kept). Empty: no notches. A reason when it cannot be read.
+ */
+export function readNotches(text: string): Positions | undefined | string {
+  const tokens = text.replace(/(\d),(\d)/g, '$1.$2').split(/[\s,;]+/).filter(Boolean);
+  if (!tokens.length) return undefined;
+  const values = tokens.map(Number);
+  if (values.some(value => !Number.isFinite(value) || Math.abs(value) > 100000)) return 'Crans : des nombres en %, séparés par des espaces (ex. 0 50 100).';
+  if (values.length > 32) return 'Crans : 32 au plus.';
+  return describePositions(values);
+}

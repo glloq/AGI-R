@@ -375,7 +375,7 @@ export interface ReactionRoom {
   readonly links: readonly { readonly from: string; readonly to: string; readonly input: string }[];
   readonly reactions?: readonly Reaction[] | undefined;
   readonly memories?: readonly Memory[] | undefined;
-  readonly animations?: { readonly clips: readonly { readonly id: string; readonly label: string; readonly loop?: unknown }[]; readonly cameras?: readonly { readonly id: string; readonly label: string }[] } | undefined;
+  readonly animations?: { readonly clips: readonly { readonly id: string; readonly label: string; readonly loop?: unknown }[]; readonly cameras?: readonly { readonly id: string; readonly label: string }[]; readonly gestures?: readonly { readonly id: string; readonly label: string }[] | undefined } | undefined;
   readonly motions?: readonly Motion[] | undefined;
   /** Programmable terminals (v41): what a terminal trigger or order may name. */
   readonly terminals?: readonly ReactionTerminal[] | undefined;
@@ -529,6 +529,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
           break;
         case 'robot':
           if (step.action.do === 'interact' && !entities.has(step.action.entity)) issue([...at, 'action', 'entity'], 'R-01 actionnerait un objet absent de la salle.');
+          if (step.action.do === 'gesture' && !(room.animations?.gestures ?? []).some(gesture => gesture.id === (step.action as { gesture: string }).gesture)) issue([...at, 'action', 'gesture'], 'Ce geste de R-01 n’existe plus.');
           break;
         case 'repeat': checkSteps([...at, 'steps'], step.steps, depth + 1, owner); break;
         case 'if': checkCondition([...at, 'if'], step.if); checkSteps([...at, 'then'], step.then, depth + 1, owner); if (step.else) checkSteps([...at, 'else'], step.else, depth + 1, owner); break;

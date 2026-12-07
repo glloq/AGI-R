@@ -1,6 +1,6 @@
-# ADR 0107 — Tracés et lignes au sol : chemin calculé dans le Studio, rubans dans le jeu
+# ADR 0128 — Tracés et lignes au sol : chemin calculé dans le Studio, rubans dans le jeu
 
-Date : 2026-12-07. Statut : **accepté**. Lots L0, L1, L2 et L3 implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; L4 à faire. Étude : [docs/53](../53-lignes-au-sol.md).
+Date : 2026-12-07. Statut : **accepté**. Lots L0, L1, L2 et L3 implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; L4 à faire. Étude : [docs/54](../54-lignes-au-sol.md).
 
 ## Contexte
 
@@ -12,8 +12,8 @@ Contraintes : docs/03 (20 i/s, vieux PC, appels de dessin comptés), budget du p
 
 ## Décision
 
-1. **Un tableau `routes` à la racine du document de salle** (schéma v48, migration v47 → v48).
-   - Chaque tracé a un `profile`. Seul `floor-line` existe en v48.
+1. **Un tableau `routes` à la racine du document de salle** (schéma v55, migration v54 → v55).
+   - Chaque tracé a un `profile`. Seul `floor-line` existe en v55.
    - Les tracés ne sont pas des entités : ils n'entament ni `ROOM_LIMITS` ni `MAX_STRUCTURE`.
    - Limites : 32 tracés par niveau, 64 points et 16 ancres par tracé.
 2. **Le chemin se calcule dans le Studio et s'écrit dans le niveau.**
@@ -45,7 +45,7 @@ Contraintes : docs/03 (20 i/s, vieux PC, appels de dessin comptés), budget du p
 - Les trappes (L3) : le morceau de ligne sur un couvercle (mécanisme `door` ou `slider`, au plus 10 cm d'épaisseur, dessus à moins de 25 cm du sol) a son propre maillage, avec le même matériau, qui suit l'objet du support : +1 appel de dessin par support, 4 au plus par niveau. Pour tenir le plafond du jeu (le premier essai le passait à 394,3 ko), tout le suivi est dans le module des lignes chargé à la demande : la vue lui passe la scène, le canevas (attributs de diagnostic) et une fonction qui retrouve l'objet d'un support. Le jeu reste à 394,0 ko gz, à 14 octets du plafond.
 - Un obstacle couvre au moins 0,25 m² (et non 0,15 m² comme prévu), pour qu'une chaise ne soit pas contournée.
 - Le choix « droit » d'un tronçon n'est pas stocké : un tronçon droit parallèle à un axe peut être recalculé si un meuble vient dessus. Le stocker demanderait un champ de plus, donc un schéma v49 ; ce n'est pas fait tant que le cas reste rare.
-- Les chiffres de docs/53 sont des estimations. Le lot L0 les remplace par des mesures sur la scène de qualification, avant tout réglage de plafond.
+- Les chiffres de docs/54 sont des estimations. Le lot L0 les remplace par des mesures sur la scène de qualification, avant tout réglage de plafond.
 
 ## Alternatives écartées
 

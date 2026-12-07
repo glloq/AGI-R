@@ -1,3 +1,4 @@
+import type { RobotStart } from '../../content/animation/robot-start';
 import { TICK_SECONDS } from '../../core/clock';
 import type { Room } from '../../content/room';
 import type { RobotAction } from '../../content/animation/schema';
@@ -42,10 +43,13 @@ export class AnimationPreview {
   private readonly groups = new Map<string, PropertyGroup>();
   private readonly scratch: number[] = [];
 
-  constructor(readonly room: Room) {
+  /** `from`: where R-01 is supposed to be when the open clip starts (`robotStartOf`), else the room's start facing 0°. */
+  constructor(readonly room: Room, from?: RobotStart) {
     this.positions = new Map(room.entities.map(entity => [entity.id, entity.position]));
     for (const link of room.links) this.sources.set(`${link.to}:${link.input ?? 'in'}`, link.from);
-    this.start = { position: [room.spawn[0], room.spawn[1], room.spawn[2]], heading: 0 };
+    this.start = from
+      ? { position: [from.position[0], from.position[1], from.position[2]], heading: from.heading * Math.PI / 180 }
+      : { position: [room.spawn[0], room.spawn[1], room.spawn[2]], heading: 0 };
     this.robot = { position: [...this.start.position], heading: this.start.heading };
     const seconds = () => this.seconds;
     const host: AnimationHost = {

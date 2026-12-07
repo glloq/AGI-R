@@ -1,6 +1,10 @@
+import { legBlock, type SolidLike } from '../../content/animation/robot-route-check';
 import type { AnimationClip, AnimationCamera, AnimationTrack } from '../../content/animation/schema';
 import type { Entity } from '../../content/room';
 import { trackValueAt } from '../../runtime/animation/compile';
+import { clampAim, HEAD } from '../../runtime/robot-body';
+import { headSight } from '../../runtime/head-sight';
+import { robotDimensions } from '../../runtime/robot';
 import type { Aid } from './workbench';
 
 /**
@@ -13,7 +17,7 @@ export interface Guide { readonly points: number[]; readonly color: readonly [nu
 
 const COLOURS = {
   path: [1, 0.72, 0.3], key: [1, 0.92, 0.6], ghost: [0.55, 0.8, 1], x: [1, 0.35, 0.3], y: [0.45, 0.9, 0.4], z: [0.35, 0.6, 1],
-  camera: [0.4, 0.75, 0.9], looking: [1, 0.85, 0.3], robot: [0.9, 0.5, 0.6],
+  camera: [0.4, 0.75, 0.9], looking: [1, 0.85, 0.3], robot: [0.9, 0.5, 0.6], route: [0.95, 0.45, 0.85], sight: [0.55, 0.95, 0.85], reach: [0.45, 0.9, 0.45], far: [1, 0.3, 0.25],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 const segment = (points: number[], a: readonly number[], b: readonly number[]) => { points.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!); };
@@ -83,10 +87,150 @@ export interface GuideInput {
   aid(name: Aid): boolean;
   /** Where the editor's own camera stands: a virtual camera at that very place would only frame the whole view. */
   readonly eye: readonly number[] | undefined;
+  /** Where R-01 is supposed to start (`robotStartOf`): the first leg of its route leaves from there. */
+  readonly robotStart?: readonly number[];
+  /** Its heading there (degrees, as « Se tourner »). */
+  readonly robotHeading?: number;
+  /** A destination or a heading being dragged in the view: drawn so, not yet written. */
+  readonly routeDraft?: RouteDraft | undefined;
+  /** The fixed solids a route may cross (`roomObstacles`): a leg through one is drawn red from where R-01 meets it. */
+  readonly routeObstacles?: readonly SolidLike[] | undefined;
+}
+
+/** Height of the robot's guides above the floor (the stand-in ring and the route). */
+const FLOOR = 0.03;
+
+/** A destination (`to`, X and Z), a heading (`heading`, degrees) or a look (`aim`: yaw, pitch in degrees) of a robot action being set. */
+export interface RouteDraft { readonly index: number; readonly to?: readonly [number, number]; readonly heading?: number; readonly aim?: readonly [number, number] }
+
+/** Length of a line of sight drawn from R-01's eye (m). */
+export const SIGHT_REACH = 1.5;
+
+/** Length of a heading arrow on the floor (m). */
+export const HEADING_REACH = 0.6;
+
+/** A mark of R-01's route: a destination, a heading or a look, taken where the robot stands then. */
+export type RouteMark =
+  | { readonly kind: 'goto'; readonly index: number; readonly at: readonly [number, number] }
+  | { readonly kind: 'turn'; readonly index: number; readonly at: readonly [number, number]; readonly heading: number; readonly tip: readonly [number, number] }
+  | {
+    readonly kind: 'look'; readonly index: number; readonly at: readonly [number, number];
+    /** The body's heading then (degrees): the look turns the head from it. */
+    readonly heading: number;
+    /** The head's aim as the robot takes it (degrees, within the neck's travel). */
+    readonly aim: readonly [number, number];
+    /** The neck's height then above its rest (m), after the « Tête » actions before it. */
+    readonly head: number;
+    readonly eye: readonly [number, number, number];
+    readonly sight: readonly [number, number, number];
+  }
+  /** « Actionner »: from where the robot stands, its eye and the object; `on` when a destination is the object itself. */
+  | { readonly kind: 'interact'; readonly index: number; readonly at: readonly [number, number]; readonly entity: string; readonly eye: readonly [number, number, number]; readonly on: boolean };
+
+/**
+ * The marks of R-01's route in a robot track (docs/39 § 10.3), in the track's order: each
+ * « Aller à » destination; each « Se tourner » where the robot stands at that point of the route
+ * (the last destination before it, else the start), with the tip of its arrow; each « Regarder »
+ * from the robot's eye (the neck as the « Tête » actions before it left it), along the body's
+ * heading then turned by the look.
+ * The heading follows the game: 0° faces −Z, 90° faces −X; the robot starts facing `startHeading`
+ * (the clip's supposed start, 0° by default), as the preview's stand-in, and faces its way along each leg. A draft replaces the value of its action.
+ */
+export function routeMarks(start: readonly number[], track: Extract<AnimationTrack, { type: 'robot' }>, draft?: RouteDraft, startHeading = 0): RouteMark[] {
+  const marks: RouteMark[] = [];
+  let here: readonly [number, number] = [start[0]!, start[2]!];
+  let facing = startHeading;
+  let head = 0;
+  let destination: readonly [number, number] | undefined;
+  for (const [index, action] of track.actions.entries()) {
+    const drafted = draft?.index === index ? draft : undefined;
+    if (action.do === 'interact') {
+      marks.push({ kind: 'interact', index, at: here, entity: action.entity, eye: [here[0], start[1]! + robotDimensions.eyeHeight + head, here[1]], on: destination !== undefined && destination === here });
+    } else if (action.do === 'goto') {
+      const to = drafted?.to ?? action.to;
+      destination = to;
+      if (Math.hypot(to[0] - here[0], to[1] - here[1]) >= 0.1) facing = Math.atan2(-(to[0] - here[0]), -(to[1] - here[1])) * 180 / Math.PI;
+      here = to;
+      marks.push({ kind: 'goto', index, at: here });
+    } else if (action.do === 'turn') {
+      const heading = drafted?.heading ?? action.heading;
+      const radians = heading * Math.PI / 180;
+      facing = heading;
+      marks.push({ kind: 'turn', index, at: here, heading, tip: [here[0] - Math.sin(radians) * HEADING_REACH, here[1] - Math.cos(radians) * HEADING_REACH] });
+    } else if (action.do === 'head') {
+      // As the world moves it, a step at a time within the neck's range (a ceiling is not checked).
+      head = Math.round(Math.max(HEAD.min, Math.min(HEAD.max, head + (action.direction === 'up' ? 1 : -1) * action.steps * HEAD.step)) * 1000) / 1000;
+    } else if (action.do === 'look') {
+      const [yaw, pitch] = drafted?.aim ?? [action.yaw, action.pitch];
+      // As the world takes it: within the neck's travel.
+      const aim = clampAim([yaw * Math.PI / 180, pitch * Math.PI / 180, 0]);
+      const { eye, direction } = headSight([here[0], start[1]!, here[1]], facing * Math.PI / 180, head, aim);
+      marks.push({
+        kind: 'look', index, at: here, heading: facing, head,
+        aim: [Math.round(aim[0] * 180 / Math.PI * 10) / 10, Math.round(aim[1] * 180 / Math.PI * 10) / 10],
+        eye, sight: [eye[0] + direction[0] * SIGHT_REACH, eye[1] + direction[1] * SIGHT_REACH, eye[2] + direction[2] * SIGHT_REACH],
+      });
+    }
+  }
+  return marks;
+}
+
+/**
+ * The route of R-01 in the open animation: from where it starts, a line to each « Aller à »
+ * destination — the straight line the stand-in follows in the preview, not the real path, which
+ * « Tester » shows — a post at each destination, an arrow for each « Se tourner », and a line of
+ * sight for each « Regarder ».
+ */
+function route(lines: { route: number[]; sight: number[]; reach: number[]; far: number[] }, marks: readonly RouteMark[], start: readonly number[], entity: (id: string) => Entity | undefined, obstacles: readonly SolidLike[] = []) {
+  const points = lines.route;
+  const sight = lines.sight;
+  let from: readonly number[] = [start[0]!, FLOOR, start[2]!];
+  for (const mark of marks) {
+    const [x, z] = mark.at;
+    if (mark.kind === 'interact') {
+      // From the eye to the object: green within the arm's reach (or on a destination on the object), red beyond.
+      const target = entity(mark.entity);
+      if (!target) continue;
+      const near = (Math.abs(target.position[0] - x) <= 0.006 && Math.abs(target.position[2] - z) <= 0.006 && mark.on)
+        || Math.hypot(target.position[0] - mark.eye[0], target.position[1] - mark.eye[1], target.position[2] - mark.eye[2]) <= robotDimensions.reach + 1e-6;
+      segment(near ? lines.reach : lines.far, mark.eye, target.position);
+      continue;
+    }
+    if (mark.kind === 'look') {
+      // The line of sight, and a small cross where it ends.
+      segment(sight, mark.eye, mark.sight);
+      cross(sight, mark.sight, 0.05);
+      continue;
+    }
+    if (mark.kind === 'goto') {
+      const to = [x, FLOOR, z];
+      // Straight through a fixed solid (the game drives straight): red from where R-01 meets it, and a cross there.
+      const block = obstacles.length ? legBlock([from[0]!, from[2]!], [x, z], obstacles, robotDimensions.radius) : undefined;
+      if (block) {
+        const at = [block.at[0], FLOOR, block.at[1]];
+        segment(points, from, at);
+        segment(lines.far, at, to);
+        cross(lines.far, at, 0.08);
+      } else segment(points, from, to);
+      segment(points, to, [x, 0.45, z]);
+      segment(points, [x - 0.08, FLOOR, z - 0.08], [x + 0.08, FLOOR, z + 0.08]);
+      segment(points, [x - 0.08, FLOOR, z + 0.08], [x + 0.08, FLOOR, z - 0.08]);
+      from = to;
+      continue;
+    }
+    // An arrow on the floor, its head two strokes back from the tip.
+    const [tx, tz] = mark.tip;
+    const radians = mark.heading * Math.PI / 180;
+    const back = [Math.sin(radians) * 0.15, Math.cos(radians) * 0.15];
+    const side = [Math.cos(radians) * 0.09, -Math.sin(radians) * 0.09];
+    segment(points, [x, FLOOR, z], [tx, FLOOR, tz]);
+    segment(points, [tx, FLOOR, tz], [tx + back[0]! + side[0]!, FLOOR, tz + back[1]! + side[1]!]);
+    segment(points, [tx, FLOOR, tz], [tx + back[0]! - side[0]!, FLOOR, tz + back[1]! - side[1]!]);
+  }
 }
 
 export function buildGuides(input: GuideInput): Guide[] {
-  const lines = { path: [] as number[], key: [] as number[], ghost: [] as number[], x: [] as number[], y: [] as number[], z: [] as number[], camera: [] as number[], looking: [] as number[], robot: [] as number[] };
+  const lines = { path: [] as number[], key: [] as number[], ghost: [] as number[], x: [] as number[], y: [] as number[], z: [] as number[], camera: [] as number[], looking: [] as number[], robot: [] as number[], route: [] as number[], sight: [] as number[], reach: [] as number[], far: [] as number[] };
   for (const track of input.clip?.tracks ?? []) {
     if ((track.type !== 'keys' && track.type !== 'behaviour') || !track.enabled) continue;
     for (const id of track.targets) {
@@ -115,16 +259,18 @@ export function buildGuides(input: GuideInput): Guide[] {
       camera(lines.camera, view, target);
     }
   }
-  if (input.robot && input.clip?.tracks.some(track => track.type === 'robot')) {
+  const robotTrack = input.clip?.tracks.find((track): track is Extract<AnimationTrack, { type: 'robot' }> => track.type === 'robot');
+  if (input.aid('paths') && input.robotStart && robotTrack?.enabled) route(lines, routeMarks(input.robotStart, robotTrack, input.routeDraft, input.robotHeading), input.robotStart, input.entity, input.routeObstacles);
+  if (input.robot && robotTrack) {
     // Stand-in robot of the preview: a ring on the floor and where it heads.
     const { position, heading } = input.robot;
     const radius = 0.22;
     for (let index = 0; index < 12; index++) {
       const a = index / 12 * Math.PI * 2;
       const b = (index + 1) / 12 * Math.PI * 2;
-      segment(lines.robot, [position[0]! + Math.cos(a) * radius, 0.03, position[2]! + Math.sin(a) * radius], [position[0]! + Math.cos(b) * radius, 0.03, position[2]! + Math.sin(b) * radius]);
+      segment(lines.robot, [position[0]! + Math.cos(a) * radius, FLOOR, position[2]! + Math.sin(a) * radius], [position[0]! + Math.cos(b) * radius, FLOOR, position[2]! + Math.sin(b) * radius]);
     }
-    segment(lines.robot, [position[0]!, 0.03, position[2]!], [position[0]! - Math.sin(heading) * radius * 2, 0.03, position[2]! - Math.cos(heading) * radius * 2]);
+    segment(lines.robot, [position[0]!, FLOOR, position[2]!], [position[0]! - Math.sin(heading) * radius * 2, FLOOR, position[2]! - Math.cos(heading) * radius * 2]);
   }
   return (Object.keys(lines) as (keyof typeof lines)[]).filter(name => lines[name].length).map(name => ({ points: lines[name], color: COLOURS[name] }));
 }

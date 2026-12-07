@@ -11,6 +11,7 @@ import type { LevelDialog, LevelTab } from './level-dialog';
 import type { AnimationEditor } from './animation-editor';
 import type { AutomationEditor } from './automation-editor';
 import type { TerminalEditor } from './terminal-editor';
+import type { MeshEditor } from './mesh-editor';
 import { buildTemplate, roomTemplates, type TemplateId } from '../content/room-templates';
 import { imagePicker } from './image-picker';
 import { describeError } from '../content/validation-messages';
@@ -18,6 +19,7 @@ import { mountSandboxEditor } from './sandbox-editor';
 import type { Entity, Room } from '../content/room';
 import type { CensusRoots } from '../rendering/resource-census';
 import type { EditLight } from '../rendering/view';
+import type { ModelManifest } from '../content/model-manifest';
 import type { startSession } from './session';
 
 /** What the Lab gives its editing tools: its session, its rebuild, its title and guide. */
@@ -26,8 +28,13 @@ export interface LabEditingHost {
   readonly stage: HTMLElement;
   session(): ReturnType<typeof startSession>;
   active(): boolean;
-  rebuild(room: Room, editable: boolean): void;
+  /** `start`: the Studio's test from elsewhere than the room's start (`startSession`). */
+  rebuild(room: Room, editable: boolean, start?: { readonly x: number; readonly z: number; readonly heading: number }): void;
   readonly editLight: { get(): EditLight; set(mode: EditLight): void };
+  /** A model published by the atelier Meshs: listed in the catalogue, loaded for the room. */
+  modelPublished?(id: string): Promise<void>;
+  /** The manifest of an imported model of the visit, once loaded (its parts and clips). */
+  modelManifest?(id: string): ModelManifest | undefined;
   /** A room made here (model, floor plan) keeps its own title and guide when played. */
   authored(room: { id: string; guide: string }): void;
   /** Opens the Resource Monitor's modal (docs/51), from the level settings. */
@@ -122,9 +129,11 @@ export function mountLabEditing(lab: LabEditingHost) {
   async function animationMode() {
     if (automation?.on) await automation.setOn(false);
     if (terminals?.on) await terminals.setOn(false);
+    if (meshes?.on) await meshes.setOn(false);
     animationLoading ??= import('./animation-editor').then(({ mountAnimationEditor }) => mountAnimationEditor({
       host, editor, session: lab.session,
-      restart: () => lab.rebuild(lab.session().world.room, false),
+      ...(lab.modelManifest ? { modelManifest: lab.modelManifest } : {}),
+      restart: start => lab.rebuild(lab.session().world.room, false, start),
       editLight: editView,
       // From an animation to its wiring: « Automatiser », on the block that commands it.
       automate: select => void (async () => {
@@ -148,6 +157,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   async function automationMode() {
     if (animation?.on) await animation.setOn(false);
     if (terminals?.on) await terminals.setOn(false);
+    if (meshes?.on) await meshes.setOn(false);
     automationLoading ??= import('./automation-editor').then(({ mountAutomationEditor }) => mountAutomationEditor({
       host, editor, session: lab.session,
       // From the wiring to what is written in time: « Animer », on the animation a block commands.
@@ -172,6 +182,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   async function terminalsMode() {
     if (animation?.on) await animation.setOn(false);
     if (automation?.on) await automation.setOn(false);
+    if (meshes?.on) await meshes.setOn(false);
     terminalsLoading ??= import('./terminal-editor').then(({ mountTerminalEditor }) => mountTerminalEditor({ host, editor, session: lab.session }));
     terminals = await terminalsLoading;
     if (disposed) {
@@ -181,6 +192,25 @@ export function mountLabEditing(lab: LabEditingHost) {
     return terminals;
   }
   host.querySelector<HTMLButtonElement>('[data-terminals-mode]')!.onclick = async () => { await (await terminalsMode())?.toggle(); };
+  // Atelier « Meshs » (docs/53): the room's assets made, modelled and published, loaded on first use.
+  let meshes: MeshEditor | undefined;
+  let meshesLoading: Promise<MeshEditor> | undefined;
+  async function meshesMode() {
+    if (animation?.on) await animation.setOn(false);
+    if (automation?.on) await automation.setOn(false);
+    if (terminals?.on) await terminals.setOn(false);
+    meshesLoading ??= import('./mesh-editor').then(({ mountMeshEditor }) => mountMeshEditor({
+      host, editor, session: lab.session,
+      published: async id => { await lab.modelPublished?.(id); },
+    }));
+    meshes = await meshesLoading;
+    if (disposed) {
+      meshes.dispose();
+      return undefined;
+    }
+    return meshes;
+  }
+  host.querySelector<HTMLButtonElement>('[data-meshes-mode]')!.onclick = async () => { await (await meshesMode())?.toggle(); };
   // « Config Mesh » (ADR 0079), just above « Apparence »: collisions, light, shadows, visibility.
   const meshPanel = mountMeshPanel(host.querySelector<HTMLDetailsElement>('[data-mesh-config]')!, editor, on => {
     if (lab.active()) lab.session().setDebug({ colliders: on, zones: on, lights: false, optics: false });
@@ -355,6 +385,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       animation?.dispose();
       automation?.dispose();
       terminals?.dispose();
+      meshes?.dispose();
       settings.dispose();
       meshPanel.dispose();
       sceneTreePanel.dispose();

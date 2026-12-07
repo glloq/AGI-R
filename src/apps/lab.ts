@@ -14,6 +14,7 @@ import { GAME_IMAGE_MAX } from '../content/texture-optimize';
 import { startSession } from './session';
 import { followActiveKit } from './active-kit';
 import { modelCache } from './active-models';
+import { mountRoomRecovery } from './room-recovery';
 import { readAuthorModel } from './author-sources';
 import { sandboxEditorMarkup } from './studio-markup';
 import type { LabEditing } from './lab-editing';
@@ -23,6 +24,15 @@ import type { Room } from '../content/room';
 import type { ModelManifest } from '../content/model-manifest';
 import type { RoomModel } from '../rendering/glb';
 import type { EditLight } from '../rendering/view';
+
+/** The ateliers a link can open (`atelier=<nom>`), by the button that opens each. */
+const ATELIERS = {
+  construire: '[data-atelier-build]',
+  animer: '[data-animate-mode]',
+  automatiser: '[data-automate-mode]',
+  terminaux: '[data-terminals-mode]',
+  meshs: '[data-meshes-mode]',
+} as const;
 
 export function mount(host: HTMLElement) {
   const params = (name: string) => new URLSearchParams(location.search).get(name)
@@ -91,6 +101,15 @@ export function mount(host: HTMLElement) {
   const editStatus = host.querySelector('[data-edit-status]')!;
   let active = false;
   let mounted = true;
+  // A room edited and not exported survives a reload or a crash (docs/39 § 10.6).
+  const recovery = mountRoomRecovery({
+    region: host.querySelector<HTMLElement>('[data-room-drafts]')!,
+    status: editStatus,
+    document: () => editing?.editor.document,
+    edit: async room => { await (await ensureEditing()).edit(room); },
+  });
+  /** Drafts are offered once the first scene runs, then for each scene loaded. */
+  let offered = false;
   edit.onclick = async () => {
     if (!active) return;
     edit.disabled = true;
@@ -170,6 +189,9 @@ export function mount(host: HTMLElement) {
       session.setProfile(profile.value);
       trace.textContent = '';
       describe(selected, station);
+      recovery.loaded(session.world.room.id);
+      void recovery.offer(offered ? session.world.room.id : undefined);
+      offered = true;
       resources?.refresh();
       return true;
     } catch (error) {
@@ -181,13 +203,13 @@ export function mount(host: HTMLElement) {
   /** Editor rebuilds keep the camera; play mode restarts objectives and the trace. */
   /** The room created in the Studio being edited and played (not one of the scenes). */
   let authored: { id: string; guide: string } | undefined;
-  function rebuild(room: Room, editable: boolean) {
+  function rebuild(room: Room, editable: boolean, start?: { readonly x: number; readonly z: number; readonly heading: number }) {
     const orbit = active ? session.orbit : undefined;
     if (active) session.dispose();
     active = false;
     if (roomModel && roomModel.roomId !== room.id) dropModel();
     // Entities added since the import have no GLB root: the view draws them with the kit.
-    session = startSession(stage, room, roomModel?.model, undefined, undefined, { editable });
+    session = startSession(stage, room, roomModel?.model, undefined, undefined, { editable, ...(start ? { start } : {}) });
     active = true;
     if (editable) {
       session.edit.lightingView(editLight);
@@ -226,11 +248,19 @@ export function mount(host: HTMLElement) {
         rebuild,
         editLight: { get: () => editLight, set: mode => { editLight = mode; } },
         authored: room => { authored = room; },
+        modelManifest: id => models.current?.manifest(id),
+        // A model published by « Meshs »: « Mes modèles » lists it, the room can place it at once.
+        modelPublished: async id => {
+          await modelPanel.refresh();
+          const loaded = await models.ensure([id]);
+          if (loaded && active) session.applyModels(loaded.library);
+        },
         resources: () => resources?.open('summary'),
         impact: (entities, roots, label) => resources?.impact(entities, roots, label),
       });
       // An imported model dropped from the catalogue is loaded and drawn at once.
       tools.editor.onChange(() => { if (active) dressModels(); });
+      tools.editor.onChange(() => recovery.changed());
       // Every document change is analysed again (identical documents are skipped at once).
       tools.editor.onChange(() => resources?.refresh());
       if (!mounted) tools.dispose();
@@ -313,6 +343,7 @@ export function mount(host: HTMLElement) {
         const missingModels = bundle.missingModels.filter(id => bundledModel(id) === undefined);
         note = ` · ${bundle.images.length} image(s) importée(s)${bundle.missing.length ? ` · ${bundle.missing.length} absente(s) : motif « texture absente »` : ''}${bundle.models.length ? ` · ${bundle.models.length} modèle(s) importé(s)` : ''}${missingModels.length ? ` · ${missingModels.length} modèle(s) absent(s) : dessinés avec le kit` : ''}`;
       }
+      recovery.loaded(room.id);
       await (await ensureEditing()).edit(room);
       editStatus.textContent = `Salle « ${room.title} » ouverte en édition${note}.`;
     } catch (error) {
@@ -356,6 +387,7 @@ export function mount(host: HTMLElement) {
     if (!active) return;
     const room = editing?.editor.document ?? session.world.room;
     void exportLevel(room, `${room.id}.json`, `Niveau « ${room.title} » exporté`);
+    recovery.exported(room);
   };
   // For the game (docs/47 § 19): what only the editor reads stays out (terminal test scenarios,
   // positions of dialogue nodes). The answers stay readable in the file: nothing is hidden.
@@ -488,6 +520,8 @@ export function mount(host: HTMLElement) {
     try {
       const room = roomSchema.parse(JSON.parse(draft.json));
       const tools = await ensureEditing();
+      // Changed before the trip to the plan, never exported: kept as a draft from the start.
+      recovery.unsaved(room.id);
       await tools.edit(room);
       tools.editor.report('Salle rapportée du plan 2D : vous éditez le même monde.');
       return true;
@@ -496,9 +530,27 @@ export function mount(host: HTMLElement) {
       return false;
     }
   }
-  if (fromPlan) void openDraft().then(opened => { if (!opened && mounted) void reset(); });
+  if (fromPlan) void openDraft().then(opened => {
+    if (!opened && mounted) void reset();
+    else if (mounted) { offered = true; void recovery.offer(); }
+  });
   // `edit=1` (the README's Lab link): the scene opens straight in the editor, not in « Tester ».
-  else if (params('edit') === '1') void reset().then(started => { if (started && mounted) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); });
+  // `atelier=<nom>` (docs/39 § 10.4, voie B): the editor, then that atelier.
+  else if (params('edit') === '1' || params('atelier')) void reset().then(async started => {
+    if (!started || !mounted) return;
+    const edit = host.querySelector<HTMLButtonElement>('[data-edit-mode]')!;
+    edit.click();
+    const name = params('atelier');
+    if (!name) return;
+    const control = Object.hasOwn(ATELIERS, name) ? ATELIERS[name as keyof typeof ATELIERS] : undefined;
+    if (!control) {
+      editStatus.textContent = `Atelier « ${name} » inconnu : ${Object.keys(ATELIERS).join(', ')}.`;
+      return;
+    }
+    // The editing tools load on the first click: wait until the editor is open (10 s at most).
+    for (let waited = 0; edit.getAttribute('aria-pressed') !== 'true' && waited < 10_000 && mounted; waited += 50) await new Promise(done => setTimeout(done, 50));
+    if (mounted && edit.getAttribute('aria-pressed') === 'true') host.querySelector<HTMLButtonElement>(control)?.click();
+  });
   else void reset();
   // « Pourquoi ? » while testing: read from the live world on demand, loaded when first asked.
   host.querySelector<HTMLButtonElement>('[data-open-why]')!.onclick = async () => {
@@ -521,6 +573,7 @@ export function mount(host: HTMLElement) {
     roomModel?.model.dispose();
     textures.dispose();
     modelPanel.dispose();
+    recovery.dispose();
     resources?.dispose();
     editing?.dispose();
     if (active) session.dispose();

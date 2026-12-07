@@ -39,7 +39,7 @@ const NAMES: Record<Color, string> = { yellow: 'Jaune : circulation', white: 'Bl
 const WIDTHS = [[0.05, 'Fine · 5 cm'], [0.08, 'Normale · 8 cm'], [0.12, 'Large · 12 cm']] as const;
 const STYLES: Record<Style, string> = { solid: 'Pleine', dashed: 'Tirets', double: 'Double', hazard: 'Hachurée' };
 const ARROWS: Record<Arrows, string> = { none: 'Sans flèche', forward: 'Flèches →', both: 'Flèches ↔' };
-/** One click sets everything (docs/53 § 5.2). */
+/** One click sets everything (docs/54 § 5.2). */
 const PRESETS: Record<string, Omit<Settings, 'avoid'> & { label: string }> = {
   circulation: { label: 'Circulation', color: 'yellow', width: 0.08, style: 'solid', arrows: 'none' },
   danger: { label: 'Danger', color: 'yellow', width: 0.12, style: 'hazard', arrows: 'none' },
@@ -63,7 +63,7 @@ const RULES: GroundRules = { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfa
 const metres = (value: number) => `${value.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} m`;
 
 /**
- * « Ligne au sol » (docs/53 § 5, lot L1): draws floor lines in the 3D view of « Construire ». A
+ * « Ligne au sol » (docs/54 § 5, lot L1): draws floor lines in the 3D view of « Construire ». A
  * click per anchor, Entrée to finish; the bar over the view sets the colour, width, style and
  * arrows of the line being drawn or of the chosen one. A chosen line shows its anchors as squares
  * to drag; Alt+click adds one, Suppr removes it. Everything goes through the editor's commit:
@@ -111,7 +111,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   let anchor: number | undefined;
   let drag: { pointer: number; index: number; legs: Legs; moved?: P2 } | undefined;
   let ground: { room: Room; terrain: Terrain } | undefined;
-  /** Obstacles of the room (docs/53 § 6), computed again after any change of the room. */
+  /** Obstacles of the room (docs/54 § 6), computed again after any change of the room. */
   let obstacles: { room: Room; field: Field } | undefined;
   /** The draft's own points (its anchors), kept while only the pointer moves. */
   let draftCache: { key: string; room: Room | undefined; route: Route } | undefined;

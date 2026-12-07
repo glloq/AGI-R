@@ -76,28 +76,57 @@ export function sliderToZoom(position: number, range: { min: number; max: number
   return range.min * (range.max / range.min) ** (1 - Math.min(1, Math.max(0, position)));
 }
 
-/** The cube faces: the view they align to, their name, and their place on the cube. */
-const FACES = [
-  { view: 'plan', name: 'Dessus', label: 'Dessus', transform: 'rotateX(90deg)' },
-  { view: 'front', name: 'Face', label: 'Sud', transform: 'rotateY(0deg)' },
-  { view: 'right', name: 'Vue de l’est', label: 'Est', transform: 'rotateY(90deg)' },
-  { view: 'back', name: 'Vue du nord', label: 'Nord', transform: 'rotateY(180deg)' },
-  { view: 'left', name: 'Vue de l’ouest', label: 'Ouest', transform: 'rotateY(-90deg)' },
-] as const;
+/** A face of the cube: the view it aligns to, its accessible name and its label. */
+export interface CubeFace { readonly view: string; readonly name: string; readonly label: string }
+
+/** The room's cube faces: the plan from above and the four cardinal sides. */
+const ROOM_FACES: readonly CubeFace[] = [
+  { view: 'plan', name: 'Dessus', label: 'Dessus' },
+  { view: 'front', name: 'Face', label: 'Sud' },
+  { view: 'right', name: 'Vue de l’est', label: 'Est' },
+  { view: 'back', name: 'Vue du nord', label: 'Nord' },
+  { view: 'left', name: 'Vue de l’ouest', label: 'Ouest' },
+];
+/** Place of each face on the cube, in the order top, front, right, back, left, bottom. */
+const PLACES = ['rotateX(90deg)', 'rotateY(0deg)', 'rotateY(90deg)', 'rotateY(180deg)', 'rotateY(-90deg)', 'rotateX(-90deg)'];
 
 /**
- * Navigation widget of the editor, over the 3D view (bottom right): a cube that turns with the
+ * What the navigation widget drives: an orbit camera (yaw 0: from +Z, looking towards −Z) around
+ * a point, whatever draws it — the room's session or the Meshs atelier's view.
+ */
+export interface CameraBarPort {
+  orbit(): { yaw: number; pitch: number; distance: number };
+  /** Changes part of the orbit (a drag on the cube changes yaw and pitch, the zoom the distance). */
+  setOrbit(patch: Partial<{ yaw: number; pitch: number; distance: number }>): void;
+  /** The point the camera turns around (its height is the « Hauteur » slider). */
+  focusPoint(): readonly [number, number, number] | undefined;
+  focus(point: [number, number, number]): void;
+  /** A click on a face: look from that side, framing what is edited. */
+  preset(view: string): void;
+  /** Span of the zoom slider and top of the height slider; undefined before anything is known. */
+  bounds(): { zoom: { min: number; max: number }; height: number } | undefined;
+  readonly limits: { readonly minPitch: number; readonly maxPitch: number; readonly minDistance: number; readonly maxDistance: number };
+}
+
+/**
+ * Navigation widget of the editors, over the 3D view (bottom right): a cube that turns with the
  * camera (click a face to look from that side, drag it to orbit), the zoom on its left (up: closest)
  * and the height of the camera on its right (up: higher). Mouse and keyboard stay available in the
- * view: left drag turns, right/middle drag or Shift+drag or arrows slide, wheel zooms.
+ * view: left drag turns, right/middle drag or Shift+drag or arrows slide, wheel zooms. The same
+ * widget serves the rooms (`mountEditorCameraBar`) and the Meshs atelier (docs/53 § 5.3).
  */
-export function mountEditorCameraBar(stage: HTMLElement, session: () => Session, room: () => Room | undefined) {
+export function mountCameraBar(stage: HTMLElement, port: CameraBarPort, options: { faces?: readonly CubeFace[]; bottom?: CubeFace; heightName?: string; heightStep?: number } = {}) {
+  const faces = options.faces ?? ROOM_FACES;
   const bar = document.createElement('div');
   bar.className = 'editor-camera';
   bar.hidden = true;
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', 'Vue de l’éditeur');
-  // The zoom slider reads « closer » upwards; its range follows the room (zoomRange). The buttons at
+  const heightName = options.heightName ?? 'sol → plafond';
+  const bottom = options.bottom
+    ? `<button type="button" class="view-cube-face view-cube-bottom" data-view="${options.bottom.view}" aria-label="${options.bottom.name}" style="transform: ${PLACES[5]} translateZ(var(--cube-half))">${options.bottom.label}</button>`
+    : '<span class="view-cube-face view-cube-bottom" aria-hidden="true"></span>';
+  // The zoom slider reads « closer » upwards; its range follows what is edited. The buttons at
   // both ends of each slider move it one step without dragging it.
   bar.innerHTML = `
     <div class="view-slider" title="Zoom : vers le haut, la caméra se rapproche (molette dans la vue)">
@@ -107,23 +136,24 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
     </div>
     <div class="view-cube-wrap" title="Glisser : tourner autour ; clic sur une face : voir de ce côté">
       <div class="view-cube" data-view-cube>
-        ${FACES.map(face => `<button type="button" class="view-cube-face" data-view="${face.view}" aria-label="${face.name}" style="transform: ${face.transform} translateZ(var(--cube-half))">${face.label}</button>`).join('')}
-        <span class="view-cube-face view-cube-bottom" aria-hidden="true"></span>
+        ${faces.map((face, index) => `<button type="button" class="view-cube-face" data-view="${face.view}" aria-label="${face.name}" style="transform: ${PLACES[index]} translateZ(var(--cube-half))">${face.label}</button>`).join('')}
+        ${bottom}
       </div>
     </div>
-    <div class="view-slider" title="Hauteur de la caméra : vers le haut, elle s’élève (sol → plafond)">
+    <div class="view-slider" title="Hauteur de la caméra : vers le haut, elle s’élève (${heightName})">
       <button type="button" class="view-slider-end has-icon" data-view-step="up" aria-label="Monter la caméra" title="Monter la caméra">${icon('up')}</button>
-      <input data-view-height type="range" aria-label="Hauteur de la caméra" min="0" max="4" step="0.05">
+      <input data-view-height type="range" aria-label="Hauteur de la caméra" min="0" max="4" step="${options.heightStep ?? 0.05}">
       <button type="button" class="view-slider-end has-icon" data-view-step="down" aria-label="Descendre la caméra" title="Descendre la caméra">${icon('down')}</button>
     </div>`;
   stage.append(bar);
   const cube = bar.querySelector<HTMLElement>('[data-view-cube]')!;
   const height = bar.querySelector<HTMLInputElement>('[data-view-height]')!;
   const zoom = bar.querySelector<HTMLInputElement>('[data-view-zoom]')!;
-  /** Distances of the zoom slider for the room edited (the editor's limits before a room is known). */
-  let range: { min: number; max: number } = { min: EDITOR_LIMITS.minDistance, max: EDITOR_LIMITS.maxDistance };
-  const clampDistance = (distance: number) => Math.min(EDITOR_LIMITS.maxDistance, Math.max(EDITOR_LIMITS.minDistance, distance));
-  const clampPitch = (pitch: number) => Math.min(EDITOR_LIMITS.maxPitch, Math.max(EDITOR_LIMITS.minPitch, pitch));
+  const { limits } = port;
+  /** Distances of the zoom slider (the limits before anything is known). */
+  let range: { min: number; max: number } = { min: limits.minDistance, max: limits.maxDistance };
+  const clampDistance = (distance: number) => Math.min(limits.maxDistance, Math.max(limits.minDistance, distance));
+  const clampPitch = (pitch: number) => Math.min(limits.maxPitch, Math.max(limits.minPitch, pitch));
 
   // A style or a slider is only touched when what it shows changes.
   let turned = '';
@@ -132,18 +162,17 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
   };
   function sync() {
     if (bar.hidden) return;
-    const current = session();
-    const { yaw, pitch } = current.orbit;
-    // The cube shows the room as the camera sees it: its south face in front at yaw 0.
+    const { yaw, pitch, distance } = port.orbit();
+    // The cube shows the scene as the camera sees it: its front face ahead at yaw 0.
     const turn = `rotateX(${-pitch}rad) rotateY(${-yaw}rad)`;
     if (turn !== turned) cube.style.transform = turned = turn;
-    const bounds = room();
+    const bounds = port.bounds();
     if (bounds) {
-      range = zoomRange(bounds);
-      set(height, 'max', String(roomBounds(bounds).height.toFixed(2)));
+      range = bounds.zoom;
+      set(height, 'max', String(bounds.height.toFixed(2)));
     }
-    set(zoom, 'value', zoomToSlider(current.orbit.distance, range).toFixed(3));
-    const focus = current.edit.focusPoint;
+    set(zoom, 'value', zoomToSlider(distance, range).toFixed(3));
+    const focus = port.focusPoint();
     if (focus) set(height, 'value', String(focus[1]));
   }
   // Several view events in one frame (a drag sends a move per sample) make one update.
@@ -155,13 +184,8 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
     });
   }
 
-  function preset(view: CameraPreset) {
-    const current = room();
-    if (!current) return;
-    const { focus, orbit } = cameraPreset(current, view);
-    const live = session();
-    live.edit.focus(focus);
-    live.orbit = orbit;
+  function preset(view: string) {
+    port.preset(view);
     sync();
   }
   // A click on a face aligns the view; a drag on the cube turns around the point looked at.
@@ -180,39 +204,37 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
     drag.moved = true;
     drag.x = event.clientX;
     drag.y = event.clientY;
-    const live = session();
-    live.orbit = { ...live.orbit, yaw: live.orbit.yaw - dx * 0.012, pitch: clampPitch(live.orbit.pitch + dy * 0.012), tilt: 0 };
+    const orbit = port.orbit();
+    port.setOrbit({ yaw: orbit.yaw - dx * 0.012, pitch: clampPitch(orbit.pitch + dy * 0.012) });
     sync();
   });
   cube.addEventListener('pointerup', () => {
     const ended = drag;
     drag = undefined;
-    if (ended && !ended.moved && ended.face) preset(ended.face.dataset.view as CameraPreset);
+    if (ended && !ended.moved && ended.face) preset(ended.face.dataset.view!);
   });
   // Keyboard and tests: the faces are buttons (Enter or a click without drag).
-  for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-view]')) {
+  for (const button of bar.querySelectorAll<HTMLButtonElement>('button[data-view]')) {
     button.addEventListener('click', event => {
-      if (event.detail === 0 || !button.classList.contains('view-cube-face')) preset(button.dataset.view as CameraPreset);
+      if (event.detail === 0 || !button.classList.contains('view-cube-face')) preset(button.dataset.view!);
     });
   }
-  zoom.oninput = () => { const live = session(); live.orbit = { ...live.orbit, distance: sliderToZoom(zoom.valueAsNumber, range) }; };
+  zoom.oninput = () => port.setOrbit({ distance: sliderToZoom(zoom.valueAsNumber, range) });
   const lift = (value: number) => {
-    const live = session();
-    const focus = live.edit.focusPoint;
-    if (focus) live.edit.focus([focus[0], Math.min(Number(height.max), Math.max(0, value)), focus[2]]);
+    const focus = port.focusPoint();
+    if (focus) port.focus([focus[0], Math.min(Number(height.max), Math.max(0, value)), focus[2]]);
   };
   height.oninput = () => lift(height.valueAsNumber);
-  // The + / − buttons: one step of zoom (a ratio, like the wheel) or a tenth of the room's height.
+  // The + / − buttons: one step of zoom (a ratio, like the wheel) or a tenth of the height.
   for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-view-step]')) {
     button.onclick = () => {
-      const live = session();
       const step = button.dataset.viewStep;
       if (step === 'zoom-in' || step === 'zoom-out') {
         const factor = step === 'zoom-in' ? 1 / ZOOM_STEP : ZOOM_STEP;
-        live.orbit = { ...live.orbit, distance: clampDistance(live.orbit.distance * factor) };
+        port.setOrbit({ distance: clampDistance(port.orbit().distance * factor) });
       } else {
-        const focus = live.edit.focusPoint;
-        if (focus) lift(focus[1] + (step === 'up' ? 1 : -1) * Math.max(0.1, Number(height.max) / 10));
+        const focus = port.focusPoint();
+        if (focus) lift(focus[1] + (step === 'up' ? 1 : -1) * Math.max(0.01, Number(height.max) / 10));
       }
       sync();
     };
@@ -228,6 +250,7 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
   }
 
   return {
+    element: bar,
     show(visible: boolean) {
       bar.hidden = !visible;
       sync();
@@ -239,4 +262,31 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
       bar.remove();
     },
   };
+}
+
+/** The navigation widget of the room editor: the session's orbit camera, framing the room. */
+export function mountEditorCameraBar(stage: HTMLElement, session: () => Session, room: () => Room | undefined) {
+  return mountCameraBar(stage, {
+    orbit: () => session().orbit,
+    setOrbit(patch) {
+      const live = session();
+      // Turning the cube levels the view (no upward look left from the robot's camera).
+      live.orbit = { ...live.orbit, ...patch, ...('yaw' in patch || 'pitch' in patch ? { tilt: 0 } : {}) };
+    },
+    focusPoint: () => session().edit.focusPoint,
+    focus: point => session().edit.focus(point),
+    preset(view) {
+      const current = room();
+      if (!current) return;
+      const { focus, orbit } = cameraPreset(current, view as CameraPreset);
+      const live = session();
+      live.edit.focus(focus);
+      live.orbit = orbit;
+    },
+    bounds() {
+      const current = room();
+      return current ? { zoom: zoomRange(current), height: roomBounds(current).height } : undefined;
+    },
+    limits: EDITOR_LIMITS,
+  });
 }

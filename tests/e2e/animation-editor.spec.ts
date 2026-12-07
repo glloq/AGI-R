@@ -457,7 +457,10 @@ test.describe('atelier d’animation', () => {
     const rows = page.locator('[data-anim-robot-row]');
     await expect(rows).toHaveCount(1);
     await seek(page, 1);
+    // The route of R-01 is drawn in the view once it has a destination: a leg, a post and a cross (4 segments).
+    const guides = Number(await canvas.getAttribute('data-animation-guides'));
     await page.locator('[data-anim-robot-add="goto"]').click();
+    await expect(canvas).toHaveAttribute('data-animation-guides', String(guides + 4));
     await expect(rows).toHaveCount(2);
     const drive = page.locator('[data-anim-robot-row][data-do="goto"]');
     await expect(drive).toHaveClass(/is-chosen/);
@@ -467,6 +470,141 @@ test.describe('atelier d’animation', () => {
     // « Objet sélectionné » : the destination is where the selected table stands.
     await drive.getByRole('button', { name: 'Objet sélectionné' }).click();
     await expect(drive).not.toHaveAttribute('title', /vers X 1\.5 · Z /);
+    // « Dans la vue » : armed, then Échap gives up; armed again, a click in the view is the destination.
+    const pick = page.locator('[data-anim-robot-pick="1"]');
+    await pick.click();
+    await expect(pick).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-anim-robot-pick="1"]')).toHaveAttribute('aria-pressed', 'false');
+    const before = await drive.getAttribute('title');
+    await page.locator('[data-anim-robot-pick="1"]').click();
+    const stage = (await page.locator('.stage canvas').first().boundingBox())!;
+    await page.mouse.click(stage.x + stage.width * 0.3, stage.y + stage.height * 0.75);
+    await expect(page.locator('[data-anim-robot-pick="1"]')).toHaveAttribute('aria-pressed', 'false');
+    await expect(drive).not.toHaveAttribute('title', before!);
+    await expect(page.locator('.anim-status')).toContainText('Destination : X');
+    // That destination dragged in the view: the post is under the click; the route follows, the release writes.
+    const spot = { x: stage.x + stage.width * 0.3, y: stage.y + stage.height * 0.75 };
+    await page.mouse.move(spot.x + 30, spot.y - 40);
+    await page.mouse.move(spot.x, spot.y - 2);
+    await expect(page.locator('[data-anim-robot-list]')).toHaveAttribute('data-anim-robot-hover', '1');
+    const placed = await drive.getAttribute('title');
+    const drawn = await canvas.getAttribute('data-animation-guides');
+    await page.mouse.down();
+    await expect(page.locator('[data-anim-pane="robot"]')).toHaveAttribute('data-anim-robot-dragging', '1');
+    await page.mouse.move(spot.x + 60, spot.y - 30, { steps: 4 });
+    await expect(drive).toHaveAttribute('title', placed!);
+    await expect(canvas).toHaveAttribute('data-animation-guides', drawn!);
+    await page.mouse.up();
+    await expect(page.locator('[data-anim-pane="robot"]')).not.toHaveAttribute('data-anim-robot-dragging', /./);
+    await expect(drive).not.toHaveAttribute('title', placed!);
+    const dragged = await drive.getAttribute('title');
+    // Échap during a drag gives it back.
+    await page.mouse.move(spot.x + 60, spot.y - 32);
+    await expect(page.locator('[data-anim-robot-list]')).toHaveAttribute('data-anim-robot-hover', '1');
+    await page.mouse.down();
+    await page.mouse.move(spot.x - 40, spot.y + 10, { steps: 3 });
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(page.locator('.anim-status')).toContainText('Trajet : rien changé.');
+    await expect(drive).toHaveAttribute('title', dragged!);
+    // « Se tourner » at 2 s: an arrow on that destination (90°: towards −X), turned by its tip.
+    await seek(page, 2);
+    await page.locator('[data-anim-robot-add="turn"]').click();
+    const turn = page.locator('[data-anim-robot-row][data-do="turn"]');
+    await expect(turn).toHaveAttribute('title', /cap 90°/);
+    await expect(canvas).toHaveAttribute('data-animation-guides', String(Number(drawn) + 3));
+    // The tip, found by hovering around the destination (synthetic moves, nothing pressed).
+    const tipAt = await page.evaluate(({ x, y }) => {
+      const target = document.querySelector('.stage canvas')!;
+      const list = () => document.querySelector<HTMLElement>('[data-anim-robot-list]');
+      for (let r = 16; r <= 200; r += 6) {
+        for (let a = 0; a < 48; a++) {
+          const px = x + Math.cos(a / 48 * Math.PI * 2) * r;
+          const py = y + Math.sin(a / 48 * Math.PI * 2) * r;
+          target.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: px, clientY: py, buttons: 0 }));
+          if (list()?.dataset.animRobotHover === '2') return { x: px, y: py };
+        }
+      }
+      return undefined;
+    }, { x: spot.x + 60, y: spot.y - 32 });
+    expect(tipAt).toBeDefined();
+    await page.mouse.move(tipAt!.x, tipAt!.y);
+    await page.mouse.down();
+    await expect(page.locator('[data-anim-pane="robot"]')).toHaveAttribute('data-anim-robot-dragging', '2');
+    // Dragged a quarter turn round the destination: the heading changes on release only.
+    await page.mouse.move(spot.x + 60 + (spot.y - 32 - tipAt!.y), spot.y - 32 + (tipAt!.x - spot.x - 60), { steps: 6 });
+    await expect(turn).toHaveAttribute('title', /cap 90°/);
+    await page.mouse.up();
+    await expect(page.locator('.anim-status')).toContainText('Cap : ');
+    await expect(turn).not.toHaveAttribute('title', /cap 90°/);
+    await turn.getByRole('button', { name: 'Supprimer cette action' }).click();
+    await expect(turn).toHaveCount(0);
+    // « Regarder » at 2 s: a line of sight from the eye (a segment and a cross), aimed by a click.
+    await page.locator('[data-anim-robot-add="look"]').click();
+    const look = page.locator('[data-anim-robot-row][data-do="look"]');
+    await expect(look).toHaveAttribute('title', /: 0° de côté, 0° en hauteur/);
+    await expect(canvas).toHaveAttribute('data-animation-guides', String(Number(drawn) + 4));
+    await page.locator('[data-anim-robot-aim="2"]').click();
+    await expect(page.locator('[data-anim-robot-aim="2"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.mouse.move(stage.x + stage.width * 0.7, stage.y + stage.height * 0.4, { steps: 3 });
+    await expect(look).toHaveAttribute('title', /: 0° de côté, 0° en hauteur/);
+    await page.mouse.click(stage.x + stage.width * 0.7, stage.y + stage.height * 0.4);
+    await expect(page.locator('.anim-status')).toContainText('R-01 regarde ce point');
+    await expect(look).not.toHaveAttribute('title', /: 0° de côté, 0° en hauteur/);
+    await expect(page.locator('[data-anim-robot-aim="2"]')).toHaveAttribute('aria-pressed', 'false');
+    await look.getByRole('button', { name: 'Supprimer cette action' }).click();
+    await expect(look).toHaveCount(0);
+    // « Actionner » with the destination sent 6 m away: out of reach, a red line in the view and a
+    // remark in the diagnostic; removed, both go.
+    await drive.locator('[data-key="robot.1.to.0"]').fill('-6');
+    await drive.locator('[data-key="robot.1.to.0"]').press('Enter');
+    await expect(drive).toHaveAttribute('title', /vers X -6/);
+    // 6 m away, the straight leg crosses a fixed solid of the room: red beyond it, a cross (§ 10.3).
+    const moved = Number(drawn) + 4;
+    await expect(canvas).toHaveAttribute('data-animation-guides', String(moved));
+    await tab(page, 'diagnostic');
+    await expect(page.locator('[data-anim-advice] > li[data-advice="route-blocked"]')).toHaveCount(1);
+    await tab(page, 'robot');
+    await page.locator('[data-anim-robot-add="interact"]').click();
+    const press = page.locator('[data-anim-robot-row][data-do="interact"]');
+    await expect(press).toHaveCount(1);
+    await expect(canvas).toHaveAttribute('data-animation-guides', String(moved + 1));
+    await tab(page, 'diagnostic');
+    const far = page.locator('[data-anim-advice] > li[data-advice="out-of-reach"]');
+    await expect(far).toContainText('R-01 actionne');
+    // « Approcher » settles it: an « Aller à » onto the object just before; undone by Ctrl+Z.
+    await far.locator('[data-advice-fix="approach"]').click();
+    await expect(page.locator('.anim-status')).toContainText('R-01 s’approche de');
+    await expect(far).toHaveCount(0);
+    await tab(page, 'robot');
+    await expect(page.locator('[data-anim-robot-row][data-do="goto"]')).toHaveCount(2);
+    await page.locator('[data-edit-undo]').click();
+    await expect(page.locator('[data-anim-robot-row][data-do="goto"]')).toHaveCount(1);
+    // « Dans la vue » on « Actionner »: the floor is refused (said, nothing written); an object
+    // that is actioned is taken. Found by trying the view, one click per armed press.
+    const object = page.locator('[data-anim-robot-object]');
+    const line = page.locator('.anim-status');
+    const titled = await press.getAttribute('title');
+    await object.click();
+    await expect(object).toHaveAttribute('aria-pressed', 'true');
+    await page.mouse.click(stage.x + stage.width * 0.3, stage.y + stage.height * 0.75);
+    await expect(line).toContainText(/s’actionne/);
+    await expect(press).toHaveAttribute('title', titled!);
+    let taken = false;
+    for (let row = 0; row < 6 && !taken; row++) {
+      for (let column = 0; column < 9 && !taken; column++) {
+        await page.locator('[data-anim-robot-object]').click();
+        await page.mouse.click(stage.x + stage.width * (0.06 + column * 0.11), stage.y + stage.height * (0.1 + row * 0.15));
+        taken = /R-01 actionnera/.test(await line.textContent() ?? '');
+      }
+    }
+    expect(taken).toBe(true);
+    await press.getByRole('button', { name: 'Supprimer cette action' }).click();
+    await expect(press).toHaveCount(0);
+    await tab(page, 'diagnostic');
+    await expect(page.locator('[data-anim-advice] > li[data-advice="out-of-reach"]')).toHaveCount(0);
+    await tab(page, 'robot');
     await seek(page, 3);
     await page.locator('[data-anim-robot-add="lamp"]').click();
     await expect(rows).toHaveCount(3);
@@ -767,4 +905,96 @@ test('un bloc logique en coulisses est caché dans l’éditeur, se remet en sc�
   await switchMode(page);
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-backstage', '2');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-animation-clips', 'allumage:idle alarme:idle');
+});
+
+test('courbes d’une piste de clés : glisser un point règle la clé (une étape), flèches, Échap, piste verrouillée', async ({ page }) => {
+  test.setTimeout(120_000);
+  page.setDefaultTimeout(15_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await animate(page, 'lampe');
+  const message = page.locator('[data-anim-message]');
+  await tab(page, 'timeline');
+  await page.locator('[data-anim-dock] [data-anim-new]').click();
+  await selectEntity(page, 'table-top');
+  // Two keys of « Déplacement » at 0 s and 1 s (the same value): a keys track.
+  const keyButton = page.locator('[data-anim-property="motion.offset"] button[title^="Poser une clé"]');
+  await keyButton.click();
+  await seek(page, 1);
+  await keyButton.click();
+  const tracks = page.locator('[data-anim-heads] [data-anim-track]');
+  await expect(tracks).toHaveCount(1);
+  await tracks.first().locator('.anim-head-name').click();
+  const settings = page.locator('[data-anim-track-settings]');
+  await expect(settings.locator('[data-anim-track-curves]')).toHaveAttribute('data-anim-track-curves', '3');
+  // 2 keys × X, Y, Z.
+  await expect(settings.locator('[data-anim-track-dot]')).toHaveCount(6);
+  // Y alone (the three curves are flat at 0 and lie on one another).
+  await settings.locator('[data-anim-track-curve="1"]').click();
+  await expect(settings.locator('[data-anim-track-dot]')).toHaveCount(2);
+  const dot = settings.locator('[data-anim-track-dot="1:1"]');
+  await expect(dot).toHaveAttribute('aria-valuenow', '0');
+  await dot.scrollIntoViewIfNeeded();
+
+  // Dragged up by a fifth of the graph (a flat curve spans ±0.25 m over 90 % of it): 0.1 m.
+  const plot = (await settings.locator('[data-anim-track-curves]').boundingBox())!;
+  const box = (await dot.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - plot.height * 0.1, { steps: 3 });
+  await page.mouse.move(x, y - plot.height * 0.2, { steps: 3 });
+  await expect(dot).toHaveAttribute('aria-valuenow', '0.1');
+  await page.mouse.up();
+  await expect(message).toContainText('Clé à 1 s : Y à 0.1 m');
+  // Written as the key's value; the key chosen (its section shows it).
+  await expect(page.locator('[data-anim-item]').getByRole('spinbutton', { name: 'Y' })).toHaveValue('0.1');
+  await expect(settings.locator('[data-anim-track-dot="1:1"]')).toHaveAttribute('aria-valuenow', '0.1');
+  // One undo step.
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('[data-anim-track-settings] [data-anim-track-dot="1:1"]')).toHaveAttribute('aria-valuenow', '0');
+
+  // The keyboard: ↑ by a step (0.05 m), ← to the first key's point, ↓ there.
+  await page.locator('[data-anim-track-settings] [data-anim-track-dot="1:1"]').focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('[data-anim-track-settings] [data-anim-track-dot="1:1"]')).toHaveAttribute('aria-valuenow', '0.05');
+  await expect(page.locator('[data-anim-track-settings] [data-anim-track-dot="1:1"]')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('[data-anim-track-settings] [data-anim-track-dot="0:1"]')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('[data-anim-track-settings] [data-anim-track-dot="0:1"]')).toHaveAttribute('aria-valuenow', '-0.05');
+  await expect(message).toContainText('Clé à 0 s : Y à -0.05 m');
+
+  // Échap during a drag: nothing written.
+  const first = page.locator('[data-anim-track-settings] [data-anim-track-dot="0:1"]');
+  // The inspector scrolls: the point brought into its visible part first.
+  await first.scrollIntoViewIfNeeded();
+  const start = (await first.boundingBox())!;
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(start.x + start.width / 2, start.y - plot.height * 0.3, { steps: 4 });
+  await expect(first).not.toHaveAttribute('aria-valuenow', '-0.05');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(message).toContainText('Courbe : rien changé');
+  await expect(page.locator('[data-anim-track-settings] [data-anim-track-dot="0:1"]')).toHaveAttribute('aria-valuenow', '-0.05');
+
+  // A click on the graph: the play head at that instant (the clip lasts 2 s: half-way, 1 s).
+  const graph = page.locator('[data-anim-track-settings] [data-anim-track-curves]');
+  await graph.scrollIntoViewIfNeeded();
+  const area = (await graph.boundingBox())!;
+  await page.mouse.click(area.x + area.width * 0.75, area.y + area.height * 0.2);
+  await expect(page.locator('[data-anim-time]')).toHaveValue('1.5');
+
+  // A locked track: its points say so and change nothing.
+  await page.locator('[data-anim-track-settings] [data-key="track.locked"]').check();
+  const locked = page.locator('[data-anim-track-settings] [data-anim-track-dot="1:1"]');
+  await expect(locked).toHaveAttribute('aria-disabled', 'true');
+  await locked.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(message).toContainText('Piste verrouillée');
+  await expect(page.locator('[data-anim-track-settings] [data-anim-track-dot="1:1"]')).toHaveAttribute('aria-valuenow', '0.05');
+  expect(errors).toEqual([]);
 });

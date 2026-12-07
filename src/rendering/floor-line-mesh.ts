@@ -9,7 +9,7 @@ import type * as terrain from '../runtime/terrain';
 export type GroundRules = Pick<typeof terrain, 'BASE_FLOOR' | 'STEP_HEIGHT' | 'isSlope' | 'stairSteps' | 'surfaceUnder'>;
 
 /**
- * Floor lines (v48, docs/53, ADR 0107): flat bands of colour generated from the points of a route,
+ * Floor lines (v55, docs/54, ADR 0128): flat bands of colour generated from the points of a route,
  * without Three.js (tested in Node). Every shape of a style (band, dash, stripe, arrow) is a convex
  * polygon in the frame of the path — `s` along it, `o` across it (m) — mapped onto the
  * ground through mitred corners. The ground under the path is cut where its support changes (a
@@ -32,7 +32,7 @@ export const ARROW_SPACING = 2;
 /** Sharpest corner mitred in full; sharper ones are clamped (the band thins at a hairpin). */
 const MITER_LIMIT = 4;
 
-/** sRGB colours of the palette (docs/53 § 5.2) and of the black hazard stripes. */
+/** sRGB colours of the palette (docs/54 § 5.2) and of the black hazard stripes. */
 export const ROUTE_HEX = {
   yellow: '#f2c230', white: '#e6e6df', red: '#d23a2e', green: '#2fa65a', blue: '#2f74d0', orange: '#ee7a22', black: '#1d1d1d',
 } as const;
@@ -231,11 +231,11 @@ export function routeShapes(route: Route): Shape[] {
 
 /**
  * What a line can be painted on: ramps, stairs and low solid props that the robot steps onto, and
- * moving supports (`movers`, docs/53 § 4.3): flat lids lying on the ground that swing or slide.
+ * moving supports (`movers`, docs/54 § 4.3): flat lids lying on the ground that swing or slide.
  */
 export interface Terrain { readonly supports: readonly Entity[]; readonly movers: readonly Entity[]; readonly rules: GroundRules }
 
-/** Most moving supports with a line per level: each is one more draw (docs/53 § 4.3). */
+/** Most moving supports with a line per level: each is one more draw (docs/54 § 4.3). */
 export const MAX_MOVERS = 4;
 /** A moving support is flat (10 cm thick at most) and lies low (its top 25 cm above the floor at most). */
 const MOVER = { thickness: 0.1, top: 0.25 } as const;

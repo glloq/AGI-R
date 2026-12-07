@@ -1,6 +1,8 @@
 import * as z from 'zod/mini';
 import { easings, turns } from './easing';
 import { propertyIds } from './properties';
+import { animationCues } from './cues';
+import { GESTURE_LIMITS, gestureSchema } from './gesture';
 
 /**
  * Animation data of a room (room schema v25): clips made of tracks, and virtual cameras. Plain
@@ -51,9 +53,14 @@ const targets = list(id, 1, ANIMATION_LIMITS.targets);
 const param = z.union([z.number(), z.boolean(), z.string().check(z.maxLength(32)), list(z.number(), 2, 3)]);
 
 /** Robot moods a track may ask for (presentation only; names of runtime/robot-mood.ts). */
-export const animationMoods = ['yes', 'no', 'answer', 'wrong', 'surprise', 'victory'] as const;
+/**
+ * Moods an animation or a reaction may ask of R-01 (docs/36 § 6). The first six from the start;
+ * the others since v50: false lead, object picked up, discouraged, shock, ledge reached, out of
+ * reach, start-up, relief, curiosity, fear.
+ */
+export const animationMoods = ['yes', 'no', 'answer', 'wrong', 'surprise', 'victory', 'ghost', 'grabbed', 'discouraged', 'bump', 'proud', 'reach', 'boot', 'relief', 'curious', 'fear'] as const;
 /** Sound cues a track may play (names of audio/cues.ts). */
-export const animationCues = ['click', 'door-open', 'door-close', 'unlock', 'success', 'error', 'thud', 'insert', 'lift', 'detect', 'shutter', 'lamp', 'hop'] as const;
+export { animationCues } from './cues';
 
 const otherwise = z._default(z.enum(['continue', 'stop']), 'continue');
 
@@ -82,6 +89,8 @@ const robotShapes = [
   { do: z.literal('interact'), entity: id },
   { do: z.literal('grip') },
   { do: z.literal('react'), mood: z.enum(animationMoods) },
+  /** An author's gesture of the room (`animations.gestures`, docs/36 § 12): presentation only, it never holds the clip. */
+  { do: z.literal('gesture'), gesture: id },
 ] as const;
 const robotAction = z.discriminatedUnion('do', robotShapes.map(shape => z.strictObject({ t: time, ...shape })) as unknown as [z.ZodMiniObject, ...z.ZodMiniObject[]]) as unknown as z.ZodMiniType<RobotActionAt>;
 /** The same actions without a time: one action of R-01 in a reaction (docs/46 § 6.8). */
@@ -150,6 +159,12 @@ export const clipSchema = z.strictObject({
   end: z._default(z.enum(['hold', 'reset']), 'hold'),
   /** Starts with the level. */
   autoplay: z._default(z.boolean(), false),
+  /**
+   * Where R-01 is supposed to be when the clip starts (v54, docs/39 § 10.3), for the Studio only:
+   * its route, reach and blocked legs are drawn and checked from there. Absent: the room's start,
+   * heading 0°. The game never reads it: R-01 starts from wherever it is.
+   */
+  robotFrom: z.optional(z.strictObject({ at: z.tuple([coordinate, coordinate]), heading: z._default(num(-360, 360), 0) })),
   /** Shift of the starting time (seconds into the clip), to desynchronise copies. */
   phase: z._default(time, 0),
   /** Two clips writing one property: the higher priority wins, then the last started. */
@@ -187,6 +202,8 @@ export const cameraSchema = z.strictObject({
 export const animationsSchema = z.strictObject({
   clips: z._default(list(clipSchema, 0, ANIMATION_LIMITS.clips), []),
   cameras: z._default(list(cameraSchema, 0, ANIMATION_LIMITS.cameras), []),
+  /** Gestures of R-01 made by the author (room schema v48, docs/36 § 12). */
+  gestures: z.optional(list(gestureSchema, 1, GESTURE_LIMITS.gestures)),
 });
 
 export type Animations = z.infer<typeof animationsSchema>;
@@ -198,12 +215,17 @@ export type AnimationEvent = TrackOf<'events'>['events'][number];
 export type RobotAction = TrackOf<'robot'>['actions'][number];
 export type Stagger = z.infer<typeof stagger>;
 
-/** Version of the exchange file of the Studio library (clips and cameras exported on their own). */
-export const ANIMATION_LIBRARY_VERSION = 1;
+/**
+ * Version of the exchange file of the Studio library (clips, cameras and gestures of R-01 exported
+ * on their own). v2 (2026-12-06) adds `gestures`: the gestures the exported clips play, or a gesture
+ * exported alone. A v1 file (clips and cameras) is still read as it is: no gesture.
+ */
+export const ANIMATION_LIBRARY_VERSION = 2;
 export const animationLibrarySchema = z.strictObject({
   kind: z.literal('agi-r-animations'),
-  version: z.literal(ANIMATION_LIBRARY_VERSION),
+  version: z.union([z.literal(1), z.literal(ANIMATION_LIBRARY_VERSION)]),
   clips: list(clipSchema, 0, ANIMATION_LIMITS.clips),
   cameras: z._default(list(cameraSchema, 0, ANIMATION_LIMITS.cameras), []),
+  gestures: z._default(list(gestureSchema, 0, GESTURE_LIMITS.gestures), []),
 });
 export type AnimationLibrary = z.infer<typeof animationLibrarySchema>;

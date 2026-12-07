@@ -1,4 +1,4 @@
-// Lignes au sol (docs/53, lot L0) : un seul appel de dessin pour toutes les lignes du niveau, et
+// Lignes au sol (docs/54, lot L0) : un seul appel de dessin pour toutes les lignes du niveau, et
 // une salle qui s'ouvre quand même si leur module ne se télécharge pas.
 import { expect, test, type Page } from '@playwright/test';
 import { faceTowards, goTo, untilPlayable } from './helpers';

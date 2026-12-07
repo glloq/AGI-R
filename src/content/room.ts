@@ -563,7 +563,9 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 48;
+export const ROOM_SCHEMA_VERSION = 55;
+/** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
+export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -668,7 +670,7 @@ export type FloorPlan = z.output<typeof floorPlanSchema>;
 /** A plan as written (defaults not applied yet: an opening without `kind` is a passage). */
 export type FloorPlanInput = z.input<typeof floorPlanSchema>;
 
-/** Colours of floor lines (v48, docs/53): a closed palette that keeps its contrast on every floor of the kit. */
+/** Colours of floor lines (v55, docs/54): a closed palette that keeps its contrast on every floor of the kit. */
 export const ROUTE_COLORS = ['yellow', 'white', 'red', 'green', 'blue', 'orange'] as const;
 /** Styles of floor lines: `hazard` is always yellow and black stripes. */
 export const ROUTE_STYLES = ['solid', 'dashed', 'double', 'hazard'] as const;
@@ -677,7 +679,7 @@ export const ROUTE_LIMITS = { routes: 32, points: 64, anchors: 16, segment: 0.02
 const groundPoint = z.tuple([coordinate, coordinate]);
 
 /**
- * Routes of the level (v48, docs/53, ADR 0107): paths drawn from point to point, generated as
+ * Routes of the level (v55, docs/54, ADR 0128): paths drawn from point to point, generated as
  * geometry by the engine. `floor-line` is a band of colour painted on the ground, following its
  * ramps and stairs. `points` is the path the game reads; `anchors` (the author's clicks) and
  * `avoid` (furniture avoided by the Studio) are edit data, removed from a level exported for the
@@ -982,7 +984,13 @@ export const roomDocumentSchema = z.strictObject({
   terminals: z.optional(terminalsSchema),
   /** Their test scenarios (v36): Lab data, removed from a level exported for the game. */
   terminalScenarios: z.optional(terminalScenariosSchema),
-  /** Routes (v48, docs/53): floor lines for now; cables and pipes later. */
+  /**
+   * Palette of the level fixed by its author (v52, docs/53 § 7.5 bis): the colours its objects
+   * should share, offered first in the Meshs atelier's « Peinture ». Absent: the palette is
+   * computed from the colours the room uses. Presentation only, never read by the simulation.
+   */
+  palette: z.optional(list(color, 1, MAX_LEVEL_PALETTE).check(z.refine(colors => new Set(colors.map(item => item.toLowerCase())).size === colors.length, 'Couleur en double dans la palette.'))),
+  /** Routes (v55, docs/54): floor lines for now; cables and pipes later. */
   routes: z.optional(z.array(routeSchema).check(z.maxLength(ROUTE_LIMITS.routes))),
 }).check(z.superRefine((room, context) => {
   validateRoutes(room.routes ?? [], (path, message) => context.addIssue({ code: 'custom', path, message }));

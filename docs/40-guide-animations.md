@@ -126,7 +126,7 @@ But : animer un objet en le plaçant à la main, instant par instant.
 
 La case **Auto** pose la clé à chaque manipulation, sans confirmation. Elle est désactivée par défaut, pour qu'un geste malheureux n'écrive rien.
 
-Dans la timeline, les clés se choisissent (clic, Maj+clic, Ctrl+A), se glissent, se copient, s'inversent et s'étirent. L'inspecteur règle la valeur exacte et l'**interpolation** d'une clé (linéaire, amortie, par palier, rebond…).
+Dans la timeline, les clés se choisissent (clic, Maj+clic, Ctrl+A), se glissent, se copient, s'inversent et s'étirent. L'inspecteur règle la valeur exacte et l'**interpolation** d'une clé (linéaire, amortie, par palier, rebond…). Sous les réglages de la piste, ses **courbes** montrent la valeur dans le temps : glissez le point d'une clé vers le haut ou le bas pour changer sa valeur (Ctrl : plus fin ; ↑ ↓ au clavier ; Échap pour renoncer).
 
 ![Timeline : deux pistes et leurs clés](assets/animer/03-timeline.jpg)
 
@@ -255,11 +255,11 @@ Si une animation ne part pas : regardez d'abord « À corriger ou à savoir », 
 
 **Vers une autre salle** :
 
-1. Bibliothèque → **Exporter cette animation…** (elle et ce qu'elle utilise : sous-séquences, caméras) ou **Exporter la bibliothèque…** (tout). Vous obtenez un fichier `.json` de type `agi-r-animations`.
+1. Bibliothèque → **Exporter cette animation…** (elle et ce qu'elle utilise : sous-séquences, caméras, gestes de R‑01 qu'elle joue) ou **Exporter la bibliothèque…** (tout, gestes compris). Vous obtenez un fichier `.json` de type `agi-r-animations` (version 2 ; un fichier de version 1, sans gestes, se lit toujours). Un geste seul s'exporte depuis Robot › Gestes (bouton ⤓ du geste).
 2. Dans l'autre salle : mode Animer → sélectionnez les objets qui doivent recevoir l'animation → **Importer…**.
 3. Une piste dont la cible existe sous le même identifiant la garde. Sinon elle est reportée sur la sélection. Une piste sans cible possible est écartée, et le Studio dit lesquelles.
 
-Les identifiants en double sont renommés. L'import est refusé si la salle dépassait 64 animations ou 16 caméras.
+Les identifiants en double sont renommés ; une action « Geste » suit son geste renommé. Une action vers un geste absent du fichier et de la salle est retirée et signalée. L'import est refusé si la salle dépassait 64 animations ou 16 caméras ; au‑delà de 16 gestes, les gestes en trop ne sont pas importés et le Studio les nomme. Robot › Gestes › **Importer…** lit le même fichier et choisit le premier geste importé.
 
 Les contrôleurs et leurs liens ne voyagent pas avec l'animation : ils appartiennent à la salle. Refaites-les dans l'onglet Logique (§ 7).
 
@@ -271,16 +271,18 @@ But : R-01 va quelque part, regarde, réagit, actionne un objet, sans que le jou
 
 1. Bibliothèque → **+** de « Robot ». L'animation s'ouvre sur l'onglet **Robot**, avec une première action (une réaction) à 0 s.
 2. Placez la tête de lecture à l'instant voulu (un clic dans la timeline, ou le champ des secondes), puis cliquez une action de la palette : elle se place à cet instant.
-3. Réglez-la sur sa ligne. Pour **Aller à un point**, deux raccourcis : **Centre de la vue** (le point du sol que l'aperçu regarde ; la vue « Dessus » aide à viser) et **Objet sélectionné** (R-01 va à la place de l'objet, et s'arrête devant s'il est solide).
-4. **Commandes du joueur** : laissez-les libres, verrouillez le déplacement, ou tout, pendant que l'animation joue.
-5. Lisez l'aperçu en vue **Robot** ou **Dessus** : une doublure va droit à ses points. **Tester** montre le vrai robot, arrêté par les murs.
-6. Déclenchez l'animation comme une autre (§ 7).
+3. Réglez-la sur sa ligne. Pour **Aller à un point**, trois raccourcis : **Dans la vue** (puis un clic sur le sol ou un objet), **Centre de la vue** (le point du sol que l'aperçu regarde ; la vue « Dessus » aide à viser) et **Objet sélectionné** (R-01 va à la place de l'objet, et s'arrête devant s'il est solide). Pour **Regarder**, **Viser** : la ligne de visée suit le pointeur, un clic la fixe. Pour **Actionner**, **Dans la vue** puis un clic sur l'objet (seuls les objets qui s'actionnent sont pris).
+4. **Dans la vue, le trajet** (aide « Trajectoires ») : un trait mauve du départ à chaque destination, avec un piquet ; une flèche au sol pour chaque « Se tourner » ; une ligne de visée pour chaque « Regarder » ; un trait de l'œil à l'objet pour chaque « Actionner », vert à portée, rouge trop loin. Glissez un piquet pour déplacer la destination, la pointe d'une flèche pour tourner le cap (Ctrl : au degré) ; Échap pendant le glisser rend la valeur. Un « Actionner » trop loin est aussi dit dans **Diagnostic**, avec **Approcher** qui ajoute l'« Aller à » qui manque. Un « Aller à » qui passerait tout droit à travers un objet fixe devient rouge à partir de l'objet, avec une croix là où R‑01 le heurterait : **Diagnostic** le dit, et **Contourner** ajoute des points de passage autour (Ctrl+Z pour revenir). Pour un trajet compliqué, le plus simple est de **piloter R‑01** : testez le niveau, cliquez « Enregistrer le trajet » dans Diagnostic, conduisez au clavier (et actionnez, saisissez, allumez la lampe, sautez, bougez la tête comme en jeu), puis « Arrêter et écrire ». Le trajet devient des « Aller à », et vos actions sont écrites là où vous les avez faites, à la tête de lecture. Une animation lancée par un bouton ou une séquence ne trouve pas forcément R‑01 au départ de la salle : réglez son **Départ supposé** en haut du volet Robot (X, Z et cap, le point visé, ou « Devant l'objet » sélectionné). Le trajet, les remarques et l'aperçu en partent ; le jeu, lui, part toujours de là où est R‑01. Pour l'essayer pour de vrai, testez le niveau et cliquez « Depuis le départ supposé » dans Diagnostic : R‑01 y est posé, puis appuyez sur le bouton qui lance l'animation (ou forcez son signal).
+5. **Commandes du joueur** : laissez-les libres, verrouillez le déplacement, ou tout, pendant que l'animation joue.
+6. Lisez l'aperçu en vue **Robot** ou **Dessus** : une doublure va droit à ses points. **Tester** montre le vrai robot, arrêté par les murs.
+7. Déclenchez l'animation comme une autre (§ 7).
 
 ![Onglet Robot : les actions de R-01, dans l'ordre](assets/animer/07-robot.jpg)
 
 À savoir :
 - Une animation a une seule piste « Robot », de 32 actions au plus. Les mêmes actions se voient dans la timeline.
 - R-01 ne cherche pas de chemin : donnez-lui des points qu'il peut atteindre l'un après l'autre.
+- Le trajet dessiné part du point de départ de la salle, cap 0° : c'est celui du début du niveau. Une animation lancée plus tard fait partir R-01 d'où il se trouve.
 - Une animation qui fait agir le robot ne peut pas être passée par le joueur.
 
 ## Garder un niveau léger

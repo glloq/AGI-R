@@ -1,0 +1,756 @@
+import { ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, type AssetClip, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart } from '../../content/mesh-asset';
+import { clipDuration, clipPoints, partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
+import { eased, MODEL_LIMITS, modelRoleLabels, modelRoles, type ModelRole } from '../../content/model-manifest';
+import { positionAt, positionsText, readNotches, type Positions } from '../../content/positions';
+import type { Vec3 } from '../../geometry/mesh';
+import { CurveFocus, curveGraph, type CurvePoints, type GraphPoint } from '../curve-graph';
+import { button, check, choice, h, type Pair } from '../terminal-editor/dom';
+import type { MeshEditorModel } from './model';
+
+/**
+ * Right column of the Meshs atelier (docs/53 § 5.3): what the mode acts on — the asset, the
+ * element chosen (transform, links, references), the selection of faces or vertices, materials,
+ * diagnostics with the measured draw calls, configuration and publication.
+ */
+export interface InspectorContext {
+  measured(): { calls: number; triangles: number; frames: number };
+  publish(): void;
+  save(): void;
+}
+
+const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
+const fromHex = (text: string) => Number.parseInt(text.replace('#', ''), 16) || 0;
+const dot = (color: number) => {
+  const span = h('span', { className: 'mesh-dot' });
+  span.style.background = hex(color);
+  return span;
+};
+const round = (value: number, digits = 4) => Math.round(value * 10 ** digits) / 10 ** digits;
+/** One colour per part of a clip, in the clip's order (its curves and their legend). */
+const PART_COLOURS = ['#e8a25c', '#6fb7e8', '#8fd47a', '#e57b7b', '#c79be0', '#e0d06a', '#7fd6d0', '#9aa8f0'] as const;
+/** Step of a share on the curves: 5 % (Ctrl: 0.5 %). */
+const SHARE_STEP = 0.05;
+
+function vector(label: string, value: readonly number[], change: (value: Vec3) => void, step: number, data: string) {
+  const fields = value.map((item, k) => {
+    const control = h('input', { type: 'number', step: String(step), value: String(round(item)) });
+    control.setAttribute('aria-label', `${label} ${'XYZ'[k]}`);
+    control.dataset.meshField = `${data}-${k}`;
+    control.onchange = () => {
+      const next = [...value] as Vec3;
+      const number = Number(control.value.replace(',', '.'));
+      if (!Number.isFinite(number)) return;
+      next[k] = number;
+      change(next);
+    };
+    return control;
+  });
+  return h('div', { className: 'mesh-field mesh-vector' }, h('span', { textContent: label }), ...fields);
+}
+
+/** The notches written as the author types them: values in percent, one per step (a regular run shows three). */
+function notchValues(positions: Positions | undefined): number[] {
+  if (!positions) return [];
+  if ('table' in positions) return positions.table;
+  return positions.step === 0 ? [positions.start] : [0, 1, 2].map(k => positions.start + k * positions.step);
+}
+
+function numberField(label: string, value: number, change: (value: number) => void, options: { step?: number; min?: number; max?: number; data?: string } = {}) {
+  const control = h('input', { type: 'number', step: String(options.step ?? 0.01), value: String(round(value)) });
+  if (options.min !== undefined) control.min = String(options.min);
+  if (options.max !== undefined) control.max = String(options.max);
+  control.setAttribute('aria-label', label);
+  if (options.data) control.dataset.meshField = options.data;
+  control.onchange = () => {
+    const number = Number(control.value.replace(',', '.'));
+    if (Number.isFinite(number)) change(number);
+  };
+  return h('label', { className: 'mesh-field' }, h('span', { textContent: label }), control);
+}
+
+function row(label: string, value: string, data?: string) {
+  const output = h('output', { textContent: value });
+  if (data) output.dataset.meshFact = data;
+  return h('div', { className: 'mesh-fact' }, h('span', { textContent: label }), output);
+}
+
+function box(title: string, ...children: (Node | string)[]) {
+  return h('section', { className: 'mesh-box' }, h('h4', { textContent: title }), ...children);
+}
+
+export function mountInspector(model: MeshEditorModel, context: InspectorContext) {
+  const element = h('aside', { className: 'mesh-right', ariaLabel: 'Inspecteur de l’asset' });
+  /**
+   * « Ouvrir » / « Fermer » of a part moved by the yes/no input: the pose goes to the other end over
+   * the part's duration, by the curve of the rooms' rig (`eased`), 20 poses a second at most.
+   * View only, like « Essayer »; stops when Configuration is left or another motion starts.
+   */
+  let motion: ReturnType<typeof setInterval> | undefined;
+  /** Where the last « Ouvrir » / « Fermer » sends each part (the button offers the other way). */
+  const heading = new Map<string, number>();
+  function stopMotion() {
+    if (motion !== undefined) clearInterval(motion);
+    motion = undefined;
+    delete element.dataset.meshPartMoving;
+    delete element.dataset.meshClipPlaying;
+  }
+  /** Time shown of each clip (its « Essayer » slider), in seconds. */
+  const clipTimes = new Map<string, number>();
+  /** The play head of each clip's curves (redrawn with the panel). */
+  const curveHeads = new Map<string, (seconds: number | undefined) => void>();
+  function showClip(id: string, time: number) {
+    clipTimes.set(id, time);
+    model.previewClip(id, time);
+    curveHeads.get(id)?.(time);
+    const slider = element.querySelector<HTMLInputElement>(`[data-mesh-clip-time="${id}"]`);
+    if (slider) slider.value = String(time);
+    const head = element.querySelector<HTMLElement>(`[data-mesh-clip-head="${id}"]`);
+    const span = Number(head?.parentElement?.dataset.meshClipStrip);
+    if (head && span > 0) {
+      head.hidden = false;
+      head.style.left = `${(Math.min(time, span) / span) * 100}%`;
+    }
+  }
+
+  /**
+   * The clip's keys on a strip, by their time (docs/53 § 7.6 ter): a click or a drag on the strip
+   * shows the clip at that time (the play head); dragging a key moves its time (by 0.05 s, Ctrl:
+   * free; between its neighbours; the first stays at 0 s) and writes it on release, one undo step;
+   * a click on a key shows its pose; a double click on the strip adds a key there (past the end:
+   * the clip gets longer). The fields below stay the way to reach keys without a pointer.
+   */
+  /** Step of a key press on a strip: 0.05 s, Maj 0.25 s, Ctrl 0.01 s. */
+  const stepOf = (event: KeyboardEvent) => (event.ctrlKey || event.metaKey ? 0.01 : event.shiftKey ? 0.25 : 0.05);
+
+  function clipStrip(clip: AssetClip) {
+    const duration = clipDuration(clip);
+    const span = Math.max(1, Math.min(MODEL_LIMITS.clipSeconds, Math.round(duration * 1.25 * 100) / 100));
+    const track = h('div', { className: 'mesh-clip-strip' });
+    track.dataset.meshClipStrip = String(span);
+    track.title = 'Frise du clip : clic ou glisser pour voir un instant ; glisser une clé change son instant (pas de 0,05 s, Ctrl : libre) ; double-clic pour une clé à cet instant';
+    const head = h('span', { className: 'mesh-clip-head' });
+    head.dataset.meshClipHead = clip.id;
+    const shown = clipTimes.get(clip.id);
+    head.hidden = shown === undefined;
+    if (shown !== undefined) head.style.left = `${(Math.min(shown, span) / span) * 100}%`;
+    const timeAt = (x: number, free: boolean) => {
+      const rect = track.getBoundingClientRect();
+      const raw = ((x - rect.left) / Math.max(1, rect.width)) * span;
+      const stepped = free ? Math.round(raw * 100) / 100 : Math.round(raw / 0.05) * 0.05;
+      return Math.round(Math.min(span, Math.max(0, stepped)) * 100) / 100;
+    };
+    track.onpointerdown = event => {
+      if (event.button !== 0 || event.target !== track) return;
+      event.preventDefault();
+      track.setPointerCapture(event.pointerId);
+      const scrub = (x: number, free: boolean) => { stopMotion(); showClip(clip.id, Math.min(duration, timeAt(x, free))); };
+      scrub(event.clientX, event.ctrlKey || event.metaKey);
+      track.onpointermove = move => scrub(move.clientX, move.ctrlKey || move.metaKey);
+      track.onpointerup = () => { track.onpointermove = null; track.onpointerup = null; };
+    };
+    track.ondblclick = event => {
+      if (event.target !== track) return;
+      const at = timeAt(event.clientX, event.ctrlKey || event.metaKey);
+      if (at > 0 && model.addClipKey(clip.id, at)) showClip(clip.id, at);
+    };
+    // Keyboard (docs/53 § 7.6 ter): the strip is a slider of the instant shown; Enter adds a key there.
+    track.tabIndex = 0;
+    track.setAttribute('role', 'slider');
+    track.setAttribute('aria-label', `Frise du clip « ${clip.id} » : flèches pour l’instant montré (Maj : 0,25 s, Ctrl : 0,01 s), Entrée pour une clé à cet instant`);
+    track.setAttribute('aria-valuemin', '0');
+    track.setAttribute('aria-valuemax', String(duration));
+    track.setAttribute('aria-valuenow', String(shown ?? 0));
+    track.dataset.meshField = `clip-strip-${clip.id}`;
+    track.onkeydown = event => {
+      if (event.target !== track) return;
+      const now = clipTimes.get(clip.id) ?? 0;
+      const step = stepOf(event);
+      const next = event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? now - step : event.key === 'ArrowRight' || event.key === 'ArrowUp' ? now + step : event.key === 'Home' ? 0 : event.key === 'End' ? duration : undefined;
+      if (next !== undefined) {
+        stopMotion();
+        const at = Math.round(Math.min(duration, Math.max(0, next)) * 100) / 100;
+        showClip(clip.id, at);
+        track.setAttribute('aria-valuenow', String(at));
+      } else if (event.key === 'Enter') {
+        if (now > 0 && model.addClipKey(clip.id, now)) showClip(clip.id, now);
+        else if (!(now > 0)) model.report('Choisissez d’abord un instant après 0 s (flèches), puis Entrée.');
+      } else return;
+      event.preventDefault();
+    };
+    clip.keys.forEach((key, index) => {
+      const mark = h('span', { className: 'mesh-clip-mark' });
+      mark.dataset.meshClipMark = `${clip.id}:${index}`;
+      mark.style.left = `${(key.at / span) * 100}%`;
+      mark.title = `Clé ${index + 1} · ${String(key.at).replace('.', ',')} s${index ? '' : ' (le départ reste à 0 s)'}`;
+      if (key.ease) mark.dataset.ease = key.ease;
+      if (!index) mark.dataset.fixed = '';
+      // Keyboard: arrows move the key (as the drag), Entrée shows it, Suppr removes it.
+      const low = index === 0 ? 0 : clip.keys[index - 1]!.at + 0.01;
+      const high = index === 0 ? 0 : Math.min(MODEL_LIMITS.clipSeconds, clip.keys[index + 1] ? clip.keys[index + 1]!.at - 0.01 : span);
+      mark.tabIndex = 0;
+      mark.setAttribute('role', 'slider');
+      mark.setAttribute('aria-label', index ? `Clé ${index + 1} : flèches pour son instant (Maj : 0,25 s, Ctrl : 0,01 s), Entrée pour la montrer, Suppr pour la retirer` : 'Clé 1, le départ à 0 s : Entrée pour la montrer');
+      mark.setAttribute('aria-valuemin', String(low));
+      mark.setAttribute('aria-valuemax', String(high));
+      mark.setAttribute('aria-valuenow', String(key.at));
+      mark.setAttribute('aria-valuetext', `${String(key.at).replace('.', ',')} s`);
+      mark.dataset.meshField = `clip-mark-${clip.id}-${index}`;
+      mark.onkeydown = event => {
+        // The key as it is now: the strip is drawn again a little after each change.
+        const current = model.asset.config.clips.find(item => item.id === clip.id)?.keys[index];
+        if (!current) return;
+        const step = stepOf(event);
+        const delta = event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -step : event.key === 'ArrowRight' || event.key === 'ArrowUp' ? step : 0;
+        if (delta) {
+          stopMotion();
+          if (!index) model.report('La première clé reste à 0 s : c’est le départ du clip.');
+          else if (model.setClipKey(clip.id, index, { at: current.at + delta }, `clip-key-${clip.id}-${index}`)) {
+            const at = model.asset.config.clips.find(item => item.id === clip.id)?.keys[index]?.at ?? current.at;
+            showClip(clip.id, at);
+          }
+        } else if (event.key === 'Enter' || event.key === ' ') {
+          stopMotion();
+          showClip(clip.id, current.at);
+        } else if (event.key === 'Delete' || event.key === 'Backspace') {
+          stopMotion();
+          model.removeClipKey(clip.id, index);
+        } else return;
+        event.preventDefault();
+        event.stopPropagation();
+      };
+      mark.onpointerdown = event => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        stopMotion();
+        mark.setPointerCapture(event.pointerId);
+        const width = track.getBoundingClientRect().width || 1;
+        const x0 = event.clientX;
+        let at = key.at;
+        let moved = false;
+        mark.onpointermove = move => {
+          if (!index) return;
+          const raw = key.at + ((move.clientX - x0) / width) * span;
+          const stepped = move.ctrlKey || move.metaKey ? Math.round(raw * 100) / 100 : Math.round(raw / 0.05) * 0.05;
+          at = Math.round(Math.min(high, Math.max(low, stepped)) * 100) / 100;
+          moved ||= Math.abs(move.clientX - x0) > 2;
+          mark.style.left = `${(at / span) * 100}%`;
+          mark.title = `Clé ${index + 1} · ${String(at).replace('.', ',')} s`;
+          mark.dataset.dragging = '';
+        };
+        mark.onpointerup = () => {
+          mark.onpointermove = null;
+          mark.onpointerup = null;
+          delete mark.dataset.dragging;
+          if (moved && at !== key.at) {
+            if (model.setClipKey(clip.id, index, { at })) showClip(clip.id, at);
+          } else showClip(clip.id, key.at);
+        };
+      };
+      track.append(mark);
+    });
+    track.append(head);
+    return track;
+  }
+  /**
+   * The curves of a clip (docs/53 § 7.6 ter): the share of each part's travel over time, as the
+   * clip plays it (`clipPoints`: the GLB's own points), under its strip and on the same time scale.
+   * Each key is a point on each part's curve: dragged up or down, it sets that part's share in the
+   * key (by 5 %, Ctrl: 0.5 %, from 0 to 100 %), the part posed in the view as it goes; released,
+   * it is written (one step). Échap gives it back. ↑ ↓ by a step, ← → the key before or after.
+   * A click or a drag on the graph shows the clip at that instant (nothing written).
+   */
+  function clipCurves(clip: AssetClip) {
+    const duration = clipDuration(clip);
+    const span = Math.max(1, Math.min(MODEL_LIMITS.clipSeconds, Math.round(duration * 1.25 * 100) / 100));
+    const shown = clipTimes.get(clip.id);
+    const chosen = shown === undefined ? -1 : clip.keys.findIndex(key => Math.abs(key.at - shown) < 0.005);
+    const curveOf = (keys: AssetClip['keys'], p: number): CurvePoints => {
+      const points = clipPoints({ keys });
+      const last = points[points.length - 1]!;
+      return [...points.map(point => [point.at, point.shares[p]!] as const), [span, last.shares[p]!] as const];
+    };
+    const withShare = (k: number, p: number, value: number) => clip.keys.map((key, i) => (i === k ? { ...key, shares: key.shares.map((share, j) => (j === p ? value : share)) } : key));
+    const stepped = (raw: number, fine: boolean) => {
+      const step = fine ? SHARE_STEP / 10 : SHARE_STEP;
+      return Math.round(Math.min(1, Math.max(0, Math.round(raw / step) * step)) * 1000) / 1000;
+    };
+    const percent = (value: number) => `${Math.round(value * 1000) / 10} %`;
+    const write = (point: GraphPoint, value: number) => {
+      if (model.setClipKey(clip.id, point.key, { shares: { [point.curve]: value } })) model.report(`Clip ${clip.id}, clé ${point.key + 1} : ${point.curve} à ${percent(value)} de sa course.`);
+      showClip(clip.id, point.t);
+    };
+    const graph = curveGraph({
+      span,
+      label: `Courbes du clip « ${clip.id} » : part de la course de ${clip.parts.join(', ')}`,
+      pointData: 'meshClipDot',
+      scrub: true,
+      keys: clip.keys.map((key, k) => ({ t: key.at, active: k === chosen })),
+      curves: clip.parts.map((part, p) => ({ id: part, colour: PART_COLOURS[p % PART_COLOURS.length]!, points: curveOf(clip.keys, p), range: [0, 1] as const })),
+      points: clip.parts.flatMap((part, p) => clip.keys.map((key, k): GraphPoint => ({
+        curve: part, key: k, t: key.at, value: key.shares[p]!, name: `${clip.id}:${k}:${part}`, label: `${part}, clé ${k + 1} à ${String(key.at).replace('.', ',')} s`,
+        min: 0, max: 1, text: percent, active: k === chosen,
+      }))),
+      handlers: {
+        propose: (point, raw, fine) => {
+          const p = clip.parts.indexOf(point.curve);
+          const value = stepped(raw, fine);
+          return { value, points: curveOf(withShare(point.key, p, value), p) };
+        },
+        press: point => { stopMotion(); showClip(clip.id, point.t); },
+        show: (point, value) => model.setPreview(point.curve, value),
+        commit: write,
+        choose: point => { showClip(clip.id, point.t); draw(); },
+        cancel: point => { showClip(clip.id, point.t); model.report('Courbe : rien changé.'); },
+        step: (point, direction, fine) => {
+          const value = stepped(point.value + (fine ? SHARE_STEP / 10 : SHARE_STEP) * direction, fine);
+          if (value !== point.value) write(point, value);
+          else { showClip(clip.id, point.t); model.report(`${point.curve} : au bout de sa course (${direction > 0 ? 100 : 0} %).`); }
+        },
+        move: (point, direction) => {
+          const target = clip.keys[point.key + direction];
+          if (!target || target.at > span) return;
+          clipFocus.keep(`${clip.id}:${point.key + direction}:${point.curve}`);
+          showClip(clip.id, target.at);
+          draw();
+        },
+        seek: seconds => { stopMotion(); showClip(clip.id, Math.min(duration, seconds)); },
+      },
+    }, clipFocus);
+    graph.svg.dataset.meshClipCurves = clip.id;
+    curveHeads.set(clip.id, graph.head);
+    if (shown !== undefined) graph.head(shown);
+    const legend = h('div', { className: 'curve-graph-legend' });
+    clip.parts.forEach((part, p) => {
+      const chip = h('span', { className: 'mesh-clip-legend', textContent: part });
+      chip.style.setProperty('--curve', PART_COLOURS[p % PART_COLOURS.length]!);
+      legend.append(chip);
+    });
+    return h('div', { className: 'mesh-clip-curves' }, graph.element, legend);
+  }
+  /** The key point of a clip's curves that had the focus, given back after each draw. */
+  const clipFocus = new CurveFocus('meshClipDot', () => element);
+
+  /** « Jouer »: the clip from 0 to its end at its own speed, 20 poses a second at most (view only). */
+  function playClip(id: string) {
+    stopMotion();
+    const since = performance.now() / 1000;
+    element.dataset.meshClipPlaying = id;
+    const step = () => {
+      const clip = model.asset.config.clips.find(item => item.id === id);
+      if (model.mode !== 'configure' || !clip) { stopMotion(); return; }
+      const time = Math.min(clipDuration(clip), performance.now() / 1000 - since);
+      showClip(id, time);
+      if (time >= clipDuration(clip)) stopMotion();
+    };
+    step();
+    if (element.dataset.meshClipPlaying === id) motion = setInterval(step, 50);
+  }
+  function movePart(part: AssetPart, open: boolean) {
+    stopMotion();
+    const from = model.preview.get(part.id) ?? 0;
+    const to = open ? 1 : 0;
+    heading.set(part.id, to);
+    const since = performance.now() / 1000;
+    element.dataset.meshPartMoving = part.id;
+    const step = () => {
+      if (model.mode !== 'configure' || !model.asset.config.parts.some(item => item.id === part.id)) { stopMotion(); return; }
+      const share = eased(from, to, since, performance.now() / 1000, part.seconds);
+      model.setPreview(part.id, share);
+      const slider = element.querySelector<HTMLInputElement>(`[data-mesh-part-try="${part.id}"]`);
+      if (slider) slider.value = String(share);
+      if (share === to) stopMotion();
+    };
+    step();
+    if (motion === undefined && element.dataset.meshPartMoving === part.id) motion = setInterval(step, 50);
+  }
+  element.dataset.meshInspector = '';
+
+  function assetBox() {
+    const { asset } = model;
+    const summary = model.summary();
+    const label = h('input', { type: 'text', value: asset.label, maxLength: 40 });
+    label.setAttribute('aria-label', 'Nom de l’asset');
+    label.dataset.meshAssetLabel = '';
+    label.onchange = () => model.configure({ label: label.value.trim() || 'Asset' });
+    const families = (Object.keys(assetFamilies) as AssetFamily[]).map(id => [id, `${assetFamilies[id].label} (${assetFamilies[id].triangles.join('–')} tri.)`] as Pair);
+    const budget = h('p', { className: `mesh-budget mesh-budget-${summary.budget.level}`, textContent: summary.budget.text });
+    budget.dataset.meshBudget = summary.budget.level;
+    return box('Asset',
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Nom' }), label),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Famille' }), choice(families, asset.family, value => model.configure({ family: value as AssetFamily }), 'Famille de l’asset')),
+      row('Taille', `${summary.size.map(value => value.toFixed(2)).join(' × ')} m`, 'size'),
+      row('Triangles', String(summary.triangles), 'triangles'),
+      budget,
+      ...(summary.missing.length ? [h('p', { className: 'mesh-warning', textContent: `Références introuvables : ${summary.missing.join(', ')}.` })] : []));
+  }
+
+  function nodeBox(node: AssetNode) {
+    const name = h('input', { type: 'text', value: node.label, maxLength: 40 });
+    name.setAttribute('aria-label', 'Nom de l’élément');
+    name.dataset.meshNodeLabel = '';
+    name.onchange = () => model.rename(node.id, name.value);
+    const groups = model.asset.nodes.filter(item => item.kind === 'group' && item.id !== node.id).map(item => [item.id, item.label] as Pair);
+    const parent = choice([['', '— racine —'], ...groups], node.parent ?? '', value => model.parent(node.id, value || undefined), 'Parent');
+    const mesh = model.meshOf(node.id);
+    const facts: HTMLElement[] = [];
+    if (node.link) facts.push(h('p', { className: 'mesh-note', textContent: `Copie liée de « ${model.node(node.link)?.label ?? node.link} » : elle suit sa géométrie.` }), button('Rendre indépendant', () => model.independent()));
+    if (node.asset) facts.push(h('p', { className: 'mesh-note', textContent: `Référence à un asset de « Mes créations » (révision ${node.asset.revision ?? 'dernière'}).` }));
+    if (mesh) facts.push(row('Faces · sommets', `${mesh.faces.length} · ${new Set(mesh.faces.flatMap(face => face.verts)).size}`, 'node-faces'));
+    if (node.protectedFaces?.length) facts.push(row('Faces protégées', String(node.protectedFaces.length), 'protected'));
+    if (node.kind === 'mesh' && !node.asset) {
+      const collider = check(node.collider === true, value => model.setCollider(value, [node.id]), 'Boîte de collision de l’asset : non dessinée en jeu, le robot la heurte (COL_ dans Blender)');
+      collider.dataset.meshCollider = '';
+      facts.push(h('label', { className: 'mesh-field' }, h('span', { textContent: 'Boîte de collision' }), collider));
+    }
+    return box(node.kind === 'group' ? 'Groupe' : 'Élément',
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Nom' }), name),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Parent' }), parent),
+      vector('Position (m)', node.position, value => model.transform(node.id, { position: value }, `pos-${node.id}`), 0.01, 'position'),
+      vector('Rotation (°)', node.rotation, value => model.transform(node.id, { rotation: value }, `rot-${node.id}`), 5, 'rotation'),
+      vector('Échelle', node.scale, value => model.transform(node.id, { scale: value.map(item => (Math.abs(item) < 0.001 ? 0.001 : item)) as Vec3 }, `scale-${node.id}`), 0.05, 'scale'),
+      ...facts);
+  }
+
+  function selectionBox() {
+    const mesh = model.activeMesh;
+    if (!mesh) return box('Sélection', h('p', { className: 'mesh-note', textContent: 'Choisissez un mesh, puis ses points, arêtes ou faces (Tab passe de l’un à l’autre).' }));
+    const { faces, vertices } = model.selection;
+    const count = model.element === 'face' ? `${faces.length} face(s)` : model.element === 'edge' ? `${model.edges.length} arête(s)` : `${vertices.length} sommet(s)`;
+    const move: Vec3 = [0, 0, 0];
+    const scale: Vec3 = [1, 1, 1];
+    const pivot = model.pivotOf(mesh);
+    return box('Sélection',
+      row('Choisi', count, 'selection'),
+      row('Centre', pivot.map(value => value.toFixed(3)).join(' · '), 'pivot'),
+      vector('Déplacer de (m)', move, value => model.moveElements(value), 0.01, 'move-elements'),
+      vector('Échelle ×', scale, value => model.scaleElements(value), 0.1, 'scale-elements'),
+      h('div', { className: 'mesh-row' }, ...([0, 1, 2] as const).map(axis => button(`↻ ${'XYZ'[axis]} 90°`, () => model.rotateElements(axis, 90), `Tourner la sélection de 90° autour de ${'XYZ'[axis]}`))));
+  }
+
+  function materialsBox() {
+    const { asset } = model;
+    const rows = asset.materials.map((material: AssetMaterial, index) => {
+      const color = h('input', { type: 'color', value: hex(material.color) });
+      color.setAttribute('aria-label', `Couleur de ${material.label}`);
+      color.onchange = () => model.updateMaterial(index, { color: fromHex(color.value) });
+      const label = h('input', { type: 'text', value: material.label, maxLength: 40 });
+      label.setAttribute('aria-label', 'Nom du matériau');
+      label.onchange = () => model.updateMaterial(index, { label: label.value.trim() || 'Matériau' });
+      const uses = model.materialUses(index);
+      const details = h('details', { className: 'mesh-material' },
+        h('summary', {}, dot(material.color), `${material.label} · ${uses} face(s)`),
+        h('div', { className: 'mesh-row' }, label, color),
+        numberField('Rugosité', material.roughness, value => model.updateMaterial(index, { roughness: Math.min(1, Math.max(0, value)) }), { step: 0.05, min: 0, max: 1 }),
+        numberField('Métal', material.metalness, value => model.updateMaterial(index, { metalness: Math.min(1, Math.max(0, value)) }), { step: 0.05, min: 0, max: 1 }),
+        h('label', { className: 'mesh-field' }, h('span', { textContent: 'Lumineux' }), check(material.emissive !== undefined, on => model.updateMaterial(index, { emissive: on ? material.color : undefined }), 'Matériau lumineux (voyant, écran)')),
+        h('div', { className: 'mesh-row' },
+          button('Affecter', () => model.assignMaterial(index), 'Affecter ce matériau aux faces choisies'),
+          button('Choisir ses faces', () => model.selectMaterial(index), 'Sélectionner les faces de ce matériau'),
+          button('Supprimer', () => model.removeMaterial(index), 'Supprimer ce matériau (s’il n’est plus utilisé)')));
+      details.dataset.meshMaterial = String(index);
+      if (index === model.material) details.open = true;
+      details.addEventListener('toggle', () => { if (details.open) model.material = index; });
+      return details;
+    });
+    return box('Matériaux', ...rows,
+      button('+ Matériau', () => model.addMaterial({ label: `Matériau ${asset.materials.length + 1}`, color: model.color, roughness: 0.7, metalness: 0.1 }), 'Nouveau matériau à la couleur courante'));
+  }
+
+  function diagnosticsBox() {
+    const report = model.diagnostics();
+    const measured = context.measured();
+    const summary = model.summary();
+    const facts = [
+      row('Triangles (asset)', String(summary.triangles), 'triangles'),
+      row('Matériaux utilisés', String(summary.materials), 'materials'),
+      row('Appels de dessin (vue, mesurés)', String(measured.calls), 'calls'),
+      row('Publié : appels de dessin', String(summary.drawCalls), 'published-calls'),
+    ];
+    if (!report) return box('Diagnostic', ...facts, h('p', { className: 'mesh-note', textContent: 'Choisissez un mesh pour son diagnostic détaillé.' }));
+    const problems: [string, number][] = [
+      ['Bords ouverts', report.borderEdges], ['Arêtes non manifold', report.nonManifoldEdges], ['Normales incohérentes', report.flippedEdges],
+      ['Faces dégénérées', report.degenerate.length], ['Faces non planes', report.nonPlanar.length], ['Sommets isolés', report.isolatedVertices], ['Sommets en double', report.duplicateVertices],
+    ];
+    return box('Diagnostic', ...facts,
+      row('Mesh actif', `${report.faces} faces · ${report.triangles} tri. · ${report.vertices} sommets`, 'mesh'),
+      row('Fermé', report.closed ? 'oui' : 'non', 'closed'),
+      row('Mémoire GPU estimée', `${(report.bytes / 1024).toFixed(1)} Kio`, 'bytes'),
+      ...problems.map(([label, value]) => row(label, String(value), label)),
+      row('Faces sans UV', String(model.uvMissing()), 'uv-missing'));
+  }
+
+  function configureBox() {
+    const { asset } = model;
+    const roles = modelRoles.map(role => [role, modelRoleLabels[role]] as Pair);
+    const tags = h('input', { type: 'text', value: asset.tags.join(', ') });
+    tags.setAttribute('aria-label', 'Étiquettes');
+    tags.onchange = () => model.configure({ tags: [...new Set(tags.value.split(',').map(tag => tag.trim().slice(0, 24)).filter(Boolean))].slice(0, 12) });
+    const published = asset.published.slice(-4).reverse().map(entry => h('li', { textContent: `r${entry.revision} → ${entry.model} · ${entry.at.slice(0, 16).replace('T', ' ')}` }));
+    const publish = button('Publier dans le catalogue', () => context.publish(), 'Compiler (un appel de dessin par matériau) et ajouter au catalogue « Mes modèles »', { meshPublishSide: '' });
+    publish.className = 'primary';
+    return box('Configuration',
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Rôle en jeu' }), choice(roles, asset.config.role, value => model.configure({ config: { role: value as ModelRole } }), 'Rôle de l’objet en jeu')),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Solide' }), check(asset.config.solid, value => model.configure({ config: { solid: value } }), 'Le joueur et le robot le heurtent')),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Axe (levier, manivelle)' }), choice([['x', 'X'], ['y', 'Y'], ['z', 'Z']], asset.config.axis, value => model.configure({ config: { axis: value as 'x' | 'y' | 'z' } }), 'Axe de rotation')),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Étiquettes' }), tags),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Statut' }), choice([['draft', 'Brouillon'], ['validated', 'Validé']], asset.status, value => model.configure({ status: value as 'draft' | 'validated' }), 'Statut')),
+      h('p', { className: 'mesh-note', textContent: 'Les pièces mobiles (ci-dessous) rendent l’asset articulé : l’atelier Animer et les salles les font bouger.' }),
+      h('div', { className: 'mesh-row' }, button('Enregistrer', () => context.save(), 'Enregistrer une révision dans « Mes créations » (Ctrl+S)'), publish),
+      ...(published.length ? [h('h5', { textContent: 'Publications' }), h('ul', { className: 'mesh-published' }, ...published)] : []));
+  }
+
+  /** Collision boxes (lot M10, docs/53 § 7.7): how many, whether the published model uses them, what sticks out. */
+  function collidersBox() {
+    const report = model.colliders();
+    const nodes = model.asset.nodes.filter(node => node.collider);
+    const facts: HTMLElement[] = [];
+    let text: string;
+    if (!nodes.length) text = 'Aucune : le robot heurte la boîte de l’objet entier. Une table, une arche ou un portique ont besoin de boîtes à eux (le robot passe dessous).';
+    else if (report.unused) text = `Gardées dans l’asset mais pas publiées : ${report.unused}. Le robot heurte la boîte de l’objet entier.`;
+    else text = `${report.boxes.length} boîte(s) publiée(s) : le robot heurte ces boîtes à la place de celle de l’objet entier.`;
+    const status = h('p', { className: report.unused ? 'mesh-warning' : 'mesh-note', textContent: text });
+    status.dataset.meshCollidersStatus = report.unused ? 'unused' : nodes.length ? 'used' : 'none';
+    facts.push(status);
+    if (report.outside) facts.push(h('p', { className: 'mesh-warning', textContent: `${report.outside} boîte(s) dépassent l’objet dessiné : elles sont coupées à sa boîte.` }));
+    if (report.flat) facts.push(h('p', { className: 'mesh-warning', textContent: `${report.flat} boîte(s) plates (sans épaisseur) ou hors de l’objet : laissées de côté.` }));
+    if (nodes.some(node => node.rotation.some(value => Math.abs(value % 90) > 1e-6))) {
+      facts.push(h('p', { className: 'mesh-note', textContent: 'Une boîte tournée compte pour la boîte droite qui l’entoure : le moteur ne heurte que des boîtes alignées sur les axes.' }));
+    }
+    const add = button(model.selection.nodes.length ? 'Boîte autour de la sélection' : 'Boîte autour de l’asset', () => model.addCollider(), 'Une boîte de collision à la taille de ce qui est choisi (un plateau, un pied…)', { meshColliderAdd: '' });
+    add.disabled = nodes.length >= MODEL_LIMITS.colliders;
+    const list = nodes.map(node => button(node.label, () => model.select([node.id]), 'Choisir cette boîte', { meshColliderNode: node.id }));
+    return box(`Collisions (${nodes.length}/${MODEL_LIMITS.colliders})`, ...facts, h('div', { className: 'mesh-row' }, add), ...(list.length ? [h('div', { className: 'mesh-row' }, ...list)] : []));
+  }
+
+  /** Moving parts (lot M10, docs/53 § 7.6): which node moves, how, about which pivot; « Essayer ». */
+  function partsBox() {
+    const { asset } = model;
+    const node = model.active;
+    const own = node ? asset.config.parts.find(part => part.node === node.id) : undefined;
+    const carried = node && !own ? partOfNode(asset, node.id) : undefined;
+    const head: (Node | string)[] = [];
+    if (!node) head.push(h('p', { className: 'mesh-note', textContent: 'Choisissez l’élément qui bouge (porte, couvercle, levier, tiroir…) dans la vue ou l’arborescence.' }));
+    else {
+      if (!own) {
+        const add = button(`Rendre « ${node.label} » mobile`, () => model.addPart(node.id), 'Une pièce mobile tourne ou glisse autour de son pivot (l’origine de l’élément)', { meshPartAdd: '' });
+        add.disabled = asset.config.parts.length >= ASSET_PART_LIMIT || node.locked === true;
+        head.push(h('div', { className: 'mesh-row' }, add));
+        if (carried) head.push(h('p', { className: 'mesh-note', textContent: `Porté par la pièce « ${carried.id} » : il bouge avec elle.` }));
+      }
+      let preset: PivotPreset = 'center';
+      const presets = choice(pivotPresets.map(item => [item.id, item.label] as Pair), preset, value => { preset = value as PivotPreset; }, 'Où placer le pivot');
+      presets.dataset.meshPivotPreset = '';
+      head.push(h('div', { className: 'mesh-row' },
+        h('label', { className: 'mesh-field' }, h('span', { textContent: 'Pivot' }), presets),
+        button('Placer', () => model.placePivot(node.id, preset), 'Déplace l’origine de l’élément sur ce côté de sa boîte, sans le déplacer', { meshPivotPlace: '' }),
+        button('Sur la sélection', () => model.placePivot(node.id, 'selection'), 'Origine au centre des faces, arêtes ou points choisis (choisis en Modélisation)', { meshPivotSelection: '' })));
+      // Where the pivot is in the asset's space; the view's « Pivot » tool moves it freely.
+      const at = model.pivotCenter();
+      if (at) head.push(row('Pivot (m)', at.map(value => value.toFixed(3)).join(' · '), 'pivot-at'),
+        h('p', { className: 'mesh-note', textContent: 'Ailleurs : outil « Pivot » de la vue (G), glisser ses flèches — l’élément ne bouge pas.' }));
+    }
+    const list = asset.config.parts.map(part => partEditor(part));
+    return box(`Pièces mobiles (${asset.config.parts.length}/${ASSET_PART_LIMIT})`, ...head, ...list,
+      ...(list.length ? [] : [h('p', { className: 'mesh-note', textContent: 'Aucune : l’asset est d’un seul bloc. Une pièce mobile est publiée comme nœud PIVOT_… du modèle.' })]));
+  }
+
+  function partEditor(part: AssetPart) {
+    const node = model.asset.nodes.find(item => item.id === part.node);
+    const field = (name: string) => `part-${part.id}-${name}`;
+    const kind = choice([['turn', 'Tourne'], ['slide', 'Glisse']], part.kind, value => model.updatePart(part.id, value === part.kind ? {} : { kind: value as AssetPart['kind'], travel: value === 'slide' ? 0.3 : 90 }), 'Mouvement');
+    kind.dataset.meshField = field('kind');
+    const axis = choice([['x', 'X'], ['y', 'Y'], ['z', 'Z']], part.axis, value => model.updatePart(part.id, { axis: value as AssetPart['axis'] }), 'Axe (repère de l’élément)');
+    axis.dataset.meshField = field('axis');
+    const input = choice([['in', 'Entrée (fermé/ouvert)'], ['value', 'Valeur 0–1']], part.input, value => model.updatePart(part.id, { input: value as AssetPart['input'] }), 'Commandée par');
+    input.dataset.meshField = field('input');
+    // Notches of a part moved by a number (version 4): the share of the travel for steps 1, 2, 3…
+    const notchRows: HTMLElement[] = [];
+    if (part.input === 'value') {
+      const notches = h('input', { type: 'text', value: notchValues(part.positions).map(value => String(value)).join(' '), placeholder: '0 100' });
+      notches.dataset.meshField = field('positions');
+      notches.title = 'Part de la course pour le nombre reçu 1, 2, 3… en % (ex. 0 25 50 100). Vide : 1 au repos, 2 à fond.';
+      notches.setAttribute('aria-label', `Crans de ${part.id} (%)`);
+      notches.onchange = () => {
+        const read = readNotches(notches.value);
+        if (typeof read === 'string') { model.report(read); notches.value = notchValues(part.positions).join(' '); return; }
+        model.updatePart(part.id, { positions: read });
+      };
+      notchRows.push(h('label', { className: 'mesh-field' }, h('span', { textContent: 'Crans (%)' }), notches));
+      const steps = part.positions ? ('table' in part.positions ? part.positions.table.length : part.positions.step === 0 ? 1 : 3) : 2;
+      const shown = part.positions ?? { start: 0, step: 100 };
+      notchRows.push(h('p', { className: 'mesh-note', textContent: part.positions ? `Crans : ${positionsText(part.positions, '%')}.` : 'Sans crans : 1 au repos, 2 à fond.' }));
+      notchRows.push(h('div', { className: 'mesh-row' }, ...Array.from({ length: steps }, (_, k) => {
+        const share = positionAt(shown, k + 1) / 100;
+        return button(String(k + 1), () => { model.setPreview(part.id, share); draw(); }, `Essayer le cran ${k + 1} (${Math.round(share * 100)} % de la course)`, { meshPartNotch: `${part.id}:${k + 1}` });
+      })));
+    }
+    if (part.input === 'in') {
+      // While it moves, the way it goes decides; at rest, where it stands (left Configuration: closed).
+      const open = ((element.dataset.meshPartMoving === part.id ? heading.get(part.id) : undefined) ?? model.preview.get(part.id) ?? 0) < 0.5;
+      notchRows.push(h('div', { className: 'mesh-row' }, button(open ? 'Ouvrir' : 'Fermer', () => { movePart(part, open); draw(); },
+        `${open ? 'Ouvre' : 'Ferme'} la pièce en ${String(part.seconds).replace('.', ',')} s, comme l’entrée de la salle (vue seulement)`, { meshPartRun: part.id })));
+    }
+    const tryout = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(model.preview.get(part.id) ?? 0) });
+    tryout.setAttribute('aria-label', `Essayer ${part.id}`);
+    tryout.dataset.meshPartTry = part.id;
+    tryout.oninput = () => { stopMotion(); heading.delete(part.id); model.setPreview(part.id, Number(tryout.value)); };
+    const section = h('div', { className: 'mesh-part' },
+      h('h5', { textContent: `${part.id} · ${node?.label ?? '?'}` }),
+      h('div', { className: 'mesh-row' }, h('label', { className: 'mesh-field' }, h('span', { textContent: 'Mouvement' }), kind), h('label', { className: 'mesh-field' }, h('span', { textContent: 'Axe' }), axis)),
+      numberField(part.kind === 'turn' ? 'Course (°)' : 'Course (m)', part.travel, value => model.updatePart(part.id, { travel: value }), part.kind === 'turn' ? { step: 5, min: -3600, max: 3600, data: field('travel') } : { step: 0.05, min: -10, max: 10, data: field('travel') }),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Commandée par' }), input),
+      numberField('Durée (s)', part.seconds, value => model.updatePart(part.id, { seconds: value }), { step: 0.1, min: 0, max: 10, data: field('seconds') }),
+      ...notchRows,
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Essayer' }), tryout),
+      h('div', { className: 'mesh-row' },
+        button('Choisir', () => model.select([part.node]), 'Sélectionner l’élément de cette pièce', { meshPartSelect: part.id }),
+        button('Retirer', () => model.removePart(part.id), 'L’élément redevient fixe (il reste dans l’asset)', { meshPartRemove: part.id })));
+    section.dataset.meshPart = part.id;
+    return section;
+  }
+
+  /** Clips (document v5, docs/53 § 7.6 bis): several parts moved by keys in time; « Jouer ». */
+  function clipsBox() {
+    const { asset } = model;
+    const add = button('Nouveau clip', () => model.addClip(), 'Un clip anime ensemble des pièces mobiles par des clés dans le temps (publié comme animation du modèle)', { meshClipAdd: '' });
+    add.disabled = !model.freeParts().length || asset.config.clips.length >= ASSET_CLIP_LIMIT;
+    const list = asset.config.clips.map(clip => clipEditor(clip));
+    return box(`Clips (${asset.config.clips.length}/${ASSET_CLIP_LIMIT})`, h('div', { className: 'mesh-row' }, add), ...list,
+      ...(list.length ? [] : [h('p', { className: 'mesh-note', textContent: asset.config.parts.length
+        ? 'Aucun : chaque pièce suit l’entrée seule. Un clip enchaîne plusieurs pièces (ouvrir la porte puis sortir le tiroir).'
+        : 'Rendez d’abord des éléments mobiles : un clip anime des pièces.' })]));
+  }
+
+  function clipEditor(clip: AssetClip) {
+    const field = (name: string) => `clip-${clip.id}-${name}`;
+    const duration = clipDuration(clip);
+    const input = choice([['in', 'Entrée : aller, puis retour'], ['value', 'Valeur : part du clip'], ['loop', 'Boucle tant que l’entrée est active']], clip.input,
+      value => model.updateClip(clip.id, { input: value as AssetClip['input'] }), `Commande du clip ${clip.id}`);
+    input.dataset.meshField = field('input');
+    const rows: HTMLElement[] = [];
+    if (clip.input === 'value') {
+      const notches = h('input', { type: 'text', value: notchValues(clip.positions).map(value => String(value)).join(' '), placeholder: '0 100' });
+      notches.dataset.meshField = field('notches');
+      notches.title = 'Part du clip pour le nombre reçu 1, 2, 3… en % (ex. 0 50 100). Vide : 1 au départ, 2 à la fin.';
+      notches.setAttribute('aria-label', `Crans du clip ${clip.id} (%)`);
+      notches.onchange = () => {
+        const read = readNotches(notches.value);
+        if (typeof read === 'string') { model.report(read); notches.value = notchValues(clip.positions).join(' '); return; }
+        model.updateClip(clip.id, { positions: read });
+      };
+      rows.push(h('label', { className: 'mesh-field' }, h('span', { textContent: 'Crans (%)' }), notches));
+    }
+    // Which parts the clip moves; a part of another clip cannot join.
+    const free = new Set(model.freeParts().map(part => part.id));
+    const partChecks = model.asset.config.parts.map(part => {
+      const on = clip.parts.includes(part.id);
+      const control = check(on, value => model.setClipPart(clip.id, part.id, value), `${part.id} dans le clip ${clip.id}`);
+      control.dataset.meshClipPart = `${clip.id}:${part.id}`;
+      control.disabled = !on && !free.has(part.id);
+      return h('label', { className: 'mesh-check' }, control, h('span', { textContent: part.id }));
+    });
+    const keys = clip.keys.map((key, k) => {
+      const at = numberField(`Clé ${k + 1} (s)`, key.at, value => model.setClipKey(clip.id, k, { at: value }), { step: 0.1, min: 0, max: MODEL_LIMITS.clipSeconds, data: field(`key-${k}-at`) });
+      if (k === 0) at.querySelector('input')!.disabled = true;
+      const shares = clip.parts.map((part, p) => {
+        const slider = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(key.shares[p]) });
+        slider.setAttribute('aria-label', `Part de ${part} à la clé ${k + 1}`);
+        slider.dataset.meshClipShare = `${clip.id}:${k}:${part}`;
+        slider.oninput = () => {
+          stopMotion();
+          if (model.setClipKey(clip.id, k, { shares: { [part]: Number(slider.value) } }, `clip-share-${clip.id}-${k}-${part}`)) showClip(clip.id, key.at);
+        };
+        slider.onchange = () => model.seal();
+        return h('label', { className: 'mesh-field' }, h('span', { textContent: part }), slider);
+      });
+      // How the clip arrives at the key (as R-01's gestures): not on the first key, the start.
+      const arrival: HTMLElement[] = [];
+      if (k) {
+        const ease = choice([['smooth', 'Douce (lente au départ et à l’arrivée)'], ['linear', 'Régulière'], ['snap', 'Sèche (saut à l’instant de la clé)']], key.ease ?? 'linear',
+          value => model.setClipKey(clip.id, k, { ease: value as 'smooth' | 'linear' | 'snap' }), `Arrivée à la clé ${k + 1} du clip ${clip.id}`);
+        ease.dataset.meshField = field(`key-${k}-ease`);
+        arrival.push(h('label', { className: 'mesh-field' }, h('span', { textContent: 'Arrivée' }), ease));
+      }
+      const row = h('div', { className: 'mesh-clip-key' }, at, ...arrival, ...shares, h('div', { className: 'mesh-row' },
+        button('Voir', () => { stopMotion(); showClip(clip.id, key.at); }, `Montre la pose de la clé ${k + 1} dans la vue`, { meshClipKeyShow: `${clip.id}:${k}` }),
+        ...(k ? [button('Retirer', () => model.removeClipKey(clip.id, k), `Retire la clé ${k + 1}`, { meshClipKeyRemove: `${clip.id}:${k}` })] : [])));
+      row.dataset.meshClipKey = `${clip.id}:${k}`;
+      return row;
+    });
+    const time = h('input', { type: 'range', min: '0', max: String(duration), step: '0.01', value: String(Math.min(duration, clipTimes.get(clip.id) ?? 0)) });
+    time.setAttribute('aria-label', `Instant du clip ${clip.id}`);
+    time.dataset.meshClipTime = clip.id;
+    time.oninput = () => { stopMotion(); showClip(clip.id, Number(time.value)); };
+    const playing = element.dataset.meshClipPlaying === clip.id;
+    const section = h('div', { className: 'mesh-part mesh-clip' },
+      h('h5', { textContent: `${clip.id} · ${String(duration).replace('.', ',')} s` }),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Commandé par' }), input),
+      ...rows,
+      h('div', { className: 'mesh-row mesh-clip-parts' }, ...partChecks),
+      clipStrip(clip),
+      clipCurves(clip),
+      ...keys,
+      h('div', { className: 'mesh-row' },
+        button('Ajouter une clé', () => model.addClipKey(clip.id, clipTimes.has(clip.id) && !clip.keys.some(key => Math.abs(key.at - clipTimes.get(clip.id)!) < 0.005) && clipTimes.get(clip.id)! > 0 && clipTimes.get(clip.id)! < duration ? clipTimes.get(clip.id) : undefined),
+          'Une clé à l’instant montré (entre deux clés), sinon une seconde après la dernière', { meshClipKeyAdd: clip.id })),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Essayer' }), time),
+      h('div', { className: 'mesh-row' },
+        button(playing ? 'Arrêter' : 'Jouer', () => { if (playing) stopMotion(); else playClip(clip.id); draw(); }, `Joue le clip de 0 à ${duration} s dans la vue`, { meshClipPlay: clip.id }),
+        button('Retirer le clip', () => { stopMotion(); clipTimes.delete(clip.id); model.removeClip(clip.id); }, 'Les pièces restent mobiles, chacune suit de nouveau l’entrée seule', { meshClipRemove: clip.id })));
+    section.dataset.meshClip = clip.id;
+    return section;
+  }
+
+  function draw() {
+    const node = model.active;
+    const parts: HTMLElement[] = [assetBox()];
+    switch (model.mode) {
+      case 'assemble':
+        if (node) parts.push(nodeBox(node));
+        else parts.push(box('Élément', h('p', { className: 'mesh-note', textContent: 'Cliquez un élément dans la vue ou l’arborescence. Maj + glisser : sélection par rectangle.' })));
+        break;
+      case 'model':
+        parts.push(selectionBox());
+        if (node) parts.push(nodeBox(node));
+        break;
+      case 'paint':
+        parts.push(materialsBox());
+        break;
+      case 'uv':
+        parts.push(box('UV', row('Faces sans UV (élément)', String(model.uvMissing()), 'uv-missing'),
+          h('p', { className: 'mesh-note', textContent: 'Projections boîte, plane et cylindrique sur la sélection (ou tout l’élément). Coutures et dépliage : lot M07 (non disponible).' })));
+        break;
+      case 'textures':
+        parts.push(box('Textures', h('p', { className: 'mesh-note', textContent: 'Lot M08, non disponible : les textures importées restent appliquées dans « Construire ». Les UV préparées ici sont gardées.' })));
+        break;
+      case 'optimize':
+        parts.push(diagnosticsBox());
+        break;
+      case 'configure':
+        parts.push(configureBox(), collidersBox(), partsBox(), clipsBox());
+        if (node && model.activeMesh) parts.push(box('Faces protégées', h('p', { className: 'mesh-note', textContent: 'Les faces d’indice (symboles, codes, repères) protégées ne sont jamais retirées, fusionnées ni simplifiées.' }),
+          h('div', { className: 'mesh-row' }, button('Protéger la sélection', () => model.protect(true)), button('Libérer', () => model.protect(false)))));
+        break;
+    }
+    // Inputs keep their focus when the panel is drawn again by their own change.
+    const focused = document.activeElement instanceof HTMLElement && element.contains(document.activeElement) ? document.activeElement.dataset.meshField : undefined;
+    element.replaceChildren(...parts);
+    if (focused) {
+      // A key removed from a strip: the focus goes to the key before it.
+      const before = /^clip-mark-.+-(\d+)$/.test(focused) ? focused.replace(/(\d+)$/, index => String(Math.max(0, Number(index) - 1))) : undefined;
+      (element.querySelector<HTMLElement>(`[data-mesh-field="${focused}"]`) ?? (before ? element.querySelector<HTMLElement>(`[data-mesh-field="${before}"]`) : null))?.focus();
+    }
+    clipFocus.restore();
+  }
+
+  /** The « Essayer » sliders follow a pose set elsewhere (a part posed by hand in the view). */
+  function syncPreview() {
+    for (const slider of element.querySelectorAll<HTMLInputElement>('[data-mesh-part-try]')) {
+      const value = String(model.preview.get(slider.dataset.meshPartTry!) ?? 0);
+      if (slider.value !== value) slider.value = value;
+    }
+  }
+
+  return { element, draw, syncPreview };
+}

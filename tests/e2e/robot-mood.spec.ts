@@ -1,5 +1,6 @@
 // Humeurs de R-01 (docs/36-animations-robot.md) : présentation seulement, jamais le jeu.
 import { expect, test } from '@playwright/test';
+import { goTo, stationFrame, untilPlayable } from './helpers';
 
 test('vertige au bord après le délai du niveau, sans bouger le robot ; une touche l’arrête', async ({ page }) => {
   test.setTimeout(90_000);
@@ -71,4 +72,159 @@ test('le délai d’inactivité se règle dans l’onglet Robot des réglages du
   await level.getByRole('tab', { name: 'Robot' }).click();
   await level.locator('[data-idle-enabled]').uncheck();
   await expect(level.locator('[data-idle-delay]')).toBeDisabled();
+});
+
+test('découragement (E3) : trois mauvaises réponses en moins d’une minute, puis un long soupir et un regard au joueur', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('./?page=sandbox&scene=archives');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await canvas.focus();
+  await expect(page.locator('[data-status]')).toContainText('Terminal du relais');
+  await page.keyboard.press('e');
+  const terminal = page.getByRole('dialog', { name: 'Terminal du relais' });
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await terminal.getByLabel('Réponse').fill('rouge');
+    await terminal.getByRole('button', { name: 'Valider' }).click();
+    await expect(canvas).toHaveAttribute('data-robot-mood', 'wrong');
+    if (attempt < 3) await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+  }
+  // The third failure shown, the discouragement follows, then the robot is itself again.
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'discouraged', { timeout: 3_000 });
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 4_000 });
+});
+
+test('choc (T6) : lancé à reculons contre un mur, le robot bascule et secoue la tête ; il ne recommence pas en poussant', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('./?page=sandbox&scene=archives');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  // Every mood the page shows, however short (the shock lasts 0.4 s).
+  await canvas.evaluate(element => {
+    const seen: string[] = [];
+    (window as unknown as { moods: string[] }).moods = seen;
+    new MutationObserver(() => seen.push(element.getAttribute('data-robot-mood') ?? '')).observe(element, { attributeFilter: ['data-robot-mood'] });
+  });
+  const moods = () => page.evaluate(() => (window as unknown as { moods: string[] }).moods.slice());
+  await canvas.focus();
+  await page.keyboard.down('s');
+  await expect.poll(moods, { timeout: 15_000 }).toContain('bump');
+  // Still pushing against the wall: no second shock.
+  await page.waitForTimeout(1_500);
+  await page.keyboard.up('s');
+  expect((await moods()).filter(mood => mood === 'bump')).toHaveLength(1);
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none');
+});
+
+test('effort (T7) : en poussant la caisse, R-01 se penche et tremble ; lâchée, il se redresse', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('./?page=sandbox&scene=poussee');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none');
+  await canvas.focus();
+  await page.keyboard.down('w');
+  try {
+    await expect(canvas).toHaveAttribute('data-robot-mood', 'strain', { timeout: 10_000 });
+    // It trembles: frames keep being drawn while the effort lasts.
+    await expect(canvas).not.toHaveAttribute('data-render-state', 'idle');
+  } finally {
+    await page.keyboard.up('w');
+  }
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+});
+
+test('démarrage (B3) à l’arrivée dans la salle, puis « hors de portée » (E5) quand E ne trouve rien', async ({ page }) => {
+  test.setTimeout(90_000);
+  // Every mood the page shows, from the very first frame.
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { moods: string[] }).moods = seen;
+    new MutationObserver(records => {
+      for (const record of records) seen.push((record.target as Element).getAttribute('data-robot-mood') ?? '');
+    }).observe(document, { subtree: true, attributeFilter: ['data-robot-mood'] });
+  });
+  const moods = () => page.evaluate(() => (window as unknown as { moods: string[] }).moods.slice());
+  await page.goto('./?page=sandbox&scene=humeurs');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await expect.poll(moods).toContain('boot');
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+  await canvas.focus();
+  await page.keyboard.press('e');
+  await expect.poll(moods).toContain('reach');
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('entrée dans le noir (T10) : lampe éteinte, R-01 quitte la lumière du lampadaire, rentre le cou et balaie de la tête ; lampe allumée, rien', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { moodsSeen: string[] }).moodsSeen = seen;
+    new MutationObserver(records => {
+      for (const record of records) seen.push((record.target as Element).getAttribute('data-robot-mood') ?? '');
+    }).observe(document, { subtree: true, attributeFilter: ['data-robot-mood'] });
+  });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const seen = () => page.evaluate(() => (window as unknown as { moodsSeen: string[] }).moodsSeen);
+  const drive = async (lamp: boolean) => {
+    await page.goto('./?page=sandbox&scene=lighting');
+    await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+    await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 5_000 });
+    await canvas.focus();
+    if (lamp) {
+      await page.keyboard.press('f');
+      await expect(canvas).toHaveAttribute('data-robot-lamp', 'on');
+    }
+    // From the floor lamp's light towards the middle of the room, out of reach of every light on.
+    await page.keyboard.down('w');
+    await page.waitForTimeout(lamp ? 2_500 : 0);
+  };
+  await drive(false);
+  try {
+    await expect.poll(seen, { timeout: 10_000 }).toContain('dark');
+  } finally {
+    await page.keyboard.up('w');
+  }
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+  await drive(true);
+  await page.keyboard.up('w');
+  // It did drive into the dark part of the room.
+  const z = Number((await canvas.getAttribute('data-robot-position'))!.split(',')[2]);
+  expect(z).toBeLessThan(0.7);
+  expect(await seen()).not.toContain('dark');
+});
+
+test('pente forte (T8) : tête basse en montant la rampe, levée en la descendant ; à plat, rien', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 300_000 : 120_000);
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { inclines: string[] }).inclines = seen;
+    new MutationObserver(records => {
+      for (const record of records) seen.push((record.target as Element).getAttribute('data-robot-incline') ?? '');
+    }).observe(document, { subtree: true, attributeFilter: ['data-robot-incline'] });
+  });
+  await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
+  await page.goto('./?page=sandbox&scene=terrain');
+  await untilPlayable(page);
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect.poll(async () => {
+    await page.clock.runFor(100);
+    return canvas.getAttribute('data-robot-position');
+  }).toMatch(/,/);
+  await canvas.focus();
+  const inclines = () => page.evaluate(() => (window as unknown as { inclines: string[] }).inclines.splice(0));
+  const at = await stationFrame(page, [0, 2.2]);
+  await goTo(page, ...at(1.6, 1.9));
+  await expect(canvas).toHaveAttribute('data-robot-incline', '0');
+  await inclines();
+  // Up the ramp (0.3 m over 1.4 m) to the deck, then back down.
+  await goTo(page, ...at(1.6, 0));
+  expect(await inclines()).toContain('1');
+  await expect(canvas).toHaveAttribute('data-robot-incline', '0');
+  await goTo(page, ...at(1.6, 1.9));
+  expect(await inclines()).toContain('-1');
+  await expect(canvas).toHaveAttribute('data-robot-incline', '0');
 });

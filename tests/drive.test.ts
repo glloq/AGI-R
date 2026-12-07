@@ -70,3 +70,36 @@ it('ne signale aucun changement quand le robot est immobile', () => {
   world.drive(1, 0, 1 / 30);
   expect(world.revision).toBeGreaterThan(revision);
 });
+
+it('compte un choc quand le robot lancé bute contre un mur, un seul tant qu’il pousse (T6, docs/36 § 6.3)', () => {
+  const world = room();
+  world.heading = -Math.PI / 2;
+  let ticks = 0;
+  while (world.bumps === 0 && ticks < 200) { world.drive(1, 0, dt); ticks++; }
+  expect(world.bumps).toBe(1);
+  expect(world.bumpedBackward).toBe(false);
+  for (let tick = 0; tick < 60; tick++) world.drive(1, 0, dt);
+  expect(world.bumps).toBe(1);
+  // Slowly up to the wall again: under half speed, no shock.
+  for (let tick = 0; tick < 30; tick++) world.drive(-1, 0, dt);
+  for (let tick = 0; tick < 60; tick++) world.drive(0, 0, dt);
+  for (let tick = 0; tick < 400; tick++) world.drive(0.3, 0, dt);
+  expect(world.bumps).toBe(1);
+  // Backing off then driving in at full speed: a second shock.
+  for (let tick = 0; tick < 30; tick++) world.drive(-1, 0, dt);
+  for (let tick = 0; tick < 30; tick++) world.drive(0, 0, dt);
+  for (let tick = 0; tick < 120; tick++) world.drive(1, 0, dt);
+  expect(world.bumps).toBe(2);
+  // Reversing into the opposite wall: a rear shock.
+  for (let tick = 0; tick < 200; tick++) world.drive(-1, 0, dt);
+  expect(world.bumps).toBe(3);
+  expect(world.bumpedBackward).toBe(true);
+});
+
+it('ne compte pas de choc en longeant un mur en biais (un axe avance encore)', () => {
+  const world = room();
+  world.heading = -Math.PI / 2 + 0.4;
+  for (let tick = 0; tick < 150; tick++) world.drive(1, 0, dt);
+  expect(world.player[0]).toBeGreaterThan(1.6);
+  expect(world.bumps).toBe(0);
+});

@@ -6,7 +6,7 @@ let module: FloorLines | undefined;
 let loading: Promise<FloorLines> | undefined;
 
 /**
- * The floor lines' module, on demand (docs/53 § 7): the game loads it before the first room of a
+ * The floor lines' module, on demand (docs/54 § 7): the game loads it before the first room of a
  * visit that has lines, the Studio when it starts. Until then a view draws no lines; nothing breaks.
  */
 export function loadFloorLines(): Promise<FloorLines> {

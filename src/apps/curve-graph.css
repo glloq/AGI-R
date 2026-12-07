@@ -1,0 +1,17 @@
+/* Graph of curves with draggable key points (apps/curve-graph.ts): gestures, keys tracks, Meshs clips. */
+.curve-graph { position: relative; }
+.curve-graph-svg { display: block; width: 100%; height: 64px; border-radius: 3px; background: #0c151c; border: 1px solid var(--line, #2b3d49); cursor: crosshair; touch-action: none; }
+.curve-graph-line { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.curve-graph-zero { stroke: #2b3d49; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.curve-graph-key { stroke: #24343f; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.curve-graph-key.is-active { stroke: #6b5636; }
+.curve-graph-head { stroke: #e8f0f4; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
+.curve-graph-dot { position: absolute; width: 9px; height: 9px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--curve); border: 1px solid #0c151c; cursor: ns-resize; touch-action: none; }
+.curve-graph-dot[data-active] { width: 11px; height: 11px; margin: -6px 0 0 -6px; border-color: #d7a464; }
+.curve-graph-dot:focus-visible { outline: 2px solid #e8f0f4; outline-offset: 1px; }
+.curve-graph-dot[aria-disabled='true'] { cursor: not-allowed; opacity: 0.6; }
+/* The legend: a chip per curve, showing it alone. */
+.curve-graph-legend { display: flex; flex-wrap: wrap; gap: 3px; }
+.curve-graph-legend button { font-size: 11px; padding: 1px 6px; min-height: 0; }
+.curve-graph-legend button::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--curve); vertical-align: 0; }
+.curve-graph-legend button[aria-pressed="true"] { border-color: var(--curve); }

@@ -3,6 +3,7 @@ import { compileLevel } from './level-manifest';
 import { operated, type Entity, type Room } from './room';
 import { walkSteps } from './reactions';
 import { darkRoom } from './engine-settings';
+import { offPalette, type OffPaletteUse } from './palette-check';
 import { BLACK_FLOOR, nightGlow } from './light-language';
 import { routeCrossings } from './floor-line-avoid';
 
@@ -19,7 +20,12 @@ export type LevelIssue = {
   readonly entity?: string;
   /** Tab of the level settings to open to fix it. */
   readonly tab?: 'general' | 'ambience' | 'robot' | 'ghost' | 'browser' | 'loading' | 'engine';
+  /** A fix the level settings offer in one step: `palette`, every colour off the fixed palette brought back (`snapToPalette`). */
+  readonly fix?: 'palette';
 };
+
+/** At most this many « hors palette » warnings; the others are counted in one more. */
+export const PALETTE_ISSUES = 8;
 
 /** Whether a point lies inside an entity's box (its world box: quarter turns keep `size`). */
 const inside = (entity: Entity, point: readonly number[]) =>
@@ -151,14 +157,44 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     issues.push({ severity: 'warning', text: 'Écran de chargement « messages du niveau seulement » sans message : ceux du jeu s’affichent.', tab: 'loading' });
   }
 
-  // Floor lines (docs/53 § 6.4): painted under a large piece of furniture or a wall, they are hidden.
+  // Floor lines (docs/54 § 6.4): painted under a large piece of furniture or a wall, they are hidden.
   for (const { route, obstacle } of routeCrossings(room)) {
     issues.push({ severity: 'warning', text: `La ligne « ${route.id} » passe sous « ${obstacle.label} » : déplacez un point de la ligne ou l’objet.`, entity: obstacle.id });
   }
+  // A fixed palette (docs/53 § 7.5 quater): surface colours off it, one warning per place.
+  issues.push(...paletteIssues(room));
 
   // Engine and performance: what the level compiler warns about (budgets, forced policies).
   for (const alert of compileLevel(room).alerts) {
     if (alert.severity === 'warning') issues.push({ severity: 'warning', text: alert.text, tab: 'engine', ...(alert.entity ? { entity: alert.entity } : {}) });
   }
   return issues;
+}
+
+const placeName: Readonly<Record<OffPaletteUse['where'], string>> = {
+  entity: '', plan: 'Plan', animation: 'Animation', reaction: 'Réaction', motion: 'Mouvement',
+};
+
+/** The « hors palette » warnings: one per place (object, plan room, clip, reaction, mouvement). */
+function paletteIssues(room: Room): LevelIssue[] {
+  const places = new Map<string, OffPaletteUse[]>();
+  for (const use of offPalette(room)) {
+    const key = `${use.where}|${use.id}`;
+    (places.get(key) ?? places.set(key, []).get(key)!).push(use);
+  }
+  const issues: LevelIssue[] = [];
+  for (const uses of places.values()) {
+    const [first] = uses as [OffPaletteUse];
+    const colors = uses.map(use => use.color).join(', ');
+    const nearest = [...new Set(uses.map(use => use.nearest))].join(', ');
+    const name = `${placeName[first.where] ? `${placeName[first.where]} ` : ''}« ${first.label} »`;
+    const manual = uses.some(use => use.manual);
+    const fixable = uses.some(use => !use.manual);
+    const text = `${name} : ${colors} hors de la palette fixée du niveau (la plus proche : ${nearest}).${manual ? ' Objet à mécanisme : sa couleur peut être un indice, à régler à la main.' : ''}`;
+    const entity = first.where === 'entity' ? first.id : first.entities[0];
+    issues.push({ severity: 'warning', text, ...(entity ? { entity } : {}), ...(fixable ? { fix: 'palette' as const } : {}) });
+  }
+  if (issues.length <= PALETTE_ISSUES) return issues;
+  const rest = issues.length - (PALETTE_ISSUES - 1);
+  return [...issues.slice(0, PALETTE_ISSUES - 1), { severity: 'warning', text: `Et ${rest} autre(s) place(s) dont la couleur est hors de la palette fixée du niveau.`, fix: 'palette' }];
 }

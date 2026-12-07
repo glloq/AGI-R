@@ -220,7 +220,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     // The decor lots the visit uses (ADR 0106), before its first room: entering a room never waits.
     // Should one fail to download, its objects stay boxes of their size; the visit goes on.
     await loadKitAssets(journey.roomDocuments.flatMap(room => room.entities.map(kitAssetFor))).catch(() => undefined);
-    // The floor lines' module (docs/53), only for a visit that has some: without it, no line is drawn.
+    // The floor lines' module (docs/54), only for a visit that has some: without it, no line is drawn.
     if (journey.roomDocuments.some(hasFloorLines)) await loadFloorLines().catch(() => undefined);
     if (lifecycle.signal.aborted) return;
     try {

@@ -24,8 +24,11 @@ export default defineConfig(({ command, isPreview }) => ({
       // and the Lab under studio/ (studio/index.html).
       input: { game: 'index.html', studio: 'studio/index.html' },
       output: {
-        // Name the shared renderer chunk so bundle budgets stay readable across builds.
-        manualChunks: (id: string) => /node_modules[\\/]three[\\/]build[\\/]/.test(id) ? 'three' : undefined,
+        // Name the shared renderer chunk so bundle budgets stay readable across builds. The game's
+        // terminal engine gets its own name too: left to the bundler, its chunk was named after
+        // `core/sandbox-check.ts`, a name that reads as the Lab's (game-entry.spec.ts).
+        manualChunks: (id: string) => /node_modules[\\/]three[\\/]build[\\/]/.test(id) ? 'three'
+          : /src[\\/](runtime[\\/](terminal-engine|reactions)|core[\\/]sandbox-check)\.ts$/.test(id) ? 'terminal-engine' : undefined,
       },
     },
   },

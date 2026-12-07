@@ -39,6 +39,7 @@ import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registr
 import { sampleTracks } from './suspension';
 import { Elevators } from './elevators';
 import { illuminates, illumination, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
+import { headSight } from './head-sight';
 import { crankIndex, describe, detentIndex, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
 import { normalizeAnswer } from '../content/answers';
 import type { CapabilityId, CapabilityOp, CapabilityStatus, CapabilitySources } from '../content/level-settings';
@@ -116,6 +117,14 @@ export type ConsoleOp = 'power-on' | 'power-off' | 'eject' | 'insert';
 const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal']);
 
 
+
+/** Free way between two shocks of the robot against an obstacle (m, docs/36 § 6.3). */
+const BUMP_TRAVEL = 0.25;
+/** T7: pressing against something that does not move, at least this fast (m/s), for longer than this (s). */
+const STRAIN_SPEED = 0.2;
+const STRAIN_DELAY = 1;
+/** T10: ambient light at or below which a room without sun can be dark (`World.inDark`). */
+export const DIM_AMBIENT = 0.6;
 
 export class World {
   readonly room: Room;
@@ -243,6 +252,34 @@ export class World {
   private readonly away = new Set<string>();
   heading = 0;
   moving = false;
+  /**
+   * Shocks against an obstacle since the world was made (docs/36 § 6.3, T6): at more than half
+   * speed, a tick that covers almost none of its way right after a tick that covered most of it.
+   * Sliding along a wall or pushing a block is no shock, nor creeping the last centimetres to the
+   * wall (collisions stop a step short): BUMP_TRAVEL of free way first. Presentation only: neither
+   * saved nor replayed.
+   */
+  bumps = 0;
+  /** The last shock was the rear of the robot (reversing into the obstacle). */
+  bumpedBackward = false;
+  /** Share of its way the last tick of travel covered (0 when standing). */
+  private stride = 0;
+  /** Way covered since the last shock (m). */
+  private sinceBump = Infinity;
+  /**
+   * T7 (docs/36 § 6.3): the robot pushes a block this tick, or has pressed against something that
+   * does not move for more than STRAIN_DELAY. Presentation only, like `bumps`.
+   */
+  straining = false;
+  /**
+   * T9 (docs/36 § 6.3): the floor under the still robot rose (1) or sank (-1) during this tick, as
+   * a lift does; 0 otherwise. Presentation only, like `bumps`.
+   */
+  riding: -1 | 0 | 1 = 0;
+  /** A block slid ahead of the robot during this tick. */
+  private pushed = false;
+  /** How long the robot has pressed against something that does not move (s). */
+  private pressing = 0;
   /** Vertical speed in m/s (negative while falling). */
   private fall = 0;
   /** Capabilities installed by floppy (shared by the rooms of one visit). */
@@ -647,6 +684,20 @@ export class World {
     if (!item || this.away.has(item.id)) return false;
     this.inventory.delete(item.id);
     this.away.add(item.id);
+    this.changes++;
+    return true;
+  }
+
+  /**
+   * Puts R-01 elsewhere before the level runs, facing `heading` (radians, 0 towards −Z, as the
+   * world's heading): the Studio tests an animation from the start it supposes (docs/39 § 10.3).
+   * Refused once time has run or with a value that is not a number; the height stays the start's.
+   */
+  placeRobot(x: number, z: number, heading: number): boolean {
+    if (this.time > 0 || ![x, z, heading].every(Number.isFinite)) return false;
+    this.player[0] = x;
+    this.player[2] = z;
+    this.heading = Math.atan2(Math.sin(heading), Math.cos(heading));
     this.changes++;
     return true;
   }
@@ -1710,6 +1761,7 @@ export class World {
       this.blocks.revert();
       return undefined;
     }
+    this.pushed = true;
     this.changes++;
     return reached;
   }
@@ -1820,6 +1872,19 @@ export class World {
     }));
   }
 
+  /**
+   * T10 (read only, never called by the tick): the robot's eye is in the dark. Only in a dim room
+   * (no overhead sun, ambient at most DIM_AMBIENT) that has lights: the head lamp is off and no
+   * active light of the room reaches the eye. A bright room, or one without lights, is never dark.
+   */
+  inDark() {
+    const lighting = this.room.lighting;
+    if (!this.lights.length || this.body.lamp || !lighting || lighting.sun || lighting.ambient > DIM_AMBIENT) return false;
+    const { eye } = headSight(this.player, this.heading, this.body.head, [0, 0, 0]);
+    const blocked = (start: Position, end: Position, ignore?: string) => this.obstruction(start, end, 0, ignore);
+    return !this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), eye, blocked));
+  }
+
   /** In the air: rising from a hop or falling (the tracks hang at full travel). */
   get airborne() {
     return this.fall !== 0;
@@ -1848,6 +1913,16 @@ export class World {
   /** Ground normal under the robot (tilts the visual on ramps). */
   get groundNormal() {
     return groundNormal(this.layers.slopes, this.locate, this.player[0], this.player[2], this.player[1]);
+  }
+
+  /**
+   * T8 (read only): nose-up angle (rad) of the ramp or stairs under the robot along its heading;
+   * positive climbing, negative going down, 0 on flat ground or in the air.
+   */
+  groundPitch() {
+    if (this.fall !== 0) return 0;
+    const [nx, ny, nz] = this.groundNormal;
+    return Math.atan2(nx * Math.sin(this.heading) + nz * Math.cos(this.heading), ny);
   }
 
   /** The robot's centre (feet height) inside a trigger volume. */
@@ -1967,19 +2042,26 @@ export class World {
     // Normalising through atan2 is not idempotent to the last bit: only do it when turning.
     if (turn !== 0) this.heading = Math.atan2(Math.sin(this.heading + turn), Math.cos(this.heading + turn));
     const sign = Math.sign(speed);
+    const bumps = this.bumps;
     this.step(-Math.sin(middle) * sign, -Math.cos(middle) * sign, seconds, false, Math.abs(speed));
+    if (this.bumps !== bumps) this.bumpedBackward = sign < 0;
   }
 
   step(x: number, z: number, seconds: number, turn = true, speed: number = robotDimensions.speed) {
     this.reactionCues.length = 0;
     if (this.pendingCues.length) this.reactionCues.push(...this.pendingCues.splice(0));
+    // T9: the height before anything moves (a lift carries its rider before the robot's own move).
+    const [startX, floor, startZ] = this.player;
+    const grounded = this.fall === 0;
     // Animations first: controllers read the signals of the previous tick, solids move, outputs follow.
     if (this.animation && !this.animation.idle) this.animation.step(seconds);
     if (this.elevators.count) this.moveElevators(seconds);
     if (this.conveyors.count) this.moveConveyors(seconds);
     const length = Math.hypot(x, z);
     this.moving = false;
+    this.pushed = false;
     if (length > 0) {
+      const [fromX, , fromZ] = this.player;
       const nextX = this.player[0] + x / length * speed * seconds;
       const nextZ = this.player[2] + z / length * speed * seconds;
       if (turn) this.heading = Math.atan2(-x, -z);
@@ -1994,8 +2076,23 @@ export class World {
         this.moving ||= this.player[2] !== reachedZ;
         this.player[2] = reachedZ;
       }
-    }
+      const way = speed * seconds;
+      const covered = Math.hypot(this.player[0] - fromX, this.player[2] - fromZ);
+      const stride = way > 0 ? covered / way : 0;
+      this.sinceBump += covered;
+      if (stride < 0.1 && this.stride >= 0.5 && speed >= robotDimensions.speed / 2 && this.sinceBump >= BUMP_TRAVEL) {
+        this.bumps++;
+        this.sinceBump = 0;
+      }
+      this.stride = stride;
+      this.pressing = stride < 0.1 && speed >= STRAIN_SPEED ? this.pressing + seconds : 0;
+    } else this.stride = this.pressing = 0;
+    this.straining = this.pushed || this.pressing > STRAIN_DELAY;
     this.settle(seconds);
+    // T9: carried up or down by a lift while standing still (its own moves are not a ride).
+    const rise = this.player[1] - floor;
+    const still = this.player[0] === startX && this.player[2] === startZ;
+    this.riding = grounded && this.fall === 0 && still && Math.abs(rise) > 1e-6 ? Math.sign(rise) as 1 | -1 : 0;
     for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate));
     for (const zone of this.zones) this.commitOutput(zone.id, this.inZone(zone));
     // Fixed projectors before the sensors their light may reach.

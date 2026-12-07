@@ -1,3 +1,10 @@
+import type { AnimationCue } from '../content/animation/cues';
+
+/** A sound of a gesture's key and its loudness, 0 to 1 (docs/36 § 12.6, volume v53). */
+export interface GestureSound {
+  readonly cue: AnimationCue;
+  readonly volume: number;
+}
 /**
  * R-01's small moods (docs/36-animations-robot.md): what the robot does when the player waits,
  * succeeds, fails, falls or stands at an edge. Presentation only: it reads a few facts given by
@@ -21,6 +28,8 @@ export interface MoodPose {
   readonly yaw: number;
   readonly headPitch: number;
   readonly headRoll: number;
+  /** Eyes: 0 open, 1 shut (the lids close over the two lenses of the visor). */
+  readonly eyes: number;
 }
 
 export interface MoodTrack {
@@ -30,18 +39,32 @@ export interface MoodTrack {
 
 export const NEUTRAL_MOOD: MoodPose = {
   lift: 0, pitch: 0, roll: 0, shift: 0, tracks: [{ lift: 0, pitch: 0 }, { lift: 0, pitch: 0 }],
-  neck: 0, yaw: 0, headPitch: 0, headRoll: 0,
+  neck: 0, yaw: 0, headPitch: 0, headRoll: 0, eyes: 0,
 };
 
 /** Reactions to what the player did or to what happened near the robot. */
-export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise';
+export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise' | 'ghost' | 'grabbed' | 'reach' | 'notice' | 'curious' | 'fear' | 'dark' |
+  /** Played only when an animation or a reaction of the room asks for them (« Réagir », v50). */
+  'discouraged' | 'bump' | 'proud' | 'boot' | 'relief';
 
 export type MoodId = Reaction | 'glance' | 'look-player' | 'sigh' | 'tap' | 'doze' | 'drowsy' | 'fall-asleep' | 'sleep' |
-  'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off';
+  'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off' | 'gesture' | 'discouraged' | 'bump' | 'strain' | 'proud' | 'boot' | 'relief' | 'lift' | 'perched' | 'fear' | 'listen';
 
-/** Seconds each animation lasts; held poses (`drowsy`, `sleep`, `edge`, `fall`, `off`) have none. */
+/** An author's gesture (docs/36 § 12): its pose at a time from its start, and its length. */
+export interface GesturePlay {
+  readonly id: string;
+  readonly seconds: number;
+  pose(seconds: number): MoodPose;
+  /** Sounds of the keys passed from `from` (excluded) to `to` (included), seconds from its start. */
+  sounds?(from: number, to: number): readonly GestureSound[];
+}
+
+/**
+ * Seconds each animation lasts; held poses (`drowsy`, `sleep`, `edge`, `fall`, `off`) have none, nor
+ * `strain`, which lasts as long as the effort (and keeps trembling).
+ */
 export const MOOD_DURATIONS: Readonly<Partial<Record<MoodId, number>>> = {
-  yes: 0.5, answer: 0.8, victory: 1.8, no: 0.6, wrong: 1.0, surprise: 0.6,
+  yes: 0.5, answer: 0.8, victory: 1.8, no: 0.6, wrong: 1.0, surprise: 0.6, ghost: 1.2, grabbed: 0.4, discouraged: 1.8, bump: 0.4, proud: 0.5, reach: 0.6, boot: 1.0, relief: 0.8, notice: 1.2, curious: 1.0, perched: 2, fear: 1.2, dark: 1.2,
   glance: 2, 'look-player': 1.6, sigh: 1.5, tap: 1.2, doze: 4, 'fall-asleep': 1.5, breathe: 3, wake: 0.4,
   vertigo: 2, dizzy: 1, shutdown: 1.5,
 };
@@ -52,20 +75,24 @@ const AFTER: Partial<Record<MoodId, MoodId>> = {
 };
 
 /** Held poses: still, no frame needed once reached. */
-const HELD = new Set<MoodId>(['drowsy', 'sleep', 'edge', 'fall', 'off']);
+const HELD = new Set<MoodId>(['drowsy', 'sleep', 'edge', 'fall', 'off', 'lift']);
 
 /** Moods of the waiting ladder: any input of the player ends them at once. */
-const IDLE = new Set<MoodId>(['glance', 'look-player', 'sigh', 'tap', 'doze', 'drowsy', 'fall-asleep', 'sleep', 'breathe', 'vertigo', 'edge']);
+const IDLE = new Set<MoodId>(['glance', 'look-player', 'sigh', 'tap', 'doze', 'drowsy', 'fall-asleep', 'sleep', 'breathe', 'vertigo', 'edge', 'perched']);
 
 /** The robot was asleep or dozing: an input wakes it with a start. */
 const SLEEPY = new Set<MoodId>(['doze', 'drowsy', 'fall-asleep', 'sleep', 'breathe']);
 
 /** Reactions kept by « animations réduites » (the player still sees success and failure). */
-const ESSENTIAL = new Set<MoodId>(['yes', 'answer', 'victory', 'no', 'wrong', 'shutdown', 'off']);
+const ESSENTIAL = new Set<MoodId>(['yes', 'answer', 'victory', 'no', 'wrong', 'ghost', 'grabbed', 'gesture', 'shutdown', 'off']);
+
+/** Failures (docs/36 § 6.4): three of them within `DISCOURAGING` seconds discourage the robot (E3). */
+const FAILURES = new Set<MoodId>(['no', 'wrong', 'ghost']);
+export const DISCOURAGING = 60;
 
 /** Priority: energy > terrain > success and failure > surprise > waiting. */
 const PRIORITY: Partial<Record<MoodId, number>> = {
-  shutdown: 5, off: 5, fall: 4, dizzy: 4, yes: 3, answer: 3, victory: 3, no: 3, wrong: 3, surprise: 2, wake: 2,
+  shutdown: 5, off: 5, fall: 4, dizzy: 4, yes: 3, answer: 3, victory: 3, no: 3, wrong: 3, ghost: 3, grabbed: 3, discouraged: 3, gesture: 3, surprise: 2, bump: 2, strain: 2, proud: 2, reach: 2, boot: 2, curious: 2, fear: 2, dark: 2, wake: 2,
 };
 const priority = (id: MoodId | undefined) => (id ? PRIORITY[id] ?? 1 : 0);
 
@@ -76,6 +103,29 @@ export const MOOD_BLEND = 0.18;
 export const EDGE_DROP = 0.3;
 const FALL_POSE = 0.2;
 const STUNNING_FALL = 0.3;
+/** Angle between two head turns (radians, 0 to π). */
+const turned = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+/** B2: the robot turned this much (radians) since it started listening: its head turns again. */
+const LISTEN_TURN = 0.25;
+/** T2: a support this much above the room's floor (m) makes the robot look down from time to time. */
+export const PERCHED_HEIGHT = 0.3;
+/** N1: below this share of its charge, R-01 holds its head and neck a little lower (docs/36 § 6.6). */
+export const LOW_BATTERY = 0.2;
+const LOW_NECK = -0.012;
+const LOW_HEAD = -0.1;
+/** N1: the eyes half shut. */
+const LOW_EYES = 0.35;
+/**
+ * T8: a ground steeper than this (rad, about 20 cm a metre) under the robot along its heading:
+ * the head held low climbing, raised going down (ramps reach 0.29 rad, stairs 0.54).
+ */
+export const STEEP_SLOPE = 0.19;
+/** T8: the slope state for a ground pitch (rad, nose up positive). */
+export const inclineOf = (pitch: number): -1 | 0 | 1 => (pitch > STEEP_SLOPE ? 1 : pitch < -STEEP_SLOPE ? -1 : 0);
+const INCLINE_HEAD = 0.16;
+const INCLINE_NECK = -0.008;
+/** T5: a landing this much higher than the floor it jumped from (m), more than a step. */
+const LEDGE_RISE = 0.1;
 /** Seconds without input before a nearby change can startle the robot. */
 const SURPRISE_QUIET = 1.5;
 
@@ -97,6 +147,20 @@ export interface MoodFacts {
   readonly height: number;
   /** The battery is empty. */
   readonly empty: boolean;
+  /** T6: the robot just ran into an obstacle at more than half speed (World.bumps went up), front or rear. */
+  readonly bumped?: 'front' | 'rear';
+  /** T7: the robot pushes a block, or presses against something that does not move (World.straining). */
+  readonly straining?: boolean;
+  /** T2: standing on a support more than PERCHED_HEIGHT above the room's floor (no drop just ahead: `edge`). */
+  readonly perched?: boolean;
+  /** B2: a console within reach speaks; the head turn towards its screen (radians, relative to the body). */
+  readonly listening?: number;
+  /** T9: carried up (1) or down (-1) by a lift while standing still (World.riding). */
+  readonly riding?: -1 | 0 | 1;
+  /** N1: the battery of a battery room is under LOW_BATTERY (and not empty). */
+  readonly low?: boolean;
+  /** T8: on a steep slope, climbing (1) or going down (-1) (see STEEP_SLOPE). */
+  readonly incline?: -1 | 0 | 1;
 }
 
 interface Playing {
@@ -106,6 +170,8 @@ interface Playing {
   readonly side: number;
   /** Surprise: head turn towards the source (radians, relative to the body). */
   readonly towards?: number;
+  /** `gesture`: the author's gesture being played. */
+  readonly gesture?: GesturePlay;
 }
 
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
@@ -122,17 +188,20 @@ function pose(partial: Partial<Omit<MoodPose, 'tracks'>> & { tracks?: readonly [
   return { ...NEUTRAL_MOOD, ...partial };
 }
 
-const SLEEP_POSE = pose({ lift: -0.02, neck: -0.08, headPitch: -0.4 });
-const DROWSY_POSE = pose({ neck: -0.03, headPitch: -0.15 });
+const SLEEP_POSE = pose({ lift: -0.02, neck: -0.08, headPitch: -0.4, eyes: 1 });
+const DROWSY_POSE = pose({ neck: -0.03, headPitch: -0.15, eyes: 0.6 });
 const EDGE_POSE = pose({ pitch: 0.05, neck: -0.04, headPitch: -0.1, tracks: [{ lift: 0, pitch: 0.04 }, { lift: 0, pitch: 0.04 }] });
 const FALLING_POSE = pose({ neck: -0.04, headPitch: 0.2 });
-const OFF_POSE = pose({ lift: -0.02, neck: -0.08, headPitch: -0.5 });
+const OFF_POSE = pose({ lift: -0.02, neck: -0.08, headPitch: -0.5, eyes: 1 });
+/** A blink: the lids shut and open again within `width` of a mood's normalised time around `at`. */
+const blink = (t: number, at: number, width = 0.08) => bell(clamp01((t - at) / width + 0.5));
 
 /**
  * The pose of one mood at `seconds` from its start. `headYaw` is where the head looks now
  * (radians, relative to the body): a surprise turns it towards the source from there.
  */
 export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPose {
+  if (playing.id === 'gesture') return playing.gesture ? playing.gesture.pose(Math.min(seconds, playing.gesture.seconds)) : NEUTRAL_MOOD;
   const duration = MOOD_DURATIONS[playing.id];
   const t = duration ? clamp01(seconds / duration) : 1;
   const side = playing.side;
@@ -140,7 +209,7 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
     case 'glance': {
       // Left, right, back: one full turn of a sine, softened at both ends.
       const env = envelope(t, 0.15, 0.15);
-      return pose({ yaw: side * 0.7 * Math.sin(2 * Math.PI * t) * env, headPitch: 0.05 * env });
+      return pose({ yaw: side * 0.7 * Math.sin(2 * Math.PI * t) * env, headPitch: 0.05 * env, eyes: blink(t, 0.5) });
     }
     case 'look-player': {
       const env = envelope(t, 0.2, 0.2);
@@ -159,7 +228,8 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
       const half = (t * 2) % 1;
       const nod = half < 0.8 ? smooth(half / 0.8) : 1 - smooth((half - 0.8) / 0.2);
       const settle = smooth(t / 0.1);
-      return pose({ neck: -0.03 * settle, headPitch: -0.45 * nod * settle + DROWSY_POSE.headPitch * smooth((t - 0.9) / 0.1) });
+      // The lids fall with each nod and open with the jerk.
+      return pose({ neck: -0.03 * settle, headPitch: -0.45 * nod * settle + DROWSY_POSE.headPitch * smooth((t - 0.9) / 0.1), eyes: Math.max(0.9 * nod * settle, DROWSY_POSE.eyes * smooth((t - 0.9) / 0.1)) });
     }
     case 'drowsy':
       return DROWSY_POSE;
@@ -173,7 +243,7 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
     }
     case 'wake':
       // A start: the hull jumps up a little (the blend brings the neck back up meanwhile).
-      return pose({ lift: 0.01 * bell(t), pitch: 0.03 * bell(t) });
+      return pose({ lift: 0.01 * bell(t), pitch: 0.03 * bell(t), eyes: blink(t, 0.6, 0.5) * 0.5 });
     case 'vertigo': {
       // Looks down over the edge, recoils, shivers; then holds the edge pose.
       const look = t < 0.4 ? smooth(t / 0.4) : 1 - smooth((t - 0.4) / 0.2);
@@ -193,7 +263,7 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
       // The head draws two small circles, slowing down.
       const env = 1 - smooth(t);
       const angle = 4 * Math.PI * t;
-      return pose({ headPitch: 0.12 * Math.sin(angle) * env, headRoll: 0.15 * Math.cos(angle) * env, yaw: 0.1 * Math.sin(angle / 2) * env });
+      return pose({ headPitch: 0.12 * Math.sin(angle) * env, headRoll: 0.15 * Math.cos(angle) * env, yaw: 0.1 * Math.sin(angle / 2) * env, eyes: 0.5 * env });
     }
     case 'yes':
       return pose({ headPitch: -0.3 * bell(t) });
@@ -214,6 +284,107 @@ export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPo
     case 'wrong': {
       const env = envelope(t, 0.25, 0.3);
       return pose({ headPitch: -0.35 * env, neck: -0.03 * env, lift: -0.012 * env });
+    }
+    case 'ghost': {
+      // E4, a false lead: the head tilts to one side, then the other (« hmm? »), the hull shrugs.
+      const env = envelope(t, 0.15, 0.25);
+      return pose({ headRoll: side * 0.28 * Math.sin(2 * Math.PI * t) * env, headPitch: 0.08 * env, lift: 0.008 * bell(t / 0.5) - 0.006 * bell((t - 0.5) / 0.5) });
+    }
+    case 'grabbed': {
+      // R4: a quick look down at what the gripper holds, then a small nod.
+      const look = bell(t / 0.55);
+      const nod = bell((t - 0.5) / 0.5);
+      return pose({ headPitch: -0.28 * look - 0.18 * nod, neck: -0.008 * look });
+    }
+    case 'discouraged': {
+      // E3, after three failures within a minute: a long sigh, head hung, then a look at the player.
+      const sigh = bell(Math.min(1, t / 0.65));
+      const look = envelope((t - 0.55) / 0.45, 0.3, 0.35);
+      return pose({
+        lift: -0.018 * sigh, neck: -0.022 * sigh, headPitch: -0.4 * sigh + 0.22 * look,
+        yaw: side * 1.2 * look, headRoll: side * 0.12 * look, eyes: 0.5 * sigh,
+      });
+    }
+    case 'reach': {
+      // E5, nothing within reach: the head tilts, the hull leans forward as if to reach further.
+      const env = envelope(t, 0.25, 0.35);
+      return pose({ headRoll: side * 0.22 * env, pitch: -0.035 * env, headPitch: 0.1 * env });
+    }
+    case 'boot': {
+      // B3, start of a level: the neck rises in three notches, the head looks left then right,
+      // the tracks lift in turn.
+      const notches = Math.min(3, Math.floor(t / 0.12) + smooth((t / 0.12) % 1 / 0.5)) / 3;
+      const sweep = Math.sin(2 * Math.PI * clamp01((t - 0.3) / 0.6)) * bell(clamp01((t - 0.3) / 0.6));
+      return pose({
+        neck: -0.035 * (1 - notches), headPitch: -0.25 * (1 - notches), yaw: side * 0.45 * sweep,
+        tracks: [{ lift: 0.008 * bell((t - 0.55) / 0.2), pitch: 0.05 * bell((t - 0.55) / 0.2) }, { lift: 0.008 * bell((t - 0.75) / 0.2), pitch: 0.05 * bell((t - 0.75) / 0.2) }],
+      });
+    }
+    case 'relief': {
+      // S4, the vertigo over: the hull sinks, then comes back up (a breath out).
+      const down = bell(clamp01(t / 0.55));
+      const up = bell(clamp01((t - 0.45) / 0.55));
+      return pose({ lift: -0.014 * down + 0.004 * up, headPitch: -0.06 * down });
+    }
+    case 'fear': {
+      // S2, the room suddenly dark: neck in, hull leaning back, then a shiver in roll.
+      const env = envelope(t, 0.12, 0.3);
+      const shiver = 0.02 * Math.sin(2 * Math.PI * 10 * t) * bell(clamp01((t - 0.25) / 0.6));
+      return pose({ neck: -0.035 * env, pitch: 0.05 * env, lift: -0.006 * env, headPitch: -0.12 * env, roll: shiver });
+    }
+    case 'dark': {
+      // T10, driving into the dark with the lamp off: the neck pulls in, the head sweeps slowly
+      // from one side to the other, looking.
+      const env = envelope(t, 0.15, 0.25);
+      return pose({ neck: -0.03 * env, headPitch: -0.05 * env, yaw: side * 0.4 * Math.sin(2 * Math.PI * t) * env, lift: -0.004 * env });
+    }
+    case 'listen': {
+      // B2, a console speaks: the head turns to its screen and sways a little, as long as it speaks.
+      const turn = playing.towards === undefined ? 0 : playing.towards - headYaw;
+      const settle = smooth(Math.min(1, seconds / 0.35));
+      return pose({ yaw: turn * settle, headPitch: 0.06 * settle, headRoll: 0.07 * Math.sin(2 * Math.PI * 0.6 * seconds) * settle });
+    }
+    case 'perched': {
+      // T2, high up: the neck sinks in, two quick looks down over the side.
+      const env = envelope(t, 0.15, 0.2);
+      const looks = Math.max(bell((t - 0.15) / 0.3), bell((t - 0.55) / 0.3));
+      return pose({ neck: -0.02 * env, headPitch: -0.35 * looks, yaw: side * 0.35 * looks * (t < 0.5 ? 1 : -1) });
+    }
+    case 'lift': {
+      // T9, riding a lift: the head looks the way it goes, the hull sits a little lower. Held, so
+      // nothing is drawn for it once in place (the ride itself redraws the view).
+      const dir = playing.towards ?? 1;
+      return pose({ headPitch: 0.22 * dir, lift: -0.008, neck: -0.006 });
+    }
+    case 'strain': {
+      // T7, effort: the hull leans into the push and trembles in roll as long as it lasts.
+      const lean = smooth(Math.min(1, seconds / 0.3));
+      const tremble = Math.sin(2 * Math.PI * 9 * seconds);
+      return pose({ pitch: -0.05 * lean, roll: 0.012 * tremble * lean, neck: -0.012 * lean, headPitch: -0.06 * lean });
+    }
+    case 'proud': {
+      // T5, a ledge reached: the hull lifts, the head up high, then back.
+      const env = envelope(t, 0.3, 0.35);
+      return pose({ lift: 0.01 * env, pitch: 0.02 * env, headPitch: 0.3 * env });
+    }
+    case 'bump': {
+      // T6, a shock against an obstacle: the hull tips away from it a moment (back when the front
+      // hits, forward when reversing into it), the head shakes it off.
+      const knock = bell(Math.min(1, t / 0.6));
+      const env = envelope(t, 0.1, 0.3);
+      return pose({ pitch: (playing.towards ?? 1) * 0.07 * knock, lift: 0.006 * knock, yaw: side * 0.18 * Math.sin(2 * Math.PI * 2.5 * t) * env, headPitch: 0.12 * knock });
+    }
+    case 'notice': {
+      // B1, an object within reach seen for the first time: the head turns to it, then back.
+      const env = envelope(t, 0.25, 0.3);
+      const turn = playing.towards === undefined ? 0 : playing.towards - headYaw;
+      return pose({ yaw: turn * env, headPitch: 0.05 * env });
+    }
+    case 'curious': {
+      // S3, a marking revealed near the robot: the head turns to it and tilts, the hull leans in.
+      const env = envelope(t, 0.2, 0.3);
+      const turn = playing.towards === undefined ? 0 : playing.towards - headYaw;
+      return pose({ yaw: turn * env, headRoll: side * 0.25 * env, headPitch: 0.12 * env, pitch: -0.025 * env });
     }
     case 'surprise': {
       const env = envelope(t, 0.15, 0.35);
@@ -240,6 +411,7 @@ export function mix(a: MoodPose, b: MoodPose, k: number): MoodPose {
       { lift: at(a.tracks[1].lift, b.tracks[1].lift), pitch: at(a.tracks[1].pitch, b.tracks[1].pitch) },
     ],
     neck: at(a.neck, b.neck), yaw: at(a.yaw, b.yaw), headPitch: at(a.headPitch, b.headPitch), headRoll: at(a.headRoll, b.headRoll),
+    eyes: at(a.eyes, b.eyes),
   };
 }
 
@@ -262,7 +434,21 @@ export class RobotMood {
   private lookedAtPlayer = false;
   private dozed = false;
   private peak: number | undefined;
+  /** N1: battery low. */
+  private low = false;
+  /** T8: steep slope under the robot (1 climbing, -1 going down). */
+  private inclined: -1 | 0 | 1 = 0;
+
+  /** T8: the slope state shown now (1 climbing, -1 going down, 0 none). */
+  get incline() {
+    return this.inclined;
+  }
+  /** Height of the floor the robot last stood on (T5). */
+  private floor: number | undefined;
   private seed: number;
+  /** Instants of the recent failures (E3), and whether the next failure ends in discouragement. */
+  private failures: number[] = [];
+  private discouraging = false;
 
   constructor(public settings: MoodSettings, now = 0, seed = 1) {
     this.lastInput = now;
@@ -272,6 +458,11 @@ export class RobotMood {
   /** The mood shown now (undefined: neutral). */
   get current(): MoodId | undefined {
     return this.playing?.id;
+  }
+
+  /** The author's gesture playing now, with its start (undefined: none, or cut short by another mood). */
+  get gesture(): { play: GesturePlay; start: number } | undefined {
+    return this.playing?.id === 'gesture' && this.playing.gesture ? { play: this.playing.gesture, start: this.playing.start } : undefined;
   }
 
   /**
@@ -297,6 +488,8 @@ export class RobotMood {
     const id = this.playing?.id;
     if (!id || !IDLE.has(id)) return;
     if (SLEEPY.has(id) && !this.settings.reduced) this.play('wake', now);
+    // S4: the player takes the robot back from the edge, a breath out.
+    else if ((id === 'vertigo' || id === 'edge') && !this.settings.reduced) this.play('relief', now);
     else this.stop(now);
   }
 
@@ -312,12 +505,52 @@ export class RobotMood {
     // A surprise never cuts a success or a failure of the same moment.
     if (reaction === 'surprise' && this.playing && priority(this.playing.id) >= priority('surprise')) return;
     this.play(reaction, now, towards);
+    if (FAILURES.has(reaction)) {
+      // E3: the third failure within a minute; counted again from zero afterwards.
+      this.failures = [...this.failures.filter(at => now - at < DISCOURAGING), now];
+      if (this.failures.length >= 3 && !this.settings.reduced) {
+        this.failures = [];
+        this.discouraging = true;
+      }
+    } else if (reaction !== 'surprise') this.discouraging = false;
+  }
+
+  /**
+   * Plays an author's gesture (a robot track or a reaction). Authored content, it plays under
+   * « animations réduites » too (it may show the player something); a fall or an empty battery
+   * goes first, and it replaces a success, a failure or anything weaker.
+   */
+  perform(gesture: GesturePlay, now: number) {
+    if (priority(this.playing?.id) > priority('gesture')) return;
+    this.from = { pose: this.at(now), start: now };
+    this.playing = { id: 'gesture', start: now, side: 1, gesture };
+  }
+
+  /**
+   * B3: the start of a level or of a saved game; the robot switches on (not under « animations
+   * réduites », nor over anything stronger).
+   */
+  boot(now: number) {
+    if (this.settings.reduced || priority(this.playing?.id) > priority('boot')) return;
+    this.play('boot', now);
   }
 
   /** Advances the moods: ends finished animations, follows falls, the battery and the waiting. */
   update(facts: MoodFacts) {
     const { now } = facts;
     const settings = this.settings;
+    const low = Boolean(facts.low) && !facts.empty;
+    if (low !== this.low) {
+      // Blended in and out like a mood.
+      this.from = { pose: this.at(now), start: now };
+      this.low = low;
+    }
+    // T8: also blended in and out, never under « animations réduites ».
+    const incline = settings.reduced || facts.airborne || facts.empty ? 0 : facts.incline ?? 0;
+    if (incline !== this.inclined) {
+      this.from = { pose: this.at(now), start: now };
+      this.inclined = incline;
+    }
     // Settings changed to reduced: drop what is no longer allowed.
     if (this.playing && settings.reduced && !ESSENTIAL.has(this.playing.id)) this.stop(now);
     // Battery empty: the robot switches off and stays so; recharged (restart): it wakes up.
@@ -331,12 +564,30 @@ export class RobotMood {
     if (facts.airborne) {
       this.peak = Math.max(this.peak ?? facts.height, facts.height);
       if (!settings.reduced && this.peak - facts.height > FALL_POSE && priority(this.playing?.id) <= priority('fall') && this.playing?.id !== 'fall') this.play('fall', now);
-    } else if (this.peak !== undefined) {
-      const drop = this.peak - facts.height;
-      this.peak = undefined;
-      if (this.playing?.id === 'fall') this.stop(now);
-      if (!settings.reduced && drop > STUNNING_FALL) this.play('dizzy', now);
+    } else {
+      if (this.peak !== undefined) {
+        const drop = this.peak - facts.height;
+        this.peak = undefined;
+        if (this.playing?.id === 'fall') this.stop(now);
+        if (!settings.reduced && drop > STUNNING_FALL) this.play('dizzy', now);
+        // T5: landed on a ledge higher than the floor it left.
+        else if (!settings.reduced && this.floor !== undefined && facts.height - this.floor > LEDGE_RISE && priority(this.playing?.id) <= priority('proud')) this.play('proud', now);
+      }
+      this.floor = facts.height;
     }
+    // B2: as long as a console within reach speaks; turned again if the robot turned meanwhile.
+    const listening = facts.listening;
+    if (this.playing?.id === 'listen' && (listening === undefined || settings.reduced || turned(listening, this.playing.towards ?? 0) > LISTEN_TURN)) this.stop(now);
+    if (listening !== undefined && !settings.reduced && priority(this.playing?.id) < priority('listen')) this.play('listen', now, listening);
+    // T9: while riding, the way it goes; a change of way plays again; a stronger mood goes first.
+    const riding = facts.riding ?? 0;
+    if (this.playing?.id === 'lift' && (riding !== this.playing.towards || settings.reduced)) this.stop(now);
+    if (riding !== 0 && !settings.reduced && priority(this.playing?.id) < priority('lift')) this.play('lift', now, riding);
+    // T7: as long as the effort lasts; a stronger mood plays over it, and it comes back after.
+    if (this.playing?.id === 'strain' && (!facts.straining || settings.reduced)) this.stop(now);
+    else if (facts.straining && !settings.reduced && priority(this.playing?.id) < priority('strain')) this.play('strain', now);
+    // T6: a shock replaces anything weaker, a surprise or a running shock included (cut short, it starts again).
+    if (facts.bumped && !settings.reduced && !facts.airborne && priority(this.playing?.id) <= priority('bump')) this.play('bump', now, facts.bumped === 'rear' ? -1 : 1);
     this.finish(now);
     this.wait(facts);
   }
@@ -355,6 +606,10 @@ export class RobotMood {
   private at(now: number): MoodPose {
     const playing = this.playing;
     let target = playing ? moodPose(playing, now - playing.start, this.headYaw) : NEUTRAL_MOOD;
+    // N1: a low battery lowers the head and the neck under every mood (added, held: no frame of its own).
+    if (this.low) target = { ...target, neck: target.neck + LOW_NECK, headPitch: target.headPitch + LOW_HEAD, eyes: Math.max(target.eyes, LOW_EYES) };
+    // T8: on a steep slope, the head low climbing, up going down (added under every mood, held).
+    if (this.inclined) target = { ...target, neck: target.neck + INCLINE_NECK, headPitch: target.headPitch - this.inclined * INCLINE_HEAD };
     if (this.from) {
       const k = (now - this.from.start) / MOOD_BLEND;
       if (k < 1) target = mix(this.from.pose, target, smooth(k));
@@ -365,7 +620,7 @@ export class RobotMood {
 
   /** A short text that changes whenever the drawn pose may change (the session's frame signature). */
   signature(now: number) {
-    return this.animating(now) ? `${this.playing?.id ?? 'blend'}@${now.toFixed(3)}` : this.playing?.id ?? '';
+    return this.animating(now) ? `${this.playing?.id ?? 'blend'}@${now.toFixed(3)}` : `${this.playing?.id ?? ''}${this.low ? '~low' : ''}${this.inclined ? `~slope${this.inclined}` : ''}`;
   }
 
   private play(id: MoodId, now: number, towards?: number) {
@@ -382,8 +637,14 @@ export class RobotMood {
   private finish(now: number) {
     const playing = this.playing;
     if (!playing) return;
-    const duration = MOOD_DURATIONS[playing.id];
+    const duration = playing.id === 'gesture' ? playing.gesture?.seconds ?? 0 : MOOD_DURATIONS[playing.id];
     if (duration === undefined || now - playing.start < duration) return;
+    if (this.discouraging && FAILURES.has(playing.id)) {
+      // The failure shown, the discouragement follows it (blended: it starts from the hung head).
+      this.discouraging = false;
+      this.play('discouraged', now);
+      return;
+    }
     const next = AFTER[playing.id];
     if (next) {
       // A held pose continues the animation exactly: no blend needed.
@@ -441,6 +702,12 @@ export class RobotMood {
       return;
     }
     if (id === 'edge') this.stop(now);
+    // Perched high (no drop just ahead): looks down over the side instead of a glance.
+    if (facts.perched && idle < 1.5 * delay) {
+      this.play('perched', start);
+      this.nextEpisode = start + 8 + this.random() * 7;
+      return;
+    }
     if (idle >= 1.5 * delay && !this.lookedAtPlayer) {
       this.lookedAtPlayer = true;
       this.play('look-player', start);
@@ -467,7 +734,8 @@ export class RobotMood {
 export function reactionForAction(action: { type: string; op?: string }, result: unknown, mechanism?: string): Reaction | undefined {
   switch (action.type) {
     case 'answer':
-      return result === 'accepted' ? 'answer' : result === 'incorrect' || result === 'ghost' ? 'wrong' : undefined;
+      // A false lead of Ghost (E4) puzzles rather than saddens.
+      return result === 'accepted' ? 'answer' : result === 'ghost' ? 'ghost' : result === 'incorrect' ? 'wrong' : undefined;
     case 'set-step':
       return result ? undefined : 'no';
     case 'console':
@@ -476,7 +744,8 @@ export function reactionForAction(action: { type: string; op?: string }, result:
       // Pushing a block is effort, not a success to celebrate.
       return mechanism === 'push-block' ? undefined : result ? 'yes' : 'no';
     case 'grip':
-      return result === 'picked' || result === 'placed' ? 'yes' : result === 'blocked' || result === 'empty' ? 'no' : undefined;
+      // An object picked up: a look at it and a nod (R4); put down: a nod.
+      return result === 'picked' ? 'grabbed' : result === 'placed' ? 'yes' : result === 'blocked' || result === 'empty' ? 'no' : undefined;
     default:
       return undefined;
   }

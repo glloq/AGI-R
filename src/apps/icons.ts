@@ -36,6 +36,8 @@ const paths = {
   down: '<path d="M6 9l6 6 6-6"/>',
   zoomIn: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/>',
   zoomOut: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8 11h6"/>',
+  loopcut: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 2.5v19" stroke-dasharray="3 2"/>',
+  knife: '<path d="M3.5 20.5 12 12"/><path d="M12 12 19.5 4.5c1.4 1.4 1.4 3.8 0 5.2L14.2 15z"/>',
   pivot: '<circle cx="12" cy="12" r="2.2"/><path d="M12 3v5.5M12 15.5V21M3 12h5.5M15.5 12H21"/><path d="M7 17.5a8 3 0 0 0 10 0" stroke-dasharray="2 2"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
   sky: '<path d="M4 15a8 8 0 0 1 16 0z"/><path d="M2.5 19h19"/>',
@@ -92,6 +94,14 @@ const paths = {
   grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>',
   flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
   terminal: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9l3 2.5L7 14M12 14h5M8 21h8"/>',
+  mesh: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12L4 7.5M12 12v9"/>',
+  // Element modes of the Meshs atelier: a square face whose chosen part is drawn bold.
+  'pick-vertex': '<path d="M5 19V5h14v14z" stroke-dasharray="2 2.6"/><circle cx="19" cy="5" r="2.6" fill="currentColor"/>',
+  'pick-edge': '<path d="M5 19V5h14" stroke-dasharray="2 2.6"/><path d="M19 5v14H5" stroke-width="3"/>',
+  'pick-face': '<path d="M5 19V5h14v14z" fill="currentColor" fill-opacity="0.45"/>',
+  brush: '<path d="M14.5 4.5l5 5-8.5 8.5-5-5z"/><path d="M6 13c-2 0-3 1.5-3 3.5V20h3.5c2 0 3.5-1 3.5-3"/>',
+  bucket: '<path d="M4.5 11.5L11 5l7 7-6.5 6.5a2 2 0 0 1-2.8 0L4.5 14.3a2 2 0 0 1 0-2.8z"/><path d="M4 12h14"/><path d="M20.5 15.5c.8 1.2 1.2 2 1.2 2.7a1.2 1.2 0 0 1-2.4 0c0-.7.4-1.5 1.2-2.7z"/>',
+  pipette: '<path d="M14.5 3.5l6 6-2.5 2.5-6-6z"/><path d="M13.5 8.5L5 17v3h3l8.5-8.5"/>',
 } as const;
 
 export type IconName = keyof typeof paths;

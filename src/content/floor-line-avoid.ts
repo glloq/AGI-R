@@ -3,7 +3,7 @@ import { legsOf, withLegs, type P2, type Router } from './floor-line-route';
 import type { Entity, Room, Route } from './room';
 
 /**
- * Avoidance of furniture for floor lines (docs/53 § 6, lot L2), in the Studio only: the game reads
+ * Avoidance of furniture for floor lines (docs/54 § 6, lot L2), in the Studio only: the game reads
  * the stored `points`. A leg between two anchors becomes the shortest path with the fewest corners
  * on a 10 cm grid, along the axes, round the large furniture and the walls, through the doorways.
  * Pure: entities in, points out, no GPU, no DOM.
@@ -359,7 +359,7 @@ const overlap = (a: Rect, b: Rect) => a.minX < b.maxX && b.minX < a.maxX && a.mi
 
 /**
  * After a change of the room's objects (moved, turned, resized, added, removed): its avoiding
- * lines whose legs could meet the changed objects are computed again, in the same change (docs/53
+ * lines whose legs could meet the changed objects are computed again, in the same change (docs/54
  * § 6.4). Straight legs never change. A leg with no passage any more keeps its path (the level
  * checks then warn that the line passes under the object). Returns `next` itself when nothing changed.
  */

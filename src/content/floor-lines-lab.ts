@@ -24,7 +24,7 @@ function plan(): FloorPlanInput {
 }
 
 /**
- * « Lignes au sol » (docs/53, lot L0): the qualification scene of floor lines. Every colour and
+ * « Lignes au sol » (docs/54, lot L0): the qualification scene of floor lines. Every colour and
  * style of the palette, arrows, a line that climbs a ramp, crosses a landing and goes down stairs
  * before passing through the doorway, one that goes round a bench (by hand until L2) and under a
  * chair (small furniture is never avoided), a hazard band round a machine. One draw for them all.

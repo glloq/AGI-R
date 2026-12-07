@@ -1,3 +1,5 @@
+import { levelPalette, type LevelPalette } from '../content/mesh-palette';
+import { paletteSwatches } from './palette-swatches';
 import { entityUsage, removeEntityReferences } from '../content/animation/edit';
 import { reactionEntities } from '../content/reactions';
 import { ambianceCost, ambianceOf, ambiancePresets, ambianceRefusal, setAmbiance, type AmbianceMode } from '../content/ambiance';
@@ -164,6 +166,20 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   fields.onFaceChange(() => highlightFace());
   // The body colour, like the other appearance settings, applies at once.
   color.addEventListener('change', () => { if (entity()) form.requestSubmit(); });
+  // The level's palette under the body colour and the material's tint (docs/53 § 7.5 ter).
+  const colorSwatches = paletteSwatches(color, 'Palette du niveau');
+  color.after(colorSwatches.element);
+  const tintInput = form.querySelector<HTMLInputElement>('[data-surface-tint]');
+  const tintSwatches = tintInput ? paletteSwatches(tintInput, 'Palette du niveau (teinte)') : undefined;
+  if (tintInput && tintSwatches) tintInput.after(tintSwatches.element);
+  /** The palette of the draft shown last (computed again only when the room changed). */
+  let paletteOf: { room: Room; palette: LevelPalette } | undefined;
+  function showPalette() {
+    if (!draft) return;
+    if (paletteOf?.room !== draft) paletteOf = { room: draft, palette: levelPalette(draft) };
+    colorSwatches.update(paletteOf.palette);
+    tintSwatches?.update(paletteOf.palette);
+  }
 
   let draft: Room | undefined;
   let selected: string | undefined;
@@ -176,7 +192,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   let scaleDrag: { pointer: number; axis: Axis; t0: number; center: Vec3; box: { min: Vec3; size: Vec3 }; members: Map<string, { position: Vec3; size: Vec3 }>; factor: number } | undefined;
   /**
    * What a click in the view does: only navigate (default), choose, move (arrows), turn (rings),
-   * scale (handles) or draw a floor line (docs/53, one click per anchor).
+   * scale (handles) or draw a floor line (docs/54, one click per anchor).
    */
   let tool: 'view' | 'select' | 'move' | 'rotate' | 'scale' | 'line' = 'view';
   let hoverAxis: Axis | undefined;
@@ -196,7 +212,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     <button class="has-icon" type="button" data-tool-mode="line" aria-label="Ligne au sol" title="Ligne au sol : un clic par point de passage, Entrée pour terminer (T)">${FLOOR_LINE_ICON}</button>
     <button type="button" class="editor-keep has-icon" data-keep-all aria-pressed="false" aria-label="Garder les proportions" title="Garder les proportions de l’outil Échelle : les poignées et les dimensions de l’inspecteur changent les trois axes ensemble" hidden>${icon('ratio')}</button>`;
   stage.append(toolBar);
-  // « Ligne au sol » (docs/53, lot L1): its bar, its clicks and keys, through the editor's commit.
+  // « Ligne au sol » (docs/54, lot L1): its bar, its clicks and keys, through the editor's commit.
   const lines = mountFloorLineTool(stage, {
     room: () => draft,
     commit: room => commit(room),
@@ -386,6 +402,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     sizes.forEach((field, i) => { field.value = current ? String(current.size[i]) : ''; });
     color.value = current?.color ?? '#000000';
     fields.load(current);
+    showPalette();
     if (editing()) highlightFace();
     for (const control of form.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) {
       if (!control.closest('[data-object-settings], [data-reading-slot], [data-room-wiring], [data-connections]')) control.disabled = !current;
@@ -796,7 +813,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       message.textContent = describeError(parsed.error);
       return false;
     }
-    // Floor lines that avoid furniture go round a moved, added or resized object (docs/53 § 6.4),
+    // Floor lines that avoid furniture go round a moved, added or resized object (docs/54 § 6.4),
     // in this same step of undo.
     const rerouted = reroute(draft, parsed.data);
     // A path that would no longer fit the schema (over 64 points): the lines keep theirs.
@@ -1131,7 +1148,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
 
   // Keyboard: capture on window so the paused session never sees edit shortcuts.
   window.addEventListener('keydown', event => {
-    if (!editing() || (event.target !== document.body && !(event.target instanceof HTMLCanvasElement))) return;
+    // Undo and redo also from a control of « Animer » that has the focus but takes no text (a
+    // button, a key's point on the gesture curves): its changes are the room's history. Other
+    // panels (terminals, dialogs) keep their own; otherwise only from the view or the page.
+    const history = (event.ctrlKey || event.metaKey) && !event.altKey && ['z', 'y'].includes(event.key.toLowerCase())
+      && event.target instanceof Element && !!event.target.closest('[data-anim-dock], [data-anim-inspector]') && !event.target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], dialog');
+    if (!editing() || (event.target !== document.body && !(event.target instanceof HTMLCanvasElement) && !history)) return;
+    // An atelier that has the keyboard (Meshs, docs/53 § 6) takes its own shortcuts: the room's rest.
+    if (document.querySelector('[data-atelier-keys]:not([hidden])')) return;
     // A canvas of a dialog (the floor plan's) has its own keys: Échap, Suppr, R, I… are not the view's.
     if (event.target instanceof HTMLCanvasElement && event.target.closest('dialog')) return;
     // Mode « Animer »: transport, pose keys and the timeline's own shortcuts come first.

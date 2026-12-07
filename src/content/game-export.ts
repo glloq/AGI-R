@@ -11,7 +11,7 @@ import { packGame } from './game-package';
  * 1. Edit-only data: terminal test scenarios and the place and note of dialogue nodes (docs/47 § 19),
  *    the author's note of the objectives, the library folder of animation clips, the groups of
  *    reactions, dialogues and tracks, locked tracks and their names, the LOD lock of a mesh, the
- *    anchors of a route and whether the Studio steers it round furniture (docs/53).
+ *    anchors of a route and whether the Studio steers it round furniture (docs/54).
  * 2. What nothing uses or never runs: a memory, a saved motion, a camera or a clip (not started with
  *    the level) whose id no other part of the level names; a reaction turned off and a track that is
  *    never played (muted, or beside solo tracks), when nothing names them. Ids are read only by name.
@@ -69,7 +69,7 @@ function withoutEditData(room: Room): Room {
     }
   }
   for (const reaction of copy.reactions ?? []) delete reaction.group;
-  // The author's anchors and the avoidance flag of a route (v48, docs/53): the game reads its points only.
+  // The author's anchors and the avoidance flag of a route (v55, docs/54): the game reads its points only.
   for (const route of copy.routes ?? []) {
     delete route.anchors;
     delete route.avoid;

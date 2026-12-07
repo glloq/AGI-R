@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Vector3Tuple } from 'three';
+import { Box3, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Object3D, type Vector3Tuple } from 'three';
 import { robotDimensions } from '../runtime/robot';
 import { jumpPower } from '../runtime/terrain';
 import type { SuspensionPose } from '../runtime/suspension';
@@ -21,6 +21,8 @@ const steel = rgb('#4e585e');
 /** Track axle height (centre of the end wheels) at rest, and the chassis pivot height. */
 const AXLE = 0.068;
 const CHASSIS_PIVOT = 0.1;
+/** Height of the visor's lenses in the head's tilt frame (they shut towards it). */
+const EYE_MIDDLE = 0.003;
 /** How far the hull sinks onto the tracks while a jump charges (m). */
 const CROUCH = 0.035;
 const TRACK_X = 0.165;
@@ -112,6 +114,8 @@ export class LowPolyRobot {
   private readonly tilt = new Group();
   private readonly neck: Mesh;
   private readonly jaws: Mesh;
+  /** The two lenses of the visor: shut by squashing them (`closeEyes`). */
+  private readonly eyes: Mesh;
   /** Grousers of each track (one instanced mesh per side, one draw call each). */
   private readonly grousers: InstancedMesh[] = [];
   private readonly matrix = new Matrix4();
@@ -236,7 +240,7 @@ export class LowPolyRobot {
       m.box([0, 0.048, 0.02], [0.05, 0.016, 0.05], white);
       for (const side of [-1, 1]) m.box([side * 0.108, 0, 0.005], [0.016, 0.05, 0.07], yellowDark);
     });
-    add(this.tilt, m => {
+    this.eyes = add(this.tilt, m => {
       for (const side of [-1, 1]) m.box([side * 0.045, 0.003, -0.08], [0.045, 0.022, 0.006], lens);
     }, glow);
     // Gripper jaws, shown while holding an object.
@@ -294,6 +298,17 @@ export class LowPolyRobot {
     this.chassis.rotation.z += mood.roll;
   }
 
+  /**
+   * Eyes from open (0) to shut (1): the lenses squashed about their own middle (2.2 cm high,
+   * 3 mm left at 1 so that a lit visor still reads as a robot asleep, not as a broken one).
+   */
+  closeEyes(closed: number) {
+    const open = 1 - 0.85 * Math.max(0, Math.min(1, closed));
+    if (this.eyes.scale.y === open) return;
+    this.eyes.scale.y = open;
+    this.eyes.position.y = EYE_MIDDLE * (1 - open);
+  }
+
   /** Neck height offset (metres, from the rest pose), head yaw, pitch and lean to the right (radians). */
   pointHead(lift: number, yaw: number, pitch: number, roll = 0) {
     // Heights in the chassis frame (its pivot is CHASSIS_PIVOT above the feet).
@@ -340,6 +355,57 @@ export class LowPolyRobot {
     this.placeGrousers(1);
   }
 
+  /**
+   * The silhouette of the robot as it stands now (after `setPose`, `express`, `pointHead`): an
+   * oriented box around the hull, the head and each track, as line segments in world space
+   * (x, y, z of each end). The « pelure d'oignon » of « Animer » draws it for the keys around the
+   * one shown (docs/36 § 12.7); it costs a few matrix products, no draw call of its own.
+   */
+  outline(points: number[] = []) {
+    this.group.updateWorldMatrix(true, true);
+    for (const [part, box] of this.outlineBoxes()) {
+      const corners = [0, 1, 2, 3, 4, 5, 6, 7].map(index => new Vector3(
+        index & 1 ? box.max.x : box.min.x, index & 2 ? box.max.y : box.min.y, index & 4 ? box.max.z : box.min.z,
+      ).applyMatrix4(part.matrixWorld));
+      for (let index = 0; index < 8; index++) {
+        for (const bit of [1, 2, 4]) {
+          if (index & bit) continue;
+          const a = corners[index]!;
+          const b = corners[index | bit]!;
+          points.push(a.x, a.y, a.z, b.x, b.y, b.z);
+        }
+      }
+    }
+    return points;
+  }
+
+  /** The boxes of `outline`, each in its part's own frame, measured once at rest. */
+  private boxes: [Object3D, Box3][] | undefined;
+  private outlineBoxes() {
+    if (this.boxes) return this.boxes;
+    // The hull's own meshes (not the neck, the head or the gripper, which move apart), the head
+    // with its tilt, and each running gear.
+    const measure = (part: Object3D, skip: readonly Object3D[]) => {
+      const box = new Box3();
+      const inverse = new Matrix4().copy(part.matrixWorld).invert();
+      part.traverse(child => {
+        if (!(child instanceof Mesh) || child instanceof InstancedMesh || skip.some(other => other !== part && isUnder(child, other))) return;
+        child.geometry.computeBoundingBox();
+        box.union(child.geometry.boundingBox!.clone().applyMatrix4(new Matrix4().multiplyMatrices(inverse, child.matrixWorld)));
+      });
+      return box;
+    };
+    this.group.updateWorldMatrix(true, true);
+    const hullSkip = [this.head, this.neck, this.jaws];
+    this.boxes = [
+      [this.chassis, measure(this.chassis, hullSkip)],
+      [this.tilt, measure(this.tilt, [])],
+      [this.tracks[0], measure(this.tracks[0], [])],
+      [this.tracks[1], measure(this.tracks[1], [])],
+    ];
+    return this.boxes;
+  }
+
   /** How far each belt has run (m, modulo its length): for tests and diagnostics. */
   get beltPhases(): readonly number[] {
     return this.phases;
@@ -353,4 +419,9 @@ export class LowPolyRobot {
     for (const material of this.materials) material.dispose();
     this.group.removeFromParent();
   }
+}
+
+function isUnder(child: Object3D, parent: Object3D) {
+  for (let node: Object3D | null = child; node; node = node.parent) if (node === parent) return true;
+  return false;
 }

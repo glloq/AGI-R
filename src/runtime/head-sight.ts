@@ -19,3 +19,21 @@ export function headSight(player: readonly number[], heading: number, head: numb
   const up: Vec3 = [0, 1, 2].map(axis => level[axis]! * Math.cos(roll) + right[axis]! * Math.sin(roll)) as Vec3;
   return { eye, direction, up };
 }
+
+/**
+ * The head aim (yaw left positive, pitch up positive, radians) that makes `headSight` look from the
+ * eye straight at `target` (pure, the inverse of the line of sight): the yaw relative to the
+ * heading, within ±π. No limit applied: the caller bounds it to the neck's travel.
+ */
+export function aimToward(player: readonly number[], heading: number, head: number, target: readonly number[]): [yaw: number, pitch: number] {
+  const dx = target[0]! - player[0]!;
+  const dy = target[1]! - (player[1]! + robotDimensions.eyeHeight + head);
+  const dz = target[2]! - player[2]!;
+  const flat = Math.hypot(dx, dz);
+  // direction = (−sin(turn)·cos(pitch), sin(pitch), −cos(turn)·cos(pitch)).
+  const turn = flat < 1e-9 ? heading : Math.atan2(-dx, -dz);
+  let yaw = turn - heading;
+  while (yaw > Math.PI) yaw -= 2 * Math.PI;
+  while (yaw <= -Math.PI) yaw += 2 * Math.PI;
+  return [yaw, Math.atan2(dy, flat)];
+}

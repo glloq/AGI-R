@@ -1,6 +1,6 @@
 # 53 — Lignes au sol : outil de tracé, bandes de couleur, évitement des meubles
 
-Date : 2026-12-07. Statut : **lot L0 implémenté et testé** (unitaire, navigateur en rendu logiciel), non qualifié sur matériel ; L1 à L4 restent à faire. Décision : [ADR 0107](adr/0107-traces-et-lignes-au-sol.md).
+Date : 2026-12-07. Statut : **lots L0 à L3 implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; L4 reste à faire. Fusion avec main : schéma v55 (était v48), plafond du jeu ADR 0129. Décision : [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
 
 Première famille du système de **tracés** : lignes au sol d'abord, puis câbles, tuyaux et chemins de câbles qui reprendront le même socle. Pour l'instant, les lignes sont du **décor**. Le format prévoit qu'elles puissent devenir des indices ou des mécaniques plus tard, selon leur coût et leur rendu mesurés.
 
@@ -27,12 +27,12 @@ Le jeu ne contient donc ni le calcul d'itinéraire ni l'outil. Un meuble poussé
 
 ## 3. Données
 
-Les lignes vont dans un nouveau tableau `routes` à la racine du document de salle (schéma **v48**, migration v47 → v48 qui ajoute `routes: []`). Ce tableau accueillera plus tard les câbles et les tuyaux (`profile`). Les lignes ne sont **pas** des entités : elles n'entament pas la limite de 150 objets (`ROOM_LIMITS`), ni celle de la structure du plan (`MAX_STRUCTURE`).
+Les lignes vont dans un nouveau tableau `routes` à la racine du document de salle (schéma **v55**, migration v54 → v55 qui ajoute `routes: []`). Ce tableau accueillera plus tard les câbles et les tuyaux (`profile`). Les lignes ne sont **pas** des entités : elles n'entament pas la limite de 150 objets (`ROOM_LIMITS`), ni celle de la structure du plan (`MAX_STRUCTURE`).
 
 ```jsonc
 "routes": [{
   "id": "ligne-quai",               // identifiant stable
-  "profile": "floor-line",          // seul profil en v48
+  "profile": "floor-line",          // seul profil en v55
   "color": "yellow",                // palette fermée, § 5.2
   "width": 0.08,                    // 0,03 à 0,2 m
   "style": "dashed",                // solid | dashed | double | hazard
@@ -154,7 +154,7 @@ Une barre posée en haut de la vue, visible quand l'outil est actif ou qu'une li
 | Clic sur une ancre de départ ou de fin d'une autre ligne | Aimant : les deux lignes se rejoignent (après L1). |
 | Près d'une ouverture du plan | Aimant au milieu du passage (après L1). |
 
-Le caractère droit ou en L de chaque tronçon n'est pas stocké : il se déduit des points enregistrés (un coude entre deux ancres = tronçon en L). Le format v48 ne change donc pas.
+Le caractère droit ou en L de chaque tronçon n'est pas stocké : il se déduit des points enregistrés (un coude entre deux ancres = tronçon en L). Le format v55 ne change donc pas.
 
 **Après coup**, l'outil Sélection suffit (ou `Maj+clic` dans l'outil Vue) :
 - Cliquer sur une ligne la sélectionne. Le test se fait sur le plan du sol : distance du point à la ligne inférieure à la demi-largeur plus 3 cm, sans lecture de pixels. Un objet visible entre la caméra et la ligne garde la priorité (test de rayon contre ses boîtes).
@@ -163,7 +163,7 @@ Le caractère droit ou en L de chaque tronçon n'est pas stocké : il se déduit
 - Les poignées sont des carrés tracés avec les guides de l'éditeur (le même appel de dessin que les autres guides), présents seulement en édition.
 - La barre (§ 5.2) tient lieu d'inspecteur. Recocher « Éviter » recalcule le contournement. L'inspecteur contextuel (docs/34) n'a pas été repris : la barre suffit.
 
-**Le plan 2D** affiche les lignes en lecture seule en v48, avec un simple trait dans le canvas. L'éditer depuis le plan sera une suite peu coûteuse : ce sont les mêmes ancres.
+**Le plan 2D** affiche les lignes en lecture seule en v55, avec un simple trait dans le canvas. L'éditer depuis le plan sera une suite peu coûteuse : ce sont les mêmes ancres.
 
 ## 6. Évitement automatique des meubles
 
@@ -205,7 +205,7 @@ Le clic est refusé et la pastille devient rouge, avec « Ce point est sous « �
 
 | Module | Côté | Rôle |
 |---|---|---|
-| `content/room.ts`, `room-migrations.ts` | partagé | Schéma `routes` v48, migration v47 → v48 |
+| `content/room.ts`, `room-migrations.ts` | partagé | Schéma `routes` v55, migration v54 → v55 |
 | `rendering/floor-line-mesh.ts` | jeu (chargé à la demande) | Générateur pur, sans Three.js : rubans, tirets, hachures, flèches, relief ; plus tard la découpe sur les supports mobiles |
 | `rendering/floor-lines.ts` | jeu (chargé à la demande) | Maillage Three.js, matériau, morceaux rattachés aux supports |
 | `rendering/floor-lines-loader.ts` | jeu (premier téléchargement) | Chargement à la demande : `player.ts` (avant la visite, via `session.ts`) ; une session le charge si sa salle a des lignes |
@@ -234,7 +234,7 @@ Le premier téléchargement du jeu reste à **394,0 ko gz** (+16 octets dans `se
 
 | Lot | Contenu | Tests |
 |---|---|---|
-| **L0** ✅ | Schéma v48 et migration, générateur avec relief (rampes, escaliers, marches), rendu en jeu et en édition, export, scène de qualification | Unitaires du générateur (triangles par style, onglets, continuité des tirets, déterminisme), schéma et migration, export sans ancres ; navigateur : une salle JSON avec des lignes, 1 appel de dessin compté |
+| **L0** ✅ | Schéma v55 et migration, générateur avec relief (rampes, escaliers, marches), rendu en jeu et en édition, export, scène de qualification | Unitaires du générateur (triangles par style, onglets, continuité des tirets, déterminisme), schéma et migration, export sans ancres ; navigateur : une salle JSON avec des lignes, 1 appel de dessin compté |
 | **L1** ✅ | Outil 3D : ancres, tronçons en L ou droits, barre, poignées, annulation, sélection | Unitaires des tronçons et ancres ; navigateur : choisir la couleur, tracer 3 ancres puis Entrée, glisser une ancre, recolorer, annuler deux fois, `Suppr` sur l'ancre, supprimer la ligne, `Échap` |
 | **L2** ✅ | Évitement : obstacles, A\*, aperçu, recalcul quand un meuble bouge, avertissement | Unitaires : contourne une boîte, passe par une porte, aucun chemin, nombre de virages minimal, temps sur 20 × 20 m sous 10 ms en Node ; navigateur : déplacer un meuble recalcule la ligne |
 | **L3** ✅ | Supports mobiles (trappes) | Unitaires : règles d'un support, morceau découpé à la hauteur du couvercle sans contremarche, plafond de 4, scène du Lab ; navigateur : la plaque ouvre la trappe et le morceau bascule de 0 à 90° avec elle |
@@ -244,7 +244,7 @@ Le premier téléchargement du jeu reste à **394,0 ko gz** (+16 octets dans `se
 
 On y mesure, en Éco et en Normal : les appels de dessin (+1 attendu, +1 par trappe), les triangles, le temps de génération au chargement, le temps du calcul d'itinéraire, et la tenue des 20 i/s en édition pendant le glissement d'une ancre.
 
-## 9. Ce qui est exclu de la v48
+## 9. Ce qui est exclu de la v55
 
 - Lignes qui grimpent un meuble haut ou une plateforme de plus d'un pas sans rampe ni escalier : elles restent au sol, dessous.
 - Courbes libres (arcs) : les lignes au sol réelles sont droites, et les tubes viendront avec les câbles.

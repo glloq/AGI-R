@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
 import { roomSchema } from '../src/content/room-migrations';
+import type { Entity } from '../src/content/room';
 import { AnimationPreview } from '../src/apps/animation-editor/preview';
-import { buildGuides } from '../src/apps/animation-editor/guides';
+import { buildGuides, HEADING_REACH, routeMarks, SIGHT_REACH } from '../src/apps/animation-editor/guides';
+import type { AnimationClip } from '../src/content/animation/schema';
 import { animatedRoom, logic, prop, TICK } from './animation-helpers';
 
 const slide = {
@@ -95,4 +97,136 @@ test('les aides visuelles sont des segments : trajectoire, pivot, poses fantôme
   expect(buildGuides(input({ cameras: true }))).toHaveLength(1);
   // A camera where the editor's own camera stands is not drawn: it would only frame the whole view.
   expect(buildGuides(input({ cameras: true }, [3, 2, 3.1]))).toEqual([]);
+});
+
+test('le trajet de R-01 : du départ à chaque destination « Aller à », dans l’ordre, avec « Trajectoires » seulement', () => {
+  const clip = {
+    id: 'walk', label: 'Marche', duration: 6, tracks: [{
+      id: 'robot', type: 'robot' as const, enabled: true, actions: [
+        { t: 0, do: 'goto' as const, to: [1, 2] as [number, number], timeout: 12, otherwise: 'continue' as const },
+        { t: 1, do: 'lamp' as const, on: true },
+        { t: 2, do: 'goto' as const, to: [3, -1] as [number, number], timeout: 12, otherwise: 'continue' as const },
+      ],
+    }],
+  } as unknown as AnimationClip;
+  const input = (aids: Record<string, boolean>, robotStart?: number[], enabled = true) => ({
+    clip: { ...clip, tracks: clip.tracks.map(track => ({ ...track, enabled })) } as AnimationClip, activeTrack: undefined, cameras: [], looking: undefined, entity: () => undefined,
+    locate: () => undefined, robot: undefined, aid: (name: string) => aids[name] === true, eye: undefined, robotStart,
+  });
+  expect(buildGuides(input({}, [0, 0, 0]))).toEqual([]);
+  expect(buildGuides(input({ paths: true }))).toEqual([]);
+  expect(buildGuides(input({ paths: true }, [0, 0, 0], false))).toEqual([]);
+  const [route] = buildGuides(input({ paths: true }, [-1, 0.5, 4]));
+  const segments = [];
+  for (let index = 0; index < route!.points.length; index += 6) segments.push(route!.points.slice(index, index + 6));
+  // Two legs, each with a post and two strokes of a cross at its end: 8 segments.
+  expect(segments).toHaveLength(8);
+  expect(segments[0]).toEqual([-1, 0.03, 4, 1, 0.03, 2]);
+  expect(segments[1]).toEqual([1, 0.03, 2, 1, 0.45, 2]);
+  expect(segments[4]).toEqual([1, 0.03, 2, 3, 0.03, -1]);
+});
+
+test('les caps de R-01 : chaque « Se tourner » là où il se tient, flèche vers son cap ; un brouillon remplace sa valeur', () => {
+  const track = {
+    id: 'robot', type: 'robot' as const, enabled: true, actions: [
+      { t: 0, do: 'turn' as const, heading: 0, timeout: 6, otherwise: 'continue' as const },
+      { t: 1, do: 'goto' as const, to: [1, 2] as [number, number], timeout: 12, otherwise: 'continue' as const },
+      { t: 2, do: 'turn' as const, heading: 90, timeout: 6, otherwise: 'continue' as const },
+    ],
+  };
+  const marks = routeMarks([-1, 0, 4], track);
+  expect(marks.map(mark => [mark.kind, mark.index, mark.at])).toEqual([['turn', 0, [-1, 4]], ['goto', 1, [1, 2]], ['turn', 2, [1, 2]]]);
+  // 0° faces −Z, 90° faces −X, as in the game.
+  const tip = (index: number) => { const mark = marks[index]!; return mark.kind === 'turn' ? mark.tip.map(v => Math.round(v * 1000) / 1000) : undefined; };
+  expect(tip(0)).toEqual([-1, 4 - HEADING_REACH]);
+  expect(tip(2)).toEqual([1 - HEADING_REACH, 2]);
+  // Drafts: a destination moved carries the turn after it; a heading drafted.
+  const drafted = routeMarks([-1, 0, 4], track, { index: 1, to: [3, 3] });
+  expect(drafted[2]!.at).toEqual([3, 3]);
+  const turned = routeMarks([-1, 0, 4], track, { index: 2, heading: 180 });
+  expect(turned[2]!.kind === 'turn' && turned[2]!.tip.map(v => Math.round(v * 1000) / 1000)).toEqual([1, 2 + HEADING_REACH]);
+  // Drawn: a leg and its destination (4 segments), and an arrow of 3 per turn.
+  const guides = buildGuides({ clip: { id: 'c', label: 'c', duration: 4, tracks: [track] } as unknown as AnimationClip, activeTrack: undefined, cameras: [], looking: undefined, entity: () => undefined, locate: () => undefined, robot: undefined, aid: () => false, eye: undefined, robotStart: [-1, 0, 4] });
+  expect(guides).toEqual([]);
+  const [route] = buildGuides({ clip: { id: 'c', label: 'c', duration: 4, tracks: [track] } as unknown as AnimationClip, activeTrack: undefined, cameras: [], looking: undefined, entity: () => undefined, locate: () => undefined, robot: undefined, aid: name => name === 'paths', eye: undefined, robotStart: [-1, 0, 4] });
+  expect(route!.points).toHaveLength((4 + 3 + 3) * 6);
+});
+
+test('les regards de R-01 : depuis l’œil, selon le cap du moment (départ, trajet, « Se tourner »), dans la course du cou', () => {
+  const look = (t: number, yaw: number, pitch: number) => ({ t, do: 'look' as const, yaw, pitch });
+  const track = {
+    id: 'robot', type: 'robot' as const, enabled: true, actions: [
+      look(0, 0, 0),
+      { t: 1, do: 'goto' as const, to: [1, 0] as [number, number], timeout: 12, otherwise: 'continue' as const },
+      look(2, 90, 0),
+      look(3, 120, 80),
+      { t: 4, do: 'turn' as const, heading: 180, timeout: 6, otherwise: 'continue' as const },
+      look(5, 0, 45),
+    ],
+  };
+  const round = (values: readonly number[]) => values.map(v => Math.round(v * 1000) / 1000 + 0);
+  const looks = routeMarks([0, 0, 0], track).filter(mark => mark.kind === 'look');
+  expect(looks).toHaveLength(4);
+  // At the start, facing 0°: straight along −Z, from the eye (34 cm).
+  expect(round(looks[0]!.eye)).toEqual([0, 0.34, 0]);
+  expect(round(looks[0]!.sight)).toEqual([0, 0.34, -SIGHT_REACH]);
+  // After a leg towards +X the body faces −90°; a look 90° to the left faces −Z again.
+  expect(looks[1]!.kind === 'look' && looks[1]!.heading).toBe(-90);
+  expect(round(looks[1]!.sight)).toEqual([1, 0.34, -SIGHT_REACH]);
+  // Beyond the neck's travel: taken as the world does (90° and 45°).
+  expect(looks[2]!.kind === 'look' && looks[2]!.aim).toEqual([90, 45]);
+  // « Se tourner » 180°: facing +Z; up 45°.
+  const last = looks[3]!;
+  expect(last.kind === 'look' && last.heading).toBe(180);
+  // (The world keeps the aim to the thousandth of a radian.)
+  [1, 0.34 + Math.sin(Math.PI / 4) * SIGHT_REACH, Math.cos(Math.PI / 4) * SIGHT_REACH].forEach((value, axis) => expect(last.sight[axis]).toBeCloseTo(value, 2));
+  // « Tête » up 3 steps before a look: the eye 6 cm higher; down past the neck's range: at its lowest.
+  const raised = routeMarks([0, 0, 0], { ...track, actions: [{ t: 0, do: 'head' as const, direction: 'up' as const, steps: 3 }, look(1, 0, 0), { t: 2, do: 'head' as const, direction: 'down' as const, steps: 12 }, look(3, 0, 0)] });
+  expect(raised.map(mark => (mark.kind === 'look' ? [mark.head, Math.round(mark.eye[1] * 1000) / 1000] : undefined))).toEqual([[0.06, 0.4], [-0.1, 0.24]]);
+  // A drafted aim replaces the action's.
+  const drafted = routeMarks([0, 0, 0], track, { index: 0, aim: [90, 0] }).find(mark => mark.index === 0)!;
+  expect(drafted.kind === 'look' && round(drafted.sight)).toEqual([-SIGHT_REACH, 0.34, 0]);
+});
+
+test('« Actionner » dans la vue : de l’œil de R-01 à l’objet, vert à portée, rouge au-delà', () => {
+  const lever = { id: 'lever', position: [3, 0.5, 0], size: [0.2, 0.2, 0.2] } as unknown as Entity;
+  const goto = (t: number, to: [number, number]) => ({ t, do: 'goto' as const, to, timeout: 12, otherwise: 'continue' as const });
+  const guides = (actions: unknown[]) => buildGuides({
+    clip: { id: 'c', label: 'c', duration: 4, tracks: [{ id: 'r', type: 'robot', enabled: true, actions }] } as unknown as AnimationClip,
+    activeTrack: undefined, cameras: [], looking: undefined, entity: id => (id === 'lever' ? lever : undefined), locate: () => undefined, robot: undefined,
+    aid: name => name === 'paths', eye: undefined, robotStart: [0, 0, 0],
+  });
+  const interact = { t: 2, do: 'interact' as const, entity: 'lever' };
+  const red = [1, 0.3, 0.25];
+  const green = [0.45, 0.9, 0.45];
+  // From the start: one red segment, from the eye to the lever.
+  const far = guides([interact]);
+  expect(far).toHaveLength(1);
+  expect(far[0]!.color).toEqual(red);
+  expect(far[0]!.points).toEqual([0, 0.34, 0, 3, 0.5, 0]);
+  // After a destination on the lever, or beside it: green.
+  expect(guides([goto(0, [3, 0]), interact]).find(item => item.color.join() === green.join())?.points.slice(0, 3)).toEqual([3, 0.34, 0]);
+  expect(guides([goto(0, [2.4, 0]), interact]).some(item => item.color.join() === green.join())).toBe(true);
+  // An object the room no longer has: nothing drawn for it.
+  expect(guides([{ ...interact, entity: 'gone' }])).toEqual([]);
+});
+
+test('trajet barré dans la vue : la jambe qui traverse un solide fixe devient rouge là où R-01 le touche, avec une croix', () => {
+  const crate = { id: 'crate', label: 'Caisse', position: [0, 0.25, -2], size: [0.5, 0.5, 0.5], solid: true };
+  const goto = (t: number, to: [number, number]) => ({ t, do: 'goto' as const, to, timeout: 12, otherwise: 'continue' as const });
+  const guides = (actions: unknown[], obstacles = [crate]) => buildGuides({
+    clip: { id: 'c', label: 'c', duration: 4, tracks: [{ id: 'r', type: 'robot', enabled: true, actions }] } as unknown as AnimationClip,
+    activeTrack: undefined, cameras: [], looking: undefined, entity: () => undefined, locate: () => undefined, robot: undefined,
+    aid: name => name === 'paths', eye: undefined, robotStart: [0, 0, 0], routeObstacles: obstacles,
+  });
+  const red = [1, 0.3, 0.25].join();
+  // Clear: no red.
+  expect(guides([goto(1, [2, -4])]).some(item => item.color.join() === red)).toBe(false);
+  // Through the crate: red from 0.45 m before its centre (its half-size and the robot's radius) to the destination, and a cross there.
+  const through = guides([goto(1, [0, -4])]);
+  const blocked = through.find(item => item.color.join() === red)!;
+  expect(blocked.points.slice(0, 6).map(value => Math.round(value * 1000) / 1000)).toEqual([0, 0.03, -1.55, 0, 0.03, -4]);
+  expect(blocked.points).toHaveLength(6 * 4);
+  // The same leg without obstacles given: drawn as before.
+  expect(guides([goto(1, [0, -4])], []).some(item => item.color.join() === red)).toBe(false);
 });

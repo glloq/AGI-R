@@ -1,4 +1,4 @@
-// Outil « Ligne au sol » (docs/53 § 5, lot L1) : tracer une ligne d'un clic par point, la choisir,
+// Outil « Ligne au sol » (docs/54 § 5, lot L1) : tracer une ligne d'un clic par point, la choisir,
 // déplacer un point, changer sa couleur, annuler, la supprimer, dans la vue 3D de « Construire ».
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { selectEntity } from './helpers';
@@ -127,7 +127,7 @@ test('ligne au sol : contourne la machine, se recalcule quand elle bouge, dans l
   await panel.getByLabel('Z (m)').fill('-1.6');
   await panel.getByLabel('Z (m)').press('Tab');
   await expect(panel.getByLabel('Z (m)')).toHaveValue('-1.6');
-  // Straight now: one band, no corner (the triangles of a straight 4 m line, docs/53 § 4.1).
+  // Straight now: one band, no corner (the triangles of a straight 4 m line, docs/54 § 4.1).
   await expect.poll(() => triangles(view)).toBeLessThan(roundTriangles);
   const straightTriangles = await triangles(view);
   expect(straightTriangles - 183).toBe(2);
