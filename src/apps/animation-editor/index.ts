@@ -1,4 +1,5 @@
 import { roomObstacles, type SolidLike } from '../../content/animation/robot-route-check';
+import { MAX_SAMPLES, recordInto, type DriveSample } from '../../content/animation/robot-recording';
 import { levelPaletteFields } from '../palette-fields';
 import { ROBOT_BODY } from './robot-body';
 import { soundEnabled } from '../layout';
@@ -235,6 +236,56 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     message.textContent = text;
     message.title = text;
     if (text && editor.editing) editor.report(text);
+  }
+
+  // ---- « Enregistrer le trajet » (docs/39 § 10.3) -------------------------------------------------
+  /**
+   * While the level is tested: R-01 driven by hand is read from the simulation ten times a second
+   * (its time, place and heading; nothing drawn), for the animation and the instant open when the
+   * test began. « Arrêter et écrire » goes back to editing and writes the way as « Aller à » at that
+   * instant, in one step (`recordInto`).
+   */
+  let take: { samples: DriveSample[]; timer: number; clip: string; at: number } | undefined;
+  function readDrive() {
+    if (!take) return;
+    const world = lab.session().world;
+    take.samples.push({ t: world.seconds, x: world.player[0], z: world.player[2], heading: world.heading });
+    if (take.samples.length >= MAX_SAMPLES) void stopRecording(true);
+  }
+  function startRecording(): string {
+    if (editor.editing) return 'Lancez d’abord le test du niveau.';
+    if (!clipId) return 'Ouvrez d’abord une animation (en édition), puis testez le niveau.';
+    cancelRecording();
+    take = { samples: [], timer: window.setInterval(readDrive, 100), clip: clipId, at: time };
+    readDrive();
+    // The keys drive R-01 only from the view: it takes the focus from the button.
+    host.querySelector<HTMLCanvasElement>('canvas[data-robot-model]')?.focus();
+    return `Enregistrement : pilotez R-01 (ZQSD ou flèches), puis « Arrêter et écrire ». Il sera écrit à ${tidy(time)} s.`;
+  }
+  function cancelRecording() {
+    if (!take) return;
+    clearInterval(take.timer);
+    take = undefined;
+  }
+  async function stopRecording(write: boolean) {
+    const done = take;
+    cancelRecording();
+    if (!done || !write) return;
+    readDrive();
+    if (!editor.editing) await editor.edit();
+    sync();
+    const current = room();
+    clipId = done.clip;
+    const open = clip();
+    if (!current || !open) return report('L’animation de l’enregistrement n’existe plus : rien n’est écrit.');
+    const made = recordInto(open, done.samples, Math.min(done.at, open.duration), current.spawn, roomObstacles(current, ROBOT_BODY), ROBOT_BODY);
+    if (typeof made === 'string') return report(made);
+    const { recorded } = made;
+    const text = `Trajet enregistré : ${made.added} action(s) à ${tidy(done.at)} s (${tidy(recorded.metres)} m en ${tidy(recorded.seconds)} s${made.shifted ? `, les actions d’après décalées de ${tidy(made.shifted)} s` : ''}). Ctrl+Z pour revenir.`;
+    if (changeClip(() => made.clip, text)) {
+      activeTrack = made.track;
+      showTab('robot');
+    }
   }
 
   // ---- Document changes -------------------------------------------------------------------------
@@ -997,6 +1048,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     setSpeed: factor => { testSpeed = factor; lab.session().setSpeed(factor); },
     speed: () => testSpeed,
     restart: () => { lab.restart(); sync(); },
+    recording: () => take !== undefined,
+    record: on => (on ? startRecording() : (void stopRecording(true), '')),
   }, tab => showTab(tab));
 
   const shownTab = (): Tab => (editor.editing ? prefs.tab : 'diagnostic');
@@ -1179,6 +1232,11 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const editing = editor.editing;
     const current = room();
     const session = lab.session();
+    // Back to editing some other way than « Arrêter et écrire »: the recording is dropped, and said.
+    if (editing && take) {
+      cancelRecording();
+      report('Enregistrement du trajet abandonné : rien n’est écrit.');
+    }
     if (shell.dataset.animate !== (editing ? 'edit' : 'test')) {
       shell.dataset.animate = editing ? 'edit' : 'test';
       testOpen = false;
@@ -1416,6 +1474,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     if (foldedLibrary && shell.hasAttribute('data-hide-left')) foldLibrary(false);
     foldedLibrary = false;
     robotPane.rest();
+    cancelRecording();
     on = false;
     clearInterval(poll);
     poll = 0;

@@ -32,6 +32,10 @@ export interface TestTools {
   setSpeed(factor: number): void;
   speed(): number;
   restart(): void;
+  /** « Enregistrer le trajet » (docs/39 § 10.3): R-01 driven by hand is being recorded. */
+  recording(): boolean;
+  /** Starts (what to do now, or why not) or stops and writes the recording (empty). */
+  record(on: boolean): string;
 }
 
 /**
@@ -124,7 +128,16 @@ export function mountDiagnostics(root: HTMLElement, bench: Workbench, tools: Tes
       bench.refresh();
     });
     pick.dataset.animTestForce = '';
-    bar.append(pause, step, el('label', {}, 'Vitesse ', speed), restart, pick);
+    const recording = tools.recording();
+    const record = button(recording ? '■ Arrêter et écrire' : '● Enregistrer le trajet', () => {
+      const said = tools.record(!tools.recording());
+      if (said) bench.report(said);
+      bench.refresh();
+    }, recording ? 'Revient à l’édition et écrit le trajet piloté dans l’animation, à la tête de lecture (Ctrl+Z pour revenir).'
+      : 'Pilotez R-01 pendant le test : son vrai trajet devient des « Aller à » de l’animation ouverte, à la tête de lecture.');
+    record.dataset.animTestRecord = recording ? 'on' : 'off';
+    record.setAttribute('aria-pressed', String(recording));
+    bar.append(pause, step, el('label', {}, 'Vitesse ', speed), restart, record, pick);
     return bar;
   }
 
