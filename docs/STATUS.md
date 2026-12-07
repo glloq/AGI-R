@@ -16,7 +16,7 @@ Branche `claude/gallant-mayer-9zjd4g`, après `de6ce30`. [docs/55 § 8.2](55-cab
 - **Vérifications** :
   - `npx vitest run` : 3 380 réussis, 2 ignorés (3 nouveaux dans `tests/signal-cables.test.ts`) ;
   - typecheck, lint, `audit:imports` (522 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
-  - navigateur : `tubes.spec.ts` (2, dont la lisibilité), `tube-tool.spec.ts` (3), `campaign.spec.ts`, `engine-settings.spec.ts` : 11 sur 11 ; suite complète : SUITE_T3B.
+  - navigateur : `tubes.spec.ts` (2, dont la lisibilité), `tube-tool.spec.ts` (3), `campaign.spec.ts`, `engine-settings.spec.ts` : 11 sur 11 ; suite complète : **312 réussis sur 313** (21,1 min, 3 workers). L'échec, `game-export.spec.ts` (le robot à 47 cm de son point de passage au lieu de 30, trajet en temps réel dans la démo Réveil, sans tracé), passe 2 fois sur 2 seul : instable sous charge.
   - Une suite complète lancée sur T3a a échoué sur 2 tests (`campaign`, `engine-settings`) parce que j'ai modifié les fichiers du dépôt (v59) pendant qu'elle tournait sur un build v58. Arrêtée ; ces deux tests passent seuls sur T3b.
 - **Limites** : la lueur est verte quelle que soit la couleur du témoin de l'objet ; un câble de signal ne sort pas du maillage s'il n'y a pas de module (secours : le témoin).
 
