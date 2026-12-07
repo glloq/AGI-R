@@ -1,5 +1,29 @@
 # État du prototype AGI-R
 
+## Lot L1 : outil « Ligne au sol » dans Construire (2026-12-07)
+
+Base `aab6e77` (L0), branche `claude/gallant-mayer-9zjd4g`, commit `b289167` et suivant. [docs/53 § 5](53-lignes-au-sol.md), [ADR 0107](adr/0107-traces-et-lignes-au-sol.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** L2 (évitement), L3 (trappes), L4 (plan 2D, Resource Monitor) : à faire.
+
+- **Outil** : bouton « Ligne au sol » dans la colonne d'outils de la vue 3D, raccourci `T` (`L` est le verrou).
+  - Gestes : un clic par ancre, aimanté à la grille et posé sur le relief ; tronçon en L par défaut, droit avec `Maj` ; Entrée ou double-clic pour terminer ; Retour arrière ; Échap annule puis quitte.
+  - Barre en haut de la vue : 6 couleurs, largeur, style, flèches, 4 modèles, longueur et nombre de points, « Supprimer la ligne ».
+  - Ligne choisie (outil Sélection, ou `Maj+clic` en Vue ; un objet devant garde la priorité) : poignées carrées sur les ancres à glisser, `Alt+clic` insère une ancre, `Suppr` retire l'ancre active ou la ligne.
+  - Tout passe par le commit de l'éditeur : un pas d'annulation par ligne, par ancre glissée, par réglage.
+  - Le caractère droit ou en L d'un tronçon se déduit des points : le format v48 ne change pas.
+- **Code** : `content/floor-line-route.ts` (pur), `apps/floor-line-tool.ts`, branchement dans `sandbox-editor.ts`, styles `.line-bar`.
+- **Mesures** :
+  - outil environ 5,7 ko gz dans le module d'édition du Lab, chargé à la demande ;
+  - jeu toujours **394,0 ko gz**, 29 fichiers (+16 octets). Trois essais écartés à 394,1–394,3 ko : `import * as terrain`, icône dans `icons.ts`, constantes de `room.ts` importées par l'outil (docs/53 § 7).
+- **Vérifications** :
+  - `npx vitest run` : 2 860 réussis, 2 ignorés ;
+  - typecheck, lint, `audit:imports` (0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur, suite complète : 229 réussis sur 230 (13,9 min) ; le seul échec comptait 5 outils de vue au lieu de 6, test mis à jour puis relancé avec `floor-line-tool` et `floor-lines` : 3 sur 3. L'insertion `Alt+clic`, ajoutée au test après la suite complète, est couverte par cette relance.
+- **Suite** : L2, l'évitement des gros meubles (A\* sur grille de 10 cm, passages du plan, recalcul quand un meuble bouge). Les aimants entre lignes et au milieu des passages restent à faire.
+
+  Prochain ADR libre : **0108**.
+
 ## Lot L0 : lignes au sol, tracés v48 qui suivent le relief (2026-12-07)
 
 Base `50e46fd`, branche `claude/gallant-mayer-9zjd4g`, commit `aab6e77`. [docs/53](53-lignes-au-sol.md), [ADR 0107](adr/0107-traces-et-lignes-au-sol.md).
