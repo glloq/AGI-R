@@ -10,9 +10,12 @@ import { iconButton, keepFocus, numberInput, selectField, tidy } from './fields'
 import { ROBOT_HINTS, ROBOT_LABELS, actionFields, actionSummary, defaultAction } from './robot-actions';
 import type { Panel, Workbench } from './workbench';
 import { mountGestures } from './gesture-pane';
+import { ports } from '../../content/room';
 import { routeMarks, type RouteMark } from './guides';
 
 type RobotTrack = Extract<AnimationTrack, { type: 'robot' }>;
+/** The actions a click in the view can set: a destination, a look, the object actioned. */
+type PickKind = 'goto' | 'look' | 'interact';
 const LOCKS = [['none', 'Libres'], ['move', 'Déplacement et actions verrouillés'], ['all', 'Tout verrouillé (caméra comprise)']] as const;
 
 /**
@@ -47,8 +50,8 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
   }
 
   /** « Dans la vue » (an « Aller à ») or « Viser » (a « Regarder ») armed: the next click in the view sets it. */
-  let placing: { track: string; index: number; kind: 'goto' | 'look'; stop(): void } | undefined;
-  const TOOL_NAMES = { goto: 'Dans la vue', look: 'Viser' } as const;
+  let placing: { track: string; index: number; kind: PickKind; stop(): void } | undefined;
+  const TOOL_NAMES = { goto: 'Dans la vue', look: 'Viser', interact: 'Dans la vue' } as const;
 
   /**
    * « Dans la vue » and « Viser » (docs/39 § 10.3): the next click in the view sets this action from
@@ -58,7 +61,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
    * and pitch within the neck's travel, said when out of reach), and until the click its line of
    * sight follows the pointer (nothing written). One undo step. Échap or the button again: cancelled.
    */
-  function place(track: RobotTrack, index: number, kind: 'goto' | 'look') {
+  function place(track: RobotTrack, index: number, kind: PickKind) {
     const again = placing?.track === track.id && placing.index === index;
     placing?.stop();
     const name = TOOL_NAMES[kind];
@@ -66,14 +69,16 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
     const swallow = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
     const onStage = (event: PointerEvent) => event.target instanceof HTMLCanvasElement && !!event.target.closest('.stage');
     /** The point under the pointer: an object (not cut away), else the floor. */
-    const pointAt = (x: number, y: number) => {
+    const hitAt = (x: number, y: number) => {
       const session = bench.session();
       const { origin, direction } = session.edit.ray(x, y);
       const ray = [origin, direction].map(v => [v[0]!, v[1]!, v[2]!] as const);
       const cut = session.edit.cutaway;
       const floor = bench.room()?.spawn[1] ?? 0;
-      return pickHit({ entities: session.world.room.entities.filter(item => !cut.has(item.id)) }, ray[0]!, ray[1]!)?.point ?? hitHorizontal(ray[0]!, ray[1]!, floor);
+      const hit = pickHit({ entities: session.world.room.entities.filter(item => !cut.has(item.id)) }, ray[0]!, ray[1]!);
+      return { entity: hit?.entity, point: hit?.point ?? hitHorizontal(ray[0]!, ray[1]!, floor) };
     };
+    const pointAt = (x: number, y: number) => hitAt(x, y).point;
     /** The look that faces a point from where R-01 stands at this action (degrees, and whether it is out of reach). */
     const lookAt = (point: readonly number[]) => {
       const current = robotTrack(bench.clip());
@@ -101,7 +106,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
       window.addEventListener('pointerup', swallow, { capture: true, once: true });
       window.addEventListener('click', swallow, { capture: true, once: true });
       placing?.stop();
-      const point = pointAt(event.clientX, event.clientY);
+      const { point, entity } = hitAt(event.clientX, event.clientY);
       // Read again: the track may have changed since the button was pressed.
       const current = robotTrack(bench.clip());
       const action = current?.id === track.id ? current.actions[index] : undefined;
@@ -111,6 +116,14 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
       else if (action.do === 'goto') {
         const next: RobotAction = { ...action, to: [round(point[0]!), round(point[2]!)] };
         bench.changeClip(clip => updateTrack(clip, track.id, item => replaceItem(item, index, next)), `Destination : X ${next.to[0]} · Z ${next.to[1]} m.`);
+      } else if (action.do === 'interact') {
+        // The object under the pointer, if R-01 can action it (as the player with E).
+        const usable = entity?.mechanism && ports[entity.mechanism.type].interactive ? bench.entity(entity.id) : undefined;
+        if (!usable) bench.report(entity ? `« ${bench.entityLabel(entity.id)} » ne s’actionne pas : choisissez un bouton, un levier, un interrupteur…` : 'Dans la vue : cliquez un objet qui s’actionne.');
+        else {
+          const next: RobotAction = { ...action, entity: usable.id };
+          bench.changeClip(clip => updateTrack(clip, track.id, item => replaceItem(item, index, next)), `R-01 actionnera « ${usable.label} ».`);
+        }
       } else if (action.do === 'look') {
         const look = lookAt(point);
         if (look) {
@@ -141,7 +154,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
         placing = undefined;
       },
     };
-    bench.report(kind === 'goto' ? 'Dans la vue : cliquez l’endroit où R-01 doit aller (Échap : annuler).' : 'Viser : cliquez ce que R-01 doit regarder ; sa ligne de visée suit le pointeur (Échap : annuler).');
+    bench.report(kind === 'goto' ? 'Dans la vue : cliquez l’endroit où R-01 doit aller (Échap : annuler).' : kind === 'interact' ? 'Dans la vue : cliquez l’objet que R-01 doit actionner (Échap : annuler).' : 'Viser : cliquez ce que R-01 doit regarder ; sa ligne de visée suit le pointeur (Échap : annuler).');
     bench.refresh();
   }
 
@@ -321,6 +334,12 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
       inView.dataset.animRobotPick = String(index);
       inView.setAttribute('aria-pressed', String(placing?.track === track.id && placing.index === index));
       fields.append(el('div', { className: 'anim-row' }, inView, centre, chosenObject));
+    }
+    if (action.do === 'interact' && !locked) {
+      const pick = button('Dans la vue', () => place(track, index, 'interact'), 'Puis un clic dans la vue sur l’objet que R-01 doit actionner (Échap : annuler).');
+      pick.dataset.animRobotObject = String(index);
+      pick.setAttribute('aria-pressed', String(placing?.track === track.id && placing.index === index));
+      fields.append(el('div', { className: 'anim-row' }, pick));
     }
     if (action.do === 'look' && !locked) {
       const aim = button('Viser', () => place(track, index, 'look'), 'Puis un clic dans la vue : R-01 tourne la tête vers ce point, depuis l’endroit où il se tient sur son trajet (Échap : annuler).');

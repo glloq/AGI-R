@@ -271,16 +271,18 @@ But : R-01 va quelque part, regarde, réagit, actionne un objet, sans que le jou
 
 1. Bibliothèque → **+** de « Robot ». L'animation s'ouvre sur l'onglet **Robot**, avec une première action (une réaction) à 0 s.
 2. Placez la tête de lecture à l'instant voulu (un clic dans la timeline, ou le champ des secondes), puis cliquez une action de la palette : elle se place à cet instant.
-3. Réglez-la sur sa ligne. Pour **Aller à un point**, deux raccourcis : **Centre de la vue** (le point du sol que l'aperçu regarde ; la vue « Dessus » aide à viser) et **Objet sélectionné** (R-01 va à la place de l'objet, et s'arrête devant s'il est solide).
-4. **Commandes du joueur** : laissez-les libres, verrouillez le déplacement, ou tout, pendant que l'animation joue.
-5. Lisez l'aperçu en vue **Robot** ou **Dessus** : une doublure va droit à ses points. **Tester** montre le vrai robot, arrêté par les murs.
-6. Déclenchez l'animation comme une autre (§ 7).
+3. Réglez-la sur sa ligne. Pour **Aller à un point**, trois raccourcis : **Dans la vue** (puis un clic sur le sol ou un objet), **Centre de la vue** (le point du sol que l'aperçu regarde ; la vue « Dessus » aide à viser) et **Objet sélectionné** (R-01 va à la place de l'objet, et s'arrête devant s'il est solide). Pour **Regarder**, **Viser** : la ligne de visée suit le pointeur, un clic la fixe. Pour **Actionner**, **Dans la vue** puis un clic sur l'objet (seuls les objets qui s'actionnent sont pris).
+4. **Dans la vue, le trajet** (aide « Trajectoires ») : un trait mauve du départ à chaque destination, avec un piquet ; une flèche au sol pour chaque « Se tourner » ; une ligne de visée pour chaque « Regarder » ; un trait de l'œil à l'objet pour chaque « Actionner », vert à portée, rouge trop loin. Glissez un piquet pour déplacer la destination, la pointe d'une flèche pour tourner le cap (Ctrl : au degré) ; Échap pendant le glisser rend la valeur. Un « Actionner » trop loin est aussi dit dans **Diagnostic**, avec **Approcher** qui ajoute l'« Aller à » qui manque.
+5. **Commandes du joueur** : laissez-les libres, verrouillez le déplacement, ou tout, pendant que l'animation joue.
+6. Lisez l'aperçu en vue **Robot** ou **Dessus** : une doublure va droit à ses points. **Tester** montre le vrai robot, arrêté par les murs.
+7. Déclenchez l'animation comme une autre (§ 7).
 
 ![Onglet Robot : les actions de R-01, dans l'ordre](assets/animer/07-robot.jpg)
 
 À savoir :
 - Une animation a une seule piste « Robot », de 32 actions au plus. Les mêmes actions se voient dans la timeline.
 - R-01 ne cherche pas de chemin : donnez-lui des points qu'il peut atteindre l'un après l'autre.
+- Le trajet dessiné part du point de départ de la salle, cap 0° : c'est celui du début du niveau. Une animation lancée plus tard fait partir R-01 d'où il se trouve.
 - Une animation qui fait agir le robot ne peut pas être passée par le joueur.
 
 ## Garder un niveau léger

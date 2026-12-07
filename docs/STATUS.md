@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Diagnostic d'Animer : « Approcher » règle un « Actionner » hors de portée ; objet d'« Actionner » pris dans la vue
+
+- **Implémenté** : la remarque `out-of-reach` porte l'action visée et propose **« Approcher »** : un « Aller à » sur l'objet (au centimètre), à mi-chemin entre l'action d'avant (ou 0 s) et « Actionner », en une étape. Refus dits : « Actionner » à 0 s ou sans place avant lui, piste pleine. Fonction pure `approachBefore` (`content/animation/robot-approach.ts`). Pas de changement de schéma.
+- **Implémenté** : « Dans la vue » sur chaque « Actionner » : le clic suivant prend l'objet touché s'il s'actionne (port `interactive`), une étape ; sol, mur ou objet inerte refusés et dits, rien d'écrit ; Échap annule.
+- **Testé** :
+  - `tests/robot-approach.test.ts` : 2/2 (placement, document valide, remarque réglée ; refus) ;
+  - `tests/animation-advice.test.ts` : 10/10 ;
+  - `tests/robot-route-chaos.test.ts` (nouveau) : 400 pistes Robot au hasard (graine fixe) — marques du trajet finies et une par action spatiale, regards dans la course du cou, remarques sur de vrais « Actionner », chaque « Approcher » accepté valide et réglant sa remarque (plus de 50 essayés) ;
+  - guide docs/40 § 11 : le trajet dans la vue, « Dans la vue », « Viser », glisser, « Approcher » ;
+  - e2e `animation-editor.spec.ts`, « fenêtre réorganisée » : « Approcher » depuis le diagnostic (message, remarque partie, deux « Aller à »), annulé par le bouton Annuler de l'en-tête ; « Dans la vue » d'« Actionner » : sol refusé (message, objet inchangé), puis un objet actionnable trouvé en balayant la vue et pris. 1/1 (chromium, 48,5 s).
+- **Limites** : la place et le cap de départ supposés sont ceux du début du niveau ; pour une animation lancée plus tard, la remarque peut se tromper.
+
 ## 2026-12-07 — Animer : « Actionner » hors de portée, dans la vue et au diagnostic
 
 - **Implémenté** :

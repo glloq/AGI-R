@@ -564,8 +564,35 @@ test.describe('atelier d’animation', () => {
     await expect(press).toHaveCount(1);
     await expect(canvas).toHaveAttribute('data-animation-guides', String(Number(drawn) + 1));
     await tab(page, 'diagnostic');
-    await expect(page.locator('[data-anim-advice] > li[data-advice="out-of-reach"]')).toContainText('R-01 actionne');
+    const far = page.locator('[data-anim-advice] > li[data-advice="out-of-reach"]');
+    await expect(far).toContainText('R-01 actionne');
+    // « Approcher » settles it: an « Aller à » onto the object just before; undone by Ctrl+Z.
+    await far.locator('[data-advice-fix="approach"]').click();
+    await expect(page.locator('.anim-status')).toContainText('R-01 s’approche de');
+    await expect(far).toHaveCount(0);
     await tab(page, 'robot');
+    await expect(page.locator('[data-anim-robot-row][data-do="goto"]')).toHaveCount(2);
+    await page.locator('[data-edit-undo]').click();
+    await expect(page.locator('[data-anim-robot-row][data-do="goto"]')).toHaveCount(1);
+    // « Dans la vue » on « Actionner »: the floor is refused (said, nothing written); an object
+    // that is actioned is taken. Found by trying the view, one click per armed press.
+    const object = page.locator('[data-anim-robot-object]');
+    const line = page.locator('.anim-status');
+    const titled = await press.getAttribute('title');
+    await object.click();
+    await expect(object).toHaveAttribute('aria-pressed', 'true');
+    await page.mouse.click(stage.x + stage.width * 0.3, stage.y + stage.height * 0.75);
+    await expect(line).toContainText(/s’actionne/);
+    await expect(press).toHaveAttribute('title', titled!);
+    let taken = false;
+    for (let row = 0; row < 6 && !taken; row++) {
+      for (let column = 0; column < 9 && !taken; column++) {
+        await page.locator('[data-anim-robot-object]').click();
+        await page.mouse.click(stage.x + stage.width * (0.06 + column * 0.11), stage.y + stage.height * (0.1 + row * 0.15));
+        taken = /R-01 actionnera/.test(await line.textContent() ?? '');
+      }
+    }
+    expect(taken).toBe(true);
     await press.getByRole('button', { name: 'Supprimer cette action' }).click();
     await expect(press).toHaveCount(0);
     await tab(page, 'diagnostic');

@@ -17,6 +17,8 @@ export interface AnimationAdvice {
   readonly track?: string;
   /** The block of the wiring the remark is about (the controller left without a start). */
   readonly entity?: string;
+  /** The action of the robot track the remark is about (its index in the track). */
+  readonly action?: number;
   /** What happens, as the author would say it. */
   readonly text: string;
   /** The gesture that settles it. */
@@ -88,10 +90,10 @@ export interface RobotReach { readonly reach: number; readonly eyeHeight: number
  * stops before a solid destination, so a destination on the object itself is taken as reached.
  */
 function outOfReach(start: readonly number[], track: Extract<AnimationClip['tracks'][number], { type: 'robot' }>, entities: ReadonlyMap<string, EntityLike>, robot: RobotReach) {
-  const far: { t: number; label: string; distance: number }[] = [];
+  const far: { t: number; label: string; distance: number; index: number }[] = [];
   let here: readonly [number, number] = [start[0]!, start[2]!];
   let target: string | undefined;
-  for (const action of [...track.actions].sort((a, b) => a.t - b.t)) {
+  for (const [action, index] of track.actions.map((item, at) => [item, at] as const).sort(([a], [b]) => a.t - b.t)) {
     if (action.do === 'goto') {
       here = action.to;
       // « Objet sélectionné » writes the object's place, to the centimetre.
@@ -102,7 +104,7 @@ function outOfReach(start: readonly number[], track: Extract<AnimationClip['trac
     const entity = entities.get(action.entity);
     if (!entity?.position) continue;
     const distance = Math.hypot(entity.position[0]! - here[0], entity.position[1]! - (start[1]! + robot.eyeHeight), entity.position[2]! - here[1]);
-    if (distance > robot.reach + 1e-6) far.push({ t: action.t, label: entity.label, distance });
+    if (distance > robot.reach + 1e-6) far.push({ t: action.t, label: entity.label, distance, index });
   }
   return far;
 }
@@ -160,9 +162,9 @@ export function animationAdvice(room: RoomLike, robot?: RobotReach): AnimationAd
       if (track.type !== 'robot' || !robot || !room.spawn) continue;
       for (const far of outOfReach(room.spawn, track, entities, robot)) {
         advice.push({
-          kind: 'out-of-reach', clip: clip.id, track: track.id,
+          kind: 'out-of-reach', clip: clip.id, track: track.id, action: far.index,
           text: `Dans ${name}, à ${round(far.t)} s, R-01 actionne « ${far.label} » à ${round(far.distance)} m de son œil, là où son trajet le mène : il n’atteint qu’à ${round(robot.reach)} m, l’action sera refusée.`,
-          fix: `Placez un « Aller à » juste avant, sur « ${far.label} » (volet « Robot » › « Objet sélectionné ») ou tout près.`,
+          fix: `« Approcher » place un « Aller à » sur « ${far.label} » juste avant ; ou posez-le vous-même (volet « Robot » › « Objet sélectionné »).`,
         });
       }
     }

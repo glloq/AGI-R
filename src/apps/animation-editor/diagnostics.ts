@@ -1,4 +1,5 @@
 import { robotDimensions } from '../../runtime/robot';
+import { approachBefore } from '../../content/animation/robot-approach';
 import { animationAdvice, conditionRemarks, failureNote, noteText, type AnimationAdvice } from '../../content/animation/advice';
 import { properties, type PropertyId } from '../../content/animation/properties';
 import { animationConflicts } from '../../content/animation/validate';
@@ -138,6 +139,25 @@ export function mountDiagnostics(root: HTMLElement, bench: Workbench, tools: Tes
     wire.dataset.adviceFix = 'wire';
     const show = button(remark.track ? 'Ouvrir la piste' : 'Ouvrir', () => open('timeline'), 'Ouvre l’animation sur sa timeline.');
     show.dataset.adviceFix = 'open';
+    if (remark.kind === 'out-of-reach') {
+      const approach = button('Approcher', () => {
+        const animations = bench.animations();
+        const clip = animations.clips.find(item => item.id === remark.clip);
+        const track = clip?.tracks.find(item => item.id === remark.track);
+        const action = track?.type === 'robot' && remark.action !== undefined ? track.actions[remark.action] : undefined;
+        const target = action?.do === 'interact' ? action.entity : undefined;
+        const place = target ? bench.entity(target)?.position : undefined;
+        if (!clip || track?.type !== 'robot' || remark.action === undefined || !target || !place) return bench.report('Approcher : cette action n’existe plus.');
+        if (track.locked) return bench.report('La piste « Robot » est verrouillée.');
+        const made = approachBefore(track, remark.action, place, 32);
+        if (typeof made === 'string') return bench.report(made);
+        const added = made.actions.find(item => !track.actions.includes(item));
+        bench.changeAnimations({ ...animations, clips: animations.clips.map(item => (item.id === clip.id ? { ...item, tracks: item.tracks.map(other => (other.id === track.id ? made : other)) } : item)) },
+          `« Aller à » ajouté à ${String(added?.t ?? '').replace('.', ',')} s : R-01 s’approche de « ${names.entity(target)} » avant de l’actionner (Ctrl+Z pour revenir).`);
+      }, 'Ajoute un « Aller à » sur l’objet, juste avant de l’actionner.');
+      approach.dataset.adviceFix = 'approach';
+      return [approach, show];
+    }
     return remark.kind === 'never-starts' || remark.kind === 'no-start-wire' ? [autoplay, wire] : [show];
   }
 
