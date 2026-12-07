@@ -29,7 +29,8 @@ const port = Number(option('port', 4179));
 const adaptive = args.includes('--adaptive');
 const census = args.includes('--programs');
 const comic = option('bd');
-const query = [adaptive ? 'adaptive=1' : '', comic ? `bd=${comic}` : ''].filter(Boolean).join('&');
+// `--query a=b` adds address parameters (a variant under study).
+const query = [adaptive ? 'adaptive=1' : '', comic ? `bd=${comic}` : '', option('query', '')].filter(Boolean).join('&');
 const base = `http://127.0.0.1:${port}/AGI-R/`;
 
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore' });

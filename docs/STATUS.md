@@ -1,5 +1,31 @@
 # État du prototype AGI-R
 
+## Étude : mémoire, calcul et style BD (2026-12-07)
+
+Base `3078b73` (`main`), branche `claude/nifty-bohr-52w75i`. Fiche : [docs/engine/low-resource/09-memoire-et-style-bd.md](engine/low-resource/09-memoire-et-style-bd.md).
+
+**État : étude et outils de mesure. Aucun fichier de `src/` modifié ; variantes mesurées avec un correctif provisoire, retiré et gardé dans `docs/engine/low-resource/data/essais-09.patch`. Rendu logiciel seulement : rien n'est qualifié sur matériel ni mesuré sur Firefox.**
+
+- **Livrés** : `tools/engine-audit/memory-census.mjs` (mémoire réellement allouée, lue sur les appels WebGL), `tools/engine-audit/lowres-save-bench.test.ts`, option `--query` de `render-bench.mjs`, fiche 09, données brutes.
+- **Mesures** (1280 × 720, mode BD) :
+  - mémoire graphique d'une scène : 4,8 à 9,4 Mo en Éco, 8,5 à 33,7 Mo en Normal, 12,5 à 37,7 Mo en Qualité ; tas JavaScript 11,1 à 12,5 Mo ;
+  - page du jeu, campagne de 7 salles chargée : 10,3 Mo de mémoire graphique, 11,0 Mo de tas ;
+  - chaque carte d'ombre porte une image de couleur jamais lue : 8 Mo pour une carte de 1024², 12 Mo pour une lampe ponctuelle ;
+  - variante « couleur d'un octet » : laboratoire 27,0 → 18,0 Mo de textures, image identique au pixel ;
+  - échelle de rendu 0,8 en Normal : 17,7 → 19,9 images par seconde en moyenne sur B01 à B06 (plafond de 20 atteint) ;
+  - matériau sans reflet spéculaire : +2,2 %, dans le bruit ;
+  - vérification de sauvegarde : 0,073 ms, deux fois par seconde ; repos : 8,9 à 10,7 ms de script par seconde.
+- **Constat** : `estimateTextureMemory` et le Resource Monitor sous-estiment les cartes d'ombre de 2 fois (projecteur, soleil) à 6 fois (lampe ponctuelle).
+- **Corrige l'étude précédente** : charger les salles à l'approche (LX-10) ne rend pas de mémoire vive ; l'instantané de campagne toutes les 500 ms n'est pas un coût à traiter.
+- **Essai non concluant** : réduire l'environnement de reflets du profil Qualité (4 Mo) ; la taille demandée n'a pas changé l'allocation.
+- **Vérifications** (Node v22.23.5) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 238 fichiers, 3 312 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis (code du jeu inchangé) ;
+  - tests navigateur : non relancés (aucun fichier de `src/` modifié).
+- **Limites** : banc plafonné à 20 images par seconde ; passes courtes, écart de 10 % entre deux passes d'un même cas ; mémoire relevée robot immobile, lampes éteintes dans plusieurs scènes ; pic d'une transition non mesuré.
+- **Prochaines tâches** : LX-13 (cartes d'ombre allégées) et LX-14 (estimation corrigée) ; avis de l'auteur sur l'échelle de rendu, les ombres franches, les aplats des murs (fiche 09 § 9).
+
 ## Mode BD : fusion de main, puis entrée sur main (2026-12-07)
 
 `main` (`87aa207` : atelier Meshs, Animer, gestes et humeurs de R‑01) est fusionné dans `claude/nifty-bohr-52w75i` (mode BD, `dd60ad0`), puis la branche entre sur `main`. Fiche : [docs/engine/low-resource/08-mode-bd.md](engine/low-resource/08-mode-bd.md).

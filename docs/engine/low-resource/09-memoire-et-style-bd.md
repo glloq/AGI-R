@@ -1,0 +1,222 @@
+# 09 — Mémoire, calcul et style BD : mesures et pistes (2026-12-07)
+
+Suite de l'étude Low Resource, sur `main` = `3078b73` (mode BD en service). Question : maintenant que l'image est faite de traits noirs et d'aplats ([08](08-mode-bd.md)), que peut-on adapter ou retirer, et où reste-t-il de la mémoire ou du calcul à gagner ?
+
+**Statut : étude. Aucun fichier de `src/` n'est modifié.** Les variantes ont été mesurées avec un correctif provisoire, retiré ensuite et gardé dans `data/essais-09.patch`. Tous les chiffres viennent de Node et d'un Chromium qui dessine sur le processeur : ils classent les pistes, ils ne qualifient aucun matériel. Rien n'est mesuré sur Firefox.
+
+## 1. En bref
+
+- **La mémoire n'est pas un problème.** Une salle occupe 5 à 38 Mo de mémoire graphique et 11 à 13 Mo de tas JavaScript. La campagne entière chargée pèse autant qu'une seule salle.
+- **Le plus gros poste évitable est caché dans les ombres.** Chaque carte d'ombre porte une image de couleur que personne ne lit : la moitié de sa mémoire. La retirer rend 3 à 9 Mo par salle éclairée, image identique au pixel.
+- **Le Resource Monitor sous-estime les ombres** de 2 à 6 fois : il ne compte ni cette image de couleur, ni les six faces d'une lampe ponctuelle.
+- **Le style BD supporte une image plus petite.** À l'échelle 0,8, tous les scénarios du banc atteignent le plafond de 20 images par seconde (17,7 en moyenne à l'échelle 1). C'est la seule variante qui change la cadence.
+- **Retirer le reflet spéculaire ne rapporte presque rien** (+2 %, dans le bruit) : les lampes fixes ne le calculent déjà pas.
+- **La logique n'a rien à rendre.** La vérification de sauvegarde coûte 0,15 ms par seconde, le repos 1 % d'un cœur.
+
+## 2. Outils
+
+| Outil | Mesure | Sortie |
+|---|---|---|
+| `tools/engine-audit/memory-census.mjs` (nouveau) | ce que la page alloue, lu sur les appels WebGL : textures par taille et format, tampons, canevas ; canevas 2D vivants ; tas après collecte | `data/memory-census-*.json` |
+| `tools/engine-audit/lowres-save-bench.test.ts` (nouveau) | durée de `journey.checkpoint()` et de `progressSignature()` sur la campagne livrée | `data/save-bench.json` |
+| `tools/engine-audit/render-bench.mjs` (option `--query` ajoutée) | cadence B01 à B06 d'une variante | `data/render-bench-x-*.json` |
+| `tools/engine-audit/idle-loop.mjs` (existant) | script par seconde au repos | `data/idle-loop-main-3078b73.json` |
+| `data/essais-09.patch` | variantes `?x=shadow-lean`, `shadow16`, `shadow512`, `nospec`, `scale80`, `scale65` | à appliquer sur `3078b73` avec `git apply` |
+
+Le recensement compte les octets **demandés au pilote** (texels × octets du format, niveaux de mipmap compris). Un pilote peut arrondir ou doubler : les chiffres comparent des variantes.
+
+```bash
+npm run build
+```
+
+```bash
+node tools/engine-audit/memory-census.mjs main --scenes reveil,laboratoire --profiles eco,normal,fluid
+```
+
+```bash
+npx vitest run --config tools/engine-audit/vitest.bench.config.ts lowres-save-bench
+```
+
+## 3. Ce que le jeu occupe
+
+Fenêtre de 1280 × 720, mode BD actif, robot au départ de la scène. Mémoire graphique en Mo.
+
+| Scène | Éco | Normal | Qualité | dont textures (Normal) | dont tampons | Tas JS | Tableaux typés | Canevas 2D |
+|---|---|---|---|---|---|---|---|---|
+| Réveil | 6,8 | 10,2 | 13,8 | 3,8 | 0,6 | 11,6 | 2,8 | 3,7 |
+| Bureaux | 6,8 | 10,2 | 14,2 | 2,4 | 2,0 | 12,3 | 4,3 | 5,4 |
+| Laboratoire | 9,4 | 33,7 | 37,7 | 27,0 | 1,0 | 12,2 | 3,0 | 2,2 |
+| Hangar | 5,2 | 8,5 | 12,5 | 1,6 | 1,1 | 11,6 | 3,3 | 3,5 |
+| Lumières | 8,9 | 18,3 | 22,3 | 11,9 | 0,6 | 11,5 | 2,6 | 3,5 |
+| Galerie du kit | 5,5 | 8,9 | 12,9 | 1,4 | 1,7 | 12,5 | 3,9 | 1,8 |
+| Photo | 6,5 | 17,8 | 21,8 | 11,9 | 0,1 | 11,1 | 2,0 | 4,2 |
+| Plateformes | 4,8 | 16,2 | 20,2 | 10,1 | 0,2 | 11,3 | 2,2 | 1,6 |
+
+Lecture :
+
+- **Le canevas** (couleur et profondeur de l'image) pèse 5,8 Mo à l'échelle 1 et 2,4 Mo en Éco. C'est le premier poste de cinq scènes sur huit. À 1920 × 1080, plafond du moteur, il pèse 15,8 Mo (calculé).
+- **Les textures du décor** tiennent en 1,4 à 3,8 Mo : surfaces de 256², marquages de 512 de large, toutes avec mipmaps. Aucune carte de relief ni de rugosité.
+- **Les ombres** font tout l'écart entre profils : une carte de 1024² occupe 8 Mo, les deux lampes ponctuelles du laboratoire 24 Mo.
+- **Le profil Qualité** ajoute 4 Mo : l'environnement de reflets (cube de 256², demi-flottants).
+- **Le tas JavaScript** ne dépend presque pas de la scène : 11,1 à 12,5 Mo. Le code et Three.js en font l'essentiel.
+- **La page du jeu, campagne entière chargée** (7 salles) : 10,3 Mo de mémoire graphique, 11,0 Mo de tas. Autant qu'une scène seule.
+
+Conséquence pour le backlog : charger les salles à l'approche (LX-10) ne rendra pas de mémoire vive. Son seul intérêt reste le temps de démarrage.
+
+## 4. Mémoire : ce qui peut être rendu
+
+### M1 — Image de couleur des cartes d'ombre (mesuré)
+
+Three.js crée chaque carte d'ombre comme une cible de rendu complète : une texture de profondeur, que le shader lit, et une texture de couleur RGBA de même taille, que rien ne lit.
+
+Le moteur peut créer la cible lui-même avant le premier rendu (`light.shadow.map`), avec une couleur d'un octet par texel. Three.js la reprend telle quelle.
+
+| Scène (Normal) | Textures avant | Couleur 1 octet | et profondeur 16 bits |
+|---|---|---|---|
+| Laboratoire (2 lampes ponctuelles, cubes de 512²) | 27,0 Mo | 18,0 Mo | 12,0 Mo |
+| Lumières (1 carte de 1024²) | 11,9 Mo | 8,9 Mo | 6,9 Mo |
+| Plateformes (soleil, 1024²) | 10,1 Mo | 7,1 Mo | 5,1 Mo |
+
+- Couleur d'un octet : **image identique au pixel** (laboratoire, lumières, salle à une lampe). Cadence inchangée.
+- Profondeur 16 bits : 2 à 3 Mo de plus par carte ; écart d'au plus 12/255 sur quelques pixels de bord d'ombre dans le laboratoire. À vérifier sur matériel avant de l'adopter (précision du biais).
+
+Piège rencontré : Three.js ne recalcule la projection de la caméra d'ombre que lorsqu'il crée la carte lui-même. Sans `shadow.camera.updateProjectionMatrix()` après la création, les ombres des lampes ponctuelles changent (66 % des pixels différents au premier essai).
+
+### M2 — Estimation des ombres par le moteur (constat)
+
+`estimateTextureMemory` (`rendering/texture-memory.ts`) et l'analyse du Resource Monitor (`content/resources/analysis.ts`) comptent `côté² × 4` par carte, doublé pour une lampe ponctuelle.
+
+| Carte | Estimé par le moteur | Alloué (mesuré) | Rapport |
+|---|---|---|---|
+| Projecteur ou soleil, 1024² | 4 Mo | 8 Mo | 2 |
+| Lampe ponctuelle, cube de 512² | 2 Mo | 12 Mo | 6 |
+
+Le budget « cartes d'ombre » qu'un auteur lit est donc optimiste. À corriger avec M1, ou avant.
+
+### M3 — Canevas 2D gardés après l'envoi (mesuré, non essayé)
+
+Chaque texture peinte par le code garde son canevas d'origine : 1,6 à 5,4 Mo de mémoire vive par scène, autant ou plus que les textures elles-mêmes. Dans les bureaux, deux canevas (1024 × 410 et 512 × 512) vivent sans texture associée à l'image mesurée.
+
+Rendre le canevas après l'envoi (largeur et hauteur à zéro) est possible pour les textures jamais repeintes : surfaces, marquages fixes. Les écrans, les diapositives et tout ce que la photo relit doivent le garder. Gain attendu : 1 à 4 Mo de mémoire vive par salle, non mesuré.
+
+### M4 — Copies des géométries (constat)
+
+Aucune géométrie ne rend ses tableaux après l'envoi au GPU : 2,0 à 4,3 Mo de tableaux typés par scène, pour 0,1 à 2,0 Mo de tampons graphiques. Le pointage à la souris, les coques du contour et la reconstruction du décor en ont besoin. Gain possible faible, risque réel : **à ne pas faire**.
+
+### M5 — Environnement de reflets (essai non concluant)
+
+Le cube de 256² du profil Qualité pèse 4 Mo. Demander 64² ou 128² au générateur n'a rien changé à l'allocation mesurée : le cube de 256 est alloué par un autre chemin de Three.js, non identifié. À reprendre si le profil Qualité doit maigrir.
+
+## 5. Ce que le style BD permet
+
+### B1 — Une image plus petite (mesuré)
+
+Des aplats et un trait épais n'ont pas de détail fin à perdre. Profil Normal, banc B01 à B06, passes alternées :
+
+| Scénario | Échelle 1 (3 passes) | Échelle 0,8 (2 passes) |
+|---|---|---|
+| B01 | 19,4 | 20,0 |
+| B02 | 18,4 | 20,0 |
+| B03 | 17,5 | 19,9 |
+| B04 | 15,6 | 19,4 |
+| B05 | 16,0 | 19,8 |
+| B06 | 19,2 | 20,0 |
+| Moyenne | 17,7 | 19,9 |
+
+L'échelle 0,8 bute sur le plafond de 20 images par seconde : le gain réel est d'au moins 12 %, et de 24 % dans B04. Elle dessine 36 % de pixels en moins et rend 2,1 Mo de canevas.
+
+Planche de comparaison (échelles 1, 0,8 et 0,65) remise à l'auteur. À 0,8 le trait reste net ; à 0,65 il se crénelle, sans gêner la lecture des objets.
+
+Deux façons de l'appliquer :
+
+- échelle fixe de 0,8 en Normal quand le mode BD est actif ;
+- résolution adaptative activée par défaut (elle existe, coupée par défaut, plancher 0,5) : l'image ne rétrécit que si la machine peine.
+
+### B2 — Reflet spéculaire (mesuré)
+
+Variante : éclairage direct mat sur tous les matériaux standard, calcul des reflets d'ambiance retiré quand il n'y a pas d'environnement.
+
+- Cadence : 17,78 → 18,17 images par seconde en moyenne (+2,2 %), avec des passes d'un même cas qui s'écartent de 10 %. **Non démontré.**
+- Image : identique au pixel dans les salles sans lampe au pixel (galerie, hangar). Écart moyen de 1,1 à 1,6/255 sous le soleil.
+
+Raison : les lampes sans ombre passent déjà par le chemin fixe, calculé par sommet, qui n'a pas de reflet. Seuls le soleil, la lampe du robot et les lampes à ombre paient le reflet. Même verdict que T-17 : à trancher sur matériel, dix lignes de shader le jour venu.
+
+### B3 — Ombres franches en Qualité (non mesuré ici)
+
+Le profil Qualité lit chaque carte d'ombre cinq fois par pixel pour adoucir le bord. Une ombre de BD est franche. Le filtre à une lecture existe déjà (Éco et Normal, ADR 0046) : l'étendre au profil Qualité en mode BD est un réglage, pas un chantier. Décision de style.
+
+### B4 — Cartes d'ombre de 512 en Normal (image mesurée)
+
+| Scène | Pixels différents | Écart > 8/255 | Écart maximal |
+|---|---|---|---|
+| Plateformes (soleil) | 1,4 % | 0,4 % | 33 |
+| Hauteurs (soleil) | 3,3 % (0,6 % de variation propre) | 1,1 % | — |
+
+Une carte de 512² occupe le quart d'une carte de 1024² (2 Mo au lieu de 8, ou 1,25 au lieu de 5 avec M1) et coûte le quart à redessiner. Le bord d'ombre devient plus grossier. Décision de style, à juger sur une ombre-indice.
+
+### B5 — Ce qui jure encore avec le style
+
+- **Murs et sols** : ni trait ni aplat. Leur dégradé de lumière reste lisse à côté d'objets en tons francs. Leur donner les aplats coûte la même dizaine d'opérations par pixel que sur les objets, sur la plus grande part de l'écran : à mesurer avant de décider.
+- **Reflets d'environnement** du profil Qualité : un reflet continu sur un métal en aplats. 4 Mo et une lecture de plus par pixel sur les matériaux brillants.
+- **Ombres de contact** sous le robot et les meubles : tache floue. Une forme franche coûterait autant.
+
+### B6 — Ce qui ne rapporte rien
+
+- **Textures plus petites ou sans mipmaps** : tout le décor tient en 1,4 à 3,8 Mo.
+- **Géométrie simplifiée** : 0,1 à 2,0 Mo de tampons.
+
+## 6. Calcul : logique et boucle
+
+| Poste | Mesure | Verdict |
+|---|---|---|
+| Vérification de sauvegarde, deux fois par seconde (instantané des 7 salles, puis 5 794 caractères de JSON comparés) | 0,073 ms par vérification, 0,15 ms par seconde ; maximum 2,5 ms | rien à gagner ; croît avec le nombre de salles |
+| Repos (aucune image dessinée) | 8,9 à 10,7 ms de script par seconde, 12 à 18 ms de natif, 22 écritures d'attribut et 31 à 33 réveils par seconde | 1 % d'un cœur ; gain possible, faible |
+| JavaScript d'une image | 1,3 à 2,0 ms en médiane (B01 à B06, mode BD) | inchangé depuis [06](06-rapport-de-synthese.md) |
+| Tick de simulation | non remesuré ; médiane 1,4 µs dans [07](07-mesures.md) | inchangé |
+
+Corrige [06 § 2](06-rapport-de-synthese.md), point 4 : l'instantané de campagne sérialisé toutes les 500 ms n'est pas un coût à traiter.
+
+Relevés dans le code, non mesurés un par un (fractions de la milliseconde d'une image) :
+
+- `view.ts` : pour chaque entité optique, à chaque image dessinée, une recherche par nom dans toute la scène (`getObjectByName`) ;
+- `view.ts` : `expose` relit l'attribut du canevas avant de l'écrire, une douzaine de fois par image (celui de `session.ts` garde les valeurs en mémoire) ;
+- `view.ts` : trois à quatre `Vector3` créés par image pour la caméra ;
+- `session.ts` : la passe de 20 fois par seconde construit la ligne d'état, l'objet du HUD et la signature, image dessinée ou non ;
+- `surveillance.ts` : `cameraPose` cherche la caméra dans la liste à chaque appel ;
+- chargement : chaque salle est validée deux fois (à la lecture du paquet, puis dans `World`) ;
+- `loading/pictures.ts` : cache d'images décodées sans limite ;
+- `sound-player.ts` : un tampon de bruit neuf à chaque choc.
+
+## 7. Lots proposés
+
+À la suite de LX-12 ([05](05-backlog-experimentation.md)). Aucun n'est commencé.
+
+| Lot | Contenu | Gain mesuré | Risque | Taille |
+|---|---|---|---|---|
+| LX-13 | Cartes d'ombre créées par le moteur, couleur d'un octet (M1) | −3 Mo par carte de 1024², −4,5 Mo par lampe ponctuelle ; image identique | dépend d'un champ interne de Three.js (`shadow.map`) ; test de garde à écrire | petite |
+| LX-14 | Estimation des ombres corrigée dans le Resource Monitor (M2) | budget exact au lieu de 2 à 6 fois trop bas | des niveaux passent « au-dessus du budget » sans avoir changé | petite |
+| LX-15 | Échelle de rendu en mode BD : 0,8 fixe ou adaptative par défaut (B1) | +12 % au moins, +24 % dans B04 | netteté ; test de lisibilité des indices à refaire | petite |
+| LX-16 | Ombres franches en Qualité et cartes de 512 en Normal, en mode BD (B3, B4) | mémoire d'ombre ÷ 4 ; cadence non mesurée | bord d'ombre plus grossier sur une ombre-indice | petite |
+| LX-17 | Canevas 2D rendus après l'envoi (M3) | 1 à 4 Mo de mémoire vive par salle, estimé | texture à repeindre après une perte de contexte | petite |
+| LX-18 | Hygiène par image de `view.ts` (§ 6) | fractions de milliseconde | faible | petite |
+| LX-19 | Aplats sur murs et sols (B5) | aucun : cohérence du style | coût par pixel sur tout l'écran, à mesurer | moyenne |
+| — | Matériau mat (B2), profondeur 16 bits (M1) | non démontré en rendu logiciel | — | à qualifier sur matériel (LX-08) |
+
+Ordre conseillé : LX-13 et LX-14 ensemble, puis LX-15 après avis sur la planche.
+
+## 8. Limites
+
+- Rendu logiciel, une machine, aucune qualification matérielle, aucun essai sur Firefox.
+- Le banc plafonne à 20 images par seconde : B01, B02 et B06 ne peuvent montrer aucun gain, et celui de l'échelle 0,8 est un minimum.
+- Passes courtes ; deux passes d'un même cas s'écartent jusqu'à 10 %. Seule l'échelle sort du bruit.
+- Mémoire relevée robot immobile au départ de la scène : lampe éteinte dans plusieurs scènes, donc cartes d'ombre non allouées. Le pic d'une transition entre deux salles n'est pas mesuré.
+- Octets demandés au pilote, non mémoire réellement tenue par la carte.
+- Comparaisons d'images sur une vue par scène ; les scènes animées (plateformes, hauteurs) varient d'elles-mêmes de 0,6 % des pixels.
+- Le mode `--cycle` du recensement (scènes enchaînées, écouteurs comptés) est écrit mais n'a pas été exploité ici : `room-cycles.mjs` et `player-cycles.mjs` couvrent déjà les fuites.
+
+## 9. Décisions demandées à l'auteur
+
+1. **Échelle de rendu en mode BD** : 1 (actuel), 0,8 fixe, ou adaptative par défaut.
+2. **Ombres** : franches dans tous les profils ? Cartes de 512 en Normal ?
+3. **Murs et sols** : leur donner les aplats, ou les laisser lisses.
+4. **Reflets d'environnement du profil Qualité** : les garder avec le style BD, ou les retirer.

@@ -2,7 +2,7 @@
 
 Étude du 2026-12-07. Branche `claude/nifty-bohr-52w75i`, partie de `main` = `50e46fd`. **Documentation et bancs isolés seulement : aucun fichier de `src/` n'est modifié, aucun chemin de rendu n'est activé, rien n'est fusionné.**
 
-Ajout postérieur à l'étude, sur demande : le mode BD, contour noir et aplats ([08](08-mode-bd.md)), modifie `src/` et est en service par défaut.
+Ajout postérieur à l'étude, sur demande : le mode BD, contour noir et aplats ([08](08-mode-bd.md)), modifie `src/` et est en service par défaut. La fiche [09](09-memoire-et-style-bd.md) mesure ensuite la mémoire et ce que ce style permet d'alléger, sans modifier `src/`.
 
 Question posée : quelles techniques donnent à AGI-R le meilleur rapport entre qualité visuelle, richesse du jeu, fluidité, ressources (CPU, GPU, mémoire, chargement, taille d'export), maintenabilité et confort d'auteur, sur un ancien PC à puce graphique intégrée, à 20 images par seconde ?
 
@@ -22,6 +22,7 @@ Réponse courte : [06-rapport-de-synthese.md](06-rapport-de-synthese.md).
 | [06-rapport-de-synthese.md](06-rapport-de-synthese.md) | 12.6 | ce qui est exploitable, à mesurer, à écarter ; dix prochains chantiers |
 | [07-mesures.md](07-mesures.md) | protocole | protocole, résultats de cette étude, limites |
 | [08-mode-bd.md](08-mode-bd.md) | ajout | mode BD (contour noir et aplats) : techniques en service, coût mesuré, limites |
+| [09-memoire-et-style-bd.md](09-memoire-et-style-bd.md) | ajout | mémoire graphique et vive mesurées, ce que le style BD permet d'alléger, lots LX-13 à LX-19 |
 | `data/*.json` | — | résultats bruts des bancs |
 
 ## Références et bases de travail
