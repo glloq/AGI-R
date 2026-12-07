@@ -205,7 +205,7 @@ Le clic est refusé et la pastille devient rouge, avec « Ce point est sous « �
 
 | Module | Côté | Rôle |
 |---|---|---|
-| `content/room.ts`, `room-migrations.ts` | partagé | Schéma `routes` v55, migration v54 → v55 |
+| `content/room.ts`, `room-migrations.ts` | partagé | Schéma `routes` v55, migration v54 → v55. Depuis v56, la salle ne vérifie que `{ id, profile }` ; le schéma complet est dans `content/route-schema.ts`, à la demande (docs/55 § 7, ADR 0130) |
 | `rendering/floor-line-mesh.ts` | jeu (chargé à la demande) | Générateur pur, sans Three.js : rubans, tirets, hachures, flèches, relief ; plus tard la découpe sur les supports mobiles |
 | `rendering/floor-lines.ts` | jeu (chargé à la demande) | Maillage Three.js, matériau, morceaux rattachés aux supports |
 | `rendering/floor-lines-loader.ts` | jeu (premier téléchargement) | Chargement à la demande : `player.ts` (avant la visite, via `session.ts`) ; une session le charge si sa salle a des lignes |

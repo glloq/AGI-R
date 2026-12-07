@@ -437,8 +437,16 @@ function toV55(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 55 };
 }
 
+/**
+ * v55 → v56 (docs/55, ADR 0130): routes may be cables and pipes; the room checks only the id and
+ * profile of a route, `route-schema.ts` the rest. The document is unchanged.
+ */
+function toV56(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 56 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47, toV48, toV49, toV50, toV51, toV52, toV53, toV54, toV55] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47, toV48, toV49, toV50, toV51, toV52, toV53, toV54, toV55, toV56] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -506,6 +514,7 @@ function upgrade(document: Record<string, unknown>) {
  * v52 → v53 adds the volume of a gesture key's sound (docs/36 § 12.6).
  * v53 → v54 adds the start of R-01 an animation supposes, for the Studio (docs/39 § 10.3).
  * v54 → v55 adds routes, floor lines for now (docs/54).
+ * v55 → v56 adds cables and pipes to routes (docs/55).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {

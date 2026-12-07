@@ -1,5 +1,41 @@
 # État du prototype AGI-R
 
+## Lot T0 : câbles et tuyaux, tubes générés en un appel de dessin (2026-12-07)
+
+Branche `claude/gallant-mayer-9zjd4g`, après `75cd193`. [docs/55](55-cables-et-tuyaux.md), [ADR 0130](adr/0130-cables-et-tuyaux.md) (accepté).
+
+**État : T0 implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** T1 (outil « Tracé »), T2, T3 : à faire.
+
+- **Données** : salle **v56** (migration v55 → v56 identique). Deux profils de tracé, `cable` et `pipe`. Leurs points sont en 3D, avec la face sur laquelle chacun est posé (1 à 6), et leurs couleurs dans des palettes fermées : 6 pour les câbles, 7 pour les tuyaux.
+- **Validation hors du jeu** (voie B, choisie par l'auteur) :
+  - la salle ne vérifie que `{ id, profile }` des tracés ;
+  - le schéma complet est dans `content/route-schema.ts`, à la demande, partagé avec le Studio ;
+  - `routesOf` donne les tracés valides, `routeIssues` les erreurs, signalées par la vérification du niveau ;
+  - un tracé invalide n'est pas dessiné ; avant, le niveau entier était refusé.
+- **Génération** (`rendering/tube-mesh.ts`, pur) :
+  - contre une surface, seule la moitié visible d'un tube est générée, ses bords posés sur la surface ;
+  - 3 côtés pour un câble en l'air, 6 pour un tuyau ;
+  - creux parabolique à 3 mm près (au plus 6 segments) ; coudes de rayon 1,5 diamètre en 2 segments ;
+  - colliers en option ; pas de bouchon au bout qui entre dans sa surface ; câble de terre rayé par les couleurs de ses sommets.
+- **Rendu** : le module des tracés, chargé à la demande, dessine aussi les tubes. Un maillage et un matériau pour tous les tubes du niveau, sans le décalage de profondeur des lignes au sol. Attribut de diagnostic : `data-tubes`.
+- **Scène du Lab « Câbles et tuyaux »** : la salle chargée de l'étude, 15 câbles et 6 tuyaux. Objectif : l'interrupteur sous le panneau de brassage.
+- **Mesures** :
+  - salle chargée : **776 triangles**, contre 6 000 estimés par l'étude avant les économies ; **+1 appel de dessin** (navigateur) ;
+  - génération : **0,8 ms** médiane (Node, 30 essais) ;
+  - module des tracés à la demande : 0,96 → 3,4 ko gz (**+2,45 ko**) ; schéma complet : 1,3 ko gz à la demande ;
+  - jeu : **401,7 → 401,5 ko gz**, 33 fichiers.
+- **Vérifications** :
+  - `npx vitest run` : 3 355 réussis, 2 ignorés (11 nouveaux dans `tests/tubes.test.ts` ; tests des lignes au sol mis à jour) ;
+  - typecheck, lint, `audit:imports` (517 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur : `tubes.spec.ts` et les tests des lignes au sol, 5 sur 5 ; suite complète : **308 réussis sur 309** (19,5 min, 3 workers). L'échec, `photo-optics.spec.ts` (code de la photo d'une disquette pas encore écrit dans le document au moment de la lecture), passe 2 fois sur 2 seul : instable sous charge, sans lien avec les tracés.
+- **Contrôle visuel** (captures en mode édition, rendu logiciel) : câbles qui pendent ronds malgré 3 côtés, demi-tuyau du plafond rond avec ses colliers, coudes propres. À vérifier sur matériel : les bords des demi-tubes vus en rasant.
+- **Limites** :
+  - pas encore d'outil pour poser un tube (T1) : la scène est écrite à la main ;
+  - un tube ne suit pas un objet déplacé, n'a pas de collision et n'est pas dans le plan 2D.
+- **Suite** : T1, l'outil « Tracé » dans Construire (profils, clic sur toute surface, tuyaux à 90°, mou, poignées).
+
+  Prochain ADR libre : **0131**.
+
 ## Lot L3 : les lignes sur une trappe s'ouvrent avec elle ; fusion de main (2026-12-07)
 
 Branche `claude/gallant-mayer-9zjd4g` : commit `31da764` (L3), puis fusion de `main` (`87aa207`). [docs/54 § 4.3](54-lignes-au-sol.md), [ADR 0128](adr/0128-traces-et-lignes-au-sol.md), [ADR 0129](adr/0129-plafond-du-jeu-apres-lignes-au-sol.md).
@@ -25,8 +61,6 @@ Branche `claude/gallant-mayer-9zjd4g` : commit `31da764` (L3), puis fusion de `m
   - navigateur : les 4 tests des lignes au sol sont réussis ; suite complète : **308 réussis sur 308** (21,1 min, 3 workers).
 - **Câbles et tuyaux** : étude [docs/55](55-cables-et-tuyaux.md) et [ADR 0130](adr/0130-cables-et-tuyaux.md) (proposé). Rien n'est encore codé. Elles prévoient les profils `cable` et `pipe` (v56), un maillage de tubes pour tout le niveau (+1 appel de dessin), le code chargé à la demande et l'outil « Tracé ». Lots T0 à T3. À trancher avant T0 : la validation des tracés dans le module à la demande (voie B, recommandée) ou un plafond relevé de 1 ko (voie A).
 - **Suite** : T0 (câbles et tuyaux) après décision, ou L4 (plan 2D, Resource Monitor).
-
-  Prochain ADR libre : **0131**.
 
 ## Lot L2 : les lignes au sol contournent les gros meubles (2026-12-07)
 

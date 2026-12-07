@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { anchorProblem, insertAnchor, LINE_LIMITS, legAt, legPoints, legsOf, moveAnchor, newRouteId, removeAnchor, routeAt, routeDistance, routePoints, withLegs } from '../src/content/floor-line-route';
-import { ROUTE_COLORS, ROUTE_LIMITS, routeSchema, type Route } from '../src/content/room';
+import { ROUTE_COLORS, ROUTE_LIMITS, floorLineSchema as routeSchema, type FloorLine as Route } from '../src/content/route-schema';
 import { ROUTE_HEX } from '../src/rendering/floor-line-mesh';
 
 const route = (input: Partial<Route> & Pick<Route, 'points'>): Route => routeSchema.parse({ id: 'ligne-1', profile: 'floor-line', ...input });
@@ -74,7 +74,7 @@ describe('choisir une ligne au sol', () => {
 
 describe('copies locales de l’outil (le bloc « room » du jeu ne gagne aucun export)', () => {
   it('reprennent les limites et les couleurs du schéma', () => {
-    expect(LINE_LIMITS).toEqual(ROUTE_LIMITS);
+    expect(ROUTE_LIMITS).toMatchObject(LINE_LIMITS);
     for (const color of ROUTE_COLORS) expect(ROUTE_HEX[color]).toMatch(/^#/);
   });
 });

@@ -1,10 +1,10 @@
 # 55 — Câbles et tuyaux : tracés en 3D sur le socle des lignes au sol
 
-Date : 2026-12-07. Statut : **étude, rien n'est codé**. Décision : [ADR 0130](adr/0130-cables-et-tuyaux.md) (proposé). Socle : [docs/54](54-lignes-au-sol.md) et [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
+Date : 2026-12-07. Statut : **lot T0 implémenté et testé** (unitaire, navigateur en rendu logiciel), non qualifié sur matériel ; T1 à T3 restent à faire. Décision : [ADR 0130](adr/0130-cables-et-tuyaux.md) (accepté). Socle : [docs/54](54-lignes-au-sol.md) et [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
 
 Deuxième famille du système de **tracés**, après les lignes au sol (lots L0 à L3 faits). Les câbles et les tuyaux sont du **décor** dans un premier temps. Le format prévoit qu'un câble puisse plus tard montrer une liaison de signal (§ 8).
 
-Tous les chiffres sont des **estimations**. Le lot T0 les remplacera par des mesures sur une scène de qualification.
+Les chiffres marqués « mesuré » viennent du lot T0, sur la scène de qualification « Câbles et tuyaux » du Lab ; les autres sont des estimations.
 
 ## 1. Ce qu'on veut
 
@@ -19,11 +19,11 @@ Tous les chiffres sont des **estimations**. Le lot T0 les remplacera par des mes
 | Déjà fait (L0–L3) | Repris tel quel | Nouveau pour les tubes |
 |---|---|---|
 | Tableau `routes`, champ `profile` | oui | profils `cable` et `pipe`, points en 3D |
-| Module de rendu chargé à la demande | oui, même chargeur | générateur de tubes, dans un second module à la demande |
+| Module de rendu chargé à la demande | oui, même chargeur et même module | générateur de tubes, dans ce module (§ 9) |
 | Un maillage, couleurs par sommet, un matériau | oui | matériau sans décalage de profondeur (§ 4.3) |
 | Outil « Ligne au sol » (`T`), barre, poignées, commit de l'éditeur | oui | choix du profil dans la barre, clic sur toute surface avec sa normale |
 | Export du jeu sans données d'édition | oui | rien à retirer : un tube n'a pas d'ancres séparées |
-| Évitement A\* au sol | **non** | pas d'évitement en 3D (§ 6.4) |
+| Évitement A\* au sol | **non** | pas d'évitement en 3D (§ 6) |
 
 ## 3. Données
 
@@ -36,7 +36,8 @@ Deux nouveaux profils dans `routes`, en schéma **v56** (migration v55 → v56 i
   "color": "black",            // palette fermée des câbles (§ 3.1)
   "radius": 0.012,             // 5 mm à 3 cm
   "sag": 0.15,                 // 0 à 0,5 : creux entre deux attaches, en part de la portée
-  "points": [[x, y, z], ...]   // 2 à 32 points, posés sur une surface et décalés du rayon
+  "points": [[x, y, z, face], ...] // 2 à 32 points : le centre, à un rayon de la surface,
+                                   // et la face (1 à 6 : +x, −x, +y, −y, +z, −z), absente en l'air
 }
 {
   "id": "pipe-1",
@@ -63,23 +64,28 @@ Comme pour les lignes, des **palettes fermées**. Elles garantissent un contrast
 
 ### 4.1 Géométrie
 
-Un tube est une suite d'**anneaux** reliés par des quadrilatères. Le nombre d'anneaux dépend de la courbure : une portée droite n'en a que 2.
+Un tube est une suite d'**anneaux** reliés par des quadrilatères. Une portée droite n'a que 2 anneaux. Quatre règles le gardent léger (décidées avec l'auteur après l'étude, qui comptait environ 6 000 triangles pour la salle chargée) :
 
-| Élément | Côtés | Triangles |
-|---|---|---|
-| Portée droite de câble | 5 | 10 |
-| Portée de câble qui pend (environ 6 anneaux) | 5 | 50 |
-| Portée droite de tuyau | 8 | 16 |
-| Coude de tuyau à 90° (3 anneaux de plus) | 8 | 48 |
-| Collier de tuyau | 8 | 32 |
-| Câble de 8 m sur 5 points | 5 | environ 250 |
-| Tuyau de 6 m, 4 coudes, 6 colliers | 8 | environ 400 |
-| **Salle chargée : 15 câbles et 6 tuyaux** | | **environ 6 000** |
+1. **Contre une surface, seule la moitié visible.** Une portée dont les deux points sont sur la même face (le 4e nombre du point) et qui la longe n'a que sa moitié tournée vers la pièce. Ses bords sont posés sur la surface : rien ne se voit dessous. Un câble y devient une arête de 2 faces, dont les normales le font paraître rond.
+2. **Peu de côtés** : 3 pour un câble en l'air, 6 pour un tuyau. Les normales sont lissées autour du tube.
+3. **Des anneaux seulement où le tube tourne.** Un câble qui pend a autant de segments qu'il en faut pour rester à 3 mm de sa parabole (au plus 6). Un coude de tuyau a 2 segments.
+4. **Pas de bouchon** au bout qui entre dans sa surface : ce bout est prolongé d'un rayon et la touche.
 
-- **Câble** : courbe de Catmull-Rom centripète qui passe par les points, plus un creux parabolique entre deux points (`sag` × portée horizontale ; aucun creux sur une portée verticale). Le nombre d'anneaux d'une portée suit l'angle parcouru : au plus 8.
-- **Tuyau** : segments droits, et un coude en arc de rayon 1,5 × diamètre à chaque point intérieur. Si deux points sont trop proches pour le coude, le coude rétrécit.
-- **Bouts** : ils s'enfoncent de leur rayon dans la surface où ils sont posés, donc pas de bouchon. Un bout qui ne touche rien a un bouchon simple (côtés − 2 triangles).
-- Normales lissées le long du tube et autour de lui. Pas de texture, pas d'UV.
+| Élément (mesuré) | Triangles |
+|---|---|
+| Câble droit en l'air (3 côtés, 2 bouchons) | 8 |
+| Câble plaqué : une portée et ses deux bouts | 6 |
+| Câble de 2 m qui pend de 30 cm | 38 |
+| Tuyau droit en l'air (6 côtés, 2 bouchons) | 20 |
+| Tuyau en L en l'air | 56 |
+| Tuyau en L plaqué au mur | 28 |
+| Collier sur un tuyau plaqué | 4 |
+| **Salle chargée : 15 câbles et 6 tuyaux** | **776** |
+
+- **Câble** : il passe par les points cliqués, avec un angle vif à chaque point, comme un câble tenu par un clip. Une portée en l'air pend d'un creux parabolique, `sag` × sa portée horizontale ; une portée presque verticale pend droit. L'étude prévoyait une courbe de Catmull-Rom : elle aurait demandé des anneaux le long des murs pour un gain invisible.
+- **Tuyau** : segments droits, et un coude en arc de rayon 1,5 × diamètre à chaque point intérieur. Si deux points sont trop proches pour le coude, le coude rétrécit. Le coude est plaqué si les deux portées le sont sur la même face.
+- **Câble de terre** : vert, avec une bande jaune portée par les couleurs de ses sommets, sans triangle de plus.
+- Pas de texture, pas d'UV.
 
 ### 4.2 Appels de dessin
 
@@ -94,20 +100,19 @@ Le matériau des lignes au sol a un décalage de profondeur (`polygonOffset`) po
 ### 4.4 Profils de qualité
 
 - Le trajet, la couleur et le rayon ne changent jamais avec le profil.
-- Si les mesures le demandent, le profil Éco passe à 4 côtés pour les câbles et à 6 pour les tuyaux : environ −30 % de triangles.
+- À 776 triangles pour la salle chargée (2,6 % du budget Éco de 30 000), le profil Éco ne réduit rien.
 
-### 4.5 Coût estimé
+### 4.5 Coût mesuré (lot T0)
 
-| Poste | Estimation |
+| Poste | Mesure |
 |---|---|
-| Appels de dessin | +1 par niveau avec des tubes |
-| Triangles | environ 6 000 pour une salle chargée (20 % du budget Éco de 30 000) |
-| Mémoire GPU | environ 150 ko pour la salle chargée (géométrie indexée) |
-| Processeur, chargement | moins de 2 ms pour la salle chargée |
+| Appels de dessin | **+1** par niveau avec des tubes (navigateur, scène du Lab) |
+| Triangles | **776** pour la salle chargée de 15 câbles et 6 tuyaux |
+| Processeur, chargement | **0,8 ms** médiane pour la salle chargée (Node, 30 essais) |
 | Processeur, image | rien |
-| Module de rendu, à la demande | environ 2,5 ko gz, seulement si le niveau a des tubes |
-| Premier téléchargement du jeu | environ +0,3 ko gz pour le schéma (§ 7) |
-| Studio | environ 4 ko gz, dans le module d'édition du Lab |
+| Module des tracés, à la demande | **+2,45 ko gz** pour les tubes (0,96 → 3,4 ko), chargé seulement si le niveau a des tracés |
+| Schéma complet des tracés | 1,3 ko gz, à la demande, partagé avec le Studio |
+| Premier téléchargement du jeu | **401,7 → 401,5 ko gz** (§ 7) |
 
 ## 5. L'outil dans « Construire »
 
@@ -151,17 +156,18 @@ Ce sont les gestes des lignes au sol :
 - **Évitement automatique en 3D** : il demanderait une grille en volume, chère pour un gain faible. Les tubes suivent les murs, où il y a peu d'obstacles, et l'auteur choisit le trajet point par point.
 - **Chemins de câbles** (profil en U plat) : c'est un troisième profil, à faire après les mesures de T0.
 
-## 7. Paquet du jeu
+## 7. Paquet du jeu : la validation des tracés hors du premier téléchargement
 
-Le jeu est à **401,7 ko gz** pour un plafond de 402 ko (ADR 0129). Le schéma des tubes ajouterait environ 0,3 ko au premier téléchargement. Deux voies sont possibles :
+Décidé avec l'auteur (voie B de l'étude, ADR 0130) :
 
-- **A. Garder la validation des tracés dans le schéma de la salle**, et relever le plafond de 1 ko par un ADR.
-- **B. Valider les tracés dans le module de rendu chargé à la demande** (recommandé).
-  - Dans le jeu, le schéma de la salle n'accepte que des objets `{ id, profile }` dans `routes`, sans les détailler.
-  - Le module à la demande valide chaque tracé avec le schéma complet avant de le dessiner. Un tracé invalide est ignoré et signalé dans la console, comme les autres erreurs de contenu.
-  - Le Studio garde la validation complète : à l'import, dans la vérification du niveau et à l'export.
-  - On gagne environ 0,4 ko gz, le schéma actuel des lignes au sol, au lieu d'en perdre 0,3. Le jeu redescend vers 401,3 ko.
-  - C'est toujours une validation à la frontière : avant tout usage des données.
+- Le schéma de la salle (`room.ts`) n'accepte dans `routes` que des objets `{ id, profile }`, au plus 32.
+- Le schéma complet des trois profils est dans `content/route-schema.ts`. Il est lu avant tout usage d'un tracé :
+  - par le module de rendu chargé à la demande, qui ne dessine pas un tracé invalide et le signale dans la console ;
+  - par le Studio : la vérification du niveau donne une erreur par tracé invalide, et l'outil « Ligne au sol » ne lit que les lignes valides.
+- `routesOf` donne les tracés valides, valeurs par défaut appliquées ; `routeIssues` donne les erreurs : schéma, identifiants en double, points à moins de 2 cm.
+- Le schéma JSON du Studio remet le schéma complet des tracés à sa place.
+- **Mesuré** : le jeu passe de 401,7 à **401,5 ko gz**, au lieu des 401,3 estimés. Le schéma des lignes au sol était plus petit que prévu.
+- Un niveau avec un tracé invalide s'ouvre quand même dans le jeu, sans ce tracé. Avant, il était refusé.
 
 ## 8. Plus tard : ports et câbles de signal
 
@@ -174,9 +180,11 @@ Le jeu est à **401,7 ko gz** pour un plafond de 402 ko (ADR 0129). Le schéma d
 
 | Module | Côté | Rôle |
 |---|---|---|
-| `content/room.ts`, `room-migrations.ts` | partagé | profils `cable` et `pipe`, v56 |
-| `rendering/tube-mesh.ts` | jeu, à la demande | générateur pur, sans Three.js : anneaux, Catmull-Rom et creux, coudes, colliers, bouts |
-| `rendering/tubes.ts` | jeu, à la demande | maillage Three.js et matériau ; chargé seulement si le niveau a un tube |
+| `content/room.ts`, `room-migrations.ts` | jeu | `routes` réduit à `{ id, profile }`, v56 |
+| `content/route-schema.ts` | à la demande, partagé avec le Studio | schéma des trois profils, `routesOf`, `routeIssues` |
+| `rendering/tube-mesh.ts` | jeu, à la demande | générateur pur, sans Three.js : demi-tubes plaqués, anneaux, creux, coudes, colliers, bouts |
+| `rendering/floor-lines.ts` | jeu, à la demande | valide les tracés, puis dessine les lignes et les tubes (un maillage et un matériau pour les tubes) |
+| `content/tubes-lab.ts` | Lab | scène de qualification « Câbles et tuyaux » |
 | `content/tube-route.ts` | Studio | pur : clic sur une surface avec sa normale, décalage, contrainte d'axe, test de clic sur un tube |
 | `apps/floor-line-tool.ts` → outil « Tracé » | Studio | profils dans la barre, poignées en 3D |
 
@@ -184,7 +192,7 @@ Le jeu est à **401,7 ko gz** pour un plafond de 402 ko (ADR 0129). Le schéma d
 
 | Lot | Contenu | Tests |
 |---|---|---|
-| **T0** | Schéma v56 et migration, validation (§ 7), générateur de tubes, rendu à la demande, scène de qualification du Lab | Unitaires : triangles par cas, portée droite en 2 anneaux, coudes sans retournement, déterminisme, limites du schéma ; navigateur : la scène compte 1 appel de dessin pour les tubes, la salle tient sans leur module. **Mesures** : triangles, temps de génération, ko gz |
+| **T0** ✅ | Schéma v56 et migration, validation (§ 7), générateur de tubes, rendu à la demande, scène de qualification du Lab | Unitaires : triangles par cas, portée droite en 2 anneaux, coudes sans retournement, déterminisme, limites du schéma ; navigateur : la scène compte 1 appel de dessin pour les tubes, la salle tient sans leur module. **Mesuré** : 776 triangles, 0,8 ms, +2,45 ko gz à la demande, jeu −0,2 ko (§ 4.5) |
 | **T1** | Outil « Tracé » : profils, clic sur surface et normale, tuyaux à 90°, mou, poignées, insertion, annulation | Unitaires de `tube-route` ; navigateur : poser un câble sur un mur et un plafond, un tuyau à 90°, glisser un point, annuler |
 | **T2** | Avertissement « tuyau sur le trajet du robot », affichage dans le plan 2D et ligne « tracés » du Resource Monitor (avec L4) | Unitaires et navigateur |
 | **T3** | Ports des objets du kit ; tuyaux solides (une boîte par segment droit) ; câbles de signal, plafond de 8, test de lisibilité | À détailler après les mesures de T0 |

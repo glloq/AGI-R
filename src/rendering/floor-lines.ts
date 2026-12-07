@@ -1,6 +1,8 @@
 import * as T from 'three';
-import type { Entity, Route } from '../content/room';
+import type { Entity, RouteData } from '../content/room';
+import { isFloorLine, isTube, routesOf } from '../content/route-schema';
 import { floorLinesMesh, type GroundRules, type LineMesh } from './floor-line-mesh';
+import { tubesMesh } from './tube-mesh';
 
 /**
  * The floor lines of a room as one mesh (docs/54 § 4.2, ADR 0128): vertex colours, one material,
@@ -10,19 +12,31 @@ import { floorLinesMesh, type GroundRules, type LineMesh } from './floor-line-me
  * that offset is why the lines stay out of the merged static batches. They take the shadows of
  * the room and cast none; the room mask (`room-mask.ts`) lights each part by its own room. A line
  * across a floor hatch is cut there: that piece is a mesh of its own that moves with the hatch.
+ *
+ * The cables and pipes of the level (docs/55, ADR 0130) are one more mesh, with a material of its
+ * own: the lines' depth offset would pull a tube in front of the wall it goes into. The routes are
+ * checked here against their schema (`route-schema.ts`, kept out of the game's first download):
+ * one that fails it is not drawn, and the console says so.
  */
-export function buildFloorLines(routes: readonly Route[], entities: readonly Entity[], rules: GroundRules, parent?: T.Object3D, canvas?: HTMLElement, supportOf: (id: string) => Support | undefined = () => undefined): FloorLines | undefined {
-  const built = floorLinesMesh(routes, entities, rules);
-  const triangles = built.triangles + built.movers.reduce((sum, item) => sum + item.mesh.triangles, 0);
-  // Diagnostic for tests: the triangles of the level's lines, on the canvas when given.
-  if (canvas) canvas.dataset.floorLines = String(triangles);
+export function buildFloorLines(routes: readonly RouteData[], entities: readonly Entity[], rules: GroundRules, parent?: T.Object3D, canvas?: HTMLElement, supportOf: (id: string) => Support | undefined = () => undefined): FloorLines | undefined {
+  const valid = routesOf(routes);
+  if (valid.length < routes.length) console.warn(`Tracés ignorés : ${routes.length - valid.length} ne respectent pas leur schéma (docs/55).`);
+  const built = floorLinesMesh(valid.filter(isFloorLine), entities, rules);
+  const tubes = tubesMesh(valid.filter(isTube));
+  const lineTriangles = built.triangles + built.movers.reduce((sum, item) => sum + item.mesh.triangles, 0);
+  const triangles = lineTriangles + tubes.triangles;
+  // Diagnostic for tests: the triangles of the level's lines and of its tubes, on the canvas when given.
+  if (canvas) {
+    canvas.dataset.floorLines = String(lineTriangles);
+    canvas.dataset.tubes = String(tubes.triangles);
+  }
   if (!triangles) return undefined;
   const material = new T.MeshStandardMaterial({
     vertexColors: true, roughness: 0.8, metalness: 0,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
   material.name = 'floor-lines';
-  const meshOf = (mesh: LineMesh, name: string) => {
+  const meshOf = (mesh: LineMesh, name: string, shared: T.Material = material) => {
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.BufferAttribute(mesh.positions, 3));
     geometry.setAttribute('normal', new T.BufferAttribute(mesh.normals, 3));
@@ -30,7 +44,7 @@ export function buildFloorLines(routes: readonly Route[], entities: readonly Ent
     geometry.setIndex(new T.BufferAttribute(mesh.indices, 1));
     geometry.computeBoundingSphere();
     geometry.computeBoundingBox();
-    const object = new T.Mesh(geometry, material);
+    const object = new T.Mesh(geometry, shared);
     object.name = name;
     object.castShadow = false;
     object.receiveShadow = true;
@@ -39,6 +53,8 @@ export function buildFloorLines(routes: readonly Route[], entities: readonly Ent
   };
   const level = built.triangles ? meshOf(built, 'floor-lines') : undefined;
   level?.updateMatrix();
+  const tubeMesh = tubes.triangles ? meshOf(tubes, 'tubes', new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, name: 'tubes' })) : undefined;
+  tubeMesh?.updateMatrix();
   const movers = built.movers.flatMap(({ id, mesh }) => {
     const support = supportOf(id);
     if (!support) return [];
@@ -48,7 +64,7 @@ export function buildFloorLines(routes: readonly Route[], entities: readonly Ent
   });
   const up = new T.Vector3();
   const lines: FloorLines = {
-    meshes: [...(level ? [level] : []), ...movers.map(item => item.mesh)],
+    meshes: [...(level ? [level] : []), ...movers.map(item => item.mesh), ...(tubeMesh ? [tubeMesh] : [])],
     movers,
     triangles,
     follow() {
@@ -88,7 +104,7 @@ export interface Support {
  * the support's rest; `follow`, called by the view every frame it draws, moves it with the support.
  */
 export interface FloorLines {
-  /** Every mesh: the level's, then one per moving support. */
+  /** Every mesh: the level's lines, one per moving support, then the level's tubes. */
   readonly meshes: readonly T.Mesh[];
   readonly movers: readonly { readonly id: string; readonly mesh: T.Mesh; turn: number }[];
   readonly triangles: number;
@@ -107,5 +123,6 @@ export function disposeFloorLines(lines: FloorLines) {
     mesh.removeFromParent();
     mesh.geometry.dispose();
   }
-  (meshes[0]?.material as T.Material | undefined)?.dispose();
+  // The lines' material (shared by the pieces on moving supports) and the tubes'.
+  for (const material of new Set(meshes.map(mesh => mesh.material as T.Material))) material.dispose();
 }

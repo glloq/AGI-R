@@ -1,4 +1,5 @@
-import type { Entity, Route } from '../content/room';
+import type { Entity } from '../content/room';
+import type { FloorLine } from '../content/route-schema';
 import type * as terrain from '../runtime/terrain';
 
 /**
@@ -156,7 +157,7 @@ function subtract(from: number, to: number, gaps: readonly (readonly [number, nu
 }
 
 /** Arrow heads along the path, each within one segment and a width away from its corners. */
-function arrowsOf(route: Route, path: Path): { from: number; to: number; reversed: boolean }[] {
+function arrowsOf(route: FloorLine, path: Path): { from: number; to: number; reversed: boolean }[] {
   if (route.arrows === 'none') return [];
   const size = Math.max(0.12, route.width * 2.5);
   const margin = route.width;
@@ -189,7 +190,7 @@ function arrowsOf(route: Route, path: Path): { from: number; to: number; reverse
 }
 
 /** The polygons of a route's style, in the path's frame. */
-export function routeShapes(route: Route): Shape[] {
+export function routeShapes(route: FloorLine): Shape[] {
   const path = pathOf(route.points);
   const half = route.width / 2;
   const color = linear(ROUTE_HEX[route.style === 'hazard' ? 'yellow' : route.color]);
@@ -278,7 +279,7 @@ export function terrainOf(entities: readonly Entity[], rules: GroundRules): Terr
 }
 
 /** The movers some line crosses, in order of their ids, at most `MAX_MOVERS`; the others are not painted on. */
-function crossedMovers(routes: readonly Route[], movers: readonly Entity[]): Entity[] {
+function crossedMovers(routes: readonly FloorLine[], movers: readonly Entity[]): Entity[] {
   const crossed = movers.filter(entity => routes.some(route => route.points.some((point, i) => {
     if (i === 0) return false;
     const previous = route.points[i - 1]!;
@@ -457,7 +458,7 @@ class Builder {
  * Adds one route: its shapes cut by the ground pieces, and their risers. A piece on a moving
  * support goes to that support's builder; the line stops at the edge of the lid (no riser).
  */
-function addRoute(builderOf: (mover?: string) => Builder, route: Route, terrain: Terrain) {
+function addRoute(builderOf: (mover?: string) => Builder, route: FloorLine, terrain: Terrain) {
   const path = pathOf(route.points);
   if (path.length <= 0) return;
   const shapes = routeShapes(route);
@@ -504,7 +505,7 @@ export interface LinesMesh extends LineMesh { readonly movers: readonly { readon
  * The mesh of every floor line of a room, on the ground its entities make (as authored), and the
  * pieces painted on its moving supports, one mesh each, in the level's frame at the supports' rest.
  */
-export function floorLinesMesh(routes: readonly Route[], entities: readonly Entity[], rules: GroundRules): LinesMesh {
+export function floorLinesMesh(routes: readonly FloorLine[], entities: readonly Entity[], rules: GroundRules): LinesMesh {
   const lines = routes.filter(route => route.profile === 'floor-line');
   const all = terrainOf(entities, rules);
   const terrain = { ...all, movers: crossedMovers(lines, all.movers) };
@@ -517,4 +518,4 @@ export function floorLinesMesh(routes: readonly Route[], entities: readonly Enti
 }
 
 /** Length of a route along its points (m). */
-export const routeLength = (route: Pick<Route, 'points'>) => pathOf(route.points).length;
+export const routeLength = (route: Pick<FloorLine, 'points'>) => pathOf(route.points).length;

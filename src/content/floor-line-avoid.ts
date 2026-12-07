@@ -1,6 +1,7 @@
 import { worldBox } from './collision-bodies';
 import { legsOf, withLegs, type P2, type Router } from './floor-line-route';
-import type { Entity, Room, Route } from './room';
+import type { Entity, Room } from './room';
+import { floorLinesOf, type FloorLine } from './route-schema';
 
 /**
  * Avoidance of furniture for floor lines (docs/54 § 6, lot L2), in the Studio only: the game reads
@@ -335,10 +336,11 @@ function crosses(points: readonly P2[], box: Rect) {
 }
 
 /** Lines that pass under an obstacle: one entry per line and obstacle (the level checks warn). */
-export function routeCrossings(room: Pick<Room, 'entities' | 'routes'>): { route: Route; obstacle: Obstacle }[] {
-  if (!room.routes?.length) return [];
+export function routeCrossings(room: Pick<Room, 'entities' | 'routes'>): { route: FloorLine; obstacle: Obstacle }[] {
+  const lines = floorLinesOf(room.routes);
+  if (!lines.length) return [];
   const field = fieldOf(room.entities);
-  return room.routes.flatMap(route => field.obstacles.filter(item => crosses(route.points, item)).map(obstacle => ({ route, obstacle })));
+  return lines.flatMap(route => field.obstacles.filter(item => crosses(route.points, item)).map(obstacle => ({ route, obstacle })));
 }
 
 const changedRects = (previous: readonly Entity[], next: readonly Entity[]) => {
@@ -364,23 +366,25 @@ const overlap = (a: Rect, b: Rect) => a.minX < b.maxX && b.minX < a.maxX && a.mi
  * checks then warn that the line passes under the object). Returns `next` itself when nothing changed.
  */
 export function reroute(previous: Pick<Room, 'entities'>, next: Room): Room {
-  if (!next.routes?.some(route => route.avoid) || previous.entities === next.entities) return next;
+  const lines = new Map(floorLinesOf(next.routes).filter(line => line.avoid).map(line => [line.id, line]));
+  if (!next.routes || !lines.size || previous.entities === next.entities) return next;
   const changed = changedRects(previous.entities, next.entities);
   if (!changed.length) return next;
   const field = fieldOf(next.entities);
   let touched = false;
-  const routes = next.routes.map(route => {
-    if (!route.avoid) return route;
+  const routes = next.routes.map(raw => {
+    const route = lines.get(raw.id);
+    if (!route) return raw;
     const legs = legsOf(route);
     // Where its legs may go: round its anchors and its current points, grown by the search margin.
     const all = bounds([...legs.anchors, ...route.points].map(([x, z]) => ({ minX: x, maxX: x, minZ: z, maxZ: z })))!;
     const reach = { minX: all.minX - AVOID.margin, maxX: all.maxX + AVOID.margin, minZ: all.minZ - AVOID.margin, maxZ: all.maxZ + AVOID.margin };
-    if (!changed.some(rect => overlap(rect, reach))) return route;
+    if (!changed.some(rect => overlap(rect, reach))) return raw;
     const router = avoidRouter(field, route.width);
     // A leg with no passage keeps its current path: computed again, it would only go straight.
     const keep = (from: P2, to: P2, first?: 'x' | 'z') => router(from, to, first) ?? pathBetween(route, from, to);
     const rerouted = withLegs(route, legs, keep);
-    if (JSON.stringify(rerouted.points) === JSON.stringify(route.points)) return route;
+    if (JSON.stringify(rerouted.points) === JSON.stringify(route.points)) return raw;
     touched = true;
     return rerouted;
   });
@@ -388,7 +392,7 @@ export function reroute(previous: Pick<Room, 'entities'>, next: Room): Room {
 }
 
 /** The current points of a route after `from` up to `to` (two of its anchors, in order). */
-function pathBetween(route: Pick<Route, 'points'>, from: P2, to: P2): P2[] | undefined {
+function pathBetween(route: Pick<FloorLine, 'points'>, from: P2, to: P2): P2[] | undefined {
   const same = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.02;
   const start = route.points.findIndex(point => same(point, from));
   if (start < 0) return undefined;

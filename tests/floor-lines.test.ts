@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
-import { ROOM_SCHEMA_VERSION, routeSchema, type Entity, type Route } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION, type Entity } from '../src/content/room';
+import { floorLineSchema as routeSchema, floorLinesOf, routeIssues, routesOf, type FloorLine as Route } from '../src/content/route-schema';
+import { levelIssues } from '../src/content/level-checks';
 import { roomSchema, migrateRoom } from '../src/content/room-migrations';
 import { gameLevel } from '../src/content/game-export';
 import { floorLinesMesh as generate, isMover, LINE_LIFT, MAX_MOVERS, routeLength, routeShapes } from '../src/rendering/floor-line-mesh';
@@ -31,12 +33,12 @@ const area = (mesh: ReturnType<typeof floorLinesMesh>) => {
   return total;
 };
 
-describe('schéma des tracés (v55)', () => {
-  it('une salle v54 passe en v55 sans autre changement', () => {
+describe('schéma des tracés (v55, v56)', () => {
+  it('une salle v54 passe en v56 sans autre changement', () => {
     const shell = createClosedRoom('old', 'Ancienne', { width: 4, depth: 4, height: 2.4 });
     const old = { ...shell, schemaVersion: 54 };
-    expect(ROOM_SCHEMA_VERSION).toBe(55);
-    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 55 });
+    expect(ROOM_SCHEMA_VERSION).toBe(56);
+    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 56 });
   });
 
   it('valeurs par défaut, palette fermée et limites', () => {
@@ -47,14 +49,25 @@ describe('schéma des tracés (v55)', () => {
     expect(routeSchema.safeParse({ id: 'x', profile: 'floor-line', width: 0.5, points: [[0, 0], [1, 0]] }).success).toBe(false);
   });
 
-  it('refuse deux identifiants identiques et un tronçon de moins de 2 cm', () => {
+  it('la salle ne vérifie que l’identifiant et le profil ; route-schema refuse le reste, sans le dessiner', () => {
     const shell = createClosedRoom('lines', 'Lignes', { width: 4, depth: 4, height: 2.4 });
-    const twice = roomSchema.safeParse({ ...shell, routes: [route({ points: [[0, 0], [1, 0]] }), route({ points: [[0, 1], [1, 1]] })] });
-    expect(twice.success).toBe(false);
-    expect(JSON.stringify(twice.error)).toContain('identifiant');
-    const short = roomSchema.safeParse({ ...shell, routes: [route({ points: [[0, 0], [0.01, 0], [1, 0]] })] });
-    expect(short.success).toBe(false);
-    expect(JSON.stringify(short.error)).toContain('2 cm');
+    // The room's own schema: an id and a profile (ADR 0130), the rest is read later.
+    expect(roomSchema.safeParse({ ...shell, routes: [{ id: 'a', profile: 'floor-line', color: 'pink' }] }).success).toBe(true);
+    expect(roomSchema.safeParse({ ...shell, routes: [{ profile: 'floor-line' }] }).success).toBe(false);
+    expect(roomSchema.safeParse({ ...shell, routes: [{ id: 'A b', profile: 'floor-line' }] }).success).toBe(false);
+    // Two lines with one id: the second is wrong, and left out.
+    const twice = [route({ points: [[0, 0], [1, 0]] }), route({ points: [[0, 1], [1, 1]] })];
+    expect(routeIssues(twice).map(issue => issue.message).join()).toContain('identifiant');
+    expect(routesOf(twice)).toHaveLength(1);
+    const short = [route({ points: [[0, 0], [0.01, 0], [1, 0]] })];
+    expect(routeIssues(short)[0]!.message).toContain('2 cm');
+    expect(routesOf(short)).toEqual([]);
+    const pink = [{ id: 'rose', profile: 'floor-line', color: 'pink', points: [[0, 0], [1, 0]] }];
+    expect(routeIssues(pink)[0]!.message).toMatch(/^Cette ligne au sol n’est pas valide/);
+    expect(routesOf(pink)).toEqual([]);
+    // The level checks say it: an error, as for any other content.
+    const room = roomSchema.parse({ ...shell, routes: pink });
+    expect(levelIssues(room).some(issue => issue.severity === 'error' && issue.text.startsWith('Tracé 1'))).toBe(true);
   });
 
   it('l’export du jeu retire les ancres et l’évitement, garde le chemin', () => {
@@ -205,14 +218,14 @@ describe('scène de qualification « Lignes au sol »', () => {
     expect(room.routes).toHaveLength(7);
     expect(new Set(room.routes!.map(item => item.color))).toEqual(new Set(['yellow', 'white', 'green', 'red', 'blue', 'orange']));
     const started = performance.now();
-    const mesh = floorLinesMesh(room.routes!, room.entities);
+    const mesh = floorLinesMesh(floorLinesOf(room.routes), room.entities);
     const elapsed = performance.now() - started;
     expect(mesh.triangles).toBeGreaterThan(0);
     expect(mesh.triangles).toBeLessThan(4000);
     // Measured in Node, recorded in docs/STATUS.md; the bound only catches a runaway.
     expect(elapsed).toBeLessThan(50);
     // The yellow line goes up the ramp, over the landing and down the stairs.
-    const yellow = floorLinesMesh([room.routes![0]!], room.entities);
+    const yellow = floorLinesMesh([floorLinesOf(room.routes)[0]!], room.entities);
     expect(Math.max(...heights(yellow))).toBeCloseTo(0.3 + LINE_LIFT, 6);
   });
 });
@@ -261,7 +274,7 @@ describe('supports mobiles : trappes (lot L3)', () => {
   it('scène de qualification : la ligne jaune passe sur la trappe', async () => {
     const { floorLinesLabRoom } = await import('../src/content/floor-lines-lab');
     const room = floorLinesLabRoom();
-    const mesh = floorLinesMesh(room.routes!, room.entities);
+    const mesh = floorLinesMesh(floorLinesOf(room.routes), room.entities);
     expect(mesh.movers.map(item => [item.id, item.mesh.triangles])).toEqual([['trappe', 5]]);
     expect(mesh.triangles).toBe(178);
   });

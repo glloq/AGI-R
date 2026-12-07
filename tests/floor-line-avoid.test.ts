@@ -3,7 +3,8 @@ import { avoidLeg, avoidRouter, clearAnchor, fieldOf, GROUND, isObstacle, rerout
 import { legsOf, withLegs, type P2 } from '../src/content/floor-line-route';
 import { floorLinesLabRoom } from '../src/content/floor-lines-lab';
 import { levelIssues } from '../src/content/level-checks';
-import { routeSchema, type Entity, type Route } from '../src/content/room';
+import type { Entity } from '../src/content/room';
+import { floorLineSchema as routeSchema, type FloorLine as Route } from '../src/content/route-schema';
 import { terrainOf } from '../src/rendering/floor-line-mesh';
 import * as terrain from '../src/runtime/terrain';
 
@@ -161,7 +162,7 @@ describe('recalcul quand un meuble bouge', () => {
     const next = reroute(room, { ...(room as object), entities: moved } as never);
     expect(next.routes![0]!.points).toEqual([[-3, 0], [3, 0]]);
     // The legs stay the same: two anchors, one leg, not straight.
-    expect(legsOf(next.routes![0]!)).toEqual({ anchors: [[-3, 0], [3, 0]], straight: [false] });
+    expect(legsOf(next.routes![0]! as unknown as Route)).toEqual({ anchors: [[-3, 0], [3, 0]], straight: [false] });
     const far = [...entities, box('loin', [20, 21], [20, 21])];
     const same = { ...(room as object), entities: far } as never;
     expect(reroute(room, same)).toBe(same);

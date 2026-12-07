@@ -1,6 +1,6 @@
 # ADR 0130 — Câbles et tuyaux : tubes générés, un appel de dessin, validation à la demande
 
-Date : 2026-12-07. Statut : **proposé**. Étude : [docs/55](../55-cables-et-tuyaux.md). Suite de l'[ADR 0128](0128-traces-et-lignes-au-sol.md) (lignes au sol).
+Date : 2026-12-07. Statut : **accepté** (décisions de l'auteur : voie B, palettes fermées, décor sans collision, demi-tubes plaqués). Lot T0 implémenté et testé (unitaire, navigateur en rendu logiciel), non qualifié sur matériel. Étude : [docs/55](../55-cables-et-tuyaux.md). Suite de l'[ADR 0128](0128-traces-et-lignes-au-sol.md) (lignes au sol).
 
 ## Contexte
 
@@ -13,10 +13,14 @@ On veut maintenant des câbles et des tuyaux qui courent sur toutes les surfaces
 - docs/03 : 20 i/s, vieux PC, appels de dessin comptés ;
 - premier téléchargement du jeu à 401,7 ko gz pour un plafond de 402 (ADR 0129), objectif 350.
 
-## Décision proposée
+## Décision
 
 1. **Deux profils de tracé, `cable` et `pipe`**, en schéma v56, avec des points en 3D et des palettes de couleurs fermées. Les points enregistrés sont ceux que le jeu dessine.
-2. **Géométrie générée au chargement**, sans texture : anneaux adaptés à la courbure, Catmull-Rom et creux pour les câbles, coudes en arc pour les tuyaux. Les bouts sont enfoncés dans leur surface, sans bouchon.
+2. **Géométrie générée au chargement**, sans texture, avec quatre économies :
+   - contre une surface, seule la moitié visible d'un tube est générée, ses bords posés sur la surface ; chaque point garde sa face (1 à 6) ;
+   - 3 côtés pour un câble en l'air, 6 pour un tuyau ;
+   - des anneaux seulement où le tube tourne : creux parabolique à 3 mm près pour les câbles, coudes de 2 segments pour les tuyaux ;
+   - pas de bouchon au bout qui entre dans sa surface.
 3. **Un maillage et un matériau pour tous les tubes du niveau** : +1 appel de dessin. Il est séparé des lignes au sol, dont le décalage de profondeur ne convient pas à un volume.
 4. **Code chargé à la demande**, seulement si le niveau a un tube.
 5. **Validation des tracés dans ce module à la demande** (docs/55 § 7, voie B). Dans le jeu, le schéma de la salle ne garde des tracés que `id` et `profile`. Le Studio valide tout à l'import, à la vérification et à l'export.
@@ -25,8 +29,9 @@ On veut maintenant des câbles et des tuyaux qui courent sur toutes les surfaces
 
 ## Conséquences
 
-- Une salle chargée (15 câbles, 6 tuyaux) coûte environ 6 000 triangles et 1 appel de dessin. C'est à mesurer au lot T0.
-- La voie B fait baisser le premier téléchargement d'environ 0,4 ko au lieu de l'augmenter. Un tracé invalide dans un niveau du jeu est ignoré, au lieu de faire refuser le niveau.
+- **Mesuré** (T0) : la salle chargée, 15 câbles et 6 tuyaux, coûte **776 triangles** (6 000 estimés sans les économies) et **1 appel de dessin**. Elle est générée en 0,8 ms (médiane en Node).
+- **Mesuré** : la voie B fait passer le premier téléchargement de 401,7 à **401,5 ko gz**. Le module des tracés, chargé à la demande, grossit de 2,45 ko gz, et le schéma complet (1,3 ko gz) est à la demande lui aussi. Un tracé invalide dans un niveau du jeu est ignoré, au lieu de faire refuser le niveau.
+- Le câble passe par ses points avec un angle vif à chacun, au lieu de la courbe de Catmull-Rom prévue : une courbe aurait demandé des anneaux le long des murs pour un gain invisible.
 - Les données d'un tube restent petites : 32 points au plus, environ 300 octets en JSON.
 
 ## Alternatives écartées

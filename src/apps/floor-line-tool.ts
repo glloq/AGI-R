@@ -1,4 +1,5 @@
-import type { Room, Route } from '../content/room';
+import type { Room, RouteData } from '../content/room';
+import { floorLinesOf, type FloorLine } from '../content/route-schema';
 import {
   anchorProblem, arrival, insertAnchor, legAt, legPoints, legsOf, LINE_LIMITS, moveAnchor, newRouteId, removeAnchor, routeAt, tooClose, withLegs, type Legs, type P2,
 } from '../content/floor-line-route';
@@ -9,9 +10,9 @@ import { hitHorizontal, snap } from '../runtime/editor-pick';
 import { icon } from './icons';
 
 type Vec3 = readonly [number, number, number];
-type Color = Route['color'];
-type Style = Route['style'];
-type Arrows = Route['arrows'];
+type Color = FloorLine['color'];
+type Style = FloorLine['style'];
+type Arrows = FloorLine['arrows'];
 type Settings = { color: Color; width: number; style: Style; arrows: Arrows; avoid: boolean };
 type Guide = { readonly points: readonly number[]; readonly color: readonly [number, number, number] };
 
@@ -23,7 +24,7 @@ export interface FloorLineHost {
   ray(x: number, y: number): { origin: readonly number[]; direction: readonly number[] };
   project(point: Vec3): readonly [number, number];
   /** Draws these routes instead of the room's (a preview), or the room's again. */
-  showRoutes(routes: readonly Route[]): void;
+  showRoutes(routes: readonly RouteData[]): void;
   guides(segments: readonly Guide[]): void;
   /** Grid step of the editor (m). */
   grid(): number;
@@ -114,7 +115,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   /** Obstacles of the room (docs/54 § 6), computed again after any change of the room. */
   let obstacles: { room: Room; field: Field } | undefined;
   /** The draft's own points (its anchors), kept while only the pointer moves. */
-  let draftCache: { key: string; room: Room | undefined; route: Route } | undefined;
+  let draftCache: { key: string; room: Room | undefined; route: FloorLine } | undefined;
   /** A hover path took more than 8 ms: until the next click, the preview shows an L. */
   let slow = false;
   /** Under the pointer: a point the line cannot start or turn at (inside a large piece of furniture). */
@@ -123,7 +124,8 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   let notice: string | undefined;
 
   const canvas = () => stage.querySelector('canvas');
-  const routes = () => host.room()?.routes ?? [];
+  // The room's floor lines, valid and with their defaults; its cables and pipes are not this tool's.
+  const routes = () => floorLinesOf(host.room()?.routes);
   const chosen = () => routes().find(route => route.id === selected);
   const current = (): Settings => {
     const route = chosen();
@@ -140,7 +142,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   const noPassage = (width: number) => `Aucun passage de ${Math.round(width * 100)} cm pour un tronçon : il reste en L. Déplacez un point, ou tenez Maj pour un trait droit.`;
 
   /** A route on these legs: round the furniture when it avoids, else in L or straight legs. */
-  function routed<T extends Route>(route: T, legs: Legs): T {
+  function routed<T extends FloorLine>(route: T, legs: Legs): T {
     const shape = route.avoid ? field() : undefined;
     const router = shape ? avoidRouter(shape, route.width) : undefined;
     const result = withLegs(route, legs, router);
@@ -218,13 +220,13 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
    * The route the draft would give with `extra` as its next anchor. Its own legs are computed once
    * per click; only the leg to the pointer is computed as it moves (an L when that took over 8 ms).
    */
-  function draftRoute(extra?: P2): Route | undefined {
+  function draftRoute(extra?: P2): FloorLine | undefined {
     if (!draft) return undefined;
     const anchors = extra ? [...draft.anchors, extra] : draft.anchors;
     if (anchors.length < 2 || tooClose(anchors)) return undefined;
     const key = JSON.stringify([draft, settings]);
     if (draftCache?.key !== key || draftCache.room !== host.room()) {
-      draftCache = { key, room: host.room(), route: routed({ id: 'ligne-en-cours', profile: 'floor-line', ...settings, points: [] } as Route, draft) };
+      draftCache = { key, room: host.room(), route: routed({ id: 'ligne-en-cours', profile: 'floor-line', ...settings, points: [] } as FloorLine, draft) };
     }
     const base = draftCache.route;
     if (!extra) return base;
@@ -240,11 +242,12 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
 
   /** Shows the room's lines, the one being drawn, or a chosen one being dragged. */
   function preview() {
-    const shown = [...routes()];
+    // Every route of the room is shown (its cables and pipes too), the chosen line as dragged.
+    const shown: RouteData[] = [...host.room()?.routes ?? []];
     const route = chosen();
     if (drag?.moved && route) {
       const moved = routed(route, moveAnchor(drag.legs, drag.index, drag.moved));
-      if (!tooClose(moved.points)) shown.splice(shown.indexOf(route), 1, moved);
+      if (!tooClose(moved.points)) shown.splice(shown.findIndex(item => item.id === route.id), 1, moved);
     }
     const pending = draftRoute(hover);
     if (pending) shown.push(pending);
@@ -283,15 +286,16 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     hint.textContent = hint.title = notice ?? (route && !draft ? HINT_SELECTED : HINT_DRAW);
   }
 
-  const length = (route: Pick<Route, 'points'>) => route.points.reduce((sum, point, i) => (i ? sum + Math.hypot(point[0] - route.points[i - 1]![0], point[1] - route.points[i - 1]![1]) : 0), 0);
+  const length = (route: Pick<FloorLine, 'points'>) => route.points.reduce((sum, point, i) => (i ? sum + Math.hypot(point[0] - route.points[i - 1]![0], point[1] - route.points[i - 1]![1]) : 0), 0);
 
   /** Replaces a route of the room (undefined: removes it) through the editor's commit. */
-  function save(id: string, change: (route: Route) => Route | undefined) {
+  function save(id: string, change: (route: FloorLine) => FloorLine | undefined) {
     const room = host.room();
     if (!room) return false;
+    const line = routes().find(route => route.id === id);
     const next = (room.routes ?? []).flatMap(route => {
       if (route.id !== id) return [route];
-      const changed = change(route);
+      const changed = line && change(line);
       return changed ? [changed] : [];
     });
     return host.commit({ ...room, routes: next });
@@ -327,7 +331,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
       hint.textContent = 'Une ligne demande au moins deux points : cliquez au sol pour en poser.';
       return;
     }
-    const route = routed({ id: newRouteId(room.routes ?? []), profile: 'floor-line', ...settings, points: [] } as Route, draft);
+    const route = routed({ id: newRouteId(room.routes ?? []), profile: 'floor-line', ...settings, points: [] } as FloorLine, draft);
     if ((room.routes?.length ?? 0) >= LINE_LIMITS.routes) {
       hint.textContent = `Une salle a au plus ${LINE_LIMITS.routes} lignes au sol.`;
       return;

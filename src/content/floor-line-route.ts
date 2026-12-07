@@ -1,4 +1,4 @@
-import type { Route } from './room';
+import type { FloorLine } from './route-schema';
 
 /**
  * Copy of `LINE_LIMITS` (room.ts): a value import would add exports to the game's room chunk for
@@ -69,7 +69,7 @@ export function routePoints({ anchors, straight }: Legs, router?: Router): [numb
 }
 
 /** The anchors and legs of a stored route. A route written by hand (no anchors): every point is one. */
-export function legsOf(route: Pick<Route, 'points' | 'anchors'>): Legs {
+export function legsOf(route: Pick<FloorLine, 'points' | 'anchors'>): Legs {
   const anchors = route.anchors ?? route.points;
   const straight: boolean[] = [];
   let at = 0;
@@ -83,7 +83,7 @@ export function legsOf(route: Pick<Route, 'points' | 'anchors'>): Legs {
 }
 
 /** A route with these legs: its anchors and the points they give. */
-export function withLegs<T extends Pick<Route, 'points' | 'anchors'>>(route: T, legs: Legs, router?: Router): T {
+export function withLegs<T extends Pick<FloorLine, 'points' | 'anchors'>>(route: T, legs: Legs, router?: Router): T {
   return { ...route, anchors: legs.anchors.map(([x, z]) => [mm(x), mm(z)] as [number, number]), points: routePoints(legs, router) };
 }
 
@@ -105,15 +105,15 @@ function toSegment(p: P2, a: P2, b: P2) {
 }
 
 /** Distance from a ground point to the band of a route (0 on it). */
-export function routeDistance(route: Pick<Route, 'points' | 'width'>, point: P2) {
+export function routeDistance(route: Pick<FloorLine, 'points' | 'width'>, point: P2) {
   let best = Infinity;
   for (let i = 1; i < route.points.length; i++) best = Math.min(best, toSegment(point, route.points[i - 1]!, route.points[i]!).distance);
   return Math.max(0, best - route.width / 2);
 }
 
 /** The route under a ground point, within `tolerance` of its band (the nearest one). */
-export function routeAt(routes: readonly Route[], point: P2, tolerance = 0.03): Route | undefined {
-  let best: { route: Route; distance: number } | undefined;
+export function routeAt(routes: readonly FloorLine[], point: P2, tolerance = 0.03): FloorLine | undefined {
+  let best: { route: FloorLine; distance: number } | undefined;
   for (const route of routes) {
     const distance = routeDistance(route, point);
     if (distance <= tolerance && (!best || distance < best.distance)) best = { route, distance };
@@ -122,7 +122,7 @@ export function routeAt(routes: readonly Route[], point: P2, tolerance = 0.03): 
 }
 
 /** The leg of a route nearest a ground point (where an anchor clicked on the line goes). */
-export function legAt(route: Pick<Route, 'points' | 'anchors'>, point: P2): number {
+export function legAt(route: Pick<FloorLine, 'points' | 'anchors'>, point: P2): number {
   const legs = legsOf(route);
   let best = { leg: 0, distance: Infinity };
   let at = 0;
@@ -163,7 +163,7 @@ export function moveAnchor(legs: Legs, index: number, point: P2): Legs {
 }
 
 /** A free id for a new line: `ligne-1`, `ligne-2`… */
-export function newRouteId(routes: readonly Pick<Route, 'id'>[]) {
+export function newRouteId(routes: readonly Pick<FloorLine, 'id'>[]) {
   const taken = new Set(routes.map(route => route.id));
   let n = 1;
   while (taken.has(`ligne-${n}`)) n++;

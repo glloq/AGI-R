@@ -1,0 +1,352 @@
+import type { Tube, TubePoint } from '../content/route-schema';
+import type { LineMesh } from './floor-line-mesh';
+
+/**
+ * Cables and pipes (v56, docs/55, ADR 0130): tubes generated from the points of a route, without
+ * Three.js (tested in Node). Everything is computed once when a room is built: no texture, no
+ * per-frame work, one mesh for every tube of the level. What keeps them cheap (docs/55 § 4.1):
+ *
+ * - a part laid against a surface (both its points on the same face, running along it) only has
+ *   its visible half, its edges down on the surface: a cable there is a ridge of two faces whose
+ *   normals make it look round, a pipe half of its sides;
+ * - few sides: 3 for a cable in the air, 6 for a pipe;
+ * - rings only where the path turns: a straight part has two, a sagging cable as many as keep
+ *   the curve within 3 mm, a bend of a pipe two segments;
+ * - an end that goes into its surface has no cap.
+ */
+
+type V3 = [number, number, number];
+
+/** Sides of a whole tube; a tube laid against a surface has half of them (at least two). */
+export const TUBE_SIDES = { cable: 3, pipe: 6 } as const;
+/** Largest gap allowed between a sagging cable and its curve (m). */
+export const SAG_TOLERANCE = 0.003;
+/** Most segments of one sagging part of a cable. */
+export const MAX_SAG_SEGMENTS = 6;
+/** Radius of a bend of a pipe, in pipe radii (1.5 diameters, like a standard elbow). */
+export const BEND_RADIUS = 3;
+/** Segments of a bend of a pipe. */
+export const BEND_SEGMENTS = 2;
+/** Distance between two clamps of a pipe (m), their length (m) and their radius (in pipe radii). */
+export const CLAMP = { spacing: 1, length: 0.025, radius: 1.18 } as const;
+
+/** sRGB colours of cables and pipes (docs/55 § 3.1). `earth` is green with a yellow stripe. */
+export const TUBE_HEX = {
+  cable: { black: '#202224', grey: '#8a8f93', red: '#c23a2e', blue: '#2f64b8', yellow: '#e0b62a', earth: '#3f9a46' },
+  pipe: { green: '#3d8f4e', red: '#b8352b', yellow: '#d9ae2c', blue: '#3b74b5', grey: '#80878c', orange: '#d4732a', metal: '#b4bbc0' },
+} as const;
+const EARTH_STRIPE = '#e3c22a';
+
+const linear = (hex: string): V3 => {
+  const channel = (offset: number) => {
+    const value = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return [channel(1), channel(3), channel(5)];
+};
+
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const scale = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const length = (a: V3) => Math.hypot(a[0], a[1], a[2]);
+const unit = (a: V3): V3 => {
+  const size = length(a);
+  return size > 1e-9 ? scale(a, 1 / size) : [0, 0, 0];
+};
+
+/** Outward normal of a face of a point (1 to 6: +x, −x, +y, −y, +z, −z). */
+const FACES: readonly V3[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const faceOf = (point: TubePoint): V3 | undefined => (point.length === 4 ? FACES[point[3] - 1] : undefined);
+const centre = (point: TubePoint): V3 => [point[0], point[1], point[2]];
+
+/** A point of the generated path; the part from it to the next lies against `mount` if set. */
+interface Node {
+  readonly at: V3;
+  /** Outward normal of the surface the part after this node lies against. */
+  mount?: V3 | undefined;
+}
+
+/** A vertex of a tube's cross-section, in its frame: `u` away from the surface, `w` across. */
+interface Corner { readonly u: number; readonly w: number; readonly nu: number; readonly nw: number; readonly stripe?: boolean }
+/** A cross-section: closed (a whole tube) or open (a half laid on a surface, edges on it). */
+interface Profile { readonly corners: readonly Corner[]; readonly closed: boolean }
+
+/** A whole tube of `sides` sides; its first corner carries the stripe of an earth cable. */
+function wholeProfile(sides: number): Profile {
+  const corners: Corner[] = [];
+  for (let k = 0; k < sides; k++) {
+    const angle = (2 * Math.PI * k) / sides;
+    corners.push({ u: Math.cos(angle), w: Math.sin(angle), nu: Math.cos(angle), nw: Math.sin(angle), stripe: k === 0 });
+  }
+  return { corners, closed: true };
+}
+
+/**
+ * The visible half of a tube laid on a surface: `faces` faces from one edge on the surface, over
+ * the top, to the other. The edges sit on the surface (u = −1), so nothing shows under the tube;
+ * their normals point sideways, which shades the half like a round tube seen from the front.
+ */
+function halfProfile(faces: number): Profile {
+  const corners: Corner[] = [];
+  for (let k = 0; k <= faces; k++) {
+    const angle = -Math.PI / 2 + (Math.PI * k) / faces;
+    const edge = k === 0 || k === faces;
+    corners.push({ u: edge ? -1 : Math.cos(angle), w: Math.sin(angle), nu: edge ? 0 : Math.cos(angle), nw: Math.sin(angle), stripe: k === Math.floor(faces / 2) });
+  }
+  return { corners, closed: false };
+}
+
+const PROFILES = {
+  cable: { whole: wholeProfile(TUBE_SIDES.cable), half: halfProfile(2) },
+  pipe: { whole: wholeProfile(TUBE_SIDES.pipe), half: halfProfile(TUBE_SIDES.pipe / 2) },
+  clamp: { whole: wholeProfile(4), half: halfProfile(2) },
+};
+
+/** Whether the part from `a` to `b` lies against one surface: same face, running along it. */
+function mountOf(a: TubePoint, b: TubePoint): V3 | undefined {
+  const face = faceOf(a);
+  if (!face || a[3] !== b[3]) return undefined;
+  const along = sub(centre(b), centre(a));
+  return Math.abs(dot(along, face)) <= 0.1 * length(along) ? face : undefined;
+}
+
+/** The path of a cable: its points, and the dip of each part in the air sampled as a parabola. */
+function cablePath(points: readonly TubePoint[], sag: number): Node[] {
+  const nodes: Node[] = [];
+  points.forEach((point, index) => {
+    const next = points[index + 1];
+    const mount = next && mountOf(point, next);
+    nodes.push({ at: centre(point), mount });
+    if (!next || mount || sag <= 0) return;
+    const a = centre(point);
+    const b = centre(next);
+    const reach = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    const dip = sag * reach;
+    // A near-vertical part (or a very short one) hangs straight.
+    if (reach < 0.05 || dip < SAG_TOLERANCE) return;
+    // A parabola cut into k chords strays from it by about dip / k².
+    const segments = Math.min(MAX_SAG_SEGMENTS, Math.ceil(Math.sqrt(dip / SAG_TOLERANCE)));
+    for (let k = 1; k < segments; k++) {
+      const t = k / segments;
+      const at = add(a, scale(sub(b, a), t));
+      at[1] -= 4 * dip * t * (1 - t);
+      nodes.push({ at });
+    }
+  });
+  return nodes;
+}
+
+/** The path of a pipe: straight parts, and a bend of `BEND_SEGMENTS` segments at each point. */
+function pipePath(points: readonly TubePoint[], radius: number): Node[] {
+  const nodes: Node[] = [];
+  points.forEach((point, index) => {
+    const previous = points[index - 1];
+    const next = points[index + 1];
+    const at = centre(point);
+    const mount = next && mountOf(point, next);
+    if (!previous || !next) {
+      nodes.push({ at, mount });
+      return;
+    }
+    const before = sub(at, centre(previous));
+    const after = sub(centre(next), at);
+    const back = unit(scale(before, -1));
+    const ahead = unit(after);
+    // The angle between the part back and the part ahead: π for a straight line.
+    const opening = Math.acos(Math.max(-1, Math.min(1, dot(back, ahead))));
+    if (Math.PI - opening < 0.02) {
+      nodes.push({ at, mount });
+      return;
+    }
+    // Where the bend leaves each part: shortened when the parts are too short for a full bend.
+    const trim = Math.min(BEND_RADIUS * radius / Math.tan(opening / 2), 0.5 * length(before), 0.5 * length(after));
+    const bendRadius = trim * Math.tan(opening / 2);
+    const middle = unit(add(back, ahead));
+    const pivot = add(at, scale(middle, bendRadius / Math.sin(opening / 2)));
+    const start = add(at, scale(back, trim));
+    const end = add(at, scale(ahead, trim));
+    // The bend lies against a surface when both parts do, on the same face.
+    // (Both parts lie on a surface only if the three points are on one face.)
+    const bendMount = mountOf(previous, point) && mount;
+    nodes.push({ at: start, mount: bendMount });
+    for (let k = 1; k < BEND_SEGMENTS; k++) {
+      // A point of the arc: from the pivot, between its directions to the start and to the end.
+      const t = k / BEND_SEGMENTS;
+      const from = unit(sub(start, pivot));
+      const to = unit(sub(end, pivot));
+      const angle = Math.acos(Math.max(-1, Math.min(1, dot(from, to))));
+      const s = Math.sin(angle);
+      const direction = s < 1e-6 ? from : add(scale(from, Math.sin((1 - t) * angle) / s), scale(to, Math.sin(t * angle) / s));
+      nodes.push({ at: add(pivot, scale(direction, bendRadius)), mount: bendMount });
+    }
+    nodes.push({ at: end, mount });
+  });
+  // Points closer than a millimetre (a bend that ends where the next starts) are merged.
+  return nodes.filter((node, index) => index === 0 || length(sub(node.at, nodes[index - 1]!.at)) > 1e-3);
+}
+
+/**
+ * A ring of a tube: its centre, its frame and the stretch of a mitred joint. A half laid on a
+ * surface turns in its plane: it stretches across only, and its edges stay on the surface.
+ */
+interface Ring { readonly at: V3; readonly u: V3; readonly w: V3; readonly stretch: number }
+
+class TubeBuilder {
+  readonly positions: number[] = [];
+  readonly normals: number[] = [];
+  readonly colors: number[] = [];
+  readonly indices: number[] = [];
+
+  /** The vertices of one ring for a profile; returns the index of its first one. */
+  private ring(ring: Ring, profile: Profile, radius: number, color: V3, stripe: V3) {
+    const first = this.positions.length / 3;
+    for (const corner of profile.corners) {
+      const at = add(ring.at, add(scale(ring.u, corner.u * radius * (profile.closed ? ring.stretch : 1)), scale(ring.w, corner.w * radius * ring.stretch)));
+      const normal = unit(add(scale(ring.u, corner.nu), scale(ring.w, corner.nw)));
+      const tint = corner.stripe ? stripe : color;
+      this.positions.push(at[0], at[1], at[2]);
+      this.normals.push(normal[0], normal[1], normal[2]);
+      this.colors.push(tint[0], tint[1], tint[2]);
+    }
+    return first;
+  }
+
+  /** The side of a tube between two rings. */
+  segment(from: Ring, to: Ring, profile: Profile, radius: number, color: V3, stripe: V3) {
+    const a = this.ring(from, profile, radius, color, stripe);
+    const b = this.ring(to, profile, radius, color, stripe);
+    const count = profile.corners.length;
+    const faces = profile.closed ? count : count - 1;
+    for (let k = 0; k < faces; k++) {
+      const next = (k + 1) % count;
+      this.indices.push(a + k, b + k, b + next, a + k, b + next, a + next);
+    }
+  }
+
+  /** A flat cap over a ring, facing `outward`. */
+  cap(ring: Ring, profile: Profile, radius: number, outward: V3, color: V3) {
+    const first = this.positions.length / 3;
+    for (const corner of profile.corners) {
+      const at = add(ring.at, add(scale(ring.u, corner.u * radius * (profile.closed ? ring.stretch : 1)), scale(ring.w, corner.w * radius * ring.stretch)));
+      this.positions.push(at[0], at[1], at[2]);
+      this.normals.push(outward[0], outward[1], outward[2]);
+      this.colors.push(color[0], color[1], color[2]);
+    }
+    const count = profile.corners.length;
+    // Fanned from the first corner, wound to face `outward`.
+    const flip = dot(cross(ring.u, ring.w), outward) < 0;
+    for (let k = 1; k < count - 1; k++) {
+      if (flip) this.indices.push(first, first + k, first + k + 1);
+      else this.indices.push(first, first + k + 1, first + k);
+    }
+  }
+
+  get triangles() {
+    return this.indices.length / 3;
+  }
+
+  mesh(): LineMesh {
+    const count = this.positions.length / 3;
+    return {
+      positions: new Float32Array(this.positions),
+      normals: new Float32Array(this.normals),
+      colors: new Float32Array(this.colors),
+      indices: count > 65535 ? new Uint32Array(this.indices) : new Uint16Array(this.indices),
+      triangles: this.triangles,
+    };
+  }
+}
+
+/** Any direction square to `tangent`, near `hint` when it can be. */
+function across(tangent: V3, hint: V3): V3 {
+  const projected = sub(hint, scale(tangent, dot(hint, tangent)));
+  if (length(projected) > 1e-4) return unit(projected);
+  const other: V3 = Math.abs(tangent[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  return unit(sub(other, scale(tangent, dot(other, tangent))));
+}
+
+/** Adds one tube to the builder. */
+function addTube(builder: TubeBuilder, tube: Tube) {
+  const kind = tube.profile;
+  const nodes = kind === 'cable' ? cablePath(tube.points, tube.sag) : pipePath(tube.points, tube.radius);
+  if (nodes.length < 2) return;
+  // An end that goes into the surface its point is on (whose centre is a radius off it) reaches it.
+  for (const [end, inner, point] of [[0, 1, tube.points[0]!], [nodes.length - 1, nodes.length - 2, tube.points.at(-1)!]] as const) {
+    const face = faceOf(point);
+    const outward = unit(sub(nodes[end]!.at, nodes[inner]!.at));
+    if (face && dot(outward, face) < -0.5) nodes[end] = { ...nodes[end]!, at: add(nodes[end]!.at, scale(outward, tube.radius)) };
+  }
+  const color = linear(kind === 'cable' ? TUBE_HEX.cable[tube.color] : TUBE_HEX.pipe[tube.color]);
+  const stripe = kind === 'cable' && tube.color === 'earth' ? linear(EARTH_STRIPE) : color;
+  const profiles = PROFILES[kind];
+  const directions = nodes.slice(1).map((node, index) => unit(sub(node.at, nodes[index]!.at)));
+  // The tangent at each node (mitred: halfway between the parts on each side) and its stretch.
+  const tangents = nodes.map((_, index) => unit(add(directions[index - 1] ?? directions[index]!, directions[index] ?? directions[index - 1]!)));
+  const stretch = nodes.map((_, index) => {
+    const before = directions[index - 1];
+    const after = directions[index];
+    if (!before || !after) return 1;
+    return Math.min(1.5, 1 / Math.max(0.2, dot(tangents[index]!, after)));
+  });
+  // A frame carried along the tube (no twist), replaced by the surface's normal where it lies on one.
+  let carried = across(tangents[0]!, [0, 1, 0]);
+  const frame = (index: number, mount: V3 | undefined): Ring => {
+    const tangent = tangents[index]!;
+    const u = mount ? across(tangent, mount) : across(tangent, carried);
+    return { at: nodes[index]!.at, u, w: cross(tangent, u), stretch: stretch[index]! };
+  };
+  const rings: { start: Ring; end: Ring; profile: Profile }[] = [];
+  for (let index = 0; index < nodes.length - 1; index++) {
+    const mount = nodes[index]!.mount;
+    const start = frame(index, mount);
+    const end = frame(index + 1, mount);
+    if (!mount) carried = end.u;
+    const profile = mount ? profiles.half : profiles.whole;
+    builder.segment(start, end, profile, tube.radius, color, stripe);
+    rings.push({ start, end, profile });
+  }
+  // Ends: none where the tube goes into the surface its point is on, a flat cap elsewhere.
+  const ends = [
+    { ring: rings[0]!.start, profile: rings[0]!.profile, point: tube.points[0]!, outward: scale(directions[0]!, -1) },
+    { ring: rings.at(-1)!.end, profile: rings.at(-1)!.profile, point: tube.points.at(-1)!, outward: directions.at(-1)! },
+  ];
+  for (const end of ends) {
+    const face = faceOf(end.point);
+    if (face && dot(end.outward, face) < -0.5) continue;
+    builder.cap(end.ring, end.profile, tube.radius, end.outward, color);
+  }
+  if (kind === 'pipe' && tube.clamps) addClamps(builder, nodes, directions, tube.radius, color);
+}
+
+/** Clamps along the straight parts of a pipe laid on a surface, about one a metre. */
+function addClamps(builder: TubeBuilder, nodes: readonly Node[], directions: readonly V3[], radius: number, color: V3) {
+  const dark = scale(color, 0.55);
+  nodes.slice(0, -1).forEach((node, index) => {
+    const mount = node.mount;
+    if (!mount) return;
+    const from = node.at;
+    const span = length(sub(nodes[index + 1]!.at, from));
+    const count = Math.floor(span / CLAMP.spacing);
+    const direction = directions[index]!;
+    const u = across(direction, mount);
+    const w = cross(direction, u);
+    for (let k = 0; k < count; k++) {
+      const middle = add(from, scale(direction, (k + 0.5) * (span / count)));
+      const half = scale(direction, CLAMP.length / 2);
+      const ring = (at: V3): Ring => ({ at, u, w, stretch: 1 });
+      builder.segment(ring(sub(middle, half)), ring(add(middle, half)), PROFILES.clamp.half, radius * CLAMP.radius, dark, dark);
+    }
+  });
+}
+
+/** Every cable and pipe of a level as one mesh: positions, normals, colours (linear), indices. */
+export function tubesMesh(tubes: readonly Tube[]): LineMesh {
+  const builder = new TubeBuilder();
+  for (const tube of tubes) addTube(builder, tube);
+  return builder.mesh();
+}
+
+/** Triangles of one tube, for the tests and the Resource Monitor. */
+export const tubeTriangles = (tube: Tube) => tubesMesh([tube]).triangles;

@@ -6,6 +6,7 @@ import { darkRoom } from './engine-settings';
 import { offPalette, type OffPaletteUse } from './palette-check';
 import { BLACK_FLOOR, nightGlow } from './light-language';
 import { routeCrossings } from './floor-line-avoid';
+import { routeIssues } from './route-schema';
 
 /**
  * Author checks of a level (« Vérification » of the level settings, docs/30 § 7 and docs/33 § 3.7).
@@ -158,6 +159,9 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   }
 
   // Floor lines (docs/54 § 6.4): painted under a large piece of furniture or a wall, they are hidden.
+  // Routes (docs/55 § 7): the room checks only their id and profile; a route that fails its
+  // profile's schema is never drawn, in the game as in the Studio.
+  for (const issue of routeIssues(room.routes)) issues.push({ severity: 'error', text: `Tracé ${issue.index + 1} : ${issue.message}` });
   for (const { route, obstacle } of routeCrossings(room)) {
     issues.push({ severity: 'warning', text: `La ligne « ${route.id} » passe sous « ${obstacle.label} » : déplacez un point de la ligne ou l’objet.`, entity: obstacle.id });
   }
