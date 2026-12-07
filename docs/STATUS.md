@@ -19,6 +19,12 @@
   - le reste est du code du jeu : humeurs E3/E4/R4/T10, gestes et sons de clés, paupières, départ posé ;
   - le plafond est porté à **401 ko**, **à confirmer par le concepteur** ;
   - un seul fichier pour le cœur du jeu a été essayé et mesuré : 401,8 ko, abandonné.
+- **Corrigé après les e2e de la fusion** :
+  - les pastilles de la palette du niveau, posées dans l'étiquette d'un champ de couleur, s'ajoutaient à son nom accessible (« Couleur Palette du niveau… ») ;
+  - le moteur des terminaux sortait dans un fichier nommé « sandbox-check », que le jeu chargeait sous un nom de fichier du Lab : il s'appelle maintenant `terminal-engine` (contenu et poids inchangés) ;
+  - l'écran de démarrage de main restait sur l'atelier Meshs ouvert par son adresse sur un PC lent, quand le rendu était prêté avant la première image : la session annonce alors la page prête ;
+  - Meshs, « Écarter » un brouillon confirmait avant l'effacement réel : un rechargement juste après le faisait revenir (3 échecs sur 6, puis 8/8 réussis) ;
+  - tests adaptés à main : base `agi-r-assets` ouverte à sa version courante (v6) ; point de courbe défilé dans la vue (barre de ressources) ; touche tenue jusqu'au départ de R‑01 après une relance lente.
 - **Testé** : typecheck, lint, graphe d'imports (`--check`), build et `budget:game` verts ; vitest 236 fichiers, 3 303 réussis, 2 ignorés.
 - Prochain ADR libre : 0128.
 
