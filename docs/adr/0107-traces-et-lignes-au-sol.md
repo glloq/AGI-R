@@ -1,6 +1,6 @@
 # ADR 0107 — Tracés et lignes au sol : chemin calculé dans le Studio, rubans dans le jeu
 
-Date : 2026-12-07. Statut : **accepté**. Lots L0, L1 et L2 implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; L3 et L4 à faire. Étude : [docs/53](../53-lignes-au-sol.md).
+Date : 2026-12-07. Statut : **accepté**. Lots L0, L1, L2 et L3 implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; L4 à faire. Étude : [docs/53](../53-lignes-au-sol.md).
 
 ## Contexte
 
@@ -42,6 +42,7 @@ Contraintes : docs/03 (20 i/s, vieux PC, appels de dessin comptés), budget du p
 - Les câbles et tuyaux réutiliseront le schéma, les ancres, les aimants et l'outil. Seuls leur générateur et leur calcul d'itinéraire en 3D seront nouveaux.
 - L'outil (L1) pèse environ 5,7 ko gz dans le module d'édition du Lab, chargé à la demande. Il n'importe de `room.ts` que des types, pour ne pas ajouter d'exports au bloc `room` du jeu : le jeu reste à 394,0 ko gz.
 - L'évitement (L2, `content/floor-line-avoid.ts`) pèse environ 3,7 ko gz dans le même module d'édition. Médiane mesurée : 2,2 ms pour 20 × 20 m encombrés. Il se fait dans le commit de l'éditeur, qui recalcule aussi les lignes touchées quand un objet change : un seul pas d'annulation.
+- Les trappes (L3) : le morceau de ligne sur un couvercle (mécanisme `door` ou `slider`, au plus 10 cm d'épaisseur, dessus à moins de 25 cm du sol) a son propre maillage, avec le même matériau, qui suit l'objet du support : +1 appel de dessin par support, 4 au plus par niveau. Pour tenir le plafond du jeu (le premier essai le passait à 394,3 ko), tout le suivi est dans le module des lignes chargé à la demande : la vue lui passe la scène, le canevas (attributs de diagnostic) et une fonction qui retrouve l'objet d'un support. Le jeu reste à 394,0 ko gz, à 14 octets du plafond.
 - Un obstacle couvre au moins 0,25 m² (et non 0,15 m² comme prévu), pour qu'une chaise ne soit pas contournée.
 - Le choix « droit » d'un tronçon n'est pas stocké : un tronçon droit parallèle à un axe peut être recalculé si un meuble vient dessus. Le stocker demanderait un champ de plus, donc un schéma v49 ; ce n'est pas fait tant que le cas reste rare.
 - Les chiffres de docs/53 sont des estimations. Le lot L0 les remplace par des mesures sur la scène de qualification, avant tout réglage de plafond.

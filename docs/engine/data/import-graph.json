@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 459,
- "lines": 99708,
+ "lines": 99848,
  "edges": {
   "static": 1332,
-  "type": 454,
+  "type": 455,
   "dynamic": 209
  },
  "folders": [
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 168,
-   "lines": 28373
+   "lines": 28380
   },
   {
    "folder": "core",
@@ -41,7 +41,7 @@
   {
    "folder": "rendering",
    "modules": 91,
-   "lines": 24744
+   "lines": 24877
   },
   {
    "folder": "runtime",
@@ -201,7 +201,7 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1776,
+   "lines": 1775,
    "fanOut": 46,
    "fanIn": 1
   },
@@ -614,7 +614,7 @@
  "reach": {
   "game": {
    "modules": 176,
-   "lines": 35767,
+   "lines": 35766,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -797,7 +797,7 @@
   },
   "player": {
    "modules": 175,
-   "lines": 36504,
+   "lines": 36503,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -979,7 +979,7 @@
   },
   "lab": {
    "modules": 182,
-   "lines": 37990,
+   "lines": 37989,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1248,7 +1248,7 @@
   },
   "benchmark": {
    "modules": 161,
-   "lines": 34594,
+   "lines": 34593,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1416,7 +1416,7 @@
   },
   "session": {
    "modules": 156,
-   "lines": 33819,
+   "lines": 33818,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -10782,6 +10782,10 @@
     {
      "to": "rendering/door-motion.ts",
      "kind": "static"
+    },
+    {
+     "to": "rendering/floor-lines.ts",
+     "kind": "type"
     },
     {
      "to": "content/asset-kit.ts",

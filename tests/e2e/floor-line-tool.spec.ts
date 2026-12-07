@@ -6,7 +6,7 @@ import { selectEntity } from './helpers';
 async function open(page: Page) {
   await page.goto('./?page=studio&scene=lignes-au-sol');
   const view = page.locator('canvas[data-robot-model]');
-  await expect(view).toHaveAttribute('data-floor-lines', '179');
+  await expect(view).toHaveAttribute('data-floor-lines', '183');
   await page.getByRole('button', { name: 'Éditer' }).click();
   await expect(page.locator('.editor-tools')).toBeVisible();
   return view;
@@ -45,7 +45,7 @@ test('ligne au sol : tracer, choisir, déplacer un point, recolorer, annuler, su
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-line-selected', 'ligne-1');
   await expect(view).toHaveAttribute('data-line-draft', '0');
-  await expect.poll(() => triangles(view)).toBeGreaterThan(179);
+  await expect.poll(() => triangles(view)).toBeGreaterThan(183);
   const drawn = await triangles(view);
   await expect(page.locator('[data-line-color="blue"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-line-info]')).toContainText('3 points');
@@ -80,8 +80,8 @@ test('ligne au sol : tracer, choisir, déplacer un point, recolorer, annuler, su
   await expect(page.locator('[data-line-info]')).toContainText('3 points');
   await page.locator('[data-line-delete]').click();
   await expect(view).not.toHaveAttribute('data-line-selected', /./);
-  await expect.poll(() => triangles(view)).toBe(179);
-  expect(drawn).toBeGreaterThan(179);
+  await expect.poll(() => triangles(view)).toBe(183);
+  expect(drawn).toBeGreaterThan(183);
 
   // Escape leaves the tool.
   await view.focus();
@@ -115,7 +115,7 @@ test('ligne au sol : contourne la machine, se recalcule quand elle bouge, dans l
   expect(round.at(-1)).toEqual([7, 2]);
   // Machine: x 3.6–6.4, z 1.5–2.6; no point of the path inside it.
   for (const [x, z] of round) expect(x > 3.5 && x < 6.5 && z > 1.4 && z < 2.7).toBe(false);
-  await expect.poll(() => triangles(view)).toBeGreaterThan(179);
+  await expect.poll(() => triangles(view)).toBeGreaterThan(183);
   const roundTriangles = await triangles(view);
 
   // The machine moves away (chosen in the tree, then « Place et taille »): the line goes straight,
@@ -130,7 +130,7 @@ test('ligne au sol : contourne la machine, se recalcule quand elle bouge, dans l
   // Straight now: one band, no corner (the triangles of a straight 4 m line, docs/53 § 4.1).
   await expect.poll(() => triangles(view)).toBeLessThan(roundTriangles);
   const straightTriangles = await triangles(view);
-  expect(straightTriangles - 179).toBe(2);
+  expect(straightTriangles - 183).toBe(2);
 
   // One Ctrl+Z: the machine is back and the line goes round it again.
   await view.focus();

@@ -108,6 +108,13 @@ Une ligne peut passer sur une trappe de sol (préfabriqué `floor-hatch`) ou sur
 - Coût : **+1 appel par support traversé**, avec le même matériau. Plafond : 4 supports par niveau.
 - Les objets **poussables ou portables** ne sont pas des supports : la ligne passe dessous, comme sous une caisse posée sur un marquage.
 
+**Fait au lot L3** (`isMover`, `crossedMovers` dans `rendering/floor-line-mesh.ts`) :
+- Un support est une entité à mécanisme `door` (bascule) ou `slider`, ni saisissable ni libre en rotation, **au plus 10 cm d'épaisseur** et dont le dessus est **à moins de 25 cm du sol** : un couvercle à plat, pas une porte debout.
+- Le découpage se fait sur la grille des morceaux du générateur : un morceau dont le milieu est dans l'empreinte (rectangle tourné) va dans le maillage du support, à la hauteur de son dessus, sans contremarche de part et d'autre. Les bords de l'empreinte coupent les morceaux, comme ceux des sols.
+- Au-delà de 4 supports traversés (triés par identifiant), les suivants restent dans le lot du niveau : leur morceau ne bouge pas.
+- En jeu, la vue appelle `follow()` à chaque image dessinée : le maillage du morceau reçoit la transformation actuelle de l'objet du support, après l'inverse de sa pose de repos (position de l'entité, orientation fermée). Pas de calcul quand rien n'est dessiné.
+- **Mesuré** sur la scène de qualification (trappe 0,8 × 0,8 m) : **+1 appel de dessin**, 5 triangles sur la trappe, 178 pour le reste (183 en tout). Le module des lignes grossit d'environ 0,9 ko gz (chargé seulement si le niveau a des lignes) ; le jeu reste à **394,0 ko gz**.
+
 ## 5. L'outil dans « Construire »
 
 ### 5.1 Entrée dans l'outil
@@ -230,7 +237,7 @@ Le premier téléchargement du jeu reste à **394,0 ko gz** (+16 octets dans `se
 | **L0** ✅ | Schéma v48 et migration, générateur avec relief (rampes, escaliers, marches), rendu en jeu et en édition, export, scène de qualification | Unitaires du générateur (triangles par style, onglets, continuité des tirets, déterminisme), schéma et migration, export sans ancres ; navigateur : une salle JSON avec des lignes, 1 appel de dessin compté |
 | **L1** ✅ | Outil 3D : ancres, tronçons en L ou droits, barre, poignées, annulation, sélection | Unitaires des tronçons et ancres ; navigateur : choisir la couleur, tracer 3 ancres puis Entrée, glisser une ancre, recolorer, annuler deux fois, `Suppr` sur l'ancre, supprimer la ligne, `Échap` |
 | **L2** ✅ | Évitement : obstacles, A\*, aperçu, recalcul quand un meuble bouge, avertissement | Unitaires : contourne une boîte, passe par une porte, aucun chemin, nombre de virages minimal, temps sur 20 × 20 m sous 10 ms en Node ; navigateur : déplacer un meuble recalcule la ligne |
-| **L3** | Supports mobiles (trappes) | Unitaires du découpage ; navigateur : la trappe s'ouvre et le morceau bascule avec elle |
+| **L3** ✅ | Supports mobiles (trappes) | Unitaires : règles d'un support, morceau découpé à la hauteur du couvercle sans contremarche, plafond de 4, scène du Lab ; navigateur : la plaque ouvre la trappe et le morceau bascule de 0 à 90° avec elle |
 | **L4** | Affichage dans le plan 2D, ligne « tracés » dans le Resource Monitor | Unitaires et navigateur |
 
 **Scène de qualification** (Lab, « Lignes au sol ») : deux pièces reliées par une porte, une trappe de sol, un établi, une armoire et une chaise. Elle contient les quatre styles, des flèches et une ligne contournée.

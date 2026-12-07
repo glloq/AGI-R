@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 459 modules TypeScript, 99708 lignes.
-- Arêtes entre modules : 1332 statiques, 209 dynamiques (`import()`), 454 de types seuls (effacées au build).
+- 459 modules TypeScript, 99848 lignes.
+- Arêtes entre modules : 1332 statiques, 209 dynamiques (`import()`), 455 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -14,10 +14,10 @@ flowchart LR
   racine["(racine)<br/>2 modules · 86 lignes"]
   apps["apps<br/>118 modules · 31900 lignes"]
   audio["audio<br/>2 modules · 202 lignes"]
-  content["content<br/>168 modules · 28373 lignes"]
+  content["content<br/>168 modules · 28380 lignes"]
   core["core<br/>10 modules · 1002 lignes"]
   loading["loading<br/>18 modules · 931 lignes"]
-  rendering["rendering<br/>91 modules · 24744 lignes"]
+  rendering["rendering<br/>91 modules · 24877 lignes"]
   runtime["runtime<br/>50 modules · 12470 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
@@ -68,12 +68,12 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 176 | 35767 | oui |
-| player | `apps/play.ts` | 175 | 36504 | oui |
-| lab | `apps/lab.ts` | 182 | 37990 | oui |
+| game | `game.ts` | 176 | 35766 | oui |
+| player | `apps/play.ts` | 175 | 36503 | oui |
+| lab | `apps/lab.ts` | 182 | 37989 | oui |
 | studio2d | `apps/studio.ts` | 73 | 17273 | oui |
-| benchmark | `apps/benchmark.ts` | 161 | 34594 | oui |
-| session | `apps/session.ts` | 156 | 33819 | oui |
+| benchmark | `apps/benchmark.ts` | 161 | 34593 | oui |
+| session | `apps/session.ts` | 156 | 33818 | oui |
 | boot | `main.ts` | 6 | 407 | non |
 
 ## Modules les plus gros
@@ -82,7 +82,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 |---|---|---|---|
 | `rendering/kit/assets.ts` | 2645 | 5 | 2 |
 | `runtime/world.ts` | 2590 | 48 | 6 |
-| `rendering/view.ts` | 1776 | 46 | 1 |
+| `rendering/view.ts` | 1775 | 46 | 1 |
 | `apps/automation-editor/reactions-panel.ts` | 1550 | 20 | 1 |
 | `apps/sandbox-editor.ts` | 1502 | 29 | 1 |
 | `apps/session.ts` | 1444 | 44 | 6 |

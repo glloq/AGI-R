@@ -3,7 +3,7 @@ import { createClosedRoom } from '../src/content/room-builder';
 import { ROOM_SCHEMA_VERSION, routeSchema, type Entity, type Route } from '../src/content/room';
 import { roomSchema, migrateRoom } from '../src/content/room-migrations';
 import { gameLevel } from '../src/content/game-export';
-import { floorLinesMesh as generate, LINE_LIFT, routeLength, routeShapes } from '../src/rendering/floor-line-mesh';
+import { floorLinesMesh as generate, isMover, LINE_LIFT, MAX_MOVERS, routeLength, routeShapes } from '../src/rendering/floor-line-mesh';
 import * as terrain from '../src/runtime/terrain';
 import { stairSteps } from '../src/runtime/terrain';
 
@@ -214,5 +214,55 @@ describe('scène de qualification « Lignes au sol »', () => {
     // The yellow line goes up the ramp, over the landing and down the stairs.
     const yellow = floorLinesMesh([room.routes![0]!], room.entities);
     expect(Math.max(...heights(yellow))).toBeCloseTo(0.3 + LINE_LIFT, 6);
+  });
+});
+
+describe('supports mobiles : trappes (lot L3)', () => {
+  const hatch = (id: string, x: number, extra: Partial<Entity> = {}): Entity => ({
+    id, label: id, position: [x, 0.02, 0], size: [0.8, 0.04, 0.8], color: '#7d8790', solid: true, model: 'floor-hatch',
+    mechanism: { type: 'door', travel: [0, 0, 0], swing: { hinge: '-z', toward: '+y' } }, ...extra,
+  } as Entity);
+  const line = (points: [number, number][]) => routeSchema.parse({ id: 'ligne', profile: 'floor-line', points });
+
+  it('une trappe ou un couvercle plat posé au sol ; pas une porte, un bloc poussé, un objet saisissable ou tourné', () => {
+    expect(isMover(hatch('t', 0), terrain)).toBe(true);
+    expect(isMover(hatch('t', 0, { mechanism: { type: 'slider', travel: [0.8, 0, 0] } } as Partial<Entity>), terrain)).toBe(true);
+    expect(isMover(hatch('porte', 0, { size: [1, 2, 0.05], position: [0, 1, 0] }), terrain)).toBe(false);
+    expect(isMover(hatch('bloc', 0, { mechanism: { type: 'push-block' } } as Partial<Entity>), terrain)).toBe(false);
+    expect(isMover(hatch('t', 0, { grippable: true }), terrain)).toBe(false);
+    expect(isMover(hatch('t', 0, { angle: 30 }), terrain)).toBe(false);
+    expect(isMover(hatch('haut', 0, { position: [0, 1.2, 0] }), terrain)).toBe(false);
+  });
+
+  it('la ligne est coupée sur le couvercle : ce morceau est à part, à sa hauteur, sans contremarche', () => {
+    const route = line([[-2, 0], [2, 0]]);
+    const alone = floorLinesMesh([route], []);
+    const mesh = floorLinesMesh([route], [hatch('trappe', 0)]);
+    expect(mesh.movers.map(item => item.id)).toEqual(['trappe']);
+    const piece = mesh.movers[0]!.mesh;
+    // Three bands instead of one: before, on, after the lid.
+    expect(mesh.triangles + piece.triangles).toBe(alone.triangles + 4);
+    for (let i = 0; i < piece.positions.length; i += 3) {
+      expect(Math.abs(piece.positions[i]!)).toBeLessThanOrEqual(0.4 + 1e-6);
+      expect(piece.positions[i + 1]).toBeCloseTo(0.04 + LINE_LIFT, 6);
+    }
+    // No vertical face: every normal of the level's mesh and of the piece looks up.
+    for (const normals of [mesh.normals, piece.normals]) for (let i = 0; i < normals.length; i += 3) expect(normals[i + 1]).toBe(1);
+    // A hatch no line crosses has no mesh.
+    expect(floorLinesMesh([route], [hatch('loin', 5)]).movers).toEqual([]);
+  });
+
+  it(`au plus ${MAX_MOVERS} supports par niveau : au-delà, la ligne reste au sol, dessous`, () => {
+    const hatches = [0, 1, 2, 3, 4].map(k => hatch(`t${k}`, -4 + 2 * k));
+    const mesh = floorLinesMesh([line([[-5, 0], [5, 0]])], hatches);
+    expect(mesh.movers.map(item => item.id)).toEqual(['t0', 't1', 't2', 't3']);
+  });
+
+  it('scène de qualification : la ligne jaune passe sur la trappe', async () => {
+    const { floorLinesLabRoom } = await import('../src/content/floor-lines-lab');
+    const room = floorLinesLabRoom();
+    const mesh = floorLinesMesh(room.routes!, room.entities);
+    expect(mesh.movers.map(item => [item.id, item.mesh.triangles])).toEqual([['trappe', 5]]);
+    expect(mesh.triangles).toBe(178);
   });
 });

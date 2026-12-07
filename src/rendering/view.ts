@@ -65,6 +65,7 @@ import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-scree
 import { ConsoleScreen } from './console/screen';
 import { RoomLightMask } from './room-mask';
 import { DoorMotion, doorPose, doorSeconds } from './door-motion';
+import type { FloorLines } from './floor-lines';
 import { kitAssetRules, type KitAssetRule } from '../content/asset-kit';
 import { sheetPosition } from './print-motion';
 import { floorLines } from './floor-lines-loader';
@@ -256,7 +257,7 @@ export class View {
   private disposed = false;
   private changes = 0;
   /** Floor lines of the level (docs/53): one mesh, rebuilt in edit mode when a route or the ground changes. */
-  private lines: T.Mesh | undefined;
+  private lines: FloorLines | undefined;
   private routes: Readonly<NonNullable<World['room']['routes']>> = [];
   /** The entities as authored (and as edited in edit mode): the ground the lines are painted on. */
   private readonly lineEntities = new Map<string, Entity>();
@@ -660,6 +661,8 @@ export class View {
         }
       }
     }
+    // Pieces of line on a floor hatch follow it (docs/53 § 4.3).
+    this.lines?.follow();
     // Diagnostic for tests: the indicators lit in the last frame drawn, written when one changes.
     if (indicators) this.renderer.domElement.dataset.indicatorsLit = this.dynamic.filter(item => item.lit).map(item => item.entity.id).join(',');
     // Diagnostic for tests and the Studio: pose of the articulated models, written when it changes.
@@ -1309,12 +1312,8 @@ export class View {
       delete canvas.dataset.floorLines;
       return;
     }
-    this.lines = module.buildFloorLines(this.routes, entities, { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder });
-    if (this.lines) {
-      this.lines.updateMatrix();
-      this.scene.add(this.lines);
-    }
-    canvas.dataset.floorLines = String(this.lines?.userData.triangles ?? 0);
+    // Added to the scene, `data-floor-lines` on the canvas; a moving support (a hatch): its visual.
+    this.lines = module.buildFloorLines(this.routes, entities, { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder }, this.scene, canvas, id => this.dynamic.find(item => item.entity.id === id));
     this.changes++;
   }
 

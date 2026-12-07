@@ -56,6 +56,8 @@ interface Piece {
   readonly key: string;
   readonly height: (x: number, z: number) => number;
   readonly normal: readonly [number, number, number];
+  /** A piece painted on a moving support (a hatch): its id; drawn with it, not with the level. */
+  readonly mover?: string;
 }
 
 /** The path of a route: its points, unit directions and left normals, corner mitres, lengths. */
@@ -227,8 +229,31 @@ export function routeShapes(route: Route): Shape[] {
   return shapes;
 }
 
-/** What a line can be painted on: ramps, stairs and low solid props that the robot steps onto. */
-export interface Terrain { readonly supports: readonly Entity[]; readonly rules: GroundRules }
+/**
+ * What a line can be painted on: ramps, stairs and low solid props that the robot steps onto, and
+ * moving supports (`movers`, docs/53 § 4.3): flat lids lying on the ground that swing or slide.
+ */
+export interface Terrain { readonly supports: readonly Entity[]; readonly movers: readonly Entity[]; readonly rules: GroundRules }
+
+/** Most moving supports with a line per level: each is one more draw (docs/53 § 4.3). */
+export const MAX_MOVERS = 4;
+/** A moving support is flat (10 cm thick at most) and lies low (its top 25 cm above the floor at most). */
+const MOVER = { thickness: 0.1, top: 0.25 } as const;
+
+/**
+ * Whether an entity is a moving support a line can be painted on: a flat leaf lying on the ground
+ * that swings or slides (a floor hatch, a sliding cover), turned by quarter turns only. Something
+ * pushed or carried is never one: a line passes under it.
+ */
+export function isMover(entity: Entity, rules: Pick<GroundRules, 'BASE_FLOOR'>) {
+  const type = entity.mechanism?.type;
+  if ((type !== 'door' && type !== 'slider') || entity.grippable || entity.angle) return false;
+  const top = entity.position[1] + entity.size[1] / 2;
+  return entity.size[1] <= MOVER.thickness + 1e-9 && top <= rules.BASE_FLOOR + MOVER.top + 1e-9;
+}
+
+const footprintHas = (entity: Entity, [x, z]: P2) =>
+  Math.abs(x - entity.position[0]) < entity.size[0] / 2 - 1e-6 && Math.abs(z - entity.position[2]) < entity.size[2] / 2 - 1e-6;
 
 /**
  * The supports of a room's ground, as authored: ramps and stairs, and the solid props without a
@@ -249,7 +274,23 @@ export function terrainOf(entities: readonly Entity[], rules: GroundRules): Terr
     steps.push(entity);
     reach = Math.max(reach, top + STEP_HEIGHT);
   }
-  return { supports: [...slopes, ...steps], rules };
+  return { supports: [...slopes, ...steps], movers: entities.filter(entity => isMover(entity, rules)), rules };
+}
+
+/** The movers some line crosses, in order of their ids, at most `MAX_MOVERS`; the others are not painted on. */
+function crossedMovers(routes: readonly Route[], movers: readonly Entity[]): Entity[] {
+  const crossed = movers.filter(entity => routes.some(route => route.points.some((point, i) => {
+    if (i === 0) return false;
+    const previous = route.points[i - 1]!;
+    // Sampled every 2 cm: a lid is far wider than that.
+    const steps = Math.max(1, Math.ceil(Math.hypot(point[0] - previous[0], point[1] - previous[1]) / 0.02));
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps;
+      if (footprintHas(entity, [previous[0] + (point[0] - previous[0]) * t, previous[1] + (point[1] - previous[1]) * t])) return true;
+    }
+    return false;
+  })));
+  return crossed.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, MAX_MOVERS);
 }
 
 const UP = [0, 1, 0] as const;
@@ -302,7 +343,7 @@ function breaksOf(terrain: Terrain, a: P2, b: P2): number[] {
     const other = a[1 - axis]! + (axis === 0 ? dz : dx) * t;
     if (other >= low - 1e-6 && other <= high + 1e-6) breaks.add(t);
   };
-  for (const entity of terrain.supports) {
+  for (const entity of [...terrain.supports, ...terrain.movers]) {
     const [cx, , cz] = entity.position;
     const [w, h, d] = entity.size;
     for (const edge of [cx - w / 2, cx + w / 2]) cut(edge, 0, cz - d / 2, cz + d / 2);
@@ -340,6 +381,15 @@ function piecesOf(path: Path, terrain: Terrain): Piece[] {
       const t1 = breaks[i + 1]!;
       const tm = (t0 + t1) / 2;
       const at = (t: number): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      // On a moving support: painted on its lid, with it; the floor beyond is the one before.
+      const mover = terrain.movers.find(entity => footprintHas(entity, at(tm)));
+      if (mover) {
+        const top = mover.position[1] + mover.size[1] / 2;
+        const last = pieces.at(-1);
+        if (last && last.segment === segment && last.mover === mover.id) pieces[pieces.length - 1] = { ...last, s1: s + t1 * length };
+        else pieces.push({ segment, s0: s + t0 * length, s1: s + t1 * length, key: `mover:${mover.id}`, height: () => top, normal: UP, mover: mover.id });
+        continue;
+      }
       const plane = groundPlane(terrain, at(tm), at(t0), floor);
       const end = at(t1);
       floor = plane.height(end[0], end[1]);
@@ -403,8 +453,11 @@ class Builder {
   }
 }
 
-/** Adds one route to the builder: its shapes cut by the ground pieces, and their risers. */
-function addRoute(builder: Builder, route: Route, terrain: Terrain) {
+/**
+ * Adds one route: its shapes cut by the ground pieces, and their risers. A piece on a moving
+ * support goes to that support's builder; the line stops at the edge of the lid (no riser).
+ */
+function addRoute(builderOf: (mover?: string) => Builder, route: Route, terrain: Terrain) {
   const path = pathOf(route.points);
   if (path.length <= 0) return;
   const shapes = routeShapes(route);
@@ -413,7 +466,7 @@ function addRoute(builder: Builder, route: Route, terrain: Terrain) {
     for (const shape of shapes) {
       const kept = clip(shape.points, piece.s0, piece.s1);
       if (kept.length < 3) continue;
-      builder.polygon(kept.map(([s, o]) => {
+      builderOf(piece.mover).polygon(kept.map(([s, o]) => {
         const [x, z] = place(path, piece.segment, s, o);
         return [x, piece.height(x, z) + LINE_LIFT, z];
       }), piece.normal, shape.color);
@@ -423,6 +476,7 @@ function addRoute(builder: Builder, route: Route, terrain: Terrain) {
   for (let i = 0; i + 1 < pieces.length; i++) {
     const before = pieces[i]!;
     const after = pieces[i + 1]!;
+    if (before.mover || after.mover) continue;
     const at = before.s1;
     const [cx, cz] = place(path, before.segment, at, 0);
     const rise = after.height(cx, cz) - before.height(cx, cz);
@@ -435,7 +489,7 @@ function addRoute(builder: Builder, route: Route, terrain: Terrain) {
       const range = crossing(shape.points, at);
       if (!range) continue;
       const corners = range.map(o => place(path, after.segment, at, o));
-      builder.polygon([
+      builderOf().polygon([
         ...corners.map(([x, z]) => [x + normal[0] * LINE_LIFT, before.height(x, z) + LINE_LIFT, z + normal[2] * LINE_LIFT] as const),
         ...corners.reverse().map(([x, z]) => [x + normal[0] * LINE_LIFT, after.height(x, z) + LINE_LIFT, z + normal[2] * LINE_LIFT] as const),
       ], normal, shape.color);
@@ -443,12 +497,23 @@ function addRoute(builder: Builder, route: Route, terrain: Terrain) {
   }
 }
 
-/** The mesh of every floor line of a room, on the ground its entities make (as authored). */
-export function floorLinesMesh(routes: readonly Route[], entities: readonly Entity[], rules: GroundRules): LineMesh {
+/** A mesh of lines and, for each moving support some line crosses, the mesh painted on it (as authored). */
+export interface LinesMesh extends LineMesh { readonly movers: readonly { readonly id: string; readonly mesh: LineMesh }[] }
+
+/**
+ * The mesh of every floor line of a room, on the ground its entities make (as authored), and the
+ * pieces painted on its moving supports, one mesh each, in the level's frame at the supports' rest.
+ */
+export function floorLinesMesh(routes: readonly Route[], entities: readonly Entity[], rules: GroundRules): LinesMesh {
+  const lines = routes.filter(route => route.profile === 'floor-line');
+  const all = terrainOf(entities, rules);
+  const terrain = { ...all, movers: crossedMovers(lines, all.movers) };
   const builder = new Builder();
-  const terrain = terrainOf(entities, rules);
-  for (const route of routes) if (route.profile === 'floor-line') addRoute(builder, route, terrain);
-  return builder.mesh();
+  const builders = new Map(terrain.movers.map(entity => [entity.id, new Builder()]));
+  const builderOf = (mover?: string) => (mover ? builders.get(mover)! : builder);
+  for (const route of lines) addRoute(builderOf, route, terrain);
+  const movers = [...builders].map(([id, item]) => ({ id, mesh: item.mesh() })).filter(item => item.mesh.triangles > 0);
+  return { ...builder.mesh(), movers };
 }
 
 /** Length of a route along its points (m). */

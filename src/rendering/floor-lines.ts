@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type { Entity, Route } from '../content/room';
-import { floorLinesMesh, type GroundRules } from './floor-line-mesh';
+import { floorLinesMesh, type GroundRules, type LineMesh } from './floor-line-mesh';
 
 /**
  * The floor lines of a room as one mesh (docs/53 § 4.2, ADR 0107): vertex colours, one material,
@@ -8,35 +8,104 @@ import { floorLinesMesh, type GroundRules } from './floor-line-mesh';
  * without routes never downloads it. The material is pushed towards the camera like the markings
  * (`surfaces/decal.ts`), so a line never flickers on its floor on a depth buffer of an old GPU;
  * that offset is why the lines stay out of the merged static batches. They take the shadows of
- * the room and cast none; the room mask (`room-mask.ts`) lights each part by its own room.
+ * the room and cast none; the room mask (`room-mask.ts`) lights each part by its own room. A line
+ * across a floor hatch is cut there: that piece is a mesh of its own that moves with the hatch.
  */
-export function buildFloorLines(routes: readonly Route[], entities: readonly Entity[], rules: GroundRules): T.Mesh | undefined {
-  const mesh = floorLinesMesh(routes, entities, rules);
-  if (!mesh.triangles) return undefined;
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position', new T.BufferAttribute(mesh.positions, 3));
-  geometry.setAttribute('normal', new T.BufferAttribute(mesh.normals, 3));
-  geometry.setAttribute('color', new T.BufferAttribute(mesh.colors, 3));
-  geometry.setIndex(new T.BufferAttribute(mesh.indices, 1));
-  geometry.computeBoundingSphere();
-  geometry.computeBoundingBox();
+export function buildFloorLines(routes: readonly Route[], entities: readonly Entity[], rules: GroundRules, parent?: T.Object3D, canvas?: HTMLElement, supportOf: (id: string) => Support | undefined = () => undefined): FloorLines | undefined {
+  const built = floorLinesMesh(routes, entities, rules);
+  const triangles = built.triangles + built.movers.reduce((sum, item) => sum + item.mesh.triangles, 0);
+  // Diagnostic for tests: the triangles of the level's lines, on the canvas when given.
+  if (canvas) canvas.dataset.floorLines = String(triangles);
+  if (!triangles) return undefined;
   const material = new T.MeshStandardMaterial({
     vertexColors: true, roughness: 0.8, metalness: 0,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
   material.name = 'floor-lines';
-  const object = new T.Mesh(geometry, material);
-  object.name = 'floor-lines';
-  object.castShadow = false;
-  object.receiveShadow = true;
-  object.matrixAutoUpdate = false;
-  object.userData.triangles = mesh.triangles;
-  return object;
+  const meshOf = (mesh: LineMesh, name: string) => {
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.BufferAttribute(mesh.positions, 3));
+    geometry.setAttribute('normal', new T.BufferAttribute(mesh.normals, 3));
+    geometry.setAttribute('color', new T.BufferAttribute(mesh.colors, 3));
+    geometry.setIndex(new T.BufferAttribute(mesh.indices, 1));
+    geometry.computeBoundingSphere();
+    geometry.computeBoundingBox();
+    const object = new T.Mesh(geometry, material);
+    object.name = name;
+    object.castShadow = false;
+    object.receiveShadow = true;
+    object.matrixAutoUpdate = false;
+    return object;
+  };
+  const level = built.triangles ? meshOf(built, 'floor-lines') : undefined;
+  level?.updateMatrix();
+  const movers = built.movers.flatMap(({ id, mesh }) => {
+    const support = supportOf(id);
+    if (!support) return [];
+    // Its rest: the support where the room puts it, closed, in its own orientation.
+    const rest = new T.Matrix4().compose(new T.Vector3(...support.entity.position), support.door?.rest ?? support.object.quaternion, support.object.scale).invert();
+    return [{ id, mesh: meshOf(mesh, `floor-lines:${id}`), object: support.object, rest, turn: NaN }];
+  });
+  const up = new T.Vector3();
+  const lines: FloorLines = {
+    meshes: [...(level ? [level] : []), ...movers.map(item => item.mesh)],
+    movers,
+    triangles,
+    follow() {
+      let changed = false;
+      for (const mover of movers) {
+        const { object, mesh } = mover;
+        object.updateMatrix();
+        mesh.matrix.multiplyMatrices(object.matrix, mover.rest);
+        mesh.matrixWorldNeedsUpdate = true;
+        mesh.visible = object.visible;
+        up.set(0, 1, 0).transformDirection(mesh.matrix);
+        const turn = Math.round(Math.acos(Math.max(-1, Math.min(1, up.y))) * 180 / Math.PI);
+        changed ||= turn !== mover.turn;
+        mover.turn = turn;
+      }
+      if (changed && canvas) canvas.dataset.floorLineMovers = movers.map(mover => `${mover.id}:${mover.turn}`).join(',');
+    },
+  };
+  // Added under `parent` (the scene) when given; `disposeFloorLines` takes them out.
+  if (lines.meshes.length) parent?.add(...lines.meshes);
+  return lines;
 }
 
-/** Frees the mesh made by `buildFloorLines`. */
-export function disposeFloorLines(object: T.Mesh) {
-  object.removeFromParent();
-  object.geometry.dispose();
-  (object.material as T.Material).dispose();
+/**
+ * A moving support as the view holds it: its visual, its entity (where the room puts it) and, for
+ * a door, the orientation of its leaf at rest.
+ */
+export interface Support {
+  readonly object: T.Object3D;
+  readonly entity: { readonly position: readonly [number, number, number] };
+  readonly door?: { readonly rest: T.Quaternion } | undefined;
+}
+
+/**
+ * The floor lines of a level: one mesh for the level, and one per moving support a line crosses
+ * (a floor hatch, docs/53 § 4.3), with the same material. Each of those is in the level's frame at
+ * the support's rest; `follow`, called by the view every frame it draws, moves it with the support.
+ */
+export interface FloorLines {
+  /** Every mesh: the level's, then one per moving support. */
+  readonly meshes: readonly T.Mesh[];
+  readonly movers: readonly { readonly id: string; readonly mesh: T.Mesh; turn: number }[];
+  readonly triangles: number;
+  /**
+   * Moves the pieces on moving supports with them (their transform now, after the inverse of
+   * their rest). When one turned, writes `data-floor-line-movers` on the canvas given to
+   * `buildFloorLines` (« id:degrees », the turn of each piece from the floor), for the tests.
+   */
+  follow(): void;
+}
+
+/** Frees the meshes made by `buildFloorLines`. */
+export function disposeFloorLines(lines: FloorLines) {
+  const { meshes } = lines;
+  for (const mesh of meshes) {
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+  }
+  (meshes[0]?.material as T.Material | undefined)?.dispose();
 }
