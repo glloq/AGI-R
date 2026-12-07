@@ -40,6 +40,15 @@ test('le jeu publié se rouvre dans le Studio, se modifie et s’exporte à l’
 
   // Renamed: a new id (and saves of its own); exported again.
   await dialog.locator('[data-campaign-title]').fill('Mon complexe');
+  // Its saves: those of the published version resume (DP9, ADR 0105); a wrong id is refused.
+  const migrates = dialog.locator('[data-campaign-migrates]');
+  await expect(migrates).toHaveValue('atelier-annexe-v1');
+  await migrates.fill('Pas un identifiant');
+  await migrates.dispatchEvent('change');
+  await expect(check).toHaveAttribute('data-state', 'invalid');
+  await migrates.fill('atelier-annexe-v1, complexe-r01-v1');
+  await migrates.dispatchEvent('change');
+  await expect(check).toHaveAttribute('data-state', 'valid');
   pending = page.waitForEvent('download');
   await dialog.locator('[data-campaign-export]').click();
   download = await pending;
@@ -47,4 +56,5 @@ test('le jeu publié se rouvre dans le Studio, se modifie et s’exporte à l’
   const manifest = JSON.parse(new TextDecoder().decode(readZip(new Uint8Array(readFileSync((await download.path())!))).get('campaign.json')));
   expect(manifest.campaign).toMatchObject({ id: 'mon-complexe', title: 'Mon complexe', entry: 'reference' });
   expect(manifest.campaign.routes).toHaveLength(11);
+  expect(manifest.campaign.migratesFrom).toEqual(['atelier-annexe-v1', 'complexe-r01-v1']);
 });

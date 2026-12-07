@@ -8,12 +8,13 @@ import { capabilitySourcesSchema } from './level-settings';
  */
 const coordinate = z.number().check(z.gte(-100), z.lte(100));
 const position = z.tuple([coordinate, coordinate, coordinate]);
+const campaignId = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
 export const campaignManifestSchema = z.strictObject({
-  id: z._default(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/)), 'atelier-annexe-v1'),
+  id: z._default(campaignId, 'atelier-annexe-v1'),
   title: z.optional(z.string().check(z.minLength(1), z.maxLength(80))),
   entry: z.string(),
-  /** Earlier campaign ids whose v1 checkpoints can be migrated into this campaign. */
-  migratesFrom: z._default(z.array(z.string()).check(z.maxLength(8)), []),
+  /** Earlier versions of this campaign (their ids) whose saves it resumes (DP9, ADR 0105). */
+  migratesFrom: z._default(z.array(campaignId).check(z.maxLength(8)), []),
   /** Optional end of the campaign: an entity whose active signal means the visit is complete. */
   goal: z.optional(z.strictObject({ room: z.string(), entity: z.string(), message: z.string().check(z.minLength(1), z.maxLength(160)) })),
   /**

@@ -99,6 +99,13 @@ test('l’entrée du jeu n’atteint ni le Studio, ni le Lab, ni les ressources 
   expect(reached.filter(path => forbidden.some(rule => rule.test(path)))).toEqual([]);
 });
 
+test('les anciennes sauvegardes (v1, v2) ne sont pas dans le premier téléchargement du jeu (DP9)', () => {
+  const initial = staticClosure('src/game.ts');
+  expect(initial).toContain('runtime/checkpoint.ts');
+  expect(initial).not.toContain('runtime/checkpoint-legacy.ts');
+  expect(staticClosure('src/game.ts', { dynamic: true })).toContain('runtime/checkpoint-legacy.ts');
+});
+
 test('le jeu (index.html) et le Studio (studio/index.html) ont le même écran de démarrage', () => {
   // Besides its title and script, the game has the redirection of the former Studio links (lot G10).
   const strip = (html: string) => html.replace(/<title>[^<]*<\/title>/, '').replace(/ *<script>[\s\S]*?<\/script>\n/, '').replace(/<script type="module" src="[^"]+"><\/script>/, '');

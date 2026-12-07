@@ -129,7 +129,7 @@ it('photographier une projection garde les images projetées, centrées et mises
   expect(projectedInFrame(projected, 0.5, 1.5, 4 / 3, [false, false])).toEqual([]);
 });
 
-it('une sauvegarde v2 avec mémoire photo devient v3, la photo allant sur la première disquette photo', () => {
+it('une sauvegarde v2 avec mémoire photo devient v3, la photo allant sur la première disquette photo', async () => {
   // The campaign's photo floppy lies in the first room and travels (key `photo-floppy`).
   const rooms = campaignRooms;
   const source = new Journey(rooms, manifest);
@@ -140,7 +140,7 @@ it('une sauvegarde v2 avec mémoire photo devient v3, la photo allant sur la pre
   void _photos;
   const v2 = { ...rest, version: 2, photoMemory: legacy };
   const restored = new Journey(rooms, manifest);
-  expect(restored.restore(v2)).toBe(true);
+  expect(await restored.resume(v2)).toEqual({ state: 'restored' });
   expect(restored.legacyPhoto).toEqual({ disk: 'photo-floppy', data: legacy });
   expect(restored.checkpoint().version).toBe(3);
   // One photo per floppy: a new record replaces the one before.

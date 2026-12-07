@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 447,
- "lines": 97003,
+ "modules": 448,
+ "lines": 97138,
  "edges": {
-  "static": 1328,
-  "type": 440,
-  "dynamic": 180
+  "static": 1329,
+  "type": 442,
+  "dynamic": 181
  },
  "folders": [
   {
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 116,
-   "lines": 31218
+   "lines": 31260
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 164,
-   "lines": 27082
+   "lines": 27083
   },
   {
    "folder": "core",
@@ -45,8 +45,8 @@
   },
   {
    "folder": "runtime",
-   "modules": 49,
-   "lines": 12370
+   "modules": 50,
+   "lines": 12462
   }
  ],
  "folderEdges": [
@@ -580,12 +580,13 @@
   "main.ts ⇢ apps/studio.ts",
   "main.ts ⇢ loading/texture-store.ts",
   "rendering/view.ts ⇢ rendering/debug-layers.ts",
+  "runtime/journey.ts ⇢ runtime/checkpoint-legacy.ts",
   "runtime/world.ts ⇢ content/reactions.ts"
  ],
  "reach": {
   "game": {
    "modules": 198,
-   "lines": 46758,
+   "lines": 46804,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -790,7 +791,7 @@
   },
   "player": {
    "modules": 197,
-   "lines": 47495,
+   "lines": 47541,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -10781,6 +10782,19 @@
    ]
   },
   {
+   "file": "runtime/checkpoint-legacy.ts",
+   "imports": [
+    {
+     "to": "runtime/checkpoint.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "runtime/checkpoint.ts",
    "imports": [
     {
@@ -10888,6 +10902,10 @@
      "kind": "static"
     },
     {
+     "to": "runtime/checkpoint-legacy.ts",
+     "kind": "type"
+    },
+    {
      "to": "runtime/world.ts",
      "kind": "static"
     },
@@ -10910,6 +10928,10 @@
     {
      "to": "content/campaign-manifest.ts",
      "kind": "type"
+    },
+    {
+     "to": "runtime/checkpoint-legacy.ts",
+     "kind": "dynamic"
     }
    ]
   },

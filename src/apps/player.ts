@@ -1,8 +1,8 @@
 import { reportBoot } from '../loading/browser';
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
 import { openCheckpointStore, readCheckpoint, readPhotoBlob, writeCheckpoint } from './checkpoint-store';
-import { photoBlobKey } from '../runtime/checkpoint';
-import { Journey } from '../runtime/journey';
+import { photoBlobKey, type Checkpoint } from '../runtime/checkpoint';
+import { Journey, type ResumeResult } from '../runtime/journey';
 import { adaptiveResolution, graphicsProfile, layout } from './layout';
 import { initialProfile, ProfileAdvisor, type GraphicsProfile, type ProfileSource } from '../core/profile-advisor';
 import { startSession } from './session';
@@ -87,7 +87,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     // Pause menu (lot G7): the session waits while it is open; « Retour à l'accueil » saves, then
     // opens the page again on its home screen.
     const openMenu = wirePauseMenu(host, paused => session?.setPaused(paused), () => {
-      void save().catch(() => undefined).finally(() => location.reload());
+      void save(true).catch(() => undefined).finally(() => location.reload());
     });
     host.querySelector<HTMLButtonElement>('[data-open-menu]')!.onclick = openMenu;
   }
@@ -141,11 +141,17 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
       save();
     }, 'image/png');
   }
-  function save() {
+  /**
+   * Saves the visit. The clock of each room (`time`) advances at every step: a routine save (a
+   * diagnostic, a note) writes only when something else changed, so IndexedDB is not written
+   * twice a second and « Progression restaurée » stays readable. `force` (leaving the page, going
+   * home, entering or restarting a room) writes the clock as well.
+   */
+  function save(force = false) {
     if (!database || !session) return Promise.resolve();
     const checkpoint = journey.checkpoint();
-    const signature = JSON.stringify(checkpoint);
-    if (signature === queued && !pictures.size) return Promise.resolve();
+    const signature = progressSignature(checkpoint);
+    if (signature === queued && !pictures.size && !force) return Promise.resolve();
     queued = signature;
     const current = ++revision;
     const sent = new Map(pictures);
@@ -171,14 +177,17 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
       const saved = await readCheckpoint(opened);
       if (lifecycle.signal.aborted) return;
       // The game asks first (home screen): continue the saved visit, or start a new one over it.
-      const choice = options.menus ? await chooseStart(host, campaignTitle, saved !== undefined, lifecycle.signal) : 'continue';
+      // What the save would give is known first (DP9): « Continuer » only for one that resumes.
+      const found = saved === undefined ? undefined : await journey.resume(saved, false);
+      if (lifecycle.signal.aborted) return;
+      const resumes = found?.state === 'restored' || found?.state === 'migrated';
+      const choice = options.menus ? await chooseStart(host, campaignTitle, found === undefined ? 'none' : resumes ? 'resumes' : 'other', lifecycle.signal) : 'continue';
       if (lifecycle.signal.aborted) return;
       if (choice === 'new') notice.textContent = 'Nouvelle partie.';
       else if (saved === undefined) notice.textContent = 'Nouvelle visite.';
-      else if (journey.restore(saved)) notice.textContent = 'Progression restaurée.';
-      else notice.textContent = 'Sauvegarde incompatible. Nouvelle visite.';
+      else notice.textContent = resumeNotice(await journey.resume(saved), id => journey.roomTitle(id));
       // A new game over a save writes its first checkpoint at once (the old one is replaced).
-      queued = choice === 'new' && saved !== undefined ? '' : JSON.stringify(journey.checkpoint());
+      queued = choice === 'new' && saved !== undefined ? '' : progressSignature(journey.checkpoint());
       // The photos of the floppies come back (a picture missing from the store is forgotten).
       for (const saved of [...journey.photos.values()]) {
         const blob = await readPhotoBlob(opened, photoBlobKey(saved)).catch(() => undefined);
@@ -203,7 +212,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     } catch {
       notice.textContent = 'Sauvegarde locale indisponible.';
       // Without a save the home screen still opens the game (nothing to continue).
-      if (options.menus && !database) await chooseStart(host, campaignTitle, false, lifecycle.signal);
+      if (options.menus && !database) await chooseStart(host, campaignTitle, 'none', lifecycle.signal);
     }
     if (lifecycle.signal.aborted) return;
     try {
@@ -238,7 +247,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
       title.textContent = next.room.title;
       stage.querySelector('canvas')?.focus();
       describe();
-      save();
+      save(true);
     } catch {
       journey.active = previous;
       stage.querySelector<HTMLElement>('[data-status]')!.textContent = 'Impossible d’ouvrir la salle.';
@@ -272,7 +281,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     dressModels();
     stage.querySelector('canvas')?.focus();
     describe();
-    save();
+    save(true);
   };
   profile.onchange = () => {
     graphicsProfile({ profile: profile.value as GraphicsProfile, source: 'manual' });
@@ -283,12 +292,30 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     save();
     describe();
   }, { signal: lifecycle.signal });
-  window.addEventListener('pagehide', save, { signal: lifecycle.signal });
+  window.addEventListener('pagehide', () => save(true), { signal: lifecycle.signal });
   void start();
   return () => {
-    save();
+    save(true);
     lifecycle.abort();
     session?.dispose();
     database?.close();
   };
+}
+
+/** What the player is told about the save (DP9): resumed, resumed from an earlier version, or a new visit and why. */
+export function resumeNotice(result: ResumeResult, title: (room: string) => string) {
+  switch (result.state) {
+    case 'restored': return 'Progression restaurée.';
+    case 'migrated': return result.reset.length
+      ? `Progression reprise d’une version précédente du jeu ; recommencée(s) depuis le début : ${result.reset.map(title).join(', ')}.`
+      : 'Progression reprise d’une version précédente du jeu.';
+    case 'other-game': return 'Sauvegarde d’un autre jeu : nouvelle visite.';
+    case 'changed': return 'Sauvegarde d’une version du jeu qui ne correspond plus : nouvelle visite.';
+    case 'unreadable': return 'Sauvegarde illisible : nouvelle visite.';
+  }
+}
+
+/** The progress a checkpoint records, without the clocks of the rooms (they advance at every step). */
+export function progressSignature(checkpoint: Checkpoint) {
+  return JSON.stringify({ ...checkpoint, worlds: checkpoint.worlds.map(({ room, snapshot }) => ({ room, snapshot: { ...snapshot, time: 0 } })) });
 }

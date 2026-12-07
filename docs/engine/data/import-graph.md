@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 447 modules TypeScript, 97003 lignes.
-- Arêtes entre modules : 1328 statiques, 180 dynamiques (`import()`), 440 de types seuls (effacées au build).
+- 448 modules TypeScript, 97138 lignes.
+- Arêtes entre modules : 1329 statiques, 181 dynamiques (`import()`), 442 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,13 +12,13 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 83 lignes"]
-  apps["apps<br/>116 modules · 31218 lignes"]
+  apps["apps<br/>116 modules · 31260 lignes"]
   audio["audio<br/>2 modules · 202 lignes"]
-  content["content<br/>164 modules · 27082 lignes"]
+  content["content<br/>164 modules · 27083 lignes"]
   core["core<br/>10 modules · 1002 lignes"]
   loading["loading<br/>18 modules · 931 lignes"]
   rendering["rendering<br/>86 modules · 24115 lignes"]
-  runtime["runtime<br/>49 modules · 12370 lignes"]
+  runtime["runtime<br/>50 modules · 12462 lignes"]
   racine -->|1 · 6 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|2| audio
@@ -68,8 +68,8 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 198 | 46758 | oui |
-| player | `apps/play.ts` | 197 | 47495 | oui |
+| game | `game.ts` | 198 | 46804 | oui |
+| player | `apps/play.ts` | 197 | 47541 | oui |
 | lab | `apps/lab.ts` | 205 | 49097 | oui |
 | studio2d | `apps/studio.ts` | 96 | 27902 | oui |
 | benchmark | `apps/benchmark.ts` | 184 | 45710 | oui |
@@ -134,7 +134,7 @@ Aucun.
 
 Aucune.
 
-## Imports dynamiques (180)
+## Imports dynamiques (181)
 
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
 - `apps/active-kit.ts ⇢ rendering/kit/pack.ts`
@@ -315,4 +315,5 @@ Aucune.
 - `main.ts ⇢ apps/studio.ts`
 - `main.ts ⇢ loading/texture-store.ts`
 - `rendering/view.ts ⇢ rendering/debug-layers.ts`
+- `runtime/journey.ts ⇢ runtime/checkpoint-legacy.ts`
 - `runtime/world.ts ⇢ content/reactions.ts`

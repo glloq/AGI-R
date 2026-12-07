@@ -76,6 +76,43 @@ test('le jeu : la pause arrête la partie, l’accueil propose de continuer puis
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression restaurée.');
 });
 
+test('une sauvegarde d’un autre jeu n’est pas proposée : l’accueil le dit, la nouvelle partie la remplace (DP9)', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('[data-game-home]')).toBeVisible();
+  // A save of another campaign in this browser (same site, another game).
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('agi-r', 2);
+    request.onsuccess = () => {
+      const transaction = request.result.transaction('checkpoints', 'readwrite');
+      transaction.objectStore('checkpoints').put({ version: 3, campaign: 'autre-jeu', room: 'ailleurs', worlds: [] }, 'player');
+      transaction.oncomplete = () => { request.result.close(); resolve(); };
+      transaction.onerror = () => reject(transaction.error);
+    };
+    request.onerror = () => reject(request.error);
+  }));
+  await page.reload();
+  const home = page.locator('[data-game-home]');
+  await expect(home).toBeVisible();
+  await expect(home.getByRole('button', { name: 'Continuer' })).toBeHidden();
+  await expect(home.locator('[data-home-note]')).toContainText('vient d’un autre jeu ou d’une version qui ne correspond plus');
+  const fresh = home.locator('[data-home-new]');
+  await fresh.click();
+  await expect(fresh).toHaveText('Confirmer : effacer la partie sauvegardée');
+  await fresh.click();
+  await untilPlayable(page);
+  // The new game is written at once, over the other game's save.
+  await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
+  expect(await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('agi-r', 2);
+    request.onsuccess = () => {
+      const read = request.result.transaction('checkpoints').objectStore('checkpoints').get('player');
+      read.onsuccess = () => { request.result.close(); resolve((read.result as { campaign?: string }).campaign); };
+      read.onerror = () => reject(read.error);
+    };
+    request.onerror = () => reject(request.error);
+  }))).toBe('complexe-r01-v1');
+});
+
 test('les anciens liens du Studio et du Lab mènent sous studio/, avec leur scène', async ({ page }) => {
   await page.goto('./?page=studio&scene=switch');
   await expect(page).toHaveURL(/\/studio\/\?page=studio&scene=switch$/);

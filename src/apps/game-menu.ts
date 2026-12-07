@@ -30,22 +30,28 @@ export const gameMenuMarkup = (title: string) => `
     </div>
   </dialog>`;
 
+/** The save found in this browser: none, one that resumes, or one of another game or version. */
+export type SaveFound = 'none' | 'resumes' | 'other';
+
 /**
  * Shows the home screen and waits for the player's choice. « Continuer » appears only with a
- * save; « Nouvelle partie » over a save asks a second click, since the save will be replaced.
+ * save that resumes (DP9); « Nouvelle partie » over any save asks a second click, since the save
+ * will be replaced.
  */
-export function chooseStart(host: HTMLElement, title: string, hasSave: boolean, signal: AbortSignal): Promise<StartChoice> {
+export function chooseStart(host: HTMLElement, title: string, save: SaveFound, signal: AbortSignal): Promise<StartChoice> {
+  const hasSave = save !== 'none';
   const home = host.querySelector<HTMLElement>('[data-game-home]')!;
   const proceed = host.querySelector<HTMLButtonElement>('[data-home-continue]')!;
   const fresh = host.querySelector<HTMLButtonElement>('[data-home-new]')!;
   const note = host.querySelector<HTMLElement>('[data-home-note]')!;
   home.querySelector('h2')!.textContent = title;
-  proceed.hidden = !hasSave;
-  note.textContent = hasSave ? 'Une partie est sauvegardée dans ce navigateur.' : '';
+  proceed.hidden = save !== 'resumes';
+  note.textContent = save === 'resumes' ? 'Une partie est sauvegardée dans ce navigateur.'
+    : save === 'other' ? 'La sauvegarde de ce navigateur vient d’un autre jeu ou d’une version qui ne correspond plus : une nouvelle partie la remplacera.' : '';
   host.querySelector<HTMLButtonElement>('[data-home-help]')!.onclick = () => host.querySelector<HTMLDialogElement>('[data-help]')!.showModal();
   host.querySelector<HTMLButtonElement>('[data-home-settings]')!.onclick = () => host.querySelector<HTMLDialogElement>('[data-settings]')!.showModal();
   home.hidden = false;
-  (hasSave ? proceed : fresh).focus();
+  (save === 'resumes' ? proceed : fresh).focus();
   return new Promise(resolve => {
     let confirming = false;
     const done = (choice: StartChoice) => {

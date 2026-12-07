@@ -41,6 +41,9 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
   const title = el('input', { type: 'text', maxLength: 80, value: draft.title });
   title.dataset.campaignTitle = '';
   const idText = el('code');
+  // DP9 (ADR 0105): the earlier versions whose saves this one resumes.
+  const migrates = el('input', { type: 'text', size: 30, placeholder: 'complexe-r01-v1, …', title: 'Identifiants des versions précédentes de ce jeu dont les sauvegardes sont reprises (séparés par des virgules)' });
+  migrates.dataset.campaignMigrates = '';
   const levels = el('div', { className: 'campaign-levels' });
   const goal = el('div', { className: 'campaign-goal' });
   const files = el('input', { type: 'file', accept: '.agir,.json,application/json', multiple: true, hidden: true });
@@ -62,7 +65,8 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
     el('p', { className: 'hint' }, 'Les niveaux du jeu, la salle de départ et où mène chaque sortie. « Exporter le jeu » écrit un .zip : décompressé dans le dossier game/ du site, c’est le jeu que reçoivent les joueurs (chaque niveau exporté pour le jeu, images réduites).'),
     el('div', { className: 'level-columns' },
       el('label', {}, 'Titre du jeu ', title),
-      el('p', { className: 'hint' }, 'Identifiant des sauvegardes : ', idText)),
+      el('p', { className: 'hint' }, 'Identifiant des sauvegardes : ', idText),
+      el('label', {}, 'Reprend les sauvegardes de ', migrates)),
     el('p', { className: 'actions' },
       action('Ajouter la salle en cours', 'campaignAddCurrent', async () => {
         const level = await context.currentLevel();
@@ -82,6 +86,10 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
   title.oninput = () => {
     draft = { ...draft, title: title.value.trim() || 'Mon jeu', id: campaignId(title.value.trim() || 'Mon jeu') };
     render();
+  };
+  migrates.onchange = () => {
+    const ids = [...new Set(migrates.value.split(/[,;\s]+/).map(id => id.trim()).filter(Boolean))];
+    update({ ...draft, migratesFrom: ids }, ids.length ? `Reprend les sauvegardes de : ${ids.join(', ')}.` : 'Ne reprend aucune ancienne sauvegarde.');
   };
   files.onchange = async () => {
     const chosen = [...files.files ?? []];
@@ -162,6 +170,7 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
 
   function render() {
     idText.textContent = draft.id;
+    migrates.value = draft.migratesFrom.join(', ');
     const ids = draft.levels.map(level => level.room.id);
     const roomOption = (id: string, selected: string) => el('option', { value: id, selected: id === selected }, `${draft.levels.find(level => level.room.id === id)!.room.title} (${id})`);
     levels.replaceChildren(draft.levels.length ? el('table', {},

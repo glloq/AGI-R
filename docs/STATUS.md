@@ -1,5 +1,32 @@
 # État du prototype AGI-R
 
+## Lots G3 (« Assembler le jeu ») et G8 (sauvegarde liée à la campagne) (2026-12-07)
+
+Base `0e9df16`, branche `claude/loving-hopper-lekix9`. [ADR 0104](adr/0104-assembler-le-jeu-dans-le-studio.md), [ADR 0105](adr/0105-sauvegarde-liee-a-la-campagne.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **« Assembler le jeu »** (Studio, fenêtre « Exporter ») :
+  - le créateur choisit les niveaux (salle en cours, fichiers de niveau, jeu `.zip`, jeu publié), l'ordre, la salle de départ, la destination et l'arrivée de chaque sortie, la fin du jeu et les versions dont il reprend les sauvegardes ;
+  - la visite est vérifiée comme le jeu la démarre (`Journey`) ; l'export est désactivé tant qu'elle ne tient pas ;
+  - l'export écrit un `.zip` sans compression et déterministe (`content/zip.ts`, sans dépendance), à décompresser dans `game/` du site ;
+  - le jeu publié, rouvert puis réexporté, est **identique octet pour octet** à `public/game/` (58 936 octets ; en Node, relecture 29 ms, compilation 38 à 88 ms).
+- **Sauvegarde** :
+  - `Journey.resume` dit ce que devient une sauvegarde : restaurée, reprise d'une version déclarée dans `migratesFrom` (salles qui ne tiennent plus recommencées et nommées), autre jeu, version qui ne correspond plus, ou illisible ;
+  - l'accueil ne propose « Continuer » que pour une sauvegarde qui reprend, et explique sinon ;
+  - les formats v1 et v2 sont dans `runtime/checkpoint-legacy.ts`, chargé à la demande (0,8 ko gz) ;
+  - `migratesFrom` n'accepte plus que des identifiants.
+- **Correction** : depuis l'horloge des salles dans l'instantané, le joueur écrivait la sauvegarde environ deux fois par seconde, et « Progression restaurée » disparaissait aussitôt. Le test `game-entry.spec.ts:49` échouait dans la suite complète. Les sauvegardes de routine n'écrivent plus que si la progression change ; quitter, revenir à l'accueil, changer de salle ou la recommencer écrivent tout.
+- **Budget** :
+  - jeu : 482,1 → 482,4 ko gz, `Journey` partagé avec le Studio et découpé à part ; puis → **482,8 ko gz** pour la reprise expliquée, 27 fichiers, sous le plafond de 483 ko ;
+  - Studio : 5,1 ko ;
+  - essai écarté : un module des anciennes sauvegardes qui importait `checkpoint.ts` faisait passer le jeu à 484 ko et 31 fichiers.
+- **Vérifications** :
+  - `npx vitest run` : 2 832 réussis, 2 ignorés. Une fois sous la charge de la suite navigateur, `rotation.test.ts` a dépassé son délai (5,2 s) ; seul, il réussit (5/5) ;
+  - typecheck, lint, `audit:imports` (0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur, suite complète (`--workers=3`, 12,9 min) : **227 réussis sur 228**. `automation-editor.spec.ts:626` a dépassé un délai d'attente sous charge ; relancé seul, il réussit. Nouveaux tests : `campaign.spec.ts`, `game-entry.spec.ts:79`.
+- **Suite** : sortir les points de test et les modules d'édition du paquet du jeu (fin de G7) ; salles chargées à l'entrée et G5 ; G9 (banc en CI). P1/P2/G6 attendent la branche `lowpoly-mesh-review`. Prochain ADR libre : **0106**.
+
 ## Lot G10 : le jeu à la racine, le Studio sous `/studio/` (2026-12-06)
 
 Base `d870baf`, branche `claude/loving-hopper-lekix9`. ADR 0101 DP10, [ADR 0103](adr/0103-entree-du-jeu-et-paquet-de-jeu.md) (révision du plafond).
