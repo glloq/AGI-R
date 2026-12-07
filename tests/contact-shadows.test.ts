@@ -4,7 +4,8 @@ import { createClosedRoom } from '../src/content/room-builder';
 import type { Entity } from '../src/content/room';
 import { contactPatches, patchGeometry, robotCastShadow, standingDecor, staysPut } from '../src/rendering/contact-shadows';
 import { castsShadow, markStanding } from '../src/rendering/casts-shadow';
-import { kitAssetIds, kitAssets } from '../src/content/asset-kit';
+import { kitAssetIds } from '../src/content/asset-kit';
+import { kitAssets } from '../src/content/kit-catalog';
 import { kitFootprint } from '../src/rendering/kit/footprint';
 import { roomSchema } from '../src/content/room-migrations';
 

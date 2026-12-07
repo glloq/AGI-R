@@ -3,7 +3,7 @@ import { describeError } from '../content/validation-messages';
 import { createClosedRoom } from '../content/room-builder';
 import { ports, type Room } from '../content/room';
 import { roomSchema } from '../content/room-migrations';
-import { kitAssets } from '../content/asset-kit';
+import { kitAssets } from '../content/kit-catalog';
 import { createPiece } from '../content/pieces';
 import { mountPlan } from './studio-plan';
 import { collidersMarkup, displayBehaviourMarkup, entityFieldsMarkup, type Choice } from './entity-fields';

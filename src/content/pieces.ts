@@ -1,4 +1,5 @@
-import { kitAssets, kitColliders, kitColors, type KitAssetId } from './asset-kit';
+import { kitColliders, kitColors, type KitAssetId } from './asset-kit';
+import { kitAssets } from './kit-catalog';
 import { functionalDefault } from './catalog-sections';
 import type { Entity, Room } from './room';
 import { createModelPiece, knownModel } from './model-pieces';

@@ -15,7 +15,7 @@ const DIST = 'dist';
  * is the measure of the last lot, so that no change makes the game heavier without saying so:
  * lower it when a lot makes the game lighter, never raise it without an ADR.
  */
-export const GAME_BUDGET = { target: 350, ceiling: 483 };
+export const GAME_BUDGET = { target: 350, ceiling: 394 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

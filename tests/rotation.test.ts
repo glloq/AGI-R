@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { Box3, Vector3 } from 'three';
-import { kitAssetIds, kitAssets } from '../src/content/asset-kit';
+import { kitAssetIds } from '../src/content/asset-kit';
+import { kitAssets } from '../src/content/kit-catalog';
 import { createClosedRoom } from '../src/content/room-builder';
 import { copyEntities, localSize, rotateEntity } from '../src/content/room-edit';
 import type { Entity } from '../src/content/room';

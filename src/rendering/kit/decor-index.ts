@@ -1,0 +1,32 @@
+/**
+ * Which decor lot (`assets-decor-N.ts`) builds which kit object (lot P2, ADR 0106). Data only: the
+ * lots themselves load on demand (`decor-lots.ts`), so the game downloads none a room does not use.
+ * Kept exact by `tests/kit-decor-lots.test.ts`.
+ */
+export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
+  3: ['pipe-elbow', 'pipe-tee', 'pipe-flange', 'fire-extinguisher', 'jerrycan', 'gas-bottle', 'chain-posts', 'site-barrier', 'exit-sign', 'rotating-beacon', 'floor-nightlight', 'instant-photo', 'sticky-note', 'wall-calendar', 'planning-board', 'chessboard', 'dartboard', 'umbrella', 'backpack', 'camp-bed', 'mop-bucket', 'cleaning-cart', 'stepladder'],
+  4: ['old-robot', 'charging-dock', 'robot-arm', 'parts-bin', 'evacuation-plan', 'room-plate', 'floor-arrow', 'typewriter', 'rubber-stamp', 'file-stack', 'investigation-board', 'drafting-table', 'photo-enlarger', 'developing-trays', 'drying-line', 'safelight', 'overhead-projector', 'cable-protector', 'book-stack', 'wall-hatch'],
+  5: ['transformer', 'patch-panel', 'industrial-socket', 'disconnect-switch', 'danger-sign', 'battery-rack', 'cable-coil', 'card-rack', 'circuit-card', 'soldering-station', 'magnifier-lamp', 'multimeter', 'oscilloscope', 'power-strip', 'tape-drive', 'compressor', 'pump', 'boiler'],
+  6: ['hospital-bed', 'iv-stand', 'stretcher', 'first-aid-cabinet', 'medicine-cabinet', 'folding-screen', 'wheelchair', 'medical-scale', 'eye-chart', 'stethoscope', 'pill-bottles', 'patient-monitor', 'defibrillator', 'medical-waste-bin', 'exam-lamp', 'hand-basin', 'treatment-cart', 'xray-viewer', 'crutches', 'oxygen-cylinder'],
+  7: ['lab-bench', 'fume-hood', 'centrifuge', 'incubator', 'specimen-jars', 'nitrogen-dewar', 'glovebox', 'safety-shower', 'chemical-cabinet', 'petri-dishes', 'test-tube-rack', 'pipette-stand', 'bunsen-burner', 'precision-balance', 'lab-stool', 'stirrer-hotplate', 'periodic-table', 'lab-coat', 'distillation-setup', 'autoclave'],
+  8: ['mobile-shelving', 'shredder', 'photocopier', 'office-safe', 'switchboard', 'ticket-dispenser', 'queue-display', 'archive-boxes', 'card-catalog', 'pigeonhole-rack', 'fax-machine', 'binder-shelf', 'microfiche-reader', 'pneumatic-station', 'reception-counter', 'archive-cart', 'tambour-cabinet'],
+  9: ['safety-fence', 'agv', 'robot-head', 'servo-motor', 'drone', 'quadruped', 'lidar-scanner', 'teach-pendant', 'ai-compute-rack', 'vision-camera', 'robot-vacuum', 'robot-controller', 'printer-3d', 'battery-pack', 'calibration-target'],
+  10: ['toilet', 'urinal', 'sink-counter', 'toilet-cubicle', 'hand-dryer', 'towel-dispenser', 'soap-dispenser', 'shower-stall', 'changing-bench', 'restroom-sign', 'steel-column', 'truss-beam', 'duct-straight', 'duct-elbow', 'fire-door', 'guard-rail', 'cage-ladder', 'floor-grating', 'dry-riser', 'industrial-window'],
+  11: ['wooden-door', 'glass-door', 'vault-door', 'bulkhead-door', 'airlock-door', 'rollup-door', 'cell-bars', 'floor-hatch', 'elevator-doors', 'door-frame', 'airlock-frame', 'airlock-panel', 'badge-reader', 'intercom', 'door-threshold', 'door-wedge', 'bricked-doorway', 'pass-through-hatch', 'elevator-landing'],
+  12: ['ivy-wall', 'cobweb', 'broken-glass', 'puddle', 'scattered-papers', 'weeds-tuft', 'hanging-neon', 'leaking-barrel', 'smashed-crate'],
+  13: ['wake-pod', 'diagnostic-station', 'robot-lockers', 'test-track', 'track-marks', 'researcher-notebook', 'robot-parts-bin', 'spare-track', 'eye-tray', 'robot-crate'],
+  14: ['canteen-table', 'stacked-chairs', 'serving-counter', 'tray-stack', 'tray-return', 'industrial-stove', 'range-hood', 'stockpot', 'dishwasher-hood', 'prep-table', 'cold-room-door', 'dry-store-shelf', 'menu-board', 'cutlery-station', 'meal-tray', 'bread-crates', 'pan-rack', 'gastronorm-trolley', 'waste-sorting', 'drink-dispenser'],
+  15: ['conference-table', 'meeting-chair', 'ceiling-projector', 'flipchart', 'video-conference-screen', 'lectern', 'room-booking-panel', 'carafe-tray', 'brochure-rack', 'waiting-bench', 'turnstile', 'visitor-register', 'logo-wall', 'site-model', 'directory-totem', 'staff-mailboxes', 'umbrella-stand', 'desk-phone', 'trophy-cabinet', 'entrance-mat'],
+  16: ['grow-shelf', 'seedling-tray', 'watering-can', 'hose-reel', 'potting-bench', 'soil-bags', 'terracotta-pots', 'raised-bed', 'hydroponic-rack', 'grow-lamp', 'climate-controller', 'wheelbarrow', 'garden-tools-rack', 'tomato-plant', 'compost-bin', 'rain-barrel', 'seed-cabinet', 'greenhouse-fan', 'plant-trolley', 'nutrient-tank'],
+  17: ['nft-table', 'dwc-raft-bed', 'aeroponic-tower', 'ebb-flow-table', 'germination-cabinet', 'rockwool-pallet', 'ph-meter', 'ibc-tank', 'water-chiller', 'uv-filter-skid', 'harvest-cart', 'harvest-crates', 'microgreens-trays', 'mushroom-rack', 'strawberry-gutter', 'tray-seeder', 'irrigation-manifold'],
+  18: ['bunk-bed', 'wardrobe', 'nightstand', 'dresser', 'footlocker', 'shoe-rack', 'laundry-hamper', 'washing-machine', 'tumble-dryer', 'ironing-board', 'laundry-cart', 'drying-rack', 'folded-linen', 'detergent-shelf', 'laundry-sink', 'clothes-rail', 'vacuum-cleaner', 'laundry-chute', 'lost-and-found', 'suitcases'],
+  19: ['monitor-wall', 'supervision-desk', 'mimic-board', 'control-console', 'radio-rack', 'headset', 'patrol-clipboard', 'cctv-camera', 'dome-camera', 'hotline-phone', 'fire-alarm-panel', 'strobe-siren', 'ups-unit', 'boom-barrier', 'metal-detector', 'xray-scanner', 'guard-booth', 'radio-charger', 'site-map-table'],
+  20: ['relay-antenna', 'satellite-dish', 'lightning-rod', 'weather-station', 'solar-panel', 'solar-inverter', 'rooftop-ac-unit', 'mushroom-vent', 'skylight-dome', 'water-tower', 'roof-walkway', 'brick-chimney', 'smoke-vent', 'lifeline', 'cooling-tower', 'downpipe', 'outdoor-cabinet'],
+  21: ['belt-drive', 'electric-winch', 'chain-hoist', 'motorized-valve', 'centrifugal-fan', 'cam-timer', 'mechanical-counter'],
+  22: ['uv-lamp', 'wall-switch', 'wall-button', 'padlock-body', 'padlock-dial', 'digicode', 'safe-body', 'safe-door', 'access-card', 'robot-flap', 'vent-cover', 'screw-socket'],
+  23: ['swing-door', 'porthole-door', 'low-gate', 'barn-door', 'door-rail', 'door-opener'],
+  24: ['portcullis', 'elevator-leaf', 'barrier-arm', 'barrier-post', 'drawbridge', 'tilt-hatch', 'fuse', 'fuse-box', 'handwheel'],
+  25: ['security-camera', 'camera-bracket'],
+  26: ['pa-horn', 'wall-speaker', 'ceiling-speaker'],
+  27: ['round-column', 'plinth-column', 'octagonal-column'],
+};

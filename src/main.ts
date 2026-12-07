@@ -16,6 +16,9 @@ const routes = {
   '/benchmark': () => import('./apps/benchmark'),
 };
 
+// Every decor lot of the kit (ADR 0106), with the first page: the Studio's catalogue offers them all.
+const loadDecor = () => import('./apps/studio-decor').then(module => module.loadStudioDecor());
+
 const { app, showBoot } = wireBootPage();
 
 let cleanup: (() => void) | undefined;
@@ -34,7 +37,7 @@ async function navigate() {
     : page === 'studio' || page === 'sandbox' || !Object.hasOwn(routes, hash) || hash === '/studio-test' || hash === '/atelier' || hash === '/jouer' ? '/lab' : hash as keyof typeof routes;
   showBoot({ state: 'loading', text: path === '/atelier' ? 'Ouverture du plan 2D…' : 'Chargement du moteur…' });
   try {
-    const { mount } = await routes[path]();
+    const [{ mount }] = await Promise.all([routes[path](), loadDecor()]);
     if (current !== revision) return;
     cleanup = mount(app);
     if (path === '/atelier') showBoot({ state: 'ready' });

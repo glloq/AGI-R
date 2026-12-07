@@ -1,7 +1,8 @@
 import { spectrum, type Entity, type Room } from '../content/room';
 import { roomSchema } from '../content/room-migrations';
 import { describeError } from '../content/validation-messages';
-import { kitAssetFits, kitAssetFor, kitAssetIds, kitAssets } from '../content/asset-kit';
+import { kitAssetFits, kitAssetFor, kitAssetIds } from '../content/asset-kit';
+import { kitAssets } from '../content/kit-catalog';
 import { rotateEntity } from '../content/room-edit';
 import { mountEntityFields, type Choice } from './entity-fields';
 

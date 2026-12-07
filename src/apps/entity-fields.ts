@@ -4,7 +4,8 @@ import { artworkIds, artworkNames, faces, finishDefaults, markingSymbols, surfac
 import { faceFrame, faceSurface, largestFace } from '../rendering/surfaces/geometry';
 import { type UvPlacement } from '../content/uv';
 import { openUvDialog } from './uv-dialog';
-import { kitAssets, kitColliders, kitColors, type KitAssetId } from '../content/asset-kit';
+import { kitColliders, kitColors, type KitAssetId } from '../content/asset-kit';
+import { kitAssets } from '../content/kit-catalog';
 import { appearanceChoices } from '../content/catalog-sections';
 import { paintArtwork } from '../rendering/surfaces/artworks';
 import { paintMarking } from '../rendering/surfaces/marking';

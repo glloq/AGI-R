@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { appearanceChoices, catalogFamilies, decorFunction, functionalDefault, functionalKit, hiddenEntries, itemValues } from '../src/content/catalog-sections';
-import { kitAssets, kitAssetFits, type KitAssetId } from '../src/content/asset-kit';
+import { kitAssetFits, type KitAssetId } from '../src/content/asset-kit';
+import { kitAssets } from '../src/content/kit-catalog';
 import { createPiece, pieceOptions } from '../src/content/pieces';
 import { buildTemplate } from '../src/content/room-templates';
 import { prefabLibrary } from '../src/content/prefabs';

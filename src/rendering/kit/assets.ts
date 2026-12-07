@@ -5,32 +5,8 @@ import {
   alarm, black, copper, darkSteel, fitted, flatQuad, glass, grass, hazard, paper, rod, rust, sand, shades, skin, steel, white, wood,
   type Builder,
 } from './parts';
-import { decorLot3Builders } from './assets-decor-3';
-import { decorLot4Builders } from './assets-decor-4';
-import { decorLot5Builders } from './assets-decor-5';
-import { decorLot6Builders } from './assets-decor-6';
-import { decorLot7Builders } from './assets-decor-7';
-import { decorLot8Builders } from './assets-decor-8';
-import { decorLot9Builders } from './assets-decor-9';
-import { decorLot10Builders } from './assets-decor-10';
-import { decorLot11Builders } from './assets-decor-11';
-import { decorLot12Builders } from './assets-decor-12';
-import { decorLot13Builders } from './assets-decor-13';
-import { decorLot14Builders } from './assets-decor-14';
-import { decorLot15Builders } from './assets-decor-15';
-import { decorLot16Builders } from './assets-decor-16';
-import { decorLot17Builders } from './assets-decor-17';
-import { decorLot18Builders } from './assets-decor-18';
-import { decorLot19Builders } from './assets-decor-19';
-import { decorLot20Builders } from './assets-decor-20';
-import { decorLot21Builders } from './assets-decor-21';
-import { decorLot22Builders } from './assets-decor-22';
-import { decorLot23Builders } from './assets-decor-23';
-import { decorLot24Builders } from './assets-decor-24';
-import { decorLot25Builders } from './assets-decor-25';
-import { decorLot26Builders } from './assets-decor-26';
-import { decorLot27Builders } from './assets-decor-27';
 import { lampLot28Builders } from './assets-lamps-28';
+import { DECOR_LOTS } from './decor-index';
 
 export type { KitParts, KitSpec } from './parts';
 
@@ -2632,6 +2608,9 @@ const deskGlobe: Builder = ({ body }, { size, color }) => {
 };
 
 export const kitBuilders: Record<KitAssetId, Builder> = {
+  // Decor lots load on demand (`decor-lots.ts`, ADR 0106): until then, a box of the object's size.
+  // Every object has a builder (`tests/kit-decor-lots.test.ts` checks the index against the lots).
+  ...Object.fromEntries(Object.values(DECOR_LOTS).flat().map(id => [id, block])) as Record<KitAssetId, Builder>,
   lens, 'mirror-concave': curvedMirror(true), 'mirror-convex': curvedMirror(false), 'optical-diaphragm': diaphragm, 'photodiode-array': photodiodeArray, 'beam-splitter': beamSplitter, prism, 'optical-rail': opticalRail, 'optical-carriage': opticalCarriage,
   block, 'switch-panel': switchPanel, 'push-button': pushButton, 'logic-unit': logicUnit,
   'signal-lamp': signalLamp, 'blast-door': blastDoor, shutter, crank, lever, gear, mirror, projector, 'slide-projector': slideProjector,
@@ -2661,29 +2640,5 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   'adjustable-wrench': adjustableWrench, screwdriver, 'hand-truck': handTruck, 'welding-cart': weldingCart,
   'hanging-cables': hangingCables, 'fallen-ceiling-tile': fallenCeilingTile, 'rubble-pile': rubblePile, 'alarm-clock': alarmClock,
   thermos, boombox, 'playing-cards': playingCards, 'desk-globe': deskGlobe,
-  ...decorLot3Builders,
-  ...decorLot4Builders,
-  ...decorLot5Builders,
-  ...decorLot6Builders,
-  ...decorLot7Builders,
-  ...decorLot8Builders,
-  ...decorLot9Builders,
-  ...decorLot10Builders,
-  ...decorLot11Builders,
-  ...decorLot12Builders,
-  ...decorLot13Builders,
-  ...decorLot14Builders,
-  ...decorLot15Builders,
-  ...decorLot16Builders,
-  ...decorLot17Builders,
-  ...decorLot18Builders,
-  ...decorLot19Builders,
-  ...decorLot20Builders,
-  ...decorLot21Builders,
-  ...decorLot22Builders,
-  ...decorLot23Builders,
-  ...decorLot24Builders,
-  ...decorLot25Builders,
-  ...decorLot26Builders,
-  ...decorLot27Builders, ...lampLot28Builders,
+  ...lampLot28Builders,
 };

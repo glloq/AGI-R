@@ -1,0 +1,43 @@
+// Lots de décor à la demande (lot P2, ADR 0106) : l'index dit juste, un objet non chargé reste une
+// boîte à sa taille, le chargement remplace la boîte, et la campagne n'en télécharge aucun.
+import { readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import { kitAssetFor, kitAssetIds } from '../src/content/asset-kit';
+import { kitBuilders } from '../src/rendering/kit/assets';
+import { buildKitAsset } from '../src/rendering/kit/build';
+import { DECOR_LOTS } from '../src/rendering/kit/decor-index';
+import { decorLotOf, loadAllKitAssets, loadKitAssets } from '../src/rendering/kit/decor-lots';
+
+const decorIds = Object.values(DECOR_LOTS).flat();
+
+it('l’index nomme exactement les objets de chaque lot, chacun une seule fois', async () => {
+  expect(new Set(decorIds).size).toBe(decorIds.length);
+  for (const [lot, ids] of Object.entries(DECOR_LOTS)) {
+    const module = await import(`../src/rendering/kit/assets-decor-${lot}.ts`) as Record<string, Record<string, unknown>>;
+    expect(Object.keys(module[`decorLot${lot}Builders`]!).sort(), `lot ${lot}`).toEqual([...ids].sort());
+  }
+  // Every kit object is either always in the kit or in a decor lot.
+  expect(kitAssetIds.filter(id => !(id in kitBuilders))).toEqual([]);
+  for (const id of decorIds) expect(kitAssetIds as readonly string[]).toContain(id);
+});
+
+it('un objet de décor non chargé est une boîte à sa taille, puis son modèle une fois son lot chargé', async () => {
+  const spec = { size: [0.4, 0.8, 0.3] as [number, number, number], color: '#808080' };
+  // The test above imported the lots but did not register them: still the box.
+  expect(kitBuilders['fire-extinguisher' as keyof typeof kitBuilders]).toBe(kitBuilders.block);
+  const box = buildKitAsset('fire-extinguisher' as never, spec);
+  expect(box.body.triangles).toBe(12);
+  await loadKitAssets(['fire-extinguisher', 'block']);
+  expect(kitBuilders['fire-extinguisher' as keyof typeof kitBuilders]).not.toBe(kitBuilders.block);
+  expect(buildKitAsset('fire-extinguisher' as never, spec).body.triangles).toBeGreaterThan(12);
+  await loadAllKitAssets();
+  for (const id of decorIds) expect(kitBuilders[id as keyof typeof kitBuilders], id).not.toBe(kitBuilders.block);
+});
+
+it('les salles du jeu publié n’utilisent aucun lot de décor', () => {
+  const manifest = JSON.parse(readFileSync('public/game/campaign.json', 'utf8')) as { levels: { file: string }[] };
+  for (const { file } of manifest.levels) {
+    const room = JSON.parse(readFileSync(`public/game/${file}`, 'utf8')) as { entities: Parameters<typeof kitAssetFor>[0][] };
+    expect(room.entities.map(kitAssetFor).filter(asset => decorLotOf(asset) !== undefined), file).toEqual([]);
+  }
+});

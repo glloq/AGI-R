@@ -1,4 +1,4 @@
-import { kitAssets } from './asset-kit';
+import { kitAssets } from './kit-catalog';
 import { ports, type Entity, type Mechanism } from './room';
 import { knownModel } from './model-pieces';
 

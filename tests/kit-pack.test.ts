@@ -1,7 +1,8 @@
 import { beforeAll, expect, test } from 'vitest';
 import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-import { kitAssetIds, kitAssets } from '../src/content/asset-kit';
+import { kitAssetIds } from '../src/content/asset-kit';
+import { kitAssets } from '../src/content/kit-catalog';
 import { kitGalleryRoom } from '../src/content/kit-gallery';
 import { roomSchema } from '../src/content/room-migrations';
 import { importRoomModel } from '../src/rendering/glb';

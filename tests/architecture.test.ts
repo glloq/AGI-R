@@ -92,11 +92,18 @@ test('l’entrée du jeu n’atteint ni le Studio, ni le Lab, ni les ressources 
     /-editor|editor\//,
     /^loading\/(model-store|kit-store|texture-store|asset-db|game-images)/,
     /^content\/.*-lab\.ts$/, /^content\/demos\//, /^content\/game-export/, /^content\/resources\/(analysis|budgets)/,
-    /^rendering\/kit\/pack/,
+    /^rendering\/kit\/pack/, /^content\/kit-catalog/,
     // The campaign arrives as a game package (lot G3): its sources and builders stay in the Studio.
     /^content\/campaign(\.ts|\/|-draft)/, /^content\/zip/, /^apps\/campaign-dialog/, /^content\/connection-campaign/, /^content\/floor-plan\.ts$/, /^content\/room-builder/,
   ];
   expect(reached.filter(path => forbidden.some(rule => rule.test(path)))).toEqual([]);
+});
+
+test('les lots de décor du kit ne sont pas dans le premier téléchargement du jeu (ADR 0106)', () => {
+  const initial = staticClosure('src/game.ts');
+  expect(initial).toContain('rendering/kit/assets.ts');
+  expect(initial.filter(path => /kit\/assets-decor-/.test(path))).toEqual([]);
+  expect(staticClosure('src/game.ts', { dynamic: true }).filter(path => /kit\/assets-decor-/.test(path))).toHaveLength(25);
 });
 
 test('les anciennes sauvegardes (v1, v2) ne sont pas dans le premier téléchargement du jeu (DP9)', () => {

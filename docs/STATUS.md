@@ -1,5 +1,32 @@
 # État du prototype AGI-R
 
+## Lot G6/P2, première tranche : décor du kit à la demande, catalogue hors du jeu (2026-12-07)
+
+Base `5160918`, branche `claude/loving-hopper-lekix9`. [ADR 0106](adr/0106-kit-a-la-demande-dans-le-jeu.md). Accord de l'auteur pour toucher à `kit/assets.ts`, que modifie aussi `lowpoly-mesh-review` : seuls ses imports et le début de `kitBuilders` changent, pas le corps des constructeurs.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Décor à la demande** : les 25 lots de décor (366 objets) sortent du premier téléchargement du jeu.
+  - `kit/decor-index.ts` dit quel lot porte quel objet ; `kit/decor-lots.ts` charge les lots.
+  - Le jeu charge, avant la première salle, ceux de sa visite : aucun pour la campagne actuelle. Le Studio les charge tous au démarrage.
+  - Un objet non chargé est une boîte de sa taille ; rien ne casse.
+- **Catalogue hors du jeu** : `content/asset-kit.ts` ne garde que les règles du moteur. Libellés, tailles et catégories passent dans `content/kit-catalog.ts`, côté Studio, dont TypeScript impose qu'il soit complet.
+- **Pistes mesurées et écartées** :
+  - Terser au lieu d'oxc : −0,4 %, ne justifie pas une dépendance ;
+  - Three.js : 145 ko pour un plancher de 136,6 ko ;
+  - points de test : environ 1 à 2 ko, et les tests navigateur du jeu en dépendent ;
+  - familles de mécaniques à la demande : aucun gain pour la campagne, qui les utilise presque toutes et construit toutes ses salles au départ.
+- **Budget** : jeu **482,8 → 402,0 → 393,2 ko gz** (−89,6 ko, −18,6 %), 29 fichiers ; plafond porté de 483 à **394 ko** ; Studio 5,1 ko. Il reste 43 ko pour atteindre l'objectif de 350 ko.
+- **Vérifications** :
+  - `npx vitest run` : 2 836 réussis, 2 ignorés ; typecheck, lint, `audit:imports` (0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur, suite complète (`--workers=3`) : **228 réussis sur 228**, après le décor à la demande (15,2 min) puis après le catalogue (13,5 min).
+- **Suite** :
+  - objets de base du kit rangés par famille (mobilier et bureau intégrés à `assets.ts`, environ 26 ko gz) après la fusion de `lowpoly-mesh-review` ;
+  - salles chargées à l'entrée, puis familles de mécaniques (G5) ;
+  - G9 (banc en CI).
+
+  Prochain ADR libre : **0107**.
+
 ## Lots G3 (« Assembler le jeu ») et G8 (sauvegarde liée à la campagne) (2026-12-07)
 
 Base `0e9df16`, branche `claude/loving-hopper-lekix9`. [ADR 0104](adr/0104-assembler-le-jeu-dans-le-studio.md), [ADR 0105](adr/0105-sauvegarde-liee-a-la-campagne.md).

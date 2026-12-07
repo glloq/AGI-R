@@ -3,7 +3,8 @@
  * through the production builders, and audits each one (tools/model-audit/geometry.ts).
  */
 import { InstancedMesh, Matrix4, Mesh, Vector3, type BufferGeometry } from 'three';
-import { kitAssetFor, kitAssetIds, kitAssets, kitColors, kitFinish, type KitAssetId } from '../../src/content/asset-kit';
+import { kitAssetFor, kitAssetIds, kitColors, kitFinish, type KitAssetId } from '../../src/content/asset-kit';
+import { kitAssets } from '../../src/content/kit-catalog';
 import { labCatalog } from '../../src/content/lab-catalog';
 import { campaignRooms } from '../../src/content/campaign';
 import { type Mechanism } from '../../src/content/room';

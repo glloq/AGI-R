@@ -120,6 +120,11 @@ export class Journey {
     return this.manifest.title;
   }
 
+  /** The rooms of the campaign as authored, in campaign order (what the visit has to draw). */
+  get roomDocuments() {
+    return [...this.rooms.values()].map(world => world.room);
+  }
+
   /** Rooms in campaign order, for progress displays. */
   get roomIds() {
     return [...this.rooms.keys()];

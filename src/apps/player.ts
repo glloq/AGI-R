@@ -3,6 +3,8 @@ import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
 import { openCheckpointStore, readCheckpoint, readPhotoBlob, writeCheckpoint } from './checkpoint-store';
 import { photoBlobKey, type Checkpoint } from '../runtime/checkpoint';
 import { Journey, type ResumeResult } from '../runtime/journey';
+import { kitAssetFor } from '../content/asset-kit';
+import { loadKitAssets } from '../rendering/kit/decor-lots';
 import { adaptiveResolution, graphicsProfile, layout } from './layout';
 import { initialProfile, ProfileAdvisor, type GraphicsProfile, type ProfileSource } from '../core/profile-advisor';
 import { startSession } from './session';
@@ -214,6 +216,10 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
       // Without a save the home screen still opens the game (nothing to continue).
       if (options.menus && !database) await chooseStart(host, campaignTitle, 'none', lifecycle.signal);
     }
+    if (lifecycle.signal.aborted) return;
+    // The decor lots the visit uses (ADR 0106), before its first room: entering a room never waits.
+    // Should one fail to download, its objects stay boxes of their size; the visit goes on.
+    await loadKitAssets(journey.roomDocuments.flatMap(room => room.entities.map(kitAssetFor))).catch(() => undefined);
     if (lifecycle.signal.aborted) return;
     try {
       session = startSession(stage, journey.active, undefined, transition, photo, sessionOptions);

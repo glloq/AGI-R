@@ -1,4 +1,5 @@
-import { kitAssetFits, kitAssets, type KitAssetId } from './asset-kit';
+import { kitAssetFits, type KitAssetId } from './asset-kit';
+import { kitAssets } from './kit-catalog';
 import type { Mechanism } from './room';
 
 type MechanismType = Mechanism['type'];

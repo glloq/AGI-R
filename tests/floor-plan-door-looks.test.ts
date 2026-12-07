@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyFloorPlan, checkFloorPlan, DOOR_LOOK_SPECS, doorLook, doorLooksFor, floorPlanEntities, floorPlanRoom, openingKindsFor, restyleDoor, singleRoomPlan } from '../src/content/floor-plan';
 import { interpretStroke } from '../src/content/floor-plan-ops';
-import { kitAssets } from '../src/content/asset-kit';
+import { kitAssets } from '../src/content/kit-catalog';
 import { floorPlanSchema, ROOM_SCHEMA_VERSION, type FloorPlan } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 
