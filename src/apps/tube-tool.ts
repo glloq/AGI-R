@@ -398,6 +398,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     /** The radius and rigidity of the next tube, or of the chosen one. */
     get shape() { return { radius: shown().radius, rigid: rigid() }; },
     get hint() { return hint.textContent ?? ''; },
+    /** Settings of the chosen tube, else of the next one. */
+    get settings() { return shown() as Partial<CableSettings & PipeSettings> & { profile: TubeProfile }; },
     /** Why the last action did nothing, until the next one (shown in the window). */
     get notice() { return notice; },
     /** Whether a client point is on a cross of the chosen route (a drag starts there). */

@@ -416,6 +416,8 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     /** Anchors of the line being drawn (0: none). */
     get drawing() { return draft?.anchors.length ?? 0; },
     get hint() { return hint.textContent ?? ''; },
+    /** Settings of the chosen line, else of the next one. */
+    get settings(): Settings { return current(); },
     /** Why the last action did nothing, until the next one (shown in the window). */
     get notice() { return notice; },
     /** Whether a client point is on a cross of the chosen route (a drag starts there). */

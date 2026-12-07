@@ -33,3 +33,4 @@
 .route-list .route-item { flex: 1; display: flex; align-items: center; gap: 6px; height: 26px; margin: 0; padding: 0 6px; text-align: left; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .route-list button.has-icon { display: grid; place-items: center; width: 28px; height: 26px; margin: 0; padding: 0; }
 .route-empty { opacity: .7; font-style: italic; }
+.route-message[data-kind="info"] { border-left-color: #6fd3a8; background: #15291f; color: #d6f5e6; }

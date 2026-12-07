@@ -15,8 +15,11 @@ export type RouteAsset = 'marking' | 'cable' | 'pipe';
  * - `height`: at that height over the ground (m), from side to side, at right angles;
  * - `top`: from the top of one to the top of the other (a cable hangs between them);
  * - `ceiling`: up to the ceiling, along it, and down onto the other.
+ * - `walls`: at that height, from one to its nearest wall, along the wall (round one corner if the
+ *   other is on the next wall), and from the wall to the other.
  */
-export type ConnectRule = { readonly kind: 'floor' } | { readonly kind: 'top' } | { readonly kind: 'ceiling' } | { readonly kind: 'height'; readonly height: number };
+export type ConnectRule = { readonly kind: 'floor' } | { readonly kind: 'top' } | { readonly kind: 'ceiling' } | { readonly kind: 'height'; readonly height: number }
+  | { readonly kind: 'walls'; readonly height: number };
 
 export type MarkingSettings = Pick<FloorLine, 'color' | 'width' | 'style' | 'arrows'> & { avoid: boolean };
 export type CableSettings = Pick<Cable, 'color' | 'radius' | 'sag' | 'look'>;
@@ -49,13 +52,13 @@ export const MARKING_PRESETS: readonly MarkingPreset[] = [
 export const CABLE_PRESETS: readonly CablePreset[] = [
   { id: 'cable-sol', asset: 'cable', label: 'Câble au sol', help: 'Noir, posé à plat d’un objet à l’autre', settings: { color: 'black', radius: 0.012, sag: 0, look: 'bare' }, rule: FLOOR },
   { id: 'cable-suspendu', asset: 'cable', label: 'Câble suspendu', help: 'Pend du dessus d’un objet à l’autre', settings: { color: 'black', radius: 0.012, sag: 0.15, look: 'bare' }, rule: { kind: 'top' } },
-  { id: 'gaine', asset: 'cable', label: 'Câble sous gaine', help: 'Gaine grise à angle droit, à 1 m', settings: { color: 'grey', radius: 0.01, sag: 0, look: 'conduit' }, rule: { kind: 'height', height: 1 } },
+  { id: 'gaine', asset: 'cable', label: 'Câble sous gaine', help: 'Gaine grise le long des murs, à 1 m', settings: { color: 'grey', radius: 0.01, sag: 0, look: 'conduit' }, rule: { kind: 'walls', height: 1 } },
   { id: 'canalisation', asset: 'cable', label: 'Canalisation', help: 'Gaine plate au plafond, descend sur les objets', settings: { color: 'grey', radius: 0.025, sag: 0, look: 'busbar' }, rule: { kind: 'ceiling' } },
   { id: 'terre', asset: 'cable', label: 'Câble de terre', help: 'Vert et jaune, au sol', settings: { color: 'earth', radius: 0.008, sag: 0, look: 'bare' }, rule: FLOOR },
 ];
 
 export const PIPE_PRESETS: readonly PipePreset[] = [
-  { id: 'eau', asset: 'pipe', label: 'Eau', help: 'Vert, colliers, à 60 cm', settings: { color: 'green', radius: 0.03, clamps: true }, rule: { kind: 'height', height: 0.6 } },
+  { id: 'eau', asset: 'pipe', label: 'Eau', help: 'Vert, colliers, le long des murs à 60 cm', settings: { color: 'green', radius: 0.03, clamps: true }, rule: { kind: 'walls', height: 0.6 } },
   { id: 'incendie', asset: 'pipe', label: 'Incendie', help: 'Rouge, colliers, à 1,2 m', settings: { color: 'red', radius: 0.04, clamps: true }, rule: { kind: 'height', height: 1.2 } },
   { id: 'gaz', asset: 'pipe', label: 'Gaz', help: 'Jaune, fin, à 1 m', settings: { color: 'yellow', radius: 0.02, clamps: true }, rule: { kind: 'height', height: 1 } },
   { id: 'collecteur', asset: 'pipe', label: 'Collecteur', help: 'Gros, métal, au plafond', settings: { color: 'metal', radius: 0.08, clamps: true }, rule: { kind: 'ceiling' } },

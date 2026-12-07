@@ -3,6 +3,7 @@ import { routesOf, type Route } from '../content/route-schema';
 import { ASSET_NAMES, presetOf, ROUTE_PRESETS, type ConnectRule, type MarkingPreset, type RouteAsset, type RoutePreset } from '../content/route-presets';
 import { connectMarking, connectTube, type ConnectBox, type ConnectRoom } from '../content/route-connect';
 import { surfaceHit } from '../content/tube-route';
+import { avoidLeg, fieldOf } from '../content/floor-line-avoid';
 import { ROUTE_HEX } from '../rendering/floor-line-mesh';
 import { TUBE_HEX } from '../rendering/tube-mesh';
 import { createFloatingWindow } from './floating-window';
@@ -33,6 +34,7 @@ const ASSET_ICONS: Record<RouteAsset, string> = {
 const RULE_TEXT = (rule: ConnectRule) => rule.kind === 'floor' ? 'au sol, à angle droit, depuis le flanc qui fait face'
   : rule.kind === 'top' ? 'du dessus de l’un au dessus de l’autre'
     : rule.kind === 'ceiling' ? 'par le plafond : il y monte, le longe et redescend sur l’autre'
+      : rule.kind === 'walls' ? `le long des murs, à ${String(rule.height).replace('.', ',')} m de haut (un coin au plus)`
       : `à ${String(rule.height).replace('.', ',')} m de haut, de flanc à flanc, à angle droit`;
 const BOX_COLOR = [0.84, 0.64, 0.39] as const;
 const FIRST_COLOR = [0.45, 0.86, 0.81] as const;
@@ -80,6 +82,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   let first: Entity | undefined;
   let hovered: Entity | undefined;
   let message: string | undefined;
+  /** What `message` is: a refusal (amber) or what to do next (green). */
+  let messageKind: 'error' | 'info' = 'error';
   const showRoutes = () => {
     const room = host.room()?.routes ?? [];
     host.showRoutes([...(lineRoutes ?? room).filter(route => route.profile === 'floor-line'), ...(tubeRoutes ?? room).filter(route => route.profile !== 'floor-line')]);
@@ -247,8 +251,11 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     if (win.root.hidden) return;
     for (const button of win.body.querySelectorAll<HTMLButtonElement>('.route-assets [data-route-profile]')) button.setAttribute('aria-pressed', String(button.dataset.routeProfile === profile));
     for (const button of win.body.querySelectorAll<HTMLButtonElement>('[data-route-method]')) button.setAttribute('aria-pressed', String(button.dataset.routeMethod === method));
-    const current = preset();
-    presetBox.innerHTML = ROUTE_PRESETS[asset()].map(item => `<button type="button" data-route-preset="${item.id}" aria-pressed="${item.id === current.id && presets[asset()] !== undefined}" title="${item.help}">
+    // The preset whose look is that of the chosen route, or of the next one.
+    const shownSettings = (asset() === 'marking' ? lines.settings : tubes.settings) as Record<string, unknown>;
+    const matches = (item: RoutePreset) => Object.entries(item.settings).every(([key, value]) => key === 'avoid' || shownSettings[key] === value)
+      && (item.asset !== 'pipe' || Boolean(shownSettings.solid) === Boolean((item.settings as { solid?: boolean }).solid));
+    presetBox.innerHTML = ROUTE_PRESETS[asset()].map(item => `<button type="button" data-route-preset="${item.id}" aria-pressed="${matches(item)}" title="${item.help}">
       <span class="route-swatch" style="--swatch:${presetSwatch(item)}"${item.asset === 'marking' && (item as MarkingPreset).settings.style === 'hazard' ? ' data-hazard' : ''}></span>${item.label}</button>`).join('');
     for (const button of presetBox.querySelectorAll<HTMLButtonElement>('[data-route-preset]')) button.onclick = () => usePreset(presetOf(asset(), button.dataset.routePreset));
     const { items, now } = stepsOf();
@@ -262,6 +269,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     const notice = message ?? tool().notice;
     messageBox.textContent = notice ?? '';
     messageBox.hidden = !notice;
+    messageBox.dataset.kind = message && messageKind === 'info' ? 'info' : 'error';
     // The routes of the room: choose one, or remove it.
     const routes = routesOf(room?.routes);
     listTitle.textContent = `Dans la salle (${routes.length})`;
@@ -314,6 +322,9 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
         return hit ? hit.at[1] : base;
       },
       ceiling: (x, y, z) => surfaceHit(others, [x, y, z], [0, 1, 0])?.at[1],
+      walls: (host.room()?.entities ?? []).filter(entity => entity.structure === 'wall'),
+      // On the ground, round the large furniture (the floor lines' router), the two objects aside.
+      avoid: (from, to, width) => avoidLeg(fieldOf(others), from, to, width),
     };
   }
 
@@ -361,6 +372,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
         const owner = profile === 'floor-line' ? lines : tubes;
         if (owner.grabs(event.clientX, event.clientY)) return owner.pointerDown(event, toolName);
         const target = objectAt(event.clientX, event.clientY);
+        messageKind = 'error';
         if (!target) {
           message = 'Cliquez un objet ou un mur : le sol et le plafond ne comptent pas.';
         } else if (!first) {
@@ -371,8 +383,11 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
         } else if (target.id === first.id) {
           message = 'C’est le même objet : cliquez-en un autre.';
         } else {
-          message = connect(first, target);
-          first = undefined;
+          const problem = connect(first, target);
+          // Linked: the next click goes on from this object (Échap or « Annuler » stops).
+          message = problem ?? `Relié à « ${target.label} ». Cliquez un autre objet pour continuer depuis lui, ou Échap pour arrêter.`;
+          messageKind = problem ? 'error' : 'info';
+          if (!problem) first = target;
         }
         render();
         guides();

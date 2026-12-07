@@ -26,6 +26,13 @@ export interface ConnectRoom {
   ground(x: number, z: number): number;
   /** Height of the underside of what is over (x, y, z), if anything. */
   ceiling(x: number, y: number, z: number): number | undefined;
+  /** The walls of the room (their boxes), for the rule « le long des murs ». */
+  walls?: readonly ConnectBox[];
+  /**
+   * A path on the ground round the furniture from `from` to `to`, `width` wide: its points after
+   * `from`, ending at `to`; undefined when there is no passage (the route then goes in a « Z »).
+   */
+  avoid?(from: P2, to: P2, width: number): readonly P2[] | undefined;
 }
 
 /** Closer than this, two points are one (the routes' own limit is 2 cm). */
@@ -112,6 +119,7 @@ export function connectTube(a: ConnectBox, b: ConnectBox, radius: number, rule: 
     const down: V3 = [end[0], y, end[2]];
     return tidy([at(...start, 3), at(...up, face), ...zPath(up, down, along, face), at(...down, face), at(...end, 3)]);
   }
+  if (rule.kind === 'walls') return alongWalls(a, b, radius, rule.height, room);
   if (gap < 2 * radius + SAME) return 'Ces deux objets se touchent ou se chevauchent de ce côté : écartez-les, ou tracez point par point.';
   // Leaving `a` from its side facing `b`, a radius off it; across, in front of `b` if they overlap.
   const startAlong = (sign > 0 ? high(a, along) : low(a, along)) + sign * radius;
@@ -124,7 +132,10 @@ export function connectTube(a: ConnectBox, b: ConnectBox, radius: number, rule: 
     const endPoint = place(endAlong, endAcross, 0);
     const ground = Math.max(room.ground(startPoint[0], startPoint[2]), low(a, 1));
     const y = ground + radius;
-    return tidy([at(startPoint[0], y, startPoint[2], 3), ...zPath([startPoint[0], y, startPoint[2]], [endPoint[0], y, endPoint[2]], along, 3), at(endPoint[0], y, endPoint[2], 3)]);
+    // Round the furniture when the room says how; else, and when there is no passage, a « Z ».
+    const around = room.avoid?.([startPoint[0], startPoint[2]], [endPoint[0], endPoint[2]], 2 * radius);
+    const middle = around ? around.slice(0, -1).map(([x, z]) => at(x, y, z, 3)) : zPath([startPoint[0], y, startPoint[2]], [endPoint[0], y, endPoint[2]], along, 3);
+    return tidy([at(startPoint[0], y, startPoint[2], 3), ...middle, at(endPoint[0], y, endPoint[2], 3)]);
   }
   // At a height: on the side of `a`, within its height; the same on `b` if it can.
   const groundA = room.ground(a.position[0], a.position[2]);
@@ -154,4 +165,71 @@ export function connectMarking(a: ConnectBox, b: ConnectBox, margin: number): re
   const endAcross = clamp(startAcross, low(b, across), high(b, across));
   const point = (alongValue: number, acrossValue: number): P2 => (along === 0 ? [round(alongValue), round(acrossValue)] : [round(acrossValue), round(alongValue)]);
   return [point(startAlong, startAcross), point(endAlong, endAcross)];
+}
+
+/** The face of a wall an object looks at: its axis (0: x, 2: z), the face's coordinate, its outward sign. */
+interface WallFace { readonly axis: number; readonly at: number; readonly sign: number; readonly wall: ConnectBox; readonly distance: number }
+
+/** The nearest wall face in front of `box` (the wall runs along the box's side), if any. */
+function nearestWall(box: ConnectBox, walls: readonly ConnectBox[]): WallFace | undefined {
+  let best: WallFace | undefined;
+  for (const wall of walls) {
+    // A wall is thin along the axis of its faces' normal.
+    const axis = wall.size[0] <= wall.size[2] ? 0 : 2;
+    const along = axis === 0 ? 2 : 0;
+    // The box must be beside the wall, not past its end.
+    if (box.position[along]! < low(wall, along) || box.position[along]! > high(wall, along)) continue;
+    const sign = box.position[axis]! >= wall.position[axis]! ? 1 : -1;
+    const at = sign > 0 ? high(wall, axis) : low(wall, axis);
+    const distance = sign > 0 ? low(box, axis) - at : at - high(box, axis);
+    if (distance < -SAME) continue;
+    if (!best || distance < best.distance) best = { axis, at, sign, wall, distance };
+  }
+  return best;
+}
+
+/**
+ * « Le long des murs »: from `a` to its nearest wall at `height`, along it, round the corner to the
+ * nearest wall of `b` if they meet, and from the wall to `b`. Each leg is along one axis; the
+ * points against a wall or a side carry its face.
+ */
+function alongWalls(a: ConnectBox, b: ConnectBox, radius: number, height: number, room: ConnectRoom): TubePoint[] | string {
+  const walls = room.walls ?? [];
+  const wallA = nearestWall(a, walls);
+  const wallB = nearestWall(b, walls);
+  if (!wallA || !wallB) return 'Pas de mur le long de ces objets : choisissez un modèle en hauteur ou au sol.';
+  const groundA = room.ground(a.position[0], a.position[2]);
+  const groundB = room.ground(b.position[0], b.position[2]);
+  const startY = Math.max(groundA + radius, clamp(groundA + height, low(a, 1) + radius, high(a, 1) - radius));
+  const endY = Math.max(groundB + radius, clamp(startY, low(b, 1) + radius, high(b, 1) - radius));
+  /** A point at `y` a radius off a wall face, at `across` along the wall. */
+  const onWall = (face: WallFace, across: number, y: number): TubePoint => {
+    const offAxis = face.at + face.sign * radius;
+    return face.axis === 0 ? at(offAxis, y, across, sideFace(0, face.sign)) : at(across, y, offAxis, sideFace(2, face.sign));
+  };
+  /** The point on the side of `box` facing its wall, a radius off it, at `y`. */
+  const onSide = (box: ConnectBox, face: WallFace, y: number): TubePoint => {
+    const side = (face.sign > 0 ? low(box, face.axis) : high(box, face.axis)) - face.sign * radius;
+    const across = box.position[face.axis === 0 ? 2 : 0]!;
+    return face.axis === 0 ? at(side, y, across, sideFace(0, -face.sign)) : at(across, y, side, sideFace(2, -face.sign));
+  };
+  const acrossA = a.position[wallA.axis === 0 ? 2 : 0]!;
+  const acrossB = b.position[wallB.axis === 0 ? 2 : 0]!;
+  const points: TubePoint[] = [onSide(a, wallA, startY), onWall(wallA, acrossA, startY)];
+  const sameFace = wallA.axis === wallB.axis && Math.abs(wallA.at - wallB.at) < SAME && wallA.sign === wallB.sign;
+  if (sameFace) {
+    points.push(onWall(wallA, acrossB, startY));
+  } else if (wallA.axis !== wallB.axis) {
+    // Two walls at right angles: their faces meet at a corner, a radius off each.
+    const cornerA = wallB.at + wallB.sign * radius;
+    const cornerB = wallA.at + wallA.sign * radius;
+    // The corner must be at the end of both walls' runs: between the objects and the walls' ends.
+    points.push(onWall(wallA, cornerA, startY), onWall(wallB, cornerB, startY));
+    points.push(onWall(wallB, acrossB, startY));
+  } else {
+    return 'Ces objets sont le long de deux murs qui se font face : choisissez un modèle en hauteur ou au plafond.';
+  }
+  if (Math.abs(endY - startY) >= SAME) points.push(onWall(wallB, acrossB, endY));
+  points.push(onSide(b, wallB, endY));
+  return tidy(points);
 }

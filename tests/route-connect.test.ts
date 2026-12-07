@@ -15,6 +15,13 @@ describe('relier deux objets (docs/55 § 5.6)', () => {
     expect(points).toEqual([[-1.69, 0.01, 0.29, 3], [-0.1, 0.01, 0.29, 3], [-0.1, 0.01, 0.61, 3], [1.49, 0.01, 0.61, 3]]);
   });
 
+  it('au sol, contourne les meubles quand la salle donne un chemin', () => {
+    const around: ConnectRoom = { ...room, avoid: (_from, to) => [[-1.69, 1.5], [1.49, 1.5], to] };
+    expect(connectTube(cabinet, machine, 0.01, { kind: 'floor' }, false, around)).toEqual([[-1.69, 0.01, 0.29, 3], [-1.69, 0.01, 1.5, 3], [1.49, 0.01, 1.5, 3], [1.49, 0.01, 0.61, 3]]);
+    // No passage: the « Z ».
+    expect(connectTube(cabinet, machine, 0.01, { kind: 'floor' }, false, { ...room, avoid: () => undefined })).toHaveLength(4);
+  });
+
   it('tuyau en hauteur : posé contre les deux flancs, à angle droit', () => {
     const points = connectTube(cabinet, machine, 0.03, { kind: 'height', height: 0.6 }, true, room) as number[][];
     expect(points[0]).toEqual([-1.67, 0.6, 0.27, 1]);
@@ -50,10 +57,32 @@ describe('relier deux objets (docs/55 § 5.6)', () => {
     expect(connectMarking(cabinet, machine, 0.1)).toEqual([[-1.6, 0.3], [1.4, 0.6]]);
   });
 
+  it('le long des murs : va au mur, le suit, passe un coin au plus', () => {
+    // A west wall (inner face x = −2.925) and a north wall (inner face z = −2.925).
+    const walls: ConnectBox[] = [{ position: [-3, 1.4, 0], size: [0.15, 2.8, 6] }, { position: [0, 1.4, -3], size: [6, 2.8, 0.15] }];
+    const withWalls: ConnectRoom = { ...room, walls };
+    const westA: ConnectBox = { position: [-2.3, 0.5, 1], size: [0.6, 1, 0.6] };
+    const westB: ConnectBox = { position: [-2.4, 0.5, -1.5], size: [0.6, 1, 0.6] };
+    const north: ConnectBox = { position: [1, 0.5, -2.3], size: [0.6, 1, 0.6] };
+    // Same wall: side, wall, along it, wall, side; laid against the wall (face 1).
+    expect(connectTube(westA, westB, 0.03, { kind: 'walls', height: 0.6 }, true, withWalls)).toEqual([
+      [-2.63, 0.6, 1, 2], [-2.895, 0.6, 1, 1], [-2.895, 0.6, -1.5, 1], [-2.73, 0.6, -1.5, 2],
+    ]);
+    // West then north wall: round the corner.
+    const corner = connectTube(westA, north, 0.03, { kind: 'walls', height: 0.6 }, true, withWalls) as number[][];
+    expect(corner).toContainEqual([-2.895, 0.6, -2.895, 1]);
+    expect(corner.at(-1)).toEqual([1, 0.6, -2.63, 6]);
+    for (let i = 1; i < corner.length; i++) expect([0, 1, 2].filter(axis => Math.abs(corner[i]![axis]! - corner[i - 1]![axis]!) > 1e-9)).toHaveLength(1);
+    // No wall in the room: said.
+    expect(connectTube(westA, north, 0.03, { kind: 'walls', height: 0.6 }, true, room)).toMatch(/Pas de mur/);
+  });
+
   it('chaque modèle donne un tracé valide entre les deux objets', () => {
+    // The two objects along a south wall (inner face z = 1.5), for the rule « le long des murs ».
+    const withWall: ConnectRoom = { ...room, walls: [{ position: [0, 1.4, 1.575], size: [6, 2.8, 0.15] }] };
     for (const preset of [...CABLE_PRESETS, ...PIPE_PRESETS]) {
       const rigid = preset.asset === 'pipe' || preset.settings.look !== 'bare';
-      const points = connectTube(cabinet, machine, preset.settings.radius, preset.rule, rigid, room);
+      const points = connectTube(cabinet, machine, preset.settings.radius, preset.rule, rigid, withWall);
       expect(typeof points, preset.id).not.toBe('string');
       expect(tubeTooClose(points as never), preset.id).toBe(false);
       const schema = preset.asset === 'pipe' ? pipeSchema : cableSchema;
