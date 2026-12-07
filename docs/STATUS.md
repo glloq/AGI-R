@@ -1,5 +1,9 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Test au hasard des gestes : points des courbes
+
+- **Testé** : `tests/e2e/robot-gestures-monkey.spec.ts` glisse aussi les points de clé des courbes (parfois rendus par Échap) et les règle aux flèches. Sur 120 actions, 22 portent sur les courbes ; aucune erreur JavaScript, 1/1 (chromium). Les parts des autres actions sont réduites d'autant.
+
 ## 2026-12-07 — Animer : courbes d'une piste de clés, valeurs glissées
 
 - **Implémenté** (inspecteur d'une piste de clés numérique ou vectorielle) :
