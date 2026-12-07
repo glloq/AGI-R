@@ -11,7 +11,7 @@
 | D5 | Une lecture en Éco et Normal, bord doux en Qualité | +32 à +48 % mesuré en Normal | ADR 0046 |
 | D6 | Schéma v20 pour trois politiques facultatives ; migrations en table | Compatibilité : v19 → v20 ne change que le numéro | ADR 0046 |
 | D7 | Manifeste de niveau recalculé, jamais stocké | Pas de donnée dérivée à migrer | [ADR 0047](../adr/0047-compilateur-de-niveau.md) |
-| D8 | Résolution adaptative en option du joueur, désactivée par défaut | docs/03 : facultative, jamais imposée | [ADR 0048](../adr/0048-resolution-adaptative.md) |
+| D8 | Résolution adaptative en option du joueur, désactivée par défaut (activée par défaut depuis l'[ADR 0130](../adr/0130-style-bd-nettete-ombres-aplats.md), avec l'accord de l'auteur) | docs/03 : facultative, jamais imposée | [ADR 0048](../adr/0048-resolution-adaptative.md) |
 | D9 | Garder l'index de `World` sans gain de temps mesuré | Plus simple que le code remplacé, allocations −10 %, états identiques | [11 § 4](11-benchmarks.md) |
 | D10 | Frontières de couches vérifiées par `npm test` | Empêche le retour des dépendances croisées | `tests/architecture.test.ts` |
 | D11 | Pas de gestionnaire central de ressources | Pas de pression mémoire ; les deux fuites mesurées sur des allers-retours ont été trouvées et corrigées sans lui, par un simple compteur d'objets (D16, D19) | [14](14-contrat-ressources.md) |

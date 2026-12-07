@@ -82,7 +82,7 @@ describe('compilateur de niveau', () => {
     expect(off.alerts.filter(alert => alert.severity === 'warning').map(alert => alert.section)).toEqual(['shadows']);
     const soft = compileLevel(withRoom({ settings: { engine: { softShadows: 'required' } } }));
     expect(Object.values(soft.lighting.profiles).map(plan => plan.filter)).toEqual(['soft', 'soft', 'soft']);
-    expect(Object.values(compileLevel(base).lighting.profiles).map(plan => plan.filter)).toEqual(['fast', 'fast', 'soft']);
+    expect(Object.values(compileLevel(base).lighting.profiles).map(plan => plan.filter)).toEqual(['fast', 'fast', 'fast']);
     // Without the projector, no projection slot is counted.
     const noProjector = compileLevel(withRoom({ settings: { capabilities: { projector: 'off' } } }));
     expect(noProjector.lighting.profiles.normal.worstLights).toBe(noProjector.lighting.profiles.normal.dynamicLights);

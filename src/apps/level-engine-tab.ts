@@ -147,7 +147,7 @@ export function engineTab(room: Room, context: EngineTabContext): Node[] {
     el('div', { className: 'level-columns' },
       el('div', {},
         field('Bord doux des ombres', policy('softShadows')),
-        hint('Automatique : doux en « Qualité », net et rapide en « Éco » et « Normal » (une lecture de la carte d’ombre par pixel au lieu de cinq). L’ombre garde sa forme dans les deux cas.')),
+        hint('Automatique : net et rapide dans tous les profils (une lecture de la carte d’ombre par pixel au lieu de cinq), comme une ombre de BD. L’ombre garde sa forme dans les deux cas.')),
       el('div', {},
         field('Ombre de la lampe du robot', policy('lampShadow')),
         hint('Automatique : dans une salle sombre, dans tous les profils ; ailleurs, seulement s’il reste un créneau (jamais en « Éco »).'))),
@@ -180,7 +180,7 @@ export function engineTab(room: Room, context: EngineTabContext): Node[] {
 
     el('h3', {}, 'Optimisation adaptative'),
     field('Résolution adaptative', adaptive),
-    hint('Quand le joueur l’active dans ses réglages et que sa machine ne tient pas la cadence, la vue 3D est dessinée avec moins de pixels (jusqu’à la moitié par axe), puis retrouve sa netteté quand la cadence tient. « Désactivée » : ce niveau garde toujours la résolution de son profil (très petits signes à lire de loin). La simulation, les lumières et l’interface ne changent jamais.'),
+    hint('Quand la machine du joueur ne tient pas la cadence, la vue 3D est dessinée avec moins de pixels (jamais moins de la moitié de l’écran par axe), puis retrouve sa netteté quand la cadence tient. Le joueur peut la couper dans ses réglages. « Désactivée » : ce niveau garde toujours la résolution de son profil (très petits signes à lire de loin). La simulation, les lumières et l’interface ne changent jamais.'),
 
     el('h3', {}, 'Chargement'),
     hint(manifest.modules.length

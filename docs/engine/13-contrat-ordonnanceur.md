@@ -25,15 +25,16 @@ Code : `src/core/resolution-governor.ts`, branché dans `src/apps/session.ts`. T
 
 ## Résolution adaptative : règles
 
-1. **Facultative.** Désactivée par défaut ; le joueur l'active dans « Réglages » (docs/03 : jamais imposée). Un niveau peut l'interdire (`settings.engine.adaptiveResolution: "off"`). Jamais en édition. Le Benchmark garde une résolution fixe, sauf `?adaptive=1`, inscrit dans le rapport.
+1. **Facultative, activée par défaut** ([ADR 0130](../adr/0130-style-bd-nettete-ombres-aplats.md)) ; le joueur la coupe dans « Réglages ». Un niveau peut l'interdire (`settings.engine.adaptiveResolution: "off"`). Jamais en édition. Le Benchmark garde une résolution fixe, sauf `?adaptive=1`, inscrit dans le rapport ; la suite navigateur et les outils de mesure aussi (`playwright.config.ts`, `tools/engine-audit/fixed-resolution.mjs`).
 2. **Ne touche qu'aux pixels de la vue 3D.** Ni la simulation, ni la cadence cible (20 ou 30), ni les lumières, ni l'interface (qui reste à la résolution native).
-3. **Baisse sur preuve.** L'intervalle entre deux images dessinées dépasse la période cible de plus de 11 % pendant 1,5 s cumulée : un palier de 12,5 % par axe en moins. Plancher : 50 % par axe.
+3. **Baisse sur preuve.** L'intervalle entre deux images dessinées dépasse la période cible de plus de 11 % pendant 1,5 s cumulée : un palier de 12,5 % par axe en moins. Plancher : 50 % des pixels de l'écran par axe, quel que soit le profil (`floorFor`) : 50 % de la résolution en Normal et en Qualité, 77 % de celle de l'Économique, qui n'en dessine déjà que 65 %.
 4. **Remonte par essai.** La cadence étant plafonnée, tenir la cible ne dit pas la marge. Après 8 s à la cible, le régulateur essaie un palier de plus ; si l'essai échoue (0,75 s sous la cible), il revient et double l'attente avant le prochain essai, jusqu'à 2 min. Un essai qui tient remet l'attente à 8 s.
 5. **Stabilisation.** 0,75 s ignorée après chaque changement (les premières images à une nouvelle taille paient leurs tampons).
 6. **Pauses.** Un intervalle de plus de 1,5 s (onglet caché, chargement) ou un retour de repos (rendu à la demande) n'est pas une cadence : les compteurs repartent de zéro, la résolution ne change pas.
 7. **Visible.** `data-render-scale` sur le canevas ; affiché dans l'onglet du Lab et dans le rapport du Benchmark.
+8. **Avant le profil.** Au premier lancement, le Player ne juge le profil « Normal » qu'une fois la résolution au plancher (ou coupée, ou interdite par le niveau) : la netteté baisse d'abord, « Économique » n'est conseillé que si cela ne suffit pas ([docs/engine/21](21-profil-graphique-initial.md)).
 
-Vérifié sur horloge simulée : aucune action quand la cadence tient ; descente par paliers jusqu'au premier qui tient ; plancher respecté ; une saccade isolée toutes les 40 images ne déclenche rien ; sur une machine qui ne tient pas le palier supérieur, moins de 5 % du temps passé au-dessus et 3 à 8 essais en dix minutes ; retour à 100 % quand la charge disparaît.
+Vérifié sur horloge simulée : aucune action quand la cadence tient ; descente par paliers jusqu'au premier qui tient ; plancher respecté, y compris celui de l'Économique ; une saccade isolée toutes les 40 images ne déclenche rien ; sur une machine qui ne tient pas le palier supérieur, moins de 5 % du temps passé au-dessus et 3 à 8 essais en dix minutes ; retour à 100 % quand la charge disparaît.
 
 ## Sommeil au repos : règles
 

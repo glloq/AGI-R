@@ -37,12 +37,12 @@ describe('filtrage des ombres à une lecture (ADR 0046)', () => {
 });
 
 describe('réglages moteur du niveau', () => {
-  it('donne le filtrage doux au profil Qualité, sauf décision du niveau', () => {
-    expect(shadowFilter('eco')).toBe('fast');
-    expect(shadowFilter('normal')).toBe('fast');
-    expect(shadowFilter('fluid')).toBe('soft');
-    expect(shadowFilter('fluid', { softShadows: 'off' })).toBe('fast');
-    expect(shadowFilter('eco', { softShadows: 'required' })).toBe('soft');
+  it('donne l’ombre franche à tous les profils, sauf décision du niveau (ADR 0130)', () => {
+    for (const profile of ['eco', 'normal', 'fluid'] as const) {
+      expect(shadowFilter(profile)).toBe('fast');
+      expect(shadowFilter(profile, { softShadows: 'off' })).toBe('fast');
+      expect(shadowFilter(profile, { softShadows: 'required' })).toBe('soft');
+    }
   });
 
   it('reconnaît une salle sombre aux données de la salle (ADR 0045 § 2)', () => {

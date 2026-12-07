@@ -17,6 +17,11 @@ export default defineConfig({
     baseURL: 'http://127.0.0.1:4173/AGI-R/',
     // A screenshot of each failed test (uploaded by the CI with the page snapshot).
     screenshot: 'only-on-failure',
+    // The adaptive resolution is on by default (ADR 0130) and software rendering is slow: left
+    // on, the size of every image would depend on the runner. The suite draws at the resolution
+    // of the profile (docs/03: never in the normal test); tests/e2e/adaptive-default.spec.ts and
+    // the first-launch test of profile.spec.ts start from an empty storage instead.
+    storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [{ name: 'agi-r-adaptive-resolution', value: 'off' }] }] },
     launchOptions: {
       executablePath: process.env.AGI_R_CHROMIUM || undefined,
       args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],

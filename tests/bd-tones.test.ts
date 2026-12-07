@@ -1,8 +1,9 @@
 import { MeshStandardMaterial } from 'three';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { bdTones, patchTones } from '../src/rendering/bd-tones';
 import { KitLibrary } from '../src/rendering/kit/scene';
 import { LowPolyRobot } from '../src/rendering/robot-lowpoly';
+import { SurfaceLibrary } from '../src/rendering/surfaces/library';
 
 const ANCHOR = 'vec3 totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;';
 const compile = (material: MeshStandardMaterial, fragmentShader = `#include <common>\nvoid main() {\n${ANCHOR}\n}`) => {
@@ -65,4 +66,27 @@ test('les corps du kit et de R-01 portent les aplats, pas les voyants', () => {
   // The body takes the tones, the glowing parts keep their light.
   expect([...materials].filter(material => material.userData.agiBdTones)).toHaveLength(1);
   expect(materials.size).toBeGreaterThan(1);
+});
+
+test('murs, sols et plafonds portent les aplats (ADR 0130), une fois par matériau partagé', () => {
+  // No canvas outside a browser: the picture of the surface stays empty, the material is the same.
+  vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => null }) });
+  try {
+    const surfaces = new SurfaceLibrary();
+    const wall = surfaces.material('concrete');
+    expect(wall.userData.agiBdTones).toBe(true);
+    expect(surfaces.material('concrete')).toBe(wall);
+    expect(surfaces.material('concrete|0.4|0').userData.agiBdTones).toBe(true);
+    expect(compile(wall).fragmentShader).toContain('agiToneFlat');
+    surfaces.dispose();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test('la lumière est rapportée à la couleur de la surface jusqu’aux textures les plus sombres', () => {
+  // A floor of 0.04 made the edge of a tone follow the dark grain of a floor texture.
+  const material = new MeshStandardMaterial();
+  patchTones(material);
+  expect(compile(material).fragmentShader).toMatch(/material\.diffuseContribution, vec3\( 0\.2126, 0\.7152, 0\.0722 \) \), 0\.0005 \)/);
 });

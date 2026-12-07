@@ -20,14 +20,14 @@
 | Spots du projecteur photo (créneaux réservés, avec ombre, comptés dans le total, [ADR 0045](adr/0045-budget-lumiere-complet-et-lumieres-fixes.md)) | 3 | 3 | 3 |
 | **Total lumières dynamiques, pire cas** | 5 | 6 | 9 |
 | **Total cartes d'ombre, pire cas** | 5 (salle sombre) | 5 | 6 |
-| Shadow map | 512² | 1024² | 2048² |
+| Shadow map (plafond ; en service : 512², 512², 1024², [ADR 0130](adr/0130-style-bd-nettete-ombres-aplats.md)) | 512² | 1024² | 2048² |
 | Textures courantes | 512² | 1024² | 2048² |
 | Corps dynamiques | 5 | 15 | 30 |
 | Particules | 50 | 200 | 1000 |
 
 Cible normal : 150 appels totaux max indicatifs (inclure passes supplémentaires), textures résidentes estimées <128 MiB, total CPU/GPU estimé à surveiller ; téléchargement initial Player <10 Mo compressés ; cible RAM machine 4–8 Go. Mesurer et ajuster budgets via ADR, jamais le contrat FPS sans accord utilisateur. Le nombre de passes est plus important que le seul nombre de triangles.
 
-Filtrage des ombres ([ADR 0046](adr/0046-ombres-une-lecture-et-reglages-moteur.md)) : une lecture de la carte par pixel en Éco et en Normal, cinq (bord doux) en Qualité ; un niveau peut l'imposer ou l'interdire. Résolution adaptative ([ADR 0048](adr/0048-resolution-adaptative.md)) : option du joueur, désactivée par défaut, jamais dans le test normal. Mesures et état de qualification : [docs/engine/11](engine/11-benchmarks.md).
+Filtrage des ombres ([ADR 0046](adr/0046-ombres-une-lecture-et-reglages-moteur.md)) : une lecture de la carte par pixel dans tous les profils depuis le style BD ([ADR 0130](adr/0130-style-bd-nettete-ombres-aplats.md), à l'essai) ; un niveau peut imposer le bord doux (cinq lectures). Résolution adaptative ([ADR 0048](adr/0048-resolution-adaptative.md), [ADR 0130](adr/0130-style-bd-nettete-ombres-aplats.md)) : activée par défaut avec l'accord de l'auteur, le joueur la coupe dans « Réglages », un niveau peut l'interdire ; jamais sous la moitié des pixels de l'écran par axe ; jamais dans le test normal ni dans le Benchmark. Mesures et état de qualification : [docs/engine/11](engine/11-benchmarks.md).
 
 Budgets de conception du Lab ([docs/51](51-resource-monitor.md), [ADR 0095](adr/0095-resource-monitor-budgets-de-conception.md)) : cinq profils cibles par niveau (Ultra Low → Éco, Low Spec et Balanced → Normal, Standard et Libre → Qualité), seuils initiaux non mesurés. Ils ne remplacent pas ce tableau : une valeur au-delà d'un chiffre ci-dessus reste signalée dans tous les profils, même quand le budget de conception est plus large.
 

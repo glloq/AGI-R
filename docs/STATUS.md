@@ -1,5 +1,31 @@
 # État du prototype AGI-R
 
+## LX-15, LX-16, LX-19 : résolution adaptative par défaut, ombres franches, aplats des murs (2026-12-07)
+
+Base `3126b55`, branche `claude/nifty-bohr-52w75i`. Fiche : [docs/engine/low-resource/09-memoire-et-style-bd.md § 7 ter](engine/low-resource/09-memoire-et-style-bd.md), [ADR 0130](adr/0130-style-bd-nettete-ombres-aplats.md). Décisions de l'auteur du 2026-12-07 sur les quatre questions de la fiche 09 § 9.
+
+**État : implémenté, testé (unitaire et navigateur), mesuré en rendu logiciel. Non qualifié sur matériel. LX-16 est à l'essai : l'auteur se réserve d'y revenir.**
+
+- **LX-15** (`apps/layout.ts`, `core/resolution-governor.ts`, `apps/session.ts`, `apps/player.ts`) : résolution adaptative activée tant que le joueur ne l'a pas décochée. Plancher absolu : jamais sous la moitié des pixels de l'écran par axe, Économique compris (32 % avant). Au premier lancement, le profil n'est jugé qu'une fois la résolution au plancher.
+- **LX-16** (`core/graphics-profiles.ts`, `content/engine-settings.ts`) : ombres franches dans tous les profils quand le niveau laisse le choix ; cartes d'ombre de 512 en Normal (1024 gardé en Qualité).
+- **LX-19** (`rendering/surfaces/library.ts`, `rendering/bd-tones.ts`) : murs, sols et plafonds reçoivent les aplats ; seuil de division abaissé pour que le bord d'un aplat ne suive plus le grain d'une texture sombre.
+- **Reflets d'environnement** du profil Qualité : gardés, aucun changement.
+- **Mesures** (1280 × 720, rendu logiciel) :
+  - mémoire graphique en Normal (`data/memory-census-lx16.json`) : laboratoire 24,7 → 13,4 Mo, lumières 15,3 → 11,5 Mo, plateformes 13,2 → 9,4 Mo ; réveil inchangé ;
+  - cadence à résolution fixe, passes alternées de l'ancienne et de la nouvelle construction : Normal 18,1 → 17,7 images par seconde (−2,0 %, à peine hors du bruit) ; Qualité 11,4 → 12,1 (+5,8 %) ;
+  - **coût des aplats des murs et sols** : −5 à −7 % là où aucune ombre n'est en jeu (Qualité, B01, B03, B06) ; les ombres franches rendent +11 à +26 % là où une lampe projette (B02, B04, B05) ;
+  - résolution adaptative en Normal : 17,7 → 18,8 images par seconde, descente comprise ; B04 15,2 → 18,3 à l'échelle 0,75 ; aucune baisse là où la cadence tient ;
+  - JavaScript initial du jeu : 403,9 ko gz, inchangé, plafond 404 ko.
+- **Outils** : `render-bench.mjs --dist` (alterner deux constructions) ; `tools/engine-audit/fixed-resolution.mjs`, branché dans treize outils de mesure, et `storageState` de `playwright.config.ts` : mesures et tests dessinent à la résolution du profil.
+- **Effet pour un auteur** : la « mémoire graphique estimée » d'un niveau baisse en Normal (cartes de 512) ; l'aide de l'onglet « Moteur & performances » décrit les nouveaux défauts. Un niveau à très petits signes peut toujours interdire la résolution adaptative.
+- **Vérifications** (Node v22.23.5, état final) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 239 fichiers, 3 320 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 510 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`) : 309 tests réussis et 1 échec en 20,6 min. L’échec : `game-export.spec.ts` (le robot n’atteint pas son point de passage dans le délai, conduite en temps réel). Rejoué seul deux fois avec `demos.spec.ts` : 6 réussis sur 6. Sensible à la charge de la machine ; à surveiller, car les aplats des murs ajoutent du calcul par image.
+- **Limites** : rendu logiciel seulement, où le calcul par pixel pèse plus que sur une carte graphique ; une seule passe pour la résolution adaptative ; lisibilité des indices au plancher de 50 % non mesurée par un test (le plancher absolu et l'interdiction par niveau sont les garde-fous) ; les ombres franches et les cartes de 512 valent aussi quand le joueur coupe le mode BD.
+- **Prochaines tâches** : avis de l'auteur après essai sur LX-16 ; LX-17 (canevas 2D rendus après l'envoi), LX-18 (hygiène par image) ; qualification sur matériel (LX-08) ; le prochain ajout de code au jeu demandera un allègement ou un ADR de budget.
+
 ## LX-13 et LX-14 : cartes d'ombre allégées, estimation corrigée (2026-12-07)
 
 Base `0867b5b`, branche `claude/nifty-bohr-52w75i`. Fiche : [docs/engine/low-resource/09-memoire-et-style-bd.md § 7 bis](engine/low-resource/09-memoire-et-style-bd.md), [ADR 0129](adr/0129-cartes-d-ombre-creees-par-le-moteur.md).

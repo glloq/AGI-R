@@ -26,7 +26,8 @@ export interface GraphicsProfileSettings {
 export const GRAPHICS_PROFILES: Readonly<Record<GraphicsProfile, GraphicsProfileSettings>> = {
   // Eco keeps one room light beside the head lamp: a room lit by a single lamp stays playable.
   eco: { rate: 20, scale: 0.65, dynamic: 2, shadows: 1, map: 512 },
-  normal: { rate: 20, scale: 1, dynamic: 3, shadows: 2, map: 1024 },
+  // 512 since the comic look (ADR 0130): a quarter of the texels to redraw and to keep.
+  normal: { rate: 20, scale: 1, dynamic: 3, shadows: 2, map: 512 },
   fluid: { rate: 30, scale: 1, dynamic: 6, shadows: 3, map: 1024 },
 };
 

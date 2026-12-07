@@ -48,6 +48,13 @@ test('la carte d’ombre du soleil garde sa profondeur et perd son image de coul
   await page.goto('./?page=studio&scene=plateformes');
   await ready(page);
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-shadow-lights', '0,1,1');
+  // Normal: maps of 512 (ADR 0130), none of 1024.
+  const normal = (await read(page)).allocations;
+  expect(normal).toContain('DEPTH24 512×512');
+  expect(normal).toContain('R8 512×512');
+  expect(normal.filter(item => item.endsWith('1024×1024'))).toEqual([]);
+  // « Qualité »: the sun map of 1024, with a colour image of one byte per texel.
+  await profile(page, 'fluid');
   const { allocations } = await read(page);
   expect(allocations).toContain('DEPTH24 1024×1024');
   expect(allocations).toContain('R8 1024×1024');
@@ -60,9 +67,10 @@ test('les cubes d’ombre des lampes ponctuelles aussi, et un changement de prof
   await ready(page);
   const first = await read(page);
   // Two point lights cast: a cube each (one call for the whole cube, or one per face).
-  expect(first.allocations.filter(item => item === 'DEPTH24 512×512 cube').length).toBeGreaterThanOrEqual(2);
-  expect(first.allocations.filter(item => item === 'R8 512×512 cube').length).toBeGreaterThanOrEqual(2);
-  expect(first.allocations.filter(item => item.startsWith('RGBA8 512×512 cube'))).toEqual([]);
+  // Faces of 256 in Normal: half the side of its maps of 512 (ADR 0130).
+  expect(first.allocations.filter(item => item === 'DEPTH24 256×256 cube').length).toBeGreaterThanOrEqual(2);
+  expect(first.allocations.filter(item => item === 'R8 256×256 cube').length).toBeGreaterThanOrEqual(2);
+  expect(first.allocations.filter(item => item.startsWith('RGBA8') && item.endsWith('cube'))).toEqual([]);
   // Eco frees the maps of Normal, Normal allocates them again: the same textures alive each time.
   await profile(page, 'eco');
   const eco = (await read(page)).alive;

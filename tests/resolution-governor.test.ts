@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GOVERNOR_DEFAULTS, ResolutionGovernor } from '../src/core/resolution-governor';
+import { floorFor, GOVERNOR_DEFAULTS, ResolutionGovernor } from '../src/core/resolution-governor';
 
 /**
  * A machine as a simulated clock: it draws `capacity` megapixels per second, the view asks for
@@ -33,9 +33,34 @@ describe('résolution adaptative (ordonnanceur de qualité)', () => {
     const factors = play(governor, machine(24), 30);
     expect(governor.factor).toBe(0.75);
     expect(Math.min(...factors)).toBe(0.75);
+    expect(governor.floor).toBe(false);
     const weak = new ResolutionGovernor();
+    expect(weak.floor).toBe(false);
     play(weak, machine(4), 60);
     expect(weak.factor).toBe(GOVERNOR_DEFAULTS.min);
+    // Nothing left to give: the Player may then judge the profile itself (ADR 0130).
+    expect(weak.floor).toBe(true);
+    weak.reset();
+    expect(weak.floor).toBe(false);
+  });
+
+  it('ne descend jamais sous la moitié des pixels de l’écran, quel que soit le profil (ADR 0130)', () => {
+    // Normal and « Qualité » draw every pixel: half of them per axis at most is given away.
+    expect(floorFor(1)).toBe(0.5);
+    // « Économique » already draws 0.65: 0.65 × 0.77 = 0.5 of the screen, not 0.65 × 0.5.
+    expect(floorFor(0.65) * 0.65).toBeCloseTo(0.5, 9);
+    // A profile under the floor has nothing to give.
+    expect(floorFor(0.4)).toBe(1);
+    const eco = new ResolutionGovernor();
+    eco.min = floorFor(0.65);
+    const factors = play(eco, machine(4), 60);
+    expect(Math.min(...factors)).toBeCloseTo(0.5 / 0.65, 9);
+    expect(eco.floor).toBe(true);
+    // Back up by the same steps once the load is gone, never above the profile's resolution.
+    const back = play(eco, machine(600), 120);
+    expect(eco.factor).toBe(1);
+    expect(Math.max(...back)).toBe(1);
+    expect(eco.floor).toBe(false);
   });
 
   it('attend avant de baisser : une saccade isolée ne change rien', () => {

@@ -1,9 +1,9 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 510,
- "lines": 116361,
+ "lines": 116399,
  "edges": {
-  "static": 1543,
+  "static": 1544,
   "type": 492,
   "dynamic": 218
  },
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 134,
-   "lines": 40195
+   "lines": 40199
   },
   {
    "folder": "audio",
@@ -26,12 +26,12 @@
   {
    "folder": "content",
    "modules": 179,
-   "lines": 30951
+   "lines": 30957
   },
   {
    "folder": "core",
    "modules": 11,
-   "lines": 1125
+   "lines": 1146
   },
   {
    "folder": "geometry",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 97,
-   "lines": 25806
+   "lines": 25813
   },
   {
    "folder": "runtime",
@@ -238,16 +238,16 @@
    "fanIn": 1
   },
   {
+   "file": "apps/session.ts",
+   "lines": 1598,
+   "fanOut": 44,
+   "fanIn": 6
+  },
+  {
    "file": "apps/animation-editor/index.ts",
    "lines": 1596,
    "fanOut": 32,
    "fanIn": 1
-  },
-  {
-   "file": "apps/session.ts",
-   "lines": 1596,
-   "fanOut": 44,
-   "fanIn": 6
   },
   {
    "file": "apps/automation-editor/reactions-panel.ts",
@@ -649,7 +649,7 @@
  "reach": {
   "game": {
    "modules": 182,
-   "lines": 37162,
+   "lines": 37200,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -838,7 +838,7 @@
   },
   "player": {
    "modules": 181,
-   "lines": 37901,
+   "lines": 37939,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1026,7 +1026,7 @@
   },
   "lab": {
    "modules": 190,
-   "lines": 39817,
+   "lines": 39854,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1223,7 +1223,7 @@
   },
   "studio2d": {
    "modules": 75,
-   "lines": 17520,
+   "lines": 17528,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1305,7 +1305,7 @@
   },
   "benchmark": {
    "modules": 167,
-   "lines": 35989,
+   "lines": 36026,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1479,7 +1479,7 @@
   },
   "session": {
    "modules": 162,
-   "lines": 35216,
+   "lines": 35253,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -11756,6 +11756,10 @@
     },
     {
      "to": "rendering/surfaces/geometry.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/bd-tones.ts",
      "kind": "static"
     }
    ]

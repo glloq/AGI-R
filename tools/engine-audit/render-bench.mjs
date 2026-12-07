@@ -3,10 +3,11 @@
 // second, intervals, CPU work, draw calls (all passes), shader programs linked, WebGL contexts,
 // long tasks, draw calls spent in off-screen passes (shadow maps), textures and heap.
 //
-//   npm run build && node tools/engine-audit/render-bench.mjs [label] [--profiles eco,normal] [--scenarios B01,B06] [--protocol short|full] [--adaptive] [--programs] [--bd 0|1]
+//   npm run build && node tools/engine-audit/render-bench.mjs [label] [--profiles eco,normal] [--scenarios B01,B06] [--protocol short|full] [--adaptive] [--programs] [--bd 0|1] [--dist dir] [--port n]
 //
 // `--adaptive` measures the adaptive resolution (`?adaptive=1`); without it the resolution is fixed.
 // `--bd 0` plays without the comic look (ink outline, flat tones), `--bd 1` with it (default: the game's own).
+// `--dist dir` serves another build than `dist` (a copy of the previous one, to alternate passes of two revisions).
 // `--programs` adds a census of the shader programs linked (light counts, sources linked twice).
 //
 // Headless Chromium rasterises on the CPU (SwiftShader): the figures compare two revisions on one
@@ -33,7 +34,8 @@ const comic = option('bd');
 const query = [adaptive ? 'adaptive=1' : '', comic ? `bd=${comic}` : '', option('query', '')].filter(Boolean).join('&');
 const base = `http://127.0.0.1:${port}/AGI-R/`;
 
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore' });
+const dist = option('dist');
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', ...(dist ? ['--outDir', dist] : []), '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore' });
 const stop = () => { try { server.kill(); } catch { /* already gone */ } };
 process.on('exit', stop);
 for (let attempt = 0; ; attempt++) {

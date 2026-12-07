@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { levelNeeds } from '../content/level-needs';
 import { adaptiveResolutionAllowed } from '../content/engine-settings';
-import { ResolutionGovernor } from '../core/resolution-governor';
+import { floorFor, ResolutionGovernor } from '../core/resolution-governor';
 import { PHOTO_LIMITS } from '../runtime/optics/photo-path';
 import { economyLoading, LoadingGovernor } from '../core/loading';
 import { loadingMode, reportBoot } from '../loading/browser';
@@ -80,10 +80,11 @@ export function startSession(
     adaptive?: boolean;
     /**
      * Every drawn frame once the room is playable: milliseconds since the previous drawn frame
-     * (undefined after a pass that drew nothing) and the target rate. The Player judges with it
+     * (undefined after a pass that drew nothing), the target rate, and whether the resolution can
+     * go no lower (adaptive resolution at its floor, or not in use). The Player judges with it
      * whether the machine holds the profile of a first launch (docs/engine/21).
      */
-    onInterval?: (interval: number | undefined, rate: number) => void;
+    onInterval?: (interval: number | undefined, rate: number, floor: boolean) => void;
     /** Studio test: R-01 starts here instead of the room's start (`World.placeRobot`, heading in radians). */
     start?: { readonly x: number; readonly z: number; readonly heading: number };
   } = {},
@@ -1088,7 +1089,7 @@ export function startSession(
           if (resolution.sample(interval, rate) !== factor) drawnSignature = undefined;
         }
         if (canvas.dataset.renderScale !== String(resolution.factor)) canvas.dataset.renderScale = String(resolution.factor);
-        if (options.onInterval && firstPlayableMs !== undefined) options.onInterval(previousRenderAt === undefined ? undefined : interval, rate);
+        if (options.onInterval && firstPlayableMs !== undefined) options.onInterval(previousRenderAt === undefined ? undefined : interval, rate, resolution.floor || !adaptiveOn());
         previousRenderAt = time;
         metrics.record(time, renderMs);
         if (options.onFrame) {
@@ -1557,6 +1558,7 @@ export function startSession(
     setProfile(profile: string) {
       const chosen = graphicsProfileOf(profile);
       ({ rate, scale } = GRAPHICS_PROFILES[chosen]);
+      resolution.min = floorFor(scale);
       view.setShadowQuality(GRAPHICS_PROFILES[chosen].map);
       view.setLightProfile(chosen);
       drawnSignature = undefined;

@@ -34,10 +34,14 @@ const LUMA = 'vec3( 0.2126, 0.7152, 0.0722 )';
  * The light is read on a logarithmic scale, where a tone is one step: each step is replaced by
  * its middle, reached over a short edge. The result is the light times 2^(middle − light), a
  * factor between 0.71 and 1.41: an object is never darkened to black nor lit where it was not.
+ *
+ * The light is the lit colour divided by the colour of the surface, texture included. The floor
+ * of that division is far under the darkest texel of a wall or floor texture: a higher one made
+ * the edge of a tone follow the grain of the texture (measured on a dark floor, ADR 0130).
  */
 const TONES = `
 {
-  float agiToneLight = dot( reflectedLight.directDiffuse, ${LUMA} ) / max( dot( material.diffuseContribution, ${LUMA} ), 0.04 );
+  float agiToneLight = dot( reflectedLight.directDiffuse, ${LUMA} ) / max( dot( material.diffuseContribution, ${LUMA} ), 0.0005 );
   float agiToneStep = log2( max( agiToneLight, 0.00001 ) ) * ${TONES_PER_DOUBLING.toFixed(1)};
   float agiToneFlat = floor( agiToneStep ) - 0.5 + smoothstep( 0.0, ${TONE_EDGE.toFixed(2)}, fract( agiToneStep ) );
   reflectedLight.directDiffuse *= mix( 1.0, exp2( ( agiToneFlat - agiToneStep ) * ${(1 / TONES_PER_DOUBLING).toFixed(2)} ), agiBdTones * ${TONE_STRENGTH.toFixed(2)} );

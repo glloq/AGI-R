@@ -189,17 +189,17 @@ Relevés dans le code, non mesurés un par un (fractions de la milliseconde d'un
 
 ## 7. Lots proposés
 
-À la suite de LX-12 ([05](05-backlog-experimentation.md)). LX-13 et LX-14 sont faits (§ 7 bis) ; les autres ne sont pas commencés.
+À la suite de LX-12 ([05](05-backlog-experimentation.md)). LX-13 et LX-14 sont faits (§ 7 bis), LX-15, LX-16 et LX-19 aussi (§ 7 ter) ; LX-17 et LX-18 ne sont pas commencés.
 
 | Lot | Contenu | Gain mesuré | Risque | Taille |
 |---|---|---|---|---|
 | LX-13 (**fait**, § 7 bis) | Cartes d'ombre créées par le moteur, couleur d'un octet (M1) | −3 Mo par carte de 1024², −4,5 Mo par lampe ponctuelle ; image identique | dépend d'un champ interne de Three.js (`shadow.map`) ; test de garde à écrire | petite |
 | LX-14 (**fait**, § 7 bis) | Estimation des ombres corrigée dans le Resource Monitor (M2) | budget exact au lieu de 2 à 6 fois trop bas | des niveaux passent « au-dessus du budget » sans avoir changé | petite |
-| LX-15 | Échelle de rendu en mode BD : 0,8 fixe ou adaptative par défaut (B1) | +12 % au moins, +24 % dans B04 | netteté ; test de lisibilité des indices à refaire | petite |
-| LX-16 | Ombres franches en Qualité et cartes de 512 en Normal, en mode BD (B3, B4) | mémoire d'ombre ÷ 4 ; cadence non mesurée | bord d'ombre plus grossier sur une ombre-indice | petite |
+| LX-15 (**fait**, § 7 ter) | Résolution adaptative par défaut (B1) | +12 % au moins, +24 % dans B04 | netteté ; test de lisibilité des indices à refaire | petite |
+| LX-16 (**fait, à l'essai**, § 7 ter) | Ombres franches en Qualité et cartes de 512 en Normal (B3, B4) | mémoire d'ombre ÷ 4 ; cadence non mesurée | bord d'ombre plus grossier sur une ombre-indice | petite |
 | LX-17 | Canevas 2D rendus après l'envoi (M3) | 1 à 4 Mo de mémoire vive par salle, estimé | texture à repeindre après une perte de contexte | petite |
 | LX-18 | Hygiène par image de `view.ts` (§ 6) | fractions de milliseconde | faible | petite |
-| LX-19 | Aplats sur murs et sols (B5) | aucun : cohérence du style | coût par pixel sur tout l'écran, à mesurer | moyenne |
+| LX-19 (**fait**, § 7 ter) | Aplats sur murs et sols (B5) | aucun : cohérence du style | coût par pixel sur tout l'écran, à mesurer | moyenne |
 | — | Matériau mat (B2), profondeur 16 bits (M1) | non démontré en rendu logiciel | — | à qualifier sur matériel (LX-08) |
 
 Ordre conseillé : LX-13 et LX-14 ensemble, puis LX-15 après avis sur la planche.
@@ -244,6 +244,82 @@ Dépendance assumée : le champ `shadow.map` et la condition « créer seulement
 
 Conséquence pour un auteur : la « mémoire graphique estimée » d'un niveau à lampes ponctuelles monte, sans que le niveau ait changé. Aucun seuil n'est modifié.
 
+## 7 ter. Lots mis en service : LX-15, LX-16 et LX-19
+
+Décisions de l'auteur du 2026-12-07 (§ 9), consignées dans l'[ADR 0130](../../adr/0130-style-bd-nettete-ombres-aplats.md). Implémenté et testé ; **non qualifié matériel**.
+
+### LX-15 — Résolution adaptative par défaut
+
+- Le réglage du joueur vaut « oui » tant qu'il ne l'a pas décoché (`src/apps/layout.ts`). Un niveau peut l'interdire ; jamais en édition ni dans le Benchmark.
+- **Plancher absolu** : jamais moins de la moitié des pixels de l'écran par axe (`floorFor`, `src/core/resolution-governor.ts`). En Économique (65 %), le régulateur rend au plus 23 % ; avant, il pouvait descendre à 32 % de l'écran.
+- **Premier lancement** : le profil « Normal » n'est jugé qu'une fois la résolution au plancher. La netteté baisse d'abord, « Économique » ne vient que si cela ne suffit pas.
+- La suite navigateur et les outils de mesure dessinent à résolution fixe (`playwright.config.ts`, `tools/engine-audit/fixed-resolution.mjs`).
+
+Mesure (Normal, banc B01 à B06, une passe avec le régulateur, descente comprise) :
+
+| Scénario | Résolution fixe (3 passes) | Adaptative | Échelle atteinte |
+|---|---|---|---|
+| B01 | 19,5 | 19,1 | 1 |
+| B02 | 18,6 | 19,4 | 0,875 |
+| B03 | 17,4 | 18,3 | 0,875 |
+| B04 | 15,2 | 18,3 | 0,75 |
+| B05 | 16,0 | 18,1 | 0,875 |
+| B06 | 19,7 | 19,6 | 1 |
+| Moyenne | 17,7 | 18,8 | — |
+
+Le régulateur ne touche à rien là où la cadence tient (B01, B06) et s'arrête au premier palier qui suffit : +6 % en moyenne, +21 % dans B04.
+
+### LX-16 — Ombres franches partout, cartes de 512 en Normal (à l'essai)
+
+- « Automatique » ne donne plus le bord doux au profil Qualité (`SOFT_PROFILES`, `src/content/engine-settings.ts`) ; un niveau le garde avec `softShadows: "required"`.
+- Normal passe à des cartes de 512 (faces de 256 pour une lampe ponctuelle) ; Qualité garde 1024.
+
+Mémoire graphique, profil Normal, 1280 × 720 (`data/memory-census-lx16.json`) :
+
+| Scène | Avant LX-13 | Après LX-13 | Après LX-16 |
+|---|---|---|---|
+| laboratoire | 33,7 Mo | 24,7 Mo | 13,4 Mo |
+| lumières | 18,3 Mo | 15,3 Mo | 11,5 Mo |
+| plateformes | 16,2 Mo | 13,2 Mo | 9,4 Mo |
+| réveil | 10,2 Mo | 10,2 Mo | 10,2 Mo |
+
+Cadence : voir le tableau commun ci-dessous (le banc mesure LX-16 et LX-19 ensemble).
+
+### LX-19 — Aplats sur murs, sols et plafonds
+
+- Les matériaux de surface reçoivent les tons francs des objets (`src/rendering/surfaces/library.ts`).
+- Le seuil de la division par la couleur de la surface passe de 0,04 à 0,0005 (`src/rendering/bd-tones.ts`) : avec l'ancien, le bord d'un aplat suivait le grain sombre d'une texture de sol. Vu sur la salle sombre, planche remise à l'auteur.
+- Les lampes de salle étant calculées par sommet, le bord d'un aplat suit le maillage du sol : il est fait de segments droits, pas d'un arc.
+
+### Cadence de LX-16 et LX-19 ensemble (résolution fixe)
+
+Passes alternées de l'ancienne et de la nouvelle construction (`render-bench.mjs --dist`), images par seconde :
+
+| Scénario | Normal avant (3 passes) | Normal après | Qualité avant (2 passes) | Qualité après |
+|---|---|---|---|---|
+| B01 | 19,8 | 19,5 | 11,0 | 10,5 |
+| B02 | 18,9 | 18,6 | 12,8 | 14,5 |
+| B03 | 17,6 | 17,4 | 10,4 | 9,9 |
+| B04 | 15,8 | 15,2 | 11,4 | 14,3 |
+| B05 | 16,7 | 16,0 | 11,3 | 12,5 |
+| B06 | 19,7 | 19,7 | 11,4 | 10,6 |
+| Moyenne | 18,1 | 17,7 (−2,0 %) | 11,4 | 12,1 (+5,8 %) |
+
+Lecture :
+
+- **Les aplats des murs et des sols coûtent.** Là où aucune ombre n'est en jeu (Qualité, B01, B03, B06), la cadence perd 5 à 7 %. C'est le calcul des tons sur tout l'écran, en rendu logiciel, où chaque opération par pixel pèse plus que sur une carte graphique.
+- **Les ombres franches rendent plus que cela** en Qualité là où une lampe projette : +11 à +26 % (B02, B04, B05).
+- **En Normal**, le bilan à résolution fixe est de −2,0 %, à peine hors du bruit (deux passes d'un même cas s'écartent jusqu'à 6 %). Les cartes de 512 ne se voient pas dans la cadence : une carte d'ombre n'est redessinée que lorsqu'un objet bouge. La résolution adaptative (LX-15) reprend bien plus que ce coût.
+
+### Tests
+
+- `tests/resolution-governor.test.ts` (plancher, plancher absolu de l'Économique), `tests/shadow-filter.test.ts`, `tests/graphics-profiles.test.ts`, `tests/level-manifest.test.ts`, `tests/bd-tones.test.ts` (surfaces, seuil).
+- `tests/e2e/adaptive-default.spec.ts` (cochée d'origine, descente à 0,5, coupée par le joueur, interdite par un niveau), `tests/e2e/profile.spec.ts` (netteté d'abord, Économique ensuite, jamais sous la moitié de l'écran), `tests/e2e/shadow-target.spec.ts` (512 en Normal, 1024 en Qualité).
+
+### Retour arrière
+
+Une ligne par point : voir l'ADR 0130.
+
 ## 8. Limites
 
 - Rendu logiciel, une machine, aucune qualification matérielle, aucun essai sur Firefox.
@@ -256,7 +332,9 @@ Conséquence pour un auteur : la « mémoire graphique estimée » d'un niveau �
 
 ## 9. Décisions demandées à l'auteur
 
-1. **Échelle de rendu en mode BD** : 1 (actuel), 0,8 fixe, ou adaptative par défaut.
-2. **Ombres** : franches dans tous les profils ? Cartes de 512 en Normal ?
-3. **Murs et sols** : leur donner les aplats, ou les laisser lisses.
-4. **Reflets d'environnement du profil Qualité** : les garder avec le style BD, ou les retirer.
+1. **Échelle de rendu en mode BD** : 1 (actuel), 0,8 fixe, ou adaptative par défaut. → **Adaptative par défaut** (LX-15).
+2. **Ombres** : franches dans tous les profils ? Cartes de 512 en Normal ? → **Oui aux deux, à l'essai** (LX-16).
+3. **Murs et sols** : leur donner les aplats, ou les laisser lisses. → **Aplats** (LX-19).
+4. **Reflets d'environnement du profil Qualité** : les garder avec le style BD, ou les retirer. → **Gardés** ; rien ne change.
+
+Réponses du 2026-12-07, [ADR 0130](../../adr/0130-style-bd-nettete-ombres-aplats.md).

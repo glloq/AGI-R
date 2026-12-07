@@ -16,7 +16,7 @@ export type EnginePolicy = typeof enginePolicies[number];
 const policy = z.optional(z.enum(enginePolicies));
 
 export const engineSettingsSchema = z.strictObject({
-  /** Soft shadow edges (five reads per pixel and per shadowed light instead of one). */
+  /** Soft shadow edges (five reads per pixel and per shadowed light instead of one): `auto` is hard in every profile. */
   softShadows: policy,
   /** Shadow cast by the robot's head lamp. */
   lampShadow: policy,
@@ -34,12 +34,18 @@ export const DEFAULT_ENGINE_SETTINGS = { softShadows: 'auto', lampShadow: 'auto'
 /** `fast`: one hardware-filtered read of the shadow map. `soft`: five reads on a turned disk. */
 export type ShadowFilter = 'fast' | 'soft';
 
-/** Soft edges are a finish of the « Qualité » profile unless the level decides otherwise. */
+/**
+ * Profiles that soften the shadow edges when the level leaves the choice. None since the comic
+ * look (ADR 0130: a comic shadow is hard); « Qualité » (`fluid`) before it.
+ */
+const SOFT_PROFILES: readonly LightProfile[] = [];
+
+/** Hard edges in every profile unless the level decides otherwise (`softShadows: required`). */
 export function shadowFilter(profile: LightProfile, settings?: EngineSettings): ShadowFilter {
   const choice = settings?.softShadows ?? DEFAULT_ENGINE_SETTINGS.softShadows;
   if (choice === 'off') return 'fast';
   if (choice === 'required') return 'soft';
-  return profile === 'fluid' ? 'soft' : 'fast';
+  return SOFT_PROFILES.includes(profile) ? 'soft' : 'fast';
 }
 
 /**
