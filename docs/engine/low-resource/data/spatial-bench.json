@@ -1,0 +1,1209 @@
+{
+ "date": "2026-12-07T05:57:27.565Z",
+ "node": "v22.23.5",
+ "runs": 5,
+ "queries": 2000,
+ "note": "Minimum de plusieurs passes ; machine de développement, non qualifiant (docs/03). nanos = ns par requête ; tests = tests boîte par requête.",
+ "census": {
+  "rooms": 104,
+  "opaqueMedian": 9,
+  "opaqueP95": 61,
+  "opaqueMax": 111
+ },
+ "largest": [
+  {
+   "key": "bureaux",
+   "boxes": 111,
+   "layers": {
+    "opaque": 111,
+    "robot": 111,
+    "ground": 112,
+    "camera": 111
+   },
+   "court": {
+    "reference": {
+     "nanos": 2475.6,
+     "tests": 111,
+     "buildMicros": 20.2,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 2229,
+     "tests": 111,
+     "buildMicros": 1.2,
+     "bytes": 5328
+    },
+    "grid-1": {
+     "nanos": 299.4,
+     "tests": 5.7,
+     "buildMicros": 240.2,
+     "bytes": 4180
+    },
+    "grid-2": {
+     "nanos": 377.5,
+     "tests": 9.2,
+     "buildMicros": 207.2,
+     "bytes": 2048
+    },
+    "bvh": {
+     "nanos": 966.1,
+     "tests": 9,
+     "buildMicros": 290.2,
+     "bytes": 3972
+    },
+    "world": {
+     "nanos": 4901.5
+    }
+   },
+   "long": {
+    "reference": {
+     "nanos": 3178.7,
+     "tests": 111,
+     "buildMicros": 20.2,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 2851.2,
+     "tests": 111,
+     "buildMicros": 1.2,
+     "bytes": 5328
+    },
+    "grid-1": {
+     "nanos": 432.6,
+     "tests": 7.8,
+     "buildMicros": 240.2,
+     "bytes": 4180
+    },
+    "grid-2": {
+     "nanos": 510.6,
+     "tests": 11.9,
+     "buildMicros": 207.2,
+     "bytes": 2048
+    },
+    "bvh": {
+     "nanos": 1454.9,
+     "tests": 14.5,
+     "buildMicros": 290.2,
+     "bytes": 3972
+    },
+    "world": {
+     "nanos": 6093.1
+    }
+   }
+  },
+  {
+   "key": "galerie-portes-2",
+   "boxes": 81,
+   "layers": {
+    "opaque": 81,
+    "robot": 81,
+    "ground": 81,
+    "camera": 81
+   },
+   "court": {
+    "reference": {
+     "nanos": 1681.5,
+     "tests": 81,
+     "buildMicros": 19.2,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 1498.1,
+     "tests": 81,
+     "buildMicros": 1,
+     "bytes": 3888
+    },
+    "grid-1": {
+     "nanos": 250.4,
+     "tests": 4.1,
+     "buildMicros": 112.3,
+     "bytes": 3096
+    },
+    "grid-2": {
+     "nanos": 296.9,
+     "tests": 6.4,
+     "buildMicros": 64.7,
+     "bytes": 1400
+    },
+    "bvh": {
+     "nanos": 891.6,
+     "tests": 5.8,
+     "buildMicros": 191.2,
+     "bytes": 3852
+    },
+    "world": {
+     "nanos": 5461.5
+    }
+   },
+   "long": {
+    "reference": {
+     "nanos": 2107.2,
+     "tests": 81,
+     "buildMicros": 19.2,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 2759.6,
+     "tests": 81,
+     "buildMicros": 1,
+     "bytes": 3888
+    },
+    "grid-1": {
+     "nanos": 438.3,
+     "tests": 6.9,
+     "buildMicros": 112.3,
+     "bytes": 3096
+    },
+    "grid-2": {
+     "nanos": 482.8,
+     "tests": 10.6,
+     "buildMicros": 64.7,
+     "bytes": 1400
+    },
+    "bvh": {
+     "nanos": 1452.9,
+     "tests": 9.3,
+     "buildMicros": 191.2,
+     "bytes": 3852
+    },
+    "world": {
+     "nanos": 6744.2
+    }
+   }
+  },
+  {
+   "key": "galerie-portes",
+   "boxes": 66,
+   "layers": {
+    "opaque": 66,
+    "robot": 66,
+    "ground": 66,
+    "camera": 66
+   },
+   "court": {
+    "reference": {
+     "nanos": 1529.5,
+     "tests": 66,
+     "buildMicros": 7.8,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 1272.7,
+     "tests": 66,
+     "buildMicros": 0.1,
+     "bytes": 3168
+    },
+    "grid-1": {
+     "nanos": 234.1,
+     "tests": 3.8,
+     "buildMicros": 46.9,
+     "bytes": 2932
+    },
+    "grid-2": {
+     "nanos": 283.3,
+     "tests": 6,
+     "buildMicros": 40.1,
+     "bytes": 1300
+    },
+    "bvh": {
+     "nanos": 934.7,
+     "tests": 11,
+     "buildMicros": 22.9,
+     "bytes": 2224
+    },
+    "world": {
+     "nanos": 4323.7
+    }
+   },
+   "long": {
+    "reference": {
+     "nanos": 1808.7,
+     "tests": 66,
+     "buildMicros": 7.8,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 1682.1,
+     "tests": 66,
+     "buildMicros": 0.1,
+     "bytes": 3168
+    },
+    "grid-1": {
+     "nanos": 409.1,
+     "tests": 6.1,
+     "buildMicros": 46.9,
+     "bytes": 2932
+    },
+    "grid-2": {
+     "nanos": 469.1,
+     "tests": 9.9,
+     "buildMicros": 40.1,
+     "bytes": 1300
+    },
+    "bvh": {
+     "nanos": 1504.8,
+     "tests": 16.1,
+     "buildMicros": 22.9,
+     "bytes": 2224
+    },
+    "world": {
+     "nanos": 5174.2
+    }
+   }
+  }
+ ],
+ "synthetic": [
+  {
+   "boxes": 10,
+   "layout": "dispersé",
+   "court": {
+    "reference": {
+     "nanos": 344.4,
+     "tests": 10,
+     "buildMicros": 2.7,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 307.8,
+     "tests": 10,
+     "buildMicros": 0.3,
+     "bytes": 480
+    },
+    "grid-1": {
+     "nanos": 209.7,
+     "tests": 2.5,
+     "buildMicros": 2.9,
+     "bytes": 320
+    },
+    "grid-2": {
+     "nanos": 292.5,
+     "tests": 4.3,
+     "buildMicros": 1.9,
+     "bytes": 184
+    },
+    "bvh": {
+     "nanos": 354,
+     "tests": 4.7,
+     "buildMicros": 4.1,
+     "bytes": 432
+    }
+   },
+   "long": {
+    "reference": {
+     "nanos": 386.8,
+     "tests": 10,
+     "buildMicros": 2.7,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 335.2,
+     "tests": 10,
+     "buildMicros": 0.3,
+     "bytes": 480
+    },
+    "grid-1": {
+     "nanos": 237,
+     "tests": 2.9,
+     "buildMicros": 2.9,
+     "bytes": 320
+    },
+    "grid-2": {
+     "nanos": 320.8,
+     "tests": 4.7,
+     "buildMicros": 1.9,
+     "bytes": 184
+    },
+    "bvh": {
+     "nanos": 395.7,
+     "tests": 5.3,
+     "buildMicros": 4.1,
+     "bytes": 432
+    }
+   }
+  },
+  {
+   "boxes": 10,
+   "layout": "groupé",
+   "court": {
+    "reference": {
+     "nanos": 365.7,
+     "tests": 10,
+     "buildMicros": 1.8,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 315.1,
+     "tests": 10,
+     "buildMicros": 0.2,
+     "bytes": 480
+    },
+    "grid-1": {
+     "nanos": 235,
+     "tests": 2.9,
+     "buildMicros": 2,
+     "bytes": 328
+    },
+    "grid-2": {
+     "nanos": 278.2,
+     "tests": 5,
+     "buildMicros": 1.6,
+     "bytes": 188
+    },
+    "bvh": {
+     "nanos": 398.4,
+     "tests": 5.3,
+     "buildMicros": 3.3,
+     "bytes": 432
+    }
+   },
+   "long": {
+    "reference": {
+     "nanos": 423.4,
+     "tests": 10,
+     "buildMicros": 1.8,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 369.6,
+     "tests": 10,
+     "buildMicros": 0.2,
+     "bytes": 480
+    },
+    "grid-1": {
+     "nanos": 276.6,
+     "tests": 3.5,
+     "buildMicros": 2,
+     "bytes": 328
+    },
+    "grid-2": {
+     "nanos": 309.7,
+     "tests": 5.2,
+     "buildMicros": 1.6,
+     "bytes": 188
+    },
+    "bvh": {
+     "nanos": 445.2,
+     "tests": 6,
+     "buildMicros": 3.3,
+     "bytes": 432
+    }
+   }
+  },
+  {
+   "boxes": 30,
+   "layout": "dispersé",
+   "court": {
+    "reference": {
+     "nanos": 925.4,
+     "tests": 30,
+     "buildMicros": 4,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 810.5,
+     "tests": 30,
+     "buildMicros": 0.2,
+     "bytes": 1440
+    },
+    "grid-1": {
+     "nanos": 294,
+     "tests": 3.9,
+     "buildMicros": 4,
+     "bytes": 884
+    },
+    "grid-2": {
+     "nanos": 380.3,
+     "tests": 6.8,
+     "buildMicros": 3.1,
+     "bytes": 488
+    },
+    "bvh": {
+     "nanos": 703.2,
+     "tests": 8.9,
+     "buildMicros": 7.6,
+     "bytes": 960
+    }
+   },
+   "long": {
+    "reference": {
+     "nanos": 1182.8,
+     "tests": 30,
+     "buildMicros": 4,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 1029.4,
+     "tests": 30,
+     "buildMicros": 0.2,
+     "bytes": 1440
+    },
+    "grid-1": {
+     "nanos": 418.4,
+     "tests": 5.6,
+     "buildMicros": 4,
+     "bytes": 884
+    },
+    "grid-2": {
+     "nanos": 521.7,
+     "tests": 9.3,
+     "buildMicros": 3.1,
+     "bytes": 488
+    },
+    "bvh": {
+     "nanos": 968.3,
+     "tests": 12.2,
+     "buildMicros": 7.6,
+     "bytes": 960
+    }
+   }
+  },
+  {
+   "boxes": 30,
+   "layout": "groupé",
+   "court": {
+    "reference": {
+     "nanos": 896.5,
+     "tests": 30,
+     "buildMicros": 3.8,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 791.3,
+     "tests": 30,
+     "buildMicros": 0.2,
+     "bytes": 1440
+    },
+    "grid-1": {
+     "nanos": 267.3,
+     "tests": 3.6,
+     "buildMicros": 3.8,
+     "bytes": 776
+    },
+    "grid-2": {
+     "nanos": 356,
+     "tests": 6.6,
+     "buildMicros": 3.6,
+     "bytes": 448
+    },
+    "bvh": {
+     "nanos": 697.3,
+     "tests": 8.7,
+     "buildMicros": 6.6,
+     "bytes": 960
+    }
+   },
+   "long": {
+    "reference": {
+     "nanos": 1164.7,
+     "tests": 30,
+     "buildMicros": 3.8,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 1021.6,
+     "tests": 30,
+     "buildMicros": 0.2,
+     "bytes": 1440
+    },
+    "grid-1": {
+     "nanos": 414.6,
+     "tests": 5.7,
+     "buildMicros": 3.8,
+     "bytes": 776
+    },
+    "grid-2": {
+     "nanos": 521.2,
+     "tests": 9.5,
+     "buildMicros": 3.6,
+     "bytes": 448
+    },
+    "bvh": {
+     "nanos": 1029.3,
+     "tests": 12.3,
+     "buildMicros": 6.6,
+     "bytes": 960
+    }
+   }
+  },
+  {
+   "boxes": 75,
+   "layout": "dispersé",
+   "court": {
+    "reference": {
+     "nanos": 2007.9,
+     "tests": 75,
+     "buildMicros": 9.8,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 1771.9,
+     "tests": 75,
+     "buildMicros": 0.2,
+     "bytes": 3600
+    },
+    "grid-1": {
+     "nanos": 297.1,
+     "tests": 3.9,
+     "buildMicros": 7.3,
+     "bytes": 2024
+    },
+    "grid-2": {
+     "nanos": 400.1,
+     "tests": 7.5,
+     "buildMicros": 6.3,
+     "bytes": 1188
+    },
+    "bvh": {
+     "nanos": 830.6,
+     "tests": 5.8,
+     "buildMicros": 26.8,
+     "bytes": 3268
+    }
+   },
+   "long": {
+    "reference": {
+     "nanos": 2701.3,
+     "tests": 75,
+     "buildMicros": 9.8,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 2370.8,
+     "tests": 75,
+     "buildMicros": 0.2,
+     "bytes": 3600
+    },
+    "grid-1": {
+     "nanos": 478.8,
+     "tests": 6.6,
+     "buildMicros": 7.3,
+     "bytes": 2024
+    },
+    "grid-2": {
+     "nanos": 607.4,
+     "tests": 11.5,
+     "buildMicros": 6.3,
+     "bytes": 1188
+    },
+    "bvh": {
+     "nanos": 1400.1,
+     "tests": 9.6,
+     "buildMicros": 26.8,
+     "bytes": 3268
+    }
+   }
+  },
+  {
+   "boxes": 75,
+   "layout": "groupé",
+   "court": {
+    "reference": {
+     "nanos": 1805.7,
+     "tests": 75,
+     "buildMicros": 10,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 1641.4,
+     "tests": 75,
+     "buildMicros": 0.2,
+     "bytes": 3600
+    },
+    "grid-1": {
+     "nanos": 262.1,
+     "tests": 3.6,
+     "buildMicros": 7.6,
+     "bytes": 2032
+    },
+    "grid-2": {
+     "nanos": 384.9,
+     "tests": 7.8,
+     "buildMicros": 6,
+     "bytes": 1224
+    },
+    "bvh": {
+     "nanos": 752.5,
+     "tests": 6.8,
+     "buildMicros": 25.8,
+     "bytes": 3268
+    }
+   },
+   "long": {
+    "reference": {
+     "nanos": 2526.8,
+     "tests": 75,
+     "buildMicros": 10,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 2268.6,
+     "tests": 75,
+     "buildMicros": 0.2,
+     "bytes": 3600
+    },
+    "grid-1": {
+     "nanos": 500.3,
+     "tests": 7.7,
+     "buildMicros": 7.6,
+     "bytes": 2032
+    },
+    "grid-2": {
+     "nanos": 703,
+     "tests": 14.9,
+     "buildMicros": 6,
+     "bytes": 1224
+    },
+    "bvh": {
+     "nanos": 1408.8,
+     "tests": 11,
+     "buildMicros": 25.8,
+     "bytes": 3268
+    }
+   }
+  },
+  {
+   "boxes": 150,
+   "layout": "dispersé",
+   "court": {
+    "reference": {
+     "nanos": 3745.4,
+     "tests": 150,
+     "buildMicros": 19.1,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 3472.2,
+     "tests": 150,
+     "buildMicros": 0.1,
+     "bytes": 7200
+    },
+    "grid-1": {
+     "nanos": 296.6,
+     "tests": 3.8,
+     "buildMicros": 14.2,
+     "bytes": 4016
+    },
+    "grid-2": {
+     "nanos": 397.1,
+     "tests": 7.4,
+     "buildMicros": 12.8,
+     "bytes": 2208
+    },
+    "bvh": {
+     "nanos": 927.4,
+     "tests": 4.9,
+     "buildMicros": 70.2,
+     "bytes": 6592
+    }
+   },
+   "long": {
+    "reference": {
+     "nanos": 5205.7,
+     "tests": 150,
+     "buildMicros": 19.1,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 4579.2,
+     "tests": 150,
+     "buildMicros": 0.1,
+     "bytes": 7200
+    },
+    "grid-1": {
+     "nanos": 507,
+     "tests": 6.9,
+     "buildMicros": 14.2,
+     "bytes": 4016
+    },
+    "grid-2": {
+     "nanos": 626.7,
+     "tests": 12,
+     "buildMicros": 12.8,
+     "bytes": 2208
+    },
+    "bvh": {
+     "nanos": 1736.3,
+     "tests": 9.7,
+     "buildMicros": 70.2,
+     "bytes": 6592
+    }
+   }
+  },
+  {
+   "boxes": 150,
+   "layout": "groupé",
+   "court": {
+    "reference": {
+     "nanos": 3285.6,
+     "tests": 150,
+     "buildMicros": 21.7,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 3227.3,
+     "tests": 150,
+     "buildMicros": 0.1,
+     "bytes": 7200
+    },
+    "grid-1": {
+     "nanos": 273.1,
+     "tests": 3.9,
+     "buildMicros": 15.3,
+     "bytes": 4044
+    },
+    "grid-2": {
+     "nanos": 392.5,
+     "tests": 8,
+     "buildMicros": 12.8,
+     "bytes": 2208
+    },
+    "bvh": {
+     "nanos": 809.1,
+     "tests": 6.5,
+     "buildMicros": 67.5,
+     "bytes": 6592
+    }
+   },
+   "long": {
+    "reference": {
+     "nanos": 4724.3,
+     "tests": 150,
+     "buildMicros": 21.7,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 4318.5,
+     "tests": 150,
+     "buildMicros": 0.1,
+     "bytes": 7200
+    },
+    "grid-1": {
+     "nanos": 568,
+     "tests": 9.1,
+     "buildMicros": 15.3,
+     "bytes": 4044
+    },
+    "grid-2": {
+     "nanos": 798.3,
+     "tests": 17.6,
+     "buildMicros": 12.8,
+     "bytes": 2208
+    },
+    "bvh": {
+     "nanos": 1746.1,
+     "tests": 12.6,
+     "buildMicros": 67.5,
+     "bytes": 6592
+    }
+   }
+  },
+  {
+   "boxes": 300,
+   "layout": "dispersé",
+   "court": {
+    "reference": {
+     "nanos": 6937.9,
+     "tests": 300,
+     "buildMicros": 39.4,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 6683.2,
+     "tests": 300,
+     "buildMicros": 0.1,
+     "bytes": 14400
+    },
+    "grid-1": {
+     "nanos": 304,
+     "tests": 3.9,
+     "buildMicros": 27.2,
+     "bytes": 7768
+    },
+    "grid-2": {
+     "nanos": 411.2,
+     "tests": 7.8,
+     "buildMicros": 27.1,
+     "bytes": 4380
+    },
+    "bvh": {
+     "nanos": 1018.1,
+     "tests": 4.7,
+     "buildMicros": 192.5,
+     "bytes": 13240
+    }
+   },
+   "long": {
+    "reference": {
+     "nanos": 9818.5,
+     "tests": 300,
+     "buildMicros": 39.4,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 8852.4,
+     "tests": 300,
+     "buildMicros": 0.1,
+     "bytes": 14400
+    },
+    "grid-1": {
+     "nanos": 590.1,
+     "tests": 8.4,
+     "buildMicros": 27.2,
+     "bytes": 7768
+    },
+    "grid-2": {
+     "nanos": 716.7,
+     "tests": 14.6,
+     "buildMicros": 27.1,
+     "bytes": 4380
+    },
+    "bvh": {
+     "nanos": 2200.2,
+     "tests": 11.6,
+     "buildMicros": 192.5,
+     "bytes": 13240
+    }
+   }
+  },
+  {
+   "boxes": 300,
+   "layout": "groupé",
+   "court": {
+    "reference": {
+     "nanos": 6020.7,
+     "tests": 300,
+     "buildMicros": 11.5,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 6972,
+     "tests": 300,
+     "buildMicros": 0.2,
+     "bytes": 14400
+    },
+    "grid-1": {
+     "nanos": 259.2,
+     "tests": 3.7,
+     "buildMicros": 39.9,
+     "bytes": 7936
+    },
+    "grid-2": {
+     "nanos": 379.5,
+     "tests": 7.3,
+     "buildMicros": 39.2,
+     "bytes": 4248
+    },
+    "bvh": {
+     "nanos": 1128.6,
+     "tests": 6,
+     "buildMicros": 266.1,
+     "bytes": 13240
+    }
+   },
+   "long": {
+    "reference": {
+     "nanos": 9684.6,
+     "tests": 300,
+     "buildMicros": 11.5,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 9089.2,
+     "tests": 300,
+     "buildMicros": 0.2,
+     "bytes": 14400
+    },
+    "grid-1": {
+     "nanos": 628.9,
+     "tests": 10.4,
+     "buildMicros": 39.9,
+     "bytes": 7936
+    },
+    "grid-2": {
+     "nanos": 842.4,
+     "tests": 18.9,
+     "buildMicros": 39.2,
+     "bytes": 4248
+    },
+    "bvh": {
+     "nanos": 2106.9,
+     "tests": 13.7,
+     "buildMicros": 266.1,
+     "bytes": 13240
+    }
+   }
+  },
+  {
+   "boxes": 600,
+   "layout": "dispersé",
+   "court": {
+    "reference": {
+     "nanos": 12937.4,
+     "tests": 600,
+     "buildMicros": 23.4,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 12384.7,
+     "tests": 600,
+     "buildMicros": 0.1,
+     "bytes": 28800
+    },
+    "grid-1": {
+     "nanos": 305.6,
+     "tests": 3.9,
+     "buildMicros": 62.2,
+     "bytes": 15444
+    },
+    "grid-2": {
+     "nanos": 410.2,
+     "tests": 7.7,
+     "buildMicros": 58.7,
+     "bytes": 8688
+    },
+    "bvh": {
+     "nanos": 1050.7,
+     "tests": 4.3,
+     "buildMicros": 464,
+     "bytes": 26536
+    }
+   },
+   "long": {
+    "reference": {
+     "nanos": 18872,
+     "tests": 600,
+     "buildMicros": 23.4,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 16191.6,
+     "tests": 600,
+     "buildMicros": 0.1,
+     "bytes": 28800
+    },
+    "grid-1": {
+     "nanos": 676.2,
+     "tests": 9.8,
+     "buildMicros": 62.2,
+     "bytes": 15444
+    },
+    "grid-2": {
+     "nanos": 783.5,
+     "tests": 16.5,
+     "buildMicros": 58.7,
+     "bytes": 8688
+    },
+    "bvh": {
+     "nanos": 2780,
+     "tests": 14.3,
+     "buildMicros": 464,
+     "bytes": 26536
+    }
+   }
+  },
+  {
+   "boxes": 600,
+   "layout": "groupé",
+   "court": {
+    "reference": {
+     "nanos": 10919.6,
+     "tests": 600,
+     "buildMicros": 22.3,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 12085.1,
+     "tests": 600,
+     "buildMicros": 0.1,
+     "bytes": 28800
+    },
+    "grid-1": {
+     "nanos": 238.4,
+     "tests": 3.3,
+     "buildMicros": 56.3,
+     "bytes": 15372
+    },
+    "grid-2": {
+     "nanos": 366.7,
+     "tests": 7.2,
+     "buildMicros": 54.2,
+     "bytes": 8756
+    },
+    "bvh": {
+     "nanos": 899.3,
+     "tests": 6,
+     "buildMicros": 409.4,
+     "bytes": 26536
+    }
+   },
+   "long": {
+    "reference": {
+     "nanos": 16824,
+     "tests": 600,
+     "buildMicros": 22.3,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 15233.3,
+     "tests": 600,
+     "buildMicros": 0.1,
+     "bytes": 28800
+    },
+    "grid-1": {
+     "nanos": 708.8,
+     "tests": 12.2,
+     "buildMicros": 56.3,
+     "bytes": 15372
+    },
+    "grid-2": {
+     "nanos": 976.6,
+     "tests": 23.5,
+     "buildMicros": 54.2,
+     "bytes": 8756
+    },
+    "bvh": {
+     "nanos": 2710.6,
+     "tests": 17.9,
+     "buildMicros": 409.4,
+     "bytes": 26536
+    }
+   }
+  },
+  {
+   "boxes": 1200,
+   "layout": "dispersé",
+   "court": {
+    "reference": {
+     "nanos": 24638.3,
+     "tests": 1200,
+     "buildMicros": 34.3,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 23732.3,
+     "tests": 1200,
+     "buildMicros": 0.1,
+     "bytes": 57600
+    },
+    "grid-1": {
+     "nanos": 318.2,
+     "tests": 4,
+     "buildMicros": 119.1,
+     "bytes": 29980
+    },
+    "grid-2": {
+     "nanos": 436.2,
+     "tests": 8.2,
+     "buildMicros": 112.1,
+     "bytes": 17292
+    },
+    "bvh": {
+     "nanos": 1101.9,
+     "tests": 3.8,
+     "buildMicros": 1123.2,
+     "bytes": 53128
+    }
+   },
+   "long": {
+    "reference": {
+     "nanos": 36013.2,
+     "tests": 1200,
+     "buildMicros": 34.3,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 31193,
+     "tests": 1200,
+     "buildMicros": 0.1,
+     "bytes": 57600
+    },
+    "grid-1": {
+     "nanos": 804.5,
+     "tests": 12.2,
+     "buildMicros": 119.1,
+     "bytes": 29980
+    },
+    "grid-2": {
+     "nanos": 928.7,
+     "tests": 20.9,
+     "buildMicros": 112.1,
+     "bytes": 17292
+    },
+    "bvh": {
+     "nanos": 3266.9,
+     "tests": 15.5,
+     "buildMicros": 1123.2,
+     "bytes": 53128
+    }
+   }
+  },
+  {
+   "boxes": 1200,
+   "layout": "groupé",
+   "court": {
+    "reference": {
+     "nanos": 21000.7,
+     "tests": 1200,
+     "buildMicros": 33.6,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 23263.1,
+     "tests": 1200,
+     "buildMicros": 0.2,
+     "bytes": 57600
+    },
+    "grid-1": {
+     "nanos": 243.2,
+     "tests": 3.5,
+     "buildMicros": 114.3,
+     "bytes": 30392
+    },
+    "grid-2": {
+     "nanos": 357.3,
+     "tests": 7.3,
+     "buildMicros": 112.7,
+     "bytes": 17216
+    },
+    "bvh": {
+     "nanos": 907.9,
+     "tests": 5.8,
+     "buildMicros": 1015.8,
+     "bytes": 53128
+    }
+   },
+   "long": {
+    "reference": {
+     "nanos": 32218.2,
+     "tests": 1200,
+     "buildMicros": 33.6,
+     "bytes": 0
+    },
+    "flat": {
+     "nanos": 29367.9,
+     "tests": 1200,
+     "buildMicros": 0.2,
+     "bytes": 57600
+    },
+    "grid-1": {
+     "nanos": 853.9,
+     "tests": 15.4,
+     "buildMicros": 114.3,
+     "bytes": 30392
+    },
+    "grid-2": {
+     "nanos": 1074.1,
+     "tests": 27.4,
+     "buildMicros": 112.7,
+     "bytes": 17216
+    },
+    "bvh": {
+     "nanos": 2951.6,
+     "tests": 19,
+     "buildMicros": 1015.8,
+     "bytes": 53128
+    }
+   }
+  }
+ ]
+}

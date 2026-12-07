@@ -1,0 +1,83 @@
+{
+ "date": "2026-12-07T06:02:43.257Z",
+ "node": "v22.23.5",
+ "v8": "12.4.254.21-node.57",
+ "runs": 7,
+ "note": "ns par appel (minimum de plusieurs passes), octets alloués par appel. Node sur la machine de développement, non qualifiant ; SpiderMonkey non mesuré.",
+ "results": {
+  "intersectBox (150 boîtes)": {
+   "actuel": {
+    "nanos": 3111.7,
+    "bytes": 144
+   },
+   "boucle indexée": {
+    "nanos": 2120.4,
+    "bytes": 0
+   }
+  },
+  "test de portée (150 points)": {
+   "Math.hypot": {
+    "nanos": 2638.4,
+    "bytes": 42
+   },
+   "Math.sqrt": {
+    "nanos": 240.9,
+    "bytes": 0
+   },
+   "carré": {
+    "nanos": 121.1,
+    "bytes": 0
+   }
+  },
+  "sinus (150 angles)": {
+   "Math.sin": {
+    "nanos": 951.3,
+    "bytes": 16
+   },
+   "table 4096": {
+    "nanos": 137.3,
+    "bytes": 16
+   }
+  },
+  "recouvrement (150 boîtes)": {
+   "objets (AoS)": {
+    "nanos": 305.3,
+    "bytes": 0
+   },
+   "Float64Array (SoA)": {
+    "nanos": 276.2,
+    "bytes": 0
+   }
+  },
+  "ensemble de 150 (22 marqués, 150 tests)": {
+   "Set<string>": {
+    "nanos": 1252.6,
+    "bytes": 74
+   },
+   "bitset": {
+    "nanos": 187.4,
+    "bytes": 0
+   }
+  },
+  "valeurs du graphe (150 nœuds, une entrée chacun)": {
+   "Map neuve": {
+    "nanos": 4077.7,
+    "bytes": 88
+   },
+   "tableau réutilisé": {
+    "nanos": 169.3,
+    "bytes": 0
+   }
+  },
+  "position de 150 entités": {
+   "tuple neuf": {
+    "nanos": 630.8,
+    "bytes": 153
+   },
+   "tuple de travail": {
+    "nanos": 300.6,
+    "bytes": 16
+   }
+  }
+ }
+}

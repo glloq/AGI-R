@@ -1,0 +1,4113 @@
+{
+ "date": "2026-12-07T06:02:37.229Z",
+ "node": "v22.23.5",
+ "ticks": 600,
+ "rooms": 104,
+ "note": "Compteurs par tick (moyenne sur la passe). Diagnostic : aucune durée, aucun matériel qualifié.",
+ "summary": {
+  "repos": {
+   "refresh": {
+    "median": 0,
+    "p95": 0,
+    "max": 0.552,
+    "rooms": 4
+   },
+   "evaluate": {
+    "median": 0,
+    "p95": 0,
+    "max": 0.552,
+    "rooms": 4
+   },
+   "commit": {
+    "median": 0.51,
+    "p95": 4,
+    "max": 7,
+    "rooms": 52
+   },
+   "commitIdle": {
+    "median": 0,
+    "p95": 4,
+    "max": 7,
+    "rooms": 49
+   },
+   "obstruction": {
+    "median": 0,
+    "p95": 0,
+    "max": 2,
+    "rooms": 1
+   },
+   "boxes": {
+    "median": 0,
+    "p95": 0,
+    "max": 162,
+    "rooms": 1
+   },
+   "position": {
+    "median": 2,
+    "p95": 15,
+    "max": 83,
+    "rooms": 92
+   },
+   "revision": {
+    "median": 0,
+    "p95": 0.51,
+    "max": 1,
+    "rooms": 13
+   }
+  },
+  "conduite": {
+   "refresh": {
+    "median": 0,
+    "p95": 0.192,
+    "max": 0.552,
+    "rooms": 14
+   },
+   "evaluate": {
+    "median": 0,
+    "p95": 0.193,
+    "max": 0.552,
+    "rooms": 14
+   },
+   "commit": {
+    "median": 0.51,
+    "p95": 4,
+    "max": 7,
+    "rooms": 54
+   },
+   "commitIdle": {
+    "median": 0,
+    "p95": 4,
+    "max": 6.99,
+    "rooms": 49
+   },
+   "obstruction": {
+    "median": 0,
+    "p95": 0,
+    "max": 2,
+    "rooms": 4
+   },
+   "boxes": {
+    "median": 0,
+    "p95": 0,
+    "max": 162,
+    "rooms": 4
+   },
+   "position": {
+    "median": 3.037,
+    "p95": 41.96,
+    "max": 121.355,
+    "rooms": 92
+   },
+   "revision": {
+    "median": 0.825,
+    "p95": 0.998,
+    "max": 1,
+    "rooms": 104
+   }
+  },
+  "conduite+projecteur": {
+   "refresh": {
+    "median": 0,
+    "p95": 0.192,
+    "max": 0.552,
+    "rooms": 21
+   },
+   "evaluate": {
+    "median": 0,
+    "p95": 0.193,
+    "max": 0.552,
+    "rooms": 21
+   },
+   "commit": {
+    "median": 0.51,
+    "p95": 4,
+    "max": 7,
+    "rooms": 54
+   },
+   "commitIdle": {
+    "median": 0,
+    "p95": 4,
+    "max": 6.99,
+    "rooms": 49
+   },
+   "obstruction": {
+    "median": 0,
+    "p95": 0.555,
+    "max": 3.528,
+    "rooms": 13
+   },
+   "boxes": {
+    "median": 0,
+    "p95": 16.965,
+    "max": 162,
+    "rooms": 13
+   },
+   "position": {
+    "median": 4.155,
+    "p95": 44.342,
+    "max": 121.355,
+    "rooms": 92
+   },
+   "revision": {
+    "median": 0.825,
+    "p95": 0.998,
+    "max": 1,
+    "rooms": 104
+   }
+  }
+ },
+ "scenes": [
+  {
+   "key": "reveil",
+   "entities": 48,
+   "bodies": 48,
+   "opaque": 35,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4,
+     "revision": 0.002
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 8.61,
+     "revision": 0.715
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 8.61,
+     "revision": 0.715
+    }
+   }
+  },
+  {
+   "key": "bureaux",
+   "entities": 115,
+   "bodies": 137,
+   "opaque": 111,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4,
+     "revision": 0.002
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 7.867,
+     "revision": 0.982
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 7.867,
+     "revision": 0.982
+    }
+   }
+  },
+  {
+   "key": "laboratoire",
+   "entities": 50,
+   "bodies": 54,
+   "opaque": 39,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4,
+     "revision": 0.002
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 8.707,
+     "revision": 0.885
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 8.707,
+     "revision": 0.885
+    }
+   }
+  },
+  {
+   "key": "hangar",
+   "entities": 57,
+   "bodies": 57,
+   "opaque": 42,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 14,
+     "revision": 0.002
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 17.8,
+     "revision": 0.845
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 17.8,
+     "revision": 0.845
+    }
+   }
+  },
+  {
+   "key": "portes",
+   "entities": 58,
+   "bodies": 58,
+   "opaque": 37,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 5,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0.003,
+     "evaluate": 0.003,
+     "commit": 1,
+     "commitIdle": 0.997,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 13.86,
+     "revision": 0.923
+    },
+    "conduite+projecteur": {
+     "refresh": 0.003,
+     "evaluate": 0.003,
+     "commit": 1,
+     "commitIdle": 0.997,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 13.86,
+     "revision": 0.923
+    }
+   }
+  },
+  {
+   "key": "logique",
+   "entities": 66,
+   "bodies": 66,
+   "opaque": 37,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 2,
+     "commitIdle": 2,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 6,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 2,
+     "commitIdle": 2,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 15.32,
+     "revision": 0.477
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 2,
+     "commitIdle": 2,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 15.32,
+     "revision": 0.477
+    }
+   }
+  },
+  {
+   "key": "objets",
+   "entities": 52,
+   "bodies": 52,
+   "opaque": 32,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 6,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0.192,
+     "evaluate": 0.192,
+     "commit": 1.192,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 38.24,
+     "revision": 0.807
+    },
+    "conduite+projecteur": {
+     "refresh": 0.192,
+     "evaluate": 0.192,
+     "commit": 1.192,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 38.24,
+     "revision": 0.807
+    }
+   }
+  },
+  {
+   "key": "optique",
+   "entities": 53,
+   "bodies": 53,
+   "opaque": 13,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.608,
+     "revision": 0.997
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.608,
+     "revision": 0.997
+    }
+   }
+  },
+  {
+   "key": "photo",
+   "entities": 40,
+   "bodies": 40,
+   "opaque": 30,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 5,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 13.123,
+     "revision": 0.978
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 13.123,
+     "revision": 0.978
+    }
+   }
+  },
+  {
+   "key": "photo-optique",
+   "entities": 44,
+   "bodies": 44,
+   "opaque": 32,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 7,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 13.137,
+     "revision": 0.998
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 13.137,
+     "revision": 0.998
+    }
+   }
+  },
+  {
+   "key": "photo-miroirs",
+   "entities": 43,
+   "bodies": 43,
+   "opaque": 28,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 7,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 14.092,
+     "revision": 0.467
+    },
+    "conduite+projecteur": {
+     "refresh": 0.007,
+     "evaluate": 0.007,
+     "commit": 1,
+     "commitIdle": 0.993,
+     "obstruction": 1.558,
+     "boxes": 43.633,
+     "position": 52.723,
+     "revision": 0.467
+    }
+   }
+  },
+  {
+   "key": "photo-masques",
+   "entities": 45,
+   "bodies": 45,
+   "opaque": 27,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 2,
+     "commitIdle": 2,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 8,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 2,
+     "commitIdle": 2,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 12.733,
+     "revision": 0.62
+    },
+    "conduite+projecteur": {
+     "refresh": 0.015,
+     "evaluate": 0.015,
+     "commit": 2,
+     "commitIdle": 1.985,
+     "obstruction": 0.628,
+     "boxes": 16.965,
+     "position": 35.103,
+     "revision": 0.62
+    }
+   }
+  },
+  {
+   "key": "lentilles",
+   "entities": 47,
+   "bodies": 47,
+   "opaque": 22,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 5,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 7.797,
+     "revision": 0.787
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 3.528,
+     "boxes": 77.623,
+     "position": 30.013,
+     "revision": 0.787
+    }
+   }
+  },
+  {
+   "key": "miroirs-courbes",
+   "entities": 49,
+   "bodies": 49,
+   "opaque": 27,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 7.305,
+     "revision": 0.998
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 7.305,
+     "revision": 0.998
+    }
+   }
+  },
+  {
+   "key": "separateur-prisme",
+   "entities": 59,
+   "bodies": 59,
+   "opaque": 28,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 7.655,
+     "revision": 0.923
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 7.655,
+     "revision": 0.923
+    }
+   }
+  },
+  {
+   "key": "lumieres",
+   "entities": 40,
+   "bodies": 40,
+   "opaque": 17,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 2,
+     "commitIdle": 2,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 6,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 2,
+     "commitIdle": 2,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 7.427,
+     "revision": 0.693
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 2,
+     "commitIdle": 2,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 7.427,
+     "revision": 0.693
+    }
+   }
+  },
+  {
+   "key": "plateformes",
+   "entities": 31,
+   "bodies": 31,
+   "opaque": 19,
+   "modes": {
+    "repos": {
+     "refresh": 0.51,
+     "evaluate": 0.51,
+     "commit": 0.51,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 33.05,
+     "revision": 0.51
+    },
+    "conduite": {
+     "refresh": 0.51,
+     "evaluate": 0.51,
+     "commit": 0.51,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 36.01,
+     "revision": 0.768
+    },
+    "conduite+projecteur": {
+     "refresh": 0.51,
+     "evaluate": 0.51,
+     "commit": 0.51,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 36.01,
+     "revision": 0.768
+    }
+   }
+  },
+  {
+   "key": "hauteurs",
+   "entities": 44,
+   "bodies": 44,
+   "opaque": 29,
+   "modes": {
+    "repos": {
+     "refresh": 0.552,
+     "evaluate": 0.552,
+     "commit": 0.552,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 51.685,
+     "revision": 0.552
+    },
+    "conduite": {
+     "refresh": 0.552,
+     "evaluate": 0.552,
+     "commit": 0.552,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 61.658,
+     "revision": 0.998
+    },
+    "conduite+projecteur": {
+     "refresh": 0.552,
+     "evaluate": 0.552,
+     "commit": 0.552,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 61.658,
+     "revision": 0.998
+    }
+   }
+  },
+  {
+   "key": "lampe",
+   "entities": 23,
+   "bodies": 23,
+   "opaque": 18,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0.578
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0.578
+    }
+   }
+  },
+  {
+   "key": "config-mesh",
+   "entities": 16,
+   "bodies": 25,
+   "opaque": 20,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.717,
+     "revision": 0.997
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.717,
+     "revision": 0.997
+    }
+   }
+  },
+  {
+   "key": "archives",
+   "entities": 8,
+   "bodies": 8,
+   "opaque": 6,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.697
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.697
+    }
+   }
+  },
+  {
+   "key": "humeurs",
+   "entities": 12,
+   "bodies": 12,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.045,
+     "revision": 0.995
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.045,
+     "revision": 0.995
+    }
+   }
+  },
+  {
+   "key": "browser-logs",
+   "entities": 8,
+   "bodies": 8,
+   "opaque": 6,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.782
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.782
+    }
+   }
+  },
+  {
+   "key": "crans",
+   "entities": 18,
+   "bodies": 18,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3.127,
+     "revision": 0.727
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3.127,
+     "revision": 0.727
+    }
+   }
+  },
+  {
+   "key": "automates",
+   "entities": 29,
+   "bodies": 29,
+   "opaque": 7,
+   "modes": {
+    "repos": {
+     "refresh": 0.067,
+     "evaluate": 0.067,
+     "commit": 3,
+     "commitIdle": 2.933,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3.133,
+     "revision": 0.067
+    },
+    "conduite": {
+     "refresh": 0.073,
+     "evaluate": 0.073,
+     "commit": 3,
+     "commitIdle": 2.927,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4.815,
+     "revision": 0.758
+    },
+    "conduite+projecteur": {
+     "refresh": 0.073,
+     "evaluate": 0.073,
+     "commit": 3,
+     "commitIdle": 2.927,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4.815,
+     "revision": 0.758
+    }
+   }
+  },
+  {
+   "key": "combinaisons",
+   "entities": 20,
+   "bodies": 20,
+   "opaque": 7,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.427,
+     "revision": 0.688
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.427,
+     "revision": 0.688
+    }
+   }
+  },
+  {
+   "key": "suites",
+   "entities": 23,
+   "bodies": 23,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4.293,
+     "revision": 0.957
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4.293,
+     "revision": 0.957
+    }
+   }
+  },
+  {
+   "key": "reactions",
+   "entities": 16,
+   "bodies": 16,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0.002
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4.28,
+     "revision": 0.653
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4.28,
+     "revision": 0.653
+    }
+   }
+  },
+  {
+   "key": "terminals",
+   "entities": 12,
+   "bodies": 12,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0.003,
+     "evaluate": 0.003,
+     "commit": 1,
+     "commitIdle": 0.997,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 5.243,
+     "revision": 0.845
+    },
+    "conduite+projecteur": {
+     "refresh": 0.003,
+     "evaluate": 0.003,
+     "commit": 1,
+     "commitIdle": 0.997,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 5.243,
+     "revision": 0.845
+    }
+   }
+  },
+  {
+   "key": "mouvements",
+   "entities": 12,
+   "bodies": 12,
+   "opaque": 7,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0.002
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.397,
+     "revision": 0.847
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.397,
+     "revision": 0.847
+    }
+   }
+  },
+  {
+   "key": "poussee",
+   "entities": 15,
+   "bodies": 15,
+   "opaque": 11,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 10.788,
+     "revision": 0.832
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 10.788,
+     "revision": 0.832
+    }
+   }
+  },
+  {
+   "key": "plan-interieur",
+   "entities": 48,
+   "bodies": 48,
+   "opaque": 34,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.452,
+     "revision": 0.875
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.452,
+     "revision": 0.875
+    }
+   }
+  },
+  {
+   "key": "modes",
+   "entities": 10,
+   "bodies": 10,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.835
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.835
+    }
+   }
+  },
+  {
+   "key": "capacites",
+   "entities": 9,
+   "bodies": 9,
+   "opaque": 6,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.902
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.902
+    }
+   }
+  },
+  {
+   "key": "focus",
+   "entities": 18,
+   "bodies": 18,
+   "opaque": 9,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3.33,
+     "revision": 0.693
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3.33,
+     "revision": 0.693
+    }
+   }
+  },
+  {
+   "key": "galerie-kit",
+   "entities": 109,
+   "bodies": 119,
+   "opaque": 61,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 4,
+     "commitIdle": 4,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 11,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0.097,
+     "evaluate": 0.193,
+     "commit": 4.097,
+     "commitIdle": 4,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 41.96,
+     "revision": 0.422
+    },
+    "conduite+projecteur": {
+     "refresh": 0.097,
+     "evaluate": 0.193,
+     "commit": 4.097,
+     "commitIdle": 4,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 41.96,
+     "revision": 0.422
+    }
+   }
+  },
+  {
+   "key": "galerie-voix",
+   "entities": 107,
+   "bodies": 113,
+   "opaque": 52,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 7,
+     "commitIdle": 7,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 15,
+     "revision": 1
+    },
+    "conduite": {
+     "refresh": 0.018,
+     "evaluate": 0.018,
+     "commit": 7,
+     "commitIdle": 6.982,
+     "obstruction": 0.462,
+     "boxes": 24.007,
+     "position": 44.342,
+     "revision": 1
+    },
+    "conduite+projecteur": {
+     "refresh": 0.018,
+     "evaluate": 0.018,
+     "commit": 7,
+     "commitIdle": 6.982,
+     "obstruction": 0.462,
+     "boxes": 24.007,
+     "position": 44.342,
+     "revision": 1
+    }
+   }
+  },
+  {
+   "key": "galerie-portes",
+   "entities": 92,
+   "bodies": 101,
+   "opaque": 66,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 2,
+     "commitIdle": 2,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 20,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 2,
+     "commitIdle": 2,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 48.852,
+     "revision": 0.718
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 2,
+     "commitIdle": 2,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 48.852,
+     "revision": 0.718
+    }
+   }
+  },
+  {
+   "key": "bras-robotique",
+   "entities": 25,
+   "bodies": 28,
+   "opaque": 20,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 7.405,
+     "revision": 0.63
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 7.405,
+     "revision": 0.63
+    }
+   }
+  },
+  {
+   "key": "galerie-portes-2",
+   "entities": 137,
+   "bodies": 146,
+   "opaque": 81,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 3,
+     "commitIdle": 3,
+     "obstruction": 2,
+     "boxes": 162,
+     "position": 83,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 3,
+     "commitIdle": 3,
+     "obstruction": 2,
+     "boxes": 162,
+     "position": 121.355,
+     "revision": 0.9
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 3,
+     "commitIdle": 3,
+     "obstruction": 2,
+     "boxes": 162,
+     "position": 121.355,
+     "revision": 0.9
+    }
+   }
+  },
+  {
+   "key": "anim-eclairage",
+   "entities": 34,
+   "bodies": 34,
+   "opaque": 7,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 2,
+     "commitIdle": 2,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 2,
+     "commitIdle": 2,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0.913
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 2,
+     "commitIdle": 2,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0.913
+    }
+   }
+  },
+  {
+   "key": "anim-convoyeur",
+   "entities": 29,
+   "bodies": 29,
+   "opaque": 11,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 7,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 10.647,
+     "revision": 0.758
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 10.647,
+     "revision": 0.758
+    }
+   }
+  },
+  {
+   "key": "anim-cellule",
+   "entities": 28,
+   "bodies": 28,
+   "opaque": 10,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 6,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 9.49,
+     "revision": 0.858
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 9.49,
+     "revision": 0.858
+    }
+   }
+  },
+  {
+   "key": "anim-sequence",
+   "entities": 32,
+   "bodies": 32,
+   "opaque": 11,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 8,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 14.245,
+     "revision": 0.937
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 14.245,
+     "revision": 0.937
+    }
+   }
+  },
+  {
+   "key": "anim-cinematique",
+   "entities": 16,
+   "bodies": 16,
+   "opaque": 10,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.573,
+     "revision": 0.998
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.573,
+     "revision": 0.998
+    }
+   }
+  },
+  {
+   "key": "anim-charge",
+   "entities": 142,
+   "bodies": 142,
+   "opaque": 6,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.998
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.998
+    }
+   }
+  },
+  {
+   "key": "anim-enigme",
+   "entities": 38,
+   "bodies": 38,
+   "opaque": 13,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 4,
+     "commitIdle": 4,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 12,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 4,
+     "commitIdle": 4,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 20.838,
+     "revision": 0.825
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 4,
+     "commitIdle": 4,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 20.838,
+     "revision": 0.825
+    }
+   }
+  },
+  {
+   "key": "switch",
+   "entities": 11,
+   "bodies": 11,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.3,
+     "revision": 0.743
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.3,
+     "revision": 0.743
+    }
+   }
+  },
+  {
+   "key": "timed",
+   "entities": 12,
+   "bodies": 12,
+   "opaque": 7,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.12,
+     "revision": 0.9
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.12,
+     "revision": 0.9
+    }
+   }
+  },
+  {
+   "key": "plate",
+   "entities": 12,
+   "bodies": 12,
+   "opaque": 7,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0.012,
+     "evaluate": 0.012,
+     "commit": 1,
+     "commitIdle": 0.988,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.3,
+     "revision": 0.693
+    },
+    "conduite+projecteur": {
+     "refresh": 0.012,
+     "evaluate": 0.012,
+     "commit": 1,
+     "commitIdle": 0.988,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.3,
+     "revision": 0.693
+    }
+   }
+  },
+  {
+   "key": "terminal",
+   "entities": 10,
+   "bodies": 10,
+   "opaque": 7,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.547,
+     "revision": 0.727
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.547,
+     "revision": 0.727
+    }
+   }
+  },
+  {
+   "key": "slider",
+   "entities": 12,
+   "bodies": 12,
+   "opaque": 7,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.337,
+     "revision": 0.982
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.337,
+     "revision": 0.982
+    }
+   }
+  },
+  {
+   "key": "memory",
+   "entities": 15,
+   "bodies": 15,
+   "opaque": 7,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1.748,
+     "revision": 0.573
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1.748,
+     "revision": 0.573
+    }
+   }
+  },
+  {
+   "key": "sequence",
+   "entities": 13,
+   "bodies": 13,
+   "opaque": 7,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.297,
+     "revision": 0.942
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.297,
+     "revision": 0.942
+    }
+   }
+  },
+  {
+   "key": "relay",
+   "entities": 13,
+   "bodies": 13,
+   "opaque": 7,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.735,
+     "revision": 0.483
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.735,
+     "revision": 0.483
+    }
+   }
+  },
+  {
+   "key": "facing",
+   "entities": 12,
+   "bodies": 12,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 2,
+     "commitIdle": 2,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 2,
+     "commitIdle": 2,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4.155,
+     "revision": 0.905
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 2,
+     "commitIdle": 2,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4.155,
+     "revision": 0.905
+    }
+   }
+  },
+  {
+   "key": "transmission",
+   "entities": 11,
+   "bodies": 11,
+   "opaque": 7,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.167,
+     "revision": 0.985
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.167,
+     "revision": 0.985
+    }
+   }
+  },
+  {
+   "key": "socket",
+   "entities": 11,
+   "bodies": 11,
+   "opaque": 7,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.242,
+     "revision": 0.998
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.242,
+     "revision": 0.998
+    }
+   }
+  },
+  {
+   "key": "inventory",
+   "entities": 14,
+   "bodies": 14,
+   "opaque": 7,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.07,
+     "revision": 0.815
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.07,
+     "revision": 0.815
+    }
+   }
+  },
+  {
+   "key": "weight",
+   "entities": 11,
+   "bodies": 11,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0.39,
+     "evaluate": 0.39,
+     "commit": 0.39,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 18.93,
+     "revision": 0.712
+    },
+    "conduite+projecteur": {
+     "refresh": 0.39,
+     "evaluate": 0.39,
+     "commit": 0.39,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 18.93,
+     "revision": 0.712
+    }
+   }
+  },
+  {
+   "key": "console",
+   "entities": 14,
+   "bodies": 14,
+   "opaque": 9,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4.85,
+     "revision": 0.728
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4.85,
+     "revision": 0.728
+    }
+   }
+  },
+  {
+   "key": "optics",
+   "entities": 10,
+   "bodies": 10,
+   "opaque": 4,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.882
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.882
+    }
+   }
+  },
+  {
+   "key": "angle",
+   "entities": 7,
+   "bodies": 7,
+   "opaque": 4,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.937
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.937
+    }
+   }
+  },
+  {
+   "key": "alignment",
+   "entities": 11,
+   "bodies": 11,
+   "opaque": 4,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 1
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 1
+    }
+   }
+  },
+  {
+   "key": "shutter",
+   "entities": 10,
+   "bodies": 10,
+   "opaque": 5,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.357,
+     "revision": 0.982
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.357,
+     "revision": 0.982
+    }
+   }
+  },
+  {
+   "key": "vertical-light",
+   "entities": 11,
+   "bodies": 11,
+   "opaque": 6,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.79
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.79
+    }
+   }
+  },
+  {
+   "key": "grip",
+   "entities": 11,
+   "bodies": 11,
+   "opaque": 6,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.697
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.697
+    }
+   }
+  },
+  {
+   "key": "filter",
+   "entities": 12,
+   "bodies": 12,
+   "opaque": 6,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.488
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.488
+    }
+   }
+  },
+  {
+   "key": "photo-lock",
+   "entities": 9,
+   "bodies": 9,
+   "opaque": 9,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4.702,
+     "revision": 0.522
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4.702,
+     "revision": 0.522
+    }
+   }
+  },
+  {
+   "key": "moire",
+   "entities": 12,
+   "bodies": 12,
+   "opaque": 9,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1.927,
+     "revision": 0.67
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1.927,
+     "revision": 0.67
+    }
+   }
+  },
+  {
+   "key": "cipher",
+   "entities": 13,
+   "bodies": 13,
+   "opaque": 9,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.202,
+     "revision": 0.788
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.202,
+     "revision": 0.788
+    }
+   }
+  },
+  {
+   "key": "photo-floppy",
+   "entities": 11,
+   "bodies": 11,
+   "opaque": 9,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4.92,
+     "revision": 0.448
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4.92,
+     "revision": 0.448
+    }
+   }
+  },
+  {
+   "key": "photo-recursive",
+   "entities": 14,
+   "bodies": 14,
+   "opaque": 10,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1.807,
+     "revision": 0.76
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1.807,
+     "revision": 0.76
+    }
+   }
+  },
+  {
+   "key": "photo-projector",
+   "entities": 13,
+   "bodies": 13,
+   "opaque": 10,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4.398,
+     "revision": 0.628
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4.398,
+     "revision": 0.628
+    }
+   }
+  },
+  {
+   "key": "photo-mirror",
+   "entities": 13,
+   "bodies": 13,
+   "opaque": 11,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 6.74,
+     "revision": 0.732
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 6.74,
+     "revision": 0.732
+    }
+   }
+  },
+  {
+   "key": "photo-double-mirror",
+   "entities": 13,
+   "bodies": 13,
+   "opaque": 7,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.993,
+     "revision": 0.678
+    },
+    "conduite+projecteur": {
+     "refresh": 0.007,
+     "evaluate": 0.007,
+     "commit": 1,
+     "commitIdle": 0.993,
+     "obstruction": 0.555,
+     "boxes": 3.885,
+     "position": 8.968,
+     "revision": 0.678
+    }
+   }
+  },
+  {
+   "key": "optical-combination",
+   "entities": 12,
+   "bodies": 12,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3.037,
+     "revision": 0.48
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0.1,
+     "boxes": 0.8,
+     "position": 5.763,
+     "revision": 0.48
+    }
+   }
+  },
+  {
+   "key": "photo-filter",
+   "entities": 13,
+   "bodies": 13,
+   "opaque": 9,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4.193,
+     "revision": 0.852
+    },
+    "conduite+projecteur": {
+     "refresh": 0.007,
+     "evaluate": 0.007,
+     "commit": 1,
+     "commitIdle": 0.993,
+     "obstruction": 0.525,
+     "boxes": 4.725,
+     "position": 9.365,
+     "revision": 0.852
+    }
+   }
+  },
+  {
+   "key": "photo-mask",
+   "entities": 16,
+   "bodies": 16,
+   "opaque": 9,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3.802,
+     "revision": 0.547
+    },
+    "conduite+projecteur": {
+     "refresh": 0.013,
+     "evaluate": 0.013,
+     "commit": 1,
+     "commitIdle": 0.987,
+     "obstruction": 0.192,
+     "boxes": 1.725,
+     "position": 8.247,
+     "revision": 0.547
+    }
+   }
+  },
+  {
+   "key": "photo-matrix",
+   "entities": 13,
+   "bodies": 13,
+   "opaque": 9,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3.047,
+     "revision": 0.4
+    },
+    "conduite+projecteur": {
+     "refresh": 0.003,
+     "evaluate": 0.003,
+     "commit": 1,
+     "commitIdle": 0.997,
+     "obstruction": 0.283,
+     "boxes": 2.55,
+     "position": 4.383,
+     "revision": 0.4
+    }
+   }
+  },
+  {
+   "key": "lens-convergent",
+   "entities": 14,
+   "bodies": 14,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1.893,
+     "revision": 0.865
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1.893,
+     "revision": 0.865
+    }
+   }
+  },
+  {
+   "key": "lens-divergent",
+   "entities": 15,
+   "bodies": 15,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.037,
+     "revision": 0.743
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.037,
+     "revision": 0.743
+    }
+   }
+  },
+  {
+   "key": "lens-cylinder",
+   "entities": 17,
+   "bodies": 17,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 3,
+     "revision": 0.842
+    },
+    "conduite+projecteur": {
+     "refresh": 0.01,
+     "evaluate": 0.01,
+     "commit": 1,
+     "commitIdle": 0.99,
+     "obstruction": 0.135,
+     "boxes": 1.08,
+     "position": 6.69,
+     "revision": 0.842
+    }
+   }
+  },
+  {
+   "key": "mirror-concave",
+   "entities": 14,
+   "bodies": 14,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.302,
+     "revision": 0.993
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.302,
+     "revision": 0.993
+    }
+   }
+  },
+  {
+   "key": "mirror-convex",
+   "entities": 14,
+   "bodies": 14,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.353,
+     "revision": 0.77
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.353,
+     "revision": 0.77
+    }
+   }
+  },
+  {
+   "key": "lens-combination",
+   "entities": 15,
+   "bodies": 15,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1.888,
+     "revision": 0.728
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1.888,
+     "revision": 0.728
+    }
+   }
+  },
+  {
+   "key": "beam-splitter",
+   "entities": 16,
+   "bodies": 16,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.23,
+     "revision": 0.965
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.23,
+     "revision": 0.965
+    }
+   }
+  },
+  {
+   "key": "optical-prism",
+   "entities": 16,
+   "bodies": 16,
+   "opaque": 8,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.17,
+     "revision": 0.865
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.17,
+     "revision": 0.865
+    }
+   }
+  },
+  {
+   "key": "optical-bench",
+   "entities": 21,
+   "bodies": 21,
+   "opaque": 9,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.24,
+     "revision": 0.973
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.24,
+     "revision": 0.973
+    }
+   }
+  },
+  {
+   "key": "lighting",
+   "entities": 24,
+   "bodies": 24,
+   "opaque": 11,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 4,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 5.07,
+     "revision": 0.978
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 5.07,
+     "revision": 0.978
+    }
+   }
+  },
+  {
+   "key": "materials",
+   "entities": 19,
+   "bodies": 19,
+   "opaque": 11,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0.815
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 1,
+     "commitIdle": 1,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0.815
+    }
+   }
+  },
+  {
+   "key": "terrain",
+   "entities": 19,
+   "bodies": 19,
+   "opaque": 13,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.372,
+     "revision": 0.768
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.372,
+     "revision": 0.768
+    }
+   }
+  },
+  {
+   "key": "elevators",
+   "entities": 15,
+   "bodies": 15,
+   "opaque": 11,
+   "modes": {
+    "repos": {
+     "refresh": 0.51,
+     "evaluate": 0.51,
+     "commit": 0.51,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 19.81,
+     "revision": 0.51
+    },
+    "conduite": {
+     "refresh": 0.512,
+     "evaluate": 0.512,
+     "commit": 0.512,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 25.287,
+     "revision": 1
+    },
+    "conduite+projecteur": {
+     "refresh": 0.512,
+     "evaluate": 0.512,
+     "commit": 0.512,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 25.287,
+     "revision": 1
+    }
+   }
+  },
+  {
+   "key": "kit",
+   "entities": 109,
+   "bodies": 119,
+   "opaque": 61,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 4,
+     "commitIdle": 4,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 11,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 4,
+     "commitIdle": 4,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 18.38,
+     "revision": 0.585
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 4,
+     "commitIdle": 4,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 18.38,
+     "revision": 0.585
+    }
+   }
+  },
+  {
+   "key": "objets-base",
+   "entities": 109,
+   "bodies": 119,
+   "opaque": 61,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 4,
+     "commitIdle": 4,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 11,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 4,
+     "commitIdle": 4,
+     "obstruction": 0.012,
+     "boxes": 0.712,
+     "position": 25.698,
+     "revision": 0.872
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 4,
+     "commitIdle": 4,
+     "obstruction": 0.012,
+     "boxes": 0.712,
+     "position": 25.698,
+     "revision": 0.872
+    }
+   }
+  },
+  {
+   "key": "surveillance",
+   "entities": 107,
+   "bodies": 113,
+   "opaque": 52,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 7,
+     "commitIdle": 7,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 15,
+     "revision": 1
+    },
+    "conduite": {
+     "refresh": 0.033,
+     "evaluate": 0.033,
+     "commit": 7,
+     "commitIdle": 6.967,
+     "obstruction": 0.695,
+     "boxes": 36.14,
+     "position": 48.452,
+     "revision": 1
+    },
+    "conduite+projecteur": {
+     "refresh": 0.033,
+     "evaluate": 0.033,
+     "commit": 7,
+     "commitIdle": 6.967,
+     "obstruction": 0.695,
+     "boxes": 36.14,
+     "position": 48.452,
+     "revision": 1
+    }
+   }
+  },
+  {
+   "key": "haut-parleurs",
+   "entities": 107,
+   "bodies": 113,
+   "opaque": 52,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 7,
+     "commitIdle": 7,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 15,
+     "revision": 1
+    },
+    "conduite": {
+     "refresh": 0.01,
+     "evaluate": 0.01,
+     "commit": 7,
+     "commitIdle": 6.99,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 35.202,
+     "revision": 1
+    },
+    "conduite+projecteur": {
+     "refresh": 0.01,
+     "evaluate": 0.01,
+     "commit": 7,
+     "commitIdle": 6.99,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 35.202,
+     "revision": 1
+    }
+   }
+  },
+  {
+   "key": "campagne-0-reference",
+   "entities": 24,
+   "bodies": 24,
+   "opaque": 15,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.1,
+     "revision": 0.92
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.1,
+     "revision": 0.92
+    }
+   }
+  },
+  {
+   "key": "campagne-1-annex",
+   "entities": 14,
+   "bodies": 14,
+   "opaque": 9,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.742
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 0,
+     "revision": 0.742
+    }
+   }
+  },
+  {
+   "key": "campagne-2-relay-hall",
+   "entities": 41,
+   "bodies": 41,
+   "opaque": 24,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.692,
+     "revision": 0.97
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.692,
+     "revision": 0.97
+    }
+   }
+  },
+  {
+   "key": "campagne-3-optics-bay",
+   "entities": 43,
+   "bodies": 43,
+   "opaque": 23,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.217,
+     "revision": 0.572
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.217,
+     "revision": 0.572
+    }
+   }
+  },
+  {
+   "key": "campagne-4-vault",
+   "entities": 39,
+   "bodies": 39,
+   "opaque": 23,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 1,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.245,
+     "revision": 0.722
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2.245,
+     "revision": 0.722
+    }
+   }
+  },
+  {
+   "key": "campagne-5-levels",
+   "entities": 27,
+   "bodies": 27,
+   "opaque": 17,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 5.032,
+     "revision": 0.885
+    },
+    "conduite+projecteur": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 5.032,
+     "revision": 0.885
+    }
+   }
+  },
+  {
+   "key": "campagne-6-core",
+   "entities": 43,
+   "bodies": 43,
+   "opaque": 26,
+   "modes": {
+    "repos": {
+     "refresh": 0,
+     "evaluate": 0,
+     "commit": 0,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 2,
+     "revision": 0
+    },
+    "conduite": {
+     "refresh": 0.197,
+     "evaluate": 0.197,
+     "commit": 0.197,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 17.902,
+     "revision": 0.732
+    },
+    "conduite+projecteur": {
+     "refresh": 0.197,
+     "evaluate": 0.197,
+     "commit": 0.197,
+     "commitIdle": 0,
+     "obstruction": 0,
+     "boxes": 0,
+     "position": 17.902,
+     "revision": 0.732
+    }
+   }
+  }
+ ]
+}
