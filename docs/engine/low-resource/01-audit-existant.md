@@ -236,7 +236,7 @@ Trois chaînes de géométrie coexistent ; seule la première est nouvelle sur l
 
 ## 9. Audio, interfaces, animations
 
-Voir [§ 9 du complément](01b-audit-audio-interfaces-animations.md).
+Voir le [complément 01b](01b-audit-audio-interfaces-animations.md).
 
 ## 10. Optimisations déjà présentes, déjà rejetées
 

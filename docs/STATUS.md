@@ -1,5 +1,37 @@
 # État du prototype AGI-R
 
+## Étude Low Resource : audit approfondi et mécanismes d'un moteur 3D économe (2026-12-07)
+
+Base `50e46fd` (`main`), branche `claude/nifty-bohr-52w75i`. Dossier [docs/engine/low-resource/](engine/low-resource/README.md). Référence de conception : `docs/engine/low-resource-rendering-design.md` de la branche `docs/low-resource-rendering-design`, laissée intacte ; référence pour les meshs : `claude/friendly-turing-fypf7f`, lue sans être fusionnée.
+
+**État : étude et bancs isolés. Aucun fichier de `src/` modifié, aucun chemin de rendu activé. Mesuré en Node et en rendu logiciel seulement : rien n'est qualifié sur matériel, rien n'est mesuré sur Firefox.**
+
+- **Livrés** : audit de l'existant (01, 01b), 54 fiches de techniques (02, 02b), matrice comparative (03), architecture cible (04), backlog d'expérimentation de 12 lots (05), rapport de synthèse (06), mesures (07).
+- **Bancs ajoutés** (`tools/engine-audit/lowres-*`, hors du moteur, supprimables sans effet) :
+  - `lowres-spatial-bench` : parcours linéaire, grille XZ à parcours DDA, hiérarchie de boîtes ; parité exacte (0 écart) ;
+  - `lowres-work-census` : appels par tick de `refreshFrom`, `commitOutputs`, `obstruction`, `position`, sur 104 salles ;
+  - `lowres-js-micro` : micro-coûts V8 (`hypot`, sinus, bitsets, tableaux typés) ;
+  - `lowres-shading-bench.mjs` : coût d'un pixel sous dix chemins de lumière, page autonome utilisable sur un vrai PC (`--serve`).
+- **Mesures** (détail : `docs/engine/low-resource/07-mesures.md`) :
+  - tick : médiane 1,4 µs au repos, maximum 32 µs sur 104 salles (0,10 % du pas) ; au plus 162 tests de boîte par tick ;
+  - graphe de signaux jamais réévalué au repos dans 100 salles sur 104 ; révision incrémentée à chaque tick, robot immobile, dans 3 salles ;
+  - `World.obstruction` : 4,3 à 6,7 µs dans les trois plus grandes salles ; grille 0,2 à 0,8 µs quel que soit le volume ;
+  - rendu logiciel, 1280×720 : une lampe au pixel ≈ 6 à 7 ms ; lumière cuite au sommet à styles commutables + une lampe mobile = 0,79 du budget Normal, 0,60 du budget Qualité ; quatre styles ne coûtent rien de plus qu'une couleur de sommet ;
+  - référence B01 à B06, passe courte : Éco au plafond de 20 img/s partout, Normal 16,5 à 19,9 ; JavaScript d'une image 1,1 à 1,5 ms.
+- **Conclusions** :
+  - la logique n'est pas un goulet : index spatial au tick, tableaux denses, graphe compilé, tables trigonométriques sont écartés sur mesure ;
+  - quatre leviers retenus : lumière des lampes fixes cuite par sommet avec l'occlusion de la logique (LX-01), révisions par domaine et redessin sensible à la visibilité (LX-03), pose interpolée entre ticks (LX-02), caches partagés par visite (LX-06) ;
+  - défauts constatés à corriger : écouteur jamais retiré dans `apps/terminal-ui.ts:494` (fuite d'une session par salle à terminal), journal de rejeu sans lecteur, instantané de campagne sérialisé toutes les 500 ms, décor construit deux fois par entrée de salle en Qualité, ressources d'un `.agir` non lues par le jeu ;
+  - documentation périmée relevée, non corrigée ici : docs/03 (ombres 2048² en Qualité, le code plafonne à 1024), docs/engine/06 (106 objets, faces cachées).
+- **Piège de mesure** : dans Chromium, `gl.finish()` n'attend pas le rendu ; seul `readPixels` le fait.
+- **Vérifications** (Node v22.23.5) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 192 fichiers, 2 836 tests réussis, 2 ignorés ;
+  - `npm run build` : réussi ; `npm run audit:imports` : 452 modules, 0 cycle, 0 frontière franchie ;
+  - tests navigateur : non relancés (aucun fichier du moteur modifié).
+- **Limites** : scène d'éclairage synthétique (ni ombres ni masque de pièce) ; cuisson non écrite, sa durée (≈ 0,1 s dans la plus grande salle) est extrapolée ; protocole complet 3 × 120 s non joué ; schémas Mermaid non validés par un outil ; latence d'entrée, boucle au repos du jeu, pic mémoire des transitions non mesurés.
+- **Suite** : LX-02, LX-03, LX-09, puis prototype LX-01 derrière une option du Lab, puis qualification sur matériel (LX-08). **Ni ADR ni version de schéma ajoutés** : les numéros 0092 à 0106 et v44 à v47 sont en collision entre `main` et `claude/friendly-turing-fypf7f` ; tout lot issu de cette étude réserve les siens après cette fusion.
+
 ## Lot G6/P2, première tranche : décor du kit à la demande, catalogue hors du jeu (2026-12-07)
 
 Base `5160918`, branche `claude/loving-hopper-lekix9`. [ADR 0106](adr/0106-kit-a-la-demande-dans-le-jeu.md). Accord de l'auteur pour toucher à `kit/assets.ts`, que modifie aussi `lowpoly-mesh-review` : seuls ses imports et le début de `kitBuilders` changent, pas le corps des constructeurs.

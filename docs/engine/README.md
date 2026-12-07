@@ -1,5 +1,7 @@
 # Évolution du moteur AGI-R — audit, modularisation, optimisation
 
+> **Étude Low Resource du 2026-12-07** : audit approfondi, bibliothèque de techniques, matrice, architecture cible, backlog et mesures dans [low-resource/](low-resource/README.md). Elle complète ce dossier sans le remplacer.
+
 Dossier du chantier « audit complet, modularisation et optimisation du moteur ». Branche : `claude/eloquent-shannon-py7f6e`, partie de `main` `0ff6c45`, **non fusionnée dans `main`**. Dernière mise à jour : 2026-12-03.
 
 Règle de lecture : un chiffre sans mention vient du conteneur de développement (Node 22, Chromium sans tête en rendu logiciel) et **ne qualifie aucun matériel**. Une donnée absente est écrite « NON MESURÉ ». Une fonction est dite « implémentée et testée » quand son code et ses tests existent ; « qualifiée » seulement après mesure sur le matériel de docs/03, ce qu'aucun lot n'a encore obtenu.
