@@ -1,5 +1,10 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Chasse de l'atelier Meshs reprise avec les nouvelles commandes
+
+- **Testé** : la suite au hasard (`tests/mesh-editor-chaos.test.ts`) gagne la commande « cacher / tout montrer » ; on vérifie que le document n'est jamais touché et que le compte des faces cachées est borné. Suite normale : 30/30.
+- **Chasse longue** : 60 graines × 1 000 commandes (booléens, Simplifier et Cacher compris), invariants vérifiés à chaque pas, puis tout annulé et rétabli. Rien trouvé. Le fichier de chasse était temporaire et n'est pas gardé.
+
 ## 2026-12-07 — Gestes de R‑01 : valeurs réglées sur les courbes
 
 - **Implémenté** (Animer › Robot › Gestes) :

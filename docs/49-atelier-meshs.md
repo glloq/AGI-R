@@ -763,7 +763,7 @@ Détail par fonction :
 | Annuler / rétablir, coalescence, budget mémoire | implémenté | unitaire, navigateur |
 | Disposition 1024×600 → 1920×1080 | implémenté | navigateur (4 tailles) |
 | Séparation Player / éditeur | implémenté | `architecture.test.ts` |
-| Robustesse : suites de commandes au hasard (invariants du document, des meshes, de la sélection, annuler / rétablir) | implémenté | unitaire (20 suites de 200 commandes ; chasse de 60 000 commandes) |
+| Robustesse : suites de commandes au hasard (invariants du document, des meshes, de la sélection, annuler / rétablir) | implémenté | unitaire (20 suites de 200 commandes ; chasse de 60 000 commandes ; reprise le 2026-12-07 avec booléens, Simplifier et Cacher : 60 graines × 1 000 commandes, rien trouvé) |
 | Qualification sur matériel ancien | non qualifié | — |
 
 ## 22. Tests

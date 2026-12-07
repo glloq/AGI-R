@@ -366,6 +366,15 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
       if (next() < 0.6) model.placePivot(model.selection.active, pick(['center', 'left', 'right', 'bottom', 'top', 'selection'] as const)!);
       else model.movePivot([amount(-0.2, 0.2), amount(-0.2, 0.2), amount(-0.2, 0.2)], next() < 0.5 ? 'pivot-drag' : undefined);
     } },
+    // Faces hidden in the view (docs/49 § 5.4 bis): never written in the document.
+    { name: 'hide', run: () => {
+      const document = model.asset;
+      if (next() < 0.6) model.hideFaces();
+      else model.revealFaces(next() < 0.5);
+      expect(model.asset, 'cacher ne touche pas le document').toBe(document);
+      const mesh = model.activeMesh;
+      if (mesh) expect(model.hiddenCount()).toBeLessThanOrEqual(mesh.faces.length);
+    } },
     { name: 'remove', run: () => { if (next() < 0.15) model.remove(); } },
     { name: 'undo', run: () => model.undo() },
     { name: 'redo', run: () => model.redo() },
