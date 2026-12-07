@@ -7,7 +7,8 @@
   - `tests/animation-preview.test.ts` : 7/7, dont les regards (œil, cap après un trajet et un « Se tourner », course du cou, brouillon) ;
   - e2e `animation-editor.spec.ts`, « fenêtre réorganisée » : un « Regarder » ajoute 4 segments, « Viser » armé, le survol n'écrit rien, le clic écrit et désarme. 1/1 (chromium).
 - **Mesuré** (SwiftShader, 1366 × 768, 6 actions, 200 survols armés) : 0,19 ms en moyenne, 0,4 ms p95, 2,5 ms max. Non qualifié sur matériel.
-- **Limites** : tête à sa hauteur de repos (les crans « Tête » ne sont pas suivis) ; le cap de départ est supposé 0°, comme la doublure de l'aperçu, alors qu'en jeu R‑01 part du cap où il se trouve.
+- **Suivi** (même jour) : les actions « Tête » d'avant un regard montent ou baissent l'œil comme le monde (2 cm par cran, −10 à +12 cm) ; « Viser » vise depuis cette hauteur. Test unitaire ajouté.
+- **Limites** : un plafond qui bloquerait la tête n'est pas vérifié ; le cap de départ est supposé 0°, comme la doublure de l'aperçu, alors qu'en jeu R‑01 part du cap où il se trouve.
 
 ## 2026-12-07 — Test au hasard du volet Robot et de son trajet
 

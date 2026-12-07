@@ -179,6 +179,9 @@ test('les regards de R-01 : depuis l’œil, selon le cap du moment (départ, tr
   expect(last.kind === 'look' && last.heading).toBe(180);
   // (The world keeps the aim to the thousandth of a radian.)
   [1, 0.34 + Math.sin(Math.PI / 4) * SIGHT_REACH, Math.cos(Math.PI / 4) * SIGHT_REACH].forEach((value, axis) => expect(last.sight[axis]).toBeCloseTo(value, 2));
+  // « Tête » up 3 steps before a look: the eye 6 cm higher; down past the neck's range: at its lowest.
+  const raised = routeMarks([0, 0, 0], { ...track, actions: [{ t: 0, do: 'head' as const, direction: 'up' as const, steps: 3 }, look(1, 0, 0), { t: 2, do: 'head' as const, direction: 'down' as const, steps: 12 }, look(3, 0, 0)] });
+  expect(raised.map(mark => (mark.kind === 'look' ? [mark.head, Math.round(mark.eye[1] * 1000) / 1000] : undefined))).toEqual([[0.06, 0.4], [-0.1, 0.24]]);
   // A drafted aim replaces the action's.
   const drafted = routeMarks([0, 0, 0], track, { index: 0, aim: [90, 0] }).find(mark => mark.index === 0)!;
   expect(drafted.kind === 'look' && round(drafted.sight)).toEqual([-SIGHT_REACH, 0.34, 0]);

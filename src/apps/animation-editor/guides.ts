@@ -1,7 +1,7 @@
 import type { AnimationClip, AnimationCamera, AnimationTrack } from '../../content/animation/schema';
 import type { Entity } from '../../content/room';
 import { trackValueAt } from '../../runtime/animation/compile';
-import { clampAim } from '../../runtime/robot-body';
+import { clampAim, HEAD } from '../../runtime/robot-body';
 import { headSight } from '../../runtime/head-sight';
 import type { Aid } from './workbench';
 
@@ -113,6 +113,8 @@ export type RouteMark =
     readonly heading: number;
     /** The head's aim as the robot takes it (degrees, within the neck's travel). */
     readonly aim: readonly [number, number];
+    /** The neck's height then above its rest (m), after the « Tête » actions before it. */
+    readonly head: number;
     readonly eye: readonly [number, number, number];
     readonly sight: readonly [number, number, number];
   };
@@ -121,7 +123,8 @@ export type RouteMark =
  * The marks of R-01's route in a robot track (docs/39 § 10.3), in the track's order: each
  * « Aller à » destination; each « Se tourner » where the robot stands at that point of the route
  * (the last destination before it, else the start), with the tip of its arrow; each « Regarder »
- * from the robot's eye, along the body's heading then turned by the look (head at rest height).
+ * from the robot's eye (the neck as the « Tête » actions before it left it), along the body's
+ * heading then turned by the look.
  * The heading follows the game: 0° faces −Z, 90° faces −X; the robot starts facing 0°, as the
  * preview's stand-in, and faces its way along each leg. A draft replaces the value of its action.
  */
@@ -129,6 +132,7 @@ export function routeMarks(start: readonly number[], track: Extract<AnimationTra
   const marks: RouteMark[] = [];
   let here: readonly [number, number] = [start[0]!, start[2]!];
   let facing = 0;
+  let head = 0;
   for (const [index, action] of track.actions.entries()) {
     const drafted = draft?.index === index ? draft : undefined;
     if (action.do === 'goto') {
@@ -141,13 +145,16 @@ export function routeMarks(start: readonly number[], track: Extract<AnimationTra
       const radians = heading * Math.PI / 180;
       facing = heading;
       marks.push({ kind: 'turn', index, at: here, heading, tip: [here[0] - Math.sin(radians) * HEADING_REACH, here[1] - Math.cos(radians) * HEADING_REACH] });
+    } else if (action.do === 'head') {
+      // As the world moves it, a step at a time within the neck's range (a ceiling is not checked).
+      head = Math.round(Math.max(HEAD.min, Math.min(HEAD.max, head + (action.direction === 'up' ? 1 : -1) * action.steps * HEAD.step)) * 1000) / 1000;
     } else if (action.do === 'look') {
       const [yaw, pitch] = drafted?.aim ?? [action.yaw, action.pitch];
       // As the world takes it: within the neck's travel.
       const aim = clampAim([yaw * Math.PI / 180, pitch * Math.PI / 180, 0]);
-      const { eye, direction } = headSight([here[0], start[1]!, here[1]], facing * Math.PI / 180, 0, aim);
+      const { eye, direction } = headSight([here[0], start[1]!, here[1]], facing * Math.PI / 180, head, aim);
       marks.push({
-        kind: 'look', index, at: here, heading: facing,
+        kind: 'look', index, at: here, heading: facing, head,
         aim: [Math.round(aim[0] * 180 / Math.PI * 10) / 10, Math.round(aim[1] * 180 / Math.PI * 10) / 10],
         eye, sight: [eye[0] + direction[0] * SIGHT_REACH, eye[1] + direction[1] * SIGHT_REACH, eye[2] + direction[2] * SIGHT_REACH],
       });

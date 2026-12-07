@@ -80,7 +80,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
       const start = bench.room()?.spawn;
       const mark = current && start ? routeMarks(start, current).find(item => item.index === index) : undefined;
       if (!start || mark?.kind !== 'look') return undefined;
-      const [yaw, pitch] = aimToward([mark.at[0], start[1], mark.at[1]], mark.heading * Math.PI / 180, 0, point);
+      const [yaw, pitch] = aimToward([mark.at[0], start[1], mark.at[1]], mark.heading * Math.PI / 180, mark.head, point);
       const degrees = (radians: number, bound: number) => Math.max(-bound, Math.min(bound, Math.round(radians * 180 / Math.PI)));
       const aim: [number, number] = [degrees(yaw, AIM.yaw * 180 / Math.PI), degrees(pitch, AIM.pitch * 180 / Math.PI)];
       return { aim, clamped: Math.abs(yaw) > AIM.yaw + 1e-9 || Math.abs(pitch) > AIM.pitch + 1e-9 };
