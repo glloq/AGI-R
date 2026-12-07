@@ -2,12 +2,13 @@ import { behaviour as findBehaviour, behaviours } from '../../content/animation/
 import { animationAdvice } from '../../content/animation/advice';
 import type { Easing } from '../../content/animation/easing';
 import {
-  deleteItems, duplicateItems, duplicateTrack, moveItems, moveTrack, removeTracks, renameClip, replaceItem, resizeClip, reverseItems, scaleItems, setStagger, setTargets,
+  deleteItems, duplicateItems, duplicateTrack, moveItems, moveTrack, removeTracks, renameClip, replaceItem, resizeClip, reverseItems, scaleItems, setKeyComponent, setStagger, setTargets,
   timedItems, trackTitle, updateTrack,
 } from '../../content/animation/edit';
 import { functionalOn, properties, propertyIds, type PropertyId } from '../../content/animation/properties';
 import { animationCues, type AnimationClip, type AnimationEvent, type AnimationTrack, type Stagger } from '../../content/animation/schema';
 import { signalKind } from '../../content/room';
+import { curveComponents, curveRange, trackCurves } from '../../runtime/animation/track-curves';
 import { button, el, hint } from '../dom';
 import { easeField, easeOptions } from './ease-field';
 import { checkField, keepFocus, numberField, numberInput, section, selectField, selectInput, textField, tidy, valueEditor, vectorInput } from './fields';
@@ -24,6 +25,9 @@ export const EVENT_LABELS: Record<AnimationEvent['do'], string> = {
 };
 const TURNS = [['raw', 'Angles tels quels (plusieurs tours possibles)'], ['short', 'Plus court chemin'], ['cw', 'Sens horaire'], ['ccw', 'Sens antihoraire'], ['slerp', 'Rotation combinée des trois axes']] as const;
 const ID = /^[a-z][a-z0-9-]{0,63}$/;
+/** Colours of the curves of a track: one value, or X (red), Y (green), Z (blue). */
+const CURVE_COLOURS = { one: '#d7a464', axes: ['#e57b7b', '#8fd47a', '#6fb7e8'] } as const;
+const SVG = 'http://www.w3.org/2000/svg';
 
 /** A text field that may be left empty (then the value is absent). */
 function optionalText(key: string, label: string, value: string | undefined, max: number, change: (value: string | undefined) => void, disabled = false, title = '') {
@@ -45,6 +49,9 @@ const row = (...children: (Node | string)[]) => el('div', { className: 'anim-row
  * item. Nothing is written for one property or one behaviour: fields come from their definitions.
  */
 export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
+  /** The one component shown on the curves of a track (undefined: all), and the key point that had the focus. */
+  let curveSolo: { track: string; component: number } | undefined;
+  let focusedDot: string | undefined;
   /** « Étirer le contenu » when the duration changes. */
   let stretch = false;
   let factor = 2;
@@ -211,6 +218,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
         if (definition) for (const param of definition.params) box.append(paramField(bench, track, param, locked));
       }
       box.append(el('p', { className: 'hint' }, `${property.label} — ${property.description}`));
+      if (track.type === 'keys' && curveComponents(track)) box.append(curveBox(clip, track));
       // A solid that turns or vanishes at the picture keeps its obstacle: said here, where the track is set.
       for (const remark of animationAdvice(room).filter(item => item.clip === clip.id && item.track === track.id)) {
         const warning = el('p', { className: 'hint anim-warning' }, `${remark.text} ${remark.fix}`);
@@ -307,6 +315,192 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     }
     box.append(el('div', { className: 'anim-sub' }, 'Organisation'), ...organisation);
     return box;
+  }
+
+  /**
+   * The curves of a keys track (docs/39 § 10.5): each number of its value over the clip's time, as
+   * the engine plays it (arrivals, turns, smooth path), on a scale that fits its values. Each key
+   * is a point on each curve: dragged up or down, it sets that number of the key (to the
+   * property's step, Ctrl: a tenth of it, within its bounds), the curve following the pointer, and
+   * is written when released (one undo step); Échap gives it back. ↑ ↓ change it by a step, ← →
+   * go to the key before or after. A click on the graph moves the play head.
+   */
+  function curveBox(clip: AnimationClip, track: Extract<AnimationTrack, { type: 'keys' }>) {
+    const property = properties[track.property];
+    const locked = track.locked === true;
+    const box = el('div', { className: 'anim-track-curves' });
+    const curves = trackCurves(track, clip.duration);
+    const count = curves.length;
+    if (curveSolo && (curveSolo.track !== track.id || curveSolo.component >= count)) curveSolo = undefined;
+    const solo = curveSolo?.component;
+    const [low, high] = curveRange(curves, Math.max(property.step ?? 0.01, 0.05) * 5);
+    const y = (value: number) => 95 - ((value - low) / (high - low)) * 90;
+    const colour = (component: number) => (count === 1 ? CURVE_COLOURS.one : CURVE_COLOURS.axes[component]!);
+    const names = count === 1 ? [property.label] : property.type === 'vec2' ? ['U', 'V'] : ['X', 'Y', 'Z'];
+    const unit = property.unit ? ` ${property.unit}` : '';
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', '0 0 1000 100');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', `Courbes de la piste : ${names.join(', ')}, de ${tidy(low)} à ${tidy(high)}${unit}`);
+    svg.dataset.animTrackCurves = String(count);
+    const line = (x1: number, y1: number, x2: number, y2: number, className: string) => {
+      const item = document.createElementNS(SVG, 'line');
+      for (const [name, value] of [['x1', x1], ['y1', y1], ['x2', x2], ['y2', y2]] as const) item.setAttribute(name, String(value));
+      item.setAttribute('class', className);
+      svg.append(item);
+      return item;
+    };
+    if (low < 0 && high > 0) line(0, y(0), 1000, y(0), 'anim-curve-zero');
+    const picked = bench.selection().get(track.id);
+    track.keys.forEach((key, index) => { if (key.t <= clip.duration) line((key.t / clip.duration) * 1000, 0, (key.t / clip.duration) * 1000, 100, picked?.has(index) ? 'anim-curve-key anim-curve-key-active' : 'anim-curve-key'); });
+    const points = (list: readonly (readonly [number, number])[]) => list.map(([t, value]) => `${((t / clip.duration) * 1000).toFixed(1)},${Math.min(100, Math.max(0, y(value))).toFixed(2)}`).join(' ');
+    const paths = curves.map(curve => {
+      const path = document.createElementNS(SVG, 'polyline');
+      path.setAttribute('points', points(curve.points));
+      path.setAttribute('class', 'anim-curve');
+      path.setAttribute('stroke', colour(curve.component));
+      path.dataset.component = String(curve.component);
+      if (solo !== undefined && solo !== curve.component) path.setAttribute('opacity', '0.15');
+      svg.append(path);
+      return path;
+    });
+    // A click on the graph: the play head there (nothing written). One seek: it draws the
+    // inspector again, so scrubbing stays the timeline's.
+    svg.onpointerdown = event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      const rect = svg.getBoundingClientRect();
+      bench.seek(Math.round(Math.min(clip.duration, Math.max(0, ((event.clientX - rect.left) / (rect.width || 1)) * clip.duration)) * 100) / 100);
+    };
+    const plot = el('div', { className: 'anim-gesture-plot' });
+    plot.append(svg);
+    const valueOf = (v: unknown, component: number) => (typeof v === 'number' ? v : Array.isArray(v) ? Number(v[component] ?? 0) : 0);
+    for (const curve of curves) {
+      if (solo !== undefined && solo !== curve.component) continue;
+      track.keys.forEach((key, index) => {
+        if (key.t > clip.duration) return;
+        const component = curve.component;
+        const value = valueOf(key.v, component);
+        const name = `${index}:${component}`;
+        const dot = el('span', { className: 'anim-curve-dot' });
+        dot.dataset.animTrackDot = name;
+        dot.style.setProperty('--curve', colour(component));
+        if (picked?.has(index)) dot.dataset.active = '';
+        const place = (v: number) => {
+          dot.style.left = `${(key.t / clip.duration) * 100}%`;
+          dot.style.top = `${Math.min(100, Math.max(0, y(v)))}%`;
+          dot.setAttribute('aria-valuenow', String(v));
+          dot.setAttribute('aria-valuetext', `${tidy(v)}${unit}`);
+          dot.title = `${names[component]} : ${tidy(v)}${unit} à ${tidy(key.t)} s${locked ? ' (piste verrouillée)' : ' (glisser : changer, Ctrl : plus fin)'}`;
+        };
+        place(value);
+        dot.setAttribute('role', 'slider');
+        dot.setAttribute('aria-label', `${names[component]}, clé à ${tidy(key.t)} s`);
+        if (property.min !== undefined) dot.setAttribute('aria-valuemin', String(property.min));
+        if (property.max !== undefined) dot.setAttribute('aria-valuemax', String(property.max));
+        dot.tabIndex = picked?.has(index) || (!picked?.size && index === 0) ? 0 : -1;
+        if (locked) dot.setAttribute('aria-disabled', 'true');
+        const choose = (at: number) => {
+          bench.select(new Map([[track.id, new Set([at])]]), track.id);
+          bench.seek(track.keys[at]!.t);
+        };
+        // This number of the key as the document has it now: the rest of the key stays.
+        const write = (v: number) => bench.changeClip(current => updateTrack(current, track.id, other => {
+          if (other.type !== 'keys' || !other.keys[index]) return other;
+          return replaceItem(other, index, setKeyComponent(other.keys[index]!, other.property, component, v, true));
+        }), `Clé à ${tidy(key.t)} s : ${count === 1 ? property.label.toLowerCase() : names[component]} à ${tidy(v)}${unit}.`);
+        dot.onpointerdown = event => {
+          if (event.button !== 0) return;
+          event.preventDefault();
+          event.stopPropagation();
+          focusedDot = name;
+          if (locked) { choose(index); return bench.report('Piste verrouillée : déverrouillez-la pour changer ses clés.'); }
+          dot.setPointerCapture(event.pointerId);
+          dot.focus({ preventScroll: true });
+          const height = plot.getBoundingClientRect().height || 1;
+          const y0 = event.clientY;
+          let next = value;
+          let moved = false;
+          const end = () => { dot.onpointermove = null; dot.onpointerup = null; dot.onpointercancel = null; dot.onkeydown = keys; };
+          dot.onpointermove = move => {
+            moved ||= Math.abs(move.clientY - y0) > 2;
+            if (!moved) return;
+            const raw = value - ((move.clientY - y0) / height) * ((high - low) / 0.9);
+            next = valueOf(setKeyComponent(key, track.property, component, raw, move.ctrlKey || move.metaKey).v, component);
+            place(next);
+            const shown = { ...track, keys: track.keys.map((other, i) => (i === index ? setKeyComponent(other, track.property, component, next, true) : other)) };
+            paths[component]!.setAttribute('points', points(trackCurves(shown, clip.duration).find(item => item.component === component)?.points ?? []));
+            dot.dataset.dragging = '';
+          };
+          dot.onpointerup = () => {
+            end();
+            choose(index);
+            if (moved && next !== value) write(next);
+            else bench.refresh();
+            restoreFocus();
+          };
+          dot.onpointercancel = () => { end(); bench.refresh(); };
+          dot.onkeydown = press => {
+            if (press.key !== 'Escape') return;
+            press.preventDefault();
+            press.stopPropagation();
+            dot.releasePointerCapture(event.pointerId);
+            end();
+            bench.report('Courbe : rien changé.');
+            bench.refresh();
+            restoreFocus();
+          };
+        };
+        const keys = (press: KeyboardEvent) => {
+          if (press.key === 'ArrowUp' || press.key === 'ArrowDown') {
+            press.preventDefault();
+            press.stopPropagation();
+            focusedDot = name;
+            if (locked) return bench.report('Piste verrouillée : déverrouillez-la pour changer ses clés.');
+            const fine = press.ctrlKey || press.metaKey;
+            const step = ((property.step ?? 0.01) / (fine ? 10 : 1)) * (press.key === 'ArrowUp' ? 1 : -1);
+            const next = valueOf(setKeyComponent(key, track.property, component, value + step, fine).v, component);
+            choose(index);
+            if (next !== value) write(next);
+            else bench.report(`${names[component]} : au bout de sa course.`);
+            restoreFocus();
+          } else if (press.key === 'ArrowLeft' || press.key === 'ArrowRight') {
+            press.preventDefault();
+            press.stopPropagation();
+            const target = index + (press.key === 'ArrowLeft' ? -1 : 1);
+            if (target < 0 || target >= track.keys.length || track.keys[target]!.t > clip.duration) return;
+            focusedDot = `${target}:${component}`;
+            choose(target);
+            restoreFocus();
+          }
+        };
+        dot.onkeydown = keys;
+        dot.onblur = event => { if (event.relatedTarget && !(event.relatedTarget instanceof HTMLElement && event.relatedTarget.dataset.animTrackDot !== undefined)) focusedDot = undefined; };
+        plot.append(dot);
+      });
+    }
+    box.append(plot);
+    if (count > 1) {
+      const legend = el('div', { className: 'anim-gesture-legend' });
+      names.forEach((label, component) => {
+        const chip = button(label, () => { curveSolo = solo === component ? undefined : { track: track.id, component }; bench.refresh(); }, `${label} : ${solo === component ? 'montrer toutes les courbes' : 'montrer cette courbe seule'}`);
+        chip.dataset.animTrackCurve = String(component);
+        chip.style.setProperty('--curve', colour(component));
+        chip.setAttribute('aria-pressed', String(solo === component));
+        legend.append(chip);
+      });
+      box.append(legend);
+    }
+    return box;
+  }
+
+  /** After a render, the focus back on the key point that had it (the keyboard keeps working on the curves). */
+  function restoreFocus() {
+    if (!focusedDot) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected && !(active instanceof HTMLElement && active.dataset.animTrackDot !== undefined)) return;
+    root.querySelector<HTMLElement>(`[data-anim-track-dot="${focusedDot}"]`)?.focus({ preventScroll: true });
   }
 
   /** Entities whose output is a yes/no signal (what an event may wait for). */
@@ -467,6 +661,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
         settings.open = !track && !item;
         root.append(settings);
       });
+      restoreFocus();
     },
   };
 }

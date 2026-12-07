@@ -525,9 +525,20 @@ Où elles se lisent : en tête du volet Diagnostic (« À corriger ou à savoir 
 
 **Courbe d'interpolation** (`easingPath` dans `easing.ts`, `ease-field.ts`). À côté du choix « Arrivée à cette clé » (clé de propriété, clé de signal numérique, plan de caméra), un dessin de 46 × 26 px : le temps va à droite, la valeur monte, deux traits fins marquent le départ et l'arrivée, si bien qu'un dépassement (« Élastique ») se lit au-dessus du trait d'arrivée. « Palier » est tracé en deux segments droits. Le dessin suit la liste dès qu'elle change.
 
+**Courbes d'une piste de clés** (2026-12-07, `runtime/animation/track-curves.ts`, `setKeyComponent` dans `content/animation/edit.ts`). Dans l'inspecteur d'une piste de clés numérique (intensité, émission, opacité, pièce articulée) ou vectorielle (déplacement, rotation, échelle, défilement), un graphe de 72 px de haut montre chaque nombre de la valeur sur la durée de l'animation :
+- **Tracé** : la valeur telle que le moteur la joue (`trackValueAt` : arrivées, sens de rotation, trajectoire lissée). Un « Palier » est tracé droit. L'échelle couvre les valeurs avec une marge (au moins ±5 pas autour d'une courbe plate).
+- **Couleurs** : X rouge, Y vert, Z bleu ; une valeur seule en ocre. La légende montre un axe seul (utile quand des courbes plates se superposent : le point du dessus, Z, l'emporte sinon).
+- **Points de clé** : chaque clé est un point sur chaque courbe. Le glisser vers le haut ou le bas règle ce nombre de la clé, au pas de la propriété (Ctrl : au dixième), dans ses bornes, et la courbe suit le pointeur. La valeur est écrite au relâcher (une étape) ; la clé est alors choisie et la tête de lecture va à son instant. Échap pendant le glisser rend la valeur.
+- **Clavier** : ↑ ↓ d'un pas, ← → passent à la clé voisine ; le focus reste sur le graphe.
+- **Clic sur le graphe** : place la tête de lecture à cet instant. Le défilement continu se fait dans la timeline : l'inspecteur est redessiné à chaque déplacement de la tête.
+- **Piste verrouillée** : ses points le disent et ne changent rien.
+- **Aperçu** : l'objet de la vue prend la nouvelle valeur au relâcher, pas pendant le glisser.
+- Ctrl+Z et Ctrl+Y marchent depuis un point de clé, comme depuis un bouton du panneau ou de l'inspecteur d'Animer.
+- **Mesure** (1366 × 768, SwiftShader, déplacement à 5 clés sur 3 axes, 200 mouvements) : 0,2 ms médiane, 0,4 ms p95, 0,7 ms max de JavaScript par mouvement. Non qualifié sur matériel.
+
 **Confirmation sur place** (`confirm.ts`). La boîte de dialogue du navigateur n'est plus utilisée dans le mode. Une question n'est posée que si la suppression emporte autre chose : une animation commandée ou lue par des blocs de signal, ou citée par d'autres animations ; une caméra dont des plans se servent. Elle s'ouvre sous le bouton, liste les conséquences une par ligne, donne le focus à « Annuler » ; Échap ou un clic ailleurs renonce et rend le focus au bouton. Une animation que rien ne cite part sans question, comme la dernière action du robot (qui emporte sa piste : l'info-bulle et la ligne d'état le disent). Dans tous les cas Ctrl+Z ramène tout.
 
-**Annuler depuis un contrôle** (2026-12-07). Ctrl+Z et Ctrl+Y marchent aussi quand le focus est sur un contrôle du panneau d'« Animer » qui ne prend pas de texte : un bouton, un point de clé des courbes d'un geste (docs/36 § 12.7). Avant, il fallait d'abord rendre le focus à la vue. Un champ de texte, une liste ou un curseur garde ses propres touches. Les autres panneaux (terminaux, boîtes de dialogue) gardent leur propre historique.
+**Annuler depuis un contrôle** (2026-12-07). Ctrl+Z et Ctrl+Y marchent aussi quand le focus est sur un contrôle du panneau ou de l'inspecteur d'« Animer » qui ne prend pas de texte : un bouton, un point de clé des courbes d'un geste (docs/36 § 12.7). Avant, il fallait d'abord rendre le focus à la vue. Un champ de texte, une liste ou un curseur garde ses propres touches. Les autres panneaux (terminaux, boîtes de dialogue) gardent leur propre historique.
 
 **Découpage.** Le volet Diagnostic a son module (`diagnostics.ts`), sorti de `panes.ts`.
 
@@ -779,7 +790,8 @@ Les copies de matériau d'un objet animé sont détruites quand la salle se ferm
 | Blocs logiques en coulisses (schéma v26) | `tests/backstage.test.ts` | 4 |
 | Usage d'une animation, animation neuve par usage, cadrage de l'aperçu | `tests/animation-usage.test.ts` | 4 |
 | Conseils du diagnostic, état en mots d'auteur, journal | `tests/animation-advice.test.ts` | 8 |
-| Studio (navigateur) | `tests/e2e/animation-editor.spec.ts` | 13 |
+| Courbes d'une piste de clés : tracé égal au moteur, palier, échelle, point de clé au pas et dans les bornes, valeur toujours valide | `tests/animation-track-curves.test.ts` | 6 |
+| Studio (navigateur) | `tests/e2e/animation-editor.spec.ts` | 14 |
 
 Le test de navigateur principal suit le parcours complet d'un auteur : ouvrir une scène, sélectionner un objet, appliquer un comportement, régler un paramètre, lire et arrêter l'aperçu, ajouter une piste, enregistrer deux poses, déplacer des clés, relier l'animation à un interrupteur, forcer un signal, lire le diagnostic, annuler et rétablir, tester le niveau (pause, tick, signal forcé, redémarrage), exporter, réimporter dans un Studio neuf, comparer le JSON, puis jouer le niveau et actionner l'interrupteur. Un second test suit le chemin court : un comportement appliqué à une lampe en un clic (vue éclairée, classe de coût, message lisible), un paramètre changé à côté de la liste pendant que l'aperçu joue, puis un déclencheur qui décoche le départ automatique et que « Annuler » défait d'un pas. Un troisième couvre le budget du niveau, un comportement ajouté à l'animation ouverte, la marque de conflit, une pose prise sur les anneaux X et Z, et un contrôleur créé en coulisses que le jeu ne dessine pas ; un quatrième remet un bloc en scène depuis l'inspecteur. Un cinquième couvre la fenêtre réorganisée : bouton « Animer » absent pendant le jeu, catalogue et inspecteur d'objet retirés, panneau plus haut que l'aperçu, une animation créée par usage, un comportement reçu par une ambiance vide, les vues « Cadrer » et « Dessus », le volet « Robot » (action ajoutée, destination prise sur l'objet sélectionné, verrou des commandes), une cinématique avec sa caméra, l'export, la disposition pendant le test, puis le retour à l'éditeur. L'ouverture du mode est vérifiée à quatre tailles de fenêtre (1024×600, 1280×720, 1366×768, 1920×1080) : barres et outils sur une ligne, timeline sur plus de la moitié de la largeur, panneau au moins aussi haut que l'aperçu, ligne d'état dans la fenêtre, aucun défilement vertical, panneau repliable.
 
@@ -818,7 +830,7 @@ Ce que le système ne fait pas, dit sans détour.
 - Pas de page à part pour les animations : voir § 10.4.
 - Le robot de l'aperçu est une doublure cinématique : il montre la trajectoire demandée, pas les blocages. « Tester » montre le vrai.
 - Les conseils du diagnostic ne lisent que le document : ils ne savent pas si le signal relié à « Démarrer » arrive un jour, ni si une animation lancée par une autre l'est vraiment en jeu. La raison d'une erreur vient du journal, borné à 200 lignes : passé ce nombre, la remarque renvoie au journal sans la dire.
-- La courbe d'interpolation se lit, elle ne se modifie pas à la main : pas de poignées de Bézier.
+- La courbe d'interpolation se lit, elle ne se modifie pas à la main : pas de poignées de Bézier. Les valeurs des clés, elles, se glissent sur les courbes de la piste ; leur instant se règle dans la timeline.
 
 **Capacité**
 - Une salle a 150 entités au plus. « 500 animations » veut dire 500 valeurs animées : 125 objets × 4 propriétés. Les familles « transformation » et « lumière » s'arrêtent à 375 (trois propriétés), la famille « fonctionnel » à 125.

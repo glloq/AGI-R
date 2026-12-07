@@ -714,3 +714,25 @@ export function removeCamera(animations: Animations, id: string): Animations {
   }));
   return { ...animations, clips, cameras: animations.cameras.filter(camera => camera.id !== id) };
 }
+
+/**
+ * A key of a keys track with one component of its value set from the curves (docs/39 § 10.5):
+ * `value` taken to the property's step (`fine`: a tenth of it) and within its bounds. A number
+ * value has the one component 0; a vector, one per axis. Booleans and colours are not drawn as
+ * curves: such a key comes back as it was. Time and arrival stay. Pure.
+ */
+export function setKeyComponent<K extends { readonly v: AnimationValue }>(key: K, property: PropertyId, component: number, value: number, fine = false): K {
+  const { min = -Infinity, max = Infinity, step: base = 0.01 } = properties[property];
+  const step = fine ? base / 10 : base;
+  // Not a number (a pointer gone wild): nothing changes.
+  if (!Number.isFinite(value)) return key;
+  const stepped = Math.round(value / step) * step;
+  const next = Math.round(Math.min(max, Math.max(min, stepped)) * 1e6) / 1e6 || 0;
+  if (typeof key.v === 'number') return component === 0 ? { ...key, v: next } : key;
+  if (Array.isArray(key.v) && component >= 0 && component < key.v.length) {
+    const v = [...key.v];
+    v[component] = next;
+    return { ...key, v };
+  }
+  return key;
+}

@@ -126,7 +126,7 @@ But : animer un objet en le plaçant à la main, instant par instant.
 
 La case **Auto** pose la clé à chaque manipulation, sans confirmation. Elle est désactivée par défaut, pour qu'un geste malheureux n'écrive rien.
 
-Dans la timeline, les clés se choisissent (clic, Maj+clic, Ctrl+A), se glissent, se copient, s'inversent et s'étirent. L'inspecteur règle la valeur exacte et l'**interpolation** d'une clé (linéaire, amortie, par palier, rebond…).
+Dans la timeline, les clés se choisissent (clic, Maj+clic, Ctrl+A), se glissent, se copient, s'inversent et s'étirent. L'inspecteur règle la valeur exacte et l'**interpolation** d'une clé (linéaire, amortie, par palier, rebond…). Sous les réglages de la piste, ses **courbes** montrent la valeur dans le temps : glissez le point d'une clé vers le haut ou le bas pour changer sa valeur (Ctrl : plus fin ; ↑ ↓ au clavier ; Échap pour renoncer).
 
 ![Timeline : deux pistes et leurs clés](assets/animer/03-timeline.jpg)
 

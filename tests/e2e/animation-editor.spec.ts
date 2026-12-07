@@ -768,3 +768,95 @@ test('un bloc logique en coulisses est caché dans l’éditeur, se remet en sc�
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-backstage', '2');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-animation-clips', 'allumage:idle alarme:idle');
 });
+
+test('courbes d’une piste de clés : glisser un point règle la clé (une étape), flèches, Échap, piste verrouillée', async ({ page }) => {
+  test.setTimeout(120_000);
+  page.setDefaultTimeout(15_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await animate(page, 'lampe');
+  const message = page.locator('[data-anim-message]');
+  await tab(page, 'timeline');
+  await page.locator('[data-anim-dock] [data-anim-new]').click();
+  await selectEntity(page, 'table-top');
+  // Two keys of « Déplacement » at 0 s and 1 s (the same value): a keys track.
+  const keyButton = page.locator('[data-anim-property="motion.offset"] button[title^="Poser une clé"]');
+  await keyButton.click();
+  await seek(page, 1);
+  await keyButton.click();
+  const tracks = page.locator('[data-anim-heads] [data-anim-track]');
+  await expect(tracks).toHaveCount(1);
+  await tracks.first().locator('.anim-head-name').click();
+  const settings = page.locator('[data-anim-track-settings]');
+  await expect(settings.locator('[data-anim-track-curves]')).toHaveAttribute('data-anim-track-curves', '3');
+  // 2 keys × X, Y, Z.
+  await expect(settings.locator('[data-anim-track-dot]')).toHaveCount(6);
+  // Y alone (the three curves are flat at 0 and lie on one another).
+  await settings.locator('[data-anim-track-curve="1"]').click();
+  await expect(settings.locator('[data-anim-track-dot]')).toHaveCount(2);
+  const dot = settings.locator('[data-anim-track-dot="1:1"]');
+  await expect(dot).toHaveAttribute('aria-valuenow', '0');
+  await dot.scrollIntoViewIfNeeded();
+
+  // Dragged up by a fifth of the graph (a flat curve spans ±0.25 m over 90 % of it): 0.1 m.
+  const plot = (await settings.locator('[data-anim-track-curves]').boundingBox())!;
+  const box = (await dot.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - plot.height * 0.1, { steps: 3 });
+  await page.mouse.move(x, y - plot.height * 0.2, { steps: 3 });
+  await expect(dot).toHaveAttribute('aria-valuenow', '0.1');
+  await page.mouse.up();
+  await expect(message).toContainText('Clé à 1 s : Y à 0.1 m');
+  // Written as the key's value; the key chosen (its section shows it).
+  await expect(page.locator('[data-anim-item]').getByRole('spinbutton', { name: 'Y' })).toHaveValue('0.1');
+  await expect(settings.locator('[data-anim-track-dot="1:1"]')).toHaveAttribute('aria-valuenow', '0.1');
+  // One undo step.
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('[data-anim-track-settings] [data-anim-track-dot="1:1"]')).toHaveAttribute('aria-valuenow', '0');
+
+  // The keyboard: ↑ by a step (0.05 m), ← to the first key's point, ↓ there.
+  await page.locator('[data-anim-track-settings] [data-anim-track-dot="1:1"]').focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('[data-anim-track-settings] [data-anim-track-dot="1:1"]')).toHaveAttribute('aria-valuenow', '0.05');
+  await expect(page.locator('[data-anim-track-settings] [data-anim-track-dot="1:1"]')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('[data-anim-track-settings] [data-anim-track-dot="0:1"]')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('[data-anim-track-settings] [data-anim-track-dot="0:1"]')).toHaveAttribute('aria-valuenow', '-0.05');
+  await expect(message).toContainText('Clé à 0 s : Y à -0.05 m');
+
+  // Échap during a drag: nothing written.
+  const first = page.locator('[data-anim-track-settings] [data-anim-track-dot="0:1"]');
+  // The inspector scrolls: the point brought into its visible part first.
+  await first.scrollIntoViewIfNeeded();
+  const start = (await first.boundingBox())!;
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(start.x + start.width / 2, start.y - plot.height * 0.3, { steps: 4 });
+  await expect(first).not.toHaveAttribute('aria-valuenow', '-0.05');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(message).toContainText('Courbe : rien changé');
+  await expect(page.locator('[data-anim-track-settings] [data-anim-track-dot="0:1"]')).toHaveAttribute('aria-valuenow', '-0.05');
+
+  // A click on the graph: the play head at that instant (the clip lasts 2 s: half-way, 1 s).
+  const graph = page.locator('[data-anim-track-settings] [data-anim-track-curves]');
+  await graph.scrollIntoViewIfNeeded();
+  const area = (await graph.boundingBox())!;
+  await page.mouse.click(area.x + area.width * 0.75, area.y + area.height * 0.2);
+  await expect(page.locator('[data-anim-time]')).toHaveValue('1.5');
+
+  // A locked track: its points say so and change nothing.
+  await page.locator('[data-anim-track-settings] [data-key="track.locked"]').check();
+  const locked = page.locator('[data-anim-track-settings] [data-anim-track-dot="1:1"]');
+  await expect(locked).toHaveAttribute('aria-disabled', 'true');
+  await locked.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(message).toContainText('Piste verrouillée');
+  await expect(page.locator('[data-anim-track-settings] [data-anim-track-dot="1:1"]')).toHaveAttribute('aria-valuenow', '0.05');
+  expect(errors).toEqual([]);
+});

@@ -1,5 +1,26 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Animer : courbes d'une piste de clés, valeurs glissées
+
+- **Implémenté** (inspecteur d'une piste de clés numérique ou vectorielle) :
+  - **Graphe** : chaque nombre de la valeur sur la durée, tel que le moteur le joue (`trackValueAt`), avec un axe seul au choix.
+  - **Points de clé** : le glisser vers le haut ou le bas règle la valeur au pas de la propriété (Ctrl : au dixième), dans ses bornes, et la courbe suit. La valeur est écrite au relâcher, en une étape ; la clé est choisie et la tête de lecture va à son instant. Échap rend la valeur.
+  - **Clavier** : ↑ ↓ et ← →.
+  - **Piste verrouillée** : refusée avec un message.
+  - **Annuler** : Ctrl+Z et Ctrl+Y marchent aussi depuis l'inspecteur d'Animer.
+  - **Code** : `trackCurves` et `curveRange` (`runtime/animation/track-curves.ts`), `setKeyComponent` (`content/animation/edit.ts`). Pas de changement de schéma.
+  - **Docs** : docs/39 § 10.5, guide docs/40 § 4.
+- **Testé** :
+  - `tests/animation-track-curves.test.ts` : 6/6 ;
+  - e2e `animation-editor.spec.ts` : 14/14 (chromium), dont « courbes d’une piste de clés » ;
+  - vitest : 215 fichiers, 3 154 réussis, 2 ignorés.
+- **Mesuré** (SwiftShader, 1366 × 768, 5 clés × 3 axes, 200 mouvements) : 0,2 ms médiane, 0,4 ms p95, 0,7 ms max de JavaScript par mouvement. Non qualifié sur matériel.
+- **Limites** :
+  - l'objet de la vue prend la valeur au relâcher, pas pendant le glisser ;
+  - des courbes plates superposées donnent la main au point du dessus (Z), sauf si l'on choisit un axe seul dans la légende ;
+  - oui / non et couleurs : pas de courbe ;
+  - pas de poignées de tangente.
+
 ## 2026-12-07 — Chasse de l'atelier Meshs reprise avec les nouvelles commandes
 
 - **Testé** : la suite au hasard (`tests/mesh-editor-chaos.test.ts`) gagne la commande « cacher / tout montrer » ; on vérifie que le document n'est jamais touché et que le compte des faces cachées est borné. Suite normale : 30/30.
