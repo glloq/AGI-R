@@ -91,6 +91,30 @@ export function adaptiveResolution(on?: boolean): boolean {
   return adaptive;
 }
 
+const comicKey = 'agi-r-comic-mode';
+let comic: boolean | undefined;
+
+/**
+ * « Mode BD »: the comic look of the game, an ink outline around the objects (rendering/outline.ts)
+ * and flat tones of light on them (rendering/bd-tones.ts). On unless the player turns it off.
+ * `?bd=0` or `?bd=1` in the address wins over the stored choice (measurements compare the same
+ * room with and without it).
+ */
+export function comicMode(on?: boolean): boolean {
+  if (on !== undefined) {
+    comic = on;
+    try { localStorage.setItem(comicKey, on ? 'on' : 'off'); } catch { /* this page only */ }
+    return on;
+  }
+  if (comic === undefined) {
+    let asked: string | null = null;
+    try { asked = new URLSearchParams(location.search).get('bd'); } catch { /* no address */ }
+    if (asked === '0' || asked === '1') comic = asked === '1';
+    else try { comic = localStorage.getItem(comicKey) !== 'off'; } catch { comic = true; }
+  }
+  return comic;
+}
+
 /**
  * « Animations réduites » (docs/36): R-01 keeps its success and failure reactions only (no
  * waiting, sleep, vertigo or shivers). Remembered by the browser; by default, the system's
@@ -123,6 +147,7 @@ const PREFERENCES = [
   { data: 'sound', label: 'Sons (commandes, portes, plaques, réponses)', value: soundEnabled },
   { data: 'terminal-typing', label: 'Texte des terminaux lettre par lettre (un clic ou Espace l’affiche d’un coup)', value: terminalTyping },
   { data: 'reduced-motion', label: 'Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)', value: reducedAnimations },
+  { data: 'comic-mode', label: 'Mode BD (contour noir et aplats de lumière sur les objets)', value: comicMode },
   { data: 'adaptive-resolution', label: 'Résolution adaptative (sur une machine lente : moins de netteté plutôt que moins d’images)', value: adaptiveResolution },
 ] as const;
 

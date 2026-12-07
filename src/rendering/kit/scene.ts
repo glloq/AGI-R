@@ -18,6 +18,8 @@ import { buildKitAsset } from './build';
 import type { Mesher } from './mesher';
 import { subdivide, type FaceTest } from '../subdivide';
 import { FIXED_CELL } from '../fixed-lights';
+import { NO_OUTLINE, OUTLINE_WHOLE, outlinedEntity } from '../outline';
+import { patchTones } from '../bd-tones';
 
 /** Mechanisms whose state is a functional clue: their indicator must light up when active. */
 export const emissiveMechanisms: ReadonlySet<string> = new Set(
@@ -144,6 +146,7 @@ export class KitLibrary {
       const { roughness, metalness } = FINISHES[finish];
       material = new MeshStandardMaterial({ vertexColors: true, roughness, metalness: this.reflective ? metalness : metalness * 0.4 });
       material.name = `kit:${finish}`;
+      patchTones(material);
       this.finishes.set(finish, material);
     }
     return material;
@@ -160,6 +163,8 @@ export class KitLibrary {
 
   /** Surface materials (walls, floors, ceilings…); created on first use, owned by this library. */
   constructor(private surfaceLibrary?: SurfaceLibrary) {
+    // Flat tones of the comic look on the bodies of the kit (not on the room shell, screens or glows).
+    patchTones(this.bodyMaterial);
     if (surfaceLibrary) this.owned.add(surfaceLibrary);
   }
 
@@ -273,6 +278,8 @@ export class KitLibrary {
     const parts = this.parts(entity);
     const group = new Group();
     group.name = entity.id;
+    // Body and indicator never move apart: one outline for both.
+    group.userData[OUTLINE_WHOLE] = true;
     const cast = castsShadow(entity);
     if (parts.body) {
       const mesh = new Mesh(parts.body, this.body(kitFinish(kitAssetFor(entity))));
@@ -324,8 +331,10 @@ export class KitLibrary {
     for (const entity of entities) {
       // Shadow roles split the batches: one more draw call only where an author asked for it.
       const cast = `${castsShadow(entity) ? 'cast' : 'none'}${receivesShadow(entity) ? '' : '-unlit'}`;
+      // The shell of the room (walls, floors, ceilings) gets no ink outline: its batches stay apart.
+      const ink = outlinedEntity(entity) ? 'object' : 'shell';
       if (entity.surface) {
-        for (const patch of surfacePatches(entity)) batch(`surface|${cast}|${patch.material}`).appendPatch(patch, entity.position);
+        for (const patch of surfacePatches(entity)) batch(`surface|${cast}|${patch.material}|${ink}`).appendPatch(patch, entity.position);
         continue;
       }
       if (entity.finish && !entity.model) {
@@ -346,7 +355,7 @@ export class KitLibrary {
         built.set(key, geometries);
       }
       for (const geometry of geometries) {
-        batch(`kit|${cast}|${kitFinish(asset)}`).append(geometry, entity.position, undefined, entity.tilt ? orientationMatrix(entity) : quarters);
+        batch(`kit|${cast}|${kitFinish(asset)}|${ink}`).append(geometry, entity.position, undefined, entity.tilt ? orientationMatrix(entity) : quarters);
       }
     }
     for (const geometries of built.values()) for (const geometry of geometries) geometry.dispose();
@@ -355,10 +364,12 @@ export class KitLibrary {
       const geometry = buffer.geometry(grid);
       if (!geometry) continue;
       this.owned.add(geometry);
-      const [kind, cast, surface] = key.split('|');
+      const [kind, cast, surface, ink] = key.split('|');
       const material: Material = kind === 'finish' ? this.finish() : kind === 'surface' ? this.surfaces.material(surface!) : this.body(surface as KitFinish);
       const mesh = new Mesh(geometry, material);
       mesh.name = `static-${kind}-${cast}`;
+      // Wall-finish boxes are walls too.
+      if (kind === 'finish' || ink === 'shell') mesh.userData[NO_OUTLINE] = true;
       mesh.castShadow = cast!.startsWith('cast');
       mesh.receiveShadow = !cast!.endsWith('-unlit');
       meshes.push(mesh);

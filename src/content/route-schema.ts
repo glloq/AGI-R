@@ -1,9 +1,9 @@
 import * as z from 'zod/mini';
 
 /**
- * Routes of a level (docs/54, docs/55; ADR 0128, ADR 0130): paths drawn from point to point and
+ * Routes of a level (docs/54, docs/55; ADR 0129, ADR 0131): paths drawn from point to point and
  * generated as geometry by the engine. The room's schema (`room.ts`) only checks that each has an
- * `id` and a `profile`, so that this schema stays out of the game's first download (ADR 0130,
+ * `id` and a `profile`, so that this schema stays out of the game's first download (ADR 0131,
  * voie B). It is read before any use of a route: by the module that draws them (loaded on demand)
  * and by the Studio (level checks, export, tools). A route that fails it is never drawn.
  *

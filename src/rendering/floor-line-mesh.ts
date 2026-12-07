@@ -10,7 +10,7 @@ import type * as terrain from '../runtime/terrain';
 export type GroundRules = Pick<typeof terrain, 'BASE_FLOOR' | 'STEP_HEIGHT' | 'isSlope' | 'stairSteps' | 'surfaceUnder'>;
 
 /**
- * Floor lines (v55, docs/54, ADR 0128): flat bands of colour generated from the points of a route,
+ * Floor lines (v55, docs/54, ADR 0129): flat bands of colour generated from the points of a route,
  * without Three.js (tested in Node). Every shape of a style (band, dash, stripe, arrow) is a convex
  * polygon in the frame of the path — `s` along it, `o` across it (m) — mapped onto the
  * ground through mitred corners. The ground under the path is cut where its support changes (a

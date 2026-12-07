@@ -8,7 +8,7 @@ import { tubesMesh } from './tube-mesh';
 export const SIGNAL_GLOW = '#5df08f';
 
 /**
- * The floor lines of a room as one mesh (docs/54 § 4.2, ADR 0128): vertex colours, one material,
+ * The floor lines of a room as one mesh (docs/54 § 4.2, ADR 0129): vertex colours, one material,
  * one draw for every line of the level. Loaded on demand (`floor-lines-loader.ts`): a level
  * without routes never downloads it. The material is pushed towards the camera like the markings
  * (`surfaces/decal.ts`), so a line never flickers on its floor on a depth buffer of an old GPU;
@@ -16,7 +16,7 @@ export const SIGNAL_GLOW = '#5df08f';
  * the room and cast none; the room mask (`room-mask.ts`) lights each part by its own room. A line
  * across a floor hatch is cut there: that piece is a mesh of its own that moves with the hatch.
  *
- * The cables and pipes of the level (docs/55, ADR 0130) are one more mesh, with a material of its
+ * The cables and pipes of the level (docs/55, ADR 0131) are one more mesh, with a material of its
  * own: the lines' depth offset would pull a tube in front of the wall it goes into. The routes are
  * checked here against their schema (`route-schema.ts`, kept out of the game's first download):
  * one that fails it is not drawn, and the console says so.

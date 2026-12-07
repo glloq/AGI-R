@@ -1,4 +1,4 @@
-# ADR 0128 — Tracés et lignes au sol : chemin calculé dans le Studio, rubans dans le jeu
+# ADR 0129 — Tracés et lignes au sol : chemin calculé dans le Studio, rubans dans le jeu
 
 Date : 2026-12-07. Statut : **accepté**. Lots L0, L1, L2 et L3 implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; L4 à faire. Étude : [docs/54](../54-lignes-au-sol.md).
 

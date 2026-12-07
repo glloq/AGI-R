@@ -674,7 +674,7 @@ export type FloorPlanInput = z.input<typeof floorPlanSchema>;
  * Routes of the level (v55, docs/54 and docs/55): floor lines, cables and pipes. The room checks
  * only their id and profile; the schema of each profile is in `route-schema.ts`, read by the
  * module that draws them and by the Studio, so that it stays out of the game's first download
- * (ADR 0130). Routes are not entities: they use none of the 150 objects of a room.
+ * (ADR 0131). Routes are not entities: they use none of the 150 objects of a room.
  */
 const routeShell = z.looseObject({ id, profile: z.string() });
 export type RouteData = z.output<typeof routeShell>;

@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 522,
- "lines": 119825,
+ "modules": 524,
+ "lines": 120256,
  "edges": {
-  "static": 1574,
-  "type": 514,
+  "static": 1581,
+  "type": 515,
   "dynamic": 221
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 137,
-   "lines": 41531
+   "lines": 41557
   },
   {
    "folder": "audio",
@@ -45,8 +45,8 @@
   },
   {
    "folder": "rendering",
-   "modules": 98,
-   "lines": 26496
+   "modules": 100,
+   "lines": 26901
   },
   {
    "folder": "runtime",
@@ -163,8 +163,8 @@
   {
    "from": "rendering",
    "to": "content",
-   "static": 54,
-   "type": 67,
+   "static": 55,
+   "type": 68,
    "dynamic": 0
   },
   {
@@ -233,13 +233,13 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1779,
-   "fanOut": 46,
+   "lines": 1808,
+   "fanOut": 48,
    "fanIn": 1
   },
   {
    "file": "apps/session.ts",
-   "lines": 1606,
+   "lines": 1607,
    "fanOut": 45,
    "fanIn": 6
   },
@@ -319,7 +319,7 @@
    "file": "content/asset-kit.ts",
    "lines": 923,
    "fanOut": 0,
-   "fanIn": 26
+   "fanIn": 27
   },
   {
    "file": "apps/animation-editor/gesture-pane.ts",
@@ -386,12 +386,12 @@
    "fanIn": 27
   },
   {
-   "file": "rendering/kit/parts.ts",
+   "file": "content/asset-kit.ts",
    "fanIn": 27
   },
   {
-   "file": "content/asset-kit.ts",
-   "fanIn": 26
+   "file": "rendering/kit/parts.ts",
+   "fanIn": 27
   },
   {
    "file": "apps/icons.ts",
@@ -651,8 +651,8 @@
  ],
  "reach": {
   "game": {
-   "modules": 180,
-   "lines": 36757,
+   "modules": 182,
+   "lines": 37188,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -739,6 +739,7 @@
     "rendering/animation/belt.ts",
     "rendering/animation/binder.ts",
     "rendering/animation/view-cone.ts",
+    "rendering/bd-tones.ts",
     "rendering/casts-shadow.ts",
     "rendering/console/face-painter.ts",
     "rendering/console/paint.ts",
@@ -764,6 +765,7 @@
     "rendering/lease.ts",
     "rendering/lit-material.ts",
     "rendering/metrics.ts",
+    "rendering/outline.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
     "rendering/pushed-shadows.ts",
@@ -838,8 +840,8 @@
    ]
   },
   "player": {
-   "modules": 179,
-   "lines": 37496,
+   "modules": 181,
+   "lines": 37927,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -925,6 +927,7 @@
     "rendering/animation/belt.ts",
     "rendering/animation/binder.ts",
     "rendering/animation/view-cone.ts",
+    "rendering/bd-tones.ts",
     "rendering/casts-shadow.ts",
     "rendering/console/face-painter.ts",
     "rendering/console/paint.ts",
@@ -950,6 +953,7 @@
     "rendering/lease.ts",
     "rendering/lit-material.ts",
     "rendering/metrics.ts",
+    "rendering/outline.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
     "rendering/pushed-shadows.ts",
@@ -1024,8 +1028,8 @@
    ]
   },
   "lab": {
-   "modules": 188,
-   "lines": 39456,
+   "modules": 190,
+   "lines": 39887,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1123,6 +1127,7 @@
     "rendering/animation/belt.ts",
     "rendering/animation/binder.ts",
     "rendering/animation/view-cone.ts",
+    "rendering/bd-tones.ts",
     "rendering/casts-shadow.ts",
     "rendering/console/face-painter.ts",
     "rendering/console/paint.ts",
@@ -1147,6 +1152,7 @@
     "rendering/lease.ts",
     "rendering/lit-material.ts",
     "rendering/metrics.ts",
+    "rendering/outline.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
     "rendering/pushed-shadows.ts",
@@ -1220,7 +1226,7 @@
   },
   "studio2d": {
    "modules": 75,
-   "lines": 17537,
+   "lines": 17562,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1301,8 +1307,8 @@
    ]
   },
   "benchmark": {
-   "modules": 165,
-   "lines": 35586,
+   "modules": 167,
+   "lines": 36017,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1377,6 +1383,7 @@
     "rendering/animation/belt.ts",
     "rendering/animation/binder.ts",
     "rendering/animation/view-cone.ts",
+    "rendering/bd-tones.ts",
     "rendering/casts-shadow.ts",
     "rendering/console/face-painter.ts",
     "rendering/console/paint.ts",
@@ -1401,6 +1408,7 @@
     "rendering/lease.ts",
     "rendering/lit-material.ts",
     "rendering/metrics.ts",
+    "rendering/outline.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
     "rendering/pushed-shadows.ts",
@@ -1473,8 +1481,8 @@
    ]
   },
   "session": {
-   "modules": 160,
-   "lines": 34809,
+   "modules": 162,
+   "lines": 35240,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1544,6 +1552,7 @@
     "rendering/animation/belt.ts",
     "rendering/animation/binder.ts",
     "rendering/animation/view-cone.ts",
+    "rendering/bd-tones.ts",
     "rendering/casts-shadow.ts",
     "rendering/console/face-painter.ts",
     "rendering/console/paint.ts",
@@ -1568,6 +1577,7 @@
     "rendering/lease.ts",
     "rendering/lit-material.ts",
     "rendering/metrics.ts",
+    "rendering/outline.ts",
     "rendering/print-motion.ts",
     "rendering/projection-clip.ts",
     "rendering/pushed-shadows.ts",
@@ -10596,6 +10606,10 @@
    "imports": []
   },
   {
+   "file": "rendering/bd-tones.ts",
+   "imports": []
+  },
+  {
    "file": "rendering/casts-shadow.ts",
    "imports": [
     {
@@ -11632,6 +11646,14 @@
     {
      "to": "rendering/fixed-lights.ts",
      "kind": "static"
+    },
+    {
+     "to": "rendering/outline.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/bd-tones.ts",
+     "kind": "static"
     }
    ]
   },
@@ -11798,6 +11820,23 @@
    "imports": []
   },
   {
+   "file": "rendering/outline.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/lit-material.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "rendering/print-motion.ts",
    "imports": [
     {
@@ -11851,6 +11890,10 @@
   {
    "file": "rendering/robot-lowpoly.ts",
    "imports": [
+    {
+     "to": "rendering/bd-tones.ts",
+     "kind": "static"
+    },
     {
      "to": "runtime/robot.ts",
      "kind": "static"
@@ -12234,6 +12277,14 @@
     },
     {
      "to": "rendering/renderer-pool.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/outline.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/bd-tones.ts",
      "kind": "static"
     },
     {

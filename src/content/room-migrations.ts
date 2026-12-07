@@ -430,7 +430,7 @@ function toV54(document: Record<string, unknown>) {
 }
 
 /**
- * v54 → v55 (docs/54, ADR 0128): the level may hold routes (`routes`), floor lines for now.
+ * v54 → v55 (docs/54, ADR 0129): the level may hold routes (`routes`), floor lines for now.
  * Additive: an older room has none and is unchanged but for its version.
  */
 function toV55(document: Record<string, unknown>) {
@@ -438,7 +438,7 @@ function toV55(document: Record<string, unknown>) {
 }
 
 /**
- * v55 → v56 (docs/55, ADR 0130): routes may be cables and pipes; the room checks only the id and
+ * v55 → v56 (docs/55, ADR 0131): routes may be cables and pipes; the room checks only the id and
  * profile of a route, `route-schema.ts` the rest. The document is unchanged.
  */
 function toV56(document: Record<string, unknown>) {

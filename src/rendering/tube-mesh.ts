@@ -2,7 +2,7 @@ import type { Tube, TubePoint } from '../content/route-schema';
 import type { LineMesh } from './floor-line-mesh';
 
 /**
- * Cables and pipes (v56, docs/55, ADR 0130): tubes generated from the points of a route, without
+ * Cables and pipes (v56, docs/55, ADR 0131): tubes generated from the points of a route, without
  * Three.js (tested in Node). Everything is computed once when a room is built: no texture, no
  * per-frame work, one mesh for every tube of the level. What keeps them cheap (docs/55 § 4.1):
  *

@@ -1,8 +1,17 @@
 # État du prototype AGI-R
 
+## Fusion de main (mode BD) dans `claude/gallant-mayer-9zjd4g` (2026-12-07)
+
+`main` (`3078b73`, mode BD et étude Low Resource) est fusionné dans la branche des lignes au sol et des câbles et tuyaux (T3b, `ae65d8f`).
+
+- **Conflits résolus** : `src/rendering/view.ts` (les deux côtés : recensement des tracés et contour du décor), `docs/STATUS.md` (entrées des deux côtés), `tools/bundle-budget.mjs`, graphe des imports régénéré.
+- **Renumérotation** : `main` a pris l'ADR 0128 (mode BD). Les ADR de la branche passent de 0128–0130 à **0129–0131** (lignes au sol, plafond après lignes, câbles et tuyaux) ; références mises à jour. Prochain ADR libre : **0132**. Pas de conflit de version de salle (`main` est à v54, la branche à v59).
+- **Budget du jeu** : 404,1 ko gz après fusion. Plafond **405 ko** : 401 + 3 (mode BD, ADR 0128) + 1 (lignes et tracés, ADR 0130, mis à jour).
+- **Vérifications** : typecheck, lint, build, `budget:game`, `audit:imports` (524 modules, 0 cycle, 0 frontière franchie) : réussis ; `npx vitest run` : 3 389 réussis, 2 ignorés ; suite navigateur complète : en cours au moment de ce commit, résultat dans l'entrée suivante.
+
 ## Lot T3b : câbles de signal (2026-12-07)
 
-Branche `claude/gallant-mayer-9zjd4g`, après `de6ce30`. [docs/55 § 8.2](55-cables-et-tuyaux.md), [ADR 0130](adr/0130-cables-et-tuyaux.md).
+Branche `claude/gallant-mayer-9zjd4g`, après `de6ce30`. [docs/55 § 8.2](55-cables-et-tuyaux.md), [ADR 0131](adr/0131-cables-et-tuyaux.md).
 
 **État : T3b implémenté et testé (unitaire, navigateur en rendu logiciel, lisibilité mesurée à l'image). Non qualifié sur matériel.** T3c (tuyaux solides) : à faire.
 
@@ -20,18 +29,18 @@ Branche `claude/gallant-mayer-9zjd4g`, après `de6ce30`. [docs/55 § 8.2](55-cab
   - Une suite complète lancée sur T3a a échoué sur 2 tests (`campaign`, `engine-settings`) parce que j'ai modifié les fichiers du dépôt (v59) pendant qu'elle tournait sur un build v58. Arrêtée ; ces deux tests passent seuls sur T3b.
 - **Limites** : la lueur est verte quelle que soit la couleur du témoin de l'objet ; un câble de signal ne sort pas du maillage s'il n'y a pas de module (secours : le témoin).
 
-  Prochain ADR libre : **0131**.
+  Prochain ADR libre : **0132**.
 
 ## Lot T3a : un tube posé sur un objet le suit (2026-12-07)
 
-Branche `claude/gallant-mayer-9zjd4g`, après `60e6206`. [docs/55 § 8.1](55-cables-et-tuyaux.md), [ADR 0130](adr/0130-cables-et-tuyaux.md).
+Branche `claude/gallant-mayer-9zjd4g`, après `60e6206`. [docs/55 § 8.1](55-cables-et-tuyaux.md), [ADR 0131](adr/0131-cables-et-tuyaux.md).
 
 **État : T3a implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** T3b (câbles de signal) et T3c (tuyaux solides) : à faire.
 
 - **Données** : salle **v58** (migration identique), `attach: [{ point, to }]` sur un câble ou un tuyau.
 - **Attaches déduites** (`content/tube-follow.ts`, `attachFor`) : à chaque enregistrement d'un tube par l'outil, chaque point posé sur la face d'un objet mobile (pas une structure du plan) y est attaché.
 - **Suivi** (`followTubes`) dans le commit de l'éditeur, après le recalcul des lignes au sol : position, angle et taille de l'objet ; un objet supprimé libère ses points ; une annulation défait les deux.
-- **Pas de ports déclarés dans le kit**, contrairement à l'étude : tout objet en profite (décision dans l'ADR 0130).
+- **Pas de ports déclarés dans le kit**, contrairement à l'étude : tout objet en profite (décision dans l'ADR 0131).
 - **Mesures** : jeu inchangé, **401,6 ko gz** ; schéma des tracés 1,35 → 1,49 ko gz ; Studio 88,3 → 89,0 ko gz.
 - **Vérifications** :
   - `npx vitest run` : 3 377 réussis, 2 ignorés (5 nouveaux dans `tests/tube-follow.test.ts`) ;
@@ -39,11 +48,11 @@ Branche `claude/gallant-mayer-9zjd4g`, après `60e6206`. [docs/55 § 8.1](55-cab
   - navigateur : `tube-tool.spec.ts`, 3 sur 3 (nouveau : câble posé sur la cuve, la cuve déplacée de 1 m, le bout suit, une annulation) ; suite complète : passée avec T3b (voir ce lot).
 - **Limites** : seuls les points attachés bougent (un tuyau peut garder un segment oblique) ; un objet tourné par échange de dimensions n'est pas suivi.
 
-  Prochain ADR libre : **0131**.
+  Prochain ADR libre : **0132**.
 
 ## Lot T2 : câbles nus, sous gaine ou en canalisation ; tube sur le passage du robot ; tracés dans le plan et le Resource Monitor (2026-12-07)
 
-Branche `claude/gallant-mayer-9zjd4g`, après `16ba371`. [docs/55 § 3.2, 6.1, 7.1](55-cables-et-tuyaux.md), [ADR 0130](adr/0130-cables-et-tuyaux.md). Fait aussi L4 des lignes au sol ([docs/54](54-lignes-au-sol.md)).
+Branche `claude/gallant-mayer-9zjd4g`, après `16ba371`. [docs/55 § 3.2, 6.1, 7.1](55-cables-et-tuyaux.md), [ADR 0131](adr/0131-cables-et-tuyaux.md). Fait aussi L4 des lignes au sol ([docs/54](54-lignes-au-sol.md)).
 
 **État : T2 implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** T3 : à faire.
 
@@ -72,11 +81,11 @@ Branche `claude/gallant-mayer-9zjd4g`, après `16ba371`. [docs/55 § 3.2, 6.1, 7
   - toujours sans collision ni suivi d'un objet déplacé (T3, ports).
 - **Suite** : T3 (ports du kit, tuyaux solides, câbles de signal).
 
-  Prochain ADR libre : **0131**.
+  Prochain ADR libre : **0132**.
 
 ## Lot T1 : outil « Tracé », câbles et tuyaux posés dans Construire (2026-12-07)
 
-Branche `claude/gallant-mayer-9zjd4g`, après `419a1f9`. [docs/55 § 5.5](55-cables-et-tuyaux.md), [ADR 0130](adr/0130-cables-et-tuyaux.md).
+Branche `claude/gallant-mayer-9zjd4g`, après `419a1f9`. [docs/55 § 5.5](55-cables-et-tuyaux.md), [ADR 0131](adr/0131-cables-et-tuyaux.md).
 
 **État : T1 implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** T2 et T3 : à faire.
 
@@ -99,11 +108,11 @@ Branche `claude/gallant-mayer-9zjd4g`, après `419a1f9`. [docs/55 § 5.5](55-cab
   - toujours sans collision, sans suivi d'un objet déplacé, absent du plan 2D (T2, T3).
 - **Suite** : T2 (avertissement « tuyau sur le trajet du robot », plan 2D, Resource Monitor avec L4).
 
-  Prochain ADR libre : **0131**.
+  Prochain ADR libre : **0132**.
 
 ## Lot T0 : câbles et tuyaux, tubes générés en un appel de dessin (2026-12-07)
 
-Branche `claude/gallant-mayer-9zjd4g`, après `75cd193`. [docs/55](55-cables-et-tuyaux.md), [ADR 0130](adr/0130-cables-et-tuyaux.md) (accepté).
+Branche `claude/gallant-mayer-9zjd4g`, après `75cd193`. [docs/55](55-cables-et-tuyaux.md), [ADR 0131](adr/0131-cables-et-tuyaux.md) (accepté).
 
 **État : T0 implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** T1 (outil « Tracé »), T2, T3 : à faire.
 
@@ -135,11 +144,11 @@ Branche `claude/gallant-mayer-9zjd4g`, après `75cd193`. [docs/55](55-cables-et-
   - un tube ne suit pas un objet déplacé, n'a pas de collision et n'est pas dans le plan 2D.
 - **Suite** : T1, l'outil « Tracé » dans Construire (profils, clic sur toute surface, tuyaux à 90°, mou, poignées).
 
-  Prochain ADR libre : **0131**.
+  Prochain ADR libre : **0132**.
 
 ## Lot L3 : les lignes sur une trappe s'ouvrent avec elle ; fusion de main (2026-12-07)
 
-Branche `claude/gallant-mayer-9zjd4g` : commit `31da764` (L3), puis fusion de `main` (`87aa207`). [docs/54 § 4.3](54-lignes-au-sol.md), [ADR 0128](adr/0128-traces-et-lignes-au-sol.md), [ADR 0129](adr/0129-plafond-du-jeu-apres-lignes-au-sol.md).
+Branche `claude/gallant-mayer-9zjd4g` : commit `31da764` (L3), puis fusion de `main` (`87aa207`). [docs/54 § 4.3](54-lignes-au-sol.md), [ADR 0129](adr/0129-traces-et-lignes-au-sol.md), [ADR 0130](adr/0130-plafond-du-jeu-apres-lignes-au-sol.md).
 
 **État : L0 à L3 implémentés et testés (unitaire, navigateur en rendu logiciel). Non qualifiés sur matériel.** L4 (plan 2D, Resource Monitor) : à faire.
 
@@ -155,17 +164,17 @@ Branche `claude/gallant-mayer-9zjd4g` : commit `31da764` (L3), puis fusion de `m
 - **Fusion de main** :
   - Numéros repris parce que `main` les a pris : salle **v48 → v55** (migration v54 → v55, identique à l'ancienne v47 → v48) ; **docs/53 → docs/54** (`docs/53` est l'atelier Meshs) ; **ADR 0107 → 0128**.
   - Les salles JSON de `src/content` passent en v55 ; `public/game` a été regénéré (`npm run game:package`). `tests/robot-start.test.ts` lit maintenant la version courante au lieu de 54 en dur.
-  - **Budget** : après la fusion, le jeu pèse **401,7 ko gz** (33 fichiers), pour un plafond de 401 ko. Les lignes y ajoutent 0,8 ko : le schéma `routes` et le branchement. Le plafond passe à **402 ko** (ADR 0129, **à confirmer par le concepteur**). La piste pour redescendre est celle de l'ADR 0127 : charger les gestes de R-01 à la demande.
+  - **Budget** : après la fusion, le jeu pèse **401,7 ko gz** (33 fichiers), pour un plafond de 401 ko. Les lignes y ajoutent 0,8 ko : le schéma `routes` et le branchement. Le plafond passe à **402 ko** (ADR 0130, **à confirmer par le concepteur**). La piste pour redescendre est celle de l'ADR 0127 : charger les gestes de R-01 à la demande.
 - **Vérifications** (après la fusion) :
   - `npx vitest run` : 3 344 réussis, 2 ignorés ;
   - typecheck, lint, `audit:imports` (514 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
   - navigateur : les 4 tests des lignes au sol sont réussis ; suite complète : **308 réussis sur 308** (21,1 min, 3 workers).
-- **Câbles et tuyaux** : étude [docs/55](55-cables-et-tuyaux.md) et [ADR 0130](adr/0130-cables-et-tuyaux.md) (proposé). Rien n'est encore codé. Elles prévoient les profils `cable` et `pipe` (v56), un maillage de tubes pour tout le niveau (+1 appel de dessin), le code chargé à la demande et l'outil « Tracé ». Lots T0 à T3. À trancher avant T0 : la validation des tracés dans le module à la demande (voie B, recommandée) ou un plafond relevé de 1 ko (voie A).
+- **Câbles et tuyaux** : étude [docs/55](55-cables-et-tuyaux.md) et [ADR 0131](adr/0131-cables-et-tuyaux.md) (proposé). Rien n'est encore codé. Elles prévoient les profils `cable` et `pipe` (v56), un maillage de tubes pour tout le niveau (+1 appel de dessin), le code chargé à la demande et l'outil « Tracé ». Lots T0 à T3. À trancher avant T0 : la validation des tracés dans le module à la demande (voie B, recommandée) ou un plafond relevé de 1 ko (voie A).
 - **Suite** : T0 (câbles et tuyaux) après décision, ou L4 (plan 2D, Resource Monitor).
 
 ## Lot L2 : les lignes au sol contournent les gros meubles (2026-12-07)
 
-Base `bcda8e7` (L1), branche `claude/gallant-mayer-9zjd4g`, commit `ea61615` et suivant. [docs/54 § 6](54-lignes-au-sol.md), [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
+Base `bcda8e7` (L1), branche `claude/gallant-mayer-9zjd4g`, commit `ea61615` et suivant. [docs/54 § 6](54-lignes-au-sol.md), [ADR 0129](adr/0129-traces-et-lignes-au-sol.md).
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** L3 (trappes), L4 (plan 2D, Resource Monitor) : à faire.
 
@@ -188,7 +197,7 @@ Base `bcda8e7` (L1), branche `claude/gallant-mayer-9zjd4g`, commit `ea61615` et 
 
 ## Lot L1 : outil « Ligne au sol » dans Construire (2026-12-07)
 
-Base `aab6e77` (L0), branche `claude/gallant-mayer-9zjd4g`, commit `b289167` et suivant. [docs/54 § 5](54-lignes-au-sol.md), [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
+Base `aab6e77` (L0), branche `claude/gallant-mayer-9zjd4g`, commit `b289167` et suivant. [docs/54 § 5](54-lignes-au-sol.md), [ADR 0129](adr/0129-traces-et-lignes-au-sol.md).
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** L2 (évitement), L3 (trappes), L4 (plan 2D, Resource Monitor) : à faire.
 
@@ -210,7 +219,7 @@ Base `aab6e77` (L0), branche `claude/gallant-mayer-9zjd4g`, commit `b289167` et 
 
 ## Lot L0 : lignes au sol, tracés v48 qui suivent le relief (2026-12-07)
 
-Base `50e46fd`, branche `claude/gallant-mayer-9zjd4g`, commit `aab6e77`. [docs/54](54-lignes-au-sol.md), [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
+Base `50e46fd`, branche `claude/gallant-mayer-9zjd4g`, commit `aab6e77`. [docs/54](54-lignes-au-sol.md), [ADR 0129](adr/0129-traces-et-lignes-au-sol.md).
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** L1 (outil de tracé 3D), L2 (évitement), L3 (trappes), L4 (plan 2D, Resource Monitor) : à faire.
 
@@ -235,6 +244,96 @@ Base `50e46fd`, branche `claude/gallant-mayer-9zjd4g`, commit `aab6e77`. [docs/5
 - **Suite** : L1, l'outil « Ligne au sol » dans « Construire » (ancres, Entrée, Échap, poignées, barre contextuelle). Le prochain ajout au paquet du jeu devra être compensé. Le catalogue a déjà une catégorie « Tuyaux, gaines et câbles » (14 objets du kit), à relier aux futurs profils de tracés.
 
   Prochain ADR libre : **0108**.
+## Mode BD : fusion de main, puis entrée sur main (2026-12-07)
+
+`main` (`87aa207` : atelier Meshs, Animer, gestes et humeurs de R‑01) est fusionné dans `claude/nifty-bohr-52w75i` (mode BD, `dd60ad0`), puis la branche entre sur `main`. Fiche : [docs/engine/low-resource/08-mode-bd.md](engine/low-resource/08-mode-bd.md).
+
+**État : implémenté, testé (unitaire et navigateur) après fusion. Mesures de performance du mode BD faites avant la fusion, non refaites. Non qualifié sur matériel.**
+
+- **Conflits résolus** : imports de `session.ts` et de `robot-lowpoly.ts` (les deux côtés gardés), `docs/STATUS.md` (entrées des deux côtés gardées), graphe des imports régénéré.
+- **Corrigé à la fusion** : un bloc qui désigne un modèle importé (Blender ou atelier Meshs) sans mécanisme était rangé avec la maçonnerie nue, donc sans contour. `outlinedEntity` le compte parmi les objets ; test ajouté dans `tests/outline.test.ts`.
+- **Budget du jeu ([ADR 0128](adr/0128-plafond-du-jeu-mode-bd.md))** : le mode BD ajoute 2,6 ko gz au JavaScript initial (400,9 → 403,5 ko). Le plafond passe de 401 à **404 ko**, confirmé par le concepteur. L'objectif DP8 reste à 350 ko.
+- **Vérifications** (Node v22.23.5, état fusionné) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 238 fichiers, 3 312 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 509 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`) : 306 tests réussis en 21,2 min.
+- **Limites** : les mesures d'images par seconde et d'appels de dessin de l'entrée suivante datent d'avant la fusion ; les meshs de l'atelier et les nouvelles salles de `main` n'ont pas été mesurés avec le mode BD.
+- **Prochaines tâches** : refaire le banc B01 à B06 sur `main` avec et sans mode BD ; mesure sur un vrai PC.
+
+## Mode BD : contour noir et aplats, couche de design (2026-12-07)
+
+Base `afbd0f0`, branche `claude/nifty-bohr-52w75i`, deux commits (`794121a` : contour ; le suivant : mode BD complet). Fiche : [docs/engine/low-resource/08-mode-bd.md](engine/low-resource/08-mode-bd.md).
+
+**État : implémenté, testé (unitaire et navigateur), mesuré en rendu logiciel. Non qualifié sur matériel, non mesuré sur Firefox. En service par défaut dans Player, Studio et Lab ; le joueur peut le couper.**
+
+- **Capacité** :
+  - contour : un trait noir de 5,5 px (image de 720 px de haut) autour de chaque objet éclairé et opaque : décor du kit, mécanismes, modèles importés, R-01 ;
+  - aplats : sur les corps du kit et de R-01, la lumière des lampes est rangée en tons francs, un par doublement de lumière ;
+  - sans effet : la coque de la salle (murs, sols, plafonds, linteaux, piliers du plan), la maçonnerie nue (bloc sans modèle ni mécanisme), les marquages, les écrans, le verre, les textures de surface.
+- **Technique** :
+  - contour (`src/rendering/outline.ts`) : coque inversée. L'objet est dessiné une seconde fois, faces arrière seulement, poussé à l'écran le long d'une normale lissée. Aucune passe plein écran, aucune cible de rendu, aucun calcul pour la superposition : le tampon de profondeur décide ;
+  - une seule coque pour tout le décor fixe, une par objet du kit (corps et voyant réunis), une par mesh ailleurs ;
+  - aplats (`src/rendering/bd-tones.ts`) : une dizaine d'opérations à la fin de l'éclairage déjà calculé, sans lecture de texture, sans programme de shader en plus ; l'interrupteur est un uniforme, couper le mode ne recompile rien.
+- **Différence avec `experiment/comic-*`** : ces essais lisaient 5 à 9 fois la profondeur par pixel dans une passe plein écran (−13 à −19 % d'images par seconde selon leur relevé, 12 octets par pixel de cible). Le mode en service ne dessine que les silhouettes, pas les plis internes ni les angles de murs.
+- **Réglage** : « Mode BD (contour noir et aplats de lumière sur les objets) » dans « Réglages », coché par défaut ; `?bd=0` ou `?bd=1` pour les mesures.
+- **Mesures** (rendu logiciel, B01 à B06, profil Normal, protocole court, deux passes alternées sans puis avec) :
+  - images par seconde : 16,58 → 16,16 en moyenne, soit **−2,5 %** ; par scénario de 0 à −5,2 % ; deux passes d'un même cas s'écartent jusqu'à 5 % ;
+  - appels de dessin : +14 à +31 par image (+21 à +45 avant la fusion des coques) ; maximum relevé 96 (B03) pour une cible indicative de 150 (docs/03) ;
+  - triangles : +40 à +90 %, sans éclairage ni texture ; calcul JavaScript d'une image : +0,1 ms environ ;
+  - préparation à l'entrée d'une salle : 2 à 16 ms, une fois ;
+  - mesures faites avant le retrait des piliers et de la maçonnerie nue du contour, qui ne peut que réduire le nombre de coques.
+- **Défauts rencontrés et corrigés** :
+  - `tests/e2e/warmup.spec.ts` a échoué (4 shaders liés deux fois) : le préchauffage compilait la coque de chaque objet sous chaque jeu de lumières ; les coques sont retirées de cette compilation ;
+  - un meuble collé à un mur perdait son trait : la coque est dessinée 0,2 % plus près de l'œil ;
+  - traits en pointillés sur les murs de la scène « Objets » : piliers du plan et murs en blocs nus, à fleur des murs ; ils sont rangés avec la coque de la salle ;
+  - première version des aplats (paliers réguliers) sans effet visible : remplacée par des paliers par doublement.
+- **Limites** :
+  - le trait du bas d'un meuble posé au sol est caché par le sol en vue rasante ;
+  - pas de trait sur les arêtes internes d'un objet ; une plaque à une seule face n'a pas de trait ;
+  - un objet d'auteur posé exactement à fleur de mur peut laisser un trait en pointillés ;
+  - un bloc nu animé n'a pas de trait ;
+  - contour et aplats non mesurés séparément ; salles de la campagne, profils Économique et Qualité non mesurés dans l'état final.
+- **Vérifications** (Node v22.23.5, état final) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 194 fichiers, 2 845 tests réussis, 2 ignorés ;
+  - `npm run build` : réussi ; `npm run audit:imports` : 454 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`) : 230 tests réussis en 14,6 min, dont les 2 du mode BD.
+- **Aucun ADR ni numéro de schéma pris** : la numérotation est en cours sur la branche Meshs (ADR jusqu'à 0127) ; la fiche 08 tient lieu de trace de décision. Aucune donnée de salle ne change.
+- **Prochaines tâches** : avis sur le rendu (largeur du trait, force des aplats, murs entourés ou non) ; mesure sur un vrai PC ; contour et aplats mesurés séparément.
+
+## Étude Low Resource : audit approfondi et mécanismes d'un moteur 3D économe (2026-12-07)
+
+Base `50e46fd` (`main`), branche `claude/nifty-bohr-52w75i`. Dossier [docs/engine/low-resource/](engine/low-resource/README.md). Référence de conception : `docs/engine/low-resource-rendering-design.md` de la branche `docs/low-resource-rendering-design`, laissée intacte ; référence pour les meshs : `claude/friendly-turing-fypf7f`, lue sans être fusionnée.
+
+**État : étude et bancs isolés. Aucun fichier de `src/` modifié, aucun chemin de rendu activé. Mesuré en Node et en rendu logiciel seulement : rien n'est qualifié sur matériel, rien n'est mesuré sur Firefox.**
+
+- **Livrés** : audit de l'existant (01, 01b), 54 fiches de techniques (02, 02b), matrice comparative (03), architecture cible (04), backlog d'expérimentation de 12 lots (05), rapport de synthèse (06), mesures (07).
+- **Bancs ajoutés** (`tools/engine-audit/lowres-*`, hors du moteur, supprimables sans effet) :
+  - `lowres-spatial-bench` : parcours linéaire, grille XZ à parcours DDA, hiérarchie de boîtes ; parité exacte (0 écart) ;
+  - `lowres-work-census` : appels par tick de `refreshFrom`, `commitOutputs`, `obstruction`, `position`, sur 104 salles ;
+  - `lowres-js-micro` : micro-coûts V8 (`hypot`, sinus, bitsets, tableaux typés) ;
+  - `lowres-shading-bench.mjs` : coût d'un pixel sous dix chemins de lumière, page autonome utilisable sur un vrai PC (`--serve`).
+- **Mesures** (détail : `docs/engine/low-resource/07-mesures.md`) :
+  - tick : médiane 1,4 µs au repos, maximum 32 µs sur 104 salles (0,10 % du pas) ; au plus 162 tests de boîte par tick ;
+  - graphe de signaux jamais réévalué au repos dans 100 salles sur 104 ; révision incrémentée à chaque tick, robot immobile, dans 3 salles ;
+  - `World.obstruction` : 4,3 à 6,7 µs dans les trois plus grandes salles ; grille 0,2 à 0,8 µs quel que soit le volume ;
+  - rendu logiciel, 1280×720 : une lampe au pixel ≈ 6 à 7 ms ; lumière cuite au sommet à styles commutables + une lampe mobile = 0,79 du budget Normal, 0,60 du budget Qualité ; quatre styles ne coûtent rien de plus qu'une couleur de sommet ;
+  - référence B01 à B06, passe courte : Éco au plafond de 20 img/s partout, Normal 16,5 à 19,9 ; JavaScript d'une image 1,1 à 1,5 ms.
+- **Conclusions** :
+  - la logique n'est pas un goulet : index spatial au tick, tableaux denses, graphe compilé, tables trigonométriques sont écartés sur mesure ;
+  - quatre leviers retenus : lumière des lampes fixes cuite par sommet avec l'occlusion de la logique (LX-01), révisions par domaine et redessin sensible à la visibilité (LX-03), pose interpolée entre ticks (LX-02), caches partagés par visite (LX-06) ;
+  - défauts constatés à corriger : écouteur jamais retiré dans `apps/terminal-ui.ts:494` (fuite d'une session par salle à terminal), journal de rejeu sans lecteur, instantané de campagne sérialisé toutes les 500 ms, décor construit deux fois par entrée de salle en Qualité, ressources d'un `.agir` non lues par le jeu ;
+  - documentation périmée relevée, non corrigée ici : docs/03 (ombres 2048² en Qualité, le code plafonne à 1024), docs/engine/06 (106 objets, faces cachées).
+- **Piège de mesure** : dans Chromium, `gl.finish()` n'attend pas le rendu ; seul `readPixels` le fait.
+- **Vérifications** (Node v22.23.5) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 192 fichiers, 2 836 tests réussis, 2 ignorés ;
+  - `npm run build` : réussi ; `npm run audit:imports` : 452 modules, 0 cycle, 0 frontière franchie ;
+  - tests navigateur : non relancés (aucun fichier du moteur modifié).
+- **Limites** : scène d'éclairage synthétique (ni ombres ni masque de pièce) ; cuisson non écrite, sa durée (≈ 0,1 s dans la plus grande salle) est extrapolée ; protocole complet 3 × 120 s non joué ; schémas Mermaid non validés par un outil ; latence d'entrée, boucle au repos du jeu, pic mémoire des transitions non mesurés.
+- **Suite** : LX-02, LX-03, LX-09, puis prototype LX-01 derrière une option du Lab, puis qualification sur matériel (LX-08). **Ni ADR ni version de schéma ajoutés.** Pendant l'étude, `claude/friendly-turing-fypf7f` est passée de `f827840` (révision auditée) à `f4a49b6` : elle a fusionné `main` et renuméroté ses décisions (ADR jusqu'à 0127, salle v54) ; un lot issu de cette étude qui ajoute un ADR ou une version de schéma part de cette branche, ou de `main` après sa fusion.
+
 ## 2026-12-07 — Fusion de main dans `claude/friendly-turing-fypf7f`
 
 - main (G1–G10, terminaux en messagerie, modes du robot, Resource Monitor, jeu autonome) est fusionné dans la branche de l'atelier Meshs et d'Animer.

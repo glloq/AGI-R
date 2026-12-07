@@ -51,7 +51,7 @@ describe('schéma des tracés (v55, v56)', () => {
 
   it('la salle ne vérifie que l’identifiant et le profil ; route-schema refuse le reste, sans le dessiner', () => {
     const shell = createClosedRoom('lines', 'Lignes', { width: 4, depth: 4, height: 2.4 });
-    // The room's own schema: an id and a profile (ADR 0130), the rest is read later.
+    // The room's own schema: an id and a profile (ADR 0131), the rest is read later.
     expect(roomSchema.safeParse({ ...shell, routes: [{ id: 'a', profile: 'floor-line', color: 'pink' }] }).success).toBe(true);
     expect(roomSchema.safeParse({ ...shell, routes: [{ profile: 'floor-line' }] }).success).toBe(false);
     expect(roomSchema.safeParse({ ...shell, routes: [{ id: 'A b', profile: 'floor-line' }] }).success).toBe(false);

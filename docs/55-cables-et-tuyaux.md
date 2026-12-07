@@ -1,6 +1,6 @@
 # 55 — Câbles et tuyaux : tracés en 3D sur le socle des lignes au sol
 
-Date : 2026-12-07. Statut : **lots T0 à T2, T3a et T3b implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; T3c reste à faire. Décision : [ADR 0130](adr/0130-cables-et-tuyaux.md) (accepté). Socle : [docs/54](54-lignes-au-sol.md) et [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
+Date : 2026-12-07. Statut : **lots T0 à T2, T3a et T3b implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; T3c reste à faire. Décision : [ADR 0131](adr/0131-cables-et-tuyaux.md) (accepté). Socle : [docs/54](54-lignes-au-sol.md) et [ADR 0129](adr/0129-traces-et-lignes-au-sol.md).
 
 Deuxième famille du système de **tracés**, après les lignes au sol (lots L0 à L3 faits). Les câbles et les tuyaux sont du **décor** dans un premier temps. Le format prévoit qu'un câble puisse plus tard montrer une liaison de signal (§ 8).
 
@@ -199,7 +199,7 @@ Un avertissement par tube, avec un point du passage barré. La scène du Lab n'e
 
 ## 7. Paquet du jeu : la validation des tracés hors du premier téléchargement
 
-Décidé avec l'auteur (voie B de l'étude, ADR 0130) :
+Décidé avec l'auteur (voie B de l'étude, ADR 0131) :
 
 - Le schéma de la salle (`room.ts`) n'accepte dans `routes` que des objets `{ id, profile }`, au plus 32.
 - Le schéma complet des trois profils est dans `content/route-schema.ts`. Il est lu avant tout usage d'un tracé :

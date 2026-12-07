@@ -15,9 +15,10 @@ const DIST = 'dist';
  * is the measure of the last lot, so that no change makes the game heavier without saying so:
  * lower it when a lot makes the game lighter, never raise it without an ADR.
  * 394 → 401: ADR 0127 (gestures and moods of R-01 merged into the game).
- * 401 → 402: ADR 0129 (schema and wiring of the floor lines merged into the game).
+ * 401 → 404: ADR 0128 (comic mode: outline and flat tones, in every room).
+ * 404 → 405: ADR 0130 (schema and wiring of the floor lines, +1 kB, merged after the comic mode).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 402 };
+export const GAME_BUDGET = { target: 350, ceiling: 405 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

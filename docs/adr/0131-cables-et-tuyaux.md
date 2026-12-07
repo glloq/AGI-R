@@ -1,6 +1,6 @@
-# ADR 0130 — Câbles et tuyaux : tubes générés, un appel de dessin, validation à la demande
+# ADR 0131 — Câbles et tuyaux : tubes générés, un appel de dessin, validation à la demande
 
-Date : 2026-12-07. Statut : **accepté** (décisions de l'auteur : voie B, palettes fermées, décor sans collision, demi-tubes plaqués). Lots T0 à T2, T3a et T3b implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel. Étude : [docs/55](../55-cables-et-tuyaux.md). Suite de l'[ADR 0128](0128-traces-et-lignes-au-sol.md) (lignes au sol).
+Date : 2026-12-07. Statut : **accepté** (décisions de l'auteur : voie B, palettes fermées, décor sans collision, demi-tubes plaqués). Lots T0 à T2, T3a et T3b implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel. Étude : [docs/55](../55-cables-et-tuyaux.md). Suite de l'[ADR 0129](0128-traces-et-lignes-au-sol.md) (lignes au sol).
 
 ## Contexte
 
@@ -11,7 +11,7 @@ Les lignes au sol (lots L0 à L3) ont posé le socle des tracés :
 
 On veut maintenant des câbles et des tuyaux qui courent sur toutes les surfaces, comme décor. Contraintes :
 - docs/03 : 20 i/s, vieux PC, appels de dessin comptés ;
-- premier téléchargement du jeu à 401,7 ko gz pour un plafond de 402 (ADR 0129), objectif 350.
+- premier téléchargement du jeu à 401,7 ko gz pour un plafond de 402 (ADR 0130), objectif 350.
 
 ## Décision
 

@@ -1,6 +1,6 @@
 # 54 — Lignes au sol : outil de tracé, bandes de couleur, évitement des meubles
 
-Date : 2026-12-07. Statut : **lots L0 à L4 implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; L4 fait avec le lot T2 des câbles et tuyaux (docs/55 § 7.1). Fusion avec main : schéma v55 (était v48), plafond du jeu ADR 0129. Décision : [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
+Date : 2026-12-07. Statut : **lots L0 à L4 implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; L4 fait avec le lot T2 des câbles et tuyaux (docs/55 § 7.1). Fusion avec main : schéma v55 (était v48), plafond du jeu ADR 0130. Décision : [ADR 0129](adr/0129-traces-et-lignes-au-sol.md).
 
 Première famille du système de **tracés** : lignes au sol d'abord, puis câbles, tuyaux et chemins de câbles qui reprendront le même socle. Pour l'instant, les lignes sont du **décor**. Le format prévoit qu'elles puissent devenir des indices ou des mécaniques plus tard, selon leur coût et leur rendu mesurés.
 
@@ -205,7 +205,7 @@ Le clic est refusé et la pastille devient rouge, avec « Ce point est sous « �
 
 | Module | Côté | Rôle |
 |---|---|---|
-| `content/room.ts`, `room-migrations.ts` | partagé | Schéma `routes` v55, migration v54 → v55. Depuis v56, la salle ne vérifie que `{ id, profile }` ; le schéma complet est dans `content/route-schema.ts`, à la demande (docs/55 § 7, ADR 0130) |
+| `content/room.ts`, `room-migrations.ts` | partagé | Schéma `routes` v55, migration v54 → v55. Depuis v56, la salle ne vérifie que `{ id, profile }` ; le schéma complet est dans `content/route-schema.ts`, à la demande (docs/55 § 7, ADR 0131) |
 | `rendering/floor-line-mesh.ts` | jeu (chargé à la demande) | Générateur pur, sans Three.js : rubans, tirets, hachures, flèches, relief ; plus tard la découpe sur les supports mobiles |
 | `rendering/floor-lines.ts` | jeu (chargé à la demande) | Maillage Three.js, matériau, morceaux rattachés aux supports |
 | `rendering/floor-lines-loader.ts` | jeu (premier téléchargement) | Chargement à la demande : `player.ts` (avant la visite, via `session.ts`) ; une session le charge si sa salle a des lignes |

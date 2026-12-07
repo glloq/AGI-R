@@ -4,7 +4,7 @@ import { routeSchema, ROUTE_LIMITS } from '../content/route-schema';
 
 /**
  * Loaded on demand: JSON Schema generation is only needed when an editor asks for it. The room
- * checks only the id and profile of its routes (ADR 0130); their full schema is put in here.
+ * checks only the id and profile of its routes (ADR 0131); their full schema is put in here.
  */
 export function roomJsonSchema() {
   const schema = toJSONSchema(roomDocumentSchema, { io: 'input' }) as { properties?: Record<string, unknown> };
