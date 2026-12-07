@@ -3,7 +3,8 @@ import { campaignRooms } from '../src/content/campaign';
 import { labCatalog, resolveLabScene } from '../src/content/lab-catalog';
 import { buildPresentation } from '../src/content/presentation';
 import { presentationSpecs, stationSource } from '../src/content/presentation-maps';
-import { roomSchema, type Entity, type Room } from '../src/content/room';
+import { type Entity, type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';
 
 const span = (entity: Entity, axis: 0 | 1 | 2) => [entity.position[axis] - entity.size[axis] / 2, entity.position[axis] + entity.size[axis] / 2] as const;

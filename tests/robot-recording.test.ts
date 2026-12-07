@@ -207,7 +207,7 @@ describe('trajet enregistré rejoué par le jeu', () => {
     const { World } = await import('../src/runtime/world');
     const { animatedRoom, prop, TICK } = await import('./animation-helpers');
     const { roomObstacles } = await import('../src/content/animation/robot-route-check');
-    const { roomSchema } = await import('../src/content/room');
+    const { roomSchema } = await import('../src/content/room-migrations');
     const crate = prop('crate', [0, 0.25, -1.6], [1.2, 0.5, 0.4], true);
     const base = roomSchema.parse(animatedRoom({ entities: [crate] }));
     // The author's hands: forward, left, forward, right, forward, a stop, a last turn on the spot.
@@ -246,7 +246,7 @@ describe('trajet enregistré rejoué par le jeu', () => {
     const { World } = await import('../src/runtime/world');
     const { animatedRoom, toggle, TICK } = await import('./animation-helpers');
     const { roomObstacles } = await import('../src/content/animation/robot-route-check');
-    const { roomSchema } = await import('../src/content/room');
+    const { roomSchema } = await import('../src/content/room-migrations');
     const base = roomSchema.parse(animatedRoom({ entities: [toggle('lever', [0.7, 0.5, -1.6])] }));
     const world = new World(base);
     const samples: DriveSample[] = [];

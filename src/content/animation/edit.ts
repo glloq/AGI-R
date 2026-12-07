@@ -1,5 +1,6 @@
 import { properties, type AnimationValue, type PropertyId } from './properties';
-import { GESTURE_LIMITS, gestureIdOf, type RobotGesture } from './gesture';
+import { GESTURE_LIMITS, type RobotGesture } from './gesture';
+import { gestureIdOf } from './gesture-edit';
 import { ANIMATION_LIBRARY_VERSION, ANIMATION_LIMITS, type AnimationCamera, type AnimationClip, type AnimationEvent, type AnimationLibrary, type Animations, type AnimationTrack, type RobotAction, type Stagger } from './schema';
 
 /**

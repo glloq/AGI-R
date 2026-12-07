@@ -8,7 +8,8 @@ import {
 } from '../src/content/model-manifest';
 import { createModelPiece, setKnownModels } from '../src/content/model-pieces';
 import { createPiece } from '../src/content/pieces';
-import { migrateRoom, ROOM_SCHEMA_VERSION, roomSchema } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { migrateRoom, readRoom, roomSchema } from '../src/content/room-migrations';
 import { analyseModel, findPartNode, ImportedModels, loadImportedModels, ModelRig } from '../src/rendering/imported-model';
 import { modelForBlender } from '../src/rendering/model-export';
 import { World } from '../src/runtime/world';
@@ -395,16 +396,16 @@ test('paquet de salle v2 : les modèles voyagent avec la salle, vérifiés à la
   expect(bundle.version).toBe(2);
   expect(bundle.models?.map(model => model.id)).toEqual([ID]);
   expect(missingModels).toEqual([]);
-  const read = unpackRoomBundle(JSON.parse(JSON.stringify(bundle)));
+  const read = unpackRoomBundle(JSON.parse(JSON.stringify(bundle)), readRoom);
   expect(read.models).toHaveLength(1);
   expect(Buffer.from(read.models[0]!.bytes).equals(Buffer.from(bytes))).toBe(true);
   expect(read.models[0]!.manifest.label).toBe('Borne');
   expect(packRoomBundle(parsed, []).missingModels).toEqual([ID]);
   // Not used by the room, not a GLB, a broken manifest: refused before anything is stored.
-  expect(() => unpackRoomBundle({ ...bundle, models: [{ ...bundle.models![0]!, id: 'mdl-ffffffffffffffff' }] })).toThrow(/pas utilisé/);
-  expect(() => unpackRoomBundle({ ...bundle, models: [{ ...bundle.models![0]!, data: toBase64(new Uint8Array(32)) }] })).toThrow(/GLB/);
-  expect(() => unpackRoomBundle({ ...bundle, models: [{ ...bundle.models![0]!, manifest: { version: 1 } }] })).toThrow();
+  expect(() => unpackRoomBundle({ ...bundle, models: [{ ...bundle.models![0]!, id: 'mdl-ffffffffffffffff' }] }, readRoom)).toThrow(/pas utilisé/);
+  expect(() => unpackRoomBundle({ ...bundle, models: [{ ...bundle.models![0]!, data: toBase64(new Uint8Array(32)) }] }, readRoom)).toThrow(/GLB/);
+  expect(() => unpackRoomBundle({ ...bundle, models: [{ ...bundle.models![0]!, manifest: { version: 1 } }] }, readRoom)).toThrow();
   const { models: _models, ...v1 } = bundle;
   void _models;
-  expect(unpackRoomBundle({ ...v1, version: 1 }).missingModels).toEqual([ID]);
+  expect(unpackRoomBundle({ ...v1, version: 1 }, readRoom).missingModels).toEqual([ID]);
 });

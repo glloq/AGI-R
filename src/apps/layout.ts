@@ -37,6 +37,22 @@ export function soundEnabled(on?: boolean): boolean {
   return on ?? true;
 }
 
+const typingKey = 'agi-r-terminal-typing';
+
+/**
+ * Text of the terminals written letter by letter (on unless the player turned it off; docs/50:
+ * in « Réglages », no longer a button of each session). Same key as before: a choice is kept.
+ */
+export function terminalTyping(on?: boolean): boolean {
+  try {
+    if (on === undefined) return localStorage.getItem(typingKey) !== 'off';
+    localStorage.setItem(typingKey, on ? 'on' : 'off');
+  } catch {
+    // Storage refused: the choice lasts for this page only.
+  }
+  return on ?? true;
+}
+
 const reducedKey = 'agi-r-reduced-motion';
 let reduced: boolean | undefined;
 
@@ -105,6 +121,7 @@ export const profileField = `<label>Profil <select data-profile>
 const PREFERENCES = [
   { data: 'show-metrics', label: 'Afficher les mesures (images par seconde, appels de rendu)', value: showMetrics },
   { data: 'sound', label: 'Sons (commandes, portes, plaques, réponses)', value: soundEnabled },
+  { data: 'terminal-typing', label: 'Texte des terminaux lettre par lettre (un clic ou Espace l’affiche d’un coup)', value: terminalTyping },
   { data: 'reduced-motion', label: 'Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)', value: reducedAnimations },
   { data: 'adaptive-resolution', label: 'Résolution adaptative (sur une machine lente : moins de netteté plutôt que moins d’images)', value: adaptiveResolution },
 ] as const;
@@ -173,6 +190,28 @@ export function download(name: string, content: BlobPart, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function fillSceneOptions(select: HTMLSelectElement, scenes: readonly { key: string; label: string }[]) {
-  for (const { key, label } of scenes) select.add(new Option(label, key));
+/** Scenes in labelled groups (`<optgroup>`), in the order given. */
+export function fillGroupedOptions(select: HTMLSelectElement, groups: readonly { label: string; scenes: readonly { key: string; label: string }[] }[]) {
+  for (const group of groups) {
+    const element = document.createElement('optgroup');
+    element.label = group.label;
+    for (const { key, label } of group.scenes) element.append(new Option(label, key));
+    select.append(element);
+  }
+}
+
+/**
+ * Makes sure the select can show `key`: a scene opened by its link but not offered in the list is
+ * added, alone, under « Ouverte par lien », so the select never shows another scene than the one running.
+ */
+export function ensureSceneOption(select: HTMLSelectElement, scene: { key: string; label: string } | undefined) {
+  if (!scene || [...select.options].some(option => option.value === scene.key)) return;
+  let group = select.querySelector<HTMLOptGroupElement>('optgroup[data-linked]');
+  if (!group) {
+    group = document.createElement('optgroup');
+    group.label = 'Ouverte par lien';
+    group.dataset.linked = '';
+    select.append(group);
+  }
+  group.append(new Option(scene.label, scene.key));
 }

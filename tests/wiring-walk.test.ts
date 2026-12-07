@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { mechanismNames } from '../src/content/inspector-profile';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { refusal, wiringGraph } from '../src/content/wiring-graph';
 import { familyOf, nodeHelp, stepNode, wireTargets, wiresOf } from '../src/content/wiring-walk';
 import { animatedRoom, light, logic, toggle } from './animation-helpers';

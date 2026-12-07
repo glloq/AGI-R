@@ -4,9 +4,10 @@ import { createClosedRoom } from '../src/content/room-builder';
 import type { Entity } from '../src/content/room';
 import { contactPatches, patchGeometry, robotCastShadow, standingDecor, staysPut } from '../src/rendering/contact-shadows';
 import { castsShadow, markStanding } from '../src/rendering/casts-shadow';
-import { kitAssetIds, kitAssets } from '../src/content/asset-kit';
+import { kitAssetIds } from '../src/content/asset-kit';
+import { kitAssets } from '../src/content/kit-catalog';
 import { kitFootprint } from '../src/rendering/kit/footprint';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 
 const shell = createClosedRoom('c', 'Ombres', { width: 5, depth: 5, height: 2.5 }).entities;
 const box = (id: string, position: Entity['position'], size: Entity['size'], extra: Partial<Entity> = {}): Entity =>

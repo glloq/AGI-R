@@ -1,21 +1,25 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 54,
   "id": "slider-lab",
   "title": "Coulisse et sélecteur",
-  "spawn": [0.0,0.0,1.7],
+  "spawn": [0,0,1.7],
   "entities": [
-    {"id":"floor","label":"Sol","position":[0.0,-0.075,0.0],"size":[6.0,0.15,6.0],"color":"#263c48","solid":false},
-    {"id":"wall-left","label":"Mur ouest","position":[-3.0,1.2,0.0],"size":[0.125,2.4,6.0],"color":"#426370","solid":true,"finish":"industrial-wall"},
-    {"id":"wall-right","label":"Mur est","position":[3.0,1.2,0.0],"size":[0.125,2.4,6.0],"color":"#426370","solid":true,"finish":"industrial-wall"},
-    {"id":"wall-back","label":"Mur sud","position":[0.0,0.25,3.0],"size":[6.0,0.5,0.125],"color":"#426370","solid":true,"finish":"industrial-wall"},
-    {"id":"wall-front","label":"Mur nord","position":[0.0,1.2,-3.0],"size":[6.0,2.4,0.125],"color":"#426370","solid":true,"finish":"industrial-wall"},
-    {"id":"partition-left","label":"Cloison","position":[-1.85,0.5,-0.9],"size":[2.3,1.0,0.16],"color":"#527984","solid":true,"finish":"industrial-wall"},
-    {"id":"partition-right","label":"Cloison","position":[1.85,0.5,-0.9],"size":[2.3,1.0,0.16],"color":"#527984","solid":true,"finish":"industrial-wall"},
-    {"id":"gate","label":"Porte de test","position":[0.0,0.5,-0.9],"size":[1.4,1.0,0.15],"color":"#dd8050","solid":true,"mechanism":{"type":"slider","travel":[0,1.1,0],"radians":1.5707963267948966}},
-    {"id":"indicator","label":"Voyant","position":[0.0,1.125,-0.9],"size":[0.225,0.13,0.18],"color":"#56d9ac","solid":false,"mechanism":{"type":"lamp"}},
+    {"id":"floor","label":"Sol","position":[0,-0.075,0],"size":[6,0.15,6],"color":"#263c48","solid":false},
+    {"id":"wall-left","label":"Mur ouest","position":[-3,1.2,0],"size":[0.125,2.4,6],"color":"#426370","solid":true,"finish":"industrial-wall"},
+    {"id":"wall-right","label":"Mur est","position":[3,1.2,0],"size":[0.125,2.4,6],"color":"#426370","solid":true,"finish":"industrial-wall"},
+    {"id":"wall-back","label":"Mur sud","position":[0,0.25,3],"size":[6,0.5,0.125],"color":"#426370","solid":true,"finish":"industrial-wall"},
+    {"id":"wall-front","label":"Mur nord","position":[0,1.2,-3],"size":[6,2.4,0.125],"color":"#426370","solid":true,"finish":"industrial-wall"},
+    {"id":"partition-left","label":"Cloison","position":[-1.85,0.5,-0.9],"size":[2.3,1,0.16],"color":"#527984","solid":true,"finish":"industrial-wall"},
+    {"id":"partition-right","label":"Cloison","position":[1.85,0.5,-0.9],"size":[2.3,1,0.16],"color":"#527984","solid":true,"finish":"industrial-wall"},
+    {"id":"gate","label":"Porte de test","position":[0,0.5,-0.9],"size":[1.4,1,0.15],"color":"#dd8050","solid":true,"mechanism":{"type":"slider","travel":[0,1.1,0],"positions":{"table":[0,50,100,100,100,100,100,100]}}},
+    {"id":"indicator","label":"Voyant","position":[0,1.125,-0.9],"size":[0.225,0.13,0.18],"color":"#56d9ac","solid":false,"mechanism":{"type":"lamp"}},
     {"id":"crank","label":"Manivelle de la coulisse","position":[0,0.4,1.1],"size":[0.3,0.1,0.1],"color":"#eeae61","solid":false,"mechanism":{"type":"crank","stops":8,"axis":"z"}},
     {"id":"selector","label":"Commande de retour","position":[-0.65,0.4,1.1],"size":[0.2,0.2,0.15],"color":"#eeae61","solid":false,"mechanism":{"type":"switch","initial":false}},
-    {"id":"routing","label":"Sélecteur de source","position":[0.75,1.2,-0.9],"size":[0.1,0.1,0.1],"color":"#eeae61","solid":false,"mechanism":{"type":"angle-select"}}
+    {"id":"routing","label":"Sélecteur de source","position":[0.75,1.2,-0.9],"size":[0.1,0.1,0.1],"color":"#eeae61","solid":false,"mechanism":{"type":"number-select"}}
   ],
-  "links": [{"from":"crank","to":"routing","input":"a"},{"from":"selector","to":"routing","input":"select"},{"from":"routing","to":"gate","input":"in"}]
+  "links": [
+    {"from":"crank","to":"routing","input":"a"},
+    {"from":"selector","to":"routing","input":"select"},
+    {"from":"routing","to":"gate","input":"in"}
+  ]
 }

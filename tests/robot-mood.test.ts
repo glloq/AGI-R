@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import fixture from '../src/content/reference.json';
 import { idleDelay, IDLE_DELAY } from '../src/content/level-settings';
-import { migrateRoom, ROOM_SCHEMA_VERSION, roomSchema } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import {
   EDGE_DROP, LOW_BATTERY, MOOD_BLEND, MOOD_DURATIONS, moodPose, NEUTRAL_MOOD, reactionForAction, RobotMood, type MoodFacts, type MoodId, type MoodPose,
 } from '../src/runtime/robot-mood';

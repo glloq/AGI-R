@@ -19,7 +19,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { TICK_SECONDS } from '../../src/core/clock';
 import { createClosedRoom } from '../../src/content/room-builder';
-import { roomSchema, type Room } from '../../src/content/room';
+import { type Room } from '../../src/content/room';
+import { roomSchema } from '../../src/content/room-migrations';
 import { World } from '../../src/runtime/world';
 import { loadLabScenes } from '../../tests/lab-scenes';
 

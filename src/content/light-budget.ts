@@ -1,19 +1,15 @@
 import type { Entity } from './room';
 import type { LampShadowRule } from './engine-settings';
+import { GRAPHICS_PROFILES, type GraphicsProfile } from '../core/graphics-profiles';
 
-export type LightProfile = 'eco' | 'normal' | 'fluid';
+export type LightProfile = GraphicsProfile;
 
 /**
  * Budgets of docs/03-performance.md: dynamic lights and shadow-casting lights per profile. The
  * robot head lamp is one dynamic light. Shadow slots go, in order, to the clue spots (always),
  * the room lights that ask for a shadow, the overhead sun, then the robot lamp (ADR 0016).
  */
-export const LIGHT_BUDGET: Record<LightProfile, { dynamic: number; shadows: number; map: number }> = {
-  // Eco keeps one room light beside the head lamp: a room lit by a single lamp stays playable.
-  eco: { dynamic: 2, shadows: 1, map: 512 },
-  normal: { dynamic: 3, shadows: 2, map: 1024 },
-  fluid: { dynamic: 6, shadows: 3, map: 1024 },
-};
+export const LIGHT_BUDGET: Readonly<Record<LightProfile, { readonly dynamic: number; readonly shadows: number; readonly map: number }>> = GRAPHICS_PROFILES;
 
 /**
  * Lamps the fixed path lights at once, in every profile: the size of its uniform arrays, so

@@ -1,5 +1,6 @@
 import { createClosedRoom } from './room-builder';
-import { roomSchema, type Room } from './room';
+import { type Room } from './room';
+import { roomSchema } from './room-migrations';
 
 /**
  * Poussée au contact (ADR 0086): R-01 pushes a block by driving into it, slowed down, or by one

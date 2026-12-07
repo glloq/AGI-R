@@ -1,11 +1,12 @@
 import { reportBoot } from '../loading/browser';
-import { roomSchema } from '../content/room';
+import { roomSchema } from '../content/room-migrations';
 import { importRoomModel, type RoomModel } from '../rendering/glb';
 import type { KitPack } from '../rendering/kit/pack';
 import { layout } from './layout';
 import { startSession } from './session';
 import { readStudioDraft } from './studio-draft';
 import { modelCache } from './active-models';
+import { readAuthorModel } from './author-sources';
 
 export function mount(host: HTMLElement) {
   const stage = layout(host, 'Essai de salle', 'Test Studio', `
@@ -22,7 +23,7 @@ export function mount(host: HTMLElement) {
   let kit: KitPack | undefined;
   let disposed = false;
   const lifetime = new AbortController();
-  const models = modelCache(lifetime.signal);
+  const models = modelCache(lifetime.signal, readAuthorModel);
   profile.onchange = () => session?.setProfile(profile.value);
   stage.addEventListener('diagnostic', () => { trace.textContent = session?.trace.join('\n') ?? ''; });
 

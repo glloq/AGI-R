@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { createPiece } from '../src/content/pieces';
 import { combine, connect, disconnect, findNodes, inputPoint, outputPoint, refusal, signalPath, wireText, wiringGraph, WIRING } from '../src/content/wiring-graph';
 import { animatedRoom, light, logic, toggle } from './animation-helpers';

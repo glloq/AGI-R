@@ -103,8 +103,13 @@ Résolution : `valeur = room ?? campagne ?? 'start'` ; `off` → indisponible ; 
 
 Résolution une fois à l'entrée de salle et à chaque installation, jamais par frame. Le HUD et les raccourcis suivent l'état effectif ; une capacité non encore débloquée affiche un motif court (« Module saut non installé »).
 
+**Modes du robot (2026-12-06, [ADR 0092](adr/0092-modes-du-robot.md)).**
+- `settings.robotModes = { allowed, start? }` (v44) : tank compact (tête rentrée, robot à 28 cm, vue robot en tangage seul), tank debout (le robot actuel, par défaut), humanoïde (yeux à 76 cm). Absent : le tank debout seul.
+- Deux modes ou plus : un sélecteur d'icônes en haut à gauche, avant la barre des capacités (touche M, clic). Un changement est refusé s'il n'y a pas la place de se redresser.
+- Les modèles 3D définitifs des modes restent à faire ; en attendant, le cou télescopique porte la tête à la hauteur du mode.
+
 **HUD des capacités et états dynamiques (2026-12-05, [ADR 0087](adr/0087-hud-des-capacites.md)).**
-- Une barre d'icônes en bas à gauche montre chaque capacité connue : disponible, active, désactivée, défaillante, verrouillée (cadenas). L'infobulle donne le nom, l'état et la touche.
+- Une barre d'icônes en haut à gauche montre seulement les capacités que le niveau propose (« Dès le début », « Par disquette », ou en panne au départ) et que le joueur connaît : disponible, active, coupée (gris), défaillante, verrouillée (cadenas). « Défaut » laisse la capacité utilisable sans l'afficher ; « Désactivée » la retire de la barre. L'infobulle donne le nom, l'état et la touche (révision du 2026-12-06).
 - `settings.capabilityStates.<id>` (`hidden`, `faulty`, v40) règle les états de départ.
 - L'action de réaction « Capacité du robot » (`do: 'capability'` : faire connaître, cacher, mettre en panne, réparer, couper, rétablir, installer) les change en jeu.
 - Une panne ou une coupure est refusée à son point d'autorité, comme `off`, qui reste prioritaire.

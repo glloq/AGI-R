@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import { capabilityIds } from '../content/level-settings';
+import { robotModeIds, type RobotModeId } from '../content/robot-modes';
 import { capabilityStatesSchema } from './capabilities';
 import { projectorSchema, type PhotoContent, type ProjectorChange } from './robot-projector';
 import { reactionStateSchema } from './reactions';
@@ -52,7 +53,11 @@ export const worldSnapshotSchema = z.strictObject({
   elevators: z._default(z.record(id, z.strictObject({
     offset: positive, direction: z.union([z.literal(-1), z.literal(0), z.literal(1)]), wait: positive,
   })), {}),
-  body: z._default(z.strictObject({ head: finite, lamp: z.boolean(), charge: z.nullable(positive), aim: z.optional(z.tuple([finite, finite, finite])) }), { head: 0, lamp: false, charge: null }),
+  body: z._default(z.strictObject({
+    head: finite, lamp: z.boolean(), charge: z.nullable(positive), aim: z.optional(z.tuple([finite, finite, finite])),
+    /** Robot mode (v44, ADR 0092); absent: the tall tank. */
+    mode: z.optional(z.enum(robotModeIds)),
+  }), { head: 0, lamp: false, charge: null }),
   /** Fixed photo projectors: the floppy in each slot (null: empty); absent without projectors. */
   photoProjectors: z.optional(z.record(id, z.nullable(id))),
   /** AGI-R consoles (power, floppy slot); times are world seconds, -1 for never. */
@@ -132,6 +137,8 @@ export type WorldAction =
   | { readonly type: 'answer'; readonly entity: string; readonly text: string }
   /** Neck up or down by one step (refused if the head would hit something). */
   | { readonly type: 'head'; readonly direction: -1 | 1 }
+  /** Takes another robot mode allowed by the level (ADR 0092); refused if rising would hit something. */
+  | { readonly type: 'mode'; readonly mode: RobotModeId }
   | { readonly type: 'lamp' }
   /** Head aim (radians: yaw, pitch, roll), clamped to its limits: camera, lamp and projector follow it. */
   | { readonly type: 'aim'; readonly yaw: number; readonly pitch: number; readonly roll: number }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
-import { roomSchema, type Room } from '../src/content/room';
+import { type Room } from '../src/content/room';
+import { readRoom, roomSchema } from '../src/content/room-migrations';
 import { fromBase64, isRoomBundle, packRoomBundle, textureIdsOf, toBase64, unpackRoomBundle } from '../src/content/room-bundle';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3]);
@@ -39,7 +40,7 @@ describe('salle + images (E7)', () => {
     expect(isRoomBundle(bundle)).toBe(true);
     expect(bundle.images.map(image => image.id)).toEqual([A]);
     expect(missing).toEqual([B]);
-    const read = unpackRoomBundle(JSON.parse(JSON.stringify(bundle)));
+    const read = unpackRoomBundle(JSON.parse(JSON.stringify(bundle)), readRoom);
     expect(read.room.id).toBe('bundle');
     expect(read.images[0]!.bytes).toEqual(PNG);
     expect(read.missing).toEqual([B]);
@@ -47,10 +48,10 @@ describe('salle + images (E7)', () => {
 
   it('refuse un fichier altéré : format, image non utilisée, type inconnu, salle invalide', () => {
     const { bundle } = packRoomBundle(room(), [{ id: A, label: 'Sol', bytes: PNG }]);
-    expect(() => unpackRoomBundle({ ...bundle, version: 3 })).toThrow();
-    expect(() => unpackRoomBundle({ ...bundle, images: [{ id: 'tex-1111111111111111', label: 'X', data: toBase64(PNG) }] })).toThrow(/pas utilisée/);
-    expect(() => unpackRoomBundle({ ...bundle, images: [{ id: A, label: 'Sol', data: toBase64(new Uint8Array([1, 2, 3, 4])) }] })).toThrow(/PNG, JPEG ou WebP/);
-    expect(() => unpackRoomBundle({ ...bundle, room: { ...bundle.room as object, entities: 'non' } })).toThrow();
+    expect(() => unpackRoomBundle({ ...bundle, version: 3 }, readRoom)).toThrow();
+    expect(() => unpackRoomBundle({ ...bundle, images: [{ id: 'tex-1111111111111111', label: 'X', data: toBase64(PNG) }] }, readRoom)).toThrow(/pas utilisée/);
+    expect(() => unpackRoomBundle({ ...bundle, images: [{ id: A, label: 'Sol', data: toBase64(new Uint8Array([1, 2, 3, 4])) }] }, readRoom)).toThrow(/PNG, JPEG ou WebP/);
+    expect(() => unpackRoomBundle({ ...bundle, room: { ...bundle.room as object, entities: 'non' } }, readRoom)).toThrow();
     expect(isRoomBundle(room())).toBe(false);
   });
 });

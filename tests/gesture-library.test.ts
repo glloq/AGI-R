@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { GESTURE_LIMITS, gestureSchema, gestureTemplates, type RobotGesture } from '../src/content/animation/gesture';
+import { GESTURE_LIMITS, gestureSchema, type RobotGesture } from '../src/content/animation/gesture';
+import { gestureTemplates } from '../src/content/animation/gesture-edit';
 import { GESTURE_LIBRARY_LIMIT, gestureFromLibrary, keepGesture, readGestureRecords, type GestureRecord } from '../src/content/animation/gesture-library';
 
 /** « Mes gestes » (docs/36 § 12.10): R-01's gestures kept in the browser, put in any room. */
@@ -48,7 +49,7 @@ describe('Mes gestes', () => {
 });
 
 test('l’identifiant d’un geste garde les ligatures (« œ » → « oe »)', async () => {
-  const { gestureIdOf } = await import('../src/content/animation/gesture');
+  const { gestureIdOf } = await import('../src/content/animation/gesture-edit');
   expect(gestureIdOf('Clin d’œil', new Set())).toBe('clin-d-oeil');
   expect(gestureIdOf('Cœur ÆTHER straße', new Set())).toBe('coeur-aether-strasse');
 });

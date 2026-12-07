@@ -7,7 +7,7 @@ async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Salle JSON' }).click();
+  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
@@ -70,8 +70,17 @@ test('Lab : « Moteur & performances » règle le filtrage des ombres sans compi
 
   // Soft shadows required: same shaders, another uniform; the level check warns about the cost.
   await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
-  await page.waitForTimeout(300);
-  const programs = await page.evaluate(() => (window as unknown as { __programs: { programs: number } }).__programs.programs);
+  // The edit view still compiles the two marking materials of the scene a second or two after it
+  // is drawn (without any setting change): count once the number of programs has stopped moving,
+  // so that only what the setting compiles is measured.
+  const count = () => page.evaluate(() => (window as unknown as { __programs: { programs: number } }).__programs.programs);
+  let programs = await count();
+  await expect.poll(async () => {
+    const seen = programs;
+    await page.waitForTimeout(1500);
+    programs = await count();
+    return programs === seen;
+  }, { timeout: 20_000 }).toBe(true);
   await dialog.locator('[data-engine-setting="softShadows"]').selectOption('required');
   await expect(canvas).toHaveAttribute('data-shadow-filter', 'soft');
   await expect(shadows.getByRole('row', { name: /^Filtrage/ }).getByRole('cell')).toHaveText(['doux (5 lectures)', 'doux (5 lectures)', 'doux (5 lectures)']);

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { AnimationClip, AnimationTrack } from '../src/content/animation/schema';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { duplicateMontage, removeBlocks } from '../src/content/wiring-copy';
 import { editField, sentenceAt } from '../src/content/wiring-edit';
 import { ruleSentences, sentenceFields } from '../src/content/wiring-reading';

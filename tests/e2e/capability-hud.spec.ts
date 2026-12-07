@@ -6,13 +6,14 @@ async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Salle JSON' }).click();
+  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
 }
 
-const START = 'gripper:available camera:locked projector:available lamp:faulty photoMemory:available jump:disabled notebook:available';
+// Only what the level offers: the zoom is offered but unknown, the jump forbidden, the rest default.
+const START = 'gripper:available camera:locked lamp:faulty';
 
 test('jeu : états au départ, infobulle, refus expliqué, terminal qui installe ; aucune écriture au repos', async ({ page }) => {
   await page.goto('./?page=sandbox&scene=capacites');
@@ -22,20 +23,22 @@ test('jeu : états au départ, infobulle, refus expliqué, terminal qui installe
   await expect(bar).toBeVisible();
   await expect(bar).toHaveAttribute('aria-label', 'Capacités du robot');
   await expect(canvas).toHaveAttribute('data-capabilities', START);
-  // Unknown: not in the bar. Locked: a padlock. One sprite for every glyph.
+  // Unknown or forbidden or not offered: not in the bar. Locked: a padlock. One sprite for every glyph.
   await expect(bar.locator('[data-capability="zoom"]')).toBeHidden();
+  await expect(bar.locator('[data-capability="jump"]')).toBeHidden();
+  await expect(bar.locator('[data-capability="notebook"]')).toBeHidden();
   await expect(bar.locator('[data-capability="camera"] .capability-lock')).toBeVisible();
   await expect(bar.locator('[data-capability="lamp"] .capability-lock')).toBeHidden();
   await expect(page.locator('#agir-capability-sprite')).toHaveCount(1);
-  await expect(page.locator('#agir-capability-sprite symbol')).toHaveCount(11);
+  await expect(page.locator('#agir-capability-sprite symbol')).toHaveCount(13);
   const box = await bar.locator('[data-capability="lamp"] .capability-glyph').boundingBox();
   expect(box!.width).toBeGreaterThanOrEqual(28);
   expect(box!.width).toBeLessThanOrEqual(32);
-  // Bottom left of the view.
+  // Top left of the view.
   const stage = (await page.locator('.stage').boundingBox())!;
   const area = (await bar.boundingBox())!;
   expect(area.x - stage.x).toBeLessThan(40);
-  expect(stage.y + stage.height - (area.y + area.height)).toBeLessThan(40);
+  expect(area.y - stage.y).toBeLessThan(40);
 
   // Hover: name, state, why, keys.
   const lamp = bar.locator('[data-capability="lamp"]');
@@ -44,8 +47,8 @@ test('jeu : états au départ, infobulle, refus expliqué, terminal qui installe
   await expect(lamp.locator('.capability-tip')).toBeVisible();
   await expect(lamp.locator('.capability-tip')).toHaveText(/Lampe.*Défaillante.*En panne.*Touche : F/);
   await expect(lamp).toHaveAttribute('aria-label', 'Lampe : défaillante');
-  await bar.locator('[data-capability="jump"]').hover();
-  await expect(bar.locator('[data-capability="jump"] .capability-tip')).toHaveText(/Saut.*Désactivée.*Interdite dans cette salle.*Touche : Espace/);
+  await bar.locator('[data-capability="camera"]').hover();
+  await expect(bar.locator('[data-capability="camera"] .capability-tip')).toHaveText(/Appareil photo.*Verrouillée.*Module à installer.*Touche : A puis E/);
 
   // The bar is written on changes only: nothing between them, whatever the frames do.
   await canvas.focus();
@@ -98,14 +101,16 @@ test('Lab : « Réglages niveau » règle les états de départ, l’essai les m
   await expect(block.locator('[data-capability-icon="zoom"]')).toHaveAttribute('data-state', 'hidden');
   await expect(block.locator('[data-capability-icon="camera"]')).toHaveAttribute('data-state', 'locked');
   await expect(block.locator('[data-capability-state="lamp"]')).toHaveText('Au départ : en panne');
-  // Repair the lamp at the start, hide the notebook.
+  // Left to default: usable, not in the bar.
+  await expect(block.locator('[data-capability-icon="notebook"]')).toHaveAttribute('data-state', 'hidden');
+  // Repair the lamp at the start, hide the gripper.
   await block.locator('[data-capability-flag="lamp.faulty"]').uncheck();
   await expect(block.locator('[data-capability-icon="lamp"]')).toHaveAttribute('data-state', 'available');
-  await block.locator('[data-capability-flag="notebook.hidden"]').check();
-  await expect(block.locator('[data-capability-icon="notebook"]')).toHaveAttribute('data-state', 'hidden');
+  await block.locator('[data-capability-flag="gripper.hidden"]').check();
+  await expect(block.locator('[data-capability-icon="gripper"]')).toHaveAttribute('data-state', 'hidden');
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const room = await downloadRoom(page);
-  expect(room.settings.capabilityStates).toEqual({ zoom: { hidden: true }, notebook: { hidden: true } });
+  expect(room.settings.capabilityStates).toEqual({ zoom: { hidden: true }, gripper: { hidden: true } });
 
   // The reaction that repairs the lamp reads as a sentence in « Automatiser ».
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
@@ -120,8 +125,8 @@ test('Lab : « Réglages niveau » règle les états de départ, l’essai les m
   await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
   await dialog.getByRole('button', { name: 'Tester le niveau' }).click();
   await expect(dialog).toBeHidden();
-  await expect(canvas).toHaveAttribute('data-capabilities', 'gripper:available camera:locked projector:available lamp:available photoMemory:available jump:disabled');
-  await expect(page.locator('[data-capability-hud] [data-capability="notebook"]')).toBeHidden();
+  await expect(canvas).toHaveAttribute('data-capabilities', 'camera:locked lamp:available');
+  await expect(page.locator('[data-capability-hud] [data-capability="gripper"]')).toBeHidden();
   await canvas.focus();
   await page.keyboard.press('f');
   await expect(page.locator('[data-capability-hud] [data-capability="lamp"]')).toHaveAttribute('data-state', 'active');

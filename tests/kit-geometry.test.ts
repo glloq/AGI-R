@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { kitAssetIds, kitAssets, kitColors, type KitAssetId } from '../src/content/asset-kit';
+import { kitAssetIds, kitColors, type KitAssetId } from '../src/content/asset-kit';
+import { kitAssets } from '../src/content/kit-catalog';
 import { buildKitAsset, kitSoups } from '../src/rendering/kit/build';
 import { Mesher } from '../src/rendering/kit/mesher';
 import { hiddenTriangles } from '../src/rendering/kit/solids';

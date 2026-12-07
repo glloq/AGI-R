@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { roomSchema, type Room } from '../src/content/room';
+import { type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { addElement, setProgram } from '../src/content/terminal-edit';
 import { addRecipe, recipeChoices, RECIPE_GROUP } from '../src/content/terminal-recipes';
 import { terminalsLabRoom } from '../src/content/terminals-lab';

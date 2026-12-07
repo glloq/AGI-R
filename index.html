@@ -3,7 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AGI-R</title>
+  <title>AGI-R · R-01</title>
+  <script>
+    // Former links of the Studio and the Lab (`?page=…`, `?scene=…`, `#/lab`…) now live under studio/
+    // (ADR 0101 DP10, lot G10): the game is at the root of the site.
+    if (/[?&](page|scene|edit)=/.test(location.search) || location.hash.startsWith('#/')) location.replace('studio/' + location.search + location.hash);
+  </script>
   <style>
     /* Boot screen (docs/14-adaptive-loading.md § 8), inline so that it is painted before the runtime
        is imported. Full screen with the animated V5 logo at the first start of the document only;
@@ -128,6 +133,6 @@
     <button type="button" data-boot-retry hidden>Réessayer</button>
   </section>
   <main id="app"></main>
-  <script type="module" src="/src/main.ts"></script>
+  <script type="module" src="/src/game.ts"></script>
 </body>
 </html>

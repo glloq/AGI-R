@@ -1,5 +1,6 @@
 import { createClosedRoom } from './room-builder';
-import { roomSchema, type Room } from './room';
+import { type Room } from './room';
+import { roomSchema } from './room-migrations';
 
 /**
  * Programmable terminals (docs/47, ADR 0088): the scene the Lab, the tests and the guide share.
@@ -56,7 +57,7 @@ export function terminalsLabRoom(): Room {
     ],
     terminals: [
       {
-        id: 'maintenance', entity: 'console-main', label: 'Maintenance', template: 'maintenance', mode: 'hybrid', idleFace: 'neutral',
+        id: 'maintenance', entity: 'console-main', label: 'Maintenance', template: 'maintenance', mode: 'hybrid', idleFace: 'neutral', theme: 'chat-green',
         help: { mode: 'mixed', text: 'TERMINAL DE MAINTENANCE — SECTEUR 3' },
         greeting: [
           say('first', 'Bonjour R-01. Je suis le terminal de maintenance. Tapez help.', { if: { count: 'visits', compare: 'equal', value: 1 }, face: 'happy', priority: 10 }),
@@ -129,6 +130,17 @@ export function terminalsLabRoom(): Room {
             response: say('refused', 'La porte a refusé l’ouverture (sécurité).', { face: 'error' }) },
           { id: 'disk', label: 'Disquette insérée', on: { on: 'message', message: 'disquette-maintenance' }, strategy: 'interrupt', priority: 5,
             response: say('disk', 'Disquette de maintenance détectée : diagnostic disponible.', { face: 'surprised' }) },
+        ],
+        // Threads of discussion (docs/49): told when the room says so, built from reusable blocks.
+        blocks: [
+          { id: 'door-done', label: 'Porte ouverte avec autorisation', if: { all: [{ memory: 'access', is: true }, { memory: 'door-open', is: true }] } },
+        ],
+        topics: [
+          { id: 'door-opened', label: 'La porte est ouverte', group: 'Porte de maintenance', when: 'live', if: { block: 'door-done', is: true },
+            response: say('opened', 'Porte de maintenance ouverte. Il reste le diagnostic.', { face: 'complete' }) },
+          { id: 'diag-reminder', label: 'Rappel du diagnostic', group: 'Porte de maintenance', when: 'connection', priority: 5,
+            if: { all: [{ topic: 'door-opened', told: true }, { command: 'diag', used: false }] },
+            response: say('reminder', 'Rappel : le diagnostic attend la disquette de maintenance.', { face: 'curious' }) },
         ],
         approach: { distance: 0.55 },
       },

@@ -219,7 +219,10 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 
 /* AGI-R Studio: catalogue | 3D view | inspector. */
 main.is-studio { max-width: none; padding: 12px 16px; }
-.studio-top { margin-bottom: 10px; }
+.studio-top { margin-bottom: 4px; }
+/* Resource Monitor (docs/51): one line under the header, its height reserved before its code
+   loads so that the view never moves; the rest of its style comes with it (resource-monitor.css). */
+.resource-bar { position: relative; height: 18px; margin-bottom: 6px; }
 .studio-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .studio-top [data-edit-mode][aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
 /* Header, left to right (docs/41 § 4.1): brand, the file box (scene name with Annuler / Rétablir
@@ -264,7 +267,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .studio-shell[data-hide-left][data-hide-right] .studio-body { grid-template-columns: 0 0 minmax(0, 1fr) 0 0; }
 .studio-shell[data-hide-left] [data-panel="left"], .studio-shell[data-hide-left] [data-splitter="left"],
 .studio-shell[data-hide-right] [data-panel="right"], .studio-shell[data-hide-right] [data-splitter="right"] { display: none; }
-.studio-left, .studio-right { max-height: calc(100vh - 86px); overflow: auto; padding: 12px; min-width: 0; }
+.studio-left, .studio-right { max-height: calc(100vh - 104px); overflow: auto; padding: 12px; min-width: 0; }
 .studio-left h2, .studio-right h2 { margin: 0 0 8px; font-size: 1rem; }
 .studio-left label, .studio-right label { display: grid; gap: 3px; font-size: .85rem; }
 .studio-left input[type="search"] { width: 100%; padding: 6px 8px; color: inherit; background: #101c25; border: 1px solid #3d535e; border-radius: 4px; }
@@ -272,7 +275,8 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .studio-splitter:hover, .studio-splitter:focus-visible { background: #3d535e; outline: none; }
 .studio-center { min-width: 0; padding: 0 6px; }
 /* The view takes the whole height under the header (no panel below it). */
-.studio-center .stage { height: max(360px, calc(100vh - 86px)); }
+.studio-center .stage { height: max(360px, calc(100vh - 104px)); }
+.catalog-assets { width: 100%; justify-content: flex-start; margin: 0 0 6px; font-size: .8rem; }
 .catalog-families { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 8px; }
 .catalog-families button { padding: 3px 8px; font-size: .74rem; border-radius: 999px; }
 .catalog-families button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
@@ -441,7 +445,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .editor-topbar-sep { flex: none; width: 1px; height: 20px; margin: 0 4px; background: #3d535e; }
 /* Edit mode is not play: the game overlays of the view (interaction prompt « E · … », photo slots
    and exposure, robot view controls, aim, jump gauge, photo frame, touch button) are hidden. */
-.studio-shell[data-mode="edit"] .stage > :is([data-status], .photo-slots, .robot-view-controls, .robot-aim, .jump-charge, .photo-frame, .interact-button, .capability-hud) { display: none !important; }
+.studio-shell[data-mode="edit"] .stage > :is([data-status], .photo-slots, .robot-view-controls, .robot-aim, .jump-charge, .photo-frame, .interact-button, .robot-hud) { display: none !important; }
 /* In edit mode the bar covers the top of the view: overlays there move under it. */
 .studio-shell[data-mode="edit"] [data-hud] { top: 50px; }
 /* Inspector: the name first, proportions kept on the chosen axes. */
@@ -868,10 +872,10 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .announcement-tune { margin: 4px 0 0; font-family: ui-monospace, monospace; font-size: 17px; font-weight: 700; color: #ffd166; }
 
 /* Programmable terminals (docs/47 § 5, § 13): the text on the left over the canvas, in a CRT
-   bezel; the terminal drawn on the right by the same view, framed like a camera feed. Four themes
+   bezel; the terminal drawn on the right by the same view, with nothing over it (docs/50). Themes
    (data: `theme`). Old PCs: static gradients only (scanlines, vignette), small text glow, no blur
    filter, no animation but the opening, the cursor while a line is written and the wait. */
-.terminal-overlay, .terminal-feed, .term-preview {
+.terminal-overlay, .term-preview {
   --terminal-text: 60%;
   --t-bg: #04100c; --t-fg: #9ff5c4; --t-bright: #e2ffe9; --t-dim: #4f9a76; --t-accent: #7dffb2;
   --t-glow: rgb(80 255 160 / 0.35); --t-player: #fff1a8; --t-system: #8fd0ff; --t-error: #ff9a85;
@@ -906,7 +910,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
   /* Above the scene guide (stage-toast); room announcements (6) stay readable over it. */
   z-index: 5;
 }
-.terminal-overlay[hidden], .terminal-feed[hidden] { display: none; }
+.terminal-overlay[hidden] { display: none; }
 .terminal-overlay header { display: flex; align-items: center; gap: 8px; min-height: 26px; }
 .terminal-led { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--t-accent); box-shadow: 0 0 6px var(--t-glow); }
 .terminal-overlay[data-terminal-waiting='confirmation'] .terminal-led, .terminal-overlay[data-terminal-waiting='signal'] .terminal-led { background: #ffd27a; }
@@ -920,7 +924,6 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
   border: 1px solid var(--t-bezel-edge); border-radius: 3px; cursor: pointer;
 }
 .terminal-overlay button:hover, .terminal-overlay button:focus-visible { border-color: var(--t-accent); color: var(--t-bright); outline: none; }
-.terminal-overlay header button[data-terminal-typing][aria-pressed='false'] { color: #8a9590; }
 .terminal-glass {
   position: relative;
   flex: 1;
@@ -960,37 +963,27 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 }
 .terminal-choices kbd { flex: none; min-width: 1.6em; text-align: center; border: 1px solid currentColor; border-radius: 2px; font: inherit; font-size: 0.8rem; opacity: 0.85; }
 .terminal-overlay .terminal-choices button:hover kbd, .terminal-overlay .terminal-choices button:focus-visible kbd { color: var(--t-bg); border-color: var(--t-bg); opacity: 1; }
-.terminal-input label { display: flex; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--t-line); color: var(--t-accent); }
+/* The bottom bar (docs/50): the hint, the field, send. */
+.terminal-bar { display: flex; align-items: center; gap: 8px; padding-top: 6px; border-top: 1px dashed var(--t-line); }
+.terminal-bar[hidden] { display: none; }
+.terminal-input { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.terminal-input label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--t-accent); }
+.terminal-overlay .terminal-bar button { flex: none; }
+.terminal-hint-icon { display: none; }
+.terminal-overlay .terminal-input input::placeholder { color: var(--t-dim); opacity: 1; }
+.terminal-avatar { display: none; }
+.terminal-overlay header button[data-terminal-close] { padding: 0 8px; font-size: 0.95rem; line-height: 1.5; }
 .terminal-input input {
   flex: 1; font: inherit; color: var(--t-bright); caret-color: var(--t-accent); background: transparent;
   border: 0; border-radius: 0; padding: 2px 0; text-shadow: inherit;
 }
 .terminal-input input:focus { outline: none; }
-.terminal-input label:focus-within { border-top-color: var(--t-accent); }
+.terminal-bar:focus-within { border-top-color: var(--t-accent); }
 .terminal-input[hidden] { display: none; }
 .terminal-overlay footer { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.72rem; color: #8a9590; }
 .terminal-overlay footer kbd {
   display: inline-block; margin-right: 2px; padding: 0 4px; border: 1px solid var(--t-bezel-edge); border-bottom-width: 2px;
   border-radius: 3px; font: inherit; color: #dfe9e4;
-}
-/* The terminal's side: corner marks and a label, like the robot's camera feed (DOM, no 3D). */
-.terminal-feed {
-  position: absolute; inset: 0 0 0 var(--terminal-text); z-index: 4; pointer-events: none;
-  --corner: var(--t-accent);
-  background:
-    linear-gradient(var(--corner), var(--corner)) 14px 14px / 22px 2px no-repeat,
-    linear-gradient(var(--corner), var(--corner)) 14px 14px / 2px 22px no-repeat,
-    linear-gradient(var(--corner), var(--corner)) calc(100% - 14px) 14px / 22px 2px no-repeat,
-    linear-gradient(var(--corner), var(--corner)) calc(100% - 14px) 14px / 2px 22px no-repeat,
-    linear-gradient(var(--corner), var(--corner)) 14px calc(100% - 14px) / 22px 2px no-repeat,
-    linear-gradient(var(--corner), var(--corner)) 14px calc(100% - 14px) / 2px 22px no-repeat,
-    linear-gradient(var(--corner), var(--corner)) calc(100% - 14px) calc(100% - 14px) / 22px 2px no-repeat,
-    linear-gradient(var(--corner), var(--corner)) calc(100% - 14px) calc(100% - 14px) / 2px 22px no-repeat;
-  opacity: 0.8;
-}
-.terminal-feed span {
-  position: absolute; left: 22px; top: 20px; padding: 1px 6px; font: 600 11px/1.4 ui-monospace, Consolas, monospace;
-  letter-spacing: 0.08em; color: var(--t-bg); background: var(--t-accent);
 }
 .terminal-toast {
   position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 4;
@@ -998,6 +991,132 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
   font: 14px/1.4 ui-monospace, Consolas, monospace;
 }
 .terminal-toast[hidden] { display: none; }
+/*
+ * Messenger themes (v46, docs/50, ADR 0094): a cartoon chat — the console's face and ✕ in a
+ * green or brown header, rounded bubbles on a dotted background (the console in green on the
+ * left, the robot in yellow on the right), quick replies, a round field with 💡 and send.
+ * Static: no blur, no per-frame animation; the font is only fetched when one of them shows.
+ */
+@font-face { font-family: 'Fredoka'; font-style: normal; font-weight: 500; font-display: swap; src: url('./assets/fonts/fredoka-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Fredoka'; font-style: normal; font-weight: 700; font-display: swap; src: url('./assets/fonts/fredoka-latin-700-normal.woff2') format('woff2'); }
+[data-terminal-theme^='chat-'] {
+  --c-bubble: #9bd770; --c-bubble-ink: #14290f; --c-me: #ffd84d; --c-me-ink: #2e2200;
+  --c-pill: #fffdf4; --c-pill-ink: #5b5a44; --c-error: #ffd9c7; --c-error-ink: #b3361b;
+  --c-field: #fffdf4; --c-hint: #ffe37a; --c-send: #e8792b; --c-send-ink: #fff; --c-online: #7ee04a;
+  --t-bg: var(--c-chat-color); --t-fg: var(--c-ink); --t-bright: var(--c-ink); --t-dim: var(--c-foot); --t-accent: var(--c-send);
+  --t-glow: transparent; --t-player: var(--c-me-ink); --t-system: var(--c-pill-ink); --t-error: var(--c-error-ink); --t-line: var(--c-ink); --t-scan: transparent;
+}
+[data-terminal-theme='chat-green'] {
+  --c-ink: #1f3d1c; --c-head: #4f9a3c; --c-head-ink: #fffbe8; --c-head-sub: #e5f5c8; --c-face: #e4f7b8;
+  --c-chat-color: #eef5dc; --c-dot: #cfe0a8; --c-foot: #3d5c2c;
+}
+[data-terminal-theme='chat-brown'] {
+  --c-ink: #3b2314; --c-head: #6e4326; --c-head-ink: #fff3e2; --c-head-sub: #f2d2ae; --c-face: #fbe2bf;
+  --c-chat-color: #f7ead6; --c-dot: #e6cba6; --c-foot: #6e4a2e; --c-send: #6e4326;
+}
+.terminal-overlay[data-terminal-theme^='chat-'] {
+  padding: 0; gap: 0; color: var(--c-ink); background: var(--c-chat-color); border-right: 4px solid var(--c-ink); box-shadow: none;
+  font: 500 15px/1.4 'Fredoka', ui-rounded, 'Segoe UI', system-ui, sans-serif;
+}
+/* Header: the face, the name, the mode, ✕. */
+.terminal-overlay[data-terminal-theme^='chat-'] header {
+  display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center;
+  padding: 10px 14px; background: var(--c-head); color: var(--c-head-ink); border-bottom: 3px solid var(--c-ink);
+}
+.terminal-overlay[data-terminal-theme^='chat-'] .terminal-led {
+  grid-row: 1 / 3; position: relative; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--c-face); border: 3px solid var(--c-ink); box-shadow: 0 3px 0 var(--c-ink);
+}
+[data-terminal-theme^='chat-'] .terminal-avatar { display: block; width: 100%; height: 100%; border-radius: 50%; }
+/* « En ligne », yellow while the terminal waits for the room. */
+.terminal-overlay[data-terminal-theme^='chat-'] .terminal-led::after {
+  content: ''; position: absolute; right: -4px; bottom: -2px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--c-online); border: 2.5px solid var(--c-ink);
+}
+.terminal-overlay[data-terminal-theme^='chat-']:is([data-terminal-waiting='confirmation'], [data-terminal-waiting='signal']) .terminal-led::after { background: #ffd27a; }
+.terminal-overlay[data-terminal-theme^='chat-'] h2 {
+  grid-column: 2; align-self: end; color: var(--c-head-ink); font: 700 1.12rem/1.15 'Fredoka', ui-rounded, sans-serif; letter-spacing: 0; text-transform: none;
+}
+.terminal-overlay[data-terminal-theme^='chat-'] .terminal-mode {
+  grid-column: 2; grid-row: 2; align-self: start; justify-self: start; margin: 0; padding: 0; border: 0;
+  color: var(--c-head-sub); font-size: 0.8rem; letter-spacing: 0; text-transform: none;
+}
+.terminal-overlay[data-terminal-theme^='chat-'] header button[data-terminal-close] {
+  grid-column: 3; grid-row: 1 / 3; width: 38px; height: 38px; padding: 0; border-radius: 50%;
+  font: 700 17px/1 system-ui, sans-serif; color: var(--c-ink); background: var(--c-pill); border: 3px solid var(--c-ink); box-shadow: 0 3px 0 var(--c-ink);
+}
+/* The conversation, on dots. */
+[data-terminal-theme^='chat-'] .terminal-glass {
+  border-radius: 0; padding: 14px 16px 10px; gap: 8px; text-shadow: none; box-shadow: none;
+  background: radial-gradient(circle, var(--c-dot) 1.8px, transparent 2.3px) 0 0 / 18px 18px, var(--c-chat-color);
+}
+[data-terminal-theme^='chat-'] .terminal-glass::after { display: none; }
+[data-terminal-theme^='chat-'] .terminal-history { display: flex; flex-direction: column; gap: 8px; padding: 2px 6px 6px 2px; scrollbar-color: var(--c-dot) transparent; }
+[data-terminal-theme^='chat-'] .terminal-history li {
+  position: relative; width: fit-content; max-width: 78%; margin: 0; padding: 7px 14px 8px;
+  border: 3px solid var(--c-ink); border-radius: 20px 20px 20px 6px; box-shadow: 0 3px 0 var(--c-ink);
+  background: var(--c-bubble); color: var(--c-bubble-ink);
+}
+[data-terminal-theme^='chat-'] .terminal-history li b { display: none; }
+[data-terminal-theme^='chat-'] .terminal-history li[data-from='player'] {
+  align-self: flex-end; border-radius: 20px 20px 6px 20px; padding-right: 36px; background: var(--c-me); color: var(--c-me-ink);
+}
+/* Sent: ✓✓ in the corner of the robot's bubbles. */
+[data-terminal-theme^='chat-'] .terminal-history li[data-from='player']::after {
+  content: '✓✓'; position: absolute; right: 11px; bottom: 7px; font-size: 10px; letter-spacing: -2px; opacity: 0.6;
+}
+[data-terminal-theme^='chat-'] .terminal-history li[data-from='system'] {
+  align-self: center; max-width: 90%; padding: 2px 12px; border-width: 2px; border-radius: 999px; box-shadow: none;
+  background: var(--c-pill); color: var(--c-pill-ink); font-size: 0.82rem;
+}
+[data-terminal-theme^='chat-'] .terminal-history li[data-from='error'] { padding-left: 38px; background: var(--c-error); color: var(--c-error-ink); }
+[data-terminal-theme^='chat-'] .terminal-history li[data-from='error']::before {
+  content: '!'; position: absolute; left: 10px; top: 8px; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--c-error-ink); color: var(--c-error); font: 700 13px/1 system-ui, sans-serif;
+}
+[data-terminal-theme^='chat-'] .terminal-history li.is-writing::after { color: var(--c-ink); }
+/* Waiting: a small bubble « • • • ». */
+[data-terminal-theme^='chat-'] .terminal-waiting {
+  align-self: flex-start; padding: 4px 14px; border: 3px solid var(--c-ink); border-radius: 20px 20px 20px 6px;
+  background: var(--c-pill); color: var(--c-ink); font-size: 0.85rem;
+}
+[data-terminal-theme^='chat-'] .terminal-waiting::before { content: '• • •  '; font-weight: 700; }
+/* Choices: quick replies. */
+[data-terminal-theme^='chat-'] .terminal-choice-text { color: var(--c-ink); font-weight: 700; }
+[data-terminal-theme^='chat-'] .terminal-choices { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.terminal-overlay[data-terminal-theme^='chat-'] .terminal-choices button {
+  align-items: center; gap: 6px; padding: 5px 14px 5px 5px; border: 3px solid var(--c-ink); border-radius: 999px; box-shadow: 0 3px 0 var(--c-ink);
+  font: 500 0.92rem/1.2 'Fredoka', ui-rounded, sans-serif; color: var(--c-ink); background: var(--c-pill); text-shadow: none;
+}
+.terminal-overlay[data-terminal-theme^='chat-'] .terminal-choices button:is(:hover, :focus-visible) { background: var(--c-me); color: var(--c-me-ink); border-color: var(--c-ink); }
+.terminal-overlay[data-terminal-theme^='chat-'] .terminal-choices kbd,
+.terminal-overlay[data-terminal-theme^='chat-'] .terminal-choices button:is(:hover, :focus-visible) kbd {
+  display: grid; place-items: center; min-width: 22px; height: 22px; border: 0; border-radius: 50%;
+  background: var(--c-ink); color: var(--c-pill); font: 700 12px/1 system-ui, sans-serif; opacity: 1;
+}
+/* The bottom bar: 💡, a round field, send. */
+[data-terminal-theme^='chat-'] .terminal-bar { border-top: 0; padding-top: 4px; }
+[data-terminal-theme^='chat-'] .terminal-input label {
+  padding: 6px 16px; border: 3px solid var(--c-ink); border-radius: 999px; box-shadow: 0 3px 0 var(--c-ink); background: var(--c-field);
+}
+[data-terminal-theme^='chat-'] .terminal-input label span { display: none; }
+[data-terminal-theme^='chat-'] .terminal-input input { color: var(--c-ink); caret-color: var(--c-ink); font-weight: 500; text-shadow: none; }
+[data-terminal-theme^='chat-'] .terminal-input input::placeholder { color: var(--c-ink); opacity: 0.45; }
+.terminal-overlay[data-terminal-theme^='chat-'] .terminal-bar button {
+  display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border-radius: 50%;
+  border: 3px solid var(--c-ink); box-shadow: 0 3px 0 var(--c-ink); font: 700 18px/1 system-ui, sans-serif;
+}
+.terminal-overlay[data-terminal-theme^='chat-'] .terminal-bar button[data-terminal-hint] { background: var(--c-hint); color: var(--c-ink); }
+.terminal-overlay[data-terminal-theme^='chat-'] .terminal-bar button[data-terminal-send] { background: var(--c-send); color: var(--c-send-ink); }
+.terminal-overlay[data-terminal-theme^='chat-'] .terminal-bar button:is(:hover, :focus-visible) { outline: 3px solid var(--c-ink); outline-offset: 2px; }
+[data-terminal-theme^='chat-'] .terminal-hint-icon { display: inline; }
+[data-terminal-theme^='chat-'] .terminal-hint-word { display: none; }
+/* Shortcuts, discreet. */
+.terminal-overlay[data-terminal-theme^='chat-'] footer { padding: 6px 14px 8px; background: var(--c-chat-color); color: var(--c-foot); font-size: 0.75rem; }
+.terminal-overlay[data-terminal-theme^='chat-'] footer kbd { color: var(--c-ink); background: var(--c-field); border: 2px solid var(--c-ink); border-radius: 6px; }
+@media (max-width: 720px) {
+  .terminal-overlay[data-terminal-theme^='chat-'] { border-right: 0; border-top: 4px solid var(--c-ink); }
+}
 @keyframes terminal-wait { 50% { opacity: 0.45; } }
 @keyframes terminal-cursor { 50% { opacity: 0; } }
 @keyframes terminal-boot { from { transform: scaleY(0.04); opacity: 0.4; } 60% { transform: scaleY(1.02); } to { transform: none; opacity: 1; } }
@@ -1008,7 +1127,6 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 @media (max-width: 720px) {
   /* Narrow screens: the text takes the bottom band, the terminal stays visible above. */
   .terminal-overlay { inset: auto 0 0 0; width: auto; height: 55%; border-right: 0; border-top: 2px solid var(--t-line); }
-  .terminal-feed { inset: 0 0 55% 0; }
 }
 /* « Config Mesh » (ADR 0079): the kind mark (scene tree and inspector) and the compact panel. */
 .mesh-kind, .tree-mark { display: inline-flex; flex: none; width: 14px; height: 14px; color: #9aa6ad; }
@@ -1033,19 +1151,37 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .mesh-debug[aria-pressed="true"] { outline: 1px solid #59db73; }
 
 /*
- * Capability HUD (ADR 0087): a discreet phosphor bar at the lower left, one 30 px glyph per known
- * capability. Colour = state; a padlock over a module not installed. Static (no animation): it is
- * written on state changes only, and costs nothing between them.
+ * The robot's controls at the upper left: its mode selector (ADR 0092), then its capability bar.
+ * Both share the phosphor panel and the 30 px glyphs; each is hidden when it has nothing to show.
  */
-.capability-hud {
+.robot-hud {
   --cap-ready: #7dff6a; --cap-active: #ffb347; --cap-off: #6f7c82; --cap-fault: #ff5a4f; --cap-locked: #8fa79a;
-  position: absolute; left: 12px; bottom: 12px; z-index: 4; display: flex; gap: 4px; padding: 4px;
-  border-radius: 6px; pointer-events: none;
+  position: absolute; left: 12px; top: 12px; z-index: 4; display: flex; align-items: flex-start; gap: 8px; pointer-events: none;
+}
+.robot-modes, .capability-hud {
+  display: flex; gap: 4px; padding: 4px; border-radius: 6px; pointer-events: none;
   background: repeating-linear-gradient(0deg, rgba(125, 255, 106, .05) 0 1px, transparent 1px 3px), rgba(4, 14, 8, .78);
   box-shadow: inset 0 0 0 1px rgba(125, 255, 106, .22), inset 0 0 12px rgba(0, 0, 0, .6);
 }
+.robot-modes[hidden], .robot-mode[hidden] { display: none; }
+.robot-mode {
+  position: relative; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 4px;
+  color: var(--cap-off); background: none; pointer-events: auto; cursor: pointer;
+}
+.robot-mode .capability-glyph { filter: none; opacity: .8; }
+.robot-mode:hover { color: var(--cap-ready); }
+.robot-mode[data-state="active"] { color: var(--cap-active); background: rgba(255, 179, 71, .14); box-shadow: inset 0 0 0 1px rgba(255, 179, 71, .55); }
+.robot-mode[data-state="active"] .capability-glyph { filter: drop-shadow(0 0 2px currentColor); opacity: 1; }
+.robot-mode:hover .capability-tip { display: block; }
+.robot-mode[data-state="active"] .capability-tip-state { color: var(--cap-active); }
+.robot-mode .capability-tip { text-align: left; }
+
+/*
+ * Capability HUD (ADR 0087): a discreet phosphor bar at the upper left, one 30 px glyph per known
+ * capability the level offers. Colour = state; a padlock over a module not installed. Static (no animation): it is
+ * written on state changes only, and costs nothing between them.
+ */
 .capability-hud[hidden], .capability[hidden] { display: none; }
-.stage[data-capability-bar] > [data-status] { bottom: 58px; }
 .capability {
   position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 4px;
   color: var(--cap-ready); pointer-events: auto; cursor: help;
@@ -1061,7 +1197,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .capability[data-state="locked"] .capability-glyph { filter: none; opacity: .55; }
 .capability[data-state="locked"] .capability-lock { display: block; }
 .capability-tip {
-  position: absolute; left: 0; bottom: calc(100% + 8px); display: none; width: max-content; max-width: 220px; padding: 6px 9px;
+  position: absolute; left: 0; top: calc(100% + 8px); display: none; width: max-content; max-width: 220px; padding: 6px 9px;
   font: .74rem/1.35 ui-monospace, monospace; color: #c9ffc0; background: #041a0b; border-radius: 4px;
   box-shadow: inset 0 0 0 1px #3f7d2a, 0 2px 6px rgba(0, 0, 0, .5); text-shadow: 0 0 3px rgba(125, 255, 106, .45);
 }
@@ -1082,3 +1218,12 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .level-capability-icon[data-state="locked"] { color: #8fa79a; }
 .level-capability-icon[data-state="locked"] .capability-lock { display: block; }
 .level-capability-icon[data-state="hidden"] { opacity: .35; }
+.level-capability-icon[data-state="active"] { color: #ffb347; }
+/* The game's home screen and pause menu (lot G7): over the view, the player's choices only. */
+.game-home { position: absolute; inset: 0; z-index: 5; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 24px;
+  background: radial-gradient(ellipse at 50% 40%, #16303a 0%, #0b161b 75%); text-align: center; }
+.game-home[hidden] { display: none; }
+.game-home h2 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.6rem); }
+.game-home-note { margin: 0; min-height: 1.3em; color: var(--muted); }
+.game-home-actions { display: grid; gap: 8px; min-width: min(18rem, 80vw); }
+.game-home-actions button { padding: 10px 16px; font-size: 1rem; }

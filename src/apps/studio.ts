@@ -3,10 +3,11 @@ import { mountTextures, texturesMarkup } from './studio-textures';
 import type { Choice } from './entity-fields';
 import { describeError } from '../content/validation-messages';
 import room from '../content/reference.json';
-import { labEntries, resolveLabScene } from '../content/lab-catalog';
+import { groupedLabEntries, resolveLabScene } from '../content/lab-catalog';
 import { editorMarkup, mountEditor } from './studio-editor';
-import { ports, roomSchema } from '../content/room';
-import { download, fillSceneOptions } from './layout';
+import { ports } from '../content/room';
+import { roomSchema } from '../content/room-migrations';
+import { download, fillGroupedOptions } from './layout';
 import { readStudioDraft, writeStudioDraft } from './studio-draft';
 
 export function mount(host: HTMLElement) {
@@ -58,8 +59,8 @@ export function mount(host: HTMLElement) {
   const textures = mountTextures(host, () => refreshEditor());
   textureChoices = textures.choices;
   const examples = host.querySelector<HTMLSelectElement>('#studio-example')!;
-  // Every station of the presentation rooms, and every scene without stations.
-  fillSceneOptions(examples, labEntries);
+  // Every entry, sorted: demonstration levels, technical demos, then the other scenes.
+  fillGroupedOptions(examples, groupedLabEntries());
   host.querySelector<HTMLButtonElement>('[data-example]')!.onclick = async () => {
     const example = resolveLabScene(examples.value);
     if (example) {

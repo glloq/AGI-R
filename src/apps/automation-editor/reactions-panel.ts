@@ -1,6 +1,7 @@
 import { animationCues } from '../../content/animation/schema';
 import { cueLabels } from '../../content/animation/words';
-import { roomSchema, type Room } from '../../content/room';
+import { type Room } from '../../content/room';
+import { roomSchema } from '../../content/room-migrations';
 import {
   comparisons, comparisonWords, reactionMemories, REACTION_LIMITS, rerunModes, terminalEvents, terminalEventWords, terminalOps, terminalOpWords, terminalTargets, walkSteps,
   type Comparison, type Condition, type Memory, type Reaction, type Rerun, type Step, type Term, type TerminalOp, type Trigger,

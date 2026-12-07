@@ -3,12 +3,13 @@ import { animationCues } from './animation/schema';
 import { cueLabels } from './animation/words';
 import { artworkIds, artworkNames } from './surface-materials';
 import { consoleFaces, faceIds } from './console-faces';
+import { logicMechanisms } from './asset-kit';
 import { comparisonWords, comparisons } from './reactions';
 import { objectSignal, reactionObjects } from './reaction-words';
 import type { Room } from './room';
 import { messageTable } from './terminal-edit';
 import {
-  hintLevels, inboundStrategies, matchModes, repeatModes, speakers, terminalCounters, terminalModes, terminalModeWords,
+  hintLevels, inboundStrategies, matchModes, presenceTypes, repeatModes, speakers, terminalCounters, terminalModes, terminalModeWords,
   type NodeType, type TerminalCondition, type TerminalProgram,
 } from './terminals';
 
@@ -32,7 +33,9 @@ export type Pair = readonly [string, string];
 export type RefSource =
   | 'signal-flag' | 'signal-number' | 'memory-flag' | 'memory-counter' | 'memory-steps' | 'memory' | 'step'
   | 'clip' | 'var' | 'var-flag' | 'var-number' | 'var-text' | 'command' | 'dialogue' | 'node' | 'hint'
-  | 'item' | 'disk' | 'objective' | 'entity' | 'choice';
+  | 'item' | 'disk' | 'objective' | 'entity' | 'choice'
+  /** v45 (docs/49): the room's presence detectors, the program's named blocks and threads. */
+  | 'zone' | 'block' | 'topic';
 
 export type FieldSpec =
   | { readonly key: string; readonly label: string; readonly type: 'ref'; readonly source: RefSource; readonly from?: string; readonly optional?: true }
@@ -151,6 +154,11 @@ export const termKinds: readonly PartKind[] = [
   term('hint-shown', 'Indice montré', 'Terminal', [ref('hint', 'Indice', 'hint'), bool('shown', 'Déjà', ['oui', 'non'])]),
   term('mode', 'Mode du terminal', 'Terminal', [choose('mode', 'Mode', modeChoices)]),
   term('arg', 'Argument de la commande', 'Terminal', [number('arg', 'Argument n°', 0, 3, 0, { integer: true }), words('equals', 'Égal à (vide : présent)', 40, undefined, { optional: true })]),
+  // v45 (docs/49): what the other tabs already hold, read as a condition.
+  term('zone', 'Le robot est dans une zone', 'Salle', [ref('zone', 'Zone', 'zone'), bool('is', 'Le robot', ['dedans', 'dehors'])]),
+  term('objective', 'Étape d’objectif atteinte', 'Salle', [ref('objective', 'Étape', 'objective'), bool('done', 'Atteinte', ['oui', 'pas encore'])]),
+  term('block', 'Bloc logique', 'Blocs', [ref('block', 'Bloc', 'block'), bool('is', 'Vaut', ['vrai', 'faux'])]),
+  term('topic', 'Fil déjà raconté', 'Terminal', [ref('topic', 'Fil', 'topic'), bool('told', 'Déjà', ['oui', 'non'])]),
 ];
 
 const on = (key: string, label: string, fields: readonly FieldSpec[] = []) => kind(key, label, 'Quand', { on: key }, fields);
@@ -206,7 +214,8 @@ const emptyWords: Readonly<Record<RefSource, string>> = {
   memory: 'aucune mémoire (Automatiser › Mémoires)', step: 'cette mémoire n’a pas d’étapes', clip: 'aucune animation (atelier « Animer »)',
   var: 'aucune variable (onglet Variables)', 'var-flag': 'aucune variable oui / non', 'var-number': 'aucune variable nombre', 'var-text': 'aucune variable texte',
   command: 'aucune commande', dialogue: 'aucun dialogue', node: 'aucun nœud', hint: 'aucun indice', item: 'aucun objet à prendre dans la salle',
-  disk: 'aucune disquette dans la salle', objective: 'aucune étape d’objectif', entity: 'aucun objet dans la salle', choice: 'aucun choix dans les dialogues',
+  disk: 'aucune disquette dans la salle', objective: 'aucune étape d’objectif (Réglages niveau › Objectifs)', entity: 'aucun objet dans la salle', choice: 'aucun choix dans les dialogues',
+  zone: 'aucune zone, plaque ni caméra dans la salle', block: 'aucun bloc logique (section « Blocs logiques »)', topic: 'aucun fil de discussion',
 };
 export const emptyText = (source: RefSource) => emptyWords[source];
 
@@ -215,10 +224,22 @@ export function knownMessages(context: PartsContext): string[] {
   return messageTable(context.room).map(entry => entry.message);
 }
 
+const isLogic = (type: string) => (logicMechanisms as readonly string[]).includes(type);
+
+/**
+ * Objects, then memories, then the logic blocks of the wiring (ET, OU, bascule…): a terminal reads
+ * them as Automatiser reads them, so a gate built in « Câblage » is reused instead of rewritten.
+ */
 function signals(context: PartsContext, kind: 'boolean' | 'number' | undefined): Pair[] {
-  const objects = reactionObjects(context.room).filter(entity => (kind ? objectSignal(entity) === kind : objectSignal(entity) !== undefined));
+  const fits = (entity: Parameters<typeof objectSignal>[0]) => (kind ? objectSignal(entity) === kind : objectSignal(entity) !== undefined);
+  const objects = reactionObjects(context.room).filter(fits);
   const memories = (context.room.memories ?? []).filter(memory => (kind === undefined ? true : kind === 'boolean' ? memory.kind === 'flag' : memory.kind !== 'flag'));
-  return [...objects.map(entity => [entity.id, entity.label] as const), ...memories.map(memory => [memory.id, `${memory.label} (mémoire)`] as const)];
+  const logic = context.room.entities.filter(entity => entity.mechanism && isLogic(entity.mechanism.type) && entity.mechanism.type !== 'animation' && fits(entity));
+  return [
+    ...objects.map(entity => [entity.id, entity.label] as const),
+    ...memories.map(memory => [memory.id, `${memory.label} (mémoire)`] as const),
+    ...logic.map(entity => [entity.id, `${entity.label} (câblage)`] as const),
+  ];
 }
 
 /** The choices of a reference field, given the part being edited (for the dependent ones). */
@@ -250,6 +271,9 @@ export function refChoices(context: PartsContext, source: RefSource, item: Item 
     case 'item': return room.entities.filter(entity => entity.mechanism?.type === 'item').map(entity => [entity.id, entity.label] as const);
     case 'disk': return room.entities.filter(entity => entity.mechanism?.type === 'item' && (entity.mechanism as { disk?: unknown }).disk !== undefined).map(entity => [entity.id, entity.label] as const);
     case 'objective': return (room.objectives?.steps ?? []).map(entry => [entry.id, (entry as { label?: string }).label ?? entry.id] as const);
+    case 'zone': return room.entities.filter(entity => (presenceTypes as readonly string[]).includes(entity.mechanism?.type ?? '')).map(entity => [entity.id, entity.label] as const);
+    case 'block': return program.blocks.map(block => [block.id, block.label] as const);
+    case 'topic': return program.topics.map(topic => [topic.id, topic.label] as const);
     case 'choice': {
       const seen = new Set<string>();
       const result: Pair[] = [];

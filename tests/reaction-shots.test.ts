@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { framingCamera, reactionClips, shotPlace } from '../src/content/reaction-clips';
 import { createClosedRoom } from '../src/content/room-builder';
-import { roomSchema, type Entity } from '../src/content/room';
+import { type Entity } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { motionsLabRoom } from '../src/content/motions-lab';
 
 /** Plans par sujet (docs/46 § 6.8, MV-7) : la caméra se place là où aucun solide ne cache le sujet. */

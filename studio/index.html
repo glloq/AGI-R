@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AGI-R</title>
+  <style>
+    /* Boot screen (docs/14-adaptive-loading.md § 8), inline so that it is painted before the runtime
+       is imported. Full screen with the animated V5 logo at the first start of the document only;
+       later loads (scene, room, test) use the compact card (class boot--compact, set by
+       src/loading/boot-screen.ts). The page background itself is not changed. */
+    body { margin: 0; }
+    #boot { --neon: #c6ff18; position: fixed; z-index: 50; inset: 0; box-sizing: border-box; padding: 24px; overflow: auto;
+      display: grid; align-content: center; justify-items: center; gap: 18px; background: #070e09; color: #d9e7d2;
+      font: 14px system-ui, sans-serif; text-align: center; }
+    #boot[hidden], #boot .boot-transmission[hidden] { display: none; }
+    #boot strong { color: var(--neon); font-family: monospace; }
+    #boot p { margin: .35rem 0 0; }
+    #boot.boot--compact { inset: auto; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(34rem, calc(100% - 2rem));
+      padding: 16px 20px; gap: 10px; border: 1px solid #354c27; border-radius: 8px; background: #0b140e;
+      box-shadow: 0 0 0 100vmax rgba(5, 10, 14, .6), 0 12px 40px #000a; }
+
+    /* CRT screen and V5 logo (reference: public/demos/agi-r-loading-v5.html). */
+    #boot .boot-logo-screen { position: relative; overflow: hidden; display: grid; place-items: center; width: min(440px, 85vw, 58vh);
+      aspect-ratio: 4 / 3; border: 1px solid #354c27; border-radius: 32px;
+      background: radial-gradient(ellipse at 42% 42%, #103918 0%, #07190c 50%, #030d07 100%);
+      box-shadow: 0 0 0 5px #101b11, 0 0 0 6px #263322, inset 0 0 30px #000; }
+    #boot.boot--compact .boot-logo-screen { width: 120px; border-radius: 12px; box-shadow: inset 0 0 12px #000; }
+    #boot .boot-logo-screen::before { content: ""; position: absolute; inset: 10% 7%; border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
+      background: radial-gradient(circle at 30% 18%, #ffffff1c 0 18%, transparent 30%), radial-gradient(circle at 50% 50%, #6aff1228 0 30%, transparent 72%); }
+    #boot .boot-logo-screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .45;
+      background: repeating-linear-gradient(0deg, transparent 0 3px, #0003 3px 4px); }
+    #boot .logo { width: 93%; height: 93%; overflow: visible; color: var(--neon); }
+    #boot .logo path { fill: currentColor; }
+    #boot .logo .trace { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: butt; opacity: 0; }
+    #boot .logo .reveal-stroke { fill: none; stroke: white; stroke-width: 20; stroke-linecap: butt; stroke-linejoin: round; }
+    /* Without the intro (script not run yet, or never) the letters show; the intro hides them until they fall in. */
+    #boot .logo .star-orbit { opacity: 0; }
+    #boot .logo .drop, #boot .logo .impact { transform-box: view-box; transform-origin: 160px 103px; }
+    #boot .logo .rise { transform-box: view-box; transform-origin: 160px 115px; }
+    #boot .logo .star { transform-box: fill-box; transform-origin: center; }
+    /* The temporary trace fades during the revolution; the two logo accents stay. */
+    #boot .run .trace { animation: agiBootTraceFade .65s linear both; }
+    #boot .run .drop { animation: agiBootDrop .36s .66s both; }
+    #boot .run .rise { animation: agiBootRise .48s 1.02s both; }
+    #boot .run .impact { animation: agiBootImpact .48s 1.02s both; }
+    #boot .run .star { animation: agiBootTwinkle 1.8s 1.6s ease-in-out infinite; }
+    @keyframes agiBootTraceFade { 0%, 16% { opacity: 1; } 42% { opacity: .42; } 82%, 100% { opacity: 0; } }
+    @keyframes agiBootDrop {
+      0% { transform: translateY(-150px) scale(.96, 1.05); opacity: 0; animation-timing-function: cubic-bezier(.45, 0, .9, .55); }
+      12% { opacity: 1; }
+      72% { transform: translateY(3px) scale(1.05, .94); opacity: 1; animation-timing-function: ease-out; }
+      88% { transform: translateY(-3px) scale(.99, 1.02); opacity: 1; animation-timing-function: ease-in; }
+      100% { transform: none; opacity: 1; }
+    }
+    /* At 46 %, R reaches AGI: a brief shared impulse, then a firm stop. */
+    @keyframes agiBootRise {
+      0% { transform: translateY(155px) scale(.98, 1.04); opacity: 0; animation-timing-function: cubic-bezier(.22, .6, .45, 1); }
+      8% { opacity: 1; }
+      46% { transform: translateY(-12px); opacity: 1; animation-timing-function: ease-out; }
+      56% { transform: translateY(-15px) scale(1.045, .95); opacity: 1; animation-timing-function: cubic-bezier(.25, .7, .5, 1); }
+      82%, 100% { transform: none; opacity: 1; }
+    }
+    @keyframes agiBootImpact {
+      0%, 46% { transform: none; }
+      56% { transform: translateY(-5px) scale(1.035, .96); animation-timing-function: ease-out; }
+      69% { transform: translateY(-7px) scale(.99, 1.015); animation-timing-function: ease-in; }
+      85% { transform: translateY(1px) scale(1.015, .98); animation-timing-function: ease-out; }
+      100% { transform: none; }
+    }
+    @keyframes agiBootTwinkle { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.82); opacity: .7; } }
+
+    /* Fictional transmissions, separate from the real loading status. */
+    #boot .boot-transmission { width: min(440px, 85vw); min-height: 5.2em; display: grid; align-content: center; gap: 8px; }
+    #boot.boot--compact .boot-transmission { width: auto; min-height: 0; }
+    #boot .boot-transmission-label { font: 10px ui-monospace, monospace; letter-spacing: .12em; color: #91a98d; }
+    #boot .boot-transmission p { margin: 0; color: var(--neon); line-height: 1.45; }
+    #boot .boot-transmission p.boot-message-enter { animation: agiBootMessageEnter 150ms ease-out both; }
+    @keyframes agiBootMessageEnter { from { opacity: 0; } to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { #boot .boot-transmission p.boot-message-enter { animation: none; } }
+  </style>
+</head>
+<body>
+  <section id="boot" aria-label="Démarrage du R-01">
+    <div class="boot-logo-screen" id="boot-logo-screen"><svg class="logo" viewBox="0 0 320 240" role="img" aria-label="Logo AGI-R">
+  <defs>
+    <mask id="orbitReveal" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="320" height="240" style="mask-type:luminance">
+      <rect width="320" height="240" fill="black"/>
+      <path id="orbitMaskStroke" class="reveal-stroke"/>
+    </mask>
+  </defs>
+  <!-- The actual visible trace is the one and only geometry used for motion. -->
+  <path id="orbitTrace" class="trace" d="M257.5567 123.4502 A139 63 -29 0 1 62.4433 116.5498 A139 63 -29 0 1 257.5567 123.4502"/>
+  <g id="orbitArcs" mask="url(#orbitReveal)"><path d="M154.46 192.09 L151.17 192.68 L147.95 193.42 L144.74 194.17 L141.54 194.90 L138.34 195.62 L135.14 196.31 L131.95 196.97 L128.75 197.59 L125.55 198.19 L122.35 198.74 L119.16 199.26 L115.96 199.73 L112.76 200.16 L109.57 200.54 L106.37 200.88 L103.18 201.16 L100.00 201.39 L96.81 201.56 L93.64 201.67 L90.48 201.71 L87.33 201.68 L84.19 201.58 L81.07 201.40 L77.97 201.14 L74.90 200.79 L71.87 200.34 L68.88 199.78 L65.95 199.10 L63.08 198.30 L60.29 197.37 L57.60 196.29 L55.03 195.06 L52.60 193.67 L50.33 192.12 L48.25 190.40 L46.38 188.51 L44.73 186.46 L43.32 184.26 L42.16 181.90 L41.25 179.40 L40.59 176.77 L40.18 174.03 L40.00 171.22 L40.05 168.34 L40.30 165.42 L40.75 162.48 L41.37 159.53 L42.15 156.58 L43.07 153.63 L44.11 150.71 L45.28 147.79 L46.55 144.91 L47.91 142.04 L49.36 139.20 L50.89 136.38 L52.49 133.59 L54.15 130.82 L55.87 128.07 L57.65 125.34 L59.47 122.64 L61.33 119.94 L63.22 117.25 L65.13 114.56 L66.94 111.75 L66.94 111.75 L64.21 113.70 L61.66 115.84 L59.19 118.07 L56.77 120.37 L54.42 122.74 L52.12 125.17 L49.88 127.67 L47.71 130.24 L45.60 132.87 L43.57 135.58 L41.62 138.37 L39.76 141.23 L37.99 144.17 L36.34 147.20 L34.81 150.31 L33.41 153.52 L32.17 156.83 L31.12 160.23 L30.26 163.73 L29.65 167.33 L29.31 171.01 L29.28 174.76 L29.61 178.56 L30.34 182.35 L31.49 186.09 L33.07 189.70 L35.07 193.11 L37.44 196.26 L40.13 199.10 L43.07 201.62 L46.21 203.81 L49.47 205.69 L52.84 207.29 L56.26 208.62 L59.72 209.72 L63.21 210.61 L66.70 211.30 L70.20 211.82 L73.69 212.19 L77.17 212.42 L80.63 212.52 L84.08 212.50 L87.52 212.38 L90.93 212.15 L94.34 211.82 L97.72 211.41 L101.07 210.91 L104.41 210.33 L107.73 209.67 L111.02 208.95 L114.29 208.15 L117.54 207.29 L120.77 206.36 L123.97 205.37 L127.15 204.33 L130.30 203.22 L133.42 202.06 L136.53 200.84 L139.61 199.57 L142.66 198.24 L145.67 196.85 L148.66 195.40 L151.61 193.85 L154.46 192.09 Z"/><path d="M159.45 50.37 L162.68 49.72 L165.83 48.92 L168.97 48.12 L172.10 47.32 L175.24 46.53 L178.37 45.78 L181.50 45.04 L184.63 44.34 L187.76 43.66 L190.90 43.02 L194.03 42.41 L197.16 41.84 L200.30 41.30 L203.44 40.81 L206.57 40.36 L209.71 39.95 L212.84 39.59 L215.97 39.28 L219.10 39.02 L222.22 38.81 L225.34 38.66 L228.45 38.58 L231.55 38.56 L234.64 38.60 L237.71 38.73 L240.76 38.93 L243.79 39.21 L246.79 39.59 L249.75 40.07 L252.66 40.65 L255.52 41.35 L258.31 42.18 L261.02 43.14 L263.63 44.25 L266.11 45.51 L268.46 46.93 L270.63 48.51 L272.63 50.26 L274.42 52.17 L275.98 54.24 L277.32 56.48 L278.41 58.87 L279.26 61.39 L279.87 64.04 L280.24 66.78 L280.38 69.60 L280.30 72.48 L280.02 75.39 L279.57 78.32 L278.94 81.26 L278.17 84.20 L277.26 87.13 L276.23 90.04 L275.09 92.94 L273.84 95.82 L272.51 98.67 L271.10 101.50 L269.61 104.31 L268.06 107.10 L266.45 109.87 L264.79 112.63 L263.08 115.38 L261.37 118.13 L259.74 120.99 L259.74 120.99 L262.32 118.94 L264.72 116.70 L267.03 114.37 L269.28 111.97 L271.45 109.49 L273.56 106.95 L275.59 104.33 L277.54 101.63 L279.41 98.86 L281.18 96.02 L282.85 93.08 L284.40 90.07 L285.82 86.96 L287.10 83.76 L288.21 80.47 L289.12 77.08 L289.82 73.59 L290.26 70.02 L290.41 66.37 L290.23 62.67 L289.68 58.95 L288.72 55.27 L287.35 51.67 L285.57 48.24 L283.40 45.04 L280.90 42.11 L278.13 39.48 L275.14 37.17 L272.00 35.16 L268.74 33.44 L265.41 31.99 L262.02 30.77 L258.61 29.77 L255.17 28.96 L251.73 28.33 L248.29 27.86 L244.86 27.53 L241.44 27.34 L238.02 27.26 L234.63 27.30 L231.24 27.44 L227.88 27.67 L224.53 28.00 L221.20 28.41 L217.89 28.91 L214.60 29.48 L211.33 30.13 L208.09 30.84 L204.86 31.62 L201.66 32.47 L198.48 33.38 L195.32 34.34 L192.18 35.36 L189.07 36.44 L185.98 37.57 L182.91 38.75 L179.87 39.99 L176.86 41.28 L173.87 42.61 L170.90 44.01 L167.97 45.45 L165.07 46.96 L162.21 48.56 L159.45 50.37 Z"/></g>
+  <g id="orbitStar" class="star-orbit">
+    <path class="star" d="M0 -29 Q2 -4 25 0 Q2 4 0 29 Q-3 4 -25 0 Q-3 -4 0 -29Z"/>
+  </g>
+
+  <g class="drop">
+    <g class="impact">
+      <g transform="translate(104 54) skewX(-17)">
+        <path fill-rule="evenodd" d="M0 49 18 0H35L51 49H36L33 39H15L11 49ZM19 28H30L25 12Z"/>
+        <path d="M60 0H104V12H71V37H90V29H80V19H104V49H60Q55 49 55 42V7Q55 0 60 0Z"/>
+        <path d="M116 0H131V49H116Z"/>
+      </g>
+    </g>
+  </g>
+
+  <g class="rise">
+    <g transform="translate(127 115) skewX(-17)">
+      <path fill-rule="evenodd" d="M0 0H61Q78 0 78 19V28Q78 43 60 47L87 77H62L36 48H21V77H0ZM21 15V33H53Q58 33 58 27V21Q58 15 53 15Z"/>
+    </g>
+  </g>
+</svg></div>
+    <div class="boot-details">
+      <strong>AGI-R · R‑01</strong>
+      <p data-boot-message role="status">Chargement du moteur…</p>
+    </div>
+    <aside class="boot-transmission" aria-label="Messages fictifs du jeu" hidden>
+      <span class="boot-transmission-label">TRANSMISSION INTERNE · R-01</span>
+      <p data-boot-transmission></p>
+    </aside>
+    <label>Chargement <select data-loading-mode>
+      <option value="auto">Automatique</option>
+      <option value="eco">Économique</option>
+      <option value="fast">Rapide</option>
+    </select></label>
+    <button type="button" data-boot-retry hidden>Réessayer</button>
+  </section>
+  <main id="app"></main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

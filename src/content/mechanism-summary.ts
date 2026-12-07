@@ -1,5 +1,5 @@
 import type { Entity, Mechanism } from './room';
-import { comparesWith } from './signal-migration';
+import { comparesWith } from './signal-compare';
 
 /** A number as an author writes it: at most three decimals, a French comma. */
 export const plainNumber = (value: number) => String(Number(value.toFixed(3))).replace('.', ',').replace('-', '−');

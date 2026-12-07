@@ -1,5 +1,6 @@
 import { createClosedRoom } from './room-builder';
-import { roomSchema, type Room } from './room';
+import { type Room } from './room';
+import { roomSchema } from './room-migrations';
 
 /**
  * R-01's moods (docs/36-animations-robot.md): the robot starts at the edge of a 50 cm crate,

@@ -127,7 +127,7 @@ test('Studio : une disquette photo reçoit une photo d’auteur et une protectio
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Salle JSON' }).click();
+  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   const room = JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));

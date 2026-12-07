@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyFloorPlan, checkFloorPlan, floorPlanEntities, floorPlanRoom, MAX_STRUCTURE, officeFloorPlan, planSegments, roomAt, singleRoomPlan, structureChange } from '../src/content/floor-plan';
 import { createPiece } from '../src/content/pieces';
-import { roomSchema, type Entity, type FloorPlan } from '../src/content/room';
+import { type Entity, type FloorPlan } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 
 type Box = { min: number[]; max: number[] };
 const box = (entity: Entity): Box => ({

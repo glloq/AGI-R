@@ -1,3 +1,4 @@
+import { GRAPHICS_PROFILE_IDS } from '../core/graphics-profiles';
 import { adaptiveResolutionAllowed, darkRoom, lampShadowRule, shadowFilter, type LampShadowRule, type ShadowFilter } from './engine-settings';
 import { fingerprint } from './fingerprint';
 import { levelNeeds, type LevelNeeds } from './level-needs';
@@ -150,7 +151,7 @@ function compile(room: LevelData): LevelManifest {
   const mechanisms = (type: string) => room.entities.filter(entity => entity.mechanism?.type === type);
   const pointShadows = lights.filter(item => !item.clue && item.wantsShadow);
 
-  const profiles = Object.fromEntries((['eco', 'normal', 'fluid'] as const).map(profile => {
+  const profiles = Object.fromEntries(GRAPHICS_PROFILE_IDS.map(profile => {
     const plan = planLights(lights, profile, sun, lampRule);
     const roomLights = plan.enabled.filter(Boolean).length;
     const casting = plan.casting.filter(Boolean).length;
@@ -253,7 +254,7 @@ function alerts(room: LevelData, counts: LevelManifest['counts'], profiles: Reco
   light: { dark: boolean; lampRule: LampShadowRule; projector: boolean }): LevelAlert[] {
   const found: LevelAlert[] = [];
   const engine = room.settings?.engine;
-  for (const profile of ['eco', 'normal', 'fluid'] as const) {
+  for (const profile of GRAPHICS_PROFILE_IDS) {
     const plan = profiles[profile];
     const name = profileLabels[profile];
     if (plan.culled) {

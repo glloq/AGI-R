@@ -1,6 +1,9 @@
 import './style.css';
-import { mountBootScreen } from './loading/boot-screen';
-import { loadingMode, saveLoadingMode, type BootUpdate, type LoadingMode } from './loading/browser';
+import { wireBootPage } from './loading/boot-page';
+import { useAuthorTextures } from './loading/author-textures';
+
+// The Studio and the Lab show the textures imported in this browser; the game does not (src/game.ts).
+useAuthorTextures(async id => (await import('./loading/texture-store')).textureImage(id));
 
 const routes = {
   '/play': () => import('./apps/play'),
@@ -13,28 +16,10 @@ const routes = {
   '/benchmark': () => import('./apps/benchmark'),
 };
 
-const app = document.querySelector<HTMLElement>('#app')!;
-const boot = document.querySelector<HTMLElement>('#boot')!;
-const bootMessage = boot.querySelector<HTMLElement>('[data-boot-message]')!;
-const loadingSelect = boot.querySelector<HTMLSelectElement>('[data-loading-mode]')!;
-const retry = boot.querySelector<HTMLButtonElement>('[data-boot-retry]')!;
-const bootScreen = mountBootScreen(boot);
-if (loadingSelect.value === 'auto') loadingSelect.value = loadingMode();
-else saveLoadingMode(loadingSelect.value as LoadingMode);
-loadingSelect.onchange = () => saveLoadingMode(loadingSelect.value as LoadingMode);
-retry.onclick = () => location.reload();
+// Every decor lot of the kit (ADR 0106), with the first page: the Studio's catalogue offers them all.
+const loadDecor = () => import('./apps/studio-decor').then(module => module.loadStudioDecor());
 
-function showBoot(update: BootUpdate) {
-  boot.hidden = update.state === 'ready';
-  retry.hidden = update.state !== 'error';
-  bootMessage.setAttribute('role', update.state === 'error' ? 'alert' : 'status');
-  if (update.state !== 'ready') {
-    bootMessage.textContent = update.text;
-    loadingSelect.value = loadingMode();
-  }
-  bootScreen.update(update.state, update.state === 'loading' ? update.level : undefined);
-}
-app.addEventListener('agi-boot', event => showBoot((event as CustomEvent<BootUpdate>).detail));
+const { app, showBoot } = wireBootPage();
 
 let cleanup: (() => void) | undefined;
 let revision = 0;
@@ -52,7 +37,7 @@ async function navigate() {
     : page === 'studio' || page === 'sandbox' || !Object.hasOwn(routes, hash) || hash === '/studio-test' || hash === '/atelier' || hash === '/jouer' ? '/lab' : hash as keyof typeof routes;
   showBoot({ state: 'loading', text: path === '/atelier' ? 'Ouverture du plan 2D…' : 'Chargement du moteur…' });
   try {
-    const { mount } = await routes[path]();
+    const [{ mount }] = await Promise.all([routes[path](), loadDecor()]);
     if (current !== revision) return;
     cleanup = mount(app);
     if (path === '/atelier') showBoot({ state: 'ready' });

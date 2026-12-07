@@ -14,7 +14,7 @@ import { tabStep } from './dom';
  * toolbar; the view keeps the remaining space, also while testing. Widths are remembered per
  * browser (a convenience: nothing breaks without storage).
  */
-export function studioLayout(host: HTMLElement, title: string, inspector: string, files: { load: string; export: string }) {
+export function studioLayout(host: HTMLElement, title: string, inspector: string, files: { assets: string; export: string }) {
   const templates = Object.entries(roomTemplates).map(([id, info]) => `<option value="${id}">${info.label}</option>`).join('');
   // The Lab takes the whole width of the page (a class, not `:has()`: older Firefox has none).
   host.closest('main')?.classList.add('is-studio');
@@ -28,7 +28,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
               <button type="button" class="icon-button has-icon" data-edit-undo data-edit-only aria-label="Annuler" title="Annuler (Ctrl+Z)" disabled>${icon('undo')}</button>
               <button type="button" class="icon-button has-icon" data-edit-redo data-edit-only aria-label="Rétablir" title="Rétablir (Ctrl+Y)" disabled>${icon('redo')}</button>
             </span></div>
-          <button class="icon-button has-icon" type="button" data-open-load aria-label="Charger" title="Charger : choisir une scène ou une station, ouvrir un fichier de salle, textures importées">${icon('folder')}</button>
+          <button class="icon-button has-icon" type="button" data-open-load aria-label="Charger" title="Charger : un niveau ou une démo, ou un fichier de niveau AGI-R">${icon('folder')}</button>
           <button class="icon-button has-icon" type="button" data-open-export aria-label="Exporter" title="Exporter : télécharger la salle en cours, échanges avec Blender">${icon('download')}</button>
           <button class="icon-button has-icon" type="button" data-open-new aria-label="Nouvelle scène" title="Nouvelle scène : salle depuis un modèle ou un plan d’étage">${icon('plus')}</button>
           <span class="studio-rule" aria-hidden="true"></span>
@@ -50,22 +50,31 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <button type="button" class="icon-button has-icon" data-open-settings aria-label="Réglages" title="Réglages">${icon('settings')}</button>
         </div>
       </div>
+      <div class="resource-bar" data-resource-bar data-state="unknown" aria-label="Budget de ressources du niveau"></div>
       <dialog class="studio-modal" data-load aria-label="Charger une scène">
         <h2>Charger une scène</h2>
+        <p class="hint">Niveaux complets ou démos d’un mécanisme. Les autres scènes s’ouvrent par leur lien.</p>
         <label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select>
         <span class="studio-scene" data-station-wrap hidden><label for="lab-station">Station</label> <select id="lab-station" data-station></select></span>
-        <label for="studio-room-file">Ouvrir une salle JSON (seule ou avec ses images)</label>
-        <input id="studio-room-file" type="file" accept=".json,application/json" data-room-file>
+        <label for="studio-room-file">Ouvrir un fichier de niveau</label>
+        <input id="studio-room-file" type="file" accept=".agir,.json,application/json" data-room-file>
+        <p class="hint">Un seul fichier : il contient la salle et ses textures et modèles importés.</p>
         <p><button type="button" data-edit-scene title="La salle en cours s’ouvre dans le plan 2D ; « Revenir au Studio 3D » la rapporte ici">Plan 2D et fichiers</button></p>
-        ${files.load}
+        <form method="dialog"><button>Fermer</button></form>
+      </dialog>
+      <dialog class="studio-modal" data-assets aria-label="Ressources">
+        <h2>Ressources</h2>
+        <p class="hint">Textures et modèles 3D de ce navigateur, pour construire. Ceux qu’un niveau utilise partent dans son fichier à l’export.</p>
+        ${files.assets}
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
       <dialog class="studio-modal" data-export aria-label="Exporter la scène">
         <h2>Exporter la scène</h2>
-        <p class="hint">La salle telle qu’elle est (éditée ou non), validée par le schéma.</p>
-        <p class="actions"><button type="button" data-room-export>Exporter la salle JSON</button>
-          <button type="button" data-room-bundle title="Un seul fichier : la salle et les textures importées qu’elle utilise">Exporter la salle avec ses images</button>
-          <button type="button" data-room-game-export title="La salle sans ce qui ne sert qu’à l’édition : scénarios de test des terminaux, positions des nœuds de leurs graphes">Exporter pour le jeu</button></p>
+        <p class="hint">Le niveau tel qu’il est (édité ou non), validé par le schéma, en un seul fichier avec les textures et modèles importés qu’il utilise.</p>
+        <div class="resource-export" data-resource-export></div>
+        <p class="actions"><button type="button" data-room-export>Exporter le niveau</button>
+          <button type="button" data-room-game-export title="La salle sans ce qui ne sert qu’à l’édition : scénarios de test des terminaux, positions des nœuds de leurs graphes">Exporter pour le jeu</button>
+          <button type="button" data-open-campaign title="Les niveaux du jeu, la salle de départ et où mène chaque sortie : le jeu complet à publier (.zip)">Assembler le jeu…</button></p>
         ${files.export}
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
@@ -120,7 +129,9 @@ ${floorPlanMarkup}
             <button type="button" role="tab" data-left-tab="tree" aria-selected="false">Arborescence</button>
             <button type="button" role="tab" data-left-tab="animations" aria-selected="false" data-animate-only>Animations</button>
           </div>
-          <div data-left-catalog>${catalogMarkup}</div>
+          <div data-left-catalog>
+            <button type="button" class="has-icon catalog-assets" data-open-assets data-edit-only title="Ressources : textures et modèles 3D importés pour construire (ils partent dans le fichier du niveau)">${icon('palette')}<span>Textures et modèles importés…</span></button>
+            ${catalogMarkup}</div>
           ${sceneTreeMarkup}
           <div class="anim-library" data-anim-library hidden></div>
         </aside>
@@ -225,7 +236,7 @@ ${floorPlanMarkup}
       next.focus();
     };
   }
-  for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]'], ['[data-open-load]', '[data-load]'], ['[data-open-export]', '[data-export]'], ['[data-open-new]', '[data-new-room]']] as const) {
+  for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]'], ['[data-open-load]', '[data-load]'], ['[data-open-export]', '[data-export]'], ['[data-open-assets]', '[data-assets]'], ['[data-open-new]', '[data-new-room]']] as const) {
     host.querySelector<HTMLButtonElement>(button)!.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
   }
   // Ateliers (docs/41): « Construire » is the editor itself, so it only has to close the atelier

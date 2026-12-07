@@ -1,5 +1,6 @@
 import { createClosedRoom } from './room-builder';
-import { roomSchema, type Room } from './room';
+import { type Room } from './room';
+import { roomSchema } from './room-migrations';
 
 /**
  * Reactions (docs/45, ADR 0078): what the atelier « Automatiser » writes as « Quand… seulement

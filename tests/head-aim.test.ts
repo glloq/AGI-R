@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { aimToward, headSight } from '../src/runtime/head-sight';
 import { pickHit } from '../src/runtime/editor-pick';
 import { robotLampEmitter } from '../src/runtime/lighting';

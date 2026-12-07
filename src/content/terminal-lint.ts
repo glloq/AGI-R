@@ -279,6 +279,22 @@ export function lintTerminals(room: LintRoom): LintItem[] {
       if (!roomListens.has(message)) add('suggestion', [], `Le message « ${message} » n’est écouté par aucune réaction ni aucun terminal de la salle.`);
     }
 
+    // Threads (docs/49): « dès que » without a condition, blocks nobody uses, threads hidden by another.
+    program.topics.forEach((topic, t) => {
+      if (topic.when === 'live' && !topic.if) add('warning', ['topics', t, 'if'], `Le fil « ${topic.label} » est « dès que » sans condition : il est raconté à la première occasion.`);
+    });
+    program.blocks.forEach((block, b) => {
+      const readers = JSON.stringify([program.commands, program.dialogues, program.hints, program.inbound, program.greeting, program.topics, program.blocks.filter(other => other.id !== block.id)]);
+      if (!readers.includes(`"block":"${block.id}"`)) add('suggestion', ['blocks', b], `Le bloc « ${block.label} » n’est lu par aucun fil ni aucune condition.`);
+    });
+    const opening = program.topics.filter(topic => topic.when === 'connection' && !topic.if && !topic.once);
+    if (opening.length) {
+      const top = Math.max(...opening.map(topic => topic.priority));
+      program.topics.forEach((topic, t) => {
+        if (topic.when === 'connection' && topic.priority < top) add('warning', ['topics', t], `Le fil « ${topic.label} » n’est jamais raconté : « ${opening.find(item => item.priority === top)!.label} » (sans condition, à chaque fois) passe avant à chaque connexion.`);
+      });
+    }
+
     // Hints locked forever, variables never used, faces the console does not draw.
     program.hints.forEach((hint, h) => {
       if (hint.locked && !ordered('unlock-hint', hint.id) && !effects.some(effect => effect.do === 'unlock-hint' && effect.hint === hint.id)) {
@@ -292,7 +308,7 @@ export function lintTerminals(room: LintRoom): LintItem[] {
     const usedVars = new Set<string>();
     for (const effect of effects) if (effect.do === 'set-var' || effect.do === 'add-var') usedVars.add(effect.var);
     for (const node of nodes) if (node.type === 'set-var') usedVars.add(node.var);
-    const text = JSON.stringify([program.commands, program.dialogues, program.hints, program.inbound, program.greeting, program.approach]);
+    const text = JSON.stringify([program.commands, program.dialogues, program.hints, program.inbound, program.greeting, program.approach, program.topics, program.blocks]);
     program.variables.forEach((variable, v) => {
       if (!usedVars.has(variable.id) && !text.includes(`"var":"${variable.id}"`)) add('suggestion', ['variables', v], `La variable « ${variable.label} » n’est ni lue ni écrite.`);
     });

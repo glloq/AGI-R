@@ -4,7 +4,8 @@ import { campaignRooms } from '../src/content/campaign';
 import { levelNeeds } from '../src/content/level-needs';
 import { compileLevel, LEVEL_MANIFEST_VERSION, manifestCurrent, manifestSource, WORST_CASE } from '../src/content/level-manifest';
 import { LIGHT_BUDGET, planLights, plannedLights } from '../src/content/light-budget';
-import { ROOM_SCHEMA_VERSION, roomSchema, type Room } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { isStatic } from '../src/rendering/kit/scene';
 import { loadLabScenes } from './lab-scenes';
 

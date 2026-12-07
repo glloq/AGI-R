@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ambianceOf, ambiancePresets, ambianceRefusal, setAmbiance } from '../src/content/ambiance';
 import { motionsLabRoom } from '../src/content/motions-lab';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';
 import { ticks } from './animation-helpers';
 

@@ -99,7 +99,9 @@ const scenes: readonly LabScene[] = [
     load: () => import('./push-lab').then(module => module.pushLabRoom()) },
   { key: 'plan-interieur', label: 'Plan : murs intérieurs, piliers, portes', roomId: 'interior-plan-lab', guide: 'Ce que le plan d’étage construit dans une pièce sans la diviser (ADR 0083). Un mur en L tracé dans le hall cache l’interrupteur : faites-en le tour. Un mur droit traverse le hall : on en fait le tour. Au sud, les six formes de pilier : carré, rond, avec base, octogonal, métal en H, industriel. Vers l’atelier, une porte vitrée coulissante s’ouvre à l’approche ; ses lampes sont posées une à une (doubles tubes, suspension, hublot). Sur les murs extérieurs, rien derrière : une porte murée, une chatière et une grille d’aération, fermées. Dans « Construire », « Plan » : outil Murs, un clic dans une pièce puis un clic par angle, Entrée valide le mur intérieur ; outil Portes, le type et l’aspect en images ; outil Lampes, le modèle en images (portes et lampes aussi dans l’inspecteur).',
     load: () => import('./interior-plan-lab').then(module => module.interiorPlanLabRoom()) },
-  { key: 'capacites', label: 'Capacités du robot', roomId: 'capabilities-lab', guide: 'Barre des capacités en bas à gauche (survol : nom, état, touche). Au départ : lampe en panne (rouge), saut interdit (gris), appareil photo à installer (cadenas), zoom inconnu (absent). À l’ouest, l’interrupteur rouge répare la lampe (F l’allume : orange). Devant le robot, le terminal (« zoom ») fait connaître le zoom et installe l’appareil photo. À l’est, la plaque coupe la pince ; la quitter la rétablit.',
+  { key: 'modes', label: 'Modes du robot', roomId: 'robot-modes-lab', guide: 'Sélecteur de mode en haut à gauche (survol : nom, touche ; clic ou M : mode suivant). Tank debout au départ. La poutre basse arrête le tank debout et l’humanoïde : passez dessous en tank compact jusqu’à la plaque. Sous la poutre, impossible de se redresser. En tank compact, la vue robot (A) ne fait que monter et descendre. À l’est, le repère rouge sur la table ne se voit qu’en humanoïde (yeux à 76 cm).',
+    load: () => import('./robot-modes-lab').then(module => module.robotModesLabRoom()) },
+  { key: 'capacites', label: 'Capacités du robot', roomId: 'capabilities-lab', guide: 'Barre des capacités en haut à gauche, limitée à ce que le niveau propose (survol : nom, état, touche). Au départ : pince, lampe en panne (rouge), appareil photo à installer (cadenas) ; zoom inconnu et saut interdit (absents). À l’ouest, l’interrupteur rouge répare la lampe (F l’allume : orange). Devant le robot, le terminal (« zoom ») fait connaître le zoom et installe l’appareil photo. À l’est, la plaque coupe la pince (gris) ; la quitter la rétablit.',
     load: () => import('./capabilities-lab').then(module => module.capabilitiesLabRoom()) },
   { key: 'focus', label: 'Interactions focalisées', roomId: 'focus-lab', guide: 'E ouvre le panneau de la commande visée : cadran de la manivelle, crans du levier (flèches, glisser ou clic), terminal, console AGI-R avec le choix de la disquette, plaque et consigne à lire. Tab passe à la cible suivante, Échap ou E referme le panneau. Mettez la manivelle à 135° et le levier en haut pour allumer les voyants.',
     load: () => import('./focus-lab').then(module => module.focusRoom()) },
@@ -173,3 +175,45 @@ export function resolveLabScene(key: string | null | undefined): { scene: LabSce
 /** Every entry to try and check: scenes without stations, and each station of the rooms. */
 export const labEntries: readonly { readonly key: string; readonly label: string }[] = labCatalog.flatMap(scene =>
   scene.stations ? scene.stations.map(station => ({ key: station.key, label: `${station.label} (${scene.label})` })) : [{ key: scene.key, label: scene.label }]);
+
+/**
+ * What « Charger » offers (ADR 0096): a short, sorted choice instead of every scene. Complete
+ * demonstration levels on one side, one room per family of mechanisms and controls on the other,
+ * 5 to 10 each. Every other scene stays reachable by its link (`?scene=<clé>`): tests, benchmarks
+ * and documentation open them directly.
+ */
+export const LAB_SHOWCASE = {
+  levels: { label: 'Niveaux de démonstration', keys: ['reveil', 'bureaux', 'laboratoire', 'hangar', 'hauteurs', 'anim-enigme'] },
+  techniques: { label: 'Démos techniques', keys: ['portes', 'logique', 'objets', 'plateformes', 'lumieres', 'optique', 'photo', 'terminals', 'galerie-portes'] },
+} as const;
+
+export type ShowcaseGroup = keyof typeof LAB_SHOWCASE;
+
+/** The showcase groups with their scenes, in the order shown. */
+export function labShowcase(): { group: ShowcaseGroup; label: string; scenes: LabScene[] }[] {
+  return (Object.keys(LAB_SHOWCASE) as ShowcaseGroup[]).map(group => ({
+    group,
+    label: LAB_SHOWCASE[group].label,
+    scenes: LAB_SHOWCASE[group].keys.map(key => findLabScene(key)!),
+  }));
+}
+
+/** Whether a scene is offered in « Charger » (the others open by their link only). */
+export function inShowcase(key: string) {
+  return Object.values(LAB_SHOWCASE).some(group => (group.keys as readonly string[]).includes(key));
+}
+
+/**
+ * Every entry (`labEntries`) sorted for an « Exemple » list: the showcase first (a room of
+ * stations gives its stations), then the other scenes, kept for development.
+ */
+export function groupedLabEntries() {
+  const entriesOf = (scene: LabScene) => scene.stations
+    ? scene.stations.map(station => ({ key: station.key, label: `${station.label} (${scene.label})` }))
+    : [{ key: scene.key, label: scene.label }];
+  const others = labCatalog.filter(scene => !inShowcase(scene.key));
+  return [
+    ...labShowcase().map(group => ({ label: group.label, scenes: group.scenes.flatMap(entriesOf) })),
+    { label: 'Autres scènes (développement)', scenes: others.flatMap(entriesOf) },
+  ];
+}

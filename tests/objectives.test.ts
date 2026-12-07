@@ -3,7 +3,7 @@
 import { expect, it } from 'vitest';
 import fixture from '../src/content/reference.json';
 import { objectiveLines, objectiveSummary } from '../src/apps/why';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { roomFingerprint } from '../src/runtime/replay';
 import { World } from '../src/runtime/world';
 

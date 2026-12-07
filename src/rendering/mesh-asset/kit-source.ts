@@ -1,4 +1,5 @@
-import { kitAssets, type KitAssetId } from '../../content/asset-kit';
+import type { KitAssetId } from '../../content/asset-kit';
+import { kitAssets } from '../../content/kit-catalog';
 import { buildKitAsset } from '../kit/build';
 import { fromSoups } from '../../geometry/soup';
 

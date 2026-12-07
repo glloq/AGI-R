@@ -1,4 +1,5 @@
 import { describePositions, positionAt, type Positions } from './positions';
+import { compareNumber, type Comparison } from './signal-compare';
 
 /**
  * Migration v15 → v16 (docs/35, SN-1): signals between objects become numbers instead of angles.
@@ -244,38 +245,6 @@ export function toNumberSignals(document: Raw): Raw {
   return { ...document, entities, links, schemaVersion: 16 };
 }
 
-/** The comparisons a second number can take part in (v32): the others read values written in the block. */
-export const comparesWith = (mode: string) => mode === 'equal' || mode === 'at-least' || mode === 'at-most';
-
-/** How a comparator reads a number (v16). */
-export type Comparison =
-  | { readonly mode: 'equal'; readonly value: number; readonly tolerance?: number }
-  | { readonly mode: 'at-least' | 'at-most'; readonly value: number }
-  | { readonly mode: 'between'; readonly value: number; readonly max: number }
-  | { readonly mode: 'one-of'; readonly values: readonly number[] };
-
-export function compareNumber(comparison: Comparison, number: number): boolean {
-  switch (comparison.mode) {
-    // Without a tolerance the comparison is exact, as it always was.
-    case 'equal': return comparison.tolerance ? Math.abs(number - comparison.value) <= comparison.tolerance : number === comparison.value;
-    case 'at-least': return number >= comparison.value;
-    case 'at-most': return number <= comparison.value;
-    case 'between': return number >= comparison.value && number <= comparison.max;
-    case 'one-of': return comparison.values.includes(number);
-  }
-}
-
-/**
- * A comparison in words (inspector, docs/35): « est au cran 3 », « est au cran 3 ou plus »…
- * With `steps` false (a sum, a transmission), the number is « vaut ».
- */
-export function comparisonText(comparison: Comparison, steps = true) {
-  const at = steps ? 'est au cran' : 'vaut';
-  switch (comparison.mode) {
-    case 'equal': return comparison.tolerance ? `${at} ${comparison.value} à ${comparison.tolerance} près` : `${at} ${comparison.value}`;
-    case 'at-least': return `${at} ${comparison.value} ou plus`;
-    case 'at-most': return `${at} ${comparison.value} ou moins`;
-    case 'between': return steps ? `est entre les crans ${comparison.value} et ${comparison.max}` : `vaut entre ${comparison.value} et ${comparison.max}`;
-    case 'one-of': return `${at} ${comparison.values.join(' ou ')}`;
-  }
-}
+// The comparisons used in play live in `signal-compare.ts` (no migration code on the game's path);
+// re-exported here so former imports keep working.
+export { compareNumber, comparesWith, comparisonText, type Comparison } from './signal-compare';

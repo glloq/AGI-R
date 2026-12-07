@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { checkTexture, sniffImage, textureId, textureLabel } from '../src/content/texture-import';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { createClosedRoom } from '../src/content/room-builder';
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);

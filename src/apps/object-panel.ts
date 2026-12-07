@@ -7,7 +7,7 @@ import { logicMechanisms } from '../content/asset-kit';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { normalizeAnswer } from '../content/answers';
 import { defaultPositions, positionAt, positionsOfDetents, positionsText, type Positions } from '../content/positions';
-import { comparisonText, type Comparison } from '../content/signal-migration';
+import { comparisonText, type Comparison } from '../content/signal-compare';
 import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, moveDetent, removeDetent, readTravel, resizePattern, shownNumber, storedNumber, travelDirections, type Field } from '../content/mechanism-fields';
 import type { mountSandboxEditor } from './sandbox-editor';
 import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
@@ -998,7 +998,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
    * is the second transparency; with snap, a close enough projection is held exactly over it.
    */
   async function superpositionSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'decal' }>) {
-    const { listPictures } = await import('../loading/pictures');
+    const { listPictures } = await import('../loading/author-pictures');
     const pictures = await listPictures().catch(() => []);
     const match = mechanism.match;
     const section = el('details', { className: 'settings-advanced', open: Boolean(match) }, el('summary', {}, 'Écran de superposition'));

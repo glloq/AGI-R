@@ -4,7 +4,8 @@ import { meshIssues, toKind } from '../src/content/mesh-config';
 import { bakeColliders, MAX_BAKED_BOXES, reduceBoxes } from '../src/content/collision-bake';
 import { collisionBodies } from '../src/content/collision-bodies';
 import { kitColliders } from '../src/content/asset-kit';
-import { roomSchema, type Entity } from '../src/content/room';
+import { type Entity } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { animatedRoom } from './animation-helpers';
 
 const table: Entity = { id: 't', label: 'Table', position: [0, 0.375, 0], size: [1.2, 0.75, 0.6], color: '#8a6440', solid: true, model: 'table' };

@@ -1,10 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import {
-  dragPose, setKeyChannel,
-  addGesture, duplicateGesture, gestureDuration, gestureSchema, gestureTemplates, gestureUses, insertGestureKey, keyPose, mirrorGesture, mirrorLabel,
-  retimeGesture, updateGesture, withPose, gestureChannels, gestureKeySchema, GESTURE_LIMITS, type RobotGesture,
-} from '../src/content/animation/gesture';
-import { migrateRoom, roomSchema, ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { gestureDuration, gestureSchema, gestureChannels, gestureKeySchema, GESTURE_LIMITS, type RobotGesture } from '../src/content/animation/gesture';
+import { dragPose, setKeyChannel, addGesture, duplicateGesture, gestureTemplates, gestureUses, insertGestureKey, keyPose, mirrorGesture, mirrorLabel, retimeGesture, updateGesture, withPose } from '../src/content/animation/gesture-edit';
+import { ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { gestureCurves, gesturePose, gestureSounds, poseChannel } from '../src/runtime/robot-gesture';
 import { NEUTRAL_MOOD, RobotMood } from '../src/runtime/robot-mood';
 import { World } from '../src/runtime/world';
@@ -28,8 +26,8 @@ describe('schéma', () => {
   test('v47 → v48 → v49 à l’identique ; une action « geste » doit nommer un geste de la salle, dans une animation comme dans une réaction', () => {
     expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(45);
     const base = roomSchema.parse(animatedRoom({ entities: [toggle('s')] }));
-    expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 43 }))).toEqual(base);
-    expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 44 }))).toEqual(base);
+    expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 47 }))).toEqual(base);
+    expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 48 }))).toEqual(base);
     const clip = (gesture: string) => ({ id: 'c', label: 'C', duration: 2, tracks: [{ id: 'r', type: 'robot', actions: [{ t: 0.2, do: 'gesture', gesture }] }] });
     expect(roomSchema.safeParse(animatedRoom({ animations: { clips: [clip('nod')], gestures: [nod] } })).success).toBe(true);
     const missing = roomSchema.safeParse(animatedRoom({ animations: { clips: [clip('absent')], gestures: [nod] } }));
@@ -356,7 +354,7 @@ describe('volume des sons des clés (v53)', () => {
     for (const volume of [0, 5, 35, 110, 50.5]) expect(gestureSchema.safeParse({ ...soft, keys: [{ t: 0, sound: 'click', volume }] }).success, String(volume)).toBe(false);
     expect(gestureSchema.safeParse({ ...soft, keys: [{ t: 0, volume: 50 }] }).success).toBe(false);
     const base = roomSchema.parse(animatedRoom({ animations: { clips: [], gestures: [soft] } }));
-    expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 48 }))).toEqual(base);
+    expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 52 }))).toEqual(base);
   });
 
   test('entendu à son volume (plein sans volume) ; le miroir, la durée et le copier-coller le gardent', () => {

@@ -1,6 +1,9 @@
 import { describeError } from '../content/validation-messages';
 import type { Choice } from './entity-fields';
 import { download } from './layout';
+import { ADVISED_SIZE } from '../content/texture-optimize';
+
+const kib = (bytes: number) => `${Math.ceil(bytes / 1024)} Kio`;
 
 export const texturesMarkup = `
       <fieldset class="studio-textures" data-textures>
@@ -64,13 +67,45 @@ export function mountTextures(host: HTMLElement, changed: () => void) {
     }
   }
 
+  /**
+   * Textures imported before the lossless WebP pass are brought up to date once, in the background,
+   * when the Lab mounts (ADR 0099): same ids, same pixels, fewer bytes in the level files.
+   */
+  async function optimizeExisting() {
+    const textures = await store();
+    if (disposed || !textures.awaitingOptimization(await textures.listTextures()).length) return;
+    await busy(async () => {
+      const result = await textures.optimizeStoredTextures((done, total) => {
+        if (!disposed && done < total) status.textContent = `Optimisation des textures existantes… ${done + 1}/${total}`;
+      });
+      if (disposed) return;
+      await refresh();
+      status.textContent = `${result.count} texture(s) existante(s) optimisée(s) sans perte${result.after < result.before ? ` : ${kib(result.before)} → ${kib(result.after)}` : ' (déjà au plus léger)'}.`;
+    });
+  }
+
   file.onchange = () => busy(async () => {
     const { storeTexture } = await store();
     const added: string[] = [];
-    for (const selected of file.files ?? []) added.push((await storeTexture(selected, selected.name)).label);
+    let before = 0;
+    let after = 0;
+    const large: string[] = [];
+    const selection = [...file.files ?? []];
     file.value = '';
+    for (const [index, selected] of selection.entries()) {
+      status.textContent = `Optimisation des images… ${index + 1}/${selection.length}`;
+      const stored = await storeTexture(selected, selected.name);
+      added.push(stored.label);
+      before += selected.size;
+      after += stored.bytes.size;
+      if (Math.max(stored.width, stored.height) > ADVISED_SIZE) large.push(stored.label);
+    }
     await refresh();
-    status.textContent = `${added.length} texture(s) importée(s) : choisissez-les dans « Matériau » de l’inspecteur.`;
+    status.textContent = [
+      `${added.length} texture(s) importée(s) : choisissez-les dans « Matériau » de l’inspecteur.`,
+      after < before ? `Sans perte : ${kib(before)} → ${kib(after)}.` : '',
+      large.length ? `${large.join(', ')} : plus de ${ADVISED_SIZE} px, gardée(s) telle(s) dans le Lab et réduite(s) à ${ADVISED_SIZE} px dans le fichier pour le jeu.` : '',
+    ].filter(Boolean).join(' ');
   });
 
   packFile.onchange = () => busy(async () => {
@@ -97,6 +132,6 @@ export function mountTextures(host: HTMLElement, changed: () => void) {
     status.textContent = `Pack exporté · ${textures.length} texture(s).`;
   });
 
-  void refresh();
+  void refresh().then(optimizeExisting);
   return { choices: () => choices, refresh, dispose: () => { disposed = true; } };
 }

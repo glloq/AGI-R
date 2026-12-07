@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { compactPlacement, faceUv, FILL, fitWithoutStretch, mirrored } from '../src/content/uv';
 import { faces, type Face } from '../src/content/surface-materials';
-import { migrateRoom, ROOM_SCHEMA_VERSION, roomSchema } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { createClosedRoom } from '../src/content/room-builder';
 
 /** UV of the corner of a 2 × 1 m face seen from outside: (−1, −1) bottom-left … (1, 1) top-right. */

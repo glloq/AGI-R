@@ -278,10 +278,12 @@ export async function setProfile(page: Page, profile: 'eco' | 'normal' | 'fluid'
   await settings(page, dialog => dialog.locator('[data-profile]').selectOption(profile));
 }
 
-/** Opens a file dialog of the header (« Charger » or « Exporter »), where the file tools are. */
-export async function openFiles(page: Page, name: 'Charger' | 'Exporter') {
-  const dialog = page.getByRole('dialog', { name: name === 'Charger' ? 'Charger une scène' : 'Exporter la scène' });
-  if (!await dialog.isVisible()) await page.getByRole('button', { name, exact: true }).click();
+/** Opens a file dialog of the header (« Charger », « Exporter » or « Ressources »: imported textures and models). */
+export async function openFiles(page: Page, name: 'Charger' | 'Exporter' | 'Ressources') {
+  const dialog = page.getByRole('dialog', { name: name === 'Charger' ? 'Charger une scène' : name === 'Exporter' ? 'Exporter la scène' : 'Ressources' });
+  // « Ressources » opens from the top of the catalogue (edit mode), the others from the header.
+  const opener = name === 'Ressources' ? page.getByRole('button', { name: 'Textures et modèles importés…' }) : page.getByRole('button', { name, exact: true });
+  if (!await dialog.isVisible()) await opener.click();
   return dialog;
 }
 
@@ -393,6 +395,29 @@ export async function untilPlayable(page: Page) {
     await page.clock.runFor(50).catch(() => page.waitForTimeout(50));
     return (await canvas.count()) > 0;
   }, { timeout: 30_000 }).toBe(true);
+}
+
+/**
+ * A downloaded level file: a room alone (`.json`), or the binary `.agir` (ADR 0100: header
+ * "AGIR", JSON chunk, BIN chunk), split here without the app's code (the Lab checks it).
+ * `start` is where each resource begins in the file, to alter it in a test.
+ */
+export function readLevelFile(path: string) {
+  const bytes = new Uint8Array(readFileSync(path));
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(0, true) !== 0x52494741) {
+    return { binary: false as const, room: JSON.parse(new TextDecoder().decode(bytes)), images: [], models: [], bytes };
+  }
+  const jsonLength = view.getUint32(12, true);
+  const contents = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength)));
+  const bin = 20 + jsonLength + 8;
+  const part = <T extends { offset: number; length: number }>(item: T) => ({ ...item, start: bin + item.offset, bytes: bytes.slice(bin + item.offset, bin + item.offset + item.length) });
+  return {
+    binary: true as const, room: contents.room,
+    images: (contents.images as { id: string; label: string; offset: number; length: number }[]).map(part),
+    models: (contents.models as { id: string; label: string; offset: number; length: number; manifest: unknown }[]).map(part),
+    bytes,
+  };
 }
 
 /**

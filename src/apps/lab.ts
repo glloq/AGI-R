@@ -2,22 +2,26 @@ import type { GraphicsProfile } from '../core/profile-advisor';
 import { editPivotShown } from './edit-pivot-pref';
 import { writeStudioDraft } from './studio-draft';
 import { loadingMode, nextPaint, reportBoot, saveLoadingMode, type LoadingMode } from '../loading/browser';
-import { findLabScene, labCatalog, resolveLabScene, type LabScene } from '../content/lab-catalog';
-import { download, fillSceneOptions, graphicsProfile } from './layout';
+import { findLabScene, labCatalog, labShowcase, resolveLabScene, type LabScene } from '../content/lab-catalog';
+import { download, ensureSceneOption, fillGroupedOptions, graphicsProfile } from './layout';
 import { studioLayout } from './studio-shell';
 import { mountTextures, texturesMarkup } from './studio-textures';
 import { mountStudioKit, studioKitMarkup } from './studio-kit';
 import { modelsMarkup, mountModels } from './studio-models';
-import { roomSchema } from '../content/room';
-import { gameTerminals } from '../content/terminals';
+import { readRoom, roomSchema } from '../content/room-migrations';
 import { describeError } from '../content/validation-messages';
+import { GAME_IMAGE_MAX } from '../content/texture-optimize';
 import { startSession } from './session';
 import { followActiveKit } from './active-kit';
 import { modelCache } from './active-models';
 import { mountRoomRecovery } from './room-recovery';
+import { readAuthorModel } from './author-sources';
 import { sandboxEditorMarkup } from './studio-markup';
 import type { LabEditing } from './lab-editing';
+import type { ResourceMonitorHandle } from './resource-monitor';
+import { roomAt } from '../content/floor-plan';
 import type { Room } from '../content/room';
+import type { ModelManifest } from '../content/model-manifest';
 import type { RoomModel } from '../rendering/glb';
 import type { EditLight } from '../rendering/view';
 
@@ -38,7 +42,7 @@ export function mount(host: HTMLElement) {
   const initial = requested.scene;
   let currentStation = requested.station ?? (initial.stations?.some(item => item.key === params('station')) ? params('station')! : undefined);
   // File tools live in the header's « Charger » and « Exporter » dialogs, beside the file opened.
-  const stage = studioLayout(host, initial.label, sandboxEditorMarkup, { load: texturesMarkup + modelsMarkup, export: studioKitMarkup });
+  const stage = studioLayout(host, initial.label, sandboxEditorMarkup, { assets: texturesMarkup + modelsMarkup, export: studioKitMarkup });
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   // The author's own profile choice is kept by the browser (docs/engine/21). The Lab never
   // chooses a profile for the author: it shows « Normal » until told otherwise.
@@ -56,8 +60,13 @@ export function mount(host: HTMLElement) {
   const guide = host.querySelector<HTMLElement>('[data-guide]')!;
   /** Address of the scene or station shown (kept in the location bar). */
   let sceneUrl = location.href;
-  fillSceneOptions(scene, labCatalog);
-  scene.value = initial.key;
+  // A short sorted choice (demonstration levels, technical demos); a scene opened by its link is added.
+  fillGroupedOptions(scene, labShowcase());
+  const showScene = (key: string) => {
+    ensureSceneOption(scene, findLabScene(key));
+    scene.value = key;
+  };
+  showScene(initial.key);
   // Stations of a presentation room: choosing one places the robot in front of it.
   const stationSelect = host.querySelector<HTMLSelectElement>('[data-station]')!;
   const stationWrap = host.querySelector<HTMLElement>('[data-station-wrap]')!;
@@ -83,7 +92,7 @@ export function mount(host: HTMLElement) {
   const kitLifetime = new AbortController();
   const activeKit = followActiveKit(stage, kitLifetime.signal, pack => { if (active) session.applyKitPack(pack); });
   // Imported models (docs/37) of the room shown, applied once loaded (the kit draws them before).
-  const models = modelCache(kitLifetime.signal);
+  const models = modelCache(kitLifetime.signal, readAuthorModel);
   const dressModels = () => {
     const dressed = session;
     models.dress(dressed, editing?.editor.document ?? dressed.world.room, () => active && session === dressed);
@@ -151,7 +160,7 @@ export function mount(host: HTMLElement) {
       if (token === generation && mounted) {
         // Keep the selector on the scene that is actually running.
         const running = active ? labCatalog.find(entry => entry.roomId === session.world.room.id) : undefined;
-        scene.value = running?.key ?? initial.key;
+        showScene(running?.key ?? initial.key);
         reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
       }
       return false;
@@ -183,9 +192,10 @@ export function mount(host: HTMLElement) {
       recovery.loaded(session.world.room.id);
       void recovery.offer(offered ? session.world.room.id : undefined);
       offered = true;
+      resources?.refresh();
       return true;
     } catch (error) {
-      scene.value = labCatalog.find(entry => entry.roomId === previous)?.key ?? initial.key;
+      showScene(labCatalog.find(entry => entry.roomId === previous)?.key ?? initial.key);
       reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
       return false;
     }
@@ -211,6 +221,7 @@ export function mount(host: HTMLElement) {
     session.setProfile(profile.value);
     session.setPaused(editable);
     if (orbit) session.orbit = orbit;
+    resources?.refresh();
     if (!editable) {
       trace.textContent = '';
       // A room made in the Studio (model, floor plan) keeps its own title and guide when played.
@@ -244,15 +255,43 @@ export function mount(host: HTMLElement) {
           const loaded = await models.ensure([id]);
           if (loaded && active) session.applyModels(loaded.library);
         },
+        resources: () => resources?.open('summary'),
+        impact: (entities, roots, label) => resources?.impact(entities, roots, label),
       });
       // An imported model dropped from the catalogue is loaded and drawn at once.
       tools.editor.onChange(() => { if (active) dressModels(); });
       tools.editor.onChange(() => recovery.changed());
+      // Every document change is analysed again (identical documents are skipped at once).
+      tools.editor.onChange(() => resources?.refresh());
       if (!mounted) tools.dispose();
       return tools;
     });
     return editingLoad;
   }
+  /**
+   * Resource Monitor (docs/51): the bar under the header, loaded on its own after the scene (it
+   * reads the edited document, else the running room, and the running view on demand only).
+   */
+  let resources: ResourceMonitorHandle | undefined;
+  void import('./resource-monitor').then(({ mountResourceMonitor }) => {
+    if (!mounted) return;
+    resources = mountResourceMonitor(host, stage, {
+      sources: {
+        room: () => editing?.editor.document ?? (active ? session.world.room : undefined),
+        view: () => (active ? { key: session, roots: () => session.edit.censusRoots() } : undefined),
+        diagnostics: () => (active ? session.diagnostics : undefined),
+        playing: () => host.querySelector<HTMLElement>('[data-studio]')?.dataset.mode === 'play',
+        robotRoom: () => {
+          if (!active) return undefined;
+          const plan = session.world.room.floorPlan;
+          return plan ? roomAt(plan, session.world.player[0], session.world.player[2])?.id : undefined;
+        },
+      },
+      editor: () => editing?.editor,
+      reveal: async id => (await ensureEditing()).reveal(id),
+      test: () => { if (editing?.editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); },
+    });
+  });
   // The first click on a control of the editing tools loads them, then reaches the control.
   // The host outlives the Lab (the page element): both listeners leave with it.
   const intents = '[data-edit-mode], [data-open-new], [data-animate-mode]';
@@ -275,20 +314,20 @@ export function mount(host: HTMLElement) {
     roomFile.value = '';
     if (!selected) return;
     try {
-      const { MAX_BUNDLE_BYTES, isRoomBundle, unpackRoomBundle } = await import('../content/room-bundle');
-      if (selected.size > MAX_BUNDLE_BYTES) throw new Error('Le fichier dépasse 48 Mio.');
-      const parsed: unknown = JSON.parse(await selected.text());
-      let room: Room;
+      const { openLevel, MAX_LEVEL_FILE_BYTES } = await import('../content/level-loader');
+      if (selected.size > MAX_LEVEL_FILE_BYTES) throw new Error('Le fichier dépasse 48 Mio.');
+      // One loader for every level file (ADR 0102): `.agir`, JSON bundle or plain room, all checked.
+      const bundle = openLevel(new Uint8Array(await selected.arrayBuffer()), readRoom);
+      const room: Room = bundle.room;
       let note = '';
-      if (isRoomBundle(parsed)) {
-        // Room and images are all checked before anything is stored.
-        const bundle = unpackRoomBundle(parsed);
+      if (bundle.format !== 'room') {
+        // Images and models are stored only once the whole file is known to be valid.
         const [{ storeTexture, listTextures }, { MAX_TEXTURES }] = await Promise.all([import('../loading/texture-store'), import('../content/texture-import')]);
         const known = new Set((await listTextures()).map(texture => texture.id));
         if (known.size + bundle.images.filter(image => !known.has(image.id)).length > MAX_TEXTURES) {
           throw new Error(`Au plus ${MAX_TEXTURES} textures importées : retirez-en avant d’ouvrir cette salle.`);
         }
-        for (const image of bundle.images) await storeTexture(new Blob([image.bytes]), image.label, image.id);
+        for (const image of bundle.images) await storeTexture(new Blob([image.bytes as Uint8Array<ArrayBuffer>]), image.label, image.id);
         await textures.refresh();
         // Imported models travel with the room (bundle v2): stored under their ids, checked again when drawn.
         if (bundle.models.length) {
@@ -299,11 +338,10 @@ export function mount(host: HTMLElement) {
           models.reset()?.dispose();
           await modelPanel.refresh();
         }
-        room = bundle.room;
-        note = ` · ${bundle.images.length} image(s) importée(s)${bundle.missing.length ? ` · ${bundle.missing.length} absente(s) : motif « texture absente »` : ''}${bundle.models.length ? ` · ${bundle.models.length} modèle(s) importé(s)` : ''}${bundle.missingModels.length ? ` · ${bundle.missingModels.length} modèle(s) absent(s) : dessinés avec le kit` : ''}`;
-      } else {
-        if (selected.size > 1024 * 1024) throw new Error('Le JSON dépasse 1 Mio.');
-        room = roomSchema.parse(parsed);
+        // Models shipped with the game are never in the file: they are not missing.
+        const { bundledModel } = await import('../content/bundled-models');
+        const missingModels = bundle.missingModels.filter(id => bundledModel(id) === undefined);
+        note = ` · ${bundle.images.length} image(s) importée(s)${bundle.missing.length ? ` · ${bundle.missing.length} absente(s) : motif « texture absente »` : ''}${bundle.models.length ? ` · ${bundle.models.length} modèle(s) importé(s)` : ''}${missingModels.length ? ` · ${missingModels.length} modèle(s) absent(s) : dessinés avec le kit` : ''}`;
       }
       recovery.loaded(room.id);
       await (await ensureEditing()).edit(room);
@@ -312,46 +350,104 @@ export function mount(host: HTMLElement) {
       editStatus.textContent = describeError(error);
     }
   };
+  /**
+   * One file per level (ADR 0096): the room, with the imported textures and models of this browser
+   * it uses (models shipped with the game stay out: every AGI-R has them).
+   */
+  async function exportLevel(room: Room, name: string, done: string, game = false) {
+    try {
+      const [{ levelFile, LEVEL_EXTENSION, LEVEL_MIME }, { bundledModel }] = await Promise.all([
+        import('../content/level-container'), import('../content/bundled-models'),
+      ]);
+      const shipped = (id: string) => bundledModel(id) !== undefined;
+      const { images, models: stored } = await levelResources(room, shipped);
+      const reduced: string[] = [];
+      // The game file keeps no image larger than it needs (ADR 0099): reduced, proportions kept.
+      if (game && images.length) {
+        const { gameImage } = await import('../loading/game-images');
+        for (const [index, image] of images.entries()) {
+          const written = await gameImage(image);
+          images[index] = written;
+          if (written.reduced) reduced.push(`${written.label} ${written.reduced.from.join('×')} → ${written.reduced.to.join('×')}`);
+        }
+      }
+      const file = levelFile(room, images, stored, shipped);
+      // Resources travel in the binary `.agir` (ADR 0100); a room alone stays a readable `.json`.
+      if (file.content instanceof Uint8Array) download(name.replace(/\.json$/, LEVEL_EXTENSION), file.content, LEVEL_MIME);
+      else download(name, game ? JSON.stringify(file.content) : JSON.stringify(file.content, null, 2), 'application/json');
+      const carried = [file.images ? `${file.images} image(s)` : '', file.models ? `${file.models} modèle(s)` : ''].filter(Boolean).join(' et ');
+      // A room alone downloads silently for the editor (as before); the game export always reports; a file that carries or misses resources says so.
+      if (!(file.content instanceof Uint8Array) && !game) return;
+      editStatus.textContent = `${done}${carried ? ` avec ${carried}` : ''}${file.missing.length ? ` · ${file.missing.length} image(s) absente(s) de ce navigateur` : ''}${file.missingModels.length ? ` · ${file.missingModels.length} modèle(s) absent(s)` : ''}${reduced.length ? ` · réduite(s) à ${GAME_IMAGE_MAX} px, lisibilité à vérifier : ${reduced.join(', ')}` : ''}.`;
+    } catch (error) {
+      editStatus.textContent = describeError(error);
+    }
+  }
   host.querySelector<HTMLButtonElement>('[data-room-export]')!.onclick = () => {
     if (!active) return;
     const room = editing?.editor.document ?? session.world.room;
-    download(`${room.id}.json`, JSON.stringify(room, null, 2), 'application/json');
+    void exportLevel(room, `${room.id}.json`, `Niveau « ${room.title} » exporté`);
     recovery.exported(room);
   };
   // For the game (docs/47 § 19): what only the editor reads stays out (terminal test scenarios,
   // positions of dialogue nodes). The answers stay readable in the file: nothing is hidden.
-  host.querySelector<HTMLButtonElement>('[data-room-game-export]')!.onclick = () => {
+  // Only what the level uses (ADR 0097): no edit data, no unused memory, motion, clip or camera, no
+  // value the schema fills by default; imported textures and models limited to those it shows.
+  host.querySelector<HTMLButtonElement>('[data-room-game-export]')!.onclick = async () => {
     if (!active) return;
-    const room = roomSchema.parse(gameTerminals(editing?.editor.document ?? session.world.room));
-    download(`${room.id}-jeu.json`, JSON.stringify(room), 'application/json');
-    editStatus.textContent = `Salle « ${room.title} » exportée pour le jeu (sans données d’édition).`;
-  };
-  host.querySelector<HTMLButtonElement>('[data-room-bundle]')!.onclick = async () => {
-    if (!active) return;
-    const room = editing?.editor.document ?? session.world.room;
     try {
-      const [{ packRoomBundle, textureIdsOf, modelIdsOf }, { readTexture }, { readModel: readStored }, { readBundledModel }] = await Promise.all([
-        import('../content/room-bundle'), import('../loading/texture-store'), import('../loading/model-store'), import('../loading/bundled-models'),
-      ]);
-      const readModel = async (id: string) => await readBundledModel(id) ?? await readStored(id);
-      const images = [];
-      for (const id of textureIdsOf(room)) {
-        const stored = await readTexture(id);
-        if (stored) images.push({ id, label: stored.label, bytes: new Uint8Array(await stored.bytes.arrayBuffer()) });
-      }
-      const stored = [];
-      for (const id of modelIdsOf(room)) {
-        const model = await readModel(id);
-        if (model) stored.push({ id, label: model.label, manifest: model.manifest, bytes: new Uint8Array(await model.bytes.arrayBuffer()) });
-      }
-      const { bundle, missing, missingModels } = packRoomBundle(room, images, stored);
-      download(`${room.id}-avec-images.json`, JSON.stringify(bundle), 'application/json');
-      recovery.exported(room);
-      editStatus.textContent = `Salle exportée avec ${bundle.images.length} image(s)${bundle.models?.length ? ` et ${bundle.models.length} modèle(s)` : ''}${missing.length ? ` · ${missing.length} image(s) absente(s) de ce navigateur` : ''}${missingModels.length ? ` · ${missingModels.length} modèle(s) absent(s)` : ''}.`;
+      const { gameLevel, describeGameLevel } = await import('../content/game-export');
+      const level = gameLevel(editing?.editor.document ?? session.world.room);
+      await exportLevel(level.room, `${level.room.id}-jeu.json`, `Salle « ${level.room.title} » exportée pour le jeu (${describeGameLevel(level)})`, true);
     } catch (error) {
       editStatus.textContent = describeError(error);
     }
   };
+  // « Assembler le jeu » (ADR 0104): the game the players get, from levels of the Studio.
+  let campaignDialog: { open(): void } | undefined;
+  host.querySelector<HTMLButtonElement>('[data-open-campaign]')!.onclick = async () => {
+    try {
+      if (!campaignDialog) {
+        const [{ mountCampaignDialog }, { bundledModel }] = await Promise.all([import('./campaign-dialog'), import('../content/bundled-models')]);
+        const shipped = (id: string) => bundledModel(id) !== undefined;
+        campaignDialog = mountCampaignDialog(host, {
+          shipped,
+          currentLevel: async () => {
+            if (!active) return undefined;
+            const room = editing?.editor.document ?? session.world.room;
+            return { room, ...await levelResources(room, shipped) };
+          },
+        });
+      }
+      host.querySelector<HTMLDialogElement>('[data-export]')!.close();
+      campaignDialog.open();
+    } catch (error) {
+      editStatus.textContent = describeError(error);
+    }
+  };
+  /** The imported textures and models of this browser a room uses (models shipped with the game left out). */
+  async function levelResources(room: Room, shipped: (id: string) => boolean) {
+    const { textureIdsOf, modelIdsOf } = await import('../content/room-bundle');
+    const images: { id: string; label: string; bytes: Uint8Array }[] = [];
+    const models: { id: string; label: string; bytes: Uint8Array; manifest: ModelManifest }[] = [];
+    const textureIds = textureIdsOf(room);
+    if (textureIds.length) {
+      const { readTexture } = await import('../loading/texture-store');
+      for (const id of textureIds) {
+        const texture = await readTexture(id);
+        if (texture) images.push({ id, label: texture.label, bytes: new Uint8Array(await texture.bytes.arrayBuffer()) });
+      }
+    }
+    const modelIds = modelIdsOf(room).filter(id => !shipped(id));
+    if (modelIds.length) {
+      const { readModel } = await import('../loading/model-store');
+      for (const id of modelIds) {
+        const model = await readModel(id);
+        if (model) models.push({ id, label: model.label, manifest: model.manifest, bytes: new Uint8Array(await model.bytes.arrayBuffer()) });
+      }
+    }
+    return { images, models };
+  }
   // Imported models (« Mes modèles »): a new one is loaded for the room, a changed one redraws it.
   const modelPanel = mountModels(host, {
     added: async id => {
@@ -478,6 +574,7 @@ export function mount(host: HTMLElement) {
     textures.dispose();
     modelPanel.dispose();
     recovery.dispose();
+    resources?.dispose();
     editing?.dispose();
     if (active) session.dispose();
   };

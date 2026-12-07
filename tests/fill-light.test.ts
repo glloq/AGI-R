@@ -1,6 +1,6 @@
 import { SphericalHarmonics3, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { createClosedRoom } from '../src/content/room-builder';
 import { fillDirections, fillHarmonics } from '../src/rendering/fill-light';
 

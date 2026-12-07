@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest';
-import { migrateRoom, ROOM_SCHEMA_VERSION, roomDocumentSchema, roomSchema } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION, roomDocumentSchema } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { createClosedRoom } from '../src/content/room-builder';
 import reference from '../src/content/reference.json';
-import { kitAssets, retiredKitAssets } from '../src/content/asset-kit';
+import { retiredKitAssets } from '../src/content/asset-kit';
+import { kitAssets } from '../src/content/kit-catalog';
 
 test('migre une salle v1 vers v2 sans perte et coupe l’ombre des plafonds', () => {
   const migrated = roomSchema.parse(reference);

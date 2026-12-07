@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import alignment from '../src/content/alignment-lab.json';
 import slider from '../src/content/slider-lab.json';
-import { roomSchema, type Room } from '../src/content/room';
+import { type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { describePositions, positionAt, positionsOfDetents } from '../src/content/positions';
-import { compareNumber, toNumberSignals } from '../src/content/signal-migration';
+import { toNumberSignals } from '../src/content/signal-migration';
+import { compareNumber } from '../src/content/signal-compare';
 import { lightingRoom } from '../src/content/lighting-lab';
 import { focusRoom } from '../src/content/focus-lab';
 import { World } from '../src/runtime/world';

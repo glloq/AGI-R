@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { conditionText, ruleSentences, ruleText, sentenceOf, wiringWarnings } from '../src/content/wiring-reading';
 import { animatedRoom, light, logic, toggle } from './animation-helpers';
 

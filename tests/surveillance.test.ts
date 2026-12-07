@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
-import { migrateRoom, ROOM_SCHEMA_VERSION, roomSchema, type Entity, type Room } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION, type Entity, type Room } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { SLOT_SHARE, sheetPosition } from '../src/rendering/print-motion';
 import { inView, lookDirection } from '../src/runtime/surveillance';
 import { World } from '../src/runtime/world';

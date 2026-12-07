@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { consoleRoom } from '../src/content/console-lab';
 import { hangarRoom, MEZZANINE } from '../src/content/demos/hangar';
-import { roomSchema, type Room } from '../src/content/room';
+import { type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { Journey } from '../src/runtime/journey';
 import { World } from '../src/runtime/world';
 

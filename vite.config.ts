@@ -14,8 +14,15 @@ function commit() {
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? '/AGI-R/' : '/',
   define: { __AGI_R_COMMIT__: JSON.stringify(commit()) },
+  // The WebP encoder finds its wasm next to its module (`new URL(…, import.meta.url)`): no pre-bundling.
+  optimizeDeps: { exclude: ['@jsquash/webp'] },
+  // Module worker: the encoder loads its codec with a dynamic import (ADR 0099).
+  worker: { format: 'es' },
   build: {
     rollupOptions: {
+      // Two products, two entries (ADR 0101 DP1, DP10): the game at the root (index.html), the Studio
+      // and the Lab under studio/ (studio/index.html).
+      input: { game: 'index.html', studio: 'studio/index.html' },
       output: {
         // Name the shared renderer chunk so bundle budgets stay readable across builds.
         manualChunks: (id: string) => /node_modules[\\/]three[\\/]build[\\/]/.test(id) ? 'three' : undefined,

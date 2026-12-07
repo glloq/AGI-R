@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { kitAssetFits, kitAssetFor, kitAssetIds, kitAssets } from '../src/content/asset-kit';
+import { kitAssetFits, kitAssetFor, kitAssetIds } from '../src/content/asset-kit';
+import { kitAssets } from '../src/content/kit-catalog';
 import { buildKitAsset, KIT_TRIANGLE_BUDGET } from '../src/rendering/kit/build';
 import type { Mechanism } from '../src/content/room';
 import { loadLabScenes } from './lab-scenes';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 
 const labScenes = await loadLabScenes();
 

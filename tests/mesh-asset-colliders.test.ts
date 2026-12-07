@@ -4,7 +4,7 @@ import { colliderBoxes, manifestColliders } from '../src/content/mesh-asset-coll
 import { addMeshNode, colliderAround, duplicateNodes, groupNodes, mergeNodes, originToBase, setColliders } from '../src/content/mesh-asset-edit';
 import type { ModelManifest } from '../src/content/model-manifest';
 import { createModelPiece } from '../src/content/model-pieces';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { createClosedRoom } from '../src/content/room-builder';
 import { MeshEditorModel } from '../src/apps/mesh-editor/model';
 import { buildPrimitive } from '../src/geometry/primitives';

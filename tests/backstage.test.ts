@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { roomSchema, ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { logicMechanisms } from '../src/content/asset-kit';
 import { animationCellRoom, animationCinematicRoom, animationConveyorRoom, animationLightingRoom, animationPuzzleRoom, animationSequenceRoom } from '../src/content/animation-scenes';
 import { World } from '../src/runtime/world';

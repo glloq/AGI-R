@@ -1,12 +1,15 @@
 import { artworkIds, artworkNames } from '../../content/surface-materials';
+import type { Room } from '../../content/room';
 import { replaceElement } from '../../content/terminal-edit';
+import { blockSentence, conditionSentence } from '../../content/terminal-sentences';
+import { applyStarter, blockFromTopic, blockReaders, conversationForTopic, topicStarters } from '../../content/terminal-threads';
 import { faceChoices as faceWords, hintLevelChoices, inboundTriggerKinds, matchChoices, parseNumber, refChoices, strategyChoices } from '../../content/terminal-parts';
 import {
   helpModes, terminalModes, terminalModeWords, terminalThemes, terminalThemeWords, terminalViews, terminalViewWords, TERMINAL_LIMITS, variableScopes,
-  type TerminalCommand, type TerminalHint, type TerminalInbound, type TerminalProgram, type TerminalVariable,
+  type TerminalBlock, type TerminalCommand, type TerminalHint, type TerminalInbound, type TerminalProgram, type TerminalTopic, type TerminalVariable,
 } from '../../content/terminals';
-import { area, check, choice, field, h, input, without, type Pair } from './dom';
-import { conditionForm, fold, partEditor, responseForm, responsesForm, type FormContext } from './forms';
+import { area, button, check, choice, field, h, input, lines, without, type Pair } from './dom';
+import { conditionForm, effectsForm, fold, partEditor, responseForm, responsesForm, type FormContext } from './forms';
 
 /**
  * The fiches of the « Terminaux » page for the program and its elements (docs/47 § 12): every
@@ -27,8 +30,8 @@ const section = (title: string) => h('h4', { textContent: title });
 export function generalFiche(page: FichePage, target: TerminalProgram): HTMLElement {
   const set = (key: string, value: unknown, done = 'Programme modifié.') => page.update(item => without(item, key, value), done);
   const dialogues: Pair[] = [['', '— aucun —'], ...target.dialogues.map(item => [item.id, item.label] as const)];
-  const { commands: _c, dialogues: _d, hints: _h, inbound: _i, variables: _v, ...rest } = target;
-  void _c; void _d; void _h; void _i; void _v;
+  const { commands: _c, dialogues: _d, hints: _h, inbound: _i, variables: _v, topics: _t, blocks: _b, ...rest } = target;
+  void _c; void _d; void _h; void _i; void _v; void _t; void _b;
   const matching = (key: 'case' | 'accents' | 'spaces', value: boolean) => page.update(item => ({ ...item, matching: { ...item.matching, [key]: value } }), 'Comparaison modifiée.');
   // « Accueil & aide » (docs/48 § 6.4): who it is, how it greets, how it helps; the rest folded.
   const fiche = h('div', { className: 'term-fiche', dataset: { termFiche: 'general' } },
@@ -53,7 +56,7 @@ export function generalFiche(page: FichePage, target: TerminalProgram): HTMLElem
       field('Compter les majuscules', check(target.matching.case, value => matching('case', value), 'Compter les majuscules', 'general.case')),
       field('Compter les accents', check(target.matching.accents, value => matching('accents', value), 'Compter les accents', 'general.accents')),
       field('Compter les espaces', check(target.matching.spaces, value => matching('spaces', value), 'Compter les espaces', 'general.spaces')),
-      page.json(rest, parsed => page.update(item => ({ ...item, ...(parsed as object), commands: item.commands, dialogues: item.dialogues, hints: item.hints, inbound: item.inbound, variables: item.variables } as TerminalProgram), 'Programme modifié.'), 'Programme sans ses listes (accueil, commande inconnue, approche, comparaison…)'))]));
+      page.json(rest, parsed => page.update(item => ({ ...item, ...(parsed as object), commands: item.commands, dialogues: item.dialogues, hints: item.hints, inbound: item.inbound, variables: item.variables, topics: item.topics, blocks: item.blocks } as TerminalProgram), 'Programme modifié.'), 'Programme sans ses listes (accueil, commande inconnue, approche, comparaison…)'))]));
   return fiche;
 }
 
@@ -67,7 +70,7 @@ export function appearanceFiche(page: FichePage, target: TerminalProgram): HTMLE
     setApproach('camera', { ...approach.camera, [key]: value });
   };
   const fiche = h('div', { className: 'term-fiche', dataset: { termFiche: 'appearance' } },
-    field('Couleurs du texte', choice(terminalThemes.map(theme => [theme, terminalThemeWords[theme]] as const), target.theme, value => set('theme', value), undefined, 'general.theme')),
+    field('Apparence de l’écran', choice(terminalThemes.map(theme => [theme, terminalThemeWords[theme]] as const), target.theme, value => set('theme', value), undefined, 'general.theme')),
     field('Expression au repos', choice([['', '— celle de la console —'], ...faceWords], target.idleFace, value => set('idleFace', value || undefined), undefined, 'general.idleFace')),
     field('Défilement lettre par lettre', check(target.typing, value => set('typing', value), undefined, 'general.typing')),
     fold(page, 'general.approach', 'Approche du robot et cadrage', approachFields()));
@@ -203,5 +206,96 @@ export function variableFiche(page: FichePage, variable: TerminalVariable, index
     field('Type', choice([['flag', 'oui/non'], ['number', 'nombre'], ['text', 'texte']], variable.kind, value => page.update(item => replaceElement(item, 'variables', index, { ...variable, kind: value as TerminalVariable['kind'], initial: value === 'flag' ? false : value === 'number' ? 0 : '' } as { id: string }), 'Type changé.'), undefined, `variables.${index}.kind`)),
     field('Valeur de départ', start),
     field('Portée', choice(variableScopes.map(scope => [scope, { session: 'session', terminal: 'terminal', game: 'toute la partie' }[scope]] as const), variable.scope, value => set('scope', value), undefined, `variables.${index}.scope`)),
+  ];
+}
+
+// ---- Threads of discussion and logic blocks (docs/49, F3) ------------------------------------------
+
+/** A coloured card of a thread, as a block of Scratch: QUAND, SI, ALORS, RÉGLAGES. */
+const card = (tone: 'when' | 'if' | 'then' | 'options', title: string, ...body: Node[]) => {
+  const box = h('section', { className: `term-card is-${tone}` }, h('h4', { className: 'term-card-title', textContent: title }), ...body);
+  box.dataset.termCard = tone;
+  return box;
+};
+const whenWords: readonly Pair[] = [
+  ['connection', 'à la connexion'],
+  ['live', 'dès que c’est vrai'],
+];
+const whenNotes = {
+  connection: 'Quand le joueur se connecte, le premier fil vrai (par priorité) est raconté.',
+  live: 'Dès que la condition devient vraie : raconté tout de suite, après la conversation en cours, ou à la prochaine connexion.',
+} as const;
+
+/**
+ * A thread: QUAND (the moment, or a quick trigger), SI (the condition, read as a sentence, kept as a
+ * block in one click), ALORS (what is said and done, the conversation opened), and its options.
+ */
+export function topicFiche(page: FichePage, topic: TerminalTopic, index: number): HTMLElement[] {
+  const key = `topics.${index}`;
+  const set = (name: string, value: unknown, done = 'Fil modifié.') => page.update(item => replaceElement(item, 'topics', index, without(topic, name, value)), done);
+  const setResponse = (name: string, value: unknown) => set('response', without(topic.response, name, value));
+  const context = page.parts();
+  const room = context.room as Room;
+  const attempt = (make: (program: TerminalProgram) => TerminalProgram, done: string) => page.update(item => make(item), done);
+
+  const starter = choice([['', '— déclencheur rapide… —'], ...topicStarters.map(item => [item.key, item.label] as const)], '', value => {
+    if (!value) return;
+    try { attempt(item => applyStarter({ room: context.room, program: item }, index, value), 'Déclencheur appliqué : la condition est remplacée.'); } catch (error) { page.report((error as Error).message); }
+  }, 'Déclencheur rapide', `${key}.starter`);
+  starter.dataset.termStarter = key;
+
+  const sentence = h('p', { className: 'term-sentence', textContent: topic.if ? `Si ${conditionSentence(room, context.program, topic.if)}.` : topic.when === 'live' ? 'Aucune condition : raconté à la première occasion.' : 'Aucune condition : à chaque connexion.' });
+  sentence.dataset.termTopicSentence = key;
+  const keep = button('Garder comme bloc logique', () => {
+    try { attempt(item => blockFromTopic(item, index).program, 'Condition gardée comme bloc : choisissez-la ailleurs par « Bloc logique ».'); } catch (error) { page.report((error as Error).message); }
+  }, 'La condition devient un bloc nommé, réutilisable par les autres fils, les commandes, les indices', { termKeepBlock: key });
+
+  const dialogues: Pair[] = [['', '— aucune —'], ...context.program.dialogues.map(item => [item.id, item.label] as const)];
+  const conversation = choice(dialogues, topic.response.goto?.dialogue, value => setResponse('goto', value ? { dialogue: value } : undefined), 'Ouvrir la conversation', `${key}.goto`);
+  const create = button('Créer une conversation', () => {
+    try { attempt(item => conversationForTopic(item, index).program, 'Conversation créée (section « Conversations ») : ses mots y sont passés.'); } catch (error) { page.report((error as Error).message); }
+  }, 'Une conversation à choix, ouverte par ce fil', { termTopicConversation: key });
+
+  return [
+    card('when', 'QUAND',
+      field('Raconter quand', choice(whenWords, topic.when, value => set('when', value), 'Quand raconter', `${key}.when`)),
+      field('Partir de', starter),
+      h('p', { className: 'term-note', textContent: whenNotes[topic.when] })),
+    card('if', 'SI',
+      sentence,
+      conditionForm(page, topic.if, value => set('if', value), `${key}.if`, topic.when === 'live' ? 'Aucune condition (raconté tout de suite).' : 'Aucune condition (à chaque connexion).'),
+      ...(topic.if && !('block' in topic.if && topic.if.is) ? [h('div', { className: 'term-row-tools' }, keep)] : [])),
+    card('then', 'ALORS',
+      field('Dire (une variante par ligne)', area(topic.response.text.join('\n'), value => setResponse('text', lines(value)), 3, 'Ce que dit le fil', `${key}.text`)),
+      field('Expression', choice([['', '—'], ...faceWords], topic.response.face, value => setResponse('face', value || undefined), 'Expression', `${key}.face`)),
+      h('h5', { textContent: 'Et faire' }),
+      effectsForm(page, topic.response.effects, value => setResponse('effects', value), `${key}.response.effects`),
+      field('Puis ouvrir la conversation', conversation),
+      h('div', { className: 'term-row-tools' }, create),
+      fold(page, `${key}.response`, 'Tous les réglages de la réponse (condition, variantes, demande à confirmer, recette…)', [responseForm(page, topic.response, value => set('response', value), `${key}.response`)])),
+    card('options', 'RÉGLAGES',
+      field('Nom', input(topic.label, value => set('label', value || topic.label), 'text', 'Nom du fil', `${key}.label`)),
+      field('Groupe', input(topic.group, value => set('group', value.trim() || undefined), 'text', 'Groupe du fil', `${key}.group`)),
+      field('Une seule fois dans la partie', check(topic.once, value => set('once', value), 'Une seule fois', `${key}.once`)),
+      field('Priorité (0–99, plus haut d’abord)', input(topic.priority, value => set('priority', Math.max(0, Math.min(99, Math.round(Number(value) || 0)))), 'number', 'Priorité du fil', `${key}.priority`))),
+  ];
+}
+
+/** A logic block: its name, its condition as a sentence and as parts, and who reads it. */
+export function blockFiche(page: FichePage, block: TerminalBlock, index: number): HTMLElement[] {
+  const key = `blocks.${index}`;
+  const set = (name: string, value: unknown) => page.update(item => replaceElement(item, 'blocks', index, without(block, name, value)), 'Bloc modifié.');
+  const context = page.parts();
+  const readers = blockReaders(context.program, block.id);
+  const sentence = h('p', { className: 'term-sentence', textContent: blockSentence(context.room as Room, context.program, block) });
+  sentence.dataset.termBlockSentence = key;
+  return [
+    card('options', 'BLOC',
+      field('Nom', input(block.label, value => set('label', value || block.label), 'text', 'Nom du bloc', `${key}.label`)),
+      field('Note', input(block.note, value => set('note', value.trim() || undefined), 'text', 'Note du bloc', `${key}.note`))),
+    card('if', 'VRAI QUAND',
+      sentence,
+      conditionForm(page, block.if, value => (value ? set('if', value) : page.report('Un bloc garde au moins une condition.')), `${key}.if`)),
+    h('p', { className: 'term-note', textContent: readers.length ? `Lu par : ${readers.join(' ; ')}.` : 'Lu par personne encore : choisissez-le par « Bloc logique » dans une condition.' }),
   ];
 }

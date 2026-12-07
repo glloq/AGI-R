@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { cueForSignal } from '../src/audio/cues';
 import { createClosedRoom } from '../src/content/room-builder';
-import { migrateRoom, ROOM_SCHEMA_VERSION, roomSchema, type Entity, type Room } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION, type Entity, type Room } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { announcementSeconds, TONE_SECONDS, TUNE_DELAY, tuneText } from '../src/runtime/announcements';
 import { announcementNote } from '../src/runtime/notebook';
 import { World } from '../src/runtime/world';

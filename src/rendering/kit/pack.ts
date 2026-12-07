@@ -1,5 +1,6 @@
 import { Box3, Group, Mesh, Texture, Vector3, type Object3D } from 'three';
-import { kitAssetFor, kitAssets, retiredKitAssets, type KitAssetId } from '../../content/asset-kit';
+import { kitAssetFor, retiredKitAssets, type KitAssetId } from '../../content/asset-kit';
+import { kitAssets } from '../../content/kit-catalog';
 import { localSize, visualQuarterTurns } from '../../content/room-edit';
 import type { Entity, Mechanism } from '../../content/room';
 import { disposeModel, validateGlb } from '../glb-core';

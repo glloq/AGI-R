@@ -3,7 +3,7 @@ import { setAmbiance, ambiancePresets, ambianceRefusal } from '../src/content/am
 import { addCamera, exportLibrary, importLibrary, reassignEntity, removeCamera, removeClip, removeEntityReferences, retargetClip } from '../src/content/animation/edit';
 import type { RobotGesture } from '../src/content/animation/gesture';
 import { animationLibrarySchema, type AnimationClip, type Animations } from '../src/content/animation/schema';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { animatedRoom, light, prop } from './animation-helpers';
 
 /**

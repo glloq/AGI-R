@@ -1,4 +1,5 @@
-import { kitAssetIds, kitAssets, type KitAssetId } from '../../content/asset-kit';
+import { kitAssetIds, type KitAssetId } from '../../content/asset-kit';
+import { kitAssets } from '../../content/kit-catalog';
 import { industrialPalette, type AssetNode } from '../../content/mesh-asset';
 import { primitiveDefaults, primitives, type PrimitiveId } from '../../geometry/primitives';
 import type { StoredModel } from '../../loading/model-store';
@@ -81,7 +82,9 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
 
   async function addKit(id: KitAssetId) {
     try {
-      const { editableFromKit } = await import('../../rendering/mesh-asset/kit-source');
+      // Decor objects of the kit load on demand (ADR 0106): this one first, if it is not yet.
+      const [{ editableFromKit }, { loadKitAssets }] = await Promise.all([import('../../rendering/mesh-asset/kit-source'), import('../../rendering/kit/decor-lots')]);
+      await loadKitAssets([id]);
       const made = editableFromKit(id, hex(model.color));
       model.addKit(made.mesh, made.label, made.indicator);
     } catch (error) {

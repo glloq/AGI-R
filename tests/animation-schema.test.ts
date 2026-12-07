@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { ROOM_SCHEMA_VERSION, roomSchema } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { animationConflicts, animatedEntities } from '../src/content/animation/validate';
 import { propertyIds, properties } from '../src/content/animation/properties';
 import { animationCues, animationMoods } from '../src/content/animation/schema';

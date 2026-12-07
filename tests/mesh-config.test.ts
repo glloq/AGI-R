@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { campaignRooms } from '../src/content/campaign';
 import { allowedKinds, chosenLod, effectiveLod, meshKind, meshSettings, physicsMode, toKind, toLod, toPhysics, type MeshKind } from '../src/content/mesh-config';
-import { migrateRoom, roomSchema, ROOM_SCHEMA_VERSION, type Entity, type Room } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION, type Entity, type Room } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { loadLabScenes } from './lab-scenes';
 
 const BOX = [{ min: [0, 0, 0] as [number, number, number], max: [1, 1, 1] as [number, number, number] }];

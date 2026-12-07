@@ -1,13 +1,17 @@
 import type { Room } from '../content/room';
 import type { ImportedModels } from '../rendering/imported-model';
 import { modelIdsOf } from '../content/model-pieces';
+import type { ModelManifest } from '../content/model-manifest';
 
 /**
  * Imported models of the visit: loaded from the browser store when a room first needs them,
  * validated again, and shared by every session (each view leases its own GPU copies). A model
  * that is missing or refused is remembered as such: its entities keep the kit visual.
  */
-export function modelCache(signal: AbortSignal) {
+/** Reads one imported model by id (the author's browser store, in the Studio). */
+export type ModelReader = (id: string) => Promise<{ bytes: Blob; manifest: ModelManifest; label: string } | undefined>;
+
+export function modelCache(signal: AbortSignal, readAuthorModel?: ModelReader) {
   let library: ImportedModels | undefined;
   const failed = new Set<string>();
   let queue: Promise<unknown> = Promise.resolve();
@@ -17,11 +21,11 @@ export function modelCache(signal: AbortSignal) {
   /** Loads what is not loaded yet, in order (one load at a time), and returns the library. */
   function ensure(ids: readonly string[]) {
     const run = queue.then(async () => {
-      const [{ ImportedModels, loadImportedModels }, { readModel: readStored }, { readBundledModel }] = await Promise.all([
-        import('../rendering/imported-model'), import('../loading/model-store'), import('../loading/bundled-models'),
+      const [{ ImportedModels, loadImportedModels }, { readBundledModel }] = await Promise.all([
+        import('../rendering/imported-model'), import('../loading/bundled-models'),
       ]);
-      // Models shipped with the game first (ADR 0065), then the author's own.
-      const readModel = async (id: string) => await readBundledModel(id) ?? await readStored(id);
+      // Models shipped with the game first (ADR 0065), then the author's own (Studio only).
+      const readModel = async (id: string) => await readBundledModel(id) ?? await readAuthorModel?.(id);
       library ??= new ImportedModels();
       const wanted = ids.filter(id => !library!.manifest(id) && !failed.has(id));
       if (wanted.length) {

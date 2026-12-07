@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
-import { GESTURE_LIMITS, gestureIdOf, gestureSchema, type RobotGesture } from './gesture';
+import { GESTURE_LIMITS, gestureSchema, type RobotGesture } from './gesture';
+import { gestureIdOf } from './gesture-edit';
 
 type Gestures = readonly RobotGesture[] | undefined;
 

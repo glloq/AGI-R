@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fixture from '../src/content/reference.json';
-import { migrateRoom, ROOM_SCHEMA_VERSION, roomSchema } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { roomFingerprint } from '../src/runtime/replay';
 
 /** The reference room with one text display. */

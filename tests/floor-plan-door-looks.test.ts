@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { applyFloorPlan, checkFloorPlan, DOOR_LOOK_SPECS, doorLook, doorLooksFor, floorPlanEntities, floorPlanRoom, openingKindsFor, restyleDoor, singleRoomPlan } from '../src/content/floor-plan';
 import { interpretStroke } from '../src/content/floor-plan-ops';
-import { kitAssets } from '../src/content/asset-kit';
-import { floorPlanSchema, migrateRoom, ROOM_SCHEMA_VERSION, roomSchema, type FloorPlan } from '../src/content/room';
+import { kitAssets } from '../src/content/kit-catalog';
+import { floorPlanSchema, ROOM_SCHEMA_VERSION, type FloorPlan } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 
 /** One room 6 × 5 m (x −3..3, z −2.5..2.5) and another east of it, a door between them; a door on the outside west wall. */
 const plan = (doors: FloorPlan['doors'] extends readonly (infer D)[] ? Partial<D>[] : never): FloorPlan => {

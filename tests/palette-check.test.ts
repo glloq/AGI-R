@@ -3,7 +3,8 @@ import { levelIssues, PALETTE_ISSUES } from '../src/content/level-checks';
 import { LANGUAGE_COLORS } from '../src/content/light-language';
 import { fixPalette, levelPalette } from '../src/content/mesh-palette';
 import { offPalette, snapToPalette } from '../src/content/palette-check';
-import { roomSchema, type Room } from '../src/content/room';
+import { type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { animatedRoom, light, prop, toggle } from './animation-helpers';
 
 /** A fixed palette held everywhere a surface colour is written (docs/53 § 7.5 quater). */

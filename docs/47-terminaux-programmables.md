@@ -1,6 +1,8 @@
 # Terminaux programmables
 
 > **2026-12-06** — audit UX de l'interface auteur : [docs/48](48-audit-ux-terminaux.md) (constats, besoins, refonte proposée en lots U1–U7).
+>
+> **2026-12-06** — fils de discussion et blocs logiques (salle v45) : [docs/49](49-fils-de-discussion.md), ADR 0093.
 
 Date : 2026-12-05. Branche `claude/gifted-hopper-8nghgz`. Décision : [ADR 0088](adr/0088-terminaux-programmables.md).
 
@@ -97,8 +99,8 @@ Migration v42 → v43 (§ 13) : caméra de la session calculée (`approach.camer
 ## 5. Côté joueur
 
 - **E** sur un objet programmé : le robot **s'approche** — devant l'écran d'une console ou d'un terminal, même arrivé par le côté (en contournant le coin par un détour en L si la ligne droite frôle le meuble ; chemin vérifié tous les 5 cm, refus clair « Trop loin du terminal. » si l'accès est bloqué) —, se tourne vers l'écran, puis la session s'ouvre. Pendant la session, sa tête regarde l'écran (actions `aim` rejouables). Toute touche de déplacement annule l'approche et rend la main ; le joueur n'est jamais enfermé.
-- **Écran partagé** : à gauche (≈ 60 %, bornes 55–65 % vérifiées en navigateur), le texte en surimpression HTML, stylisé en écran cathodique (§ 13) ; à droite, le vrai terminal en 3D, par le **seul** rendu existant (décalage d'objectif de la caméra, champ 55°), cadré par un calcul (§ 13) et marqué comme le flux de la caméra du robot. Sur un écran étroit, le texte passe en bas et l'image monte.
-- Historique borné, défilement lettre par lettre désactivable (retenu) et passable (clic, Espace, Entrée), interlocuteurs distingués, choix numérotés (1–9, flèches, Entrée), saisie avec rappel des commandes (↑ ↓, 20), indicateur d'attente, **Indice**, **Quitter**, Échap. Les contrôles du robot sont suspendus pendant la session et rendus à la fermeture.
+- **Écran partagé** : à gauche (≈ 60 %, bornes 55–65 % vérifiées en navigateur), le texte en surimpression HTML, stylisé en écran cathodique (§ 13) ; à droite, le vrai terminal en 3D, par le **seul** rendu existant (décalage d'objectif de la caméra, champ 55°), cadré par un calcul (§ 13), sans cadre ni étiquette par-dessus (docs/50). Sur un écran étroit, le texte passe en bas et l'image monte.
+- Historique borné, défilement lettre par lettre désactivable (retenu) et passable (clic, Espace, Entrée), interlocuteurs distingués, choix numérotés (1–9, flèches, Entrée), saisie avec rappel des commandes (↑ ↓, 20), indicateur d'attente, **Indice** (💡 à gauche du champ), **Envoyer**, **✕**, Échap, clic à côté du texte (docs/50). Les contrôles du robot sont suspendus pendant la session et rendus à la fermeture.
 - La console dessine le visage demandé et anime la bouche pendant que le texte défile.
 - Une réaction stockée pendant l'absence du joueur s'annonce : « Nouveau message sur « … ». »
 
@@ -148,7 +150,7 @@ Narratif, informatique, maintenance, sécurité, archives, diagnostic, défectue
 6. **Indices** : du plus vague au plus précis ; « après 2 erreurs », « obsolète quand la porte est ouverte ».
 7. **Test** : Connecter, jouez la solution, « Enregistrer la session comme scénario », « Lancer tous les scénarios » → PASS. Ouvrez la chronologie, cliquez le numéro de corrélation de la demande pour suivre la chaîne.
 8. **Validation** : traitez erreurs et avertissements (cliquer mène à l'élément).
-9. **Tester** (en haut), puis **Exporter pour le jeu** (sans scénarios ni positions du graphe).
+9. **Tester** (en haut), puis **Exporter pour le jeu** (sans scénarios ni positions du graphe ; plus généralement, seulement ce que le niveau utilise : ADR 0097).
 
 La scène « Terminaux programmables » du Lab (`?page=sandbox&scene=terminals`) montre un exemple complet : console de maintenance hybride (mot de passe sur une affiche, demande d'ouverture confirmée par Automatiser, disquette qui débloque des commandes, indices, réaction à la plaque, messages d'Automatiser reçus même hors connexion). Un seul terminal par niveau : le terminal d'archives des premières versions de la scène est retiré.
 
@@ -176,7 +178,7 @@ La scène « Terminaux programmables » du Lab (`?page=sandbox&scene=terminals`)
 | recette « Et faire dans la salle » (réaction, attente, refus d'une seconde, jouée) | `terminal-recipes.test.ts` (2) |
 | rôles, modèle « Mot de passe », conversion d'un terminal à question, Ghost Protocol laissé | `terminal-roles.test.ts` (5) |
 | page du Lab par formulaires, sans JSON | `tests/e2e/terminal-forms.spec.ts` |
-| joueur : approche, écran partagé, commandes, confirmation, Échap ; approche annulée puis reprise ; vue par-dessus l'épaule avec le robot, thème, regard du robot vers l'écran, vue « Écran » quand une image s'affiche, bascule « Vue » | `tests/e2e/terminals.spec.ts` (2) |
+| joueur : approche, écran partagé, commandes, confirmation, Échap ; approche annulée puis reprise ; vue par-dessus l'épaule avec le robot, thème, regard du robot vers l'écran, vue « Écran » quand une image s'affiche, en-tête messagerie (✕ seul), envoyer, fermeture par clic à côté | `tests/e2e/terminals.spec.ts` (2) |
 | cadrage : écran entier dans la partie libre, jamais caché par le robot, robot visible, écran étroit, salle qui bloque ; regard ; approche devant l'écran ; migration v43 | `terminal-framing.test.ts` (7), `terminals.test.ts` |
 | énigme construite, modifiée, simulée, protégée par un scénario (PASS, FAIL, PASS), validée, exportée pour le jeu, jouée dans la salle ; depuis l'objet : programmer, ouvrir, déplacer, champs sans effet masqués | `tests/e2e/terminal-editor.spec.ts` (2) |
 
@@ -236,11 +238,15 @@ Test navigateur : `tests/e2e/terminal-forms.spec.ts` (commande, réponse, effet,
   - **`screen`** : face à l'écran, le plus grand possible (jusqu'à 80 % de la partie libre). Quand une **image** apparaît sur l'écran (effet `image`), la vue y passe d'elle-même, et revient quand l'image est retirée : un indice en image reste lisible (règle « ne jamais retirer un indice nécessaire »).
   - **`manual`** : la distance et la hauteur de l'auteur, comme avant v43.
   - La caméra vise un point hors de la boîte de l'objet, sur la même ligne de visée (l'écran est en retrait du cadre) ; la caméra orbitale existante s'y place, avec son évitement des murs et son lissage.
-- **Bouton « Vue »** et touche **V** (hors saisie) : de la vue du programme à « Écran » et retour.
+- ~~Bouton « Vue » et touche V~~ : retirés en v46 (docs/50). La vue suit le programme, et se tourne seule vers l'écran quand une image s'affiche.
 - **Regard du robot** : pendant la session, la tête vise le centre de l'écran (lacet et tangage dans les limites du cou) par les actions `aim` existantes, rejouables ; elle reprend la caméra à la fermeture. Corrige au passage un lacet absolu de la caméra pris pour un lacet de tête.
-- **Zone de texte** : cadre d'écran cathodique (verre arrondi, vignette et lignes de balayage **statiques**, légère lueur du texte), barre d'état (voyant, nom, mode, Vue, Indice, Défilement, Quitter), étiquettes `[SYS]` / `[ERR]`, invite du programme devant ce que tape le joueur, curseur clignotant au bout de la ligne qui s'écrit, choix numérotés en touches (surbrillance inversée), aide en touches (`kbd`), allumage bref à l'ouverture. **Thèmes** (`theme`) : phosphore vert (défaut), ambre, bleu glacier, papier clair. `prefers-reduced-motion` coupe l'allumage, le curseur et le clignotement d'attente.
-- **Côté 3D** : coins et étiquette « R-01 · VUE ARRIÈRE / ÉCRAN / VUE FIXE », en DOM : rien n'est ajouté à la scène ni au rendu.
-- **Lab** : fiche Général → « Couleurs du texte » ; « Approche du robot et cadrage » → « Caméra » (épaule, écran, à la main ; distance et hauteur seulement à la main).
+- **Zone de texte** : cadre d'écran cathodique (verre arrondi, vignette et lignes de balayage **statiques**, légère lueur du texte), barre d'état (voyant, nom, mode, ✕ — depuis docs/50 ; l'indice et l'envoi sont dans la barre du bas, le défilement dans « Réglages »), étiquettes `[SYS]` / `[ERR]`, invite du programme devant ce que tape le joueur, curseur clignotant au bout de la ligne qui s'écrit, choix numérotés en touches (surbrillance inversée), aide en touches (`kbd`), allumage bref à l'ouverture. **Thèmes** (`theme`) : phosphore vert (défaut d'un programme sans thème), ambre, bleu glacier, papier clair, et depuis v46 **messagerie** à en-tête vert ou marron (docs/50, thème des terminaux créés). `prefers-reduced-motion` coupe l'allumage, le curseur et le clignotement d'attente.
+- **Côté 3D** : la vue seule. Les coins de caméra et l'étiquette « R-01 · VUE ARRIÈRE / ÉCRAN / VUE FIXE » ont été retirés (docs/50).
+- **Lab** : fiche Général → « Apparence de l’écran » ; « Approche du robot et cadrage » → « Caméra » (épaule, écran, à la main ; distance et hauteur seulement à la main).
 - **Démonstration** : console de maintenance, `plan` (carte à l'écran : la vue passe face à l'écran) et `effacer`. (Le terminal des archives, abordé par le côté, a été retiré avec la règle « un terminal par niveau » ; l'approche par le côté reste couverte par `terminals.test.ts`.)
 
 Limites : le robot vu de dos reste le modèle bas-poly (pas d'animation de frappe) ; la place du robot n'est pas choisie pour la caméra (c'est la caméra qui s'adapte) ; le Lab sous 720 px de large n'affiche pas la scène (déjà le cas avant ce lot), la disposition étroite est donc vérifiée par le calcul (test unitaire) et non en navigateur ; non qualifié sur matériel ancien.
+
+## 14. Fils de discussion et blocs logiques (salle v45, ADR 0093)
+
+Ce que le terminal raconte de lui-même, construit en cartes QUAND / SI / ALORS : à la connexion ou dès qu'une condition devient vraie. Les conditions gagnent quatre pièces : robot dans une zone, étape d'objectif, bloc logique, fil déjà raconté. Les portes logiques du câblage sont proposées comme signaux. Un bloc logique est une condition nommée, réutilisable partout. Détail, règles du moteur et mesures : [docs/49](49-fils-de-discussion.md).

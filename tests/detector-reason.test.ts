@@ -1,9 +1,10 @@
 import { expect, it } from 'vitest';
 import { photoMatrixRoom } from '../src/content/mask-scenes';
 import { insertPrefab } from '../src/content/prefabs';
-import { roomSchema, type Room } from '../src/content/room';
+import { type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { createClosedRoom } from '../src/content/room-builder';
-import { compareNumber, comparisonText } from '../src/content/signal-migration';
+import { compareNumber, comparisonText } from '../src/content/signal-compare';
 import { explain } from '../src/runtime/explain';
 import { PushBlocks } from '../src/runtime/push-blocks';
 import { World } from '../src/runtime/world';

@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { kitColliders } from '../src/content/asset-kit';
 import { attach, carryChildren, descendants, detach, inferParents, sceneTree, supportOf } from '../src/content/hierarchy';
-import { roomSchema, type Entity, type Room } from '../src/content/room';
+import { type Entity, type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { createClosedRoom } from '../src/content/room-builder';
 import { rotateEntity } from '../src/content/room-edit';
 

@@ -1,9 +1,7 @@
 import { gestureFromLibrary, type GestureRecord } from '../../content/animation/gesture-library';
 import { deleteKeptGesture, listKeptGestures, storeGesture } from '../../loading/gesture-store';
-import {
-  addGesture, dragPose, duplicateGesture, GESTURE_LIMITS, GESTURE_VOLUME, gestureChannels, gestureDuration, gestureTemplates, gestureUses, insertGestureKey, keyPose,
-  mirrorGesture, mirrorLabel, retimeGesture, setKeyChannel, updateGesture, withPose, type GestureChannelId, type GestureKey, type PosePart, type RobotGesture,
-} from '../../content/animation/gesture';
+import { GESTURE_LIMITS, GESTURE_VOLUME, gestureChannels, gestureDuration, type GestureChannelId, type GestureKey, type RobotGesture } from '../../content/animation/gesture';
+import { addGesture, dragPose, duplicateGesture, gestureTemplates, gestureUses, insertGestureKey, keyPose, mirrorGesture, mirrorLabel, retimeGesture, setKeyChannel, updateGesture, withPose, type PosePart } from '../../content/animation/gesture-edit';
 import { animationCues } from '../../content/animation/cues';
 import { pickHit, hitHorizontal } from '../../runtime/editor-pick';
 import { aimToward } from '../../runtime/head-sight';

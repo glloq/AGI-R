@@ -1,4 +1,5 @@
-import { roomSchema, type Room } from '../content/room';
+import { type Room } from '../content/room';
+import { roomSchema } from '../content/room-migrations';
 import { describeError } from '../content/validation-messages';
 import { DraftKeeper } from './draft-keeper';
 import { clearRoomDraft, listRoomDrafts, storeRoomDraft } from './studio-draft';

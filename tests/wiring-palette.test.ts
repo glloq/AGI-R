@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { logicMechanisms } from '../src/content/asset-kit';
-import { roomSchema } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { isLogicBlock, palette, paletteBlocks, placeBlock, placement, removeBlock, switchGate } from '../src/content/wiring-palette';
 import { World } from '../src/runtime/world';
 import { animatedRoom, light, logic, ticks, toggle } from './animation-helpers';

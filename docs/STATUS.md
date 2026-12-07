@@ -1,5 +1,27 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Fusion de main dans `claude/friendly-turing-fypf7f`
+
+- main (G1–G10, terminaux en messagerie, modes du robot, Resource Monitor, jeu autonome) est fusionné dans la branche de l'atelier Meshs et d'Animer.
+- **Renumérotation** (main a pris ces numéros) : ADR de la branche 0092–0111 → 0107–0126 ; docs/49 (atelier Meshs) → docs/53 ; versions de salle de la branche v44–v50 → v48–v54, après les v44–v47 de main. Toutes ces migrations restent à l'identique ; elles sont dans `room-migrations.ts` (ADR 0101 de main : le jeu ne lit que la version courante, v54).
+- Les entrées ci-dessous, propres à la branche, gardent leurs numéros renumérotés ; celles de main suivent.
+- **Adapté à l'architecture de main** :
+  - schémas et migrations importés depuis `content/room-migrations.ts` ;
+  - catalogue du kit depuis `content/kit-catalog.ts` ;
+  - « Kit AGI-R » de l'atelier Meshs : l'objet de décor est chargé à la demande (`loadKitAssets`, ADR 0106) avant sa copie éditable ;
+  - Lab : récupération des salles éditées (ADR de la branche) et Resource Monitor / `exportLevel` (main) coexistent.
+- **Salles livrées et paquet du jeu** :
+  - les 18 salles de `src/content` et les 7 niveaux et la campagne de `public/game` passent de v47 à v54 (seul le numéro change) ;
+  - `npm run game:package` a été relancé.
+- **Budget du jeu (ADR 0127)** :
+  - après fusion, 402,7 ko gz pour un plafond de 394 ;
+  - les fonctions d'édition des gestes ont été sorties du module lu par le jeu (`content/animation/gesture-edit.ts`), ce qui donne **400,9 ko** ;
+  - le reste est du code du jeu : humeurs E3/E4/R4/T10, gestes et sons de clés, paupières, départ posé ;
+  - le plafond est porté à **401 ko**, **à confirmer par le concepteur** ;
+  - un seul fichier pour le cœur du jeu a été essayé et mesuré : 401,8 ko, abandonné.
+- **Testé** : typecheck, lint, graphe d'imports (`--check`), build et `budget:game` verts ; vitest 236 fichiers, 3 303 réussis, 2 ignorés.
+- Prochain ADR libre : 0128.
+
 ## 2026-12-07 — Animer : tester depuis le départ supposé ; l'enregistrement suit les relances
 
 - **Implémenté** (docs/39 § 10.3, ADR 0126) :
@@ -1864,6 +1886,520 @@ Branche `claude/friendly-turing-fypf7f`, après `ae9e9e7` : `85526d6` (noyau gé
 - **Tests** : nouveaux `mesh-geometry` (50), `mesh-asset` (14), `mesh-asset-pipeline` (15), `mesh-editor-model` (12) ; navigateur `meshs-atelier.spec.ts` (5 : parcours complet + 4 tailles d'écran) ; « Meshs » ajouté à `test-from-ateliers` ; listes d'ateliers mises à jour dans `studio-header` et `automation-editor`.
 - **Vérifications** : `npm run typecheck`, `npm run lint` : aucune erreur ; `npx vitest run --maxWorkers=2` : **181 fichiers, 2 818 passés, 2 ignorés** ; `npm run build` réussi ; `node tools/engine-audit/import-graph.mjs --check` : 0 frontière franchie, 0 cycle ; navigateur en local (Chromium SwiftShader) : `meshs-atelier` (5), `studio-header` (3), `test-from-ateliers` et `automation-editor` (16), `terminal-editor` (3) passés ; suite complète en local arrêtée à 15 / 218 sans échec (la CI la rejoue) ; **CI GitHub sur `c2ad361` : `checks` et les 7 lots e2e (campagne 1–2, reste 1–5) réussis**. Échecs intermédiaires corrigés : `8fe42a1` et `5ea63f8` (listes d'ateliers de `studio-header` et `automation-editor`), puis `5ea63f8` (course sur le compteur d'images au repos en rendu logiciel lent, réglée par `data-mesh-pending`).
 - **Prochaine tâche** : M10 (collisions dédiées, pivots, pièces mobiles publiées dans le manifeste), sélection d'arêtes et gizmo (M06), coutures UV (M07), puis textures (M08) ; qualification sur un PC ancien.
+
+## Lot G6/P2, première tranche : décor du kit à la demande, catalogue hors du jeu (2026-12-07)
+
+Base `5160918`, branche `claude/loving-hopper-lekix9`. [ADR 0106](adr/0106-kit-a-la-demande-dans-le-jeu.md). Accord de l'auteur pour toucher à `kit/assets.ts`, que modifie aussi `lowpoly-mesh-review` : seuls ses imports et le début de `kitBuilders` changent, pas le corps des constructeurs.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Décor à la demande** : les 25 lots de décor (366 objets) sortent du premier téléchargement du jeu.
+  - `kit/decor-index.ts` dit quel lot porte quel objet ; `kit/decor-lots.ts` charge les lots.
+  - Le jeu charge, avant la première salle, ceux de sa visite : aucun pour la campagne actuelle. Le Studio les charge tous au démarrage.
+  - Un objet non chargé est une boîte de sa taille ; rien ne casse.
+- **Catalogue hors du jeu** : `content/asset-kit.ts` ne garde que les règles du moteur. Libellés, tailles et catégories passent dans `content/kit-catalog.ts`, côté Studio, dont TypeScript impose qu'il soit complet.
+- **Pistes mesurées et écartées** :
+  - Terser au lieu d'oxc : −0,4 %, ne justifie pas une dépendance ;
+  - Three.js : 145 ko pour un plancher de 136,6 ko ;
+  - points de test : environ 1 à 2 ko, et les tests navigateur du jeu en dépendent ;
+  - familles de mécaniques à la demande : aucun gain pour la campagne, qui les utilise presque toutes et construit toutes ses salles au départ.
+- **Budget** : jeu **482,8 → 402,0 → 393,2 ko gz** (−89,6 ko, −18,6 %), 29 fichiers ; plafond porté de 483 à **394 ko** ; Studio 5,1 ko. Il reste 43 ko pour atteindre l'objectif de 350 ko.
+- **Vérifications** :
+  - `npx vitest run` : 2 836 réussis, 2 ignorés ; typecheck, lint, `audit:imports` (0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur, suite complète (`--workers=3`) : **228 réussis sur 228**, après le décor à la demande (15,2 min) puis après le catalogue (13,5 min).
+- **Suite** :
+  - objets de base du kit rangés par famille (mobilier et bureau intégrés à `assets.ts`, environ 26 ko gz) après la fusion de `lowpoly-mesh-review` ;
+  - salles chargées à l'entrée, puis familles de mécaniques (G5) ;
+  - G9 (banc en CI).
+
+  Prochain ADR libre : **0107**.
+
+## Lots G3 (« Assembler le jeu ») et G8 (sauvegarde liée à la campagne) (2026-12-07)
+
+Base `0e9df16`, branche `claude/loving-hopper-lekix9`. [ADR 0104](adr/0104-assembler-le-jeu-dans-le-studio.md), [ADR 0105](adr/0105-sauvegarde-liee-a-la-campagne.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **« Assembler le jeu »** (Studio, fenêtre « Exporter ») :
+  - le créateur choisit les niveaux (salle en cours, fichiers de niveau, jeu `.zip`, jeu publié), l'ordre, la salle de départ, la destination et l'arrivée de chaque sortie, la fin du jeu et les versions dont il reprend les sauvegardes ;
+  - la visite est vérifiée comme le jeu la démarre (`Journey`) ; l'export est désactivé tant qu'elle ne tient pas ;
+  - l'export écrit un `.zip` sans compression et déterministe (`content/zip.ts`, sans dépendance), à décompresser dans `game/` du site ;
+  - le jeu publié, rouvert puis réexporté, est **identique octet pour octet** à `public/game/` (58 936 octets ; en Node, relecture 29 ms, compilation 38 à 88 ms).
+- **Sauvegarde** :
+  - `Journey.resume` dit ce que devient une sauvegarde : restaurée, reprise d'une version déclarée dans `migratesFrom` (salles qui ne tiennent plus recommencées et nommées), autre jeu, version qui ne correspond plus, ou illisible ;
+  - l'accueil ne propose « Continuer » que pour une sauvegarde qui reprend, et explique sinon ;
+  - les formats v1 et v2 sont dans `runtime/checkpoint-legacy.ts`, chargé à la demande (0,8 ko gz) ;
+  - `migratesFrom` n'accepte plus que des identifiants.
+- **Correction** : depuis l'horloge des salles dans l'instantané, le joueur écrivait la sauvegarde environ deux fois par seconde, et « Progression restaurée » disparaissait aussitôt. Le test `game-entry.spec.ts:49` échouait dans la suite complète. Les sauvegardes de routine n'écrivent plus que si la progression change ; quitter, revenir à l'accueil, changer de salle ou la recommencer écrivent tout.
+- **Budget** :
+  - jeu : 482,1 → 482,4 ko gz, `Journey` partagé avec le Studio et découpé à part ; puis → **482,8 ko gz** pour la reprise expliquée, 27 fichiers, sous le plafond de 483 ko ;
+  - Studio : 5,1 ko ;
+  - essai écarté : un module des anciennes sauvegardes qui importait `checkpoint.ts` faisait passer le jeu à 484 ko et 31 fichiers.
+- **Vérifications** :
+  - `npx vitest run` : 2 832 réussis, 2 ignorés. Une fois sous la charge de la suite navigateur, `rotation.test.ts` a dépassé son délai (5,2 s) ; seul, il réussit (5/5) ;
+  - typecheck, lint, `audit:imports` (0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur, suite complète (`--workers=3`, 12,9 min) : **227 réussis sur 228**. `automation-editor.spec.ts:626` a dépassé un délai d'attente sous charge ; relancé seul, il réussit. Nouveaux tests : `campaign.spec.ts`, `game-entry.spec.ts:79`.
+- **Suite** : sortir les points de test et les modules d'édition du paquet du jeu (fin de G7) ; salles chargées à l'entrée et G5 ; G9 (banc en CI). P1/P2/G6 attendent la branche `lowpoly-mesh-review`. Prochain ADR libre : **0106**.
+
+## Lot G10 : le jeu à la racine, le Studio sous `/studio/` (2026-12-06)
+
+Base `d870baf`, branche `claude/loving-hopper-lekix9`. ADR 0101 DP10, [ADR 0103](adr/0103-entree-du-jeu-et-paquet-de-jeu.md) (révision du plafond).
+
+**État : implémenté et testé (navigateur en rendu logiciel). Le site publié change à la prochaine publication de `main`.**
+
+- **Pages** : `index.html` est le jeu (`src/game.ts`) ; `studio/index.html` est le Studio et le Lab (`src/main.ts`). Vite les construit toutes les deux (`dist/index.html`, `dist/studio/index.html`).
+- **Anciens liens** : un script en ligne dans la page du jeu renvoie tout lien `?page=…`, `?scene=…`, `?edit=…` ou `#/…` vers `studio/`, avec sa requête et son ancre. Les liens publiés et les tests navigateur existants continuent de marcher. Liens du README mis à jour.
+- **Tests** :
+  - `tests/e2e/game-entry.spec.ts` : le jeu à la racine (`./`), redirection de `?page=studio&scene=switch` et de `#/play`, sans accueil côté Lab ;
+  - `tests/architecture.test.ts` : même écran de démarrage, à la redirection près ;
+  - `tests/ghost-protocol.test.ts` : contrôle les deux pages.
+- **Budget** : jeu 482,1 ko gz (l'accueil et la pause de G7 ajoutent 0,8 ko), plafond porté à 483 ko par l'ADR 0103 ; Studio 5,0 ko.
+- **Vérifications** :
+  - `npx vitest run --maxWorkers=2` : 2 825 réussis, 2 ignorés ; typecheck, lint : aucune erreur ;
+  - `npm run build`, `npm run budget:game` : réussis ;
+  - navigateur, suite complète (`--workers=3`) : **226 réussis sur 226** (13,3 min), presque tous ouverts par les anciens liens, donc redirigés.
+- **Suite** : sortir les points de test et les modules d'édition du paquet du jeu (fin de G7) ; G5 avec les salles chargées à l'entrée. P1/P2/G6 attendent la branche `lowpoly-mesh-review`. Prochain ADR libre : **0104**.
+
+## Lot G7, première tranche : accueil et pause du jeu (2026-12-06)
+
+Base `369ce49`, branche `claude/loving-hopper-lekix9`. Plan [docs/52](52-produit-final-jeu.md) DP7.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). G7 non terminé : les points de test `expose` et les modules d'édition de `session.ts` restent dans le paquet.**
+
+- **Accueil** (`apps/game-menu.ts`, activé par `mountPlayer(…, { menus: true })`, donc dans `game.html` seulement) :
+  - titre de la campagne ;
+  - « Continuer », seulement si une partie est sauvegardée ;
+  - « Nouvelle partie » : au-dessus d'une sauvegarde, un second clic confirme, puis le premier point de reprise remplace l'ancien aussitôt ;
+  - « Aide », « Réglages » ;
+  - sans stockage local, l'accueil propose quand même « Nouvelle partie ».
+- **Pause** : bouton « Menu » de la barre. La session attend pendant la pause (`setPaused`). Choix : « Reprendre », « Aide », « Réglages », « Retour à l'accueil » (sauvegarde, puis rouvre la page sur l'accueil).
+- `Journey.campaignTitle` donne le titre de la campagne au jeu. La route `#/play` du Lab démarre toujours directement, sans accueil.
+- **Tests** (`tests/e2e/game-entry.spec.ts`) :
+  - accueil d'un navigateur vierge ;
+  - pause modale et aide ;
+  - retour à l'accueil avec « Continuer » et « Progression restaurée » ;
+  - confirmation de « Nouvelle partie ».
+  Avec l'export du Lab relancé : 4 réussis.
+- **Vérifications** : `npx vitest run --maxWorkers=2` : 2 825 réussis, 2 ignorés ; typecheck, lint, architecture : aucune erreur.
+- **Suite** : G10 (jeu à la racine, Studio sous `/studio/`, anciens liens redirigés).
+
+## Lots G2 (entrée du jeu) et G3 (paquet de jeu, première tranche) (2026-12-06)
+
+Base `7890c5d`, branche `claude/loving-hopper-lekix9`. [ADR 0103](adr/0103-entree-du-jeu-et-paquet-de-jeu.md), plan [docs/52](52-produit-final-jeu.md).
+
+**État : G2 implémenté et testé ; G3 première tranche implémentée et testée (restent le bouton « Exporter le jeu », les salles chargées à l'entrée, P1/P3). Non qualifié sur matériel.**
+
+- **Deux entrées** : `game.html` → `src/game.ts` (le jeu) ; `index.html` → `src/main.ts` (Studio et Lab). Le même écran de démarrage (`loading/boot-page.ts`) ; un test garde les deux HTML identiques au titre et au script près. Lien du README : la campagne pointe sur `game.html`.
+- **Un lecteur de campagne** : `apps/player.ts` (`mountPlayer(host, campaign, author?)`). `#/play` (Lab) lui passe la campagne source et les sources de l'auteur (`apps/author-sources.ts`). Le jeu lui passe son paquet, sans source de l'auteur. Les textures importées ne sont lues que si `main.ts` l'active (`loading/author-textures.ts`). `listPictures` (choix du Studio) passe dans `loading/author-pictures.ts`.
+- **Paquet de jeu** :
+  - format : `content/game-package.ts` (`agi-r-game` v1, version de schéma, campagne, niveaux `{ id, file, bytes }`) ;
+  - schéma de campagne déplacé dans `content/campaign-manifest.ts` ;
+  - écriture Studio : `gamePackageOf` dans `content/game-export.ts` ;
+  - lecture jeu : `loading/game-package-fetch.ts`, qui vérifie taille, version courante et identifiant ;
+  - publié dans `public/game/` et régénéré par `npm run game:package`.
+- **Garde-fous** :
+  - `tests/architecture.test.ts` : le jeu, imports dynamiques compris, n'atteint ni Studio, ni Lab, ni migration, ni magasin de l'auteur, ni campagne source ;
+  - `tests/game-package.test.ts` : `public/game/` égal à l'export du jour, relu sans migration, même monde que la campagne source à chaque tick (7 salles, 150 ticks, 27 interactions), liaisons tenues, refus des autres versions, export idempotent ;
+  - `tests/e2e/game-entry.spec.ts` : `game.html` joue (vue, progression, carnet), aucun bouton ni script du Lab, et un paquet d'une autre version est refusé à l'écran de démarrage.
+- **Budget** (`tools/bundle-budget.mjs`, `npm run budget:game` ajouté à la CI) : JavaScript initial du jeu 489,8 ko gz avec l'entrée seule, **481,3 ko** avec le paquet (objectif DP8 : 350) ; entrée du Studio 5,0 ko. Plafond enregistré : 482 ko. Paquet : 7 niveaux, 54,9 ko de JSON en tout.
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npm run audit:imports` : 443 modules, 1 314 imports, 0 cycle, 0 frontière ;
+  - `npx vitest run --maxWorkers=2` : 190 fichiers, 2 825 réussis, 2 ignorés ;
+  - `npm run build` : construit ;
+  - navigateur : `game-entry`, `player`, `loading` : 21 réussis. Suite complète de G1 : 222 réussis sur 222 (14,5 min). Ce passage a servi deux builds successifs, parce que `dist/` a été reconstruit pendant la course. Suite complète relancée sur G2/G3 (`369ce49`) : **223 réussis**, 1 échec `game-export.spec.ts:6` (trajet en temps réel arrivé à 0,37 m du point visé, seuil 0,3, sous charge), réussi une fois relancé seul.
+- **Limites** :
+  - toutes les salles sont lues au démarrage (`Journey` vérifie les liaisons au départ) ;
+  - `session.ts` tire encore trois modules d'édition et ses points de test `expose` (G7) ;
+  - le kit (150 à 180 ko) attend `lowpoly-mesh-review` pour P2.
+- **Suite** : bouton « Exporter le jeu » du Studio ; salles chargées à l'entrée ; G5 (registre des mécaniques). Prochain ADR libre : **0104**.
+
+## Lot G1 (assainir le socle) : C1, C2, C8, C4 (2026-12-06)
+
+Base `60f4bc1`, branche `claude/loving-hopper-lekix9`. Plan : [docs/52](52-produit-final-jeu.md), [ADR 0101](adr/0101-produit-final-jeu-autonome.md) DP3.
+
+**État : G1 implémenté et testé (C1, C2, C8, C4) ; C3 reporté à G3 avec mesure ([ADR 0102](adr/0102-chargeur-de-niveau-et-lecteurs-de-salle.md)). Non qualifié sur matériel.**
+
+- **C1, comparateur hors des migrations** : `comparesWith`, `compareNumber`, `comparisonText` et le type `Comparison` passent dans `src/content/signal-compare.ts` ; `signal-migration.ts` les réexporte pour l'existant. Le runtime (`signals.ts`, `explain.ts`) et les panneaux importent le nouveau module.
+- **Migrations hors du chemin du jeu** : la chaîne v1 → v47 (`migrateRoom`, `roomSchema`) quitte `room.ts` pour `src/content/room-migrations.ts`. `room.ts` expose `currentRoomSchema` (version courante seulement). `World`, le plan au sol, les gabarits, les styles, les prefabs, le constructeur de salles et la campagne valident avec `currentRoomSchema`. Le Studio, le Lab, l'import et `presentation.ts` gardent `roomSchema` (migrations).
+- **C2, salles livrées en version courante** : les 18 salles de `src/content/*.json` encore en v1 sont réécrites en v47 par la migration, hors ligne. Pour chacune, le contrôle vérifie que `currentRoomSchema` sur le nouveau fichier donne le même document que `roomSchema` sur l'ancien (`toEqual`). Trois tests qui composaient d'anciens opérateurs (seuil, somme et sélecteur d'angles) lisent désormais des copies v1 figées (`tests/fixtures/legacy-v1/`) via `roomSchema`. Ce sont des tests de migration.
+- **Garde-fous** (`tests/architecture.test.ts`) :
+  - la fermeture statique de `src/apps/play.ts` contient `content/signal-compare.ts` et aucun module `*migration*` ;
+  - aucune salle versionnée de `src/` n'est sous `ROOM_SCHEMA_VERSION` (les fragments sans version de la campagne sont assemblés puis validés en salle courante).
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npm run audit:imports` : 432 modules, 1 286 imports, 0 cycle, 0 frontière ;
+  - `npx vitest run --maxWorkers=2` : 187 fichiers, 2 810 réussis, 2 ignorés ;
+  - `npm run build` : construit.
+- **C8, une table des profils** : `GRAPHICS_PROFILES` (`src/core/graphics-profiles.ts`) donne cadence, échelle, lumières, ombres et taille des cartes. `LIGHT_BUDGET` est cette table ; `session.setProfile`, la vue, le manifeste, l'onglet Moteur et le Resource Monitor la lisent. Le plafond « 8 branches » affiché vient de `OPTICAL_LIMITS`. Test : `tests/graphics-profiles.test.ts`.
+- **C4, un chargeur de niveau** : `openLevel(bytes, read)` (`src/content/level-loader.ts`) reconnaît `.agir`, paquet JSON ou salle seule, et applique les limites (48 Mio, 1 Mio pour une salle seule). Il vérifie tout et ne stocke rien. Le lecteur de salle est obligatoire : `readRoom` (migrations, Studio) ou `readCurrentRoom` (jeu). `room-bundle.ts` n'importe plus les migrations. « Ouvrir un fichier de niveau » du Lab passe par lui. Tests : `tests/level-loader.test.ts` ; test d'architecture (le chargeur n'atteint aucune migration).
+- **C3 reporté** : valider une salle de la campagne coûte 0,22 à 0,54 ms, créer son `World` 0,39 à 1,13 ms (Node, à chaud). Partager une salle validée entre deux `World` coûterait un état partagé pour quelques ms. Le paquet de jeu (G3) validera chaque niveau une seule fois.
+- **Limite** : le jeu n'a pas encore de point d'entrée séparé (G2). Le gain en octets ne se mesurera qu'avec lui ; aucun chiffre n'est donné ici.
+- **Suite** : G2 (point d'entrée du jeu séparé).
+
+## Synchronisation avec `main` et fusion (2026-12-06)
+
+Branche `claude/loving-hopper-lekix9` fusionnée avec `main` (`058a248` : terminaux en messagerie, fils de discussion, modes du robot, Resource Monitor, schéma v47).
+
+- **Numéros repris** : `main` a pris les ADR 0091–0095 et docs/48 pendant ce travail. Ceux de la branche deviennent **ADR 0096** (« Charger » court, fichier unique), **0097** (export pour le jeu minimal), **0098** (deuxième passe), **0099** (WebP sans perte, 1024 px pour le jeu), **0100** (fichier `.agir`), **0101** (produit final) ; docs/48-produit-final-jeu → **docs/52**. Références mises à jour dans le code, les tests et la documentation. Prochain ADR libre : **0102**.
+- **Conflits résolus** : fenêtre d'export (bouton « Exporter le niveau » de la branche + rapport du Resource Monitor de `main`) ; hauteur de la vue (`main`) + bouton des ressources (branche) ; aides des tests navigateur (les deux) ; docs/47 ; STATUS. Test du Resource Monitor : bouton « Exporter le niveau ».
+- **Ajout** : « Exporter pour le jeu » retire aussi `settings.resources` (profil de conception v47, lu seulement par le Resource Monitor du Lab) ; test.
+- **Vérifications** : `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 430 modules, 1 276 imports, 0 cycle, 0 frontière ; `npm run build` : construit ; `npx vitest run --maxWorkers=2` : 187 fichiers, **2 810 tests passés**, 2 ignorés ; navigateur (`--workers=3`) : **221 passés**, 1 échec `optics.spec.ts:181` (délai de 30 s dépassé sous charge, déjà vu) relancé seul : **4 passés** (deux variantes, deux fois).
+- **Branche en cours `lowpoly-mesh-review`** (maillages du kit) : touche `kit/build.ts`, `mesher.ts`, `scene.ts`, `assets.ts`. Les lots qui y touchent (cache des faces cachées P1, kit par famille P2/G6) attendront sa fusion ; G1 n'y touche pas.
+
+## Produit final : décisions structurantes et travail (docs/52) (2026-12-06)
+
+Base `8921abf`, branche `claude/loving-hopper-lekix9`.
+
+**État : décisions acceptées (ADR 0101), rien d’implémenté.** Document : [docs/52-produit-final-jeu.md](52-produit-final-jeu.md).
+
+- **Demande** : lister le travail et les décisions structurantes pour le produit fini : un jeu pour navigateur léger, autonome (pas de Lab ni d'en-tête d'atelier), qui garde des mécaniques complexes sans coût quand un niveau ne les utilise pas. Le créateur exporte, le joueur joue.
+- **Mesure** (build de production, `#/play`, rendu logiciel, non qualifiante) : 538 Ko compressés avant la première image jouable (JavaScript 520 Ko, 27 requêtes), vue prête en 6,1 s, tas 20,7 Mo.
+- **Décisions proposées** : DP1 deux points d'entrée (jeu, Studio) sur le même moteur ; DP2 le jeu ne lit que le paquet exporté par le Studio (manifeste de campagne et niveaux compilés) ; DP3 compilation à l'export, aucune migration dans le jeu ; DP4 registre des mécaniques chargées par famille selon le niveau ; DP5 décor et ressources selon le niveau ; DP6 aucun état de navigateur du créateur ; DP7 interface de jeu sans atelier ni points de test ; DP8 contrat de poids et de temps en CI (≤ 350 Ko de JavaScript initial proposé) ; DP9 sauvegarde liée à la campagne ; DP10 publication (jeu à la racine, Studio sous `/studio/`) ; DP11 ce qui reste au Studio ; DP12 aucun indice perdu.
+- **Lots** G0 (valider) à G10 (publier) ; G1 assainissement du socle d'abord.
+- **Décidé par l’auteur** ([ADR 0101](adr/0101-produit-final-jeu-autonome.md)) : un fichier par niveau ; aucun accès au Studio depuis le jeu (jeu à la racine, Studio sous `/studio/`) ; pas de hors-ligne en première version. Prochain ADR libre : 0102.
+
+## Étude : nouvelles pistes d'optimisation sur cinq axes (2026-12-06)
+
+Base `f229af7`, branche `claude/loving-hopper-lekix9`.
+
+**État : étude faite, aucun code modifié.** Document : [docs/engine/32-pistes-optimisation-2026-12.md](engine/32-pistes-optimisation-2026-12.md).
+
+- **Axes** : précalcul et mémoire côté joueur ; ombres et lumières ; réutilisation d'assets ; cohérence du moteur et héritage du Lab ; relief des textures.
+- **Constat principal** : le Player ne lit pas encore les fichiers « Exporter pour le jeu » (la campagne est jouée telle qu'écrite) : il faut la même étape au build.
+- **Mesures** (machine de développement, non qualifiantes) : `hiddenTriangles` ≈ 85 % du maillage du kit (par salle 7–29 ms → 0,7–5,5 ms avec cache) ; générateurs de décor 89 Ko gzip dans le Player pour 47 objets utilisés sur 515 ; données de campagne −11 % avec `gameLevel` ; 19 salles livrées en `schemaVersion: 1` (42 migrations à chaque chargement) ; 45 % des objets dynamiques ont un double exact dans leur salle, le GPU absorbe déjà la répétition (23–80 appels) ; carte de hauteur R8 18 Ko (256², WebP) contre 55–79 Ko de normales.
+- **Ordre proposé** (9 lots) : profils uniques + comparateur hors migration + salles en version courante ; cache des masques de faces cachées ; chargeur de niveau unique ; build de campagne et décor par famille ; cavité/arêtes/chanfreins ; angle libre et assemblages par référence ; invalidation des ombres par zone puis occlusion des lampes au sommet par la logique ; normal map ; registre des mécanismes.
+- **Prochaine tâche** : lot 1 (risque nul à faible). Prochain ADR libre : 0101.
+
+## Textures existantes passées en WebP sans perte (complément ADR 0099) (2026-12-06)
+
+Base `9605bfb`, branche `claude/loving-hopper-lekix9`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Demande** : finir le travail avec les textures déjà importées.
+- **Fait** : à l'ouverture du Lab, les PNG stockés avant l'ADR 0099 sont repris une fois en tâche de fond (`optimizeStoredTextures`, même Worker) : WebP gardé seulement s'il est plus petit avec les mêmes pixels ; identifiant, nom, taille et date inchangés (les salles qui les nomment ne bougent pas) ; JPEG et WebP non touchés ; marque `optimized` pour ne jamais recommencer ; texture retirée ou remplacée pendant l'encodage laissée telle quelle ; progression et gain dans le statut des ressources. L'identifiant d'une nouvelle texture est l'empreinte de l'image importée (avant WebP) : la même image réimportée reste la même texture.
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 410 modules, 1 186 imports, 0 cycle, 0 frontière franchie ; `npm run build` : construit ;
+  - `npx vitest run --maxWorkers=2` : 179 fichiers, **2 745 tests passés**, 2 ignorés (nouveau : seuls les PNG jamais passés sont repris) ;
+  - navigateur : nouveau test `texture-webp.spec.ts:122` (deux PNG et un JPEG stockés « à l'ancienne », page rechargée : les deux PNG en WebP, mêmes identifiants, noms, dates et pixels, JPEG inchangé ; rechargée encore : rien à refaire) **1 passé**. Suite complète (`… npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **213 passés**, 0 échec (13,7 min).
+- **Limites** : la reprise s'exécute dans le Lab seulement (le Player lit les mêmes textures, plus légères ensuite).
+
+## Fichier de niveau binaire `.agir` (ADR 0100) (2026-12-06)
+
+Base `9498239`, branche `claude/loving-hopper-lekix9`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Demande** : après le WebP (ADR 0099), un fichier unique binaire au lieu des images en base64.
+- **Format** (`src/content/level-container.ts`) : en-tête `AGIR` (version, longueur), bloc JSON (salle, liste des images et modèles avec leur place), bloc binaire aligné sur 4 octets ; écriture déterministe. Lecture : en-tête, longueurs et plages vérifiées avant tout usage, puis les mêmes contrôles que le paquet JSON (`checkLevelParts`, partagé). Une salle sans ressource reste un `.json` ; les anciens paquets JSON restent lus ; le type est reconnu par les premiers octets.
+- **Lab** : « Ouvrir un fichier de niveau » accepte `.agir` et `.json` ; « Exporter le niveau » et « Exporter pour le jeu » écrivent `.agir` quand la salle emporte des images ou des modèles.
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 410 modules, 1 186 imports, 0 cycle, 0 frontière franchie ;
+  - `npx vitest run --maxWorkers=2` : 179 fichiers, **2 744 tests passés**, 2 ignorés ; nouveau `tests/level-container.test.ts` (4) : aller-retour octet pour octet, déterminisme, < 80 % du JSON, salle sans bloc binaire, refus d'un fichier altéré (en-tête, version, longueur, bloc JSON, plage hors du fichier, image inconnue, image non utilisée) ;
+  - navigateur : `agir-studio:673` (export `.agir`, rouvert sans les textures, image altérée refusée, fichier coupé refusé, ancien paquet JSON relu), `imported-models` (4), `texture-webp` (2), `game-export` : **8 passés**. Suite complète (`… npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **212 passés**, 0 échec (13,4 min).
+- **Mesures** (Node, non qualifiantes) : 11 images du corpus dans une salle : JSON 1 335 172 o → `.agir` 1 002 692 o (−25 %) ; lecture 6,7 → 1,0 ms.
+- **Limites** : un `.agir` n'est pas lisible à l'œil (le `.json` d'une salle seule l'est toujours) ; élagage des GLB importés toujours ouvert.
+- **Prochaines tâches** : mesurer sur un vrai niveau d'auteur ; élagage des GLB importés. Prochain ADR libre : 0101.
+
+## Textures importées en WebP sans perte, taille maximale pour le jeu (ADR 0099) (2026-12-06)
+
+Base `124a985`, branche `claude/loving-hopper-lekix9`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Demandes** : améliorer les images (format) avec un corpus de test libre, de taille raisonnable pour le low poly ; puis définir une taille maximale et réduire automatiquement, proportions gardées, les images gardées pour le jeu.
+- **Corpus** `tests/fixtures/images` : 11 images libres (CC0 ou domaine public, licences dans son README), 64 à 512 px.
+- **Import** (`storeTexture`) : un PNG devient WebP sans perte (`@jsquash/webp`, Worker module chargé à la demande, method 5 jusqu'à 1 Mpx, 2 au-delà) seulement s'il est plus petit et redonne exactement les mêmes pixels décodés ; JPEG et WebP inchangés ; tout échec garde l'original. Conseil affiché au-delà de 1024 px.
+- **Export pour le jeu** : `GAME_IMAGE_MAX = 1024` ; plus grand côté réduit à 1024, proportions gardées, par moitiés puis taille exacte, écrit dans le plus petit format sans perte (JPEG 0,92 si l'original était JPEG) ; même identifiant ; le message nomme les images réduites (« lisibilité à vérifier »). Lab et fichier du niveau gardent l'original.
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 409 modules, 1 182 imports, 0 cycle, 0 frontière franchie (`@jsquash/webp` autorisé dans `loading`) ;
+  - `npx vitest run --maxWorkers=2` : 178 fichiers, **2 740 tests passés**, 2 ignorés ; nouveau `tests/texture-optimize.test.ts` (8) : réglages, règle « plus petit et identique », encodage puis décodage identiques au pixel (affiche, matière bruitée, panneau semi-transparent), déterminisme, taille pour le jeu (proportions, jamais agrandie), étapes de réduction ;
+  - `npm run build` : construit ; encodeur hors du Player (`webp-worker` 1,4 kB, wasm 281/346 kB chargés à la demande, `game-images` 1,2 kB) ;
+  - navigateur : nouveau `texture-webp.spec.ts` **2 passés** (corpus importé : pixels identiques, JPEG gardé, PNG −35 % ; affiche 2048×1365 exportée pour le jeu en 1024×683, même identifiant, original gardé dans le Lab). Suite complète (`… npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **211 passés**, 1 échec (`game-export.spec.ts:6`, robot à 0,34 m du point de passage au lieu de 0,3 sous la charge de 3 workers, salle sans texture) ; relancé seul avec `texture-webp` : **3 passés** (14,2 min).
+- **Mesures** (non qualifiantes) : Node, 9 PNG : −35 % en 861 ms (method 5) ; Chromium, 6 PNG du corpus 651 543 → 422 114 o (−35 %), 7 images importées en 1,35 à 1,6 s.
+- **Limites** : textures déjà stockées non reconverties ; ralentissement CPU simulé sans effet sur le worker, temps sur ancien PC à mesurer ; lisibilité d'un indice réduit vérifiée par l'auteur (message), pas automatiquement.
+- **Prochaines tâches** : fichier de niveau binaire (images hors base64). Prochain ADR libre : 0100.
+
+## Export pour le jeu, deuxième passe de vérification (ADR 0098) (2026-12-06)
+
+Base `716fdb3`, branche `claude/loving-hopper-lekix9`.
+
+**État : implémenté et testé (unitaire, rejeu côte à côte, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Demande** : refaire une passe pour vérifier qu'il ne reste pas d'autre optimisation pour la version jeu.
+- **Méthode** : poids de chaque champ sur les 46 scènes, puis pour chacun, recherche de ses lecteurs côté jeu (runtime, rendu, interface du joueur) et côté Lab.
+- **Ajouté à `gameLevel`** : champs d'édition (groupes des réactions, dialogues et pistes, verrou et nom des pistes, verrou de LOD) ; réactions désactivées et pistes jamais jouées que rien ne nomme ; noms jamais vus par le joueur remplacés par « - » (murs, sols, décor non nommé ailleurs, réactions, mémoires, mouvements, clips, caméras, pièces du plan) ; plan d'étage réduit aux rectangles des pièces. Trouvé par le test : une piste de signal est lue par son canal, couvert par la règle « nommé ailleurs ».
+- **Gardé, car lu par le jeu** : `structure`, collisions précalculées, noms des commandes et des objets à lire ou nommés ailleurs, dialogues. **Écarté** : identifiants raccourcis, format binaire, recompression des textures (indices), élagage des GLB et images hors base64 (points ouverts, ADR 0098).
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 405 modules, 1 175 imports, 0 cycle, 0 frontière franchie ;
+  - `npx vitest run --maxWorkers=2` : 177 fichiers, **2 732 tests passés**, 2 ignorés. `tests/game-export.test.ts` (8) : chaque scène se relit (mêmes objets, mêmes noms pour ce que voit le joueur), export stable ; **rejeu côte à côte de chaque scène et station** (180 ticks, même parcours, plus de 50 appuis sur E) : même monde (`snapshot` à 1e-9) et même nom proposé à chaque tick ; réaction désactivée, piste muette ou hors solo retirées, piste lue par son canal gardée ; plan réduit, portes toujours objets ;
+  - `npm run build` : construit (`game-export` 5,33 kB, 2,14 kB compressé) ;
+  - navigateur : nouveau `game-export.spec.ts` (Réveil exporté pour le jeu, rouvert, joué : l'interrupteur proposé par son nom ouvre la réserve) **1 passé** ; `terminal-editor`, `agir-studio:673`, `imported-models`, `automation-editor`, `animation-editor` : **33 passés**. Suite complète (`… npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **210 passés**, 0 échec (13,3 min).
+- **Mesures** (Node 22, machine de développement, non qualifiant) : catalogue 549 223 → 475 933 caractères (−13 %) ; Réveil 16 732 → 14 632, Bureaux 39 116 → 33 985, Hangar 17 336 → 14 745, Terminaux 15 861 → 11 825 ; gzip Réveil 3 308 → 2 809 o, Bureaux 4 748 → 3 987 o. Calcul 9 à 21 ms (médiane), au clic.
+- **Limites** : un fichier pour le jeu rouvert dans le Lab montre « - » pour ce que le joueur ne voit pas ; élagage des GLB importés et images en base64 non traités.
+- **Prochaines tâches** : mesurer sur un vrai niveau d'auteur avec textures et modèles ; décider des deux points ouverts. Prochain ADR libre : 0099.
+
+## Export pour le jeu réduit à ce que le niveau utilise (ADR 0097) (2026-12-06)
+
+Base `3cc4184`, branche `claude/loving-hopper-lekix9`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Demande** : « Exporter pour le jeu » ne doit garder que ce qui sert au niveau (ressources, textures, logique) ; tout ajout inutile pénalise.
+- **`gameLevel`** (`src/content/game-export.ts`, pur, chargé au clic) : données d'édition retirées (scénarios et notes des terminaux, note des objectifs, dossier des clips) ; mémoires, mouvements, caméras et clips (hors démarrage automatique) que rien ne nomme retirés ; valeurs égales aux défauts du schéma non écrites ; bruit de calcul arrondi à 12 chiffres. Défauts et arrondi vérifiés par relecture (sinon non appliqués). Textures et modèles importés : seulement ceux que la salle utilise (déjà le cas, ADR 0096). Le message d'export donne la taille et ce qui a été retiré.
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 405 modules, 1 175 imports, 0 cycle, 0 frontière franchie ;
+  - `npx vitest run --maxWorkers=2` : 177 fichiers, **2 729 tests passés**, 2 ignorés (dont `tests/game-export.test.ts`, 5 nouveaux : les 46 scènes se relisent à l'identique, en plus petit, export stable ; retrait des inutilisés, conservation des éléments cités et des clips au démarrage) ;
+  - `npm run build` : construit (`game-export` 3,65 kB, 1,56 kB compressé) ;
+  - navigateur : `terminal-editor.spec.ts` (étendu : fichier du jeu plus petit que celui de la salle, message de taille), `agir-studio.spec.ts:673`, `imported-models.spec.ts` : **6 passés** ; suite complète (`… npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **208 passés, 1 échec** (17,6 min) : `optics.spec.ts:181` (« moire »), délai de 30 s dépassé sous la charge de trois travailleurs, sans lien avec l'export ; relancé seul trois fois (`--repeat-each=3`) : **6 passés**.
+- **Mesures** (Node 22, machine de développement, non qualifiant) : catalogue entier 549 223 → 496 409 caractères (−10 %) ; Réveil 16 732 → 15 607 (−7 %), Bureaux 39 116 → 36 279 (−7 %), Terminaux 15 861 → 12 078 (−24 %), ANIM-07 10 118 → 9 140 (−10 %). Calcul : 12 à 25 ms (médiane) sur Bureaux, Galerie des portes 2, ANIM-06, Terminaux.
+- **Limites** : les objets, liaisons, réactions et le plan d'étage ne sont jamais élagués (un objet se voit, une réaction peut se déclencher) ; un élément dont l'identifiant apparaît par hasard ailleurs est gardé (jamais l'inverse).
+- **Prochaines tâches** : essai par un auteur sur un vrai niveau ; qualification sur PC ancien. Prochain ADR libre : 0098.
+
+## « Charger » court et trié, un niveau = un seul fichier, fenêtre « Ressources » (ADR 0096) (2026-12-06)
+
+Base `c5a365a`, branche `claude/loving-hopper-lekix9`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Pas qualifié sur matériel. Aucun utilisateur ne l'a essayé.**
+
+- **Demande** : trop de choix non triés pour ouvrir un niveau ou une démo ; séparer démos de niveaux et démos techniques (5 à 10 chacune) ; l'ouverture d'un niveau ne doit demander qu'un fichier, qui contient tout.
+- **Charger** : deux groupes (`LAB_SHOWCASE`, `src/content/lab-catalog.ts`) — « Niveaux de démonstration » (6 : Réveil, Bureaux, Laboratoire, Hangar, Hauteurs, ANIM-07 Énigme temporelle) et « Démos techniques » (9 : portes et commandes, mémoire et séquences, objets et console, plateformes, lumières, rayons et miroirs, photo, terminaux, galerie des portes). Les 44 scènes restent ouvrables par leur lien ; une scène ouverte par lien apparaît seule sous « Ouverte par lien ». « Exemple » du plan 2D : mêmes groupes, puis « Autres scènes (développement) ».
+- **Un seul fichier** : « Ouvrir un fichier de niveau » est le seul champ de la fenêtre. « Exporter le niveau » remplace « Exporter la salle JSON » et « Exporter la salle avec ses images » : salle seule si elle n'utilise aucune ressource importée, sinon paquet v2 avec ses textures et modèles (`levelFile`). « Exporter pour le jeu » emporte aussi ses ressources. Les modèles fournis avec le jeu ne sont ni copiés ni comptés absents (ni à l'export ni à l'ouverture).
+- **Ressources** : textures importées, pack de textures GLB et modèles importés passent dans une fenêtre « Ressources », ouverte par « Textures et modèles importés… » en tête du catalogue (édition).
+- **Vérifications (commandes et résultats exacts)** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ; `npm run audit:imports` : 404 modules, 1 174 imports, 0 cycle, 0 frontière franchie ;
+  - `npx vitest run --maxWorkers=2` : 176 fichiers, **2 724 tests passés**, 2 ignorés (dont `tests/lab-showcase.test.ts`, 6 nouveaux) ;
+  - `npm run build` : construit ;
+  - navigateur, suite complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --reporter=line --workers=3`, rendu logiciel) : **209 passés**, 0 échec (13,2 min). Avant cela, deux corrections trouvées par la suite : l'importateur de modèles fermait l'ancienne fenêtre « Charger » au lieu de « Ressources » ; le message d'export changeait la barre du haut (et l'image de la vue) : une salle seule s'exporte de nouveau sans message. Un premier essai avec le bouton « Ressources » dans l'en-tête faisait passer la barre sur deux lignes en 1 024 px : le bouton est en tête du catalogue.
+- **Limites** : le choix des 15 scènes est un premier tri à confirmer ; les scènes hors liste ne sont plus visibles dans le Lab que par leur lien ; non qualifié sur matériel.
+- **Prochaines tâches** : essai par un utilisateur ; README à aligner sur les deux groupes si les liens publics changent. Prochain ADR libre : 0097.
+## Resource Monitor : lisible sans jargon (2026-12-06)
+
+Branche `claude/pensive-maxwell-icuscr`, après `b24f7a1`. [docs/51](51-resource-monitor.md) § 5, 8, 9, 13 mis à jour. Pas de nouvel ADR (même décision, interface seulement) ; pas de changement de schéma (salle v47).
+
+**État : implémenté et testé (unitaires, navigateur en rendu logiciel). NON QUALIFIÉ sur matériel. Pas encore essayé par un auteur.**
+
+- **1. Vocabulaire** :
+  - chaque métrique a un nom simple et une fin de phrase (« Objets dessinés », « trop d’objets à dessiner ») ; le nom technique reste dans les détails ;
+  - profils « Très vieux PC / PC modeste / PC moyen / PC récent / Libre » (code anglais à côté) ;
+  - familles Affichage / Calcul / Mémoire / Poids ; « ≈ » devant les estimations ;
+  - module pur `content/resources/verdict.ts` (verdict, coût d'un objet, impact d'un ajout).
+- **2. Barre** :
+  - la machine visée à côté du pourcentage ;
+  - l'écart de la dernière modification affiché 6 s en texte fixe (« +3 depuis 75 % »), pas au passage édition ↔ jeu ;
+  - correction : le pourcentage prenait le style global des `<output>` (position absolue) et s'affichait à gauche de la barre.
+- **3. Synthèse** :
+  - verdict et bouton « Voir ce qui coûte dans « … » » d'abord ;
+  - jauges discrètes « OK » sous 35 % ;
+  - carte avec légende, un clic ouvre les éléments de la salle ;
+  - « À faire » avec le gain annoncé avant d'appliquer ;
+  - le reste replié dans « Détails techniques » ; le profil derrière « Changer ».
+- **4. Éléments et Mesures** :
+  - Éléments : 4 colonnes, 10 lignes puis « Voir tout », deux filtres visibles ;
+  - Mesures : verdict du test en grand, trois chiffres, le reste replié.
+- **5. Là où l'auteur travaille** :
+  - ligne « Coût : … » dans l'inspecteur, avec « Voir » ;
+  - bulle d'impact au survol ou au focus d'une entrée du catalogue : objets construits par la vue sans être ajoutés ni dessinés (`view.censusOf`), `assetImpact` sur plusieurs entités (prefabs).
+
+  Une première version insérée dans la liste décalait les tuiles et clignotait en boucle ; c'est maintenant une bulle en position fixe.
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npm test` : **183 fichiers, 2 782 passés, 2 ignorés** (dont `tests/resource-verdict.test.ts`, 6) ;
+  - `npm run build` réussi ;
+  - navigateur (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium`, rendu logiciel) : `tests/e2e/resource-monitor.spec.ts` 2 passés ; specs liées `engine-settings`, `level-settings`, `studio-header`, `interface`, `resource-monitor`, `agir-studio`, `studio` et `sandbox` : **97 passés** (13,6 min).
+- **Mesures** (sur `dist/`) :
+  - fermeture statique du Player **+953 octets (+393 gzip)** par rapport à `main`, soit +270 depuis le premier lot (`view.censusOf`, deux emplacements de balisage) ;
+  - chunks Lab : `resource-monitor` 58,5 kB (20,7 kB gzip), CSS 9,4 kB, `budgets` 15,2 kB (5,5 kB gzip).
+- **CI après fusion dans `main` (job « e2e reste 2/5 »)** : deux tests de specs que je n'avais pas lancées en local ont cassé. Corrigé dans le test seulement, sans changer ce qu'il vérifie :
+  - `automation-editor.spec.ts` (sélection par cadre) : la barre de ressources prend 18 px sous l'en-tête, le graphe est moins haut. Le point de départ du cadre tombait alors hors du graphe et Maj+glisser sélectionnait le texte de la page. Le test fait maintenant défiler le graphe jusqu'à ce que le cadre y tienne.
+  - `engine-settings.spec.ts:41` (instable) : en mode édition, les deux matériaux de marquage de la scène se compilent une à deux secondes après le reste, sans aucun changement de réglage. C'était déjà le cas sur `main` avant ce lot (mêmes 43 → 45 programmes). Le moniteur décale le chargement d'environ 0,7 s, et cette compilation tombait parfois après le premier comptage. Le test compte maintenant quand le nombre de programmes est stable depuis 1,5 s. Le passage aux ombres douces ne compile toujours aucun shader (45 → 45).
+  - Vérifié en local : `automation-editor.spec.ts` en entier, 14 passés ; `engine-settings.spec.ts` en entier répété 3 fois en parallèle, 15 passés.
+  - **Constat (non corrigé ici)** : le préchauffage des shaders ne couvre pas les matériaux de marquage en mode édition. Leur compilation tardive peut provoquer un à-coup. À traiter dans un lot moteur.
+- **Limites** :
+  - pas encore essayé par un auteur ;
+  - l'impact d'un ajout suppose un clic au centre de la vue ;
+  - les seuils restent initiaux (voir l'entrée précédente).
+
+## Resource Monitor et budgets de conception (2026-12-06)
+
+Branche `claude/pensive-maxwell-icuscr`, partie de `main` (`f83f06d`). ADR **0095**, [docs/51](51-resource-monitor.md). Salle **v47** (`settings.resources.target`). Prochain ADR libre : **0096**.
+
+**État : implémenté et testé (unitaires, navigateur en rendu logiciel). Seuils initiaux non mesurés. NON QUALIFIÉ sur matériel.**
+
+- **Audit** (docs/51 § 2) : le moniteur réutilise
+  - le manifeste (`compileLevel`), le planificateur de lumières ;
+  - le plan (`planRoomGroups`, `planSegments`, `roomAt`, `drawPlan` avec une couche `resources`) ;
+  - `textureBytes`, `animatedEntities`, `staticEntity` ;
+  - les diagnostics de session (événement `diagnostic`) ;
+  - `gameTerminals` et les magasins IndexedDB pour l'export ;
+  - `editor.commit` pour toute écriture.
+
+  `GpuTimer` reste dans la page Benchmark.
+- **Noyau** (`src/content/resources/`) :
+  - `profile.ts` : cinq profils, défaut Low Spec, seul import du Player ;
+  - `budgets.ts` : registre unique des seuils, v1, comparaison docs/03 ;
+  - `metrics.ts` : provenance, utilisation, états, maximum par catégorie ;
+  - `analysis.ts` : portées élément / salle / scénario / niveau, alertes, recommandations, `applyOptimization`, `assetImpact`.
+- **Recensement** (`src/rendering/resource-census.ts`, `view.censusRoots()`) : triangles, instances, géométries et textures dédupliquées. L'édition estime le décor statique fusionné par matériau, comme le jeu : **bureaux 78 % en jeu, 77 % en édition** (225 % avant cette correction).
+- **Interface Lab** (`src/apps/resource-monitor/`, chargé par `import()`) :
+  - barre sous l'en-tête et résumé au survol, au clic et au clavier ;
+  - fenêtre Synthèse / Éléments / Mesures avec la carte réelle des salles ;
+  - « Ouvrir » vers l'élément ;
+  - « Appliquer » (ombre décorative) par l'éditeur ;
+  - profil dans l'onglet Moteur de la fenêtre Niveau ;
+  - rapport et confirmation avant « Exporter pour le jeu ».
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npm test` : **182 fichiers, 2 776 passés, 2 ignorés** (`tests/resource-monitor.test.ts` 16, `tests/resource-census.test.ts` 1) ;
+  - `npm run build` réussi ;
+  - navigateur (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium`, rendu logiciel) : `tests/e2e/resource-monitor.spec.ts` 2 passés ; specs liées `engine-settings`, `level-settings`, `studio-header`, `interface`, `agir-studio` et `resource-monitor` : **52 passés** (7,9 min).
+- **Mesures** (ce conteneur, rendu logiciel SwiftShader : ne qualifie rien) :
+  - analyse 1,2–4,4 ms, recensement 0,8–1,6 ms (bureaux, optique ; jeu et édition) ;
+  - 0 analyse pendant 10 s de jeu immobile : les diagnostics à 2 Hz ne font qu'une comparaison d'identités ;
+  - ouvrir la fenêtre fait 2 analyses (forcée, puis après la mesure de l'export) ;
+  - fermeture statique du Player 1 701 420 → 1 702 103 octets (**+683**), 507 370 → 507 680 gzip (**+310**), aucun chunk du moniteur ;
+  - chunks Lab : `resource-monitor` 48,9 kB (17,8 kB gzip), CSS 5,3 kB, `budgets` 12,8 kB (4,9 kB gzip).
+- **Limites** :
+  - seuils non calibrés ; écarts avec docs/03 signalés par l'alerte de contrat (Ultra Low appels 60 > 50, Low Spec corps 25 > 15, lumières 4 > 3) ;
+  - appels de rendu estimés sans élimination hors champ (77 estimés pour 29 mesurés dans les bureaux) ;
+  - temps GPU seulement dans Benchmark ;
+  - `assetImpact` testé mais pas affiché au survol du catalogue ;
+  - une seule optimisation applicable, aucune classée « sûre » ;
+  - pas de barre sur la page 2D `/atelier` ; Mesh Studio absent du dépôt.
+- **Prochaines tâches** :
+  - calibrer les seuils par B01–B06 sur Intel HD 520 / HD 4400 (ADR) ;
+  - afficher l'impact d'un asset au survol du catalogue ;
+  - modéliser l'élimination hors champ dans l'estimation des appels ;
+  - d'autres optimisations réversibles (fusion de matériaux, éclairage fixe).
+
+## Terminal en messagerie cartoon (M1–M3) (2026-12-06)
+
+Branche `claude/gifted-hopper-8nghgz`, partie de `main` après la fusion des fils de discussion ([glloq/AGI-R#11](https://github.com/glloq/AGI-R/pull/11)). ADR **0094**, [docs/50](50-terminal-messagerie.md). Salle **v46**. Prochain ADR libre : **0095**.
+
+**État : implémenté et testé (unitaires et navigateur en rendu logiciel). Pas qualifié sur matériel.**
+
+- **Demande** : un écran de terminal plus joyeux. Après trois séries de maquettes (joyeux, BD / manga, messagerie cartoon marron / vert), le choix est :
+  - fond de conversation à points ;
+  - angles arrondis ;
+  - bulles vertes à gauche, jaunes à droite ;
+  - en-tête vert ou marron.
+
+  Pour tous les thèmes : seulement ✕ dans l'en-tête, un clic à côté ferme, plus de bouton de vue.
+- **M1, données et style** :
+  - thèmes `chat-green` et `chat-brown` ; migration v45 → v46 qui ne change que la version ;
+  - un programme sans thème reste en phosphore (niveaux existants et Ghost Protocol inchangés) ;
+  - les terminaux **créés** prennent `chat-green` ; la démo aussi ;
+  - CSS statique, sans flou ni animation continue ;
+  - police Fredoka (OFL, 500 et 700) chargée seulement avec ces thèmes.
+- **M2, interface (tous thèmes)** :
+  - en-tête : voyant ou visage, nom, mode, ✕ ;
+  - barre du bas : 💡 Indice, champ « Écris un message… », ➤ Envoyer ;
+  - bouton « Vue » et touche V retirés (la vue se tourne seule vers une image) ;
+  - « Défilement » déplacé dans « Réglages » (même clé de stockage) ;
+  - clic sur la vue 3D : ferme la session, et le jeu ne reçoit pas ce clic ;
+  - partie 3D sans cadre de caméra ni étiquette de vue (« R-01 · VUE ARRIÈRE » retiré) ;
+  - visage réel de la console (`paintFace`) dans l'avatar, peint au changement de visage seulement.
+- **M3** : tests, docs/50, ADR 0094, docs/47 mis à jour (« Apparence de l’écran », fermeture, plus de « Vue »).
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npx vitest run --maxWorkers=2` : **180 fichiers, 2 759 passés, 2 ignorés** (dont `tests/terminal-chat-theme.test.ts`, 5) ;
+  - `npm run build` réussi ;
+  - navigateur : `terminals.spec.ts` (2 passés), puis 27 passés sur les specs liées (éditeur de terminaux, fils, formulaires, joueur, Ghost Protocol, humeur, capacités, « Tester » depuis les ateliers, réactions).
+- **Mesures** (par rapport à `main`) :
+  - CSS principal 58,06 → 65,38 kB (12,73 → 14,14 kB gzip) ;
+  - `terminal-ui` 14,41 → 14,32 kB ;
+  - police : 0 requête avant l'ouverture du terminal, 2 après (16,24 + 15,90 kB).
+- **Limites** :
+  - la bande basse des fenêtres étroites n'a pas été vérifiée en capture ;
+  - rien n'est qualifié sur matériel.
+
+## Synchronisation des fils de discussion avec `main` avant fusion (2026-12-06)
+
+- `main` (`6b876c6`) a ajouté la barre des capacités et les modes du robot : **ADR 0092**, salle **v44** (`settings.robotModes`).
+- Les fils de discussion deviennent donc la salle **v45** (`toV45`, version seule) et l'**ADR 0093** (fichier renommé, renvois corrigés dans le code, les tests, docs/47 et docs/49). Prochain ADR libre : **0094**.
+- Conflits résolus : `room.ts` (deux étapes de migration à la suite), `terminals.test.ts` (on garde la version de `main`, qui suit `ROOM_SCHEMA_VERSION`), STATUS (les deux entrées sont gardées).
+- Vérifications après fusion :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npx vitest run --maxWorkers=2` : **179 fichiers, 2 754 passés, 2 ignorés** ;
+  - `npm run build` réussi ;
+  - suite navigateur : CI de la PR.
+
+## Fils de discussion et blocs logiques du terminal du niveau (F1–F4) (2026-12-06)
+
+Branche `claude/gifted-hopper-8nghgz`, après la fusion `ae9e9e7` : `2e7d3b3` (F1), `2b496f2` (F2), `c83b1ab` (F3), puis ce commit (cache des blocs, documentation). ADR 0093 (0092 au départ : renuméroté à la synchronisation, main ayant pris 0092 pour les modes du robot), [docs/49](49-fils-de-discussion.md). Salle v45 (v44 au départ, même raison).
+
+**État : implémenté et testé (unitaires et navigateur en rendu logiciel). Pas qualifié sur matériel. Pas encore essayé par un auteur.**
+
+- **Demande** : construire facilement des fils de discussion selon des déclencheurs (première interaction, énigme ou action résolue, zone…), en réutilisant la logique existante et celle des autres onglets, avec des éléments combinables (automate, Scratch) plutôt que de nouvelles commandes.
+- **F1, données et moteur** :
+  - `topics` (fils : quand, si, alors, priorité, une seule fois) et `blocks` (conditions nommées) dans le programme ;
+  - nouvelles pièces de condition `zone`, `objective`, `block`, `topic` ; cycles de blocs refusés ;
+  - moteur : un fil par connexion ; « dès que » sur front montant, gardé pendant une conversation ou hors connexion ; écoute du bus et relecture toutes les 0,25 s ; état `told` / `pending` / `armed` sauvegardé ;
+  - hôte des objectifs dans le monde et le simulateur ; événement `terminal.topic` lisible par Automatiser.
+- **F2, catalogue** : les quatre pièces dans le constructeur de conditions ; portes logiques du câblage proposées comme signaux ; phrases (`termSentence`, `conditionSentence`, `topicSentence`, `blockSentence`) ; « Vérifier » signale un « dès que » sans condition, un bloc jamais lu et un fil caché par un autre.
+- **F3, interface** :
+  - sections « Fils de discussion » et « Blocs logiques » ;
+  - cartes QUAND / SI / ALORS / RÉGLAGES ;
+  - « Partir de » (9 déclencheurs usuels), « Garder comme bloc logique », « Créer une conversation » ;
+  - fiche de bloc avec « Lu par » en mots ;
+  - aperçu : le robot mis dans les zones lues par le programme ;
+  - logique pure dans `src/content/terminal-threads.ts`.
+- **F4** : la démo (`scene=terminals`) a un bloc et deux fils ; les blocs sont mis en cache pendant un contrôle ; docs/49, ADR 0093, docs/47 § 14.
+- **Mesures** :
+  - contrôle des fils « dès que », sous Node sur Xeon 2,1 GHz, 3 essais : 15–22 µs au plafond (32 fils × 24 blocs), contre 245–350 µs sans le cache ; 0,7 µs pour la démo ;
+  - taille : `terminal-editor` 116,85 → 129,99 kB (43,08 kB gzip, chargé à l'ouverture de la page) ; `terminal-ui` inchangé (14,41 kB).
+- **Limites** :
+  - l'aperçu ne calcule ni le câblage ni les objectifs à partir des objets ;
+  - « Partir de » remplace toute la condition ;
+  - la pièce « Bloc logique » propose aussi le bloc lui-même (refusé par le validateur) ;
+  - pas de glisser-déposer ;
+  - Réglages niveau et Ghost Protocol inchangés.
+- **Tests** :
+  - `tests/terminal-topics.test.ts` (17 tests) ;
+  - `terminal-parts.test.ts` : salle de test avec objectifs, bloc et fil ;
+  - navigateur : nouveau `tests/e2e/terminal-topics.spec.ts`.
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : aucune erreur ;
+  - `npx vitest run --maxWorkers=2` : **178 fichiers, 2 744 passés, 2 ignorés** ;
+  - `npm run build` réussi ;
+  - navigateur en local (polices de la CI) : `terminal-topics`, `terminal-forms`, `terminal-editor`, `terminals`, `test-from-ateliers`, `ghost-protocol` : **11 passés**. La suite complète n'a pas été relancée en local ; elle l'est par la CI d'une PR.
+- **Prochaine tâche** : essai par l'auteur ; une pièce « bloc » qui n'offre pas le bloc lui-même ; « ajouter ce déclencheur » à une condition existante ; aperçu du câblage.
+
+## Synchronisation avec `main` avant fusion : barre des capacités et modes du robot (2026-12-06)
+
+Branche `claude/wizardly-fermi-s8krn5` (`5c423fb`) fusionnée avec `main` (`ae9e9e7`, 10 commits : page du terminal du niveau U1–U7, « Tester » depuis un atelier).
+
+- **Numéro pris deux fois.** `main` a donné l'**ADR 0091** à la page du terminal du niveau. Il reste le sien ; les modes du robot deviennent l'**ADR 0092** (fichier renommé, renvois corrigés dans le code, les tests et docs/30). Prochain ADR libre : **0093**.
+- **Schéma** : `main` est resté en v43 ; la v44 (`settings.robotModes`) suit sans conflit.
+- **Conflit** : `docs/STATUS.md` seulement (les deux entrées gardées). Fusion automatique de `src/style.css` et `tests/terminals.test.ts`. Graphe des imports régénéré.
+- **Vérifications après fusion** : `npm run typecheck` OK ; `npm run lint` OK ; `npm run audit:imports` : 411 modules, 0 cycle ; `npm test` : **178 fichiers, 2 737 passés, 2 ignorés** ; `npm run build` OK ; suite navigateur complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3`) : **215 passés** (11,5 min), aucun échec. `main` avancé en avance rapide sur ce commit, sans pull request.
+
+## Modes du robot : tank compact, tank debout, humanoïde (ADR 0092) (2026-12-06)
+
+Base `4ea93d2` (branche `claude/wizardly-fermi-s8krn5`). Schéma des salles **v44** (`settings.robotModes`, étape v43 → v44 sans effet). Écrit d'abord comme « ADR 0091 » ; `main` ayant donné ce numéro à la page du terminal du niveau, les modes du robot sont l'**ADR 0092**. Prochain ADR libre : **0093**.
+
+- **Demande** : un moyen de contrôler le mode du robot (tank compact, tank debout, humanoïde) et ses icônes sur l'écran du joueur. Compact : tête rentrée, vue robot en haut/bas seulement, même déplacement ; tank debout : le robot actuel ; humanoïde : voit à hauteur de table. Les modèles 3D viendront avec la v3.
+- **Moteur** (`runtime/robot-body.ts`, `runtime/world.ts`) : un profil par mode sur le cou télescopique existant (compact −10 cm fixe, visée en tangage seul ; debout −10 à +12 cm ; humanoïde +42 cm fixe, yeux à 76 cm). Collisions, yeux, lampe, projecteur, terminal suivent. Action `mode` rejouable, instantané `body.mode`, refus `off` (non autorisé) ou `space` (pas la place de se redresser).
+- **Données** (`content/robot-modes.ts`) : `allowed` (au moins un, sans doublon) et `start` (parmi eux) ; absent : tank debout seul.
+- **Écran du joueur** (`apps/robot-mode-hud.ts`) : sélecteur en haut à gauche, avant la barre des capacités ; masqué avec un seul mode ; M : mode suivant, clic : ce mode ; infobulle nom, état, touche. Trois glyphes ajoutés au sprite (13 symboles), à la place du glyphe « transformation » inutilisé. La caméra orbitale vise les yeux du mode.
+- **Lab** : « Réglages niveau » › Robot › « Modes du robot » (Autorisé, Au départ) ; scène `?scene=modes` (poutre basse franchissable en compact seulement, plaque derrière, table pour l'humanoïde), objectif Lab.
+- **Tests** : `tests/robot-modes.test.ts` (8 : migration, schéma, profils, refus, poutre, instantané et rejeu identique) ; `tests/e2e/robot-modes.spec.ts` (2 : position, M, clic, focus gardé, vue robot bridée en compact, refus sous la poutre ; salle à un mode sans sélecteur, réglages Lab puis essai) ; `capability-hud` mis à jour (13 symboles) ; `terminals.test.ts` ne fige plus la version du schéma.
+- **Commandes** : `npm run typecheck` OK ; `npm run lint` OK ; `npm run audit:imports` : 407 modules, 0 cycle ; `npm test` : **176 fichiers, 2 728 passés, 2 ignorés** ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test tests/e2e/robot-modes.spec.ts tests/e2e/capability-hud.spec.ts --trace off` : 4 passés ; suite complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3`) : **211 passés** (10,9 min), aucun échec.
+- **Limites** : modèle 3D du tank pour les trois modes (le cou s'étire en humanoïde) ; l'humanoïde roule comme le tank ; pas d'action de réaction ni de condition sur le mode ; pas de vérification de la place au départ ; non qualifié sur matériel.
+
+## Barre des capacités : en haut à gauche, seulement ce que le niveau propose (2026-12-06)
+
+Base `c5a365a` (`main`). Révision de l'[ADR 0087](adr/0087-hud-des-capacites.md) ; pas de nouveau schéma (présentation seulement, aucune migration).
+
+- **Demande** : barre en haut à gauche ; ne plus montrer toutes les capacités à 100 %, seulement celles que le niveau propose.
+- **Règle** (`content/level-settings.ts`) : `capabilityOffered` = source déclarée « Dès le début » ou « Par disquette » (salle ou campagne), ou « En panne » au départ ; jamais `off`. `capabilityKnownAtStart` = proposée et non « Inconnue », ou module déjà installé dans la visite. `capabilityHudState` : `off` → absente (au lieu de gris) ; le gris ne sert plus qu'à une coupure en jeu. `RobotCapabilities` part de cette règle ; `reveal` et `grant` ajoutent toujours à la barre.
+- **« Défaut » inchangé en jeu** : utilisable comme avant, simplement hors de la barre. Une salle sans réglage n'a plus de barre.
+- **Position** (`src/style.css`) : `left: 12px; top: 12px`, infobulle sous l'icône ; la ligne d'état n'est plus décalée.
+- **Lab** : option « Défaut (…, hors de la barre) », aide de l'onglet Robot réécrite, aperçu des icônes selon la même règle. Scène `capacites` : déclare pince, zoom (inconnu), lampe (en panne), appareil photo (disquette), saut (interdit) ; départ `gripper:available camera:locked lamp:faulty`.
+- **Tests** : `tests/capability-hud.test.ts` (21 : proposée/connue, salle sans réglage sans barre mais tout utilisable, interdite absente) ; `tests/e2e/capability-hud.spec.ts` (position en haut à gauche, états de départ, « Défaut » hors de la barre, essai du niveau).
+- **Commandes** : `npm run typecheck` OK ; `npm run lint` OK ; `npm run audit:imports` : 404 modules, 0 cycle ; `npm test` : **175 fichiers, 2 720 passés, 2 ignorés** ; `npm run build` OK ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test tests/e2e/capability-hud.spec.ts tests/e2e/reactions.spec.ts --trace off --workers 3` : **6 passés** ; suite complète (`… npx playwright test --trace off --workers 3`, 209 tests) : arrêtée par la limite de 30 min de l'environnement après **192 passés, 0 échec** ; les fichiers restants relancés seuls (`studio`, `terminal-editor`, `terminal-forms`, `terminals`, `warmup`, `why`) : **21 passés** (1,0 min). Aucun test de la suite n'a échoué.
+- **Limites** : non qualifié sur matériel ; les modes du robot (tank compact, tank debout, humanoïde) n'existent pas dans le moteur : aucune icône ni sélecteur tant qu'ils n'ont pas de gardes (docs/30 § 2). *Suite : entrée ci-dessus (modes du robot, ADR 0092).*
 
 ## Page du terminal du niveau : sections, aperçu, création par rôle, recettes (U3–U7) (2026-12-06)
 

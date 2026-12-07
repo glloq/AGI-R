@@ -25,6 +25,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # The game's initial JavaScript stays under its recorded ceiling (ADR 0101 DP8, lot G2).
+      - run: npm run budget:game
       - uses: actions/upload-artifact@v4
         with:
           name: agi-r-beta

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { roomSchema, type Entity } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
+import type { Entity } from '../src/content/room';
 import { AnimationPreview } from '../src/apps/animation-editor/preview';
 import { buildGuides, HEADING_REACH, routeMarks, SIGHT_REACH } from '../src/apps/animation-editor/guides';
 import type { AnimationClip } from '../src/content/animation/schema';

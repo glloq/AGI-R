@@ -5,7 +5,7 @@ import { clipUsage, type ClipUsage } from './animation/usage';
 import { cueLabels } from './animation/words';
 import { plainNumber, plainSeconds } from './mechanism-summary';
 import { gatePorts, ports, type Entity, type Mechanism, type Room } from './room';
-import { comparesWith } from './signal-migration';
+import { comparesWith } from './signal-compare';
 import { inputName, wiringGraph } from './wiring-graph';
 import { readStack, type Stack, type StackStep } from './wiring-stack';
 

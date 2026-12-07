@@ -1,8 +1,10 @@
 // Les yeux de R-01 (schéma v51, docs/36 § 12.9) : une clé de geste peut les fermer ; les humeurs
 // d'endormissement, de panne, de batterie faible les ferment aussi ; le modèle les écrase.
 import { describe, expect, test } from 'vitest';
-import { gestureChannels, gestureSchema, gestureTemplates, mirrorGesture } from '../src/content/animation/gesture';
-import { migrateRoom, roomSchema, ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { gestureChannels, gestureSchema } from '../src/content/animation/gesture';
+import { gestureTemplates, mirrorGesture } from '../src/content/animation/gesture-edit';
+import { ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { LowPolyRobot } from '../src/rendering/robot-lowpoly';
 import { gesturePose, poseChannel } from '../src/runtime/robot-gesture';
 import { mix, moodPose, NEUTRAL_MOOD, RobotMood, type MoodFacts } from '../src/runtime/robot-mood';
@@ -20,7 +22,7 @@ describe('yeux de R-01 (v51)', () => {
     expect(gestureSchema.safeParse({ ...wink, keys: [{ t: 0, eyes: 120 }] }).success).toBe(false);
     expect(gestureSchema.safeParse({ ...wink, keys: [{ t: 0, eyes: -10 }] }).success).toBe(false);
     const base = roomSchema.parse(animatedRoom({ entities: [toggle('s')], animations: { clips: [], gestures: [wink] } }));
-    expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 46 }))).toEqual(base);
+    expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 50 }))).toEqual(base);
     // A mirrored gesture keeps its eyes.
     expect(mirrorGesture(wink).keys[1]!.eyes).toBe(100);
   });

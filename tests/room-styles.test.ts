@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { campaignRooms } from '../src/content/campaign';
-import { roomSchema, type Entity, type Room } from '../src/content/room';
+import { type Entity, type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { createClosedRoom } from '../src/content/room-builder';
 import { applyRoomStyle, roomShell, roomStyles, type RoomStyleId } from '../src/content/room-styles';
 import { buildTemplate } from '../src/content/room-templates';

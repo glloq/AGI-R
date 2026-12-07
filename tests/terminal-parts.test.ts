@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { roomSchema, type Room } from '../src/content/room';
+import { type Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import {
   addConsoleFaces, addElement, addNode, blankElement, getIn, messageTable, renameMessage, setIn, setProgram,
 } from '../src/content/terminal-edit';
@@ -22,8 +23,12 @@ function room(): Room {
     ...program,
     variables: [...program.variables, { id: 'score', label: 'Score', kind: 'number' as const, scope: 'terminal' as const }, { id: 'nom', label: 'Nom', kind: 'text' as const, scope: 'session' as const },
       { id: 'vu', label: 'Vu', kind: 'flag' as const, scope: 'game' as const }],
+    // v45 (docs/49): a named block and a thread, read by the terms « Bloc logique » and « Fil déjà raconté ».
+    blocks: [{ id: 'pret', label: 'Prêt', if: { zone: 'center-plate', is: true } }],
+    topics: [{ id: 'hello', label: 'Bonjour', response: { id: 'r', text: ['Bonjour.'] } }],
   } : program));
-  return valid({ ...base, memories, terminals });
+  const objectives = { order: 'any', steps: [{ id: 'door-step', label: 'Ouvrir la porte', signal: 'door-open', expected: true }] };
+  return valid({ ...base, memories, terminals, objectives });
 }
 function valid(candidate: unknown): Room {
   const result = roomSchema.safeParse(candidate);

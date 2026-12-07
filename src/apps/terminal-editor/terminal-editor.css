@@ -44,6 +44,9 @@
 .term-preview-head { display: flex; align-items: center; gap: 6px; }
 .term-preview-head h3 { margin: 0 auto 0 0; font-size: .85rem; }
 .term-preview .terminal-glass { height: 300px; flex: none; font: 13px/1.4 ui-monospace, 'Cascadia Mono', Consolas, monospace; color: var(--t-fg); padding: 10px; }
+/* Messenger themes (docs/50): the preview speaks in the same rounded letters as the game. */
+.term-preview[data-terminal-theme^='chat-'] .terminal-glass { font: 500 13px/1.4 'Fredoka', ui-rounded, system-ui, sans-serif; }
+.term-preview[data-terminal-theme^='chat-'] .terminal-history li { max-width: 88%; padding: 6px 12px; }
 .term-preview-choices { display: grid; gap: 3px; }
 .term-preview-choices button, .term-preview-input input { font: inherit; color: var(--t-fg); background: transparent; border: 1px solid var(--t-line); border-radius: 3px; text-align: left; padding: 2px 6px; }
 .term-preview-choices button:hover { border-color: var(--t-accent); color: var(--t-bright); }
@@ -176,3 +179,13 @@
 .term-part.is-failed { border-color: #e07a68; background: #2a1a18; }
 .term-identity { margin-top: 6px; }
 .term-identity > summary { color: var(--muted); }
+
+/* Threads of discussion (docs/49, F3): QUAND / SI / ALORS cards, coloured like the blocks of Scratch. */
+.term-card { display: grid; grid-template-columns: minmax(120px, 190px) minmax(0, 1fr); gap: 5px 10px; align-items: center; margin: 4px 0; padding: 6px 10px 8px; border: 1px solid #263844; border-left: 6px solid var(--card, #5b6b78); border-radius: 8px; background: #101a22; }
+.term-card > :not(label) { grid-column: 1 / -1; }
+.term-card-title { margin: 0; justify-self: start; padding: 1px 10px; border-radius: 10px; background: var(--card, #5b6b78); color: #101418; font-size: .72rem; letter-spacing: .08em; font-weight: 700; }
+.term-card.is-when { --card: #e0a43a; }
+.term-card.is-if { --card: #4fa3d9; }
+.term-card.is-then { --card: #5cbf6e; }
+.term-card.is-options { --card: #8a98a5; }
+.term-sentence { margin: 0; padding: 4px 8px; border-radius: 6px; background: #0b1218; color: #dbe6ec; font-style: italic; }

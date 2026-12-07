@@ -3,7 +3,8 @@
 import { describe, expect, test } from 'vitest';
 import { animationMoods } from '../src/content/animation/schema';
 import { robotMoodWords } from '../src/content/reaction-words';
-import { migrateRoom, roomSchema, ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { MOODS } from '../src/apps/animation-editor/robot-actions';
 import { MOOD_DURATIONS, RobotMood } from '../src/runtime/robot-mood';
 import { animatedRoom, toggle } from './animation-helpers';
@@ -18,7 +19,7 @@ describe('« Réagir » : humeurs de R-01 au choix de l’auteur (v50)', () => {
   test('v49 → v50 à l’identique', () => {
     expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(46);
     const base = roomSchema.parse(animatedRoom({ entities: [toggle('s')] }));
-    expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 45 }))).toEqual(base);
+    expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 49 }))).toEqual(base);
   });
 
   test('chaque humeur est acceptée dans une animation et dans une réaction ; une humeur inconnue est refusée', () => {

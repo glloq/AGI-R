@@ -4,7 +4,8 @@ import { entityUsage, removeEntityReferences } from '../content/animation/edit';
 import { reactionEntities } from '../content/reactions';
 import { ambianceCost, ambianceOf, ambiancePresets, ambianceRefusal, setAmbiance, type AmbianceMode } from '../content/ambiance';
 import { detects, isInteractive, objectActions, objectTriggers, reactionObjects, reactionsCommanding, reactionsOf, roleWords } from '../content/reaction-words';
-import { ports, roomSchema, type Entity, type Room } from '../content/room';
+import { ports, type Entity, type Room } from '../content/room';
+import { roomSchema } from '../content/room-migrations';
 import { createPiece } from '../content/pieces';
 import { entityKind, inspectorProfile, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
@@ -848,7 +849,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     setTool(tool);
     message.textContent = '';
     select(undefined);
-    const { listPictures } = await import('../loading/pictures');
+    const { listPictures } = await import('../loading/author-pictures');
     textures = await listPictures();
     if (editing()) fields.load(entity());
   }
@@ -1407,12 +1408,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     /** A room rebuilt by the floor plan: may move its walls, floors and ceilings (one undo step). */
     commitPlan(candidate: unknown, id?: string) { return commit(candidate, id ?? selected, true); },
     select(id: string | undefined) { select(id); },
+    /** F : frames the selection (or the room), as the key does. */
+    frame() { frameSelection(); },
     /** Ctrl+Z / Ctrl+Y from a dialog that has the focus (level settings). */
     undo() { travel(past, future); },
     redo() { travel(future, past); },
     /** Reloads the imported textures offered as materials (after an import or a deletion). */
     async refreshTextures() {
-      const { listPictures } = await import('../loading/pictures');
+      const { listPictures } = await import('../loading/author-pictures');
       textures = await listPictures();
       if (editing()) fields.load(entity());
     },

@@ -49,7 +49,7 @@ it('un bloc empilé hors de la plaque ne compte pas, et un seul bloc ne suffit p
 it('un bloc poussé sur un ascenseur au ras du sol monte avec lui, puis se pousse sur le palier', async () => {
   const { World } = await import('../src/runtime/world');
   const { createClosedRoom } = await import('../src/content/room-builder');
-  const { roomSchema } = await import('../src/content/room');
+  const { roomSchema } = await import('../src/content/room-migrations');
   const shell = createClosedRoom('lift-cargo', 'Ascenseur et bloc', { width: 6, depth: 6, height: 3 });
   const room = roomSchema.parse({
     ...shell, spawn: [0, 0, 2],

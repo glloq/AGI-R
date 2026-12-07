@@ -1,0 +1,125 @@
+// Le jeu (lots G2, G7, G10 ; ADR 0101 DP1, DP10) : à la racine du site, la campagne sans rien du Lab.
+import { expect, test } from '@playwright/test';
+import { untilPlayable } from './helpers';
+
+test('le jeu, à la racine, joue la campagne : vue, progression, carnet, sans en-tête ni fichier du Lab', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(String(error)));
+  const scripts: string[] = [];
+  page.on('request', request => { if (request.resourceType() === 'script') scripts.push(request.url()); });
+  await page.goto('./');
+  // Home screen first (lot G7): a fresh browser has nothing to continue.
+  const home = page.locator('[data-game-home]');
+  await expect(home).toBeVisible();
+  await expect(home.getByRole('heading')).toHaveText('Complexe R-01');
+  await expect(home.getByRole('button', { name: 'Continuer' })).toBeHidden();
+  await home.getByRole('button', { name: 'Nouvelle partie' }).click();
+  await expect(home).toBeHidden();
+  await untilPlayable(page);
+  await expect(page.locator('canvas[data-robot-model]')).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier de référence');
+  await expect(page.locator('[data-progress]')).toContainText('Salle 1/7');
+  await expect(page.locator('#boot')).toBeHidden();
+  // The player's own controls only: help, settings, notebook.
+  await expect(page.getByRole('button', { name: 'Aide' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Réglages' })).toBeVisible();
+  for (const name of ['Exporter', 'Charger', 'Éditer', 'Studio']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+  await expect(page.locator('a[href*="page="]')).toHaveCount(0);
+  // No chunk of the Studio or the Lab is downloaded.
+  expect(scripts.filter(url => /\/(lab|studio|sandbox|benchmark|demo|object-panel|resource-monitor)[-.][^/]*\.js/.test(url))).toEqual([]);
+  // The notebook opens with N, like in the Lab's Player.
+  await page.locator('canvas[data-robot-model]').focus();
+  await page.keyboard.press('n');
+  await expect(page.getByRole('dialog', { name: /Carnet/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('le jeu refuse un paquet d’une autre version, avec un message et « Réessayer »', async ({ page }) => {
+  await page.route('**/game/campaign.json', async route => {
+    const manifest = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...manifest, schemaVersion: manifest.schemaVersion - 1 } });
+  });
+  await page.goto('./');
+  await expect(page.locator('[data-boot-message]')).toHaveText(/réexportez le paquet depuis le Studio/);
+  await expect(page.locator('[data-boot-message]')).toHaveAttribute('role', 'alert');
+  await expect(page.locator('[data-boot-retry]')).toBeVisible();
+  await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
+});
+
+test('le jeu : la pause arrête la partie, l’accueil propose de continuer puis confirme une nouvelle partie', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('[data-game-home]').getByRole('button', { name: 'Nouvelle partie' }).click();
+  await untilPlayable(page);
+  await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
+  // Pause: the menu is modal, the session waits, « Reprendre » gives the view back.
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  const menu = page.getByRole('dialog', { name: 'Pause' });
+  await expect(menu).toBeVisible();
+  await menu.getByRole('button', { name: 'Aide' }).click();
+  await expect(page.getByRole('dialog', { name: 'Aide' })).toBeVisible();
+  await page.getByRole('dialog', { name: 'Aide' }).getByRole('button', { name: 'Fermer' }).click();
+  await menu.getByRole('button', { name: 'Reprendre' }).click();
+  await expect(menu).toBeHidden();
+  // Back to the home screen: the visit was saved, « Continuer » is offered and resumes it.
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await menu.getByRole('button', { name: 'Retour à l’accueil' }).click();
+  const home = page.locator('[data-game-home]');
+  await expect(home.getByRole('button', { name: 'Continuer' })).toBeVisible();
+  await expect(home.locator('[data-home-note]')).toHaveText('Une partie est sauvegardée dans ce navigateur.');
+  // « Nouvelle partie » over a save asks to confirm first.
+  const fresh = home.locator('[data-home-new]');
+  await fresh.click();
+  await expect(fresh).toHaveText('Confirmer : effacer la partie sauvegardée');
+  await expect(home).toBeVisible();
+  await home.getByRole('button', { name: 'Continuer' }).click();
+  await untilPlayable(page);
+  await expect(page.locator('[data-checkpoint]')).toHaveText('Progression restaurée.');
+});
+
+test('une sauvegarde d’un autre jeu n’est pas proposée : l’accueil le dit, la nouvelle partie la remplace (DP9)', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('[data-game-home]')).toBeVisible();
+  // A save of another campaign in this browser (same site, another game).
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('agi-r', 2);
+    request.onsuccess = () => {
+      const transaction = request.result.transaction('checkpoints', 'readwrite');
+      transaction.objectStore('checkpoints').put({ version: 3, campaign: 'autre-jeu', room: 'ailleurs', worlds: [] }, 'player');
+      transaction.oncomplete = () => { request.result.close(); resolve(); };
+      transaction.onerror = () => reject(transaction.error);
+    };
+    request.onerror = () => reject(request.error);
+  }));
+  await page.reload();
+  const home = page.locator('[data-game-home]');
+  await expect(home).toBeVisible();
+  await expect(home.getByRole('button', { name: 'Continuer' })).toBeHidden();
+  await expect(home.locator('[data-home-note]')).toContainText('vient d’un autre jeu ou d’une version qui ne correspond plus');
+  const fresh = home.locator('[data-home-new]');
+  await fresh.click();
+  await expect(fresh).toHaveText('Confirmer : effacer la partie sauvegardée');
+  await fresh.click();
+  await untilPlayable(page);
+  // The new game is written at once, over the other game's save.
+  await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
+  expect(await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('agi-r', 2);
+    request.onsuccess = () => {
+      const read = request.result.transaction('checkpoints').objectStore('checkpoints').get('player');
+      read.onsuccess = () => { request.result.close(); resolve((read.result as { campaign?: string }).campaign); };
+      read.onerror = () => reject(read.error);
+    };
+    request.onerror = () => reject(request.error);
+  }))).toBe('complexe-r01-v1');
+});
+
+test('les anciens liens du Studio et du Lab mènent sous studio/, avec leur scène', async ({ page }) => {
+  await page.goto('./?page=studio&scene=switch');
+  await expect(page).toHaveURL(/\/studio\/\?page=studio&scene=switch$/);
+  await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
+  await page.goto('./#/play');
+  await expect(page).toHaveURL(/\/studio\/#\/play$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier de référence');
+  // The Lab's Player starts at once: no home screen there.
+  await expect(page.locator('[data-game-home]')).toHaveCount(0);
+});

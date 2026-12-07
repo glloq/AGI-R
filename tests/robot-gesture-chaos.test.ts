@@ -1,10 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { animationCues } from '../src/content/animation/cues';
-import {
-  addGesture, duplicateGesture, GESTURE_LIMITS, gestureChannels, gestureSchema, gestureTemplates, insertGestureKey, keyPose, mirrorGesture,
-  retimeGesture, setKeyChannel, updateGesture, withPose, type GestureKey, type RobotGesture,
-} from '../src/content/animation/gesture';
-import { roomSchema } from '../src/content/room';
+import { GESTURE_LIMITS, gestureChannels, gestureSchema, type GestureKey, type RobotGesture } from '../src/content/animation/gesture';
+import { addGesture, duplicateGesture, gestureTemplates, insertGestureKey, keyPose, mirrorGesture, retimeGesture, setKeyChannel, updateGesture, withPose } from '../src/content/animation/gesture-edit';
+import { roomSchema } from '../src/content/room-migrations';
 import { gestureCurves, gestureDuration, gesturePose, gestureSounds, poseChannel } from '../src/runtime/robot-gesture';
 import { animatedRoom } from './animation-helpers';
 

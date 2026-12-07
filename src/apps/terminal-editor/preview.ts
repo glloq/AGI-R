@@ -1,5 +1,5 @@
 import type { Room } from '../../content/room';
-import type { TerminalProgram } from '../../content/terminals';
+import { expandedTerms, presenceTypes, programConditions, type TerminalProgram } from '../../content/terminals';
 import { TerminalSimulator, type SimAction } from '../../runtime/terminal-sim';
 import { button, h } from './dom';
 
@@ -121,13 +121,20 @@ export function mountPreview(context: PreviewContext) {
     form.hidden = !view.typing;
     // The yes / no memories of the room: what the program may read, set as in the game.
     const flags = (room.memories ?? []).filter(memory => memory.kind === 'flag');
-    memories.replaceChildren(...(flags.length ? [h('h4', { textContent: 'Mémoires de la salle' })] : []), ...flags.map(memory => {
-      const box = h('input', { type: 'checkbox', checked: simulator!.value(memory.id) === true });
-      box.onchange = () => act({ do: 'signal', entity: memory.id, value: box.checked });
-      const label = h('label', { className: 'term-check' }, box, ` ${memory.label}`);
-      label.dataset.termPreviewMemory = memory.id;
+    const toggle = (id: string, text: string, data: 'termPreviewMemory' | 'termPreviewZone') => {
+      const box = h('input', { type: 'checkbox', checked: simulator!.value(id) === true });
+      box.onchange = () => act({ do: 'signal', entity: id, value: box.checked });
+      const label = h('label', { className: 'term-check' }, box, ` ${text}`);
+      label.dataset[data] = id;
       return label;
-    }));
+    };
+    // The zones the program reads (docs/49): the robot put in or out of them, as in the game.
+    const read = new Set<string>();
+    for (const { condition } of programConditions(program)) for (const term of expandedTerms(program, condition)) if ('zone' in term) read.add(term.zone);
+    const zones = room.entities.filter(entity => read.has(entity.id) && (presenceTypes as readonly string[]).includes(entity.mechanism?.type ?? ''));
+    memories.replaceChildren(
+      ...(flags.length ? [h('h4', { textContent: 'Mémoires de la salle' })] : []), ...flags.map(memory => toggle(memory.id, memory.label, 'termPreviewMemory')),
+      ...(zones.length ? [h('h4', { textContent: 'Le robot est dans…' })] : []), ...zones.map(zone => toggle(zone.id, zone.label, 'termPreviewZone')));
   }
 
   return {

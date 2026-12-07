@@ -24,7 +24,22 @@ export interface PlanOverlay {
   readonly pathResult?: Stroke;
   /** The path is an interior wall (open, as thick as the walls), not a room. */
   readonly pathInterior?: boolean;
+  /**
+   * Resource Monitor (docs/51 § 8): each room filled with the colour of its use of the budget and
+   * labelled with its percentage instead of its size. Read-only: no tool reads it.
+   */
+  readonly resources?: {
+    readonly rooms: ReadonlyMap<string, { readonly state: ResourceShade; readonly text: string }>;
+    /** The room whose scenario costs the most: outlined, dashed. */
+    readonly critical?: string;
+  };
 }
+
+/** States of the Resource Monitor's colour code (content/resources/metrics.ts). */
+export type ResourceShade = 'unknown' | 'free' | 'optimal' | 'watch' | 'near' | 'over';
+export const RESOURCE_SHADES: Readonly<Record<ResourceShade, string>> = {
+  unknown: '#59646b', free: '#4f6f8f', optimal: '#3e9a5b', watch: '#c9a227', near: '#d9792b', over: '#c8453c',
+};
 
 const ROOM_COLOURS = ['#3f6274', '#5b6f4f', '#6e5a7a', '#7a6248', '#4f6f74', '#6d6d4b', '#55607d', '#7a4f5c'];
 const OPENING_COLOURS: Record<OpeningKind, string> = { passage: '#f2a541', door: '#b0673a', sliding: '#c98b4a', arch: '#7fd0e6', crawl: '#e6d27f' };
@@ -58,8 +73,9 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
   ctx.textAlign = 'center';
   ctx.font = '12px system-ui, sans-serif';
   plan.rooms.forEach((room, index) => {
-    ctx.fillStyle = ROOM_COLOURS[index % ROOM_COLOURS.length]!;
-    ctx.globalAlpha = 0.55;
+    const usage = overlay.resources?.rooms.get(room.id);
+    ctx.fillStyle = overlay.resources ? RESOURCE_SHADES[usage?.state ?? 'unknown'] : ROOM_COLOURS[index % ROOM_COLOURS.length]!;
+    ctx.globalAlpha = overlay.resources ? 0.72 : 0.55;
     for (const item of roomRects(room)) {
       const [x, z] = at(item.x, item.z);
       ctx.fillRect(x, z, item.width * view.scale, item.depth * view.scale);
@@ -70,8 +86,18 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       const [cx, cz] = at(room.x + room.width / 2, room.z + room.depth / 2);
       ctx.fillStyle = '#e8eef2';
       ctx.fillText(room.label, cx, cz - 2);
-      ctx.fillStyle = '#b5c3cb';
-      ctx.fillText(room.parts?.length ? `${fixed(roomArea(room))} m²` : `${fixed(room.width)} × ${fixed(room.depth)} m`, cx, cz + 13);
+      ctx.fillStyle = overlay.resources ? '#ffffff' : '#b5c3cb';
+      ctx.fillText(overlay.resources ? usage?.text ?? '—' : room.parts?.length ? `${fixed(roomArea(room))} m²` : `${fixed(room.width)} × ${fixed(room.depth)} m`, cx, cz + 13);
+    }
+    if (overlay.resources?.critical === room.id) {
+      ctx.strokeStyle = '#ffd4cf';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 3]);
+      for (const item of roomRects(room)) {
+        const [x, z] = at(item.x, item.z);
+        ctx.strokeRect(x + 3, z + 3, item.width * view.scale - 6, item.depth * view.scale - 6);
+      }
+      ctx.setLineDash([]);
     }
   });
   // Walls as built (top view): at least 3 px wide so they stay easy to catch.

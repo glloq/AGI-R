@@ -1,29 +1,39 @@
-import { checkpointSchema, checkpointV1Schema, checkpointV2Schema, savedPhotoSchema, type Checkpoint, type CheckpointV2, type KeptPhotoData, type SavedPhoto } from './checkpoint';
+import { checkpointSchema, savedPhotoSchema, type Checkpoint, type SavedPhoto } from './checkpoint';
+import type { KeptPhotoData } from './checkpoint-legacy';
 import * as z from 'zod/mini';
 import { World, type WorldOptions } from './world';
 import type { GameVariables } from './terminals';
 import { Notebook } from './notebook';
-import { capabilitySourcesSchema, type CapabilityId } from '../content/level-settings';
+import type { CapabilityId } from '../content/level-settings';
+import { campaignManifestSchema } from '../content/campaign-manifest';
 
-const coordinate = z.number().check(z.gte(-100), z.lte(100));
-const position = z.tuple([coordinate, coordinate, coordinate]);
-export const campaignManifestSchema = z.strictObject({
-  id: z._default(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/)), 'atelier-annexe-v1'),
-  title: z.optional(z.string().check(z.minLength(1), z.maxLength(80))),
-  entry: z.string(),
-  /** Earlier campaign ids whose v1 checkpoints can be migrated into this campaign. */
-  migratesFrom: z._default(z.array(z.string()).check(z.maxLength(8)), []),
-  /** Optional end of the campaign: an entity whose active signal means the visit is complete. */
-  goal: z.optional(z.strictObject({ room: z.string(), entity: z.string(), message: z.string().check(z.minLength(1), z.maxLength(160)) })),
-  /**
-   * Robot capabilities for the whole game: `start` (from the beginning), `disk` (after its floppy)
-   * or `off`. A room's `settings.capabilities` overrides them (docs/30-parametres-niveau.md § 3 bis).
-   */
-  capabilities: z.optional(capabilitySourcesSchema),
-  routes: z.array(z.strictObject({
-    from: z.string(), exit: z.string(), to: z.string(), spawn: position,
-  })),
-});
+export { campaignManifestSchema };
+export type { CampaignManifest } from '../content/campaign-manifest';
+
+/**
+ * What became of a save (DP9, lot G8):
+ * - `restored`: this very campaign, resumed as saved;
+ * - `migrated`: an earlier version the campaign declares (`migratesFrom`), resumed; rooms whose
+ *   saved state no longer fits start again as authored (`reset`);
+ * - `other-game`: a campaign this one does not declare;
+ * - `changed`: its rooms no longer fit (a room missing, an object in two places…);
+ * - `unreadable`: not a save of a known format.
+ * Only the first two change the visit.
+ */
+export type ResumeResult =
+  | { readonly state: 'restored' }
+  | { readonly state: 'migrated'; readonly from: string; readonly reset: readonly string[] }
+  | { readonly state: 'other-game'; readonly campaign: string }
+  | { readonly state: 'changed' | 'unreadable' };
+
+interface RestorePlan {
+  readonly outcome: ResumeResult;
+  readonly saved: Checkpoint;
+  readonly worlds: Map<string, World>;
+  readonly active: World;
+  readonly acquired: Set<CapabilityId>;
+  readonly globals: GameVariables;
+}
 
 export class Journey {
   private readonly rooms: Map<string, World>;
@@ -105,6 +115,16 @@ export class Journey {
     return this.manifest.id;
   }
 
+  /** Title of the campaign for the player (« Complexe R-01 »), if the manifest gives one. */
+  get campaignTitle() {
+    return this.manifest.title;
+  }
+
+  /** The rooms of the campaign as authored, in campaign order (what the visit has to draw). */
+  get roomDocuments() {
+    return [...this.rooms.values()].map(world => world.room);
+  }
+
   /** Rooms in campaign order, for progress displays. */
   get roomIds() {
     return [...this.rooms.keys()];
@@ -124,13 +144,6 @@ export class Journey {
     };
   }
 
-  /** v2 → v3: same visit, the inline red photo memory set aside for the first photo floppy. */
-  private static fromV2(saved: CheckpointV2): { checkpoint: Checkpoint; legacy?: KeptPhotoData } {
-    const { photoMemory, version: _version, ...rest } = saved;
-    void _version;
-    return { checkpoint: { ...rest, version: 3, photos: [] }, ...(photoMemory ? { legacy: photoMemory } : {}) };
-  }
-
   /** The campaign's first photo floppy (room order), where a v2 red photo memory goes. */
   private firstPhotoDisk() {
     for (const world of this.rooms.values()) {
@@ -140,33 +153,101 @@ export class Journey {
     return undefined;
   }
 
-  /** Restores a v3 or v2 checkpoint or migrates a v1 one; never applies a partial state. */
+  /** Restores a v3 checkpoint of this campaign or of one it migrates from; never applies a partial state. */
   restore(input: unknown) {
-    const v3 = checkpointSchema.safeParse(input);
-    const v2 = v3.success ? undefined : checkpointV2Schema.safeParse(input);
-    const migrated = v2?.success ? Journey.fromV2(v2.data) : undefined;
-    const current = v3.success ? v3 : migrated ? { success: true as const, data: migrated.checkpoint } : { success: false as const };
-    const restored = current.success ? this.fromSnapshots(current.data) : this.fromV1(input);
-    if (!restored) return false;
-    // Each travelling object is in exactly one place: one room or the robot's bag.
-    if (current.success && !Journey.consistent(restored.worlds.values(), current.data.bag)) return false;
-    for (const [id, world] of restored.worlds) this.rooms.set(id, world);
-    this.active = restored.active;
-    this.acquired = restored.acquired;
-    this.globals = restored.globals;
-    if (current.success) {
-      this.attempts.clear();
-      for (const [room, count] of Object.entries(current.data.attempts)) if (this.rooms.has(room)) this.attempts.set(room, count);
-      for (const [room, spawn] of Object.entries(current.data.arrivals)) if (this.rooms.has(room)) this.arrivals.set(room, spawn);
-    }
-    this.bag.clear();
-    if (current.success) for (const key of current.data.bag) this.bag.add(key);
-    this.notebook.load(current.success ? current.data.notes : []);
-    this.photos.clear();
-    if (current.success) for (const photo of current.data.photos) this.photos.set(photo.disk, photo);
-    const legacyDisk = migrated?.legacy ? this.firstPhotoDisk() : undefined;
-    this.legacyPhoto = legacyDisk && migrated?.legacy ? { disk: legacyDisk, data: migrated.legacy } : undefined;
+    const plan = this.plan(input);
+    if (!('saved' in plan)) return false;
+    this.apply(plan);
     return true;
+  }
+
+  /**
+   * Resumes a save of any version (DP9): a v1 or v2 one is upgraded first, by a module loaded only
+   * then. With `apply` false, only says what would happen (the home screen offers « Continuer »
+   * for a save that resumes).
+   */
+  async resume(input: unknown, apply = true): Promise<ResumeResult> {
+    const version = typeof input === 'object' && input !== null ? (input as { version?: unknown }).version : undefined;
+    let checkpoint = input;
+    let legacyPhoto: KeptPhotoData | undefined;
+    if (version === 1 || version === 2) {
+      const campaign = (input as { campaign?: unknown }).campaign;
+      if (typeof campaign === 'string' && !this.accepts(campaign)) return { state: 'other-game', campaign };
+      const { upgradeCheckpoint } = await import('./checkpoint-legacy');
+      const upgraded = upgradeCheckpoint(input, checkpointSchema, id => {
+        const world = this.rooms.get(id);
+        return world && new World(world.room, this.worldOptions(new Set(), new Map()));
+      });
+      if (typeof upgraded === 'string') return { state: upgraded };
+      checkpoint = upgraded.checkpoint;
+      legacyPhoto = upgraded.legacyPhoto;
+    }
+    const plan = this.plan(checkpoint);
+    if (!('saved' in plan)) return plan;
+    if (apply) {
+      this.apply(plan);
+      const disk = legacyPhoto ? this.firstPhotoDisk() : undefined;
+      this.legacyPhoto = disk && legacyPhoto ? { disk, data: legacyPhoto } : undefined;
+    }
+    return plan.outcome;
+  }
+
+  /** A save of this campaign, or of an earlier version it declares. */
+  private accepts(campaign: string) {
+    return campaign === this.manifest.id || this.manifest.migratesFrom.includes(campaign);
+  }
+
+  /**
+   * The visit a v3 checkpoint describes, built aside: the current visit is untouched until `apply`.
+   * A save of this very campaign must fit exactly; one of an earlier version keeps what still fits.
+   */
+  private plan(input: unknown): RestorePlan | ResumeResult {
+    const parsed = checkpointSchema.safeParse(input);
+    if (!parsed.success) return { state: 'unreadable' };
+    const saved = parsed.data;
+    if (!this.accepts(saved.campaign)) return { state: 'other-game', campaign: saved.campaign };
+    const migrated = saved.campaign !== this.manifest.id;
+    const changed = { state: 'changed' } as const;
+    const records = new Map(saved.worlds.map(record => [record.room, record.snapshot]));
+    if (records.size !== saved.worlds.length) return changed;
+    // A room added to the campaign since the save starts as authored (the save does not know it);
+    // a saved room the campaign no longer has is an error of this version, a removal of a later one.
+    if (!migrated && ![...records.keys()].every(id => this.rooms.has(id))) return changed;
+    const worlds = new Map<string, World>();
+    // Fresh sets: a refused checkpoint leaves the current visit untouched.
+    const acquired = new Set<CapabilityId>();
+    const globals: GameVariables = new Map();
+    const reset: string[] = [];
+    for (const [id, current] of this.rooms) {
+      const snapshot = records.get(id);
+      let world = snapshot ? World.restore(current.room, snapshot, this.worldOptions(acquired, globals)) : new World(current.room, this.worldOptions(acquired, globals));
+      if (!world) {
+        if (!migrated) return changed;
+        world = new World(current.room, this.worldOptions(acquired, globals));
+        reset.push(id);
+      }
+      worlds.set(id, world);
+    }
+    const active = worlds.get(saved.room);
+    // Each travelling object is in exactly one place: one room or the robot's bag.
+    if (!active || !Journey.consistent(worlds.values(), saved.bag)) return changed;
+    return { outcome: migrated ? { state: 'migrated', from: saved.campaign, reset } : { state: 'restored' }, saved, worlds, active, acquired, globals };
+  }
+
+  private apply({ saved, worlds, active, acquired, globals }: RestorePlan) {
+    for (const [id, world] of worlds) this.rooms.set(id, world);
+    this.active = active;
+    this.acquired = acquired;
+    this.globals = globals;
+    this.attempts.clear();
+    for (const [room, count] of Object.entries(saved.attempts)) if (this.rooms.has(room)) this.attempts.set(room, count);
+    for (const [room, spawn] of Object.entries(saved.arrivals)) if (this.rooms.has(room)) this.arrivals.set(room, spawn);
+    this.bag.clear();
+    for (const key of saved.bag) this.bag.add(key);
+    this.notebook.load(saved.notes);
+    this.photos.clear();
+    for (const photo of saved.photos) this.photos.set(photo.disk, photo);
+    this.legacyPhoto = undefined;
   }
 
   /** Every travelling key is present in at most one room, and never both in a room and the bag. */
@@ -214,48 +295,6 @@ export class Journey {
       }
       return key;
     });
-  }
-
-  private fromSnapshots(saved: Checkpoint) {
-    if (saved.campaign !== this.manifest.id) return undefined;
-    const records = new Map(saved.worlds.map(record => [record.room, record.snapshot]));
-    // Every saved room must still exist; a room added to the campaign since the save starts as
-    // authored (the save does not know it), instead of refusing the whole visit.
-    if (records.size !== saved.worlds.length || ![...records.keys()].every(id => this.rooms.has(id))) return undefined;
-    const worlds = new Map<string, World>();
-    // A fresh set: a refused checkpoint leaves the current visit untouched.
-    const acquired = new Set<CapabilityId>();
-    const globals: GameVariables = new Map();
-    for (const [id, current] of this.rooms) {
-      const snapshot = records.get(id);
-      const world = snapshot ? World.restore(current.room, snapshot, this.worldOptions(acquired, globals)) : new World(current.room, this.worldOptions(acquired, globals));
-      if (!world) return undefined;
-      worlds.set(id, world);
-    }
-    const active = worlds.get(saved.room);
-    return active ? { worlds, active, acquired, globals } : undefined;
-  }
-
-  private fromV1(input: unknown) {
-    const parsed = checkpointV1Schema.safeParse(input);
-    if (!parsed.success) return undefined;
-    const saved = parsed.data;
-    if (saved.campaign !== this.manifest.id && !this.manifest.migratesFrom.includes(saved.campaign)) return undefined;
-    const records = new Map(saved.switches.map(record => [record.room, record.values]));
-    if (records.size !== saved.switches.length || ![...records.keys()].every(id => this.rooms.has(id))) return undefined;
-    const worlds = new Map<string, World>();
-    const acquired = new Set<CapabilityId>();
-    const globals: GameVariables = new Map();
-    for (const [id, current] of this.rooms) {
-      const world = new World(current.room, this.worldOptions(acquired, globals));
-      const values = records.get(id);
-      if (values && !world.restoreSwitches(values)) return undefined;
-      worlds.set(id, world);
-    }
-    const active = worlds.get(saved.room);
-    if (!active?.canSpawn(saved.position)) return undefined;
-    active.player.splice(0, 3, ...saved.position);
-    return { worlds, active, acquired, globals };
   }
 
   private key(room: string, exit: string) {

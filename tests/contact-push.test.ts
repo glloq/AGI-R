@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
-import { roomSchema, type Entity } from '../src/content/room';
+import { type Entity } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';
 import { PUSH_SPEED, PUSH_STEP } from '../src/runtime/push-blocks';
 import { robotDimensions } from '../src/runtime/robot';

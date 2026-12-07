@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { MeshEditorModel } from '../src/apps/mesh-editor/model';
 import { addToPalette, allowedColors, fixPalette, levelPalette, removeFromPalette, type LevelPalette } from '../src/content/mesh-palette';
-import { MAX_LEVEL_PALETTE, migrateRoom, roomSchema, ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
+import { MAX_LEVEL_PALETTE, ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { animatedRoom, toggle } from './animation-helpers';
 
 /** Palette fixée du niveau (schéma v52, docs/53 § 7.5 bis): the author's colours, kept with the room. */
@@ -20,7 +21,7 @@ describe('palette fixée du niveau (v52)', () => {
   test('schéma : v51 → v52 à l’identique ; 1 à 16 couleurs #rrggbb, sans double', () => {
     expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(48);
     const base = roomSchema.parse(animatedRoom({ entities: [toggle('s')] }));
-    expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 47 }))).toEqual(base);
+    expect(roomSchema.parse(migrateRoom({ ...base, schemaVersion: 51 }))).toEqual(base);
     expect(roomSchema.safeParse({ ...base, palette: ['#336699', '#aa3300'] }).success).toBe(true);
     expect(roomSchema.safeParse({ ...base, palette: [] }).success).toBe(false);
     expect(roomSchema.safeParse({ ...base, palette: ['#336699', '#336699'.toUpperCase()] }).success).toBe(false);

@@ -144,8 +144,9 @@ const ALLOWED = {
   apps: ['core', 'content', 'runtime', 'audio', 'loading', 'rendering', 'geometry'],
   '(racine)': ['loading', 'apps'],
 };
+// `loading` reaches the WebP encoder only from its Lab worker (ADR 0099), never from the Player.
 const EXTERNAL = {
-  core: [], geometry: [], content: ['zod'], runtime: ['zod'], audio: [], loading: ['zod'],
+  core: [], geometry: [], content: ['zod'], runtime: ['zod'], audio: [], loading: ['zod', '@jsquash/webp'],
   rendering: ['three'], apps: ['three', 'zod'], '(racine)': [],
 };
 const violations = [];
@@ -159,7 +160,7 @@ for (const [from, edges] of graph) {
   }
 }
 
-const entries = { player: 'apps/play.ts', lab: 'apps/lab.ts', studio2d: 'apps/studio.ts', benchmark: 'apps/benchmark.ts', session: 'apps/session.ts', boot: 'main.ts' };
+const entries = { game: 'game.ts', player: 'apps/play.ts', lab: 'apps/lab.ts', studio2d: 'apps/studio.ts', benchmark: 'apps/benchmark.ts', session: 'apps/session.ts', boot: 'main.ts' };
 const reachOf = Object.fromEntries(Object.entries(entries).map(([name, file]) => {
   const set = reach(join(src, file));
   const three = [...set].some(path => graph.get(path).some(edge => edge.external === 'three' && edge.kind === 'static'));
