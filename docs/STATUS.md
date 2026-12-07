@@ -22,10 +22,11 @@ Branche `claude/gallant-mayer-9zjd4g` : commit `31da764` (L3), puis fusion de `m
 - **Vérifications** (après la fusion) :
   - `npx vitest run` : 3 344 réussis, 2 ignorés ;
   - typecheck, lint, `audit:imports` (514 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
-  - navigateur : les 4 tests des lignes au sol sont réussis ; suite complète : E2E_RESULT.
-- **Suite** : L4, les lignes dans le plan 2D et la ligne « tracés » du Resource Monitor.
+  - navigateur : les 4 tests des lignes au sol sont réussis ; suite complète : **308 réussis sur 308** (21,1 min, 3 workers).
+- **Câbles et tuyaux** : étude [docs/55](55-cables-et-tuyaux.md) et [ADR 0130](adr/0130-cables-et-tuyaux.md) (proposé). Rien n'est encore codé. Elles prévoient les profils `cable` et `pipe` (v56), un maillage de tubes pour tout le niveau (+1 appel de dessin), le code chargé à la demande et l'outil « Tracé ». Lots T0 à T3. À trancher avant T0 : la validation des tracés dans le module à la demande (voie B, recommandée) ou un plafond relevé de 1 ko (voie A).
+- **Suite** : T0 (câbles et tuyaux) après décision, ou L4 (plan 2D, Resource Monitor).
 
-  Prochain ADR libre : **0130**.
+  Prochain ADR libre : **0131**.
 
 ## Lot L2 : les lignes au sol contournent les gros meubles (2026-12-07)
 

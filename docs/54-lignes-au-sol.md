@@ -1,4 +1,4 @@
-# 53 — Lignes au sol : outil de tracé, bandes de couleur, évitement des meubles
+# 54 — Lignes au sol : outil de tracé, bandes de couleur, évitement des meubles
 
 Date : 2026-12-07. Statut : **lots L0 à L3 implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; L4 reste à faire. Fusion avec main : schéma v55 (était v48), plafond du jeu ADR 0129. Décision : [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
 
