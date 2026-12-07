@@ -23,7 +23,7 @@ Branche `claude/gallant-mayer-9zjd4g`, après `16ba371`. [docs/55 § 3.2, 6.1, 7
 - **Vérifications** :
   - `npx vitest run` : 3 372 réussis, 2 ignorés (nouveaux : 4 aspects dans `tests/tubes.test.ts`, 4 dans `tests/tube-checks.test.ts`, 1 dans `tests/resource-monitor.test.ts`) ;
   - typecheck, lint, `audit:imports` (521 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
-  - navigateur : `tube-tool.spec.ts` (2 tests, dont la canalisation et le plan), `tubes.spec.ts`, lignes au sol, Resource Monitor : 7 sur 7 ; suite complète : voir le commit suivant si elle diffère.
+  - navigateur : `tube-tool.spec.ts` (2 tests, dont la canalisation et le plan), `tubes.spec.ts`, lignes au sol, Resource Monitor : 7 sur 7 ; suite complète : **311 réussis sur 311** (19,8 min, 3 workers).
 - **Contrôle visuel** (rendu logiciel) : canalisation plate contre le mur, coudes à angle droit ; plan lisible, tubes du plafond en tirets.
 - **Limites** :
   - pas de boîte de dérivation dessinée là où un câble quitte une canalisation : le câble part de sa face ;
