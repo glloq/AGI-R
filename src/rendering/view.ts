@@ -16,6 +16,7 @@ import { needsLights } from './lit-material';
 import { darkRoom, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
 import { Outlines, outlinedEntity } from './outline';
+import { bdTones } from './bd-tones';
 import { applyReflections, installSpecularReflections } from './reflections';
 import { releaseLinkedShaders } from './shader-release';
 import { hasReflectionEnvironment, reflectionEnvironment } from './reflection-environment';
@@ -200,6 +201,8 @@ export class View {
   private staticCut = false;
   /** Ink outline of the objects, when the view draws it. */
   private readonly outlines = new Outlines();
+  /** The one hull that outlines the merged static decor. */
+  private decorHull: T.Mesh | undefined;
 
   /**
    * Builds the merged static decor. When the profile lights lamps at the vertices, the large
@@ -210,10 +213,8 @@ export class View {
     const lamps = this.roomLights.fixable;
     this.staticCut = lamps.length > 0;
     this.staticMeshes = this.kit.buildStatic(this.statics, this.staticCut ? { maxEdge: FIXED_GRID, wanted: reachedByLamps(lamps) } : undefined);
-    for (const mesh of this.staticMeshes) {
-      this.scene.add(mesh);
-      this.outlines.add(mesh);
-    }
+    for (const mesh of this.staticMeshes) this.scene.add(mesh);
+    this.decorHull = this.outlines.decor(this.scene, this.staticMeshes);
     this.reflectionsDirty = true;
   }
 
@@ -273,9 +274,14 @@ export class View {
   steadyIndicators = false;
   /** Increments when the view needs a new frame for reasons outside the world (resize, model, shadows). */
   get revision() { return this.changes; }
-  /** Whether the ink outline of the objects is drawn (a preference of the player, « Réglages »). */
-  get outlined() { return this.outlines.material.visible; }
-  set outlined(on: boolean) {
+  /**
+   * « Mode BD » (a preference of the player, « Réglages »): ink outline of the objects and flat
+   * tones of light on them. Two switches, a material hidden and a uniform: nothing is rebuilt.
+   */
+  get comic() { return this.outlines.material.visible; }
+  set comic(on: boolean) {
+    // The uniform is shared by the views of the page, which follow the same preference.
+    bdTones.value = on ? 1 : 0;
     if (this.outlines.material.visible === on) return;
     this.outlines.material.visible = on;
     this.changes++;
@@ -764,7 +770,7 @@ export class View {
     // The spotlight is parented to the robot. In first person its housing is hidden independently.
     this.placeholder.visible = !hideRobot;
     this.expose('viewMode', look.cinematic ? 'cinematic' : look.firstPerson ? 'robot' : 'orbit');
-    this.expose('outline', this.outlined ? String(this.outlines.hulls) : 'off');
+    this.expose('outline', this.comic ? String(this.outlines.hulls) : 'off');
     this.expose('outlineMs', this.outlines.ms.toFixed(1));
     // Mirror, lens, prism and filter meshes live on their own layer (seen by the view and the projector's shadow only).
     for (const entity of world.room.entities) {
@@ -904,6 +910,7 @@ export class View {
       global: [
         { id: 'robot', label: 'Robot R-01', object: this.robot as T.Object3D },
         ...this.staticMeshes.map((mesh, index) => ({ id: `decor:${index}`, label: `Décor fusionné ${index + 1}`, object: mesh as T.Object3D })),
+        ...(this.decorHull ? [{ id: 'decor:contour', label: 'Contour du décor', object: this.decorHull as T.Object3D }] : []),
       ],
       perEntity: this.editable,
     };

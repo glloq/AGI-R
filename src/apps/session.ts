@@ -43,7 +43,7 @@ import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForAction, cueForSignal } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
-import { adaptiveResolution, objectOutline, reducedAnimations, soundEnabled } from './layout';
+import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
 import { idleDelay } from '../content/level-settings';
 
@@ -857,7 +857,7 @@ export function startSession(
       const begin = performance.now();
       updateMood();
       view.steadyIndicators = reducedAnimations();
-      view.outlined = objectOutline();
+      view.comic = comicMode();
       // Animated values of this instant, before deciding whether a picture is due: the view's
       // revision moves only when one really changed.
       if (world.animation) world.animation.calm = reducedAnimations();

@@ -1,4 +1,5 @@
-import { BackSide, BufferAttribute, MeshBasicMaterial, Mesh, Vector2, type BufferGeometry, type Material, type Object3D } from 'three';
+import { BackSide, BufferAttribute, BufferGeometry, MeshBasicMaterial, Mesh, Vector2, Vector3, type Material, type Object3D } from 'three';
+import { kitAssetFor } from '../content/asset-kit';
 import type { Entity } from '../content/room';
 import { needsLights } from './lit-material';
 
@@ -84,19 +85,78 @@ export function outlineNormals(geometry: BufferGeometry) {
   return new BufferAttribute(data, 3, true);
 }
 
-/** The shell of the room is not an object: walls, floors, ceilings and lintels get no outline. */
-const SHELL: ReadonlySet<Entity['structure']> = new Set(['wall', 'floor', 'ceiling', 'lintel'] as const);
-/** Whether the visual of an entity is outlined: every object, neither the shell nor a marking nor a trigger volume. */
-export const outlinedEntity = (entity: Pick<Entity, 'structure' | 'mechanism'>) =>
-  !SHELL.has(entity.structure) && entity.mechanism?.type !== 'decal' && entity.mechanism?.type !== 'zone';
+/**
+ * The shell of the room is not an object: walls, floors, ceilings, lintels and the pillars of
+ * the plan get no outline. A pillar of the plan stands in a wall, its faces in the planes of the
+ * wall: its line came out there in dashes, where the two surfaces fight for the depth test.
+ */
+const SHELL: ReadonlySet<Entity['structure']> = new Set(['wall', 'floor', 'ceiling', 'lintel', 'pillar'] as const);
+/**
+ * Whether the visual of an entity is outlined: every object, that is neither the shell, nor a
+ * marking, nor a trigger volume, nor bare masonry. A plain block without model nor mechanism is
+ * masonry: rooms older than the plan build their walls, floors and partitions with such blocks,
+ * laid flush against each other.
+ */
+export const outlinedEntity = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'shape' | 'size'>) =>
+  !SHELL.has(entity.structure) && entity.mechanism?.type !== 'decal' && entity.mechanism?.type !== 'zone' &&
+  (entity.mechanism !== undefined || kitAssetFor(entity) !== 'block');
 
 /** A material that takes ink: lit (neither a screen nor a beam), opaque and written in the depth buffer. */
 const inkedOne = (material: Material) => needsLights(material) && !material.transparent && material.depthWrite;
 const inked = (material: Material | Material[]) => Array.isArray(material) ? material.every(inkedOne) : inkedOne(material);
-/** Marks a mesh that must never get an outline (set before `Outlines.add`). */
+/** Marks an object that must never get an outline, with all it holds (set before `Outlines.add`). */
 export const NO_OUTLINE = 'agirNoOutline';
+/**
+ * Marks a group whose meshes never move apart (a kit object: body and indicator): one hull for
+ * the group instead of one per mesh, half the draw calls of the outline of a mechanism.
+ */
+export const OUTLINE_WHOLE = 'agirOutlineWhole';
 const HULL = 'agirOutlineHull';
 const ignore = () => undefined;
+const takesInk = (node: Object3D): node is Mesh => {
+  const mesh = node as Mesh;
+  if (!mesh.isMesh || mesh.userData[HULL]) return false;
+  if ((mesh as { isInstancedMesh?: boolean }).isInstancedMesh || (mesh as { isSkinnedMesh?: boolean }).isSkinnedMesh) return false;
+  return Boolean(mesh.geometry?.getAttribute('position')) && inked(mesh.material);
+};
+const hasHull = (node: Object3D) => node.children.some(child => child.userData[HULL]);
+const unmoved = (node: Object3D) => node.position.lengthSq() === 0 && node.quaternion.w === 1 && node.scale.x === 1 && node.scale.y === 1 && node.scale.z === 1;
+
+/**
+ * One hull geometry for several meshes: their positions (in the frame of their parent when
+ * `placed`, as they are otherwise) and the smoothed normals of the whole, so that two parts of
+ * one object, or two materials of one box, weld into a closed hull.
+ */
+export function unionHull(meshes: readonly Mesh[], placed = false) {
+  let vertices = 0, corners = 0;
+  for (const { geometry } of meshes) {
+    vertices += geometry.getAttribute('position').count;
+    corners += geometry.getIndex()?.count ?? geometry.getAttribute('position').count;
+  }
+  const positions = new Float32Array(vertices * 3);
+  const index = vertices > 65_535 ? new Uint32Array(corners) : new Uint16Array(corners);
+  const point = new Vector3();
+  let vertex = 0, corner = 0;
+  for (const mesh of meshes) {
+    const position = mesh.geometry.getAttribute('position');
+    const own = mesh.geometry.getIndex();
+    if (placed) mesh.updateMatrix();
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i);
+      if (placed) point.applyMatrix4(mesh.matrix);
+      positions[(vertex + i) * 3] = point.x; positions[(vertex + i) * 3 + 1] = point.y; positions[(vertex + i) * 3 + 2] = point.z;
+    }
+    const count = own?.count ?? position.count;
+    for (let i = 0; i < count; i++) index[corner + i] = vertex + (own ? own.getX(i) : i);
+    vertex += position.count;
+    corner += count;
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(positions, 3));
+  geometry.setIndex(new BufferAttribute(index, 1));
+  geometry.setAttribute(OUTLINE_NORMAL, outlineNormals(geometry));
+  return geometry;
+}
 
 /** The outline of one view: a single material shared by every hull. */
 export class Outlines {
@@ -133,37 +193,82 @@ export class Outlines {
     this.pixel.value.set(2 * line / width, 2 * line / height);
   }
 
+  /** Geometries built here (one hull for several meshes), by the geometries they come from. */
+  private readonly unions = new Map<string, BufferGeometry>();
+  /** The one hull of the merged static decor. */
+  private decorHull: Mesh | undefined;
+
+  /**
+   * A hull drawn with `geometry` under `owner`, for the meshes that wear the object's materials:
+   * it is drawn only while all of them take ink.
+   */
+  private attach(owner: Object3D, geometry: BufferGeometry, wearers: readonly Mesh[]) {
+    const hull = new Mesh(geometry, this.material);
+    const [first] = wearers;
+    hull.userData[HULL] = true;
+    hull.matrixAutoUpdate = false;
+    hull.layers.mask = first!.layers.mask;
+    // After the opaque objects: the depth test then rejects all of the hull but the line.
+    hull.renderOrder = 1;
+    hull.raycast = ignore;
+    // The view sets shadow roles by walking its objects: a hull never casts one.
+    Object.defineProperty(hull, 'castShadow', { get: () => false, set: ignore });
+    // An object that fades out (animated opacity) would show the black inside of its hull: the
+    // hull follows the materials its object wears at the time of the picture.
+    Object.defineProperty(hull, 'visible', {
+      get: wearers.length === 1 ? () => inked(first!.material) : () => wearers.every(mesh => inked(mesh.material)),
+      set: ignore,
+    });
+    owner.add(hull);
+    this.hulls++;
+    return hull;
+  }
+
+  private visit(node: Object3D) {
+    if (node.userData[HULL] || node.userData[NO_OUTLINE]) return;
+    if (node.userData[OUTLINE_WHOLE]) {
+      if (hasHull(node)) return;
+      const wearers = node.children.filter((child): child is Mesh => takesInk(child) && unmoved(child) && !child.userData[NO_OUTLINE]);
+      if (wearers.length > 1) {
+        const key = wearers.map(mesh => mesh.geometry.uuid).join('|');
+        let geometry = this.unions.get(key);
+        if (!geometry) this.unions.set(key, geometry = unionHull(wearers));
+        this.attach(node, geometry, wearers);
+        return;
+      }
+    }
+    if (takesInk(node) && !hasHull(node)) {
+      const geometry = node.geometry;
+      if (!geometry.getAttribute(OUTLINE_NORMAL)) geometry.setAttribute(OUTLINE_NORMAL, outlineNormals(geometry));
+      this.attach(node, geometry, [node]);
+    }
+    // A copy: the hull just added must not be walked.
+    for (const child of [...node.children]) this.visit(child);
+  }
+
   /** Gives a hull to every lit, opaque mesh under `root` that has none yet. */
   add(root: Object3D) {
     const started = performance.now();
-    const meshes: Mesh[] = [];
-    root.traverse(node => {
-      const mesh = node as Mesh;
-      if (!mesh.isMesh || mesh.userData[HULL] || mesh.userData[NO_OUTLINE]) return;
-      if ((mesh as { isInstancedMesh?: boolean }).isInstancedMesh || (mesh as { isSkinnedMesh?: boolean }).isSkinnedMesh) return;
-      if (!mesh.geometry?.getAttribute('position') || mesh.children.some(child => child.userData[HULL])) return;
-      if (!inked(mesh.material)) return;
-      meshes.push(mesh);
-    });
-    for (const mesh of meshes) {
-      const geometry = mesh.geometry;
-      if (!geometry.getAttribute(OUTLINE_NORMAL)) geometry.setAttribute(OUTLINE_NORMAL, outlineNormals(geometry));
-      const hull = new Mesh(geometry, this.material);
-      hull.userData[HULL] = true;
-      hull.matrixAutoUpdate = false;
-      hull.layers.mask = mesh.layers.mask;
-      // After the opaque objects: the depth test then rejects all of the hull but the line.
-      hull.renderOrder = 1;
-      hull.raycast = ignore;
-      // The view sets shadow roles by walking its objects: a hull never casts one.
-      Object.defineProperty(hull, 'castShadow', { get: () => false, set: ignore });
-      // An object that fades out (animated opacity) would show the black inside of its hull: the
-      // hull follows the material its object wears at the time of the picture.
-      Object.defineProperty(hull, 'visible', { get: () => inked(mesh.material), set: ignore });
-      mesh.add(hull);
-      this.hulls++;
-    }
+    this.visit(root);
     this.ms += performance.now() - started;
+  }
+
+  /**
+   * The merged static decor: one hull, one draw call, for all its batches that take ink (the
+   * batches of the room shell are marked `NO_OUTLINE`). Replaces the hull of the previous decor.
+   */
+  decor(parent: Object3D, batches: readonly Mesh[]) {
+    const started = performance.now();
+    if (this.decorHull) {
+      this.decorHull.removeFromParent();
+      this.decorHull.geometry.dispose();
+      this.decorHull = undefined;
+      this.hulls--;
+    }
+    const wearers = batches.filter(mesh => !mesh.userData[NO_OUTLINE] && takesInk(mesh));
+    if (wearers.length) this.decorHull = this.attach(parent, unionHull(wearers, true), wearers);
+    this.ms += performance.now() - started;
+    return this.decorHull;
   }
 
   /**
@@ -184,6 +289,9 @@ export class Outlines {
   }
 
   dispose() {
+    this.decorHull?.geometry.dispose();
+    for (const geometry of this.unions.values()) geometry.dispose();
+    this.unions.clear();
     this.material.dispose();
   }
 }

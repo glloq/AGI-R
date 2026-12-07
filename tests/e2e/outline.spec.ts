@@ -1,5 +1,5 @@
-// Contour des objets (rendering/outline.ts) : dessiné par défaut, visible dans l'image, coupé par
-// le réglage du joueur ou par `?outline=0` (mesures avec et sans).
+// Mode BD (rendering/outline.ts, rendering/bd-tones.ts) : contour noir et aplats, dessinés par
+// défaut, visibles dans l'image, coupés par le réglage du joueur ou par `?bd=0` (mesures avec et sans).
 import { expect, test, type Page } from '@playwright/test';
 import { settings } from './helpers';
 
@@ -42,7 +42,7 @@ test('chaque objet de la galerie du kit porte un trait noir, que le réglage du 
   const hulls = Number(await canvas.getAttribute('data-outline'));
   expect(hulls).toBeGreaterThan(40);
   const drawn = await ink(page);
-  await settings(page, dialog => dialog.getByLabel('Contour noir autour des objets').uncheck());
+  await settings(page, dialog => dialog.getByLabel(/Mode BD/).uncheck());
   await expect(canvas).toHaveAttribute('data-outline', 'off');
   await page.waitForTimeout(400);
   const bare = await ink(page);
@@ -50,14 +50,14 @@ test('chaque objet de la galerie du kit porte un trait noir, que le réglage du 
   expect(drawn).toBeGreaterThan(0.03);
   expect(drawn).toBeGreaterThan(bare * 2);
   // Drawn again as soon as asked: nothing is rebuilt.
-  await settings(page, dialog => dialog.getByLabel('Contour noir autour des objets').check());
+  await settings(page, dialog => dialog.getByLabel(/Mode BD/).check());
   await expect(canvas).toHaveAttribute('data-outline', String(hulls));
   expect(errors).toEqual([]);
 });
 
-test('`?outline=0` ouvre la salle sans contour, pour mesurer avec et sans', async ({ page }) => {
+test('`?bd=0` ouvre la salle sans contour, pour mesurer avec et sans', async ({ page }) => {
   test.setTimeout(60_000);
-  await page.goto('./?page=studio&scene=galerie-kit&outline=0');
+  await page.goto('./?page=studio&scene=galerie-kit&bd=0');
   await ready(page);
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-outline', 'off');
 });

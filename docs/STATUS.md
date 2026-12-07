@@ -1,35 +1,45 @@
 # État du prototype AGI-R
 
-## Contour noir des objets : couche de design (2026-12-07)
+## Mode BD : contour noir et aplats, couche de design (2026-12-07)
 
-Base `afbd0f0`, branche `claude/nifty-bohr-52w75i`. Fiche : [docs/engine/low-resource/08-contour-objets.md](engine/low-resource/08-contour-objets.md).
+Base `afbd0f0`, branche `claude/nifty-bohr-52w75i`, deux commits (`794121a` : contour ; le suivant : mode BD complet). Fiche : [docs/engine/low-resource/08-mode-bd.md](engine/low-resource/08-mode-bd.md).
 
 **État : implémenté, testé (unitaire et navigateur), mesuré en rendu logiciel. Non qualifié sur matériel, non mesuré sur Firefox. En service par défaut dans Player, Studio et Lab ; le joueur peut le couper.**
 
-- **Capacité** : un trait noir de 5,5 px (image de 720 px de haut) autour de chaque objet éclairé et opaque : décor du kit, mécanismes, modèles importés, piliers, R-01. La coque de la salle (murs, sols, plafonds, linteaux), les marquages, les écrans et le verre n'en ont pas.
-- **Technique** (`src/rendering/outline.ts`) : coque inversée. Chaque objet est dessiné une seconde fois avec sa propre géométrie, faces arrière seulement, poussée à l'écran le long d'une normale lissée. Aucune passe plein écran, aucune cible de rendu, aucun calcul pour la superposition : le tampon de profondeur décide.
-- **Différence avec `experiment/comic-*`** : ces essais lisaient 5 à 9 fois la profondeur par pixel dans une passe plein écran (−13 à −19 % d'images par seconde, 12 octets par pixel de cible). Le contour en service ne dessine que les silhouettes, pas les plis internes ni les angles de murs.
-- **Réglage** : « Contour noir autour des objets » dans « Réglages », coché par défaut ; `?outline=0` ou `?outline=1` pour les mesures.
-- **Mesures** (rendu logiciel, B01 à B06, une passe courte par cas, sans puis avec) :
-  - images par seconde : Normal 17,08 → 17,54 en moyenne, Qualité 11,24 → 11,17 ; écarts par cas de −7 % à +10 %, de signe changeant : **coût inférieur au bruit de mesure, non démontré nul** ;
-  - appels de dessin : +21 à +45 par image (+50 à +80 %) ; maximum relevé 110 (B03, Normal) pour une cible indicative de 150 (docs/03) ;
-  - triangles : +40 à +90 %, sans éclairage ni texture ;
-  - préparation à l'entrée d'une salle : 3 à 17 ms, une fois ;
-  - mémoire : 3 octets par sommet entouré.
-- **Défaut rencontré et corrigé** : `tests/e2e/warmup.spec.ts` a échoué (4 shaders liés deux fois) : le préchauffage compilait la coque de chaque objet sous chaque jeu de lumières. Les coques sont retirées de cette compilation.
+- **Capacité** :
+  - contour : un trait noir de 5,5 px (image de 720 px de haut) autour de chaque objet éclairé et opaque : décor du kit, mécanismes, modèles importés, R-01 ;
+  - aplats : sur les corps du kit et de R-01, la lumière des lampes est rangée en tons francs, un par doublement de lumière ;
+  - sans effet : la coque de la salle (murs, sols, plafonds, linteaux, piliers du plan), la maçonnerie nue (bloc sans modèle ni mécanisme), les marquages, les écrans, le verre, les textures de surface.
+- **Technique** :
+  - contour (`src/rendering/outline.ts`) : coque inversée. L'objet est dessiné une seconde fois, faces arrière seulement, poussé à l'écran le long d'une normale lissée. Aucune passe plein écran, aucune cible de rendu, aucun calcul pour la superposition : le tampon de profondeur décide ;
+  - une seule coque pour tout le décor fixe, une par objet du kit (corps et voyant réunis), une par mesh ailleurs ;
+  - aplats (`src/rendering/bd-tones.ts`) : une dizaine d'opérations à la fin de l'éclairage déjà calculé, sans lecture de texture, sans programme de shader en plus ; l'interrupteur est un uniforme, couper le mode ne recompile rien.
+- **Différence avec `experiment/comic-*`** : ces essais lisaient 5 à 9 fois la profondeur par pixel dans une passe plein écran (−13 à −19 % d'images par seconde selon leur relevé, 12 octets par pixel de cible). Le mode en service ne dessine que les silhouettes, pas les plis internes ni les angles de murs.
+- **Réglage** : « Mode BD (contour noir et aplats de lumière sur les objets) » dans « Réglages », coché par défaut ; `?bd=0` ou `?bd=1` pour les mesures.
+- **Mesures** (rendu logiciel, B01 à B06, profil Normal, protocole court, deux passes alternées sans puis avec) :
+  - images par seconde : 16,58 → 16,16 en moyenne, soit **−2,5 %** ; par scénario de 0 à −5,2 % ; deux passes d'un même cas s'écartent jusqu'à 5 % ;
+  - appels de dessin : +14 à +31 par image (+21 à +45 avant la fusion des coques) ; maximum relevé 96 (B03) pour une cible indicative de 150 (docs/03) ;
+  - triangles : +40 à +90 %, sans éclairage ni texture ; calcul JavaScript d'une image : +0,1 ms environ ;
+  - préparation à l'entrée d'une salle : 2 à 16 ms, une fois ;
+  - mesures faites avant le retrait des piliers et de la maçonnerie nue du contour, qui ne peut que réduire le nombre de coques.
+- **Défauts rencontrés et corrigés** :
+  - `tests/e2e/warmup.spec.ts` a échoué (4 shaders liés deux fois) : le préchauffage compilait la coque de chaque objet sous chaque jeu de lumières ; les coques sont retirées de cette compilation ;
+  - un meuble collé à un mur perdait son trait : la coque est dessinée 0,2 % plus près de l'œil ;
+  - traits en pointillés sur les murs de la scène « Objets » : piliers du plan et murs en blocs nus, à fleur des murs ; ils sont rangés avec la coque de la salle ;
+  - première version des aplats (paliers réguliers) sans effet visible : remplacée par des paliers par doublement.
 - **Limites** :
   - le trait du bas d'un meuble posé au sol est caché par le sol en vue rasante ;
-  - pas de trait sur les arêtes internes d'un objet ;
-  - une plaque à une seule face n'a pas de trait ;
-  - à l'arête entre deux matières d'un même objet peint face par face, le trait peut s'ouvrir ;
-  - salles de la campagne non mesurées : une salle plus chargée que B03 peut dépasser 150 appels.
+  - pas de trait sur les arêtes internes d'un objet ; une plaque à une seule face n'a pas de trait ;
+  - un objet d'auteur posé exactement à fleur de mur peut laisser un trait en pointillés ;
+  - un bloc nu animé n'a pas de trait ;
+  - contour et aplats non mesurés séparément ; salles de la campagne, profils Économique et Qualité non mesurés dans l'état final.
 - **Vérifications** (Node v22.23.5, état final) :
   - `npm run typecheck`, `npm run lint` : réussis ;
-  - `npm test` : 193 fichiers, 2 840 tests réussis, 2 ignorés ;
-  - `npm run build` : réussi ; `npm run audit:imports` : 453 modules, 0 cycle, 0 frontière franchie ;
-  - `npm run test:e2e` (`--workers=3`) : 230 tests réussis en 14,8 min, dont les 2 du contour.
+  - `npm test` : 194 fichiers, 2 845 tests réussis, 2 ignorés ;
+  - `npm run build` : réussi ; `npm run audit:imports` : 454 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`) : 230 tests réussis en 14,6 min, dont les 2 du mode BD.
 - **Aucun ADR ni numéro de schéma pris** : la numérotation est en cours sur la branche Meshs (ADR jusqu'à 0127) ; la fiche 08 tient lieu de trace de décision. Aucune donnée de salle ne change.
-- **Prochaines tâches** : avis sur le rendu (largeur, couleur, murs entourés ou non) ; plusieurs passes de mesure et un vrai PC ; fusion des coques des objets immobiles en un appel si le nombre d'appels gêne.
+- **Prochaines tâches** : avis sur le rendu (largeur du trait, force des aplats, murs entourés ou non) ; mesure sur un vrai PC ; contour et aplats mesurés séparément.
 
 ## Étude Low Resource : audit approfondi et mécanismes d'un moteur 3D économe (2026-12-07)
 

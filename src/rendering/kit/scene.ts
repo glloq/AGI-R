@@ -18,7 +18,8 @@ import { buildKitAsset } from './build';
 import type { Mesher } from './mesher';
 import { subdivide, type FaceTest } from '../subdivide';
 import { FIXED_CELL } from '../fixed-lights';
-import { NO_OUTLINE, outlinedEntity } from '../outline';
+import { NO_OUTLINE, OUTLINE_WHOLE, outlinedEntity } from '../outline';
+import { patchTones } from '../bd-tones';
 
 /** Mechanisms whose state is a functional clue: their indicator must light up when active. */
 export const emissiveMechanisms: ReadonlySet<string> = new Set(
@@ -145,6 +146,7 @@ export class KitLibrary {
       const { roughness, metalness } = FINISHES[finish];
       material = new MeshStandardMaterial({ vertexColors: true, roughness, metalness: this.reflective ? metalness : metalness * 0.4 });
       material.name = `kit:${finish}`;
+      patchTones(material);
       this.finishes.set(finish, material);
     }
     return material;
@@ -161,6 +163,8 @@ export class KitLibrary {
 
   /** Surface materials (walls, floors, ceilings…); created on first use, owned by this library. */
   constructor(private surfaceLibrary?: SurfaceLibrary) {
+    // Flat tones of the comic look on the bodies of the kit (not on the room shell, screens or glows).
+    patchTones(this.bodyMaterial);
     if (surfaceLibrary) this.owned.add(surfaceLibrary);
   }
 
@@ -274,6 +278,8 @@ export class KitLibrary {
     const parts = this.parts(entity);
     const group = new Group();
     group.name = entity.id;
+    // Body and indicator never move apart: one outline for both.
+    group.userData[OUTLINE_WHOLE] = true;
     const cast = castsShadow(entity);
     if (parts.body) {
       const mesh = new Mesh(parts.body, this.body(kitFinish(kitAssetFor(entity))));

@@ -1,8 +1,8 @@
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three';
+import { BoxGeometry, BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three';
 import { expect, test } from 'vitest';
 import type { Entity } from '../src/content/room';
 import { KitLibrary } from '../src/rendering/kit/scene';
-import { NO_OUTLINE, OUTLINE_NORMAL, OUTLINE_WIDTH, Outlines, outlinedEntity, outlineNormals } from '../src/rendering/outline';
+import { NO_OUTLINE, OUTLINE_NORMAL, OUTLINE_WHOLE, OUTLINE_WIDTH, Outlines, outlinedEntity, outlineNormals, unionHull } from '../src/rendering/outline';
 
 const hullsOf = (mesh: Mesh) => mesh.children.filter(child => child.userData.agirOutlineHull) as Mesh[];
 
@@ -77,19 +77,79 @@ test('la largeur du trait suit la hauteur de l’image et ne passe jamais sous u
 test('la coque de la salle n’a pas de contour, les objets en ont un', () => {
   const entity = (id: string, extra: Partial<Entity>): Entity =>
     ({ id, label: id, position: [0, 0.5, 0], size: [1, 1, 1], color: '#888888', solid: true, ...extra }) as Entity;
-  for (const structure of ['wall', 'floor', 'ceiling', 'lintel'] as const) expect(outlinedEntity({ structure })).toBe(false);
-  for (const structure of ['door', 'pillar', undefined] as const) expect(outlinedEntity({ structure })).toBe(true);
+  const crate = entity('caisse', { model: 'cargo-crate', position: [1, 0.5, 0] });
+  for (const structure of ['wall', 'floor', 'ceiling', 'lintel', 'pillar'] as const) expect(outlinedEntity({ ...crate, structure })).toBe(false);
+  expect(outlinedEntity(crate)).toBe(true);
+  expect(outlinedEntity({ ...crate, structure: 'door' })).toBe(true);
+  // Bare masonry (a plain block, as the walls of the rooms older than the plan): no outline;
+  // the same block with a mechanism is an object again.
+  expect(outlinedEntity(entity('cloison', {}))).toBe(false);
+  expect(outlinedEntity(entity('bloc', { mechanism: { type: 'push-block' } as Entity['mechanism'] }))).toBe(true);
+  expect(outlinedEntity(entity('marquage', { mechanism: { type: 'decal' } as Entity['mechanism'] }))).toBe(false);
   const kit = new KitLibrary();
   const meshes = kit.buildStatic([
     entity('mur', { structure: 'wall', position: [0, 1.5, -2], size: [4, 3, 0.2] }),
-    entity('caisse', { model: 'block', position: [1, 0.5, 0] }),
+    crate,
   ]);
   // Same material, two batches: the wall keeps apart so that it can stay without outline.
   expect(meshes).toHaveLength(2);
   expect(meshes.filter(mesh => mesh.userData[NO_OUTLINE])).toHaveLength(1);
   const outlines = new Outlines();
-  for (const mesh of meshes) outlines.add(mesh);
+  const scene = new Group().add(...meshes);
+  const hull = outlines.decor(scene, meshes)!;
   expect(outlines.hulls).toBe(1);
+  // The hull holds the crate only, not the wall.
+  const batch = meshes.find(mesh => !mesh.userData[NO_OUTLINE])!;
+  expect(hull.geometry.getAttribute('position').count).toBe(batch.geometry.getAttribute('position').count);
+  // A decor built again replaces its hull.
+  expect(outlines.decor(scene, meshes)).not.toBe(hull);
+  expect(outlines.hulls).toBe(1);
+  expect(hullsOf(scene as unknown as Mesh)).toHaveLength(1);
   outlines.dispose();
   kit.dispose();
+});
+
+test('un objet du kit n’a qu’une coque pour son corps et son voyant ; tout le décor fixe n’en a qu’une', () => {
+  const kit = new KitLibrary();
+  const button = { id: 'bouton', label: 'Bouton', position: [0, 0.5, 0], size: [0.3, 0.3, 0.3], color: '#e0a030', solid: true, mechanism: { type: 'switch', initial: false } } as unknown as Entity;
+  const { object } = kit.instantiate(button);
+  const parts = object.children.filter(child => (child as Mesh).isMesh) as Mesh[];
+  expect(parts.length).toBe(2);
+  expect(object.userData[OUTLINE_WHOLE]).toBe(true);
+  const outlines = new Outlines();
+  outlines.add(object);
+  outlines.add(object);
+  // One hull for both parts, under the group: one draw call instead of two.
+  expect(outlines.hulls).toBe(1);
+  const [hull] = hullsOf(object as unknown as Mesh);
+  expect(hull!.geometry.getAttribute('position').count).toBe(parts.reduce((sum, mesh) => sum + mesh.geometry.getAttribute('position').count, 0));
+  expect(parts.flatMap(hullsOf)).toHaveLength(0);
+  // The same parts again (a second button of the same size): the hull geometry is shared.
+  const twin = kit.instantiate({ ...button, id: 'bouton-2' }).object;
+  outlines.add(twin);
+  expect(hullsOf(twin as unknown as Mesh)[0]!.geometry).toBe(hull!.geometry);
+  // One part fading out hides the hull of the whole object.
+  const worn = parts[0]!.material as MeshStandardMaterial;
+  parts[0]!.material = new MeshStandardMaterial({ transparent: true });
+  expect(hull!.visible).toBe(false);
+  parts[0]!.material = worn;
+  expect(hull!.visible).toBe(true);
+  outlines.dispose();
+  kit.dispose();
+});
+
+test('la coque commune soude deux matières d’une même boîte', () => {
+  // Two halves of a box in two meshes (two materials): alone, each would open at the seam.
+  const box = new BoxGeometry(1, 1, 1).toNonIndexed();
+  const half = (from: number, to: number) => {
+    const geometry = new BoxGeometry(1, 1, 1).toNonIndexed();
+    geometry.setAttribute('position', new BufferAttribute((box.getAttribute('position').array as Float32Array).slice(from * 9, to * 9), 3));
+    geometry.deleteAttribute('normal');
+    geometry.deleteAttribute('uv');
+    return new Mesh(geometry, new MeshStandardMaterial());
+  };
+  const union = unionHull([half(0, 6), half(6, 12)]);
+  const normals = union.getAttribute(OUTLINE_NORMAL);
+  expect(normals.count).toBe(36);
+  for (let vertex = 0; vertex < normals.count; vertex++) expect(Math.abs(normals.getX(vertex))).toBeCloseTo(1 / Math.sqrt(3), 1);
 });

@@ -91,27 +91,28 @@ export function adaptiveResolution(on?: boolean): boolean {
   return adaptive;
 }
 
-const outlineKey = 'agi-r-object-outline';
-let outline: boolean | undefined;
+const comicKey = 'agi-r-comic-mode';
+let comic: boolean | undefined;
 
 /**
- * Ink outline around the objects (rendering/outline.ts): part of the look of the game, on unless
- * the player turns it off. `?outline=0` or `?outline=1` in the address wins over the stored choice
- * (measurements compare the same room with and without it).
+ * « Mode BD »: the comic look of the game, an ink outline around the objects (rendering/outline.ts)
+ * and flat tones of light on them (rendering/bd-tones.ts). On unless the player turns it off.
+ * `?bd=0` or `?bd=1` in the address wins over the stored choice (measurements compare the same
+ * room with and without it).
  */
-export function objectOutline(on?: boolean): boolean {
+export function comicMode(on?: boolean): boolean {
   if (on !== undefined) {
-    outline = on;
-    try { localStorage.setItem(outlineKey, on ? 'on' : 'off'); } catch { /* this page only */ }
+    comic = on;
+    try { localStorage.setItem(comicKey, on ? 'on' : 'off'); } catch { /* this page only */ }
     return on;
   }
-  if (outline === undefined) {
+  if (comic === undefined) {
     let asked: string | null = null;
-    try { asked = new URLSearchParams(location.search).get('outline'); } catch { /* no address */ }
-    if (asked === '0' || asked === '1') outline = asked === '1';
-    else try { outline = localStorage.getItem(outlineKey) !== 'off'; } catch { outline = true; }
+    try { asked = new URLSearchParams(location.search).get('bd'); } catch { /* no address */ }
+    if (asked === '0' || asked === '1') comic = asked === '1';
+    else try { comic = localStorage.getItem(comicKey) !== 'off'; } catch { comic = true; }
   }
-  return outline;
+  return comic;
 }
 
 /**
@@ -146,7 +147,7 @@ const PREFERENCES = [
   { data: 'sound', label: 'Sons (commandes, portes, plaques, réponses)', value: soundEnabled },
   { data: 'terminal-typing', label: 'Texte des terminaux lettre par lettre (un clic ou Espace l’affiche d’un coup)', value: terminalTyping },
   { data: 'reduced-motion', label: 'Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)', value: reducedAnimations },
-  { data: 'object-outline', label: 'Contour noir autour des objets', value: objectOutline },
+  { data: 'comic-mode', label: 'Mode BD (contour noir et aplats de lumière sur les objets)', value: comicMode },
   { data: 'adaptive-resolution', label: 'Résolution adaptative (sur une machine lente : moins de netteté plutôt que moins d’images)', value: adaptiveResolution },
 ] as const;
 
