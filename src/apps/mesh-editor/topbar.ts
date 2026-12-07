@@ -133,6 +133,23 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   const xray = toggle('Rayons X', 'Rayons X (Alt + Z) : voir à travers les surfaces ; un rectangle prend aussi les faces et points cachés', 'meshXray', false, on => viewport.xray(on));
   const paintMirror = toggle('Symétrie X', '', 'meshPaintMirror', model.paintMirror, on => model.setPaintMirror(on));
   const modelMirror = toggle('Symétrie X', '', 'meshModelMirror', model.modelMirror, on => model.setModelMirror(on));
+  /** « Simplifier » (docs/49 § 7.3 octies): the share of triangles to keep, and the error allowed. */
+  const simplifyRatio = h('select', { title: 'Part des triangles à garder (au plus) : la simplification s’arrête avant si l’écart permis serait dépassé' });
+  simplifyRatio.setAttribute('aria-label', 'Triangles gardés');
+  simplifyRatio.dataset.meshSimplifyRatio = '';
+  for (const share of [75, 50, 25, 10]) simplifyRatio.append(h('option', { value: String(share / 100), textContent: `${share} %` }));
+  const simplifyTolerance = h('select', { title: 'Écart permis avec la forme, en part de la taille de l’élément (sa diagonale)' });
+  simplifyTolerance.setAttribute('aria-label', 'Écart permis');
+  simplifyTolerance.dataset.meshSimplifyTolerance = '';
+  for (const [share, label] of [[0.002, '0,2 %'], [0.01, '1 %'], [0.03, '3 %'], [0.08, '8 %']] as const) simplifyTolerance.append(h('option', { value: String(share), textContent: `écart ${label}` }));
+  const simplifyChanged = () => {
+    model.setSimplify(Number(simplifyRatio.value), Number(simplifyTolerance.value));
+    prefs.set('simplify-ratio', model.simplifyRatio);
+    prefs.set('simplify-tolerance', model.simplifyTolerance);
+  };
+  model.setSimplify(prefs.number('simplify-ratio', model.simplifyRatio, 0.05, 0.95), prefs.number('simplify-tolerance', model.simplifyTolerance, 0.001, 0.2));
+  simplifyRatio.onchange = simplifyChanged;
+  simplifyTolerance.onchange = simplifyChanged;
   /** The symmetry plane (X, Y or Z = 0), shared by Modélisation and Peinture (docs/49 § 7.3 sexies). */
   const mirrorAxis = h('select', { title: 'Plan de la symétrie : X = 0 (gauche et droite), Y = 0 (haut et bas), Z = 0 (avant et arrière)' });
   mirrorAxis.setAttribute('aria-label', 'Plan de la symétrie');
@@ -161,6 +178,15 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
 
   const act = (label: string, action: () => unknown, title: string, data: string) => button(label, () => { action(); viewport.focus(); }, title, { meshAction: data });
   const group = (...children: HTMLElement[]) => h('span', { className: 'mesh-group' }, ...children);
+  /** « Cacher » the chosen faces (view only) and « Tout montrer » (docs/49 § 5.4 bis). */
+  const hideGroup = (elements: number) => {
+    const hidden = model.hiddenCount();
+    const items = [
+      ...(elements ? [act('Cacher', () => model.hideFaces(), 'Cacher les faces choisies (Maj + H) : la vue seulement, pour atteindre ce qu’elles couvrent ; l’asset ne change pas', 'hide-faces')] : []),
+      ...(hidden ? [act(`Tout montrer (${hidden})`, () => model.revealFaces(), 'Montrer les faces cachées de l’élément (Alt + H)', 'reveal-faces')] : []),
+    ];
+    return items.length ? group(...items) : undefined;
+  };
   /** « Agrandir » / « Réduire » the choice by one ring. */
   const growGroup = () => group(act('Agrandir', () => model.growSelection(true), 'Agrandir la sélection d’un rang : les voisins des points, arêtes ou faces choisis', 'select-grow'),
     act('Réduire', () => model.growSelection(false), 'Réduire la sélection d’un rang : retire ce qui touche le non-choisi', 'select-shrink'));
@@ -229,6 +255,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   };
   const paletteOnly = toggle('Palette du niveau', 'Palette du niveau seulement : la couleur de peinture est une des pastilles (une autre couleur est ramenée à la plus proche)', 'meshPaletteOnly', prefs.flag('palette-only', false), on => { model.setPaletteOnly(on); prefs.set('palette-only', on); });
   if (prefs.flag('palette-only', false)) model.setPaletteOnly(true);
+  // Booleans (docs/49 § 7.3 septies): the tool is removed unless « Garder l’outil ».
+  const keepTool = toggle('Garder l’outil', 'Garder l’outil : après le booléen, le second mesh reste en place (pour couper ailleurs)', 'meshBooleanKeep', model.keepBooleanTool, on => model.setKeepBooleanTool(on));
 
   /** The tools that fit the mode and the selection, in reading order, with their priority. */
   function entries(): Entry[] {
@@ -257,6 +285,12 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
           ...(active?.kind === 'group' ? [act('Dégrouper', () => model.ungroup(), 'Dégrouper', 'ungroup')] : []),
         ];
         if (structure.length) add(1, group(...structure));
+        if (nodes === 2) {
+          keepTool.setAttribute('aria-pressed', String(model.keepBooleanTool));
+          add(2, group(act('Union', () => model.boolean('union'), 'Union : l’élément actif prend aussi le volume de l’autre (une seule surface)', 'boolean-union'),
+            act('Différence', () => model.boolean('difference'), 'Différence : l’élément actif est creusé par l’autre (l’outil)', 'boolean-difference'),
+            act('Intersection', () => model.boolean('intersection'), 'Intersection : il ne reste de l’élément actif que ce qui est dans l’autre', 'boolean-intersection'), keepTool));
+        }
         if (nodes >= 2) {
           add(2, group(act('Aligner X', () => model.align(0, 'center'), 'Centrer sur l’élément actif en X', 'align-x'), act('Aligner Y', () => model.align(1, 'min'), 'Même base que l’élément actif', 'align-y'),
             act('Aligner Z', () => model.align(2, 'center'), 'Centrer sur l’élément actif en Z', 'align-z')));
@@ -279,6 +313,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
         add(2, group(act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all'), act('Lié', () => model.selectLinked(), 'Partie connectée (L)', 'select-linked'),
           act('Inverser', () => model.invertSelection(), 'Inverser la sélection : choisir ce qui ne l’est pas (Ctrl + I)', 'select-invert')));
         if (elements) add(2, growGroup());
+        { const hiding = hideGroup(elements); if (hiding) add(2, hiding); }
         if (elements) add(3, group(act('Image', () => model.selectMirror(), `Image : ajouter au choix l’image de ce qui est choisi, de l’autre côté du plan ${model.mirrorName} = 0 de l’élément`, 'select-mirror')));
         if (model.element === 'face' && faces) {
           add(1, group(extrudeDistance, act('Extruder', () => model.extrude(value(extrudeDistance, 0.05)), 'Extruder les faces (E)', 'extrude'),
@@ -346,6 +381,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
           act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all'),
           act('Inverser', () => model.invertSelection(), 'Inverser la sélection : choisir ce qui ne l’est pas (Ctrl + I)', 'select-invert')));
         if (elements) add(3, growGroup());
+        { const hiding = hideGroup(elements); if (hiding) add(2, hiding); }
         break;
       }
       case 'uv':
@@ -373,6 +409,11 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
         add(1, group(act('Nettoyer', () => model.clean(), 'Souder, retirer les faces dégénérées et sommets isolés, réorienter', 'clean'),
           act('Partager les matériaux', () => model.shareMaterials(), 'Fusionner les matériaux identiques (moins d’appels de dessin)', 'share-materials')));
         add(2, group(weldDistance, act('Souder', () => model.weld(value(weldDistance, 0.001)), 'Souder les sommets proches', 'weld')));
+        if (mesh) {
+          simplifyRatio.value = String(model.simplifyRatio);
+          simplifyTolerance.value = String(model.simplifyTolerance);
+          add(1, group(simplifyRatio, simplifyTolerance, act('Simplifier', () => model.simplify(), 'Moins de triangles pour la même forme : faces protégées, bords et contours de couleur intacts ; une étape', 'simplify')));
+        }
         break;
       }
       case 'configure':
@@ -405,7 +446,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
   const context = () => {
     const { selection } = model;
     const paint = model.mode === 'paint' ? [model.color, model.paletteOnly, model.paintObject, model.paintMirror, model.mirrorAxis, model.palette.level.map(item => item.color).join(), model.palette.fixed] : model.mode === 'model' ? [model.modelMirror, model.mirrorAxis] : model.mode === 'optimize' ? [model.offPalette()] : [];
-    return [model.mode, model.element, ...paint, selection.nodes.length, model.active?.kind ?? '', !!model.activeMesh, selection.faces.length > 0, Math.min(3, selection.vertices.length), model.edges.length > 0, model.asset.nodes.length > 0, bar.clientWidth].join('|');
+    return [model.mode, model.element, ...paint, selection.nodes.length, model.active?.kind ?? '', !!model.activeMesh, selection.faces.length > 0, Math.min(3, selection.vertices.length), model.edges.length > 0, model.asset.nodes.length > 0, model.hiddenCount(), bar.clientWidth].join('|');
   };
 
   function draw(force = false) {

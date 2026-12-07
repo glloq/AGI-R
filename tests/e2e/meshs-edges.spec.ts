@@ -251,7 +251,7 @@ test('Meshs : couteau — un trait à travers un cube coupe ce qui est vu (Rayon
   await expect(status).toHaveAttribute('data-triangles', '20');
 });
 
-test('Meshs : couteau aimanté — les bouts du trait se posent sur les coins et les milieux d’arêtes (Ctrl : libre)', async ({ page }) => {
+test('Meshs : couteau aimanté — les bouts du trait se posent sur les coins, les milieux d’arêtes, puis tout point d’une arête (Ctrl : libre)', async ({ page }) => {
   await openMeshs(page);
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="model"]').click();
@@ -292,6 +292,14 @@ test('Meshs : couteau aimanté — les bouts du trait se posent sur les coins et
   const b = await scan(2, 2);
   expect(a?.kind).toBe('vertex');
   expect(b?.kind).toBe('vertex');
+  // Right and a little up: the right edge far from its middle and corners — any point of the edge,
+  // the mark on the edge (same x as its middle), within 6 px of the pointer.
+  const side = await scan(2, -1);
+  expect(side?.kind).toBe('edge');
+  const middle = await scan(2, 0);
+  expect(middle?.kind).toBe('middle');
+  expect(Math.abs(side!.at.x - middle!.at.x)).toBeLessThan(1.5);
+  expect(Math.hypot(side!.at.x - side!.x, side!.at.y - side!.y)).toBeLessThanOrEqual(6.5);
   // The ends snap from where the pointer is (a few pixels inside the face) to the corners.
   const draw = async (ctrl: boolean) => {
     if (ctrl) await page.keyboard.down('Control');

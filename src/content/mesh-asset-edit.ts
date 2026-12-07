@@ -3,6 +3,7 @@ import {
 } from './mesh-asset';
 import { bounds, compact, faceIndex, quantize, type EditableMesh, type MeshFace, type Vec3 } from '../geometry/mesh';
 import { applyMatrix, separate } from '../geometry/operations';
+import { booleanMeshes, type BooleanOperation } from '../geometry/boolean';
 import { compose, decompose, IDENTITY, invert, multiply, transformPoint } from '../geometry/matrix';
 
 /**
@@ -235,6 +236,38 @@ export function mergeNodes(asset: MeshAsset, ids: readonly string[], label?: str
   let next: MeshAsset = { ...asset, nodes: asset.nodes.map(node => (node.id === first.id ? merged : node)) };
   next = removeNodes(next, [...others].filter(id => !nodes.some(node => node.id !== id && subtree(asset, id).includes(node.id))));
   return { asset: validate(next), id: first.id };
+}
+
+/**
+ * Booleans (docs/49 § 7.3 septies): the mesh `target` becomes its union, difference or
+ * intersection with `tool`, in the target's own space. The tool is removed (or kept, `keepTool`).
+ * Both must be meshes with their own geometry, unlocked, drawn (not collision boxes), without
+ * protected faces (a boolean could cut them), and closed (a boolean of an open shell has no
+ * inside). A result that would not be closed is refused. A linked duplicate of the target keeps its shape (its link is cut, as for « Fusionner »).
+ */
+export function booleanNodes(asset: MeshAsset, target: string, tool: string, operation: BooleanOperation, keepTool = false, closed: (mesh: EditableMesh) => boolean = () => true): { asset: MeshAsset; id: string; faces: number; cut: number; fromTool: number } {
+  if (target === tool) throw new Error('Choisissez deux meshes différents.');
+  const nodes = [nodeOf(asset, target), nodeOf(asset, tool)];
+  for (const node of nodes) {
+    if (node.kind !== 'mesh' || node.asset) throw new Error(`« ${node.label} » n’est pas un mesh à géométrie propre : le booléen ne le prend pas.`);
+    if (node.locked) throw new Error(`« ${node.label} » est verrouillé.`);
+    if (node.collider) throw new Error(`« ${node.label} » est une boîte de collision : elle n’est pas dessinée.`);
+    if (node.protectedFaces?.length) throw new Error(`« ${node.label} » a des faces protégées (indices) : un booléen pourrait les couper. Retirez d’abord la protection.`);
+    if (!closed(meshOf(asset, node)!)) throw new Error(`« ${node.label} » n’est pas fermé : un booléen a besoin d’un volume (« Boucher » ou « Nettoyer » d’abord).`);
+  }
+  if (!keepTool && subtree(asset, tool).includes(target)) throw new Error('Le mesh à garder est sous l’outil : il partirait avec lui.');
+  const [first, second] = nodes as [AssetNode, AssetNode];
+  const into = invert(worldMatrix(asset, first.id));
+  const toolMesh = applyMatrix(meshOf(asset, second)!, multiply(into, worldMatrix(asset, second.id)));
+  const result = booleanMeshes(meshOf(asset, first)!, toolMesh, operation);
+  // Both were closed: so must be the result. Very irregular inputs (skew faces, points almost
+  // merged) can leave seams the cut cannot close; then nothing is written.
+  if (!closed(result.mesh)) throw new Error('Le résultat ne serait pas un volume fermé (morceaux qui ne se touchent que par une arête, faces gauches, points presque confondus) : décalez un peu l’outil, ou « Nettoyer » d’abord.');
+  const made: AssetNode = { ...first, mesh: result.mesh };
+  delete (made as { link?: string }).link;
+  let next: MeshAsset = { ...asset, nodes: asset.nodes.map(node => (node.id === first.id ? made : node)) };
+  if (!keepTool) next = removeNodes(next, [second.id]);
+  return { asset: validate(next), id: first.id, faces: result.faces, cut: result.cut, fromTool: result.fromB };
 }
 
 /** Moves faces of a mesh to a new mesh node at the same place (Séparer). */

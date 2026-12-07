@@ -47,6 +47,14 @@ export const EPSILON = 1e-9;
 
 export const vertexCount = (mesh: EditableMesh) => mesh.positions.length / 3;
 
+/**
+ * The mesh without the faces `hidden` names (« Cacher » of the Meshs view: view only), the same
+ * mesh when none is hidden. Vertex indices are unchanged.
+ */
+export function shownMesh(mesh: EditableMesh, hidden: ReadonlySet<number> | undefined): EditableMesh {
+  return hidden?.size ? { ...mesh, faces: mesh.faces.filter(face => !hidden.has(face.id)) } : mesh;
+}
+
 export function vertex(mesh: Pick<EditableMesh, 'positions'>, index: number): Vec3 {
   const p = mesh.positions;
   return [p[index * 3]!, p[index * 3 + 1]!, p[index * 3 + 2]!];

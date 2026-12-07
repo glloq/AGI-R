@@ -1,5 +1,74 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Aimant du couteau sur toute l'arête
+
+- **Implémenté** : sans sommet ni milieu d'arête à 10 pixels, un bout du couteau se pose sur le point le plus proche d'une arête vue, à 6 pixels au plus (cercle violet, `data-mesh-knife-snap="edge"`). Les faces cachées ne comptent pas. Docs : docs/49 § 7.3 (Aimant) et § 19.
+- **Testé** : e2e `meshs-edges.spec.ts` 13/13 (chromium), dont le balayage qui trouve « edge » puis « middle ».
+- **Mesuré** (Chromium sans GPU, sphère de 1 472 triangles, 1366 × 768, 200 mouvements) : 1,0 ms médiane, 2,4 ms p95, 6,3 ms max de JavaScript par mouvement (avant : 1,0 / 2,3 / 4,7 ms). Non qualifié sur vieux PC.
+- **Limites** : aimant à l'écran seulement, pas sur une face ni à une distance en mètres.
+
+## 2026-12-07 — Cacher des faces dans la vue de Meshs
+
+- **Implémenté** : en Modélisation et en Peinture, « Cacher » (Maj + H) retire de la vue les faces choisies de l’élément actif, ou celles que ferment les points ou arêtes choisis. « Tout montrer (N) » (Alt + H) les rend.
+  - **La vue seulement** : rien n’est écrit dans l’asset ni dans l’historique.
+  - **Effets** : une face cachée n’est ni dessinée, ni prise au clic ou au rectangle. « Tout », « Inverser », « Agrandir », « Lié » et « Même couleur » choisissent parmi les faces montrées.
+  - **Code** : `shownMesh` (`geometry/mesh.ts`) est partagé par la vue et le modèle ; l’hôte de la vue porte `data-mesh-hidden-faces`.
+  - **Docs** : docs/49 § 5.4 bis et raccourcis § 6.
+- **Testé** :
+  - `tests/mesh-editor-hide.test.ts` : 4/4 ;
+  - vitest : 214 fichiers, 3 146 réussis, 2 ignorés ;
+  - e2e `meshs-hide.spec.ts` : 1/1 (chromium, 2026-12-07).
+- **Limites** : une commande sur des points choisis déplace aussi les faces cachées qui les partagent. « Remplir » (« Élément » compris) laisse les faces cachées telles qu’elles sont. Les faces cachées ne sont pas gardées au rechargement.
+
+## 2026-12-07 — « Simplifier » dans l’atelier Meshs (décimation)
+
+- **Implémenté** : en Optimisation, « Simplifier », avec la part des triangles gardés (75, 50, 25 ou 10 %) et l’écart permis (0,2 à 8 % de la taille), en une étape.
+  - **Fusion** : fusion d’arêtes par erreur quadrique, sans nouvelle position : un sommet rejoint un voisin (`geometry/decimate.ts`).
+  - **Jamais touchés** : les faces protégées (identiques, même id), les arêtes non manifold, les contours de couleur, de matériau et de lissage, et les couleurs de coin qui diffèrent autour d’un sommet.
+  - **Bords ouverts** : ils se simplifient le long de leur ligne.
+  - **Fusions refusées** : celles qui retourneraient un triangle, noueraient la surface ou doubleraient un triangle. Un mesh fermé reste fermé, et l’atelier le vérifie.
+  - **Faces non touchées** : elles restent entières.
+  - **UV** : celles des faces touchées sont retirées et comptées dans le message.
+  - **Docs** : docs/49 § 7.3 octies, matrice (la décimation est implémentée ; le LOD reste proposé), tests et limites.
+- **Mesuré** (Node, médiane) :
+  - icosphère de 1 280 → 640 triangles : 30 ms ;
+  - sol de 8 192 triangles → 2 : 206 ms. Avant, il prenait 361 ms et s’arrêtait à 48.
+- **Testé** :
+  - `tests/mesh-decimate.test.ts` : 6/6, dont 30 formes au hasard, toutes fermées ;
+  - chasse `mesh-editor-chaos.test.ts` avec la nouvelle commande « simplify » : 30/30 ;
+  - e2e `meshs-simplify.spec.ts` : 1/1 (chromium, 2026-12-07).
+- **Limites** : pas de LOD publié ; un mesh très peint se réduit peu, car ses contours sont figés ; pas de position optimale des sommets.
+
+## 2026-12-07 — Booléens dans l’atelier Meshs : union, différence, intersection
+
+- **Implémenté** :
+  - **Atelier, mode Assemblage** : avec deux meshes choisis, la barre propose Union, Différence et Intersection, plus le bouton « Garder l’outil ». L’élément actif (choisi en dernier) est celui qui change ; l’autre sert d’outil, retiré après l’opération ou gardé. Une opération = une étape d’historique.
+  - **Calcul** : `geometry/boolean.ts`, méthode BSP de csg.js réécrite, pure et sans three.js (ADR 0106). L’outil est ramené dans l’espace de l’élément actif.
+  - **Faces** : une face gauche ou concave est découpée en triangles ; une face loin de l’autre solide n’est pas coupée ; les morceaux coupés pour rien sont recollés.
+  - **Reconstruction** : soudure à 0,01 mm, réparation des jonctions en T. Les couleurs de coin restent dans la palette ; les UV sont interpolées ; les faces de l’élément actif qui sortent entières gardent leur identifiant.
+  - **Robustesse** : les parcours de l’arbre sont des boucles, pas des récursions. Les limites sont de 4 000 faces à deux et de 60 000 polygones par arbre.
+  - **Refus expliqués, sans rien écrire** : nombre de meshes autre que deux, mesh ouvert, verrouillé, boîte de collision, faces protégées, rien en commun, plus rien du tout. Un **résultat qui ne serait pas fermé** est aussi refusé (formes tangentes par une arête, faces gauches), vérifié sur le résultat avant écriture.
+  - Docs : docs/49 § 7.3 septies, matrice § 21, tests § 22, limites § 23 ; ADR 0106.
+- **Corrigé en cours de lot** :
+  - un solide convexe de plus de 1 500 faces était refusé, car l’arbre d’un solide convexe est une chaîne et la profondeur était bornée à 1 500 ;
+  - l’union émiettait les faces : 8 271 faces pour 2 × 1 152 en entrée, 2 951 après recollage ;
+  - chaque opération construisait 4 arbres au lieu des 2 utiles ;
+  - la soudure cherchait ses cellules par une clé texte.
+- **Mesuré** (Node, médiane) :
+  - boîte moins cylindre : 2,9 ms ;
+  - icosphère de 1 280 faces moins cylindre : de 160 à 190 ms ;
+  - sphère de 1 920 faces moins cylindre : 130 ms ;
+  - union de 2 × 1 152 faces : 290 ms (contre 755 ms avant) ;
+  - union de 2 × 1 920 faces : 514 ms (contre 1 385 ms avant).
+- **Testé** :
+  - `tests/mesh-boolean.test.ts` : 8/8, dont 40 cas au hasard tous fermés avec des volumes cohérents ;
+  - `tests/mesh-editor-boolean.test.ts` : 5/5 ;
+  - chasse `mesh-editor-chaos.test.ts` avec la commande « boolean » : l’asset reste fermé après chaque commande ;
+  - vitest : 212 fichiers, 3 137 réussis, 2 ignorés ;
+  - lint, tsc et graphe d’imports : OK ;
+  - e2e `meshs-boolean.spec.ts` : 1/1 (chromium, 2026-12-07) ; suite complète 276/276 sur le build précédent.
+- **Limites** : pas d’arithmétique exacte, donc les contacts dégénérés sont refusés au lieu d’être résolus ; coût quadratique sur un solide convexe ; pas d’aperçu avant de valider ; non mesuré sur un vieux PC.
+
 ## 2026-12-07 — « Mes gestes » : les gestes de R-01 réutilisables d’une salle à l’autre
 
 - **Implémenté** : dans Animer › Robot › Gestes, trois actions sur les gestes : « Garder » (dans le navigateur), « Mettre dans la salle » et « Retirer ». Un geste mis dans une salle où son nom est déjà pris est renommé. Les gestes sont rangés dans une nouvelle partie `gestures` du stockage du navigateur (version 6, simple ajout), au plus 64, et chacun est revérifié à la lecture. Docs : docs/36 § 12.10, ADR 0105.

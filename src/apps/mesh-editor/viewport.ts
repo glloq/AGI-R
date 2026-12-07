@@ -1,7 +1,7 @@
 import { Plane, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { AssetViewportScene, type DisplayMode, type ViewPreset } from '../../rendering/mesh-asset/viewport-scene';
 import { nodesBounds } from '../../content/mesh-asset-edit';
-import { cross, edgeEnds, edgeKey, faceCenter, faceNormal, sub, type EditableMesh, type Vec3 } from '../../geometry/mesh';
+import { cross, edgeEnds, edgeKey, faceCenter, faceNormal, shownMesh, sub, type EditableMesh, type Vec3 } from '../../geometry/mesh';
 import { edgeRingSides, edgesOfFaces, knifeSegments, loopCutMirror, loopCutShares, LOOP_CUT_MOST, mirroredShares, slideEdges, type CutPlane } from '../../geometry/edges';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { subtree, worldMatrix } from '../../content/mesh-asset';
@@ -218,7 +218,10 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
         pivots: model.asset.config.parts.map(part => ({ node: part.node, axis: part.axis, kind: part.kind, travel: part.travel, active: part.node === selection.active })),
       } : {}),
       ...(model.preview.size ? { pose: posedMatrices(model.asset, model.preview) } : {}),
+      hiddenFaces: model.hiddenFaces,
     }, model.resolve);
+    const hidden = model.hiddenCount();
+    if (hidden) host.dataset.meshHiddenFaces = String(hidden); else delete host.dataset.meshHiddenFaces;
     host.dataset.meshPosed = String(model.preview.size > 0);
     synced = true;
     // The lit edge may have moved or gone: lit again by the next pointer move.
@@ -348,7 +351,9 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     const inside = (p: { x: number; y: number; behind: boolean }) => !p.behind && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
     const view = size();
     const active = model.selection.active;
-    const mesh = active ? model.meshOf(active) : undefined;
+    const whole = active ? model.meshOf(active) : undefined;
+    // Hidden faces (« Cacher ») are not chosen: the rectangle works on what the view shows.
+    const mesh = whole && active ? shownMesh(whole, model.hiddenFaces.get(active)) : undefined;
     if (model.mode === 'assemble' || !active || !mesh) {
       const ids = model.asset.nodes.filter(node => !node.parent && !node.hidden).filter(node => {
         const bounds = nodesBounds(model.asset, [node.id]);
@@ -405,19 +410,27 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     model.brush(found.node, found.face, found.vertex, key, [found.point.x, found.point.y, found.point.z]);
   }
 
-  type Snap = { x: number; y: number; kind?: 'vertex' | 'middle' };
+  type Snap = { x: number; y: number; kind?: 'vertex' | 'middle' | 'edge' };
   /** Snapping reach of the knife's ends, in pixels. */
   const SNAP = 10;
   /**
+   * Reach of the snap onto any point of an edge: shorter than to a vertex or a middle (which win
+   * anyway), so that coming to a corner along its edges still finds the corner (10 / √2 > 6).
+   */
+  const EDGE_SNAP = 6;
+  /**
    * An end of the knife's line (local pixels): on the nearest seen vertex or middle of an edge of
-   * the active mesh within `SNAP` pixels, so that a cut goes exactly through it; `free` (Ctrl): as is.
+   * the active mesh within `SNAP` pixels, else on the nearest seen point of an edge within
+   * `EDGE_SNAP`, so that a cut goes exactly through it; `free` (Ctrl): as is. Hidden faces
+   * (« Cacher ») give nothing to snap to.
    */
   function snapAt(x: number, y: number, free: boolean): Snap {
     const active = model.selection.active;
-    const mesh = active ? model.meshOf(active) : undefined;
-    if (free || !active || !mesh) return { x, y };
+    const whole = active ? model.meshOf(active) : undefined;
+    if (free || !active || !whole) return { x, y };
+    const mesh = shownMesh(whole, model.hiddenFaces.get(active));
     const view = size();
-    const near: { x: number; y: number; d: number; point: Vec3; kind: 'vertex' | 'middle' }[] = [];
+    const near: { x: number; y: number; d: number; point: Vec3; kind: 'vertex' | 'middle' | 'edge' }[] = [];
     const consider = (point: Vec3, kind: 'vertex' | 'middle') => {
       const p = scene.project(active, point, view);
       if (p.behind) return;
@@ -429,9 +442,22 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     for (const key of edgesOfFaces(mesh, mesh.faces.map(face => face.id))) {
       const [a, b] = edgeEnds(key).map(at) as [Vec3, Vec3];
       consider([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], 'middle');
+      // The nearest point of the edge on the screen (t along the drawn segment; its 3D point,
+      // for the visibility test only, is taken at the same t).
+      const pa = scene.project(active, a, view);
+      const pb = scene.project(active, b, view);
+      if (pa.behind || pb.behind) continue;
+      const dx = pb.x - pa.x;
+      const dy = pb.y - pa.y;
+      const t = Math.max(0, Math.min(1, ((x - pa.x) * dx + (y - pa.y) * dy) / Math.max(1e-9, dx * dx + dy * dy)));
+      const sx = pa.x + dx * t;
+      const sy = pa.y + dy * t;
+      const d = Math.hypot(sx - x, sy - y);
+      if (d <= EDGE_SNAP) near.push({ x: sx, y: sy, d, point: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], kind: 'edge' });
     }
-    // The nearest seen; a vertex wins over a middle at the same distance.
-    near.sort((p, q) => p.d - q.d || (p.kind === 'vertex' ? -1 : 1));
+    // A vertex first, then a middle, then a point of an edge; the nearest seen of its kind.
+    const rank = { vertex: 0, middle: 1, edge: 2 } as const;
+    near.sort((p, q) => rank[p.kind] - rank[q.kind] || p.d - q.d);
     const found = near.find(item => scene.visible(active, item.point, view));
     return found ? { x: found.x, y: found.y, kind: found.kind } : { x, y };
   }

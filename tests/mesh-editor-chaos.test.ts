@@ -96,7 +96,7 @@ function solid(mesh: EditableMesh) {
 }
 
 /** Operations that never open a closed mesh: what they do to its faces keeps every edge shared by two. */
-const KEEPS_CLOSED = new Set(['extrude', 'inset', 'subdivide', 'loopCut', 'loopView', 'slide', 'bevel', 'bevelPoints', 'knife', 'knifePath', 'move', 'rotate', 'scale', 'paint', 'replaceColor', 'brush', 'smooth', 'project', 'pushPull', 'transform', 'pivot', 'snap']);
+const KEEPS_CLOSED = new Set(['boolean', 'simplify', 'extrude', 'inset', 'subdivide', 'loopCut', 'loopView', 'slide', 'bevel', 'bevelPoints', 'knife', 'knifePath', 'move', 'rotate', 'scale', 'paint', 'replaceColor', 'brush', 'smooth', 'project', 'pushPull', 'transform', 'pivot', 'snap']);
 
 type Step = { name: string; run: () => void };
 
@@ -278,6 +278,18 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
     { name: 'flatten', run: () => model.flatten(axis()) },
     { name: 'separate', run: () => model.separate() },
     { name: 'paint', run: () => { model.setColor(Math.floor(next() * 0xffffff)); model.paint(next() < 0.3 ? 'object' : 'selection'); } },
+    // Booleans (docs/49 § 7.3 septies): two meshes, an operation, the tool kept or not; refused
+    // (with a message) for an open, locked or protected mesh, or when nothing would be left.
+    { name: 'boolean', run: () => {
+      const meshes = model.asset.nodes.filter(node => node.kind === 'mesh' && !node.asset);
+      if (meshes.length < 2) return;
+      const a = pick(meshes)!;
+      const b = pick(meshes.filter(node => node.id !== a.id))!;
+      model.setMode('assemble');
+      model.select([b.id, a.id]);
+      if (next() < 0.3) model.setKeepBooleanTool(!model.keepBooleanTool);
+      model.boolean(pick(['union', 'difference', 'intersection'] as const)!);
+    } },
     // Palette fixée du niveau (v48): fixed, grown, shrunk, released at random; what is written stays valid.
     { name: 'levelPalette', run: () => {
       model.writeRoomPalette ??= colors => {
@@ -314,6 +326,7 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
     { name: 'align', run: () => model.align(axis(), pick(['min', 'center', 'max'] as const)!) },
     { name: 'origin', run: () => model.originToBase() },
     { name: 'clean', run: () => model.clean() },
+    { name: 'simplify', run: () => model.simplify(pick([0.75, 0.5, 0.25, 0.1])!, pick([0.002, 0.01, 0.03, 0.08])!) },
     { name: 'part', run: () => {
       if (next() < 0.4) { model.addPart(); return; }
       const part = pick(model.asset.config.parts ?? []);

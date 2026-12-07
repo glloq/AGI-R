@@ -340,6 +340,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (key === 'k' && model.mode === 'model') viewport.tools.setTool('knife');
     else if (key === 'c' && model.mode === 'model') viewport.tools.setTool('loopcut');
     else if (key === 'i' && model.mode === 'paint') viewport.tools.setTool('pipette');
+    else if (key === 'h' && event.altKey) model.revealFaces();
+    else if (key === 'h' && event.shiftKey && model.mode !== 'assemble') model.hideFaces();
     else if (key === 'h') viewport.tools.setTool('view');
     else if (key === 'v') viewport.tools.setTool('select');
     else if (key === 'g') viewport.tools.setTool(model.mode === 'configure' ? 'pivot' : 'move');

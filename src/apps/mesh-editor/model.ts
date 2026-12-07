@@ -6,13 +6,13 @@ import {
 import { clipDuration, clipShares, pivotPoint, type PivotPreset } from '../../content/mesh-asset-parts';
 import {
   addMaterial, addMeshNode, applyTransform, arrayCircular, arrayLinear, dropToGround, duplicateNodes, editMesh, groupNodes, makeIndependent, materialUses,
-  mergeNodes, mirrorNode, nodesBounds, originToBase, removeMaterial, removeNodes, reparent, rotateNodes, scaleNodes, separateFaces, setProtected, shareMaterials,
+  booleanNodes, mergeNodes, mirrorNode, nodesBounds, originToBase, removeMaterial, removeNodes, reparent, rotateNodes, scaleNodes, separateFaces, setProtected, shareMaterials,
   colliderAround, setColliders, setPivot, toNodeSpace, ungroup, updateMaterial, updateNode, worldAxesOf,
 } from '../../content/mesh-asset-edit';
 import { manifestColliders } from '../../content/mesh-asset-colliders';
 import { MODEL_LIMITS } from '../../content/model-manifest';
 import { invert, transformPoint } from '../../geometry/matrix';
-import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, vertex as vertexOf, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
+import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, shownMesh, vertex as vertexOf, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
 import { bevelEdges, bevelVertices } from '../../geometry/bevel';
 import {
   allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, growSelection, invertSelection, knifeCut, loopCut, loopCuts, loopCutShares, LOOP_CUT_MOST, mirroredLoopCuts, slideEdges, splitEdges, verticesOfEdges, type CutPlane, type LoopCutImage,
@@ -23,7 +23,9 @@ import {
 } from '../../geometry/operations';
 import { buildPrimitive, primitives, type PrimitiveId } from '../../geometry/primitives';
 import { addToPalette, allowedColors, colorName, fixPalette, levelPalette, removeFromPalette, signalOf, type LevelPalette, type PaletteEdit } from '../../content/mesh-palette';
+import { decimate } from '../../geometry/decimate';
 import { diagnose } from '../../geometry/diagnostics';
+import type { BooleanOperation } from '../../geometry/boolean';
 import { facesWithoutUv, projectBox, projectCylinder, projectPlanar } from '../../geometry/uv';
 
 /**
@@ -292,12 +294,70 @@ export class MeshEditorModel {
     this.emit('selection');
   }
 
+  // ——— Faces cachées (vue seulement, docs/49 § 5.4 bis) ———
+
+  private hidden = new Map<string, ReadonlySet<number>>();
+
+  /** Faces hidden in the view, per element: never in the asset, never undone, gone on reload. */
+  get hiddenFaces(): ReadonlyMap<string, ReadonlySet<number>> {
+    return this.hidden;
+  }
+
+  /** Hidden faces of an element that it still has. */
+  hiddenCount(id = this.selection.active) {
+    const hidden = id ? this.hidden.get(id) : undefined;
+    const mesh = id ? this.meshOf(id) : undefined;
+    return hidden && mesh ? mesh.faces.filter(face => hidden.has(face.id)).length : 0;
+  }
+
+  /** The active mesh as the view shows it: what « Tout », « Inverser », « Lié »… choose among. */
+  private get shownActive() {
+    const mesh = this.activeMesh;
+    return mesh && this.selection.active ? shownMesh(mesh, this.hidden.get(this.selection.active)) : mesh;
+  }
+
+  /**
+   * « Cacher » (Maj + H): the chosen faces of the active element leave the view — not drawn, not
+   * picked, not chosen by « Tout » — to reach what they cover. Points or edges chosen: the faces
+   * they close. The asset does not change.
+   */
+  hideFaces() {
+    const id = this.selection.active;
+    const mesh = this.activeMesh;
+    if (this.mode === 'assemble' || !id || !mesh) {
+      this.report('Cacher : choisissez des faces d’un élément (Modélisation, Peinture).');
+      return false;
+    }
+    const corners = new Set(this.element === 'edge' ? verticesOfEdges(this.edges) : this.selection.vertices);
+    const faces = this.element === 'face' ? this.selection.faces : mesh.faces.filter(face => face.verts.every(v => corners.has(v))).map(face => face.id);
+    if (!faces.length) {
+      this.report('Cacher : choisissez d’abord les faces à cacher (ou les points qui les ferment).');
+      return false;
+    }
+    this.hidden.set(id, new Set([...(this.hidden.get(id) ?? []), ...faces]));
+    this.selection = this.withElements({});
+    this.report(`${faces.length} face(s) cachée(s) — la vue seulement ; Alt + H pour tout montrer (${this.hiddenCount(id)} cachée(s)).`);
+    this.emit('selection');
+    return true;
+  }
+
+  /** « Tout montrer » (Alt + H): the hidden faces of the active element (or of all) come back. */
+  revealFaces(all = false) {
+    const id = this.selection.active;
+    const count = all ? [...this.hidden.keys()].reduce((sum, key) => sum + this.hiddenCount(key), 0) : this.hiddenCount(id);
+    if (all) this.hidden.clear();
+    else if (id) this.hidden.delete(id);
+    this.report(count ? `${count} face(s) de nouveau montrée(s).` : 'Aucune face cachée.');
+    this.emit('selection');
+    return count > 0;
+  }
+
   selectAll() {
     if (this.mode === 'assemble' || this.mode === 'configure' && !this.activeMesh) {
       this.select(this.asset.nodes.filter(node => !node.parent).map(node => node.id));
       return;
     }
-    const mesh = this.activeMesh;
+    const mesh = this.shownActive;
     if (!mesh) return;
     const allFaces = mesh.faces.map(face => face.id);
     const everything = { face: allFaces, vertex: verticesOf(mesh, allFaces), edge: allEdges(mesh) }[this.element];
@@ -328,14 +388,14 @@ export class MeshEditorModel {
       this.select(this.asset.nodes.filter(node => !node.parent && !chosen.has(node.id)).map(node => node.id));
       return;
     }
-    const mesh = this.activeMesh;
+    const mesh = this.shownActive;
     if (!mesh) return;
     this.chooseElements(invertSelection(mesh, this.element, this.chosenElements()));
   }
 
   /** « Agrandir » / « Réduire »: the choice grown or shrunk by one ring (points, edges or faces). */
   growSelection(grow = true) {
-    const mesh = this.activeMesh;
+    const mesh = this.shownActive;
     if (!mesh || this.mode === 'assemble') return;
     const chosen = this.chosenElements();
     if (!chosen.length) {
@@ -347,7 +407,7 @@ export class MeshEditorModel {
 
   /** The connected part of the active mesh around the selected faces (L). */
   selectLinked() {
-    const mesh = this.activeMesh;
+    const mesh = this.shownActive;
     if (!mesh) return;
     const touched = new Set(this.element === 'edge' ? verticesOfEdges(this.edges) : this.selection.vertices);
     const seed = this.element === 'face' ? this.selection.faces : mesh.faces.filter(face => face.verts.some(v => touched.has(v))).map(face => face.id);
@@ -358,7 +418,7 @@ export class MeshEditorModel {
 
   /** Faces of the active mesh with the same colour as `face` (pipette, select similar). */
   selectSameColor(face?: number) {
-    const mesh = this.activeMesh;
+    const mesh = this.shownActive;
     const target = face ?? this.selection.faces[0];
     if (!mesh || target === undefined) return;
     const fallback = (item: { material: number }) => this.asset.materials[item.material]?.color ?? 0;
@@ -632,6 +692,36 @@ export class MeshEditorModel {
       const ids = this.needNodes(2);
       const made = mergeNodes(asset, ids);
       return { asset: made.asset, select: { nodes: [made.id], active: made.id, faces: [], vertices: [] }, message: `${ids.length} meshes fusionnés en un seul (les faces gardent couleurs et protections).` };
+    });
+  }
+
+  /** « Garder l’outil »: a boolean leaves the second mesh in place (to cut again elsewhere). */
+  keepBooleanTool = false;
+
+  setKeepBooleanTool(on: boolean) {
+    this.keepBooleanTool = on;
+    this.emit('settings');
+  }
+
+  /**
+   * Booleans (docs/49 § 7.3 septies): two meshes chosen; the active one becomes its union,
+   * difference or intersection with the other (the tool), in one step of history.
+   */
+  boolean(operation: BooleanOperation) {
+    const names: Record<BooleanOperation, string> = { union: 'Union', difference: 'Différence', intersection: 'Intersection' };
+    return this.apply(names[operation], asset => {
+      const ids = this.needNodes(2);
+      if (ids.length !== 2) throw new Error('Un booléen se fait entre deux meshes exactement : l’actif (gardé) et l’outil.');
+      const target = this.selection.active && ids.includes(this.selection.active) ? this.selection.active : ids[0]!;
+      const tool = ids.find(id => id !== target)!;
+      const toolLabel = this.node(tool)?.label ?? tool;
+      const made = booleanNodes(asset, target, tool, operation, this.keepBooleanTool, mesh => diagnose(mesh).closed);
+      const kept = this.keepBooleanTool ? `« ${toolLabel} » gardé` : `« ${toolLabel} » retiré`;
+      return {
+        asset: made.asset,
+        select: { nodes: [made.id], active: made.id, faces: [], vertices: [] },
+        message: `${names[operation]} : ${made.faces} face(s), dont ${made.fromTool} de l’outil et ${made.cut} coupée(s) ; ${kept}.`,
+      };
     });
   }
 
@@ -1657,8 +1747,10 @@ export class MeshEditorModel {
 
   /** « Remplir »: the faces of the same colour joined to `face` (Élément: the whole element). */
   fillAt(node: string, face: number) {
-    const mesh = this.meshOf(node);
-    if (!mesh) return false;
+    const whole = this.meshOf(node);
+    if (!whole) return false;
+    // Hidden faces (« Cacher ») are left as they are: the region is the one the view shows.
+    const mesh = shownMesh(whole, this.hidden.get(node));
     const color = this.color;
     const region = this.paintObject ? mesh.faces.map(item => item.id) : colorRegion(mesh, face, this.colorOfFace);
     if (!region.length) return false;
@@ -1839,6 +1931,43 @@ export class MeshEditorModel {
     }, undefined, () => ({ faces: [], vertices: [] }));
     if (ok) this.report(report.length ? `Nettoyage : ${report.join(', ')}.` : 'Rien à nettoyer : le mesh est propre.');
     return ok;
+  }
+
+  /** « Simplifier »: part of the triangles kept (`ratio`), the error allowed as a share of the element's size. */
+  simplifyRatio = 0.5;
+  simplifyTolerance = 0.01;
+
+  setSimplify(ratio: number, tolerance: number) {
+    this.simplifyRatio = Math.min(0.95, Math.max(0.05, ratio));
+    this.simplifyTolerance = Math.min(0.2, Math.max(0.001, tolerance));
+    this.emit('selection');
+  }
+
+  /**
+   * « Simplifier » (docs/49 § 7.3 octies): fewer triangles for the active mesh, protected faces,
+   * borders and colour outlines untouched, never further from the shape than the tolerance. A closed
+   * mesh that would not stay closed is refused.
+   */
+  simplify(ratio = this.simplifyRatio, tolerance = this.simplifyTolerance) {
+    let note = '';
+    const node = this.node(this.selection.active);
+    const ok = this.editActive('Simplifier le mesh', mesh => {
+      const box = bounds(mesh);
+      if (!box) throw new Error('Ce mesh n’a pas de sommet.');
+      const size = Math.hypot(box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2]);
+      const before = diagnose(mesh);
+      const result = decimate(mesh, Math.floor(before.triangles * ratio), { locked: node?.protectedFaces ?? [], maxDistance: size * tolerance });
+      if (result.after === result.before) {
+        note = `Rien à simplifier sans s’écarter de plus de ${(tolerance * 100).toLocaleString('fr-FR')} % de la taille : essayez un écart plus grand.`;
+        return mesh;
+      }
+      if (before.closed && !diagnose(result.mesh).closed) throw new Error('La simplification ouvrirait le mesh : rien n’est changé.');
+      const share = Math.round((result.after / result.before) * 100);
+      note = `Simplifier : ${result.before} → ${result.after} triangles (${share} %)${result.after > Math.floor(result.before * ratio) ? ', arrêté par l’écart permis' : ''}${result.uvDropped ? ` ; ${result.uvDropped} face(s) sans UV à refaire` : ''}.`;
+      return result.mesh;
+    }, undefined, () => ({ faces: [], vertices: [] }));
+    if (note) this.report(note);
+    return ok && !note.startsWith('Rien');
   }
 
   shareMaterials() {

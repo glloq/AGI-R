@@ -153,6 +153,21 @@ Les outils de vue sont **ceux de l'éditeur de salle, partagés et non recopiés
 - **Pivot de la caméra** (`rendering/editor-pivot.ts`) montré pendant qu'elle bouge, réglage commun avec les salles.
 - **Isoler** (/) : seuls les éléments choisis (et ce qu'ils contiennent) sont dessinés, jusqu'à ce qu'on le coupe ; la vue seulement, l'asset ne change pas. **Rayons X** (Alt + Z) : surfaces transparentes ; un rectangle prend alors aussi les faces et points cachés.
 
+### 5.4 bis Cacher des faces (2026-12-07)
+
+En Modélisation et en Peinture, **Cacher** (Maj + H) retire de la vue les faces choisies de l'élément actif. Si ce sont des points ou des arêtes qui sont choisis, ce sont les faces qu'ils ferment. On atteint ainsi ce qu'elles couvrent : l'intérieur d'une boîte percée par un booléen, une face prise entre deux pièces. **Tout montrer (N)** (Alt + H) les rend.
+
+- **La vue seulement** : l'asset ne change pas, rien n'entre dans l'historique, et rien n'est gardé au rechargement. Le modèle tient une table élément → faces cachées (`hiddenFaces`). Une annulation ne rend pas une face cachée visible.
+- Une face cachée n'est **ni dessinée, ni choisie** :
+  - la vue compile le mesh sans elle (`shownMesh`, dans `geometry/mesh.ts`) ; le clic et le rectangle ne la trouvent donc pas ;
+  - ses arêtes et ses propres points ne sont pas dessinés ;
+  - « Tout », « Inverser », « Agrandir », « Lié » et « Même couleur » choisissent parmi les faces montrées, et « Remplir » ne peint que la région montrée.
+- Une face cachée qu'une commande supprime ne compte plus. Une nouvelle face, créée par une commande, est montrée. L'hôte de la vue porte `data-mesh-hidden-faces` (le nombre de faces cachées de l'élément actif).
+- **Limites** : une commande sur des points choisis déplace aussi les faces cachées qui les partagent (une face cachée reste dans le mesh) ; « Remplir » (« Élément » compris) laisse les faces cachées telles qu'elles sont.
+- **Tests** :
+  - `tests/mesh-editor-hide.test.ts` (4) : rien d'écrit ; « Tout », « Inverser » et « Lié » sans les faces cachées ; Tout montrer ; faces fermées par des points ; refus  ; face supprimée, puis annulée ; « Remplir » sans les faces cachées.
+  - Navigateur : `meshs-hide.spec.ts`.
+
 ### 5.5 Barre du haut de la vue (contextuelle)
 
 `apps/mesh-editor/topbar.ts`, au style de la barre des salles (`.editor-topbar`). Elle montre **les outils du mode et de ce qui est choisi** : rien de choisi → une indication de quoi choisir ; un élément → dupliquer, supprimer, au sol, miroir… ; deux et plus → grouper, fusionner, aligner ; un groupe → dégrouper ; des faces → extruder, inset, supprimer, séparer… ; des arêtes → boucle, anneau, coupe en boucle, subdiviser, dissoudre, supprimer ; des sommets → supprimer, aplatir, souder, relier (deux sommets). En Modélisation, le premier groupe est **Point / Arête / Face** (icônes ; Tab passe de l'un à l'autre) ; en Peinture et Configuration, Point / Face (les arêtes y deviennent les faces qu'elles ferment). À droite, les réglages de vue : affichage, Cadrer, Rayons X, Isoler, Ortho, Grille, pivot. Une indication ne se replie jamais (dans « ⋯ » elle ne dirait rien) : elle se rétrécit, avec des points de suspension, jusqu'à 9 em. **Trop étroite pour la fenêtre**, elle replie dans « ⋯ » les outils occasionnels (priorité 3), puis fréquents (2), puis principaux (1), le premier outil du mode jamais ; une seconde passe remet ceux qui tiennent dans la place libérée. La barre ne se reconstruit que si le mode, le type de sélection ou la largeur changent (jamais à chaque mouvement d'un glisser).
@@ -163,15 +178,15 @@ Les outils de vue sont **ceux de l'éditeur de salle, partagés et non recopiés
 
 | Mode (touche) | Outils |
 | --- | --- |
-| Assemblage (1) | Dupliquer (Ctrl+D), Copie liée (Alt+D), Supprimer (Suppr), Grouper (Ctrl+G), Dégrouper, Fusionner, Au sol, Origine, Aligner X/Y/Z, Miroir X (copie liée), Répéter (n, pas), Cercle, Appliquer la transformation, flèches : déplacer de 1 cm (Maj : 10 cm) |
+| Assemblage (1) | Union, Différence, Intersection et « Garder l'outil » avec deux meshes choisis (§ 7.3 septies) ; Dupliquer (Ctrl+D), Copie liée (Alt+D), Supprimer (Suppr), Grouper (Ctrl+G), Dégrouper, Fusionner, Au sol, Origine, Aligner X/Y/Z, Miroir X (copie liée), Répéter (n, pas), Cercle, Appliquer la transformation, flèches : déplacer de 1 cm (Maj : 10 cm) |
 | Modélisation (2) | Point / Arête / Face (Tab), Tout (A), Lié (L), Inverser la sélection (Ctrl + I), Agrandir / Réduire d'un rang ; Couteau (K, palette de la vue) ; arêtes : clic près d'une arête (éclairée sous le pointeur), Alt + clic sa boucle, Ctrl + Alt + clic son anneau, Coupe en boucle (Ctrl + R) et sa Position (%), Biseau (largeur, segments, Ctrl + B), Subdiviser (n coupes), Dissoudre, Supprimer ; points : Relier deux points (J), Biseau des coins (largeur, Ctrl + B) ; Extruder (E, distance), Inset (I, retrait), Supprimer, Retourner (les normales), Boucher, Séparer, Souder (distance), Miroir X, Aplatir Y, Lisse / Plat ; inspecteur : déplacer, échelle, rotation de la sélection |
 | Peinture (3) | Pinceau (B : clic ou trait = une étape), Remplir (K : faces de même couleur reliées), Pipette (I : puis retour à l'outil d'avant) ; Point / Face / Élément ; pastilles du niveau, signaux réservés, palette industrielle ; « Palette du niveau » seulement ; couleur libre ; Peindre la sélection (P), Même couleur, Tout ; matériaux dans l'inspecteur |
 | UV (4) | Projections boîte, plane X/Y/Z, cylindrique (densité), Retirer, damier |
 | Textures (5) | Non disponible (lot M08), affiché comme tel |
-| Optimisation (6) | Faces hors palette du niveau et « Ramener à la palette », Nettoyer (soudure, faces dégénérées, sommets isolés, orientation), Souder, Partager les matériaux ; diagnostic complet |
+| Optimisation (6) | Faces hors palette du niveau et « Ramener à la palette », Nettoyer (soudure, faces dégénérées, sommets isolés, orientation), Souder, Partager les matériaux, Simplifier (part gardée, écart permis, § 7.3 octies) ; diagnostic complet |
 | Configuration (7) | Rôle en jeu, solide, axe, étiquettes, statut, faces protégées, Enregistrer, Publier |
 
-Communs : Ctrl+Z / Ctrl+Y (ou Ctrl+Maj+Z), Ctrl+S, F (cadrer), Échap (vider la sélection) ; outils de la vue : H (Vue), V (Sélection), G (Déplacer), R (Tourner), S (Échelle). Les raccourcis de la salle se taisent tant que l'atelier est ouvert.
+Communs : Ctrl+Z / Ctrl+Y (ou Ctrl+Maj+Z), Ctrl+S, F (cadrer), Échap (vider la sélection) ; Modélisation et Peinture : Maj + H cache les faces choisies, Alt + H les montre (§ 5.4 bis) ; outils de la vue : H (Vue), V (Sélection), G (Déplacer), R (Tourner), S (Échelle). Les raccourcis de la salle se taisent tant que l'atelier est ouvert.
 
 ---
 
@@ -272,7 +287,7 @@ En Modélisation, l'outil **Couteau** (palette de la vue, touche K) coupe le mes
 - **Seulement entre les deux bouts du trait** : une face est coupée si les deux bouts de sa coupe tombent entre eux (2 pixels de marge). Une face traversée à moitié n'est pas coupée : sa coupe finirait en son milieu. **Alt** au relâcher : le trait prolongé, de part en part.
 - **Seulement ce qui est vu**, comme le rectangle de sélection ; avec « Rayons X », tout ce qui est sous le trait, devant et derrière.
 - En mode **Face** avec des faces choisies : celles-là seulement.
-- **Aimant** (2026-12-06) : chaque bout du trait se pose sur le **sommet** ou le **milieu d'arête** vu le plus proche, à 10 pixels au plus (un sommet l'emporte à égalité). Un cercle jaune (sommet) ou bleu (milieu) le montre, au survol déjà. **Ctrl** : bouts libres. Un trait d'un coin à l'autre coupe donc exactement par les coins (aucun point ajouté), et un trait depuis un milieu coupe l'arête en deux parts égales.
+- **Aimant** (2026-12-06) : chaque bout du trait se pose sur le **sommet** ou le **milieu d'arête** vu le plus proche, à 10 pixels au plus (un sommet l'emporte à égalité). Un cercle jaune (sommet) ou bleu (milieu) le montre, au survol déjà. **Ctrl** : bouts libres. Un trait d'un coin à l'autre coupe donc exactement par les coins (aucun point ajouté), et un trait depuis un milieu coupe l'arête en deux parts égales. **Sur toute l'arête** (2026-12-07) : sans sommet ni milieu à 10 pixels, le bout se pose sur le point le plus proche d'une arête vue, à 6 pixels au plus (cercle violet, `data-mesh-knife-snap="edge"`). Cette portée plus courte fait qu'en venant vers un coin le long de ses arêtes, on trouve encore le coin (10 / √2 > 6). Les faces cachées (§ 5.4 bis) ne comptent pas pour l'aimant.
 - Dans chaque face, les points où son contour traverse le plan sont rangés le long de la coupe et pris deux par deux : une face creuse (un U) traversée quatre fois reçoit deux coupes, jamais une coupe qui sortirait de la face. Un coin posé sur le plan sert tel quel.
 - Une arête traversée reçoit un point dans **toutes** ses faces : le mesh reste fermé. Une voisine non coupée (cachée, hors du trait, non choisie) garde ce point : un cube coupé de face devient deux quads devant, et deux pentagones dessus et dessous.
 - **Laissées** : une face dans le plan ou qui le touche d'un coin ; une face dont une arête est dans le plan ; une face traversée un nombre impair de fois (gauche) ; deux faces qui partagent les deux bouts d'une coupe (plaque double face, pli : la première est coupée, l'autre garde les points, sinon l'arête aurait quatre faces).
@@ -336,6 +351,79 @@ Tests : `tests/mesh-mirror-loop-cut.test.ts` (5 : les quatre cas, un cube coupé
 - Comme en X, le plan est celui de l'**élément** en Modélisation et celui de l'**asset** en Peinture. Une primitive est posée au sol : son plan Y = 0 d'élément la coupe en son milieu, mais le plan Y = 0 de l'asset est le sol ; en Peinture, Y ne trouve donc d'image que pour un objet qui descend sous le sol.
 - **Mesure** (Node, icosphère de 1 280 faces, 40 points déplacés, 60 pas) : `mirrorFollow` 0,57 ms médian en X, 0,72 en Y, 0,73 en Z, au plus 2,2 ms au 95ᵉ centile ; même coût qu'avant (0,74 ms).
 - **Tests** : `tests/mesh-symmetry-axes.test.ts` (10 : `reflect`, points qui suivent en Y et Z, images en Z, Symétriser en Y, coupe en boucle en Z fermée, couteau en Y ; atelier : déplacer en Y, extruder en Z, Symétriser en Z et Image en Y, pinceau en Z) ; la chasse de `mesh-editor-chaos.test.ts` change aussi de plan au hasard ; e2e `meshs-symmetry.spec.ts` (choisir Z, extruder la face avant, 28 triangles, profondeur 0,50 m, le plan gardé en Peinture).
+
+### 7.3 septies Booléens (`geometry/boolean.ts`, 2026-12-07)
+
+En **Assemblage**, deux meshes choisis (le second avec Maj ou Ctrl) font apparaître dans la barre **Union**, **Différence** et **Intersection**, ainsi que le bouton **Garder l'outil**. L'élément **actif**, choisi en dernier, est celui qui change. L'autre est l'**outil** : il est retiré après l'opération, ou laissé en place avec « Garder l'outil » pour couper ailleurs. Chaque opération est **une étape** d'historique.
+
+- **Méthode** : l'arbre BSP classique (csg.js, réécrit). Les faces sont coupées par les plans de l'autre solide, puis celles qui sont dedans ou dehors sont gardées.
+  - L'outil est d'abord ramené dans l'espace de l'élément actif (`booleanNodes`).
+  - Une face non plane ou non convexe entre sous forme de triangles.
+  - Une face dont la boîte ne rencontre pas celle de l'autre solide est classée tout de suite, sans être coupée.
+  - Quand tous les morceaux d'une face coupée sont gardés, la face d'origine revient entière (`clip`). Une face loin de l'autre solide garde donc sa forme et son identifiant, et le résultat n'est pas émietté : l'union de deux sphères de 1 152 faces donne 2 951 faces, contre 8 271 sans ce recollage (mesuré).
+  - Chaque opération ne construit que les deux arbres dont elle a besoin. Le parcours est une boucle, pas une récursion : l'arbre d'un solide convexe est une chaîne aussi longue que ses faces.
+- **Reconstruction** : les points à moins de 0,01 mm sont soudés (recherche par distance dans les cellules voisines). Les jonctions en T sont réparées : un point posé sur l'arête d'une face voisine est inséré dans cette arête.
+  - Couleur de coin : celle du bout le plus proche, jamais un mélange, pour rester dans la palette.
+  - UV : interpolées le long de la coupe.
+  - Matériau, couleur et lissage : ceux de la face d'origine.
+  - Identifiants : une face de l'élément actif qui sort entière garde le sien ; les autres faces reçoivent de nouveaux identifiants.
+- **Refus expliqués, rien d'écrit** :
+  - il ne faut pas exactement deux meshes (un seul, ou trois) ;
+  - un élément est une référence d'asset, verrouillé, une boîte de collision, ou a des faces protégées (un booléen pourrait couper un indice) ;
+  - un mesh n'est pas fermé (« Boucher » ou « Nettoyer » d'abord) ;
+  - l'actif est sous l'outil dans l'arborescence ;
+  - plus de 4 000 faces à deux, ou plus de 60 000 polygones dans un arbre ;
+  - l'intersection est vide, ou il ne reste rien ;
+  - le **résultat ne serait pas fermé**. C'est le cas quand deux morceaux ne se touchent que par une arête, par exemple un cylindre tangent aux côtés d'une boîte, ou avec des faces gauches et des points presque confondus. La vérification se fait sur le résultat, avant écriture.
+- Une copie liée de l'élément actif perd son lien, comme avec « Fusionner ».
+- **Mesures** (Node, médiane sur 9 essais) :
+  | Opération | Faces en entrée | Temps médian | Faces en sortie |
+  | --- | --- | --- | --- |
+  | Boîte moins cylindre de 48 côtés | — | 2,9 ms | — |
+  | Icosphère moins cylindre de 48 côtés | 1 280 | 160 à 190 ms | 1 553 |
+  | Sphère de révolution moins cylindre | 1 920 | 130 ms | — |
+  | Union de deux sphères qui se chevauchent | 1 152 + 1 152 | 290 ms | 2 951 |
+  | Union de deux sphères qui se chevauchent | 1 920 + 1 920 | 514 ms | 4 497 |
+
+  Avant la construction limitée aux deux arbres utiles et le recollage, ces deux unions prenaient 755 ms et 1 385 ms. C'est une opération d'auteur, ponctuelle : elle n'entre dans aucune image.
+- **Tests** :
+  - `tests/mesh-boolean.test.ts` (8) : volumes exacts ; trou traversant ; faces au même plan ; cylindre et sphère ; refus ; coins et UV ; 40 cas au hasard où A∪B + A∩B = A + B et A−B + A∩B = A, tous fermés ; un solide convexe de 1 920 faces et une union sans émiettement.
+  - `tests/mesh-editor-boolean.test.ts` (5) : dans l'atelier, une étape, l'outil gardé ou retiré, les refus, et un résultat ouvert refusé.
+  - `tests/mesh-editor-chaos.test.ts` : nouvelle commande « boolean » ; l'asset reste fermé après chaque commande.
+  - Navigateur, `meshs-boolean.spec.ts`.
+
+### 7.3 octies Simplifier (`geometry/decimate.ts`, 2026-12-07)
+
+En **Optimisation**, avec un mesh choisi, la barre propose **Simplifier**, avec deux listes :
+- la part des triangles à garder : 75, 50, 25 ou 10 %, au plus ;
+- l'**écart permis** avec la forme : 0,2, 1, 3 ou 8 % de la diagonale de l'élément.
+
+La simplification s'arrête à la part demandée, ou avant si l'écart serait dépassé. Une simplification = une étape.
+
+- **Méthode** : on fusionne des arêtes, la moins coûteuse d'abord, selon l'erreur quadrique de Garland et Heckbert (carré moyen des distances aux plans des triangles des deux sommets : une moyenne et non une somme, pour que l'écart permis se lise en distance). Un sommet rejoint un de ses voisins, **à la place de ce voisin**. Il n'y a jamais de nouvelle position : un objet low-poly garde ses coins.
+- **Ce qui ne bouge jamais** :
+  - les sommets des **faces protégées** : ces faces sortent identiques, avec le même id ;
+  - les sommets d'une arête partagée par trois faces ;
+  - les sommets où se rencontrent deux couleurs, matériaux ou lissages : les régions de la palette et leurs contours restent ;
+  - les sommets dont les couleurs de coin diffèrent d'une face à l'autre.
+- **Bord ouvert** : il se simplifie le long de lui-même. Un sommet de bord ne glisse que vers un voisin de bord, tenu à sa ligne par un plan qui passe par l'arête, perpendiculaire à son triangle. Un sol quadrillé à plat de 8 × 8 quads passe de 128 à 2 triangles, avec la même aire et ses quatre coins (le compte des bords suit les fusions : une fusion le long d'un bord en fait un nouveau).
+- **Refus d'une fusion** :
+  - si elle retournerait un triangle (normale tournée de plus de 78°) ;
+  - si elle nouerait la surface (condition de lien) ;
+  - si elle doublerait un triangle (cas du tétraèdre).
+
+  Un mesh fermé reste donc fermé. L'atelier le vérifie quand même, et refuse sinon.
+- **Faces** : une face qu'aucune fusion n'a touchée sort entière (un quad reste un quad, avec le même id). Les autres sortent en triangles, le premier gardant l'id de la face. Une couleur de coin suit son sommet. Les UV d'une face dont un coin a bougé sont retirées et comptées dans le message (« UV à refaire »).
+- **Refus** :
+  - plus de 20 000 faces ;
+  - « Rien à simplifier sans s'écarter de plus de … % » : rien n'est écrit.
+- **Mesures** (Node, médiane sur 7) :
+  - icosphère de 1 280 triangles ramenée à 640 : 30 ms ;
+  - sol de 64 × 64 quads (8 192 triangles) ramené à 2 : 206 ms. Avant que chaque sommet ne garde que ses triangles vivants, il prenait 361 ms pour s'arrêter à 48.
+- **Tests** :
+  - `tests/mesh-decimate.test.ts` (6) : moitié d'une icosphère, fermée, sans nouveau point, volume à 3 % près ; écart trop serré ; cube intact ; sol à plat ; faces protégées identiques ; contour de couleur gardé ; couleurs de coin et UV ; refus au-delà de 20 000 faces ; 30 formes au hasard, toutes fermées ; dans l'atelier, une étape, annulation, « Rien à simplifier », faces protégées, réglages bornés.
+  - Chasse `mesh-editor-chaos.test.ts` : nouvelle commande « simplify », qui doit garder le mesh fermé.
+  - Navigateur : `meshs-simplify.spec.ts`.
 
 ### 7.4 Diagnostics (`geometry/diagnostics.ts`)
 
@@ -586,7 +674,7 @@ Outils de vue (1024 × 600, SwiftShader, scripts Playwright de mesure, une exéc
 | Repos après un geste | 0 image (une dernière image 600 ms après pour effacer le pivot) |
 | Survol en mode Arête (rayon + arête la plus proche à l'écran), 600 mouvements | < 0,1 ms médiane, 0,2 ms p95, 1,1 ms max |
 | Trait de pinceau sur une icosphère de 180 triangles (rayon + commande + historique), 3 × 120 mouvements | 0,1 ms médiane, 0,9 ms p95, 2,1 ms max |
-| Aimant du couteau au survol, sphère de 1 472 triangles (770 sommets, 1 500 milieux), 1366 × 768, 200 mouvements | 1,0 ms médiane, 2,3 ms p95, 4,7 ms max de JavaScript par mouvement (projection de tous les points, rayon de visibilité du plus proche) |
+| Aimant du couteau au survol, sphère de 1 472 triangles (770 sommets, 1 500 milieux), 1366 × 768, 200 mouvements | 1,0 ms médiane, 2,3 ms p95, 4,7 ms max de JavaScript par mouvement (projection de tous les points, rayon de visibilité du plus proche) ; avec le point le plus proche de chaque arête (2026-12-07) : 1,0 ms médiane, 2,4 ms p95, 6,3 ms max |
 | Animations des clips au pire cas permis (8 clips × 16 clés, tours de 3 600°), médiane de 20, Node : arrivées régulières · douces · sèches | 0,91 · 1,36 · 0,73 ms ; 4 808 · 5 288 · 4 928 échantillons, ≈ 94 · 103 · 96 Kio de GLB |
 | Couteau de part en part (plan oblique), 30 fois, Node : cube · icosphère · sphère de 32 × 24 (1 472 triangles) | 0,06 · 0,29 · 0,94 ms médiane (4 · 23 · 72 arêtes ajoutées) ; dans la vue s'ajoutent une projection et un rayon de visibilité par point de coupe |
 | Biseau de tous les points (largeur 5 mm), 15 fois, Node : cube · icosphère · sphère de 362 points | 0,44 · 2,60 · 20,3 ms (44 · 476 · 2 972 triangles) |
@@ -650,14 +738,15 @@ Détail par fonction :
 | Biseau arrondi (2 à 8 segments, arcs partagés, coins en éventail) | implémenté | unitaire, aléatoire, navigateur |
 | Biseau de sommets (coupe plane, face de coupe) | implémenté | unitaire, aléatoire, navigateur |
 | Couteau (trait droit ou ligne brisée, aimant, pas de 15°, Symétrie X avec aperçu de l'image) | implémenté | unitaire, aléatoire, navigateur |
-| Booléens | proposé | — |
+| Booléens (union, différence, intersection ; outil gardé ou retiré ; résultat ouvert refusé) | implémenté | unitaire, aléatoire, chasse, navigateur |
 | Peinture par face, par élément, par sommet ; pipette ; palette industrielle | implémenté | unitaire, navigateur |
 | Matériaux (couleur, rugosité, métal, lumineux), partage des identiques | implémenté | unitaire |
 | UV : projections boîte / plane / cylindrique, damier, faces sans UV | implémenté | unitaire |
 | UV : coutures, dépliage, éditeur 2D des UV | proposé | — |
 | Textures (application, peinture de texture) | proposé (M08) | — |
 | Diagnostic complet ; nettoyage ; appels de dessin mesurés | implémenté | unitaire, navigateur |
-| Décimation, LOD | proposé (et jamais sur faces protégées) | — |
+| Décimation (« Simplifier » : part gardée, écart permis ; faces protégées, bords et contours de couleur intacts) | implémenté | unitaire, aléatoire, chasse, navigateur |
+| LOD (niveaux de détail publiés) | proposé (et jamais sur faces protégées) | — |
 | Rôle en jeu, solide, axe, famille, étiquettes, statut | implémenté | unitaire |
 | Rôle « Modèle articulé » | implémenté (donné par les pièces mobiles) | unitaire, navigateur |
 | Pièces mobiles (tourne / glisse, axe, course, entrée ou valeur, durée), 8 au plus, imbriquées | implémenté | unitaire, navigateur |
@@ -701,6 +790,11 @@ Détail par fonction :
 | `tests/e2e/meshs-edges.spec.ts` (10) | coupe en boucle tracée à travers les quads vus seulement (vue de face : 1 à 3 sur 4, autant de traits que de quads vus ; Rayons X : 4 ; trois boucles : trois traits par quad vu) ; couteau à angle contraint : glisser penché de 4°, Maj tenue : trait vertical (angle 270, x égaux), coupé (16 triangles), annulé ; ligne brisée : Maj + clic pose le second point à niveau (angle 0), Échap ; molette sur la boucle : 3 boucles montrées puis coupées (36 triangles), champ « Coupes » à 3, « Écart » 50 % juste après (« sur 50 % de l'arête », 36 triangles), puis « Coupes » remis à 1 (20 triangles, la coupe refaite ; « Écart » grisé) ; glisser une boucle dans la vue : boucle coupée au milieu d'un cylindre (12 arêtes choisies), glissée de 40 px (part lue, message « Glisser : 12 point(s) »), une étape, un clic choisit une arête ; couteau en ligne brisée : trois clics (ligne tracée, rien coupé), Entrée (« en 2 trait(s) sur 2 », une étape), double-clic sur le dernier point (un trait, 16 triangles), Échap (abandonnée), molette (abandonnée, « la vue a bougé »), un glisser coupe encore aussitôt ; coupe en boucle dans la vue : touche C, boucle tracée au survol à 50 % sans rien couper, clic (20 triangles), annuler, glisser (part par pas de 5 %, reprise dans le message), Échap pendant le glisser (rien coupé), rien sur le vide ; Inverser (bouton puis Ctrl + I), Tout puis Inverser, une face cliquée agrandie à 5 puis réduite à 1, « Retourner », historique inchangé ; couteau aimanté : au survol, milieu de l'arête du haut puis deux coins trouvés ; Ctrl (bouts libres, à quelques pixels dans la face) : rien coupé ; aimanté : la diagonale d'un coin à l'autre, 12 triangles, une arête ; couteau : touche K, trait tracé à la souris (ligne visible pendant le tracé), un cube vu de face coupé devant seulement (16 triangles), annuler, un trait qui finit dans la face refusé, Alt (le trait prolongé), Rayons X (4 arêtes, 20 triangles) ; biseau des points : les 8 coins d'un cube (trop large refusé, 44 triangles, annuler, sélection rendue, Ctrl + B) ; arête éclairée sous le pointeur, clic, Ctrl + Alt + clic (anneau de 12), coupe en boucle (+ 24 triangles), Position 25 % juste après (mêmes triangles, une étape), Glisser 50 % (12 points, curseur revenu à 0, une étape), dissoudre, annuler ; Tab Point → Arête → Face ; pas d'Arête en Peinture ; biseau d'une arête : trop large refusé avec la largeur permise, puis bande et bouts coupés, 4 arêtes choisies, annuler, Ctrl + B ; arrondi en 4 segments (4 faces, plus de triangles), refait par Ctrl + B |
 | `tests/mesh-editor-recovery.test.ts` (7) | brouillon de secours : rien pour un document vide, une seule écriture après une suite de 30 déplacements (relue valide, position juste) ; effacé à l'enregistrement et par une annulation revenue à la révision enregistrée ; rien d'écrit si l'enregistrement précède la pause ; changer d'asset écrit d'abord le premier ; Écarter ; document vidé : brouillon gardé ; brouillon trouvé à l'ouverture effacé une fois enregistré ; écriture refusée dite une fois ; écriture immédiate (page cachée) |
 | `tests/e2e/meshs-recovery.spec.ts` (1) | deux primitives, rechargement sans enregistrer : brouillon proposé (« 2 élément(s) »), Reprendre (mêmes triangles, « r1 • »), Ctrl+S puis rechargement : rien de proposé ; nouvelle modification, rechargement, Écarter, rechargement : rien ; 10 brouillons plus anciens (dont un abîmé) : l'écriture suivante n'en garde que 8, les plus récents ; aucune erreur JavaScript |
+| `tests/mesh-boolean.test.ts` (8), `tests/mesh-editor-boolean.test.ts` (5) | booléens (§ 7.3 septies) : volumes exacts, trou, faces au même plan, 40 cas au hasard fermés, convexe de 1 920 faces, refus ; atelier : une étape, outil gardé ou retiré, résultat ouvert refusé |
+| `tests/mesh-editor-hide.test.ts` (4), `tests/e2e/meshs-hide.spec.ts` (1) | Cacher (§ 5.4 bis) : rien d'écrit, « Tout » / « Inverser » / « Lié » sans les faces cachées, Tout montrer ; navigateur : face de droite cachée par Maj + H (12 triangles gardés), plus choisie au clic, « Tout » = 5 faces, « Tout montrer (1) » puis 6 |
+| `tests/mesh-decimate.test.ts` (6) | Simplifier (§ 7.3 octies) : icosphère à moitié, fermée, sans nouveau point ; cube intact ; sol à plat (aire, coins) ; faces protégées identiques ; contour de couleur gardé ; couleurs de coin, UV comptées ; 30 formes au hasard fermées ; atelier : une étape, « Rien à simplifier », réglages bornés |
+| `tests/e2e/meshs-simplify.spec.ts` (1) | icosphère de 80 triangles, Optimisation, 50 % et écart 8 % : « Simplifier : 80 → », entre 40 et 79 triangles, annulé (80) ; écart 0,2 % : « Rien à simplifier », 80 |
+| `tests/e2e/meshs-boolean.spec.ts` (1) | boîte et cylindre décalé (champ X), la boîte choisie en dernier avec Maj : « Différence » (un élément, plus de triangles, « retiré »), annulée (deux éléments, triangles d'avant) ; « Garder l'outil » puis « Intersection » (« gardé », deux éléments) ; pas de booléen avec un seul élément |
 | `tests/e2e/meshs-symmetry.spec.ts` (1) | Symétrie X en Modélisation : face droite d'un cube choisie (vue de droite, centre lu), déplacée de 10 cm par l'inspecteur : +10 cm de largeur sans la symétrie, +20 cm avec (« 4 point(s) suivi(s) »), une étape annulée ; touche E : les deux faces extrudées (28 triangles, +10 cm, « image comprise »), annulée ; « Image » (2 faces choisies), « Symétriser » (« déjà symétrique ») |
 | `tests/e2e/meshs-paint.spec.ts` (5) | Palette fixée du niveau (v48, § 7.5 bis) ; Symétrie X : face droite peinte (vue de droite), pipette sur la face gauche (vue de gauche) : couleur d'avant sans la symétrie, la nouvelle avec ; Remplacer : cube hors palette, une face choisie, pastille du niveau, 6 faces en une étape, plus rien hors palette ; rayon : un clic peint 1 face, puis les 6 d'un cube de 40 cm avec 1 m (saisie de 5 ramenée à 1), annulé en une étape ; pinceau en main en Peinture, pastilles du niveau et signaux (avertissement), Élément en un clic, 6 faces hors palette ramenées puis annulées, palette seulement, trait de pinceau, pipette (I) puis retour au pinceau |
 | `tests/mesh-asset-parts.test.ts` (13) | crans : lecture de ce que tape l'auteur, publiés dans le manifeste, suivis par `partTarget`, réglés et retirés dans l'atelier ; pivot sans déplacement (élément, groupe) ; pivot au gizmo sur un élément tourné et étiré (le pivot suit le vecteur du monde, les sommets ne bougent pas, une étape, refus) ; pièce liée à son nœud, doublons et glissement > 10 m refusés ; pose autour de la charnière ; compilation `PIVOT_` imbriquée et manifeste ; parité avec `ModelRig` ; commandes de l'atelier (rendre mobile, régler, refus du schéma, pivot, essayer hors historique, retirer, annuler), pivot sur la sélection, 8 pièces au plus ; appels de dessin publiés |
@@ -715,7 +809,7 @@ Détail par fonction :
 
 ## 23. Limites connues
 
-- Couteau : trait droit ou ligne brisée de points posés à l'écran (abandonnée si la vue bouge) ; aimant sur les sommets et milieux d'arêtes seulement (pas sur une arête quelconque) ; angle contraint par pas de 15° à l'écran (pas dans l'espace du mesh) ; une coupe ne finit jamais au milieu d'une face.
+- Couteau : trait droit ou ligne brisée de points posés à l'écran (abandonnée si la vue bouge) ; aimant sur les sommets, les milieux et tout point d'une arête, à l'écran (pas sur une face, ni à une distance donnée en mètres) ; angle contraint par pas de 15° à l'écran (pas dans l'espace du mesh) ; une coupe ne finit jamais au milieu d'une face.
 - Arêtes : biseau arrondi en arc quadratique (pas de réglage du profil) ; glissement d'arête par un curseur ou en glissant une arête choisie dans la vue (direction lue au début du geste) ; la coupe en boucle se place au glisser le long d'une arête ou par un pourcentage, jusqu'à 16 boucles en un geste (molette), régulièrement espacées sur une part réglable de l'arête (« Écart »), pas d'espacement libre boucle par boucle ; la boucle s'arrête aux pôles (sommets qui ne joignent pas quatre quads), comme dans les modeleurs usuels.
 - Symétrie de la Modélisation : un plan à la fois, X, Y ou Z = 0 de l'élément (§ 7.3 sexies), pas d'un élément à l'autre, pas de plan décalé ni de plusieurs plans ensemble ; la coupe en boucle (aperçu compris), « Relier » et le couteau (aperçu de l'image compris) sont reproduits de l'autre côté (§ 7.3 quinquies) ; un élément sans image (mesh déjà dissymétrique) est fait d'un seul côté, sans avertissement autre que le compte du message.
 - Échelle au gizmo d'un élément tourné d'un angle quelconque : le facteur va à l'axe propre le plus proche de l'axe du monde (exact aux quarts de tour, le cas courant).
@@ -726,6 +820,8 @@ Détail par fonction :
 - Textures, coutures UV, ancres : non implémentés (lots M07, M08, M10). Boîtes de collision : décor fixe seulement, alignées sur les axes (règle du moteur).
 - Pièces mobiles : arrivées des clés de clips au choix entre trois (douce, régulière, sèche), pas de courbe libre ; une animation retouchée dans Blender n'est pas relue (la source embarquée fait foi) ; le pivot se déplace au gizmo en translation seulement (l'orientation de l'axe d'une pièce est celle de l'élément : la tourner, c'est tourner l'élément en Assemblage).
 - Palette du niveau : lue à l'ouverture de l'atelier (une salle modifiée pendant que l'atelier est ouvert ne la change qu'à la réouverture) ; pas de dégradé (il sortirait des couleurs du niveau).
+- Booléens : arbre BSP sans arithmétique exacte. Un contact par une arête seule (formes tangentes), ou des faces gauches avec des points presque confondus, donnent un résultat non fermé : il est refusé, et il faut décaler un peu l'outil. Le coût croît avec le carré du nombre de faces d'un solide convexe : 0,5 s pour une union de 2 × 1 920 faces sous Node, non mesuré sur un vieux PC. Pas d'aperçu avant de valider (l'annulation y supplée), et pas de booléen sur une sélection de faces.
+- Simplifier : sommets gardés à leur place (pas de position optimale, donc un peu moins de réduction qu'un placement libre) ; les sommets des contours de couleur ne bougent pas du tout, si bien qu'un mesh très peint se réduit peu ; pas de niveaux de détail publiés (LOD) ; les UV des faces touchées sont à refaire.
 - Mesures sur matériel réel absentes.
 
 ## 24. Guide d'utilisation

@@ -3,7 +3,7 @@ import {
   LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshNormalMaterial, NearestFilter, OrthographicCamera,
   PerspectiveCamera, Points, PointsMaterial, Raycaster, RepeatWrapping, Scene, Vector2, Vector3, type Material, type Object3D, type WebGLRenderer,
 } from 'three';
-import { edgeFaces, edgeEnds, type EditableMesh } from '../../geometry/mesh';
+import { edgeFaces, edgeEnds, shownMesh, type EditableMesh } from '../../geometry/mesh';
 import { triangulateFace } from '../../geometry/triangulate';
 import { hiddenInTree, meshOf, worldMatrix, type AssetResolver, type MeshAsset } from '../../content/mesh-asset';
 import { compileFor, geometryOf, materialFor, mergedAssetObject } from './three-asset';
@@ -34,7 +34,13 @@ export interface SelectionView {
   readonly pose?: ReadonlyMap<string, number[]>;
   /** Moving parts to mark (Configuration): their pivot and axis, in the node's world frame. */
   readonly pivots?: readonly PivotView[];
+  /**
+   * Faces hidden in the view (« Cacher », docs/49 § 5.4 bis), per node: neither drawn nor picked;
+   * a new set (not the same one changed) redraws the node.
+   */
+  readonly hiddenFaces?: ReadonlyMap<string, ReadonlySet<number>>;
 }
+
 
 export interface PivotView {
   readonly node: string;
@@ -55,6 +61,8 @@ interface NodeEntry {
   /** A collision box of the asset (drawn see-through with its edges, never in the game). */
   collider?: boolean;
   faceOfTriangle?: Int32Array;
+  /** The hidden faces this entry was built without. */
+  hidden?: ReadonlySet<number>;
   dispose(): void;
 }
 
@@ -191,7 +199,8 @@ export class AssetViewportScene {
       let entry = this.nodes.get(node.id);
       const ref = node.asset ? `${node.asset.id}@${node.asset.revision ?? ''}` : undefined;
       const collider = node.collider === true;
-      if (entry && (entry.mesh !== mesh || entry.ref !== ref || !!entry.collider !== collider)) {
+      const hidden = selection.hiddenFaces?.get(node.id);
+      if (entry && (entry.mesh !== mesh || entry.ref !== ref || !!entry.collider !== collider || entry.hidden !== hidden)) {
         entry.dispose();
         this.root.remove(entry.object);
         entry = undefined;
@@ -205,9 +214,9 @@ export class AssetViewportScene {
           object.renderOrder = 2;
           entry = { object, mesh, faceOfTriangle, collider: true, dispose: () => { geometry.dispose(); edges.dispose(); } };
         } else if (mesh) {
-          const { geometry, faceOfTriangle } = geometryOf(compileFor(mesh, asset.materials));
+          const { geometry, faceOfTriangle } = geometryOf(compileFor(shownMesh(mesh, hidden), asset.materials));
           const object = new Mesh(geometry, this.materials);
-          entry = { object, mesh, faceOfTriangle, dispose: () => geometry.dispose() };
+          entry = { object, mesh, faceOfTriangle, ...(hidden ? { hidden } : {}), dispose: () => geometry.dispose() };
         } else if (node.asset) {
           const other = resolve?.(node.asset.id, node.asset.revision);
           const merged = other ? mergedAssetObject(other, resolve) : undefined;
@@ -258,8 +267,10 @@ export class AssetViewportScene {
     }
     if (selection.pivots?.length) this.drawPivots(asset, selection);
     const node = selection.active ? asset.nodes.find(item => item.id === selection.active) : undefined;
-    const mesh = node ? meshOf(asset, node) : undefined;
-    if (!node || !mesh) return;
+    const whole = node ? meshOf(asset, node) : undefined;
+    if (!node || !whole) return;
+    // Hidden faces: neither their edges nor their own points are drawn.
+    const mesh = shownMesh(whole, selection.hiddenFaces?.get(node.id));
     const matrix = new Matrix4().fromArray(selection.pose?.get(node.id) ?? worldMatrix(asset, node.id));
     const place = (object: Object3D) => {
       object.matrixAutoUpdate = false;
@@ -322,11 +333,16 @@ export class AssetViewportScene {
       place(new Mesh(geometry, new MeshBasicMaterial({ color: 0x4cc9f0, transparent: true, opacity: 0.25, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })));
     }
     if (selection.showVertices) {
-      const count = mesh.positions.length / 3;
-      const colors = new Float32Array(count * 3);
-      for (let v = 0; v < count; v++) (selection.vertices.has(v) ? SELECT : VERTEX).toArray(colors, v * 3);
+      const used = mesh === whole ? undefined : new Set(mesh.faces.flatMap(face => face.verts));
+      const list = Array.from({ length: mesh.positions.length / 3 }, (_, v) => v).filter(v => !used || used.has(v));
+      const colors = new Float32Array(list.length * 3);
+      const positions = new Float32Array(list.length * 3);
+      list.forEach((v, i) => {
+        (selection.vertices.has(v) ? SELECT : VERTEX).toArray(colors, i * 3);
+        positions.set([mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!], i * 3);
+      });
       const geometry = new BufferGeometry();
-      geometry.setAttribute('position', new BufferAttribute(new Float32Array(mesh.positions), 3));
+      geometry.setAttribute('position', new BufferAttribute(positions, 3));
       geometry.setAttribute('color', new BufferAttribute(colors, 3));
       const points = new Points(geometry, new PointsMaterial({ size: 7, sizeAttenuation: false, vertexColors: true, depthTest: false }));
       place(points);
