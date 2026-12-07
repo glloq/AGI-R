@@ -187,6 +187,23 @@
 .anim-robot-time input { width: 60px; }
 .anim-robot-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 14px; align-items: center; min-width: 0; }
 .anim-robot-tools { display: flex; gap: 3px; }
+/* « Gestes » (docs/36 § 12): the gestures of R-01, a column of its own on the right of the pane. */
+.anim-gestures { flex: 0 0 min(330px, 34%); min-width: 0; overflow: auto; padding: 4px 10px 8px; border-left: 1px solid var(--line); background: #111c24; display: grid; gap: 5px; align-content: start; }
+.anim-gestures .anim-heading { margin: 2px 0 0; }
+.anim-gestures .anim-row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.anim-gesture-keys { display: flex; flex-wrap: wrap; gap: 3px; }
+.anim-gesture-keys button[aria-pressed="true"] { border-color: #d7a464; background: #1b2c37; }
+.anim-gesture-key { display: grid; gap: 3px; }
+/* The key strip: keys placed by their time, dragged to move it; the play head follows « Jouer ». */
+.anim-gesture-strip { position: relative; height: 22px; margin: 2px 7px; border-radius: 3px; background: repeating-linear-gradient(90deg, #1d2c36 0 1px, transparent 1px 10%), #0c151c; border: 1px solid var(--line); touch-action: none; }
+.anim-gesture-mark { position: absolute; top: 4px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg); background: #8fa6b4; border: 1px solid #0c151c; cursor: ew-resize; }
+.anim-gesture-mark[data-active] { background: #d7a464; }
+.anim-gesture-mark[data-sound]::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: #0c151c; }
+.anim-gesture-head { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #e8f0f4; pointer-events: none; }
+.anim-gesture-curves { margin: 2px 7px 4px; display: grid; gap: 3px; }
+.anim-gesture-channel { display: grid !important; grid-template-columns: minmax(0, 1fr) 90px 52px; gap: 6px; align-items: center; }
+.anim-gesture-channel input[type="range"] { width: 100%; min-width: 0; }
+.anim-gesture-channel output { position: static; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .anim-logic, .anim-diag { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; }
 .anim-logic-summary { display: grid; gap: 4px; margin-bottom: 8px; padding: 6px 8px; border: 1px solid #2f4656; border-left: 3px solid #8fb8d6; border-radius: 5px; background: #1c2224; justify-items: start; }
 .anim-logic-summary ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; justify-items: start; }
@@ -241,3 +258,7 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 .studio-shell[data-animate="test"] .anim-bar-pose { padding-top: 2px; }
 
 .anim-warning { color: #f0c27a !important; }
+/* Curves of a keys track in the inspector (docs/39 § 10.5): the shared graph (apps/curve-graph.css). */
+.anim-track-curves { display: grid; gap: 3px; margin: 2px 10px 6px; }
+/* The level palette under a surface colour (docs/53 § 7.5 quater): a line of its own. */
+.anim-prop > .level-palette-swatches, .anim-field > .level-palette-swatches { grid-row: 2; grid-column: 1 / -1; margin: 0 0 2px; }

@@ -1,7 +1,12 @@
+import type { RobotStart } from '../../content/animation/robot-start';
+import type { RouteDraft } from './guides';
 import type { ItemSelection } from '../../content/animation/edit';
+import type { MoodId } from '../../runtime/robot-mood';
 import type { AnimationValue, PropertyId } from '../../content/animation/properties';
+import type { AnimationCue } from '../../content/animation/cues';
 import type { AnimationClip, Animations, AnimationTrack } from '../../content/animation/schema';
 import type { ClipUsage } from '../../content/animation/usage';
+import type { ModelMotion } from '../../content/model-manifest';
 import type { Entity, Room } from '../../content/room';
 import type { EditLight } from '../../rendering/view';
 import type { AnimationEngine } from '../../runtime/animation/engine';
@@ -15,7 +20,7 @@ export type Session = ReturnType<typeof startSession>;
 export const aidNames = ['paths', 'pivots', 'ghosts', 'cameras'] as const;
 export type Aid = typeof aidNames[number];
 export const aidLabels: Record<Aid, readonly [string, string]> = {
-  paths: ['Trajectoires', 'Chemin des déplacements de l’animation ouverte, avec ses clés.'],
+  paths: ['Trajectoires', 'Chemin des déplacements de l’animation ouverte, avec ses clés, et trajet de R-01 vers ses destinations « Aller à ».'],
   pivots: ['Pivots et axes', 'Pivot des rotations et des échelles (X rouge, Y vert, Z bleu).'],
   ghosts: ['Poses fantômes', 'Silhouette de l’objet à chaque clé de la piste active.'],
   cameras: ['Caméras', 'Caméras virtuelles de la salle et ce qu’elles regardent.'],
@@ -44,6 +49,8 @@ export interface Workbench {
   engine(): AnimationEngine | undefined;
   entity(id: string): Entity | undefined;
   entityLabel(id: string): string;
+  /** The parts and clips of an entity's imported model (undefined: no model, or not loaded yet). */
+  modelMotions(entity: Entity): readonly ModelMotion[] | undefined;
   /** Entities selected in the 3D view, the active one first. */
   selected(): Entity[];
   /** Value shown at the play head for a property of an entity (pose not keyed yet, else the track, else at rest). */
@@ -69,8 +76,12 @@ export interface Workbench {
   /** Draws the panels again (after a change of what is open or selected). */
   refresh(): void;
 
+  /** Where R-01 is supposed to be when the open clip starts (its `robotFrom`, else the room's start). */
+  robotStart(): RobotStart;
   aid(name: Aid): boolean;
   setAid(name: Aid, value: boolean): void;
+  /** A robot destination or heading being dragged in the view: the route is drawn with it, nothing written (undefined: none). */
+  draftRoute(draft: RouteDraft | undefined): void;
   /**
    * Shows the lamps of the room lit in the edit view when one of these entities is a light and the
    * view is on the work light, where an animated lamp would show nothing. True when the view changed.
@@ -81,6 +92,13 @@ export interface Workbench {
   /** Looks through a virtual camera of the room (undefined: back to the editor's camera). */
   lookThrough(camera: string | undefined): void;
   looking(): string | undefined;
+  /** Places the view on R-01 (the « Robot » view of the preview), as when composing a gesture. */
+  viewRobot(): void;
+  /** Plays a sound cue of a preview (the clip's sounds, a gesture's keys) when sounds are on. */
+  /** Plays a cue at a loudness from 0 to 1 (full when absent). */
+  sound(cue: AnimationCue, volume?: number): void;
+  /** Plays one of R-01's moods once on the robot of the view (a « Réagir » just chosen). */
+  previewMood(mood: MoodId): void;
   /** Leaves for the atelier « Automatiser », with this entity selected in its graph. */
   automate(select?: string): void;
   /** Signals forced by the test tools (`entity` or `entity:port`). */

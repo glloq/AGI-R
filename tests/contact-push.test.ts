@@ -155,3 +155,27 @@ describe('pas de E (v36)', () => {
     }
   });
 });
+
+describe('effort de R-01 (T7, docs/36 § 6.3) : lecture seule', () => {
+  it('pousser une caisse est un effort ; rouler librement n’en est pas un ; rester appuyé au mur plus d’une seconde, si', () => {
+    const world = new World(room([crate('crate', [0, 0.2, -0.5])]));
+    world.drive(1, 0, TICK);
+    expect(world.straining).toBe(false);
+    drive(world, 1.5);
+    expect(world.straining).toBe(true);
+    drive(world, 0.5, 0);
+    expect(world.straining).toBe(false);
+    // The robot turned towards the free side wall (+x), driven against it.
+    const free = new World(room([]));
+    free.heading = -Math.PI / 2;
+    drive(free, 2);
+    expect(free.straining).toBe(false);
+    // 3 m to the wall at 1.3 m/s, then more than a second against it.
+    drive(free, 0.6);
+    expect(free.straining).toBe(false);
+    drive(free, 1.2);
+    expect(free.straining).toBe(true);
+    drive(free, 0.5, 0);
+    expect(free.straining).toBe(false);
+  });
+});

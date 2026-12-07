@@ -260,7 +260,8 @@ export function validateReactionClips<E extends EntityLike & { readonly label: s
   const made = reactionClips(room);
   if (!made.clips.length) return;
   const own = room.animations?.clips ?? [];
-  const animations: Animations = { clips: [...own, ...made.clips], cameras: [...(room.animations?.cameras ?? []), ...made.cameras] };
+  const gestures = (room.animations as { readonly gestures?: Animations['gestures'] } | undefined)?.gestures;
+  const animations: Animations = { clips: [...own, ...made.clips], cameras: [...(room.animations?.cameras ?? []), ...made.cameras], ...(gestures ? { gestures } : {}) };
   const reported = new Set<string>();
   validateAnimations({ ...room, animations }, kindOf, (path, message) => {
     if (path[0] !== 'animations' || path[1] !== 'clips' || typeof path[2] !== 'number' || path[2] < own.length) return;

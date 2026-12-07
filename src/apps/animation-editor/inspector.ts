@@ -1,13 +1,16 @@
+import { ROBOT_BODY } from './robot-body';
 import { behaviour as findBehaviour, behaviours } from '../../content/animation/behaviours';
 import { animationAdvice } from '../../content/animation/advice';
 import type { Easing } from '../../content/animation/easing';
 import {
-  deleteItems, duplicateItems, duplicateTrack, moveItems, moveTrack, removeTracks, renameClip, replaceItem, resizeClip, reverseItems, scaleItems, setStagger, setTargets,
+  deleteItems, duplicateItems, duplicateTrack, moveItems, moveTrack, removeTracks, renameClip, replaceItem, resizeClip, reverseItems, scaleItems, setKeyComponent, setStagger, setTargets,
   timedItems, trackTitle, updateTrack,
 } from '../../content/animation/edit';
 import { functionalOn, properties, propertyIds, type PropertyId } from '../../content/animation/properties';
 import { animationCues, type AnimationClip, type AnimationEvent, type AnimationTrack, type Stagger } from '../../content/animation/schema';
 import { signalKind } from '../../content/room';
+import { curveComponents, curveRange, trackCurves } from '../../runtime/animation/track-curves';
+import { CurveFocus, curveGraph, type GraphPoint } from '../curve-graph';
 import { button, el, hint } from '../dom';
 import { easeField, easeOptions } from './ease-field';
 import { checkField, keepFocus, numberField, numberInput, section, selectField, selectInput, textField, tidy, valueEditor, vectorInput } from './fields';
@@ -24,6 +27,8 @@ export const EVENT_LABELS: Record<AnimationEvent['do'], string> = {
 };
 const TURNS = [['raw', 'Angles tels quels (plusieurs tours possibles)'], ['short', 'Plus court chemin'], ['cw', 'Sens horaire'], ['ccw', 'Sens antihoraire'], ['slerp', 'Rotation combinée des trois axes']] as const;
 const ID = /^[a-z][a-z0-9-]{0,63}$/;
+/** Colours of the curves of a track: one value, or X (red), Y (green), Z (blue). */
+const CURVE_COLOURS = { one: '#d7a464', axes: ['#e57b7b', '#8fd47a', '#6fb7e8'] } as const;
 
 /** A text field that may be left empty (then the value is absent). */
 function optionalText(key: string, label: string, value: string | undefined, max: number, change: (value: string | undefined) => void, disabled = false, title = '') {
@@ -45,6 +50,8 @@ const row = (...children: (Node | string)[]) => el('div', { className: 'anim-row
  * item. Nothing is written for one property or one behaviour: fields come from their definitions.
  */
 export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
+  /** The one component shown on the curves of a track (undefined: all). */
+  let curveSolo: { track: string; component: number } | undefined;
   /** « Étirer le contenu » when the duration changes. */
   let stretch = false;
   let factor = 2;
@@ -211,8 +218,9 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
         if (definition) for (const param of definition.params) box.append(paramField(bench, track, param, locked));
       }
       box.append(el('p', { className: 'hint' }, `${property.label} — ${property.description}`));
+      if (track.type === 'keys' && curveComponents(track)) box.append(curveBox(clip, track));
       // A solid that turns or vanishes at the picture keeps its obstacle: said here, where the track is set.
-      for (const remark of animationAdvice(room).filter(item => item.clip === clip.id && item.track === track.id)) {
+      for (const remark of animationAdvice(room, ROBOT_BODY).filter(item => item.clip === clip.id && item.track === track.id)) {
         const warning = el('p', { className: 'hint anim-warning' }, `${remark.text} ${remark.fix}`);
         warning.dataset.animTrackAdvice = remark.kind;
         box.append(warning);
@@ -264,7 +272,15 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
           path => change(item => (item.type !== 'keys' ? item : path === 'smooth' ? { ...item, path } : without(item, 'path'))), '', locked));
       }
       if (track.property === 'model.part') {
-        box.append(textField('track.part', 'Pièce ou clip du modèle', track.part ?? '', 64, part => change(item => (item.type === 'keys' || item.type === 'behaviour' ? { ...item, part } : item)), locked));
+        const setPart = (part: string) => change(item => (item.type === 'keys' || item.type === 'behaviour' ? { ...item, part } : item));
+        const target = bench.entity(track.targets[0] ?? '');
+        const motions = target ? bench.modelMotions(target) : undefined;
+        if (motions?.length) {
+          // The model's own parts and clips; a name it does not have (renamed, removed) is shown as such.
+          const known = motions.some(motion => motion.id === track.part);
+          const items: [string, string][] = [...motions.map(motion => [motion.id, motion.label] as [string, string]), ...(known || !track.part ? [] : [[track.part, `${track.part} (absent du modèle)`] as [string, string]])];
+          box.append(selectField('track.part', 'Pièce ou clip du modèle', track.part ?? '', items, setPart, known ? '' : 'Le modèle n’a plus cette pièce : la piste ne fait rien.', locked));
+        } else box.append(textField('track.part', 'Pièce ou clip du modèle', track.part ?? '', 64, setPart, locked));
       }
       // Collective settings: the targets of one track shifted in time.
       const stagger = track.stagger;
@@ -301,6 +317,102 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     return box;
   }
 
+  /**
+   * The curves of a keys track (docs/39 § 10.5): each number of its value over the clip's time, as
+   * the engine plays it (arrivals, turns, smooth path), on a scale that fits its values. Each key
+   * is a point on each curve: dragged up or down, it sets that number of the key (to the
+   * property's step, Ctrl: a tenth of it, within its bounds), the curve following the pointer, and
+   * is written when released (one undo step); Échap gives it back. ↑ ↓ change it by a step, ← →
+   * go to the key before or after. A click on the graph moves the play head.
+   */
+  function curveBox(clip: AnimationClip, track: Extract<AnimationTrack, { type: 'keys' }>) {
+    const property = properties[track.property];
+    const locked = track.locked === true;
+    const box = el('div', { className: 'anim-track-curves' });
+    const curves = trackCurves(track, clip.duration);
+    const count = curves.length;
+    if (curveSolo && (curveSolo.track !== track.id || curveSolo.component >= count)) curveSolo = undefined;
+    const solo = curveSolo?.component;
+    const range = curveRange(curves, Math.max(property.step ?? 0.01, 0.05) * 5);
+    const colour = (component: number) => (count === 1 ? CURVE_COLOURS.one : CURVE_COLOURS.axes[component]!);
+    const names = count === 1 ? [property.label] : property.type === 'vec2' ? ['U', 'V'] : ['X', 'Y', 'Z'];
+    const unit = property.unit ? ` ${property.unit}` : '';
+    const picked = bench.selection().get(track.id);
+    const valueOf = (v: unknown, component: number) => (typeof v === 'number' ? v : Array.isArray(v) ? Number(v[component] ?? 0) : 0);
+    const choose = (at: number) => {
+      bench.select(new Map([[track.id, new Set([at])]]), track.id);
+      bench.seek(track.keys[at]!.t);
+    };
+    // This number of the key as the document has it now: the rest of the key stays.
+    const write = (point: GraphPoint, v: number) => {
+      const component = Number(point.curve);
+      return bench.changeClip(current => updateTrack(current, track.id, other => {
+        if (other.type !== 'keys' || !other.keys[point.key]) return other;
+        return replaceItem(other, point.key, setKeyComponent(other.keys[point.key]!, other.property, component, v, true));
+      }), `Clé à ${tidy(point.t)} s : ${count === 1 ? property.label.toLowerCase() : names[component]} à ${tidy(v)}${unit}.`);
+    };
+    const refusal = 'Piste verrouillée : déverrouillez-la pour changer ses clés.';
+    const graph = curveGraph({
+      span: clip.duration,
+      label: `Courbes de la piste : ${names.join(', ')}, de ${tidy(range[0])} à ${tidy(range[1])}${unit}`,
+      pointData: 'animTrackDot',
+      zero: true,
+      keys: track.keys.map((key, index) => ({ t: key.t, active: picked?.has(index) === true })),
+      curves: curves.map(curve => ({ id: String(curve.component), colour: colour(curve.component), points: curve.points, range, faded: solo !== undefined && solo !== curve.component })),
+      points: curves.filter(curve => solo === undefined || solo === curve.component).flatMap(curve => track.keys.map((key, index): GraphPoint => ({
+        curve: String(curve.component), key: index, t: key.t, value: valueOf(key.v, curve.component), name: `${index}:${curve.component}`,
+        label: `${names[curve.component]}, clé à ${tidy(key.t)} s`, text: v => `${tidy(v)}${unit}`, active: picked?.has(index) === true,
+        ...(property.min !== undefined ? { min: property.min } : {}), ...(property.max !== undefined ? { max: property.max } : {}),
+        ...(locked ? { locked: 'piste verrouillée' } : {}),
+      }))),
+      handlers: {
+        propose: (point, raw, fine) => {
+          const component = Number(point.curve);
+          const next = valueOf(setKeyComponent(track.keys[point.key]!, track.property, component, raw, fine).v, component);
+          const shown = { ...track, keys: track.keys.map((other, i) => (i === point.key ? setKeyComponent(other, track.property, component, next, true) : other)) };
+          return { value: next, points: trackCurves(shown, clip.duration).find(item => item.component === component)?.points ?? [] };
+        },
+        commit: (point, v) => { choose(point.key); write(point, v); },
+        choose: point => choose(point.key),
+        cancel: () => { bench.report('Courbe : rien changé.'); bench.refresh(); },
+        refused: () => bench.report(refusal),
+        step: (point, direction, fine) => {
+          const component = Number(point.curve);
+          const step = ((property.step ?? 0.01) / (fine ? 10 : 1)) * direction;
+          const next = valueOf(setKeyComponent(track.keys[point.key]!, track.property, component, point.value + step, fine).v, component);
+          choose(point.key);
+          if (next !== point.value) write(point, next);
+          else bench.report(`${names[component]} : au bout de sa course.`);
+        },
+        move: (point, direction) => {
+          const target = point.key + direction;
+          if (target < 0 || target >= track.keys.length || track.keys[target]!.t > clip.duration) return;
+          curveFocus.keep(`${target}:${point.curve}`);
+          choose(target);
+        },
+        // One seek: it draws the inspector again, so scrubbing stays the timeline's.
+        seek: seconds => bench.seek(seconds),
+      },
+    }, curveFocus);
+    graph.svg.dataset.animTrackCurves = String(count);
+    box.append(graph.element);
+    if (count > 1) {
+      const legend = el('div', { className: 'curve-graph-legend' });
+      names.forEach((label, component) => {
+        const chip = button(label, () => { curveSolo = solo === component ? undefined : { track: track.id, component }; bench.refresh(); }, `${label} : ${solo === component ? 'montrer toutes les courbes' : 'montrer cette courbe seule'}`);
+        chip.dataset.animTrackCurve = String(component);
+        chip.style.setProperty('--curve', colour(component));
+        chip.setAttribute('aria-pressed', String(solo === component));
+        legend.append(chip);
+      });
+      box.append(legend);
+    }
+    return box;
+  }
+
+  /** The key point that had the focus, given back after each render of the inspector. */
+  const curveFocus = new CurveFocus('animTrackDot', () => root);
+
   /** Entities whose output is a yes/no signal (what an event may wait for). */
   const booleanSources = () => (bench.room()?.entities ?? []).filter(entity => entity.mechanism && signalKind(entity.mechanism) === 'boolean');
   const entityOptions = (entities: readonly { id: string; label: string }[]) => entities.map(entity => [entity.id, entity.label] as const);
@@ -329,7 +441,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     }, '', locked));
     switch (event.do) {
       case 'sound': box.append(selectField('item.cue', 'Son', event.cue, animationCues.map(cue => [cue, cue] as const), cue => set({ ...event, cue }), '', locked)); break;
-      case 'react': box.append(selectField('item.mood', 'Réaction', event.mood, Object.entries(MOODS) as [typeof event.mood, string][], mood => set({ ...event, mood }), '', locked)); break;
+      case 'react': box.append(selectField('item.mood', 'Réaction', event.mood, Object.entries(MOODS) as [typeof event.mood, string][], mood => { set({ ...event, mood }); bench.previewMood(mood); }, '', locked)); break;
       case 'wait':
         box.append(
           selectField('item.signal', 'Signal attendu', event.signal, entityOptions(booleanSources()), signal => set({ ...event, signal }), 'L’animation reste à cet instant tant que le signal n’a pas la valeur demandée.', locked),
@@ -459,6 +571,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
         settings.open = !track && !item;
         root.append(settings);
       });
+      curveFocus.restore();
     },
   };
 }

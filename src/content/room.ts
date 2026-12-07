@@ -563,7 +563,9 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 47;
+export const ROOM_SCHEMA_VERSION = 54;
+/** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
+export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -938,6 +940,12 @@ export const roomDocumentSchema = z.strictObject({
   terminals: z.optional(terminalsSchema),
   /** Their test scenarios (v36): Lab data, removed from a level exported for the game. */
   terminalScenarios: z.optional(terminalScenariosSchema),
+  /**
+   * Palette of the level fixed by its author (v52, docs/53 § 7.5 bis): the colours its objects
+   * should share, offered first in the Meshs atelier's « Peinture ». Absent: the palette is
+   * computed from the colours the room uses. Presentation only, never read by the simulation.
+   */
+  palette: z.optional(list(color, 1, MAX_LEVEL_PALETTE).check(z.refine(colors => new Set(colors.map(item => item.toLowerCase())).size === colors.length, 'Couleur en double dans la palette.'))),
 }).check(z.superRefine((room, context) => {
   validateTerminals(room, (path, message) => context.addIssue({ code: 'custom', path, message }));
   validateAnimations(room, entity => entity.mechanism && signalKind(entity.mechanism), (path, message) => context.addIssue({ code: 'custom', path, message }));

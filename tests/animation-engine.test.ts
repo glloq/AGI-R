@@ -127,7 +127,7 @@ test('chaque événement se déclenche une seule fois, même si plusieurs sont f
   const heard: string[] = [];
   for (let i = 0; i < 120; i++) {
     ticks(world, 1);
-    heard.push(...world.animation!.cues.map(cue => (cue.type === 'sound' ? cue.cue : cue.mood)));
+    heard.push(...world.animation!.cues.map(cue => (cue.type === 'sound' ? cue.cue : cue.type === 'react' ? cue.mood : cue.gesture)));
   }
   // Three plays: each event three times, in order within a play.
   expect(heard.filter(cue => cue === 'click')).toHaveLength(3);

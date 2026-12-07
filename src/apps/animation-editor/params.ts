@@ -23,7 +23,11 @@ export function paramField(bench: Workbench, track: BehaviourTrack, param: Behav
       return field;
     }
     case 'toggle': return checkField(key, param.label, value === true, set, title, locked);
-    case 'color': return el('label', { className: 'anim-field', title }, el('span', {}, param.label), colorInput(key, typeof value === 'string' ? value : '#ffffff', set, locked));
+    case 'color': {
+      const input = colorInput(key, typeof value === 'string' ? value : '#ffffff', set, locked);
+      if (track.property === 'material.color') input.dataset.surfaceColor = '';
+      return el('label', { className: 'anim-field', title }, el('span', {}, param.label), input);
+    }
     case 'axis': case 'choice': return selectField(key, param.label, String(value), (param.options ?? []) as readonly (readonly [string, string])[], set, title, locked);
     case 'vec3': return el('label', { className: 'anim-field', title }, el('span', {}, param.unit ? `${param.label} (${param.unit})` : param.label),
       vectorInput(key, Array.isArray(value) ? value as number[] : [0, 0, 0], { min: param.min, max: param.max, step: param.step, disabled: locked }, set));

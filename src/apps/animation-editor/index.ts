@@ -1,4 +1,12 @@
+import { roomObstacles, type SolidLike } from '../../content/animation/robot-route-check';
+import { robotStartOf } from '../../content/animation/robot-start';
+import { MAX_SAMPLES, recordInto, type DriveSample, type HandSample } from '../../content/animation/robot-recording';
+import { levelPaletteFields } from '../palette-fields';
+import { ROBOT_BODY } from './robot-body';
+import { soundEnabled } from '../layout';
+import { SoundPlayer } from '../../audio/sound-player';
 import './animation-editor.css';
+import { gestureDuration } from '../../content/animation/gesture';
 import { animationAdvice } from '../../content/animation/advice';
 import { behaviour as findBehaviour, behaviours } from '../../content/animation/behaviours';
 import {
@@ -9,6 +17,7 @@ import { properties, propertyIds, type AnimationValue, type PropertyId } from '.
 import { ANIMATION_LIMITS, type AnimationClip, type AnimationEvent, type Animations, type AnimationTrack, type RobotAction, type TrackOf } from '../../content/animation/schema';
 import { newClipFor, type ClipUsage } from '../../content/animation/usage';
 import type { Entity, Room } from '../../content/room';
+import { modelMotions, type ModelManifest } from '../../content/model-manifest';
 import { TICK_SECONDS } from '../../core/clock';
 import { trackValueAt } from '../../runtime/animation/compile';
 import type { CameraPose } from '../../runtime/animation/engine';
@@ -19,7 +28,7 @@ import type { PoseHooks } from '../sandbox-editor';
 import { cameraPreset } from '../editor-camera-bar';
 import { spoken, tidy } from './fields';
 import { clipBounds, frame, previewViewLabels, previewViews, type PreviewView } from './framing';
-import { buildGuides } from './guides';
+import { buildGuides, type RouteDraft } from './guides';
 import { mountInspector } from './inspector';
 import { mountLibrary } from './library';
 import { mountDiagnostics } from './diagnostics';
@@ -36,12 +45,14 @@ export interface AnimationEditorHost {
   readonly host: HTMLElement;
   readonly editor: Editor;
   session(): Session;
-  /** Plays the room again from its start (test tools). */
-  restart(): void;
+  /** Plays the room again from its start (test tools), or with R-01 at `start` (heading in radians). */
+  restart(start?: { readonly x: number; readonly z: number; readonly heading: number }): void;
   /** How the edit view is lit (the same setting as « Réglages niveau » › « Ambiance »). */
   readonly editLight: { get(): EditLight; set(mode: EditLight): void };
   /** Leaves for the atelier « Automatiser », with this entity selected there (the controller of an animation). */
   automate(select?: string): void;
+  /** The manifest of an imported model, once loaded: the parts and clips « Pièce articulée » can drive. */
+  modelManifest?(id: string): ModelManifest | undefined;
 }
 
 const tabs = [['behaviours', 'Comportements', 'Mode simple : des comportements prêts à l’emploi pour les objets sélectionnés.'], ['timeline', 'Timeline', 'Mode avancé : pistes, clés, événements et séquences.'],
@@ -214,9 +225,13 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   let cameraBefore: { focus: [number, number, number] | undefined; orbit: Session['orbit'] } | undefined;
 
   const room = () => (editor.editing ? editor.document : undefined);
+  // The level's palette under the surface colours of keys and behaviours (docs/53 § 7.5 quater).
+  const paletteFields = [dock, inspectorRoot].map(root => levelPaletteFields(root, () => room() ?? lab.session().world.room));
   const animations = (): Animations => room()?.animations ?? { clips: [], cameras: [] };
   const clip = () => findClip(room()?.animations, clipId);
   const track = () => findTrack(clip(), activeTrack);
+  /** Where R-01 is supposed to be when the open clip starts (docs/39 § 10.3). */
+  const robotStart = () => robotStartOf(clip(), (room() ?? lab.session().world.room).spawn);
   const entityOf = (id: string) => (room() ?? lab.session().world.room).entities.find(entity => entity.id === id);
   const selected = () => editor.selectedIds.map(entityOf).filter((entity): entity is Entity => entity !== undefined);
 
@@ -224,6 +239,81 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     message.textContent = text;
     message.title = text;
     if (text && editor.editing) editor.report(text);
+  }
+
+  // ---- « Enregistrer le trajet » (docs/39 § 10.3) -------------------------------------------------
+  /**
+   * While the level is tested: R-01 driven by hand is read from the simulation ten times a second
+   * (its time, place and heading; nothing drawn), for the animation and the instant open when the
+   * test began. « Arrêter et écrire » goes back to editing and writes the way as « Aller à » at that
+   * instant, in one step (`recordInto`).
+   */
+  let take: { samples: DriveSample[]; hands: HandSample[]; timer: number; stop: () => void; session: Session; clip: string; at: number } | undefined;
+  /**
+   * The hands as the world took them (refused actions are not written): Actionner, la pince, la
+   * lampe, un saut, la tête. A restart makes a new session: the recording listens to the new one.
+   */
+  function listen(session: Session, hands: HandSample[]) {
+    return session.onAction((action, result) => {
+      const t = session.world.seconds;
+      if (action.type === 'interact' && result === true) hands.push({ t, action: { do: 'interact', entity: action.entity } });
+      else if (action.type === 'grip' && (result === 'picked' || result === 'placed')) hands.push({ t, action: { do: 'grip' } });
+      else if (action.type === 'lamp' && result === true) hands.push({ t, action: { do: 'lamp', on: session.world.body.lamp } });
+      else if (action.type === 'jump' && result === true) hands.push({ t, action: { do: 'jump', power: action.power ?? 0 } });
+      else if (action.type === 'head' && result === true) hands.push({ t, action: { do: 'head', direction: action.direction > 0 ? 'up' : 'down', steps: 1 } });
+    });
+  }
+  function readDrive() {
+    if (!take) return;
+    const session = lab.session();
+    if (session !== take.session) {
+      // The level was restarted: what the hands did before belongs to a run that is not written.
+      take.stop();
+      take.hands.length = 0;
+      take.session = session;
+      take.stop = listen(session, take.hands);
+    }
+    const world = session.world;
+    take.samples.push({ t: world.seconds, x: world.player[0], z: world.player[2], heading: world.heading });
+    if (take.samples.length >= MAX_SAMPLES) void stopRecording(true);
+  }
+  function startRecording(): string {
+    if (editor.editing) return 'Lancez d’abord le test du niveau.';
+    if (!clipId) return 'Ouvrez d’abord une animation (en édition), puis testez le niveau.';
+    cancelRecording();
+    const session = lab.session();
+    const hands: HandSample[] = [];
+    take = { samples: [], hands, timer: window.setInterval(readDrive, 100), stop: listen(session, hands), session, clip: clipId, at: time };
+    readDrive();
+    // The keys drive R-01 only from the view: it takes the focus from the button.
+    host.querySelector<HTMLCanvasElement>('canvas[data-robot-model]')?.focus();
+    return `Enregistrement : pilotez R-01 (ZQSD ou flèches), puis « Arrêter et écrire ». Il sera écrit à ${tidy(time)} s.`;
+  }
+  function cancelRecording() {
+    if (!take) return;
+    clearInterval(take.timer);
+    take.stop();
+    take = undefined;
+  }
+  async function stopRecording(write: boolean) {
+    const done = take;
+    cancelRecording();
+    if (!done || !write) return;
+    readDrive();
+    if (!editor.editing) await editor.edit();
+    sync();
+    const current = room();
+    clipId = done.clip;
+    const open = clip();
+    if (!current || !open) return report('L’animation de l’enregistrement n’existe plus : rien n’est écrit.');
+    const made = recordInto(open, done.samples, Math.min(done.at, open.duration), robotStartOf(open, current.spawn).position, roomObstacles(current, ROBOT_BODY), ROBOT_BODY, done.hands);
+    if (typeof made === 'string') return report(made);
+    const { recorded } = made;
+    const text = `Trajet enregistré : ${made.added} action(s) à ${tidy(done.at)} s (${tidy(recorded.metres)} m en ${tidy(recorded.seconds)} s${recorded.hands ? ` ; ${recorded.hands} action(s) sur place : Actionner, pince, lampe, saut ou tête` : ''}${made.shifted ? `, les actions d’après décalées de ${tidy(made.shifted)} s` : ''})${made.assumed ? `. L’animation n’étant pas lancée au départ du niveau, son départ supposé est là où l’enregistrement a commencé (X ${tidy(made.assumed.at[0])} · Z ${tidy(made.assumed.at[1])}, cap ${made.assumed.heading}°)` : ''}. Ctrl+Z pour revenir.`;
+    if (changeClip(() => made.clip, text)) {
+      activeTrack = made.track;
+      showTab('robot');
+    }
   }
 
   // ---- Document changes -------------------------------------------------------------------------
@@ -243,7 +333,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function changeAnimations(next: Animations, text?: string) {
     const current = room();
     if (!current) return false;
-    if (next.clips.length || next.cameras.length) return changeRoom({ ...current, animations: next }, text);
+    if (next.clips.length || next.cameras.length || next.gestures?.length) return changeRoom({ ...current, animations: next }, text);
     const bare = { ...current };
     delete bare.animations;
     return changeRoom(bare, text);
@@ -267,7 +357,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function rebuildPreview() {
     const current = room();
     if (!current) return;
-    preview = new AnimationPreview(workingRoom(current));
+    preview = new AnimationPreview(workingRoom(current), robotStart());
     preview.speed = speed;
     for (const [key, value] of forced) preview.forced.set(key, value);
     if (clip()) preview.seek(clipId!, time, prefs.mode);
@@ -295,6 +385,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     else session.edit.camera(undefined);
   }
 
+  /** A robot destination being dragged in the view (drawn, not written). */
+  let routeDraft: RouteDraft | undefined;
   function drawGuides() {
     if (!editor.editing) return;
     const current = clip();
@@ -310,7 +402,17 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       robot: preview?.robot,
       aid: name => prefs.aids[name],
       eye: lab.session().edit.cameraPose.position,
+      robotStart: robotStart().position,
+      robotHeading: robotStart().heading,
+      routeDraft,
+      routeObstacles: obstaclesOf(room() ?? lab.session().world.room),
     }));
+  }
+  /** The fixed solids a route may cross, computed again only when the room changes. */
+  let obstacles: { room: Room; solids: SolidLike[] } | undefined;
+  function obstaclesOf(of: Room) {
+    if (obstacles?.room !== of) obstacles = { room: of, solids: roomObstacles(of, ROBOT_BODY) };
+    return obstacles.solids;
   }
 
   /**
@@ -389,6 +491,12 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function onTick(seconds: number) {
     if (!preview) return;
     preview.tick(seconds);
+    // Gestures of R-01 asked by the previewed clip: shown on the robot of the view; its sounds heard.
+    for (const cue of preview.engine.cues) {
+      if (cue.type === 'gesture') robotPane.perform(cue.gesture);
+      else if (cue.type === 'react') robotPane.react(cue.mood);
+      else if (cue.type === 'sound') bench.sound(cue.cue);
+    }
     const running = preview.running;
     if (!running && !wasRunning) return;
     const state = clipId ? preview.state(clipId) : undefined;
@@ -692,7 +800,11 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     activeTrack: () => activeTrack,
     snap: () => prefs.snap,
     clipDuration: id => findClip(room()?.animations, id)?.duration,
-    label: (kind, id) => (kind === 'camera' ? animations().cameras.find(item => item.id === id)?.label : kind === 'behaviour' ? findBehaviour(id)?.label : findClip(room()?.animations, id)?.label) ?? id,
+    label: (kind, id) => (kind === 'camera' ? animations().cameras.find(item => item.id === id)?.label : kind === 'behaviour' ? findBehaviour(id)?.label : kind === 'gesture' ? animations().gestures?.find(item => item.id === id)?.label : findClip(room()?.animations, id)?.label) ?? id,
+    gestureLength: id => {
+      const gesture = animations().gestures?.find(item => item.id === id);
+      return gesture ? gestureDuration(gesture) : undefined;
+    },
     scrub: at => { if (preview?.running) preview.pause(); seek(at, true); },
     select,
     move: delta => {
@@ -758,8 +870,17 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (!targets.length) return report(`« ${properties[property].label} » : ${why(property)}`);
       let part: string | undefined;
       if (property === 'model.part') {
-        part = prompt('Nom de la pièce ou du clip du modèle importé :')?.trim() || undefined;
-        if (!part) return;
+        // The model's own parts and clips when it is loaded: the first one not driven yet by this
+        // clip, changed in the inspector; otherwise, its name typed.
+        const motions = bench.modelMotions(targets[0]!);
+        if (motions?.length) {
+          const driven = new Set(current.tracks.flatMap(item => (item.type === 'keys' && item.property === 'model.part' && item.targets.includes(targets[0]!.id) && item.part ? [item.part] : [])));
+          part = (motions.find(motion => !driven.has(motion.id)) ?? motions[0]!).id;
+        } else if (motions) return report('Ce modèle n’a ni pièce mobile ni clip : publiez-le avec des pièces mobiles (atelier Meshs › Configuration) ou importez un modèle articulé.');
+        else {
+          part = prompt('Nom de la pièce ou du clip du modèle importé :')?.trim() || undefined;
+          if (!part) return;
+        }
       }
       const value = valueOf(targets[0]!.id, property);
       made = {
@@ -858,6 +979,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   }
 
   // ---- Panels -----------------------------------------------------------------------------------
+  /** Sounds of the previews (the session's own stay silent while editing): the player's sound setting decides. */
+  const sounds = new SoundPlayer(() => soundEnabled());
   const bench: Workbench = {
     editor,
     session: lab.session,
@@ -868,6 +991,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     engine: () => (editor.editing ? preview?.engine : lab.session().world.animation),
     entity: entityOf,
     entityLabel: id => entityOf(id)?.label ?? id,
+    modelMotions: entity => {
+      const manifest = entity.importedModel ? lab.modelManifest?.(entity.importedModel) : undefined;
+      return manifest ? modelMotions(manifest) : undefined;
+    },
     selected,
     valueOf,
     held: (entity, property) => pending.get(entity)?.has(property) === true,
@@ -887,10 +1014,15 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     },
     report,
     refresh: () => render(),
+    robotStart,
     aid: name => prefs.aids[name],
     setAid(name, value) {
       prefs.aids[name] = value;
       savePrefs();
+      drawGuides();
+    },
+    draftRoute(draft) {
+      routeDraft = draft;
       drawGuides();
     },
     editLight: () => lab.editLight.get(),
@@ -912,6 +1044,13 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       render();
     },
     looking: () => looking,
+    viewRobot: () => setView('robot'),
+    sound(cue, volume = 1) {
+      if (!sounds.play(cue, performance.now(), volume)) return;
+      dock.dataset.animSounds = `${sounds.played}:${sounds.lastCue}`;
+      dock.dataset.animSoundVolume = String(Math.round(sounds.lastVolume * 100));
+    },
+    previewMood: mood => robotPane.react(mood),
     automate: select => lab.automate(select),
     forced: () => (editor.editing ? forced : lab.session().world.forcedSignals),
     force(key, value) {
@@ -939,6 +1078,30 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     setSpeed: factor => { testSpeed = factor; lab.session().setSpeed(factor); },
     speed: () => testSpeed,
     restart: () => { lab.restart(); sync(); },
+    restartFrom: () => {
+      // While the level plays, the open animation is read from the room being tested.
+      const open = findClip(lab.session().world.room.animations, clipId);
+      if (!open?.robotFrom) return 'Cette animation n’a pas de départ supposé : réglez-le dans le volet Robot.';
+      const { position, heading } = robotStartOf(open, lab.session().world.room.spawn);
+      lab.restart({ x: position[0], z: position[2], heading: heading * Math.PI / 180 });
+      sync();
+      return `Niveau relancé avec R-01 au départ supposé de « ${open.label} » (X ${tidy(position[0])} · Z ${tidy(position[2])}, cap ${tidy(heading)}°) : lancez l’animation comme en jeu, ou forcez son signal.`;
+    },
+    assumedStart: () => findClip((room() ?? lab.session().world.room).animations, clipId)?.robotFrom !== undefined,
+    recording: () => take !== undefined,
+    recorded: () => {
+      if (!take?.samples.length) return undefined;
+      const { samples } = take;
+      // From the last restart of the level (its time went back): what will be written.
+      let metres = 0;
+      let first = 0;
+      for (let index = 1; index < samples.length; index++) {
+        if (samples[index]!.t < samples[index - 1]!.t) { metres = 0; first = index; continue; }
+        metres += Math.hypot(samples[index]!.x - samples[index - 1]!.x, samples[index]!.z - samples[index - 1]!.z);
+      }
+      return { seconds: Math.max(0, samples.at(-1)!.t - samples[first]!.t), metres };
+    },
+    record: on => (on ? startRecording() : (void stopRecording(true), '')),
   }, tab => showTab(tab));
 
   const shownTab = (): Tab => (editor.editing ? prefs.tab : 'diagnostic');
@@ -968,7 +1131,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   /** Remarks of the diagnostic on a room, counted once per version of the document (the bar is drawn far more often). */
   let counted: { readonly room: Room; readonly count: number } | undefined;
   function remarkCount(of: Room) {
-    if (counted?.room !== of) counted = { room: of, count: animationAdvice(of).length };
+    if (counted?.room !== of) counted = { room: of, count: animationAdvice(of, ROBOT_BODY).length };
     return counted.count;
   }
 
@@ -1091,6 +1254,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     heads.style.minHeight = `${RULER + Math.max(1, rows().length) * ROW + 4}px`;
   }
 
+  let lastTab: string | undefined;
   function render() {
     if (!on) return;
     budget.refresh();
@@ -1103,6 +1267,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     fitTimeline();
     // A first target, another object, a robot track: what the animation shows changed, the view follows.
     if (editor.editing && subjectKey() !== framedKey) applyView();
+    // A gesture being made is shown on R-01 by the pane « Robot »: leaving the pane puts the robot
+    // at rest (once: a gesture the previewed clip plays meanwhile is not cut).
+    if (tab !== 'robot' && lastTab === 'robot') robotPane.rest();
+    lastTab = tab;
     if (tab === 'behaviours') behavioursPane.render();
     else if (tab === 'robot') robotPane.render();
     else if (tab === 'logic') logicPane.render();
@@ -1116,6 +1284,11 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const editing = editor.editing;
     const current = room();
     const session = lab.session();
+    // Back to editing some other way than « Arrêter et écrire »: the recording is dropped, and said.
+    if (editing && take) {
+      cancelRecording();
+      report('Enregistrement du trajet abandonné : rien n’est écrit.');
+    }
     if (shell.dataset.animate !== (editing ? 'edit' : 'test')) {
       shell.dataset.animate = editing ? 'edit' : 'test';
       testOpen = false;
@@ -1352,6 +1525,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     }
     if (foldedLibrary && shell.hasAttribute('data-hide-left')) foldLibrary(false);
     foldedLibrary = false;
+    robotPane.rest();
+    cancelRecording();
     on = false;
     clearInterval(poll);
     poll = 0;
@@ -1408,6 +1583,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       clearTimeout(guideTimer);
       timeline.dispose();
       budget.dispose();
+      for (const fields of paletteFields) fields.dispose();
       dock.replaceChildren();
       viewBar.remove();
       libraryRoot.replaceChildren();

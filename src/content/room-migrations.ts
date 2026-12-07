@@ -373,8 +373,64 @@ function toV47(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 47 };
 }
 
+/**
+ * v47 → v48 (docs/36 § 12, ADR 0112): gestures of R-01 made by the author (`animations.gestures`)
+ * and the robot action `gesture`. Only optional data is added: the document is unchanged.
+ */
+function toV48(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 48 };
+}
+
+/**
+ * v48 → v49 (docs/36 § 12.6): a gesture key may name a sound heard when the gesture reaches it.
+ * Only optional data is added: the document is unchanged.
+ */
+function toV49(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 49 };
+}
+
+/**
+ * v49 → v50 (docs/36 § 12.8): « Réagir » offers ten more moods of R-01. Only new values are
+ * allowed: the document is unchanged.
+ */
+function toV50(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 50 };
+}
+
+/**
+ * v50 → v51 (docs/36 § 12.9): a gesture key may shut R-01's eyes (`eyes`, 0 to 100 %). A new
+ * optional channel: the document is unchanged.
+ */
+function toV51(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 51 };
+}
+
+/**
+ * v51 → v52 (docs/53 § 7.5 bis): a room may fix its palette (`palette`, the colours its objects
+ * should share). New and optional: the document is unchanged.
+ */
+function toV52(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 52 };
+}
+
+/**
+ * v52 → v53 (docs/36 § 12.6): a gesture key's sound may be quieter (`volume`, 10 to 100 %). New
+ * and optional: the document is unchanged.
+ */
+function toV53(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 53 };
+}
+
+/**
+ * v53 → v54 (docs/39 § 10.3): an animation may say where R-01 is supposed to be when it starts
+ * (`robotFrom`, read by the Studio only). New and optional: the document is unchanged.
+ */
+function toV54(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 54 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47, toV48, toV49, toV50, toV51, toV52, toV53, toV54] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -434,6 +490,13 @@ function upgrade(document: Record<string, unknown>) {
  * v44 → v45 adds threads of discussion and named blocks to terminal programs (docs/49).
  * v45 → v46 adds the cartoon messenger themes of a terminal session (docs/50).
  * v46 → v47 adds the design resource profile of the level (docs/51).
+ * v47 → v48 adds the gestures of R-01 (docs/36 § 12).
+ * v48 → v49 adds the sounds of gesture keys (docs/36 § 12.6).
+ * v49 → v50 adds ten moods to « Réagir » (docs/36 § 12.8).
+ * v50 → v51 adds the eyes channel of gesture keys (docs/36 § 12.9).
+ * v51 → v52 adds the palette an author may fix for the level (docs/53 § 7.5 bis).
+ * v52 → v53 adds the volume of a gesture key's sound (docs/36 § 12.6).
+ * v53 → v54 adds the start of R-01 an animation supposes, for the Studio (docs/39 § 10.3).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {

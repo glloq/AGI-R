@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
 import { roomSchema } from '../src/content/room-migrations';
-import { headSight } from '../src/runtime/head-sight';
+import { aimToward, headSight } from '../src/runtime/head-sight';
+import { pickHit } from '../src/runtime/editor-pick';
 import { robotLampEmitter } from '../src/runtime/lighting';
 import { AIM, clampAim, REST_AIM } from '../src/runtime/robot-body';
 import { World } from '../src/runtime/world';
@@ -46,4 +47,35 @@ it('l’action « aim » tourne la tête, la lampe suit, l’instantané la gard
   expect(World.restore(room, { ...old, body: body as typeof old.body })?.body.aim).toEqual(REST_AIM);
   // An aim beyond the limits is refused on restore.
   expect(World.restore(room, { ...old, body: { ...old.body, aim: [3, 0, 0] } })).toBeUndefined();
+});
+
+it('viser un point : l’inverse exact de la ligne de visée, et le point touché sur la boîte la plus proche', () => {
+  let seed = 3;
+  const next = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let i = 0; i < 200; i++) {
+    const player = [next() * 4 - 2, next(), next() * 4 - 2];
+    const heading = next() * 8 - 4;
+    const head = next() * 0.08 - 0.08;
+    const target = [player[0]! + next() * 6 - 3, player[1]! + next() * 2 - 0.5, player[2]! + next() * 6 - 3];
+    const [yaw, pitch] = aimToward(player, heading, head, target);
+    expect(Math.abs(yaw)).toBeLessThanOrEqual(Math.PI);
+    const sight = headSight(player, heading, head, [yaw, pitch, 0]);
+    const to = target.map((value, axis) => value - sight.eye[axis]!);
+    const distance = Math.hypot(...to);
+    close(sight.direction, to.map(value => value / distance));
+  }
+  // Straight ahead: heading 0 looks toward −Z; a point to the left (−X) is a positive yaw.
+  const [ahead] = aimToward([0, 0, 0], 0, 0, [0, 0.34, -2]);
+  expect(ahead).toBeCloseTo(0, 9);
+  expect(aimToward([0, 0, 0], 0, 0, [-1, 0.34, -1])[0]).toBeCloseTo(Math.PI / 4, 9);
+  expect(aimToward([0, 0, 0], 0, 0, [0, 1.34, -1])[1]).toBeCloseTo(Math.PI / 4, 9);
+  // The nearest box hit, with the point on its face; nothing hit: none.
+  const entities = [
+    { id: 'far', position: [0, 0.5, -5], size: [1, 1, 1] },
+    { id: 'near', position: [0, 0.5, -2], size: [1, 1, 1] },
+  ] as unknown as Parameters<typeof pickHit>[0]['entities'];
+  const hit = pickHit({ entities }, [0, 0.5, 0], [0, 0, -1])!;
+  expect(hit.entity.id).toBe('near');
+  close(hit.point, [0, 0.5, -1.5]);
+  expect(pickHit({ entities }, [0, 0.5, 0], [0, 0, 1])).toBeUndefined();
 });

@@ -130,7 +130,8 @@ test('les textures importées avant le WebP sont optimisées une fois, sans chan
   }));
   await page.evaluate(async records => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('agi-r-assets', 3);
+      // At its current version (the page opened it): the Meshs atelier's stores came after v3.
+      const request = indexedDB.open('agi-r-assets');
       request.onupgradeneeded = () => {
         for (const name of ['kit-packs', 'textures', 'models']) if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name);
       };

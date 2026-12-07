@@ -1,5 +1,9 @@
+import { robotStartOf } from './robot-start';
 import { properties, type AnimationTarget } from './properties';
 import type { AnimationClip, Animations } from './schema';
+import { gestureDuration } from './gesture';
+import type { Step } from '../reactions';
+import { roomObstacles, routeBlocks, standsIn, type SolidLike } from './robot-route-check';
 
 /**
  * What an author should know about the animations of a room, said in their words, each remark
@@ -7,28 +11,38 @@ import type { AnimationClip, Animations } from './schema';
  * room with remarks saves and plays. They are the silent cases: an animation nothing starts, a
  * solid that turns at the picture while its obstacle stays put.
  */
-export type AdviceKind = 'never-starts' | 'no-start-wire' | 'nothing-played' | 'solid-turn' | 'solid-hidden';
+export type AdviceKind = 'never-starts' | 'no-start-wire' | 'nothing-played' | 'solid-turn' | 'solid-hidden' | 'gesture-cut' | 'out-of-reach' | 'route-blocked' | 'start-inside';
 
 export interface AnimationAdvice {
   readonly kind: AdviceKind;
   readonly clip: string;
   /** The track to open, when the remark is about one. */
   readonly track?: string;
-  /** The block of the wiring the remark is about (the controller left without a start). */
+  /** The object the remark is about: the block of the wiring left without a start, or the object in the way of a route. */
   readonly entity?: string;
+  /** The action of the robot track the remark is about (its index in the track). */
+  readonly action?: number;
   /** What happens, as the author would say it. */
   readonly text: string;
   /** The gesture that settles it. */
   readonly fix: string;
 }
 
-type EntityLike = AnimationTarget & { readonly label: string; readonly mechanism?: { readonly type: string; readonly clip?: string } | undefined };
+type EntityLike = AnimationTarget & {
+  readonly label: string; readonly mechanism?: { readonly type: string; readonly clip?: string } | undefined; readonly position?: readonly number[];
+  readonly size?: readonly number[]; readonly shape?: string | undefined; readonly mesh?: { readonly robot?: boolean | undefined } | undefined;
+};
 interface RoomLike {
+  readonly spawn?: readonly number[];
+  /** Reactions: the objects their mouvements move are no fixed obstacle for the route. */
+  readonly reactions?: readonly { readonly do: readonly Step[] }[] | undefined;
   readonly entities: readonly EntityLike[];
   readonly links: readonly { readonly from: string; readonly to: string; readonly input?: string | undefined }[];
   readonly animations?: Animations | undefined;
 }
 
+/** Seconds as the author reads them (decimal comma, to the hundredth). */
+const round = (seconds: number) => String(Math.round(seconds * 100) / 100).replace('.', ',');
 const quoted = (labels: readonly string[]) => labels.map(label => `« ${label} »`).join(', ');
 /** Opacity under which a visual counts as hidden. */
 const UNSEEN = 0.05;
@@ -53,12 +67,77 @@ function hides(track: Extract<AnimationClip['tracks'][number], { type: 'keys' }>
   return false;
 }
 
-/** The remarks on the animations of a room, clip by clip in document order. */
-export function animationAdvice(room: RoomLike): AnimationAdvice[] {
+/**
+ * Gestures of R-01 cut short on a robot track (docs/36 § 12.7): a gesture, or a reaction of the
+ * same weight (all but « surprise »), that comes before the gesture before it has ended replaces
+ * it. Only between two actions with nothing that holds the track in between (« Aller à »,
+ * « Tourner » wait for the robot): there the times on the track are the times played.
+ */
+function cutGestures(track: Extract<AnimationClip['tracks'][number], { type: 'robot' }>, gestures: NonNullable<Animations['gestures']>) {
+  const cuts: { gesture: string; by: string; end: number; at: number }[] = [];
+  let open: { gesture: string; end: number } | undefined;
+  for (const action of [...track.actions].sort((a, b) => a.t - b.t)) {
+    if (action.do === 'goto' || action.do === 'turn') { open = undefined; continue; }
+    const cutter = action.do === 'gesture' ? gestures.find(item => item.id === action.gesture)?.label ?? action.gesture
+      : action.do === 'react' && action.mood !== 'surprise' ? `la réaction « ${action.mood} »` : undefined;
+    if (cutter === undefined) continue;
+    if (open && action.t < open.end - 1e-6) cuts.push({ gesture: open.gesture, by: action.do === 'gesture' ? `« ${cutter} »` : cutter, end: open.end, at: action.t });
+    const made = action.do === 'gesture' ? gestures.find(item => item.id === action.gesture) : undefined;
+    open = made ? { gesture: made.label, end: action.t + gestureDuration(made) } : undefined;
+  }
+  return cuts;
+}
+
+/**
+ * What the robot remarks need to know of R-01 (runtime/robot.ts, `robotDimensions`, and the step
+ * of runtime/terrain.ts): metres. Without the body (`radius`, `height`, `step`), routes are not read.
+ */
+export interface RobotReach {
+  readonly reach: number;
+  readonly eyeHeight: number;
+  readonly radius?: number;
+  readonly height?: number;
+  readonly step?: number;
+}
+
+/**
+ * « Actionner » out of reach on a robot track (docs/39 § 10.3): where the route of the track leaves
+ * R-01 when the action comes (the start, then each « Aller à » destination, in the track's order),
+ * the object is further from its eye than its arm reaches. The game refuses it there. The robot
+ * stops before a solid destination, so a destination on the object itself is taken as reached.
+ */
+function outOfReach(start: readonly number[], track: Extract<AnimationClip['tracks'][number], { type: 'robot' }>, entities: ReadonlyMap<string, EntityLike>, robot: RobotReach) {
+  const far: { t: number; label: string; distance: number; index: number }[] = [];
+  let here: readonly [number, number] = [start[0]!, start[2]!];
+  let target: string | undefined;
+  for (const [action, index] of track.actions.map((item, at) => [item, at] as const).sort(([a], [b]) => a.t - b.t)) {
+    if (action.do === 'goto') {
+      here = action.to;
+      // « Objet sélectionné » writes the object's place, to the centimetre.
+      target = [...entities.values()].find(entity => entity.position && Math.abs(entity.position[0]! - action.to[0]) <= 0.006 && Math.abs(entity.position[2]! - action.to[1]) <= 0.006)?.id;
+      continue;
+    }
+    if (action.do !== 'interact' || action.entity === target) continue;
+    const entity = entities.get(action.entity);
+    if (!entity?.position) continue;
+    const distance = Math.hypot(entity.position[0]! - here[0], entity.position[1]! - (start[1]! + robot.eyeHeight), entity.position[2]! - here[1]);
+    if (distance > robot.reach + 1e-6) far.push({ t: action.t, label: entity.label, distance, index });
+  }
+  return far;
+}
+
+/**
+ * The remarks on the animations of a room, clip by clip in document order. With `robot`, the
+ * actions of R-01 that its route leaves out of reach are said too (the editor knows the robot).
+ */
+export function animationAdvice(room: RoomLike, robot?: RobotReach): AnimationAdvice[] {
   const animations = room.animations;
   if (!animations) return [];
   const entities = new Map(room.entities.map(entity => [entity.id, entity]));
   const started = startedByClips(animations);
+  // The fixed solids a route may cross (only when the editor gave the robot's body).
+  const body = robot?.radius !== undefined && robot.height !== undefined && robot.step !== undefined ? { radius: robot.radius, height: robot.height, step: robot.step } : undefined;
+  const obstacles = body && room.spawn ? roomObstacles({ ...room, spawn: room.spawn, entities: room.entities.filter((entity): entity is EntityLike & SolidLike => entity.position !== undefined && entity.size !== undefined) }, body) : undefined;
   const advice: AnimationAdvice[] = [];
   for (const clip of animations.clips) {
     const name = `« ${clip.label} »`;
@@ -86,6 +165,50 @@ export function animationAdvice(room: RoomLike): AnimationAdvice[] {
           kind: 'no-start-wire', clip: clip.id, entity: controllers[0]!.id,
           text: `${name} a un contrôleur (${quoted(controllers.map(entity => entity.label))}), mais aucun signal n’arrive sur « Démarrer » : elle ne jouera jamais.`,
           fix: 'Reliez « Démarrer » à un bouton ou à un capteur, ou cochez « Démarre avec le niveau ».',
+        });
+      }
+    }
+    for (const track of live) {
+      if (track.type !== 'robot' || !animations.gestures?.length) continue;
+      for (const cut of cutGestures(track, animations.gestures)) {
+        advice.push({
+          kind: 'gesture-cut', clip: clip.id, track: track.id,
+          text: `Dans ${name}, le geste « ${cut.gesture} » est coupé à ${round(cut.at)} s par ${cut.by} : il durerait jusqu’à ${round(cut.end)} s.`,
+          fix: `Placez l’action suivante à ${round(cut.end)} s ou plus tard, ou raccourcissez « ${cut.gesture} » (volet « Robot » › Gestes › Durée).`,
+        });
+      }
+    }
+    for (const track of live) {
+      if (track.type !== 'robot' || !robot || !room.spawn) continue;
+      for (const far of outOfReach(robotStartOf(clip, room.spawn).position, track, entities, robot)) {
+        advice.push({
+          kind: 'out-of-reach', clip: clip.id, track: track.id, action: far.index,
+          text: `Dans ${name}, à ${round(far.t)} s, R-01 actionne « ${far.label} » à ${round(far.distance)} m de son œil, là où son trajet le mène : il n’atteint qu’à ${round(robot.reach)} m, l’action sera refusée.`,
+          fix: `« Approcher » place un « Aller à » sur « ${far.label} » juste avant ; ou posez-le vous-même (volet « Robot » › « Objet sélectionné »).`,
+        });
+      }
+    }
+    // A supposed start inside a fixed solid: the route and the remarks start where R-01 cannot be.
+    const robotTrack = live.find(track => track.type === 'robot');
+    const inside = clip.robotFrom && robotTrack && obstacles ? standsIn(clip.robotFrom.at, obstacles, body!.radius) : undefined;
+    if (inside) {
+      advice.push({
+        kind: 'start-inside', clip: clip.id, track: robotTrack!.id, entity: inside.id,
+        text: `Le départ supposé de R-01 dans ${name} est dans « ${inside.label} » : il ne peut pas s’y trouver, le trajet dessiné et les remarques partent d’un point faux.`,
+        fix: `« Devant l’objet » le pose devant « ${inside.label} », tourné vers lui ; ou réglez X et Z (volet « Robot » › Départ supposé).`,
+      });
+    }
+    for (const track of live) {
+      if (track.type !== 'robot' || !obstacles || !room.spawn) continue;
+      for (const block of routeBlocks(robotStartOf(clip, room.spawn).position, track, obstacles, body!)) {
+        advice.push({
+          kind: 'route-blocked', clip: clip.id, track: track.id, action: block.index, entity: block.entity,
+          text: block.inside
+            ? `Dans ${name}, à ${round(block.t)} s, la destination de « Aller à » est dans « ${block.label} » : R-01 ne l’atteindra pas, il attendra la fin de sa patience.`
+            : `Dans ${name}, à ${round(block.t)} s, « Aller à » mène R-01 tout droit à travers « ${block.label} » : il s’y arrêtera et attendra la fin de sa patience.`,
+          fix: block.inside
+            ? `Déplacez la destination hors de « ${block.label} » (glissez son piquet dans la vue, ou « Dans la vue »).`
+            : `« Contourner » ajoute un « Aller à » par le coin de « ${block.label} » juste avant ; ou glissez la destination dans la vue.`,
         });
       }
     }

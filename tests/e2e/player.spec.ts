@@ -284,6 +284,17 @@ test('ouvre le Lab directement en édition avec edit=1', async ({ page }) => {
   await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('ouvre le Lab directement dans un atelier avec atelier=… ; un nom inconnu est signalé', async ({ page }) => {
+  await page.goto('./?page=studio&scene=reveil&atelier=meshs');
+  await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-mesh-dock]')).toBeVisible();
+  await page.goto('./?page=studio&scene=reveil&atelier=animer');
+  await expect(page.locator('[data-animate-mode]')).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('./?page=studio&scene=reveil&atelier=constructor');
+  await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-edit-status]')).toContainText('Atelier « constructor » inconnu');
+});
+
 test('page joueur : pas de bouton d’exposition ; le clic droit allume la lampe du robot, sans bouger la caméra', async ({ page }) => {
   await page.goto('./?page=jouer&scene=reveil');
   const canvas = page.locator('canvas[data-robot-model]');

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 47,
+  "schemaVersion": 54,
   "id": "annex",
   "title": "Annexe de liaison",
   "spawn": [0,0,1.1],

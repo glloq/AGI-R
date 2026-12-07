@@ -292,7 +292,7 @@ export class ReactionPosing {
     const shown: Room = { ...room, reactions: (room.reactions ?? []).map((item, at) => (at === index ? reaction! : item)) };
     const made = reactionClips(shown);
     const mine = made.clips.filter(clip => clip.id.startsWith(`~r${index}-`));
-    const animations = { clips: [...(room.animations?.clips ?? []), ...mine], cameras: [...(room.animations?.cameras ?? []), ...made.cameras] };
+    const animations = { ...room.animations, clips: [...(room.animations?.clips ?? []), ...mine], cameras: [...(room.animations?.cameras ?? []), ...made.cameras] };
     this.preview = new AnimationPreview({ ...shown, animations });
     const timeline = reactionTimeline(reaction.do, room.motions ?? []);
     let shot: { clip: string; local: number } | undefined;

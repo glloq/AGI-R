@@ -1,5 +1,7 @@
 import { properties, type AnimationValue, type PropertyId } from './properties';
-import { ANIMATION_LIBRARY_VERSION, ANIMATION_LIMITS, type AnimationCamera, type AnimationClip, type AnimationEvent, type AnimationLibrary, type Animations, type AnimationTrack, type Stagger } from './schema';
+import { GESTURE_LIMITS, type RobotGesture } from './gesture';
+import { gestureIdOf } from './gesture-edit';
+import { ANIMATION_LIBRARY_VERSION, ANIMATION_LIMITS, type AnimationCamera, type AnimationClip, type AnimationEvent, type AnimationLibrary, type Animations, type AnimationTrack, type RobotAction, type Stagger } from './schema';
 
 /**
  * Editing operations of the Studio on animation data. Pure functions: each returns a new value
@@ -467,7 +469,8 @@ export function removeEntityReferences(animations: Animations, gone: ReadonlySet
     return tracks.length === clip.tracks.length && tracks.every((track, index) => track === clip.tracks[index]) ? clip : { ...clip, tracks };
   });
   const cameras = animations.cameras.map(camera => (camera.follow !== undefined && gone.has(camera.follow) ? { ...camera, follow: undefined } : camera));
-  return { clips, cameras };
+  // The rest (gestures of R-01) goes through unchanged.
+  return { ...animations, clips, cameras };
 }
 
 /** Gives the tracks of one entity to another (« réattribuer » before deleting, or after replacing an object). */
@@ -482,7 +485,7 @@ export function reassignEntity(animations: Animations, from: string, to: string)
       return track;
     }),
   }));
-  return { clips, cameras: animations.cameras.map(camera => (camera.follow === from ? { ...camera, follow: to } : camera)) };
+  return { ...animations, clips, cameras: animations.cameras.map(camera => (camera.follow === from ? { ...camera, follow: to } : camera)) };
 }
 
 /**
@@ -570,8 +573,12 @@ export function setTargets(clip: AnimationClip, track: string, targets: readonly
 
 // ---- Library ------------------------------------------------------------------------------------
 
-/** The chosen clips (all when none is given) with the cameras and the clips they need, as an exchange file. */
-export function exportLibrary(animations: Animations | undefined, ids?: readonly string[]): AnimationLibrary {
+/**
+ * The chosen clips (all when none is given) with the cameras, the clips and the gestures of R-01
+ * they need, as an exchange file. `gestures` adds gestures by id (a gesture exported alone); a
+ * whole room's export (no `ids`) carries all its gestures.
+ */
+export function exportLibrary(animations: Animations | undefined, ids?: readonly string[], gestures: readonly string[] = []): AnimationLibrary {
   const all = animations?.clips ?? [];
   const wanted = new Set(ids ?? all.map(clip => clip.id));
   // A clip brings the clips it plays or waits for.
@@ -587,10 +594,16 @@ export function exportLibrary(animations: Animations | undefined, ids?: readonly
   }
   const clips = all.filter(clip => wanted.has(clip.id));
   const used = new Set(clips.flatMap(clip => clip.tracks.flatMap(track => (track.type === 'camera' ? track.shots.map(shot => shot.camera) : []))));
-  return { kind: 'agi-r-animations', version: ANIMATION_LIBRARY_VERSION, clips: structuredClone(clips), cameras: structuredClone((animations?.cameras ?? []).filter(camera => used.has(camera.id))) };
+  const played = new Set([...gestures, ...clips.flatMap(clip => clip.tracks.flatMap(track => (track.type === 'robot' ? track.actions.flatMap(action => (action.do === 'gesture' ? [action.gesture] : [])) : [])))]);
+  const carried = (animations?.gestures ?? []).filter(gesture => ids === undefined || played.has(gesture.id));
+  return {
+    kind: 'agi-r-animations', version: ANIMATION_LIBRARY_VERSION, clips: structuredClone(clips),
+    cameras: structuredClone((animations?.cameras ?? []).filter(camera => used.has(camera.id))),
+    gestures: structuredClone(carried),
+  };
 }
 
-export interface ImportReport { readonly clips: string[]; readonly cameras: string[]; readonly dropped: string[]; readonly retargeted: number }
+export interface ImportReport { readonly clips: string[]; readonly cameras: string[]; readonly gestures: string[]; readonly dropped: string[]; readonly retargeted: number }
 
 /**
  * Adds the clips and cameras of a library to a room. Ids already taken are renamed (references
@@ -614,6 +627,20 @@ export function importLibrary(animations: Animations | undefined, library: Anima
     cameraNames.set(camera.id, id);
   }
   const dropped: string[] = [];
+  // Gestures of R-01: renamed when taken, never more than a room holds (the rest is reported).
+  const gestureIds = new Set((current.gestures ?? []).map(gesture => gesture.id));
+  const gestureNames = new Map<string, string>();
+  const gestures: RobotGesture[] = [];
+  for (const gesture of library.gestures) {
+    if ((current.gestures?.length ?? 0) + gestures.length >= GESTURE_LIMITS.gestures) {
+      dropped.push(`geste « ${gesture.label} » (la salle a déjà ${GESTURE_LIMITS.gestures} gestes)`);
+      continue;
+    }
+    const id = gestureIdOf(gesture.id, gestureIds);
+    gestureIds.add(id);
+    gestureNames.set(gesture.id, id);
+    gestures.push({ ...structuredClone(gesture), id });
+  }
   let retargeted = 0;
   const substitutes = fallback.filter(id => known.has(id));
   const clips = library.clips.map(clip => {
@@ -641,8 +668,16 @@ export function importLibrary(animations: Animations | undefined, library: Anima
         return events.length ? [{ ...track, events }] : drop('références absentes');
       }
       if (track.type === 'robot') {
-        const actions = track.actions.filter(action => action.do !== 'interact' || known.has(action.entity));
-        return actions.length ? [{ ...track, actions }] : drop('objet absent de la salle');
+        // A gesture comes from the file (renamed with it) or is already in the room under its id.
+        const actions = track.actions.flatMap((action): RobotAction[] => {
+          if (action.do === 'interact') return known.has(action.entity) ? [action] : [];
+          if (action.do !== 'gesture') return [action];
+          const named = gestureNames.get(action.gesture);
+          if (named) return [{ ...action, gesture: named }];
+          return library.gestures.every(gesture => gesture.id !== action.gesture) && current.gestures?.some(gesture => gesture.id === action.gesture) ? [action] : [];
+        });
+        if (actions.length < track.actions.length) dropped.push(`${clip.label} › ${trackTitle(track)} : ${track.actions.length - actions.length} action(s) sans objet ou sans geste ici`);
+        return actions.length ? [{ ...track, actions }] : [];
       }
       return [track];
     });
@@ -651,8 +686,8 @@ export function importLibrary(animations: Animations | undefined, library: Anima
   });
   const cameras = library.cameras.map(camera => ({ ...camera, id: cameraNames.get(camera.id)!, ...(camera.follow !== undefined && camera.follow !== 'robot' && !known.has(camera.follow) ? { follow: undefined } : {}) }));
   return {
-    animations: { clips: [...current.clips, ...clips], cameras: [...current.cameras, ...cameras] },
-    report: { clips: clips.map(clip => clip.id), cameras: cameras.map(camera => camera.id), dropped, retargeted },
+    animations: { ...current, clips: [...current.clips, ...clips], cameras: [...current.cameras, ...cameras], ...(gestures.length ? { gestures: [...(current.gestures ?? []), ...gestures] } : {}) },
+    report: { clips: clips.map(clip => clip.id), cameras: cameras.map(camera => camera.id), gestures: gestures.map(gesture => gesture.id), dropped, retargeted },
   };
 }
 
@@ -678,5 +713,27 @@ export function removeCamera(animations: Animations, id: string): Animations {
       return shots.length === track.shots.length ? [track] : shots.length ? [{ ...track, shots }] : [];
     }),
   }));
-  return { clips, cameras: animations.cameras.filter(camera => camera.id !== id) };
+  return { ...animations, clips, cameras: animations.cameras.filter(camera => camera.id !== id) };
+}
+
+/**
+ * A key of a keys track with one component of its value set from the curves (docs/39 § 10.5):
+ * `value` taken to the property's step (`fine`: a tenth of it) and within its bounds. A number
+ * value has the one component 0; a vector, one per axis. Booleans and colours are not drawn as
+ * curves: such a key comes back as it was. Time and arrival stay. Pure.
+ */
+export function setKeyComponent<K extends { readonly v: AnimationValue }>(key: K, property: PropertyId, component: number, value: number, fine = false): K {
+  const { min = -Infinity, max = Infinity, step: base = 0.01 } = properties[property];
+  const step = fine ? base / 10 : base;
+  // Not a number (a pointer gone wild): nothing changes.
+  if (!Number.isFinite(value)) return key;
+  const stepped = Math.round(value / step) * step;
+  const next = Math.round(Math.min(max, Math.max(min, stepped)) * 1e6) / 1e6 || 0;
+  if (typeof key.v === 'number') return component === 0 ? { ...key, v: next } : key;
+  if (Array.isArray(key.v) && component >= 0 && component < key.v.length) {
+    const v = [...key.v];
+    v[component] = next;
+    return { ...key, v };
+  }
+  return key;
 }

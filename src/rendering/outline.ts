@@ -93,13 +93,13 @@ export function outlineNormals(geometry: BufferGeometry) {
 const SHELL: ReadonlySet<Entity['structure']> = new Set(['wall', 'floor', 'ceiling', 'lintel', 'pillar'] as const);
 /**
  * Whether the visual of an entity is outlined: every object, that is neither the shell, nor a
- * marking, nor a trigger volume, nor bare masonry. A plain block without model nor mechanism is
- * masonry: rooms older than the plan build their walls, floors and partitions with such blocks,
+ * marking, nor a trigger volume, nor bare masonry. A plain block without model (of the kit or
+ * imported) nor mechanism is masonry: rooms older than the plan build their walls, floors and partitions with such blocks,
  * laid flush against each other.
  */
-export const outlinedEntity = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'shape' | 'size'>) =>
+export const outlinedEntity = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'importedModel' | 'shape' | 'size'>) =>
   !SHELL.has(entity.structure) && entity.mechanism?.type !== 'decal' && entity.mechanism?.type !== 'zone' &&
-  (entity.mechanism !== undefined || kitAssetFor(entity) !== 'block');
+  (entity.mechanism !== undefined || entity.importedModel !== undefined || kitAssetFor(entity) !== 'block');
 
 /** A material that takes ink: lit (neither a screen nor a beam), opaque and written in the depth buffer. */
 const inkedOne = (material: Material) => needsLights(material) && !material.transparent && material.depthWrite;

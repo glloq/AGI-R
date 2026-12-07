@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Vector3 } from 'three';
+import { PerspectiveCamera, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { levelNeeds } from '../content/level-needs';
 import { adaptiveResolutionAllowed } from '../content/engine-settings';
 import { ResolutionGovernor } from '../core/resolution-governor';
@@ -44,12 +44,19 @@ import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForAction, cueForSignal } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
-import { bodyOnly, EDGE_DROP, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
+import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
+import { gestureDuration, gesturePose, gestureSounds } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
 
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 /** At rest, the loop only sleeps when the next pass is further than this (ms): a refresh of the screen. */
 const REST_SLEEP_MIN = 17;
+/** B2: a console speaking closer than this to the robot (m) makes it listen (docs/36 § 6.1). */
+const LISTEN_DISTANCE = 3;
+/** S3: a marking revealed closer than this to the robot (m) makes it curious (docs/36 § 6.5). */
+const CURIOUS_DISTANCE = 3;
+/** T10: travel (m) after which the robot's darkness is looked at again (a few rays per light). */
+const DARK_STEP = 0.1;
 /** How long the pivot of the edit camera stays after the camera stopped moving (ms). */
 const PIVOT_LINGER = 1000;
 
@@ -77,6 +84,8 @@ export function startSession(
      * whether the machine holds the profile of a first launch (docs/engine/21).
      */
     onInterval?: (interval: number | undefined, rate: number) => void;
+    /** Studio test: R-01 starts here instead of the room's start (`World.placeRobot`, heading in radians). */
+    start?: { readonly x: number; readonly z: number; readonly heading: number };
   } = {},
 ) {
   const loadingStarted = performance.now();
@@ -84,6 +93,8 @@ export function startSession(
   const world = input instanceof World ? input : new World(input);
   /** A world made here is released with the session (its terminals unsubscribe from its bus). */
   const ownsWorld = !(input instanceof World);
+  // Before anything reads where R-01 is, and before the initial snapshot of the replay log.
+  if (options.start) world.placeRobot(options.start.x, options.start.z, options.start.heading);
   // The level's own loading screen, known from its first load (docs/33 § 5): before the first frame.
   const levelScreen = world.room.settings?.loading;
   if (levelScreen) {
@@ -203,6 +214,11 @@ export function startSession(
   /** One lean of the head (radians, about 9°). */
   const LEAN_STEP = 0.16;
   let unavailable = false;
+  /**
+   * The view's renderer is lent to another scene (atelier Meshs, docs/53 § 11): the room keeps its
+   * state but neither simulates nor draws, and no second WebGL context exists.
+   */
+  let lent = false;
   let paused = false;
   let awaitingRestore = false;
   let nextUpdate = 0;
@@ -235,6 +251,8 @@ export function startSession(
   const queue: WorldAction[] = [];
   /** Actions the UI needed to resolve at once (terminal answers), applied before the next tick. */
   const applied: WorldAction[] = [];
+  /** Who wants to know each player action the world applied in a tick, and its result (the Studio's « Enregistrer le trajet »). */
+  const actionListeners = new Set<(action: WorldAction, result: ReturnType<World['apply']>) => void>();
   const initial = world.snapshot();
   const log: ReplayEntry[] = [];
   const LOG_LIMIT = 20000;
@@ -250,9 +268,31 @@ export function startSession(
   const moods = !options.editable && !options.autopilot && !(options.continuous ?? false);
   const mood = new RobotMood({ idleDelay: idleDelay(world.room.settings), reduced: reducedAnimations() }, seconds());
   let moodPose: MoodPose | undefined;
+  /** Edit mode: a pose of R-01 shown by the Studio (a gesture being made), over the mood. */
+  let editPose: MoodPose | undefined;
   const react = (reaction: Reaction | undefined, towards?: number) => {
     if (moods && reaction && !firstPerson) mood.react(reaction, seconds(), towards);
   };
+  /** An author's gesture asked by an animation or a reaction (docs/36 § 12); unknown ids do nothing. */
+  const gesture = (id: string) => {
+    if (!moods || firstPerson) return;
+    const made = world.room.animations?.gestures?.find(item => item.id === id);
+    if (made) mood.perform({ id, seconds: gestureDuration(made), pose: at => gesturePose(made, at), sounds: (from, to) => gestureSounds(made, from, to) }, seconds());
+  };
+  /** The gesture whose key sounds are being heard: its start, and how far they were heard. */
+  let gestureHeard: { start: number; at: number } | undefined;
+  /** Shocks of the world already shown (T6): only a new one makes the robot react. */
+  let bumpsSeen = world.bumps;
+  /** B3 played (or passed over) once the room is ready to play. */
+  let booted = false;
+  /** B1: objects within reach the robot has already looked at during this visit. */
+  const noticed = new Set<string>();
+  /**
+   * T10: where the darkness was last looked at, and the answer. Looked at again after DARK_STEP of
+   * travel; forgotten when a light or the lamp changes (the room going dark around a still robot
+   * is S2; switching the lamp off is the player's choice) and while the moods are off.
+   */
+  let shade: { x: number; z: number; lamp: boolean; dark: boolean } | undefined;
   // Browser Protocol (docs/33 § 4): only for levels that declare it, never in the editor or a
   // benchmark. Loaded on demand; events seen before the module arrives wait for it.
   type Protocol = ReturnType<typeof import('./browser-protocol').createBrowserProtocol>;
@@ -276,6 +316,27 @@ export function startSession(
       browserEvents.length = 0;
     });
   }
+  /** B2: the AI consoles of the room (when one within reach speaks, the robot listens). */
+  const roomConsoles = world.room.entities.filter(entity => entity.mechanism?.type === 'ai-console');
+  /** S2: the lights of the room (when the last one goes out, the robot is afraid). */
+  const roomLights = world.room.entities.filter(entity => entity.mechanism?.type === 'light');
+  /** B2: the head turn towards a console within LISTEN_DISTANCE that speaks now, if any. */
+  function listening() {
+    for (const entity of roomConsoles) {
+      if (!world.terminalFace(entity.id)?.speaking) continue;
+      const seen = sight(entity);
+      if (seen.distance < LISTEN_DISTANCE) return seen.towards;
+    }
+    return undefined;
+  }
+  /** Where an entity is from the robot: distance on the floor, and the head turn towards it (relative to the body). */
+  function sight(entity: Entity) {
+    const [x, , z] = world.position(entity);
+    const dx = x - world.player[0];
+    const dz = z - world.player[2];
+    const towards = Math.atan2(-dx, -dz) - world.heading;
+    return { distance: Math.hypot(dx, dz), towards: Math.atan2(Math.sin(towards), Math.cos(towards)) };
+  }
   const unsubscribe = world.events.subscribe(event => {
     if (event.kind !== 'signal') return;
     const { entity, value } = event;
@@ -288,16 +349,19 @@ export function startSession(
       sounds.tune(changed.mechanism.tones);
       note(announcementNote(world.room.id, changed));
     }
+    if (type === 'light') shade = undefined;
     if (type === 'exit' && (value === true || (typeof value === 'number' && value !== 0))) react('victory');
-    else if (changed && type && STARTLING.has(type)) {
+    else if (type === 'light' && value === false && roomLights.length && roomLights.every(light => !world.active(light.id))) {
+      // S2: the last light of the room goes out, the room is suddenly dark.
+      react('fear');
+    } else if (changed && type && STARTLING.has(type)) {
       // A door, a light or a lift moving near the robot startles it; its head turns to look.
-      const [x, , z] = world.position(changed);
-      const dx = x - world.player[0];
-      const dz = z - world.player[2];
-      if (Math.hypot(dx, dz) < 2) {
-        const towards = Math.atan2(-dx, -dz) - world.heading;
-        react('surprise', Math.atan2(Math.sin(towards), Math.cos(towards)));
-      }
+      const seen = sight(changed);
+      if (seen.distance < 2) react('surprise', seen.towards);
+    } else if (changed?.mechanism?.type === 'decal' && changed.mechanism.reveal !== 'always' && value === true) {
+      // S3: a marking the lamp or a light just revealed near the robot; it looks, head tilted.
+      const seen = sight(changed);
+      if (seen.distance < CURIOUS_DISTANCE) react('curious', seen.towards);
     }
     trace.unshift(`${entity} · ${signalText(entityById.get(entity), value)}`);
     trace.length = Math.min(trace.length, 12);
@@ -589,7 +653,7 @@ export function startSession(
    * § 9). Any input wakes it at once (`wake`), so the first image after a rest is not delayed.
    */
   function run() {
-    if (document.hidden || unavailable) return;
+    if (document.hidden || unavailable || lent) return;
     clearTimeout(sleeper);
     const wait = idle && !awake && !continuous && firstFrame === 'draw' ? clock.untilRender(performance.now()) : 0;
     if (wait > REST_SLEEP_MIN) {
@@ -630,6 +694,7 @@ export function startSession(
     view.setPivot(pivotOn && editing && now < pivotUntil);
   }
   function wake() {
+    if (lent) return;
     awake = true;
     if (sleeper === undefined) return;
     clearTimeout(sleeper);
@@ -659,7 +724,7 @@ export function startSession(
     const [yaw, pitch, roll] = world.body.aim;
     const cinematic = cinematicCamera();
     // Seen from outside, the robot is drawn: the robot view waits for the end of the shot.
-    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip }, mood: moodPose, cinematic };
+    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic };
   }
 
   const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
@@ -721,6 +786,7 @@ export function startSession(
     // A cinematic that locks the controls: the keys drive nothing (the world refuses them too).
     const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' && !terminalUi?.busy ? [-z, x] as const : [0, 0] as const);
     simulateTick(world, { drive, actions }, (action, result) => {
+      for (const listener of actionListeners) listener(action, result);
       focusPanel.result(action, result);
       if (action.type === 'mode' && result === false) {
         const why = world.modeRefusal(action.mode);
@@ -767,6 +833,7 @@ export function startSession(
     if (animation?.cues.length) {
       for (const cue of animation.cues) {
         if (cue.type === 'react') react(cue.mood);
+        else if (cue.type === 'gesture') gesture(cue.gesture);
         else if (sounds.play(cue.cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       }
     }
@@ -815,14 +882,50 @@ export function startSession(
   function updateMood() {
     const now = seconds();
     if (mood.settings.reduced !== reducedAnimations()) mood.settings = { ...mood.settings, reduced: reducedAnimations() };
+    const bumped = world.bumps === bumpsSeen ? undefined : world.bumpedBackward ? 'rear' as const : 'front' as const;
+    bumpsSeen = world.bumps;
+    if (!booted && readyToSimulate()) {
+      booted = true;
+      if (moods && !firstPerson && !paused) mood.boot(now);
+    }
     if (!moods || firstPerson || paused || !readyToSimulate()) {
       mood.input(now);
       moodPose = undefined;
+      shade = undefined;
       return;
     }
     // The edge is only looked for when the waiting moods may play (a few bodies, twice).
     const edge = mood.waiting(now) && !world.airborne && world.dropAhead() > EDGE_DROP;
-    mood.update({ now, edge, airborne: world.airborne, height: world.player[1], empty: world.body.empty });
+    mood.update({ now, edge, airborne: world.airborne, height: world.player[1], empty: world.body.empty, bumped, straining: world.straining, riding: world.riding,
+      perched: !edge && !world.airborne && world.player[1] > PERCHED_HEIGHT, listening: listening(),
+      low: world.room.battery !== undefined && world.body.level < LOW_BATTERY, incline: inclineOf(world.groundPitch()) });
+    // T10: driving from a lit place into the dark, lamp off; the neck pulls in, the head sweeps.
+    const [x, , z] = world.player;
+    if (!shade || shade.lamp !== world.body.lamp || Math.hypot(x - shade.x, z - shade.z) >= DARK_STEP) {
+      const dark = world.inDark();
+      if (dark && shade?.lamp === world.body.lamp && !shade.dark) react('dark');
+      shade = { x, z, lamp: world.body.lamp, dark };
+    }
+    // B1: standing still, an object within reach seen for the first time; the head turns to it.
+    if (!world.moving && mood.current === undefined) {
+      const { target } = targets();
+      if (target && !noticed.has(target.id)) {
+        noticed.add(target.id);
+        react('notice', sight(target).towards);
+      }
+    }
+    // Sounds of a gesture's keys as the gesture reaches them (docs/36 § 12.6): a gesture cut short
+    // by another mood hears no more.
+    const playing = mood.gesture;
+    if (playing?.play.sounds) {
+      if (gestureHeard?.start !== playing.start) gestureHeard = { start: playing.start, at: -1 };
+      const at = Math.min(now - playing.start, playing.play.seconds);
+      for (const { cue, volume } of playing.play.sounds(gestureHeard.at, at)) if (sounds.play(cue, performance.now(), volume)) {
+        expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+        expose('soundVolume', String(Math.round(sounds.lastVolume * 100)));
+      }
+      gestureHeard.at = at;
+    } else gestureHeard = undefined;
     // Lamp or projector on: the head and the neck follow the aim exactly (the beam starts there).
     const pose = mood.pose(now, world.body.aim[0]);
     moodPose = world.body.lamp || projector.on ? bodyOnly(pose) : pose;
@@ -997,6 +1100,7 @@ export function startSession(
       } else previousRenderAt = undefined;
       expose('renderState', idle ? 'idle' : 'active');
       expose('robotMood', mood.current ?? 'none');
+      expose('robotIncline', String(mood.incline));
       exposeNumbers('projectionThrow', () => projector.throwRatio.toFixed(2), projector.throwRatio);
       // The photo frame follows the view size; it is only drawn in the robot view.
       const size = view.viewSize;
@@ -1166,6 +1270,8 @@ export function startSession(
       else {
         const { target } = targets();
         if (target) activate(target);
+        // E5: nothing within reach.
+        else react('reach');
       }
     }
     if (key === 'f' && !event.repeat) queue.push({ type: 'lamp' });
@@ -1186,6 +1292,7 @@ export function startSession(
     window.addEventListener(type, () => presentActivity(), { signal, passive: true });
   }
   canvas.addEventListener('pointerdown', event => {
+    if (lent) return;
     canvas.focus();
     // Editor: right or middle button (or Shift+left on empty space) slides the view.
     const pan = editorCamera() && (event.button === 1 || event.button === 2 || (event.button === 0 && event.shiftKey));
@@ -1271,6 +1378,11 @@ export function startSession(
         ticks: tickIndex, truncated: logTruncated, initial, entries: [...log], final: world.snapshot(),
       };
     },
+    /** Each player action the world applies in a tick, with its result, until the returned function is called. */
+    onAction(listener: (action: WorldAction, result: ReturnType<World['apply']>) => void) {
+      actionListeners.add(listener);
+      return () => { actionListeners.delete(listener); };
+    },
     get diagnostics() { return latest; },
     /** What the benchmark records about the machine: GPU as reported, software rendering, canvas size. */
     get environment() {
@@ -1320,6 +1432,25 @@ export function startSession(
         previewClock.pause();
         wake();
       },
+      /**
+       * Shows R-01 in a pose of its joints (a gesture being made in « Animer »); none: back to
+       * rest. One image per change, none while the pose stays.
+       */
+      robotPose(pose?: MoodPose) {
+        if (pose === editPose) return;
+        editPose = pose;
+        // Visible to tests and diagnostics: head turn and pitch shown (degrees), or rest.
+        expose('editRobotPose', pose ? `${Math.round(pose.yaw * 180 / Math.PI)},${Math.round(pose.headPitch * 180 / Math.PI)},${Math.round(pose.headRoll * 180 / Math.PI)}` : 'rest');
+        expose('editRobotEyes', pose ? String(Math.round(pose.eyes * 100)) : 'rest');
+        drawnSignature = undefined;
+        wake();
+      },
+      /** Outlines R-01 in other poses of a gesture (« pelure d'oignon »); none: no outline. */
+      robotGhosts(poses: readonly MoodPose[]) {
+        view.setRobotGhosts(poses);
+        drawnSignature = undefined;
+        wake();
+      },
       /** Looks through a virtual camera (none: back to the editor's own camera). */
       camera(pose?: CameraPose) {
         studioCamera = pose;
@@ -1359,6 +1490,37 @@ export function startSession(
       /** Current editor focus (the point the camera turns around). */
       get focusPoint() { return focus; },
       ray: (x: number, y: number) => view.ray(x, y),
+      /**
+       * Lends the view's renderer (and its canvas) to another scene: the loop stops (no simulation,
+       * no frame) until `release`, which puts the size back and redraws the room as it was.
+       */
+      lend(): { renderer: WebGLRenderer; canvas: HTMLCanvasElement; release(): void } {
+        if (lent) throw new Error('La vue est déjà prêtée.');
+        suspend();
+        lent = true;
+        // Lent before the room's first frame (an atelier opened by its address on a slow PC): the
+        // borrowing scene is the page now, the boot screen must not stay over it. The room's first
+        // frame comes after `release`, as usual.
+        if (firstPlayableMs === undefined) reportBoot(host, { state: 'ready' });
+        const renderer = view.renderer;
+        const size = renderer.getSize(new Vector2());
+        const ratio = renderer.getPixelRatio();
+        expose('lent', 'true');
+        return {
+          renderer, canvas,
+          release() {
+            if (!lent) return;
+            lent = false;
+            renderer.setPixelRatio(ratio);
+            renderer.setSize(size.x, size.y, false);
+            renderer.setRenderTarget(null);
+            drawnSignature = undefined;
+            expose('lent', 'false');
+            run();
+          },
+        };
+      },
+      get lent() { return lent; },
       project: (point: readonly [number, number, number]) => view.project(point),
       canvas,
     },

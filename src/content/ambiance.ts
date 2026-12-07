@@ -61,13 +61,13 @@ export function setAmbiance(room: Room, entity: string, preset: AnimationPreset 
   const clips = (room.animations?.clips ?? []).filter(item => item.id !== clipId(entity));
   const entities = room.entities.filter(item => item.id !== ctrl);
   const links = room.links.filter(link => link.to !== ctrl && link.from !== ctrl);
-  if (!preset || !target) return { ...room, entities, links, animations: { clips, cameras: room.animations?.cameras ?? [] } };
+  if (!preset || !target) return { ...room, entities, links, animations: { ...room.animations, clips, cameras: room.animations?.cameras ?? [] } };
   const built = preset.build([target]);
   const clip: AnimationClip = {
     id: clipId(entity), label: `Ambiance · ${preset.label} · ${target.label}`.slice(0, 80), delay: 0, speed: 1, phase: 0, priority: 0,
     ...built, loop: built.loop === 'none' ? 'loop' : built.loop, autoplay: mode === 'always',
   };
-  const next: Room = { ...room, entities, links, animations: { clips: [...clips, clip], cameras: room.animations?.cameras ?? [] } };
+  const next: Room = { ...room, entities, links, animations: { ...room.animations, clips: [...clips, clip], cameras: room.animations?.cameras ?? [] } };
   if (mode !== 'while' || !source || !room.entities.some(item => item.id === source)) return next;
   // Backstage: the controller only exists for the signal graph; enabled and started by the object.
   const piece = createPiece(room, 'or', Number((target.position[0] + 0.3).toFixed(2)), Number((target.position[2] + 0.3).toFixed(2)));

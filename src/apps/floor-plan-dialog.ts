@@ -1,3 +1,4 @@
+import { levelPaletteFields } from './palette-fields';
 import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomRects, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
 import { interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, type Stroke, placeLamp } from '../content/floor-plan-ops';
 import { PLAN_PRESETS } from '../content/floor-plan-presets';
@@ -61,6 +62,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   const ambient = q<HTMLInputElement>('[data-plan-ambient]');
   const shadows = q<HTMLInputElement>('[data-plan-shadows]');
   const styleLights = q<HTMLInputElement>('[data-plan-style-lights]');
+  // The level's palette under the finishes' tints of the chosen room, as under every surface colour.
+  levelPaletteFields(context, () => actions.current());
   const history = new History<FloorPlan>();
   let plan: FloorPlan = singleRoomPlan();
   let mode: Tool = 'rect';
@@ -663,6 +666,9 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     const opening = door();
     const post = pillar();
     const inner = partition();
+    // « Plus… » stays open when the bar is drawn again for the same room (a tint just chosen).
+    const wasOpen = context.querySelector<HTMLDetailsElement>('details.floor-plan-more')?.open === true && context.dataset.planFor === (chosenRoom?.id ?? '');
+    context.dataset.planFor = chosenRoom?.id ?? '';
     context.replaceChildren();
     context.hidden = !selection;
     const trash = el('button', { type: 'button', className: 'icon-button', title: 'Supprimer (Suppr)', ariaLabel: 'Supprimer' }, '🗑');
@@ -682,11 +688,15 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       const lit = checkbox('Lumières', Boolean(chosenRoom.lights), 'planRoomLights', value => updateRoom(item => ({ ...item, lights: value })),
         'Lumières au plafond dans le style du thème, une pour 9 m² environ');
       const more = el('details', { className: 'floor-plan-more' }, el('summary', {}, 'Plus…'));
+      more.open = wasOpen;
       for (const [side, label] of [['floor', 'Sol'], ['ceiling', 'Plafond'], ['walls', 'Murs']] as [Side, string][]) {
         const material = el('select', { ariaLabel: `${label} : matériau` });
         material.innerHTML = materialOptions;
         material.value = chosenRoom[side].material;
         const tint = el('input', { type: 'color', value: chosenRoom[side].tint ?? '#ffffff', ariaLabel: `${label} : teinte` });
+        // A surface colour: the level's palette under it (docs/53 § 7.5 quater).
+        tint.dataset.surfaceColor = '';
+        tint.dataset.key = `plan.${side}`;
         // A finish changed by hand: the room is no longer exactly its theme.
         const set = () => updateRoom(item => {
           const custom = { ...item, [side]: { material: material.value, ...(tint.value.toLowerCase() === '#ffffff' ? {} : { tint: tint.value }) } };

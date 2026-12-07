@@ -44,6 +44,8 @@ export class SoundPlayer {
   /** Cues played since the session started (diagnostics and tests). */
   played = 0;
   lastCue: Cue | undefined;
+  /** Loudness of the last cue played, 0 to 1 (diagnostics and tests). */
+  lastVolume = 1;
 
   constructor(private readonly enabled: () => boolean) {}
 
@@ -62,19 +64,24 @@ export class SoundPlayer {
     return this.context;
   }
 
-  play(cue: Cue | undefined, now = performance.now()) {
+  /** Plays a cue at `volume` (0 to 1, full by default: a gesture key's volume, v53). */
+  play(cue: Cue | undefined, now = performance.now(), volume = 1) {
     if (!cue || !this.enabled()) return false;
     const previous = this.last.get(cue);
     if (previous !== undefined && now - previous < SAME_CUE_GAP_MS) return false;
     this.last.set(cue, now);
     this.played++;
     this.lastCue = cue;
+    const loudness = Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 1;
+    this.lastVolume = loudness;
+    // Silent: counted (diagnostics), nothing scheduled (an exponential ramp can't start at 0).
+    if (loudness === 0) return true;
     const context = this.ensure();
     if (!context || !this.master) return true;
     if (context.state === 'suspended') void context.resume().catch(() => undefined);
     const start = context.currentTime + 0.005;
-    if (cue === 'thud' || cue === 'shutter') this.noise(context, start, cue === 'thud' ? 0.18 : 0.07, cue === 'thud' ? 220 : 4000, cue === 'thud' ? 0.35 : 0.15);
-    else for (const tone of TONES[cue]) this.tone(context, start + (tone.delay ?? 0), tone);
+    if (cue === 'thud' || cue === 'shutter') this.noise(context, start, cue === 'thud' ? 0.18 : 0.07, cue === 'thud' ? 220 : 4000, (cue === 'thud' ? 0.35 : 0.15) * loudness);
+    else for (const tone of TONES[cue]) this.tone(context, start + (tone.delay ?? 0), { ...tone, gain: tone.gain * loudness });
     return true;
   }
 

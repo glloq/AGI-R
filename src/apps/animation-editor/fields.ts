@@ -90,7 +90,12 @@ export function valueEditor(key: string, property: PropertyDefinition, value: An
       input.onchange = () => change(input.checked);
       return input;
     }
-    case 'color': return colorInput(key, typeof value === 'string' ? value : '#ffffff', change, disabled);
+    case 'color': {
+      const input = colorInput(key, typeof value === 'string' ? value : '#ffffff', change, disabled);
+      // A surface colour gets the level's palette under it (palette-fields.ts); a light's does not.
+      if (property.id === 'material.color') input.dataset.surfaceColor = '';
+      return input;
+    }
     case 'number': {
       const current = typeof value === 'number' ? value : 0;
       const number = numberInput(key, current, range, change);

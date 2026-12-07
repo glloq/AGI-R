@@ -84,6 +84,8 @@ test('la coque de la salle n’a pas de contour, les objets en ont un', () => {
   // Bare masonry (a plain block, as the walls of the rooms older than the plan): no outline;
   // the same block with a mechanism is an object again.
   expect(outlinedEntity(entity('cloison', {}))).toBe(false);
+  // A block that names an imported model (Blender or the mesh workshop) is an object.
+  expect(outlinedEntity(entity('statue', { importedModel: 'statue' }))).toBe(true);
   expect(outlinedEntity(entity('bloc', { mechanism: { type: 'push-block' } as Entity['mechanism'] }))).toBe(true);
   expect(outlinedEntity(entity('marquage', { mechanism: { type: 'decal' } as Entity['mechanism'] }))).toBe(false);
   const kit = new KitLibrary();

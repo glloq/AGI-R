@@ -244,10 +244,15 @@ export function robotText(room: ReactionRoom, action: RobotCommand): string {
     case 'interact': return `R-01 actionne ${entityName(room, action.entity)}`;
     case 'grip': return 'R-01 saisit ou pose';
     case 'react': return `R-01 réagit (${robotMoodWords[action.mood]})`;
+    case 'gesture': return `R-01 fait le geste « ${room.animations?.gestures?.find(gesture => gesture.id === action.gesture)?.label ?? action.gesture} »`;
   }
   return robotActionLabels[(action as RobotCommand).do];
 }
-export const robotMoodWords = { yes: 'oui', no: 'non', answer: 'réponse', wrong: 'erreur', surprise: 'surprise', victory: 'victoire' } as const;
+export const robotMoodWords = {
+  yes: 'oui', no: 'non', answer: 'réponse', wrong: 'erreur', surprise: 'surprise', victory: 'victoire',
+  ghost: 'fausse piste', grabbed: 'objet saisi', discouraged: 'découragé', bump: 'choc', proud: 'fier',
+  reach: 'hors de portée', boot: 'démarrage', relief: 'soulagé', curious: 'curieux', fear: 'peur',
+} as const;
 
 const vectorWords = (value: readonly number[], unit: string) => value.map(item => plainNumber(Math.round(item * 100) / 100)).join(' ; ') + unit;
 

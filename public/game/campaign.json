@@ -1,7 +1,7 @@
 {
   "format": "agi-r-game",
   "version": 1,
-  "schemaVersion": 47,
+  "schemaVersion": 54,
   "campaign": {
     "id": "complexe-r01-v1",
     "title": "Complexe R-01",

@@ -67,3 +67,26 @@ test('un ascenseur s’arrête contre un solide sur sa trajectoire', () => {
   expect(liftTop(world, 'lift-cycle')).toBeGreaterThan(0.35);
   expect(world.active('lift-cycle')).toBe(false);
 });
+
+test('T9 : « riding » vaut 1 tant que l’ascenseur monte le robot immobile, 0 à l’arrêt, -1 s’il redescend avec lui (lecture seule)', () => {
+  const world = new World(elevatorRoom());
+  world.player.splice(0, 3, 1.8, 0.06, -1.1);
+  const seen: number[] = [];
+  for (let i = 0; i < 90; i++) { world.drive(0, 0, 1 / 30); seen.push(world.riding); }
+  expect(seen).toContain(1);
+  expect(seen).not.toContain(-1);
+  expect(world.player[1]).toBeCloseTo(0.9, 6);
+  expect(world.riding).toBe(0);
+  // The cyclic lift brings a rider down again.
+  const cycle = new World(elevatorRoom());
+  const pad = cycle.room.entities.find(entity => entity.id === 'lift-cycle')!;
+  const [x, , z] = cycle.position(pad);
+  cycle.player.splice(0, 3, x, 0.06, z);
+  const ways = new Set<number>();
+  for (let i = 0; i < 300; i++) { cycle.drive(0, 0, 1 / 30); ways.add(cycle.riding); }
+  expect([...ways].sort()).toEqual([-1, 0, 1]);
+  // Driving on flat ground is never a ride.
+  const flat = new World(elevatorRoom());
+  flat.player.splice(0, 3, 0, 0, 0);
+  for (let i = 0; i < 30; i++) { flat.drive(1, 0, 1 / 30); expect(flat.riding).toBe(0); }
+});

@@ -72,8 +72,9 @@ export const worldSnapshotSchema = z.strictObject({
   projector: z.optional(projectorSchema),
   /**
    * Animation players kept in the state (docs/39): status, play position, delay left, gate held
-   * and seconds waited there, gates handled up to, start order, flags; and the last inputs of the
-   * controllers (edge detection). Absent without such clips, or in older snapshots: starting state.
+   * and seconds waited there, gates handled up to, start order, flags; the last inputs of the
+   * controllers (edge detection); solids held off their clip. Absent without such clips, or in
+   * older snapshots: starting state.
    */
   animations: z.optional(z.strictObject({
     order: z.int().check(z.gte(0)),
@@ -83,6 +84,12 @@ export const worldSnapshotSchema = z.strictObject({
       o: z.int().check(z.gte(0)), f: z.int().check(z.gte(0), z.lte(31)),
     })),
     controllers: z.record(id, z.int().check(z.gte(0), z.lte(7))),
+    /**
+     * Animated solids held away from where their clips put them (an obstacle refused the move a
+     * stop, a seek or an interruption asked for): their offset. Absent when every solid is where its
+     * clip puts it, and in older snapshots.
+     */
+    held: z.optional(z.record(id, z.tuple([finite, finite, finite]))),
   })),
   /** Functional conveyors: belt speed and distance run; absent without conveyors. */
   conveyors: z.optional(z.record(id, z.strictObject({ speed: finite, travel: finite }))),

@@ -16,7 +16,7 @@ Portée :
 - Sont entourés : le décor du kit (meubles, caisses, tuyaux…), les mécanismes (interrupteurs, portes, terminaux…), les modèles importés, R-01.
 - Ne sont pas entourés :
   - la coque de la salle (`structure` = `wall`, `floor`, `ceiling`, `lintel`, `pillar`) et les finitions de mur ;
-  - la maçonnerie nue : un bloc sans modèle ni mécanisme (murs, sols et cloisons des salles antérieures au plan ; socles, mezzanines et garde-corps de la campagne) ;
+  - la maçonnerie nue : un bloc sans modèle (du kit ou importé, mesh de l'atelier compris) ni mécanisme (murs, sols et cloisons des salles antérieures au plan ; socles, mezzanines et garde-corps de la campagne) ;
   - les marquages (`decal`) et les volumes de déclenchement (`zone`) ;
   - ce qui n'est pas une matière éclairée et opaque : écrans, faisceaux, verre, objets en fondu.
 - Portent les aplats : les quatre finis du kit (peinture, mat, métal, brillant) et le corps de R-01.

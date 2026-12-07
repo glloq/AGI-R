@@ -122,7 +122,7 @@ Ce qui ne se peut pas est grisé dans le menu, avec la raison donnée par le reg
 - **Montrer R-01** : la caméra le suit.
 - « glisser depuis le plan précédent » fait un mouvement de caméra au lieu d'une coupe.
 - **Rendre la vue** : la caméra revient au joueur sans attendre la fin du plan (sinon elle y revient à la fin de ses N s).
-- **Faire agir R-01** : aller à un point (la pipette le prend dans la vue), tourner, regarder, bouger la tête, sauter, lampe, interagir avec un objet, réagir (oui, non, réponse, erreur, surprise, victoire). « si bloqué » dit quoi faire si R-01 n'y arrive pas : continuer, ou arrêter la réaction.
+- **Faire agir R-01** : aller à un point (la pipette le prend dans la vue), tourner, regarder, bouger la tête, sauter, lampe, interagir avec un objet, réagir (oui, non, réponse, erreur, surprise, victoire, fausse piste, objet saisi, découragé, choc, fier, hors de portée, démarrage, soulagé, curieux, peur : docs/36 § 12.8). « si bloqué » dit quoi faire si R-01 n'y arrive pas : continuer, ou arrêter la réaction.
 - **Afficher un message** a maintenant un style : sous-titre, **en titre** (grand, au centre) ou **en note**.
 
 **Prendre la main.** Une réaction qui filme ou fait agir R-01 propose « prendre la main ? » : **le déplacement** (le joueur regarde, sans bouger) ou **tout (une cinématique)**. La main revient au joueur à la fin de la réaction. Une cinématique de réaction ne se passe pas encore.
