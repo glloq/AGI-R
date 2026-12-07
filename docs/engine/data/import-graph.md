@@ -2,7 +2,7 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 515 modules TypeScript, 118052 lignes.
+- 515 modules TypeScript, 118101 lignes.
 - Arêtes entre modules : 1561 statiques, 219 dynamiques (`import()`), 503 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
@@ -18,8 +18,8 @@ flowchart LR
   core["core<br/>11 modules · 1110 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1100 lignes"]
-  rendering["rendering<br/>96 modules · 25771 lignes"]
-  runtime["runtime<br/>54 modules · 14185 lignes"]
+  rendering["rendering<br/>96 modules · 25791 lignes"]
+  runtime["runtime<br/>54 modules · 14214 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|3| audio
@@ -75,19 +75,19 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 183 | 38230 | oui |
-| player | `apps/play.ts` | 182 | 38971 | oui |
-| lab | `apps/lab.ts` | 191 | 40916 | oui |
+| game | `game.ts` | 183 | 38279 | oui |
+| player | `apps/play.ts` | 182 | 39020 | oui |
+| lab | `apps/lab.ts` | 191 | 40965 | oui |
 | studio2d | `apps/studio.ts` | 77 | 17797 | oui |
-| benchmark | `apps/benchmark.ts` | 168 | 37059 | oui |
-| session | `apps/session.ts` | 163 | 36284 | oui |
+| benchmark | `apps/benchmark.ts` | 168 | 37108 | oui |
+| session | `apps/session.ts` | 163 | 36333 | oui |
 | boot | `main.ts` | 6 | 407 | non |
 
 ## Modules les plus gros
 
 | Fichier | Lignes | Imports sortants | Importé par |
 |---|---|---|---|
-| `runtime/world.ts` | 2965 | 50 | 6 |
+| `runtime/world.ts` | 2969 | 50 | 6 |
 | `rendering/kit/assets.ts` | 2645 | 5 | 2 |
 | `apps/mesh-editor/model.ts` | 2343 | 16 | 2 |
 | `rendering/view.ts` | 1755 | 47 | 1 |

@@ -1,5 +1,37 @@
 # État du prototype AGI-R
 
+## Réactions de R‑01 au sol : coût par image divisé par deux (2026-12-07)
+
+Base `e9ab574`, branche `claude/ecstatic-hamilton-grjna9`. Détail : [docs/54 § 11.2](54-physique-du-deplacement.md). Aucun comportement ne change : hauteurs sous les chenilles identiques à l'ancien calcul sur 600 poses, empreintes de `bench:sim` identiques (420 sur 420).
+
+**État : implémenté, testé (unitaire), mesuré sous Node. Suite navigateur : voir « Vérifications ». Non qualifié sur matériel.**
+
+- **Objet** : la chaîne que la session et la vue exécutent à chaque image pour que R‑01 suive son environnement : sol sous les chenilles, suspension, réactions de la coque, humeur, pose du modèle et crampons.
+- **Banc ajouté** : `npm run bench:feel` (`tools/engine-audit/robot-feel-bench.test.ts`), part par part, sans WebGL ; données dans `docs/engine/data/robot-feel-bench.json` et `robot-feel-bench-avant.json`.
+- **Constat** : le coût de la chaîne suivait le nombre de corps de la salle. `sampleTracks` parcourait cinq fois tous les corps (pente, puis quatre contacts) : 11 µs sur 17 en salle chargée, 15,6 µs sur 18 au repos dans la scène « physique », où un convoyeur invalide le cache à chaque pas.
+- **Corrections** :
+  - `sampleTracks` : un parcours retient les corps à portée des chenilles, les cinq tests ne lisent que ceux‑là ;
+  - crampons (`trackLoopPoint`, `placeGrousers`) : angle par côté calculé une fois, point écrit dans un objet réutilisé ; pose du modèle sans tableau temporaire ;
+  - `World.groundPitch` : pas de recherche de pente dans une salle sans rampe ni escalier ;
+  - `World.where` : lecture sans copie étendue à tout corps dont la place est seulement mémorisée (bloc poussé, objet posé, interrupteur), plus seulement les blocs.
+- **Mesures** (`bench:feel`, 5 passes, minimum, µs par image de 50 000 µs ; Node v22.23.5, machine de développement) :
+  - salle nue : repos 3,7 → 3,6 ; conduite 7,4 → 5,8 ;
+  - salle chargée (78 poteaux, 64 blocs) : repos 1,7 → 1,9 (bruit) ; conduite **17,2 → 7,9** ;
+  - scène « physique » : repos **18,0 → 5,1** ; conduite **20,3 → 9,1** ;
+  - part « sol » seule : 11,0 → 3,3 (salle chargée), 15,6 → 3,1 (scène, repos), 13,1 → 3,5 (scène, conduite) ;
+  - octets alloués par image, pas de simulation compris : salle nue en conduite 11 781 → 6 335 ; salle chargée 11 337 → 5 333 ; scène en conduite 31 829 → 23 331 ;
+  - `bench:physics` relancé : dans le bruit de l'entrée précédente (salle chargée, conduite 18,6 µs par pas, poussée 71,7 µs) ;
+  - JavaScript initial du jeu : 409,6 → **409,8 ko gz** pour un plafond de 410 : il reste 0,2 ko de marge (ADR 0130 toujours à confirmer).
+- **Reste, non corrigé** : le cache du sol sous un robot immobile est tenu par la révision du monde entier, donc relu à chaque image dès qu'un convoyeur tourne (un parcours, 3 µs) ; les tampons d'instances des crampons sont renvoyés au GPU à chaque image où les chenilles tournent (non mesuré) ; poses de suspension et d'humeur allouées à chaque image (environ 3 ko).
+- **Tests ajoutés** : parité de `sampleTracks` avec l'ancien calcul sur un fouillis de 160 corps et 600 poses (`tests/suspension.test.ts`).
+- **Vérifications** (Node v22.23.5, état final) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 244 fichiers, 3 372 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 515 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`, rendu logiciel) : **en cours sur cet état**, résultat au commit suivant.
+- **Limites** : mesures sous Node seulement ; le coût GPU de l'animation (envoi des tampons d'instances, matrices) n'est pas mesuré ; rien sur un vrai PC ni sur Firefox.
+- **Prochaines tâches** : cache du sol tenu par ce qui bouge près du robot plutôt que par tout le monde ; mesure GPU de l'animation des crampons sur un vrai PC.
+
 ## Physique du déplacement : seconde passe d'optimisation (2026-12-07)
 
 Base `42e5153`, branche `claude/ecstatic-hamilton-grjna9`. Détail : [docs/54 § 11.1](54-physique-du-deplacement.md). Aucun comportement ne change : les 840 empreintes de `bench:sim` relevées (105 scènes × 4 modes × 2 séries) sont identiques à celles de l'entrée précédente.
@@ -28,7 +60,7 @@ Base `42e5153`, branche `claude/ecstatic-hamilton-grjna9`. Détail : [docs/54 §
   - `npm run typecheck`, `npm run lint` : réussis ;
   - `npm test` : 244 fichiers, 3 371 tests réussis, 2 ignorés ;
   - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 515 modules, 0 cycle, 0 frontière franchie ;
-  - `npm run test:e2e` (`--workers=3`, rendu logiciel) : **en cours sur cet état**, résultat au commit suivant.
+  - `npm run test:e2e` (`--workers=3`, rendu logiciel) : 308 tests réussis en 19,6 min.
 - **Limites** : le rendu natif (95 % du temps ici) n'est pas mesurable en rendu logiciel ; le profil du navigateur vient d'une seule scène ; rien n'est mesuré sur un vrai PC ni sur Firefox.
 - **Prochaines tâches** : profil du rendu sur un vrai PC ancien (c'est là que se trouve le temps) ; positions des mécanismes sans copie si un profil le justifie.
 

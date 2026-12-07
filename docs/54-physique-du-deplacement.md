@@ -224,6 +224,35 @@ Après les lots, deux profils ont été relevés : les allocations d'un pas par 
 - *Positions des mécanismes* (portes, ascenseurs, glissières) : encore copiées, environ 5 ko par pas dans la scène « physique ». Les rendre sans copie demande un tampon par corps ; gain faible.
 - *Rendu natif* (95 % du temps ici) : il dépend du GPU. Le rendu logiciel de cette machine ne dit rien d'un vrai PC ancien.
 
+### 11.2 Les réactions de R‑01 au sol, par image
+
+Ce que la session et la vue font à chaque image dessinée pour que R‑01 suive son environnement, mesuré part par part (`npm run bench:feel`, µs par image de 50 000 µs, Node, machine de développement) :
+
+| Part | Ce qu'elle fait | Salle nue, conduite | Salle chargée, conduite | Scène « physique », repos |
+|---|---|---|---|---|
+| sol | hauteur du sol sous les quatre bouts des chenilles | 1,6 → 0,7 | 11,0 → 3,3 | 15,6 → 3,1 |
+| suspension | sept ressorts vers la pose de ce sol | 1,3 | 0,5 | 0,5 |
+| coque | inclinaison, roulis, bord, secousse, réception | 0,3 | 0,4 | 0,1 |
+| humeur | humeur et pente sous le robot | 0,6 | 1,8 → 1,2 | 1,2 → 1,0 |
+| modèle | pose, tête, crampons le long des chenilles | 3,6 → 2,9 | 3,5 → 2,5 | 0,6 → 0,4 |
+| **total** | | **7,4 → 5,8** | **17,2 → 7,9** | **18,0 → 5,1** |
+
+**Ce qui dépendait de la salle.** La lecture du sol parcourait cinq fois tous les corps de la salle (la pente, puis les quatre contacts) : son coût suivait le nombre de corps, pas ce que le robot touche. Un seul parcours retient maintenant les corps à portée des chenilles (33 cm du centre au plus) ; les cinq tests ne lisent que ceux‑là. Les hauteurs sont les mêmes (`tests/suspension.test.ts` compare 600 poses à l'ancien calcul).
+
+**Ce qui était recalculé pour rien.**
+
+- Crampons : un objet et un `atan2` par crampon et par image ; l'angle ne dépend que du côté de la chenille (calculé une fois), le point est écrit dans un objet réutilisé. La chaîne alloue 11,8 → 6,3 ko par image en salle nue, pas de simulation compris.
+- Pose du modèle : tableaux temporaires à chaque image, retirés.
+- Pente sous le robot, demandée à chaque image par les humeurs : plus cherchée dans une salle sans rampe ni escalier.
+
+**Ce qui reste.**
+
+- Dans une salle où quelque chose bouge sans cesse (un convoyeur, un ascenseur), le sol sous un robot immobile est relu à chaque image : le cache est tenu par la révision du monde entier. Il coûte un parcours (3 µs dans la scène « physique »), plus cinq.
+- Les deux tampons d'instances des crampons sont renvoyés au GPU à chaque image où les chenilles tournent. Faire défiler les crampons dans le shader (une phase par chenille) l'éviterait ; non mesuré, non fait.
+- Les sept ressorts de la suspension et les trois de la coque sont avancés par pas de 1/120 s : 0,5 à 1,4 µs, laissés tels quels.
+
+Toute la chaîne tient en 2 à 9 µs par image, soit moins de 0,02 % d'une image.
+
 ## 12. Déterminisme et compatibilité (PHY‑09)
 
 - **Schéma v55**, migration v54 → v55 sans transformation ; paquet du jeu régénéré.

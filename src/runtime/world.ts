@@ -247,8 +247,8 @@ export class World {
   private readonly pushables: readonly Entity[];
   /** Solid bodies that never move (no mechanism, not carried, mounted nor animated). */
   private readonly still: ReadonlySet<Entity>;
-  /** Pushed blocks that no carriage moves: `where` reads their place without a copy. */
-  private readonly plainBlocks: ReadonlySet<Entity>;
+  /** Moving bodies whose place is only stored, never computed: `where` reads it without a copy. */
+  private readonly placed: ReadonlySet<Entity>;
   /** `where`, bound once: handed to the blocks at each tick of a push. */
   private readonly locate = (entity: Entity) => this.where(entity);
   private readonly leverSteps = new Map<string, number>();
@@ -447,7 +447,9 @@ export class World {
     this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined || this.animatedBodies.has(entity.id)));
     const moving = new Set(this.movingBodies);
     this.still = new Set(this.bodies.filter(entity => entity.solid && !moving.has(entity)));
-    this.plainBlocks = new Set(this.bodies.filter(entity => entity.mechanism?.type === 'push-block' && entity.mount === undefined));
+    // Not on a carriage, not moved by an animation, and no mechanism that travels by itself.
+    this.placed = new Set(this.movingBodies.filter(entity => entity.mount === undefined && !this.animatedBodies.has(entity.id) &&
+      entity.mechanism?.type !== 'elevator' && entity.mechanism?.type !== 'door' && entity.mechanism?.type !== 'slider'));
     this.decals = this.room.entities.filter(entity => entity.mechanism?.type === 'decal');
     for (const decal of this.decals) {
       if (decal.mechanism?.type === 'decal') this.outputs.set(decal.id, decal.mechanism.reveal === 'always');
@@ -1883,10 +1885,11 @@ export class World {
    */
   private where(entity: Entity): Position {
     if (this.still.has(entity)) return entity.position;
-    // A pushed block is where the blocks (or a belt that carried it) last put it: `position`
-    // would only copy that place. Those places are replaced, never written in, so the array
-    // itself is safe to hand out (64 sleeping blocks: 64 copies less per ground or wall test).
-    if (this.plainBlocks.has(entity)) return this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
+    // A body whose place is only stored (a pushed block, an object put down, a switch): where
+    // the blocks, the gripper or the room last put it. `position` would only copy that place.
+    // Those places are replaced, never written in, so the array itself is safe to hand out
+    // (64 sleeping blocks: 64 copies less per ground or wall test).
+    if (this.placed.has(entity)) return this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
     return this.position(entity);
   }
 
@@ -2143,9 +2146,10 @@ export class World {
    * positive climbing, negative going down, 0 on flat ground or in the air.
    */
   groundPitch() {
-    if (this.fall !== 0) return 0;
-    const [nx, ny, nz] = this.groundNormal;
-    return Math.atan2(nx * Math.sin(this.heading) + nz * Math.cos(this.heading), ny);
+    // Asked at every image by the moods: a room without ramp nor stairs has no slope to look for.
+    if (this.fall !== 0 || this.layers.slopes.length === 0) return 0;
+    const normal = this.groundNormal;
+    return Math.atan2(normal[0] * Math.sin(this.heading) + normal[2] * Math.cos(this.heading), normal[1]);
   }
 
   /** The robot's centre (feet height) inside a trigger volume. */
