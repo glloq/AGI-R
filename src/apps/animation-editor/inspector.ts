@@ -9,6 +9,7 @@ import { functionalOn, properties, propertyIds, type PropertyId } from '../../co
 import { animationCues, type AnimationClip, type AnimationEvent, type AnimationTrack, type Stagger } from '../../content/animation/schema';
 import { signalKind } from '../../content/room';
 import { curveComponents, curveRange, trackCurves } from '../../runtime/animation/track-curves';
+import { CurveFocus, curveGraph, type GraphPoint } from '../curve-graph';
 import { button, el, hint } from '../dom';
 import { easeField, easeOptions } from './ease-field';
 import { checkField, keepFocus, numberField, numberInput, section, selectField, selectInput, textField, tidy, valueEditor, vectorInput } from './fields';
@@ -27,7 +28,6 @@ const TURNS = [['raw', 'Angles tels quels (plusieurs tours possibles)'], ['short
 const ID = /^[a-z][a-z0-9-]{0,63}$/;
 /** Colours of the curves of a track: one value, or X (red), Y (green), Z (blue). */
 const CURVE_COLOURS = { one: '#d7a464', axes: ['#e57b7b', '#8fd47a', '#6fb7e8'] } as const;
-const SVG = 'http://www.w3.org/2000/svg';
 
 /** A text field that may be left empty (then the value is absent). */
 function optionalText(key: string, label: string, value: string | undefined, max: number, change: (value: string | undefined) => void, disabled = false, title = '') {
@@ -49,9 +49,8 @@ const row = (...children: (Node | string)[]) => el('div', { className: 'anim-row
  * item. Nothing is written for one property or one behaviour: fields come from their definitions.
  */
 export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
-  /** The one component shown on the curves of a track (undefined: all), and the key point that had the focus. */
+  /** The one component shown on the curves of a track (undefined: all). */
   let curveSolo: { track: string; component: number } | undefined;
-  let focusedDot: string | undefined;
   /** « Étirer le contenu » when the duration changes. */
   let stretch = false;
   let factor = 2;
@@ -333,156 +332,71 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     const count = curves.length;
     if (curveSolo && (curveSolo.track !== track.id || curveSolo.component >= count)) curveSolo = undefined;
     const solo = curveSolo?.component;
-    const [low, high] = curveRange(curves, Math.max(property.step ?? 0.01, 0.05) * 5);
-    const y = (value: number) => 95 - ((value - low) / (high - low)) * 90;
+    const range = curveRange(curves, Math.max(property.step ?? 0.01, 0.05) * 5);
     const colour = (component: number) => (count === 1 ? CURVE_COLOURS.one : CURVE_COLOURS.axes[component]!);
     const names = count === 1 ? [property.label] : property.type === 'vec2' ? ['U', 'V'] : ['X', 'Y', 'Z'];
     const unit = property.unit ? ` ${property.unit}` : '';
-    const svg = document.createElementNS(SVG, 'svg');
-    svg.setAttribute('viewBox', '0 0 1000 100');
-    svg.setAttribute('preserveAspectRatio', 'none');
-    svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', `Courbes de la piste : ${names.join(', ')}, de ${tidy(low)} à ${tidy(high)}${unit}`);
-    svg.dataset.animTrackCurves = String(count);
-    const line = (x1: number, y1: number, x2: number, y2: number, className: string) => {
-      const item = document.createElementNS(SVG, 'line');
-      for (const [name, value] of [['x1', x1], ['y1', y1], ['x2', x2], ['y2', y2]] as const) item.setAttribute(name, String(value));
-      item.setAttribute('class', className);
-      svg.append(item);
-      return item;
-    };
-    if (low < 0 && high > 0) line(0, y(0), 1000, y(0), 'anim-curve-zero');
     const picked = bench.selection().get(track.id);
-    track.keys.forEach((key, index) => { if (key.t <= clip.duration) line((key.t / clip.duration) * 1000, 0, (key.t / clip.duration) * 1000, 100, picked?.has(index) ? 'anim-curve-key anim-curve-key-active' : 'anim-curve-key'); });
-    const points = (list: readonly (readonly [number, number])[]) => list.map(([t, value]) => `${((t / clip.duration) * 1000).toFixed(1)},${Math.min(100, Math.max(0, y(value))).toFixed(2)}`).join(' ');
-    const paths = curves.map(curve => {
-      const path = document.createElementNS(SVG, 'polyline');
-      path.setAttribute('points', points(curve.points));
-      path.setAttribute('class', 'anim-curve');
-      path.setAttribute('stroke', colour(curve.component));
-      path.dataset.component = String(curve.component);
-      if (solo !== undefined && solo !== curve.component) path.setAttribute('opacity', '0.15');
-      svg.append(path);
-      return path;
-    });
-    // A click on the graph: the play head there (nothing written). One seek: it draws the
-    // inspector again, so scrubbing stays the timeline's.
-    svg.onpointerdown = event => {
-      if (event.button !== 0) return;
-      event.preventDefault();
-      const rect = svg.getBoundingClientRect();
-      bench.seek(Math.round(Math.min(clip.duration, Math.max(0, ((event.clientX - rect.left) / (rect.width || 1)) * clip.duration)) * 100) / 100);
-    };
-    const plot = el('div', { className: 'anim-gesture-plot' });
-    plot.append(svg);
     const valueOf = (v: unknown, component: number) => (typeof v === 'number' ? v : Array.isArray(v) ? Number(v[component] ?? 0) : 0);
-    for (const curve of curves) {
-      if (solo !== undefined && solo !== curve.component) continue;
-      track.keys.forEach((key, index) => {
-        if (key.t > clip.duration) return;
-        const component = curve.component;
-        const value = valueOf(key.v, component);
-        const name = `${index}:${component}`;
-        const dot = el('span', { className: 'anim-curve-dot' });
-        dot.dataset.animTrackDot = name;
-        dot.style.setProperty('--curve', colour(component));
-        if (picked?.has(index)) dot.dataset.active = '';
-        const place = (v: number) => {
-          dot.style.left = `${(key.t / clip.duration) * 100}%`;
-          dot.style.top = `${Math.min(100, Math.max(0, y(v)))}%`;
-          dot.setAttribute('aria-valuenow', String(v));
-          dot.setAttribute('aria-valuetext', `${tidy(v)}${unit}`);
-          dot.title = `${names[component]} : ${tidy(v)}${unit} à ${tidy(key.t)} s${locked ? ' (piste verrouillée)' : ' (glisser : changer, Ctrl : plus fin)'}`;
-        };
-        place(value);
-        dot.setAttribute('role', 'slider');
-        dot.setAttribute('aria-label', `${names[component]}, clé à ${tidy(key.t)} s`);
-        if (property.min !== undefined) dot.setAttribute('aria-valuemin', String(property.min));
-        if (property.max !== undefined) dot.setAttribute('aria-valuemax', String(property.max));
-        dot.tabIndex = picked?.has(index) || (!picked?.size && index === 0) ? 0 : -1;
-        if (locked) dot.setAttribute('aria-disabled', 'true');
-        const choose = (at: number) => {
-          bench.select(new Map([[track.id, new Set([at])]]), track.id);
-          bench.seek(track.keys[at]!.t);
-        };
-        // This number of the key as the document has it now: the rest of the key stays.
-        const write = (v: number) => bench.changeClip(current => updateTrack(current, track.id, other => {
-          if (other.type !== 'keys' || !other.keys[index]) return other;
-          return replaceItem(other, index, setKeyComponent(other.keys[index]!, other.property, component, v, true));
-        }), `Clé à ${tidy(key.t)} s : ${count === 1 ? property.label.toLowerCase() : names[component]} à ${tidy(v)}${unit}.`);
-        dot.onpointerdown = event => {
-          if (event.button !== 0) return;
-          event.preventDefault();
-          event.stopPropagation();
-          focusedDot = name;
-          if (locked) { choose(index); return bench.report('Piste verrouillée : déverrouillez-la pour changer ses clés.'); }
-          dot.setPointerCapture(event.pointerId);
-          dot.focus({ preventScroll: true });
-          const height = plot.getBoundingClientRect().height || 1;
-          const y0 = event.clientY;
-          let next = value;
-          let moved = false;
-          const end = () => { dot.onpointermove = null; dot.onpointerup = null; dot.onpointercancel = null; dot.onkeydown = keys; };
-          dot.onpointermove = move => {
-            moved ||= Math.abs(move.clientY - y0) > 2;
-            if (!moved) return;
-            const raw = value - ((move.clientY - y0) / height) * ((high - low) / 0.9);
-            next = valueOf(setKeyComponent(key, track.property, component, raw, move.ctrlKey || move.metaKey).v, component);
-            place(next);
-            const shown = { ...track, keys: track.keys.map((other, i) => (i === index ? setKeyComponent(other, track.property, component, next, true) : other)) };
-            paths[component]!.setAttribute('points', points(trackCurves(shown, clip.duration).find(item => item.component === component)?.points ?? []));
-            dot.dataset.dragging = '';
-          };
-          dot.onpointerup = () => {
-            end();
-            choose(index);
-            if (moved && next !== value) write(next);
-            else bench.refresh();
-            restoreFocus();
-          };
-          dot.onpointercancel = () => { end(); bench.refresh(); };
-          dot.onkeydown = press => {
-            if (press.key !== 'Escape') return;
-            press.preventDefault();
-            press.stopPropagation();
-            dot.releasePointerCapture(event.pointerId);
-            end();
-            bench.report('Courbe : rien changé.');
-            bench.refresh();
-            restoreFocus();
-          };
-        };
-        const keys = (press: KeyboardEvent) => {
-          if (press.key === 'ArrowUp' || press.key === 'ArrowDown') {
-            press.preventDefault();
-            press.stopPropagation();
-            focusedDot = name;
-            if (locked) return bench.report('Piste verrouillée : déverrouillez-la pour changer ses clés.');
-            const fine = press.ctrlKey || press.metaKey;
-            const step = ((property.step ?? 0.01) / (fine ? 10 : 1)) * (press.key === 'ArrowUp' ? 1 : -1);
-            const next = valueOf(setKeyComponent(key, track.property, component, value + step, fine).v, component);
-            choose(index);
-            if (next !== value) write(next);
-            else bench.report(`${names[component]} : au bout de sa course.`);
-            restoreFocus();
-          } else if (press.key === 'ArrowLeft' || press.key === 'ArrowRight') {
-            press.preventDefault();
-            press.stopPropagation();
-            const target = index + (press.key === 'ArrowLeft' ? -1 : 1);
-            if (target < 0 || target >= track.keys.length || track.keys[target]!.t > clip.duration) return;
-            focusedDot = `${target}:${component}`;
-            choose(target);
-            restoreFocus();
-          }
-        };
-        dot.onkeydown = keys;
-        dot.onblur = event => { if (event.relatedTarget && !(event.relatedTarget instanceof HTMLElement && event.relatedTarget.dataset.animTrackDot !== undefined)) focusedDot = undefined; };
-        plot.append(dot);
-      });
-    }
-    box.append(plot);
+    const choose = (at: number) => {
+      bench.select(new Map([[track.id, new Set([at])]]), track.id);
+      bench.seek(track.keys[at]!.t);
+    };
+    // This number of the key as the document has it now: the rest of the key stays.
+    const write = (point: GraphPoint, v: number) => {
+      const component = Number(point.curve);
+      return bench.changeClip(current => updateTrack(current, track.id, other => {
+        if (other.type !== 'keys' || !other.keys[point.key]) return other;
+        return replaceItem(other, point.key, setKeyComponent(other.keys[point.key]!, other.property, component, v, true));
+      }), `Clé à ${tidy(point.t)} s : ${count === 1 ? property.label.toLowerCase() : names[component]} à ${tidy(v)}${unit}.`);
+    };
+    const refusal = 'Piste verrouillée : déverrouillez-la pour changer ses clés.';
+    const graph = curveGraph({
+      span: clip.duration,
+      label: `Courbes de la piste : ${names.join(', ')}, de ${tidy(range[0])} à ${tidy(range[1])}${unit}`,
+      pointData: 'animTrackDot',
+      zero: true,
+      keys: track.keys.map((key, index) => ({ t: key.t, active: picked?.has(index) === true })),
+      curves: curves.map(curve => ({ id: String(curve.component), colour: colour(curve.component), points: curve.points, range, faded: solo !== undefined && solo !== curve.component })),
+      points: curves.filter(curve => solo === undefined || solo === curve.component).flatMap(curve => track.keys.map((key, index): GraphPoint => ({
+        curve: String(curve.component), key: index, t: key.t, value: valueOf(key.v, curve.component), name: `${index}:${curve.component}`,
+        label: `${names[curve.component]}, clé à ${tidy(key.t)} s`, text: v => `${tidy(v)}${unit}`, active: picked?.has(index) === true,
+        ...(property.min !== undefined ? { min: property.min } : {}), ...(property.max !== undefined ? { max: property.max } : {}),
+        ...(locked ? { locked: 'piste verrouillée' } : {}),
+      }))),
+      handlers: {
+        propose: (point, raw, fine) => {
+          const component = Number(point.curve);
+          const next = valueOf(setKeyComponent(track.keys[point.key]!, track.property, component, raw, fine).v, component);
+          const shown = { ...track, keys: track.keys.map((other, i) => (i === point.key ? setKeyComponent(other, track.property, component, next, true) : other)) };
+          return { value: next, points: trackCurves(shown, clip.duration).find(item => item.component === component)?.points ?? [] };
+        },
+        commit: (point, v) => { choose(point.key); write(point, v); },
+        choose: point => choose(point.key),
+        cancel: () => { bench.report('Courbe : rien changé.'); bench.refresh(); },
+        refused: () => bench.report(refusal),
+        step: (point, direction, fine) => {
+          const component = Number(point.curve);
+          const step = ((property.step ?? 0.01) / (fine ? 10 : 1)) * direction;
+          const next = valueOf(setKeyComponent(track.keys[point.key]!, track.property, component, point.value + step, fine).v, component);
+          choose(point.key);
+          if (next !== point.value) write(point, next);
+          else bench.report(`${names[component]} : au bout de sa course.`);
+        },
+        move: (point, direction) => {
+          const target = point.key + direction;
+          if (target < 0 || target >= track.keys.length || track.keys[target]!.t > clip.duration) return;
+          curveFocus.keep(`${target}:${point.curve}`);
+          choose(target);
+        },
+        // One seek: it draws the inspector again, so scrubbing stays the timeline's.
+        seek: seconds => bench.seek(seconds),
+      },
+    }, curveFocus);
+    graph.svg.dataset.animTrackCurves = String(count);
+    box.append(graph.element);
     if (count > 1) {
-      const legend = el('div', { className: 'anim-gesture-legend' });
+      const legend = el('div', { className: 'curve-graph-legend' });
       names.forEach((label, component) => {
         const chip = button(label, () => { curveSolo = solo === component ? undefined : { track: track.id, component }; bench.refresh(); }, `${label} : ${solo === component ? 'montrer toutes les courbes' : 'montrer cette courbe seule'}`);
         chip.dataset.animTrackCurve = String(component);
@@ -495,13 +409,8 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     return box;
   }
 
-  /** After a render, the focus back on the key point that had it (the keyboard keeps working on the curves). */
-  function restoreFocus() {
-    if (!focusedDot) return;
-    const active = document.activeElement;
-    if (active && active !== document.body && active.isConnected && !(active instanceof HTMLElement && active.dataset.animTrackDot !== undefined)) return;
-    root.querySelector<HTMLElement>(`[data-anim-track-dot="${focusedDot}"]`)?.focus({ preventScroll: true });
-  }
+  /** The key point that had the focus, given back after each render of the inspector. */
+  const curveFocus = new CurveFocus('animTrackDot', () => root);
 
   /** Entities whose output is a yes/no signal (what an event may wait for). */
   const booleanSources = () => (bench.room()?.entities ?? []).filter(entity => entity.mechanism && signalKind(entity.mechanism) === 'boolean');
@@ -661,7 +570,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
         settings.open = !track && !item;
         root.append(settings);
       });
-      restoreFocus();
+      curveFocus.restore();
     },
   };
 }

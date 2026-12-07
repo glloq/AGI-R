@@ -201,16 +201,6 @@
 .anim-gesture-mark[data-sound]::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: #0c151c; }
 .anim-gesture-head { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #e8f0f4; pointer-events: none; }
 .anim-gesture-curves { margin: 2px 7px 4px; display: grid; gap: 3px; }
-.anim-gesture-curves svg { display: block; width: 100%; height: 64px; border-radius: 3px; background: #0c151c; border: 1px solid var(--line); cursor: crosshair; touch-action: none; }
-.anim-curve { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.anim-curve-zero { stroke: #2b3d49; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.anim-curve-key { stroke: #24343f; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.anim-curve-key-active { stroke: #6b5636; }
-.anim-curve-head { stroke: #e8f0f4; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
-.anim-gesture-legend { display: flex; flex-wrap: wrap; gap: 3px; }
-.anim-gesture-legend button { font-size: 11px; padding: 1px 6px; min-height: 0; }
-.anim-gesture-legend button::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--curve); vertical-align: 0; }
-.anim-gesture-legend button[aria-pressed="true"] { border-color: var(--curve); }
 .anim-gesture-channel { display: grid !important; grid-template-columns: minmax(0, 1fr) 90px 52px; gap: 6px; align-items: center; }
 .anim-gesture-channel input[type="range"] { width: 100%; min-width: 0; }
 .anim-gesture-channel output { position: static; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
@@ -268,12 +258,5 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 .studio-shell[data-animate="test"] .anim-bar-pose { padding-top: 2px; }
 
 .anim-warning { color: #f0c27a !important; }
-/* Key points on the gesture curves (docs/36 § 12.7): dragged up or down, they set the key's channel. */
-.anim-gesture-plot { position: relative; }
-.anim-curve-dot { position: absolute; width: 9px; height: 9px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--curve); border: 1px solid #0c151c; cursor: ns-resize; touch-action: none; }
-.anim-curve-dot[data-active] { width: 11px; height: 11px; margin: -6px 0 0 -6px; border-color: #d7a464; }
-.anim-curve-dot:focus-visible { outline: 2px solid #e8f0f4; outline-offset: 1px; }
-/* Curves of a keys track in the inspector (docs/39 § 10.5): the same graph as the gestures'. */
+/* Curves of a keys track in the inspector (docs/39 § 10.5): the shared graph (apps/curve-graph.css). */
 .anim-track-curves { display: grid; gap: 3px; margin: 2px 10px 6px; }
-.anim-track-curves svg { display: block; width: 100%; height: 72px; border-radius: 3px; background: #0c151c; border: 1px solid var(--line); cursor: crosshair; touch-action: none; }
-.anim-curve-dot[aria-disabled='true'] { cursor: not-allowed; opacity: 0.6; }

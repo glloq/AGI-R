@@ -1,8 +1,9 @@
 import { ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, type AssetClip, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart } from '../../content/mesh-asset';
-import { clipDuration, partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
+import { clipDuration, clipPoints, partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
 import { eased, MODEL_LIMITS, modelRoleLabels, modelRoles, type ModelRole } from '../../content/model-manifest';
 import { positionAt, positionsText, readNotches, type Positions } from '../../content/positions';
 import type { Vec3 } from '../../geometry/mesh';
+import { CurveFocus, curveGraph, type CurvePoints, type GraphPoint } from '../curve-graph';
 import { button, check, choice, h, type Pair } from '../terminal-editor/dom';
 import type { MeshEditorModel } from './model';
 
@@ -25,6 +26,10 @@ const dot = (color: number) => {
   return span;
 };
 const round = (value: number, digits = 4) => Math.round(value * 10 ** digits) / 10 ** digits;
+/** One colour per part of a clip, in the clip's order (its curves and their legend). */
+const PART_COLOURS = ['#e8a25c', '#6fb7e8', '#8fd47a', '#e57b7b', '#c79be0', '#e0d06a', '#7fd6d0', '#9aa8f0'] as const;
+/** Step of a share on the curves: 5 % (Ctrl: 0.5 %). */
+const SHARE_STEP = 0.05;
 
 function vector(label: string, value: readonly number[], change: (value: Vec3) => void, step: number, data: string) {
   const fields = value.map((item, k) => {
@@ -91,9 +96,12 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
   }
   /** Time shown of each clip (its « Essayer » slider), in seconds. */
   const clipTimes = new Map<string, number>();
+  /** The play head of each clip's curves (redrawn with the panel). */
+  const curveHeads = new Map<string, (seconds: number | undefined) => void>();
   function showClip(id: string, time: number) {
     clipTimes.set(id, time);
     model.previewClip(id, time);
+    curveHeads.get(id)?.(time);
     const slider = element.querySelector<HTMLInputElement>(`[data-mesh-clip-time="${id}"]`);
     if (slider) slider.value = String(time);
     const head = element.querySelector<HTMLElement>(`[data-mesh-clip-head="${id}"]`);
@@ -244,6 +252,85 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     track.append(head);
     return track;
   }
+  /**
+   * The curves of a clip (docs/49 § 7.6 ter): the share of each part's travel over time, as the
+   * clip plays it (`clipPoints`: the GLB's own points), under its strip and on the same time scale.
+   * Each key is a point on each part's curve: dragged up or down, it sets that part's share in the
+   * key (by 5 %, Ctrl: 0.5 %, from 0 to 100 %), the part posed in the view as it goes; released,
+   * it is written (one step). Échap gives it back. ↑ ↓ by a step, ← → the key before or after.
+   * A click or a drag on the graph shows the clip at that instant (nothing written).
+   */
+  function clipCurves(clip: AssetClip) {
+    const duration = clipDuration(clip);
+    const span = Math.max(1, Math.min(MODEL_LIMITS.clipSeconds, Math.round(duration * 1.25 * 100) / 100));
+    const shown = clipTimes.get(clip.id);
+    const chosen = shown === undefined ? -1 : clip.keys.findIndex(key => Math.abs(key.at - shown) < 0.005);
+    const curveOf = (keys: AssetClip['keys'], p: number): CurvePoints => {
+      const points = clipPoints({ keys });
+      const last = points[points.length - 1]!;
+      return [...points.map(point => [point.at, point.shares[p]!] as const), [span, last.shares[p]!] as const];
+    };
+    const withShare = (k: number, p: number, value: number) => clip.keys.map((key, i) => (i === k ? { ...key, shares: key.shares.map((share, j) => (j === p ? value : share)) } : key));
+    const stepped = (raw: number, fine: boolean) => {
+      const step = fine ? SHARE_STEP / 10 : SHARE_STEP;
+      return Math.round(Math.min(1, Math.max(0, Math.round(raw / step) * step)) * 1000) / 1000;
+    };
+    const percent = (value: number) => `${Math.round(value * 1000) / 10} %`;
+    const write = (point: GraphPoint, value: number) => {
+      if (model.setClipKey(clip.id, point.key, { shares: { [point.curve]: value } })) model.report(`Clip ${clip.id}, clé ${point.key + 1} : ${point.curve} à ${percent(value)} de sa course.`);
+      showClip(clip.id, point.t);
+    };
+    const graph = curveGraph({
+      span,
+      label: `Courbes du clip « ${clip.id} » : part de la course de ${clip.parts.join(', ')}`,
+      pointData: 'meshClipDot',
+      scrub: true,
+      keys: clip.keys.map((key, k) => ({ t: key.at, active: k === chosen })),
+      curves: clip.parts.map((part, p) => ({ id: part, colour: PART_COLOURS[p % PART_COLOURS.length]!, points: curveOf(clip.keys, p), range: [0, 1] as const })),
+      points: clip.parts.flatMap((part, p) => clip.keys.map((key, k): GraphPoint => ({
+        curve: part, key: k, t: key.at, value: key.shares[p]!, name: `${clip.id}:${k}:${part}`, label: `${part}, clé ${k + 1} à ${String(key.at).replace('.', ',')} s`,
+        min: 0, max: 1, text: percent, active: k === chosen,
+      }))),
+      handlers: {
+        propose: (point, raw, fine) => {
+          const p = clip.parts.indexOf(point.curve);
+          const value = stepped(raw, fine);
+          return { value, points: curveOf(withShare(point.key, p, value), p) };
+        },
+        press: point => { stopMotion(); showClip(clip.id, point.t); },
+        show: (point, value) => model.setPreview(point.curve, value),
+        commit: write,
+        choose: point => { showClip(clip.id, point.t); draw(); },
+        cancel: point => { showClip(clip.id, point.t); model.report('Courbe : rien changé.'); },
+        step: (point, direction, fine) => {
+          const value = stepped(point.value + (fine ? SHARE_STEP / 10 : SHARE_STEP) * direction, fine);
+          if (value !== point.value) write(point, value);
+          else { showClip(clip.id, point.t); model.report(`${point.curve} : au bout de sa course (${direction > 0 ? 100 : 0} %).`); }
+        },
+        move: (point, direction) => {
+          const target = clip.keys[point.key + direction];
+          if (!target || target.at > span) return;
+          clipFocus.keep(`${clip.id}:${point.key + direction}:${point.curve}`);
+          showClip(clip.id, target.at);
+          draw();
+        },
+        seek: seconds => { stopMotion(); showClip(clip.id, Math.min(duration, seconds)); },
+      },
+    }, clipFocus);
+    graph.svg.dataset.meshClipCurves = clip.id;
+    curveHeads.set(clip.id, graph.head);
+    if (shown !== undefined) graph.head(shown);
+    const legend = h('div', { className: 'curve-graph-legend' });
+    clip.parts.forEach((part, p) => {
+      const chip = h('span', { className: 'mesh-clip-legend', textContent: part });
+      chip.style.setProperty('--curve', PART_COLOURS[p % PART_COLOURS.length]!);
+      legend.append(chip);
+    });
+    return h('div', { className: 'mesh-clip-curves' }, graph.element, legend);
+  }
+  /** The key point of a clip's curves that had the focus, given back after each draw. */
+  const clipFocus = new CurveFocus('meshClipDot', () => element);
+
   /** « Jouer »: the clip from 0 to its end at its own speed, 20 poses a second at most (view only). */
   function playClip(id: string) {
     stopMotion();
@@ -602,6 +689,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       ...rows,
       h('div', { className: 'mesh-row mesh-clip-parts' }, ...partChecks),
       clipStrip(clip),
+      clipCurves(clip),
       ...keys,
       h('div', { className: 'mesh-row' },
         button('Ajouter une clé', () => model.addClipKey(clip.id, clipTimes.has(clip.id) && !clip.keys.some(key => Math.abs(key.at - clipTimes.get(clip.id)!) < 0.005) && clipTimes.get(clip.id)! > 0 && clipTimes.get(clip.id)! < duration ? clipTimes.get(clip.id) : undefined),
@@ -653,6 +741,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       const before = /^clip-mark-.+-(\d+)$/.test(focused) ? focused.replace(/(\d+)$/, index => String(Math.max(0, Number(index) - 1))) : undefined;
       (element.querySelector<HTMLElement>(`[data-mesh-field="${focused}"]`) ?? (before ? element.querySelector<HTMLElement>(`[data-mesh-field="${before}"]`) : null))?.focus();
     }
+    clipFocus.restore();
   }
 
   /** The « Essayer » sliders follow a pose set elsewhere (a part posed by hand in the view). */

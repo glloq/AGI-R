@@ -41,6 +41,8 @@ test('Meshs : rendre une porte mobile, placer son pivot, essayer, publier, la re
   await travel.fill('120');
   await travel.press('Enter');
   await expect(travel).toHaveValue('120');
+  // The field shows what was typed at once: wait for the step itself before reading the history.
+  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Régler la pièce mobile/);
 
   // « Essayer »: the view shows the pose; nothing is written; leaving Configuration rests it.
   const undo = await page.locator('[data-mesh-undo]').getAttribute('title');
@@ -423,4 +425,63 @@ test('Meshs : frise d’un clip au clavier — flèches pour l’instant, Entré
   await expect(strip.locator('[data-mesh-clip-mark="clip:1"]')).toBeFocused();
   await page.keyboard.press('Control+z');
   await expect(strip.locator('[data-mesh-clip-mark]')).toHaveCount(3);
+});
+
+test('Meshs : courbes d’un clip — glisser la part d’une pièce, Échap, flèches, annuler', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=sandbox&atelier=meshs');
+  await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
+  const host = page.locator('[data-mesh-viewport]');
+  const message = page.locator('[data-mesh-message]');
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="configure"]').click();
+  await page.locator('[data-mesh-part-add]').click();
+  await page.locator('[data-mesh-clip-add]').click();
+  const clip = page.locator('[data-mesh-clip="clip"]');
+  const graph = clip.locator('[data-mesh-clip-curves="clip"]');
+  await expect(graph).toBeVisible();
+  const part = (await clip.locator('[data-mesh-clip-share]').first().getAttribute('data-mesh-clip-share'))!.split(':')[2]!;
+  // One curve per part, one point per key and part: 0 % then 100 %.
+  await expect(graph.locator('.curve-graph-line')).toHaveCount(1);
+  const dots = clip.locator('[data-mesh-clip-dot]');
+  await expect(dots).toHaveCount(2);
+  const dot = clip.locator(`[data-mesh-clip-dot="clip:1:${part}"]`);
+  await expect(dot).toHaveAttribute('aria-valuetext', '100 %');
+  // Dragged down by about 40 % of the graph: posed in the view as it goes, written on release.
+  await dot.scrollIntoViewIfNeeded();
+  const plot = (await clip.locator('.curve-graph').boundingBox())!;
+  const at = (await dot.boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2 + plot.height * 0.9 * 0.4, { steps: 6 });
+  await expect(host).toHaveAttribute('data-mesh-posed', 'true');
+  await page.mouse.up();
+  await expect(page.locator(`[data-mesh-clip-share="clip:1:${part}"]`)).toHaveValue('0.6');
+  await expect(message).toContainText('à 60 % de sa course');
+  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Régler une clé du clip/);
+  await expect(clip.locator(`[data-mesh-clip-dot="clip:1:${part}"]`)).toHaveAttribute('aria-valuetext', '60 %');
+  await expect(clip.locator(`[data-mesh-clip-dot="clip:1:${part}"]`)).toBeFocused();
+  // Échap during a drag: nothing written.
+  const again = (await clip.locator(`[data-mesh-clip-dot="clip:1:${part}"]`).boundingBox())!;
+  await page.mouse.move(again.x + again.width / 2, again.y + again.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(again.x + again.width / 2, again.y + again.height / 2 - 30, { steps: 4 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(message).toContainText('rien changé');
+  await expect(page.locator(`[data-mesh-clip-share="clip:1:${part}"]`)).toHaveValue('0.6');
+  // ↑ by 5 %, the focus kept; ← to the first key, ↓ refused at 0 %.
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator(`[data-mesh-clip-share="clip:1:${part}"]`)).toHaveValue('0.65');
+  await expect(clip.locator(`[data-mesh-clip-dot="clip:1:${part}"]`)).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(clip.locator(`[data-mesh-clip-dot="clip:0:${part}"]`)).toBeFocused();
+  await expect(page.locator('[data-mesh-clip-time="clip"]')).toHaveValue('0');
+  await page.keyboard.press('ArrowDown');
+  await expect(message).toContainText('au bout de sa course (0 %)');
+  // Ctrl+Z from the point: the two steps undone, back to 100 %.
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await expect(page.locator(`[data-mesh-clip-share="clip:1:${part}"]`)).toHaveValue('1');
+  await expect(clip.locator(`[data-mesh-clip-dot="clip:1:${part}"]`)).toHaveAttribute('aria-valuetext', '100 %');
 });

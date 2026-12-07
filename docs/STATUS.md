@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Composant de courbes partagé ; courbes des clips de Meshs
+
+- **Implémenté** :
+  - **Composant partagé** `apps/curve-graph.ts` (+ `curve-graph.css`) : graphe des courbes, points de clé glissés (proposition au pas, Échap, ↑ ↓ ← →, focus gardé après chaque dessin par `CurveFocus`), tête de lecture, clic ou glisser pour l'instant. Les courbes des gestes (docs/36) et des pistes d'Animer (docs/39 § 10.5) l'utilisent désormais ; leur comportement est inchangé.
+  - **Courbes d'un clip de Meshs** (docs/49 § 7.6 ter) : sous la frise, la part de la course de chaque pièce au fil du temps, telle que le GLB la joue (`clipPoints`). Glisser un point règle la part de la pièce dans la clé (5 %, Ctrl : 0,5 %), la pièce posée pendant le glisser, écrite au relâcher en une étape ; Échap rend la valeur ; flèches au clavier ; Ctrl + Z depuis le point. Pas de changement de schéma.
+- **Testé** :
+  - e2e `meshs-parts.spec.ts` : « courbes d’un clip » ajouté ;
+  - e2e gestes, test au hasard des gestes et `animation-editor.spec.ts` repassés après le passage au composant partagé : 27/27 (chromium).
+- **Mesuré** (SwiftShader, 1366 × 768, 200 mouvements) : 0,2 ms médiane, 0,3 ms p95, 0,6 ms max de JavaScript par mouvement d'un point de clip. Non qualifié sur matériel.
+- **Limites** : les points des pièces superposés (même part à la même clé) donnent la main au dernier tracé ; pas de poignées de tangente ; l'arrivée des clés (douce, régulière, sèche) se règle toujours dans les champs.
+
 ## 2026-12-07 — Test au hasard des gestes : points des courbes
 
 - **Testé** : `tests/e2e/robot-gestures-monkey.spec.ts` glisse aussi les points de clé des courbes (parfois rendus par Échap) et les règle aux flèches. Sur 120 actions, 22 portent sur les courbes ; aucune erreur JavaScript, 1/1 (chromium). Les parts des autres actions sont réduites d'autant.

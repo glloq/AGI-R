@@ -10,6 +10,7 @@ import { aimToward } from '../../runtime/head-sight';
 import { robotDimensions } from '../../runtime/robot';
 import { gestureCurves, gesturePose, gestureSounds } from '../../runtime/robot-gesture';
 import { MOOD_DURATIONS, moodPose, type MoodId } from '../../runtime/robot-mood';
+import { CurveFocus, curveGraph, type GraphPoint } from '../curve-graph';
 import { button, el, hint } from '../dom';
 import { GESTURE_PREFS_KEY, KeptPrefs } from '../kept-prefs';
 import { download } from '../layout';
@@ -49,7 +50,6 @@ const CURVE_COLORS: Readonly<Record<GestureChannelId, string>> = {
   lift: '#6fb7e8', pitch: '#7fd6d0', roll: '#9aa8f0', shift: '#5f8fd0',
   leftLift: '#8fd47a', leftPitch: '#c2e07a', rightLift: '#5fc08f', rightPitch: '#a6d9a0',
 };
-const SVG = 'http://www.w3.org/2000/svg';
 
 /** Preview speeds of « Jouer » (the game always plays a gesture at its own pace). */
 export const GESTURE_SPEEDS = [1, 0.5, 0.25] as const;
@@ -89,7 +89,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
   let head: HTMLElement | undefined;
   let span = 1;
   /** The curves' play head (rebuilt by each render), and the one channel shown alone, if any. */
-  let curveHead: SVGLineElement | undefined;
+  let curveHead: ((seconds: number | undefined) => void) | undefined;
   let solo: GestureChannelId | undefined;
   /** « Viser » armed: the next click in the view sets where the chosen key's head looks. Ends it. */
   let aiming: (() => void) | undefined;
@@ -311,12 +311,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
     if (!head) return;
     head.hidden = seconds === undefined;
     if (seconds !== undefined) head.style.left = `${(Math.min(seconds, span) / span) * 100}%`;
-    if (curveHead) {
-      curveHead.style.display = seconds === undefined ? 'none' : '';
-      const x = String(((Math.min(seconds ?? 0, span)) / span) * 1000);
-      curveHead.setAttribute('x1', x);
-      curveHead.setAttribute('x2', x);
-    }
+    curveHead?.(seconds);
   }
 
   const gestures = () => bench.animations().gestures ?? [];
@@ -600,60 +595,63 @@ export function mountGestures(bench: Workbench): GesturePanel {
       return box;
     }
     if (solo && !lines.some(line => line.id === solo)) solo = undefined;
-    const svg = document.createElementNS(SVG, 'svg');
-    svg.setAttribute('viewBox', '0 0 1000 100');
-    svg.setAttribute('preserveAspectRatio', 'none');
-    svg.setAttribute('role', 'img');
     const named = lines.map(line => gestureChannels.find(channel => channel.id === line.id)!);
-    svg.setAttribute('aria-label', `Courbes : ${named.map(channel => channel.label).join(', ')}`);
-    svg.dataset.animGestureCurves = lines.map(line => line.id).join(' ');
-    const line = (x1: number, y1: number, x2: number, y2: number, className: string) => {
-      const item = document.createElementNS(SVG, 'line');
-      item.setAttribute('x1', String(x1));
-      item.setAttribute('y1', String(y1));
-      item.setAttribute('x2', String(x2));
-      item.setAttribute('y2', String(y2));
-      item.setAttribute('class', className);
-      svg.append(item);
-      return item;
+    const channelOf = (id: string) => gestureChannels.find(channel => channel.id === id)!;
+    const bound = (channel: typeof gestureChannels[number]) => Math.max(Math.abs(channel.min), Math.abs(channel.max)) || 1;
+    const withKey = (index: number, next: GestureKey) => ({ ...gesture, keys: gesture.keys.map((k, i) => (i === index ? next : k)) });
+    // Only this channel of the key as the document has it now: the rest of the key stays.
+    const write = (point: GraphPoint, value: number) => {
+      const channel = channelOf(point.curve);
+      return save(updateGesture(gestures(), gesture.id, item => ({ ...item, keys: item.keys.map((k, i) => (i === point.key ? setKeyChannel(k, channel.id, value, true) : k)) })),
+        `Clé à ${tidy(point.t)} s : ${channel.label.toLowerCase()} à ${tidy(value)} ${channel.unit}.`);
     };
-    line(0, 50, 1000, 50, 'anim-curve-zero');
-    gesture.keys.forEach((at, index) => { if (at.t <= span) line((at.t / span) * 1000, 0, (at.t / span) * 1000, 100, index === key ? 'anim-curve-key anim-curve-key-active' : 'anim-curve-key'); });
-    lines.forEach((curve, index) => {
-      const channel = named[index]!;
-      const bound = Math.max(Math.abs(channel.min), Math.abs(channel.max)) || 1;
-      const path = document.createElementNS(SVG, 'polyline');
-      path.setAttribute('points', curve.points.map(([t, value]) => `${((t / span) * 1000).toFixed(1)},${(50 - (value / bound) * 45).toFixed(2)}`).join(' '));
-      path.setAttribute('class', 'anim-curve');
-      path.setAttribute('stroke', CURVE_COLORS[curve.id]);
-      path.dataset.channel = curve.id;
-      if (solo && solo !== curve.id) path.setAttribute('opacity', '0.15');
-      svg.append(path);
-    });
-    curveHead = line(0, 0, 0, 100, 'anim-curve-head');
-    curveHead.style.display = 'none';
-    const plot = el('div', { className: 'anim-gesture-plot' });
-    plot.append(svg);
-    lines.forEach((curve, index) => {
-      if (solo && solo !== curve.id) return;
-      const channel = named[index]!;
-      const bound = Math.max(Math.abs(channel.min), Math.abs(channel.max)) || 1;
-      const path = [...svg.querySelectorAll<SVGPolylineElement>('polyline')].find(item => item.dataset.channel === curve.id)!;
-      gesture.keys.forEach((at, k) => { if (at.t <= span) plot.append(curveDot(gesture, k, channel, bound, path)); });
-    });
-    const at = (clientX: number) => {
-      const rect = svg.getBoundingClientRect();
-      return Math.round(Math.min(gestureDuration(gesture), Math.max(0, ((clientX - rect.left) / (rect.width || 1)) * span)) * 100) / 100;
-    };
-    svg.onpointerdown = event => {
-      if (event.button !== 0) return;
-      event.preventDefault();
-      svg.setPointerCapture(event.pointerId);
-      seek(at(event.clientX));
-      svg.onpointermove = move => seek(at(move.clientX));
-      svg.onpointerup = () => { svg.onpointermove = null; svg.onpointerup = null; };
-    };
-    const legend = el('div', { className: 'anim-gesture-legend' });
+    const graph = curveGraph({
+      span,
+      label: `Courbes : ${named.map(channel => channel.label).join(', ')}`,
+      pointData: 'animCurveDot',
+      scrub: true,
+      zero: true,
+      keys: gesture.keys.map((at, index) => ({ t: at.t, active: index === key })),
+      curves: lines.map((curve, index) => ({ id: curve.id, colour: CURVE_COLORS[curve.id], points: curve.points, range: [-bound(named[index]!), bound(named[index]!)] as const, faded: solo !== undefined && solo !== curve.id })),
+      points: lines.filter(curve => !solo || solo === curve.id).flatMap(curve => {
+        const channel = channelOf(curve.id);
+        return gesture.keys.map((at, index): GraphPoint => ({
+          curve: curve.id, key: index, t: at.t, value: at[channel.id] ?? 0, name: `${index}:${channel.id}`,
+          label: `${channel.label}, clé à ${tidy(at.t)} s`, min: channel.min, max: channel.max, text: value => `${tidy(value)} ${channel.unit}`, active: index === key,
+        }));
+      }),
+      handlers: {
+        propose: (point, raw, fine) => {
+          const id = point.curve as GestureChannelId;
+          const next = setKeyChannel(gesture.keys[point.key]!, id, raw, fine);
+          return { value: next[id] ?? 0, points: gestureCurves(withKey(point.key, next), span).find(curve => curve.id === id)?.points ?? [] };
+        },
+        press: () => stop(),
+        show: (point, value) => show(gesturePose(withKey(point.key, setKeyChannel(gesture.keys[point.key]!, point.curve as GestureChannelId, value, true)), point.t)),
+        commit: (point, value) => { key = point.key; write(point, value); bench.refresh(); },
+        choose: point => { key = point.key; bench.refresh(); },
+        cancel: () => { bench.report('Courbe : rien changé.'); bench.refresh(); },
+        step: (point, direction, fine) => {
+          const channel = channelOf(point.curve);
+          const next = setKeyChannel(gesture.keys[point.key]!, channel.id, point.value + (fine ? channel.step / 10 : channel.step) * direction, fine)[channel.id] ?? 0;
+          key = point.key;
+          if (next !== point.value) write(point, next);
+          else bench.report(`${channel.label} : au bout de sa course (${direction > 0 ? channel.max : channel.min} ${channel.unit}).`);
+          bench.refresh();
+        },
+        move: (point, direction) => {
+          const target = point.key + direction;
+          if (target < 0 || target >= gesture.keys.length || gesture.keys[target]!.t > span) return;
+          key = target;
+          curveFocus.keep(`${target}:${point.curve}`);
+          bench.refresh();
+        },
+        seek,
+      },
+    }, curveFocus);
+    curveHead = graph.head;
+    graph.svg.dataset.animGestureCurves = lines.map(line => line.id).join(' ');
+    const legend = el('div', { className: 'curve-graph-legend' });
     lines.forEach((curve, index) => {
       const channel = named[index]!;
       const chip = button(channel.label.replace(/ \(.*\)$/, ''), () => { solo = solo === curve.id ? undefined : curve.id; bench.refresh(); }, `${channel.label} : ${solo === curve.id ? 'montrer toutes les courbes' : 'montrer cette courbe seule'}`);
@@ -662,128 +660,12 @@ export function mountGestures(bench: Workbench): GesturePanel {
       chip.setAttribute('aria-pressed', String(solo === curve.id));
       legend.append(chip);
     });
-    box.append(plot, legend);
+    box.append(graph.element, legend);
     return box;
   }
 
-  /** A key's point on a channel's curve (see `curves`): dragged or stepped, it sets that channel of the key. */
-  function curveDot(gesture: RobotGesture, index: number, channel: typeof gestureChannels[number], bound: number, path: SVGPolylineElement) {
-    const at = gesture.keys[index]!;
-    const value = at[channel.id] ?? 0;
-    const dot = el('span', { className: 'anim-curve-dot' });
-    dot.dataset.animCurveDot = `${index}:${channel.id}`;
-    dot.style.setProperty('--curve', CURVE_COLORS[channel.id]);
-    if (index === key) dot.dataset.active = '';
-    const place = (v: number) => {
-      dot.style.left = `${(at.t / span) * 100}%`;
-      dot.style.top = `${50 - (v / bound) * 45}%`;
-      dot.setAttribute('aria-valuenow', String(v));
-      dot.setAttribute('aria-valuetext', `${tidy(v)} ${channel.unit}`);
-      dot.title = `${channel.label} : ${tidy(v)} ${channel.unit} à ${tidy(at.t)} s (glisser : changer, Ctrl : plus fin)`;
-    };
-    place(value);
-    dot.tabIndex = index === key ? 0 : -1;
-    dot.setAttribute('role', 'slider');
-    dot.setAttribute('aria-label', `${channel.label}, clé à ${tidy(at.t)} s`);
-    dot.setAttribute('aria-valuemin', String(channel.min));
-    dot.setAttribute('aria-valuemax', String(channel.max));
-    const withKey = (next: GestureKey) => ({ ...gesture, keys: gesture.keys.map((k, i) => (i === index ? next : k)) });
-    // Only this channel of the key as the document has it now: the rest of the key stays.
-    const write = (next: GestureKey) => {
-      const v = next[channel.id] ?? 0;
-      return save(updateGesture(gestures(), gesture.id, item => ({ ...item, keys: item.keys.map((k, i) => (i === index ? setKeyChannel(k, channel.id, v, true) : k)) })),
-        `Clé à ${tidy(at.t)} s : ${channel.label.toLowerCase()} à ${tidy(v)} ${channel.unit}.`);
-    };
-    dot.onpointerdown = event => {
-      if (event.button !== 0) return;
-      event.preventDefault();
-      event.stopPropagation();
-      stop();
-      dot.setPointerCapture(event.pointerId);
-      dot.focus({ preventScroll: true });
-      const height = dot.parentElement!.getBoundingClientRect().height || 1;
-      const y0 = event.clientY;
-      let next = at;
-      let moved = false;
-      const end = () => {
-        dot.onpointermove = null;
-        dot.onpointerup = null;
-        dot.onpointercancel = null;
-        dot.onkeydown = keys;
-      };
-      dot.onpointermove = move => {
-        moved ||= Math.abs(move.clientY - y0) > 2;
-        if (!moved) return;
-        next = setKeyChannel(at, channel.id, value - ((move.clientY - y0) / height) * (100 / 45) * bound, move.ctrlKey || move.metaKey);
-        const shown = withKey(next);
-        place(next[channel.id] ?? 0);
-        const points = gestureCurves(shown, span).find(curve => curve.id === channel.id)?.points ?? [];
-        path.setAttribute('points', points.map(([t, v]) => `${((t / span) * 1000).toFixed(1)},${(50 - (v / bound) * 45).toFixed(2)}`).join(' '));
-        show(gesturePose(shown, at.t));
-        dot.dataset.dragging = '';
-      };
-      dot.onpointerup = () => {
-        end();
-        key = index;
-        if (moved && (next[channel.id] ?? 0) !== value) write(next);
-        bench.refresh();
-        refocus(index, channel.id);
-      };
-      dot.onpointercancel = () => { end(); bench.refresh(); };
-      // Échap during the drag: the key as it was.
-      dot.onkeydown = press => {
-        if (press.key !== 'Escape') return;
-        press.preventDefault();
-        press.stopPropagation();
-        dot.releasePointerCapture(event.pointerId);
-        end();
-        bench.report('Courbe : rien changé.');
-        bench.refresh();
-      };
-    };
-    const keys = (press: KeyboardEvent) => {
-      if (press.key === 'ArrowUp' || press.key === 'ArrowDown') {
-        press.preventDefault();
-        press.stopPropagation();
-        const step = (press.ctrlKey || press.metaKey ? channel.step / 10 : channel.step) * (press.key === 'ArrowUp' ? 1 : -1);
-        const next = setKeyChannel(at, channel.id, value + step, press.ctrlKey || press.metaKey);
-        key = index;
-        if ((next[channel.id] ?? 0) !== value) write(next);
-        else bench.report(`${channel.label} : au bout de sa course (${(press.key === 'ArrowUp' ? channel.max : channel.min)} ${channel.unit}).`);
-        bench.refresh();
-        refocus(index, channel.id);
-      } else if (press.key === 'ArrowLeft' || press.key === 'ArrowRight') {
-        press.preventDefault();
-        press.stopPropagation();
-        const target = index + (press.key === 'ArrowLeft' ? -1 : 1);
-        if (target < 0 || target >= gesture.keys.length || gesture.keys[target]!.t > span) return;
-        key = target;
-        bench.refresh();
-        refocus(target, channel.id);
-      }
-    };
-    dot.onkeydown = keys;
-    // The focus moved on by the author (not lost to a render): not given back any more.
-    dot.onblur = event => { if (event.relatedTarget && !(event.relatedTarget instanceof HTMLElement && event.relatedTarget.dataset.animCurveDot !== undefined)) focusedDot = undefined; };
-    return dot;
-  }
-
-  /**
-   * The key's point that had the focus: each render (the pane renders again after a change, maybe
-   * more than once) gives it back, so the keyboard keeps working on the curves. Forgotten when the
-   * focus goes elsewhere.
-   */
-  let focusedDot: string | undefined;
-  function refocus(index: number, id: GestureChannelId) {
-    focusedDot = `${index}:${id}`;
-    restoreFocus();
-  }
-  function restoreFocus() {
-    if (!focusedDot) return;
-    const active = document.activeElement;
-    if (active && active !== document.body && active.isConnected && !(active instanceof HTMLElement && active.dataset.animCurveDot !== undefined)) return;
-    document.querySelector<HTMLElement>(`[data-anim-curve-dot="${focusedDot}"]`)?.focus({ preventScroll: true });
-  }
+  /** The key's point that had the focus, given back after each render of the pane. */
+  const curveFocus = new CurveFocus('animCurveDot');
 
   function keyEditor(gesture: RobotGesture) {
     const at = gesture.keys[key]!;
@@ -962,7 +844,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
       if (playing === undefined) showKey(gesture, key);
       ghosts(gesture, key);
       root.append(section);
-      restoreFocus();
+      curveFocus.restore();
     },
     rest() {
       stop();

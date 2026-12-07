@@ -162,3 +162,7 @@
 .mesh-paint-swatches.is-signal { border-left: 1px solid #3d535e; padding-left: 5px; }
 .mesh-paint-swatches.is-industrial { border-left: 1px solid #3d535e; padding-left: 5px; }
 .mesh-more-body .mesh-paint-swatches { flex-wrap: wrap; }
+/* Curves of a clip (docs/49 § 7.6 ter): the shared graph (apps/curve-graph.css), under the strip. */
+.mesh-clip-curves { display: grid; gap: 3px; margin: 2px 7px 4px; }
+.mesh-clip-legend { font-size: 11px; color: #b9c7cd; }
+.mesh-clip-legend::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--curve); }

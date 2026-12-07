@@ -169,8 +169,8 @@ test('Animer : outils de geste — temps entre les clés, durée, copier la pose
   await expect(section).toHaveAttribute('data-anim-gesture-time', /^(0\.99|1|1\.01)$/);
   await expect(canvas).toHaveAttribute('data-edit-robot-pose', '60,-10,0');
   // The curves' play head at 1 s (an upright line: no width, so checked by its place).
-  await expect(section.locator('.anim-curve-head')).not.toHaveCSS('display', 'none');
-  await expect(section.locator('.anim-curve-head')).toHaveAttribute('x1', /^44\d/);
+  await expect(section.locator('.curve-graph-head')).not.toHaveCSS('display', 'none');
+  await expect(section.locator('.curve-graph-head')).toHaveAttribute('x1', /^44\d/);
   // A channel of the legend alone, then all again.
   await section.locator('[data-anim-gesture-curve="yaw"]').click();
   await expect(section.locator('[data-anim-gesture-curve="yaw"]')).toHaveAttribute('aria-pressed', 'true');

@@ -313,6 +313,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     // keys: Tab moves the focus on, Enter and Space press it, arrows and Delete act on it.
     const control = target && target !== document.body && !(target instanceof HTMLCanvasElement) && !target.matches('[data-mesh-view]') ? target.closest('button, a[href], summary, [tabindex]') : null;
     if (control && !ctrl && !event.altKey && /^(tab|enter| |delete|backspace|arrow\w+|home|end|pageup|pagedown)$/.test(key)) return;
+    // A key point of a clip's curves being dragged takes Échap (the value given back).
+    if (target?.closest('[data-dragging]')) return;
     let handled = true;
     if (ctrl && key === 'z' && !event.shiftKey) model.undo();
     else if (ctrl && (key === 'y' || (key === 'z' && event.shiftKey))) model.redo();

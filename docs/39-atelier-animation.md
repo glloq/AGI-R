@@ -534,6 +534,7 @@ Où elles se lisent : en tête du volet Diagnostic (« À corriger ou à savoir 
 - **Piste verrouillée** : ses points le disent et ne changent rien.
 - **Aperçu** : l'objet de la vue prend la nouvelle valeur au relâcher, pas pendant le glisser.
 - Ctrl+Z et Ctrl+Y marchent depuis un point de clé, comme depuis un bouton du panneau ou de l'inspecteur d'Animer.
+- **Composant partagé** : le graphe est `apps/curve-graph.ts`, le même que les courbes des gestes (docs/36) et des clips de Meshs (docs/49 § 7.6 ter).
 - **Mesure** (1366 × 768, SwiftShader, déplacement à 5 clés sur 3 axes, 200 mouvements) : 0,2 ms médiane, 0,4 ms p95, 0,7 ms max de JavaScript par mouvement. Non qualifié sur matériel.
 
 **Confirmation sur place** (`confirm.ts`). La boîte de dialogue du navigateur n'est plus utilisée dans le mode. Une question n'est posée que si la suppression emporte autre chose : une animation commandée ou lue par des blocs de signal, ou citée par d'autres animations ; une caméra dont des plans se servent. Elle s'ouvre sous le bouton, liste les conséquences une par ligne, donne le focus à « Annuler » ; Échap ou un clic ailleurs renonce et rend le focus au bouton. Une animation que rien ne cite part sans question, comme la dernière action du robot (qui emporte sa piste : l'info-bulle et la ligne d'état le disent). Dans tous les cas Ctrl+Z ramène tout.
