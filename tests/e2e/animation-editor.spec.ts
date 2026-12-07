@@ -457,7 +457,10 @@ test.describe('atelier d’animation', () => {
     const rows = page.locator('[data-anim-robot-row]');
     await expect(rows).toHaveCount(1);
     await seek(page, 1);
+    // The route of R-01 is drawn in the view once it has a destination: a leg, a post and a cross (4 segments).
+    const guides = Number(await canvas.getAttribute('data-animation-guides'));
     await page.locator('[data-anim-robot-add="goto"]').click();
+    await expect(canvas).toHaveAttribute('data-animation-guides', String(guides + 4));
     await expect(rows).toHaveCount(2);
     const drive = page.locator('[data-anim-robot-row][data-do="goto"]');
     await expect(drive).toHaveClass(/is-chosen/);
@@ -467,6 +470,19 @@ test.describe('atelier d’animation', () => {
     // « Objet sélectionné » : the destination is where the selected table stands.
     await drive.getByRole('button', { name: 'Objet sélectionné' }).click();
     await expect(drive).not.toHaveAttribute('title', /vers X 1\.5 · Z /);
+    // « Dans la vue » : armed, then Échap gives up; armed again, a click in the view is the destination.
+    const pick = page.locator('[data-anim-robot-pick="1"]');
+    await pick.click();
+    await expect(pick).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-anim-robot-pick="1"]')).toHaveAttribute('aria-pressed', 'false');
+    const before = await drive.getAttribute('title');
+    await page.locator('[data-anim-robot-pick="1"]').click();
+    const stage = (await page.locator('.stage canvas').first().boundingBox())!;
+    await page.mouse.click(stage.x + stage.width * 0.3, stage.y + stage.height * 0.75);
+    await expect(page.locator('[data-anim-robot-pick="1"]')).toHaveAttribute('aria-pressed', 'false');
+    await expect(drive).not.toHaveAttribute('title', before!);
+    await expect(page.locator('.anim-status')).toContainText('Destination : X');
     await seek(page, 3);
     await page.locator('[data-anim-robot-add="lamp"]').click();
     await expect(rows).toHaveCount(3);

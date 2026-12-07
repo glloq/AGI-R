@@ -18,7 +18,7 @@ export type Session = ReturnType<typeof startSession>;
 export const aidNames = ['paths', 'pivots', 'ghosts', 'cameras'] as const;
 export type Aid = typeof aidNames[number];
 export const aidLabels: Record<Aid, readonly [string, string]> = {
-  paths: ['Trajectoires', 'Chemin des déplacements de l’animation ouverte, avec ses clés.'],
+  paths: ['Trajectoires', 'Chemin des déplacements de l’animation ouverte, avec ses clés, et trajet de R-01 vers ses destinations « Aller à ».'],
   pivots: ['Pivots et axes', 'Pivot des rotations et des échelles (X rouge, Y vert, Z bleu).'],
   ghosts: ['Poses fantômes', 'Silhouette de l’objet à chaque clé de la piste active.'],
   cameras: ['Caméras', 'Caméras virtuelles de la salle et ce qu’elles regardent.'],

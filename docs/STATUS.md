@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Animer : trajet de R-01 dans la vue, destinations posées d'un clic
+
+- **Implémenté** (volet « Robot », docs/39 § 10.3) :
+  - **Trajet** : avec l'aide « Trajectoires », la vue trace le trajet de R‑01 dans l'animation ouverte, du départ de la salle à chaque destination « Aller à », avec un piquet et une croix au sol à chaque destination (`buildGuides`, `apps/animation-editor/guides.ts`). Même appel de dessin que les autres aides.
+  - **Dans la vue** : un bouton par action « Aller à » ; le clic suivant dans la vue donne la destination (sol sous le pointeur ou pied de l'objet touché). Une étape ; le clic ne choisit pas d'objet ; Échap ou le bouton annule ; arrêté en quittant le volet.
+  - Pas de changement de schéma.
+- **Testé** :
+  - `tests/animation-preview.test.ts` : 5/5, dont le trajet (départ, ordre, piquets, aide coupée, piste désactivée) ;
+  - e2e `animation-editor.spec.ts`, parcours « fenêtre réorganisée » : 4 segments de plus à la première destination, prise armée puis annulée par Échap, puis clic dans la vue (destination changée, message). 1/1 (chromium).
+- **Limites** : le trajet est la ligne droite de la doublure, pas le chemin réel ; tracé au niveau 0 (passe sous un sol surélevé) ; les destinations ne se glissent pas encore dans la vue.
+
 ## 2026-12-07 — Test au hasard de Meshs : frise et courbes des clips
 
 - **Testé** : `tests/e2e/meshs-monkey.spec.ts` agit aussi sur les curseurs du panneau (frise d'un clip, ses clés, points de ses courbes) : glissés, parfois rendus par Échap, ou réglés au clavier (flèches, Début, Fin, Entrée, Suppr, Ctrl + Z). 1/1 (chromium). Chasse ponctuelle depuis un clip de deux clés : 12 graines × 120 actions, dont jusqu'à 58 sur ces curseurs, aucune erreur JavaScript.

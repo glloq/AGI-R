@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { roomSchema } from '../src/content/room';
 import { AnimationPreview } from '../src/apps/animation-editor/preview';
 import { buildGuides } from '../src/apps/animation-editor/guides';
+import type { AnimationClip } from '../src/content/animation/schema';
 import { animatedRoom, logic, prop, TICK } from './animation-helpers';
 
 const slide = {
@@ -95,4 +96,31 @@ test('les aides visuelles sont des segments : trajectoire, pivot, poses fantôme
   expect(buildGuides(input({ cameras: true }))).toHaveLength(1);
   // A camera where the editor's own camera stands is not drawn: it would only frame the whole view.
   expect(buildGuides(input({ cameras: true }, [3, 2, 3.1]))).toEqual([]);
+});
+
+test('le trajet de R-01 : du départ à chaque destination « Aller à », dans l’ordre, avec « Trajectoires » seulement', () => {
+  const clip = {
+    id: 'walk', label: 'Marche', duration: 6, tracks: [{
+      id: 'robot', type: 'robot' as const, enabled: true, actions: [
+        { t: 0, do: 'goto' as const, to: [1, 2] as [number, number], timeout: 12, otherwise: 'continue' as const },
+        { t: 1, do: 'lamp' as const, on: true },
+        { t: 2, do: 'goto' as const, to: [3, -1] as [number, number], timeout: 12, otherwise: 'continue' as const },
+      ],
+    }],
+  } as unknown as AnimationClip;
+  const input = (aids: Record<string, boolean>, robotStart?: number[], enabled = true) => ({
+    clip: { ...clip, tracks: clip.tracks.map(track => ({ ...track, enabled })) } as AnimationClip, activeTrack: undefined, cameras: [], looking: undefined, entity: () => undefined,
+    locate: () => undefined, robot: undefined, aid: (name: string) => aids[name] === true, eye: undefined, robotStart,
+  });
+  expect(buildGuides(input({}, [0, 0, 0]))).toEqual([]);
+  expect(buildGuides(input({ paths: true }))).toEqual([]);
+  expect(buildGuides(input({ paths: true }, [0, 0, 0], false))).toEqual([]);
+  const [route] = buildGuides(input({ paths: true }, [-1, 0.5, 4]));
+  const segments = [];
+  for (let index = 0; index < route!.points.length; index += 6) segments.push(route!.points.slice(index, index + 6));
+  // Two legs, each with a post and two strokes of a cross at its end: 8 segments.
+  expect(segments).toHaveLength(8);
+  expect(segments[0]).toEqual([-1, 0.03, 4, 1, 0.03, 2]);
+  expect(segments[1]).toEqual([1, 0.03, 2, 1, 0.45, 2]);
+  expect(segments[4]).toEqual([1, 0.03, 2, 3, 0.03, -1]);
 });

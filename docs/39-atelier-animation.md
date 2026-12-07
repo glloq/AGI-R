@@ -448,10 +448,12 @@ Tout ce que fait R-01 dans l'animation ouverte, dans l'ordre, chaque action avec
 
 - **Palette** : aller à un point, se tourner, regarder, tête, sauter, lampe, actionner, saisir, réagir. Un clic place l'action à la tête de lecture ; la piste « Robot » est créée si l'animation n'en a pas.
 - **Aller à un point** : la destination se saisit, ou se prend d'un clic au « Centre de la vue » ou sur l'« Objet sélectionné ».
+- **Dans la vue** (2026-12-07) : à côté de ces boutons, « Dans la vue » arme la prise ; le clic suivant dans la vue donne la destination : le sol sous le pointeur, ou le pied de l'objet touché (murs et plafonds coupés par la caméra traversés, comme pour « Viser »). Une étape d'historique ; le clic ne choisit aucun objet. Échap ou le bouton à nouveau : annulé. Quitter le volet ou le mode arrête la prise.
+- **Trajet dans la vue** (2026-12-07, `guides.ts`) : avec l'aide « Trajectoires », la vue trace en mauve le trajet de R‑01 dans l'animation ouverte : du point de départ de la salle à chaque destination « Aller à », dans l'ordre de la piste, avec un piquet et une croix au sol à chaque destination. C'est la ligne droite que suit la doublure de l'aperçu, pas le vrai chemin (« Tester » le montre). Une piste « Robot » désactivée n'est pas tracée.
 - **Commandes du joueur** : libres, déplacement verrouillé, ou tout verrouillé pendant que l'animation joue. Une animation qui fait agir le robot ne peut pas être passée (§ 8), le volet ne le propose pas.
 - Sans animation ouverte : « Nouvelle animation du robot ».
 
-Limites inchangées : une piste « Robot » par animation, 32 actions au plus ; dans l'aperçu une doublure va droit à ses points, « Tester » montre le vrai trajet.
+Limites inchangées : une piste « Robot » par animation, 32 actions au plus ; dans l'aperçu une doublure va droit à ses points, « Tester » montre le vrai trajet. Le trajet est tracé à 3 cm au-dessus du niveau 0, comme l'anneau de la doublure : sur un sol surélevé, il passe dessous. Les destinations ne se déplacent pas encore en les glissant dans la vue.
 
 ### 10.4 Une page à part pour les animations : les voies possibles
 

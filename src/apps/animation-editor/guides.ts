@@ -13,7 +13,7 @@ export interface Guide { readonly points: number[]; readonly color: readonly [nu
 
 const COLOURS = {
   path: [1, 0.72, 0.3], key: [1, 0.92, 0.6], ghost: [0.55, 0.8, 1], x: [1, 0.35, 0.3], y: [0.45, 0.9, 0.4], z: [0.35, 0.6, 1],
-  camera: [0.4, 0.75, 0.9], looking: [1, 0.85, 0.3], robot: [0.9, 0.5, 0.6],
+  camera: [0.4, 0.75, 0.9], looking: [1, 0.85, 0.3], robot: [0.9, 0.5, 0.6], route: [0.95, 0.45, 0.85],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 const segment = (points: number[], a: readonly number[], b: readonly number[]) => { points.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!); };
@@ -83,10 +83,33 @@ export interface GuideInput {
   aid(name: Aid): boolean;
   /** Where the editor's own camera stands: a virtual camera at that very place would only frame the whole view. */
   readonly eye: readonly number[] | undefined;
+  /** Where R-01 starts (the room's spawn): the first leg of its route leaves from there. */
+  readonly robotStart?: readonly number[];
+}
+
+/** Height of the robot's guides above the floor (the stand-in ring and the route). */
+const FLOOR = 0.03;
+
+/**
+ * The route of R-01 in the open animation (docs/39 § 10.3): from where it starts, a line to each
+ * « Aller à » destination in the order of the track — the straight line the stand-in follows in
+ * the preview, not the real path, which « Tester » shows — and a post at each destination.
+ */
+function route(points: number[], start: readonly number[], track: Extract<AnimationTrack, { type: 'robot' }>) {
+  let from: readonly number[] = [start[0]!, FLOOR, start[2]!];
+  for (const action of track.actions) {
+    if (action.do !== 'goto') continue;
+    const to = [action.to[0], FLOOR, action.to[1]];
+    segment(points, from, to);
+    segment(points, to, [to[0]!, 0.45, to[2]!]);
+    segment(points, [to[0]! - 0.08, FLOOR, to[2]! - 0.08], [to[0]! + 0.08, FLOOR, to[2]! + 0.08]);
+    segment(points, [to[0]! - 0.08, FLOOR, to[2]! + 0.08], [to[0]! + 0.08, FLOOR, to[2]! - 0.08]);
+    from = to;
+  }
 }
 
 export function buildGuides(input: GuideInput): Guide[] {
-  const lines = { path: [] as number[], key: [] as number[], ghost: [] as number[], x: [] as number[], y: [] as number[], z: [] as number[], camera: [] as number[], looking: [] as number[], robot: [] as number[] };
+  const lines = { path: [] as number[], key: [] as number[], ghost: [] as number[], x: [] as number[], y: [] as number[], z: [] as number[], camera: [] as number[], looking: [] as number[], robot: [] as number[], route: [] as number[] };
   for (const track of input.clip?.tracks ?? []) {
     if ((track.type !== 'keys' && track.type !== 'behaviour') || !track.enabled) continue;
     for (const id of track.targets) {
@@ -115,16 +138,18 @@ export function buildGuides(input: GuideInput): Guide[] {
       camera(lines.camera, view, target);
     }
   }
-  if (input.robot && input.clip?.tracks.some(track => track.type === 'robot')) {
+  const robotTrack = input.clip?.tracks.find((track): track is Extract<AnimationTrack, { type: 'robot' }> => track.type === 'robot');
+  if (input.aid('paths') && input.robotStart && robotTrack?.enabled) route(lines.route, input.robotStart, robotTrack);
+  if (input.robot && robotTrack) {
     // Stand-in robot of the preview: a ring on the floor and where it heads.
     const { position, heading } = input.robot;
     const radius = 0.22;
     for (let index = 0; index < 12; index++) {
       const a = index / 12 * Math.PI * 2;
       const b = (index + 1) / 12 * Math.PI * 2;
-      segment(lines.robot, [position[0]! + Math.cos(a) * radius, 0.03, position[2]! + Math.sin(a) * radius], [position[0]! + Math.cos(b) * radius, 0.03, position[2]! + Math.sin(b) * radius]);
+      segment(lines.robot, [position[0]! + Math.cos(a) * radius, FLOOR, position[2]! + Math.sin(a) * radius], [position[0]! + Math.cos(b) * radius, FLOOR, position[2]! + Math.sin(b) * radius]);
     }
-    segment(lines.robot, [position[0]!, 0.03, position[2]!], [position[0]! - Math.sin(heading) * radius * 2, 0.03, position[2]! - Math.cos(heading) * radius * 2]);
+    segment(lines.robot, [position[0]!, FLOOR, position[2]!], [position[0]! - Math.sin(heading) * radius * 2, FLOOR, position[2]! - Math.cos(heading) * radius * 2]);
   }
   return (Object.keys(lines) as (keyof typeof lines)[]).filter(name => lines[name].length).map(name => ({ points: lines[name], color: COLOURS[name] }));
 }

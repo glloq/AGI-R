@@ -316,6 +316,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       robot: preview?.robot,
       aid: name => prefs.aids[name],
       eye: lab.session().edit.cameraPose.position,
+      robotStart: (room() ?? lab.session().world.room).spawn,
     }));
   }
 
