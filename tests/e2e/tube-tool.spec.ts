@@ -199,3 +199,20 @@ test('tracé : un tuyau rendu solide garde ses boîtes de collision, au fil des 
   // The scene's own solid pipe is exported with its box.
   expect((await stored('solide')).bodies).toHaveLength(1);
 });
+
+test('tracé : le premier tube d’une salle qui n’en avait pas est dessiné aussitôt', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await page.goto('./?page=studio&scene=reveil');
+  const view = page.locator('canvas[data-robot-model]');
+  await expect(view).not.toHaveAttribute('data-tubes', /./);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await expect(page.locator('.editor-tools')).toBeVisible();
+  await view.focus();
+  await page.keyboard.press('t');
+  await page.locator('[data-route-profile="pipe"]').first().click();
+  // Two points on the floor of the workshop, near the robot's start (−3.4, 0, 1).
+  for (const [x, y] of await screen(view, [[-3, 0, 1.5], [-2, 0, 1.5]])) await page.mouse.click(x, y);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-tube-selected', 'tuyau-1');
+  await expect.poll(() => tubes(view)).toBeGreaterThan(0);
+});

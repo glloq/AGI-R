@@ -70,7 +70,7 @@ import { DoorMotion, doorPose, doorSeconds } from './door-motion';
 import type { FloorLines } from './floor-lines';
 import { kitAssetRules, type KitAssetRule } from '../content/asset-kit';
 import { sheetPosition } from './print-motion';
-import { floorLines } from './floor-lines-loader';
+import { floorLines, loadFloorLines } from './floor-lines-loader';
 
 export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
@@ -1360,6 +1360,15 @@ export class View {
     this.routes = routes;
     this.linesDirty = true;
     this.changes++;
+    // The first route of a room that had none (a tool of the Studio): its module loads now, and
+    // the routes are drawn at the frame after it arrives.
+    if (routes.length && !floorLines()) {
+      void loadFloorLines().then(() => {
+        if (this.disposed) return;
+        this.linesDirty = true;
+        this.changes++;
+      }, () => undefined);
+    }
   }
 
   /**
