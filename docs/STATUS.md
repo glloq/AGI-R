@@ -15,7 +15,7 @@ Branche `claude/gallant-mayer-9zjd4g`, commits `2e5502b` à `8de1491`. [docs/55 
   - `npx vitest run` : 3 403 réussis, 2 ignorés (8 dans `tests/route-connect.test.ts`) ;
   - typecheck, lint, build, `budget:game`, `audit:imports` (528 modules, 0 cycle, 0 frontière franchie) : réussis ;
   - navigateur ciblé (`tube-tool`, `interface`, `floor-line-tool`) : 10 réussis, dont la fenêtre (modèle incendie cuve → bureau, marquage, suppression, déplacement) et l'eau le long des murs en chaîne ;
-  - navigateur, suite complète : en cours.
+  - navigateur, suite complète : **318 réussis sur 319** (20,6 min, 3 workers), dont les deux tests de la fenêtre. L'échec, `game-export.spec.ts` (cap du robot hors tolérance pendant un trajet en temps réel dans la démo Réveil), est le test déjà relevé instable sous charge : il passe 2 fois sur 2 seul.
 - **Limites** : la fenêtre couvre une partie de la vue (on la déplace ou la replie) ; « Relier » lit la boîte englobante des objets ; « le long des murs » ne tourne qu'un coin ; une liaison en hauteur ne contourne pas un meuble plus haut qu'elle.
 
   Prochain ADR libre : **0132**.
