@@ -18,7 +18,7 @@ import type { LineMesh } from './floor-line-mesh';
 type V3 = [number, number, number];
 
 /** Sides of a whole tube; a tube laid against a surface has half of them (at least two). */
-export const TUBE_SIDES = { cable: 3, pipe: 6 } as const;
+export const TUBE_SIDES = { cable: 3, pipe: 6, conduit: 6 } as const;
 /** Largest gap allowed between a sagging cable and its curve (m). */
 export const SAG_TOLERANCE = 0.003;
 /** Most segments of one sagging part of a cable. */
@@ -69,7 +69,7 @@ interface Node {
 }
 
 /** A vertex of a tube's cross-section, in its frame: `u` away from the surface, `w` across. */
-interface Corner { readonly u: number; readonly w: number; readonly nu: number; readonly nw: number; readonly stripe?: boolean }
+interface Corner { readonly u: number; readonly w: number; readonly nu: number; readonly nw: number; readonly stripe?: boolean; readonly gap?: boolean }
 /** A cross-section: closed (a whole tube) or open (a half laid on a surface, edges on it). */
 interface Profile { readonly corners: readonly Corner[]; readonly closed: boolean }
 
@@ -98,10 +98,26 @@ function halfProfile(faces: number): Profile {
   return { corners, closed: false };
 }
 
+/** Busbar trunk: a section twice as wide as thick, flat faces (`gap`: an edge, no face to the next corner). */
+export const BUSBAR_WIDTH = 2;
+const corner = (u: number, w: number, nu: number, nw: number, gap = false): Corner => ({ u, w, nu, nw, gap });
+const W = BUSBAR_WIDTH;
+const BOX: Profile = {
+  closed: true,
+  corners: [corner(1, -W, 1, 0), corner(1, W, 1, 0, true), corner(1, W, 0, 1), corner(-1, W, 0, 1, true), corner(-1, W, -1, 0), corner(-1, -W, -1, 0, true), corner(-1, -W, 0, -1), corner(1, -W, 0, -1, true)],
+};
+/** A busbar against a surface: its two sides and its front. */
+const BOX_HALF: Profile = {
+  closed: false,
+  corners: [corner(-1, -W, 0, -1), corner(1, -W, 0, -1, true), corner(1, -W, 1, 0), corner(1, W, 1, 0, true), corner(1, W, 0, 1), corner(-1, W, 0, 1)],
+};
+
 const PROFILES = {
   cable: { whole: wholeProfile(TUBE_SIDES.cable), half: halfProfile(2) },
   pipe: { whole: wholeProfile(TUBE_SIDES.pipe), half: halfProfile(TUBE_SIDES.pipe / 2) },
   clamp: { whole: wholeProfile(4), half: halfProfile(2) },
+  conduit: { whole: wholeProfile(TUBE_SIDES.conduit), half: halfProfile(TUBE_SIDES.conduit / 2) },
+  busbar: { whole: BOX, half: BOX_HALF },
 };
 
 /** Whether the part from `a` to `b` lies against one surface: same face, running along it. */
@@ -191,7 +207,14 @@ function pipePath(points: readonly TubePoint[], radius: number): Node[] {
  * A ring of a tube: its centre, its frame and the stretch of a mitred joint. A half laid on a
  * surface turns in its plane: it stretches across only, and its edges stay on the surface.
  */
-interface Ring { readonly at: V3; readonly u: V3; readonly w: V3; readonly stretch: number }
+interface Ring { readonly at: V3; readonly u: V3; readonly w: V3; readonly stretch: number; readonly bend?: V3 | undefined }
+
+/** Where a corner of a profile goes on a ring: stretched along the bend only (a true mitre). */
+function place(ring: Ring, corner: Corner, radius: number): V3 {
+  const offset = add(scale(ring.u, corner.u * radius), scale(ring.w, corner.w * radius));
+  const extra = ring.bend && ring.stretch !== 1 ? scale(ring.bend, (ring.stretch - 1) * dot(offset, ring.bend)) : undefined;
+  return add(ring.at, extra ? add(offset, extra) : offset);
+}
 
 class TubeBuilder {
   readonly positions: number[] = [];
@@ -203,7 +226,7 @@ class TubeBuilder {
   private ring(ring: Ring, profile: Profile, radius: number, color: V3, stripe: V3) {
     const first = this.positions.length / 3;
     for (const corner of profile.corners) {
-      const at = add(ring.at, add(scale(ring.u, corner.u * radius * (profile.closed ? ring.stretch : 1)), scale(ring.w, corner.w * radius * ring.stretch)));
+      const at = place(ring, corner, radius);
       const normal = unit(add(scale(ring.u, corner.nu), scale(ring.w, corner.nw)));
       const tint = corner.stripe ? stripe : color;
       this.positions.push(at[0], at[1], at[2]);
@@ -220,6 +243,7 @@ class TubeBuilder {
     const count = profile.corners.length;
     const faces = profile.closed ? count : count - 1;
     for (let k = 0; k < faces; k++) {
+      if (profile.corners[k]!.gap) continue;
       const next = (k + 1) % count;
       this.indices.push(a + k, b + k, b + next, a + k, b + next, a + next);
     }
@@ -228,13 +252,19 @@ class TubeBuilder {
   /** A flat cap over a ring, facing `outward`. */
   cap(ring: Ring, profile: Profile, radius: number, outward: V3, color: V3) {
     const first = this.positions.length / 3;
-    for (const corner of profile.corners) {
-      const at = add(ring.at, add(scale(ring.u, corner.u * radius * (profile.closed ? ring.stretch : 1)), scale(ring.w, corner.w * radius * ring.stretch)));
+    // A corner of a flat-faced profile appears twice (one per face): once in the cap.
+    const corners = profile.corners.filter((item, index, all) => {
+      const previous = all[index - 1];
+      return !previous || previous.u !== item.u || previous.w !== item.w;
+    });
+    if (corners.length > 2 && corners[0]!.u === corners.at(-1)!.u && corners[0]!.w === corners.at(-1)!.w) corners.pop();
+    for (const corner of corners) {
+      const at = place(ring, corner, radius);
       this.positions.push(at[0], at[1], at[2]);
       this.normals.push(outward[0], outward[1], outward[2]);
       this.colors.push(color[0], color[1], color[2]);
     }
-    const count = profile.corners.length;
+    const count = corners.length;
     // Fanned from the first corner, wound to face `outward`.
     const flip = dot(cross(ring.u, ring.w), outward) < 0;
     for (let k = 1; k < count - 1; k++) {
@@ -270,7 +300,9 @@ function across(tangent: V3, hint: V3): V3 {
 /** Adds one tube to the builder. */
 function addTube(builder: TubeBuilder, tube: Tube) {
   const kind = tube.profile;
-  const nodes = kind === 'cable' ? cablePath(tube.points, tube.sag) : pipePath(tube.points, tube.radius);
+  const look = kind === 'cable' ? tube.look : 'pipe';
+  // A conduit bends like a pipe; a busbar turns with mitred corners, like a straight cable.
+  const nodes = look === 'bare' || look === 'busbar' ? cablePath(tube.points, look === 'bare' && kind === 'cable' ? tube.sag : 0) : pipePath(tube.points, tube.radius);
   if (nodes.length < 2) return;
   // An end that goes into the surface its point is on (whose centre is a radius off it) reaches it.
   for (const [end, inner, point] of [[0, 1, tube.points[0]!], [nodes.length - 1, nodes.length - 2, tube.points.at(-1)!]] as const) {
@@ -280,7 +312,7 @@ function addTube(builder: TubeBuilder, tube: Tube) {
   }
   const color = linear(kind === 'cable' ? TUBE_HEX.cable[tube.color] : TUBE_HEX.pipe[tube.color]);
   const stripe = kind === 'cable' && tube.color === 'earth' ? linear(EARTH_STRIPE) : color;
-  const profiles = PROFILES[kind];
+  const profiles = look === 'bare' ? PROFILES.cable : PROFILES[look];
   const directions = nodes.slice(1).map((node, index) => unit(sub(node.at, nodes[index]!.at)));
   // The tangent at each node (mitred: halfway between the parts on each side) and its stretch.
   const tangents = nodes.map((_, index) => unit(add(directions[index - 1] ?? directions[index]!, directions[index] ?? directions[index - 1]!)));
@@ -295,7 +327,12 @@ function addTube(builder: TubeBuilder, tube: Tube) {
   const frame = (index: number, mount: V3 | undefined): Ring => {
     const tangent = tangents[index]!;
     const u = mount ? across(tangent, mount) : across(tangent, carried);
-    return { at: nodes[index]!.at, u, w: cross(tangent, u), stretch: stretch[index]! };
+    const before = directions[index - 1];
+    const after = directions[index];
+    // The plane of the turn: the mitre stretches the section in it only.
+    const bend = before && after ? sub(after, before) : undefined;
+    const square = bend && sub(bend, scale(tangent, dot(bend, tangent)));
+    return { at: nodes[index]!.at, u, w: cross(tangent, u), stretch: stretch[index]!, bend: square && length(square) > 1e-6 ? unit(square) : undefined };
   };
   const rings: { start: Ring; end: Ring; profile: Profile }[] = [];
   for (let index = 0; index < nodes.length - 1; index++) {

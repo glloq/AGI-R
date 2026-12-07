@@ -1,6 +1,6 @@
 # 55 — Câbles et tuyaux : tracés en 3D sur le socle des lignes au sol
 
-Date : 2026-12-07. Statut : **lots T0 et T1 implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; T2 et T3 restent à faire. Décision : [ADR 0130](adr/0130-cables-et-tuyaux.md) (accepté). Socle : [docs/54](54-lignes-au-sol.md) et [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
+Date : 2026-12-07. Statut : **lots T0 à T2 implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; T3 reste à faire. Décision : [ADR 0130](adr/0130-cables-et-tuyaux.md) (accepté). Socle : [docs/54](54-lignes-au-sol.md) et [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
 
 Deuxième famille du système de **tracés**, après les lignes au sol (lots L0 à L3 faits). Les câbles et les tuyaux sont du **décor** dans un premier temps. Le format prévoit qu'un câble puisse plus tard montrer une liaison de signal (§ 8).
 
@@ -36,6 +36,7 @@ Deux nouveaux profils dans `routes`, en schéma **v56** (migration v55 → v56 i
   "color": "black",            // palette fermée des câbles (§ 3.1)
   "radius": 0.012,             // 5 mm à 3 cm
   "sag": 0.15,                 // 0 à 0,5 : creux entre deux attaches, en part de la portée
+  "look": "bare",              // v57 (§ 3.2) : bare, conduit (sous gaine) ou busbar (canalisation)
   "points": [[x, y, z, face], ...] // 2 à 32 points : le centre, à un rayon de la surface,
                                    // et la face (1 à 6 : +x, −x, +y, −y, +z, −z), absente en l'air
 }
@@ -59,6 +60,22 @@ Comme pour les lignes, des **palettes fermées**. Elles garantissent un contrast
 
 - **Câbles** : noir, gris, rouge, bleu, jaune, vert-jaune (terre).
 - **Tuyaux**, d'après les couleurs d'identification des fluides : vert (eau), rouge (incendie), jaune (gaz), bleu (air), gris (vapeur ou divers), orange (huile ou acide), plus métal brut.
+
+### 3.2 Rendu d'un câble : nu, sous gaine ou en canalisation (v57, lot T2)
+
+Demandé par l'auteur : un câble électrique peut être dessiné sous trois formes, au choix (`look`).
+
+| Rendu | Ce qu'on voit | Pose dans l'outil | `radius` | Coût d'une portée droite, plaquée / en l'air (hors bouts) |
+|---|---|---|---|---|
+| `bare` (défaut) | câble souple, 3 côtés, il pend entre deux points en l'air | par les points cliqués, « Mou » | rayon du câble | 4 / 6 triangles |
+| `conduit` | gaine ronde rigide (type IRL), 6 côtés, coudes comme un tuyau, jamais de creux | à angle droit, `Maj` libre | rayon de la gaine, 16 à 50 mm de diamètre | 6 / 12 triangles |
+| `busbar` | canalisation électrique préfabriquée : conduit plat, deux fois plus large qu'épais, faces planes, angles en onglet | à angle droit, `Maj` libre | demi-épaisseur : section de 6 × 3 à 12 × 6 cm | 6 / 8 triangles |
+
+- **Pourquoi sur le câble, et pas un quatrième profil** : c'est le même objet électrique, avec la même palette de couleurs ; une gaine ou une canalisation peut devenir un câble nu d'un clic, sans changer d'identifiant. Le rayon reste la distance du centre à la surface : la pose de l'outil (§ 5) ne change pas.
+- **Combiner** : une canalisation le long d'un mur ou au plafond, puis des câbles (nus ou sous gaine) qui en descendent vers les appareils. La scène du Lab en montre une, avec une gaine qui en descend.
+- Le maillage reste unique pour tous les tubes : une gaine ou une canalisation n'ajoute **aucun appel de dessin**.
+- **Mesuré** dans la scène du Lab : canalisation de 4,2 m plaquée, **10 triangles** ; gaine de 3 points plaquée avec un coude, **28 triangles**. La scène passe de 776 à **814 triangles**.
+- La version de la salle passe à **v57** (migration identique). Un ancien jeu refuserait le champ `look` et ignorerait le tracé, sans refuser le niveau (voie B, § 7).
 
 ## 4. Rendu
 
@@ -165,11 +182,20 @@ Ce sont les gestes des lignes au sol :
 
 ## 6. Ce que le système ne fait pas en v56
 
-- **Collision** : les tubes sont du décor et le robot passe au travers. Un tuyau au sol sur le trajet du robot donne un avertissement dans la vérification du niveau.
+- **Collision** : les tubes sont du décor et le robot passe au travers. Un tube sur le trajet du robot donne un avertissement dans la vérification du niveau (lot T2, § 6.1).
 - **Suivre un objet déplacé** : un tube posé sur un objet ne le suit pas quand on le déplace. Les **ports** (§ 8) régleront ça.
 - **Bouger en jeu** : un tube posé sur une trappe ou un tiroir ne bouge pas avec eux.
 - **Évitement automatique en 3D** : il demanderait une grille en volume, chère pour un gain faible. Les tubes suivent les murs, où il y a peu d'obstacles, et l'auteur choisit le trajet point par point.
 - **Chemins de câbles** (profil en U plat) : c'est un troisième profil, à faire après les mesures de T0.
+
+### 6.1 Avertissement « tube sur le trajet du robot » (lot T2)
+
+`content/tube-checks.ts`, pur. Une partie d'un tube barre le passage quand, en un point (tous les 10 cm) :
+
+- son dessus dépasse le sol de plus de 2 cm (un câble fin au sol se franchit) et son dessous est plus bas que le robot (38 cm) ;
+- il est au-dessus d'un sol du plan, et à plus de 30 cm (rayon du robot + 10 cm) de tout grand objet et de tout mur : un tuyau le long d'un mur n'est pas sur le passage.
+
+Un avertissement par tube, avec un point du passage barré. La scène du Lab n'en donne aucun.
 
 ## 7. Paquet du jeu : la validation des tracés hors du premier téléchargement
 
@@ -183,6 +209,11 @@ Décidé avec l'auteur (voie B de l'étude, ADR 0130) :
 - Le schéma JSON du Studio remet le schéma complet des tracés à sa place.
 - **Mesuré** : le jeu passe de 401,7 à **401,5 ko gz**, au lieu des 401,3 estimés. Le schéma des lignes au sol était plus petit que prévu.
 - Un niveau avec un tracé invalide s'ouvre quand même dans le jeu, sans ce tracé. Avant, il était refusé.
+
+### 7.1 Plan 2D et Resource Monitor (lot T2)
+
+- **Plan d'étage** : quand il s'ouvre sur le plan de la salle, il dessine ses tracés valides, en lecture seule. Les lignes au sol en bandes de leur couleur et largeur (en tirets si elles le sont) ; les tubes à leur largeur vue de dessus, dans leur couleur, pleins s'ils passent sous 1,2 m, en tirets au-dessus (la convention des plans). Diagnostic : `data-plan-routes` sur le canevas.
+- **Resource Monitor** : le recensement de la scène compte le maillage des lignes au sol, celui des tubes et ceux des lignes sur un support mobile, dans une famille **« Tracés »**. Triangles et appels de dessin y apparaissent ; avant, ils n'étaient comptés nulle part.
 
 ## 8. Plus tard : ports et câbles de signal
 
@@ -200,6 +231,7 @@ Décidé avec l'auteur (voie B de l'étude, ADR 0130) :
 | `rendering/tube-mesh.ts` | jeu, à la demande | générateur pur, sans Three.js : demi-tubes plaqués, anneaux, creux, coudes, colliers, bouts |
 | `rendering/floor-lines.ts` | jeu, à la demande | valide les tracés, puis dessine les lignes et les tubes (un maillage et un matériau pour les tubes) |
 | `content/tubes-lab.ts` | Lab | scène de qualification « Câbles et tuyaux » |
+| `content/tube-checks.ts` | Studio | avertissement « tube sur le trajet du robot » |
 | `content/tube-route.ts` | Studio | pur : clic sur une surface avec sa normale, décalage, contrainte d'axe, test de clic sur un tube |
 | `apps/route-tool.ts`, `apps/tube-tool.ts`, `apps/floor-line-tool.ts` | Studio | outil « Tracé » : bascule de profil, outil des tubes (barre, croix en 3D), outil des lignes au sol |
 
@@ -209,5 +241,5 @@ Décidé avec l'auteur (voie B de l'étude, ADR 0130) :
 |---|---|---|
 | **T0** ✅ | Schéma v56 et migration, validation (§ 7), générateur de tubes, rendu à la demande, scène de qualification du Lab | Unitaires : triangles par cas, portée droite en 2 anneaux, coudes sans retournement, déterminisme, limites du schéma ; navigateur : la scène compte 1 appel de dessin pour les tubes, la salle tient sans leur module. **Mesuré** : 776 triangles, 0,8 ms, +2,45 ko gz à la demande, jeu −0,2 ko (§ 4.5) |
 | **T1** ✅ | Outil « Tracé » : profils, clic sur surface et normale, tuyaux à 90°, mou, poignées, insertion, annulation | Unitaires de `tube-route` (8) ; navigateur : un câble du sol au mur, un tuyau à 90° du sol au mur, glisser un point, changer le diamètre, annuler deux fois, supprimer, choisir d'un clic. **Mesuré** : Studio +4,4 ko gz à la demande, jeu inchangé (§ 5.5) |
-| **T2** | Avertissement « tuyau sur le trajet du robot », affichage dans le plan 2D et ligne « tracés » du Resource Monitor (avec L4) | Unitaires et navigateur |
+| **T2** ✅ | Rendu des câbles au choix : nu, sous gaine, en canalisation (v57, § 3.2) ; avertissement « tube sur le trajet du robot » (§ 6.1) ; tracés dans le plan 2D et famille « Tracés » du Resource Monitor (§ 7.1), qui font aussi la part de L4 pour les lignes au sol | Unitaires : profils de la canalisation (10 et 12 triangles, faces planes, onglet dans le plan du mur), gaine = tuyau, avertissement (4), recensement ; navigateur : poser une canalisation à angle droit, le plan montre les 24 tracés. **Mesuré** : scène 814 triangles (+38), pas d'appel de dessin en plus |
 | **T3** | Ports des objets du kit ; tuyaux solides (une boîte par segment droit) ; câbles de signal, plafond de 8, test de lisibilité | À détailler après les mesures de T0 |

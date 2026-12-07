@@ -106,19 +106,57 @@ describe('génération des tubes', () => {
   });
 });
 
+describe('aspects d’un câble : gaine et canalisation (lot T2)', () => {
+  const along: Cable['points'] = [[0, 2, 0.025, WALL], [2, 2, 0.025, WALL]];
+  it('une canalisation contre un mur : deux flancs, une face avant, deux bouts', () => {
+    const mesh = tubesMesh([cable({ look: 'busbar', radius: 0.025, points: along })]);
+    expect(mesh.triangles).toBe(10);
+    // Never behind the wall, at most twice its thickness in front of it, twice as wide as thick.
+    const all = vertices(mesh);
+    expect(Math.min(...all.map(v => v[2]))).toBeGreaterThanOrEqual(-1e-6);
+    expect(Math.max(...all.map(v => v[2]))).toBeCloseTo(0.05);
+    expect(Math.max(...all.map(v => v[1])) - Math.min(...all.map(v => v[1]))).toBeCloseTo(0.1);
+  });
+
+  it('une canalisation en l’air : quatre faces planes, à plat', () => {
+    const mesh = tubesMesh([cable({ look: 'busbar', radius: 0.025, points: [[0, 2, 1], [2, 2, 1]] })]);
+    expect(mesh.triangles).toBe(12);
+    const all = vertices(mesh);
+    expect(Math.max(...all.map(v => v[1])) - Math.min(...all.map(v => v[1]))).toBeCloseTo(0.05);
+    expect(Math.max(...all.map(v => v[2])) - Math.min(...all.map(v => v[2]))).toBeCloseTo(0.1);
+    // Flat faces: each vertex normal is along an axis.
+    for (let i = 0; i < mesh.normals.length; i += 3) expect(Math.max(...[0, 1, 2].map(k => Math.abs(mesh.normals[i + k]!)))).toBeCloseTo(1);
+  });
+
+  it('une canalisation qui tourne sur un mur garde son épaisseur (onglet dans le plan du mur)', () => {
+    const mesh = tubesMesh([cable({ look: 'busbar', radius: 0.025, points: [[0, 2, 0.025, WALL], [2, 2, 0.025, WALL], [2, 0.5, 0.025, WALL]] })]);
+    const all = vertices(mesh);
+    expect(Math.min(...all.map(v => v[2]))).toBeGreaterThanOrEqual(-1e-6);
+    expect(Math.max(...all.map(v => v[2]))).toBeCloseTo(0.05);
+  });
+
+  it('une gaine se courbe comme un tuyau, sans creux, avec ses 6 côtés', () => {
+    const points: Cable['points'] = [[0, 2, 1], [2, 2, 1], [2, 0.5, 1]];
+    const conduit = tubeTriangles(cable({ look: 'conduit', radius: 0.02, sag: 0.3, points }));
+    expect(conduit).toBe(tubeTriangles(pipe({ radius: 0.02, points })));
+    expect(conduit).toBeGreaterThan(tubeTriangles(cable({ radius: 0.02, sag: 0, points })));
+  });
+});
+
 describe('scène de qualification « Câbles et tuyaux » (lot T0)', () => {
-  it('15 câbles et 6 tuyaux valides : 776 triangles, générés en quelques ms', async () => {
+  it('17 câbles (dont une canalisation et une gaine) et 6 tuyaux valides : 814 triangles, générés en quelques ms', async () => {
     const { tubesLabRoom } = await import('../src/content/tubes-lab');
     const room = tubesLabRoom();
     expect(routeIssues(room.routes)).toEqual([]);
     const tubes = routesOf(room.routes);
-    expect(tubes.filter(tube => tube.profile === 'cable')).toHaveLength(15);
+    expect(tubes.filter(tube => tube.profile === 'cable')).toHaveLength(17);
     expect(tubes.filter(tube => tube.profile === 'pipe')).toHaveLength(6);
     const started = performance.now();
     const mesh = tubesMesh(tubes.filter(tube => tube.profile !== 'floor-line'));
     const elapsed = performance.now() - started;
-    // Measured (docs/55 § 4.5): the study's loaded room, against about 6 000 without the half tubes.
-    expect(mesh.triangles).toBe(776);
+    // Measured (docs/55 § 4.5): the study's loaded room (776), against about 6 000 without the half
+    // tubes; then a busbar (10) and a conduit (28) in T2.
+    expect(mesh.triangles).toBe(814);
     // Measured in Node, recorded in docs/STATUS.md; the bound only catches a runaway.
     expect(elapsed).toBeLessThan(50);
   });

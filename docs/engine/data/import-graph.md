@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 520 modules TypeScript, 119379 lignes.
-- Arêtes entre modules : 1564 statiques, 221 dynamiques (`import()`), 511 de types seuls (effacées au build).
+- 521 modules TypeScript, 119581 lignes.
+- Arêtes entre modules : 1570 statiques, 221 dynamiques (`import()`), 513 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,22 +12,22 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 86 lignes"]
-  apps["apps<br/>137 modules · 41433 lignes"]
+  apps["apps<br/>137 modules · 41508 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>185 modules · 32138 lignes"]
+  content["content<br/>186 modules · 32222 lignes"]
   core["core<br/>11 modules · 1110 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1100 lignes"]
-  rendering["rendering<br/>98 modules · 26414 lignes"]
+  rendering["rendering<br/>98 modules · 26457 lignes"]
   runtime["runtime<br/>52 modules · 13055 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|3| audio
-  apps -->|344 · 12 dyn. · 91 types| content
+  apps -->|345 · 12 dyn. · 92 types| content
   apps -->|13 · 1 types| core
   apps -->|15 · 3 types| geometry
   apps -->|10 · 34 dyn. · 6 types| loading
-  apps -->|27 · 30 dyn. · 24 types| rendering
+  apps -->|29 · 30 dyn. · 24 types| rendering
   apps -->|58 · 1 dyn. · 27 types| runtime
   audio -.-|1 types| content
   audio -->|1| runtime
@@ -51,11 +51,11 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | (racine) | apps | 1 | 7 | 0 |
 | (racine) | loading | 4 | 1 | 0 |
 | apps | audio | 3 | 0 | 0 |
-| apps | content | 344 | 12 | 91 |
+| apps | content | 345 | 12 | 92 |
 | apps | core | 13 | 0 | 1 |
 | apps | geometry | 15 | 0 | 3 |
 | apps | loading | 10 | 34 | 6 |
-| apps | rendering | 27 | 30 | 24 |
+| apps | rendering | 29 | 30 | 24 |
 | apps | runtime | 58 | 1 | 27 |
 | audio | content | 0 | 0 | 1 |
 | audio | runtime | 1 | 0 | 0 |
@@ -75,12 +75,12 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 180 | 36749 | oui |
-| player | `apps/play.ts` | 179 | 37488 | oui |
-| lab | `apps/lab.ts` | 188 | 39424 | oui |
-| studio2d | `apps/studio.ts` | 75 | 17513 | oui |
-| benchmark | `apps/benchmark.ts` | 165 | 35578 | oui |
-| session | `apps/session.ts` | 160 | 34801 | oui |
+| game | `game.ts` | 180 | 36755 | oui |
+| player | `apps/play.ts` | 179 | 37494 | oui |
+| lab | `apps/lab.ts` | 188 | 39438 | oui |
+| studio2d | `apps/studio.ts` | 75 | 17521 | oui |
+| benchmark | `apps/benchmark.ts` | 165 | 35584 | oui |
+| session | `apps/session.ts` | 160 | 34807 | oui |
 | boot | `main.ts` | 6 | 407 | non |
 
 ## Modules les plus gros
@@ -90,7 +90,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `runtime/world.ts` | 2687 | 49 | 6 |
 | `rendering/kit/assets.ts` | 2645 | 5 | 2 |
 | `apps/mesh-editor/model.ts` | 2343 | 16 | 2 |
-| `rendering/view.ts` | 1771 | 46 | 1 |
+| `rendering/view.ts` | 1777 | 46 | 1 |
 | `apps/session.ts` | 1606 | 45 | 6 |
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
 | `apps/automation-editor/reactions-panel.ts` | 1550 | 20 | 1 |
@@ -102,7 +102,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/automation-editor/index.ts` | 1186 | 21 | 1 |
 | `runtime/animation/engine.ts` | 980 | 3 | 2 |
 | `content/floor-plan.ts` | 975 | 4 | 15 |
-| `apps/floor-plan-dialog.ts` | 934 | 14 | 1 |
+| `apps/floor-plan-dialog.ts` | 938 | 15 | 1 |
 | `content/terminals.ts` | 934 | 5 | 21 |
 | `content/asset-kit.ts` | 923 | 0 | 26 |
 | `apps/animation-editor/gesture-pane.ts` | 877 | 18 | 1 |

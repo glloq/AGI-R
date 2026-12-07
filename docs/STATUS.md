@@ -1,5 +1,38 @@
 # État du prototype AGI-R
 
+## Lot T2 : câbles nus, sous gaine ou en canalisation ; tube sur le passage du robot ; tracés dans le plan et le Resource Monitor (2026-12-07)
+
+Branche `claude/gallant-mayer-9zjd4g`, après `16ba371`. [docs/55 § 3.2, 6.1, 7.1](55-cables-et-tuyaux.md), [ADR 0130](adr/0130-cables-et-tuyaux.md). Fait aussi L4 des lignes au sol ([docs/54](54-lignes-au-sol.md)).
+
+**État : T2 implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** T3 : à faire.
+
+- **Rendu d'un câble au choix** (demande de l'auteur), salle **v57** (migration identique), champ `look` du câble :
+  - `bare` : câble souple qui pend (inchangé) ;
+  - `conduit` : gaine ronde rigide, 6 côtés, coudes de tuyau, diamètres 16 à 50 mm ;
+  - `busbar` : canalisation électrique préfabriquée, conduit plat deux fois plus large qu'épais, faces planes, onglets vrais (étirement dans le plan du coude seulement), sections 6 × 3 à 12 × 6 cm.
+  - Dans l'outil : liste « Rendu » de la barre des câbles ; gaine et canalisation se posent à angle droit (`Maj` : libre), sans « Mou ». Changer de rendu reprend la taille usuelle et garde le câble contre ses surfaces.
+  - Le générateur gagne un profil rectangulaire (coins doublés, faces sans arête lissée) ; l'onglet des coudes devient vrai pour tous les tubes.
+- **Avertissement** « … barre le passage du robot » (`content/tube-checks.ts`) : partie d'un tube entre 2 cm et 38 cm au-dessus du sol, sur un sol du plan, à plus de 30 cm de tout mur et grand objet.
+- **Plan 2D** : les tracés de la salle sur son plan, lignes en bandes, tubes à leur largeur, en tirets au-dessus de 1,2 m ; `data-plan-routes`.
+- **Resource Monitor** : maillages des lignes au sol et des tubes recensés, famille « Tracés » (triangles, appels de dessin).
+- **Scène du Lab** : + une canalisation sur le haut du mur nord et une gaine qui en descend.
+- **Mesures** :
+  - scène : 776 → **814 triangles** (canalisation 10, gaine 28), toujours 1 appel de dessin pour les tubes ;
+  - jeu : 401,5 → **401,6 ko gz** (recensement des tracés dans la vue, migration), plafond 402 ;
+  - générateur des tubes à la demande : 5,60 → 5,93 ko gz ; schéma des tracés 1,32 → 1,35 ko gz ; Studio (morceau d'édition du Lab) 87,9 → 88,3 ko gz.
+- **Vérifications** :
+  - `npx vitest run` : 3 372 réussis, 2 ignorés (nouveaux : 4 aspects dans `tests/tubes.test.ts`, 4 dans `tests/tube-checks.test.ts`, 1 dans `tests/resource-monitor.test.ts`) ;
+  - typecheck, lint, `audit:imports` (521 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur : `tube-tool.spec.ts` (2 tests, dont la canalisation et le plan), `tubes.spec.ts`, lignes au sol, Resource Monitor : 7 sur 7 ; suite complète : voir le commit suivant si elle diffère.
+- **Contrôle visuel** (rendu logiciel) : canalisation plate contre le mur, coudes à angle droit ; plan lisible, tubes du plafond en tirets.
+- **Limites** :
+  - pas de boîte de dérivation dessinée là où un câble quitte une canalisation : le câble part de sa face ;
+  - l'avertissement ne connaît pas le trajet réel du robot, seulement le sol libre ;
+  - toujours sans collision ni suivi d'un objet déplacé (T3, ports).
+- **Suite** : T3 (ports du kit, tuyaux solides, câbles de signal).
+
+  Prochain ADR libre : **0131**.
+
 ## Lot T1 : outil « Tracé », câbles et tuyaux posés dans Construire (2026-12-07)
 
 Branche `claude/gallant-mayer-9zjd4g`, après `419a1f9`. [docs/55 § 5.5](55-cables-et-tuyaux.md), [ADR 0130](adr/0130-cables-et-tuyaux.md).
@@ -18,7 +51,7 @@ Branche `claude/gallant-mayer-9zjd4g`, après `419a1f9`. [docs/55 § 5.5](55-cab
 - **Vérifications** :
   - `npx vitest run` : 3 363 réussis, 2 ignorés (8 nouveaux dans `tests/tube-route.test.ts`) ;
   - typecheck, lint, `audit:imports` (520 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
-  - navigateur : `tube-tool.spec.ts` (câble du sol au mur, tuyau à 90°, glisser un point, diamètre, deux annulations, suppression, choix d'un clic) et les tests des lignes au sol : réussis ; suite complète : en cours au moment du commit, résultat dans le commit suivant.
+  - navigateur : `tube-tool.spec.ts` (câble du sol au mur, tuyau à 90°, glisser un point, diamètre, deux annulations, suppression, choix d'un clic) et les tests des lignes au sol : réussis ; suite complète : **310 réussis sur 310** (20,1 min, 3 workers).
 - **Limites** :
   - un point de tuyau glissé peut rendre ses segments voisins obliques ;
   - pas de point en l'air au clic (il faut une surface) ;

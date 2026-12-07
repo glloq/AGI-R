@@ -64,7 +64,7 @@ describe('tube placing (docs/55 § 5, T1)', () => {
   });
 
   it('finds the tube under a ray, and edits its points', () => {
-    const cable: Cable = { id: 'cable-1', profile: 'cable', color: 'black', radius: 0.012, sag: 0, points: [[0, 2, 0], [2, 2, 0], [2, 2, 2]] };
+    const cable: Cable = { id: 'cable-1', profile: 'cable', color: 'black', radius: 0.012, sag: 0, look: 'bare', points: [[0, 2, 0], [2, 2, 0], [2, 2, 2]] };
     const found = tubeAt([cable], [1, 5, 0.01], [0, -1, 0])!;
     expect(found.tube.id).toBe('cable-1');
     expect(found.segment).toBe(0);

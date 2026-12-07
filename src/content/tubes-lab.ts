@@ -42,12 +42,14 @@ function plan(): FloorPlanInput {
 
 const RACKS = [-3.2, -2.5, -1.8, -1.1];
 const RACK_TOP = 2;
+/** A cable as written here: bare unless said otherwise. */
+type CableData = Omit<Cable, 'look'> & { look?: Cable['look'] };
 const CABLE_COLOURS: Cable['color'][] = ['black', 'grey', 'red', 'blue', 'yellow', 'earth', 'black', 'grey'];
 
-/** 15 cables: 8 from the racks over the ceiling to the patch panel, 3 slung across, 4 on the floor. */
-function cables(): Cable[] {
+/** 17 cables: 8 from the racks over the ceiling to the patch panel, 3 slung across, 4 on the floor, a busbar trunk and a conduit. */
+function cables(): CableData[] {
   const r = 0.008;
-  const list: Cable[] = [];
+  const list: CableData[] = [];
   // From the top of each rack up to the ceiling, along it, then down the east wall to the panel.
   RACKS.forEach((x, rack) => {
     for (const side of [0, 1]) {
@@ -69,6 +71,11 @@ function cables(): Cable[] {
     { id: 'sol-2', profile: 'cable', color: 'grey', radius: 0.01, sag: 0, points: [on.floor(1.5, 1.3, 0.01), on.floor(-1.6, 1.3, 0.01), on.floor(-1.6, -1.7, 0.01)] },
     { id: 'sol-3', profile: 'cable', color: 'blue', radius: 0.006, sag: 0, points: [on.floor(1.8, 1.0, 0.006), on.floor(3.2, 1.0, 0.006), on.floor(3.2, -1.2, 0.006)] },
     { id: 'sol-4', profile: 'cable', color: 'earth', radius: 0.008, sag: 0, points: [on.floor(-3.6, 0.6, 0.008), on.floor(-3.6, -1.7, 0.008)] },
+  );
+  // A busbar trunk high on the north wall (docs/55 § 3.2), and a cable in a conduit down from it.
+  list.push(
+    { id: 'canalisation', profile: 'cable', look: 'busbar', color: 'grey', radius: 0.025, sag: 0, points: [on.north(-0.6, 2.45, 0.025), on.north(3.6, 2.45, 0.025)] },
+    { id: 'gaine', profile: 'cable', look: 'conduit', color: 'grey', radius: 0.01, sag: 0, points: [on.north(3.0, 2.4, 0.01), on.north(3.0, 0.9, 0.01), on.north(3.6, 0.9, 0.01)] },
   );
   return list;
 }
@@ -100,7 +107,7 @@ function pipes(): Pipe[] {
 
 /**
  * « Câbles et tuyaux » (docs/55, lot T0): the qualification scene of tubes, the loaded room of
- * the study (15 cables and 6 pipes). Cables from the racks over the ceiling down to the patch
+ * the study (15 cables and 6 pipes), and since T2 a busbar trunk and a conduit. Cables from the racks over the ceiling down to the patch
  * panel, three slung across the room, four on the floor; pipes along the walls with clamps, one
  * in the air with three bends, a big one along the ceiling. One draw for every tube. The red
  * cable from the racks leads to the switch under the panel, which lights its lamp: the objective.

@@ -1,6 +1,6 @@
 # ADR 0130 — Câbles et tuyaux : tubes générés, un appel de dessin, validation à la demande
 
-Date : 2026-12-07. Statut : **accepté** (décisions de l'auteur : voie B, palettes fermées, décor sans collision, demi-tubes plaqués). Lots T0 et T1 implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel. Étude : [docs/55](../55-cables-et-tuyaux.md). Suite de l'[ADR 0128](0128-traces-et-lignes-au-sol.md) (lignes au sol).
+Date : 2026-12-07. Statut : **accepté** (décisions de l'auteur : voie B, palettes fermées, décor sans collision, demi-tubes plaqués). Lots T0 à T2 implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel. Étude : [docs/55](../55-cables-et-tuyaux.md). Suite de l'[ADR 0128](0128-traces-et-lignes-au-sol.md) (lignes au sol).
 
 ## Contexte
 
@@ -25,7 +25,8 @@ On veut maintenant des câbles et des tuyaux qui courent sur toutes les surfaces
 4. **Code chargé à la demande**, seulement si le niveau a un tube.
 5. **Validation des tracés dans ce module à la demande** (docs/55 § 7, voie B). Dans le jeu, le schéma de la salle ne garde des tracés que `id` et `profile`. Le Studio valide tout à l'import, à la vérification et à l'export.
 6. **Outil « Tracé »** : l'outil des lignes au sol, avec le profil choisi dans sa barre. Le clic se fait sur toute surface, par les boîtes des objets, avec la normale de la face touchée. Les tuyaux sont à 90° par défaut.
-7. **Décor seulement en v56** : ni collision, ni suivi d'un objet, ni évitement en 3D. Les ports et les câbles de signal viendront dans un lot à part.
+7. **Rendu d'un câble au choix** (v57, lot T2, demande de l'auteur) : nu, sous gaine ronde ou en canalisation préfabriquée (conduit plat à faces planes), par un champ `look` du câble plutôt qu'un quatrième profil : même objet, même palette, même pose. Gaine et canalisation se posent à angle droit, comme un tuyau.
+8. **Décor seulement en v56** : ni collision, ni suivi d'un objet, ni évitement en 3D. Les ports et les câbles de signal viendront dans un lot à part.
 
 ## Conséquences
 
@@ -34,6 +35,7 @@ On veut maintenant des câbles et des tuyaux qui courent sur toutes les surfaces
 - Le câble passe par ses points avec un angle vif à chacun, au lieu de la courbe de Catmull-Rom prévue : une courbe aurait demandé des anneaux le long des murs pour un gain invisible.
 - **Mesuré** (T1) : l'outil « Tracé » ajoute 4,4 ko gz au morceau d'édition du Lab, chargé à la demande ; le jeu ne change pas. Il compose deux outils, lignes au sol et tubes, au lieu de tout fondre en un seul : chacun garde son état, la composition fusionne les aperçus (les lignes de l'un, les tubes de l'autre) et les repères.
 - Un point de tuyau qu'on fait glisser n'est pas remis à angle droit : ses segments voisins peuvent devenir obliques. L'auteur repose le point, ou corrige au clic suivant.
+- **Mesuré** (T2) : une canalisation plaquée de 4,2 m coûte 10 triangles, une gaine à un coude 28 ; la scène du Lab passe à 814 triangles, toujours en 1 appel de dessin. Les tracés entrent dans le recensement du Resource Monitor (famille « Tracés ») et dans le plan 2D ; un tube sur le passage du robot donne un avertissement.
 - Les données d'un tube restent petites : 32 points au plus, environ 300 octets en JSON.
 
 ## Alternatives écartées

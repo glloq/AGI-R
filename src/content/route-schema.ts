@@ -29,6 +29,12 @@ export const ROUTE_ARROWS = ['none', 'forward', 'both'] as const;
 /** Colours of cables (docs/55 § 3.1); `earth` is green and yellow. */
 export const CABLE_COLORS = ['black', 'grey', 'red', 'blue', 'yellow', 'earth'] as const;
 /** Colours of pipes, after the colours that identify fluids (docs/55 § 3.1), and bare metal. */
+/**
+ * How a cable is drawn (docs/55 § 3.2): `bare`, a supple cable; `conduit`, in a round conduit
+ * (rigid, at right angles, the cable's radius is the conduit's); `busbar`, a prefabricated busbar
+ * trunk (a flat rectangular duct, twice as wide as thick: the radius is its half-thickness).
+ */
+export const CABLE_LOOKS = ['bare', 'conduit', 'busbar'] as const;
 export const PIPE_COLORS = ['green', 'red', 'yellow', 'blue', 'grey', 'orange', 'metal'] as const;
 export const ROUTE_LIMITS = { routes: 32, points: 64, anchors: 16, segment: 0.02, tubePoints: 32 } as const;
 
@@ -61,6 +67,7 @@ export const cableSchema = z.strictObject({
   radius: z._default(num(0.005, 0.03), 0.012),
   /** Dip between two points in the air, as a share of their horizontal distance. */
   sag: z._default(num(0, 0.5), 0.15),
+  look: z._default(z.enum(CABLE_LOOKS), 'bare'),
   points: list(tubePoint, 2, ROUTE_LIMITS.tubePoints),
 });
 

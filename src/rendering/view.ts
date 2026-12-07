@@ -932,6 +932,12 @@ export class View {
       global: [
         { id: 'robot', label: 'Robot R-01', object: this.robot as T.Object3D },
         ...this.staticMeshes.map((mesh, index) => ({ id: `decor:${index}`, label: `Décor fusionné ${index + 1}`, object: mesh as T.Object3D })),
+        // Floor lines and tubes (docs/54, docs/55): one mesh each for the level, one per moving support.
+        ...(this.lines?.meshes ?? []).map(mesh => ({
+          id: `routes:${mesh.name}`,
+          label: mesh.name === 'tubes' ? 'Câbles et tuyaux' : mesh.name === 'floor-lines' ? 'Lignes au sol' : `Lignes au sol sur « ${mesh.name.slice('floor-lines:'.length)} »`,
+          object: mesh as T.Object3D,
+        })),
       ],
       perEntity: this.editable,
     };

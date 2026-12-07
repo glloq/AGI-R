@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 async function open(page: Page) {
   await page.goto('./?page=studio&scene=cables-et-tuyaux');
   const view = page.locator('canvas[data-robot-model]');
-  await expect(view).toHaveAttribute('data-tubes', '776');
+  await expect(view).toHaveAttribute('data-tubes', '814');
   await page.getByRole('button', { name: 'Éditer' }).click();
   await expect(page.locator('.editor-tools')).toBeVisible();
   return view;
@@ -49,7 +49,7 @@ test('tracé : câble et tuyau à angle droit, point déplacé, diamètre, annul
   // A radius (12 mm) off the floor and off the wall, with their faces (+y, +z).
   expect(cable[0]).toEqual([0, 0.012, -0.5, 3]);
   expect(cable[2]).toEqual(at(2.5, 1, NORTH + 0.012, 5));
-  await expect.poll(() => tubes(view)).toBeGreaterThan(776);
+  await expect.poll(() => tubes(view)).toBeGreaterThan(814);
   await expect(bar.locator('[data-tube-color="red"]')).toHaveAttribute('aria-pressed', 'true');
 
   // A pipe from the floor to the north wall: at right angles, along the floor then up the wall.
@@ -90,4 +90,34 @@ test('tracé : câble et tuyau à angle droit, point déplacé, diamètre, annul
   await page.keyboard.press('Escape');
   await page.mouse.click(cx, cy);
   await expect(view).toHaveAttribute('data-tube-selected', 'cable-1');
+});
+
+test('tracé : canalisation à angle droit, plan 2D avec les tracés de la salle (lot T2)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const view = await open(page);
+  await view.focus();
+  await page.keyboard.press('t');
+  await page.locator('.line-bar[aria-label="Ligne au sol"] [data-route-profile="cable"]').click();
+  const bar = page.locator('.line-bar[aria-label="Câble ou tuyau"]');
+  // A busbar trunk: its look, its section; from the floor to the north wall at right angles.
+  await bar.locator('[data-tube-look]').selectOption('busbar');
+  await expect(bar.locator('[data-tube-radius]')).toHaveValue('0.025');
+  await expect(bar.locator('[data-tube-radius] option:checked')).toHaveText('10 × 5 cm');
+  await expect(bar.locator('[data-tube-sag]')).toBeHidden();
+  for (const [x, y] of await screen(view, [[-0.5, 0, 0.5], [2.2, 1.2, NORTH]])) await page.mouse.click(x, y);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-tube-selected', 'cable-1');
+  await expect(bar.locator('[data-tube-title]')).toHaveText('Canalisation « cable-1 »');
+  const busbar = await path(view);
+  expect(busbar).toHaveLength(4);
+  expect(busbar.at(-1)).toEqual(at(2.2, 1.2, NORTH + 0.025, 5));
+  await expect.poll(() => tubes(view)).toBeGreaterThan(814);
+  if (process.env.AGI_R_SAVE_PHOTOS) await view.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/busbar-tool.png` });
+
+  // The floor plan shows the room's 24 routes (17 cables, 6 pipes, the new busbar).
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await expect(page.locator('[data-plan-canvas]')).toHaveAttribute('data-plan-routes', '24');
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.locator('[data-plan-canvas]').screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-routes.png` });
 });

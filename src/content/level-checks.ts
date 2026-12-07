@@ -7,6 +7,7 @@ import { offPalette, type OffPaletteUse } from './palette-check';
 import { BLACK_FLOOR, nightGlow } from './light-language';
 import { routeCrossings } from './floor-line-avoid';
 import { routeIssues } from './route-schema';
+import { tubesInTheWay } from './tube-checks';
 
 /**
  * Author checks of a level (« Vérification » of the level settings, docs/30 § 7 and docs/33 § 3.7).
@@ -164,6 +165,10 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   for (const issue of routeIssues(room.routes)) issues.push({ severity: 'error', text: `Tracé ${issue.index + 1} : ${issue.message}` });
   for (const { route, obstacle } of routeCrossings(room)) {
     issues.push({ severity: 'warning', text: `La ligne « ${route.id} » passe sous « ${obstacle.label} » : déplacez un point de la ligne ou l’objet.`, entity: obstacle.id });
+  }
+  for (const { tube, at } of tubesInTheWay(room)) {
+    const name = tube.profile === 'pipe' ? `Le tuyau « ${tube.id} »` : tube.look === 'busbar' ? `La canalisation « ${tube.id} »` : `Le câble « ${tube.id} »`;
+    issues.push({ severity: 'warning', text: `${name} barre le passage du robot vers (${at[0].toFixed(1)} ; ${at[1].toFixed(1)}) : il le traverse sans le toucher (décor). Posez-le le long d’un mur, au plafond ou à plat au sol.` });
   }
   // A fixed palette (docs/53 § 7.5 quater): surface colours off it, one warning per place.
   issues.push(...paletteIssues(room));

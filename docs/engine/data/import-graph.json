@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 520,
- "lines": 119379,
+ "modules": 521,
+ "lines": 119581,
  "edges": {
-  "static": 1564,
-  "type": 511,
+  "static": 1570,
+  "type": 513,
   "dynamic": 221
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 137,
-   "lines": 41433
+   "lines": 41508
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 185,
-   "lines": 32138
+   "modules": 186,
+   "lines": 32222
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 98,
-   "lines": 26414
+   "lines": 26457
   },
   {
    "folder": "runtime",
@@ -79,8 +79,8 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 344,
-   "type": 91,
+   "static": 345,
+   "type": 92,
    "dynamic": 12
   },
   {
@@ -107,7 +107,7 @@
   {
    "from": "apps",
    "to": "rendering",
-   "static": 27,
+   "static": 29,
    "type": 24,
    "dynamic": 30
   },
@@ -233,7 +233,7 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1771,
+   "lines": 1777,
    "fanOut": 46,
    "fanIn": 1
   },
@@ -305,8 +305,8 @@
   },
   {
    "file": "apps/floor-plan-dialog.ts",
-   "lines": 934,
-   "fanOut": 14,
+   "lines": 938,
+   "fanOut": 15,
    "fanIn": 1
   },
   {
@@ -652,7 +652,7 @@
  "reach": {
   "game": {
    "modules": 180,
-   "lines": 36749,
+   "lines": 36755,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -839,7 +839,7 @@
   },
   "player": {
    "modules": 179,
-   "lines": 37488,
+   "lines": 37494,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1025,7 +1025,7 @@
   },
   "lab": {
    "modules": 188,
-   "lines": 39424,
+   "lines": 39438,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1220,7 +1220,7 @@
   },
   "studio2d": {
    "modules": 75,
-   "lines": 17513,
+   "lines": 17521,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1302,7 +1302,7 @@
   },
   "benchmark": {
    "modules": 165,
-   "lines": 35578,
+   "lines": 35584,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1474,7 +1474,7 @@
   },
   "session": {
    "modules": 160,
-   "lines": 34801,
+   "lines": 34807,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -3520,6 +3520,10 @@
      "kind": "static"
     },
     {
+     "to": "content/route-schema.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/plan/door-picker.ts",
      "kind": "static"
     },
@@ -4846,6 +4850,18 @@
     {
      "to": "content/room.ts",
      "kind": "type"
+    },
+    {
+     "to": "content/route-schema.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/floor-line-mesh.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/tube-mesh.ts",
+     "kind": "static"
     },
     {
      "to": "apps/plan/view.ts",
@@ -7972,6 +7988,10 @@
     {
      "to": "content/route-schema.ts",
      "kind": "static"
+    },
+    {
+     "to": "content/tube-checks.ts",
+     "kind": "static"
     }
    ]
   },
@@ -9670,6 +9690,23 @@
     {
      "to": "content/texture-import.ts",
      "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/tube-checks.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/route-schema.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-line-avoid.ts",
+     "kind": "static"
     }
    ]
   },

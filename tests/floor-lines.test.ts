@@ -34,11 +34,11 @@ const area = (mesh: ReturnType<typeof floorLinesMesh>) => {
 };
 
 describe('schéma des tracés (v55, v56)', () => {
-  it('une salle v54 passe en v56 sans autre changement', () => {
+  it('une salle v54 passe en v57 sans autre changement', () => {
     const shell = createClosedRoom('old', 'Ancienne', { width: 4, depth: 4, height: 2.4 });
     const old = { ...shell, schemaVersion: 54 };
-    expect(ROOM_SCHEMA_VERSION).toBe(56);
-    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 56 });
+    expect(ROOM_SCHEMA_VERSION).toBe(57);
+    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 57 });
   });
 
   it('valeurs par défaut, palette fermée et limites', () => {

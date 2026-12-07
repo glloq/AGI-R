@@ -1,6 +1,6 @@
 # 54 — Lignes au sol : outil de tracé, bandes de couleur, évitement des meubles
 
-Date : 2026-12-07. Statut : **lots L0 à L3 implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; L4 reste à faire. Fusion avec main : schéma v55 (était v48), plafond du jeu ADR 0129. Décision : [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
+Date : 2026-12-07. Statut : **lots L0 à L4 implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; L4 fait avec le lot T2 des câbles et tuyaux (docs/55 § 7.1). Fusion avec main : schéma v55 (était v48), plafond du jeu ADR 0129. Décision : [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
 
 Première famille du système de **tracés** : lignes au sol d'abord, puis câbles, tuyaux et chemins de câbles qui reprendront le même socle. Pour l'instant, les lignes sont du **décor**. Le format prévoit qu'elles puissent devenir des indices ou des mécaniques plus tard, selon leur coût et leur rendu mesurés.
 
@@ -238,7 +238,7 @@ Le premier téléchargement du jeu reste à **394,0 ko gz** (+16 octets dans `se
 | **L1** ✅ | Outil 3D : ancres, tronçons en L ou droits, barre, poignées, annulation, sélection | Unitaires des tronçons et ancres ; navigateur : choisir la couleur, tracer 3 ancres puis Entrée, glisser une ancre, recolorer, annuler deux fois, `Suppr` sur l'ancre, supprimer la ligne, `Échap` |
 | **L2** ✅ | Évitement : obstacles, A\*, aperçu, recalcul quand un meuble bouge, avertissement | Unitaires : contourne une boîte, passe par une porte, aucun chemin, nombre de virages minimal, temps sur 20 × 20 m sous 10 ms en Node ; navigateur : déplacer un meuble recalcule la ligne |
 | **L3** ✅ | Supports mobiles (trappes) | Unitaires : règles d'un support, morceau découpé à la hauteur du couvercle sans contremarche, plafond de 4, scène du Lab ; navigateur : la plaque ouvre la trappe et le morceau bascule de 0 à 90° avec elle |
-| **L4** | Affichage dans le plan 2D, ligne « tracés » dans le Resource Monitor | Unitaires et navigateur |
+| **L4** ✅ (fait avec T2, docs/55 § 7.1) | Affichage dans le plan 2D, ligne « tracés » dans le Resource Monitor | Unitaires et navigateur (`tests/resource-monitor.test.ts`, `tests/e2e/tube-tool.spec.ts`) |
 
 **Scène de qualification** (Lab, « Lignes au sol ») : deux pièces reliées par une porte, une trappe de sol, un établi, une armoire et une chaise. Elle contient les quatre styles, des flèches et une ligne contournée.
 
