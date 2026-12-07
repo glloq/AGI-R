@@ -32,11 +32,14 @@ test('Animer : piloter R-01 pendant le test, « Arrêter et écrire » → des �
   // The view has the keys: forward, a turn, forward again.
   await expect(canvas).toBeFocused();
   const start = (await canvas.getAttribute('data-robot-position'))!;
-  for (const [key, ms] of [['ArrowUp', 1200], ['ArrowLeft', 500], ['ArrowUp', 900]] as const) {
+  const lampBefore = await canvas.getAttribute('data-robot-lamp');
+  for (const [key, ms] of [['ArrowUp', 1200], ['f', 300], ['ArrowLeft', 500], ['ArrowUp', 900]] as const) {
     await page.keyboard.down(key);
     await page.waitForTimeout(ms);
     await page.keyboard.up(key);
   }
+  // The lamp, switched on the spot (F), is one of the hands' actions written with the way.
+  await expect(canvas).not.toHaveAttribute('data-robot-lamp', lampBefore!);
   await page.waitForTimeout(400);
   await expect(canvas).not.toHaveAttribute('data-robot-position', start);
   const [ex, , ez] = (await canvas.getAttribute('data-robot-position'))!.split(',').map(Number) as [number, number, number];
@@ -49,6 +52,8 @@ test('Animer : piloter R-01 pendant le test, « Arrêter et écrire » → des �
   const written = await gotos.count();
   expect(written).toBeGreaterThanOrEqual(1);
   expect(written).toBeLessThanOrEqual(6);
+  await expect(page.locator('[data-anim-robot-row][data-do="lamp"]')).toHaveCount(1);
+  await expect(page.locator('.anim-status')).toContainText('1 action(s) sur place');
   // The last destination is where R-01 stopped (to a few centimetres: the last reading, rounded).
   const title = (await gotos.last().getAttribute('title'))!;
   const [, tx, tz] = /vers X (-?[\d.]+) · Z (-?[\d.]+)/.exec(title)!;

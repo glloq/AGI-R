@@ -1,34 +1,37 @@
 # État du prototype AGI-R
 
-## 2026-12-07 — Animer : trajet enregistré en pilotant R‑01 pendant le test du niveau
+## 2026-12-07 — Animer : trajet et actions enregistrés en pilotant R‑01 pendant le test du niveau
 
 - **Implémenté** (docs/39 § 10.3, ADR 0109) :
   - `content/animation/robot-recording.ts` (pur) transforme les relevés (temps, position, cap) en actions :
     - réduction Douglas–Peucker à 12 cm, avec une destination gardée là où la ligne droite toucherait un solide fixe (règle de l'ADR 0108) ;
     - un « Aller à » vers le départ s'il est ailleurs que dans la piste ;
+    - les actions sur place acceptées par le monde (Actionner, pince, lampe, saut, tête), là où R‑01 se trouvait : point gardé, « Se tourner » avant si besoin, crans de tête fusionnés ;
     - un « Se tourner » final à 12° et plus.
 
     Les actions sont chronométrées par le temps d'attente (un « Aller à » retient l'animation). `recordInto` écrit à la tête de lecture : décale les actions suivantes, allonge l'animation, crée la piste au besoin, double la tolérance pour tenir dans 32 actions, sinon refuse.
-  - Barre de test du Diagnostic : « ● Enregistrer le trajet » donne le clavier à la vue. L'atelier relève `world.seconds`, `world.player` et `world.heading` toutes les 100 ms, sans rendu en plus. « ■ Arrêter et écrire » revient à l'édition et écrit en une étape (Ctrl+Z). Revenir à l'édition autrement abandonne l'enregistrement, et le message le dit.
+  - Barre de test du Diagnostic : « ● Enregistrer le trajet » donne le clavier à la vue. L'atelier relève `world.seconds`, `world.player` et `world.heading` toutes les 100 ms, sans rendu en plus, et reçoit les actions acceptées par la nouvelle méthode `onAction(listener)` de la session (action et résultat, appelée dans le rappel existant de `simulateTick`). « ■ Arrêter et écrire » revient à l'édition et écrit en une étape (Ctrl+Z). Revenir à l'édition autrement abandonne l'enregistrement, et le message le dit.
   - Pas de changement de schéma ni du jeu.
 - **Testé** :
-  - `tests/robot-recording.test.ts` 8/8, dont :
+  - `tests/robot-recording.test.ts` 11/11, dont :
     - 300 pilotages au hasard (graine fixe) ;
-    - un pilotage dans le vrai `World` autour d'une caisse, écrit puis rejoué par le jeu : fin à moins de 15 cm et au même cap, terminé avant `durée enregistrée + 6 s`.
+    - un pilotage dans le vrai `World` autour d'une caisse, écrit puis rejoué par le jeu : fin à moins de 15 cm et au même cap, terminé avant `durée enregistrée + 6 s` ;
+    - un pilotage jusqu'à un interrupteur actionné, puis reparti : au rejeu, l'interrupteur est basculé et R‑01 revenu.
   - `tests/e2e/robot-recording.spec.ts` 1/1 (scène `materials`), qui vérifie :
-    - le clavier dans la vue, puis « Arrêter et écrire » ;
-    - 1 à 6 « Aller à » écrits, le dernier à moins de 8 cm de l'arrêt ;
+    - le clavier dans la vue, la lampe allumée en route (F), puis « Arrêter et écrire » ;
+    - 1 à 6 « Aller à » et la lampe écrits, le dernier « Aller à » à moins de 8 cm de l'arrêt ;
     - Ctrl+Z en une étape ;
     - un abandon dit.
   - Rejoués : `animation-editor.spec.ts` 14/14, `robot-route-blocked.spec.ts` 1/1.
-  - Commandes : `npx tsc --noEmit -p .` OK ; `npm run lint` 0 ; import-graph `--check` 0 ; `npx vitest run` 220 fichiers, 3 183 réussis, 2 ignorés ; `npm run build` OK.
+  - Commandes : `npx tsc --noEmit -p .` OK ; `npm run lint` 0 ; import-graph `--check` 0 ; `npx vitest run` 220 fichiers, 3 186 réussis, 2 ignorés ; `npm run build` OK.
 - **Mesuré** (Node) :
   - écriture de 10 minutes de pilotage avec 300 boîtes : 14 ms en médiane, 39 ms au pire, une fois au clic ;
   - lecture : un relevé par 100 ms.
 
   Non qualifié sur un ancien PC.
 - **Limites** :
-  - seuls le trajet et le dernier cap sont enregistrés (pas les actions de la main, la tête, la lampe ni les sauts) ;
+  - le regard n'est pas enregistré (il suit la caméra) ;
+  - un saut pris en pleine course est rejoué à l'arrêt ;
   - entre deux destinations, R‑01 rejouera la ligne droite, pas la courbe conduite ;
   - un sol surélevé n'est pas suivi ;
   - au plus 10 minutes.

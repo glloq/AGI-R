@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { AnimationClip, RobotAction } from '../src/content/animation/schema';
 import { animationsSchema } from '../src/content/animation/schema';
-import { cleanSamples, recordedActions, recordInto, SPACING, type DriveSample } from '../src/content/animation/robot-recording';
+import { cleanSamples, recordedActions, recordInto, SPACING, type DriveSample, type HandSample } from '../src/content/animation/robot-recording';
 import { legBlock, type SolidLike } from '../src/content/animation/robot-route-check';
 
 /** « Enregistrer le trajet » (docs/39 § 10.3): R-01 driven by hand becomes « Aller à » actions. */
@@ -128,6 +128,49 @@ describe('trajet enregistré en pilotant', () => {
   });
 });
 
+describe('actions sur place pendant le pilotage', () => {
+  test('arrêté puis la lampe : après l’« Aller à » qui l’y mène, au temps d’attente ; un clic en roulant garde ce point-là', () => {
+    const samples = drive([[0, 0], [0, -3], [2, -3]], [0, 1.5]);
+    // The lamp, standing at the corner (t between the arrival and the departure).
+    const corner = samples.find(sample => Math.abs(sample.z + 3) < 1e-6 && sample.x === 0)!;
+    const lamp: HandSample = { t: corner.t + 0.5, action: { do: 'lamp', on: true } };
+    const recorded = recordedActions(samples, [0, 0], [], body, 32, [lamp]);
+    if (typeof recorded === 'string') throw new Error(recorded);
+    expect(recorded.actions.map(action => action.do)).toEqual(['goto', 'lamp', 'goto']);
+    expect(recorded.actions[1]!.t).toBeCloseTo(0.5, 1);
+    expect(recorded.hands).toBe(1);
+    // A switch pressed while driving along the first leg, at about −1.3: a destination there first.
+    const middle = samples.find(sample => sample.z < -1.25)!;
+    const pressed = recordedActions(samples, [0, 0], [], body, 32, [{ t: middle.t, action: { do: 'interact', entity: 'button' } }]);
+    if (typeof pressed === 'string') throw new Error(pressed);
+    expect(pressed.actions.map(action => action.do)).toEqual(['goto', 'interact', 'goto', 'goto']);
+    expect((pressed.actions[0] as Extract<RobotAction, { do: 'goto' }>).to[1]).toBeCloseTo(middle.z, 1);
+  });
+
+  test('tourné vers un bouton avant de l’actionner : « Se tourner » d’abord ; la tête cliquée trois fois : une action de trois crans', () => {
+    // Drives north, then turns on the spot to face east (−90°), then presses and lifts the head.
+    const samples = drive([[0, 0], [0, -2]], [], -Math.PI / 2);
+    const end = samples.at(-1)!.t;
+    const hands: HandSample[] = [
+      { t: end, action: { do: 'interact', entity: 'button' } },
+      { t: end, action: { do: 'head', direction: 'up', steps: 1 } },
+      { t: end, action: { do: 'head', direction: 'up', steps: 1 } },
+      { t: end, action: { do: 'head', direction: 'up', steps: 1 } },
+    ];
+    const recorded = recordedActions(samples, [0, 0], [], body, 32, hands);
+    if (typeof recorded === 'string') throw new Error(recorded);
+    expect(recorded.actions.map(action => action.do)).toEqual(['goto', 'turn', 'interact', 'head']);
+    expect(recorded.actions[1]).toMatchObject({ heading: -90 });
+    expect(recorded.actions[3]).toMatchObject({ direction: 'up', steps: 3 });
+    // Nothing but a press: the press alone (no move, no turn).
+    const still = drive([[0, 0]], [2]);
+    const alone = recordedActions(still, [0, 0], [], body, 32, [{ t: 1, action: { do: 'grip' } }]);
+    if (typeof alone === 'string') throw new Error(alone);
+    expect(alone.actions).toEqual([expect.objectContaining({ do: 'grip' })]);
+    expect(alone.actions[0]!.t).toBeCloseTo(1, 1);
+  });
+});
+
 describe('trajet enregistré rejoué par le jeu', () => {
   test('piloté dans le vrai monde autour d’une caisse, écrit, puis rejoué : R-01 finit là où il s’était arrêté, sans rester bloqué', async () => {
     const { World } = await import('../src/runtime/world');
@@ -166,5 +209,55 @@ describe('trajet enregistré rejoué par le jeu', () => {
     const turned = made.recorded.actions.at(-1)!;
     expect(turned.do).toBe('turn');
     expect(Math.abs(Math.atan2(Math.sin(replay.heading - end.heading), Math.cos(replay.heading - end.heading)))).toBeLessThan(0.1);
+  });
+
+  test('piloté jusqu’à un interrupteur, actionné, reparti : rejoué par le jeu, l’interrupteur est basculé et R-01 revenu', async () => {
+    const { World } = await import('../src/runtime/world');
+    const { animatedRoom, toggle, TICK } = await import('./animation-helpers');
+    const { roomObstacles } = await import('../src/content/animation/robot-route-check');
+    const { roomSchema } = await import('../src/content/room');
+    const base = roomSchema.parse(animatedRoom({ entities: [toggle('lever', [0.7, 0.5, -1.6])] }));
+    const world = new World(base);
+    const samples: DriveSample[] = [];
+    const hands: HandSample[] = [];
+    const read = () => samples.push({ t: world.seconds, x: world.player[0], z: world.player[2], heading: world.heading });
+    let tick = 0;
+    const run = (throttle: number, steering: number, count: number, until?: () => boolean) => {
+      for (let index = 0; index < count && !until?.(); index++, tick++) {
+        world.drive(throttle, steering, TICK);
+        if (tick % 3 === 0) read();
+      }
+    };
+    run(0, 0, 10);
+    run(1, 0, 60, () => world.player[2] < -1.5);
+    run(0, 0, 10);
+    // Turned towards the lever until it can be pressed, then pressed (as the author would).
+    let pressed = false;
+    for (let attempt = 0; attempt < 60 && !pressed; attempt++) {
+      run(0, -1, 2);
+      pressed = world.apply({ type: 'interact', entity: 'lever' }) === true;
+    }
+    expect(pressed).toBe(true);
+    hands.push({ t: world.seconds, action: { do: 'interact', entity: 'lever' } });
+    expect(world.active('lever')).toBe(true);
+    run(0, 0, 15);
+    run(0, 1, 30);
+    run(1, 0, 40);
+    run(0, 0, 6);
+    read();
+    const end = samples.at(-1)!;
+    const clip = { id: 'way', label: 'Trajet', duration: 1, loop: 'none', autoplay: true, tracks: [] } as unknown as AnimationClip;
+    const made = recordInto(clip, samples, 0, base.spawn, roomObstacles(base, body), body, hands);
+    if (typeof made === 'string') throw new Error(made);
+    expect(made.recorded.hands).toBe(1);
+    const replay = new World(roomSchema.parse({ ...base, animations: { clips: [made.clip], cameras: [] } }));
+    let spent = 0;
+    while (spent < 3000 && replay.animation!.describe().find(item => item.id === 'way')!.status !== 'done') {
+      replay.drive(0, 0, TICK);
+      spent++;
+    }
+    expect(replay.active('lever')).toBe(true);
+    expect(Math.hypot(replay.player[0] - end.x, replay.player[2] - end.z)).toBeLessThan(0.15);
+    expect(spent * TICK).toBeLessThan(end.t + 6);
   });
 });

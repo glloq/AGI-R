@@ -242,6 +242,8 @@ export function startSession(
   const queue: WorldAction[] = [];
   /** Actions the UI needed to resolve at once (terminal answers), applied before the next tick. */
   const applied: WorldAction[] = [];
+  /** Who wants to know each player action the world applied in a tick, and its result (the Studio's « Enregistrer le trajet »). */
+  const actionListeners = new Set<(action: WorldAction, result: ReturnType<World['apply']>) => void>();
   const initial = world.snapshot();
   const log: ReplayEntry[] = [];
   const LOG_LIMIT = 20000;
@@ -763,6 +765,7 @@ export function startSession(
     // A cinematic that locks the controls: the keys drive nothing (the world refuses them too).
     const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' && !terminalUi?.busy ? [-z, x] as const : [0, 0] as const);
     simulateTick(world, { drive, actions }, (action, result) => {
+      for (const listener of actionListeners) listener(action, result);
       focusPanel.result(action, result);
       // The photo taken becomes the last one only if World accepted it (battery, order of actions).
       if (action.type === 'photo') photo.settle(action.content, result === true);
@@ -1336,6 +1339,11 @@ export function startSession(
         version: 1 as const, room: world.room.id, fingerprint: roomFingerprint(world.room), tickSeconds: 1 / 30,
         ticks: tickIndex, truncated: logTruncated, initial, entries: [...log], final: world.snapshot(),
       };
+    },
+    /** Each player action the world applies in a tick, with its result, until the returned function is called. */
+    onAction(listener: (action: WorldAction, result: ReturnType<World['apply']>) => void) {
+      actionListeners.add(listener);
+      return () => { actionListeners.delete(listener); };
     },
     get diagnostics() { return latest; },
     /** What the benchmark records about the machine: GPU as reported, software rendering, canvas size. */

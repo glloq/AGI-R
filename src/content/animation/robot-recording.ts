@@ -1,4 +1,4 @@
-import { ANIMATION_LIMITS, type AnimationClip, type AnimationTrack, type RobotAction } from './schema';
+import { ANIMATION_LIMITS, type AnimationClip, type AnimationTrack, type RobotAction, type RobotCommand } from './schema';
 import { addTrack, trackId } from './edit';
 import { legBlock, type RouteBody, type SolidLike } from './robot-route-check';
 
@@ -45,6 +45,8 @@ export interface Recorded {
   readonly seconds: number;
   /** The tolerance (m) used: raised when the way had to fit in fewer actions. */
   readonly tolerance: number;
+  /** Actions of the hands written. */
+  readonly hands: number;
 }
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
@@ -75,48 +77,57 @@ function deviation(p: DriveSample, a: DriveSample, b: DriveSample): number {
 }
 
 /**
- * The points kept of one run (Douglas–Peucker): a point is kept where the way bends more than
- * `tolerance`, or where the straight line between the kept points would meet a fixed solid.
+ * The readings kept between `lo` and `hi` (Douglas–Peucker): the ends and the `forced` ones (where
+ * a hand acted), and a reading where the way bends more than `tolerance`, or where the straight
+ * line between the kept readings would meet a fixed solid. Indices into `readings`, in order.
  */
-function thin(run: readonly DriveSample[], tolerance: number, obstacles: readonly SolidLike[], radius: number): DriveSample[] {
-  const keep = new Set([0, run.length - 1]);
-  const stack: [number, number][] = [[0, run.length - 1]];
+function thin(readings: readonly DriveSample[], lo: number, hi: number, forced: readonly number[], tolerance: number, obstacles: readonly SolidLike[], radius: number): number[] {
+  const keep = new Set([lo, hi, ...forced.filter(index => index > lo && index < hi)]);
+  const sorted = [...keep].sort((a, b) => a - b);
+  const stack: [number, number][] = sorted.slice(1).map((index, at) => [sorted[at]!, index]);
   while (stack.length) {
-    const [lo, hi] = stack.pop()!;
-    if (hi - lo < 2) continue;
+    const [a, b] = stack.pop()!;
+    if (b - a < 2) continue;
     let worst = -1;
     let far = -1;
-    for (let index = lo + 1; index < hi; index++) {
-      const d = deviation(run[index]!, run[lo]!, run[hi]!);
+    for (let index = a + 1; index < b; index++) {
+      const d = deviation(readings[index]!, readings[a]!, readings[b]!);
       if (d > far) { far = d; worst = index; }
     }
     const blocked = far <= tolerance && obstacles.length > 0
-      && legBlock([run[lo]!.x, run[lo]!.z], [run[hi]!.x, run[hi]!.z], obstacles, radius) !== undefined;
+      && legBlock([readings[a]!.x, readings[a]!.z], [readings[b]!.x, readings[b]!.z], obstacles, radius) !== undefined;
     if (far > tolerance || blocked) {
-      const split = far > tolerance || far > 1e-6 ? worst : (lo + hi) >> 1;
+      const split = far > 1e-6 ? worst : (a + b) >> 1;
       keep.add(split);
-      stack.push([lo, split], [split, hi]);
+      stack.push([a, split], [split, b]);
     }
   }
-  return [...keep].sort((a, b) => a - b).map(index => run[index]!);
+  return [...keep].sort((a, b) => a - b);
+}
+
+/** What R-01's hands did while it was driven (simulation time), as actions of the track. */
+export interface HandSample {
+  readonly t: number;
+  readonly action: Extract<RobotCommand, { do: 'interact' | 'grip' | 'lamp' | 'jump' | 'head' }>;
 }
 
 /**
  * The actions of a recording, timed from 0: an « Aller à » to where R-01 is first (when `from`,
  * where the track has it at that instant, is further than the arrival distance of the game), then
- * the thinned way of each run, then a « Se tourner » if R-01 ended facing elsewhere than it arrived.
- * Fits in `limit` actions by raising the tolerance; refused with a reason otherwise.
+ * the thinned way of each run, the hands' actions where R-01 stood when they came (a destination is
+ * kept there, and a « Se tourner » first when it faced elsewhere than the way it came), and a last
+ * « Se tourner » if it ended facing elsewhere. Fits in `limit` actions by raising the tolerance;
+ * refused with a reason otherwise.
  */
-export function recordedActions(samples: readonly DriveSample[], from: readonly [number, number], obstacles: readonly SolidLike[], body: RouteBody, limit: number): Recorded | string {
+export function recordedActions(samples: readonly DriveSample[], from: readonly [number, number], obstacles: readonly SolidLike[], body: RouteBody, limit: number, hands: readonly HandSample[] = []): Recorded | string {
   const readings = cleanSamples(samples);
   if (readings.length < 2) return 'Trop court : pilotez R-01 un moment pendant l’enregistrement.';
   const first = readings[0]!;
   const last = readings.at(-1)!;
-  // Runs of readings where R-01 moved, with the time it stood still before each.
-  const runs: { readonly points: DriveSample[]; readonly still: number }[] = [];
-  let still = 0;
+  // Runs of readings where R-01 moved; `idle[i]`: seconds it stood still up to reading i.
+  const runs: [number, number][] = [];
+  const idle: number[] = [0];
   let metres = 0;
-  let current: DriveSample[] | undefined;
   /** The last reading R-01 moved to. */
   let stopped = 0;
   for (let index = 1; index < readings.length; index++) {
@@ -125,58 +136,78 @@ export function recordedActions(samples: readonly DriveSample[], from: readonly 
     const step = Math.hypot(b.x - a.x, b.z - a.z);
     if (step > STILL) {
       metres += step;
-      if (!current) {
-        current = [a];
-        runs.push({ points: current, still });
-        still = 0;
-      }
-      current.push(b);
+      const run = runs.at(-1);
+      if (run && run[1] === index - 1) run[1] = index;
+      else runs.push([index - 1, index]);
       stopped = index;
-    } else {
-      current = undefined;
-      still += b.t - a.t;
-    }
+      idle.push(idle[index - 1]!);
+    } else idle.push(idle[index - 1]! + b.t - a.t);
   }
+  // Each hand at the last reading at or before it (one that came before the first: at the first).
+  const acted = hands
+    .filter(hand => Number.isFinite(hand.t) && hand.t <= last.t + 0.2)
+    .map(hand => {
+      let index = 0;
+      while (index + 1 < readings.length && readings[index + 1]!.t <= hand.t + 1e-9) index++;
+      return { index, action: hand.action };
+    });
   const turned = Math.abs(degrees(last.heading - first.heading)) >= TURN_MIN;
-  // After the last move: how long R-01 stood before it began to turn (2° and more).
+  if (!runs.length && !turned && !acted.length) return 'R-01 n’a pas bougé pendant l’enregistrement.';
+  // After the last move: when R-01 began to turn (2° and more).
   const rest = readings[stopped]!;
   const turning = readings.findIndex((reading, index) => index > stopped && Math.abs(degrees(reading.heading - rest.heading)) >= 2);
-  const beforeTurn = turning > 0 ? readings[turning - 1]!.t - rest.t : 0;
-  if (!runs.length && !turned) return 'R-01 n’a pas bougé pendant l’enregistrement.';
+  const turnAt = turning > 0 ? turning - 1 : stopped;
   const lead = Math.hypot(first.x - from[0], first.z - from[1]) >= 0.1;
+  const forced = acted.map(hand => hand.index);
   for (let tolerance = TOLERANCE; tolerance <= TOLERANCE * 16 + 1e-9; tolerance *= 2) {
     const actions: RobotAction[] = [];
-    let clock = 0;
-    const at = (wanted: number) => {
-      const t = round3(actions.length ? Math.max(wanted, actions.at(-1)!.t + SPACING) : wanted);
-      clock = t;
-      return t;
-    };
-    const goto = (t: number, point: DriveSample, length: number): RobotAction => ({
-      t: at(t), do: 'goto', to: [round2(point.x), round2(point.z)],
-      // Room enough to drive the leg slowly (half speed) and turn first.
-      timeout: Math.min(120, Math.max(12, Math.ceil(length / 0.6 + 4))), otherwise: 'continue',
-    });
-    if (lead) actions.push(goto(0, first, Math.hypot(first.x - from[0], first.z - from[1])));
-    let waited = 0;
-    let arrival: number | undefined;
-    for (const run of runs) {
-      waited += run.still;
-      const kept = thin(run.points, tolerance, obstacles, Math.max(0.05, body.radius - GRAZE));
-      for (let index = 1; index < kept.length; index++) {
-        const a = kept[index - 1]!;
-        const b = kept[index]!;
-        actions.push(goto(index === 1 ? Math.max(waited, clock) : clock, b, Math.hypot(b.x - a.x, b.z - a.z)));
+    const at = (wanted: number) => round3(actions.length ? Math.max(wanted, actions.at(-1)!.t + SPACING) : wanted);
+    const turnTo = (t: number, heading: number) => actions.push({ t: at(t), do: 'turn', heading: degrees(heading), timeout: 6, otherwise: 'continue' });
+    let facing = first.heading;
+    if (lead) {
+      actions.push({ t: 0, do: 'goto', to: [round2(first.x), round2(first.z)], timeout: Math.max(12, Math.ceil(Math.hypot(first.x - from[0], first.z - from[1]) / 0.6 + 4)), otherwise: 'continue' });
+      facing = Math.atan2(-(first.x - from[0]), -(first.z - from[1]));
+    }
+    // In the order of the readings: a hand at a reading before the leg that leaves it.
+    type Event = { key: number; goto?: [number, number]; hand?: HandSample['action'] };
+    const events: Event[] = [];
+    for (const [lo, hi] of runs) {
+      const kept = thin(readings, lo, hi, forced, tolerance, obstacles, Math.max(0.05, body.radius - GRAZE));
+      for (let index = 1; index < kept.length; index++) events.push({ key: kept[index - 1]! + 0.5, goto: [kept[index - 1]!, kept[index]!] });
+    }
+    acted.forEach((hand, order) => events.push({ key: hand.index + 0.25 + order * 1e-7, hand: hand.action }));
+    events.sort((a, b) => a.key - b.key);
+    for (const event of events) {
+      if (event.goto) {
+        const [i, j] = event.goto;
+        const a = readings[i]!;
+        const b = readings[j]!;
+        const length = Math.hypot(b.x - a.x, b.z - a.z);
+        // Room enough to drive the leg slowly (half speed) and turn first.
+        actions.push({ t: at(idle[i]!), do: 'goto', to: [round2(b.x), round2(b.z)], timeout: Math.min(120, Math.max(12, Math.ceil(length / 0.6 + 4))), otherwise: 'continue' });
+        facing = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+        continue;
       }
-      const [a, b] = kept.slice(-2) as [DriveSample, DriveSample];
-      arrival = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+      const index = Math.floor(event.key);
+      const reading = readings[index]!;
+      // The hands act in front of R-01: facing where it faced then.
+      if (Math.abs(degrees(reading.heading - facing)) >= TURN_MIN) {
+        turnTo(idle[index]!, reading.heading);
+        facing = reading.heading;
+      }
+      const hand = event.hand!;
+      const previous = actions.at(-1);
+      // Several clicks of the head one way: one action of several steps.
+      if (hand.do === 'head' && previous?.do === 'head' && previous.direction === hand.direction && previous.steps < 12) {
+        actions[actions.length - 1] = { ...previous, steps: previous.steps + hand.steps };
+        continue;
+      }
+      actions.push({ ...hand, t: at(idle[index]!) } as RobotAction);
     }
     // Facing elsewhere at the end than the way it came: « Se tourner » (0°: towards −Z, as in the game).
-    const facing = arrival ?? first.heading;
-    if (Math.abs(degrees(last.heading - facing)) >= TURN_MIN) {
-      actions.push({ t: at(Math.max(waited + beforeTurn, clock)), do: 'turn', heading: degrees(last.heading), timeout: 6, otherwise: 'continue' });
-    }
-    if (actions.length <= limit) return { actions, metres: round2(metres), seconds: round2(last.t - first.t), tolerance: round3(tolerance) };
+    if (Math.abs(degrees(last.heading - facing)) >= TURN_MIN) turnTo(idle[turnAt]!, last.heading);
+    if (actions.length && actions.length <= limit) return { actions, metres: round2(metres), seconds: round2(last.t - first.t), tolerance: round3(tolerance), hands: acted.length };
+    if (!actions.length) return 'R-01 n’a pas bougé pendant l’enregistrement.';
   }
   return `Trajet trop long pour la piste (au plus ${limit} action(s) de plus) : enregistrez-le en plusieurs fois.`;
 }
@@ -203,13 +234,13 @@ export interface RecordedClip {
  * from `t`, the actions of the track at or after `t` pushed back by the time the recording takes,
  * the clip lengthened if they no longer fit. The robot track is created if the clip has none.
  */
-export function recordInto(clip: AnimationClip, samples: readonly DriveSample[], t: number, start: readonly number[], obstacles: readonly SolidLike[], body: RouteBody): RecordedClip | string {
+export function recordInto(clip: AnimationClip, samples: readonly DriveSample[], t: number, start: readonly number[], obstacles: readonly SolidLike[], body: RouteBody, hands: readonly HandSample[] = []): RecordedClip | string {
   const existing = clip.tracks.find((track): track is RobotTrack => track.type === 'robot');
   if (existing?.locked) return 'La piste « Robot » est verrouillée.';
   if (!existing && clip.tracks.length >= ANIMATION_LIMITS.tracks) return `Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes.`;
   const room = 32 - (existing?.actions.length ?? 0);
   if (room <= 0) return 'La piste « Robot » est pleine (32 actions).';
-  const recorded = recordedActions(samples, placeAt(existing, t, start), obstacles, body, room);
+  const recorded = recordedActions(samples, placeAt(existing, t, start), obstacles, body, room, hands);
   if (typeof recorded === 'string') return recorded;
   const placed = recorded.actions.map(action => ({ ...action, t: round3(action.t + t) }));
   const span = placed.at(-1)!.t - t + SPACING;

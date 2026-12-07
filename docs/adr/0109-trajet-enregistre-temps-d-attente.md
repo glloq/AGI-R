@@ -15,7 +15,7 @@ Poser un trajet de R‑01 destination par destination est long dès que le chemi
 
 ## Conséquences
 
-- Rejoué par le jeu, le trajet finit à moins de 15 cm du point d'arrêt enregistré et au même cap (test d'intégration dans le vrai `World`). La forme exacte du chemin entre deux destinations est celle de la ligne droite, pas celle de la conduite.
+- Rejoué par le jeu, le trajet finit à moins de 15 cm du point d'arrêt enregistré et au même cap ; un interrupteur actionné pendant le pilotage est actionné au rejeu (tests d'intégration dans le vrai `World`). La forme exacte du chemin entre deux destinations est celle de la ligne droite, pas celle de la conduite.
 - Un enregistrement commence là où est R‑01 au moment du clic. Si la piste le met ailleurs à cet instant, un « Aller à » vers ce départ est ajouté.
-- Les actions de la main (Actionner, saisir, lampe…) ne sont pas enregistrées, seulement le trajet et le dernier cap.
+- Les actions sur place acceptées par le monde (Actionner, pince, lampe, saut, tête) sont écrites là où R‑01 se trouvait, avec un point de trajet gardé à cet endroit et un « Se tourner » avant si besoin. La session les signale par `onAction` (action et résultat), dans le même rappel que le reste de l'interface, sans rien ajouter à la boucle de simulation. Un saut pris en pleine course devient un saut à l'arrêt. Le regard (qui suit la caméra) n'est pas enregistré.
 - Coût : la lecture coûte une poignée d'opérations par dixième de seconde. L'écriture de 10 minutes de pilotage avec 300 boîtes prend 14 ms en médiane et 39 ms au pire (Node, cas refusé, cinq tolérances essayées), une seule fois au clic.

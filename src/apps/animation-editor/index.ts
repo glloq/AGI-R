@@ -1,5 +1,5 @@
 import { roomObstacles, type SolidLike } from '../../content/animation/robot-route-check';
-import { MAX_SAMPLES, recordInto, type DriveSample } from '../../content/animation/robot-recording';
+import { MAX_SAMPLES, recordInto, type DriveSample, type HandSample } from '../../content/animation/robot-recording';
 import { levelPaletteFields } from '../palette-fields';
 import { ROBOT_BODY } from './robot-body';
 import { soundEnabled } from '../layout';
@@ -245,7 +245,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
    * test began. « Arrêter et écrire » goes back to editing and writes the way as « Aller à » at that
    * instant, in one step (`recordInto`).
    */
-  let take: { samples: DriveSample[]; timer: number; clip: string; at: number } | undefined;
+  let take: { samples: DriveSample[]; hands: HandSample[]; timer: number; stop: () => void; clip: string; at: number } | undefined;
   function readDrive() {
     if (!take) return;
     const world = lab.session().world;
@@ -256,7 +256,19 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     if (editor.editing) return 'Lancez d’abord le test du niveau.';
     if (!clipId) return 'Ouvrez d’abord une animation (en édition), puis testez le niveau.';
     cancelRecording();
-    take = { samples: [], timer: window.setInterval(readDrive, 100), clip: clipId, at: time };
+    const session = lab.session();
+    const hands: HandSample[] = [];
+    // The hands as the world took them (refused actions are not written): Actionner, la pince, la
+    // lampe, un saut, la tête.
+    const stop = session.onAction((action, result) => {
+      const t = session.world.seconds;
+      if (action.type === 'interact' && result === true) hands.push({ t, action: { do: 'interact', entity: action.entity } });
+      else if (action.type === 'grip' && (result === 'picked' || result === 'placed')) hands.push({ t, action: { do: 'grip' } });
+      else if (action.type === 'lamp' && result === true) hands.push({ t, action: { do: 'lamp', on: session.world.body.lamp } });
+      else if (action.type === 'jump' && result === true) hands.push({ t, action: { do: 'jump', power: action.power ?? 0 } });
+      else if (action.type === 'head' && result === true) hands.push({ t, action: { do: 'head', direction: action.direction > 0 ? 'up' : 'down', steps: 1 } });
+    });
+    take = { samples: [], hands, timer: window.setInterval(readDrive, 100), stop, clip: clipId, at: time };
     readDrive();
     // The keys drive R-01 only from the view: it takes the focus from the button.
     host.querySelector<HTMLCanvasElement>('canvas[data-robot-model]')?.focus();
@@ -265,6 +277,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function cancelRecording() {
     if (!take) return;
     clearInterval(take.timer);
+    take.stop();
     take = undefined;
   }
   async function stopRecording(write: boolean) {
@@ -278,10 +291,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     clipId = done.clip;
     const open = clip();
     if (!current || !open) return report('L’animation de l’enregistrement n’existe plus : rien n’est écrit.');
-    const made = recordInto(open, done.samples, Math.min(done.at, open.duration), current.spawn, roomObstacles(current, ROBOT_BODY), ROBOT_BODY);
+    const made = recordInto(open, done.samples, Math.min(done.at, open.duration), current.spawn, roomObstacles(current, ROBOT_BODY), ROBOT_BODY, done.hands);
     if (typeof made === 'string') return report(made);
     const { recorded } = made;
-    const text = `Trajet enregistré : ${made.added} action(s) à ${tidy(done.at)} s (${tidy(recorded.metres)} m en ${tidy(recorded.seconds)} s${made.shifted ? `, les actions d’après décalées de ${tidy(made.shifted)} s` : ''}). Ctrl+Z pour revenir.`;
+    const text = `Trajet enregistré : ${made.added} action(s) à ${tidy(done.at)} s (${tidy(recorded.metres)} m en ${tidy(recorded.seconds)} s${recorded.hands ? ` ; ${recorded.hands} action(s) sur place : Actionner, pince, lampe, saut ou tête` : ''}${made.shifted ? `, les actions d’après décalées de ${tidy(made.shifted)} s` : ''}). Ctrl+Z pour revenir.`;
     if (changeClip(() => made.clip, text)) {
       activeTrack = made.track;
       showTab('robot');
