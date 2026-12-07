@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 458,
- "lines": 99215,
+ "modules": 459,
+ "lines": 99708,
  "edges": {
-  "static": 1327,
-  "type": 453,
+  "static": 1332,
+  "type": 454,
   "dynamic": 209
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 118,
-   "lines": 31823
+   "lines": 31900
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 167,
-   "lines": 27957
+   "modules": 168,
+   "lines": 28373
   },
   {
    "folder": "core",
@@ -74,7 +74,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 292,
+   "static": 294,
    "type": 79,
    "dynamic": 12
   },
@@ -213,8 +213,8 @@
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1496,
-   "fanOut": 28,
+   "lines": 1502,
+   "fanOut": 29,
    "fanIn": 1
   },
   {
@@ -3133,6 +3133,10 @@
      "kind": "static"
     },
     {
+     "to": "content/floor-line-avoid.ts",
+     "kind": "static"
+    },
+    {
      "to": "rendering/floor-line-mesh.ts",
      "kind": "static"
     },
@@ -4472,6 +4476,10 @@
     },
     {
      "to": "apps/floor-line-tool.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-line-avoid.ts",
      "kind": "static"
     },
     {
@@ -6405,6 +6413,23 @@
    "imports": []
   },
   {
+   "file": "content/floor-line-avoid.ts",
+   "imports": [
+    {
+     "to": "content/collision-bodies.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-line-route.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "content/floor-line-route.ts",
    "imports": [
     {
@@ -6932,6 +6957,10 @@
     },
     {
      "to": "content/light-language.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-line-avoid.ts",
      "kind": "static"
     }
    ]

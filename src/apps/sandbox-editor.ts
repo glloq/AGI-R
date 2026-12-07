@@ -22,6 +22,7 @@ import { mountEntityFields, type Choice } from './entity-fields';
 import type { startSession } from './session';
 import { editPivotShown, setEditPivotShown } from './edit-pivot-pref';
 import { FLOOR_LINE_ICON, mountFloorLineTool } from './floor-line-tool';
+import { reroute } from '../content/floor-line-avoid';
 import { isSlope } from '../runtime/terrain';
 export { sandboxEditorMarkup } from './studio-markup';
 
@@ -207,7 +208,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     blocked: (origin, direction, distance) => (draft?.entities ?? []).some(item => {
       // The floor, ramps and stairs carry the line; invisible volumes and hidden objects do not hide it.
       if (item.structure === 'floor' || item.structure === 'trigger' || isSlope(item) || item.mechanism?.type === 'zone') return false;
-      if (hidden.has(item.id) || locked.has(item.id)) return false;
+      if (hidden.has(item.id) || locked.has(item.id) || host.session().edit.cutaway.has(item.id)) return false;
       const t = rayBox(origin, direction, item.position, item.size);
       return t !== undefined && t > 0 && t < distance;
     }),
@@ -795,7 +796,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       message.textContent = describeError(parsed.error);
       return false;
     }
-    const fixed = plan ? undefined : structureChange(draft, parsed.data, unlocked);
+    // Floor lines that avoid furniture go round a moved, added or resized object (docs/53 § 6.4),
+    // in this same step of undo.
+    const rerouted = reroute(draft, parsed.data);
+    // A path that would no longer fit the schema (over 64 points): the lines keep theirs.
+    const accepted = rerouted === parsed.data ? rerouted : roomSchema.safeParse(rerouted).data ?? parsed.data;
+    const fixed = plan ? undefined : structureChange(draft, accepted, unlocked);
     if (fixed) {
       message.textContent = fixed;
       showSelection();
@@ -805,7 +811,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (past.length > 50) past.shift();
     future.length = 0;
     const previous = draft;
-    draft = parsed.data;
+    draft = accepted;
     show(draft, previous);
     message.textContent = 'Salle modifiée. « Jouer » relance la simulation depuis cette version.';
     select(draft.entities.some(item => item.id === keepSelection) ? keepSelection : undefined);

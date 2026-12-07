@@ -4,6 +4,7 @@ import { operated, type Entity, type Room } from './room';
 import { walkSteps } from './reactions';
 import { darkRoom } from './engine-settings';
 import { BLACK_FLOOR, nightGlow } from './light-language';
+import { routeCrossings } from './floor-line-avoid';
 
 /**
  * Author checks of a level (« Vérification » of the level settings, docs/30 § 7 and docs/33 § 3.7).
@@ -148,6 +149,11 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   const loading = settings?.loading;
   if (loading?.mode === 'level' && !loading.transmissions.length) {
     issues.push({ severity: 'warning', text: 'Écran de chargement « messages du niveau seulement » sans message : ceux du jeu s’affichent.', tab: 'loading' });
+  }
+
+  // Floor lines (docs/53 § 6.4): painted under a large piece of furniture or a wall, they are hidden.
+  for (const { route, obstacle } of routeCrossings(room)) {
+    issues.push({ severity: 'warning', text: `La ligne « ${route.id} » passe sous « ${obstacle.label} » : déplacez un point de la ligne ou l’objet.`, entity: obstacle.id });
   }
 
   // Engine and performance: what the level compiler warns about (budgets, forced policies).

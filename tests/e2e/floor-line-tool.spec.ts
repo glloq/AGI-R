@@ -1,6 +1,7 @@
 // Outil « Ligne au sol » (docs/53 § 5, lot L1) : tracer une ligne d'un clic par point, la choisir,
 // déplacer un point, changer sa couleur, annuler, la supprimer, dans la vue 3D de « Construire ».
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { selectEntity } from './helpers';
 
 async function open(page: Page) {
   await page.goto('./?page=studio&scene=lignes-au-sol');
@@ -36,6 +37,8 @@ test('ligne au sol : tracer, choisir, déplacer un point, recolorer, annuler, su
 
   // Blue, then three clicks on the quay's floor, Entrée: a new blue line, chosen.
   await page.locator('[data-line-color="blue"]').click();
+  // Legs in L (no avoidance): the anchors may sit in the machine.
+  await page.locator('[data-line-avoid]').uncheck();
   const points = await screen(view, [[3, 2], [6, 2], [6, -1]]);
   for (const [x, y] of points) await page.mouse.click(x, y);
   await expect(view).toHaveAttribute('data-line-draft', '3');
@@ -84,4 +87,54 @@ test('ligne au sol : tracer, choisir, déplacer un point, recolorer, annuler, su
   await view.focus();
   await page.keyboard.press('Escape');
   await expect(view).not.toHaveAttribute('data-edit-tool', 'line');
+});
+
+const pathOf = async (view: Locator) => ((await view.getAttribute('data-line-path')) ?? '').split(';').map(pair => pair.split(',').map(Number) as [number, number]);
+
+test('ligne au sol : contourne la machine, se recalcule quand elle bouge, dans le même pas d’annulation', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const view = await open(page);
+  await view.focus();
+  await page.keyboard.press('t');
+  await expect(page.locator('[data-line-avoid]')).toBeChecked();
+
+  // A click inside the machine is refused (red cursor, a word in the hint).
+  const [[insideX, insideY]] = await screen(view, [[5, 2]]) as [[number, number]];
+  await page.mouse.click(insideX, insideY);
+  await expect(view).toHaveAttribute('data-line-draft', '0');
+  await expect(page.locator('[data-line-hint]')).toContainText('sous « Machine »');
+
+  // From one side of the machine to the other: the line goes round it.
+  const points = await screen(view, [[3, 2], [7, 2]]);
+  for (const [x, y] of points) await page.mouse.click(x, y);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-line-selected', 'ligne-1');
+  const round = await pathOf(view);
+  expect(round.length).toBeGreaterThan(2);
+  expect(round[0]).toEqual([3, 2]);
+  expect(round.at(-1)).toEqual([7, 2]);
+  // Machine: x 3.6–6.4, z 1.5–2.6; no point of the path inside it.
+  for (const [x, z] of round) expect(x > 3.5 && x < 6.5 && z > 1.4 && z < 2.7).toBe(false);
+  await expect.poll(() => triangles(view)).toBeGreaterThan(179);
+  const roundTriangles = await triangles(view);
+
+  // The machine moves away (chosen in the tree, then « Place et taille »): the line goes straight,
+  // in the same change.
+  await page.locator('[data-tool-mode="select"]').click();
+  await selectEntity(page, 'machine');
+  const panel = page.locator('[data-sandbox-editor]');
+  await panel.locator('[data-transform] > summary').click();
+  await panel.getByLabel('Z (m)').fill('-1.6');
+  await panel.getByLabel('Z (m)').press('Tab');
+  await expect(panel.getByLabel('Z (m)')).toHaveValue('-1.6');
+  // Straight now: one band, no corner (the triangles of a straight 4 m line, docs/53 § 4.1).
+  await expect.poll(() => triangles(view)).toBeLessThan(roundTriangles);
+  const straightTriangles = await triangles(view);
+  expect(straightTriangles - 179).toBe(2);
+
+  // One Ctrl+Z: the machine is back and the line goes round it again.
+  await view.focus();
+  await page.keyboard.press('Control+z');
+  await expect(panel.getByLabel('Z (m)')).not.toHaveValue('-1.6');
+  await expect.poll(() => triangles(view)).toBe(roundTriangles);
 });

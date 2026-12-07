@@ -9,8 +9,10 @@ export const LINE_LIMITS = { routes: 32, points: 64, anchors: 16, segment: 0.02 
 /**
  * The path of a floor line from its anchors (docs/53 § 5.3, lot L1), for the Studio: the game reads
  * `points` only. Between two anchors a leg is either an L — one corner, along the axes, like the
- * markings of a workshop floor — or straight (Maj while drawing). The avoidance of furniture (lot
- * L2) will replace the L by a computed path; the anchors and the legs stay the same.
+ * markings of a workshop floor — or straight (Maj while drawing). With the avoidance of furniture
+ * (lot L2, `floor-line-avoid.ts`, a `Router`), a leg that is not straight is a computed path round
+ * the obstacles instead of the L; the anchors and the legs stay the same. A leg with no point
+ * between its anchors that are not aligned is straight; any other leg is computed again.
  */
 
 export type P2 = readonly [number, number];
@@ -40,8 +42,14 @@ export function legPoints(from: P2, to: P2, straight: boolean, first?: 'x' | 'z'
   return same(corner, from) || same(corner, to) ? [to] : [corner, to];
 }
 
+/**
+ * Computes a leg that is not straight (the avoidance of furniture, lot L2): the points after
+ * `from`, ending at `to`; undefined to keep the L. `first` is the axis the line arrives on.
+ */
+export type Router = (from: P2, to: P2, first?: 'x' | 'z') => readonly P2[] | undefined;
+
 /** Axis of the last segment ending at `points.at(-1)`, if it runs along one. */
-function arrival(points: readonly P2[]): 'x' | 'z' | undefined {
+export function arrival(points: readonly P2[]): 'x' | 'z' | undefined {
   const [a, b] = [points.at(-2), points.at(-1)];
   if (!a || !b) return undefined;
   if (Math.abs(a[1] - b[1]) < 1e-6) return 'x';
@@ -49,10 +57,14 @@ function arrival(points: readonly P2[]): 'x' | 'z' | undefined {
   return undefined;
 }
 
-/** The points of a route through its anchors, leg by leg. */
-export function routePoints({ anchors, straight }: Legs): [number, number][] {
+/** The points of a route through its anchors, leg by leg (avoiding legs through `router`). */
+export function routePoints({ anchors, straight }: Legs, router?: Router): [number, number][] {
   const points: P2[] = anchors.length ? [anchors[0]!] : [];
-  for (let i = 1; i < anchors.length; i++) points.push(...legPoints(anchors[i - 1]!, anchors[i]!, straight[i - 1] ?? false, arrival(points)));
+  for (let i = 1; i < anchors.length; i++) {
+    const [from, to, line] = [anchors[i - 1]!, anchors[i]!, straight[i - 1] ?? false];
+    const routed = !line && router ? router(from, to, arrival(points)) : undefined;
+    points.push(...(routed ?? legPoints(from, to, line, arrival(points))));
+  }
   return points.map(([x, z]) => [mm(x), mm(z)]);
 }
 
@@ -71,8 +83,8 @@ export function legsOf(route: Pick<Route, 'points' | 'anchors'>): Legs {
 }
 
 /** A route with these legs: its anchors and the points they give. */
-export function withLegs<T extends Pick<Route, 'points' | 'anchors'>>(route: T, legs: Legs): T {
-  return { ...route, anchors: legs.anchors.map(([x, z]) => [mm(x), mm(z)] as [number, number]), points: routePoints(legs) };
+export function withLegs<T extends Pick<Route, 'points' | 'anchors'>>(route: T, legs: Legs, router?: Router): T {
+  return { ...route, anchors: legs.anchors.map(([x, z]) => [mm(x), mm(z)] as [number, number]), points: routePoints(legs, router) };
 }
 
 /** Why a new anchor cannot follow these ones, or undefined when it can. */

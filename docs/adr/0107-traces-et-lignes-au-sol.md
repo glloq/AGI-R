@@ -1,6 +1,6 @@
 # ADR 0107 — Tracés et lignes au sol : chemin calculé dans le Studio, rubans dans le jeu
 
-Date : 2026-12-07. Statut : **accepté**. Lots L0 et L1 implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; L2 à L4 à faire. Étude : [docs/53](../53-lignes-au-sol.md).
+Date : 2026-12-07. Statut : **accepté**. Lots L0, L1 et L2 implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; L3 et L4 à faire. Étude : [docs/53](../53-lignes-au-sol.md).
 
 ## Contexte
 
@@ -41,6 +41,9 @@ Contraintes : docs/03 (20 i/s, vieux PC, appels de dessin comptés), budget du p
 - Une ligne ne bouge pas quand un meuble est poussé en jeu : elle est peinte. Dans le Studio, déplacer un meuble relance le calcul des tronçons évités qui le croisent, dans la même action d'annulation.
 - Les câbles et tuyaux réutiliseront le schéma, les ancres, les aimants et l'outil. Seuls leur générateur et leur calcul d'itinéraire en 3D seront nouveaux.
 - L'outil (L1) pèse environ 5,7 ko gz dans le module d'édition du Lab, chargé à la demande. Il n'importe de `room.ts` que des types, pour ne pas ajouter d'exports au bloc `room` du jeu : le jeu reste à 394,0 ko gz.
+- L'évitement (L2, `content/floor-line-avoid.ts`) pèse environ 3,7 ko gz dans le même module d'édition. Médiane mesurée : 2,2 ms pour 20 × 20 m encombrés. Il se fait dans le commit de l'éditeur, qui recalcule aussi les lignes touchées quand un objet change : un seul pas d'annulation.
+- Un obstacle couvre au moins 0,25 m² (et non 0,15 m² comme prévu), pour qu'une chaise ne soit pas contournée.
+- Le choix « droit » d'un tronçon n'est pas stocké : un tronçon droit parallèle à un axe peut être recalculé si un meuble vient dessus. Le stocker demanderait un champ de plus, donc un schéma v49 ; ce n'est pas fait tant que le cas reste rare.
 - Les chiffres de docs/53 sont des estimations. Le lot L0 les remplace par des mesures sur la scène de qualification, avant tout réglage de plafond.
 
 ## Alternatives écartées

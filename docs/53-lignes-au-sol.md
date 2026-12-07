@@ -56,6 +56,7 @@ Les lignes vont dans un nouveau tableau `routes` à la racine du document de sal
   - une ligne ne traverse un mur du plan **que par une ouverture** ;
   - pas de point hors de tout sol ;
   - avertissement, sans blocage : « la ligne passe sous [meuble] » quand un obstacle la recouvre (§ 6.4).
+  - Lot L2 : seul cet avertissement est fait (il couvre aussi un mur traversé hors d'une ouverture, un mur étant un obstacle). « Pas de point hors de tout sol » reste à faire.
 
 ## 4. Rendu : des rubans, pas des textures
 
@@ -130,15 +131,15 @@ Une barre posée en haut de la vue, visible quand l'outil est actif ou qu'une li
 - **Largeur** : fine (5 cm), normale (8 cm), large (12 cm). L'inspecteur permet une valeur libre.
 - **Style** : pleine, tirets, double, hachurée.
 - **Flèches** : aucune, dans le sens du tracé, dans les deux sens.
-- **Éviter les meubles** : case cochée par défaut (lot L2, absente en L1).
+- **Éviter les meubles** (« Éviter ») : case cochée par défaut pour une nouvelle ligne (lot L2). Décochée : tronçons en L. Sur une ligne choisie, la cocher ou la décocher, ou changer sa largeur, recalcule son tracé.
 - **Modèles** en un clic, qui règlent tout ce qui précède : « Circulation », « Danger », « Sortie », « Parcours robot ».
 
 ### 5.3 Gestes
 
 | Geste | Effet |
 |---|---|
-| Clic au sol | Pose une **ancre**. En L1, le tronçon depuis l'ancre précédente est **en L** : un seul coude, parallèle aux axes, le long du plus grand côté d'abord. En L2, il sera contourné (§ 6). |
-| Déplacer le pointeur | Aperçu du tronçon suivant (en L2 : déjà contourné). |
+| Clic au sol | Pose une **ancre**. Le tronçon depuis l'ancre précédente contourne les gros meubles et passe par les portes (§ 6) ; sans évitement, il est **en L** : un seul coude, parallèle aux axes, le long du plus grand côté d'abord. |
+| Déplacer le pointeur | Aperçu du tronçon suivant, déjà contourné. |
 | `Maj` maintenu | Tronçon **droit**, d'angle libre, sans coude ni évitement. |
 | `Retour arrière` | Retire la dernière ancre. |
 | `Entrée` ou double-clic | Termine la ligne. Une seule action d'annulation. |
@@ -153,7 +154,7 @@ Le caractère droit ou en L de chaque tronçon n'est pas stocké : il se déduit
 - Les poignées ne sont **que sur les ancres**, pas sur chaque coude calculé. Il y en a moins, et chacune a un sens pour l'auteur.
 - Glisser une ancre recalcule les deux tronçons voisins. `Alt+clic` sur un tronçon y insère une ancre. `Suppr` retire l'ancre active (la dernière glissée ou insérée) tant que la ligne garde deux ancres, sinon supprime la ligne ; le bouton de la barre supprime toujours la ligne entière.
 - Les poignées sont des carrés tracés avec les guides de l'éditeur (le même appel de dessin que les autres guides), présents seulement en édition.
-- La barre (§ 5.2) tient lieu d'inspecteur en L1. L'inspecteur contextuel (docs/34), avec le nombre de triangles et un bouton « Recalculer le contournement », viendra avec L2.
+- La barre (§ 5.2) tient lieu d'inspecteur. Recocher « Éviter » recalcule le contournement. L'inspecteur contextuel (docs/34) n'a pas été repris : la barre suffit.
 
 **Le plan 2D** affiche les lignes en lecture seule en v48, avec un simple trait dans le canvas. L'éditer depuis le plan sera une suite peu coûteuse : ce sont les mêmes ancres.
 
@@ -163,30 +164,35 @@ Le caractère droit ou en L de chaque tronçon n'est pas stocké : il se déduit
 
 Le calcul part des entités et du plan, sans GPU.
 
-- **Obstacle** : une entité **solide et immobile** (ni poussée, ni portée, ni animée) qui **touche le sol** (bas à moins de 5 cm du dessus du sol) et qui dépasse 5 cm de haut, avec une empreinte d'au moins 0,15 m².
+- **Obstacle** (lot L2, `isObstacle`) : une entité **solide et immobile** (sans mécanisme, ni saisissable, ni en coulisses) qui **touche le sol** (bas à moins de 5 cm du sol) et qui dépasse 5 cm de haut, avec une empreinte d'au moins **0,25 m²** (50 × 50 cm).
+  - Le seuil prévu, 0,15 m², a été relevé à la mesure : une chaise de 44 × 44 cm (0,19 m²) aurait été contournée.
   - Les petits objets ne sont donc pas contournés : la ligne passe sous une chaise, et le tracé n'en devient pas illisible.
+  - Ce sur quoi la ligne monte n'est jamais un obstacle : rampes, escaliers, palier et marches, avec la règle du relief (`supportIds`, la même que `terrainOf`, vérifiée par un test).
   - Une case de l'inspecteur de l'objet pourra forcer le choix dans un sens ou dans l'autre.
-- **Murs** : les segments du plan (`planSegments`), les murs intérieurs et les piliers, sauf aux **ouvertures**. L'itinéraire traverse donc les portes tout seul : un clic dans la pièce A, un clic dans la pièce B, et la ligne passe par la porte.
+- **Murs** : les murs et les piliers du plan sont des entités (`structure` `wall` et `pillar`), coupées aux **ouvertures**. Les vantaux de porte et les linteaux ne sont pas des obstacles. L'itinéraire traverse donc les portes tout seul : un clic dans la pièce A, un clic dans la pièce B, et la ligne passe par la porte.
+- **Sol** : la ligne reste sur les sols du plan (et sur les rampes, escaliers et marches). Elle ne fait jamais le tour du bâtiment par l'extérieur. Une salle sans sol de plan n'a pas de limite.
 - **Écart** : chaque obstacle est élargi de la demi-largeur de la ligne plus 5 cm. Un objet tourné compte pour sa boîte englobante alignée, un peu plus grande mais toujours sûre.
 
 ### 6.2 Calcul de l'itinéraire
 
-- Une **grille de 10 cm** limitée au rectangle des deux ancres, plus 2 m de marge. S'il n'y a pas de chemin dedans, la zone est élargie une fois, à tout le niveau.
+- Une **grille de 10 cm** partant de la première ancre (la seconde ajoute sa propre ligne de grille), limitée au rectangle des deux ancres, plus 2 m de marge. S'il n'y a pas de chemin dedans, la zone est élargie une fois, à tout le niveau.
 - **Recherche A\*** avec 4 directions. L'état est la case et la direction d'arrivée ; le coût est la longueur plus une **pénalité de 0,5 m par virage**. On obtient ainsi des lignes à angles droits, avec peu de coudes, comme un vrai marquage d'atelier.
-- À longueur égale, l'itinéraire préfère rester à distance des obstacles : un léger coût sur les cases voisines d'un obstacle évite de raser les meubles.
-- **Simplification** : les cases alignées sont fusionnées, puis les coins sont arrondis à la grille de 5 cm. Un tronçon typique donne 2 à 6 points.
-- **Coût estimé** : une pièce de 10 × 10 m donne environ 10 000 cases et 40 000 états, soit 2 à 5 ms en JavaScript. Le calcul se fait au clic, au relâchement d'une poignée, et pour l'aperçu au plus une fois par image rendue. Si l'aperçu dépasse 8 ms, il montre un trait droit en pointillés jusqu'au clic.
-- **Pas de chemin** : le tronçon reste droit, en rouge dans l'aperçu, avec le message « Aucun passage de [largeur] entre ces deux points : déplacez une ancre ou tenez Maj pour un trait droit. »
+- La ligne continue dans l'axe où elle arrive à une ancre plutôt que de tourner aussitôt, et ne fait jamais demi-tour.
+- À longueur égale, l'itinéraire préfère rester à distance des obstacles : un léger coût (5 cm) sur les cases voisines d'un obstacle évite de raser les meubles.
+- **Simplification** : seuls les coins sont gardés. Ils tombent sur la grille de 10 cm de l'ancre, et les ancres sont sur la grille de l'éditeur. Un tronçon typique donne 2 à 6 points.
+- **Coût mesuré** (lot L2) : une salle de 20 × 20 m avec 24 meubles, d'un coin à l'autre, **médiane 2,2 ms** en Node (test unitaire, plafond 10 ms). Le calcul se fait au clic, au relâchement d'une poignée, et pour l'aperçu seulement sur le tronçon qui suit le pointeur : les tronçons déjà posés sont gardés. Si l'aperçu d'un tronçon dépasse 8 ms, il montre un L jusqu'au clic suivant.
+- **Pas de chemin** : le tronçon reste en L, et la barre affiche « Aucun passage de [largeur] pour un tronçon : il reste en L. Déplacez un point, ou tenez Maj pour un trait droit. » Les limites sont strictes : un passage de 15 cm laisse passer une ligne fine (5 cm) avec ses 5 cm de dégagement de chaque côté, un de 14 cm non.
 
 ### 6.3 Une ancre dans un meuble
 
-Le clic est refusé et la pastille devient rouge. Un clic près du bord est déplacé jusqu'au bord dégagé le plus proche, s'il est à moins de 20 cm.
+Le clic est refusé et la pastille devient rouge, avec « Ce point est sous « Établi » : posez-le à côté, ou décochez « Éviter » ». Un clic près du bord est déplacé jusqu'au bord dégagé le plus proche (dégagement compris), s'il est à moins de 20 cm. Une poignée lâchée dans un meuble suit la même règle.
 
 ### 6.4 Quand on déplace un meuble ensuite
 
-- Dans le Studio, une modification d'entité (déplacer, tourner, agrandir, ajouter) relance le calcul des tronçons **évités** dont la zone croise l'ancien ou le nouveau volume de l'objet, et seulement ceux-là. Cela se fait dans la **même action d'annulation** que la modification.
-- Si plus aucun chemin n'existe, la ligne garde son tracé et `level-checks` avertit : « La ligne “ligne-quai” passe sous “Établi” ».
-- Les tronçons tracés avec `Maj` (droits) ne sont jamais recalculés.
+- Dans le Studio, toute modification d'entité (déplacer, tourner, agrandir, ajouter, supprimer) relance le calcul des lignes **évitées** dont la zone croise l'ancienne ou la nouvelle empreinte de l'objet. La zone d'une ligne est le rectangle de ses ancres et de ses points, élargi de 2 m. Cela se fait dans le commit de l'éditeur, donc dans la **même action d'annulation** que la modification (`reroute`).
+- Si plus aucun chemin n'existe, le tronçon garde son tracé et la vérification du niveau avertit : « La ligne « ligne-quai » passe sous « Établi » : déplacez un point de la ligne ou l'objet. » L'avertissement porte sur l'axe de la ligne : une bande qui frôle le pied d'un mur n'est pas dessous.
+- Les tronçons tracés avec `Maj` (droits) ne sont jamais recalculés. Limite connue : le format ne garde pas ce choix, il se déduit des points. Un tronçon droit **parallèle à un axe** ne se distingue donc pas d'un tronçon évité sans coude, et il est recalculé si un meuble vient dessus.
+- Une ligne sans évitement (décochée, ou tracée avant L2) ne bouge jamais.
 
 ## 7. Découpage du code
 
@@ -196,7 +202,8 @@ Le clic est refusé et la pastille devient rouge. Un clic près du bord est dép
 | `rendering/floor-line-mesh.ts` | jeu (chargé à la demande) | Générateur pur, sans Three.js : rubans, tirets, hachures, flèches, relief ; plus tard la découpe sur les supports mobiles |
 | `rendering/floor-lines.ts` | jeu (chargé à la demande) | Maillage Three.js, matériau, morceaux rattachés aux supports |
 | `rendering/floor-lines-loader.ts` | jeu (premier téléchargement) | Chargement à la demande : `player.ts` (avant la visite, via `session.ts`) ; une session le charge si sa salle a des lignes |
-| `content/floor-line-route.ts` | Studio | Pur : tronçons en L ou droits entre ancres, ancres retrouvées depuis les points, test de clic sur une ligne, insertion, retrait et déplacement d'ancres ; en L2 : obstacles, grille, A\*, simplification |
+| `content/floor-line-route.ts` | Studio | Pur : tronçons en L ou droits entre ancres (ou par un `Router`), ancres retrouvées depuis les points, test de clic sur une ligne, insertion, retrait et déplacement d'ancres |
+| `content/floor-line-avoid.ts` | Studio | Pur (L2) : obstacles, sols, grille, A\* avec pénalité de virage, ancre dégagée, recalcul quand un objet change, lignes sous un meuble (vérification du niveau) |
 | `apps/floor-line-tool.ts` | Studio | Outil 3D, barre contextuelle, poignées, annulation par le commit de l'éditeur ; plus tard les aimants |
 | `content/game-export.ts` | Studio | Retire `anchors` et `avoid` |
 
@@ -206,6 +213,8 @@ Le clic est refusé et la pastille devient rouge. Un clic près du bord est dép
 - Deux essais ont été écartés parce qu'ils ajoutaient un fichier au premier téléchargement :
   - le chargeur importé par `player.ts` et `studio-decor.ts` (+0,3 ko) : il est maintenant réexporté par `session.ts` ;
   - `runtime/terrain.ts` importé par le générateur (+0,2 ko) : ses règles sont maintenant passées par la vue (`GroundRules`).
+
+**Studio** (mesuré au lot L2) : l'évitement pèse environ 3,7 ko gz, dans le même module d'édition chargé à la demande. Le jeu reste à 394,0 ko gz.
 
 **Studio** (mesuré au lot L1) : l'outil et ses tronçons pèsent environ 5,7 ko gz (4,5 + 1,2, compressés séparément). Ils vont dans le module d'édition du Lab, chargé à la demande.
 
@@ -220,7 +229,7 @@ Le premier téléchargement du jeu reste à **394,0 ko gz** (+16 octets dans `se
 |---|---|---|
 | **L0** ✅ | Schéma v48 et migration, générateur avec relief (rampes, escaliers, marches), rendu en jeu et en édition, export, scène de qualification | Unitaires du générateur (triangles par style, onglets, continuité des tirets, déterminisme), schéma et migration, export sans ancres ; navigateur : une salle JSON avec des lignes, 1 appel de dessin compté |
 | **L1** ✅ | Outil 3D : ancres, tronçons en L ou droits, barre, poignées, annulation, sélection | Unitaires des tronçons et ancres ; navigateur : choisir la couleur, tracer 3 ancres puis Entrée, glisser une ancre, recolorer, annuler deux fois, `Suppr` sur l'ancre, supprimer la ligne, `Échap` |
-| **L2** | Évitement : obstacles, A\*, aperçu, recalcul quand un meuble bouge, avertissement | Unitaires : contourne une boîte, passe par une porte, aucun chemin, nombre de virages minimal, temps sur 20 × 20 m sous 10 ms en Node ; navigateur : déplacer un meuble recalcule la ligne |
+| **L2** ✅ | Évitement : obstacles, A\*, aperçu, recalcul quand un meuble bouge, avertissement | Unitaires : contourne une boîte, passe par une porte, aucun chemin, nombre de virages minimal, temps sur 20 × 20 m sous 10 ms en Node ; navigateur : déplacer un meuble recalcule la ligne |
 | **L3** | Supports mobiles (trappes) | Unitaires du découpage ; navigateur : la trappe s'ouvre et le morceau bascule avec elle |
 | **L4** | Affichage dans le plan 2D, ligne « tracés » dans le Resource Monitor | Unitaires et navigateur |
 

@@ -1,7 +1,8 @@
 import type { Room, Route } from '../content/room';
 import {
-  anchorProblem, insertAnchor, legAt, legsOf, LINE_LIMITS, moveAnchor, newRouteId, removeAnchor, routeAt, tooClose, withLegs, type Legs, type P2,
+  anchorProblem, arrival, insertAnchor, legAt, legPoints, legsOf, LINE_LIMITS, moveAnchor, newRouteId, removeAnchor, routeAt, tooClose, withLegs, type Legs, type P2,
 } from '../content/floor-line-route';
+import { avoidLeg, avoidRouter, clearAnchor, fieldOf, type Field } from '../content/floor-line-avoid';
 import { ROUTE_HEX, terrainOf, type GroundRules, type Terrain } from '../rendering/floor-line-mesh';
 import { BASE_FLOOR, isSlope, stairSteps, STEP_HEIGHT, surfaceUnder } from '../runtime/terrain';
 import { hitHorizontal, snap } from '../runtime/editor-pick';
@@ -11,7 +12,7 @@ type Vec3 = readonly [number, number, number];
 type Color = Route['color'];
 type Style = Route['style'];
 type Arrows = Route['arrows'];
-type Settings = { color: Color; width: number; style: Style; arrows: Arrows };
+type Settings = { color: Color; width: number; style: Style; arrows: Arrows; avoid: boolean };
 type Guide = { readonly points: readonly number[]; readonly color: readonly [number, number, number] };
 
 /** What the tool needs of the editor: the room, its commit (undoable) and the view's hooks. */
@@ -39,7 +40,7 @@ const WIDTHS = [[0.05, 'Fine · 5 cm'], [0.08, 'Normale · 8 cm'], [0.12, 'Large
 const STYLES: Record<Style, string> = { solid: 'Pleine', dashed: 'Tirets', double: 'Double', hazard: 'Hachurée' };
 const ARROWS: Record<Arrows, string> = { none: 'Sans flèche', forward: 'Flèches →', both: 'Flèches ↔' };
 /** One click sets everything (docs/53 § 5.2). */
-const PRESETS: Record<string, Settings & { label: string }> = {
+const PRESETS: Record<string, Omit<Settings, 'avoid'> & { label: string }> = {
   circulation: { label: 'Circulation', color: 'yellow', width: 0.08, style: 'solid', arrows: 'none' },
   danger: { label: 'Danger', color: 'yellow', width: 0.12, style: 'hazard', arrows: 'none' },
   sortie: { label: 'Sortie', color: 'green', width: 0.08, style: 'solid', arrows: 'forward' },
@@ -82,6 +83,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     <select data-line-style aria-label="Style" title="Style (hachurée : jaune et noir, quelle que soit la couleur)">${(Object.keys(STYLES) as Style[]).map(style => `<option value="${style}">${STYLES[style]}</option>`).join('')}</select>
     <select data-line-arrows aria-label="Flèches" title="Flèches : dans le sens du tracé (→) ou dans les deux sens (↔)">${(Object.keys(ARROWS) as Arrows[]).map(arrows => `<option value="${arrows}">${ARROWS[arrows]}</option>`).join('')}</select>
     <select data-line-preset aria-label="Modèle" title="Modèle : règle tout en un clic"><option value="">Modèle…</option>${Object.entries(PRESETS).map(([key, preset]) => `<option value="${key}">${preset.label}</option>`).join('')}</select>
+    <label class="line-avoid" title="Éviter les meubles : la ligne contourne les gros meubles et les murs, et passe par les portes. Décoché : tronçons en L."><input type="checkbox" data-line-avoid> Éviter</label>
     <span class="line-bar-info" data-line-info></span>
     <button class="has-icon" type="button" data-line-delete aria-label="Supprimer la ligne" title="Supprimer la ligne (Suppr)" hidden>${icon('trash')}</button>
     <p class="line-bar-hint" data-line-hint></p>`;
@@ -95,10 +97,11 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   const hint = q<HTMLElement>('[data-line-hint]');
   const title = q<HTMLElement>('[data-line-title]');
   const remove = q<HTMLButtonElement>('[data-line-delete]');
+  const avoidBox = q<HTMLInputElement>('[data-line-avoid]');
 
   let active = false;
   /** Settings of the next line (the last ones used). */
-  let settings: Settings = { color: 'yellow', width: 0.08, style: 'solid', arrows: 'none' };
+  let settings: Settings = { color: 'yellow', width: 0.08, style: 'solid', arrows: 'none', avoid: true };
   /** The line being drawn: its anchors and legs, and whether Maj was held for the next leg. */
   let draft: { anchors: P2[]; straight: boolean[] } | undefined;
   let hover: P2 | undefined;
@@ -108,14 +111,54 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   let anchor: number | undefined;
   let drag: { pointer: number; index: number; legs: Legs; moved?: P2 } | undefined;
   let ground: { room: Room; terrain: Terrain } | undefined;
+  /** Obstacles of the room (docs/53 § 6), computed again after any change of the room. */
+  let obstacles: { room: Room; field: Field } | undefined;
+  /** The draft's own points (its anchors), kept while only the pointer moves. */
+  let draftCache: { key: string; room: Room | undefined; route: Route } | undefined;
+  /** A hover path took more than 8 ms: until the next click, the preview shows an L. */
+  let slow = false;
+  /** Under the pointer: a point the line cannot start or turn at (inside a large piece of furniture). */
+  let hoverBlocked = false;
+  /** Shown in the hint until the next click (a leg with no passage, an anchor moved out). */
+  let notice: string | undefined;
 
   const canvas = () => stage.querySelector('canvas');
   const routes = () => host.room()?.routes ?? [];
   const chosen = () => routes().find(route => route.id === selected);
   const current = (): Settings => {
     const route = chosen();
-    return route ? { color: route.color, width: route.width, style: route.style, arrows: route.arrows } : settings;
+    return route ? { color: route.color, width: route.width, style: route.style, arrows: route.arrows, avoid: route.avoid ?? false } : settings;
   };
+
+  function field(): Field | undefined {
+    const room = host.room();
+    if (!room) return undefined;
+    if (obstacles?.room !== room) obstacles = { room, field: fieldOf(room.entities) };
+    return obstacles.field;
+  }
+
+  const noPassage = (width: number) => `Aucun passage de ${Math.round(width * 100)} cm pour un tronçon : il reste en L. Déplacez un point, ou tenez Maj pour un trait droit.`;
+
+  /** A route on these legs: round the furniture when it avoids, else in L or straight legs. */
+  function routed<T extends Route>(route: T, legs: Legs): T {
+    const shape = route.avoid ? field() : undefined;
+    const router = shape ? avoidRouter(shape, route.width) : undefined;
+    const result = withLegs(route, legs, router);
+    if (router?.failed) notice = noPassage(route.width);
+    return result;
+  }
+
+  /**
+   * Where an anchor clicked at `point` goes when the line avoids: there, or just outside a large
+   * piece of furniture whose edge is within 20 cm; undefined (and why, in the hint) inside it.
+   */
+  function anchorFor(point: P2, avoid: boolean, width: number): P2 | undefined {
+    const shape = avoid ? field() : undefined;
+    if (!shape) return point;
+    const clear = clearAnchor(shape, point, width);
+    if (!clear.point) hint.textContent = `Ce point est sous « ${clear.obstacle?.label ?? 'un meuble'} » : posez-le à côté, ou décochez « Éviter ».`;
+    return clear.point;
+  }
 
   /** Height of the ground a line is painted on at (x, z): ramps, stairs, low steps, else the floor. */
   function heightAt(x: number, z: number) {
@@ -167,17 +210,32 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
       legs.anchors.forEach((item, i) => square(item, i === (drag?.index ?? anchor) ? HANDLE * 1.5 : HANDLE, i === (drag?.index ?? anchor) ? [1, 0.55, 0.15] : [1, 1, 1]));
     }
     for (const item of draft?.anchors ?? []) square(item, HANDLE, [1, 1, 1]);
-    if (active && hover) square(hover, settings.width / 2 + 0.02, hexRgb(ROUTE_HEX[settings.color]));
+    if (active && hover) square(hover, settings.width / 2 + 0.02, hoverBlocked ? [0.95, 0.2, 0.15] : hexRgb(ROUTE_HEX[settings.color]));
     host.guides(guides);
   }
 
-  /** The route the draft would give with `extra` as its next anchor. */
+  /**
+   * The route the draft would give with `extra` as its next anchor. Its own legs are computed once
+   * per click; only the leg to the pointer is computed as it moves (an L when that took over 8 ms).
+   */
   function draftRoute(extra?: P2): Route | undefined {
     if (!draft) return undefined;
     const anchors = extra ? [...draft.anchors, extra] : draft.anchors;
     if (anchors.length < 2 || tooClose(anchors)) return undefined;
-    const straight = extra ? [...draft.straight, straightNext] : draft.straight;
-    return withLegs({ id: 'ligne-en-cours', profile: 'floor-line', ...settings, points: [] } as Route, { anchors, straight });
+    const key = JSON.stringify([draft, settings]);
+    if (draftCache?.key !== key || draftCache.room !== host.room()) {
+      draftCache = { key, room: host.room(), route: routed({ id: 'ligne-en-cours', profile: 'floor-line', ...settings, points: [] } as Route, draft) };
+    }
+    const base = draftCache.route;
+    if (!extra) return base;
+    const last = draft.anchors.at(-1)!;
+    const first = arrival(base.points);
+    const shape = settings.avoid && !straightNext && !slow ? field() : undefined;
+    const start = performance.now();
+    const path = shape ? avoidLeg(shape, last, extra, settings.width, first) : undefined;
+    if (performance.now() - start > 8) slow = true;
+    const leg = path ?? legPoints(last, extra, straightNext, first);
+    return { ...base, anchors: anchors.map(([x, z]) => [x, z]), points: [...base.points, ...leg.map(([x, z]) => [x, z] as [number, number])] };
   }
 
   /** Shows the room's lines, the one being drawn, or a chosen one being dragged. */
@@ -185,7 +243,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     const shown = [...routes()];
     const route = chosen();
     if (drag?.moved && route) {
-      const moved = withLegs(route, moveAnchor(drag.legs, drag.index, drag.moved));
+      const moved = routed(route, moveAnchor(drag.legs, drag.index, drag.moved));
       if (!tooClose(moved.points)) shown.splice(shown.indexOf(route), 1, moved);
     }
     const pending = draftRoute(hover);
@@ -197,6 +255,10 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
       view.dataset.lineDraft = String(draft?.anchors.length ?? 0);
       if (selected) view.dataset.lineSelected = selected;
       else delete view.dataset.lineSelected;
+      // Diagnostic: the stored path of the chosen line (« x,z;x,z »).
+      const path = chosen()?.points.map(point => point.join(',')).join(';');
+      if (path) view.dataset.linePath = path;
+      else delete view.dataset.linePath;
     }
   }
 
@@ -211,13 +273,14 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     widthSelect.innerHTML = widths.map(([value, name]) => `<option value="${value}"${value === shown.width ? ' selected' : ''}>${name}</option>`).join('');
     styleSelect.value = shown.style;
     arrowsSelect.value = shown.arrows;
+    avoidBox.checked = shown.avoid;
     presetSelect.value = '';
     // Hazard stripes are yellow and black whatever the colour.
     bar.dataset.hazard = String(shown.style === 'hazard');
     title.textContent = route ? `Ligne « ${route.id} »` : 'Nouvelle ligne au sol';
     remove.hidden = !route;
     info.textContent = route ? `${metres(length(route))} · ${legsOf(route).anchors.length} points` : draft ? `${draft.anchors.length} point(s)` : '';
-    hint.textContent = hint.title = route && !draft ? HINT_SELECTED : HINT_DRAW;
+    hint.textContent = hint.title = notice ?? (route && !draft ? HINT_SELECTED : HINT_DRAW);
   }
 
   const length = (route: Pick<Route, 'points'>) => route.points.reduce((sum, point, i) => (i ? sum + Math.hypot(point[0] - route.points[i - 1]![0], point[1] - route.points[i - 1]![1]) : 0), 0);
@@ -237,7 +300,9 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   /** Applies a change of the bar to the chosen line (one step of undo) or to the next one. */
   function apply(change: Partial<Settings>) {
     settings = { ...current(), ...change };
-    if (selected) save(selected, route => ({ ...route, ...change }));
+    notice = undefined;
+    // Its avoidance and its width (the room it needs) change the path of a line.
+    if (selected) save(selected, route => ('avoid' in change || 'width' in change ? routed({ ...route, ...change }, legsOf(route)) : { ...route, ...change }));
     refresh();
   }
 
@@ -245,6 +310,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   widthSelect.onchange = () => apply({ width: Number(widthSelect.value) });
   styleSelect.onchange = () => apply({ style: styleSelect.value as Style });
   arrowsSelect.onchange = () => apply({ arrows: arrowsSelect.value as Arrows });
+  avoidBox.onchange = () => apply({ avoid: avoidBox.checked });
   presetSelect.onchange = () => {
     const preset = PRESETS[presetSelect.value];
     if (!preset) return;
@@ -261,7 +327,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
       hint.textContent = 'Une ligne demande au moins deux points : cliquez au sol pour en poser.';
       return;
     }
-    const route = withLegs({ id: newRouteId(room.routes ?? []), profile: 'floor-line', ...settings, points: [] } as Route, draft);
+    const route = routed({ id: newRouteId(room.routes ?? []), profile: 'floor-line', ...settings, points: [] } as Route, draft);
     if ((room.routes?.length ?? 0) >= LINE_LIMITS.routes) {
       hint.textContent = `Une salle a au plus ${LINE_LIMITS.routes} lignes au sol.`;
       return;
@@ -282,7 +348,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     const legs = legsOf(route);
     const fewer = !whole && anchor !== undefined ? removeAnchor(legs, anchor) : undefined;
     if (fewer) {
-      save(route.id, item => withLegs(item, fewer));
+      save(route.id, item => routed(item, fewer));
       anchor = undefined;
     } else {
       save(route.id, () => undefined);
@@ -343,6 +409,8 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     /** Returns true when the click belongs to the tool (the editor does nothing more with it). */
     pointerDown(event: PointerEvent, tool: string): boolean {
       if (event.button !== 0 || !(event.target instanceof HTMLCanvasElement)) return false;
+      notice = undefined;
+      slow = false;
       const handle = !draft ? handleAt(event.clientX, event.clientY) : undefined;
       if (handle !== undefined) {
         const route = chosen()!;
@@ -357,7 +425,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
       // Alt+click on the chosen line (tool on or not): a new anchor there, in the leg under the pointer.
       if (hit && route && !draft && event.altKey && routeAt([route], hit.point, 0.05)) {
         const leg = legAt(route, hit.point);
-        const changed = withLegs(route, insertAnchor(legsOf(route), leg, snapped(hit.point)));
+        const changed = routed(route, insertAnchor(legsOf(route), leg, snapped(hit.point)));
         if (!tooClose(changed.points) && save(route.id, () => changed)) anchor = leg + 1;
         refresh();
         return true;
@@ -368,7 +436,8 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
           finish();
           return true;
         }
-        const point = snapped(hit.point);
+        const point = anchorFor(snapped(hit.point), settings.avoid, settings.width);
+        if (!point) return true;
         const problem = anchorProblem(draft?.anchors ?? [], point);
         if (problem) {
           hint.textContent = problem;
@@ -399,6 +468,8 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
       if (!active || event.buttons) return false;
       const hit = groundHit(event.clientX, event.clientY);
       hover = hit ? snapped(hit.point) : undefined;
+      const shape = settings.avoid ? field() : undefined;
+      hoverBlocked = Boolean(hover && shape && !clearAnchor(shape, hover, settings.width).point);
       straightNext = event.shiftKey;
       preview();
       return false;
@@ -408,11 +479,12 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
       const { index, legs, moved } = drag;
       drag = undefined;
       const route = chosen();
-      if (keep && moved && route && (moved[0] !== legs.anchors[index]![0] || moved[1] !== legs.anchors[index]![1])) {
-        const changed = withLegs(route, moveAnchor(legs, index, moved));
-        if (tooClose(changed.points)) hint.textContent = 'Ce point tomberait sur son voisin : il reste où il était.';
+      const placed = keep && moved && route ? anchorFor(moved, route.avoid ?? false, route.width) : undefined;
+      if (placed && route && (placed[0] !== legs.anchors[index]![0] || placed[1] !== legs.anchors[index]![1])) {
+        const changed = routed(route, moveAnchor(legs, index, placed));
+        if (tooClose(changed.points)) notice = 'Ce point tomberait sur son voisin : il reste où il était.';
         else save(route.id, () => changed);
-      }
+      } else if (keep && moved && !placed) notice = hint.textContent ?? undefined;
       refresh();
       return true;
     },
