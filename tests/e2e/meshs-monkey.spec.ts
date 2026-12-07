@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 // counted, and a read without a timeout would then wait until the end of the test.
 // Robustesse de l'atelier Meshs (docs/49) : 120 actions au hasard (graine fixe) — primitives, boutons
 // de la barre, des modes, de l'inspecteur et de l'arborescence, champs, listes, clics et glissers dans
-// la vue, raccourcis — sans aucune erreur JavaScript. Une action sur un élément disparu est passée ;
+// la vue, curseurs du panneau (frise et courbes d'un clip), raccourcis — sans aucune erreur JavaScript. Une action sur un élément disparu est passée ;
 // l'atelier refermé par un bouton est rouvert. Ni export, ni import, ni publication.
 test('Meshs : l’atelier résiste à 120 actions au hasard', async ({ page }) => {
   test.setTimeout(240_000);
@@ -86,6 +86,29 @@ test('Meshs : l’atelier résiste à 120 actions au hasard', async ({ page }) =
           await page.mouse.move(x + (next() - 0.5) * 200, y + (next() - 0.5) * 200, { steps: 5 });
           await page.mouse.up({ button: 'left' }).catch(() => undefined);
           await page.mouse.up({ button: 'right' }).catch(() => undefined);
+        }
+      } else if (roll < 0.93) {
+        // Sliders of the dock: a clip's strip and its keys, the points of its curves — dragged
+        // (sometimes given back by Échap) or moved by their keys.
+        const sliders = dock.locator('[role="slider"]:visible');
+        const count = await sliders.count();
+        if (!count) continue;
+        const slider = sliders.nth(Math.floor(next() * count));
+        const name = (await slider.getAttribute('aria-label', { timeout: 2000 }))?.slice(0, 50);
+        await slider.scrollIntoViewIfNeeded({ timeout: 2000 });
+        if (next() < 0.5) {
+          const box = (await slider.boundingBox({ timeout: 2000 }))!;
+          log.push(`slider drag ${name}`);
+          await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+          await page.mouse.down();
+          await page.mouse.move(box.x + box.width / 2 + (next() - 0.5) * 120, box.y + box.height / 2 + (next() - 0.5) * 80, { steps: 4 });
+          if (next() < 0.25) await page.keyboard.press('Escape');
+          await page.mouse.up();
+        } else {
+          const key = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Control+ArrowUp', 'Shift+ArrowRight', 'Home', 'End', 'Enter', 'Delete', 'Control+z'][Math.floor(next() * 11)]!;
+          log.push(`slider key ${key} ${name}`);
+          await slider.focus({ timeout: 2000 });
+          await page.keyboard.press(key);
         }
       } else {
         const key = keys[Math.floor(next() * keys.length)]!;

@@ -1,5 +1,9 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Test au hasard de Meshs : frise et courbes des clips
+
+- **Testé** : `tests/e2e/meshs-monkey.spec.ts` agit aussi sur les curseurs du panneau (frise d'un clip, ses clés, points de ses courbes) : glissés, parfois rendus par Échap, ou réglés au clavier (flèches, Début, Fin, Entrée, Suppr, Ctrl + Z). 1/1 (chromium). Chasse ponctuelle depuis un clip de deux clés : 12 graines × 120 actions, dont jusqu'à 58 sur ces curseurs, aucune erreur JavaScript.
+
 ## 2026-12-07 — Composant de courbes partagé ; courbes des clips de Meshs
 
 - **Implémenté** :
