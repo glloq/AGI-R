@@ -80,7 +80,8 @@ export const gestureDuration = (gesture: Pick<RobotGesture, 'keys'>) => gesture.
 
 /** A gesture's id from a label (lowercase, dashes), different from the ids already taken. */
 export function gestureIdOf(label: string, taken: ReadonlySet<string>) {
-  const base = label.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/^[^a-z]+/, '').slice(0, 48) || 'geste';
+  // Ligatures first (« œ », « æ », « ß »): NFD leaves them whole, and they would be dropped.
+  const base = label.replace(/œ/gi, 'oe').replace(/æ/gi, 'ae').replace(/ß/g, 'ss').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/^[^a-z]+/, '').slice(0, 48) || 'geste';
   let candidate = base;
   for (let n = 2; taken.has(candidate); n++) candidate = `${base}-${n}`;
   return candidate;

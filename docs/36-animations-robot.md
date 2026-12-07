@@ -433,3 +433,18 @@ Les deux lentilles de la visière se ferment : écrasées autour de leur milieu,
 - **Tests** : `tests/robot-eyes.test.ts` (4 : canal, bornes, migration, miroir ; pose d'un geste ; humeurs ; le modèle écrase les lentilles autour de leur milieu) ; e2e `robot-gestures.spec.ts` « Yeux : fermer » (le curseur ferme les yeux de R‑01 dans la vue, `data-edit-robot-eyes`, la clé le garde).
 - **Limite** : pas de paupière dessinée ni d'expression des yeux (colère, surprise) ; seulement l'ouverture.
 
+### 12.10 « Mes gestes » : des gestes pour toutes les salles (2026-12-07)
+
+Un geste de R‑01 se garde **dans le navigateur**, hors de toute salle, et se met dans une autre salle sans passer par un fichier (l'export reste pour changer de navigateur ou partager).
+
+- **Atelier** (Animer › Robot › Gestes, sous « Nouveau geste ») :
+  - liste « Mes gestes », les plus récemment gardés d'abord ;
+  - « **Mettre dans la salle** » ajoute le geste choisi aux gestes de la salle (16 au plus) ; un id déjà pris est renommé (`clin-d-oeil-2`, « Clin d'œil (2) ») ; une étape d'historique de la salle ;
+  - « **Retirer** » l'ôte de Mes gestes (les salles qui l'ont le gardent) ;
+  - « **Garder** » range le geste ouvert (un geste gardé de nouveau sous le même id est mis à jour, pas doublé).
+- **Stockage** : magasin `gestures` de la base `agi-r-assets` (version 6, ajout seul : les magasins existants gardent leurs enregistrements), un enregistrement versionné par geste (`{ version: 1, gesture, savedAt }`), **64 au plus**. Chaque enregistrement est validé à la lecture par le schéma des gestes ; un enregistrement abîmé est écarté et compté (info-bulle de la liste). Rien dans localStorage.
+- **Modules** : `content/animation/gesture-library.ts` (pur : lecture validée, garder, mettre dans la salle), `loading/gesture-store.ts` (IndexedDB), le volet des gestes pour l'affichage.
+- **Correctif** : l'identifiant d'un geste garde les ligatures (« Clin d'œil » → `clin-d-oeil`, et non `clin-d-il`).
+- **Tests** : `tests/gesture-library.test.ts` (4 : lecture et abîmés écartés, garder et remplacer et limite, mettre dans la salle et renommer et limite, ligatures) ; e2e `gesture-library.spec.ts` (garder « Clin d'œil » dans une salle, mis à jour sans doublon ; dans une autre salle, mis deux fois, renommé, ses yeux fermés à la clé 2 ; retiré, la salle garde ses deux gestes ; aucune erreur JavaScript).
+- **Limite** : pas de classement ni de dossiers ; pas de partage entre navigateurs autrement que par fichier.
+

@@ -1,3 +1,5 @@
+import { gestureFromLibrary, type GestureRecord } from '../../content/animation/gesture-library';
+import { deleteKeptGesture, listKeptGestures, storeGesture } from '../../loading/gesture-store';
 import {
   addGesture, dragPose, duplicateGesture, GESTURE_LIMITS, GESTURE_VOLUME, gestureChannels, gestureDuration, gestureTemplates, gestureUses, insertGestureKey, keyPose,
   mirrorGesture, mirrorLabel, retimeGesture, updateGesture, withPose, type GestureChannelId, type GestureKey, type PosePart, type RobotGesture,
@@ -347,6 +349,72 @@ export function mountGestures(bench: Workbench): GesturePanel {
     const report = await importAnimationFile(bench, file);
     if (report?.gestures[0]) { stop(); chosen = report.gestures[0]; key = 0; bench.refresh(); }
   };
+  // ——— « Mes gestes » (docs/36 § 12.10): gestures kept in this browser, for any room ———
+  /** The kept gestures (read once, then after each change); undefined until read. */
+  let kept: { records: GestureRecord[]; broken: number } | undefined;
+  let keptChoice: string | undefined;
+  let reading: Promise<void> | undefined;
+  function readKept() {
+    reading ??= listKeptGestures().then(result => { kept = result; reading = undefined; bench.refresh(); });
+    return reading;
+  }
+  async function keep(gesture: RobotGesture) {
+    try {
+      const { replaced } = await storeGesture(gesture);
+      keptChoice = gesture.id;
+      bench.report(replaced ? `« ${gesture.label} » mis à jour dans Mes gestes.` : `« ${gesture.label} » gardé dans Mes gestes : « Mettre dans la salle » le reprend dans une autre salle.`);
+    } catch (error) {
+      bench.report(error instanceof Error ? error.message : String(error));
+    }
+    await readKept();
+  }
+  function putInRoom(record: GestureRecord) {
+    const made = gestureFromLibrary(gestures(), record.gesture);
+    if (typeof made === 'string') return void bench.report(made);
+    if (save(made.gestures, `« ${record.gesture.label} » mis dans la salle${made.id === record.gesture.id ? '' : ` (nom déjà pris : ${made.id})`}.`)) {
+      stop();
+      chosen = made.id;
+      key = 0;
+      bench.refresh();
+    }
+  }
+  async function forget(record: GestureRecord) {
+    try {
+      await deleteKeptGesture(record.gesture.id);
+      bench.report(`« ${record.gesture.label} » retiré de Mes gestes (les salles qui l’ont le gardent).`);
+    } catch (error) {
+      bench.report(error instanceof Error ? error.message : String(error));
+    }
+    if (keptChoice === record.gesture.id) keptChoice = undefined;
+    await readKept();
+  }
+  function libraryRow(list: readonly RobotGesture[], gesture: RobotGesture | undefined) {
+    const row = el('div', { className: 'anim-row anim-gesture-library' });
+    row.dataset.animGestureLibrary = kept ? String(kept.records.length) : 'loading';
+    const keepButton = button('Garder', () => { if (gesture) void keep(gesture); }, gesture ? `Garder « ${gesture.label} » dans Mes gestes (ce navigateur), pour le mettre dans une autre salle` : 'Choisissez d’abord un geste');
+    keepButton.dataset.animGestureKeep = '';
+    keepButton.disabled = !gesture;
+    if (!kept) {
+      void readKept();
+      row.append(el('span', { className: 'anim-hint' }, 'Mes gestes…'), keepButton);
+      return row;
+    }
+    const records = kept.records;
+    if (!records.some(record => record.gesture.id === keptChoice)) keptChoice = records[0]?.gesture.id;
+    const choice = selectInput('gesture.kept', keptChoice ?? '', records.length ? records.map(record => [record.gesture.id, `Mes gestes : ${record.gesture.label}`] as const) : [['', 'Mes gestes : aucun'] as const], value => { keptChoice = value; });
+    choice.title = kept.broken ? `Gestes gardés dans ce navigateur (${kept.broken} abîmé(s) écarté(s))` : 'Gestes gardés dans ce navigateur, pour toutes les salles';
+    choice.disabled = !records.length;
+    const chosenRecord = () => records.find(record => record.gesture.id === keptChoice);
+    const put = button('Mettre dans la salle', () => { const record = chosenRecord(); if (record) putInRoom(record); }, 'Ajoute ce geste gardé aux gestes de la salle (un nom déjà pris est renommé)');
+    put.dataset.animGestureKeptPut = '';
+    put.disabled = !records.length || list.length >= GESTURE_LIMITS.gestures;
+    const drop = button('Retirer', () => { const record = chosenRecord(); if (record) void forget(record); }, 'Retire ce geste de Mes gestes (les salles qui l’ont le gardent)');
+    drop.dataset.animGestureKeptDelete = '';
+    drop.disabled = !records.length;
+    row.append(choice, put, drop, keepButton);
+    return row;
+  }
+
   function exportGesture(gesture: RobotGesture) {
     download(`${gesture.id}.geste.json`, JSON.stringify(exportLibrary(bench.animations(), [], [gesture.id]), null, 2), 'application/json');
     bench.report(`Geste « ${gesture.label} » exporté : « Importer… » le reprend dans une autre salle.`);
@@ -678,6 +746,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
       load.dataset.animGestureLoad = '';
       load.disabled = list.length >= GESTURE_LIMITS.gestures;
       section.append(el('div', { className: 'anim-row' }, templates, make, load, picker));
+      section.append(libraryRow(list, gesture));
       if (!gesture) {
         section.append(hint('Un geste est une suite de poses de R-01 : tête, cou, coque, chenilles. Visuel seulement : il ne déplace pas le robot et ne change rien au jeu.'));
         show(undefined);

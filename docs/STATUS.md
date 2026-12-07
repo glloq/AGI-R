@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — « Mes gestes » : les gestes de R-01 réutilisables d’une salle à l’autre
+
+- **Implémenté** : dans Animer › Robot › Gestes, trois actions sur les gestes : « Garder » (dans le navigateur), « Mettre dans la salle » et « Retirer ». Un geste mis dans une salle où son nom est déjà pris est renommé. Les gestes sont rangés dans une nouvelle partie `gestures` du stockage du navigateur (version 6, simple ajout), au plus 64, et chacun est revérifié à la lecture. Docs : docs/36 § 12.10, ADR 0105.
+- **Correctif** : le nom interne d’un geste garde les ligatures (« Clin d’œil » donne `clin-d-oeil`).
+- **Testé** :
+  - `tests/gesture-library.test.ts` : 4/4 ;
+  - vitest : 210 fichiers, 3 124 réussis ;
+  - e2e `gesture-library.spec.ts` : 1/1 ;
+  - e2e meshs-recovery, imported-models, robot-gestures et meshs-atelier : 21/21, sans régression avec la nouvelle version du stockage.
+- **Limites** : pas de classement ni de dossiers. Le passage d’un navigateur à l’autre se fait toujours par fichier.
+
 ## 2026-12-07 — Volume du son d’une clé de geste (schéma v49)
 
 - **Implémenté** :
