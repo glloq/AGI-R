@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Plan d'étage : la palette du niveau sous les teintes des finitions
+
+- **Implémenté** (docs/49 § 7.5 quater) :
+  - Les teintes du sol, du plafond et des murs de la pièce choisie (« Plus… ») sont marquées comme couleurs de surface. `levelPaletteFields` y pose la rangée du niveau, avec « hors palette » si la palette est fixée.
+  - Une pastille teinte la pièce comme le sélecteur ; « Plus… » reste ouvert quand la barre est redessinée pour la même pièce.
+  - Avec ce plan d'étage, toutes les couleurs de surface de la salle ont la palette sous leur champ : Construire, Meshs, Animer, Réagir.
+- **Testé** :
+  - e2e `level-palette.spec.ts` 4/4 (+1) : pastilles sous les trois finitions ; un clic teinte le sol, la pastille est pressée, « Plus… » reste ouvert ; « Appliquer », puis à la réouverture la teinte est gardée.
+  - `floor-plan-interior.spec.ts` et `floor-plan-lamps.spec.ts` rejoués : verts.
+- **Mesuré** : aucun travail par image (même observateur que dans Animer, 0,1 ms par passage). Non qualifié sur un ancien PC.
+- **Limites** : une pièce nouvelle d'un plan qui n'est pas encore appliqué prend la palette de la salle ouverte.
+
 ## 2026-12-07 — Animer : trajet et actions enregistrés en pilotant R‑01 pendant le test du niveau
 
 - **Implémenté** (docs/39 § 10.3, ADR 0109) :

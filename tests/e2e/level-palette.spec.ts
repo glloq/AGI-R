@@ -158,3 +158,40 @@ test('Réagir : « Changer la couleur » d’un objet propose la palette du nive
   await card.screenshot({ path });
   await testInfo.attach('palette-reagir', { path, contentType: 'image/png' });
 });
+
+test('Plan d’étage : la palette du niveau sous les teintes du sol, des murs et du plafond ; une pastille teinte la pièce, gardée par « Appliquer »', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./?page=studio&scene=lampe');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const plan = dialog.locator('canvas[data-plan-canvas]');
+  await expect(plan).toHaveAttribute('data-plan-rooms', '1');
+  // The hand, a click in the room: its bar, « Plus… » with the three finishes.
+  await dialog.locator('[data-plan-mode="hand"]').click();
+  const box = (await plan.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const more = dialog.locator('details.floor-plan-more');
+  await more.locator('summary').click();
+  for (const side of ['floor', 'ceiling', 'walls']) await expect(dialog.locator(`[data-palette-for="plan.${side}"] [data-level-swatch]`).first()).toBeVisible();
+  const row = dialog.locator('[data-palette-for="plan.floor"]');
+  const swatch = row.locator('[data-level-swatch][aria-pressed="false"]').first();
+  const chosen = `#${await swatch.getAttribute('data-level-swatch')}`;
+  await swatch.click();
+  // The bar is drawn again with the room changed: the new floor tint is the swatch, pressed.
+  await expect(dialog.locator('input[data-key="plan.floor"]')).toHaveValue(chosen);
+  await expect(dialog.locator(`[data-palette-for="plan.floor"] [data-level-swatch="${chosen.slice(1)}"]`)).toHaveAttribute('aria-pressed', 'true');
+  // « Plus… » stayed open: the next swatch is there to click.
+  await expect(more).toHaveAttribute('open', '');
+  await expect(dialog.locator('[data-palette-for="plan.walls"] [data-level-swatch]').first()).toBeVisible();
+  await dialog.locator('[data-plan-apply]').click();
+  await expect(dialog).toBeHidden();
+  // Opened again: the room keeps it.
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await dialog.locator('[data-plan-mode="hand"]').click();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await dialog.locator('details.floor-plan-more summary').click();
+  await expect(dialog.locator('input[data-key="plan.floor"]')).toHaveValue(chosen);
+});

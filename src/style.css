@@ -813,7 +813,8 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .floor-plan-more[open] { flex-basis: 100%; }
 .floor-plan output[data-plan-summary] { position: static; inset: auto; padding: 0; background: none; color: var(--muted); }
 .floor-plan-more summary { cursor: pointer; color: var(--accent); }
-.floor-plan-more label { display: flex; gap: 6px; margin: 4px 0; }
+.floor-plan-more label { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.floor-plan-more label > .level-palette-swatches { flex-basis: 100%; }
 .floor-plan-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; font-size: .82rem; }
 .floor-plan-actions { margin-left: auto; display: inline-flex; gap: 6px; }
 /* Messages over the top of the plan: they never move it (a click lands where it is aimed). */
