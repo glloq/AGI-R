@@ -34,7 +34,7 @@
 | `security-camera` | `in` booléen (alimentée, facultatif) | Actif si R-01 (centre ou œil) est dans son cône (`range`, `halfAngle`), sans obstacle ; la tête balaie ±`sweep` autour de `yaw` en `period` s, inclinée de `pitch`, et suit R-01 avec `track` (v29, docs/engine/29). Échantillonné au tick |
 | `printer` | `in` booléen | Au front montant, imprime en `seconds` le marquage `sheet`, caché jusque-là, une seule fois ; actif une fois la feuille sortie (v29, docs/engine/29) |
 | `speaker` | `in` booléen (facultatif) ; E | Au front montant ou à l’appui, annonce `message` (sous-titre, carnet) et joue `tones` (chiffres 0–9, écrits aussi) pendant `seconds` au moins ; actif pendant l’annonce (v30, docs/engine/30) |
-| `push-block` | | Bloc solide poussé par R-01 qui roule contre lui (ralenti à 0,45 m/s, jusqu’au contact d’un obstacle) ou avec E d’un pas `step` (2 à 10 cm, 5 cm par défaut, v39). Le trajet est vérifié contre les obstacles ; ce qui est posé dessus part avec lui. `weight` définit sa masse logique ([ADR 0086](adr/0086-poussee-au-contact.md)) |
+| `push-block` | | Bloc solide poussé par R-01 qui roule contre lui (ralenti à 0,45 m/s, jusqu’au contact d’un obstacle) ou avec E d’un pas `step` (2 à 10 cm, 5 cm par défaut, v39). Le trajet est vérifié contre les obstacles ; ce qui est posé dessus part avec lui. `weight` définit sa masse logique ([ADR 0086](adr/0086-poussee-au-contact.md)). Avec `physics` (v55) : masse physique, seuil, élan, gravité, glissement sur rampe ([docs/54 § 8](54-physique-du-deplacement.md)) |
 | `weight-plate` | | Additionne la masse des blocs dont le centre repose sur la plaque. Sortie vraie à partir de `threshold`. Déclarer `solid: false` |
 | `plate` | | Actif tant que le centre du robot se trouve au-dessus de son rectangle. Déclarer `solid: false` |
 | `socket` | | Actif si l’objet `item` désigné est posé |
@@ -118,6 +118,10 @@ Une note par élément vu (même clé : mise à jour sans doublon), 60 notes au 
 - **Blocs poussés** : poussés au-delà d’un rebord, ils tombent sur ce qui se trouve dessous (ou au sol). Une plaque de poids les compte là où ils tombent.
 - **Plateformes suspendues** : une dalle solide posée sur des piliers laisse passer le robot dessous dès que l’espace libre dépasse sa hauteur, car les collisions tiennent compte de l’étage. Des garde-corps de 30 cm bloquent le robot ; un bord sans garde-corps le laisse tomber.
 - La salle « Hauteurs et passerelles » réunit tout cela sur trois niveaux sous 4 m : sol, mezzanine à 1,2 m, sommet et passerelle à 2,4 m, avec deux escaliers, deux ascenseurs, un dessous de mezzanine et un coin de chute.
+
+### Matériaux physiques et équilibre (v55)
+
+Toute entité solide, rampe ou escalier peut porter `physics` : un preset (béton, métal, métal poli, métal huileux, bois, caoutchouc, glace, plastique, gravier, personnalisée) et, au besoin, adhérence, friction, résistance. Le béton est la référence : sans `physics`, R‑01 roule comme avant. Au‑dessus du sol de base, R‑01 tient sur un bord tant que son centre de gravité a un sol, vacille, puis bascule ; les trois modes n'ont pas le même équilibre ni la même poussée. Détail, tables et guide : [docs/54](54-physique-du-deplacement.md), [ADR 0129](adr/0129-physique-du-deplacement.md).
 
 ## Terminal et optique pilotée
 

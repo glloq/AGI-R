@@ -127,7 +127,7 @@ export class LowPolyRobot {
   private readonly geometries: BufferGeometry[] = [];
   private readonly materials: MeshStandardMaterial[];
   private readonly restHead = robotDimensions.eyeHeight - 0.005;
-  private previous: { position: Vector3Tuple; heading: number } | undefined;
+  private previous: { position: Vector3Tuple; heading: number; spin: number } | undefined;
   private readonly phases = [0, 0];
 
   constructor() {
@@ -343,11 +343,12 @@ export class LowPolyRobot {
    * speed (they run in opposite directions when turning on the spot). The top run moves forward
    * while the robot drives forward, the bottom run stays still on the ground.
    */
-  update(position: Vector3Tuple, heading: number) {
+  update(position: Vector3Tuple, heading: number, spin = 0) {
     const last = this.previous;
-    this.previous = { position: [...position], heading };
+    this.previous = { position: [...position], heading, spin };
     if (!last) return;
-    const forward = -Math.sin(heading) * (position[0] - last.position[0]) - Math.cos(heading) * (position[2] - last.position[2]);
+    // `spin` (ADR 0129): the way the tracks ran without the robot following (slipping, pressing on a wall).
+    const forward = -Math.sin(heading) * (position[0] - last.position[0]) - Math.cos(heading) * (position[2] - last.position[2]) + (spin - last.spin);
     const turn = Math.atan2(Math.sin(heading - last.heading), Math.cos(heading - last.heading));
     if (!forward && !turn) return;
     // Relative to the hull, each belt runs at its own ground speed (top run forward, bottom back).

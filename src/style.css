@@ -1149,6 +1149,16 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .mesh-readout { margin: 0; font-size: .82rem; }
 .mesh-debug { justify-self: start; padding: 3px 8px; font-size: .78rem; }
 .mesh-debug[aria-pressed="true"] { outline: 1px solid #59db73; }
+/* « Propriétés physiques » (ADR 0129): folded inside « Config Mesh », compact number rows. */
+.mesh-physics { display: grid; gap: 4px; border: 1px solid var(--line, #33444d); border-radius: 6px; padding: 4px 8px 6px; }
+.mesh-physics > summary, .mesh-physics-advanced > summary { cursor: pointer; font-size: .82rem; }
+.mesh-physics[open] > summary { margin-bottom: 4px; }
+.mesh-physics label:not(.inline) { display: grid; grid-template-columns: 1fr 84px; align-items: center; gap: 6px; font-size: .8rem; }
+.mesh-physics select { grid-column: 1 / -1; }
+.mesh-physics label:has(select) { grid-template-columns: 1fr; }
+.mesh-physics input[type="number"] { width: 100%; }
+.mesh-physics input.is-default { color: var(--muted); font-style: italic; }
+.mesh-physics-advanced { display: grid; gap: 4px; }
 
 /*
  * The robot's controls at the upper left: its mode selector (ADR 0092), then its capability bar.

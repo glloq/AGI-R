@@ -15,6 +15,7 @@
     "bench:reactions": "vitest run --config tools/engine-audit/vitest.bench.config.ts reactions-bench",
     "bench:terminals": "vitest run --config tools/engine-audit/vitest.bench.config.ts terminals-bench",
     "bench:push": "vitest run --config tools/engine-audit/vitest.bench.config.ts push-bench",
+    "bench:physics": "vitest run --config tools/engine-audit/vitest.bench.config.ts physics-bench",
     "bench:meshs": "vitest run --config tools/engine-audit/vitest.bench.config.ts meshs-bench",
     "audit:imports": "node tools/engine-audit/import-graph.mjs",
     "budget:game": "node tools/bundle-budget.mjs --check",

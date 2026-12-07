@@ -27,7 +27,8 @@ export const worldSnapshotSchema = z.strictObject({
   time: positive,
   player: position,
   heading: finite,
-  drive: z.strictObject({ speed: finite, angularSpeed: finite }),
+  /** `slip` (ADR 0129): the real velocity (x, z) while it lags behind the tracks; absent: it follows them. */
+  drive: z.strictObject({ speed: finite, angularSpeed: finite, slip: z.optional(z.tuple([finite, finite])) }),
   outputs: z.record(id, z.union([z.boolean(), finite])),
   counts: z.record(id, z.int().check(z.gte(0))),
   levers: z.record(id, z.int().check(z.gte(0))),
@@ -48,6 +49,12 @@ export const worldSnapshotSchema = z.strictObject({
     angles: z.record(id, finite),
   }),
   blocks: z.record(id, position),
+  /** Velocities of the awake blocks (ADR 0129: gliding, falling, sliding); absent: all at rest. */
+  blockMotion: z.optional(z.record(id, z.tuple([finite, finite, finite]))),
+  /** The block pushed ahead at the last tick (ADR 0129): it keeps part of that speed when let go. */
+  push: z.optional(z.strictObject({ block: id, axis: z.union([z.literal(0), z.literal(2)]), velocity: finite })),
+  /** Balance at an edge (ADR 0129): how far gone, and the way the robot tips off; absent: steady. */
+  balance: z.optional(z.strictObject({ teeter: z.number().check(z.gte(0), z.lte(1)), tip: z.optional(z.tuple([finite, finite])), tipTime: z.optional(positive) })),
   /** Added with the robot body; older snapshots restore the rest pose without battery. */
   fall: z._default(finite, 0),
   elevators: z._default(z.record(id, z.strictObject({

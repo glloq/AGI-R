@@ -126,6 +126,16 @@ export class Spring {
     return this.value;
   }
 
+  /** An impulse (a landing, a shock): the spring is given that speed and swings back by itself. */
+  kick(speed: number) {
+    this.velocity += speed;
+  }
+
+  /** Whether it has come to rest at `target`, within `tolerance`. */
+  settled(target: number, tolerance: number) {
+    return Math.abs(this.value - target) < tolerance && Math.abs(this.velocity) < tolerance * this.frequency;
+  }
+
   /** Jumps to `value` at rest (room load, teleport). */
   reset(value: number) {
     this.value = value;

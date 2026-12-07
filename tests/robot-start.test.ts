@@ -2,6 +2,7 @@
 // pour le trajet dessiné, les remarques du diagnostic et la doublure de l'aperçu ; le jeu ne le lit pas.
 import { expect, test } from 'vitest';
 import { roomSchema } from '../src/content/room-migrations';
+import { ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { frontOf, robotStartOf } from '../src/content/animation/robot-start';
 import { standsIn } from '../src/content/animation/robot-route-check';
 import { animationAdvice } from '../src/content/animation/advice';
@@ -26,7 +27,7 @@ test('salle v54 : une salle v53 se lit sans changement ; le départ est validé 
   const room = animatedRoom({ animations: { clips: [{ id: 'walk', label: 'Marche', duration: 2, tracks: [] }], cameras: [] } });
   const v53 = { ...JSON.parse(JSON.stringify(room)), schemaVersion: 53 };
   const read = roomSchema.parse(v53);
-  expect(read.schemaVersion).toBe(54);
+  expect(read.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
   expect(read.animations!.clips[0]!.robotFrom).toBeUndefined();
   const withStart = (robotFrom: unknown) => roomSchema.safeParse({ ...room, animations: { clips: [{ ...room.animations!.clips[0]!, robotFrom }], cameras: [] } });
   const ok = withStart({ at: [1.5, -2] });

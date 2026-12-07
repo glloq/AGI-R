@@ -21,6 +21,12 @@ export interface MonitorSources {
   playing(): boolean;
   /** Room of the floor plan where the robot stands, while playing. */
   robotRoom(): string | undefined;
+  /**
+   * Diagnostics of the movement (ADR 0129): a debug layer of the view (track contacts, support
+   * polygon, centre of gravity, speeds, blocks awake) and its read-out, written by the view only
+   * while the layer is shown.
+   */
+  readonly physics?: { shown(): boolean; show(on: boolean): void; reading(): string };
 }
 
 /** One reading of the running engine (diagnostics, 2 Hz while it draws). */
@@ -252,6 +258,15 @@ export class ResourceMonitor {
     this.samples.push(sample);
     if (this.samples.length > HISTORY) this.samples.shift();
     if (sample.intervalP95 !== null && (!this.worst || (this.worst.intervalP95 ?? 0) < sample.intervalP95)) this.worst = sample;
+    this.emit();
+  }
+
+  /** Diagnostics of the movement, if the Lab offers them. */
+  get physics() { return this.sources.physics; }
+
+  /** Shows or hides the movement's debug layer; the modal and the read-out follow. */
+  showPhysics(on: boolean) {
+    this.sources.physics?.show(on);
     this.emit();
   }
 

@@ -30,6 +30,30 @@ export interface RobotModeProfile {
   readonly neck: { readonly min: number; readonly max: number; readonly rest: number };
   /** Head aim limits (radians); 0: that axis is locked straight. */
   readonly aim: { readonly yaw: number; readonly pitch: number; readonly roll: number };
+  /** How the mode carries its weight (ADR 0129). None of it changes a drive on level concrete. */
+  readonly drive: RobotDriveProfile;
+}
+
+/**
+ * Mechanics of a robot mode (ADR 0129): a virtual centre of gravity (higher when the robot stands
+ * tall) decides how well it holds a slippery floor, a slope and an edge, and what it can push.
+ * The tracks are the same in every mode: their footprint and the speed on level concrete are too.
+ */
+export interface RobotDriveProfile {
+  /** Height of the virtual centre of gravity above the feet (m): diagnostics and presentation. */
+  readonly cog: number;
+  /** Share of a surface's adherence the mode keeps where the floor is not the reference. */
+  readonly grip: number;
+  /** Top speed lost per unit of slope climbed (sine of the slope). */
+  readonly climb: number;
+  /** What it can start moving by pushing (kg, on the reference floor). */
+  readonly push: number;
+  /** Seconds of travel the centre of gravity leads the robot by (it tips sooner at speed). */
+  readonly lead: number;
+  /** Seconds it teeters over an edge before it tips off. */
+  readonly tip: number;
+  /** Amplitude of the procedural reactions of the hull (1: the tall tank). */
+  readonly lean: number;
 }
 
 /**
@@ -38,9 +62,12 @@ export interface RobotModeProfile {
  * modes. Humanoid: the eyes at table height (fixed neck). The drive is the same in every mode.
  */
 export const ROBOT_MODES: Readonly<Record<RobotModeId, RobotModeProfile>> = {
-  compact: { neck: { min: HEAD.min, max: HEAD.min, rest: HEAD.min }, aim: { yaw: 0, pitch: AIM.pitch, roll: 0 } },
-  tall: { neck: { min: HEAD.min, max: HEAD.max, rest: 0 }, aim: AIM },
-  humanoid: { neck: { min: HUMANOID_LIFT, max: HUMANOID_LIFT, rest: HUMANOID_LIFT }, aim: AIM },
+  compact: { neck: { min: HEAD.min, max: HEAD.min, rest: HEAD.min }, aim: { yaw: 0, pitch: AIM.pitch, roll: 0 },
+    drive: { cog: 0.12, grip: 1.15, climb: 0.45, push: 60, lead: 0.03, tip: 0.5, lean: 0.6 } },
+  tall: { neck: { min: HEAD.min, max: HEAD.max, rest: 0 }, aim: AIM,
+    drive: { cog: 0.2, grip: 1, climb: 0.6, push: 40, lead: 0.06, tip: 0.35, lean: 1 } },
+  humanoid: { neck: { min: HUMANOID_LIFT, max: HUMANOID_LIFT, rest: HUMANOID_LIFT }, aim: AIM,
+    drive: { cog: 0.38, grip: 0.85, climb: 0.9, push: 25, lead: 0.12, tip: 0.22, lean: 1.5 } },
 };
 
 /** An aim within the limits of a mode, rounded to the millirad. */

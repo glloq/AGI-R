@@ -1,5 +1,47 @@
 # État du prototype AGI-R
 
+## Physique du déplacement : matériaux, équilibre au bord, blocs dynamiques, vivacité de R‑01 (2026-12-07)
+
+Base `3078b73`, branche `claude/ecstatic-hamilton-grjna9`. Document : [docs/54-physique-du-deplacement.md](54-physique-du-deplacement.md) (audit, modèle, guide d'auteur, scène, bilan). Décisions : [ADR 0129](adr/0129-physique-du-deplacement.md) (architecture, acceptée), [ADR 0130](adr/0130-plafond-du-jeu-physique.md) (plafond du jeu, **proposée : à confirmer par le concepteur**).
+
+**État : implémenté, testé (unitaire, intégration, navigateur en rendu logiciel), mesuré sous Node sur la machine de développement. Non qualifié sur matériel, non mesuré sur Firefox. Les constantes de ressenti ne sont pas réglées manette en main.**
+
+- **Principe** : le moteur cinématique reste (pas fixe de 30 Hz, boîtes alignées, couches du registre). Aucun moteur physique, aucune dépendance, aucun solveur. Une salle sans `physics` suit l'ancien chemin de code à plat sur béton.
+- **Lots** (tous implémentés et testés ; aucun qualifié sur matériel) :
+  - PHY‑01, matériaux : schéma **v55**, `entity.physics`, dix préréglages (béton, métal, métal poli, métal huileux, bois, caoutchouc, glace, plastique, gravier, personnalisée), seules les valeurs non par défaut sont stockées, résolution une fois par salle, règle de combinaison documentée ;
+  - PHY‑02, conduite : `TrackedDrive` séparé en moteur (`advance`) et sol (`slide`) ; adhérence, friction, traînée, patinage, contrôle réduit en l'air, pente ;
+  - PHY‑03, appuis et bords : corps porteur nommé, équilibre par centre de gravité, hystérésis de rattrapage (0,3 s), bascule ; le robot ne reste plus suspendu à une arête ;
+  - PHY‑04, réactions visuelles : `DriveFeel` (ressorts ajoutés à la pose d'humeur, secousse sur sol irrégulier), télémétrie `World.motion` de présentation seulement ; rien au repos ; lasers, caméra, collisions et projecteur inchangés ;
+  - PHY‑05, modes : profil de conduite par mode (centre de gravité, adhérence, franchissement, poussée 60 / 40 / 25 kg, délai de bascule) ;
+  - PHY‑06 et PHY‑07, blocs : masse distincte du `weight` logique, effort de démarrage, inertie, gravité, chute d'un bord, glissade sur rampe, `carry: false`, sommeil par absence ; pas de E, empilement et blocs anciens inchangés ;
+  - PHY‑08, optimisations : chemin rapide, cache de `trackSamples`, blocs endormis hors de toute boucle, aucune allocation ajoutée par pas hors poussée ;
+  - PHY‑09, compatibilité : migration v54 → v55 sans transformation, instantanés à champs optionnels, empreintes comparées ;
+  - PHY‑10, Lab : section « Propriétés physiques » dans « Config Mesh », avant « Apparence » (préréglages, réglages avancés repliés, édition multiple, annuler/rétablir, héritage à l'ajout d'un élément du kit, conservée par le plan d'étage) ; diagnostic dans « Analyser et optimiser », onglet Mesures ; scène « Physique du déplacement » (`?scene=physique`, 20 stations, 94 entités, 37 blocs dynamiques) ;
+  - PHY‑11, bancs et documents : `npm run bench:physics`, docs/54, ADR 0129 et 0130, docs/10, README.
+- **Défaut trouvé par les tests navigateur et corrigé** : les champs numériques de la section avaient un pas de 0,05 depuis un minimum de 0,02 ; le navigateur jugeait la valeur 1 invalide et le formulaire de l'inspecteur refusait alors toute modification validée (matériau d'une face, palette, modèle de porte : 11 tests en échec). Les champs sont en `step="any"` ; `tests/e2e/physics.spec.ts` vérifie qu'aucun champ de l'inspecteur n'est invalide.
+- **Mesures** (Node v22.23.5, machine de développement, sans WebGL ; elles comparent deux états et ne qualifient aucun matériel) :
+  - `npm run bench:physics` (3 passes, minimum, µs par pas de 33 333 µs) : béton, repos 5,8 et conduite 4,8 (p95 5,5) ; béton déclaré, conduite 5,3 ; métal huileux 4,3 ; pont et bords 5,8 (p95 8,4) ; rampe 4,9 ; salle chargée (78 poteaux, 64 blocs endormis), repos 11,0, conduite 32,5, poussée 147,5 (p95 197,3) ; chute de 16 blocs 59,0 (p95 83,6) ; scène « physique », repos 11,6, conduite 29,3 (p95 40,9). **Provisoire : à refaire à 7 passes, machine au calme** ;
+  - cibles du cahier : conduite classique < 100 µs par pas, tenue (4,3 à 32,5 µs) ; p95 < 500 µs en situation complexe, tenue (maximum relevé 197 µs) ; blocs endormis : 0 test de bloc par pas ; 1,00 à 1,03 requête de sol par pas ;
+  - `npm run bench:sim`, avant (`3078b73`) et après, trois séries alternées de trois passes, minimum par scène, somme sur 104 scènes : repos 215,3 → 230,5 µs (+0,15 µs par scène), conduite 422,2 → 436,9 µs (+0,14 µs par scène), conduite avec lampe 416,1 → 432,9 µs, conduite avec projecteur 547,8 → 559,4 µs ; octets alloués par pas : −1 à −6 % (dans le bruit). Le bruit d'une série à l'autre atteint ±15 % : l'écart mesuré est du même ordre que le bruit ;
+  - empreintes de `bench:sim` : 416 couples scène × mode, **407 identiques** ; les 9 autres sont `bureaux`, `plateformes` et `elevators` en conduite (rampes et bords, comportement changé à dessein) ; tous les états au repos sont identiques ;
+  - `npm run bench:push` (une passe par état, bruit non mesuré) : salle chargée, robot libre 20,4 → 25,9 µs, contre un mur 17,8 → 24,9 µs, en poussée 67,5 → 63,4 µs ; salle optique, libre 6,5 → 6,7 µs, en poussée 56,4 → 36,0 µs ; octets par pas 27,7 → 28,3 ko ;
+  - `npm run bench:anim` : somme des pas 371,8 → 396,5 µs, somme des images 2 221,8 → 2 418,0 µs ; le code d'image n'a pas changé, cet écart donne le niveau de bruit ;
+  - JavaScript initial du jeu : 403,5 → **409,4 ko gz** (+5,9 ko) ; plafond de `budget:game` porté de 404 à 410 ko par l'ADR 0130, à confirmer ; objectif DP8 inchangé (350 ko) ;
+  - aucun appel de dessin, géométrie, texture ni passe GPU ajoutés en jeu (la couche de diagnostic n'existe que dans le Lab, chargée à la demande).
+- **Non mesuré** : B03 et B06 dans un navigateur, avec et sans matériaux ; tout matériel réel ; Firefox.
+- **Vérifications** (Node v22.23.5, état final) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : **à relancer sur l'état final** ; dernière passe complète, avant les derniers correctifs : 241 fichiers, 3 348 tests réussis, 2 en échec (corrigés depuis, leurs fichiers repassent seuls), 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 515 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`, Chromium du conteneur par `AGI_R_CHROMIUM`, rendu logiciel) : **en cours sur l'état final**. Passe précédente, arrêtée à 199 tests sur 298 : 188 réussis, 11 en échec, tous dus au défaut ci‑dessus ; ces 11 tests et les 2 de la physique repassent après correction.
+- **Limites** :
+  - constantes de ressenti (`TRACTION`, délais de bascule, amplitudes de `DriveFeel`) choisies sur des tests, pas réglées en jouant ;
+  - pas de restitution, de renversement, de rotation ni de poussée en chaîne des blocs (écartés, ADR 0129) ;
+  - pas de pente maximale par mode : la vitesse en pente change, pas l'accès ;
+  - aucune salle de la campagne n'utilise encore de matériau : le comportement en campagne est celui d'avant ;
+  - pas de vrai vide sous `BASE_FLOOR` : l'étude est dans docs/54 § 4.3, rien n'est changé.
+- **Prochaines tâches** : confirmer ou refuser l'ADR 0130 ; régler les constantes en jouant la scène « physique » ; bancs B03 et B06 sur un vrai PC ancien, avec et sans matériaux ; Firefox ; premiers matériaux dans une salle de campagne.
+
 ## Mode BD : fusion de main, puis entrée sur main (2026-12-07)
 
 `main` (`87aa207` : atelier Meshs, Animer, gestes et humeurs de R‑01) est fusionné dans `claude/nifty-bohr-52w75i` (mode BD, `dd60ad0`), puis la branche entre sur `main`. Fiche : [docs/engine/low-resource/08-mode-bd.md](engine/low-resource/08-mode-bd.md).

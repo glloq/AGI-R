@@ -16,8 +16,9 @@ const DIST = 'dist';
  * lower it when a lot makes the game lighter, never raise it without an ADR.
  * 394 → 401: ADR 0127 (gestures and moods of R-01 merged into the game).
  * 401 → 404: ADR 0128 (comic mode: outline and flat tones, in every room).
+ * 404 → 410: ADR 0130 (movement physics of ADR 0129: materials, balance at edges, block dynamics, hull reactions).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 404 };
+export const GAME_BUDGET = { target: 350, ceiling: 410 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

@@ -2,6 +2,7 @@ import * as T from 'three';
 import type { Entity, Room } from '../content/room';
 import { fillDirections } from './fill-light';
 import { lightDirection } from '../runtime/lighting';
+import { physicsLines, physicsText, probePhysics } from '../runtime/physics-probe';
 import type { World } from '../runtime/world';
 
 /** Debug layers of the Studio (SB-08): what the engine sees, drawn over the room. */
@@ -14,9 +15,11 @@ export interface DebugLayers {
   readonly zones: boolean;
   /** Optics (lot O7): projections of the photo, element axes and foci, why each beam ended. */
   readonly optics?: boolean;
+  /** Movement (ADR 0129): track contacts, support polygon, centre of gravity, speeds, blocks. */
+  readonly physics?: boolean;
 }
 
-export const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false };
+export const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
 
 /** Colour of a collision box in the debug view: blue when it follows the geometry, else green. */
 export function colliderColour(entity: Entity): [number, number, number] {
@@ -150,6 +153,8 @@ export function sunLines(room: Room): number[] {
   return out;
 }
 
+const LAYERS = ['colliders', 'lights', 'zones', 'optics', 'physics'] as const;
+
 /**
  * Line overlays of the debug layers, one draw call per layer. Collision boxes are rebuilt when
  * something moves (doors, blocks, lifts); lights and zones once per room.
@@ -159,16 +164,20 @@ export class DebugOverlay {
   private readonly layers = new Map<keyof DebugLayers, T.LineSegments>();
   private signature = '';
   private room: World['room'] | undefined;
-  counts: Record<keyof DebugLayers, number> = { colliders: 0, lights: 0, zones: 0, optics: 0 };
+  counts: Record<keyof DebugLayers, number> = { colliders: 0, lights: 0, zones: 0, optics: 0, physics: 0 };
   private opticSignature = '';
+  /** World revision the physics layer was drawn for, and its read-out (Lab). */
+  private physicsRevision = -1;
+  private physicsWheel = 0;
+  physicsReading = '';
 
   constructor() {
     this.group.name = 'debug-layers';
     // Colliders are coloured by mesh kind (Config Mesh, ADR 0079): green simplified, blue geometric;
     // trigger volumes yellow, like their icon in the scene tree.
-    const colours: Record<keyof DebugLayers, number> = { colliders: 0xffffff, lights: 0xff9a3c, zones: 0xf2c94c, optics: 0xff5cf0 };
-    for (const name of ['colliders', 'lights', 'zones', 'optics'] as const) {
-      const lines = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: colours[name], transparent: true, opacity: 0.9, vertexColors: name === 'colliders' }));
+    const colours: Record<keyof DebugLayers, number> = { colliders: 0xffffff, lights: 0xff9a3c, zones: 0xf2c94c, optics: 0xff5cf0, physics: 0xffffff };
+    for (const name of LAYERS) {
+      const lines = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: colours[name], transparent: true, opacity: 0.9, vertexColors: name === 'colliders' || name === 'physics', depthTest: name !== 'physics' }));
       lines.name = `debug:${name}`;
       lines.visible = false;
       lines.frustumCulled = false;
@@ -189,7 +198,7 @@ export class DebugOverlay {
   /** Shows the asked layers; returns whether the overlay changed (a new frame is needed). */
   update(world: World, layers: DebugLayers) {
     let changed = false;
-    for (const name of ['colliders', 'lights', 'zones', 'optics'] as const) {
+    for (const name of LAYERS) {
       const lines = this.layers.get(name)!;
       const visible = layers[name] === true;
       if (lines.visible !== visible) changed = true;
@@ -204,6 +213,17 @@ export class DebugOverlay {
         this.counts = { ...this.counts, optics: positions.length / 6 };
         changed = true;
       }
+    }
+    // Movement: read again only when the world changed (a robot at rest costs nothing).
+    if (layers.physics && (this.physicsRevision !== world.revision || this.physicsWheel !== world.motion.wheel || this.room !== world.room)) {
+      this.physicsRevision = world.revision;
+      this.physicsWheel = world.motion.wheel;
+      const probe = probePhysics(world);
+      const { positions, colors } = physicsLines(probe);
+      this.set('physics', positions, colors);
+      this.physicsReading = physicsText(probe, entity => entity.label ?? entity.id);
+      this.counts = { ...this.counts, physics: positions.length / 6 };
+      changed = true;
     }
     if (this.room !== world.room) {
       this.room = world.room;

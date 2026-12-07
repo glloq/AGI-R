@@ -127,3 +127,8 @@
 /* Catalogue: what the entry under the pointer would cost. */
 .catalog-impact { position: fixed; z-index: 40; max-width: 300px; margin: 0; padding: 6px 10px; border: 1px solid #49616d; border-radius: 8px;
   font-size: .78rem; line-height: 1.35; color: #c9d6dc; background: rgba(12, 19, 25, .97); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); pointer-events: none; }
+
+/* Diagnostics of the movement (ADR 0129): the toggle in « Mesures », its read-out over the view. */
+.resource-toggle[aria-pressed="true"] { border-color: #d7a464; color: #d7a464; }
+.physics-reading { margin: 6px 0 0; padding: 8px 10px; background: #0f1a20; border: 1px solid #2b3d47; border-radius: 6px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; }
+.physics-readout { position: absolute; left: 12px; bottom: 12px; z-index: 3; margin: 0; padding: 6px 9px; max-width: 46ch; background: rgba(10, 18, 23, 0.82); border: 1px solid #2b3d47; border-radius: 6px; color: #dfe9ee; font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; pointer-events: none; }

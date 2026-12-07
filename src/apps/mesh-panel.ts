@@ -5,6 +5,7 @@ import {
 } from '../content/mesh-config';
 import { compoundBoxes, hasBakeGeometry, lodBoxes } from './collision-geometry';
 import { el, hint } from './dom';
+import { physicsSection } from './physics-panel';
 import { icon } from './icons';
 import type { mountSandboxEditor } from './sandbox-editor';
 
@@ -129,7 +130,7 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, debu
       summary.textContent = '';
       return;
     }
-    const key = JSON.stringify(entities.map(entity => [entity.id, entity.solid, entity.mesh, entity.colliders?.length, entity.mechanism?.type, entity.castShadow, entity.grippable, entity.model]));
+    const key = JSON.stringify(entities.map(entity => [entity.id, entity.solid, entity.mesh, entity.physics, entity.shape, entity.colliders?.length, entity.mechanism?.type, entity.castShadow, entity.grippable, entity.model]));
     if (!force && key === shown) return;
     // A control being used keeps its panel until the change is recorded.
     if (!force && body.contains(document.activeElement) && shown.split('"')[1] === key.split('"')[1]) return;
@@ -193,6 +194,10 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, debu
         nodes.push(el('p', { className: 'mesh-readout' }, `Comportement physique : ${physicsLabels[mode]}${mode === 'kinematic' ? ' (déplacé par son mécanisme ou une animation)' : ''}`));
       }
     }
+
+    // Physical material and block dynamics (ADR 0129), folded: only for what has a surface.
+    const physical = physicsSection(entities, apply);
+    if (physical) nodes.push(physical);
 
     const collisions: HTMLElement[] = [];
     if (settings.robot) collisions.push(check('Collision avec le robot', 'Décoché : le robot le traverse et ne monte pas dessus.', entities, entity => entity.solid && entity.mesh?.robot !== false,

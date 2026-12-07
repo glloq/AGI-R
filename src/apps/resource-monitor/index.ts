@@ -69,7 +69,27 @@ export function mountResourceMonitor(host: HTMLElement, stage: HTMLElement, lab:
   stage.addEventListener('diagnostic', () => {
     monitor.record();
     monitor.invalidate();
+    renderPhysics();
   }, { signal });
+  // Read-out of the movement's debug layer (ADR 0129), over the view: written at the pace of the
+  // diagnostics (2 Hz), and only while the layer is shown.
+  let readout: HTMLElement | undefined;
+  function renderPhysics() {
+    const physics = lab.sources.physics;
+    const text = physics?.shown() ? physics.reading() : '';
+    if (!physics?.shown()) {
+      readout?.remove();
+      readout = undefined;
+      return;
+    }
+    if (!readout) {
+      readout = el('pre', { className: 'physics-readout' });
+      readout.dataset.physicsReadout = '';
+      stage.append(readout);
+    }
+    if (readout.textContent !== text) readout.textContent = text;
+  }
+  const unsubscribePhysics = monitor.subscribe(renderPhysics);
 
   // Before the export (docs/51 § 11): a compact report, and a conscious confirmation of a level
   // over its design budget. Technical refusals of the export stay where they are.
@@ -159,6 +179,8 @@ export function mountResourceMonitor(host: HTMLElement, stage: HTMLElement, lab:
     open,
     dispose() {
       unsubscribeCost();
+      unsubscribePhysics();
+      readout?.remove();
       if (costLine) costLine.hidden = true;
       lifetime.abort();
       bar.dispose();

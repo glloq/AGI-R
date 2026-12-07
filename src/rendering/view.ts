@@ -37,7 +37,7 @@ import { groundAt } from '../runtime/terrain';
 
 /** Lab debug layers (colliders, lights, zones, optics): their module loads when one is first ticked. */
 type DebugModule = typeof import('./debug-layers');
-const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false };
+const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
 import { TransformGizmo } from './transform-gizmo';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import { LowPolyRobot } from './robot-lowpoly';
@@ -549,16 +549,19 @@ export class View {
   /** The scene and camera as the next frame shows them (no GPU work). */
   private stage(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
     const debug = this.debug;
-    if (debug && (this.debugLayers.colliders || this.debugLayers.lights || this.debugLayers.zones || this.debugLayers.optics || debug.overlay.group.children.some(child => child.visible))) {
+    if (debug && (this.debugLayers.colliders || this.debugLayers.lights || this.debugLayers.zones || this.debugLayers.optics || this.debugLayers.physics || debug.overlay.group.children.some(child => child.visible))) {
       if (debug.overlay.update(world, this.debugLayers)) this.changes++;
       const counts = debug.overlay.counts;
-      this.renderer.domElement.dataset.debugLayers = `${this.debugLayers.colliders ? counts.colliders : 0},${this.debugLayers.lights ? counts.lights : 0},${this.debugLayers.zones ? counts.zones : 0},${this.debugLayers.optics ? counts.optics : 0}`;
+      this.renderer.domElement.dataset.debugLayers = `${this.debugLayers.colliders ? counts.colliders : 0},${this.debugLayers.lights ? counts.lights : 0},${this.debugLayers.zones ? counts.zones : 0},${this.debugLayers.optics ? counts.optics : 0},${this.debugLayers.physics ? counts.physics : 0}`;
       // Why each beam ended (Lab): written when it changes, read by the debug panel.
       if (this.debugLayers.optics) {
         const label = (id: string) => world.room.entities.find(entity => entity.id === id)?.label ?? id;
         const reasons = world.opticalResult.ends.map(({ source, end }) => `${label(source)} : ${debug.module.opticReason(end, label)}`).join('\n');
         if (this.renderer.domElement.dataset.opticReasons !== reasons) this.renderer.domElement.dataset.opticReasons = reasons;
       }
+      // What the movement is doing (Lab, ADR 0129): written when it changes, read by the monitor.
+      const reading = this.debugLayers.physics ? debug.overlay.physicsReading : '';
+      if ((this.renderer.domElement.dataset.physicsProbe ?? '') !== reading) this.renderer.domElement.dataset.physicsProbe = reading;
     }
     const { hostWidth, hostHeight } = this;
     const factor = Math.min(scale, 1920 / Math.max(1, hostWidth), 1080 / Math.max(1, hostHeight));
@@ -748,7 +751,7 @@ export class View {
       (this.batteryFill.material as T.MeshBasicMaterial).color.setHSL(level / 3, 0.75, world.body.empty ? 0.25 : 0.55);
       this.batteryGauge.visible = !look.firstPerson;
     }
-    this.lowPoly.update(world.player, world.heading);
+    this.lowPoly.update(world.player, world.heading, world.motion.spin);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
     const target = this.focus ? new T.Vector3(...this.focus) : this.robot.position.clone().add(new T.Vector3(0, robotDimensions.eyeHeight + ROBOT_MODES[world.body.mode].neck.rest, 0));
     const sight = robotSight(world, look);
