@@ -7,7 +7,7 @@
 - **Conflits résolus** : `src/rendering/view.ts` (les deux côtés : recensement des tracés et contour du décor), `docs/STATUS.md` (entrées des deux côtés), `tools/bundle-budget.mjs`, graphe des imports régénéré.
 - **Renumérotation** : `main` a pris l'ADR 0128 (mode BD). Les ADR de la branche passent de 0128–0130 à **0129–0131** (lignes au sol, plafond après lignes, câbles et tuyaux) ; références mises à jour. Prochain ADR libre : **0132**. Pas de conflit de version de salle (`main` est à v54, la branche à v59).
 - **Budget du jeu** : 404,1 ko gz après fusion. Plafond **405 ko** : 401 + 3 (mode BD, ADR 0128) + 1 (lignes et tracés, ADR 0130, mis à jour).
-- **Vérifications** : typecheck, lint, build, `budget:game`, `audit:imports` (524 modules, 0 cycle, 0 frontière franchie) : réussis ; `npx vitest run` : 3 389 réussis, 2 ignorés ; suite navigateur complète : en cours au moment de ce commit, résultat dans l'entrée suivante.
+- **Vérifications** : typecheck, lint, build, `budget:game`, `audit:imports` (524 modules, 0 cycle, 0 frontière franchie) : réussis ; `npx vitest run` : 3 389 réussis, 2 ignorés ; suite navigateur complète : **315 réussis sur 315** (19,7 min, 3 workers). La lisibilité du câble de signal mesure 312 pixels verts allumés (337 avant fusion).
 
 ## Lot T3b : câbles de signal (2026-12-07)
 
