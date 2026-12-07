@@ -1,0 +1,477 @@
+import type { Room, Route } from '../content/room';
+import {
+  anchorProblem, insertAnchor, legAt, legsOf, LINE_LIMITS, moveAnchor, newRouteId, removeAnchor, routeAt, tooClose, withLegs, type Legs, type P2,
+} from '../content/floor-line-route';
+import { ROUTE_HEX, terrainOf, type GroundRules, type Terrain } from '../rendering/floor-line-mesh';
+import { BASE_FLOOR, isSlope, stairSteps, STEP_HEIGHT, surfaceUnder } from '../runtime/terrain';
+import { hitHorizontal, snap } from '../runtime/editor-pick';
+import { icon } from './icons';
+
+type Vec3 = readonly [number, number, number];
+type Color = Route['color'];
+type Style = Route['style'];
+type Arrows = Route['arrows'];
+type Settings = { color: Color; width: number; style: Style; arrows: Arrows };
+type Guide = { readonly points: readonly number[]; readonly color: readonly [number, number, number] };
+
+/** What the tool needs of the editor: the room, its commit (undoable) and the view's hooks. */
+export interface FloorLineHost {
+  room(): Room | undefined;
+  /** Validates and records the room (one step of undo); false when refused (the editor says why). */
+  commit(room: Room): boolean;
+  ray(x: number, y: number): { origin: readonly number[]; direction: readonly number[] };
+  project(point: Vec3): readonly [number, number];
+  /** Draws these routes instead of the room's (a preview), or the room's again. */
+  showRoutes(routes: readonly Route[]): void;
+  guides(segments: readonly Guide[]): void;
+  /** Grid step of the editor (m). */
+  grid(): number;
+  /** An entity of the room nearer than `distance` along the ray (it hides the line there). */
+  blocked(origin: Vec3, direction: Vec3, distance: number): boolean;
+  /** A route was chosen: the entity selection is dropped. */
+  chose(): void;
+  /** Leaves the tool (second Échap). */
+  leave(): void;
+}
+
+const NAMES: Record<Color, string> = { yellow: 'Jaune : circulation', white: 'Blanc : délimitation', red: 'Rouge : interdit', green: 'Vert : sortie', blue: 'Bleu : robot', orange: 'Orange : danger' };
+const WIDTHS = [[0.05, 'Fine · 5 cm'], [0.08, 'Normale · 8 cm'], [0.12, 'Large · 12 cm']] as const;
+const STYLES: Record<Style, string> = { solid: 'Pleine', dashed: 'Tirets', double: 'Double', hazard: 'Hachurée' };
+const ARROWS: Record<Arrows, string> = { none: 'Sans flèche', forward: 'Flèches →', both: 'Flèches ↔' };
+/** One click sets everything (docs/53 § 5.2). */
+const PRESETS: Record<string, Settings & { label: string }> = {
+  circulation: { label: 'Circulation', color: 'yellow', width: 0.08, style: 'solid', arrows: 'none' },
+  danger: { label: 'Danger', color: 'yellow', width: 0.12, style: 'hazard', arrows: 'none' },
+  sortie: { label: 'Sortie', color: 'green', width: 0.08, style: 'solid', arrows: 'forward' },
+  robot: { label: 'Parcours robot', color: 'blue', width: 0.05, style: 'dashed', arrows: 'forward' },
+};
+const HINT_DRAW = 'Clic : point de passage · Maj : tronçon droit · Entrée ou double-clic : terminer · Retour arrière : retirer le dernier · Échap : annuler';
+const HINT_SELECTED = 'Glisser un point carré pour le déplacer · Alt+clic sur la ligne : ajouter un point · Suppr : retirer le point choisi, ou la ligne';
+/** Screen distance (px) within which a handle is grabbed. */
+const GRAB = 12;
+const HANDLE = 0.07;
+
+const hexRgb = (hex: string) => [1, 3, 5].map(offset => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255) as unknown as [number, number, number];
+/** Icon of the tool (an L-shaped path ending in an arrow): its button and its bar. */
+// Same markup as `icon()`, kept here so the game's icons (initial bundle) do not grow.
+export const FLOOR_LINE_ICON = '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 18h7v-8h9"/><path d="M17 7l3 3-3 3"/></svg>';
+
+/** The robot's ground rules (named, so the terrain module stays tree-shaken in the game). */
+const RULES: GroundRules = { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder };
+
+const metres = (value: number) => `${value.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} m`;
+
+/**
+ * « Ligne au sol » (docs/53 § 5, lot L1): draws floor lines in the 3D view of « Construire ». A
+ * click per anchor, Entrée to finish; the bar over the view sets the colour, width, style and
+ * arrows of the line being drawn or of the chosen one. A chosen line shows its anchors as squares
+ * to drag; Alt+click adds one, Suppr removes it. Everything goes through the editor's commit:
+ * one step of undo per finished line, per moved anchor, per change of the bar.
+ */
+export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
+  const bar = document.createElement('div');
+  bar.className = 'line-bar';
+  bar.hidden = true;
+  bar.setAttribute('role', 'toolbar');
+  bar.setAttribute('aria-label', 'Ligne au sol');
+  bar.innerHTML = `
+    <span class="line-bar-title">${FLOOR_LINE_ICON}<span data-line-title>Ligne au sol</span></span>
+    <span class="line-colors" role="group" aria-label="Couleur">${(Object.keys(NAMES) as Color[]).map(color =>
+      `<button type="button" data-line-color="${color}" aria-label="${NAMES[color]}" title="${NAMES[color]}" style="--swatch:${ROUTE_HEX[color]}"></button>`).join('')}</span>
+    <select data-line-width aria-label="Largeur" title="Largeur de la bande"></select>
+    <select data-line-style aria-label="Style" title="Style (hachurée : jaune et noir, quelle que soit la couleur)">${(Object.keys(STYLES) as Style[]).map(style => `<option value="${style}">${STYLES[style]}</option>`).join('')}</select>
+    <select data-line-arrows aria-label="Flèches" title="Flèches : dans le sens du tracé (→) ou dans les deux sens (↔)">${(Object.keys(ARROWS) as Arrows[]).map(arrows => `<option value="${arrows}">${ARROWS[arrows]}</option>`).join('')}</select>
+    <select data-line-preset aria-label="Modèle" title="Modèle : règle tout en un clic"><option value="">Modèle…</option>${Object.entries(PRESETS).map(([key, preset]) => `<option value="${key}">${preset.label}</option>`).join('')}</select>
+    <span class="line-bar-info" data-line-info></span>
+    <button class="has-icon" type="button" data-line-delete aria-label="Supprimer la ligne" title="Supprimer la ligne (Suppr)" hidden>${icon('trash')}</button>
+    <p class="line-bar-hint" data-line-hint></p>`;
+  stage.append(bar);
+  const q = <T extends Element>(selector: string) => bar.querySelector<T>(selector)!;
+  const widthSelect = q<HTMLSelectElement>('[data-line-width]');
+  const styleSelect = q<HTMLSelectElement>('[data-line-style]');
+  const arrowsSelect = q<HTMLSelectElement>('[data-line-arrows]');
+  const presetSelect = q<HTMLSelectElement>('[data-line-preset]');
+  const info = q<HTMLElement>('[data-line-info]');
+  const hint = q<HTMLElement>('[data-line-hint]');
+  const title = q<HTMLElement>('[data-line-title]');
+  const remove = q<HTMLButtonElement>('[data-line-delete]');
+
+  let active = false;
+  /** Settings of the next line (the last ones used). */
+  let settings: Settings = { color: 'yellow', width: 0.08, style: 'solid', arrows: 'none' };
+  /** The line being drawn: its anchors and legs, and whether Maj was held for the next leg. */
+  let draft: { anchors: P2[]; straight: boolean[] } | undefined;
+  let hover: P2 | undefined;
+  let straightNext = false;
+  let selected: string | undefined;
+  /** The anchor last clicked or dragged on the chosen line (Suppr removes it). */
+  let anchor: number | undefined;
+  let drag: { pointer: number; index: number; legs: Legs; moved?: P2 } | undefined;
+  let ground: { room: Room; terrain: Terrain } | undefined;
+
+  const canvas = () => stage.querySelector('canvas');
+  const routes = () => host.room()?.routes ?? [];
+  const chosen = () => routes().find(route => route.id === selected);
+  const current = (): Settings => {
+    const route = chosen();
+    return route ? { color: route.color, width: route.width, style: route.style, arrows: route.arrows } : settings;
+  };
+
+  /** Height of the ground a line is painted on at (x, z): ramps, stairs, low steps, else the floor. */
+  function heightAt(x: number, z: number) {
+    const room = host.room();
+    if (!room) return BASE_FLOOR;
+    if (ground?.room !== room) ground = { room, terrain: terrainOf(room.entities, RULES) };
+    let top = BASE_FLOOR;
+    for (const entity of ground.terrain.supports) {
+      const surface = surfaceUnder(entity, entity.position as [number, number, number], x, z, 0);
+      if (surface !== undefined && surface > top) top = surface;
+    }
+    return top;
+  }
+
+  /** The ground point under the pointer: the floor, a ramp, a tread or a step (a few refinements). */
+  function groundHit(x: number, y: number): { point: P2; distance: number; origin: Vec3; direction: Vec3 } | undefined {
+    const { origin, direction } = host.ray(x, y) as { origin: Vec3; direction: Vec3 };
+    let height: number = BASE_FLOOR;
+    let hit: [number, number, number] | undefined;
+    for (let pass = 0; pass < 4; pass++) {
+      hit = hitHorizontal(origin, direction, height);
+      if (!hit) return undefined;
+      const next = heightAt(hit[0], hit[2]);
+      if (Math.abs(next - height) < 1e-4) break;
+      height = next;
+    }
+    if (!hit) return undefined;
+    return { point: [hit[0], hit[2]], distance: Math.hypot(hit[0] - origin[0], hit[1] - origin[1], hit[2] - origin[2]), origin, direction };
+  }
+
+  const snapped = ([x, z]: P2): P2 => [snap(x, host.grid()), snap(z, host.grid())];
+
+  /** Squares on the anchors (the active one larger, in orange), and the cursor while drawing. */
+  function drawGuides() {
+    const guides: Guide[] = [];
+    const square = ([x, z]: P2, size: number, color: readonly [number, number, number]) => {
+      const y = heightAt(x, z) + 0.01;
+      const corners = [[x - size, z - size], [x + size, z - size], [x + size, z + size], [x - size, z + size]];
+      const points: number[] = [];
+      corners.forEach((corner, i) => {
+        const next = corners[(i + 1) % 4]!;
+        points.push(corner[0]!, y, corner[1]!, next[0]!, y, next[1]!);
+      });
+      guides.push({ points, color });
+    };
+    const route = chosen();
+    if (route && !draft) {
+      const legs = drag ? { ...drag.legs, anchors: drag.legs.anchors.map((item, i) => (i === drag!.index && drag!.moved ? drag!.moved : item)) } : legsOf(route);
+      legs.anchors.forEach((item, i) => square(item, i === (drag?.index ?? anchor) ? HANDLE * 1.5 : HANDLE, i === (drag?.index ?? anchor) ? [1, 0.55, 0.15] : [1, 1, 1]));
+    }
+    for (const item of draft?.anchors ?? []) square(item, HANDLE, [1, 1, 1]);
+    if (active && hover) square(hover, settings.width / 2 + 0.02, hexRgb(ROUTE_HEX[settings.color]));
+    host.guides(guides);
+  }
+
+  /** The route the draft would give with `extra` as its next anchor. */
+  function draftRoute(extra?: P2): Route | undefined {
+    if (!draft) return undefined;
+    const anchors = extra ? [...draft.anchors, extra] : draft.anchors;
+    if (anchors.length < 2 || tooClose(anchors)) return undefined;
+    const straight = extra ? [...draft.straight, straightNext] : draft.straight;
+    return withLegs({ id: 'ligne-en-cours', profile: 'floor-line', ...settings, points: [] } as Route, { anchors, straight });
+  }
+
+  /** Shows the room's lines, the one being drawn, or a chosen one being dragged. */
+  function preview() {
+    const shown = [...routes()];
+    const route = chosen();
+    if (drag?.moved && route) {
+      const moved = withLegs(route, moveAnchor(drag.legs, drag.index, drag.moved));
+      if (!tooClose(moved.points)) shown.splice(shown.indexOf(route), 1, moved);
+    }
+    const pending = draftRoute(hover);
+    if (pending) shown.push(pending);
+    host.showRoutes(shown);
+    drawGuides();
+    const view = canvas();
+    if (view) {
+      view.dataset.lineDraft = String(draft?.anchors.length ?? 0);
+      if (selected) view.dataset.lineSelected = selected;
+      else delete view.dataset.lineSelected;
+    }
+  }
+
+  /** The bar: shown with the tool or a chosen line, on the settings of the one it changes. */
+  function showBar() {
+    const route = chosen();
+    bar.hidden = !active && !route;
+    const shown = current();
+    for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-line-color]')) button.setAttribute('aria-pressed', String(button.dataset.lineColor === shown.color));
+    const widths: (readonly [number, string])[] = [...WIDTHS];
+    if (!widths.some(([value]) => value === shown.width)) widths.push([shown.width, `${Math.round(shown.width * 100)} cm`]);
+    widthSelect.innerHTML = widths.map(([value, name]) => `<option value="${value}"${value === shown.width ? ' selected' : ''}>${name}</option>`).join('');
+    styleSelect.value = shown.style;
+    arrowsSelect.value = shown.arrows;
+    presetSelect.value = '';
+    // Hazard stripes are yellow and black whatever the colour.
+    bar.dataset.hazard = String(shown.style === 'hazard');
+    title.textContent = route ? `Ligne « ${route.id} »` : 'Nouvelle ligne au sol';
+    remove.hidden = !route;
+    info.textContent = route ? `${metres(length(route))} · ${legsOf(route).anchors.length} points` : draft ? `${draft.anchors.length} point(s)` : '';
+    hint.textContent = hint.title = route && !draft ? HINT_SELECTED : HINT_DRAW;
+  }
+
+  const length = (route: Pick<Route, 'points'>) => route.points.reduce((sum, point, i) => (i ? sum + Math.hypot(point[0] - route.points[i - 1]![0], point[1] - route.points[i - 1]![1]) : 0), 0);
+
+  /** Replaces a route of the room (undefined: removes it) through the editor's commit. */
+  function save(id: string, change: (route: Route) => Route | undefined) {
+    const room = host.room();
+    if (!room) return false;
+    const next = (room.routes ?? []).flatMap(route => {
+      if (route.id !== id) return [route];
+      const changed = change(route);
+      return changed ? [changed] : [];
+    });
+    return host.commit({ ...room, routes: next });
+  }
+
+  /** Applies a change of the bar to the chosen line (one step of undo) or to the next one. */
+  function apply(change: Partial<Settings>) {
+    settings = { ...current(), ...change };
+    if (selected) save(selected, route => ({ ...route, ...change }));
+    refresh();
+  }
+
+  for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-line-color]')) button.onclick = () => apply({ color: button.dataset.lineColor as Color });
+  widthSelect.onchange = () => apply({ width: Number(widthSelect.value) });
+  styleSelect.onchange = () => apply({ style: styleSelect.value as Style });
+  arrowsSelect.onchange = () => apply({ arrows: arrowsSelect.value as Arrows });
+  presetSelect.onchange = () => {
+    const preset = PRESETS[presetSelect.value];
+    if (!preset) return;
+    const { color, width, style, arrows } = preset;
+    apply({ color, width, style, arrows });
+  };
+  remove.onclick = () => removeChosen(true);
+
+  /** Finishes the line being drawn: a new route of the room, chosen. */
+  function finish() {
+    const room = host.room();
+    if (!draft || !room) return;
+    if (draft.anchors.length < 2) {
+      hint.textContent = 'Une ligne demande au moins deux points : cliquez au sol pour en poser.';
+      return;
+    }
+    const route = withLegs({ id: newRouteId(room.routes ?? []), profile: 'floor-line', ...settings, points: [] } as Route, draft);
+    if ((room.routes?.length ?? 0) >= LINE_LIMITS.routes) {
+      hint.textContent = `Une salle a au plus ${LINE_LIMITS.routes} lignes au sol.`;
+      return;
+    }
+    if (route.points.length > LINE_LIMITS.points || tooClose(route.points)) {
+      hint.textContent = 'Cette ligne ne tient pas : un tronçon est trop court ou il y a trop de points.';
+      return;
+    }
+    if (!host.commit({ ...room, routes: [...room.routes ?? [], route] })) return;
+    draft = undefined;
+    select(route.id);
+  }
+
+  /** Suppr: the active anchor if the line keeps two, else the line; the bar's button: the line. */
+  function removeChosen(whole = false) {
+    const route = chosen();
+    if (!route) return;
+    const legs = legsOf(route);
+    const fewer = !whole && anchor !== undefined ? removeAnchor(legs, anchor) : undefined;
+    if (fewer) {
+      save(route.id, item => withLegs(item, fewer));
+      anchor = undefined;
+    } else {
+      save(route.id, () => undefined);
+      selected = undefined;
+    }
+    refresh();
+  }
+
+  /** Chooses a line (undefined: none). */
+  function select(id: string | undefined) {
+    if (id !== selected) anchor = undefined;
+    selected = id;
+    if (id) host.chose();
+    refresh();
+  }
+
+  function refresh() {
+    if (selected && !chosen()) {
+      selected = undefined;
+      anchor = undefined;
+    }
+    showBar();
+    preview();
+  }
+
+  /** The anchor of the chosen line under a client point, if any. */
+  function handleAt(x: number, y: number) {
+    const route = chosen();
+    if (!route) return undefined;
+    const anchors = legsOf(route).anchors;
+    let best: { index: number; distance: number } | undefined;
+    anchors.forEach(([ax, az], index) => {
+      const [sx, sy] = host.project([ax, heightAt(ax, az), az]);
+      const distance = Math.hypot(sx - x, sy - y);
+      if (distance <= GRAB && (!best || distance < best.distance)) best = { index, distance };
+    });
+    return best?.index;
+  }
+
+  return {
+    /** The tool is on (« Ligne au sol » in the tools of the view) or off. */
+    setActive(on: boolean) {
+      if (active === on) return;
+      active = on;
+      if (!on) {
+        draft = undefined;
+        hover = undefined;
+      }
+      refresh();
+    },
+    get selected() { return selected; },
+    select,
+    /** After any change of the room (commit, undo, redo): the chosen line may be gone. */
+    roomChanged() {
+      ground = undefined;
+      if (!drag) refresh();
+    },
+    /** Returns true when the click belongs to the tool (the editor does nothing more with it). */
+    pointerDown(event: PointerEvent, tool: string): boolean {
+      if (event.button !== 0 || !(event.target instanceof HTMLCanvasElement)) return false;
+      const handle = !draft ? handleAt(event.clientX, event.clientY) : undefined;
+      if (handle !== undefined) {
+        const route = chosen()!;
+        event.target.setPointerCapture(event.pointerId);
+        drag = { pointer: event.pointerId, index: handle, legs: legsOf(route) };
+        anchor = handle;
+        refresh();
+        return true;
+      }
+      const hit = groundHit(event.clientX, event.clientY);
+      const route = chosen();
+      // Alt+click on the chosen line (tool on or not): a new anchor there, in the leg under the pointer.
+      if (hit && route && !draft && event.altKey && routeAt([route], hit.point, 0.05)) {
+        const leg = legAt(route, hit.point);
+        const changed = withLegs(route, insertAnchor(legsOf(route), leg, snapped(hit.point)));
+        if (!tooClose(changed.points) && save(route.id, () => changed)) anchor = leg + 1;
+        refresh();
+        return true;
+      }
+      if (active) {
+        if (!hit) return true;
+        if (event.detail >= 2 && draft) {
+          finish();
+          return true;
+        }
+        const point = snapped(hit.point);
+        const problem = anchorProblem(draft?.anchors ?? [], point);
+        if (problem) {
+          hint.textContent = problem;
+          return true;
+        }
+        if (!draft) {
+          draft = { anchors: [], straight: [] };
+          selected = undefined;
+        } else draft.straight.push(event.shiftKey);
+        draft.anchors.push(point);
+        refresh();
+        return true;
+      }
+      if (!hit || (tool === 'view' && !event.shiftKey)) return false;
+      const found = routeAt(routes(), hit.point);
+      // An object between the camera and the line is what the click is for.
+      if (!found || host.blocked(hit.origin, hit.direction, hit.distance - 0.02)) return false;
+      select(found.id);
+      return true;
+    },
+    pointerMove(event: PointerEvent): boolean {
+      if (drag && event.pointerId === drag.pointer) {
+        const hit = groundHit(event.clientX, event.clientY);
+        if (hit) drag.moved = snapped(hit.point);
+        preview();
+        return true;
+      }
+      if (!active || event.buttons) return false;
+      const hit = groundHit(event.clientX, event.clientY);
+      hover = hit ? snapped(hit.point) : undefined;
+      straightNext = event.shiftKey;
+      preview();
+      return false;
+    },
+    pointerUp(event: PointerEvent, keep: boolean): boolean {
+      if (!drag || event.pointerId !== drag.pointer) return false;
+      const { index, legs, moved } = drag;
+      drag = undefined;
+      const route = chosen();
+      if (keep && moved && route && (moved[0] !== legs.anchors[index]![0] || moved[1] !== legs.anchors[index]![1])) {
+        const changed = withLegs(route, moveAnchor(legs, index, moved));
+        if (tooClose(changed.points)) hint.textContent = 'Ce point tomberait sur son voisin : il reste où il était.';
+        else save(route.id, () => changed);
+      }
+      refresh();
+      return true;
+    },
+    keyDown(event: KeyboardEvent): boolean {
+      const key = event.key.toLowerCase();
+      if (event.key === 'Shift' && active) {
+        straightNext = true;
+        preview();
+        return false;
+      }
+      if (draft) {
+        if (key === 'enter') finish();
+        else if (key === 'escape') draft = undefined;
+        else if (key === 'backspace' || key === 'delete') {
+          draft.anchors.pop();
+          draft.straight.pop();
+          if (!draft.anchors.length) draft = undefined;
+        } else return false;
+        refresh();
+        return true;
+      }
+      if (selected && (key === 'delete' || key === 'backspace')) {
+        removeChosen();
+        return true;
+      }
+      if (key === 'escape' && selected) {
+        select(undefined);
+        return true;
+      }
+      if (key === 'escape' && active) {
+        host.leave();
+        return true;
+      }
+      return false;
+    },
+    keyUp(event: KeyboardEvent) {
+      if (event.key === 'Shift' && active) {
+        straightNext = false;
+        preview();
+      }
+    },
+    /** Test diagnostic: `data-line-probe` on the stage (« x,z;x,z ») → their screen points. */
+    probe() {
+      const view = canvas();
+      const asked = stage.dataset.lineProbe;
+      if (!view || !asked) return;
+      view.dataset.lineProbeScreen = asked.split(';').map(pair => {
+        const [x, z] = pair.split(',').map(Number) as [number, number];
+        return host.project([x, heightAt(x, z), z]).map(value => value.toFixed(1)).join(',');
+      }).join(';');
+    },
+    hide() {
+      active = false;
+      draft = undefined;
+      hover = undefined;
+      selected = undefined;
+      drag = undefined;
+      bar.hidden = true;
+      host.guides([]);
+    },
+  };
+}

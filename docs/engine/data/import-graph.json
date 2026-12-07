@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 456,
- "lines": 98505,
+ "modules": 458,
+ "lines": 99215,
  "edges": {
-  "static": 1322,
-  "type": 450,
+  "static": 1327,
+  "type": 453,
   "dynamic": 209
  },
  "folders": [
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 117,
-   "lines": 31286
+   "modules": 118,
+   "lines": 31823
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 166,
-   "lines": 27794
+   "modules": 167,
+   "lines": 27957
   },
   {
    "folder": "core",
@@ -41,7 +41,7 @@
   {
    "folder": "rendering",
    "modules": 91,
-   "lines": 24734
+   "lines": 24744
   },
   {
    "folder": "runtime",
@@ -74,8 +74,8 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 291,
-   "type": 78,
+   "static": 292,
+   "type": 79,
    "dynamic": 12
   },
   {
@@ -102,7 +102,7 @@
   {
    "from": "apps",
    "to": "runtime",
-   "static": 39,
+   "static": 42,
    "type": 25,
    "dynamic": 1
   },
@@ -165,8 +165,8 @@
   {
    "from": "rendering",
    "to": "runtime",
-   "static": 22,
-   "type": 12,
+   "static": 21,
+   "type": 13,
    "dynamic": 0
   },
   {
@@ -201,7 +201,7 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1775,
+   "lines": 1776,
    "fanOut": 46,
    "fanIn": 1
   },
@@ -213,14 +213,14 @@
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1444,
-   "fanOut": 26,
+   "lines": 1496,
+   "fanOut": 28,
    "fanIn": 1
   },
   {
    "file": "apps/session.ts",
-   "lines": 1435,
-   "fanOut": 43,
+   "lines": 1444,
+   "fanOut": 44,
    "fanIn": 6
   },
   {
@@ -373,7 +373,7 @@
   },
   {
    "file": "apps/icons.ts",
-   "fanIn": 19
+   "fanIn": 20
   },
   {
    "file": "content/level-settings.ts",
@@ -614,7 +614,7 @@
  "reach": {
   "game": {
    "modules": 176,
-   "lines": 35758,
+   "lines": 35767,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -797,7 +797,7 @@
   },
   "player": {
    "modules": 175,
-   "lines": 36495,
+   "lines": 36504,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -979,7 +979,7 @@
   },
   "lab": {
    "modules": 182,
-   "lines": 37980,
+   "lines": 37990,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1248,7 +1248,7 @@
   },
   "benchmark": {
    "modules": 161,
-   "lines": 34584,
+   "lines": 34594,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1416,7 +1416,7 @@
   },
   "session": {
    "modules": 156,
-   "lines": 33809,
+   "lines": 33819,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -3122,6 +3122,35 @@
    ]
   },
   {
+   "file": "apps/floor-line-tool.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/floor-line-route.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/floor-line-mesh.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/terrain.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/editor-pick.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/icons.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "apps/floor-plan-dialog.ts",
    "imports": [
     {
@@ -4085,10 +4114,6 @@
      "kind": "static"
     },
     {
-     "to": "rendering/floor-lines-loader.ts",
-     "kind": "static"
-    },
-    {
      "to": "apps/layout.ts",
      "kind": "static"
     },
@@ -4446,6 +4471,14 @@
      "kind": "static"
     },
     {
+     "to": "apps/floor-line-tool.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/terrain.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/studio-markup.ts",
      "kind": "static"
     },
@@ -4583,6 +4616,10 @@
     },
     {
      "to": "runtime/terrain.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/floor-lines-loader.ts",
      "kind": "static"
     },
     {
@@ -4814,10 +4851,6 @@
    "imports": [
     {
      "to": "rendering/kit/decor-lots.ts",
-     "kind": "static"
-    },
-    {
-     "to": "rendering/floor-lines-loader.ts",
      "kind": "static"
     }
    ]
@@ -6370,6 +6403,15 @@
   {
    "file": "content/fingerprint.ts",
    "imports": []
+  },
+  {
+   "file": "content/floor-line-route.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
   },
   {
    "file": "content/floor-lines-lab.ts",
@@ -9255,7 +9297,7 @@
     },
     {
      "to": "runtime/terrain.ts",
-     "kind": "static"
+     "kind": "type"
     }
    ]
   },

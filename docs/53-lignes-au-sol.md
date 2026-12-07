@@ -111,12 +111,12 @@ Une ligne peut passer sur une trappe de sol (préfabriqué `floor-hatch`) ou sur
 
 ### 5.1 Entrée dans l'outil
 
-- **Où** : dans le catalogue de « Construire », une section « Marquages » contient l'élément **« Ligne au sol »**. Le choisir met la vue 3D en mode tracé, comme on choisit un objet à poser. Raccourci : `L`.
-- Le curseur devient une pastille de la couleur et de la largeur choisies, plaquée au sol (`hitHorizontal` à la hauteur du sol sous le pointeur). Elle s'aimante à la grille de 5 cm.
+- **Où** (lot L1) : un bouton **« Ligne au sol »** dans la colonne d'outils de la vue 3D, sous Sélection, Déplacer, Tourner et Échelle. Raccourci : `T` (`L` est déjà pris par le verrou). Une ligne n'est pas un objet : elle n'a pas sa place dans le catalogue.
+- Le curseur devient une pastille de la couleur et de la largeur choisies, plaquée au sol. Le point au sol est trouvé par `hitHorizontal`, puis affiné quatre fois avec la hauteur du terrain : rampes, marches d'escalier et marches basses. Il s'aimante au pas de la grille de l'éditeur.
 
 ### 5.2 Barre contextuelle
 
-C'est la barre de docs/24, posée près du tracé en cours. Elle garde les derniers réglages pour la ligne suivante.
+Une barre posée en haut de la vue, visible quand l'outil est actif ou qu'une ligne est choisie. Elle garde les derniers réglages pour la ligne suivante. Sur une ligne choisie, chaque changement est un pas d'annulation. Elle affiche aussi la longueur et le nombre de points, un bouton « Supprimer la ligne », et une ligne d'aide abrégée dont le texte complet est en info-bulle.
 
 - **Couleur** : six pastilles dans une palette fermée, choisie pour le contraste sur les sols du kit.
   - jaune : circulation ;
@@ -130,28 +130,30 @@ C'est la barre de docs/24, posée près du tracé en cours. Elle garde les derni
 - **Largeur** : fine (5 cm), normale (8 cm), large (12 cm). L'inspecteur permet une valeur libre.
 - **Style** : pleine, tirets, double, hachurée.
 - **Flèches** : aucune, dans le sens du tracé, dans les deux sens.
-- **Éviter les meubles** : case cochée par défaut.
+- **Éviter les meubles** : case cochée par défaut (lot L2, absente en L1).
 - **Modèles** en un clic, qui règlent tout ce qui précède : « Circulation », « Danger », « Sortie », « Parcours robot ».
 
 ### 5.3 Gestes
 
 | Geste | Effet |
 |---|---|
-| Clic au sol | Pose une **ancre**. Le tronçon depuis l'ancre précédente est calculé (§ 6) et apparaît aussitôt. |
-| Déplacer le pointeur | Aperçu du tronçon suivant, déjà contourné. |
-| `Maj` maintenu | Tronçon **droit**, sans évitement, aligné sur les axes. `Maj+Alt` : angle libre. |
+| Clic au sol | Pose une **ancre**. En L1, le tronçon depuis l'ancre précédente est **en L** : un seul coude, parallèle aux axes, le long du plus grand côté d'abord. En L2, il sera contourné (§ 6). |
+| Déplacer le pointeur | Aperçu du tronçon suivant (en L2 : déjà contourné). |
+| `Maj` maintenu | Tronçon **droit**, d'angle libre, sans coude ni évitement. |
 | `Retour arrière` | Retire la dernière ancre. |
 | `Entrée` ou double-clic | Termine la ligne. Une seule action d'annulation. |
 | `Échap` | Abandonne la ligne en cours ; un second `Échap` quitte l'outil. |
-| Clic sur une ancre de départ ou de fin d'une autre ligne | Aimant : les deux lignes se rejoignent. |
-| Près d'une ouverture du plan | Aimant au milieu du passage. |
+| Clic sur une ancre de départ ou de fin d'une autre ligne | Aimant : les deux lignes se rejoignent (après L1). |
+| Près d'une ouverture du plan | Aimant au milieu du passage (après L1). |
 
-**Après coup**, l'outil Sélection suffit :
-- Cliquer sur une ligne la sélectionne. Le test se fait sur le plan du sol : distance du point à la ligne inférieure à la demi-largeur plus 3 cm, sans lecture de pixels.
+Le caractère droit ou en L de chaque tronçon n'est pas stocké : il se déduit des points enregistrés (un coude entre deux ancres = tronçon en L). Le format v48 ne change donc pas.
+
+**Après coup**, l'outil Sélection suffit (ou `Maj+clic` dans l'outil Vue) :
+- Cliquer sur une ligne la sélectionne. Le test se fait sur le plan du sol : distance du point à la ligne inférieure à la demi-largeur plus 3 cm, sans lecture de pixels. Un objet visible entre la caméra et la ligne garde la priorité (test de rayon contre ses boîtes).
 - Les poignées ne sont **que sur les ancres**, pas sur chaque coude calculé. Il y en a moins, et chacune a un sens pour l'auteur.
-- Glisser une ancre recalcule les deux tronçons voisins. Cliquer au milieu d'un tronçon y insère une ancre. `Suppr` sur une ancre la retire ; `Suppr` sur la ligne la supprime.
-- Les poignées sont des points dessinés en un appel, présents seulement en édition.
-- L'inspecteur contextuel (docs/34) reprend les réglages de la barre. Il affiche aussi la longueur, le nombre de points et de triangles, et un bouton « Recalculer le contournement ».
+- Glisser une ancre recalcule les deux tronçons voisins. `Alt+clic` sur un tronçon y insère une ancre. `Suppr` retire l'ancre active (la dernière glissée ou insérée) tant que la ligne garde deux ancres, sinon supprime la ligne ; le bouton de la barre supprime toujours la ligne entière.
+- Les poignées sont des carrés tracés avec les guides de l'éditeur (le même appel de dessin que les autres guides), présents seulement en édition.
+- La barre (§ 5.2) tient lieu d'inspecteur en L1. L'inspecteur contextuel (docs/34), avec le nombre de triangles et un bouton « Recalculer le contournement », viendra avec L2.
 
 **Le plan 2D** affiche les lignes en lecture seule en v48, avec un simple trait dans le canvas. L'éditer depuis le plan sera une suite peu coûteuse : ce sont les mêmes ancres.
 
@@ -194,8 +196,8 @@ Le clic est refusé et la pastille devient rouge. Un clic près du bord est dép
 | `rendering/floor-line-mesh.ts` | jeu (chargé à la demande) | Générateur pur, sans Three.js : rubans, tirets, hachures, flèches, relief ; plus tard la découpe sur les supports mobiles |
 | `rendering/floor-lines.ts` | jeu (chargé à la demande) | Maillage Three.js, matériau, morceaux rattachés aux supports |
 | `rendering/floor-lines-loader.ts` | jeu (premier téléchargement) | Chargement à la demande : `player.ts` (avant la visite, via `session.ts`) ; une session le charge si sa salle a des lignes |
-| `content/floor-line-route.ts` | Studio | Obstacles, grille, A\*, simplification |
-| `apps/floor-line-tool.ts` | Studio | Outil 3D, barre contextuelle, poignées, aimants, annulation |
+| `content/floor-line-route.ts` | Studio | Pur : tronçons en L ou droits entre ancres, ancres retrouvées depuis les points, test de clic sur une ligne, insertion, retrait et déplacement d'ancres ; en L2 : obstacles, grille, A\*, simplification |
+| `apps/floor-line-tool.ts` | Studio | Outil 3D, barre contextuelle, poignées, annulation par le commit de l'éditeur ; plus tard les aimants |
 | `content/game-export.ts` | Studio | Retire `anchors` et `avoid` |
 
 **Paquet du jeu** (mesuré au lot L0) :
@@ -205,14 +207,19 @@ Le clic est refusé et la pastille devient rouge. Un clic près du bord est dép
   - le chargeur importé par `player.ts` et `studio-decor.ts` (+0,3 ko) : il est maintenant réexporté par `session.ts` ;
   - `runtime/terrain.ts` importé par le générateur (+0,2 ko) : ses règles sont maintenant passées par la vue (`GroundRules`).
 
-**Studio** : estimé à 5 à 8 ko gz pour L1 et L2.
+**Studio** (mesuré au lot L1) : l'outil et ses tronçons pèsent environ 5,7 ko gz (4,5 + 1,2, compressés séparément). Ils vont dans le module d'édition du Lab, chargé à la demande.
+
+Le premier téléchargement du jeu reste à **394,0 ko gz** (+16 octets dans `session`). Trois essais ont été écartés parce qu'ils faisaient passer le jeu à 394,1 ou 394,3 ko :
+- `import * as terrain` dans l'outil : un objet espace de noms ajouté au bloc partagé ;
+- une icône ajoutée à `icons.ts`, qui est dans le jeu : le SVG est maintenant dans l'outil ;
+- les constantes de `room.ts` (`ROUTE_COLORS`, `routeSchema`…) importées par l'outil : chaque export de plus coûte des octets au bloc `room` du jeu. L'outil n'en importe que les types, et une copie de `ROUTE_LIMITS` est vérifiée par un test.
 
 ## 8. Lots, tests et qualification
 
 | Lot | Contenu | Tests |
 |---|---|---|
 | **L0** ✅ | Schéma v48 et migration, générateur avec relief (rampes, escaliers, marches), rendu en jeu et en édition, export, scène de qualification | Unitaires du générateur (triangles par style, onglets, continuité des tirets, déterminisme), schéma et migration, export sans ancres ; navigateur : une salle JSON avec des lignes, 1 appel de dessin compté |
-| **L1** | Outil 3D : ancres, tronçons droits, barre, poignées, annulation, sélection | Navigateur : tracer 3 ancres puis Entrée, déplacer une ancre, insérer, supprimer, annuler et rétablir |
+| **L1** ✅ | Outil 3D : ancres, tronçons en L ou droits, barre, poignées, annulation, sélection | Unitaires des tronçons et ancres ; navigateur : choisir la couleur, tracer 3 ancres puis Entrée, glisser une ancre, recolorer, annuler deux fois, `Suppr` sur l'ancre, supprimer la ligne, `Échap` |
 | **L2** | Évitement : obstacles, A\*, aperçu, recalcul quand un meuble bouge, avertissement | Unitaires : contourne une boîte, passe par une porte, aucun chemin, nombre de virages minimal, temps sur 20 × 20 m sous 10 ms en Node ; navigateur : déplacer un meuble recalcule la ligne |
 | **L3** | Supports mobiles (trappes) | Unitaires du découpage ; navigateur : la trappe s'ouvre et le morceau bascule avec elle |
 | **L4** | Affichage dans le plan 2D, ligne « tracés » dans le Resource Monitor | Unitaires et navigateur |

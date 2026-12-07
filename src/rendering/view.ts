@@ -257,7 +257,7 @@ export class View {
   private changes = 0;
   /** Floor lines of the level (docs/53): one mesh, rebuilt in edit mode when a route or the ground changes. */
   private lines: T.Mesh | undefined;
-  private routes: NonNullable<World['room']['routes']> = [];
+  private routes: Readonly<NonNullable<World['room']['routes']>> = [];
   /** The entities as authored (and as edited in edit mode): the ground the lines are painted on. */
   private readonly lineEntities = new Map<string, Entity>();
   private linesDirty = false;
@@ -1286,7 +1286,7 @@ export class View {
   }
 
   /** Replaces the routes of the level (an edit, or their module just loaded): drawn at the next frame. */
-  setRoutes(routes: NonNullable<World['room']['routes']>) {
+  setRoutes(routes: Readonly<NonNullable<World['room']['routes']>>) {
     if (this.disposed) return;
     this.routes = routes;
     this.linesDirty = true;

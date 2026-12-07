@@ -1,6 +1,6 @@
 # ADR 0107 — Tracés et lignes au sol : chemin calculé dans le Studio, rubans dans le jeu
 
-Date : 2026-12-07. Statut : **accepté**. Lot L0 implémenté et testé (unitaire, navigateur en rendu logiciel), non qualifié sur matériel ; L1 à L4 à faire. Étude : [docs/53](../53-lignes-au-sol.md).
+Date : 2026-12-07. Statut : **accepté**. Lots L0 et L1 implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; L2 à L4 à faire. Étude : [docs/53](../53-lignes-au-sol.md).
 
 ## Contexte
 
@@ -27,9 +27,10 @@ Contraintes : docs/03 (20 i/s, vieux PC, appels de dessin comptés), budget du p
    - Plafond : 4 000 triangles, **le même dans tous les profils**.
    - Le module est importé à la demande, seulement si le niveau a des tracés.
 4. **Palette fermée de six couleurs**, plus le hachuré jaune et noir. Pas de couleur libre : le contraste reste garanti, et un test de lisibilité restera possible.
-5. **L'outil vit dans la vue 3D de « Construire »** (élément « Ligne au sol » du catalogue, raccourci `L`).
-   - Gestes de l'outil Murs : clic pour une ancre, Entrée pour terminer, Échap pour abandonner, Retour arrière pour retirer la dernière ancre ; `Maj` donne un tronçon droit.
-   - La barre contextuelle de docs/24 porte les réglages.
+5. **L'outil vit dans la vue 3D de « Construire »**, comme outil de la colonne d'outils (« Ligne au sol », raccourci `T`), et non dans le catalogue : une ligne n'est pas un objet, et `L` est déjà le verrou.
+   - Gestes de l'outil Murs : clic pour une ancre, Entrée ou double-clic pour terminer, Échap pour abandonner, Retour arrière pour retirer la dernière ancre ; `Maj` donne un tronçon droit.
+   - Sans `Maj`, un tronçon est en L (un coude, parallèle aux axes) jusqu'à l'évitement de L2. Le caractère droit ou en L se déduit des points enregistrés : rien de plus dans le format.
+   - Une barre en haut de la vue porte les réglages. Toute modification passe par le commit de l'éditeur : un pas d'annulation par ligne terminée, par ancre glissée, par réglage changé.
    - Les poignées ne sont que sur les ancres.
 
 ## Conséquences
@@ -39,6 +40,7 @@ Contraintes : docs/03 (20 i/s, vieux PC, appels de dessin comptés), budget du p
 - **Relief** (décidé avec l'auteur) : une ligne suit les rampes, les escaliers (marche et contremarche) et les marches basses, selon les règles du robot (`runtime/terrain.ts`), que la vue passe au générateur. Un escalier de 5 marches coûte 20 triangles.
 - Une ligne ne bouge pas quand un meuble est poussé en jeu : elle est peinte. Dans le Studio, déplacer un meuble relance le calcul des tronçons évités qui le croisent, dans la même action d'annulation.
 - Les câbles et tuyaux réutiliseront le schéma, les ancres, les aimants et l'outil. Seuls leur générateur et leur calcul d'itinéraire en 3D seront nouveaux.
+- L'outil (L1) pèse environ 5,7 ko gz dans le module d'édition du Lab, chargé à la demande. Il n'importe de `room.ts` que des types, pour ne pas ajouter d'exports au bloc `room` du jeu : le jeu reste à 394,0 ko gz.
 - Les chiffres de docs/53 sont des estimations. Le lot L0 les remplace par des mesures sur la scène de qualification, avant tout réglage de plafond.
 
 ## Alternatives écartées
