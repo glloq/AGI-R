@@ -1,5 +1,5 @@
 /**
- * Cost of the movement physics (ADR 0129), per fixed tick, without WebGL nor DOM. Each situation
+ * Cost of the movement physics (ADR 0132), per fixed tick, without WebGL nor DOM. Each situation
  * is the same input script (throttle and steering as a function of the tick) played on a world;
  * every tick is timed on its own, so that the 95th centile is read as well as the mean. Reported
  * per situation: mean and p95 (minimum of several runs), bytes allocated per tick, ground queries
@@ -7,7 +7,7 @@
  *
  * Situations:
  * - « béton » : an empty 12 × 12 m room, no `physics` anywhere (the path of every room made before
- *   v55): at rest, driving;
+ *   v60): at rest, driving;
  * - « béton déclaré » : the same floor declared `concrete` (a room with `physics`, on the
  *   reference surface): the cost of having materials without leaving the legacy path;
  * - « huile » : the same script on oily metal (skids at every turn);

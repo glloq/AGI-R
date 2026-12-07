@@ -367,7 +367,7 @@ export class LowPolyRobot {
       this.previous = { position: [position[0], position[1], position[2]], heading, spin };
       return;
     }
-    // `spin` (ADR 0129): the way the tracks ran without the robot following (slipping, pressing on a wall).
+    // `spin` (ADR 0132): the way the tracks ran without the robot following (slipping, pressing on a wall).
     const forward = -Math.sin(heading) * (position[0] - last.position[0]) - Math.cos(heading) * (position[2] - last.position[2]) + (spin - last.spin);
     const turn = Math.atan2(Math.sin(heading - last.heading), Math.cos(heading - last.heading));
     // The pose kept for the next image, in the same object.

@@ -169,7 +169,7 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
     return {
       id: freeId(room, asset), label: info.label, position: [x, raised[asset] ?? info.size[1] / 2, z], size: [...info.size],
       color: kitColors[asset] ?? '#7d8f99', solid, model: asset, ...(colliders ? { colliders } : {}),
-      // Its physical material comes with it (v55): a metal platform, a wooden crate.
+      // Its physical material comes with it (v60): a metal platform, a wooden crate.
       ...(solid && kitPhysics[asset] ? { physics: { material: kitPhysics[asset] } } : {}),
     } as Entity;
   }

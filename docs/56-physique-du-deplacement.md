@@ -1,6 +1,6 @@
-# 54 — Physique du déplacement et vivacité de R‑01 (lots PHY‑01 à PHY‑11)
+# 56 — Physique du déplacement et vivacité de R‑01 (lots PHY‑01 à PHY‑11)
 
-Date : 2026-12-07. Décisions : [ADR 0129](adr/0129-physique-du-deplacement.md) (architecture), [ADR 0130](adr/0130-plafond-du-jeu-physique.md) (plafond du jeu, **à confirmer**). Suite de l'[ADR 0086](adr/0086-poussee-au-contact.md) (poussée au contact). Contrat de performance : [docs/03](03-performance.md).
+Date : 2026-12-07. Décisions : [ADR 0132](adr/0132-physique-du-deplacement.md) (architecture), [ADR 0133](adr/0133-plafond-du-jeu-physique.md) (plafond du jeu, appliqué à la fusion sur `main`). Numéros pris à la fusion : sur la branche ce document était le 54, le schéma le v55, les ADR 0129 et 0130. Suite de l'[ADR 0086](adr/0086-poussee-au-contact.md) (poussée au contact). Contrat de performance : [docs/03](03-performance.md).
 
 **État : implémenté, testé (unitaire, intégration, navigateur en rendu logiciel), mesuré sous Node sur la machine de développement. Non qualifié sur matériel.**
 
@@ -120,7 +120,7 @@ Le compact est stable, lent à basculer et fort ; l'humanoïde est expressif, gl
 
 ## 7. Matériaux physiques (PHY‑01)
 
-Schéma **v55** : `entity.physics`, optionnel. Indépendant du matériau graphique.
+Schéma **v60** : `entity.physics`, optionnel. Indépendant du matériau graphique.
 
 | Preset | Adhérence | Friction | Résistance | Amortissement | Rugosité |
 |---|---|---|---|---|---|
@@ -255,7 +255,7 @@ Toute la chaîne tient en 2 à 9 µs par image, soit moins de 0,02 % d'une image
 
 ## 12. Déterminisme et compatibilité (PHY‑09)
 
-- **Schéma v55**, migration v54 → v55 sans transformation ; paquet du jeu régénéré.
+- **Schéma v60**, migration v59 → v60 sans transformation ; paquet du jeu régénéré.
 - **Instantané** : `drive.slip`, `blockMotion`, `balance`, `push`, tous optionnels. Un instantané d'avant se charge tel quel ; `load` relit le sol sous le robot.
 - **Empreintes de `bench:sim`** : 416 couples scène × mode ; **407 identiques**. Les 9 autres sont `bureaux`, `plateformes` et `elevators` dans les trois modes de conduite : le trajet du banc y passe par des rampes et des bords, où le comportement change à dessein (§ 3, § 4). Tous les états au repos sont identiques.
 - Vérifiés par les tests existants, inchangés : batterie, capteurs, plaques de poids, optique, terminaux, campagne, animations, réactions.
@@ -274,7 +274,7 @@ Trois séries de trois passes par état, alternées, minimum par scène. Le brui
 
 ### 13.3 Poids du jeu
 
-JavaScript initial : 403,5 → **409,4 ko gz** (+5,9 ko). Voir [ADR 0130](adr/0130-plafond-du-jeu-physique.md).
+JavaScript initial : 403,5 → 409,4 ko gz sur la branche (+5,9 ko) ; après les passes d'optimisation et la fusion avec `main` : 404,1 → **410,5 ko gz** (+6,4 ko), plafond 411. Voir [ADR 0133](adr/0133-plafond-du-jeu-physique.md).
 
 ## 14. Scène de qualification (PHY‑10)
 
@@ -310,6 +310,6 @@ Objectifs : pousser le bloc léger sur sa plaque ; atteindre l'interrupteur du p
 |---|---|
 | **Réutilisé** | collisions par boîtes et couches du registre ; `groundAt` ; suspension visuelle et ses ressorts ; pose d'humeur et réactions `fear`, `surprise` ; `PushBlocks`, pas de E, empilement, `PushedShadows` ; convoyeurs et ascenseurs ; instantanés et empreintes ; couches de débogage ; Resource Monitor ; « Config Mesh » |
 | **Amélioré** | `TrackedDrive` (moteur et sol séparés) ; contact au sol (corps porteur nommé) ; chute au bord ; rampes (vitesse, glissade) ; `trackSamples` (cache) ; modes du robot (profil de conduite) ; crampons (patinage) |
-| **Ajouté** | matériaux physiques v55 ; équilibre au bord ; `DriveFeel` ; dynamique des blocs (masse, inertie, gravité, pente, sommeil) ; section « Propriétés physiques » ; sonde et couche de diagnostic ; scène « physique » ; banc `bench:physics` |
+| **Ajouté** | matériaux physiques v60 ; équilibre au bord ; `DriveFeel` ; dynamique des blocs (masse, inertie, gravité, pente, sommeil) ; section « Propriétés physiques » ; sonde et couche de diagnostic ; scène « physique » ; banc `bench:physics` |
 | **Écarté** | moteur physique générique ; restitution ; pente maximale par mode ; renversement, rotation et poussée en chaîne des blocs ; grille spatiale ; chargement à la demande de la dynamique des blocs |
 | **Restant à qualifier** | mesure sur un vrai PC ancien (B03, B06 avec et sans matériaux) ; ressenti manette en main des constantes (`TRACTION`, délais de bascule, amplitudes) ; Firefox ; salles de campagne utilisant des matériaux (aucune aujourd'hui) ; vrais vides sous `BASE_FLOOR` |

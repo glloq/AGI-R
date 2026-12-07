@@ -5,7 +5,7 @@ import { roomSchema } from './room-migrations';
 type Vec3 = [number, number, number];
 
 /**
- * Physique du déplacement (ADR 0129): the qualification scene of the kinematic movement, twenty
+ * Physique du déplacement (ADR 0132): the qualification scene of the kinematic movement, twenty
  * stations in one 12 × 12 m room. Nothing here is special to the runtime: materials, masses and
  * dynamics are the `physics` of ordinary entities.
  *

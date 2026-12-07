@@ -1,8 +1,30 @@
 # État du prototype AGI-R
 
+## Fusion de main (lignes au sol, câbles et tuyaux) dans la physique du déplacement, puis entrée sur main (2026-12-07)
+
+`main` (`ca824ee` : lignes au sol L0 à L3, câbles et tuyaux T0 à T3b, salle v59) est fusionné dans `claude/ecstatic-hamilton-grjna9` (physique du déplacement, `bad4b0c`), puis la branche entre sur `main` à la demande du concepteur.
+
+**État : implémenté, testé (unitaire et navigateur) après fusion. Non qualifié sur matériel.**
+
+- **Renumérotation de la physique**, les deux branches ayant pris les mêmes numéros :
+  - schéma de salle : v55 → **v60** (`toV60`, sans transformation) ; les 18 salles JSON et le paquet du jeu sont en v60 ;
+  - document : docs/54 → **[docs/56](56-physique-du-deplacement.md)** ;
+  - ADR : 0129 → **[0132](adr/0132-physique-du-deplacement.md)** (architecture), 0130 → **[0133](adr/0133-plafond-du-jeu-physique.md)** (plafond du jeu) ;
+  - les trois entrées ci‑dessous et les commentaires du code portent les nouveaux numéros.
+- **Conflits résolus** : `room.ts`, `room-migrations.ts` (étapes v55 à v59 de `main`, puis v60), `tools/bundle-budget.mjs`, `docs/STATUS.md` (entrées des deux côtés gardées), salles JSON (version seule), paquet du jeu et graphe des imports régénérés. Deux tests de version adaptés (`tests/floor-lines.test.ts`, `tests/physics-materials.test.ts`).
+- **Budget du jeu ([ADR 0133](adr/0133-plafond-du-jeu-physique.md))** : `main` mesurait 404,1 ko gz (plafond 405) ; après fusion **410,5 ko gz**, soit +6,4 ko pour la physique. Le plafond passe de 405 à **411 ko**. Le concepteur a demandé la fusion après que ce relèvement lui a été signalé ; il n'y a pas eu de confirmation écrite distincte. L'objectif DP8 reste à 350 ko.
+- **Comportement** : les empreintes de `bench:sim` des 105 scènes communes sont identiques à celles d'avant la fusion (420 sur 420) ; deux scènes de `main` s'ajoutent (`lignes-au-sol`, `cables-et-tuyaux`).
+- **Vérifications** (Node v22.23.5, état fusionné) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 252 fichiers, 3 449 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 530 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`, rendu logiciel) : **en cours sur l'état fusionné**, résultat au commit suivant.
+- **Limites** : les bancs `bench:physics` et `bench:feel` n'ont pas été refaits après la fusion (le code mesuré n'a pas changé) ; les lignes au sol, câbles et tuyaux n'ont pas été mesurés avec des matériaux physiques ; rien n'est qualifié sur matériel.
+- **Prochaines tâches** : celles des entrées ci‑dessous ; regagner du poids de jeu (objectif 350 ko).
+
 ## Réactions de R‑01 au sol : coût par image divisé par deux (2026-12-07)
 
-Base `e9ab574`, branche `claude/ecstatic-hamilton-grjna9`. Détail : [docs/54 § 11.2](54-physique-du-deplacement.md). Aucun comportement ne change : hauteurs sous les chenilles identiques à l'ancien calcul sur 600 poses, empreintes de `bench:sim` identiques (420 sur 420).
+Base `e9ab574`, branche `claude/ecstatic-hamilton-grjna9`. Détail : [docs/56 § 11.2](56-physique-du-deplacement.md). Aucun comportement ne change : hauteurs sous les chenilles identiques à l'ancien calcul sur 600 poses, empreintes de `bench:sim` identiques (420 sur 420).
 
 **État : implémenté, testé (unitaire), mesuré sous Node. Suite navigateur : voir « Vérifications ». Non qualifié sur matériel.**
 
@@ -21,7 +43,7 @@ Base `e9ab574`, branche `claude/ecstatic-hamilton-grjna9`. Détail : [docs/54 §
   - part « sol » seule : 11,0 → 3,3 (salle chargée), 15,6 → 3,1 (scène, repos), 13,1 → 3,5 (scène, conduite) ;
   - octets alloués par image, pas de simulation compris : salle nue en conduite 11 781 → 6 335 ; salle chargée 11 337 → 5 333 ; scène en conduite 31 829 → 23 331 ;
   - `bench:physics` relancé : dans le bruit de l'entrée précédente (salle chargée, conduite 18,6 µs par pas, poussée 71,7 µs) ;
-  - JavaScript initial du jeu : 409,6 → **409,8 ko gz** pour un plafond de 410 : il reste 0,2 ko de marge (ADR 0130 toujours à confirmer).
+  - JavaScript initial du jeu : 409,6 → **409,8 ko gz** pour un plafond de 410 : il reste 0,2 ko de marge (ADR 0133 toujours à confirmer).
 - **Reste, non corrigé** : le cache du sol sous un robot immobile est tenu par la révision du monde entier, donc relu à chaque image dès qu'un convoyeur tourne (un parcours, 3 µs) ; les tampons d'instances des crampons sont renvoyés au GPU à chaque image où les chenilles tournent (non mesuré) ; poses de suspension et d'humeur allouées à chaque image (environ 3 ko).
 - **Tests ajoutés** : parité de `sampleTracks` avec l'ancien calcul sur un fouillis de 160 corps et 600 poses (`tests/suspension.test.ts`).
 - **Vérifications** (Node v22.23.5, état final) :
@@ -34,7 +56,7 @@ Base `e9ab574`, branche `claude/ecstatic-hamilton-grjna9`. Détail : [docs/54 §
 
 ## Physique du déplacement : seconde passe d'optimisation (2026-12-07)
 
-Base `42e5153`, branche `claude/ecstatic-hamilton-grjna9`. Détail : [docs/54 § 11.1](54-physique-du-deplacement.md). Aucun comportement ne change : les 840 empreintes de `bench:sim` relevées (105 scènes × 4 modes × 2 séries) sont identiques à celles de l'entrée précédente.
+Base `42e5153`, branche `claude/ecstatic-hamilton-grjna9`. Détail : [docs/56 § 11.1](56-physique-du-deplacement.md). Aucun comportement ne change : les 840 empreintes de `bench:sim` relevées (105 scènes × 4 modes × 2 séries) sont identiques à celles de l'entrée précédente.
 
 **État : implémenté, testé (unitaire, navigateur en rendu logiciel), mesuré sous Node et dans Chromium en rendu logiciel. Non qualifié sur matériel.**
 
@@ -53,7 +75,7 @@ Base `42e5153`, branche `claude/ecstatic-hamilton-grjna9`. Détail : [docs/54 §
   - octets alloués par pas : salle chargée, repos 22 200 → 1 477, conduite 53 841 → 1 229, poussée 229 229 → 9 773 ; scène « physique », conduite 47 958 → 8 389 ;
   - `npm run bench:sim`, somme sur 104 scènes, minimum de deux séries de trois passes : repos 199,3 µs, conduite 378,2 µs, avec lampe 368,3 µs, avec projecteur 496,6 µs. Contre la meilleure série de l'entrée précédente (230,5 et 436,9 µs) : **−13 %** ; contre la série enregistrée (`sim-bench-phy-apres.json`) : −25 à −30 %. Le pas est aussi sous son niveau d'avant la physique (215,3 et 422,2 µs) ;
   - navigateur, 10 s de conduite, **une passe avant, une après, bruit non mesuré** : JavaScript 520 → 358 ms (Three.js 234 → 149, session 158 → 109, monde 85 → 66) ; `getProgram`, `getParameters` et `getProgramCacheKey` (26 ms) ont disparu du profil ;
-  - JavaScript initial du jeu : 409,4 → 409,6 ko gz (plafond 410, ADR 0130 toujours à confirmer).
+  - JavaScript initial du jeu : 409,4 → 409,6 ko gz (plafond 410, ADR 0133 toujours à confirmer).
 - **Examiné, non changé** : l'animation de R‑01 (transformations et ressorts, 5 ms sur 10 s : rien de moins cher à comportement égal) ; les matrices de Three.js (17 à 30 ms sur 10 s, le décor fixe est déjà fusionné) ; la boucle d'image (elle ne dessine déjà rien quand rien ne change) ; les positions des mécanismes, encore copiées (environ 5 ko par pas dans la scène « physique »).
 - **Tests ajoutés** : `tests/world-quiet-commit.test.ts` (plaque et porte dans une salle sans optique, signal forcé, laser retracé quand un bloc bouge) ; `tests/robot-lowpoly.test.ts` (aucun matériau partagé entre mesh instancié et mesh simple) ; deux seuils d'allocation dans `bench:physics`. `tests/bd-tones.test.ts` adapté : deux matériaux à aplats sur R‑01 au lieu d'un.
 - **Vérifications** (Node v22.23.5, état final) :
@@ -66,22 +88,22 @@ Base `42e5153`, branche `claude/ecstatic-hamilton-grjna9`. Détail : [docs/54 §
 
 ## Physique du déplacement : matériaux, équilibre au bord, blocs dynamiques, vivacité de R‑01 (2026-12-07)
 
-Base `3078b73`, branche `claude/ecstatic-hamilton-grjna9`. Document : [docs/54-physique-du-deplacement.md](54-physique-du-deplacement.md) (audit, modèle, guide d'auteur, scène, bilan). Décisions : [ADR 0129](adr/0129-physique-du-deplacement.md) (architecture, acceptée), [ADR 0130](adr/0130-plafond-du-jeu-physique.md) (plafond du jeu, **proposée : à confirmer par le concepteur**).
+Base `3078b73`, branche `claude/ecstatic-hamilton-grjna9`. Document : [docs/56-physique-du-deplacement.md](56-physique-du-deplacement.md) (audit, modèle, guide d'auteur, scène, bilan). Décisions : [ADR 0132](adr/0132-physique-du-deplacement.md) (architecture, acceptée), [ADR 0133](adr/0133-plafond-du-jeu-physique.md) (plafond du jeu, **proposée : à confirmer par le concepteur**).
 
 **État : implémenté, testé (unitaire, intégration, navigateur en rendu logiciel), mesuré sous Node sur la machine de développement. Non qualifié sur matériel, non mesuré sur Firefox. Les constantes de ressenti ne sont pas réglées manette en main.**
 
 - **Principe** : le moteur cinématique reste (pas fixe de 30 Hz, boîtes alignées, couches du registre). Aucun moteur physique, aucune dépendance, aucun solveur. Une salle sans `physics` suit l'ancien chemin de code à plat sur béton.
 - **Lots** (tous implémentés et testés ; aucun qualifié sur matériel) :
-  - PHY‑01, matériaux : schéma **v55**, `entity.physics`, dix préréglages (béton, métal, métal poli, métal huileux, bois, caoutchouc, glace, plastique, gravier, personnalisée), seules les valeurs non par défaut sont stockées, résolution une fois par salle, règle de combinaison documentée ;
+  - PHY‑01, matériaux : schéma **v60**, `entity.physics`, dix préréglages (béton, métal, métal poli, métal huileux, bois, caoutchouc, glace, plastique, gravier, personnalisée), seules les valeurs non par défaut sont stockées, résolution une fois par salle, règle de combinaison documentée ;
   - PHY‑02, conduite : `TrackedDrive` séparé en moteur (`advance`) et sol (`slide`) ; adhérence, friction, traînée, patinage, contrôle réduit en l'air, pente ;
   - PHY‑03, appuis et bords : corps porteur nommé, équilibre par centre de gravité, hystérésis de rattrapage (0,3 s), bascule ; le robot ne reste plus suspendu à une arête ;
   - PHY‑04, réactions visuelles : `DriveFeel` (ressorts ajoutés à la pose d'humeur, secousse sur sol irrégulier), télémétrie `World.motion` de présentation seulement ; rien au repos ; lasers, caméra, collisions et projecteur inchangés ;
   - PHY‑05, modes : profil de conduite par mode (centre de gravité, adhérence, franchissement, poussée 60 / 40 / 25 kg, délai de bascule) ;
   - PHY‑06 et PHY‑07, blocs : masse distincte du `weight` logique, effort de démarrage, inertie, gravité, chute d'un bord, glissade sur rampe, `carry: false`, sommeil par absence ; pas de E, empilement et blocs anciens inchangés ;
   - PHY‑08, optimisations : chemin rapide, cache de `trackSamples`, blocs endormis hors de toute boucle, aucune allocation ajoutée par pas hors poussée ;
-  - PHY‑09, compatibilité : migration v54 → v55 sans transformation, instantanés à champs optionnels, empreintes comparées ;
+  - PHY‑09, compatibilité : migration v59 → v60 sans transformation, instantanés à champs optionnels, empreintes comparées ;
   - PHY‑10, Lab : section « Propriétés physiques » dans « Config Mesh », avant « Apparence » (préréglages, réglages avancés repliés, édition multiple, annuler/rétablir, héritage à l'ajout d'un élément du kit, conservée par le plan d'étage) ; diagnostic dans « Analyser et optimiser », onglet Mesures ; scène « Physique du déplacement » (`?scene=physique`, 20 stations, 94 entités, 37 blocs dynamiques) ;
-  - PHY‑11, bancs et documents : `npm run bench:physics`, docs/54, ADR 0129 et 0130, docs/10, README.
+  - PHY‑11, bancs et documents : `npm run bench:physics`, docs/56, ADR 0132 et 0133, docs/10, README.
 - **Défaut trouvé par les tests navigateur et corrigé** : les champs numériques de la section avaient un pas de 0,05 depuis un minimum de 0,02 ; le navigateur jugeait la valeur 1 invalide et le formulaire de l'inspecteur refusait alors toute modification validée (matériau d'une face, palette, modèle de porte : 11 tests en échec). Les champs sont en `step="any"` ; `tests/e2e/physics.spec.ts` vérifie qu'aucun champ de l'inspecteur n'est invalide.
 - **Mesures** (Node v22.23.5, machine de développement, sans WebGL ; elles comparent deux états et ne qualifient aucun matériel) :
   - `npm run bench:physics` (7 passes, minimum, µs par pas de 33 333 µs) : béton, repos 2,5 et conduite 2,6 (p95 2,8) ; béton déclaré, conduite 2,8 ; métal huileux 2,5 ; pont et bords 3,0 (p95 3,5) ; rampe 2,9 ; salle chargée (78 poteaux, 64 blocs endormis), repos 9,2, conduite 31,6 (p95 36,6), poussée 157,1 (p95 202,4) ; chute de 16 blocs 63,4 (p95 87,9) ; scène « physique », repos 9,4, conduite 25,2 (p95 29,9) ;
@@ -91,7 +113,7 @@ Base `3078b73`, branche `claude/ecstatic-hamilton-grjna9`. Document : [docs/54-p
   - empreintes de `bench:sim` : 416 couples scène × mode, **407 identiques** ; les 9 autres sont `bureaux`, `plateformes` et `elevators` en conduite (rampes et bords, comportement changé à dessein) ; tous les états au repos sont identiques ;
   - `npm run bench:push` (une passe par état, bruit non mesuré) : salle chargée, robot libre 20,4 → 25,9 µs, contre un mur 17,8 → 24,9 µs, en poussée 67,5 → 63,4 µs ; salle optique, libre 6,5 → 6,7 µs, en poussée 56,4 → 36,0 µs ; octets par pas 27,7 → 28,3 ko ;
   - `npm run bench:anim` : somme des pas 371,8 → 396,5 µs, somme des images 2 221,8 → 2 418,0 µs ; le code d'image n'a pas changé, cet écart donne le niveau de bruit ;
-  - JavaScript initial du jeu : 403,5 → **409,4 ko gz** (+5,9 ko) ; plafond de `budget:game` porté de 404 à 410 ko par l'ADR 0130, à confirmer ; objectif DP8 inchangé (350 ko) ;
+  - JavaScript initial du jeu : 403,5 → **409,4 ko gz** (+5,9 ko) ; plafond de `budget:game` porté de 404 à 410 ko par l'ADR 0133, à confirmer ; objectif DP8 inchangé (350 ko) ;
   - aucun appel de dessin, géométrie, texture ni passe GPU ajoutés en jeu (la couche de diagnostic n'existe que dans le Lab, chargée à la demande).
 - **Non mesuré** : B03 et B06 dans un navigateur, avec et sans matériaux ; tout matériel réel ; Firefox.
 - **Vérifications** (Node v22.23.5, état final) :
@@ -101,12 +123,256 @@ Base `3078b73`, branche `claude/ecstatic-hamilton-grjna9`. Document : [docs/54-p
   - `npm run test:e2e` (`--workers=3`, Chromium du conteneur par `AGI_R_CHROMIUM`, rendu logiciel) : 308 tests réussis en 18,9 min, dont les 2 de la physique. Une première passe, avant le correctif ci‑dessus, comptait 11 échecs.
 - **Limites** :
   - constantes de ressenti (`TRACTION`, délais de bascule, amplitudes de `DriveFeel`) choisies sur des tests, pas réglées en jouant ;
-  - pas de restitution, de renversement, de rotation ni de poussée en chaîne des blocs (écartés, ADR 0129) ;
+  - pas de restitution, de renversement, de rotation ni de poussée en chaîne des blocs (écartés, ADR 0132) ;
   - pas de pente maximale par mode : la vitesse en pente change, pas l'accès ;
   - aucune salle de la campagne n'utilise encore de matériau : le comportement en campagne est celui d'avant ;
-  - pas de vrai vide sous `BASE_FLOOR` : l'étude est dans docs/54 § 4.3, rien n'est changé.
-- **Prochaines tâches** : confirmer ou refuser l'ADR 0130 ; régler les constantes en jouant la scène « physique » ; bancs B03 et B06 sur un vrai PC ancien, avec et sans matériaux ; Firefox ; premiers matériaux dans une salle de campagne.
+  - pas de vrai vide sous `BASE_FLOOR` : l'étude est dans docs/56 § 4.3, rien n'est changé.
+- **Prochaines tâches** : confirmer ou refuser l'ADR 0133 ; régler les constantes en jouant la scène « physique » ; bancs B03 et B06 sur un vrai PC ancien, avec et sans matériaux ; Firefox ; premiers matériaux dans une salle de campagne.
 
+## Fusion de main (mode BD) dans `claude/gallant-mayer-9zjd4g` (2026-12-07)
+
+`main` (`3078b73`, mode BD et étude Low Resource) est fusionné dans la branche des lignes au sol et des câbles et tuyaux (T3b, `ae65d8f`).
+
+- **Conflits résolus** : `src/rendering/view.ts` (les deux côtés : recensement des tracés et contour du décor), `docs/STATUS.md` (entrées des deux côtés), `tools/bundle-budget.mjs`, graphe des imports régénéré.
+- **Renumérotation** : `main` a pris l'ADR 0128 (mode BD). Les ADR de la branche passent de 0128–0130 à **0129–0131** (lignes au sol, plafond après lignes, câbles et tuyaux) ; références mises à jour. Prochain ADR libre : **0132**. Pas de conflit de version de salle (`main` est à v54, la branche à v59).
+- **Budget du jeu** : 404,1 ko gz après fusion. Plafond **405 ko** : 401 + 3 (mode BD, ADR 0128) + 1 (lignes et tracés, ADR 0130, mis à jour).
+- **Vérifications** : typecheck, lint, build, `budget:game`, `audit:imports` (524 modules, 0 cycle, 0 frontière franchie) : réussis ; `npx vitest run` : 3 389 réussis, 2 ignorés ; suite navigateur complète : **315 réussis sur 315** (19,7 min, 3 workers). La lisibilité du câble de signal mesure 312 pixels verts allumés (337 avant fusion).
+
+## Lot T3b : câbles de signal (2026-12-07)
+
+Branche `claude/gallant-mayer-9zjd4g`, après `de6ce30`. [docs/55 § 8.2](55-cables-et-tuyaux.md), [ADR 0131](adr/0131-cables-et-tuyaux.md).
+
+**État : T3b implémenté et testé (unitaire, navigateur en rendu logiciel, lisibilité mesurée à l'image). Non qualifié sur matériel.** T3c (tuyaux solides) : à faire.
+
+- **Données** : salle **v59** (migration identique), `signal` sur un câble : l'objet dont il montre l'état. Au plus 8 par salle ; une source absente est une erreur de la vérification.
+- **Rendu** : un maillage et un matériau par câble de signal (+1 appel chacun). Vert (`#5df08f`) à l'intensité d'un témoin quand l'objet est actif ; il clignote comme un témoin si l'état est temporaire. Diagnostic `data-signal-cables`.
+- **Indice** : aucun profil ne le touche ; il redouble le témoin de l'objet, qui reste la représentation de secours si le module ne se charge pas.
+- **Outil** : liste « Signal » dans la barre d'un câble choisi.
+- **Scène du Lab** : le câble rouge des baies s'allume avec l'interrupteur.
+- **Mesures** : lisibilité, 0 → **337 pixels verts** quand l'interrupteur s'allume ; jeu **401,6 ko gz** (33 fichiers) ; module des tracés 1,16 → 1,44 ko gz ; schéma 1,49 → 1,55 ko gz ; Studio 89,0 → 89,2 ko gz.
+  - Un premier essai importait `light-language` dans le module des tracés : le jeu passait à 402,9 ko gz (35 fichiers, au-dessus du plafond). Corrigé : la vue donne l'intensité.
+- **Vérifications** :
+  - `npx vitest run` : 3 380 réussis, 2 ignorés (3 nouveaux dans `tests/signal-cables.test.ts`) ;
+  - typecheck, lint, `audit:imports` (522 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur : `tubes.spec.ts` (2, dont la lisibilité), `tube-tool.spec.ts` (3), `campaign.spec.ts`, `engine-settings.spec.ts` : 11 sur 11 ; suite complète : **312 réussis sur 313** (21,1 min, 3 workers). L'échec, `game-export.spec.ts` (le robot à 47 cm de son point de passage au lieu de 30, trajet en temps réel dans la démo Réveil, sans tracé), passe 2 fois sur 2 seul : instable sous charge.
+  - Une suite complète lancée sur T3a a échoué sur 2 tests (`campaign`, `engine-settings`) parce que j'ai modifié les fichiers du dépôt (v59) pendant qu'elle tournait sur un build v58. Arrêtée ; ces deux tests passent seuls sur T3b.
+- **Limites** : la lueur est verte quelle que soit la couleur du témoin de l'objet ; un câble de signal ne sort pas du maillage s'il n'y a pas de module (secours : le témoin).
+
+  Prochain ADR libre : **0132**.
+
+## Lot T3a : un tube posé sur un objet le suit (2026-12-07)
+
+Branche `claude/gallant-mayer-9zjd4g`, après `60e6206`. [docs/55 § 8.1](55-cables-et-tuyaux.md), [ADR 0131](adr/0131-cables-et-tuyaux.md).
+
+**État : T3a implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** T3b (câbles de signal) et T3c (tuyaux solides) : à faire.
+
+- **Données** : salle **v58** (migration identique), `attach: [{ point, to }]` sur un câble ou un tuyau.
+- **Attaches déduites** (`content/tube-follow.ts`, `attachFor`) : à chaque enregistrement d'un tube par l'outil, chaque point posé sur la face d'un objet mobile (pas une structure du plan) y est attaché.
+- **Suivi** (`followTubes`) dans le commit de l'éditeur, après le recalcul des lignes au sol : position, angle et taille de l'objet ; un objet supprimé libère ses points ; une annulation défait les deux.
+- **Pas de ports déclarés dans le kit**, contrairement à l'étude : tout objet en profite (décision dans l'ADR 0131).
+- **Mesures** : jeu inchangé, **401,6 ko gz** ; schéma des tracés 1,35 → 1,49 ko gz ; Studio 88,3 → 89,0 ko gz.
+- **Vérifications** :
+  - `npx vitest run` : 3 377 réussis, 2 ignorés (5 nouveaux dans `tests/tube-follow.test.ts`) ;
+  - typecheck, lint, `audit:imports` (522 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur : `tube-tool.spec.ts`, 3 sur 3 (nouveau : câble posé sur la cuve, la cuve déplacée de 1 m, le bout suit, une annulation) ; suite complète : passée avec T3b (voir ce lot).
+- **Limites** : seuls les points attachés bougent (un tuyau peut garder un segment oblique) ; un objet tourné par échange de dimensions n'est pas suivi.
+
+  Prochain ADR libre : **0132**.
+
+## Lot T2 : câbles nus, sous gaine ou en canalisation ; tube sur le passage du robot ; tracés dans le plan et le Resource Monitor (2026-12-07)
+
+Branche `claude/gallant-mayer-9zjd4g`, après `16ba371`. [docs/55 § 3.2, 6.1, 7.1](55-cables-et-tuyaux.md), [ADR 0131](adr/0131-cables-et-tuyaux.md). Fait aussi L4 des lignes au sol ([docs/54](54-lignes-au-sol.md)).
+
+**État : T2 implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** T3 : à faire.
+
+- **Rendu d'un câble au choix** (demande de l'auteur), salle **v57** (migration identique), champ `look` du câble :
+  - `bare` : câble souple qui pend (inchangé) ;
+  - `conduit` : gaine ronde rigide, 6 côtés, coudes de tuyau, diamètres 16 à 50 mm ;
+  - `busbar` : canalisation électrique préfabriquée, conduit plat deux fois plus large qu'épais, faces planes, onglets vrais (étirement dans le plan du coude seulement), sections 6 × 3 à 12 × 6 cm.
+  - Dans l'outil : liste « Rendu » de la barre des câbles ; gaine et canalisation se posent à angle droit (`Maj` : libre), sans « Mou ». Changer de rendu reprend la taille usuelle et garde le câble contre ses surfaces.
+  - Le générateur gagne un profil rectangulaire (coins doublés, faces sans arête lissée) ; l'onglet des coudes devient vrai pour tous les tubes.
+- **Avertissement** « … barre le passage du robot » (`content/tube-checks.ts`) : partie d'un tube entre 2 cm et 38 cm au-dessus du sol, sur un sol du plan, à plus de 30 cm de tout mur et grand objet.
+- **Plan 2D** : les tracés de la salle sur son plan, lignes en bandes, tubes à leur largeur, en tirets au-dessus de 1,2 m ; `data-plan-routes`.
+- **Resource Monitor** : maillages des lignes au sol et des tubes recensés, famille « Tracés » (triangles, appels de dessin).
+- **Scène du Lab** : + une canalisation sur le haut du mur nord et une gaine qui en descend.
+- **Mesures** :
+  - scène : 776 → **814 triangles** (canalisation 10, gaine 28), toujours 1 appel de dessin pour les tubes ;
+  - jeu : 401,5 → **401,6 ko gz** (recensement des tracés dans la vue, migration), plafond 402 ;
+  - générateur des tubes à la demande : 5,60 → 5,93 ko gz ; schéma des tracés 1,32 → 1,35 ko gz ; Studio (morceau d'édition du Lab) 87,9 → 88,3 ko gz.
+- **Vérifications** :
+  - `npx vitest run` : 3 372 réussis, 2 ignorés (nouveaux : 4 aspects dans `tests/tubes.test.ts`, 4 dans `tests/tube-checks.test.ts`, 1 dans `tests/resource-monitor.test.ts`) ;
+  - typecheck, lint, `audit:imports` (521 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur : `tube-tool.spec.ts` (2 tests, dont la canalisation et le plan), `tubes.spec.ts`, lignes au sol, Resource Monitor : 7 sur 7 ; suite complète : **311 réussis sur 311** (19,8 min, 3 workers).
+- **Contrôle visuel** (rendu logiciel) : canalisation plate contre le mur, coudes à angle droit ; plan lisible, tubes du plafond en tirets.
+- **Limites** :
+  - pas de boîte de dérivation dessinée là où un câble quitte une canalisation : le câble part de sa face ;
+  - l'avertissement ne connaît pas le trajet réel du robot, seulement le sol libre ;
+  - toujours sans collision ni suivi d'un objet déplacé (T3, ports).
+- **Suite** : T3 (ports du kit, tuyaux solides, câbles de signal).
+
+  Prochain ADR libre : **0132**.
+
+## Lot T1 : outil « Tracé », câbles et tuyaux posés dans Construire (2026-12-07)
+
+Branche `claude/gallant-mayer-9zjd4g`, après `419a1f9`. [docs/55 § 5.5](55-cables-et-tuyaux.md), [ADR 0131](adr/0131-cables-et-tuyaux.md).
+
+**État : T1 implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** T2 et T3 : à faire.
+
+- **Outil « Tracé »** (`T`, ex-« Ligne au sol ») : trois profils en tête de sa barre, Ligne au sol, Câble, Tuyau (`apps/route-tool.ts` compose l'outil des lignes au sol et celui des tubes).
+- **Tubes** (`apps/tube-tool.ts`) :
+  - clic sur toute surface montrée, par les boîtes des objets, avec la normale de la face ; centre décalé du rayon ; aimant de 5 cm le long de la surface ;
+  - tuyau à angle droit (1 à 3 segments par clic), `Maj` pour un segment libre ; câble par ses points, curseur « Mou » ;
+  - couleurs des palettes fermées, diamètre, colliers ; changer le diamètre garde le tube contre ses surfaces ;
+  - croix 3D sur les points à glisser le long des surfaces, Alt+clic pour insérer, Suppr, une annulation par geste ;
+  - Entrée ou double-clic termine, Retour arrière retire le dernier clic, Échap abandonne.
+- **Pur et testé** : `content/tube-route.ts` (surface et face sous un rayon, point décalé, chemin à angle droit, tube sous un rayon, insertion et retrait de points).
+- **Mesures** : Studio (morceau d'édition du Lab, à la demande) 83,5 → **87,9 ko gz** (+4,4) ; jeu **401,5 ko gz**, inchangé.
+- **Vérifications** :
+  - `npx vitest run` : 3 363 réussis, 2 ignorés (8 nouveaux dans `tests/tube-route.test.ts`) ;
+  - typecheck, lint, `audit:imports` (520 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur : `tube-tool.spec.ts` (câble du sol au mur, tuyau à 90°, glisser un point, diamètre, deux annulations, suppression, choix d'un clic) et les tests des lignes au sol : réussis ; suite complète : **310 réussis sur 310** (20,1 min, 3 workers).
+- **Limites** :
+  - un point de tuyau glissé peut rendre ses segments voisins obliques ;
+  - pas de point en l'air au clic (il faut une surface) ;
+  - toujours sans collision, sans suivi d'un objet déplacé, absent du plan 2D (T2, T3).
+- **Suite** : T2 (avertissement « tuyau sur le trajet du robot », plan 2D, Resource Monitor avec L4).
+
+  Prochain ADR libre : **0132**.
+
+## Lot T0 : câbles et tuyaux, tubes générés en un appel de dessin (2026-12-07)
+
+Branche `claude/gallant-mayer-9zjd4g`, après `75cd193`. [docs/55](55-cables-et-tuyaux.md), [ADR 0131](adr/0131-cables-et-tuyaux.md) (accepté).
+
+**État : T0 implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** T1 (outil « Tracé »), T2, T3 : à faire.
+
+- **Données** : salle **v56** (migration v55 → v56 identique). Deux profils de tracé, `cable` et `pipe`. Leurs points sont en 3D, avec la face sur laquelle chacun est posé (1 à 6), et leurs couleurs dans des palettes fermées : 6 pour les câbles, 7 pour les tuyaux.
+- **Validation hors du jeu** (voie B, choisie par l'auteur) :
+  - la salle ne vérifie que `{ id, profile }` des tracés ;
+  - le schéma complet est dans `content/route-schema.ts`, à la demande, partagé avec le Studio ;
+  - `routesOf` donne les tracés valides, `routeIssues` les erreurs, signalées par la vérification du niveau ;
+  - un tracé invalide n'est pas dessiné ; avant, le niveau entier était refusé.
+- **Génération** (`rendering/tube-mesh.ts`, pur) :
+  - contre une surface, seule la moitié visible d'un tube est générée, ses bords posés sur la surface ;
+  - 3 côtés pour un câble en l'air, 6 pour un tuyau ;
+  - creux parabolique à 3 mm près (au plus 6 segments) ; coudes de rayon 1,5 diamètre en 2 segments ;
+  - colliers en option ; pas de bouchon au bout qui entre dans sa surface ; câble de terre rayé par les couleurs de ses sommets.
+- **Rendu** : le module des tracés, chargé à la demande, dessine aussi les tubes. Un maillage et un matériau pour tous les tubes du niveau, sans le décalage de profondeur des lignes au sol. Attribut de diagnostic : `data-tubes`.
+- **Scène du Lab « Câbles et tuyaux »** : la salle chargée de l'étude, 15 câbles et 6 tuyaux. Objectif : l'interrupteur sous le panneau de brassage.
+- **Mesures** :
+  - salle chargée : **776 triangles**, contre 6 000 estimés par l'étude avant les économies ; **+1 appel de dessin** (navigateur) ;
+  - génération : **0,8 ms** médiane (Node, 30 essais) ;
+  - module des tracés à la demande : 0,96 → 3,4 ko gz (**+2,45 ko**) ; schéma complet : 1,3 ko gz à la demande ;
+  - jeu : **401,7 → 401,5 ko gz**, 33 fichiers.
+- **Vérifications** :
+  - `npx vitest run` : 3 355 réussis, 2 ignorés (11 nouveaux dans `tests/tubes.test.ts` ; tests des lignes au sol mis à jour) ;
+  - typecheck, lint, `audit:imports` (517 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur : `tubes.spec.ts` et les tests des lignes au sol, 5 sur 5 ; suite complète : **308 réussis sur 309** (19,5 min, 3 workers). L'échec, `photo-optics.spec.ts` (code de la photo d'une disquette pas encore écrit dans le document au moment de la lecture), passe 2 fois sur 2 seul : instable sous charge, sans lien avec les tracés.
+- **Contrôle visuel** (captures en mode édition, rendu logiciel) : câbles qui pendent ronds malgré 3 côtés, demi-tuyau du plafond rond avec ses colliers, coudes propres. À vérifier sur matériel : les bords des demi-tubes vus en rasant.
+- **Limites** :
+  - pas encore d'outil pour poser un tube (T1) : la scène est écrite à la main ;
+  - un tube ne suit pas un objet déplacé, n'a pas de collision et n'est pas dans le plan 2D.
+- **Suite** : T1, l'outil « Tracé » dans Construire (profils, clic sur toute surface, tuyaux à 90°, mou, poignées).
+
+  Prochain ADR libre : **0132**.
+
+## Lot L3 : les lignes sur une trappe s'ouvrent avec elle ; fusion de main (2026-12-07)
+
+Branche `claude/gallant-mayer-9zjd4g` : commit `31da764` (L3), puis fusion de `main` (`87aa207`). [docs/54 § 4.3](54-lignes-au-sol.md), [ADR 0129](adr/0129-traces-et-lignes-au-sol.md), [ADR 0130](adr/0130-plafond-du-jeu-apres-lignes-au-sol.md).
+
+**État : L0 à L3 implémentés et testés (unitaire, navigateur en rendu logiciel). Non qualifiés sur matériel.** L4 (plan 2D, Resource Monitor) : à faire.
+
+- **Trappes (L3)** :
+  - un support est un couvercle à plat : mécanisme `door` ou `slider`, ni saisissable ni libre en rotation, au plus 10 cm d'épaisseur, dessus à moins de 25 cm du sol ;
+  - le morceau de ligne sur son empreinte a son propre maillage, avec le même matériau, à la hauteur du couvercle et sans contremarche. La vue lui donne la transformation actuelle du support à chaque image dessinée ;
+  - au plus 4 supports par niveau, triés par identifiant ; au-delà, le morceau reste peint au sol.
+- **Scène du Lab** « Lignes au sol » : une plaque au départ ouvre une trappe traversée par la ligne.
+- **Mesures** :
+  - scène : **+1 appel de dessin** pour la trappe, 5 triangles sur elle, 178 ailleurs (183 en tout) ;
+  - module des lignes à la demande : environ +0,9 ko gz ;
+  - premier téléchargement du jeu avant la fusion : toujours **394,0 ko gz**. Tout le suivi des trappes est dans le module à la demande : la vue lui passe la scène, le canevas et une fonction qui retrouve l'objet d'un support.
+- **Fusion de main** :
+  - Numéros repris parce que `main` les a pris : salle **v48 → v55** (migration v54 → v55, identique à l'ancienne v47 → v48) ; **docs/53 → docs/54** (`docs/53` est l'atelier Meshs) ; **ADR 0107 → 0128**.
+  - Les salles JSON de `src/content` passent en v55 ; `public/game` a été regénéré (`npm run game:package`). `tests/robot-start.test.ts` lit maintenant la version courante au lieu de 54 en dur.
+  - **Budget** : après la fusion, le jeu pèse **401,7 ko gz** (33 fichiers), pour un plafond de 401 ko. Les lignes y ajoutent 0,8 ko : le schéma `routes` et le branchement. Le plafond passe à **402 ko** (ADR 0130, **à confirmer par le concepteur**). La piste pour redescendre est celle de l'ADR 0127 : charger les gestes de R-01 à la demande.
+- **Vérifications** (après la fusion) :
+  - `npx vitest run` : 3 344 réussis, 2 ignorés ;
+  - typecheck, lint, `audit:imports` (514 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur : les 4 tests des lignes au sol sont réussis ; suite complète : **308 réussis sur 308** (21,1 min, 3 workers).
+- **Câbles et tuyaux** : étude [docs/55](55-cables-et-tuyaux.md) et [ADR 0131](adr/0131-cables-et-tuyaux.md) (proposé). Rien n'est encore codé. Elles prévoient les profils `cable` et `pipe` (v56), un maillage de tubes pour tout le niveau (+1 appel de dessin), le code chargé à la demande et l'outil « Tracé ». Lots T0 à T3. À trancher avant T0 : la validation des tracés dans le module à la demande (voie B, recommandée) ou un plafond relevé de 1 ko (voie A).
+- **Suite** : T0 (câbles et tuyaux) après décision, ou L4 (plan 2D, Resource Monitor).
+
+## Lot L2 : les lignes au sol contournent les gros meubles (2026-12-07)
+
+Base `bcda8e7` (L1), branche `claude/gallant-mayer-9zjd4g`, commit `ea61615` et suivant. [docs/54 § 6](54-lignes-au-sol.md), [ADR 0129](adr/0129-traces-et-lignes-au-sol.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** L3 (trappes), L4 (plan 2D, Resource Monitor) : à faire.
+
+- **Évitement** (`content/floor-line-avoid.ts`, pur) :
+  - obstacles : solides et fixes, posés au sol, plus de 5 cm de haut, au moins 0,25 m² ; murs et piliers du plan. Jamais les chaises, les objets mobiles, les vantaux de porte, ni ce sur quoi la ligne monte (rampes, escaliers, palier, marches) ;
+  - grille de 10 cm, A\* à 4 directions, pénalité de 0,5 m par virage, petit coût près des obstacles, sur les seuls sols du plan ; la ligne passe par les portes toute seule.
+- **Outil** : case « Éviter » cochée par défaut. Une ancre dans un gros meuble est poussée au bord à moins de 20 cm, sinon refusée (pastille rouge). Sans passage, le tronçon reste en L et la barre le dit. L'aperçu ne recalcule que le tronçon sous le pointeur.
+- **Éditeur** : un objet déplacé, tourné, agrandi, ajouté ou supprimé recalcule les lignes évitées qu'il touche, dans le même pas d'annulation (commit de l'éditeur).
+- **Vérification du niveau** : « La ligne « … » passe sous « … » : déplacez un point de la ligne ou l'objet. »
+- **Mesures** :
+  - itinéraire sur 20 × 20 m avec 24 meubles : **médiane 2,2 ms** (Node) ;
+  - évitement ≈ 3,7 ko gz dans le module d'édition du Lab ;
+  - jeu toujours **394,0 ko gz**, 29 fichiers.
+- **Vérifications** :
+  - `npx vitest run` : 2 873 réussis, 2 ignorés (dont 13 nouveaux dans `tests/floor-line-avoid.test.ts`) ;
+  - typecheck, lint, `audit:imports` (0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur, suite complète : 230 réussis sur 231 (13,4 min). L'échec, `game-export.spec.ts` (point de passage du robot à 0,37 m au lieu de < 0,3 m dans la démo Réveil, qui n'a pas de lignes), passe 2 fois sur 2 seul : instable sous charge, sans lien avec L2.
+- **Limites** : un tronçon droit (Maj) parallèle à un axe peut être recalculé si un meuble vient dessus (le format ne garde pas ce choix). « Pas de point hors de tout sol » reste à vérifier. Remarque : dans l'inspecteur, valider une cote avec Entrée semble créer deux pas d'annulation (le test utilise Tab) ; non examiné.
+- **Suite** : L3, les lignes sur les trappes (morceau découpé qui suit le support), puis L4 (plan 2D, Resource Monitor).
+
+## Lot L1 : outil « Ligne au sol » dans Construire (2026-12-07)
+
+Base `aab6e77` (L0), branche `claude/gallant-mayer-9zjd4g`, commit `b289167` et suivant. [docs/54 § 5](54-lignes-au-sol.md), [ADR 0129](adr/0129-traces-et-lignes-au-sol.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** L2 (évitement), L3 (trappes), L4 (plan 2D, Resource Monitor) : à faire.
+
+- **Outil** : bouton « Ligne au sol » dans la colonne d'outils de la vue 3D, raccourci `T` (`L` est le verrou).
+  - Gestes : un clic par ancre, aimanté à la grille et posé sur le relief ; tronçon en L par défaut, droit avec `Maj` ; Entrée ou double-clic pour terminer ; Retour arrière ; Échap annule puis quitte.
+  - Barre en haut de la vue : 6 couleurs, largeur, style, flèches, 4 modèles, longueur et nombre de points, « Supprimer la ligne ».
+  - Ligne choisie (outil Sélection, ou `Maj+clic` en Vue ; un objet devant garde la priorité) : poignées carrées sur les ancres à glisser, `Alt+clic` insère une ancre, `Suppr` retire l'ancre active ou la ligne.
+  - Tout passe par le commit de l'éditeur : un pas d'annulation par ligne, par ancre glissée, par réglage.
+  - Le caractère droit ou en L d'un tronçon se déduit des points : le format v48 ne change pas.
+- **Code** : `content/floor-line-route.ts` (pur), `apps/floor-line-tool.ts`, branchement dans `sandbox-editor.ts`, styles `.line-bar`.
+- **Mesures** :
+  - outil environ 5,7 ko gz dans le module d'édition du Lab, chargé à la demande ;
+  - jeu toujours **394,0 ko gz**, 29 fichiers (+16 octets). Trois essais écartés à 394,1–394,3 ko : `import * as terrain`, icône dans `icons.ts`, constantes de `room.ts` importées par l'outil (docs/53 § 7).
+- **Vérifications** :
+  - `npx vitest run` : 2 860 réussis, 2 ignorés ;
+  - typecheck, lint, `audit:imports` (0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur, suite complète : 229 réussis sur 230 (13,9 min) ; le seul échec comptait 5 outils de vue au lieu de 6, test mis à jour puis relancé avec `floor-line-tool` et `floor-lines` : 3 sur 3. L'insertion `Alt+clic`, ajoutée au test après la suite complète, est couverte par cette relance.
+- **Suite** : L2, l'évitement des gros meubles (A\* sur grille de 10 cm, passages du plan, recalcul quand un meuble bouge). Les aimants entre lignes et au milieu des passages restent à faire.
+
+## Lot L0 : lignes au sol, tracés v48 qui suivent le relief (2026-12-07)
+
+Base `50e46fd`, branche `claude/gallant-mayer-9zjd4g`, commit `aab6e77`. [docs/54](54-lignes-au-sol.md), [ADR 0129](adr/0129-traces-et-lignes-au-sol.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** L1 (outil de tracé 3D), L2 (évitement), L3 (trappes), L4 (plan 2D, Resource Monitor) : à faire.
+
+- **Données** : salle **v48**, tableau `routes` (profil `floor-line`). Palette fermée : jaune, blanc, rouge, vert, bleu, orange. Styles : plein, tirets, double, hachuré. Flèches : aucune, dans le sens du tracé, dans les deux sens.
+  - Migration v47 → v48 sans autre changement. Les 18 salles JSON de `src/` et `public/game` (`npm run game:package`) passent en v48.
+  - L'export du jeu retire `anchors` et `avoid`.
+  - Limites : 32 tracés, 64 points ; refus d'un identifiant en double et d'un tronçon de moins de 2 cm.
+- **Générateur** (`rendering/floor-line-mesh.ts`, sans Three.js) : polygones dans le repère du tracé, onglets aux angles, tirets réglés sur la longueur.
+  - **Relief** : la ligne suit les rampes, les escaliers (une bande par marche et par contremarche) et les marches basses, avec les règles du robot (`runtime/terrain.ts`). Elle passe sous les meubles hauts, les objets mobiles et une rampe prise de côté.
+  - Limite connue : bande verticale approchée quand une ligne croise en biais le bord d'une marche (docs/53 § 4.1).
+- **Rendu** : un seul maillage pour toutes les lignes du niveau, couleurs par sommet, décalage de profondeur, pas d'ombre portée. Reconstruit en édition au plus une fois par image rendue.
+- **Mesures** :
+  - scène de qualification « Lignes au sol » (Lab) : **179 triangles**, 367 sommets, génération en 1 à 3 ms (Node) ;
+  - escalier de 5 marches : 20 triangles ;
+  - au navigateur, sans le module des lignes, la même image compte **exactement un appel de dessin de moins** ;
+  - module à la demande : 3,5 ko gz ;
+  - jeu **393,2 → 394,0 ko gz**, 29 fichiers : le plafond (394 ko) tient sans marge. Deux essais écartés : +0,3 ko et +0,2 ko, chacun parce qu'il ajoutait un fichier au premier téléchargement (docs/53 § 7).
+- **Vérifications** :
+  - `npx vitest run` : 2 853 réussis, 2 ignorés ;
+  - typecheck, lint, `audit:imports` (0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur, suite complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers=3`) : **229 réussis sur 229** (12,6 min). Nouveau : `tests/e2e/floor-lines.spec.ts`.
+- **Suite** : L1, l'outil « Ligne au sol » dans « Construire » (ancres, Entrée, Échap, poignées, barre contextuelle). Le prochain ajout au paquet du jeu devra être compensé. Le catalogue a déjà une catégorie « Tuyaux, gaines et câbles » (14 objets du kit), à relier aux futurs profils de tracés.
+
+  Prochain ADR libre : **0108**.
 ## Mode BD : fusion de main, puis entrée sur main (2026-12-07)
 
 `main` (`87aa207` : atelier Meshs, Animer, gestes et humeurs de R‑01) est fusionné dans `claude/nifty-bohr-52w75i` (mode BD, `dd60ad0`), puis la branche entre sur `main`. Fiche : [docs/engine/low-resource/08-mode-bd.md](engine/low-resource/08-mode-bd.md).

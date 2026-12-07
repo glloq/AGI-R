@@ -195,7 +195,7 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, debu
       }
     }
 
-    // Physical material and block dynamics (ADR 0129), folded: only for what has a surface.
+    // Physical material and block dynamics (ADR 0132), folded: only for what has a surface.
     const physical = physicsSection(entities, apply);
     if (physical) nodes.push(physical);
 

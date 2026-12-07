@@ -5,6 +5,9 @@ import { walkSteps } from './reactions';
 import { darkRoom } from './engine-settings';
 import { offPalette, type OffPaletteUse } from './palette-check';
 import { BLACK_FLOOR, nightGlow } from './light-language';
+import { routeCrossings } from './floor-line-avoid';
+import { routeIssues, routesOf } from './route-schema';
+import { tubesInTheWay } from './tube-checks';
 
 /**
  * Author checks of a level (« Vérification » of the level settings, docs/30 § 7 and docs/33 § 3.7).
@@ -156,6 +159,24 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     issues.push({ severity: 'warning', text: 'Écran de chargement « messages du niveau seulement » sans message : ceux du jeu s’affichent.', tab: 'loading' });
   }
 
+  // Floor lines (docs/54 § 6.4): painted under a large piece of furniture or a wall, they are hidden.
+  // Routes (docs/55 § 7): the room checks only their id and profile; a route that fails its
+  // profile's schema is never drawn, in the game as in the Studio.
+  for (const issue of routeIssues(room.routes)) issues.push({ severity: 'error', text: `Tracé ${issue.index + 1} : ${issue.message}` });
+  for (const { route, obstacle } of routeCrossings(room)) {
+    issues.push({ severity: 'warning', text: `La ligne « ${route.id} » passe sous « ${obstacle.label} » : déplacez un point de la ligne ou l’objet.`, entity: obstacle.id });
+  }
+  // A signal cable shows the state of an object of the room (docs/55 § 8.2).
+  const ids = new Set(room.entities.map(entity => entity.id));
+  for (const route of routesOf(room.routes)) {
+    if (route.profile === 'cable' && route.signal !== undefined && !ids.has(route.signal)) {
+      issues.push({ severity: 'error', text: `Le câble de signal « ${route.id} » suit « ${route.signal} », qui n’est pas dans la salle : choisissez un autre objet dans sa barre, ou aucun.` });
+    }
+  }
+  for (const { tube, at } of tubesInTheWay(room)) {
+    const name = tube.profile === 'pipe' ? `Le tuyau « ${tube.id} »` : tube.look === 'busbar' ? `La canalisation « ${tube.id} »` : `Le câble « ${tube.id} »`;
+    issues.push({ severity: 'warning', text: `${name} barre le passage du robot vers (${at[0].toFixed(1)} ; ${at[1].toFixed(1)}) : il le traverse sans le toucher (décor). Posez-le le long d’un mur, au plafond ou à plat au sol.` });
+  }
   // A fixed palette (docs/53 § 7.5 quater): surface colours off it, one warning per place.
   issues.push(...paletteIssues(room));
 

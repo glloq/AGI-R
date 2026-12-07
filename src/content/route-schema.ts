@@ -1,0 +1,195 @@
+import * as z from 'zod/mini';
+
+/**
+ * Routes of a level (docs/54, docs/55; ADR 0129, ADR 0131): paths drawn from point to point and
+ * generated as geometry by the engine. The room's schema (`room.ts`) only checks that each has an
+ * `id` and a `profile`, so that this schema stays out of the game's first download (ADR 0131,
+ * voie B). It is read before any use of a route: by the module that draws them (loaded on demand)
+ * and by the Studio (level checks, export, tools). A route that fails it is never drawn.
+ *
+ * - `floor-line`: a band of colour painted on the ground, following its ramps and stairs.
+ *   `points` is the path the game reads; `anchors` (the author's clicks) and `avoid` (furniture
+ *   avoided by the Studio) are edit data, removed from a level exported for the game.
+ * - `cable`: a supple cable through its points, hanging between two points in the air (`sag`).
+ * - `pipe`: a rigid pipe, straight between its points, with a rounded bend at each of them.
+ *
+ * Routes are not entities: they use none of the 150 objects of a room.
+ */
+
+const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
+const list = <T extends z.core.SomeType>(item: T, min: number, max: number) => z.array(item).check(z.minLength(min), z.maxLength(max));
+const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
+const coordinate = num(-100, 100);
+
+/** Colours of floor lines: a closed palette that keeps its contrast on every floor of the kit. */
+export const ROUTE_COLORS = ['yellow', 'white', 'red', 'green', 'blue', 'orange'] as const;
+/** Styles of floor lines: `hazard` is always yellow and black stripes. */
+export const ROUTE_STYLES = ['solid', 'dashed', 'double', 'hazard'] as const;
+export const ROUTE_ARROWS = ['none', 'forward', 'both'] as const;
+/** Colours of cables (docs/55 § 3.1); `earth` is green and yellow. */
+export const CABLE_COLORS = ['black', 'grey', 'red', 'blue', 'yellow', 'earth'] as const;
+/** Colours of pipes, after the colours that identify fluids (docs/55 § 3.1), and bare metal. */
+/**
+ * How a cable is drawn (docs/55 § 3.2): `bare`, a supple cable; `conduit`, in a round conduit
+ * (rigid, at right angles, the cable's radius is the conduit's); `busbar`, a prefabricated busbar
+ * trunk (a flat rectangular duct, twice as wide as thick: the radius is its half-thickness).
+ */
+export const CABLE_LOOKS = ['bare', 'conduit', 'busbar'] as const;
+export const PIPE_COLORS = ['green', 'red', 'yellow', 'blue', 'grey', 'orange', 'metal'] as const;
+export const ROUTE_LIMITS = { routes: 32, points: 64, anchors: 16, segment: 0.02, tubePoints: 32, signals: 8 } as const;
+
+const groundPoint = z.tuple([coordinate, coordinate]);
+/**
+ * A point of a tube: its centre, and the face of the surface it is laid on, if any (1 to 6: the
+ * outward normal +x, −x, +y, −y, +z, −z). Between two points on the same face, the tube lies
+ * against that surface: only its visible half is generated (docs/55 § 4.1).
+ */
+const tubePoint = z.union([z.tuple([coordinate, coordinate, coordinate]), z.tuple([coordinate, coordinate, coordinate, z.int().check(z.gte(1), z.lte(6))])]);
+
+export const floorLineSchema = z.strictObject({
+  id,
+  profile: z.literal('floor-line'),
+  color: z._default(z.enum(ROUTE_COLORS), 'yellow'),
+  /** Width of the band (m). */
+  width: z._default(num(0.03, 0.2), 0.08),
+  style: z._default(z.enum(ROUTE_STYLES), 'solid'),
+  arrows: z._default(z.enum(ROUTE_ARROWS), 'none'),
+  points: list(groundPoint, 2, ROUTE_LIMITS.points),
+  anchors: z.optional(list(groundPoint, 2, ROUTE_LIMITS.anchors)),
+  avoid: z.optional(z.boolean()),
+});
+
+/**
+ * Points of a tube laid on an object (v58, docs/55 § 8.1, lot T3): when the object is moved,
+ * turned or resized in the Studio, these points go with it, in the same step of undo. A point on
+ * a wall, a floor or a ceiling needs none: those do not move.
+ */
+const attach = z.optional(list(z.strictObject({
+  point: z.int().check(z.gte(0), z.lte(ROUTE_LIMITS.tubePoints - 1)),
+  to: z.string().check(z.minLength(1), z.maxLength(96)),
+}), 1, ROUTE_LIMITS.tubePoints));
+
+export const cableSchema = z.strictObject({
+  id,
+  profile: z.literal('cable'),
+  color: z._default(z.enum(CABLE_COLORS), 'black'),
+  /** Radius (m). */
+  radius: z._default(num(0.005, 0.03), 0.012),
+  /** Dip between two points in the air, as a share of their horizontal distance. */
+  sag: z._default(num(0, 0.5), 0.15),
+  look: z._default(z.enum(CABLE_LOOKS), 'bare'),
+  points: list(tubePoint, 2, ROUTE_LIMITS.tubePoints),
+  attach,
+  /**
+   * Signal cable (v59, docs/55 § 8.2): the id of the object whose state it shows; it glows while
+   * that object is active, blinking like an indicator when the state is temporary. Drawn apart
+   * (one draw each), at most 8 a level.
+   */
+  signal: z.optional(z.string().check(z.minLength(1), z.maxLength(96))),
+});
+
+export const pipeSchema = z.strictObject({
+  id,
+  profile: z.literal('pipe'),
+  color: z._default(z.enum(PIPE_COLORS), 'grey'),
+  /** Radius (m). */
+  radius: z._default(num(0.015, 0.15), 0.04),
+  /** Fixing clamps along the parts laid against a surface, about one a metre. */
+  clamps: z._default(z.boolean(), false),
+  points: list(tubePoint, 2, ROUTE_LIMITS.tubePoints),
+  attach,
+});
+
+export const routeSchema = z.discriminatedUnion('profile', [floorLineSchema, cableSchema, pipeSchema]);
+
+export type Route = z.output<typeof routeSchema>;
+export type FloorLine = z.output<typeof floorLineSchema>;
+export type Cable = z.output<typeof cableSchema>;
+export type Pipe = z.output<typeof pipeSchema>;
+export type Tube = Cable | Pipe;
+export type TubePoint = Tube['points'][number];
+
+export const isFloorLine = (route: Route): route is FloorLine => route.profile === 'floor-line';
+export const isTube = (route: Route): route is Tube => route.profile !== 'floor-line';
+
+/** A problem with a route, for the level checks: where it is in the room, and what to do. */
+export interface RouteIssue {
+  readonly index: number;
+  readonly path: readonly (string | number)[];
+  readonly message: string;
+}
+
+const PROFILE_NAMES: Record<string, string> = { 'floor-line': 'Cette ligne au sol', cable: 'Ce câble', pipe: 'Ce tuyau' };
+
+/**
+ * The problems of a room's routes: one that does not match its profile's schema, two with the
+ * same id, two consecutive points closer than 2 cm (a band or a tube needs a direction), more
+ * routes than a room may hold.
+ */
+export function routeIssues(routes: readonly unknown[] | undefined): RouteIssue[] {
+  const issues: RouteIssue[] = [];
+  const ids = new Set<string>();
+  let signals = 0;
+  (routes ?? []).forEach((raw, index) => {
+    if (index >= ROUTE_LIMITS.routes) {
+      issues.push({ index, path: ['routes', index], message: `Une salle a au plus ${ROUTE_LIMITS.routes} tracés.` });
+      return;
+    }
+    const parsed = routeSchema.safeParse(raw);
+    if (!parsed.success) {
+      const first = parsed.error.issues[0];
+      const profile = (raw as { profile?: unknown } | null)?.profile;
+      const name = (typeof profile === 'string' && PROFILE_NAMES[profile]) || 'Ce tracé';
+      issues.push({ index, path: ['routes', index, ...(first?.path ?? []).map(key => (typeof key === 'symbol' ? String(key) : key))], message: `${name} n’est pas valide${first ? ` : ${first.message}` : ''}.` });
+      return;
+    }
+    const route = parsed.data;
+    if (ids.has(route.id)) issues.push({ index, path: ['routes', index, 'id'], message: `Deux tracés portent l’identifiant « ${route.id} ».` });
+    ids.add(route.id);
+    const points: readonly (readonly number[])[] = route.points;
+    points.forEach((point, at) => {
+      const previous = points[at - 1];
+      if (!previous) return;
+      const gap = isFloorLine(route)
+        ? Math.hypot(point[0]! - previous[0]!, point[1]! - previous[1]!)
+        : Math.hypot(point[0]! - previous[0]!, point[1]! - previous[1]!, point[2]! - previous[2]!);
+      if (gap < ROUTE_LIMITS.segment) issues.push({ index, path: ['routes', index, 'points', at], message: 'Deux points consécutifs d’un tracé sont à moins de 2 cm : retirez-en un.' });
+    });
+    if (route.profile === 'cable' && route.signal !== undefined && ++signals > ROUTE_LIMITS.signals) {
+      issues.push({ index, path: ['routes', index, 'signal'], message: `Une salle a au plus ${ROUTE_LIMITS.signals} câbles de signal.` });
+    }
+    if (isTube(route)) {
+      const held = new Set<number>();
+      route.attach?.forEach((item, at) => {
+        if (item.point >= route.points.length || held.has(item.point)) issues.push({ index, path: ['routes', index, 'attach', at], message: `Le point ${item.point + 1} est attaché deux fois, ou n’existe pas.` });
+        held.add(item.point);
+      });
+    }
+  });
+  return issues;
+}
+
+const parsedRoutes = new WeakMap<readonly unknown[], Route[]>();
+
+/**
+ * The routes of a room that can be used, with their defaults applied: those without any issue
+ * (`routeIssues`), in their order. Kept for each array of routes, which the editor never changes
+ * in place.
+ */
+export function routesOf(routes: readonly unknown[] | undefined): Route[] {
+  if (!routes?.length) return [];
+  let parsed = parsedRoutes.get(routes);
+  if (!parsed) {
+    const wrong = new Set(routeIssues(routes).map(issue => issue.index));
+    parsed = routes.flatMap((raw, index) => {
+      if (wrong.has(index)) return [];
+      const result = routeSchema.safeParse(raw);
+      return result.success ? [result.data] : [];
+    });
+    parsedRoutes.set(routes, parsed);
+  }
+  return parsed;
+}
+
+/** The floor lines of a room, ready to use (see `routesOf`). */
+export const floorLinesOf = (routes: readonly unknown[] | undefined) => routesOf(routes).filter(isFloorLine);

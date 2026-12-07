@@ -4,7 +4,7 @@ import {
 } from './physics-materials';
 
 /**
- * What the Lab needs to author physical materials (ADR 0129) and the game never loads: names,
+ * What the Lab needs to author physical materials (ADR 0132) and the game never loads: names,
  * tooltips, the settings an object accepts, the stored form of a change, the material a kit
  * object arrives with. The values themselves and their resolution are in physics-materials.ts.
  */

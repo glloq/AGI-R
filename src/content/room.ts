@@ -564,7 +564,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 55;
+export const ROOM_SCHEMA_VERSION = 60;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -670,6 +670,15 @@ export const floorPlanSchema = z.strictObject({
 export type FloorPlan = z.output<typeof floorPlanSchema>;
 /** A plan as written (defaults not applied yet: an opening without `kind` is a passage). */
 export type FloorPlanInput = z.input<typeof floorPlanSchema>;
+
+/**
+ * Routes of the level (v55, docs/54 and docs/55): floor lines, cables and pipes. The room checks
+ * only their id and profile; the schema of each profile is in `route-schema.ts`, read by the
+ * module that draws them and by the Studio, so that it stays out of the game's first download
+ * (ADR 0131). Routes are not entities: they use none of the 150 objects of a room.
+ */
+const routeShell = z.looseObject({ id, profile: z.string() });
+export type RouteData = z.output<typeof routeShell>;
 
 /** Browser Protocol (v14): when a console message or a cookie is written. */
 const browserTrigger = z.union([
@@ -879,7 +888,7 @@ export const roomDocumentSchema = z.strictObject({
     /** Mesh configuration (v34, ADR 0079, content/mesh-config.ts): collisions, light, shadows, visibility. */
     mesh: z.optional(meshSchema),
     /**
-     * Physical material (v55, ADR 0129, content/physics-materials.ts): adherence, friction and
+     * Physical material (v60, ADR 0132, content/physics-materials.ts): adherence, friction and
      * resistance of the surface, apart from its look; mass and dynamics of a pushed block.
      */
     physics: z.optional(physicsSchema),
@@ -952,6 +961,8 @@ export const roomDocumentSchema = z.strictObject({
    * computed from the colours the room uses. Presentation only, never read by the simulation.
    */
   palette: z.optional(list(color, 1, MAX_LEVEL_PALETTE).check(z.refine(colors => new Set(colors.map(item => item.toLowerCase())).size === colors.length, 'Couleur en double dans la palette.'))),
+  /** Routes (v55, docs/54; cables and pipes v56, docs/55): checked by `route-schema.ts`. */
+  routes: z.optional(z.array(routeShell).check(z.maxLength(32))),
 }).check(z.superRefine((room, context) => {
   validateTerminals(room, (path, message) => context.addIssue({ code: 'custom', path, message }));
   validateAnimations(room, entity => entity.mechanism && signalKind(entity.mechanism), (path, message) => context.addIssue({ code: 'custom', path, message }));

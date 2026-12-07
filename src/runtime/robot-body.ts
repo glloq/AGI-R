@@ -30,12 +30,12 @@ export interface RobotModeProfile {
   readonly neck: { readonly min: number; readonly max: number; readonly rest: number };
   /** Head aim limits (radians); 0: that axis is locked straight. */
   readonly aim: { readonly yaw: number; readonly pitch: number; readonly roll: number };
-  /** How the mode carries its weight (ADR 0129). None of it changes a drive on level concrete. */
+  /** How the mode carries its weight (ADR 0132). None of it changes a drive on level concrete. */
   readonly drive: RobotDriveProfile;
 }
 
 /**
- * Mechanics of a robot mode (ADR 0129): a virtual centre of gravity (higher when the robot stands
+ * Mechanics of a robot mode (ADR 0132): a virtual centre of gravity (higher when the robot stands
  * tall) decides how well it holds a slippery floor, a slope and an edge, and what it can push.
  * The tracks are the same in every mode: their footprint and the speed on level concrete are too.
  */

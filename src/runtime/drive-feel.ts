@@ -5,7 +5,7 @@ import { Spring } from './suspension';
 import type { RobotMotion } from './world';
 
 /**
- * The hull's procedural reactions to the drive (ADR 0129): it leans back when the robot pulls
+ * The hull's procedural reactions to the drive (ADR 0132): it leans back when the robot pulls
  * away and forward when it brakes, rolls out of a bend, hangs towards the void when it teeters on
  * an edge, shakes on rough ground and bounces on landing; the head takes back part of it to keep
  * its look steady. Presentation only, like the moods: it reads `World.motion` and returns offsets

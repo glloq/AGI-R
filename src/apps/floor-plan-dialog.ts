@@ -4,6 +4,7 @@ import { interpretPartition, interpretPolygon, interpretStroke, mergeRooms, next
 import { PLAN_PRESETS } from '../content/floor-plan-presets';
 import { bounds, nextCorner } from '../content/plan-rects';
 import { floorPlanSchema, type FloorPlan, type Room } from '../content/room';
+import { routesOf } from '../content/route-schema';
 import { doorPicker } from './plan/door-picker';
 import { lampPicker } from './plan/lamp-picker';
 import { icon } from './icons';
@@ -66,6 +67,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   levelPaletteFields(context, () => actions.current());
   const history = new History<FloorPlan>();
   let plan: FloorPlan = singleRoomPlan();
+  let routes: ReturnType<typeof routesOf> = [];
   let mode: Tool = 'rect';
   let panel: Panel | undefined;
   let openingKind: OpeningKind = 'passage';
@@ -158,7 +160,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   }
 
   function draw() {
-    drawPlan(ctx, size(), view, plan, { step: step(), selection, stroke: stroke?.result, from: stroke?.from, to: stroke?.to, pillar: pillarHover, lamp: lampHover, lights: lampsShown(), ...pathOverlay() });
+    drawPlan(ctx, size(), view, plan, { step: step(), selection, routes, stroke: stroke?.result, from: stroke?.from, to: stroke?.to, pillar: pillarHover, lamp: lampHover, lights: lampsShown(), ...pathOverlay() });
     hint.textContent = path
       ? pathKind(path) === 'interior'
         ? `Mur intérieur : ${path.length} point(s). Cliquez le point suivant ; Entrée ou un double-clic valide le mur ; Échap retire le dernier point.`
@@ -914,6 +916,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       const current = actions.current();
       const existing = current?.floorPlan;
       plan = existing ? structuredClone(existing) : singleRoomPlan();
+      // The room's lines and tubes over its own plan (docs/55 lot T2), read-only.
+      routes = existing ? routesOf(current?.routes) : [];
       roomAmbient = existing ? current?.lighting?.ambient ?? 0.9 : 0.9;
       title.value = current?.title ?? 'Plan d’étage';
       selection = undefined;

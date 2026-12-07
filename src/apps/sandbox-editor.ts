@@ -16,7 +16,7 @@ import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content
 import { worldBox } from '../content/collision-bodies';
 import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
 import { describeError } from '../content/validation-messages';
-import { arrowAt, GIZMO_SCALE, hitHorizontal, pickEntity, rayAxis, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
+import { arrowAt, GIZMO_SCALE, hitHorizontal, pickEntity, rayAxis, rayBox, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
 import { defaultOrbit } from '../runtime/orbit-camera';
 import { surfaceHit } from '../runtime/placement';
 import type { Face } from '../content/surface-materials';
@@ -24,6 +24,11 @@ import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { mountEntityFields, type Choice } from './entity-fields';
 import type { startSession } from './session';
 import { editPivotShown, setEditPivotShown } from './edit-pivot-pref';
+import { FLOOR_LINE_ICON } from './floor-line-tool';
+import { mountRouteTool } from './route-tool';
+import { followTubes } from '../content/tube-follow';
+import { reroute } from '../content/floor-line-avoid';
+import { isSlope } from '../runtime/terrain';
 export { sandboxEditorMarkup } from './studio-markup';
 
 type Session = ReturnType<typeof startSession>;
@@ -188,8 +193,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   let axisDrag: { pointer: number; axis: Axis; t0: number; center: Vec3; members: Map<string, Vec3>; delta: number } | undefined;
   /** Drag along one scale handle: the selection grows or shrinks along X, Y or Z (or on all three). */
   let scaleDrag: { pointer: number; axis: Axis; t0: number; center: Vec3; box: { min: Vec3; size: Vec3 }; members: Map<string, { position: Vec3; size: Vec3 }>; factor: number } | undefined;
-  /** What a click in the view does: only navigate (default), choose, move (arrows), turn (rings) or scale (handles). */
-  let tool: 'view' | 'select' | 'move' | 'rotate' | 'scale' = 'view';
+  /**
+   * What a click in the view does: only navigate (default), choose, move (arrows), turn (rings),
+   * scale (handles) or draw a floor line (docs/54, one click per anchor).
+   */
+  let tool: 'view' | 'select' | 'move' | 'rotate' | 'scale' | 'line' = 'view';
   let hoverAxis: Axis | undefined;
   // Tool modes, top right of the view, from top to bottom.
   const toolBar = document.createElement('div');
@@ -204,8 +212,31 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     <button class="has-icon" type="button" data-tool-mode="move" aria-label="Déplacer" title="Déplacer : flèches X (rouge), Y (vert), Z (bleu) sur un axe ; glisser l’objet au sol">${icon('move')}</button>
     <button class="has-icon" type="button" data-tool-mode="rotate" aria-label="Tourner" title="Tourner : clic sur un anneau ; l’anneau vertical tourne du pas de rotation, les autres d’un quart de tour (Maj : sens inverse)">${icon('rotate')}</button>
     <button class="has-icon" type="button" data-tool-mode="scale" aria-label="Échelle" title="Échelle : glisser une poignée X, Y ou Z, au pas de la grille">${icon('scale')}</button>
+    <button class="has-icon" type="button" data-tool-mode="line" aria-label="Tracé" title="Tracé : ligne au sol, câble ou tuyau ; un clic par point de passage, Entrée pour terminer (T)">${FLOOR_LINE_ICON}</button>
     <button type="button" class="editor-keep has-icon" data-keep-all aria-pressed="false" aria-label="Garder les proportions" title="Garder les proportions de l’outil Échelle : les poignées et les dimensions de l’inspecteur changent les trois axes ensemble" hidden>${icon('ratio')}</button>`;
   stage.append(toolBar);
+  // « Tracé » (docs/54 and 55): floor lines, cables and pipes; their bars, clicks and keys, through the editor's commit.
+  const lines = mountRouteTool(stage, {
+    room: () => draft,
+    commit: room => commit(room),
+    ray: (x, y) => host.session().edit.ray(x, y),
+    project: point => host.session().edit.project(point),
+    showRoutes: routes => host.session().edit.routes(routes),
+    guides: segments => host.session().edit.guides(segments),
+    grid: () => Number(gridStep.value) || 0.01,
+    blocked: (origin, direction, distance) => (draft?.entities ?? []).some(item => {
+      // The floor, ramps and stairs carry the line; invisible volumes and hidden objects do not hide it.
+      if (item.structure === 'floor' || item.structure === 'trigger' || isSlope(item) || item.mechanism?.type === 'zone') return false;
+      if (hidden.has(item.id) || locked.has(item.id) || host.session().edit.cutaway.has(item.id)) return false;
+      const t = rayBox(origin, direction, item.position, item.size);
+      return t !== undefined && t > 0 && t < distance;
+    }),
+    // A tube is laid on any shown box but invisible volumes; hidden and cut-away objects let the click through.
+    surfaces: () => (draft?.entities ?? []).filter(item => item.structure !== 'trigger' && item.mechanism?.type !== 'zone'
+      && !hidden.has(item.id) && !host.session().edit.cutaway.has(item.id)),
+    chose: () => select(undefined),
+    leave: () => setTool('select'),
+  });
   // Settings and actions on the selection: a thin bar over the top of the view.
   const topBar = document.createElement('div');
   topBar.className = 'editor-topbar';
@@ -249,6 +280,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // « Garder les proportions » belongs to the scale tool: shown only with it.
     toolBar.querySelector<HTMLButtonElement>('[data-keep-all]')!.hidden = next !== 'scale';
     stage.querySelector('canvas')?.setAttribute('data-edit-tool', next);
+    lines.setActive(next === 'line');
     updateGizmo();
   }
   for (const button of toolBar.querySelectorAll<HTMLButtonElement>('[data-tool-mode]')) button.onclick = () => setTool(button.dataset.toolMode as typeof tool);
@@ -723,6 +755,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const changed = id !== selected;
     selected = id;
     if (changed) fields.selectFace('');
+    if (id) lines.select(undefined);
     showSelection();
     if (changed && editing()) highlightFace();
   }
@@ -742,6 +775,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       host.rebuild(next, true);
       host.session().edit.focus(roomCentre(next));
       applyVisibility();
+      lines.roomChanged();
       return;
     }
     const edit = host.session().edit;
@@ -752,6 +786,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const after = new Set(next.entities.map(item => item.id));
     for (const id of before.keys()) if (!after.has(id)) edit.remove(id);
     for (const item of next.entities) if (before.get(item.id) !== JSON.stringify(item)) edit.upsert(item);
+    if (JSON.stringify(previous.routes ?? []) !== JSON.stringify(next.routes ?? [])) edit.routes(next.routes ?? []);
+    lines.roomChanged();
   }
 
   /** Validates a candidate document; on success it becomes the draft (undoable). */
@@ -779,7 +815,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       candidate = recorded;
     }
     // Physical properties that mean nothing after the change (a block made static, a solid made
-    // visual, another mechanism) leave with it instead of refusing the edit (ADR 0129).
+    // visual, another mechanism) leave with it instead of refusing the edit (ADR 0132).
     if (candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities)) {
       const entities = (candidate as Room).entities;
       if (entities.some(entity => entity?.physics && fitPhysics(entity) !== entity)) candidate = { ...candidate, entities: entities.map(entity => (entity?.physics ? fitPhysics(entity) : entity)) };
@@ -789,7 +825,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       message.textContent = describeError(parsed.error);
       return false;
     }
-    const fixed = plan ? undefined : structureChange(draft, parsed.data, unlocked);
+    // Floor lines that avoid furniture go round a moved, added or resized object (docs/54 § 6.4),
+    // in this same step of undo.
+    // Tubes laid on a moved object go with it (docs/55 § 8.1), in the same step too.
+    const rerouted = followTubes(draft, reroute(draft, parsed.data));
+    // A path that would no longer fit the schema (over 64 points): the lines keep theirs.
+    const accepted = rerouted === parsed.data ? rerouted : roomSchema.safeParse(rerouted).data ?? parsed.data;
+    const fixed = plan ? undefined : structureChange(draft, accepted, unlocked);
     if (fixed) {
       message.textContent = fixed;
       showSelection();
@@ -799,7 +841,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (past.length > 50) past.shift();
     future.length = 0;
     const previous = draft;
-    draft = parsed.data;
+    draft = accepted;
     show(draft, previous);
     message.textContent = 'Salle modifiée. « Jouer » relance la simulation depuis cette version.';
     select(draft.entities.some(item => item.id === keepSelection) ? keepSelection : undefined);
@@ -870,6 +912,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     cameraBar.show(false);
     toolBar.hidden = topBar.hidden = true;
     axisDrag = scaleDrag = undefined;
+    lines.hide();
     for (const listener of listeners) listener();
     toggle.innerHTML = `${icon('edit')}<span>Éditer</span>`;
     toggle.setAttribute('aria-pressed', 'false');
@@ -886,6 +929,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   // Pointer: capture phase on the stage, before the session's orbit handler on the canvas.
   stage.addEventListener('pointerdown', event => {
     if (!editing() || event.button !== 0 || !(event.target instanceof HTMLCanvasElement)) return;
+    if (lines.pointerDown(event, tool)) {
+      event.stopPropagation();
+      event.preventDefault();
+      event.target.focus();
+      return;
+    }
     // « Vue »: every drag navigates, nothing is chosen.
     if (tool === 'view' && !event.shiftKey) return;
     const handle = selected ? handleAt(event.clientX, event.clientY) : undefined;
@@ -960,6 +1009,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }, { capture: true, signal });
 
   stage.addEventListener('pointermove', event => {
+    if (editing() && lines.pointerMove(event)) {
+      event.stopPropagation();
+      return;
+    }
     if (scaleDrag && event.pointerId === scaleDrag.pointer) {
       event.stopPropagation();
       const { origin, direction } = host.session().edit.ray(event.clientX, event.clientY);
@@ -1072,6 +1125,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     return true;
   };
   const endDrag = (event: PointerEvent, keep: boolean) => {
+    if (lines.pointerUp(event, keep)) {
+      event.stopPropagation();
+      return;
+    }
     if (endAxisDrag(event, keep)) return;
     if (!drag || event.pointerId !== drag.pointer) return;
     event.stopPropagation();
@@ -1094,6 +1151,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
 
   // Diagnostic for tests and tooling: where the selection appears on screen.
   stage.addEventListener('diagnostic', () => {
+    lines.probe();
     const current = entity();
     const canvas = stage.querySelector('canvas');
     if (!canvas) return;
@@ -1119,6 +1177,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       event.stopPropagation();
       return;
     }
+    if (lines.keyDown(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     const key = event.key.toLowerCase();
     const current = entity();
     let handled = true;
@@ -1129,6 +1192,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     else if (ctrl && key === 'v' && clipboard) paste();
     else if (ctrl && event.code === 'KeyH' && current) hideGroup();
     else if (event.altKey && event.code === 'KeyH') showAll();
+    else if (key === 't' && !ctrl && !event.altKey) setTool('line');
     else if (key === 'escape') select(undefined);
     else if (current && (key === 'delete' || key === 'backspace')) removeSelected();
     else if (key === 'f' && !ctrl && !event.altKey) frameSelection();
@@ -1155,6 +1219,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       event.stopPropagation();
     }
   }, { capture: true, signal });
+  window.addEventListener('keyup', event => { if (editing()) lines.keyUp(event); }, { signal });
 
   /** Multiple selection: adds `id` as the new active object, or removes it when already chosen. */
   function toggleInSelection(id: string) {

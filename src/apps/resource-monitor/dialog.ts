@@ -316,7 +316,7 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
   }
 
   /**
-   * Diagnostics of the movement (ADR 0129): a layer drawn over the view and its read-out, kept on
+   * Diagnostics of the movement (ADR 0132): a layer drawn over the view and its read-out, kept on
    * after the modal closes. Read while shown only: nothing is computed otherwise.
    */
   function physicsBlock(): Node[] {

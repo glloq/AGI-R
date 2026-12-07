@@ -22,7 +22,7 @@ export interface MonitorSources {
   /** Room of the floor plan where the robot stands, while playing. */
   robotRoom(): string | undefined;
   /**
-   * Diagnostics of the movement (ADR 0129): a debug layer of the view (track contacts, support
+   * Diagnostics of the movement (ADR 0132): a debug layer of the view (track contacts, support
    * polygon, centre of gravity, speeds, blocks awake) and its read-out, written by the view only
    * while the layer is shown.
    */

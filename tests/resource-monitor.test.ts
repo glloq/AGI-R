@@ -243,3 +243,17 @@ describe('optimisations et impact d’un ajout', () => {
     expect(impact.delta['cpu.bodies']).toBe(0);
   });
 });
+
+describe('tracés dans le recensement (docs/55, lot T2)', () => {
+  it('les lignes au sol et les tubes comptent sous « Tracés », un appel de dessin chacun', () => {
+    const room = office();
+    const base = census(room, []);
+    const report = analyzeLevel({
+      room,
+      census: { ...base, global: [...base.global, { id: 'routes:tubes', label: 'Câbles et tuyaux', triangles: 814, meshes: 1, geometries: ['geo-tubes'], materials: ['mat-tubes'], textures: [] }] },
+    });
+    const triangles = metric(report.level, 'gpu.triangles').contributors.find(item => item.id === 'routes:tubes')!;
+    expect(triangles).toMatchObject({ family: 'route', value: 814, label: 'Câbles et tuyaux' });
+    expect(metric(report.level, 'gpu.draw-calls').contributors.find(item => item.id === 'routes:tubes')?.value).toBe(1);
+  });
+});

@@ -1,4 +1,4 @@
-// Physique du déplacement (ADR 0129) : la scène de qualification se joue, l'inspecteur règle le
+// Physique du déplacement (ADR 0132) : la scène de qualification se joue, l'inspecteur règle le
 // matériau d'un sol et la dynamique d'un bloc (annulable), le diagnostic se lit dans la vue.
 import { expect, test, type Page } from '@playwright/test';
 import { robotPosition, selectEntity, untilPlayable } from './helpers';

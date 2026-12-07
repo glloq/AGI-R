@@ -24,7 +24,7 @@ const drive = (world: World, seconds: number, throttle = 1, steering = 0) => {
 };
 const fingerprint = (world: World) => JSON.stringify(world.snapshot());
 
-describe('conduite : sol de référence inchangé (ADR 0129)', () => {
+describe('conduite : sol de référence inchangé (ADR 0132)', () => {
   it('sur béton, une dalle sans physique et une dalle « béton » donnent exactement le même trajet', () => {
     const plain = new World(room([slab('dalle', [0, 0.01, 0], [10, 0.02, 10])], [0, 0.02, 0]));
     const concrete = new World(room([tile('dalle', 'concrete', [0, 0])], [0, 0.02, 0]));
@@ -144,7 +144,7 @@ describe('équilibre au bord d’une plateforme', () => {
   });
 
   it('centre de gravité au-delà du bord : il vacille, puis bascule et tombe (il ne reste plus suspendu)', () => {
-    // Its centre 6 cm past the edge: before ADR 0129 it hung there for ever (14 cm of track left).
+    // Its centre 6 cm past the edge: before ADR 0132 it hung there for ever (14 cm of track left).
     const world = new World(room(deck(), [0, 0.5, -1.06]));
     drive(world, 0.2, 0, 0);
     expect(world.player[1]).toBe(0.5);

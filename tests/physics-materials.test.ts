@@ -14,7 +14,7 @@ import { roomSchema } from '../src/content/room-migrations';
 const solid = (extra: Record<string, unknown> = {}) => ({ id: 'objet', label: 'Objet', position: [0, 0.2, 0], size: [0.4, 0.4, 0.4], color: '#888888', solid: true, ...extra }) as unknown as Entity;
 const block = (physics?: Record<string, unknown>) => solid({ mechanism: { type: 'push-block', weight: 5 }, ...(physics ? { physics } : {}) });
 
-describe('matériaux physiques (ADR 0129)', () => {
+describe('matériaux physiques (ADR 0132)', () => {
   it('propose les dix presets du cahier, tous dans les bornes du schéma', () => {
     expect([...physicsMaterialIds]).toEqual(['concrete', 'metal', 'polished', 'oily', 'wood', 'rubber', 'ice', 'plastic', 'gravel', 'custom']);
     for (const id of physicsMaterialIds) {
@@ -132,12 +132,12 @@ describe('matériaux physiques (ADR 0129)', () => {
     expect(rebuilt.entities.filter(entity => entity.structure === 'floor' && entity.physics)).toHaveLength(1);
   });
 
-  it('migre un document v54 sans rien y changer d’autre que sa version', () => {
-    const shell = createClosedRoom('physics-v54', 'Ancienne salle', { width: 4, depth: 4, height: 2.5 });
-    const old = { ...JSON.parse(JSON.stringify({ ...shell, entities: [...shell.entities, block()] })), schemaVersion: 54 };
+  it('migre un document v59 sans rien y changer d’autre que sa version', () => {
+    const shell = createClosedRoom('physics-v59', 'Ancienne salle', { width: 4, depth: 4, height: 2.5 });
+    const old = { ...JSON.parse(JSON.stringify({ ...shell, entities: [...shell.entities, block()] })), schemaVersion: 59 };
     const migrated = roomSchema.parse(old);
     expect(migrated.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
-    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(55);
+    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(60);
     expect(migrated.entities.every(entity => entity.physics === undefined)).toBe(true);
     expect(migrated).toEqual(roomSchema.parse({ ...old, schemaVersion: ROOM_SCHEMA_VERSION }));
   });

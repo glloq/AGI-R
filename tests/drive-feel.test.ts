@@ -14,7 +14,7 @@ function play(feel: DriveFeel, from: number, frames: number, at: (frame: number)
   return pose;
 }
 
-describe('réactions visuelles de la coque (ADR 0129)', () => {
+describe('réactions visuelles de la coque (ADR 0132)', () => {
   it('au repos : aucune pose, aucun ressort avancé, aucune image demandée', () => {
     const feel = new DriveFeel();
     for (let frame = 0; frame < 5; frame++) expect(feel.update(motion(), facts(frame * 0.05))).toBeUndefined();

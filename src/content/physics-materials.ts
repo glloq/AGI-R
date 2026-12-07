@@ -2,13 +2,13 @@ import * as z from 'zod/mini';
 import type { Entity } from './room';
 
 /**
- * Physical materials (schema v55, ADR 0129): what a surface is to the tracks of R-01 and to the
+ * Physical materials (schema v60, ADR 0132): what a surface is to the tracks of R-01 and to the
  * blocks it pushes, apart from how it looks (`surface` is the picture, `physics` the mechanics).
  * Pure: no Three.js, no DOM. A short preset id and optional overrides are stored on the entity;
  * the runtime resolves them once per room (`World`), never during a tick.
  *
  * Reference: `concrete`. Its values are the neutral element of every formula of the drive, so an
- * entity without `physics` behaves exactly as before v55.
+ * entity without `physics` behaves exactly as before v60.
  */
 export const physicsMaterialIds = ['concrete', 'metal', 'polished', 'oily', 'wood', 'rubber', 'ice', 'plastic', 'gravel', 'custom'] as const;
 export type PhysicsMaterialId = (typeof physicsMaterialIds)[number];
@@ -68,7 +68,7 @@ export const physicsSchema = z.strictObject({
   support: z.optional(z.literal(false)),
   /**
    * Pushed blocks only. `mass` (kg): the physical mass that resists a push, apart from the logical
-   * `weight` of the weight plates. Without it the block moves as before v55, whoever pushes.
+   * `weight` of the weight plates. Without it the block moves as before v60, whoever pushes.
    */
   mass: within(PHYSICS_RANGES.mass),
   /** Share of the push speed lost to the block itself (a seized castor, a rough underside). */
@@ -79,7 +79,7 @@ export const physicsSchema = z.strictObject({
   gravity: z.optional(z.literal(true)),
   /** Rests on ramps and slides down them when the slope beats its adherence. */
   slide: z.optional(z.literal(true)),
-  /** Share of the push speed kept when the robot lets go (0: stops dead, as before v55). */
+  /** Share of the push speed kept when the robot lets go (0: stops dead, as before v60). */
   inertia: within(PHYSICS_RANGES.inertia),
   /** False: what is stacked on it stays behind instead of travelling with it. */
   carry: z.optional(z.literal(false)),
@@ -117,7 +117,7 @@ export function combineSurfaces(a: SurfacePhysics, b: SurfacePhysics): SurfacePh
 }
 
 /**
- * Resolved dynamics of a pushed block, or undefined: the block of before v55 (no dynamics at all).
+ * Resolved dynamics of a pushed block, or undefined: the block of before v60 (no dynamics at all).
  * Any `physics` on a block makes it a physical one: its material then counts under it.
  */
 export interface BlockPhysics {

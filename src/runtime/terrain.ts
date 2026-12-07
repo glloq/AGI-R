@@ -47,7 +47,7 @@ export function surfaceUnder(entity: Entity, at: Vec3, x: number, z: number, rad
   return entity.solid ? bottom + size[1] : undefined;
 }
 
-/** The same under a rectangular footprint (half extents along X and Z): a pushed block (ADR 0129). */
+/** The same under a rectangular footprint (half extents along X and Z): a pushed block (ADR 0132). */
 export function surfaceUnderRect(entity: Entity, at: Vec3, x: number, z: number, halfX: number, halfZ: number): number | undefined {
   const size = entity.size;
   if (Math.abs(x - at[0]) >= size[0] / 2 + halfX || Math.abs(z - at[2]) >= size[2] / 2 + halfZ) return undefined;
@@ -73,7 +73,7 @@ function slopeSurface(entity: Entity, cx: number, cz: number, bottom: number, x:
 }
 
 /**
- * Solids that may not be climbed onto by driving (v55, `physics.support: false`), or undefined
+ * Solids that may not be climbed onto by driving (v60, `physics.support: false`), or undefined
  * when the room has none: such a solid is an obstacle however low, and still catches what lands on
  * it from above. A set made once per room, so that rooms without any pay nothing.
  */
@@ -105,7 +105,7 @@ export interface GroundContact {
 }
 
 /**
- * `groundAt`, also naming the support (ADR 0129): the body whose top is the ground, so that its
+ * `groundAt`, also naming the support (ADR 0132): the body whose top is the ground, so that its
  * physical material and its motion are known without another search. Between bodies of the same
  * height (floor tiles, a tile flush with the base floor), the one under (x, z) itself is kept.
  * Writes into `out` (no allocation); the height is the one `groundAt` returns.
@@ -162,7 +162,7 @@ export function groundNormal(entities: readonly Entity[], locate: Locate, x: num
 
 /**
  * Unit normal of one slope (a ramp or stairs), written into `out`: the body under the robot is
- * known from `groundContact`, so the slope is not searched again (ADR 0129).
+ * known from `groundContact`, so the slope is not searched again (ADR 0132).
  */
 export function slopeNormal(entity: Entity, out: Vec3): Vec3 {
   const axis = entity.slope?.[1] === 'x' ? 0 : 2;

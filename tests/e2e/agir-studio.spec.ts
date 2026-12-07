@@ -500,8 +500,8 @@ test('outils de la vue : main par défaut, flèche Y pour monter un objet, éche
   // Top right of the view, from top to bottom: the hand (selected), selection, move, rotate, scale.
   const tools = page.getByRole('toolbar', { name: 'Outil de la vue' });
   // The editing tools load on « Éditer »: wait for them before reading their order.
-  await expect(tools.locator('[data-tool-mode]')).toHaveCount(5);
-  expect(await tools.locator('[data-tool-mode]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))).toEqual(['Vue', 'Sélection', 'Déplacer', 'Tourner', 'Échelle']);
+  await expect(tools.locator('[data-tool-mode]')).toHaveCount(6);
+  expect(await tools.locator('[data-tool-mode]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))).toEqual(['Vue', 'Sélection', 'Déplacer', 'Tourner', 'Échelle', 'Tracé']);
   await expect(tools.getByRole('button', { name: 'Vue' })).toHaveAttribute('aria-pressed', 'true');
   // « Garder les proportions » only shows with the scale tool.
   await expect(tools.getByRole('button', { name: 'Garder les proportions' })).toBeHidden();

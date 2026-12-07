@@ -5,7 +5,7 @@ import type { World } from './world';
 
 type Vec3 = [number, number, number];
 
-/** What the robot's movement is doing, in one word (Lab diagnostics, ADR 0129). */
+/** What the robot's movement is doing, in one word (Lab diagnostics, ADR 0132). */
 export type PhysicsState = 'rest' | 'drive' | 'push' | 'slide' | 'teeter' | 'tip' | 'air';
 
 export const physicsStateLabels: Record<PhysicsState, string> = {
@@ -32,7 +32,7 @@ export interface BlockProbe {
 }
 
 /**
- * What the kinematic movement knows at this instant (ADR 0129): read from the world's public
+ * What the kinematic movement knows at this instant (ADR 0132): read from the world's public
  * state, never by the tick. The Lab draws it (`physicsLines`) and writes it (`physicsText`); the
  * player never imports this module.
  */

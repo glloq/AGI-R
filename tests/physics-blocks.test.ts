@@ -25,7 +25,7 @@ const drive = (world: World, seconds: number, throttle = 1, steering = 0) => {
 const modes = { settings: { robotModes: { allowed: ['compact', 'tall', 'humanoid'], start: 'tall' } } };
 const fingerprint = (world: World) => JSON.stringify(world.snapshot());
 
-describe('blocs : sans « physics », rien ne change (ADR 0129)', () => {
+describe('blocs : sans « physics », rien ne change (ADR 0132)', () => {
   it('un bloc sans physique est poussé à la vitesse de poussée et s’arrête net, sans dynamique éveillée', () => {
     const world = new World(room([crate('caisse', [0, 0.2, -0.5])]));
     drive(world, 2);

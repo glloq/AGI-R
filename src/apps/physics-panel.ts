@@ -14,7 +14,7 @@ const opened = { section: false, advanced: false };
 const format = (value: number) => String(Math.round(value * 1000) / 1000);
 
 /**
- * « Propriétés physiques » of « Config Mesh » (ADR 0129): the physical material of the selected
+ * « Propriétés physiques » of « Config Mesh » (ADR 0132): the physical material of the selected
  * surfaces and, for pushed blocks, their mass and dynamics. Only what the engine uses for these
  * objects is shown; a value equal to its preset or default is not stored. Every change is one
  * validated change of the room (one undo step), applied to every selected object that accepts it.

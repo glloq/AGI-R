@@ -15,7 +15,7 @@ export interface DebugLayers {
   readonly zones: boolean;
   /** Optics (lot O7): projections of the photo, element axes and foci, why each beam ended. */
   readonly optics?: boolean;
-  /** Movement (ADR 0129): track contacts, support polygon, centre of gravity, speeds, blocks. */
+  /** Movement (ADR 0132): track contacts, support polygon, centre of gravity, speeds, blocks. */
   readonly physics?: boolean;
 }
 

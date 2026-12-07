@@ -1,6 +1,9 @@
 import { doorPlacement, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
+import type { Route } from '../../content/route-schema';
+import { ROUTE_HEX } from '../../rendering/floor-line-mesh';
+import { TUBE_HEX } from '../../rendering/tube-mesh';
 import { toScreen, type CanvasSize, type PlanView } from './view';
 
 /** What the plan shows besides the plan itself: selection, hover, the stroke being drawn. */
@@ -28,6 +31,8 @@ export interface PlanOverlay {
    * Resource Monitor (docs/51 § 8): each room filled with the colour of its use of the budget and
    * labelled with its percentage instead of its size. Read-only: no tool reads it.
    */
+  /** Floor lines, cables and pipes of the room (valid ones, docs/54 and 55), seen from above. */
+  readonly routes?: readonly Route[];
   readonly resources?: {
     readonly rooms: ReadonlyMap<string, { readonly state: ResourceShade; readonly text: string }>;
     /** The room whose scenario costs the most: outlined, dashed. */
@@ -46,6 +51,48 @@ const OPENING_COLOURS: Record<OpeningKind, string> = { passage: '#f2a541', door:
 const VALID = '#6fd08c';
 const INVALID = '#e0605a';
 const fixed = (value: number) => Number(value.toFixed(2));
+
+/** Above this height (m), a tube is drawn dashed: overhead, as on a building plan. */
+export const OVERHEAD = 1.2;
+
+/**
+ * Floor lines as bands in their colour (dashed when they are), tubes as their width seen from
+ * above in theirs: solid low, dashed overhead. Writes `data-plan-routes` (how many were drawn).
+ */
+function drawRoutes(ctx: CanvasRenderingContext2D, view: PlanView, routes: readonly Route[], at: (x: number, z: number) => [number, number]) {
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const route of routes) {
+    ctx.beginPath();
+    if (route.profile === 'floor-line') {
+      route.points.forEach(([x, z], index) => {
+        const [sx, sz] = at(x, z);
+        if (index) ctx.lineTo(sx, sz);
+        else ctx.moveTo(sx, sz);
+      });
+      ctx.strokeStyle = route.style === 'hazard' ? ROUTE_HEX.yellow : ROUTE_HEX[route.color];
+      ctx.lineWidth = Math.max(2, route.width * view.scale);
+      ctx.setLineDash(route.style === 'dashed' ? [6, 4] : []);
+    } else {
+      route.points.forEach(([x, , z], index) => {
+        const [sx, sz] = at(x, z);
+        if (index) ctx.lineTo(sx, sz);
+        else ctx.moveTo(sx, sz);
+      });
+      const busbar = route.profile === 'cable' && route.look === 'busbar';
+      ctx.strokeStyle = route.profile === 'cable' ? TUBE_HEX.cable[route.color] : TUBE_HEX.pipe[route.color];
+      ctx.lineWidth = Math.max(1.5, route.radius * (busbar ? 4 : 2) * view.scale);
+      const low = Math.min(...route.points.map(point => point[1] - route.radius));
+      ctx.setLineDash(low > OVERHEAD ? [4, 3] : []);
+    }
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'miter';
+  const canvas = ctx.canvas as HTMLCanvasElement;
+  if (canvas.dataset) canvas.dataset.planRoutes = String(routes.length);
+}
 
 /**
  * Draws the plan on demand (never per frame): grid, rooms with their size, walls as built,
@@ -157,6 +204,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       ctx.strokeRect(x - 3, z - 3, side + 6, side + 6);
     }
   }
+  drawRoutes(ctx, view, overlay.routes ?? [], at);
   // Ceiling lights, with the « Lumière » panel or the lamp tool (elsewhere a dot on the floor would
   // pass for a column): a small sun with its rays, a long lamp as its bar, in the light's colour.
   const chosenLamp = overlay.selection?.kind === 'lamp' ? overlay.selection.id : undefined;

@@ -125,7 +125,7 @@ const BUMP_TRAVEL = 0.25;
 /** T7: pressing against something that does not move, at least this fast (m/s), for longer than this (s). */
 const STRAIN_SPEED = 0.2;
 const STRAIN_DELAY = 1;
-/** Balance at an edge (ADR 0129): the point under the centre of gravity is this wide (m)… */
+/** Balance at an edge (ADR 0132): the point under the centre of gravity is this wide (m)… */
 const COG_RADIUS = 0.03;
 /** …the robot steadies itself in this long once it is held up again (s)… */
 const RECOVER = 0.3;
@@ -134,7 +134,7 @@ const TIP_SPEED = 0.9;
 const TIP_LIMIT = 0.6;
 
 /**
- * What the robot's motion looks like (ADR 0129), for the procedural reactions of the hull, the
+ * What the robot's motion looks like (ADR 0132), for the procedural reactions of the hull, the
  * tracks and the Lab's diagnostics. Presentation only: read after a tick, never saved or replayed.
  */
 export interface RobotMotion {
@@ -327,7 +327,7 @@ export class World {
   /** Vertical speed in m/s (negative while falling). */
   private fall = 0;
   /**
-   * Physical materials (v55, ADR 0129) of the bodies that have one other than the reference,
+   * Physical materials (v60, ADR 0132) of the bodies that have one other than the reference,
    * resolved once per room: empty in a room without `physics`, and then never looked at.
    */
   private readonly surfaces = new Map<Entity, SurfacePhysics>();
@@ -1849,7 +1849,7 @@ export class World {
     if (!block) return undefined;
     // A wall in the way as well: nothing moves.
     for (const entity of this.layers.robot) if (entity !== block && this.hits(entity, x, z, floor)) return undefined;
-    // A block with a physical mass (ADR 0129): too heavy for this mode it stays, heavy it goes slower.
+    // A block with a physical mass (ADR 0132): too heavy for this mode it stays, heavy it goes slower.
     const share = this.blocks.dynamicCount ? this.blocks.effort(block, ROBOT_MODES[this.body.mode].drive.push, this.pushing?.block === block, this.locate) : 1;
     if (share === 0) return undefined;
     const pace = share === 1 ? PUSH_SPEED : PUSH_SPEED * share;
@@ -1957,7 +1957,7 @@ export class World {
   }
 
   /**
-   * The ground the next tick drives on, from the body `contact` names (ADR 0129): its physical
+   * The ground the next tick drives on, from the body `contact` names (ADR 0132): its physical
    * material and, on a ramp or stairs, its normal. No search: the body was found by `settle`.
    */
   private grounded() {
@@ -1968,7 +1968,7 @@ export class World {
   }
 
   /**
-   * Balance at an edge (ADR 0129), only looked at above the base floor. The robot is held up while
+   * Balance at an edge (ADR 0132), only looked at above the base floor. The robot is held up while
    * the point under its centre of gravity — which leads it by the mode's `lead` at speed — has
    * ground within a step: it may overhang an edge by nearly half its length. Past it, it teeters
    * for the mode's `tip` seconds (backing off in time steadies it), then tips off: it slides away
@@ -2089,7 +2089,7 @@ export class World {
   }
 
   /**
-   * What the robot stands on and how steady it is (Lab diagnostics, ADR 0129): read only, never
+   * What the robot stands on and how steady it is (Lab diagnostics, ADR 0132): read only, never
    * called by the tick. `pushing`: the block pushed ahead at the last tick.
    */
   get footing() {
@@ -2099,7 +2099,7 @@ export class World {
   /**
    * A pushed block as its dynamics see it (Lab diagnostics): awake or asleep, the effort to start
    * and to keep it moving (kg-equivalent, against the mode's push capacity). Undefined: a block
-   * without `physics`, moved as before v55.
+   * without `physics`, moved as before v60.
    */
   blockState(block: Entity) {
     const need = this.blocks.need(block, this.locate);
@@ -2113,7 +2113,7 @@ export class World {
 
   /** Ground under the front and rear of each track (the visual suspension follows it). */
   trackSamples() {
-    // Kept while nothing visible changed (ADR 0129): a robot at rest costs no ground query per frame.
+    // Kept while nothing visible changed (ADR 0132): a robot at rest costs no ground query per frame.
     if (this.tracks?.revision !== this.changes) {
       this.groundQueries += 4;
       this.tracks = { revision: this.changes, samples: sampleTracks(this.layers.ground, this.locate, this.player as [number, number, number], this.heading) };
@@ -2285,7 +2285,7 @@ export class World {
     const x = this.player[0];
     const z = this.player[2];
     // On level concrete, tracks and ground agree: the robot goes where its tracks point, as before
-    // ADR 0129. Elsewhere (a slippery floor, a slope it cannot hold, the air) the ground decides.
+    // ADR 0132. Elsewhere (a slippery floor, a slope it cannot hold, the air) the ground decides.
     if ((neutral && !airborne && !this.traction.sliding) ||
         !this.traction.slide(fx, fz, -Math.sin(middle - turn), -Math.cos(middle - turn), seconds, surface, profile, neutral, airborne, this.sloped ? this.normal[0] : 0, this.sloped ? this.normal[1] : 1, this.sloped ? this.normal[2] : 0)) {
       this.step(fx * sign, fz * sign, seconds, false, Math.abs(speed));
@@ -2324,7 +2324,7 @@ export class World {
     if (this.animation && !this.animation.idle) this.animation.step(seconds);
     if (this.elevators.count) this.moveElevators(seconds);
     if (this.conveyors.count) this.moveConveyors(seconds);
-    // Awake blocks (ADR 0129): gliding, falling, sliding down a ramp. None awake: nothing runs.
+    // Awake blocks (ADR 0132): gliding, falling, sliding down a ramp. None awake: nothing runs.
     if (this.blocks.activeCount && this.blocks.advance(seconds, this.locate, this.clearOfRobot)) {
       this.commitOutputs(this.blocks.signals(), true);
       this.changes++;

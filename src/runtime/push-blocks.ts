@@ -17,7 +17,7 @@ const CONTACT = 1e-6;
 export const BLOCK_STEP = 0.07;
 /** Gap under which a block rests on what is below it. */
 const REST = 0.02;
-/** Outward speed of a block tipping off a ledge once its centre is past the edge (m/s, ADR 0129). */
+/** Outward speed of a block tipping off a ledge once its centre is past the edge (m/s, ADR 0132). */
 const TIP_SPEED = 0.6;
 /** Share of the footprint, around its centre, that must be held up for a block with gravity to stay. */
 const CENTRE = 0.1;
@@ -28,7 +28,7 @@ const CENTRE = 0.1;
 const GLIDE = 0.25;
 const NO_CARGO: Entity[] = [];
 
-/** A block with `physics` (v55, ADR 0129): its dynamics, its underside, and what it last rested on. */
+/** A block with `physics` (v60, ADR 0132): its dynamics, its underside, and what it last rested on. */
 interface Dynamic {
   readonly physics: BlockPhysics;
   readonly contact: SurfacePhysics;
@@ -57,11 +57,11 @@ export class PushBlocks {
   private readonly center: [number, number, number] = [0, 0, 0];
   private readonly swept: [number, number, number] = [0, 0, 0];
 
-  /** Blocks with `physics` (v55): the others move as before, and none of what follows runs for them. */
+  /** Blocks with `physics` (v60): the others move as before, and none of what follows runs for them. */
   private readonly dynamics = new Map<Entity, Dynamic>();
   private readonly slopes: Entity[];
   /**
-   * Awake blocks and their velocity (ADR 0129): gliding after a push, falling, sliding down a
+   * Awake blocks and their velocity (ADR 0132): gliding after a push, falling, sliding down a
    * ramp, tipping off a ledge. A block at rest is not in it and costs nothing (« sommeil »).
    */
   private readonly motion = new Map<string, BlockMotion>();
@@ -96,7 +96,7 @@ export class PushBlocks {
     return state;
   }
 
-  /** Awake blocks (ADR 0129): the world only calls `advance` when there is one. */
+  /** Awake blocks (ADR 0132): the world only calls `advance` when there is one. */
   get activeCount() {
     return this.motion.size;
   }
@@ -121,7 +121,7 @@ export class PushBlocks {
     this.positions.clear();
     for (const [id, position] of Object.entries(state)) this.positions.set(id, [...position]);
     this.motion.clear();
-    // Absent (a snapshot older than v55, or all asleep): nothing moves on its own.
+    // Absent (a snapshot older than v60, or all asleep): nothing moves on its own.
     for (const [id, velocity] of Object.entries(motion ?? {})) this.motion.set(id, [...velocity]);
     return true;
   }
@@ -245,7 +245,7 @@ export class PushBlocks {
    * How a push of `capacity` (kg, the robot mode's) moves `block`: 0, it does not move; else the
    * share of the push speed it goes at. Starting it takes mass × adherence (+ its threshold),
    * keeping it going mass × friction (`moving`: it slid ahead of the robot at the last tick). A
-   * block without `physics` always moves at the full push speed, as before v55.
+   * block without `physics` always moves at the full push speed, as before v60.
    */
   effort(block: Entity, capacity: number, moving: boolean, locate: Locate) {
     const dynamic = this.dynamics.get(block);
@@ -280,7 +280,7 @@ export class PushBlocks {
   }
 
   /**
-   * One tick of the awake blocks (ADR 0129): a fall under gravity, the pull of a slope steeper
+   * One tick of the awake blocks (ADR 0132): a fall under gravity, the pull of a slope steeper
    * than the adherence holds, the glide that friction wears down, a block tipping off a ledge once
    * its centre is past the edge. Each moves through `slide` (same swept tests, same stacking), is
    * never moved into the robot (`free`), and goes back to sleep once at rest. Returns whether a
@@ -304,7 +304,7 @@ export class PushBlocks {
         this.positions.set(id, [at[0], floor + half, at[2]]);
         moved = busy = true;
       } else if (bottom - floor > 1e-6) {
-        // In the air: it falls (or, without gravity, is put down at once, as before v55).
+        // In the air: it falls (or, without gravity, is put down at once, as before v60).
         let drop: number;
         if (physics.gravity) {
           velocity[1] -= GRAVITY * seconds;

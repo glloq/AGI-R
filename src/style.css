@@ -432,6 +432,28 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .editor-tools .editor-keep { margin-top: 1px; height: 26px; }
 .editor-tools .editor-keep[hidden] { display: none; }
 .editor-tools .editor-keep[aria-pressed="true"] { background: #2f6e8a; border-color: #8fd0ea; color: #f2fbff; }
+.line-bar { position: absolute; left: 50%; top: 44px; transform: translateX(-50%); z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; max-width: calc(100% - 120px); padding: 4px 8px; border-radius: 6px; background: rgba(12, 17, 21, .86); color: #e8eef0; font-size: 12px; }
+.line-bar[hidden] { display: none; }
+.line-bar-title { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+.line-bar-title svg { width: 16px; height: 16px; }
+.line-colors { display: inline-flex; gap: 3px; }
+.line-colors button { width: 22px; height: 22px; padding: 0; border-radius: 4px; border: 2px solid rgba(255, 255, 255, .25); background: var(--swatch); }
+.line-colors button[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px #d7a464; }
+.line-bar select { width: auto; min-width: 0; height: 26px; margin: 0; padding: 0 4px; font-size: 12px; }
+.line-bar button.has-icon { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; }
+.line-bar button[hidden] { display: none; }
+.route-profiles { display: inline-flex; gap: 0; }
+.route-profiles[hidden] { display: none; }
+.route-profiles button { height: 26px; margin: 0; padding: 0 8px; border-radius: 0; font-size: 12px; }
+.route-profiles button:first-child { border-radius: 4px 0 0 4px; }
+.route-profiles button:last-child { border-radius: 0 4px 4px 0; }
+.route-profiles button[aria-pressed="true"] { background: #d7a464; color: #111; }
+.line-avoid[hidden] { display: none; }
+.line-avoid input[type="range"] { width: 80px; }
+.line-bar-info { opacity: .8; font-variant-numeric: tabular-nums; }
+.line-avoid { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+.line-avoid input { margin: 0; }
+.line-bar-hint { flex-basis: 100%; margin: 0; overflow: hidden; text-align: center; white-space: nowrap; text-overflow: ellipsis; opacity: .75; font-size: 11px; }
 /* Thin bar over the top of the view: grid and rotation steps, then actions on the selection. */
 .editor-topbar { position: absolute; left: 0; right: 0; top: 0; z-index: 4; display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 8px;
   overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; background: rgba(12, 17, 21, .86); border-bottom: 1px solid #2f4450; font-size: .78rem; }
@@ -1149,7 +1171,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .mesh-readout { margin: 0; font-size: .82rem; }
 .mesh-debug { justify-self: start; padding: 3px 8px; font-size: .78rem; }
 .mesh-debug[aria-pressed="true"] { outline: 1px solid #59db73; }
-/* « Propriétés physiques » (ADR 0129): folded inside « Config Mesh », compact number rows. */
+/* « Propriétés physiques » (ADR 0132): folded inside « Config Mesh », compact number rows. */
 .mesh-physics { display: grid; gap: 4px; border: 1px solid var(--line, #33444d); border-radius: 6px; padding: 4px 8px 6px; }
 .mesh-physics > summary, .mesh-physics-advanced > summary { cursor: pointer; font-size: .82rem; }
 .mesh-physics[open] > summary { margin-bottom: 4px; }

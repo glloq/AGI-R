@@ -13,7 +13,7 @@ export type Provenance = 'calculated' | 'estimated' | 'measured' | 'unknown';
 
 /** Family of an element, for its icon, its filter and its recommendations. */
 export type ElementFamily = 'mesh' | 'structure' | 'model' | 'light' | 'animation' | 'body' | 'logic' | 'laser' | 'optics'
-  | 'camera' | 'projector' | 'terminal' | 'conveyor' | 'audio' | 'robot' | 'engine' | 'texture' | 'export';
+  | 'camera' | 'projector' | 'terminal' | 'conveyor' | 'audio' | 'robot' | 'engine' | 'texture' | 'export' | 'route';
 
 export interface Contributor {
   /** Entity id, `robot`, `engine:…`, `texture:…` or `model:…`. */

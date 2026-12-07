@@ -13,7 +13,7 @@ const angularBraking = 10;
  * How fast the real velocity catches up with the tracks where the ground is not the reference
  * (m/s², × the surface's adherence): the motor asks 3 m/s² pulling away, 5 braking, and 2.3 m/s²
  * across in a full-speed turn. Metal or wood follow almost at once; polished metal slides when
- * braking; oil and ice let go in turns too. On concrete nothing of this runs (ADR 0129).
+ * braking; oil and ice let go in turns too. On concrete nothing of this runs (ADR 0132).
  */
 export const TRACTION = 6;
 /**
@@ -29,13 +29,13 @@ const SLIP_END = 1e-4;
 export interface DriveState {
   speed: number;
   angularSpeed: number;
-  /** Real velocity (x, z, m/s) while it differs from the tracks' (ADR 0129); absent: it follows them. */
+  /** Real velocity (x, z, m/s) while it differs from the tracks' (ADR 0132); absent: it follows them. */
   slip?: [number, number];
 }
 
 /**
  * R-01's drive. `advance` is the motor: the speed its tracks run at, as before. `slide` is what
- * the ground gives back (ADR 0129): on a slippery floor, on a slope too steep for the adherence
+ * the ground gives back (ADR 0132): on a slippery floor, on a slope too steep for the adherence
  * or in the air, the real velocity lags behind the tracks; elsewhere it is theirs and nothing
  * more is computed.
  */

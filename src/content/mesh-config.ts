@@ -204,7 +204,7 @@ function boxless(entity: Convertible): Convertible {
 
 /**
  * A kit model that does not suit the new mechanism (or plain decor) gives way to the default
- * visual; physical properties that mean nothing any more are dropped (ADR 0129).
+ * visual; physical properties that mean nothing any more are dropped (ADR 0132).
  */
 function fitted(converted: Convertible): Convertible {
   const entity = fitPhysics(converted);

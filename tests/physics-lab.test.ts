@@ -18,7 +18,7 @@ function place(world: World, x: number, y: number, z: number, heading = 0) {
   world.stopDrive();
 }
 
-describe('scène « physique » (ADR 0129) : qualification du déplacement', () => {
+describe('scène « physique » (ADR 0132) : qualification du déplacement', () => {
   it('est une scène du Lab avec ses objectifs, et tous ses blocs dynamiques s’endorment', () => {
     const entry = labCatalog.find(scene => scene.key === 'physique')!;
     expect(entry.roomId).toBe('physics-lab');
