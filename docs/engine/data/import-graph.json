@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 525,
- "lines": 120411,
+ "modules": 528,
+ "lines": 121174,
  "edges": {
-  "static": 1585,
-  "type": 516,
+  "static": 1593,
+  "type": 519,
   "dynamic": 221
  },
  "folders": [
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 137,
-   "lines": 41568
+   "modules": 138,
+   "lines": 42090
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 188,
-   "lines": 32548
+   "modules": 190,
+   "lines": 32780
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 100,
-   "lines": 26901
+   "lines": 26910
   },
   {
    "folder": "runtime",
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 348,
+   "static": 352,
    "type": 92,
    "dynamic": 12
   },
@@ -107,7 +107,7 @@
   {
    "from": "apps",
    "to": "rendering",
-   "static": 29,
+   "static": 31,
    "type": 24,
    "dynamic": 30
   },
@@ -233,7 +233,7 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1808,
+   "lines": 1817,
    "fanOut": 48,
    "fanIn": 1
   },
@@ -395,7 +395,7 @@
   },
   {
    "file": "apps/icons.ts",
-   "fanIn": 24
+   "fanIn": 25
   },
   {
    "file": "content/terminals.ts",
@@ -652,7 +652,7 @@
  "reach": {
   "game": {
    "modules": 182,
-   "lines": 37200,
+   "lines": 37209,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -841,7 +841,7 @@
   },
   "player": {
    "modules": 181,
-   "lines": 37939,
+   "lines": 37948,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1029,7 +1029,7 @@
   },
   "lab": {
    "modules": 190,
-   "lines": 39907,
+   "lines": 39916,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1308,7 +1308,7 @@
   },
   "benchmark": {
    "modules": 167,
-   "lines": 36029,
+   "lines": 36038,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1482,7 +1482,7 @@
   },
   "session": {
    "modules": 162,
-   "lines": 35252,
+   "lines": 35261,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -3466,6 +3466,10 @@
    ]
   },
   {
+   "file": "apps/floating-window.ts",
+   "imports": []
+  },
+  {
    "file": "apps/floor-line-tool.ts",
    "imports": [
     {
@@ -5230,7 +5234,39 @@
      "kind": "type"
     },
     {
+     "to": "content/route-schema.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/route-presets.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/route-connect.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/tube-route.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/floor-line-mesh.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/tube-mesh.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/floating-window.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/floor-line-tool.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/icons.ts",
      "kind": "static"
     },
     {
@@ -9272,6 +9308,28 @@
     {
      "to": "content/terminals.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/route-connect.ts",
+   "imports": [
+    {
+     "to": "content/route-presets.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/route-schema.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/route-presets.ts",
+   "imports": [
+    {
+     "to": "content/route-schema.ts",
+     "kind": "type"
     }
    ]
   },

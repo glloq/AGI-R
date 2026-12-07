@@ -34,6 +34,8 @@ export interface FloorLineHost {
   chose(): void;
   /** Leaves the tool (second Échap). */
   leave(): void;
+  /** The tool's state changed (draft, choice, hint): the « Tracés » window shows it again. */
+  changed?(): void;
 }
 
 const NAMES: Record<Color, string> = { yellow: 'Jaune : circulation', white: 'Blanc : délimitation', red: 'Rouge : interdit', green: 'Vert : sortie', blue: 'Bleu : robot', orange: 'Orange : danger' };
@@ -158,7 +160,11 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     const shape = avoid ? field() : undefined;
     if (!shape) return point;
     const clear = clearAnchor(shape, point, width);
-    if (!clear.point) hint.textContent = `Ce point est sous « ${clear.obstacle?.label ?? 'un meuble'} » : posez-le à côté, ou décochez « Éviter ».`;
+    if (!clear.point) {
+      notice = `Ce point est sous « ${clear.obstacle?.label ?? 'un meuble'} » : posez-le à côté, ou décochez « Éviter ».`;
+      showBar();
+      host.changed?.();
+    }
     return clear.point;
   }
 
@@ -323,26 +329,38 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   };
   remove.onclick = () => removeChosen(true);
 
-  /** Finishes the line being drawn: a new route of the room, chosen. */
-  function finish() {
+  /** Finishes the line being drawn: a new route of the room, chosen. Returns why not, if it cannot. */
+  function finish(): string | undefined {
     const room = host.room();
-    if (!draft || !room) return;
-    if (draft.anchors.length < 2) {
-      hint.textContent = 'Une ligne demande au moins deux points : cliquez au sol pour en poser.';
-      return;
-    }
+    if (!draft || !room) return 'Aucune ligne en cours : cliquez au sol pour poser son premier point.';
+    const fail = (problem: string) => {
+      notice = problem;
+      refresh();
+      return problem;
+    };
+    if (draft.anchors.length < 2) return fail('Une ligne demande au moins deux points : cliquez au sol pour en poser.');
     const route = routed({ id: newRouteId(room.routes ?? []), profile: 'floor-line', ...settings, points: [] } as FloorLine, draft);
-    if ((room.routes?.length ?? 0) >= LINE_LIMITS.routes) {
-      hint.textContent = `Une salle a au plus ${LINE_LIMITS.routes} lignes au sol.`;
-      return;
-    }
-    if (route.points.length > LINE_LIMITS.points || tooClose(route.points)) {
-      hint.textContent = 'Cette ligne ne tient pas : un tronçon est trop court ou il y a trop de points.';
-      return;
-    }
-    if (!host.commit({ ...room, routes: [...room.routes ?? [], route] })) return;
+    if ((room.routes?.length ?? 0) >= LINE_LIMITS.routes) return fail(`Une salle a au plus ${LINE_LIMITS.routes} lignes au sol.`);
+    if (route.points.length > LINE_LIMITS.points || tooClose(route.points)) return fail('Cette ligne ne tient pas : un tronçon est trop court ou il y a trop de points.');
+    if (!host.commit({ ...room, routes: [...room.routes ?? [], route] })) return 'L’éditeur a refusé cette ligne.';
     draft = undefined;
+    notice = undefined;
     select(route.id);
+    return undefined;
+  }
+
+  /** Retour arrière while drawing: the last anchor. */
+  function back() {
+    if (!draft) return;
+    draft.anchors.pop();
+    draft.straight.pop();
+    if (!draft.anchors.length) draft = undefined;
+    refresh();
+  }
+
+  function cancel() {
+    draft = undefined;
+    refresh();
   }
 
   /** Suppr: the active anchor if the line keeps two, else the line; the bar's button: the line. */
@@ -376,6 +394,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     }
     showBar();
     preview();
+    host.changed?.();
   }
 
   /** The anchor of the chosen line under a client point, if any. */
@@ -394,6 +413,29 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
 
   return {
     bar,
+    /** Anchors of the line being drawn (0: none). */
+    get drawing() { return draft?.anchors.length ?? 0; },
+    get hint() { return hint.textContent ?? ''; },
+    /** Why the last action did nothing, until the next one (shown in the window). */
+    get notice() { return notice; },
+    /** Whether a client point is on a cross of the chosen route (a drag starts there). */
+    grabs(x: number, y: number) { return handleAt(x, y) !== undefined; },
+    finish,
+    back,
+    cancel,
+    /** A preset of the « Tracés » window: the next line's settings, and the chosen line's. */
+    usePreset(change: Settings) {
+      apply(change);
+    },
+    /** A line between two anchors computed elsewhere (« Relier deux objets »), routed like a drawn one. */
+    place(anchors: readonly P2[]): string | undefined {
+      selected = undefined;
+      draft = { anchors: anchors.map(([x, z]) => [x, z] as P2), straight: anchors.map(() => false) };
+      const problem = finish();
+      if (problem) draft = undefined;
+      refresh();
+      return problem;
+    },
     /** The tool is on (« Ligne au sol » in the tools of the view) or off. */
     setActive(on: boolean) {
       if (active === on) return;
@@ -445,7 +487,8 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
         if (!point) return true;
         const problem = anchorProblem(draft?.anchors ?? [], point);
         if (problem) {
-          hint.textContent = problem;
+          notice = problem;
+          refresh();
           return true;
         }
         if (!draft) {
@@ -502,13 +545,9 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
       }
       if (draft) {
         if (key === 'enter') finish();
-        else if (key === 'escape') draft = undefined;
-        else if (key === 'backspace' || key === 'delete') {
-          draft.anchors.pop();
-          draft.straight.pop();
-          if (!draft.anchors.length) draft = undefined;
-        } else return false;
-        refresh();
+        else if (key === 'escape') cancel();
+        else if (key === 'backspace' || key === 'delete') back();
+        else return false;
         return true;
       }
       if (selected && (key === 'delete' || key === 'backspace')) {

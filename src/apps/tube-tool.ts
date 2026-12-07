@@ -27,6 +27,8 @@ export interface TubeHost {
   /** A tube was chosen (its profile): the entity selection and a chosen floor line are dropped. */
   chose(profile: TubeProfile): void;
   leave(): void;
+  /** The tool's state changed (draft, choice, hint): the « Tracés » window shows it again. */
+  changed?(): void;
 }
 
 const COLOR_NAMES: Record<string, string> = {
@@ -38,6 +40,8 @@ const PIPE_NAMES: Record<string, string> = { red: 'Rouge : incendie', yellow: 'J
 const RADII: Record<Look | 'pipe', readonly number[]> = {
   bare: [0.005, 0.008, 0.012, 0.02], conduit: [0.008, 0.01, 0.0125, 0.016, 0.02, 0.025], busbar: [0.015, 0.02, 0.025, 0.03], pipe: [0.02, 0.03, 0.04, 0.06, 0.08, 0.12],
 };
+/** The settings without their keys left undefined (a strict schema refuses them). */
+const defined = <T extends object>(value: T): T => Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined)) as T;
 /** Radius a cable takes when it changes look. */
 const LOOK_RADIUS: Record<Look, number> = { bare: 0.012, conduit: 0.01, busbar: 0.025 };
 const LOOK_NAMES: Record<Look, string> = { bare: 'Câble nu', conduit: 'Sous gaine', busbar: 'Canalisation' };
@@ -279,10 +283,10 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       });
       // The signal belongs to that cable: the next one starts without.
       delete (change as { signal?: string }).signal;
-      if (tube.profile === 'cable') cable = { color: tube.color, radius: tube.radius, sag: tube.sag, look: tube.look, ...change } as CableSettings;
-      else pipe = { color: tube.color, radius: tube.radius, clamps: tube.clamps, solid: tube.solid, ...change } as PipeSettings;
-    } else if (profile === 'cable') cable = { ...cable, ...change } as CableSettings;
-    else pipe = { ...pipe, ...change } as PipeSettings;
+      if (tube.profile === 'cable') cable = defined({ color: tube.color, radius: tube.radius, sag: tube.sag, look: tube.look, ...change }) as CableSettings;
+      else pipe = defined({ color: tube.color, radius: tube.radius, clamps: tube.clamps, solid: tube.solid, ...change }) as PipeSettings;
+    } else if (profile === 'cable') cable = defined({ ...cable, ...change }) as CableSettings;
+    else pipe = defined({ ...pipe, ...change }) as PipeSettings;
     refresh();
   }
   radiusSelect.onchange = () => apply({ radius: Number(radiusSelect.value) });
@@ -296,22 +300,38 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   solidBox.onchange = () => apply({ solid: solidBox.checked || undefined });
   remove.onclick = () => removeChosen(true);
 
-  function finish() {
+  /** Finishes the tube being drawn: a new route of the room, chosen. Returns why not, if it cannot. */
+  function finish(): string | undefined {
     const room = host.room();
-    if (!draft || !room) return;
+    if (!draft || !room) return 'Aucun tube en cours : cliquez sur une surface pour poser son premier point.';
     const tube = draftTube();
-    if (!tube) {
-      hint.textContent = draft.points.length < 2 ? 'Un tube demande au moins deux points : cliquez sur une surface pour en poser.' : 'Ce tube ne tient pas : deux points sont trop proches, ou il y en a trop.';
-      return;
-    }
-    if ((room.routes?.length ?? 0) >= ROUTE_LIMITS.routes) {
-      hint.textContent = `Une salle a au plus ${ROUTE_LIMITS.routes} tracés.`;
-      return;
+    const problem = !tube
+      ? (draft.points.length < 2 ? 'Un tube demande au moins deux points : cliquez sur une surface pour en poser.' : 'Ce tube ne tient pas : deux points sont trop proches, ou il y en a trop.')
+      : (room.routes?.length ?? 0) >= ROUTE_LIMITS.routes ? `Une salle a au plus ${ROUTE_LIMITS.routes} tracés.` : undefined;
+    if (problem || !tube) {
+      notice = problem;
+      refresh();
+      return problem;
     }
     const placed = withAttach({ ...tube, id: newTubeId(room.routes ?? [], profile) }, room.entities);
-    if (!host.commit({ ...room, routes: [...room.routes ?? [], placed] })) return;
+    if (!host.commit({ ...room, routes: [...room.routes ?? [], placed] })) return 'L’éditeur a refusé ce tube.';
     draft = undefined;
+    notice = undefined;
     select(placed.id);
+    return undefined;
+  }
+
+  /** Retour arrière while drawing: the points the last click added. */
+  function back() {
+    if (!draft) return;
+    draft.points.splice(draft.points.length - (draft.groups.pop() ?? 1));
+    if (!draft.points.length) draft = undefined;
+    refresh();
+  }
+
+  function cancel() {
+    draft = undefined;
+    refresh();
   }
 
   function removeChosen(whole = false) {
@@ -346,6 +366,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     }
     showBar();
     preview();
+    host.changed?.();
   }
 
   function handleAt(x: number, y: number) {
@@ -372,6 +393,37 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   return {
     bar,
     get profile() { return profile; },
+    /** Points of the tube being drawn (0: none). */
+    get drawing() { return draft?.points.length ?? 0; },
+    /** The radius and rigidity of the next tube, or of the chosen one. */
+    get shape() { return { radius: shown().radius, rigid: rigid() }; },
+    get hint() { return hint.textContent ?? ''; },
+    /** Why the last action did nothing, until the next one (shown in the window). */
+    get notice() { return notice; },
+    /** Whether a client point is on a cross of the chosen route (a drag starts there). */
+    grabs(x: number, y: number) { return handleAt(x, y) !== undefined; },
+    finish,
+    back,
+    cancel,
+    /** A preset of the « Tracés » window: the next tube's settings, and the chosen tube's. */
+    usePreset(next: TubeProfile, settings: Partial<CableSettings> | Partial<PipeSettings>) {
+      if (selected && chosen()?.profile !== next) selected = undefined;
+      if (next !== profile && !selected) {
+        profile = next;
+        draft = undefined;
+      }
+      // A pipe preset says whether it is solid (absent: not); a cable has no such setting.
+      apply((next === 'pipe' ? { ...settings, solid: (settings as PipeSettings).solid } : settings) as Partial<CableSettings & PipeSettings>);
+    },
+    /** A tube computed elsewhere (« Relier deux objets »): recorded like a drawn one. */
+    place(points: readonly TubePoint[]): string | undefined {
+      selected = undefined;
+      draft = { points: [...points], groups: [points.length] };
+      const problem = finish();
+      if (problem) draft = undefined;
+      refresh();
+      return problem;
+    },
     /** Cable or pipe for the next tube (the profile switch of the « Tracé » bar). */
     setProfile(next: TubeProfile) {
       if (next === profile) return;
@@ -431,11 +483,13 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
         const added = legTo(picked.point, event.shiftKey);
         const points = [...draft.points, ...added];
         if (!added.length || tubeTooClose(points)) {
-          hint.textContent = 'Ce point est sur le précédent : cliquez plus loin.';
+          notice = 'Ce point est sur le précédent : cliquez plus loin.';
+          refresh();
           return true;
         }
         if (points.length > ROUTE_LIMITS.tubePoints) {
-          hint.textContent = `Un tube a au plus ${ROUTE_LIMITS.tubePoints} points : Entrée pour le terminer.`;
+          notice = `Un tube a au plus ${ROUTE_LIMITS.tubePoints} points : Entrée pour le terminer.`;
+          refresh();
           return true;
         }
         draft.points = points;
@@ -485,12 +539,9 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       }
       if (draft) {
         if (key === 'enter') finish();
-        else if (key === 'escape') draft = undefined;
-        else if (key === 'backspace' || key === 'delete') {
-          draft.points.splice(draft.points.length - (draft.groups.pop() ?? 1));
-          if (!draft.points.length) draft = undefined;
-        } else return false;
-        refresh();
+        else if (key === 'escape') cancel();
+        else if (key === 'backspace' || key === 'delete') back();
+        else return false;
         return true;
       }
       if (selected && (key === 'delete' || key === 'backspace')) {

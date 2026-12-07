@@ -1,0 +1,157 @@
+import type { ConnectRule } from './route-presets';
+import type { TubePoint } from './route-schema';
+
+/**
+ * « Relier deux objets » (docs/55 § 5.6): the route between two objects of the room, laid by the
+ * rule of its preset, without a click on the way. Pure: boxes in, points out; the Studio checks
+ * the result like a drawn route (schema, too close points) and records it in one step of undo.
+ *
+ * Every route leaves the first object from the side that faces the second, on the axis (x or z)
+ * where they are furthest apart, and reaches the second on its side facing back. In between it
+ * goes at right angles: along that axis to half way, across, then on (a « Z »).
+ */
+
+type V3 = readonly [number, number, number];
+type P2 = readonly [number, number];
+
+/** An object as the rule sees it: its box, centred, along the room's axes. */
+export interface ConnectBox {
+  readonly position: V3;
+  readonly size: V3;
+}
+
+/** What the rule asks of the room: the ground under a point, the ceiling over it. */
+export interface ConnectRoom {
+  /** Height of the ground at (x, z). */
+  ground(x: number, z: number): number;
+  /** Height of the underside of what is over (x, y, z), if anything. */
+  ceiling(x: number, y: number, z: number): number | undefined;
+}
+
+/** Closer than this, two points are one (the routes' own limit is 2 cm). */
+const SAME = 0.025;
+/** Over the higher top, a rigid tube from top to top without a ceiling goes this high (m). */
+const OVER = 0.3;
+
+const low = (box: ConnectBox, axis: number) => box.position[axis]! - box.size[axis]! / 2;
+const high = (box: ConnectBox, axis: number) => box.position[axis]! + box.size[axis]! / 2;
+const clamp = (value: number, min: number, max: number) => (min > max ? (min + max) / 2 : Math.min(max, Math.max(min, value)));
+const round = (value: number) => Math.round(value * 1e4) / 1e4;
+
+/** The axis (0: x, 2: z) along which `b` is furthest from `a`, the side of `a` it is on, and the other axis. */
+function axesOf(a: ConnectBox, b: ConnectBox) {
+  const dx = b.position[0] - a.position[0];
+  const dz = b.position[2] - a.position[2];
+  const along = Math.abs(dx) >= Math.abs(dz) ? 0 : 2;
+  const sign = Math.sign(along === 0 ? dx : dz) || 1;
+  return { along, across: along === 0 ? 2 : 0, sign };
+}
+
+/** Face number of a box's side along `axis` towards `sign` (1 +x, 2 −x, 5 +z, 6 −z). */
+const sideFace = (axis: number, sign: number) => (axis === 0 ? (sign > 0 ? 1 : 2) : (sign > 0 ? 5 : 6));
+
+/** Drops points on their neighbour and the middle of three on one line. */
+function tidy(points: TubePoint[]): TubePoint[] {
+  const kept: TubePoint[] = [];
+  for (const point of points) {
+    const last = kept.at(-1);
+    if (last && Math.hypot(point[0] - last[0], point[1] - last[1], point[2] - last[2]) < SAME) {
+      // The one with a face wins: it is laid on something.
+      if (point.length > last.length) kept[kept.length - 1] = point;
+      continue;
+    }
+    kept.push(point);
+  }
+  return kept.filter((point, index) => {
+    const before = kept[index - 1];
+    const after = kept[index + 1];
+    if (!before || !after) return true;
+    const u = [point[0] - before[0], point[1] - before[1], point[2] - before[2]];
+    const v = [after[0] - point[0], after[1] - point[1], after[2] - point[2]];
+    const cross = Math.hypot(u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!);
+    // Same line and same face: the middle point says nothing.
+    return cross > 1e-6 * Math.hypot(...u) * Math.hypot(...v) || point[3] !== before[3] || point[3] !== after[3];
+  });
+}
+
+const at = (x: number, y: number, z: number, face?: number): TubePoint =>
+  (face === undefined ? [round(x), round(y), round(z)] : [round(x), round(y), round(z), face]);
+
+/**
+ * The corners from `from` to `to` in a « Z » along `along`: to half way at the height of `from`,
+ * across, then up or down to the height of `to` (face: all of them). `to` itself is not in it.
+ */
+function zPath(from: V3, to: V3, along: number, face: number | undefined): TubePoint[] {
+  const middle = (from[along]! + to[along]!) / 2;
+  const set = (point: V3, axis: number, value: number): V3 => point.map((item, index) => (index === axis ? value : item)) as unknown as V3;
+  const first = set(from, along, middle);
+  const second = set(to, along, middle);
+  return [first, set(second, 1, from[1]), second].map(point => at(point[0], point[1], point[2], face));
+}
+
+/**
+ * The points of a tube of `radius` from `a` to `b` by `rule`, or why there is none. `rigid`: a
+ * pipe, a conduit or a busbar trunk (right angles everywhere); else a supple cable.
+ */
+export function connectTube(a: ConnectBox, b: ConnectBox, radius: number, rule: ConnectRule, rigid: boolean, room: ConnectRoom): TubePoint[] | string {
+  const { along, across, sign } = axesOf(a, b);
+  const gap = sign > 0 ? low(b, along) - high(a, along) : low(a, along) - high(b, along);
+  if (rule.kind === 'top' || rule.kind === 'ceiling') {
+    const start: V3 = [a.position[0], high(a, 1) + radius, a.position[2]];
+    const end: V3 = [b.position[0], high(b, 1) + radius, b.position[2]];
+    if (rule.kind === 'top' && !rigid) return tidy([at(...start, 3), at(...end, 3)]);
+    const roof = rule.kind === 'ceiling'
+      ? Math.min(room.ceiling(start[0], start[1], start[2]) ?? Number.POSITIVE_INFINITY, room.ceiling(end[0], end[1], end[2]) ?? Number.POSITIVE_INFINITY)
+      : Number.POSITIVE_INFINITY;
+    const ceiling = Number.isFinite(roof);
+    if (rule.kind === 'ceiling' && !ceiling) return 'Pas de plafond au-dessus de ces objets : choisissez un modèle au sol ou en hauteur.';
+    const y = ceiling ? roof - radius : Math.max(start[1], end[1]) + OVER;
+    if (y < Math.max(start[1], end[1]) + 2 * radius) return 'Le plafond est trop bas au-dessus de ces objets pour y passer.';
+    const face = ceiling ? 4 : undefined;
+    const up: V3 = [start[0], y, start[2]];
+    const down: V3 = [end[0], y, end[2]];
+    return tidy([at(...start, 3), at(...up, face), ...zPath(up, down, along, face), at(...down, face), at(...end, 3)]);
+  }
+  if (gap < 2 * radius + SAME) return 'Ces deux objets se touchent ou se chevauchent de ce côté : écartez-les, ou tracez point par point.';
+  // Leaving `a` from its side facing `b`, a radius off it; across, in front of `b` if they overlap.
+  const startAlong = (sign > 0 ? high(a, along) : low(a, along)) + sign * radius;
+  const endAlong = (sign > 0 ? low(b, along) : high(b, along)) - sign * radius;
+  const startAcross = clamp(b.position[across]!, low(a, across) + radius, high(a, across) - radius);
+  const endAcross = clamp(startAcross, low(b, across) + radius, high(b, across) - radius);
+  const place = (alongValue: number, acrossValue: number, y: number): V3 => (along === 0 ? [alongValue, y, acrossValue] : [acrossValue, y, alongValue]);
+  if (rule.kind === 'floor') {
+    const startPoint = place(startAlong, startAcross, 0);
+    const endPoint = place(endAlong, endAcross, 0);
+    const ground = Math.max(room.ground(startPoint[0], startPoint[2]), low(a, 1));
+    const y = ground + radius;
+    return tidy([at(startPoint[0], y, startPoint[2], 3), ...zPath([startPoint[0], y, startPoint[2]], [endPoint[0], y, endPoint[2]], along, 3), at(endPoint[0], y, endPoint[2], 3)]);
+  }
+  // At a height: on the side of `a`, within its height; the same on `b` if it can.
+  const groundA = room.ground(a.position[0], a.position[2]);
+  const groundB = room.ground(b.position[0], b.position[2]);
+  // Never under the ground: a flat object (a plate) is reached a radius over the floor.
+  const startY = Math.max(groundA + radius, clamp(groundA + rule.height, low(a, 1) + radius, high(a, 1) - radius));
+  const endY = Math.max(groundB + radius, clamp(startY, low(b, 1) + radius, high(b, 1) - radius));
+  const start = place(startAlong, startAcross, startY);
+  const end = place(endAlong, endAcross, endY);
+  const faceA = sideFace(along, sign);
+  const faceB = sideFace(along, -sign);
+  return tidy([at(...start, faceA), ...zPath(start, end, along, undefined), at(...end, faceB)]);
+}
+
+/**
+ * The two anchors of a floor marking from `a` to `b`: on the ground in front of the side of each
+ * that faces the other, `margin` off it. The floor-line tool lays the line between them (going
+ * round furniture if the preset says so).
+ */
+export function connectMarking(a: ConnectBox, b: ConnectBox, margin: number): readonly [P2, P2] | string {
+  const { along, across, sign } = axesOf(a, b);
+  const gap = sign > 0 ? low(b, along) - high(a, along) : low(a, along) - high(b, along);
+  if (gap < 2 * margin + SAME) return 'Ces deux objets se touchent de ce côté : écartez-les, ou tracez point par point.';
+  const startAlong = (sign > 0 ? high(a, along) : low(a, along)) + sign * margin;
+  const endAlong = (sign > 0 ? low(b, along) : high(b, along)) - sign * margin;
+  const startAcross = clamp(b.position[across]!, low(a, across), high(a, across));
+  const endAcross = clamp(startAcross, low(b, across), high(b, across));
+  const point = (alongValue: number, acrossValue: number): P2 => (along === 0 ? [round(alongValue), round(acrossValue)] : [round(acrossValue), round(alongValue)]);
+  return [point(startAlong, startAcross), point(endAlong, endAcross)];
+}

@@ -1,6 +1,6 @@
 # 55 — Câbles et tuyaux : tracés en 3D sur le socle des lignes au sol
 
-Date : 2026-12-07. Statut : **lots T0 à T3 implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel. Décision : [ADR 0131](adr/0131-cables-et-tuyaux.md) (accepté). Socle : [docs/54](54-lignes-au-sol.md) et [ADR 0129](adr/0129-traces-et-lignes-au-sol.md).
+Date : 2026-12-07. Statut : **lots T0 à T4 implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel. Décision : [ADR 0131](adr/0131-cables-et-tuyaux.md) (accepté). Socle : [docs/54](54-lignes-au-sol.md) et [ADR 0129](adr/0129-traces-et-lignes-au-sol.md).
 
 Deuxième famille du système de **tracés**, après les lignes au sol (lots L0 à L3 faits). Les câbles et les tuyaux sont du **décor** dans un premier temps. Le format prévoit qu'un câble puisse plus tard montrer une liaison de signal (§ 8).
 
@@ -180,6 +180,49 @@ Ce sont les gestes des lignes au sol :
   - un clic dans le vide (sans surface) ne pose rien : un point en l'air se règle après coup dans le JSON ;
   - le Studio grandit de **+4,4 ko gz** (morceau d'édition du Lab chargé à la demande, 83,5 → 87,9 ko gz) ; le jeu ne change pas (401,5 ko gz).
 
+### 5.6 Fenêtre « Tracés » et « Relier deux objets » (lot T4)
+
+Retour de l'auteur après T3 : l'outil n'était pas intuitif, et **rien n'était généré dans le Lab**. Deux causes :
+
+- **Défaut** : dans une salle sans tracé au départ, le module de rendu des tracés n'était jamais chargé. Le tracé était enregistré mais pas dessiné, aperçu compris. Corrigé : `View.setRoutes` charge le module au premier tracé (test navigateur dans la démo Réveil).
+- **Ergonomie** : une barre sur le haut de la vue, avec des raccourcis clavier seulement (Entrée, Retour arrière, Échap). Rien ne disait quoi faire ensuite.
+
+**Fenêtre flottante, non modale** (`apps/floating-window.ts`, réutilisable) :
+- on la déplace par sa barre de titre (souris, ou flèches du clavier sur le titre) ; elle reste dans la vue, et sa place est gardée dans le navigateur ;
+- « − » la replie sur son titre, « × » quitte l'outil ;
+- la vue garde ses clics autour d'elle ; les clics et les touches dans la fenêtre restent à la fenêtre.
+
+Pour ce type d'outil d'édition, c'est jouable : une fenêtre non modale laisse cliquer dans la vue, qu'un dialogue modal bloquerait, et l'auteur la pousse hors de son chemin.
+
+**Contenu, de haut en bas** (`apps/route-tool.ts`) :
+1. **Quoi** : Marquage, Câble, Tuyau.
+2. **Modèle** : les modèles de l'asset (`content/route-presets.ts`, données pures, une liste par asset). Un modèle règle tout d'un clic : couleur, taille, style, solide. Il règle aussi la **règle** qui pose le tracé entre deux objets.
+3. **Méthode** : « Point par point » (l'outil des lots L1 et T1), ou « Relier deux objets ».
+4. **Étapes** : la marche à suivre, l'étape en cours en évidence, les étapes faites barrées. Elles se mettent à jour à chaque clic.
+5. **Boutons** de ce que font les touches : « Terminer », « Dernier point », « Annuler », actifs seulement quand ils servent. Un refus (point sur le précédent, tracé trop court) s'affiche en clair sous les boutons.
+6. **Réglages** du tracé suivant, ou de celui qui est choisi : les barres des lots précédents, rangées dans la fenêtre.
+7. **Dans la salle** : chaque tracé, avec sa couleur et son genre. Un clic le choisit ; la corbeille le supprime (une étape d'annulation).
+
+**Relier deux objets** (`content/route-connect.ts`, pur) :
+- deux clics : le premier objet (ou un mur), puis le second. L'objet sous le pointeur est encadré, le premier reste encadré ;
+- le tracé part du flanc du premier qui fait face au second, sur l'axe où ils sont le plus éloignés, et arrive sur le flanc du second qui lui fait face. Entre les deux, il va à angle droit en « Z » : jusqu'à mi-chemin, en travers, puis la suite ;
+- les règles des modèles :
+  - **au sol** : à plat, sur le sol (câble au sol, câble de terre, tuyau-obstacle) ;
+  - **à une hauteur** : contre les deux flancs, dans la hauteur de chaque objet, jamais sous le sol, en descendant à mi-chemin si l'autre est plus bas (eau 60 cm, gaz et gaine 1 m, incendie 1,2 m) ;
+  - **par le dessus** : d'un dessus à l'autre, le câble pend (câble suspendu) ;
+  - **par le plafond** : monte au plafond, le longe, redescend sur l'autre (canalisation, collecteur). Le plafond compte même quand l'éditeur le cache ;
+  - un marquage part devant le flanc de l'un et arrive devant le flanc de l'autre. L'outil des lignes le fait contourner les meubles si le modèle le dit ;
+- le résultat passe par le même chemin qu'un tracé dessiné : schéma, attaches (§ 8.1), boîtes des tuyaux solides (§ 8.3), une étape d'annulation. Il est choisi, prêt à être retouché.
+- **Refus expliqués** : deux objets collés ; pas de plafond au-dessus ; le même objet cliqué deux fois ; le sol ou le plafond cliqué.
+
+**Mesuré** : le jeu passe de 404,2 à **404,3 ko gz** (chargement du module des tracés au premier tracé). Le morceau d'édition du Lab passe de 89,4 à **95,1 ko gz**, chargé à la demande : fenêtre, modèles, règles.
+
+**Limites** :
+- la fenêtre couvre une partie de la vue : on la déplace ou on la replie ;
+- « Relier » lit la boîte de chaque objet, pas sa forme : un objet tourné librement est relié par sa boîte englobante ;
+- un câble au sol ne contourne pas les meubles (seuls les marquages le font) ;
+- pas encore de mode « le long d'un mur ».
+
 ## 6. Ce que le système ne fait pas en v56
 
 - **Collision** : les tubes sont du décor et le robot passe au travers. Un tube sur le trajet du robot donne un avertissement dans la vérification du niveau (lot T2, § 6.1). Depuis v60 (lot T3c, § 8.3), un tuyau peut être **solide**.
@@ -274,6 +317,9 @@ Fait autrement que prévu : **pas de ports déclarés par les objets du kit**, m
 | `content/tube-follow.ts` | Studio | attaches déduites, tubes qui suivent leur objet |
 | `content/tube-checks.ts` | Studio | avertissement « tube sur le trajet du robot » |
 | `content/tube-solid.ts` | Studio | boîtes de collision des tuyaux solides, à jour à chaque changement |
+| `content/route-presets.ts` | Studio | modèles des trois assets et leur règle de pose (données pures) |
+| `content/route-connect.ts` | Studio | « Relier deux objets » : le tracé entre deux boîtes selon la règle |
+| `apps/floating-window.ts` | Studio | fenêtre flottante non modale, déplaçable, place gardée |
 | `content/collision-bodies.ts` (`routeBodies`) | jeu | les boîtes rangées dans la salle, en corps immobiles |
 | `content/tube-route.ts` | Studio | pur : clic sur une surface avec sa normale, décalage, contrainte d'axe, test de clic sur un tube |
 | `apps/route-tool.ts`, `apps/tube-tool.ts`, `apps/floor-line-tool.ts` | Studio | outil « Tracé » : bascule de profil, outil des tubes (barre, croix en 3D), outil des lignes au sol |
@@ -288,3 +334,4 @@ Fait autrement que prévu : **pas de ports déclarés par les objets du kit**, m
 | **T3a** ✅ | Tubes attachés à un objet qui le suivent (v58, § 8.1) | Unitaires (5) : attaches déduites, refus des attaches fausses, déplacer, agrandir, tourner, supprimer ; navigateur : un câble posé sur la cuve la suit, une annulation défait les deux |
 | **T3b** ✅ | Câbles de signal (v59, § 8.2) : un câble s'allume avec son objet ; plafond de 8, test de lisibilité | Unitaires (3) : plafond de 8, un maillage et un matériau chacun, allumage et diagnostic, source absente ; navigateur : lisibilité (pixels verts avant et après), la scène du Lab perd 2 appels sans le module |
 | **T3c** ✅ | Tuyaux solides (v60, § 8.3) : une boîte par partie droite, rangées dans la salle, lues par le jeu | Unitaires (6) : boîtes d'un coude, d'une partie en biais, plafond de 64, mise à jour et boîtes périmées, schéma du jeu, le robot bute sur le tuyau solide et traverse le même en décor, plus d'avertissement ; navigateur : case « Solide », boîtes qui suivent le diamètre, retirées avec la case. **Mesuré** : jeu +0,1 ko gz, scène 828 triangles |
+| **T4** ✅ | Fenêtre « Tracés » et « Relier deux objets » (§ 5.6) ; premier tracé d'une salle dessiné aussitôt | Unitaires (6) : règles au sol, en hauteur, par le dessus, par le plafond, refus, chaque modèle valide ; navigateur : premier tube dans la démo Réveil, relier la cuve au bureau (tuyau et marquage), liste et suppression, fenêtre déplacée et gardée. **Mesuré** : jeu +0,1 ko gz, Studio +5,7 ko gz à la demande |
