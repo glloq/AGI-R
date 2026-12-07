@@ -1,5 +1,14 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Animer : regards de R-01 dans la vue, « Viser »
+
+- **Implémenté** (volet « Robot », docs/39 § 10.3) : chaque « Regarder » est tracé en ligne de visée depuis l'œil de R‑01, là où il se tient sur son trajet et selon son cap du moment (départ à 0°, sens de la marche, « Se tourner »), dans la course du cou telle que le monde la prend. « Viser » : la ligne suit le pointeur sans rien écrire, un clic écrit le regard (une étape), hors de portée dit, Échap annule. `routeMarks` porte désormais le cap du moment et les regards ; « Dans la vue » et « Viser » partagent un même outil de prise. Pas de changement de schéma.
+- **Testé** :
+  - `tests/animation-preview.test.ts` : 7/7, dont les regards (œil, cap après un trajet et un « Se tourner », course du cou, brouillon) ;
+  - e2e `animation-editor.spec.ts`, « fenêtre réorganisée » : un « Regarder » ajoute 4 segments, « Viser » armé, le survol n'écrit rien, le clic écrit et désarme. 1/1 (chromium).
+- **Mesuré** (SwiftShader, 1366 × 768, 6 actions, 200 survols armés) : 0,19 ms en moyenne, 0,4 ms p95, 2,5 ms max. Non qualifié sur matériel.
+- **Limites** : tête à sa hauteur de repos (les crans « Tête » ne sont pas suivis) ; le cap de départ est supposé 0°, comme la doublure de l'aperçu, alors qu'en jeu R‑01 part du cap où il se trouve.
+
 ## 2026-12-07 — Test au hasard du volet Robot et de son trajet
 
 - **Testé** : nouveau `tests/e2e/robot-route-monkey.spec.ts` : 120 actions au hasard (graine fixe) dans le volet « Robot » d'Animer — actions ajoutées à un instant au hasard, champs et listes des actions, « Dans la vue » suivi d'un clic ou d'Échap, destinations et caps trouvés au survol puis glissés (Ctrl parfois, Échap parfois), glissers de caméra, Ctrl+Z, Ctrl+Y, onglets. Aucune erreur JavaScript, et au moins 6 marques réellement glissées. 1/1 (chromium). Chasse ponctuelle : 8 autres graines, de 17 à 41 marques glissées chacune, aucune erreur.

@@ -1,4 +1,6 @@
 import { pickHit, hitHorizontal } from '../../runtime/editor-pick';
+import { aimToward } from '../../runtime/head-sight';
+import { AIM } from '../../runtime/robot-body';
 import { addItem, addTrack, deleteItems, itemAt, replaceItem, trackId, updateTrack } from '../../content/animation/edit';
 import type { MoodId } from '../../runtime/robot-mood';
 import { ANIMATION_LIMITS, type AnimationClip, type AnimationTrack, type RobotAction } from '../../content/animation/schema';
@@ -44,42 +46,78 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
     if (bench.changeClip(current => addTrack(current, fresh), `Piste « Robot » créée : « ${ROBOT_LABELS[kind]} » à ${tidy(t)} s.`)) bench.select(new Map([[id, new Set([0])]]), id);
   }
 
-  /** « Dans la vue » armed for one « Aller à » action: the next click in the view is its destination. */
-  let placing: { track: string; index: number; stop(): void } | undefined;
+  /** « Dans la vue » (an « Aller à ») or « Viser » (a « Regarder ») armed: the next click in the view sets it. */
+  let placing: { track: string; index: number; kind: 'goto' | 'look'; stop(): void } | undefined;
+  const TOOL_NAMES = { goto: 'Dans la vue', look: 'Viser' } as const;
 
   /**
-   * « Dans la vue » (docs/39 § 10.3): the next click in the view sets the destination of this
-   * « Aller à » — the floor under the pointer, or the foot of the object there (walls and ceilings
-   * cut away by the camera are passed through). One undo step. Échap or the button again: cancelled.
+   * « Dans la vue » and « Viser » (docs/39 § 10.3): the next click in the view sets this action from
+   * the point under the pointer — the floor, or the object there (walls and ceilings cut away by the
+   * camera are passed through). For an « Aller à », that point is its destination; for a
+   * « Regarder », R-01's head turns towards it from where the robot stands then on its route (yaw
+   * and pitch within the neck's travel, said when out of reach), and until the click its line of
+   * sight follows the pointer (nothing written). One undo step. Échap or the button again: cancelled.
    */
-  function place(track: RobotTrack, index: number) {
+  function place(track: RobotTrack, index: number, kind: 'goto' | 'look') {
     const again = placing?.track === track.id && placing.index === index;
     placing?.stop();
-    if (again) { bench.report('Dans la vue : annulé.'); bench.refresh(); return; }
+    const name = TOOL_NAMES[kind];
+    if (again) { bench.report(`${name} : annulé.`); bench.refresh(); return; }
     const swallow = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
+    const onStage = (event: PointerEvent) => event.target instanceof HTMLCanvasElement && !!event.target.closest('.stage');
+    /** The point under the pointer: an object (not cut away), else the floor. */
+    const pointAt = (x: number, y: number) => {
+      const session = bench.session();
+      const { origin, direction } = session.edit.ray(x, y);
+      const ray = [origin, direction].map(v => [v[0]!, v[1]!, v[2]!] as const);
+      const cut = session.edit.cutaway;
+      const floor = bench.room()?.spawn[1] ?? 0;
+      return pickHit({ entities: session.world.room.entities.filter(item => !cut.has(item.id)) }, ray[0]!, ray[1]!)?.point ?? hitHorizontal(ray[0]!, ray[1]!, floor);
+    };
+    /** The look that faces a point from where R-01 stands at this action (degrees, and whether it is out of reach). */
+    const lookAt = (point: readonly number[]) => {
+      const current = robotTrack(bench.clip());
+      const start = bench.room()?.spawn;
+      const mark = current && start ? routeMarks(start, current).find(item => item.index === index) : undefined;
+      if (!start || mark?.kind !== 'look') return undefined;
+      const [yaw, pitch] = aimToward([mark.at[0], start[1], mark.at[1]], mark.heading * Math.PI / 180, 0, point);
+      const degrees = (radians: number, bound: number) => Math.max(-bound, Math.min(bound, Math.round(radians * 180 / Math.PI)));
+      const aim: [number, number] = [degrees(yaw, AIM.yaw * 180 / Math.PI), degrees(pitch, AIM.pitch * 180 / Math.PI)];
+      return { aim, clamped: Math.abs(yaw) > AIM.yaw + 1e-9 || Math.abs(pitch) > AIM.pitch + 1e-9 };
+    };
+    let shown = '';
+    const hover = (event: PointerEvent) => {
+      if (kind !== 'look' || event.buttons !== 0 || !onStage(event)) return;
+      const point = pointAt(event.clientX, event.clientY);
+      const look = point && lookAt(point);
+      if (!look || look.aim.join() === shown) return;
+      shown = look.aim.join();
+      bench.draftRoute({ index, aim: look.aim });
+    };
     const down = (event: PointerEvent) => {
-      const target = event.target instanceof Element ? event.target : undefined;
-      if (event.button !== 0 || !(target instanceof HTMLCanvasElement) || !target.closest('.stage')) return;
+      if (event.button !== 0 || !onStage(event)) return;
       swallow(event);
       // The click that ends this press must not select an object in the view either.
       window.addEventListener('pointerup', swallow, { capture: true, once: true });
       window.addEventListener('click', swallow, { capture: true, once: true });
       placing?.stop();
-      const session = bench.session();
-      const { origin, direction } = session.edit.ray(event.clientX, event.clientY);
-      const ray = [origin, direction].map(v => [v[0]!, v[1]!, v[2]!] as const);
-      const cut = session.edit.cutaway;
-      const floor = bench.room()?.spawn[1] ?? 0;
-      const point = pickHit({ entities: session.world.room.entities.filter(item => !cut.has(item.id)) }, ray[0]!, ray[1]!)?.point ?? hitHorizontal(ray[0]!, ray[1]!, floor);
+      const point = pointAt(event.clientX, event.clientY);
       // Read again: the track may have changed since the button was pressed.
       const current = robotTrack(bench.clip());
       const action = current?.id === track.id ? current.actions[index] : undefined;
-      if (!point) bench.report('Dans la vue : rien sous le pointeur.');
-      else if (!current || action?.do !== 'goto') bench.report('Dans la vue : cette action « Aller à » n’existe plus.');
+      if (!point) bench.report(`${name} : rien sous le pointeur.`);
+      else if (!current || action?.do !== kind) bench.report(`${name} : cette action « ${ROBOT_LABELS[kind]} » n’existe plus.`);
       else if (current.locked) bench.report('La piste « Robot » est verrouillée.');
-      else {
+      else if (action.do === 'goto') {
         const next: RobotAction = { ...action, to: [round(point[0]!), round(point[2]!)] };
         bench.changeClip(clip => updateTrack(clip, track.id, item => replaceItem(item, index, next)), `Destination : X ${next.to[0]} · Z ${next.to[1]} m.`);
+      } else if (action.do === 'look') {
+        const look = lookAt(point);
+        if (look) {
+          const next: RobotAction = { ...action, yaw: look.aim[0], pitch: look.aim[1] };
+          bench.changeClip(clip => updateTrack(clip, track.id, item => replaceItem(item, index, next)),
+            `R-01 regarde ce point : tête tournée de ${look.aim[0]}°, levée de ${look.aim[1]}°${look.clamped ? ' (au bout de sa course : le point est hors de portée)' : ''}.`);
+        }
       }
       bench.refresh();
     };
@@ -87,20 +125,23 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
       if (event.key !== 'Escape') return;
       swallow(event);
       placing?.stop();
-      bench.report('Dans la vue : annulé.');
+      bench.report(`${name} : annulé.`);
       bench.refresh();
     };
     window.addEventListener('pointerdown', down, { capture: true });
+    window.addEventListener('pointermove', hover, { capture: true });
     window.addEventListener('keydown', keydown, { capture: true });
     placing = {
-      track: track.id, index,
+      track: track.id, index, kind,
       stop: () => {
         window.removeEventListener('pointerdown', down, { capture: true });
+        window.removeEventListener('pointermove', hover, { capture: true });
         window.removeEventListener('keydown', keydown, { capture: true });
+        if (kind === 'look') bench.draftRoute(undefined);
         placing = undefined;
       },
     };
-    bench.report('Dans la vue : cliquez l’endroit où R-01 doit aller (Échap : annuler).');
+    bench.report(kind === 'goto' ? 'Dans la vue : cliquez l’endroit où R-01 doit aller (Échap : annuler).' : 'Viser : cliquez ce que R-01 doit regarder ; sa ligne de visée suit le pointeur (Échap : annuler).');
     bench.refresh();
   }
 
@@ -141,6 +182,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
       let best: RouteMark | undefined;
       let distance = 12;
       for (const mark of routeMarks(start, track)) {
+        if (mark.kind === 'look') continue;
         const spot = mark.kind === 'goto' ? mark.at : mark.tip;
         if (!ahead(spot)) continue;
         const d = mark.kind === 'goto' ? near([spot[0], 0.03, spot[1]], [spot[0], 0.45, spot[1]]) : near([spot[0], 0.03, spot[1]], [spot[0], 0.03, spot[1]]);
@@ -275,10 +317,16 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
       const centre = button('Centre de la vue', () => to(bench.session().edit.focusPoint, 'La vue n’a pas de point visé.'), 'La destination devient le point du sol que la vue regarde.');
       centre.dataset.animRobotHere = '';
       const chosenObject = button('Objet sélectionné', () => to(bench.selected()[0]?.position, 'Sélectionnez d’abord un objet dans la vue.'), 'La destination devient la place de l’objet sélectionné (le robot s’arrête devant s’il est solide).');
-      const inView = button('Dans la vue', () => place(track, index), 'Puis un clic dans la vue : la destination devient le point du sol sous le pointeur (Échap : annuler).');
+      const inView = button('Dans la vue', () => place(track, index, 'goto'), 'Puis un clic dans la vue : la destination devient le point du sol sous le pointeur (Échap : annuler).');
       inView.dataset.animRobotPick = String(index);
       inView.setAttribute('aria-pressed', String(placing?.track === track.id && placing.index === index));
       fields.append(el('div', { className: 'anim-row' }, inView, centre, chosenObject));
+    }
+    if (action.do === 'look' && !locked) {
+      const aim = button('Viser', () => place(track, index, 'look'), 'Puis un clic dans la vue : R-01 tourne la tête vers ce point, depuis l’endroit où il se tient sur son trajet (Échap : annuler).');
+      aim.dataset.animRobotAim = String(index);
+      aim.setAttribute('aria-pressed', String(placing?.track === track.id && placing.index === index));
+      fields.append(el('div', { className: 'anim-row' }, aim));
     }
     // The last action takes its track with it: said in the status line, undone by Ctrl+Z, no question asked.
     const last = track.actions.length === 1;

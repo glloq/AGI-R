@@ -540,6 +540,21 @@ test.describe('atelier d’animation', () => {
     await expect(turn).not.toHaveAttribute('title', /cap 90°/);
     await turn.getByRole('button', { name: 'Supprimer cette action' }).click();
     await expect(turn).toHaveCount(0);
+    // « Regarder » at 2 s: a line of sight from the eye (a segment and a cross), aimed by a click.
+    await page.locator('[data-anim-robot-add="look"]').click();
+    const look = page.locator('[data-anim-robot-row][data-do="look"]');
+    await expect(look).toHaveAttribute('title', /: 0° de côté, 0° en hauteur/);
+    await expect(canvas).toHaveAttribute('data-animation-guides', String(Number(drawn) + 4));
+    await page.locator('[data-anim-robot-aim="2"]').click();
+    await expect(page.locator('[data-anim-robot-aim="2"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.mouse.move(stage.x + stage.width * 0.7, stage.y + stage.height * 0.4, { steps: 3 });
+    await expect(look).toHaveAttribute('title', /: 0° de côté, 0° en hauteur/);
+    await page.mouse.click(stage.x + stage.width * 0.7, stage.y + stage.height * 0.4);
+    await expect(page.locator('.anim-status')).toContainText('R-01 regarde ce point');
+    await expect(look).not.toHaveAttribute('title', /: 0° de côté, 0° en hauteur/);
+    await expect(page.locator('[data-anim-robot-aim="2"]')).toHaveAttribute('aria-pressed', 'false');
+    await look.getByRole('button', { name: 'Supprimer cette action' }).click();
+    await expect(look).toHaveCount(0);
     await seek(page, 3);
     await page.locator('[data-anim-robot-add="lamp"]').click();
     await expect(rows).toHaveCount(3);

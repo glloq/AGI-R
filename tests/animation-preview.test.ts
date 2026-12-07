@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { roomSchema } from '../src/content/room';
 import { AnimationPreview } from '../src/apps/animation-editor/preview';
-import { buildGuides, HEADING_REACH, routeMarks } from '../src/apps/animation-editor/guides';
+import { buildGuides, HEADING_REACH, routeMarks, SIGHT_REACH } from '../src/apps/animation-editor/guides';
 import type { AnimationClip } from '../src/content/animation/schema';
 import { animatedRoom, logic, prop, TICK } from './animation-helpers';
 
@@ -149,4 +149,37 @@ test('les caps de R-01 : chaque « Se tourner » là où il se tient, flèche ve
   expect(guides).toEqual([]);
   const [route] = buildGuides({ clip: { id: 'c', label: 'c', duration: 4, tracks: [track] } as unknown as AnimationClip, activeTrack: undefined, cameras: [], looking: undefined, entity: () => undefined, locate: () => undefined, robot: undefined, aid: name => name === 'paths', eye: undefined, robotStart: [-1, 0, 4] });
   expect(route!.points).toHaveLength((4 + 3 + 3) * 6);
+});
+
+test('les regards de R-01 : depuis l’œil, selon le cap du moment (départ, trajet, « Se tourner »), dans la course du cou', () => {
+  const look = (t: number, yaw: number, pitch: number) => ({ t, do: 'look' as const, yaw, pitch });
+  const track = {
+    id: 'robot', type: 'robot' as const, enabled: true, actions: [
+      look(0, 0, 0),
+      { t: 1, do: 'goto' as const, to: [1, 0] as [number, number], timeout: 12, otherwise: 'continue' as const },
+      look(2, 90, 0),
+      look(3, 120, 80),
+      { t: 4, do: 'turn' as const, heading: 180, timeout: 6, otherwise: 'continue' as const },
+      look(5, 0, 45),
+    ],
+  };
+  const round = (values: readonly number[]) => values.map(v => Math.round(v * 1000) / 1000 + 0);
+  const looks = routeMarks([0, 0, 0], track).filter(mark => mark.kind === 'look');
+  expect(looks).toHaveLength(4);
+  // At the start, facing 0°: straight along −Z, from the eye (34 cm).
+  expect(round(looks[0]!.eye)).toEqual([0, 0.34, 0]);
+  expect(round(looks[0]!.sight)).toEqual([0, 0.34, -SIGHT_REACH]);
+  // After a leg towards +X the body faces −90°; a look 90° to the left faces −Z again.
+  expect(looks[1]!.kind === 'look' && looks[1]!.heading).toBe(-90);
+  expect(round(looks[1]!.sight)).toEqual([1, 0.34, -SIGHT_REACH]);
+  // Beyond the neck's travel: taken as the world does (90° and 45°).
+  expect(looks[2]!.kind === 'look' && looks[2]!.aim).toEqual([90, 45]);
+  // « Se tourner » 180°: facing +Z; up 45°.
+  const last = looks[3]!;
+  expect(last.kind === 'look' && last.heading).toBe(180);
+  // (The world keeps the aim to the thousandth of a radian.)
+  [1, 0.34 + Math.sin(Math.PI / 4) * SIGHT_REACH, Math.cos(Math.PI / 4) * SIGHT_REACH].forEach((value, axis) => expect(last.sight[axis]).toBeCloseTo(value, 2));
+  // A drafted aim replaces the action's.
+  const drafted = routeMarks([0, 0, 0], track, { index: 0, aim: [90, 0] }).find(mark => mark.index === 0)!;
+  expect(drafted.kind === 'look' && round(drafted.sight)).toEqual([-SIGHT_REACH, 0.34, 0]);
 });
