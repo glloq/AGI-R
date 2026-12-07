@@ -1,5 +1,33 @@
 # État du prototype AGI-R
 
+## Lot L0 : lignes au sol, tracés v48 qui suivent le relief (2026-12-07)
+
+Base `50e46fd`, branche `claude/gallant-mayer-9zjd4g`, commit `aab6e77`. [docs/53](53-lignes-au-sol.md), [ADR 0107](adr/0107-traces-et-lignes-au-sol.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** L1 (outil de tracé 3D), L2 (évitement), L3 (trappes), L4 (plan 2D, Resource Monitor) : à faire.
+
+- **Données** : salle **v48**, tableau `routes` (profil `floor-line`). Palette fermée : jaune, blanc, rouge, vert, bleu, orange. Styles : plein, tirets, double, hachuré. Flèches : aucune, dans le sens du tracé, dans les deux sens.
+  - Migration v47 → v48 sans autre changement. Les 18 salles JSON de `src/` et `public/game` (`npm run game:package`) passent en v48.
+  - L'export du jeu retire `anchors` et `avoid`.
+  - Limites : 32 tracés, 64 points ; refus d'un identifiant en double et d'un tronçon de moins de 2 cm.
+- **Générateur** (`rendering/floor-line-mesh.ts`, sans Three.js) : polygones dans le repère du tracé, onglets aux angles, tirets réglés sur la longueur.
+  - **Relief** : la ligne suit les rampes, les escaliers (une bande par marche et par contremarche) et les marches basses, avec les règles du robot (`runtime/terrain.ts`). Elle passe sous les meubles hauts, les objets mobiles et une rampe prise de côté.
+  - Limite connue : bande verticale approchée quand une ligne croise en biais le bord d'une marche (docs/53 § 4.1).
+- **Rendu** : un seul maillage pour toutes les lignes du niveau, couleurs par sommet, décalage de profondeur, pas d'ombre portée. Reconstruit en édition au plus une fois par image rendue.
+- **Mesures** :
+  - scène de qualification « Lignes au sol » (Lab) : **179 triangles**, 367 sommets, génération en 1 à 3 ms (Node) ;
+  - escalier de 5 marches : 20 triangles ;
+  - au navigateur, sans le module des lignes, la même image compte **exactement un appel de dessin de moins** ;
+  - module à la demande : 3,5 ko gz ;
+  - jeu **393,2 → 394,0 ko gz**, 29 fichiers : le plafond (394 ko) tient sans marge. Deux essais écartés : +0,3 ko et +0,2 ko, chacun parce qu'il ajoutait un fichier au premier téléchargement (docs/53 § 7).
+- **Vérifications** :
+  - `npx vitest run` : 2 853 réussis, 2 ignorés ;
+  - typecheck, lint, `audit:imports` (0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur, suite complète (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers=3`) : **229 réussis sur 229** (12,6 min). Nouveau : `tests/e2e/floor-lines.spec.ts`.
+- **Suite** : L1, l'outil « Ligne au sol » dans « Construire » (ancres, Entrée, Échap, poignées, barre contextuelle). Le prochain ajout au paquet du jeu devra être compensé. Le catalogue a déjà une catégorie « Tuyaux, gaines et câbles » (14 objets du kit), à relier aux futurs profils de tracés.
+
+  Prochain ADR libre : **0108**.
+
 ## Lot G6/P2, première tranche : décor du kit à la demande, catalogue hors du jeu (2026-12-07)
 
 Base `5160918`, branche `claude/loving-hopper-lekix9`. [ADR 0106](adr/0106-kit-a-la-demande-dans-le-jeu.md). Accord de l'auteur pour toucher à `kit/assets.ts`, que modifie aussi `lowpoly-mesh-review` : seuls ses imports et le début de `kitBuilders` changent, pas le corps des constructeurs.
