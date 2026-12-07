@@ -1,6 +1,7 @@
 // Outil « Tracé », profils Câble et Tuyau (docs/55 § 5, lot T1) : poser un câble au sol puis sur un
 // mur, un tuyau à angle droit du sol au mur, déplacer un point, changer le diamètre, annuler.
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { selectEntity } from './helpers';
 
 async function open(page: Page) {
   await page.goto('./?page=studio&scene=cables-et-tuyaux');
@@ -9,6 +10,17 @@ async function open(page: Page) {
   await page.getByRole('button', { name: 'Éditer' }).click();
   await expect(page.locator('.editor-tools')).toBeVisible();
   return view;
+}
+
+/** The room as it is, from « Exporter » in the header. */
+async function downloadRoom(page: Page) {
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
+  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  const { readFileSync } = await import('node:fs');
+  return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
 }
 
 /** Screen points (page coordinates) of 3D points, through the tool's diagnostic. */
@@ -120,4 +132,37 @@ test('tracé : canalisation à angle droit, plan 2D avec les tracés de la salle
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   await expect(page.locator('[data-plan-canvas]')).toHaveAttribute('data-plan-routes', '24');
   if (process.env.AGI_R_SAVE_PHOTOS) await page.locator('[data-plan-canvas]').screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-routes.png` });
+});
+
+test('tracé : un câble posé sur la cuve la suit quand elle bouge, dans le même pas d’annulation (lot T3)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const view = await open(page);
+  await view.focus();
+  await page.keyboard.press('t');
+  await page.locator('.line-bar[aria-label="Ligne au sol"] [data-route-profile="cable"]').click();
+  // From the floor to the top of the tank (x 2.5–3.5, top at 1.6 m, z 1.8–2.8).
+  for (const [x, y] of await screen(view, [[1.5, 0, -0.5], [2.8, 1.6, 2]])) await page.mouse.click(x, y);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-tube-selected', 'cable-1');
+  expect((await path(view)).at(-1)).toEqual([2.8, 1.612, 2, 3]);
+
+  // The tank moves 1 m west (« Place et taille »): the cable's end goes with it, the floor end stays.
+  await page.locator('[data-tool-mode="select"]').click();
+  await selectEntity(page, 'cuve');
+  const panel = page.locator('[data-sandbox-editor]');
+  await panel.locator('[data-transform] > summary').click();
+  await panel.getByLabel('X (m)').fill('2');
+  await panel.getByLabel('X (m)').press('Tab');
+  await expect(panel.getByLabel('X (m)')).toHaveValue('2');
+  const cable = async () => ((await downloadRoom(page)).routes as { id: string; points: number[][]; attach?: unknown }[]).find(route => route.id === 'cable-1')!;
+  const moved = await cable();
+  expect(moved.points[0]).toEqual([1.5, 0.012, -0.5, 3]);
+  expect(moved.points.at(-1)).toEqual([1.8, 1.612, 2, 3]);
+  expect(moved.attach).toEqual([{ point: 1, to: 'cuve' }]);
+
+  // One Ctrl+Z: the tank and the cable's end are back.
+  await view.focus();
+  await page.keyboard.press('Control+z');
+  await expect(panel.getByLabel('X (m)')).toHaveValue('3');
+  expect((await cable()).points.at(-1)).toEqual([2.8, 1.612, 2, 3]);
 });

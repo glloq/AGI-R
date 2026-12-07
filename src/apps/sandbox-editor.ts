@@ -25,6 +25,7 @@ import type { startSession } from './session';
 import { editPivotShown, setEditPivotShown } from './edit-pivot-pref';
 import { FLOOR_LINE_ICON } from './floor-line-tool';
 import { mountRouteTool } from './route-tool';
+import { followTubes } from '../content/tube-follow';
 import { reroute } from '../content/floor-line-avoid';
 import { isSlope } from '../runtime/terrain';
 export { sandboxEditorMarkup } from './studio-markup';
@@ -819,7 +820,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     // Floor lines that avoid furniture go round a moved, added or resized object (docs/54 § 6.4),
     // in this same step of undo.
-    const rerouted = reroute(draft, parsed.data);
+    // Tubes laid on a moved object go with it (docs/55 § 8.1), in the same step too.
+    const rerouted = followTubes(draft, reroute(draft, parsed.data));
     // A path that would no longer fit the schema (over 64 points): the lines keep theirs.
     const accepted = rerouted === parsed.data ? rerouted : roomSchema.safeParse(rerouted).data ?? parsed.data;
     const fixed = plan ? undefined : structureChange(draft, accepted, unlocked);

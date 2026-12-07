@@ -59,6 +59,16 @@ export const floorLineSchema = z.strictObject({
   avoid: z.optional(z.boolean()),
 });
 
+/**
+ * Points of a tube laid on an object (v58, docs/55 § 8.1, lot T3): when the object is moved,
+ * turned or resized in the Studio, these points go with it, in the same step of undo. A point on
+ * a wall, a floor or a ceiling needs none: those do not move.
+ */
+const attach = z.optional(list(z.strictObject({
+  point: z.int().check(z.gte(0), z.lte(ROUTE_LIMITS.tubePoints - 1)),
+  to: z.string().check(z.minLength(1), z.maxLength(96)),
+}), 1, ROUTE_LIMITS.tubePoints));
+
 export const cableSchema = z.strictObject({
   id,
   profile: z.literal('cable'),
@@ -69,6 +79,7 @@ export const cableSchema = z.strictObject({
   sag: z._default(num(0, 0.5), 0.15),
   look: z._default(z.enum(CABLE_LOOKS), 'bare'),
   points: list(tubePoint, 2, ROUTE_LIMITS.tubePoints),
+  attach,
 });
 
 export const pipeSchema = z.strictObject({
@@ -80,6 +91,7 @@ export const pipeSchema = z.strictObject({
   /** Fixing clamps along the parts laid against a surface, about one a metre. */
   clamps: z._default(z.boolean(), false),
   points: list(tubePoint, 2, ROUTE_LIMITS.tubePoints),
+  attach,
 });
 
 export const routeSchema = z.discriminatedUnion('profile', [floorLineSchema, cableSchema, pipeSchema]);
@@ -136,6 +148,13 @@ export function routeIssues(routes: readonly unknown[] | undefined): RouteIssue[
         : Math.hypot(point[0]! - previous[0]!, point[1]! - previous[1]!, point[2]! - previous[2]!);
       if (gap < ROUTE_LIMITS.segment) issues.push({ index, path: ['routes', index, 'points', at], message: 'Deux points consécutifs d’un tracé sont à moins de 2 cm : retirez-en un.' });
     });
+    if (isTube(route)) {
+      const held = new Set<number>();
+      route.attach?.forEach((item, at) => {
+        if (item.point >= route.points.length || held.has(item.point)) issues.push({ index, path: ['routes', index, 'attach', at], message: `Le point ${item.point + 1} est attaché deux fois, ou n’existe pas.` });
+        held.add(item.point);
+      });
+    }
   });
   return issues;
 }

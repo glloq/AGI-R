@@ -3,6 +3,7 @@ import { CABLE_COLORS, CABLE_LOOKS, PIPE_COLORS, ROUTE_LIMITS, routesOf, isTube,
 import {
   FACE_NORMALS, insertTubePoint, newTubeId, removeTubePoint, squareLeg, surfaceHit, tubeAt, tubeLength, tubePointAt, tubeTooClose,
 } from '../content/tube-route';
+import { withAttach } from '../content/tube-follow';
 import { TUBE_HEX } from '../rendering/tube-mesh';
 import { icon } from './icons';
 
@@ -239,7 +240,9 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     const room = host.room();
     const tube = tubes().find(item => item.id === id);
     if (!room || !tube) return false;
-    const changed = change(tube);
+    const result = change(tube);
+    // Its points on objects that can move are attached to them (docs/55 § 8.1).
+    const changed = result && withAttach(result, room.entities);
     const next = (room.routes ?? []).flatMap(route => (route.id !== id ? [route] : changed ? [changed] : []));
     return host.commit({ ...room, routes: next });
   }
@@ -278,7 +281,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       hint.textContent = `Une salle a au plus ${ROUTE_LIMITS.routes} tracés.`;
       return;
     }
-    const placed = { ...tube, id: newTubeId(room.routes ?? [], profile) };
+    const placed = withAttach({ ...tube, id: newTubeId(room.routes ?? [], profile) }, room.entities);
     if (!host.commit({ ...room, routes: [...room.routes ?? [], placed] })) return;
     draft = undefined;
     select(placed.id);

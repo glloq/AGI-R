@@ -1,6 +1,6 @@
 # ADR 0130 — Câbles et tuyaux : tubes générés, un appel de dessin, validation à la demande
 
-Date : 2026-12-07. Statut : **accepté** (décisions de l'auteur : voie B, palettes fermées, décor sans collision, demi-tubes plaqués). Lots T0 à T2 implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel. Étude : [docs/55](../55-cables-et-tuyaux.md). Suite de l'[ADR 0128](0128-traces-et-lignes-au-sol.md) (lignes au sol).
+Date : 2026-12-07. Statut : **accepté** (décisions de l'auteur : voie B, palettes fermées, décor sans collision, demi-tubes plaqués). Lots T0 à T2 et T3a implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel. Étude : [docs/55](../55-cables-et-tuyaux.md). Suite de l'[ADR 0128](0128-traces-et-lignes-au-sol.md) (lignes au sol).
 
 ## Contexte
 
@@ -26,7 +26,8 @@ On veut maintenant des câbles et des tuyaux qui courent sur toutes les surfaces
 5. **Validation des tracés dans ce module à la demande** (docs/55 § 7, voie B). Dans le jeu, le schéma de la salle ne garde des tracés que `id` et `profile`. Le Studio valide tout à l'import, à la vérification et à l'export.
 6. **Outil « Tracé »** : l'outil des lignes au sol, avec le profil choisi dans sa barre. Le clic se fait sur toute surface, par les boîtes des objets, avec la normale de la face touchée. Les tuyaux sont à 90° par défaut.
 7. **Rendu d'un câble au choix** (v57, lot T2, demande de l'auteur) : nu, sous gaine ronde ou en canalisation préfabriquée (conduit plat à faces planes), par un champ `look` du câble plutôt qu'un quatrième profil : même objet, même palette, même pose. Gaine et canalisation se posent à angle droit, comme un tuyau.
-8. **Décor seulement en v56** : ni collision, ni suivi d'un objet, ni évitement en 3D. Les ports et les câbles de signal viendront dans un lot à part.
+8. **Suivre un objet** (v58, lot T3a) : par des attaches déduites de la géométrie (un point sur la face d'un objet mobile), pas par des ports déclarés dans le kit. Tout objet en profite, et l'outil n'a rien à demander à l'auteur.
+9. **Décor seulement en v56** : ni collision, ni suivi d'un objet, ni évitement en 3D. Les ports et les câbles de signal viendront dans un lot à part.
 
 ## Conséquences
 

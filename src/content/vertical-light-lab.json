@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 57,
+  "schemaVersion": 58,
   "id": "vertical-light-lab",
   "title": "Miroir vers le plafond",
   "spawn": [0,0,1.4],

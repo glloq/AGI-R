@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 521,
- "lines": 119581,
+ "modules": 522,
+ "lines": 119741,
  "edges": {
-  "static": 1570,
-  "type": 513,
+  "static": 1574,
+  "type": 514,
   "dynamic": 221
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 137,
-   "lines": 41508
+   "lines": 41513
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 186,
-   "lines": 32222
+   "modules": 187,
+   "lines": 32377
   },
   {
    "folder": "core",
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 345,
+   "static": 347,
    "type": 92,
    "dynamic": 12
   },
@@ -257,8 +257,8 @@
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1530,
-   "fanOut": 32,
+   "lines": 1532,
+   "fanOut": 33,
    "fanIn": 1
   },
   {
@@ -1025,7 +1025,7 @@
   },
   "lab": {
    "modules": 188,
-   "lines": 39438,
+   "lines": 39446,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1220,7 +1220,7 @@
   },
   "studio2d": {
    "modules": 75,
-   "lines": 17521,
+   "lines": 17529,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -5341,6 +5341,10 @@
      "kind": "static"
     },
     {
+     "to": "content/tube-follow.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/floor-line-avoid.ts",
      "kind": "static"
     },
@@ -6471,6 +6475,10 @@
     },
     {
      "to": "content/tube-route.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/tube-follow.ts",
      "kind": "static"
     },
     {
@@ -9706,6 +9714,23 @@
     },
     {
      "to": "content/floor-line-avoid.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/tube-follow.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/route-schema.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/tube-route.ts",
      "kind": "static"
     }
    ]

@@ -1,6 +1,6 @@
 # 55 — Câbles et tuyaux : tracés en 3D sur le socle des lignes au sol
 
-Date : 2026-12-07. Statut : **lots T0 à T2 implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; T3 reste à faire. Décision : [ADR 0130](adr/0130-cables-et-tuyaux.md) (accepté). Socle : [docs/54](54-lignes-au-sol.md) et [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
+Date : 2026-12-07. Statut : **lots T0 à T2 et T3a implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; T3b et T3c restent à faire. Décision : [ADR 0130](adr/0130-cables-et-tuyaux.md) (accepté). Socle : [docs/54](54-lignes-au-sol.md) et [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
 
 Deuxième famille du système de **tracés**, après les lignes au sol (lots L0 à L3 faits). Les câbles et les tuyaux sont du **décor** dans un premier temps. Le format prévoit qu'un câble puisse plus tard montrer une liaison de signal (§ 8).
 
@@ -222,6 +222,17 @@ Décidé avec l'auteur (voie B de l'étude, ADR 0130) :
   - Il sort du maillage commun : **+1 appel par câble**, au plus 8 par niveau.
   - Il devient un **indice** : aucun profil ne doit le masquer, il faut une représentation de secours et un test de lisibilité (AGENTS.md).
 
+### 8.1 Tubes qui suivent leur objet (v58, lot T3a)
+
+Fait autrement que prévu : **pas de ports déclarés par les objets du kit**, mais des attaches déduites de la géométrie, valables pour tout objet.
+
+- Données : `attach: [{ "point": 2, "to": "cuve" }]` sur un câble ou un tuyau (v58, migration identique). Au plus une attache par point ; `routeIssues` refuse un point absent ou attaché deux fois.
+- **L'outil n'a rien à demander** : à chaque enregistrement d'un tube (fin du tracé, point glissé, inséré ou retiré, changement de la barre), chaque point posé sur la face d'un objet mobile y est attaché (`attachFor`). Les murs, sols, plafonds et autres structures du plan ne bougent pas : pas d'attache.
+- **Dans le même commit** que le déplacement de l'objet (`followTubes`, après le recalcul des lignes au sol) : un point attaché suit la position, l'angle et la taille de l'objet. Sur un objet agrandi, il garde sa part de la face et sa distance à elle ; tourné d'un quart de tour, il garde une face ; tourné librement, il la perd (plus de demi-tube). Une seule annulation défait les deux.
+- Un objet supprimé libère ses points : ils restent où ils sont.
+- **Limites** : seuls les points attachés bougent, les autres restent ; un tuyau peut alors avoir un segment oblique. Un objet tourné en échangeant ses dimensions au lieu de son angle n'est pas suivi correctement.
+- **Mesuré** : jeu inchangé (401,6 ko gz) ; schéma des tracés 1,35 → 1,49 ko gz ; Studio 88,3 → 89,0 ko gz.
+
 ## 9. Découpage du code
 
 | Module | Côté | Rôle |
@@ -231,6 +242,7 @@ Décidé avec l'auteur (voie B de l'étude, ADR 0130) :
 | `rendering/tube-mesh.ts` | jeu, à la demande | générateur pur, sans Three.js : demi-tubes plaqués, anneaux, creux, coudes, colliers, bouts |
 | `rendering/floor-lines.ts` | jeu, à la demande | valide les tracés, puis dessine les lignes et les tubes (un maillage et un matériau pour les tubes) |
 | `content/tubes-lab.ts` | Lab | scène de qualification « Câbles et tuyaux » |
+| `content/tube-follow.ts` | Studio | attaches déduites, tubes qui suivent leur objet |
 | `content/tube-checks.ts` | Studio | avertissement « tube sur le trajet du robot » |
 | `content/tube-route.ts` | Studio | pur : clic sur une surface avec sa normale, décalage, contrainte d'axe, test de clic sur un tube |
 | `apps/route-tool.ts`, `apps/tube-tool.ts`, `apps/floor-line-tool.ts` | Studio | outil « Tracé » : bascule de profil, outil des tubes (barre, croix en 3D), outil des lignes au sol |
@@ -242,4 +254,6 @@ Décidé avec l'auteur (voie B de l'étude, ADR 0130) :
 | **T0** ✅ | Schéma v56 et migration, validation (§ 7), générateur de tubes, rendu à la demande, scène de qualification du Lab | Unitaires : triangles par cas, portée droite en 2 anneaux, coudes sans retournement, déterminisme, limites du schéma ; navigateur : la scène compte 1 appel de dessin pour les tubes, la salle tient sans leur module. **Mesuré** : 776 triangles, 0,8 ms, +2,45 ko gz à la demande, jeu −0,2 ko (§ 4.5) |
 | **T1** ✅ | Outil « Tracé » : profils, clic sur surface et normale, tuyaux à 90°, mou, poignées, insertion, annulation | Unitaires de `tube-route` (8) ; navigateur : un câble du sol au mur, un tuyau à 90° du sol au mur, glisser un point, changer le diamètre, annuler deux fois, supprimer, choisir d'un clic. **Mesuré** : Studio +4,4 ko gz à la demande, jeu inchangé (§ 5.5) |
 | **T2** ✅ | Rendu des câbles au choix : nu, sous gaine, en canalisation (v57, § 3.2) ; avertissement « tube sur le trajet du robot » (§ 6.1) ; tracés dans le plan 2D et famille « Tracés » du Resource Monitor (§ 7.1), qui font aussi la part de L4 pour les lignes au sol | Unitaires : profils de la canalisation (10 et 12 triangles, faces planes, onglet dans le plan du mur), gaine = tuyau, avertissement (4), recensement ; navigateur : poser une canalisation à angle droit, le plan montre les 24 tracés. **Mesuré** : scène 814 triangles (+38), pas d'appel de dessin en plus |
-| **T3** | Ports des objets du kit ; tuyaux solides (une boîte par segment droit) ; câbles de signal, plafond de 8, test de lisibilité | À détailler après les mesures de T0 |
+| **T3a** ✅ | Tubes attachés à un objet qui le suivent (v58, § 8.1) | Unitaires (5) : attaches déduites, refus des attaches fausses, déplacer, agrandir, tourner, supprimer ; navigateur : un câble posé sur la cuve la suit, une annulation défait les deux |
+| **T3b** | Câbles de signal : un câble relié à une liaison s'allume avec elle ; plafond de 8, test de lisibilité | À faire |
+| **T3c** | Tuyaux solides (une boîte par segment droit) | À faire |

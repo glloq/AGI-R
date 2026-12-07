@@ -1,5 +1,24 @@
 # État du prototype AGI-R
 
+## Lot T3a : un tube posé sur un objet le suit (2026-12-07)
+
+Branche `claude/gallant-mayer-9zjd4g`, après `60e6206`. [docs/55 § 8.1](55-cables-et-tuyaux.md), [ADR 0130](adr/0130-cables-et-tuyaux.md).
+
+**État : T3a implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** T3b (câbles de signal) et T3c (tuyaux solides) : à faire.
+
+- **Données** : salle **v58** (migration identique), `attach: [{ point, to }]` sur un câble ou un tuyau.
+- **Attaches déduites** (`content/tube-follow.ts`, `attachFor`) : à chaque enregistrement d'un tube par l'outil, chaque point posé sur la face d'un objet mobile (pas une structure du plan) y est attaché.
+- **Suivi** (`followTubes`) dans le commit de l'éditeur, après le recalcul des lignes au sol : position, angle et taille de l'objet ; un objet supprimé libère ses points ; une annulation défait les deux.
+- **Pas de ports déclarés dans le kit**, contrairement à l'étude : tout objet en profite (décision dans l'ADR 0130).
+- **Mesures** : jeu inchangé, **401,6 ko gz** ; schéma des tracés 1,35 → 1,49 ko gz ; Studio 88,3 → 89,0 ko gz.
+- **Vérifications** :
+  - `npx vitest run` : 3 377 réussis, 2 ignorés (5 nouveaux dans `tests/tube-follow.test.ts`) ;
+  - typecheck, lint, `audit:imports` (522 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur : `tube-tool.spec.ts`, 3 sur 3 (nouveau : câble posé sur la cuve, la cuve déplacée de 1 m, le bout suit, une annulation) ; suite complète : en cours, résultat au commit suivant.
+- **Limites** : seuls les points attachés bougent (un tuyau peut garder un segment oblique) ; un objet tourné par échange de dimensions n'est pas suivi.
+
+  Prochain ADR libre : **0131**.
+
 ## Lot T2 : câbles nus, sous gaine ou en canalisation ; tube sur le passage du robot ; tracés dans le plan et le Resource Monitor (2026-12-07)
 
 Branche `claude/gallant-mayer-9zjd4g`, après `16ba371`. [docs/55 § 3.2, 6.1, 7.1](55-cables-et-tuyaux.md), [ADR 0130](adr/0130-cables-et-tuyaux.md). Fait aussi L4 des lignes au sol ([docs/54](54-lignes-au-sol.md)).
