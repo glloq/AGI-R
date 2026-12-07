@@ -24,10 +24,10 @@ Réponse courte : [06-rapport-de-synthese.md](06-rapport-de-synthese.md).
 ## Références et bases de travail
 
 - **Cahier de conception** `docs/engine/low-resource-rendering-design.md` de la branche `docs/low-resource-rendering-design` (lots LR0 à LR9, formules F01 à F33, cas M01 à M12, alternatives A01 à A12, campagne ALT0 à ALT6). Il est **préservé tel quel sur sa branche** et n'est pas recopié ici ; cette étude le prend pour hypothèse de travail et rend un verdict sur chacun de ses lots ([05 § 6](05-backlog-experimentation.md)).
-- **Meshs** : la branche `claude/friendly-turing-fypf7f` (`f827840`) fait référence pour la géométrie d'auteur ; elle a été lue dans un arbre de travail séparé, sans être fusionnée ([01 § 7](01-audit-existant.md)).
+- **Meshs** : la branche `claude/friendly-turing-fypf7f` (lue à `f827840` ; passée à `f4a49b6` pendant l'étude, voir [01 § 11](01-audit-existant.md)) fait référence pour la géométrie d'auteur ; elle a été lue dans un arbre de travail séparé, sans être fusionnée ([01 § 7](01-audit-existant.md)).
 - **Audits précédents** `docs/engine/00` à `32` : cette étude les complète et les corrige quand le code a changé ; elle ne rouvre aucune technique déjà rejetée sur mesure sans fait nouveau ([01 § 10](01-audit-existant.md)).
 
-Pourquoi partir de `main` et non de la branche Meshs : `main` porte les lots G1 à G10 (le jeu lit son paquet exporté) absents de la branche Meshs, et les deux lignes ont des numéros d'ADR (0092 à 0106) et des versions de schéma (v44 à v47) en collision. Une étude documentaire posée sur `main` se fusionne sans conflit dans l'une ou l'autre ; **elle n'ajoute ni ADR ni version de schéma**.
+Pourquoi partir de `main` et non de la branche Meshs : `main` porte les lots G1 à G10 (le jeu lit son paquet exporté) absents de la branche Meshs, et les deux lignes ont des numéros d'ADR (0092 à 0106) et des versions de schéma (v44 à v47) en collision. Depuis, la branche Meshs a fusionné `main` et renuméroté ses décisions. Une étude documentaire posée sur `main` se fusionne dans l'une ou l'autre ; seuls `docs/STATUS.md` et `docs/engine/README.md`, modifiés en tête des deux côtés, demanderont une résolution à la main. **Elle n'ajoute ni ADR ni version de schéma**.
 
 ## Statuts employés
 

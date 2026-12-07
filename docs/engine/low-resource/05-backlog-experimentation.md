@@ -10,7 +10,7 @@ Livrable 12.5. Deux familles : les lots **X-…** sont faits dans cette étude (
 4. **Protocole de cadence** : scénarios B01 à B06 du banc, 3 passes, 10 s de chauffe, 120 s de mesure, passes alternées ; rendu logiciel = rapports seulement.
 5. **Coûts annexes notés** : durée de construction ou de cuisson, octets livrés, mémoire tenue, lignes ajoutées, dépendance au texte des shaders de Three.js.
 6. **Verdict écrit** : KEEP, REJECT ou DEFER avec le fait qui rouvrirait le sujet. Un lot dont un test échoue ou dont une mesure manque n'est pas terminé.
-7. **Numéros** : ni ADR ni version de schéma avant la fusion de `claude/friendly-turing-fypf7f` ([01 § 11](01-audit-existant.md)).
+7. **Numéros** : un lot qui ajoute un ADR ou une version de schéma part de `claude/friendly-turing-fypf7f` (qui contient `main` depuis `f4a49b6` : ADR jusqu'à 0127, salle v54) ou attend sa fusion ([01 § 11](01-audit-existant.md)).
 
 ## 2. Lots faits dans cette étude
 

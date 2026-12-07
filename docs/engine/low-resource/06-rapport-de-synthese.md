@@ -107,4 +107,4 @@ Hors liste, à faire en passant : ordre de dessin (LX-11), corrections de docume
 1. **Plafond de groupes de lampes commutables** par salle ou par pièce (4 proposé, extensible à 8 au prix de 12 octets par sommet et par groupe).
 2. **Interpolation ou extrapolation** de la pose (retard de 17 ms en moyenne contre dépassement d'au plus 43 mm pendant une image au contact d'un mur).
 3. **Accès à du matériel de qualification** : sans mesure sur un ancien PC, les chantiers 3 et 8 restent des prototypes.
-4. **Ordre de fusion** avec `claude/friendly-turing-fypf7f` : tout lot qui ajoute un ADR ou une version de schéma doit attendre que la numérotation soit réconciliée.
+4. **Ordre de fusion** avec `claude/friendly-turing-fypf7f` : pendant l'étude, cette branche a fusionné `main` et renuméroté ses décisions (ADR jusqu'à 0127, salle v54). Les lots qui touchent `view.ts`, `kit/` ou le schéma gagneront à partir d'elle, ou de `main` après sa fusion.

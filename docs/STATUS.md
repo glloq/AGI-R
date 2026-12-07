@@ -30,7 +30,7 @@ Base `50e46fd` (`main`), branche `claude/nifty-bohr-52w75i`. Dossier [docs/engin
   - `npm run build` : réussi ; `npm run audit:imports` : 452 modules, 0 cycle, 0 frontière franchie ;
   - tests navigateur : non relancés (aucun fichier du moteur modifié).
 - **Limites** : scène d'éclairage synthétique (ni ombres ni masque de pièce) ; cuisson non écrite, sa durée (≈ 0,1 s dans la plus grande salle) est extrapolée ; protocole complet 3 × 120 s non joué ; schémas Mermaid non validés par un outil ; latence d'entrée, boucle au repos du jeu, pic mémoire des transitions non mesurés.
-- **Suite** : LX-02, LX-03, LX-09, puis prototype LX-01 derrière une option du Lab, puis qualification sur matériel (LX-08). **Ni ADR ni version de schéma ajoutés** : les numéros 0092 à 0106 et v44 à v47 sont en collision entre `main` et `claude/friendly-turing-fypf7f` ; tout lot issu de cette étude réserve les siens après cette fusion.
+- **Suite** : LX-02, LX-03, LX-09, puis prototype LX-01 derrière une option du Lab, puis qualification sur matériel (LX-08). **Ni ADR ni version de schéma ajoutés.** Pendant l'étude, `claude/friendly-turing-fypf7f` est passée de `f827840` (révision auditée) à `f4a49b6` : elle a fusionné `main` et renuméroté ses décisions (ADR jusqu'à 0127, salle v54) ; un lot issu de cette étude qui ajoute un ADR ou une version de schéma part de cette branche, ou de `main` après sa fusion.
 
 ## Lot G6/P2, première tranche : décor du kit à la demande, catalogue hors du jeu (2026-12-07)
 
