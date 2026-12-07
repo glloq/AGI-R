@@ -1,5 +1,25 @@
 # État du prototype AGI-R
 
+## Lot T3c : tuyaux solides (2026-12-07)
+
+Branche `claude/gallant-mayer-9zjd4g`, commit `67f0a87`, après la fusion de `main` (`ca824ee`, poussée sur `main`). [docs/55 § 8.3](55-cables-et-tuyaux.md), [ADR 0131](adr/0131-cables-et-tuyaux.md) (décision 11).
+
+**État : T3c implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** Les lots T0 à T3 des câbles et tuyaux sont faits.
+
+- **Données** : salle **v60** (migration identique). `solid: true` sur un tuyau ; ses boîtes de collision dans `bodies` (64 au plus, alignées sur les axes, au millimètre).
+- **Boîtes** (`content/tube-solid.ts`, pur) : une par partie droite, un rayon autour de ses deux centres (le coude compris) ; une partie en biais est coupée en morceaux d'environ un diamètre.
+- **Studio** : les boîtes sont recalculées à chaque changement de la salle (commit de l'éditeur), quelle qu'en soit la cause. Case « Solide » dans la barre d'un tuyau. Des boîtes périmées (JSON retouché) sont une erreur de la vérification ; l'avertissement « tube sur le trajet » ne vaut plus pour un tuyau solide.
+- **Jeu** : le schéma de la salle vérifie `bodies` (seule partie d'un tracé qu'il lit) ; `routeBodies` les ajoute aux corps immobiles du monde. Pas des objets : ils ne comptent pas dans les 150.
+- **Scène du Lab** : un tuyau jaune de 12 cm, solide, posé au sol à l'ouest ; 828 triangles (+14).
+- **Mesures** : jeu 404,1 → **404,2 ko gz** (33 fichiers, plafond 405) ; boîtes 0,8 ko gz à la demande dans le Studio ; morceau d'édition du Lab 89,4 ko gz ; schéma des tracés 1,60 ko gz.
+- **Vérifications** :
+  - `npx vitest run` : 3 395 réussis, 2 ignorés (6 nouveaux dans `tests/tube-solid.test.ts`, dont le robot qui bute sur le tuyau solide et traverse le même en décor) ;
+  - typecheck, lint, `audit:imports` (525 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur, suite complète : **315 réussis sur 316** (21,2 min, 3 workers), dont le nouveau test de la case « Solide ». L'échec, `game-export.spec.ts` (robot à 32 cm de son point de passage au lieu de 30), est le test déjà relevé instable sous charge : il passe 2 fois sur 2 seul.
+- **Limites** : les boîtes ne bougent pas en jeu ; un tuyau très en biais a des boîtes un peu plus grosses que lui ; les câbles et canalisations restent du décor.
+
+  Prochain ADR libre : **0132**.
+
 ## Fusion de main (mode BD) dans `claude/gallant-mayer-9zjd4g` (2026-12-07)
 
 `main` (`3078b73`, mode BD et étude Low Resource) est fusionné dans la branche des lignes au sol et des câbles et tuyaux (T3b, `ae65d8f`).
