@@ -506,8 +506,40 @@ test.describe('atelier d’animation', () => {
     await page.mouse.move(spot.x - 40, spot.y + 10, { steps: 3 });
     await page.keyboard.press('Escape');
     await page.mouse.up();
-    await expect(page.locator('.anim-status')).toContainText('Destination : rien changé.');
+    await expect(page.locator('.anim-status')).toContainText('Trajet : rien changé.');
     await expect(drive).toHaveAttribute('title', dragged!);
+    // « Se tourner » at 2 s: an arrow on that destination (90°: towards −X), turned by its tip.
+    await seek(page, 2);
+    await page.locator('[data-anim-robot-add="turn"]').click();
+    const turn = page.locator('[data-anim-robot-row][data-do="turn"]');
+    await expect(turn).toHaveAttribute('title', /cap 90°/);
+    await expect(canvas).toHaveAttribute('data-animation-guides', String(Number(drawn) + 3));
+    // The tip, found by hovering around the destination (synthetic moves, nothing pressed).
+    const tipAt = await page.evaluate(({ x, y }) => {
+      const target = document.querySelector('.stage canvas')!;
+      const list = () => document.querySelector<HTMLElement>('[data-anim-robot-list]');
+      for (let r = 16; r <= 200; r += 6) {
+        for (let a = 0; a < 48; a++) {
+          const px = x + Math.cos(a / 48 * Math.PI * 2) * r;
+          const py = y + Math.sin(a / 48 * Math.PI * 2) * r;
+          target.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: px, clientY: py, buttons: 0 }));
+          if (list()?.dataset.animRobotHover === '2') return { x: px, y: py };
+        }
+      }
+      return undefined;
+    }, { x: spot.x + 60, y: spot.y - 32 });
+    expect(tipAt).toBeDefined();
+    await page.mouse.move(tipAt!.x, tipAt!.y);
+    await page.mouse.down();
+    await expect(page.locator('[data-anim-pane="robot"]')).toHaveAttribute('data-anim-robot-dragging', '2');
+    // Dragged a quarter turn round the destination: the heading changes on release only.
+    await page.mouse.move(spot.x + 60 + (spot.y - 32 - tipAt!.y), spot.y - 32 + (tipAt!.x - spot.x - 60), { steps: 6 });
+    await expect(turn).toHaveAttribute('title', /cap 90°/);
+    await page.mouse.up();
+    await expect(page.locator('.anim-status')).toContainText('Cap : ');
+    await expect(turn).not.toHaveAttribute('title', /cap 90°/);
+    await turn.getByRole('button', { name: 'Supprimer cette action' }).click();
+    await expect(turn).toHaveCount(0);
     await seek(page, 3);
     await page.locator('[data-anim-robot-add="lamp"]').click();
     await expect(rows).toHaveCount(3);

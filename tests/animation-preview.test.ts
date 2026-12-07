@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { roomSchema } from '../src/content/room';
 import { AnimationPreview } from '../src/apps/animation-editor/preview';
-import { buildGuides } from '../src/apps/animation-editor/guides';
+import { buildGuides, HEADING_REACH, routeMarks } from '../src/apps/animation-editor/guides';
 import type { AnimationClip } from '../src/content/animation/schema';
 import { animatedRoom, logic, prop, TICK } from './animation-helpers';
 
@@ -123,4 +123,30 @@ test('le trajet de R-01 : du départ à chaque destination « Aller à », dans 
   expect(segments[0]).toEqual([-1, 0.03, 4, 1, 0.03, 2]);
   expect(segments[1]).toEqual([1, 0.03, 2, 1, 0.45, 2]);
   expect(segments[4]).toEqual([1, 0.03, 2, 3, 0.03, -1]);
+});
+
+test('les caps de R-01 : chaque « Se tourner » là où il se tient, flèche vers son cap ; un brouillon remplace sa valeur', () => {
+  const track = {
+    id: 'robot', type: 'robot' as const, enabled: true, actions: [
+      { t: 0, do: 'turn' as const, heading: 0, timeout: 6, otherwise: 'continue' as const },
+      { t: 1, do: 'goto' as const, to: [1, 2] as [number, number], timeout: 12, otherwise: 'continue' as const },
+      { t: 2, do: 'turn' as const, heading: 90, timeout: 6, otherwise: 'continue' as const },
+    ],
+  };
+  const marks = routeMarks([-1, 0, 4], track);
+  expect(marks.map(mark => [mark.kind, mark.index, mark.at])).toEqual([['turn', 0, [-1, 4]], ['goto', 1, [1, 2]], ['turn', 2, [1, 2]]]);
+  // 0° faces −Z, 90° faces −X, as in the game.
+  const tip = (index: number) => { const mark = marks[index]!; return mark.kind === 'turn' ? mark.tip.map(v => Math.round(v * 1000) / 1000) : undefined; };
+  expect(tip(0)).toEqual([-1, 4 - HEADING_REACH]);
+  expect(tip(2)).toEqual([1 - HEADING_REACH, 2]);
+  // Drafts: a destination moved carries the turn after it; a heading drafted.
+  const drafted = routeMarks([-1, 0, 4], track, { index: 1, to: [3, 3] });
+  expect(drafted[2]!.at).toEqual([3, 3]);
+  const turned = routeMarks([-1, 0, 4], track, { index: 2, heading: 180 });
+  expect(turned[2]!.kind === 'turn' && turned[2]!.tip.map(v => Math.round(v * 1000) / 1000)).toEqual([1, 2 + HEADING_REACH]);
+  // Drawn: a leg and its destination (4 segments), and an arrow of 3 per turn.
+  const guides = buildGuides({ clip: { id: 'c', label: 'c', duration: 4, tracks: [track] } as unknown as AnimationClip, activeTrack: undefined, cameras: [], looking: undefined, entity: () => undefined, locate: () => undefined, robot: undefined, aid: () => false, eye: undefined, robotStart: [-1, 0, 4] });
+  expect(guides).toEqual([]);
+  const [route] = buildGuides({ clip: { id: 'c', label: 'c', duration: 4, tracks: [track] } as unknown as AnimationClip, activeTrack: undefined, cameras: [], looking: undefined, entity: () => undefined, locate: () => undefined, robot: undefined, aid: name => name === 'paths', eye: undefined, robotStart: [-1, 0, 4] });
+  expect(route!.points).toHaveLength((4 + 3 + 3) * 6);
 });

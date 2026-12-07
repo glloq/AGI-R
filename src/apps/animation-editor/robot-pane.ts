@@ -8,6 +8,7 @@ import { iconButton, keepFocus, numberInput, selectField, tidy } from './fields'
 import { ROBOT_HINTS, ROBOT_LABELS, actionFields, actionSummary, defaultAction } from './robot-actions';
 import type { Panel, Workbench } from './workbench';
 import { mountGestures } from './gesture-pane';
+import { routeMarks, type RouteMark } from './guides';
 
 type RobotTrack = Extract<AnimationTrack, { type: 'robot' }>;
 const LOCKS = [['none', 'Libres'], ['move', 'Déplacement et actions verrouillés'], ['all', 'Tout verrouillé (caméra comprise)']] as const;
@@ -104,39 +105,49 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
   }
 
   /**
-   * Destinations dragged in the view (docs/39 § 10.3): while the pane is shown, a press on the post
-   * or the cross of an « Aller à » destination drags it over the floor; the route follows the
-   * pointer (nothing written), the release writes it (one undo step), Échap gives it back. A press
-   * elsewhere moves the camera as usual. Removed when the pane is left.
+   * The route dragged in the view (docs/39 § 10.3): while the pane is shown, a press on the post or
+   * the cross of an « Aller à » destination drags it over the floor; a press on the tip of a « Se
+   * tourner » arrow turns it (by 5°, Ctrl: 1°). The route follows the pointer (nothing written), the
+   * release writes (one undo step), Échap gives it back. A press elsewhere moves the camera as
+   * usual. Removed when the pane is left.
    */
   let dragging: (() => void) | undefined;
   function dragDestinations() {
     if (dragging) return;
     const swallow = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
     const onStage = (event: PointerEvent) => event.target instanceof HTMLCanvasElement && !!event.target.closest('.stage');
-    /** The « Aller à » whose post or cross is under the pointer (within 12 px on the screen). */
-    const destinationAt = (x: number, y: number) => {
+    /**
+     * The mark under the pointer, within 12 px on the screen: the post or the cross of an « Aller à »
+     * destination, or the tip of a « Se tourner » arrow.
+     */
+    const markAt = (x: number, y: number) => {
       const track = robotTrack(bench.clip());
-      if (!track || !track.enabled || track.locked || !bench.aid('paths')) return undefined;
+      const start = bench.room()?.spawn;
+      if (!track || !start || !track.enabled || track.locked || !bench.aid('paths')) return undefined;
       const edit = bench.session().edit;
       const project = edit.project;
-      // A destination behind the camera would project mirrored onto the screen: not taken.
+      // A mark behind the camera would project mirrored onto the screen: not taken.
       const { position: eye, target } = edit.cameraPose;
       const forward = [target[0]! - eye[0]!, target[1]! - eye[1]!, target[2]! - eye[2]!];
-      const ahead = (x: number, z: number) => (x - eye[0]!) * forward[0]! + (0.03 - eye[1]!) * forward[1]! + (z - eye[2]!) * forward[2]! > 0;
-      let best: number | undefined;
+      const ahead = ([px, pz]: readonly [number, number]) => (px - eye[0]!) * forward[0]! + (0.03 - eye[1]!) * forward[1]! + (pz - eye[2]!) * forward[2]! > 0;
+      /** Screen distance from the pointer to a segment between two room points. */
+      const near = (a: readonly [number, number, number], b: readonly [number, number, number]) => {
+        const p = project(a);
+        const q = project(b);
+        const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
+        const along = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy || 1)));
+        return Math.hypot(x - p[0] - dx * along, y - p[1] - dy * along);
+      };
+      let best: RouteMark | undefined;
       let distance = 12;
-      track.actions.forEach((action, index) => {
-        if (action.do !== 'goto' || !ahead(action.to[0], action.to[1])) return;
-        const foot = project([action.to[0], 0.03, action.to[1]]);
-        const top = project([action.to[0], 0.45, action.to[1]]);
-        // Distance to the post, from its foot to its top.
-        const [dx, dy] = [top[0] - foot[0], top[1] - foot[1]];
-        const along = Math.max(0, Math.min(1, ((x - foot[0]) * dx + (y - foot[1]) * dy) / (dx * dx + dy * dy || 1)));
-        const d = Math.hypot(x - foot[0] - dx * along, y - foot[1] - dy * along);
-        if (d <= distance) { distance = d; best = index; }
-      });
-      return best === undefined ? undefined : { track, index: best };
+      for (const mark of routeMarks(start, track)) {
+        const spot = mark.kind === 'goto' ? mark.at : mark.tip;
+        if (!ahead(spot)) continue;
+        const d = mark.kind === 'goto' ? near([spot[0], 0.03, spot[1]], [spot[0], 0.45, spot[1]]) : near([spot[0], 0.03, spot[1]], [spot[0], 0.03, spot[1]]);
+        // An arrow's tip wins a tie: it often stands on the destination it turns at.
+        if (d < distance || (d === distance && mark.kind === 'turn')) { distance = d; best = mark; }
+      }
+      return best && { track, mark: best };
     };
     /** The floor point under the pointer (the plane the route is drawn on). */
     const floorAt = (x: number, y: number) => {
@@ -144,7 +155,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
       const point = hitHorizontal([origin[0]!, origin[1]!, origin[2]!], [direction[0]!, direction[1]!, direction[2]!], 0.03);
       return point ? [round(point[0]!), round(point[2]!)] as [number, number] : undefined;
     };
-    let drag: { track: string; index: number; to?: [number, number] } | undefined;
+    let drag: { track: string; mark: RouteMark; to?: [number, number]; heading?: number } | undefined;
     const hover = (value: number | undefined) => {
       const list = root.querySelector<HTMLElement>('[data-anim-robot-list]');
       if (!list) return;
@@ -153,40 +164,57 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
     const end = () => { drag = undefined; delete root.dataset.animRobotDragging; bench.draftRoute(undefined); };
     const down = (event: PointerEvent) => {
       if (event.button !== 0 || placing || !onStage(event)) return;
-      const found = destinationAt(event.clientX, event.clientY);
+      const found = markAt(event.clientX, event.clientY);
       if (!found) return;
       swallow(event);
       window.addEventListener('click', swallow, { capture: true, once: true });
-      drag = { track: found.track.id, index: found.index };
-      root.dataset.animRobotDragging = String(found.index);
+      drag = { track: found.track.id, mark: found.mark };
+      root.dataset.animRobotDragging = String(found.mark.index);
     };
     const move = (event: PointerEvent) => {
       if (!drag) {
-        if (event.buttons === 0 && onStage(event)) hover(destinationAt(event.clientX, event.clientY)?.index);
+        if (event.buttons === 0 && onStage(event)) hover(markAt(event.clientX, event.clientY)?.mark.index);
         return;
       }
       swallow(event);
       const to = floorAt(event.clientX, event.clientY);
       if (!to) return;
-      drag.to = to;
-      bench.draftRoute({ index: drag.index, to });
+      if (drag.mark.kind === 'goto') {
+        drag.to = to;
+        bench.draftRoute({ index: drag.mark.index, to });
+        return;
+      }
+      // The heading that faces the pointer from where the robot stands: by 5° (Ctrl: by 1°).
+      const [x, z] = drag.mark.at;
+      if (Math.hypot(to[0] - x, to[1] - z) < 0.05) return;
+      const step = event.ctrlKey || event.metaKey ? 1 : 5;
+      const degrees = Math.round(Math.atan2(-(to[0] - x), -(to[1] - z)) * 180 / Math.PI / step) * step;
+      drag.heading = degrees === -180 ? 180 : degrees;
+      bench.draftRoute({ index: drag.mark.index, heading: drag.heading });
     };
     const up = (event: PointerEvent) => {
       if (!drag) return;
       swallow(event);
-      const { track: id, index, to } = drag;
+      const { track: id, mark: { index }, to, heading } = drag;
       end();
       const track = robotTrack(bench.clip());
       const action = track?.id === id ? track.actions[index] : undefined;
-      if (!to || action?.do !== 'goto' || (to[0] === action.to[0] && to[1] === action.to[1])) return;
-      const next: RobotAction = { ...action, to };
-      if (bench.changeClip(clip => updateTrack(clip, id, item => replaceItem(item, index, next)), `Destination : X ${to[0]} · Z ${to[1]} m.`)) bench.select(new Map([[id, new Set([index])]]), id);
+      let next: RobotAction | undefined;
+      let message = '';
+      if (action?.do === 'goto' && to && (to[0] !== action.to[0] || to[1] !== action.to[1])) {
+        next = { ...action, to };
+        message = `Destination : X ${to[0]} · Z ${to[1]} m.`;
+      } else if (action?.do === 'turn' && heading !== undefined && heading !== action.heading) {
+        next = { ...action, heading };
+        message = `Cap : ${heading}°.`;
+      }
+      if (next && bench.changeClip(clip => updateTrack(clip, id, item => replaceItem(item, index, next)), message)) bench.select(new Map([[id, new Set([index])]]), id);
     };
     const keydown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !drag) return;
       swallow(event);
       end();
-      bench.report('Destination : rien changé.');
+      bench.report('Trajet : rien changé.');
     };
     window.addEventListener('pointerdown', down, { capture: true });
     window.addEventListener('pointermove', move, { capture: true });

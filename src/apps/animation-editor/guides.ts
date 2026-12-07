@@ -85,29 +85,73 @@ export interface GuideInput {
   readonly eye: readonly number[] | undefined;
   /** Where R-01 starts (the room's spawn): the first leg of its route leaves from there. */
   readonly robotStart?: readonly number[];
-  /** A destination being dragged in the view: drawn there, not yet written (action index, X, Z). */
-  readonly routeDraft?: { readonly index: number; readonly to: readonly [number, number] } | undefined;
+  /** A destination or a heading being dragged in the view: drawn so, not yet written. */
+  readonly routeDraft?: RouteDraft | undefined;
 }
 
 /** Height of the robot's guides above the floor (the stand-in ring and the route). */
 const FLOOR = 0.03;
 
+/** A destination (`to`, X and Z) or a heading (`heading`, degrees) of a robot action being dragged. */
+export interface RouteDraft { readonly index: number; readonly to?: readonly [number, number]; readonly heading?: number }
+
+/** Length of a heading arrow on the floor (m). */
+export const HEADING_REACH = 0.6;
+
+/** A mark of R-01's route: a destination, or a heading taken where the robot stands then. */
+export type RouteMark =
+  | { readonly kind: 'goto'; readonly index: number; readonly at: readonly [number, number] }
+  | { readonly kind: 'turn'; readonly index: number; readonly at: readonly [number, number]; readonly heading: number; readonly tip: readonly [number, number] };
+
 /**
- * The route of R-01 in the open animation (docs/39 § 10.3): from where it starts, a line to each
- * « Aller à » destination in the order of the track — the straight line the stand-in follows in
- * the preview, not the real path, which « Tester » shows — and a post at each destination.
+ * The marks of R-01's route in a robot track (docs/39 § 10.3), in the track's order: each
+ * « Aller à » destination, and each « Se tourner » where the robot stands at that point of the
+ * route (the last destination before it, else the start), with the tip of its arrow. The heading
+ * follows the game: 0° faces −Z, 90° faces −X. A draft replaces the value of its action.
  */
-function route(points: number[], start: readonly number[], track: Extract<AnimationTrack, { type: 'robot' }>, draft: GuideInput['routeDraft']) {
-  let from: readonly number[] = [start[0]!, FLOOR, start[2]!];
+export function routeMarks(start: readonly number[], track: Extract<AnimationTrack, { type: 'robot' }>, draft?: RouteDraft): RouteMark[] {
+  const marks: RouteMark[] = [];
+  let here: readonly [number, number] = [start[0]!, start[2]!];
   for (const [index, action] of track.actions.entries()) {
-    if (action.do !== 'goto') continue;
-    const [x, z] = draft?.index === index ? draft.to : action.to;
-    const to = [x, FLOOR, z];
-    segment(points, from, to);
-    segment(points, to, [to[0]!, 0.45, to[2]!]);
-    segment(points, [to[0]! - 0.08, FLOOR, to[2]! - 0.08], [to[0]! + 0.08, FLOOR, to[2]! + 0.08]);
-    segment(points, [to[0]! - 0.08, FLOOR, to[2]! + 0.08], [to[0]! + 0.08, FLOOR, to[2]! - 0.08]);
-    from = to;
+    const drafted = draft?.index === index ? draft : undefined;
+    if (action.do === 'goto') {
+      here = drafted?.to ?? action.to;
+      marks.push({ kind: 'goto', index, at: here });
+    } else if (action.do === 'turn') {
+      const heading = drafted?.heading ?? action.heading;
+      const radians = heading * Math.PI / 180;
+      marks.push({ kind: 'turn', index, at: here, heading, tip: [here[0] - Math.sin(radians) * HEADING_REACH, here[1] - Math.cos(radians) * HEADING_REACH] });
+    }
+  }
+  return marks;
+}
+
+/**
+ * The route of R-01 in the open animation: from where it starts, a line to each « Aller à »
+ * destination — the straight line the stand-in follows in the preview, not the real path, which
+ * « Tester » shows — a post at each destination, and an arrow for each « Se tourner ».
+ */
+function route(points: number[], marks: readonly RouteMark[], start: readonly number[]) {
+  let from: readonly number[] = [start[0]!, FLOOR, start[2]!];
+  for (const mark of marks) {
+    const [x, z] = mark.at;
+    if (mark.kind === 'goto') {
+      const to = [x, FLOOR, z];
+      segment(points, from, to);
+      segment(points, to, [x, 0.45, z]);
+      segment(points, [x - 0.08, FLOOR, z - 0.08], [x + 0.08, FLOOR, z + 0.08]);
+      segment(points, [x - 0.08, FLOOR, z + 0.08], [x + 0.08, FLOOR, z - 0.08]);
+      from = to;
+      continue;
+    }
+    // An arrow on the floor, its head two strokes back from the tip.
+    const [tx, tz] = mark.tip;
+    const radians = mark.heading * Math.PI / 180;
+    const back = [Math.sin(radians) * 0.15, Math.cos(radians) * 0.15];
+    const side = [Math.cos(radians) * 0.09, -Math.sin(radians) * 0.09];
+    segment(points, [x, FLOOR, z], [tx, FLOOR, tz]);
+    segment(points, [tx, FLOOR, tz], [tx + back[0]! + side[0]!, FLOOR, tz + back[1]! + side[1]!]);
+    segment(points, [tx, FLOOR, tz], [tx + back[0]! - side[0]!, FLOOR, tz + back[1]! - side[1]!]);
   }
 }
 
@@ -142,7 +186,7 @@ export function buildGuides(input: GuideInput): Guide[] {
     }
   }
   const robotTrack = input.clip?.tracks.find((track): track is Extract<AnimationTrack, { type: 'robot' }> => track.type === 'robot');
-  if (input.aid('paths') && input.robotStart && robotTrack?.enabled) route(lines.route, input.robotStart, robotTrack, input.routeDraft);
+  if (input.aid('paths') && input.robotStart && robotTrack?.enabled) route(lines.route, routeMarks(input.robotStart, robotTrack, input.routeDraft), input.robotStart);
   if (input.robot && robotTrack) {
     // Stand-in robot of the preview: a ring on the floor and where it heads.
     const { position, heading } = input.robot;

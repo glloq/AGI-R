@@ -23,7 +23,7 @@ import type { PoseHooks } from '../sandbox-editor';
 import { cameraPreset } from '../editor-camera-bar';
 import { spoken, tidy } from './fields';
 import { clipBounds, frame, previewViewLabels, previewViews, type PreviewView } from './framing';
-import { buildGuides } from './guides';
+import { buildGuides, type RouteDraft } from './guides';
 import { mountInspector } from './inspector';
 import { mountLibrary } from './library';
 import { mountDiagnostics } from './diagnostics';
@@ -302,7 +302,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   }
 
   /** A robot destination being dragged in the view (drawn, not written). */
-  let routeDraft: { index: number; to: readonly [number, number] } | undefined;
+  let routeDraft: RouteDraft | undefined;
   function drawGuides() {
     if (!editor.editing) return;
     const current = clip();

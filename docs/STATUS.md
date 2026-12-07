@@ -1,5 +1,15 @@
 # État du prototype AGI-R
 
+## 2026-12-07 — Animer : caps de R-01 dans la vue
+
+- **Implémenté** (volet « Robot », docs/39 § 10.3) : chaque « Se tourner » est dessiné en flèche au sol, là où R‑01 se tient à ce point du trajet ; sa pointe se glisse pour tourner le cap (5°, Ctrl : 1°), écrit au relâcher en une étape, Échap le rend. Les marques du trajet (destinations, caps) viennent d'une seule fonction pure, `routeMarks` (`guides.ts`), pour le dessin comme pour la prise au pointeur. Pas de changement de schéma.
+- **Testé** :
+  - `tests/animation-preview.test.ts` : 6/6, dont les caps (position sur le trajet, sens du jeu, brouillons, segments dessinés) ;
+  - e2e `animation-editor.spec.ts` : 14/14 (chromium) ; le parcours « fenêtre réorganisée » ajoute un « Se tourner » (3 segments de plus), trouve sa pointe au survol, la tourne d'un quart (rien écrit avant le relâcher, cap changé après), puis la retire ;
+  - e2e `robot-gestures.spec.ts` : repassé.
+- **Mesuré** (SwiftShader, 1366 × 768, 6 actions, 200 mouvements) : 0,051 ms en moyenne, 0,2 ms p95, 0,5 ms max de JavaScript par mouvement. Non qualifié sur matériel.
+- **Limites** : la flèche montre le cap demandé, pas celui que le robot a en arrivant à une destination (il fait face au trajet) ; « Regarder » (tête) n'est pas dessiné.
+
 ## 2026-12-07 — Animer : trajet de R-01 dans la vue, destinations posées d'un clic
 
 - **Implémenté** (volet « Robot », docs/39 § 10.3) :
