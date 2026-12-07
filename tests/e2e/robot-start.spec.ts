@@ -69,12 +69,14 @@ test('Animer : départ supposé réglé (X, Z, cap, centre de la vue, devant l�
   await expect.poll(async () => (await canvas.getAttribute('data-robot-position'))!.split(',').map(Number)).toEqual([1.5, expect.any(Number), -0.5]);
   await canvas.focus();
   await page.keyboard.press('f');
+  // Held until R-01 has moved (a slow runner may still be preparing the restarted room).
+  const position = async () => (await canvas.getAttribute('data-robot-position'))!.split(',').map(Number) as [number, number, number];
   await page.keyboard.down('ArrowUp');
-  await page.waitForTimeout(700);
+  // Facing −X: it goes towards −X.
+  await expect.poll(async () => (await position())[0], { timeout: 15_000 }).toBeLessThan(1.4);
   await page.keyboard.up('ArrowUp');
   await page.waitForTimeout(300);
-  const [ex, , ez] = (await canvas.getAttribute('data-robot-position'))!.split(',').map(Number) as [number, number, number];
-  // Facing −X: it went towards −X.
+  const [ex, , ez] = await position();
   expect(ex).toBeLessThan(1.4);
   expect(Math.abs(ez + 0.5)).toBeLessThan(0.1);
   await page.locator('[data-anim-test-record]').click();

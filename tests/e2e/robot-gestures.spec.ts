@@ -619,6 +619,7 @@ test('Animer : courbes — glisser un point de clé règle son canal (pose suivi
 
   // Dragged down by a sixth of the graph's height (±90° over 90 % of it): 60° → 30°, the pose
   // following the pointer before the release.
+  await dot.scrollIntoViewIfNeeded();
   const plot = (await section.locator('[data-anim-gesture-curves]').boundingBox())!;
   const start = (await dot.boundingBox())!;
   const x = start.x + start.width / 2;
@@ -654,6 +655,8 @@ test('Animer : courbes — glisser un point de clé règle son canal (pose suivi
 
   // Échap during a drag: nothing written, the value back.
   const third = section.locator('[data-anim-curve-dot="2:headPitch"]');
+  // The dock is lower since the resource bar (main): the point may be scrolled out of view.
+  await third.scrollIntoViewIfNeeded();
   const box = (await third.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();

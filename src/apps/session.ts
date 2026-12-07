@@ -1497,6 +1497,10 @@ export function startSession(
         if (lent) throw new Error('La vue est déjà prêtée.');
         suspend();
         lent = true;
+        // Lent before the room's first frame (an atelier opened by its address on a slow PC): the
+        // borrowing scene is the page now, the boot screen must not stay over it. The room's first
+        // frame comes after `release`, as usual.
+        if (firstPlayableMs === undefined) reportBoot(host, { state: 'ready' });
         const renderer = view.renderer;
         const size = renderer.getSize(new Vector2());
         const ratio = renderer.getPixelRatio();

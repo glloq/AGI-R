@@ -235,7 +235,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     const row = h('div', { className: 'mesh-draft' },
       h('span', { textContent: `« ${draft.asset.label} » · ${draft.asset.nodes.length} élément(s) · non enregistré, ${today ? `à ${time}` : `le ${when.toLocaleDateString('fr-FR')} à ${time}`}` }),
       button('Reprendre', () => void resume(), `Rouvrir « ${draft.asset.label} » tel qu’il était, puis l’enregistrer (Ctrl+S) pour le garder`, { meshDraftResume: draft.asset.id }),
-      button('Écarter', () => { void keeper.discard(draft.asset.id); drop(); model.report(`Travail non enregistré de « ${draft.asset.label} » écarté.`); }, 'Effacer ce brouillon de secours (la révision enregistrée reste)', { meshDraftDiscard: draft.asset.id }));
+      // Said once the draft is really gone from the store: a reload right after must not bring it back.
+      button('Écarter', () => void keeper.discard(draft.asset.id).then(() => { drop(); model.report(`Travail non enregistré de « ${draft.asset.label} » écarté.`); }), 'Effacer ce brouillon de secours (la révision enregistrée reste)', { meshDraftDiscard: draft.asset.id }));
     row.dataset.meshDraft = draft.asset.id;
     function drop() {
       row.remove();
