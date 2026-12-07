@@ -36,7 +36,7 @@ export const CABLE_COLORS = ['black', 'grey', 'red', 'blue', 'yellow', 'earth'] 
  */
 export const CABLE_LOOKS = ['bare', 'conduit', 'busbar'] as const;
 export const PIPE_COLORS = ['green', 'red', 'yellow', 'blue', 'grey', 'orange', 'metal'] as const;
-export const ROUTE_LIMITS = { routes: 32, points: 64, anchors: 16, segment: 0.02, tubePoints: 32, signals: 8 } as const;
+export const ROUTE_LIMITS = { routes: 32, points: 64, anchors: 16, segment: 0.02, tubePoints: 32, signals: 8, bodies: 64 } as const;
 
 const groundPoint = z.tuple([coordinate, coordinate]);
 /**
@@ -98,6 +98,12 @@ export const pipeSchema = z.strictObject({
   clamps: z._default(z.boolean(), false),
   points: list(tubePoint, 2, ROUTE_LIMITS.tubePoints),
   attach,
+  /**
+   * Solid pipe (v60, docs/55 § 8.3): it stops the robot, the camera and light like a wall. Its
+   * boxes (`bodies`) are computed by the Studio from its points (`content/tube-solid.ts`).
+   */
+  solid: z.optional(z.boolean()),
+  bodies: z.optional(list(z.strictObject({ position: z.tuple([coordinate, coordinate, coordinate]), size: z.tuple([num(0.001, 200), num(0.001, 200), num(0.001, 200)]) }), 1, ROUTE_LIMITS.bodies)),
 });
 
 export const routeSchema = z.discriminatedUnion('profile', [floorLineSchema, cableSchema, pipeSchema]);

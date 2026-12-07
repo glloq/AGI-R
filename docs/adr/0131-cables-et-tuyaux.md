@@ -1,6 +1,6 @@
 # ADR 0131 — Câbles et tuyaux : tubes générés, un appel de dessin, validation à la demande
 
-Date : 2026-12-07. Statut : **accepté** (décisions de l'auteur : voie B, palettes fermées, décor sans collision, demi-tubes plaqués). Lots T0 à T2, T3a et T3b implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel. Étude : [docs/55](../55-cables-et-tuyaux.md). Suite de l'[ADR 0129](0128-traces-et-lignes-au-sol.md) (lignes au sol).
+Date : 2026-12-07. Statut : **accepté** (décisions de l'auteur : voie B, palettes fermées, décor sans collision, demi-tubes plaqués). Lots T0 à T3 (T3a, T3b, T3c) implémentés et testés (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel. Étude : [docs/55](../55-cables-et-tuyaux.md). Suite de l'[ADR 0129](0128-traces-et-lignes-au-sol.md) (lignes au sol).
 
 ## Contexte
 
@@ -29,6 +29,7 @@ On veut maintenant des câbles et des tuyaux qui courent sur toutes les surfaces
 8. **Suivre un objet** (v58, lot T3a) : par des attaches déduites de la géométrie (un point sur la face d'un objet mobile), pas par des ports déclarés dans le kit. Tout objet en profite, et l'outil n'a rien à demander à l'auteur.
 9. **Câbles de signal** (v59, lot T3b) : un câble nomme l'objet dont il montre l'état (`signal`) et brille en vert quand il est actif. Il a son maillage et son matériau (+1 appel de dessin, 8 au plus). Il ne fait que redoubler le témoin de l'objet, qui reste la représentation de secours.
 10. **Décor seulement en v56** : ni collision, ni suivi d'un objet, ni évitement en 3D. Les ports et les câbles de signal viendront dans un lot à part.
+11. **Tuyaux solides** (v60, lot T3c) : un tuyau `solid` a des boîtes de collision alignées sur les axes, une par partie droite, calculées par le Studio et rangées dans la salle (`bodies`, 64 au plus). Le jeu les lit dans le schéma de la salle, sans le schéma des tracés (voie B tenue, +0,1 ko gz), et les ajoute à ses corps immobiles. Des boîtes périmées sont une erreur de la vérification. Écarté : calculer les boîtes en jeu, qui aurait demandé le schéma complet des tracés au premier téléchargement, et en faire des objets de la salle, qui auraient pris des 150.
 
 ## Conséquences
 

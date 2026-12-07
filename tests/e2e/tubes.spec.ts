@@ -15,7 +15,7 @@ test('câbles et tuyaux : la salle chargée en un appel de dessin, la salle tien
   test.setTimeout(process.env.CI ? 180_000 : 60_000);
   const view = await open(page);
   // 17 cables (a busbar and a conduit among them) and 6 pipes: the triangles of the generator (tests/tubes.test.ts), no floor line.
-  await expect(view).toHaveAttribute('data-tubes', '814');
+  await expect(view).toHaveAttribute('data-tubes', '828');
   await expect(view).toHaveAttribute('data-floor-lines', '0');
   await page.waitForTimeout(500);
   const withTubes = Number(await view.getAttribute('data-draw-calls'));
@@ -33,7 +33,7 @@ test('câbles et tuyaux : la salle chargée en un appel de dessin, la salle tien
 
   // Edit view: the tubes are drawn too.
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await expect(view).toHaveAttribute('data-tubes', '814');
+  await expect(view).toHaveAttribute('data-tubes', '828');
 });
 
 test('câble de signal : il s’allume en vert avec l’interrupteur, lisible à l’image (lot T3b)', async ({ page }) => {

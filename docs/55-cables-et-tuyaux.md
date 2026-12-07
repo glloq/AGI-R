@@ -1,6 +1,6 @@
 # 55 — Câbles et tuyaux : tracés en 3D sur le socle des lignes au sol
 
-Date : 2026-12-07. Statut : **lots T0 à T2, T3a et T3b implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; T3c reste à faire. Décision : [ADR 0131](adr/0131-cables-et-tuyaux.md) (accepté). Socle : [docs/54](54-lignes-au-sol.md) et [ADR 0129](adr/0129-traces-et-lignes-au-sol.md).
+Date : 2026-12-07. Statut : **lots T0 à T3 implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel. Décision : [ADR 0131](adr/0131-cables-et-tuyaux.md) (accepté). Socle : [docs/54](54-lignes-au-sol.md) et [ADR 0129](adr/0129-traces-et-lignes-au-sol.md).
 
 Deuxième famille du système de **tracés**, après les lignes au sol (lots L0 à L3 faits). Les câbles et les tuyaux sont du **décor** dans un premier temps. Le format prévoit qu'un câble puisse plus tard montrer une liaison de signal (§ 8).
 
@@ -182,7 +182,7 @@ Ce sont les gestes des lignes au sol :
 
 ## 6. Ce que le système ne fait pas en v56
 
-- **Collision** : les tubes sont du décor et le robot passe au travers. Un tube sur le trajet du robot donne un avertissement dans la vérification du niveau (lot T2, § 6.1).
+- **Collision** : les tubes sont du décor et le robot passe au travers. Un tube sur le trajet du robot donne un avertissement dans la vérification du niveau (lot T2, § 6.1). Depuis v60 (lot T3c, § 8.3), un tuyau peut être **solide**.
 - **Suivre un objet déplacé** : un tube posé sur un objet ne le suit pas quand on le déplace. Les **ports** (§ 8) régleront ça.
 - **Bouger en jeu** : un tube posé sur une trappe ou un tiroir ne bouge pas avec eux.
 - **Évitement automatique en 3D** : il demanderait une grille en volume, chère pour un gain faible. Les tubes suivent les murs, où il y a peu d'obstacles, et l'auteur choisit le trajet point par point.
@@ -247,6 +247,21 @@ Fait autrement que prévu : **pas de ports déclarés par les objets du kit**, m
 - **Mesuré** : lisibilité, **0 → 337 pixels verts** sur l'image quand l'interrupteur s'allume (rendu logiciel) ; jeu inchangé, **401,6 ko gz**. Le module des tracés passe de 1,16 à 1,44 ko gz, le schéma de 1,49 à 1,55 ko gz, le Studio de 89,0 à 89,2 ko gz.
 - Piège évité : importer `light-language` dans le module des tracés le coupait du premier téléchargement en morceau partagé, et le jeu passait à 402,9 ko gz (35 fichiers). La vue donne l'intensité d'un témoin allumé, et le module ne l'importe pas.
 
+### 8.3 Tuyaux solides (v60, lot T3c)
+
+- **Données** : `"solid": true` sur un tuyau (v60, migration identique). Ses boîtes de collision sont rangées avec lui, dans `bodies` : au plus **64**, alignées sur les axes de la salle, au millimètre.
+- **Boîtes** (`content/tube-solid.ts`, pur) :
+  - une partie droite le long d'un axe donne **une boîte**, un rayon autour de ses deux centres : elle couvre aussi le coude à chaque bout ;
+  - une partie en biais est coupée en morceaux d'environ un diamètre, chacun dans sa boîte, pour rester près du tube. Les morceaux s'allongent si le tuyau dépasserait 64 boîtes.
+- **Qui les calcule** : le Studio, à chaque changement de la salle (`withSolidBodies` dans le commit de l'éditeur), quelle que soit la cause : barre de l'outil, poignées, objet qui emporte le tuyau (§ 8.1), JSON collé. Des boîtes qui ne sont pas celles des points (niveau retouché à la main) sont une erreur de la vérification du niveau.
+- **Le jeu** lit `bodies` dans le schéma de la salle (la seule partie d'un tracé qu'il vérifie, voie B) et les ajoute à ses corps, comme des murs immobiles (`routeBodies`) : le robot, la caméra, la lumière et les objets les heurtent. Ce ne sont pas des objets : ils ne comptent pas dans les 150, la logique ne les lit pas.
+- **Un tuyau solide bas** (sous la hauteur d'une marche, 7 cm) se franchit comme une marche : c'est la règle des corps.
+- **L'avertissement « tube sur le trajet »** (§ 6.1) ne vaut plus pour un tuyau solide : l'auteur a voulu l'obstacle.
+- **Dans l'outil** : case « Solide » dans la barre d'un tuyau.
+- **Scène du Lab** : un tuyau jaune de 12 cm posé au sol à l'ouest, solide.
+- **Mesuré** : jeu 404,1 → **404,2 ko gz** (33 fichiers, le schéma de `bodies` et `routeBodies`) ; calcul des boîtes 0,8 ko gz dans le Studio, à la demande ; scène 828 triangles (+14), aucun appel de dessin en plus.
+- **Limites** : les boîtes ne bougent pas en jeu (un tuyau sur une trappe reste où il est, § 6) ; un tuyau très en biais a des boîtes un peu plus grosses que lui (jusqu'à un rayon de plus dans les coins) ; les câbles et les canalisations restent du décor.
+
 ## 9. Découpage du code
 
 | Module | Côté | Rôle |
@@ -258,6 +273,8 @@ Fait autrement que prévu : **pas de ports déclarés par les objets du kit**, m
 | `content/tubes-lab.ts` | Lab | scène de qualification « Câbles et tuyaux » |
 | `content/tube-follow.ts` | Studio | attaches déduites, tubes qui suivent leur objet |
 | `content/tube-checks.ts` | Studio | avertissement « tube sur le trajet du robot » |
+| `content/tube-solid.ts` | Studio | boîtes de collision des tuyaux solides, à jour à chaque changement |
+| `content/collision-bodies.ts` (`routeBodies`) | jeu | les boîtes rangées dans la salle, en corps immobiles |
 | `content/tube-route.ts` | Studio | pur : clic sur une surface avec sa normale, décalage, contrainte d'axe, test de clic sur un tube |
 | `apps/route-tool.ts`, `apps/tube-tool.ts`, `apps/floor-line-tool.ts` | Studio | outil « Tracé » : bascule de profil, outil des tubes (barre, croix en 3D), outil des lignes au sol |
 
@@ -270,4 +287,4 @@ Fait autrement que prévu : **pas de ports déclarés par les objets du kit**, m
 | **T2** ✅ | Rendu des câbles au choix : nu, sous gaine, en canalisation (v57, § 3.2) ; avertissement « tube sur le trajet du robot » (§ 6.1) ; tracés dans le plan 2D et famille « Tracés » du Resource Monitor (§ 7.1), qui font aussi la part de L4 pour les lignes au sol | Unitaires : profils de la canalisation (10 et 12 triangles, faces planes, onglet dans le plan du mur), gaine = tuyau, avertissement (4), recensement ; navigateur : poser une canalisation à angle droit, le plan montre les 24 tracés. **Mesuré** : scène 814 triangles (+38), pas d'appel de dessin en plus |
 | **T3a** ✅ | Tubes attachés à un objet qui le suivent (v58, § 8.1) | Unitaires (5) : attaches déduites, refus des attaches fausses, déplacer, agrandir, tourner, supprimer ; navigateur : un câble posé sur la cuve la suit, une annulation défait les deux |
 | **T3b** ✅ | Câbles de signal (v59, § 8.2) : un câble s'allume avec son objet ; plafond de 8, test de lisibilité | Unitaires (3) : plafond de 8, un maillage et un matériau chacun, allumage et diagnostic, source absente ; navigateur : lisibilité (pixels verts avant et après), la scène du Lab perd 2 appels sans le module |
-| **T3c** | Tuyaux solides (une boîte par segment droit) | À faire |
+| **T3c** ✅ | Tuyaux solides (v60, § 8.3) : une boîte par partie droite, rangées dans la salle, lues par le jeu | Unitaires (6) : boîtes d'un coude, d'une partie en biais, plafond de 64, mise à jour et boîtes périmées, schéma du jeu, le robot bute sur le tuyau solide et traverse le même en décor, plus d'avertissement ; navigateur : case « Solide », boîtes qui suivent le diamètre, retirées avec la case. **Mesuré** : jeu +0,1 ko gz, scène 828 triangles |

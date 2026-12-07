@@ -2,6 +2,7 @@ import { board, content, demoRoom } from './demos/demo-kit';
 import { ROOM_THEMES } from './floor-plan-data';
 import type { Entity, FloorPlanInput, Room } from './room';
 import type { Cable, Pipe, TubePoint } from './route-schema';
+import { withSolidBodies } from './tube-solid';
 
 type Box = [number, number];
 
@@ -82,7 +83,7 @@ function cables(): CableData[] {
   return list;
 }
 
-/** 6 pipes: two along the west wall, two along the south wall, one in the air, one big on the ceiling. */
+/** 7 pipes: two along the west wall, two along the south wall, one in the air, one big on the ceiling, one solid on the floor. */
 function pipes(): Pipe[] {
   const list: Pipe[] = [];
   // West wall: along it at 60 and 90 cm, then up the wall at its south end.
@@ -104,6 +105,9 @@ function pipes(): Pipe[] {
   // A big pipe along the ceiling, from wall to wall, between the ceiling lights.
   const big = 0.08;
   list.push({ id: 'collecteur', profile: 'pipe', color: 'metal', radius: big, clamps: true, points: [on.north(1.0, HEIGHT - big, big), on.ceiling(1.0, -2.6, big), on.ceiling(1.0, 2.6, big), on.south(1.0, HEIGHT - big, big)] });
+  // A solid pipe on the floor (lot T3c), from the west wall: 12 cm high, the robot cannot cross it.
+  const low = 0.06;
+  list.push({ id: 'solide', profile: 'pipe', color: 'yellow', radius: low, clamps: true, solid: true, points: [on.floor(INNER.west + low, 1.8, low), on.floor(-2.2, 1.8, low)] });
   return list;
 }
 
@@ -136,6 +140,7 @@ export function tubesLabRoom(): Room {
       return entities;
     },
     links: [{ from: 'interrupteur-baie', to: 'voyant-baie' }],
-    routes: [...cables(), ...pipes()],
+    // The low pipe across the west of the floor is solid (lot T3c): the robot runs into it.
+    routes: withSolidBodies({ routes: [...cables(), ...pipes()] }).routes,
   });
 }

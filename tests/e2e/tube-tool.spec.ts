@@ -6,7 +6,7 @@ import { selectEntity } from './helpers';
 async function open(page: Page) {
   await page.goto('./?page=studio&scene=cables-et-tuyaux');
   const view = page.locator('canvas[data-robot-model]');
-  await expect(view).toHaveAttribute('data-tubes', '814');
+  await expect(view).toHaveAttribute('data-tubes', '828');
   await page.getByRole('button', { name: 'Éditer' }).click();
   await expect(page.locator('.editor-tools')).toBeVisible();
   return view;
@@ -61,7 +61,7 @@ test('tracé : câble et tuyau à angle droit, point déplacé, diamètre, annul
   // A radius (12 mm) off the floor and off the wall, with their faces (+y, +z).
   expect(cable[0]).toEqual([0, 0.012, -0.5, 3]);
   expect(cable[2]).toEqual(at(2.5, 1, NORTH + 0.012, 5));
-  await expect.poll(() => tubes(view)).toBeGreaterThan(814);
+  await expect.poll(() => tubes(view)).toBeGreaterThan(828);
   await expect(bar.locator('[data-tube-color="red"]')).toHaveAttribute('aria-pressed', 'true');
 
   // A pipe from the floor to the north wall: at right angles, along the floor then up the wall.
@@ -123,14 +123,14 @@ test('tracé : canalisation à angle droit, plan 2D avec les tracés de la salle
   const busbar = await path(view);
   expect(busbar).toHaveLength(4);
   expect(busbar.at(-1)).toEqual(at(2.2, 1.2, NORTH + 0.025, 5));
-  await expect.poll(() => tubes(view)).toBeGreaterThan(814);
+  await expect.poll(() => tubes(view)).toBeGreaterThan(828);
   if (process.env.AGI_R_SAVE_PHOTOS) await view.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/busbar-tool.png` });
 
-  // The floor plan shows the room's 24 routes (17 cables, 6 pipes, the new busbar).
+  // The floor plan shows the room's 25 routes (17 cables, 7 pipes, the new busbar).
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
-  await expect(page.locator('[data-plan-canvas]')).toHaveAttribute('data-plan-routes', '24');
+  await expect(page.locator('[data-plan-canvas]')).toHaveAttribute('data-plan-routes', '25');
   if (process.env.AGI_R_SAVE_PHOTOS) await page.locator('[data-plan-canvas]').screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-routes.png` });
 });
 
@@ -165,4 +165,37 @@ test('tracé : un câble posé sur la cuve la suit quand elle bouge, dans le mê
   await page.keyboard.press('Control+z');
   await expect(panel.getByLabel('X (m)')).toHaveValue('3');
   expect((await cable()).points.at(-1)).toEqual([2.8, 1.612, 2, 3]);
+});
+
+test('tracé : un tuyau rendu solide garde ses boîtes de collision, au fil des modifications (lot T3c)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const view = await open(page);
+  await view.focus();
+  await page.keyboard.press('t');
+  await page.locator('.line-bar[aria-label="Ligne au sol"] [data-route-profile="pipe"]').click();
+  const bar = page.locator('.line-bar[aria-label="Câble ou tuyau"]');
+  await expect(bar.locator('[data-tube-solid]')).toBeVisible();
+  // A pipe on the floor, 2 m along x (r = 4 cm).
+  for (const [x, y] of await screen(view, [[-0.5, 0, -0.5], [1.5, 0, -0.5]])) await page.mouse.click(x, y);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-tube-selected', 'tuyau-1');
+  type Stored = { id: string; solid?: boolean; bodies?: { position: number[]; size: number[] }[] };
+  const stored = async (id: string) => ((await downloadRoom(page)).routes as Stored[]).find(route => route.id === id)!;
+  expect((await stored('tuyau-1')).bodies).toBeUndefined();
+
+  // Solide: one box, a radius around the part.
+  await bar.locator('[data-tube-solid]').check();
+  const solid = await stored('tuyau-1');
+  expect(solid.solid).toBe(true);
+  expect(solid.bodies).toEqual([{ position: [0.5, 0.04, -0.5], size: [2.08, 0.08, 0.08] }]);
+  // A larger diameter: the box follows.
+  await bar.locator('[data-tube-radius]').selectOption('0.06');
+  expect((await stored('tuyau-1')).bodies).toEqual([{ position: [0.5, 0.06, -0.5], size: [2.12, 0.12, 0.12] }]);
+  // No longer solid: no box.
+  await bar.locator('[data-tube-solid]').uncheck();
+  const plain = await stored('tuyau-1');
+  expect(plain.solid).toBeUndefined();
+  expect(plain.bodies).toBeUndefined();
+  // The scene's own solid pipe is exported with its box.
+  expect((await stored('solide')).bodies).toHaveLength(1);
 });

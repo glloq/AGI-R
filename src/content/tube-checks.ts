@@ -45,7 +45,8 @@ function inTheWay(tube: Tube, obstacles: readonly Rect[], floors: readonly Rect[
 
 /** The tubes of a room that cross the robot's way, each with a point of it. */
 export function tubesInTheWay(room: Pick<Room, 'entities' | 'routes'>): { tube: Tube; at: readonly [number, number] }[] {
-  const tubes = routesOf(room.routes).filter(isTube);
+  // A solid pipe (lot T3c) stops the robot: it is an obstacle the author wanted, not decor in the way.
+  const tubes = routesOf(room.routes).filter(isTube).filter(tube => tube.profile !== 'pipe' || !tube.solid);
   if (!tubes.length) return [];
   const field = fieldOf(room.entities);
   return tubes.flatMap(tube => {

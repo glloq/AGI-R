@@ -1,6 +1,6 @@
 import { swingBodies } from '../content/door-swing';
 import { Gripper, gripHeight } from './gripper';
-import { collisionBodies } from '../content/collision-bodies';
+import { collisionBodies, routeBodies } from '../content/collision-bodies';
 import { Consoles } from './consoles';
 import { fixedProjectorFrame, PhotoProjectors, shareProjections } from './photo-projectors';
 import { TrackedDrive } from './tracked-drive';
@@ -334,7 +334,7 @@ export class World {
     this.body.head = ROBOT_MODES[this.body.mode].neck.rest;
     this.graph = new SignalGraph(this.room, links);
     // A hinged door collides in two states, closed and open (content/door-swing.ts).
-    this.bodies = collisionBodies(this.room.entities).flatMap(swingBodies);
+    this.bodies = [...collisionBodies(this.room.entities).flatMap(swingBodies), ...routeBodies(this.room)];
     this.layers = meshRegistry(this.bodies);
     this.pushables = this.layers.robot.filter(body => body.mechanism?.type === 'push-block');
     this.consoles = new Consoles(this.room.entities);

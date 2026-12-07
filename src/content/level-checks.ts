@@ -8,6 +8,7 @@ import { BLACK_FLOOR, nightGlow } from './light-language';
 import { routeCrossings } from './floor-line-avoid';
 import { routeIssues, routesOf } from './route-schema';
 import { tubesInTheWay } from './tube-checks';
+import { staleBodies } from './tube-solid';
 
 /**
  * Author checks of a level (« Vérification » of the level settings, docs/30 § 7 and docs/33 § 3.7).
@@ -172,6 +173,10 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     if (route.profile === 'cable' && route.signal !== undefined && !ids.has(route.signal)) {
       issues.push({ severity: 'error', text: `Le câble de signal « ${route.id} » suit « ${route.signal} », qui n’est pas dans la salle : choisissez un autre objet dans sa barre, ou aucun.` });
     }
+  }
+  // A solid pipe's boxes (docs/55 § 8.3) are those of its points: the Studio keeps them so.
+  for (const id of staleBodies(room)) {
+    issues.push({ severity: 'error', text: `Les boîtes de collision du tracé « ${id} » ne correspondent pas à ses points : déplacez un de ses points dans le Studio, ou retirez « bodies » du JSON.` });
   }
   for (const { tube, at } of tubesInTheWay(room)) {
     const name = tube.profile === 'pipe' ? `Le tuyau « ${tube.id} »` : tube.look === 'busbar' ? `La canalisation « ${tube.id} »` : `Le câble « ${tube.id} »`;

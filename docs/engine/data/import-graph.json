@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 524,
- "lines": 120256,
+ "modules": 525,
+ "lines": 120411,
  "edges": {
-  "static": 1581,
-  "type": 515,
+  "static": 1585,
+  "type": 516,
   "dynamic": 221
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 137,
-   "lines": 41557
+   "lines": 41568
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 187,
-   "lines": 32404
+   "modules": 188,
+   "lines": 32548
   },
   {
    "folder": "core",
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 347,
+   "static": 348,
    "type": 92,
    "dynamic": 12
   },
@@ -257,8 +257,8 @@
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1532,
-   "fanOut": 33,
+   "lines": 1534,
+   "fanOut": 34,
    "fanIn": 1
   },
   {
@@ -275,7 +275,7 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1246,
+   "lines": 1248,
    "fanOut": 17,
    "fanIn": 55
   },
@@ -652,7 +652,7 @@
  "reach": {
   "game": {
    "modules": 182,
-   "lines": 37188,
+   "lines": 37200,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -841,7 +841,7 @@
   },
   "player": {
    "modules": 181,
-   "lines": 37927,
+   "lines": 37939,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1029,7 +1029,7 @@
   },
   "lab": {
    "modules": 190,
-   "lines": 39887,
+   "lines": 39907,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1226,7 +1226,7 @@
   },
   "studio2d": {
    "modules": 75,
-   "lines": 17562,
+   "lines": 17572,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1308,7 +1308,7 @@
   },
   "benchmark": {
    "modules": 167,
-   "lines": 36017,
+   "lines": 36029,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1482,7 +1482,7 @@
   },
   "session": {
    "modules": 162,
-   "lines": 35240,
+   "lines": 35252,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -5355,6 +5355,10 @@
      "kind": "static"
     },
     {
+     "to": "content/tube-solid.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/floor-line-avoid.ts",
      "kind": "static"
     },
@@ -8010,6 +8014,10 @@
     {
      "to": "content/tube-checks.ts",
      "kind": "static"
+    },
+    {
+     "to": "content/tube-solid.ts",
+     "kind": "static"
     }
    ]
   },
@@ -9759,6 +9767,19 @@
    ]
   },
   {
+   "file": "content/tube-solid.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/route-schema.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "content/tubes-lab.ts",
    "imports": [
     {
@@ -9776,6 +9797,10 @@
     {
      "to": "content/route-schema.ts",
      "kind": "type"
+    },
+    {
+     "to": "content/tube-solid.ts",
+     "kind": "static"
     }
    ]
   },

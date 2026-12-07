@@ -563,7 +563,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 59;
+export const ROOM_SCHEMA_VERSION = 60;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -675,8 +675,10 @@ export type FloorPlanInput = z.input<typeof floorPlanSchema>;
  * only their id and profile; the schema of each profile is in `route-schema.ts`, read by the
  * module that draws them and by the Studio, so that it stays out of the game's first download
  * (ADR 0131). Routes are not entities: they use none of the 150 objects of a room.
+ * `bodies` (v60, docs/55 § 8.3): the collision boxes of a solid pipe, computed by the Studio from
+ * its points; the game reads them here, the only part of a route it checks.
  */
-const routeShell = z.looseObject({ id, profile: z.string() });
+const routeShell = z.looseObject({ id, profile: z.string(), bodies: z.optional(z.array(z.strictObject({ position, size: z.tuple([dimension, dimension, dimension]) })).check(z.maxLength(64))) });
 export type RouteData = z.output<typeof routeShell>;
 
 /** Browser Protocol (v14): when a console message or a cookie is written. */

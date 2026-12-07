@@ -12,7 +12,7 @@ type Guide = { readonly points: readonly number[]; readonly color: readonly [num
 export type TubeProfile = Tube['profile'];
 type CableSettings = Pick<Cable, 'color' | 'radius' | 'sag' | 'look'>;
 type Look = Cable['look'];
-type PipeSettings = Pick<Pipe, 'color' | 'radius' | 'clamps'>;
+type PipeSettings = Pick<Pipe, 'color' | 'radius' | 'clamps' | 'solid'>;
 
 /** What the tool needs of the editor (as « Ligne au sol », with the surfaces a click can land on). */
 export interface TubeHost {
@@ -89,6 +89,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     <select data-tube-radius aria-label="Diamètre" title="Diamètre"></select>
     <label class="line-avoid" data-tube-sag-label title="Mou : creux du câble entre deux points en l’air (0 : tendu)">Mou <input type="range" min="0" max="0.5" step="0.05" data-tube-sag></label>
     <label class="line-avoid" data-tube-clamps-label title="Colliers de fixation sur les parties posées contre une surface, environ un par mètre"><input type="checkbox" data-tube-clamps> Colliers</label>
+    <label class="line-avoid" data-tube-solid-label title="Tuyau solide : le robot, la caméra et la lumière le heurtent comme un mur (une boîte par partie droite)"><input type="checkbox" data-tube-solid> Solide</label>
     <select data-tube-signal aria-label="Signal" title="Câble de signal : il s’allume en vert quand cet objet est actif (au plus 8 par salle)"></select>
     <span class="line-bar-info" data-tube-info></span>
     <button class="has-icon" type="button" data-tube-delete aria-label="Supprimer" title="Supprimer (Suppr)" hidden>${icon('trash')}</button>
@@ -102,6 +103,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   const sagLabel = q<HTMLElement>('[data-tube-sag-label]');
   const clampsBox = q<HTMLInputElement>('[data-tube-clamps]');
   const clampsLabel = q<HTMLElement>('[data-tube-clamps-label]');
+  const solidBox = q<HTMLInputElement>('[data-tube-solid]');
+  const solidLabel = q<HTMLElement>('[data-tube-solid-label]');
   const signalSelect = q<HTMLSelectElement>('[data-tube-signal]');
   const info = q<HTMLElement>('[data-tube-info]');
   const hint = q<HTMLElement>('[data-tube-hint]');
@@ -225,7 +228,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     lookSelect.hidden = kind !== 'cable';
     if (settings.profile === 'cable') lookSelect.value = settings.look;
     sagLabel.hidden = look !== 'bare';
-    clampsLabel.hidden = kind !== 'pipe';
+    clampsLabel.hidden = solidLabel.hidden = kind !== 'pipe';
     // A chosen cable may show an object's state: the sources of the room's links first, then its other mechanisms.
     signalSelect.hidden = !(tube && tube.profile === 'cable');
     if (tube && tube.profile === 'cable') {
@@ -238,7 +241,10 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       signalSelect.value = tube.signal ?? '';
     }
     if (settings.profile === 'cable') sagInput.value = String(settings.sag);
-    else clampsBox.checked = settings.clamps;
+    else {
+      clampsBox.checked = settings.clamps;
+      solidBox.checked = settings.solid === true;
+    }
     const noun = look === 'busbar' ? 'canalisation' : kind === 'cable' ? 'câble' : 'tuyau';
     const name = look === 'busbar' ? 'Canalisation' : look === 'conduit' ? 'Câble sous gaine' : kind === 'cable' ? 'Câble' : 'Tuyau';
     title.textContent = tube ? `${name} « ${tube.id} »` : look === 'busbar' ? 'Nouvelle canalisation' : `Nouveau ${look === 'conduit' ? 'câble sous gaine' : noun}`;
@@ -266,14 +272,15 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     if (tube) {
       save(tube.id, item => {
         const radius = change.radius ?? item.radius;
-        const next = { ...item, ...change, points: offset(item.points, radius - item.radius) } as Tube & { signal?: string };
+        const next = { ...item, ...change, points: offset(item.points, radius - item.radius) } as Tube & { signal?: string; solid?: boolean };
         if (next.signal === undefined) delete next.signal;
+        if (!next.solid) delete next.solid;
         return next;
       });
       // The signal belongs to that cable: the next one starts without.
       delete (change as { signal?: string }).signal;
       if (tube.profile === 'cable') cable = { color: tube.color, radius: tube.radius, sag: tube.sag, look: tube.look, ...change } as CableSettings;
-      else pipe = { color: tube.color, radius: tube.radius, clamps: tube.clamps, ...change } as PipeSettings;
+      else pipe = { color: tube.color, radius: tube.radius, clamps: tube.clamps, solid: tube.solid, ...change } as PipeSettings;
     } else if (profile === 'cable') cable = { ...cable, ...change } as CableSettings;
     else pipe = { ...pipe, ...change } as PipeSettings;
     refresh();
@@ -285,6 +292,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   sagInput.onchange = () => apply({ sag: Number(sagInput.value) });
   signalSelect.onchange = () => apply({ signal: signalSelect.value || undefined } as Partial<CableSettings & PipeSettings>);
   clampsBox.onchange = () => apply({ clamps: clampsBox.checked });
+  // A solid pipe's boxes are computed by the editor's commit (docs/55 § 8.3).
+  solidBox.onchange = () => apply({ solid: solidBox.checked || undefined });
   remove.onclick = () => removeChosen(true);
 
   function finish() {

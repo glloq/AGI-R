@@ -144,19 +144,19 @@ describe('aspects d’un câble : gaine et canalisation (lot T2)', () => {
 });
 
 describe('scène de qualification « Câbles et tuyaux » (lot T0)', () => {
-  it('17 câbles (dont une canalisation et une gaine) et 6 tuyaux valides : 814 triangles, générés en quelques ms', async () => {
+  it('17 câbles (dont une canalisation et une gaine) et 7 tuyaux valides (dont un solide) : 828 triangles, générés en quelques ms', async () => {
     const { tubesLabRoom } = await import('../src/content/tubes-lab');
     const room = tubesLabRoom();
     expect(routeIssues(room.routes)).toEqual([]);
     const tubes = routesOf(room.routes);
     expect(tubes.filter(tube => tube.profile === 'cable')).toHaveLength(17);
-    expect(tubes.filter(tube => tube.profile === 'pipe')).toHaveLength(6);
+    expect(tubes.filter(tube => tube.profile === 'pipe')).toHaveLength(7);
     const started = performance.now();
     const mesh = tubesMesh(tubes.filter(tube => tube.profile !== 'floor-line'));
     const elapsed = performance.now() - started;
     // Measured (docs/55 § 4.5): the study's loaded room (776), against about 6 000 without the half
     // tubes; then a busbar (10) and a conduit (28) in T2.
-    expect(mesh.triangles).toBe(814);
+    expect(mesh.triangles).toBe(828);
     // Measured in Node, recorded in docs/STATUS.md; the bound only catches a runaway.
     expect(elapsed).toBeLessThan(50);
   });
