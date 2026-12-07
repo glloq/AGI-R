@@ -89,6 +89,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     <select data-tube-radius aria-label="Diamètre" title="Diamètre"></select>
     <label class="line-avoid" data-tube-sag-label title="Mou : creux du câble entre deux points en l’air (0 : tendu)">Mou <input type="range" min="0" max="0.5" step="0.05" data-tube-sag></label>
     <label class="line-avoid" data-tube-clamps-label title="Colliers de fixation sur les parties posées contre une surface, environ un par mètre"><input type="checkbox" data-tube-clamps> Colliers</label>
+    <select data-tube-signal aria-label="Signal" title="Câble de signal : il s’allume en vert quand cet objet est actif (au plus 8 par salle)"></select>
     <span class="line-bar-info" data-tube-info></span>
     <button class="has-icon" type="button" data-tube-delete aria-label="Supprimer" title="Supprimer (Suppr)" hidden>${icon('trash')}</button>
     <p class="line-bar-hint" data-tube-hint></p>`;
@@ -101,6 +102,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   const sagLabel = q<HTMLElement>('[data-tube-sag-label]');
   const clampsBox = q<HTMLInputElement>('[data-tube-clamps]');
   const clampsLabel = q<HTMLElement>('[data-tube-clamps-label]');
+  const signalSelect = q<HTMLSelectElement>('[data-tube-signal]');
   const info = q<HTMLElement>('[data-tube-info]');
   const hint = q<HTMLElement>('[data-tube-hint]');
   const title = q<HTMLElement>('[data-tube-title]');
@@ -224,6 +226,17 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     if (settings.profile === 'cable') lookSelect.value = settings.look;
     sagLabel.hidden = look !== 'bare';
     clampsLabel.hidden = kind !== 'pipe';
+    // A chosen cable may show an object's state: the sources of the room's links first, then its other mechanisms.
+    signalSelect.hidden = !(tube && tube.profile === 'cable');
+    if (tube && tube.profile === 'cable') {
+      const room = host.room();
+      const sources = new Set(room?.links.map(link => link.from) ?? []);
+      const choices = (room?.entities ?? []).filter(entity => sources.has(entity.id) || entity.mechanism).sort((a, b) => Number(sources.has(b.id)) - Number(sources.has(a.id)));
+      const options = [`<option value="">Signal : aucun</option>`, ...choices.map(entity => `<option value="${entity.id}">Signal : ${entity.label.replace(/[<&"]/g, '')}</option>`)];
+      if (tube.signal && !choices.some(entity => entity.id === tube.signal)) options.push(`<option value="${tube.signal}">Signal : ${tube.signal} (absent)</option>`);
+      signalSelect.innerHTML = options.join('');
+      signalSelect.value = tube.signal ?? '';
+    }
     if (settings.profile === 'cable') sagInput.value = String(settings.sag);
     else clampsBox.checked = settings.clamps;
     const noun = look === 'busbar' ? 'canalisation' : kind === 'cable' ? 'câble' : 'tuyau';
@@ -253,8 +266,12 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     if (tube) {
       save(tube.id, item => {
         const radius = change.radius ?? item.radius;
-        return { ...item, ...change, points: offset(item.points, radius - item.radius) } as Tube;
+        const next = { ...item, ...change, points: offset(item.points, radius - item.radius) } as Tube & { signal?: string };
+        if (next.signal === undefined) delete next.signal;
+        return next;
       });
+      // The signal belongs to that cable: the next one starts without.
+      delete (change as { signal?: string }).signal;
       if (tube.profile === 'cable') cable = { color: tube.color, radius: tube.radius, sag: tube.sag, look: tube.look, ...change } as CableSettings;
       else pipe = { color: tube.color, radius: tube.radius, clamps: tube.clamps, ...change } as PipeSettings;
     } else if (profile === 'cable') cable = { ...cable, ...change } as CableSettings;
@@ -266,6 +283,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   lookSelect.onchange = () => apply({ look: lookSelect.value as Look, radius: LOOK_RADIUS[lookSelect.value as Look] });
   // One step of undo per gesture: the slider is read when it is let go.
   sagInput.onchange = () => apply({ sag: Number(sagInput.value) });
+  signalSelect.onchange = () => apply({ signal: signalSelect.value || undefined } as Partial<CableSettings & PipeSettings>);
   clampsBox.onchange = () => apply({ clamps: clampsBox.checked });
   remove.onclick = () => removeChosen(true);
 

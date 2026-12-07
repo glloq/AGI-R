@@ -6,7 +6,7 @@ import { darkRoom } from './engine-settings';
 import { offPalette, type OffPaletteUse } from './palette-check';
 import { BLACK_FLOOR, nightGlow } from './light-language';
 import { routeCrossings } from './floor-line-avoid';
-import { routeIssues } from './route-schema';
+import { routeIssues, routesOf } from './route-schema';
 import { tubesInTheWay } from './tube-checks';
 
 /**
@@ -165,6 +165,13 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   for (const issue of routeIssues(room.routes)) issues.push({ severity: 'error', text: `Tracé ${issue.index + 1} : ${issue.message}` });
   for (const { route, obstacle } of routeCrossings(room)) {
     issues.push({ severity: 'warning', text: `La ligne « ${route.id} » passe sous « ${obstacle.label} » : déplacez un point de la ligne ou l’objet.`, entity: obstacle.id });
+  }
+  // A signal cable shows the state of an object of the room (docs/55 § 8.2).
+  const ids = new Set(room.entities.map(entity => entity.id));
+  for (const route of routesOf(room.routes)) {
+    if (route.profile === 'cable' && route.signal !== undefined && !ids.has(route.signal)) {
+      issues.push({ severity: 'error', text: `Le câble de signal « ${route.id} » suit « ${route.signal} », qui n’est pas dans la salle : choisissez un autre objet dans sa barre, ou aucun.` });
+    }
   }
   for (const { tube, at } of tubesInTheWay(room)) {
     const name = tube.profile === 'pipe' ? `Le tuyau « ${tube.id} »` : tube.look === 'busbar' ? `La canalisation « ${tube.id} »` : `Le câble « ${tube.id} »`;

@@ -1,6 +1,6 @@
 # 55 — Câbles et tuyaux : tracés en 3D sur le socle des lignes au sol
 
-Date : 2026-12-07. Statut : **lots T0 à T2 et T3a implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; T3b et T3c restent à faire. Décision : [ADR 0130](adr/0130-cables-et-tuyaux.md) (accepté). Socle : [docs/54](54-lignes-au-sol.md) et [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
+Date : 2026-12-07. Statut : **lots T0 à T2, T3a et T3b implémentés et testés** (unitaire, navigateur en rendu logiciel), non qualifiés sur matériel ; T3c reste à faire. Décision : [ADR 0130](adr/0130-cables-et-tuyaux.md) (accepté). Socle : [docs/54](54-lignes-au-sol.md) et [ADR 0128](adr/0128-traces-et-lignes-au-sol.md).
 
 Deuxième famille du système de **tracés**, après les lignes au sol (lots L0 à L3 faits). Les câbles et les tuyaux sont du **décor** dans un premier temps. Le format prévoit qu'un câble puisse plus tard montrer une liaison de signal (§ 8).
 
@@ -233,6 +233,20 @@ Fait autrement que prévu : **pas de ports déclarés par les objets du kit**, m
 - **Limites** : seuls les points attachés bougent, les autres restent ; un tuyau peut alors avoir un segment oblique. Un objet tourné en échangeant ses dimensions au lieu de son angle n'est pas suivi correctement.
 - **Mesuré** : jeu inchangé (401,6 ko gz) ; schéma des tracés 1,35 → 1,49 ko gz ; Studio 88,3 → 89,0 ko gz.
 
+### 8.2 Câbles de signal (v59, lot T3b)
+
+- Données : `"signal": "interrupteur"` sur un câble (v59, migration identique) : l'objet dont il montre l'état. Au plus **8** par salle (`routeIssues`) ; une source absente de la salle est une erreur de la vérification du niveau.
+- **Rendu** : un câble de signal sort du maillage commun. Il a son maillage et son matériau : **+1 appel de dessin chacun**, 8 au plus. Éteint, il a sa couleur. Quand l'objet est actif, il brille en **vert** (`#5df08f`, la couleur « validé » du langage lumineux) à l'intensité d'un témoin allumé (`ACTIVE_GLOW`). Il clignote avec l'horloge commune quand l'état est temporaire, et reste fixe si le niveau ou le joueur coupe le clignotement : les mêmes règles qu'un témoin.
+- **Indice** (AGENTS.md) :
+  - aucun profil de qualité ne le touche : ni LOD, ni ombre, ni texture ; la lueur est émissive et ne dépend d'aucune lampe ;
+  - la représentation de secours est l'objet lui-même : un câble de signal ne montre que l'état d'un objet qui a déjà son témoin. Si le module des tracés ne se charge pas, le câble manque, mais l'état reste lisible sur l'objet ;
+  - **test de lisibilité** (navigateur, `tubes.spec.ts`) : un câble noir devant le robot, interrupteur éteint puis allumé. On compte les pixels verts de l'image avant et après, et le câble doit en ajouter plus de 150.
+- **Dans l'outil** : la barre d'un câble choisi a une liste « Signal », avec les sources des liaisons de la salle d'abord, puis ses autres mécanismes. Le signal appartient au câble : le suivant part sans.
+- **Resource Monitor** : chaque câble de signal est une ligne « Câble de signal « id » » de la famille « Tracés ».
+- **Scène du Lab** : le câble rouge des baies, qui mène à l'interrupteur, s'allume avec lui. La scène a un appel de dessin de plus.
+- **Mesuré** : lisibilité, **0 → 337 pixels verts** sur l'image quand l'interrupteur s'allume (rendu logiciel) ; jeu inchangé, **401,6 ko gz**. Le module des tracés passe de 1,16 à 1,44 ko gz, le schéma de 1,49 à 1,55 ko gz, le Studio de 89,0 à 89,2 ko gz.
+- Piège évité : importer `light-language` dans le module des tracés le coupait du premier téléchargement en morceau partagé, et le jeu passait à 402,9 ko gz (35 fichiers). La vue donne l'intensité d'un témoin allumé, et le module ne l'importe pas.
+
 ## 9. Découpage du code
 
 | Module | Côté | Rôle |
@@ -255,5 +269,5 @@ Fait autrement que prévu : **pas de ports déclarés par les objets du kit**, m
 | **T1** ✅ | Outil « Tracé » : profils, clic sur surface et normale, tuyaux à 90°, mou, poignées, insertion, annulation | Unitaires de `tube-route` (8) ; navigateur : un câble du sol au mur, un tuyau à 90° du sol au mur, glisser un point, changer le diamètre, annuler deux fois, supprimer, choisir d'un clic. **Mesuré** : Studio +4,4 ko gz à la demande, jeu inchangé (§ 5.5) |
 | **T2** ✅ | Rendu des câbles au choix : nu, sous gaine, en canalisation (v57, § 3.2) ; avertissement « tube sur le trajet du robot » (§ 6.1) ; tracés dans le plan 2D et famille « Tracés » du Resource Monitor (§ 7.1), qui font aussi la part de L4 pour les lignes au sol | Unitaires : profils de la canalisation (10 et 12 triangles, faces planes, onglet dans le plan du mur), gaine = tuyau, avertissement (4), recensement ; navigateur : poser une canalisation à angle droit, le plan montre les 24 tracés. **Mesuré** : scène 814 triangles (+38), pas d'appel de dessin en plus |
 | **T3a** ✅ | Tubes attachés à un objet qui le suivent (v58, § 8.1) | Unitaires (5) : attaches déduites, refus des attaches fausses, déplacer, agrandir, tourner, supprimer ; navigateur : un câble posé sur la cuve la suit, une annulation défait les deux |
-| **T3b** | Câbles de signal : un câble relié à une liaison s'allume avec elle ; plafond de 8, test de lisibilité | À faire |
+| **T3b** ✅ | Câbles de signal (v59, § 8.2) : un câble s'allume avec son objet ; plafond de 8, test de lisibilité | Unitaires (3) : plafond de 8, un maillage et un matériau chacun, allumage et diagnostic, source absente ; navigateur : lisibilité (pixels verts avant et après), la scène du Lab perd 2 appels sans le module |
 | **T3c** | Tuyaux solides (une boîte par segment droit) | À faire |

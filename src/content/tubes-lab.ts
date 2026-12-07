@@ -57,6 +57,8 @@ function cables(): CableData[] {
       const z = -2.55 + side * 0.25 + rack * 0.03;
       list.push({
         id: `baie-${index + 1}`, profile: 'cable', color: CABLE_COLOURS[index]!, radius: r, sag: 0.15,
+        // The red one leads to the switch and glows with it (signal cable, docs/55 § 8.2).
+        ...(index === 2 ? { signal: 'interrupteur-baie' } : {}),
         points: [on.top(x + 0.15 - side * 0.3, RACK_TOP, z, r), on.ceiling(x + 0.15 - side * 0.3, z, r), on.ceiling(INNER.east - 0.05 - index * 0.025, z, r), on.ceiling(INNER.east - 0.05 - index * 0.025, -1.4 + index * 0.03, r), on.east(HEIGHT - 0.3, -1.4 + index * 0.03, r), on.east(1.55, -1.4 + index * 0.03, r)],
       });
     }
@@ -109,7 +111,7 @@ function pipes(): Pipe[] {
  * « Câbles et tuyaux » (docs/55, lot T0): the qualification scene of tubes, the loaded room of
  * the study (15 cables and 6 pipes), and since T2 a busbar trunk and a conduit. Cables from the racks over the ceiling down to the patch
  * panel, three slung across the room, four on the floor; pipes along the walls with clamps, one
- * in the air with three bends, a big one along the ceiling. One draw for every tube. The red
+ * in the air with three bends, a big one along the ceiling. One draw for every tube, one more for the signal cable. The red
  * cable from the racks leads to the switch under the panel, which lights its lamp: the objective.
  */
 export function tubesLabRoom(): Room {

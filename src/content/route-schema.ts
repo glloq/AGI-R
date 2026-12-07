@@ -36,7 +36,7 @@ export const CABLE_COLORS = ['black', 'grey', 'red', 'blue', 'yellow', 'earth'] 
  */
 export const CABLE_LOOKS = ['bare', 'conduit', 'busbar'] as const;
 export const PIPE_COLORS = ['green', 'red', 'yellow', 'blue', 'grey', 'orange', 'metal'] as const;
-export const ROUTE_LIMITS = { routes: 32, points: 64, anchors: 16, segment: 0.02, tubePoints: 32 } as const;
+export const ROUTE_LIMITS = { routes: 32, points: 64, anchors: 16, segment: 0.02, tubePoints: 32, signals: 8 } as const;
 
 const groundPoint = z.tuple([coordinate, coordinate]);
 /**
@@ -80,6 +80,12 @@ export const cableSchema = z.strictObject({
   look: z._default(z.enum(CABLE_LOOKS), 'bare'),
   points: list(tubePoint, 2, ROUTE_LIMITS.tubePoints),
   attach,
+  /**
+   * Signal cable (v59, docs/55 § 8.2): the id of the object whose state it shows; it glows while
+   * that object is active, blinking like an indicator when the state is temporary. Drawn apart
+   * (one draw each), at most 8 a level.
+   */
+  signal: z.optional(z.string().check(z.minLength(1), z.maxLength(96))),
 });
 
 export const pipeSchema = z.strictObject({
@@ -123,6 +129,7 @@ const PROFILE_NAMES: Record<string, string> = { 'floor-line': 'Cette ligne au so
 export function routeIssues(routes: readonly unknown[] | undefined): RouteIssue[] {
   const issues: RouteIssue[] = [];
   const ids = new Set<string>();
+  let signals = 0;
   (routes ?? []).forEach((raw, index) => {
     if (index >= ROUTE_LIMITS.routes) {
       issues.push({ index, path: ['routes', index], message: `Une salle a au plus ${ROUTE_LIMITS.routes} tracés.` });
@@ -148,6 +155,9 @@ export function routeIssues(routes: readonly unknown[] | undefined): RouteIssue[
         : Math.hypot(point[0]! - previous[0]!, point[1]! - previous[1]!, point[2]! - previous[2]!);
       if (gap < ROUTE_LIMITS.segment) issues.push({ index, path: ['routes', index, 'points', at], message: 'Deux points consécutifs d’un tracé sont à moins de 2 cm : retirez-en un.' });
     });
+    if (route.profile === 'cable' && route.signal !== undefined && ++signals > ROUTE_LIMITS.signals) {
+      issues.push({ index, path: ['routes', index, 'signal'], message: `Une salle a au plus ${ROUTE_LIMITS.signals} câbles de signal.` });
+    }
     if (isTube(route)) {
       const held = new Set<number>();
       route.attach?.forEach((item, at) => {

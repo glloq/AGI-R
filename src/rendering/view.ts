@@ -1,7 +1,7 @@
 import { fillHarmonics } from './fill-light';
 import type { GraphicsProfile } from '../core/graphics-profiles';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
-import { blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
+import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
 import { nextPaint } from '../loading/browser';
 import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, type Indicator } from './kit/scene';
 import { PushedShadows } from './pushed-shadows';
@@ -669,6 +669,8 @@ export class View {
     }
     // Pieces of line on a floor hatch follow it (docs/54 § 4.3).
     this.lines?.follow();
+    // Signal cables glow with their object, blinking like its indicator (docs/55 § 8.2).
+    if (this.lines?.light(id => (world.active(id) && (!this.blinks || !world.temporary(id) || blinkOn(world.seconds)) ? ACTIVE_GLOW : 0))) this.changes++;
     // Diagnostic for tests: the indicators lit in the last frame drawn, written when one changes.
     if (indicators) this.renderer.domElement.dataset.indicatorsLit = this.dynamic.filter(item => item.lit).map(item => item.entity.id).join(',');
     // Diagnostic for tests and the Studio: pose of the articulated models, written when it changes.
@@ -935,7 +937,7 @@ export class View {
         // Floor lines and tubes (docs/54, docs/55): one mesh each for the level, one per moving support.
         ...(this.lines?.meshes ?? []).map(mesh => ({
           id: `routes:${mesh.name}`,
-          label: mesh.name === 'tubes' ? 'Câbles et tuyaux' : mesh.name === 'floor-lines' ? 'Lignes au sol' : `Lignes au sol sur « ${mesh.name.slice('floor-lines:'.length)} »`,
+          label: mesh.name === 'tubes' ? 'Câbles et tuyaux' : mesh.name.startsWith('tubes:signal:') ? `Câble de signal « ${mesh.name.slice('tubes:signal:'.length)} »` : mesh.name === 'floor-lines' ? 'Lignes au sol' : `Lignes au sol sur « ${mesh.name.slice('floor-lines:'.length)} »`,
           object: mesh as T.Object3D,
         })),
       ],

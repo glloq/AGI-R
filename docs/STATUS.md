@@ -1,5 +1,27 @@
 # État du prototype AGI-R
 
+## Lot T3b : câbles de signal (2026-12-07)
+
+Branche `claude/gallant-mayer-9zjd4g`, après `de6ce30`. [docs/55 § 8.2](55-cables-et-tuyaux.md), [ADR 0130](adr/0130-cables-et-tuyaux.md).
+
+**État : T3b implémenté et testé (unitaire, navigateur en rendu logiciel, lisibilité mesurée à l'image). Non qualifié sur matériel.** T3c (tuyaux solides) : à faire.
+
+- **Données** : salle **v59** (migration identique), `signal` sur un câble : l'objet dont il montre l'état. Au plus 8 par salle ; une source absente est une erreur de la vérification.
+- **Rendu** : un maillage et un matériau par câble de signal (+1 appel chacun). Vert (`#5df08f`) à l'intensité d'un témoin quand l'objet est actif ; il clignote comme un témoin si l'état est temporaire. Diagnostic `data-signal-cables`.
+- **Indice** : aucun profil ne le touche ; il redouble le témoin de l'objet, qui reste la représentation de secours si le module ne se charge pas.
+- **Outil** : liste « Signal » dans la barre d'un câble choisi.
+- **Scène du Lab** : le câble rouge des baies s'allume avec l'interrupteur.
+- **Mesures** : lisibilité, 0 → **337 pixels verts** quand l'interrupteur s'allume ; jeu **401,6 ko gz** (33 fichiers) ; module des tracés 1,16 → 1,44 ko gz ; schéma 1,49 → 1,55 ko gz ; Studio 89,0 → 89,2 ko gz.
+  - Un premier essai importait `light-language` dans le module des tracés : le jeu passait à 402,9 ko gz (35 fichiers, au-dessus du plafond). Corrigé : la vue donne l'intensité.
+- **Vérifications** :
+  - `npx vitest run` : 3 380 réussis, 2 ignorés (3 nouveaux dans `tests/signal-cables.test.ts`) ;
+  - typecheck, lint, `audit:imports` (522 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
+  - navigateur : `tubes.spec.ts` (2, dont la lisibilité), `tube-tool.spec.ts` (3), `campaign.spec.ts`, `engine-settings.spec.ts` : 11 sur 11 ; suite complète : SUITE_T3B.
+  - Une suite complète lancée sur T3a a échoué sur 2 tests (`campaign`, `engine-settings`) parce que j'ai modifié les fichiers du dépôt (v59) pendant qu'elle tournait sur un build v58. Arrêtée ; ces deux tests passent seuls sur T3b.
+- **Limites** : la lueur est verte quelle que soit la couleur du témoin de l'objet ; un câble de signal ne sort pas du maillage s'il n'y a pas de module (secours : le témoin).
+
+  Prochain ADR libre : **0131**.
+
 ## Lot T3a : un tube posé sur un objet le suit (2026-12-07)
 
 Branche `claude/gallant-mayer-9zjd4g`, après `60e6206`. [docs/55 § 8.1](55-cables-et-tuyaux.md), [ADR 0130](adr/0130-cables-et-tuyaux.md).
@@ -14,7 +36,7 @@ Branche `claude/gallant-mayer-9zjd4g`, après `60e6206`. [docs/55 § 8.1](55-cab
 - **Vérifications** :
   - `npx vitest run` : 3 377 réussis, 2 ignorés (5 nouveaux dans `tests/tube-follow.test.ts`) ;
   - typecheck, lint, `audit:imports` (522 modules, 0 cycle, 0 frontière franchie), build, `budget:game` : réussis ;
-  - navigateur : `tube-tool.spec.ts`, 3 sur 3 (nouveau : câble posé sur la cuve, la cuve déplacée de 1 m, le bout suit, une annulation) ; suite complète : en cours, résultat au commit suivant.
+  - navigateur : `tube-tool.spec.ts`, 3 sur 3 (nouveau : câble posé sur la cuve, la cuve déplacée de 1 m, le bout suit, une annulation) ; suite complète : passée avec T3b (voir ce lot).
 - **Limites** : seuls les points attachés bougent (un tuyau peut garder un segment oblique) ; un objet tourné par échange de dimensions n'est pas suivi.
 
   Prochain ADR libre : **0131**.

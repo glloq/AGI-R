@@ -4,6 +4,9 @@ import { isFloorLine, isTube, routesOf } from '../content/route-schema';
 import { floorLinesMesh, type GroundRules, type LineMesh } from './floor-line-mesh';
 import { tubesMesh } from './tube-mesh';
 
+/** Glow of a signal cable whose object is active (docs/55 § 8.2): the green of what is validated. */
+export const SIGNAL_GLOW = '#5df08f';
+
 /**
  * The floor lines of a room as one mesh (docs/54 § 4.2, ADR 0128): vertex colours, one material,
  * one draw for every line of the level. Loaded on demand (`floor-lines-loader.ts`): a level
@@ -22,13 +25,18 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   const valid = routesOf(routes);
   if (valid.length < routes.length) console.warn(`Tracés ignorés : ${routes.length - valid.length} ne respectent pas leur schéma (docs/55).`);
   const built = floorLinesMesh(valid.filter(isFloorLine), entities, rules);
-  const tubes = tubesMesh(valid.filter(isTube));
+  const allTubes = valid.filter(isTube);
+  // Signal cables: a mesh and a material each, their glow follows their object (docs/55 § 8.2).
+  const signalTubes = allTubes.filter(tube => tube.profile === 'cable' && tube.signal !== undefined);
+  const tubes = tubesMesh(allTubes.filter(tube => !signalTubes.includes(tube)));
+  const signalMeshes = signalTubes.map(tube => ({ tube, mesh: tubesMesh([tube]) }));
+  const tubeTriangles = tubes.triangles + signalMeshes.reduce((sum, item) => sum + item.mesh.triangles, 0);
   const lineTriangles = built.triangles + built.movers.reduce((sum, item) => sum + item.mesh.triangles, 0);
-  const triangles = lineTriangles + tubes.triangles;
+  const triangles = lineTriangles + tubeTriangles;
   // Diagnostic for tests: the triangles of the level's lines and of its tubes, on the canvas when given.
   if (canvas) {
     canvas.dataset.floorLines = String(lineTriangles);
-    canvas.dataset.tubes = String(tubes.triangles);
+    canvas.dataset.tubes = String(tubeTriangles);
   }
   if (!triangles) return undefined;
   const material = new T.MeshStandardMaterial({
@@ -55,6 +63,12 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   level?.updateMatrix();
   const tubeMesh = tubes.triangles ? meshOf(tubes, 'tubes', new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, name: 'tubes' })) : undefined;
   tubeMesh?.updateMatrix();
+  const signals = signalMeshes.map(({ tube, mesh }) => {
+    const glow = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, emissive: SIGNAL_GLOW, emissiveIntensity: 0, name: `signal:${tube.id}` });
+    const object = meshOf(mesh, `tubes:signal:${tube.id}`, glow);
+    object.updateMatrix();
+    return { id: tube.id, source: (tube as { signal: string }).signal, mesh: object, material: glow, lit: false };
+  });
   const movers = built.movers.flatMap(({ id, mesh }) => {
     const support = supportOf(id);
     if (!support) return [];
@@ -64,8 +78,23 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   });
   const up = new T.Vector3();
   const lines: FloorLines = {
-    meshes: [...(level ? [level] : []), ...movers.map(item => item.mesh), ...(tubeMesh ? [tubeMesh] : [])],
+    meshes: [...(level ? [level] : []), ...movers.map(item => item.mesh), ...(tubeMesh ? [tubeMesh] : []), ...signals.map(item => item.mesh)],
     movers,
+    signals,
+    light(glow) {
+      let changed = false;
+      for (const signal of signals) {
+        const intensity = glow(signal.source);
+        const on = intensity > 0;
+        if (on === signal.lit && signal.material.emissiveIntensity === intensity) continue;
+        signal.lit = on;
+        signal.material.emissiveIntensity = intensity;
+        changed = true;
+      }
+      // Diagnostic for tests: the signal cables lit in the last frame drawn.
+      if (changed && canvas) canvas.dataset.signalCables = signals.filter(item => item.lit).map(item => item.id).join(',');
+      return changed;
+    },
     triangles,
     follow() {
       let changed = false;
@@ -114,6 +143,14 @@ export interface FloorLines {
    * `buildFloorLines` (« id:degrees », the turn of each piece from the floor), for the tests.
    */
   follow(): void;
+  /** Signal cables: their object, and whether they glow. */
+  readonly signals: readonly { readonly id: string; readonly source: string; readonly mesh: T.Mesh; lit: boolean }[];
+  /**
+   * Sets the glow of each signal cable from its object (`glow`: its emissive intensity now, 0 when
+   * off, blinking included; the view gives the indicators' own). True when one changed (a frame to
+   * draw). Writes `data-signal-cables` (the lit ones) on the canvas.
+   */
+  light(glow: (id: string) => number): boolean;
 }
 
 /** Frees the meshes made by `buildFloorLines`. */

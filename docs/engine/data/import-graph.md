@@ -2,7 +2,7 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 522 modules TypeScript, 119741 lignes.
+- 522 modules TypeScript, 119825 lignes.
 - Arêtes entre modules : 1574 statiques, 221 dynamiques (`import()`), 514 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
@@ -12,13 +12,13 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 86 lignes"]
-  apps["apps<br/>137 modules · 41513 lignes"]
+  apps["apps<br/>137 modules · 41531 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>187 modules · 32377 lignes"]
+  content["content<br/>187 modules · 32404 lignes"]
   core["core<br/>11 modules · 1110 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1100 lignes"]
-  rendering["rendering<br/>98 modules · 26457 lignes"]
+  rendering["rendering<br/>98 modules · 26496 lignes"]
   runtime["runtime<br/>52 modules · 13055 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
@@ -75,12 +75,12 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 180 | 36755 | oui |
-| player | `apps/play.ts` | 179 | 37494 | oui |
-| lab | `apps/lab.ts` | 188 | 39446 | oui |
-| studio2d | `apps/studio.ts` | 75 | 17529 | oui |
-| benchmark | `apps/benchmark.ts` | 165 | 35584 | oui |
-| session | `apps/session.ts` | 160 | 34807 | oui |
+| game | `game.ts` | 180 | 36757 | oui |
+| player | `apps/play.ts` | 179 | 37496 | oui |
+| lab | `apps/lab.ts` | 188 | 39456 | oui |
+| studio2d | `apps/studio.ts` | 75 | 17537 | oui |
+| benchmark | `apps/benchmark.ts` | 165 | 35586 | oui |
+| session | `apps/session.ts` | 160 | 34809 | oui |
 | boot | `main.ts` | 6 | 407 | non |
 
 ## Modules les plus gros
@@ -90,7 +90,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `runtime/world.ts` | 2687 | 49 | 6 |
 | `rendering/kit/assets.ts` | 2645 | 5 | 2 |
 | `apps/mesh-editor/model.ts` | 2343 | 16 | 2 |
-| `rendering/view.ts` | 1777 | 46 | 1 |
+| `rendering/view.ts` | 1779 | 46 | 1 |
 | `apps/session.ts` | 1606 | 45 | 6 |
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
 | `apps/automation-editor/reactions-panel.ts` | 1550 | 20 | 1 |
