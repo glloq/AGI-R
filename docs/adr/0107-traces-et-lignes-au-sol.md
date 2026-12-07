@@ -1,0 +1,48 @@
+# ADR 0107 — Tracés et lignes au sol : chemin calculé dans le Studio, rubans dans le jeu
+
+Date : 2026-12-07. Statut : **proposé**, rien d'implémenté. Étude : [docs/53](../53-lignes-au-sol.md).
+
+## Contexte
+
+On veut tracer des bandes de couleur au sol entre plusieurs points. Elles traversent des portes et passent sur des trappes, et elles contournent toutes seules les gros meubles. Ce sont du décor pour l'instant, mais elles pourront devenir des indices.
+
+Plus tard, des câbles, des tuyaux et des chemins de câbles reprendront le même principe : une liste de points, et une géométrie générée.
+
+Contraintes : docs/03 (20 i/s, vieux PC, appels de dessin comptés), budget du paquet du jeu (394 ko, objectif 350), limite de 150 entités par salle, et la règle « aucun indice retiré par un profil ».
+
+## Décision
+
+1. **Un tableau `routes` à la racine du document de salle** (schéma v48, migration v47 → v48).
+   - Chaque tracé a un `profile`. Seul `floor-line` existe en v48.
+   - Les tracés ne sont pas des entités : ils n'entament ni `ROOM_LIMITS` ni `MAX_STRUCTURE`.
+   - Limites : 32 tracés par niveau, 64 points et 16 ancres par tracé.
+2. **Le chemin se calcule dans le Studio et s'écrit dans le niveau.**
+   - L'auteur pose des **ancres**. Un A\* sur une grille de 10 cm, avec une pénalité par virage, contourne les obstacles et passe par les ouvertures du plan.
+   - Le résultat, `points`, est enregistré. Le jeu ne lit que `points`.
+   - `anchors` et `avoid` sont des données d'édition, retirées par `gameLevel`.
+   - Le calcul d'itinéraire n'entre jamais dans le paquet du jeu.
+3. **Le jeu génère des rubans plats en couleurs par sommet**, pas de texture.
+   - Tous les tracés d'un niveau forment **un seul maillage**, avec un matériau à décalage de profondeur : +1 appel de dessin par niveau.
+   - Sur un support mobile (trappe), la ligne est découpée sur l'empreinte du support, et le morceau suit le support : +1 appel par support, au plus 4.
+   - Plafond : 4 000 triangles, **le même dans tous les profils**.
+   - Le module est importé à la demande, seulement si le niveau a des tracés.
+4. **Palette fermée de six couleurs**, plus le hachuré jaune et noir. Pas de couleur libre : le contraste reste garanti, et un test de lisibilité restera possible.
+5. **L'outil vit dans la vue 3D de « Construire »** (élément « Ligne au sol » du catalogue, raccourci `L`).
+   - Gestes de l'outil Murs : clic pour une ancre, Entrée pour terminer, Échap pour abandonner, Retour arrière pour retirer la dernière ancre ; `Maj` donne un tronçon droit.
+   - La barre contextuelle de docs/24 porte les réglages.
+   - Les poignées ne sont que sur les ancres.
+
+## Conséquences
+
+- La campagne actuelle n'a pas de lignes : 0 ko de plus pour elle. Un niveau avec des lignes télécharge environ 1,5 ko gz de plus (estimé).
+- Une ligne ne bouge pas quand un meuble est poussé en jeu : elle est peinte. Dans le Studio, déplacer un meuble relance le calcul des tronçons évités qui le croisent, dans la même action d'annulation.
+- Les câbles et tuyaux réutiliseront le schéma, les ancres, les aimants et l'outil. Seuls leur générateur et leur calcul d'itinéraire en 3D seront nouveaux.
+- Les chiffres de docs/53 sont des estimations. Le lot L0 les remplace par des mesures sur la scène de qualification, avant tout réglage de plafond.
+
+## Alternatives écartées
+
+- **Marquages texturés** (`decal`) : une texture et un appel par ligne, flous de près.
+- **Lignes dans les lots statiques** : le décalage de profondeur toucherait tout le décor ; sans lui, la ligne scintille avec le sol sur les vieux GPU.
+- **Calcul d'itinéraire au chargement dans le jeu** : du code et du temps de chargement en plus, et un tracé qui pourrait changer selon l'état de la salle.
+- **Lignes en entités** : elles consommeraient la limite de 150 objets, et chacune serait un objet en édition.
+- **Courbes de Bézier à poignées** : peu intuitives en 3D, et sans intérêt pour un marquage au sol, qui est droit.
