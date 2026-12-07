@@ -15,6 +15,14 @@ export interface PaletteSwatches {
 }
 
 export function paletteSwatches(input: HTMLInputElement, label: string): PaletteSwatches {
+  // The row goes inside the field's label (the layouts place it there). Its buttons would then
+  // join the field's name (« Couleur Palette du niveau… »): the name is fixed to the label's own
+  // words first.
+  const own = input.closest('label');
+  if (own && !input.hasAttribute('aria-label') && !input.hasAttribute('aria-labelledby')) {
+    const words = own.textContent?.replace(/\s+/g, ' ').trim();
+    if (words) input.setAttribute('aria-label', words);
+  }
   const row = document.createElement('span');
   row.className = 'level-palette-swatches';
   row.setAttribute('role', 'group');
