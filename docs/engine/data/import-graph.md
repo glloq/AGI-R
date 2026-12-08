@@ -2,7 +2,7 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 546 modules TypeScript, 126482 lignes.
+- 546 modules TypeScript, 126641 lignes.
 - Arêtes entre modules : 1660 statiques, 229 dynamiques (`import()`), 543 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
@@ -12,9 +12,9 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 86 lignes"]
-  apps["apps<br/>141 modules · 43719 lignes"]
+  apps["apps<br/>141 modules · 43731 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>201 modules · 34828 lignes"]
+  content["content<br/>201 modules · 34975 lignes"]
   core["core<br/>11 modules · 1146 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1100 lignes"]
@@ -76,8 +76,8 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
 | game | `game.ts` | 186 | 38780 | oui |
-| player | `apps/play.ts` | 187 | 40295 | oui |
-| lab | `apps/lab.ts` | 197 | 42454 | oui |
+| player | `apps/play.ts` | 187 | 40437 | oui |
+| lab | `apps/lab.ts` | 197 | 42596 | oui |
 | studio2d | `apps/studio.ts` | 78 | 18090 | oui |
 | benchmark | `apps/benchmark.ts` | 171 | 37618 | oui |
 | session | `apps/session.ts` | 166 | 36831 | oui |
@@ -100,7 +100,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `content/room.ts` | 1318 | 18 | 55 |
 | `apps/mesh-editor/viewport.ts` | 1187 | 11 | 1 |
 | `apps/automation-editor/index.ts` | 1186 | 21 | 1 |
-| `content/floor-plan.ts` | 1154 | 5 | 16 |
+| `content/floor-plan.ts` | 1180 | 5 | 16 |
 | `apps/floor-plan-dialog.ts` | 1136 | 16 | 1 |
 | `runtime/animation/engine.ts` | 980 | 3 | 2 |
 | `content/terminals.ts` | 934 | 5 | 21 |
