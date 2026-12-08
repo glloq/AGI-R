@@ -300,4 +300,13 @@ test('fenêtre « Tracés » : eau le long des murs, liaisons enchaînées (docs
   // Escape ends the chain.
   await page.keyboard.press('Escape');
   await expect(view).not.toHaveAttribute('data-route-first', /./);
+
+  // The tank (south wall) to the first rack (north wall): two facing walls, joined by the west one.
+  const [[cx, cy], [rx, ry]] = await screen(view, [[3, 1, 1.8], [-3.2, 1, -1.9]]) as [[number, number], [number, number]];
+  await page.mouse.click(cx, cy);
+  await page.mouse.click(rx, ry);
+  await expect(view).toHaveAttribute('data-tube-selected', 'tuyau-3');
+  const across = await path(view);
+  expect(across).toContainEqual([-3.895, 0.6, 2.895, 6]);
+  expect(across).toContainEqual([-3.895, 0.6, -2.895, 1]);
 });

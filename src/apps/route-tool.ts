@@ -3,7 +3,8 @@ import { routesOf, type Route } from '../content/route-schema';
 import { ASSET_NAMES, presetOf, ROUTE_PRESETS, type ConnectRule, type MarkingPreset, type RouteAsset, type RoutePreset } from '../content/route-presets';
 import { connectMarking, connectTube, type ConnectBox, type ConnectRoom } from '../content/route-connect';
 import { surfaceHit } from '../content/tube-route';
-import { avoidLeg, fieldOf } from '../content/floor-line-avoid';
+import { avoidLeg, fieldOf, type Field } from '../content/floor-line-avoid';
+import { worldBox } from '../content/collision-bodies';
 import { ROUTE_HEX } from '../rendering/floor-line-mesh';
 import { TUBE_HEX } from '../rendering/tube-mesh';
 import { createFloatingWindow } from './floating-window';
@@ -323,9 +324,21 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       },
       ceiling: (x, y, z) => surfaceHit(others, [x, y, z], [0, 1, 0])?.at[1],
       walls: (host.room()?.entities ?? []).filter(entity => entity.structure === 'wall'),
-      // On the ground, round the large furniture (the floor lines' router), the two objects aside.
-      avoid: (from, to, width) => avoidLeg(fieldOf(others), from, to, width),
+      // On the ground, round the large furniture (the floor lines' router), the two objects aside;
+      // at a height, round whatever is in the band of heights the route takes.
+      avoid: (from, to, width, band) => avoidLeg(band ? bandField([...others, a, b], band) : fieldOf(others), from, to, width),
+      boxes: others.filter(entity => entity.structure !== 'floor' && entity.structure !== 'ceiling').map(worldBox),
     };
+  }
+
+  /** What is in the way at a height: the solid things in the band (walls included), on the room's floors. */
+  function bandField(others: readonly Entity[], [bottom, top]: readonly [number, number]): Field {
+    const obstacles = others.filter(entity => entity.structure !== 'floor' && entity.structure !== 'ceiling').flatMap(entity => {
+      const { position, size } = worldBox(entity);
+      if (position[1] + size[1] / 2 <= bottom || position[1] - size[1] / 2 >= top) return [];
+      return [{ id: entity.id, label: entity.label, minX: position[0] - size[0] / 2, maxX: position[0] + size[0] / 2, minZ: position[2] - size[2] / 2, maxZ: position[2] + size[2] / 2 }];
+    });
+    return { obstacles, floors: fieldOf(others).floors };
   }
 
   /** « Relier deux objets »: the second click lays the route by the preset's rule. */

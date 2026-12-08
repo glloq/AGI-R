@@ -1,5 +1,23 @@
 # État du prototype AGI-R
 
+## Lot T4b : « Relier » entre deux murs face à face et en hauteur autour des obstacles (2026-12-08)
+
+Branche `claude/gallant-mayer-9zjd4g`, après `32d405e`. [docs/55 § 5.6](55-cables-et-tuyaux.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** Suite du lot T4, à la demande de l'auteur.
+
+- **Le long des murs** : deux objets sur deux murs qui se font face sont reliés par le mur qui les joint (deux coins), du côté le plus court ; sans mur entre eux, refus expliqué.
+- **En hauteur** : un « Z » qui traverserait quelque chose à sa hauteur (baie, armoire) en fait le tour. Les 16 couples de côtés (départ, arrivée) sont essayés avec le routeur des marquages, restreint à la tranche de hauteur du tuyau ; le plus court chemin libre l'emporte (coude : 50 cm). Ce qui est plus bas que le tuyau n'est pas un obstacle. Aucun passage : refus expliqué, au lieu d'un tuyau qui traversait le meuble.
+- **Vu dans le Lab** : incendie de la baie 1 à la cuve, sortie par le flanc sud de la baie au lieu de l'interstice de 10 cm entre deux baies ; eau de la cuve (mur sud) à la baie 1 (mur nord) par le mur ouest.
+- **Mesures** : jeu **404,3 ko gz** (inchangé, 33 fichiers) ; morceau d'édition du Lab 96,1 → **96,9 ko gz**, à la demande.
+- **Vérifications** :
+  - `npx vitest run` : 3 405 réussis, 2 ignorés (10 dans `tests/route-connect.test.ts`, dont deux coins et contournement en hauteur) ;
+  - typecheck, lint, build, `budget:game`, `audit:imports` (528 modules, 0 cycle, 0 frontière franchie) : réussis ;
+  - navigateur : le test « eau le long des murs » relie aussi la cuve à la baie 1 par deux coins ; suite complète : en cours.
+- **Limites** : trois murs au plus ; le contournement suit une grille de 10 cm.
+
+  Prochain ADR libre : **0132**.
+
 ## Lot T4 : fenêtre « Tracés », modèles et « Relier deux objets » (2026-12-07)
 
 Branche `claude/gallant-mayer-9zjd4g`, commits `2e5502b` à `8de1491`. [docs/55 § 5.6](55-cables-et-tuyaux.md), [ADR 0131](adr/0131-cables-et-tuyaux.md) (décisions 11 et 12).

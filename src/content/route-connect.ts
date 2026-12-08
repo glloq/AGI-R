@@ -32,7 +32,13 @@ export interface ConnectRoom {
    * A path on the ground round the furniture from `from` to `to`, `width` wide: its points after
    * `from`, ending at `to`; undefined when there is no passage (the route then goes in a « Z »).
    */
-  avoid?(from: P2, to: P2, width: number): readonly P2[] | undefined;
+  avoid?(from: P2, to: P2, width: number, band?: readonly [number, number]): readonly P2[] | undefined;
+  /**
+   * The solid things of the room besides the two objects (their boxes along the axes): a route at a
+   * height that would go through one of them goes round it, through `avoid` with the band of
+   * heights it takes (only what is in that band is in the way).
+   */
+  boxes?: readonly ConnectBox[];
 }
 
 /** Closer than this, two points are one (the routes' own limit is 2 cm). */
@@ -147,7 +153,79 @@ export function connectTube(a: ConnectBox, b: ConnectBox, radius: number, rule: 
   const end = place(endAlong, endAcross, endY);
   const faceA = sideFace(along, sign);
   const faceB = sideFace(along, -sign);
-  return tidy([at(...start, faceA), ...zPath(start, end, along, undefined), at(...end, faceB)]);
+  const z = [at(...start, faceA), ...zPath(start, end, along, undefined), at(...end, faceB)];
+  // Something on the way at that height: round it, leaving and reaching by whichever sides give
+  // the shortest clear way; nothing clear: said (a pipe through a cupboard is no route).
+  if (room.boxes && blocked(z, room.boxes, radius)) {
+    if (!room.avoid) return tidy(z);
+    return around(a, b, radius, startY, endY, room) ?? 'Quelque chose barre le passage à cette hauteur, de tous côtés : choisissez un modèle au plafond, ou tracez point par point.';
+  }
+  return tidy(z);
+}
+
+/** Off a side, the router starts this far out (m, besides the radius): past its clearance. */
+const OUT = 0.1;
+/** A corner costs this much length (m) when choosing between ways round. */
+const TURN = 0.5;
+
+/** The four sides of a box: axis (0: x, 2: z) and sign. */
+const SIDES = [[0, 1], [0, -1], [2, 1], [2, -1]] as const;
+
+/**
+ * The way round at a height from `a` to `b`: for each side of `a` and of `b`, a point on it, one
+ * out in front, and the router's path between the two out points at the height of the route; the
+ * shortest that goes through nothing (the two objects included), or undefined.
+ */
+function around(a: ConnectBox, b: ConnectBox, radius: number, startY: number, endY: number, room: ConnectRoom): TubePoint[] | undefined {
+  const band: [number, number] = [Math.min(startY, endY) - radius, Math.max(startY, endY) + radius];
+  const solid = [...room.boxes!, a, b];
+  const onSide = (box: ConnectBox, axis: number, sign: number, towards: ConnectBox, y: number, out: number): V3 => {
+    const across = axis === 0 ? 2 : 0;
+    const value = (sign > 0 ? high(box, axis) : low(box, axis)) + sign * out;
+    const side = clamp(towards.position[across]!, low(box, across) + radius, high(box, across) - radius);
+    return axis === 0 ? [value, y, side] : [side, y, value];
+  };
+  let best: { points: TubePoint[]; cost: number } | undefined;
+  for (const [axisA, signA] of SIDES) {
+    for (const [axisB, signB] of SIDES) {
+      const start = onSide(a, axisA, signA, b, startY, radius);
+      const leave = onSide(a, axisA, signA, b, startY, radius + OUT);
+      const end = onSide(b, axisB, signB, a, endY, radius);
+      const reach = onSide(b, axisB, signB, a, startY, radius + OUT);
+      const path = room.avoid!([leave[0], leave[2]], [reach[0], reach[2]], 2 * radius, band);
+      if (!path) continue;
+      const points = tidy([
+        at(...start, sideFace(axisA, signA)), at(...leave), ...path.map(([x, z]) => at(x, startY, z)),
+        ...(Math.abs(endY - startY) >= SAME ? [at(reach[0], endY, reach[2])] : []), at(...end, sideFace(axisB, signB)),
+      ]);
+      // The first and last legs leave and reach the objects' sides: only the rest must be clear.
+      if (blocked(points.slice(1, -1), solid, radius)) continue;
+      let cost = 0;
+      for (let i = 1; i < points.length; i++) cost += Math.hypot(points[i]![0] - points[i - 1]![0], points[i]![1] - points[i - 1]![1], points[i]![2] - points[i - 1]![2]);
+      cost += TURN * (points.length - 2);
+      if (!best || cost < best.cost) best = { points, cost };
+    }
+  }
+  return best?.points;
+}
+
+/** Whether a path along the axes goes through one of `boxes` (grown by `radius`, a millimetre spared). */
+export function blocked(points: readonly TubePoint[], boxes: readonly ConnectBox[], radius: number) {
+  const grow = radius - 0.001;
+  for (let i = 1; i < points.length; i++) {
+    const from = points[i - 1]!;
+    const to = points[i]!;
+    for (const box of boxes) {
+      let inside = true;
+      for (let axis = 0; axis < 3 && inside; axis++) {
+        const min = Math.min(from[axis]!, to[axis]!);
+        const max = Math.max(from[axis]!, to[axis]!);
+        inside = max > low(box, axis) - grow && min < high(box, axis) + grow;
+      }
+      if (inside) return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -216,12 +294,20 @@ function alongWalls(a: ConnectBox, b: ConnectBox, radius: number, height: number
   const runA = wallA.axis === 0 ? 2 : 0;
   const runB = wallB.axis === 0 ? 2 : 0;
   const sameFace = wallA.axis === wallB.axis && Math.abs(wallA.at - wallB.at) < SAME && wallA.sign === wallB.sign;
-  if (!sameFace && wallA.axis === wallB.axis) return 'Ces objets sont le long de deux murs qui se font face : choisissez un modèle en hauteur ou au plafond.';
-  // Where the run along the wall of `a` goes (to `b`, or to the corner), and where the run of `b` comes from.
-  const cornerA = wallB.at + wallB.sign * radius;
-  const cornerB = wallA.at + wallA.sign * radius;
-  const towards = sameFace ? b.position[runA]! : cornerA;
-  const from = sameFace ? a.position[runB]! : cornerB;
+  // The faces the run follows: one, two at right angles (one corner), or two facing each other and
+  // the wall between them (two corners, on the side with the shortest run).
+  let faces: WallFace[];
+  if (sameFace) faces = [wallA];
+  else if (wallA.axis !== wallB.axis) faces = [wallA, wallB];
+  else {
+    const between = joiningWall(a, b, wallA, wallB, walls, radius);
+    if (!between) return 'Ces objets sont le long de deux murs qui se font face, sans mur entre eux : choisissez un modèle en hauteur ou au plafond.';
+    faces = [wallA, between, wallB];
+  }
+  /** Along `face`, where its corner with `next` is (a radius off the next face). */
+  const cornerOn = (next: WallFace) => next.at + next.sign * radius;
+  const towards = faces.length === 1 ? b.position[runA]! : cornerOn(faces[1]!);
+  const from = faces.length === 1 ? a.position[runB]! : cornerOn(faces.at(-2)!);
   /** An object against its wall (no room for the tube behind it): the run starts or ends on its side along the wall. */
   const against = (face: WallFace) => face.distance < 2 * radius + SAME;
   /** The point on the side of `box` that faces `direction` along the run, against the wall. */
@@ -233,8 +319,8 @@ function alongWalls(a: ConnectBox, b: ConnectBox, radius: number, height: number
   const points: TubePoint[] = [];
   if (against(wallA)) points.push(sideAlong(a, wallA, runA, Math.sign(towards - a.position[runA]!) || 1, startY));
   else points.push(onSide(a, wallA, startY), onWall(wallA, a.position[runA]!, startY));
-  // Two walls at right angles: their faces meet at a corner, a radius off each.
-  if (!sameFace) points.push(onWall(wallA, cornerA, startY));
+  // Each corner, a radius off both faces.
+  for (let k = 1; k < faces.length; k++) points.push(onWall(faces[k - 1]!, cornerOn(faces[k]!), startY));
   const arriving = Math.sign(b.position[runB]! - from) || 1;
   if (against(wallB)) {
     if (Math.abs(endY - startY) >= SAME) points.push(sideAlong(b, wallB, runB, -arriving, startY));
@@ -245,4 +331,28 @@ function alongWalls(a: ConnectBox, b: ConnectBox, radius: number, height: number
     points.push(onSide(b, wallB, endY));
   }
   return tidy(points);
+}
+
+/**
+ * The wall that joins two facing wall faces (`faceA` of `a`, `faceB` of `b`): it runs across them,
+ * reaches both, and its face looks at the objects. The one nearest the two objects wins.
+ */
+function joiningWall(a: ConnectBox, b: ConnectBox, faceA: WallFace, faceB: WallFace, walls: readonly ConnectBox[], radius: number): WallFace | undefined {
+  const across = faceA.axis;
+  const run = across === 0 ? 2 : 0;
+  const near = Math.min(faceA.at, faceB.at);
+  const far = Math.max(faceA.at, faceB.at);
+  let best: { face: WallFace; cost: number } | undefined;
+  for (const wall of walls) {
+    // Thin along the run of the two faces, and long enough to reach both.
+    if (wall.size[run]! > wall.size[across]!) continue;
+    if (low(wall, across) > near + SAME || high(wall, across) < far - SAME) continue;
+    const sign = (a.position[run]! + b.position[run]!) / 2 >= wall.position[run]! ? 1 : -1;
+    const at = sign > 0 ? high(wall, run) : low(wall, run);
+    // Both objects on its room side.
+    if (sign * (a.position[run]! - at) < radius || sign * (b.position[run]! - at) < radius) continue;
+    const cost = Math.abs(a.position[run]! - at) + Math.abs(b.position[run]! - at);
+    if (!best || cost < best.cost) best = { face: { axis: run, at, sign, wall, distance: Math.abs(a.position[run]! - at) }, cost };
+  }
+  return best?.face;
 }

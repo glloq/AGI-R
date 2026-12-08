@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { connectMarking, connectTube, type ConnectBox, type ConnectRoom } from '../src/content/route-connect';
+import { blocked, connectMarking, connectTube, type ConnectBox, type ConnectRoom } from '../src/content/route-connect';
 import { CABLE_PRESETS, MARKING_PRESETS, PIPE_PRESETS, presetOf, ROUTE_PRESETS } from '../src/content/route-presets';
 import { cableSchema, floorLineSchema, pipeSchema } from '../src/content/route-schema';
 import { tubeTooClose } from '../src/content/tube-route';
@@ -78,6 +78,54 @@ describe('relier deux objets (docs/55 § 5.6)', () => {
     expect((connectTube(westA, against, 0.03, { kind: 'walls', height: 0.6 }, true, withWalls) as number[][]).at(-1)).toEqual([-2.895, 0.6, -1.17, 5]);
     // No wall in the room: said.
     expect(connectTube(westA, north, 0.03, { kind: 'walls', height: 0.6 }, true, room)).toMatch(/Pas de mur/);
+  });
+
+  it('le long des murs : deux murs face à face, par le mur qui les joint (deux coins)', () => {
+    // West (x = −2.925) and east (x = 2.925) faces, joined by the north wall (z = −2.925) only.
+    const walls: ConnectBox[] = [
+      { position: [-3, 1.4, 0], size: [0.15, 2.8, 6] }, { position: [3, 1.4, 0], size: [0.15, 2.8, 6] },
+      { position: [0, 1.4, -3], size: [6, 2.8, 0.15] },
+    ];
+    const west: ConnectBox = { position: [-2.3, 0.5, 1], size: [0.6, 1, 0.6] };
+    const east: ConnectBox = { position: [2.3, 0.5, 0.5], size: [0.6, 1, 0.6] };
+    const points = connectTube(west, east, 0.03, { kind: 'walls', height: 0.6 }, true, { ...room, walls }) as number[][];
+    expect(points).toContainEqual([-2.895, 0.6, -2.895, 1]);
+    expect(points).toContainEqual([2.895, 0.6, -2.895, 5]);
+    expect(points.at(-1)).toEqual([2.63, 0.6, 0.5, 1]);
+    for (let i = 1; i < points.length; i++) expect([0, 1, 2].filter(axis => Math.abs(points[i]![axis]! - points[i - 1]![axis]!) > 1e-9)).toHaveLength(1);
+    // With a south wall too, the shorter way wins (both objects are nearer the south wall).
+    const south = connectTube(west, east, 0.03, { kind: 'walls', height: 0.6 }, true, { ...room, walls: [...walls, { position: [0, 1.4, 3], size: [6, 2.8, 0.15] }] }) as number[][];
+    expect(south).toContainEqual([-2.895, 0.6, 2.895, 1]);
+    // No wall between them: said.
+    expect(connectTube(west, east, 0.03, { kind: 'walls', height: 0.6 }, true, { ...room, walls: walls.slice(0, 2) })).toMatch(/se font face/);
+  });
+
+  it('en hauteur : contourne ce qui barre le passage à sa hauteur, pas ce qui est plus bas', () => {
+    // A tall cupboard across the way at x = 0 (z −0.5…1.5), clear to the north of z = −0.5.
+    const cupboard: ConnectBox = { position: [0, 1, 0.5], size: [0.4, 2, 2] };
+    const asked: (readonly [number, number])[] = [];
+    // The router (here): out to the lane z = −1, along it, back in.
+    const around: ConnectRoom = {
+      ...room,
+      boxes: [cupboard],
+      avoid: (from, to, _width, band) => { asked.push(band!); return [[from[0], -1], [to[0], -1], to]; },
+    };
+    const points = connectTube(cabinet, machine, 0.03, { kind: 'height', height: 0.6 }, true, around) as number[][];
+    expect(asked[0]).toEqual([0.57, 0.63]);
+    expect(blocked(points.slice(1, -1) as never, [cupboard, cabinet, machine], 0.03)).toBe(false);
+    expect(points.some(point => point[2] === -1)).toBe(true);
+    for (const point of points) expect(point[1]).toBe(0.6);
+    for (let i = 1; i < points.length; i++) expect([0, 1, 2].filter(axis => Math.abs(points[i]![axis]! - points[i - 1]![axis]!) > 1e-9)).toHaveLength(1);
+    // Leaves the cabinet by its north side (−z, face 6) and reaches the machine by its north side too: the shortest.
+    expect(points[0]![3]).toBe(6);
+    expect(points.at(-1)![3]).toBe(6);
+    // Nothing in the way (a crate under the route): the « Z », the router not asked.
+    const crate: ConnectBox = { position: [0, 0.2, 0.5], size: [0.4, 0.4, 2] };
+    asked.length = 0;
+    expect(connectTube(cabinet, machine, 0.03, { kind: 'height', height: 0.6 }, true, { ...around, boxes: [crate] })).toEqual(connectTube(cabinet, machine, 0.03, { kind: 'height', height: 0.6 }, true, room));
+    expect(asked).toHaveLength(0);
+    // No way round: said.
+    expect(connectTube(cabinet, machine, 0.03, { kind: 'height', height: 0.6 }, true, { ...around, avoid: () => undefined })).toMatch(/barre le passage/);
   });
 
   it('chaque modèle donne un tracé valide entre les deux objets', () => {

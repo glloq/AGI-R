@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 528 modules TypeScript, 121287 lignes.
-- Arêtes entre modules : 1594 statiques, 221 dynamiques (`import()`), 519 de types seuls (effacées au build).
+- 528 modules TypeScript, 121410 lignes.
+- Arêtes entre modules : 1595 statiques, 221 dynamiques (`import()`), 519 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,9 +12,9 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 86 lignes"]
-  apps["apps<br/>138 modules · 42109 lignes"]
+  apps["apps<br/>138 modules · 42122 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>190 modules · 32874 lignes"]
+  content["content<br/>190 modules · 32984 lignes"]
   core["core<br/>11 modules · 1110 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1100 lignes"]
@@ -23,7 +23,7 @@ flowchart LR
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|3| audio
-  apps -->|353 · 12 dyn. · 92 types| content
+  apps -->|354 · 12 dyn. · 92 types| content
   apps -->|13 · 1 types| core
   apps -->|15 · 3 types| geometry
   apps -->|10 · 34 dyn. · 6 types| loading
@@ -51,7 +51,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | (racine) | apps | 1 | 7 | 0 |
 | (racine) | loading | 4 | 1 | 0 |
 | apps | audio | 3 | 0 | 0 |
-| apps | content | 353 | 12 | 92 |
+| apps | content | 354 | 12 | 92 |
 | apps | core | 13 | 0 | 1 |
 | apps | geometry | 15 | 0 | 3 |
 | apps | loading | 10 | 34 | 6 |
