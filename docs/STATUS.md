@@ -14,6 +14,13 @@ Branche `claude/project-thread-hjje55`, base `main` `1194a5f`. Fiche : [docs/57]
 - **Budget du jeu** : 411,8 ko gz (+0,1, le schéma), sous le plafond 412. **Mesure** : pas de nouvelle mesure d'images/s ; une lumière « trace » par tronçon d'un conduit éclairé, sur choix de l'auteur.
 - **Vérifications** : unitaires 3 550 réussis, 2 ignorés ; typecheck, lint, imports, build, budget ; navigateur, suite complète à 3 workers : 345 sur 346 en 23,5 min, l'échec (`agir-studio.spec.ts:1021`, bouton temporisé, hors plan, déjà vu sous charge) réussi rejoué seul. Nouveaux : 2 tests dans `tests/floor-plan-ducts.test.ts`, la pointe de flèche dans `floor-plan-portals.spec.ts`.
 
+## Correctif : faces des câbles et tuyaux tournées vers l'intérieur (2026-12-08)
+
+Retour de greg sur la PR 17 : « points 3D des tuyaux ok mais mesh pas bien orienté ».
+
+- Cause : `tube-mesh.ts` enroulait les côtés et les bouchons des tubes dans le sens horaire vu de l'extérieur ; le matériau (face avant seule) montrait l'intérieur de la paroi du fond. Tous les tubes étaient touchés : tuyaux, câbles, gaines, canalisations, colliers, tés.
+- Correctif : enroulement inversé dans `TubeBuilder.segment` et `TubeBuilder.cap` ; `tests/tube-winding.test.ts` vérifie que chaque face regarde dans le sens de ses normales (7 cas).
+- **Vérifications** : unitaires 264 fichiers réussis ; navigateur ciblé `tubes`, `tube-tool`, `construire-traces` : 11 réussis ; suite navigateur complète : 344 réussis (51 min) ; après fusion de main (PL-10b-3a et 3b, sans lien avec les tubes) : unitaires et navigateur ciblé repassés, budget du jeu mesuré.
 ## Plan 2D : conduit sous un sol surélevé, sortie par une trappe de sol (lot PL-10b-3b) (2026-12-08)
 
 Branche `claude/project-thread-hjje55`, base `main` `3fdaa7c`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b. Sans changement de schéma (v67).
