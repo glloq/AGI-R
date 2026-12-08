@@ -42,13 +42,13 @@ test('Meshs : rendre une porte mobile, placer son pivot, essayer, publier, la re
   await travel.press('Enter');
   await expect(travel).toHaveValue('120');
   // The field shows what was typed at once: wait for the step itself before reading the history.
-  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Régler la pièce mobile/);
+  await expect(page.locator('[data-edit-undo]')).toHaveAttribute('title', /Régler la pièce mobile/);
 
   // « Essayer »: the view shows the pose; nothing is written; leaving Configuration rests it.
-  const undo = await page.locator('[data-mesh-undo]').getAttribute('title');
+  const undo = await page.locator('[data-edit-undo]').getAttribute('title');
   await page.locator(`[data-mesh-part-try="${id}"]`).fill('0.6');
   await expect(host).toHaveAttribute('data-mesh-posed', 'true');
-  expect(await page.locator('[data-mesh-undo]').getAttribute('title')).toBe(undo);
+  expect(await page.locator('[data-edit-undo]').getAttribute('title')).toBe(undo);
   await page.locator('[data-mesh-mode="assemble"]').click();
   await expect(host).toHaveAttribute('data-mesh-posed', 'false');
 
@@ -59,7 +59,7 @@ test('Meshs : rendre une porte mobile, placer son pivot, essayer, publier, la re
   await expect(message).toContainText(`1 pièce(s) mobile(s) (${id})`);
 
   // In the room: an articulated model; played, the rig holds the part at rest.
-  await page.locator('[data-mesh-close]').click();
+  await page.locator('[data-atelier-build]').click();
   await expect(page.locator('[data-mesh-dock]')).toBeHidden();
   await page.locator('[data-catalog-family="models"]').click();
   const item = page.locator('[data-catalog-item^="model:"]').filter({ hasText: 'Armoire e2e' });
@@ -143,8 +143,8 @@ test('Meshs : « Ouvrir » et « Fermer » jouent la pièce dans sa durée, comm
   await seconds.fill('1.5');
   await seconds.press('Enter');
   // The setting written (the undo button names it) before the history is read.
-  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Régler la pièce mobile/);
-  const undo = await page.locator('[data-mesh-undo]').getAttribute('title');
+  await expect(page.locator('[data-edit-undo]')).toHaveAttribute('title', /Régler la pièce mobile/);
+  const undo = await page.locator('[data-edit-undo]').getAttribute('title');
   const run = page.locator(`[data-mesh-part-run="${id}"]`);
   await expect(run).toHaveText('Ouvrir');
   await expect(host).not.toHaveAttribute('data-mesh-pending', /.*/);
@@ -165,7 +165,7 @@ test('Meshs : « Ouvrir » et « Fermer » jouent la pièce dans sa durée, comm
   expect(drawn).toBeGreaterThan(5);
   expect(drawn).toBeLessThanOrEqual(Math.ceil(1.5 * 30) + 3);
   // Nothing written: the history is as before.
-  expect(await page.locator('[data-mesh-undo]').getAttribute('title')).toBe(undo);
+  expect(await page.locator('[data-edit-undo]').getAttribute('title')).toBe(undo);
   await page.locator(`[data-mesh-part-run="${id}"]`).click();
   await expect(inspector).not.toHaveAttribute('data-mesh-part-moving', /.*/, { timeout: 5_000 });
   await expect(host).toHaveAttribute('data-mesh-posed', 'false');
@@ -223,10 +223,10 @@ test('Meshs : un clip enchaîne deux pièces — clés, parts, jouer, publier ; 
   await expect(page.locator('[data-mesh-field="clip-clip-key-1-ease"]')).toHaveValue('smooth');
   await page.locator('[data-mesh-field="clip-clip-key-2-ease"]').selectOption('snap');
   await expect(page.locator('[data-mesh-field="clip-clip-key-2-ease"]')).toHaveValue('snap');
-  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Régler une clé du clip/);
+  await expect(page.locator('[data-edit-undo]')).toHaveAttribute('title', /Régler une clé du clip/);
 
   // « Essayer » and « Jouer »: view only, nothing written.
-  const undo = await page.locator('[data-mesh-undo]').getAttribute('title');
+  const undo = await page.locator('[data-edit-undo]').getAttribute('title');
   await page.locator('[data-mesh-clip-time="clip"]').fill('0');
   await expect(host).toHaveAttribute('data-mesh-posed', 'false');
   await page.locator('[data-mesh-clip-play="clip"]').click();
@@ -234,7 +234,7 @@ test('Meshs : un clip enchaîne deux pièces — clés, parts, jouer, publier ; 
   await expect(host).toHaveAttribute('data-mesh-posed', 'true');
   await expect(inspector).not.toHaveAttribute('data-mesh-clip-playing', /.*/, { timeout: 6_000 });
   await expect(page.locator('[data-mesh-clip-time="clip"]')).toHaveValue('2.5');
-  expect(await page.locator('[data-mesh-undo]').getAttribute('title')).toBe(undo);
+  expect(await page.locator('[data-edit-undo]').getAttribute('title')).toBe(undo);
 
   // Played by a number: three notches.
   await page.locator('[data-mesh-field="clip-clip-input"]').selectOption('value');
@@ -249,7 +249,7 @@ test('Meshs : un clip enchaîne deux pièces — clés, parts, jouer, publier ; 
   await expect(message).not.toContainText('pièce(s) mobile(s)');
 
   // In the room: the rig holds the clip at its start.
-  await page.locator('[data-mesh-close]').click();
+  await page.locator('[data-atelier-build]').click();
   await expect(page.locator('[data-mesh-dock]')).toBeHidden();
   await page.locator('[data-catalog-family="models"]').click();
   const item = page.locator('[data-catalog-item^="model:"]').filter({ hasText: 'Clip e2e' });
@@ -287,7 +287,7 @@ test('Meshs : frise d’un clip — glisser une clé, voir un instant, double-cl
   await page.mouse.up();
   await expect(page.locator('[data-mesh-field="clip-clip-key-1-at"]')).toHaveValue('1.2');
   await expect(clip.locator('h5')).toContainText('1,2 s');
-  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Régler une clé du clip/);
+  await expect(page.locator('[data-edit-undo]')).toHaveAttribute('title', /Régler une clé du clip/);
   // The first key does not move.
   const first = (await strip.locator('[data-mesh-clip-mark="clip:0"]').boundingBox())!;
   await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
@@ -296,21 +296,21 @@ test('Meshs : frise d’un clip — glisser une clé, voir un instant, double-cl
   await page.mouse.up();
   await expect(page.locator('[data-mesh-field="clip-clip-key-0-at"]')).toHaveValue('0');
   // A click on the strip shows that time (play head, « Essayer »), nothing written: span now 1.5 s.
-  const undo = await page.locator('[data-mesh-undo]').getAttribute('title');
+  const undo = await page.locator('[data-edit-undo]').getAttribute('title');
   await expect(strip).toHaveAttribute('data-mesh-clip-strip', '1.5');
   const wide = (await strip.boundingBox())!;
   await page.mouse.click(wide.x + wide.width * 0.4, wide.y + 3);
   await expect(page.locator('[data-mesh-clip-time="clip"]')).toHaveValue('0.6');
   await expect(clip.locator('[data-mesh-clip-head]')).toBeVisible();
   await expect(host).toHaveAttribute('data-mesh-posed', 'true');
-  expect(await page.locator('[data-mesh-undo]').getAttribute('title')).toBe(undo);
+  expect(await page.locator('[data-edit-undo]').getAttribute('title')).toBe(undo);
   // A double click past the end: a third key there, the clip longer.
   await page.mouse.dblclick(wide.x + wide.width * 0.9, wide.y + 3);
   await expect(strip.locator('[data-mesh-clip-mark]')).toHaveCount(3);
   await expect(clip.locator('h5')).toContainText('1,35 s');
-  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Ajouter une clé/);
-  await page.locator('[data-mesh-undo]').click();
-  await page.locator('[data-mesh-undo]').click();
+  await expect(page.locator('[data-edit-undo]')).toHaveAttribute('title', /Ajouter une clé/);
+  await page.locator('[data-edit-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(clip.locator('h5')).toContainText('1 s');
 });
 
@@ -320,7 +320,7 @@ test('Meshs : poser une pièce à la main dans la vue — essayée hors clip, é
   await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
   const host = page.locator('[data-mesh-viewport]');
   const view = page.locator('[data-mesh-view]');
-  const undoButton = page.locator('[data-mesh-undo]');
+  const undoButton = page.locator('[data-edit-undo]');
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="configure"]').click();
   await page.locator('[data-mesh-part-add]').click();
@@ -377,7 +377,7 @@ test('Meshs : frise d’un clip au clavier — flèches pour l’instant, Entré
   const clip = page.locator('[data-mesh-clip="clip"]');
   const strip = clip.locator('[data-mesh-clip-strip]');
   const time = page.locator('[data-mesh-clip-time="clip"]');
-  const undo = page.locator('[data-mesh-undo]');
+  const undo = page.locator('[data-edit-undo]');
   // The strip: a slider of the instant shown (0.05 s, Maj 0.25 s; Fin, Début), nothing written.
   const before = await undo.getAttribute('title');
   await strip.focus();
@@ -458,7 +458,7 @@ test('Meshs : courbes d’un clip — glisser la part d’une pièce, Échap, fl
   await page.mouse.up();
   await expect(page.locator(`[data-mesh-clip-share="clip:1:${part}"]`)).toHaveValue('0.6');
   await expect(message).toContainText('à 60 % de sa course');
-  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Régler une clé du clip/);
+  await expect(page.locator('[data-edit-undo]')).toHaveAttribute('title', /Régler une clé du clip/);
   await expect(clip.locator(`[data-mesh-clip-dot="clip:1:${part}"]`)).toHaveAttribute('aria-valuetext', '60 %');
   await expect(clip.locator(`[data-mesh-clip-dot="clip:1:${part}"]`)).toBeFocused();
   // Échap during a drag: nothing written.

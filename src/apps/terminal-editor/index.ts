@@ -235,9 +235,8 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     h('div', { className: 'term-head' },
       h('strong', { textContent: 'Terminal du niveau' }), title, programSelect, badge,
       h('span', { className: 'term-spring' }),
-      button('↶', () => editor.undo(), 'Annuler (Ctrl+Z)'), button('↷', () => editor.redo(), 'Rétablir (Ctrl+Y)'),
-      wideButton, menu, importInput,
-      button('Fermer', () => void setOn(false))),
+      // Annuler / Rétablir and the way back are the Lab's header (docs/41 § 3.2): one history, the room's.
+      wideButton, menu, importInput),
     create, columns,
     h('p', { className: 'term-status' }, message), messageList);
 

@@ -125,7 +125,7 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   await openSection('test');
   await dock.locator('[data-term-run-all]').click();
   await expect(dock.locator('.term-verdict').first()).toHaveText('FAIL');
-  await dock.getByRole('button', { name: '↶' }).click();
+  await page.locator('[data-edit-undo]').click();
   await dock.locator('[data-term-run-all]').click();
   await expect(dock.locator('.term-verdict').first()).toHaveText('PASS');
   await shot(page, testInfo, 'terminal-editor-test');
@@ -211,7 +211,7 @@ test('« Construire » → objet : carte « Terminal du niveau », programmer, o
   await dock.locator('[data-term-template]').selectOption('computer');
   await dock.locator('[data-term-create-program]').click();
   await expect(dock.locator('[data-term-title]')).toContainText('« Terminal de la salle »');
-  await dock.getByRole('button', { name: 'Fermer' }).click();
+  await page.locator('[data-atelier-build]').click();
   await expect(dock).toBeHidden();
 
   // 2. Programmed: the card opens it; the simple question and answers, replaced, are not shown.
@@ -229,7 +229,7 @@ test('« Construire » → objet : carte « Terminal du niveau », programmer, o
   await dock.locator('[data-term-menu] > summary').click();
   await expect(dock.getByRole('button', { name: 'Supprimer le programme' })).toBeVisible();
   await dock.locator('[data-term-menu] > summary').click();
-  await dock.getByRole('button', { name: 'Fermer' }).click();
+  await page.locator('[data-atelier-build]').click();
 
   // 3. The room's console: the program is elsewhere; it moves here in one step (Ctrl+Z goes back).
   await selectEntity(page, 'console');
@@ -269,7 +269,7 @@ test('terminal à question → « Convertir en mot de passe » ; Ghost Protocol 
   await typed.fill('OUI');
   await typed.press('Enter');
   await expect(history).toContainText('Accès accordé.');
-  await dock.getByRole('button', { name: 'Fermer' }).click();
+  await page.locator('[data-atelier-build]').click();
   await selectEntity(page, 'terminal');
   await expect(card).toHaveAttribute('data-level-terminal', 'here');
 

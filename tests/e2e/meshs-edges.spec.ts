@@ -73,15 +73,15 @@ test('Meshs : choisir une arête, son anneau, couper en boucle puis dissoudre', 
   await expect(page.locator('[data-mesh-message]')).toContainText('Glisser : 12 point(s) à 50 %');
   await expect(slide).toHaveValue('0');
   await expect(status).toHaveAttribute('data-triangles', String(triangles + 24));
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(page.locator('[data-mesh-message]')).toContainText('Annulé : Glisser');
   await expect(status).toContainText('12 arête(s)');
   // « Dissoudre » gives the cylinder back; one undo brings the cut back.
   await bar.locator('[data-mesh-action="dissolve"]').click();
   await expect(status).toHaveAttribute('data-triangles', String(triangles));
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', String(triangles + 24));
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', String(triangles));
 
   // Tab: Point → Arête → Face → Point.
@@ -139,14 +139,14 @@ test('Meshs : biseauter une arête (bouton et Ctrl + B), annuler', async ({ page
   expect(bevelled).toBeGreaterThan(triangles);
   await expect(status).toContainText('4 arête(s)');
   // One undo step; Ctrl + B does it again from the keyboard.
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', String(triangles));
   await page.mouse.click(point!.x, point!.y);
   await view.focus();
   await page.keyboard.press('Control+b');
   await expect(status).toHaveAttribute('data-triangles', String(bevelled));
   // Rounded in four segments: four quads across, the ends take the arc; Ctrl + B keeps the count.
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', String(triangles));
   await page.mouse.click(point!.x, point!.y);
   await bar.locator('[data-mesh-tool="bevel-segments"]').fill('4');
@@ -154,7 +154,7 @@ test('Meshs : biseauter une arête (bouton et Ctrl + B), annuler', async ({ page
   await expect(message).toContainText('Biseau arrondi (4 segments) : 1 arête(s), 4 face(s) ajoutée(s)');
   const rounded = Number(await status.getAttribute('data-triangles'));
   expect(rounded).toBeGreaterThan(bevelled);
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await page.mouse.click(point!.x, point!.y);
   await view.focus();
   await page.keyboard.press('Control+b');
@@ -185,7 +185,7 @@ test('Meshs : biseau des points — les huit coins d’un cube coupés (bouton e
   await expect(message).toContainText('Biseau : 8 point(s) coupé(s), 8 face(s) ajoutée(s)');
   await expect(status).toHaveAttribute('data-triangles', '44');
   // Undone in one step, the eight corners chosen again: Ctrl + B cuts them again.
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', '12');
   await expect(status).toContainText('8 sommet(s)');
   await view.focus();
@@ -228,7 +228,7 @@ test('Meshs : couteau — un trait à travers un cube coupe ce qui est vu (Rayon
   await expect(message).toContainText('Couteau : 1 arête(s) ajoutée(s)');
   await expect(status).toHaveAttribute('data-triangles', '16');
   await expect(status).toContainText('1 arête(s)');
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', '12');
   // A line ending inside the face cuts nothing.
   await draw(0.08, 0.5);
@@ -240,7 +240,7 @@ test('Meshs : couteau — un trait à travers un cube coupe ce qui est vu (Rayon
   await page.keyboard.up('Alt');
   await expect(message).toContainText('Couteau : 1 arête(s) ajoutée(s)');
   await expect(status).toHaveAttribute('data-triangles', '16');
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', '12');
   // « Rayons X »: through the cube, front, top, back and bottom.
   await view.focus();
@@ -359,7 +359,7 @@ test('Meshs : Inverser (bouton et Ctrl + I), Agrandir et Réduire la sélection 
   // Flipping faces is « Retourner » now (« Inverser » is the selection).
   await expect(bar.locator('[data-mesh-action="flip"]')).toHaveText('Retourner');
   // Choosing is not editing: nothing to undo but the cube.
-  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Ajouter Cube/);
+  await expect(page.locator('[data-edit-undo]')).toHaveAttribute('title', /Ajouter Cube/);
 });
 
 test('Meshs : coupe en boucle dans la vue — la boucle survolée, un clic coupe au milieu, glisser la place, Échap annule', async ({ page }) => {
@@ -407,8 +407,8 @@ test('Meshs : coupe en boucle dans la vue — la boucle survolée, un clic coupe
   await page.mouse.up();
   await expect(message).toContainText('Coupe en boucle : 4 quad(s) coupé(s) en deux.');
   await expect(status).toHaveAttribute('data-triangles', '20');
-  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Coupe en boucle/);
-  await page.locator('[data-mesh-undo]').click();
+  await expect(page.locator('[data-edit-undo]')).toHaveAttribute('title', /Coupe en boucle/);
+  await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', '12');
   // A drag along the edge places it (steps of 5 %), then cuts on release.
   await page.mouse.move(x, y + 1);
@@ -425,7 +425,7 @@ test('Meshs : coupe en boucle dans la vue — la boucle survolée, un clic coupe
   await page.mouse.up();
   await expect(message).toContainText(`à ${share} %`);
   await expect(status).toHaveAttribute('data-triangles', '20');
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', '12');
   // Échap during the drag: nothing is cut, the choice stays.
   await page.mouse.move(x, y);
@@ -466,7 +466,7 @@ test('Meshs : coupe en boucle dans la vue — la boucle survolée, un clic coupe
   await expect(status).toHaveAttribute('data-triangles', '20');
   // One loop: « Écart » has nothing to spread.
   await expect(spread).toBeDisabled();
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', '12');
   // Over empty space: no loop, a click there chooses nothing.
   await page.mouse.move(rect.x + 20, rect.y + rect.height - 20);
@@ -505,8 +505,8 @@ test('Meshs : couteau en ligne brisée — des clics posent les points, Entrée 
   await expect(message).toContainText('en 2 trait(s) sur 2');
   await expect(host).not.toHaveAttribute('data-mesh-knife-path', /.*/);
   await expect.poll(async () => Number(await status.getAttribute('data-triangles'))).toBeGreaterThan(12);
-  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Couteau/);
-  await page.locator('[data-mesh-undo]').click();
+  await expect(page.locator('[data-edit-undo]')).toHaveAttribute('title', /Couteau/);
+  await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', '12');
   // A double click on the last point ends the line: one segment, one cut.
   await view.focus();
@@ -514,7 +514,7 @@ test('Meshs : couteau en ligne brisée — des clics posent les points, Entrée 
   await page.mouse.dblclick(...p1);
   await expect(message).toContainText('Couteau : 1 arête(s) ajoutée(s).');
   await expect(status).toHaveAttribute('data-triangles', '16');
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', '12');
   // Échap: the line dropped, nothing cut.
   await view.focus();
@@ -548,7 +548,7 @@ test('Meshs : glisser une boucle choisie directement dans la vue — une étape,
   const view = page.locator('[data-mesh-view]');
   const host = page.locator('[data-mesh-viewport]');
   const message = page.locator('[data-mesh-message]');
-  const undo = page.locator('[data-mesh-undo]');
+  const undo = page.locator('[data-edit-undo]');
   await page.locator('[data-mesh-tools]').getByRole('button', { name: 'Arête' }).click();
   await view.focus();
   await page.keyboard.press('f');
@@ -614,7 +614,7 @@ test('Meshs : couteau à angle contraint — Maj pendant le tracé ou Maj + clic
   await page.keyboard.up('Shift');
   await expect(host).not.toHaveAttribute('data-mesh-knife-angle', /.*/);
   await expect(status).toHaveAttribute('data-triangles', '16');
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', '12');
   // A line of points: Maj + clic puts the second point level with the first (0°), then 45°.
   await page.mouse.click(...at(0.1, 0.45));
@@ -670,7 +670,7 @@ test('Meshs : Symétrie X — la coupe en boucle d’une arête qui traverse X =
   await expect(status).toHaveAttribute('data-triangles', String(triangles + 16));
   await expect(message).toContainText('la même coupe de l’autre côté de X = 0');
   await expect(host).not.toHaveAttribute('data-mesh-error', /.*/);
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', String(triangles));
   // Without Symétrie X: one loop only.
   if (!await mirror.isVisible()) await bar.locator('[data-mesh-more] summary').click();
@@ -679,7 +679,7 @@ test('Meshs : Symétrie X — la coupe en boucle d’une arête qui traverse X =
   await page.mouse.click(point!.x, point!.y);
   await bar.locator('[data-mesh-action="loop-cut"]').click();
   await expect(status).toHaveAttribute('data-triangles', String(triangles + 8));
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', String(triangles));
 
   // In the view (C), Symétrie X on: the preview shows the image too; in the middle, its own image.
@@ -741,7 +741,7 @@ test('Meshs : Symétrie X — le trait du couteau montre aussi sa coupe de l’a
   await expect(message).toContainText('refait de l’autre côté');
   await expect(status).toHaveAttribute('data-triangles', '20');
   // Without Symétrie X: no image drawn.
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   if (!await mirror.isVisible()) await bar.locator('[data-mesh-more] summary').click();
   await mirror.click();
   await page.mouse.move(x, rect.y + rect.height * 0.08);

@@ -29,7 +29,7 @@ export interface MeshEditorHost {
  * primitives, kit elements and imported models made editable, assembled, modelled, painted,
  * projected in UV, checked against their budget, configured, saved in « Mes créations » and
  * published to the catalogue as models. A page of the Studio: loaded on first use only, drawing
- * with the room's own renderer, which it gives back on « Fermer ».
+ * with the room's own renderer, which it gives back when another atelier opens.
  */
 export function mountMeshEditor(lab: MeshEditorHost) {
   const { host, editor } = lab;
@@ -54,18 +54,24 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   // ——— Header ———
   const title = h('strong', { className: 'mesh-title' });
   title.dataset.meshTitle = '';
-  const undo = button('↶', () => model.undo(), 'Annuler (Ctrl+Z)', { meshUndo: '' });
-  const redo = button('↷', () => model.redo(), 'Rétablir (Ctrl+Y)', { meshRedo: '' });
+  // Annuler / Rétablir and the way back to the room are the Lab's header (docs/41 § 3.2): the
+  // atelier is a layout of the same window, its asset's history takes the header's arrows.
+  const history = {
+    undo: () => model.undo(),
+    redo: () => model.redo(),
+    get canUndo() { return model.canUndo; },
+    get canRedo() { return model.canRedo; },
+    get undoLabel() { return model.undoLabel; },
+    get redoLabel() { return model.redoLabel; },
+  };
   const fileInput = h('input', { type: 'file', accept: '.glb,model/gltf-binary', hidden: true });
   const header = h('header', { className: 'mesh-header' },
-    h('span', { className: 'mesh-brand', textContent: 'Meshs' }), title,
+    h('span', { className: 'mesh-brand', textContent: 'Asset' }), title,
     button('Nouveau', () => void confirmLeave().then(ok => { if (ok) { model.create(); viewport.frame(); } }), 'Nouvel asset vide', { meshNew: '' }),
     button('Enregistrer', () => void save(), 'Enregistrer une révision dans « Mes créations » (Ctrl+S)', { meshSave: '' }),
     button('Publier', () => void publish(), 'Compiler et ajouter au catalogue « Mes modèles » de la salle', { meshPublish: '' }),
     button('Importer GLB', () => fileInput.click(), 'Ouvrir un GLB (Blender, autre outil) comme nouvel asset éditable', { meshImport: '' }),
     button('Exporter GLB', () => void exportGlb(), 'Exporter l’arborescence pour Blender (source éditable incluse)', { meshExport: '' }),
-    undo, redo,
-    button('Fermer', () => void setOn(false), 'Revenir à « Construire » : la salle est intacte', { meshClose: '' }),
     fileInput);
 
   // ——— Modes ———
@@ -144,10 +150,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     title.textContent = `${asset.label} · r${asset.revision}${model.dirty ? ' •' : ''}`;
     title.title = model.dirty ? 'Modifications non enregistrées' : 'Enregistré';
     dock.dataset.dirty = String(model.dirty);
-    undo.disabled = !model.canUndo;
-    redo.disabled = !model.canRedo;
-    undo.title = model.undoLabel ? `Annuler : ${model.undoLabel} (Ctrl+Z)` : 'Annuler (Ctrl+Z)';
-    redo.title = model.redoLabel ? `Rétablir : ${model.redoLabel} (Ctrl+Y)` : 'Rétablir (Ctrl+Y)';
+    if (on) editor.drawHistory();
   }
   viewport.onStats(() => drawStatus());
 
@@ -400,6 +403,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       shell.dataset.meshes = 'on';
       // The room's selection and shortcuts rest while the atelier is open.
       editor.select(undefined);
+      editor.setHistoryOwner(history);
       // The colours of the room being edited: the palette of « Peinture » (docs/53 § 7.5).
       model.palette = levelPalette(editor.document);
       // The palette the author fixes here is the room's (v52): one step of the room's history.
@@ -433,6 +437,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     void keeper.flush();
     viewport.close();
     leased = undefined;
+    editor.setHistoryOwner(undefined);
     toggle.setAttribute('aria-pressed', 'false');
     dock.hidden = true;
     delete shell.dataset.meshes;

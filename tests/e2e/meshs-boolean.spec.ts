@@ -44,7 +44,7 @@ test('Meshs : Différence, Intersection en gardant l’outil, refus d’un seul 
   expect(carved).not.toBe(both);
 
   // One step: undone, both are back.
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(nodes).toHaveCount(2);
   await expect(status).toHaveAttribute('data-triangles', String(both));
 
