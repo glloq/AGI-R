@@ -42,11 +42,16 @@ describe('téléportation cachée entre deux conduits (PL-11)', () => {
     expect(checkFloorPlan(plan([[1, 2], [3, 2], [3, -1], [5, -1]])).join(' ')).toMatch(/aucun endroit/);
     // Same length, but turning the other way at its end.
     expect(checkFloorPlan(plan([[1, -2], [3, -2], [3, 0], [1, 0]])).join(' ')).toMatch(/aucun endroit/);
-    // Two rooms with different floors under the two places: the jump would show.
+    // Two rooms with different floors: allowed since PL-10c (a duct has its own metal floor);
+    // two ducts of different looks are not.
     const split = plan(turned);
     const right = { ...split.rooms[0]!, id: 'droite', label: 'Droite', x: 0, width: 6, floor: { material: 'checker' as const } };
     const floors = floorPlanSchema.parse({ ...split, rooms: [{ ...split.rooms[0]!, width: 6 }, right] });
-    expect(checkFloorPlan(floors).join(' ')).toMatch(/sol ou de murs différents/);
+    expect(checkFloorPlan(floors).join(' ')).not.toMatch(/différent/);
+    const looks = floorPlanSchema.parse({ ...floors, ducts: floors.ducts.map((duct, index) => index ? { ...duct, look: 'rust' as const } : duct) });
+    expect(checkFloorPlan(looks).join(' ')).toMatch(/d’aspect différent/);
+    const lit = floorPlanSchema.parse({ ...floors, ducts: floors.ducts.map((duct, index) => index ? { ...duct, light: true } : duct) });
+    expect(checkFloorPlan(lit).join(' ')).toMatch(/d’aspect différent/);
     // A 45 cm duct and a 34 cm one: the jump would show.
     const mixed = plan(turned);
     expect(checkFloorPlan({ ...mixed, ducts: [mixed.ducts[0]!, { ...mixed.ducts[1]!, height: 0.45 }] }).join(' ')).toMatch(/hauteurs différentes/);

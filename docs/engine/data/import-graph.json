@@ -1,7 +1,7 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 546,
- "lines": 126641,
+ "lines": 126760,
  "edges": {
   "static": 1660,
   "type": 543,
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 141,
-   "lines": 43731
+   "lines": 43801
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 201,
-   "lines": 34975
+   "lines": 35024
   },
   {
    "folder": "core",
@@ -263,7 +263,7 @@
   },
   {
    "file": "apps/object-panel.ts",
-   "lines": 1495,
+   "lines": 1513,
    "fanOut": 28,
    "fanIn": 1
   },
@@ -275,7 +275,7 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1318,
+   "lines": 1325,
    "fanOut": 18,
    "fanIn": 55
   },
@@ -292,16 +292,16 @@
    "fanIn": 1
   },
   {
-   "file": "content/floor-plan.ts",
-   "lines": 1180,
-   "fanOut": 5,
-   "fanIn": 16
-  },
-  {
    "file": "apps/floor-plan-dialog.ts",
-   "lines": 1136,
+   "lines": 1183,
    "fanOut": 16,
    "fanIn": 1
+  },
+  {
+   "file": "content/floor-plan.ts",
+   "lines": 1174,
+   "fanOut": 5,
+   "fanIn": 16
   },
   {
    "file": "runtime/animation/engine.ts",
@@ -660,7 +660,7 @@
  "reach": {
   "game": {
    "modules": 186,
-   "lines": 38780,
+   "lines": 38787,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -853,7 +853,7 @@
   },
   "player": {
    "modules": 187,
-   "lines": 40437,
+   "lines": 40477,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1047,7 +1047,7 @@
   },
   "lab": {
    "modules": 197,
-   "lines": 42596,
+   "lines": 42649,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1251,7 +1251,7 @@
   },
   "studio2d": {
    "modules": 78,
-   "lines": 18090,
+   "lines": 18105,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1336,7 +1336,7 @@
   },
   "benchmark": {
    "modules": 171,
-   "lines": 37618,
+   "lines": 37625,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1514,7 +1514,7 @@
   },
   "session": {
    "modules": 166,
-   "lines": 36831,
+   "lines": 36838,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",

@@ -259,12 +259,6 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
     portalIds.add(portal.id);
     const place = portalPlacement(plan.ducts, portal);
     if ('reason' in place) problems.push(`La téléportation ${index + 1} ${place.reason}`);
-    else {
-      // The duct has no floor of its own, and past its bends the room shows: the rooms around both
-      // places must have the same floor and walls.
-      const [a, b] = [roomAt(plan, ...place.from.centre), roomAt(plan, ...place.to.centre)];
-      if (a && b && JSON.stringify([a.floor, a.walls]) !== JSON.stringify([b.floor, b.walls])) problems.push(`La téléportation ${index + 1} relie deux conduits dans des pièces de sol ou de murs différents (« ${a.label} », « ${b.label} ») : le saut se verrait. Donnez le même sol et les mêmes murs aux deux pièces.`);
-    }
   });
   const lampIds = new Set<string>();
   plan.lamps.forEach((lamp, index) => {

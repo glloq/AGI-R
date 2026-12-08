@@ -22,7 +22,7 @@ const ROOM_MECHANISMS_OPEN = 24;
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
 import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, planLamps, restyleDoor, roomRaise, ROOM_RAISES, type LampLook } from '../content/floor-plan';
 import { PILLAR_LOOKS, ROOM_THEMES, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
-import { DUCT_ELEVATIONS, DUCT_HEIGHTS, ductElevation, ductHeight } from '../content/floor-plan-ducts';
+import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductElevation, ductFit, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
 import { setDuctLayout } from '../content/floor-plan-ops';
 import { lampPicker } from './plan/lamp-picker';
@@ -833,11 +833,15 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     }
     if (element.kind === 'duct') {
       const duct = plan.ducts.find(item => item.id === element.id)!;
-      const height = el('select', {});
+      // Free inside height in cm (PL-10c), with the usual values offered.
+      const height = el('input', { type: 'number', min: '23', max: '150', step: '1', value: String(Math.round(ductHeight(duct) * 100)) });
       height.dataset.planDuctHeight = '';
-      for (const value of DUCT_HEIGHTS) height.add(new Option(`${Math.round(value * 100)} cm${value === DUCT_HEIGHTS[0] ? ' (replié)' : ' (debout)'}`, String(value), false, ductHeight(duct) === value));
+      const heights = el('datalist', {});
+      heights.id = `inspector-duct-heights-${duct.id}`;
+      for (const value of DUCT_HEIGHTS) heights.append(new Option(String(Math.round(value * 100))));
+      height.setAttribute('list', heights.id);
       height.onchange = () => commitPlan(current => {
-        const next = setDuctLayout(current, duct.id, { height: Number(height.value) });
+        const next = setDuctLayout(current, duct.id, { height: clampDuctHeight(height.valueAsNumber) });
         if ('reason' in next) throw new Error(next.reason);
         return next.plan;
       }, 'Hauteur du conduit changée');
@@ -862,7 +866,21 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         }) }), 'Trappe du conduit changée');
         return el('label', { className: 'inline' }, box, ` ${label}`);
       };
-      section.append(field('Hauteur intérieure', height), field('Posé à', laid), hatch(0, 'Trappe au départ'), hatch(1, 'Trappe à l’arrivée'));
+      const dress = el('select', {});
+      dress.dataset.planDuctLook = '';
+      for (const [id, info] of Object.entries(DUCT_LOOKS)) dress.add(new Option(info.label, id, false, ductLook(duct) === id));
+      const restyle = (patch: { look?: DuctLook; light?: boolean }, what: string) => commitPlan(current => ({ ...current, ducts: current.ducts.map(item => {
+        if (item.id !== duct.id) return item;
+        const next = { ...item, ...patch };
+        if (next.look === 'alu') delete next.look;
+        if (!next.light) delete next.light;
+        return next;
+      }) }), what);
+      dress.onchange = () => restyle({ look: dress.value as DuctLook }, 'Habillage du conduit changé');
+      const glow = el('input', { type: 'checkbox', checked: Boolean(duct.light) });
+      glow.dataset.planDuctLight = '';
+      glow.onchange = () => restyle({ light: glow.checked }, 'Lumière du conduit changée');
+      section.append(field('Hauteur intérieure (cm)', height), heights, el('p', { className: 'hint' }, DUCT_FIT_TEXT[ductFit(ductHeight(duct))]), field('Posé à', laid), field('Habillage', dress), el('label', { className: 'inline' }, glow, ' Lumière'), hatch(0, 'Trappe au départ'), hatch(1, 'Trappe à l’arrivée'));
     }
     if (element.kind === 'portal') {
       const jump = plan.portals.find(item => item.id === element.id)!;
