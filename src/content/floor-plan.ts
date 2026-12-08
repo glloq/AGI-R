@@ -192,7 +192,10 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
       problems.push(`${name} n’est pas sur un mur.`);
       return;
     }
-    if (door.kind !== 'arch' && door.height > plan.height - 0.05) problems.push(`${name} est plus haute que les murs (${plan.height} m).`);
+    const base = doorBase(door, segments);
+    if (door.kind !== 'arch' && base + door.height > plan.height - 0.05) problems.push(base > EPS
+      ? `${name}, posée sur un sol surélevé de ${Math.round(base * 100)} cm, dépasse le haut des murs (${plan.height} m) : baissez-la.`
+      : `${name} est plus haute que les murs (${plan.height} m).`);
     const pieces = segments.filter(item => item.door === door);
     const covered = pieces.reduce((sum, item) => sum + item.to - item.from, 0);
     const outside = pieces.filter(item => !item.before || !item.after);
@@ -219,6 +222,21 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
     else if (plan.partitions.some(partition => partitionBoxes(plan, partition, segments).some(box => overlaps(box, { x: pillar.x - half, z: pillar.z - half, width: pillar.size, depth: pillar.size }))))
       problems.push(`Le pilier ${index + 1} touche un mur intérieur.`);
   });
+  // The way up to a raised opening lies in the lower room, clear of its walls, pillars and interior walls.
+  const solidGround = [
+    ...plan.pillars.map(pillar => ({ x: pillar.x - pillar.size / 2, z: pillar.z - pillar.size / 2, width: pillar.size, depth: pillar.size })),
+    ...plan.partitions.flatMap(partition => partitionBoxes(plan, partition, segments)),
+  ];
+  for (const climb of doorClimbs(plan, segments)) {
+    const index = plan.doors.indexOf(climb.door) + 1;
+    for (const step of climb.steps) {
+      const { rect } = step;
+      const inside = [[0.01, 0.01], [0.99, 0.01], [0.01, 0.99], [0.99, 0.99], [0.5, 0.5]].every(([a, b]) => roomAt(plan, rect.x + rect.width * a!, rect.z + rect.depth * b!) === step.room);
+      const run = Math.round((step.slope[1] === 'x' ? rect.width : rect.depth) * 100);
+      if (!inside) problems.push(`La porte ${index} n’a pas la place de sa ${step.stairs ? 'volée de marches' : 'rampe'} dans « ${step.room.label} » : il faut ${run} cm devant elle.`);
+      else if (solidGround.some(item => overlaps(item, rect))) problems.push(`La ${step.stairs ? 'volée de marches' : 'rampe'} de la porte ${index} touche un pilier ou un mur intérieur.`);
+    }
+  }
   const partitionIds = new Set<string>();
   plan.partitions.forEach((partition, index) => {
     if (partitionIds.has(partition.id)) problems.push(`Deux murs intérieurs portent l’identifiant « ${partition.id} ».`);
@@ -231,7 +249,9 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
     if (ductIds.has(duct.id)) problems.push(`Deux conduits portent l’identifiant « ${duct.id} ».`);
     ductIds.add(duct.id);
     const problem = ductProblem(duct, ductSurroundings(plan, segments));
+    const raised = plan.rooms.find(room => roomRaise(room) > EPS && ductGround(duct).some(rect => roomRects(room).some(part => overlaps(part, rect))));
     if (problem) problems.push(`Le conduit ${index + 1} ${problem}`);
+    else if (raised) problems.push(`Le conduit ${index + 1} passe dans « ${raised.label} », dont le sol est surélevé : un conduit reste dans les pièces au sol.`);
     else if (plan.ducts.slice(0, index).some(other => ductGround(other).some(a => ductGround(duct).some(b => overlaps(a, b))))) problems.push(`Le conduit ${index + 1} croise un autre conduit.`);
   });
   const portalIds = new Set<string>();
@@ -265,7 +285,7 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
 const floorId = (roomId: string, index: number) => (index ? `plan-floor-${roomId}-p${index + 1}` : `plan-floor-${roomId}`);
 
 /** Whether an opening has a lintel above it (an arch goes up to the ceiling). */
-const hasLintel = (plan: FloorPlan, door: PlanDoor) => door.kind !== 'arch' && door.height < plan.height - 0.01;
+const hasLintel = (plan: FloorPlan, door: PlanDoor, base = 0) => door.kind !== 'arch' && base + door.height < plan.height - 0.01;
 /** Whether an opening has a leaf that opens on a signal. */
 const hasLeaf = isLeaf;
 
@@ -282,16 +302,75 @@ export function ductSurroundings(plan: FloorPlan, segments: readonly Segment[] =
   };
 }
 
+/** Height of a room's floor (PL-10b-3, a raised floor), 0 when it is not raised. */
+export const roomRaise = (room?: { readonly raise?: number | undefined }) => room?.raise ?? 0;
+/** The heights a room's floor may be raised to (m). */
+export const ROOM_RAISES = [0, 0.15, 0.3, 0.5, 0.75, 1] as const;
+/** Ways up to a raised opening: a ramp up to 30 cm (30 cm a metre), stairs above (50 cm a metre). */
+const CLIMB = { ramp: 0.3, rampSlope: 0.3, stairsSlope: 0.5 } as const;
+
+/** Height of the sill of an opening: the floor of the higher of its two rooms. */
+export function doorBase(door: PlanDoor, segments: readonly Segment[]) {
+  let base = 0;
+  for (const item of segments) if (item.door === door) base = Math.max(base, roomRaise(item.before), roomRaise(item.after));
+  return base;
+}
+
+/** What fills an opening under its sill, and the way up from each lower room. */
+export interface DoorClimb {
+  readonly door: PlanDoor;
+  readonly base: number;
+  readonly sill?: { readonly rect: Rect; readonly room: PlanRoom };
+  readonly steps: readonly { readonly rect: Rect; readonly slope: '+x' | '-x' | '+z' | '-z'; readonly stairs: boolean; readonly bottom: number; readonly room: PlanRoom; readonly side: 0 | 1 }[];
+}
+
+/**
+ * The climbs of the plan's openings between floors of different heights (PL-10b-3): a sill under
+ * the opening up to the higher floor, and in each lower room a ramp (up to 30 cm) or stairs in
+ * front of it, as wide as the opening, rising towards it.
+ */
+export function doorClimbs(plan: FloorPlan, segments: readonly Segment[] = planSegments(plan)): DoorClimb[] {
+  const climbs: DoorClimb[] = [];
+  for (const door of plan.doors) {
+    const pieces = segments.filter(item => item.door === door);
+    if (!pieces.length) continue;
+    const base = doorBase(door, segments);
+    if (base <= EPS) continue;
+    const first = pieces[0]!;
+    const from = Math.min(...pieces.map(item => item.from));
+    const to = Math.max(...pieces.map(item => item.to));
+    const half = plan.wall / 2;
+    const higher = [first.before, first.after].filter(Boolean).sort((a, b) => roomRaise(b) - roomRaise(a))[0]!;
+    const across = (low: number, high: number): Rect => first.axis === 'x'
+      ? { x: round(from), z: round(low), width: round(to - from), depth: round(high - low) }
+      : { x: round(low), z: round(from), width: round(high - low), depth: round(to - from) };
+    const steps: DoorClimb['steps'][number][] = [];
+    ([first.before, first.after] as const).forEach((room, side) => {
+      if (!room || roomRaise(room) >= base - EPS) return;
+      const rise = base - roomRaise(room);
+      const stairs = rise > CLIMB.ramp + EPS;
+      const run = Math.ceil(rise / (stairs ? CLIMB.stairsSlope : CLIMB.rampSlope) / 0.05 - EPS) * 0.05;
+      // `before` is on the smaller side of the wall: its steps run down towards smaller values.
+      const rect = side === 0 ? across(first.line - half - run, first.line - half) : across(first.line + half, first.line + half + run);
+      const axis = first.axis === 'x' ? 'z' : 'x';
+      steps.push({ rect, slope: `${side === 0 ? '+' : '-'}${axis}` as '+x', stairs, bottom: roomRaise(room), room, side: side as 0 | 1 });
+    });
+    climbs.push({ door, base, sill: { rect: across(first.line - half, first.line + half), room: higher }, steps });
+  }
+  return climbs;
+}
+
 function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const openings = segments.filter(item => item.kind === 'door');
-  const lintels = openings.filter(item => hasLintel(plan, item.door!)).length;
+  const lintels = openings.filter(item => hasLintel(plan, item.door!, doorBase(item.door!, segments))).length;
+  const climbs = doorClimbs(plan, segments).reduce((sum, climb) => sum + 1 + climb.steps.length, 0);
   const leaves = new Set(openings.filter(item => hasLeaf(item.door!) || (item.door!.kind === 'crawl' && leadsNowhere(plan, item.door!, segments))).map(item => item.door!.id)).size;
   const zones = plan.doors.filter(door => hasLeaf(door) && door.auto && !leadsNowhere(plan, door, segments)).length;
   const partitions = plan.partitions.reduce((sum, partition) => sum + partitionBoxes(plan, partition, segments).length, 0);
   return plan.rooms.reduce((sum, room) => sum + roomRects(room).length * 2, 0) + segments.filter(item => item.kind === 'wall').length + lintels + leaves +
     plan.pillars.length + roomLights(plan).length + zones + partitions +
     (plan.ducts.length ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, ductSurroundings(plan, segments)).length, 0) : 0) +
-    plan.portals.reduce((sum, portal) => sum + (portal.both ? 2 : 1), 0);
+    plan.portals.reduce((sum, portal) => sum + (portal.both ? 2 : 1), 0) + climbs;
 }
 
 /** Whether two rectangles overlap (touching is not overlapping). */
@@ -475,7 +554,8 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
       const part = index ? ` (${index + 1})` : '';
       entities.push({
         id: floorId(room.id, index), label: `Sol · ${room.label}${part}`, structure: 'floor', solid: true,
-        position: [centre[0], -SLAB / 2, centre[2]], size: [item.width, SLAB, item.depth],
+        // A raised floor (PL-10b-3) is the same slab, thicker: its top at the room's height.
+        position: [centre[0], round((roomRaise(room) - SLAB) / 2), centre[2]], size: [item.width, round(SLAB + roomRaise(room)), item.depth],
         color: colourOf(room.floor, '#6f7a80'), surface: finishOf(room.floor),
       } as Entity, {
         id: index ? `plan-ceiling-${room.id}-p${index + 1}` : `plan-ceiling-${room.id}`, label: `Plafond · ${room.label}${part}`, structure: 'ceiling', solid: true, castShadow: false,
@@ -498,13 +578,14 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
         position, size, color: colourOf((segment.before ?? segment.after)!.walls, '#b9b4aa'),
         surface: wallSurface(plan, position, size),
       } as Entity);
-    } else if (hasLintel(plan, segment.door!)) {
+    } else if (hasLintel(plan, segment.door!, doorBase(segment.door!, segments))) {
       const door = segment.door!;
+      const top = doorBase(door, segments) + door.height;
       const middle = (segment.from + segment.to) / 2;
-      const y = (door.height + height) / 2;
+      const y = (top + height) / 2;
       const position: Vec3 = segment.axis === 'x' ? [middle, y, segment.line] : [segment.line, y, middle];
       const length = segment.to - segment.from;
-      const size: Vec3 = segment.axis === 'x' ? [length, height - door.height, wall] : [wall, height - door.height, length];
+      const size: Vec3 = segment.axis === 'x' ? [length, height - top, wall] : [wall, height - top, length];
       const surface = wallSurface(plan, position, size);
       entities.push({
         id: `plan-lintel-${door.id}`, label: `Linteau · ${[segment.before, segment.after].filter(Boolean).map(room => room!.label).join(' / ')}`, structure: 'lintel', solid: true,
@@ -538,7 +619,7 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
     const look = DOOR_LOOK_SPECS[doorLook(door, true)!];
     entities.push({
       id: `plan-door-${door.id}`, label: `${look.label} condamnée · ${room?.label ?? '?'}`, structure: 'door', solid: true,
-      position: first.axis === 'x' ? [middle, door.height / 2, first.line] : [first.line, door.height / 2, middle],
+      position: first.axis === 'x' ? [middle, round(doorBase(door, segments) + door.height / 2), first.line] : [first.line, round(doorBase(door, segments) + door.height / 2), middle],
       size: first.axis === 'x' ? [to - from, door.height, thickness] : [thickness, door.height, to - from],
       ...looked(look.model, first), color: kitColors[look.model] ?? '#d8822e',
     } as Entity);
@@ -553,7 +634,8 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
     const to = Math.max(...pieces.map(item => item.to));
     const middle = (from + to) / 2;
     const thickness = Math.max(0.04, wall * 0.4);
-    const position: Vec3 = first.axis === 'x' ? [middle, door.height / 2, first.line] : [first.line, door.height / 2, middle];
+    const centre = round(doorBase(door, segments) + door.height / 2);
+    const position: Vec3 = first.axis === 'x' ? [middle, centre, first.line] : [first.line, centre, middle];
     const size: Vec3 = first.axis === 'x' ? [to - from, door.height, thickness] : [thickness, door.height, to - from];
     const slide = (to - from) * 0.95;
     const travel: Vec3 = door.kind === 'door' ? [0, door.height * 0.95, 0] : first.axis === 'x' ? [slide, 0, 0] : [0, 0, slide];
@@ -588,6 +670,25 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
       ...(shape.model ? { model: shape.model } : { surface: finishOf(room?.walls ?? EXTERIOR) }),
     } as Entity);
   }
+  // Openings between floors of different heights (PL-10b-3): a sill, and the way up from below.
+  for (const climb of doorClimbs(plan, segments)) {
+    const { door, base, sill } = climb;
+    if (sill) {
+      entities.push({
+        id: `plan-sill-${door.id}`, label: `Seuil · porte ${door.id}`, structure: 'floor', solid: true,
+        position: [round(sill.rect.x + sill.rect.width / 2), round(base / 2), round(sill.rect.z + sill.rect.depth / 2)], size: [sill.rect.width, base, sill.rect.depth],
+        color: colourOf(sill.room.floor, '#6f7a80'), surface: finishOf(sill.room.floor),
+      } as Entity);
+    }
+    for (const step of climb.steps) {
+      const rise = round(base - step.bottom);
+      entities.push({
+        id: `plan-step-${door.id}-${step.side + 1}`, label: `${step.stairs ? 'Marches' : 'Rampe'} · porte ${door.id} · ${step.room.label}`,
+        structure: 'floor', solid: false, shape: step.stairs ? 'stairs' : 'ramp', slope: step.slope, color: colourOf(step.room.floor, '#8a9aa3'),
+        position: [round(step.rect.x + step.rect.width / 2), round(step.bottom + rise / 2), round(step.rect.z + step.rect.depth / 2)], size: [step.rect.width, rise, step.rect.depth],
+      } as Entity);
+    }
+  }
   // Ventilation ducts (PL-10): walls, roof, hatches and the volume that keeps R-01 folded up.
   if (plan.ducts.length) {
     const around = ductSurroundings(plan, segments);
@@ -601,7 +702,8 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
     const place = doorPlacement(plan, door);
     if (!place) continue;
     const middle = (place.from + place.to) / 2;
-    const position: Vec3 = place.axis === 'x' ? [middle, door.height / 2, place.line] : [place.line, door.height / 2, middle];
+    const centre = round(doorBase(door, segments) + door.height / 2);
+    const position: Vec3 = place.axis === 'x' ? [middle, centre, place.line] : [place.line, centre, middle];
     const size: Vec3 = place.axis === 'x' ? [door.width, door.height, APPROACH * 2] : [APPROACH * 2, door.height, door.width];
     entities.push({
       id: `plan-zone-${door.id}`, label: `Approche · porte ${door.id}`, structure: 'trigger', solid: false,
@@ -774,7 +876,7 @@ function startOf(plan: FloorPlan): Vec3 {
       }
     }
   }
-  return [round(best[0]), 0, round(best[1])];
+  return [round(best[0]), roomRaise(room), round(best[1])];
 }
 
 /** Ambience level of a plan that sets none: the standard light. */
@@ -825,13 +927,20 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   });
   const ids = new Set([...structure.map(entity => entity.id), ...room.entities.filter(entity => !entity.structure).map(entity => entity.id)]);
   // Content resting on a floor (or hanging from a wall) that the new plan removes is set free.
+  // Content on the floor of a room whose floor goes up or down (PL-10b-3) goes with it.
+  const before = room.floorPlan ? floorPlanSchema.parse(room.floorPlan) : undefined;
+  const shift = (x: number, z: number) => roomRaise(roomAt(plan, x, z)) - (before ? roomRaise(roomAt(before, x, z)) : 0);
   const kept = room.entities.filter(entity => !entity.structure).map(entity => {
-    if (!entity.parent || ids.has(entity.parent)) return entity;
-    const free = { ...entity };
+    const lift = entity.parent ? 0 : shift(entity.position[0], entity.position[2]);
+    const resting = Math.abs(lift) > EPS && entity.position[1] - entity.size[1] / 2 <= roomRaise(before && roomAt(before, entity.position[0], entity.position[2])) + 0.05;
+    const moved = resting ? { ...entity, position: [entity.position[0], round(entity.position[1] + lift), entity.position[2]] as Vec3 } : entity;
+    if (!moved.parent || ids.has(moved.parent)) return moved;
+    const free = { ...moved };
     delete free.parent;
     return free;
   });
   const inside = roomAt(plan, room.spawn[0], room.spawn[2]) && !blockedAt(plan, room.spawn[0], room.spawn[2], 0.2);
+  const spawn: Vec3 = inside ? [room.spawn[0], round(room.spawn[1] + shift(room.spawn[0], room.spawn[2])), room.spawn[2]] : startOf(plan);
   // Wires to a door that the plan no longer has (now a passage, or removed) go with it; the
   // approach wires are rebuilt, except for a door the author drives with a signal of their own.
   // A door that now leads nowhere has no mechanism: what was wired to it goes too.
@@ -844,7 +953,7 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   const ducted = (entity: Entity) => (entity.mechanism?.type === 'zone' && entity.mechanism.duct === true) || entity.mechanism?.type === 'teleport';
   const entities = [...structure.filter(entity => entity.structure !== 'trigger' || used.has(entity.id) || ducted(entity)), ...kept];
   const lighting = plan.ambience ? planLighting(plan.ambience.level, room.lighting) : room.lighting;
-  return currentRoomSchema.parse({ ...room, spawn: inside ? room.spawn : startOf(plan), entities, links: [...authored, ...approach], lighting, floorPlan: plan });
+  return currentRoomSchema.parse({ ...room, spawn, entities, links: [...authored, ...approach], lighting, floorPlan: plan });
 }
 
 /**

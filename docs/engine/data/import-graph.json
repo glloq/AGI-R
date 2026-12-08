@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 545,
- "lines": 126287,
+ "modules": 546,
+ "lines": 126482,
  "edges": {
-  "static": 1658,
-  "type": 542,
-  "dynamic": 228
+  "static": 1660,
+  "type": 543,
+  "dynamic": 229
  },
  "folders": [
   {
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 141,
-   "lines": 43692
+   "lines": 43719
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 200,
-   "lines": 34660
+   "modules": 201,
+   "lines": 34828
   },
   {
    "folder": "core",
@@ -263,7 +263,7 @@
   },
   {
    "file": "apps/object-panel.ts",
-   "lines": 1486,
+   "lines": 1495,
    "fanOut": 28,
    "fanIn": 1
   },
@@ -275,7 +275,7 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1313,
+   "lines": 1318,
    "fanOut": 18,
    "fanIn": 55
   },
@@ -292,16 +292,16 @@
    "fanIn": 1
   },
   {
-   "file": "apps/floor-plan-dialog.ts",
-   "lines": 1127,
-   "fanOut": 16,
-   "fanIn": 1
-  },
-  {
    "file": "content/floor-plan.ts",
-   "lines": 1045,
+   "lines": 1154,
    "fanOut": 5,
    "fanIn": 16
+  },
+  {
+   "file": "apps/floor-plan-dialog.ts",
+   "lines": 1136,
+   "fanOut": 16,
+   "fanIn": 1
   },
   {
    "file": "runtime/animation/engine.ts",
@@ -577,6 +577,7 @@
   "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
   "content/lab-catalog.ts ⇢ content/push-lab.ts",
   "content/lab-catalog.ts ⇢ content/raised-duct-lab.ts",
+  "content/lab-catalog.ts ⇢ content/raised-floor-lab.ts",
   "content/lab-catalog.ts ⇢ content/reactions-lab.ts",
   "content/lab-catalog.ts ⇢ content/robot-arm-lab.ts",
   "content/lab-catalog.ts ⇢ content/robot-modes-lab.ts",
@@ -659,7 +660,7 @@
  "reach": {
   "game": {
    "modules": 186,
-   "lines": 38775,
+   "lines": 38780,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -852,7 +853,7 @@
   },
   "player": {
    "modules": 187,
-   "lines": 40181,
+   "lines": 40295,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1046,7 +1047,7 @@
   },
   "lab": {
    "modules": 197,
-   "lines": 42330,
+   "lines": 42454,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1250,7 +1251,7 @@
   },
   "studio2d": {
    "modules": 78,
-   "lines": 18075,
+   "lines": 18090,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1335,7 +1336,7 @@
   },
   "benchmark": {
    "modules": 171,
-   "lines": 37611,
+   "lines": 37618,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1513,7 +1514,7 @@
   },
   "session": {
    "modules": 166,
-   "lines": 36826,
+   "lines": 36831,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -8173,6 +8174,10 @@
      "kind": "dynamic"
     },
     {
+     "to": "content/raised-floor-lab.ts",
+     "kind": "dynamic"
+    },
+    {
      "to": "content/floor-lines-lab.ts",
      "kind": "dynamic"
     },
@@ -9148,6 +9153,23 @@
   },
   {
    "file": "content/raised-duct-lab.ts",
+   "imports": [
+    {
+     "to": "content/demos/demo-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-data.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/raised-floor-lab.ts",
    "imports": [
     {
      "to": "content/demos/demo-kit.ts",

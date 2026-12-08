@@ -1,5 +1,20 @@
 # État du prototype AGI-R
 
+## Plan 2D : sol de pièce surélevé (lot PL-10b-3a, schéma v67) (2026-12-08)
+
+Branche `claude/project-thread-hjje55`, base `main` `7d0bd54`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Schéma v67** (`toV67` sans changement du document) : `rooms[].raise` optionnel (0,05 à 1 m). Les 18 salles JSON passent en v67, le paquet du jeu est régénéré.
+- **Génération** : la dalle du sol monte jusqu'à la hauteur de la pièce. Une ouverture vers une pièce plus basse prend un seuil (`plan-sill-<porte>`) ; son battant, son linteau et son volume d'approche se posent dessus ; dans chaque pièce plus basse, une rampe (jusqu'à 30 cm) ou des marches (`plan-step-<porte>-<n>`, modèle du kit), larges comme l'ouverture. Refus : porte qui dépasse alors le haut des murs, marches sans la place ou sur un pilier ou un mur intérieur, conduit dans une pièce surélevée (lot 3b).
+- **« Appliquer »** : ce qui est posé au sol d'une pièce dont le sol change monte ou descend avec lui (pas ce qui est accroché plus haut), le départ de R-01 aussi.
+- **Plan** : « Sol à … » dans la barre d'une pièce ; hauteur affichée sous son nom ; rampes et marches des portes dessinées. **Inspecteur 3D** : « Sol » dans la section « Plan d'étage » d'un sol ou d'un mur. Seuils et marches mènent à leur ouverture (`planElementOf`).
+- **Scène** `sols-sureleves` : hall au sol, estrade à 30 cm (rampe), contrôle à 75 cm (marches et porte).
+- **Budget du jeu** : 411,7 ko gz, inchangé. **Mesure** : pas de nouvelle mesure d'images/s (un seuil et une rampe du kit par ouverture concernée).
+- **Vérifications** : unitaires 3 544 réussis, 2 ignorés ; typecheck, lint, imports, build, budget ; navigateur, suite complète à 3 workers : 344 sur 345 en 24,8 min, l'échec (`floor-plan-ducts.spec.ts:90`, point de passage manqué sous charge, scène sans sol surélevé) réussi deux fois rejoué seul. Nouveaux : `tests/floor-plan-raise.test.ts` (5), `tests/e2e/floor-plan-raise.spec.ts` (1).
+- **Suite** : PL-10b-3b (conduit sous un sol surélevé, trappe de plancher), puis PL-10c (réponses du concepteur : hauteur libre 23 cm à 1,5 m, flèche à tirer, thèmes métalliques des conduits avec ou sans lumière).
+
 ## Plan 2D : conduits posés en hauteur (lot PL-10b-2, schéma v66) (2026-12-08)
 
 Branche `claude/project-thread-hjje55`, base `main` `913ba3a`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b.

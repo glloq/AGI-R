@@ -78,7 +78,8 @@ Découpage :
 |---|---|
 | **PL-10b-1** | ✅ Livré (schéma v65) : hauteur intérieure par conduit : 34 cm (R-01 replié, défaut) ou 45 cm (R-01 debout passe). Le passage bas du mur suit. Barre du conduit et outil. |
 | **PL-10b-2** | ✅ Livré (schéma v66) : conduit posé à 25, 50, 75 cm ou 1 m (`ducts[].elevation`), sur un socle plein ; un seuil remplit le passage bas sous lui, qui s'ouvre jusqu'au toit. À chaque bouche, une rampe (jusqu'à 30 cm, pente 30 %) ou des marches (au-delà, 50 cm par mètre), longues de la montée divisée par la pente ; refus si elles n'ont pas la place dans la pièce. Choix « Posé à » dans l'outil, la barre du conduit et l'inspecteur 3D. Scène `conduits-sureleves`. Une téléportation demande deux conduits posés à la même hauteur. |
-| **PL-10b-3** | Plancher surélevé d'une pièce (hauteur réglable), rampe ou escalier généré aux portes vers les pièces plus basses ; un conduit peut passer dessous et déboucher par une **trappe de plancher** (actif `floor-hatch`, ouverte sur un signal), avec une rampe sous la trappe. |
+| **PL-10b-3a** | ✅ Livré (schéma v67) : sol d'une pièce surélevé (`rooms[].raise`, 15, 30, 50, 75 cm ou 1 m) : la dalle monte ; chaque ouverture vers une pièce plus basse prend un seuil à la hauteur du sol le plus haut (battant, linteau et volume d'approche posés dessus) et, dans la pièce basse, une rampe (jusqu'à 30 cm) ou des marches, larges comme l'ouverture. Refus : porte qui dépasse alors le haut des murs, marches sans la place ou sur un pilier, conduit dans une pièce surélevée (lot 3b). « Appliquer » monte avec le sol ce qui y est posé, et le départ de R-01. Barre de la pièce, inspecteur 3D (« Sol »), scène `sols-sureleves`. |
+| **PL-10b-3b** | Un conduit passe sous un sol surélevé et débouche par une **trappe de plancher** (actif `floor-hatch`, ouverte sur un signal), avec des marches sous la trappe. |
 
 La téléportation (PL-11) demande des conduits de même hauteur des deux côtés.
 

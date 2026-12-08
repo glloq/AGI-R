@@ -123,7 +123,7 @@ Le type d’ouverture courant (passage, porte, coulissante, arche, passage bas) 
 
 ### La barre contextuelle (à côté de la sélection)
 
-- **Pièce** : nom, thème (vignettes), « Appliquer ce thème à… » (puis clic sur d’autres pièces), supprimer.
+- **Pièce** : nom, thème (vignettes), « Appliquer ce thème à… » (puis clic sur d’autres pièces), hauteur du sol (« Sol à … », de 15 cm à 1 m : seuil sous ses ouvertures, rampe jusqu’à 30 cm ou marches au-delà dans la pièce plus basse, PL-10b-3), supprimer.
 - **Ouverture** : type (icônes), largeur, hauteur, supprimer.
 - **Mur** : position au centimètre, épaisseur (plus tard : type bas ou garde-corps), supprimer (fusion).
 

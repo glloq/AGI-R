@@ -26,7 +26,7 @@ export function planElementOf(plan: FloorPlan, entity: Pick<Entity, 'id' | 'posi
   if (exists(plan.pillars, pillar)) return { kind: 'pillar', id: pillar! };
   const partition = take(/^plan-partition-(.+)-\d+$/);
   if (exists(plan.partitions, partition)) return { kind: 'partition', id: partition! };
-  const door = take(/^plan-(?:door|lintel|zone)-(.+)$/);
+  const door = take(/^plan-(?:door|lintel|zone|sill)-(.+)$/) ?? take(/^plan-step-(.+)-\d$/);
   if (exists(plan.doors, door)) return { kind: 'door', id: door! };
   const portal = take(/^plan-portal-(.+?)(?:-back)?$/);
   if (exists(plan.portals, portal)) return { kind: 'portal', id: portal! };
