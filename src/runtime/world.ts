@@ -2249,6 +2249,15 @@ export class World {
     return true;
   }
 
+  /**
+   * Whether R-01 is in a ventilation duct (PL-10, docs/57 § 2.2): the session holds the robot
+   * view there. The duct is too low for the robot standing: the player folds it up (compact) to
+   * get in, and stands it up again after, as anywhere else.
+   */
+  get inDuct() {
+    return this.zones.some(zone => zone.mechanism?.type === 'zone' && zone.mechanism.duct && this.inZone(zone));
+  }
+
   /** Raises or lowers the neck by one step; raising needs free space above the robot. */
   private moveHead(direction: -1 | 1) {
     const previous = this.body.head;

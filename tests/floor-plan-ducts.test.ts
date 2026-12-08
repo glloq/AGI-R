@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest';
+import { applyFloorPlan, checkFloorPlan, floorPlanEntities, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
+import { DUCT } from '../src/content/floor-plan-ducts';
+import { interpretDuct } from '../src/content/floor-plan-ops';
+import { floorPlanSchema, ROOM_SCHEMA_VERSION, type Entity, type FloorPlan } from '../src/content/room';
+import { migrateRoom, roomSchema } from '../src/content/room-migrations';
+import { World } from '../src/runtime/world';
+
+/** Two rooms (x −3..3 and 3..7, z −2.5..2.5), a low passage of 60 × 50 cm at x = 3, z = 1.5. */
+const twoRooms = (ducts: FloorPlan['ducts'] = [], width = 0.6): FloorPlan => {
+  const base = singleRoomPlan(6, 5);
+  return floorPlanSchema.parse({
+    ...base,
+    rooms: [...base.rooms, { ...base.rooms[0]!, id: 'piece-2', label: 'Est', x: 3, width: 4 }],
+    doors: [{ id: 'porte-1', x: 3, z: 1.5, kind: 'crawl', width, height: DUCT.height }],
+    ducts,
+  });
+};
+const box = (entity: Entity) => ({
+  min: entity.position.map((value, axis) => value - entity.size[axis]! / 2),
+  max: entity.position.map((value, axis) => value + entity.size[axis]! / 2),
+});
+const overlap = (a: Entity, b: Entity) => {
+  const [p, q] = [box(a), box(b)];
+  return [0, 1, 2].every(axis => Math.min(p.max[axis]!, q.max[axis]!) - Math.max(p.min[axis]!, q.min[axis]!) > 1e-6);
+};
+
+describe('conduits de ventilation (PL-10)', () => {
+  it('schéma v63 : un plan v62 sans conduit migre sans changement', () => {
+    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(63);
+    const room = floorPlanRoom(twoRooms(), 'conduit', 'Conduit');
+    const old = { ...structuredClone(room), schemaVersion: 62 } as Record<string, unknown>;
+    delete (old.floorPlan as Record<string, unknown>).ducts;
+    const migrated = roomSchema.parse(migrateRoom(old));
+    expect(migrated.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
+    expect(migrated.floorPlan!.ducts).toEqual([]);
+  });
+
+  it('un conduit droit d’une pièce à l’autre par un passage bas : parois, toit et volume, sans chevauchement', () => {
+    const plan = twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]] }]);
+    expect(checkFloorPlan(plan)).toEqual([]);
+    const entities = floorPlanEntities(plan);
+    const duct = entities.filter(item => item.id.startsWith('plan-duct-c1-'));
+    const walls = duct.filter(item => item.structure === 'wall');
+    // Two side walls and a roof on each side of the wall crossed.
+    expect(walls).toHaveLength(6);
+    const solid = entities.filter(item => item.solid && item.structure);
+    for (const wall of walls) for (const other of solid.filter(item => item !== wall)) expect(overlap(wall, other), `${wall.id} / ${other.id}`).toBe(false);
+    const zone = duct.find(item => item.mechanism?.type === 'zone')!;
+    expect(zone.mechanism).toEqual({ type: 'zone', duct: true });
+    expect(zone.solid).toBe(false);
+    expect(box(zone).min[0]).toBeCloseTo(1, 6);
+    expect(box(zone).max[0]).toBeCloseTo(5, 6);
+    expect(roomSchema.parse(floorPlanRoom(plan, 'conduit', 'Conduit')).floorPlan!.ducts).toHaveLength(1);
+  });
+
+  it('un conduit en L : les parois se ferment au coin sans se chevaucher ni boucher l’intérieur', () => {
+    const plan = twoRooms([{ id: 'c1', points: [[1, -1], [1, 1.5], [5, 1.5]] }]);
+    expect(checkFloorPlan(plan)).toEqual([]);
+    const walls = floorPlanEntities(plan).filter(item => item.id.startsWith('plan-duct-') && item.structure === 'wall');
+    for (const a of walls) for (const b of walls.filter(item => item !== a)) expect(overlap(a, b), `${a.id} / ${b.id}`).toBe(false);
+    // The inside of the corner is free: nothing solid at robot height there.
+    expect(walls.some(wall => { const { min, max } = box(wall); return min[0]! < 1 && max[0]! > 1 && min[2]! < 1.5 && max[2]! > 1.5 && min[1]! < 0.2; })).toBe(false);
+  });
+
+  it('refuse un mur sans passage bas, un passage trop étroit, un côté en biais, un pilier sur le chemin', () => {
+    const problem = (plan: FloorPlan) => checkFloorPlan(plan).join(' ');
+    expect(problem(twoRooms([{ id: 'c1', points: [[1, -1], [5, -1]] }]))).toMatch(/sans passage bas/);
+    expect(problem(twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]] }], 0.5))).toMatch(/plus large/);
+    expect(problem(twoRooms([{ id: 'c1', points: [[1, 1], [2, 2]] }]))).toMatch(/biais/);
+    expect(problem(twoRooms([{ id: 'c1', points: [[-4, 1.5], [1, 1.5]] }]))).toMatch(/sort des pièces/);
+    const pillared = floorPlanSchema.parse({ ...twoRooms([{ id: 'c1', points: [[-2, 1.5], [1, 1.5]] }]), pillars: [{ id: 'p', x: 0, z: 1.5, size: 0.3 }] });
+    expect(problem(pillared)).toMatch(/pilier/);
+  });
+
+  it('une trappe à un bout : un battant qui monte sur un signal, sans volume d’approche', () => {
+    const entities = floorPlanEntities(twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]], hatch: [true, false] }]));
+    const hatch = entities.find(item => item.id === 'plan-duct-c1-hatch-1')!;
+    expect(hatch.mechanism).toEqual({ type: 'door', travel: [0, 0.323, 0] });
+    expect(hatch.position).toEqual([1, DUCT.height / 2, 1.5]);
+    expect(entities.some(item => item.id === 'plan-duct-c1-hatch-2')).toBe(false);
+  });
+
+  it('le conduit est trop bas pour R-01 debout : il y entre replié (compact), et en ressort replié', () => {
+    const base = floorPlanRoom(twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]] }]), 'conduit', 'Conduit');
+    const room = roomSchema.parse({ ...base, settings: { ...base.settings, robotModes: { allowed: ['compact', 'tall'], start: 'tall' } } });
+    // Standing up, in front of the mouth (x = 1), facing it: the roof stops it.
+    const standing = new World(room);
+    standing.player[0] = 0.5;
+    standing.player[2] = 1.5;
+    const east = -Math.PI / 2;
+    (standing as unknown as { heading: number }).heading = east;
+    for (let i = 0; i < 60; i++) standing.step(1, 0, 1 / 30);
+    expect(standing.player[0]).toBeLessThan(1 - 0.1);
+    expect(standing.inDuct).toBe(false);
+    // Folded up: it goes in, the view is held, it cannot stand up inside.
+    const folded = new World(room);
+    folded.player[0] = 0.5;
+    folded.player[2] = 1.5;
+    (folded as unknown as { heading: number }).heading = east;
+    expect(folded.apply({ type: 'mode', mode: 'compact' })).toBe(true);
+    for (let i = 0; i < 30 && !folded.inDuct; i++) folded.step(1, 0, 1 / 30);
+    expect(folded.inDuct).toBe(true);
+    expect(folded.modeRefusal('tall')).toBe('space');
+    for (let i = 0; i < 240 && folded.player[0] < 5.6; i++) folded.step(1, 0, 1 / 30);
+    expect(folded.player[0]).toBeGreaterThan(5.4);
+    expect(folded.inDuct).toBe(false);
+    expect(folded.body.mode).toBe('compact');
+  });
+
+  it('l’outil Conduits pose un passage bas là où le conduit traverse un mur', () => {
+    const base = singleRoomPlan(6, 5);
+    const plan = floorPlanSchema.parse({ ...base, rooms: [...base.rooms, { ...base.rooms[0]!, id: 'piece-2', label: 'Est', x: 3, width: 4 }], doors: [] });
+    const result = interpretDuct(plan, [[1, -1], [1, -1], [5, -1]], [false, true]);
+    expect(result.kind).toBe('duct');
+    if (result.kind !== 'duct') return;
+    expect(result.passages).toBe(1);
+    expect(result.plan.doors).toEqual([expect.objectContaining({ x: 3, z: -1, kind: 'crawl', width: DUCT.width, height: DUCT.height })]);
+    expect(result.plan.ducts).toEqual([{ id: 'conduit-1', points: [[1, -1], [5, -1]], hatch: [false, true] }]);
+    // Through the passage it made: none more.
+    expect(interpretDuct(result.plan, [[1, 1.5], [5, 1.5]])).toMatchObject({ kind: 'duct', passages: 1 });
+    expect(interpretDuct(result.plan, [[2, -2], [2, 0]])).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/^Le conduit croise/) });
+  });
+
+  it('« Appliquer » le plan garde le volume du conduit et ce qui est câblé à sa trappe', () => {
+    const room = floorPlanRoom(twoRooms(), 'conduit', 'Conduit');
+    const applied = applyFloorPlan(room, twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]], hatch: [true, false] }]));
+    expect(applied.entities.some(item => item.id === 'plan-duct-c1-zone-1')).toBe(true);
+    const wired = { ...applied, entities: [...applied.entities, { id: 'bouton', label: 'Bouton', position: [0, 0.5, 0], size: [0.2, 0.2, 0.2], color: '#ffffff', solid: true, mechanism: { type: 'switch', initial: false } }],
+      links: [...applied.links, { from: 'bouton', to: 'plan-duct-c1-hatch-1' }] } as typeof applied;
+    const again = applyFloorPlan(roomSchema.parse(wired), twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]], hatch: [true, false] }]));
+    expect(again.links).toContainEqual(expect.objectContaining({ from: 'bouton', to: 'plan-duct-c1-hatch-1' }));
+  });
+});

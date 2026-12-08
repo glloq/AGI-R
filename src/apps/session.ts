@@ -162,6 +162,8 @@ export function startSession(
   let binoculars = false;
   let drag: { x: number; y: number; pan?: boolean; startX: number; startY: number } | undefined;
   let firstPerson = false;
+  /** In a ventilation duct (PL-10): the view to go back to on leaving it; undefined outside. */
+  let ductView: boolean | undefined;
   /**
    * Head aim asked for (yaw, pitch, roll): the robot view drags it, the third-person camera sets
    * its yaw. The head turns towards it tick by tick (an `aim` action, replayable); camera, lamp
@@ -853,6 +855,15 @@ export function startSession(
         else if (sounds.play(cue.cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       }
     }
+    // A ventilation duct holds the robot view (PL-10); leaving it gives back the view of before.
+    if (world.inDuct && ductView === undefined) {
+      ductView = firstPerson;
+      setFirstPerson(true);
+    } else if (!world.inDuct && ductView !== undefined) {
+      const back = ductView;
+      ductView = undefined;
+      setFirstPerson(back);
+    }
     if (world.body.mode !== (aimMode ??= world.body.mode)) {
       // A new mode: the head goal keeps within its limits (compact: straight ahead, no lean).
       aimMode = world.body.mode;
@@ -1257,9 +1268,9 @@ export function startSession(
         return;
       }
       binoculars = false;
-      setFirstPerson(false);
+      if (ductView === undefined) setFirstPerson(false);
     }
-    if (key === 'a' && !event.repeat) setFirstPerson(!firstPerson);
+    if (key === 'a' && !event.repeat && ductView === undefined) setFirstPerson(!firstPerson);
     if (key === '+' || key === '-') {
       const delta = key === '+' ? -3 : 3;
       if (firstPerson) { if (allowed('zoom')) viewZoom = clamp(viewZoom + delta, LENS.min, LENS.max); }

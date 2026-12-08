@@ -100,7 +100,9 @@ describe('stylo : le geste décide', () => {
     const stroke = interpretStroke(plan, [-6.1, 1.05], [-5.9, 4.95], options);
     expect(stroke.kind).toBe('partition');
     if (stroke.kind !== 'partition') return;
-    const rooms = stroke.plan.rooms.filter(room => room.label.startsWith('Salle de réunion'));
+    // The new room has a neutral name (2026-12-08).
+    const rooms = stroke.plan.rooms.filter(room => room.id === stroke.room || room.id === stroke.id);
+    expect(stroke.plan.rooms.find(room => room.id === stroke.id)!.label).toMatch(/^Pièce \d+$/);
     expect(rooms.map(room => room.width)).toEqual([2, 6]);
     expect(checkFloorPlan(stroke.plan)).toEqual([]);
     // Across the door of the room (x = −4): refused, with the reason (no door in a corner).
