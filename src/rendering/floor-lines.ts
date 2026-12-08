@@ -3,6 +3,7 @@ import type { Entity, RouteData } from '../content/room';
 import { isFloorLine, isTube, routesOf } from '../content/route-schema';
 import { floorLinesMesh, type GroundRules, type LineMesh } from './floor-line-mesh';
 import { tubesMesh } from './tube-mesh';
+import { patchTones } from './bd-tones';
 
 /** Glow of a signal cable whose object is active (docs/55 § 8.2): the green of what is validated. */
 export const SIGNAL_GLOW = '#5df08f';
@@ -44,6 +45,9 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
   material.name = 'floor-lines';
+  // The same program as the kit's bodies (flat tones of the comic look included): measured, the
+  // image of a line hardly changes (7 levels at most), and the room compiles one program less per set of lights.
+  patchTones(material);
   const meshOf = (mesh: LineMesh, name: string, shared: T.Material = material) => {
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.BufferAttribute(mesh.positions, 3));
@@ -61,10 +65,15 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   };
   const level = built.triangles ? meshOf(built, 'floor-lines') : undefined;
   level?.updateMatrix();
-  const tubeMesh = tubes.triangles ? meshOf(tubes, 'tubes', new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, name: 'tubes' })) : undefined;
+  // Tubes are objects of the room: the flat tones of the comic look like the kit's bodies, whose
+  // program they then share (no program of their own to compile, for each set of lights).
+  const tubeMaterial = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, name: 'tubes' });
+  patchTones(tubeMaterial);
+  const tubeMesh = tubes.triangles ? meshOf(tubes, 'tubes', tubeMaterial) : undefined;
   tubeMesh?.updateMatrix();
   const signals = signalMeshes.map(({ tube, mesh }) => {
     const glow = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, emissive: SIGNAL_GLOW, emissiveIntensity: 0, name: `signal:${tube.id}` });
+    patchTones(glow);
     const object = meshOf(mesh, `tubes:signal:${tube.id}`, glow);
     object.updateMatrix();
     return { id: tube.id, source: (tube as { signal: string }).signal, mesh: object, material: glow, lit: false };

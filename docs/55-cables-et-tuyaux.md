@@ -339,3 +339,32 @@ Fait autrement que prévu : **pas de ports déclarés par les objets du kit**, m
 | **T3b** ✅ | Câbles de signal (v59, § 8.2) : un câble s'allume avec son objet ; plafond de 8, test de lisibilité | Unitaires (3) : plafond de 8, un maillage et un matériau chacun, allumage et diagnostic, source absente ; navigateur : lisibilité (pixels verts avant et après), la scène du Lab perd 2 appels sans le module |
 | **T3c** ✅ | Tuyaux solides (v61, § 8.3) : une boîte par partie droite, rangées dans la salle, lues par le jeu | Unitaires (6) : boîtes d'un coude, d'une partie en biais, plafond de 64, mise à jour et boîtes périmées, schéma du jeu, le robot bute sur le tuyau solide et traverse le même en décor, plus d'avertissement ; navigateur : case « Solide », boîtes qui suivent le diamètre, retirées avec la case. **Mesuré** : jeu +0,1 ko gz, scène 828 triangles |
 | **T4** ✅ | Fenêtre « Tracés » et « Relier deux objets » (§ 5.6) ; premier tracé d'une salle dessiné aussitôt | Unitaires (10) : règles au sol (avec contournement), en hauteur, par le dessus, par le plafond, le long des murs (même mur, un coin, deux coins, objet collé au mur), contournement en hauteur, refus, chaque modèle valide ; navigateur : premier tube dans la démo Réveil, relier la cuve au bureau (tuyau et marquage), liste et suppression, fenêtre déplacée et gardée, eau le long des murs en chaîne puis entre deux murs face à face. **Mesuré** : jeu +0,1 ko gz, Studio +5,7 ko gz à la demande |
+| **T5** ✅ | Ressources (§ 11) : tubes et lignes sur le programme du décor ; tracés inchangés non reconstruits ; attaches retirées de l'export ; plans d'obstacles calculés une fois par liaison | Unitaire : l'export retire les attaches ; navigateur : la souris qui bouge sans changer le brouillon ne reconstruit rien, un brouillon qui change si. **Mesuré** : programmes compilés 21 → 19 (tubes) et 20 → 19 (lignes), soit autant qu'une salle sans tracé ; une image de souris dans l'éditeur 821 → 27 µs, 42 ko de moins envoyés au GPU |
+
+## 11. Ressources consommées (lot T5, 2026-12-08)
+
+Audit des câbles, tuyaux et marquages seulement ; les constats ailleurs dans le moteur sont rangés dans le backlog Low Resource ([docs/engine/low-resource/05 § 7](engine/low-resource/05-backlog-experimentation.md)). Mesures en conteneur, rendu logiciel : **non qualifié** sur matériel.
+
+### 11.1 Joueur
+
+| Poste | Mesure | Verdict |
+|---|---|---|
+| JavaScript au démarrage | 0,2 ko gz (chargeur) ; lignes 1,5 ko gz et tubes 6,0 ko gz chargés seulement si la campagne a des tracés | rien à gagner |
+| Programmes de shader | avant : 21 (Câbles et tuyaux) et 20 (Lignes au sol) contre 19 sans tracé ; chaque matériau à part se compile pour chaque jeu de lumières préchauffé | **corrigé** : 19 partout |
+| Construction à l'entrée de salle | 0,86 ms pour 24 tracés (schéma, maillage) | rien à gagner |
+| Tick de simulation | boîtes des tuyaux solides : quelques µs par tick, dans le bruit (budget 50 ms) | rien à gagner |
+| Appels de dessin | 1 pour les lignes, 1 pour les tubes, +1 par câble de signal (8 au plus), +1 par trappe traversée | gardé (fusionner les câbles de signal demanderait un programme de plus) |
+| Mémoire GPU | 42 ko pour la salle Câbles et tuyaux ; index en 16 bits dès que possible | couleurs en 8 bits écartées : quelques ko, au prix de paliers dans les teintes sombres |
+| Paquet du jeu | ancres et évitement déjà retirés ; `attach` (points posés sur un objet) partait encore | **corrigé** : retiré à l'export |
+
+**Matériau partagé.** Les tubes et les lignes reçoivent les aplats du mode BD comme les objets du kit (`patchTones`). Ils prennent ainsi le programme des corps du kit au lieu d'en compiler un, pour chaque jeu de lumières. Le mode BD est actif par défaut. Les tubes y gagnent l'aspect des tuyaux du décor. Les lignes changent de 7 niveaux au plus sur l'image : mesuré par différence de captures avec `?bd=1`.
+
+### 11.2 Éditeur
+
+| Poste | Mesure | Verdict |
+|---|---|---|
+| Souris qui bouge, outil actif | chaque image de mouvement envoyait tous les tracés à la vue, qui reconstruisait lignes et tubes : 821 µs et 42 ko envoyés au GPU pour 24 tracés, même sans brouillon | **corrigé** : la vue compare au dernier tracé construit (27 µs) et ne reconstruit que si quelque chose a changé ; `data-route-builds` compte les constructions |
+| « Relier » en hauteur, contournement | jusqu'à 16 chemins essayés, chacun refaisait le plan des obstacles | **corrigé** : un plan par tranche de hauteur et par liaison |
+| Enregistrement d'une modification | boîtes des tuyaux 0,3 ms, attaches 0,0 ms, vérification du niveau 0,7 ms (24 tracés) ; rien n'est recopié quand rien ne change | rien à gagner |
+| Fenêtre « Tracés » | redessinée une fois par image au plus, sur changement d'état de l'outil, jamais au mouvement de la souris | rien à gagner |
+

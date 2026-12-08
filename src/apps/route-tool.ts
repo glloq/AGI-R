@@ -317,6 +317,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   function connectRoom(a: Entity, b: Entity): ConnectRoom {
     const others = (host.room()?.entities ?? []).filter(entity => entity.id !== a.id && entity.id !== b.id && entity.solid && entity.structure !== 'trigger' && entity.mechanism?.type !== 'zone');
     const base = Math.min(a.position[1] - a.size[1] / 2, b.position[1] - b.size[1] / 2);
+    const bands = new Map<string, Field>();
+    let ground: Field | undefined;
     return {
       ground: (x, z) => {
         const hit = surfaceHit(others, [x, base + 0.05, z], [0, -1, 0]);
@@ -326,7 +328,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       walls: (host.room()?.entities ?? []).filter(entity => entity.structure === 'wall'),
       // On the ground, round the large furniture (the floor lines' router), the two objects aside;
       // at a height, round whatever is in the band of heights the route takes.
-      avoid: (from, to, width, band) => avoidLeg(band ? bandField([...others, a, b], band) : fieldOf(others), from, to, width),
+      // Each field is made once per link: the rule « en hauteur » asks for up to 16 ways round.
+      avoid: (from, to, width, band) => avoidLeg(band ? (bands.get(band.join()) ?? bands.set(band.join(), bandField([...others, a, b], band)).get(band.join())!) : (ground ??= fieldOf(others)), from, to, width),
       boxes: others.filter(entity => entity.structure !== 'floor' && entity.structure !== 'ceiling').map(worldBox),
     };
   }

@@ -310,3 +310,23 @@ test('fenêtre « Tracés » : eau le long des murs, liaisons enchaînées (docs
   expect(across).toContainEqual([-3.895, 0.6, 2.895, 6]);
   expect(across).toContainEqual([-3.895, 0.6, -2.895, 1]);
 });
+
+test('tracé : la souris qui bouge sans changer le brouillon ne reconstruit pas les tracés (docs/55 § 11)', async ({ page }) => {
+  const view = await open(page);
+  await view.focus();
+  await page.keyboard.press('t');
+  const win = page.locator('[data-window="routes"]');
+  await win.locator('[data-route-profile="pipe"]').click();
+  await expect(view).toHaveAttribute('data-route-builds', /\d/);
+  const builds = async () => Number(await view.getAttribute('data-route-builds'));
+  const before = await builds();
+  // Nothing drawn yet: the pointer moves over the room, the routes stay as built.
+  const [[ax, ay], [bx, by]] = await screen(view, [[-1.5, 0, -1], [-0.5, 0, -1]]) as [[number, number], [number, number]];
+  for (let i = 0; i <= 10; i++) await page.mouse.move(ax + (bx - ax) * i / 10, ay + (by - ay) * i / 10);
+  await page.waitForTimeout(300);
+  expect(await builds()).toBe(before);
+  // A first point: the draft follows the pointer, built again as it changes.
+  await page.mouse.click(ax, ay);
+  await page.mouse.move(bx, by, { steps: 4 });
+  await expect.poll(builds).toBeGreaterThan(before);
+});

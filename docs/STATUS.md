@@ -1,5 +1,23 @@
 # État du prototype AGI-R
 
+## Lot T5 : ressources des câbles, tuyaux et marquages (2026-12-08)
+
+Branche `claude/gallant-mayer-9zjd4g`, après `ca9caa7`. [docs/55 § 11](55-cables-et-tuyaux.md). À la demande de l'auteur, l'audit se limite aux tracés ; ce qui a été vu ailleurs est noté pour l'optimisation globale dans [docs/engine/low-resource/05 § 7](engine/low-resource/05-backlog-experimentation.md) (travail au repos du jeu, terminaux et pièces d'éditeur dans le JavaScript initial).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Joueur** : tubes, câbles de signal et lignes sur le programme des corps du kit (`patchTones`). Programmes compilés : 21 → **19** (Câbles et tuyaux), 20 → **19** (Lignes au sol), autant qu'une salle sans tracé. Image : les tubes prennent les aplats du mode BD comme le décor ; les lignes changent de 7 niveaux au plus. L'export du jeu retire `attach` (lu par le Studio seulement).
+- **Éditeur** : la vue ne reconstruit plus des tracés identiques à ceux qu'elle a construits. Une image de mouvement de souris, outil actif : 821 → **27 µs**, et 42 ko de moins envoyés au GPU (24 tracés). « Relier » en hauteur fait son plan d'obstacles une fois par tranche de hauteur, au lieu de 16.
+- **Mesuré sans gain possible** : chargement (0,2 ko gz au démarrage), construction à l'entrée de salle (0,86 ms), boîtes des tuyaux solides au tick (quelques µs), vérifications à l'enregistrement (≤ 0,7 ms).
+- **Mesures** : jeu **410,7 ko gz** (plafond 411).
+- **Vérifications** :
+  - `npx vitest run` : 3 468 réussis, 2 ignorés ;
+  - typecheck, lint, build, `budget:game`, `audit:imports` (534 modules, 0 cycle, 0 frontière franchie) : réussis ;
+  - navigateur ciblé (`tube-tool`, `floor-line-tool`, `tubes`) : 12 réussis, dont « la souris qui bouge sans changer le brouillon ne reconstruit pas les tracés » ; suite complète : en cours.
+- **Écarté** : couleurs des sommets en 8 bits (quelques ko, paliers dans les sombres) ; un seul maillage pour les câbles de signal (il faudrait un programme de plus).
+
+  Prochain ADR libre : **0134**.
+
 ## Fusion de main (physique du déplacement) dans `claude/gallant-mayer-9zjd4g` (2026-12-08)
 
 `main` (`7df4a50` : physique du déplacement, salle v60, ADR 0132 et 0133, gaspillages retirés) est fusionné après le lot T4b.

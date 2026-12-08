@@ -271,6 +271,13 @@ export class View {
   /** The entities as authored (and as edited in edit mode): the ground the lines are painted on. */
   private readonly lineEntities = new Map<string, Entity>();
   private linesDirty = false;
+  /**
+   * The routes the lines and tubes were last built from (JSON). A tool shows the routes again at
+   * every move of the pointer, mostly unchanged: those are not built again (docs/55 § 11).
+   */
+  private linesBuilt: string | undefined;
+  /** Builds of the lines and tubes so far (diagnostic for the tests: `data-route-builds`). */
+  private lineBuilds = 0;
   /** Strength of the environment reflections (0: none) and whether materials wait for them. */
   private reflections = 0;
   private reflectionsDirty = false;
@@ -1360,6 +1367,11 @@ export class View {
   /** Replaces the routes of the level (an edit, or their module just loaded): drawn at the next frame. */
   setRoutes(routes: Readonly<NonNullable<World['room']['routes']>>) {
     if (this.disposed) return;
+    // The same routes as those drawn (the pointer moved, the draft did not): nothing to build.
+    if (!this.linesDirty && this.linesBuilt !== undefined && floorLines() && JSON.stringify(routes) === this.linesBuilt) {
+      this.routes = routes;
+      return;
+    }
     this.routes = routes;
     this.linesDirty = true;
     this.changes++;
@@ -1388,10 +1400,13 @@ export class View {
     const canvas = this.renderer.domElement;
     if (!this.routes.length || !module) {
       delete canvas.dataset.floorLines;
+      this.linesBuilt = undefined;
       return;
     }
     // Added to the scene, `data-floor-lines` on the canvas; a moving support (a hatch): its visual.
     this.lines = module.buildFloorLines(this.routes, entities, { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder }, this.scene, canvas, id => this.dynamic.find(item => item.entity.id === id));
+    this.linesBuilt = JSON.stringify(this.routes);
+    canvas.dataset.routeBuilds = String(++this.lineBuilds);
     this.changes++;
   }
 

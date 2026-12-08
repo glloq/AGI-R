@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Entity, Room } from '../src/content/room';
 import { routeIssues, routesOf, type Pipe } from '../src/content/route-schema';
+import { createClosedRoom } from '../src/content/room-builder';
+import { roomSchema } from '../src/content/room-migrations';
+import { gameLevel } from '../src/content/game-export';
 import { attachFor, followPoint, followTubes, withAttach } from '../src/content/tube-follow';
 
 const box = (id: string, position: [number, number, number], size: [number, number, number], extra: Partial<Entity> = {}) =>
@@ -50,5 +53,14 @@ describe('tubes qui suivent leur objet (lot T3)', () => {
     const gone = routesOf(followTubes(before, room([wall], before.routes!)).routes)[0]!;
     expect('attach' in gone).toBe(false);
     expect(gone.points).toEqual(pipe.points);
+  });
+
+  it('l’export du jeu retire les attaches (le jeu ne lit que les points)', () => {
+    const shell = createClosedRoom('tubes', 'Tubes', { width: 8, depth: 6, height: 2.8 });
+    const level = roomSchema.parse({ ...shell, entities: [...shell.entities, { id: 'cuve', label: 'Cuve', position: tank.position, size: tank.size, color: '#888888', solid: true }], routes: [withAttach(pipe, [wall, tank])] });
+    expect(routesOf(level.routes)[0]).toHaveProperty('attach');
+    const exported = gameLevel(level).room;
+    expect(exported.routes![0]).not.toHaveProperty('attach');
+    expect(routesOf(exported.routes)[0]!.points).toEqual(pipe.points);
   });
 });

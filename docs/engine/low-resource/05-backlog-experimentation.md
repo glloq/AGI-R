@@ -71,6 +71,7 @@ Ces cinq lots sont au statut **TESTÉ CI**. Aucun n'est une qualification matér
 - **Succès.** Aucune session retenue ; script au repos en baisse mesurée ; aucune régression de sauvegarde (reprise après fermeture brutale testée).
 - **Risques.** Sauvegarde écrite trop tard : garder une écriture à la sortie de page et à chaque événement de progression.
 - **Retour arrière.** Lot en petits commits indépendants.
+- **Mesure de départ (2026-12-08).** Voir § 7.1 : 9 ms de script et 11 ms de natif par seconde au repos dans le jeu, 28 réveils et 22 écritures d'attribut par seconde.
 
 ### LX-05 — Ombres : invalidation par lampe touchée (T-16)
 
@@ -184,3 +185,41 @@ Le cahier `docs/engine/low-resource-rendering-design.md` (branche `docs/low-reso
 | M11 interfaces | LX-04 | proposé |
 | M12 diagnostic | T-57, LX-08 | proposé |
 | ALT0 à ALT6 | X-SPATIAL (ALT1), X-MICRO et X-CENSUS (ALT2), T-27 (ALT3), T-06 (ALT4), T-43 (ALT5), T-20 (ALT6) | ALT1 et ALT2 mesurés ; ALT3, ALT4 écartés ; ALT5 partiel ; ALT6 : un seul seuil retenu (T-20) |
+
+## 7. Constats de l'audit des tracés (2026-12-08), hors de son cadre
+
+L'audit des câbles, tuyaux et marquages ([docs/55 § 11](../../55-cables-et-tuyaux.md)) a mesuré au passage le reste de la page du jeu. Rien n'est changé ici : ces points attendent l'optimisation globale. Conteneur, rendu logiciel, branche `claude/gallant-mayer-9zjd4g` après la fusion de `main` (`ca9caa7`) : **non qualifié**.
+
+### 7.1 Travail au repos du jeu (à verser dans LX-04)
+
+Mesure de `idle-loop.mjs`, adapté le temps de la mesure pour ouvrir le jeu lui-même : racine du site, « Nouvelle partie », première salle, 10 s sans entrée, rien de dessiné.
+
+| Page | Profil | Script | Natif | Réveils d'image | Écritures d'attribut |
+|---|---|---|---|---|---|
+| jeu | Éco | 9,1 ms/s | 12,0 ms/s | 28,1 /s | 22,0 /s |
+| jeu | Normal | 9,0 ms/s | 10,9 ms/s | 27,6 /s | 21,9 /s |
+| Lab, showcase | Éco | 10,7 ms/s | 15,8 ms/s | 39,4 /s | 22,2 /s |
+| Lab, showcase | Normal | 9,9 ms/s | 20,6 ms/s | 38,2 /s | 22,2 /s |
+
+- **Profil plat** (build de développement, 15 s) : passe de la boucle (`session.ts`, `loop`) 1,0 ms/s, `expose` 0,9 ms/s, `requestAnimationFrame` 0,6 ms/s, puis le tick de la simulation (`driveStep`, `step`, réactions, humeur) à 0,1–0,3 ms/s chacun. Aucun point chaud : le coût vient du nombre de réveils (28 par seconde pour 20 ticks) et des **22 écritures d'attribut de diagnostic par seconde** sur le canvas, que seuls les tests lisent.
+- **Sauvegarde** : toutes les 500 ms (événement `diagnostic`), `player.ts` prend l'instantané de toute la campagne et le sérialise en JSON (`progressSignature`) pour savoir s'il y a lieu d'écrire (point 1 de 01b § 4, confirmé sur le code actuel).
+- **Outil** : `idle-loop.mjs` n'ouvre que le Studio. Pour mesurer le jeu, il suffit d'une scène `jeu` qui ouvre `${base}`, clique `[data-game-home] [data-home-new]`, attend le canvas, puis règle `[data-profile]` (essai fait, non gardé). À ajouter avec LX-04.
+
+### 7.2 JavaScript initial du jeu (nouveau lot proposé : LX-13)
+
+Le jeu est à **410,7 ko gz pour un plafond de 411** (ADR 0133). Répartition par module, depuis les cartes de source d'un build (gz de chaque module isolé, donc un peu au-dessus du réel ; à refaire avec un outil de cartes de source) :
+
+| Poste | ko gz |
+|---|---|
+| Three.js (`three.core.js` 61,5 + `three.module.js` 53,7) | 115,2 |
+| `rendering/kit/assets.ts` + `content/asset-kit.ts` (catalogue du kit) | 30,4 |
+| `runtime/world.ts` | 18,5 |
+| `rendering/view.ts` | 11,7 |
+| `apps/session.ts` | 11,4 |
+| **Moteur des terminaux** (`runtime/terminal-engine.ts` 9,8, `runtime/terminals.ts` 0,8) | 10,6 |
+| `content/room.ts` | 9,1 |
+| **Pièces d'éditeur** (`content/room-edit.ts` 2,7, `runtime/editor-pick.ts` 1,1, `rendering/editor-pivot.ts` 0,8 ; `runtime/orbit-camera.ts` 1,1 à vérifier) | 4,6 à 5,7 |
+
+- **Terminaux à la demande** (≈ 10,6 ko gz, 2,6 % du jeu) : la campagne livrée n'a **aucun** terminal, mais `World` crée `Terminals` de façon synchrone, et `Journey` construit toutes les salles au démarrage. Piste : précharger le module avant `new Journey` quand une salle en a, comme `loadFloorLines` (`player.ts`), et rendre `World` dépendant d'un registre rempli à ce moment. Risque : le rejeu et les tests Node, qui construisent des mondes sans préchargement.
+- **Pièces d'éditeur** dans le jeu : à sortir du graphe statique du jeu (≈ 5 ko gz), après avoir vérifié qui les importe.
+- Le bloc nommé `terminal-engine-*.js` (48,9 ko gz dans `budget:game`) mélange plusieurs modules par décision du découpeur : son nom ne dit pas son contenu.
