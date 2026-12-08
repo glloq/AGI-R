@@ -378,12 +378,24 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       const [px, pz] = at(point[0], point[1]);
       ctx.fillRect(px - 3, pz - 3, 6, 6);
     }
+    if (result?.kind === 'split') {
+      // The rooms the wall makes, tinted (PL-9).
+      ctx.fillStyle = VALID;
+      ctx.globalAlpha = 0.2;
+      for (const made of result.plan.rooms.filter(item => result.rooms.slice(1).includes(item.id))) {
+        for (const rect of roomRects(made)) {
+          const [x, z] = at(rect.x, rect.z);
+          ctx.fillRect(x, z, rect.width * view.scale, rect.depth * view.scale);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
     const last = overlay.path.at(-1)!;
     const [px, pz] = at(last[0], last[1]);
     const length = overlay.path.slice(1).reduce((sum, point, index) => sum + Math.hypot(point[0] - overlay.path![index]![0], point[1] - overlay.path![index]![1]), 0);
     ctx.textAlign = 'left';
     ctx.fillStyle = result?.kind === 'invalid' ? '#ffd4cf' : '#e8eef2';
-    ctx.fillText(result?.kind === 'invalid' ? result.reason : `${fixed(length)} m · Entrée pour valider`, Math.min(px + 12, size.width - 260), Math.max(16, pz - 12));
+    ctx.fillText(result?.kind === 'invalid' ? result.reason : result?.kind === 'split' ? `${fixed(length)} m · coupe la pièce en ${result.rooms.length} · Entrée pour valider` : `${fixed(length)} m · Entrée pour valider`, Math.min(px + 12, size.width - 260), Math.max(16, pz - 12));
     ctx.textAlign = 'center';
   } else if (overlay.path?.length) {
     const result = overlay.pathResult;

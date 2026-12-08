@@ -1,5 +1,21 @@
 # État du prototype AGI-R
 
+## Plan 2D : un mur qui ferme une partie d'une pièce la coupe en deux pièces (lot PL-9, docs/57) (2026-12-08)
+
+Branche `claude/project-thread-hjje55`, base `main` `04b2c7a`, puis fusion de `main` (`a30ab78`, barre d'ateliers AT-22). Étude et découpage du chantier plan 2D : [docs/57](57-refonte-plan-2d.md) (conduits de ventilation PL-10, réglages du plan en 3D PL-12, téléportation invisible PL-11, barre groupée PL-13).
+
+**État : implémenté, testé (unitaire et navigateur). Pas de changement de schéma ni de moteur.**
+
+- **Découpe** (`content/floor-plan-ops.ts`, `splitByWall`) : avec l'outil Murs, un tracé (droit ou à angles) qui ferme une partie d'une pièce la coupe en autant de pièces que de morceaux. La plus grande garde la pièce (id, nom, finitions, murs intérieurs, lampes) ; les autres deviennent « Nom (2) »… aux mêmes finitions. Un bout à moins d'un demi-mur d'un mur de la pièce l'atteint. Refusé si un morceau ferait moins de 50 cm. Un tracé qui ne ferme rien reste un mur intérieur (ADR 0083 inchangé).
+- **Calcul pur** (`content/plan-rects.ts`, `regions`) : la pièce est découpée sur la grille de ses bords et des bouts du tracé, et les cases que le tracé ne sépare pas sont regroupées puis fusionnées en rectangles.
+- **Fenêtre** : l'aperçu colore la nouvelle pièce et annonce « coupe la pièce en N » ; Entrée valide, la nouvelle pièce est choisie ; un pas d'annulation.
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint`, `npm run build`, `npm run budget:game` (411 ko gz, inchangé : le plan n'est pas dans le jeu), `npm run audit:imports` (0 cycle) : réussis ;
+  - `npm test` : 258 fichiers, 3 506 tests réussis, 2 ignorés. Nouveau : `tests/floor-plan-split.test.ts` (7 tests) ;
+  - navigateur, suite complète sur le commit du lot (`--workers 3`, 26,2 min) : **326 réussis sur 327**. L'échec, `player.spec.ts:297` (ouverture du Lab par `atelier=…`, sans lien avec le plan), réussit rejoué seul ; rejoué avec ses voisins (`player.spec.ts` entier, 3 en parallèle), c'est `player.spec.ts:32` (campagne au clavier, 2,1 min) qui a échoué une fois, puis réussi seul. Les deux sont à surveiller comme intermittents sous charge. Nouveau test : `floor-plan-interior.spec.ts` « un mur tracé d'un mur à l'autre ferme un coin » ;
+  - après la fusion de `main` (4 commits, barre d'ateliers AT-22, déjà passée par sa suite complète) : typecheck, lint, unitaires en entier (3 506 réussis) et navigateur ciblé sur le plan (`floor-plan-interior`, `floor-plan-lamps`, `agir-studio` : 42 réussis sur 42). Pas de nouvelle passe complète : la fusion n'a touché aucun fichier du plan.
+- **Limites** : un mur intérieur existant ne compte pas comme bord (un mur neuf qui s'y appuie ne coupe pas la pièce) ; question posée au concepteur (docs/57 § 4).
+
 ## Lien du README : l'éditeur s'ouvre sans lancer la partie (2026-12-08)
 
 Demande du concepteur : le premier lien du README doit ouvrir l'éditeur sur le niveau de base, pas la partie.

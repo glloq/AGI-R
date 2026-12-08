@@ -1,5 +1,5 @@
-import { checkFloorPlan, doorLook, doorPlacement, lampProblem, mayLeadNowhere, OPENING_DEFAULTS, partitionProblem, planSegments, roomAt, roomRects, withRects, type DoorLook, type LampLook, type OpeningKind, type Segment } from './floor-plan';
-import { closePath, connected, cut, intersection, narrowest, polygonProblem, polygonRects, subtractAll, touching, type Point, type Rect } from './plan-rects';
+import { checkFloorPlan, doorLook, doorPlacement, lampProblem, mayLeadNowhere, OPENING_DEFAULTS, partitionProblem, partitionRoom, planSegments, roomAt, roomRects, withRects, type DoorLook, type LampLook, type OpeningKind, type Segment } from './floor-plan';
+import { area, closePath, connected, cut, intersection, narrowest, polygonProblem, polygonRects, regions, subtractAll, touching, type Barrier, type Point, type Rect } from './plan-rects';
 import { floorPlanSchema, type FloorPlan, type FloorPlanInput } from './room';
 
 /**
@@ -43,6 +43,8 @@ export type Stroke =
   | { readonly kind: 'partition'; readonly room: string; readonly axis: 'x' | 'z'; readonly at: number; readonly plan: FloorPlan; readonly id: string }
   | { readonly kind: 'opening'; readonly segment: Line; readonly plan: FloorPlan; readonly id: string; readonly note?: string }
   | { readonly kind: 'interior'; readonly points: readonly Point[]; readonly plan: FloorPlan; readonly id: string }
+  /** A wall drawn with the walls tool that closes part of a room off: the room becomes two or more (PL-9). */
+  | { readonly kind: 'split'; readonly points: readonly Point[]; readonly room: string; readonly rooms: readonly string[]; readonly plan: FloorPlan; readonly id: string }
   | { readonly kind: 'invalid'; readonly reason: string; readonly rects?: readonly Rect[]; readonly segment?: Line; readonly points?: readonly Point[] }
   | { readonly kind: 'none' };
 
@@ -141,8 +143,51 @@ export function interpretPartition(input: FloorPlanInput, corners: readonly Poin
   const partition = { id, points: points as [number, number][] };
   const problem = partitionProblem(plan, partition);
   if (problem) return { kind: 'invalid', reason: `Le mur intérieur ${problem}`, points };
+  const split = splitByWall(plan, points);
+  if (split) return 'reason' in split ? { kind: 'invalid', reason: split.reason, points } : { kind: 'split', points, room: split.room, rooms: split.rooms, plan: split.plan, id: split.rooms[1]! };
   const result = attempt(() => ({ ...plan, partitions: [...plan.partitions, partition] }));
   return 'plan' in result ? { kind: 'interior', points, plan: result.plan, id } : { kind: 'invalid', reason: result.reason, points };
+}
+
+/**
+ * A wall drawn across a room (PL-9): when it closes part of the room off — from one wall to
+ * another, or round a corner back to a wall — the room becomes as many rooms as pieces, with walls
+ * where the line was drawn. The largest piece keeps the room (its id, name and contents); each
+ * other piece is a new room with the same finishes. Undefined when the wall closes nothing (it
+ * stays an interior wall). A free end within half a wall of a wall of the room reaches it.
+ */
+export function splitByWall(input: FloorPlanInput, points: readonly Point[]): { plan: FloorPlan; room: string; rooms: readonly string[] } | { reason: string } | undefined {
+  const plan = floorPlanSchema.parse(input);
+  if (points.length < 2) return undefined;
+  const room = partitionRoom(plan, { points: points as [number, number][] });
+  if (!room) return undefined;
+  const reach = plan.wall / 2 + 0.05;
+  const barriers: Barrier[] = points.slice(1).map((to, index) => {
+    const from = points[index]!;
+    const axis = Math.abs(from[1] - to[1]) < EPS ? 'x' as const : 'z' as const;
+    const [a, b] = axis === 'x' ? [from[0], to[0]] : [from[1], to[1]];
+    const direction = Math.sign(b - a);
+    // The free ends of the line go on by half a wall, so a click on (or near) a wall reaches it.
+    const first = index === 0 ? a - direction * reach : a;
+    const last = index === points.length - 2 ? b + direction * reach : b;
+    return { axis, line: axis === 'x' ? from[1] : from[0], from: Math.min(first, last), to: Math.max(first, last) };
+  });
+  const pieces = regions(roomRects(room), barriers);
+  if (pieces.length < 2) return undefined;
+  if (pieces.some(piece => narrowest(piece) < NARROWEST - EPS)) return { reason: 'Le mur laisserait une pièce de moins de 50 cm.' };
+  const sorted = [...pieces].sort((a, b) => b.reduce((sum, item) => sum + area(item), 0) - a.reduce((sum, item) => sum + area(item), 0));
+  const ids: string[] = [room.id];
+  const result = attempt(() => {
+    const rooms: PlanRoom[] = [withRects(room, sorted[0]!)];
+    sorted.slice(1).forEach((piece, index) => {
+      const id = nextId(room.id.replace(/-\d+$/, '') || 'piece', [...plan.rooms, ...rooms]);
+      ids.push(id);
+      rooms.push(withRects({ ...room, id, label: `${room.label} (${index + 2})`.slice(0, 40) }, piece));
+    });
+    return { ...plan, rooms: plan.rooms.flatMap(item => item.id === room.id ? rooms : [item]) };
+  });
+  if ('reason' in result) return result;
+  return { plan: result.plan, room: room.id, rooms: ids };
 }
 
 /**
