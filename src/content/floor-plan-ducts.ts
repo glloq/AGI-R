@@ -115,17 +115,28 @@ export function ductFootprint(duct: Pick<PlanDuct, 'points'>): Rect[] {
   return sides.map((_, index) => footprint(sides, index, OUTER));
 }
 
-/** The two walls along a side: `sign` −1 on its left, +1 on its right (looking along it). */
+/**
+ * The two walls along a side, cut where the inside of a neighbouring side passes. At a corner the
+ * side along X covers the corner square (its walls run to the outer edge); the side along Z runs
+ * its walls through the square as well, so that the outer edge of the bend is closed, less what
+ * the walls along X already hold (no two pieces overlap).
+ */
 function sideWalls(sides: readonly Side[], index: number): Rect[] {
-  const side = sides[index]!;
-  const box = footprint(sides, index, OUTER);
-  // The duct's own walls: a strip of `shell` on each long side of the outer footprint, cut where
-  // the inside of a neighbouring side passes (at a corner, the inner wall stops at the corner).
-  const strips: Rect[] = side.axis === 'x'
-    ? [{ x: box.x, z: box.z, width: box.width, depth: DUCT.shell }, { x: box.x, z: round(box.z + box.depth - DUCT.shell), width: box.width, depth: DUCT.shell }]
-    : [{ x: box.x, z: box.z, width: DUCT.shell, depth: box.depth }, { x: round(box.x + box.width - DUCT.shell), z: box.z, width: DUCT.shell, depth: box.depth }];
+  const strips = (at: number) => {
+    const side = sides[at]!;
+    const box = footprint(sides, at, OUTER);
+    // A side along Z reaches through the corner squares at its bends, like a side along X.
+    const [lowBend, highBend] = direction(side) > 0 ? [at > 0, at < sides.length - 1] : [at < sides.length - 1, at > 0];
+    const [from, to] = [round(box.z - (lowBend ? OUTER * 2 : 0)), round(box.z + box.depth + (highBend ? OUTER * 2 : 0))];
+    return side.axis === 'x'
+      ? [{ x: box.x, z: box.z, width: box.width, depth: DUCT.shell }, { x: box.x, z: round(box.z + box.depth - DUCT.shell), width: box.width, depth: DUCT.shell }]
+      : [{ x: box.x, z: from, width: DUCT.shell, depth: round(to - from) }, { x: round(box.x + box.width - DUCT.shell), z: from, width: DUCT.shell, depth: round(to - from) }];
+  };
   const inside = sides.map((_, other) => footprint(sides, other, HALF));
-  return subtractAll(strips, inside);
+  const own = subtractAll(strips(index), inside);
+  if (sides[index]!.axis === 'x') return own;
+  const alongX = sides.flatMap((side, other) => side.axis === 'x' ? subtractAll(strips(other), inside) : []);
+  return subtractAll(own, alongX);
 }
 
 /**
@@ -167,4 +178,108 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     } as Entity);
   });
   return entities;
+}
+
+export type PlanPortal = FloorPlan['portals'][number];
+
+/** Where a teleport hides in each duct: the middle of a side, its axis and way, and its length. */
+export interface PortalEnd {
+  readonly side: number;
+  readonly centre: Point;
+  readonly axis: 'x' | 'z';
+  readonly direction: 1 | -1;
+  readonly length: number;
+}
+
+/** The way a duct turns at the start of a side (−1 left, 1 right, 0 a mouth), seen going along it. */
+function turnAt(sides: readonly Side[], index: number): number {
+  const before = sides[index - 1];
+  if (!before) return 0;
+  const [ax, az] = vector(before);
+  const [bx, bz] = vector(sides[index]!);
+  return Math.sign(ax * bz - az * bx);
+}
+const vector = (side: Side): [number, number] => side.axis === 'x' ? [direction(side), 0] : [0, direction(side)];
+
+/** Turns a ground vector by `turn` quarter turns, as R-01's heading turns by `turn` · π/2. */
+export function quarterTurn([x, z]: readonly [number, number], turn: number): [number, number] {
+  let [a, b] = [x, z];
+  for (let i = 0; i < ((turn % 4) + 4) % 4; i++) [a, b] = [b, -a];
+  return [a, b];
+}
+
+/**
+ * Where a hidden teleport between two ducts goes (PL-11, docs/57 § 2.3), or why it cannot: the
+ * middle of a side of each duct, of the same length, with a corner at both ends turning the same
+ * ways — R-01 sees no further than those corners, so both places look alike. Of the pairs that
+ * fit, those whose neighbouring sides are alike too come first (past a bend R-01 sees a little of
+ * the next side), then the shortest sides: the least of each duct is in view (decision of
+ * 2026-12-08: the plan picks the place). `turn` takes the way along `from` to the way along `to`;
+ * `alike` says whether the neighbouring sides match.
+ */
+export function portalPlacement(ducts: readonly PlanDuct[], portal: Pick<PlanPortal, 'from' | 'to'>): { from: PortalEnd; to: PortalEnd; turn: number; alike: boolean } | { reason: string } {
+  const a = ducts.find(item => item.id === portal.from);
+  const b = ducts.find(item => item.id === portal.to);
+  if (!a || !b) return { reason: 'relie un conduit qui n’existe plus.' };
+  if (a === b) return { reason: 'part et arrive dans le même conduit.' };
+  const end = (sides: readonly Side[], index: number): PortalEnd => {
+    const side = sides[index]!;
+    const length = round(Math.hypot(side.to[0] - side.from[0], side.to[1] - side.from[1]));
+    return { side: index, centre: [round((side.from[0] + side.to[0]) / 2), round((side.from[1] + side.to[1]) / 2)], axis: side.axis, direction: direction(side) as 1 | -1, length };
+  };
+  const [sa, sb] = [ductSides(a), ductSides(b)];
+  let best: { from: PortalEnd; to: PortalEnd; turn: number; alike: boolean } | undefined;
+  const same = (x: number, y: number) => Math.abs(x - y) <= 1e-3;
+  for (let i = 1; i < sa.length - 1; i++) {
+    for (let j = 1; j < sb.length - 1; j++) {
+      const [from, to] = [end(sa, i), end(sb, j)];
+      if (!same(from.length, to.length) || turnAt(sa, i) !== turnAt(sb, j) || turnAt(sa, i + 1) !== turnAt(sb, j + 1)) continue;
+      // Past a bend R-01 sees a little of the next side: sides alike on both sides come first.
+      const alike = same(end(sa, i - 1).length, end(sb, j - 1).length) && same(end(sa, i + 1).length, end(sb, j + 1).length);
+      if (best && (best.alike && !alike || best.alike === alike && best.from.length <= from.length)) continue;
+      const [ax, az] = vector(sa[i]!);
+      const [bx, bz] = vector(sb[j]!);
+      const turn = [0, 1, 2, 3].find(q => { const [x, z] = quarterTurn([ax, az], q); return Math.abs(x - bx) < EPS && Math.abs(z - bz) < EPS; })!;
+      best = { from, to, turn, alike };
+    }
+  }
+  return best ?? { reason: 'ne trouve aucun endroit où le saut ne se verrait pas : il faut, dans chaque conduit, un côté de même longueur entre deux coudes qui tournent du même côté.' };
+}
+
+/** The teleports of a portal: one at the middle of `from`, and one back from `to` when `both`. */
+export function portalEntities(ducts: readonly PlanDuct[], portal: PlanPortal): Entity[] {
+  const place = portalPlacement(ducts, portal);
+  if ('reason' in place) return [];
+  const gate = (id: string, at: PortalEnd, target: PortalEnd, direction: 1 | -1, turn: number): Entity => ({
+    id, label: `Téléportation ${portal.id}`, structure: 'trigger', solid: false,
+    position: [at.centre[0], DUCT.height / 2, at.centre[1]],
+    size: at.axis === 'x' ? [0.1, DUCT.height, DUCT.width] : [DUCT.width, DUCT.height, 0.1],
+    color: '#c58cff', mechanism: { type: 'teleport', axis: at.axis, direction, target: [target.centre[0], 0, target.centre[1]], turn },
+  } as Entity);
+  return [
+    gate(`plan-portal-${portal.id}`, place.from, place.to, place.from.direction, place.turn),
+    ...(portal.both ? [gate(`plan-portal-${portal.id}-back`, place.to, place.from, -place.to.direction as 1 | -1, (4 - place.turn) % 4)] : []),
+  ];
+}
+
+/** The point halfway along a duct's path: where an arrow starts when no hidden place fits. */
+export function ductMiddle(duct: PlanDuct): Point {
+  const sides = duct.points.slice(1).map((point, index) => [duct.points[index]!, point] as const);
+  const total = sides.reduce((sum, [a, b]) => sum + Math.hypot(b[0] - a[0], b[1] - a[1]), 0);
+  let left = total / 2;
+  for (const [a, b] of sides) {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (left <= length && length > 0) return [round(a[0] + (b[0] - a[0]) * left / length), round(a[1] + (b[1] - a[1]) * left / length)];
+    left -= length;
+  }
+  return [duct.points[0]![0], duct.points[0]![1]];
+}
+
+/** The arrow of a portal on the plan: between its hidden places, or between its ducts (refused). */
+export function portalArrow(ducts: readonly PlanDuct[], portal: Pick<PlanPortal, 'from' | 'to'>): { from: Point; to: Point; ok: boolean } | undefined {
+  const place = portalPlacement(ducts, portal);
+  if (!('reason' in place)) return { from: place.from.centre, to: place.to.centre, ok: true };
+  const a = ducts.find(item => item.id === portal.from);
+  const b = ducts.find(item => item.id === portal.to);
+  return a && b ? { from: ductMiddle(a), to: ductMiddle(b), ok: false } : undefined;
 }

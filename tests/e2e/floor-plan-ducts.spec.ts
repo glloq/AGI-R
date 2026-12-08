@@ -2,7 +2,31 @@
 // (passage bas posé tout seul, trappe au choix) ; joués : trop bas pour R-01 debout, il y entre
 // replié (M) et vu par ses yeux ; en sortant la vue d'avant revient, il reste replié.
 import { expect, test, type Page } from '@playwright/test';
-import { faceTowards, goTo, robotPosition, untilPlayable } from './helpers';
+import { face, faceTowards, goTo, robotPosition, untilPlayable } from './helpers';
+
+/** Turns on the paused clock, in short taps, until R-01 faces (x, z) within `tolerance`. */
+async function aimAt(page: Page, x: number, z: number, tolerance = 0.03) {
+  const here = await robotPosition(page);
+  const heading = Math.atan2(-(x - here.x), -(z - here.z));
+  const canvas = page.locator('canvas[data-robot-model]');
+  const error = async () => {
+    const angle = Number(await canvas.getAttribute('data-robot-heading')) - heading;
+    return Math.atan2(Math.sin(angle), Math.cos(angle));
+  };
+  await face(page, heading, true);
+  for (let tries = 0; tries < 40 && Math.abs(await error()) >= tolerance; tries++) {
+    const remaining = await error();
+    const key = remaining > 0 ? 'd' : 'KeyA';
+    await page.keyboard.down(key);
+    try {
+      await page.clock.runFor(Math.abs(remaining) > 0.15 ? 66 : 16);
+    } finally {
+      await page.keyboard.up(key);
+    }
+    await page.clock.runFor(150);
+  }
+  expect(Math.abs(await error()), 'visée').toBeLessThan(tolerance);
+}
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -72,19 +96,24 @@ test('conduit joué : R-01 debout bute, replié il entre et voit par ses yeux, l
   await page.keyboard.press('e');
   await page.clock.runFor(1500);
   // Standing up, the duct's roof stops R-01 at the mouth (z = 3).
-  await goTo(page, 0, 3.8);
-  await faceTowards(page, 0, 0);
+  await goTo(page, 0, 4.8);
+  // Aimed at the middle of the mouth, whatever the waypoint's small error.
+  await aimAt(page, 0, 3);
   await page.keyboard.down('w');
   try {
     await page.clock.runFor(2500);
   } finally {
     await page.keyboard.up('w');
   }
-  expect((await robotPosition(page)).z).toBeGreaterThan(3);
+  // Not inside: stopped at the mouth, or slid along the outside of the duct.
+  const stopped = await robotPosition(page);
+  expect(stopped.z > 3 || Math.abs(stopped.x) > 0.3, `debout, hors du conduit (${stopped.x}, ${stopped.z})`).toBe(true);
   await expect(view).toHaveAttribute('data-view-mode', 'orbit');
-  // M: folded up (compact), it goes in.
+  // M: folded up (compact), it goes in, lined up with the mouth again.
   await page.keyboard.press('m');
   await attribute('data-head-height').toBe('-0.10');
+  await goTo(page, 0, 4.8);
+  await aimAt(page, 0, 3);
   await page.keyboard.down('w');
   try {
     for (let elapsed = 0; elapsed < 6000 && (await robotPosition(page)).z > 2; elapsed += 50) await page.clock.runFor(50);

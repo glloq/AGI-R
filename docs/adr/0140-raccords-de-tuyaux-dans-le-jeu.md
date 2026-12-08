@@ -12,9 +12,9 @@ Avant le lot, le jeu mesurait 420 896 octets gz (411,0 ko), à 10 octets de son 
 
 - Les jonctions et les tés restent dans le paquet initial : ils font partie de la géométrie d'un niveau, comme les tuyaux eux-mêmes ; les charger à la demande retarderait l'affichage des tuyaux.
 - Ce qui ne sert qu'au Studio en sort : les quatre icônes des aides de la vue (lot C2) vivent dans `src/apps/view-aids.ts` et non dans `icons.ts`, partagé avec le jeu ; deux attributs de diagnostic inutilisés de `view.ts` sont retirés.
-- Le plafond ne bouge pas : avant la fusion, main est passé à 412 ko avec le lot PL-10 (ADR 0139, 411,1 ko mesurés). Les deux lots réunis mesurent **411,3 ko** (421 180 octets gz), sous ce plafond. Sans PL-10, il aurait fallu le porter à 411,2 ko.
+- Le plafond ne bouge pas : avant la fusion, main est passé à 412 ko avec le lot PL-10 (ADR 0139, 411,1 ko mesurés). Les deux lots réunis mesurent 411,3 ko ; avec PL-11 (ADR 0141), **411,7 ko** (421 596 octets gz), toujours sous ce plafond. Sans PL-10, il aurait fallu le porter à 411,2 ko.
 
 ## Conséquences
 
-- `npm run budget:game` passe ; les ≈ 0,2 ko ajoutés viennent des tés et du mode « Caméra libre » de `session.ts`. Il reste ≈ 0,7 ko de marge sous 412 ko.
+- `npm run budget:game` passe ; les ≈ 0,2 ko ajoutés viennent des tés et du mode « Caméra libre » de `session.ts`. Il reste ≈ 0,3 ko de marge sous 412 ko.
 - Une prochaine baisse du paquet du jeu redescend ce plafond, comme le veut `tools/bundle-budget.mjs`.

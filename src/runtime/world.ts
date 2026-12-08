@@ -233,6 +233,8 @@ export class World {
   });
   private readonly plates: Entity[];
   private readonly zones: Entity[];
+  /** Hidden teleports between ducts (PL-11). */
+  private readonly teleports: Entity[];
   private readonly facingSensors: Entity[];
   private readonly lights: Entity[];
   private readonly lightSensors: Entity[];
@@ -441,6 +443,7 @@ export class World {
     }
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     this.zones = this.room.entities.filter(entity => entity.mechanism?.type === 'zone');
+    this.teleports = this.room.entities.filter(entity => entity.mechanism?.type === 'teleport');
     this.facingSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'facing-sensor');
     this.lights = this.room.entities.filter(entity => entity.mechanism?.type === 'light');
     this.lightSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'light-sensor');
@@ -2258,6 +2261,38 @@ export class World {
     return this.zones.some(zone => zone.mechanism?.type === 'zone' && zone.mechanism.duct && this.inZone(zone));
   }
 
+  /**
+   * Hidden teleports (PL-11, docs/57 § 2.3): R-01 that crossed the middle plane of one this tick,
+   * the way it points, goes on from its target at the same offset, turned by its quarter turns,
+   * heading and sliding too. Nothing else moves: both places look alike.
+   */
+  private teleport(startX: number, startZ: number) {
+    for (const gate of this.teleports) {
+      const mechanism = gate.mechanism;
+      if (mechanism?.type !== 'teleport') continue;
+      const [gx, gy, gz] = gate.position;
+      const axis = mechanism.axis === 'x' ? 0 : 2;
+      const before = ((axis ? startZ : startX) - gate.position[axis]) * mechanism.direction;
+      const after = (this.player[axis] - gate.position[axis]) * mechanism.direction;
+      const across = axis ? this.player[0] - gx : this.player[2] - gz;
+      if (before >= 0 || after < 0 || Math.abs(across) > gate.size[axis ? 0 : 2] / 2 || Math.abs(this.player[1] + 0.05 - gy) > gate.size[1] / 2) continue;
+      // A quarter turn of a ground vector, the way the heading turns: (x, z) → (z, −x).
+      const turned = ([x, z]: readonly [number, number]): [number, number] => {
+        for (let i = 0; i < mechanism.turn; i++) [x, z] = [z, -x];
+        return [x, z];
+      };
+      const [dx, dz] = turned([this.player[0] - gx, this.player[2] - gz]);
+      this.player[0] = mechanism.target[0] + dx;
+      this.player[2] = mechanism.target[2] + dz;
+      const heading = this.heading + mechanism.turn * Math.PI / 2;
+      this.heading = Math.atan2(Math.sin(heading), Math.cos(heading));
+      const drive = this.traction.state;
+      if (drive.slip) this.traction.restore({ ...drive, slip: turned(drive.slip) });
+      this.changes++;
+      return;
+    }
+  }
+
   /** Raises or lowers the neck by one step; raising needs free space above the robot. */
   private moveHead(direction: -1 | 1) {
     const previous = this.body.head;
@@ -2381,6 +2416,7 @@ export class World {
     const rise = this.player[1] - floor;
     const still = this.player[0] === startX && this.player[2] === startZ;
     this.riding = grounded && this.fall === 0 && still && Math.abs(rise) > 1e-6 ? Math.sign(rise) as 1 | -1 : 0;
+    if (this.teleports.length) this.teleport(startX, startZ);
     for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate));
     for (const zone of this.zones) this.commitOutput(zone.id, this.inZone(zone));
     // Fixed projectors before the sensors their light may reach.

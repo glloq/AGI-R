@@ -1,5 +1,5 @@
 import { doorPlacement, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
-import { ductFootprint, DUCT } from '../../content/floor-plan-ducts';
+import { ductFootprint, DUCT, portalArrow } from '../../content/floor-plan-ducts';
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
 import type { Route } from '../../content/route-schema';
@@ -10,7 +10,7 @@ import { toScreen, type CanvasSize, type PlanView } from './view';
 /** What the plan shows besides the plan itself: selection, hover, the stroke being drawn. */
 export interface PlanOverlay {
   readonly step: number;
-  readonly selection?: { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'lamp'; id: string } | { kind: 'wall'; run: WallRun };
+  readonly selection?: { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'portal' | 'lamp'; id: string } | { kind: 'wall'; run: WallRun };
   /** Whether the ceiling lights are drawn (the « Lumière » panel or the lamp tool). */
   readonly lights?: boolean;
   /** The lamp the lamp tool would place under the pointer (green: it may). */
@@ -30,6 +30,8 @@ export interface PlanOverlay {
   readonly pathInterior?: boolean;
   /** The path is a ventilation duct (PL-10): drawn as wide as the duct. */
   readonly pathDuct?: boolean;
+  /** A teleport being dragged from one duct (PL-11): green over a duct it may join, red elsewhere. */
+  readonly portalDrag?: { readonly from: readonly [number, number]; readonly to: readonly [number, number]; readonly ok: boolean };
   /**
    * Resource Monitor (docs/51 § 8): each room filled with the colour of its use of the budget and
    * labelled with its percentage instead of its size. Read-only: no tool reads it.
@@ -178,6 +180,42 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     const d = Math.max(3, wall.size[2] * view.scale);
     ctx.fillRect(wall.size[0] * view.scale < 3 ? x - 1.5 : x, wall.size[2] * view.scale < 3 ? z - 1.5 : z, w, d);
   }
+  // Hidden teleports (PL-11): a purple arrow from where R-01 leaves to where it arrives; dashed red
+  // when no place fits; the chosen one white.
+  const arrow = (from: readonly [number, number], to: readonly [number, number], colour: string, dashed: boolean, both = false) => {
+    const [x0, z0] = at(from[0], from[1]);
+    const [x1, z1] = at(to[0], to[1]);
+    const angle = Math.atan2(z1 - z0, x1 - x0);
+    const head = (x: number, z: number, a: number) => {
+      ctx.beginPath();
+      ctx.moveTo(x, z);
+      ctx.lineTo(x - 11 * Math.cos(a - 0.4), z - 11 * Math.sin(a - 0.4));
+      ctx.lineTo(x - 11 * Math.cos(a + 0.4), z - 11 * Math.sin(a + 0.4));
+      ctx.closePath();
+      ctx.fill();
+    };
+    ctx.strokeStyle = colour;
+    ctx.fillStyle = colour;
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash(dashed ? [6, 4] : []);
+    ctx.beginPath();
+    ctx.moveTo(x0, z0);
+    ctx.lineTo(x1, z1);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    head(x1, z1, angle);
+    if (both) head(x0, z0, angle + Math.PI);
+    ctx.beginPath();
+    ctx.arc(x0, z0, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  for (const portal of plan.portals) {
+    const line = portalArrow(plan.ducts, portal);
+    if (!line) continue;
+    const chosen = overlay.selection?.kind === 'portal' && overlay.selection.id === portal.id;
+    arrow(line.from, line.to, chosen ? '#ffffff' : line.ok ? '#c58cff' : '#ff6b5e', !line.ok, portal.both);
+  }
+  if (overlay.portalDrag) arrow(overlay.portalDrag.from, overlay.portalDrag.to, overlay.portalDrag.ok ? VALID : INVALID, !overlay.portalDrag.ok);
   // Approach volumes of the doors that open by themselves: a faint band across the opening.
   ctx.fillStyle = 'rgba(76, 217, 255, 0.14)';
   for (const zone of built.filter(item => item.structure === 'trigger')) {
