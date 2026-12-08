@@ -5,7 +5,7 @@
 Branche `claude/project-thread-hg0dmk`. [docs/58](58-onglet-construire.md), [ADR 0140](adr/0140-raccords-de-tuyaux-dans-le-jeu.md).
 
 - Budget du jeu : 411,3 ko au premier passage, au-dessus du plafond de 411 ko (main était à 411,0 ko). Les icônes des aides de la vue quittent `icons.ts` (partagé avec le jeu) pour `view-aids.ts`, deux attributs de diagnostic inutilisés de `view.ts` partent : 411,2 ko. Les tés restent dans le jeu. Après la fusion de main (PL-10, plafond 412 ko par l'ADR 0139)  puis PL-11 : 411,7 ko, plafond inchangé ([ADR 0140](adr/0140-raccords-de-tuyaux-dans-le-jeu.md)).
-- **Vérifications** : unitaires 260 fichiers, 3 512 réussis, 2 ignorés ; suite navigateur complète sur l'état final avant ces retouches : 337 réussis (45 min) ; relancée après ces retouches et la fusion de main (PL-9b, PL-10, PL-11) ; correction d'une course de l'inspecteur (un rendu lent remplaçait un champ en cours de saisie, `photo-optics.spec.ts:116` instable) ; `npm run build`, `npm run budget:game` réussis.
+- **Vérifications** : unitaires 260 fichiers, 3 512 réussis, 2 ignorés ; suite navigateur complète sur l'état final avant ces retouches : 337 réussis (45 min) ; relancée après ces retouches et la fusion de main (PL-9b, PL-10, PL-11) : 342 réussis (45 min) ; correction d'une course de l'inspecteur (un rendu lent remplaçait un champ en cours de saisie, `photo-optics.spec.ts:116` instable) ; `npm run build`, `npm run budget:game` réussis.
 
 ## Lot C5 : arborescence « Niveau » (2026-12-08)
 
