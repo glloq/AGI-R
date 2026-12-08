@@ -251,6 +251,15 @@ export class View {
   private darkPlan = false;
   private cutIds = new Set<string>();
   get cutaway(): ReadonlySet<string> { return this.cutIds; }
+  /** Edit mode: whether the walls and ceiling between the camera and its focus are cut away (lot C2). */
+  private cutawayOn = true;
+  setCutaway(on: boolean) {
+    if (on === this.cutawayOn) return;
+    this.cutawayOn = on;
+    if (!on) this.applyCut(new Set());
+    this.renderer.domElement.dataset.editCutawayOn = String(on);
+    this.changes++;
+  }
   private hiddenIds: ReadonlySet<string> = new Set();
   private readonly zoneResources: { dispose(): void }[] = [];
   private cameraReady = false;
@@ -923,7 +932,7 @@ export class View {
       if (this.editable && this.focus && (this.pivotShown || this.pivot?.group.visible)) this.placePivot(world);
       // Upward look once the camera is at its lowest: see the ceiling in third person.
       if (orbit.tilt) this.camera.rotateX(orbit.tilt);
-      if (this.editable) this.cutAway(target);
+      if (this.editable && this.cutawayOn) this.cutAway(target);
       // The gizmo keeps the same size on screen whatever the distance.
       this.gizmo.fit(this.camera.position.distanceTo(this.gizmo.group.position));
       this.expose('orbitDistance', placed.distance.toFixed(2));
@@ -1528,6 +1537,10 @@ export class View {
         if (cutBoxes.some(wall => wall.containsBox(box))) cut.add(entity.id);
       }
     }
+    this.applyCut(cut);
+  }
+
+  private applyCut(cut: Set<string>) {
     const key = [...cut].sort().join('|');
     if (key === this.cutKey) return;
     this.cutKey = key;
@@ -1597,6 +1610,7 @@ export class View {
   /** Edit mode: entities hidden in the editor (never saved; they still exist in the room). */
   setHidden(ids: ReadonlySet<string>) {
     this.hiddenIds = new Set(ids);
+    this.renderer.domElement.dataset.editHidden = String(this.hiddenIds.size);
     this.changes++;
   }
 
@@ -1657,6 +1671,7 @@ export class View {
   /** Camera target in orbit view; undefined follows the robot. */
   setFocus(point: readonly [number, number, number] | undefined) {
     this.focus = point;
+    if (point) this.renderer.domElement.dataset.editFocus = point.map(value => value.toFixed(2)).join(',');
     this.changes++;
   }
 

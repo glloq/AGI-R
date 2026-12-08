@@ -10,7 +10,6 @@ export const sceneTreeMarkup = `
       <button type="button" data-tree-infer title="Relie chaque objet libre à ce qui le porte : sol, table, mur, plafond">Lier par contact</button>
       <button type="button" data-tree-expand>Tout déplier</button>
       <button type="button" data-tree-collapse>Tout replier</button>
-      <button type="button" data-tree-ceilings title="Masque ou réaffiche tous les plafonds dans l’éditeur (le jeu les garde)">Masquer les plafonds</button>
     </div>
     <label class="scene-tree-filter" data-tree-filter-label hidden>Rechercher dans la salle <input type="search" data-tree-filter placeholder="nom ou identifiant"></label>
     <p class="hint" data-tree-help hidden>Clic : choisir · Maj+clic : ajouter · <kbd>K</kbd> lie la sélection à l’objet actif (le dernier choisi), <kbd>Maj</kbd>+<kbd>K</kbd> la délie.</p>

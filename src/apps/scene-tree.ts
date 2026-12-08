@@ -362,13 +362,6 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
   };
   root.querySelector<HTMLButtonElement>('[data-tree-infer]')!.onclick = onInfer;
   // Ceilings: those of a floor plan, and any wide thin slab up high (closed rooms).
-  root.querySelector<HTMLButtonElement>('[data-tree-ceilings]')!.onclick = () => {
-    const ceilings = (editor.document?.entities ?? []).filter(entity => entity.structure === 'ceiling' || entity.id === 'ceiling' ||
-      (entity.solid && entity.size[1] <= 0.25 && Math.min(entity.size[0], entity.size[2]) >= 1.5 && entity.position[1] >= 1.8));
-    // With what hangs from them (ceiling lights): the inside of the rooms is seen from above.
-    const ids = [...new Set([...ceilings.map(entity => entity.id), ...descendants(editor.document?.entities ?? [], ceilings.map(entity => entity.id))])];
-    editor.setHidden(ids, ids.some(id => !editor.isHidden(id)));
-  };
   const stop = editor.onChange(() => render());
   return { render: () => render(true), dispose: stop };
 }

@@ -470,6 +470,11 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .editor-topbar { position: absolute; left: 0; right: 0; top: 0; z-index: 4; display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 8px;
   overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; background: rgba(12, 17, 21, .86); border-bottom: 1px solid #2f4450; font-size: .78rem; }
 .editor-topbar[hidden] { display: none; }
+/* View aids (lot C2): under the tools of the view, after a divider; on = blue, the game light = amber. */
+.editor-tools-divider { height: 1px; margin: 3px 2px; background: rgba(255, 255, 255, .18); }
+.editor-view-aids { display: flex; flex-direction: column; gap: 3px; }
+.editor-tools .editor-view-aids button[aria-pressed="true"] { background: #2f6e8a; border-color: #8fd0ea; color: #f2fbff; font-weight: 400; }
+.editor-tools .editor-view-aids [data-aid="light"]:not([data-mode="work"]) { background: #5a4422; border-color: #f0b45a; color: #ffd89a; }
 .editor-topbar button { display: inline-flex; align-items: center; justify-content: center; gap: 2px; flex: none; min-width: 28px; height: 26px; padding: 0 4px; font-size: .72rem; font-weight: 700; }
 .editor-topbar button .icon { width: 16px; height: 16px; }
 .editor-topbar button:disabled { opacity: .38; cursor: default; }

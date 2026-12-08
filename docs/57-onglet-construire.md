@@ -13,7 +13,7 @@ listées à la fin de chaque lot.
 | Lot | Contenu | État |
 |---|---|---|
 | C1 | Inspecteur : « Ouvrir dans Meshs » ; « Apparence » retirée pour les objets | implémenté, testé |
-| C2 | Vue 3D : plafonds, murs de dos, pièce courante seule, caméra façon Meshs, éclairage de travail | à faire |
+| C2 | Vue 3D : plafonds, murs de dos, pièce courante seule, caméra façon Meshs, éclairage de travail | implémenté, testé |
 | C3 | Catalogue : assets, assemblages, tracés (marquages, câbles, tuyaux) ; « Tracé » sort de la colonne d'outils | à faire |
 | C4 | Câbles et tuyaux : points de passage 3D à ajouter, retirer, déplacer ; raccords de tuyaux | à faire |
 | C5 | Arborescence → « Niveau » : racine avec réglages, plan 2D, objectifs | à faire |
@@ -54,3 +54,33 @@ affichage réglé dans « Fonctionnement ») ; `tests/inspector-profile.test.ts`
    pour les considérer comme de la construction et non comme des objets ?
 4. Publier depuis Meshs applique le modèle à l'objet d'origine seulement : faut-il proposer de
    l'appliquer aux autres objets qui utilisaient le même élément du kit ?
+
+## C2 — Aides de la vue 3D
+
+Cinq boutons sous les outils de la vue (Vue, Sélection, Déplacer, Tourner, Échelle, Tracé), après
+un trait (`apps/view-aids.ts`). Rien ne change le niveau : ce sont des réglages de l'éditeur.
+
+- **Masquer les plafonds** : tous les plafonds et ce qui y pend, cachés dans l'éditeur (le jeu les
+  garde). Le bouton est enfoncé tant qu'ils sont cachés. Il remplace celui de l'arborescence.
+- **Couper les murs devant la caméra** (« murs de dos ») : activé par défaut, comme avant. Désactivé,
+  tous les murs restent montrés, ceux devant la caméra compris. Gardé dans ce navigateur.
+- **Pièce seule** : montre la pièce de la sélection (sinon celle au centre de la vue), avec ses
+  murs, les murs partagés qui la ferment et ce qui y est posé ; cache le reste. Choisir un objet
+  d'une autre pièce (arborescence) passe à cette pièce. Encore un clic : tout revient. Désactivé
+  sans plan d'étage. `roomAlone`, `roomOfPoint` (`content/room-groups.ts`, purs).
+- **Caméra libre** (comme Meshs) : le clic droit (ou Maj + glisser) déplace la vue dans le plan de
+  l'écran, donc aussi en hauteur ; la caméra au sol (défaut) glisse sur le sol. Gardé dans ce
+  navigateur. Le reste est déjà commun aux deux ateliers : glisser tourne, molette zoome, cube de vue.
+- **Éclairage de la vue** : un clic passe de la lumière de travail à l'éclairage du jeu toutes lampes
+  allumées, puis à l'éclairage du départ (pour voir une pièce sombre comme le joueur), puis revient.
+  Même réglage que l'onglet « Ambiance » des réglages du niveau ; le bouton est ambré hors travail.
+
+**Tests** : `tests/e2e/construire-vue.spec.ts`, `tests/view-aids.test.ts` ; tests existants qui
+masquaient les plafonds depuis l'arborescence (`agir-studio.spec.ts`) relancés.
+
+**Questions de retour (C2)** :
+1. Les boutons sont sous la colonne d'outils à droite de la vue ; préfères-tu la barre du haut ?
+2. « Pièce seule » suit la sélection d'une pièce à l'autre : utile, ou faut-il la figer ?
+3. La caméra libre ne change que le glisser au clic droit ; faut-il aussi un déplacement au clavier
+   (ZQSD) façon vol libre ?
+4. Une pièce cachée laisse voir l'ombre de contact de ses objets au sol : à masquer aussi ?

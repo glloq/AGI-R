@@ -1,5 +1,15 @@
 # État du prototype AGI-R
 
+## Lot C2 : aides de la vue 3D de « Construire » (2026-12-08)
+
+Branche `claude/project-thread-hg0dmk`. [docs/57 § C2](57-onglet-construire.md).
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
+
+- Sous les outils de la vue : masquer les plafonds (déplacé de l'arborescence), couper ou non les murs devant la caméra, pièce seule, caméra libre comme Meshs (glisser en hauteur), éclairage de la vue (travail, lampes allumées, départ).
+- Rendu : `View.setCutaway` coupe ou non ; aucune image de plus quand rien ne change. Diagnostics `data-edit-hidden`, `data-edit-focus`, `data-edit-cutaway-on`.
+- **Vérifications** : typecheck, lint ; `npx vitest run tests/view-aids.test.ts` 3 réussis ; navigateur ciblé (serveur de développement) : `construire-vue.spec.ts`, et les tests de `agir-studio.spec.ts` / `mesh-config.spec.ts` qui touchent plafonds et arborescence (8 tests) : réussis.
+
 ## Lot C1 : inspecteur de « Construire », « Ouvrir dans Meshs » (2026-12-08)
 
 Branche `claude/project-thread-hg0dmk`. [docs/57 § C1](57-onglet-construire.md).

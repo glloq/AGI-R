@@ -19,6 +19,7 @@ import { mountSandboxEditor } from './sandbox-editor';
 import type { Entity, Room } from '../content/room';
 import type { CensusRoots } from '../rendering/resource-census';
 import type { EditLight } from '../rendering/view';
+import { mountViewAids } from './view-aids';
 import type { ModelManifest } from '../content/model-manifest';
 import type { startSession } from './session';
 
@@ -87,8 +88,17 @@ export function mountLabEditing(lab: LabEditingHost) {
     set: (mode: EditLight) => {
       lab.editLight.set(mode);
       if (lab.active() && editor.editing) lab.session().edit.lightingView(mode);
+      aids.sync();
     },
   };
+  // View aids at the right of the bar over the view (lot C2): ceilings, near walls, one room, camera, light.
+  const aids = mountViewAids(stage, editor, lab.session, {
+    get: () => lab.editLight.get(),
+    set: mode => {
+      lab.editLight.set(mode);
+      if (lab.active() && editor.editing) lab.session().edit.lightingView(mode);
+    },
+  });
   // Every light of the room, editable at once (floating panel opened from « Ambiance »).
   const lightingPanel = mountLightingPanel(host, editor);
   // « Réglages niveau » (docs/33): one modal with tabs, loaded on its first opening.
