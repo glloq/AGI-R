@@ -582,7 +582,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 67;
+export const ROOM_SCHEMA_VERSION = 68;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -683,8 +683,15 @@ export const floorPlanSchema = z.strictObject({
     id,
     points: z.array(z.tuple([coordinate, coordinate])).check(z.minLength(2), z.maxLength(16)),
     hatch: z.optional(z.tuple([z.boolean(), z.boolean()])),
-    /** Inside height (v65, PL-10b): 0.45, high enough for R-01 standing; absent, 0.34 (folded up). */
-    height: z.optional(z.literal(0.45)),
+    /**
+     * Inside height (v65, PL-10b; free from 0.23 to 1.5 m since v68, PL-10c); absent, 0.34 (R-01
+     * folded up). Under 0.30, R-01 does not get in.
+     */
+    height: z.optional(num(0.23, 1.5)),
+    /** Look of its shell (v68, PL-10c): a metal of `DUCT_LOOKS`; absent, brushed aluminium. */
+    look: z.optional(z.enum(['alu', 'galva', 'painted', 'inox', 'rust'])),
+    /** Strip lights under its roof, one per side (v68, PL-10c). */
+    light: z.optional(z.boolean()),
     /**
      * Height of its inside floor above the room's (v66, PL-10b-2), on a slab, with a ramp (up to
      * 30 cm) or stairs at each mouth; absent, on the floor.

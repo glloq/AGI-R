@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## Plan 2D : hauteur libre, habillage et lumière des conduits, flèche à tirer (lot PL-10c, schéma v68) (2026-12-08)
+
+Branche `claude/project-thread-hjje55`, base `main` `1194a5f`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b, réponses du concepteur du 2026-12-08. [ADR 0141](adr/0141-teleportation-cachee-entre-conduits.md) révisé.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Schéma v68** (`toV68` sans changement du document) : `ducts[].height` libre de 0,23 à 1,5 m (0,45 reste valide), `ducts[].look` (`alu`, `galva`, `painted`, `inox`, `rust`), `ducts[].light`. Les 18 salles JSON passent en v68, le paquet du jeu est régénéré.
+- **Génération** : parois et toit dans le matériau et la teinte de l'habillage ; fond métallique de 1 cm dans un conduit au sol ; une réglette (lumière « trace ») au plafond de chaque tronçon quand `light`.
+- **Téléportation** : la règle « mêmes sol et murs des pièces » est retirée ; il faut le même habillage et la même lumière. La pointe de la flèche se tire (outil Main ou Téléportation) sur un autre conduit pour changer l'arrivée ; relâchée ailleurs, refus.
+- **Plan** : hauteur en centimètres (champ libre avec valeurs proposées), habillage et lumière dans l'outil Conduits et dans « Plus… » de la barre du conduit (la barre reste sur une ligne). **Inspecteur 3D** : hauteur libre, ce que fait R-01, habillage, lumière.
+- **Scène** `conduits-sureleves` : conduits galvanisé éclairé et tôle peinte.
+
 ## Plan 2D : conduit sous un sol surélevé, sortie par une trappe de sol (lot PL-10b-3b) (2026-12-08)
 
 Branche `claude/project-thread-hjje55`, base `main` `3fdaa7c`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b. Sans changement de schéma (v67).

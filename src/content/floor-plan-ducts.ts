@@ -17,8 +17,28 @@ type Side = { readonly from: Point; readonly to: Point; readonly axis: 'x' | 'z'
  * (0.38 m): the player folds it up to get in (docs/57 § 2.2, decision of 2026-12-08).
  */
 export const DUCT = { width: 0.6, height: 0.34, shell: 0.05 } as const;
-/** The inside heights a duct may have (PL-10b-1): R-01 folded up, or standing (its 0.38 m pass). */
-export const DUCT_HEIGHTS = [DUCT.height, 0.45] as const;
+/**
+ * Inside heights offered for a duct (PL-10c): any value from 0.23 to 1.5 m may be typed. R-01
+ * folded up (0.28 m) needs 0.30, standing (0.38 m) 0.45.
+ */
+export const DUCT_HEIGHTS = [0.23, DUCT.height, 0.45, 0.6, 0.8, 1, 1.5] as const;
+export const DUCT_HEIGHT_RANGE = { min: 0.23, max: 1.5 } as const;
+/** What R-01 does in a duct of that inside height. */
+export const ductFit = (height: number) => height < 0.3 ? 'closed' as const : height < 0.45 ? 'folded' as const : 'standing' as const;
+/** A typed inside height (cm) as metres, within the range. */
+export const clampDuctHeight = (centimetres: number) => Math.round(Math.min(DUCT_HEIGHT_RANGE.max * 100, Math.max(DUCT_HEIGHT_RANGE.min * 100, Number.isFinite(centimetres) ? centimetres : DUCT.height * 100))) / 100;
+/** What the author reads of that fit. */
+export const DUCT_FIT_TEXT = { closed: 'R-01 n’y entre pas', folded: 'R-01 replié', standing: 'R-01 debout' } as const;
+/** Looks of a duct's shell (PL-10c): a metal each, from the surface materials. */
+export const DUCT_LOOKS = {
+  alu: { label: 'Alu brossé', material: 'brushed-metal', tint: '#8d969c' },
+  galva: { label: 'Tôle galvanisée', material: 'corrugated', tint: '#a9b2b7' },
+  painted: { label: 'Tôle peinte', material: 'panels', tint: '#4f6f7f' },
+  inox: { label: 'Inox', material: 'brushed-metal', tint: '#d3d9dc' },
+  rust: { label: 'Métal rouillé', material: 'rust', tint: '#9a6a4a' },
+} as const;
+export type DuctLook = keyof typeof DUCT_LOOKS;
+export const ductLook = (duct: { readonly look?: DuctLook | undefined }): DuctLook => duct.look ?? 'alu';
 /** A duct's inside height. */
 export const ductHeight = (duct: { readonly height?: number }) => duct.height ?? DUCT.height;
 /** The heights a duct may be laid at (PL-10b-2): on the floor, or raised on a slab up to 1 m. */
@@ -49,6 +69,8 @@ export interface DuctSurroundings {
 
 /** Open length before the stairs of a way out through the floor: R-01's length, and a little more. */
 const EXIT_CLEAR = 0.4;
+/** Thickness of the metal plate inside a duct on the ground (PL-10c), climbed like a threshold. */
+const PLATE = 0.01;
 /** Thickness of a raised floor over a duct that runs under it (PL-10b-3b). */
 export const DUCT_DECK = 0.05;
 /** Top of a duct's roof above the ground. */
@@ -297,7 +319,8 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   const slabs = wallSlabs(around);
   const height = ductHeight(duct);
   const entities: Entity[] = [];
-  const shell = { structure: 'wall', solid: true, color: '#8d969c', surface: { material: 'brushed-metal', tint: '#8d969c' } } as const;
+  const look = DUCT_LOOKS[ductLook(duct)];
+  const shell = { structure: 'wall', solid: true, color: look.tint, surface: { material: look.material, tint: look.tint } } as const;
   let count = 0;
   const box = (rect: Rect, y: number, height: number, label: string, structure: 'wall' | 'floor' = 'wall') => entities.push({
     id: `plan-duct-${duct.id}-${++count}`, label: `${label} · conduit ${duct.id}`, ...shell, structure,
@@ -319,8 +342,10 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
         if (part) box(part, rise + height, round(top), 'Paroi');
       }
     }
-    // A raised duct stands on a slab (its floor), cut by the walls like its roof.
+    // A raised duct stands on a slab (its floor), cut by the walls like its roof. On the ground, a
+    // metal plate of its look (PL-10c): inside, nothing of the room shows but past its mouths.
     if (rise > EPS) for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], slabs))) box(piece, 0, rise, 'Socle', 'floor');
+    else for (const piece of normalize(subtractAll([footprint(sides, index, HALF)], slabs))) box(piece, 0, PLATE, 'Fond', 'floor');
   });
   // In each low passage it crosses, a raised duct fills the opening under it (a sill).
   if (rise > EPS) {
@@ -383,6 +408,19 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       color: '#a3abb0', mechanism: { type: 'door', travel: [0, round(height * 0.95), 0] },
     } as Entity);
   });
+  // Lights (PL-10c): a strip under the roof in the middle of each side, a faint trace light.
+  if (duct.light) {
+    sides.forEach((side, index) => {
+      const length = Math.hypot(side.to[0] - side.from[0], side.to[1] - side.from[1]);
+      const strip = round(Math.min(1.2, length * 0.6));
+      entities.push({
+        id: `plan-duct-${duct.id}-light-${index + 1}`, label: `Lumière · conduit ${duct.id}`, structure: 'light', solid: false, castShadow: false,
+        position: [round((side.from[0] + side.to[0]) / 2), round(rise + height - 0.02), round((side.from[1] + side.to[1]) / 2)],
+        size: side.axis === 'x' ? [strip, 0.03, 0.1] : [0.1, 0.03, strip], color: '#dff0ff',
+        mechanism: { type: 'light', kind: 'point', style: 'strip', intensity: 0.8, range: 1.6, on: true, shadows: false },
+      } as Entity);
+    });
+  }
   // The volume: the inside of each side, from mouth to mouth.
   sides.forEach((_, index) => {
     const volume = footprint(sides, index, HALF);
@@ -439,6 +477,7 @@ export function portalPlacement(ducts: readonly PlanDuct[], portal: Pick<PlanPor
   if (a === b) return { reason: 'part et arrive dans le même conduit.' };
   if (ductHeight(a) !== ductHeight(b)) return { reason: 'relie deux conduits de hauteurs différentes : le saut se verrait.' };
   if (Math.abs(ductElevation(a) - ductElevation(b)) > EPS) return { reason: 'relie deux conduits posés à des hauteurs différentes : le saut se verrait.' };
+  if (ductLook(a) !== ductLook(b) || Boolean(a.light) !== Boolean(b.light)) return { reason: 'relie deux conduits d’aspect différent (habillage ou lumière) : le saut se verrait.' };
   const end = (sides: readonly Side[], index: number): PortalEnd => {
     const side = sides[index]!;
     const length = round(Math.hypot(side.to[0] - side.from[0], side.to[1] - side.from[1]));

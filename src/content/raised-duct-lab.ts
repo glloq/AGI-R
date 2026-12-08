@@ -21,8 +21,8 @@ export function raisedDuctPlan(): FloorPlanInput {
       { id: 'passage-rampe', x: 1, z: 3.5, kind: 'crawl', width: 0.6, height: 0.7 },
     ],
     ducts: [
-      { id: 'conduit-marches', points: [[-1.5, 1.5], [3, 1.5]], elevation: 0.5 },
-      { id: 'conduit-rampe', points: [[-1.5, 3.5], [3, 3.5]], height: 0.45, elevation: 0.25 },
+      { id: 'conduit-marches', points: [[-1.5, 1.5], [3, 1.5]], elevation: 0.5, look: 'galva', light: true },
+      { id: 'conduit-rampe', points: [[-1.5, 3.5], [3, 3.5]], height: 0.45, elevation: 0.25, look: 'painted' },
     ],
   };
 }
