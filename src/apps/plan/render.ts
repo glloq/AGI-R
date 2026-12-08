@@ -1,4 +1,5 @@
 import { doorPlacement, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
+import { ductFootprint, DUCT } from '../../content/floor-plan-ducts';
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
 import type { Route } from '../../content/route-schema';
@@ -9,7 +10,7 @@ import { toScreen, type CanvasSize, type PlanView } from './view';
 /** What the plan shows besides the plan itself: selection, hover, the stroke being drawn. */
 export interface PlanOverlay {
   readonly step: number;
-  readonly selection?: { kind: 'room' | 'door' | 'pillar' | 'partition' | 'lamp'; id: string } | { kind: 'wall'; run: WallRun };
+  readonly selection?: { kind: 'room' | 'door' | 'pillar' | 'partition' | 'duct' | 'lamp'; id: string } | { kind: 'wall'; run: WallRun };
   /** Whether the ceiling lights are drawn (the « Lumière » panel or the lamp tool). */
   readonly lights?: boolean;
   /** The lamp the lamp tool would place under the pointer (green: it may). */
@@ -27,6 +28,8 @@ export interface PlanOverlay {
   readonly pathResult?: Stroke;
   /** The path is an interior wall (open, as thick as the walls), not a room. */
   readonly pathInterior?: boolean;
+  /** The path is a ventilation duct (PL-10): drawn as wide as the duct. */
+  readonly pathDuct?: boolean;
   /**
    * Resource Monitor (docs/51 § 8): each room filled with the colour of its use of the budget and
    * labelled with its percentage instead of its size. Read-only: no tool reads it.
@@ -153,6 +156,20 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     built = floorPlanEntities(plan);
   } catch {
     built = [];
+  }
+  // Ventilation ducts (PL-10): a hatched band under their thin walls; the chosen one outlined.
+  for (const duct of plan.ducts) {
+    const chosen = overlay.selection?.kind === 'duct' && overlay.selection.id === duct.id;
+    for (const rect of ductFootprint(duct)) {
+      const [x, z] = at(rect.x, rect.z);
+      ctx.fillStyle = 'rgba(155, 225, 93, 0.22)';
+      ctx.fillRect(x, z, rect.width * view.scale, rect.depth * view.scale);
+      if (chosen) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x - 2, z - 2, rect.width * view.scale + 4, rect.depth * view.scale + 4);
+      }
+    }
   }
   ctx.fillStyle = '#d9d2c4';
   for (const wall of built.filter(item => item.structure === 'wall')) {
@@ -366,7 +383,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     const result = overlay.pathResult;
     const ok = !result || result.kind !== 'invalid';
     ctx.strokeStyle = ok ? VALID : INVALID;
-    ctx.lineWidth = Math.max(3, plan.wall * view.scale);
+    ctx.lineWidth = Math.max(3, (overlay.pathDuct ? DUCT.width + DUCT.shell * 2 : plan.wall) * view.scale);
     ctx.lineCap = 'square';
     ctx.lineJoin = 'miter';
     ctx.beginPath();
@@ -395,7 +412,8 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     const length = overlay.path.slice(1).reduce((sum, point, index) => sum + Math.hypot(point[0] - overlay.path![index]![0], point[1] - overlay.path![index]![1]), 0);
     ctx.textAlign = 'left';
     ctx.fillStyle = result?.kind === 'invalid' ? '#ffd4cf' : '#e8eef2';
-    ctx.fillText(result?.kind === 'invalid' ? result.reason : result?.kind === 'split' ? `${fixed(length)} m · coupe la pièce en ${result.rooms.length} · Entrée pour valider` : `${fixed(length)} m · Entrée pour valider`, Math.min(px + 12, size.width - 260), Math.max(16, pz - 12));
+    ctx.fillText(result?.kind === 'invalid' ? result.reason : result?.kind === 'split' ? `${fixed(length)} m · coupe la pièce en ${result.rooms.length} · Entrée pour valider`
+      : result?.kind === 'duct' ? `Conduit · ${fixed(length)} m${result.passages ? ` · ${result.passages} passage(s) bas posé(s)` : ''} · Entrée pour valider` : `${fixed(length)} m · Entrée pour valider`, Math.min(px + 12, size.width - 260), Math.max(16, pz - 12));
     ctx.textAlign = 'center';
   } else if (overlay.path?.length) {
     const result = overlay.pathResult;

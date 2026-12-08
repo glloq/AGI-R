@@ -18,9 +18,10 @@ const DIST = 'dist';
  * 401 → 404: ADR 0128 (comic mode: outline and flat tones, in every room).
  * 404 → 405: ADR 0130 (schema and wiring of the floor lines, +1 kB, merged after the comic mode).
  * 405 → 411: ADR 0133 (movement physics of ADR 0132: materials, balance at edges, block dynamics, hull reactions).
- * 411 → 411.2: ADR 0140 (pipe tees of lot C4, docs/58; Studio-only icons moved out of the game).
+ * 411 → 412: ADR 0139 (ventilation ducts of the floor plan, PL-10: schema v63, robot view held in a duct).
+ * 411.3 measured with the pipe tees of lot C4 (ADR 0140), ceiling unchanged.
  */
-export const GAME_BUDGET = { target: 350, ceiling: 411.2 };
+export const GAME_BUDGET = { target: 350, ceiling: 412 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

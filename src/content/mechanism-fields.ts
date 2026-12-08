@@ -87,7 +87,7 @@ export const mechanismFields: MechanismFields = {
   sum: { operation: { kind: 'choice', label: 'Calcul', options: [['add', 'A + B'], ['subtract', 'A − B'], ['multiply', 'A × B'], ['min', 'Le plus petit'], ['max', 'Le plus grand']] } },
   compare: { mode: custom('Comparateur'), value: custom('Comparateur'), max: custom('Comparateur'), values: custom('Comparateur'), tolerance: custom('Comparateur') },
   plate: {},
-  zone: {},
+  zone: { duct: custom('Conduit de ventilation') },
   'push-block': { weight: custom('Bloc à pousser'), step: custom('Bloc à pousser') },
   'weight-plate': { threshold: custom('Plaque de poids') },
   'facing-sensor': {

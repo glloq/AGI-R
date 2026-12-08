@@ -28,7 +28,7 @@ describe('un mur qui coupe une pièce en crée deux (PL-9)', () => {
     expect(kept!.id).toBe(plan.rooms[0]!.id);
     expect(roomArea(kept!)).toBeCloseTo(20);
     expect(roomArea(made!)).toBeCloseTo(10);
-    expect(made!.label).toBe(`${plan.rooms[0]!.label} (2)`);
+    expect(made!.label).toBe('Pièce 2');
     expect(made!.floor).toEqual(kept!.floor);
     expect(result.id).toBe(made!.id);
     expect(checkFloorPlan(result.plan)).toEqual([]);
@@ -67,6 +67,19 @@ describe('un mur qui coupe une pièce en crée deux (PL-9)', () => {
     expect(result.kind).toBe('split');
     if (result.kind !== 'split') return;
     expect(result.plan.doors.map(door => door.id)).toEqual(['porte-1']);
+    expect(checkFloorPlan(result.plan)).toEqual([]);
+  });
+
+  it('un mur neuf qui ferme une zone avec un mur intérieur coupe la pièce ; la partie commune du mur intérieur devient le mur des deux pièces', () => {
+    // An interior wall from the north wall down to z = 0.5 (x = 1); the new wall closes it east.
+    const plan = floorPlanSchema.parse({ ...room(), partitions: [{ id: 'mur-1', points: [[1, -2.5], [1, 0.5], [0, 0.5]] }] });
+    const result = interpretPartition(plan, [[1, 0.5], [3, 0.5]]);
+    expect(result.kind).toBe('split');
+    if (result.kind !== 'split') return;
+    const made = result.plan.rooms.find(item => item.id === result.id)!;
+    expect(roomRects(made)).toEqual([{ x: 1, z: -2.5, width: 2, depth: 3 }]);
+    // The side along x = 1 is now a wall between the rooms; the stub west of it stays.
+    expect(result.plan.partitions).toEqual([{ id: 'mur-1', points: [[1, 0.5], [0, 0.5]] }]);
     expect(checkFloorPlan(result.plan)).toEqual([]);
   });
 });

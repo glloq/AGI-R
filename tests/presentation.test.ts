@@ -9,12 +9,15 @@ import { World } from '../src/runtime/world';
 
 const span = (entity: Entity, axis: 0 | 1 | 2) => [entity.position[axis] - entity.size[axis] / 2, entity.position[axis] + entity.size[axis] / 2] as const;
 
-/** Wall-like boxes standing on the floor that stop below the ceiling (the rule: none); a plan door leaf stands under its lintel. */
+/**
+ * Wall-like boxes standing on the floor that stop below the ceiling (the rule: none); a plan door
+ * leaf stands under its lintel, and a ventilation duct (PL-10) is low on purpose, under its roof.
+ */
 function halfWalls(room: Room) {
   const ceiling = room.entities.find(entity => entity.solid && entity.size[1] <= 0.35 && span(entity, 1)[0] >= 1.8 &&
     entity.size[0] * entity.size[2] >= 8);
   const height = ceiling ? span(ceiling, 1)[0] : Infinity;
-  const walls = room.entities.filter(entity => entity.solid && !entity.mechanism && !entity.model && entity.structure !== 'door' && span(entity, 1)[0] <= 0.05 &&
+  const walls = room.entities.filter(entity => entity.solid && !entity.mechanism && !entity.model && entity.structure !== 'door' && !entity.id.startsWith('plan-duct-') && span(entity, 1)[0] <= 0.05 &&
     Math.min(entity.size[0], entity.size[2]) <= 0.3 && Math.max(entity.size[0], entity.size[2]) >= 1.2 && entity.size[1] >= 0.4 && span(entity, 1)[1] < height - 0.1);
   return { ceiling: Boolean(ceiling), walls: walls.map(entity => entity.id) };
 }

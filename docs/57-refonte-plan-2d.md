@@ -1,6 +1,6 @@
 # Refonte du plan 2D : conduits, téléportation, découpe des pièces, liens avec la 3D
 
-Date : 2026-12-08. Statut : étude courte et découpage en lots ; lot PL-9 livré. Complète la [conception du plan d'étage](23-plan-etage-et-niveaux.md) (lots PL-1 à PL-8) et l'[étude des outils du plan](24-outils-plan-2d.md) (PL-2a à PL-2h).
+Date : 2026-12-08. Statut : étude courte et découpage en lots ; lots PL-9 et PL-10 livrés. Complète la [conception du plan d'étage](23-plan-etage-et-niveaux.md) (lots PL-1 à PL-8) et l'[étude des outils du plan](24-outils-plan-2d.md) (PL-2a à PL-2h).
 
 Demande du concepteur (2026-12-08) :
 - revoir l'interface et les contrôles du plan 2D pour y gérer facilement tout ce qui est prévu ;
@@ -36,25 +36,24 @@ Calcul pur : `regions()` (`plan-rects.ts`) découpe la pièce sur la grille de s
 
 ### 2.2 Conduits de ventilation (PL-10)
 
-**Modèle** : un nouvel élément du plan, `floorPlan.ducts[]` : un chemin orthogonal (comme un mur intérieur), d'une section fixe (intérieur 0,6 m de large, 0,5 m de haut) posé au sol. Ses bouts s'ouvrent sur une pièce par un passage bas (`crawl`) ou une **trappe**.
+**Modèle** : un nouvel élément du plan, `floorPlan.ducts[]` : un chemin orthogonal (comme un mur intérieur), d'une section fixe (intérieur 0,6 m de large, 0,34 m de haut) posé au sol. Ses bouts s'ouvrent sur une pièce par un passage bas (`crawl`) ou une **trappe**.
 
 **Génération** : sol, deux parois et plafond du conduit (boîtes alignées, comme les murs), aspect « tôle de ventilation ». Un conduit traverse les murs qu'il croise (le mur est percé à sa section). Il compte dans le budget de 110 éléments.
 
-**Règle de jeu, dans le runtime et pas par salle** : un volume « conduit » généré le long du chemin. Tant que le robot y est :
-- il passe en **mode compact** (même si la salle ne l'autorise pas ailleurs), et ne peut pas en sortir ;
-- la caméra passe en **vue robot** ; à la sortie, elle revient à la vue d'avant ;
-- la hauteur du conduit (0,5 m) suffit au mode compact et pas au robot debout : la collision le confirme.
+**Règle de jeu (décision du concepteur, 2026-12-08)** : le conduit est **trop bas pour R-01 debout** (intérieur 34 cm : le tank compact mesure 28 cm, debout 38 cm). Le joueur le replie lui-même (M) pour entrer, et le redresse lui-même après. Dans le volume du conduit (une `zone` marquée `duct`), la caméra passe en **vue robot** et on ne peut pas la quitter ; à la sortie, la vue d'avant revient. Rien de propre à une salle dans le runtime : `World.inDuct` lit les volumes, la session tient la vue. Une salle qui a des conduits doit autoriser le mode compact (réglages du niveau).
 
 **Trappe commandée** : une option de l'ouverture au bout du conduit. Fermée, elle attend un signal (câblé dans Automatiser), comme une porte « S'ouvre à l'approche » décochée.
 
-**Plan 2D** : un outil **Conduits** (touche D) qui se trace comme un mur intérieur (un clic par angle, Entrée). Le conduit est dessiné en bande hachurée, ses entrées en pictogrammes.
+**Plan 2D** : un outil **Conduits** (touche D) qui se trace comme un mur intérieur (un clic par angle, Entrée). Là où le tracé traverse un mur, un passage bas de 60 × 34 cm est posé tout seul. Le conduit est dessiné en bande verte sous ses parois ; sa barre règle les trappes des deux bouts et le supprime (ses passages bas restent).
+
+**Livré (PL-10)** : `content/floor-plan-ducts.ts` (validation, génération : deux parois et un toit par côté, coupés dans l'épaisseur des murs traversés ; trappe = battant qui monte sur un signal ; volume `zone` + `duct` d'une bouche à l'autre). La session impose la vue robot dans le volume (Q et Échap sans effet) et rend la vue d'avant ; le mode reste celui que le joueur a choisi. Limite : la trappe monte à travers le toit du conduit (visible de l'extérieur pendant qu'elle est ouverte).
 
 ### 2.3 Téléportation invisible (étude, PL-11)
 
 Principe : deux tronçons de conduit **identiques** (même section, même longueur visible, même éclairage, mêmes coudes). Le robot qui franchit un repère dans le tronçon A se retrouve au point correspondant du tronçon B, même orientation, même vitesse. Rien ne bouge à l'image parce que ce que la vue montre est le même des deux côtés.
 
 Conditions pour que ça ne se voie pas :
-1. **Placer le saut juste après un coude** : en vue robot dans 0,5 m de haut, on ne voit qu'un mètre ou deux après un coude. Le plan impose un coude dans chaque tronçon et le même nombre de mètres après lui jusqu'au repère.
+1. **Placer le saut juste après un coude** : en vue robot dans 34 cm de haut, on ne voit qu'un mètre ou deux après un coude. Le plan impose un coude dans chaque tronçon et le même nombre de mètres après lui jusqu'au repère.
 2. **Même apparence** : les deux tronçons sont générés à l'identique (même matériau, même lampe « trace » ou aucune). Le plan refuse une paire qui ne correspond pas (longueur, sens du coude).
 3. **Pas d'objet visible du saut** : la vue robot dans un conduit ne montre que le conduit ; les objets dans la portée visible des deux côtés sont signalés par la validation.
 4. **Déterministe** : le saut est une action du monde (comme une sortie), rejouable ; l'instantané garde la position après le saut.
@@ -83,8 +82,8 @@ Et on termine ce que PL-2c/PL-2d prévoyaient : cotes en direct et saisie au cla
 
 | Lot | Contenu | Critères |
 |---|---|---|
-| **PL-9** | ✅ Livré : un mur tracé qui ferme une partie d'une pièce la coupe en pièces distinctes | Tests purs (`tests/floor-plan-split.test.ts`) ; e2e « un mur ferme un coin » |
-| PL-10 | Conduits : modèle, génération, outil Conduits, volume qui impose compact + vue robot, trappe commandée | Tests purs (génération, budget, mur percé) ; test monde (mode et vue forcés, sortie rendue) ; e2e « tracer un conduit et le traverser » ; mesure de cadence dans le conduit |
+| **PL-9** | ✅ Livré : un mur tracé qui ferme une partie d'une pièce la coupe en pièces distinctes ; PL-9b : nom neutre « Pièce N », les murs intérieurs existants comptent comme bords | Tests purs (`tests/floor-plan-split.test.ts`) ; e2e « un mur ferme un coin » |
+| **PL-10** | ✅ Livré : conduits (schéma v63), outil Conduits (D) qui pose les passages bas, conduit trop bas pour R-01 debout, vue robot tenue dedans, trappes commandées, scène `?scene=conduit` ; plafond du jeu 412 ko ([ADR 0139](adr/0139-plafond-du-jeu-conduits.md)) | Tests purs et monde (`tests/floor-plan-ducts.test.ts`) ; e2e `floor-plan-ducts.spec.ts` (tracer, traverser) ; 19,7 images/s dans le conduit (rendu logiciel) |
 | PL-11 | Téléportation invisible entre deux conduits, flèche éditable | Test monde (saut au repère, orientation gardée, rejeu identique) ; validation de la paire ; e2e « la flèche change de destination » ; comparaison d'images avant et après le saut |
 | PL-12 | Réglages du plan dans l'inspecteur 3D, verrou visible, « Modifier dans le plan » | e2e « régler une pièce et un pilier depuis la 3D » ; verrou testé |
 | PL-13 | Barre groupée, PL-2c, PL-2d | e2e (cote saisie, problème cliqué, copier/coller) |
@@ -92,20 +91,11 @@ Et on termine ce que PL-2c/PL-2d prévoyaient : cotes en direct et saisie au cla
 
 Ordre : PL-9, PL-10, PL-12, PL-11, PL-13, puis PL-5. La téléportation passe après les réglages 3D, parce qu'elle a besoin de conduits finis et qu'elle est la plus risquée.
 
-## 4. Questions pour le concepteur
+## 4. Réponses du concepteur (2026-12-08)
 
-PL-9 (découpe) :
-1. La plus grande partie garde le nom, l'autre s'appelle « Nom (2) ». Préférez-vous que la nouvelle pièce prenne un nom neutre (« Pièce 3 ») ?
-2. Les murs intérieurs déjà posés ne comptent pas encore comme bord : un mur neuf qui s'appuie sur un mur intérieur ne coupe pas la pièce. Faut-il qu'il le fasse (le mur intérieur deviendrait alors un vrai mur de pièce) ?
-
-PL-10 (conduits) :
-3. Conduits au sol seulement pour commencer (les conduits dans le faux plafond attendent les niveaux, PL-5) : d'accord ?
-4. Section fixe 0,6 × 0,5 m, ou réglable par conduit ?
-5. Dans le conduit, mode compact et vue robot **imposés**, puis retour à la vue d'avant en sortant : est-ce le comportement voulu, ou la vue robot reste-t-elle au choix du joueur ?
-
-PL-11 (téléportation) :
-6. Le saut toujours juste après un coude imposé par le plan : acceptable pour le design, ou voulez-vous aussi des sauts en ligne droite (plus visibles) ?
-7. Flèche dans un seul sens par défaut, ou dans les deux ?
-
-PL-12 (3D) :
-8. Le verrou des murs, sols et plafonds : un cadenas dans l'inspecteur qui se referme quand on change de sélection, ou un réglage qui reste ouvert jusqu'à ce qu'on le referme ?
+1. Pièce coupée : **nom neutre** (« Pièce N »). Fait (PL-9b).
+2. Un mur intérieur reste permis **tant qu'il ne ferme rien** ; un mur qui ferme une zone avec des murs intérieurs coupe la pièce, et la partie commune devient le mur des deux pièces. Fait (PL-9b).
+3. Conduits **au sol**, **section fixe**. Fait.
+4. Le joueur **active lui-même le mode compact** pour entrer (conduit trop bas pour R-01 debout) et le désactive lui-même à la sortie. Fait ; la vue robot reste tenue dans le conduit.
+5. Téléportation : **emplacement choisi automatiquement**, le meilleur pour l'économie de ressources, en gardant la possibilité d'un labyrinthe plus tard. Pris en compte pour PL-11 : l'auteur relie deux conduits, le moteur choisit la paire de côtés.
+6. Cadenas des murs, sols et plafonds en 3D : il **reste ouvert** jusqu'à ce que l'auteur le referme (PL-12).

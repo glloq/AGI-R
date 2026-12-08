@@ -4,8 +4,8 @@
 
 Branche `claude/project-thread-hg0dmk`. [docs/58](58-onglet-construire.md), [ADR 0140](adr/0140-raccords-de-tuyaux-dans-le-jeu.md).
 
-- Budget du jeu : 411,3 ko au premier passage, au-dessus du plafond de 411 ko (main était à 411,0 ko). Les icônes des aides de la vue quittent `icons.ts` (partagé avec le jeu) pour `view-aids.ts`, deux attributs de diagnostic inutilisés de `view.ts` partent : 411,2 ko. Les tés restent dans le jeu : plafond porté à 411,2 ko par l'ADR 0140.
-- **Vérifications** : unitaires 260 fichiers, 3 512 réussis, 2 ignorés ; suite navigateur complète sur l'état final avant ces retouches : 337 réussis (45 min) ; relancée après elles avant la fusion ; `npm run build`, `npm run budget:game` réussis.
+- Budget du jeu : 411,3 ko au premier passage, au-dessus du plafond de 411 ko (main était à 411,0 ko). Les icônes des aides de la vue quittent `icons.ts` (partagé avec le jeu) pour `view-aids.ts`, deux attributs de diagnostic inutilisés de `view.ts` partent : 411,2 ko. Les tés restent dans le jeu. Après la fusion de main (PL-10, plafond 412 ko par l'ADR 0139) : 411,3 ko, plafond inchangé ([ADR 0140](adr/0140-raccords-de-tuyaux-dans-le-jeu.md)).
+- **Vérifications** : unitaires 260 fichiers, 3 512 réussis, 2 ignorés ; suite navigateur complète sur l'état final avant ces retouches : 337 réussis (45 min) ; relancée après ces retouches et la fusion de main (PL-9b, PL-10) ; `npm run build`, `npm run budget:game` réussis.
 
 ## Lot C5 : arborescence « Niveau » (2026-12-08)
 
@@ -57,6 +57,23 @@ Branche `claude/project-thread-hg0dmk`. [docs/58 § C1](58-onglet-construire.md)
 - **« Apparence »** retirée pour les objets (choix du concepteur) ; murs, sols, plafonds et volumes de construction la gardent ; contenu des affichages dans « Fonctionnement » ; variante du kit sous le bouton Meshs.
 - **Vérifications** : `npm run typecheck`, `npm run lint` réussis ; `npx vitest run tests/inspector-profile.test.ts` 12 réussis ; navigateur ciblé : `construire-inspecteur.spec.ts`, `agir-studio.spec.ts` (47 tests avec `imported-models`, `mesh-config`, `texture-webp`), mis à jour pour les 3 tests qui lisaient « Apparence » sur un objet, puis relancés : réussis. Suite complète : voir la fusion sur `main`.
 - **Limites** : la copie du kit a la taille du kit, pas celle de l'objet (l'objet garde sa taille, le modèle s'y adapte) ; un objet sans élément du kit propre ouvre le bloc par défaut de son mécanisme.
+## Plan 2D : conduits de ventilation (lot PL-10, schéma v63, ADR 0139) et découpe avec les murs intérieurs (PL-9b) (2026-12-08)
+
+Branche `claude/project-thread-hjje55`, base `main` `2591c40` (PL-9) puis `a30ab78`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.2 et § 4 (réponses du concepteur du 2026-12-08).
+
+**État : implémenté, testé (unitaire et navigateur), mesuré en rendu logiciel. Non qualifié sur matériel.**
+
+- **Schéma v63** (`content/room.ts`, `toV63` sans changement du document) : `floorPlan.ducts` (chemin de 2 à 16 points, trappes aux bouts), `zone.duct`, ouverture de 30 cm de haut au moins (au lieu de 40). Les 18 salles JSON passent en v63, le paquet du jeu est régénéré.
+- **Conduits** (`content/floor-plan-ducts.ts`, pur, sans import de `floor-plan.ts`) : validation (côtés suivant X ou Z, dans les pièces, mur traversé seulement par un passage bas qui couvre la largeur, ni pilier, ni mur intérieur, ni autre conduit), génération (deux parois et un toit par côté, coupés dans l'épaisseur des murs traversés), trappe (battant qui monte sur un signal, câblable), volume `zone` + `duct`. Intérieur 60 × 34 cm : **trop bas pour R-01 debout** (38 cm), assez haut replié (28 cm). « Appliquer » garde le volume et ce qui est câblé à la trappe.
+- **Jeu** : `World.inDuct` (les volumes `duct`) ; la session tient la vue robot dedans (Q et Échap sans effet) et rend la vue d'avant à la sortie. Le mode n'est jamais imposé : le joueur se replie (M) pour entrer et se redresse quand il veut (décision du concepteur).
+- **Plan** : outil **Conduits** (D), un clic par angle, Entrée ; un passage bas est posé là où le tracé traverse un mur ; barre du conduit (trappes au départ et à l'arrivée, supprimer) ; bande verte sous les parois.
+- **PL-9b** : la pièce coupée s'appelle « Pièce N » (aussi pour la cloison droite) ; les murs intérieurs de la pièce comptent comme bords, et ce qui d'eux sépare désormais deux pièces est retiré (le reste demeure en murs intérieurs). `partitionRoom` regarde à côté d'un mur posé sur la jointure de deux rectangles d'une pièce.
+- **Scène** `?scene=conduit` (« Plan : conduit de ventilation ») : hall, local accessible par le seul conduit, trappe ouverte par un interrupteur, objectif dans l'ordre.
+- **Budget du jeu** : 411,1 ko gz, plafond porté à 412 ko ([ADR 0139](adr/0139-plafond-du-jeu-conduits.md)).
+- **Mesure** (SwiftShader, 1280 × 720, Playwright, NON QUALIFIÉ) : vue robot dans le conduit en mouvement, **19,7 images/s** (plafond 20), 16 à 22 appels de dessin ; vue robot dans le hall en rotation, 19,3 à 19,6 images/s.
+- **Vérifications** : unitaires 3 515 réussis, 2 ignorés (259 fichiers) ; navigateur, suite complète à 3 workers, 331 réussis sur 334 en 25,8 min ; les 3 échecs (`meshs-edges.spec.ts:323`, `photo-optics.spec.ts:116`, `player.spec.ts:32`) passent rejoués seuls (charge du conteneur). Ciblé pendant le travail : `tests/floor-plan-ducts.test.ts` (8), `tests/floor-plan-split.test.ts` (8), `plan-editor`, `presentation` (les parois basses d'un conduit sont exclues de la règle « aucun mur à mi-hauteur ») ; navigateur `floor-plan-ducts.spec.ts` (2) et `floor-plan-interior.spec.ts` (2).
+- **Limites** : la trappe monte à travers le toit du conduit ; conduits au sol seulement (en hauteur avec les niveaux, PL-5) ; une salle à conduits doit autoriser le mode compact, ce que le plan ne vérifie pas encore.
+
 ## Plan 2D : un mur qui ferme une partie d'une pièce la coupe en deux pièces (lot PL-9, docs/57) (2026-12-08)
 
 Branche `claude/project-thread-hjje55`, base `main` `04b2c7a`, puis fusion de `main` (`a30ab78`, barre d'ateliers AT-22). Étude et découpage du chantier plan 2D : [docs/57](57-refonte-plan-2d.md) (conduits de ventilation PL-10, réglages du plan en 3D PL-12, téléportation invisible PL-11, barre groupée PL-13).

@@ -9,7 +9,7 @@ import { icon } from './icons';
  * is first needed (docs/32 § 9, N2).
  */
 /** Tools of the plan: the hand modifies, the others create one kind of thing each. */
-export type Tool = 'hand' | 'rect' | 'walls' | 'pillar' | 'door' | 'lamp';
+export type Tool = 'hand' | 'rect' | 'walls' | 'pillar' | 'door' | 'duct' | 'lamp';
 export type Panel = 'styles' | 'light' | 'settings';
 
 export const KINDS = Object.keys(OPENING_DEFAULTS) as OpeningKind[];
@@ -25,6 +25,7 @@ export const TOOLS: Record<Tool, { label: string; key: string; icon: Parameters<
   walls: { label: 'Murs', key: 'M', icon: 'walls', help: 'Clic dans le vide puis à chaque angle : une pièce de toute forme (le premier point ou Entrée la ferme). Clic dans une pièce puis à chaque angle : un mur intérieur (Entrée le valide). D’un mur à l’autre d’une pièce : une cloison qui la divise.' },
   pillar: { label: 'Pilier', key: 'I', icon: 'pillar', help: 'Clic dans une pièce : un pilier du sol au plafond, de la forme choisie, à distance des murs.' },
   door: { label: 'Portes et ouvertures', key: 'O', icon: 'door', help: 'Clic sur un mur : une ouverture du type choisi ; glisser le long du mur : aussi large que le geste. Sur un mur extérieur : une porte (ou une chatière pour le passage bas), fermée tant qu’aucune pièce n’est derrière.' },
+  duct: { label: 'Conduits', key: 'D', icon: 'duct', help: 'Clic dans une pièce puis à chaque angle : un conduit de ventilation au sol (60 × 50 cm), Entrée le valide. Il passe d’une pièce à l’autre par un passage bas, posé tout seul. Trop bas pour R-01 debout : le joueur le replie (mode compact) pour entrer ; dedans, la vue passe par ses yeux.' },
   lamp: { label: 'Lampes', key: 'L', icon: 'bulb', help: 'Clic dans une pièce : une lampe au plafond, du modèle choisi en image ; clic sur une lampe : la choisir, la glisser ; Suppr la retire. Les lampes générées d’une pièce deviennent les siennes dès qu’on en change une.' },
 };
 export const PANELS: Record<Panel, { label: string; icon: Parameters<typeof icon>[0] }> = {
@@ -67,6 +68,10 @@ export const floorPlanMarkup = `
       </span>
       <span class="floor-plan-options floor-plan-lampbar" data-plan-lampbar role="group" aria-label="Lampe à poser">
         <span data-plan-lamp-picker></span>
+      </span>
+      <span class="floor-plan-options" data-plan-ductbar role="group" aria-label="Conduit">
+        <label class="floor-plan-inline" title="Une trappe fermée au premier point du conduit, qui s’ouvre sur un signal (à câbler dans Automatiser)"><input type="checkbox" data-plan-duct-hatch="0"> Trappe au départ</label>
+        <label class="floor-plan-inline" title="Une trappe fermée au dernier point du conduit, qui s’ouvre sur un signal"><input type="checkbox" data-plan-duct-hatch="1"> Trappe à l’arrivée</label>
       </span>
       <span class="floor-plan-options" data-plan-pillarbar>
         <label class="floor-plan-inline">Forme <select data-plan-pillar-shape>${pillarShapeOptions}</select></label>
