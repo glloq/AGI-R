@@ -6,7 +6,7 @@ AGI-R (à lire « agir ») est un jeu solo d'énigmes et de chasse au trésor en
 
 ## ▶ Essayer
 
-**[Ouvrir AGI-R Lab](https://glloq.github.io/AGI-R/studio/?page=studio&edit=1)** : l’éditeur s’ouvre sur la **Démo 1 · Réveil**, prêt à construire. **Tester** lance la salle éditée, **Éditer** y revient.
+**[Ouvrir l’éditeur de niveaux (AGI-R Lab)](https://glloq.github.io/AGI-R/studio/?page=studio&scene=reveil&edit=1)** : l’éditeur s’ouvre directement sur le niveau de base, la **Démo 1 · Réveil**, dans l’atelier « Construire », sans lancer la partie. **Tester** joue la salle éditée, **Éditer** y revient.
 
 ### Jouer aux niveaux de démo
 

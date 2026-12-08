@@ -12,6 +12,13 @@ import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, 
 import type { mountSandboxEditor } from './sandbox-editor';
 import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
 import { el, field } from './dom';
+import { levelIssues } from '../content/level-checks';
+import type { LevelTab } from './level-dialog';
+
+/** « À vérifier » of the room overview: this many issues, then « Tout voir ». */
+const ROOM_CHECKS = 4;
+/** « Mécanismes de la salle » starts open up to this many. */
+const ROOM_MECHANISMS_OPEN = 24;
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
 import { applyFloorPlan, editLamp, LAMP_LOOK_SPECS, leadsNowhere, planLamps, restyleDoor, type LampLook } from '../content/floor-plan';
 import { lampPicker } from './plan/lamp-picker';
@@ -30,7 +37,7 @@ type Artwork = (typeof ArtworkIds)[number];
  * `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33).
  * `openTerminal`: opens the page « Terminaux » on an object — its program, or the creation panel on it (docs/48, U1).
  */
-export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openLevel?: () => void; openTerminal?: (entity: string) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement } = {}) {
+export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openLevel?: (tab?: LevelTab) => void; openTerminal?: (entity: string) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
 
@@ -577,9 +584,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return section;
   }
 
-  /** Nothing selected: a summary of the room; its settings are in « Réglages niveau » (docs/33). */
+  /**
+   * Nothing selected: what the author needs before choosing anything (docs/41 § 3) — the room in
+   * one line, what to check, its mechanisms one click away, how to start. Settings stay in
+   * « Réglages niveau » (docs/33).
+   */
   function roomSection(room: Room) {
-    const section = el('section', {}, el('h3', {}, 'Niveau'));
+    const section = el('section', { className: 'room-overview' }, el('h3', {}, 'Niveau'));
     section.dataset.roomSummary = '';
     const size = roomSize(room);
     const mechanisms = room.entities.filter(entity => entity.mechanism).length;
@@ -592,8 +603,76 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       open.onclick = () => actions.openLevel!();
       section.append(open);
     }
-    section.append(el('p', { className: 'hint' }, 'Choisissez un objet dans la vue ou l’arborescence pour le régler.'));
+    section.append(checksPart(room), mechanismsPart(room),
+      el('h4', {}, 'Pour commencer'),
+      el('ul', { className: 'room-start hint' },
+        el('li', {}, 'Ajouter : glissez un élément du catalogue (à gauche) dans la vue.'),
+        el('li', {}, 'Choisir : un clic dans la vue ou l’arborescence ; glisser tourne la vue.'),
+        el('li', {}, 'Pièces, murs et portes : le plan d’étage, en haut à droite.')));
     return section;
+  }
+
+  /** What the level's « Vérification » finds, the first ones with the way to fix them. */
+  function checksPart(room: Room) {
+    const part = el('div', { className: 'room-checks' });
+    part.dataset.roomChecks = '';
+    const issues = levelIssues(room);
+    if (!issues.length) {
+      part.append(el('p', { className: 'hint' }, '✓ Aucun problème détecté.'));
+      return part;
+    }
+    const errors = issues.filter(issue => issue.severity === 'error').length;
+    part.append(el('h4', {}, `À vérifier (${issues.length}${errors ? `, dont ${errors} erreur${errors > 1 ? 's' : ''}` : ''})`));
+    const list = el('ul', { className: 'room-list' });
+    for (const issue of issues.slice(0, ROOM_CHECKS)) {
+      const item = el('li', { className: issue.severity === 'error' ? 'is-error' : '' }, el('span', {}, issue.text));
+      if (issue.entity && room.entities.some(entity => entity.id === issue.entity)) {
+        const go = el('button', { type: 'button', className: 'link-button', title: 'Choisir l’objet concerné' }, 'Choisir');
+        go.onclick = () => editor.select(issue.entity);
+        item.append(' ', go);
+      } else if (issue.tab && actions.openLevel) {
+        const go = el('button', { type: 'button', className: 'link-button', title: 'Ouvrir le réglage concerné' }, 'Régler…');
+        go.onclick = () => actions.openLevel!(issue.tab);
+        item.append(' ', go);
+      }
+      list.append(item);
+    }
+    part.append(list);
+    if (issues.length > ROOM_CHECKS && actions.openLevel) {
+      const all = el('button', { type: 'button', className: 'link-button' }, `Tout voir (${issues.length})…`);
+      all.onclick = () => actions.openLevel!('checks');
+      part.append(all);
+    }
+    return part;
+  }
+
+  /** The room's mechanisms (backstage blocks left out) by kind: one click chooses one. */
+  function mechanismsPart(room: Room) {
+    const shown = room.entities.filter(entity => entity.mechanism && !entity.backstage);
+    const part = el('details', { className: 'room-mechanisms' });
+    part.dataset.roomMechanisms = '';
+    part.open = shown.length > 0 && shown.length <= ROOM_MECHANISMS_OPEN;
+    part.append(el('summary', {}, `Mécanismes de la salle (${shown.length})`));
+    if (!shown.length) {
+      part.append(el('p', { className: 'hint' }, 'Aucun encore : portes, commandes et capteurs sont dans le catalogue.'));
+      return part;
+    }
+    const kinds = new Map<string, Entity[]>();
+    for (const entity of shown) {
+      const kind = mechanismNames[entity.mechanism!.type];
+      kinds.set(kind, [...kinds.get(kind) ?? [], entity]);
+    }
+    for (const [kind, entities] of [...kinds].sort(([a], [b]) => a.localeCompare(b, 'fr'))) {
+      const row = el('div', { className: 'room-kind' }, el('span', { className: 'hint' }, kind));
+      for (const entity of entities) {
+        const pick = el('button', { type: 'button', className: 'chip', title: `Choisir « ${entity.label} »` }, entity.label);
+        pick.dataset.roomPick = entity.id;
+        pick.onclick = () => editor.select(entity.id);
+        row.append(pick);
+      }
+      part.append(row);
+    }
+    return part;
   }
 
   // ---- Specialised sections (IA-6, docs/25 § 6): plain words, no raw fields. ----
@@ -1177,13 +1256,21 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
 
   const reading = actions.reading;
+  /** A number per document seen: the room overview is rebuilt after each change of the room. */
+  const stamps = new WeakMap<Room, number>();
+  let stampCount = 0;
+  const documentStamp = (room: Room) => {
+    let stamp = stamps.get(room);
+    if (stamp === undefined) stamps.set(room, stamp = ++stampCount);
+    return String(stamp);
+  };
   /** The entity whose reading view is shown: its fold is set again only for another entity. */
   let readingOf: string | undefined;
   async function render(force = false) {
     const room = editor.editing ? editor.document : undefined;
     const entity = editor.selection;
     // The level's terminal (which object holds the program) changes the card of consoles and terminals.
-    const key = room ? `${entity?.id ?? 'room'}|${JSON.stringify(entity ?? { size: roomSize(room), plan: room.floorPlan?.rooms.length, count: room.entities.length })}|${room.terminals?.map(item => `${item.entity}:${item.label}`).join(',') ?? ''}` : '';
+    const key = room ? `${entity?.id ?? 'room'}|${entity ? JSON.stringify(entity) : documentStamp(room)}|${room.terminals?.map(item => `${item.entity}:${item.label}`).join(',') ?? ''}` : '';
     if (!force && key === shown) return;
     // A control being used keeps its panel: the next change of selection rebuilds it.
     const using = container.contains(document.activeElement) || Boolean(reading?.contains(document.activeElement));

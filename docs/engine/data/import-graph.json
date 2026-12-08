@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 537,
- "lines": 123908,
+ "lines": 124081,
  "edges": {
-  "static": 1629,
-  "type": 529,
+  "static": 1630,
+  "type": 530,
   "dynamic": 222
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 139,
-   "lines": 42384
+   "lines": 42557
   },
   {
    "folder": "audio",
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 357,
+   "static": 358,
    "type": 93,
    "dynamic": 12
   },
@@ -250,15 +250,21 @@
    "fanIn": 1
   },
   {
+   "file": "apps/sandbox-editor.ts",
+   "lines": 1593,
+   "fanOut": 35,
+   "fanIn": 1
+  },
+  {
    "file": "apps/automation-editor/reactions-panel.ts",
    "lines": 1550,
    "fanOut": 20,
    "fanIn": 1
   },
   {
-   "file": "apps/sandbox-editor.ts",
-   "lines": 1541,
-   "fanOut": 35,
+   "file": "apps/object-panel.ts",
+   "lines": 1345,
+   "fanOut": 24,
    "fanIn": 1
   },
   {
@@ -272,12 +278,6 @@
    "lines": 1274,
    "fanOut": 18,
    "fanIn": 55
-  },
-  {
-   "file": "apps/object-panel.ts",
-   "lines": 1258,
-   "fanOut": 23,
-   "fanIn": 1
   },
   {
    "file": "apps/mesh-editor/viewport.ts",
@@ -329,7 +329,7 @@
   },
   {
    "file": "apps/terminal-editor/index.ts",
-   "lines": 809,
+   "lines": 808,
    "fanOut": 18,
    "fanIn": 1
   },
@@ -1039,7 +1039,7 @@
   },
   "lab": {
    "modules": 195,
-   "lines": 41629,
+   "lines": 41659,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -4764,6 +4764,14 @@
     {
      "to": "apps/dom.ts",
      "kind": "static"
+    },
+    {
+     "to": "content/level-checks.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/level-dialog.ts",
+     "kind": "type"
     },
     {
      "to": "runtime/push-blocks.ts",

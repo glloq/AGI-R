@@ -1,5 +1,49 @@
 # État du prototype AGI-R
 
+## Plan 2D : un mur qui ferme une partie d'une pièce la coupe en deux pièces (lot PL-9, docs/57) (2026-12-08)
+
+Branche `claude/project-thread-hjje55`, base `main` `04b2c7a`, puis fusion de `main` (`a30ab78`, barre d'ateliers AT-22). Étude et découpage du chantier plan 2D : [docs/57](57-refonte-plan-2d.md) (conduits de ventilation PL-10, réglages du plan en 3D PL-12, téléportation invisible PL-11, barre groupée PL-13).
+
+**État : implémenté, testé (unitaire et navigateur). Pas de changement de schéma ni de moteur.**
+
+- **Découpe** (`content/floor-plan-ops.ts`, `splitByWall`) : avec l'outil Murs, un tracé (droit ou à angles) qui ferme une partie d'une pièce la coupe en autant de pièces que de morceaux. La plus grande garde la pièce (id, nom, finitions, murs intérieurs, lampes) ; les autres deviennent « Nom (2) »… aux mêmes finitions. Un bout à moins d'un demi-mur d'un mur de la pièce l'atteint. Refusé si un morceau ferait moins de 50 cm. Un tracé qui ne ferme rien reste un mur intérieur (ADR 0083 inchangé).
+- **Calcul pur** (`content/plan-rects.ts`, `regions`) : la pièce est découpée sur la grille de ses bords et des bouts du tracé, et les cases que le tracé ne sépare pas sont regroupées puis fusionnées en rectangles.
+- **Fenêtre** : l'aperçu colore la nouvelle pièce et annonce « coupe la pièce en N » ; Entrée valide, la nouvelle pièce est choisie ; un pas d'annulation.
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint`, `npm run build`, `npm run budget:game` (411 ko gz, inchangé : le plan n'est pas dans le jeu), `npm run audit:imports` (0 cycle) : réussis ;
+  - `npm test` : 258 fichiers, 3 506 tests réussis, 2 ignorés. Nouveau : `tests/floor-plan-split.test.ts` (7 tests) ;
+  - navigateur, suite complète sur le commit du lot (`--workers 3`, 26,2 min) : **326 réussis sur 327**. L'échec, `player.spec.ts:297` (ouverture du Lab par `atelier=…`, sans lien avec le plan), réussit rejoué seul ; rejoué avec ses voisins (`player.spec.ts` entier, 3 en parallèle), c'est `player.spec.ts:32` (campagne au clavier, 2,1 min) qui a échoué une fois, puis réussi seul. Les deux sont à surveiller comme intermittents sous charge. Nouveau test : `floor-plan-interior.spec.ts` « un mur tracé d'un mur à l'autre ferme un coin » ;
+  - après la fusion de `main` (4 commits, barre d'ateliers AT-22, déjà passée par sa suite complète) : typecheck, lint, unitaires en entier (3 506 réussis) et navigateur ciblé sur le plan (`floor-plan-interior`, `floor-plan-lamps`, `agir-studio` : 42 réussis sur 42). Pas de nouvelle passe complète : la fusion n'a touché aucun fichier du plan.
+- **Limites** : un mur intérieur existant ne compte pas comme bord (un mur neuf qui s'y appuie ne coupe pas la pièce) ; question posée au concepteur (docs/57 § 4).
+
+## Lien du README : l'éditeur s'ouvre sans lancer la partie (2026-12-08)
+
+Demande du concepteur : le premier lien du README doit ouvrir l'éditeur sur le niveau de base, pas la partie.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Avant** : `?page=studio&edit=1` démarrait la salle en jeu (robot, HUD, objectif), puis cliquait « Éditer » une fois les outils chargés : plusieurs secondes de partie avant l'éditeur.
+- **Après** (`src/apps/lab.ts`, `openInEditor`) : avec `edit=1` ou `atelier=`, la salle est lue, validée et ouverte directement dans l'éditeur ; la partie n'est jamais lancée. Une scène illisible retombe sur le démarrage habituel.
+- **README** : le lien nomme l'éditeur et le niveau (`scene=reveil&edit=1`).
+- **Test** : `lab-ateliers-bar.spec.ts` vérifie qu'aucun instant n'est passé en jeu avant l'éditeur, puis que « Tester » joue la salle.
+- **Vérifications** (après fusion de `main` `04b2c7a`) : typecheck, lint, build, `budget:game`, `audit:imports` (537 modules, 0 cycle) réussis ; `npx vitest run` : 3 499 réussis, 2 ignorés ; navigateur ciblé (barre d'ateliers, Meshs, lecteur, gestes : les specs qui ouvrent `edit=1` ou `atelier=`) : 34 réussis sur 34. Suite complète non refaite après la fusion (faite avant : 326 sur 326).
+
+## Lot AT-22 : barre d'ateliers unifiée (2026-12-08)
+
+Branche `claude/project-thread-w00srd`, après `eca181a`, fusionnée sur `main` le 2026-12-08 (ADR renuméroté 0134 → 0138 : 0134 était pris sur `main`). [ADR 0138](adr/0138-barre-d-ateliers-unifiee.md), [docs/41 § 7](41-etude-ateliers-du-studio.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Hypothèses à valider par le concepteur (ADR 0138). Non qualifié sur matériel.**
+
+- **En-tête** : les cinq ateliers gardent leur nom jusqu'à 1 100 px (avant : seul l'atelier ouvert jusqu'à 1 600 px) ; le nom du Lab disparaît sous 1 440 px ; l'en-tête tient sur une ligne en 1 366 px.
+- **Un seul Annuler / Rétablir** : celui de l'en-tête. `setHistoryOwner` de l'éditeur de la salle donne ses flèches à l'historique de l'asset tant que « Meshs » est ouvert (libellés compris) ; « Terminaux » perd ses ↶ ↷, qui faisaient doublon avec l'historique de la salle.
+- **Terminaux et Meshs** sans « Fermer » : « Construire » ramène à la salle. « Meshs » garde sa barre d'asset (Nouveau, Enregistrer, Publier, GLB).
+- **« Sélection » par défaut** dans « Construire » : un clic choisit, un glisser (plus de 5 px) tourne la vue même s'il commence sur un objet.
+- **Inspecteur sans sélection** : résumé du niveau, points de « Vérification » (4 au plus, « Choisir » / « Régler… », « Tout voir »), mécanismes par type (un clic choisit), « Pour commencer ».
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npx vitest run` : 255 fichiers, 3 472 réussis, 2 ignorés ;
+  - `npx playwright test` (1 worker, rendu logiciel, 45,6 min) : 324 réussis sur 326 ; les deux échecs étaient des tests qui supposaient l'ancien comportement (« Main » par défaut ; « ↶ » de « Terminaux »), mis à jour puis relancés : 2 réussis sur 2. Nouveau : `lab-ateliers-bar.spec.ts` (4 tests).
+- **Limites** : la barre de fichier de « Meshs » reste dans l'atelier ; aucun essai sur un vrai écran ni au doigt ; le seuil de 5 px n'a pas été essayé avec une tablette graphique.
 ## Fusion de main (tracés, physique, tubes T6) et entrée des lots LX-13 à LX-24 sur main (2026-12-08)
 
 `main` (`eca181a` : lignes au sol, câbles et tuyaux jusqu'au lot T6, physique du déplacement, salle v61) est fusionné dans `claude/nifty-bohr-52w75i` (lots LX-13 à LX-24, `97bbb8a`), puis la branche entre sur `main` à la demande du concepteur (« synchroniser avec main et merger dans main si tous les tests passent »).

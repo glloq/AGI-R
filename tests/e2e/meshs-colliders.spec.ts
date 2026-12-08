@@ -36,7 +36,7 @@ test('Meshs : boîte de collision autour d’un élément, case de l’élément
   await flag.uncheck();
   await expect(status).toHaveAttribute('data-triangles', '24');
   await expect(page.locator('.mesh-tree-meta', { hasText: /^collision$/ })).toHaveCount(0);
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', '12');
   await expect(page.locator('[data-mesh-collider]')).toBeChecked();
 

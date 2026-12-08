@@ -492,17 +492,17 @@ test('un clic sur une face la choisit dans « Apparence » et son matériau chan
   expect(placed.surface.faces.south.material).toBe('wallpaper');
 });
 
-test('outils de la vue : main par défaut, flèche Y pour monter un objet, échelle, bloquer, cacher, mode Vue sans sélection', async ({ page }) => {
+test('outils de la vue : sélection par défaut, flèche Y pour monter un objet, échelle, bloquer, cacher, mode Vue sans sélection', async ({ page }) => {
   await page.goto('./?page=studio&scene=reveil');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
-  // Top right of the view, from top to bottom: the hand (selected), selection, move, rotate, scale.
+  // Top right of the view, from top to bottom: the hand, selection (selected, ADR 0138), move, rotate, scale.
   const tools = page.getByRole('toolbar', { name: 'Outil de la vue' });
   // The editing tools load on « Éditer »: wait for them before reading their order.
   await expect(tools.locator('[data-tool-mode]')).toHaveCount(6);
   expect(await tools.locator('[data-tool-mode]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))).toEqual(['Vue', 'Sélection', 'Déplacer', 'Tourner', 'Échelle', 'Tracé']);
-  await expect(tools.getByRole('button', { name: 'Vue' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tools.getByRole('button', { name: 'Sélection' })).toHaveAttribute('aria-pressed', 'true');
   // « Garder les proportions » only shows with the scale tool.
   await expect(tools.getByRole('button', { name: 'Garder les proportions' })).toBeHidden();
   // The bar over the view: grid 5 cm, rotation 10°, « Supprimer » greyed out without a selection.

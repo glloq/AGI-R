@@ -104,7 +104,7 @@ test('page « Terminaux » : commande, condition, effet, scénario et graphe par
   await dock.locator('[data-term-paste-nodes]').click();
   await expect(message).toContainText('2 nœud(s) collé(s)');
   await expect(dock.locator('[data-term-node="who-2"]')).toBeVisible();
-  await dock.getByRole('button', { name: '↶' }).click();
+  await page.locator('[data-edit-undo]').click();
   await expect(dock.locator('[data-term-node="who-2"]')).toHaveCount(0);
   // A condition node shows its two outputs, each with its target.
   await dock.locator('[data-term-node="door"]').click();

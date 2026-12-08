@@ -50,7 +50,7 @@ test('Meshs : pinceau, pastilles du niveau, signaux réservés, pipette, couleur
   await bar.locator('[data-mesh-action="snap-palette"]').click();
   await expect(message).toContainText('ramenée(s) à la palette');
   await expect(bar.locator('[data-mesh-off-palette]')).toHaveCount(0);
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(bar.locator('[data-mesh-off-palette]')).toHaveAttribute('data-mesh-off-palette', '6');
 
   // « Palette du niveau » only: no free colour; a swatch chosen is pressed.
@@ -102,14 +102,14 @@ test('Meshs : pinceau à rayon — un clic peint les faces autour du point touch
   await expect(radius).toHaveValue('0');
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   expect(await offPalette()).toBe(1);
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   // A radius of 1 m (the most) round a 40 cm box: every face at once, one step.
   await radius.fill('5');
   await radius.press('Enter');
   await expect(radius).toHaveValue('1');
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   expect(await offPalette()).toBe(6);
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   expect(await offPalette()).toBe(0);
 });
 
@@ -142,7 +142,7 @@ test('Meshs : Remplacer — la couleur de la face choisie devient celle du pince
   await replace.click();
   await expect(message).toContainText('Remplacer #123456 par');
   await expect(message).toContainText('6 face(s)');
-  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Remplacer une couleur/);
+  await expect(page.locator('[data-edit-undo]')).toHaveAttribute('title', /Remplacer une couleur/);
   // Nothing outside the palette any more.
   await page.locator('[data-mesh-mode="optimize"]').click();
   await expect(bar.locator('[data-mesh-off-palette]')).toHaveCount(0);
@@ -180,7 +180,7 @@ test('Meshs : Symétrie X — peindre la face droite peint aussi la gauche (pipe
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   // Off: the left face keeps its colour.
   expect(await paintRightThenPickLeft()).not.toContain('#aa2211');
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   // On: the left face was painted by the same stroke.
   if (!await toggle.isVisible()) await page.locator('[data-mesh-more] summary').click();
   await toggle.click();
@@ -188,7 +188,7 @@ test('Meshs : Symétrie X — peindre la face droite peint aussi la gauche (pipe
   await expect(message).toContainText('Symétrie X');
   await paintRightThenPickLeft();
   await expect(message).toContainText('Couleur prélevée : #aa2211');
-  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Pinceau/);
+  await expect(page.locator('[data-edit-undo]')).toHaveAttribute('title', /Pinceau/);
 });
 
 test('Meshs : palette fixée du niveau (v52) — fixer, ajouter, retirer, gardée avec la salle, libérer', async ({ page }) => {
