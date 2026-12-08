@@ -279,6 +279,18 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 /* The view takes the whole height under the header (no panel below it). */
 .studio-center .stage { height: max(360px, calc(100vh - 104px)); }
 .catalog-assets { width: 100%; justify-content: flex-start; margin: 0 0 6px; font-size: .8rem; }
+/* Parts of the catalogue (lot C3): objects, assemblies, routes. */
+.catalog-parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 2px 0 8px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.catalog-parts button { border: 0; border-radius: 0; padding: 5px 4px; font-size: .8rem; background: transparent; }
+.catalog-parts button + button { border-left: 1px solid var(--line); }
+.catalog-parts button[aria-pressed="true"] { background: #2f6e8a; color: #f2fbff; font-weight: 700; }
+.catalog-search[hidden], .catalog-families[hidden] { display: none; }
+.catalog-groups .catalog-route { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.catalog-route .route-swatch { flex: none; width: 22px; height: 10px; border-radius: 3px; background: var(--swatch); }
+.catalog-route .route-swatch[data-hazard] { background: repeating-linear-gradient(135deg, #e5c430 0 4px, #111 4px 8px); }
+.catalog-route-hint { margin: 8px 0 0; font-size: .78rem; }
+.catalog-groups [data-catalog-section^="routes/"] ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.catalog-route span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .catalog-families { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 8px; }
 .catalog-families button { padding: 3px 8px; font-size: .74rem; border-radius: 999px; }
 .catalog-families button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
@@ -470,6 +482,14 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .editor-topbar { position: absolute; left: 0; right: 0; top: 0; z-index: 4; display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 8px;
   overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; background: rgba(12, 17, 21, .86); border-bottom: 1px solid #2f4450; font-size: .78rem; }
 .editor-topbar[hidden] { display: none; }
+/* View aids (lot C2): under the tools of the view, after a divider; on = blue, the game light = amber. */
+.editor-tools-divider { height: 1px; margin: 3px 2px; background: rgba(255, 255, 255, .18); }
+.editor-view-aids { display: flex; flex-direction: column; gap: 3px; }
+.editor-tools .editor-view-aids button[aria-pressed="true"] { background: #2f6e8a; border-color: #8fd0ea; color: #f2fbff; font-weight: 400; }
+/* Animer and Automatiser lay the tools in a row over a low view: the aids follow in that row. */
+.studio-shell:is([data-animate], [data-automate]) .editor-view-aids { flex-direction: row; }
+.studio-shell:is([data-animate], [data-automate]) .editor-tools-divider { width: 1px; height: auto; margin: 2px 3px; }
+.editor-tools .editor-view-aids [data-aid="light"]:not([data-mode="work"]) { background: #5a4422; border-color: #f0b45a; color: #ffd89a; }
 .editor-topbar button { display: inline-flex; align-items: center; justify-content: center; gap: 2px; flex: none; min-width: 28px; height: 26px; padding: 0 4px; font-size: .72rem; font-weight: 700; }
 .editor-topbar button .icon { width: 16px; height: 16px; }
 .editor-topbar button:disabled { opacity: .38; cursor: default; }
@@ -487,6 +507,11 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .inspector-name[hidden] { display: none; }
 .inspector-name input { font-size: 1rem; font-weight: 600; }
 .inspector-kind { margin: -4px 0 6px; color: var(--muted); font-size: .85rem; }
+/* « Ouvrir dans Meshs » (lot C1): the kind of the selection, and the way to its model in Meshs. */
+.inspector-open-meshes { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; margin: -2px 0 8px; padding: 6px 10px; text-align: left; font-size: .85rem; }
+.inspector-open-meshes[hidden] { display: none; }
+.inspector-open-meshes .open-meshes-kind { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inspector-open-meshes .open-meshes-action { color: var(--accent); font-weight: 600; white-space: nowrap; }
 .sandbox-editor summary .summary-detail { font-weight: 400; color: var(--muted); font-size: .82rem; }
 .sandbox-editor details.finish-group > summary, .sandbox-editor details.settings-advanced > summary { font-weight: 400; font-size: .88rem; }
 /* Connections of the selection (docs/34 § 5.5): one line per link, the other end by name. */

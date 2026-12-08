@@ -6,6 +6,9 @@ import type { startSession } from '../session';
 import type { StoredModel } from '../../loading/model-store';
 import type { MeshDraft } from '../../loading/mesh-asset-store';
 import type { MeshAsset } from '../../content/mesh-asset';
+import type { Entity } from '../../content/room';
+import { kitAssetFor } from '../../content/asset-kit';
+import { kitAssets } from '../../content/kit-catalog';
 import { button, h } from '../terminal-editor/dom';
 import { mountInspector } from './inspector';
 import { mountLibrary } from './library';
@@ -278,7 +281,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       model.markSaved(record.asset);
       left.reveal('mine');
       await lab.published(result.model);
-      return `Publié : ${result.triangles} triangles, ${result.drawCalls} appel(s) de dessin, ${(result.bytes / 1024).toFixed(1)} Kio${result.manifest.parts.length ? `, ${result.manifest.parts.length} pièce(s) mobile(s) (${result.manifest.parts.map(part => part.id).join(', ')})` : ''}${result.manifest.clips.length ? `, ${result.manifest.clips.length} clip(s) (${result.manifest.clips.map(clip => clip.id).join(', ')})` : ''}${result.manifest.colliders.length ? `, ${result.manifest.colliders.length} boîte(s) de collision` : ''} — catalogue › Mes modèles.`;
+      const applied = applyToSource(result.model);
+      return `${applied}Publié : ${result.triangles} triangles, ${result.drawCalls} appel(s) de dessin, ${(result.bytes / 1024).toFixed(1)} Kio${result.manifest.parts.length ? `, ${result.manifest.parts.length} pièce(s) mobile(s) (${result.manifest.parts.map(part => part.id).join(', ')})` : ''}${result.manifest.clips.length ? `, ${result.manifest.clips.length} clip(s) (${result.manifest.clips.map(clip => clip.id).join(', ')})` : ''}${result.manifest.colliders.length ? `, ${result.manifest.colliders.length} boîte(s) de collision` : ''} — catalogue › Mes modèles.`;
     });
   }
 
@@ -443,10 +447,65 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     delete shell.dataset.meshes;
   }
 
+  /**
+   * From the room's inspector (« Ouvrir dans Meshs »): the atelier opens on what draws `entity`.
+   * A model published from « Mes créations » opens its source asset; another imported model, an
+   * editable copy; a kit element, an editable copy in a new asset. The room does not change until
+   * the author publishes and uses the result.
+   */
+  /** The room object « Ouvrir dans Meshs » came from, and the asset opened for it. */
+  let source: { entity: string; label: string; asset: string } | undefined;
+  /** Publishing the asset opened from a room object draws that object with the new model (one room step). */
+  function applyToSource(published: string): string {
+    const room = editor.document;
+    if (!source || source.asset !== model.asset.id || !room) return '';
+    const target = room.entities.find(entity => entity.id === source!.entity);
+    if (!target) return '';
+    if (target.importedModel === published) return '';
+    const entities = room.entities.map(entity => entity.id === target.id ? { ...entity, importedModel: published } : entity);
+    return editor.commit({ ...room, entities }) ? `« ${source.label} » est maintenant dessiné par ce modèle. ` : `« ${source.label} » n’a pas pu prendre ce modèle. `;
+  }
+
+  async function openEntity(entity: Entity) {
+    await setOn(true);
+    if (!on || !(await confirmLeave())) return;
+    source = undefined;
+    const name = entity.label;
+    const before = model.asset.id;
+    await task(async () => {
+      if (entity.importedModel) {
+        await library.reload();
+        const source = library.list.find(record => record.asset.published.some(item => item.model === entity.importedModel));
+        if (source) {
+          model.open(source.asset);
+          viewport.frame();
+          return `« ${source.asset.label} » ouvert : l’asset d’où vient le modèle de « ${name} ». Publiez-le pour mettre ce modèle à jour.`;
+        }
+        const stored = await import('../../loading/model-store').then(module => module.listModels()).then(list => list.find(item => item.id === entity.importedModel)).catch(() => undefined);
+        if (stored) {
+          const result = await importGlb(await stored.bytes.arrayBuffer(), stored.label);
+          model.open({ ...result.asset, origin: { kind: 'model', ref: stored.id } }, false);
+          viewport.frame();
+          return [`Copie éditable du modèle de « ${name} » (« ${stored.label} »).`, ...result.warnings].join(' ');
+        }
+      }
+      const kit = kitAssetFor(entity);
+      const [{ editableFromKit }, { loadKitAssets }] = await Promise.all([import('../../rendering/mesh-asset/kit-source'), import('../../rendering/kit/decor-lots')]);
+      await loadKitAssets([kit]);
+      model.create(`${kitAssets[kit].label} (copie)`);
+      const made = editableFromKit(kit, entity.color);
+      model.addKit(made.mesh, made.label, made.indicator);
+      viewport.frame();
+      return `Copie éditable de « ${kitAssets[kit].label} », le modèle de « ${name} ». Modifiez-la, puis « Publier » : « ${name} » prendra le nouveau modèle.`;
+    });
+    if (model.asset.id !== before || entity.importedModel) source = { entity: entity.id, label: name, asset: model.asset.id };
+  }
+
   return {
     get on() { return on; },
     toggle: () => setOn(!on),
     setOn,
+    openEntity,
     model,
     /** Waits for the recovery drafts asked so far (tests). */
     drafted: () => keeper.flush(),

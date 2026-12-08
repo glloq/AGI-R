@@ -500,8 +500,9 @@ test('outils de la vue : sélection par défaut, flèche Y pour monter un objet,
   // Top right of the view, from top to bottom: the hand, selection (selected, ADR 0138), move, rotate, scale.
   const tools = page.getByRole('toolbar', { name: 'Outil de la vue' });
   // The editing tools load on « Éditer »: wait for them before reading their order.
-  await expect(tools.locator('[data-tool-mode]')).toHaveCount(6);
-  expect(await tools.locator('[data-tool-mode]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))).toEqual(['Vue', 'Sélection', 'Déplacer', 'Tourner', 'Échelle', 'Tracé']);
+  // « Tracé » left the column for the catalogue's « Tracés » (lot C3); T still starts it.
+  await expect(tools.locator('[data-tool-mode]')).toHaveCount(5);
+  expect(await tools.locator('[data-tool-mode]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))).toEqual(['Vue', 'Sélection', 'Déplacer', 'Tourner', 'Échelle']);
   await expect(tools.getByRole('button', { name: 'Sélection' })).toHaveAttribute('aria-pressed', 'true');
   // « Garder les proportions » only shows with the scale tool.
   await expect(tools.getByRole('button', { name: 'Garder les proportions' })).toBeHidden();
@@ -1384,12 +1385,14 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   await page.getByLabel('Rechercher', { exact: true }).fill('caisse');
   await page.locator('[data-catalog-item="kit:cargo-crate"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', 'cargo-crate-1');
+  // An object's look is its model (lot C1): no « Apparence », the way to Meshs instead, with its kind.
   await expect(material).toBeHidden();
-  await expect(color).toBeVisible();
-  // Why there is no material: a tooltip on « Apparence », not a paragraph; no « not grippable » notice.
-  await expect(right.locator('[data-appearance] > summary')).toHaveAttribute('title', /modèle du kit/);
+  await expect(color).toBeHidden();
+  await expect(right.locator('[data-appearance]')).toBeHidden();
   await expect(right.getByText('Décor fixe')).toHaveCount(0);
-  await expect(right.locator('[data-entity-kind]')).toHaveText(/^Décor du kit · /);
+  await expect(right.locator('[data-entity-kind]')).toBeHidden();
+  await expect(right.locator('[data-open-meshes]')).toBeVisible();
+  await expect(right.locator('[data-open-meshes-kind]')).toHaveText(/^Décor du kit · /);
   await expect(signals).toBeHidden();
   await expect(right.locator('[data-colliders-label]')).toBeHidden();
   // R turns the crate by the rotation step (15°) twice: a free angle of 30°.
@@ -1653,10 +1656,12 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
   // The door to the storeroom opens as the robot comes; the new one waits for a signal.
   expect(room.links).toContainEqual(expect.objectContaining({ from: 'plan-zone-porte-reserve', to: 'plan-door-porte-reserve' }));
   expect(room.links.some((link: { to: string }) => link.to === 'plan-door-porte-3')).toBe(false);
-  // The tree: the robot first (its start), then a ceiling unlocked to be edited by hand.
+  // The tree: « Niveau » at the root (lot C5), the robot first after its plan and settings (its
+  // start), then a ceiling unlocked to be edited by hand.
   await page.getByRole('tab', { name: 'Arborescence' }).click();
   const tree = page.locator('[data-scene-tree]');
-  await expect(tree.locator('[data-tree-item]').first()).toHaveAttribute('data-tree-item', 'robot');
+  await expect(tree.locator('[data-tree-item]').first()).toHaveAttribute('data-tree-item', 'level');
+  await expect(tree.locator('[data-tree-item]:not([data-tree-item^="level"])').first()).toHaveAttribute('data-tree-item', 'robot');
   await selectEntity(page, 'plan-ceiling-hall');
   await expect(page.locator('[data-transform]').getByLabel('Y (m)')).toBeDisabled();
   await page.getByRole('tab', { name: 'Arborescence' }).click();
@@ -1723,7 +1728,9 @@ test('affichage : texte sur plusieurs lignes, style prêt « Étiquette », coul
   await page.getByLabel('Rechercher', { exact: true }).fill('Marquage');
   await page.locator('[data-catalog-item="decal"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', 'decal-1');
-  const appearance = page.locator('[data-appearance]');
+  // A display's content is game content (lot C1): in « Fonctionnement », with its colour.
+  const appearance = page.locator('[data-interactions]');
+  await expect(page.locator('[data-appearance]')).toBeHidden();
   await appearance.getByLabel('Contenu').selectOption('text');
   // The text keeps something to show at once; its look has ready-made presets.
   const text = appearance.getByLabel(/^Texte \(4 lignes/);

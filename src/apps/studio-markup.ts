@@ -10,7 +10,6 @@ export const sceneTreeMarkup = `
       <button type="button" data-tree-infer title="Relie chaque objet libre à ce qui le porte : sol, table, mur, plafond">Lier par contact</button>
       <button type="button" data-tree-expand>Tout déplier</button>
       <button type="button" data-tree-collapse>Tout replier</button>
-      <button type="button" data-tree-ceilings title="Masque ou réaffiche tous les plafonds dans l’éditeur (le jeu les garde)">Masquer les plafonds</button>
     </div>
     <label class="scene-tree-filter" data-tree-filter-label hidden>Rechercher dans la salle <input type="search" data-tree-filter placeholder="nom ou identifiant"></label>
     <p class="hint" data-tree-help hidden>Clic : choisir · Maj+clic : ajouter · <kbd>K</kbd> lie la sélection à l’objet actif (le dernier choisi), <kbd>Maj</kbd>+<kbd>K</kbd> la délie.</p>
@@ -126,6 +125,7 @@ export const sandboxEditorMarkup = `
       <form data-edit-form>
         <label class="inspector-name" data-name-field>Nom <input data-edit-label maxlength="80"></label>
         <p class="inspector-kind" data-entity-kind hidden></p>
+        <button type="button" class="inspector-open-meshes" data-open-meshes hidden><span class="open-meshes-kind" data-open-meshes-kind></span><span class="open-meshes-action">Ouvrir dans Meshs ›</span></button>
         <p class="resource-cost" data-resource-cost aria-live="polite" hidden></p>
         <div data-room-settings></div>
         <details class="edit-group" data-room-wiring data-remember="room-wiring" hidden><summary>Câblage de la salle</summary>

@@ -1,4 +1,5 @@
 import type { GraphicsProfile } from '../core/profile-advisor';
+import { viewAids } from './view-aids-pref';
 import { editPivotShown } from './edit-pivot-pref';
 import { writeStudioDraft } from './studio-draft';
 import { loadingMode, nextPaint, reportBoot, saveLoadingMode, type LoadingMode } from '../loading/browser';
@@ -225,6 +226,10 @@ export function mount(host: HTMLElement) {
     if (editable) {
       session.edit.lightingView(editLight);
       session.edit.pivot(editPivotShown());
+      // Lot C2: near walls cut away or not, camera on the ground or free (kept in this browser).
+      const aids = viewAids();
+      session.edit.cutawayOn(aids.cutaway);
+      session.edit.cameraStyle = aids.camera;
     }
     const pack = activeKit();
     if (pack) session.applyKitPack(pack);

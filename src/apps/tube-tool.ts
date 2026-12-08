@@ -4,6 +4,7 @@ import {
   FACE_NORMALS, insertTubePoint, newTubeId, removeTubePoint, squareLeg, squareTube, surfaceHit, tubeAt, tubeLength, tubePointAt, tubeTooClose,
 } from '../content/tube-route';
 import { rigidTube, withAttach } from '../content/tube-follow';
+import { joinPoint, onAxis } from '../content/tube-junctions';
 import { TUBE_HEX } from '../rendering/tube-mesh';
 import { icon } from './icons';
 
@@ -60,6 +61,9 @@ const HINT_DRAW: Record<'cable' | 'rigid', string> = {
 };
 const HINT_SELECTED = 'Glisser une croix pour déplacer un point le long des surfaces · Alt+clic sur le tube : ajouter un point · Suppr : retirer le point choisi, ou le tube';
 const GRAB = 12;
+/** The surface a point lies on, by its face (1 to 6), in the list of points (lot C4). */
+const FACE_WORDS = ['contre une face tournée vers +X', 'contre une face tournée vers −X', 'posé au sol ou sur un dessus', 'sous un plafond', 'contre une face tournée vers +Z', 'contre une face tournée vers −Z'];
+const faceAxisOf = (face: number) => Math.floor((face - 1) / 2);
 const HANDLE = 0.05;
 
 const hexRgb = (hex: string) => [1, 3, 5].map(offset => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255) as unknown as [number, number, number];
@@ -103,7 +107,11 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     <select data-tube-signal aria-label="Signal" title="Câble de signal : il s’allume en vert quand cet objet est actif (au plus 8 par salle)"></select>
     <span class="line-bar-info" data-tube-info></span>
     <button class="has-icon" type="button" data-tube-delete aria-label="Supprimer" title="Supprimer (Suppr)" hidden>${icon('trash')}</button>
-    <p class="line-bar-hint" data-tube-hint></p>`;
+    <p class="line-bar-hint" data-tube-hint></p>
+    <details class="tube-points" data-tube-points open hidden><summary data-tube-points-title>Points de passage</summary>
+      <p class="tube-points-help">Glissez une croix dans la vue, ou tapez ses coordonnées (m) : un point sort de sa surface si on change sa hauteur au-dessus d’elle. « + » ajoute un point après, « − » le retire.</p>
+      <ol data-tube-point-list></ol>
+    </details>`;
   stage.append(bar);
   const q = <T extends Element>(selector: string) => bar.querySelector<T>(selector)!;
   const colors = q<HTMLElement>('[data-tube-colors]');
@@ -120,6 +128,11 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   const hint = q<HTMLElement>('[data-tube-hint]');
   const title = q<HTMLElement>('[data-tube-title]');
   const remove = q<HTMLButtonElement>('[data-tube-delete]');
+  const pointsBox = q<HTMLDetailsElement>('[data-tube-points]');
+  const pointsTitle = q<HTMLElement>('[data-tube-points-title]');
+  const pointList = q<HTMLOListElement>('[data-tube-point-list]');
+  /** What the list shows (tube, points, chosen point): redrawn only when it changes, not while typing. */
+  let pointsKey = '';
 
   let active = false;
   let profile: TubeProfile = 'cable';
@@ -129,6 +142,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   /** The tube being drawn: its points, and how many each click added (Retour arrière removes them). */
   let draft: { points: TubePoint[]; groups: number[] } | undefined;
   let hover: TubePoint | undefined;
+  /** The pipe under the pointer that the next point would join (a tee), if any. */
+  let hoverHost: Tube | undefined;
   let free = false;
   let selected: string | undefined;
   let point: number | undefined;
@@ -157,16 +172,46 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     return hit ? { hit, point: tubePointAt(hit, radius, SURFACE_GRID), origin, direction } : undefined;
   }
 
+  /**
+   * Where a point goes under the pointer: on a surface, or — for a pipe — on the axis of another
+   * pipe under the pointer (a tee, lot C4), unless a surface is in front of it. `except`: the pipe
+   * whose point is moved.
+   */
+  function place(x: number, y: number, radius: number, except?: string): { point: TubePoint; host?: Tube } | undefined {
+    const picked = pick(x, y, radius);
+    if (shown().profile === 'pipe') {
+      const found = tubeUnder(x, y, tubes().filter(item => item.profile === 'pipe' && item.id !== except));
+      if (found && (!picked || found.distance <= picked.hit.distance + found.tube.radius)) {
+        const joint = joinPoint(found.tube, found.at, found.tube.radius);
+        if (joint) return { point: joint.at, host: found.tube };
+      }
+    }
+    return picked && { point: picked.point };
+  }
+
   /** The points a click at `to` adds to the draft: a pipe's corners (unless Maj), or the point. */
-  function legTo(to: TubePoint, straight: boolean): TubePoint[] {
+  function legTo(to: TubePoint, straight: boolean, host?: Tube): TubePoint[] {
     const last = draft?.points.at(-1);
     if (!last) return [to];
+    if (host && rigid() && !straight) {
+      // Into a pipe at right angles (a tee): the last part runs square to the host, along the
+      // axis where the previous point is furthest; before it, the usual right-angled path.
+      const along = onAxis(host, joinPoint(host, centreOf(to), host.radius)?.segment ?? 0, centreOf(to)).along;
+      const axes = [0, 1, 2].filter(axis => Math.abs(along[axis]!) < 0.5);
+      const axis = axes.sort((a, b) => Math.abs(last[b]! - to[b]!) - Math.abs(last[a]! - to[a]!))[0];
+      if (axis !== undefined && Math.abs(last[axis]! - to[axis]!) > 0.02) {
+        const before = [to[0], to[1], to[2]] as [number, number, number];
+        before[axis] = last[axis]!;
+        const path = squareLeg(last, before);
+        return [...path, to];
+      }
+    }
     return rigid() && !straight ? squareLeg(last, to) : [to];
   }
 
   function draftTube(extra?: TubePoint): Tube | undefined {
     if (!draft) return undefined;
-    const points = extra ? [...draft.points, ...legTo(extra, free)] : draft.points;
+    const points = extra ? [...draft.points, ...legTo(extra, free, hoverHost)] : draft.points;
     if (points.length < 2 || points.length > ROUTE_LIMITS.tubePoints || tubeTooClose(points)) return undefined;
     const settings = profile === 'cable' ? cable : pipe;
     return { id: 'tube-en-cours', profile, ...settings, points } as Tube;
@@ -262,6 +307,84 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     remove.title = `Supprimer ${look === 'busbar' ? 'la' : 'le'} ${noun} (Suppr)`;
     info.textContent = tube ? `${metres(tubeLength(tube.points))} · ${tube.points.length} points` : draft ? `${draft.points.length} point(s)` : '';
     hint.textContent = hint.title = notice ?? (tube && !draft ? HINT_SELECTED : HINT_DRAW[rigid() ? 'rigid' : 'cable']);
+    showPoints(tube && !draft ? tube : undefined);
+  }
+
+  /** The chosen tube's points (lot C4): coordinates to type, a point added after or removed. */
+  function showPoints(tube: Tube | undefined) {
+    pointsBox.hidden = !tube;
+    if (!tube) {
+      pointsKey = '';
+      return;
+    }
+    const key = `${tube.id}|${tube.points.map(item => item.join(',')).join(';')}|${point ?? ''}`;
+    if (key === pointsKey) return;
+    pointsKey = key;
+    pointsTitle.textContent = `Points de passage (${tube.points.length})`;
+    const full = tube.points.length >= ROUTE_LIMITS.tubePoints;
+    pointList.innerHTML = tube.points.map((item, index) => {
+      const face = item.length === 4 ? FACE_WORDS[item[3] - 1] : 'en l’air';
+      const field = (axis: number, name: string) => `<input type="number" step="0.05" min="-100" max="100" value="${item[axis]}" data-tube-coord="${index}:${axis}" aria-label="Point ${index + 1}, ${name}" title="${name} (m)">`;
+      return `<li data-tube-point="${index}"${index === point ? ' aria-current="true"' : ''}>
+        <button type="button" class="tube-point-pick" data-tube-point-pick="${index}" title="Choisir ce point (${face}) : sa croix s’allume dans la vue">${index + 1}</button>
+        ${field(0, 'X')}${field(1, 'Y (hauteur)')}${field(2, 'Z')}
+        <button type="button" data-tube-point-add="${index}" aria-label="Ajouter un point après le point ${index + 1}" title="Ajouter un point après celui-ci"${full ? ' disabled' : ''}>+</button>
+        <button type="button" data-tube-point-remove="${index}" aria-label="Retirer le point ${index + 1}" title="Retirer ce point"${tube.points.length <= 2 ? ' disabled' : ''}>−</button></li>`;
+    }).join('');
+  }
+  pointList.addEventListener('click', event => {
+    const target = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
+    const tube = chosen();
+    if (!target || !tube) return;
+    if (target.dataset.tubePointPick !== undefined) {
+      point = Number(target.dataset.tubePointPick);
+      refresh();
+    } else if (target.dataset.tubePointAdd !== undefined) addPointAfter(tube, Number(target.dataset.tubePointAdd));
+    else if (target.dataset.tubePointRemove !== undefined) {
+      point = Number(target.dataset.tubePointRemove);
+      removeChosen();
+    }
+  });
+  pointList.addEventListener('change', event => {
+    const input = (event.target as HTMLElement).closest<HTMLInputElement>('[data-tube-coord]');
+    const tube = chosen();
+    if (!input || !tube) return;
+    const [index, axis] = input.dataset.tubeCoord!.split(':').map(Number) as [number, number];
+    const value = Number(input.value);
+    const old = tube.points[index]!;
+    if (!Number.isFinite(value) || Math.abs(value) > 100 || value === old[axis]) {
+      input.value = String(old[axis]);
+      return;
+    }
+    const centre: [number, number, number] = [old[0], old[1], old[2]];
+    centre[axis] = Math.round(value * 1e4) / 1e4;
+    // Moved off its surface (along the face's normal): a point in the air; along it: it stays on it.
+    const face = old.length === 4 && faceAxisOf(old[3]) !== axis ? old[3] : undefined;
+    const moved: TubePoint = face ? [...centre, face] : centre;
+    point = index;
+    const points = moveTubePoint(tube, index, moved);
+    if (tubeTooClose(points)) notice = 'Ce point tomberait sur son voisin : il reste où il était.';
+    else save(tube.id, item => ({ ...item, points }));
+    pointsKey = '';
+    refresh();
+  });
+
+  /** A point after point `index`: halfway to the next one, or 25 cm further than the last. */
+  function addPointAfter(tube: Tube, index: number) {
+    const a = tube.points[index]!;
+    const b = tube.points[index + 1];
+    let points: TubePoint[];
+    if (b) points = insertTubePoint(tube.points, index, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]);
+    else {
+      const before = tube.points[index - 1]!;
+      const d = [a[0] - before[0], a[1] - before[1], a[2] - before[2]];
+      const span = Math.hypot(d[0]!, d[1]!, d[2]!) || 1;
+      const round = (value: number) => Math.round(value * 1e4) / 1e4;
+      points = [...tube.points, [round(a[0] + d[0]! / span * 0.25), round(a[1] + d[1]! / span * 0.25), round(a[2] + d[2]! / span * 0.25)]];
+    }
+    if (points.length > ROUTE_LIMITS.tubePoints || tubeTooClose(points)) notice = 'Pas de point ici : il tomberait sur son voisin, ou le tube en a déjà 32.';
+    else if (save(tube.id, item => ({ ...item, points }))) point = index + 1;
+    refresh();
   }
 
   /** Replaces a tube of the room (undefined: removes it) through the editor's commit. */
@@ -482,13 +605,14 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
           finish();
           return true;
         }
-        const picked = pick(event.clientX, event.clientY, shown().radius);
+        const picked = place(event.clientX, event.clientY, shown().radius);
         if (!picked) return true;
+        if (picked.host) notice = `Raccordé au tuyau « ${picked.host.id} » : un té se pose à la jonction. ${draft?.points.length ? 'Entrée pour terminer ici.' : 'Cliquez les points suivants.'}`;
         if (!draft) {
           draft = { points: [], groups: [] };
           selected = undefined;
         }
-        const added = legTo(picked.point, event.shiftKey);
+        const added = legTo(picked.point, event.shiftKey, picked.host);
         const points = [...draft.points, ...added];
         if (!added.length || tubeTooClose(points)) {
           notice = 'Ce point est sur le précédent : cliquez plus loin.';
@@ -514,13 +638,15 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     pointerMove(event: PointerEvent): boolean {
       if (drag && event.pointerId === drag.pointer) {
         const tube = chosen();
-        const picked = tube && pick(event.clientX, event.clientY, tube.radius);
+        const picked = tube && place(event.clientX, event.clientY, tube.radius, tube.id);
         if (picked) drag.moved = picked.point;
         preview();
         return true;
       }
       if (!active || event.buttons) return false;
-      hover = pick(event.clientX, event.clientY, shown().radius)?.point;
+      const placed = place(event.clientX, event.clientY, shown().radius);
+      hover = placed?.point;
+      hoverHost = placed?.host;
       free = event.shiftKey;
       preview();
       return false;

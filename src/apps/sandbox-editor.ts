@@ -8,7 +8,7 @@ import { ports, type Entity, type Room } from '../content/room';
 import { fitPhysics } from '../content/physics-materials';
 import { roomSchema } from '../content/room-migrations';
 import { createPiece } from '../content/pieces';
-import { entityKind, inspectorProfile, materialRefusal } from '../content/inspector-profile';
+import { entityKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
 import { structureChange } from '../content/floor-plan';
 import { icon } from './icons';
@@ -24,7 +24,6 @@ import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { mountEntityFields, type Choice } from './entity-fields';
 import type { startSession } from './session';
 import { editPivotShown, setEditPivotShown } from './edit-pivot-pref';
-import { FLOOR_LINE_ICON } from './floor-line-tool';
 import { mountRouteTool } from './route-tool';
 import { followTubes } from '../content/tube-follow';
 import { withSolidBodies } from '../content/tube-solid';
@@ -118,6 +117,8 @@ export interface EditorHost {
   rebuild(room: Room, editable: boolean): void;
   /** Opens « Automatiser » on a reaction, or starts one from the selection (docs/45). */
   reactions?(request: { readonly open: string } | { readonly create: 'when' | 'do' }): void;
+  /** Opens the atelier Meshs on the model that draws this entity (lot C1). */
+  openMeshes?(entity: Entity): void;
 }
 
 /**
@@ -150,6 +151,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const connections = q<HTMLElement>('[data-connections]');
   const roomLinks = q<HTMLElement>('[data-room-links]');
   const kind = q<HTMLElement>('[data-entity-kind]');
+  // « Ouvrir dans Meshs » (lot C1): an object's look is its model, edited in the atelier Meshs.
+  const openMeshes = q<HTMLButtonElement>('[data-open-meshes]');
+  openMeshes.onclick = () => {
+    const current = entity();
+    if (current) host.openMeshes?.(current);
+  };
   const transformSummary = q<HTMLElement>('[data-transform-summary]');
   rememberFolds(panel);
   let textures: Choice[] = [];
@@ -226,7 +233,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     <button class="has-icon" type="button" data-tool-mode="move" aria-label="Déplacer" title="Déplacer : flèches X (rouge), Y (vert), Z (bleu) sur un axe ; glisser l’objet au sol">${icon('move')}</button>
     <button class="has-icon" type="button" data-tool-mode="rotate" aria-label="Tourner" title="Tourner : clic sur un anneau ; l’anneau vertical tourne du pas de rotation, les autres d’un quart de tour (Maj : sens inverse)">${icon('rotate')}</button>
     <button class="has-icon" type="button" data-tool-mode="scale" aria-label="Échelle" title="Échelle : glisser une poignée X, Y ou Z, au pas de la grille">${icon('scale')}</button>
-    <button class="has-icon" type="button" data-tool-mode="line" aria-label="Tracé" title="Tracé : ligne au sol, câble ou tuyau ; un clic par point de passage, Entrée pour terminer (T)">${FLOOR_LINE_ICON}</button>
     <button type="button" class="editor-keep has-icon" data-keep-all aria-pressed="false" aria-label="Garder les proportions" title="Garder les proportions de l’outil Échelle : les poignées et les dimensions de l’inspecteur changent les trois axes ensemble" hidden>${icon('ratio')}</button>`;
   stage.append(toolBar);
   // « Tracé » (docs/54 and 55): floor lines, cables and pipes; their bars, clicks and keys, through the editor's commit.
@@ -464,9 +470,38 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (reason) appearanceTitle.title = `Pas de matériau texturé : ${reason}`;
     else if (profile?.material) appearanceTitle.title = 'Cliquez une face dans la vue : elle est choisie ici. Chaque réglage s’applique aussitôt.';
     else appearanceTitle.removeAttribute('title');
-    appearance.hidden = !profile || (!profile.color && !profile.material && !profile.marking);
-    kind.hidden = !current;
-    kind.textContent = current ? entityKind(current) : '';
+    // Lot C1 (greg's choice): an object's look (colour, model, material) is its model, edited in
+    // Meshs; walls, floors, ceilings and construction volumes keep their material here. A
+    // display's content (text, symbol, picture) is game content: in « Fonctionnement ».
+    const construction = current ? isConstruction(current) : false;
+    const interactions = q<HTMLElement>('[data-interactions]');
+    const decal = q<HTMLElement>('[data-decal-fields]');
+    const colorLabel = q<HTMLElement>('[data-color-label]');
+    const displayHome = current && !construction && profile?.marking ? interactions : appearance;
+    if (decal.parentElement !== displayHome) {
+      if (displayHome === interactions) {
+        interactions.querySelector('summary')!.after(decal);
+        decal.prepend(colorLabel);
+      } else {
+        appearance.querySelector('summary')!.after(colorLabel);
+        q<HTMLElement>('[data-surface-fields]').after(decal);
+      }
+    }
+    // The kit variant (another model of the kit for the same object) is which mesh draws it: beside
+    // « Ouvrir dans Meshs » for an object, in « Apparence » otherwise.
+    const modelChoice = q<HTMLElement>('[data-model-choice-label]');
+    const modelHome = current && !construction ? openMeshes.parentElement! : appearance;
+    if (modelChoice.parentElement !== modelHome) {
+      if (modelHome === appearance) colorLabel.after(modelChoice);
+      else openMeshes.after(modelChoice);
+    }
+    appearance.hidden = !profile || !construction || (!profile.color && !profile.material && !profile.marking);
+    const kindText = current ? entityKind(current) : '';
+    kind.textContent = kindText;
+    openMeshes.hidden = !current || construction || current.mechanism?.type === 'decal' || !host.openMeshes;
+    kind.hidden = !current || !openMeshes.hidden;
+    q<HTMLElement>('[data-open-meshes-kind]').textContent = kindText;
+    openMeshes.title = current ? `Ouvrir le modèle de « ${current.label} » dans l’atelier Meshs : forme, couleurs, matériaux` : '';
     q<HTMLElement>('[data-transform]').hidden = !current;
     q<HTMLElement>('[data-name-field]').hidden = !current;
     q<HTMLElement>('[data-room-wiring]').hidden = Boolean(current);
@@ -1528,6 +1563,21 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     /** A room rebuilt by the floor plan: may move its walls, floors and ceilings (one undo step). */
     commitPlan(candidate: unknown, id?: string) { return commit(candidate, id ?? selected, true); },
     select(id: string | undefined) { select(id); },
+    /** From the catalogue (lot C3): draws a marking, cable or pipe of this model, point by point. */
+    drawRoute(asset: 'marking' | 'cable' | 'pipe', presetId: string) {
+      if (!editing()) return;
+      select(undefined);
+      setTool('line');
+      lines.start(asset, presetId);
+    },
+    /** From the scene tree (lot C5): chooses a route; its window shows its settings and points. */
+    selectRoute(id: string) {
+      if (!editing()) return;
+      select(undefined);
+      lines.select(id);
+    },
+    /** Whether the route tool is on (the catalogue shows its tile as pressed). */
+    get drawingRoute() { return tool === 'line'; },
     /** F : frames the selection (or the room), as the key does. */
     frame() { frameSelection(); },
     /** Ctrl+Z / Ctrl+Y from a dialog that has the focus (level settings). */

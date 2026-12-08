@@ -115,5 +115,9 @@ export function iconPaths(name: IconName): string {
 
 /** An icon as markup, hidden from screen readers (the button carries the name). */
 export function icon(name: IconName) {
-  return `<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[name]}</svg>`;
+  return iconSvg(paths[name]);
+}
+/** An icon from its own paths, for a Studio-only module (keeps them out of the game's bundle). */
+export function iconSvg(inner: string) {
+  return `<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${inner}</svg>`;
 }
