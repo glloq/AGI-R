@@ -487,6 +487,11 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .inspector-name[hidden] { display: none; }
 .inspector-name input { font-size: 1rem; font-weight: 600; }
 .inspector-kind { margin: -4px 0 6px; color: var(--muted); font-size: .85rem; }
+/* « Ouvrir dans Meshs » (lot C1): the kind of the selection, and the way to its model in Meshs. */
+.inspector-open-meshes { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; margin: -2px 0 8px; padding: 6px 10px; text-align: left; font-size: .85rem; }
+.inspector-open-meshes[hidden] { display: none; }
+.inspector-open-meshes .open-meshes-kind { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inspector-open-meshes .open-meshes-action { color: var(--accent); font-weight: 600; white-space: nowrap; }
 .sandbox-editor summary .summary-detail { font-weight: 400; color: var(--muted); font-size: .82rem; }
 .sandbox-editor details.finish-group > summary, .sandbox-editor details.settings-advanced > summary { font-weight: 400; font-size: .88rem; }
 /* Connections of the selection (docs/34 § 5.5): one line per link, the other end by name. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { entityKind, grabEligible, inspectorProfile, materialRefusal, mechanismNames } from '../src/content/inspector-profile';
+import { entityKind, grabEligible, inspectorProfile, isConstruction, materialRefusal, mechanismNames } from '../src/content/inspector-profile';
 import { entityConnections } from '../src/content/connections';
 import { createPiece } from '../src/content/pieces';
 import { createClosedRoom } from '../src/content/room-builder';
@@ -10,6 +10,12 @@ const piece = (choice: string) => createPiece(room, choice, 0, 0);
 const wall = room.entities.find(entity => entity.id === 'north')!;
 
 describe('inspecteur adapté à l’objet sélectionné', () => {
+  it('lot C1 : murs, sols et volumes gardent leur aspect ; meubles, mécanismes et affichages passent par Meshs', () => {
+    for (const entity of [wall, room.entities.find(item => item.id === 'floor')!, piece('block'), piece('ramp')]) expect(isConstruction(entity), entity.id).toBe(true);
+    for (const entity of [piece('kit:table'), piece('switch'), piece('door'), piece('decal')]) expect(isConstruction(entity), entity.id).toBe(false);
+    expect(isConstruction({ ...piece('block'), importedModel: 'mdl-0123456789abcdef' })).toBe(false);
+  });
+
   it('murs, sols, plafonds et blocs prennent un matériau texturé', () => {
     for (const entity of [wall, room.entities.find(item => item.id === 'floor')!, piece('block')]) {
       expect(materialRefusal(entity)).toBeUndefined();

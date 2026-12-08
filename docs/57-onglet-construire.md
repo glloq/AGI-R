@@ -1,0 +1,56 @@
+# 57 — Onglet « Construire » : réorganisation (lots C1 à C5)
+
+Demande du concepteur (2026-12-08) : rendre la construction d'un niveau simple et intuitive, avec
+tous les outils et assets accessibles, et des liens clairs vers les autres ateliers (Animer,
+Automatiser, Terminaux, Meshs). Le plan 2D (conduits, téléportation, découpe de salles) est un
+chantier à part ; les « mini-jeux » (laser, logique, électricité) viendront plus tard.
+
+Chaque lot est fusionné sur `main` une fois vérifié. Les questions de retour du concepteur sont
+listées à la fin de chaque lot.
+
+## Lots
+
+| Lot | Contenu | État |
+|---|---|---|
+| C1 | Inspecteur : « Ouvrir dans Meshs » ; « Apparence » retirée pour les objets | implémenté, testé |
+| C2 | Vue 3D : plafonds, murs de dos, pièce courante seule, caméra façon Meshs, éclairage de travail | à faire |
+| C3 | Catalogue : assets, assemblages, tracés (marquages, câbles, tuyaux) ; « Tracé » sort de la colonne d'outils | à faire |
+| C4 | Câbles et tuyaux : points de passage 3D à ajouter, retirer, déplacer ; raccords de tuyaux | à faire |
+| C5 | Arborescence → « Niveau » : racine avec réglages, plan 2D, objectifs | à faire |
+
+## C1 — Inspecteur
+
+Choix du concepteur (carte de décision du 2026-12-08) : **« Apparence » est retirée pour les
+objets seulement**.
+
+- **« Ouvrir dans Meshs »** remplace la ligne du type d'objet entre le nom et le coût. Le bouton
+  garde le type (« Bloc à pousser », « Décor du kit · Bureau »…) à gauche. Il ouvre l'atelier
+  Meshs sur ce qui dessine l'objet :
+  - modèle publié depuis « Mes créations » : son asset source ;
+  - autre modèle importé (GLB) : une copie éditable ;
+  - élément du kit (choisi ou par défaut du mécanisme) : une copie éditable dans un nouvel asset,
+    à la couleur de l'objet.
+- **Publier** cet asset donne le modèle à l'objet d'où l'on vient (`importedModel`), en une
+  étape d'annulation de la salle ; ses réglages, sa taille et ses connexions restent.
+- **« Apparence »** :
+  - objets (meubles et décors du kit, mécanismes, modèles importés, affichages) : plus de section ;
+  - murs, sols, plafonds du plan, et volumes de construction sans modèle (bloc, rampe, escalier) :
+    la section reste (matériau par face, couleur) — `isConstruction`, `content/inspector-profile.ts` ;
+  - affichages : contenu (texte, symbole, image, œuvre, document) et sa couleur passent dans
+    « Fonctionnement », au-dessus de « Visibilité et indice » ;
+  - le choix de **variante du kit** (porte en bois, en métal…) passe sous « Ouvrir dans Meshs » :
+    c'est le choix du mesh qui dessine l'objet.
+- Pas de bouton pour un affichage (une face plate, pas un modèle) ni pour un élément du plan.
+
+**Tests** : `tests/e2e/construire-inspecteur.spec.ts` (ouvrir, publier, objet redessiné,
+réouverture sur l'asset source) ; `agir-studio.spec.ts` (caisse du kit sans « Apparence »,
+affichage réglé dans « Fonctionnement ») ; `tests/inspector-profile.test.ts` (`isConstruction`).
+
+**Questions de retour (C1)** :
+1. Le choix de variante du kit est resté, sous le bouton Meshs : le garder là, ou tout passer par Meshs ?
+2. La couleur d'un meuble du kit ne se change plus dans Construire (il faut passer par Meshs et
+   publier) : est-ce trop lourd pour un simple changement de teinte ?
+3. Un bloc, une rampe ou un escalier sans modèle garde son matériau dans l'inspecteur : d'accord
+   pour les considérer comme de la construction et non comme des objets ?
+4. Publier depuis Meshs applique le modèle à l'objet d'origine seulement : faut-il proposer de
+   l'appliquer aux autres objets qui utilisaient le même élément du kit ?

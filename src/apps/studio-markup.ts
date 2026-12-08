@@ -126,6 +126,7 @@ export const sandboxEditorMarkup = `
       <form data-edit-form>
         <label class="inspector-name" data-name-field>Nom <input data-edit-label maxlength="80"></label>
         <p class="inspector-kind" data-entity-kind hidden></p>
+        <button type="button" class="inspector-open-meshes has-icon" data-open-meshes hidden><span class="open-meshes-kind" data-open-meshes-kind></span><span class="open-meshes-action">Ouvrir dans Meshs ›</span></button>
         <p class="resource-cost" data-resource-cost aria-live="polite" hidden></p>
         <div data-room-settings></div>
         <details class="edit-group" data-room-wiring data-remember="room-wiring" hidden><summary>Câblage de la salle</summary>

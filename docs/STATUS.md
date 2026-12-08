@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Lot C1 : inspecteur de « Construire », « Ouvrir dans Meshs » (2026-12-08)
+
+Branche `claude/project-thread-hg0dmk`. [docs/57 § C1](57-onglet-construire.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Questions de retour au concepteur dans docs/57. Non qualifié sur matériel.**
+
+- **« Ouvrir dans Meshs »** à la place du type d'objet : ouvre l'asset source d'un modèle publié, une copie éditable d'un GLB ou de l'élément du kit ; publier redessine l'objet d'origine avec le nouveau modèle (une étape d'annulation de la salle).
+- **« Apparence »** retirée pour les objets (choix du concepteur) ; murs, sols, plafonds et volumes de construction la gardent ; contenu des affichages dans « Fonctionnement » ; variante du kit sous le bouton Meshs.
+- **Vérifications** : `npm run typecheck`, `npm run lint` réussis ; `npx vitest run tests/inspector-profile.test.ts` 12 réussis ; navigateur ciblé : `construire-inspecteur.spec.ts`, `agir-studio.spec.ts` (47 tests avec `imported-models`, `mesh-config`, `texture-webp`), mis à jour pour les 3 tests qui lisaient « Apparence » sur un objet, puis relancés : réussis. Suite complète : voir la fusion sur `main`.
+- **Limites** : la copie du kit a la taille du kit, pas celle de l'objet (l'objet garde sa taille, le modèle s'y adapte) ; un objet sans élément du kit propre ouvre le bloc par défaut de son mécanisme.
+
 ## Lot AT-22 : barre d'ateliers unifiée (2026-12-08)
 
 Branche `claude/project-thread-w00srd`, après `eca181a` (sur `main`). [ADR 0134](adr/0134-barre-d-ateliers-unifiee.md), [docs/41 § 7](41-etude-ateliers-du-studio.md).

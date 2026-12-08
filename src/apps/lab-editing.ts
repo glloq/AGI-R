@@ -63,6 +63,8 @@ export function mountLabEditing(lab: LabEditingHost) {
     rebuild: lab.rebuild,
     // From the inspector: « Automatiser », on a reaction of the selection or a new one.
     reactions: request => void (async () => { await (await automationMode())?.reactions(request); })(),
+    // From the inspector: « Meshs », on the model that draws the selection (lot C1).
+    openMeshes: entity => void (async () => { await (await meshesMode())?.openEntity(entity); })(),
   });
   const tools = mountStudioTools(stage, editor, lab.session);
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;

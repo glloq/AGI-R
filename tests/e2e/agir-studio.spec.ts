@@ -1384,12 +1384,14 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   await page.getByLabel('Rechercher', { exact: true }).fill('caisse');
   await page.locator('[data-catalog-item="kit:cargo-crate"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', 'cargo-crate-1');
+  // An object's look is its model (lot C1): no « Apparence », the way to Meshs instead, with its kind.
   await expect(material).toBeHidden();
-  await expect(color).toBeVisible();
-  // Why there is no material: a tooltip on « Apparence », not a paragraph; no « not grippable » notice.
-  await expect(right.locator('[data-appearance] > summary')).toHaveAttribute('title', /modèle du kit/);
+  await expect(color).toBeHidden();
+  await expect(right.locator('[data-appearance]')).toBeHidden();
   await expect(right.getByText('Décor fixe')).toHaveCount(0);
-  await expect(right.locator('[data-entity-kind]')).toHaveText(/^Décor du kit · /);
+  await expect(right.locator('[data-entity-kind]')).toBeHidden();
+  await expect(right.locator('[data-open-meshes]')).toBeVisible();
+  await expect(right.locator('[data-open-meshes-kind]')).toHaveText(/^Décor du kit · /);
   await expect(signals).toBeHidden();
   await expect(right.locator('[data-colliders-label]')).toBeHidden();
   // R turns the crate by the rotation step (15°) twice: a free angle of 30°.
@@ -1720,7 +1722,9 @@ test('affichage : texte sur plusieurs lignes, style prêt « Étiquette », coul
   await page.getByLabel('Rechercher', { exact: true }).fill('Marquage');
   await page.locator('[data-catalog-item="decal"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', 'decal-1');
-  const appearance = page.locator('[data-appearance]');
+  // A display's content is game content (lot C1): in « Fonctionnement », with its colour.
+  const appearance = page.locator('[data-interactions]');
+  await expect(page.locator('[data-appearance]')).toBeHidden();
   await appearance.getByLabel('Contenu').selectOption('text');
   // The text keeps something to show at once; its look has ready-made presets.
   const text = appearance.getByLabel(/^Texte \(4 lignes/);
