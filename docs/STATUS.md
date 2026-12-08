@@ -11,6 +11,8 @@ Branche `claude/project-thread-hjje55`, base `main` `1194a5f`. Fiche : [docs/57]
 - **Téléportation** : la règle « mêmes sol et murs des pièces » est retirée ; il faut le même habillage et la même lumière. La pointe de la flèche se tire (outil Main ou Téléportation) sur un autre conduit pour changer l'arrivée ; relâchée ailleurs, refus.
 - **Plan** : hauteur en centimètres (champ libre avec valeurs proposées), habillage et lumière dans l'outil Conduits et dans « Plus… » de la barre du conduit (la barre reste sur une ligne). **Inspecteur 3D** : hauteur libre, ce que fait R-01, habillage, lumière.
 - **Scène** `conduits-sureleves` : conduits galvanisé éclairé et tôle peinte.
+- **Budget du jeu** : 411,8 ko gz (+0,1, le schéma), sous le plafond 412. **Mesure** : pas de nouvelle mesure d'images/s ; une lumière « trace » par tronçon d'un conduit éclairé, sur choix de l'auteur.
+- **Vérifications** : unitaires 3 550 réussis, 2 ignorés ; typecheck, lint, imports, build, budget ; navigateur, suite complète à 3 workers : 345 sur 346 en 23,5 min, l'échec (`agir-studio.spec.ts:1021`, bouton temporisé, hors plan, déjà vu sous charge) réussi rejoué seul. Nouveaux : 2 tests dans `tests/floor-plan-ducts.test.ts`, la pointe de flèche dans `floor-plan-portals.spec.ts`.
 
 ## Plan 2D : conduit sous un sol surélevé, sortie par une trappe de sol (lot PL-10b-3b) (2026-12-08)
 
