@@ -62,7 +62,7 @@ test('vue 3D : plafonds, murs de dos, pièce seule, caméra libre et éclairage 
   await expect(page.getByRole('group', { name: 'Aides de la vue' }).getByRole('button', { name: 'Caméra libre' })).toHaveAttribute('aria-pressed', 'true');
 
   // Light of the view: work → every lamp lit → as at the start, then work again.
-  const light = page.getByRole('group', { name: 'Aides de la vue' }).getByRole('button', { name: 'Éclairage de la vue' });
+  const light = page.getByRole('group', { name: 'Aides de la vue' }).getByRole('button', { name: 'Éclairage : travail ou jeu' });
   await expect(canvas).toHaveAttribute('data-edit-light', 'work');
   await light.click();
   await expect(canvas).toHaveAttribute('data-edit-light', 'lit');

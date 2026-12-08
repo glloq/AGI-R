@@ -24,7 +24,6 @@ import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { mountEntityFields, type Choice } from './entity-fields';
 import type { startSession } from './session';
 import { editPivotShown, setEditPivotShown } from './edit-pivot-pref';
-import { FLOOR_LINE_ICON } from './floor-line-tool';
 import { mountRouteTool } from './route-tool';
 import { followTubes } from '../content/tube-follow';
 import { withSolidBodies } from '../content/tube-solid';
@@ -234,7 +233,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     <button class="has-icon" type="button" data-tool-mode="move" aria-label="Déplacer" title="Déplacer : flèches X (rouge), Y (vert), Z (bleu) sur un axe ; glisser l’objet au sol">${icon('move')}</button>
     <button class="has-icon" type="button" data-tool-mode="rotate" aria-label="Tourner" title="Tourner : clic sur un anneau ; l’anneau vertical tourne du pas de rotation, les autres d’un quart de tour (Maj : sens inverse)">${icon('rotate')}</button>
     <button class="has-icon" type="button" data-tool-mode="scale" aria-label="Échelle" title="Échelle : glisser une poignée X, Y ou Z, au pas de la grille">${icon('scale')}</button>
-    <button class="has-icon" type="button" data-tool-mode="line" aria-label="Tracé" title="Tracé : ligne au sol, câble ou tuyau ; un clic par point de passage, Entrée pour terminer (T)">${FLOOR_LINE_ICON}</button>
     <button type="button" class="editor-keep has-icon" data-keep-all aria-pressed="false" aria-label="Garder les proportions" title="Garder les proportions de l’outil Échelle : les poignées et les dimensions de l’inspecteur changent les trois axes ensemble" hidden>${icon('ratio')}</button>`;
   stage.append(toolBar);
   // « Tracé » (docs/54 and 55): floor lines, cables and pipes; their bars, clicks and keys, through the editor's commit.
@@ -1565,6 +1563,15 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     /** A room rebuilt by the floor plan: may move its walls, floors and ceilings (one undo step). */
     commitPlan(candidate: unknown, id?: string) { return commit(candidate, id ?? selected, true); },
     select(id: string | undefined) { select(id); },
+    /** From the catalogue (lot C3): draws a marking, cable or pipe of this model, point by point. */
+    drawRoute(asset: 'marking' | 'cable' | 'pipe', presetId: string) {
+      if (!editing()) return;
+      select(undefined);
+      setTool('line');
+      lines.start(asset, presetId);
+    },
+    /** Whether the route tool is on (the catalogue shows its tile as pressed). */
+    get drawingRoute() { return tool === 'line'; },
     /** F : frames the selection (or the room), as the key does. */
     frame() { frameSelection(); },
     /** Ctrl+Z / Ctrl+Y from a dialog that has the focus (level settings). */

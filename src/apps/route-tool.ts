@@ -43,7 +43,7 @@ const FIRST_COLOR = [0.45, 0.86, 0.81] as const;
 const swatchOf = (route: Pick<Route, 'profile' | 'color'>): string => route.profile === 'floor-line'
   ? (ROUTE_HEX as Record<string, string>)[route.color] ?? '#888'
   : ((TUBE_HEX as Record<string, Record<string, string>>)[route.profile]?.[route.color]) ?? '#888';
-const presetSwatch = (preset: RoutePreset) => swatchOf({ profile: profileOf(preset.asset), color: preset.settings.color } as Route);
+export const presetSwatch = (preset: RoutePreset) => swatchOf({ profile: profileOf(preset.asset), color: preset.settings.color } as Route);
 
 /** The name of a route in the list: its kind, then its id. */
 function routeName(route: Route): string {
@@ -365,6 +365,17 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   return {
     get profile() { return profile; },
     setProfile,
+    /**
+     * From the catalogue (lot C3): this asset and model, drawn point by point. The tool must be
+     * active (the editor's « line » tool) for clicks in the view to lay it.
+     */
+    start(chosen: RouteAsset, presetId: string) {
+      method = 'draw';
+      first = hovered = undefined;
+      setProfile(profileOf(chosen));
+      usePreset(presetOf(chosen, presetId));
+      guides();
+    },
     setActive(on: boolean) {
       if (active === on) return;
       active = on;

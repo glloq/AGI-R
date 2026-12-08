@@ -42,7 +42,7 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     <button class="has-icon" type="button" data-aid="cutaway" aria-label="Couper les murs devant la caméra" aria-pressed="true">${icon('nearWalls')}</button>
     <button class="has-icon" type="button" data-aid="room" aria-label="Pièce seule" aria-pressed="false">${icon('oneRoom')}</button>
     <button class="has-icon" type="button" data-aid="camera" aria-label="Caméra libre" aria-pressed="false">${icon('orbitFree')}</button>
-    <button class="has-icon" type="button" data-aid="light" aria-label="Éclairage de la vue">${icon('bulb')}</button>`;
+    <button class="has-icon" type="button" data-aid="light" aria-label="Éclairage : travail ou jeu">${icon('bulb')}</button>`;
   const spacer = document.createElement('span');
   spacer.className = 'editor-tools-divider';
   spacer.setAttribute('aria-hidden', 'true');

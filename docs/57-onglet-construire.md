@@ -14,7 +14,7 @@ listées à la fin de chaque lot.
 |---|---|---|
 | C1 | Inspecteur : « Ouvrir dans Meshs » ; « Apparence » retirée pour les objets | implémenté, testé |
 | C2 | Vue 3D : plafonds, murs de dos, pièce courante seule, caméra façon Meshs, éclairage de travail | implémenté, testé |
-| C3 | Catalogue : assets, assemblages, tracés (marquages, câbles, tuyaux) ; « Tracé » sort de la colonne d'outils | à faire |
+| C3 | Catalogue : assets, assemblages, tracés (marquages, câbles, tuyaux) ; « Tracé » sort de la colonne d'outils | implémenté, testé |
 | C4 | Câbles et tuyaux : points de passage 3D à ajouter, retirer, déplacer ; raccords de tuyaux | à faire |
 | C5 | Arborescence → « Niveau » : racine avec réglages, plan 2D, objectifs | à faire |
 
@@ -84,3 +84,43 @@ masquaient les plafonds depuis l'arborescence (`agir-studio.spec.ts`) relancés.
 3. La caméra libre ne change que le glisser au clic droit ; faut-il aussi un déplacement au clavier
    (ZQSD) façon vol libre ?
 4. Une pièce cachée laisse voir l'ombre de contact de ses objets au sol : à masquer aussi ?
+
+## C3 — Catalogue en trois parties
+
+Sous « Rechercher », trois onglets (`catalogParts`, `apps/studio-catalog.ts`) :
+
+- **Objets** : les familles du kit en pastilles (Construction, Portes, Commandes, Logique, Lumière,
+  Indices, Décor, Mes modèles), comme avant, sans les assemblages. La recherche couvre tout le
+  catalogue, assemblages compris.
+- **Assemblages** : les assemblages prêts (portes, énigmes de porte, optique, ateliers), sans pastilles.
+- **Tracés** : marquages au sol, câbles et tuyaux, une tuile par modèle avec sa couleur. Un clic
+  lance l'outil de tracé dans la vue avec ce modèle, point par point ; la fenêtre flottante
+  « Tracés » s'ouvre avec les étapes, « Relier deux objets », les réglages et la liste des tracés
+  de la salle.
+- Le bouton **« Tracé » sort de la colonne d'outils** de la vue. La touche `T` le lance toujours ;
+  choisir un tracé existant dans la vue (outil Sélection) rouvre sa fenêtre.
+
+### Fenêtre déplaçable pour d'autres cas (étude)
+
+`apps/floating-window.ts` est générique (titre, repli, fermeture, place gardée). Candidats, par
+ordre d'intérêt pour la construction d'un niveau :
+
+1. **Points de passage d'un câble ou d'un tuyau** (lot C4) : liste des points, ajout, retrait,
+   coordonnées, raccords — dans la fenêtre « Tracés », pas dans l'inspecteur.
+2. **Relier un signal dans la vue** (« Relier dans la vue » de l'inspecteur) : l'objet de départ,
+   l'entrée visée et les étapes, comme « Relier deux objets ».
+3. **Visée d'un spot ou d'un projecteur** et **départ du robot** (`studio-tools.ts`) : aujourd'hui
+   un mode sans fenêtre ; une petite fenêtre dirait ce qui est visé et comment sortir.
+4. **Rayons laser** (futurs mini-jeux) : suivre un faisceau, voir ses branches et ce qu'il touche.
+
+**Tests** : `tests/e2e/construire-catalogue.spec.ts` ; `agir-studio.spec.ts` (ordre des outils sans
+« Tracé ») ; voisins relancés : `tube-tool`, `floor-line-tool`, `imported-models`, `meshs-atelier`,
+`agir-studio` en entier (58 tests, serveur de développement).
+
+**Questions de retour (C3)** :
+1. La fenêtre « Tracés » répète le choix du type et du modèle déjà fait dans le catalogue : la
+   simplifier (étapes, réglages et liste seulement) quand on vient du catalogue ?
+2. La section « Tuyaux, gaines et câbles » de Construction (pièces rigides du kit : coudes, tés,
+   gaines) reste dans Objets : la déplacer dans Tracés, à côté des tuyaux tracés ?
+3. Faut-il une partie « Mes créations » (assets de Meshs non publiés) dans le catalogue, ou
+   « Mes modèles » (publiés) suffit-il ?

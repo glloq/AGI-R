@@ -500,8 +500,9 @@ test('outils de la vue : sélection par défaut, flèche Y pour monter un objet,
   // Top right of the view, from top to bottom: the hand, selection (selected, ADR 0138), move, rotate, scale.
   const tools = page.getByRole('toolbar', { name: 'Outil de la vue' });
   // The editing tools load on « Éditer »: wait for them before reading their order.
-  await expect(tools.locator('[data-tool-mode]')).toHaveCount(6);
-  expect(await tools.locator('[data-tool-mode]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))).toEqual(['Vue', 'Sélection', 'Déplacer', 'Tourner', 'Échelle', 'Tracé']);
+  // « Tracé » left the column for the catalogue's « Tracés » (lot C3); T still starts it.
+  await expect(tools.locator('[data-tool-mode]')).toHaveCount(5);
+  expect(await tools.locator('[data-tool-mode]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))).toEqual(['Vue', 'Sélection', 'Déplacer', 'Tourner', 'Échelle']);
   await expect(tools.getByRole('button', { name: 'Sélection' })).toHaveAttribute('aria-pressed', 'true');
   // « Garder les proportions » only shows with the scale tool.
   await expect(tools.getByRole('button', { name: 'Garder les proportions' })).toBeHidden();

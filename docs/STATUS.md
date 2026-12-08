@@ -1,5 +1,15 @@
 # État du prototype AGI-R
 
+## Lot C3 : catalogue de « Construire » en trois parties (2026-12-08)
+
+Branche `claude/project-thread-hg0dmk`. [docs/57 § C3](57-onglet-construire.md).
+
+**État : implémenté et testé (navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
+
+- Onglets Objets, Assemblages, Tracés sous la recherche ; Tracés : une tuile par modèle de marquage, câble ou tuyau, qui lance l'outil de tracé avec ce modèle. Le bouton « Tracé » quitte la colonne d'outils (`T` reste).
+- Étude : la fenêtre déplaçable pour d'autres cas (docs/57 § C3).
+- **Vérifications** : typecheck, lint ; navigateur ciblé (serveur de développement) : `construire-catalogue.spec.ts`, `tube-tool`, `floor-line-tool`, `imported-models`, `meshs-atelier`, `agir-studio` (58 tests) ; un échec (`agir-studio.spec.ts:495`, « Vue » trouvait aussi « Éclairage de la vue ») corrigé en renommant le bouton, relancé : réussi.
+
 ## Lot C2 : aides de la vue 3D de « Construire » (2026-12-08)
 
 Branche `claude/project-thread-hg0dmk`. [docs/57 § C2](57-onglet-construire.md).

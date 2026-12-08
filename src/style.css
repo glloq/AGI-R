@@ -279,6 +279,18 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 /* The view takes the whole height under the header (no panel below it). */
 .studio-center .stage { height: max(360px, calc(100vh - 104px)); }
 .catalog-assets { width: 100%; justify-content: flex-start; margin: 0 0 6px; font-size: .8rem; }
+/* Parts of the catalogue (lot C3): objects, assemblies, routes. */
+.catalog-parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 2px 0 8px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.catalog-parts button { border: 0; border-radius: 0; padding: 5px 4px; font-size: .8rem; background: transparent; }
+.catalog-parts button + button { border-left: 1px solid var(--line); }
+.catalog-parts button[aria-pressed="true"] { background: #2f6e8a; color: #f2fbff; font-weight: 700; }
+.catalog-search[hidden], .catalog-families[hidden] { display: none; }
+.catalog-groups .catalog-route { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.catalog-route .route-swatch { flex: none; width: 22px; height: 10px; border-radius: 3px; background: var(--swatch); }
+.catalog-route .route-swatch[data-hazard] { background: repeating-linear-gradient(135deg, #e5c430 0 4px, #111 4px 8px); }
+.catalog-route-hint { margin: 8px 0 0; font-size: .78rem; }
+.catalog-groups [data-catalog-section^="routes/"] ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.catalog-route span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .catalog-families { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 8px; }
 .catalog-families button { padding: 3px 8px; font-size: .74rem; border-radius: 999px; }
 .catalog-families button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }

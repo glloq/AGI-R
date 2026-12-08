@@ -246,6 +246,14 @@ export function mountLabEditing(lab: LabEditingHost) {
       const rect = stage.getBoundingClientRect();
       tools.add(value, rect.left + rect.width / 2, rect.top + rect.height * 0.62);
     },
+    // « Tracés » (lot C3): a marking, cable or pipe model, drawn point by point in the view.
+    route: (asset, preset) => {
+      if (!editor.editing) {
+        editor.report('Passez en « Éditer » pour tracer.');
+        return;
+      }
+      editor.drawRoute(asset, preset);
+    },
     ...(lab.impact ? { hover: (value: string | undefined, label?: string, anchor?: HTMLElement) => hoverImpact(value, label, anchor) } : {}),
   });
   // On a catalogue entry (pointer or keyboard), what adding it at the view centre would cost: a
