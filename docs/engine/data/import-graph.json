@@ -1,7 +1,7 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 534,
- "lines": 123293,
+ "lines": 123307,
  "edges": {
   "static": 1618,
   "type": 529,
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 139,
-   "lines": 42344
+   "lines": 42358
   },
   {
    "folder": "audio",

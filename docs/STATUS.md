@@ -1,5 +1,24 @@
 # État du prototype AGI-R
 
+## Diagnostic physique : le bouton de « Mesures » reste en place pendant que les mesures arrivent (2026-12-08)
+
+La CI de `main` échouait sur `e2e reste 4/5` (`b14e25f`, puis `a7cf95c`) : `tests/e2e/physics.spec.ts:38`, clic sur « Afficher le diagnostic physique » jamais abouti, trois essais sur trois (« element was detached from the DOM »). Le même commit passait sur la CI de la branche et en local.
+
+**État : implémenté, testé (unitaire et navigateur en local). CI de `main` à constater après la poussée. Non qualifié sur matériel.**
+
+- **Défaut** (introduit avec la physique du déplacement, ADR 0132) : l'onglet « Mesures » du moniteur de ressources est reconstruit à chaque mesure, deux fois par seconde pendant un test. Le bouton du diagnostic était recréé avec lui. Un clic dont l'appui et le relâchement encadrent une reconstruction était perdu ; sur une machine trop lente pour cliquer en moins d'une demi‑seconde, il n'aboutissait jamais.
+- **Reproduit en local** en ralentissant le processeur de la page (sonde temporaire, non gardée) : sans ralentissement le clic aboutissait en 5,6 s ; ralenti 6, 12 et 20 fois, jamais en 25 s.
+- **Correction** (`src/apps/resource-monitor/dialog.ts`) : la section « Physique du déplacement » (titre, bouton, relevé) reste dans la page ; seul ce qui la précède est reconstruit, et la section est mise à jour sur place. Même sonde après correction : clic en 0,6 s, puis 1,3 s, 2,4 s et 5,9 s ralenti 6, 12 et 20 fois.
+- **Test** : `physics.spec.ts:38` vérifie que le bouton reste le même élément pendant qu'une mesure arrive. Ce contrôle échoue sans la correction, sur toute machine.
+- **Vérifications** (Node v22.23.5, branche resynchronisée sur `main` `a7cf95c`) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 255 fichiers, 3 471 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis, jeu à 410,7 ko gz (plafond 411 ; le moniteur n'est pas dans le jeu) ; `npm run audit:imports` : 534 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`, rendu logiciel) : **322 réussis sur 322** en 23,8 min (sur `a7cf95c` plus la correction, avant la fusion du lot T6).
+- **Limites et constats hors cadre** :
+  - le reste de l'onglet « Mesures » est toujours reconstruit à chaque mesure : « Tester les performances » a le même défaut pendant un test, et « Détails des mesures », recréé fermé, doit se refermer à chaque mesure (lu dans le code, non essayé). Non corrigé ici ;
+  - la suite complète locale ne reproduit pas la lenteur de la CI : seul le passage de la CI de `main` clôt ce point.
+
 ## Fusion de main (Meshs) et entrée des lots T4 à T5 sur main (2026-12-08)
 
 `main` (`b14e25f`, Meshs : visée sans attendre l'image) est fusionné dans la branche (lot T5, `af1ce42`), qui est ensuite poussée sur `main`. Conflits : STATUS et graphe des imports (régénéré) seulement.

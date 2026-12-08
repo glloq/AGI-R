@@ -95,8 +95,19 @@ test('physique : « Propriétés physiques » règle un sol et un bloc, s’annu
   await page.locator('[data-resource-bar] [data-open-resources]').click();
   const dialog = page.getByRole('dialog', { name: /Ressources du niveau/ });
   await dialog.getByRole('tab', { name: 'Mesures' }).click();
-  await dialog.locator('[data-physics-debug]').click();
-  await expect(dialog.locator('[data-physics-debug]')).toHaveAttribute('aria-pressed', 'true');
+  // « Mesures » is rebuilt at each measure, twice a second during a test. The switch must stay the
+  // same element through it: replaced each time, it never got its click on a slow machine (the CI
+  // of `main`, 2026-12-08: « element was detached from the DOM », three attempts out of three).
+  const toggle = dialog.locator('[data-physics-debug]');
+  const kept = (await toggle.elementHandle())!;
+  // Its title counts the measures received (folded in « Détails des mesures »).
+  const history = dialog.locator('h4', { hasText: 'Historique court' });
+  await expect(history).toHaveCount(1);
+  const before = await history.textContent();
+  await expect.poll(() => history.textContent()).not.toBe(before);
+  expect(await kept.evaluate(node => node.isConnected)).toBe(true);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   const readout = page.locator('[data-physics-readout]');
   await expect(readout).toContainText('État :');
