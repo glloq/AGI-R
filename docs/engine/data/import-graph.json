@@ -1,9 +1,9 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 510,
- "lines": 116399,
+ "modules": 511,
+ "lines": 116415,
  "edges": {
-  "static": 1544,
+  "static": 1547,
   "type": 492,
   "dynamic": 218
  },
@@ -45,8 +45,8 @@
   },
   {
    "folder": "rendering",
-   "modules": 97,
-   "lines": 25813
+   "modules": 98,
+   "lines": 25829
   },
   {
    "folder": "runtime",
@@ -648,8 +648,8 @@
  ],
  "reach": {
   "game": {
-   "modules": 182,
-   "lines": 37200,
+   "modules": 183,
+   "lines": 37216,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -772,6 +772,7 @@
     "rendering/robot-photo.ts",
     "rendering/room-lights.ts",
     "rendering/room-mask.ts",
+    "rendering/shader-patch.ts",
     "rendering/shader-release.ts",
     "rendering/shadow-filter.ts",
     "rendering/shadow-target.ts",
@@ -837,8 +838,8 @@
    ]
   },
   "player": {
-   "modules": 181,
-   "lines": 37939,
+   "modules": 182,
+   "lines": 37955,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -960,6 +961,7 @@
     "rendering/robot-photo.ts",
     "rendering/room-lights.ts",
     "rendering/room-mask.ts",
+    "rendering/shader-patch.ts",
     "rendering/shader-release.ts",
     "rendering/shadow-filter.ts",
     "rendering/shadow-target.ts",
@@ -1025,8 +1027,8 @@
    ]
   },
   "lab": {
-   "modules": 190,
-   "lines": 39854,
+   "modules": 191,
+   "lines": 39870,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1159,6 +1161,7 @@
     "rendering/robot-photo.ts",
     "rendering/room-lights.ts",
     "rendering/room-mask.ts",
+    "rendering/shader-patch.ts",
     "rendering/shader-release.ts",
     "rendering/shadow-filter.ts",
     "rendering/shadow-target.ts",
@@ -1304,8 +1307,8 @@
    ]
   },
   "benchmark": {
-   "modules": 167,
-   "lines": 36026,
+   "modules": 168,
+   "lines": 36042,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1415,6 +1418,7 @@
     "rendering/robot-photo.ts",
     "rendering/room-lights.ts",
     "rendering/room-mask.ts",
+    "rendering/shader-patch.ts",
     "rendering/shader-release.ts",
     "rendering/shadow-filter.ts",
     "rendering/shadow-target.ts",
@@ -1478,8 +1482,8 @@
    ]
   },
   "session": {
-   "modules": 162,
-   "lines": 35253,
+   "modules": 163,
+   "lines": 35269,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1584,6 +1588,7 @@
     "rendering/robot-photo.ts",
     "rendering/room-lights.ts",
     "rendering/room-mask.ts",
+    "rendering/shader-patch.ts",
     "rendering/shader-release.ts",
     "rendering/shadow-filter.ts",
     "rendering/shadow-target.ts",
@@ -10338,7 +10343,12 @@
   },
   {
    "file": "rendering/bd-tones.ts",
-   "imports": []
+   "imports": [
+    {
+     "to": "rendering/shader-patch.ts",
+     "kind": "static"
+    }
+   ]
   },
   {
    "file": "rendering/casts-shadow.ts",
@@ -10476,6 +10486,10 @@
     },
     {
      "to": "rendering/room-mask.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/shader-patch.ts",
      "kind": "static"
     },
     {
@@ -11680,8 +11694,16 @@
     {
      "to": "content/room.ts",
      "kind": "type"
+    },
+    {
+     "to": "rendering/shader-patch.ts",
+     "kind": "static"
     }
    ]
+  },
+  {
+   "file": "rendering/shader-patch.ts",
+   "imports": []
   },
   {
    "file": "rendering/shader-release.ts",

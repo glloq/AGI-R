@@ -2,7 +2,7 @@
 
 Suite de l'étude Low Resource, sur `main` = `3078b73` (mode BD en service). Question : maintenant que l'image est faite de traits noirs et d'aplats ([08](08-mode-bd.md)), que peut-on adapter ou retirer, et où reste-t-il de la mémoire ou du calcul à gagner ?
 
-**Statut : étude, puis deux lots mis en service (LX-13 et LX-14, § 7 bis).** L'étude elle-même n'a modifié aucun fichier de `src/` : les variantes ont été mesurées avec un correctif provisoire, retiré ensuite et gardé dans `data/essais-09.patch`. Tous les chiffres viennent de Node et d'un Chromium qui dessine sur le processeur : ils classent les pistes, ils ne qualifient aucun matériel. Rien n'est mesuré sur Firefox.
+**Statut : étude, puis lots mis en service : LX-13 et LX-14 (§ 7 bis), LX-15, LX-16 et LX-19 (§ 7 ter), LX-20 (§ 7 quater) ; LX-21 essayé et écarté (§ 7 quater).** L'étude elle-même n'a modifié aucun fichier de `src/` : les variantes ont été mesurées avec un correctif provisoire, retiré ensuite et gardé dans `data/essais-09.patch`. Tous les chiffres viennent de Node et d'un Chromium qui dessine sur le processeur : ils classent les pistes, ils ne qualifient aucun matériel. Rien n'est mesuré sur Firefox.
 
 ## 1. En bref
 
@@ -10,7 +10,8 @@ Suite de l'étude Low Resource, sur `main` = `3078b73` (mode BD en service). Que
 - **Le plus gros poste évitable est caché dans les ombres.** Chaque carte d'ombre porte une image de couleur que personne ne lit : la moitié de sa mémoire. La retirer rend 3 à 9 Mo par salle éclairée, image identique au pixel.
 - **Le Resource Monitor sous-estime les ombres** de 2 à 6 fois : il ne compte ni cette image de couleur, ni les six faces d'une lampe ponctuelle.
 - **Le style BD supporte une image plus petite.** À l'échelle 0,8, tous les scénarios du banc atteignent le plafond de 20 images par seconde (17,7 en moyenne à l'échelle 1). C'est la seule variante qui change la cadence.
-- **Retirer le reflet spéculaire ne rapporte presque rien** (+2 %, dans le bruit) : les lampes fixes ne le calculent déjà pas.
+- **Retirer le reflet spéculaire ne rapporte presque rien** (+2 %, dans le bruit) : les lampes fixes ne le calculent déjà pas. Repris le 2026-12-08 sur les seuls matériaux rugueux (§ 7 quater) : +11 % sous le soleil, mais l'image y change ; rien dans les salles de la campagne. Écarté.
+- **Les aplats coûtaient un logarithme par pixel.** Lus dans les bits du flottant, ils rendent 8 à 10 % d'images par seconde, image à 4/255 près (§ 7 quater).
 - **La logique n'a rien à rendre.** La vérification de sauvegarde coûte 0,15 ms par seconde, le repos 1 % d'un cœur.
 
 ## 2. Outils
@@ -141,6 +142,8 @@ Variante : éclairage direct mat sur tous les matériaux standard, calcul des re
 
 Raison : les lampes sans ombre passent déjà par le chemin fixe, calculé par sommet, qui n'a pas de reflet. Seuls le soleil, la lampe du robot et les lampes à ombre paient le reflet. Même verdict que T-17 : à trancher sur matériel, dix lignes de shader le jour venu.
 
+Second essai le 2026-12-08, limité aux matériaux rugueux (LX-21, § 7 quater) : le gain existe sous le soleil, mais le reflet retiré s'y voit. Écarté.
+
 ### B3 — Ombres franches en Qualité (non mesuré ici)
 
 Le profil Qualité lit chaque carte d'ombre cinq fois par pixel pour adoucir le bord. Une ombre de BD est franche. Le filtre à une lecture existe déjà (Éco et Normal, ADR 0046) : l'étendre au profil Qualité en mode BD est un réglage, pas un chantier. Décision de style.
@@ -189,7 +192,7 @@ Relevés dans le code, non mesurés un par un (fractions de la milliseconde d'un
 
 ## 7. Lots proposés
 
-À la suite de LX-12 ([05](05-backlog-experimentation.md)). LX-13 et LX-14 sont faits (§ 7 bis), LX-15, LX-16 et LX-19 aussi (§ 7 ter) ; LX-17 et LX-18 ne sont pas commencés.
+À la suite de LX-12 ([05](05-backlog-experimentation.md)). LX-13 et LX-14 sont faits (§ 7 bis), LX-15, LX-16 et LX-19 aussi (§ 7 ter), LX-20 également (§ 7 quater) ; LX-21 est écarté ; LX-17 et LX-18 ne sont pas commencés.
 
 | Lot | Contenu | Gain mesuré | Risque | Taille |
 |---|---|---|---|---|
@@ -200,7 +203,9 @@ Relevés dans le code, non mesurés un par un (fractions de la milliseconde d'un
 | LX-17 | Canevas 2D rendus après l'envoi (M3) | 1 à 4 Mo de mémoire vive par salle, estimé | texture à repeindre après une perte de contexte | petite |
 | LX-18 | Hygiène par image de `view.ts` (§ 6) | fractions de milliseconde | faible | petite |
 | LX-19 (**fait**, § 7 ter) | Aplats sur murs et sols (B5) | aucun : cohérence du style | coût par pixel sur tout l'écran, à mesurer | moyenne |
-| — | Matériau mat (B2), profondeur 16 bits (M1) | non démontré en rendu logiciel | — | à qualifier sur matériel (LX-08) |
+| LX-20 (**fait**, § 7 quater) | Aplats lus dans la mantisse du flottant, sans logarithme | +10,1 % en Normal, +7,7 % en Qualité ; image à 4/255 près | lecture des bits d'un flottant (WebGL 2) ; à qualifier sur matériel | petite |
+| LX-21 (**écarté**, § 7 quater) | Éclairage mat sur les matériaux rugueux (B2) | +11 % sous le soleil, +6 % avec une lampe à ombre, 0 avec la lampe du robot | le reflet retiré se voit sous le soleil (jusqu'à 63/255) ; +0,2 ko au-dessus du plafond | petite |
+| — | Profondeur 16 bits (M1) | non démontré en rendu logiciel | — | à qualifier sur matériel (LX-08) |
 
 Ordre conseillé : LX-13 et LX-14 ensemble, puis LX-15 après avis sur la planche.
 
@@ -319,6 +324,79 @@ Lecture :
 ### Retour arrière
 
 Une ligne par point : voir l'ADR 0130.
+
+## 7 quater. LX-20 mis en service, LX-21 écarté (2026-12-08)
+
+Base `cb99e95`. Décision : [ADR 0131](../../adr/0131-aplats-lus-dans-le-flottant.md). L'auteur a retenu deux pistes pour alléger la lumière « sans réduire la qualité du jeu » : le calcul des aplats (LX-20) et l'éclairage mat (LX-21).
+
+### LX-20 — Aplats sans logarithme
+
+- Avant : un logarithme et une puissance de 2 par pixel éclairé, sur tout l'écran depuis LX-19.
+- Après : la mantisse de la lumière (sa place dans son doublement, de 1 à 2) est lue dans les bits du flottant ; le facteur de l'aplat s'en déduit par un fondu et une division (`src/rendering/bd-tones.ts`).
+- Mêmes tons (un par doublement, milieu √2 · 2^n), même bord, même part d'aplat.
+
+Cadence à résolution fixe, passes alternées de l'ancienne et de la nouvelle construction (`render-bench.mjs --dist`, `data/render-bench-t-*.json`), images par seconde :
+
+| Scénario | Normal avant (2 passes) | Normal après | Qualité avant (2 passes) | Qualité après |
+|---|---|---|---|---|
+| B01 | — | — | 8,82 | 9,32 (+5,6 %) |
+| B03 | 14,10 | 15,76 (+11,8 %) | 8,22 | 8,64 (+5,0 %) |
+| B04 | 12,55 | 13,84 (+10,2 %) | 11,72 | 12,93 (+10,3 %) |
+| B05 | 13,54 | 14,65 (+8,2 %) | — | — |
+| B06 | — | — | 8,61 | 9,36 (+8,7 %) |
+| Moyenne | 13,40 | 14,75 (**+10,1 %**) | 9,34 | 10,06 (**+7,7 %**) |
+
+- Chaque passe « après » est au-dessus de chaque passe « avant », dans tous les scénarios : le gain sort du bruit.
+- Le coût des aplats des murs et sols relevé en § 7 ter (−5 à −7 %) est repris.
+- Les valeurs absolues sont plus basses qu'en § 7 ter : la machine de mesure était plus chargée ce jour-là. Seule la comparaison de passes alternées compte.
+- Image, une vue par scène (lumières, galerie du kit, laboratoire, plateformes) : 2,2 à 4,0 % des pixels diffèrent, de 4/255 au plus ; aucun au-dessus de 8/255. L'écart est sur le bord des tons, dont le fondu se fait sur la mantisse et non plus sur son logarithme.
+
+### LX-21 — Éclairage mat : essayé, écarté
+
+Variante : les matériaux rugueux et non métalliques (rugosité ≥ 0,7, métal ≤ 0,1 : corps peints du kit, la plupart des surfaces) ne calculent plus le reflet de chaque lampe dynamique. Dix lignes de shader, retirées après mesure. Données : `data/matte-light-trial.json`, `data/render-bench-m-*.json`.
+
+Cadence en Normal, lampe du robot allumée, robot qui tourne sur place (trois chargements alternés, deux passes de 10 s chacun) :
+
+| Scène | Lampes dynamiques | Avant | Après |
+|---|---|---|---|
+| plateformes | soleil, lampe du robot | 14,2 | 15,8 (+11 %) |
+| lumières | une lampe ponctuelle à ombre, lampe du robot | 14,2 | 15,1 (+6 %) |
+| réveil (campagne) | lampe du robot | 15,5 | 15,6 (0 %) |
+
+Banc en Normal : B03 15,79 → 15,52, B04 13,96 → 14,61 (+4,6 %), B05 14,89 → 15,00. Seul B04 sort du bruit.
+
+Image, lampe allumée, écart sur 255 :
+
+| Scène | Pixels au-dessus de 2 | Au-dessus de 8 | Écart maximal |
+|---|---|---|---|
+| plateformes (soleil) | 34,5 % | 3,1 % | 63 |
+| lumières | 3,4 % | 0,15 % | 21 |
+| réveil, galerie du kit, laboratoire | 0 à 0,06 % | 0 à 0,001 % | 2 à 9 |
+
+Lecture :
+
+- **Le reflet d'une surface rugueuse se voit.** Sous le soleil en vue rasante, il pose une nappe claire sur le sol et les rampes ; au centre du faisceau de la lampe du robot, un point chaud sur la peinture. L'étude avait écrit « 1 à 2 niveaux sur 255 » : c'est vrai en moyenne, faux localement.
+- **Le gain est là où l'image change.** Sous le soleil, +11 % ; avec la seule lampe du robot, rien.
+- **Les salles de la campagne n'ont ni soleil ni lampe à ombre** : leurs lampes sont calculées au sommet, sans reflet depuis toujours. Gain pour le jeu tel qu'il est : aucun.
+- Variante stricte (rugosité ≥ 0,8, peinture exclue) : image neutre sans soleil (9/255 au plus), toujours 63/255 et 2,5 % des pixels au-dessus de 8 sous le soleil ; cadence non mesurée.
+- Le code faisait passer le jeu à 404,2 ko, au-dessus du plafond (ADR 0128).
+
+Verdict : ce n'est pas une optimisation neutre mais un **choix de style** (des aplats sans nappe de reflet sous le soleil, rampes aux bandes nettes). À rouvrir seulement si l'auteur le veut et si des salles à soleil entrent dans le jeu ; le budget demandera alors un allègement ou un ADR.
+
+### Enrobage commun des correctifs de shader
+
+`src/rendering/shader-patch.ts` : `patchShader(matériau, marque, ancrage, modification)` porte ce que les trois correctifs répétaient (marque posée une fois, suffixe de la clé de programme, contrôle de la ligne d'ancrage, recompilation). Le masque de salle contrôle maintenant son ancrage, comme les deux autres.
+
+### Tests
+
+- `tests/bd-tones.test.ts` : le facteur calculé depuis la mantisse reste entre 0,71 et 1,41, plus de lumière ne donne jamais un ton plus sombre, valeur égale à l’ancienne formule hors des bords ; le shader ne contient ni logarithme ni puissance ; refus d'un shader sans la ligne d'ancrage.
+- `tests/fixed-lights.test.ts`, `tests/room-mask.test.ts` : clé de programme et correctif appliqué une fois, à travers l'enrobage commun.
+
+### Autres constats de la même mesure (non traités)
+
+- **Les passes d'ombre ne coûtent rien de mesurable** : sauter tous leurs appels de dessin ne change pas la cadence. Une carte n'est redessinée que lorsqu'un objet bouge ; le coût de la lumière est par pixel.
+- **Les mesures d'ombre ont été prises dans les scènes à soleil du Lab** (plateformes, hauteurs), qui sont le pire cas : les salles de la campagne n'ont qu'une carte d'ombre, celle de la lampe du robot.
+- Au repos, quand seul un ascenseur bouge, la vue ne dessine qu'environ 8 images par seconde : relevé, non étudié.
 
 ## 8. Limites
 

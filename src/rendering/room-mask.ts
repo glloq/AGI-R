@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { roomRects } from '../content/floor-plan-data';
 import type { FloorPlan } from '../content/room';
+import { patchShader } from './shader-patch';
 
 /**
  * Lamps stay in their room. Three.js lights reach every surface in range, through walls: only a
@@ -137,27 +138,22 @@ type LitMaterial = T.MeshStandardMaterial | T.MeshLambertMaterial | T.MeshPhongM
 const isLit = (material: T.Material): material is LitMaterial =>
   Boolean((material as T.MeshStandardMaterial).isMeshStandardMaterial || (material as T.MeshLambertMaterial).isMeshLambertMaterial || (material as T.MeshPhongMaterial).isMeshPhongMaterial);
 
+const LIGHTS = '#include <lights_fragment_begin>';
+
 /** Adds the room test to a lit material (once; it recompiles once). */
 export function patchMaterial(material: T.Material) {
-  if (!isLit(material) || material.userData.agiRoomMask) return false;
-  material.userData.agiRoomMask = true;
+  if (!isLit(material)) return false;
   lightsChunk ??= maskedLights();
   const chunk = lightsChunk;
-  const previous = material.onBeforeCompile.bind(material);
-  material.onBeforeCompile = (shader, renderer) => {
-    previous(shader, renderer);
+  return patchShader(material, 'agiRoomMask', LIGHTS, shader => {
     Object.assign(shader.uniforms, roomMaskUniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_DECLARATIONS}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX_WORLD}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAGMENT_DECLARATIONS}`)
-      .replace('#include <lights_fragment_begin>', chunk);
-  };
-  const key = material.customProgramCacheKey.bind(material);
-  material.customProgramCacheKey = () => `${key()}|agi-room-mask`;
-  material.needsUpdate = true;
-  return true;
+      .replace(LIGHTS, chunk);
+  });
 }
 
 /** Keeps the lights of a scene in their rooms (see the module comment). */

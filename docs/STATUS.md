@@ -1,5 +1,28 @@
 # État du prototype AGI-R
 
+## LX-20 : aplats sans logarithme ; LX-21 (éclairage mat) essayé et écarté (2026-12-08)
+
+Base `cb99e95`, branche `claude/nifty-bohr-52w75i`. Fiche : [docs/engine/low-resource/09-memoire-et-style-bd.md § 7 quater](engine/low-resource/09-memoire-et-style-bd.md), [ADR 0131](adr/0131-aplats-lus-dans-le-flottant.md). Deux pistes retenues par l'auteur pour alléger la lumière sans réduire la qualité.
+
+**État : LX-20 implémenté, testé (unitaire et navigateur), mesuré en rendu logiciel, non qualifié sur matériel. LX-21 mesuré puis retiré du code.**
+
+- **LX-20** (`rendering/bd-tones.ts`) : le shader des aplats ne calcule plus ni logarithme ni puissance. Il lit la mantisse de la lumière dans les bits du flottant (`floatBitsToInt`, WebGL 2) et en tire le facteur du ton. Mêmes tons, même bord, même part d'aplat.
+- **LX-21, écarté** : éclairage sans reflet pour les lampes dynamiques sur les matériaux rugueux. Le reflet retiré se voit sous le soleil (jusqu'à 63/255) et le gain n'existe que là ; rien dans les salles de la campagne, qui n'ont ni soleil ni lampe à ombre. Le code dépassait en outre le plafond du jeu de 0,2 ko. Retiré ; mesures gardées.
+- **Enrobage commun** (`rendering/shader-patch.ts`) : les trois correctifs de matériau (lampes fixes, masque de salle, aplats) partagent `patchShader`. Le masque de salle contrôle maintenant sa ligne d'ancrage de Three.js.
+- **Mesures** (1280 × 720, rendu logiciel, résolution fixe, passes alternées de l'ancienne et de la nouvelle construction) :
+  - LX-20, cadence (`data/render-bench-t-*.json`) : Normal 13,40 → 14,75 images par seconde (**+10,1 %** ; B03 +11,8 %, B04 +10,2 %, B05 +8,2 %) ; Qualité 9,34 → 10,06 (**+7,7 %** ; B01 +5,6 %, B03 +5,0 %, B04 +10,3 %, B06 +8,7 %). Chaque passe « après » dépasse chaque passe « avant » ;
+  - LX-20, image : 2,2 à 4,0 % des pixels diffèrent, de 4/255 au plus, dans quatre scènes ;
+  - LX-21 (`data/matte-light-trial.json`, `data/render-bench-m-*.json`), lampe allumée, robot qui tourne : plateformes (soleil) 14,2 → 15,8 (+11 %), lumières (lampe à ombre) 14,2 → 15,1 (+6 %), réveil (lampe du robot seule) 15,5 → 15,6 ; image : 34,5 % des pixels au-dessus de 2/255 et 3,1 % au-dessus de 8/255 sous le soleil ;
+  - JavaScript initial du jeu : 404,0 ko gz, plafond 404 ko : **aucune marge**.
+- **Vérifications** (Node v22.23.5, état final) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 239 fichiers, 3 321 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 511 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`) : 310 tests réussis sur 310 en 21,8 min.
+- **Limites** : rendu logiciel seulement ; les valeurs absolues du banc sont plus basses que la veille (machine plus chargée), seule la comparaison alternée compte ; la lecture des bits d'un flottant n'est essayée que sur Chromium en rendu logiciel (WebGL 2 garantit la précision haute en fragment, mais aucun pilote réel n'a été vu) ; variante stricte de LX-21 (rugosité ≥ 0,8) : image mesurée, cadence non mesurée.
+- **Constats non traités** : les passes d'ombre ne coûtent rien de mesurable (une carte n'est redessinée que lorsqu'un objet bouge) ; les scènes à soleil du Lab sont le pire cas de lumière, pas la campagne ; au repos, quand seul un ascenseur bouge, la vue ne dessine qu'environ 8 images par seconde (non étudié).
+- **Prochaines tâches** : décision de l'auteur sur le soleil par défaut (schéma et modèles de salle du Studio) et sur les lampes « trace » ; LX-17, LX-18 ; redessin d'ombre par lampe et cadrage de l'ombre du soleil sur la salle du robot (à qualifier sur matériel) ; qualification sur matériel (LX-08) ; tout ajout de code au jeu demande un allègement ou un ADR de budget.
+
 ## LX-15, LX-16, LX-19 : résolution adaptative par défaut, ombres franches, aplats des murs (2026-12-07)
 
 Base `3126b55`, branche `claude/nifty-bohr-52w75i`. Fiche : [docs/engine/low-resource/09-memoire-et-style-bd.md § 7 ter](engine/low-resource/09-memoire-et-style-bd.md), [ADR 0130](adr/0130-style-bd-nettete-ombres-aplats.md). Décisions de l'auteur du 2026-12-07 sur les quatre questions de la fiche 09 § 9.

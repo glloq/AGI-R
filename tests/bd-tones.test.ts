@@ -30,17 +30,25 @@ test('les aplats du mode BD s’ajoutent une fois, avant la somme de la lumière
   const added = shader.fragmentShader.slice(shader.fragmentShader.indexOf('{', shader.fragmentShader.indexOf('main')), shader.fragmentShader.indexOf(ANCHOR));
   expect(added).not.toMatch(/texture|indirectDiffuse|Specular/);
   // A shader without the expected line (another Three.js) is refused loudly, not drawn wrong.
-  expect(() => compile(material, 'void main() {}')).toThrow(/Mode BD/);
+  expect(() => compile(material, 'void main() {}')).toThrow(/agiBdTones/);
 });
 
 test('le facteur d’un aplat reste entre 0,71 et 1,41 : rien ne devient noir, rien ne s’allume', () => {
-  // The same arithmetic as the shader, for one tone per doubling and an edge of 12 %.
+  // The same arithmetic as the shader: the mantissa of the light (1 to 2) gives the factor.
   const smoothstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const factor = (light: number) => {
-    const step = Math.log2(Math.max(light, 0.00001));
-    const flat = Math.floor(step) - 0.5 + smoothstep(0, 0.12, step - Math.floor(step));
-    return 2 ** (flat - step);
+  const bits = new DataView(new ArrayBuffer(4));
+  const mantissa = (light: number) => {
+    bits.setFloat32(0, Math.max(light, 0.00001));
+    bits.setInt32(0, (bits.getInt32(0) & 0x007FFFFF) | 0x3F800000);
+    return bits.getFloat32(0);
   };
+  const factor = (light: number) => {
+    const m = mantissa(light);
+    return (Math.SQRT1_2 + (Math.SQRT2 - Math.SQRT1_2) * smoothstep(1, 2 ** 0.12, m)) / m;
+  };
+  // The mantissa is the place of the light inside its doubling.
+  expect(mantissa(3)).toBeCloseTo(1.5, 6);
+  expect(mantissa(0.3)).toBeCloseTo(1.2, 6);
   let previous = factor(0.001) * 0.001;
   for (let light = 0.001; light < 16; light *= 1.01) {
     const value = factor(light);
@@ -51,8 +59,20 @@ test('le facteur d’un aplat reste entre 0,71 et 1,41 : rien ne devient noir, r
     expect(value * light).toBeLessThan(previous * 1.2);
     previous = value * light;
   }
-  // Inside a tone the result does not move: that is the flat tint.
-  expect(factor(2.6) * 2.6).toBeCloseTo(factor(3.6) * 3.6, 6);
+  // Inside a tone the result does not move: that is the flat tint, the middle of its doubling.
+  expect(factor(2.6) * 2.6).toBeCloseTo(factor(3.6) * 3.6, 5);
+  expect(factor(2.6) * 2.6).toBeCloseTo(2 * Math.SQRT2, 5);
+  // The same tones as the formula it replaces (logarithm, floor, power), away from the edges.
+  const before = (light: number) => { const step = Math.log2(light); return 2 ** (Math.floor(step) + 0.5 - step); };
+  for (const light of [0.02, 0.3, 0.7, 1.3, 1.9, 3.1, 7.5, 15]) expect(factor(light)).toBeCloseTo(before(light), 5);
+});
+
+test('le shader des aplats ne calcule ni logarithme ni puissance (ADR 0131)', () => {
+  const material = new MeshStandardMaterial();
+  patchTones(material);
+  const added = compile(material).fragmentShader;
+  expect(added).toContain('floatBitsToInt');
+  expect(added).not.toMatch(/log2|exp2|pow\(/);
 });
 
 test('les corps du kit et de R-01 portent les aplats, pas les voyants', () => {

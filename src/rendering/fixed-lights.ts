@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { FIXED_LIGHTS } from '../content/light-budget';
 import { AHEAD, roomMaskUniforms } from './room-mask';
+import { patchShader } from './shader-patch';
 import type { FaceTest } from './subdivide';
 
 /**
@@ -151,12 +152,7 @@ const isLit = (material: T.Material): material is LitMaterial =>
 
 /** Adds the fixed lamps to a lit material (once; it recompiles once). */
 export function patchFixedLights(material: T.Material) {
-  if (!isLit(material) || material.userData.agiFixedLights) return false;
-  material.userData.agiFixedLights = true;
-  const previous = material.onBeforeCompile.bind(material);
-  material.onBeforeCompile = (shader, renderer) => {
-    previous(shader, renderer);
-    if (!shader.fragmentShader.includes(ANCHOR)) throw new Error('three: lights_fragment_maps not found, fixed lamps not applied');
+  return isLit(material) && patchShader(material, 'agiFixedLights', ANCHOR, shader => {
     Object.assign(shader.uniforms, shared);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nattribute vec3 ${FIXED_CELL};\nvarying vec3 vAgiFixed;\n${LIGHT}`)
@@ -164,11 +160,7 @@ export function patchFixedLights(material: T.Material) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAgiFixed;')
       .replace(ANCHOR, `reflectedLight.directDiffuse += vAgiFixed * BRDF_Lambert( material.diffuseColor );\n${ANCHOR}`);
-  };
-  const key = material.customProgramCacheKey.bind(material);
-  material.customProgramCacheKey = () => `${key()}|agi-fixed-lights`;
-  material.needsUpdate = true;
-  return true;
+  });
 }
 
 /** Gives the fixed lamps to every lit material of a scene not patched yet; returns how many. */

@@ -58,6 +58,6 @@ describe('lampes gardées dans leur pièce', () => {
     expect(shader.vertexShader).toContain('vAgiWorld = ( modelMatrix * agiWorld ).xyz;');
     expect(shader.fragmentShader).toContain('directLight.color *= agiLit( agiPointRooms[ i ], agiFragmentRoom );');
     expect(shader.fragmentShader).toContain('directLight.color *= agiLit( agiSpotRooms[ i ], agiFragmentRoom );');
-    expect(material.customProgramCacheKey()).toContain('agi-room-mask');
+    expect(material.customProgramCacheKey()).toContain('agiRoomMask');
   });
 });
