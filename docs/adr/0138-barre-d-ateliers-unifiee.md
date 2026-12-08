@@ -1,6 +1,6 @@
 # ADR 0138 — Une barre d'ateliers, un Annuler / Rétablir, « Sélection » par défaut
 
-Date : 2026-12-08. Statut : **première version, hypothèses à valider par le concepteur**. Documents : [docs/41](../41-etude-ateliers-du-studio.md) § 2 et § 3, ADR 0070, [docs/48](../48-audit-ux-terminaux.md), [docs/53](../53-atelier-meshs.md).
+Date : 2026-12-08. Statut : **appliqué ; hypothèses 1, 2 et 4 validées par le concepteur le 2026-12-08, la 3 reportée au chantier « Construire »**. Documents : [docs/41](../41-etude-ateliers-du-studio.md) § 2 et § 3, ADR 0070, [docs/48](../48-audit-ux-terminaux.md), [docs/53](../53-atelier-meshs.md).
 
 ## Contexte
 
@@ -21,11 +21,12 @@ La carte du Lab du 2026-12-08 relevait quatre écarts avec le principe de docs/4
 
 Aucun changement de schéma ni du jeu : tout est dans le Lab.
 
-## Hypothèses à faire valider
+## Hypothèses et réponses du concepteur (2026-12-08)
 
 - Garder la barre de fichier de « Meshs » dans l'atelier plutôt que dans l'en-tête : l'asset n'est pas la salle, et l'en-tête n'a pas la place à 1 366 px.
-- Le seuil de 5 px entre clic et glisser.
-- Le contenu du résumé sans sélection (on pourrait y ajouter les pièces du plan ou les objectifs).
+- Le seuil de 5 px entre clic et glisser. **Validé.**
+- Sous 1 100 px, seul l'atelier ouvert garde son nom. **Validé.**
+- Le contenu du résumé sans sélection (on pourrait y ajouter les pièces du plan ou les objectifs). **Reporté** au chantier « Construire », qui fait de l'arborescence la base du niveau.
 
 ## Conséquences
 
