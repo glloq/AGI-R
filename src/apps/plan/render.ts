@@ -1,4 +1,4 @@
-import { doorPlacement, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
+import { doorClimbs, doorPlacement, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
 import { ductElevation, ductFootprint, ductMiddle, ductRamps, DUCT, portalArrow } from '../../content/floor-plan-ducts';
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
@@ -140,6 +140,11 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       ctx.fillText(room.label, cx, cz - 2);
       ctx.fillStyle = overlay.resources ? '#ffffff' : '#b5c3cb';
       ctx.fillText(overlay.resources ? usage?.text ?? '—' : room.parts?.length ? `${fixed(roomArea(room))} m²` : `${fixed(room.width)} × ${fixed(room.depth)} m`, cx, cz + 13);
+      // A raised floor (PL-10b-3).
+      if (room.raise) {
+        ctx.fillStyle = '#ffd98a';
+        ctx.fillText(`Sol ↑ ${Math.round(room.raise * 100)} cm`, cx, cz + 28);
+      }
     }
     if (overlay.resources?.critical === room.id) {
       ctx.strokeStyle = '#ffd4cf';
@@ -159,6 +164,22 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
   } catch {
     built = [];
   }
+  // A ramp or stairs seen from above: lines across the way up (a tread each for stairs).
+  const climb = (way: { readonly rect: { x: number; z: number; width: number; depth: number }; readonly slope: string; readonly stairs: boolean }, fill: string, line: string) => {
+    const [x, z] = at(way.rect.x, way.rect.z);
+    const [w, d] = [way.rect.width * view.scale, way.rect.depth * view.scale];
+    ctx.fillStyle = fill;
+    ctx.fillRect(x, z, w, d);
+    ctx.strokeStyle = line;
+    ctx.lineWidth = 1;
+    const alongX = way.slope[1] === 'x';
+    const lines = way.stairs ? Math.max(2, Math.round((alongX ? way.rect.width : way.rect.depth) / 0.12)) : 3;
+    ctx.beginPath();
+    for (let i = 0; i <= lines; i++) {
+      if (alongX) { ctx.moveTo(x + w * i / lines, z); ctx.lineTo(x + w * i / lines, z + d); } else { ctx.moveTo(x, z + d * i / lines); ctx.lineTo(x + w, z + d * i / lines); }
+    }
+    ctx.stroke();
+  };
   // Ventilation ducts (PL-10): a hatched band under their thin walls; the chosen one outlined.
   for (const duct of plan.ducts) {
     const chosen = overlay.selection?.kind === 'duct' && overlay.selection.id === duct.id;
@@ -173,21 +194,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       }
     }
     // A raised duct (PL-10b-2): its ramps or stairs at the mouths, lines across the way up, and its height.
-    for (const ramp of ductRamps(duct)) {
-      const [x, z] = at(ramp.rect.x, ramp.rect.z);
-      const [w, d] = [ramp.rect.width * view.scale, ramp.rect.depth * view.scale];
-      ctx.fillStyle = 'rgba(155, 225, 93, 0.12)';
-      ctx.fillRect(x, z, w, d);
-      ctx.strokeStyle = 'rgba(155, 225, 93, 0.7)';
-      ctx.lineWidth = 1;
-      const alongX = ramp.slope[1] === 'x';
-      const lines = ramp.stairs ? Math.max(2, Math.round((alongX ? ramp.rect.width : ramp.rect.depth) / 0.12)) : 3;
-      ctx.beginPath();
-      for (let i = 0; i <= lines; i++) {
-        if (alongX) { ctx.moveTo(x + w * i / lines, z); ctx.lineTo(x + w * i / lines, z + d); } else { ctx.moveTo(x, z + d * i / lines); ctx.lineTo(x + w, z + d * i / lines); }
-      }
-      ctx.stroke();
-    }
+    for (const ramp of ductRamps(duct)) climb(ramp, 'rgba(155, 225, 93, 0.12)', 'rgba(155, 225, 93, 0.7)');
     const rise = ductElevation(duct);
     if (rise > 0) {
       const [mx, mz] = at(...ductMiddle(duct));
@@ -199,6 +206,8 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     }
   }
   ctx.fillStyle = '#d9d2c4';
+  // The ways up to raised openings (PL-10b-3): lines across the slope, like a duct's ramps.
+  for (const item of doorClimbs(plan)) for (const step of item.steps) climb(step, 'rgba(255, 217, 138, 0.18)', 'rgba(255, 217, 138, 0.75)');
   // A duct's roof is not a wall: the duct shows under it (PL-10b-2).
   for (const wall of built.filter(item => item.structure === 'wall' && !(item.id.startsWith('plan-duct-') && Math.abs(item.size[1] - DUCT.shell) < 1e-6))) {
     const [x, z] = at(wall.position[0] - wall.size[0] / 2, wall.position[2] - wall.size[2] / 2);

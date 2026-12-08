@@ -20,7 +20,7 @@ const ROOM_CHECKS = 4;
 /** « Mécanismes de la salle » starts open up to this many. */
 const ROOM_MECHANISMS_OPEN = 24;
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
-import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, planLamps, restyleDoor, type LampLook } from '../content/floor-plan';
+import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, planLamps, restyleDoor, roomRaise, ROOM_RAISES, type LampLook } from '../content/floor-plan';
 import { PILLAR_LOOKS, ROOM_THEMES, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { DUCT_ELEVATIONS, DUCT_HEIGHTS, ductElevation, ductHeight } from '../content/floor-plan-ducts';
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
@@ -804,7 +804,16 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       for (const [id, info] of Object.entries(ROOM_THEMES)) style.add(new Option(info.label, id, false, target.theme === id));
       if (!target.theme) style.add(new Option('Personnalisé', '', true, true));
       style.onchange = () => { if (style.value) commitPlan(current => applyRoomTheme(current, roomId, style.value as RoomTheme), 'Style de la pièce changé'); };
-      section.append(field(rooms.length > 1 ? `Pièce « ${target.label} »` : 'Nom de la pièce', name), field('Style', style));
+      const raise = el('select', {});
+      raise.dataset.planRoomRaise = roomId;
+      for (const value of ROOM_RAISES) raise.add(new Option(value ? `${Math.round(value * 100)} cm` : 'au niveau 0', String(value), false, Math.abs(roomRaise(target) - value) < 1e-6));
+      raise.onchange = () => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => {
+        if (item.id !== roomId) return item;
+        const next = { ...item, raise: Number(raise.value) };
+        if (!next.raise) delete (next as { raise?: number }).raise;
+        return next;
+      }) }), 'Sol de la pièce changé');
+      section.append(field(rooms.length > 1 ? `Pièce « ${target.label} »` : 'Nom de la pièce', name), field('Style', style), field('Sol', raise));
     }
     if (element.kind === 'pillar') {
       const post = plan.pillars.find(item => item.id === element.id)!;
