@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## Fusion de main (Meshs) et entrée des lots T4 à T5 sur main (2026-12-08)
+
+`main` (`b14e25f`, Meshs : visée sans attendre l'image) est fusionné dans la branche (lot T5, `af1ce42`), qui est ensuite poussée sur `main`. Conflits : STATUS et graphe des imports (régénéré) seulement.
+
+- **Vérifications après fusion** : typecheck, lint, build, `budget:game` (410,7 ko gz, plafond 411), `audit:imports` (534 modules, 0 cycle) ; `npx vitest run` : 3 471 réussis, 2 ignorés ; navigateur ciblé (Meshs, tracés, entrée du jeu) : 59 réussis sur 60. L'échec, `meshs-parts.spec.ts:175` (clip de deux pièces), passe 3 fois sur 3 seul, et passait dans les suites complètes des deux côtés (322 sur 322 ici, 317 sur 317 sur `main`) : instable sous charge.
+
 ## Lot T5 : ressources des câbles, tuyaux et marquages (2026-12-08)
 
 Branche `claude/gallant-mayer-9zjd4g`, après `ca9caa7`. [docs/55 § 11](55-cables-et-tuyaux.md). À la demande de l'auteur, l'audit se limite aux tracés ; ce qui a été vu ailleurs est noté pour l'optimisation globale dans [docs/engine/low-resource/05 § 7](engine/low-resource/05-backlog-experimentation.md) (travail au repos du jeu, terminaux et pièces d'éditeur dans le JavaScript initial).
