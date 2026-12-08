@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 543,
- "lines": 125886,
+ "modules": 544,
+ "lines": 126075,
  "edges": {
-  "static": 1650,
-  "type": 539,
+  "static": 1655,
+  "type": 541,
   "dynamic": 227
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 141,
-   "lines": 43512
+   "lines": 43643
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 198,
-   "lines": 34439
+   "modules": 199,
+   "lines": 34497
   },
   {
    "folder": "core",
@@ -79,8 +79,8 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 366,
-   "type": 95,
+   "static": 370,
+   "type": 96,
    "dynamic": 12
   },
   {
@@ -263,8 +263,8 @@
   },
   {
    "file": "apps/object-panel.ts",
-   "lines": 1356,
-   "fanOut": 24,
+   "lines": 1478,
+   "fanOut": 28,
    "fanIn": 1
   },
   {
@@ -293,7 +293,7 @@
   },
   {
    "file": "apps/floor-plan-dialog.ts",
-   "lines": 1107,
+   "lines": 1115,
    "fanOut": 16,
    "fanIn": 1
   },
@@ -301,7 +301,7 @@
    "file": "content/floor-plan.ts",
    "lines": 1042,
    "fanOut": 5,
-   "fanIn": 15
+   "fanIn": 16
   },
   {
    "file": "runtime/animation/engine.ts",
@@ -1045,7 +1045,7 @@
   },
   "lab": {
    "modules": 197,
-   "lines": 42214,
+   "lines": 42215,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1249,7 +1249,7 @@
   },
   "studio2d": {
    "modules": 78,
-   "lines": 18059,
+   "lines": 18060,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -3560,6 +3560,10 @@
      "kind": "static"
     },
     {
+     "to": "content/floor-plan-element.ts",
+     "kind": "type"
+    },
+    {
      "to": "content/floor-plan-presets.ts",
      "kind": "static"
     },
@@ -4823,6 +4827,22 @@
     },
     {
      "to": "content/floor-plan.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-data.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-ducts.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-element.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-ops.ts",
      "kind": "static"
     },
     {
@@ -7738,6 +7758,19 @@
    "imports": [
     {
      "to": "content/plan-rects.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/floor-plan-element.ts",
+   "imports": [
+    {
+     "to": "content/floor-plan.ts",
      "kind": "static"
     },
     {

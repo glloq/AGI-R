@@ -57,6 +57,17 @@ Branche `claude/project-thread-hg0dmk`. [docs/58 § C1](58-onglet-construire.md)
 - **« Apparence »** retirée pour les objets (choix du concepteur) ; murs, sols, plafonds et volumes de construction la gardent ; contenu des affichages dans « Fonctionnement » ; variante du kit sous le bouton Meshs.
 - **Vérifications** : `npm run typecheck`, `npm run lint` réussis ; `npx vitest run tests/inspector-profile.test.ts` 12 réussis ; navigateur ciblé : `construire-inspecteur.spec.ts`, `agir-studio.spec.ts` (47 tests avec `imported-models`, `mesh-config`, `texture-webp`), mis à jour pour les 3 tests qui lisaient « Apparence » sur un objet, puis relancés : réussis. Suite complète : voir la fusion sur `main`.
 - **Limites** : la copie du kit a la taille du kit, pas celle de l'objet (l'objet garde sa taille, le modèle s'y adapte) ; un objet sans élément du kit propre ouvre le bloc par défaut de son mécanisme.
+## Plan 2D : réglages du plan dans l'inspecteur 3D (lot PL-12) (2026-12-08)
+
+Même branche que PL-10b-1, après fusion de `main` `ca1b7e6` (inspecteur refait par les lots C1–C5). Fiche : [docs/57](57-refonte-plan-2d.md) § 2.4.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel. Pas de changement du jeu ni du schéma.**
+
+- **`content/floor-plan-element.ts`** (pur) : l'élément du plan d'où vient une entité (`plan-floor-…`, `plan-ceiling-…`, `plan-pillar-…`, `plan-partition-…`, `plan-door/lintel/zone-…`, `plan-duct-…`, `plan-portal-…`, lampes ; un mur par sa place, avec ses une ou deux pièces).
+- **Inspecteur** : sous le nom, une section « Plan d'étage » : « Modifier dans le plan › » (ouvre le plan avec l'élément choisi à la Main), les réglages de la barre du plan (pièce : nom, style ; pilier : forme, côté ; conduit : hauteur, trappes ; téléportation : arrivée, deux sens), et pour un mur, un sol ou un plafond le cadenas « Position fixée par le plan » / « Position libre », qui reste ouvert jusqu'à ce que l'auteur le referme (décision du concepteur). Chaque réglage reconstruit la structure depuis le plan, en un pas d'annulation, comme les portes et lampes déjà réglables.
+- **Vérifications** : VERIF_PL12
+- **Limites** : la vue du plan n'est pas recentrée sur l'élément (le plan entier est montré, l'élément choisi) ; un mur ouvre le plan sur le mur, ses pièces se règlent dans l'inspecteur.
+
 ## Plan 2D : hauteur intérieure des conduits (lot PL-10b-1, schéma v65) (2026-12-08)
 
 Branche `claude/project-thread-hjje55`, base `main` `921926b`, puis fusion de `main` `ca1b7e6` (lots C1–C5 de Construire). Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b (étude PL-10b : hauteur, conduit surélevé, plancher surélevé, à la demande du concepteur).

@@ -20,7 +20,11 @@ const ROOM_CHECKS = 4;
 /** « Mécanismes de la salle » starts open up to this many. */
 const ROOM_MECHANISMS_OPEN = 24;
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
-import { applyFloorPlan, editLamp, LAMP_LOOK_SPECS, leadsNowhere, planLamps, restyleDoor, type LampLook } from '../content/floor-plan';
+import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, planLamps, restyleDoor, type LampLook } from '../content/floor-plan';
+import { PILLAR_LOOKS, ROOM_THEMES, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
+import { DUCT_HEIGHTS, ductHeight } from '../content/floor-plan-ducts';
+import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
+import { setDuctHeight } from '../content/floor-plan-ops';
 import { lampPicker } from './plan/lamp-picker';
 import { doorPicker } from './plan/door-picker';
 
@@ -37,7 +41,7 @@ type Artwork = (typeof ArtworkIds)[number];
  * `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33).
  * `openTerminal`: opens the page « Terminaux » on an object — its program, or the creation panel on it (docs/48, U1).
  */
-export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openLevel?: (tab?: LevelTab) => void; openTerminal?: (entity: string) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement } = {}) {
+export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; openTerminal?: (entity: string) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
 
@@ -745,6 +749,118 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
    * room behind: what opens; on an outside wall: what stays shut). The structure is rebuilt from
    * the plan, as « Plan » does; the rest of the door (signals) stays in « Porte ».
    */
+  /**
+   * What the floor plan built (PL-12, docs/57 § 2.4): the element's settings, the same as the
+   * plan's context bar (a room's name and style, a pillar's shape and side, a duct's height and
+   * hatches, a teleport's arrival and way back), « Modifier dans le plan » that opens the plan on
+   * it, and the lock of walls, floors and ceilings, open until the author closes it again.
+   */
+  function planElementSection(room: Room, entity: Entity) {
+    const plan = room.floorPlan;
+    const element = plan ? planElementOf(plan, entity) : undefined;
+    if (!plan || !element) return undefined;
+    const section = el('section', { className: 'plan-element' });
+    section.dataset.planElement = element.kind === 'wall' ? `wall:${element.rooms.join('|')}` : `${element.kind}:${element.id}`;
+    const commitPlan = (make: (current: NonNullable<Room['floorPlan']>) => unknown, done: string) => {
+      const current = editor.document;
+      if (!current?.floorPlan) return;
+      try {
+        const next = make(current.floorPlan);
+        if (next && editor.commitPlan(applyFloorPlan(current, next as never), entity.id)) editor.report(`${done} (Ctrl+Z pour revenir).`);
+      } catch (error) {
+        editor.report(error instanceof Error ? error.message : String(error));
+      }
+    };
+    const open = el('button', { type: 'button', className: 'inspector-open-meshes', title: 'Ouvrir le plan d’étage sur cet élément, choisi' },
+      el('span', { className: 'open-meshes-kind' }, planElementLabel(plan, element)), el('span', { className: 'open-meshes-action' }, 'Modifier dans le plan ›'));
+    open.dataset.openPlanElement = '';
+    open.hidden = !actions.openPlan;
+    open.onclick = () => actions.openPlan?.(element);
+    section.append(el('h3', {}, 'Plan d’étage'), open);
+    // Walls, floors, ceilings: their place belongs to the plan; the lock opens it by hand.
+    if (entity.structure === 'wall' || entity.structure === 'floor' || entity.structure === 'ceiling') {
+      const locked = editor.isLocked(entity.id);
+      const lock = el('button', { type: 'button', title: locked ? 'Fixé par le plan : cliquer pour le déplacer ou le redimensionner à la main' : 'Ouvert : modifiable dans la vue jusqu’à ce que vous le refermiez' },
+        locked ? '🔒 Position fixée par le plan' : '🔓 Position libre (cliquer pour refermer)');
+      lock.dataset.planLock = String(locked);
+      lock.onclick = () => {
+        editor.setLocked([entity.id], !locked);
+        void render(true);
+      };
+      section.append(lock);
+    }
+    const rooms = element.kind === 'room' ? [element.id] : element.kind === 'wall' ? element.rooms : [];
+    for (const roomId of rooms) {
+      const target = plan.rooms.find(item => item.id === roomId);
+      if (!target) continue;
+      const name = el('input', { value: target.label, maxLength: 40 });
+      name.dataset.planRoomName = roomId;
+      name.onchange = () => {
+        const label = name.value.trim();
+        if (label && label !== target.label) commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? { ...item, label } : item) }), 'Pièce renommée');
+      };
+      const style = el('select', {});
+      style.dataset.planRoomStyle = roomId;
+      for (const [id, info] of Object.entries(ROOM_THEMES)) style.add(new Option(info.label, id, false, target.theme === id));
+      if (!target.theme) style.add(new Option('Personnalisé', '', true, true));
+      style.onchange = () => { if (style.value) commitPlan(current => applyRoomTheme(current, roomId, style.value as RoomTheme), 'Style de la pièce changé'); };
+      section.append(field(rooms.length > 1 ? `Pièce « ${target.label} »` : 'Nom de la pièce', name), field('Style', style));
+    }
+    if (element.kind === 'pillar') {
+      const post = plan.pillars.find(item => item.id === element.id)!;
+      const shape = el('select', {});
+      shape.dataset.planPillarShape = '';
+      for (const [id, info] of Object.entries(PILLAR_LOOKS)) shape.add(new Option(info.label, id, false, (post.shape ?? 'square') === id));
+      shape.onchange = () => commitPlan(current => ({ ...current, pillars: current.pillars.map(item => {
+        if (item.id !== post.id) return item;
+        const next = { ...item, shape: shape.value as PillarShape };
+        if (next.shape === 'square') delete (next as { shape?: PillarShape }).shape;
+        return next;
+      }) }), 'Pilier changé');
+      const side = el('input', { type: 'number', min: '0.1', max: '2', step: '0.05', value: String(post.size) });
+      side.dataset.planPillarSize = '';
+      side.onchange = () => { if (Number.isFinite(side.valueAsNumber)) commitPlan(current => ({ ...current, pillars: current.pillars.map(item => item.id === post.id ? { ...item, size: side.valueAsNumber } : item) }), 'Pilier changé'); };
+      section.append(field('Forme', shape), field('Côté (m)', side));
+    }
+    if (element.kind === 'duct') {
+      const duct = plan.ducts.find(item => item.id === element.id)!;
+      const height = el('select', {});
+      height.dataset.planDuctHeight = '';
+      for (const value of DUCT_HEIGHTS) height.add(new Option(`${Math.round(value * 100)} cm${value === DUCT_HEIGHTS[0] ? ' (replié)' : ' (debout)'}`, String(value), false, ductHeight(duct) === value));
+      height.onchange = () => commitPlan(current => {
+        const next = setDuctHeight(current, duct.id, Number(height.value));
+        if ('reason' in next) throw new Error(next.reason);
+        return next.plan;
+      }, 'Hauteur du conduit changée');
+      const hatch = (end: 0 | 1, label: string) => {
+        const box = el('input', { type: 'checkbox', checked: duct.hatch?.[end] === true });
+        box.dataset.planDuctHatch = String(end);
+        box.onchange = () => commitPlan(current => ({ ...current, ducts: current.ducts.map(item => {
+          if (item.id !== duct.id) return item;
+          const ends: [boolean, boolean] = [item.hatch?.[0] === true, item.hatch?.[1] === true];
+          ends[end] = box.checked;
+          const { hatch: _old, ...rest } = item;
+          void _old;
+          return ends.some(Boolean) ? { ...rest, hatch: ends } : rest;
+        }) }), 'Trappe du conduit changée');
+        return el('label', { className: 'inline' }, box, ` ${label}`);
+      };
+      section.append(field('Hauteur intérieure', height), hatch(0, 'Trappe au départ'), hatch(1, 'Trappe à l’arrivée'));
+    }
+    if (element.kind === 'portal') {
+      const jump = plan.portals.find(item => item.id === element.id)!;
+      const arrival = el('select', {});
+      arrival.dataset.planPortalArrival = '';
+      for (const item of plan.ducts.filter(duct => duct.id !== jump.from)) arrival.add(new Option(item.id, item.id, false, item.id === jump.to));
+      arrival.onchange = () => commitPlan(current => ({ ...current, portals: current.portals.map(item => item.id === jump.id ? { ...item, to: arrival.value } : item) }), 'Arrivée de la téléportation changée');
+      const both = el('input', { type: 'checkbox', checked: jump.both });
+      both.dataset.planPortalBoth = '';
+      both.onchange = () => commitPlan(current => ({ ...current, portals: current.portals.map(item => item.id === jump.id ? { ...item, both: both.checked } : item) }), 'Sens de la téléportation changé');
+      section.append(el('p', { className: 'hint' }, `De ${jump.from}, invisible au passage.`), field('Arrivée', arrival), el('label', { className: 'inline' }, both, ' Dans les deux sens'));
+    }
+    return section;
+  }
+
   function planDoorSection(room: Room, entity: Entity) {
     const plan = room.floorPlan;
     const door = plan?.doors.find(item => `plan-door-${item.id}` === entity.id);
@@ -1279,24 +1395,30 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const key = currentKey();
     if (!force && key === shown) return;
     // A control being used keeps its panel: the next change of selection rebuilds it.
-    const using = container.contains(document.activeElement) || Boolean(reading?.contains(document.activeElement));
+    const using = container.contains(document.activeElement) || Boolean(reading?.contains(document.activeElement)) || Boolean(actions.planSlot?.contains(document.activeElement));
     if (!force && using && shown.split('|')[0] === key.split('|')[0]) return;
     const previous = shown;
     shown = key;
     if (!room) {
       container.replaceChildren();
       reading?.replaceChildren();
+      actions.planSlot?.replaceChildren();
       return;
     }
     const body = el('div', { className: 'settings-body' });
     let readingView: HTMLElement | undefined;
     if (!entity) {
       body.append(el('h2', {}, `Salle « ${room.title} »`), roomSection(room));
+      actions.planSlot?.replaceChildren();
     } else {
       // The name and the type are at the top of the inspector (sandbox-editor.ts); a display's
       // content is in « Apparence » and its reveal rules beside this panel (entity-fields.ts).
       const mechanism = entity.mechanism;
       // A door of the floor plan: its kind and look first, then its signals.
+      // At the top of the inspector, under the name (the slot), or first in this panel.
+      const planElement = planElementSection(room, entity);
+      if (actions.planSlot) actions.planSlot.replaceChildren(...(planElement ? [planElement] : []));
+      else if (planElement) body.append(planElement);
       const planDoor = entity.structure === 'door' ? planDoorSection(room, entity) : undefined;
       if (planDoor) body.append(planDoor);
       let section: HTMLElement | undefined;

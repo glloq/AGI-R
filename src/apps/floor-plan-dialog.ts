@@ -2,6 +2,7 @@ import { levelPaletteFields } from './palette-fields';
 import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomRects, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
 import { ductFootprint, ductHeight, DUCT_HEIGHTS, portalArrow, portalPlacement } from '../content/floor-plan-ducts';
 import { interpretDuct, interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, setDuctHeight, type Stroke, placeLamp } from '../content/floor-plan-ops';
+import type { PlanElement } from '../content/floor-plan-element';
 import { PLAN_PRESETS } from '../content/floor-plan-presets';
 import { bounds, nextCorner } from '../content/plan-rects';
 import { floorPlanSchema, type FloorPlan, type Room } from '../content/room';
@@ -1080,8 +1081,11 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   q<HTMLButtonElement>('[data-plan-close]').onclick = () => dialog.close();
 
   return {
-    /** Opens the dialog on the plan of the room being edited, or on a single room. */
-    open() {
+    /**
+     * Opens the dialog on the plan of the room being edited, or on a single room; with `focus`
+     * (« Modifier dans le plan » from the 3D inspector, PL-12), that element chosen with the Main.
+     */
+    open(focus?: PlanElement) {
       const current = actions.current();
       const existing = current?.floorPlan;
       plan = existing ? structuredClone(existing) : singleRoomPlan();
@@ -1096,6 +1100,10 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       setMode(existing ? 'hand' : 'rect');
       setKind('passage');
       setPanel(undefined);
+      if (focus && existing) {
+        selection = focus.kind === 'wall' ? { kind: 'wall', run: focus.run } : { kind: focus.kind, id: focus.id };
+        setMode('hand');
+      }
       dialog.showModal();
       resize();
       fit();
