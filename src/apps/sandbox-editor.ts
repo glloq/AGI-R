@@ -5,6 +5,7 @@ import { reactionEntities } from '../content/reactions';
 import { ambianceCost, ambianceOf, ambiancePresets, ambianceRefusal, setAmbiance, type AmbianceMode } from '../content/ambiance';
 import { detects, isInteractive, objectActions, objectTriggers, reactionObjects, reactionsCommanding, reactionsOf, roleWords } from '../content/reaction-words';
 import { ports, type Entity, type Room } from '../content/room';
+import { fitPhysics } from '../content/physics-materials';
 import { roomSchema } from '../content/room-migrations';
 import { createPiece } from '../content/pieces';
 import { entityKind, inspectorProfile, materialRefusal } from '../content/inspector-profile';
@@ -813,6 +814,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         return true;
       }
       candidate = recorded;
+    }
+    // Physical properties that mean nothing after the change (a block made static, a solid made
+    // visual, another mechanism) leave with it instead of refusing the edit (ADR 0132).
+    if (candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities)) {
+      const entities = (candidate as Room).entities;
+      if (entities.some(entity => entity?.physics && fitPhysics(entity) !== entity)) candidate = { ...candidate, entities: entities.map(entity => (entity?.physics ? fitPhysics(entity) : entity)) };
     }
     const parsed = roomSchema.safeParse(candidate);
     if (!parsed.success) {

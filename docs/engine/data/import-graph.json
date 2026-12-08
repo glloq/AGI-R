@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 528,
- "lines": 121410,
+ "modules": 534,
+ "lines": 123244,
  "edges": {
-  "static": 1595,
-  "type": 519,
-  "dynamic": 221
+  "static": 1617,
+  "type": 529,
+  "dynamic": 222
  },
  "folders": [
   {
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 138,
-   "lines": 42122
+   "modules": 139,
+   "lines": 42341
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 190,
-   "lines": 32984
+   "modules": 193,
+   "lines": 33392
   },
   {
    "folder": "core",
@@ -46,12 +46,12 @@
   {
    "folder": "rendering",
    "modules": 100,
-   "lines": 26910
+   "lines": 26958
   },
   {
    "folder": "runtime",
-   "modules": 52,
-   "lines": 13055
+   "modules": 54,
+   "lines": 14214
   }
  ],
  "folderEdges": [
@@ -79,8 +79,8 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 354,
-   "type": 92,
+   "static": 357,
+   "type": 93,
    "dynamic": 12
   },
   {
@@ -114,7 +114,7 @@
   {
    "from": "apps",
    "to": "runtime",
-   "static": 58,
+   "static": 59,
    "type": 27,
    "dynamic": 1
   },
@@ -191,15 +191,15 @@
   {
    "from": "rendering",
    "to": "runtime",
-   "static": 21,
+   "static": 22,
    "type": 13,
    "dynamic": 0
   },
   {
    "from": "runtime",
    "to": "content",
-   "static": 43,
-   "type": 43,
+   "static": 45,
+   "type": 45,
    "dynamic": 1
   },
   {
@@ -215,8 +215,8 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 2687,
-   "fanOut": 49,
+   "lines": 2969,
+   "fanOut": 50,
    "fanIn": 6
   },
   {
@@ -233,14 +233,14 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1817,
+   "lines": 1820,
    "fanOut": 48,
    "fanIn": 1
   },
   {
    "file": "apps/session.ts",
-   "lines": 1607,
-   "fanOut": 45,
+   "lines": 1624,
+   "fanOut": 46,
    "fanIn": 6
   },
   {
@@ -257,8 +257,8 @@
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1534,
-   "fanOut": 34,
+   "lines": 1541,
+   "fanOut": 35,
    "fanIn": 1
   },
   {
@@ -275,8 +275,8 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1248,
-   "fanOut": 17,
+   "lines": 1255,
+   "fanOut": 18,
    "fanIn": 55
   },
   {
@@ -299,7 +299,7 @@
   },
   {
    "file": "content/floor-plan.ts",
-   "lines": 975,
+   "lines": 977,
    "fanOut": 4,
    "fanIn": 15
   },
@@ -355,7 +355,7 @@
    "file": "runtime/robot-mood.ts",
    "lines": 756,
    "fanOut": 0,
-   "fanIn": 4
+   "fanIn": 5
   },
   {
    "file": "content/animation/edit.ts",
@@ -371,11 +371,11 @@
   },
   {
    "file": "content/room-migrations.ts",
-   "fanIn": 44
+   "fanIn": 45
   },
   {
    "file": "content/room-builder.ts",
-   "fanIn": 37
+   "fanIn": 38
   },
   {
    "file": "rendering/kit/mesher.ts",
@@ -383,7 +383,7 @@
   },
   {
    "file": "apps/dom.ts",
-   "fanIn": 27
+   "fanIn": 28
   },
   {
    "file": "content/asset-kit.ts",
@@ -556,6 +556,7 @@
   "content/lab-catalog.ts ⇢ content/mood-lab.ts",
   "content/lab-catalog.ts ⇢ content/motions-lab.ts",
   "content/lab-catalog.ts ⇢ content/number-controls-lab.ts",
+  "content/lab-catalog.ts ⇢ content/physics-lab.ts",
   "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
   "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
   "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
@@ -651,8 +652,8 @@
  ],
  "reach": {
   "game": {
-   "modules": 182,
-   "lines": 37209,
+   "modules": 184,
+   "lines": 38404,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -706,6 +707,7 @@
     "content/mesh-config.ts",
     "content/model-manifest.ts",
     "content/model-pieces.ts",
+    "content/physics-materials.ts",
     "content/positions.ts",
     "content/reaction-clips.ts",
     "content/reactions.ts",
@@ -800,6 +802,7 @@
     "runtime/checkpoint.ts",
     "runtime/console-screen.ts",
     "runtime/consoles.ts",
+    "runtime/drive-feel.ts",
     "runtime/editor-pick.ts",
     "runtime/elevators.ts",
     "runtime/gripper.ts",
@@ -840,8 +843,8 @@
    ]
   },
   "player": {
-   "modules": 181,
-   "lines": 37948,
+   "modules": 183,
+   "lines": 39145,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -898,6 +901,7 @@
     "content/mesh-config.ts",
     "content/model-manifest.ts",
     "content/model-pieces.ts",
+    "content/physics-materials.ts",
     "content/plan-rects.ts",
     "content/positions.ts",
     "content/reaction-clips.ts",
@@ -988,6 +992,7 @@
     "runtime/checkpoint.ts",
     "runtime/console-screen.ts",
     "runtime/consoles.ts",
+    "runtime/drive-feel.ts",
     "runtime/editor-pick.ts",
     "runtime/elevators.ts",
     "runtime/gripper.ts",
@@ -1028,8 +1033,8 @@
    ]
   },
   "lab": {
-   "modules": 190,
-   "lines": 39916,
+   "modules": 192,
+   "lines": 41143,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1093,6 +1098,7 @@
     "content/mesh-config.ts",
     "content/model-manifest.ts",
     "content/model-pieces.ts",
+    "content/physics-materials.ts",
     "content/plan-rects.ts",
     "content/positions.ts",
     "content/reaction-clips.ts",
@@ -1186,6 +1192,7 @@
     "runtime/capabilities.ts",
     "runtime/console-screen.ts",
     "runtime/consoles.ts",
+    "runtime/drive-feel.ts",
     "runtime/editor-pick.ts",
     "runtime/elevators.ts",
     "runtime/gripper.ts",
@@ -1225,8 +1232,8 @@
    ]
   },
   "studio2d": {
-   "modules": 75,
-   "lines": 17572,
+   "modules": 77,
+   "lines": 17865,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1268,6 +1275,8 @@
     "content/mesh-config.ts",
     "content/model-manifest.ts",
     "content/model-pieces.ts",
+    "content/physics-authoring.ts",
+    "content/physics-materials.ts",
     "content/pieces.ts",
     "content/positions.ts",
     "content/prefabs.ts",
@@ -1307,8 +1316,8 @@
    ]
   },
   "benchmark": {
-   "modules": 167,
-   "lines": 36038,
+   "modules": 169,
+   "lines": 37235,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1356,6 +1365,7 @@
     "content/mechanism-traits.ts",
     "content/mesh-config.ts",
     "content/model-manifest.ts",
+    "content/physics-materials.ts",
     "content/positions.ts",
     "content/reaction-clips.ts",
     "content/reactions.ts",
@@ -1442,6 +1452,7 @@
     "runtime/capabilities.ts",
     "runtime/console-screen.ts",
     "runtime/consoles.ts",
+    "runtime/drive-feel.ts",
     "runtime/editor-pick.ts",
     "runtime/elevators.ts",
     "runtime/gripper.ts",
@@ -1481,8 +1492,8 @@
    ]
   },
   "session": {
-   "modules": 162,
-   "lines": 35261,
+   "modules": 164,
+   "lines": 36456,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1526,6 +1537,7 @@
     "content/mechanism-traits.ts",
     "content/mesh-config.ts",
     "content/model-manifest.ts",
+    "content/physics-materials.ts",
     "content/positions.ts",
     "content/reaction-clips.ts",
     "content/reactions.ts",
@@ -1611,6 +1623,7 @@
     "runtime/capabilities.ts",
     "runtime/console-screen.ts",
     "runtime/consoles.ts",
+    "runtime/drive-feel.ts",
     "runtime/editor-pick.ts",
     "runtime/elevators.ts",
     "runtime/gripper.ts",
@@ -4609,6 +4622,10 @@
      "kind": "static"
     },
     {
+     "to": "apps/physics-panel.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/icons.ts",
      "kind": "static"
     },
@@ -4807,6 +4824,27 @@
     },
     {
      "to": "content/mesh-palette.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/physics-panel.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/physics-authoring.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/physics-materials.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/dom.ts",
      "kind": "static"
     }
    ]
@@ -5315,6 +5353,10 @@
      "kind": "static"
     },
     {
+     "to": "content/physics-materials.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/room-migrations.ts",
      "kind": "static"
     },
@@ -5704,6 +5746,10 @@
     },
     {
      "to": "runtime/robot-mood.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/drive-feel.ts",
      "kind": "static"
     },
     {
@@ -7909,6 +7955,10 @@
      "kind": "dynamic"
     },
     {
+     "to": "content/physics-lab.ts",
+     "kind": "dynamic"
+    },
+    {
      "to": "content/interior-plan-lab.ts",
      "kind": "dynamic"
     },
@@ -8377,6 +8427,10 @@
      "kind": "static"
     },
     {
+     "to": "content/physics-materials.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/room.ts",
      "kind": "type"
     },
@@ -8561,10 +8615,53 @@
    ]
   },
   {
+   "file": "content/physics-authoring.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/physics-materials.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/physics-lab.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/physics-materials.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "content/pieces.ts",
    "imports": [
     {
      "to": "content/asset-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/physics-authoring.ts",
      "kind": "static"
     },
     {
@@ -9311,6 +9408,10 @@
     },
     {
      "to": "content/mesh-config.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/physics-materials.ts",
      "kind": "static"
     },
     {
@@ -10798,6 +10899,10 @@
     },
     {
      "to": "runtime/lighting.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/physics-probe.ts",
      "kind": "static"
     },
     {
@@ -12704,6 +12809,31 @@
    ]
   },
   {
+   "file": "runtime/drive-feel.ts",
+   "imports": [
+    {
+     "to": "runtime/robot-mood.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/robot-mood.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/suspension.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "runtime/editor-pick.ts",
    "imports": [
     {
@@ -13006,6 +13136,27 @@
    ]
   },
   {
+   "file": "runtime/physics-probe.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/robot-body.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/suspension.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "runtime/placement.ts",
    "imports": [
     {
@@ -13036,6 +13187,14 @@
     {
      "to": "content/room.ts",
      "kind": "type"
+    },
+    {
+     "to": "content/physics-materials.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/terrain.ts",
+     "kind": "static"
     }
    ]
   },
@@ -13294,7 +13453,19 @@
    "file": "runtime/tracked-drive.ts",
    "imports": [
     {
+     "to": "content/physics-materials.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/robot-body.ts",
+     "kind": "type"
+    },
+    {
      "to": "runtime/robot.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/terrain.ts",
      "kind": "static"
     }
    ]
@@ -13490,6 +13661,10 @@
     },
     {
      "to": "runtime/terrain.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/physics-materials.ts",
      "kind": "static"
     },
     {

@@ -2,7 +2,7 @@ import type { Room } from './room';
 import { pipeSchema, type Pipe } from './route-schema';
 
 /**
- * Solid pipes (v60, docs/55 § 8.3, lot T3c): a pipe marked `solid` stops the robot, the camera
+ * Solid pipes (v61, docs/55 § 8.3, lot T3c): a pipe marked `solid` stops the robot, the camera
  * and the objects like a wall. Its collision is a list of boxes aligned with the room's axes,
  * computed here by the Studio from the pipe's points and stored in the route (`bodies`), so that
  * the game reads them without the routes' schema (ADR 0131, voie B): one box per straight part

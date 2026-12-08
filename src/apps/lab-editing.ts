@@ -28,6 +28,8 @@ export interface LabEditingHost {
   readonly stage: HTMLElement;
   session(): ReturnType<typeof startSession>;
   active(): boolean;
+  /** Shows or hides debug layers of the view (merged with those other tools asked for). */
+  debug(layers: { colliders?: boolean; zones?: boolean; physics?: boolean }): void;
   /** `start`: the Studio's test from elsewhere than the room's start (`startSession`). */
   rebuild(room: Room, editable: boolean, start?: { readonly x: number; readonly z: number; readonly heading: number }): void;
   readonly editLight: { get(): EditLight; set(mode: EditLight): void };
@@ -213,7 +215,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   host.querySelector<HTMLButtonElement>('[data-meshes-mode]')!.onclick = async () => { await (await meshesMode())?.toggle(); };
   // « Config Mesh » (ADR 0079), just above « Apparence »: collisions, light, shadows, visibility.
   const meshPanel = mountMeshPanel(host.querySelector<HTMLDetailsElement>('[data-mesh-config]')!, editor, on => {
-    if (lab.active()) lab.session().setDebug({ colliders: on, zones: on, lights: false, optics: false });
+    lab.debug({ colliders: on, zones: on });
   });
   // Right panel: settings of the selection adapted to its type, or a summary of the room.
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, {

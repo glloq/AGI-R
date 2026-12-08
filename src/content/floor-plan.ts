@@ -752,6 +752,8 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   // A door leaf keeps what the author set on it (its signal settings), the plan gives its place.
   const structure = floorPlanEntities(plan).map(entity => {
     const before = previous.get(entity.id);
+    // A floor of the plan keeps its physical material (v60): its id is the room's, whatever the plan redraws.
+    if (entity.structure === 'floor' && before?.structure === 'floor' && before.physics) return { ...entity, physics: before.physics } as Entity;
     if (!entity.mechanism || before?.mechanism?.type !== entity.mechanism.type) return entity;
     return { ...entity, label: before.label, mechanism: { ...before.mechanism, ...entity.mechanism } } as Entity;
   });

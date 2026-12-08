@@ -62,7 +62,8 @@ test('les corps du kit et de R-01 portent les aplats, pas les voyants', () => {
   const robot = new LowPolyRobot();
   const materials = new Set<MeshStandardMaterial>();
   robot.group.traverse(node => { const material = (node as { material?: MeshStandardMaterial }).material; if (material) materials.add(material); });
-  // The body takes the tones, the glowing parts keep their light.
-  expect([...materials].filter(material => material.userData.agiBdTones)).toHaveLength(1);
+  // The body and the instanced grousers (a material of their own) take the tones, the glowing
+  // parts keep their light.
+  expect([...materials].filter(material => material.userData.agiBdTones)).toHaveLength(2);
   expect(materials.size).toBeGreaterThan(1);
 });

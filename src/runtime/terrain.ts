@@ -37,44 +37,98 @@ export const isSlope = (entity: Pick<Entity, 'shape'>) => entity.shape === 'ramp
 export const stairSteps = (height: number) => Math.max(1, Math.ceil(height / STAIR_RISER - 1e-9));
 
 /** Walkable top of an entity under a square footprint, or undefined when it does not support. */
-export function surfaceUnder(entity: Entity, [cx, cy, cz]: Vec3, x: number, z: number, radius: number): number | undefined {
-  const [w, h, d] = entity.size;
-  if (Math.abs(x - cx) >= w / 2 + radius || Math.abs(z - cz) >= d / 2 + radius) return undefined;
-  const bottom = cy - h / 2;
-  if (isSlope(entity) && entity.slope) {
-    // Highest point of the slope under the footprint (tracks rest on the upper edge).
-    const axis = entity.slope[1] === 'x' ? 0 : 2;
-    const rising = entity.slope[0] === '+' ? 1 : -1;
-    const centre = axis === 0 ? cx : cz;
-    const half = (axis === 0 ? w : d) / 2;
-    const reach = (axis === 0 ? x : z) + rising * radius;
-    const t = Math.max(0, Math.min(1, (Math.max(centre - half, Math.min(centre + half, reach)) - (centre - rising * half)) * rising / (2 * half)));
-    if (entity.shape !== 'stairs') return bottom + t * h;
-    // Stairs: the tread under the leading edge of the footprint. A riser stands at the foot of
-    // the stairs and the last tread is flush with the top (like the drawn steps).
-    const steps = stairSteps(h);
-    return bottom + Math.min(steps, Math.floor(t * steps + 1e-9) + 1) * h / steps;
-  }
-  return entity.solid ? bottom + h : undefined;
+export function surfaceUnder(entity: Entity, at: Vec3, x: number, z: number, radius: number): number | undefined {
+  // Read by index: this runs for every body at every tick, and a destructured array allocates
+  // an iterator there until the optimising compiler removes it.
+  const size = entity.size;
+  if (Math.abs(x - at[0]) >= size[0] / 2 + radius || Math.abs(z - at[2]) >= size[2] / 2 + radius) return undefined;
+  const bottom = at[1] - size[1] / 2;
+  if (isSlope(entity) && entity.slope) return slopeSurface(entity, at[0], at[2], bottom, x, z, radius, radius);
+  return entity.solid ? bottom + size[1] : undefined;
 }
 
+/** The same under a rectangular footprint (half extents along X and Z): a pushed block (ADR 0132). */
+export function surfaceUnderRect(entity: Entity, at: Vec3, x: number, z: number, halfX: number, halfZ: number): number | undefined {
+  const size = entity.size;
+  if (Math.abs(x - at[0]) >= size[0] / 2 + halfX || Math.abs(z - at[2]) >= size[2] / 2 + halfZ) return undefined;
+  const bottom = at[1] - size[1] / 2;
+  if (isSlope(entity) && entity.slope) return slopeSurface(entity, at[0], at[2], bottom, x, z, halfX, halfZ);
+  return entity.solid ? bottom + size[1] : undefined;
+}
+
+/** Highest point of a ramp or stairs under a footprint that overlaps it (tracks rest on the upper edge). */
+function slopeSurface(entity: Entity, cx: number, cz: number, bottom: number, x: number, z: number, halfX: number, halfZ: number) {
+  const h = entity.size[1];
+  const axis = entity.slope![1] === 'x' ? 0 : 2;
+  const rising = entity.slope![0] === '+' ? 1 : -1;
+  const centre = axis === 0 ? cx : cz;
+  const half = entity.size[axis] / 2;
+  const reach = (axis === 0 ? x : z) + rising * (axis === 0 ? halfX : halfZ);
+  const t = Math.max(0, Math.min(1, (Math.max(centre - half, Math.min(centre + half, reach)) - (centre - rising * half)) * rising / (2 * half)));
+  if (entity.shape !== 'stairs') return bottom + t * h;
+  // Stairs: the tread under the leading edge of the footprint. A riser stands at the foot of
+  // the stairs and the last tread is flush with the top (like the drawn steps).
+  const steps = stairSteps(h);
+  return bottom + Math.min(steps, Math.floor(t * steps + 1e-9) + 1) * h / steps;
+}
+
+/**
+ * Solids that may not be climbed onto by driving (v60, `physics.support: false`), or undefined
+ * when the room has none: such a solid is an obstacle however low, and still catches what lands on
+ * it from above. A set made once per room, so that rooms without any pay nothing.
+ */
+export type Barred = ReadonlySet<Entity> | undefined;
+
 /** True for solids low enough to be climbed onto instead of blocking (steps, plates, platforms). */
-export function isStep(entity: Entity, [, cy]: Vec3, floor: number) {
-  return entity.solid && cy + entity.size[1] / 2 <= floor + STEP_HEIGHT + 1e-9;
+export function isStep(entity: Entity, at: Vec3, floor: number) {
+  return entity.solid && at[1] + entity.size[1] / 2 <= floor + STEP_HEIGHT + 1e-9;
 }
 
 /**
  * Ground for a robot whose feet are at `floor`: the highest support reachable by stepping.
  * Supports higher than a step are walls for the movement test, never ground.
  */
-export function groundAt(entities: readonly Entity[], locate: Locate, x: number, z: number, radius: number, floor: number) {
+export function groundAt(entities: readonly Entity[], locate: Locate, x: number, z: number, radius: number, floor: number, barred?: Barred) {
   let ground = BASE_FLOOR;
   for (const entity of entities) {
     if (!entity.solid && !isSlope(entity)) continue;
     const top = surfaceUnder(entity, locate(entity), x, z, radius);
-    if (top !== undefined && top <= floor + STEP_HEIGHT + 1e-9 && top > ground) ground = top;
+    if (top !== undefined && top <= floor + (barred !== undefined && barred.has(entity) ? 0 : STEP_HEIGHT) + 1e-9 && top > ground) ground = top;
   }
   return ground;
+}
+
+/** What `groundContact` found: the ground height and the body that gives it (undefined: the base floor). */
+export interface GroundContact {
+  height: number;
+  entity: Entity | undefined;
+}
+
+/**
+ * `groundAt`, also naming the support (ADR 0132): the body whose top is the ground, so that its
+ * physical material and its motion are known without another search. Between bodies of the same
+ * height (floor tiles, a tile flush with the base floor), the one under (x, z) itself is kept.
+ * Writes into `out` (no allocation); the height is the one `groundAt` returns.
+ */
+export function groundContact(entities: readonly Entity[], locate: Locate, x: number, z: number, radius: number, floor: number, out: GroundContact, barred?: Barred): GroundContact {
+  let ground = BASE_FLOOR;
+  let support: Entity | undefined;
+  let centred = false;
+  for (const entity of entities) {
+    if (!entity.solid && !isSlope(entity)) continue;
+    const at = locate(entity);
+    const top = surfaceUnder(entity, at, x, z, radius);
+    if (top === undefined || top > floor + (barred !== undefined && barred.has(entity) ? 0 : STEP_HEIGHT) + 1e-9 || top < ground) continue;
+    const under = Math.abs(x - at[0]) <= entity.size[0] / 2 && Math.abs(z - at[2]) <= entity.size[2] / 2;
+    if (top > ground || !support || (under && !centred)) {
+      support = entity;
+      centred = under;
+    }
+    ground = top;
+  }
+  out.height = ground;
+  out.entity = support;
+  return out;
 }
 
 /** Highest ramp or stairs surface under the footprint: a high edge must be climbed, not crossed sideways. */
@@ -104,4 +158,19 @@ export function groundNormal(entities: readonly Entity[], locate: Locate, x: num
     return normal;
   }
   return [0, 1, 0];
+}
+
+/**
+ * Unit normal of one slope (a ramp or stairs), written into `out`: the body under the robot is
+ * known from `groundContact`, so the slope is not searched again (ADR 0132).
+ */
+export function slopeNormal(entity: Entity, out: Vec3): Vec3 {
+  const axis = entity.slope?.[1] === 'x' ? 0 : 2;
+  const rising = entity.slope?.[0] === '+' ? 1 : -1;
+  const run = entity.size[axis];
+  const rise = entity.size[1];
+  const length = Math.hypot(run, rise);
+  out[0] = 0; out[1] = run / length; out[2] = 0;
+  out[axis] = -rising * rise / length;
+  return out;
 }

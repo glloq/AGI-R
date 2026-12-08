@@ -41,24 +41,49 @@ export interface TrackSamples {
 }
 
 /**
+ * How far from the robot's centre a body can be and still lie under a contact point or under the
+ * slope test: half the span and half the length of the tracks (whatever the heading), plus the
+ * radius of a contact test. The slope test (span / 2 + 0.05) reaches less far.
+ */
+const SAMPLE_REACH = TRACKS.span / 2 + TRACKS.length / 2 + 0.02;
+/** Bodies near the robot, refilled at each sampling (no array made per image). */
+const near: Entity[] = [];
+
+/**
  * Samples the ground under both tracks, front and rear, for a robot at `position` (feet height)
  * facing `heading`. Each height is the highest support a track can rest on (at most a step above
  * the robot), and never more than the suspension travel below it.
+ *
+ * One pass over the room keeps the few bodies within reach of the tracks; the five ground tests
+ * (the slope, then the four contacts) only read those. A body left out could not have been under
+ * any of them, so the heights are the ones five full passes gave.
  */
 export function sampleTracks(entities: readonly Entity[], locate: Locate, position: Vec3, heading: number): TrackSamples {
-  const [x, y, z] = position;
-  const forward = [-Math.sin(heading), -Math.cos(heading)] as const;
-  const right = [Math.cos(heading), -Math.sin(heading)] as const;
+  const x = position[0];
+  const y = position[1];
+  const z = position[2];
+  near.length = 0;
+  for (let index = 0; index < entities.length; index++) {
+    const entity = entities[index]!;
+    const at = locate(entity);
+    if (Math.abs(x - at[0]) < entity.size[0] / 2 + SAMPLE_REACH && Math.abs(z - at[2]) < entity.size[2] / 2 + SAMPLE_REACH) near.push(entity);
+  }
+  const forwardX = -Math.sin(heading);
+  const forwardZ = -Math.cos(heading);
+  const rightX = Math.cos(heading);
+  const rightZ = -Math.sin(heading);
   // On a slope the contacts follow it; elsewhere a track over a drop hangs at full travel.
-  const onSlope = rampTop(entities, locate, x, z, TRACKS.span / 2 + 0.05) > -Infinity;
-  const reach = onSlope ? TRACKS.slopeReach : TRACKS.travel;
-  const at = (side: number, along: number) => {
-    const px = x + right[0] * side * TRACKS.span / 2 + forward[0] * along * TRACKS.length / 2;
-    const pz = z + right[1] * side * TRACKS.span / 2 + forward[1] * along * TRACKS.length / 2;
-    const ground = groundAt(entities, locate, px, pz, 0.02, y);
-    return Math.min(y + STEP_HEIGHT, Math.max(y - reach, ground));
-  };
-  return { left: { front: at(-1, 1), rear: at(-1, -1) }, right: { front: at(1, 1), rear: at(1, -1) } };
+  const onSlope = rampTop(near, locate, x, z, TRACKS.span / 2 + 0.05) > -Infinity;
+  const floor = y - (onSlope ? TRACKS.slopeReach : TRACKS.travel);
+  const ceiling = y + STEP_HEIGHT;
+  const halfSpan = TRACKS.span / 2;
+  const halfLength = TRACKS.length / 2;
+  const height = (side: number, along: number) => Math.min(ceiling, Math.max(floor,
+    groundAt(near, locate, x + rightX * side * halfSpan + forwardX * along * halfLength, z + rightZ * side * halfSpan + forwardZ * along * halfLength, 0.02, y)));
+  const samples = { left: { front: height(-1, 1), rear: height(-1, -1) }, right: { front: height(1, 1), rear: height(1, -1) } };
+  // No body is kept alive by the list between two samplings.
+  near.length = 0;
+  return samples;
 }
 
 export interface TrackPose {
@@ -124,6 +149,16 @@ export class Spring {
       this.value += this.velocity * dt;
     }
     return this.value;
+  }
+
+  /** An impulse (a landing, a shock): the spring is given that speed and swings back by itself. */
+  kick(speed: number) {
+    this.velocity += speed;
+  }
+
+  /** Whether it has come to rest at `target`, within `tolerance`. */
+  settled(target: number, tolerance: number) {
+    return Math.abs(this.value - target) < tolerance && Math.abs(this.velocity) < tolerance * this.frequency;
   }
 
   /** Jumps to `value` at rest (room load, teleport). */

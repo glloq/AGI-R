@@ -15,6 +15,7 @@ import { validateAnimations } from './animation/validate';
 import { memoriesSchema, motionsSchema, reactionsSchema, validateReactions, type Memory } from './reactions';
 import { validateReactionClips } from './reaction-clips';
 import { meshIssues, meshSchema } from './mesh-config';
+import { physicsIssues, physicsSchema } from './physics-materials';
 import { terminalScenariosSchema, terminalsSchema, validateTerminals } from './terminals';
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
@@ -563,7 +564,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 60;
+export const ROOM_SCHEMA_VERSION = 61;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -675,7 +676,7 @@ export type FloorPlanInput = z.input<typeof floorPlanSchema>;
  * only their id and profile; the schema of each profile is in `route-schema.ts`, read by the
  * module that draws them and by the Studio, so that it stays out of the game's first download
  * (ADR 0131). Routes are not entities: they use none of the 150 objects of a room.
- * `bodies` (v60, docs/55 § 8.3): the collision boxes of a solid pipe, computed by the Studio from
+ * `bodies` (v61, docs/55 § 8.3): the collision boxes of a solid pipe, computed by the Studio from
  * its points; the game reads them here, the only part of a route it checks.
  */
 const routeShell = z.looseObject({ id, profile: z.string(), bodies: z.optional(z.array(z.strictObject({ position, size: z.tuple([dimension, dimension, dimension]) })).check(z.maxLength(64))) });
@@ -889,6 +890,11 @@ export const roomDocumentSchema = z.strictObject({
     /** Mesh configuration (v34, ADR 0079, content/mesh-config.ts): collisions, light, shadows, visibility. */
     mesh: z.optional(meshSchema),
     /**
+     * Physical material (v60, ADR 0132, content/physics-materials.ts): adherence, friction and
+     * resistance of the surface, apart from its look; mass and dynamics of a pushed block.
+     */
+    physics: z.optional(physicsSchema),
+    /**
      * Reading view (« Inspecter », v6): a short text and/or a procedural picture shown sharp in a
      * panel, whatever the graphics profile. Only reachable when the robot sees the entity.
      */
@@ -1093,6 +1099,7 @@ export const roomDocumentSchema = z.strictObject({
       context.addIssue({ code: 'custom', path: ['entities', index, 'slope'], message: 'Une rampe ou un escalier exige une pente (sens de montée), et eux seuls en ont une.' });
     }
     for (const message of meshIssues(room.entities[index]!)) context.addIssue({ code: 'custom', path: ['entities', index, 'mesh'], message });
+    for (const message of physicsIssues(room.entities[index]!)) context.addIssue({ code: 'custom', path: ['entities', index, 'physics'], message });
     if (mechanism?.type === 'zone' && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une zone de déclenchement ne peut pas être solide.' });
     }

@@ -183,6 +183,7 @@ export function mount(host: HTMLElement) {
       if (roomModel && roomModel.roomId !== parsedId) dropModel();
       session = startSession(stage, room, roomModel?.model);
       active = true;
+      if (debugLayers.physics) setDebug({});
       const pack = activeKit();
       if (pack) session.applyKitPack(pack);
       dressModels();
@@ -200,6 +201,15 @@ export function mount(host: HTMLElement) {
       return false;
     }
   }
+  /**
+   * Debug layers asked by the tools (collision boxes by « Config Mesh », the movement by the
+   * Resource Monitor): one state for the Lab, given again to each new view.
+   */
+  const debugLayers = { colliders: false, zones: false, physics: false };
+  function setDebug(patch: Partial<typeof debugLayers>) {
+    Object.assign(debugLayers, patch);
+    if (active) session.setDebug({ ...debugLayers, lights: false, optics: false });
+  }
   /** Editor rebuilds keep the camera; play mode restarts objectives and the trace. */
   /** The room created in the Studio being edited and played (not one of the scenes). */
   let authored: { id: string; guide: string } | undefined;
@@ -211,6 +221,7 @@ export function mount(host: HTMLElement) {
     // Entities added since the import have no GLB root: the view draws them with the kit.
     session = startSession(stage, room, roomModel?.model, undefined, undefined, { editable, ...(start ? { start } : {}) });
     active = true;
+    if (debugLayers.physics) setDebug({});
     if (editable) {
       session.edit.lightingView(editLight);
       session.edit.pivot(editPivotShown());
@@ -245,6 +256,7 @@ export function mount(host: HTMLElement) {
         host, stage,
         session: () => session,
         active: () => active,
+        debug: setDebug,
         rebuild,
         editLight: { get: () => editLight, set: mode => { editLight = mode; } },
         authored: room => { authored = room; },
@@ -280,6 +292,11 @@ export function mount(host: HTMLElement) {
         room: () => editing?.editor.document ?? (active ? session.world.room : undefined),
         view: () => (active ? { key: session, roots: () => session.edit.censusRoots() } : undefined),
         diagnostics: () => (active ? session.diagnostics : undefined),
+        physics: {
+          shown: () => debugLayers.physics,
+          show: on => setDebug({ physics: on }),
+          reading: () => (active && debugLayers.physics ? session.edit.canvas.dataset.physicsProbe ?? '' : ''),
+        },
         playing: () => host.querySelector<HTMLElement>('[data-studio]')?.dataset.mode === 'play',
         robotRoom: () => {
           if (!active) return undefined;

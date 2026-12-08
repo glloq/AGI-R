@@ -315,6 +315,29 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     return nodes;
   }
 
+  /**
+   * Diagnostics of the movement (ADR 0132): a layer drawn over the view and its read-out, kept on
+   * after the modal closes. Read while shown only: nothing is computed otherwise.
+   */
+  function physicsBlock(): Node[] {
+    const physics = monitor.physics;
+    if (!physics) return [];
+    const shown = physics.shown();
+    const toggle = el('button', { type: 'button', className: 'resource-toggle' }, shown ? 'Masquer le diagnostic physique' : 'Afficher le diagnostic physique');
+    toggle.dataset.physicsDebug = '';
+    toggle.setAttribute('aria-pressed', String(shown));
+    toggle.title = 'Dessine dans la vue les appuis des chenilles (vert portés, rouge dans le vide), le polygone d’appui, le centre de gravité, la vitesse demandée et la vitesse réelle, les blocs éveillés.';
+    toggle.onclick = () => monitor.showPhysics(!shown);
+    const nodes: Node[] = [el('h4', {}, 'Physique du déplacement'), el('p', {}, toggle, ' ', el('span', { className: 'hint' }, 'Reste affiché dans la vue après la fermeture de cette fenêtre.'))];
+    const reading = shown ? physics.reading() : '';
+    if (reading) {
+      const text = el('pre', { className: 'physics-reading' }, reading);
+      text.dataset.physicsReading = '';
+      nodes.push(text);
+    }
+    return nodes;
+  }
+
   /** What the colours and marks of the map mean (colour is never the only sign). */
   function legend() {
     const item = (state: UsageState, text: string) => {
@@ -503,8 +526,9 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
       el('p', {}, testButton, ' ', el('span', { className: 'hint' }, 'Joue le niveau avec le moteur du joueur, sans les outils du Lab.')),
       ...(state.message ? [el('p', { className: 'resource-message' }, state.message)] : []),
     ];
+    const movement = physicsBlock();
     if (!last) {
-      nodes.push(hint('Aucune mesure pour l’instant : lancez « Tester les performances » (ou « Tester » dans l’en-tête).'));
+      nodes.push(hint('Aucune mesure pour l’instant : lancez « Tester les performances » (ou « Tester » dans l’en-tête).'), ...movement);
       return nodes;
     }
     const target = last.targetFps;
@@ -543,7 +567,7 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
       el('h4', {}, `Historique court (${samples.length} mesures, 2 par seconde)`), history(samples, period),
       ...(monitor.worst ? [hint(`Pire moment observé : p95 ${fmt(monitor.worst.intervalP95)} ms, ${monitor.worst.calls} objets dessinés, ${monitor.worst.triangles.toLocaleString('fr-FR')} triangles${monitor.worst.room ? `, salle « ${report.rooms.find(item => item.id === monitor.worst!.room)?.label ?? monitor.worst.room} »` : ''}.`)] : []),
       hint('Mesures de cette machine dans le Lab : elles ne qualifient aucun matériel (docs/03, page Benchmark). Un intervalle égal au plafond n’est pas un ralentissement.'));
-    nodes.push(details);
+    nodes.push(details, ...movement);
     return nodes;
   }
 

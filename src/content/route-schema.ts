@@ -99,7 +99,7 @@ export const pipeSchema = z.strictObject({
   points: list(tubePoint, 2, ROUTE_LIMITS.tubePoints),
   attach,
   /**
-   * Solid pipe (v60, docs/55 § 8.3): it stops the robot, the camera and light like a wall. Its
+   * Solid pipe (v61, docs/55 § 8.3): it stops the robot, the camera and light like a wall. Its
    * boxes (`bodies`) are computed by the Studio from its points (`content/tube-solid.ts`).
    */
   solid: z.optional(z.boolean()),

@@ -218,16 +218,17 @@ export async function robotPosition(page: Page) {
 
 /**
  * Drives straight ahead on the paused clock, pushing what is in front by contact (ADR 0086),
- * until `done` holds for the robot's position (checked every 50 ms of simulation); then lets go.
+ * until `done` holds for the robot's position (checked every 50 ms of simulation); then lets go
+ * and waits `settle` ms for R-01 to coast to a stop (0: the caller drives on at once).
  */
-export async function pushUntil(page: Page, done: (here: { x: number; z: number }) => boolean, limit = 8000) {
+export async function pushUntil(page: Page, done: (here: { x: number; z: number }) => boolean, limit = 8000, settle = 400) {
   await page.keyboard.down('w');
   try {
     for (let elapsed = 0; elapsed < limit && !done(await robotPosition(page)); elapsed += 50) await page.clock.runFor(50);
   } finally {
     await page.keyboard.up('w');
   }
-  await page.clock.runFor(400);
+  if (settle > 0) await page.clock.runFor(settle);
   expect(done(await robotPosition(page)), 'poussée').toBe(true);
 }
 

@@ -69,6 +69,14 @@ const SIDES = LOOP.map((corner, k) => {
 /** Length of the belt loop (m). */
 export const TRACK_PERIMETER = SIDES.reduce((sum, length) => sum + length, 0);
 const GROUSER_SPACING = TRACK_PERIMETER / GROUSERS;
+/**
+ * Angle about X that turns +Y onto the outward normal of each side: for a side travelled in
+ * direction (dz, dy) the normal is (nz, ny) = (dy, −dz). Constant per side, computed once.
+ */
+const SIDE_ANGLES = LOOP.map((corner, k) => {
+  const next = LOOP[(k + 1) % LOOP.length]!;
+  return Math.atan2((next[1] - corner[1]) / SIDES[k]!, -((next[0] - corner[0]) / SIDES[k]!));
+});
 
 /**
  * A point of the belt at the distance `s` along it (m, any value: the loop repeats), from the
@@ -76,24 +84,28 @@ const GROUSER_SPACING = TRACK_PERIMETER / GROUSERS;
  * on the facet they are on, like the links of a track. Returns its height and position along Z
  * from the axle, and the angle about X that turns +Y onto the outward normal of the belt there.
  */
-export function trackLoopPoint(s: number) {
+export function trackLoopPoint(s: number, out: { y: number; z: number; angle: number } = { y: 0, z: 0, angle: 0 }) {
   let d = ((s % TRACK_PERIMETER) + TRACK_PERIMETER) % TRACK_PERIMETER;
   // The run starts on the side from the last corner (top of the rear wheel) to the first one.
   for (let step = 0; step < LOOP.length; step++) {
     const k = (LOOP.length - 1 + step) % LOOP.length;
     const length = SIDES[k]!;
     if (d <= length || step === LOOP.length - 1) {
-      const [z0, y0] = LOOP[k]!;
-      const [z1, y1] = LOOP[(k + 1) % LOOP.length]!;
+      // Read by index and written into `out`: every grouser asks at every image the tracks run.
+      const from = LOOP[k]!;
+      const to = LOOP[(k + 1) % LOOP.length]!;
       const t = Math.min(1, d / length);
-      const dz = (z1 - z0) / length;
-      const dy = (y1 - y0) / length;
-      // Outward normal of a side travelled in direction (dz, dy): (nz, ny) = (dy, −dz).
-      return { y: y0 + (y1 - y0) * t, z: z0 + (z1 - z0) * t, angle: Math.atan2(dy, -dz) };
+      out.y = from[1] + (to[1] - from[1]) * t;
+      out.z = from[0] + (to[0] - from[0]) * t;
+      out.angle = SIDE_ANGLES[k]!;
+      return out;
     }
     d -= length;
   }
-  return { y: TRACK_LOOP.RADIUS, z: 0, angle: 0 };
+  out.y = TRACK_LOOP.RADIUS;
+  out.z = 0;
+  out.angle = 0;
+  return out;
 }
 
 /**
@@ -124,17 +136,23 @@ export class LowPolyRobot {
   private readonly at = new Vector3();
   private readonly unit = new Vector3(1, 1, 1);
   private readonly xAxis = new Vector3(1, 0, 0);
+  /** Where a grouser goes on the belt, rewritten for each one (nothing made per image). */
+  private readonly place = { y: 0, z: 0, angle: 0 };
   private readonly geometries: BufferGeometry[] = [];
   private readonly materials: MeshStandardMaterial[];
   private readonly restHead = robotDimensions.eyeHeight - 0.005;
-  private previous: { position: Vector3Tuple; heading: number } | undefined;
+  private previous: { position: Vector3Tuple; heading: number; spin: number } | undefined;
   private readonly phases = [0, 0];
 
   constructor() {
     const body = new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 });
     patchTones(body);
     const glow = new MeshStandardMaterial({ color: 0x0b2a33, emissive: 0x7fe8ff, emissiveIntensity: 1.2, roughness: 0.3 });
-    this.materials = [body, glow];
+    // The instanced grousers have a material of their own: sharing `body` with plain meshes made
+    // the renderer look its program up again twice per frame (instanced, then not), in every room.
+    const tread = new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 });
+    patchTones(tread);
+    this.materials = [body, glow, tread];
     let triangles = 0;
     const add = (parent: Group, build: (m: Mesher) => void, material = body) => {
       const m = new Mesher();
@@ -222,7 +240,7 @@ export class LowPolyRobot {
       const geometry = ridge.geometry(true)!;
       this.geometries.push(geometry);
       triangles += ridge.triangles * GROUSERS;
-      const grousers = new InstancedMesh(geometry, body, GROUSERS);
+      const grousers = new InstancedMesh(geometry, tread, GROUSERS);
       grousers.castShadow = true;
       grousers.receiveShadow = true;
       track.add(grousers);
@@ -261,10 +279,10 @@ export class LowPolyRobot {
    * side up) and pitched (nose up). Angles in radians, heights in metres above the robot's feet.
    */
   setPose(pose: SuspensionPose) {
-    for (const [index, track] of [[0, pose.left], [1, pose.right]] as const) {
-      this.tracks[index].position.y = AXLE + track.lift;
-      this.tracks[index].rotation.x = track.pitch;
-    }
+    this.tracks[0].position.y = AXLE + pose.left.lift;
+    this.tracks[0].rotation.x = pose.left.pitch;
+    this.tracks[1].position.y = AXLE + pose.right.lift;
+    this.tracks[1].rotation.x = pose.right.pitch;
     this.chassis.position.y = CHASSIS_PIVOT + pose.chassis.lift;
     this.chassis.rotation.set(pose.chassis.pitch, 0, pose.chassis.roll);
   }
@@ -290,10 +308,10 @@ export class LowPolyRobot {
    * of the chassis and the tracks. The neck and the head take theirs through `pointHead`.
    */
   express(mood: Pick<MoodPose, 'lift' | 'pitch' | 'roll' | 'shift' | 'tracks'>) {
-    for (const index of [0, 1] as const) {
-      this.tracks[index].position.y += mood.tracks[index].lift;
-      this.tracks[index].rotation.x += mood.tracks[index].pitch;
-    }
+    this.tracks[0].position.y += mood.tracks[0].lift;
+    this.tracks[0].rotation.x += mood.tracks[0].pitch;
+    this.tracks[1].position.y += mood.tracks[1].lift;
+    this.tracks[1].rotation.x += mood.tracks[1].pitch;
     this.chassis.position.y += mood.lift;
     this.chassis.position.x += mood.shift;
     this.chassis.rotation.x += mood.pitch;
@@ -330,7 +348,7 @@ export class LowPolyRobot {
   private placeGrousers(side: number) {
     const mesh = this.grousers[side]!;
     for (let i = 0; i < GROUSERS; i++) {
-      const place = trackLoopPoint(i * GROUSER_SPACING + this.phases[side]!);
+      const place = trackLoopPoint(i * GROUSER_SPACING + this.phases[side]!, this.place);
       this.turn.setFromAxisAngle(this.xAxis, place.angle);
       this.matrix.compose(this.at.set(0, place.y, place.z), this.turn, this.unit);
       mesh.setMatrixAt(i, this.matrix);
@@ -343,12 +361,19 @@ export class LowPolyRobot {
    * speed (they run in opposite directions when turning on the spot). The top run moves forward
    * while the robot drives forward, the bottom run stays still on the ground.
    */
-  update(position: Vector3Tuple, heading: number) {
+  update(position: Vector3Tuple, heading: number, spin = 0) {
     const last = this.previous;
-    this.previous = { position: [...position], heading };
-    if (!last) return;
-    const forward = -Math.sin(heading) * (position[0] - last.position[0]) - Math.cos(heading) * (position[2] - last.position[2]);
+    if (!last) {
+      this.previous = { position: [position[0], position[1], position[2]], heading, spin };
+      return;
+    }
+    // `spin` (ADR 0132): the way the tracks ran without the robot following (slipping, pressing on a wall).
+    const forward = -Math.sin(heading) * (position[0] - last.position[0]) - Math.cos(heading) * (position[2] - last.position[2]) + (spin - last.spin);
     const turn = Math.atan2(Math.sin(heading - last.heading), Math.cos(heading - last.heading));
+    // The pose kept for the next image, in the same object.
+    last.position[0] = position[0]; last.position[1] = position[1]; last.position[2] = position[2];
+    last.heading = heading;
+    last.spin = spin;
     if (!forward && !turn) return;
     // Relative to the hull, each belt runs at its own ground speed (top run forward, bottom back).
     this.phases[0] = ((this.phases[0]! + forward - turn * 0.17) % TRACK_PERIMETER + TRACK_PERIMETER) % TRACK_PERIMETER;

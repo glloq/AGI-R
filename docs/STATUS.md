@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Fusion de main (physique du déplacement) dans `claude/gallant-mayer-9zjd4g` (2026-12-08)
+
+`main` (`7df4a50` : physique du déplacement, salle v60, ADR 0132 et 0133, gaspillages retirés) est fusionné après le lot T4b.
+
+- **Conflits résolus** : `runtime/world.ts` (corps des tuyaux solides et drapeau optique, les deux gardés), `content/room-migrations.ts`, STATUS, graphe des imports (régénéré).
+- **Renumérotation** : les deux côtés avaient pris **v60**. La physique la garde ; les tuyaux solides passent en **v61** (`toV61`, sans transformation). 18 salles JSON passées en v61, paquet du jeu régénéré (`npm run game:package`).
+- **Vérifications** : typecheck, lint, build ; `npx vitest run` : 3 467 réussis, 2 ignorés ; `audit:imports` : 534 modules, 0 cycle, 0 frontière franchie. Jeu **410,6 ko gz** (plafond 411, ADR 0133). Suite navigateur : avec le lot suivant.
+
 ## Lot T4b : « Relier » entre deux murs face à face et en hauteur autour des obstacles (2026-12-08)
 
 Branche `claude/gallant-mayer-9zjd4g`, après `32d405e`. [docs/55 § 5.6](55-cables-et-tuyaux.md).
@@ -44,7 +52,7 @@ Branche `claude/gallant-mayer-9zjd4g`, commit `67f0a87`, après la fusion de `ma
 
 **État : T3c implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.** Les lots T0 à T3 des câbles et tuyaux sont faits.
 
-- **Données** : salle **v60** (migration identique). `solid: true` sur un tuyau ; ses boîtes de collision dans `bodies` (64 au plus, alignées sur les axes, au millimètre).
+- **Données** : salle **v60** (migration identique ; **v61** après la fusion avec la physique, qui a pris v60). `solid: true` sur un tuyau ; ses boîtes de collision dans `bodies` (64 au plus, alignées sur les axes, au millimètre).
 - **Boîtes** (`content/tube-solid.ts`, pur) : une par partie droite, un rayon autour de ses deux centres (le coude compris) ; une partie en biais est coupée en morceaux d'environ un diamètre.
 - **Studio** : les boîtes sont recalculées à chaque changement de la salle (commit de l'éditeur), quelle qu'en soit la cause. Case « Solide » dans la barre d'un tuyau. Des boîtes périmées (JSON retouché) sont une erreur de la vérification ; l'avertissement « tube sur le trajet » ne vaut plus pour un tuyau solide.
 - **Jeu** : le schéma de la salle vérifie `bodies` (seule partie d'un tracé qu'il lit) ; `routeBodies` les ajoute aux corps immobiles du monde. Pas des objets : ils ne comptent pas dans les 150.
@@ -57,6 +65,141 @@ Branche `claude/gallant-mayer-9zjd4g`, commit `67f0a87`, après la fusion de `ma
 - **Limites** : les boîtes ne bougent pas en jeu ; un tuyau très en biais a des boîtes un peu plus grosses que lui ; les câbles et canalisations restent du décor.
 
   Prochain ADR libre : **0132**.
+
+## Fusion de main (lignes au sol, câbles et tuyaux) dans la physique du déplacement, puis entrée sur main (2026-12-07)
+
+`main` (`ca824ee` : lignes au sol L0 à L3, câbles et tuyaux T0 à T3b, salle v59) est fusionné dans `claude/ecstatic-hamilton-grjna9` (physique du déplacement, `bad4b0c`), puis la branche entre sur `main` à la demande du concepteur.
+
+**État : implémenté, testé (unitaire et navigateur) après fusion. Non qualifié sur matériel.**
+
+- **Renumérotation de la physique**, les deux branches ayant pris les mêmes numéros :
+  - schéma de salle : v55 → **v60** (`toV60`, sans transformation) ; les 18 salles JSON et le paquet du jeu sont en v60 ;
+  - document : docs/54 → **[docs/56](56-physique-du-deplacement.md)** ;
+  - ADR : 0129 → **[0132](adr/0132-physique-du-deplacement.md)** (architecture), 0130 → **[0133](adr/0133-plafond-du-jeu-physique.md)** (plafond du jeu) ;
+  - les trois entrées ci‑dessous et les commentaires du code portent les nouveaux numéros.
+- **Conflits résolus** : `room.ts`, `room-migrations.ts` (étapes v55 à v59 de `main`, puis v60), `tools/bundle-budget.mjs`, `docs/STATUS.md` (entrées des deux côtés gardées), salles JSON (version seule), paquet du jeu et graphe des imports régénérés. Deux tests de version adaptés (`tests/floor-lines.test.ts`, `tests/physics-materials.test.ts`).
+- **Budget du jeu ([ADR 0133](adr/0133-plafond-du-jeu-physique.md))** : `main` mesurait 404,1 ko gz (plafond 405) ; après fusion **410,5 ko gz**, soit +6,4 ko pour la physique. Le plafond passe de 405 à **411 ko**. Le concepteur a demandé la fusion après que ce relèvement lui a été signalé ; il n'y a pas eu de confirmation écrite distincte. L'objectif DP8 reste à 350 ko.
+- **Comportement** : les empreintes de `bench:sim` des 105 scènes communes sont identiques à celles d'avant la fusion (420 sur 420) ; deux scènes de `main` s'ajoutent (`lignes-au-sol`, `cables-et-tuyaux`).
+- **Vérifications** (Node v22.23.5, état fusionné) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 252 fichiers, 3 451 tests réussis, 2 ignorés (3 449 à la fusion, plus les deux tests du « Puits des niveaux ») ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 530 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`, rendu logiciel), trois passes complètes sur l'état fusionné : la première (`eee0e83`) 315 réussis et 2 échecs en 19,8 min ; la deuxième, campagne corrigée, 316 réussis et 1 échec en 18,6 min ; la troisième, les deux tests corrigés, **317 réussis sur 317** en 18,7 min.
+- **Ce que la suite navigateur a montré après la fusion** (deux échecs à la première passe, tous deux expliqués) :
+  - `player.spec.ts:32` (campagne au clavier), **dû à la physique** ([docs/56 § 4.2](56-physique-du-deplacement.md)). Dans « Puits des niveaux », une fois le lest tombé plus rien ne retient R‑01, qui roule encore une quinzaine de centimètres sur son élan. Selon l'instant où la touche est relâchée, son centre s'arrête avant le bord de la mezzanine ou jusqu'à 5 cm au‑delà. Avant la physique il restait posé là ; maintenant il bascule après 0,5 s et tombe, et le test ne pouvait plus redescendre l'escalier. Mesuré dans le navigateur sur 12 décalages d'horloge (sonde temporaire, non gardée) : 1 chute sur 12 avec l'ancien test (x = 1,152, bord à 1,2 ; les 11 autres entre 1,28 et 1,35). Le test réussissait donc par chance dans les passes précédentes de cette branche.
+    - Le test recule maintenant du bord dès le lest tombé, comme un joueur : 12 sur 12 dans la même sonde (arrêt entre x = 1,51 et 1,56). `pushUntil` prend un délai d'arrêt réglable.
+    - Ce n'est pas une impasse pour le joueur : R‑01 retombe sur le lest, la plaque est enfoncée et la sortie est à ce niveau. Deux tests ajoutés dans `tests/levels-room.test.ts` (reculer garde le robot sur la mezzanine ; laissé au‑delà du bord, il tombe et atteint la sortie).
+    - **Changement de jeu à connaître** : dans cette salle, un joueur qui ne relâche pas à temps tombe de la mezzanine avec le lest. C'est le comportement demandé par PHY‑03, mais personne ne l'a encore essayé en jouant.
+  - `meshs-paint.spec.ts:151` (Symétrie X), **sans lien avec la physique ni avec la fusion** : deux échecs dans les deux premières passes complètes, réussi seul et à 12 sur 12 avec ses voisins. Dans Meshs, un clic vise à travers la caméra de la dernière image dessinée (`ViewportScene.pick`) ; un clic arrivé avant l'image qui suit un changement de vue prélève donc la face de la vue précédente. Le test attend maintenant cette image (`data-mesh-pending`), comme les autres tests Meshs. Le défaut du produit lui‑même (clic dans les 50 ms qui suivent un changement de vue) n'est pas corrigé ici.
+- **Limites** : les bancs `bench:physics` et `bench:feel` n'ont pas été refaits après la fusion (le code mesuré n'a pas changé) ; les lignes au sol, câbles et tuyaux n'ont pas été mesurés avec des matériaux physiques ; rien n'est qualifié sur matériel.
+- **Prochaines tâches** : celles des entrées ci‑dessous ; regagner du poids de jeu (objectif 350 ko).
+
+## Réactions de R‑01 au sol : coût par image divisé par deux (2026-12-07)
+
+Base `e9ab574`, branche `claude/ecstatic-hamilton-grjna9`. Détail : [docs/56 § 11.2](56-physique-du-deplacement.md). Aucun comportement ne change : hauteurs sous les chenilles identiques à l'ancien calcul sur 600 poses, empreintes de `bench:sim` identiques (420 sur 420).
+
+**État : implémenté, testé (unitaire), mesuré sous Node. Suite navigateur : voir « Vérifications ». Non qualifié sur matériel.**
+
+- **Objet** : la chaîne que la session et la vue exécutent à chaque image pour que R‑01 suive son environnement : sol sous les chenilles, suspension, réactions de la coque, humeur, pose du modèle et crampons.
+- **Banc ajouté** : `npm run bench:feel` (`tools/engine-audit/robot-feel-bench.test.ts`), part par part, sans WebGL ; données dans `docs/engine/data/robot-feel-bench.json` et `robot-feel-bench-avant.json`.
+- **Constat** : le coût de la chaîne suivait le nombre de corps de la salle. `sampleTracks` parcourait cinq fois tous les corps (pente, puis quatre contacts) : 11 µs sur 17 en salle chargée, 15,6 µs sur 18 au repos dans la scène « physique », où un convoyeur invalide le cache à chaque pas.
+- **Corrections** :
+  - `sampleTracks` : un parcours retient les corps à portée des chenilles, les cinq tests ne lisent que ceux‑là ;
+  - crampons (`trackLoopPoint`, `placeGrousers`) : angle par côté calculé une fois, point écrit dans un objet réutilisé ; pose du modèle sans tableau temporaire ;
+  - `World.groundPitch` : pas de recherche de pente dans une salle sans rampe ni escalier ;
+  - `World.where` : lecture sans copie étendue à tout corps dont la place est seulement mémorisée (bloc poussé, objet posé, interrupteur), plus seulement les blocs.
+- **Mesures** (`bench:feel`, 5 passes, minimum, µs par image de 50 000 µs ; Node v22.23.5, machine de développement) :
+  - salle nue : repos 3,7 → 3,6 ; conduite 7,4 → 5,8 ;
+  - salle chargée (78 poteaux, 64 blocs) : repos 1,7 → 1,9 (bruit) ; conduite **17,2 → 7,9** ;
+  - scène « physique » : repos **18,0 → 5,1** ; conduite **20,3 → 9,1** ;
+  - part « sol » seule : 11,0 → 3,3 (salle chargée), 15,6 → 3,1 (scène, repos), 13,1 → 3,5 (scène, conduite) ;
+  - octets alloués par image, pas de simulation compris : salle nue en conduite 11 781 → 6 335 ; salle chargée 11 337 → 5 333 ; scène en conduite 31 829 → 23 331 ;
+  - `bench:physics` relancé : dans le bruit de l'entrée précédente (salle chargée, conduite 18,6 µs par pas, poussée 71,7 µs) ;
+  - JavaScript initial du jeu : 409,6 → **409,8 ko gz** pour un plafond de 410 : il reste 0,2 ko de marge (ADR 0133 toujours à confirmer).
+- **Reste, non corrigé** : le cache du sol sous un robot immobile est tenu par la révision du monde entier, donc relu à chaque image dès qu'un convoyeur tourne (un parcours, 3 µs) ; les tampons d'instances des crampons sont renvoyés au GPU à chaque image où les chenilles tournent (non mesuré) ; poses de suspension et d'humeur allouées à chaque image (environ 3 ko).
+- **Tests ajoutés** : parité de `sampleTracks` avec l'ancien calcul sur un fouillis de 160 corps et 600 poses (`tests/suspension.test.ts`).
+- **Vérifications** (Node v22.23.5, état final) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 244 fichiers, 3 372 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 515 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`, rendu logiciel) : 307 tests réussis, **1 en échec par délai dépassé** en 19,8 min : `game-export.spec.ts:6` (démo Réveil jouée après export), arrêté à 30 s pendant un trajet du robot. Relancé seul : 3 réussites sur 3 en 18,7 à 24,0 s. Dans les deux passes complètes précédentes il réussissait en 29,1 s puis 21,3 s : ce test est à la limite de son délai sous trois processus. La seconde passe a été arrêtée pour la fusion de `main` ; la suite complète a été refaite sur l'état fusionné (entrée ci‑dessus), où ce test réussit en 26,9 s puis 26,6 s.
+- **Limites** : mesures sous Node seulement ; le coût GPU de l'animation (envoi des tampons d'instances, matrices) n'est pas mesuré ; rien sur un vrai PC ni sur Firefox.
+- **Prochaines tâches** : cache du sol tenu par ce qui bouge près du robot plutôt que par tout le monde ; mesure GPU de l'animation des crampons sur un vrai PC.
+
+## Physique du déplacement : seconde passe d'optimisation (2026-12-07)
+
+Base `42e5153`, branche `claude/ecstatic-hamilton-grjna9`. Détail : [docs/56 § 11.1](56-physique-du-deplacement.md). Aucun comportement ne change : les 840 empreintes de `bench:sim` relevées (105 scènes × 4 modes × 2 séries) sont identiques à celles de l'entrée précédente.
+
+**État : implémenté, testé (unitaire, navigateur en rendu logiciel), mesuré sous Node et dans Chromium en rendu logiciel. Non qualifié sur matériel.**
+
+- **Méthode** : profil des allocations d'un pas par fonction (`npm run bench:alloc`, nouveau) ; profil du JavaScript de 10 s de conduite dans le navigateur (scène « physique », build non minifié, échantillonnage à 200 µs).
+- **Constat** : en rendu logiciel, le JavaScript occupe environ 5 % du temps ; le rendu natif fait le reste. La simulation n'est pas un goulet. Quatre gaspillages trouvés, tous antérieurs aux lots PHY :
+  - une copie de position par corps mobile et par test de sol ou de mur (`World.where` → `position`) ;
+  - un itérateur alloué par test, derrière les tableaux déstructurés de `surfaceUnder`, `hits`, `position` ;
+  - la scène optique retracée et le graphe de signaux réévalué à chaque pas où un bloc bouge, même dans une salle sans optique ; la vue reconstruisait alors la géométrie des faisceaux à chaque image ;
+  - le programme de shader du corps de R‑01 recherché deux fois par image, dans toutes les salles : les crampons instanciés partageaient son matériau.
+- **Corrections** :
+  - `where` rend la place enregistrée d'un bloc poussé sans la copier ; lecture par indice dans les fonctions de sol et de collision ;
+  - salle sans émetteur, miroir, lentille, filtre, séparateur, prisme, diaphragme ni récepteur : rien n'est retracé, le résultat optique vide reste le même objet ; si aucune sortie n'a changé, le graphe de signaux n'est pas relu (un signal forcé le relance) ;
+  - un matériau propre aux crampons de R‑01 : même nombre de programmes, d'appels de dessin et de triangles.
+- **Mesures** (Node v22.23.5, machine de développement ; avant = entrée précédente) :
+  - `npm run bench:physics` (7 passes, µs par pas) : salle chargée, repos 9,2 → 4,4, conduite 31,6 → 20,2, poussée 157,1 → 89,8 (68,8 sur une autre série : le bruit est fort sur ce cas) ; chute de 16 blocs 63,4 → 38,8 ; scène « physique », repos 9,4 → 5,9, conduite 25,2 → 17,6 ; salles nues : inchangé au bruit près (2,5 → 2,4 en conduite) ;
+  - octets alloués par pas : salle chargée, repos 22 200 → 1 477, conduite 53 841 → 1 229, poussée 229 229 → 9 773 ; scène « physique », conduite 47 958 → 8 389 ;
+  - `npm run bench:sim`, somme sur 104 scènes, minimum de deux séries de trois passes : repos 199,3 µs, conduite 378,2 µs, avec lampe 368,3 µs, avec projecteur 496,6 µs. Contre la meilleure série de l'entrée précédente (230,5 et 436,9 µs) : **−13 %** ; contre la série enregistrée (`sim-bench-phy-apres.json`) : −25 à −30 %. Le pas est aussi sous son niveau d'avant la physique (215,3 et 422,2 µs) ;
+  - navigateur, 10 s de conduite, **une passe avant, une après, bruit non mesuré** : JavaScript 520 → 358 ms (Three.js 234 → 149, session 158 → 109, monde 85 → 66) ; `getProgram`, `getParameters` et `getProgramCacheKey` (26 ms) ont disparu du profil ;
+  - JavaScript initial du jeu : 409,4 → 409,6 ko gz (plafond 410, ADR 0133 toujours à confirmer).
+- **Examiné, non changé** : l'animation de R‑01 (transformations et ressorts, 5 ms sur 10 s : rien de moins cher à comportement égal) ; les matrices de Three.js (17 à 30 ms sur 10 s, le décor fixe est déjà fusionné) ; la boucle d'image (elle ne dessine déjà rien quand rien ne change) ; les positions des mécanismes, encore copiées (environ 5 ko par pas dans la scène « physique »).
+- **Tests ajoutés** : `tests/world-quiet-commit.test.ts` (plaque et porte dans une salle sans optique, signal forcé, laser retracé quand un bloc bouge) ; `tests/robot-lowpoly.test.ts` (aucun matériau partagé entre mesh instancié et mesh simple) ; deux seuils d'allocation dans `bench:physics`. `tests/bd-tones.test.ts` adapté : deux matériaux à aplats sur R‑01 au lieu d'un.
+- **Vérifications** (Node v22.23.5, état final) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 244 fichiers, 3 371 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 515 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`, rendu logiciel) : 308 tests réussis en 19,6 min.
+- **Limites** : le rendu natif (95 % du temps ici) n'est pas mesurable en rendu logiciel ; le profil du navigateur vient d'une seule scène ; rien n'est mesuré sur un vrai PC ni sur Firefox.
+- **Prochaines tâches** : profil du rendu sur un vrai PC ancien (c'est là que se trouve le temps) ; positions des mécanismes sans copie si un profil le justifie.
+
+## Physique du déplacement : matériaux, équilibre au bord, blocs dynamiques, vivacité de R‑01 (2026-12-07)
+
+Base `3078b73`, branche `claude/ecstatic-hamilton-grjna9`. Document : [docs/56-physique-du-deplacement.md](56-physique-du-deplacement.md) (audit, modèle, guide d'auteur, scène, bilan). Décisions : [ADR 0132](adr/0132-physique-du-deplacement.md) (architecture, acceptée), [ADR 0133](adr/0133-plafond-du-jeu-physique.md) (plafond du jeu, **proposée : à confirmer par le concepteur**).
+
+**État : implémenté, testé (unitaire, intégration, navigateur en rendu logiciel), mesuré sous Node sur la machine de développement. Non qualifié sur matériel, non mesuré sur Firefox. Les constantes de ressenti ne sont pas réglées manette en main.**
+
+- **Principe** : le moteur cinématique reste (pas fixe de 30 Hz, boîtes alignées, couches du registre). Aucun moteur physique, aucune dépendance, aucun solveur. Une salle sans `physics` suit l'ancien chemin de code à plat sur béton.
+- **Lots** (tous implémentés et testés ; aucun qualifié sur matériel) :
+  - PHY‑01, matériaux : schéma **v60**, `entity.physics`, dix préréglages (béton, métal, métal poli, métal huileux, bois, caoutchouc, glace, plastique, gravier, personnalisée), seules les valeurs non par défaut sont stockées, résolution une fois par salle, règle de combinaison documentée ;
+  - PHY‑02, conduite : `TrackedDrive` séparé en moteur (`advance`) et sol (`slide`) ; adhérence, friction, traînée, patinage, contrôle réduit en l'air, pente ;
+  - PHY‑03, appuis et bords : corps porteur nommé, équilibre par centre de gravité, hystérésis de rattrapage (0,3 s), bascule ; le robot ne reste plus suspendu à une arête ;
+  - PHY‑04, réactions visuelles : `DriveFeel` (ressorts ajoutés à la pose d'humeur, secousse sur sol irrégulier), télémétrie `World.motion` de présentation seulement ; rien au repos ; lasers, caméra, collisions et projecteur inchangés ;
+  - PHY‑05, modes : profil de conduite par mode (centre de gravité, adhérence, franchissement, poussée 60 / 40 / 25 kg, délai de bascule) ;
+  - PHY‑06 et PHY‑07, blocs : masse distincte du `weight` logique, effort de démarrage, inertie, gravité, chute d'un bord, glissade sur rampe, `carry: false`, sommeil par absence ; pas de E, empilement et blocs anciens inchangés ;
+  - PHY‑08, optimisations : chemin rapide, cache de `trackSamples`, blocs endormis hors de toute boucle, aucune allocation ajoutée par pas hors poussée ;
+  - PHY‑09, compatibilité : migration v59 → v60 sans transformation, instantanés à champs optionnels, empreintes comparées ;
+  - PHY‑10, Lab : section « Propriétés physiques » dans « Config Mesh », avant « Apparence » (préréglages, réglages avancés repliés, édition multiple, annuler/rétablir, héritage à l'ajout d'un élément du kit, conservée par le plan d'étage) ; diagnostic dans « Analyser et optimiser », onglet Mesures ; scène « Physique du déplacement » (`?scene=physique`, 20 stations, 94 entités, 37 blocs dynamiques) ;
+  - PHY‑11, bancs et documents : `npm run bench:physics`, docs/56, ADR 0132 et 0133, docs/10, README.
+- **Défaut trouvé par les tests navigateur et corrigé** : les champs numériques de la section avaient un pas de 0,05 depuis un minimum de 0,02 ; le navigateur jugeait la valeur 1 invalide et le formulaire de l'inspecteur refusait alors toute modification validée (matériau d'une face, palette, modèle de porte : 11 tests en échec). Les champs sont en `step="any"` ; `tests/e2e/physics.spec.ts` vérifie qu'aucun champ de l'inspecteur n'est invalide.
+- **Mesures** (Node v22.23.5, machine de développement, sans WebGL ; elles comparent deux états et ne qualifient aucun matériel) :
+  - `npm run bench:physics` (7 passes, minimum, µs par pas de 33 333 µs) : béton, repos 2,5 et conduite 2,6 (p95 2,8) ; béton déclaré, conduite 2,8 ; métal huileux 2,5 ; pont et bords 3,0 (p95 3,5) ; rampe 2,9 ; salle chargée (78 poteaux, 64 blocs endormis), repos 9,2, conduite 31,6 (p95 36,6), poussée 157,1 (p95 202,4) ; chute de 16 blocs 63,4 (p95 87,9) ; scène « physique », repos 9,4, conduite 25,2 (p95 29,9) ;
+  - cibles du cahier : conduite classique < 100 µs par pas, tenue (2,5 à 31,6 µs) ; p95 < 500 µs en situation complexe, tenue (maximum relevé 202 µs) ; blocs endormis : 0 test de bloc par pas ; 1,00 à 1,03 requête de sol par pas ;
+  - poussée dans la salle chargée, mêmes 64 blocs sans `physics` (anciens blocs, 3 passes) : 131,4 µs et 216 ko alloués par pas ; avec la dynamique : 157,1 µs et 229 ko. La dynamique coûte donc environ +20 % de temps et +6 % d'allocations **pendant une poussée** dans cette salle ; l'essentiel des allocations vient du code de poussée d'avant, non modifié ;
+  - `npm run bench:sim`, avant (`3078b73`) et après, trois séries alternées de trois passes, minimum par scène, somme sur 104 scènes : repos 215,3 → 230,5 µs (+0,15 µs par scène), conduite 422,2 → 436,9 µs (+0,14 µs par scène), conduite avec lampe 416,1 → 432,9 µs, conduite avec projecteur 547,8 → 559,4 µs ; octets alloués par pas : −1 à −6 % (dans le bruit). Le bruit d'une série à l'autre atteint ±15 % : l'écart mesuré est du même ordre que le bruit ;
+  - empreintes de `bench:sim` : 416 couples scène × mode, **407 identiques** ; les 9 autres sont `bureaux`, `plateformes` et `elevators` en conduite (rampes et bords, comportement changé à dessein) ; tous les états au repos sont identiques ;
+  - `npm run bench:push` (une passe par état, bruit non mesuré) : salle chargée, robot libre 20,4 → 25,9 µs, contre un mur 17,8 → 24,9 µs, en poussée 67,5 → 63,4 µs ; salle optique, libre 6,5 → 6,7 µs, en poussée 56,4 → 36,0 µs ; octets par pas 27,7 → 28,3 ko ;
+  - `npm run bench:anim` : somme des pas 371,8 → 396,5 µs, somme des images 2 221,8 → 2 418,0 µs ; le code d'image n'a pas changé, cet écart donne le niveau de bruit ;
+  - JavaScript initial du jeu : 403,5 → **409,4 ko gz** (+5,9 ko) ; plafond de `budget:game` porté de 404 à 410 ko par l'ADR 0133, à confirmer ; objectif DP8 inchangé (350 ko) ;
+  - aucun appel de dessin, géométrie, texture ni passe GPU ajoutés en jeu (la couche de diagnostic n'existe que dans le Lab, chargée à la demande).
+- **Non mesuré** : B03 et B06 dans un navigateur, avec et sans matériaux ; tout matériel réel ; Firefox.
+- **Vérifications** (Node v22.23.5, état final) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 243 fichiers, 3 367 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 515 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`, Chromium du conteneur par `AGI_R_CHROMIUM`, rendu logiciel) : 308 tests réussis en 18,9 min, dont les 2 de la physique. Une première passe, avant le correctif ci‑dessus, comptait 11 échecs.
+- **Limites** :
+  - constantes de ressenti (`TRACTION`, délais de bascule, amplitudes de `DriveFeel`) choisies sur des tests, pas réglées en jouant ;
+  - pas de restitution, de renversement, de rotation ni de poussée en chaîne des blocs (écartés, ADR 0132) ;
+  - pas de pente maximale par mode : la vitesse en pente change, pas l'accès ;
+  - aucune salle de la campagne n'utilise encore de matériau : le comportement en campagne est celui d'avant ;
+  - pas de vrai vide sous `BASE_FLOOR` : l'étude est dans docs/56 § 4.3, rien n'est changé.
+- **Prochaines tâches** : confirmer ou refuser l'ADR 0133 ; régler les constantes en jouant la scène « physique » ; bancs B03 et B06 sur un vrai PC ancien, avec et sans matériaux ; Firefox ; premiers matériaux dans une salle de campagne.
 
 ## Fusion de main (mode BD) dans `claude/gallant-mayer-9zjd4g` (2026-12-07)
 
