@@ -1,5 +1,15 @@
 # État du prototype AGI-R
 
+## Lot MR-1 : onglets de l'atelier Meshs (2026-12-08)
+
+Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142](adr/0142-onglets-de-l-atelier-meshs.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Onglets d'assets dans l'en-tête de Meshs (6 au plus, onglets inactifs réduits à 20 pas d'annulation et 4 Mio), icône du type (pièce, assemblage, mécanisme), boîte de confirmation de l'atelier à la fermeture d'un onglet modifié et à la suppression d'un asset ; plus de `window.confirm` dans l'atelier.
+- « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
+- **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
+
 ## Fusion du chantier « Construire » (C1 à C5) sur main (2026-12-08)
 
 Branche `claude/project-thread-hg0dmk`. [docs/58](58-onglet-construire.md), [ADR 0140](adr/0140-raccords-de-tuyaux-dans-le-jeu.md).

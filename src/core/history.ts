@@ -93,6 +93,18 @@ export class History<T> {
     this.current = { document, label: 'Ouverture', at: this.options.now() };
   }
 
+  /**
+   * Keeps at most `steps` undo steps and the redo steps, within `budget` estimated bytes
+   * (an asset set aside in an inactive tab of the Meshs atelier: docs/59 § 3).
+   */
+  compact(steps: number, budget = Infinity) {
+    while (this.past.length > steps) this.past.shift();
+    if (budget !== Infinity && this.options.sizeOf) {
+      while (this.future.length && this.bytes > budget) this.future.shift();
+      while (this.past.length && this.bytes > budget) this.past.shift();
+    }
+  }
+
   /** Estimated bytes held (entries counted once even if they share parts: an upper bound). */
   get bytes() {
     const sizeOf = this.options.sizeOf;

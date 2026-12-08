@@ -18,6 +18,8 @@ export interface LibraryActions {
   reference(id: string): void;
   editModel(model: StoredModel): Promise<void>;
   status(text: string): void;
+  /** The atelier's own yes/no box (docs/59 § 3.2). */
+  confirm(title: string, text: string, yes: string): Promise<boolean>;
 }
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
@@ -101,7 +103,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       ...(previous ? [button('Version précédente', run(async () => `« ${label()} » revient à la révision ${(await library.restorePrevious(id)).asset.revision}.`), 'Remettre la révision enregistrée avant la dernière', { meshPreviousAsset: '' })] : []),
       button('Supprimer…', run(async () => {
         const name = label();
-        if (!window.confirm(`Supprimer « ${name} » de « Mes créations » ? Ses modèles publiés restent dans le catalogue.`)) return 'Suppression annulée.';
+        if (!(await actions.confirm('Supprimer un asset', `Supprimer « ${name} » de « Mes créations » ? Ses modèles publiés restent dans le catalogue.`, 'Supprimer'))) return 'Suppression annulée.';
         await library.remove(id);
         return `« ${name} » supprimé ; ses modèles publiés restent dans le catalogue.`;
       }), 'Supprimer (refusé si un autre asset le référence)', { meshDeleteAsset: '' }));

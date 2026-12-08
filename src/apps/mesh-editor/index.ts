@@ -17,6 +17,9 @@ import { AssetLibrary, download, exportForBlender, importGlb, newAssetId, nowIso
 import { DraftKeeper } from '../draft-keeper';
 import { mountViewport } from './viewport';
 import { mountTopBar } from './topbar';
+import { ask } from './ask';
+import { assetKind, kindIcon } from './kind';
+import { MESH_TAB_LIMIT, MeshTabs } from './tabs';
 
 /** What the Lab gives the atelier. */
 export interface MeshEditorHost {
@@ -41,6 +44,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   const toggle = host.querySelector<HTMLButtonElement>('[data-meshes-mode]')!;
   const library = new AssetLibrary();
   const model = new MeshEditorModel({ newId: newAssetId, now: nowIso, resolve: library.resolve });
+  // Several assets open at once, one edited (docs/59 § 3).
+  const tabs = new MeshTabs(model);
   let on = false;
   let busy = false;
   // Work not saved yet survives a reload or a crash (docs/53 § 15 bis): a draft written when the
@@ -54,9 +59,11 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     worth: asset => asset.nodes.length > 0,
     failed: error => model.report(`Brouillon de secours non écrit : ${describeError(error)}. Enregistrez (Ctrl+S) pour ne rien perdre.`) });
 
-  // ——— Header ———
-  const title = h('strong', { className: 'mesh-title' });
-  title.dataset.meshTitle = '';
+  // ——— Header: the tabs of the open assets, then the asset's actions ———
+  const strip = h('div', { className: 'mesh-tabs', role: 'tablist', ariaLabel: 'Assets ouverts' });
+  strip.dataset.meshTabs = '';
+  const newTab = button('+', () => void openTab(undefined, () => { model.create(freshLabel()); return 'Nouvel asset vide.'; }), `Nouvel onglet : un asset vide (${MESH_TAB_LIMIT} onglets au plus)`, { meshNewTab: '' });
+  newTab.classList.add('mesh-tab-new');
   // Annuler / Rétablir and the way back to the room are the Lab's header (docs/41 § 3.2): the
   // atelier is a layout of the same window, its asset's history takes the header's arrows.
   const history = {
@@ -69,8 +76,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   };
   const fileInput = h('input', { type: 'file', accept: '.glb,model/gltf-binary', hidden: true });
   const header = h('header', { className: 'mesh-header' },
-    h('span', { className: 'mesh-brand', textContent: 'Asset' }), title,
-    button('Nouveau', () => void confirmLeave().then(ok => { if (ok) { model.create(); viewport.frame(); } }), 'Nouvel asset vide', { meshNew: '' }),
+    strip, newTab,
+    button('Nouveau', () => void openTab(undefined, () => { model.create(freshLabel()); return 'Nouvel asset vide.'; }), 'Nouvel asset vide, dans un nouvel onglet', { meshNew: '' }),
     button('Enregistrer', () => void save(), 'Enregistrer une révision dans « Mes créations » (Ctrl+S)', { meshSave: '' }),
     button('Publier', () => void publish(), 'Compiler et ajouter au catalogue « Mes modèles » de la salle', { meshPublish: '' }),
     button('Importer GLB', () => fileInput.click(), 'Ouvrir un GLB (Blender, autre outil) comme nouvel asset éditable', { meshImport: '' }),
@@ -117,28 +124,145 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   const inspector = mountInspector(model, { measured: () => viewport.scene.measured, publish: () => void publish(), save: () => void save() });
   const left = mountLibrary(model, library, {
     open: async id => {
-      if (!(await confirmLeave())) return;
       const record = library.get(id);
       if (!record) return;
-      model.open(record.asset);
-      model.report(`« ${record.asset.label} » ouvert (révision ${record.asset.revision}).`);
-      viewport.frame();
+      await openTab(id, () => {
+        model.open(record.asset);
+        return `« ${record.asset.label} » ouvert (révision ${record.asset.revision}).`;
+      });
     },
     reference: id => {
       const record = library.get(id);
       if (record) model.addReference(record.asset);
     },
     editModel: async (stored: StoredModel) => {
-      if (!(await confirmLeave())) return;
       await task(async () => {
         const result = await importGlb(await stored.bytes.arrayBuffer(), stored.label);
-        model.open({ ...result.asset, origin: { kind: 'model', ref: stored.id } }, false);
-        viewport.frame();
-        return [`Copie éditable de « ${stored.label} ».`, ...result.warnings].join(' ');
+        return openTab(undefined, () => {
+          model.open({ ...result.asset, origin: { kind: 'model', ref: stored.id } }, false);
+          return [`Copie éditable de « ${stored.label} ».`, ...result.warnings].join(' ');
+        });
       });
     },
     status: text => model.report(text),
+    confirm: async (title, text, yes) => await ask(dock, { title, text, choices: [{ id: 'yes', label: yes, tone: 'danger' }, { id: 'no', label: 'Annuler' }], focus: 'no' }) === 'yes',
   });
+  /** The strip of tabs: type icon, name, « • » when modified, ×. */
+  function drawTabs() {
+    const list = tabs.tabs;
+    strip.replaceChildren(...list.map((tab, index) => {
+      // An empty asset never saved has nothing to lose: no « • ».
+      const dirty = tab.dirty && (tab.asset.nodes.length > 0 || tab.asset.revision > 1);
+      const name = h('span', { className: 'mesh-tab-name', textContent: `${tab.asset.label}${tab.active ? ` · r${tab.asset.revision}` : ''}${dirty ? ' •' : ''}` });
+      if (tab.active) name.dataset.meshTitle = '';
+      const close = h('button', { type: 'button', className: 'mesh-tab-close', textContent: '×', title: dirty ? 'Fermer (modifications non enregistrées : on vous demandera quoi en faire)' : 'Fermer cet onglet' });
+      close.setAttribute('aria-label', `Fermer « ${tab.asset.label} »`);
+      close.dataset.meshTabClose = tab.key;
+      close.onclick = event => { event.stopPropagation(); void closeTab(tab.key); };
+      const element = h('div', { className: 'mesh-tab', role: 'tab', tabIndex: tab.active ? 0 : -1 }, kindIcon(assetKind(tab.asset)), name, close);
+      element.setAttribute('aria-selected', String(tab.active));
+      element.title = `${tab.asset.label} · révision ${tab.asset.revision}${dirty ? ' · modifications non enregistrées' : ''}${tab.active ? '' : ` · ${(tab.bytes / 1024 / 1024).toFixed(1)} Mio d’historique gardé`}`;
+      element.dataset.meshTab = tab.key;
+      element.dataset.dirty = String(dirty);
+      element.draggable = true;
+      element.onclick = () => switchTab(tab.key);
+      element.onauxclick = event => { if (event.button === 1) { event.preventDefault(); void closeTab(tab.key); } };
+      element.onkeydown = event => {
+        const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        event.preventDefault();
+        const next = list[(index + step + list.length) % list.length]!;
+        switchTab(next.key);
+        strip.querySelector<HTMLElement>(`[data-mesh-tab="${next.key}"]`)?.focus();
+      };
+      element.ondragstart = event => event.dataTransfer?.setData('text/x-mesh-tab', tab.key);
+      element.ondragover = event => { if (event.dataTransfer?.types.includes('text/x-mesh-tab')) event.preventDefault(); };
+      element.ondrop = event => {
+        const key = event.dataTransfer?.getData('text/x-mesh-tab');
+        if (!key) return;
+        event.preventDefault();
+        tabs.move(key, index);
+        drawTabs();
+      };
+      return element;
+    }));
+    strip.dataset.count = String(list.length);
+    newTab.disabled = false;
+    newTab.title = tabs.full ? `${MESH_TAB_LIMIT} onglets ouverts : le plus ancien non modifié sera fermé` : `Nouvel onglet : un asset vide (${MESH_TAB_LIMIT} onglets au plus)`;
+  }
+
+  /** « Nouvel asset », « Nouvel asset 2 »… : a name no open tab has. */
+  function freshLabel() {
+    const taken = new Set(tabs.tabs.map(tab => tab.asset.label));
+    let n = 1;
+    while (taken.has(n === 1 ? 'Nouvel asset' : `Nouvel asset ${n}`)) n++;
+    return n === 1 ? 'Nouvel asset' : `Nouvel asset ${n}`;
+  }
+
+  function switchTab(key: string) {
+    if (key === tabs.active) return;
+    viewport.cancel();
+    tabs.activate(key);
+    viewport.frame();
+    drawTabs();
+    model.report(`« ${model.asset.label} » repris là où vous l’aviez laissé.`);
+  }
+
+  /**
+   * Opens an asset in a tab: the tab that already holds asset `id`, else a new one (the empty tab
+   * being edited is reused), `load` putting the asset in the model. At the limit the oldest
+   * unmodified tab closes; when every tab is modified, nothing opens and the author is told.
+   */
+  async function openTab(id: string | undefined, load: () => string | undefined): Promise<string | undefined> {
+    const holding = id ? tabs.holding(id) : undefined;
+    if (holding) {
+      switchTab(holding);
+      return undefined;
+    }
+    viewport.cancel();
+    let said: string | undefined;
+    const opened = tabs.add(() => { said = load(); });
+    if (!opened) {
+      model.report(`${MESH_TAB_LIMIT} onglets ouverts, tous modifiés : enregistrez ou fermez-en un pour ouvrir un autre asset.`);
+      return undefined;
+    }
+    viewport.frame();
+    drawTabs();
+    const text = `${said ?? ''}${opened.closed ? ` (onglet « ${opened.closed.label} », non modifié, fermé : ${MESH_TAB_LIMIT} onglets au plus)` : ''}`;
+    if (text) model.report(text);
+    return text;
+  }
+
+  /** Closes a tab; modified, the author chooses first (atelier's own box, not the browser's). */
+  async function closeTab(key: string) {
+    const tab = tabs.tabs.find(item => item.key === key);
+    if (!tab) return;
+    if (tab.dirty && tab.asset.nodes.length) {
+      const answer = await ask(dock, {
+        title: 'Modifications non enregistrées',
+        text: `« ${tab.asset.label} » a des modifications non enregistrées. Que voulez-vous en faire ?`,
+        choices: [
+          { id: 'save', label: 'Enregistrer et fermer', tone: 'primary', title: 'Enregistrer une révision dans « Mes créations », puis fermer' },
+          { id: 'drop', label: 'Fermer sans enregistrer', tone: 'danger', title: 'Les modifications depuis le dernier enregistrement sont perdues' },
+          { id: 'cancel', label: 'Annuler', title: 'Garder l’onglet ouvert' },
+        ],
+        focus: 'save',
+      });
+      if (answer === 'save') {
+        if (tab.key !== tabs.active) switchTab(tab.key);
+        await save();
+        if (model.dirty) return;
+      } else if (answer === 'drop') void keeper.discard(tab.asset.id);
+      else return;
+    }
+    viewport.cancel();
+    sources.delete(tab.asset.id);
+    tabs.close(key, () => model.create());
+    viewport.frame();
+    drawTabs();
+    model.report(`Onglet « ${tab.asset.label} » fermé.`);
+  }
+
   dock.replaceChildren(header, modeBar, h('div', { className: 'mesh-body' }, left.element, center, inspector.element), h('div', { className: 'mesh-statusbar' }, status, message));
 
   function drawStatus() {
@@ -150,8 +274,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     status.dataset.triangles = String(summary.triangles);
     status.dataset.calls = String(measured.calls);
     message.textContent = model.message;
-    title.textContent = `${asset.label} · r${asset.revision}${model.dirty ? ' •' : ''}`;
-    title.title = model.dirty ? 'Modifications non enregistrées' : 'Enregistré';
+    drawTabs();
     dock.dataset.dirty = String(model.dirty);
     if (on) editor.drawHistory();
   }
@@ -213,14 +336,6 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     }
   }
 
-  async function confirmLeave() {
-    if (!model.dirty || !model.asset.nodes.length) return true;
-    const ok = window.confirm(`« ${model.asset.label} » a des modifications non enregistrées. Les abandonner ?`);
-    // Abandoned on purpose: its recovery draft goes too.
-    if (ok) void keeper.discard(model.asset.id);
-    return ok;
-  }
-
   /** The drafts left by an earlier visit (a reload, a closed tab, a crash), offered back once. */
   async function offerDrafts() {
     const list = (await (await drafts()).listDrafts()).filter(draft => {
@@ -249,11 +364,14 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       offers.hidden = !offers.childElementCount;
     }
     async function resume() {
-      if (model.asset.id !== draft.asset.id && !(await confirmLeave())) return;
-      model.open(draft.asset, false);
+      const said = `« ${draft.asset.label} » repris tel qu’il était ${today ? `à ${time}` : `le ${when.toLocaleDateString('fr-FR')}`} : Enregistrer (Ctrl+S) pour le garder.`;
+      const holding = tabs.holding(draft.asset.id);
+      if (holding) {
+        switchTab(holding);
+        model.open(draft.asset, false);
+        model.report(said);
+      } else if (!(await openTab(undefined, () => { model.open(draft.asset, false); return said; }))) return;
       drop();
-      viewport.frame();
-      model.report(`« ${draft.asset.label} » repris tel qu’il était ${today ? `à ${time}` : `le ${when.toLocaleDateString('fr-FR')}`} : Enregistrer (Ctrl+S) pour le garder.`);
     }
     return row;
   }
@@ -298,12 +416,10 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     const file = fileInput.files?.[0];
     fileInput.value = '';
     if (!file) return;
-    void confirmLeave().then(ok => {
-      if (!ok) return;
-      void task(async () => {
-        const result = await importGlb(await file.arrayBuffer(), file.name);
+    void task(async () => {
+      const result = await importGlb(await file.arrayBuffer(), file.name);
+      return openTab(undefined, () => {
         model.open(result.asset, false);
-        viewport.frame();
         return [`« ${result.asset.label} » importé${result.exact ? ' avec sa source Meshs (copie)' : ''}.`, ...result.warnings].join(' ');
       });
     });
@@ -311,7 +427,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
 
   // ——— Keyboard: the atelier's shortcuts, never the room's while it is open ———
   const keys = (event: KeyboardEvent) => {
-    if (!on || dock.hidden) return;
+    if (!on || dock.hidden || dock.querySelector('dialog[open]')) return;
     const target = event.target as HTMLElement | null;
     if (target && (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || target.isContentEditable)) return;
     if (target && target !== document.body && !dock.contains(target) && !(target instanceof HTMLCanvasElement)) return;
@@ -453,13 +569,14 @@ export function mountMeshEditor(lab: MeshEditorHost) {
    * editable copy; a kit element, an editable copy in a new asset. The room does not change until
    * the author publishes and uses the result.
    */
-  /** The room object « Ouvrir dans Meshs » came from, and the asset opened for it. */
-  let source: { entity: string; label: string; asset: string } | undefined;
+  /** The room object « Ouvrir dans Meshs » came from, per asset opened for one (one per tab). */
+  const sources = new Map<string, { entity: string; label: string }>();
   /** Publishing the asset opened from a room object draws that object with the new model (one room step). */
   function applyToSource(published: string): string {
     const room = editor.document;
-    if (!source || source.asset !== model.asset.id || !room) return '';
-    const target = room.entities.find(entity => entity.id === source!.entity);
+    const source = sources.get(model.asset.id);
+    if (!source || !room) return '';
+    const target = room.entities.find(entity => entity.id === source.entity);
     if (!target) return '';
     if (target.importedModel === published) return '';
     const entities = room.entities.map(entity => entity.id === target.id ? { ...entity, importedModel: published } : entity);
@@ -468,37 +585,57 @@ export function mountMeshEditor(lab: MeshEditorHost) {
 
   async function openEntity(entity: Entity) {
     await setOn(true);
-    if (!on || !(await confirmLeave())) return;
-    source = undefined;
+    if (!on) return;
     const name = entity.label;
-    const before = model.asset.id;
+    // The asset already opened for this object: its tab.
+    for (const [asset, source] of sources) {
+      const holding = source.entity === entity.id ? tabs.holding(asset) : undefined;
+      if (holding) {
+        switchTab(holding);
+        model.report(`« ${model.asset.label} » (déjà ouvert) : l’asset d’où vient le modèle de « ${name} ».`);
+        return;
+      }
+    }
+    const opened = (id: string | undefined, load: () => string) => openTab(id, () => {
+      const said = load();
+      sources.set(model.asset.id, { entity: entity.id, label: name });
+      return said;
+    });
     await task(async () => {
       if (entity.importedModel) {
         await library.reload();
         const source = library.list.find(record => record.asset.published.some(item => item.model === entity.importedModel));
         if (source) {
-          model.open(source.asset);
-          viewport.frame();
-          return `« ${source.asset.label} » ouvert : l’asset d’où vient le modèle de « ${name} ». Publiez-le pour mettre ce modèle à jour.`;
+          const holding = tabs.holding(source.asset.id);
+          if (holding) {
+            switchTab(holding);
+            sources.set(source.asset.id, { entity: entity.id, label: name });
+            return `« ${source.asset.label} » (déjà ouvert) : l’asset d’où vient le modèle de « ${name} ».`;
+          }
+          return opened(source.asset.id, () => {
+            model.open(source.asset);
+            return `« ${source.asset.label} » ouvert : l’asset d’où vient le modèle de « ${name} ». Publiez-le pour mettre ce modèle à jour.`;
+          });
         }
         const stored = await import('../../loading/model-store').then(module => module.listModels()).then(list => list.find(item => item.id === entity.importedModel)).catch(() => undefined);
         if (stored) {
           const result = await importGlb(await stored.bytes.arrayBuffer(), stored.label);
-          model.open({ ...result.asset, origin: { kind: 'model', ref: stored.id } }, false);
-          viewport.frame();
-          return [`Copie éditable du modèle de « ${name} » (« ${stored.label} »).`, ...result.warnings].join(' ');
+          return opened(undefined, () => {
+            model.open({ ...result.asset, origin: { kind: 'model', ref: stored.id } }, false);
+            return [`Copie éditable du modèle de « ${name} » (« ${stored.label} »).`, ...result.warnings].join(' ');
+          });
         }
       }
       const kit = kitAssetFor(entity);
       const [{ editableFromKit }, { loadKitAssets }] = await Promise.all([import('../../rendering/mesh-asset/kit-source'), import('../../rendering/kit/decor-lots')]);
       await loadKitAssets([kit]);
-      model.create(`${kitAssets[kit].label} (copie)`);
       const made = editableFromKit(kit, entity.color);
-      model.addKit(made.mesh, made.label, made.indicator);
-      viewport.frame();
-      return `Copie éditable de « ${kitAssets[kit].label} », le modèle de « ${name} ». Modifiez-la, puis « Publier » : « ${name} » prendra le nouveau modèle.`;
+      return opened(undefined, () => {
+        model.create(`${kitAssets[kit].label} (copie)`);
+        model.addKit(made.mesh, made.label, made.indicator);
+        return `Copie éditable de « ${kitAssets[kit].label} », le modèle de « ${name} ». Modifiez-la, puis « Publier » : « ${name} » prendra le nouveau modèle.`;
+      });
     });
-    if (model.asset.id !== before || entity.importedModel) source = { entity: entity.id, label: name, asset: model.asset.id };
   }
 
   return {
@@ -507,6 +644,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     setOn,
     openEntity,
     model,
+    tabs,
     /** Waits for the recovery drafts asked so far (tests). */
     drafted: () => keeper.flush(),
     dispose() {

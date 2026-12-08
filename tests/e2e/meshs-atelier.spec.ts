@@ -94,6 +94,8 @@ test('Meshs : créer, modeler, peindre, enregistrer, publier, réutiliser dans l
   const copy = mine.filter({ hasText: 'Caisse e2e copie' });
   await copy.locator('.mesh-menu summary').click();
   await copy.locator('[data-mesh-delete-asset]').click();
+  // The atelier's own box (docs/59 § 3.2), not the browser's.
+  await page.locator('[data-mesh-ask] [data-mesh-ask-choice="yes"]').click();
   await expect(mine).toHaveCount(1);
 
   // « Tester » sets the atelier aside and gives the canvas back; « Éditer » brings it back.

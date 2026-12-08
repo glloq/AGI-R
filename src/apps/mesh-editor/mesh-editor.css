@@ -18,7 +18,29 @@
 
 .mesh-header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
 .mesh-brand { font-weight: 700; color: var(--accent); }
-.mesh-title { flex: 1; min-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e3ecf1; }
+/* Tabs of the open assets (docs/59 § 3): the strip takes the free room, scrolls when too narrow. */
+.mesh-tabs { flex: 0 1 auto; min-width: 120px; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: thin; align-self: stretch; align-items: flex-end; }
+.mesh-tab { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 70px; max-width: 220px; padding: 2px 2px 2px 7px; border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0; background: #15212a; color: #b9c8d1; cursor: pointer; user-select: none; }
+.mesh-tab[aria-selected="true"] { background: #22343e; color: #e3ecf1; box-shadow: inset 0 2px 0 var(--accent); }
+.mesh-tab[data-dirty="true"] .mesh-tab-name { font-style: italic; }
+.mesh-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.mesh-tab-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mesh-dock .mesh-tab-close { min-height: 18px; padding: 0 4px; border: 0; background: none; color: var(--muted); line-height: 1; }
+.mesh-dock .mesh-tab-close:hover { color: #ffb4a8; background: #2c3b44; }
+.mesh-kind { display: inline-flex; color: var(--accent); flex: none; }
+.mesh-kind[data-mesh-kind="mechanism"] { color: #ffcf85; }
+.mesh-kind[data-mesh-kind="assembly"] { color: #8fc7ff; }
+.mesh-kind[data-mesh-kind="empty"] { color: var(--muted); }
+.mesh-dock .mesh-tab-new { min-width: 26px; font-weight: 700; margin-right: auto; }
+/* The atelier's own question box (docs/59 § 3.2). */
+.mesh-ask { max-width: 420px; padding: 14px 16px; border: 1px solid #4f8f80; border-radius: 8px; background: #16232d; color: #e3ecf1; box-shadow: 0 12px 32px #000a; }
+.mesh-ask::backdrop { background: #0008; }
+.mesh-ask h3 { margin: 0 0 6px; font-size: .9rem; color: #e3ecf1; text-transform: none; letter-spacing: 0; }
+.mesh-ask p { margin: 0 0 12px; font-size: .82rem; line-height: 1.4; }
+.mesh-ask-choices { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.mesh-ask button { padding: 4px 10px; min-height: 28px; }
+.mesh-ask button.primary { border-color: #4f8f80; color: var(--accent); }
+.mesh-ask button.danger { border-color: #8f4f4f; color: #ffb4a8; }
 .mesh-header [data-mesh-publish] { border-color: #4f8f80; color: var(--accent); }
 
 .mesh-modes { display: flex; flex-wrap: nowrap; gap: 2px; height: 32px; align-items: center; padding: 0 6px; overflow-x: auto; border-bottom: 1px solid var(--line); background: #0f1820; }

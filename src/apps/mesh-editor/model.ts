@@ -72,6 +72,25 @@ const dot3 = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const HISTORY_BUDGET = 32 * 1024 * 1024;
 const sizeOf = (asset: MeshAsset) => asset.nodes.reduce((total, node) => total + (node.mesh ? node.mesh.positions.length * 8 + node.mesh.faces.length * 150 : 96), 512);
 
+/** Undo steps and estimated bytes an inactive tab keeps (docs/59 § 3). */
+export const PARKED_STEPS = 20;
+export const PARKED_BUDGET = 4 * 1024 * 1024;
+
+/** An asset set aside in an inactive tab (`MeshEditorModel.park`). */
+export interface ParkedAsset {
+  readonly history: History<MeshAsset>;
+  readonly saved: MeshAsset | undefined;
+  readonly selection: MeshSelection;
+  readonly mode: MeshMode;
+  readonly element: ElementMode;
+  readonly hidden: ReadonlyMap<string, ReadonlySet<number>>;
+}
+
+/** The label, unsaved state and estimated memory of a parked asset. */
+export function parkedInfo(parked: ParkedAsset) {
+  return { asset: parked.history.document, dirty: parked.history.document !== parked.saved, bytes: parked.history.bytes };
+}
+
 export interface MeshEditorOptions {
   /** A fresh id for a new asset (random in the browser, fixed in tests). */
   newId(): string;
@@ -140,6 +159,41 @@ export class MeshEditorModel {
     this.savedDocument = saved ? valid : undefined;
     this.selection = EMPTY;
     this.emit('document');
+  }
+
+  /**
+   * Sets the asset being edited aside (an inactive tab, docs/59 § 3): its history, its saved state,
+   * its selection, mode and hidden faces, taken out of the model. The history keeps at most
+   * `steps` undo steps within `budget` bytes: only the active tab keeps the full one.
+   */
+  park(steps = PARKED_STEPS, budget = PARKED_BUDGET): ParkedAsset {
+    this.history.seal();
+    this.history.compact(steps, budget);
+    this.preview.clear();
+    this.clipShown = undefined;
+    return { history: this.history, saved: this.savedDocument, selection: this.selection, mode: this.mode, element: this.element, hidden: new Map(this.hidden) };
+  }
+
+  /** Takes back an asset set aside by `park`, as it was. */
+  resume(parked: ParkedAsset) {
+    this.history = parked.history;
+    this.savedDocument = parked.saved;
+    this.selection = this.prune(parked.selection);
+    this.hidden = new Map(parked.hidden);
+    const mode = this.mode !== parked.mode;
+    this.mode = parked.mode;
+    this.element = parked.element;
+    this.emit('document');
+    if (mode) this.emit('mode');
+  }
+
+  /**
+   * Starts a fresh history for another asset (a new tab): the one of the asset open until now
+   * belongs to its tab (`park` first).
+   */
+  detach() {
+    this.history = new History(this.history.document, { limit: 120, budget: HISTORY_BUDGET, sizeOf, ...(this.options.clock ? { now: this.options.clock } : {}) });
+    this.hidden = new Map();
   }
 
   create(label = 'Nouvel asset') {
