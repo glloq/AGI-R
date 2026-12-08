@@ -1,6 +1,7 @@
 import { swingBodies } from '../content/door-swing';
 import { Gripper, gripHeight } from './gripper';
 import { collisionBodies, routeBodies } from '../content/collision-bodies';
+import { ambience } from '../content/engine-settings';
 import { Consoles } from './consoles';
 import { fixedProjectorFrame, PhotoProjectors, shareProjections } from './photo-projectors';
 import { slopeFactor, TrackedDrive } from './tracked-drive';
@@ -2077,7 +2078,7 @@ export class World {
    */
   inDark() {
     const lighting = this.room.lighting;
-    if (!this.lights.length || this.body.lamp || !lighting || lighting.sun || lighting.ambient > DIM_AMBIENT) return false;
+    if (!this.lights.length || this.body.lamp || lighting.sun || ambience(lighting) > DIM_AMBIENT) return false;
     const { eye } = headSight(this.player, this.heading, this.body.head, [0, 0, 0]);
     const blocked = (start: Position, end: Position, ignore?: string) => this.obstruction(start, end, 0, ignore);
     return !this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), eye, blocked));

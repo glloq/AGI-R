@@ -1,4 +1,4 @@
-# ADR 0134 — Une barre d'ateliers, un Annuler / Rétablir, « Sélection » par défaut
+# ADR 0138 — Une barre d'ateliers, un Annuler / Rétablir, « Sélection » par défaut
 
 Date : 2026-12-08. Statut : **première version, hypothèses à valider par le concepteur**. Documents : [docs/41](../41-etude-ateliers-du-studio.md) § 2 et § 3, ADR 0070, [docs/48](../48-audit-ux-terminaux.md), [docs/53](../53-atelier-meshs.md).
 

@@ -27,6 +27,16 @@ it('compte une fois une texture partagée, et les cartes d’ombre des lumières
   const memory = estimateTextureMemory(scene);
   expect(memory.count).toBe(2);
   expect(memory.textures).toBe(Math.round(512 * 512 * 4 * 4 / 3) + 64 * 64 * 4);
-  expect(memory.shadows).toBe(1024 * 1024 * 4);
+  // Depth (4 bytes) and the one-byte colour attachment of the framebuffer; a light that does not cast counts nothing.
+  expect(memory.shadows).toBe(1024 * 1024 * 5);
+  const point = new T.PointLight();
+  point.castShadow = true;
+  point.shadow.mapSize.set(512, 512);
+  scene.add(point);
+  // Six faces for a point light.
+  expect(estimateTextureMemory(scene).shadows).toBe(1024 * 1024 * 5 + 6 * 512 * 512 * 5);
+  // A casting light that is hidden and never cast holds no map (projection spots at rest).
+  point.visible = false;
+  expect(estimateTextureMemory(scene).shadows).toBe(1024 * 1024 * 5);
   expect(memory.total).toBeLessThan(TEXTURE_BUDGET_BYTES);
 });

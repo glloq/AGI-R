@@ -1,0 +1,156 @@
+{
+ "label": "x-repos",
+ "date": "2026-12-07T16:29:02.105Z",
+ "commit": "dd3084f",
+ "build": "production",
+ "qualification": "NON QUALIFIÉ (conteneur, sans tête)",
+ "rows": [
+  {
+   "scene": "reveil",
+   "profile": "normal",
+   "seconds": 10.04,
+   "renderState": [
+    "idle",
+    "idle"
+   ],
+   "ticks": 304,
+   "scriptMsPerSecond": 10.472,
+   "gcMsPerSecond": 0.088,
+   "nativeMsPerSecond": 17.794,
+   "canvasMutationsPerSecond": 22.3,
+   "frameCallbacksPerSecond": 33.1,
+   "top": [
+    {
+     "name": "Xn session--kujm-5W.js:37",
+     "msPerSecond": 1.478
+    },
+    {
+     "name": "requestAnimationFrame :0",
+     "msPerSecond": 1.236
+    },
+    {
+     "name": "K session--kujm-5W.js:37",
+     "msPerSecond": 0.884
+    },
+    {
+     "name": "(anonyme) session--kujm-5W.js:37",
+     "msPerSecond": 0.822
+    },
+    {
+     "name": "Un session--kujm-5W.js:37",
+     "msPerSecond": 0.554
+    },
+    {
+     "name": "step world-D4XDItjG.js:1",
+     "msPerSecond": 0.464
+    },
+    {
+     "name": "driveStep world-D4XDItjG.js:1",
+     "msPerSecond": 0.428
+    },
+    {
+     "name": "setTimeout :0",
+     "msPerSecond": 0.307
+    }
+   ]
+  },
+  {
+   "scene": "bureaux",
+   "profile": "normal",
+   "seconds": 10.06,
+   "renderState": [
+    "idle",
+    "idle"
+   ],
+   "ticks": 302,
+   "scriptMsPerSecond": 10.703,
+   "gcMsPerSecond": 0.217,
+   "nativeMsPerSecond": 13.721,
+   "canvasMutationsPerSecond": 22,
+   "frameCallbacksPerSecond": 31.4,
+   "top": [
+    {
+     "name": "Xn session--kujm-5W.js:37",
+     "msPerSecond": 1.623
+    },
+    {
+     "name": "requestAnimationFrame :0",
+     "msPerSecond": 0.95
+    },
+    {
+     "name": "l mesh-registry-Cmnj_3fd.js:1",
+     "msPerSecond": 0.902
+    },
+    {
+     "name": "(anonyme) session--kujm-5W.js:37",
+     "msPerSecond": 0.785
+    },
+    {
+     "name": "K session--kujm-5W.js:37",
+     "msPerSecond": 0.737
+    },
+    {
+     "name": "step world-D4XDItjG.js:1",
+     "msPerSecond": 0.466
+    },
+    {
+     "name": "Un session--kujm-5W.js:37",
+     "msPerSecond": 0.389
+    },
+    {
+     "name": "driveStep world-D4XDItjG.js:1",
+     "msPerSecond": 0.371
+    }
+   ]
+  },
+  {
+   "scene": "galerie-kit",
+   "profile": "normal",
+   "seconds": 10.05,
+   "renderState": [
+    "idle",
+    "idle"
+   ],
+   "ticks": 302,
+   "scriptMsPerSecond": 8.907,
+   "gcMsPerSecond": 0.037,
+   "nativeMsPerSecond": 12.462,
+   "canvasMutationsPerSecond": 21.9,
+   "frameCallbacksPerSecond": 30.5,
+   "top": [
+    {
+     "name": "Xn session--kujm-5W.js:37",
+     "msPerSecond": 1.397
+    },
+    {
+     "name": "requestAnimationFrame :0",
+     "msPerSecond": 1.014
+    },
+    {
+     "name": "K session--kujm-5W.js:37",
+     "msPerSecond": 0.859
+    },
+    {
+     "name": "(anonyme) session--kujm-5W.js:37",
+     "msPerSecond": 0.592
+    },
+    {
+     "name": "(anonyme) :15",
+     "msPerSecond": 0.437
+    },
+    {
+     "name": "step world-D4XDItjG.js:1",
+     "msPerSecond": 0.409
+    },
+    {
+     "name": "Un session--kujm-5W.js:37",
+     "msPerSecond": 0.297
+    },
+    {
+     "name": "driveStep world-D4XDItjG.js:1",
+     "msPerSecond": 0.295
+    }
+   ]
+  }
+ ]
+}

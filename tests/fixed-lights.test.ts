@@ -105,7 +105,7 @@ describe('chemin fixe : correctif des matériaux éclairés', () => {
     expect(shader.vertexShader).toContain('for ( int i = 0; i < agiFixedCount; i ++ )');
     expect(shader.fragmentShader).toContain('reflectedLight.directDiffuse += vAgiFixed * BRDF_Lambert( material.diffuseColor );\n#include <lights_fragment_maps>');
     // One program for the patched materials, another for the others.
-    expect(material.customProgramCacheKey()).toContain('agi-fixed-lights');
+    expect(material.customProgramCacheKey()).toContain('agiFixedLights');
     // Nothing per pixel but the sum: no lamp loop in the fragment shader.
     expect(shader.fragmentShader).not.toContain('agiFixedCount');
   });

@@ -1,0 +1,12 @@
+{
+ "rooms": 7,
+ "signatureChars": 5794,
+ "medianMs": {
+  "whole": 0.0732540000001336,
+  "snapshot": 0.05342900000005102,
+  "stringify": 0.019561000000066997,
+  "activeRoomOnly": 0.011683000000175525
+ },
+ "maxMs": 2.522226000000046,
+ "perSecondMs": 0.1465080000002672
+}

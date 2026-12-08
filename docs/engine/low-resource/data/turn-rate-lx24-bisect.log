@@ -1,0 +1,189 @@
+# Bissection du coût de LX-24 (robot qui tourne, lampe éteinte sauf mention ; images par seconde, deux passes de 10 s)
+# head = 5863c96 ; g1 = version 1 ; h1 = version 2 (AGI_ROOMS, halo sans racine) ; va = h1 avec les anciennes lampes ; vb = h1 sans les lignes de la pièce sombre ; i1 = version 3 (bit de grille sans branchement, AGI_DARK) ; j1 = version 4 retenue (rectangles) ; sans-sombre = vb
+## version 1 (g1) contre head
+avant plateformes sans lampe 17.2 17.6 [ombres 0,1,1]
+avant reveil sans lampe 19.8 20.0 [ombres 0,0,1]
+avant laboratoire sans lampe 11.2 11.6 [ombres 2,0,0]
+avant hauteurs sans lampe 17.5 17.6 [ombres 0,1,1]
+apres plateformes sans lampe 20.1 20.2 [ombres 0,0,1]
+apres reveil sans lampe 18.9 19.1 [ombres 0,0,1]
+apres laboratoire sans lampe 12.4 12.9 [ombres 2,0,0]
+apres hauteurs sans lampe 15.5 15.6 [ombres 0,1,1]
+avant lampe lampe 17.7 17.9 [ombres 1,0,1]
+avant reveil lampe 15.4 15.7 [ombres 0,0,1]
+apres lampe lampe 16.2 16.7 [ombres 1,0,1]
+apres reveil lampe 14.8 14.7 [ombres 0,0,1]
+avant plateformes sans lampe 16.8 17.3 [ombres 0,1,1]
+avant reveil sans lampe 19.8 20.0 [ombres 0,0,1]
+avant laboratoire sans lampe 11.8 12.2 [ombres 2,0,0]
+avant hauteurs sans lampe 17.7 18.1 [ombres 0,1,1]
+apres plateformes sans lampe 20.2 20.3 [ombres 0,0,1]
+apres reveil sans lampe 18.8 19.1 [ombres 0,0,1]
+apres laboratoire sans lampe 12.7 12.7 [ombres 2,0,0]
+apres hauteurs sans lampe 16.6 17.2 [ombres 0,1,1]
+avant lampe lampe 17.9 18.5 [ombres 1,0,1]
+avant reveil lampe 16.0 16.4 [ombres 0,0,1]
+apres lampe lampe 16.5 16.8 [ombres 1,0,1]
+apres reveil lampe 14.1 14.2 [ombres 0,0,1]
+## version 2 (h1) contre head
+avant hauteurs sans lampe 16.1 16.9 [ombres 0,1,1]
+avant reveil sans lampe 19.7 20.0 [ombres 0,0,1]
+avant kit sans lampe 19.4 20.1 [ombres 0,0,1]
+apres hauteurs sans lampe 17.6 17.8 [ombres 0,1,1]
+apres reveil sans lampe 18.8 19.0 [ombres 0,0,1]
+apres kit sans lampe 18.1 18.2 [ombres 0,0,1]
+avant lampe lampe 17.7 18.7 [ombres 1,0,1]
+avant reveil lampe 16.2 16.3 [ombres 0,0,1]
+apres lampe lampe 17.8 17.9 [ombres 1,0,1]
+apres reveil lampe 15.0 15.2 [ombres 0,0,1]
+avant hauteurs sans lampe 17.6 17.6 [ombres 0,1,1]
+avant reveil sans lampe 19.1 20.0 [ombres 0,0,1]
+avant kit sans lampe 19.3 19.8 [ombres 0,0,1]
+apres hauteurs sans lampe 17.3 17.5 [ombres 0,1,1]
+apres reveil sans lampe 18.2 18.6 [ombres 0,0,1]
+apres kit sans lampe 17.4 17.8 [ombres 0,0,1]
+avant lampe lampe 17.2 18.1 [ombres 1,0,1]
+avant reveil lampe 15.9 16.3 [ombres 0,0,1]
+apres lampe lampe 17.4 17.9 [ombres 1,0,1]
+apres reveil lampe 14.3 14.7 [ombres 0,0,1]
+## h1, anciennes lampes (va), sans pièce sombre (vb)
+head reveil sans lampe 19.5 19.6 [ombres 0,0,1]
+head kit sans lampe 19.3 19.9 [ombres 0,0,1]
+h1 reveil sans lampe 18.6 18.8 [ombres 0,0,1]
+h1 kit sans lampe 17.8 17.7 [ombres 0,0,1]
+va reveil sans lampe 18.4 19.0 [ombres 0,0,1]
+va kit sans lampe 17.6 18.4 [ombres 0,0,1]
+vb reveil sans lampe 19.9 20.1 [ombres 0,0,1]
+vb kit sans lampe 19.4 19.9 [ombres 0,0,1]
+head reveil sans lampe 20.0 20.0 [ombres 0,0,1]
+head kit sans lampe 19.5 20.0 [ombres 0,0,1]
+h1 reveil sans lampe 18.7 18.7 [ombres 0,0,1]
+h1 kit sans lampe 17.3 18.1 [ombres 0,0,1]
+va reveil sans lampe 18.5 18.6 [ombres 0,0,1]
+va kit sans lampe 17.6 18.0 [ombres 0,0,1]
+vb reveil sans lampe 19.7 20.0 [ombres 0,0,1]
+vb kit sans lampe 19.5 19.8 [ombres 0,0,1]
+## version 3 (i1) contre head
+avant reveil sans lampe 19.3 19.4 [ombres 0,0,1]
+avant kit sans lampe 18.8 19.4 [ombres 0,0,1]
+avant hauteurs sans lampe 17.1 17.1 [ombres 0,1,1]
+avant hangar sans lampe 18.2 18.6 [ombres 0,0,1]
+apres reveil sans lampe 18.2 18.6 [ombres 0,0,1]
+apres kit sans lampe 19.2 19.5 [ombres 0,0,1]
+apres hauteurs sans lampe 17.3 17.6 [ombres 0,1,1]
+apres hangar sans lampe 15.7 15.3 [ombres 0,0,1]
+avant lampe lampe 16.8 17.3 [ombres 1,0,1]
+avant reveil lampe 15.1 15.5 [ombres 0,0,1]
+apres lampe lampe 16.7 16.8 [ombres 1,0,1]
+apres reveil lampe 13.9 14.1 [ombres 0,0,1]
+avant reveil sans lampe 17.5 19.4 [ombres 0,0,1]
+avant kit sans lampe 17.8 18.3 [ombres 0,0,1]
+avant hauteurs sans lampe 15.7 16.9 [ombres 0,1,1]
+avant hangar sans lampe 18.5 19.0 [ombres 0,0,1]
+apres reveil sans lampe 18.7 19.1 [ombres 0,0,1]
+apres kit sans lampe 19.1 19.7 [ombres 0,0,1]
+apres hauteurs sans lampe 17.1 16.8 [ombres 0,1,1]
+apres hangar sans lampe 16.4 16.9 [ombres 0,0,1]
+avant lampe lampe 17.7 18.6 [ombres 1,0,1]
+avant reveil lampe 15.3 16.0 [ombres 0,0,1]
+apres lampe lampe 17.4 18.0 [ombres 1,0,1]
+apres reveil lampe 15.4 15.7 [ombres 0,0,1]
+avant reveil sans lampe 19.7 20.0 [ombres 0,0,1]
+avant kit sans lampe 18.8 18.0 [ombres 0,0,1]
+avant hauteurs sans lampe 16.4 17.0 [ombres 0,1,1]
+avant hangar sans lampe 18.2 18.6 [ombres 0,0,1]
+apres reveil sans lampe 17.5 17.9 [ombres 0,0,1]
+apres kit sans lampe 18.7 19.6 [ombres 0,0,1]
+apres hauteurs sans lampe 16.5 16.9 [ombres 0,1,1]
+apres hangar sans lampe 15.6 15.4 [ombres 0,0,1]
+avant lampe lampe 17.2 18.0 [ombres 1,0,1]
+avant reveil lampe 14.9 15.1 [ombres 0,0,1]
+apres lampe lampe 17.5 17.3 [ombres 1,0,1]
+apres reveil lampe 15.4 15.5 [ombres 0,0,1]
+## hangar et réveil lampe allumée : head, i1, va, vb
+head hangar sans lampe 18.6 18.9 [ombres 0,0,1]
+head reveil lampe 15.5 15.2 [ombres 0,0,1]
+i1 hangar sans lampe 16.2 16.9 [ombres 0,0,1]
+i1 reveil lampe 15.1 15.3 [ombres 0,0,1]
+va hangar sans lampe 15.1 17.0 [ombres 0,0,1]
+va reveil lampe 14.7 15.2 [ombres 0,0,1]
+vb hangar sans lampe 17.9 18.2 [ombres 0,0,1]
+vb reveil lampe 13.8 14.6 [ombres 0,0,1]
+head hangar sans lampe 18.0 18.0 [ombres 0,0,1]
+head reveil lampe 13.8 14.1 [ombres 0,0,1]
+i1 hangar sans lampe 14.7 15.8 [ombres 0,0,1]
+i1 reveil lampe 14.6 15.3 [ombres 0,0,1]
+va hangar sans lampe 16.5 16.8 [ombres 0,0,1]
+va reveil lampe 14.7 14.8 [ombres 0,0,1]
+vb hangar sans lampe 17.4 17.7 [ombres 0,0,1]
+vb reveil lampe 14.4 15.3 [ombres 0,0,1]
+## version 4 (j1) contre head et vb
+avant hangar sans lampe 18.1 19.0 [ombres 0,0,1]
+avant reveil sans lampe 19.6 19.6 [ombres 0,0,1]
+apres hangar sans lampe 16.4 16.9 [ombres 0,0,1]
+apres reveil sans lampe 18.4 18.9 [ombres 0,0,1]
+sans-sombre hangar sans lampe 18.3 18.4 [ombres 0,0,1]
+sans-sombre reveil sans lampe 18.1 18.0 [ombres 0,0,1]
+avant hangar sans lampe 15.3 17.3 [ombres 0,0,1]
+avant reveil sans lampe 18.3 18.6 [ombres 0,0,1]
+apres hangar sans lampe 14.6 16.0 [ombres 0,0,1]
+apres reveil sans lampe 16.8 17.8 [ombres 0,0,1]
+sans-sombre hangar sans lampe 18.4 18.5 [ombres 0,0,1]
+sans-sombre reveil sans lampe 19.5 19.4 [ombres 0,0,1]
+avant hangar sans lampe 17.8 18.6 [ombres 0,0,1]
+avant reveil sans lampe 18.9 19.8 [ombres 0,0,1]
+apres hangar sans lampe 16.4 17.5 [ombres 0,0,1]
+apres reveil sans lampe 18.2 18.9 [ombres 0,0,1]
+sans-sombre hangar sans lampe 18.5 18.6 [ombres 0,0,1]
+sans-sombre reveil sans lampe 19.5 20.0 [ombres 0,0,1]
+## banc B01–B06 en Éco, version 1 (g1) contre head : plafond de 20 images par seconde partout
+# bench-u-base-eco-a
+B01 eco     19.97 img/s · p95 50.1 ms · CPU p50 1.5 ms · 
+B02 eco        20 img/s · p95 50.1 ms · CPU p50 1.2 ms · 
+B03 eco      19.9 img/s · p95 50.1 ms · CPU p50 1.6 ms · 
+B04 eco        20 img/s · p95 50.1 ms · CPU p50 1.2 ms · 
+B05 eco        20 img/s · p95 50.1 ms · CPU p50 1.3 ms · 
+B06 eco        20 img/s · p95 50.1 ms · CPU p50 1.4 ms · 
+# bench-u-new-eco-a
+B01 eco        20 img/s · p95 50.1 ms · CPU p50 1.6 ms · 
+B02 eco     19.97 img/s · p95 50.1 ms · CPU p50 1.3 ms · 
+B03 eco      19.9 img/s · p95 50.1 ms · CPU p50 1.7 ms · 
+B04 eco        20 img/s · p95 50.1 ms · CPU p50 1.3 ms · 
+B05 eco     19.97 img/s · p95 66.6 ms · CPU p50 1.4 ms · 
+B06 eco        20 img/s · p95 50.1 ms · CPU p50 1.4 ms · 
+# bench-u-base-eco-b
+B01 eco        20 img/s · p95 50.1 ms · CPU p50 1.9 ms · 
+B02 eco        20 img/s · p95 50.1 ms · CPU p50 1.4 ms · 
+B03 eco      19.8 img/s · p95 50.1 ms · CPU p50 1.9 ms · 
+B04 eco        20 img/s · p95 50.1 ms · CPU p50 1.3 ms · 
+B05 eco     20.06 img/s · p95 50.1 ms · CPU p50 1.5 ms · 
+B06 eco        20 img/s · p95 50.1 ms · CPU p50 1.3 ms · 
+## banc B01–B06 en Normal, version 1 (g1) contre head
+# bench-u-base-normal-a
+B01 normal  19.67 img/s · p95 66.6 ms · CPU p50 1.5 ms · 
+B02 normal  17.67 img/s · p95 66.7 ms · CPU p50 1.4 ms · 
+B03 normal  15.72 img/s · p95 83.4 ms · CPU p50 1.7 ms · 
+B04 normal  13.65 img/s · p95 100 ms · CPU p50 1.4 ms · 6
+B05 normal  14.36 img/s · p95 83.4 ms · CPU p50 1.5 ms · 
+B06 normal  18.01 img/s · p95 66.7 ms · CPU p50 1.3 ms · 
+# bench-u-new-normal-a
+B01 normal  16.48 img/s · p95 66.8 ms · CPU p50 1.6 ms · 
+B02 normal  16.46 img/s · p95 83.3 ms · CPU p50 1.5 ms · 
+B03 normal  14.33 img/s · p95 100 ms · CPU p50 1.5 ms · 9
+B04 normal  16.89 img/s · p95 83.3 ms · CPU p50 1.2 ms · 
+B05 normal  16.19 img/s · p95 83.4 ms · CPU p50 1.3 ms · 
+B06 normal  17.19 img/s · p95 66.7 ms · CPU p50 1.2 ms · 
+# bench-u-base-normal-b
+B01 normal  18.97 img/s · p95 66.7 ms · CPU p50 1.6 ms · 
+B02 normal   17.3 img/s · p95 66.8 ms · CPU p50 1.4 ms · 
+B03 normal   14.7 img/s · p95 100 ms · CPU p50 1.7 ms · 9
+B04 normal  13.85 img/s · p95 100 ms · CPU p50 1.3 ms · 6
+B05 normal  15.07 img/s · p95 83.4 ms · CPU p50 1.4 ms · 
+B06 normal  18.44 img/s · p95 66.7 ms · CPU p50 1.3 ms · 
+# bench-u-new-normal-b
+B01 normal  16.87 img/s · p95 66.8 ms · CPU p50 1.5 ms · 
+B02 normal  16.43 img/s · p95 83.2 ms · CPU p50 1.4 ms · 
+B03 normal  14.15 img/s · p95 100 ms · CPU p50 1.6 ms · 9
+B04 normal  16.72 img/s · p95 83.4 ms · CPU p50 1.3 ms · 
+B05 normal  14.77 img/s · p95 99.9 ms · CPU p50 1.5 ms · 
+B06 normal   14.7 img/s · p95 83.4 ms · CPU p50 1.5 ms · 

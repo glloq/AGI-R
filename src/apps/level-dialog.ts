@@ -328,7 +328,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       field('Veilleuse des commandes', el('span', { className: 'inline' }, glow, ' ', shown)),
       hint(dark
         ? 'Lueur du témoin éteint des commandes que le robot actionne (interrupteurs, boutons, terminaux, serrures) : on les trouve dans le noir. 0 : aucune. Les marquages et les indices ne luisent jamais.'
-        : 'Sans effet ici : la veilleuse ne s’allume que dans une salle sombre (sans soleil, ambiance sous 0,4).'),
+        : 'Sans effet ici : la veilleuse ne s’allume que dans une salle sombre (sans soleil, ambiance et soleils d’ambiance sous 0,4 au total).'),
       el('label', { className: 'inline' }, blink, ' Un bouton temporisé clignote tant que son délai court'),
       hint('Une fois par seconde, tous ensemble. Fixe avec « animations réduites ».'),
       swatches);

@@ -14,7 +14,7 @@ export function moodRoom(): Room {
   return roomSchema.parse({
     ...shell,
     spawn: [-1.5, 0.5, -1.3],
-    lighting: { ambient: 1.1, sun: true },
+    lighting: { ambient: 1.1, sun: false, fill: { intensity: 1.09, color: '#fff1db', azimuth: 15, elevation: 35 } },
     settings: { idleReactions: { enabled: true, delay: 10 } },
     entities: [
       ...shell.entities,

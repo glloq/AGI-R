@@ -9,7 +9,7 @@ import type { Entity } from './room';
  */
 
 /** Dim room: projected light reads better when the ambient light stays low. */
-const dim = { ambient: 0.5, ambientColor: '#e8f8ff', sun: true, key: { intensity: 0.8, color: '#fff1db', azimuth: -38.7, elevation: 51.3 } };
+const dim = { ambient: 0.5, ambientColor: '#e8f8ff', sun: false, fill: { intensity: 0.36, color: '#fff1db', azimuth: 15, elevation: 35 } };
 
 const floppy = (id: string, label: string, position: Entity['position'], disk: Record<string, unknown>) => ({
   id, label, position, size: [0.12, 0.02, 0.12], color: '#d83a3a', solid: false,

@@ -14,6 +14,7 @@
 import { chromium } from '@playwright/test';
 import { execSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { fixedResolution } from './fixed-resolution.mjs';
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -42,6 +43,7 @@ for (let attempt = 0; ; attempt++) {
 }
 
 const browser = await chromium.launch({ executablePath: process.env.AGI_R_CHROMIUM || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+fixedResolution(browser);
 const rows = [];
 try {
   for (const scene of scenes) {

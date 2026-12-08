@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { shadowMapBytes } from '../core/graphics-profiles';
 
 /** Budget of resident textures in the normal profile (docs/03-performance.md). */
 export const TEXTURE_BUDGET_BYTES = 128 * 1024 * 1024;
@@ -35,10 +36,11 @@ export function estimateTextureMemory(root: T.Object3D) {
   let shadows = 0;
   root.traverse(object => {
     const light = object as T.Light & { shadow?: T.LightShadow };
-    if (light.isLight && light.castShadow && light.shadow) {
+    // A shadow map exists once its light has cast (or is about to: casting and visible).
+    if (light.isLight && light.shadow && (light.shadow.map || (light.castShadow && light.visible))) {
       const { width, height } = light.shadow.mapSize;
-      // A depth map, plus a colour target for the point light cube (6 faces in one atlas).
-      shadows += width * height * 4 * ((light as T.PointLight).isPointLight ? 2 : 1);
+      // Depth and the colour attachment (shadow-target.ts); six faces for a point light.
+      shadows += Math.round(shadowMapBytes(Math.sqrt(width * height), (light as T.PointLight).isPointLight === true));
     }
     const material = (object as T.Mesh).material;
     if (!material) return;

@@ -1,0 +1,2609 @@
+{
+ "label": "main-3078b73",
+ "commit": "3078b73",
+ "bd": "défaut",
+ "query": "",
+ "viewport": "1280×720",
+ "rows": [
+  {
+   "scene": "reveil",
+   "profile": "eco",
+   "heap": {
+    "usedSize": 12141180,
+    "totalSize": 13176832,
+    "embedderHeapUsedSize": 2767240,
+    "backingStorageSize": 2891982
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "802×399",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 2559984,
+      "textures": {
+       "count": 14,
+       "bytes": 3951548,
+       "groups": [
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 4,
+         "bytes": 1398096
+        },
+        {
+         "label": "512×372 SRGB8_ALPHA8 10 niveaux",
+         "count": 1,
+         "bytes": 1015564
+        },
+        {
+         "label": "512×315 SRGB8_ALPHA8 10 niveaux",
+         "count": 1,
+         "bytes": 858988
+        },
+        {
+         "label": "512×228 SRGB8_ALPHA8 10 niveaux",
+         "count": 1,
+         "bytes": 622396
+        },
+        {
+         "label": "280×120 R8",
+         "count": 1,
+         "bytes": 33600
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 107,
+       "bytes": 637456
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 12,
+     "bytes": 3883008,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 7,
+       "bytes": 1835008
+      },
+      {
+       "size": "512×372",
+       "count": 1,
+       "bytes": 761856
+      },
+      {
+       "size": "512×315",
+       "count": 1,
+       "bytes": 645120
+      },
+      {
+       "size": "512×228",
+       "count": 1,
+       "bytes": 466944
+      },
+      {
+       "size": "256×154",
+       "count": 1,
+       "bytes": 157696
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 4589004
+   },
+   "shadowLights": "0,0,0",
+   "shadowFilter": "fast",
+   "outline": "21"
+  },
+  {
+   "scene": "reveil",
+   "profile": "normal",
+   "heap": {
+    "usedSize": 12195812,
+    "totalSize": 13176832,
+    "embedderHeapUsedSize": 2822504,
+    "backingStorageSize": 2891966
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "1234×614",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 6061408,
+      "textures": {
+       "count": 14,
+       "bytes": 3951548,
+       "groups": [
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 4,
+         "bytes": 1398096
+        },
+        {
+         "label": "512×372 SRGB8_ALPHA8 10 niveaux",
+         "count": 1,
+         "bytes": 1015564
+        },
+        {
+         "label": "512×315 SRGB8_ALPHA8 10 niveaux",
+         "count": 1,
+         "bytes": 858988
+        },
+        {
+         "label": "512×228 SRGB8_ALPHA8 10 niveaux",
+         "count": 1,
+         "bytes": 622396
+        },
+        {
+         "label": "280×120 R8",
+         "count": 1,
+         "bytes": 33600
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 107,
+       "bytes": 637456
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 12,
+     "bytes": 3883008,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 7,
+       "bytes": 1835008
+      },
+      {
+       "size": "512×372",
+       "count": 1,
+       "bytes": 761856
+      },
+      {
+       "size": "512×315",
+       "count": 1,
+       "bytes": 645120
+      },
+      {
+       "size": "512×228",
+       "count": 1,
+       "bytes": 466944
+      },
+      {
+       "size": "256×154",
+       "count": 1,
+       "bytes": 157696
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 4589004
+   },
+   "shadowLights": "0,0,1",
+   "shadowFilter": "fast",
+   "outline": "21"
+  },
+  {
+   "scene": "reveil",
+   "profile": "fluid",
+   "heap": {
+    "usedSize": 12415504,
+    "totalSize": 13438976,
+    "embedderHeapUsedSize": 2881360,
+    "backingStorageSize": 2393023
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "1234×614",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 6061408,
+      "textures": {
+       "count": 15,
+       "bytes": 8144828,
+       "groups": [
+        {
+         "label": "256×256 RGBA16F cube",
+         "count": 1,
+         "bytes": 4193280
+        },
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 4,
+         "bytes": 1398096
+        },
+        {
+         "label": "512×372 SRGB8_ALPHA8 10 niveaux",
+         "count": 1,
+         "bytes": 1015564
+        },
+        {
+         "label": "512×315 SRGB8_ALPHA8 10 niveaux",
+         "count": 1,
+         "bytes": 858988
+        },
+        {
+         "label": "512×228 SRGB8_ALPHA8 10 niveaux",
+         "count": 1,
+         "bytes": 622396
+        },
+        {
+         "label": "280×120 R8",
+         "count": 1,
+         "bytes": 33600
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 100,
+       "bytes": 215740
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 12,
+     "bytes": 3883008,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 7,
+       "bytes": 1835008
+      },
+      {
+       "size": "512×372",
+       "count": 1,
+       "bytes": 761856
+      },
+      {
+       "size": "512×315",
+       "count": 1,
+       "bytes": 645120
+      },
+      {
+       "size": "512×228",
+       "count": 1,
+       "bytes": 466944
+      },
+      {
+       "size": "256×154",
+       "count": 1,
+       "bytes": 157696
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 13972330
+   },
+   "shadowLights": "0,0,1",
+   "shadowFilter": "soft",
+   "outline": "21"
+  },
+  {
+   "scene": "bureaux",
+   "profile": "eco",
+   "heap": {
+    "usedSize": 12801000,
+    "totalSize": 13438976,
+    "embedderHeapUsedSize": 2328968,
+    "backingStorageSize": 4525549
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "802×399",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 2559984,
+      "textures": {
+       "count": 14,
+       "bytes": 2544372,
+       "groups": [
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 7,
+         "bytes": 2446668
+        },
+        {
+         "label": "340×220 R8",
+         "count": 1,
+         "bytes": 74800
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 127,
+       "bytes": 2055731
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 14,
+     "bytes": 5627904,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 11,
+       "bytes": 2883584
+      },
+      {
+       "size": "1024×410",
+       "count": 1,
+       "bytes": 1679360
+      },
+      {
+       "size": "512×512",
+       "count": 1,
+       "bytes": 1048576
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 4600103
+   },
+   "shadowLights": "0,0,0",
+   "shadowFilter": "fast",
+   "outline": "36"
+  },
+  {
+   "scene": "bureaux",
+   "profile": "normal",
+   "heap": {
+    "usedSize": 12859768,
+    "totalSize": 13176832,
+    "embedderHeapUsedSize": 2325024,
+    "backingStorageSize": 4525535
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "1234×614",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 6061408,
+      "textures": {
+       "count": 14,
+       "bytes": 2544372,
+       "groups": [
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 7,
+         "bytes": 2446668
+        },
+        {
+         "label": "340×220 R8",
+         "count": 1,
+         "bytes": 74800
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 127,
+       "bytes": 2055731
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 14,
+     "bytes": 5627904,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 11,
+       "bytes": 2883584
+      },
+      {
+       "size": "1024×410",
+       "count": 1,
+       "bytes": 1679360
+      },
+      {
+       "size": "512×512",
+       "count": 1,
+       "bytes": 1048576
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 4600103
+   },
+   "shadowLights": "0,0,1",
+   "shadowFilter": "fast",
+   "outline": "36"
+  },
+  {
+   "scene": "bureaux",
+   "profile": "fluid",
+   "heap": {
+    "usedSize": 13007480,
+    "totalSize": 14225408,
+    "embedderHeapUsedSize": 2595792,
+    "backingStorageSize": 4525612
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "1234×614",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 6061408,
+      "textures": {
+       "count": 15,
+       "bytes": 6737652,
+       "groups": [
+        {
+         "label": "256×256 RGBA16F cube",
+         "count": 1,
+         "bytes": 4193280
+        },
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 7,
+         "bytes": 2446668
+        },
+        {
+         "label": "340×220 R8",
+         "count": 1,
+         "bytes": 74800
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 128,
+       "bytes": 2056115
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 14,
+     "bytes": 5627904,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 11,
+       "bytes": 2883584
+      },
+      {
+       "size": "1024×410",
+       "count": 1,
+       "bytes": 1679360
+      },
+      {
+       "size": "512×512",
+       "count": 1,
+       "bytes": 1048576
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 14562423
+   },
+   "shadowLights": "0,0,1",
+   "shadowFilter": "soft",
+   "outline": "36"
+  },
+  {
+   "scene": "laboratoire",
+   "profile": "eco",
+   "heap": {
+    "usedSize": 12835380,
+    "totalSize": 13701120,
+    "embedderHeapUsedSize": 2276792,
+    "backingStorageSize": 3168818
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "802×399",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 2559984,
+      "textures": {
+       "count": 17,
+       "bytes": 6252992,
+       "groups": [
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 7,
+         "bytes": 2446668
+        },
+        {
+         "label": "256×256 RGBA8 cube",
+         "count": 1,
+         "bytes": 1572864
+        },
+        {
+         "label": "256×256 DEPTH_COMPONENT24 cube",
+         "count": 1,
+         "bytes": 1572864
+        },
+        {
+         "label": "512×216 SRGB8_ALPHA8 10 niveaux",
+         "count": 1,
+         "bytes": 589692
+        },
+        {
+         "label": "300×160 R8",
+         "count": 1,
+         "bytes": 48000
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 153,
+       "bytes": 998840
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 9,
+     "bytes": 2293760,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 7,
+       "bytes": 1835008
+      },
+      {
+       "size": "512×216",
+       "count": 1,
+       "bytes": 442368
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 29271928
+   },
+   "shadowLights": "1,0,0",
+   "shadowFilter": "fast",
+   "outline": "26"
+  },
+  {
+   "scene": "laboratoire",
+   "profile": "normal",
+   "heap": {
+    "usedSize": 12772716,
+    "totalSize": 13701120,
+    "embedderHeapUsedSize": 2559984,
+    "backingStorageSize": 3168743
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "1234×614",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 6061408,
+      "textures": {
+       "count": 19,
+       "bytes": 28273088,
+       "groups": [
+        {
+         "label": "512×512 RGBA8 cube",
+         "count": 2,
+         "bytes": 12582912
+        },
+        {
+         "label": "512×512 DEPTH_COMPONENT24 cube",
+         "count": 2,
+         "bytes": 12582912
+        },
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 7,
+         "bytes": 2446668
+        },
+        {
+         "label": "512×216 SRGB8_ALPHA8 10 niveaux",
+         "count": 1,
+         "bytes": 589692
+        },
+        {
+         "label": "300×160 R8",
+         "count": 1,
+         "bytes": 48000
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 153,
+       "bytes": 998840
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 9,
+     "bytes": 2293760,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 7,
+       "bytes": 1835008
+      },
+      {
+       "size": "512×216",
+       "count": 1,
+       "bytes": 442368
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 29271928
+   },
+   "shadowLights": "2,0,0",
+   "shadowFilter": "fast",
+   "outline": "26"
+  },
+  {
+   "scene": "laboratoire",
+   "profile": "fluid",
+   "heap": {
+    "usedSize": 12969156,
+    "totalSize": 13963264,
+    "embedderHeapUsedSize": 2446624,
+    "backingStorageSize": 3168872
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "1234×614",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 6061408,
+      "textures": {
+       "count": 20,
+       "bytes": 32466368,
+       "groups": [
+        {
+         "label": "512×512 RGBA8 cube",
+         "count": 2,
+         "bytes": 12582912
+        },
+        {
+         "label": "512×512 DEPTH_COMPONENT24 cube",
+         "count": 2,
+         "bytes": 12582912
+        },
+        {
+         "label": "256×256 RGBA16F cube",
+         "count": 1,
+         "bytes": 4193280
+        },
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 7,
+         "bytes": 2446668
+        },
+        {
+         "label": "512×216 SRGB8_ALPHA8 10 niveaux",
+         "count": 1,
+         "bytes": 589692
+        },
+        {
+         "label": "300×160 R8",
+         "count": 1,
+         "bytes": 48000
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 154,
+       "bytes": 999224
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 9,
+     "bytes": 2293760,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 7,
+       "bytes": 1835008
+      },
+      {
+       "size": "512×216",
+       "count": 1,
+       "bytes": 442368
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 33465592
+   },
+   "shadowLights": "2,0,1",
+   "shadowFilter": "soft",
+   "outline": "26"
+  },
+  {
+   "scene": "hangar",
+   "profile": "eco",
+   "heap": {
+    "usedSize": 12069752,
+    "totalSize": 12914688,
+    "embedderHeapUsedSize": 2411016,
+    "backingStorageSize": 3478010
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "802×399",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 2559984,
+      "textures": {
+       "count": 12,
+       "bytes": 1722468,
+       "groups": [
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 4,
+         "bytes": 1398096
+        },
+        {
+         "label": "256×176 SRGB8_ALPHA8 9 niveaux",
+         "count": 1,
+         "bytes": 240268
+        },
+        {
+         "label": "340×180 R8",
+         "count": 1,
+         "bytes": 61200
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 120,
+       "bytes": 1135836
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 10,
+     "bytes": 3710976,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 7,
+       "bytes": 1835008
+      },
+      {
+       "size": "1024×410",
+       "count": 1,
+       "bytes": 1679360
+      },
+      {
+       "size": "256×176",
+       "count": 1,
+       "bytes": 180224
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 2858304
+   },
+   "shadowLights": "0,0,0",
+   "shadowFilter": "fast",
+   "outline": "23"
+  },
+  {
+   "scene": "hangar",
+   "profile": "normal",
+   "heap": {
+    "usedSize": 12121644,
+    "totalSize": 12914688,
+    "embedderHeapUsedSize": 2609176,
+    "backingStorageSize": 3478001
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "1234×614",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 6061408,
+      "textures": {
+       "count": 12,
+       "bytes": 1722468,
+       "groups": [
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 4,
+         "bytes": 1398096
+        },
+        {
+         "label": "256×176 SRGB8_ALPHA8 9 niveaux",
+         "count": 1,
+         "bytes": 240268
+        },
+        {
+         "label": "340×180 R8",
+         "count": 1,
+         "bytes": 61200
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 120,
+       "bytes": 1135836
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 10,
+     "bytes": 3710976,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 7,
+       "bytes": 1835008
+      },
+      {
+       "size": "1024×410",
+       "count": 1,
+       "bytes": 1679360
+      },
+      {
+       "size": "256×176",
+       "count": 1,
+       "bytes": 180224
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 2858304
+   },
+   "shadowLights": "0,0,1",
+   "shadowFilter": "fast",
+   "outline": "23"
+  },
+  {
+   "scene": "hangar",
+   "profile": "fluid",
+   "heap": {
+    "usedSize": 12300464,
+    "totalSize": 13438976,
+    "embedderHeapUsedSize": 2492224,
+    "backingStorageSize": 3478085
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "1234×614",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 6061408,
+      "textures": {
+       "count": 13,
+       "bytes": 5915748,
+       "groups": [
+        {
+         "label": "256×256 RGBA16F cube",
+         "count": 1,
+         "bytes": 4193280
+        },
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 4,
+         "bytes": 1398096
+        },
+        {
+         "label": "256×176 SRGB8_ALPHA8 9 niveaux",
+         "count": 1,
+         "bytes": 240268
+        },
+        {
+         "label": "340×180 R8",
+         "count": 1,
+         "bytes": 61200
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 121,
+       "bytes": 1136220
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 10,
+     "bytes": 3710976,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 7,
+       "bytes": 1835008
+      },
+      {
+       "size": "1024×410",
+       "count": 1,
+       "bytes": 1679360
+      },
+      {
+       "size": "256×176",
+       "count": 1,
+       "bytes": 180224
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 12820624
+   },
+   "shadowLights": "0,0,1",
+   "shadowFilter": "soft",
+   "outline": "23"
+  },
+  {
+   "scene": "lumieres",
+   "profile": "eco",
+   "heap": {
+    "usedSize": 11926532,
+    "totalSize": 12652544,
+    "embedderHeapUsedSize": 2421904,
+    "backingStorageSize": 2709235
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "802×399",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 2559984,
+      "textures": {
+       "count": 19,
+       "bytes": 6152012,
+       "groups": [
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 8,
+         "bytes": 2796192
+        },
+        {
+         "label": "512×198 SRGB8_ALPHA8 10 niveaux",
+         "count": 2,
+         "bytes": 1080312
+        },
+        {
+         "label": "512×512 RGBA8",
+         "count": 1,
+         "bytes": 1048576
+        },
+        {
+         "label": "512×512 DEPTH_COMPONENT24",
+         "count": 1,
+         "bytes": 1048576
+        },
+        {
+         "label": "256×114 SRGB8_ALPHA8 9 niveaux",
+         "count": 1,
+         "bytes": 155452
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 186,
+       "bytes": 640702
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 15,
+     "bytes": 3653632,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 9,
+       "bytes": 2359296
+      },
+      {
+       "size": "512×198",
+       "count": 2,
+       "bytes": 811008
+      },
+      {
+       "size": "256×171",
+       "count": 1,
+       "bytes": 175104
+      },
+      {
+       "size": "171×256",
+       "count": 1,
+       "bytes": 175104
+      },
+      {
+       "size": "256×114",
+       "count": 1,
+       "bytes": 116736
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 13084170
+   },
+   "shadowLights": "1,0,0",
+   "shadowFilter": "fast",
+   "outline": "27"
+  },
+  {
+   "scene": "lumieres",
+   "profile": "normal",
+   "heap": {
+    "usedSize": 12058776,
+    "totalSize": 12652544,
+    "embedderHeapUsedSize": 2425680,
+    "backingStorageSize": 2709213
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "1234×614",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 6061408,
+      "textures": {
+       "count": 19,
+       "bytes": 12443468,
+       "groups": [
+        {
+         "label": "1024×1024 RGBA8",
+         "count": 1,
+         "bytes": 4194304
+        },
+        {
+         "label": "1024×1024 DEPTH_COMPONENT24",
+         "count": 1,
+         "bytes": 4194304
+        },
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 8,
+         "bytes": 2796192
+        },
+        {
+         "label": "512×198 SRGB8_ALPHA8 10 niveaux",
+         "count": 2,
+         "bytes": 1080312
+        },
+        {
+         "label": "256×114 SRGB8_ALPHA8 9 niveaux",
+         "count": 1,
+         "bytes": 155452
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 186,
+       "bytes": 640702
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 15,
+     "bytes": 3653632,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 9,
+       "bytes": 2359296
+      },
+      {
+       "size": "512×198",
+       "count": 2,
+       "bytes": 811008
+      },
+      {
+       "size": "256×171",
+       "count": 1,
+       "bytes": 175104
+      },
+      {
+       "size": "171×256",
+       "count": 1,
+       "bytes": 175104
+      },
+      {
+       "size": "256×114",
+       "count": 1,
+       "bytes": 116736
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 13084170
+   },
+   "shadowLights": "1,0,1",
+   "shadowFilter": "fast",
+   "outline": "27"
+  },
+  {
+   "scene": "lumieres",
+   "profile": "fluid",
+   "heap": {
+    "usedSize": 12214044,
+    "totalSize": 12914688,
+    "embedderHeapUsedSize": 2637656,
+    "backingStorageSize": 2709344
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "1234×614",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 6061408,
+      "textures": {
+       "count": 20,
+       "bytes": 16636748,
+       "groups": [
+        {
+         "label": "1024×1024 RGBA8",
+         "count": 1,
+         "bytes": 4194304
+        },
+        {
+         "label": "1024×1024 DEPTH_COMPONENT24",
+         "count": 1,
+         "bytes": 4194304
+        },
+        {
+         "label": "256×256 RGBA16F cube",
+         "count": 1,
+         "bytes": 4193280
+        },
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 8,
+         "bytes": 2796192
+        },
+        {
+         "label": "512×198 SRGB8_ALPHA8 10 niveaux",
+         "count": 2,
+         "bytes": 1080312
+        },
+        {
+         "label": "256×114 SRGB8_ALPHA8 9 niveaux",
+         "count": 1,
+         "bytes": 155452
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 187,
+       "bytes": 641086
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 15,
+     "bytes": 3653632,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 9,
+       "bytes": 2359296
+      },
+      {
+       "size": "512×198",
+       "count": 2,
+       "bytes": 811008
+      },
+      {
+       "size": "256×171",
+       "count": 1,
+       "bytes": 175104
+      },
+      {
+       "size": "171×256",
+       "count": 1,
+       "bytes": 175104
+      },
+      {
+       "size": "256×114",
+       "count": 1,
+       "bytes": 116736
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 17277834
+   },
+   "shadowLights": "1,0,1",
+   "shadowFilter": "soft",
+   "outline": "27"
+  },
+  {
+   "scene": "galerie-kit",
+   "profile": "eco",
+   "heap": {
+    "usedSize": 13049800,
+    "totalSize": 13701120,
+    "embedderHeapUsedSize": 2240672,
+    "backingStorageSize": 4054859
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "802×399",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 2559984,
+      "textures": {
+       "count": 11,
+       "bytes": 1464758,
+       "groups": [
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 4,
+         "bytes": 1398096
+        },
+        {
+         "label": "306×143 R8",
+         "count": 1,
+         "bytes": 43758
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 280,
+       "bytes": 1770328
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 8,
+     "bytes": 1934336,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 4,
+       "bytes": 1048576
+      },
+      {
+       "size": "512×307",
+       "count": 1,
+       "bytes": 628736
+      },
+      {
+       "size": "256×171",
+       "count": 1,
+       "bytes": 175104
+      },
+      {
+       "size": "128×128",
+       "count": 1,
+       "bytes": 65536
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 3235086
+   },
+   "shadowLights": "0,0,0",
+   "shadowFilter": "fast",
+   "outline": "63"
+  },
+  {
+   "scene": "galerie-kit",
+   "profile": "normal",
+   "heap": {
+    "usedSize": 13079312,
+    "totalSize": 13701120,
+    "embedderHeapUsedSize": 2239112,
+    "backingStorageSize": 4054873
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "1234×614",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 6061408,
+      "textures": {
+       "count": 11,
+       "bytes": 1464758,
+       "groups": [
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 4,
+         "bytes": 1398096
+        },
+        {
+         "label": "306×143 R8",
+         "count": 1,
+         "bytes": 43758
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 280,
+       "bytes": 1770328
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 8,
+     "bytes": 1934336,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 4,
+       "bytes": 1048576
+      },
+      {
+       "size": "512×307",
+       "count": 1,
+       "bytes": 628736
+      },
+      {
+       "size": "256×171",
+       "count": 1,
+       "bytes": 175104
+      },
+      {
+       "size": "128×128",
+       "count": 1,
+       "bytes": 65536
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 3235086
+   },
+   "shadowLights": "0,0,1",
+   "shadowFilter": "fast",
+   "outline": "63"
+  },
+  {
+   "scene": "galerie-kit",
+   "profile": "fluid",
+   "heap": {
+    "usedSize": 13326136,
+    "totalSize": 14487552,
+    "embedderHeapUsedSize": 2429880,
+    "backingStorageSize": 4054946
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "1234×614",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 6061408,
+      "textures": {
+       "count": 12,
+       "bytes": 5658038,
+       "groups": [
+        {
+         "label": "256×256 RGBA16F cube",
+         "count": 1,
+         "bytes": 4193280
+        },
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 4,
+         "bytes": 1398096
+        },
+        {
+         "label": "306×143 R8",
+         "count": 1,
+         "bytes": 43758
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 281,
+       "bytes": 1770712
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 8,
+     "bytes": 1934336,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 4,
+       "bytes": 1048576
+      },
+      {
+       "size": "512×307",
+       "count": 1,
+       "bytes": 628736
+      },
+      {
+       "size": "256×171",
+       "count": 1,
+       "bytes": 175104
+      },
+      {
+       "size": "128×128",
+       "count": 1,
+       "bytes": 65536
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 13197406
+   },
+   "shadowLights": "0,0,1",
+   "shadowFilter": "soft",
+   "outline": "63"
+  },
+  {
+   "scene": "photo",
+   "profile": "eco",
+   "heap": {
+    "usedSize": 11666720,
+    "totalSize": 12652544,
+    "embedderHeapUsedSize": 2606512,
+    "backingStorageSize": 2122986
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "802×399",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 2559984,
+      "textures": {
+       "count": 15,
+       "bytes": 4101740,
+       "groups": [
+        {
+         "label": "512×244 SRGB8_ALPHA8 10 niveaux",
+         "count": 3,
+         "bytes": 1998132
+        },
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 3,
+         "bytes": 1048572
+        },
+        {
+         "label": "224×288 SRGB8_ALPHA8 9.169925001442312 niveaux",
+         "count": 3,
+         "bytes": 1032132
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 120,
+       "bytes": 102986
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 15,
+     "bytes": 4366336,
+     "largest": [
+      {
+       "size": "224×288",
+       "count": 8,
+       "bytes": 2064384
+      },
+      {
+       "size": "512×244",
+       "count": 3,
+       "bytes": 1499136
+      },
+      {
+       "size": "256×256",
+       "count": 3,
+       "bytes": 786432
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 12593334
+   },
+   "shadowLights": "0,0,0",
+   "shadowFilter": "fast",
+   "outline": "16"
+  },
+  {
+   "scene": "photo",
+   "profile": "normal",
+   "heap": {
+    "usedSize": 11636360,
+    "totalSize": 12390400,
+    "embedderHeapUsedSize": 2422016,
+    "backingStorageSize": 2122934
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "1234×614",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 6061408,
+      "textures": {
+       "count": 17,
+       "bytes": 12490348,
+       "groups": [
+        {
+         "label": "1024×1024 RGBA8",
+         "count": 1,
+         "bytes": 4194304
+        },
+        {
+         "label": "1024×1024 DEPTH_COMPONENT24",
+         "count": 1,
+         "bytes": 4194304
+        },
+        {
+         "label": "512×244 SRGB8_ALPHA8 10 niveaux",
+         "count": 3,
+         "bytes": 1998132
+        },
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 3,
+         "bytes": 1048572
+        },
+        {
+         "label": "224×288 SRGB8_ALPHA8 9.169925001442312 niveaux",
+         "count": 3,
+         "bytes": 1032132
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 120,
+       "bytes": 102986
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 15,
+     "bytes": 4366336,
+     "largest": [
+      {
+       "size": "224×288",
+       "count": 8,
+       "bytes": 2064384
+      },
+      {
+       "size": "512×244",
+       "count": 3,
+       "bytes": 1499136
+      },
+      {
+       "size": "256×256",
+       "count": 3,
+       "bytes": 786432
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 12593334
+   },
+   "shadowLights": "0,1,1",
+   "shadowFilter": "fast",
+   "outline": "16"
+  },
+  {
+   "scene": "photo",
+   "profile": "fluid",
+   "heap": {
+    "usedSize": 11703608,
+    "totalSize": 12652544,
+    "embedderHeapUsedSize": 2627592,
+    "backingStorageSize": 2123020
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "1234×614",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 6061408,
+      "textures": {
+       "count": 18,
+       "bytes": 16683628,
+       "groups": [
+        {
+         "label": "1024×1024 RGBA8",
+         "count": 1,
+         "bytes": 4194304
+        },
+        {
+         "label": "1024×1024 DEPTH_COMPONENT24",
+         "count": 1,
+         "bytes": 4194304
+        },
+        {
+         "label": "256×256 RGBA16F cube",
+         "count": 1,
+         "bytes": 4193280
+        },
+        {
+         "label": "512×244 SRGB8_ALPHA8 10 niveaux",
+         "count": 3,
+         "bytes": 1998132
+        },
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 3,
+         "bytes": 1048572
+        },
+        {
+         "label": "224×288 SRGB8_ALPHA8 9.169925001442312 niveaux",
+         "count": 3,
+         "bytes": 1032132
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 121,
+       "bytes": 103370
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 15,
+     "bytes": 4366336,
+     "largest": [
+      {
+       "size": "224×288",
+       "count": 8,
+       "bytes": 2064384
+      },
+      {
+       "size": "512×244",
+       "count": 3,
+       "bytes": 1499136
+      },
+      {
+       "size": "256×256",
+       "count": 3,
+       "bytes": 786432
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 22555654
+   },
+   "shadowLights": "0,1,1",
+   "shadowFilter": "soft",
+   "outline": "16"
+  },
+  {
+   "scene": "plateformes",
+   "profile": "eco",
+   "heap": {
+    "usedSize": 11741924,
+    "totalSize": 12390400,
+    "embedderHeapUsedSize": 2295080,
+    "backingStorageSize": 2272207
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "802×399",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 2559984,
+      "textures": {
+       "count": 12,
+       "bytes": 2239168,
+       "groups": [
+        {
+         "label": "512×198 SRGB8_ALPHA8 10 niveaux",
+         "count": 2,
+         "bytes": 1080312
+        },
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 3,
+         "bytes": 1048572
+        },
+        {
+         "label": "128×128 SRGB8_ALPHA8 8 niveaux",
+         "count": 1,
+         "bytes": 87380
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 176,
+       "bytes": 257186
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 7,
+     "bytes": 1679360,
+     "largest": [
+      {
+       "size": "512×198",
+       "count": 2,
+       "bytes": 811008
+      },
+      {
+       "size": "256×256",
+       "count": 3,
+       "bytes": 786432
+      },
+      {
+       "size": "128×128",
+       "count": 1,
+       "bytes": 65536
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 10884962
+   },
+   "shadowLights": "0,0,0",
+   "shadowFilter": "fast",
+   "outline": "21"
+  },
+  {
+   "scene": "plateformes",
+   "profile": "normal",
+   "heap": {
+    "usedSize": 11807588,
+    "totalSize": 12652544,
+    "embedderHeapUsedSize": 2643304,
+    "backingStorageSize": 2272147
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "1234×614",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 6061408,
+      "textures": {
+       "count": 14,
+       "bytes": 10627776,
+       "groups": [
+        {
+         "label": "1024×1024 RGBA8",
+         "count": 1,
+         "bytes": 4194304
+        },
+        {
+         "label": "1024×1024 DEPTH_COMPONENT24",
+         "count": 1,
+         "bytes": 4194304
+        },
+        {
+         "label": "512×198 SRGB8_ALPHA8 10 niveaux",
+         "count": 2,
+         "bytes": 1080312
+        },
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 3,
+         "bytes": 1048572
+        },
+        {
+         "label": "128×128 SRGB8_ALPHA8 8 niveaux",
+         "count": 1,
+         "bytes": 87380
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 176,
+       "bytes": 257186
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 7,
+     "bytes": 1679360,
+     "largest": [
+      {
+       "size": "512×198",
+       "count": 2,
+       "bytes": 811008
+      },
+      {
+       "size": "256×256",
+       "count": 3,
+       "bytes": 786432
+      },
+      {
+       "size": "128×128",
+       "count": 1,
+       "bytes": 65536
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 10884962
+   },
+   "shadowLights": "0,1,1",
+   "shadowFilter": "fast",
+   "outline": "21"
+  },
+  {
+   "scene": "plateformes",
+   "profile": "fluid",
+   "heap": {
+    "usedSize": 11852120,
+    "totalSize": 12914688,
+    "embedderHeapUsedSize": 2533016,
+    "backingStorageSize": 2272248
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "1234×614",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 6061408,
+      "textures": {
+       "count": 15,
+       "bytes": 14821056,
+       "groups": [
+        {
+         "label": "1024×1024 RGBA8",
+         "count": 1,
+         "bytes": 4194304
+        },
+        {
+         "label": "1024×1024 DEPTH_COMPONENT24",
+         "count": 1,
+         "bytes": 4194304
+        },
+        {
+         "label": "256×256 RGBA16F cube",
+         "count": 1,
+         "bytes": 4193280
+        },
+        {
+         "label": "512×198 SRGB8_ALPHA8 10 niveaux",
+         "count": 2,
+         "bytes": 1080312
+        },
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 3,
+         "bytes": 1048572
+        },
+        {
+         "label": "128×128 SRGB8_ALPHA8 8 niveaux",
+         "count": 1,
+         "bytes": 87380
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 177,
+       "bytes": 257570
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 7,
+     "bytes": 1679360,
+     "largest": [
+      {
+       "size": "512×198",
+       "count": 2,
+       "bytes": 811008
+      },
+      {
+       "size": "256×256",
+       "count": 3,
+       "bytes": 786432
+      },
+      {
+       "size": "128×128",
+       "count": 1,
+       "bytes": 65536
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 20847282
+   },
+   "shadowLights": "0,1,1",
+   "shadowFilter": "soft",
+   "outline": "21"
+  }
+ ]
+}

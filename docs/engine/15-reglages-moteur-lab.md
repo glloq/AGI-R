@@ -10,9 +10,9 @@ Stockés dans `room.settings.engine` (schéma v20). « Automatique » est l'abse
 
 | Réglage | Clé | Automatique | Désactivée | Obligatoire |
 |---|---|---|---|---|
-| Bord doux des ombres | `softShadows` | doux en « Qualité », net et rapide en « Éco » et « Normal » | toujours une lecture | toujours cinq lectures, Éco compris (avertissement) |
+| Bord doux des ombres | `softShadows` | net et rapide dans tous les profils ([ADR 0135](../adr/0135-style-bd-nettete-ombres-aplats.md) ; doux en « Qualité » avant) | toujours une lecture | toujours cinq lectures, Éco compris (avertissement) |
 | Ombre de la lampe du robot | `lampShadow` | dans une salle sombre : tous les profils ; ailleurs : s'il reste un créneau, jamais en Éco | jamais (avertissement dans une salle sombre) | toujours, en plus du budget |
-| Résolution adaptative | `adaptiveResolution` | permise si le joueur l'a activée | ce niveau garde toujours la résolution de son profil | — (sans objet : une machine qui tient sa cadence n'en a pas besoin) |
+| Résolution adaptative | `adaptiveResolution` | permise, sauf si le joueur l'a coupée | ce niveau garde toujours la résolution de son profil | — (sans objet : une machine qui tient sa cadence n'en a pas besoin) |
 
 Les changements s'appliquent en direct dans la vue d'édition, en une étape d'annulation, et s'exportent avec le niveau.
 

@@ -141,13 +141,13 @@ export function engineTab(room: Room, context: EngineTabContext): Node[] {
       ['Lampes gardant leur seul luminaire', ...perProfile(profile => plans[profile].culled)],
       ['Pire cas avec les projections', ...perProfile(profile => `${plans[profile].worstLights} / ${WORST_CASE[profile].lights}`)],
     ], 'lights'),
-    hint(`Soleil de la salle : ${yes(lighting.sun)}. Salle sombre (sans soleil, ambiance sous 0,4) : ${yes(lighting.dark)}. Une lampe sans ombre éclaire « au sommet » en « Éco » et « Normal » : lumière diffuse calculée aux sommets, sans reflet ni ombre, hors du budget par pixel (${FIXED_LIGHTS} à la fois ; « Qualité » garde ses reflets dans son budget et y met le reste). Au-delà, une lampe garde son seul luminaire ; les places suivent le robot. La logique (capteurs, révélations) ignore ce partage.`),
+    hint(`Soleil de la salle : ${yes(lighting.sun)}. Salle sombre (sans soleil, ambiance et soleils d’ambiance sous 0,4 au total) : ${yes(lighting.dark)}. Une lampe sans ombre éclaire « au sommet » en « Éco » et « Normal » : lumière diffuse calculée aux sommets, sans reflet ni ombre, hors du budget par pixel (${FIXED_LIGHTS} à la fois ; « Qualité » garde ses reflets dans son budget et y met le reste). Au-delà, une lampe garde son seul luminaire ; les places suivent le robot. La logique (capteurs, révélations) ignore ce partage.`),
 
     el('h3', {}, 'Ombres'),
     el('div', { className: 'level-columns' },
       el('div', {},
         field('Bord doux des ombres', policy('softShadows')),
-        hint('Automatique : doux en « Qualité », net et rapide en « Éco » et « Normal » (une lecture de la carte d’ombre par pixel au lieu de cinq). L’ombre garde sa forme dans les deux cas.')),
+        hint('Automatique : net et rapide dans tous les profils (une lecture de la carte d’ombre par pixel au lieu de cinq), comme une ombre de BD. L’ombre garde sa forme dans les deux cas.')),
       el('div', {},
         field('Ombre de la lampe du robot', policy('lampShadow')),
         hint('Automatique : dans une salle sombre, dans tous les profils ; ailleurs, seulement s’il reste un créneau (jamais en « Éco »).'))),
@@ -180,7 +180,7 @@ export function engineTab(room: Room, context: EngineTabContext): Node[] {
 
     el('h3', {}, 'Optimisation adaptative'),
     field('Résolution adaptative', adaptive),
-    hint('Quand le joueur l’active dans ses réglages et que sa machine ne tient pas la cadence, la vue 3D est dessinée avec moins de pixels (jusqu’à la moitié par axe), puis retrouve sa netteté quand la cadence tient. « Désactivée » : ce niveau garde toujours la résolution de son profil (très petits signes à lire de loin). La simulation, les lumières et l’interface ne changent jamais.'),
+    hint('Quand la machine du joueur ne tient pas la cadence, la vue 3D est dessinée avec moins de pixels (jamais moins de la moitié de l’écran par axe), puis retrouve sa netteté quand la cadence tient. Le joueur peut la couper dans ses réglages. « Désactivée » : ce niveau garde toujours la résolution de son profil (très petits signes à lire de loin). La simulation, les lumières et l’interface ne changent jamais.'),
 
     el('h3', {}, 'Chargement'),
     hint(manifest.modules.length

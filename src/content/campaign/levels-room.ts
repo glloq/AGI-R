@@ -62,9 +62,9 @@ export function levelsRoom(): Room {
     box('crate-1', 'Caisse', [-2.7, -2.2], [0, 0.5], [1.6, 2.1], '#9b7b55'),
     box('crate-2', 'Caisse', [-2.65, -2.25], [0.5, 0.9], [1.65, 2.05], '#a8875f'),
     box('cabinet', 'Armoire', [-2.9, -2.45], [0, 1.6], [-2.6, -1.4], '#6c7a80'),
-    light('light-south', 'Plafonnier', [-0.8, HEIGHT - 0.06, 1.2], 4, 6),
-    light('light-north', 'Plafonnier', [-0.4, HEIGHT - 0.06, -1.6], 4, 6),
-    light('light-mezzanine', 'Plafonnier', [2.1, HEIGHT - 0.06, -1.2], 3, 4),
+    light('light-south', 'Plafonnier', [-0.8, HEIGHT - 0.06, 1.2], 1.4, 3.5),
+    light('light-north', 'Plafonnier', [-0.4, HEIGHT - 0.06, -1.6], 1.4, 3.5),
+    light('light-mezzanine', 'Plafonnier', [2.1, HEIGHT - 0.06, -1.2], 1, 3),
   ];
   // The structure (floor, walls up to 3 m, ceiling) comes from the plan; the room keeps its own lights.
   return campaignRoom('levels', 'Puits des niveaux', [0, 0, 1.9], singlePlan('puits', 'Puits des niveaux', 6, 6, 'technical', HEIGHT, false), {

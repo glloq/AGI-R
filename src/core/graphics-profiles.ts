@@ -26,11 +26,27 @@ export interface GraphicsProfileSettings {
 export const GRAPHICS_PROFILES: Readonly<Record<GraphicsProfile, GraphicsProfileSettings>> = {
   // Eco keeps one room light beside the head lamp: a room lit by a single lamp stays playable.
   eco: { rate: 20, scale: 0.65, dynamic: 2, shadows: 1, map: 512 },
-  normal: { rate: 20, scale: 1, dynamic: 3, shadows: 2, map: 1024 },
+  // 512 since the comic look (ADR 0135): a quarter of the texels to redraw and to keep.
+  normal: { rate: 20, scale: 1, dynamic: 3, shadows: 2, map: 512 },
   fluid: { rate: 30, scale: 1, dynamic: 6, shadows: 3, map: 1024 },
 };
 
 /** A stored or typed profile name, or `normal` for anything else. */
 export function graphicsProfileOf(value: string): GraphicsProfile {
   return (GRAPHICS_PROFILE_IDS as readonly string[]).includes(value) ? value as GraphicsProfile : 'normal';
+}
+
+/**
+ * Bytes of one texel of a shadow map: 4 of depth (24 bits kept on 32) and 1 of the colour
+ * attachment its framebuffer needs (rendering/shadow-target.ts). Measured on the WebGL calls of
+ * the page (docs/engine/low-resource/09).
+ */
+export const SHADOW_TEXEL_BYTES = 5;
+
+/** Side of one face of a point light's shadow cube, for a profile map (rendering/room-lights.ts). */
+export const pointShadowSide = (map: number) => map / 2;
+
+/** Bytes of one shadow map: a square of `side` texels, six of them for a point light. */
+export function shadowMapBytes(side: number, point = false) {
+  return side * side * SHADOW_TEXEL_BYTES * (point ? 6 : 1);
 }

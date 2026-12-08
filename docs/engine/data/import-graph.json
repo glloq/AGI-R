@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 534,
- "lines": 123359,
+ "modules": 537,
+ "lines": 123963,
  "edges": {
-  "static": 1618,
-  "type": 529,
+  "static": 1630,
+  "type": 530,
   "dynamic": 222
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 139,
-   "lines": 42364
+   "lines": 42541
   },
   {
    "folder": "audio",
@@ -25,13 +25,13 @@
   },
   {
    "folder": "content",
-   "modules": 193,
-   "lines": 33441
+   "modules": 194,
+   "lines": 33578
   },
   {
    "folder": "core",
    "modules": 11,
-   "lines": 1110
+   "lines": 1146
   },
   {
    "folder": "geometry",
@@ -45,13 +45,13 @@
   },
   {
    "folder": "rendering",
-   "modules": 100,
-   "lines": 27001
+   "modules": 102,
+   "lines": 27254
   },
   {
    "folder": "runtime",
    "modules": 54,
-   "lines": 14214
+   "lines": 14215
   }
  ],
  "folderEdges": [
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 357,
+   "static": 358,
    "type": 93,
    "dynamic": 12
   },
@@ -135,8 +135,8 @@
   {
    "from": "content",
    "to": "core",
-   "static": 2,
-   "type": 2,
+   "static": 3,
+   "type": 1,
    "dynamic": 0
   },
   {
@@ -170,7 +170,7 @@
   {
    "from": "rendering",
    "to": "core",
-   "static": 0,
+   "static": 2,
    "type": 1,
    "dynamic": 0
   },
@@ -198,7 +198,7 @@
   {
    "from": "runtime",
    "to": "content",
-   "static": 45,
+   "static": 46,
    "type": 45,
    "dynamic": 1
   },
@@ -215,8 +215,8 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 2969,
-   "fanOut": 50,
+   "lines": 2970,
+   "fanOut": 51,
    "fanIn": 6
   },
   {
@@ -233,13 +233,13 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1835,
-   "fanOut": 48,
+   "lines": 1854,
+   "fanOut": 49,
    "fanIn": 1
   },
   {
    "file": "apps/session.ts",
-   "lines": 1624,
+   "lines": 1626,
    "fanOut": 46,
    "fanIn": 6
   },
@@ -250,15 +250,21 @@
    "fanIn": 1
   },
   {
+   "file": "apps/sandbox-editor.ts",
+   "lines": 1593,
+   "fanOut": 35,
+   "fanIn": 1
+  },
+  {
    "file": "apps/automation-editor/reactions-panel.ts",
    "lines": 1550,
    "fanOut": 20,
    "fanIn": 1
   },
   {
-   "file": "apps/sandbox-editor.ts",
-   "lines": 1541,
-   "fanOut": 35,
+   "file": "apps/object-panel.ts",
+   "lines": 1345,
+   "fanOut": 24,
    "fanIn": 1
   },
   {
@@ -268,14 +274,8 @@
    "fanIn": 2
   },
   {
-   "file": "apps/object-panel.ts",
-   "lines": 1258,
-   "fanOut": 23,
-   "fanIn": 1
-  },
-  {
    "file": "content/room.ts",
-   "lines": 1255,
+   "lines": 1274,
    "fanOut": 18,
    "fanIn": 55
   },
@@ -292,16 +292,16 @@
    "fanIn": 1
   },
   {
+   "file": "content/floor-plan.ts",
+   "lines": 994,
+   "fanOut": 4,
+   "fanIn": 15
+  },
+  {
    "file": "runtime/animation/engine.ts",
    "lines": 980,
    "fanOut": 3,
    "fanIn": 2
-  },
-  {
-   "file": "content/floor-plan.ts",
-   "lines": 977,
-   "fanOut": 4,
-   "fanIn": 15
   },
   {
    "file": "apps/floor-plan-dialog.ts",
@@ -329,7 +329,7 @@
   },
   {
    "file": "apps/terminal-editor/index.ts",
-   "lines": 809,
+   "lines": 808,
    "fanOut": 18,
    "fanIn": 1
   },
@@ -652,8 +652,8 @@
  ],
  "reach": {
   "game": {
-   "modules": 184,
-   "lines": 38419,
+   "modules": 186,
+   "lines": 38630,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -692,7 +692,6 @@
     "content/door-swing.ts",
     "content/engine-settings.ts",
     "content/fingerprint.ts",
-    "content/floor-plan-data.ts",
     "content/game-package.ts",
     "content/glb-json.ts",
     "content/image-library.ts",
@@ -715,6 +714,7 @@
     "content/robot-modes.ts",
     "content/room-bundle.ts",
     "content/room-edit.ts",
+    "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
     "content/static-entity.ts",
@@ -778,8 +778,10 @@
     "rendering/robot-photo.ts",
     "rendering/room-lights.ts",
     "rendering/room-mask.ts",
+    "rendering/shader-patch.ts",
     "rendering/shader-release.ts",
     "rendering/shadow-filter.ts",
+    "rendering/shadow-target.ts",
     "rendering/subdivide.ts",
     "rendering/surfaces/artworks.ts",
     "rendering/surfaces/decal.ts",
@@ -843,8 +845,8 @@
    ]
   },
   "player": {
-   "modules": 183,
-   "lines": 39160,
+   "modules": 186,
+   "lines": 39539,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -909,6 +911,7 @@
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
+    "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
     "content/static-entity.ts",
@@ -968,8 +971,10 @@
     "rendering/robot-photo.ts",
     "rendering/room-lights.ts",
     "rendering/room-mask.ts",
+    "rendering/shader-patch.ts",
     "rendering/shader-release.ts",
     "rendering/shadow-filter.ts",
+    "rendering/shadow-target.ts",
     "rendering/subdivide.ts",
     "rendering/surfaces/artworks.ts",
     "rendering/surfaces/decal.ts",
@@ -1033,8 +1038,8 @@
    ]
   },
   "lab": {
-   "modules": 192,
-   "lines": 41158,
+   "modules": 195,
+   "lines": 41602,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1107,6 +1112,7 @@
     "content/robot-modes.ts",
     "content/room-edit.ts",
     "content/room-migrations.ts",
+    "content/room-rects.ts",
     "content/room-template-list.ts",
     "content/room.ts",
     "content/signal-compare.ts",
@@ -1169,8 +1175,10 @@
     "rendering/robot-photo.ts",
     "rendering/room-lights.ts",
     "rendering/room-mask.ts",
+    "rendering/shader-patch.ts",
     "rendering/shader-release.ts",
     "rendering/shadow-filter.ts",
+    "rendering/shadow-target.ts",
     "rendering/subdivide.ts",
     "rendering/surfaces/artworks.ts",
     "rendering/surfaces/decal.ts",
@@ -1232,8 +1240,8 @@
    ]
   },
   "studio2d": {
-   "modules": 77,
-   "lines": 17865,
+   "modules": 78,
+   "lines": 17987,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1288,6 +1296,7 @@
     "content/room-builder.ts",
     "content/room-edit.ts",
     "content/room-migrations.ts",
+    "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
     "content/signal-migration.ts",
@@ -1316,8 +1325,8 @@
    ]
   },
   "benchmark": {
-   "modules": 169,
-   "lines": 37250,
+   "modules": 171,
+   "lines": 37460,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1354,7 +1363,6 @@
     "content/door-swing.ts",
     "content/engine-settings.ts",
     "content/fingerprint.ts",
-    "content/floor-plan-data.ts",
     "content/image-library.ts",
     "content/lab-catalog.ts",
     "content/level-needs.ts",
@@ -1372,6 +1380,7 @@
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
+    "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
     "content/static-entity.ts",
@@ -1429,8 +1438,10 @@
     "rendering/robot-photo.ts",
     "rendering/room-lights.ts",
     "rendering/room-mask.ts",
+    "rendering/shader-patch.ts",
     "rendering/shader-release.ts",
     "rendering/shadow-filter.ts",
+    "rendering/shadow-target.ts",
     "rendering/subdivide.ts",
     "rendering/surfaces/artworks.ts",
     "rendering/surfaces/decal.ts",
@@ -1492,8 +1503,8 @@
    ]
   },
   "session": {
-   "modules": 164,
-   "lines": 36471,
+   "modules": 166,
+   "lines": 36681,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1527,7 +1538,6 @@
     "content/door-swing.ts",
     "content/engine-settings.ts",
     "content/fingerprint.ts",
-    "content/floor-plan-data.ts",
     "content/image-library.ts",
     "content/level-needs.ts",
     "content/level-settings.ts",
@@ -1544,6 +1554,7 @@
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
+    "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
     "content/static-entity.ts",
@@ -1600,8 +1611,10 @@
     "rendering/robot-photo.ts",
     "rendering/room-lights.ts",
     "rendering/room-mask.ts",
+    "rendering/shader-patch.ts",
     "rendering/shader-release.ts",
     "rendering/shadow-filter.ts",
+    "rendering/shadow-target.ts",
     "rendering/subdivide.ts",
     "rendering/surfaces/artworks.ts",
     "rendering/surfaces/decal.ts",
@@ -4753,6 +4766,14 @@
      "kind": "static"
     },
     {
+     "to": "content/level-checks.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/level-dialog.ts",
+     "kind": "type"
+    },
+    {
      "to": "runtime/push-blocks.ts",
      "kind": "static"
     },
@@ -7518,6 +7539,10 @@
     {
      "to": "content/light-budget.ts",
      "kind": "type"
+    },
+    {
+     "to": "content/room-rects.ts",
+     "kind": "static"
     }
    ]
   },
@@ -7589,8 +7614,8 @@
      "kind": "type"
     },
     {
-     "to": "content/plan-rects.ts",
-     "kind": "type"
+     "to": "content/room-rects.ts",
+     "kind": "static"
     }
    ]
   },
@@ -9066,7 +9091,7 @@
    "imports": [
     {
      "to": "core/graphics-profiles.ts",
-     "kind": "type"
+     "kind": "static"
     },
     {
      "to": "content/level-manifest.ts",
@@ -9302,6 +9327,15 @@
     {
      "to": "content/signal-migration.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/room-rects.ts",
+   "imports": [
+    {
+     "to": "content/plan-rects.ts",
+     "kind": "type"
     }
    ]
   },
@@ -10799,7 +10833,12 @@
   },
   {
    "file": "rendering/bd-tones.ts",
-   "imports": []
+   "imports": [
+    {
+     "to": "rendering/shader-patch.ts",
+     "kind": "static"
+    }
+   ]
   },
   {
    "file": "rendering/casts-shadow.ts",
@@ -10941,6 +10980,10 @@
     },
     {
      "to": "rendering/room-mask.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/shader-patch.ts",
      "kind": "static"
     },
     {
@@ -12165,6 +12208,10 @@
      "kind": "static"
     },
     {
+     "to": "core/graphics-profiles.ts",
+     "kind": "static"
+    },
+    {
      "to": "rendering/room-mask.ts",
      "kind": "static"
     },
@@ -12194,14 +12241,26 @@
    "file": "rendering/room-mask.ts",
    "imports": [
     {
-     "to": "content/floor-plan-data.ts",
+     "to": "content/room-rects.ts",
      "kind": "static"
     },
     {
      "to": "content/room.ts",
      "kind": "type"
+    },
+    {
+     "to": "rendering/shader-patch.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/subdivide.ts",
+     "kind": "type"
     }
    ]
+  },
+  {
+   "file": "rendering/shader-patch.ts",
+   "imports": []
   },
   {
    "file": "rendering/shader-release.ts",
@@ -12215,6 +12274,10 @@
      "kind": "type"
     }
    ]
+  },
+  {
+   "file": "rendering/shadow-target.ts",
+   "imports": []
   },
   {
    "file": "rendering/subdivide.ts",
@@ -12272,6 +12335,10 @@
     },
     {
      "to": "rendering/surfaces/geometry.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/bd-tones.ts",
      "kind": "static"
     }
    ]
@@ -12351,7 +12418,12 @@
   },
   {
    "file": "rendering/texture-memory.ts",
-   "imports": []
+   "imports": [
+    {
+     "to": "core/graphics-profiles.ts",
+     "kind": "static"
+    }
+   ]
   },
   {
    "file": "rendering/thumbnails.ts",
@@ -12481,6 +12553,10 @@
     },
     {
      "to": "rendering/outline.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/shadow-target.ts",
      "kind": "static"
     },
     {
@@ -13529,6 +13605,10 @@
     },
     {
      "to": "content/collision-bodies.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/engine-settings.ts",
      "kind": "static"
     },
     {

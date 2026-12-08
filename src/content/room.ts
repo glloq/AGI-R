@@ -352,11 +352,16 @@ const mechanisms = z.discriminatedUnion('type', [
     type: z.literal('elevator'), mode: z.enum(['signal', 'cycle', 'auto']),
     travel: pos(10), speed: z._default(pos(5), 0.5), dwell: z._default(num(0, 30), 1.5),
   }),
-  /** Light source. Its colour is the entity colour; without input link it follows `on`. */
+  /**
+   * Light source. Its colour is the entity colour; without input link it follows `on`. By default
+   * a lamp is a « trace » (v62, ADR 0137): a faint light around its fitting, the ambience of the
+   * room being carried by the fill suns. A lamp that must light a room, or cast a shadow for a
+   * puzzle, says so with its own `intensity`, `range` and `shadows`.
+   */
   z.strictObject({
     type: z.literal('light'), kind: z.enum(['point', 'spot']),
     style: z._default(z.enum(['bulb', 'ceiling', 'wall', 'floor', 'spot', 'strip']), 'bulb'),
-    intensity: z._default(num(0, 20), 3), range: z._default(pos(20), 5),
+    intensity: z._default(num(0, 20), 1.2), range: z._default(pos(20), 3),
     angle: z._default(num(0.05, 1.5), 0.6), yaw: z._default(num(-7, 7), 0), pitch: z._default(num(-Math.PI / 2, Math.PI / 2), -Math.PI / 2),
     on: z._default(z.boolean(), true), shadows: z._default(z.boolean(), false),
   }),
@@ -564,7 +569,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 61;
+export const ROOM_SCHEMA_VERSION = 62;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -692,40 +697,54 @@ export const browserStyles = ['plain', 'terminal', 'warning', 'glitch'] as const
 /** Cookie value characters (RFC 6265 cookie-octet): no space, quote, comma, semicolon, backslash. */
 const COOKIE_VALUE = /^[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]+$/;
 
+/**
+ * Light of a room that says nothing about it (v62, ADR 0137): no sun, a soft ambience and the
+ * three fill suns 120° apart, which give every face its tone for the cost of an ambient term.
+ */
+export const STANDARD_LIGHTING = {
+  ambient: 1.2, ambientColor: '#eef2f8', ground: '#5a5450', sun: false,
+  fill: { intensity: 1.8, color: '#e4ecff', azimuth: 15, elevation: 35 }, contact: true,
+};
+
+/** Light of a room: ambience, optional shadow-casting sun, fill suns, contact shadows, reflections. */
+const lightingSchema = z.strictObject({
+  ambient: z._default(num(0, 4), STANDARD_LIGHTING.ambient), ambientColor: z._default(color, '#e8f8ff'),
+  /** The shadow-casting sun: off unless the room asks for it (v62, ADR 0137). */
+  sun: z._default(z.boolean(), false),
+  /** Colour bounced from the floor in the ambient light (hemisphere ground). */
+  ground: z.optional(color),
+  /**
+   * Key light (« sun » in open rooms, main overhead light in closed ones): the only light whose
+   * shadow map covers the whole room, rendered once and cached until something moves.
+   */
+  key: z.optional(z.strictObject({
+    intensity: z._default(num(0, 8), 2.4), color: z._default(color, '#fff1db'),
+    /** Direction the light comes from, in degrees: azimuth around Y, elevation above the floor. */
+    azimuth: z._default(num(-360, 360), -38.7), elevation: z._default(num(10, 90), 51.3),
+  })),
+  /**
+   * Fill light (« soleils d’ambiance ») : three suns 120° apart, very faint and never casting a
+   * shadow, so every face reads by its orientation. Drawn as one light probe (ADR 0018).
+   */
+  fill: z.optional(z.strictObject({
+    intensity: z._default(num(0, 2), 0.25), color: z._default(color, '#dfe8ff'),
+    /** Azimuth of the first sun (the others follow at +120° and +240°) and their elevation, in degrees. */
+    azimuth: z._default(num(-360, 360), 0), elevation: z._default(num(5, 85), 35),
+  })),
+  /** Soft patches under objects and the robot (one draw call); on by default. */
+  contact: z.optional(z.boolean()),
+  /** Strength of the soft environment reflections on glossy and metal faces (0 = none). */
+  reflections: z.optional(num(0, 1)),
+});
+
 /** Current document schema, without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
   title: text(1, 80),
   spawn: position,
-  /** Closed-room lighting. Default: bright ambient plus the overhead sun used since v1. */
-  lighting: z.optional(z.strictObject({
-    ambient: z._default(num(0, 4), 2), ambientColor: z._default(color, '#e8f8ff'), sun: z._default(z.boolean(), true),
-    /** Colour bounced from the floor in the ambient light (hemisphere ground). */
-    ground: z.optional(color),
-    /**
-     * Key light (« sun » in open rooms, main overhead light in closed ones): the only light whose
-     * shadow map covers the whole room, rendered once and cached until something moves.
-     */
-    key: z.optional(z.strictObject({
-      intensity: z._default(num(0, 8), 2.4), color: z._default(color, '#fff1db'),
-      /** Direction the light comes from, in degrees: azimuth around Y, elevation above the floor. */
-      azimuth: z._default(num(-360, 360), -38.7), elevation: z._default(num(10, 90), 51.3),
-    })),
-    /**
-     * Fill light (« soleils d’ambiance ») : three suns 120° apart, very faint and never casting a
-     * shadow, so every face reads by its orientation. Drawn as one light probe (ADR 0018).
-     */
-    fill: z.optional(z.strictObject({
-      intensity: z._default(num(0, 2), 0.25), color: z._default(color, '#dfe8ff'),
-      /** Azimuth of the first sun (the others follow at +120° and +240°) and their elevation, in degrees. */
-      azimuth: z._default(num(-360, 360), 0), elevation: z._default(num(5, 85), 35),
-    })),
-    /** Soft patches under objects and the robot (one draw call); on by default. */
-    contact: z.optional(z.boolean()),
-    /** Strength of the soft environment reflections on glossy and metal faces (0 = none). */
-    reflections: z.optional(num(0, 1)),
-  })),
+  /** Global light. Absent: the standard light, without a sun (`STANDARD_LIGHTING`). */
+  lighting: z._default(lightingSchema, STANDARD_LIGHTING),
   /**
    * Level settings (v12). `capabilities`: for each robot capability, `start` (available at once),
    * `disk` (after its floppy is installed) or `off` (forbidden here). Absent: engine behaviour

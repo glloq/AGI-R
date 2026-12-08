@@ -2,6 +2,7 @@ import * as T from 'three';
 import { hexColor } from '../content/animation/easing';
 import type { Entity } from '../content/room';
 import { followPlan, LIGHT_BUDGET, planLights, type LightPlan, type LightProfile } from '../content/light-budget';
+import { pointShadowSide } from '../core/graphics-profiles';
 import { gridRoom, roomGrid, type RoomGrid } from './room-mask';
 import { FIXED_DECAY, patchScene, writeFixedLights, type FixedLight } from './fixed-lights';
 import { SPOT_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
@@ -144,7 +145,7 @@ export class RoomLights {
   private cast(item: RoomLight, cast: boolean) {
     item.light.castShadow = cast;
     // A point light renders six faces: half the texels per face keeps its cost near a spot's.
-    const size = item.light instanceof T.PointLight ? this.map / 2 : this.map;
+    const size = item.light instanceof T.PointLight ? pointShadowSide(this.map) : this.map;
     if (cast) item.light.shadow.mapSize.set(size, size);
     item.light.shadow.map?.dispose();
     item.light.shadow.map = null;

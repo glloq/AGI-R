@@ -8,6 +8,7 @@
 // Chromium renders in software: durations are NON QUALIFIÉ, the structure of a task is not.
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
+import { fixedResolution } from './fixed-resolution.mjs';
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -32,6 +33,7 @@ for (let attempt = 0; ; attempt++) {
 }
 
 const browser = await chromium.launch({ executablePath: process.env.AGI_R_CHROMIUM || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+fixedResolution(browser);
 try {
   for (const profile of profiles) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });

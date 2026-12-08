@@ -76,8 +76,9 @@ let adaptive: boolean | undefined;
 
 /**
  * Adaptive resolution (docs/engine/13): on a machine that does not hold the frame rate, the 3D
- * view is drawn with fewer pixels instead of fewer images. Off unless the player asks for it
- * (docs/03: optional, never imposed); a level may forbid it (`settings.engine`).
+ * view is drawn with fewer pixels instead of fewer images. On unless the player turns it off
+ * (ADR 0135: flat tones and a thick ink line have no fine detail to lose); a level may forbid it
+ * (`settings.engine`).
  */
 export function adaptiveResolution(on?: boolean): boolean {
   if (on !== undefined) {
@@ -86,7 +87,7 @@ export function adaptiveResolution(on?: boolean): boolean {
     return on;
   }
   if (adaptive === undefined) {
-    try { adaptive = localStorage.getItem(adaptiveKey) === 'on'; } catch { adaptive = false; }
+    try { adaptive = localStorage.getItem(adaptiveKey) !== 'off'; } catch { adaptive = true; }
   }
   return adaptive;
 }
@@ -96,7 +97,7 @@ let comic: boolean | undefined;
 
 /**
  * « Mode BD »: the comic look of the game, an ink outline around the objects (rendering/outline.ts)
- * and flat tones of light on them (rendering/bd-tones.ts). On unless the player turns it off.
+ * and flat tones of light on them, walls and floors included (rendering/bd-tones.ts). On unless the player turns it off.
  * `?bd=0` or `?bd=1` in the address wins over the stored choice (measurements compare the same
  * room with and without it).
  */
@@ -147,7 +148,7 @@ const PREFERENCES = [
   { data: 'sound', label: 'Sons (commandes, portes, plaques, réponses)', value: soundEnabled },
   { data: 'terminal-typing', label: 'Texte des terminaux lettre par lettre (un clic ou Espace l’affiche d’un coup)', value: terminalTyping },
   { data: 'reduced-motion', label: 'Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)', value: reducedAnimations },
-  { data: 'comic-mode', label: 'Mode BD (contour noir et aplats de lumière sur les objets)', value: comicMode },
+  { data: 'comic-mode', label: 'Mode BD (contour noir et aplats de lumière)', value: comicMode },
   { data: 'adaptive-resolution', label: 'Résolution adaptative (sur une machine lente : moins de netteté plutôt que moins d’images)', value: adaptiveResolution },
 ] as const;
 

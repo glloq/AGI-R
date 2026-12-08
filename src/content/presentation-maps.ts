@@ -40,7 +40,7 @@ export const presentationSpecs = {
   },
   optics: {
     id: 'presentation-optics', title: 'Rayons, miroirs et filtres', style: 'night-watch', margin: 0.25,
-    lighting: { ambient: 1, ambientColor: '#c8d8ff', ground: '#2a3138', sun: true, key: { intensity: 1, color: '#d8e4ff', azimuth: 0, elevation: 50 }, contact: true },
+    lighting: { ambient: 1, ambientColor: '#c8d8ff', ground: '#2a3138', sun: false, fill: { intensity: 0.45, color: '#d8e4ff', azimuth: 15, elevation: 35 }, contact: true },
     stations: [
       { key: 'optics', label: 'Réflexion et détecteur', source: () => import('./optics-lab.json').then(module => module.default), guide: 'Un cran de manivelle [E] : le rayon réfléchi atteint le détecteur.' },
       { key: 'angle', label: 'Manivelle et miroir', source: () => import('./angle-lab.json').then(module => module.default), guide: 'La manivelle [E] tourne le miroir deux fois plus vite.' },
@@ -53,7 +53,7 @@ export const presentationSpecs = {
   },
   photo: {
     id: 'presentation-photo', title: 'Photo et secrets visuels', style: 'clean-lab',
-    lighting: { ambient: 0.5, ambientColor: '#e8f8ff', sun: true, key: { intensity: 0.8, color: '#fff1db', azimuth: -38.7, elevation: 51.3 }, contact: true },
+    lighting: { ambient: 0.5, ambientColor: '#e8f8ff', sun: false, fill: { intensity: 0.36, color: '#fff1db', azimuth: 15, elevation: 35 }, contact: true },
     stations: [
       { key: 'photo-lock', label: 'Indice photographique', door: 'photo-lock-1-door', source: () => import('./lab-prefab-scenes').then(module => module.photoRoom()), guide: 'Vue robot [A], photo de la plaque cyan [E], puis projection [P] sur le lecteur orange.' },
       { key: 'moire', label: 'Moiré en deux trames', door: 'moire-1-door', source: () => import('./lab-prefab-scenes').then(module => module.moireRoom()), guide: 'Photographiez la trame A [E] en vue robot, projetez-la [P] sur l’écran B à droite : un chiffre apparaît.' },
@@ -62,7 +62,7 @@ export const presentationSpecs = {
   },
   photoOptics: {
     id: 'presentation-photo-optics', title: 'Photo : supports et projections', style: 'clean-lab',
-    lighting: { ambient: 0.5, ambientColor: '#e8f8ff', sun: true, key: { intensity: 0.8, color: '#fff1db', azimuth: -38.7, elevation: 51.3 }, contact: true },
+    lighting: { ambient: 0.5, ambientColor: '#e8f8ff', sun: false, fill: { intensity: 0.36, color: '#fff1db', azimuth: 15, elevation: 35 }, contact: true },
     stations: [
       { key: 'photo-floppy', label: 'Disquettes photo', door: 'photo-lock-1-door', source: () => import('./photo-optics-scenes').then(module => module.photoFloppyRoom()), guide: 'Ramassez ARCHIVE [E] et projetez-la [P] sur le lecteur. VIERGE garde une photo [Garder].' },
       { key: 'photo-recursive', label: 'Photo d’une projection', door: 'cipher-1-door', source: () => import('./photo-optics-scenes').then(module => module.photoRecursiveRoom()), guide: 'Projetez A sur B, photographiez le résultat [E], projetez-le sur C. Expo fixe conseillée.' },
@@ -71,7 +71,7 @@ export const presentationSpecs = {
   },
   photoMirrors: {
     id: 'presentation-photo-mirrors', title: 'Photo : miroirs', style: 'clean-lab',
-    lighting: { ambient: 0.5, ambientColor: '#e8f8ff', sun: true, key: { intensity: 0.8, color: '#fff1db', azimuth: -38.7, elevation: 51.3 }, contact: true },
+    lighting: { ambient: 0.5, ambientColor: '#e8f8ff', sun: false, fill: { intensity: 0.36, color: '#fff1db', azimuth: 15, elevation: 35 }, contact: true },
     stations: [
       { key: 'photo-mirror', label: 'Photo et miroir', door: 'door', source: () => import('./photo-optics-scenes').then(module => module.photoMirrorRoom()), guide: 'Photo de la plaque cyan [E], levier du miroir [E], projection [P] vers le miroir : le lecteur caché la lit.' },
       { key: 'photo-double-mirror', label: 'Deux miroirs', door: 'door', source: () => import('./photo-optics-scenes').then(module => module.photoDoubleMirrorRoom()), guide: 'Une photo [E], levier du miroir B [E], projection [P] vers le miroir A : le capteur jaune s’allume.' },
@@ -80,7 +80,7 @@ export const presentationSpecs = {
   },
   photoMasks: {
     id: 'presentation-photo-masks', title: 'Photo : filtres, diaphragme et matrice', style: 'clean-lab',
-    lighting: { ambient: 0.45, ambientColor: '#d8e8ff', sun: true, key: { intensity: 0.6, color: '#fff1db', azimuth: -38.7, elevation: 51.3 }, contact: true },
+    lighting: { ambient: 0.45, ambientColor: '#d8e8ff', sun: false, fill: { intensity: 0.27, color: '#fff1db', azimuth: 15, elevation: 35 }, contact: true },
     stations: [
       { key: 'photo-filter', label: 'Filtre sur une partie de la photo', door: 'door', source: () => import('./mask-scenes').then(module => module.photoFilterRoom()), guide: 'Photo [E], projection [P] au nord : rouge à gauche à travers le filtre, blanc à droite.' },
       { key: 'photo-mask', label: 'Diaphragme', door: 'door', source: () => import('./mask-scenes').then(module => module.photoMaskRoom()), guide: 'Photo [E], projection [P], levier [E] : le diaphragme fermé ne laisse que le centre.' },
@@ -89,7 +89,7 @@ export const presentationSpecs = {
   },
   lenses: {
     id: 'presentation-lenses', title: 'Optique : lentilles', style: 'night-watch', margin: 0.25,
-    lighting: { ambient: 0.8, ambientColor: '#c8d8ff', ground: '#2a3138', sun: true, key: { intensity: 0.8, color: '#d8e4ff', azimuth: 0, elevation: 50 }, contact: true },
+    lighting: { ambient: 0.8, ambientColor: '#c8d8ff', ground: '#2a3138', sun: false, fill: { intensity: 0.36, color: '#d8e4ff', azimuth: 15, elevation: 35 }, contact: true },
     stations: [
       { key: 'lens-convergent', label: 'Lentille convergente', door: 'door', source: () => import('./lens-scenes').then(module => module.lensConvergentRoom()), guide: 'Laser [E], levier : la lentille face au faisceau concentre la lumière sur le détecteur.' },
       { key: 'lens-divergent', label: 'Lentille divergente', door: 'door', source: () => import('./lens-scenes').then(module => module.lensDivergentRoom()), guide: 'Laser [E], levier : le rayon décentré s’écarte de l’axe vers le détecteur latéral.' },
@@ -98,7 +98,7 @@ export const presentationSpecs = {
   },
   curved: {
     id: 'presentation-curved', title: 'Optique : miroirs courbes et combinaisons', style: 'night-watch', margin: 0.25,
-    lighting: { ambient: 0.8, ambientColor: '#c8d8ff', ground: '#2a3138', sun: true, key: { intensity: 0.8, color: '#d8e4ff', azimuth: 0, elevation: 50 }, contact: true },
+    lighting: { ambient: 0.8, ambientColor: '#c8d8ff', ground: '#2a3138', sun: false, fill: { intensity: 0.36, color: '#d8e4ff', azimuth: 15, elevation: 35 }, contact: true },
     stations: [
       { key: 'mirror-concave', label: 'Miroir concave', door: 'door', source: () => import('./lens-scenes').then(module => module.mirrorConcaveRoom()), guide: 'Laser [E], levier : le foyer du miroir concave tombe sur le détecteur.' },
       { key: 'mirror-convex', label: 'Miroir convexe', door: 'door', source: () => import('./lens-scenes').then(module => module.mirrorConvexRoom()), guide: 'Laser [E], levier : le miroir bombé renvoie le rayon loin sur le côté.' },
@@ -107,7 +107,7 @@ export const presentationSpecs = {
   },
   branches: {
     id: 'presentation-branches', title: 'Optique : séparateur, prisme et banc', style: 'night-watch', margin: 0.25,
-    lighting: { ambient: 0.8, ambientColor: '#c8d8ff', ground: '#2a3138', sun: true, key: { intensity: 0.8, color: '#d8e4ff', azimuth: 0, elevation: 50 }, contact: true },
+    lighting: { ambient: 0.8, ambientColor: '#c8d8ff', ground: '#2a3138', sun: false, fill: { intensity: 0.36, color: '#d8e4ff', azimuth: 15, elevation: 35 }, contact: true },
     stations: [
       { key: 'beam-splitter', label: 'Séparateur de faisceau', door: 'door', source: () => import('./lens-scenes').then(module => module.beamSplitterRoom()), guide: 'Laser [E], levier à 45° : la moitié tout droit, l’autre moitié à l’est.' },
       { key: 'optical-prism', label: 'Prisme', door: 'door', source: () => import('./lens-scenes').then(module => module.opticalPrismRoom()), guide: 'Laser [E], levier : le prisme debout étale les couleurs, rouge et bleu.' },

@@ -83,3 +83,23 @@ test('Terminaux et Meshs : pas de « Fermer » ni de flèches à eux ; l’en-t�
   // Back in the room: the arrows are the room's again (nothing changed in it).
   await expect(undo).toBeDisabled();
 });
+
+test('Le lien du README ouvre l’éditeur sur le niveau de base sans lancer la partie', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  // Any instant in play mode (the robot started before the editor) is a failure.
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      const shell = document.querySelector<HTMLElement>('[data-studio]');
+      const canvas = document.querySelector('canvas[data-robot-model]');
+      if (shell && canvas && shell.dataset.mode === 'play' && canvas.closest('.stage')) (window as unknown as { played?: boolean }).played = true;
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-mode'] });
+  });
+  await page.goto('./studio/?page=studio&scene=reveil&edit=1');
+  await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 });
+  await expect(page.locator('h1')).toHaveText('Démo 1 · Réveil');
+  await expect(page.locator('[data-atelier-build]')).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => (window as unknown as { played?: boolean }).played ?? false)).toBe(false);
+  // « Tester » still plays the room.
+  await page.locator('[data-edit-mode]').click();
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+});

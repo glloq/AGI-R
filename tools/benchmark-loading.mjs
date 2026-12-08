@@ -1,10 +1,12 @@
 import { chromium } from '@playwright/test';
+import { fixedResolution } from './engine-audit/fixed-resolution.mjs';
 
 const url = process.argv[2] ?? 'http://127.0.0.1:4173/AGI-R/#/benchmark';
 const browser = await chromium.launch({
   executablePath: process.env.AGI_R_CHROMIUM || undefined,
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
+fixedResolution(browser);
 const samples = [];
 try {
   for (const mode of ['eco', 'auto', 'fast']) {

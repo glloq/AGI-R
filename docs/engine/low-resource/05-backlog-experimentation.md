@@ -26,6 +26,8 @@ Ces cinq lots sont au statut **TESTÉ CI**. Aucun n'est une qualification matér
 
 ## 3. Lots à faire
 
+Lots LX-13 à LX-19 (mémoire des ombres, échelle de rendu en mode BD, hygiène par image) : décrits et chiffrés dans [09 § 7](09-memoire-et-style-bd.md).
+
 ### LX-01 — Lumière fixe cuite par sommet, à styles commutables (T-11, T-12, T-21, T-59)
 
 - **Objectif.** Sortir les lampes de salle du calcul par image et par pixel ; donner à l'image l'occlusion que la logique calcule déjà.
