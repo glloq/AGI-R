@@ -7,6 +7,8 @@ import { CurveFocus, curveGraph, type CurvePoints, type GraphPoint } from '../cu
 import { button, check, choice, h, type Pair } from '../terminal-editor/dom';
 import type { MeshEditorModel } from './model';
 import { assetCost } from './cost';
+import { DEFAULT_DENSITY, pictureBytes, pictureDensities, pictureExtents, pictureSize, type PictureDensity } from '../../content/mesh-asset-pictures';
+import { pictureCost, sourceSize } from './pictures';
 
 /**
  * Right column of the Meshs atelier (docs/53 § 5.3): what the mode acts on — the asset, the
@@ -88,6 +90,8 @@ function box(title: string, ...children: (Node | string)[]) {
   return h('section', { className: 'mesh-box' }, h('h4', { textContent: title }), ...children);
 }
 
+const formatBytes = (bytes: number) => bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} Mio` : `${Math.max(1, Math.round(bytes / 1024))} Kio`;
+
 export function mountInspector(model: MeshEditorModel, context: InspectorContext) {
   const element = h('aside', { className: 'mesh-right', ariaLabel: 'Inspecteur de l’asset' });
   /**
@@ -96,6 +100,9 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
    * View only, like « Essayer »; stops when Configuration is left or another motion starts.
    */
   let motion: ReturnType<typeof setInterval> | undefined;
+  /** Panels' pictures of the asset as last measured by « Apparence » (lot MR-6). */
+  let pictures: ReturnType<typeof pictureCost> | undefined;
+  let extents: ReturnType<typeof pictureExtents> = new Map();
   /** Where the last « Ouvrir » / « Fermer » sends each part (the button offers the other way). */
   const heading = new Map<string, number>();
   function stopMotion() {
@@ -445,6 +452,9 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
    */
   function materialsBox() {
     const { asset } = model;
+    // Panels (lot MR-6): measured once per drawing of the box, only when the asset has one.
+    pictures = asset.materials.some(material => material.picture) ? pictureCost(asset, model.resolve) : undefined;
+    extents = pictures ? pictureExtents(asset, model.resolve) : new Map();
     const chosen = model.selection.faces.length;
     const rows = asset.materials.map((material: AssetMaterial, index) => {
       const color = h('input', { type: 'color', value: hex(material.color) });
@@ -474,11 +484,12 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       }));
       const uses = model.materialUses(index);
       const details = h('details', { className: 'mesh-material' },
-        h('summary', {}, dot(material.color), `${material.label}${material.emissive !== undefined ? ' ✦' : ''} · ${uses} face(s)`),
+        h('summary', {}, dot(material.color), `${material.label}${material.emissive !== undefined ? ' ✦' : ''}${material.picture ? (material.picture.kind === 'text' ? ' ✎' : ' ▣') : ''} · ${uses} face(s)`),
         h('div', { className: 'mesh-row' }, label, color),
         h('label', { className: 'mesh-field' }, h('span', { textContent: 'Finition' }), finish),
         h('span', { className: 'mesh-note', textContent: 'Styles industriels (couleur et finition) :' }),
         styles,
+        pictureBlock(material, index),
         h('label', { className: 'mesh-field' }, h('span', { textContent: 'Lumineuse' }), check(material.emissive !== undefined, on => model.updateMaterial(index, { emissive: on ? material.color : undefined }), 'Zone lumineuse en jeu (voyant, écran, néon) : sa couleur éclaire, l’intensité suit l’état du voyant')),
         h('label', { className: 'mesh-field' }, h('span', { textContent: 'Deux faces' }), check(!!material.doubleSided, on => model.updateMaterial(index, { doubleSided: on ? true : undefined }), 'Visible des deux côtés (plaque fine, grillage) : coûte plus au rendu')),
         h('details', { className: 'mesh-fine' }, h('summary', { textContent: 'Réglages fins' }),
@@ -508,7 +519,59 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         row('Appels de dessin', String(summary.materials), 'game-calls'),
         row('Zones lumineuses', String(glowing), 'game-glow'),
         row('Zones à deux faces', String(doubled), 'game-double'),
+        ...(pictures?.sizes.length ? [row('Images de panneaux', `${pictures.sizes.length} · ${formatBytes(pictures.bytes)} en mémoire`, 'game-pictures')] : []),
         h('p', { className: 'mesh-note', textContent: 'L’affichage « Solide » montre les couleurs et les finitions du jeu. Une zone lumineuse brille selon l’état de l’objet (voyant allumé ou éteint). L’ombre portée se règle par objet dans Construire (un objet solide en porte une).' })));
+  }
+
+  /**
+   * Panneau (lot MR-6, docs/59 § 10): what the zone shows (a text or an image), its sharpness in
+   * the game (pixels per metre) and the size it will be drawn at. A zone without one can take one:
+   * its faces need UVs (a panel of the library has them).
+   */
+  function pictureBlock(material: AssetMaterial, index: number) {
+    const picture = material.picture;
+    if (!picture) {
+      return h('div', { className: 'mesh-row' }, h('span', { className: 'mesh-note', textContent: 'Panneau :' }),
+        button('Texte', () => model.setPicture(index, { kind: 'text', text: 'Texte', ink: 0x1d2a33, density: DEFAULT_DENSITY }), 'Écrire un texte sur les faces de cette zone (suivant leurs UV)', { meshZoneText: String(index) }),
+        button('Image…', () => void choosePicture(index), 'Mettre une image sur les faces de cette zone (suivant leurs UV)', { meshZoneImage: String(index) }));
+    }
+    const density = h('select');
+    density.setAttribute('aria-label', 'Netteté en jeu');
+    density.dataset.meshPanelDensity = String(index);
+    for (const [id, item] of Object.entries(pictureDensities)) density.append(h('option', { value: id, textContent: `${item.label} (${item.perMetre} px/m)` }));
+    density.value = picture.density ?? DEFAULT_DENSITY;
+    density.onchange = () => model.setPicture(index, { ...picture, density: density.value as PictureDensity });
+    const size = pictureSize(extents.get(material), picture.density, picture.kind === 'image' ? sourceSize(picture.texture) : undefined);
+    const facts = h('span', { className: 'mesh-note', textContent: `En jeu : ${size.width} × ${size.height} px, ${formatBytes(pictureBytes(size))} en mémoire${picture.kind === 'image' ? ' (WebP dans le modèle)' : ' (PNG net)'}.` });
+    facts.dataset.meshPanelSize = `${size.width}x${size.height}`;
+    const content: HTMLElement[] = [];
+    if (picture.kind === 'text') {
+      const text = h('textarea', { className: 'mesh-panel-text', value: picture.text, maxLength: 120, rows: 2 });
+      text.setAttribute('aria-label', 'Texte du panneau');
+      text.dataset.meshPanelText = String(index);
+      text.onchange = () => { const value = text.value.trim(); if (value) model.setPicture(index, { ...picture, text: value }); };
+      const ink = h('input', { type: 'color', value: hex(picture.ink) });
+      ink.setAttribute('aria-label', 'Couleur du texte');
+      ink.dataset.meshPanelInk = String(index);
+      ink.onchange = () => model.setPicture(index, { ...picture, ink: fromHex(ink.value) });
+      content.push(text, h('label', { className: 'mesh-field' }, h('span', { textContent: 'Encre (fond : couleur de la zone)' }), ink));
+    } else {
+      content.push(h('div', { className: 'mesh-row' }, h('span', { className: 'mesh-note', textContent: sourceSize(picture.texture) ? `Image ${sourceSize(picture.texture)!.join(' × ')} px` : 'Image du Lab' }),
+        button('Changer…', () => void choosePicture(index), 'Choisir une autre image', { meshPanelChange: String(index) })));
+    }
+    const block = h('div', { className: 'mesh-panel-box' },
+      h('strong', { textContent: picture.kind === 'text' ? 'Panneau texte' : 'Panneau image' }), ...content,
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Netteté en jeu' }), density), facts,
+      button('Retirer', () => model.setPicture(index, undefined), 'La zone redevient une couleur unie', { meshPanelRemove: String(index) }));
+    block.dataset.meshPanel = String(index);
+    return block;
+  }
+
+  async function choosePicture(index: number) {
+    const { pickImage } = await import('./picture-picker');
+    const picked = await pickImage(document.body);
+    const current = model.asset.materials[index]?.picture;
+    if (picked) model.setPicture(index, { kind: 'image', texture: picked.id, density: current?.density ?? DEFAULT_DENSITY });
   }
 
   /**
@@ -517,7 +580,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
    */
   function costBox() {
     const { asset } = model;
-    const cost = assetCost(asset, model.summary());
+    const cost = assetCost(asset, model.summary(), pictureCost(asset, model.resolve).bytes);
     const families = (Object.keys(assetFamilies) as AssetFamily[]).map(id => [id, `${assetFamilies[id].label} (${assetFamilies[id].triangles[1]} tri.)`] as Pair);
     const target = choice(families, asset.family, value => model.configure({ family: value as AssetFamily }), 'Type visé : le budget du diagnostic');
     target.dataset.meshCostTarget = '';

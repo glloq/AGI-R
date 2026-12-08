@@ -19,7 +19,7 @@ function blobOf(canvas: HTMLCanvasElement, type: string, quality?: number) {
 }
 
 /** Downscale by halves, then to the exact size, with the browser's best smoothing. */
-function shrink(source: HTMLCanvasElement, width: number, height: number) {
+export function shrink(source: HTMLCanvasElement, width: number, height: number) {
   let current = source;
   for (const step of downscaleSteps(source.width, source.height, { width, height })) {
     const next = document.createElement('canvas');

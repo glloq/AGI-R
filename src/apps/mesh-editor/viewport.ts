@@ -10,6 +10,7 @@ import { mirroredCuts, type MeshEditorModel } from './model';
 import { mountViewTools, type ToolDrag } from './view-tools';
 import { mountCameraBar } from '../editor-camera-bar';
 import { editPivotShown } from '../edit-pivot-pref';
+import { PictureCache } from './pictures';
 
 /** What the view borrows from the Studio: the room's renderer and canvas (no second WebGL context). */
 export interface ViewLease {
@@ -33,6 +34,8 @@ export interface ViewLease {
  */
 export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: () => ViewLease | undefined) {
   const scene = new AssetViewportScene();
+  /** Panels' pictures at the game's size (lot MR-6): a new one redraws the view. */
+  const pictures = new PictureCache(() => { scene.setPictures(pictures.provider(model.asset, model.resolve), true); invalidate(true); });
   const layer = document.createElement('div');
   layer.className = 'mesh-view-input';
   layer.tabIndex = 0;
@@ -207,6 +210,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   let hoveredEdge = '';
   function sync() {
     const { selection } = model;
+    scene.setPictures(pictures.provider(model.asset, model.resolve));
     scene.sync(model.asset, {
       nodes: new Set(selection.nodes), ...(selection.active ? { active: selection.active } : {}),
       faces: new Set(model.mode === 'assemble' ? [] : selection.faces), vertices: new Set(model.mode === 'assemble' ? [] : selection.vertices),
@@ -1177,6 +1181,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       detach();
       cameraBar.dispose();
       scene.dispose();
+      pictures.dispose();
       layer.remove();
       box.remove();
     },

@@ -466,6 +466,7 @@ export function updateMaterial(asset: MeshAsset, index: number, patch: Partial<A
   if (!asset.materials[index]) throw new Error('Matériau introuvable.');
   const next = { ...asset.materials[index]!, ...patch };
   if ('emissive' in patch && patch.emissive === undefined) delete (next as { emissive?: number }).emissive;
+  if ('picture' in patch && patch.picture === undefined) delete (next as { picture?: unknown }).picture;
   return validate({ ...asset, materials: asset.materials.map((material, i) => (i === index ? next : material)) });
 }
 
