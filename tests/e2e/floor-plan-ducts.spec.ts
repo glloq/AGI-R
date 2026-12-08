@@ -69,11 +69,14 @@ test('plan : un conduit tracé avec l’outil Conduits, une trappe au départ', 
   const bar = dialog.locator('[data-plan-context]');
   await expect(bar).toContainText('Conduit');
   await bar.locator('[data-plan-duct-end0]').check();
+  // 45 cm high inside (PL-10b-1): R-01 standing passes.
+  await bar.locator('[data-plan-duct-height-of]').selectOption('0.45');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
   if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-duct.png` });
   await dialog.getByRole('button', { name: 'Créer la salle' }).click();
   await expect(dialog).toBeHidden();
   const room = await downloadRoom(page);
-  expect(room.floorPlan.ducts).toEqual([{ id: 'conduit-1', points: [[-2, 1.5], [1, 1.5], [1, -1]], hatch: [true, false] }]);
+  expect(room.floorPlan.ducts).toEqual([{ id: 'conduit-1', points: [[-2, 1.5], [1, 1.5], [1, -1]], hatch: [true, false], height: 0.45 }]);
   const ids = (room.entities as { id: string }[]).map(entity => entity.id);
   expect(ids).toContain('plan-duct-conduit-1-hatch-1');
   expect(ids).toContain('plan-duct-conduit-1-zone-1');

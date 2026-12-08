@@ -64,6 +64,24 @@ Conditions pour que ça ne se voie pas :
 
 Limite : la téléportation reste dans un même document (même salle). Entre deux salles, une sortie ordinaire existe déjà (PL-8 la générera).
 
+### 2.3b Hauteur des conduits, conduits surélevés et sous le sol (PL-10b, étude du 2026-12-08)
+
+Demande du concepteur : régler **la hauteur intérieure** et **la hauteur de pose** d'un conduit, et pouvoir faire passer des conduits **sous les salles** (sol modifié, trappes de plancher). Les conduits relient deux salles du même niveau.
+
+Contraintes du moteur, relevées dans le code :
+- Le sol ne descend jamais sous 0 (`terrain.ts`, `BASE_FLOOR`) : « sous la salle » veut dire **un plancher surélevé** (plancher technique) dans la salle, et le conduit court dessous, sur le sol à 0.
+- R-01 ne franchit que 7 cm de marche (`STEP_HEIGHT`) ; au-delà, il lui faut une rampe ou un escalier (pente montable : 0,45 replié, 0,6 debout). Tout dénivelé que le plan crée vient donc avec sa rampe.
+
+Découpage :
+
+| Lot | Contenu |
+|---|---|
+| **PL-10b-1** | ✅ Livré (schéma v65) : hauteur intérieure par conduit : 34 cm (R-01 replié, défaut) ou 45 cm (R-01 debout passe). Le passage bas du mur suit. Barre du conduit et outil. |
+| **PL-10b-2** | Conduit posé en hauteur (0 à 1 m) : un plancher sous le conduit et une rampe générée à chaque bouche ouverte au sol. |
+| **PL-10b-3** | Plancher surélevé d'une pièce (hauteur réglable), rampe ou escalier généré aux portes vers les pièces plus basses ; un conduit peut passer dessous et déboucher par une **trappe de plancher** (actif `floor-hatch`, ouverte sur un signal), avec une rampe sous la trappe. |
+
+La téléportation (PL-11) demande des conduits de même hauteur des deux côtés.
+
 ### 2.4 Toute action du plan réglable en 3D (PL-12)
 
 - Ce que le plan crée (pièce, mur intérieur, pilier, porte, lampe, conduit, flèche de téléportation) se choisit dans la vue 3D, et l'inspecteur montre **la même barre de réglages** que le plan (une seule source : les fonctions de la barre contextuelle du plan, partagées). Un changement reconstruit depuis le plan, en un pas d'annulation, comme les portes aujourd'hui.
@@ -87,7 +105,7 @@ Et on termine ce que PL-2c/PL-2d prévoyaient : cotes en direct et saisie au cla
 | **PL-9** | ✅ Livré : un mur tracé qui ferme une partie d'une pièce la coupe en pièces distinctes ; PL-9b : nom neutre « Pièce N », les murs intérieurs existants comptent comme bords | Tests purs (`tests/floor-plan-split.test.ts`) ; e2e « un mur ferme un coin » |
 | **PL-10** | ✅ Livré : conduits (schéma v63), outil Conduits (D) qui pose les passages bas, conduit trop bas pour R-01 debout, vue robot tenue dedans, trappes commandées, scène `?scene=conduit` ; plafond du jeu 412 ko ([ADR 0139](adr/0139-plafond-du-jeu-conduits.md)) | Tests purs et monde (`tests/floor-plan-ducts.test.ts`) ; e2e `floor-plan-ducts.spec.ts` (tracer, traverser) ; 19,7 images/s dans le conduit (rendu logiciel) |
 | **PL-11** | ✅ Livré : téléportation invisible entre deux conduits (schéma v64), outil Téléportation (T), flèche, scène `?scene=conduits-jumeaux` ([ADR 0141](adr/0141-teleportation-cachee-entre-conduits.md)) ; corrige deux défauts de PL-10 (toit invisible en vue robot, coin extérieur ouvert) | Test monde (saut au repère, orientation gardée, rejeu identique) ; validation de la paire ; e2e « la flèche change de destination » ; comparaison d'images avant et après le saut |
-| PL-12 | Réglages du plan dans l'inspecteur 3D, verrou visible, « Modifier dans le plan » | e2e « régler une pièce et un pilier depuis la 3D » ; verrou testé |
+| **PL-12** | ✅ Livré : section « Plan d'étage » en haut de l'inspecteur pour tout élément du plan (pièce : nom et style ; pilier : forme et côté ; conduit : hauteur et trappes ; téléportation : arrivée et sens ; portes et lampes : leurs images, déjà là), « Modifier dans le plan » qui ouvre le plan sur l'élément choisi, cadenas des murs, sols et plafonds qui reste ouvert jusqu'à ce qu'on le referme | e2e « régler une pièce et un pilier depuis la 3D » ; verrou testé |
 | PL-13 | Barre groupée, PL-2c, PL-2d | e2e (cote saisie, problème cliqué, copier/coller) |
 | PL-5 à PL-8 | Niveaux, liaisons verticales, murs, bâtiments en plusieurs documents (docs/23) | Inchangés. Les conduits en hauteur (dans le faux plafond) attendent PL-5 |
 

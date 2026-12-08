@@ -17,6 +17,10 @@ type Side = { readonly from: Point; readonly to: Point; readonly axis: 'x' | 'z'
  * (0.38 m): the player folds it up to get in (docs/57 § 2.2, decision of 2026-12-08).
  */
 export const DUCT = { width: 0.6, height: 0.34, shell: 0.05 } as const;
+/** The inside heights a duct may have (PL-10b-1): R-01 folded up, or standing (its 0.38 m pass). */
+export const DUCT_HEIGHTS = [DUCT.height, 0.45] as const;
+/** A duct's inside height. */
+export const ductHeight = (duct: { readonly height?: number }) => duct.height ?? DUCT.height;
 const EPS = 1e-6;
 const round = (value: number) => Math.round(value * 1000) / 1000;
 const HALF = DUCT.width / 2;
@@ -26,7 +30,7 @@ const OUTER = HALF + DUCT.shell;
 export interface DuctSurroundings {
   readonly inRoom: (x: number, z: number) => boolean;
   /** Walls and openings (from `planSegments`), with the low passage of each opening. */
-  readonly walls: readonly { readonly axis: 'x' | 'z'; readonly line: number; readonly from: number; readonly to: number; readonly crawl: boolean }[];
+  readonly walls: readonly { readonly axis: 'x' | 'z'; readonly line: number; readonly from: number; readonly to: number; readonly crawl: boolean; readonly height?: number }[];
   readonly thickness: number;
   /** What a duct may not cross: pillars, interior walls. */
   readonly obstacles: readonly Rect[];
@@ -69,7 +73,7 @@ const wallSlabs = (around: DuctSurroundings): Rect[] => around.walls.map(wall =>
  * along X or Z, never back on themselves, inside rooms, and cross walls only straight through a
  * low passage at least as wide as the duct; no pillar or interior wall in the way.
  */
-export function ductProblem(duct: Pick<PlanDuct, 'points'>, around: DuctSurroundings): string | undefined {
+export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height'>, around: DuctSurroundings): string | undefined {
   const sides = ductSides(duct);
   for (const [index, side] of sides.entries()) {
     const dx = side.to[0] - side.from[0];
@@ -99,7 +103,9 @@ export function ductProblem(duct: Pick<PlanDuct, 'points'>, around: DuctSurround
         if (!crossed.crawl) return 'traverse un mur sans passage bas : posez un passage bas de 60 cm où il passe.';
         const across = side.axis === 'x' ? z : x;
         const opening = around.walls.filter(wall => wall.crawl && wall.axis === crossed.axis && Math.abs(wall.line - crossed.line) < EPS);
-        if (!opening.some(wall => wall.from <= across - HALF + EPS && wall.to >= across + HALF - EPS)) return 'est plus large que le passage bas qu’il traverse.';
+        const through = opening.filter(wall => wall.from <= across - HALF + EPS && wall.to >= across + HALF - EPS);
+        if (!through.length) return 'est plus large que le passage bas qu’il traverse.';
+        if (through.every(wall => (wall.height ?? Infinity) < ductHeight(duct) - EPS)) return `est plus haut que le passage bas qu’il traverse : ouvrez-le à ${ductHeight(duct) * 100} cm.`;
       }
     }
   }
@@ -147,6 +153,7 @@ function sideWalls(sides: readonly Side[], index: number): Rect[] {
 export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[] {
   const sides = ductSides(duct);
   const slabs = wallSlabs(around);
+  const height = ductHeight(duct);
   const entities: Entity[] = [];
   const shell = { structure: 'wall', solid: true, color: '#8d969c', surface: { material: 'brushed-metal', tint: '#8d969c' } } as const;
   let count = 0;
@@ -155,8 +162,8 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     position: [rect.x + rect.width / 2, y + height / 2, rect.z + rect.depth / 2], size: [rect.width, height, rect.depth],
   } as Entity);
   sides.forEach((_, index) => {
-    for (const piece of subtractAll(sideWalls(sides, index), slabs)) box(piece, 0, DUCT.height, 'Paroi');
-    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], slabs))) box(piece, DUCT.height, DUCT.shell, 'Toit');
+    for (const piece of subtractAll(sideWalls(sides, index), slabs)) box(piece, 0, height, 'Paroi');
+    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], slabs))) box(piece, height, DUCT.shell, 'Toit');
   });
   // Hatches: a leaf across the mouth, as wide as the inside, rising out of the way on a signal.
   const ends = [{ point: duct.points[0]!, side: sides[0]! }, { point: duct.points.at(-1)!, side: sides.at(-1)! }];
@@ -164,8 +171,8 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     if (!duct.hatch?.[end]) return;
     entities.push({
       id: `plan-duct-${duct.id}-hatch-${end + 1}`, label: `Trappe ${end + 1} · conduit ${duct.id}`, structure: 'door', solid: true,
-      position: [point[0], DUCT.height / 2, point[1]], size: side.axis === 'x' ? [0.03, DUCT.height, DUCT.width] : [DUCT.width, DUCT.height, 0.03],
-      color: '#a3abb0', mechanism: { type: 'door', travel: [0, round(DUCT.height * 0.95), 0] },
+      position: [point[0], height / 2, point[1]], size: side.axis === 'x' ? [0.03, height, DUCT.width] : [DUCT.width, height, 0.03],
+      color: '#a3abb0', mechanism: { type: 'door', travel: [0, round(height * 0.95), 0] },
     } as Entity);
   });
   // The volume: the inside of each side, from mouth to mouth.
@@ -173,7 +180,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     const volume = footprint(sides, index, HALF);
     entities.push({
       id: `plan-duct-${duct.id}-zone-${index + 1}`, label: `Volume · conduit ${duct.id}`, structure: 'trigger', solid: false,
-      position: [round(volume.x + volume.width / 2), DUCT.height / 2, round(volume.z + volume.depth / 2)], size: [volume.width, DUCT.height, volume.depth],
+      position: [round(volume.x + volume.width / 2), height / 2, round(volume.z + volume.depth / 2)], size: [volume.width, height, volume.depth],
       color: '#9be15d', mechanism: { type: 'zone', duct: true },
     } as Entity);
   });
@@ -222,6 +229,7 @@ export function portalPlacement(ducts: readonly PlanDuct[], portal: Pick<PlanPor
   const b = ducts.find(item => item.id === portal.to);
   if (!a || !b) return { reason: 'relie un conduit qui n’existe plus.' };
   if (a === b) return { reason: 'part et arrive dans le même conduit.' };
+  if (ductHeight(a) !== ductHeight(b)) return { reason: 'relie deux conduits de hauteurs différentes : le saut se verrait.' };
   const end = (sides: readonly Side[], index: number): PortalEnd => {
     const side = sides[index]!;
     const length = round(Math.hypot(side.to[0] - side.from[0], side.to[1] - side.from[1]));
@@ -250,10 +258,11 @@ export function portalPlacement(ducts: readonly PlanDuct[], portal: Pick<PlanPor
 export function portalEntities(ducts: readonly PlanDuct[], portal: PlanPortal): Entity[] {
   const place = portalPlacement(ducts, portal);
   if ('reason' in place) return [];
+  const height = ductHeight(ducts.find(item => item.id === portal.from)!);
   const gate = (id: string, at: PortalEnd, target: PortalEnd, direction: 1 | -1, turn: number): Entity => ({
     id, label: `Téléportation ${portal.id}`, structure: 'trigger', solid: false,
-    position: [at.centre[0], DUCT.height / 2, at.centre[1]],
-    size: at.axis === 'x' ? [0.1, DUCT.height, DUCT.width] : [DUCT.width, DUCT.height, 0.1],
+    position: [at.centre[0], height / 2, at.centre[1]],
+    size: at.axis === 'x' ? [0.1, height, DUCT.width] : [DUCT.width, height, 0.1],
     color: '#c58cff', mechanism: { type: 'teleport', axis: at.axis, direction, target: [target.centre[0], 0, target.centre[1]], turn },
   } as Entity);
   return [

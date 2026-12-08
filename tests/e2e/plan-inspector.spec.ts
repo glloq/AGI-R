@@ -1,0 +1,45 @@
+// Réglages du plan dans l'inspecteur 3D (PL-12, docs/57 § 2.4) : un conduit choisi dans la vue se
+// règle comme dans le plan (hauteur, trappes), « Modifier dans le plan » ouvre le plan sur lui ; le
+// sol d'une pièce se renomme, son cadenas s'ouvre et reste ouvert jusqu'à ce qu'on le referme.
+import { expect, test } from '@playwright/test';
+import { selectEntity } from './helpers';
+
+test('inspecteur : un conduit et une pièce du plan se règlent en 3D ; « Modifier dans le plan » ; cadenas', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 60_000);
+  await page.goto('./?page=studio&scene=conduits-jumeaux&edit=1');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  const view = page.locator('canvas[data-robot-model]');
+  // A piece of the hall's duct: the section « Plan d'étage » with the duct's settings.
+  await selectEntity(page, 'plan-duct-conduit-hall-3');
+  const section = page.locator('[data-plan-element="duct:conduit-hall"]');
+  await expect(section).toBeVisible();
+  await expect(section.locator('[data-open-plan-element]')).toContainText('Modifier dans le plan');
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.locator('[data-sandbox-editor]').screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-inspector.png` });
+  await section.locator('[data-plan-duct-hatch="0"]').check();
+  await expect(page.locator('[data-edit-message], [data-edit-status]').first()).toBeAttached();
+  await expect.poll(async () => (await page.locator('[data-plan-element="duct:conduit-hall"] [data-plan-duct-hatch="0"]').isChecked())).toBe(true);
+  await selectEntity(page, 'plan-duct-conduit-hall-hatch-1');
+  // « Modifier dans le plan »: the plan opens with the duct chosen.
+  await page.locator('[data-plan-element="duct:conduit-hall"] [data-open-plan-element]').click();
+  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const plan = dialog.locator('canvas[data-plan-canvas]');
+  await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-hall');
+  await expect(dialog.locator('[data-plan-context]')).toContainText('Conduit');
+  await dialog.locator('[data-plan-close]').click();
+  await expect(dialog).toBeHidden();
+  // The hall's floor: renamed from the inspector; its lock opens and stays open.
+  await selectEntity(page, 'plan-floor-hall');
+  const floor = page.locator('[data-plan-element="room:hall"]');
+  await floor.locator('[data-plan-room-name="hall"]').fill('Grand hall');
+  await floor.locator('[data-plan-room-name="hall"]').press('Enter');
+  await expect(page.locator('[data-tree-item="plan-floor-hall"]')).toContainText('Grand hall');
+  await expect(floor.locator('[data-plan-lock]')).toHaveAttribute('data-plan-lock', 'true');
+  await floor.locator('[data-plan-lock]').click();
+  await expect(page.locator('[data-plan-element="room:hall"] [data-plan-lock]')).toHaveAttribute('data-plan-lock', 'false');
+  await selectEntity(page, 'plan-ceiling-hall');
+  await selectEntity(page, 'plan-floor-hall');
+  await expect(page.locator('[data-plan-element="room:hall"] [data-plan-lock]')).toHaveAttribute('data-plan-lock', 'false');
+  await page.locator('[data-plan-element="room:hall"] [data-plan-lock]').click();
+  await expect(page.locator('[data-plan-element="room:hall"] [data-plan-lock]')).toHaveAttribute('data-plan-lock', 'true');
+  await expect(view).toHaveAttribute('data-edit-selection', 'plan-floor-hall');
+});

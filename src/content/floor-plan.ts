@@ -270,7 +270,7 @@ const hasLeaf = isLeaf;
 export function ductSurroundings(plan: FloorPlan, segments: readonly Segment[] = planSegments(plan)): DuctSurroundings {
   return {
     inRoom: (x, z) => Boolean(roomAt(plan, x, z)),
-    walls: segments.map(item => ({ axis: item.axis, line: item.line, from: item.from, to: item.to, crawl: item.door?.kind === 'crawl' })),
+    walls: segments.map(item => ({ axis: item.axis, line: item.line, from: item.from, to: item.to, crawl: item.door?.kind === 'crawl', height: item.door?.height })),
     thickness: plan.wall,
     obstacles: [
       ...plan.pillars.map(pillar => ({ x: pillar.x - pillar.size / 2, z: pillar.z - pillar.size / 2, width: pillar.size, depth: pillar.size })),

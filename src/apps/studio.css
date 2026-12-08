@@ -79,3 +79,9 @@
 .studio-models ul { list-style: none; padding: 0; }
 .studio-models li { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .studio-models li span { flex: 1 1 100%; }
+
+/* Réglages du plan d'étage d'un élément choisi en 3D (PL-12), sous le nom dans l'inspecteur. */
+.inspector-plan:empty { display: none; }
+.inspector-plan .plan-element { display: grid; gap: 6px; margin: 0 0 10px; padding: 8px; border: 1px solid var(--line, #2c3a44); border-radius: 6px; }
+.inspector-plan .plan-element h3 { margin: 0; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.inspector-plan .plan-element .inspector-open-meshes { margin: 0; }

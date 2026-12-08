@@ -1,0 +1,57 @@
+import { planLamps, roomAt, wallAt, type WallRun } from './floor-plan';
+import type { Entity, FloorPlan } from './room';
+
+/**
+ * What an entity built by the floor plan comes from (PL-12, docs/57 § 2.4): a room (its floor,
+ * ceiling, or a wall that bounds it), a pillar, an interior wall, an opening, a duct, a teleport or
+ * a lamp. The inspector shows that element's settings, the same ones as the plan's context bar,
+ * and « Modifier dans le plan » opens the plan on it. Pure: the entity id says most of it; a wall
+ * is found by its place.
+ */
+export type PlanElement =
+  | { readonly kind: 'room' | 'pillar' | 'partition' | 'door' | 'duct' | 'portal' | 'lamp'; readonly id: string; readonly part?: 'floor' | 'ceiling' }
+  | { readonly kind: 'wall'; readonly run: WallRun; readonly rooms: readonly string[] };
+
+const exists = (list: readonly { id: string }[], id: string | undefined) => (id !== undefined && list.some(item => item.id === id) ? id : undefined);
+
+export function planElementOf(plan: FloorPlan, entity: Pick<Entity, 'id' | 'position' | 'structure'>): PlanElement | undefined {
+  const id = entity.id;
+  const take = (pattern: RegExp) => pattern.exec(id)?.[1];
+  // Floors and ceilings: `plan-floor-<room>` (or `-p2`… for the pieces of a room of any shape).
+  const floor = take(/^plan-floor-(.+?)(?:-p\d+)?$/);
+  if (exists(plan.rooms, floor)) return { kind: 'room', id: floor!, part: 'floor' };
+  const ceiling = take(/^plan-ceiling-(.+?)(?:-p\d+)?$/);
+  if (exists(plan.rooms, ceiling)) return { kind: 'room', id: ceiling!, part: 'ceiling' };
+  const pillar = take(/^plan-pillar-(.+)$/);
+  if (exists(plan.pillars, pillar)) return { kind: 'pillar', id: pillar! };
+  const partition = take(/^plan-partition-(.+)-\d+$/);
+  if (exists(plan.partitions, partition)) return { kind: 'partition', id: partition! };
+  const door = take(/^plan-(?:door|lintel|zone)-(.+)$/);
+  if (exists(plan.doors, door)) return { kind: 'door', id: door! };
+  const portal = take(/^plan-portal-(.+?)(?:-back)?$/);
+  if (exists(plan.portals, portal)) return { kind: 'portal', id: portal! };
+  // A duct's pieces: `plan-duct-<duct>-<n>`, `-hatch-<n>`, `-zone-<n>` (duct ids may hold dashes).
+  const duct = plan.ducts.find(item => id.startsWith(`plan-duct-${item.id}-`) && /^(?:\d+|hatch-\d+|zone-\d+)$/.test(id.slice(`plan-duct-${item.id}-`.length)));
+  if (duct) return { kind: 'duct', id: duct.id };
+  if (entity.structure === 'light' && planLamps(plan).some(item => item.entity === id)) return { kind: 'lamp', id };
+  if (/^plan-wall-\d+$/.test(id)) {
+    const [x, , z] = entity.position;
+    const run = wallAt(plan, x, z, plan.wall);
+    if (!run) return undefined;
+    const reach = plan.wall / 2 + 0.05;
+    const sides = run.axis === 'x' ? [roomAt(plan, x, z - reach), roomAt(plan, x, z + reach)] : [roomAt(plan, x - reach, z), roomAt(plan, x + reach, z)];
+    return { kind: 'wall', run, rooms: [...new Set(sides.filter(Boolean).map(room => room!.id))] };
+  }
+  return undefined;
+}
+
+/** A short name of the element, for the inspector's title line. */
+export function planElementLabel(plan: FloorPlan, element: PlanElement): string {
+  if (element.kind === 'wall') return `Mur · ${element.rooms.map(id => plan.rooms.find(room => room.id === id)?.label ?? id).join(' / ')}`;
+  if (element.kind === 'room') {
+    const room = plan.rooms.find(item => item.id === element.id);
+    return `${element.part === 'ceiling' ? 'Plafond' : 'Sol'} · ${room?.label ?? element.id}`;
+  }
+  const names = { pillar: 'Pilier', partition: 'Mur intérieur', door: 'Ouverture', duct: 'Conduit', portal: 'Téléportation', lamp: 'Lampe' } as const;
+  return `${names[element.kind]} · ${element.id}`;
+}

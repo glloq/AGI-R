@@ -47,6 +47,9 @@ describe('téléportation cachée entre deux conduits (PL-11)', () => {
     const right = { ...split.rooms[0]!, id: 'droite', label: 'Droite', x: 0, width: 6, floor: { material: 'checker' as const } };
     const floors = floorPlanSchema.parse({ ...split, rooms: [{ ...split.rooms[0]!, width: 6 }, right] });
     expect(checkFloorPlan(floors).join(' ')).toMatch(/sol ou de murs différents/);
+    // A 45 cm duct and a 34 cm one: the jump would show.
+    const mixed = plan(turned);
+    expect(checkFloorPlan({ ...mixed, ducts: [mixed.ducts[0]!, { ...mixed.ducts[1]!, height: 0.45 }] }).join(' ')).toMatch(/hauteurs différentes/);
     const lost = floorPlanSchema.parse({ ...plan(turned), ducts: [plan(turned).ducts[0]] });
     expect(checkFloorPlan(lost).join(' ')).toMatch(/n’existe plus/);
   });

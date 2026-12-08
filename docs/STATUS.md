@@ -57,6 +57,33 @@ Branche `claude/project-thread-hg0dmk`. [docs/58 § C1](58-onglet-construire.md)
 - **« Apparence »** retirée pour les objets (choix du concepteur) ; murs, sols, plafonds et volumes de construction la gardent ; contenu des affichages dans « Fonctionnement » ; variante du kit sous le bouton Meshs.
 - **Vérifications** : `npm run typecheck`, `npm run lint` réussis ; `npx vitest run tests/inspector-profile.test.ts` 12 réussis ; navigateur ciblé : `construire-inspecteur.spec.ts`, `agir-studio.spec.ts` (47 tests avec `imported-models`, `mesh-config`, `texture-webp`), mis à jour pour les 3 tests qui lisaient « Apparence » sur un objet, puis relancés : réussis. Suite complète : voir la fusion sur `main`.
 - **Limites** : la copie du kit a la taille du kit, pas celle de l'objet (l'objet garde sa taille, le modèle s'y adapte) ; un objet sans élément du kit propre ouvre le bloc par défaut de son mécanisme.
+## Plan 2D : réglages du plan dans l'inspecteur 3D (lot PL-12) (2026-12-08)
+
+Même branche que PL-10b-1, après fusion de `main` `ca1b7e6` (inspecteur refait par les lots C1–C5). Fiche : [docs/57](57-refonte-plan-2d.md) § 2.4.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel. Pas de changement du jeu ni du schéma.**
+
+- **`content/floor-plan-element.ts`** (pur) : l'élément du plan d'où vient une entité (`plan-floor-…`, `plan-ceiling-…`, `plan-pillar-…`, `plan-partition-…`, `plan-door/lintel/zone-…`, `plan-duct-…`, `plan-portal-…`, lampes ; un mur par sa place, avec ses une ou deux pièces).
+- **Inspecteur** : sous le nom, une section « Plan d'étage » : « Modifier dans le plan › » (ouvre le plan avec l'élément choisi à la Main), les réglages de la barre du plan (pièce : nom, style ; pilier : forme, côté ; conduit : hauteur, trappes ; téléportation : arrivée, deux sens), et pour un mur, un sol ou un plafond le cadenas « Position fixée par le plan » / « Position libre », qui reste ouvert jusqu'à ce que l'auteur le referme (décision du concepteur). Chaque réglage reconstruit la structure depuis le plan, en un pas d'annulation, comme les portes et lampes déjà réglables.
+- **Vérifications** : sur l'état final (PL-10b-1 et PL-12 ensemble) : unitaires 3 534 réussis, 2 ignorés (263 fichiers) ; typecheck, lint, imports, build, budget ; navigateur, suite complète à 3 workers, **343 réussis sur 343** en 24,9 min. Nouveaux : `tests/floor-plan-element.test.ts` (3), `tests/e2e/plan-inspector.spec.ts` (1).
+- **Limites** : la vue du plan n'est pas recentrée sur l'élément (le plan entier est montré, l'élément choisi) ; un mur ouvre le plan sur le mur, ses pièces se règlent dans l'inspecteur.
+
+## Plan 2D : hauteur intérieure des conduits (lot PL-10b-1, schéma v65) (2026-12-08)
+
+Branche `claude/project-thread-hjje55`, base `main` `921926b`, puis fusion de `main` `ca1b7e6` (lots C1–C5 de Construire). Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b (étude PL-10b : hauteur, conduit surélevé, plancher surélevé, à la demande du concepteur).
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel. Aucun changement de rendu par image.**
+
+- **Schéma v65** (`toV65` sans changement du document) : `ducts[].height` optionnel, 0,45 (absent : 0,34). Les 18 salles JSON passent en v65, le paquet du jeu est régénéré.
+- **Génération** : parois, toit, trappe, volume et téléportation à la hauteur du conduit. Validation : un passage bas moins haut que le conduit est refusé ; une téléportation entre conduits de hauteurs différentes aussi.
+- **Plan** : choix « Hauteur » dans la barre de l'outil Conduits et dans la barre d'un conduit choisi (`setDuctHeight` : même identifiant, trappes et téléportations gardées, passages bas relevés).
+- **Jeu** : à 45 cm, R-01 debout (38 cm) passe sans se replier ; la vue robot reste tenue dedans.
+- **Budget du jeu** : 411,7 ko gz après fusion de `main`, sous le plafond 412.
+- **Mesure** : pas de nouvelle mesure d'images/s, aucune boucle de rendu ne change (une boîte de toit plus haute).
+- **Vérifications** : unitaires en entier ; navigateur, suite complète 341 sur 342 (`lab-ateliers-bar.spec.ts:24` en échec une fois, réussi dans la passe complète suivante, voir PL-12). Nouveaux : 3 tests dans `tests/floor-plan-ducts.test.ts`, le choix de hauteur dans `floor-plan-ducts.spec.ts`.
+- **CI de `main` après PR 16** : `room-recovery.spec.ts:19` a échoué 3 fois sur un job, puis est passé à la relance du job ; il passe en local. Le déploiement Pages a suivi.
+- **Suite** : PL-10b-2 (conduit posé en hauteur, rampes), PL-10b-3 (plancher surélevé, conduit dessous, trappe de plancher), PL-12.
+
 ## Plan 2D : téléportation cachée entre deux conduits (lot PL-11, schéma v64, ADR 0141) ; toit et coins des conduits corrigés (2026-12-08)
 
 Branche `claude/project-thread-hjje55`, base `main` `4a2bf72`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3, [ADR 0141](adr/0141-teleportation-cachee-entre-conduits.md).
