@@ -1,5 +1,14 @@
 # État du prototype AGI-R
 
+## Lot MR-2 : accueil, type, pièces en onglet, « cet objet seul / tous » (2026-12-08)
+
+Branche `claude/project-thread-4ocmgm`. [docs/59 § 4](59-onglet-meshs.md).
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
+
+- Écran d'accueil de Meshs (créer pièce/assemblage/mécanisme, objets du niveau, créations récentes), type dans la barre des modes, ✎ sur une pièce d'assemblage (onglet à part, « Rendre à l'assemblage »), boîte « Cet objet seul / Tous » pour un modèle partagé, publication appliquée selon le choix.
+- **Vérifications** : typecheck, lint ; `tests/mesh-editor-pieces.test.ts` ; navigateur ciblé (build + preview) : `meshs-accueil`, `meshs-tabs` réussis.
+
 ## Lot MR-1 : onglets de l'atelier Meshs (2026-12-08)
 
 Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142](adr/0142-onglets-de-l-atelier-meshs.md).

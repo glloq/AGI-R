@@ -18,8 +18,17 @@ import { DraftKeeper } from '../draft-keeper';
 import { mountViewport } from './viewport';
 import { mountTopBar } from './topbar';
 import { ask } from './ask';
-import { assetKind, kindIcon } from './kind';
+import { assetKind, assetKinds, kindIcon } from './kind';
+import { applyPiece, pieceAsset, type PieceLink } from './piece-tab';
+import { levelObjects, mountWelcome } from './welcome';
+import { copyAsset } from '../../content/mesh-asset-edit';
+import type { KitAssetId } from '../../content/asset-kit';
 import { MESH_TAB_LIMIT, MeshTabs } from './tabs';
+
+/** What draws a room object: an imported model (with the other models of its asset), or a kit element. */
+type Drawn = { model: string; family?: readonly string[] } | { kit: KitAssetId };
+/** The room object an asset was opened for, and whether publishing updates it alone or all that shared its model. */
+interface Source { entity: string; label: string; scope: 'one' | 'all'; drawn: Drawn }
 
 /** What the Lab gives the atelier. */
 export interface MeshEditorHost {
@@ -74,10 +83,14 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     get undoLabel() { return model.undoLabel; },
     get redoLabel() { return model.redoLabel; },
   };
+  // A piece of an assembly edited in its own tab goes back with this (docs/59 § 4.3).
+  const applyPieceButton = button('Rendre à l’assemblage', () => void applyBack(), 'Remettre la forme de cette pièce dans son assemblage (une étape d’annulation de l’assemblage) ; Ctrl+S fait de même', { meshApplyPiece: '' });
+  applyPieceButton.hidden = true;
   const fileInput = h('input', { type: 'file', accept: '.glb,model/gltf-binary', hidden: true });
   const header = h('header', { className: 'mesh-header' },
     strip, newTab,
     button('Nouveau', () => void openTab(undefined, () => { model.create(freshLabel()); return 'Nouvel asset vide.'; }), 'Nouvel asset vide, dans un nouvel onglet', { meshNew: '' }),
+    applyPieceButton,
     button('Enregistrer', () => void save(), 'Enregistrer une révision dans « Mes créations » (Ctrl+S)', { meshSave: '' }),
     button('Publier', () => void publish(), 'Compiler et ajouter au catalogue « Mes modèles » de la salle', { meshPublish: '' }),
     button('Importer GLB', () => fileInput.click(), 'Ouvrir un GLB (Blender, autre outil) comme nouvel asset éditable', { meshImport: '' }),
@@ -91,7 +104,10 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     if (mode.id === 'textures') control.classList.add('mesh-mode-off');
     return control;
   });
-  const modeBar = h('nav', { className: 'mesh-modes', ariaLabel: 'Modes de l’atelier Meshs' }, ...modeButtons);
+  // The kind of the edited asset first (piece, assembly, mechanism: docs/59 § 4.2).
+  const kindBadge = h('span', { className: 'mesh-kind-badge' });
+  kindBadge.dataset.meshKindBadge = '';
+  const modeBar = h('nav', { className: 'mesh-modes', ariaLabel: 'Modes de l’atelier Meshs' }, kindBadge, ...modeButtons);
 
   // ——— View ———
   const view = h('div', { className: 'mesh-view' });
@@ -123,14 +139,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   view.append(topBar.element);
   const inspector = mountInspector(model, { measured: () => viewport.scene.measured, publish: () => void publish(), save: () => void save() });
   const left = mountLibrary(model, library, {
-    open: async id => {
-      const record = library.get(id);
-      if (!record) return;
-      await openTab(id, () => {
-        model.open(record.asset);
-        return `« ${record.asset.label} » ouvert (révision ${record.asset.revision}).`;
-      });
-    },
+    open: id => openFromLibrary(id),
     reference: id => {
       const record = library.get(id);
       if (record) model.addReference(record.asset);
@@ -145,6 +154,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       });
     },
     status: text => model.report(text),
+    editPiece: node => void editPiece(node),
     confirm: async (title, text, yes) => await ask(dock, { title, text, choices: [{ id: 'yes', label: yes, tone: 'danger' }, { id: 'no', label: 'Annuler' }], focus: 'no' }) === 'yes',
   });
   /** The strip of tabs: type icon, name, « • » when modified, ×. */
@@ -242,7 +252,9 @@ export function mountMeshEditor(lab: MeshEditorHost) {
         title: 'Modifications non enregistrées',
         text: `« ${tab.asset.label} » a des modifications non enregistrées. Que voulez-vous en faire ?`,
         choices: [
-          { id: 'save', label: 'Enregistrer et fermer', tone: 'primary', title: 'Enregistrer une révision dans « Mes créations », puis fermer' },
+          pieces.has(tab.asset.id)
+            ? { id: 'save', label: 'Rendre à l’assemblage et fermer', tone: 'primary', title: 'Remettre cette pièce dans son assemblage, puis fermer' }
+            : { id: 'save', label: 'Enregistrer et fermer', tone: 'primary', title: 'Enregistrer une révision dans « Mes créations », puis fermer' },
           { id: 'drop', label: 'Fermer sans enregistrer', tone: 'danger', title: 'Les modifications depuis le dernier enregistrement sont perdues' },
           { id: 'cancel', label: 'Annuler', title: 'Garder l’onglet ouvert' },
         ],
@@ -257,10 +269,100 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     }
     viewport.cancel();
     sources.delete(tab.asset.id);
+    pieces.delete(tab.asset.id);
     tabs.close(key, () => model.create());
     viewport.frame();
     drawTabs();
     model.report(`Onglet « ${tab.asset.label} » fermé.`);
+  }
+
+  // Pieces of assemblies open in tabs of their own: piece asset id → its assembly and node.
+  const pieces = new Map<string, PieceLink>();
+
+  const welcome = mountWelcome(library, () => editor.document, {
+    start: kind => {
+      const label = { piece: 'Nouvelle pièce', assembly: 'Nouvel assemblage', mechanism: 'Nouveau mécanisme' }[kind];
+      model.apply(`Commencer : ${assetKinds[kind].label.toLowerCase()}`, asset => ({ ...asset, label }));
+      if (kind === 'piece') {
+        left.browse('primitives');
+        model.report('Pièce : choisissez une forme de départ (Primitives, Profilés, Pièces mécaniques), puis Modélisation et Peinture.');
+      } else {
+        left.browse('kit');
+        model.report(kind === 'assembly'
+          ? 'Assemblage : ajoutez des pièces (Primitives, Kit, Mes créations « Insérer »), placez-les ; ✎ dans « Éléments » modifie une pièce dans son onglet.'
+          : 'Mécanisme : assemblez les pièces, puis Configuration › Pièces mobiles pour ce qui tourne ou coulisse, et ses animations.');
+      }
+    },
+    entity: entity => void openEntity(entity),
+    open: id => void openFromLibrary(id),
+    browse: section => left.browse(section),
+    importGlb: () => fileInput.click(),
+  });
+  welcome.element.hidden = true;
+  center.append(welcome.element);
+  function drawWelcome() {
+    const shown = model.asset.nodes.length === 0 && !model.canUndo && !pieces.has(model.asset.id);
+    if (shown && welcome.element.hidden) welcome.draw();
+    welcome.element.hidden = !shown;
+    dock.dataset.welcome = String(shown);
+  }
+
+  async function openFromLibrary(id: string) {
+    const record = library.get(id);
+    if (!record) return;
+    await openTab(id, () => {
+      model.open(record.asset);
+      return `« ${record.asset.label} » ouvert (révision ${record.asset.revision}).`;
+    });
+  }
+
+  /** ✎ in « Éléments »: a reference opens its asset; a mesh of an assembly, a piece tab. */
+  async function editPiece(node: string) {
+    const target = model.node(node);
+    if (!target) return;
+    if (target.asset) {
+      if (library.get(target.asset.id)) await openFromLibrary(target.asset.id);
+      else model.report('Cet asset n’est plus dans « Mes créations ».');
+      return;
+    }
+    const parent = model.asset;
+    for (const [id, link] of pieces) {
+      const holding = link.parent === parent.id && link.node === node ? tabs.holding(id) : undefined;
+      if (holding) { switchTab(holding); return; }
+    }
+    const piece = pieceAsset(parent, node, newAssetId(), nowIso());
+    if (typeof piece === 'string') { model.report(piece); return; }
+    await openTab(undefined, () => {
+      pieces.set(piece.id, { parent: parent.id, node, label: target.label });
+      model.open(piece);
+      // The piece is what this tab is for: chosen at once.
+      model.select([node]);
+      return `« ${target.label} » seule dans cet onglet : modifiez-la, puis « Rendre à l’assemblage » (Ctrl+S).`;
+    });
+  }
+
+  /** The piece of this tab back into its assembly (one step of the assembly's history). */
+  async function applyBack() {
+    const link = pieces.get(model.asset.id);
+    if (!link) return false;
+    const piece = model.asset;
+    const here = tabs.active;
+    const parentTab = tabs.holding(link.parent);
+    if (!parentTab) {
+      model.report('L’assemblage de cette pièce n’est plus ouvert : rouvrez-le, puis ✎ sur la pièce.');
+      return false;
+    }
+    tabs.activate(parentTab);
+    const result = applyPiece(model.asset, link.node, piece);
+    const ok = typeof result !== 'string' && model.apply(`Modifier « ${link.label} »`, () => result);
+    const parentLabel = model.asset.label;
+    tabs.activate(here);
+    if (typeof result === 'string') { model.report(result); return false; }
+    if (!ok) return false;
+    model.markSaved(model.asset);
+    void keeper.discard(piece.id);
+    model.report(`« ${link.label} » rendue à « ${parentLabel} » (une étape d’annulation dans son onglet).`);
+    return true;
   }
 
   dock.replaceChildren(header, modeBar, h('div', { className: 'mesh-body' }, left.element, center, inspector.element), h('div', { className: 'mesh-statusbar' }, status, message));
@@ -275,6 +377,14 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     status.dataset.calls = String(measured.calls);
     message.textContent = model.message;
     drawTabs();
+    const kind = assetKind(asset);
+    if (kindBadge.dataset.kind !== kind) {
+      kindBadge.dataset.kind = kind;
+      kindBadge.replaceChildren(kindIcon(kind), h('span', { textContent: assetKinds[kind].label }));
+      kindBadge.title = assetKinds[kind].hint;
+    }
+    applyPieceButton.hidden = !pieces.has(asset.id);
+    drawWelcome();
     dock.dataset.dirty = String(model.dirty);
     if (on) editor.drawHistory();
   }
@@ -377,6 +487,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   }
 
   function save() {
+    if (pieces.has(model.asset.id)) return applyBack();
     return task(async () => {
       const picture = viewport.picture();
       const record = await library.save(model.asset, picture);
@@ -388,6 +499,10 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   }
 
   function publish() {
+    if (pieces.has(model.asset.id)) {
+      model.report('Une pièce d’assemblage se publie avec lui : « Rendre à l’assemblage », puis publiez l’assemblage.');
+      return Promise.resolve();
+    }
     return task(async () => {
       const picture = viewport.picture();
       const result = await publishAsset(model.asset, library.resolve, picture);
@@ -544,6 +659,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       inspector.draw();
       drawStatus();
       await left.refresh();
+      // The level and « Mes créations » may have changed since the last visit.
+      if (!welcome.element.hidden) welcome.draw();
       if (first) {
         first = false;
         viewport.frame();
@@ -570,19 +687,44 @@ export function mountMeshEditor(lab: MeshEditorHost) {
    * the author publishes and uses the result.
    */
   /** The room object « Ouvrir dans Meshs » came from, per asset opened for one (one per tab). */
-  const sources = new Map<string, { entity: string; label: string }>();
-  /** Publishing the asset opened from a room object draws that object with the new model (one room step). */
+  const sources = new Map<string, Source>();
+  /**
+   * Publishing the asset opened from a room object draws that object with the new model, or every
+   * object that shared its model when the author chose « tous » (one room step).
+   */
   function applyToSource(published: string): string {
     const room = editor.document;
     const source = sources.get(model.asset.id);
     if (!source || !room) return '';
-    const target = room.entities.find(entity => entity.id === source.entity);
-    if (!target) return '';
-    if (target.importedModel === published) return '';
-    const entities = room.entities.map(entity => entity.id === target.id ? { ...entity, importedModel: published } : entity);
-    return editor.commit({ ...room, entities }) ? `« ${source.label} » est maintenant dessiné par ce modèle. ` : `« ${source.label} » n’a pas pu prendre ce modèle. `;
+    const targets = new Set(source.scope === 'all' ? sharing(room.entities, source.drawn).map(entity => entity.id) : [source.entity]);
+    targets.add(source.entity);
+    const changed = room.entities.filter(entity => targets.has(entity.id) && entity.importedModel !== published);
+    if (!changed.length) return '';
+    // From now on these objects share the new model: « tous » follows it.
+    source.drawn = { model: published };
+    const entities = room.entities.map(entity => targets.has(entity.id) ? { ...entity, importedModel: published } : entity);
+    if (!editor.commit({ ...room, entities })) return `« ${source.label} » n’a pas pu prendre ce modèle. `;
+    return changed.length === 1 ? `« ${changed[0]!.label} » est maintenant dessiné par ce modèle. ` : `${changed.length} objets (« ${source.label} » et ceux qui partageaient son modèle) sont maintenant dessinés par ce modèle. `;
   }
 
+  /** What draws an object: an imported model, or an element of the kit. */
+  function drawnBy(entity: Entity): Drawn {
+    return entity.importedModel ? { model: entity.importedModel } : { kit: kitAssetFor(entity) };
+  }
+
+  /** The objects of the room drawn by the same thing (the published models of one asset count as one). */
+  function sharing(entities: readonly Entity[], drawn: Drawn) {
+    return levelObjects({ entities: [...entities] }).filter(entity => {
+      const other = drawnBy(entity);
+      return 'model' in drawn ? 'model' in other && (other.model === drawn.model || !!drawn.family?.includes(other.model)) : 'kit' in other && other.kit === drawn.kit;
+    });
+  }
+
+  /**
+   * From the room (« Ouvrir dans Meshs », the welcome screen): the atelier opens on what draws
+   * `entity`. When other objects of the level share that model, the author chooses: change it
+   * for all of them, or a copy for this object only (docs/59 § 4.4).
+   */
   async function openEntity(entity: Entity) {
     await setOn(true);
     if (!on) return;
@@ -596,33 +738,66 @@ export function mountMeshEditor(lab: MeshEditorHost) {
         return;
       }
     }
+    const room = editor.document;
+    let drawn = drawnBy(entity);
+    let origin: MeshAsset | undefined;
+    if ('model' in drawn) {
+      await library.reload();
+      const model = drawn.model;
+      origin = library.list.find(record => record.asset.published.some(item => item.model === model))?.asset;
+      if (origin) drawn = { model, family: origin.published.map(item => item.model) };
+    }
+    const others = room ? sharing(room.entities, drawn).filter(item => item.id !== entity.id) : [];
+    let scope: 'one' | 'all' = 'one';
+    if (others.length) {
+      const names = others.slice(0, 4).map(item => `« ${item.label} »`).join(', ') + (others.length > 4 ? '…' : '');
+      const answer = await ask(dock, {
+        title: `Modifier « ${name} »`,
+        text: `Son modèle dessine aussi ${others.length === 1 ? 'un autre objet' : `${others.length} autres objets`} du niveau : ${names}.`,
+        choices: [
+          { id: 'one', label: 'Cet objet seul (copie)', tone: 'primary', title: 'Un asset à part pour cet objet ; les autres gardent leur modèle' },
+          { id: 'all', label: `Tous (${others.length + 1} objets)`, title: 'Publier mettra à jour tous les objets qui ont ce modèle' },
+          { id: 'cancel', label: 'Annuler' },
+        ],
+        focus: 'one',
+      });
+      if (answer !== 'one' && answer !== 'all') return;
+      scope = answer;
+    }
     const opened = (id: string | undefined, load: () => string) => openTab(id, () => {
       const said = load();
-      sources.set(model.asset.id, { entity: entity.id, label: name });
+      sources.set(model.asset.id, { entity: entity.id, label: name, scope, drawn });
       return said;
     });
+    const forWhom = scope === 'all' ? ` Publier mettra à jour les ${others.length + 1} objets qui l’utilisent.` : others.length ? ' Publier ne changera que cet objet.' : '';
     await task(async () => {
-      if (entity.importedModel) {
-        await library.reload();
-        const source = library.list.find(record => record.asset.published.some(item => item.model === entity.importedModel));
-        if (source) {
-          const holding = tabs.holding(source.asset.id);
+      if ('model' in drawn) {
+        if (origin) {
+          const source = origin;
+          if (scope === 'one') {
+            return opened(undefined, () => {
+              model.open({ ...copyAsset(source, newAssetId(), nowIso()), label: `${source.label} · ${name}`.slice(0, 40) }, false);
+              return `Copie de « ${source.label} » pour « ${name} » seul : modifiez-la, puis « Publier ».`;
+            });
+          }
+          const holding = tabs.holding(source.id);
           if (holding) {
             switchTab(holding);
-            sources.set(source.asset.id, { entity: entity.id, label: name });
-            return `« ${source.asset.label} » (déjà ouvert) : l’asset d’où vient le modèle de « ${name} ».`;
+            sources.set(source.id, { entity: entity.id, label: name, scope, drawn });
+            return `« ${source.label} » (déjà ouvert) : l’asset d’où vient le modèle de « ${name} ».${forWhom}`;
           }
-          return opened(source.asset.id, () => {
-            model.open(source.asset);
-            return `« ${source.asset.label} » ouvert : l’asset d’où vient le modèle de « ${name} ». Publiez-le pour mettre ce modèle à jour.`;
+          return opened(source.id, () => {
+            model.open(source);
+            return `« ${source.label} » ouvert : l’asset d’où vient le modèle de « ${name} ». Publiez-le pour mettre ce modèle à jour.${forWhom}`;
           });
         }
-        const stored = await import('../../loading/model-store').then(module => module.listModels()).then(list => list.find(item => item.id === entity.importedModel)).catch(() => undefined);
+        const wanted = drawn.model;
+        const stored = await import('../../loading/model-store').then(module => module.listModels()).then(list => list.find(item => item.id === wanted)).catch(() => undefined);
         if (stored) {
           const result = await importGlb(await stored.bytes.arrayBuffer(), stored.label);
           return opened(undefined, () => {
             model.open({ ...result.asset, origin: { kind: 'model', ref: stored.id } }, false);
-            return [`Copie éditable du modèle de « ${name} » (« ${stored.label} »).`, ...result.warnings].join(' ');
+            return [`Copie éditable du modèle de « ${name} » (« ${stored.label} »).${forWhom}`, ...result.warnings].join(' ');
           });
         }
       }
@@ -633,7 +808,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       return opened(undefined, () => {
         model.create(`${kitAssets[kit].label} (copie)`);
         model.addKit(made.mesh, made.label, made.indicator);
-        return `Copie éditable de « ${kitAssets[kit].label} », le modèle de « ${name} ». Modifiez-la, puis « Publier » : « ${name} » prendra le nouveau modèle.`;
+        return `Copie éditable de « ${kitAssets[kit].label} », le modèle de « ${name} ». Modifiez-la, puis « Publier » : « ${name} » prendra le nouveau modèle.${forWhom}`;
       });
     });
   }

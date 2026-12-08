@@ -17,7 +17,7 @@ Date : 2026-12-08. Branche `claude/project-thread-4ocmgm`. Suite de docs/53 (ate
 | Lot | Contenu | État |
 | --- | --- | --- |
 | MR-1 | Onglets d'assets (limite 6, onglets inactifs allégés), boîte de confirmation de l'atelier, icône de type dans chaque onglet | fait (§ 3) |
-| MR-2 | Fenêtre selon le type (modes montrés), écran d'accueil, ouvrir une pièce d'un assemblage dans un onglet, choix copie / partout depuis le niveau | à faire |
+| MR-2 | Écran d'accueil, type affiché dans la barre des modes, pièce d'un assemblage dans son onglet, choix « cet objet seul / tous » depuis le niveau | fait (§ 4) |
 | MR-3 | Apparence : « Matériaux industriels » quitte la bibliothèque ; style, couleurs, lumière et ombre de l'asset ; couleur par faces dans la vue ; zones lumineuses | à faire |
 | MR-4 | Bibliothèque : catégories, recherche unique, récents | à faire |
 | MR-5 | Coût de l'asset : poids, appels, mémoire, selon le type visé ; barre de ressources de l'en-tête | à faire |
@@ -34,9 +34,39 @@ Date : 2026-12-08. Branche `claude/project-thread-4ocmgm`. Suite de docs/53 (ate
 
 Tests : `tests/mesh-editor-tabs.test.ts` (5 : documents, historiques et sélections gardés, historique réduit à 20 pas, limite et fermeture du plus ancien non modifié, refus quand tous sont modifiés, fermeture, types) ; navigateur `tests/e2e/meshs-tabs.spec.ts` (deux onglets, type, annulation gardée, boîte de fermeture, aucune boîte du navigateur) ; `meshs-atelier.spec.ts` adapté (suppression confirmée par la boîte de l'atelier).
 
-## 4. Questions de retour (MR-1)
+## 4. MR-2 — Accueil, type, pièces en onglet, copie ou tous
+
+### 4.1 Écran d'accueil
+
+Par-dessus la vue tant que l'asset de l'onglet est vide et intact (`apps/mesh-editor/welcome.ts`) ; il part dès la première pièce ou le premier choix. Trois colonnes :
+- **Créer** : une pièce, un assemblage, un mécanisme (nomme l'asset, ouvre la bonne section de la bibliothèque et dit la suite), « Importer un GLB… ».
+- **Modifier un objet du niveau** : les objets dont l'aspect est un modèle (pas les murs, sols, volumes de construction ni les décalques), avec le modèle qui les dessine ; recherche dès 8 objets. Un clic fait comme « Ouvrir dans Meshs ».
+- **Ouvrir** : les 6 dernières « Mes créations », puis Kit par défaut, Modèles importés, Toutes mes créations (déplient la section de la bibliothèque).
+
+### 4.2 Type dans la barre des modes
+
+L'icône et le nom du type (Vide, Pièce, Assemblage, Mécanisme) ouvrent la barre des modes, en plus de l'icône de l'onglet. **Fenêtre selon le type : partielle.** Les modes restent tous montrés (un assemblage se modèle encore pièce par pièce) ; ce qui change déjà : l'accueil, la section de bibliothèque ouverte, ✎ sur les pièces d'un assemblage. Masquer des modes selon le type est une question de retour (§ 7).
+
+### 4.3 Pièce d'un assemblage dans son onglet
+
+Dans « Éléments », **✎** sur une pièce d'un assemblage (deux pièces visibles ou plus) l'ouvre **seule dans un onglet** (`piece-tab.ts`) : à l'origine, avec les matériaux de l'assemblage, choisie d'emblée. **« Rendre à l'assemblage »** (ou Ctrl+S, ou « Rendre à l'assemblage et fermer » à la fermeture) remet sa forme et ses matériaux dans le nœud : **une étape d'annulation de l'assemblage**. Une copie liée change avec sa source. Refusé avec un message : la pièce devenue plusieurs meshes, le nœud disparu, un matériau retiré qui sert ailleurs, l'assemblage fermé. Une pièce ne se publie pas seule. ✎ sur une référence à un autre asset ouvre cet asset dans son onglet.
+
+### 4.4 Cet objet seul ou tous
+
+« Ouvrir dans Meshs » (ou l'accueil) sur un objet dont le modèle dessine aussi d'autres objets du niveau (même élément du kit, ou modèles publiés du même asset) ouvre la boîte de l'atelier : **« Cet objet seul (copie) »** (un asset à part, nommé « modèle · objet » ; la publication ne change que cet objet) ou **« Tous (n objets) »** (l'asset d'origine ; la publication donne le nouveau modèle à tous, en une étape d'annulation du niveau). Un objet seul de son modèle s'ouvre sans question.
+
+Tests : `tests/mesh-editor-pieces.test.ts` (3 : pièce seule et retour, refus, objets de l'accueil) ; navigateur `tests/e2e/meshs-accueil.spec.ts` (accueil, assemblage, ✎, Rendre à l'assemblage, une annulation ; « Tous » puis « Cet objet seul » sur les chaises de « Bureaux », niveau exporté vérifié).
+
+## 5. Questions de retour (MR-1)
 
 1. **Six onglets** au plus : assez, ou trop pour un vieux PC ?
 2. Au-delà, l'onglet non modifié le plus ancien se ferme tout seul (avec un message). Préférez-vous un refus avec un message ?
 3. Un onglet inactif ne garde que **20 pas d'annulation**. Suffisant ?
 4. « Nouveau » et « + » font la même chose (un asset vide dans un nouvel onglet). On retire « Nouveau » au lot MR-2, quand l'écran d'accueil arrive ?
+
+## 7. Questions de retour (MR-2)
+
+1. L'accueil : les trois colonnes (Créer, Modifier un objet du niveau, Ouvrir) vous conviennent-elles ? Autre chose à y mettre (modèles de départ, brouillons) ?
+2. Faut-il **masquer des modes selon le type** ? Proposition : pièce sans « Assemblage » (sauf pour ajouter une pièce, qui la fait passer assemblage), assemblage sans « Modélisation » ni « UV » (on passe par ✎), mécanisme avec un mode « Mouvement » à part (pièces mobiles et clips, aujourd'hui dans Configuration).
+3. « Cet objet seul » est proposé en premier. Le bon choix par défaut ?
+4. Une pièce modifiée dans son onglet ne revient qu'avec « Rendre à l'assemblage ». Préférez-vous qu'elle revienne toute seule à chaque modification ?

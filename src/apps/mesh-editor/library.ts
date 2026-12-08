@@ -20,6 +20,8 @@ export interface LibraryActions {
   status(text: string): void;
   /** The atelier's own yes/no box (docs/59 § 3.2). */
   confirm(title: string, text: string, yes: string): Promise<boolean>;
+  /** A piece of the assembly in a tab of its own (docs/59 § 4.3): a mesh, or the asset it references. */
+  editPiece(node: string): void;
 }
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
@@ -177,7 +179,12 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     eye.setAttribute('aria-pressed', String(!node.hidden));
     const lock = button(node.locked ? '🔒' : '·', () => model.setLocked(node.id, !node.locked), node.locked ? 'Déverrouiller' : 'Verrouiller');
     lock.setAttribute('aria-pressed', String(!!node.locked));
-    const row = h('li', { role: 'treeitem', className: 'mesh-tree-row' }, name, h('span', { className: 'mesh-tree-meta', textContent: meta }), eye, lock);
+    // In an assembly, a piece opens in a tab of its own (its mesh), a reference opens its asset.
+    const pieces = model.asset.nodes.filter(item => item.kind === 'mesh' && !item.collider).length;
+    const alone = node.kind === 'mesh' && !node.collider && (node.asset || pieces > 1)
+      ? button('✎', () => actions.editPiece(node.id), node.asset ? `Ouvrir l’asset « ${node.label} » dans un onglet` : `Modifier « ${node.label} » seule, dans un onglet (puis « Rendre à l’assemblage »)`, { meshEditPiece: node.id })
+      : h('span');
+    const row = h('li', { role: 'treeitem', className: 'mesh-tree-row' }, name, h('span', { className: 'mesh-tree-meta', textContent: meta }), alone, eye, lock);
     row.style.paddingLeft = `${4 + depth * 12}px`;
     row.setAttribute('aria-selected', String(selected));
     row.dataset.meshNode = node.id;
@@ -199,6 +206,14 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     reveal(id: string) {
       open.add(id);
       draw();
+    },
+    /** Unfolds a section, scrolls to it and puts the focus in the search (welcome screen). */
+    browse(id: string) {
+      open.add(id);
+      search.value = '';
+      draw();
+      sections.querySelector(`[data-mesh-section="${id}"]`)?.scrollIntoView({ block: 'start' });
+      search.focus();
     },
   };
 }
