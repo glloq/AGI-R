@@ -102,11 +102,6 @@ const paths = {
   brush: '<path d="M14.5 4.5l5 5-8.5 8.5-5-5z"/><path d="M6 13c-2 0-3 1.5-3 3.5V20h3.5c2 0 3.5-1 3.5-3"/>',
   bucket: '<path d="M4.5 11.5L11 5l7 7-6.5 6.5a2 2 0 0 1-2.8 0L4.5 14.3a2 2 0 0 1 0-2.8z"/><path d="M4 12h14"/><path d="M20.5 15.5c.8 1.2 1.2 2 1.2 2.7a1.2 1.2 0 0 1-2.4 0c0-.7.4-1.5 1.2-2.7z"/>',
   pipette: '<path d="M14.5 3.5l6 6-2.5 2.5-6-6z"/><path d="M13.5 8.5L5 17v3h3l8.5-8.5"/>',
-  /** View aids of « Construire » (lot C2): ceilings, near walls, one room, camera, light. */
-  ceilings: '<path d="M3 6h18"/><path d="M5 6v13h14V6"/><path d="M9 10h6" stroke-dasharray="2 2"/>',
-  nearWalls: '<path d="M4 20V6l8-3 8 3v14"/><path d="M4 6l8 3 8-3M12 9v11" opacity=".55"/>',
-  oneRoom: '<rect x="3" y="4" width="8" height="8" rx="1"/><rect x="13" y="4" width="8" height="8" rx="1" stroke-dasharray="2 2"/><rect x="3" y="14" width="18" height="6" rx="1" stroke-dasharray="2 2"/>',
-  orbitFree: '<circle cx="12" cy="12" r="2"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="M9 4.5 12 3l3 1.5M9 19.5l3 1.5 3-1.5"/>',
 } as const;
 
 export type IconName = keyof typeof paths;
@@ -118,5 +113,9 @@ export function iconPaths(name: IconName): string {
 
 /** An icon as markup, hidden from screen readers (the button carries the name). */
 export function icon(name: IconName) {
-  return `<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[name]}</svg>`;
+  return iconSvg(paths[name]);
+}
+/** An icon from its own paths, for a Studio-only module (keeps them out of the game's bundle). */
+export function iconSvg(inner: string) {
+  return `<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${inner}</svg>`;
 }

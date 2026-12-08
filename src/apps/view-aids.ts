@@ -2,10 +2,18 @@ import { descendants } from '../content/hierarchy';
 import { roomAlone, roomOfPoint } from '../content/room-groups';
 import type { Entity } from '../content/room';
 import type { EditLight } from '../rendering/view';
-import { icon } from './icons';
+import { iconPaths, iconSvg } from './icons';
 import type { mountSandboxEditor } from './sandbox-editor';
 import type { startSession } from './session';
 import { setViewAids, viewAids } from './view-aids-pref';
+
+/** View aids icons (lot C2), kept here: icons.ts is in the game's bundle. */
+const AID_ICONS = {
+  ceilings: '<path d="M3 6h18"/><path d="M5 6v13h14V6"/><path d="M9 10h6" stroke-dasharray="2 2"/>',
+  nearWalls: '<path d="M4 20V6l8-3 8 3v14"/><path d="M4 6l8 3 8-3M12 9v11" opacity=".55"/>',
+  oneRoom: '<rect x="3" y="4" width="8" height="8" rx="1"/><rect x="13" y="4" width="8" height="8" rx="1" stroke-dasharray="2 2"/><rect x="3" y="14" width="18" height="6" rx="1" stroke-dasharray="2 2"/>',
+  orbitFree: '<circle cx="12" cy="12" r="2"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="M9 4.5 12 3l3 1.5M9 19.5l3 1.5 3-1.5"/>',
+} as const;
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Session = ReturnType<typeof startSession>;
@@ -38,11 +46,11 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
   group.setAttribute('aria-label', 'Aides de la vue');
   group.dataset.viewAids = '';
   group.innerHTML = `
-    <button class="has-icon" type="button" data-aid="ceilings" aria-label="Masquer les plafonds" aria-pressed="false">${icon('ceilings')}</button>
-    <button class="has-icon" type="button" data-aid="cutaway" aria-label="Couper les murs devant la caméra" aria-pressed="true">${icon('nearWalls')}</button>
-    <button class="has-icon" type="button" data-aid="room" aria-label="Pièce seule" aria-pressed="false">${icon('oneRoom')}</button>
-    <button class="has-icon" type="button" data-aid="camera" aria-label="Caméra libre" aria-pressed="false">${icon('orbitFree')}</button>
-    <button class="has-icon" type="button" data-aid="light" aria-label="Éclairage : travail ou jeu">${icon('bulb')}</button>`;
+    <button class="has-icon" type="button" data-aid="ceilings" aria-label="Masquer les plafonds" aria-pressed="false">${iconSvg(AID_ICONS.ceilings)}</button>
+    <button class="has-icon" type="button" data-aid="cutaway" aria-label="Couper les murs devant la caméra" aria-pressed="true">${iconSvg(AID_ICONS.nearWalls)}</button>
+    <button class="has-icon" type="button" data-aid="room" aria-label="Pièce seule" aria-pressed="false">${iconSvg(AID_ICONS.oneRoom)}</button>
+    <button class="has-icon" type="button" data-aid="camera" aria-label="Caméra libre" aria-pressed="false">${iconSvg(AID_ICONS.orbitFree)}</button>
+    <button class="has-icon" type="button" data-aid="light" aria-label="Éclairage : travail ou jeu">${iconSvg(iconPaths('bulb'))}</button>`;
   const spacer = document.createElement('span');
   spacer.className = 'editor-tools-divider';
   spacer.setAttribute('aria-hidden', 'true');
