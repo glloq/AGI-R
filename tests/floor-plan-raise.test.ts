@@ -63,7 +63,7 @@ describe('sol de pièce surélevé (PL-10b-3a)', () => {
     const narrow = floorPlanSchema.parse({ ...raised(1, { height: 1.4 }), rooms: [{ ...raised(1).rooms[0]!, x: 1.5, width: 1.5 }, raised(1).rooms[1]!] });
     expect(checkFloorPlan(narrow).join(' ')).toMatch(/n’a pas la place de sa volée de marches/);
     const ducted = floorPlanSchema.parse({ ...raised(0.3), ducts: [{ id: 'c', points: [[4, -1.5], [6, -1.5]] }] });
-    expect(checkFloorPlan(ducted).join(' ')).toMatch(/dont le sol est surélevé/);
+    expect(checkFloorPlan(ducted).join(' ')).toMatch(/a son départ dans un sol surélevé de 30 cm/);
   });
 
   it('« Appliquer » : ce qui est posé au sol de la pièce monte avec lui, le départ de R-01 aussi', () => {
@@ -95,6 +95,92 @@ describe('scène « Plan : sols surélevés » (PL-10b-3a)', () => {
     (world as unknown as { heading: number }).heading = -Math.PI / 2;
     for (let i = 0; i < 600 && world.player[0] < 3; i++) world.step(1, 0, 1 / 30);
     expect(world.player[0]).toBeGreaterThan(2.9);
+    expect(world.player[1]).toBeCloseTo(0.75, 2);
+  });
+});
+
+describe('conduit sous un sol surélevé, sortie par le sol (PL-10b-3b)', () => {
+  /** West room on the ground, east room raised; a duct from the west room to under the east floor. */
+  const under = (raise: number, hatch = false, end = 6) => floorPlanSchema.parse({
+    ...raised(raise),
+    doors: [{ id: 'porte-1', x: 3, z: 0, kind: 'passage', width: 0.9, height: 1.5 }, { id: 'bas', x: 3, z: 1.5, kind: 'crawl', width: 0.6, height: 0.34 }],
+    ducts: [{ id: 'c1', points: [[1, 1.5], [end, 1.5]], ...(hatch ? { hatch: [false, true] } : {}) }],
+  });
+  const walk = (plan: FloorPlan, open = false) => {
+    const base = floorPlanRoom(plan, 'sous', 'Sous');
+    const extra = open ? { entities: [...base.entities, { id: 'bouton', label: 'Bouton', position: [-2, 0.5, -2], size: [0.2, 0.2, 0.2], color: '#ffffff', solid: true, mechanism: { type: 'switch', initial: true } }], links: [...base.links, { from: 'bouton', to: 'plan-duct-c1-hatch-2' }] } : {};
+    const world = new World(roomSchema.parse({ ...base, ...extra, settings: { ...base.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } } }));
+    world.player[0] = 0.4;
+    world.player[2] = 1.5;
+    (world as unknown as { heading: number }).heading = -Math.PI / 2;
+    for (let i = 0; i < 600 && world.player[0] < 6.6; i++) world.step(1, 0, 1 / 30);
+    return world;
+  };
+
+  it('le sol est coupé le long du conduit (dalle de sol dessous, plancher mince dessus), des marches montent au sol de la pièce ; R-01 en sort', () => {
+    const plan = under(0.5);
+    expect(checkFloorPlan(plan)).toEqual([]);
+    const entities = floorPlanEntities(plan);
+    const stairs = entities.find(item => item.id === 'plan-duct-c1-stairs-2')!;
+    expect(stairs).toMatchObject({ shape: 'stairs', slope: '+x' });
+    expect(stairs.position[1] + stairs.size[1] / 2).toBeCloseTo(0.5, 6);
+    // The floor's id stays on its largest piece, at the room's height.
+    const floor = entities.find(item => item.id === 'plan-floor-estrade')!;
+    expect(floor.position[1] + floor.size[1] / 2).toBeCloseTo(0.5, 6);
+    expect(entities.some(item => /^plan-floor-estrade-b\d$/.test(item.id))).toBe(true);
+    const deck = entities.filter(item => /^plan-floor-estrade-d\d$/.test(item.id));
+    expect(deck.length).toBeGreaterThan(0);
+    // No deck and no roof over the stairs.
+    const over = (item: { position: number[]; size: number[] }) => Math.abs(item.position[0]! - 5.3) < item.size[0]! / 2 - 0.01 && Math.abs(item.position[2]! - 1.5) < item.size[2]! / 2;
+    expect(deck.some(over)).toBe(false);
+    expect(entities.filter(item => item.label.startsWith('Toit')).some(over)).toBe(false);
+    // The low passage opens from the ground: no sill, no ramp.
+    expect(entities.some(item => item.id === 'plan-sill-bas')).toBe(false);
+    const world = walk(plan);
+    expect(world.player[0]).toBeGreaterThan(6.5);
+    expect(world.player[1]).toBeCloseTo(0.5, 2);
+  });
+
+  it('une trappe de sol ferme la sortie ; ouverte sur un signal, R-01 passe', () => {
+    const plan = under(0.5, true);
+    expect(checkFloorPlan(plan)).toEqual([]);
+    const lid = floorPlanEntities(plan).find(item => item.id === 'plan-duct-c1-hatch-2')!;
+    expect(lid).toMatchObject({ model: 'floor-hatch', structure: 'door', mechanism: { type: 'door', travel: [1.33, 0, 0] } });
+    expect(lid.position[1] + lid.size[1] / 2).toBeLessThanOrEqual(0.5);
+    expect(walk(plan).player[0]).toBeLessThan(6);
+    expect(walk(plan, true).player[0]).toBeGreaterThan(6.5);
+  });
+
+  it('refuse un conduit enterré dans un sol trop bas, une sortie trop courte, un sol trop bas au-dessus de lui', () => {
+    expect(checkFloorPlan(under(0.3)).join(' ')).toMatch(/a sa fin dans un sol surélevé de 30 cm/);
+    expect(checkFloorPlan(under(1, false, 3.8)).join(' ')).toMatch(/trop court à sa fin/);
+    // Through the raised room and out into a third room on the ground: 30 cm of floor over it is too little.
+    const base = raised(0.3);
+    const through = floorPlanSchema.parse({
+      ...base,
+      rooms: [...base.rooms, { ...base.rooms[0]!, id: 'est', label: 'Est', x: 7, width: 3 }],
+      doors: [{ id: 'a', x: 3, z: 1.5, kind: 'crawl', width: 0.6, height: 0.34 }, { id: 'b', x: 7, z: 1.5, kind: 'crawl', width: 0.6, height: 0.34 }, { id: 'p', x: 3, z: -1, kind: 'passage', width: 0.9, height: 2 }],
+      ducts: [{ id: 'c1', points: [[1, 1.5], [9, 1.5]] }],
+    });
+    expect(checkFloorPlan(through).join(' ')).toMatch(/passe dans un sol surélevé de 30 cm : il lui faut 44 cm/);
+    expect(checkFloorPlan(floorPlanSchema.parse({ ...through, rooms: through.rooms.map(room => room.id === 'estrade' ? { ...room, raise: 0.5 } : room) }))).toEqual([]);
+  });
+});
+
+describe('scène « Plan : sols surélevés » : le conduit sous le contrôle (PL-10b-3b)', () => {
+  it('trappe ouverte, R-01 replié passe sous le sol et sort dans le contrôle', async () => {
+    const { raisedFloorLabRoom } = await import('../src/content/raised-floor-lab');
+    const room = raisedFloorLabRoom();
+    const open = roomSchema.parse({ ...room, settings: { ...room.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } },
+      entities: room.entities.map(item => item.id === 'interrupteur-trappe' ? { ...item, mechanism: { ...item.mechanism, initial: true } } : item) });
+    const world = new World(open);
+    world.player[0] = -2;
+    world.player[1] = 0;
+    world.player[2] = 2.4;
+    (world as unknown as { heading: number }).heading = -Math.PI / 2;
+    for (let i = 0; i < 40; i++) world.step(0, 0, 1 / 30);
+    for (let i = 0; i < 600 && world.player[0] < 4.8; i++) world.step(1, 0, 1 / 30);
+    expect(world.player[0]).toBeGreaterThan(4.7);
     expect(world.player[1]).toBeCloseTo(0.75, 2);
   });
 });

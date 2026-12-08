@@ -19,6 +19,8 @@ test('plan : une pièce au sol surélevé, ses marches et son seuil ; l’inspec
   await page.goto('./?page=studio&scene=sols-sureleves&edit=1');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   expect(await entityCount(page, 'plan-step-porte-controle-1')).toBe(1);
+  // The duct under the control room's floor comes out through a floor hatch (PL-10b-3b).
+  expect(await entityCount(page, 'plan-duct-conduit-sous-sol-hatch-2')).toBe(1);
   // The stage's floor, from the inspector: 30 → 50 cm, the ramp becomes stairs.
   await selectEntity(page, 'plan-floor-estrade');
   const floor = page.locator('[data-plan-element="room:estrade"]');

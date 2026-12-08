@@ -6,7 +6,20 @@ Retour de greg sur la PR 17 : « points 3D des tuyaux ok mais mesh pas bien orie
 
 - Cause : `tube-mesh.ts` enroulait les côtés et les bouchons des tubes dans le sens horaire vu de l'extérieur ; le matériau (face avant seule) montrait l'intérieur de la paroi du fond. Tous les tubes étaient touchés : tuyaux, câbles, gaines, canalisations, colliers, tés.
 - Correctif : enroulement inversé dans `TubeBuilder.segment` et `TubeBuilder.cap` ; `tests/tube-winding.test.ts` vérifie que chaque face regarde dans le sens de ses normales (7 cas).
-- **Vérifications** : unitaires 264 fichiers réussis ; navigateur ciblé `tubes`, `tube-tool`, `construire-traces` : 11 réussis ; suite navigateur complète : 344 réussis (51 min) ; après fusion de main (PL-10b-3a, sans lien avec les tubes) : unitaires et navigateur ciblé repassés, budget du jeu mesuré.
+- **Vérifications** : unitaires 264 fichiers réussis ; navigateur ciblé `tubes`, `tube-tool`, `construire-traces` : 11 réussis ; suite navigateur complète : 344 réussis (51 min) ; après fusion de main (PL-10b-3a et 3b, sans lien avec les tubes) : unitaires et navigateur ciblé repassés, budget du jeu mesuré.
+## Plan 2D : conduit sous un sol surélevé, sortie par une trappe de sol (lot PL-10b-3b) (2026-12-08)
+
+Branche `claude/project-thread-hjje55`, base `main` `3fdaa7c`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b. Sans changement de schéma (v67).
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Génération** (`ductEnds`, `roomFloor`) : sous un sol surélevé, le sol est coupé le long du conduit (dalle de sol `-b<n>` dessous, plancher mince `-d<n>` dessus, le plus grand morceau garde l'identifiant du sol). Un bout dans une pièce surélevée sort par le sol : marches dans le conduit, plancher et toit ouverts au-dessus, parois montées jusqu'au plancher ; sa trappe devient une trappe de sol (`floor-hatch`) qui glisse sous le plancher. Les rampes d'un conduit surélevé partent du sol de la pièce. Un passage bas s'ouvre depuis le plus bas de ses deux sols.
+- **Validation** : bout enterré, dernier côté trop court, sortie à cheval sur deux sols, sol trop bas au-dessus du conduit, conduit sur les marches d'une porte.
+- **Plan** : marches de sortie dessinées, trappe de sol entourée.
+- **Scène** `sols-sureleves` : un conduit du hall passe sous le contrôle et sort par une trappe de sol commandée depuis le hall.
+- **Budget du jeu** : 411,7 ko gz, inchangé. **Mesure** : pas de nouvelle mesure d'images/s (quelques dalles et une volée de marches par sortie).
+- **Vérifications** : unitaires 3 550 réussis, 2 ignorés (une règle de `presentation.test.ts` ne compte plus un morceau de sol comme un mur) ; typecheck, lint, imports, build, budget ; navigateur, suite complète à 3 workers : **345 réussis sur 345** en 23,3 min. Nouveaux : 4 tests dans `tests/floor-plan-raise.test.ts`, la trappe de sol dans `floor-plan-raise.spec.ts`.
+
 ## Plan 2D : sol de pièce surélevé (lot PL-10b-3a, schéma v67) (2026-12-08)
 
 Branche `claude/project-thread-hjje55`, base `main` `7d0bd54`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b.

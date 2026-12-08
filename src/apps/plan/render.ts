@@ -1,5 +1,5 @@
-import { doorClimbs, doorPlacement, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
-import { ductElevation, ductFootprint, ductMiddle, ductRamps, DUCT, portalArrow } from '../../content/floor-plan-ducts';
+import { doorClimbs, doorPlacement, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomAt, roomRaise, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
+import { ductElevation, ductEnds, ductFootprint, ductMiddle, ductRamps, DUCT, portalArrow } from '../../content/floor-plan-ducts';
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
 import type { Route } from '../../content/route-schema';
@@ -194,7 +194,19 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       }
     }
     // A raised duct (PL-10b-2): its ramps or stairs at the mouths, lines across the way up, and its height.
-    for (const ramp of ductRamps(duct)) climb(ramp, 'rgba(155, 225, 93, 0.12)', 'rgba(155, 225, 93, 0.7)');
+    const raiseAt = (x: number, z: number) => roomRaise(roomAt(plan, x, z));
+    for (const ramp of ductRamps(duct, raiseAt)) climb(ramp, 'rgba(155, 225, 93, 0.12)', 'rgba(155, 225, 93, 0.7)');
+    // A way out through a raised floor (PL-10b-3b): its stairs, and its floor hatch outlined.
+    for (const end of ductEnds(duct, raiseAt)) {
+      if (!end.exit) continue;
+      climb({ rect: end.exit.rect, slope: `+${end.axis}`, stairs: true }, 'rgba(155, 225, 93, 0.3)', 'rgba(155, 225, 93, 0.9)');
+      if (duct.hatch?.[end.end]) {
+        const [x, z] = at(end.exit.open.x, end.exit.open.z);
+        ctx.strokeStyle = '#ffd98a';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, z, end.exit.open.width * view.scale, end.exit.open.depth * view.scale);
+      }
+    }
     const rise = ductElevation(duct);
     if (rise > 0) {
       const [mx, mz] = at(...ductMiddle(duct));
