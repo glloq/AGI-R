@@ -1570,6 +1570,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       setTool('line');
       lines.start(asset, presetId);
     },
+    /** From the scene tree (lot C5): chooses a route; its window shows its settings and points. */
+    selectRoute(id: string) {
+      if (!editing()) return;
+      select(undefined);
+      lines.select(id);
+    },
     /** Whether the route tool is on (the catalogue shows its tile as pressed). */
     get drawingRoute() { return tool === 'line'; },
     /** F : frames the selection (or the room), as the key does. */

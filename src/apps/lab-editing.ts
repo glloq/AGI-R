@@ -134,6 +134,11 @@ export function mountLabEditing(lab: LabEditingHost) {
     // The robot row: the next click on the floor in the view places its start.
     editor.select(undefined);
     tools.arm('spawn');
+  }, {
+    // « Niveau », the root of the tree (lot C5): settings by tab, the 2D plan, the routes.
+    openTab: tab => void openLevel(tab),
+    openPlan: () => floorPlan.open(),
+    selectRoute: id => editor.selectRoute(id),
   });
   host.querySelector<HTMLButtonElement>('[data-open-level]')!.onclick = () => void openLevel();
   // Mode « Animer » (docs/39): dock, library and inspector of the animations, loaded on first use.

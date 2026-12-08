@@ -44,7 +44,28 @@ function kind(entity: Entity) {
  * the room with that part's section.
  */
 /** `onRobot`: the robot row was chosen (its start is placed by the next click in the view). */
-export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () => void, onLight: (part: LightPart) => void = () => undefined, onRobot: () => void = () => undefined) {
+/** What the « Niveau » root of the tree opens (lot C5): the level settings, the 2D plan, a route. */
+export interface LevelLinks {
+  openTab(tab: LevelSettingTab): void;
+  openPlan(): void;
+  selectRoute(id: string): void;
+}
+
+/** The tabs of « Réglages niveau » the root lists, in the dialog's order (level-dialog.ts). */
+const LEVEL_SETTINGS = [
+  { id: 'general', label: 'Général', hint: 'Titre, consigne, sortie' },
+  { id: 'objectives', label: 'Objectifs', hint: 'Étapes à prouver' },
+  { id: 'ambience', label: 'Ambiance', hint: 'Lumière, sons, vue de l’éditeur' },
+  { id: 'robot', label: 'Robot', hint: 'Capacités, modes, batterie' },
+  { id: 'ghost', label: 'Ghost Protocol', hint: 'Fantôme de démonstration' },
+  { id: 'browser', label: 'Browser Protocol', hint: 'Navigateur du terminal' },
+  { id: 'loading', label: 'Chargement', hint: 'Écran et transmissions' },
+  { id: 'engine', label: 'Moteur & performances', hint: 'Ombres, profils, budget' },
+  { id: 'checks', label: 'Vérification', hint: 'Problèmes du niveau' },
+] as const;
+export type LevelSettingTab = (typeof LEVEL_SETTINGS)[number]['id'];
+
+export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () => void, onLight: (part: LightPart) => void = () => undefined, onRobot: () => void = () => undefined, level?: LevelLinks) {
   const tree = root.querySelector<HTMLElement>('[data-tree-root]')!;
   const hint = root.querySelector<HTMLElement>('[data-tree-hint]')!;
   const actions = root.querySelector<HTMLElement>('[data-tree-actions]')!;
@@ -232,6 +253,98 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     return li;
   }
 
+  /** A row of the tree that is not an entity: a toggle (or its place), a mark, a name, a tag. */
+  function branch(key: string, name: string, tag: string, options: { mark?: HTMLElement; children?: () => HTMLLIElement[]; openByDefault?: boolean; title?: string; onClick?: () => void } = {}) {
+    const li = document.createElement('li');
+    li.setAttribute('role', 'treeitem');
+    li.dataset.treeItem = key;
+    const row = document.createElement('div');
+    row.className = 'scene-tree-row';
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'scene-tree-toggle';
+    const children = options.children;
+    const stateKey = options.openByDefault ? `${key}:closed` : key;
+    const open = children ? (options.openByDefault ? !expanded.has(stateKey) : expanded.has(stateKey)) : false;
+    if (children) {
+      li.setAttribute('aria-expanded', String(open));
+      toggle.textContent = open ? '▾' : '▸';
+      toggle.title = open ? 'Replier' : 'Déplier';
+      toggle.onclick = event => {
+        event.stopPropagation();
+        if (expanded.has(stateKey)) expanded.delete(stateKey);
+        else expanded.add(stateKey);
+        render(true);
+      };
+    } else toggle.disabled = true;
+    const label = document.createElement('span');
+    label.className = 'scene-tree-label';
+    label.textContent = name;
+    const kindTag = document.createElement('span');
+    kindTag.className = 'scene-tree-kind';
+    kindTag.textContent = tag;
+    if (options.title) row.title = options.title;
+    row.append(toggle, ...(options.mark ? [options.mark] : []), label, kindTag);
+    row.onclick = () => {
+      if (options.onClick) options.onClick();
+      else toggle.click();
+    };
+    li.append(row);
+    if (children && open) {
+      const list = document.createElement('ul');
+      list.setAttribute('role', 'group');
+      list.append(...children());
+      li.append(list);
+    }
+    return li;
+  }
+
+  /**
+   * « Niveau » (lot C5, docs/57): the base of the level, first and open. Its 2D plan, its settings
+   * (one row per tab of « Réglages niveau »), its routes, then the robot, the global light and the
+   * rooms with everything in them.
+   */
+  function levelRoot(room: Room, content: HTMLLIElement[]) {
+    const plan = room.floorPlan;
+    const routes = (room.routes ?? []) as readonly { id: string; profile: string }[];
+    const objectives = room.objectives?.steps.length ?? 0;
+    const planRow = branch('level:plan', 'Plan 2D du niveau', plan ? `${plan.rooms.length} pièce(s)` : 'à créer', {
+      mark: iconMark('plan', 'Plan'),
+      title: 'Ouvrir le plan d’étage : pièces, murs, portes, sols et plafonds',
+      onClick: () => level?.openPlan(),
+    });
+    const settings = branch('level:settings', 'Réglages du niveau', 'Réglages', {
+      mark: iconMark('sliders', 'Réglages'),
+      children: () => LEVEL_SETTINGS.map(tab => branch(`level:tab:${tab.id}`, tab.label, tab.id === 'objectives' && objectives ? `${objectives} étape(s)` : '', {
+        title: `${tab.hint} : ouvrir « Réglages niveau », onglet « ${tab.label} »`,
+        onClick: () => level?.openTab(tab.id),
+      })),
+    });
+    const routeRows = routes.length ? [branch('level:routes', 'Tracés', `${routes.length}`, {
+      mark: iconMark('branch', 'Tracés'),
+      title: 'Marquages au sol, câbles et tuyaux du niveau',
+      children: () => routes.map(route => branch(`route:${route.id}`, route.id, route.profile === 'floor-line' ? 'Marquage' : route.profile === 'cable' ? 'Câble' : 'Tuyau', {
+        title: 'Choisir ce tracé : ses réglages et ses points dans la fenêtre « Tracés »',
+        onClick: () => level?.selectRoute(route.id),
+      })),
+    })] : [];
+    return branch('level', `Niveau « ${room.title || room.id} »`, 'Base', {
+      mark: iconMark('level', 'Niveau'),
+      openByDefault: true,
+      children: () => [...(level ? [planRow, settings] : []), ...routeRows, ...content],
+    });
+  }
+
+  /** An icon left of a name (the « Niveau » rows). */
+  function iconMark(name: 'plan' | 'sliders' | 'branch' | 'level', text: string) {
+    const mark = document.createElement('span');
+    mark.className = 'tree-mark';
+    mark.setAttribute('role', 'img');
+    mark.setAttribute('aria-label', text);
+    mark.innerHTML = icon(name);
+    return mark;
+  }
+
   /** « Lumière globale » : the lights that belong to the room, not to an object (always first). */
   function globalLight(room: Room) {
     const li = document.createElement('li');
@@ -306,7 +419,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     // The branch holding the active object opens (its ancestors), the rest keeps its state.
     const byId = new Map(room.entities.map(entity => [entity.id, entity]));
     for (let parent = active ? byId.get(active)?.parent : undefined, depth = 0; parent && depth < 16; parent = byId.get(parent)?.parent, depth++) expanded.add(parent);
-    const key = `${filter.value}|${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '', editor.isHidden(entity.id), editor.isLocked(entity.id), meshKind(entity), entity.position[0], entity.position[2]]))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}`;
+    const key = `${filter.value}|${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '', editor.isHidden(entity.id), editor.isLocked(entity.id), meshKind(entity), entity.position[0], entity.position[2]]))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}|${(room.routes ?? []).map(route => route.id).join(',')}|${room.objectives?.steps.length ?? 0}|${room.floorPlan?.rooms.length ?? -1}|${room.title}`;
     if (!force && key === shown) return;
     shown = key;
     const query = filter.value.trim().toLowerCase();
@@ -331,15 +444,15 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
         // What stands outside every room: its own group, so that nothing is left at the root.
         const outside = room.entities.filter(entity => !grouped.has(entity.id)).map(entity => entity.id);
         if (reveal && outside.includes(reveal)) expanded.add('room:outside');
-        tree.replaceChildren(robot(), globalLight(room),
+        tree.replaceChildren(levelRoot(room, [robot(), globalLight(room),
           ...rooms.groups.map(item => group(item.id, item.label, 'Pièce', item.members, room, selected, active, `plan-floor-${item.id}`)),
           ...(rooms.shared.length ? [group('shared', 'Murs partagés', 'Murs', rooms.shared, room, selected, active)] : []),
-          ...(outside.length ? [group('outside', 'Hors des pièces', 'Divers', outside, room, selected, active)] : []));
+          ...(outside.length ? [group('outside', 'Hors des pièces', 'Divers', outside, room, selected, active)] : [])]));
       } else {
         // No floor plan: the document is one salle, open unless the author closed it.
         if (reveal) expanded.delete('room:salle:closed');
-        tree.replaceChildren(robot(), globalLight(room),
-          group('salle', room.title || 'Salle', 'Salle', room.entities.map(entity => entity.id), room, selected, active, undefined, true));
+        tree.replaceChildren(levelRoot(room, [robot(), globalLight(room),
+          group('salle', room.title || 'Salle', 'Salle', room.entities.map(entity => entity.id), room, selected, active, undefined, true)]));
       }
     }
     tree.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });

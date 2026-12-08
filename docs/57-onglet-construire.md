@@ -16,7 +16,7 @@ listées à la fin de chaque lot.
 | C2 | Vue 3D : plafonds, murs de dos, pièce courante seule, caméra façon Meshs, éclairage de travail | implémenté, testé |
 | C3 | Catalogue : assets, assemblages, tracés (marquages, câbles, tuyaux) ; « Tracé » sort de la colonne d'outils | implémenté, testé |
 | C4 | Câbles et tuyaux : points de passage 3D à ajouter, retirer, déplacer ; raccords de tuyaux | implémenté, testé |
-| C5 | Arborescence → « Niveau » : racine avec réglages, plan 2D, objectifs | à faire |
+| C5 | Arborescence → « Niveau » : racine avec réglages, plan 2D, objectifs | implémenté, testé |
 
 ## C1 — Inspecteur
 
@@ -157,3 +157,31 @@ en l'air, un ajout ou un retrait sans raccourci caché, et les raccords.
 2. Le té est un simple manchon : faut-il un vrai raccord en T du kit (avec brides) ?
 3. Faut-il des raccords pour les câbles (boîte de dérivation) et pour les gaines ?
 4. Un té ne suit pas si l'on déplace le tuyau rejoint : le bout reste où il est. Le faire suivre ?
+
+## C5 — Arborescence « Niveau »
+
+Choix du concepteur (2026-12-08) : l'inspecteur sans sélection reste tel quel (À vérifier,
+mécanismes par type, Pour commencer, ADR 0138) ; les pièces du plan, les objectifs et les réglages
+spéciaux se retrouvent dans l'arborescence, sous « Niveau ».
+
+L'arborescence part d'une racine **« Niveau « titre » »**, ouverte (`apps/scene-tree.ts`) :
+
+1. **Plan 2D du niveau** (nombre de pièces) : ouvre le plan d'étage ;
+2. **Réglages du niveau**, repliés : une ligne par onglet de « Réglages niveau » (Général, Objectifs
+   avec son nombre d'étapes, Ambiance, Robot, Ghost Protocol, Browser Protocol, Chargement, Moteur
+   & performances, Vérification) ; un clic ouvre la fenêtre sur cet onglet ;
+3. **Tracés** (s'il y en a) : un clic choisit le tracé, sa fenêtre montre ses réglages et ses points ;
+4. puis, comme avant : **Robot R-01** (départ), **Lumière globale**, les **pièces** du plan (ou la
+   salle sans plan), les murs partagés, ce qui est hors des pièces.
+
+La recherche garde sa liste à plat. « Tout replier » laisse la racine ouverte.
+
+**Tests** : `tests/e2e/construire-niveau.spec.ts` ; `mesh-config.spec.ts` et `agir-studio.spec.ts`
+(arborescence, robot en tête) mis à jour pour la racine.
+
+**Questions de retour (C5)** :
+1. Les réglages restent dans la fenêtre « Réglages niveau » (une ligne de l'arborescence l'ouvre sur
+   le bon onglet) : faut-il plutôt les montrer dans l'inspecteur à droite quand on choisit la ligne ?
+2. Les objectifs : les lister un par un dans l'arborescence (avec l'objet qu'ils observent) ?
+3. Le terminal du niveau (un seul par niveau) et les réactions d'Automatiser ont-ils leur place sous
+   « Niveau » ?

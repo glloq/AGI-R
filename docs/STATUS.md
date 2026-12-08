@@ -1,5 +1,15 @@
 # État du prototype AGI-R
 
+## Lot C5 : arborescence « Niveau » (2026-12-08)
+
+Branche `claude/project-thread-hg0dmk`. [docs/57 § C5](57-onglet-construire.md).
+
+**État : implémenté et testé (navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
+
+- Racine « Niveau » : plan 2D, réglages par onglet, tracés, puis robot, lumière globale et pièces.
+- Correction : le bouton « Ouvrir dans Meshs » (C1) portait la classe `has-icon` sans icône (`interface.spec.ts`).
+- **Vérifications** : typecheck, lint ; navigateur ciblé (serveur de développement) : `construire-niveau`, `mesh-config`, `meshs-atelier`, `interface`, tests d'arborescence de `agir-studio` : réussis.
+
 ## Lot C4 : points de passage et raccords en té des tuyaux (2026-12-08)
 
 Branche `claude/project-thread-hg0dmk`. [docs/57 § C4](57-onglet-construire.md).

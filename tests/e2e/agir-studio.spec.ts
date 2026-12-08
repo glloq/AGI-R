@@ -1656,10 +1656,12 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
   // The door to the storeroom opens as the robot comes; the new one waits for a signal.
   expect(room.links).toContainEqual(expect.objectContaining({ from: 'plan-zone-porte-reserve', to: 'plan-door-porte-reserve' }));
   expect(room.links.some((link: { to: string }) => link.to === 'plan-door-porte-3')).toBe(false);
-  // The tree: the robot first (its start), then a ceiling unlocked to be edited by hand.
+  // The tree: « Niveau » at the root (lot C5), the robot first after its plan and settings (its
+  // start), then a ceiling unlocked to be edited by hand.
   await page.getByRole('tab', { name: 'Arborescence' }).click();
   const tree = page.locator('[data-scene-tree]');
-  await expect(tree.locator('[data-tree-item]').first()).toHaveAttribute('data-tree-item', 'robot');
+  await expect(tree.locator('[data-tree-item]').first()).toHaveAttribute('data-tree-item', 'level');
+  await expect(tree.locator('[data-tree-item]:not([data-tree-item^="level"])').first()).toHaveAttribute('data-tree-item', 'robot');
   await selectEntity(page, 'plan-ceiling-hall');
   await expect(page.locator('[data-transform]').getByLabel('Y (m)')).toBeDisabled();
   await page.getByRole('tab', { name: 'Arborescence' }).click();
