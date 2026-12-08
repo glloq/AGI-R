@@ -10,6 +10,20 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
 
+## Plan 2D : conduits posés en hauteur (lot PL-10b-2, schéma v66) (2026-12-08)
+
+Branche `claude/project-thread-hjje55`, base `main` `913ba3a`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Schéma v66** (`toV66` sans changement du document) : `ducts[].elevation` optionnel (0,05 à 1 m). Les 18 salles JSON passent en v66, le paquet du jeu est régénéré.
+- **Génération** : parois, toit, trappes, volume et téléportation montent de la hauteur de pose ; un socle plein sous le conduit, un seuil dans chaque passage bas traversé ; à chaque bouche une rampe (jusqu'à 30 cm, pente 30 %) ou des marches (50 cm par mètre), avec le modèle du kit. Le passage bas s'ouvre jusqu'au toit (outil et `setDuctLayout`). Refus : rampe sans la place dans la pièce, passage trop bas, téléportation entre conduits posés à des hauteurs différentes.
+- **Plan** : « Posé à » dans l'outil Conduits et la barre d'un conduit ; rampes et marches dessinées, hauteur affichée ; le toit d'un conduit n'est plus dessiné comme un mur.
+- **Inspecteur 3D** : « Posé à » dans la section « Plan d'étage » d'un conduit (rampes comprises).
+- **Scène** `conduits-sureleves` : un conduit à 50 cm avec marches (R-01 replié), un à 25 cm, 45 cm de haut, avec rampe (R-01 debout).
+- **Budget du jeu** : 411,7 ko gz, inchangé. **Mesure** : pas de nouvelle mesure d'images/s (quelques boîtes et deux rampes du kit par conduit, pas de nouvelle boucle).
+- **Vérifications** : unitaires 3 539 réussis, 2 ignorés ; typecheck, lint, imports, build, budget ; navigateur, suite complète à 3 workers : 340 sur 344 en 26,3 min, les 4 échecs (`agir-studio.spec.ts:1021`, `level-palette.spec.ts:7` et `:50`, `meshs-edges.spec.ts:588`, hors plan, sous charge) réussis rejoués seuls. Nouveaux : 5 tests dans `tests/floor-plan-ducts.test.ts`, 1 dans `plan-inspector.spec.ts`, le choix « Posé à » dans `floor-plan-ducts.spec.ts`.
+
 ## Fusion du chantier « Construire » (C1 à C5) sur main (2026-12-08)
 
 Branche `claude/project-thread-hg0dmk`. [docs/58](58-onglet-construire.md), [ADR 0140](adr/0140-raccords-de-tuyaux-dans-le-jeu.md).

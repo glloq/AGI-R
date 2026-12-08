@@ -1,5 +1,5 @@
 import { doorPlacement, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
-import { ductFootprint, DUCT, portalArrow } from '../../content/floor-plan-ducts';
+import { ductElevation, ductFootprint, ductMiddle, ductRamps, DUCT, portalArrow } from '../../content/floor-plan-ducts';
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
 import type { Route } from '../../content/route-schema';
@@ -172,9 +172,35 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
         ctx.strokeRect(x - 2, z - 2, rect.width * view.scale + 4, rect.depth * view.scale + 4);
       }
     }
+    // A raised duct (PL-10b-2): its ramps or stairs at the mouths, lines across the way up, and its height.
+    for (const ramp of ductRamps(duct)) {
+      const [x, z] = at(ramp.rect.x, ramp.rect.z);
+      const [w, d] = [ramp.rect.width * view.scale, ramp.rect.depth * view.scale];
+      ctx.fillStyle = 'rgba(155, 225, 93, 0.12)';
+      ctx.fillRect(x, z, w, d);
+      ctx.strokeStyle = 'rgba(155, 225, 93, 0.7)';
+      ctx.lineWidth = 1;
+      const alongX = ramp.slope[1] === 'x';
+      const lines = ramp.stairs ? Math.max(2, Math.round((alongX ? ramp.rect.width : ramp.rect.depth) / 0.12)) : 3;
+      ctx.beginPath();
+      for (let i = 0; i <= lines; i++) {
+        if (alongX) { ctx.moveTo(x + w * i / lines, z); ctx.lineTo(x + w * i / lines, z + d); } else { ctx.moveTo(x, z + d * i / lines); ctx.lineTo(x + w, z + d * i / lines); }
+      }
+      ctx.stroke();
+    }
+    const rise = ductElevation(duct);
+    if (rise > 0) {
+      const [mx, mz] = at(...ductMiddle(duct));
+      ctx.fillStyle = '#9be15d';
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`↑ ${Math.round(rise * 100)} cm`, mx, mz - 8);
+      ctx.font = '12px system-ui, sans-serif';
+    }
   }
   ctx.fillStyle = '#d9d2c4';
-  for (const wall of built.filter(item => item.structure === 'wall')) {
+  // A duct's roof is not a wall: the duct shows under it (PL-10b-2).
+  for (const wall of built.filter(item => item.structure === 'wall' && !(item.id.startsWith('plan-duct-') && Math.abs(item.size[1] - DUCT.shell) < 1e-6))) {
     const [x, z] = at(wall.position[0] - wall.size[0] / 2, wall.position[2] - wall.size[2] / 2);
     const w = Math.max(3, wall.size[0] * view.scale);
     const d = Math.max(3, wall.size[2] * view.scale);
