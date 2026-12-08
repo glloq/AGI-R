@@ -13,7 +13,7 @@ Branche `claude/gallant-mayer-9zjd4g`, après `32d405e`. [docs/55 § 5.6](55-cab
 - **Vérifications** :
   - `npx vitest run` : 3 405 réussis, 2 ignorés (10 dans `tests/route-connect.test.ts`, dont deux coins et contournement en hauteur) ;
   - typecheck, lint, build, `budget:game`, `audit:imports` (528 modules, 0 cycle, 0 frontière franchie) : réussis ;
-  - navigateur : le test « eau le long des murs » relie aussi la cuve à la baie 1 par deux coins ; suite complète : en cours.
+  - navigateur : le test « eau le long des murs » relie aussi la cuve à la baie 1 par deux coins ; suite complète : **319 réussis sur 319** (18,9 min, 3 workers).
 - **Limites** : trois murs au plus ; le contournement suit une grille de 10 cm.
 
   Prochain ADR libre : **0132**.
