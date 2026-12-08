@@ -87,7 +87,10 @@ test('découragement (E3) : trois mauvaises réponses en moins d’une minute, p
     await terminal.getByLabel('Réponse').fill('rouge');
     await terminal.getByRole('button', { name: 'Valider' }).click();
     await expect(canvas).toHaveAttribute('data-robot-mood', 'wrong');
-    if (attempt < 3) await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+    // The « wrong » reaction ends before the next answer. The robot may then notice the terminal
+    // within reach for the first time (B1) when it had no still moment before the terminal opened
+    // (slow software rendering): that reaction is not the one checked here.
+    if (attempt < 3) await expect(canvas).not.toHaveAttribute('data-robot-mood', 'wrong', { timeout: 3_000 });
   }
   // The third failure shown, the discouragement follows, then the robot is itself again.
   await expect(canvas).toHaveAttribute('data-robot-mood', 'discouraged', { timeout: 3_000 });
