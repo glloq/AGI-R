@@ -95,6 +95,10 @@ export class AssetViewportScene {
   yaw = 0.7;
   pitch = 0.5;
   distance = 2.2;
+  /** Aspect of the last image drawn: what the pointer aims through until the next one. */
+  private aspect = 1;
+  /** The orbit the camera was last placed for (nothing is recomputed while it stands). */
+  private readonly placed = { yaw: NaN, pitch: NaN, distance: NaN, x: NaN, y: NaN, z: NaN, aspect: NaN, orthographic: false };
   private readonly root = new Group();
   private readonly overlays = new Group();
   readonly grid = new GridHelper(4, 40, 0x51626e, 0x2a3640);
@@ -135,8 +139,12 @@ export class AssetViewportScene {
     this.owned.push(this.grid, this.normalMaterial, this.gizmo, this.pivot, this.hovered.geometry, this.hovered.material, this.colliderMaterial, this.colliderEdges);
   }
 
+  /**
+   * The view's camera, placed where the orbit stands now, not where the last image left it: a
+   * click that follows a change of view before its image is drawn aims through the new view.
+   */
   get camera() {
-    return this.orthographic ? this.ortho : this.perspective;
+    return this.placeCamera(this.aspect);
   }
 
   private buildMaterials(asset: MeshAsset) {
@@ -411,7 +419,7 @@ export class AssetViewportScene {
   }
 
   pan(dx: number, dy: number) {
-    const camera = this.placeCamera(1);
+    const camera = this.camera;
     const right = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
     const up = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
     const scale = this.distance * 0.0015;
@@ -452,7 +460,18 @@ export class AssetViewportScene {
   }
 
   private placeCamera(aspect: number) {
-    const camera = this.camera;
+    const camera = this.orthographic ? this.ortho : this.perspective;
+    const { placed, target } = this;
+    if (placed.yaw === this.yaw && placed.pitch === this.pitch && placed.distance === this.distance && placed.x === target.x && placed.y === target.y &&
+      placed.z === target.z && placed.aspect === aspect && placed.orthographic === this.orthographic) return camera;
+    placed.yaw = this.yaw;
+    placed.pitch = this.pitch;
+    placed.distance = this.distance;
+    placed.x = target.x;
+    placed.y = target.y;
+    placed.z = target.z;
+    placed.aspect = this.aspect = aspect;
+    placed.orthographic = this.orthographic;
     camera.position.copy(this.cameraPosition());
     camera.up.set(0, 1, 0);
     camera.lookAt(this.target);

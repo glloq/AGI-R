@@ -84,6 +84,24 @@ Branche `claude/gallant-mayer-9zjd4g`, commit `67f0a87`, après la fusion de `ma
 
   Prochain ADR libre : **0132**.
 
+## Meshs : le pointeur vise à travers la vue demandée, sans attendre l'image suivante (2026-12-08)
+
+Demandé par le concepteur après la fusion de la veille, qui avait laissé ce défaut noté sans le corriger.
+
+**État : implémenté, testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Défaut** : dans l'atelier Meshs, la caméra n'était placée qu'au dessin d'une image (20 par seconde au plus, aucune au repos). Entre un changement de vue (face du cube de navigation, tour, zoom, cible, projection) et l'image suivante, un clic visait donc à travers l'ancienne vue : tout ce qui vise par `pick` ou `ray` pouvait toucher la mauvaise face (constaté sur le pinceau et la pipette). Fenêtre de 50 ms en temps normal, plus longue sur une machine chargée.
+- **Correction** (`src/rendering/mesh-asset/viewport-scene.ts`) : `camera` rend la caméra placée pour l'orbite courante. Elle n'est recalculée que si l'orbite, la cible, la projection ou le rapport de l'image ont changé. `pick`, `ray`, `project`, le déplacement latéral et les lectures de la vue (`viewport.ts`) passent tous par là. Le déplacement latéral ne remet plus le rapport de l'image à 1 jusqu'à l'image suivante.
+- **Tests** :
+  - `tests/mesh-viewport-camera.test.ts` (3 tests, sans image dessinée) : après « Vue de droite » puis « Vue de gauche » le rayon part du bon côté ; tour, zoom, cible et projection orthographique suivis ; même caméra tant que rien ne bouge. Les trois échouent sans la correction.
+  - `tests/e2e/meshs-paint.spec.ts:151` (Symétrie X) est revenu à sa version d'origine, sans l'attente ajoutée la veille : c'est ce test qui échouait dans la suite complète.
+- **Vérifications** (Node v22.23.5) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 253 fichiers, 3 454 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis, jeu inchangé à 410,5 ko gz (Meshs n'est pas dans le jeu) ; `npm run audit:imports` : 530 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`, rendu logiciel) : **317 réussis sur 317** en 20,8 min, le test Symétrie X compris, à la place où il avait échoué deux fois la veille.
+- **Limites** : le coût du placement à la lecture n'a pas été mesuré (une comparaison de huit nombres par lecture, un recalcul par changement d'orbite) ; rien n'est qualifié sur matériel.
+
 ## Fusion de main (lignes au sol, câbles et tuyaux) dans la physique du déplacement, puis entrée sur main (2026-12-07)
 
 `main` (`ca824ee` : lignes au sol L0 à L3, câbles et tuyaux T0 à T3b, salle v59) est fusionné dans `claude/ecstatic-hamilton-grjna9` (physique du déplacement, `bad4b0c`), puis la branche entre sur `main` à la demande du concepteur.
@@ -108,7 +126,7 @@ Branche `claude/gallant-mayer-9zjd4g`, commit `67f0a87`, après la fusion de `ma
     - Le test recule maintenant du bord dès le lest tombé, comme un joueur : 12 sur 12 dans la même sonde (arrêt entre x = 1,51 et 1,56). `pushUntil` prend un délai d'arrêt réglable.
     - Ce n'est pas une impasse pour le joueur : R‑01 retombe sur le lest, la plaque est enfoncée et la sortie est à ce niveau. Deux tests ajoutés dans `tests/levels-room.test.ts` (reculer garde le robot sur la mezzanine ; laissé au‑delà du bord, il tombe et atteint la sortie).
     - **Changement de jeu à connaître** : dans cette salle, un joueur qui ne relâche pas à temps tombe de la mezzanine avec le lest. C'est le comportement demandé par PHY‑03, mais personne ne l'a encore essayé en jouant.
-  - `meshs-paint.spec.ts:151` (Symétrie X), **sans lien avec la physique ni avec la fusion** : deux échecs dans les deux premières passes complètes, réussi seul et à 12 sur 12 avec ses voisins. Dans Meshs, un clic vise à travers la caméra de la dernière image dessinée (`ViewportScene.pick`) ; un clic arrivé avant l'image qui suit un changement de vue prélève donc la face de la vue précédente. Le test attend maintenant cette image (`data-mesh-pending`), comme les autres tests Meshs. Le défaut du produit lui‑même (clic dans les 50 ms qui suivent un changement de vue) n'est pas corrigé ici.
+  - `meshs-paint.spec.ts:151` (Symétrie X), **sans lien avec la physique ni avec la fusion** : deux échecs dans les deux premières passes complètes, réussi seul et à 12 sur 12 avec ses voisins. Dans Meshs, un clic vise à travers la caméra de la dernière image dessinée (`ViewportScene.pick`) ; un clic arrivé avant l'image qui suit un changement de vue prélève donc la face de la vue précédente. Le test attend maintenant cette image (`data-mesh-pending`), comme les autres tests Meshs. Le défaut du produit lui‑même (clic dans les 50 ms qui suivent un changement de vue) n'est pas corrigé ici. Il l'est le lendemain (entrée ci‑dessus), et l'attente ajoutée au test est retirée.
 - **Limites** : les bancs `bench:physics` et `bench:feel` n'ont pas été refaits après la fusion (le code mesuré n'a pas changé) ; les lignes au sol, câbles et tuyaux n'ont pas été mesurés avec des matériaux physiques ; rien n'est qualifié sur matériel.
 - **Prochaines tâches** : celles des entrées ci‑dessous ; regagner du poids de jeu (objectif 350 ko).
 
