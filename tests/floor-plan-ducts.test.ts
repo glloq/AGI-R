@@ -5,6 +5,7 @@ import { interpretDuct, setDuctHeight, setDuctLayout } from '../src/content/floo
 import { floorPlanSchema, ROOM_SCHEMA_VERSION, type Entity, type FloorPlan } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';
+import { outsideDuctPlan } from '../src/content/outside-duct-lab';
 
 /** Two rooms (x −3..3 and 3..7, z −2.5..2.5), a low passage of 60 × 50 cm at x = 3, z = 1.5. */
 const twoRooms = (ducts: FloorPlan['ducts'] = [], width = 0.6): FloorPlan => {
@@ -68,7 +69,8 @@ describe('conduits de ventilation (PL-10)', () => {
     expect(problem(twoRooms([{ id: 'c1', points: [[1, -1], [5, -1]] }]))).toMatch(/sans passage bas/);
     expect(problem(twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]] }], 0.5))).toMatch(/plus large/);
     expect(problem(twoRooms([{ id: 'c1', points: [[1, 1], [2, 2]] }]))).toMatch(/biais/);
-    expect(problem(twoRooms([{ id: 'c1', points: [[-4, 1.5], [1, 1.5]] }]))).toMatch(/sort des pièces/);
+    expect(interpretDuct(twoRooms(), [[-4, 1.5], [1, 1.5]])).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/son départ hors des pièces/) });
+    expect(problem(twoRooms([{ id: 'c1', points: [[1, -2.5], [5, -2.5]] }]))).toMatch(/longe un mur/);
     const pillared = floorPlanSchema.parse({ ...twoRooms([{ id: 'c1', points: [[-2, 1.5], [1, 1.5]] }]), pillars: [{ id: 'p', x: 0, z: 1.5, size: 0.3 }] });
     expect(problem(pillared)).toMatch(/pilier/);
   });
@@ -305,5 +307,78 @@ describe('hauteur libre, habillage et lumière des conduits (PL-10c)', () => {
     expect(entities.filter(item => item.id.startsWith('plan-duct-c1-light-'))).toHaveLength(1);
     const chosen = interpretDuct(twoRooms(), [[1, 1.5], [5, 1.5]], undefined, DUCT.height, 0, { look: 'inox', light: true });
     expect(chosen.kind === 'duct' && chosen.plan.ducts[0]).toEqual({ id: 'conduit-1', points: [[1, 1.5], [5, 1.5]], look: 'inox', light: true });
+  });
+});
+
+describe('conduits hors des pièces (PL-10d)', () => {
+  /** Two rooms 2 m apart: x −3..3 and 5..9, z −2.5..2.5, no opening. */
+  const apart = () => {
+    const base = singleRoomPlan(6, 5);
+    return floorPlanSchema.parse({ ...base, rooms: [...base.rooms, { ...base.rooms[0]!, id: 'piece-2', label: 'Est', x: 5, width: 4 }], doors: [] });
+  };
+  const drive = (plan: FloorPlan, legs: readonly { way: readonly [number, number]; until: (p: number[]) => boolean }[], start: readonly [number, number] = [0.5, 1.5]) => {
+    const base = floorPlanRoom(plan, 'conduit', 'Conduit');
+    const world = new World(roomSchema.parse({ ...base, settings: { ...base.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } } }));
+    world.player[0] = start[0];
+    world.player[2] = start[1];
+    let inside = false;
+    for (const leg of legs) {
+      for (let i = 0; i < 600 && !leg.until(world.player); i++) {
+        world.step(leg.way[0], leg.way[1], 1 / 30);
+        inside ||= world.inDuct;
+      }
+    }
+    return { world, inside };
+  };
+
+  it('d’une pièce à l’autre par dehors : deux passages bas sans clapet, un fond continu ; R-01 replié passe', () => {
+    const result = interpretDuct(apart(), [[1, 1.5], [7, 1.5]]);
+    expect(result).toMatchObject({ kind: 'duct', passages: 2 });
+    if (result.kind !== 'duct') return;
+    expect(checkFloorPlan(result.plan)).toEqual([]);
+    const entities = floorPlanEntities(result.plan);
+    // No robot flap shuts the passages: the duct is behind them.
+    expect(entities.some(item => item.id.startsWith('plan-door-'))).toBe(false);
+    const plates = entities.filter(item => item.id.startsWith('plan-duct-') && item.structure === 'floor');
+    expect(Math.min(...plates.map(item => box(item).min[0]!))).toBeLessThanOrEqual(1);
+    expect(Math.max(...plates.map(item => box(item).max[0]!))).toBeGreaterThanOrEqual(7);
+    expect(plates.reduce((sum, item) => sum + item.size[0]!, 0)).toBeCloseTo(6, 3);
+    const { world, inside } = drive(result.plan, [{ way: [1, 0], until: p => p[0]! > 7.6 }]);
+    expect(inside).toBe(true);
+    expect(world.player[0]).toBeGreaterThan(7.5);
+    expect(world.player[1]).toBeGreaterThan(-0.05);
+  });
+
+  it('en U par dehors, d’un mur à l’autre d’une même pièce ou de deux pièces côte à côte ; R-01 suit les coudes', () => {
+    const base = singleRoomPlan(6, 5);
+    const plan = floorPlanSchema.parse({ ...base, rooms: [...base.rooms, { ...base.rooms[0]!, id: 'piece-2', label: 'Est', x: 3, width: 4 }], doors: [] });
+    const result = interpretDuct(plan, [[1, 0], [1, -4], [5, -4], [5, 0]], [true, true]);
+    expect(result).toMatchObject({ kind: 'duct', passages: 2 });
+    if (result.kind !== 'duct') return;
+    expect(checkFloorPlan(result.plan)).toEqual([]);
+    // The hatches shut both mouths: without them, R-01 goes through.
+    const open = floorPlanSchema.parse({ ...result.plan, ducts: result.plan.ducts.map(duct => ({ ...duct, hatch: undefined })) });
+    const through = drive(open, [
+      { way: [0, -1], until: p => p[2]! < -3.9 },
+      { way: [1, 0], until: p => p[0]! > 4.95 },
+      { way: [0, 1], until: p => p[2]! > 0.5 },
+    ], [1, 0.5]);
+    expect(through.inside).toBe(true);
+    expect(through.world.player[0]).toBeGreaterThan(4.7);
+    expect(through.world.player[2]).toBeGreaterThan(0.4);
+  });
+
+  it('la scène « conduits par dehors » est valide, sans clapet ; R-01 replié prend le conduit du nord', () => {
+    const plan = floorPlanSchema.parse(outsideDuctPlan());
+    expect(checkFloorPlan(plan)).toEqual([]);
+    expect(floorPlanEntities(plan).some(item => item.id.startsWith('plan-door-'))).toBe(false);
+    const { world, inside } = drive(plan, [
+      { way: [0, -1], until: p => p[2]! < -1.4 },
+      { way: [1, 0], until: p => p[0]! > 3.95 },
+      { way: [0, 1], until: p => p[2]! > 2 },
+    ], [-2, 2]);
+    expect(inside).toBe(true);
+    expect(world.player[0]).toBeGreaterThan(3.7);
+    expect(world.player[2]).toBeGreaterThan(1.9);
   });
 });
