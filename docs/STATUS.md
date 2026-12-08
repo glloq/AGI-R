@@ -65,7 +65,7 @@ Même branche que PL-10b-1, après fusion de `main` `ca1b7e6` (inspecteur refait
 
 - **`content/floor-plan-element.ts`** (pur) : l'élément du plan d'où vient une entité (`plan-floor-…`, `plan-ceiling-…`, `plan-pillar-…`, `plan-partition-…`, `plan-door/lintel/zone-…`, `plan-duct-…`, `plan-portal-…`, lampes ; un mur par sa place, avec ses une ou deux pièces).
 - **Inspecteur** : sous le nom, une section « Plan d'étage » : « Modifier dans le plan › » (ouvre le plan avec l'élément choisi à la Main), les réglages de la barre du plan (pièce : nom, style ; pilier : forme, côté ; conduit : hauteur, trappes ; téléportation : arrivée, deux sens), et pour un mur, un sol ou un plafond le cadenas « Position fixée par le plan » / « Position libre », qui reste ouvert jusqu'à ce que l'auteur le referme (décision du concepteur). Chaque réglage reconstruit la structure depuis le plan, en un pas d'annulation, comme les portes et lampes déjà réglables.
-- **Vérifications** : VERIF_PL12
+- **Vérifications** : sur l'état final (PL-10b-1 et PL-12 ensemble) : unitaires 3 534 réussis, 2 ignorés (263 fichiers) ; typecheck, lint, imports, build, budget ; navigateur, suite complète à 3 workers, **343 réussis sur 343** en 24,9 min. Nouveaux : `tests/floor-plan-element.test.ts` (3), `tests/e2e/plan-inspector.spec.ts` (1).
 - **Limites** : la vue du plan n'est pas recentrée sur l'élément (le plan entier est montré, l'élément choisi) ; un mur ouvre le plan sur le mur, ses pièces se règlent dans l'inspecteur.
 
 ## Plan 2D : hauteur intérieure des conduits (lot PL-10b-1, schéma v65) (2026-12-08)
@@ -80,7 +80,7 @@ Branche `claude/project-thread-hjje55`, base `main` `921926b`, puis fusion de `m
 - **Jeu** : à 45 cm, R-01 debout (38 cm) passe sans se replier ; la vue robot reste tenue dedans.
 - **Budget du jeu** : 411,7 ko gz après fusion de `main`, sous le plafond 412.
 - **Mesure** : pas de nouvelle mesure d'images/s, aucune boucle de rendu ne change (une boîte de toit plus haute).
-- **Vérifications** : VERIF_PL10B1
+- **Vérifications** : unitaires en entier ; navigateur, suite complète 341 sur 342 (`lab-ateliers-bar.spec.ts:24` en échec une fois, réussi dans la passe complète suivante, voir PL-12). Nouveaux : 3 tests dans `tests/floor-plan-ducts.test.ts`, le choix de hauteur dans `floor-plan-ducts.spec.ts`.
 - **CI de `main` après PR 16** : `room-recovery.spec.ts:19` a échoué 3 fois sur un job, puis est passé à la relance du job ; il passe en local. Le déploiement Pages a suivi.
 - **Suite** : PL-10b-2 (conduit posé en hauteur, rampes), PL-10b-3 (plancher surélevé, conduit dessous, trappe de plancher), PL-12.
 
