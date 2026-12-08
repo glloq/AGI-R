@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Correctif : faces des câbles et tuyaux tournées vers l'intérieur (2026-12-08)
+
+Retour de greg sur la PR 17 : « points 3D des tuyaux ok mais mesh pas bien orienté ».
+
+- Cause : `tube-mesh.ts` enroulait les côtés et les bouchons des tubes dans le sens horaire vu de l'extérieur ; le matériau (face avant seule) montrait l'intérieur de la paroi du fond. Tous les tubes étaient touchés : tuyaux, câbles, gaines, canalisations, colliers, tés.
+- Correctif : enroulement inversé dans `TubeBuilder.segment` et `TubeBuilder.cap` ; `tests/tube-winding.test.ts` vérifie que chaque face regarde dans le sens de ses normales (7 cas).
+- **Vérifications** : unitaires 264 fichiers réussis ; navigateur ciblé `tubes`, `tube-tool`, `construire-traces` : 11 réussis ; suite navigateur complète avant fusion ; budget du jeu inchangé (411,7 ko).
+
 ## Plan 2D : conduits posés en hauteur (lot PL-10b-2, schéma v66) (2026-12-08)
 
 Branche `claude/project-thread-hjje55`, base `main` `913ba3a`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b.
