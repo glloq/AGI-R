@@ -25,7 +25,7 @@ export const catalogFamilies: readonly { id: string; label: string }[] = [
 ];
 
 /**
- * The three parts of the catalogue (lot C3, docs/57): objects by family, ready-made assemblies,
+ * The three parts of the catalogue (lot C3, docs/58): objects by family, ready-made assemblies,
  * and the routes drawn point by point in the view (markings, cables, pipes).
  */
 export const catalogParts = [

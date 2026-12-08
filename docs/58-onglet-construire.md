@@ -1,4 +1,4 @@
-# 57 — Onglet « Construire » : réorganisation (lots C1 à C5)
+# 58 — Onglet « Construire » : réorganisation (lots C1 à C5)
 
 Demande du concepteur (2026-12-08) : rendre la construction d'un niveau simple et intuitive, avec
 tous les outils et assets accessibles, et des liens clairs vers les autres ateliers (Animer,

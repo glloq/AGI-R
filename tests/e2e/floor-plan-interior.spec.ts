@@ -117,3 +117,32 @@ test('plan : un mur intérieur tracé dans une pièce et validé par Entrée, un
   expect(after.floorPlan.doors.find((door: { id: string }) => door.id === 'porte-2')).toMatchObject({ kind: 'door', look: 'wood' });
   expect((after.entities as Built[]).find(entity => entity.id === 'plan-door-porte-2')?.model).toBe('wooden-door');
 });
+
+test('plan : un mur tracé d’un mur à l’autre ferme un coin et crée une seconde pièce (PL-9)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 45_000);
+  await page.goto('./?page=studio&scene=lampe');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const plan = dialog.locator('canvas[data-plan-canvas]');
+  await expect(plan).toHaveAttribute('data-plan-rooms', '1');
+  await dialog.getByRole('button', { name: 'Murs', exact: true }).click();
+  const box = (await plan.boundingBox())!;
+  const scale = Math.min(box.width / 10, box.height / 9);
+  const at = (x: number, z: number) => ({ x: box.x + box.width / 2 + x * scale, y: box.y + box.height / 2 + z * scale });
+  const click = async (x: number, z: number) => page.mouse.click(at(x, z).x, at(x, z).y);
+  // From the south wall up to z = 1, then east to the east wall: the corner is closed off.
+  await click(1.5, 2.5);
+  await click(1.5, 1);
+  await click(3, 1);
+  await expect(plan).toHaveAttribute('data-plan-path-kind', 'interior');
+  await page.keyboard.press('Enter');
+  await expect(plan).toHaveAttribute('data-plan-rooms', '2');
+  await expect(plan).toHaveAttribute('data-plan-partitions', '0');
+  await expect(plan).toHaveAttribute('data-plan-selection', /^room:/);
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  // One undo step gives the single room back.
+  await page.keyboard.press('Control+z');
+  await expect(plan).toHaveAttribute('data-plan-rooms', '1');
+});

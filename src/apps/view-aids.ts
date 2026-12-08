@@ -25,7 +25,7 @@ const LIGHTS: readonly { mode: EditLight; label: string }[] = [
 ];
 
 /**
- * View aids of « Construire » (lot C2, docs/57): buttons at the right of the bar over the 3D view.
+ * View aids of « Construire » (lot C2, docs/58): buttons at the right of the bar over the 3D view.
  * Ceilings hidden, near walls cut away or not, one room alone, the camera of Meshs, the light of
  * the view. Editor only: the game never sees any of it.
  */

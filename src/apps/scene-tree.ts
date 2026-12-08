@@ -300,7 +300,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
   }
 
   /**
-   * « Niveau » (lot C5, docs/57): the base of the level, first and open. Its 2D plan, its settings
+   * « Niveau » (lot C5, docs/58): the base of the level, first and open. Its 2D plan, its settings
    * (one row per tab of « Réglages niveau »), its routes, then the robot, the global light and the
    * rooms with everything in them.
    */

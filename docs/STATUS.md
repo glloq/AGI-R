@@ -2,7 +2,7 @@
 
 ## Lot C5 : arborescence « Niveau » (2026-12-08)
 
-Branche `claude/project-thread-hg0dmk`. [docs/57 § C5](57-onglet-construire.md).
+Branche `claude/project-thread-hg0dmk`. [docs/58 § C5](58-onglet-construire.md).
 
 **État : implémenté et testé (navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
 
@@ -12,7 +12,7 @@ Branche `claude/project-thread-hg0dmk`. [docs/57 § C5](57-onglet-construire.md)
 
 ## Lot C4 : points de passage et raccords en té des tuyaux (2026-12-08)
 
-Branche `claude/project-thread-hg0dmk`. [docs/57 § C4](57-onglet-construire.md).
+Branche `claude/project-thread-hg0dmk`. [docs/58 § C4](58-onglet-construire.md).
 
 **État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Budget du jeu à mesurer avant la fusion (rendu des tubes touché). Non qualifié sur matériel.**
 
@@ -22,17 +22,17 @@ Branche `claude/project-thread-hg0dmk`. [docs/57 § C4](57-onglet-construire.md)
 
 ## Lot C3 : catalogue de « Construire » en trois parties (2026-12-08)
 
-Branche `claude/project-thread-hg0dmk`. [docs/57 § C3](57-onglet-construire.md).
+Branche `claude/project-thread-hg0dmk`. [docs/58 § C3](58-onglet-construire.md).
 
 **État : implémenté et testé (navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
 
 - Onglets Objets, Assemblages, Tracés sous la recherche ; Tracés : une tuile par modèle de marquage, câble ou tuyau, qui lance l'outil de tracé avec ce modèle. Le bouton « Tracé » quitte la colonne d'outils (`T` reste).
-- Étude : la fenêtre déplaçable pour d'autres cas (docs/57 § C3).
+- Étude : la fenêtre déplaçable pour d'autres cas (docs/58 § C3).
 - **Vérifications** : typecheck, lint ; navigateur ciblé (serveur de développement) : `construire-catalogue.spec.ts`, `tube-tool`, `floor-line-tool`, `imported-models`, `meshs-atelier`, `agir-studio` (58 tests) ; un échec (`agir-studio.spec.ts:495`, « Vue » trouvait aussi « Éclairage de la vue ») corrigé en renommant le bouton, relancé : réussi.
 
 ## Lot C2 : aides de la vue 3D de « Construire » (2026-12-08)
 
-Branche `claude/project-thread-hg0dmk`. [docs/57 § C2](57-onglet-construire.md).
+Branche `claude/project-thread-hg0dmk`. [docs/58 § C2](58-onglet-construire.md).
 
 **État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
 
@@ -42,14 +42,29 @@ Branche `claude/project-thread-hg0dmk`. [docs/57 § C2](57-onglet-construire.md)
 
 ## Lot C1 : inspecteur de « Construire », « Ouvrir dans Meshs » (2026-12-08)
 
-Branche `claude/project-thread-hg0dmk`. [docs/57 § C1](57-onglet-construire.md).
+Branche `claude/project-thread-hg0dmk`. [docs/58 § C1](58-onglet-construire.md).
 
-**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Questions de retour au concepteur dans docs/57. Non qualifié sur matériel.**
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Questions de retour au concepteur dans docs/58. Non qualifié sur matériel.**
 
 - **« Ouvrir dans Meshs »** à la place du type d'objet : ouvre l'asset source d'un modèle publié, une copie éditable d'un GLB ou de l'élément du kit ; publier redessine l'objet d'origine avec le nouveau modèle (une étape d'annulation de la salle).
 - **« Apparence »** retirée pour les objets (choix du concepteur) ; murs, sols, plafonds et volumes de construction la gardent ; contenu des affichages dans « Fonctionnement » ; variante du kit sous le bouton Meshs.
 - **Vérifications** : `npm run typecheck`, `npm run lint` réussis ; `npx vitest run tests/inspector-profile.test.ts` 12 réussis ; navigateur ciblé : `construire-inspecteur.spec.ts`, `agir-studio.spec.ts` (47 tests avec `imported-models`, `mesh-config`, `texture-webp`), mis à jour pour les 3 tests qui lisaient « Apparence » sur un objet, puis relancés : réussis. Suite complète : voir la fusion sur `main`.
 - **Limites** : la copie du kit a la taille du kit, pas celle de l'objet (l'objet garde sa taille, le modèle s'y adapte) ; un objet sans élément du kit propre ouvre le bloc par défaut de son mécanisme.
+## Plan 2D : un mur qui ferme une partie d'une pièce la coupe en deux pièces (lot PL-9, docs/57) (2026-12-08)
+
+Branche `claude/project-thread-hjje55`, base `main` `04b2c7a`, puis fusion de `main` (`a30ab78`, barre d'ateliers AT-22). Étude et découpage du chantier plan 2D : [docs/57](57-refonte-plan-2d.md) (conduits de ventilation PL-10, réglages du plan en 3D PL-12, téléportation invisible PL-11, barre groupée PL-13).
+
+**État : implémenté, testé (unitaire et navigateur). Pas de changement de schéma ni de moteur.**
+
+- **Découpe** (`content/floor-plan-ops.ts`, `splitByWall`) : avec l'outil Murs, un tracé (droit ou à angles) qui ferme une partie d'une pièce la coupe en autant de pièces que de morceaux. La plus grande garde la pièce (id, nom, finitions, murs intérieurs, lampes) ; les autres deviennent « Nom (2) »… aux mêmes finitions. Un bout à moins d'un demi-mur d'un mur de la pièce l'atteint. Refusé si un morceau ferait moins de 50 cm. Un tracé qui ne ferme rien reste un mur intérieur (ADR 0083 inchangé).
+- **Calcul pur** (`content/plan-rects.ts`, `regions`) : la pièce est découpée sur la grille de ses bords et des bouts du tracé, et les cases que le tracé ne sépare pas sont regroupées puis fusionnées en rectangles.
+- **Fenêtre** : l'aperçu colore la nouvelle pièce et annonce « coupe la pièce en N » ; Entrée valide, la nouvelle pièce est choisie ; un pas d'annulation.
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint`, `npm run build`, `npm run budget:game` (411 ko gz, inchangé : le plan n'est pas dans le jeu), `npm run audit:imports` (0 cycle) : réussis ;
+  - `npm test` : 258 fichiers, 3 506 tests réussis, 2 ignorés. Nouveau : `tests/floor-plan-split.test.ts` (7 tests) ;
+  - navigateur, suite complète sur le commit du lot (`--workers 3`, 26,2 min) : **326 réussis sur 327**. L'échec, `player.spec.ts:297` (ouverture du Lab par `atelier=…`, sans lien avec le plan), réussit rejoué seul ; rejoué avec ses voisins (`player.spec.ts` entier, 3 en parallèle), c'est `player.spec.ts:32` (campagne au clavier, 2,1 min) qui a échoué une fois, puis réussi seul. Les deux sont à surveiller comme intermittents sous charge. Nouveau test : `floor-plan-interior.spec.ts` « un mur tracé d'un mur à l'autre ferme un coin » ;
+  - après la fusion de `main` (4 commits, barre d'ateliers AT-22, déjà passée par sa suite complète) : typecheck, lint, unitaires en entier (3 506 réussis) et navigateur ciblé sur le plan (`floor-plan-interior`, `floor-plan-lamps`, `agir-studio` : 42 réussis sur 42). Pas de nouvelle passe complète : la fusion n'a touché aucun fichier du plan.
+- **Limites** : un mur intérieur existant ne compte pas comme bord (un mur neuf qui s'y appuie ne coupe pas la pièce) ; question posée au concepteur (docs/57 § 4).
 
 ## Lien du README : l'éditeur s'ouvre sans lancer la partie (2026-12-08)
 

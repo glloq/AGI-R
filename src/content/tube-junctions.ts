@@ -1,7 +1,7 @@
 import type { Tube, TubePoint } from './route-schema';
 
 /**
- * Pipe junctions (lot C4, docs/57): a pipe whose end lies on another pipe joins it there, as a tee.
+ * Pipe junctions (lot C4, docs/58): a pipe whose end lies on another pipe joins it there, as a tee.
  * Pure (tested in Node), read by the renderer (no cap on that end, a fitting on the joint) and by
  * the Studio (an end clicked or dragged onto a pipe goes to its axis). Nothing is stored: a junction
  * is where the points are, so moving either pipe in the JSON or in the Studio keeps the data simple.
