@@ -212,3 +212,12 @@
 /* Apparence (docs/59 § 5): zones of the asset. */
 .mesh-stack { display: contents; }
 .mesh-fine > summary { cursor: pointer; color: var(--muted); font-size: .74rem; }
+/* Library (docs/59 § 7): source chips, kit groups, ranked results. */
+.mesh-filters { display: flex; flex-wrap: wrap; gap: 2px; }
+.mesh-dock .mesh-filters button { min-height: 20px; padding: 0 6px; border-radius: 10px; font-size: .72rem; }
+.mesh-filters button[aria-pressed="true"] { background: #273942; color: var(--accent); border-color: #4f8f80; }
+.mesh-subsections { display: grid; gap: 1px; padding: 2px 0 4px 8px; }
+.mesh-subsection > summary { cursor: pointer; color: #b9c8d1; font-size: .76rem; padding: 1px 0; }
+.mesh-results { display: flex; flex-wrap: wrap; gap: 3px; }
+.mesh-results .mesh-item { flex-basis: 100%; display: flex; align-items: baseline; gap: 6px; }
+.mesh-item-where { margin-left: auto; color: var(--muted); font-size: .68rem; overflow: hidden; text-overflow: ellipsis; }
