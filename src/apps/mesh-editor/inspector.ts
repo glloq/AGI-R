@@ -1,4 +1,4 @@
-import { ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, type AssetClip, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart } from '../../content/mesh-asset';
+import { ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, industrialPalette, type AssetClip, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart } from '../../content/mesh-asset';
 import { clipDuration, clipPoints, partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
 import { eased, MODEL_LIMITS, modelRoleLabels, modelRoles, type ModelRole } from '../../content/model-manifest';
 import { positionAt, positionsText, readNotches, type Positions } from '../../content/positions';
@@ -6,6 +6,7 @@ import type { Vec3 } from '../../geometry/mesh';
 import { CurveFocus, curveGraph, type CurvePoints, type GraphPoint } from '../curve-graph';
 import { button, check, choice, h, type Pair } from '../terminal-editor/dom';
 import type { MeshEditorModel } from './model';
+import { assetCost } from './cost';
 
 /**
  * Right column of the Meshs atelier (docs/53 § 5.3): what the mode acts on — the asset, the
@@ -28,6 +29,15 @@ const dot = (color: number) => {
 const round = (value: number, digits = 4) => Math.round(value * 10 ** digits) / 10 ** digits;
 /** One colour per part of a clip, in the clip's order (its curves and their legend). */
 const PART_COLOURS = ['#e8a25c', '#6fb7e8', '#8fd47a', '#e57b7b', '#c79be0', '#e0d06a', '#7fd6d0', '#9aa8f0'] as const;
+/** Finishes of a zone: how it takes the light in the game (roughness, metal). */
+const finishes = [
+  { id: 'matte', label: 'Mat', roughness: 0.9, metalness: 0 },
+  { id: 'satin', label: 'Satiné', roughness: 0.7, metalness: 0.1 },
+  { id: 'gloss', label: 'Brillant', roughness: 0.3, metalness: 0 },
+  { id: 'brushed', label: 'Métal brossé', roughness: 0.5, metalness: 0.7 },
+  { id: 'polished', label: 'Métal poli', roughness: 0.2, metalness: 0.9 },
+  { id: 'rubber', label: 'Caoutchouc', roughness: 0.95, metalness: 0 },
+] as const;
 /** Step of a share on the curves: 5 % (Ctrl: 0.5 %). */
 const SHARE_STEP = 0.05;
 
@@ -428,33 +438,104 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       h('div', { className: 'mesh-row' }, ...([0, 1, 2] as const).map(axis => button(`↻ ${'XYZ'[axis]} 90°`, () => model.rotateElements(axis, 90), `Tourner la sélection de 90° autour de ${'XYZ'[axis]}`))));
   }
 
+  /**
+   * Apparence (docs/59 § 5): the zones of the asset — each material is a zone with its colour, its
+   * finish (how it takes the light in the game), whether it glows, whether both sides show — then
+   * what the game draws. Faces chosen in the view go to a zone, or become a zone of their own.
+   */
   function materialsBox() {
     const { asset } = model;
+    const chosen = model.selection.faces.length;
     const rows = asset.materials.map((material: AssetMaterial, index) => {
       const color = h('input', { type: 'color', value: hex(material.color) });
       color.setAttribute('aria-label', `Couleur de ${material.label}`);
-      color.onchange = () => model.updateMaterial(index, { color: fromHex(color.value) });
+      color.dataset.meshZoneColor = String(index);
+      color.onchange = () => model.updateMaterial(index, { color: fromHex(color.value), ...(material.emissive !== undefined ? { emissive: fromHex(color.value) } : {}) });
       const label = h('input', { type: 'text', value: material.label, maxLength: 40 });
-      label.setAttribute('aria-label', 'Nom du matériau');
-      label.onchange = () => model.updateMaterial(index, { label: label.value.trim() || 'Matériau' });
+      label.setAttribute('aria-label', 'Nom de la zone');
+      label.onchange = () => model.updateMaterial(index, { label: label.value.trim() || 'Zone' });
+      const finish = h('select');
+      finish.setAttribute('aria-label', `Finition de ${material.label}`);
+      finish.dataset.meshZoneFinish = String(index);
+      const current = finishes.find(item => Math.abs(item.roughness - material.roughness) < 0.01 && Math.abs(item.metalness - material.metalness) < 0.01);
+      for (const item of finishes) finish.append(h('option', { value: item.id, textContent: item.label }));
+      if (!current) finish.append(h('option', { value: '', textContent: 'Sur mesure' }));
+      finish.value = current?.id ?? '';
+      finish.onchange = () => {
+        const item = finishes.find(entry => entry.id === finish.value);
+        if (item) model.updateMaterial(index, { roughness: item.roughness, metalness: item.metalness });
+      };
+      // Industrial colours are styles of a zone (colour and finish together), not assets.
+      const styles = h('div', { className: 'mesh-swatches' }, ...industrialPalette.map(entry => {
+        const swatch = button('', () => model.updateMaterial(index, { color: entry.color, roughness: entry.roughness, metalness: entry.metalness, ...(material.emissive !== undefined ? { emissive: entry.color } : {}) }), `${entry.label} : couleur et finition (rugosité ${entry.roughness}, métal ${entry.metalness})`, { meshZoneStyle: hex(entry.color) });
+        swatch.className = 'mesh-swatch';
+        swatch.style.background = hex(entry.color);
+        return swatch;
+      }));
       const uses = model.materialUses(index);
       const details = h('details', { className: 'mesh-material' },
-        h('summary', {}, dot(material.color), `${material.label} · ${uses} face(s)`),
+        h('summary', {}, dot(material.color), `${material.label}${material.emissive !== undefined ? ' ✦' : ''} · ${uses} face(s)`),
         h('div', { className: 'mesh-row' }, label, color),
-        numberField('Rugosité', material.roughness, value => model.updateMaterial(index, { roughness: Math.min(1, Math.max(0, value)) }), { step: 0.05, min: 0, max: 1 }),
-        numberField('Métal', material.metalness, value => model.updateMaterial(index, { metalness: Math.min(1, Math.max(0, value)) }), { step: 0.05, min: 0, max: 1 }),
-        h('label', { className: 'mesh-field' }, h('span', { textContent: 'Lumineux' }), check(material.emissive !== undefined, on => model.updateMaterial(index, { emissive: on ? material.color : undefined }), 'Matériau lumineux (voyant, écran)')),
+        h('label', { className: 'mesh-field' }, h('span', { textContent: 'Finition' }), finish),
+        h('span', { className: 'mesh-note', textContent: 'Styles industriels (couleur et finition) :' }),
+        styles,
+        h('label', { className: 'mesh-field' }, h('span', { textContent: 'Lumineuse' }), check(material.emissive !== undefined, on => model.updateMaterial(index, { emissive: on ? material.color : undefined }), 'Zone lumineuse en jeu (voyant, écran, néon) : sa couleur éclaire, l’intensité suit l’état du voyant')),
+        h('label', { className: 'mesh-field' }, h('span', { textContent: 'Deux faces' }), check(!!material.doubleSided, on => model.updateMaterial(index, { doubleSided: on ? true : undefined }), 'Visible des deux côtés (plaque fine, grillage) : coûte plus au rendu')),
+        h('details', { className: 'mesh-fine' }, h('summary', { textContent: 'Réglages fins' }),
+          numberField('Rugosité', material.roughness, value => model.updateMaterial(index, { roughness: Math.min(1, Math.max(0, value)) }), { step: 0.05, min: 0, max: 1 }),
+          numberField('Métal', material.metalness, value => model.updateMaterial(index, { metalness: Math.min(1, Math.max(0, value)) }), { step: 0.05, min: 0, max: 1 })),
         h('div', { className: 'mesh-row' },
-          button('Affecter', () => model.assignMaterial(index), 'Affecter ce matériau aux faces choisies'),
-          button('Choisir ses faces', () => model.selectMaterial(index), 'Sélectionner les faces de ce matériau'),
-          button('Supprimer', () => model.removeMaterial(index), 'Supprimer ce matériau (s’il n’est plus utilisé)')));
+          button('Affecter', () => model.assignMaterial(index), 'Mettre les faces choisies dans cette zone', { meshZoneAssign: String(index) }),
+          button('Choisir ses faces', () => model.selectMaterial(index), 'Sélectionner les faces de cette zone'),
+          button('Supprimer', () => model.removeMaterial(index), 'Supprimer cette zone (si plus aucune face ne l’utilise)')));
       details.dataset.meshMaterial = String(index);
       if (index === model.material) details.open = true;
       details.addEventListener('toggle', () => { if (details.open) model.material = index; });
       return details;
     });
-    return box('Matériaux', ...rows,
-      button('+ Matériau', () => model.addMaterial({ label: `Matériau ${asset.materials.length + 1}`, color: model.color, roughness: 0.7, metalness: 0.1 }), 'Nouveau matériau à la couleur courante'));
+    const glowing = asset.materials.filter(material => material.emissive !== undefined).length;
+    const doubled = asset.materials.filter(material => material.doubleSided).length;
+    const summary = model.summary();
+    return h('div', { className: 'mesh-stack' },
+      box('Faces choisies',
+        h('p', { className: 'mesh-note', textContent: chosen ? `${chosen} face(s) choisie(s) : peignez-les (P ou une pastille), mettez-les dans une zone (« Affecter »), ou faites-en une zone.` : 'Choisissez des faces dans la vue (clic, Maj + glisser, « Même couleur ») pour les peindre ou en faire une zone.' }),
+        h('div', { className: 'mesh-row' },
+          button('Nouvelle zone', () => model.newZone(false), 'Les faces choisies forment une zone à part (couleur et finition propres)', { meshNewZone: '' }),
+          button('Zone lumineuse', () => model.newZone(true), 'Les faces choisies brillent en jeu (voyant, écran, néon)', { meshNewGlow: '' }))),
+      box('Zones de l’asset', ...rows,
+        button('+ Zone', () => model.addMaterial({ label: `Zone ${asset.materials.length + 1}`, color: model.color, roughness: 0.7, metalness: 0.1 }), 'Nouvelle zone à la couleur courante (vide)')),
+      box('En jeu',
+        row('Appels de dessin', String(summary.materials), 'game-calls'),
+        row('Zones lumineuses', String(glowing), 'game-glow'),
+        row('Zones à deux faces', String(doubled), 'game-double'),
+        h('p', { className: 'mesh-note', textContent: 'L’affichage « Solide » montre les couleurs et les finitions du jeu. Une zone lumineuse brille selon l’état de l’objet (voyant allumé ou éteint). L’ombre portée se règle par objet dans Construire (un objet solide en porte une).' })));
+  }
+
+  /**
+   * Cost of the asset for its target type (docs/59 § 8): gauges against the type's budget, then
+   * what to do. The target type is the asset's family, chosen here or in « Asset ».
+   */
+  function costBox() {
+    const { asset } = model;
+    const cost = assetCost(asset, model.summary());
+    const families = (Object.keys(assetFamilies) as AssetFamily[]).map(id => [id, `${assetFamilies[id].label} (${assetFamilies[id].triangles[1]} tri.)`] as Pair);
+    const target = choice(families, asset.family, value => model.configure({ family: value as AssetFamily }), 'Type visé : le budget du diagnostic');
+    target.dataset.meshCostTarget = '';
+    const gauges = cost.gauges.map(gauge => {
+      const fill = h('span', { className: 'mesh-gauge-fill' });
+      fill.style.width = `${Math.min(100, Math.round(gauge.share * 100))}%`;
+      const line = h('div', { className: 'mesh-gauge' }, h('span', { textContent: gauge.label }), h('span', { className: 'mesh-gauge-track' }, fill), h('span', { textContent: gauge.text }));
+      line.dataset.state = gauge.state;
+      line.dataset.meshCostGauge = gauge.id;
+      return line;
+    });
+    const verdict = h('p', { className: 'mesh-cost-verdict', textContent: `${Math.round(cost.share * 100)} % du budget « ${cost.target} »${cost.refused ? ' : refusé par le moteur' : ''}` });
+    verdict.dataset.state = cost.state;
+    verdict.dataset.meshCostShare = String(Math.round(cost.share * 100));
+    return box('Coût en jeu',
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Type visé' }), target),
+      verdict, ...gauges,
+      h('ul', { className: 'mesh-cost-advice' }, ...cost.advice.map(text => h('li', { textContent: text }))));
   }
 
   function diagnosticsBox() {
@@ -725,7 +806,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         parts.push(box('Textures', h('p', { className: 'mesh-note', textContent: 'Lot M08, non disponible : les textures importées restent appliquées dans « Construire ». Les UV préparées ici sont gardées.' })));
         break;
       case 'optimize':
-        parts.push(diagnosticsBox());
+        parts.push(costBox(), diagnosticsBox());
         break;
       case 'configure':
         parts.push(configureBox(), collidersBox(), partsBox(), clipsBox());

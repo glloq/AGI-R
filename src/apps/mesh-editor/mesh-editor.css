@@ -18,7 +18,29 @@
 
 .mesh-header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
 .mesh-brand { font-weight: 700; color: var(--accent); }
-.mesh-title { flex: 1; min-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e3ecf1; }
+/* Tabs of the open assets (docs/59 § 3): the strip takes the free room, scrolls when too narrow. */
+.mesh-tabs { flex: 0 1 auto; min-width: 120px; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: thin; align-self: stretch; align-items: flex-end; }
+.mesh-tab { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 70px; max-width: 220px; padding: 2px 2px 2px 7px; border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0; background: #15212a; color: #b9c8d1; cursor: pointer; user-select: none; }
+.mesh-tab[aria-selected="true"] { background: #22343e; color: #e3ecf1; box-shadow: inset 0 2px 0 var(--accent); }
+.mesh-tab[data-dirty="true"] .mesh-tab-name { font-style: italic; }
+.mesh-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.mesh-tab-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mesh-dock .mesh-tab-close { min-height: 18px; padding: 0 4px; border: 0; background: none; color: var(--muted); line-height: 1; }
+.mesh-dock .mesh-tab-close:hover { color: #ffb4a8; background: #2c3b44; }
+.mesh-kind { display: inline-flex; color: var(--accent); flex: none; }
+.mesh-kind[data-mesh-kind="mechanism"] { color: #ffcf85; }
+.mesh-kind[data-mesh-kind="assembly"] { color: #8fc7ff; }
+.mesh-kind[data-mesh-kind="empty"] { color: var(--muted); }
+.mesh-dock .mesh-tab-new { min-width: 26px; font-weight: 700; margin-right: auto; }
+/* The atelier's own question box (docs/59 § 3.2). */
+.mesh-ask { max-width: 420px; padding: 14px 16px; border: 1px solid #4f8f80; border-radius: 8px; background: #16232d; color: #e3ecf1; box-shadow: 0 12px 32px #000a; }
+.mesh-ask::backdrop { background: #0008; }
+.mesh-ask h3 { margin: 0 0 6px; font-size: .9rem; color: #e3ecf1; text-transform: none; letter-spacing: 0; }
+.mesh-ask p { margin: 0 0 12px; font-size: .82rem; line-height: 1.4; }
+.mesh-ask-choices { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.mesh-ask button { padding: 4px 10px; min-height: 28px; }
+.mesh-ask button.primary { border-color: #4f8f80; color: var(--accent); }
+.mesh-ask button.danger { border-color: #8f4f4f; color: #ffb4a8; }
 .mesh-header [data-mesh-publish] { border-color: #4f8f80; color: var(--accent); }
 
 .mesh-modes { display: flex; flex-wrap: nowrap; gap: 2px; height: 32px; align-items: center; padding: 0 6px; overflow-x: auto; border-bottom: 1px solid var(--line); background: #0f1820; }
@@ -51,7 +73,7 @@
 .mesh-swatch { width: 100%; min-height: 22px !important; padding: 0 !important; border-radius: 4px; border: 1px solid #0008; }
 
 .mesh-tree { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 1px; }
-.mesh-tree-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 24px 24px; gap: 2px; align-items: center; border-radius: 4px; }
+.mesh-tree-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 20px 24px 24px; gap: 2px; align-items: center; border-radius: 4px; }
 .mesh-tree-row[aria-selected="true"] { background: #22343e; }
 .mesh-tree-row[data-active="true"] .mesh-tree-name { color: #ffcf85; }
 .mesh-tree-name { text-align: left; border: 0 !important; background: none !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -151,7 +173,7 @@
   .mesh-body { grid-template-columns: 168px minmax(0, 1fr) 210px; }
   .mesh-number { width: 50px; }
   .mesh-tree-meta { display: none; }
-  .mesh-tree-row { grid-template-columns: minmax(0, 1fr) 22px 22px; }
+  .mesh-tree-row { grid-template-columns: minmax(0, 1fr) 20px 22px 22px; }
 }
 /* Peinture: the palette of the level as swatches in the top bar (docs/53 § 7.5). */
 .mesh-paint-swatches { display: inline-flex; flex: none; gap: 2px; align-items: center; padding: 0 2px; }
@@ -166,3 +188,56 @@
 .mesh-clip-curves { display: grid; gap: 3px; margin: 2px 7px 4px; }
 .mesh-clip-legend { font-size: 11px; color: #b9c7cd; }
 .mesh-clip-legend::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--curve); }
+
+/* Welcome screen over the view while the edited asset is empty (docs/59 § 4.1). */
+.mesh-welcome { position: absolute; inset: 40px 12px 12px; z-index: 4; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-content: start; overflow-y: auto; padding: 14px; border: 1px solid #2c4a55; border-radius: 8px; background: #101921f0; }
+.mesh-welcome[hidden] { display: none !important; }
+.mesh-welcome-column { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mesh-welcome h3 { color: #e3ecf1; }
+.mesh-welcome h4 { margin-top: 2px; }
+.mesh-welcome-card { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 2px 8px; align-items: center; padding: 8px 10px !important; text-align: left; border-radius: 6px; }
+.mesh-welcome-card .mesh-kind svg { width: 20px; height: 20px; }
+.mesh-welcome-card span:not(.mesh-kind) { grid-column: 2; color: var(--muted); font-size: .74rem; white-space: normal; }
+.mesh-welcome-card:hover, .mesh-welcome-object:hover { border-color: #4f8f80; }
+.mesh-welcome-list { display: grid; gap: 3px; max-height: 260px; overflow-y: auto; }
+.mesh-welcome-object { display: flex; align-items: center; gap: 6px; text-align: left; min-width: 0; }
+.mesh-welcome-object strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.mesh-welcome-object span:not(.mesh-thumb) { margin-left: auto; color: var(--muted); font-size: .72rem; white-space: nowrap; }
+.mesh-welcome-object img, .mesh-welcome-object .mesh-thumb { width: 28px; height: 28px; flex: none; }
+.mesh-welcome-hint { margin: 0; color: var(--muted); font-size: .74rem; }
+.mesh-welcome-links { display: flex; flex-wrap: wrap; gap: 4px; }
+/* Kind of the edited asset, at the start of the mode bar (docs/59 § 4.2). */
+.mesh-modes .mesh-kind-badge { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; padding-right: 8px; border-right: 1px solid var(--line); white-space: nowrap; color: #d3dfe6; }
+.mesh-header [data-mesh-apply-piece] { border-color: #8fc7ff; color: #8fc7ff; }
+/* Apparence (docs/59 § 5): zones of the asset. */
+.mesh-stack { display: contents; }
+.mesh-fine > summary { cursor: pointer; color: var(--muted); font-size: .74rem; }
+/* Library (docs/59 § 7): source chips, kit groups, ranked results. */
+.mesh-filters { display: flex; flex-wrap: wrap; gap: 2px; }
+.mesh-dock .mesh-filters button { min-height: 20px; padding: 0 6px; border-radius: 10px; font-size: .72rem; }
+.mesh-filters button[aria-pressed="true"] { background: #273942; color: var(--accent); border-color: #4f8f80; }
+.mesh-subsections { display: grid; gap: 1px; padding: 2px 0 4px 8px; }
+.mesh-subsection > summary { cursor: pointer; color: #b9c8d1; font-size: .76rem; padding: 1px 0; }
+.mesh-results { display: flex; flex-wrap: wrap; gap: 3px; }
+.mesh-results .mesh-item { flex-basis: 100%; display: flex; align-items: baseline; gap: 6px; }
+.mesh-item-where { margin-left: auto; color: var(--muted); font-size: .68rem; overflow: hidden; text-overflow: ellipsis; }
+/* Cost of the asset (docs/59 § 8): in Meshs it takes the line of the level's resources. */
+.mesh-cost-line { display: none; position: relative; height: 18px; margin-bottom: 6px; align-items: center; gap: 8px; font-size: .74rem; color: #8fa3ad; --cost: #3e9a5b; }
+.studio-shell[data-meshes] .mesh-cost-line { display: flex; }
+.studio-shell[data-meshes] [data-resource-bar] { display: none !important; }
+.mesh-cost-line[data-state="watch"], .mesh-gauge[data-state="watch"], .mesh-cost-verdict[data-state="watch"] { --cost: #c9a227; }
+.mesh-cost-line[data-state="near"], .mesh-gauge[data-state="near"], .mesh-cost-verdict[data-state="near"] { --cost: #d9792b; }
+.mesh-cost-line[data-state="over"], .mesh-gauge[data-state="over"], .mesh-cost-verdict[data-state="over"] { --cost: #c8453c; }
+.mesh-cost-label { color: #b9c8d1; white-space: nowrap; }
+.mesh-cost-track { flex: 1 1 auto; position: relative; height: 18px; min-width: 60px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.mesh-cost-track::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 5px; border-radius: 3px; background: #22343e; }
+.mesh-cost-fill { position: absolute; left: 0; top: 6px; height: 5px; border-radius: 3px; background: var(--cost); }
+.mesh-cost-target { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.mesh-cost-value { position: static; padding: 0; background: none; border-radius: 0; pointer-events: auto; min-width: 4.5em; text-align: right; font-weight: 600; color: var(--cost); white-space: nowrap; }
+.mesh-gauge { --cost: #3e9a5b; display: grid; grid-template-columns: 7.5em 1fr auto; align-items: center; gap: 6px; margin: 2px 0; }
+.mesh-gauge-track { height: 6px; border-radius: 3px; background: #22343e; overflow: hidden; }
+.mesh-gauge-fill { display: block; height: 100%; background: var(--cost); }
+.mesh-cost-verdict { --cost: #3e9a5b; margin: 2px 0; font-weight: 600; color: var(--cost); }
+.mesh-cost-advice { margin: 4px 0 0; padding-left: 16px; color: #b9c8d1; font-size: .74rem; display: grid; gap: 2px; }
+.mesh-item.mesh-item-wide { display: flex; align-items: baseline; gap: 6px; flex-basis: 100%; }
+.mesh-dock .mesh-welcome-close { position: absolute; top: 4px; right: 6px; min-height: 20px; padding: 0 6px; border: 0; background: none; color: var(--muted); font-size: 1rem; }

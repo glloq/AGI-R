@@ -1,5 +1,44 @@
 # État du prototype AGI-R
 
+## Lots MR-4 et MR-5 : bibliothèque et coût de l'asset dans Meshs (2026-12-08)
+
+Branche `claude/project-thread-4ocmgm`. [docs/59 § 6–7](59-onglet-meshs.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- MR-4 : filtres par source, kit rangé par les sections du catalogue de Construire (groupes construits à l'ouverture), recherche classée sur toute la bibliothèque, Entrée, récents.
+- MR-5 : coût de l'asset contre le budget du type visé (triangles, appels de dessin, mémoire estimée), dans la ligne des ressources du Lab tant que Meshs est ouvert, et en tête d'Optimisation avec des conseils.
+- **Suite navigateur complète** (build + preview, port 4174, 1 worker) sur l'état MR-1 à MR-5 : 345 réussis, 6 échecs (1,1 h). Corrigés : l'accueil couvrait le menu « ⋯ » de la barre de la vue (il se ferme désormais au changement de mode, et a un ×) — `level-palette` (2) ; les « Récents » doublaient les attributs des formes (`meshs-prefs`, `meshs-recovery`) ; `lab-ateliers-bar` cherchait un bouton « Fermer » et trouvait le × d'un onglet (recherche exacte). `level-settings.spec.ts:30` filtre les requêtes sur le port 4173 : échec propre au port 4174 de cette passe. Les 6, rejoués avec leurs voisins (`meshs-bibliotheque`, `meshs-accueil`, `meshs-cout`, `meshs-tabs`) sur le port 4173 après correction : 18 réussis.
+- Unitaires 268 fichiers (3 559 réussis, 2 ignorés), typecheck, lint, build, budget du jeu 411,7 ko, graphe d'imports.
+
+## Lot MR-3 : Apparence de l'atelier Meshs (2026-12-08)
+
+Branche `claude/project-thread-4ocmgm`. [docs/59 § 6](59-onglet-meshs.md).
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
+
+- « Peinture » devient « Apparence » ; « Matériaux industriels » quitte la bibliothèque et devient les styles d'une zone ; zones (finition, lumineuse, deux faces), faces choisies → nouvelle zone ou zone lumineuse, encart « En jeu ».
+- **Vérifications** : typecheck, lint, tests unitaires Meshs ; navigateur ciblé : `meshs-apparence`, `meshs-paint`, `meshs-atelier` (11 tests) réussis.
+
+## Lot MR-2 : accueil, type, pièces en onglet, « cet objet seul / tous » (2026-12-08)
+
+Branche `claude/project-thread-4ocmgm`. [docs/59 § 4](59-onglet-meshs.md).
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
+
+- Écran d'accueil de Meshs (créer pièce/assemblage/mécanisme, objets du niveau, créations récentes), type dans la barre des modes, ✎ sur une pièce d'assemblage (onglet à part, « Rendre à l'assemblage »), boîte « Cet objet seul / Tous » pour un modèle partagé, publication appliquée selon le choix.
+- **Vérifications** : typecheck, lint ; `tests/mesh-editor-pieces.test.ts` ; navigateur ciblé (build + preview) : `meshs-accueil`, `meshs-tabs` réussis.
+
+## Lot MR-1 : onglets de l'atelier Meshs (2026-12-08)
+
+Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142](adr/0142-onglets-de-l-atelier-meshs.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Onglets d'assets dans l'en-tête de Meshs (6 au plus, onglets inactifs réduits à 20 pas d'annulation et 4 Mio), icône du type (pièce, assemblage, mécanisme), boîte de confirmation de l'atelier à la fermeture d'un onglet modifié et à la suppression d'un asset ; plus de `window.confirm` dans l'atelier.
+- « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
+- **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
+
 ## Plan 2D : hauteur libre, habillage et lumière des conduits, flèche à tirer (lot PL-10c, schéma v68) (2026-12-08)
 
 Branche `claude/project-thread-hjje55`, base `main` `1194a5f`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b, réponses du concepteur du 2026-12-08. [ADR 0141](adr/0141-teleportation-cachee-entre-conduits.md) révisé.

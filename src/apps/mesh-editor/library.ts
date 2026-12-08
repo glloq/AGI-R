@@ -1,47 +1,67 @@
 import { kitAssetIds, type KitAssetId } from '../../content/asset-kit';
 import { kitAssets } from '../../content/kit-catalog';
-import { industrialPalette, type AssetNode } from '../../content/mesh-asset';
+import type { AssetNode } from '../../content/mesh-asset';
 import { primitiveDefaults, primitives, type PrimitiveId } from '../../geometry/primitives';
 import type { StoredModel } from '../../loading/model-store';
 import { describeError } from '../../content/validation-messages';
+import { kitGroupOf, kitGroups, noteRecent, readRecent, RECENT_KEY, searchEntries, type Searchable } from './library-index';
 import { button, h } from '../terminal-editor/dom';
 import type { MeshEditorModel } from './model';
 import type { AssetLibrary } from './persistence';
 
 /**
  * Left column of the Meshs atelier (docs/53 § 5.1–5.2): the library (primitives with their
- * parameters, profiles, mechanical parts, the AGI-R kit, « Mes créations », imported models,
- * industrial materials), searchable, above the tree of the asset's elements.
+ * parameters, profiles, mechanical parts, the AGI-R kit, « Mes créations », imported models),
+ * searchable (industrial colours are styles of a zone: Apparence, docs/59 § 5), above the tree of the asset's elements.
  */
 export interface LibraryActions {
   open(id: string): Promise<void>;
   reference(id: string): void;
   editModel(model: StoredModel): Promise<void>;
   status(text: string): void;
+  /** The atelier's own yes/no box (docs/59 § 3.2). */
+  confirm(title: string, text: string, yes: string): Promise<boolean>;
+  /** A piece of the assembly in a tab of its own (docs/59 § 4.3): a mesh, or the asset it references. */
+  editPiece(node: string): void;
 }
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
 export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, actions: LibraryActions) {
-  const search = h('input', { type: 'search', placeholder: 'Chercher…' });
+  const search = h('input', { type: 'search', placeholder: 'Chercher : forme, objet du kit, création…' });
   search.setAttribute('aria-label', 'Chercher dans la bibliothèque');
+  search.dataset.meshSearch = '';
+  // What the library shows (docs/59 § 7): everything, or one source.
+  const filters = [['all', 'Tout'], ['shapes', 'Formes'], ['kit', 'Kit'], ['mine', 'Mes créations'], ['models', 'Importés']] as const;
+  type Filter = (typeof filters)[number][0];
+  let filter: Filter = 'all';
+  const chips = h('div', { className: 'mesh-filters', role: 'group', ariaLabel: 'Montrer' }, ...filters.map(([id, label]) => {
+    const chip = button(label, () => { filter = id; draw(); }, `Montrer : ${label.toLowerCase()}`, { meshFilter: id });
+    chip.setAttribute('aria-pressed', String(id === filter));
+    return chip;
+  }));
+  const storage = (() => { try { return window.localStorage; } catch { return undefined; } })();
+  let recent = readRecent(storage);
+  /** An entry used: first of « Récents » (kept by the browser). */
+  function remember(key: string) {
+    recent = noteRecent(recent, key);
+    try { storage?.setItem(RECENT_KEY, JSON.stringify(recent)); } catch { /* full or refused: kept for this visit */ }
+  }
   const params = h('div', { className: 'mesh-params' });
   params.dataset.meshParams = '';
   const sections = h('div', { className: 'mesh-library-sections' });
   const tree = h('ul', { className: 'mesh-tree', role: 'tree', ariaLabel: 'Éléments de l’asset' });
   tree.dataset.meshTree = '';
   const element = h('aside', { className: 'mesh-left', ariaLabel: 'Bibliothèque et éléments' },
-    h('div', { className: 'mesh-library' }, h('h3', { textContent: 'Bibliothèque' }), search, sections),
+    h('div', { className: 'mesh-library' }, h('h3', { textContent: 'Bibliothèque' }), search, chips, sections),
     h('div', { className: 'mesh-tree-box' }, h('h3', { textContent: 'Éléments' }), tree));
-  const open = new Set(['primitives']);
+  const open = new Set(['recent', 'primitives']);
   let chosen: PrimitiveId | undefined;
   let values: Record<string, number> = {};
   let models: StoredModel[] = [];
 
   function section(id: string, title: string, items: HTMLElement[], count = items.length) {
-    const query = search.value.trim().toLowerCase();
-    const shown = query ? items.filter(item => (item.dataset.search ?? item.textContent ?? '').toLowerCase().includes(query)) : items;
-    const box = h('details', { className: 'mesh-section', open: open.has(id) || !!query }, h('summary', { textContent: `${title} (${query ? shown.length : count})` }), h('div', { className: 'mesh-items' }, ...shown));
+    const box = h('details', { className: 'mesh-section', open: open.has(id) }, h('summary', { textContent: `${title} (${count})` }), h('div', { className: 'mesh-items' }, ...items));
     box.dataset.meshSection = id;
     box.addEventListener('toggle', () => { if (box.open) open.add(id); else open.delete(id); });
     return box;
@@ -65,19 +85,61 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       control.onchange = () => { values[param.key] = Number(control.value); };
       return h('label', { className: 'mesh-field' }, h('span', { textContent: param.label }), control);
     });
-    const add = button('Ajouter', () => model.addPrimitive(chosen!, values), `Ajouter ${spec.label} avec ces paramètres, posé au sol`, { meshAddPrimitive: '' });
+    const add = button('Ajouter', () => { if (model.addPrimitive(chosen!, values)) remember(`shape:${chosen!}`); }, `Ajouter ${spec.label} avec ces paramètres, posé au sol`, { meshAddPrimitive: '' });
     add.className = 'primary';
     params.replaceChildren(h('strong', { textContent: spec.label }), ...fields, h('div', { className: 'mesh-row' }, add, button('×', () => { chosen = undefined; drawParams(); }, 'Fermer les paramètres')));
     // Below the list of its section: choosing an item never moves the items above the pointer.
-    sections.querySelector(`[data-mesh-section="${spec.family}"]`)?.append(params);
+    (sections.querySelector(`[data-mesh-section="${spec.family}"]`) ?? sections).append(params);
   }
 
   function primitiveItems(family: 'primitives' | 'profiles' | 'mechanical') {
-    return (Object.keys(primitives) as PrimitiveId[]).filter(id => primitives[id].family === family).map(id => item(primitives[id].label, () => {
+    return (Object.keys(primitives) as PrimitiveId[]).filter(id => primitives[id].family === family).map(primitiveItem);
+  }
+
+  function primitiveItem(id: PrimitiveId) {
+    const control = item(primitives[id].label, () => {
       chosen = id;
       values = primitiveDefaults(id);
       drawParams();
-    }, `${primitives[id].label} : régler ses paramètres puis « Ajouter » (double-clic : ajouter tel quel)`, { meshPrimitive: id }));
+    }, `${primitives[id].label} : régler ses paramètres puis « Ajouter » (double-clic : ajouter tel quel)`, { meshPrimitive: id });
+    control.ondblclick = () => { if (model.addPrimitive(id)) remember(`shape:${id}`); };
+    return control;
+  }
+
+  function kitItem(id: KitAssetId, where = false) {
+    const control = item(kitAssets[id].label, () => { remember(`kit:${id}`); void addKit(id); }, `${kitAssets[id].label} (${kitGroupOf(id) || kitAssets[id].category}) : une copie éditable, au sol`, { meshKit: id });
+    if (where) {
+      control.classList.add('mesh-item-wide');
+      control.append(h('small', { className: 'mesh-item-where', textContent: kitGroupOf(id) }));
+    }
+    return control;
+  }
+
+  function mineRow(record: (typeof library.list)[number]) {
+    const row = h('div', { className: 'mesh-asset-row' },
+      record.picture ? h('img', { src: record.picture, alt: '', width: 32, height: 32 }) : h('span', { className: 'mesh-thumb' }),
+      h('span', { textContent: `${record.asset.label} · r${record.asset.revision}`, title: `${record.asset.label} — révision ${record.asset.revision}${record.asset.published.length ? `, publié ${record.asset.published.length} fois` : ''}` }),
+      button('Ouvrir', () => { remember(`mine:${record.id}`); void actions.open(record.id); }, `Éditer « ${record.asset.label} »`),
+      button('Insérer', () => { remember(`mine:${record.id}`); actions.reference(record.id); }, `Référencer « ${record.asset.label} » dans l’asset ouvert (il suivra ses révisions)`),
+      menu(record.id, !!record.previous));
+    row.dataset.search = record.asset.label;
+    row.dataset.meshAsset = record.id;
+    return row;
+  }
+
+  function modelItem(stored: StoredModel) {
+    return item(stored.label, () => { remember(`model:${stored.id}`); void actions.editModel(stored); }, `Modifier une copie éditable de « ${stored.label} » (le modèle d’origine ne change pas)`, { meshModel: stored.id });
+  }
+
+  /** Every entry of the library as one searchable list, with the control that uses it. */
+  function entries(): (Searchable & { source: Filter; make(): HTMLElement })[] {
+    const familyLabel = { primitives: 'Primitives forme', profiles: 'Profilés forme', mechanical: 'Pièces mécaniques forme' } as const;
+    return [
+      ...(Object.keys(primitives) as PrimitiveId[]).map(id => ({ key: `shape:${id}`, label: primitives[id].label, where: familyLabel[primitives[id].family], source: 'shapes' as const, make: () => primitiveItem(id) })),
+      ...kitAssetIds.map(id => ({ key: `kit:${id}`, label: kitAssets[id].label, where: `${kitGroupOf(id)} ${kitAssets[id].category} kit`, source: 'kit' as const, make: () => kitItem(id, true) })),
+      ...library.list.map(record => ({ key: `mine:${record.id}`, label: record.asset.label, where: 'Mes créations', source: 'mine' as const, make: () => mineRow(record) })),
+      ...models.map(stored => ({ key: `model:${stored.id}`, label: stored.label, where: 'Modèles importés', source: 'models' as const, make: () => modelItem(stored) })),
+    ];
   }
 
   async function addKit(id: KitAssetId) {
@@ -101,7 +163,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       ...(previous ? [button('Version précédente', run(async () => `« ${label()} » revient à la révision ${(await library.restorePrevious(id)).asset.revision}.`), 'Remettre la révision enregistrée avant la dernière', { meshPreviousAsset: '' })] : []),
       button('Supprimer…', run(async () => {
         const name = label();
-        if (!window.confirm(`Supprimer « ${name} » de « Mes créations » ? Ses modèles publiés restent dans le catalogue.`)) return 'Suppression annulée.';
+        if (!(await actions.confirm('Supprimer un asset', `Supprimer « ${name} » de « Mes créations » ? Ses modèles publiés restent dans le catalogue.`, 'Supprimer'))) return 'Suppression annulée.';
         await library.remove(id);
         return `« ${name} » supprimé ; ses modèles publiés restent dans le catalogue.`;
       }), 'Supprimer (refusé si un autre asset le référence)', { meshDeleteAsset: '' }));
@@ -110,45 +172,52 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
   }
 
   function draw() {
-    const kit = kitAssetIds.map(id => item(kitAssets[id].label, () => void addKit(id), `${kitAssets[id].label} (${kitAssets[id].category}) : une copie éditable, au sol`, { meshKit: id }));
-    const mine = library.list.map(record => {
-      const row = h('div', { className: 'mesh-asset-row' },
-        record.picture ? h('img', { src: record.picture, alt: '', width: 32, height: 32 }) : h('span', { className: 'mesh-thumb' }),
-        h('span', { textContent: `${record.asset.label} · r${record.asset.revision}`, title: `${record.asset.label} — révision ${record.asset.revision}${record.asset.published.length ? `, publié ${record.asset.published.length} fois` : ''}` }),
-        button('Ouvrir', () => void actions.open(record.id), `Éditer « ${record.asset.label} »`),
-        button('Insérer', () => actions.reference(record.id), `Référencer « ${record.asset.label} » dans l’asset ouvert (il suivra ses révisions)`),
-        menu(record.id, !!record.previous));
-      row.dataset.search = record.asset.label;
-      row.dataset.meshAsset = record.id;
-      return row;
-    });
-    const imported = models.map(stored => {
-      const row = item(stored.label, () => void actions.editModel(stored), `Modifier une copie éditable de « ${stored.label} » (le modèle d’origine ne change pas)`, { meshModel: stored.id });
-      return row;
-    });
-    const swatches = industrialPalette.map(entry => {
-      const swatch = button('', () => {
-        model.color = entry.color;
-        model.report(`Couleur : ${entry.label}.`);
-      }, `${entry.label} (rugosité ${entry.roughness}, métal ${entry.metalness})`, { meshSwatch: hex(entry.color) });
-      swatch.className = 'mesh-swatch';
-      swatch.style.background = hex(entry.color);
-      swatch.dataset.search = entry.label;
-      return swatch;
-    });
-    const primitivesSection = section('primitives', 'Primitives', primitiveItems('primitives'));
-    for (const control of primitivesSection.querySelectorAll<HTMLButtonElement>('[data-mesh-primitive]')) {
-      control.ondblclick = () => model.addPrimitive(control.dataset.meshPrimitive as PrimitiveId);
+    for (const chip of chips.querySelectorAll<HTMLElement>('[data-mesh-filter]')) chip.setAttribute('aria-pressed', String(chip.dataset.meshFilter === filter));
+    const query = search.value.trim();
+    const shows = (source: Filter) => filter === 'all' || filter === source;
+    if (query) {
+      // One ranked list across the library (the chips narrow it), best names first.
+      const found = searchEntries(entries().filter(entry => shows(entry.source)), query);
+      const results = h('div', { className: 'mesh-results' }, ...(found.length ? found.map(entry => entry.make()) : [h('p', { className: 'mesh-empty', textContent: 'Rien ne correspond. Essayez un autre mot, ou « Tout ».' })]));
+      results.dataset.meshResults = String(found.length);
+      sections.replaceChildren(h('h4', { textContent: `Résultats (${found.length}${found.length === 60 ? '+' : ''})` }), results);
+      if (chosen) drawParams();
+      return;
     }
-    sections.replaceChildren(
-      primitivesSection,
-      section('profiles', 'Profilés', primitiveItems('profiles')),
-      section('mechanical', 'Pièces mécaniques', primitiveItems('mechanical')),
-      section('kit', 'Kit AGI-R', kit),
-      section('mine', 'Mes créations', mine),
-      section('models', 'Modèles importés', imported),
-      section('materials', 'Matériaux industriels', [h('div', { className: 'mesh-swatches' }, ...swatches)], swatches.length),
-    );
+    const parts: HTMLElement[] = [];
+    if (filter === 'all' && recent.length) {
+      const all = new Map(entries().map(entry => [entry.key, entry]));
+      // Named by their key, not by the attributes of their own section: one control per entry.
+      const items = recent.map(key => all.get(key)).filter(entry => entry !== undefined).map(entry => {
+        const control = entry.make();
+        for (const name of ['meshPrimitive', 'meshKit', 'meshAsset', 'meshModel']) delete control.dataset[name];
+        control.dataset.meshRecent = entry.key;
+        return control;
+      });
+      if (items.length) parts.push(section('recent', 'Récents', items));
+    }
+    if (shows('shapes')) {
+      parts.push(section('primitives', 'Primitives', primitiveItems('primitives')), section('profiles', 'Profilés', primitiveItems('profiles')), section('mechanical', 'Pièces mécaniques', primitiveItems('mechanical')));
+    }
+    if (shows('kit')) {
+      // The kit as the catalogue of « Construire » sorts it: one folded group per section.
+      const groups = kitGroups().map(group => {
+        const key = `kit/${group.id}`;
+        const box = h('details', { className: 'mesh-subsection', open: open.has(key) }, h('summary', { textContent: `${group.label} (${group.items.length})` }));
+        box.dataset.meshKitGroup = group.id;
+        // Drawn when unfolded only: 500 buttons stay unbuilt until asked for.
+        const fill = () => { if (box.childElementCount === 1) box.append(h('div', { className: 'mesh-items' }, ...group.items.map(id => kitItem(id)))); };
+        if (box.open) fill();
+        box.addEventListener('toggle', () => { if (box.open) { open.add(key); fill(); } else open.delete(key); });
+        return box;
+      });
+      const kit = section('kit', 'Kit AGI-R', [], kitAssetIds.length);
+      kit.querySelector('.mesh-items')!.replaceWith(h('div', { className: 'mesh-subsections' }, ...groups));
+      parts.push(kit);
+    }
+    if (shows('mine')) parts.push(section('mine', 'Mes créations', library.list.map(mineRow)));
+    if (shows('models')) parts.push(section('models', 'Modèles importés', models.map(modelItem)));
+    sections.replaceChildren(...parts);
     if (chosen) drawParams();
   }
 
@@ -175,7 +244,12 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     eye.setAttribute('aria-pressed', String(!node.hidden));
     const lock = button(node.locked ? '🔒' : '·', () => model.setLocked(node.id, !node.locked), node.locked ? 'Déverrouiller' : 'Verrouiller');
     lock.setAttribute('aria-pressed', String(!!node.locked));
-    const row = h('li', { role: 'treeitem', className: 'mesh-tree-row' }, name, h('span', { className: 'mesh-tree-meta', textContent: meta }), eye, lock);
+    // In an assembly, a piece opens in a tab of its own (its mesh), a reference opens its asset.
+    const pieces = model.asset.nodes.filter(item => item.kind === 'mesh' && !item.collider).length;
+    const alone = node.kind === 'mesh' && !node.collider && (node.asset || pieces > 1)
+      ? button('✎', () => actions.editPiece(node.id), node.asset ? `Ouvrir l’asset « ${node.label} » dans un onglet` : `Modifier « ${node.label} » seule, dans un onglet (puis « Rendre à l’assemblage »)`, { meshEditPiece: node.id })
+      : h('span');
+    const row = h('li', { role: 'treeitem', className: 'mesh-tree-row' }, name, h('span', { className: 'mesh-tree-meta', textContent: meta }), alone, eye, lock);
     row.style.paddingLeft = `${4 + depth * 12}px`;
     row.setAttribute('aria-selected', String(selected));
     row.dataset.meshNode = node.id;
@@ -184,6 +258,14 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
   }
 
   search.oninput = () => draw();
+  // Enter takes the first result: a shape's settings, a kit element added, an asset opened.
+  search.onkeydown = event => {
+    if (event.key !== 'Enter') return;
+    const first = sections.querySelector<HTMLButtonElement>('.mesh-results button');
+    if (!first) return;
+    event.preventDefault();
+    first.click();
+  };
   return {
     element,
     async refresh() {
@@ -197,6 +279,14 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     reveal(id: string) {
       open.add(id);
       draw();
+    },
+    /** Unfolds a section, scrolls to it and puts the focus in the search (welcome screen). */
+    browse(id: string) {
+      open.add(id);
+      search.value = '';
+      draw();
+      sections.querySelector(`[data-mesh-section="${id}"]`)?.scrollIntoView({ block: 'start' });
+      search.focus();
     },
   };
 }

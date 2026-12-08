@@ -39,7 +39,7 @@ import { facesWithoutUv, projectBox, projectCylinder, projectPlanar } from '../.
 export const meshModes = [
   { id: 'assemble', label: 'Assemblage', key: '1', hint: 'Ajouter, placer, grouper, dupliquer, fusionner des éléments' },
   { id: 'model', label: 'Modélisation', key: '2', hint: 'Faces et sommets : extruder, inset, supprimer, miroir, souder' },
-  { id: 'paint', label: 'Peinture', key: '3', hint: 'Couleurs par face ou par sommet, matériaux industriels' },
+  { id: 'paint', label: 'Apparence', key: '3', hint: 'Couleurs par face ou par sommet, zones (finition, lumineuse), rendu en jeu' },
   { id: 'uv', label: 'UV', key: '4', hint: 'Projections boîte, plane, cylindrique ; damier de contrôle' },
   { id: 'textures', label: 'Textures', key: '5', hint: 'Lot M08 : non disponible dans cette version' },
   { id: 'optimize', label: 'Optimisation', key: '6', hint: 'Diagnostic, budget, nettoyage, matériaux partagés' },
@@ -71,6 +71,25 @@ const dot3 = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
  */
 const HISTORY_BUDGET = 32 * 1024 * 1024;
 const sizeOf = (asset: MeshAsset) => asset.nodes.reduce((total, node) => total + (node.mesh ? node.mesh.positions.length * 8 + node.mesh.faces.length * 150 : 96), 512);
+
+/** Undo steps and estimated bytes an inactive tab keeps (docs/59 § 3). */
+export const PARKED_STEPS = 20;
+export const PARKED_BUDGET = 4 * 1024 * 1024;
+
+/** An asset set aside in an inactive tab (`MeshEditorModel.park`). */
+export interface ParkedAsset {
+  readonly history: History<MeshAsset>;
+  readonly saved: MeshAsset | undefined;
+  readonly selection: MeshSelection;
+  readonly mode: MeshMode;
+  readonly element: ElementMode;
+  readonly hidden: ReadonlyMap<string, ReadonlySet<number>>;
+}
+
+/** The label, unsaved state and estimated memory of a parked asset. */
+export function parkedInfo(parked: ParkedAsset) {
+  return { asset: parked.history.document, dirty: parked.history.document !== parked.saved, bytes: parked.history.bytes };
+}
 
 export interface MeshEditorOptions {
   /** A fresh id for a new asset (random in the browser, fixed in tests). */
@@ -140,6 +159,41 @@ export class MeshEditorModel {
     this.savedDocument = saved ? valid : undefined;
     this.selection = EMPTY;
     this.emit('document');
+  }
+
+  /**
+   * Sets the asset being edited aside (an inactive tab, docs/59 § 3): its history, its saved state,
+   * its selection, mode and hidden faces, taken out of the model. The history keeps at most
+   * `steps` undo steps within `budget` bytes: only the active tab keeps the full one.
+   */
+  park(steps = PARKED_STEPS, budget = PARKED_BUDGET): ParkedAsset {
+    this.history.seal();
+    this.history.compact(steps, budget);
+    this.preview.clear();
+    this.clipShown = undefined;
+    return { history: this.history, saved: this.savedDocument, selection: this.selection, mode: this.mode, element: this.element, hidden: new Map(this.hidden) };
+  }
+
+  /** Takes back an asset set aside by `park`, as it was. */
+  resume(parked: ParkedAsset) {
+    this.history = parked.history;
+    this.savedDocument = parked.saved;
+    this.selection = this.prune(parked.selection);
+    this.hidden = new Map(parked.hidden);
+    const mode = this.mode !== parked.mode;
+    this.mode = parked.mode;
+    this.element = parked.element;
+    this.emit('document');
+    if (mode) this.emit('mode');
+  }
+
+  /**
+   * Starts a fresh history for another asset (a new tab): the one of the asset open until now
+   * belongs to its tab (`park` first).
+   */
+  detach() {
+    this.history = new History(this.history.document, { limit: 120, budget: HISTORY_BUDGET, sizeOf, ...(this.options.clock ? { now: this.options.clock } : {}) });
+    this.hidden = new Map();
   }
 
   create(label = 'Nouvel asset') {
@@ -1873,6 +1927,22 @@ export class MeshEditorModel {
   }
 
   materialUses(index: number) { return materialUses(this.asset, index); }
+
+  /**
+   * Apparence (docs/59 § 5): the chosen faces become a zone of their own (a new material with the
+   * current colour, lit when `emissive`), in one step. The faces keep their painted colours.
+   */
+  newZone(emissive = false) {
+    const { faces } = this.needFacesSafe() ?? {};
+    if (!faces) return false;
+    const label = `${emissive ? 'Zone lumineuse' : 'Zone'} ${this.asset.materials.length + 1}`;
+    return this.apply(emissive ? 'Zone lumineuse' : 'Nouvelle zone', asset => {
+      const made = addMaterial(asset, { label, color: this.color, roughness: emissive ? 0.4 : 0.7, metalness: emissive ? 0 : 0.1, ...(emissive ? { emissive: this.color } : {}) });
+      const next = editMesh(made.asset, this.needMesh(), mesh => setMaterial(mesh, faces, made.index));
+      this.material = made.index;
+      return { asset: next, select: this.selection, message: `${faces.length} face(s) dans « ${label} »${emissive ? ', lumineuse en jeu' : ''}.` };
+    });
+  }
 
   // ——— UV ———
 

@@ -60,10 +60,9 @@ test('Meshs : créer, modeler, peindre, enregistrer, publier, réutiliser dans l
   await page.locator('[data-edit-redo]').click();
   await expect(status(page)).toHaveAttribute('data-triangles', '20');
 
-  // Paint the chosen face with an industrial colour.
+  // Paint the chosen face with a colour of the level (Apparence, docs/59 § 5).
   await page.locator('[data-mesh-mode="paint"]').click();
-  await page.locator('[data-mesh-section="materials"] summary').click();
-  await page.locator('[data-mesh-swatch]').nth(3).click();
+  await page.locator('[data-mesh-paint-swatch]').nth(3).click();
   await page.locator('[data-mesh-action="paint"]').click();
   await expect(message(page)).toHaveText('Peindre des faces');
 
@@ -94,6 +93,8 @@ test('Meshs : créer, modeler, peindre, enregistrer, publier, réutiliser dans l
   const copy = mine.filter({ hasText: 'Caisse e2e copie' });
   await copy.locator('.mesh-menu summary').click();
   await copy.locator('[data-mesh-delete-asset]').click();
+  // The atelier's own box (docs/59 § 3.2), not the browser's.
+  await page.locator('[data-mesh-ask] [data-mesh-ask-choice="yes"]').click();
   await expect(mine).toHaveCount(1);
 
   // « Tester » sets the atelier aside and gives the canvas back; « Éditer » brings it back.
