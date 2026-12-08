@@ -194,6 +194,8 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
   }));
   for (const room of plan.rooms) {
     if (!connected(roomRects(room))) problems.push(`« ${room.label} » est en morceaux : ses parties doivent se toucher par un côté.`);
+    // Under its own ceiling (PL-15), room to stand over a raised floor.
+    if (roomHeight(plan, room) - roomRaise(room) < MIN_HEADROOM - EPS) problems.push(`« ${room.label} » a moins de ${MIN_HEADROOM * 100} cm sous son plafond au-dessus de son sol surélevé : montez le plafond ou baissez le sol.`);
   }
   const floors = plan.rooms.flatMap(room => roomRects(room).map((_, index) => floorId(room.id, index)));
   if (new Set(floors).size !== floors.length) problems.push('Deux pièces donnent le même identifiant de sol : renommez l’une d’elles.');
@@ -209,9 +211,10 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
       return;
     }
     const base = doorBase(door, segments);
-    if (door.kind !== 'arch' && base + door.height > plan.height - 0.05) problems.push(base > EPS
-      ? `${name}, posée sur un sol surélevé de ${Math.round(base * 100)} cm, dépasse le haut des murs (${plan.height} m) : baissez-la.`
-      : `${name} est plus haute que les murs (${plan.height} m).`);
+    const ceiling = doorCeiling(plan, door, segments);
+    if (door.kind !== 'arch' && base + door.height > ceiling - 0.05) problems.push(base > EPS
+      ? `${name}, posée sur un sol surélevé de ${Math.round(base * 100)} cm, dépasse le haut des murs (${ceiling} m) : baissez-la.`
+      : `${name} est plus haute que les murs (${ceiling} m).`);
     const pieces = segments.filter(item => item.door === door);
     const covered = pieces.reduce((sum, item) => sum + item.to - item.from, 0);
     const outside = pieces.filter(item => !item.before || !item.after);
@@ -294,7 +297,7 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
 const floorId = (roomId: string, index: number) => (index ? `plan-floor-${roomId}-p${index + 1}` : `plan-floor-${roomId}`);
 
 /** Whether an opening has a lintel above it (an arch goes up to the ceiling). */
-const hasLintel = (plan: FloorPlan, door: PlanDoor, base = 0) => door.kind !== 'arch' && base + door.height < plan.height - 0.01;
+const hasLintel = (plan: FloorPlan, door: PlanDoor, base = 0, top = plan.height) => door.kind !== 'arch' && base + door.height < top - 0.01;
 /** Whether an opening has a leaf that opens on a signal. */
 const hasLeaf = isLeaf;
 
@@ -311,6 +314,31 @@ export function ductSurroundings(plan: FloorPlan, segments: readonly Segment[] =
     ],
   };
 }
+
+/** Height of a room's ceiling above the ground (PL-15): its own, or the plan's. */
+export const roomHeight = (plan: Pick<FloorPlan, 'height'>, room?: { readonly height?: number | undefined }) => room?.height ?? plan.height;
+/** The least height between a room's floor and its ceiling (m). */
+const MIN_HEADROOM = 1.8;
+/**
+ * A room given another ceiling height (PL-15), in metres within 2 to 8; the plan's height clears
+ * the room's own.
+ */
+export function withRoomHeight<T extends { height?: number | undefined }>(plan: Pick<FloorPlan, 'height'>, room: T, value: number): T {
+  const height = Math.round(Math.min(8, Math.max(2, Number.isFinite(value) ? value : plan.height)) * 100) / 100;
+  const next = { ...room, height };
+  if (Math.abs(height - plan.height) < EPS) delete (next as { height?: number }).height;
+  return next;
+}
+/** The ceiling heights offered for a room (m); any value from 2 to 8 may be typed. */
+export const ROOM_HEIGHTS = [2.2, 2.6, 3, 3.5, 4, 5, 6] as const;
+/** Height of a wall run: up to the higher ceiling of its two rooms (PL-15). */
+export const segmentHeight = (plan: Pick<FloorPlan, 'height'>, segment: Pick<Segment, 'before' | 'after'>) =>
+  Math.max(...[segment.before, segment.after].filter(Boolean).map(room => roomHeight(plan, room)));
+/** The lower ceiling of an opening's rooms: its top stays under it (PL-15). */
+const doorCeiling = (plan: FloorPlan, door: PlanDoor, segments: readonly Segment[]) => {
+  const rooms = segments.filter(item => item.door === door).flatMap(item => [item.before, item.after]).filter(Boolean);
+  return rooms.length ? Math.min(...rooms.map(room => roomHeight(plan, room))) : plan.height;
+};
 
 /** Height of a room's floor (PL-10b-3, a raised floor), 0 when it is not raised. */
 export const roomRaise = (room?: { readonly raise?: number | undefined }) => room?.raise ?? 0;
@@ -378,7 +406,7 @@ export function doorClimbs(plan: FloorPlan, segments: readonly Segment[] = planS
 
 function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const openings = segments.filter(item => item.kind === 'door');
-  const lintels = openings.filter(item => hasLintel(plan, item.door!, doorBase(item.door!, segments))).length;
+  const lintels = openings.filter(item => hasLintel(plan, item.door!, doorBase(item.door!, segments), segmentHeight(plan, item))).length;
   const climbs = doorClimbs(plan, segments).reduce((sum, climb) => sum + 1 + climb.steps.length, 0);
   const leaves = new Set(openings.filter(item => hasLeaf(item.door!) || (item.door!.kind === 'crawl' && leadsNowhere(plan, item.door!, segments) && !ductThrough(plan, item.door!, segments))).map(item => item.door!.id)).size;
   const zones = plan.doors.filter(door => hasLeaf(door) && door.auto && !leadsNowhere(plan, door, segments)).length;
@@ -585,7 +613,7 @@ function roomFloor(plan: FloorPlan, room: PlanRoom, item: Rect, id: string, labe
 /** The structure entities of a plan: floors, ceilings, walls and lintels, with stable ids. */
 export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   const plan = floorPlanSchema.parse(input);
-  const { height, wall } = plan;
+  const { wall } = plan;
   const segments = planSegments(plan);
   const entities: Entity[] = [];
   for (const room of plan.rooms) {
@@ -595,7 +623,7 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
       const part = index ? ` (${index + 1})` : '';
       entities.push(...roomFloor(plan, room, item, floorId(room.id, index), `Sol · ${room.label}${part}`), {
         id: index ? `plan-ceiling-${room.id}-p${index + 1}` : `plan-ceiling-${room.id}`, label: `Plafond · ${room.label}${part}`, structure: 'ceiling', solid: true, castShadow: false,
-        position: [centre[0], round(height + SLAB / 2), centre[2]], size: [item.width, SLAB, item.depth],
+        position: [centre[0], round(roomHeight(plan, room) + SLAB / 2), centre[2]], size: [item.width, SLAB, item.depth],
         color: colourOf(room.ceiling, '#c9ccc8'), surface: finishOf(room.ceiling),
       } as Entity);
     });
@@ -606,6 +634,7 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
       const [from, to] = trimmed(segment, segments, wall / 2);
       // Exact centre and length (a rounded centre would make neighbouring runs overlap).
       const middle = (from + to) / 2;
+      const height = segmentHeight(plan, segment);
       const position: Vec3 = segment.axis === 'x' ? [middle, height / 2, segment.line] : [segment.line, height / 2, middle];
       const size: Vec3 = segment.axis === 'x' ? [to - from, height, wall] : [wall, height, to - from];
       const names = [segment.before, segment.after].filter(Boolean).map(room => room!.label);
@@ -614,8 +643,9 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
         position, size, color: colourOf((segment.before ?? segment.after)!.walls, '#b9b4aa'),
         surface: wallSurface(plan, position, size),
       } as Entity);
-    } else if (hasLintel(plan, segment.door!, doorBase(segment.door!, segments))) {
+    } else if (hasLintel(plan, segment.door!, doorBase(segment.door!, segments), segmentHeight(plan, segment))) {
       const door = segment.door!;
+      const height = segmentHeight(plan, segment);
       const top = doorBase(door, segments) + door.height;
       const middle = (segment.from + segment.to) / 2;
       const y = (top + height) / 2;
@@ -633,6 +663,7 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   // Interior walls: one box per side, floor to ceiling, in the walls' finish of their room on every face.
   for (const partition of plan.partitions) {
     const room = partitionRoom(plan, partition);
+    const height = roomHeight(plan, room);
     partitionBoxes(plan, partition, segments).forEach((box, index) => {
       entities.push({
         id: `plan-partition-${partition.id}-${index + 1}`, label: `Mur intérieur · ${room?.label ?? 'hors pièce'}`, structure: 'wall', solid: true,
@@ -698,6 +729,7 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   // Pillars: floor to ceiling, in the wall finish (or tint) of their room, in their shape.
   for (const pillar of plan.pillars) {
     const room = roomAt(plan, pillar.x, pillar.z);
+    const height = roomHeight(plan, room);
     const shape = PILLAR_LOOKS[pillar.shape ?? 'square'];
     entities.push({
       id: `plan-pillar-${pillar.id}`, label: `Pilier${shape.model ? ` ${shape.label.toLowerCase()}` : ''} · ${room?.label ?? 'hors pièce'}`, structure: 'pillar', solid: true,
@@ -819,7 +851,8 @@ export function roomLights(input: FloorPlanInput): Entity[] {
     const spec = LAMP_LOOK_SPECS[lamp.look];
     const size = (lamp.turn ? [spec.size[2], spec.size[1], spec.size[0]] : [...spec.size]) as Vec3;
     // A bulb hangs below the ceiling (as it always did); the other lamps touch it.
-    const y = lamp.look === 'bulb' ? plan.height - 0.35 : plan.height - size[1] / 2;
+    const top = roomHeight(plan, room);
+    const y = lamp.look === 'bulb' ? top - 0.35 : top - size[1] / 2;
     // One light per room carries shadows when the level asks for them (budgets per profile).
     const first = !lit.has(room.id);
     lit.add(room.id);
