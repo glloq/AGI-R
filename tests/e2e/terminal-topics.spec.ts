@@ -57,6 +57,6 @@ test('fils de discussion : QUAND / SI / ALORS, bloc logique, aperçu', async ({ 
 
   // 5. Undo takes the block back in one step: the thread reads its zone again.
   await dock.locator('[data-term-tab="topics"]').click();
-  await dock.getByTitle('Annuler (Ctrl+Z)').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(dock.locator('[data-term-tab="blocks"]')).toHaveText('Blocs logiques (1)');
 });

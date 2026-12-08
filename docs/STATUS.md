@@ -1,5 +1,22 @@
 # État du prototype AGI-R
 
+## Lot AT-22 : barre d'ateliers unifiée (2026-12-08)
+
+Branche `claude/project-thread-w00srd`, après `eca181a` (sur `main`). [ADR 0134](adr/0134-barre-d-ateliers-unifiee.md), [docs/41 § 7](41-etude-ateliers-du-studio.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Hypothèses à valider par le concepteur (ADR 0134). Non qualifié sur matériel.**
+
+- **En-tête** : les cinq ateliers gardent leur nom jusqu'à 1 100 px (avant : seul l'atelier ouvert jusqu'à 1 600 px) ; le nom du Lab disparaît sous 1 440 px ; l'en-tête tient sur une ligne en 1 366 px.
+- **Un seul Annuler / Rétablir** : celui de l'en-tête. `setHistoryOwner` de l'éditeur de la salle donne ses flèches à l'historique de l'asset tant que « Meshs » est ouvert (libellés compris) ; « Terminaux » perd ses ↶ ↷, qui faisaient doublon avec l'historique de la salle.
+- **Terminaux et Meshs** sans « Fermer » : « Construire » ramène à la salle. « Meshs » garde sa barre d'asset (Nouveau, Enregistrer, Publier, GLB).
+- **« Sélection » par défaut** dans « Construire » : un clic choisit, un glisser (plus de 5 px) tourne la vue même s'il commence sur un objet.
+- **Inspecteur sans sélection** : résumé du niveau, points de « Vérification » (4 au plus, « Choisir » / « Régler… », « Tout voir »), mécanismes par type (un clic choisit), « Pour commencer ».
+- **Vérifications** :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npx vitest run` : 255 fichiers, 3 472 réussis, 2 ignorés ;
+  - `npx playwright test` (1 worker, rendu logiciel, 45,6 min) : 324 réussis sur 326 ; les deux échecs étaient des tests qui supposaient l'ancien comportement (« Main » par défaut ; « ↶ » de « Terminaux »), mis à jour puis relancés : 2 réussis sur 2. Nouveau : `lab-ateliers-bar.spec.ts` (4 tests).
+- **Limites** : la barre de fichier de « Meshs » reste dans l'atelier ; aucun essai sur un vrai écran ni au doigt ; le seuil de 5 px n'a pas été essayé avec une tablette graphique.
+
 ## Diagnostic physique : le bouton de « Mesures » reste en place pendant que les mesures arrivent (2026-12-08)
 
 La CI de `main` échouait sur `e2e reste 4/5` (`b14e25f`, puis `a7cf95c`) : `tests/e2e/physics.spec.ts:38`, clic sur « Afficher le diagnostic physique » jamais abouti, trois essais sur trois (« element was detached from the DOM »). Le même commit passait sur la CI de la branche et en local.
