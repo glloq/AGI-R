@@ -13,7 +13,7 @@ Branche `claude/gallant-mayer-9zjd4g`, après `ca9caa7`. [docs/55 § 11](55-cabl
 - **Vérifications** :
   - `npx vitest run` : 3 468 réussis, 2 ignorés ;
   - typecheck, lint, build, `budget:game`, `audit:imports` (534 modules, 0 cycle, 0 frontière franchie) : réussis ;
-  - navigateur ciblé (`tube-tool`, `floor-line-tool`, `tubes`) : 12 réussis, dont « la souris qui bouge sans changer le brouillon ne reconstruit pas les tracés » ; suite complète : en cours.
+  - navigateur ciblé (`tube-tool`, `floor-line-tool`, `tubes`) : 12 réussis, dont « la souris qui bouge sans changer le brouillon ne reconstruit pas les tracés » ; suite complète, qui couvre aussi la fusion de la physique : **322 réussis sur 322** (20,2 min, 3 workers).
 - **Écarté** : couleurs des sommets en 8 bits (quelques ko, paliers dans les sombres) ; un seul maillage pour les câbles de signal (il faudrait un programme de plus).
 
   Prochain ADR libre : **0134**.
@@ -24,7 +24,7 @@ Branche `claude/gallant-mayer-9zjd4g`, après `ca9caa7`. [docs/55 § 11](55-cabl
 
 - **Conflits résolus** : `runtime/world.ts` (corps des tuyaux solides et drapeau optique, les deux gardés), `content/room-migrations.ts`, STATUS, graphe des imports (régénéré).
 - **Renumérotation** : les deux côtés avaient pris **v60**. La physique la garde ; les tuyaux solides passent en **v61** (`toV61`, sans transformation). 18 salles JSON passées en v61, paquet du jeu régénéré (`npm run game:package`).
-- **Vérifications** : typecheck, lint, build ; `npx vitest run` : 3 467 réussis, 2 ignorés ; `audit:imports` : 534 modules, 0 cycle, 0 frontière franchie. Jeu **410,6 ko gz** (plafond 411, ADR 0133). Suite navigateur : avec le lot suivant.
+- **Vérifications** : typecheck, lint, build ; `npx vitest run` : 3 467 réussis, 2 ignorés ; `audit:imports` : 534 modules, 0 cycle, 0 frontière franchie. Jeu **410,6 ko gz** (plafond 411, ADR 0133). Suite navigateur : avec le lot T5, 322 sur 322.
 
 ## Lot T4b : « Relier » entre deux murs face à face et en hauteur autour des obstacles (2026-12-08)
 
