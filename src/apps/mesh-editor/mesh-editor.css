@@ -221,3 +221,22 @@
 .mesh-results { display: flex; flex-wrap: wrap; gap: 3px; }
 .mesh-results .mesh-item { flex-basis: 100%; display: flex; align-items: baseline; gap: 6px; }
 .mesh-item-where { margin-left: auto; color: var(--muted); font-size: .68rem; overflow: hidden; text-overflow: ellipsis; }
+/* Cost of the asset (docs/59 § 8): in Meshs it takes the line of the level's resources. */
+.mesh-cost-line { display: none; position: relative; height: 18px; margin-bottom: 6px; align-items: center; gap: 8px; font-size: .74rem; color: #8fa3ad; --cost: #3e9a5b; }
+.studio-shell[data-meshes] .mesh-cost-line { display: flex; }
+.studio-shell[data-meshes] [data-resource-bar] { display: none !important; }
+.mesh-cost-line[data-state="watch"], .mesh-gauge[data-state="watch"], .mesh-cost-verdict[data-state="watch"] { --cost: #c9a227; }
+.mesh-cost-line[data-state="near"], .mesh-gauge[data-state="near"], .mesh-cost-verdict[data-state="near"] { --cost: #d9792b; }
+.mesh-cost-line[data-state="over"], .mesh-gauge[data-state="over"], .mesh-cost-verdict[data-state="over"] { --cost: #c8453c; }
+.mesh-cost-label { color: #b9c8d1; white-space: nowrap; }
+.mesh-cost-track { flex: 1 1 auto; position: relative; height: 18px; min-width: 60px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.mesh-cost-track::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 5px; border-radius: 3px; background: #22343e; }
+.mesh-cost-fill { position: absolute; left: 0; top: 6px; height: 5px; border-radius: 3px; background: var(--cost); }
+.mesh-cost-target { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.mesh-cost-value { position: static; padding: 0; background: none; border-radius: 0; pointer-events: auto; min-width: 4.5em; text-align: right; font-weight: 600; color: var(--cost); white-space: nowrap; }
+.mesh-gauge { --cost: #3e9a5b; display: grid; grid-template-columns: 7.5em 1fr auto; align-items: center; gap: 6px; margin: 2px 0; }
+.mesh-gauge-track { height: 6px; border-radius: 3px; background: #22343e; overflow: hidden; }
+.mesh-gauge-fill { display: block; height: 100%; background: var(--cost); }
+.mesh-cost-verdict { --cost: #3e9a5b; margin: 2px 0; font-weight: 600; color: var(--cost); }
+.mesh-cost-advice { margin: 4px 0 0; padding-left: 16px; color: #b9c8d1; font-size: .74rem; display: grid; gap: 2px; }
+.mesh-item.mesh-item-wide { display: flex; align-items: baseline; gap: 6px; flex-basis: 100%; }

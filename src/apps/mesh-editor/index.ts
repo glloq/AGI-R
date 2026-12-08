@@ -20,6 +20,7 @@ import { mountTopBar } from './topbar';
 import { ask } from './ask';
 import { assetKind, assetKinds, kindIcon } from './kind';
 import { applyPiece, pieceAsset, type PieceLink } from './piece-tab';
+import { assetCost } from './cost';
 import { levelObjects, mountWelcome } from './welcome';
 import { copyAsset } from '../../content/mesh-asset-edit';
 import type { KitAssetId } from '../../content/asset-kit';
@@ -116,6 +117,16 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   offers.dataset.meshDrafts = '';
   offers.hidden = true;
   const center = h('section', { className: 'mesh-center' }, offers, view);
+
+  // ——— Cost line: in Meshs, the line of the level's resources shows the asset's (docs/59 § 8) ———
+  const costFill = h('span', { className: 'mesh-cost-fill' });
+  const costValue = h('output', { className: 'mesh-cost-value' });
+  const costTarget = h('span', { className: 'mesh-cost-target' });
+  const costTrack = h('button', { type: 'button', className: 'mesh-cost-track', title: 'Coût de l’asset en jeu : le détail dans Optimisation' }, costFill);
+  costTrack.onclick = () => setMode('optimize');
+  const costLine = h('div', { className: 'mesh-cost-line', ariaLabel: 'Coût de l’asset en jeu' }, h('span', { className: 'mesh-cost-label', textContent: 'Coût de l’asset' }), costTrack, costTarget, costValue);
+  costLine.dataset.meshCost = '';
+  host.querySelector('[data-resource-bar]')?.after(costLine);
 
   // ——— Status ———
   const status = h('footer', { className: 'mesh-status', role: 'status' });
@@ -374,6 +385,12 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     const picked = model.mode === 'assemble' ? `${selection.nodes.length} élément(s)` : model.element === 'face' ? `${selection.faces.length} face(s)` : model.element === 'edge' ? `${model.edges.length} arête(s)` : `${selection.vertices.length} sommet(s)`;
     status.textContent = `${summary.triangles} tri. · ${asset.nodes.length} élément(s) · ${summary.materials} mat. · vue ${measured.calls} appel(s) · ${picked} · historique ${(model.historyBytes / 1024 / 1024).toFixed(1)} Mio`;
     status.dataset.triangles = String(summary.triangles);
+    const cost = assetCost(asset, summary);
+    costLine.dataset.state = cost.state;
+    costLine.dataset.share = String(Math.round(cost.share * 100));
+    costFill.style.width = `${Math.min(100, Math.round(cost.share * 100))}%`;
+    costTarget.textContent = `${cost.target} · ${cost.gauges.map(gauge => `${gauge.label.toLowerCase()} ${gauge.text}`).join(' · ')}`;
+    costValue.textContent = cost.refused ? '▲ refusé' : `${{ optimal: '✓', watch: '!', near: '!!', over: '▲' }[cost.state]} ${Math.round(cost.share * 100)} %`;
     status.dataset.calls = String(measured.calls);
     message.textContent = model.message;
     drawTabs();

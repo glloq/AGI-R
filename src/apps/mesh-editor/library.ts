@@ -108,7 +108,10 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
 
   function kitItem(id: KitAssetId, where = false) {
     const control = item(kitAssets[id].label, () => { remember(`kit:${id}`); void addKit(id); }, `${kitAssets[id].label} (${kitGroupOf(id) || kitAssets[id].category}) : une copie éditable, au sol`, { meshKit: id });
-    if (where) control.append(h('small', { className: 'mesh-item-where', textContent: kitGroupOf(id) }));
+    if (where) {
+      control.classList.add('mesh-item-wide');
+      control.append(h('small', { className: 'mesh-item-where', textContent: kitGroupOf(id) }));
+    }
     return control;
   }
 

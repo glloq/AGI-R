@@ -1,5 +1,14 @@
 # État du prototype AGI-R
 
+## Lots MR-4 et MR-5 : bibliothèque et coût de l'asset dans Meshs (2026-12-08)
+
+Branche `claude/project-thread-4ocmgm`. [docs/59 § 6–7](59-onglet-meshs.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- MR-4 : filtres par source, kit rangé par les sections du catalogue de Construire (groupes construits à l'ouverture), recherche classée sur toute la bibliothèque, Entrée, récents.
+- MR-5 : coût de l'asset contre le budget du type visé (triangles, appels de dessin, mémoire estimée), dans la ligne des ressources du Lab tant que Meshs est ouvert, et en tête d'Optimisation avec des conseils.
+
 ## Lot MR-3 : Apparence de l'atelier Meshs (2026-12-08)
 
 Branche `claude/project-thread-4ocmgm`. [docs/59 § 6](59-onglet-meshs.md).

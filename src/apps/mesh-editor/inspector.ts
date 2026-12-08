@@ -6,6 +6,7 @@ import type { Vec3 } from '../../geometry/mesh';
 import { CurveFocus, curveGraph, type CurvePoints, type GraphPoint } from '../curve-graph';
 import { button, check, choice, h, type Pair } from '../terminal-editor/dom';
 import type { MeshEditorModel } from './model';
+import { assetCost } from './cost';
 
 /**
  * Right column of the Meshs atelier (docs/53 § 5.3): what the mode acts on — the asset, the
@@ -510,6 +511,33 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         h('p', { className: 'mesh-note', textContent: 'L’affichage « Solide » montre les couleurs et les finitions du jeu. Une zone lumineuse brille selon l’état de l’objet (voyant allumé ou éteint). L’ombre portée se règle par objet dans Construire (un objet solide en porte une).' })));
   }
 
+  /**
+   * Cost of the asset for its target type (docs/59 § 8): gauges against the type's budget, then
+   * what to do. The target type is the asset's family, chosen here or in « Asset ».
+   */
+  function costBox() {
+    const { asset } = model;
+    const cost = assetCost(asset, model.summary());
+    const families = (Object.keys(assetFamilies) as AssetFamily[]).map(id => [id, `${assetFamilies[id].label} (${assetFamilies[id].triangles[1]} tri.)`] as Pair);
+    const target = choice(families, asset.family, value => model.configure({ family: value as AssetFamily }), 'Type visé : le budget du diagnostic');
+    target.dataset.meshCostTarget = '';
+    const gauges = cost.gauges.map(gauge => {
+      const fill = h('span', { className: 'mesh-gauge-fill' });
+      fill.style.width = `${Math.min(100, Math.round(gauge.share * 100))}%`;
+      const line = h('div', { className: 'mesh-gauge' }, h('span', { textContent: gauge.label }), h('span', { className: 'mesh-gauge-track' }, fill), h('span', { textContent: gauge.text }));
+      line.dataset.state = gauge.state;
+      line.dataset.meshCostGauge = gauge.id;
+      return line;
+    });
+    const verdict = h('p', { className: 'mesh-cost-verdict', textContent: `${Math.round(cost.share * 100)} % du budget « ${cost.target} »${cost.refused ? ' : refusé par le moteur' : ''}` });
+    verdict.dataset.state = cost.state;
+    verdict.dataset.meshCostShare = String(Math.round(cost.share * 100));
+    return box('Coût en jeu',
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Type visé' }), target),
+      verdict, ...gauges,
+      h('ul', { className: 'mesh-cost-advice' }, ...cost.advice.map(text => h('li', { textContent: text }))));
+  }
+
   function diagnosticsBox() {
     const report = model.diagnostics();
     const measured = context.measured();
@@ -778,7 +806,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         parts.push(box('Textures', h('p', { className: 'mesh-note', textContent: 'Lot M08, non disponible : les textures importées restent appliquées dans « Construire ». Les UV préparées ici sont gardées.' })));
         break;
       case 'optimize':
-        parts.push(diagnosticsBox());
+        parts.push(costBox(), diagnosticsBox());
         break;
       case 'configure':
         parts.push(configureBox(), collidersBox(), partsBox(), clipsBox());

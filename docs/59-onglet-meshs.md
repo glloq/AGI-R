@@ -19,8 +19,8 @@ Date : 2026-12-08. Branche `claude/project-thread-4ocmgm`. Suite de docs/53 (ate
 | MR-1 | Onglets d'assets (limite 6, onglets inactifs allégés), boîte de confirmation de l'atelier, icône de type dans chaque onglet | fait (§ 3) |
 | MR-2 | Écran d'accueil, type affiché dans la barre des modes, pièce d'un assemblage dans son onglet, choix « cet objet seul / tous » depuis le niveau | fait (§ 4) |
 | MR-3 | Apparence : « Matériaux industriels » quitte la bibliothèque ; zones (finition, styles industriels, lumineuse, deux faces) ; faces choisies → zone ; ce que le jeu dessine | fait (§ 6) |
-| MR-4 | Bibliothèque : catégories, recherche unique, récents | à faire |
-| MR-5 | Coût de l'asset : poids, appels, mémoire, selon le type visé ; barre de ressources de l'en-tête | à faire |
+| MR-4 | Bibliothèque : filtres par source, kit rangé comme le catalogue de Construire, recherche classée, Entrée, récents | fait (§ 7) |
+| MR-5 | Coût de l'asset selon le type visé, dans la ligne des ressources et en Optimisation | fait (§ 8) |
 
 ## 3. MR-1 — Onglets
 
@@ -45,7 +45,7 @@ Par-dessus la vue tant que l'asset de l'onglet est vide et intact (`apps/mesh-ed
 
 ### 4.2 Type dans la barre des modes
 
-L'icône et le nom du type (Vide, Pièce, Assemblage, Mécanisme) ouvrent la barre des modes, en plus de l'icône de l'onglet. **Fenêtre selon le type : partielle.** Les modes restent tous montrés (un assemblage se modèle encore pièce par pièce) ; ce qui change déjà : l'accueil, la section de bibliothèque ouverte, ✎ sur les pièces d'un assemblage. Masquer des modes selon le type est une question de retour (§ 7).
+L'icône et le nom du type (Vide, Pièce, Assemblage, Mécanisme) ouvrent la barre des modes, en plus de l'icône de l'onglet. **Fenêtre selon le type : partielle.** Les modes restent tous montrés (un assemblage se modèle encore pièce par pièce) ; ce qui change déjà : l'accueil, la section de bibliothèque ouverte, ✎ sur les pièces d'un assemblage. Masquer des modes selon le type est une question de retour (§ 9.2).
 
 ### 4.3 Pièce d'un assemblage dans son onglet
 
@@ -57,7 +57,7 @@ Dans « Éléments », **✎** sur une pièce d'un assemblage (deux pièces visi
 
 Tests : `tests/mesh-editor-pieces.test.ts` (3 : pièce seule et retour, refus, objets de l'accueil) ; navigateur `tests/e2e/meshs-accueil.spec.ts` (accueil, assemblage, ✎, Rendre à l'assemblage, une annulation ; « Tous » puis « Cet objet seul » sur les chaises de « Bureaux », niveau exporté vérifié).
 
-## 6. MR-3 — Apparence
+## 5. MR-3 — Apparence
 
 - Le mode **Peinture** s'appelle **Apparence** (même touche 3, mêmes outils de vue : pinceau, remplir, pipette, pastilles du niveau).
 - **« Matériaux industriels » quitte la bibliothèque** : ce n'était pas un asset. Les 15 teintes deviennent les **styles industriels d'une zone** (couleur et finition ensemble).
@@ -68,22 +68,61 @@ Tests : `tests/mesh-editor-pieces.test.ts` (3 : pièce seule et retour, refus, o
 
 Tests : `tests/mesh-editor-pieces.test.ts` (zone lumineuse en une étape, refus sans faces) ; navigateur `meshs-apparence.spec.ts` ; `meshs-atelier.spec.ts` (peint avec une pastille du niveau au lieu de la section retirée) et `meshs-paint.spec.ts` réussis.
 
-## 5. Questions de retour (MR-1)
+## 6. MR-4 — Bibliothèque
+
+- **Filtres** sous la recherche : Tout, Formes, Kit, Mes créations, Importés.
+- **Kit rangé comme le catalogue de « Construire »** (`library-index.ts`, `kitGroups`) : un groupe replié par famille et section (« Décor › Bureau », « Portes › Portes coulissantes »…), avec son nombre ; les éléments que le catalogue ne liste pas finissent en « Autres · catégorie ». Un groupe n'est construit qu'à son ouverture (515 boutons évités).
+- **Recherche unique et classée** sur toute la bibliothèque (formes, kit, créations, importés), accents et casse ignorés, tous les mots requis, aussi dans le groupe (« bureau » trouve le mobilier de bureau) : le nom qui commence par la recherche d'abord, puis un mot du nom, puis le reste ; 60 résultats au plus, chaque élément du kit avec son groupe. **Entrée** prend le premier résultat (réglages d'une forme, élément du kit ajouté, création ouverte).
+- **Récents** en tête (10, gardés par le navigateur : clé `agi-r-meshs-recent`, liste de clés relue avec méfiance).
+- « Matériaux industriels » n'y est plus (§ 5). Un double-clic ajoute aussi les Profilés et Pièces mécaniques telles quelles (seules les Primitives le faisaient).
+
+Tests : `tests/mesh-library-index.test.ts` (3 : chaque élément du kit dans un seul groupe, classement de la recherche, récents) ; navigateur `meshs-bibliotheque.spec.ts`.
+
+## 7. MR-5 — Coût selon le type visé
+
+- **Type visé** = la famille de l'asset (Petit décor, Bouton, Objet ramassable, Mobilier, Porte, Terminal, Machine, Machine articulée, Robot complexe), choisie dans « Asset » ou dans « Coût en jeu ».
+- **Jauges** (`cost.ts`, `assetCost`) contre le budget du type : triangles (haut de la fourchette de la famille), appels de dessin (2 pour un petit décor … 10 pour un robot), mémoire estimée (36 octets par triangle compilé, borne haute). Le chiffre de l'asset est la part de la jauge la plus chargée ; états comme la barre du niveau : ✓ jusqu'à 60 %, ! jusqu'à 85 %, !! jusqu'à 100 %, ▲ au-delà, « refusé » au-delà de la limite du moteur (20 000 triangles).
+- **Conseils** : Simplifier, Partager les matériaux, trop de zones lumineuses, zones à deux faces ; « léger » quand tout va bien.
+- **La ligne des ressources du niveau** (sous l'en-tête du Lab) montre, tant que Meshs est ouvert, le coût de l'asset de l'onglet : type visé, triangles, appels, mémoire, pourcentage ; un clic ouvre Optimisation. La ligne du niveau revient en quittant Meshs.
+- **Optimisation** commence par « Coût en jeu » (type visé, jauges, conseils), puis le diagnostic d'avant.
+
+Tests : `tests/mesh-editor-cost.test.ts` (3) ; navigateur `meshs-cout.spec.ts`.
+
+## 8. Limites connues
+
+- Fenêtre selon le type partielle : tous les modes restent montrés (§ 9.2).
+- Une pièce d'assemblage ne revient qu'avec « Rendre à l'assemblage » ; sa position dans son onglet ne revient pas (seulement sa forme et les zones).
+- Le coût compte une copie de l'asset : combien de fois il est placé dans le niveau reste l'affaire de la barre du niveau.
+- Rien n'est qualifié sur matériel ; mesures en rendu logiciel seulement.
+
+## 9. Questions de retour
+
+### 9.1 MR-1
 
 1. **Six onglets** au plus : assez, ou trop pour un vieux PC ?
 2. Au-delà, l'onglet non modifié le plus ancien se ferme tout seul (avec un message). Préférez-vous un refus avec un message ?
 3. Un onglet inactif ne garde que **20 pas d'annulation**. Suffisant ?
 4. « Nouveau » et « + » font la même chose (un asset vide dans un nouvel onglet). On retire « Nouveau » au lot MR-2, quand l'écran d'accueil arrive ?
 
-## 7. Questions de retour (MR-2)
+### 9.2 MR-2
 
 1. L'accueil : les trois colonnes (Créer, Modifier un objet du niveau, Ouvrir) vous conviennent-elles ? Autre chose à y mettre (modèles de départ, brouillons) ?
 2. Faut-il **masquer des modes selon le type** ? Proposition : pièce sans « Assemblage » (sauf pour ajouter une pièce, qui la fait passer assemblage), assemblage sans « Modélisation » ni « UV » (on passe par ✎), mécanisme avec un mode « Mouvement » à part (pièces mobiles et clips, aujourd'hui dans Configuration).
 3. « Cet objet seul » est proposé en premier. Le bon choix par défaut ?
 4. Une pièce modifiée dans son onglet ne revient qu'avec « Rendre à l'assemblage ». Préférez-vous qu'elle revienne toute seule à chaque modification ?
 
-## 8. Questions de retour (MR-3)
+### 9.3 MR-3
 
 1. « Peinture » renommé « Apparence » : d'accord ?
 2. Les six finitions (Mat, Satiné, Brillant, Métal brossé, Métal poli, Caoutchouc) suffisent-elles ? Il faudrait d'autres caractéristiques de zone (verre transparent, zone qui clignote, zone « signal » liée à l'état) ?
 3. L'ombre portée reste un réglage de l'objet dans Construire. Voulez-vous un réglage par défaut porté par l'asset ?
+
+### 9.4 MR-4
+
+1. Le kit rangé comme le catalogue de « Construire » vous convient-il, ou faut-il des catégories propres à Meshs (par forme : caisses, tubes, panneaux…) ?
+2. Faut-il des **favoris** en plus des récents ?
+
+### 9.5 MR-5
+
+1. Les budgets d'appels de dessin par type (2 pour un petit décor, 10 pour un robot) sont-ils les bons ?
+2. Voulez-vous un **type visé « pièce d'assemblage »** (budget partagé avec l'assemblage) ?
