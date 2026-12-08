@@ -308,11 +308,14 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     open: id => void openFromLibrary(id),
     browse: section => left.browse(section),
     importGlb: () => fileInput.click(),
+    close: () => { welcomeClosed.add(model.asset.id); drawWelcome(); },
   });
   welcome.element.hidden = true;
   center.append(welcome.element);
+  // Closed by its × or by choosing another mode: the author knows where to go.
+  const welcomeClosed = new Set<string>();
   function drawWelcome() {
-    const shown = model.asset.nodes.length === 0 && !model.canUndo && !pieces.has(model.asset.id);
+    const shown = model.asset.nodes.length === 0 && !model.canUndo && !pieces.has(model.asset.id) && model.mode === 'assemble' && !welcomeClosed.has(model.asset.id);
     if (shown && welcome.element.hidden) welcome.draw();
     welcome.element.hidden = !shown;
     dock.dataset.welcome = String(shown);
@@ -408,6 +411,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   viewport.onStats(() => drawStatus());
 
   function setMode(mode: MeshMode) {
+    if (mode !== 'assemble') welcomeClosed.add(model.asset.id);
     model.setMode(mode);
   }
 

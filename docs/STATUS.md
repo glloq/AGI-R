@@ -8,6 +8,8 @@ Branche `claude/project-thread-4ocmgm`. [docs/59 § 6–7](59-onglet-meshs.md).
 
 - MR-4 : filtres par source, kit rangé par les sections du catalogue de Construire (groupes construits à l'ouverture), recherche classée sur toute la bibliothèque, Entrée, récents.
 - MR-5 : coût de l'asset contre le budget du type visé (triangles, appels de dessin, mémoire estimée), dans la ligne des ressources du Lab tant que Meshs est ouvert, et en tête d'Optimisation avec des conseils.
+- **Suite navigateur complète** (build + preview, port 4174, 1 worker) sur l'état MR-1 à MR-5 : 345 réussis, 6 échecs (1,1 h). Corrigés : l'accueil couvrait le menu « ⋯ » de la barre de la vue (il se ferme désormais au changement de mode, et a un ×) — `level-palette` (2) ; les « Récents » doublaient les attributs des formes (`meshs-prefs`, `meshs-recovery`) ; `lab-ateliers-bar` cherchait un bouton « Fermer » et trouvait le × d'un onglet (recherche exacte). `level-settings.spec.ts:30` filtre les requêtes sur le port 4173 : échec propre au port 4174 de cette passe. Les 6, rejoués avec leurs voisins (`meshs-bibliotheque`, `meshs-accueil`, `meshs-cout`, `meshs-tabs`) sur le port 4173 après correction : 18 réussis.
+- Unitaires 268 fichiers (3 559 réussis, 2 ignorés), typecheck, lint, build, budget du jeu 411,7 ko, graphe d'imports.
 
 ## Lot MR-3 : Apparence de l'atelier Meshs (2026-12-08)
 

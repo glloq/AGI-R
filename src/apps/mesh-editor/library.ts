@@ -187,7 +187,13 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     const parts: HTMLElement[] = [];
     if (filter === 'all' && recent.length) {
       const all = new Map(entries().map(entry => [entry.key, entry]));
-      const items = recent.map(key => all.get(key)).filter(entry => entry !== undefined).map(entry => entry.make());
+      // Named by their key, not by the attributes of their own section: one control per entry.
+      const items = recent.map(key => all.get(key)).filter(entry => entry !== undefined).map(entry => {
+        const control = entry.make();
+        for (const name of ['meshPrimitive', 'meshKit', 'meshAsset', 'meshModel']) delete control.dataset[name];
+        control.dataset.meshRecent = entry.key;
+        return control;
+      });
       if (items.length) parts.push(section('recent', 'Récents', items));
     }
     if (shows('shapes')) {

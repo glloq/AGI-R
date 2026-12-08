@@ -69,7 +69,7 @@ test('Terminaux et Meshs : pas de « Fermer » ni de flèches à eux ; l’en-t�
   await ateliers.getByRole('button', { name: 'Meshs' }).click();
   const meshes = page.locator('[data-mesh-dock]');
   await expect(meshes).toBeVisible();
-  await expect(meshes.getByRole('button', { name: 'Fermer' })).toHaveCount(0);
+  await expect(meshes.getByRole('button', { name: 'Fermer', exact: true })).toHaveCount(0);
   const undo = page.locator('[data-edit-undo]');
   // The header's arrows follow the asset's history while « Meshs » is open.
   await expect(undo).toBeDisabled();

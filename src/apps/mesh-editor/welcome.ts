@@ -18,6 +18,7 @@ export interface WelcomeActions {
   open(id: string): void;
   browse(section: 'kit' | 'models' | 'mine' | 'primitives'): void;
   importGlb(): void;
+  close(): void;
 }
 
 /** Objects of the level whose look is a model (the ones « Ouvrir dans Meshs » opens). */
@@ -65,7 +66,9 @@ export function mountWelcome(library: AssetLibrary, room: () => Room | undefined
         return control;
       })
       : [h('p', { className: 'mesh-empty', textContent: 'Rien d’enregistré pour l’instant.' })];
-    element.replaceChildren(
+    const close = button('×', () => actions.close(), 'Fermer l’accueil (il revient dans un nouvel onglet vide)', { meshWelcomeClose: '' });
+    close.className = 'mesh-welcome-close';
+    element.replaceChildren(close,
       h('div', { className: 'mesh-welcome-column' },
         h('h3', { textContent: 'Créer' }),
         card('piece', 'Une pièce', 'Une forme de départ (cube, cylindre, profilé…), à modeler et peindre.'),

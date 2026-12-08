@@ -55,7 +55,7 @@ export function assetCost(asset: Pick<MeshAsset, 'family' | 'materials' | 'confi
   const memory = summary.triangles * BYTES_PER_TRIANGLE;
   const gauges = [
     gauge('triangles', 'Triangles', summary.triangles, high, (value, limit) => `${value} / ${limit}`),
-    gauge('calls', 'Appels de dessin', summary.drawCalls, CALLS[asset.family], (value, limit) => `${value} / ${limit}`),
+    gauge('calls', 'Appels de dessin', summary.triangles ? summary.drawCalls : 0, CALLS[asset.family], (value, limit) => `${value} / ${limit}`),
     gauge('memory', 'Mémoire', memory, high * BYTES_PER_TRIANGLE, (value, limit) => `${kio(value)} / ${kio(limit)}`),
   ];
   const share = Math.max(...gauges.map(item => item.share));

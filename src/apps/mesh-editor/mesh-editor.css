@@ -240,3 +240,4 @@
 .mesh-cost-verdict { --cost: #3e9a5b; margin: 2px 0; font-weight: 600; color: var(--cost); }
 .mesh-cost-advice { margin: 4px 0 0; padding-left: 16px; color: #b9c8d1; font-size: .74rem; display: grid; gap: 2px; }
 .mesh-item.mesh-item-wide { display: flex; align-items: baseline; gap: 6px; flex-basis: 100%; }
+.mesh-dock .mesh-welcome-close { position: absolute; top: 4px; right: 6px; min-height: 20px; padding: 0 6px; border: 0; background: none; color: var(--muted); font-size: 1rem; }

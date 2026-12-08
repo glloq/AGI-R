@@ -15,7 +15,7 @@ test('Meshs › bibliothèque : chercher, Entrée ajoute le premier résultat, r
   await expect(page.locator('[data-mesh-status]')).toHaveAttribute('data-triangles', /^[1-9]/, { timeout: 15_000 });
   // Emptied, the search gives the sections back, « Récents » first.
   await search.fill('');
-  await expect(page.locator('[data-mesh-section="recent"] [data-mesh-kit="desk"]')).toBeVisible();
+  await expect(page.locator('[data-mesh-section="recent"] [data-mesh-recent="kit:desk"]')).toBeVisible();
   // « Kit »: only the kit, sorted by the catalogue's sections.
   await page.locator('[data-mesh-filter="kit"]').click();
   await expect(page.locator('[data-mesh-section="primitives"]')).toHaveCount(0);
