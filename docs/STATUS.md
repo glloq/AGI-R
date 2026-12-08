@@ -9,7 +9,7 @@ Branche `claude/gallant-mayer-9zjd4g`, après `a7cf95c` (sur `main`). [docs/55 �
 - **Redressement** (`squareTube`, pur) : les parties en biais d'un tuyau, d'une gaine ou d'une canalisation reçoivent leurs coudes. Un coude à moins de 2 cm d'un voisin est retiré, de même qu'un point inutile au milieu d'une partie droite ; au-delà de 32 points, le tube reste tel quel.
 - **Où** : au glisser d'un point (aperçu et enregistrement) ; quand un objet emporte des points attachés (`followTubes`, attaches retrouvées ensuite). Un câble nu passe toujours par ses points.
 - **Lève deux limites** de docs/55 (§ 5.5 et § 8.1).
-- **Vérifications** : unitaires `tube-route` et `tube-follow` (15) ; navigateur `tube-tool` et `tubes` : 10 réussis, dont le point de tuyau glissé en biais. Suite complète : avec le lot suivant.
+- **Vérifications** : unitaires `tube-route` et `tube-follow` (15) ; navigateur `tube-tool` et `tubes` : 10 réussis, dont le point de tuyau glissé en biais. Suite complète : 322 réussis (21,6 min).
 
 ## Fusion de main (Meshs) et entrée des lots T4 à T5 sur main (2026-12-08)
 
