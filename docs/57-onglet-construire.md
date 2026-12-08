@@ -15,7 +15,7 @@ listées à la fin de chaque lot.
 | C1 | Inspecteur : « Ouvrir dans Meshs » ; « Apparence » retirée pour les objets | implémenté, testé |
 | C2 | Vue 3D : plafonds, murs de dos, pièce courante seule, caméra façon Meshs, éclairage de travail | implémenté, testé |
 | C3 | Catalogue : assets, assemblages, tracés (marquages, câbles, tuyaux) ; « Tracé » sort de la colonne d'outils | implémenté, testé |
-| C4 | Câbles et tuyaux : points de passage 3D à ajouter, retirer, déplacer ; raccords de tuyaux | à faire |
+| C4 | Câbles et tuyaux : points de passage 3D à ajouter, retirer, déplacer ; raccords de tuyaux | implémenté, testé |
 | C5 | Arborescence → « Niveau » : racine avec réglages, plan 2D, objectifs | à faire |
 
 ## C1 — Inspecteur
@@ -124,3 +124,36 @@ ordre d'intérêt pour la construction d'un niveau :
    gaines) reste dans Objets : la déplacer dans Tracés, à côté des tuyaux tracés ?
 3. Faut-il une partie « Mes créations » (assets de Meshs non publiés) dans le catalogue, ou
    « Mes modèles » (publiés) suffit-il ?
+
+## C4 — Points de passage et raccords
+
+Ce qui existait (lots T1 à T6, docs/55) : une croix par point, qu'on glisse le long des surfaces ;
+Alt + clic sur le tube ajoute un point ; Suppr retire le point choisi. Ce qui manquait : un point
+en l'air, un ajout ou un retrait sans raccourci caché, et les raccords.
+
+- **Liste des points** dans la fenêtre « Tracés », sous les réglages du tube choisi
+  (`apps/tube-tool.ts`) : numéro, X, Y (hauteur), Z, « + » (un point après, à mi-chemin du suivant,
+  ou 25 cm plus loin que le dernier), « − » (retirer). Un clic sur le numéro choisit le point : sa
+  croix s'allume dans la vue. Taper une coordonnée déplace le point ; changer sa distance à sa
+  surface (le long de la normale) le met **en l'air**, le reste le garde sur sa surface. Un tuyau,
+  une gaine ou une canalisation se redresse à angle droit comme pour un glisser. Une étape
+  d'annulation par changement.
+- **Raccords en té** (`content/tube-junctions.ts`, pur) : un bout de tuyau sur l'axe d'un autre
+  tuyau (pas à son extrémité) le rejoint.
+  - Dans l'outil : en traçant un tuyau, cliquer sur un autre tuyau pose le point sur son axe
+    (« Raccordé au tuyau « … » ») ; la dernière partie arrive à angle droit du tuyau rejoint. Glisser
+    le bout d'un tuyau sur un autre fait de même.
+  - Au rendu (`rendering/tube-mesh.ts`) : pas de fond sur ce bout, un manchon plus large (1,18 rayon)
+    autour du tuyau rejoint, fermé aux deux bouts : +16 triangles par té, dans le même maillage
+    (aucun appel de dessin de plus).
+  - Rien n'est enregistré en plus : le té est là où sont les points. Un câble ne fait pas de té.
+
+**Tests** : `tests/tube-junctions.test.ts`, `tests/e2e/construire-traces.spec.ts` ; voisins :
+`tube-tool.spec.ts`, `floor-line-tool.spec.ts`, `construire-catalogue.spec.ts`, unitaires des tubes.
+
+**Questions de retour (C4)** :
+1. Les coordonnées tapées suffisent-elles pour les points en l'air, ou faut-il une poignée verticale
+   dans la vue (glisser en hauteur avec Ctrl, par exemple) ?
+2. Le té est un simple manchon : faut-il un vrai raccord en T du kit (avec brides) ?
+3. Faut-il des raccords pour les câbles (boîte de dérivation) et pour les gaines ?
+4. Un té ne suit pas si l'on déplace le tuyau rejoint : le bout reste où il est. Le faire suivre ?

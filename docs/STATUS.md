@@ -1,5 +1,15 @@
 # État du prototype AGI-R
 
+## Lot C4 : points de passage et raccords en té des tuyaux (2026-12-08)
+
+Branche `claude/project-thread-hg0dmk`. [docs/57 § C4](57-onglet-construire.md).
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Budget du jeu à mesurer avant la fusion (rendu des tubes touché). Non qualifié sur matériel.**
+
+- Fenêtre « Tracés » : liste des points du tube choisi (X, Y, Z tapés, point en l'air, « + » et « − »).
+- Tuyau qui finit sur un autre : point sur son axe, arrivée à angle droit, té dessiné (manchon, sans fond) ; `content/tube-junctions.ts` pur.
+- **Vérifications** : typecheck, lint, `npx vitest run` (259 fichiers, 3 505 réussis, 2 ignorés) ; navigateur ciblé (serveur de développement) : `construire-traces`, `construire-catalogue`, `tube-tool`, `floor-line-tool` (12 tests) réussis.
+
 ## Lot C3 : catalogue de « Construire » en trois parties (2026-12-08)
 
 Branche `claude/project-thread-hg0dmk`. [docs/57 § C3](57-onglet-construire.md).
