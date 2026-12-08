@@ -30,7 +30,16 @@ describe('tubes qui suivent leur objet (lot T3)', () => {
   it('déplace, tourne et redimensionne avec l’objet, dans le même changement', () => {
     const before = room([wall, tank], [withAttach(pipe, [wall, tank])]);
     const moved = followTubes(before, room([wall, { ...tank, position: [1, 0.8, 0.5] }], before.routes!));
-    expect(routesOf(moved.routes)[0]!.points).toEqual([[-2.885, 2, 0, 1], [0, 2, 0], [1, 1.64, 0.5, 3]]);
+    // A pipe stays at right angles: corners where the last part went askew, the point that was
+    // in the middle of the straight run dropped, the end still attached to the tank.
+    const pipeMoved = routesOf(moved.routes)[0] as Pipe;
+    expect(pipeMoved.points).toEqual([[-2.885, 2, 0, 1], [1, 2, 0], [1, 2, 0.5], [1, 1.64, 0.5, 3]]);
+    expect(pipeMoved.attach).toEqual([{ point: 3, to: 'cuve' }]);
+    // A bare cable goes through its points: moved, not squared.
+    const cable = { id: 'cable-1', profile: 'cable', color: 'black', look: 'bare', sag: 0, radius: 0.03, points: [[-2.895, 2, 0, 1], [0, 2, 0], [0, 1.63, 0, 3]] } as unknown as Pipe;
+    const cableBefore = room([wall, tank], [withAttach(cable, [wall, tank])]);
+    const cableMoved = followTubes(cableBefore, room([wall, { ...tank, position: [1, 0.8, 0.5] }], cableBefore.routes!));
+    expect(routesOf(cableMoved.routes)[0]!.points).toEqual([[-2.895, 2, 0, 1], [0, 2, 0], [1, 1.63, 0.5, 3]]);
     // Taller by 40 cm: the point stays a radius over the new top.
     const taller = followTubes(before, room([wall, { ...tank, position: [0, 1, 0], size: [1, 2, 1] }], before.routes!));
     expect(routesOf(taller.routes)[0]!.points[2]).toEqual([0, 2.04, 0, 3]);

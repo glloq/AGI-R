@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Lot T6 : tubes rigides redressés (2026-12-08)
+
+Branche `claude/gallant-mayer-9zjd4g`, après `a7cf95c` (sur `main`). [docs/55 § 5.7](55-cables-et-tuyaux.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Redressement** (`squareTube`, pur) : les parties en biais d'un tuyau, d'une gaine ou d'une canalisation reçoivent leurs coudes. Un coude à moins de 2 cm d'un voisin est retiré, de même qu'un point inutile au milieu d'une partie droite ; au-delà de 32 points, le tube reste tel quel.
+- **Où** : au glisser d'un point (aperçu et enregistrement) ; quand un objet emporte des points attachés (`followTubes`, attaches retrouvées ensuite). Un câble nu passe toujours par ses points.
+- **Lève deux limites** de docs/55 (§ 5.5 et § 8.1).
+- **Vérifications** : unitaires `tube-route` et `tube-follow` (15) ; navigateur `tube-tool` et `tubes` : 10 réussis, dont le point de tuyau glissé en biais. Suite complète : avec le lot suivant.
+
 ## Fusion de main (Meshs) et entrée des lots T4 à T5 sur main (2026-12-08)
 
 `main` (`b14e25f`, Meshs : visée sans attendre l'image) est fusionné dans la branche (lot T5, `af1ce42`), qui est ensuite poussée sur `main`. Conflits : STATUS et graphe des imports (régénéré) seulement.

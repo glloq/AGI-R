@@ -1,9 +1,9 @@
 import type { Entity, Room, RouteData } from '../content/room';
 import { CABLE_COLORS, CABLE_LOOKS, PIPE_COLORS, ROUTE_LIMITS, routesOf, isTube, type Cable, type Pipe, type Tube, type TubePoint } from '../content/route-schema';
 import {
-  FACE_NORMALS, insertTubePoint, newTubeId, removeTubePoint, squareLeg, surfaceHit, tubeAt, tubeLength, tubePointAt, tubeTooClose,
+  FACE_NORMALS, insertTubePoint, newTubeId, removeTubePoint, squareLeg, squareTube, surfaceHit, tubeAt, tubeLength, tubePointAt, tubeTooClose,
 } from '../content/tube-route';
-import { withAttach } from '../content/tube-follow';
+import { rigidTube, withAttach } from '../content/tube-follow';
 import { TUBE_HEX } from '../rendering/tube-mesh';
 import { icon } from './icons';
 
@@ -48,6 +48,12 @@ const LOOK_NAMES: Record<Look, string> = { bare: 'Câble nu', conduit: 'Sous gai
 const LOOK_HELP = 'Rendu du câble : nu (souple, il pend), sous gaine (tube rond rigide, à angle droit) ou canalisation préfabriquée (conduit plat, rigide, à angle droit)';
 /** Grid along the surface a point is laid on (docs/55 § 5.1). */
 const SURFACE_GRID = 0.05;
+/** A tube's points with one moved: a pipe, a conduit or a busbar at right angles again (docs/55 § 5.4). */
+const moveTubePoint = (tube: Tube, index: number, to: TubePoint): TubePoint[] => {
+  const points = tube.points.map((item, i) => (i === index ? to : item));
+  return rigidTube(tube) ? [...squareTube(points)] : points;
+};
+
 const HINT_DRAW: Record<'cable' | 'rigid', string> = {
   cable: 'Clic sur une surface : point de passage · Entrée ou double-clic : terminer · Retour arrière : retirer le dernier · Échap : annuler',
   rigid: 'Clic sur une surface : point de passage, à angle droit · Maj : tronçon libre · Entrée ou double-clic : terminer · Retour arrière : retirer le dernier · Échap : annuler',
@@ -192,7 +198,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     const shownRoutes: RouteData[] = [...host.room()?.routes ?? []];
     const tube = chosen();
     if (drag?.moved && tube) {
-      const points = tube.points.map((item, index) => (index === drag!.index ? drag!.moved! : item));
+      const points = moveTubePoint(tube, drag.index, drag.moved);
       if (!tubeTooClose(points)) shownRoutes.splice(shownRoutes.findIndex(item => item.id === tube.id), 1, { ...tube, points });
     }
     const pending = draftTube(hover);
@@ -525,7 +531,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
       drag = undefined;
       const tube = chosen();
       if (keep && moved && tube && moved.join() !== tube.points[index]!.join()) {
-        const points = tube.points.map((item, i) => (i === index ? moved : item));
+        const points = moveTubePoint(tube, index, moved);
         if (tubeTooClose(points)) notice = 'Ce point tomberait sur son voisin : il reste où il était.';
         else save(tube.id, item => ({ ...item, points }));
       }
