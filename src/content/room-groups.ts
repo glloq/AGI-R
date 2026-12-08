@@ -65,3 +65,41 @@ export function planRoomGroups(room: Pick<Room, 'entities' | 'floorPlan'>) {
   }));
   return { groups, shared };
 }
+
+/**
+ * One room of the floor plan alone (lot C2, « Pièce seule » of the 3D view): its group, the
+ * shared walls that face it, and what hangs from them (doors and lamps on those walls). The ids
+ * of every other entity are what the editor hides. Undefined without a floor plan or that room.
+ */
+export function roomAlone(room: Pick<Room, 'entities' | 'floorPlan'>, roomId: string) {
+  const plan = room.floorPlan;
+  const groups = planRoomGroups(room);
+  const group = groups?.groups.find(item => item.id === roomId);
+  if (!plan || !groups || !group) return undefined;
+  const byId = new Map(room.entities.map(entity => [entity.id, entity]));
+  const keep = new Set(group.members);
+  for (const id of groups.shared) if (facedRooms(plan, byId.get(id)!).has(roomId)) keep.add(id);
+  // What is carried by a kept entity (a lamp on a shared wall) stays with it.
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const entity of room.entities) {
+      if (!keep.has(entity.id) && entity.parent && keep.has(entity.parent) && !groups.groups.some(item => item.id !== roomId && item.members.includes(entity.id))) {
+        keep.add(entity.id);
+        grew = true;
+      }
+    }
+  }
+  return { label: group.label, keep, hide: room.entities.filter(entity => !keep.has(entity.id)).map(entity => entity.id) };
+}
+
+/** The room of the floor plan an entity belongs to (its group), else the room at a ground point. */
+export function roomOfPoint(room: Pick<Room, 'entities' | 'floorPlan'>, entityId: string | undefined, point: readonly number[] | undefined) {
+  const plan = room.floorPlan;
+  if (!plan) return undefined;
+  if (entityId) {
+    const found = planRoomGroups(room)?.groups.find(item => item.members.includes(entityId));
+    if (found) return found.id;
+  }
+  return point ? roomAt(plan, point[0]!, point[2]!)?.id : undefined;
+}

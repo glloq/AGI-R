@@ -34,3 +34,15 @@
 .route-list button.has-icon { display: grid; place-items: center; width: 28px; height: 26px; margin: 0; padding: 0; }
 .route-empty { opacity: .7; font-style: italic; }
 .route-message[data-kind="info"] { border-left-color: #6fd3a8; background: #15291f; color: #d6f5e6; }
+
+/* Points of the chosen cable or pipe (lot C4): number, X Y Z, add after, remove. */
+.tube-points { flex-basis: 100%; margin-top: 4px; }
+.tube-points[hidden] { display: none; }
+.tube-points summary { cursor: pointer; font-weight: 700; }
+.tube-points-help { margin: 4px 0; color: #9fb1b8; font-size: 11px; }
+.tube-points ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 220px; overflow-y: auto; }
+.tube-points li { display: grid; grid-template-columns: 28px repeat(3, minmax(0, 1fr)) 24px 24px; gap: 3px; align-items: center; padding: 1px 2px; border-radius: 4px; }
+.tube-points li[aria-current="true"] { background: rgba(255, 140, 38, .22); }
+.tube-points input { min-width: 0; width: 100%; height: 24px; padding: 0 3px; font-size: 11px; }
+.tube-points button { min-width: 0; height: 24px; padding: 0; font-size: 13px; }
+.tube-points .tube-point-pick { font-size: 11px; font-weight: 700; }

@@ -1266,15 +1266,22 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   };
   /** The entity whose reading view is shown: its fold is set again only for another entity. */
   let readingOf: string | undefined;
-  async function render(force = false) {
+  /** What the panel shows: the entity (or the room) as it is now. */
+  function currentKey() {
     const room = editor.editing ? editor.document : undefined;
     const entity = editor.selection;
     // The level's terminal (which object holds the program) changes the card of consoles and terminals.
-    const key = room ? `${entity?.id ?? 'room'}|${entity ? JSON.stringify(entity) : documentStamp(room)}|${room.terminals?.map(item => `${item.entity}:${item.label}`).join(',') ?? ''}` : '';
+    return room ? `${entity?.id ?? 'room'}|${entity ? JSON.stringify(entity) : documentStamp(room)}|${room.terminals?.map(item => `${item.entity}:${item.label}`).join(',') ?? ''}` : '';
+  }
+  async function render(force = false) {
+    const room = editor.editing ? editor.document : undefined;
+    const entity = editor.selection;
+    const key = currentKey();
     if (!force && key === shown) return;
     // A control being used keeps its panel: the next change of selection rebuilds it.
     const using = container.contains(document.activeElement) || Boolean(reading?.contains(document.activeElement));
     if (!force && using && shown.split('|')[0] === key.split('|')[0]) return;
+    const previous = shown;
     shown = key;
     if (!room) {
       container.replaceChildren();
@@ -1327,8 +1334,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (mechanism?.type === 'crank' || mechanism?.type === 'lever') body.append(await stepSection(entity, mechanism));
       if (inspectorProfile(entity).reading) readingView = readingFields(entity);
     }
-    // The selection may have changed while pictures were loading.
-    if (shown !== key) return;
+    // The selection may have changed while pictures were loading, or a field been edited (its own
+    // render then left the panel alone, the field being in use): this body is stale.
+    if (shown !== key || currentKey() !== key) return;
+    // A field of the same entity taken in hand while pictures were loading keeps its panel too.
+    const inHand = container.contains(document.activeElement) || Boolean(reading?.contains(document.activeElement));
+    if (!force && inHand && previous.split('|')[0] === key.split('|')[0]) return;
     container.replaceChildren(...(body.childElementCount ? [body] : []));
     if (reading) {
       reading.replaceChildren(...(readingView ? [readingView] : []));

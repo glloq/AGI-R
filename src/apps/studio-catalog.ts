@@ -2,6 +2,8 @@ import { isFlatDecor, pieceMount, pieceOptions } from '../content/pieces';
 import { prefabLibrary } from '../content/prefabs';
 import { knownModels } from '../content/model-pieces';
 import type { KitAssetId } from '../content/asset-kit';
+import { ASSET_NAMES, ROUTE_PRESETS, type RouteAsset } from '../content/route-presets';
+import { presetSwatch } from './route-tool';
 
 /** Words an author may search for that the element's name does not say (docs/48, U1). */
 const searchAliases: Readonly<Record<string, string>> = { 'ai-console': 'terminal du niveau programmable ordinateur' };
@@ -21,6 +23,18 @@ export const catalogFamilies: readonly { id: string; label: string }[] = [
   ...families.map(({ id, label }) => ({ id, label })),
   { id: 'models', label: 'Mes modèles' },
 ];
+
+/**
+ * The three parts of the catalogue (lot C3, docs/58): objects by family, ready-made assemblies,
+ * and the routes drawn point by point in the view (markings, cables, pipes).
+ */
+export const catalogParts = [
+  { id: 'objects', label: 'Objets', title: 'Objets du kit, mécanismes et modèles : glisser dans la vue' },
+  { id: 'assemblies', label: 'Assemblages', title: 'Assemblages prêts : portes, énigmes, ateliers' },
+  { id: 'routes', label: 'Tracés', title: 'Marquages au sol, câbles et tuyaux : un clic par point de passage dans la vue' },
+] as const;
+export type CatalogPart = (typeof catalogParts)[number]['id'];
+const ROUTE_ASSETS: readonly RouteAsset[] = ['marking', 'cable', 'pipe'];
 
 export interface CatalogEntry {
   readonly value: string;
@@ -82,6 +96,8 @@ export function mountCatalog(root: HTMLElement, actions: {
   add(value: string): void;
   /** The pointer or the keyboard is on an entry (its label and tile), or left it (undefined). */
   hover?(value: string | undefined, label?: string, anchor?: HTMLElement): void;
+  /** A route model chosen in « Tracés »: draw it in the view, point by point (lot C3). */
+  route?(asset: RouteAsset, preset: string): void;
 }) {
   const groups = root.querySelector<HTMLElement>('[data-catalog-groups]')!;
   const search = root.querySelector<HTMLInputElement>('[data-catalog-search]')!;
@@ -127,6 +143,30 @@ export function mountCatalog(root: HTMLElement, actions: {
   /** Sections the author unfolded, and variant groups shown open (by their first value). */
   const opened = new Set<string>();
   const expanded = new Set<string>();
+
+  /** The part shown (lot C3): objects by family, assemblies, or routes. */
+  let part: CatalogPart = 'objects';
+  const tabs = document.createElement('div');
+  tabs.className = 'catalog-parts';
+  tabs.setAttribute('role', 'group');
+  tabs.setAttribute('aria-label', 'Parties du catalogue');
+  for (const item of catalogParts) {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.dataset.catalogPart = item.id;
+    tab.textContent = item.label;
+    tab.title = item.title;
+    tab.onclick = () => {
+      part = item.id;
+      search.value = '';
+      if (part === 'assemblies') family = 'assemblies';
+      else if (family === 'assemblies') family = catalogFamilies[0]!.id;
+      render();
+    };
+    tabs.append(tab);
+  }
+  search.closest('label')!.before(tabs);
+  const searchLabel = search.closest('label')!;
 
   const chips = root.querySelector<HTMLElement>('[data-catalog-families]')!;
   for (const item of catalogFamilies) {
@@ -215,13 +255,63 @@ export function mountCatalog(root: HTMLElement, actions: {
     return row;
   }
 
+  /** « Tracés »: one section per asset, one tile per model; a click starts drawing it in the view. */
+  function renderRoutes() {
+    groups.replaceChildren(...ROUTE_ASSETS.map(asset => {
+      const element = document.createElement('details');
+      element.open = true;
+      element.dataset.catalogSection = `routes/${asset}`;
+      const heading = document.createElement('summary');
+      const title = document.createElement('span');
+      title.textContent = asset === 'marking' ? 'Marquages au sol' : asset === 'cable' ? 'Câbles' : 'Tuyaux';
+      const badge = document.createElement('span');
+      badge.className = 'catalog-count';
+      badge.textContent = String(ROUTE_PRESETS[asset].length);
+      heading.append(title, badge);
+      const list = document.createElement('ul');
+      for (const preset of ROUTE_PRESETS[asset]) {
+        const row = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'catalog-route';
+        button.dataset.catalogRoute = `${asset}:${preset.id}`;
+        button.title = `${ASSET_NAMES[asset]} « ${preset.label} » : ${preset.help}. Cliquez puis posez ses points dans la vue (Entrée pour terminer)`;
+        const swatch = document.createElement('span');
+        swatch.className = 'route-swatch';
+        swatch.style.setProperty('--swatch', presetSwatch(preset));
+        if (asset === 'marking' && (preset.settings as { style?: string }).style === 'hazard') swatch.dataset.hazard = '';
+        const caption = document.createElement('span');
+        caption.textContent = preset.label;
+        button.append(swatch, caption);
+        button.onclick = () => actions.route?.(asset, preset.id);
+        row.append(button);
+        list.append(row);
+      }
+      element.append(heading, list);
+      return element;
+    }));
+    const hint = document.createElement('p');
+    hint.className = 'hint catalog-route-hint';
+    hint.textContent = 'Choisissez un modèle, puis cliquez dans la vue un point par passage ; la fenêtre « Tracés » donne les étapes, « Relier deux objets » et la liste des tracés de la salle.';
+    groups.append(hint);
+  }
+
   function render() {
+    for (const tab of tabs.querySelectorAll<HTMLButtonElement>('[data-catalog-part]')) tab.setAttribute('aria-pressed', String(tab.dataset.catalogPart === part));
+    root.dataset.catalogPart = part;
+    searchLabel.hidden = part === 'routes';
+    chips.hidden = part !== 'objects';
+    if (part === 'routes') {
+      filters.hidden = true;
+      renderRoutes();
+      return;
+    }
     const names = labels();
     const all = sections();
     const query = normalise(search.value.trim());
     for (const chip of chips.querySelectorAll<HTMLButtonElement>('[data-catalog-family]')) {
       chip.setAttribute('aria-pressed', String(!query && chip.dataset.catalogFamily === family));
-      chip.hidden = chip.dataset.catalogFamily === 'models' && !all.some(section => section.family === 'models');
+      chip.hidden = chip.dataset.catalogFamily === 'assemblies' || (chip.dataset.catalogFamily === 'models' && !all.some(section => section.family === 'models'));
     }
     const filtering = !query && family === 'decor';
     filters.hidden = !filtering;

@@ -1,4 +1,5 @@
-import type { Tube, TubePoint } from '../content/route-schema';
+import type { Pipe, Tube, TubePoint } from '../content/route-schema';
+import { pipeJunctions, type PipeJunction } from '../content/tube-junctions';
 import type { LineMesh } from './floor-line-mesh';
 
 /**
@@ -297,8 +298,8 @@ function across(tangent: V3, hint: V3): V3 {
   return unit(sub(other, scale(tangent, dot(other, tangent))));
 }
 
-/** Adds one tube to the builder. */
-function addTube(builder: TubeBuilder, tube: Tube) {
+/** Adds one tube to the builder; `joined`: ends that go into another pipe (a tee, lot C4): no cap there. */
+function addTube(builder: TubeBuilder, tube: Tube, joined: ReadonlySet<0 | 1> = new Set()) {
   const kind = tube.profile;
   const look = kind === 'cable' ? tube.look : 'pipe';
   // A conduit bends like a pipe; a busbar turns with mitred corners, like a straight cable.
@@ -349,7 +350,8 @@ function addTube(builder: TubeBuilder, tube: Tube) {
     { ring: rings[0]!.start, profile: rings[0]!.profile, point: tube.points[0]!, outward: scale(directions[0]!, -1) },
     { ring: rings.at(-1)!.end, profile: rings.at(-1)!.profile, point: tube.points.at(-1)!, outward: directions.at(-1)! },
   ];
-  for (const end of ends) {
+  for (const [index, end] of ends.entries()) {
+    if (joined.has(index as 0 | 1)) continue;
     const face = faceOf(end.point);
     if (face && dot(end.outward, face) < -0.5) continue;
     builder.cap(end.ring, end.profile, tube.radius, end.outward, color);
@@ -378,10 +380,32 @@ function addClamps(builder: TubeBuilder, nodes: readonly Node[], directions: rea
   });
 }
 
+/** Size of a tee (lot C4): the sleeve around the host, in host radii, and its length past the branch. */
+export const TEE = { radius: 1.18, margin: 0.6 } as const;
+
+/** A tee where a pipe joins another: a sleeve around the host, wider than it, closed at both ends. */
+function addTee(builder: TubeBuilder, junction: PipeJunction, host: Pipe, branch: Pipe) {
+  const color = scale(linear(TUBE_HEX.pipe[host.color]), 0.7);
+  const along = junction.along;
+  const half = scale(along, branch.radius + host.radius * TEE.margin);
+  const u = across(along, [0, 1, 0]);
+  const w = cross(along, u);
+  const ring = (at: V3): Ring => ({ at, u, w, stretch: 1 });
+  const from = ring(sub(junction.at, half));
+  const to = ring(add(junction.at, half));
+  const radius = host.radius * TEE.radius;
+  builder.segment(from, to, PROFILES.pipe.whole, radius, color, color);
+  builder.cap(from, PROFILES.pipe.whole, radius, scale(along, -1), color);
+  builder.cap(to, PROFILES.pipe.whole, radius, along, color);
+}
+
 /** Every cable and pipe of a level as one mesh: positions, normals, colours (linear), indices. */
 export function tubesMesh(tubes: readonly Tube[]): LineMesh {
   const builder = new TubeBuilder();
-  for (const tube of tubes) addTube(builder, tube);
+  const junctions = pipeJunctions(tubes);
+  const byId = new Map(tubes.map(tube => [tube.id, tube]));
+  for (const tube of tubes) addTube(builder, tube, new Set(junctions.filter(item => item.branch === tube.id).map(item => item.end)));
+  for (const junction of junctions) addTee(builder, junction, byId.get(junction.host) as Pipe, byId.get(junction.branch) as Pipe);
   return builder.mesh();
 }
 

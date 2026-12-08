@@ -660,6 +660,20 @@ export function startSession(
     ].map(value => Number(value.toFixed(3))) as [number, number, number];
     view.setFocus(focus);
   }
+  /** How the editor camera slides (lot C2): on the ground plane, or in the plane of the screen. */
+  let cameraStyle: 'ground' | 'free' = 'ground';
+  /** Editor, « Caméra libre »: moves the focus in the plane of the screen (right, up). */
+  function slideFocus(right: number, up: number) {
+    if (!focus) return;
+    const { yaw, pitch } = orbit;
+    const lift = Math.cos(pitch);
+    focus = [
+      focus[0] + Math.cos(yaw) * right - Math.sin(yaw) * Math.sin(pitch) * up,
+      Math.min(30, Math.max(-5, focus[1] + lift * up)),
+      focus[2] - Math.sin(yaw) * right - Math.cos(yaw) * Math.sin(pitch) * up,
+    ].map(value => Number(value.toFixed(3))) as [number, number, number];
+    view.setFocus(focus);
+  }
   /** The orbit in world axes: behind the robot in play, absolute around the editor focus. */
   function seen(value: Orbit): Orbit {
     return focus ? value : { ...value, yaw: value.yaw + world.heading };
@@ -1344,9 +1358,11 @@ export function startSession(
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     if (drag.pan) {
-      // Grab the floor: the room follows the pointer.
+      // Grab the floor: the room follows the pointer. « Caméra libre » (lot C2, as in Meshs):
+      // the view slides in the plane of the screen, up and down too.
       const scale = orbit.distance * 0.0022;
-      panFocus(-dx * scale, dy * scale);
+      if (cameraStyle === 'free') slideFocus(-dx * scale, dy * scale);
+      else panFocus(-dx * scale, dy * scale);
     } else if (firstPerson) turnHead(-dx * 0.007, -dy * 0.007);
     else turnOrbit({ yaw: -dx * 0.007, pitch: dy * 0.006 });
     drag = { ...drag, x: event.clientX, y: event.clientY };
@@ -1525,6 +1541,11 @@ export function startSession(
       /** Roots of the scene census of the Resource Monitor (docs/51), read on demand only. */
       censusRoots: () => view.censusRoots(),
       censusOf: (entities: readonly Entity[]) => view.censusOf(entities),
+      /** Lot C2: cut away the walls and ceiling between the camera and its focus (true by default). */
+      cutawayOn: (on: boolean) => view.setCutaway(on),
+      /** Lot C2: the editor camera slides on the ground (default) or in the plane of the screen. */
+      get cameraStyle() { return cameraStyle; },
+      set cameraStyle(style: 'ground' | 'free') { cameraStyle = style; },
       /** Walls and ceiling cut away by the editor camera (not pickable). */
       get cutaway() { return view.cutaway; },
       /** Current editor focus (the point the camera turns around). */

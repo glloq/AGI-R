@@ -21,8 +21,13 @@ test('Config Mesh : type dans l’arborescence, réglages par type, annulation, 
   await page.getByRole('tab', { name: 'Arborescence' }).click();
   const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
 
-  // Robot and global light first, then the salle (open: the document has no floor plan).
-  const top = tree.locator(':scope > [data-tree-item]');
+  // « Niveau » is the root (lot C5): its plan and settings, then the robot, the global light and
+  // the salle (open: the document has no floor plan).
+  await expect(tree.locator(':scope > [data-tree-item]')).toHaveCount(1);
+  await expect(tree.locator(':scope > [data-tree-item]')).toHaveAttribute('data-tree-item', 'level');
+  const top = tree.locator(':scope > [data-tree-item="level"] > ul > [data-tree-item]:not([data-tree-item^="level:"])');
+  await expect(tree.locator('[data-tree-item="level:plan"]')).toBeVisible();
+  await expect(tree.locator('[data-tree-item="level:settings"]')).toBeVisible();
   await expect(top.nth(0)).toHaveAttribute('data-tree-item', 'robot');
   await expect(top.nth(1)).toHaveAttribute('data-tree-item', 'global-light');
   await expect(top.nth(2)).toHaveAttribute('data-tree-item', 'room:salle');

@@ -1,5 +1,62 @@
 # État du prototype AGI-R
 
+## Fusion du chantier « Construire » (C1 à C5) sur main (2026-12-08)
+
+Branche `claude/project-thread-hg0dmk`. [docs/58](58-onglet-construire.md), [ADR 0140](adr/0140-raccords-de-tuyaux-dans-le-jeu.md).
+
+- Budget du jeu : 411,3 ko au premier passage, au-dessus du plafond de 411 ko (main était à 411,0 ko). Les icônes des aides de la vue quittent `icons.ts` (partagé avec le jeu) pour `view-aids.ts`, deux attributs de diagnostic inutilisés de `view.ts` partent : 411,2 ko. Les tés restent dans le jeu. Après la fusion de main (PL-10, plafond 412 ko par l'ADR 0139)  puis PL-11 : 411,7 ko, plafond inchangé ([ADR 0140](adr/0140-raccords-de-tuyaux-dans-le-jeu.md)).
+- **Vérifications** : unitaires 260 fichiers, 3 512 réussis, 2 ignorés ; suite navigateur complète sur l'état final avant ces retouches : 337 réussis (45 min) ; relancée après ces retouches et la fusion de main (PL-9b, PL-10, PL-11) : 342 réussis (45 min) ; correction d'une course de l'inspecteur (un rendu lent remplaçait un champ en cours de saisie, `photo-optics.spec.ts:116` instable) ; `npm run build`, `npm run budget:game` réussis.
+
+## Lot C5 : arborescence « Niveau » (2026-12-08)
+
+Branche `claude/project-thread-hg0dmk`. [docs/58 § C5](58-onglet-construire.md).
+
+**État : implémenté et testé (navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
+
+- Racine « Niveau » : plan 2D, réglages par onglet, tracés, puis robot, lumière globale et pièces.
+- Correction : le bouton « Ouvrir dans Meshs » (C1) portait la classe `has-icon` sans icône (`interface.spec.ts`).
+- **Vérifications** : typecheck, lint ; navigateur ciblé (serveur de développement) : `construire-niveau`, `mesh-config`, `meshs-atelier`, `interface`, tests d'arborescence de `agir-studio` : réussis.
+
+## Lot C4 : points de passage et raccords en té des tuyaux (2026-12-08)
+
+Branche `claude/project-thread-hg0dmk`. [docs/58 § C4](58-onglet-construire.md).
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Budget du jeu à mesurer avant la fusion (rendu des tubes touché). Non qualifié sur matériel.**
+
+- Fenêtre « Tracés » : liste des points du tube choisi (X, Y, Z tapés, point en l'air, « + » et « − »).
+- Tuyau qui finit sur un autre : point sur son axe, arrivée à angle droit, té dessiné (manchon, sans fond) ; `content/tube-junctions.ts` pur.
+- **Vérifications** : typecheck, lint, `npx vitest run` (259 fichiers, 3 505 réussis, 2 ignorés) ; navigateur ciblé (serveur de développement) : `construire-traces`, `construire-catalogue`, `tube-tool`, `floor-line-tool` (12 tests) réussis.
+
+## Lot C3 : catalogue de « Construire » en trois parties (2026-12-08)
+
+Branche `claude/project-thread-hg0dmk`. [docs/58 § C3](58-onglet-construire.md).
+
+**État : implémenté et testé (navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
+
+- Onglets Objets, Assemblages, Tracés sous la recherche ; Tracés : une tuile par modèle de marquage, câble ou tuyau, qui lance l'outil de tracé avec ce modèle. Le bouton « Tracé » quitte la colonne d'outils (`T` reste).
+- Étude : la fenêtre déplaçable pour d'autres cas (docs/58 § C3).
+- **Vérifications** : typecheck, lint ; navigateur ciblé (serveur de développement) : `construire-catalogue.spec.ts`, `tube-tool`, `floor-line-tool`, `imported-models`, `meshs-atelier`, `agir-studio` (58 tests) ; un échec (`agir-studio.spec.ts:495`, « Vue » trouvait aussi « Éclairage de la vue ») corrigé en renommant le bouton, relancé : réussi.
+
+## Lot C2 : aides de la vue 3D de « Construire » (2026-12-08)
+
+Branche `claude/project-thread-hg0dmk`. [docs/58 § C2](58-onglet-construire.md).
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
+
+- Sous les outils de la vue : masquer les plafonds (déplacé de l'arborescence), couper ou non les murs devant la caméra, pièce seule, caméra libre comme Meshs (glisser en hauteur), éclairage de la vue (travail, lampes allumées, départ).
+- Rendu : `View.setCutaway` coupe ou non ; aucune image de plus quand rien ne change. Diagnostics `data-edit-hidden`, `data-edit-focus`, `data-edit-cutaway-on`.
+- **Vérifications** : typecheck, lint ; `npx vitest run tests/view-aids.test.ts` 3 réussis ; navigateur ciblé (serveur de développement) : `construire-vue.spec.ts`, et les tests de `agir-studio.spec.ts` / `mesh-config.spec.ts` qui touchent plafonds et arborescence (8 tests) : réussis.
+
+## Lot C1 : inspecteur de « Construire », « Ouvrir dans Meshs » (2026-12-08)
+
+Branche `claude/project-thread-hg0dmk`. [docs/58 § C1](58-onglet-construire.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Questions de retour au concepteur dans docs/58. Non qualifié sur matériel.**
+
+- **« Ouvrir dans Meshs »** à la place du type d'objet : ouvre l'asset source d'un modèle publié, une copie éditable d'un GLB ou de l'élément du kit ; publier redessine l'objet d'origine avec le nouveau modèle (une étape d'annulation de la salle).
+- **« Apparence »** retirée pour les objets (choix du concepteur) ; murs, sols, plafonds et volumes de construction la gardent ; contenu des affichages dans « Fonctionnement » ; variante du kit sous le bouton Meshs.
+- **Vérifications** : `npm run typecheck`, `npm run lint` réussis ; `npx vitest run tests/inspector-profile.test.ts` 12 réussis ; navigateur ciblé : `construire-inspecteur.spec.ts`, `agir-studio.spec.ts` (47 tests avec `imported-models`, `mesh-config`, `texture-webp`), mis à jour pour les 3 tests qui lisaient « Apparence » sur un objet, puis relancés : réussis. Suite complète : voir la fusion sur `main`.
+- **Limites** : la copie du kit a la taille du kit, pas celle de l'objet (l'objet garde sa taille, le modèle s'y adapte) ; un objet sans élément du kit propre ouvre le bloc par défaut de son mécanisme.
 ## Plan 2D : téléportation cachée entre deux conduits (lot PL-11, schéma v64, ADR 0141) ; toit et coins des conduits corrigés (2026-12-08)
 
 Branche `claude/project-thread-hjje55`, base `main` `4a2bf72`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3, [ADR 0141](adr/0141-teleportation-cachee-entre-conduits.md).

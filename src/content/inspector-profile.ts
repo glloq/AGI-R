@@ -93,3 +93,12 @@ export function inspectorProfile(entity: Entity): InspectorProfile {
     reading: !entity.structure && type !== 'light',
   };
 }
+
+/**
+ * Whether the inspector keeps the look of `entity` (lot C1): the floor plan's walls, floors and
+ * ceilings, and the plain construction volumes (block, ramp, stairs) that have no model of their
+ * own. Anything else is an object whose look is its model, edited in Meshs.
+ */
+export function isConstruction(entity: Entity): boolean {
+  return Boolean(entity.structure) || (!entity.model && !entity.mechanism && !entity.importedModel);
+}

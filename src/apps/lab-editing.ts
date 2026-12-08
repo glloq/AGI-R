@@ -19,6 +19,7 @@ import { mountSandboxEditor } from './sandbox-editor';
 import type { Entity, Room } from '../content/room';
 import type { CensusRoots } from '../rendering/resource-census';
 import type { EditLight } from '../rendering/view';
+import { mountViewAids } from './view-aids';
 import type { ModelManifest } from '../content/model-manifest';
 import type { startSession } from './session';
 
@@ -63,6 +64,8 @@ export function mountLabEditing(lab: LabEditingHost) {
     rebuild: lab.rebuild,
     // From the inspector: « Automatiser », on a reaction of the selection or a new one.
     reactions: request => void (async () => { await (await automationMode())?.reactions(request); })(),
+    // From the inspector: « Meshs », on the model that draws the selection (lot C1).
+    openMeshes: entity => void (async () => { await (await meshesMode())?.openEntity(entity); })(),
   });
   const tools = mountStudioTools(stage, editor, lab.session);
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;
@@ -85,8 +88,17 @@ export function mountLabEditing(lab: LabEditingHost) {
     set: (mode: EditLight) => {
       lab.editLight.set(mode);
       if (lab.active() && editor.editing) lab.session().edit.lightingView(mode);
+      aids.sync();
     },
   };
+  // View aids at the right of the bar over the view (lot C2): ceilings, near walls, one room, camera, light.
+  const aids = mountViewAids(stage, editor, lab.session, {
+    get: () => lab.editLight.get(),
+    set: mode => {
+      lab.editLight.set(mode);
+      if (lab.active() && editor.editing) lab.session().edit.lightingView(mode);
+    },
+  });
   // Every light of the room, editable at once (floating panel opened from « Ambiance »).
   const lightingPanel = mountLightingPanel(host, editor);
   // « Réglages niveau » (docs/33): one modal with tabs, loaded on its first opening.
@@ -122,6 +134,11 @@ export function mountLabEditing(lab: LabEditingHost) {
     // The robot row: the next click on the floor in the view places its start.
     editor.select(undefined);
     tools.arm('spawn');
+  }, {
+    // « Niveau », the root of the tree (lot C5): settings by tab, the 2D plan, the routes.
+    openTab: tab => void openLevel(tab),
+    openPlan: () => floorPlan.open(),
+    selectRoute: id => editor.selectRoute(id),
   });
   host.querySelector<HTMLButtonElement>('[data-open-level]')!.onclick = () => void openLevel();
   // Mode « Animer » (docs/39): dock, library and inspector of the animations, loaded on first use.
@@ -233,6 +250,14 @@ export function mountLabEditing(lab: LabEditingHost) {
       }
       const rect = stage.getBoundingClientRect();
       tools.add(value, rect.left + rect.width / 2, rect.top + rect.height * 0.62);
+    },
+    // « Tracés » (lot C3): a marking, cable or pipe model, drawn point by point in the view.
+    route: (asset, preset) => {
+      if (!editor.editing) {
+        editor.report('Passez en « Éditer » pour tracer.');
+        return;
+      }
+      editor.drawRoute(asset, preset);
     },
     ...(lab.impact ? { hover: (value: string | undefined, label?: string, anchor?: HTMLElement) => hoverImpact(value, label, anchor) } : {}),
   });
