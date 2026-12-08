@@ -5,7 +5,7 @@ import { photoBlobKey, type Checkpoint } from '../runtime/checkpoint';
 import { Journey, type ResumeResult } from '../runtime/journey';
 import { kitAssetFor } from '../content/asset-kit';
 import { loadKitAssets } from '../rendering/kit/decor-lots';
-import { adaptiveResolution, graphicsProfile, layout } from './layout';
+import { graphicsProfile, layout } from './layout';
 import { initialProfile, ProfileAdvisor, type GraphicsProfile, type ProfileSource } from '../core/profile-advisor';
 import { hasFloorLines, loadFloorLines, startSession } from './session';
 import { modelCache, type ModelReader } from './active-models';
@@ -73,9 +73,10 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
   }
   const sessionOptions = {
     ...notebookOptions,
-    onInterval: (interval: number | undefined, rate: number) => {
-      // Only a first launch left in « Normal » is judged, and never against the player's settings.
-      if (profileSource !== 'default' || profile.value !== 'normal' || interval === undefined || adaptiveResolution()) return;
+    onInterval: (interval: number | undefined, rate: number, floor: boolean) => {
+      // Only a first launch left in « Normal » is judged, never against the player's settings, and
+      // only once the adaptive resolution has nothing left to give (ADR 0135).
+      if (profileSource !== 'default' || profile.value !== 'normal' || interval === undefined || !floor) return;
       if (!advisor.sample(interval, rate)) return;
       profile.value = 'eco';
       graphicsProfile({ profile: 'eco', source: 'auto-measured' }, viewPixels());

@@ -7,7 +7,7 @@ import type { Entity, Room } from './room';
  * The robot stands on the station start and projects north (−Z) at eye height (0,34 m).
  */
 
-const dim = { ambient: 0.45, ambientColor: '#d8e8ff', sun: true, key: { intensity: 0.6, color: '#fff1db', azimuth: -38.7, elevation: 51.3 } };
+const dim = { ambient: 0.45, ambientColor: '#d8e8ff', sun: false, fill: { intensity: 0.27, color: '#fff1db', azimuth: 15, elevation: 35 } };
 const EYE = 0.34;
 const part = (id: string, label: string, position: Entity['position'], size: Entity['size'], color: string, solid: boolean, mechanism?: Entity['mechanism']) =>
   ({ id, label, position, size, color, solid, ...(mechanism ? { mechanism } : {}) }) as Entity;

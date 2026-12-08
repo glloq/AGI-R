@@ -101,11 +101,13 @@ Fichier : `src/rendering/bd-tones.ts`.
 À la fin du calcul d'éclairage que la matière fait déjà, la lumière diffuse des lampes est lue sur une échelle logarithmique. Un ton vaut un doublement de la lumière ; chaque ton est remplacé par son milieu, atteint sur une courte transition (12 % du ton).
 
 ```glsl
-float light = dot(directDiffuse, LUMA) / max(dot(albedo, LUMA), 0.04);
-float step  = log2(max(light, 0.00001));
-float flat  = floor(step) - 0.5 + smoothstep(0.0, 0.12, fract(step));
-directDiffuse *= mix(1.0, exp2(flat - step), agiBdTones * 0.7);
+float light    = dot(directDiffuse, LUMA) / max(dot(albedo, LUMA), 0.0005);
+float mantissa = intBitsToFloat((floatBitsToInt(max(light, 0.00001)) & 0x007FFFFF) | 0x3F800000); // 1 à 2
+float flat     = mix(0.7071, 1.4142, smoothstep(1.0, 1.0867, mantissa)) / mantissa;
+directDiffuse *= mix(1.0, flat, agiBdTones * 0.7);
 ```
+
+Depuis l'[ADR 0136](../../adr/0136-aplats-lus-dans-le-flottant.md), aucun logarithme n'est calculé : un flottant porte déjà son doublement (l'exposant) et sa place dans ce doublement (la mantisse, de 1 à 2). Le shader lit la mantisse dans les bits du nombre. La première version (`log2`, `exp2`) donnait les mêmes tons ; elle coûtait 8 à 10 % d'images par seconde une fois les murs et les sols concernés.
 
 Le facteur appliqué reste entre 0,71 et 1,41 : un objet n'est jamais noirci, jamais éclairé là où il ne l'était pas (vérifié par test).
 
@@ -231,5 +233,5 @@ Le banc de charge n'a que 9 coques : ses 126 cubes animés sont des blocs nus, q
 
 - Entourer aussi la coque de la salle (bouts de mur aux ouvertures, bords de plateforme) : essayé, lisible, mais dessine un trait à chaque jonction de deux dalles de sol ; non retenu sans avis.
 - Largeur et couleur du trait : deux constantes dans `outline.ts` (`OUTLINE_WIDTH`, `OUTLINE_COLOR`).
-- Force et finesse des aplats : trois constantes dans `bd-tones.ts` (tons par doublement, transition, part de l'aplat).
+- Force et finesse des aplats : deux constantes dans `bd-tones.ts` (transition, part de l'aplat). Le pas d'un ton, un doublement, est celui du flottant lui-même (ADR 0136) : le changer demanderait de revenir au logarithme.
 - Plis internes : demanderaient soit le post-traitement des essais (coût ci-dessus), soit des arêtes dessinées comme géométrie à la compilation de la salle.

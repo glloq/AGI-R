@@ -199,7 +199,9 @@ describe('vérification du niveau : salle sombre', () => {
 describe('reflets par défaut d’une salle sombre', () => {
   it('suivent l’ambiance sous le seuil du noir, sans saut au seuil ; une salle éclairée garde la valeur du moteur', () => {
     expect(defaultReflections(undefined, 0.3)).toBe(0.3);
-    expect(defaultReflections({ ambient: 0.06 }, 0.3)).toBe(0.3);
+    // The fill suns count in the ambience: with them the room is no longer dark (ADR 0137).
+    expect(defaultReflections({ ambient: 0.06, sun: false, fill: { intensity: 0.35 } }, 0.3)).toBe(0.3);
+    expect(defaultReflections({ ambient: 0.1, sun: false, fill: { intensity: 0.1 } }, 0.3)).toBeCloseTo(0.15, 6);
     expect(defaultReflections({ ambient: 0.06, sun: true }, 0.3)).toBe(0.3);
     expect(defaultReflections({ ambient: 0.06, sun: false }, 0.3)).toBeCloseTo(0.045, 6);
     expect(defaultReflections({ ambient: 0, sun: false }, 0.3)).toBe(0);

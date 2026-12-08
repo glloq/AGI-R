@@ -1,7 +1,11 @@
 import * as T from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { officeFloorPlan } from '../src/content/floor-plan';
-import { gridRoom, patchMaterial, rendererLightOrder, roomGrid } from '../src/rendering/room-mask';
+import { darkRooms } from '../src/content/engine-settings';
+import { hangarRoom } from '../src/content/demos/hangar';
+import { reveilRoom } from '../src/content/demos/reveil';
+import { KitLibrary } from '../src/rendering/kit/scene';
+import { acrossDark, AHEAD, CELL_ATTRIBUTE, DARK_PART, DARK_SLACK, darkRects, gridRoom, HALO, MAX_DARK_RECTS, patchMaterial, rendererLightOrder, RoomLightMask, roomGrid, roomMaskUniforms } from '../src/rendering/room-mask';
 
 describe('lampes gardées dans leur pièce', () => {
   it('la grille des pièces sépare les deux faces d’un mur et suit les pièces composées', () => {
@@ -58,6 +62,218 @@ describe('lampes gardées dans leur pièce', () => {
     expect(shader.vertexShader).toContain('vAgiWorld = ( modelMatrix * agiWorld ).xyz;');
     expect(shader.fragmentShader).toContain('directLight.color *= agiLit( agiPointRooms[ i ], agiFragmentRoom );');
     expect(shader.fragmentShader).toContain('directLight.color *= agiLit( agiSpotRooms[ i ], agiFragmentRoom );');
-    expect(material.customProgramCacheKey()).toContain('agi-room-mask');
+    expect(material.customProgramCacheKey()).toContain('agiRoomMask');
+  });
+
+  it('les pièces sombres du plan donnent leurs rectangles au shader, pièces composées comprises (ADR 0137)', () => {
+    const plan = officeFloorPlan();
+    const room = plan.rooms.find(item => item.id === 'bureau-2')!;
+    const rects = darkRects(plan, plan.rooms.map(item => item === room));
+    // Centre and half size on the ground.
+    expect(rects).toEqual([room.x + room.width / 2, room.z + room.depth / 2, room.width / 2, room.depth / 2]);
+    expect(darkRects(plan)).toEqual([]);
+    const shaped = { rooms: [{ ...room, x: 0, z: 0, width: 4, depth: 2, parts: [{ x: 0, z: 2, width: 2, depth: 2 }] }] };
+    expect(darkRects(shaped, [true])).toEqual([2, 1, 2, 1, 1, 3, 1, 1]);
+    // Bounded: the test is a loop per vertex.
+    const many = { rooms: Array.from({ length: MAX_DARK_RECTS + 4 }, (_, index) => ({ ...room, x: index * 3, z: 0, width: 2, depth: 2 })) };
+    expect(darkRects(many, many.rooms.map(() => true))).toHaveLength(MAX_DARK_RECTS * 4);
+    // The view hands them to the materials with their number.
+    const scene = new T.Scene();
+    const mesh = new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial());
+    scene.add(mesh);
+    const mask = new RoomLightMask(shaped, [true]);
+    mask.prepare(scene, new T.PerspectiveCamera());
+    expect(mesh.material.defines).toMatchObject({ AGI_ROOMS: '', AGI_DARK: 2 });
+    expect([...roomMaskUniforms.agiDarkRooms.value]).toEqual([2, 1, 2, 1, 1, 3, 1, 1]);
+    mask.dispose();
+  });
+
+  it('le correctif baisse l’ambiance d’une pièce sombre et donne son halo à la lampe du robot (ADR 0137)', () => {
+    const material = new T.MeshLambertMaterial();
+    patchMaterial(material, true, 2);
+    expect(material.defines).toMatchObject({ AGI_ROOMS: '', AGI_DARK: 2 });
+    const shader = { uniforms: {} as Record<string, unknown>, vertexShader: T.ShaderLib.lambert.vertexShader, fragmentShader: T.ShaderLib.lambert.fragmentShader };
+    material.onBeforeCompile(shader as never, {} as never);
+    expect(shader.uniforms).toHaveProperty('agiRoomDim');
+    expect(shader.uniforms).toHaveProperty('agiDarkRooms');
+    expect(roomMaskUniforms.agiRoomDim.value).toBe(DARK_PART);
+    expect(DARK_PART).toBeGreaterThan(0);
+    expect(DARK_PART).toBeLessThan(0.5);
+    // The test is made at the vertices, at the centre of the cell of the decor, just in front of
+    // the face; a fragment only multiplies its ambience (tested per fragment, it cost 5 to 15 %
+    // of the frame rate in software rendering).
+    expect(shader.vertexShader).toContain(`vAgiAmbient = agiAmbientAt( ( vAgiWorld + mat3( modelMatrix ) * ${CELL_ATTRIBUTE} + inverseTransformDirection( transformedNormal, viewMatrix ) * ${AHEAD.toFixed(2)} ).xz, ${DARK_SLACK} );`);
+    expect(shader.vertexShader).toContain(`attribute vec3 ${CELL_ATTRIBUTE};`);
+    const test = shader.vertexShader.slice(shader.vertexShader.indexOf('float agiAmbientAt'), shader.vertexShader.indexOf('varying float vAgiAmbient;'));
+    expect(test).toContain('vec2 away = abs( p - agiDarkRooms[ i ].xy ) - agiDarkRooms[ i ].zw;');
+    expect(test).toContain('dark += step( max( away.x, away.y ), slack );');
+    expect(test).toContain('return mix( 1.0, agiRoomDim, min( dark, 1.0 ) );');
+    expect(test).not.toMatch(/texture2D|agiRoomAt|\bif\b/);
+    const dim = shader.fragmentShader.slice(shader.fragmentShader.indexOf('#if defined( AGI_DARK ) && defined( RE_IndirectDiffuse )'));
+    expect(dim.replace(/\s+/g, ' ')).toContain('#ifdef AGI_DARK_EXACT irradiance *= agiAmbientAt( vAgiWorld.xz, 0.0 ); #else irradiance *= vAgiAmbient; #endif');
+    // The editor does not cut its decor: its materials test per fragment (`exact`), only with dark rooms.
+    const exact = new T.MeshLambertMaterial();
+    patchMaterial(exact, true, 2, true);
+    expect(exact.defines).toEqual({ AGI_ROOMS: '', AGI_DARK: 2, AGI_DARK_EXACT: '' });
+    patchMaterial(exact, true, 0, true);
+    expect(exact.defines).toEqual({ AGI_ROOMS: '' });
+    // A plan without a dark room does not test anything; a room without a plan has neither define.
+    const lit = new T.MeshLambertMaterial();
+    patchMaterial(lit, true, 0);
+    expect(lit.defines).toEqual({ AGI_ROOMS: '' });
+    patchMaterial(lit, false, 2);
+    expect(lit.defines).toEqual({});
+    // The halo: a share of the lamp all around it, a window on the squared distance (no root, no
+    // power), in the lamp's room only (the room test comes after it), and no second light.
+    const halo = shader.fragmentShader.indexOf(`directLight.color = max( directLight.color, spotLight.color * ( ${HALO.share} * agiNear * agiNear ) );`);
+    expect(halo).toBeGreaterThan(0);
+    expect(shader.fragmentShader).toContain(`float agiNear = max( 0.0, 1.0 - dot( agiTo, agiTo ) * ${(1 / HALO.range ** 2).toFixed(4)} );`);
+    expect(shader.fragmentShader.indexOf('directLight.color *= agiLit( agiSpotRooms[ i ], agiFragmentRoom );')).toBeGreaterThan(halo);
+    expect(shader.fragmentShader).not.toContain('getDistanceAttenuation( max(');
+    expect(HALO.share).toBeLessThanOrEqual(0.2);
+  });
+
+  it('seule la lampe désignée porte un halo ; une salle sans plan garde le correctif, test de pièce éteint', () => {
+    const scene = new T.Scene();
+    const camera = new T.PerspectiveCamera();
+    const head = new T.SpotLight();
+    const clue = new T.SpotLight();
+    const mesh = new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial());
+    scene.add(clue, head, mesh);
+    scene.updateMatrixWorld(true);
+    const mask = new RoomLightMask(undefined);
+    mask.prepare(scene, camera, head);
+    expect(mask.patched).toBe(1);
+    // Without a plan the room test is not compiled: no define, hence no varying and no texture fetch.
+    expect(mesh.material.defines).not.toHaveProperty('AGI_ROOMS');
+    expect(roomMaskUniforms.agiRoomOn.value).toBe(0);
+    expect([...roomMaskUniforms.agiSpotRooms.value]).toEqual([0, 0.25]);
+    mask.prepare(scene, camera);
+    expect([...roomMaskUniforms.agiSpotRooms.value]).toEqual([0, 0]);
+    mask.dispose();
+    // The same material drawn in a room with a plan gets the test, and loses it again without.
+    const planned = new RoomLightMask(officeFloorPlan());
+    const version = mesh.material.version;
+    planned.prepare(scene, camera, head);
+    expect(mesh.material.defines).toHaveProperty('AGI_ROOMS');
+    expect(mesh.material.version).toBeGreaterThan(version);
+    expect(planned.patched).toBe(0);
+    const settled = mesh.material.version;
+    planned.prepare(scene, camera, head);
+    expect(mesh.material.version).toBe(settled);
+    planned.dispose();
+  });
+
+  it('le test de pièce tient dans des blocs AGI_ROOMS : sans plan, ni variation ni lecture de texture', () => {
+    const material = new T.MeshStandardMaterial();
+    patchMaterial(material, false);
+    expect(material.defines).not.toHaveProperty('AGI_ROOMS');
+    const shader = { uniforms: {} as Record<string, unknown>, vertexShader: T.ShaderLib.standard.vertexShader, fragmentShader: T.ShaderLib.standard.fragmentShader };
+    material.onBeforeCompile(shader as never, {} as never);
+    // Every line that reads the room stands between `#ifdef AGI_ROOMS` and its `#endif`.
+    const outside = (source: string) => {
+      let depth = 0;
+      return source.split('\n').filter(line => {
+        const text = line.trim();
+        if (depth > 0) {
+          if (text.startsWith('#if')) depth++;
+          else if (text.startsWith('#endif')) depth--;
+          return false;
+        }
+        // The dark rooms are tested only with a plan: `AGI_DARK` is never defined without `AGI_ROOMS`.
+        if (/^#if.*AGI_(ROOMS|DARK)/.test(text)) depth = 1;
+        return true;
+      }).join('\n');
+    };
+    for (const source of [shader.vertexShader, shader.fragmentShader]) {
+      expect(outside(source)).not.toMatch(/vAgiWorld|agiRoomAt|agiRoomMap|agiFragmentRoom|agiRoomCell/);
+    }
+    expect(outside(shader.fragmentShader)).toContain('agiNear');
+    // The dark rooms are read only between `AGI_DARK` blocks, themselves inside `AGI_ROOMS`.
+    const lit = (source: string) => {
+      let depth = 0;
+      return source.split('\n').filter(line => {
+        const text = line.trim();
+        if (depth > 0) {
+          if (text.startsWith('#if')) depth++;
+          else if (text.startsWith('#endif') || (depth === 1 && text === '#else')) depth--;
+          return false;
+        }
+        if (/^#if.*AGI_DARK/.test(text)) depth = 1;
+        return true;
+      }).join('\n');
+    };
+    for (const source of [shader.vertexShader, shader.fragmentShader]) expect(lit(source)).not.toMatch(/agiDark|agiRoomDim|vAgiAmbient|agiAmbientAt/);
+  });
+});
+
+describe('pièce sombre testée aux sommets (ADR 0137)', () => {
+  it('seules les faces à cheval sur la limite d’une pièce sombre sont découpées', () => {
+    // One dark room: x 0…4, z 0…2.
+    const across = acrossDark([2, 1, 2, 1]);
+    const face = (x0: number, z0: number, x1: number, z1: number) => [[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1]];
+    expect(across(face(0, 0, 4, 2), [0, 1, 0])).toBe(false);
+    expect(across(face(1, 0.5, 2, 1), [0, 1, 0])).toBe(false);
+    expect(across(face(4, 0, 8, 2), [0, 1, 0])).toBe(false);
+    expect(across(face(-3, 5, 8, 9), [0, 1, 0])).toBe(false);
+    expect(across(face(2, 0, 8, 2), [0, 1, 0])).toBe(true);
+    expect(across(face(-6, -6, 6, 6), [0, 1, 0])).toBe(true);
+    // A wall face is a segment on the ground: inside, on the limit (it faces one room), across.
+    expect(across(face(0.1, 0, 0.1, 2), [1, 0, 0])).toBe(false);
+    expect(across(face(0, 0, 0, 2), [1, 0, 0])).toBe(false);
+    expect(across(face(0.1, -3, 0.1, 2), [1, 0, 0])).toBe(true);
+    // On the limit and longer than the room: the side that faces the dark room is across, the other is out.
+    expect(across(face(0, -3, 0, 2), [1, 0, 0])).toBe(true);
+    expect(across(face(0, -3, 0, 2), [-1, 0, 0])).toBe(false);
+    expect(acrossDark([])(face(0, 0, 4, 2), [0, 1, 0])).toBe(false);
+  });
+
+  it.each([['reveil', reveilRoom], ['hangar', hangarRoom]] as const)('« %s » : chaque triangle du décor est tout sombre ou tout éclairé, comme au pixel', (_, build) => {
+    const room = build();
+    const plan = room.floorPlan!;
+    const rects = darkRects(plan, darkRooms(plan, room.entities));
+    expect(rects.length).toBeGreaterThan(0);
+    const inside = (x: number, z: number, slack = 0) => {
+      for (let i = 0; i < rects.length; i += 4) if (Math.abs(x - rects[i]!) <= rects[i + 2]! + slack && Math.abs(z - rects[i + 1]!) <= rects[i + 3]! + slack) return true;
+      return false;
+    };
+    // Painted surfaces ask for a canvas: none here, they stay without a texture.
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => null }) });
+    const kit = new KitLibrary();
+    const statics = room.entities.filter(entity => entity.structure && !entity.mechanism);
+    const whole = kit.buildStatic(statics).reduce((sum, mesh) => sum + mesh.geometry.getAttribute('position').count, 0);
+    const meshes = kit.buildStatic(statics, { maxEdge: 0.5, wanted: acrossDark(rects) });
+    let vertices = 0;
+    let dark = 0;
+    let mixed = 0;
+    let wrong = 0;
+    for (const mesh of meshes) {
+      const position = mesh.geometry.getAttribute('position');
+      const normal = mesh.geometry.getAttribute('normal');
+      const cell = mesh.geometry.getAttribute(CELL_ATTRIBUTE);
+      expect(cell).toBeDefined();
+      expect(mesh.geometry.index).toBeNull();
+      vertices += position.count;
+      for (let triangle = 0; triangle < position.count; triangle += 3) {
+        // What the vertex shader computes: the centre of the cell, just in front of the face.
+        const flags = [0, 1, 2].map(corner => {
+          const vertex = triangle + corner;
+          return inside(position.getX(vertex) + cell.getX(vertex) + normal.getX(vertex) * AHEAD, position.getZ(vertex) + cell.getZ(vertex) + normal.getZ(vertex) * AHEAD, DARK_SLACK);
+        });
+        if (flags[0] !== flags[1] || flags[1] !== flags[2]) mixed++;
+        if (flags[0]) dark++;
+        // What a fragment in the middle of the triangle would find, away from the limits (a cell is 0.5 m).
+        const x = (position.getX(triangle) + position.getX(triangle + 1) + position.getX(triangle + 2)) / 3 + normal.getX(triangle) * AHEAD;
+        const z = (position.getZ(triangle) + position.getZ(triangle + 1) + position.getZ(triangle + 2)) / 3 + normal.getZ(triangle) * AHEAD;
+        if ((inside(x, z, -0.3) && !flags[0]) || (!inside(x, z, 0.3) && flags[0])) wrong++;
+      }
+    }
+    vi.unstubAllGlobals();
+    expect(mixed).toBe(0);
+    expect(wrong).toBe(0);
+    expect(dark).toBeGreaterThan(0);
+    // The cut stays local: the limits of the dark room, not the whole level.
+    expect(vertices).toBeGreaterThan(whole);
+    expect(vertices).toBeLessThan(whole + 2000);
   });
 });

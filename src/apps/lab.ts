@@ -547,16 +547,46 @@ export function mount(host: HTMLElement) {
       return false;
     }
   }
+  /**
+   * `edit=1` (the README's Lab link) and `atelier=`: the scene goes straight into the editor, never
+   * played first (the robot does not start, then stop, before the author can build). A scene that
+   * cannot be opened that way falls back to the usual start.
+   */
+  async function openInEditor() {
+    const selected = findLabScene(scene.value);
+    if (!selected) return reset();
+    const token = ++generation;
+    let room: Room;
+    try {
+      room = readRoom(await selected.load(currentStation));
+    } catch {
+      return token === generation && mounted ? reset() : false;
+    }
+    if (token !== generation || !mounted) return false;
+    try {
+      describe(selected);
+      recovery.loaded(room.id);
+      await (await ensureEditing()).edit(room);
+      if (!mounted) return false;
+      void recovery.offer();
+      offered = true;
+      resources?.refresh();
+      return true;
+    } catch (error) {
+      reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
+      return false;
+    }
+  }
   if (fromPlan) void openDraft().then(opened => {
     if (!opened && mounted) void reset();
     else if (mounted) { offered = true; void recovery.offer(); }
   });
   // `edit=1` (the README's Lab link): the scene opens straight in the editor, not in « Tester ».
   // `atelier=<nom>` (docs/39 § 10.4, voie B): the editor, then that atelier.
-  else if (params('edit') === '1' || params('atelier')) void reset().then(async started => {
+  else if (params('edit') === '1' || params('atelier')) void openInEditor().then(async started => {
     if (!started || !mounted) return;
     const edit = host.querySelector<HTMLButtonElement>('[data-edit-mode]')!;
-    edit.click();
+    if (edit.getAttribute('aria-pressed') !== 'true') edit.click();
     const name = params('atelier');
     if (!name) return;
     const control = Object.hasOwn(ATELIERS, name) ? ATELIERS[name as keyof typeof ATELIERS] : undefined;

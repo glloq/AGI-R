@@ -12,6 +12,7 @@
 import { chromium } from '@playwright/test';
 import { execSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { fixedResolution } from './fixed-resolution.mjs';
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -41,6 +42,7 @@ const browser = await chromium.launch({
   executablePath: process.env.AGI_R_CHROMIUM || undefined,
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info', '--js-flags=--expose-gc'],
 });
+fixedResolution(browser);
 const samples = [];
 try {
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();

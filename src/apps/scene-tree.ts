@@ -266,7 +266,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
       group.setAttribute('role', 'group');
       const lighting = room.lighting;
       for (const { part, label: name, kind: type } of LIGHT_PARTS) {
-        const on = part === 'fill' ? Boolean(lighting?.fill) : part === 'sun' ? lighting?.sun ?? true : true;
+        const on = part === 'fill' ? Boolean(lighting?.fill) : part === 'sun' ? lighting.sun : true;
         const child = document.createElement('li');
         child.setAttribute('role', 'treeitem');
         child.dataset.treeItem = `light:${part}`;

@@ -33,7 +33,8 @@ Le profil graphique ne touche ni à la simulation ni à ce qu'une énigme lit : 
 
 - **Seules les images dessinées comptent.** La boucle ne dessine pas au repos : la mesure avance quand le robot bouge ou que la vue change, pas à l'horloge. Un joueur immobile n'est pas jugé.
 - **Un seul verdict par visite.** Après un conseil, ou après trois fenêtres tenues, l'observateur s'arrête : une salle lourde rencontrée plus tard n'est pas un verdict de premier lancement.
-- **Jamais contre un réglage du joueur.** Rien n'est jugé si le joueur a choisi un profil, ni si la résolution adaptative est cochée (elle règle déjà le coût en pixels ; deux régulateurs sur la même mesure se répondraient).
+- **Jamais contre un réglage du joueur.** Rien n'est jugé si le joueur a choisi un profil.
+- **Après la résolution adaptative** ([ADR 0135](../adr/0135-style-bd-nettete-ombres-aplats.md)). Elle est activée par défaut et règle d'abord le coût en pixels : le profil n'est jugé qu'une fois la résolution à son plancher (ou coupée par le joueur, ou interdite par le niveau). Les deux régulateurs ne se répondent pas : le plancher ne descend plus, et le conseil n'est donné qu'une fois.
 - Le changement de profil s'applique après l'image en cours.
 
 ## 3. Ce que le navigateur garde

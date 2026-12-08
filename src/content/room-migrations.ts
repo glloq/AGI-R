@@ -486,8 +486,43 @@ function toV61(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 61 };
 }
 
+/** Share of a sun's light on the floor that one unit of fill suns at 35° gives it (3 · sin 35°). */
+const FILL_ON_FLOOR = 1.72;
+
+/**
+ * v61 → v62 (ADR 0137): the shadow-casting sun is no longer the light of a room by default; the
+ * three fill suns carry the ambience. Every room loses its sun. A room that described its light
+ * keeps what it had on the floor: the sun's share goes to the fill suns, in the sun's colour (its
+ * own, if any, grow by as much), and an ambience left to the old default (2) is written down. A room that said nothing
+ * takes the standard light. The sun's settings (`key`) stay, for an author who switches it back on.
+ * The lamps of a room stay as they were (see the first lines).
+ */
+function toV62(input: Record<string, unknown>) {
+  // A lamp left to the old defaults keeps them (3 and 5 m): the new ones are those of a « trace ».
+  const entities = Array.isArray(input.entities) ? input.entities.map((entity: unknown) => {
+    const mechanism = (entity as { mechanism?: Record<string, unknown> } | null)?.mechanism;
+    if (mechanism?.type !== 'light') return entity;
+    return { ...entity as object, mechanism: { ...mechanism, intensity: mechanism.intensity ?? 3, range: mechanism.range ?? 5 } };
+  }) : input.entities;
+  const document: Record<string, unknown> = { ...input, entities };
+  const next = { ...document, schemaVersion: 62 };
+  const lighting = document.lighting;
+  if (!lighting || typeof lighting !== 'object' || Array.isArray(lighting)) return next;
+  const light = lighting as Record<string, unknown>;
+  const ambient = typeof light.ambient === 'number' ? light.ambient : 2;
+  if (light.sun === false) return { ...next, lighting: { ...light, ambient } };
+  const key = (light.key && typeof light.key === 'object' ? light.key : {}) as Record<string, unknown>;
+  const fill = (light.fill && typeof light.fill === 'object' ? light.fill : undefined) as Record<string, unknown> | undefined;
+  const intensity = typeof key.intensity === 'number' ? key.intensity : 2.4;
+  const elevation = typeof key.elevation === 'number' ? key.elevation : 51.3;
+  const share = intensity * Math.sin(elevation * Math.PI / 180) / FILL_ON_FLOOR;
+  const before = fill ? (typeof fill.intensity === 'number' ? fill.intensity : 0.25) : 0;
+  const total = Math.min(2, Math.round((before + share) * 100) / 100);
+  return { ...next, lighting: { ...light, ambient, sun: false, fill: fill ? { ...fill, intensity: total } : { intensity: total, color: typeof key.color === 'string' ? key.color : '#fff1db', azimuth: 15, elevation: 35 } } };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47, toV48, toV49, toV50, toV51, toV52, toV53, toV54, toV55, toV56, toV57, toV58, toV59, toV60, toV61] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47, toV48, toV49, toV50, toV51, toV52, toV53, toV54, toV55, toV56, toV57, toV58, toV59, toV60, toV61, toV62] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -558,6 +593,7 @@ function upgrade(document: Record<string, unknown>) {
  * v55 → v56 adds cables and pipes to routes (docs/55).
  * v59 → v60 adds the physical material of an entity and the dynamics of pushed blocks (docs/56).
  * v60 → v61 adds solid pipes and their collision boxes (docs/55 § 8.3).
+ * v61 → v62 takes the shadow-casting sun out of every room: the fill suns carry the ambience (ADR 0137).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {

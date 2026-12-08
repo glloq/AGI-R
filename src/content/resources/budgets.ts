@@ -148,7 +148,7 @@ export const METRICS = [
   { id: 'memory.geometry', label: 'Mémoire géométrique', plain: 'Mémoire des formes 3D', excess: 'des formes 3D trop lourdes', category: 'memory', unit: 'MiB', reach: 'level', budgets: b(8, 16, 32, 48),
     method: 'Tampons d’attributs et d’index des géométries uniques (dédupliqués).' },
   { id: 'memory.shadow-maps', label: 'Cartes d’ombre', plain: 'Mémoire des ombres', excess: 'des ombres trop lourdes', category: 'memory', unit: 'MiB', reach: 'level',
-    method: 'Cartes d’ombre au pire cas à la taille du profil graphique comparé (4 octets par texel).' },
+    method: 'Cartes d’ombre au pire cas à la taille du profil graphique comparé : 5 octets par texel (profondeur et attache de couleur), six faces de demi-côté par lampe ponctuelle, 512² pour la lampe du robot.' },
   { id: 'export.size', label: 'Export joueur compressé', plain: 'Poids à télécharger', excess: 'un niveau trop lourd à télécharger', category: 'export', unit: 'MB', reach: 'level', budgets: b(5, 10, 15, 20),
     method: 'Salle « pour le jeu » compressée (gzip) + textures importées + modèles importés. Sans compression mesurée : taille brute (majorant).' },
   { id: 'export.dependencies', label: 'Dépendances exportées', plain: 'Fichiers importés', excess: 'beaucoup de fichiers importés', category: 'export', unit: 'count', reach: 'level',

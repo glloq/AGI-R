@@ -1,0 +1,129 @@
+{
+ "label": "jeu",
+ "commit": "3078b73",
+ "bd": "défaut",
+ "query": "",
+ "viewport": "1280×720",
+ "rows": [
+  {
+   "scene": "page:jouer",
+   "profile": "normal",
+   "heap": {
+    "usedSize": 11566696,
+    "totalSize": 12390400,
+    "embedderHeapUsedSize": 1660952,
+    "backingStorageSize": 2722509
+   },
+   "report": {
+    "contexts": [
+     {
+      "size": "1238×622",
+      "antialias": false,
+      "samples": 0,
+      "drawing": 6160288,
+      "textures": {
+       "count": 14,
+       "bytes": 3951548,
+       "groups": [
+        {
+         "label": "256×256 SRGB8_ALPHA8 9 niveaux",
+         "count": 4,
+         "bytes": 1398096
+        },
+        {
+         "label": "512×372 SRGB8_ALPHA8 10 niveaux",
+         "count": 1,
+         "bytes": 1015564
+        },
+        {
+         "label": "512×315 SRGB8_ALPHA8 10 niveaux",
+         "count": 1,
+         "bytes": 858988
+        },
+        {
+         "label": "512×228 SRGB8_ALPHA8 10 niveaux",
+         "count": 1,
+         "bytes": 622396
+        },
+        {
+         "label": "280×120 R8",
+         "count": 1,
+         "bytes": 33600
+        },
+        {
+         "label": "64×64 RGBA8 7 niveaux",
+         "count": 1,
+         "bytes": 21844
+        },
+        {
+         "label": "16×16 RG16F",
+         "count": 1,
+         "bytes": 1024
+        },
+        {
+         "label": "1×1 RGBA cube",
+         "count": 1,
+         "bytes": 24
+        },
+        {
+         "label": "1×1 RGBA",
+         "count": 3,
+         "bytes": 12
+        }
+       ]
+      },
+      "buffers": {
+       "count": 107,
+       "bytes": 637456
+      },
+      "renderbuffers": {
+       "count": 0,
+       "bytes": 0,
+       "groups": []
+      }
+     }
+    ],
+    "canvases2d": {
+     "alive": 12,
+     "bytes": 3883008,
+     "largest": [
+      {
+       "size": "256×256",
+       "count": 7,
+       "bytes": 1835008
+      },
+      {
+       "size": "512×372",
+       "count": 1,
+       "bytes": 761856
+      },
+      {
+       "size": "512×315",
+       "count": 1,
+       "bytes": 645120
+      },
+      {
+       "size": "512×228",
+       "count": 1,
+       "bytes": 466944
+      },
+      {
+       "size": "256×154",
+       "count": 1,
+       "bytes": 157696
+      },
+      {
+       "size": "64×64",
+       "count": 1,
+       "bytes": 16384
+      }
+     ]
+    },
+    "peak": 4589004
+   },
+   "shadowLights": "0,0,1",
+   "shadowFilter": "fast",
+   "outline": "21"
+  }
+ ]
+}

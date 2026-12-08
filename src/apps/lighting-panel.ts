@@ -1,6 +1,6 @@
 import { GRAPHICS_PROFILE_IDS } from '../core/graphics-profiles';
 import { planLights, plannedLights, type LightProfile } from '../content/light-budget';
-import { lampShadowRule } from '../content/engine-settings';
+import { darkRooms, lampShadowRule } from '../content/engine-settings';
 import type { Entity, Mechanism, Room } from '../content/room';
 import type { mountSandboxEditor } from './sandbox-editor';
 import { el, field } from './dom';
@@ -33,7 +33,7 @@ export const LIGHT_PARTS: readonly { part: LightPart; label: string; kind: strin
  */
 export function ambienceControls(room: Room, editor: Editor) {
   const light = room.lighting;
-  const ambient = range(0, 4, 0.02, light?.ambient ?? 2, 'Lumière ambiante');
+  const ambient = range(0, 4, 0.02, light.ambient, 'Lumière ambiante');
   const ambientColor = el('input', { type: 'color', value: light?.ambientColor ?? '#e8f8ff' });
   const ground = el('input', { type: 'color', value: light?.ground ?? '#445260' });
   const fillValue = light?.fill ?? DEFAULT_FILL;
@@ -43,7 +43,7 @@ export function ambienceControls(room: Room, editor: Editor) {
   const fillColor = el('input', { type: 'color', value: fillValue.color });
   const fillAzimuth = range(-180, 180, 5, fillValue.azimuth, 'Rotation des soleils d’ambiance');
   const fillElevation = range(5, 85, 1, fillValue.elevation, 'Hauteur des soleils d’ambiance');
-  const sun = el('input', { type: 'checkbox', checked: light?.sun ?? true });
+  const sun = el('input', { type: 'checkbox', checked: light.sun });
   sun.dataset.field = 'sun';
   const keyIntensity = range(0, 8, 0.1, light?.key?.intensity ?? 2.4, 'Intensité du soleil');
   const keyColor = el('input', { type: 'color', value: light?.key?.color ?? '#fff1db' });
@@ -93,10 +93,10 @@ const PROFILE_LABELS: Record<LightProfile, string> = { eco: 'Économique', norma
 /** Who casts a shadow in each profile, in words (budget of docs/03, ADR 0016). */
 export function shadowSummary(room: Room) {
   const lights = plannedLights(room.entities);
-  const sunOn = room.lighting?.sun ?? true;
+  const sunOn = room.lighting.sun;
   return GRAPHICS_PROFILE_IDS.map(profile => {
     // The same rule as the view: in a dark room the robot lamp casts in every profile (ADR 0045 § 2).
-    const plan = planLights(lights, profile, sunOn, lampShadowRule(room.lighting, room.settings?.engine));
+    const plan = planLights(lights, profile, sunOn, lampShadowRule(room.lighting, room.settings?.engine, !!room.floorPlan && darkRooms(room.floorPlan, room.entities).includes(true)));
     const names = lights.flatMap((item, index) => (plan.casting[index] ? [item.entity.label] : []));
     if (plan.sun) names.push('lumière principale');
     if (plan.robotLamp) names.push('lampe du robot');

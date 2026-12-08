@@ -1,10 +1,22 @@
 # État du prototype AGI-R
 
+## Lien du README : l'éditeur s'ouvre sans lancer la partie (2026-12-08)
+
+Demande du concepteur : le premier lien du README doit ouvrir l'éditeur sur le niveau de base, pas la partie.
+
+**État : implémenté et testé (navigateur en rendu logiciel).**
+
+- **Avant** : `?page=studio&edit=1` démarrait la salle en jeu (robot, HUD, objectif), puis cliquait « Éditer » une fois les outils chargés : plusieurs secondes de partie avant l'éditeur.
+- **Après** (`src/apps/lab.ts`, `openInEditor`) : avec `edit=1` ou `atelier=`, la salle est lue, validée et ouverte directement dans l'éditeur ; la partie n'est jamais lancée. Une scène illisible retombe sur le démarrage habituel.
+- **README** : le lien nomme l'éditeur et le niveau (`scene=reveil&edit=1`).
+- **Test** : `lab-ateliers-bar.spec.ts` vérifie qu'aucun instant n'est passé en jeu avant l'éditeur, puis que « Tester » joue la salle.
+- **Vérifications** (après fusion de `main` `04b2c7a`) : typecheck, lint, build, `budget:game`, `audit:imports` (537 modules, 0 cycle) réussis ; `npx vitest run` : 3 499 réussis, 2 ignorés ; navigateur ciblé (barre d'ateliers, Meshs, lecteur, gestes : les specs qui ouvrent `edit=1` ou `atelier=`) : 34 réussis sur 34. Suite complète non refaite après la fusion (faite avant : 326 sur 326).
+
 ## Lot AT-22 : barre d'ateliers unifiée (2026-12-08)
 
-Branche `claude/project-thread-w00srd`, après `eca181a` (sur `main`). [ADR 0134](adr/0134-barre-d-ateliers-unifiee.md), [docs/41 § 7](41-etude-ateliers-du-studio.md).
+Branche `claude/project-thread-w00srd`, après `eca181a`, fusionnée sur `main` le 2026-12-08 (ADR renuméroté 0134 → 0138 : 0134 était pris sur `main`). [ADR 0138](adr/0138-barre-d-ateliers-unifiee.md), [docs/41 § 7](41-etude-ateliers-du-studio.md).
 
-**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Hypothèses à valider par le concepteur (ADR 0134). Non qualifié sur matériel.**
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Hypothèses à valider par le concepteur (ADR 0138). Non qualifié sur matériel.**
 
 - **En-tête** : les cinq ateliers gardent leur nom jusqu'à 1 100 px (avant : seul l'atelier ouvert jusqu'à 1 600 px) ; le nom du Lab disparaît sous 1 440 px ; l'en-tête tient sur une ligne en 1 366 px.
 - **Un seul Annuler / Rétablir** : celui de l'en-tête. `setHistoryOwner` de l'éditeur de la salle donne ses flèches à l'historique de l'asset tant que « Meshs » est ouvert (libellés compris) ; « Terminaux » perd ses ↶ ↷, qui faisaient doublon avec l'historique de la salle.
@@ -16,6 +28,149 @@ Branche `claude/project-thread-w00srd`, après `eca181a` (sur `main`). [ADR 0134
   - `npx vitest run` : 255 fichiers, 3 472 réussis, 2 ignorés ;
   - `npx playwright test` (1 worker, rendu logiciel, 45,6 min) : 324 réussis sur 326 ; les deux échecs étaient des tests qui supposaient l'ancien comportement (« Main » par défaut ; « ↶ » de « Terminaux »), mis à jour puis relancés : 2 réussis sur 2. Nouveau : `lab-ateliers-bar.spec.ts` (4 tests).
 - **Limites** : la barre de fichier de « Meshs » reste dans l'atelier ; aucun essai sur un vrai écran ni au doigt ; le seuil de 5 px n'a pas été essayé avec une tablette graphique.
+## Fusion de main (tracés, physique, tubes T6) et entrée des lots LX-13 à LX-24 sur main (2026-12-08)
+
+`main` (`eca181a` : lignes au sol, câbles et tuyaux jusqu'au lot T6, physique du déplacement, salle v61) est fusionné dans `claude/nifty-bohr-52w75i` (lots LX-13 à LX-24, `97bbb8a`), puis la branche entre sur `main` à la demande du concepteur (« synchroniser avec main et merger dans main si tous les tests passent »).
+
+**État : implémenté, testé (unitaire et navigateur) après fusion. Non qualifié sur matériel.**
+
+- **Renumérotation des lots LX**, les deux branches ayant pris les mêmes numéros :
+  - schéma de salle : v55 → **v62** (`toV62`, la lumière sans soleil) ; les 18 salles JSON reprennent celles de `main` avec la conversion de lumière rejouée, le paquet du jeu est régénéré en v62 ;
+  - ADR : 0129 → **[0134](adr/0134-cartes-d-ombre-creees-par-le-moteur.md)**, 0130 → **[0135](adr/0135-style-bd-nettete-ombres-aplats.md)**, 0131 → **[0136](adr/0136-aplats-lus-dans-le-flottant.md)**, 0132 → **[0137](adr/0137-lumiere-sans-soleil-lampes-traces.md)** ;
+  - les entrées LX ci-dessous, les documents et les commentaires du code portent les nouveaux numéros ; les numéros 0129 à 0133 désignent ceux de `main`.
+- **Conflits résolus** : `room.ts`, `room-migrations.ts` (étapes v55 à v61 de `main`, puis v62), `runtime/world.ts` (imports des deux côtés), `docs/STATUS.md` (entrées des deux côtés gardées), salles JSON, paquet du jeu et graphe des imports régénérés. Un test de version de `main` adapté (`tests/floor-lines.test.ts` : la v62 réécrit la lumière, rien d'autre).
+- **Budget du jeu** : `main` mesurait 410,5 ko gz (plafond 411, ADR 0133). Après fusion 411,06 ko, soit 10 octets de trop : `acrossDark` (`rendering/room-mask.ts`) a été resserré, même comportement. **411,0 ko gz, plafond 411 inchangé, marge nulle** : le prochain ajout au jeu devra retirer du code ou passer par un ADR.
+- **Vérifications** (Node v22.23.5, état fusionné) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 257 fichiers, 3 499 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 537 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`) : une passe complète sur l'état fusionné : **325 réussis sur 326**. Le seul échec, `meshs-parts.spec.ts:7` (atelier Meshs, champ « Course » lu « 90120 » au lieu de « 120 » : la saisie du test a croisé un rafraîchissement du champ), porte sur un test et un code identiques à ceux de `main`, sans lien avec la lumière. Rejoué à part : 6 réussites sur 6 à trois en parallèle, puis avec ses voisins (`meshs-parts`, `meshs-paint`) sans échec. À surveiller comme intermittent, avec `meshs-paint.spec.ts:151` (voir l'entrée suivante) ; `game-export.spec.ts`, corrigé, réussit dans cette passe.
+- **Limites** : les mesures de cadence des lots LX datent d'avant la fusion (base `5863c96`) et n'ont pas été refaites sur l'état fusionné ; les scènes ajoutées par `main` (tracés, physique) reçoivent la lumière standard sans soleil et n'ont pas été comparées image par image.
+
+## LX-22 à LX-24 : lumière sans soleil par défaut, lampes « traces », pièce sombre et halo de la lampe du robot (2026-12-08)
+
+Base `5863c96`, branche `claude/nifty-bohr-52w75i`. Fiche : [docs/engine/low-resource/09-memoire-et-style-bd.md § 7 quinquies](engine/low-resource/09-memoire-et-style-bd.md), [ADR 0137](adr/0137-lumiere-sans-soleil-lampes-traces.md). Trois décisions de l'auteur du 2026-12-08 : retirer le soleil par défaut et migrer toutes les salles ; des lampes qui n'éclairent que très légèrement autour d'elles ; une lampe du robot qui, dans une pièce sombre, éclaire son cône, un peu autour, et projette des ombres.
+
+**État : implémenté, testé (unitaire et navigateur), mesuré en rendu logiciel. Non qualifié sur matériel.**
+
+- **LX-22, lumière standard** (`content/room.ts`, `content/room-migrations.ts`) : schéma v62, `sun` vaut `false` par défaut ; une salle sans bloc de lumière reçoit ambiance 1,2 et trois soleils d'ambiance à 1,8 (`STANDARD_LIGHTING`). La migration reporte la part du soleil sur les trois soleils, à niveau égal sur le sol. Scènes du Lab, cartes de présentation, styles et modèles de salle convertis ; niveaux publiés régénérés. Le soleil à ombre reste une option ; « hauteurs » et la salle des matériaux le gardent comme scènes de cette capacité.
+- **LX-23, lampes « traces »** (`content/room.ts`, `content/floor-plan-data.ts`, `content/floor-plan.ts`) : lampe neuve à 1,2 sur 3 m (3 sur 5 m avant) ; lampes des thèmes du plan à 0,9–1,8 sur 3–3,5 m ; la lumière d'un plan suit son niveau d'ambiance par les trois soleils (`planLighting`). Les lampes des salles migrées gardent leurs valeurs d'avant.
+- **LX-24, pièce sombre et halo** (`rendering/room-mask.ts`, `content/engine-settings.ts`, `rendering/view.ts`) :
+  - pièce sombre d'un plan = aucune lampe allumée au départ alors qu'une autre pièce en a (`darkRooms`) ; son ambiance tombe à 30 % ; la lampe du robot projette alors son ombre dans tous les profils ;
+  - le test de pièce sombre est fait aux sommets, au centre de la case du décor (`CELL_ATTRIBUTE`) ; un pixel ne fait qu'une multiplication. Les faces à cheval sur la limite d'une pièce sombre sont découpées en cases de 0,5 m (`acrossDark`). L'éditeur, dont le décor n'est pas découpé, garde le test par pixel (`AGI_DARK_EXACT`) ;
+  - halo : 10 % de la lumière de la lampe du robot tout autour d'elle sur 3 m, écrit dans le calcul du spot existant (ni seconde lumière, ni lecture d'ombre) ;
+  - le test de pièce n'est compilé que dans une salle à plan (`AGI_ROOMS`), le test de pièce sombre que dans un plan qui en a une (`AGI_DARK`).
+- **Budget du jeu** : le jeu chargeait les thèmes du plan pour une seule fonction ; elle a son module (`content/room-rects.ts`). JavaScript initial 404,0 → 403,6 ko gz, plafond 404 ko inchangé.
+- **Mesures** (1280 × 720, rendu logiciel, résolution fixe, passes alternées de l'ancienne et de la nouvelle construction) :
+  - banc B01–B06 en Normal, version retenue (`data/render-bench-x-*-normal-*.json`) : 15,50 → 16,47 images par seconde en moyenne (**+6,3 %**) ; B04 +22,5 %, B05 +11,4 %, B03 +6,9 %, B02 +3,0 %, B01 −0,1 %, B06 −0,8 %. La série précédente (version 4, `data/render-bench-v-*.json`) donnait +10,9 % : l'écart entre séries dit le bruit de la machine ; B03, B04 et B05 gagnent nettement dans les deux ;
+  - robot qui tourne (`data/turn-rate-lx24-sommets.log`, série B) : plateformes 14,78 → 19,30 (+30,6 %), photo 17,40 → 19,45 (+11,8 %), laboratoire 10,75 → 12,15 (+13,0 %) ; hauteurs, kit et la salle noire lampe allumée dans le bruit (+4,0 %, −3,5 %, −1,7 %) ;
+  - **pièce sombre** : testée par pixel (version 4), elle coûtait 5 à 15 % dans réveil et hangar. Testée aux sommets (version 5, retenue), deux séries encadrent zéro : réveil +7 % puis −5,9 %, hangar +8 % puis −2,5 % ; huit passes réunies, réveil 18,40 → 18,49 et hangar 17,33 → 17,73. Bissection des versions 1 à 4 : `data/turn-rate-lx24-bisect.log` ;
+  - **test `game-export` rendu déterministe** : seul test à marcher (`goTo`) sans horloge simulée installée, il avançait à 14 % du rythme prévu et tenait en 25 à 29 s sur 30, avant comme après ce lot ; il échouait dans les passes complètes. Il installe maintenant l'horloge comme le test des démos et a la marge des scénarios longs (60 s) : 15 réussites sur 15 à trois en parallèle ;
+  - en Éco, le banc touche son plafond de 20 images par seconde avant comme après : aucun écart lisible.
+- **Vérifications** (Node v22.23.5, état final) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 240 fichiers, 3 339 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 512 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`) : passe complète sur l'état final du code : 309 réussis sur 310, seul `game-export.spec.ts:6` en échec (dépassement de ses 30 s). Ce test corrigé (voir plus haut), rejoué à part : 16 réussites sur 16, dont 15 à trois en parallèle. Une seconde passe complète, lancée ensuite puis arrêtée à 201 sur 310 à la demande de l'auteur (ne retester que ce qui a changé), a montré `game-export` réussi et un échec de `meshs-paint.spec.ts:151` (symétrie de l'atelier de meshs, sans lien avec ce lot, réussi dans les trois passes complètes précédentes) ; rejoué à part, 3 réussites sur 3 : à surveiller comme intermittent.
+- **Limites** : rendu logiciel seulement ; valeurs de lumière (standard, traces, halo, pièce sombre) réglées sur captures, premier réglage ; la part du soleil reportée est juste pour un sol horizontal ; une pièce sombre est décidée au chargement (une lampe allumée plus tard n'y relève pas l'ambiance) ; veilleuse et humeur « entrée dans le noir » suivent encore la salle entière ; 16 rectangles de pièces sombres au plus ; la limite d'une pièce sombre suit les cases du décor (0,25 m près au seuil d'une porte) ; le Studio ne dit pas encore qu'un plan a une pièce sombre ; cause du gain de B04 non isolée.
+- **Prochaines tâches** : avis de l'auteur sur les valeurs de lumière, « réveil » en particulier (niveau d'ambiance 0,55, sombre) ; avertissement du Studio pour un plan à pièce sombre ; LX-17, LX-18 ; qualification sur matériel (LX-08).
+
+## LX-20 : aplats sans logarithme ; LX-21 (éclairage mat) essayé et écarté (2026-12-08)
+
+Base `cb99e95`, branche `claude/nifty-bohr-52w75i`. Fiche : [docs/engine/low-resource/09-memoire-et-style-bd.md § 7 quater](engine/low-resource/09-memoire-et-style-bd.md), [ADR 0136](adr/0136-aplats-lus-dans-le-flottant.md). Deux pistes retenues par l'auteur pour alléger la lumière sans réduire la qualité.
+
+**État : LX-20 implémenté, testé (unitaire et navigateur), mesuré en rendu logiciel, non qualifié sur matériel. LX-21 mesuré puis retiré du code.**
+
+- **LX-20** (`rendering/bd-tones.ts`) : le shader des aplats ne calcule plus ni logarithme ni puissance. Il lit la mantisse de la lumière dans les bits du flottant (`floatBitsToInt`, WebGL 2) et en tire le facteur du ton. Mêmes tons, même bord, même part d'aplat.
+- **LX-21, écarté** : éclairage sans reflet pour les lampes dynamiques sur les matériaux rugueux. Le reflet retiré se voit sous le soleil (jusqu'à 63/255) et le gain n'existe que là ; rien dans les salles de la campagne, qui n'ont ni soleil ni lampe à ombre. Le code dépassait en outre le plafond du jeu de 0,2 ko. Retiré ; mesures gardées.
+- **Enrobage commun** (`rendering/shader-patch.ts`) : les trois correctifs de matériau (lampes fixes, masque de salle, aplats) partagent `patchShader`. Le masque de salle contrôle maintenant sa ligne d'ancrage de Three.js.
+- **Mesures** (1280 × 720, rendu logiciel, résolution fixe, passes alternées de l'ancienne et de la nouvelle construction) :
+  - LX-20, cadence (`data/render-bench-t-*.json`) : Normal 13,40 → 14,75 images par seconde (**+10,1 %** ; B03 +11,8 %, B04 +10,2 %, B05 +8,2 %) ; Qualité 9,34 → 10,06 (**+7,7 %** ; B01 +5,6 %, B03 +5,0 %, B04 +10,3 %, B06 +8,7 %). Chaque passe « après » dépasse chaque passe « avant » ;
+  - LX-20, image : 2,2 à 4,0 % des pixels diffèrent, de 4/255 au plus, dans quatre scènes ;
+  - LX-21 (`data/matte-light-trial.json`, `data/render-bench-m-*.json`), lampe allumée, robot qui tourne : plateformes (soleil) 14,2 → 15,8 (+11 %), lumières (lampe à ombre) 14,2 → 15,1 (+6 %), réveil (lampe du robot seule) 15,5 → 15,6 ; image : 34,5 % des pixels au-dessus de 2/255 et 3,1 % au-dessus de 8/255 sous le soleil ;
+  - JavaScript initial du jeu : 404,0 ko gz, plafond 404 ko : **aucune marge**.
+- **Vérifications** (Node v22.23.5, état final) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 239 fichiers, 3 321 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 511 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`) : 310 tests réussis sur 310 en 21,8 min.
+- **Limites** : rendu logiciel seulement ; les valeurs absolues du banc sont plus basses que la veille (machine plus chargée), seule la comparaison alternée compte ; la lecture des bits d'un flottant n'est essayée que sur Chromium en rendu logiciel (WebGL 2 garantit la précision haute en fragment, mais aucun pilote réel n'a été vu) ; variante stricte de LX-21 (rugosité ≥ 0,8) : image mesurée, cadence non mesurée.
+- **Constats non traités** : les passes d'ombre ne coûtent rien de mesurable (une carte n'est redessinée que lorsqu'un objet bouge) ; les scènes à soleil du Lab sont le pire cas de lumière, pas la campagne ; au repos, quand seul un ascenseur bouge, la vue ne dessine qu'environ 8 images par seconde (non étudié).
+- **Prochaines tâches** : décision de l'auteur sur le soleil par défaut (schéma et modèles de salle du Studio) et sur les lampes « trace » ; LX-17, LX-18 ; redessin d'ombre par lampe et cadrage de l'ombre du soleil sur la salle du robot (à qualifier sur matériel) ; qualification sur matériel (LX-08) ; tout ajout de code au jeu demande un allègement ou un ADR de budget.
+
+## LX-15, LX-16, LX-19 : résolution adaptative par défaut, ombres franches, aplats des murs (2026-12-07)
+
+Base `3126b55`, branche `claude/nifty-bohr-52w75i`. Fiche : [docs/engine/low-resource/09-memoire-et-style-bd.md § 7 ter](engine/low-resource/09-memoire-et-style-bd.md), [ADR 0135](adr/0135-style-bd-nettete-ombres-aplats.md). Décisions de l'auteur du 2026-12-07 sur les quatre questions de la fiche 09 § 9.
+
+**État : implémenté, testé (unitaire et navigateur), mesuré en rendu logiciel. Non qualifié sur matériel. LX-16 est à l'essai : l'auteur se réserve d'y revenir.**
+
+- **LX-15** (`apps/layout.ts`, `core/resolution-governor.ts`, `apps/session.ts`, `apps/player.ts`) : résolution adaptative activée tant que le joueur ne l'a pas décochée. Plancher absolu : jamais sous la moitié des pixels de l'écran par axe, Économique compris (32 % avant). Au premier lancement, le profil n'est jugé qu'une fois la résolution au plancher.
+- **LX-16** (`core/graphics-profiles.ts`, `content/engine-settings.ts`) : ombres franches dans tous les profils quand le niveau laisse le choix ; cartes d'ombre de 512 en Normal (1024 gardé en Qualité).
+- **LX-19** (`rendering/surfaces/library.ts`, `rendering/bd-tones.ts`) : murs, sols et plafonds reçoivent les aplats ; seuil de division abaissé pour que le bord d'un aplat ne suive plus le grain d'une texture sombre.
+- **Reflets d'environnement** du profil Qualité : gardés, aucun changement.
+- **Mesures** (1280 × 720, rendu logiciel) :
+  - mémoire graphique en Normal (`data/memory-census-lx16.json`) : laboratoire 24,7 → 13,4 Mo, lumières 15,3 → 11,5 Mo, plateformes 13,2 → 9,4 Mo ; réveil inchangé ;
+  - cadence à résolution fixe, passes alternées de l'ancienne et de la nouvelle construction : Normal 18,1 → 17,7 images par seconde (−2,0 %, à peine hors du bruit) ; Qualité 11,4 → 12,1 (+5,8 %) ;
+  - **coût des aplats des murs et sols** : −5 à −7 % là où aucune ombre n'est en jeu (Qualité, B01, B03, B06) ; les ombres franches rendent +11 à +26 % là où une lampe projette (B02, B04, B05) ;
+  - résolution adaptative en Normal : 17,7 → 18,8 images par seconde, descente comprise ; B04 15,2 → 18,3 à l'échelle 0,75 ; aucune baisse là où la cadence tient ;
+  - JavaScript initial du jeu : 403,9 ko gz, inchangé, plafond 404 ko.
+- **Outils** : `render-bench.mjs --dist` (alterner deux constructions) ; `tools/engine-audit/fixed-resolution.mjs`, branché dans treize outils de mesure, et `storageState` de `playwright.config.ts` : mesures et tests dessinent à la résolution du profil.
+- **Effet pour un auteur** : la « mémoire graphique estimée » d'un niveau baisse en Normal (cartes de 512) ; l'aide de l'onglet « Moteur & performances » décrit les nouveaux défauts. Un niveau à très petits signes peut toujours interdire la résolution adaptative.
+- **Vérifications** (Node v22.23.5, état final) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 239 fichiers, 3 320 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 510 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`) : 309 tests réussis et 1 échec en 20,6 min. L’échec : `game-export.spec.ts` (le robot n’atteint pas son point de passage dans le délai, conduite en temps réel). Rejoué seul deux fois avec `demos.spec.ts` : 6 réussis sur 6. Sensible à la charge de la machine ; à surveiller, car les aplats des murs ajoutent du calcul par image.
+- **Limites** : rendu logiciel seulement, où le calcul par pixel pèse plus que sur une carte graphique ; une seule passe pour la résolution adaptative ; lisibilité des indices au plancher de 50 % non mesurée par un test (le plancher absolu et l'interdiction par niveau sont les garde-fous) ; les ombres franches et les cartes de 512 valent aussi quand le joueur coupe le mode BD.
+- **Prochaines tâches** : avis de l'auteur après essai sur LX-16 ; LX-17 (canevas 2D rendus après l'envoi), LX-18 (hygiène par image) ; qualification sur matériel (LX-08) ; le prochain ajout de code au jeu demandera un allègement ou un ADR de budget.
+
+## LX-13 et LX-14 : cartes d'ombre allégées, estimation corrigée (2026-12-07)
+
+Base `0867b5b`, branche `claude/nifty-bohr-52w75i`. Fiche : [docs/engine/low-resource/09-memoire-et-style-bd.md § 7 bis](engine/low-resource/09-memoire-et-style-bd.md), [ADR 0134](adr/0134-cartes-d-ombre-creees-par-le-moteur.md).
+
+**État : implémenté, testé (unitaire et navigateur), mesuré en rendu logiciel. Non qualifié sur matériel, non essayé sur Firefox.**
+
+- **LX-13** (`src/rendering/shadow-target.ts`, appelé par `view.ts`) : le moteur crée la cible de chaque carte d'ombre avant Three.js, avec une couleur d'un octet par texel au lieu de quatre. Profondeur et filtrage inchangés.
+- **LX-14** (`core/graphics-profiles.ts`, `rendering/texture-memory.ts`, `content/resources/analysis.ts`) : une carte d'ombre compte 5 octets par texel, six faces pour une lampe ponctuelle, 512² pour la lampe du robot ; une lampe cachée qui n'a jamais projeté ne compte plus.
+- **Mesures** (1280 × 720, Normal, `data/memory-census-lx13.json`) :
+  - mémoire graphique : laboratoire 33,7 → 24,7 Mo, lumières 18,3 → 15,3 Mo, plateformes 16,2 → 13,2 Mo ; réveil inchangé (aucune carte allouée) ;
+  - image : 0 pixel différent sur 758 910 dans quatre scènes (lampes ponctuelles, projecteur, lampe seule, sans ombre) ;
+  - JavaScript initial du jeu : 403,5 → 403,9 ko gz, plafond 404 ko (ADR 0128) : **il reste 0,1 ko de marge**.
+- **Défaut rencontré pendant l'étude** : sans mise à jour de la projection de la caméra d'ombre, les ombres des lampes ponctuelles changeaient (66 % des pixels). Three.js ne la fait qu'en créant la carte lui-même ; le module la fait à sa place, un test le couvre.
+- **Effet pour un auteur** : la « mémoire graphique estimée » d'un niveau à lampes ponctuelles monte (2 → 7,5 Mo par lampe en Normal) sans que le niveau ait changé. Aucun seuil modifié.
+- **Vérifications** (Node v22.23.5, état final) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 239 fichiers, 3 317 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 510 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`) : 308 tests réussis en 19,8 min, dont les 2 des cartes d’ombre.
+- **Limites** : dépend du champ `shadow.map` de Three.js r187 (test de garde sur le texte de `WebGLShadowMap.js`) ; profondeur 16 bits non retenue (à qualifier sur matériel) ; octets demandés au pilote, non mémoire réellement tenue.
+- **Prochaines tâches** : avis de l'auteur sur l'échelle de rendu, les ombres franches, les aplats des murs (fiche 09 § 9) ; le prochain ajout de code au jeu demandera un allègement ou un ADR de budget.
+
+## Étude : mémoire, calcul et style BD (2026-12-07)
+
+Base `3078b73` (`main`), branche `claude/nifty-bohr-52w75i`. Fiche : [docs/engine/low-resource/09-memoire-et-style-bd.md](engine/low-resource/09-memoire-et-style-bd.md).
+
+**État : étude et outils de mesure. Aucun fichier de `src/` modifié ; variantes mesurées avec un correctif provisoire, retiré et gardé dans `docs/engine/low-resource/data/essais-09.patch`. Rendu logiciel seulement : rien n'est qualifié sur matériel ni mesuré sur Firefox.**
+
+- **Livrés** : `tools/engine-audit/memory-census.mjs` (mémoire réellement allouée, lue sur les appels WebGL), `tools/engine-audit/lowres-save-bench.test.ts`, option `--query` de `render-bench.mjs`, fiche 09, données brutes.
+- **Mesures** (1280 × 720, mode BD) :
+  - mémoire graphique d'une scène : 4,8 à 9,4 Mo en Éco, 8,5 à 33,7 Mo en Normal, 12,5 à 37,7 Mo en Qualité ; tas JavaScript 11,1 à 12,5 Mo ;
+  - page du jeu, campagne de 7 salles chargée : 10,3 Mo de mémoire graphique, 11,0 Mo de tas ;
+  - chaque carte d'ombre porte une image de couleur jamais lue : 8 Mo pour une carte de 1024², 12 Mo pour une lampe ponctuelle ;
+  - variante « couleur d'un octet » : laboratoire 27,0 → 18,0 Mo de textures, image identique au pixel ;
+  - échelle de rendu 0,8 en Normal : 17,7 → 19,9 images par seconde en moyenne sur B01 à B06 (plafond de 20 atteint) ;
+  - matériau sans reflet spéculaire : +2,2 %, dans le bruit ;
+  - vérification de sauvegarde : 0,073 ms, deux fois par seconde ; repos : 8,9 à 10,7 ms de script par seconde.
+- **Constat** : `estimateTextureMemory` et le Resource Monitor sous-estiment les cartes d'ombre de 2 fois (projecteur, soleil) à 6 fois (lampe ponctuelle).
+- **Corrige l'étude précédente** : charger les salles à l'approche (LX-10) ne rend pas de mémoire vive ; l'instantané de campagne toutes les 500 ms n'est pas un coût à traiter.
+- **Essai non concluant** : réduire l'environnement de reflets du profil Qualité (4 Mo) ; la taille demandée n'a pas changé l'allocation.
+- **Vérifications** (Node v22.23.5) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 238 fichiers, 3 312 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis (code du jeu inchangé) ;
+  - tests navigateur : non relancés (aucun fichier de `src/` modifié).
+- **Limites** : banc plafonné à 20 images par seconde ; passes courtes, écart de 10 % entre deux passes d'un même cas ; mémoire relevée robot immobile, lampes éteintes dans plusieurs scènes ; pic d'une transition non mesuré.
+- **Prochaines tâches** : LX-13 (cartes d'ombre allégées) et LX-14 (estimation corrigée) ; avis de l'auteur sur l'échelle de rendu, les ombres franches, les aplats des murs (fiche 09 § 9).
 
 ## Diagnostic physique : le bouton de « Mesures » reste en place pendant que les mesures arrivent (2026-12-08)
 

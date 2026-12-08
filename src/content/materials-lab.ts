@@ -24,7 +24,8 @@ export function materialsRoom(): Room {
     ...shell,
     spawn: [0, 0, 1.6],
     // Soft environment reflections: the polished metal block and the glossy tiles mirror the room.
-    lighting: { ambient: 0.75, reflections: 0.6, ground: '#5a4a3c' },
+    // The sun stays here: finishes are read by the highlight of a light that has one.
+    lighting: { ambient: 0.75, sun: true, reflections: 0.6, ground: '#5a4a3c' },
     entities: [
       ...shell.entities.map(entity => {
         const { finish: _finish, ...rest } = entity;

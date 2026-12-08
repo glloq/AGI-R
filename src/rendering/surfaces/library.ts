@@ -2,6 +2,7 @@ import { MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Texture } from 't
 import { finishDefaults, surfaceMaterials, type ProceduralMaterialId } from '../../content/surface-materials';
 import { paintMissing, paintSurface } from './procedural';
 import { parseMaterialKey } from './geometry';
+import { patchTones } from '../bd-tones';
 
 /** Supplies imported textures (E4). Returning undefined keeps the visible fallback. */
 export type TextureSource = (id: string) => Promise<CanvasImageSource | undefined>;
@@ -35,6 +36,8 @@ export class SurfaceLibrary {
       ...(emission ? { emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: emission } : {}),
     });
     material.name = `surface:${key}`;
+    // Flat tones of the comic look on walls, floors and ceilings, like on the objects (ADR 0135).
+    patchTones(material);
     this.materials.set(key, material);
     return material;
   }

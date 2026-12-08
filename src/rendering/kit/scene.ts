@@ -163,7 +163,7 @@ export class KitLibrary {
 
   /** Surface materials (walls, floors, ceilings…); created on first use, owned by this library. */
   constructor(private surfaceLibrary?: SurfaceLibrary) {
-    // Flat tones of the comic look on the bodies of the kit (not on the room shell, screens or glows).
+    // Flat tones of the comic look on the bodies of the kit (the surfaces get theirs in SurfaceLibrary; not screens or glows).
     patchTones(this.bodyMaterial);
     if (surfaceLibrary) this.owned.add(surfaceLibrary);
   }

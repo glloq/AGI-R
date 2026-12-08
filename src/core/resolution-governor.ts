@@ -30,6 +30,14 @@ export const GOVERNOR_DEFAULTS: GovernorOptions = {
   min: 0.5, step: 0.125, tolerance: 0.9, lowerAfter: 1500, raiseAfter: 8000, raiseMax: 120_000, settle: 750,
 };
 
+/**
+ * Lowest factor for a profile that draws `scale` of the screen pixels (per axis): the view never
+ * goes under `min` of the screen itself. « Économique » (0.65) may thus give 23 % away, not half
+ * of what it has left: on by default (ADR 0135), the option must not blur a clue on the slowest
+ * machines.
+ */
+export const floorFor = (scale: number, min = GOVERNOR_DEFAULTS.min) => Math.min(1, min / scale);
+
 /** Milliseconds between two frames beyond which the view was stopped, not slow. */
 const PAUSE = 1500;
 
@@ -44,15 +52,26 @@ export class ResolutionGovernor {
   private readonly options: GovernorOptions;
   /** Changes since the start (diagnostic). */
   changes = 0;
+  /**
+   * Lowest factor allowed now: `options.min` unless the session raises it for a profile that
+   * already draws fewer pixels (`floorFor`).
+   */
+  min: number;
 
   constructor(options: Partial<GovernorOptions> = {}) {
     this.options = { ...GOVERNOR_DEFAULTS, ...options };
     this.wait = this.options.raiseAfter;
+    this.min = this.options.min;
   }
 
   /** Share of the profile's resolution to draw at, between `min` and 1. */
   get factor() {
     return this.current;
+  }
+
+  /** Nothing left to give: the factor is at its lowest. */
+  get floor() {
+    return this.current <= this.min;
   }
 
   /** Back to the full resolution (new room, new profile, option switched off). */
@@ -74,7 +93,8 @@ export class ResolutionGovernor {
    * `rate` images per second. Returns the factor to use from the next frame on.
    */
   sample(interval: number, rate: number): number {
-    const { min, step, tolerance, lowerAfter, raiseMax } = this.options;
+    const { step, tolerance, lowerAfter, raiseMax } = this.options;
+    const min = this.min;
     const period = 1000 / rate;
     // A pause (tab hidden, room load) is not a rate: start over. A frame of half a second is one.
     if (!(interval > 0) || interval > PAUSE) {

@@ -8,7 +8,7 @@ import { positionsOfDetents } from './positions';
  * cylindrical lens works on the photo projector. Each scene opens a door when it is solved.
  */
 
-const dim = { ambient: 0.55, ambientColor: '#d8e8ff', sun: true, key: { intensity: 0.7, color: '#fff1db', azimuth: -38.7, elevation: 51.3 } };
+const dim = { ambient: 0.55, ambientColor: '#d8e8ff', sun: false, fill: { intensity: 0.32, color: '#fff1db', azimuth: 15, elevation: 35 } };
 const HEIGHT = 0.5;
 
 const part = (id: string, label: string, position: Entity['position'], size: Entity['size'], color: string, solid: boolean, mechanism?: Entity['mechanism']) =>

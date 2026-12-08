@@ -13,7 +13,7 @@ export const photoRoom = () => insertPrefab(
 );
 
 /** Dim room: projected light reveals the secret better when the ambient light stays low. */
-const dim = { ambient: 0.5, ambientColor: '#e8f8ff', sun: true, key: { intensity: 0.8, color: '#fff1db', azimuth: -38.7, elevation: 51.3 } };
+const dim = { ambient: 0.5, ambientColor: '#e8f8ff', sun: false, fill: { intensity: 0.36, color: '#fff1db', azimuth: 15, elevation: 35 } };
 
 export const moireRoom = () => insertPrefab(
   { ...createClosedRoom('moire-lab', 'Moiré en deux trames', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 0.8], lighting: dim },

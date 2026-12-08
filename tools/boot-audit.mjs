@@ -1,4 +1,5 @@
 import { chromium } from '@playwright/test';
+import { fixedResolution } from './engine-audit/fixed-resolution.mjs';
 
 /**
  * Boot audit of a page (docs/32): time until the boot screen hides, time of the next frame,
@@ -13,6 +14,7 @@ const browser = await chromium.launch({
   executablePath: process.env.AGI_R_CHROMIUM || undefined,
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
+fixedResolution(browser);
 const samples = [];
 try {
   for (let run = 0; run < runs; run++) {

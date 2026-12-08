@@ -439,3 +439,36 @@ export async function switchMode(page: Page) {
     }
   }
 }
+
+/**
+ * A machine too slow for its profile, on any runner: once `slowDrawing(page, ms)` is called,
+ * every image drawn holds the page for at least `ms`. Without it the verdict depended on the
+ * speed of the machine that plays the test (software rendering holds « Normal » on a fast
+ * runner, and nothing is to be changed there). An image is a burst of draw calls: the first call
+ * after a silence of 8 ms starts one. The hook is installed before the page loads and does
+ * nothing until then, so the room loads at its own speed.
+ */
+type Slowed = Window & { __slowDrawing?: number };
+export function installSlowDrawing(page: Page) {
+  return page.addInitScript(() => {
+    let last = 0;
+    const gl = WebGL2RenderingContext.prototype as unknown as Record<string, (...rest: unknown[]) => unknown>;
+    for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+      const draw = gl[name]!;
+      gl[name] = function (this: unknown, ...rest) {
+        const least = (window as Slowed).__slowDrawing ?? 0;
+        const start = performance.now();
+        while (least && start - last > 8 && performance.now() - start < least) { /* busy, like a slow renderer */ }
+        last = performance.now();
+        return draw.apply(this, rest);
+      };
+    }
+  });
+}
+export const slowDrawing = (page: Page, ms: number) => page.evaluate(least => { (window as Slowed).__slowDrawing = least; }, ms);
+
+/**
+ * The storage of a first visit: the suite otherwise starts every page with the adaptive resolution
+ * switched off (playwright.config.ts), so that an image never depends on the speed of the runner.
+ */
+export const FIRST_VISIT = { cookies: [], origins: [] };
