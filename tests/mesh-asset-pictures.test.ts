@@ -42,6 +42,8 @@ describe('panneaux image ou texte', () => {
     model.setPicture(model.asset.materials.length - 1, { kind: 'image', texture: TEX, density: 'fine' });
     expect(model.asset.materials.at(-1)!.picture).toEqual({ kind: 'image', texture: TEX, density: 'fine' });
     expect(meshAssetSchema.parse(JSON.parse(JSON.stringify(model.asset))).materials.at(-1)!.picture?.kind).toBe('image');
+    model.setPicture(model.asset.materials.length - 1, { kind: 'image', texture: 'img-poster-agir-logique' });
+    expect(model.asset.materials.at(-1)!.picture?.kind).toBe('image');
     model.setPicture(model.asset.materials.length - 1, undefined);
     expect(model.asset.materials.at(-1)!.picture).toBeUndefined();
     expect(MESH_ASSET_VERSION).toBe(7);

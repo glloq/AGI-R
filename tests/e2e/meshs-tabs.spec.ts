@@ -32,6 +32,8 @@ test('Meshs : deux assets en onglets, type affiché, fermeture d’un onglet mod
   await expect(tabs(page).nth(1)).toHaveAttribute('aria-selected', 'true');
   await expect(status(page)).toHaveAttribute('data-triangles', '0');
   await page.locator('[data-mesh-primitive="cone"]').dblclick();
+  // The status line is redrawn after the click: read it once the cone is counted.
+  await expect(status(page)).not.toHaveAttribute('data-triangles', '0');
   const cone = await status(page).getAttribute('data-triangles');
   await tabs(page).first().click();
   await expect(tabs(page).first()).toHaveAttribute('aria-selected', 'true');

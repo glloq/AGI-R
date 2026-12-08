@@ -13,7 +13,7 @@ export function pickImage(host: HTMLElement): Promise<PickedImage | undefined> {
   const dialog = h('dialog', { className: 'mesh-ask mesh-pick-image' });
   dialog.dataset.meshPickImage = '';
   const grid = h('div', { className: 'mesh-pick-grid' });
-  const note = h('p', { textContent: 'Choisissez une image du Lab ou importez-en une (PNG, JPEG ou WebP). Elle sera réduite à la taille du panneau en jeu.' });
+  const note = h('p', { textContent: 'Choisissez une affiche du jeu, une image du Lab, ou importez-en une (PNG, JPEG ou WebP). Elle sera réduite à la taille du panneau en jeu.' });
   const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
   file.dataset.meshPickFile = '';
   file.hidden = true;
@@ -39,6 +39,19 @@ export function pickImage(host: HTMLElement): Promise<PickedImage | undefined> {
     host.append(dialog);
     dialog.showModal();
     importButton.focus();
+    // The game's posters first (shipped with the game, nothing to import), then the Lab's images.
+    void import('../../content/poster-library').then(({ posters, posterUrl }) => {
+      const box = h('div', { className: 'mesh-pick-grid' });
+      box.dataset.meshPickPosters = '';
+      for (const poster of posters) {
+        const control = h('button', { type: 'button', className: 'mesh-pick-item', title: `${poster.label} — ${poster.width} × ${poster.height} px` },
+          h('img', { src: posterUrl(poster.id) ?? '', alt: '', width: 64, height: 64, loading: 'lazy' }), h('span', { textContent: poster.label.replace(/^Affiche (AGI-R )?/, '') }));
+        control.dataset.meshPickTexture = poster.id;
+        control.onclick = () => { answer = { id: poster.id, label: poster.label.replace(/^Affiche (AGI-R )?« (.*) »$/, '$2'), width: poster.width, height: poster.height }; dialog.close(); };
+        box.append(control);
+      }
+      grid.before(h('strong', { textContent: 'Affiches du jeu' }), box, h('strong', { textContent: 'Images du Lab' }));
+    });
     void listTextures().then(textures => {
       if (!textures.length) grid.append(h('small', { textContent: 'Aucune image dans ce navigateur pour l’instant.' }));
       for (const texture of textures) {

@@ -8,7 +8,8 @@ Branche `claude/project-thread-4ocmgm`. [docs/59 § 7 bis](59-onglet-meshs.md), 
 
 - Schéma des assets Meshs v7 : `picture` d'un matériau (image `tex-…` ou texte court, netteté). Migration v6 → v7 sans donnée.
 - Panneaux depuis la bibliothèque ; texte, encre, image et netteté dans Apparence ; images dessinées à leur taille en jeu (mesure × px/m, 16–1 024 px, jamais agrandies), écrites dans le GLB publié en WebP (image) ou PNG (texte) ; jauge « Images » dans le coût.
-- Tests : unitaires en entier (270 fichiers) ; `tests/mesh-asset-pictures.test.ts` (6) ; navigateur ciblé : `meshs-panneaux.spec.ts` et les autres `*mesh*.spec.ts` (voisins : schéma, vue, publication, bibliothèque, Apparence).
+- Affiches de greg (docs/59 § 7 ter) : 60 PNG (20,3 Mio) → WebP 512 px max, qualité 85 (2,2 Mio), chargés à la demande (`img-poster-…`), proposés dans Construire et dans les panneaux Meshs. Budget du jeu inchangé : 411,8 ko.
+- Tests : unitaires en entier (270 fichiers) ; `tests/mesh-asset-pictures.test.ts` (6), `tests/poster-library.test.ts` (2) ; navigateur ciblé : `meshs-panneaux.spec.ts` et les autres `*mesh*.spec.ts` (voisins : schéma, vue, publication, bibliothèque, Apparence).
 
 ## Lots MR-4 et MR-5 : bibliothèque et coût de l'asset dans Meshs (2026-12-08)
 

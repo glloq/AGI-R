@@ -249,3 +249,5 @@
 .mesh-pick-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mesh-panel-text { width: 100%; min-height: 3.2em; resize: vertical; font: inherit; }
 .mesh-panel-box { display: grid; gap: 4px; margin: 6px 0; padding: 6px; border: 1px dashed #4f8f80; border-radius: 6px; }
+.mesh-pick-image { max-height: 90vh; overflow: auto; }
+.mesh-pick-image > strong { display: block; margin: 4px 0; font-size: .78rem; }

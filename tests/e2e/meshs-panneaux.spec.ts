@@ -65,3 +65,21 @@ test('Meshs › Panneaux : texte et image à la taille en jeu, publiés dans le 
   expect(extensions).toContain('image/webp');
   expect(extensions).toContain('image/png');
 });
+
+test('Meshs › Panneaux : une affiche du jeu, sans import, à sa taille en jeu', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=studio&scene=reveil&edit=1&atelier=meshs');
+  await page.locator('[data-mesh-welcome-close]').click();
+  await page.locator('[data-mesh-search]').fill('panneau image');
+  await page.locator('[data-mesh-results] [data-mesh-panel="image"]').click();
+  const poster = page.locator('[data-mesh-pick-posters] [data-mesh-pick-texture="img-poster-agir-logique"]');
+  await expect(poster).toBeVisible();
+  // The thumbnail is the game's own file, loaded on demand.
+  await expect(poster.locator('img')).toHaveJSProperty('complete', true);
+  expect(await poster.locator('img').evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await poster.click();
+  await expect(page.locator('[data-mesh-message]')).toContainText('Panneau logique');
+  await page.locator('[data-mesh-mode="paint"]').click();
+  // 1 m wide, 256 px/m, never beyond the poster's own pixels.
+  await expect(page.locator('[data-mesh-panel="1"] [data-mesh-panel-size]')).toHaveAttribute('data-mesh-panel-size', /^25[0-6]x25[0-6]$/);
+});

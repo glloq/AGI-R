@@ -4,6 +4,7 @@ import type { AssetMaterial, AssetResolver, MeshAsset } from '../../content/mesh
 import type { PictureMaps } from '../../rendering/mesh-asset/three-asset';
 import { textureImage } from '../../loading/texture-store';
 import { shrink } from '../../loading/game-images';
+import { POSTER_ID } from '../../content/surface-materials';
 
 /**
  * Panneaux image ou texte (lot MR-6, docs/59 § 10): the pictures drawn at the size the game shows
@@ -20,7 +21,7 @@ const sourceSizes = new Map<string, readonly [number, number]>();
 const sourceOf = (id: string) => {
   let found = sources.get(id);
   if (!found) {
-    found = textureImage(id).then(canvas => { if (canvas) sourceSizes.set(id, [canvas.width, canvas.height]); return canvas; }, () => undefined);
+    found = (POSTER_ID.test(id) ? import('../../loading/pictures').then(module => module.pictureImage(id)) : textureImage(id)).then(canvas => { if (canvas) sourceSizes.set(id, [canvas.width, canvas.height]); return canvas; }, () => undefined);
     sources.set(id, found);
   }
   return found;

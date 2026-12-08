@@ -102,6 +102,15 @@ Tests : `tests/mesh-editor-cost.test.ts` (3) ; navigateur `meshs-cout.spec.ts`.
 
 Tests : `tests/mesh-asset-pictures.test.ts` (6) ; navigateur `meshs-panneaux.spec.ts` (texte, netteté, import d'une image, publication : WebP et PNG dans le GLB).
 
+## 7 ter. Affiches du jeu (images déposées par greg)
+
+- greg a déposé 61 PNG (« poster … », 20,3 Mio) dans `src/content/images` (commit f8779dd), à contrôler, mettre à une taille optimale et convertir.
+- Contrôle : 60 images distinctes (« ordre » est le même fichier qu'« équilibre », gardé une fois), 218 à 390 px de large sauf « sourir » (1 122 × 1 402 px). Les PNG pesaient 140 à 570 Kio pour ~360 px : des illustrations à grain, mal servies par le PNG.
+- Conversion (`tools/optimize-posters.py`, outil d'auteur) : 512 px au plus sur le grand côté, alpha retiré quand il est partout opaque, **WebP qualité 85** : **2,2 Mio** pour les 60 (37 Kio en moyenne), sans écart visible côte à côte. Le WebP sans perte donnait 11,7 Mio, le PNG optimisé 16,3 Mio. Les PNG d'origine restent dans l'historique git.
+- `src/content/images/posters.json` + `content/poster-library.ts` : identifiants `img-poster-…`, libellés « Affiche AGI-R « … » ». La liste et les fichiers se chargent **à la demande** : le premier chargement du jeu ne change pas (411,8 ko). Une salle peut nommer une affiche (décalque, panneau), le Lab les propose dans les choix d'images de Construire et dans « Panneau image » de Meshs (rubrique « Affiches du jeu »). Une affiche est réduite encore à la publication d'un asset Meshs selon la taille du panneau.
+
+Tests : `tests/poster-library.test.ts` (fichier, taille réelle du WebP, poids, pas de fichier hors liste).
+
 ## 8. Limites connues
 
 - Fenêtre selon le type partielle : tous les modes restent montrés (§ 9.2).
@@ -148,3 +157,4 @@ Tests : `tests/mesh-asset-pictures.test.ts` (6) ; navigateur `meshs-panneaux.spe
 2. Un panneau est une seule face (visible d'un côté). Voulez-vous un panneau épais (plaque avec un dos) en plus ?
 3. Le texte : une police, centrée, à la plus grande taille qui tient. Faut-il choisir l'alignement, la police (machine, manuscrite) ou un cadre ?
 4. Les budgets de la jauge « Images » par type vous paraissent-ils justes ?
+5. Affiches : les libellés reprennent tes noms de fichiers (« sourir », « donees », « interupteurs ») ; je les corrige ? Faut-il les ranger par série (AGI-R, style, rouge, jaune) dans les choix d'images ?

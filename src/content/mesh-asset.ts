@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
 import { MODEL_ID, MODEL_LIMITS, modelRoles, positionsSchema } from './model-manifest';
-import { TEXTURE_ID } from './surface-materials';
+import { POSTER_ID, TEXTURE_ID } from './surface-materials';
 import { bounds as meshBounds, type EditableMesh, type Vec3 } from '../geometry/mesh';
 import { applyMatrix, joinMeshes } from '../geometry/operations';
 import { triangleCount } from '../geometry/triangulate';
@@ -106,12 +106,13 @@ export const assetMaterialSchema = z.strictObject({
   emissive: z.optional(rgb),
   doubleSided: z.optional(z.literal(true)),
   /**
-   * Panneau (version 7, docs/59 § 10): an image of the Lab's texture store or a short text, drawn
+   * Panneau (version 7, docs/59 § 10): an image of the Lab's texture store or a poster of the
+   * game (`img-poster-…`), or a short text, drawn
    * on the zone's faces through their UVs at the size the game shows it (`density`, pixels per
    * metre: see `mesh-asset-pictures`). A text is written in `ink` on the material's colour.
    */
   picture: z.optional(z.union([
-    z.strictObject({ kind: z.literal('image'), texture: z.string().check(z.regex(TEXTURE_ID)), density: z.optional(z.enum(['light', 'normal', 'fine'])) }),
+    z.strictObject({ kind: z.literal('image'), texture: z.string().check(z.refine(id => TEXTURE_ID.test(id) || POSTER_ID.test(id), 'Image du Lab (tex-…) ou affiche du jeu (img-poster-…).')), density: z.optional(z.enum(['light', 'normal', 'fine'])) }),
     z.strictObject({ kind: z.literal('text'), text: text(1, 120), ink: rgb, density: z.optional(z.enum(['light', 'normal', 'fine'])) }),
   ])),
 });

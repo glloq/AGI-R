@@ -55,6 +55,13 @@ export const TEXTURE_ID = /^tex-[0-9a-f]{16}$/;
 /** Images bundled with the game (src/content/images/library.json): `img-` and a readable name. */
 export const IMAGE_ID = /^img-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/**
+ * Affiches du jeu (src/content/images/posters.json): bundled images loaded on demand, so their
+ * list is not in the game's first load; a room naming one that does not exist shows the visible
+ * fallback, and the Lab only offers those that exist.
+ */
+export const POSTER_ID = /^img-poster-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 /** A picture reference: an imported texture (browser store) or a bundled image. */
 export function isPictureId(id: string) {
   return TEXTURE_ID.test(id) || (IMAGE_ID.test(id) && id.length <= 48);
