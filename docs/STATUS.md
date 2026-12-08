@@ -57,6 +57,22 @@ Branche `claude/project-thread-hg0dmk`. [docs/58 § C1](58-onglet-construire.md)
 - **« Apparence »** retirée pour les objets (choix du concepteur) ; murs, sols, plafonds et volumes de construction la gardent ; contenu des affichages dans « Fonctionnement » ; variante du kit sous le bouton Meshs.
 - **Vérifications** : `npm run typecheck`, `npm run lint` réussis ; `npx vitest run tests/inspector-profile.test.ts` 12 réussis ; navigateur ciblé : `construire-inspecteur.spec.ts`, `agir-studio.spec.ts` (47 tests avec `imported-models`, `mesh-config`, `texture-webp`), mis à jour pour les 3 tests qui lisaient « Apparence » sur un objet, puis relancés : réussis. Suite complète : voir la fusion sur `main`.
 - **Limites** : la copie du kit a la taille du kit, pas celle de l'objet (l'objet garde sa taille, le modèle s'y adapte) ; un objet sans élément du kit propre ouvre le bloc par défaut de son mécanisme.
+## Plan 2D : hauteur intérieure des conduits (lot PL-10b-1, schéma v65) (2026-12-08)
+
+Branche `claude/project-thread-hjje55`, base `main` `921926b`, puis fusion de `main` `ca1b7e6` (lots C1–C5 de Construire). Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b (étude PL-10b : hauteur, conduit surélevé, plancher surélevé, à la demande du concepteur).
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel. Aucun changement de rendu par image.**
+
+- **Schéma v65** (`toV65` sans changement du document) : `ducts[].height` optionnel, 0,45 (absent : 0,34). Les 18 salles JSON passent en v65, le paquet du jeu est régénéré.
+- **Génération** : parois, toit, trappe, volume et téléportation à la hauteur du conduit. Validation : un passage bas moins haut que le conduit est refusé ; une téléportation entre conduits de hauteurs différentes aussi.
+- **Plan** : choix « Hauteur » dans la barre de l'outil Conduits et dans la barre d'un conduit choisi (`setDuctHeight` : même identifiant, trappes et téléportations gardées, passages bas relevés).
+- **Jeu** : à 45 cm, R-01 debout (38 cm) passe sans se replier ; la vue robot reste tenue dedans.
+- **Budget du jeu** : 411,7 ko gz après fusion de `main`, sous le plafond 412.
+- **Mesure** : pas de nouvelle mesure d'images/s, aucune boucle de rendu ne change (une boîte de toit plus haute).
+- **Vérifications** : VERIF_PL10B1
+- **CI de `main` après PR 16** : `room-recovery.spec.ts:19` a échoué 3 fois sur un job, puis est passé à la relance du job ; il passe en local. Le déploiement Pages a suivi.
+- **Suite** : PL-10b-2 (conduit posé en hauteur, rampes), PL-10b-3 (plancher surélevé, conduit dessous, trappe de plancher), PL-12.
+
 ## Plan 2D : téléportation cachée entre deux conduits (lot PL-11, schéma v64, ADR 0141) ; toit et coins des conduits corrigés (2026-12-08)
 
 Branche `claude/project-thread-hjje55`, base `main` `4a2bf72`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3, [ADR 0141](adr/0141-teleportation-cachee-entre-conduits.md).

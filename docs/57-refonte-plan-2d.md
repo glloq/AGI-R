@@ -76,7 +76,7 @@ Découpage :
 
 | Lot | Contenu |
 |---|---|
-| **PL-10b-1** | Hauteur intérieure par conduit : 34 cm (R-01 replié, défaut) ou 45 cm (R-01 debout passe). Le passage bas du mur suit. Barre du conduit et outil. |
+| **PL-10b-1** | ✅ Livré (schéma v65) : hauteur intérieure par conduit : 34 cm (R-01 replié, défaut) ou 45 cm (R-01 debout passe). Le passage bas du mur suit. Barre du conduit et outil. |
 | **PL-10b-2** | Conduit posé en hauteur (0 à 1 m) : un plancher sous le conduit et une rampe générée à chaque bouche ouverte au sol. |
 | **PL-10b-3** | Plancher surélevé d'une pièce (hauteur réglable), rampe ou escalier généré aux portes vers les pièces plus basses ; un conduit peut passer dessous et déboucher par une **trappe de plancher** (actif `floor-hatch`, ouverte sur un signal), avec une rampe sous la trappe. |
 
