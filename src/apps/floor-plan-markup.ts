@@ -25,7 +25,7 @@ export const TOOLS: Record<Tool, { label: string; key: string; icon: Parameters<
   walls: { label: 'Murs', key: 'M', icon: 'walls', help: 'Clic dans le vide puis à chaque angle : une pièce de toute forme (le premier point ou Entrée la ferme). Clic dans une pièce puis à chaque angle : un mur intérieur (Entrée le valide). D’un mur à l’autre d’une pièce : une cloison qui la divise.' },
   pillar: { label: 'Pilier', key: 'I', icon: 'pillar', help: 'Clic dans une pièce : un pilier du sol au plafond, de la forme choisie, à distance des murs.' },
   door: { label: 'Portes et ouvertures', key: 'O', icon: 'door', help: 'Clic sur un mur : une ouverture du type choisi ; glisser le long du mur : aussi large que le geste. Sur un mur extérieur : une porte (ou une chatière pour le passage bas), fermée tant qu’aucune pièce n’est derrière.' },
-  duct: { label: 'Conduits', key: 'D', icon: 'duct', help: 'Clic dans une pièce puis à chaque angle : un conduit de ventilation au sol (60 × 34 cm), Entrée le valide. Il passe d’une pièce à l’autre par un passage bas, posé tout seul. Trop bas pour R-01 debout : le joueur le replie (mode compact) pour entrer ; dedans, la vue passe par ses yeux.' },
+  duct: { label: 'Conduits', key: 'D', icon: 'duct', help: 'Clic dans une pièce puis à chaque angle : un conduit de ventilation au sol, de 60 cm de large et 34 ou 45 cm de haut, entre deux pièces ou dans une pièce ; Entrée le valide. Il passe d’une pièce à l’autre par un passage bas, posé tout seul. À 34 cm, trop bas pour R-01 debout : le joueur le replie (M) pour entrer ; dedans, la vue passe par ses yeux.' },
   portal: { label: 'Téléportation', key: 'T', icon: 'portal', help: 'Glisser d’un conduit à un autre : R-01 passe de l’un à l’autre sans le voir. Le plan choisit l’endroit (au milieu d’un côté de même longueur entre deux coudes pareils) ; la flèche violette le montre. Choisir la flèche : son sens, son arrivée, Suppr la retire.' },
   lamp: { label: 'Lampes', key: 'L', icon: 'bulb', help: 'Clic dans une pièce : une lampe au plafond, du modèle choisi en image ; clic sur une lampe : la choisir, la glisser ; Suppr la retire. Les lampes générées d’une pièce deviennent les siennes dès qu’on en change une.' },
 };
@@ -73,6 +73,7 @@ export const floorPlanMarkup = `
       <span class="floor-plan-options" data-plan-ductbar role="group" aria-label="Conduit">
         <label class="floor-plan-inline" title="Une trappe fermée au premier point du conduit, qui s’ouvre sur un signal (à câbler dans Automatiser)"><input type="checkbox" data-plan-duct-hatch="0"> Trappe au départ</label>
         <label class="floor-plan-inline" title="Une trappe fermée au dernier point du conduit, qui s’ouvre sur un signal"><input type="checkbox" data-plan-duct-hatch="1"> Trappe à l’arrivée</label>
+        <label class="floor-plan-inline" title="Hauteur intérieure : 34 cm, R-01 doit se replier (M) ; 45 cm, il passe debout">Hauteur <select data-plan-duct-height><option value="0.34">34 cm (replié)</option><option value="0.45">45 cm (debout)</option></select></label>
       </span>
       <span class="floor-plan-options" data-plan-pillarbar>
         <label class="floor-plan-inline">Forme <select data-plan-pillar-shape>${pillarShapeOptions}</select></label>
