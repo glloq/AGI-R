@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Lot TR-1 : points des tracés manipulés en 3D (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. Étude et questions de retour : [docs/60](60-traces-points-3d-et-generations.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Maj en glissant une croix : le point monte ou descend hors de sa surface ; un point en l'air glisse à sa hauteur, Ctrl le repose sur une surface ; « + » bleus au milieu des parties, glissés, ajoutent un point ; flèches et Page↑ Page↓ décalent le point choisi (5 cm, Alt 1 cm) ; axes colorés sur le point choisi.
+- `content/tube-points.ts` (pur) et `tests/tube-points.test.ts` ; test navigateur dans `construire-traces.spec.ts`.
+- docs/60 liste aussi les nouveaux tracés proposés, classés par coût (plinthe, rambarde, cordon, main courante, veilleuses, bandeau LED…), sans les implémenter.
+- **Vérifications** : voir la suite complète avant fusion ci-dessous.
+
 ## Lot MR-6 : panneaux image ou texte dans Meshs (2026-12-08)
 
 Branche `claude/project-thread-4ocmgm`. [docs/59 § 7 bis](59-onglet-meshs.md), ADR 0143.
