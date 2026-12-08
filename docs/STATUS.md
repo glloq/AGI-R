@@ -1,5 +1,22 @@
 # État du prototype AGI-R
 
+## Plan 2D : téléportation cachée entre deux conduits (lot PL-11, schéma v64, ADR 0141) ; toit et coins des conduits corrigés (2026-12-08)
+
+Branche `claude/project-thread-hjje55`, base `main` `4a2bf72`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3, [ADR 0141](adr/0141-teleportation-cachee-entre-conduits.md).
+
+**État : implémenté, testé (unitaire et navigateur), mesuré en rendu logiciel. Non qualifié sur matériel.**
+
+- **Schéma v64** (`toV64` sans changement du document) : `floorPlan.portals` (`from`, `to`, `both`), mécanisme `teleport` (`axis`, `direction`, `target`, `turn`). Les 18 salles JSON passent en v64, le paquet du jeu est régénéré.
+- **Endroit choisi par le plan** (`portalPlacement`, `portalArrow`) : milieu d'un côté de même longueur entre deux coudes pareils ; côtés voisins pareils d'abord, puis le plus court. Validation : paire sans endroit commun refusée avec sa raison ; même sol et mêmes murs autour des deux endroits.
+- **Jeu** (`World.teleport`) : franchir le plan médian dans le bon sens pose R-01 au même endroit relatif de l'autre conduit, tourné avec lui, glissement compris ; rejeu identique. Le volume est invisible en jeu, violet dans l'éditeur.
+- **Plan** : outil **Téléportation** (T), glisser d'un conduit à l'autre ; flèche violette (rouge en tirets si plus rien ne va), choisie à la Main ; sa barre : conduit d'arrivée, « Dans les deux sens », supprimer. Supprimer un conduit retire ses téléportations.
+- **Corrections de PL-10**, trouvées par la comparaison d'images : (1) en mode compact, l'œil restait à la hauteur de repos quand le toit d'un conduit était juste au-dessus, et le toit, vu de l'intérieur, n'était pas dessiné : un cou abaissé abaisse maintenant toujours l'œil (`robotSight`) ; (2) le bord extérieur de chaque coude était ouvert sur 60 cm : les parois d'un côté suivant Z traversent maintenant le carré du coude.
+- **Scène** `?scene=conduits-jumeaux` (« Plan : conduits jumeaux ») : hall et coffre sans porte, deux conduits pareils à la même place dans deux pièces pareilles, téléportation dans les deux sens, interrupteur et voyant dans le coffre.
+- **Budget du jeu** : 411,5 ko gz, sous le plafond 412 (ADR 0139).
+- **Mesure** (build, SwiftShader, 1280 × 720, Playwright, NON QUALIFIÉ) : en avançant dans le conduit puis à travers le saut, 36 à 38 images/s du navigateur (requestAnimationFrame). Comparaison d'images au saut : écart moyen 6,3 contre 6,9 pour la poussée d'avant, même durée.
+- **Vérifications** : VERIF_PL11
+- **Limites** : la flèche change d'arrivée par une liste, pas en glissant sa pointe ; ce qui est posé près d'un conduit (objets, lampes) n'est pas comparé ; une téléportation reste dans une même salle.
+
 ## Plan 2D : conduits de ventilation (lot PL-10, schéma v63, ADR 0139) et découpe avec les murs intérieurs (PL-9b) (2026-12-08)
 
 Branche `claude/project-thread-hjje55`, base `main` `2591c40` (PL-9) puis `a30ab78`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.2 et § 4 (réponses du concepteur du 2026-12-08).

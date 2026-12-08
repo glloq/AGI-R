@@ -82,6 +82,7 @@ export const mechanismTraits: Record<MechanismType, MechanismTraits> = {
   'ai-console': { initial: off },
   'photo-projector': { showsState: true, initial: off },
   zone: { initial: off },
+  teleport: {},
   /** v25 (docs/39): outputs owned by the animation engine, written at each tick. */
   animation: { showsState: true, initial: off },
   'animation-state': { showsState: true, initial: off },

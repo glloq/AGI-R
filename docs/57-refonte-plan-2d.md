@@ -60,6 +60,8 @@ Conditions pour que ça ne se voie pas :
 
 **Plan 2D** : une flèche de A vers B. Glisser sa pointe sur un autre conduit change la destination ; la barre de la flèche règle « dans un sens » ou « dans les deux ». Les conduits reliés partagent une couleur.
 
+**Livré (PL-11, [ADR 0141](adr/0141-teleportation-cachee-entre-conduits.md))** : outil **Téléportation** (T), glisser d'un conduit à l'autre ; le plan choisit l'endroit (milieu d'un côté de même longueur entre deux coudes pareils, côtés voisins pareils d'abord, puis le plus court) et le montre par une flèche violette (rouge en tirets si plus rien ne va). La barre de la flèche choisit le conduit d'arrivée dans une liste (au lieu de glisser sa pointe) et « Dans les deux sens ». Supprimer un conduit retire ses flèches. Validation : même sol et mêmes murs autour des deux endroits. Mesuré par comparaison d'images dans la scène `?scene=conduits-jumeaux` : l'image change au saut autant qu'à une poussée ordinaire (6,3 contre 6,9 d'écart moyen).
+
 Limite : la téléportation reste dans un même document (même salle). Entre deux salles, une sortie ordinaire existe déjà (PL-8 la générera).
 
 ### 2.4 Toute action du plan réglable en 3D (PL-12)
@@ -84,7 +86,7 @@ Et on termine ce que PL-2c/PL-2d prévoyaient : cotes en direct et saisie au cla
 |---|---|---|
 | **PL-9** | ✅ Livré : un mur tracé qui ferme une partie d'une pièce la coupe en pièces distinctes ; PL-9b : nom neutre « Pièce N », les murs intérieurs existants comptent comme bords | Tests purs (`tests/floor-plan-split.test.ts`) ; e2e « un mur ferme un coin » |
 | **PL-10** | ✅ Livré : conduits (schéma v63), outil Conduits (D) qui pose les passages bas, conduit trop bas pour R-01 debout, vue robot tenue dedans, trappes commandées, scène `?scene=conduit` ; plafond du jeu 412 ko ([ADR 0139](adr/0139-plafond-du-jeu-conduits.md)) | Tests purs et monde (`tests/floor-plan-ducts.test.ts`) ; e2e `floor-plan-ducts.spec.ts` (tracer, traverser) ; 19,7 images/s dans le conduit (rendu logiciel) |
-| PL-11 | Téléportation invisible entre deux conduits, flèche éditable | Test monde (saut au repère, orientation gardée, rejeu identique) ; validation de la paire ; e2e « la flèche change de destination » ; comparaison d'images avant et après le saut |
+| **PL-11** | ✅ Livré : téléportation invisible entre deux conduits (schéma v64), outil Téléportation (T), flèche, scène `?scene=conduits-jumeaux` ([ADR 0141](adr/0141-teleportation-cachee-entre-conduits.md)) ; corrige deux défauts de PL-10 (toit invisible en vue robot, coin extérieur ouvert) | Test monde (saut au repère, orientation gardée, rejeu identique) ; validation de la paire ; e2e « la flèche change de destination » ; comparaison d'images avant et après le saut |
 | PL-12 | Réglages du plan dans l'inspecteur 3D, verrou visible, « Modifier dans le plan » | e2e « régler une pièce et un pilier depuis la 3D » ; verrou testé |
 | PL-13 | Barre groupée, PL-2c, PL-2d | e2e (cote saisie, problème cliqué, copier/coller) |
 | PL-5 à PL-8 | Niveaux, liaisons verticales, murs, bâtiments en plusieurs documents (docs/23) | Inchangés. Les conduits en hauteur (dans le faux plafond) attendent PL-5 |

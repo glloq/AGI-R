@@ -1,5 +1,5 @@
 import { DOOR_LOOK_SPECS, doorLook, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
-import { ductEntities, ductFootprint, ductProblem, type DuctSurroundings } from './floor-plan-ducts';
+import { ductEntities, ductFootprint, ductProblem, portalEntities, portalPlacement, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
@@ -231,6 +231,19 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
     if (problem) problems.push(`Le conduit ${index + 1} ${problem}`);
     else if (plan.ducts.slice(0, index).some(other => ductFootprint(other).some(a => ductFootprint(duct).some(b => overlaps(a, b))))) problems.push(`Le conduit ${index + 1} croise un autre conduit.`);
   });
+  const portalIds = new Set<string>();
+  plan.portals.forEach((portal, index) => {
+    if (portalIds.has(portal.id)) problems.push(`Deux téléportations portent l’identifiant « ${portal.id} ».`);
+    portalIds.add(portal.id);
+    const place = portalPlacement(plan.ducts, portal);
+    if ('reason' in place) problems.push(`La téléportation ${index + 1} ${place.reason}`);
+    else {
+      // The duct has no floor of its own, and past its bends the room shows: the rooms around both
+      // places must have the same floor and walls.
+      const [a, b] = [roomAt(plan, ...place.from.centre), roomAt(plan, ...place.to.centre)];
+      if (a && b && JSON.stringify([a.floor, a.walls]) !== JSON.stringify([b.floor, b.walls])) problems.push(`La téléportation ${index + 1} relie deux conduits dans des pièces de sol ou de murs différents (« ${a.label} », « ${b.label} ») : le saut se verrait. Donnez le même sol et les mêmes murs aux deux pièces.`);
+    }
+  });
   const lampIds = new Set<string>();
   plan.lamps.forEach((lamp, index) => {
     if (lampIds.has(lamp.id)) problems.push(`Deux lampes portent l’identifiant « ${lamp.id} ».`);
@@ -274,7 +287,8 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const partitions = plan.partitions.reduce((sum, partition) => sum + partitionBoxes(plan, partition, segments).length, 0);
   return plan.rooms.reduce((sum, room) => sum + roomRects(room).length * 2, 0) + segments.filter(item => item.kind === 'wall').length + lintels + leaves +
     plan.pillars.length + roomLights(plan).length + zones + partitions +
-    (plan.ducts.length ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, ductSurroundings(plan, segments)).length, 0) : 0);
+    (plan.ducts.length ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, ductSurroundings(plan, segments)).length, 0) : 0) +
+    plan.portals.reduce((sum, portal) => sum + (portal.both ? 2 : 1), 0);
 }
 
 /** Whether two rectangles overlap (touching is not overlapping). */
@@ -575,6 +589,8 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   if (plan.ducts.length) {
     const around = ductSurroundings(plan, segments);
     for (const duct of plan.ducts) entities.push(...ductEntities(duct, around));
+    // Hidden teleports between ducts (PL-11).
+    for (const portal of plan.portals) entities.push(...portalEntities(plan.ducts, portal));
   }
   entities.push(...roomLights(plan));
   // Doors that open as the robot comes: a trigger volume across the opening drives the leaf.
@@ -822,7 +838,7 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   const approach = floorPlanLinks(plan).filter(link => !driven.has(link.to));
   const used = new Set(approach.map(link => link.from));
   // A duct's volume (PL-10) is kept for its rule, wired or not.
-  const ducted = (entity: Entity) => entity.mechanism?.type === 'zone' && entity.mechanism.duct === true;
+  const ducted = (entity: Entity) => (entity.mechanism?.type === 'zone' && entity.mechanism.duct === true) || entity.mechanism?.type === 'teleport';
   const entities = [...structure.filter(entity => entity.structure !== 'trigger' || used.has(entity.id) || ducted(entity)), ...kept];
   const lighting = plan.ambience ? planLighting(plan.ambience.level, room.lighting) : room.lighting;
   return currentRoomSchema.parse({ ...room, spawn: inside ? room.spawn : startOf(plan), entities, links: [...authored, ...approach], lighting, floorPlan: plan });
