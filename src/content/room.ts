@@ -582,7 +582,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 66;
+export const ROOM_SCHEMA_VERSION = 67;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -638,6 +638,11 @@ export const floorPlanSchema = z.strictObject({
     parts: z.optional(z.array(z.strictObject({ x: coordinate, z: coordinate, width: num(0.05, 100), depth: num(0.05, 100) })).check(z.maxLength(16))),
     /** Ceiling lights generated for the room, in the style of its theme, as many as its size calls for. */
     lights: z.optional(z.boolean()),
+    /**
+     * Raised floor (v67, PL-10b-3): the room's floor is that high (m); its openings get a sill, and
+     * a ramp (up to 30 cm) or stairs in each lower room. Absent: on the ground.
+     */
+    raise: z.optional(num(0.05, 1)),
   })).check(z.minLength(1), z.maxLength(32)),
   /**
    * Pillars from floor to ceiling (centre, side or diameter in metres). `shape` (v36): `square`
