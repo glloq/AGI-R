@@ -1,6 +1,6 @@
 import { checkFloorPlan, doorLook, doorPlacement, lampProblem, mayLeadNowhere, OPENING_DEFAULTS, partitionProblem, partitionRoom, planSegments, roomAt, roomRects, withRects, type DoorLook, type LampLook, type OpeningKind, type Segment } from './floor-plan';
 import { area, closePath, connected, contains, cut, intersection, narrowest, polygonProblem, polygonRects, regions, subtractAll, touching, type Barrier, type Point, type Rect } from './plan-rects';
-import { DUCT } from './floor-plan-ducts';
+import { DUCT, ductElevation, ductHeight } from './floor-plan-ducts';
 import { floorPlanSchema, type FloorPlan, type FloorPlanInput } from './room';
 
 /**
@@ -416,7 +416,9 @@ export function interpretPolygon(input: FloorPlanInput, corners: readonly Point[
  * as wide as the duct is put in that wall (or one already there is used); corners repeated or in
  * line are dropped. `hatches` shuts its ends (a leaf that opens on a signal).
  */
-export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], hatches?: readonly [boolean, boolean], height: number = DUCT.height): Stroke {
+export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], hatches?: readonly [boolean, boolean], height: number = DUCT.height, elevation = 0): Stroke {
+  // The low passages it crosses open from the floor to the top of its inside.
+  const top = round(elevation + height);
   const plan = floorPlanSchema.parse(input);
   const points: Point[] = [];
   for (const corner of corners) {
@@ -442,41 +444,45 @@ export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], 
       if (segment.axis === axis || segment.line <= Math.min(a, b) + EPS || segment.line >= Math.max(a, b) - EPS) continue;
       if (across < segment.from - EPS || across > segment.to + EPS || crossed.has(segment.line)) continue;
       crossed.add(segment.line);
-      const spanned = segment.door?.kind === 'crawl' && segment.door.height >= height - EPS && segments.some(item => item.door === segment.door && item.from <= across - DUCT.width / 2 + EPS && item.to >= across + DUCT.width / 2 - EPS);
+      const spanned = segment.door?.kind === 'crawl' && segment.door.height >= top - EPS && segments.some(item => item.door === segment.door && item.from <= across - DUCT.width / 2 + EPS && item.to >= across + DUCT.width / 2 - EPS);
       if (spanned) continue;
       if (segment.door?.kind === 'crawl') {
         // A low passage too low for this duct: raised to its height.
         const raised = segment.door;
-        doors.splice(doors.findIndex(item => item.id === raised.id), 1, { ...raised, height });
+        doors.splice(doors.findIndex(item => item.id === raised.id), 1, { ...raised, height: top });
         continue;
       }
       if (segment.door) return { kind: 'invalid', reason: 'Le conduit passerait par une ouverture qui n’est pas un passage bas.', points };
       const at = segment.axis === 'x' ? { x: across, z: segment.line } : { x: segment.line, z: across };
-      doors.push({ id: nextId('porte', doors), ...at, kind: 'crawl', width: DUCT.width, height, auto: true });
+      doors.push({ id: nextId('porte', doors), ...at, kind: 'crawl', width: DUCT.width, height: top, auto: true });
       passages++;
     }
   }
   const id = nextId('conduit', plan.ducts);
-  const duct = { id, points: points as [number, number][], ...(hatches?.some(Boolean) ? { hatch: [hatches[0], hatches[1]] as [boolean, boolean] } : {}), ...(height !== DUCT.height ? { height: 0.45 as const } : {}) };
+  const duct = { id, points: points as [number, number][], ...(hatches?.some(Boolean) ? { hatch: [hatches[0], hatches[1]] as [boolean, boolean] } : {}), ...(height !== DUCT.height ? { height: 0.45 as const } : {}), ...(elevation > EPS ? { elevation: round(elevation) } : {}) };
   const result = attempt(() => ({ ...plan, doors, ducts: [...plan.ducts, duct] }));
   if ('reason' in result) return { kind: 'invalid', reason: result.reason.replace(/^Le conduit \d+/, 'Le conduit'), points };
   return { kind: 'duct', points, plan: result.plan, id, passages };
 }
 
 /**
- * A duct at another inside height (PL-10b-1): the low passages it crosses are raised to it when
- * needed; the duct keeps its id, place in the list, hatches and teleports.
+ * A duct at another inside height (PL-10b-1) or laid at another height (PL-10b-2): the low
+ * passages it crosses are raised to it when needed; the duct keeps its id, place in the list,
+ * hatches and teleports.
  */
-export function setDuctHeight(input: FloorPlanInput, id: string, height: number): { plan: FloorPlan } | { reason: string } {
+export function setDuctLayout(input: FloorPlanInput, id: string, change: { readonly height?: number; readonly elevation?: number }): { plan: FloorPlan } | { reason: string } {
   const plan = floorPlanSchema.parse(input);
   const index = plan.ducts.findIndex(item => item.id === id);
   const duct = plan.ducts[index];
   if (!duct) return { reason: 'Ce conduit n’existe plus.' };
   const without = { ...plan, ducts: plan.ducts.filter(item => item !== duct) };
-  const made = interpretDuct(without, duct.points, duct.hatch, height);
-  if (made.kind !== 'duct') return { reason: made.kind === 'invalid' ? made.reason : 'Conduit impossible à cette hauteur.' };
+  const made = interpretDuct(without, duct.points, duct.hatch, change.height ?? ductHeight(duct), change.elevation ?? ductElevation(duct));
+  if (made.kind !== 'duct') return { reason: made.kind === 'invalid' ? made.reason : 'Conduit impossible ainsi.' };
   const rebuilt = { ...made.plan.ducts.at(-1)!, id };
   const ducts = [...plan.ducts];
   ducts[index] = rebuilt;
   return attempt(() => ({ ...made.plan, ducts }));
 }
+
+/** A duct at another inside height (PL-10b-1). */
+export const setDuctHeight = (input: FloorPlanInput, id: string, height: number) => setDuctLayout(input, id, { height });

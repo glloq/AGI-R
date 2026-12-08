@@ -37,10 +37,10 @@ describe('schéma des tracés (v55, v56)', () => {
   it('une salle v54 passe à la version courante sans autre changement que sa lumière (v62, ADR 0137)', () => {
     const shell = createClosedRoom('old', 'Ancienne', { width: 4, depth: 4, height: 2.4 });
     const old = { ...shell, schemaVersion: 54 };
-    expect(ROOM_SCHEMA_VERSION).toBe(65);
-    // The steps of the routes (v55 to v61) change nothing; v62 rewrites the light alone (tests/standard-light.test.ts); v63 (ducts), v64 (teleports) and v65 (duct heights) change nothing.
+    expect(ROOM_SCHEMA_VERSION).toBe(66);
+    // The steps of the routes (v55 to v61) change nothing; v62 rewrites the light alone (tests/standard-light.test.ts); v63 (ducts), v64 (teleports) v65 (duct heights) and v66 (raised ducts) change nothing.
     const migrated = migrateRoom(old) as typeof old;
-    expect({ ...migrated, lighting: old.lighting }).toEqual({ ...old, schemaVersion: 65 });
+    expect({ ...migrated, lighting: old.lighting }).toEqual({ ...old, schemaVersion: 66 });
   });
 
   it('valeurs par défaut, palette fermée et limites', () => {
