@@ -10,6 +10,7 @@ Branche `claude/project-thread-hg0dmk`. [docs/57 § C1](57-onglet-construire.md)
 - **« Apparence »** retirée pour les objets (choix du concepteur) ; murs, sols, plafonds et volumes de construction la gardent ; contenu des affichages dans « Fonctionnement » ; variante du kit sous le bouton Meshs.
 - **Vérifications** : `npm run typecheck`, `npm run lint` réussis ; `npx vitest run tests/inspector-profile.test.ts` 12 réussis ; navigateur ciblé : `construire-inspecteur.spec.ts`, `agir-studio.spec.ts` (47 tests avec `imported-models`, `mesh-config`, `texture-webp`), mis à jour pour les 3 tests qui lisaient « Apparence » sur un objet, puis relancés : réussis. Suite complète : voir la fusion sur `main`.
 - **Limites** : la copie du kit a la taille du kit, pas celle de l'objet (l'objet garde sa taille, le modèle s'y adapte) ; un objet sans élément du kit propre ouvre le bloc par défaut de son mécanisme.
+
 ## Lien du README : l'éditeur s'ouvre sans lancer la partie (2026-12-08)
 
 Demande du concepteur : le premier lien du README doit ouvrir l'éditeur sur le niveau de base, pas la partie.
