@@ -159,3 +159,41 @@ test('conduits jumeaux joués : R-01 passe du hall au coffre sans que l’image 
   expect(jump).toBeLessThan(Math.max(usual * 1.5, 2));
   await expect(view).toHaveAttribute('data-view-mode', 'robot');
 });
+
+test('plan : la pointe de la flèche se tire sur un autre conduit, l’arrivée change (PL-10c)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 60_000);
+  await page.goto('./?page=studio&scene=conduits-jumeaux&edit=1');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const plan = dialog.locator('canvas[data-plan-canvas]');
+  await expect(plan).toHaveAttribute('data-plan-portals', 'conduit-hall>conduit-coffre<');
+  // The plan fits x −4..4, z −6..6 with 2 m around.
+  const box = (await plan.boundingBox())!;
+  const scale = Math.min(box.width / 12, box.height / 16);
+  const at = (x: number, z: number) => ({ x: box.x + box.width / 2 + x * scale, y: box.y + box.height / 2 + z * scale });
+  // A third duct in the hall, of the same shape, 4 m east.
+  await plan.focus();
+  await page.keyboard.press('d');
+  for (const [x, z] of [[0.5, 4.5], [0.5, 3], [3.5, 3], [3.5, 1]] as const) await page.mouse.click(at(x, z).x, at(x, z).y);
+  await page.keyboard.press('Enter');
+  await expect(plan).toHaveAttribute('data-plan-ducts', '3');
+  const added = (await plan.getAttribute('data-plan-selection'))!.replace('duct:', '');
+  // The hand drags the arrow's head (in the vault's duct) onto it.
+  await page.keyboard.press('v');
+  await page.mouse.move(at(-2, -3).x, at(-2, -3).y);
+  await page.mouse.down();
+  await page.mouse.move(at(0, 0).x, at(0, 0).y, { steps: 4 });
+  await page.mouse.move(at(2, 3).x, at(2, 3).y, { steps: 4 });
+  await page.mouse.up();
+  await expect(plan).toHaveAttribute('data-plan-portals', `conduit-hall>${added}<`);
+  await expect(plan).toHaveAttribute('data-plan-selection', 'portal:teleport-1');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  // Let go in the void: refused, nothing changes.
+  await page.mouse.move(at(2, 3).x, at(2, 3).y);
+  await page.mouse.down();
+  await page.mouse.move(at(6, 0).x, at(6, 0).y, { steps: 4 });
+  await page.mouse.up();
+  await expect(dialog.locator('[data-plan-problems]')).toContainText('pointe de la flèche');
+  await expect(plan).toHaveAttribute('data-plan-portals', `conduit-hall>${added}<`);
+});

@@ -39,6 +39,40 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
 
+## Plan 2D : hauteur libre, habillage et lumière des conduits, flèche à tirer (lot PL-10c, schéma v68) (2026-12-08)
+
+Branche `claude/project-thread-hjje55`, base `main` `1194a5f`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b, réponses du concepteur du 2026-12-08. [ADR 0141](adr/0141-teleportation-cachee-entre-conduits.md) révisé.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Schéma v68** (`toV68` sans changement du document) : `ducts[].height` libre de 0,23 à 1,5 m (0,45 reste valide), `ducts[].look` (`alu`, `galva`, `painted`, `inox`, `rust`), `ducts[].light`. Les 18 salles JSON passent en v68, le paquet du jeu est régénéré.
+- **Génération** : parois et toit dans le matériau et la teinte de l'habillage ; fond métallique de 1 cm dans un conduit au sol ; une réglette (lumière « trace ») au plafond de chaque tronçon quand `light`.
+- **Téléportation** : la règle « mêmes sol et murs des pièces » est retirée ; il faut le même habillage et la même lumière. La pointe de la flèche se tire (outil Main ou Téléportation) sur un autre conduit pour changer l'arrivée ; relâchée ailleurs, refus.
+- **Plan** : hauteur en centimètres (champ libre avec valeurs proposées), habillage et lumière dans l'outil Conduits et dans « Plus… » de la barre du conduit (la barre reste sur une ligne). **Inspecteur 3D** : hauteur libre, ce que fait R-01, habillage, lumière.
+- **Scène** `conduits-sureleves` : conduits galvanisé éclairé et tôle peinte.
+- **Budget du jeu** : 411,8 ko gz (+0,1, le schéma), sous le plafond 412. **Mesure** : pas de nouvelle mesure d'images/s ; une lumière « trace » par tronçon d'un conduit éclairé, sur choix de l'auteur.
+- **Vérifications** : unitaires 3 550 réussis, 2 ignorés ; typecheck, lint, imports, build, budget ; navigateur, suite complète à 3 workers : 345 sur 346 en 23,5 min, l'échec (`agir-studio.spec.ts:1021`, bouton temporisé, hors plan, déjà vu sous charge) réussi rejoué seul. Nouveaux : 2 tests dans `tests/floor-plan-ducts.test.ts`, la pointe de flèche dans `floor-plan-portals.spec.ts`.
+
+## Correctif : faces des câbles et tuyaux tournées vers l'intérieur (2026-12-08)
+
+Retour de greg sur la PR 17 : « points 3D des tuyaux ok mais mesh pas bien orienté ».
+
+- Cause : `tube-mesh.ts` enroulait les côtés et les bouchons des tubes dans le sens horaire vu de l'extérieur ; le matériau (face avant seule) montrait l'intérieur de la paroi du fond. Tous les tubes étaient touchés : tuyaux, câbles, gaines, canalisations, colliers, tés.
+- Correctif : enroulement inversé dans `TubeBuilder.segment` et `TubeBuilder.cap` ; `tests/tube-winding.test.ts` vérifie que chaque face regarde dans le sens de ses normales (7 cas).
+- **Vérifications** : unitaires 264 fichiers réussis ; navigateur ciblé `tubes`, `tube-tool`, `construire-traces` : 11 réussis ; suite navigateur complète : 344 réussis (51 min) ; après fusion de main (PL-10b-3a et 3b, sans lien avec les tubes) : unitaires et navigateur ciblé repassés, budget du jeu mesuré.
+## Plan 2D : conduit sous un sol surélevé, sortie par une trappe de sol (lot PL-10b-3b) (2026-12-08)
+
+Branche `claude/project-thread-hjje55`, base `main` `3fdaa7c`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b. Sans changement de schéma (v67).
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Génération** (`ductEnds`, `roomFloor`) : sous un sol surélevé, le sol est coupé le long du conduit (dalle de sol `-b<n>` dessous, plancher mince `-d<n>` dessus, le plus grand morceau garde l'identifiant du sol). Un bout dans une pièce surélevée sort par le sol : marches dans le conduit, plancher et toit ouverts au-dessus, parois montées jusqu'au plancher ; sa trappe devient une trappe de sol (`floor-hatch`) qui glisse sous le plancher. Les rampes d'un conduit surélevé partent du sol de la pièce. Un passage bas s'ouvre depuis le plus bas de ses deux sols.
+- **Validation** : bout enterré, dernier côté trop court, sortie à cheval sur deux sols, sol trop bas au-dessus du conduit, conduit sur les marches d'une porte.
+- **Plan** : marches de sortie dessinées, trappe de sol entourée.
+- **Scène** `sols-sureleves` : un conduit du hall passe sous le contrôle et sort par une trappe de sol commandée depuis le hall.
+- **Budget du jeu** : 411,7 ko gz, inchangé. **Mesure** : pas de nouvelle mesure d'images/s (quelques dalles et une volée de marches par sortie).
+- **Vérifications** : unitaires 3 550 réussis, 2 ignorés (une règle de `presentation.test.ts` ne compte plus un morceau de sol comme un mur) ; typecheck, lint, imports, build, budget ; navigateur, suite complète à 3 workers : **345 réussis sur 345** en 23,3 min. Nouveaux : 4 tests dans `tests/floor-plan-raise.test.ts`, la trappe de sol dans `floor-plan-raise.spec.ts`.
+
 ## Plan 2D : sol de pièce surélevé (lot PL-10b-3a, schéma v67) (2026-12-08)
 
 Branche `claude/project-thread-hjje55`, base `main` `7d0bd54`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3b.

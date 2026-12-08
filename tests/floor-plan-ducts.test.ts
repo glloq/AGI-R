@@ -267,3 +267,43 @@ describe('scène « Plan : conduits surélevés » (PL-10b-2)', () => {
     expect(cross(1.5, 'tall')).toBeLessThan(0);
   });
 });
+
+describe('hauteur libre, habillage et lumière des conduits (PL-10c)', () => {
+  it('schéma v68 : hauteur de 23 cm à 1,5 m ; à 23 cm R-01 replié n’entre pas, à 60 cm il passe debout', async () => {
+    const { clampDuctHeight, ductFit } = await import('../src/content/floor-plan-ducts');
+    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(68);
+    expect(() => floorPlanSchema.parse(twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]], height: 0.2 }]))).toThrow();
+    expect([clampDuctHeight(10), clampDuctHeight(60), clampDuctHeight(300)]).toEqual([0.23, 0.6, 1.5]);
+    expect([ductFit(0.23), ductFit(0.34), ductFit(0.6)]).toEqual(['closed', 'folded', 'standing']);
+    const made = (height: number) => {
+      const result = interpretDuct(twoRooms(), [[1, 1.5], [5, 1.5]], undefined, height);
+      if (result.kind !== 'duct') throw new Error(result.kind);
+      return result.plan;
+    };
+    expect(made(0.6).ducts[0]).toMatchObject({ height: 0.6 });
+    const cross = (plan: FloorPlan, mode: 'compact' | 'tall') => {
+      const base = floorPlanRoom(plan, 'conduit', 'Conduit');
+      const world = new World(roomSchema.parse({ ...base, settings: { ...base.settings, robotModes: { allowed: ['compact', 'tall'], start: mode } } }));
+      world.player[0] = 0.5;
+      world.player[2] = 1.5;
+      (world as unknown as { heading: number }).heading = -Math.PI / 2;
+      for (let i = 0; i < 300 && world.player[0] < 5.6; i++) world.step(1, 0, 1 / 30);
+      return world.player[0];
+    };
+    expect(cross(made(0.6), 'tall')).toBeGreaterThan(5.4);
+    expect(cross(made(0.23), 'compact')).toBeLessThan(1);
+  });
+
+  it('un habillage parmi cinq métaux, un fond métallique, des réglettes par tronçon', () => {
+    const plan = twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]], look: 'galva', light: true }]);
+    expect(checkFloorPlan(plan)).toEqual([]);
+    const entities = floorPlanEntities(plan);
+    const wall = entities.find(item => item.label.startsWith('Paroi'))!;
+    expect(wall.surface).toMatchObject({ material: 'corrugated' });
+    const plate = entities.find(item => item.label.startsWith('Fond'))!;
+    expect(plate.position[1] + plate.size[1] / 2).toBeCloseTo(0.01, 6);
+    expect(entities.filter(item => item.id.startsWith('plan-duct-c1-light-'))).toHaveLength(1);
+    const chosen = interpretDuct(twoRooms(), [[1, 1.5], [5, 1.5]], undefined, DUCT.height, 0, { look: 'inox', light: true });
+    expect(chosen.kind === 'duct' && chosen.plan.ducts[0]).toEqual({ id: 'conduit-1', points: [[1, 1.5], [5, 1.5]], look: 'inox', light: true });
+  });
+});

@@ -70,7 +70,8 @@ test('plan : un conduit tracé avec l’outil Conduits, une trappe au départ', 
   await expect(bar).toContainText('Conduit');
   await bar.locator('[data-plan-duct-end0]').check();
   // 45 cm high inside (PL-10b-1): R-01 standing passes.
-  await bar.locator('[data-plan-duct-height-of]').selectOption('0.45');
+  await bar.locator('[data-plan-duct-height-of]').fill('45');
+  await bar.locator('[data-plan-duct-height-of]').press('Tab');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
   // Laid at 25 cm (PL-10b-2): a ramp at each mouth.
   await dialog.locator('[data-plan-context] [data-plan-duct-elevation-of]').selectOption('0.25');

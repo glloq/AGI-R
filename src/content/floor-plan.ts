@@ -1,5 +1,5 @@
 import { DOOR_LOOK_SPECS, doorLook, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
-import { ductEntities, ductFootprint, ductProblem, ductRamps, portalEntities, portalPlacement, type DuctSurroundings } from './floor-plan-ducts';
+import { DUCT_DECK, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, portalEntities, portalPlacement, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
@@ -157,7 +157,7 @@ export function planSegments(plan: FloorPlan): Segment[] {
 
 /** Problems that keep the plan from being built, in words (empty: the plan is valid). */
 /** What a duct covers on the ground: itself and its ramps. */
-const ductGround = (duct: FloorPlan['ducts'][number]) => [...ductFootprint(duct), ...ductRamps(duct).map(ramp => ramp.rect)];
+const ductGround = (duct: FloorPlan['ducts'][number], plan: FloorPlan) => [...ductFootprint(duct), ...ductRamps(duct, (x, z) => roomRaise(roomAt(plan, x, z))).map(ramp => ramp.rect)];
 
 export function checkFloorPlan(input: FloorPlanInput): string[] {
   const plan = floorPlanSchema.parse(input);
@@ -249,10 +249,9 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
     if (ductIds.has(duct.id)) problems.push(`Deux conduits portent l’identifiant « ${duct.id} ».`);
     ductIds.add(duct.id);
     const problem = ductProblem(duct, ductSurroundings(plan, segments));
-    const raised = plan.rooms.find(room => roomRaise(room) > EPS && ductGround(duct).some(rect => roomRects(room).some(part => overlaps(part, rect))));
     if (problem) problems.push(`Le conduit ${index + 1} ${problem}`);
-    else if (raised) problems.push(`Le conduit ${index + 1} passe dans « ${raised.label} », dont le sol est surélevé : un conduit reste dans les pièces au sol.`);
-    else if (plan.ducts.slice(0, index).some(other => ductGround(other).some(a => ductGround(duct).some(b => overlaps(a, b))))) problems.push(`Le conduit ${index + 1} croise un autre conduit.`);
+    else if (plan.ducts.slice(0, index).some(other => ductGround(other, plan).some(a => ductGround(duct, plan).some(b => overlaps(a, b))))) problems.push(`Le conduit ${index + 1} croise un autre conduit.`);
+    else if (doorClimbs(plan, segments).some(climb => climb.steps.some(step => ductGround(duct, plan).some(rect => overlaps(rect, step.rect))))) problems.push(`Le conduit ${index + 1} passe sur la rampe ou les marches d’une porte.`);
   });
   const portalIds = new Set<string>();
   plan.portals.forEach((portal, index) => {
@@ -260,12 +259,6 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
     portalIds.add(portal.id);
     const place = portalPlacement(plan.ducts, portal);
     if ('reason' in place) problems.push(`La téléportation ${index + 1} ${place.reason}`);
-    else {
-      // The duct has no floor of its own, and past its bends the room shows: the rooms around both
-      // places must have the same floor and walls.
-      const [a, b] = [roomAt(plan, ...place.from.centre), roomAt(plan, ...place.to.centre)];
-      if (a && b && JSON.stringify([a.floor, a.walls]) !== JSON.stringify([b.floor, b.walls])) problems.push(`La téléportation ${index + 1} relie deux conduits dans des pièces de sol ou de murs différents (« ${a.label} », « ${b.label} ») : le saut se verrait. Donnez le même sol et les mêmes murs aux deux pièces.`);
-    }
   });
   const lampIds = new Set<string>();
   plan.lamps.forEach((lamp, index) => {
@@ -293,6 +286,7 @@ const hasLeaf = isLeaf;
 export function ductSurroundings(plan: FloorPlan, segments: readonly Segment[] = planSegments(plan)): DuctSurroundings {
   return {
     inRoom: (x, z) => Boolean(roomAt(plan, x, z)),
+    raiseAt: (x, z) => roomRaise(roomAt(plan, x, z)),
     walls: segments.map(item => ({ axis: item.axis, line: item.line, from: item.from, to: item.to, crawl: item.door?.kind === 'crawl', height: item.door?.height })),
     thickness: plan.wall,
     obstacles: [
@@ -311,9 +305,15 @@ const CLIMB = { ramp: 0.3, rampSlope: 0.3, stairsSlope: 0.5 } as const;
 
 /** Height of the sill of an opening: the floor of the higher of its two rooms. */
 export function doorBase(door: PlanDoor, segments: readonly Segment[]) {
-  let base = 0;
-  for (const item of segments) if (item.door === door) base = Math.max(base, roomRaise(item.before), roomRaise(item.after));
-  return base;
+  // A low passage opens from the lower floor: a duct runs under a raised floor through it (PL-10b-3b).
+  const crawl = door.kind === 'crawl';
+  let base = crawl ? Infinity : 0;
+  for (const item of segments) {
+    if (item.door !== door) continue;
+    const sides = [item.before, item.after].filter(Boolean).map(room => roomRaise(room));
+    base = crawl ? Math.min(base, ...sides) : Math.max(base, ...sides);
+  }
+  return Number.isFinite(base) ? base : 0;
 }
 
 /** What fills an opening under its sill, and the way up from each lower room. */
@@ -367,7 +367,7 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const leaves = new Set(openings.filter(item => hasLeaf(item.door!) || (item.door!.kind === 'crawl' && leadsNowhere(plan, item.door!, segments))).map(item => item.door!.id)).size;
   const zones = plan.doors.filter(door => hasLeaf(door) && door.auto && !leadsNowhere(plan, door, segments)).length;
   const partitions = plan.partitions.reduce((sum, partition) => sum + partitionBoxes(plan, partition, segments).length, 0);
-  return plan.rooms.reduce((sum, room) => sum + roomRects(room).length * 2, 0) + segments.filter(item => item.kind === 'wall').length + lintels + leaves +
+  return plan.rooms.reduce((sum, room) => sum + roomRects(room).reduce((count, item) => count + 1 + roomFloor(plan, room, item, '', '').length, 0), 0) + segments.filter(item => item.kind === 'wall').length + lintels + leaves +
     plan.pillars.length + roomLights(plan).length + zones + partitions +
     (plan.ducts.length ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, ductSurroundings(plan, segments)).length, 0) : 0) +
     plan.portals.reduce((sum, portal) => sum + (portal.both ? 2 : 1), 0) + climbs;
@@ -541,6 +541,31 @@ function looked(model: string, first: Segment) {
   return { model, ...(yaw ? { yaw } : {}) };
 }
 
+/**
+ * The floor of one rectangle of a room. A raised floor (PL-10b-3) is the same slab, thicker: its
+ * top at the room's height. Where ducts run under it (PL-10b-3b) the slab is cut along them: under
+ * each duct the ground slab stays, over it a thin deck, open over the stairs of a way out. The
+ * largest piece keeps the floor's id.
+ */
+function roomFloor(plan: FloorPlan, room: PlanRoom, item: Rect, id: string, label: string): Entity[] {
+  const raise = roomRaise(room);
+  const look = { structure: 'floor', solid: true, color: colourOf(room.floor, '#6f7a80'), surface: finishOf(room.floor) } as const;
+  const slab = (rect: Rect, bottom: number, top: number, key: string, name: string) => ({
+    id: key, label: name, ...look,
+    position: [round(rect.x + rect.width / 2), round((bottom + top) / 2), round(rect.z + rect.depth / 2)], size: [rect.width, round(top - bottom), rect.depth],
+  }) as Entity;
+  const raiseAt = (x: number, z: number) => roomRaise(roomAt(plan, x, z));
+  const cuts = raise > EPS ? plan.ducts.flatMap(duct => ductFootprint(duct).flatMap(rect => intersection(rect, item) ?? [])) : [];
+  if (!cuts.length) return [slab(item, -SLAB, raise, id, label)];
+  const openings = plan.ducts.flatMap(duct => ductEnds(duct, raiseAt).flatMap(end => (end.exit ? [end.exit.open] : [])));
+  const pieces = normalize(subtractAll([item], cuts)).sort((a, b) => area(b) - area(a));
+  return [
+    ...pieces.map((rect, index) => slab(rect, -SLAB, raise, index ? `${id}-c${index + 1}` : id, label)),
+    ...normalize(cuts).map((rect, index) => slab(rect, -SLAB, 0, `${id}-b${index + 1}`, `${label} (sous un conduit)`)),
+    ...normalize(subtractAll(cuts, openings)).map((rect, index) => slab(rect, round(raise - DUCT_DECK), raise, `${id}-d${index + 1}`, `${label} (au-dessus d’un conduit)`)),
+  ];
+}
+
 /** The structure entities of a plan: floors, ceilings, walls and lintels, with stable ids. */
 export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   const plan = floorPlanSchema.parse(input);
@@ -552,12 +577,7 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
     roomRects(room).forEach((item, index) => {
       const centre = [round(item.x + item.width / 2), 0, round(item.z + item.depth / 2)] as const;
       const part = index ? ` (${index + 1})` : '';
-      entities.push({
-        id: floorId(room.id, index), label: `Sol · ${room.label}${part}`, structure: 'floor', solid: true,
-        // A raised floor (PL-10b-3) is the same slab, thicker: its top at the room's height.
-        position: [centre[0], round((roomRaise(room) - SLAB) / 2), centre[2]], size: [item.width, round(SLAB + roomRaise(room)), item.depth],
-        color: colourOf(room.floor, '#6f7a80'), surface: finishOf(room.floor),
-      } as Entity, {
+      entities.push(...roomFloor(plan, room, item, floorId(room.id, index), `Sol · ${room.label}${part}`), {
         id: index ? `plan-ceiling-${room.id}-p${index + 1}` : `plan-ceiling-${room.id}`, label: `Plafond · ${room.label}${part}`, structure: 'ceiling', solid: true, castShadow: false,
         position: [centre[0], round(height + SLAB / 2), centre[2]], size: [item.width, SLAB, item.depth],
         color: colourOf(room.ceiling, '#c9ccc8'), surface: finishOf(room.ceiling),

@@ -18,7 +18,7 @@ export function planElementOf(plan: FloorPlan, entity: Pick<Entity, 'id' | 'posi
   const id = entity.id;
   const take = (pattern: RegExp) => pattern.exec(id)?.[1];
   // Floors and ceilings: `plan-floor-<room>` (or `-p2`… for the pieces of a room of any shape).
-  const floor = take(/^plan-floor-(.+?)(?:-p\d+)?$/);
+  const floor = take(/^plan-floor-(.+?)(?:-p\d+)?(?:-[cbd]\d+)?$/);
   if (exists(plan.rooms, floor)) return { kind: 'room', id: floor!, part: 'floor' };
   const ceiling = take(/^plan-ceiling-(.+?)(?:-p\d+)?$/);
   if (exists(plan.rooms, ceiling)) return { kind: 'room', id: ceiling!, part: 'ceiling' };
@@ -31,7 +31,7 @@ export function planElementOf(plan: FloorPlan, entity: Pick<Entity, 'id' | 'posi
   const portal = take(/^plan-portal-(.+?)(?:-back)?$/);
   if (exists(plan.portals, portal)) return { kind: 'portal', id: portal! };
   // A duct's pieces: `plan-duct-<duct>-<n>`, `-hatch-<n>`, `-zone-<n>`, `-ramp-<n>` (duct ids may hold dashes).
-  const duct = plan.ducts.find(item => id.startsWith(`plan-duct-${item.id}-`) && /^(?:\d+|hatch-\d+|zone-\d+|ramp-\d+)$/.test(id.slice(`plan-duct-${item.id}-`.length)));
+  const duct = plan.ducts.find(item => id.startsWith(`plan-duct-${item.id}-`) && /^(?:\d+|hatch-\d+|zone-\d+|ramp-\d+|stairs-\d+|light-\d+)$/.test(id.slice(`plan-duct-${item.id}-`.length)));
   if (duct) return { kind: 'duct', id: duct.id };
   if (entity.structure === 'light' && planLamps(plan).some(item => item.entity === id)) return { kind: 'lamp', id };
   if (/^plan-wall-\d+$/.test(id)) {

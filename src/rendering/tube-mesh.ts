@@ -246,7 +246,8 @@ class TubeBuilder {
     for (let k = 0; k < faces; k++) {
       if (profile.corners[k]!.gap) continue;
       const next = (k + 1) % count;
-      this.indices.push(a + k, b + k, b + next, a + k, b + next, a + next);
+      // Wound counter-clockwise seen from outside (the front side three.js draws, PR 17).
+      this.indices.push(a + k, b + next, b + k, a + k, a + next, b + next);
     }
   }
 
@@ -269,8 +270,8 @@ class TubeBuilder {
     // Fanned from the first corner, wound to face `outward`.
     const flip = dot(cross(ring.u, ring.w), outward) < 0;
     for (let k = 1; k < count - 1; k++) {
-      if (flip) this.indices.push(first, first + k, first + k + 1);
-      else this.indices.push(first, first + k + 1, first + k);
+      if (flip) this.indices.push(first, first + k + 1, first + k);
+      else this.indices.push(first, first + k, first + k + 1);
     }
   }
 

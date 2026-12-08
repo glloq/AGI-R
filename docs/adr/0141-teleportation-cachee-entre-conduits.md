@@ -19,3 +19,8 @@ Le concepteur veut des téléportations invisibles qui reposent sur des conduits
 - Pas de coût par image ; quelques centaines d'octets dans le jeu (411,5 ko gz mesurés, sous le plafond 412 de l'ADR 0139).
 - La ressemblance reste à la charge de l'auteur pour ce que le plan ne voit pas (objets posés près d'un conduit, lampes différentes). La scène « conduits jumeaux » montre le cas idéal, mesuré par comparaison d'images.
 - Labyrinthes : rien n'empêche plusieurs téléportations par conduit ; le choix d'un endroit précis par l'auteur pourra s'ajouter (champ optionnel) sans changer le mécanisme.
+
+
+## Révision du 2026-12-08 (PL-10c)
+
+À la demande du concepteur, la règle « mêmes sol et murs des pièces » est retirée : un conduit au sol a maintenant son propre fond métallique, et les deux conduits d'une téléportation doivent avoir le même habillage et la même lumière (en plus de la même hauteur et de la même hauteur de pose). La téléportation pourra s'étendre ailleurs que dans les conduits plus tard.
