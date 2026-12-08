@@ -1610,6 +1610,7 @@ export class View {
   /** Edit mode: entities hidden in the editor (never saved; they still exist in the room). */
   setHidden(ids: ReadonlySet<string>) {
     this.hiddenIds = new Set(ids);
+    this.renderer.domElement.dataset.editHidden = String(this.hiddenIds.size);
     this.changes++;
   }
 
@@ -1670,6 +1671,7 @@ export class View {
   /** Camera target in orbit view; undefined follows the robot. */
   setFocus(point: readonly [number, number, number] | undefined) {
     this.focus = point;
+    if (point) this.renderer.domElement.dataset.editFocus = point.map(value => value.toFixed(2)).join(',');
     this.changes++;
   }
 
