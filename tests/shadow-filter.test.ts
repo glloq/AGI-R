@@ -47,7 +47,10 @@ describe('réglages moteur du niveau', () => {
 
   it('reconnaît une salle sombre aux données de la salle (ADR 0045 § 2)', () => {
     expect(darkRoom(undefined)).toBe(false);
-    expect(darkRoom({ ambient: 0.2 })).toBe(false);
+    expect(darkRoom({ ambient: 0.2, sun: true })).toBe(false);
+    // The fill suns count in the ambience (ADR 0132).
+    expect(darkRoom({ ambient: 0.2, sun: false, fill: { intensity: 0.35 } })).toBe(false);
+    expect(darkRoom({ ambient: 0.2, sun: false, fill: { intensity: 0.1 } })).toBe(true);
     expect(darkRoom({ ambient: 0.2, sun: false })).toBe(true);
     expect(darkRoom({ ambient: 0.4, sun: false })).toBe(false);
   });
@@ -55,9 +58,11 @@ describe('réglages moteur du niveau', () => {
   it('donne à la lampe du robot son ombre dans le noir dans tous les profils', () => {
     const dark = { ambient: 0.1, sun: false };
     expect(lampShadowRule(dark)).toBe('always');
-    expect(lampShadowRule({ ambient: 2 })).toBe('budget');
+    expect(lampShadowRule({ ambient: 2, sun: false })).toBe('budget');
     expect(lampShadowRule(dark, { lampShadow: 'off' })).toBe('never');
-    expect(lampShadowRule({ ambient: 2 }, { lampShadow: 'required' })).toBe('always');
+    expect(lampShadowRule({ ambient: 2, sun: false }, { lampShadow: 'required' })).toBe('always');
+    // A plan with a dark room counts as dark (ADR 0132).
+    expect(lampShadowRule({ ambient: 2, sun: false }, undefined, true)).toBe('always');
     for (const profile of ['eco', 'normal', 'fluid'] as const) {
       expect(planLights([], profile, false, 'always').robotLamp).toBe(true);
       expect(planLights([], profile, true, 'never').robotLamp).toBe(false);

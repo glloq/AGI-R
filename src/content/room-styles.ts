@@ -19,37 +19,38 @@ export interface RoomStyle {
   readonly lamps: string;
 }
 
-const key = (intensity: number, color: string, azimuth = -38.7, elevation = 51.3) => ({ intensity, color, azimuth, elevation });
+/** The three fill suns of a style: they carry its light and its tint (no shadow-casting sun, ADR 0132). */
+const suns = (intensity: number, color: string) => ({ intensity, color, azimuth: 15, elevation: 35 });
 
 export const roomStyles = {
   workshop: {
     label: 'Atelier industriel',
     floor: { material: 'concrete', tint: '#9a9d9b' }, walls: { material: 'panels', tint: '#a9b4b9' }, ceiling: { material: 'grating', tint: '#7c8589' },
-    lighting: { ambient: 1.4, ambientColor: '#e8f0ff', ground: '#4a4f52', sun: true, key: key(2.2, '#fff1db'), contact: true, reflections: 0.15 },
+    lighting: { ambient: 1.4, ambientColor: '#e8f0ff', ground: '#4a4f52', sun: false, fill: suns(1.0, '#fff1db'), contact: true, reflections: 0.15 },
     lamps: '#ffe9c4',
   },
   'clean-lab': {
     label: 'Laboratoire propre',
     floor: { material: 'tiles', tint: '#e9eef0' }, walls: { material: 'painted', tint: '#f1f4f5' }, ceiling: { material: 'ceiling-tiles' },
-    lighting: { ambient: 2.2, ambientColor: '#f4fbff', ground: '#9aa7ad', sun: true, key: key(2.6, '#ffffff', -20, 70), contact: true, reflections: 0.3 },
+    lighting: { ambient: 2.2, ambientColor: '#f4fbff', ground: '#9aa7ad', sun: false, fill: suns(1.42, '#ffffff'), contact: true, reflections: 0.3 },
     lamps: '#f2f8ff',
   },
   'boiler-room': {
     label: 'Chaufferie',
     floor: { material: 'tread-plate', tint: '#7a746a' }, walls: { material: 'brick', tint: '#9a6048' }, ceiling: { material: 'concrete', tint: '#5a5550' },
-    lighting: { ambient: 0.8, ambientColor: '#ffd9b0', ground: '#3a2a20', sun: true, key: key(1.4, '#ffc98a', 30, 40), contact: true, reflections: 0.2 },
+    lighting: { ambient: 0.8, ambientColor: '#ffd9b0', ground: '#3a2a20', sun: false, fill: suns(0.52, '#ffc98a'), contact: true, reflections: 0.2 },
     lamps: '#ffb870',
   },
   archives: {
     label: 'Archives',
     floor: { material: 'carpet', tint: '#7a5a48' }, walls: { material: 'wallpaper', tint: '#cbb99a' }, ceiling: { material: 'plaster', tint: '#e8e0d0' },
-    lighting: { ambient: 1.1, ambientColor: '#fff0d8', ground: '#4a3a30', sun: true, key: key(1.6, '#ffe2b8', -60, 60), contact: true },
+    lighting: { ambient: 1.1, ambientColor: '#fff0d8', ground: '#4a3a30', sun: false, fill: suns(0.81, '#ffe2b8'), contact: true },
     lamps: '#ffd9a0',
   },
   'night-watch': {
     label: 'Veille de nuit',
     floor: { material: 'concrete', tint: '#4a5158' }, walls: { material: 'panels', tint: '#56626c' }, ceiling: { material: 'concrete', tint: '#3e454b' },
-    lighting: { ambient: 0.35, ambientColor: '#9fb8ff', ground: '#20252a', sun: true, key: key(0.5, '#a8c4ff', 0, 35), contact: true },
+    lighting: { ambient: 0.35, ambientColor: '#9fb8ff', ground: '#20252a', sun: false, fill: suns(0.17, '#a8c4ff'), contact: true },
     lamps: '#b8d0ff',
   },
 } as const satisfies Record<string, RoomStyle>;
@@ -112,6 +113,6 @@ export function applyRoomStyle(room: Room, style: RoomStyleId): Room {
     if (entity.mechanism?.type === 'light') return { ...entity, color: preset.lamps };
     return entity;
   });
-  // The style sets the mood; the author's fill suns stay (they are not part of a style).
-  return currentRoomSchema.parse({ ...room, lighting: { ...preset.lighting, ...(room.lighting?.fill ? { fill: room.lighting.fill } : {}) }, entities });
+  // The style sets the mood, fill suns included: they carry its light (ADR 0132).
+  return currentRoomSchema.parse({ ...room, lighting: preset.lighting, entities });
 }

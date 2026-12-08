@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 511,
- "lines": 116415,
+ "modules": 512,
+ "lines": 116695,
  "edges": {
-  "static": 1547,
-  "type": 492,
+  "static": 1550,
+  "type": 493,
   "dynamic": 218
  },
  "folders": [
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 179,
-   "lines": 30957
+   "modules": 180,
+   "lines": 31073
   },
   {
    "folder": "core",
@@ -46,12 +46,12 @@
   {
    "folder": "rendering",
    "modules": 98,
-   "lines": 25829
+   "lines": 25992
   },
   {
    "folder": "runtime",
    "modules": 52,
-   "lines": 13055
+   "lines": 13056
   }
  ],
  "folderEdges": [
@@ -198,7 +198,7 @@
   {
    "from": "runtime",
    "to": "content",
-   "static": 43,
+   "static": 44,
    "type": 43,
    "dynamic": 1
   },
@@ -215,8 +215,8 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 2687,
-   "fanOut": 49,
+   "lines": 2688,
+   "fanOut": 50,
    "fanIn": 6
   },
   {
@@ -233,7 +233,7 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1755,
+   "lines": 1771,
    "fanOut": 48,
    "fanIn": 1
   },
@@ -275,7 +275,7 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1235,
+   "lines": 1254,
    "fanOut": 17,
    "fanIn": 55
   },
@@ -292,16 +292,16 @@
    "fanIn": 1
   },
   {
+   "file": "content/floor-plan.ts",
+   "lines": 992,
+   "fanOut": 4,
+   "fanIn": 15
+  },
+  {
    "file": "runtime/animation/engine.ts",
    "lines": 980,
    "fanOut": 3,
    "fanIn": 2
-  },
-  {
-   "file": "content/floor-plan.ts",
-   "lines": 975,
-   "fanOut": 4,
-   "fanIn": 15
   },
   {
    "file": "apps/floor-plan-dialog.ts",
@@ -649,7 +649,7 @@
  "reach": {
   "game": {
    "modules": 183,
-   "lines": 37216,
+   "lines": 37291,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -688,7 +688,6 @@
     "content/door-swing.ts",
     "content/engine-settings.ts",
     "content/fingerprint.ts",
-    "content/floor-plan-data.ts",
     "content/game-package.ts",
     "content/glb-json.ts",
     "content/image-library.ts",
@@ -710,6 +709,7 @@
     "content/robot-modes.ts",
     "content/room-bundle.ts",
     "content/room-edit.ts",
+    "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
     "content/static-entity.ts",
@@ -838,8 +838,8 @@
    ]
   },
   "player": {
-   "modules": 182,
-   "lines": 37955,
+   "modules": 183,
+   "lines": 38198,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -903,6 +903,7 @@
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
+    "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
     "content/static-entity.ts",
@@ -1027,8 +1028,8 @@
    ]
   },
   "lab": {
-   "modules": 191,
-   "lines": 39870,
+   "modules": 192,
+   "lines": 40149,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1100,6 +1101,7 @@
     "content/robot-modes.ts",
     "content/room-edit.ts",
     "content/room-migrations.ts",
+    "content/room-rects.ts",
     "content/room-template-list.ts",
     "content/room.ts",
     "content/signal-compare.ts",
@@ -1225,8 +1227,8 @@
    ]
   },
   "studio2d": {
-   "modules": 75,
-   "lines": 17528,
+   "modules": 76,
+   "lines": 17627,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1279,6 +1281,7 @@
     "content/room-builder.ts",
     "content/room-edit.ts",
     "content/room-migrations.ts",
+    "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
     "content/signal-migration.ts",
@@ -1308,7 +1311,7 @@
   },
   "benchmark": {
    "modules": 168,
-   "lines": 36042,
+   "lines": 36117,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1345,7 +1348,6 @@
     "content/door-swing.ts",
     "content/engine-settings.ts",
     "content/fingerprint.ts",
-    "content/floor-plan-data.ts",
     "content/image-library.ts",
     "content/lab-catalog.ts",
     "content/level-needs.ts",
@@ -1362,6 +1364,7 @@
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
+    "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
     "content/static-entity.ts",
@@ -1483,7 +1486,7 @@
   },
   "session": {
    "modules": 163,
-   "lines": 35269,
+   "lines": 35344,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1517,7 +1520,6 @@
     "content/door-swing.ts",
     "content/engine-settings.ts",
     "content/fingerprint.ts",
-    "content/floor-plan-data.ts",
     "content/image-library.ts",
     "content/level-needs.ts",
     "content/level-settings.ts",
@@ -1533,6 +1535,7 @@
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
+    "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
     "content/static-entity.ts",
@@ -7299,6 +7302,10 @@
     {
      "to": "content/light-budget.ts",
      "kind": "type"
+    },
+    {
+     "to": "content/room-rects.ts",
+     "kind": "static"
     }
    ]
   },
@@ -7323,8 +7330,8 @@
      "kind": "type"
     },
     {
-     "to": "content/plan-rects.ts",
-     "kind": "type"
+     "to": "content/room-rects.ts",
+     "kind": "static"
     }
    ]
   },
@@ -8961,6 +8968,15 @@
     {
      "to": "content/signal-migration.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/room-rects.ts",
+   "imports": [
+    {
+     "to": "content/plan-rects.ts",
+     "kind": "type"
     }
    ]
   },
@@ -11688,7 +11704,7 @@
    "file": "rendering/room-mask.ts",
    "imports": [
     {
-     "to": "content/floor-plan-data.ts",
+     "to": "content/room-rects.ts",
      "kind": "static"
     },
     {
@@ -11698,6 +11714,10 @@
     {
      "to": "rendering/shader-patch.ts",
      "kind": "static"
+    },
+    {
+     "to": "rendering/subdivide.ts",
+     "kind": "type"
     }
    ]
   },
@@ -12961,6 +12981,10 @@
     },
     {
      "to": "content/collision-bodies.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/engine-settings.ts",
      "kind": "static"
     },
     {

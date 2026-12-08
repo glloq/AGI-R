@@ -142,7 +142,7 @@ export function sunLines(room: Room): number[] {
   ];
   const light = room.lighting;
   const out: number[] = [];
-  if (light?.sun ?? true) {
+  if (light.sun) {
     const [direction] = fillDirections({ azimuth: light?.key?.azimuth ?? -38.7, elevation: light?.key?.elevation ?? 51.3 });
     out.push(...ray(direction!, 0.2, 2.2));
   }

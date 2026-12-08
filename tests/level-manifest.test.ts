@@ -45,7 +45,7 @@ describe('compilateur de niveau', () => {
     const room = withRoom({}, [lamp('l1'), lamp('l2', { shadows: true }), lamp('l3'), lamp('l4'), lamp('l5'), lamp('l6')]);
     const manifest = compileLevel(room);
     for (const profile of ['eco', 'normal', 'fluid'] as const) {
-      const plan = planLights(plannedLights(room.entities), profile, true);
+      const plan = planLights(plannedLights(room.entities), profile, room.lighting.sun);
       const entry = manifest.lighting.profiles[profile];
       expect(entry.roomLights).toBe(plan.enabled.filter(Boolean).length);
       expect(entry.culled).toBe(plan.culled);

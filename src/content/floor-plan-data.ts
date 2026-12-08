@@ -1,5 +1,4 @@
 import type { Entity, FloorPlan } from './room';
-import type { Rect } from './plan-rects';
 
 /**
  * Data of the floor plan shared with the game and the Studio's markup (themes, opening sizes, the
@@ -14,25 +13,25 @@ export type RoomTheme = NonNullable<PlanRoom['theme']>;
 type Finish = PlanRoom['walls'];
 const finish = (material: string, tint?: string): Finish => ({ material, ...(tint ? { tint } : {}) }) as Finish;
 
-/** The rectangles of a room: its main rectangle, then its parts. */
-export function roomRects(room: Pick<PlanRoom, 'x' | 'z' | 'width' | 'depth' | 'parts'>): Rect[] {
-  return [{ x: room.x, z: room.z, width: room.width, depth: room.depth }, ...(room.parts ?? [])];
-}
+// The rectangles of a room live apart: the game reads them without the themes.
+export { roomRects } from './room-rects';
 
 /**
  * Lights of a theme: style, colour, power and reach of the ceiling lights a room gets when its
  * `lights` are on (an office has cool panels, a lounge warm bulbs, a technical room strips).
+ * They are « traces » (ADR 0132): a faint light around the fitting, which shows where the lamp
+ * is without lighting the room; the fill suns of the room carry its ambience.
  */
 export const THEME_LIGHTS: Record<RoomTheme | 'none', { style: 'ceiling' | 'bulb' | 'strip'; color: string; intensity: number; range: number }> = {
-  office: { style: 'ceiling', color: '#eef4ff', intensity: 4, range: 5 },
-  corridor: { style: 'ceiling', color: '#f4f1e6', intensity: 3, range: 4.5 },
-  meeting: { style: 'ceiling', color: '#f6f3ec', intensity: 4, range: 5 },
-  break: { style: 'bulb', color: '#ffe2b8', intensity: 3, range: 4.5 },
-  technical: { style: 'strip', color: '#e8f2ff', intensity: 4, range: 5 },
-  lab: { style: 'ceiling', color: '#f2f8ff', intensity: 5, range: 5.5 },
-  storage: { style: 'bulb', color: '#fff0d0', intensity: 3, range: 4.5 },
-  lounge: { style: 'bulb', color: '#ffd9a8', intensity: 2.5, range: 4.5 },
-  none: { style: 'ceiling', color: '#f4f1ea', intensity: 3.5, range: 5 },
+  office: { style: 'ceiling', color: '#eef4ff', intensity: 1.4, range: 3 },
+  corridor: { style: 'ceiling', color: '#f4f1e6', intensity: 1, range: 3 },
+  meeting: { style: 'ceiling', color: '#f6f3ec', intensity: 1.4, range: 3 },
+  break: { style: 'bulb', color: '#ffe2b8', intensity: 1, range: 3 },
+  technical: { style: 'strip', color: '#e8f2ff', intensity: 1.4, range: 3 },
+  lab: { style: 'ceiling', color: '#f2f8ff', intensity: 1.8, range: 3.5 },
+  storage: { style: 'bulb', color: '#fff0d0', intensity: 1, range: 3 },
+  lounge: { style: 'bulb', color: '#ffd9a8', intensity: 0.9, range: 3 },
+  none: { style: 'ceiling', color: '#f4f1ea', intensity: 1.2, range: 3 },
 };
 
 /** Style presets of a room: its floor, ceiling and wall finishes (editable afterwards). */

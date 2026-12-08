@@ -1,6 +1,7 @@
 // Départ supposé de R-01 par animation (docs/39 § 10.3) : où R-01 est quand l'animation démarre,
 // pour le trajet dessiné, les remarques du diagnostic et la doublure de l'aperçu ; le jeu ne le lit pas.
 import { expect, test } from 'vitest';
+import { ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { frontOf, robotStartOf } from '../src/content/animation/robot-start';
 import { standsIn } from '../src/content/animation/robot-route-check';
@@ -22,11 +23,11 @@ test('le départ supposé : celui de l’animation s’il est réglé (hauteur d
   expect(robotStartOf({ robotFrom: { at: [-3, 4], heading: 90 } }, [1, 0.1, 2])).toEqual({ position: [-3, 0.1, 4], heading: 90, assumed: true });
 });
 
-test('salle v54 : une salle v53 se lit sans changement ; le départ est validé (bornes, pas de clé inconnue) et gardé', () => {
+test('salle v54 : une salle v53 se lit avec son départ inchangé ; le départ est validé (bornes, pas de clé inconnue) et gardé', () => {
   const room = animatedRoom({ animations: { clips: [{ id: 'walk', label: 'Marche', duration: 2, tracks: [] }], cameras: [] } });
   const v53 = { ...JSON.parse(JSON.stringify(room)), schemaVersion: 53 };
   const read = roomSchema.parse(v53);
-  expect(read.schemaVersion).toBe(54);
+  expect(read.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
   expect(read.animations!.clips[0]!.robotFrom).toBeUndefined();
   const withStart = (robotFrom: unknown) => roomSchema.safeParse({ ...room, animations: { clips: [{ ...room.animations!.clips[0]!, robotFrom }], cameras: [] } });
   const ok = withStart({ at: [1.5, -2] });

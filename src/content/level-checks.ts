@@ -2,7 +2,7 @@ import { capabilityIds, capabilityLabels, capabilitySource, type CapabilityId, t
 import { compileLevel } from './level-manifest';
 import { operated, type Entity, type Room } from './room';
 import { walkSteps } from './reactions';
-import { darkRoom } from './engine-settings';
+import { ambience, DARK_AMBIENT, darkRoom } from './engine-settings';
 import { offPalette, type OffPaletteUse } from './palette-check';
 import { BLACK_FLOOR, nightGlow } from './light-language';
 
@@ -124,7 +124,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     issues.push({ severity: 'warning', text: `Pince désactivée alors que « ${grippable.label} » se saisit à la pince.`, entity: grippable.id });
   }
   const lit = room.entities.some(entity => entity.mechanism?.type === 'light' && entity.mechanism.on);
-  if (source('lamp') === 'off' && (room.lighting?.ambient ?? 2) < 0.4 && !lit) {
+  if (source('lamp') === 'off' && ambience(room.lighting) < DARK_AMBIENT && !lit) {
     issues.push({ severity: 'warning', text: 'Salle sombre (ambiance faible, aucune lumière allumée au départ) et lampe du robot désactivée.', tab: 'ambience' });
   }
   // Dark room (docs/engine/24): the controls are found by their night glow or by the robot's lamp.
@@ -136,7 +136,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
         text: `Salle sombre, veilleuse des commandes à 0 et lampe du robot ${source('lamp') === 'off' ? 'désactivée' : 'à installer'} : ${controls.length} commande(s) ne se voient pas dans le noir.`,
       });
     }
-    if ((room.lighting?.ambient ?? 2) < BLACK_FLOOR) {
+    if (ambience(room.lighting) < BLACK_FLOOR) {
       issues.push({ severity: 'warning', tab: 'ambience', text: `Ambiance sous ${String(BLACK_FLOOR).replace('.', ',')} : hors des lampes, les murs et le sol ne se distinguent plus. Une ambiance bleutée d’au moins ${String(BLACK_FLOOR).replace('.', ',')} garde les volumes lisibles.` });
     }
   }

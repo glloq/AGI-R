@@ -45,9 +45,10 @@ const profile = async (page: Page, value: string) => {
 
 test('la carte d’ombre du soleil garde sa profondeur et perd son image de couleur', async ({ page }) => {
   await ledger(page);
-  await page.goto('./?page=studio&scene=plateformes');
+  // « hauteurs » keeps its sun: the standard light has none (ADR 0132).
+  await page.goto('./?page=studio&scene=hauteurs');
   await ready(page);
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-shadow-lights', '0,1,1');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-shadow-lights', /^\d+,1,/);
   // Normal: maps of 512 (ADR 0130), none of 1024.
   const normal = (await read(page)).allocations;
   expect(normal).toContain('DEPTH24 512×512');

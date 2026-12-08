@@ -13,7 +13,7 @@ import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-phot
 import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
 import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-filter';
 import { needsLights } from './lit-material';
-import { darkRoom, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
+import { darkRoom, darkRooms, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
 import { Outlines, outlinedEntity } from './outline';
 import { leanShadowMap } from './shadow-target';
@@ -66,7 +66,7 @@ import type { Entity } from '../content/room';
 import { localSize } from '../content/room-edit';
 import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
 import { ConsoleScreen } from './console/screen';
-import { RoomLightMask } from './room-mask';
+import { acrossDark, DARK_PART, RoomLightMask, roomMaskUniforms } from './room-mask';
 import { DoorMotion, doorPose, doorSeconds } from './door-motion';
 import { kitAssetRules, type KitAssetRule } from '../content/asset-kit';
 import { sheetPosition } from './print-motion';
@@ -208,14 +208,24 @@ export class View {
   private decorHull: T.Mesh | undefined;
 
   /**
+   * The decor is cut for the lamps lit at the vertices, in the profiles that have some, and in a
+   * plan with a dark room: its vertices then know the centre of their cell.
+   */
+  private get cutsStatics() {
+    return this.roomLights.fixable.length > 0 || this.darkPlan;
+  }
+
+  /**
    * Builds the merged static decor. When the profile lights lamps at the vertices, the large
-   * faces those lamps reach are cut into a grid; otherwise the decor keeps its few triangles.
+   * faces those lamps reach are cut into a grid, and so are the faces across the limit of a dark
+   * room; otherwise the decor keeps its few triangles.
    */
   private buildStatics() {
     for (const mesh of this.staticMeshes) this.kit.release(mesh);
-    const lamps = this.roomLights.fixable;
-    this.staticCut = lamps.length > 0;
-    this.staticMeshes = this.kit.buildStatic(this.statics, this.staticCut ? { maxEdge: FIXED_GRID, wanted: reachedByLamps(lamps) } : undefined);
+    this.staticCut = this.cutsStatics;
+    const reached = reachedByLamps(this.roomLights.fixable);
+    const across = acrossDark(this.roomMask.dark);
+    this.staticMeshes = this.kit.buildStatic(this.statics, this.staticCut ? { maxEdge: FIXED_GRID, wanted: (corners, normal) => reached(corners, normal) || across(corners, normal) } : undefined);
     for (const mesh of this.staticMeshes) this.scene.add(mesh);
     this.decorHull = this.outlines.decor(this.scene, this.staticMeshes);
     this.reflectionsDirty = true;
@@ -234,7 +244,9 @@ export class View {
   private profile: GraphicsProfile = 'normal';
   private engine: EngineSettings | undefined;
   private world: World | undefined;
-  private lighting: World['room']['lighting'];
+  private lighting: World['room']['lighting'] | undefined;
+  /** The plan has a dark room (ADR 0132): the robot lamp casts its shadow in every profile. */
+  private darkPlan = false;
   private cutIds = new Set<string>();
   get cutaway(): ReadonlySet<string> { return this.cutIds; }
   private hiddenIds: ReadonlySet<string> = new Set();
@@ -354,10 +366,12 @@ export class View {
     this.roomLights = new RoomLights(this.scene, world);
     this.binder = new AnimationBinder(this.roomLights);
     this.animated = animatedEntities(world.room);
-    this.roomMask = new RoomLightMask(world.room.floorPlan);
+    const dark = world.room.floorPlan ? darkRooms(world.room.floorPlan, world.room.entities) : [];
+    this.darkPlan = dark.includes(true);
+    this.roomMask = new RoomLightMask(world.room.floorPlan, dark, editable);
     // Every render (the frame, a photo, a thumbnail) first gives each lamp its room.
     this.scene.onBeforeRender = (_renderer, scene, camera) => {
-      this.roomMask.prepare(scene as T.Scene, camera);
+      this.roomMask.prepare(scene as T.Scene, camera, this.lamp);
       this.roomLights.prepare(scene as T.Scene);
     };
     sun.shadow.mapSize.set(1024, 1024);
@@ -476,7 +490,7 @@ export class View {
     if (!this.editable || mode === this.editLight) return;
     this.editLight = mode;
     this.renderer.domElement.dataset.editLight = mode;
-    if (this.world) this.setLighting(this.lighting, this.world);
+    if (this.world && this.lighting) this.setLighting(this.lighting, this.world);
     this.changes++;
   }
 
@@ -541,7 +555,7 @@ export class View {
     this.stage(world, orbit, zoom, scale, ticks, lamp, look);
     this.camera.updateMatrixWorld();
     // The lamps' room mask patches the lit materials before their programs are built.
-    this.roomMask.prepare(this.scene, this.camera);
+    this.roomMask.prepare(this.scene, this.camera, this.lamp);
     this.roomLights.prepare(this.scene);
     if (this.reflectionsDirty) this.applyReflections();
     await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
@@ -1124,7 +1138,7 @@ export class View {
     this.profile = profile;
     this.applyShadowPlan();
     // Reflections follow the profile when the room leaves them to the engine.
-    if (this.world) this.setLighting(this.lighting, this.world);
+    if (this.world && this.lighting) this.setLighting(this.lighting, this.world);
     this.changes++;
   }
 
@@ -1135,9 +1149,8 @@ export class View {
    */
   private applyShadowPlan() {
     // The editor keeps every object apart, uncut: its lamps stay computed per pixel.
-    this.shadowPlan = this.roomLights.setBudget(this.profile, this.sunOn, lampShadowRule(this.lighting, this.engine), !this.editable);
-    // The decor is cut for the lamps lit at the vertices only in the profiles that have some.
-    if (this.staticMeshes.length && this.staticCut !== this.roomLights.fixable.length > 0) {
+    this.shadowPlan = this.roomLights.setBudget(this.profile, this.sunOn, lampShadowRule(this.lighting, this.engine, this.darkPlan), !this.editable);
+    if (this.staticMeshes.length && this.staticCut !== this.cutsStatics) {
       this.buildStatics();
       this.contactDirty = true;
     }
@@ -1185,7 +1198,7 @@ export class View {
    * environment reflections. The environment is built once, the first time it is asked for.
    */
   setLighting(lighting: World['room']['lighting'], world: World) {
-    const lampWas = lampShadowRule(this.lighting, this.engine);
+    const lampWas = lampShadowRule(this.lighting, this.engine, this.darkPlan);
     this.lighting = lighting;
     this.world = world;
     // Night glow of the controls: a dark room only (read from its data, like the lamp's shadow).
@@ -1198,15 +1211,18 @@ export class View {
     this.renderer.domElement.dataset.nightGlow = String(idleGlow);
     this.hemisphere.color.set(lighting?.ambientColor ?? '#e8f8ff');
     this.hemisphere.groundColor.set(lighting?.ground ?? '#445260');
-    const ambient = lighting?.ambient ?? 2;
+    const ambient = lighting.ambient;
     // In the editor, the work light keeps a dark room readable (the game keeps its own light).
-    this.hemisphere.intensity = this.editable && this.editLight === 'work' ? Math.max(ambient, 1.6) : ambient;
+    const work = this.editable && this.editLight === 'work';
+    this.hemisphere.intensity = work ? Math.max(ambient, 1.6) : ambient;
+    // A dark room of the plan is dark in the game only: the work light shows it like the others.
+    roomMaskUniforms.agiRoomDim.value = work ? 1 : DARK_PART;
     const sunWas = this.sunOn;
-    this.sunOn = lighting?.sun ?? true;
+    this.sunOn = lighting.sun;
     this.sun.visible = this.sunOn;
     // Switching the sun frees or takes a shadow slot (the robot lamp may get it).
     // So does a room made dark or lit again by its author (ADR 0045 § 2), in the editor only.
-    if (sunWas !== this.sunOn || this.lampShadowKey === 'init' || lampWas !== lampShadowRule(lighting, this.engine)) this.applyShadowPlan();
+    if (sunWas !== this.sunOn || this.lampShadowKey === 'init' || lampWas !== lampShadowRule(lighting, this.engine, this.darkPlan)) this.applyShadowPlan();
     this.sun.intensity = lighting?.key?.intensity ?? 2.4;
     this.sun.color.set(lighting?.key?.color ?? '#fff1db');
     if (lighting?.fill) fillHarmonics(lighting.fill, this.fill.sh);

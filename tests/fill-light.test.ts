@@ -1,5 +1,6 @@
 import { SphericalHarmonics3, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { STANDARD_LIGHTING } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { createClosedRoom } from '../src/content/room-builder';
 import { fillDirections, fillHarmonics } from '../src/rendering/fill-light';
@@ -49,9 +50,14 @@ describe('lumière d’ambiance à trois soleils', () => {
     expect(fillHarmonics({ ...white, intensity: 0 }).coefficients.every(c => c.length() === 0)).toBe(true);
   });
 
-  it('est facultative dans le schéma, avec des valeurs par défaut faibles', () => {
+  it('porte la lumière d’une salle qui n’en dit rien ; facultative dans une lumière décrite', () => {
     const shell = createClosedRoom('fill', 'Fill', { width: 4, depth: 4, height: 3 });
-    expect(roomSchema.parse(shell).lighting?.fill).toBeUndefined();
+    // No lighting block: the standard light, without a sun, the three suns on (ADR 0132).
+    expect(roomSchema.parse(shell).lighting).toEqual(STANDARD_LIGHTING);
+    expect(STANDARD_LIGHTING.sun).toBe(false);
+    expect(STANDARD_LIGHTING.fill.intensity).toBeGreaterThan(STANDARD_LIGHTING.ambient);
+    // A room that describes its light has what it wrote: no sun unless asked, no fill suns either.
+    expect(roomSchema.parse({ ...shell, lighting: { ambient: 0.3 } }).lighting).toEqual({ ambient: 0.3, ambientColor: '#e8f8ff', sun: false });
     const room = roomSchema.parse({ ...shell, lighting: { fill: {} } });
     expect(room.lighting?.fill).toEqual({ intensity: 0.25, color: '#dfe8ff', azimuth: 0, elevation: 35 });
     expect(() => roomSchema.parse({ ...shell, lighting: { fill: { intensity: 5 } } })).toThrow();
@@ -74,13 +80,15 @@ describe('rayons des soleils (calque Lumières du Studio)', () => {
 });
 
 describe('styles et modèles de salle', () => {
-  it('un style garde les soleils d’ambiance de l’auteur ; les modèles fermés les allument', async () => {
-    const { applyRoomStyle } = await import('../src/content/room-styles');
+  it('un style règle les soleils d’ambiance, qui portent sa lumière ; les modèles fermés prennent la lumière standard', async () => {
+    const { applyRoomStyle, roomStyles } = await import('../src/content/room-styles');
     const { buildTemplate } = await import('../src/content/room-templates');
     const shell = createClosedRoom('fill', 'Fill', { width: 4, depth: 4, height: 3 });
     const room = roomSchema.parse({ ...shell, lighting: { fill: { intensity: 0.4 } } });
-    expect(applyRoomStyle(room, 'night-watch').lighting?.fill?.intensity).toBe(0.4);
-    expect(applyRoomStyle(roomSchema.parse(shell), 'night-watch').lighting?.fill).toBeUndefined();
-    expect(buildTemplate('office', { width: 4, depth: 4, height: 3 }).lighting?.fill).toBeDefined();
+    expect(applyRoomStyle(room, 'night-watch').lighting).toEqual(roomSchema.parse({ ...shell, lighting: roomStyles['night-watch'].lighting }).lighting);
+    // No style keeps a shadow-casting sun: the option is the author's (ADR 0132).
+    for (const style of Object.values(roomStyles)) expect(style.lighting).toMatchObject({ sun: false, fill: { azimuth: 15 } });
+    expect(buildTemplate('office', { width: 4, depth: 4, height: 3 }).lighting).toEqual(STANDARD_LIGHTING);
+    expect(buildTemplate('optics-lab', { width: 4, depth: 4, height: 3 }).lighting).toMatchObject({ ambient: 0.5, sun: false });
   });
 });

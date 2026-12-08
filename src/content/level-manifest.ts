@@ -1,5 +1,5 @@
 import { GRAPHICS_PROFILE_IDS } from '../core/graphics-profiles';
-import { adaptiveResolutionAllowed, darkRoom, lampShadowRule, shadowFilter, type LampShadowRule, type ShadowFilter } from './engine-settings';
+import { adaptiveResolutionAllowed, darkRoom, darkRooms, lampShadowRule, shadowFilter, type LampShadowRule, type ShadowFilter } from './engine-settings';
 import { fingerprint } from './fingerprint';
 import { levelNeeds, type LevelNeeds } from './level-needs';
 import { capabilitySource } from './level-settings';
@@ -144,9 +144,9 @@ function compile(room: LevelData): LevelManifest {
   const needs = levelNeeds(room);
   const engine = room.settings?.engine;
   const lights = plannedLights(room.entities);
-  const sun = room.lighting?.sun ?? true;
+  const sun = room.lighting.sun;
   const dark = darkRoom(room.lighting);
-  const lampRule = lampShadowRule(room.lighting, engine);
+  const lampRule = lampShadowRule(room.lighting, engine, !!room.floorPlan && darkRooms(room.floorPlan, room.entities).includes(true));
   const projector = capabilitySource('projector', room.settings?.capabilities) !== 'off';
   const mechanisms = (type: string) => room.entities.filter(entity => entity.mechanism?.type === type);
   const pointShadows = lights.filter(item => !item.clue && item.wantsShadow);

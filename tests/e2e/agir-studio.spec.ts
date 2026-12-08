@@ -1642,7 +1642,10 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hall à piliers');
   const room = await downloadRoom(page);
   expect(room.floorPlan.height).toBe(3.4);
-  expect(room.lighting.ambient).toBeCloseTo(0.4, 3);
+  // The level of the plan (0.4) scales the standard light, fill suns included (ADR 0132): 0.9 is the standard.
+  expect(room.lighting.ambient).toBeCloseTo(1.2 * 0.4 / 0.9, 3);
+  expect(room.lighting.fill.intensity).toBeCloseTo(1.8 * 0.4 / 0.9, 3);
+  expect(room.lighting.sun).toBe(false);
   expect(room.entities.filter((entity: { structure?: string }) => entity.structure === 'pillar')).toHaveLength(7);
   const lights = room.entities.filter((entity: { structure?: string }) => entity.structure === 'light');
   expect(lights.some((entity: { id: string; mechanism: { shadows: boolean } }) => entity.id.startsWith('plan-light-bureau-') && entity.mechanism.shadows)).toBe(true);

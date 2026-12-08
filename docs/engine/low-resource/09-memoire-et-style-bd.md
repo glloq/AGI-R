@@ -192,7 +192,7 @@ Relevés dans le code, non mesurés un par un (fractions de la milliseconde d'un
 
 ## 7. Lots proposés
 
-À la suite de LX-12 ([05](05-backlog-experimentation.md)). LX-13 et LX-14 sont faits (§ 7 bis), LX-15, LX-16 et LX-19 aussi (§ 7 ter), LX-20 également (§ 7 quater) ; LX-21 est écarté ; LX-17 et LX-18 ne sont pas commencés.
+À la suite de LX-12 ([05](05-backlog-experimentation.md)). LX-13 et LX-14 sont faits (§ 7 bis), LX-15, LX-16 et LX-19 aussi (§ 7 ter), LX-20 également (§ 7 quater), LX-22 à LX-24 aussi (§ 7 quinquies) ; LX-21 est écarté ; LX-17 et LX-18 ne sont pas commencés.
 
 | Lot | Contenu | Gain mesuré | Risque | Taille |
 |---|---|---|---|---|
@@ -205,6 +205,9 @@ Relevés dans le code, non mesurés un par un (fractions de la milliseconde d'un
 | LX-19 (**fait**, § 7 ter) | Aplats sur murs et sols (B5) | aucun : cohérence du style | coût par pixel sur tout l'écran, à mesurer | moyenne |
 | LX-20 (**fait**, § 7 quater) | Aplats lus dans la mantisse du flottant, sans logarithme | +10,1 % en Normal, +7,7 % en Qualité ; image à 4/255 près | lecture des bits d'un flottant (WebGL 2) ; à qualifier sur matériel | petite |
 | LX-21 (**écarté**, § 7 quater) | Éclairage mat sur les matériaux rugueux (B2) | +11 % sous le soleil, +6 % avec une lampe à ombre, 0 avec la lampe du robot | le reflet retiré se voit sous le soleil (jusqu'à 63/255) ; +0,2 ko au-dessus du plafond | petite |
+| LX-22 (**fait**, § 7 quinquies) | Plus de soleil à ombre par défaut ; les trois soleils d'ambiance portent la lumière (schéma v55) | +12 à +31 % dans les scènes qui avaient un soleil (plafond de 20 images par seconde atteint) ; +11 à +27 % dans B05 selon la série | l'ombre portée du soleil disparaît des scènes converties | moyenne |
+| LX-23 (**fait**, § 7 quinquies) | Lampes « traces » (1,2 sur 3 m), lumière du plan par les trois soleils | +7 % dans B03, +9 à +13 % dans laboratoire ; dans le bruit ailleurs | image des plans changée : moins de lampe, plus d'ambiance | petite |
+| LX-24 (**fait**, § 7 quinquies) | Pièce sombre d'un plan (30 % d'ambiance) ; halo de la lampe du robot ; ombre de la lampe dans tous les profils | aucun coût mesurable (pièce sombre testée aux sommets : deux séries encadrent zéro) ; halo dans le bruit | une carte d'ombre de plus en Éco dans un niveau à pièce sombre | petite |
 | — | Profondeur 16 bits (M1) | non démontré en rendu logiciel | — | à qualifier sur matériel (LX-08) |
 
 Ordre conseillé : LX-13 et LX-14 ensemble, puis LX-15 après avis sur la planche.
@@ -397,6 +400,116 @@ Verdict : ce n'est pas une optimisation neutre mais un **choix de style** (des a
 - **Les passes d'ombre ne coûtent rien de mesurable** : sauter tous leurs appels de dessin ne change pas la cadence. Une carte n'est redessinée que lorsqu'un objet bouge ; le coût de la lumière est par pixel.
 - **Les mesures d'ombre ont été prises dans les scènes à soleil du Lab** (plateformes, hauteurs), qui sont le pire cas : les salles de la campagne n'ont qu'une carte d'ombre, celle de la lampe du robot.
 - Au repos, quand seul un ascenseur bouge, la vue ne dessine qu'environ 8 images par seconde : relevé, non étudié.
+
+## 7 quinquies. LX-22 à LX-24 : lumière sans soleil, lampes « traces », pièce sombre (2026-12-08)
+
+Base `5863c96`. Décision : [ADR 0132](../../adr/0132-lumiere-sans-soleil-lampes-traces.md). L'auteur a tranché les trois questions laissées ouvertes au § 7 quater : retirer le soleil par défaut et migrer toutes les salles ; des lampes qui n'éclairent que très légèrement autour d'elles ; une lampe du robot qui, dans une pièce sombre, éclaire son cône, un peu autour, et projette des ombres.
+
+### LX-22 — Les trois soleils portent la lumière
+
+- Schéma v55 : `sun` vaut `false` par défaut ; une salle sans bloc de lumière reçoit la **lumière standard** (ambiance 1,2, trois soleils à 1,8, `STANDARD_LIGHTING`).
+- Les trois soleils sont dessinés comme une seule sonde de lumière (ADR 0018) : ils coûtent un terme d'ambiance, ni lumière par pixel, ni carte d'ombre.
+- Migration `toV55` : une salle à soleil garde son niveau de lumière sur le sol. La part du soleil (intensité × sin de l'élévation) passe aux trois soleils, divisée par 1,72 (ce qu'un soleil d'ambiance d'intensité 1 pose sur un sol horizontal), dans la couleur du soleil, plafonnée à 2. Les réglages du soleil sont gardés pour qui le rallume.
+- Contenus convertis par la même règle : scènes du Lab, cartes de présentation, styles et modèles de salle. Deux scènes gardent le soleil à ombre : « hauteurs » (B02) et la salle des matériaux.
+- La salle sombre se lit sur ambiance + trois soleils (`ambience`), partout où l'ancienne règle lisait l'ambiance seule : ombre de la lampe du robot, veilleuse, reflets par défaut, entrée dans le noir, contrôles du niveau.
+
+Mesure du soleil seul, avant tout autre changement (robot qui tourne, lampe éteinte, trois alternances de deux passes, `data/turn-rate-sun-vs-fill.log`) :
+
+| Scène | Soleil à ombre | Trois soleils | Écart |
+|---|---|---|---|
+| plateformes | 16,23 | 19,87 | +22,4 % |
+| photo | 17,82 | 19,70 | +10,6 % |
+| portes | 16,68 | 19,48 | +16,8 % |
+
+La colonne « trois soleils » touche le plafond de 20 images par seconde : les écarts sont des minimums.
+
+### LX-23 — Lampes « traces »
+
+- Une lampe neuve : 1,2 sur 3 m (3 sur 5 m avant). Lampes des thèmes du plan : 0,9 à 1,8 sur 3 à 3,5 m (3 à 6 sur 5 à 6 m avant).
+- « Astuce » de coût : aucune nouvelle. Ces lampes passent déjà par le chemin fixe (LX-06, [fiche 22](../22-lampes-fixes-au-sommet.md)) : lumière diffuse aux sommets, 8 lampes à la fois, hors du budget par pixel. Une portée de 3 m au lieu de 5 à 6 réduit la surface de décor découpée autour de chaque lampe.
+- La lumière d'un plan suit son niveau d'ambiance par les trois soleils (`planLighting`) : niveau 0,9 = lumière standard, le reste en proportion.
+- Les lampes des salles migrées gardent leur puissance et leur portée d'avant (écrites par la migration). Une lampe d'énigme (puissance, portée, `shadows` explicites) ne change pas.
+
+### LX-24 — Pièce sombre et halo de la lampe du robot
+
+- **Pièce sombre d'un plan** (`darkRooms`) : aucune lampe allumée au départ dans la pièce, alors qu'une autre pièce du plan en a. Son ambiance, trois soleils compris, tombe à 30 % (`DARK_PART`).
+- Le test est fait **aux sommets** : chaque sommet compare un point au sol aux rectangles des pièces sombres (`darkRects`, 16 au plus), et un pixel ne fait que multiplier son ambiance par le résultat. Le test n'est compilé que dans un plan qui a une pièce sombre (`AGI_DARK`).
+- Un sommet du décor regarde le centre de sa case, juste devant sa face (l'attribut des lampes fixes, `CELL_ATTRIBUTE`), pas sa propre position : les coins d'un sol sont exactement sur la limite de leur pièce. Les faces à cheval sur la limite d'une pièce sombre sont découpées en cases de 0,5 m (`acrossDark`) ; chaque case est toute sombre ou toute éclairée. Un test le vérifie triangle par triangle sur « réveil » et « hangar » (`tests/room-mask.test.ts`).
+- L'éditeur, dont le décor n'est pas découpé, garde le test par pixel (`AGI_DARK_EXACT`).
+- **Halo** (`HALO`) : 10 % de la lumière de la lampe du robot, tout autour d'elle, sur 3 m, écrits dans le calcul du spot existant (`max` avec le cône). Pas de seconde lumière, pas de lecture d'ombre en plus.
+- **Ombre** : un niveau dont le plan a une pièce sombre compte comme sombre ; la lampe du robot y projette son ombre dans tous les profils (ADR 0045 § 2 étendu).
+
+Cinq versions ont été mesurées ; les premières coûtaient plus qu'elles ne rapportaient hors des scènes à soleil. Chaque cause a été isolée par bissection (constructions qui ne diffèrent que d'une ligne, passes alternées).
+
+| Version | Ce qui coûtait | Correction |
+|---|---|---|
+| 1 | correctif de masque posé dans les salles sans plan : une variation et une lecture de texture par pixel, coupées par un uniforme seulement (hauteurs −8 %) | le test de pièce n'est compilé que dans une salle à plan (`AGI_ROOMS`) |
+| 1 | halo calculé avec l'atténuation de Three.js, racine et puissance par pixel (lampe allumée : −8 à −9 %) | fenêtre sur le carré de la distance, (1 − d²/portée²)², sans racine ni puissance |
+| 2 | pièce sombre lue par un bit de la grille des pièces, avec un test par pixel, dans **toutes** les salles à plan (réveil −5 %, kit −9 %) | lecture compilée seulement dans un plan qui a une pièce sombre (`AGI_DARK`) |
+| 3 | la grille n'était en fait lue par aucun pixel tant qu'aucune lampe dynamique n'est allumée (le compilateur retire la lecture inutile) : la pièce sombre la rendait obligatoire (hangar −10 %) | test direct sur les rectangles des pièces sombres, sans texture |
+| 4 | quelques comparaisons par pixel et une variation de plus dans un plan à pièce sombre (réveil −5 à −15 %, hangar −8 à −11 %) | test fait aux sommets, au centre de la case du décor ; un pixel ne fait plus qu'une multiplication |
+| 5 (retenue) | — | — |
+
+Un premier essai au sommet avait échoué : testé à la position du sommet, le sol de la pièce sombre restait éclairé, ses coins étant exactement sur la limite de la pièce. Le centre de la case lève l'ambiguïté.
+
+### Mesures (1280 × 720, rendu logiciel, résolution fixe)
+
+**Banc B01–B06, profil Normal** (`data/render-bench-x-*-normal-*.json`, version retenue, deux passes alternées par construction, images par seconde) :
+
+| Scénario | Avant | Après | Écart | Ce qui change dans la scène |
+|---|---|---|---|---|
+| B01 kit | 18,33 | 18,31 | −0,1 % | plan sans pièce sombre : lampes « traces » |
+| B02 hauteurs | 16,60 | 17,10 | +3,0 % | soleil gardé : rien n'y change, écart à lire comme du bruit |
+| B03 bureaux | 14,49 | 15,49 | +6,9 % | plan sans pièce sombre : lampes « traces » |
+| B04 optique | 12,85 | 15,74 | +22,5 % | plan dont les lampes portent des ombres ; cause non isolée |
+| B05 cinq salles | 13,84 | 15,42 | +11,4 % | quatre salles sur cinq perdent leur soleil |
+| B06 hangar | 16,87 | 16,74 | −0,8 % | plan à pièce sombre (les deux passes s'écartent de 16 % avant comme après : bruit) |
+| **Moyenne** | **15,50** | **16,47** | **+6,3 %** | |
+
+La série précédente, sur la version 4 (`data/render-bench-v-*.json`), donnait +10,9 % en moyenne (B05 +27,2 %, B04 +29,4 %, B06 −4,2 %). L'écart entre les deux séries dit le bruit de la machine de mesure : B03, B04 et B05 gagnent nettement dans les deux ; B01, B02 et B06 restent dans le bruit.
+
+En Éco, les six scénarios touchent le plafond de 20 images par seconde avant comme après (première version mesurée) : aucun écart lisible.
+
+**Robot qui tourne** (`data/turn-rate-lx24-sommets.log`, série B, version retenue, deux alternances de deux passes de 10 s) :
+
+| Scène | Lampe du robot | Avant | Après | Écart |
+|---|---|---|---|---|
+| plateformes (soleil retiré) | éteinte | 14,78 | 19,30 | +30,6 % |
+| photo (soleil retiré) | éteinte | 17,40 | 19,45 | +11,8 % (plafond atteint) |
+| laboratoire (plan, deux lampes à ombre) | éteinte | 10,75 | 12,15 | +13,0 % |
+| hauteurs (soleil gardé) | éteinte | 15,80 | 16,43 | +4,0 % (bruit) |
+| kit (plan sans pièce sombre) | éteinte | 18,65 | 18,00 | −3,5 % (bruit) |
+| « lampe » (salle noire) | allumée, halo | 15,88 | 15,60 | −1,7 % (bruit) |
+| réveil (plan à pièce sombre) | éteinte | 19,05 | 17,92 | −5,9 % |
+| réveil | allumée, halo | 14,07 | 14,38 | +2,1 % |
+| hangar (plan à pièce sombre) | éteinte | 18,25 | 17,80 | −2,5 % |
+
+**La pièce sombre d'un plan ne coûte plus de façon mesurable.** Testée par pixel (version 4), elle coûtait 5 à 15 % dans les deux niveaux qui en ont une (réveil, hangar). Testée aux sommets, deux séries encadrent zéro : série A, réveil 17,75 → 19,05 (+7 %) et hangar 16,40 → 17,65 (+8 %) ; série B, réveil −5,9 % et hangar −2,5 %, quand « kit », qui n'a pas de pièce sombre, bouge de −3,5 % dans la même série. Les huit passes réunies : réveil 18,40 → 18,49, hangar 17,33 → 17,73. Trois navigateurs en parallèle sur « réveil » : 16,6 à 17,6 images par seconde avant, 16,3 à 17,7 après, 30 pas de simulation par seconde des deux côtés. Ce qui reste par pixel est une multiplication et une variation interpolée ; son poids sur une carte graphique réelle n'est pas mesuré. Bissection des versions 1 à 4 : `data/turn-rate-lx24-bisect.log`.
+
+Le test du navigateur qui marche dans « réveil » après export (`tests/e2e/game-export.spec.ts`) échouait dans les passes complètes : il était le seul à marcher (`goTo`) sans avoir installé l'horloge simulée, la marche n'avançait qu'à 14 % du rythme prévu (11 à 15 pas de simulation pour 100 tours de boucle, avant comme après ce lot) et il tenait en 25 à 29 s sur 30. Il installe maintenant l'horloge comme son jumeau des démos et a la marge des scénarios longs (60 s) : 15 réussites sur 15 à trois en parallèle. Chronométré seul, il dure autant sur l'ancienne construction que sur la nouvelle.
+
+### Budget du jeu
+
+Le jeu chargeait le module des thèmes du plan (1,6 ko gz) pour la seule fonction qui donne les rectangles d'une pièce. Elle a maintenant son module (`content/room-rects.ts`). JavaScript initial : 404,0 → **403,2 ko gz** ; plafond inchangé (404 ko), marge de 0,8 ko.
+
+### Tests
+
+- `tests/standard-light.test.ts` : lumière standard d'une salle muette ; migration v54 → v55 (salle sans bloc, part du soleil reportée à niveau égal, salle déjà sans soleil, lampes gardées à 3 et 5 m) ; lampe neuve à 1,2 sur 3 m ; plafonds des lampes de thème ; lumière d'un plan selon son niveau ; pièces sombres d'un plan (lampe générée, posée, éteinte ; plan sans lampe) ; ombre de la lampe dans tous les profils.
+- `tests/room-mask.test.ts` : bit de pièce sombre dans la grille sans changer le numéro de pièce ; baisse d'ambiance sans branchement et halo sans racine ni puissance dans le shader, le test de pièce après le halo ; seule la lampe désignée porte un halo ; sans plan, aucune ligne du test de pièce n'est compilée ; sans pièce sombre, aucune lecture du bit.
+- `tests/shadow-filter.test.ts`, `tests/light-language.test.ts`, `tests/fill-light.test.ts` : salle sombre lue sur ambiance + trois soleils.
+- Tests navigateur adaptés : la carte d'ombre du soleil se vérifie dans « hauteurs » ; la lumière d'un plan se lit dans l'ambiance et les trois soleils.
+
+### Retour arrière
+
+Soleil : `sun: true` dans la lumière d'une salle. Traces : puissance et portée de la lampe, ou `THEME_LIGHTS`. Halo : `HALO.share = 0`. Pièce sombre : `DARK_PART = 1`.
+
+### Limites propres à ces lots
+
+- Valeurs (lumière standard, traces, halo, pièce sombre) réglées sur captures en rendu logiciel : un premier réglage, à revoir sur écran réel.
+- La part du soleil reportée est juste pour un sol horizontal ; les murs changent selon leur orientation.
+- Une pièce sombre est décidée au chargement : une lampe allumée plus tard par une énigme n'y relève pas l'ambiance.
+- La veilleuse des commandes et l'humeur « entrée dans le noir » du robot suivent encore la salle entière (`darkRoom`), pas la pièce sombre d'un plan.
+- Le Studio ne dit pas encore, dans « Moteur & performances », qu'un plan a une pièce sombre.
 
 ## 8. Limites
 

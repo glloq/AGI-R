@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { FIXED_LIGHTS } from '../content/light-budget';
-import { AHEAD, roomMaskUniforms } from './room-mask';
+import { AHEAD, CELL_ATTRIBUTE, CELL_DECLARATION, roomMaskUniforms } from './room-mask';
 import { patchShader } from './shader-patch';
 import type { FaceTest } from './subdivide';
 
@@ -24,14 +24,8 @@ export const FIXED_DECAY = 1.2;
  */
 export const FIXED_GRID = 0.5;
 
-/**
- * Vertex attribute of the cut decor: the vector from a vertex to the centre of its cell. The room
- * of the floor plan is looked up there. A vertex on the axis of a shared wall belongs to no room,
- * or to the one next door: looked up at the vertex, the lamp of that room would light the first
- * cell of the wall beyond it. Meshes without the attribute (moving objects) read zero: their
- * vertices look up their own room.
- */
-export const FIXED_CELL = 'agiFixedCell';
+/** Vertex attribute of the cut decor: where a vertex looks up its room (`room-mask.ts`). */
+export const FIXED_CELL = CELL_ATTRIBUTE;
 
 export interface FixedLight {
   readonly position: T.Vector3;
@@ -155,7 +149,7 @@ export function patchFixedLights(material: T.Material) {
   return isLit(material) && patchShader(material, 'agiFixedLights', ANCHOR, shader => {
     Object.assign(shader.uniforms, shared);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec3 ${FIXED_CELL};\nvarying vec3 vAgiFixed;\n${LIGHT}`)
+      .replace('#include <common>', `#include <common>\n${CELL_DECLARATION}varying vec3 vAgiFixed;\n${LIGHT}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n${WORLD}vAgiFixed = agiFixedLight( agiFixedWorld.xyz, inverseTransformDirection( transformedNormal, viewMatrix ), agiFixedWorld.xyz + mat3( modelMatrix ) * ${FIXED_CELL} );\n`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAgiFixed;')

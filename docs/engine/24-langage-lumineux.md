@@ -13,7 +13,7 @@
 ### 2.1 Veilleuse
 
 - Dans une **salle sombre**, le témoin éteint d'une **commande que le robot actionne** garde une lueur de la couleur de l'entité.
-- Salle sombre : pas de soleil et ambiance sous 0,4. C'est la définition déjà utilisée pour l'ombre de la lampe du robot (`darkRoom`). Elle est lue dans les données, jamais dans ce que le joueur a allumé.
+- Salle sombre : pas de soleil et ambiance sous 0,4, soleils d'ambiance compris (ambiance + intensité des trois soleils, ADR 0132). C'est la définition déjà utilisée pour l'ombre de la lampe du robot (`darkRoom`). Elle est lue dans les données, jamais dans ce que le joueur a allumé.
 - Commande : un mécanisme `interactive` (`operated`, `src/content/room.ts`), la règle de l'invite « E ».
 - Ne luisent jamais : lampes, plaques, capteurs, récepteurs, marquages, indices cachés. Règle de conception : *dans le noir, on voit ce qu'on peut toucher, pas ce qu'on doit trouver.*
 - Intensité : 0,12 de la couleur par défaut ; un témoin allumé garde 0,65.
@@ -115,7 +115,7 @@ Aucun shader n'est compilé : la veilleuse est l'intensité émissive d'un maté
 - « Qualité » donne maintenant les valeurs de « Normal » sur le témoin (matériau mat, sans environnement).
 - Un interrupteur allumé reste 2,3 fois plus lumineux qu'un interrupteur éteint.
 
-### 6.2 Salle éclairée (même salle, ambiance et soleil par défaut)
+### 6.2 Salle éclairée (même salle, lumière standard ; mesurée avant l'ADR 0132, avec l'ancien soleil par défaut)
 
 | Profil | Réglage à 0 | Réglage par défaut | Interrupteur allumé |
 |---|---|---|---|

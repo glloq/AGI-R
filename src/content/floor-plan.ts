@@ -1,7 +1,7 @@
 import { DOOR_LOOK_SPECS, doorLook, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
 import { kitColors } from './asset-kit';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
-import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
+import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
 /**
  * Floor plan → room structure (ADR 0019). Pure: the same plan always gives the same walls,
@@ -728,14 +728,31 @@ function startOf(plan: FloorPlan): Vec3 {
   return [round(best[0]), 0, round(best[1])];
 }
 
-/** A new room document built from a plan (no lights: the author adds them; faint fill suns). */
+/** Ambience level of a plan that sets none: the standard light. */
+const PLAN_LEVEL = 0.9;
+
+/**
+ * The light of a plan at an ambience level (ADR 0132): the level scales the standard light as a
+ * whole, ambience and fill suns together, since the suns carry the ambience of a room whose lamps
+ * are traces. An existing light keeps its colours, its sun and its other settings.
+ */
+export function planLighting(level: number, light: Room['lighting'] = STANDARD_LIGHTING): Room['lighting'] {
+  const scale = level / PLAN_LEVEL;
+  const fill = light.fill ?? STANDARD_LIGHTING.fill;
+  return {
+    ...light, ambient: Math.min(4, round(STANDARD_LIGHTING.ambient * scale)),
+    fill: { ...fill, intensity: Math.min(2, round(STANDARD_LIGHTING.fill.intensity * scale)) },
+  };
+}
+
+/** A new room document built from a plan, with the standard light (no sun, fill suns, ADR 0132). */
 export function floorPlanRoom(input: FloorPlanInput, id: string, title: string): Room {
   const plan = floorPlanSchema.parse(input);
   const problems = checkFloorPlan(plan);
   if (problems.length) throw new Error(problems.join(' '));
   return currentRoomSchema.parse({
     schemaVersion: ROOM_SCHEMA_VERSION, id, title, spawn: startOf(plan),
-    lighting: { ambient: plan.ambience?.level ?? 0.9, ambientColor: '#eef2f8', ground: '#5a5450', sun: false, fill: { intensity: 0.35, color: '#e4ecff', azimuth: 15, elevation: 35 }, contact: true },
+    lighting: planLighting(plan.ambience?.level ?? PLAN_LEVEL),
     entities: floorPlanEntities(plan), links: floorPlanLinks(plan), floorPlan: plan,
   });
 }
@@ -773,7 +790,7 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   const approach = floorPlanLinks(plan).filter(link => !driven.has(link.to));
   const used = new Set(approach.map(link => link.from));
   const entities = [...structure.filter(entity => entity.structure !== 'trigger' || used.has(entity.id)), ...kept];
-  const lighting = plan.ambience ? { ...room.lighting, ambient: plan.ambience.level } : room.lighting;
+  const lighting = plan.ambience ? planLighting(plan.ambience.level, room.lighting) : room.lighting;
   return currentRoomSchema.parse({ ...room, spawn: inside ? room.spawn : startOf(plan), entities, links: [...authored, ...approach], lighting, floorPlan: plan });
 }
 

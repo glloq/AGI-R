@@ -1,5 +1,33 @@
 # État du prototype AGI-R
 
+## LX-22 à LX-24 : lumière sans soleil par défaut, lampes « traces », pièce sombre et halo de la lampe du robot (2026-12-08)
+
+Base `5863c96`, branche `claude/nifty-bohr-52w75i`. Fiche : [docs/engine/low-resource/09-memoire-et-style-bd.md § 7 quinquies](engine/low-resource/09-memoire-et-style-bd.md), [ADR 0132](adr/0132-lumiere-sans-soleil-lampes-traces.md). Trois décisions de l'auteur du 2026-12-08 : retirer le soleil par défaut et migrer toutes les salles ; des lampes qui n'éclairent que très légèrement autour d'elles ; une lampe du robot qui, dans une pièce sombre, éclaire son cône, un peu autour, et projette des ombres.
+
+**État : implémenté, testé (unitaire et navigateur), mesuré en rendu logiciel. Non qualifié sur matériel.**
+
+- **LX-22, lumière standard** (`content/room.ts`, `content/room-migrations.ts`) : schéma v55, `sun` vaut `false` par défaut ; une salle sans bloc de lumière reçoit ambiance 1,2 et trois soleils d'ambiance à 1,8 (`STANDARD_LIGHTING`). La migration reporte la part du soleil sur les trois soleils, à niveau égal sur le sol. Scènes du Lab, cartes de présentation, styles et modèles de salle convertis ; niveaux publiés régénérés. Le soleil à ombre reste une option ; « hauteurs » et la salle des matériaux le gardent comme scènes de cette capacité.
+- **LX-23, lampes « traces »** (`content/room.ts`, `content/floor-plan-data.ts`, `content/floor-plan.ts`) : lampe neuve à 1,2 sur 3 m (3 sur 5 m avant) ; lampes des thèmes du plan à 0,9–1,8 sur 3–3,5 m ; la lumière d'un plan suit son niveau d'ambiance par les trois soleils (`planLighting`). Les lampes des salles migrées gardent leurs valeurs d'avant.
+- **LX-24, pièce sombre et halo** (`rendering/room-mask.ts`, `content/engine-settings.ts`, `rendering/view.ts`) :
+  - pièce sombre d'un plan = aucune lampe allumée au départ alors qu'une autre pièce en a (`darkRooms`) ; son ambiance tombe à 30 % ; la lampe du robot projette alors son ombre dans tous les profils ;
+  - le test de pièce sombre est fait aux sommets, au centre de la case du décor (`CELL_ATTRIBUTE`) ; un pixel ne fait qu'une multiplication. Les faces à cheval sur la limite d'une pièce sombre sont découpées en cases de 0,5 m (`acrossDark`). L'éditeur, dont le décor n'est pas découpé, garde le test par pixel (`AGI_DARK_EXACT`) ;
+  - halo : 10 % de la lumière de la lampe du robot tout autour d'elle sur 3 m, écrit dans le calcul du spot existant (ni seconde lumière, ni lecture d'ombre) ;
+  - le test de pièce n'est compilé que dans une salle à plan (`AGI_ROOMS`), le test de pièce sombre que dans un plan qui en a une (`AGI_DARK`).
+- **Budget du jeu** : le jeu chargeait les thèmes du plan pour une seule fonction ; elle a son module (`content/room-rects.ts`). JavaScript initial 404,0 → 403,6 ko gz, plafond 404 ko inchangé.
+- **Mesures** (1280 × 720, rendu logiciel, résolution fixe, passes alternées de l'ancienne et de la nouvelle construction) :
+  - banc B01–B06 en Normal, version retenue (`data/render-bench-x-*-normal-*.json`) : 15,50 → 16,47 images par seconde en moyenne (**+6,3 %**) ; B04 +22,5 %, B05 +11,4 %, B03 +6,9 %, B02 +3,0 %, B01 −0,1 %, B06 −0,8 %. La série précédente (version 4, `data/render-bench-v-*.json`) donnait +10,9 % : l'écart entre séries dit le bruit de la machine ; B03, B04 et B05 gagnent nettement dans les deux ;
+  - robot qui tourne (`data/turn-rate-lx24-sommets.log`, série B) : plateformes 14,78 → 19,30 (+30,6 %), photo 17,40 → 19,45 (+11,8 %), laboratoire 10,75 → 12,15 (+13,0 %) ; hauteurs, kit et la salle noire lampe allumée dans le bruit (+4,0 %, −3,5 %, −1,7 %) ;
+  - **pièce sombre** : testée par pixel (version 4), elle coûtait 5 à 15 % dans réveil et hangar. Testée aux sommets (version 5, retenue), deux séries encadrent zéro : réveil +7 % puis −5,9 %, hangar +8 % puis −2,5 % ; huit passes réunies, réveil 18,40 → 18,49 et hangar 17,33 → 17,73. Bissection des versions 1 à 4 : `data/turn-rate-lx24-bisect.log` ;
+  - **test `game-export` rendu déterministe** : seul test à marcher (`goTo`) sans horloge simulée installée, il avançait à 14 % du rythme prévu et tenait en 25 à 29 s sur 30, avant comme après ce lot ; il échouait dans les passes complètes. Il installe maintenant l'horloge comme le test des démos et a la marge des scénarios longs (60 s) : 15 réussites sur 15 à trois en parallèle ;
+  - en Éco, le banc touche son plafond de 20 images par seconde avant comme après : aucun écart lisible.
+- **Vérifications** (Node v22.23.5, état final) :
+  - `npm run typecheck`, `npm run lint` : réussis ;
+  - `npm test` : 240 fichiers, 3 339 tests réussis, 2 ignorés ;
+  - `npm run build`, `npm run budget:game` : réussis ; `npm run audit:imports` : 512 modules, 0 cycle, 0 frontière franchie ;
+  - `npm run test:e2e` (`--workers=3`) : passe complète sur l'état final du code : 309 réussis sur 310, seul `game-export.spec.ts:6` en échec (dépassement de ses 30 s). Ce test corrigé (voir plus haut), rejoué à part : 16 réussites sur 16, dont 15 à trois en parallèle. Une seconde passe complète, lancée ensuite puis arrêtée à 201 sur 310 à la demande de l'auteur (ne retester que ce qui a changé), a montré `game-export` réussi et un échec de `meshs-paint.spec.ts:151` (symétrie de l'atelier de meshs, sans lien avec ce lot, réussi dans les trois passes complètes précédentes) ; rejoué à part, 3 réussites sur 3 : à surveiller comme intermittent.
+- **Limites** : rendu logiciel seulement ; valeurs de lumière (standard, traces, halo, pièce sombre) réglées sur captures, premier réglage ; la part du soleil reportée est juste pour un sol horizontal ; une pièce sombre est décidée au chargement (une lampe allumée plus tard n'y relève pas l'ambiance) ; veilleuse et humeur « entrée dans le noir » suivent encore la salle entière ; 16 rectangles de pièces sombres au plus ; la limite d'une pièce sombre suit les cases du décor (0,25 m près au seuil d'une porte) ; le Studio ne dit pas encore qu'un plan a une pièce sombre ; cause du gain de B04 non isolée.
+- **Prochaines tâches** : avis de l'auteur sur les valeurs de lumière, « réveil » en particulier (niveau d'ambiance 0,55, sombre) ; avertissement du Studio pour un plan à pièce sombre ; LX-17, LX-18 ; qualification sur matériel (LX-08).
+
 ## LX-20 : aplats sans logarithme ; LX-21 (éclairage mat) essayé et écarté (2026-12-08)
 
 Base `cb99e95`, branche `claude/nifty-bohr-52w75i`. Fiche : [docs/engine/low-resource/09-memoire-et-style-bd.md § 7 quater](engine/low-resource/09-memoire-et-style-bd.md), [ADR 0131](adr/0131-aplats-lus-dans-le-flottant.md). Deux pistes retenues par l'auteur pour alléger la lumière sans réduire la qualité.
