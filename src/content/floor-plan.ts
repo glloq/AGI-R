@@ -318,7 +318,7 @@ export function ductSurroundings(plan: FloorPlan, segments: readonly Segment[] =
 /** Height of a room's ceiling above the ground (PL-15): its own, or the plan's. */
 export const roomHeight = (plan: Pick<FloorPlan, 'height'>, room?: { readonly height?: number | undefined }) => room?.height ?? plan.height;
 /** The least height between a room's floor and its ceiling (m). */
-const MIN_HEADROOM = 1.8;
+const MIN_HEADROOM = 1.2;
 /**
  * A room given another ceiling height (PL-15), in metres within 2 to 8; the plan's height clears
  * the room's own.

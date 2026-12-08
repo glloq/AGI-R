@@ -49,7 +49,7 @@ describe('hauteur des pièces (PL-15)', () => {
     expect('height' in withRoomHeight(plan, { ...plan.rooms[1]!, height: 4 }, 2.6)).toBe(false);
     const low = floorPlanSchema.parse({ ...twoRooms(2), doors: [{ id: 'porte-1', x: 3, z: 0, kind: 'passage', width: 1, height: 2.1 }] });
     expect(checkFloorPlan(low).join(' ')).toMatch(/plus haute que les murs \(2 m\)/);
-    const cramped = floorPlanSchema.parse({ ...twoRooms(2.2), doors: [], rooms: twoRooms(2.2).rooms.map(room => room.id === 'piece-2' ? { ...room, raise: 0.5 } : room) });
-    expect(checkFloorPlan(cramped).join(' ')).toMatch(/moins de 180 cm sous son plafond/);
+    const cramped = floorPlanSchema.parse({ ...twoRooms(2), doors: [], rooms: twoRooms(2).rooms.map(room => room.id === 'piece-2' ? { ...room, raise: 1 } : room) });
+    expect(checkFloorPlan(cramped).join(' ')).toMatch(/moins de 120 cm sous son plafond/);
   });
 });

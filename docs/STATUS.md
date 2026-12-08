@@ -46,7 +46,7 @@ Branche `claude/project-thread-hjje55`. Fiche : [docs/57](57-refonte-plan-2d.md)
 **État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
 
 - **Schéma v69** (`toV69` sans changement du document) : `rooms[].height`, de 2 à 8 m ; absente, la hauteur du plan. Les salles JSON passent en v69.
-- **Génération** : plafond, murs intérieurs, piliers et lampes à la hauteur de leur pièce ; un mur entre deux pièces et son linteau montent au plafond le plus haut. Validation : une ouverture sous le plafond le plus bas de ses pièces, 1,80 m au moins sous le plafond d'un sol surélevé.
+- **Génération** : plafond, murs intérieurs, piliers et lampes à la hauteur de leur pièce ; un mur entre deux pièces et son linteau montent au plafond le plus haut. Validation : une ouverture sous le plafond le plus bas de ses pièces, 1,20 m au moins sous le plafond d'un sol surélevé.
 - **Plan** : champ « Plafond (m) » dans la barre d'une pièce (valeurs proposées 2,2 à 6 m), note « Plafond N m » sous la pièce. **Inspecteur 3D** : « Plafond (m) » d'un sol choisi.
 - **Tests** : `tests/floor-plan-height.test.ts` (3), `tests/e2e/floor-plan-height.spec.ts`.
 
