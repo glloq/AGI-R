@@ -2,7 +2,7 @@
 // règle comme dans le plan (hauteur, trappes), « Modifier dans le plan » ouvre le plan sur lui ; le
 // sol d'une pièce se renomme, son cadenas s'ouvre et reste ouvert jusqu'à ce qu'on le referme.
 import { expect, test } from '@playwright/test';
-import { selectEntity } from './helpers';
+import { entityCount, selectEntity } from './helpers';
 
 test('inspecteur : un conduit et une pièce du plan se règlent en 3D ; « Modifier dans le plan » ; cadenas', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
@@ -42,4 +42,22 @@ test('inspecteur : un conduit et une pièce du plan se règlent en 3D ; « Modif
   await page.locator('[data-plan-element="room:hall"] [data-plan-lock]').click();
   await expect(page.locator('[data-plan-element="room:hall"] [data-plan-lock]')).toHaveAttribute('data-plan-lock', 'true');
   await expect(view).toHaveAttribute('data-edit-selection', 'plan-floor-hall');
+});
+
+test('inspecteur : la hauteur de pose d’un conduit surélevé se règle en 3D, ses rampes suivent (PL-10b-2)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 60_000);
+  await page.goto('./?page=studio&scene=conduits-sureleves&edit=1');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  expect(await entityCount(page, 'plan-duct-conduit-rampe-ramp-1')).toBe(1);
+  await selectEntity(page, 'plan-duct-conduit-rampe-ramp-1');
+  const section = page.locator('[data-plan-element="duct:conduit-rampe"]');
+  await expect(section.locator('[data-plan-duct-elevation]')).toHaveValue('0.25');
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.locator('[data-sandbox-editor]').screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-inspector-raised.png` });
+  // Back on the floor: no more ramps.
+  await section.locator('[data-plan-duct-elevation]').selectOption('0');
+  await expect.poll(() => entityCount(page, 'plan-duct-conduit-rampe-ramp-1')).toBe(0);
+  // Then at 50 cm: stairs.
+  await selectEntity(page, 'plan-duct-conduit-rampe-zone-1');
+  await page.locator('[data-plan-element="duct:conduit-rampe"] [data-plan-duct-elevation]').selectOption('0.5');
+  await expect.poll(() => entityCount(page, 'plan-duct-conduit-rampe-ramp-1')).toBe(1);
 });

@@ -22,9 +22,9 @@ const ROOM_MECHANISMS_OPEN = 24;
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
 import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, planLamps, restyleDoor, type LampLook } from '../content/floor-plan';
 import { PILLAR_LOOKS, ROOM_THEMES, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
-import { DUCT_HEIGHTS, ductHeight } from '../content/floor-plan-ducts';
+import { DUCT_ELEVATIONS, DUCT_HEIGHTS, ductElevation, ductHeight } from '../content/floor-plan-ducts';
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
-import { setDuctHeight } from '../content/floor-plan-ops';
+import { setDuctLayout } from '../content/floor-plan-ops';
 import { lampPicker } from './plan/lamp-picker';
 import { doorPicker } from './plan/door-picker';
 
@@ -828,10 +828,18 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       height.dataset.planDuctHeight = '';
       for (const value of DUCT_HEIGHTS) height.add(new Option(`${Math.round(value * 100)} cm${value === DUCT_HEIGHTS[0] ? ' (replié)' : ' (debout)'}`, String(value), false, ductHeight(duct) === value));
       height.onchange = () => commitPlan(current => {
-        const next = setDuctHeight(current, duct.id, Number(height.value));
+        const next = setDuctLayout(current, duct.id, { height: Number(height.value) });
         if ('reason' in next) throw new Error(next.reason);
         return next.plan;
       }, 'Hauteur du conduit changée');
+      const laid = el('select', {});
+      laid.dataset.planDuctElevation = '';
+      for (const value of DUCT_ELEVATIONS) laid.add(new Option(value ? `${Math.round(value * 100)} cm` : 'au sol', String(value), false, Math.abs(ductElevation(duct) - value) < 1e-6));
+      laid.onchange = () => commitPlan(current => {
+        const next = setDuctLayout(current, duct.id, { elevation: Number(laid.value) });
+        if ('reason' in next) throw new Error(next.reason);
+        return next.plan;
+      }, 'Hauteur de pose du conduit changée');
       const hatch = (end: 0 | 1, label: string) => {
         const box = el('input', { type: 'checkbox', checked: duct.hatch?.[end] === true });
         box.dataset.planDuctHatch = String(end);
@@ -845,7 +853,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         }) }), 'Trappe du conduit changée');
         return el('label', { className: 'inline' }, box, ` ${label}`);
       };
-      section.append(field('Hauteur intérieure', height), hatch(0, 'Trappe au départ'), hatch(1, 'Trappe à l’arrivée'));
+      section.append(field('Hauteur intérieure', height), field('Posé à', laid), hatch(0, 'Trappe au départ'), hatch(1, 'Trappe à l’arrivée'));
     }
     if (element.kind === 'portal') {
       const jump = plan.portals.find(item => item.id === element.id)!;

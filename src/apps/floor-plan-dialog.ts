@@ -1,7 +1,7 @@
 import { levelPaletteFields } from './palette-fields';
 import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomRects, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
-import { ductFootprint, ductHeight, DUCT_HEIGHTS, portalArrow, portalPlacement } from '../content/floor-plan-ducts';
-import { interpretDuct, interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, setDuctHeight, type Stroke, placeLamp } from '../content/floor-plan-ops';
+import { ductElevation, ductFootprint, ductHeight, DUCT_ELEVATIONS, DUCT_HEIGHTS, portalArrow, portalPlacement } from '../content/floor-plan-ducts';
+import { interpretDuct, interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, setDuctLayout, type Stroke, placeLamp } from '../content/floor-plan-ops';
 import type { PlanElement } from '../content/floor-plan-element';
 import { PLAN_PRESETS } from '../content/floor-plan-presets';
 import { bounds, nextCorner } from '../content/plan-rects';
@@ -128,6 +128,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   const hatchBoxes = [...dialog.querySelectorAll<HTMLInputElement>('[data-plan-duct-hatch]')];
   const ductHeightPick = dialog.querySelector<HTMLSelectElement>('[data-plan-duct-height]')!;
   const newDuctHeight = () => Number(ductHeightPick.value);
+  const ductElevationPick = dialog.querySelector<HTMLSelectElement>('[data-plan-duct-elevation]')!;
+  const newDuctElevation = () => Number(ductElevationPick.value);
   const hatches = (): [boolean, boolean] => [hatchBoxes[0]?.checked === true, hatchBoxes[1]?.checked === true];
   const partition = () => (selection?.kind === 'partition' ? plan.partitions.find(item => item.id === (selection as { id: string }).id) : undefined);
   /** Whether a room has lamps placed one by one. */
@@ -166,7 +168,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   function pathOverlay() {
     if (!path) return {};
     const shown = pathHover ? [...path, pathHover] : path;
-    if (pathKind(shown) === 'duct') return { path: shown, pathInterior: true, pathDuct: true, pathResult: shown.length >= 2 ? interpretDuct(plan, shown, hatches(), newDuctHeight()) : undefined };
+    if (pathKind(shown) === 'duct') return { path: shown, pathInterior: true, pathDuct: true, pathResult: shown.length >= 2 ? interpretDuct(plan, shown, hatches(), newDuctHeight(), newDuctElevation()) : undefined };
     if (pathKind(shown) === 'interior') return { path: shown, pathInterior: true, pathResult: shown.length >= 2 ? interpretPartition(plan, shown) : undefined };
     return { path: shown, pathResult: shown.length >= 3 ? interpretPolygon(plan, shown, { model: room() ?? plan.rooms.at(-1) }) : undefined };
   }
@@ -371,7 +373,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     const interior = kind === 'interior';
     path = undefined;
     pathHover = undefined;
-    const result = kind === 'duct' ? interpretDuct(plan, corners, hatches(), newDuctHeight()) : interior ? interpretPartition(plan, corners)
+    const result = kind === 'duct' ? interpretDuct(plan, corners, hatches(), newDuctHeight(), newDuctElevation()) : interior ? interpretPartition(plan, corners)
       : corners.length >= 2 ? interpretPolygon(plan, corners, { model: room() ?? plan.rooms.at(-1) }) : undefined;
     if (result?.kind === 'room') {
       change(result.plan);
@@ -921,13 +923,23 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       tall.dataset.planDuctHeightOf = '';
       for (const value of DUCT_HEIGHTS) tall.append(el('option', { value: String(value), textContent: `${Math.round(value * 100)} cm`, selected: ductHeight(tunnel) === value }));
       tall.onchange = () => {
-        const next = setDuctHeight(plan, tunnel.id, Number(tall.value));
+        const next = setDuctLayout(plan, tunnel.id, { height: Number(tall.value) });
         if ('reason' in next) {
           refusal = next.reason;
           refresh();
         } else change(next.plan);
       };
-      context.append(el('span', {}, `Conduit · ${fixed(length)} m`), el('label', {}, 'Hauteur ', tall), hatch(0, 'Trappe au départ'), hatch(1, 'Trappe à l’arrivée'), trash);
+      const laid = el('select', { ariaLabel: 'Hauteur de pose', title: 'Au sol, ou sur un socle, avec une rampe (jusqu’à 30 cm) ou des marches à chaque bouche. Les passages bas suivent.' });
+      laid.dataset.planDuctElevationOf = '';
+      for (const value of DUCT_ELEVATIONS) laid.append(el('option', { value: String(value), textContent: value ? `${Math.round(value * 100)} cm` : 'au sol', selected: Math.abs(ductElevation(tunnel) - value) < 1e-6 }));
+      laid.onchange = () => {
+        const next = setDuctLayout(plan, tunnel.id, { elevation: Number(laid.value) });
+        if ('reason' in next) {
+          refusal = next.reason;
+          refresh();
+        } else change(next.plan);
+      };
+      context.append(el('span', {}, `Conduit · ${fixed(length)} m`), el('label', {}, 'Hauteur ', tall), el('label', {}, 'Posé à ', laid), hatch(0, 'Trappe au départ'), hatch(1, 'Trappe à l’arrivée'), trash);
     } else if (portalChosen()) {
       const jump = portalChosen()!;
       trash.title = 'Retirer la téléportation (Suppr) ; les conduits restent';

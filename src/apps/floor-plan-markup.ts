@@ -1,6 +1,7 @@
 import { OPENING_DEFAULTS, PILLAR_LOOKS, ROOM_THEMES, THEME_LIGHTS, type OpeningKind, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { surfaceMaterials } from '../content/surface-materials';
 import { PLAN_PRESET_LIST } from '../content/floor-plan-preset-list';
+import { DUCT_ELEVATIONS } from '../content/floor-plan-ducts';
 import { icon } from './icons';
 
 /**
@@ -15,6 +16,7 @@ export type Panel = 'styles' | 'light' | 'settings';
 export const KINDS = Object.keys(OPENING_DEFAULTS) as OpeningKind[];
 export const materialOptions = Object.entries(surfaceMaterials).map(([id, info]) => `<option value="${id}">${info.label}</option>`).join('');
 export const themeOptions = Object.entries(ROOM_THEMES).map(([id, info]) => `<option value="${id}">${info.label}</option>`).join('');
+const elevationOptions = DUCT_ELEVATIONS.map(value => `<option value="${value}">${value ? `${Math.round(value * 100)} cm` : 'au sol'}</option>`).join('');
 export const pillarShapeOptions = (Object.keys(PILLAR_LOOKS) as PillarShape[]).map(id => `<option value="${id}">${PILLAR_LOOKS[id].label}</option>`).join('');
 export const kindOptions = KINDS.map(id => `<option value="${id}">${OPENING_DEFAULTS[id].label}</option>`).join('');
 
@@ -74,6 +76,7 @@ export const floorPlanMarkup = `
         <label class="floor-plan-inline" title="Une trappe fermée au premier point du conduit, qui s’ouvre sur un signal (à câbler dans Automatiser)"><input type="checkbox" data-plan-duct-hatch="0"> Trappe au départ</label>
         <label class="floor-plan-inline" title="Une trappe fermée au dernier point du conduit, qui s’ouvre sur un signal"><input type="checkbox" data-plan-duct-hatch="1"> Trappe à l’arrivée</label>
         <label class="floor-plan-inline" title="Hauteur intérieure : 34 cm, R-01 doit se replier (M) ; 45 cm, il passe debout">Hauteur <select data-plan-duct-height><option value="0.34">34 cm (replié)</option><option value="0.45">45 cm (debout)</option></select></label>
+        <label class="floor-plan-inline" title="Hauteur de pose : au sol, ou sur un socle jusqu’à 1 m, avec une rampe (jusqu’à 30 cm) ou des marches à chaque bouche">Posé à <select data-plan-duct-elevation>${elevationOptions}</select></label>
       </span>
       <span class="floor-plan-options" data-plan-pillarbar>
         <label class="floor-plan-inline">Forme <select data-plan-pillar-shape>${pillarShapeOptions}</select></label>

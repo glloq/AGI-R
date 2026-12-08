@@ -1,5 +1,5 @@
 import { DOOR_LOOK_SPECS, doorLook, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
-import { ductEntities, ductFootprint, ductProblem, portalEntities, portalPlacement, type DuctSurroundings } from './floor-plan-ducts';
+import { ductEntities, ductFootprint, ductProblem, ductRamps, portalEntities, portalPlacement, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
@@ -156,6 +156,9 @@ export function planSegments(plan: FloorPlan): Segment[] {
 }
 
 /** Problems that keep the plan from being built, in words (empty: the plan is valid). */
+/** What a duct covers on the ground: itself and its ramps. */
+const ductGround = (duct: FloorPlan['ducts'][number]) => [...ductFootprint(duct), ...ductRamps(duct).map(ramp => ramp.rect)];
+
 export function checkFloorPlan(input: FloorPlanInput): string[] {
   const plan = floorPlanSchema.parse(input);
   const problems: string[] = [];
@@ -229,7 +232,7 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
     ductIds.add(duct.id);
     const problem = ductProblem(duct, ductSurroundings(plan, segments));
     if (problem) problems.push(`Le conduit ${index + 1} ${problem}`);
-    else if (plan.ducts.slice(0, index).some(other => ductFootprint(other).some(a => ductFootprint(duct).some(b => overlaps(a, b))))) problems.push(`Le conduit ${index + 1} croise un autre conduit.`);
+    else if (plan.ducts.slice(0, index).some(other => ductGround(other).some(a => ductGround(duct).some(b => overlaps(a, b))))) problems.push(`Le conduit ${index + 1} croise un autre conduit.`);
   });
   const portalIds = new Set<string>();
   plan.portals.forEach((portal, index) => {

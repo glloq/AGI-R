@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyFloorPlan, checkFloorPlan, floorPlanEntities, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
-import { DUCT } from '../src/content/floor-plan-ducts';
-import { interpretDuct, setDuctHeight } from '../src/content/floor-plan-ops';
+import { DUCT, ductRamps } from '../src/content/floor-plan-ducts';
+import { interpretDuct, setDuctHeight, setDuctLayout } from '../src/content/floor-plan-ops';
 import { floorPlanSchema, ROOM_SCHEMA_VERSION, type Entity, type FloorPlan } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';
@@ -169,5 +169,101 @@ describe('hauteur des conduits (PL-10b-1)', () => {
     expect(next.plan.doors[0]).toMatchObject({ id: 'porte-1', height: 0.45 });
     const back = setDuctHeight(next.plan, 'c1', DUCT.height);
     expect('plan' in back && back.plan.ducts[0]).toEqual({ id: 'c1', points: [[1, 1.5], [5, 1.5]], hatch: [true, false] });
+  });
+});
+
+describe('conduits posés en hauteur (PL-10b-2)', () => {
+  const raised = (elevation: number, top = DUCT.height + elevation) => floorPlanSchema.parse({
+    ...twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]], elevation }]),
+    doors: [{ id: 'porte-1', x: 3, z: 1.5, kind: 'crawl', width: 0.6, height: top }],
+  });
+  const walk = (plan: FloorPlan) => {
+    const base = floorPlanRoom(plan, 'conduit', 'Conduit');
+    const world = new World(roomSchema.parse({ ...base, settings: { ...base.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } } }));
+    world.player[0] = -0.6;
+    world.player[2] = 1.5;
+    (world as unknown as { heading: number }).heading = -Math.PI / 2;
+    let highest = 0;
+    let inside = false;
+    for (let i = 0; i < 600 && world.player[0] < 6.3; i++) {
+      world.step(1, 0, 1 / 30);
+      highest = Math.max(highest, world.player[1]);
+      inside ||= world.inDuct;
+    }
+    return { world, highest, inside };
+  };
+
+  it('schéma v66 : sur un socle, avec une rampe à chaque bouche (jusqu’à 30 cm) ; R-01 monte, traverse et redescend', () => {
+    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(66);
+    const plan = raised(0.25);
+    expect(checkFloorPlan(plan)).toEqual([]);
+    const entities = floorPlanEntities(plan);
+    const ramps = entities.filter(item => item.shape === 'ramp');
+    expect(ramps.map(item => [item.id, item.slope])).toEqual([['plan-duct-c1-ramp-1', '+x'], ['plan-duct-c1-ramp-2', '-x']]);
+    expect(ramps[0]!.size[1] / ramps[0]!.size[0]).toBeLessThanOrEqual(0.3);
+    const roof = entities.find(item => item.label.startsWith('Toit'))!;
+    expect(roof.position[1] - roof.size[1] / 2).toBeCloseTo(0.25 + DUCT.height, 3);
+    expect(entities.some(item => item.label.startsWith('Socle'))).toBe(true);
+    // The passage is filled under the duct: a sill as high as the slab.
+    const sill = entities.find(item => item.label.startsWith('Seuil'))!;
+    expect(sill.position[1] + sill.size[1] / 2).toBeCloseTo(0.25, 3);
+    const zone = entities.find(item => item.id === 'plan-duct-c1-zone-1')!;
+    expect(zone.position[1] - zone.size[1] / 2).toBeCloseTo(0.25, 3);
+    const { world, highest, inside } = walk(plan);
+    expect(inside).toBe(true);
+    expect(highest).toBeCloseTo(0.25, 2);
+    expect(world.player[0]).toBeGreaterThan(6.2);
+    expect(world.player[1]).toBeCloseTo(0, 3);
+  });
+
+  it('au-dessus de 30 cm, des marches ; R-01 replié les monte', () => {
+    const plan = raised(0.5);
+    expect(checkFloorPlan(plan)).toEqual([]);
+    expect(ductRamps(plan.ducts[0]!).map(ramp => [ramp.stairs, ramp.rect.width])).toEqual([[true, 1], [true, 1]]);
+    const { world, highest, inside } = walk(plan);
+    expect(inside).toBe(true);
+    expect(highest).toBeCloseTo(0.5, 2);
+    expect(world.player[0]).toBeGreaterThan(6.2);
+  });
+
+  it('refuse une rampe qui n’a pas la place, un passage trop bas ; l’outil ouvre le passage jusqu’au toit', () => {
+    // 1 m: stairs of 2 m, from x = 5 to 7, into the east wall.
+    expect(checkFloorPlan(raised(1)).join(' ')).toMatch(/n’a pas la place de sa volée de marches/);
+    expect(checkFloorPlan(raised(0.25, DUCT.height)).join(' ')).toMatch(/ouvrez-le à 59 cm/);
+    const made = interpretDuct(twoRooms(), [[1, 1.5], [5, 1.5]], undefined, DUCT.height, 0.25);
+    expect(made).toMatchObject({ kind: 'duct', passages: 0 });
+    if (made.kind !== 'duct') return;
+    expect(made.plan.doors[0]).toMatchObject({ kind: 'crawl', height: 0.59 });
+    expect(made.plan.ducts[0]).toEqual({ id: 'conduit-1', points: [[1, 1.5], [5, 1.5]], elevation: 0.25 });
+    const lowered = setDuctLayout(made.plan, 'conduit-1', { elevation: 0 });
+    expect('plan' in lowered && lowered.plan.ducts[0]).toEqual({ id: 'conduit-1', points: [[1, 1.5], [5, 1.5]] });
+  });
+
+  it('une téléportation relie deux conduits posés à la même hauteur seulement', async () => {
+    const { portalPlacement } = await import('../src/content/floor-plan-ducts');
+    const path = (dz: number): [number, number][] => [[0, dz], [0, dz + 1], [1, dz + 1], [1, dz + 2]];
+    const ducts = [{ id: 'a', points: path(0), elevation: 0.25 }, { id: 'b', points: path(5) }] as FloorPlan['ducts'];
+    expect(portalPlacement(ducts, { from: 'a', to: 'b' })).toMatchObject({ reason: expect.stringMatching(/posés à des hauteurs différentes/) });
+    expect(portalPlacement([ducts[0]!, { ...ducts[1]!, elevation: 0.25 }], { from: 'a', to: 'b' })).not.toHaveProperty('reason');
+  });
+});
+
+describe('scène « Plan : conduits surélevés » (PL-10b-2)', () => {
+  it('plan sans problème ; R-01 replié passe par les marches, debout par la rampe', async () => {
+    const { raisedDuctPlan, raisedDuctLabRoom } = await import('../src/content/raised-duct-lab');
+    expect(checkFloorPlan(floorPlanSchema.parse(raisedDuctPlan()))).toEqual([]);
+    const room = roomSchema.parse(raisedDuctLabRoom());
+    const cross = (z: number, mode: 'compact' | 'tall') => {
+      const world = new World(roomSchema.parse({ ...room, settings: { ...room.settings, robotModes: { allowed: ['compact', 'tall'], start: mode } } }));
+      world.player[0] = -3.2;
+      world.player[2] = z;
+      (world as unknown as { heading: number }).heading = -Math.PI / 2;
+      for (let i = 0; i < 600 && world.player[0] < 4.2; i++) world.step(1, 0, 1 / 30);
+      return world.player[0];
+    };
+    expect(cross(1.5, 'compact')).toBeGreaterThan(4.1);
+    expect(cross(3.5, 'tall')).toBeGreaterThan(4.1);
+    // Standing, the 34 cm duct stops it.
+    expect(cross(1.5, 'tall')).toBeLessThan(0);
   });
 });
