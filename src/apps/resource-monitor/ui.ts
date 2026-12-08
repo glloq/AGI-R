@@ -9,12 +9,12 @@ import { icon, type IconName } from '../icons';
 export const familyLabels: Readonly<Record<ElementFamily, string>> = {
   mesh: 'Mesh', structure: 'Structure', model: 'Modèle importé', light: 'Lumière', animation: 'Animation', body: 'Corps mobile',
   logic: 'Logique', laser: 'Laser', optics: 'Optique', camera: 'Caméra', projector: 'Projecteur', terminal: 'Terminal',
-  conveyor: 'Convoyeur', audio: 'Audio', robot: 'Robot', engine: 'Moteur', texture: 'Texture', export: 'Export',
+  conveyor: 'Convoyeur', audio: 'Audio', robot: 'Robot', engine: 'Moteur', texture: 'Texture', export: 'Export', route: 'Tracés',
 };
 const FAMILY_ICONS: Readonly<Record<ElementFamily, IconName>> = {
   mesh: 'overview', structure: 'walls', model: 'overview', light: 'bulb', animation: 'film', body: 'move', logic: 'chain',
   laser: 'bolt', optics: 'eye', camera: 'camera', projector: 'projector', terminal: 'terminal', conveyor: 'loop',
-  audio: 'sound', robot: 'robot', engine: 'settings', texture: 'palette', export: 'download',
+  audio: 'sound', robot: 'robot', engine: 'settings', texture: 'palette', export: 'download', route: 'chain',
 };
 export const familyIcon = (family: ElementFamily) => {
   const span = el('span', { className: 'resource-family', title: familyLabels[family] });

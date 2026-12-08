@@ -429,18 +429,75 @@ function toV54(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 54 };
 }
 
+/**
+ * v54 → v55 (docs/54, ADR 0129): the level may hold routes (`routes`), floor lines for now.
+ * Additive: an older room has none and is unchanged but for its version.
+ */
+function toV55(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 55 };
+}
+
+/**
+ * v55 → v56 (docs/55, ADR 0131): routes may be cables and pipes; the room checks only the id and
+ * profile of a route, `route-schema.ts` the rest. The document is unchanged.
+ */
+function toV56(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 56 };
+}
+
+/**
+ * v56 → v57 (docs/55 § 3.2, lot T2): a cable may be drawn bare, in a conduit or as a busbar trunk
+ * (`look`, default bare). The document is unchanged.
+ */
+function toV57(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 57 };
+}
+
+/**
+ * v57 → v58 (docs/55 § 8.1, lot T3): points of a tube may be attached to an object (`attach`) and
+ * follow it. The document is unchanged.
+ */
+function toV58(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 58 };
+}
+
+/**
+ * v58 → v59 (docs/55 § 8.2, lot T3b): a cable may show the state of an object (`signal`). The
+ * document is unchanged.
+ */
+function toV59(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 59 };
+}
+
+/**
+ * v59 → v60 (docs/56, ADR 0132): an entity may carry a physical material (`physics`: preset,
+ * adherence, friction, resistance; mass and dynamics of a pushed block). New and optional: the
+ * document is unchanged, and an entity without it behaves as before.
+ */
+function toV60(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 60 };
+}
+
+/**
+ * v60 → v61 (docs/55 § 8.3, lot T3c): a pipe may be solid (`solid`), its collision boxes stored
+ * with it (`bodies`, read by the game). The document is unchanged.
+ */
+function toV61(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 61 };
+}
+
 /** Share of a sun's light on the floor that one unit of fill suns at 35° gives it (3 · sin 35°). */
 const FILL_ON_FLOOR = 1.72;
 
 /**
- * v54 → v55 (ADR 0132): the shadow-casting sun is no longer the light of a room by default; the
+ * v61 → v62 (ADR 0137): the shadow-casting sun is no longer the light of a room by default; the
  * three fill suns carry the ambience. Every room loses its sun. A room that described its light
  * keeps what it had on the floor: the sun's share goes to the fill suns, in the sun's colour (its
  * own, if any, grow by as much), and an ambience left to the old default (2) is written down. A room that said nothing
  * takes the standard light. The sun's settings (`key`) stay, for an author who switches it back on.
  * The lamps of a room stay as they were (see the first lines).
  */
-function toV55(input: Record<string, unknown>) {
+function toV62(input: Record<string, unknown>) {
   // A lamp left to the old defaults keeps them (3 and 5 m): the new ones are those of a « trace ».
   const entities = Array.isArray(input.entities) ? input.entities.map((entity: unknown) => {
     const mechanism = (entity as { mechanism?: Record<string, unknown> } | null)?.mechanism;
@@ -448,7 +505,7 @@ function toV55(input: Record<string, unknown>) {
     return { ...entity as object, mechanism: { ...mechanism, intensity: mechanism.intensity ?? 3, range: mechanism.range ?? 5 } };
   }) : input.entities;
   const document: Record<string, unknown> = { ...input, entities };
-  const next = { ...document, schemaVersion: 55 };
+  const next = { ...document, schemaVersion: 62 };
   const lighting = document.lighting;
   if (!lighting || typeof lighting !== 'object' || Array.isArray(lighting)) return next;
   const light = lighting as Record<string, unknown>;
@@ -465,7 +522,7 @@ function toV55(input: Record<string, unknown>) {
 }
 
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47, toV48, toV49, toV50, toV51, toV52, toV53, toV54, toV55] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32, toV33, toV34, toV35, toV36, toV37, toV38, toV39, toV40, toV41, toV42, toV43, toV44, toV45, toV46, toV47, toV48, toV49, toV50, toV51, toV52, toV53, toV54, toV55, toV56, toV57, toV58, toV59, toV60, toV61, toV62] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -532,7 +589,11 @@ function upgrade(document: Record<string, unknown>) {
  * v51 → v52 adds the palette an author may fix for the level (docs/53 § 7.5 bis).
  * v52 → v53 adds the volume of a gesture key's sound (docs/36 § 12.6).
  * v53 → v54 adds the start of R-01 an animation supposes, for the Studio (docs/39 § 10.3).
- * v54 → v55 takes the shadow-casting sun out of every room: the fill suns carry the ambience (ADR 0132).
+ * v54 → v55 adds routes, floor lines for now (docs/54).
+ * v55 → v56 adds cables and pipes to routes (docs/55).
+ * v59 → v60 adds the physical material of an entity and the dynamics of pushed blocks (docs/56).
+ * v60 → v61 adds solid pipes and their collision boxes (docs/55 § 8.3).
+ * v61 → v62 takes the shadow-casting sun out of every room: the fill suns carry the ambience (ADR 0137).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {

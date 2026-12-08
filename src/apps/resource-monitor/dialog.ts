@@ -206,7 +206,12 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
       return;
     }
     const scroll = panel.scrollTop;
-    panel.replaceChildren(...(state.tab === 'summary' ? summary(report) : state.tab === 'elements' ? elements(report) : measures(report)));
+    if (state.tab === 'measures') {
+      // The diagnostic's section is left where it is; only what precedes it is rebuilt.
+      const kept = refreshPhysics() ? [measuresBody, physicsSection] : [measuresBody];
+      if (panel.childNodes.length !== kept.length || kept.some((node, index) => panel.childNodes[index] !== node)) panel.replaceChildren(...kept);
+      measuresBody.replaceChildren(...measures(report));
+    } else panel.replaceChildren(...(state.tab === 'summary' ? summary(report) : elements(report)));
     panel.scrollTop = scroll;
     if (state.tab === 'summary') requestAnimationFrame(drawMap);
   }
@@ -313,6 +318,39 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     details.dataset.resourceDetails = '';
     nodes.push(details);
     return nodes;
+  }
+
+  /**
+   * Diagnostics of the movement (ADR 0132): a layer drawn over the view and its read-out, kept on
+   * after the modal closes. Read while shown only: nothing is computed otherwise.
+   *
+   * The section stays in the page between renders, like the plan: « Mesures » is rebuilt at each
+   * measure (twice a second during a test), and a button replaced between press and release never
+   * gets its click — on a machine too slow to click within half a second, never at all.
+   */
+  const physicsToggle = el('button', { type: 'button', className: 'resource-toggle' });
+  physicsToggle.dataset.physicsDebug = '';
+  physicsToggle.title = 'Dessine dans la vue les appuis des chenilles (vert portés, rouge dans le vide), le polygone d’appui, le centre de gravité, la vitesse demandée et la vitesse réelle, les blocs éveillés.';
+  physicsToggle.onclick = () => monitor.showPhysics(!monitor.physics?.shown());
+  const physicsReading = el('pre', { className: 'physics-reading' });
+  physicsReading.dataset.physicsReading = '';
+  const physicsSection = el('div', {}, el('h4', {}, 'Physique du déplacement'),
+    el('p', {}, physicsToggle, ' ', el('span', { className: 'hint' }, 'Reste affiché dans la vue après la fermeture de cette fenêtre.')), physicsReading);
+  /** What changes at each measure, before the section above. */
+  const measuresBody = el('div', {});
+
+  /** Brings the section up to date in place; false when the session offers no diagnostic. */
+  function refreshPhysics() {
+    const physics = monitor.physics;
+    if (!physics) return false;
+    const shown = physics.shown();
+    const label = shown ? 'Masquer le diagnostic physique' : 'Afficher le diagnostic physique';
+    if (physicsToggle.textContent !== label) physicsToggle.textContent = label;
+    if (physicsToggle.getAttribute('aria-pressed') !== String(shown)) physicsToggle.setAttribute('aria-pressed', String(shown));
+    const reading = shown ? physics.reading() : '';
+    if (physicsReading.textContent !== reading) physicsReading.textContent = reading;
+    physicsReading.hidden = !reading;
+    return true;
   }
 
   /** What the colours and marks of the map mean (colour is never the only sign). */

@@ -299,7 +299,7 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
         const found = entityCensus(id);
         return found ? [{ id, label: byId.get(id)?.label ?? id, family: familyOf(byId.get(id)!), census: found, rooms: owners.get(id) ?? [] }] : [];
       }),
-      ...census.global.map(item => ({ id: item.id, label: item.label, family: (item.id === 'robot' ? 'robot' : 'engine') as ElementFamily, census: item })),
+      ...census.global.map(item => ({ id: item.id, label: item.label, family: (item.id === 'robot' ? 'robot' : item.id.startsWith('routes:') ? 'route' : 'engine') as ElementFamily, census: item })),
     ];
     const missing = census.perEntity ? [] : members.filter(id => !entityCensus(id));
     const note = missing.length ? `Vue de jeu : ${missing.length} objet(s) fusionné(s) dans le décor, comptés dans « Décor fusionné ».` : undefined;
@@ -525,6 +525,7 @@ const FAMILY_ADVICE: Readonly<Record<ElementFamily, string>> = {
   engine: 'Ressource du moteur.',
   texture: 'Réduire la résolution, compresser, regrouper en atlas (jamais une texture d’indice).',
   export: 'Dédupliquer, retirer les dépendances inutilisées (jamais une ressource d’énigme).',
+  route: 'Tracés : un maillage pour les lignes au sol, un pour les tubes. Moins de points, moins de mou, sans colliers, ou un câble plaqué contre une surface.',
 };
 
 /** Advice for the top contributors of the metrics near or over their budget (docs/51 § 9). */

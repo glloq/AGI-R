@@ -38,13 +38,13 @@ describe('résolution adaptative (ordonnanceur de qualité)', () => {
     expect(weak.floor).toBe(false);
     play(weak, machine(4), 60);
     expect(weak.factor).toBe(GOVERNOR_DEFAULTS.min);
-    // Nothing left to give: the Player may then judge the profile itself (ADR 0130).
+    // Nothing left to give: the Player may then judge the profile itself (ADR 0135).
     expect(weak.floor).toBe(true);
     weak.reset();
     expect(weak.floor).toBe(false);
   });
 
-  it('ne descend jamais sous la moitié des pixels de l’écran, quel que soit le profil (ADR 0130)', () => {
+  it('ne descend jamais sous la moitié des pixels de l’écran, quel que soit le profil (ADR 0135)', () => {
     // Normal and « Qualité » draw every pixel: half of them per axis at most is given away.
     expect(floorFor(1)).toBe(0.5);
     // « Économique » already draws 0.65: 0.65 × 0.77 = 0.5 of the screen, not 0.65 × 0.5.

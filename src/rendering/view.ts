@@ -1,7 +1,7 @@
 import { fillHarmonics } from './fill-light';
 import type { GraphicsProfile } from '../core/graphics-profiles';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
-import { blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
+import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
 import { nextPaint } from '../loading/browser';
 import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, type Indicator } from './kit/scene';
 import { PushedShadows } from './pushed-shadows';
@@ -34,11 +34,11 @@ import { animatedEntities } from '../content/animation/validate';
 import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
 import type { DebugLayers } from './debug-layers';
 import { EditorPivot } from './editor-pivot';
-import { groundAt } from '../runtime/terrain';
+import { BASE_FLOOR, groundAt, isSlope, STEP_HEIGHT, stairSteps, surfaceUnder } from '../runtime/terrain';
 
 /** Lab debug layers (colliders, lights, zones, optics): their module loads when one is first ticked. */
 type DebugModule = typeof import('./debug-layers');
-const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false };
+const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
 import { TransformGizmo } from './transform-gizmo';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import { LowPolyRobot } from './robot-lowpoly';
@@ -68,8 +68,10 @@ import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-scree
 import { ConsoleScreen } from './console/screen';
 import { acrossDark, DARK_PART, RoomLightMask, roomMaskUniforms } from './room-mask';
 import { DoorMotion, doorPose, doorSeconds } from './door-motion';
+import type { FloorLines } from './floor-lines';
 import { kitAssetRules, type KitAssetRule } from '../content/asset-kit';
 import { sheetPosition } from './print-motion';
+import { floorLines, loadFloorLines } from './floor-lines-loader';
 
 export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
@@ -245,7 +247,7 @@ export class View {
   private engine: EngineSettings | undefined;
   private world: World | undefined;
   private lighting: World['room']['lighting'] | undefined;
-  /** The plan has a dark room (ADR 0132): the robot lamp casts its shadow in every profile. */
+  /** The plan has a dark room (ADR 0137): the robot lamp casts its shadow in every profile. */
   private darkPlan = false;
   private cutIds = new Set<string>();
   get cutaway(): ReadonlySet<string> { return this.cutIds; }
@@ -276,6 +278,19 @@ export class View {
   private castingLights?: (T.Object3D & { shadow: T.LightShadow })[];
   private disposed = false;
   private changes = 0;
+  /** Floor lines of the level (docs/54): one mesh, rebuilt in edit mode when a route or the ground changes. */
+  private lines: FloorLines | undefined;
+  private routes: Readonly<NonNullable<World['room']['routes']>> = [];
+  /** The entities as authored (and as edited in edit mode): the ground the lines are painted on. */
+  private readonly lineEntities = new Map<string, Entity>();
+  private linesDirty = false;
+  /**
+   * The routes the lines and tubes were last built from (JSON). A tool shows the routes again at
+   * every move of the pointer, mostly unchanged: those are not built again (docs/55 § 11).
+   */
+  private linesBuilt: string | undefined;
+  /** Builds of the lines and tubes so far (diagnostic for the tests: `data-route-builds`). */
+  private lineBuilds = 0;
   /** Strength of the environment reflections (0: none) and whether materials wait for them. */
   private reflections = 0;
   private reflectionsDirty = false;
@@ -418,6 +433,9 @@ export class View {
     this.scene.add(this.robotGhosts);
     this.statics = statics;
     this.buildStatics();
+    this.routes = world.room.routes ?? [];
+    for (const entity of world.room.entities) this.lineEntities.set(entity.id, entity);
+    this.buildLines(world.room.entities);
 
     // Default robot: procedural low-poly R-01, on screen from the first frame (no download).
     this.placeholder.add(this.lowPoly.group);
@@ -509,6 +527,8 @@ export class View {
   }
 
   draw(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
+    // Edits since the last frame rebuild the lines once, never more often than frames are drawn.
+    if (this.linesDirty) this.buildLines([...this.lineEntities.values()]);
     this.stage(world, orbit, zoom, scale, ticks, lamp, look);
     const pushed = this.pushedShadows.due(world.seconds, this.shadowsDirty);
     if (pushed.redraw) this.shadowsDirty = true;
@@ -566,16 +586,19 @@ export class View {
   /** The scene and camera as the next frame shows them (no GPU work). */
   private stage(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
     const debug = this.debug;
-    if (debug && (this.debugLayers.colliders || this.debugLayers.lights || this.debugLayers.zones || this.debugLayers.optics || debug.overlay.group.children.some(child => child.visible))) {
+    if (debug && (this.debugLayers.colliders || this.debugLayers.lights || this.debugLayers.zones || this.debugLayers.optics || this.debugLayers.physics || debug.overlay.group.children.some(child => child.visible))) {
       if (debug.overlay.update(world, this.debugLayers)) this.changes++;
       const counts = debug.overlay.counts;
-      this.renderer.domElement.dataset.debugLayers = `${this.debugLayers.colliders ? counts.colliders : 0},${this.debugLayers.lights ? counts.lights : 0},${this.debugLayers.zones ? counts.zones : 0},${this.debugLayers.optics ? counts.optics : 0}`;
+      this.renderer.domElement.dataset.debugLayers = `${this.debugLayers.colliders ? counts.colliders : 0},${this.debugLayers.lights ? counts.lights : 0},${this.debugLayers.zones ? counts.zones : 0},${this.debugLayers.optics ? counts.optics : 0},${this.debugLayers.physics ? counts.physics : 0}`;
       // Why each beam ended (Lab): written when it changes, read by the debug panel.
       if (this.debugLayers.optics) {
         const label = (id: string) => world.room.entities.find(entity => entity.id === id)?.label ?? id;
         const reasons = world.opticalResult.ends.map(({ source, end }) => `${label(source)} : ${debug.module.opticReason(end, label)}`).join('\n');
         if (this.renderer.domElement.dataset.opticReasons !== reasons) this.renderer.domElement.dataset.opticReasons = reasons;
       }
+      // What the movement is doing (Lab, ADR 0132): written when it changes, read by the monitor.
+      const reading = this.debugLayers.physics ? debug.overlay.physicsReading : '';
+      if ((this.renderer.domElement.dataset.physicsProbe ?? '') !== reading) this.renderer.domElement.dataset.physicsProbe = reading;
     }
     const { hostWidth, hostHeight } = this;
     const factor = Math.min(scale, 1920 / Math.max(1, hostWidth), 1080 / Math.max(1, hostHeight));
@@ -692,6 +715,10 @@ export class View {
         }
       }
     }
+    // Pieces of line on a floor hatch follow it (docs/54 § 4.3).
+    this.lines?.follow();
+    // Signal cables glow with their object, blinking like its indicator (docs/55 § 8.2).
+    if (this.lines?.light(id => (world.active(id) && (!this.blinks || !world.temporary(id) || blinkOn(world.seconds)) ? ACTIVE_GLOW : 0))) this.changes++;
     // Diagnostic for tests: the indicators lit in the last frame drawn, written when one changes.
     if (indicators) this.renderer.domElement.dataset.indicatorsLit = this.dynamic.filter(item => item.lit).map(item => item.entity.id).join(',');
     // Diagnostic for tests and the Studio: pose of the articulated models, written when it changes.
@@ -765,7 +792,7 @@ export class View {
       (this.batteryFill.material as T.MeshBasicMaterial).color.setHSL(level / 3, 0.75, world.body.empty ? 0.25 : 0.55);
       this.batteryGauge.visible = !look.firstPerson;
     }
-    this.lowPoly.update(world.player, world.heading);
+    this.lowPoly.update(world.player, world.heading, world.motion.spin);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
     const target = this.focus ? new T.Vector3(...this.focus) : this.robot.position.clone().add(new T.Vector3(0, robotDimensions.eyeHeight + ROBOT_MODES[world.body.mode].neck.rest, 0));
     const sight = robotSight(world, look);
@@ -957,6 +984,12 @@ export class View {
       global: [
         { id: 'robot', label: 'Robot R-01', object: this.robot as T.Object3D },
         ...this.staticMeshes.map((mesh, index) => ({ id: `decor:${index}`, label: `Décor fusionné ${index + 1}`, object: mesh as T.Object3D })),
+        // Floor lines and tubes (docs/54, docs/55): one mesh each for the level, one per moving support.
+        ...(this.lines?.meshes ?? []).map(mesh => ({
+          id: `routes:${mesh.name}`,
+          label: mesh.name === 'tubes' ? 'Câbles et tuyaux' : mesh.name.startsWith('tubes:signal:') ? `Câble de signal « ${mesh.name.slice('tubes:signal:'.length)} »` : mesh.name === 'floor-lines' ? 'Lignes au sol' : `Lignes au sol sur « ${mesh.name.slice('floor-lines:'.length)} »`,
+          object: mesh as T.Object3D,
+        })),
         ...(this.decorHull ? [{ id: 'decor:contour', label: 'Contour du décor', object: this.decorHull as T.Object3D }] : []),
       ],
       perEntity: this.editable,
@@ -1346,10 +1379,59 @@ export class View {
     this.addEntity(entity);
     this.contactDirty = true;
     this.invalidateShadows();
+    this.lineEntities.set(entity.id, entity);
+    if (this.routes.length) this.linesDirty = true;
+  }
+
+  /** Replaces the routes of the level (an edit, or their module just loaded): drawn at the next frame. */
+  setRoutes(routes: Readonly<NonNullable<World['room']['routes']>>) {
+    if (this.disposed) return;
+    // The same routes as those drawn (the pointer moved, the draft did not): nothing to build.
+    if (!this.linesDirty && this.linesBuilt !== undefined && floorLines() && JSON.stringify(routes) === this.linesBuilt) {
+      this.routes = routes;
+      return;
+    }
+    this.routes = routes;
+    this.linesDirty = true;
+    this.changes++;
+    // The first route of a room that had none (a tool of the Studio): its module loads now, and
+    // the routes are drawn at the frame after it arrives.
+    if (routes.length && !floorLines()) {
+      void loadFloorLines().then(() => {
+        if (this.disposed) return;
+        this.linesDirty = true;
+        this.changes++;
+      }, () => undefined);
+    }
+  }
+
+  /**
+   * Builds the floor lines on the ground of these entities, if the level has some and their module
+   * is loaded (`floor-lines-loader.ts`). Read by the tests: `data-floor-lines` (triangles).
+   */
+  private buildLines(entities: readonly Entity[]) {
+    this.linesDirty = false;
+    const module = floorLines();
+    if (this.lines) {
+      module?.disposeFloorLines(this.lines);
+      this.lines = undefined;
+    }
+    const canvas = this.renderer.domElement;
+    if (!this.routes.length || !module) {
+      delete canvas.dataset.floorLines;
+      this.linesBuilt = undefined;
+      return;
+    }
+    // Added to the scene, `data-floor-lines` on the canvas; a moving support (a hatch): its visual.
+    this.lines = module.buildFloorLines(this.routes, entities, { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder }, this.scene, canvas, id => this.dynamic.find(item => item.entity.id === id));
+    this.linesBuilt = JSON.stringify(this.routes);
+    canvas.dataset.routeBuilds = String(++this.lineBuilds);
+    this.changes++;
   }
 
   /** Edit mode: removes the visual of an entity (its kit resources stay cached for reuse). */
   removeEntity(id: string) {
+    if (this.lineEntities.delete(id) && this.routes.length) this.linesDirty = true;
     const index = this.dynamic.findIndex(item => item.entity.id === id);
     if (index < 0) return;
     const [item] = this.dynamic.splice(index, 1);
@@ -1756,6 +1838,7 @@ export class View {
     this.wires.material.dispose();
     this.guides.geometry.dispose();
     this.guides.material.dispose();
+    if (this.lines) floorLines()?.disposeFloorLines(this.lines);
     this.robotGhosts.geometry.dispose();
     this.robotGhosts.material.dispose();
     for (const resource of this.zoneResources) resource.dispose();

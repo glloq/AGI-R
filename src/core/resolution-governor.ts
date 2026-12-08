@@ -33,7 +33,7 @@ export const GOVERNOR_DEFAULTS: GovernorOptions = {
 /**
  * Lowest factor for a profile that draws `scale` of the screen pixels (per axis): the view never
  * goes under `min` of the screen itself. « Économique » (0.65) may thus give 23 % away, not half
- * of what it has left: on by default (ADR 0130), the option must not blur a clue on the slowest
+ * of what it has left: on by default (ADR 0135), the option must not blur a clue on the slowest
  * machines.
  */
 export const floorFor = (scale: number, min = GOVERNOR_DEFAULTS.min) => Math.min(1, min / scale);

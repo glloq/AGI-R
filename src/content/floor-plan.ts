@@ -732,7 +732,7 @@ function startOf(plan: FloorPlan): Vec3 {
 const PLAN_LEVEL = 0.9;
 
 /**
- * The light of a plan at an ambience level (ADR 0132): the level scales the standard light as a
+ * The light of a plan at an ambience level (ADR 0137): the level scales the standard light as a
  * whole, ambience and fill suns together, since the suns carry the ambience of a room whose lamps
  * are traces. An existing light keeps its colours, its sun and its other settings.
  */
@@ -745,7 +745,7 @@ export function planLighting(level: number, light: Room['lighting'] = STANDARD_L
   };
 }
 
-/** A new room document built from a plan, with the standard light (no sun, fill suns, ADR 0132). */
+/** A new room document built from a plan, with the standard light (no sun, fill suns, ADR 0137). */
 export function floorPlanRoom(input: FloorPlanInput, id: string, title: string): Room {
   const plan = floorPlanSchema.parse(input);
   const problems = checkFloorPlan(plan);
@@ -769,6 +769,8 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   // A door leaf keeps what the author set on it (its signal settings), the plan gives its place.
   const structure = floorPlanEntities(plan).map(entity => {
     const before = previous.get(entity.id);
+    // A floor of the plan keeps its physical material (v60): its id is the room's, whatever the plan redraws.
+    if (entity.structure === 'floor' && before?.structure === 'floor' && before.physics) return { ...entity, physics: before.physics } as Entity;
     if (!entity.mechanism || before?.mechanism?.type !== entity.mechanism.type) return entity;
     return { ...entity, label: before.label, mechanism: { ...before.mechanism, ...entity.mechanism } } as Entity;
   });

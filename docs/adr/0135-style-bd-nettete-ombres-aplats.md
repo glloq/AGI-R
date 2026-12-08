@@ -1,4 +1,4 @@
-# ADR 0130 — Style BD : résolution adaptative par défaut, ombres franches, cartes de 512, aplats sur murs et sols
+# ADR 0135 — Style BD : résolution adaptative par défaut, ombres franches, cartes de 512, aplats sur murs et sols
 
 Date : 2026-12-07. Statut : accepté ; **points 3 et 4 à l'essai** (l'auteur : « on va tester, je reviendrai sur cette décision si besoin »). Implémenté et testé, **non qualifié matériel**. Documents : [étude 09](../engine/low-resource/09-memoire-et-style-bd.md) (§ 5, § 7 ter, § 9), ADR 0046 (filtrage des ombres), ADR 0048 (résolution adaptative), ADR 0128 (mode BD).
 

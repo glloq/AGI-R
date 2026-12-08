@@ -19,7 +19,7 @@ export { roomRects } from './room-rects';
 /**
  * Lights of a theme: style, colour, power and reach of the ceiling lights a room gets when its
  * `lights` are on (an office has cool panels, a lounge warm bulbs, a technical room strips).
- * They are « traces » (ADR 0132): a faint light around the fitting, which shows where the lamp
+ * They are « traces » (ADR 0137): a faint light around the fitting, which shows where the lamp
  * is without lighting the room; the fill suns of the room carry its ambience.
  */
 export const THEME_LIGHTS: Record<RoomTheme | 'none', { style: 'ceiling' | 'bulb' | 'strip'; color: string; intensity: number; range: number }> = {

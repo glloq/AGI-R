@@ -43,12 +43,12 @@ const TONE_EDGE_MANTISSA = 2 ** TONE_EDGE - 1;
  * factor between 0.71 and 1.41: an object is never darkened to black nor lit where it was not.
  *
  * No logarithm nor power is computed (they were most of the cost of the tones once walls and
- * floors got them, ADR 0131): a float already holds its doubling and its place inside it, as
+ * floors got them, ADR 0136): a float already holds its doubling and its place inside it, as
  * exponent and mantissa. The mantissa alone, read as a number from 1 to 2, gives the factor.
  *
  * The light is the lit colour divided by the colour of the surface, texture included. The floor
  * of that division is far under the darkest texel of a wall or floor texture: a higher one made
- * the edge of a tone follow the grain of the texture (measured on a dark floor, ADR 0130).
+ * the edge of a tone follow the grain of the texture (measured on a dark floor, ADR 0135).
  */
 const TONES = `
 {

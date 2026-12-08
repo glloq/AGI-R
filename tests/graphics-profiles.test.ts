@@ -13,7 +13,7 @@ it('cadence 20 FPS, plafond 30 dans tous les profils ; Éco réduit l’échelle
   expect(GRAPHICS_PROFILES.normal.rate).toBe(20);
   expect(GRAPHICS_PROFILES.eco.scale).toBeLessThan(GRAPHICS_PROFILES.normal.scale);
   expect(GRAPHICS_PROFILES.eco.shadows).toBeLessThan(GRAPHICS_PROFILES.normal.shadows);
-  // ADR 0130 : cartes d'ombre de 512 en Éco et en Normal, de 1024 en Qualité.
+  // ADR 0135 : cartes d'ombre de 512 en Éco et en Normal, de 1024 en Qualité.
   expect(GRAPHICS_PROFILE_IDS.map(id => GRAPHICS_PROFILES[id].map)).toEqual([512, 512, 1024]);
   expect(GRAPHICS_PROFILES.eco.dynamic).toBeGreaterThanOrEqual(2);
 });

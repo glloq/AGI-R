@@ -1,0 +1,84 @@
+{
+ "node": "v22.23.5",
+ "frames": 600,
+ "runs": 5,
+ "note": "Minimum de plusieurs passes, µs par image de 50 000 µs ; machine de développement, non qualifiant (docs/03).",
+ "beton": {
+  "repos": {
+   "microsPerFrame": {
+    "sol": 0.06,
+    "suspension": 1.32,
+    "coque": 0.29,
+    "humeur": 1.39,
+    "modele": 0.6
+   },
+   "totalMicros": 3.66,
+   "groundQueriesPerFrame": 1.5,
+   "bytesPerFrameWithTicks": 5566
+  },
+  "conduite": {
+   "microsPerFrame": {
+    "sol": 1.62,
+    "suspension": 1.26,
+    "coque": 0.33,
+    "humeur": 0.55,
+    "modele": 3.63
+   },
+   "totalMicros": 7.39,
+   "groundQueriesPerFrame": 5.5,
+   "bytesPerFrameWithTicks": 11781
+  }
+ },
+ "chargee": {
+  "repos": {
+   "microsPerFrame": {
+    "sol": 0.07,
+    "suspension": 0.5,
+    "coque": 0.25,
+    "humeur": 0.46,
+    "modele": 0.42
+   },
+   "totalMicros": 1.7,
+   "groundQueriesPerFrame": 1.5,
+   "bytesPerFrameWithTicks": 3374
+  },
+  "conduite": {
+   "microsPerFrame": {
+    "sol": 10.98,
+    "suspension": 0.58,
+    "coque": 0.36,
+    "humeur": 1.78,
+    "modele": 3.53
+   },
+   "totalMicros": 17.23,
+   "groundQueriesPerFrame": 5.44,
+   "bytesPerFrameWithTicks": 11337
+  }
+ },
+ "scenePhysique": {
+  "repos": {
+   "microsPerFrame": {
+    "sol": 15.59,
+    "suspension": 0.54,
+    "coque": 0.13,
+    "humeur": 1.17,
+    "modele": 0.6
+   },
+   "totalMicros": 18.03,
+   "groundQueriesPerFrame": 5.5,
+   "bytesPerFrameWithTicks": 15613
+  },
+  "conduite": {
+   "microsPerFrame": {
+    "sol": 13.14,
+    "suspension": 0.77,
+    "coque": 1.04,
+    "humeur": 1.94,
+    "modele": 3.38
+   },
+   "totalMicros": 20.27,
+   "groundQueriesPerFrame": 5.56,
+   "bytesPerFrameWithTicks": 31829
+  }
+ }
+}

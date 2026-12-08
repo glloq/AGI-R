@@ -15,7 +15,7 @@ import type { FaceTest } from './subdivide';
  * Lights or fragments outside every room of the plan (index 0) are not restricted; rooms without
  * a floor plan are not either. The sun, the ambient light and the fill probe light everything.
  *
- * The same chunk gives the robot's head lamp its halo (ADR 0132): a faint light all around the
+ * The same chunk gives the robot's head lamp its halo (ADR 0137): a faint light all around the
  * lamp, out of its cone, so that a dark room shows where the robot stands. It is the spot light
  * itself, read once more with a short range and no cone: no second light, no shadow lookup.
  */
@@ -30,7 +30,7 @@ export const HALO = { share: 0.1, range: 3 };
 const HALO_MARK = 0.25;
 
 /**
- * A room of the plan without a lit lamp (`darkRooms`) is a dark room (ADR 0132): its ambience, fill
+ * A room of the plan without a lit lamp (`darkRooms`) is a dark room (ADR 0137): its ambience, fill
  * suns included, is cut to this share. The test is made at the vertices, against the rectangles
  * of the dark rooms, and a fragment only multiplies its ambience by the result: tested per
  * fragment, even without a texture, it cost 5 to 15 % of the frame rate in software rendering.
@@ -72,14 +72,18 @@ export const CELL_DECLARATION = `#ifndef AGI_CELL\n#define AGI_CELL\nattribute v
  */
 export function acrossDark(rects: ArrayLike<number>, slack = 0.01): FaceTest {
   return (corners, normal) => {
-    // Where its vertices look: just in front of the face (a face lying on a limit faces one room).
-    const xs = corners.map(corner => corner[0]! + normal[0]! * AHEAD);
-    const zs = corners.map(corner => corner[2]! + normal[2]! * AHEAD);
-    const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
     for (let i = 0; i + 3 < rects.length; i += 4) {
-      const [cx, cz, hx, hz] = [rects[i]!, rects[i + 1]!, rects[i + 2]!, rects[i + 3]!];
-      const over = x0 < cx + hx - slack && x1 > cx - hx + slack && z0 < cz + hz - slack && z1 > cz - hz + slack;
-      const within = x0 >= cx - hx - slack && x1 <= cx + hx + slack && z0 >= cz - hz - slack && z1 <= cz + hz + slack;
+      let over = true;
+      let within = true;
+      for (const axis of [0, 2]) {
+        // Where its vertices look: just in front of the face (a face lying on a limit faces one room).
+        const at = corners.map(corner => corner[axis]! + normal[axis]! * AHEAD - rects[i + axis / 2]!);
+        const half = rects[i + 2 + axis / 2]!;
+        const low = Math.min(...at);
+        const high = Math.max(...at);
+        over &&= low < half - slack && high > slack - half;
+        within &&= low >= -half - slack && high <= half + slack;
+      }
       if (over && !within) return true;
     }
     return false;

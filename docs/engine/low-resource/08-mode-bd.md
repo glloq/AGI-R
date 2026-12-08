@@ -107,7 +107,7 @@ float flat     = mix(0.7071, 1.4142, smoothstep(1.0, 1.0867, mantissa)) / mantis
 directDiffuse *= mix(1.0, flat, agiBdTones * 0.7);
 ```
 
-Depuis l'[ADR 0131](../../adr/0131-aplats-lus-dans-le-flottant.md), aucun logarithme n'est calculé : un flottant porte déjà son doublement (l'exposant) et sa place dans ce doublement (la mantisse, de 1 à 2). Le shader lit la mantisse dans les bits du nombre. La première version (`log2`, `exp2`) donnait les mêmes tons ; elle coûtait 8 à 10 % d'images par seconde une fois les murs et les sols concernés.
+Depuis l'[ADR 0136](../../adr/0136-aplats-lus-dans-le-flottant.md), aucun logarithme n'est calculé : un flottant porte déjà son doublement (l'exposant) et sa place dans ce doublement (la mantisse, de 1 à 2). Le shader lit la mantisse dans les bits du nombre. La première version (`log2`, `exp2`) donnait les mêmes tons ; elle coûtait 8 à 10 % d'images par seconde une fois les murs et les sols concernés.
 
 Le facteur appliqué reste entre 0,71 et 1,41 : un objet n'est jamais noirci, jamais éclairé là où il ne l'était pas (vérifié par test).
 
@@ -233,5 +233,5 @@ Le banc de charge n'a que 9 coques : ses 126 cubes animés sont des blocs nus, q
 
 - Entourer aussi la coque de la salle (bouts de mur aux ouvertures, bords de plateforme) : essayé, lisible, mais dessine un trait à chaque jonction de deux dalles de sol ; non retenu sans avis.
 - Largeur et couleur du trait : deux constantes dans `outline.ts` (`OUTLINE_WIDTH`, `OUTLINE_COLOR`).
-- Force et finesse des aplats : deux constantes dans `bd-tones.ts` (transition, part de l'aplat). Le pas d'un ton, un doublement, est celui du flottant lui-même (ADR 0131) : le changer demanderait de revenir au logarithme.
+- Force et finesse des aplats : deux constantes dans `bd-tones.ts` (transition, part de l'aplat). Le pas d'un ton, un doublement, est celui du flottant lui-même (ADR 0136) : le changer demanderait de revenir au logarithme.
 - Plis internes : demanderaient soit le post-traitement des essais (coût ci-dessus), soit des arêtes dessinées comme géométrie à la compilation de la salle.

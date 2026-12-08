@@ -110,3 +110,16 @@ test('silhouette (pelure d’oignon) : quatre boîtes orientées qui enveloppent
   expect(box(lifted, 2)).toEqual(box(points, 2));
   robot.dispose();
 });
+
+test('aucun matériau partagé entre un mesh instancié et un mesh simple (le programme changerait deux fois par image)', () => {
+  const robot = new LowPolyRobot();
+  const instanced = new Set<unknown>();
+  const plain = new Set<unknown>();
+  robot.group.traverse(object => {
+    const mesh = object as Mesh;
+    if (mesh.isMesh) (mesh instanceof InstancedMesh ? instanced : plain).add(mesh.material);
+  });
+  expect(instanced.size).toBeGreaterThan(0);
+  for (const material of instanced) expect(plain.has(material)).toBe(false);
+  robot.dispose();
+});

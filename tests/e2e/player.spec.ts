@@ -1,6 +1,6 @@
 // Player et campagne.
 import { expect, test } from '@playwright/test';
-import { west, face, approachPrompt, driveUntil, goTo, faceTowards, pushUntil, turnSteps, untilPlayable } from './helpers';
+import { west, face, approachPrompt, driveUntil, goTo, faceTowards, pushUntil, robotPosition, turnSteps, untilPlayable } from './helpers';
 
 test('joue la liaison et passe de Lab à Player avec un seul canvas', async ({ page }) => {
   await page.goto('./?page=studio&scene=switch');
@@ -127,8 +127,18 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
   await goTo(page, 1.95, -1.0);
   await faceTowards(page, 1.5, -1.0, 'Lest de la mezzanine');
   // Against the ballast (ADR 0086) until it falls (its centre past x 1.08, the robot's at 1.40),
-  // and stop before the edge of the deck (x 1.2).
-  await pushUntil(page, here => here.x <= 1.38);
+  // then back from the edge of the deck (x 1.2) at once, as a player does: the ballast gone,
+  // nothing holds R-01 back, it coasts up to 5 cm past the edge, and a robot left with its centre
+  // over the void tips after half a second (docs/56 § 4).
+  await pushUntil(page, here => here.x <= 1.38, 8000, 0);
+  await page.keyboard.down('s');
+  try {
+    for (let elapsed = 0; elapsed < 2000 && (await robotPosition(page)).x < 1.45; elapsed += 50) await page.clock.runFor(50);
+  } finally {
+    await page.keyboard.up('s');
+  }
+  await page.clock.runFor(400);
+  await expect(canvas).toHaveAttribute('data-robot-position', /^[-\d.]+,1\.200,/);
   await goTo(page, 1.9, 0.2);
   await goTo(page, 1.9, 2.75);
   await goTo(page, 0, 2.2);

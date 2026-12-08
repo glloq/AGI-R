@@ -52,7 +52,7 @@ describe('lumière d’ambiance à trois soleils', () => {
 
   it('porte la lumière d’une salle qui n’en dit rien ; facultative dans une lumière décrite', () => {
     const shell = createClosedRoom('fill', 'Fill', { width: 4, depth: 4, height: 3 });
-    // No lighting block: the standard light, without a sun, the three suns on (ADR 0132).
+    // No lighting block: the standard light, without a sun, the three suns on (ADR 0137).
     expect(roomSchema.parse(shell).lighting).toEqual(STANDARD_LIGHTING);
     expect(STANDARD_LIGHTING.sun).toBe(false);
     expect(STANDARD_LIGHTING.fill.intensity).toBeGreaterThan(STANDARD_LIGHTING.ambient);
@@ -86,7 +86,7 @@ describe('styles et modèles de salle', () => {
     const shell = createClosedRoom('fill', 'Fill', { width: 4, depth: 4, height: 3 });
     const room = roomSchema.parse({ ...shell, lighting: { fill: { intensity: 0.4 } } });
     expect(applyRoomStyle(room, 'night-watch').lighting).toEqual(roomSchema.parse({ ...shell, lighting: roomStyles['night-watch'].lighting }).lighting);
-    // No style keeps a shadow-casting sun: the option is the author's (ADR 0132).
+    // No style keeps a shadow-casting sun: the option is the author's (ADR 0137).
     for (const style of Object.values(roomStyles)) expect(style.lighting).toMatchObject({ sun: false, fill: { azimuth: 15 } });
     expect(buildTemplate('office', { width: 4, depth: 4, height: 3 }).lighting).toEqual(STANDARD_LIGHTING);
     expect(buildTemplate('optics-lab', { width: 4, depth: 4, height: 3 }).lighting).toMatchObject({ ambient: 0.5, sun: false });

@@ -205,7 +205,7 @@ Relevés dans le code, non mesurés un par un (fractions de la milliseconde d'un
 | LX-19 (**fait**, § 7 ter) | Aplats sur murs et sols (B5) | aucun : cohérence du style | coût par pixel sur tout l'écran, à mesurer | moyenne |
 | LX-20 (**fait**, § 7 quater) | Aplats lus dans la mantisse du flottant, sans logarithme | +10,1 % en Normal, +7,7 % en Qualité ; image à 4/255 près | lecture des bits d'un flottant (WebGL 2) ; à qualifier sur matériel | petite |
 | LX-21 (**écarté**, § 7 quater) | Éclairage mat sur les matériaux rugueux (B2) | +11 % sous le soleil, +6 % avec une lampe à ombre, 0 avec la lampe du robot | le reflet retiré se voit sous le soleil (jusqu'à 63/255) ; +0,2 ko au-dessus du plafond | petite |
-| LX-22 (**fait**, § 7 quinquies) | Plus de soleil à ombre par défaut ; les trois soleils d'ambiance portent la lumière (schéma v55) | +12 à +31 % dans les scènes qui avaient un soleil (plafond de 20 images par seconde atteint) ; +11 à +27 % dans B05 selon la série | l'ombre portée du soleil disparaît des scènes converties | moyenne |
+| LX-22 (**fait**, § 7 quinquies) | Plus de soleil à ombre par défaut ; les trois soleils d'ambiance portent la lumière (schéma v62) | +12 à +31 % dans les scènes qui avaient un soleil (plafond de 20 images par seconde atteint) ; +11 à +27 % dans B05 selon la série | l'ombre portée du soleil disparaît des scènes converties | moyenne |
 | LX-23 (**fait**, § 7 quinquies) | Lampes « traces » (1,2 sur 3 m), lumière du plan par les trois soleils | +7 % dans B03, +9 à +13 % dans laboratoire ; dans le bruit ailleurs | image des plans changée : moins de lampe, plus d'ambiance | petite |
 | LX-24 (**fait**, § 7 quinquies) | Pièce sombre d'un plan (30 % d'ambiance) ; halo de la lampe du robot ; ombre de la lampe dans tous les profils | aucun coût mesurable (pièce sombre testée aux sommets : deux séries encadrent zéro) ; halo dans le bruit | une carte d'ombre de plus en Éco dans un niveau à pièce sombre | petite |
 | — | Profondeur 16 bits (M1) | non démontré en rendu logiciel | — | à qualifier sur matériel (LX-08) |
@@ -254,7 +254,7 @@ Conséquence pour un auteur : la « mémoire graphique estimée » d'un niveau �
 
 ## 7 ter. Lots mis en service : LX-15, LX-16 et LX-19
 
-Décisions de l'auteur du 2026-12-07 (§ 9), consignées dans l'[ADR 0130](../../adr/0130-style-bd-nettete-ombres-aplats.md). Implémenté et testé ; **non qualifié matériel**.
+Décisions de l'auteur du 2026-12-07 (§ 9), consignées dans l'[ADR 0135](../../adr/0135-style-bd-nettete-ombres-aplats.md). Implémenté et testé ; **non qualifié matériel**.
 
 ### LX-15 — Résolution adaptative par défaut
 
@@ -326,11 +326,11 @@ Lecture :
 
 ### Retour arrière
 
-Une ligne par point : voir l'ADR 0130.
+Une ligne par point : voir l'ADR 0135.
 
 ## 7 quater. LX-20 mis en service, LX-21 écarté (2026-12-08)
 
-Base `cb99e95`. Décision : [ADR 0131](../../adr/0131-aplats-lus-dans-le-flottant.md). L'auteur a retenu deux pistes pour alléger la lumière « sans réduire la qualité du jeu » : le calcul des aplats (LX-20) et l'éclairage mat (LX-21).
+Base `cb99e95`. Décision : [ADR 0136](../../adr/0136-aplats-lus-dans-le-flottant.md). L'auteur a retenu deux pistes pour alléger la lumière « sans réduire la qualité du jeu » : le calcul des aplats (LX-20) et l'éclairage mat (LX-21).
 
 ### LX-20 — Aplats sans logarithme
 
@@ -403,13 +403,13 @@ Verdict : ce n'est pas une optimisation neutre mais un **choix de style** (des a
 
 ## 7 quinquies. LX-22 à LX-24 : lumière sans soleil, lampes « traces », pièce sombre (2026-12-08)
 
-Base `5863c96`. Décision : [ADR 0132](../../adr/0132-lumiere-sans-soleil-lampes-traces.md). L'auteur a tranché les trois questions laissées ouvertes au § 7 quater : retirer le soleil par défaut et migrer toutes les salles ; des lampes qui n'éclairent que très légèrement autour d'elles ; une lampe du robot qui, dans une pièce sombre, éclaire son cône, un peu autour, et projette des ombres.
+Base `5863c96`. Décision : [ADR 0137](../../adr/0137-lumiere-sans-soleil-lampes-traces.md). L'auteur a tranché les trois questions laissées ouvertes au § 7 quater : retirer le soleil par défaut et migrer toutes les salles ; des lampes qui n'éclairent que très légèrement autour d'elles ; une lampe du robot qui, dans une pièce sombre, éclaire son cône, un peu autour, et projette des ombres.
 
 ### LX-22 — Les trois soleils portent la lumière
 
-- Schéma v55 : `sun` vaut `false` par défaut ; une salle sans bloc de lumière reçoit la **lumière standard** (ambiance 1,2, trois soleils à 1,8, `STANDARD_LIGHTING`).
+- Schéma v62 : `sun` vaut `false` par défaut ; une salle sans bloc de lumière reçoit la **lumière standard** (ambiance 1,2, trois soleils à 1,8, `STANDARD_LIGHTING`).
 - Les trois soleils sont dessinés comme une seule sonde de lumière (ADR 0018) : ils coûtent un terme d'ambiance, ni lumière par pixel, ni carte d'ombre.
-- Migration `toV55` : une salle à soleil garde son niveau de lumière sur le sol. La part du soleil (intensité × sin de l'élévation) passe aux trois soleils, divisée par 1,72 (ce qu'un soleil d'ambiance d'intensité 1 pose sur un sol horizontal), dans la couleur du soleil, plafonnée à 2. Les réglages du soleil sont gardés pour qui le rallume.
+- Migration `toV62` : une salle à soleil garde son niveau de lumière sur le sol. La part du soleil (intensité × sin de l'élévation) passe aux trois soleils, divisée par 1,72 (ce qu'un soleil d'ambiance d'intensité 1 pose sur un sol horizontal), dans la couleur du soleil, plafonnée à 2. Les réglages du soleil sont gardés pour qui le rallume.
 - Contenus convertis par la même règle : scènes du Lab, cartes de présentation, styles et modèles de salle. Deux scènes gardent le soleil à ombre : « hauteurs » (B02) et la salle des matériaux.
 - La salle sombre se lit sur ambiance + trois soleils (`ambience`), partout où l'ancienne règle lisait l'ambiance seule : ombre de la lampe du robot, veilleuse, reflets par défaut, entrée dans le noir, contrôles du niveau.
 
@@ -494,7 +494,7 @@ Le jeu chargeait le module des thèmes du plan (1,6 ko gz) pour la seule fonctio
 
 ### Tests
 
-- `tests/standard-light.test.ts` : lumière standard d'une salle muette ; migration v54 → v55 (salle sans bloc, part du soleil reportée à niveau égal, salle déjà sans soleil, lampes gardées à 3 et 5 m) ; lampe neuve à 1,2 sur 3 m ; plafonds des lampes de thème ; lumière d'un plan selon son niveau ; pièces sombres d'un plan (lampe générée, posée, éteinte ; plan sans lampe) ; ombre de la lampe dans tous les profils.
+- `tests/standard-light.test.ts` : lumière standard d'une salle muette ; migration v61 → v62 (salle sans bloc, part du soleil reportée à niveau égal, salle déjà sans soleil, lampes gardées à 3 et 5 m) ; lampe neuve à 1,2 sur 3 m ; plafonds des lampes de thème ; lumière d'un plan selon son niveau ; pièces sombres d'un plan (lampe générée, posée, éteinte ; plan sans lampe) ; ombre de la lampe dans tous les profils.
 - `tests/room-mask.test.ts` : bit de pièce sombre dans la grille sans changer le numéro de pièce ; baisse d'ambiance sans branchement et halo sans racine ni puissance dans le shader, le test de pièce après le halo ; seule la lampe désignée porte un halo ; sans plan, aucune ligne du test de pièce n'est compilée ; sans pièce sombre, aucune lecture du bit.
 - `tests/shadow-filter.test.ts`, `tests/light-language.test.ts`, `tests/fill-light.test.ts` : salle sombre lue sur ambiance + trois soleils.
 - Tests navigateur adaptés : la carte d'ombre du soleil se vérifie dans « hauteurs » ; la lumière d'un plan se lit dans l'ambiance et les trois soleils.
@@ -528,4 +528,4 @@ Soleil : `sun: true` dans la lumière d'une salle. Traces : puissance et portée
 3. **Murs et sols** : leur donner les aplats, ou les laisser lisses. → **Aplats** (LX-19).
 4. **Reflets d'environnement du profil Qualité** : les garder avec le style BD, ou les retirer. → **Gardés** ; rien ne change.
 
-Réponses du 2026-12-07, [ADR 0130](../../adr/0130-style-bd-nettete-ombres-aplats.md).
+Réponses du 2026-12-07, [ADR 0135](../../adr/0135-style-bd-nettete-ombres-aplats.md).

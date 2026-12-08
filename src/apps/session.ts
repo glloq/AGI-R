@@ -7,6 +7,7 @@ import { economyLoading, LoadingGovernor } from '../core/loading';
 import { loadingMode, reportBoot } from '../loading/browser';
 import { firstPhotoSurface, photoFrame, robotSight } from '../runtime/photo-sight';
 import { jumpPower } from '../runtime/terrain';
+import { floorLines, hasFloorLines, loadFloorLines } from '../rendering/floor-lines-loader';
 import { AIM, clampAimFor, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
 import { announcementNote, diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
@@ -45,8 +46,12 @@ import { cueForAction, cueForSignal } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
+import { DriveFeel, withFeel } from '../runtime/drive-feel';
 import { gestureDuration, gesturePose, gestureSounds } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
+
+// The game preloads the floor lines through the session: the loader stays in the session's chunk.
+export { hasFloorLines, loadFloorLines };
 
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 /** At rest, the loop only sleeps when the next pass is further than this (ms): a refresh of the screen. */
@@ -135,6 +140,11 @@ export function startSession(
   // Pictures (bundled images, imported textures) load only when a room actually uses one.
   const view = new View(host, world, photo, model, options.kit, id => import('../loading/pictures').then(pictures => pictures.pictureImage(id)),
     options.editable);
+  // Floor lines (docs/54): their module on demand. The game loads it before the visit (`player.ts`);
+  // elsewhere a room with lines draws them as soon as it arrives, a frame or two later.
+  if (hasFloorLines(world.room) && !floorLines()) {
+    void loadFloorLines().then(() => { if (!signal.aborted) view.setRoutes(world.room.routes ?? []); }, () => undefined);
+  }
   /** Orbit target in edit mode (selection or room centre); the robot otherwise. */
   let focus: [number, number, number] | undefined;
   const metrics = new Metrics();
@@ -269,6 +279,11 @@ export function startSession(
   const moods = !options.editable && !options.autopilot && !(options.continuous ?? false);
   const mood = new RobotMood({ idleDelay: idleDelay(world.room.settings), reduced: reducedAnimations() }, seconds());
   let moodPose: MoodPose | undefined;
+  /** Procedural reactions of the hull to the drive (ADR 0132): added to the mood's pose. */
+  const feel = new DriveFeel();
+  /** Expressions already shown for the current loss of balance and the current skid (one each time). */
+  let teetered = false;
+  let skidded = false;
   /** Edit mode: a pose of R-01 shown by the Studio (a gesture being made), over the mood. */
   let editPose: MoodPose | undefined;
   const react = (reaction: Reaction | undefined, towards?: number) => {
@@ -893,6 +908,7 @@ export function startSession(
       mood.input(now);
       moodPose = undefined;
       shade = undefined;
+      feel.reset();
       return;
     }
     // The edge is only looked for when the waiting moods may play (a few bodies, twice).
@@ -928,7 +944,17 @@ export function startSession(
       gestureHeard.at = at;
     } else gestureHeard = undefined;
     // Lamp or projector on: the head and the neck follow the aim exactly (the beam starts there).
-    const pose = mood.pose(now, world.body.aim[0]);
+    // Losing its balance at an edge, or its grip in a skid: the existing expressions say it, once each time.
+    const teetering = world.motion.teeter > 0.25;
+    if (teetering && !teetered) react('fear');
+    teetered = teetering;
+    const skidding = world.motion.sliding && !world.airborne && Math.abs(world.motion.lateral) > 0.35;
+    if (skidding && !skidded) react('surprise');
+    skidded = skidding;
+    // The drive's own reactions on top (lean, sway, teeter, shake), not under « animations réduites ».
+    const driven = mood.settings.reduced || world.body.empty ? (feel.reset(), undefined)
+      : feel.update(world.motion, { now, airborne: world.airborne, heading: world.heading, lean: ROBOT_MODES[world.body.mode].drive.lean });
+    const pose = withFeel(mood.pose(now, world.body.aim[0]), driven);
     moodPose = world.body.lamp || projector.on ? bodyOnly(pose) : pose;
   }
 
@@ -973,7 +999,7 @@ export function startSession(
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
         world.revision, view.revision, view.consoleKey(world), view.blinkKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
-        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, moodPose ? mood.signature(seconds()) : '',
+        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, moodPose ? mood.signature(seconds()) : '', feel.active ? seconds().toFixed(3) : '',
         cinematic ? `${cinematic.position.join(',')}|${cinematic.target.join(',')}|${cinematic.fov}|${cinematic.roll}` : '',
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
@@ -1401,6 +1427,8 @@ export function startSession(
     edit: {
       upsert: (entity: Parameters<View['upsertEntity']>[0]) => view.upsertEntity(entity),
       remove: (id: string) => view.removeEntity(id),
+      /** Floor lines of the level (docs/54), redrawn at the next frame. */
+      routes: (routes: Parameters<View['setRoutes']>[0]) => view.setRoutes(routes),
       preview: (id: string, position?: readonly [number, number, number]) => view.setPreview(id, position),
       select: (box?: Parameters<View['setSelection']>[0]) => view.setSelection(box),
       ghost: (box?: Parameters<View['setGhost']>[0], valid?: boolean) => view.setGhost(box, valid),

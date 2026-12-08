@@ -45,11 +45,11 @@ const profile = async (page: Page, value: string) => {
 
 test('la carte d’ombre du soleil garde sa profondeur et perd son image de couleur', async ({ page }) => {
   await ledger(page);
-  // « hauteurs » keeps its sun: the standard light has none (ADR 0132).
+  // « hauteurs » keeps its sun: the standard light has none (ADR 0137).
   await page.goto('./?page=studio&scene=hauteurs');
   await ready(page);
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-shadow-lights', /^\d+,1,/);
-  // Normal: maps of 512 (ADR 0130), none of 1024.
+  // Normal: maps of 512 (ADR 0135), none of 1024.
   const normal = (await read(page)).allocations;
   expect(normal).toContain('DEPTH24 512×512');
   expect(normal).toContain('R8 512×512');
@@ -68,7 +68,7 @@ test('les cubes d’ombre des lampes ponctuelles aussi, et un changement de prof
   await ready(page);
   const first = await read(page);
   // Two point lights cast: a cube each (one call for the whole cube, or one per face).
-  // Faces of 256 in Normal: half the side of its maps of 512 (ADR 0130).
+  // Faces of 256 in Normal: half the side of its maps of 512 (ADR 0135).
   expect(first.allocations.filter(item => item === 'DEPTH24 256×256 cube').length).toBeGreaterThanOrEqual(2);
   expect(first.allocations.filter(item => item === 'R8 256×256 cube').length).toBeGreaterThanOrEqual(2);
   expect(first.allocations.filter(item => item.startsWith('RGBA8') && item.endsWith('cube'))).toEqual([]);

@@ -35,7 +35,7 @@ test('Player, rendu logiciel : premier lancement en Économique, annoncé ; le c
 });
 
 test.describe('premier lancement, réglages d’origine', () => {
-// The storage of a first visit: the adaptive resolution is on, as for a new player (ADR 0130).
+// The storage of a first visit: the adaptive resolution is on, as for a new player (ADR 0135).
 test.use({ storageState: FIRST_VISIT });
 
 test('Player, carte graphique annoncée : Normal d’abord, la netteté baisse jusqu’à son plancher, puis Économique, gardé pour cette taille de vue', async ({ page }) => {

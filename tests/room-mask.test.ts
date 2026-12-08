@@ -65,7 +65,7 @@ describe('lampes gardées dans leur pièce', () => {
     expect(material.customProgramCacheKey()).toContain('agiRoomMask');
   });
 
-  it('les pièces sombres du plan donnent leurs rectangles au shader, pièces composées comprises (ADR 0132)', () => {
+  it('les pièces sombres du plan donnent leurs rectangles au shader, pièces composées comprises (ADR 0137)', () => {
     const plan = officeFloorPlan();
     const room = plan.rooms.find(item => item.id === 'bureau-2')!;
     const rects = darkRects(plan, plan.rooms.map(item => item === room));
@@ -88,7 +88,7 @@ describe('lampes gardées dans leur pièce', () => {
     mask.dispose();
   });
 
-  it('le correctif baisse l’ambiance d’une pièce sombre et donne son halo à la lampe du robot (ADR 0132)', () => {
+  it('le correctif baisse l’ambiance d’une pièce sombre et donne son halo à la lampe du robot (ADR 0137)', () => {
     const material = new T.MeshLambertMaterial();
     patchMaterial(material, true, 2);
     expect(material.defines).toMatchObject({ AGI_ROOMS: '', AGI_DARK: 2 });
@@ -207,7 +207,7 @@ describe('lampes gardées dans leur pièce', () => {
   });
 });
 
-describe('pièce sombre testée aux sommets (ADR 0132)', () => {
+describe('pièce sombre testée aux sommets (ADR 0137)', () => {
   it('seules les faces à cheval sur la limite d’une pièce sombre sont découpées', () => {
     // One dark room: x 0…4, z 0…2.
     const across = acrossDark([2, 1, 2, 1]);

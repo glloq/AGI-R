@@ -42,7 +42,7 @@ it('change l’apparence sans toucher à la logique, sur toutes les salles de la
     for (const style of styles) {
       const styled = applyRoomStyle(room, style);
       expect(logic(styled), `${room.id} / ${style}`).toEqual(logic(room));
-      // The style's lighting, fill suns included: they carry its light (ADR 0132).
+      // The style's lighting, fill suns included: they carry its light (ADR 0137).
       expect(styled.lighting).toEqual(roomSchema.parse({ ...room, lighting: roomStyles[style].lighting }).lighting);
     }
   }

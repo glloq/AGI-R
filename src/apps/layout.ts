@@ -77,7 +77,7 @@ let adaptive: boolean | undefined;
 /**
  * Adaptive resolution (docs/engine/13): on a machine that does not hold the frame rate, the 3D
  * view is drawn with fewer pixels instead of fewer images. On unless the player turns it off
- * (ADR 0130: flat tones and a thick ink line have no fine detail to lose); a level may forbid it
+ * (ADR 0135: flat tones and a thick ink line have no fine detail to lose); a level may forbid it
  * (`settings.engine`).
  */
 export function adaptiveResolution(on?: boolean): boolean {

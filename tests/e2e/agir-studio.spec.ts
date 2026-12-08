@@ -500,8 +500,8 @@ test('outils de la vue : main par défaut, flèche Y pour monter un objet, éche
   // Top right of the view, from top to bottom: the hand (selected), selection, move, rotate, scale.
   const tools = page.getByRole('toolbar', { name: 'Outil de la vue' });
   // The editing tools load on « Éditer »: wait for them before reading their order.
-  await expect(tools.locator('[data-tool-mode]')).toHaveCount(5);
-  expect(await tools.locator('[data-tool-mode]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))).toEqual(['Vue', 'Sélection', 'Déplacer', 'Tourner', 'Échelle']);
+  await expect(tools.locator('[data-tool-mode]')).toHaveCount(6);
+  expect(await tools.locator('[data-tool-mode]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))).toEqual(['Vue', 'Sélection', 'Déplacer', 'Tourner', 'Échelle', 'Tracé']);
   await expect(tools.getByRole('button', { name: 'Vue' })).toHaveAttribute('aria-pressed', 'true');
   // « Garder les proportions » only shows with the scale tool.
   await expect(tools.getByRole('button', { name: 'Garder les proportions' })).toBeHidden();
@@ -1642,7 +1642,7 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hall à piliers');
   const room = await downloadRoom(page);
   expect(room.floorPlan.height).toBe(3.4);
-  // The level of the plan (0.4) scales the standard light, fill suns included (ADR 0132): 0.9 is the standard.
+  // The level of the plan (0.4) scales the standard light, fill suns included (ADR 0137): 0.9 is the standard.
   expect(room.lighting.ambient).toBeCloseTo(1.2 * 0.4 / 0.9, 3);
   expect(room.lighting.fill.intensity).toBeCloseTo(1.8 * 0.4 / 0.9, 3);
   expect(room.lighting.sun).toBe(false);

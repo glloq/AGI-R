@@ -1,0 +1,595 @@
+import type { Entity, Room, RouteData } from '../content/room';
+import { CABLE_COLORS, CABLE_LOOKS, PIPE_COLORS, ROUTE_LIMITS, routesOf, isTube, type Cable, type Pipe, type Tube, type TubePoint } from '../content/route-schema';
+import {
+  FACE_NORMALS, insertTubePoint, newTubeId, removeTubePoint, squareLeg, squareTube, surfaceHit, tubeAt, tubeLength, tubePointAt, tubeTooClose,
+} from '../content/tube-route';
+import { rigidTube, withAttach } from '../content/tube-follow';
+import { TUBE_HEX } from '../rendering/tube-mesh';
+import { icon } from './icons';
+
+type Vec3 = readonly [number, number, number];
+type Guide = { readonly points: readonly number[]; readonly color: readonly [number, number, number] };
+export type TubeProfile = Tube['profile'];
+type CableSettings = Pick<Cable, 'color' | 'radius' | 'sag' | 'look'>;
+type Look = Cable['look'];
+type PipeSettings = Pick<Pipe, 'color' | 'radius' | 'clamps' | 'solid'>;
+
+/** What the tool needs of the editor (as « Ligne au sol », with the surfaces a click can land on). */
+export interface TubeHost {
+  room(): Room | undefined;
+  commit(room: Room): boolean;
+  ray(x: number, y: number): { origin: readonly number[]; direction: readonly number[] };
+  project(point: Vec3): readonly [number, number];
+  showRoutes(routes: readonly RouteData[]): void;
+  guides(segments: readonly Guide[]): void;
+  /** Entities a tube can be laid on, and that hide a tube behind them (shown, not locked, not cut away). */
+  surfaces(): readonly Entity[];
+  /** A tube was chosen (its profile): the entity selection and a chosen floor line are dropped. */
+  chose(profile: TubeProfile): void;
+  leave(): void;
+  /** The tool's state changed (draft, choice, hint): the « Tracés » window shows it again. */
+  changed?(): void;
+}
+
+const COLOR_NAMES: Record<string, string> = {
+  black: 'Noir', grey: 'Gris', red: 'Rouge', blue: 'Bleu', yellow: 'Jaune', earth: 'Vert et jaune : terre',
+  green: 'Vert : eau', orange: 'Orange : électricité', metal: 'Métal nu',
+};
+const PIPE_NAMES: Record<string, string> = { red: 'Rouge : incendie', yellow: 'Jaune : gaz', blue: 'Bleu : air', grey: 'Gris : vapeur' };
+/** Radii offered: a bare cable, a conduit (standard diameters, 16 to 50 mm), a busbar trunk (half-thickness), a pipe. */
+const RADII: Record<Look | 'pipe', readonly number[]> = {
+  bare: [0.005, 0.008, 0.012, 0.02], conduit: [0.008, 0.01, 0.0125, 0.016, 0.02, 0.025], busbar: [0.015, 0.02, 0.025, 0.03], pipe: [0.02, 0.03, 0.04, 0.06, 0.08, 0.12],
+};
+/** The settings without their keys left undefined (a strict schema refuses them). */
+const defined = <T extends object>(value: T): T => Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined)) as T;
+/** Radius a cable takes when it changes look. */
+const LOOK_RADIUS: Record<Look, number> = { bare: 0.012, conduit: 0.01, busbar: 0.025 };
+const LOOK_NAMES: Record<Look, string> = { bare: 'Câble nu', conduit: 'Sous gaine', busbar: 'Canalisation' };
+const LOOK_HELP = 'Rendu du câble : nu (souple, il pend), sous gaine (tube rond rigide, à angle droit) ou canalisation préfabriquée (conduit plat, rigide, à angle droit)';
+/** Grid along the surface a point is laid on (docs/55 § 5.1). */
+const SURFACE_GRID = 0.05;
+/** A tube's points with one moved: a pipe, a conduit or a busbar at right angles again (docs/55 § 5.4). */
+const moveTubePoint = (tube: Tube, index: number, to: TubePoint): TubePoint[] => {
+  const points = tube.points.map((item, i) => (i === index ? to : item));
+  return rigidTube(tube) ? [...squareTube(points)] : points;
+};
+
+const HINT_DRAW: Record<'cable' | 'rigid', string> = {
+  cable: 'Clic sur une surface : point de passage · Entrée ou double-clic : terminer · Retour arrière : retirer le dernier · Échap : annuler',
+  rigid: 'Clic sur une surface : point de passage, à angle droit · Maj : tronçon libre · Entrée ou double-clic : terminer · Retour arrière : retirer le dernier · Échap : annuler',
+};
+const HINT_SELECTED = 'Glisser une croix pour déplacer un point le long des surfaces · Alt+clic sur le tube : ajouter un point · Suppr : retirer le point choisi, ou le tube';
+const GRAB = 12;
+const HANDLE = 0.05;
+
+const hexRgb = (hex: string) => [1, 3, 5].map(offset => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255) as unknown as [number, number, number];
+const label = (profile: TubeProfile, color: string) => (profile === 'pipe' ? PIPE_NAMES[color] : undefined) ?? COLOR_NAMES[color] ?? color;
+const section = (radius: number) => `${Math.round(radius * 400)} × ${Math.round(radius * 200)} cm`;
+const size = (radius: number) => (radius < 0.015 ? `${Math.round(radius * 2000)} mm` : `${(radius * 200).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} cm`);
+const metres = (value: number) => `${value.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} m`;
+const centreOf = (point: TubePoint): Vec3 => [point[0], point[1], point[2]];
+
+/** A tube's points moved off their surfaces by `delta` (a change of radius keeps it against them). */
+function offset(points: readonly TubePoint[], delta: number): TubePoint[] {
+  const round = (value: number) => Math.round(value * 1e4) / 1e4;
+  return points.map(point => {
+    if (point.length !== 4) return point;
+    const normal = FACE_NORMALS[point[3] - 1]!;
+    return [round(point[0] + normal[0] * delta), round(point[1] + normal[1] * delta), round(point[2] + normal[2] * delta), point[3]];
+  });
+}
+
+/**
+ * Câbles et tuyaux in the « Tracé » tool (docs/55 § 5, lot T1): a click on any surface lays a point
+ * a radius off it; a pipe goes at right angles (Maj: a free part), a cable through the points and
+ * hangs between two in the air. A chosen tube shows its points as crosses to drag along the
+ * surfaces; Alt+click adds one, Suppr removes it. Each finished tube, moved point or change of the
+ * bar is one step of undo, through the editor's commit.
+ */
+export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
+  const bar = document.createElement('div');
+  bar.className = 'line-bar';
+  bar.hidden = true;
+  bar.setAttribute('role', 'toolbar');
+  bar.setAttribute('aria-label', 'Câble ou tuyau');
+  bar.innerHTML = `
+    <span class="line-bar-title"><span data-tube-title>Nouveau câble</span></span>
+    <span class="line-colors" role="group" aria-label="Couleur" data-tube-colors></span>
+    <select data-tube-look aria-label="Rendu" title="${LOOK_HELP}">${CABLE_LOOKS.map(look => `<option value="${look}">${LOOK_NAMES[look]}</option>`).join('')}</select>
+    <select data-tube-radius aria-label="Diamètre" title="Diamètre"></select>
+    <label class="line-avoid" data-tube-sag-label title="Mou : creux du câble entre deux points en l’air (0 : tendu)">Mou <input type="range" min="0" max="0.5" step="0.05" data-tube-sag></label>
+    <label class="line-avoid" data-tube-clamps-label title="Colliers de fixation sur les parties posées contre une surface, environ un par mètre"><input type="checkbox" data-tube-clamps> Colliers</label>
+    <label class="line-avoid" data-tube-solid-label title="Tuyau solide : le robot, la caméra et la lumière le heurtent comme un mur (une boîte par partie droite)"><input type="checkbox" data-tube-solid> Solide</label>
+    <select data-tube-signal aria-label="Signal" title="Câble de signal : il s’allume en vert quand cet objet est actif (au plus 8 par salle)"></select>
+    <span class="line-bar-info" data-tube-info></span>
+    <button class="has-icon" type="button" data-tube-delete aria-label="Supprimer" title="Supprimer (Suppr)" hidden>${icon('trash')}</button>
+    <p class="line-bar-hint" data-tube-hint></p>`;
+  stage.append(bar);
+  const q = <T extends Element>(selector: string) => bar.querySelector<T>(selector)!;
+  const colors = q<HTMLElement>('[data-tube-colors]');
+  const radiusSelect = q<HTMLSelectElement>('[data-tube-radius]');
+  const lookSelect = q<HTMLSelectElement>('[data-tube-look]');
+  const sagInput = q<HTMLInputElement>('[data-tube-sag]');
+  const sagLabel = q<HTMLElement>('[data-tube-sag-label]');
+  const clampsBox = q<HTMLInputElement>('[data-tube-clamps]');
+  const clampsLabel = q<HTMLElement>('[data-tube-clamps-label]');
+  const solidBox = q<HTMLInputElement>('[data-tube-solid]');
+  const solidLabel = q<HTMLElement>('[data-tube-solid-label]');
+  const signalSelect = q<HTMLSelectElement>('[data-tube-signal]');
+  const info = q<HTMLElement>('[data-tube-info]');
+  const hint = q<HTMLElement>('[data-tube-hint]');
+  const title = q<HTMLElement>('[data-tube-title]');
+  const remove = q<HTMLButtonElement>('[data-tube-delete]');
+
+  let active = false;
+  let profile: TubeProfile = 'cable';
+  /** Settings of the next cable and of the next pipe (the last ones used). */
+  let cable: CableSettings = { color: 'black', radius: 0.012, sag: 0.15, look: 'bare' };
+  let pipe: PipeSettings = { color: 'grey', radius: 0.04, clamps: false };
+  /** The tube being drawn: its points, and how many each click added (Retour arrière removes them). */
+  let draft: { points: TubePoint[]; groups: number[] } | undefined;
+  let hover: TubePoint | undefined;
+  let free = false;
+  let selected: string | undefined;
+  let point: number | undefined;
+  let drag: { pointer: number; index: number; moved?: TubePoint } | undefined;
+  let notice: string | undefined;
+
+  const canvas = () => stage.querySelector('canvas');
+  const tubes = () => routesOf(host.room()?.routes).filter(isTube);
+  const chosen = () => tubes().find(route => route.id === selected);
+  /** Profile and settings the bar shows: the chosen tube's, else the next one's. */
+  /** Pipes, conduits and busbars go at right angles; a bare cable goes through its points. */
+  const rigid = () => {
+    const settings = shown();
+    return settings.profile === 'pipe' || settings.look !== 'bare';
+  };
+  const shown = () => {
+    const tube = chosen();
+    if (tube) return tube;
+    return profile === 'cable' ? { profile, ...cable } as const : { profile, ...pipe } as const;
+  };
+
+  /** The surface under the pointer and the point a tube of `radius` goes through there. */
+  function pick(x: number, y: number, radius: number) {
+    const { origin, direction } = host.ray(x, y) as { origin: Vec3; direction: Vec3 };
+    const hit = surfaceHit(host.surfaces(), origin, direction);
+    return hit ? { hit, point: tubePointAt(hit, radius, SURFACE_GRID), origin, direction } : undefined;
+  }
+
+  /** The points a click at `to` adds to the draft: a pipe's corners (unless Maj), or the point. */
+  function legTo(to: TubePoint, straight: boolean): TubePoint[] {
+    const last = draft?.points.at(-1);
+    if (!last) return [to];
+    return rigid() && !straight ? squareLeg(last, to) : [to];
+  }
+
+  function draftTube(extra?: TubePoint): Tube | undefined {
+    if (!draft) return undefined;
+    const points = extra ? [...draft.points, ...legTo(extra, free)] : draft.points;
+    if (points.length < 2 || points.length > ROUTE_LIMITS.tubePoints || tubeTooClose(points)) return undefined;
+    const settings = profile === 'cable' ? cable : pipe;
+    return { id: 'tube-en-cours', profile, ...settings, points } as Tube;
+  }
+
+  /** Crosses on the points (the active one larger, in orange), and the cursor while drawing. */
+  function drawGuides() {
+    const guides: Guide[] = [];
+    const cross = ([x, y, z]: Vec3, half: number, color: readonly [number, number, number]) => {
+      guides.push({ points: [x - half, y, z, x + half, y, z, x, y - half, z, x, y + half, z, x, y, z - half, x, y, z + half], color });
+    };
+    const tube = chosen();
+    if (tube && !draft) {
+      const hot = drag?.index ?? point;
+      tube.points.forEach((item, index) => {
+        const at = index === drag?.index && drag.moved ? drag.moved : item;
+        cross(centreOf(at), (index === hot ? 1.6 : 1) * (HANDLE + tube.radius), index === hot ? [1, 0.55, 0.15] : [1, 1, 1]);
+      });
+    }
+    for (const item of draft?.points ?? []) cross(centreOf(item), HANDLE, [1, 1, 1]);
+    if (active && hover) {
+      const settings = shown();
+      cross(centreOf(hover), HANDLE + settings.radius, hexRgb((TUBE_HEX[settings.profile] as Record<string, string>)[settings.color]!));
+    }
+    host.guides(guides);
+  }
+
+  function preview() {
+    const shownRoutes: RouteData[] = [...host.room()?.routes ?? []];
+    const tube = chosen();
+    if (drag?.moved && tube) {
+      const points = moveTubePoint(tube, drag.index, drag.moved);
+      if (!tubeTooClose(points)) shownRoutes.splice(shownRoutes.findIndex(item => item.id === tube.id), 1, { ...tube, points });
+    }
+    const pending = draftTube(hover);
+    if (pending) shownRoutes.push(pending);
+    host.showRoutes(shownRoutes);
+    drawGuides();
+    const view = canvas();
+    if (view) {
+      view.dataset.tubeDraft = String(draft?.points.length ?? 0);
+      if (selected) view.dataset.tubeSelected = selected;
+      else delete view.dataset.tubeSelected;
+      // Diagnostic: the stored points of the chosen tube (« x,y,z,face;… »).
+      const path = tube?.points.map(item => item.join(',')).join(';');
+      if (path) view.dataset.tubePath = path;
+      else delete view.dataset.tubePath;
+    }
+  }
+
+  function showBar() {
+    const tube = chosen();
+    bar.hidden = !active && !tube;
+    const settings = shown();
+    const kind = settings.profile;
+    const palette: readonly string[] = kind === 'cable' ? CABLE_COLORS : PIPE_COLORS;
+    const hex = TUBE_HEX[kind] as Record<string, string>;
+    if (colors.dataset.profile !== kind) {
+      colors.dataset.profile = kind;
+      colors.innerHTML = palette.map(color => `<button type="button" data-tube-color="${color}" aria-label="${label(kind, color)}" title="${label(kind, color)}" style="--swatch:${color === 'earth' ? `linear-gradient(135deg, ${hex[color]} 50%, #e3c22a 50%)` : hex[color]}"></button>`).join('');
+      for (const button of colors.querySelectorAll<HTMLButtonElement>('[data-tube-color]')) button.onclick = () => apply({ color: button.dataset.tubeColor } as Partial<CableSettings & PipeSettings>);
+    }
+    for (const button of colors.querySelectorAll<HTMLButtonElement>('[data-tube-color]')) button.setAttribute('aria-pressed', String(button.dataset.tubeColor === settings.color));
+    const look = settings.profile === 'cable' ? settings.look : 'pipe';
+    const radii = [...RADII[look]];
+    if (!radii.includes(settings.radius)) radii.push(settings.radius);
+    radiusSelect.innerHTML = radii.sort((a, b) => a - b).map(value => `<option value="${value}"${value === settings.radius ? ' selected' : ''}>${look === 'busbar' ? section(value) : size(value)}</option>`).join('');
+    radiusSelect.title = radiusSelect.ariaLabel = look === 'busbar' ? 'Section' : 'Diamètre';
+    lookSelect.hidden = kind !== 'cable';
+    if (settings.profile === 'cable') lookSelect.value = settings.look;
+    sagLabel.hidden = look !== 'bare';
+    clampsLabel.hidden = solidLabel.hidden = kind !== 'pipe';
+    // A chosen cable may show an object's state: the sources of the room's links first, then its other mechanisms.
+    signalSelect.hidden = !(tube && tube.profile === 'cable');
+    if (tube && tube.profile === 'cable') {
+      const room = host.room();
+      const sources = new Set(room?.links.map(link => link.from) ?? []);
+      const choices = (room?.entities ?? []).filter(entity => sources.has(entity.id) || entity.mechanism).sort((a, b) => Number(sources.has(b.id)) - Number(sources.has(a.id)));
+      const options = [`<option value="">Signal : aucun</option>`, ...choices.map(entity => `<option value="${entity.id}">Signal : ${entity.label.replace(/[<&"]/g, '')}</option>`)];
+      if (tube.signal && !choices.some(entity => entity.id === tube.signal)) options.push(`<option value="${tube.signal}">Signal : ${tube.signal} (absent)</option>`);
+      signalSelect.innerHTML = options.join('');
+      signalSelect.value = tube.signal ?? '';
+    }
+    if (settings.profile === 'cable') sagInput.value = String(settings.sag);
+    else {
+      clampsBox.checked = settings.clamps;
+      solidBox.checked = settings.solid === true;
+    }
+    const noun = look === 'busbar' ? 'canalisation' : kind === 'cable' ? 'câble' : 'tuyau';
+    const name = look === 'busbar' ? 'Canalisation' : look === 'conduit' ? 'Câble sous gaine' : kind === 'cable' ? 'Câble' : 'Tuyau';
+    title.textContent = tube ? `${name} « ${tube.id} »` : look === 'busbar' ? 'Nouvelle canalisation' : `Nouveau ${look === 'conduit' ? 'câble sous gaine' : noun}`;
+    remove.hidden = !tube;
+    remove.title = `Supprimer ${look === 'busbar' ? 'la' : 'le'} ${noun} (Suppr)`;
+    info.textContent = tube ? `${metres(tubeLength(tube.points))} · ${tube.points.length} points` : draft ? `${draft.points.length} point(s)` : '';
+    hint.textContent = hint.title = notice ?? (tube && !draft ? HINT_SELECTED : HINT_DRAW[rigid() ? 'rigid' : 'cable']);
+  }
+
+  /** Replaces a tube of the room (undefined: removes it) through the editor's commit. */
+  function save(id: string, change: (tube: Tube) => Tube | undefined) {
+    const room = host.room();
+    const tube = tubes().find(item => item.id === id);
+    if (!room || !tube) return false;
+    const result = change(tube);
+    // Its points on objects that can move are attached to them (docs/55 § 8.1).
+    const changed = result && withAttach(result, room.entities);
+    const next = (room.routes ?? []).flatMap(route => (route.id !== id ? [route] : changed ? [changed] : []));
+    return host.commit({ ...room, routes: next });
+  }
+
+  function apply(change: Partial<CableSettings & PipeSettings>) {
+    notice = undefined;
+    const tube = chosen();
+    if (tube) {
+      save(tube.id, item => {
+        const radius = change.radius ?? item.radius;
+        const next = { ...item, ...change, points: offset(item.points, radius - item.radius) } as Tube & { signal?: string; solid?: boolean };
+        if (next.signal === undefined) delete next.signal;
+        if (!next.solid) delete next.solid;
+        return next;
+      });
+      // The signal belongs to that cable: the next one starts without.
+      delete (change as { signal?: string }).signal;
+      if (tube.profile === 'cable') cable = defined({ color: tube.color, radius: tube.radius, sag: tube.sag, look: tube.look, ...change }) as CableSettings;
+      else pipe = defined({ color: tube.color, radius: tube.radius, clamps: tube.clamps, solid: tube.solid, ...change }) as PipeSettings;
+    } else if (profile === 'cable') cable = defined({ ...cable, ...change }) as CableSettings;
+    else pipe = defined({ ...pipe, ...change }) as PipeSettings;
+    refresh();
+  }
+  radiusSelect.onchange = () => apply({ radius: Number(radiusSelect.value) });
+  // A new look takes its usual size; the cable stays against its surfaces (`apply`).
+  lookSelect.onchange = () => apply({ look: lookSelect.value as Look, radius: LOOK_RADIUS[lookSelect.value as Look] });
+  // One step of undo per gesture: the slider is read when it is let go.
+  sagInput.onchange = () => apply({ sag: Number(sagInput.value) });
+  signalSelect.onchange = () => apply({ signal: signalSelect.value || undefined } as Partial<CableSettings & PipeSettings>);
+  clampsBox.onchange = () => apply({ clamps: clampsBox.checked });
+  // A solid pipe's boxes are computed by the editor's commit (docs/55 § 8.3).
+  solidBox.onchange = () => apply({ solid: solidBox.checked || undefined });
+  remove.onclick = () => removeChosen(true);
+
+  /** Finishes the tube being drawn: a new route of the room, chosen. Returns why not, if it cannot. */
+  function finish(): string | undefined {
+    const room = host.room();
+    if (!draft || !room) return 'Aucun tube en cours : cliquez sur une surface pour poser son premier point.';
+    const tube = draftTube();
+    const problem = !tube
+      ? (draft.points.length < 2 ? 'Un tube demande au moins deux points : cliquez sur une surface pour en poser.' : 'Ce tube ne tient pas : deux points sont trop proches, ou il y en a trop.')
+      : (room.routes?.length ?? 0) >= ROUTE_LIMITS.routes ? `Une salle a au plus ${ROUTE_LIMITS.routes} tracés.` : undefined;
+    if (problem || !tube) {
+      notice = problem;
+      refresh();
+      return problem;
+    }
+    const placed = withAttach({ ...tube, id: newTubeId(room.routes ?? [], profile) }, room.entities);
+    if (!host.commit({ ...room, routes: [...room.routes ?? [], placed] })) return 'L’éditeur a refusé ce tube.';
+    draft = undefined;
+    notice = undefined;
+    select(placed.id);
+    return undefined;
+  }
+
+  /** Retour arrière while drawing: the points the last click added. */
+  function back() {
+    if (!draft) return;
+    draft.points.splice(draft.points.length - (draft.groups.pop() ?? 1));
+    if (!draft.points.length) draft = undefined;
+    refresh();
+  }
+
+  function cancel() {
+    draft = undefined;
+    refresh();
+  }
+
+  function removeChosen(whole = false) {
+    const tube = chosen();
+    if (!tube) return;
+    const fewer = !whole && point !== undefined ? removeTubePoint(tube.points, point) : undefined;
+    if (fewer && !tubeTooClose(fewer)) {
+      save(tube.id, item => ({ ...item, points: fewer }));
+      point = undefined;
+    } else {
+      save(tube.id, () => undefined);
+      selected = undefined;
+    }
+    refresh();
+  }
+
+  function select(id: string | undefined) {
+    if (id !== selected) point = undefined;
+    selected = id;
+    const tube = chosen();
+    if (tube) {
+      profile = tube.profile;
+      host.chose(tube.profile);
+    }
+    refresh();
+  }
+
+  function refresh() {
+    if (selected && !chosen()) {
+      selected = undefined;
+      point = undefined;
+    }
+    showBar();
+    preview();
+    host.changed?.();
+  }
+
+  function handleAt(x: number, y: number) {
+    const tube = chosen();
+    if (!tube) return undefined;
+    let best: { index: number; distance: number } | undefined;
+    tube.points.forEach((item, index) => {
+      const [sx, sy] = host.project(centreOf(item));
+      const distance = Math.hypot(sx - x, sy - y);
+      if (distance <= GRAB && (!best || distance < best.distance)) best = { index, distance };
+    });
+    return best?.index;
+  }
+
+  /** The tube under the pointer, unless a surface hides it. */
+  function tubeUnder(x: number, y: number, among = tubes()) {
+    const { origin, direction } = host.ray(x, y) as { origin: Vec3; direction: Vec3 };
+    const found = tubeAt(among, origin, direction);
+    if (!found) return undefined;
+    const wall = surfaceHit(host.surfaces(), origin, direction);
+    return wall && wall.distance < found.distance - found.tube.radius - 0.02 ? undefined : found;
+  }
+
+  return {
+    bar,
+    get profile() { return profile; },
+    /** Points of the tube being drawn (0: none). */
+    get drawing() { return draft?.points.length ?? 0; },
+    /** The radius and rigidity of the next tube, or of the chosen one. */
+    get shape() { return { radius: shown().radius, rigid: rigid() }; },
+    get hint() { return hint.textContent ?? ''; },
+    /** Settings of the chosen tube, else of the next one. */
+    get settings() { return shown() as Partial<CableSettings & PipeSettings> & { profile: TubeProfile }; },
+    /** Why the last action did nothing, until the next one (shown in the window). */
+    get notice() { return notice; },
+    /** Whether a client point is on a cross of the chosen route (a drag starts there). */
+    grabs(x: number, y: number) { return handleAt(x, y) !== undefined; },
+    finish,
+    back,
+    cancel,
+    /** A preset of the « Tracés » window: the next tube's settings, and the chosen tube's. */
+    usePreset(next: TubeProfile, settings: Partial<CableSettings> | Partial<PipeSettings>) {
+      if (selected && chosen()?.profile !== next) selected = undefined;
+      if (next !== profile && !selected) {
+        profile = next;
+        draft = undefined;
+      }
+      // A pipe preset says whether it is solid (absent: not); a cable has no such setting.
+      apply((next === 'pipe' ? { ...settings, solid: (settings as PipeSettings).solid } : settings) as Partial<CableSettings & PipeSettings>);
+    },
+    /** A tube computed elsewhere (« Relier deux objets »): recorded like a drawn one. */
+    place(points: readonly TubePoint[]): string | undefined {
+      selected = undefined;
+      draft = { points: [...points], groups: [points.length] };
+      const problem = finish();
+      if (problem) draft = undefined;
+      refresh();
+      return problem;
+    },
+    /** Cable or pipe for the next tube (the profile switch of the « Tracé » bar). */
+    setProfile(next: TubeProfile) {
+      if (next === profile) return;
+      profile = next;
+      draft = undefined;
+      hover = undefined;
+      refresh();
+    },
+    setActive(on: boolean) {
+      if (active === on) return;
+      active = on;
+      if (!on) {
+        draft = undefined;
+        hover = undefined;
+      }
+      refresh();
+    },
+    get selected() { return selected; },
+    select,
+    roomChanged() {
+      if (!drag) refresh();
+    },
+    pointerDown(event: PointerEvent, tool: string): boolean {
+      if (event.button !== 0 || !(event.target instanceof HTMLCanvasElement)) return false;
+      notice = undefined;
+      const handle = !draft ? handleAt(event.clientX, event.clientY) : undefined;
+      if (handle !== undefined) {
+        event.target.setPointerCapture(event.pointerId);
+        drag = { pointer: event.pointerId, index: handle };
+        point = handle;
+        refresh();
+        return true;
+      }
+      const tube = chosen();
+      // Alt+click on the chosen tube (tool on or not): a new point there.
+      if (tube && !draft && event.altKey) {
+        const found = tubeUnder(event.clientX, event.clientY, [tube]);
+        if (found) {
+          const points = insertTubePoint(tube.points, found.segment, found.at);
+          if (points.length > ROUTE_LIMITS.tubePoints || tubeTooClose(points)) notice = 'Pas de point ici : il tomberait sur son voisin, ou le tube en a déjà 32.';
+          else if (save(tube.id, item => ({ ...item, points }))) point = found.segment + 1;
+          refresh();
+          return true;
+        }
+      }
+      if (active) {
+        if (event.detail >= 2 && draft) {
+          finish();
+          return true;
+        }
+        const picked = pick(event.clientX, event.clientY, shown().radius);
+        if (!picked) return true;
+        if (!draft) {
+          draft = { points: [], groups: [] };
+          selected = undefined;
+        }
+        const added = legTo(picked.point, event.shiftKey);
+        const points = [...draft.points, ...added];
+        if (!added.length || tubeTooClose(points)) {
+          notice = 'Ce point est sur le précédent : cliquez plus loin.';
+          refresh();
+          return true;
+        }
+        if (points.length > ROUTE_LIMITS.tubePoints) {
+          notice = `Un tube a au plus ${ROUTE_LIMITS.tubePoints} points : Entrée pour le terminer.`;
+          refresh();
+          return true;
+        }
+        draft.points = points;
+        draft.groups.push(added.length);
+        refresh();
+        return true;
+      }
+      if (tool === 'view' && !event.shiftKey) return false;
+      const found = tubeUnder(event.clientX, event.clientY);
+      if (!found) return false;
+      select(found.tube.id);
+      return true;
+    },
+    pointerMove(event: PointerEvent): boolean {
+      if (drag && event.pointerId === drag.pointer) {
+        const tube = chosen();
+        const picked = tube && pick(event.clientX, event.clientY, tube.radius);
+        if (picked) drag.moved = picked.point;
+        preview();
+        return true;
+      }
+      if (!active || event.buttons) return false;
+      hover = pick(event.clientX, event.clientY, shown().radius)?.point;
+      free = event.shiftKey;
+      preview();
+      return false;
+    },
+    pointerUp(event: PointerEvent, keep: boolean): boolean {
+      if (!drag || event.pointerId !== drag.pointer) return false;
+      const { index, moved } = drag;
+      drag = undefined;
+      const tube = chosen();
+      if (keep && moved && tube && moved.join() !== tube.points[index]!.join()) {
+        const points = moveTubePoint(tube, index, moved);
+        if (tubeTooClose(points)) notice = 'Ce point tomberait sur son voisin : il reste où il était.';
+        else save(tube.id, item => ({ ...item, points }));
+      }
+      refresh();
+      return true;
+    },
+    keyDown(event: KeyboardEvent): boolean {
+      const key = event.key.toLowerCase();
+      if (event.key === 'Shift' && active) {
+        free = true;
+        preview();
+        return false;
+      }
+      if (draft) {
+        if (key === 'enter') finish();
+        else if (key === 'escape') cancel();
+        else if (key === 'backspace' || key === 'delete') back();
+        else return false;
+        return true;
+      }
+      if (selected && (key === 'delete' || key === 'backspace')) {
+        removeChosen();
+        return true;
+      }
+      if (key === 'escape' && selected) {
+        select(undefined);
+        return true;
+      }
+      if (key === 'escape' && active) {
+        host.leave();
+        return true;
+      }
+      return false;
+    },
+    keyUp(event: KeyboardEvent) {
+      if (event.key === 'Shift' && active) {
+        free = false;
+        preview();
+      }
+    },
+    /** Test diagnostic: `data-tube-probe` on the stage (« x,y,z;… ») → their screen points. */
+    probe() {
+      const view = canvas();
+      const asked = stage.dataset.tubeProbe;
+      if (!view || !asked) return;
+      view.dataset.tubeProbeScreen = asked.split(';').map(triple => {
+        const [x, y, z] = triple.split(',').map(Number) as [number, number, number];
+        return host.project([x, y, z]).map(value => value.toFixed(1)).join(',');
+      }).join(';');
+    },
+    hide() {
+      active = false;
+      draft = undefined;
+      hover = undefined;
+      selected = undefined;
+      drag = undefined;
+      bar.hidden = true;
+      host.guides([]);
+    },
+  };
+}

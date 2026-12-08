@@ -183,7 +183,7 @@ export function buildTemplate(template: TemplateId, size: TemplateSize, id = 'st
   return currentRoomSchema.parse({
     ...room, spawn,
     // Closed rooms take the standard light: no sun, three fill suns that give every face its own
-    // shade (ADR 0018, ADR 0132); optics stays dim.
+    // shade (ADR 0018, ADR 0137); optics stays dim.
     ...(template === 'optics-lab' ? { lighting: { ambient: 0.5, sun: false } } : {}),
     entities: [...room.entities, ...entities],
     links: template === 'optics-lab' ? [{ from: 'receiver', to: 'indicator', input: 'in' }] : [],

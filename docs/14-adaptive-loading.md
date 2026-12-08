@@ -66,7 +66,7 @@ Le profil de chargement décide de la concurrence et des budgets temporels. Le p
 
 Plafonner les workers selon hardwareConcurrency, ne pas créer de pool si tâche simple ; ne pas compter les transferts réseau comme du CPU. Les tranches sont des objectifs coopératifs, non des limites préemptives. Les APIs de décodage/compilation peuvent être indivisibles, d'où nécessité de petits assets et mesures. Limites d'octets compressés en attente proposées 8/16/32 Mio et mémoire transitoire estimée 32/64/128 Mio ; autoriser explicitement un asset critique plus gros seul, avec avertissement et sans dépasser une limite d'import validée. Budgets à calibrer ; pas de garantie de RAM libre.
 
-Profils graphiques : reprendre Eco/Normal/Qualité de 03-performance.md (20/20/30 FPS, échelle interne Eco 50–75 %, textures ordinaires 512/1024/2048, ombres 512/1024/2048, triangles et draw calls contractuels indicatifs). Maintenir DPR <=1 et interface native. Adaptation de résolution facultative, activée par défaut (ADR 0130), désactivée pour qualification de référence. Prioriser réduction de résolution puis effets purement décoratifs, sans changer les indices fonctionnels ; tenir compte du zoom/jumelles dans LOD.
+Profils graphiques : reprendre Eco/Normal/Qualité de 03-performance.md (20/20/30 FPS, échelle interne Eco 50–75 %, textures ordinaires 512/1024/2048, ombres 512/1024/2048, triangles et draw calls contractuels indicatifs). Maintenir DPR <=1 et interface native. Adaptation de résolution facultative, activée par défaut (ADR 0135), désactivée pour qualification de référence. Prioriser réduction de résolution puis effets purement décoratifs, sans changer les indices fonctionnels ; tenir compte du zoom/jumelles dans LOD.
 
 ## 6. Ordonnanceur de chargement
 

@@ -19,7 +19,7 @@ export interface RoomStyle {
   readonly lamps: string;
 }
 
-/** The three fill suns of a style: they carry its light and its tint (no shadow-casting sun, ADR 0132). */
+/** The three fill suns of a style: they carry its light and its tint (no shadow-casting sun, ADR 0137). */
 const suns = (intensity: number, color: string) => ({ intensity, color, azimuth: 15, elevation: 35 });
 
 export const roomStyles = {
@@ -113,6 +113,6 @@ export function applyRoomStyle(room: Room, style: RoomStyleId): Room {
     if (entity.mechanism?.type === 'light') return { ...entity, color: preset.lamps };
     return entity;
   });
-  // The style sets the mood, fill suns included: they carry its light (ADR 0132).
+  // The style sets the mood, fill suns included: they carry its light (ADR 0137).
   return currentRoomSchema.parse({ ...room, lighting: preset.lighting, entities });
 }

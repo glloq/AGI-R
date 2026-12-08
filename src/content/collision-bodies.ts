@@ -1,4 +1,4 @@
-import type { Entity } from './room';
+import type { Entity, Room } from './room';
 
 type Vec3 = Entity['position'];
 type Point = readonly [number, number];
@@ -99,4 +99,14 @@ export function worldBox(entity: Pick<Entity, 'position' | 'size' | 'angle'>): {
     position: [(minX + maxX) / 2, entity.position[1], (minZ + maxZ) / 2],
     size: [maxX - minX, entity.size[1], maxZ - minZ],
   };
+}
+
+/**
+ * The boxes of the solid pipes of a level (v61, docs/55 § 8.3), as bodies: solid, never moving,
+ * each with the id of its pipe. They are not entities of the room: they use none of its 150
+ * objects, and nothing of the logic reads them.
+ */
+export function routeBodies(room: Pick<Room, 'routes'>): Entity[] {
+  return (room.routes ?? []).flatMap(route => (route.bodies ?? []).map(({ position, size }) =>
+    ({ id: route.id, label: route.id, position, size, color: '#808080', solid: true }) as Entity));
 }

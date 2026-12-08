@@ -1,10 +1,10 @@
-# ADR 0131 — Aplats lus dans le flottant ; éclairage mat écarté
+# ADR 0136 — Aplats lus dans le flottant ; éclairage mat écarté
 
-Date : 2026-12-08. Statut : accepté. Implémenté, testé et mesuré en rendu logiciel, **non qualifié matériel**. Documents : [étude 09](../engine/low-resource/09-memoire-et-style-bd.md) (§ 7 quater), ADR 0128 (mode BD), ADR 0130 (aplats sur murs et sols).
+Date : 2026-12-08. Statut : accepté. Implémenté, testé et mesuré en rendu logiciel, **non qualifié matériel**. Documents : [étude 09](../engine/low-resource/09-memoire-et-style-bd.md) (§ 7 quater), ADR 0128 (mode BD), ADR 0135 (aplats sur murs et sols).
 
 ## Contexte
 
-Depuis l'ADR 0130, murs, sols et plafonds reçoivent les aplats : le calcul des tons tourne sur presque tous les pixels de l'écran. Mesuré alors : −5 à −7 % d'images par seconde là où aucune ombre n'est en jeu. Le calcul tenait en un logarithme et deux puissances de 2 par pixel.
+Depuis l'ADR 0135, murs, sols et plafonds reçoivent les aplats : le calcul des tons tourne sur presque tous les pixels de l'écran. Mesuré alors : −5 à −7 % d'images par seconde là où aucune ombre n'est en jeu. Le calcul tenait en un logarithme et deux puissances de 2 par pixel.
 
 L'auteur a retenu deux pistes pour alléger la lumière « sans réduire la qualité du jeu » :
 
@@ -45,7 +45,7 @@ Les trois correctifs de matériau du moteur (lampes fixes, masque de salle, apla
 
 ## Conséquences
 
-- Cadence, passes alternées de l'ancienne et de la nouvelle construction : Normal 13,40 → 14,75 images par seconde (+10,1 %), Qualité 9,34 → 10,06 (+7,7 %). Chaque passe « après » est au-dessus de chaque passe « avant ». Le coût des aplats des murs et sols (ADR 0130) est repris.
+- Cadence, passes alternées de l'ancienne et de la nouvelle construction : Normal 13,40 → 14,75 images par seconde (+10,1 %), Qualité 9,34 → 10,06 (+7,7 %). Chaque passe « après » est au-dessus de chaque passe « avant ». Le coût des aplats des murs et sols (ADR 0135) est repris.
 - Les clés de programme changent de suffixe (`agiFixedLights`, `agiRoomMask`, `agiBdTones`) : sans effet hors des tests.
 - JavaScript initial du jeu : 404,0 ko gz, au plafond.
 - Dépendance à un détail de Three.js inchangée : la ligne d'ancrage des aplats (`vec3 totalDiffuse = …`), contrôlée à la compilation et par `tests/bd-tones.test.ts`.

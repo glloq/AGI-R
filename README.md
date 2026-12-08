@@ -181,6 +181,7 @@ La CI lance lint, typecheck, tests unitaires et build dans un job, et répartit 
   - [terminaux programmables](docs/47-terminaux-programmables.md) : dialogues, commandes, indices et réactions d’une console en données, page « Terminaux » du Lab, simulateur, scénarios, validateur, guide de création, tout réglable par formulaires ([ADR 0088](docs/adr/0088-terminaux-programmables.md), [ADR 0089](docs/adr/0089-formulaires-terminaux-par-catalogue.md), cadrage et écran de la session : [ADR 0090](docs/adr/0090-cadrage-et-ecran-du-terminal.md)) ;
   - [audit UX de la gestion des terminaux](docs/48-audit-ux-terminaux.md) : accès, constats classés, besoins de l’auteur, écran et lots proposés (U1–U7), décisions à prendre (2026-12-06, étude)
   - [atelier « Meshs »](docs/53-atelier-meshs.md) : créer, modeler, peindre et publier des objets 3D low-poly dans le Studio — audit, architecture, lots M01–M12, matrice d’état, mesures, guide ([ADR 0107](docs/adr/0107-atelier-meshs.md)) ;
+  - [physique du déplacement](docs/56-physique-du-deplacement.md) : matériaux physiques, adhérence et glissades, équilibre au bord, modes du robot, blocs avec masse et élan, section « Propriétés physiques », diagnostic du Lab, scène de qualification, mesures (lots PHY‑01 à PHY‑11, ADR 0132) ;
   - [plan d’étage et niveaux](docs/23-plan-etage-et-niveaux.md) ;
   - [outils du plan 2D](docs/24-outils-plan-2d.md) ;
   - [vue du robot, tête, saut chargé, projection](docs/26-vue-robot.md) ;

@@ -37,7 +37,7 @@ describe('filtrage des ombres à une lecture (ADR 0046)', () => {
 });
 
 describe('réglages moteur du niveau', () => {
-  it('donne l’ombre franche à tous les profils, sauf décision du niveau (ADR 0130)', () => {
+  it('donne l’ombre franche à tous les profils, sauf décision du niveau (ADR 0135)', () => {
     for (const profile of ['eco', 'normal', 'fluid'] as const) {
       expect(shadowFilter(profile)).toBe('fast');
       expect(shadowFilter(profile, { softShadows: 'off' })).toBe('fast');
@@ -48,7 +48,7 @@ describe('réglages moteur du niveau', () => {
   it('reconnaît une salle sombre aux données de la salle (ADR 0045 § 2)', () => {
     expect(darkRoom(undefined)).toBe(false);
     expect(darkRoom({ ambient: 0.2, sun: true })).toBe(false);
-    // The fill suns count in the ambience (ADR 0132).
+    // The fill suns count in the ambience (ADR 0137).
     expect(darkRoom({ ambient: 0.2, sun: false, fill: { intensity: 0.35 } })).toBe(false);
     expect(darkRoom({ ambient: 0.2, sun: false, fill: { intensity: 0.1 } })).toBe(true);
     expect(darkRoom({ ambient: 0.2, sun: false })).toBe(true);
@@ -61,7 +61,7 @@ describe('réglages moteur du niveau', () => {
     expect(lampShadowRule({ ambient: 2, sun: false })).toBe('budget');
     expect(lampShadowRule(dark, { lampShadow: 'off' })).toBe('never');
     expect(lampShadowRule({ ambient: 2, sun: false }, { lampShadow: 'required' })).toBe('always');
-    // A plan with a dark room counts as dark (ADR 0132).
+    // A plan with a dark room counts as dark (ADR 0137).
     expect(lampShadowRule({ ambient: 2, sun: false }, undefined, true)).toBe('always');
     for (const profile of ['eco', 'normal', 'fluid'] as const) {
       expect(planLights([], profile, false, 'always').robotLamp).toBe(true);

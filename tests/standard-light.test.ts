@@ -10,10 +10,10 @@ import { compileLevel } from '../src/content/level-manifest';
 const shell = () => createClosedRoom('salle', 'Salle', { width: 4, depth: 4, height: 2.4 });
 const lamp = (id: string, x: number, z: number, mechanism: Record<string, unknown> = {}) =>
   ({ id, label: 'Lampe', position: [x, 2.2, z], size: [0.2, 0.1, 0.2], color: '#ffffff', solid: false, mechanism: { type: 'light', kind: 'point', ...mechanism } });
-const v54 = (extra: Record<string, unknown> = {}) => ({ ...shell(), schemaVersion: 54, ...extra }) as Record<string, unknown>;
+const v61 = (extra: Record<string, unknown> = {}) => ({ ...shell(), schemaVersion: 61, ...extra }) as Record<string, unknown>;
 const lightOf = (document: unknown) => (document as { lighting?: Record<string, unknown> }).lighting;
 
-describe('lumière standard sans soleil (ADR 0132)', () => {
+describe('lumière standard sans soleil (ADR 0137)', () => {
   it('une salle qui ne dit rien de sa lumière prend les trois soleils, sans soleil à ombre', () => {
     const room = roomSchema.parse(shell());
     expect(room.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
@@ -25,46 +25,46 @@ describe('lumière standard sans soleil (ADR 0132)', () => {
     expect(roomSchema.parse({ ...shell(), lighting: { ambient: 1, sun: true } }).lighting.sun).toBe(true);
   });
 
-  it('v54 → v55 : une salle sans bloc de lumière passe à la lumière standard', () => {
-    const silent = v54();
+  it('v61 → v62 : une salle sans bloc de lumière passe à la lumière standard', () => {
+    const silent = v61();
     delete silent.lighting;
     expect(lightOf(migrateRoom(silent))).toBeUndefined();
     expect(roomSchema.parse(silent).lighting).toEqual(STANDARD_LIGHTING);
   });
 
-  it('v54 → v55 : le soleil d’une salle part dans les trois soleils, à niveau égal sur le sol', () => {
+  it('v61 → v62 : le soleil d’une salle part dans les trois soleils, à niveau égal sur le sol', () => {
     // Sun left to its defaults (2.4 at 51.3°): 2.4 × sin 51.3° / 1.72 = 1.09.
-    expect(lightOf(migrateRoom(v54({ lighting: { ambient: 0.8 } })))).toEqual(
+    expect(lightOf(migrateRoom(v61({ lighting: { ambient: 0.8 } })))).toEqual(
       { ambient: 0.8, sun: false, fill: { intensity: 1.09, color: '#fff1db', azimuth: 15, elevation: 35 } });
     // Its own sun: colour kept, settings kept for an author who switches it back on.
     const key = { intensity: 1.2, color: '#ffd9a0', azimuth: 40, elevation: 30 };
-    expect(lightOf(migrateRoom(v54({ lighting: { sun: true, key } })))).toEqual(
+    expect(lightOf(migrateRoom(v61({ lighting: { sun: true, key } })))).toEqual(
       { ambient: 2, sun: false, key, fill: { intensity: 0.35, color: '#ffd9a0', azimuth: 15, elevation: 35 } });
     // Fill suns already there grow by the sun's share and keep their colour and direction; capped at 2.
     const fill = { intensity: 0.5, color: '#aabbcc', azimuth: 80, elevation: 20 };
-    expect(lightOf(migrateRoom(v54({ lighting: { ambient: 1, fill } })))).toEqual({ ambient: 1, sun: false, fill: { ...fill, intensity: 1.59 } });
-    expect(lightOf(migrateRoom(v54({ lighting: { ambient: 1, key: { intensity: 6, elevation: 90 } } })))).toMatchObject({ fill: { intensity: 2 } });
+    expect(lightOf(migrateRoom(v61({ lighting: { ambient: 1, fill } })))).toEqual({ ambient: 1, sun: false, fill: { ...fill, intensity: 1.59 } });
+    expect(lightOf(migrateRoom(v61({ lighting: { ambient: 1, key: { intensity: 6, elevation: 90 } } })))).toMatchObject({ fill: { intensity: 2 } });
   });
 
-  it('v54 → v55 : une salle déjà sans soleil garde sa lumière, ambiance écrite', () => {
-    expect(lightOf(migrateRoom(v54({ lighting: { sun: false } })))).toEqual({ ambient: 2, sun: false });
-    expect(lightOf(migrateRoom(v54({ lighting: { ambient: 0.1, sun: false } })))).toEqual({ ambient: 0.1, sun: false });
+  it('v61 → v62 : une salle déjà sans soleil garde sa lumière, ambiance écrite', () => {
+    expect(lightOf(migrateRoom(v61({ lighting: { sun: false } })))).toEqual({ ambient: 2, sun: false });
+    expect(lightOf(migrateRoom(v61({ lighting: { ambient: 0.1, sun: false } })))).toEqual({ ambient: 0.1, sun: false });
     // A dark room stays dark: the lamp of the robot keeps its shadow there.
-    const dark = roomSchema.parse(v54({ lighting: { ambient: 0.1, sun: false } }));
+    const dark = roomSchema.parse(v61({ lighting: { ambient: 0.1, sun: false } }));
     expect(lampShadowRule(dark.lighting)).toBe('always');
   });
 
-  it('v54 → v55 : les lampes gardent leur puissance et leur portée d’avant (3 et 5 m)', () => {
-    const before = v54({ entities: [...shell().entities, lamp('a', 0, 0), lamp('b', 1, 0, { intensity: 0.8, range: 2 })] });
+  it('v61 → v62 : les lampes gardent leur puissance et leur portée d’avant (3 et 5 m)', () => {
+    const before = v61({ entities: [...shell().entities, lamp('a', 0, 0), lamp('b', 1, 0, { intensity: 0.8, range: 2 })] });
     const entities = roomSchema.parse(before).entities;
     expect(entities.find(entity => entity.id === 'a')?.mechanism).toMatchObject({ intensity: 3, range: 5 });
     expect(entities.find(entity => entity.id === 'b')?.mechanism).toMatchObject({ intensity: 0.8, range: 2 });
     // A document without a list of entities is left to the validation.
-    expect(migrateRoom({ schemaVersion: 54, id: 'vide' })).toEqual({ schemaVersion: ROOM_SCHEMA_VERSION, id: 'vide' });
+    expect(migrateRoom({ schemaVersion: 61, id: 'vide' })).toEqual({ schemaVersion: ROOM_SCHEMA_VERSION, id: 'vide' });
   });
 });
 
-describe('lampes « traces » (ADR 0132)', () => {
+describe('lampes « traces » (ADR 0137)', () => {
   it('une lampe neuve éclaire peu et près : 1,2 sur 3 m', () => {
     const room = roomSchema.parse({ ...shell(), entities: [...shell().entities, lamp('a', 0, 0)] });
     expect(room.entities.find(entity => entity.id === 'a')?.mechanism).toMatchObject({ intensity: 1.2, range: 3 });
@@ -97,7 +97,7 @@ describe('lampes « traces » (ADR 0132)', () => {
   });
 });
 
-describe('pièce sombre d’un plan (ADR 0132)', () => {
+describe('pièce sombre d’un plan (ADR 0137)', () => {
   const base = singleRoomPlan(8, 6);
   const plan = floorPlanSchema.parse({
     ...base,

@@ -67,7 +67,7 @@ test('le facteur d’un aplat reste entre 0,71 et 1,41 : rien ne devient noir, r
   for (const light of [0.02, 0.3, 0.7, 1.3, 1.9, 3.1, 7.5, 15]) expect(factor(light)).toBeCloseTo(before(light), 5);
 });
 
-test('le shader des aplats ne calcule ni logarithme ni puissance (ADR 0131)', () => {
+test('le shader des aplats ne calcule ni logarithme ni puissance (ADR 0136)', () => {
   const material = new MeshStandardMaterial();
   patchTones(material);
   const added = compile(material).fragmentShader;
@@ -83,12 +83,13 @@ test('les corps du kit et de R-01 portent les aplats, pas les voyants', () => {
   const robot = new LowPolyRobot();
   const materials = new Set<MeshStandardMaterial>();
   robot.group.traverse(node => { const material = (node as { material?: MeshStandardMaterial }).material; if (material) materials.add(material); });
-  // The body takes the tones, the glowing parts keep their light.
-  expect([...materials].filter(material => material.userData.agiBdTones)).toHaveLength(1);
+  // The body and the instanced grousers (a material of their own) take the tones, the glowing
+  // parts keep their light.
+  expect([...materials].filter(material => material.userData.agiBdTones)).toHaveLength(2);
   expect(materials.size).toBeGreaterThan(1);
 });
 
-test('murs, sols et plafonds portent les aplats (ADR 0130), une fois par matériau partagé', () => {
+test('murs, sols et plafonds portent les aplats (ADR 0135), une fois par matériau partagé', () => {
   // No canvas outside a browser: the picture of the surface stays empty, the material is the same.
   vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => null }) });
   try {

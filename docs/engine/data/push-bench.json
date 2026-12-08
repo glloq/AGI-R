@@ -6,38 +6,38 @@
  "note": "Minimum de plusieurs passes ; machine de développement, non qualifiant (docs/03). « surcoût » : poussée moins conduite libre, même salle ; « part du pas » : surcoût / 33,3 ms.",
  "chargee": {
   "libre": {
-   "tickMicros": 19.57,
-   "bytesPerTick": 26754,
+   "tickMicros": 25.94,
+   "bytesPerTick": 28262,
    "travelled": 6.5
   },
   "contreMur": {
-   "tickMicros": 19.15,
-   "bytesPerTick": 26030,
+   "tickMicros": 24.92,
+   "bytesPerTick": 27606,
    "travelled": 0
   },
   "poussee": {
-   "tickMicros": 71.74,
-   "bytesPerTick": 103730,
+   "tickMicros": 63.41,
+   "bytesPerTick": 108142,
    "travelled": 2.25
   },
-  "surcoutMicros": 52.17,
-  "partDuPas": 0.00157
+  "surcoutMicros": 37.47,
+  "partDuPas": 0.00112
  },
  "optique": {
   "scene": "optique",
   "segments": 6,
   "libre": {
-   "tickMicros": 4.18,
-   "bytesPerTick": 12879,
+   "tickMicros": 6.67,
+   "bytesPerTick": 15952,
    "travelled": 4.42
   },
   "poussee": {
-   "tickMicros": 39.72,
-   "bytesPerTick": 74357,
+   "tickMicros": 36,
+   "bytesPerTick": 73574,
    "travelled": 2.25
   },
-  "surcoutMicros": 35.54,
-  "partDuPas": 0.00107
+  "surcoutMicros": 29.33,
+  "partDuPas": 0.00088
  },
  "corpsDuRobot": {
   "key": "bureaux",

@@ -15,11 +15,18 @@ Lire README.md et docs/01-vision.md à docs/09-codex.md avant les changements st
 ## Méthode
 1. Inspecter le dépôt et l'état des lots ; choisir le premier lot non validé.
 2. Implémenter une tranche verticale utilisable, avec tests unitaires et intégration.
-3. Lancer typecheck, lint, tests, build, tests navigateur quand disponibles ; noter commandes et résultats exacts.
+3. Lancer typecheck, lint, tests, build, tests navigateur quand disponibles ; noter commandes et résultats exacts. Doser les tests selon la règle « Tests : ciblés d'abord » ci-dessous.
 4. Ajouter une scène reproductible pour chaque nouvelle capacité graphique ou mécanisme.
 5. Mettre à jour docs/STATUS.md (à créer au premier lot) : date, commit, lots, tests, limites, mesures réelles, prochaines tâches. Documenter les décisions structurantes dans docs/adr/.
 6. Garder chaque PR cohérente, petites dépendances, tests non régressifs. Ne pas modifier des paramètres de dépôt, publier de secrets ou déployer un backend sans instruction.
 7. En cas de blocage, documenter précisément et continuer les tâches indépendantes. Pas de contournement des critères.
+
+## Tests : ciblés d'abord
+- La suite navigateur complète dure plus de 20 minutes : ne pas la rejouer à chaque itération. Pendant le travail, lancer seulement les tests des parties touchées et de leurs voisines (ce qui importe le module modifié, les scènes et niveaux qui l'utilisent, les tests du même fichier). Typecheck, lint et tests unitaires, rapides, restent lancés en entier.
+- Choisir les tests voisins par raisonnement, pas par habitude : suivre les imports (`npm run audit:imports`), le schéma et les migrations touchés, les contenus régénérés, les helpers de test partagés.
+- La suite complète (unitaire et navigateur) reste obligatoire aux grandes étapes : avant une fusion vers `main`, à la fin d'un lot qui change le moteur ou le Lab (runtime, rendu, schéma des salles, chargement, registres partagés), après une fusion de `main` qui apporte beaucoup de commits, et après un changement d'outillage (Three.js, Vite, Playwright). Une seule passe, sur l'état final ; ne pas la relancer pour un changement qui ne touche ni le code ni les tests.
+- Un test en échec dans une passe complète se rejoue seul, puis avec ses voisins, avant de relancer quoi que ce soit d'autre. Dire dans STATUS ce qui a été lancé en entier, ce qui l'a été de façon ciblée, et pourquoi.
+- Cela n'allège aucun critère : un lot n'est pas terminé tant qu'un test qui le concerne échoue, et aucun test n'est sauté, désactivé ou mis en quarantaine pour gagner du temps.
 
 ## Commandes cibles
 Installer avec npm ci (lockfile commité), npm run dev, npm run typecheck, npm run lint, npm test, npm run test:e2e, npm run build, npm run preview. Adapter au code existant si nécessaire et documenter. Aucune de ces commandes n'est supposée exister avant le lot P0.

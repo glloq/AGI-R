@@ -1,6 +1,6 @@
-# ADR 0132 — Lumière sans soleil par défaut, lampes « traces », pièce sombre et halo de la lampe du robot
+# ADR 0137 — Lumière sans soleil par défaut, lampes « traces », pièce sombre et halo de la lampe du robot
 
-Date : 2026-12-08. Statut : accepté. Implémenté, testé et mesuré en rendu logiciel, **non qualifié matériel**. Documents : [étude 09](../engine/low-resource/09-memoire-et-style-bd.md) (§ 7 quinquies), ADR 0005 (pièce fermée), ADR 0022 (lampes dans leur pièce), ADR 0016 (budget d'ombres), ADR 0045 § 2 (salle sombre), ADR 0085 (lampes du plan), ADR 0128 (budget du jeu).
+Date : 2026-12-08. Statut : accepté. Rédigé sous le numéro 0132 et le schéma v55 sur la branche, renuméroté à la fusion (0132 désigne sur `main` la physique du déplacement ; le schéma est v62). Implémenté, testé et mesuré en rendu logiciel, **non qualifié matériel**. Documents : [étude 09](../engine/low-resource/09-memoire-et-style-bd.md) (§ 7 quinquies), ADR 0005 (pièce fermée), ADR 0022 (lampes dans leur pièce), ADR 0016 (budget d'ombres), ADR 0045 § 2 (salle sombre), ADR 0085 (lampes du plan), ADR 0128 (budget du jeu).
 
 ## Contexte
 
@@ -18,12 +18,12 @@ Décisions de l'auteur (2026-12-08) :
 
 ### 1. Lumière standard : trois soleils, pas de soleil à ombre
 
-- `sun` vaut `false` par défaut dans le schéma (v55). Le soleil à ombre reste une option de l'auteur (panneau « Lumière », `sun: true`), avec ses réglages (`key`).
+- `sun` vaut `false` par défaut dans le schéma (v62). Le soleil à ombre reste une option de l'auteur (panneau « Lumière », `sun: true`), avec ses réglages (`key`).
 - Une salle sans bloc `lighting` reçoit la **lumière standard** (`STANDARD_LIGHTING`, `content/room.ts`) : ambiance 1,2, trois soleils d'ambiance d'intensité 1,8, ombre de contact. `room.lighting` est désormais toujours présent.
 - La salle sombre (`darkRoom`, veilleuse, ombre de la lampe du robot, avertissements du Studio) se lit sur **ambiance + intensité des trois soleils**, toujours sous 0,4 et sans soleil.
 - Deux scènes gardent le soleil à ombre, comme scènes reproductibles de cette capacité : « hauteurs » (B02 du banc) et la salle des matériaux.
 
-### 2. Migration v54 → v55 (`content/room-migrations.ts`)
+### 2. Migration v61 → v62 (`content/room-migrations.ts`)
 
 | Salle v54 | Devient |
 | --- | --- |
@@ -64,7 +64,7 @@ Les contenus du dépôt (scènes du Lab, cartes de présentation, styles et mod�
 
 ### 6. Budget du jeu
 
-Le jeu chargeait les thèmes du plan (1,6 ko gz) pour une seule fonction, les rectangles d'une pièce. Elle a son module (`content/room-rects.ts`). JavaScript initial du jeu : 404,0 → 403,6 ko gz, sous le plafond de 404 ko, qui ne change pas.
+Le jeu chargeait les thèmes du plan (1,6 ko gz) pour une seule fonction, les rectangles d'une pièce. Elle a son module (`content/room-rects.ts`). JavaScript initial du jeu : 404,0 → 403,6 ko gz, sous le plafond de 404 ko, qui ne change pas. Après la fusion de `main` (plafond 411 ko, ADR 0133) : 411,0 ko gz, au plafond, sans marge.
 
 ## Mesures
 

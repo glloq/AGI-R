@@ -1,4 +1,4 @@
-// Résolution adaptative activée par défaut (ADR 0130, docs/engine/13) : la netteté baisse quand
+// Résolution adaptative activée par défaut (ADR 0135, docs/engine/13) : la netteté baisse quand
 // la cadence ne tient pas, jamais autrement ; le joueur la coupe dans « Réglages ».
 import { expect, test } from '@playwright/test';
 import { FIRST_VISIT, installSlowDrawing, settings, slowDrawing } from './helpers';

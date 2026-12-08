@@ -49,7 +49,7 @@ test('Lab : « Moteur & performances » règle le filtrage des ombres sans compi
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 20_000 });
-  // Normal profile: shadows read once per pixel; no sun in the standard light (ADR 0132).
+  // Normal profile: shadows read once per pixel; no sun in the standard light (ADR 0137).
   await expect(canvas).toHaveAttribute('data-shadow-filter', 'fast');
   await expect(canvas).toHaveAttribute('data-shadow-lights', /^\d+,0,/);
   await page.getByRole('button', { name: 'Éditer' }).click();

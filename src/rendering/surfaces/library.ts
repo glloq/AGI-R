@@ -36,7 +36,7 @@ export class SurfaceLibrary {
       ...(emission ? { emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: emission } : {}),
     });
     material.name = `surface:${key}`;
-    // Flat tones of the comic look on walls, floors and ceilings, like on the objects (ADR 0130).
+    // Flat tones of the comic look on walls, floors and ceilings, like on the objects (ADR 0135).
     patchTones(material);
     this.materials.set(key, material);
     return material;

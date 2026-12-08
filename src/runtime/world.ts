@@ -1,10 +1,10 @@
 import { swingBodies } from '../content/door-swing';
 import { Gripper, gripHeight } from './gripper';
-import { collisionBodies } from '../content/collision-bodies';
+import { collisionBodies, routeBodies } from '../content/collision-bodies';
 import { ambience } from '../content/engine-settings';
 import { Consoles } from './consoles';
 import { fixedProjectorFrame, PhotoProjectors, shareProjections } from './photo-projectors';
-import { TrackedDrive } from './tracked-drive';
+import { slopeFactor, TrackedDrive } from './tracked-drive';
 import { PUSH_SPEED, PushBlocks } from './push-blocks';
 import { robotDimensions } from './robot';
 import { TICK_SECONDS } from '../core/clock';
@@ -24,7 +24,7 @@ import type { TerminalProgram } from '../content/terminals';
 import { reactionClips, type ReactionClips } from '../content/reaction-clips';
 import type { animationCues } from '../content/animation/schema';
 import { defaultPositions, positionAt } from '../content/positions';
-import { opticalScene, type OpticalElement } from './optics/elements';
+import { hasOptics, opticalScene, type OpticalElement } from './optics/elements';
 import { followRay, photoProjections, lights as photoLights, projectorFrame, type PhotoScene, type ProjectorFrame, type VirtualProjector } from './optics/photo-path';
 import { traceOptics, type OpticalResult } from './optics/trace';
 import { intersectBox } from '../core/segment';
@@ -35,9 +35,10 @@ import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 import { clampAimFor, HEAD, ROBOT_MODES, RobotBody } from './robot-body';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, startRobotMode, type RobotModeId } from '../content/robot-modes';
-import { GRAVITY, groundAt, groundNormal, JUMP_HEIGHT, jumpHeight, rampTop, STEP_HEIGHT } from './terrain';
+import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_HEIGHT, jumpHeight, rampTop, slopeNormal, STEP_HEIGHT, type GroundContact } from './terrain';
+import { NEUTRAL_SURFACE, resolveSurface, type SurfacePhysics } from '../content/physics-materials';
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
-import { sampleTracks } from './suspension';
+import { sampleTracks, type TrackSamples } from './suspension';
 import { Elevators } from './elevators';
 import { illuminates, illumination, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { headSight } from './head-sight';
@@ -104,6 +105,7 @@ export interface SharedProjection {
 }
 
 const NO_FLIP = [false, false] as const;
+const NO_RECEIVERS: ReadonlySet<string> = new Set();
 const NO_PROJECTIONS: readonly SharedProjection[] = [];
 const NO_PROJECTORS: readonly VirtualProjector[] = [];
 /** How near a source is to being read by a photo reader, in the order an author fixes it. */
@@ -124,6 +126,42 @@ const BUMP_TRAVEL = 0.25;
 /** T7: pressing against something that does not move, at least this fast (m/s), for longer than this (s). */
 const STRAIN_SPEED = 0.2;
 const STRAIN_DELAY = 1;
+/** Balance at an edge (ADR 0132): the point under the centre of gravity is this wide (m)… */
+const COG_RADIUS = 0.03;
+/** …the robot steadies itself in this long once it is held up again (s)… */
+const RECOVER = 0.3;
+/** …and tips off at this speed, away from its support, for at most TIP_LIMIT (s; blocked: it stays). */
+const TIP_SPEED = 0.9;
+const TIP_LIMIT = 0.6;
+
+/**
+ * What the robot's motion looks like (ADR 0132), for the procedural reactions of the hull, the
+ * tracks and the Lab's diagnostics. Presentation only: read after a tick, never saved or replayed.
+ */
+export interface RobotMotion {
+  /** Speed of the tracks (m/s, signed along the heading). */
+  wheel: number;
+  /** Real speed along the heading and across it (to the right), m/s. */
+  forward: number;
+  lateral: number;
+  /** Turn rate (rad/s, left positive). */
+  turn: number;
+  /** The real velocity lags behind the tracks (slippery floor, steep slope, in the air). */
+  sliding: boolean;
+  /** 0 steady … 1 about to tip off the edge it teeters on. */
+  teeter: number;
+  /** Tipping off its support. */
+  tipping: boolean;
+  /** Away from the support it teeters on or tips off (world x, z; 0, 0 when steady). */
+  lean: [number, number];
+  /** Way the tracks ran without the robot following (m, summed): slipping, or pressing on a wall. */
+  spin: number;
+  /** Adherence and friction in effect, roughness and damping of the ground under the robot. */
+  grip: number;
+  friction: number;
+  rough: number;
+  damping: number;
+}
 /** T10: ambient light at or below which a room without sun can be dark (`World.inDark`). */
 export const DIM_AMBIENT = 0.6;
 
@@ -210,6 +248,8 @@ export class World {
   private readonly pushables: readonly Entity[];
   /** Solid bodies that never move (no mechanism, not carried, mounted nor animated). */
   private readonly still: ReadonlySet<Entity>;
+  /** Moving bodies whose place is only stored, never computed: `where` reads it without a copy. */
+  private readonly placed: ReadonlySet<Entity>;
   /** `where`, bound once: handed to the blocks at each tick of a push. */
   private readonly locate = (entity: Entity) => this.where(entity);
   private readonly leverSteps = new Map<string, number>();
@@ -240,7 +280,11 @@ export class World {
   /** What powers each fixed projector that asks for it (`controlled`). */
   private readonly slidePower = new Map<string, string>();
   private signals = new Map<string, Signal>();
-  private optics!: OpticalResult;
+  private optics: OpticalResult = traceOptics([], []);
+  /** Whether a body of the room emits, bends, filters or receives light (else nothing is traced). */
+  private optical = false;
+  /** A forced signal changed since the last commit: the graph must be read again. */
+  private forcedChanged = false;
   /** Mirrors and lenses of the current optical state (photo projections go through them). */
   private photoOptics: Extract<OpticalElement, { kind: 'mirror' | 'lens' | 'filter' | 'splitter' | 'prism' }>[] = [];
   private apertures: Extract<OpticalElement, { kind: 'aperture' }>[] = [];
@@ -283,6 +327,31 @@ export class World {
   private pressing = 0;
   /** Vertical speed in m/s (negative while falling). */
   private fall = 0;
+  /**
+   * Physical materials (v60, ADR 0132) of the bodies that have one other than the reference,
+   * resolved once per room: empty in a room without `physics`, and then never looked at.
+   */
+  private readonly surfaces = new Map<Entity, SurfacePhysics>();
+  /** Low solids that may not be climbed onto (`physics.support: false`); undefined: none. */
+  private readonly barred: ReadonlySet<Entity> | undefined;
+  /** What the robot stands on (or is above), from the last `touch`: the body and its material. */
+  private readonly contact: GroundContact = { height: 0, entity: undefined };
+  private surface: SurfacePhysics = NEUTRAL_SURFACE;
+  /** On a ramp or stairs, and their normal. */
+  private sloped = false;
+  private readonly normal: [number, number, number] = [0, 1, 0];
+  /** Balance at an edge: 0 steady … 1 it tips off; then the way it slides off, and for how long. */
+  private teeter = 0;
+  private tip: [number, number] | undefined;
+  private tipTime = 0;
+  /** The block pushed ahead at the last tick, to give it its residual speed when the robot lets go. */
+  private pushing: { block: Entity; axis: 0 | 2; velocity: number } | undefined;
+  private pushedNow: { block: Entity; axis: 0 | 2; velocity: number } | undefined;
+  readonly motion: RobotMotion = { wheel: 0, forward: 0, lateral: 0, turn: 0, sliding: false, teeter: 0, tipping: false, lean: [0, 0], spin: 0, grip: 1, friction: 1, rough: NEUTRAL_SURFACE.rough, damping: NEUTRAL_SURFACE.damping };
+  /** Diagnostics (Lab, Resource Monitor): ground queries of the robot since the world was made. */
+  groundQueries = 0;
+  /** Track samples kept while nothing changed (the view asks for them at every frame). */
+  private tracks: { revision: number; samples: TrackSamples } | undefined;
   /** Capabilities installed by floppy (shared by the rooms of one visit). */
   private readonly acquired: Set<CapabilityId>;
   /**
@@ -335,7 +404,8 @@ export class World {
     this.body.head = ROBOT_MODES[this.body.mode].neck.rest;
     this.graph = new SignalGraph(this.room, links);
     // A hinged door collides in two states, closed and open (content/door-swing.ts).
-    this.bodies = collisionBodies(this.room.entities).flatMap(swingBodies);
+    this.bodies = [...collisionBodies(this.room.entities).flatMap(swingBodies), ...routeBodies(this.room)];
+    this.optical = hasOptics(this.bodies);
     this.layers = meshRegistry(this.bodies);
     this.pushables = this.layers.robot.filter(body => body.mechanism?.type === 'push-block');
     this.consoles = new Consoles(this.room.entities);
@@ -344,7 +414,15 @@ export class World {
       const power = links.find(link => link.to === id && link.input === 'in');
       if (power) this.slidePower.set(id, power.from);
     }
-    this.blocks = new PushBlocks(this.bodies);
+    let barred: Set<Entity> | undefined;
+    for (const body of this.bodies) {
+      if (!body.physics) continue;
+      const surface = resolveSurface(body.physics);
+      if (surface !== NEUTRAL_SURFACE) this.surfaces.set(body, surface);
+      if (!surface.support && body.solid) (barred ??= new Set()).add(body);
+    }
+    this.barred = barred;
+    this.blocks = new PushBlocks(this.bodies, this.surfaces.size ? entity => (entity && this.surfaces.get(entity)) || NEUTRAL_SURFACE : undefined);
     this.conveyors = new Conveyors(this.room.entities);
     this.cameras = new Cameras(this.room.entities);
     this.printers = new Printers(this.room.entities);
@@ -370,6 +448,9 @@ export class World {
     this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined || this.animatedBodies.has(entity.id)));
     const moving = new Set(this.movingBodies);
     this.still = new Set(this.bodies.filter(entity => entity.solid && !moving.has(entity)));
+    // Not on a carriage, not moved by an animation, and no mechanism that travels by itself.
+    this.placed = new Set(this.movingBodies.filter(entity => entity.mount === undefined && !this.animatedBodies.has(entity.id) &&
+      entity.mechanism?.type !== 'elevator' && entity.mechanism?.type !== 'door' && entity.mechanism?.type !== 'slider'));
     this.decals = this.room.entities.filter(entity => entity.mechanism?.type === 'decal');
     for (const decal of this.decals) {
       if (decal.mechanism?.type === 'decal') this.outputs.set(decal.id, decal.mechanism.reveal === 'always');
@@ -490,6 +571,7 @@ export class World {
       if (this.entities.get(program.entity)?.mechanism?.type === 'terminal') this.terminals!.powers.set(program.entity, program.power);
       for (const variable of program.variables) if (variable.scope === 'game' && !this.globals.has(variable.id) && variable.initial !== undefined) this.globals.set(variable.id, variable.initial);
     }
+    this.touch();
   }
 
   /** What a terminal reads of the world and asks of it (intentions only, docs/47 § 3). */
@@ -699,6 +781,7 @@ export class World {
     this.player[0] = x;
     this.player[2] = z;
     this.heading = Math.atan2(Math.sin(heading), Math.cos(heading));
+    this.touch();
     this.changes++;
     return true;
   }
@@ -724,6 +807,9 @@ export class World {
       away: [...this.away],
       gripper: this.gripper.state,
       blocks: this.blocks.state,
+      ...(this.blocks.activeCount ? { blockMotion: this.blocks.motionState } : {}),
+      ...(this.pushing ? { push: { block: this.pushing.block.id, axis: this.pushing.axis, velocity: this.pushing.velocity } } : {}),
+      ...(this.teeter > 0 || this.tip ? { balance: { teeter: this.teeter, ...(this.tip ? { tip: [...this.tip] as [number, number], tipTime: this.tipTime } : {}) } } : {}),
       elevators: this.elevators.state,
       body: this.body.state,
       fall: this.fall,
@@ -800,7 +886,7 @@ export class World {
     };
     if (!away.every(travelling)) return false;
     if (!this.gripper.restore(state.gripper, id => entities.get(id)?.grippable ? entities.get(id) : undefined)) return false;
-    if (!this.blocks.restore(state.blocks)) return false;
+    if (!this.blocks.restore(state.blocks, state.blockMotion)) return false;
     if (!this.elevators.restore(state.elevators)) return false;
     if (!this.conveyors.restore(state.conveyors)) return false;
     if (!this.cameras.restore(state.cameras)) return false;
@@ -828,6 +914,12 @@ export class World {
     this.player.splice(0, 3, ...state.player);
     this.heading = state.heading;
     this.traction.restore(state.drive);
+    this.teeter = state.balance?.teeter ?? 0;
+    this.tip = state.balance?.tip ? [...state.balance.tip] : undefined;
+    this.tipTime = state.balance?.tipTime ?? 0;
+    const pushed = state.push && this.pushables.find(block => block.id === state.push!.block);
+    if (state.push && !pushed) return false;
+    this.pushing = pushed ? { block: pushed, axis: state.push!.axis, velocity: state.push!.velocity } : undefined;
     for (const [id, value] of Object.entries(state.outputs)) this.outputs.set(id, state.version === 1 ? this.stepOf(id, value) : value);
     const assign = (map: Map<string, number>, values: Record<string, number>) => {
       map.clear();
@@ -866,6 +958,8 @@ export class World {
     this.capabilities.restore(state.capabilityStates);
     this.enforceCapabilities();
     this.syncActivity();
+    // The ground under the restored robot (its material, its slope), as the next tick needs it.
+    this.touch();
     return true;
   }
 
@@ -1384,6 +1478,7 @@ export class World {
     if (!this.entities.get(id)?.mechanism) return false;
     if (value === undefined) this.forced.delete(id);
     else this.forced.set(id, value);
+    this.forcedChanged = true;
     this.commitOutputs([], true);
     this.changes++;
     return true;
@@ -1400,7 +1495,13 @@ export class World {
   }
 
   private refreshFrom(outputs: ReadonlyMap<string, Signal>) {
-    const direct = this.graph.evaluate(outputs, new Set());
+    const direct = this.graph.evaluate(outputs, NO_RECEIVERS);
+    if (!this.optical) {
+      // Nothing emits, bends or receives light here: the empty result made with the room stays
+      // (the same object, so the view does not rebuild its beams when a block moves).
+      this.signals = direct;
+      return;
+    }
     // Validation excludes immediate feedback from detectors to optical controls.
     const scene = opticalScene(this.bodies, id => {
       const value = direct.get(id);
@@ -1428,7 +1529,10 @@ export class World {
         return [entity.position[0] + moved[0] - carrier.position[0], entity.position[1] + moved[1] - carrier.position[1], entity.position[2] + moved[2] - carrier.position[2]];
       }
     }
-    const [x, base, z] = this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
+    const source = this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
+    const x = source[0];
+    const base = source[1];
+    const z = source[2];
     const mechanism = entity.mechanism;
     if (!mechanism && this.animatedBodies.size) {
       // A solid moved by an animation: where its clips put it at this tick.
@@ -1457,12 +1561,13 @@ export class World {
   /** Whether the robot standing at (`x`, `z`) with its feet at `floor` would be inside this body. */
   private hits(entity: Entity, x: number, z: number, floor: number) {
     if (!entity.solid) return false;
-    const [cx, cy, cz] = this.where(entity);
+    const at = this.where(entity);
+    const size = entity.size;
     // Ledges up to a step are climbed (terrain), not walls.
-    return cy - entity.size[1] / 2 < floor + this.body.height &&
-      cy + entity.size[1] / 2 > floor + STEP_HEIGHT + 1e-9 &&
-      Math.abs(x - cx) < robotDimensions.radius + entity.size[0] / 2 &&
-      Math.abs(z - cz) < robotDimensions.radius + entity.size[2] / 2;
+    return at[1] - size[1] / 2 < floor + this.body.height &&
+      at[1] + size[1] / 2 > floor + (this.barred !== undefined && this.barred.has(entity) ? 0 : STEP_HEIGHT) + 1e-9 &&
+      Math.abs(x - at[0]) < robotDimensions.radius + size[0] / 2 &&
+      Math.abs(z - at[2]) < robotDimensions.radius + size[2] / 2;
   }
 
   /**
@@ -1648,9 +1753,7 @@ export class World {
         const cargo = this.blocks.cargo(belt, locate);
         if (cargo.length) occupied = true;
         // A block is not carried into the robot.
-        const free = (at: Position, size: Position) => !(Math.abs(this.player[0] - at[0]) < size[0] / 2 + robotDimensions.radius &&
-          Math.abs(this.player[2] - at[2]) < size[2] / 2 + robotDimensions.radius &&
-          at[1] - size[1] / 2 < this.player[1] + this.body.height && at[1] + size[1] / 2 > this.player[1] + 1e-6);
+        const free = this.clearOfRobot;
         if (dx !== 0 || dz !== 0) for (const block of cargo) shifted = this.blocks.carry(block, dx, dz, locate, free) || shifted;
         for (const item of this.grippables) {
           if (this.gripper.held === item || !this.visible(item)) continue;
@@ -1747,8 +1850,12 @@ export class World {
     if (!block) return undefined;
     // A wall in the way as well: nothing moves.
     for (const entity of this.layers.robot) if (entity !== block && this.hits(entity, x, z, floor)) return undefined;
-    this.traction.limit(PUSH_SPEED);
-    const target = from + sign * Math.min(Math.abs(next - from), PUSH_SPEED * seconds);
+    // A block with a physical mass (ADR 0132): too heavy for this mode it stays, heavy it goes slower.
+    const share = this.blocks.dynamicCount ? this.blocks.effort(block, ROBOT_MODES[this.body.mode].drive.push, this.pushing?.block === block, this.locate) : 1;
+    if (share === 0) return undefined;
+    const pace = share === 1 ? PUSH_SPEED : PUSH_SPEED * share;
+    this.traction.limit(pace);
+    const target = from + sign * Math.min(Math.abs(next - from), pace * seconds);
     // The block's near face goes just past the robot's front at `target` (hits() is strict).
     const at = this.position(block)[axis];
     const delta = target + sign * (robotDimensions.radius + block.size[axis] / 2 + CONTACT_GAP) - at;
@@ -1763,16 +1870,28 @@ export class World {
       return undefined;
     }
     this.pushed = true;
+    this.pushedNow = { block, axis, velocity: moved / seconds };
     this.changes++;
     return reached;
   }
+
+  /** Whether a box is clear of the robot: a block is never carried, slid or dropped into it. */
+  private readonly clearOfRobot = (at: Position, size: Position) => !(Math.abs(this.player[0] - at[0]) < size[0] / 2 + robotDimensions.radius &&
+    Math.abs(this.player[2] - at[2]) < size[2] / 2 + robotDimensions.radius &&
+    at[1] - size[1] / 2 < this.player[1] + this.body.height && at[1] + size[1] / 2 > this.player[1] + 1e-6);
 
   /**
    * Where a body is now, for the collision tests that run at every tick: a solid that never moves
    * is read where the room puts it, without the copy `position` makes (ADR 0086, « astuce 3 »).
    */
   private where(entity: Entity): Position {
-    return this.still.has(entity) ? entity.position : this.position(entity);
+    if (this.still.has(entity)) return entity.position;
+    // A body whose place is only stored (a pushed block, an object put down, a switch): where
+    // the blocks, the gripper or the room last put it. `position` would only copy that place.
+    // Those places are replaced, never written in, so the array itself is safe to hand out
+    // (64 sleeping blocks: 64 copies less per ground or wall test).
+    if (this.placed.has(entity)) return this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
+    return this.position(entity);
   }
 
   /** Free of walls and not against the high side of a ramp. */
@@ -1789,7 +1908,7 @@ export class World {
   private jump(power = 0) {
     if (!this.can('jump') || this.fall !== 0 || !Number.isFinite(power) || power < 0 || power > 1) return false;
     const [x, floor, z] = this.player;
-    const ground = groundAt(this.layers.ground, this.locate, x, z, robotDimensions.radius, floor);
+    const ground = groundAt(this.layers.ground, this.locate, x, z, robotDimensions.radius, floor, this.barred);
     if (Math.abs(ground - floor) > 1e-6 || this.collides(x, z, floor + JUMP_HEIGHT)) return false;
     // The highest clear rise, tested every few centimetres from the floor (a beam stops it).
     let height = JUMP_HEIGHT;
@@ -1807,7 +1926,8 @@ export class World {
   /** Vertical motion after a horizontal move: climb a step or slope, stick to it, or fall. */
   private settle(seconds: number) {
     const floor = this.player[1];
-    const ground = groundAt(this.layers.ground, this.locate, this.player[0], this.player[2], robotDimensions.radius, floor);
+    this.groundQueries++;
+    const ground = groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], robotDimensions.radius, floor, this.contact, this.barred).height;
     let next: number;
     // Rising (a hop) never lands: the climb is over when gravity has turned the speed down.
     if (this.fall <= 0 && (ground >= floor - 1e-9 || (this.fall === 0 && floor - ground <= STEP_HEIGHT))) {
@@ -1827,6 +1947,84 @@ export class World {
     if (next !== floor) {
       this.player[1] = next;
       this.moving = true;
+    }
+    this.grounded();
+  }
+
+  /** What the robot stands on, looked up afresh (a new world, a restored one, a robot put elsewhere). */
+  private touch() {
+    groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], robotDimensions.radius, this.player[1], this.contact, this.barred);
+    this.grounded();
+  }
+
+  /**
+   * The ground the next tick drives on, from the body `contact` names (ADR 0132): its physical
+   * material and, on a ramp or stairs, its normal. No search: the body was found by `settle`.
+   */
+  private grounded() {
+    const support = this.contact.entity;
+    this.surface = support !== undefined && this.surfaces.size ? this.surfaces.get(support) ?? NEUTRAL_SURFACE : NEUTRAL_SURFACE;
+    this.sloped = support !== undefined && this.fall === 0 && isSlope(support) && support.slope !== undefined;
+    if (this.sloped) slopeNormal(support!, this.normal);
+  }
+
+  /**
+   * Balance at an edge (ADR 0132), only looked at above the base floor. The robot is held up while
+   * the point under its centre of gravity — which leads it by the mode's `lead` at speed — has
+   * ground within a step: it may overhang an edge by nearly half its length. Past it, it teeters
+   * for the mode's `tip` seconds (backing off in time steadies it), then tips off: it slides away
+   * from its support until its tracks leave it, and gravity does the rest.
+   */
+  private balance(seconds: number, vx: number, vz: number) {
+    const support = this.contact.entity;
+    const y = this.player[1];
+    if (this.fall !== 0 || support === undefined || y <= BASE_FLOOR + 1e-6 || isSlope(support)) {
+      this.teeter = 0;
+      this.tip = undefined;
+      return;
+    }
+    if (this.tip) {
+      // Tipping off: carried away from the support, never into a wall (blocked too long, it stays).
+      const dx = this.tip[0] * TIP_SPEED * seconds;
+      const dz = this.tip[1] * TIP_SPEED * seconds;
+      if (dx !== 0 && this.canStand(this.player[0] + dx, this.player[2])) { this.player[0] += dx; this.moving = true; }
+      if (dz !== 0 && this.canStand(this.player[0], this.player[2] + dz)) { this.player[2] += dz; this.moving = true; }
+      this.tipTime += seconds;
+      if (this.tipTime > TIP_LIMIT) {
+        this.tip = undefined;
+        this.teeter = 0;
+      }
+      return;
+    }
+    const profile = ROBOT_MODES[this.body.mode].drive;
+    const cx = this.player[0] + vx * profile.lead;
+    const cz = this.player[2] + vz * profile.lead;
+    const at = this.where(support);
+    let held = Math.abs(cx - at[0]) <= support.size[0] / 2 && Math.abs(cz - at[2]) <= support.size[2] / 2;
+    if (!held) {
+      // Past the edge of its support: another body may carry on at the same height.
+      this.groundQueries++;
+      held = groundAt(this.layers.ground, this.locate, cx, cz, COG_RADIUS, y, this.barred) >= y - STEP_HEIGHT - 1e-9;
+    }
+    if (held) {
+      if (this.teeter > 0) this.teeter = Math.max(0, this.teeter - seconds / RECOVER);
+      return;
+    }
+    this.teeter += seconds / profile.tip;
+    // Away from the support: from its nearest point to the robot (or to its centre of gravity).
+    let ox = this.player[0] - Math.max(at[0] - support.size[0] / 2, Math.min(at[0] + support.size[0] / 2, this.player[0]));
+    let oz = this.player[2] - Math.max(at[2] - support.size[2] / 2, Math.min(at[2] + support.size[2] / 2, this.player[2]));
+    if (ox === 0 && oz === 0) {
+      ox = cx - Math.max(at[0] - support.size[0] / 2, Math.min(at[0] + support.size[0] / 2, cx));
+      oz = cz - Math.max(at[2] - support.size[2] / 2, Math.min(at[2] + support.size[2] / 2, cz));
+    }
+    const length = Math.hypot(ox, oz) || 1;
+    this.motion.lean[0] = ox / length;
+    this.motion.lean[1] = oz / length;
+    if (this.teeter >= 1) {
+      this.teeter = 1;
+      this.tip = [ox / length, oz / length];
+      this.tipTime = 0;
     }
   }
 
@@ -1886,6 +2084,29 @@ export class World {
     return !this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), eye, blocked));
   }
 
+  /** Blocks with dynamics (`physics`) and how many are awake (Lab diagnostics, Resource Monitor). */
+  get blockStats() {
+    return { dynamic: this.blocks.dynamicCount, awake: this.blocks.activeCount, tests: this.blocks.tests };
+  }
+
+  /**
+   * What the robot stands on and how steady it is (Lab diagnostics, ADR 0132): read only, never
+   * called by the tick. `pushing`: the block pushed ahead at the last tick.
+   */
+  get footing() {
+    return { support: this.contact.entity, surface: this.surface, sloped: this.sloped, normal: this.normal as readonly [number, number, number], teeter: this.teeter, tip: this.tip as readonly [number, number] | undefined, pushing: this.pushing?.block };
+  }
+
+  /**
+   * A pushed block as its dynamics see it (Lab diagnostics): awake or asleep, the effort to start
+   * and to keep it moving (kg-equivalent, against the mode's push capacity). Undefined: a block
+   * without `physics`, moved as before v60.
+   */
+  blockState(block: Entity) {
+    const need = this.blocks.need(block, this.locate);
+    return this.blocks.dynamic(block) ? { awake: this.blocks.awake(block.id), need } : undefined;
+  }
+
   /** In the air: rising from a hop or falling (the tracks hang at full travel). */
   get airborne() {
     return this.fall !== 0;
@@ -1893,7 +2114,12 @@ export class World {
 
   /** Ground under the front and rear of each track (the visual suspension follows it). */
   trackSamples() {
-    return sampleTracks(this.layers.ground, this.locate, this.player as [number, number, number], this.heading);
+    // Kept while nothing visible changed (ADR 0132): a robot at rest costs no ground query per frame.
+    if (this.tracks?.revision !== this.changes) {
+      this.groundQueries += 4;
+      this.tracks = { revision: this.changes, samples: sampleTracks(this.layers.ground, this.locate, this.player as [number, number, number], this.heading) };
+    }
+    return this.tracks.samples;
   }
 
   /**
@@ -1905,7 +2131,7 @@ export class World {
     const [x, y, z] = this.player;
     let drop = 0;
     for (const distance of distances) {
-      const ground = groundAt(this.layers.ground, this.locate, x - Math.sin(this.heading) * distance, z - Math.cos(this.heading) * distance, 0.03, y);
+      const ground = groundAt(this.layers.ground, this.locate, x - Math.sin(this.heading) * distance, z - Math.cos(this.heading) * distance, 0.03, y, this.barred);
       drop = Math.max(drop, y - ground);
     }
     return drop;
@@ -1921,9 +2147,10 @@ export class World {
    * positive climbing, negative going down, 0 on flat ground or in the air.
    */
   groundPitch() {
-    if (this.fall !== 0) return 0;
-    const [nx, ny, nz] = this.groundNormal;
-    return Math.atan2(nx * Math.sin(this.heading) + nz * Math.cos(this.heading), ny);
+    // Asked at every image by the moods: a room without ramp nor stairs has no slope to look for.
+    if (this.fall !== 0 || this.layers.slopes.length === 0) return 0;
+    const normal = this.groundNormal;
+    return Math.atan2(normal[0] * Math.sin(this.heading) + normal[2] * Math.cos(this.heading), normal[1]);
   }
 
   /** The robot's centre (feet height) inside a trigger volume. */
@@ -2038,14 +2265,54 @@ export class World {
   }
 
   private driveStep(throttle: number, steering: number, seconds: number) {
-    const { speed, turn } = this.traction.advance(throttle, steering, seconds);
+    const profile = ROBOT_MODES[this.body.mode].drive;
+    const surface = this.surface;
+    const neutral = surface === NEUTRAL_SURFACE;
+    const airborne = this.fall !== 0;
+    // What the ground takes from the top speed: its resistance, and the slope along the way driven.
+    let factor = 1;
+    if (!airborne) {
+      if (!neutral && surface.drag !== 0) factor = 1 - surface.drag;
+      if (this.sloped && throttle !== 0) factor *= slopeFactor((this.normal[0] * Math.sin(this.heading) + this.normal[2] * Math.cos(this.heading)) * Math.sign(throttle), profile);
+    }
+    const { speed, turn } = this.traction.advance(throttle, steering, seconds, factor);
     const middle = this.heading + turn / 2;
     // Normalising through atan2 is not idempotent to the last bit: only do it when turning.
     if (turn !== 0) this.heading = Math.atan2(Math.sin(this.heading + turn), Math.cos(this.heading + turn));
     const sign = Math.sign(speed);
     const bumps = this.bumps;
-    this.step(-Math.sin(middle) * sign, -Math.cos(middle) * sign, seconds, false, Math.abs(speed));
+    const fx = -Math.sin(middle);
+    const fz = -Math.cos(middle);
+    const x = this.player[0];
+    const z = this.player[2];
+    // On level concrete, tracks and ground agree: the robot goes where its tracks point, as before
+    // ADR 0132. Elsewhere (a slippery floor, a slope it cannot hold, the air) the ground decides.
+    if ((neutral && !airborne && !this.traction.sliding) ||
+        !this.traction.slide(fx, fz, -Math.sin(middle - turn), -Math.cos(middle - turn), seconds, surface, profile, neutral, airborne, this.sloped ? this.normal[0] : 0, this.sloped ? this.normal[1] : 1, this.sloped ? this.normal[2] : 0)) {
+      this.step(fx * sign, fz * sign, seconds, false, Math.abs(speed));
+    } else {
+      const vx = this.traction.velocityX;
+      const vz = this.traction.velocityZ;
+      this.step(vx, vz, seconds, false, Math.hypot(vx, vz));
+      this.traction.covered((this.player[0] - x) / seconds, (this.player[2] - z) / seconds);
+    }
     if (this.bumps !== bumps) this.bumpedBackward = sign < 0;
+    // What the hull, the tracks and the diagnostics show of it (presentation).
+    const motion = this.motion;
+    const dx = (this.player[0] - x) / seconds;
+    const dz = (this.player[2] - z) / seconds;
+    motion.wheel = speed;
+    motion.forward = dx * fx + dz * fz;
+    motion.lateral = dx * -fz + dz * fx;
+    motion.turn = turn / seconds;
+    if (Math.abs(speed - motion.forward) > 1e-6 && this.fall === 0) motion.spin += (speed - motion.forward) * seconds;
+    motion.sliding = this.traction.sliding;
+    motion.teeter = this.teeter;
+    motion.tipping = this.tip !== undefined;
+    motion.grip = neutral ? 1 : surface.grip * profile.grip;
+    motion.friction = surface.friction;
+    motion.rough = surface.rough;
+    motion.damping = surface.damping;
   }
 
   step(x: number, z: number, seconds: number, turn = true, speed: number = robotDimensions.speed) {
@@ -2058,9 +2325,15 @@ export class World {
     if (this.animation && !this.animation.idle) this.animation.step(seconds);
     if (this.elevators.count) this.moveElevators(seconds);
     if (this.conveyors.count) this.moveConveyors(seconds);
+    // Awake blocks (ADR 0132): gliding, falling, sliding down a ramp. None awake: nothing runs.
+    if (this.blocks.activeCount && this.blocks.advance(seconds, this.locate, this.clearOfRobot)) {
+      this.commitOutputs(this.blocks.signals(), true);
+      this.changes++;
+    }
     const length = Math.hypot(x, z);
     this.moving = false;
     this.pushed = false;
+    this.pushedNow = undefined;
     if (length > 0) {
       const [fromX, , fromZ] = this.player;
       const nextX = this.player[0] + x / length * speed * seconds;
@@ -2089,7 +2362,12 @@ export class World {
       this.pressing = stride < 0.1 && speed >= STRAIN_SPEED ? this.pressing + seconds : 0;
     } else this.stride = this.pressing = 0;
     this.straining = this.pushed || this.pressing > STRAIN_DELAY;
+    // Let go of a block: it keeps the share of its speed its inertia gives it.
+    const ahead = this.pushedNow as World['pushing'];
+    if (this.pushing && ahead?.block !== this.pushing.block) this.blocks.release(this.pushing.block, this.pushing.axis, this.pushing.velocity);
+    this.pushing = ahead;
     this.settle(seconds);
+    if (this.player[1] > BASE_FLOOR + 1e-6 || this.teeter > 0) this.balance(seconds, (this.player[0] - startX) / seconds, (this.player[2] - startZ) / seconds);
     // T9: carried up or down by a lift while standing still (its own moves are not a ride).
     const rise = this.player[1] - floor;
     const still = this.player[0] === startX && this.player[2] === startZ;
@@ -2484,7 +2762,7 @@ export class World {
    * (exits and terminals are handled by the session UI).
    */
   private readonly interactions: { [K in Mechanism['type']]?: Interaction<K> } = {
-    'push-block': entity => this.blocks.push(entity, this.player, item => this.position(item),
+    'push-block': entity => (!this.blocks.dynamicCount || this.blocks.effort(entity, ROBOT_MODES[this.body.mode].drive.push, false, this.locate) > 0) && this.blocks.push(entity, this.player, item => this.position(item),
       () => this.commitOutputs(this.blocks.signals(), true)),
     'photo-projector': entity => this.useSlideProjector(entity),
     item: ({ id }) => {
@@ -2668,9 +2946,13 @@ export class World {
     for (const [id, value] of updates) this.outputs.set(id, value);
     const previousSignals = this.signals;
     const previousOptics = this.optics;
-    this.refreshSignals();
+    // Only bodies moved, in a room without optics: no output changed, so no signal can, and no
+    // door or slider moved. The graph is not evaluated again (a pushed block: once per tick).
+    const settled = !changed.size && !this.optical && !this.forcedChanged;
+    this.forcedChanged = false;
+    if (!settled) this.refreshSignals();
     if (this.collides(this.player[0], this.player[2]) ||
-        this.blocks.intersectsMovedActuator(entity => this.position(entity, previousSignals), entity => this.position(entity))) {
+        (!settled && this.blocks.intersectsMovedActuator(entity => this.position(entity, previousSignals), entity => this.position(entity)))) {
       for (const [id, prior] of changed) if (prior === undefined) this.outputs.delete(id); else this.outputs.set(id, prior);
       this.signals = previousSignals;
       this.optics = previousOptics;
