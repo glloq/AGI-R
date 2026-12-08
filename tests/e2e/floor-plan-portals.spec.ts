@@ -90,7 +90,7 @@ test('plan : supprimer un conduit retire sa téléportation, Ctrl+Z la rend', as
   const [cx, cz] = centre!.split(',').map(Number) as [number, number];
   const ratio = box.width / Number(await plan.evaluate(canvas => (canvas as HTMLCanvasElement).width));
   const at = (x: number, z: number) => ({ x: box.x + box.width / 2 + (x - cx) * scaleAttr * ratio, y: box.y + box.height / 2 + (z - cz) * scaleAttr * ratio });
-  await page.mouse.click(at(3, -4.4).x, at(3, -4.4).y);
+  await page.mouse.click(at(-0.5, -4.4).x, at(-0.5, -4.4).y);
   await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-coffre');
   await page.keyboard.press('Delete');
   await expect(plan).toHaveAttribute('data-plan-ducts', '1');

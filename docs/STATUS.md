@@ -14,7 +14,7 @@ Branche `claude/project-thread-hjje55`, base `main` `4a2bf72`. Fiche : [docs/57]
 - **Scène** `?scene=conduits-jumeaux` (« Plan : conduits jumeaux ») : hall et coffre sans porte, deux conduits pareils à la même place dans deux pièces pareilles, téléportation dans les deux sens, interrupteur et voyant dans le coffre.
 - **Budget du jeu** : 411,5 ko gz, sous le plafond 412 (ADR 0139).
 - **Mesure** (build, SwiftShader, 1280 × 720, Playwright, NON QUALIFIÉ) : en avançant dans le conduit puis à travers le saut, 36 à 38 images/s du navigateur (requestAnimationFrame). Comparaison d'images au saut : écart moyen 6,3 contre 6,9 pour la poussée d'avant, même durée.
-- **Vérifications** : VERIF_PL11
+- **Vérifications** : unitaires en entier, 3 522 réussis, 2 ignorés (260 fichiers) ; typecheck, lint, imports (0 cycle), build, budget. Navigateur, suite complète à 3 workers : 334 réussis sur 337 en 26,2 min. Rejoués seuls : `optics.spec.ts:181` passe (charge) ; `floor-plan-portals.spec.ts:75` cliquait l'ancienne place du conduit du coffre, corrigé, passe ; `floor-plan-ducts.spec.ts` « conduit joué » était instable aussi sur `main` (la visée à 9° près faisait glisser R-01 le long du conduit) : visée fine sur le milieu de la bouche, 4 passes sur 4. Ciblé : `floor-plan-portals.spec.ts` (3), `floor-plan-ducts.spec.ts`.
 - **Limites** : la flèche change d'arrivée par une liste, pas en glissant sa pointe ; ce qui est posé près d'un conduit (objets, lampes) n'est pas comparé ; une téléportation reste dans une même salle.
 
 ## Plan 2D : conduits de ventilation (lot PL-10, schéma v63, ADR 0139) et découpe avec les murs intérieurs (PL-9b) (2026-12-08)
