@@ -130,6 +130,45 @@ export function squareLeg(from: TubePoint, to: TubePoint): TubePoint[] {
   return points;
 }
 
+/**
+ * A rigid tube (pipe, conduit, busbar) at right angles again after some of its points moved (a
+ * point dragged, an object it is laid on moved or turned): every part along more than one axis
+ * gets the corners of `squareLeg`; a corner within 2 cm of the point before or after it is dropped (the part
+ * stays very slightly askew rather than refused), and so is a point in the middle of a straight
+ * run, in the air or on the same face as both its neighbours (it would only pile up as points are moved again). The ends stay.
+ * Returns `points` itself when already square, or when the corners would pass 32 points.
+ */
+export function squareTube(points: readonly TubePoint[]): readonly TubePoint[] {
+  const oblique = (a: TubePoint, b: TubePoint) => [0, 1, 2].filter(axis => Math.abs(b[axis]! - a[axis]!) >= 1e-3).length > 1;
+  if (!points.some((item, index) => index > 0 && oblique(points[index - 1]!, item))) return points;
+  const squared: TubePoint[] = [points[0]!];
+  for (let index = 1; index < points.length; index++) {
+    const from = points[index - 1]!;
+    const to = points[index]!;
+    const leg = oblique(from, to) ? squareLeg(from, to) : [to];
+    const near = (a: TubePoint, b: TubePoint) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < TUBE_GAP;
+    for (const item of leg) {
+      // A corner too close to the point before it, or to `to`: dropped (never `to` itself).
+      if (item !== to && (near(item, squared.at(-1)!) || near(item, to))) continue;
+      squared.push(item);
+    }
+  }
+  const straight = (before: TubePoint, middle: TubePoint, after: TubePoint) => {
+    const u = [middle[0] - before[0], middle[1] - before[1], middle[2] - before[2]];
+    const v = [after[0] - middle[0], after[1] - middle[1], after[2] - middle[2]];
+    const cross = Math.hypot(u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!);
+    const dot = u[0]! * v[0]! + u[1]! * v[1]! + u[2]! * v[2]!;
+    return cross <= 1e-6 * Math.hypot(...u) * Math.hypot(...v) && dot > 0 && (faceOf(middle) === undefined || (faceOf(before) === faceOf(middle) && faceOf(middle) === faceOf(after)));
+  };
+  const kept: TubePoint[] = [];
+  for (const item of squared) {
+    while (kept.length >= 2 && straight(kept.at(-2)!, kept.at(-1)!, item)) kept.pop();
+    kept.push(item);
+  }
+  // Past the most points a tube may have: left as it was (askew), never cut.
+  return kept.length > TUBE_POINTS ? points : kept;
+}
+
 /** Whether two consecutive points are closer than 2 cm (the schema refuses them). */
 export const tubeTooClose = (points: readonly TubePoint[]) => points.some((item, index) => {
   const previous = points[index - 1];

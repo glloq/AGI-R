@@ -80,21 +80,24 @@ test('tracé : câble et tuyau à angle droit, point déplacé, diamètre, annul
   expect(pipe.at(-1)).toEqual(at(2.2, 1.2, NORTH + 0.04, 5));
   if (process.env.AGI_R_SAVE_PHOTOS) await view.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/tube-tool.png` });
 
-  // Drag the pipe's last point higher on the wall: one step of undo.
-  const [[fromX, fromY], [toX, toY]] = await screen(view, [[2.2, 1.2, NORTH + 0.04], [2.2, 1.8, NORTH]]) as [[number, number], [number, number]];
+  // Drag the pipe's last point higher on the wall and aside: one step of undo, the pipe still at
+  // right angles (corners added where the part went askew, docs/55 § 5.4).
+  const [[fromX, fromY], [toX, toY]] = await screen(view, [[2.2, 1.2, NORTH + 0.04], [2.6, 1.8, NORTH]]) as [[number, number], [number, number]];
   await page.mouse.move(fromX, fromY);
   await page.mouse.down();
   await page.mouse.move((fromX + toX) / 2, (fromY + toY) / 2, { steps: 3 });
   await page.mouse.move(toX, toY, { steps: 3 });
   await page.mouse.up();
-  await expect.poll(async () => (await path(view)).at(-1)).toEqual(at(2.2, 1.8, NORTH + 0.04, 5));
+  await expect.poll(async () => (await path(view)).at(-1)).toEqual(at(2.6, 1.8, NORTH + 0.04, 5));
+  const dragged = await path(view);
+  for (let i = 1; i < dragged.length; i++) expect([0, 1, 2].filter(axis => Math.abs(dragged[i]![axis]! - dragged[i - 1]![axis]!) > 1e-6)).toHaveLength(1);
 
   // A larger diameter keeps the pipe against its surfaces; Ctrl+Z undoes it, then the drag.
   await bar.locator('[data-tube-radius]').selectOption('0.06');
-  await expect.poll(async () => (await path(view)).at(-1)).toEqual(at(2.2, 1.8, NORTH + 0.06, 5));
+  await expect.poll(async () => (await path(view)).at(-1)).toEqual(at(2.6, 1.8, NORTH + 0.06, 5));
   await view.focus();
   await page.keyboard.press('Control+z');
-  await expect.poll(async () => (await path(view)).at(-1)).toEqual(at(2.2, 1.8, NORTH + 0.04, 5));
+  await expect.poll(async () => (await path(view)).at(-1)).toEqual(at(2.6, 1.8, NORTH + 0.04, 5));
   await page.keyboard.press('Control+z');
   await expect.poll(async () => (await path(view)).at(-1)).toEqual(at(2.2, 1.2, NORTH + 0.04, 5));
 

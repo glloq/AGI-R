@@ -15,9 +15,21 @@ La CI de `main` échouait sur `e2e reste 4/5` (`b14e25f`, puis `a7cf95c`) : `tes
   - `npm test` : 255 fichiers, 3 471 tests réussis, 2 ignorés ;
   - `npm run build`, `npm run budget:game` : réussis, jeu à 410,7 ko gz (plafond 411 ; le moniteur n'est pas dans le jeu) ; `npm run audit:imports` : 534 modules, 0 cycle, 0 frontière franchie ;
   - `npm run test:e2e` (`--workers=3`, rendu logiciel) : **322 réussis sur 322** en 23,8 min (sur `a7cf95c` plus la correction, avant la fusion du lot T6).
+- **Après fusion de `main` (`a1ac952`, lot T6)** : conflits sur ce fichier et le graphe des imports (régénéré) seulement ; typecheck, lint, build réussis ; `npm test` : 3 472 réussis, 2 ignorés ; jeu à 410,7 ko gz ; navigateur ciblé (`physics`, `resource-monitor`, `tube-tool`, `tubes`) : 14 réussis sur 14. La suite complète n'a pas été refaite après cette fusion : les deux côtés touchent des fichiers disjoints.
 - **Limites et constats hors cadre** :
   - le reste de l'onglet « Mesures » est toujours reconstruit à chaque mesure : « Tester les performances » a le même défaut pendant un test, et « Détails des mesures », recréé fermé, doit se refermer à chaque mesure (lu dans le code, non essayé). Non corrigé ici ;
   - la suite complète locale ne reproduit pas la lenteur de la CI : seul le passage de la CI de `main` clôt ce point.
+
+## Lot T6 : tubes rigides redressés (2026-12-08)
+
+Branche `claude/gallant-mayer-9zjd4g`, après `a7cf95c` (sur `main`). [docs/55 § 5.7](55-cables-et-tuyaux.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- **Redressement** (`squareTube`, pur) : les parties en biais d'un tuyau, d'une gaine ou d'une canalisation reçoivent leurs coudes. Un coude à moins de 2 cm d'un voisin est retiré, de même qu'un point inutile au milieu d'une partie droite ; au-delà de 32 points, le tube reste tel quel.
+- **Où** : au glisser d'un point (aperçu et enregistrement) ; quand un objet emporte des points attachés (`followTubes`, attaches retrouvées ensuite). Un câble nu passe toujours par ses points.
+- **Lève deux limites** de docs/55 (§ 5.5 et § 8.1).
+- **Vérifications** : unitaires `tube-route` et `tube-follow` (15) ; navigateur `tube-tool` et `tubes` : 10 réussis, dont le point de tuyau glissé en biais. Suite complète : 322 réussis (21,6 min).
 
 ## Fusion de main (Meshs) et entrée des lots T4 à T5 sur main (2026-12-08)
 

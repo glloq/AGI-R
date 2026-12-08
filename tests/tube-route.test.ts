@@ -3,7 +3,7 @@ import type { Entity } from '../src/content/room';
 import type { Cable, TubePoint } from '../src/content/route-schema';
 import { routeIssues } from '../src/content/route-schema';
 import {
-  faceAxis, insertTubePoint, newTubeId, removeTubePoint, squareLeg, surfaceHit, tubeAt, tubeLength, tubePointAt, tubeTooClose,
+  faceAxis, insertTubePoint, newTubeId, removeTubePoint, squareLeg, squareTube, surfaceHit, tubeAt, tubeLength, tubePointAt, tubeTooClose,
 } from '../src/content/tube-route';
 
 const box = (id: string, position: [number, number, number], size: [number, number, number], angle?: number) =>
@@ -90,4 +90,22 @@ describe('tube placing (docs/55 § 5, T1)', () => {
     const pipe = { id: 'tuyau-1', profile: 'pipe', points: [[0, 0.04, 0, 3], ...leg] };
     expect(routeIssues([pipe])).toEqual([]);
   });
+
+  it('redresse un tuyau après un point déplacé : coudes, rien de trop proche, pas de point inutile', () => {
+    const square: TubePoint[] = [[-2, 1, 0, 1], [0, 1, 0], [0, 1, 2, 5]];
+    // Already square: the same array.
+    expect(squareTube(square)).toBe(square);
+    // The middle corner dragged off the axes: each askew part gets its corners, all on the axes.
+    const moved = squareTube([square[0]!, [0.5, 1.2, 0.8], square[2]!]);
+    for (let i = 1; i < moved.length; i++) expect([0, 1, 2].filter(axis => Math.abs(moved[i]![axis]! - moved[i - 1]![axis]!) > 1e-9)).toHaveLength(1);
+    expect(moved[0]).toEqual(square[0]);
+    expect(moved.at(-1)).toEqual(square[2]);
+    expect(tubeTooClose(moved)).toBe(false);
+    // A 1 cm jog: the corner is dropped rather than refused (the part stays very slightly askew).
+    expect(squareTube([[0, 1, 0], [2, 1, 0.01]])).toEqual([[0, 1, 0], [2, 1, 0.01]]);
+    // A point in the middle of a straight run in the air is dropped; one laid on a surface stays.
+    expect(squareTube([[0, 1, 0], [1, 1, 0], [2, 1, 0], [2, 1, 1.5]].map(p => p as TubePoint).concat([[3, 1, 2.5]]))).not.toContainEqual([1, 1, 0]);
+    expect(squareTube([[0, 1, 0, 3], [1, 1, 0, 6], [2, 1, 0, 3], [3, 1, 1]])).toContainEqual([1, 1, 0, 6]);
+  });
 });
+

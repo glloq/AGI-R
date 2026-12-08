@@ -1,13 +1,14 @@
 import type { Entity, Room } from './room';
 import { isTube, routesOf, type Tube, type TubePoint } from './route-schema';
-import { FACE_NORMALS } from './tube-route';
+import { FACE_NORMALS, squareTube } from './tube-route';
 
 /**
  * Tubes follow the objects they are laid on (docs/55 § 8.1, lot T3): after a change of the room's
  * objects in the Studio, each point attached to a moved, turned or resized object keeps its place
  * on that object, in the same change (as the floor lines that avoid furniture, docs/54 § 6.4).
  * A point on a resized object keeps its share of the face it is on and its distance off it. An
- * object removed lets its points go: they stay where they are, no longer attached. Pure.
+ * object removed lets its points go: they stay where they are, no longer attached. A rigid tube
+ * gets its right angles back (`squareTube`). Pure.
  */
 
 type V3 = [number, number, number];
@@ -85,10 +86,16 @@ export function followTubes(previous: Pick<Room, 'entities'>, next: Room): Room 
     const moved = followTube(tube, before, after);
     if (moved === tube) return raw;
     touched = true;
-    return moved;
+    // A pipe, a conduit or a busbar stays at right angles: corners where a part went askew, and
+    // the attachments found again (points were added or dropped).
+    const squared = rigidTube(moved) ? squareTube(moved.points) : moved.points;
+    return squared === moved.points ? moved : withAttach({ ...moved, points: [...squared] }, next.entities);
   });
   return touched ? { ...next, routes } : next;
 }
+
+/** Pipes, conduits and busbar trunks go at right angles; a bare cable goes through its points. */
+export const rigidTube = (tube: Pick<Tube, 'profile'> & { readonly look?: string | undefined }) => tube.profile === 'pipe' || (tube.look !== undefined && tube.look !== 'bare');
 
 /** How far a point's centre may be off the radius distance from a face and still be on it (m). */
 const ON_FACE = 0.005;

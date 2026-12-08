@@ -176,7 +176,7 @@ Ce sont les gestes des lignes au sol :
 - **Choisir un tube** : outil Sélection, ou Vue avec `Maj`. Le test rayon contre segment est analytique ; une surface devant le tube l'emporte.
 - **Diagnostics** : `data-route-profile`, `data-tube-draft`, `data-tube-selected`, `data-tube-path`, `data-tube-probe` → `data-tube-probe-screen`.
 - **Limites** :
-  - un point d'un tuyau qu'on fait glisser peut rendre ses segments voisins obliques : le tuyau n'est pas recalculé à angle droit ;
+  - ~~un point d'un tuyau qu'on fait glisser peut rendre ses segments voisins obliques~~ : corrigé au lot T6, un tuyau, une gaine ou une canalisation est redressé à angle droit (§ 5.7) ;
   - un clic dans le vide (sans surface) ne pose rien : un point en l'air se règle après coup dans le JSON ;
   - le Studio grandit de **+4,4 ko gz** (morceau d'édition du Lab chargé à la demande, 83,5 → 87,9 ko gz) ; le jeu ne change pas (401,5 ko gz).
 
@@ -226,6 +226,22 @@ Pour ce type d'outil d'édition, c'est jouable : une fenêtre non modale laisse 
 - le contournement au sol ne vaut que pour « Relier » ; en point par point, l'auteur place lui-même ses coudes ;
 - « le long des murs » ne longe pas plus de trois murs, et ne contourne pas ce qui est posé contre eux (il passe derrière s'il y a la place, sinon le long de leur côté) ;
 - le contournement en hauteur suit une grille de 10 cm : un passage plus étroit que le tuyau et sa marge n'est pas pris.
+
+### 5.7 Tubes rigides redressés (lot T6)
+
+Un tuyau, une gaine ou une canalisation va à angle droit. Avant T6, il ne le restait qu'au tracé : un point glissé, ou un objet déplacé qui emportait ses points attachés, laissait des parties en biais.
+
+`squareTube` (`content/tube-route.ts`, pur) les redresse :
+- chaque partie en biais reçoit les coudes de `squareLeg`, la règle du tracé (le long de la face d'où elle part, puis la plus longue distance) ;
+- un coude à moins de 2 cm du point d'avant ou d'après est retiré : la partie reste très légèrement en biais plutôt que refusée ;
+- un point au milieu d'une partie droite est retiré quand il est en l'air, ou sur la même face que ses deux voisins, pour que les points ne s'accumulent pas au fil des glissés. Un point posé sur une autre face reste ;
+- au-delà de 32 points, le tube reste tel quel.
+
+Il sert à deux endroits :
+- **glisser un point** (outil « Tracé ») : l'aperçu montre déjà le tube redressé, puis l'enregistrement le garde ;
+- **objet déplacé, tourné ou redimensionné** (`followTubes`, § 8.1) : redressement, puis attaches retrouvées, puisque des points ont pu être ajoutés ou retirés.
+
+Un câble nu n'est jamais redressé : il passe par ses points.
 
 ## 6. Ce que le système ne fait pas en v56
 
@@ -277,7 +293,7 @@ Fait autrement que prévu : **pas de ports déclarés par les objets du kit**, m
 - **L'outil n'a rien à demander** : à chaque enregistrement d'un tube (fin du tracé, point glissé, inséré ou retiré, changement de la barre), chaque point posé sur la face d'un objet mobile y est attaché (`attachFor`). Les murs, sols, plafonds et autres structures du plan ne bougent pas : pas d'attache.
 - **Dans le même commit** que le déplacement de l'objet (`followTubes`, après le recalcul des lignes au sol) : un point attaché suit la position, l'angle et la taille de l'objet. Sur un objet agrandi, il garde sa part de la face et sa distance à elle ; tourné d'un quart de tour, il garde une face ; tourné librement, il la perd (plus de demi-tube). Une seule annulation défait les deux.
 - Un objet supprimé libère ses points : ils restent où ils sont.
-- **Limites** : seuls les points attachés bougent, les autres restent ; un tuyau peut alors avoir un segment oblique. Un objet tourné en échangeant ses dimensions au lieu de son angle n'est pas suivi correctement.
+- **Limites** : seuls les points attachés bougent, les autres restent ; depuis le lot T6, un tuyau, une gaine ou une canalisation retrouve ses angles droits (§ 5.7), un câble nu passe toujours par ses points. Un objet tourné en échangeant ses dimensions au lieu de son angle n'est pas suivi correctement.
 - **Mesuré** : jeu inchangé (401,6 ko gz) ; schéma des tracés 1,35 → 1,49 ko gz ; Studio 88,3 → 89,0 ko gz.
 
 ### 8.2 Câbles de signal (v59, lot T3b)
@@ -340,6 +356,7 @@ Fait autrement que prévu : **pas de ports déclarés par les objets du kit**, m
 | **T3c** ✅ | Tuyaux solides (v61, § 8.3) : une boîte par partie droite, rangées dans la salle, lues par le jeu | Unitaires (6) : boîtes d'un coude, d'une partie en biais, plafond de 64, mise à jour et boîtes périmées, schéma du jeu, le robot bute sur le tuyau solide et traverse le même en décor, plus d'avertissement ; navigateur : case « Solide », boîtes qui suivent le diamètre, retirées avec la case. **Mesuré** : jeu +0,1 ko gz, scène 828 triangles |
 | **T4** ✅ | Fenêtre « Tracés » et « Relier deux objets » (§ 5.6) ; premier tracé d'une salle dessiné aussitôt | Unitaires (10) : règles au sol (avec contournement), en hauteur, par le dessus, par le plafond, le long des murs (même mur, un coin, deux coins, objet collé au mur), contournement en hauteur, refus, chaque modèle valide ; navigateur : premier tube dans la démo Réveil, relier la cuve au bureau (tuyau et marquage), liste et suppression, fenêtre déplacée et gardée, eau le long des murs en chaîne puis entre deux murs face à face. **Mesuré** : jeu +0,1 ko gz, Studio +5,7 ko gz à la demande |
 | **T5** ✅ | Ressources (§ 11) : tubes et lignes sur le programme du décor ; tracés inchangés non reconstruits ; attaches retirées de l'export ; plans d'obstacles calculés une fois par liaison | Unitaire : l'export retire les attaches ; navigateur : la souris qui bouge sans changer le brouillon ne reconstruit rien, un brouillon qui change si. **Mesuré** : programmes compilés 21 → 19 (tubes) et 20 → 19 (lignes), soit autant qu'une salle sans tracé ; une image de souris dans l'éditeur 821 → 27 µs, 42 ko de moins envoyés au GPU |
+| **T6** ✅ | Tubes rigides redressés à angle droit après un point glissé ou un objet déplacé (§ 5.7) | Unitaires : `squareTube` (déjà droit, coudes, coude trop proche, points inutiles) ; un tuyau suit son objet et reste droit, un câble nu non ; navigateur : un point de tuyau glissé en biais, le tuyau reste à angle droit |
 
 ## 11. Ressources consommées (lot T5, 2026-12-08)
 
