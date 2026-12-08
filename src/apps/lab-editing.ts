@@ -219,7 +219,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   });
   // Right panel: settings of the selection adapted to its type, or a summary of the room.
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, {
-    openLevel: () => void openLevel(), openTerminal: id => void terminalsMode().then(page => page?.open(id)), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
+    openLevel: tab => void openLevel(tab), openTerminal: id => void terminalsMode().then(page => page?.open(id)), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
   });
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
   let dragged: string | undefined;

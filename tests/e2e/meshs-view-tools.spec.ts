@@ -94,7 +94,7 @@ test('Meshs : déplacer, tourner, mettre à l’échelle au gizmo — un pas d�
   await drag(page, point, { x: point.x + point.dx * 80, y: point.y + point.dy * 80 });
   await expect.poll(async () => Number(await field(page, 'position-0').inputValue())).toBeGreaterThan(0.05);
   expect(Number(await field(page, 'position-1').inputValue())).toBeCloseTo(0.2, 5);
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(field(page, 'position-0')).toHaveValue('0');
 
   // « Tourner » (R): a quarter turn of the vertical ring, by steps of 15°.
@@ -112,7 +112,7 @@ test('Meshs : déplacer, tourner, mettre à l’échelle au gizmo — un pas d�
   expect(Number(await field(page, 'rotation-1').inputValue()) % 15).toBeCloseTo(0, 3);
 
   // « Échelle » (S): the X handle pulled outwards makes the box longer (turn undone: X is its own X).
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(field(page, 'rotation-1')).toHaveValue('0');
   await view.focus();
   await page.keyboard.press('f');
@@ -149,8 +149,8 @@ test('Meshs : en Configuration, l’outil « Pivot » déplace l’origine au gi
   expect((await at.textContent())!.split(' · ').slice(1)).toEqual(before.split(' · ').slice(1));
   await expect(size).toHaveText(sized);
   // One step of history for the drag.
-  await expect(page.locator('[data-mesh-undo]')).toHaveAttribute('title', /Déplacer le pivot/);
-  await page.locator('[data-mesh-undo]').click();
+  await expect(page.locator('[data-edit-undo]')).toHaveAttribute('title', /Déplacer le pivot/);
+  await page.locator('[data-edit-undo]').click();
   await expect(at).toHaveText(before);
 });
 

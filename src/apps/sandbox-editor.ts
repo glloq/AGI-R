@@ -125,6 +125,16 @@ export interface EditorHost {
  * paused; changes go through the room schema, then update the edit view in place (lighting
  * changes rebuild it). « Jouer » restarts the simulation from the edited document.
  */
+/** A history other than the room's, shown by the header's Annuler / Rétablir (an atelier's own document). */
+export interface HistoryOwner {
+  undo(): void;
+  redo(): void;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  readonly undoLabel?: string | undefined;
+  readonly redoLabel?: string | undefined;
+}
+
 export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle: HTMLButtonElement, host: EditorHost) {
   const panel = root.querySelector<HTMLElement>('[data-sandbox-editor]')!;
   const cameraBar = mountEditorCameraBar(stage, () => host.session(), () => draft);
@@ -195,10 +205,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** Drag along one scale handle: the selection grows or shrinks along X, Y or Z (or on all three). */
   let scaleDrag: { pointer: number; axis: Axis; t0: number; center: Vec3; box: { min: Vec3; size: Vec3 }; members: Map<string, { position: Vec3; size: Vec3 }>; factor: number } | undefined;
   /**
-   * What a click in the view does: only navigate (default), choose, move (arrows), turn (rings),
-   * scale (handles) or draw a floor line (docs/54, one click per anchor).
+   * What a click in the view does: only navigate, choose (default), move (arrows), turn (rings),
+   * scale (handles) or draw a floor line (docs/54, one click per anchor). With « Sélection », a
+   * click chooses and a drag still turns the view, even when it starts on an object.
    */
-  let tool: 'view' | 'select' | 'move' | 'rotate' | 'scale' | 'line' = 'view';
+  let tool: 'view' | 'select' | 'move' | 'rotate' | 'scale' | 'line' = 'select';
+  /** « Sélection »: the object under a press, chosen when the press ends without a drag. */
+  let pendingPick: { pointer: number; x: number; y: number; id: string; face: Face | undefined } | undefined;
   let hoverAxis: Axis | undefined;
   // Tool modes, top right of the view, from top to bottom.
   const toolBar = document.createElement('div');
@@ -251,6 +264,21 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   // Undo and redo sit in the page header.
   const undoButton = root.querySelector<HTMLButtonElement>('[data-edit-undo]')!;
   const redoButton = root.querySelector<HTMLButtonElement>('[data-edit-redo]')!;
+  /**
+   * An atelier with a document of its own (« Meshs » and its asset) takes the header's Annuler and
+   * Rétablir while it is open: one place for the history, whatever the atelier (docs/41 § 3.2).
+   */
+  let historyOwner: HistoryOwner | undefined;
+  function drawHistory() {
+    const undoable = historyOwner ? historyOwner.canUndo : past.length > 0;
+    const redoable = historyOwner ? historyOwner.canRedo : future.length > 0;
+    undoButton.disabled = !undoable;
+    redoButton.disabled = !redoable;
+    const undoLabel = historyOwner?.undoLabel;
+    const redoLabel = historyOwner?.redoLabel;
+    undoButton.title = undoLabel ? `Annuler : ${undoLabel} (Ctrl+Z)` : 'Annuler (Ctrl+Z)';
+    redoButton.title = redoLabel ? `Rétablir : ${redoLabel} (Ctrl+Y)` : 'Rétablir (Ctrl+Y)';
+  }
   // Pivot of the edit camera: shown while the camera moves, or never (kept in this browser).
   const pivotButton = tools<HTMLButtonElement>('[data-edit-pivot]');
   const syncPivot = () => {
@@ -415,8 +443,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (!control.closest('[data-object-settings], [data-reading-slot], [data-room-wiring], [data-connections]')) control.disabled = !current;
     }
     showSections(current);
-    undoButton.disabled = !past.length;
-    redoButton.disabled = !future.length;
+    drawHistory();
     showLinks();
     stage.querySelector('canvas')?.setAttribute('data-edit-selection', current?.id ?? '');
     stage.querySelector('canvas')?.setAttribute('data-edit-group', String(group().length));
@@ -976,16 +1003,24 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const picked = pickEntity({ entities: draft!.entities.filter(item => !hidden.has(item.id) && !locked.has(item.id) && !cut.has(item.id)).map(shown) }, origin as Vec3, direction as Vec3);
     const hit = picked && entity(picked.id);
     if (!hit || !picked) return;
-    event.stopPropagation();
-    event.preventDefault();
-    event.target.focus();
     if (event.shiftKey) {
+      event.stopPropagation();
+      event.preventDefault();
+      event.target.focus();
       // Shift+click adds to or removes from the selection; the last added becomes the active one.
       toggleInSelection(hit.id);
       return;
     }
     // The face under the pointer becomes the face shown in « Apparence ».
     const clicked = surfaceHit({ entities: [picked] }, origin as Vec3, direction as Vec3)?.face;
+    if (tool === 'select') {
+      // The view still turns from here: the object is chosen only if the press ends where it began.
+      pendingPick = { pointer: event.pointerId, x: event.clientX, y: event.clientY, id: hit.id, face: clicked };
+      return;
+    }
+    event.stopPropagation();
+    event.preventDefault();
+    event.target.focus();
     if (hit.id !== selected && !extra.has(hit.id)) {
       select(hit.id);
       chooseFace(clicked);
@@ -1149,6 +1184,17 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     } else showSelection();
   };
   stage.addEventListener('pointerup', event => endDrag(event, true), { capture: true, signal });
+  // « Sélection »: a press that did not turn the view (under 5 px) chooses the object under it.
+  stage.addEventListener('pointerup', event => {
+    const pick = pendingPick;
+    pendingPick = undefined;
+    if (!pick || pick.pointer !== event.pointerId || !editing() || tool !== 'select') return;
+    if (Math.hypot(event.clientX - pick.x, event.clientY - pick.y) > 5 || !entity(pick.id)) return;
+    if (pick.id !== selected && !extra.has(pick.id)) select(pick.id);
+    chooseFace(pick.face);
+    (event.target instanceof HTMLCanvasElement ? event.target : stage.querySelector('canvas'))?.focus();
+  }, { capture: true, signal });
+  stage.addEventListener('pointercancel', () => { pendingPick = undefined; }, { capture: true, signal });
   stage.addEventListener('pointercancel', event => endDrag(event, false), { capture: true, signal });
 
   // Diagnostic for tests and tooling: where the selection appears on screen.
@@ -1448,8 +1494,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   tools<HTMLButtonElement>('[data-edit-hide]').onclick = hideGroup;
   tools<HTMLButtonElement>('[data-edit-show-all]').onclick = showAll;
   tools<HTMLButtonElement>('[data-edit-pin]').onclick = pinSelection;
-  undoButton.onclick = () => travel(past, future);
-  redoButton.onclick = () => travel(future, past);
+  undoButton.onclick = () => { if (historyOwner) historyOwner.undo(); else travel(past, future); };
+  redoButton.onclick = () => { if (historyOwner) historyOwner.redo(); else travel(future, past); };
 
   return {
     /** The edited document while editing (Studio export uses it rather than the paused world). */
@@ -1487,6 +1533,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     /** Ctrl+Z / Ctrl+Y from a dialog that has the focus (level settings). */
     undo() { travel(past, future); },
     redo() { travel(future, past); },
+    /**
+     * Gives the header's Annuler / Rétablir to an atelier's own history while it is open (`undefined`:
+     * back to the room's). The owner calls `drawHistory` when its history changes.
+     */
+    setHistoryOwner(owner: HistoryOwner | undefined) { historyOwner = owner; drawHistory(); },
+    drawHistory() { drawHistory(); },
     /** Reloads the imported textures offered as materials (after an import or a deletion). */
     async refreshTextures() {
       const { listPictures } = await import('../loading/author-pictures');

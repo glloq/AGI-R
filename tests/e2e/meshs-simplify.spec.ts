@@ -29,7 +29,7 @@ test('Meshs : Simplifier une icosphère, annuler, écart trop serré', async ({ 
   expect(after).toBeLessThan(80);
   expect(after).toBeGreaterThanOrEqual(40);
 
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', '80');
 
   // Too tight: nothing moves that far, so nothing is done.

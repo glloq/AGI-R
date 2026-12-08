@@ -55,9 +55,9 @@ test('Meshs : créer, modeler, peindre, enregistrer, publier, réutiliser dans l
   await page.locator('[data-mesh-action="extrude"]').click();
   await expect(status(page)).toHaveAttribute('data-triangles', '20');
   // Undo / redo: one step each.
-  await page.locator('[data-mesh-undo]').click();
+  await page.locator('[data-edit-undo]').click();
   await expect(status(page)).toHaveAttribute('data-triangles', '12');
-  await page.locator('[data-mesh-redo]').click();
+  await page.locator('[data-edit-redo]').click();
   await expect(status(page)).toHaveAttribute('data-triangles', '20');
 
   // Paint the chosen face with an industrial colour.
@@ -106,7 +106,7 @@ test('Meshs : créer, modeler, peindre, enregistrer, publier, réutiliser dans l
   await expect(status(page)).toHaveAttribute('data-triangles', '20');
 
   // Back to « Construire »: the room as it was, the model in « Mes modèles ».
-  await page.locator('[data-mesh-close]').click();
+  await page.locator('[data-atelier-build]').click();
   await expect(page.locator('[data-mesh-dock]')).toBeHidden();
   await expect(ateliers.getByRole('button', { name: 'Construire' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.stage canvas[data-robot-model]')).toHaveAttribute('data-lent', 'false');
