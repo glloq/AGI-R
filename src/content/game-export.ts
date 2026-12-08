@@ -120,7 +120,7 @@ function withPlanForPlay(room: Room): Room {
     floorPlan: {
       version: plan.version, height: plan.height, wall: plan.wall,
       rooms: plan.rooms.map(({ id, label, x, z, width, depth, parts, floor, ceiling, walls }) => ({ id, label, x, z, width, depth, parts, floor, ceiling, walls })),
-      pillars: [], lamps: [], partitions: [], ducts: [], doors: [],
+      pillars: [], lamps: [], partitions: [], ducts: [], portals: [], doors: [],
     },
   } as Room;
 }

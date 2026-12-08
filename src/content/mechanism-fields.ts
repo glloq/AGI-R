@@ -88,6 +88,7 @@ export const mechanismFields: MechanismFields = {
   compare: { mode: custom('Comparateur'), value: custom('Comparateur'), max: custom('Comparateur'), values: custom('Comparateur'), tolerance: custom('Comparateur') },
   plate: {},
   zone: { duct: custom('Conduit de ventilation') },
+  teleport: { axis: custom('Téléportation'), direction: custom('Téléportation'), target: custom('Téléportation'), turn: custom('Téléportation') },
   'push-block': { weight: custom('Bloc à pousser'), step: custom('Bloc à pousser') },
   'weight-plate': { threshold: custom('Plaque de poids') },
   'facing-sensor': {
@@ -308,6 +309,7 @@ export const mechanismHints: Partial<Record<Mechanism['type'], string>> = {
   conveyor: 'Transporte ce qui est posé sur sa bande. Entrées : in (marche), reverse (sens inverse), speed (m/s). Sortie : quelque chose est sur la bande.',
   plate: 'Active tant que le robot ou un bloc est posé dessus.',
   zone: 'Volume invisible en jeu : actif tant que le robot est dedans.',
+  teleport: 'Générée par le plan entre deux conduits : R-01 qui la traverse continue dans l’autre conduit, sans que rien ne bouge à l’image. Se règle dans le plan (flèche).',
   lamp: 'S’allume quand son entrée est active.',
   articulated: 'Les pièces et animations du modèle importé suivent l’entrée oui/non « in » et le nombre « value ».',
   and: 'Active quand toutes ses entrées le sont. A et B comptent toujours ; C et D dès qu’elles sont reliées.',

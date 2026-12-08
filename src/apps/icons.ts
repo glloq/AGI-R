@@ -65,6 +65,7 @@ const paths = {
   floppy: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4"/><rect x="8" y="13" width="8" height="5"/>',
   /** Plan tools: a rectangle room, walls corner by corner, a pillar, a door, the styles. */
   roomRect: '<rect x="4" y="6" width="16" height="12" rx="1"/><path d="M4 6l2-2M20 18l-2 2" opacity=".5"/>',
+  portal: '<path d="M4 12h12"/><path d="M12 7l5 5-5 5"/><circle cx="19.5" cy="12" r="1.5"/><path d="M4 7v10"/>',
   duct: '<path d="M3 9h12v8h6M3 15h6V9"/><path d="M15 9v-2h6v10"/><path d="M5 12h2M11 12h2"/>',
   walls: '<path d="M4 20V8h7V4h9v16z"/><circle cx="4" cy="20" r="1.2"/><circle cx="4" cy="8" r="1.2"/><circle cx="11" cy="8" r="1.2"/><circle cx="11" cy="4" r="1.2"/>',
   pillar: '<rect x="9" y="4" width="6" height="16"/><path d="M6 4h12M6 20h12"/>',

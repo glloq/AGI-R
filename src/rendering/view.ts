@@ -38,6 +38,8 @@ import { BASE_FLOOR, groundAt, isSlope, STEP_HEIGHT, stairSteps, surfaceUnder } 
 
 /** Lab debug layers (colliders, lights, zones, optics): their module loads when one is first ticked. */
 type DebugModule = typeof import('./debug-layers');
+/** Volumes that only the editor shows: trigger zones and hidden teleports. */
+const volume = (entity: Entity) => entity.mechanism?.type === 'zone' || entity.mechanism?.type === 'teleport';
 const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
 import { TransformGizmo } from './transform-gizmo';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
@@ -622,7 +624,7 @@ export class View {
     for (const item of this.dynamic) {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
-      object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && !this.cutIds.has(entity.id) : entity.mechanism?.type !== 'zone' && world.visible(entity)) && item.shown !== false;
+      object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && !this.cutIds.has(entity.id) : !volume(entity) && world.visible(entity)) && item.shown !== false;
       // An animated visual is where its animation puts it (an entity being dragged in the editor comes first).
       let [x, y, z] = this.editable ? item.place ?? entity.position : item.place ?? world.position(entity);
       const dragged = this.editable ? this.previews.get(entity.id) : undefined;
@@ -1312,12 +1314,14 @@ export class View {
     const source = glb ?? packed;
     if (!source && isStatic(entity) && !this.editable && !this.animated.has(entity.id)) return false;
     this.bindingDirty = true;
-    if (entity.mechanism?.type === 'zone') {
-      // Trigger volumes are invisible in play; the editor shows a translucent box with its edges.
+    if (volume(entity)) {
+      // Trigger volumes and hidden teleports (PL-11) are invisible in play; the editor shows a
+      // translucent box with its edges (purple for a teleport).
+      const colour = entity.mechanism?.type === 'teleport' ? 0xc58cff : 0x4cd9ff;
       const geometry = new T.BoxGeometry(...entity.size);
       const edges = new T.EdgesGeometry(geometry);
-      const fill = new T.MeshBasicMaterial({ color: 0x4cd9ff, transparent: true, opacity: 0.12, depthWrite: false });
-      const line = new T.LineBasicMaterial({ color: 0x4cd9ff });
+      const fill = new T.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.12, depthWrite: false });
+      const line = new T.LineBasicMaterial({ color: colour });
       this.zoneResources.push(geometry, edges, fill, line);
       const zone = new T.Group();
       zone.name = entity.id;

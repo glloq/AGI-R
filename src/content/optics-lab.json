@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 63,
+  "schemaVersion": 64,
   "id": "optics-lab",
   "title": "Réflexion et détecteur",
   "spawn": [0,0,1.4],
