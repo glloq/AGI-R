@@ -1,4 +1,5 @@
 import { DOOR_LOOK_SPECS, doorLook, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
+import { ductEntities, ductFootprint, ductProblem, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
@@ -222,6 +223,14 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
     const problem = partitionProblem(plan, partition, segments);
     if (problem) problems.push(`Le mur intérieur ${index + 1} ${problem}`);
   });
+  const ductIds = new Set<string>();
+  plan.ducts.forEach((duct, index) => {
+    if (ductIds.has(duct.id)) problems.push(`Deux conduits portent l’identifiant « ${duct.id} ».`);
+    ductIds.add(duct.id);
+    const problem = ductProblem(duct, ductSurroundings(plan, segments));
+    if (problem) problems.push(`Le conduit ${index + 1} ${problem}`);
+    else if (plan.ducts.slice(0, index).some(other => ductFootprint(other).some(a => ductFootprint(duct).some(b => overlaps(a, b))))) problems.push(`Le conduit ${index + 1} croise un autre conduit.`);
+  });
   const lampIds = new Set<string>();
   plan.lamps.forEach((lamp, index) => {
     if (lampIds.has(lamp.id)) problems.push(`Deux lampes portent l’identifiant « ${lamp.id} ».`);
@@ -244,6 +253,19 @@ const hasLintel = (plan: FloorPlan, door: PlanDoor) => door.kind !== 'arch' && d
 /** Whether an opening has a leaf that opens on a signal. */
 const hasLeaf = isLeaf;
 
+/** What the ducts of a plan need to know of it (floor-plan-ducts.ts does not import this module). */
+export function ductSurroundings(plan: FloorPlan, segments: readonly Segment[] = planSegments(plan)): DuctSurroundings {
+  return {
+    inRoom: (x, z) => Boolean(roomAt(plan, x, z)),
+    walls: segments.map(item => ({ axis: item.axis, line: item.line, from: item.from, to: item.to, crawl: item.door?.kind === 'crawl' })),
+    thickness: plan.wall,
+    obstacles: [
+      ...plan.pillars.map(pillar => ({ x: pillar.x - pillar.size / 2, z: pillar.z - pillar.size / 2, width: pillar.size, depth: pillar.size })),
+      ...plan.partitions.flatMap(partition => partitionBoxes(plan, partition, segments)),
+    ],
+  };
+}
+
 function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const openings = segments.filter(item => item.kind === 'door');
   const lintels = openings.filter(item => hasLintel(plan, item.door!)).length;
@@ -251,7 +273,8 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const zones = plan.doors.filter(door => hasLeaf(door) && door.auto && !leadsNowhere(plan, door, segments)).length;
   const partitions = plan.partitions.reduce((sum, partition) => sum + partitionBoxes(plan, partition, segments).length, 0);
   return plan.rooms.reduce((sum, room) => sum + roomRects(room).length * 2, 0) + segments.filter(item => item.kind === 'wall').length + lintels + leaves +
-    plan.pillars.length + roomLights(plan).length + zones + partitions;
+    plan.pillars.length + roomLights(plan).length + zones + partitions +
+    (plan.ducts.length ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, ductSurroundings(plan, segments)).length, 0) : 0);
 }
 
 /** Whether two rectangles overlap (touching is not overlapping). */
@@ -545,6 +568,11 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
       color: colourOf(room?.walls ?? EXTERIOR, '#b9b4aa'),
       ...(shape.model ? { model: shape.model } : { surface: finishOf(room?.walls ?? EXTERIOR) }),
     } as Entity);
+  }
+  // Ventilation ducts (PL-10): walls, roof, hatches and the volume that keeps R-01 folded up.
+  if (plan.ducts.length) {
+    const around = ductSurroundings(plan, segments);
+    for (const duct of plan.ducts) entities.push(...ductEntities(duct, around));
   }
   entities.push(...roomLights(plan));
   // Doors that open as the robot comes: a trigger volume across the opening drives the leaf.

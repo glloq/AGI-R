@@ -180,8 +180,11 @@ const mechanisms = z.discriminatedUnion('type', [
     'Comparateur : une valeur (et un maximum pour « entre », une liste pour « l’un de »).'),
   z.refine(item => item.tolerance === undefined || item.mode === 'equal', 'Comparateur : la tolérance ne vaut que pour « égal à ».')),
   z.strictObject({ type: z.literal('plate') }),
-  /** Invisible trigger volume (shown in the editor only): active while the robot is inside. */
-  z.strictObject({ type: z.literal('zone') }),
+  /**
+   * Invisible trigger volume (shown in the editor only): active while the robot is inside. A
+   * duct's volume (`duct`, v63) also holds R-01 in the compact mode and the robot view.
+   */
+  z.strictObject({ type: z.literal('zone'), duct: z.optional(z.literal(true)) }),
   /**
    * Block pushed by the robot: by driving into it (it slides ahead), or by one step per press of E
    * (`step`, v39, ADR 0086: 2 to 10 cm; absent: 5 cm). `weight` is its logical mass on plates.
@@ -569,7 +572,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 62;
+export const ROOM_SCHEMA_VERSION = 63;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -655,6 +658,16 @@ export const floorPlanSchema = z.strictObject({
     id,
     points: z.array(z.tuple([coordinate, coordinate])).check(z.minLength(2), z.maxLength(16)),
   })).check(z.maxLength(32)), []),
+  /**
+   * Ventilation ducts (v63, docs/57 § 2.2): low tunnels on the floor, corner by corner, from room
+   * to room through low passages. Inside, R-01 is held in the compact mode and the robot view.
+   * Each end opens on its room, or is shut by a hatch that opens on a signal (`hatch`).
+   */
+  ducts: z._default(z.array(z.strictObject({
+    id,
+    points: z.array(z.tuple([coordinate, coordinate])).check(z.minLength(2), z.maxLength(16)),
+    hatch: z.optional(z.tuple([z.boolean(), z.boolean()])),
+  })).check(z.maxLength(8)), []),
   /** Light of the whole level: ambient level, and whether the generated lights cast shadows. */
   ambience: z.optional(z.strictObject({ level: z._default(num(0, 2), 0.9), shadows: z._default(z.boolean(), false) })),
   /**

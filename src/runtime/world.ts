@@ -233,6 +233,10 @@ export class World {
   });
   private readonly plates: Entity[];
   private readonly zones: Entity[];
+  /** Volumes of the ventilation ducts (PL-10): inside, R-01 is held in the compact mode. */
+  private readonly ductZones: Entity[];
+  /** In a duct: the mode R-01 takes back on leaving it; undefined outside. */
+  private ductReturn: RobotModeId | undefined;
   private readonly facingSensors: Entity[];
   private readonly lights: Entity[];
   private readonly lightSensors: Entity[];
@@ -441,6 +445,7 @@ export class World {
     }
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     this.zones = this.room.entities.filter(entity => entity.mechanism?.type === 'zone');
+    this.ductZones = this.zones.filter(entity => entity.mechanism?.type === 'zone' && entity.mechanism.duct);
     this.facingSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'facing-sensor');
     this.lights = this.room.entities.filter(entity => entity.mechanism?.type === 'light');
     this.lightSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'light-sensor');
@@ -812,6 +817,7 @@ export class World {
       ...(this.teeter > 0 || this.tip ? { balance: { teeter: this.teeter, ...(this.tip ? { tip: [...this.tip] as [number, number], tipTime: this.tipTime } : {}) } } : {}),
       elevators: this.elevators.state,
       body: this.body.state,
+      ...(this.ductReturn ? { duct: this.ductReturn } : {}),
       fall: this.fall,
       consoles: this.consoles.state,
       ...(this.slides.entities.length ? { photoProjectors: this.slides.state } : {}),
@@ -894,8 +900,11 @@ export class World {
     if (!this.speakers.restore(state.speakers)) return false;
     if (state.animations && !this.animation) return false;
     if (this.animation && !this.animation.restore(state.animations)) return false;
-    if (!this.robotModes.includes(state.body.mode ?? DEFAULT_ROBOT_MODE)) return false;
+    // In a duct the robot is compact even where the level does not allow it.
+    if (state.duct && (!this.ductZones.length || !this.robotModes.includes(state.duct) || state.body.mode !== 'compact')) return false;
+    if (!state.duct && !this.robotModes.includes(state.body.mode ?? DEFAULT_ROBOT_MODE)) return false;
     if (!this.body.restore(state.body)) return false;
+    this.ductReturn = state.duct;
     if (state.reactions && !this.reactions) return false;
     if (this.reactions && !this.reactions.restore(state.reactions)) return false;
     const isDisk = (id: string) => {
@@ -2220,7 +2229,8 @@ export class World {
    * Why the robot cannot take `mode` now (ADR 0092): `off`, the level does not allow it; `space`,
    * no room above the robot to rise into it. Undefined: it can (or already has it).
    */
-  modeRefusal(mode: RobotModeId): 'off' | 'space' | undefined {
+  modeRefusal(mode: RobotModeId): 'off' | 'space' | 'duct' | undefined {
+    if (this.ductReturn && mode !== this.body.mode) return 'duct';
     if (!this.robotModes.includes(mode)) return 'off';
     return this.fitsNeck(ROBOT_MODES[mode].neck.rest) ? undefined : 'space';
   }
@@ -2242,11 +2252,38 @@ export class World {
   private switchMode(mode: RobotModeId) {
     if (mode === this.body.mode) return this.robotModes.includes(mode);
     if (this.modeRefusal(mode)) return false;
+    this.takeMode(mode);
+    return true;
+  }
+
+  /** Whether R-01 is in a ventilation duct (PL-10): held compact, and shown in the robot view. */
+  get inDuct() {
+    return this.ductReturn !== undefined;
+  }
+
+  /**
+   * Ventilation ducts (PL-10, docs/57 § 2.2): entering one folds R-01 into the compact mode, even
+   * where the level does not allow it; leaving it gives back the mode it had, once it fits.
+   */
+  private followDuct() {
+    const inside = this.ductZones.some(zone => this.inZone(zone));
+    if (inside && !this.ductReturn) {
+      this.ductReturn = this.body.mode;
+      this.takeMode('compact');
+    } else if (!inside && this.ductReturn) {
+      const back = this.ductReturn;
+      if (!this.fitsNeck(ROBOT_MODES[back].neck.rest)) return;
+      this.ductReturn = undefined;
+      this.takeMode(back);
+    }
+  }
+
+  private takeMode(mode: RobotModeId) {
+    if (mode === this.body.mode) return;
     this.body.mode = mode;
     this.body.head = ROBOT_MODES[mode].neck.rest;
     this.body.aim = clampAimFor(mode, this.body.aim);
     this.changes++;
-    return true;
   }
 
   /** Raises or lowers the neck by one step; raising needs free space above the robot. */
@@ -2374,6 +2411,7 @@ export class World {
     this.riding = grounded && this.fall === 0 && still && Math.abs(rise) > 1e-6 ? Math.sign(rise) as 1 | -1 : 0;
     for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate));
     for (const zone of this.zones) this.commitOutput(zone.id, this.inZone(zone));
+    if (this.ductZones.length) this.followDuct();
     // Fixed projectors before the sensors their light may reach.
     for (const entity of this.slides.entities) this.commitOutput(entity.id, this.slideProjects(entity));
     const hidden = this.decals.filter(entity => entity.mechanism?.type === 'decal' && entity.mechanism.reveal !== 'always');

@@ -1,5 +1,6 @@
 import { checkFloorPlan, doorLook, doorPlacement, lampProblem, mayLeadNowhere, OPENING_DEFAULTS, partitionProblem, partitionRoom, planSegments, roomAt, roomRects, withRects, type DoorLook, type LampLook, type OpeningKind, type Segment } from './floor-plan';
 import { area, closePath, connected, cut, intersection, narrowest, polygonProblem, polygonRects, regions, subtractAll, touching, type Barrier, type Point, type Rect } from './plan-rects';
+import { DUCT } from './floor-plan-ducts';
 import { floorPlanSchema, type FloorPlan, type FloorPlanInput } from './room';
 
 /**
@@ -43,6 +44,8 @@ export type Stroke =
   | { readonly kind: 'partition'; readonly room: string; readonly axis: 'x' | 'z'; readonly at: number; readonly plan: FloorPlan; readonly id: string }
   | { readonly kind: 'opening'; readonly segment: Line; readonly plan: FloorPlan; readonly id: string; readonly note?: string }
   | { readonly kind: 'interior'; readonly points: readonly Point[]; readonly plan: FloorPlan; readonly id: string }
+  /** A ventilation duct (PL-10), with the low passages it needed where it crosses walls. */
+  | { readonly kind: 'duct'; readonly points: readonly Point[]; readonly plan: FloorPlan; readonly id: string; readonly passages: number }
   /** A wall drawn with the walls tool that closes part of a room off: the room becomes two or more (PL-9). */
   | { readonly kind: 'split'; readonly points: readonly Point[]; readonly room: string; readonly rooms: readonly string[]; readonly plan: FloorPlan; readonly id: string }
   | { readonly kind: 'invalid'; readonly reason: string; readonly rects?: readonly Rect[]; readonly segment?: Line; readonly points?: readonly Point[] }
@@ -341,4 +344,51 @@ export function interpretPolygon(input: FloorPlanInput, corners: readonly Point[
   const problem = polygonProblem(path);
   if (problem) return { kind: 'invalid', reason: problem };
   return newRoom(plan, polygonRects(path), options.model);
+}
+
+/**
+ * A ventilation duct from the corners clicked with the ducts tool (PL-10, docs/57 § 2.2): an
+ * open path along X or Z, inside rooms. Where it crosses a wall straight through, a low passage
+ * as wide as the duct is put in that wall (or one already there is used); corners repeated or in
+ * line are dropped. `hatches` shuts its ends (a leaf that opens on a signal).
+ */
+export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], hatches?: readonly [boolean, boolean]): Stroke {
+  const plan = floorPlanSchema.parse(input);
+  const points: Point[] = [];
+  for (const corner of corners) {
+    const last = points.at(-1);
+    if (last && Math.abs(last[0] - corner[0]) < EPS && Math.abs(last[1] - corner[1]) < EPS) continue;
+    const before = points.at(-2);
+    if (before && last && ((Math.abs(before[0] - last[0]) < EPS && Math.abs(last[0] - corner[0]) < EPS && (last[1] - before[1]) * (corner[1] - last[1]) > 0) ||
+      (Math.abs(before[1] - last[1]) < EPS && Math.abs(last[1] - corner[1]) < EPS && (last[0] - before[0]) * (corner[0] - last[0]) > 0))) points.pop();
+    points.push([round(corner[0]), round(corner[1])]);
+  }
+  if (points.length < 2) return { kind: 'invalid', reason: 'Conduit : cliquez au moins deux points.', points };
+  // The walls it crosses straight through: a low passage there, unless one already spans the duct.
+  const doors = [...plan.doors];
+  let passages = 0;
+  const segments = planSegments(plan);
+  for (const [index, to] of points.slice(1).entries()) {
+    const from = points[index]!;
+    const axis = Math.abs(from[1] - to[1]) < EPS ? 'x' : 'z';
+    const [a, b] = axis === 'x' ? [from[0], to[0]] : [from[1], to[1]];
+    const across = axis === 'x' ? from[1] : from[0];
+    const crossed = new Set<number>();
+    for (const segment of segments) {
+      if (segment.axis === axis || segment.line <= Math.min(a, b) + EPS || segment.line >= Math.max(a, b) - EPS) continue;
+      if (across < segment.from - EPS || across > segment.to + EPS || crossed.has(segment.line)) continue;
+      crossed.add(segment.line);
+      const spanned = segment.door?.kind === 'crawl' && segments.some(item => item.door === segment.door && item.from <= across - DUCT.width / 2 + EPS && item.to >= across + DUCT.width / 2 - EPS);
+      if (spanned) continue;
+      if (segment.door) return { kind: 'invalid', reason: 'Le conduit passerait par une ouverture qui n’est pas un passage bas.', points };
+      const at = segment.axis === 'x' ? { x: across, z: segment.line } : { x: segment.line, z: across };
+      doors.push({ id: nextId('porte', doors), ...at, kind: 'crawl', width: DUCT.width, height: DUCT.height, auto: true });
+      passages++;
+    }
+  }
+  const id = nextId('conduit', plan.ducts);
+  const duct = { id, points: points as [number, number][], ...(hatches?.some(Boolean) ? { hatch: [hatches[0], hatches[1]] as [boolean, boolean] } : {}) };
+  const result = attempt(() => ({ ...plan, doors, ducts: [...plan.ducts, duct] }));
+  if ('reason' in result) return { kind: 'invalid', reason: result.reason.replace(/^Le conduit \d+/, 'Le conduit'), points };
+  return { kind: 'duct', points, plan: result.plan, id, passages };
 }

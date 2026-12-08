@@ -55,6 +55,8 @@ export const worldSnapshotSchema = z.strictObject({
   push: z.optional(z.strictObject({ block: id, axis: z.union([z.literal(0), z.literal(2)]), velocity: finite })),
   /** Balance at an edge (ADR 0132): how far gone, and the way the robot tips off; absent: steady. */
   balance: z.optional(z.strictObject({ teeter: z.number().check(z.gte(0), z.lte(1)), tip: z.optional(z.tuple([finite, finite])), tipTime: z.optional(positive) })),
+  /** In a ventilation duct (PL-10): the mode R-01 takes back on leaving it; absent: not in a duct. */
+  duct: z.optional(z.enum(robotModeIds)),
   /** Added with the robot body; older snapshots restore the rest pose without battery. */
   fall: z._default(finite, 0),
   elevators: z._default(z.record(id, z.strictObject({
