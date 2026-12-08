@@ -39,7 +39,7 @@ import { facesWithoutUv, projectBox, projectCylinder, projectPlanar } from '../.
 export const meshModes = [
   { id: 'assemble', label: 'Assemblage', key: '1', hint: 'Ajouter, placer, grouper, dupliquer, fusionner des éléments' },
   { id: 'model', label: 'Modélisation', key: '2', hint: 'Faces et sommets : extruder, inset, supprimer, miroir, souder' },
-  { id: 'paint', label: 'Peinture', key: '3', hint: 'Couleurs par face ou par sommet, matériaux industriels' },
+  { id: 'paint', label: 'Apparence', key: '3', hint: 'Couleurs par face ou par sommet, zones (finition, lumineuse), rendu en jeu' },
   { id: 'uv', label: 'UV', key: '4', hint: 'Projections boîte, plane, cylindrique ; damier de contrôle' },
   { id: 'textures', label: 'Textures', key: '5', hint: 'Lot M08 : non disponible dans cette version' },
   { id: 'optimize', label: 'Optimisation', key: '6', hint: 'Diagnostic, budget, nettoyage, matériaux partagés' },
@@ -1927,6 +1927,22 @@ export class MeshEditorModel {
   }
 
   materialUses(index: number) { return materialUses(this.asset, index); }
+
+  /**
+   * Apparence (docs/59 § 5): the chosen faces become a zone of their own (a new material with the
+   * current colour, lit when `emissive`), in one step. The faces keep their painted colours.
+   */
+  newZone(emissive = false) {
+    const { faces } = this.needFacesSafe() ?? {};
+    if (!faces) return false;
+    const label = `${emissive ? 'Zone lumineuse' : 'Zone'} ${this.asset.materials.length + 1}`;
+    return this.apply(emissive ? 'Zone lumineuse' : 'Nouvelle zone', asset => {
+      const made = addMaterial(asset, { label, color: this.color, roughness: emissive ? 0.4 : 0.7, metalness: emissive ? 0 : 0.1, ...(emissive ? { emissive: this.color } : {}) });
+      const next = editMesh(made.asset, this.needMesh(), mesh => setMaterial(mesh, faces, made.index));
+      this.material = made.index;
+      return { asset: next, select: this.selection, message: `${faces.length} face(s) dans « ${label} »${emissive ? ', lumineuse en jeu' : ''}.` };
+    });
+  }
 
   // ——— UV ———
 

@@ -1,5 +1,14 @@
 # État du prototype AGI-R
 
+## Lot MR-3 : Apparence de l'atelier Meshs (2026-12-08)
+
+Branche `claude/project-thread-4ocmgm`. [docs/59 § 6](59-onglet-meshs.md).
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
+
+- « Peinture » devient « Apparence » ; « Matériaux industriels » quitte la bibliothèque et devient les styles d'une zone ; zones (finition, lumineuse, deux faces), faces choisies → nouvelle zone ou zone lumineuse, encart « En jeu ».
+- **Vérifications** : typecheck, lint, tests unitaires Meshs ; navigateur ciblé : `meshs-apparence`, `meshs-paint`, `meshs-atelier` (11 tests) réussis.
+
 ## Lot MR-2 : accueil, type, pièces en onglet, « cet objet seul / tous » (2026-12-08)
 
 Branche `claude/project-thread-4ocmgm`. [docs/59 § 4](59-onglet-meshs.md).

@@ -66,3 +66,24 @@ describe('pièce d’assemblage dans un onglet', () => {
     expect(levelObjects({ entities }).map(entity => entity.id)).toEqual(['a']);
   });
 });
+
+describe('Apparence : zones', () => {
+  test('les faces choisies deviennent une zone, lumineuse ou non, en une étape', () => {
+    const model = editor();
+    model.addPrimitive('box');
+    const id = model.selection.active!;
+    model.setMode('paint');
+    const faces = meshOf(model.asset, model.asset.nodes[0]!)!.faces.map(face => face.id);
+    model.selectElements(id, faces.slice(0, 2), []);
+    model.color = 0x5ee07a;
+    expect(model.newZone(true)).toBe(true);
+    expect(model.asset.materials).toHaveLength(2);
+    expect(model.asset.materials[1]!.emissive).toBe(0x5ee07a);
+    const mesh = meshOf(model.asset, model.asset.nodes[0]!)!;
+    expect(mesh.faces.filter(face => face.material === 1).map(face => face.id)).toEqual(faces.slice(0, 2));
+    model.undo();
+    expect(model.asset.materials).toHaveLength(1);
+    model.select([]);
+    expect(model.newZone()).toBe(false);
+  });
+});

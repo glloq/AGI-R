@@ -209,3 +209,6 @@
 /* Kind of the edited asset, at the start of the mode bar (docs/59 § 4.2). */
 .mesh-modes .mesh-kind-badge { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; padding-right: 8px; border-right: 1px solid var(--line); white-space: nowrap; color: #d3dfe6; }
 .mesh-header [data-mesh-apply-piece] { border-color: #8fc7ff; color: #8fc7ff; }
+/* Apparence (docs/59 § 5): zones of the asset. */
+.mesh-stack { display: contents; }
+.mesh-fine > summary { cursor: pointer; color: var(--muted); font-size: .74rem; }

@@ -1,6 +1,6 @@
 import { kitAssetIds, type KitAssetId } from '../../content/asset-kit';
 import { kitAssets } from '../../content/kit-catalog';
-import { industrialPalette, type AssetNode } from '../../content/mesh-asset';
+import type { AssetNode } from '../../content/mesh-asset';
 import { primitiveDefaults, primitives, type PrimitiveId } from '../../geometry/primitives';
 import type { StoredModel } from '../../loading/model-store';
 import { describeError } from '../../content/validation-messages';
@@ -10,8 +10,8 @@ import type { AssetLibrary } from './persistence';
 
 /**
  * Left column of the Meshs atelier (docs/53 § 5.1–5.2): the library (primitives with their
- * parameters, profiles, mechanical parts, the AGI-R kit, « Mes créations », imported models,
- * industrial materials), searchable, above the tree of the asset's elements.
+ * parameters, profiles, mechanical parts, the AGI-R kit, « Mes créations », imported models),
+ * searchable (industrial colours are styles of a zone: Apparence, docs/59 § 5), above the tree of the asset's elements.
  */
 export interface LibraryActions {
   open(id: string): Promise<void>;
@@ -130,16 +130,6 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       const row = item(stored.label, () => void actions.editModel(stored), `Modifier une copie éditable de « ${stored.label} » (le modèle d’origine ne change pas)`, { meshModel: stored.id });
       return row;
     });
-    const swatches = industrialPalette.map(entry => {
-      const swatch = button('', () => {
-        model.color = entry.color;
-        model.report(`Couleur : ${entry.label}.`);
-      }, `${entry.label} (rugosité ${entry.roughness}, métal ${entry.metalness})`, { meshSwatch: hex(entry.color) });
-      swatch.className = 'mesh-swatch';
-      swatch.style.background = hex(entry.color);
-      swatch.dataset.search = entry.label;
-      return swatch;
-    });
     const primitivesSection = section('primitives', 'Primitives', primitiveItems('primitives'));
     for (const control of primitivesSection.querySelectorAll<HTMLButtonElement>('[data-mesh-primitive]')) {
       control.ondblclick = () => model.addPrimitive(control.dataset.meshPrimitive as PrimitiveId);
@@ -151,7 +141,6 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       section('kit', 'Kit AGI-R', kit),
       section('mine', 'Mes créations', mine),
       section('models', 'Modèles importés', imported),
-      section('materials', 'Matériaux industriels', [h('div', { className: 'mesh-swatches' }, ...swatches)], swatches.length),
     );
     if (chosen) drawParams();
   }

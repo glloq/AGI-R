@@ -18,7 +18,7 @@ Date : 2026-12-08. Branche `claude/project-thread-4ocmgm`. Suite de docs/53 (ate
 | --- | --- | --- |
 | MR-1 | Onglets d'assets (limite 6, onglets inactifs allégés), boîte de confirmation de l'atelier, icône de type dans chaque onglet | fait (§ 3) |
 | MR-2 | Écran d'accueil, type affiché dans la barre des modes, pièce d'un assemblage dans son onglet, choix « cet objet seul / tous » depuis le niveau | fait (§ 4) |
-| MR-3 | Apparence : « Matériaux industriels » quitte la bibliothèque ; style, couleurs, lumière et ombre de l'asset ; couleur par faces dans la vue ; zones lumineuses | à faire |
+| MR-3 | Apparence : « Matériaux industriels » quitte la bibliothèque ; zones (finition, styles industriels, lumineuse, deux faces) ; faces choisies → zone ; ce que le jeu dessine | fait (§ 6) |
 | MR-4 | Bibliothèque : catégories, recherche unique, récents | à faire |
 | MR-5 | Coût de l'asset : poids, appels, mémoire, selon le type visé ; barre de ressources de l'en-tête | à faire |
 
@@ -57,6 +57,17 @@ Dans « Éléments », **✎** sur une pièce d'un assemblage (deux pièces visi
 
 Tests : `tests/mesh-editor-pieces.test.ts` (3 : pièce seule et retour, refus, objets de l'accueil) ; navigateur `tests/e2e/meshs-accueil.spec.ts` (accueil, assemblage, ✎, Rendre à l'assemblage, une annulation ; « Tous » puis « Cet objet seul » sur les chaises de « Bureaux », niveau exporté vérifié).
 
+## 6. MR-3 — Apparence
+
+- Le mode **Peinture** s'appelle **Apparence** (même touche 3, mêmes outils de vue : pinceau, remplir, pipette, pastilles du niveau).
+- **« Matériaux industriels » quitte la bibliothèque** : ce n'était pas un asset. Les 15 teintes deviennent les **styles industriels d'une zone** (couleur et finition ensemble).
+- Une **zone** est un matériau de l'asset, présenté pour ce qu'il fait en jeu : nom, couleur, **finition** (Mat, Satiné, Brillant, Métal brossé, Métal poli, Caoutchouc, ou « Sur mesure »), styles industriels, **Lumineuse** (brille selon l'état de l'objet), **Deux faces** (plaque fine, grillage), réglages fins (rugosité, métal) repliés ; Affecter, Choisir ses faces, Supprimer.
+- **Faces choisies** dans la vue (clic, rectangle, « Même couleur ») : « Nouvelle zone » ou « Zone lumineuse » en font une zone à la couleur courante, en une étape (`model.newZone`).
+- **En jeu** : appels de dessin, zones lumineuses, zones à deux faces ; l'affichage « Solide » montre couleurs et finitions du jeu ; l'ombre portée reste réglée par objet dans Construire.
+- Schéma inchangé (les zones sont les matériaux `agi-r-mesh-asset` existants).
+
+Tests : `tests/mesh-editor-pieces.test.ts` (zone lumineuse en une étape, refus sans faces) ; navigateur `meshs-apparence.spec.ts` ; `meshs-atelier.spec.ts` (peint avec une pastille du niveau au lieu de la section retirée) et `meshs-paint.spec.ts` réussis.
+
 ## 5. Questions de retour (MR-1)
 
 1. **Six onglets** au plus : assez, ou trop pour un vieux PC ?
@@ -70,3 +81,9 @@ Tests : `tests/mesh-editor-pieces.test.ts` (3 : pièce seule et retour, refus, o
 2. Faut-il **masquer des modes selon le type** ? Proposition : pièce sans « Assemblage » (sauf pour ajouter une pièce, qui la fait passer assemblage), assemblage sans « Modélisation » ni « UV » (on passe par ✎), mécanisme avec un mode « Mouvement » à part (pièces mobiles et clips, aujourd'hui dans Configuration).
 3. « Cet objet seul » est proposé en premier. Le bon choix par défaut ?
 4. Une pièce modifiée dans son onglet ne revient qu'avec « Rendre à l'assemblage ». Préférez-vous qu'elle revienne toute seule à chaque modification ?
+
+## 8. Questions de retour (MR-3)
+
+1. « Peinture » renommé « Apparence » : d'accord ?
+2. Les six finitions (Mat, Satiné, Brillant, Métal brossé, Métal poli, Caoutchouc) suffisent-elles ? Il faudrait d'autres caractéristiques de zone (verre transparent, zone qui clignote, zone « signal » liée à l'état) ?
+3. L'ombre portée reste un réglage de l'objet dans Construire. Voulez-vous un réglage par défaut porté par l'asset ?
