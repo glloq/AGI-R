@@ -523,7 +523,8 @@ function toV62(input: Record<string, unknown>) {
 
 /**
  * v62 → v63 (docs/57 § 2.2, lot PL-10): a floor plan may hold ventilation ducts (`ducts`), and a
- * zone may be a duct's volume (`duct`). New and optional: the document is unchanged.
+ * zone may be a duct's volume (`duct`); an opening may be 30 cm high (a duct's low passage, 34 cm).
+ * New and optional, or less strict: the document is unchanged.
  */
 function toV63(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 63 };

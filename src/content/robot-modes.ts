@@ -48,7 +48,6 @@ export function startRobotMode(settings?: RobotModes): RobotModeId {
 }
 
 /** Why the robot did not take `mode`, as the status line says it. */
-export function robotModeRefusal(mode: RobotModeId, why: 'off' | 'space' | 'duct') {
-  if (why === 'duct') return `${robotModeLabels[mode]} : impossible dans un conduit`;
+export function robotModeRefusal(mode: RobotModeId, why: 'off' | 'space') {
   return why === 'off' ? `${robotModeLabels[mode]} : interdit dans cette salle` : `${robotModeLabels[mode]} : pas la place de se redresser ici`;
 }

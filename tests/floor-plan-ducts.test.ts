@@ -49,8 +49,8 @@ describe('conduits de ventilation (PL-10)', () => {
     const zone = duct.find(item => item.mechanism?.type === 'zone')!;
     expect(zone.mechanism).toEqual({ type: 'zone', duct: true });
     expect(zone.solid).toBe(false);
-    expect(box(zone).min[0]).toBeCloseTo(1 - 0.25, 6);
-    expect(box(zone).max[0]).toBeCloseTo(5 + 0.25, 6);
+    expect(box(zone).min[0]).toBeCloseTo(1, 6);
+    expect(box(zone).max[0]).toBeCloseTo(5, 6);
     expect(roomSchema.parse(floorPlanRoom(plan, 'conduit', 'Conduit')).floorPlan!.ducts).toHaveLength(1);
   });
 
@@ -76,32 +76,36 @@ describe('conduits de ventilation (PL-10)', () => {
   it('une trappe à un bout : un battant qui monte sur un signal, sans volume d’approche', () => {
     const entities = floorPlanEntities(twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]], hatch: [true, false] }]));
     const hatch = entities.find(item => item.id === 'plan-duct-c1-hatch-1')!;
-    expect(hatch.mechanism).toEqual({ type: 'door', travel: [0, 0.475, 0] });
+    expect(hatch.mechanism).toEqual({ type: 'door', travel: [0, 0.323, 0] });
     expect(hatch.position).toEqual([1, DUCT.height / 2, 1.5]);
     expect(entities.some(item => item.id === 'plan-duct-c1-hatch-2')).toBe(false);
   });
 
-  it('dans le conduit R-01 passe en compact, même si la salle ne l’autorise pas, et reprend son mode en sortant', () => {
-    const room = floorPlanRoom(twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]] }]), 'conduit', 'Conduit');
-    const world = new World(room);
-    expect(world.body.mode).toBe('tall');
-    world.player[0] = 2;
-    world.player[2] = 1.5;
-    world.step(0, 0, 1 / 30);
-    expect(world.inDuct).toBe(true);
-    expect(world.body.mode).toBe('compact');
-    expect(world.modeRefusal('tall')).toBe('duct');
-    // A snapshot inside the duct restores the duct.
-    const snapshot = world.snapshot();
-    expect(snapshot.duct).toBe('tall');
-    const again = World.restore(room, snapshot);
-    expect(again?.inDuct).toBe(true);
-    expect(again?.body.mode).toBe('compact');
-    world.player[0] = -1;
-    world.player[2] = -1;
-    world.step(0, 0, 1 / 30);
-    expect(world.inDuct).toBe(false);
-    expect(world.body.mode).toBe('tall');
+  it('le conduit est trop bas pour R-01 debout : il y entre replié (compact), et en ressort replié', () => {
+    const base = floorPlanRoom(twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]] }]), 'conduit', 'Conduit');
+    const room = roomSchema.parse({ ...base, settings: { ...base.settings, robotModes: { allowed: ['compact', 'tall'], start: 'tall' } } });
+    // Standing up, in front of the mouth (x = 1), facing it: the roof stops it.
+    const standing = new World(room);
+    standing.player[0] = 0.5;
+    standing.player[2] = 1.5;
+    const east = -Math.PI / 2;
+    (standing as unknown as { heading: number }).heading = east;
+    for (let i = 0; i < 60; i++) standing.step(1, 0, 1 / 30);
+    expect(standing.player[0]).toBeLessThan(1 - 0.1);
+    expect(standing.inDuct).toBe(false);
+    // Folded up: it goes in, the view is held, it cannot stand up inside.
+    const folded = new World(room);
+    folded.player[0] = 0.5;
+    folded.player[2] = 1.5;
+    (folded as unknown as { heading: number }).heading = east;
+    expect(folded.apply({ type: 'mode', mode: 'compact' })).toBe(true);
+    for (let i = 0; i < 30 && !folded.inDuct; i++) folded.step(1, 0, 1 / 30);
+    expect(folded.inDuct).toBe(true);
+    expect(folded.modeRefusal('tall')).toBe('space');
+    for (let i = 0; i < 240 && folded.player[0] < 5.6; i++) folded.step(1, 0, 1 / 30);
+    expect(folded.player[0]).toBeGreaterThan(5.4);
+    expect(folded.inDuct).toBe(false);
+    expect(folded.body.mode).toBe('compact');
   });
 
   it('l’outil Conduits pose un passage bas là où le conduit traverse un mur', () => {

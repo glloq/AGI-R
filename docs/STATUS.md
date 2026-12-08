@@ -1,5 +1,22 @@
 # État du prototype AGI-R
 
+## Plan 2D : conduits de ventilation (lot PL-10, schéma v63, ADR 0139) et découpe avec les murs intérieurs (PL-9b) (2026-12-08)
+
+Branche `claude/project-thread-hjje55`, base `main` `2591c40` (PL-9) puis `a30ab78`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.2 et § 4 (réponses du concepteur du 2026-12-08).
+
+**État : implémenté, testé (unitaire et navigateur), mesuré en rendu logiciel. Non qualifié sur matériel.**
+
+- **Schéma v63** (`content/room.ts`, `toV63` sans changement du document) : `floorPlan.ducts` (chemin de 2 à 16 points, trappes aux bouts), `zone.duct`, ouverture de 30 cm de haut au moins (au lieu de 40). Les 18 salles JSON passent en v63, le paquet du jeu est régénéré.
+- **Conduits** (`content/floor-plan-ducts.ts`, pur, sans import de `floor-plan.ts`) : validation (côtés suivant X ou Z, dans les pièces, mur traversé seulement par un passage bas qui couvre la largeur, ni pilier, ni mur intérieur, ni autre conduit), génération (deux parois et un toit par côté, coupés dans l'épaisseur des murs traversés), trappe (battant qui monte sur un signal, câblable), volume `zone` + `duct`. Intérieur 60 × 34 cm : **trop bas pour R-01 debout** (38 cm), assez haut replié (28 cm). « Appliquer » garde le volume et ce qui est câblé à la trappe.
+- **Jeu** : `World.inDuct` (les volumes `duct`) ; la session tient la vue robot dedans (Q et Échap sans effet) et rend la vue d'avant à la sortie. Le mode n'est jamais imposé : le joueur se replie (M) pour entrer et se redresse quand il veut (décision du concepteur).
+- **Plan** : outil **Conduits** (D), un clic par angle, Entrée ; un passage bas est posé là où le tracé traverse un mur ; barre du conduit (trappes au départ et à l'arrivée, supprimer) ; bande verte sous les parois.
+- **PL-9b** : la pièce coupée s'appelle « Pièce N » (aussi pour la cloison droite) ; les murs intérieurs de la pièce comptent comme bords, et ce qui d'eux sépare désormais deux pièces est retiré (le reste demeure en murs intérieurs). `partitionRoom` regarde à côté d'un mur posé sur la jointure de deux rectangles d'une pièce.
+- **Scène** `?scene=conduit` (« Plan : conduit de ventilation ») : hall, local accessible par le seul conduit, trappe ouverte par un interrupteur, objectif dans l'ordre.
+- **Budget du jeu** : 411,1 ko gz, plafond porté à 412 ko ([ADR 0139](adr/0139-plafond-du-jeu-conduits.md)).
+- **Mesure** (SwiftShader, 1280 × 720, Playwright, NON QUALIFIÉ) : vue robot dans le conduit en mouvement, **19,7 images/s** (plafond 20), 16 à 22 appels de dessin ; vue robot dans le hall en rotation, 19,3 à 19,6 images/s.
+- **Vérifications** : voir l'entrée de fusion qui suit ce lot (suite complète avant fusion). Ciblé pendant le travail : `tests/floor-plan-ducts.test.ts` (8), `tests/floor-plan-split.test.ts` (8), `plan-editor`, `presentation` (les parois basses d'un conduit sont exclues de la règle « aucun mur à mi-hauteur ») ; navigateur `floor-plan-ducts.spec.ts` (2) et `floor-plan-interior.spec.ts` (2).
+- **Limites** : la trappe monte à travers le toit du conduit ; conduits au sol seulement (en hauteur avec les niveaux, PL-5) ; une salle à conduits doit autoriser le mode compact, ce que le plan ne vérifie pas encore.
+
 ## Plan 2D : un mur qui ferme une partie d'une pièce la coupe en deux pièces (lot PL-9, docs/57) (2026-12-08)
 
 Branche `claude/project-thread-hjje55`, base `main` `04b2c7a`, puis fusion de `main` (`a30ab78`, barre d'ateliers AT-22). Étude et découpage du chantier plan 2D : [docs/57](57-refonte-plan-2d.md) (conduits de ventilation PL-10, réglages du plan en 3D PL-12, téléportation invisible PL-11, barre groupée PL-13).

@@ -1,6 +1,6 @@
 // Plan d'étage : conduits de ventilation (PL-10, docs/57 § 2.2). Tracés avec l'outil Conduits
-// (passage bas posé tout seul, trappe au choix) ; joués : dans le conduit R-01 est replié et vu
-// par ses yeux, il se redresse et retrouve la vue d'avant en sortant.
+// (passage bas posé tout seul, trappe au choix) ; joués : trop bas pour R-01 debout, il y entre
+// replié (M) et vu par ses yeux ; en sortant la vue d'avant revient, il reste replié.
 import { expect, test, type Page } from '@playwright/test';
 import { faceTowards, goTo, robotPosition, untilPlayable } from './helpers';
 
@@ -55,7 +55,7 @@ test('plan : un conduit tracé avec l’outil Conduits, une trappe au départ', 
   expect(ids).toContain('plan-duct-conduit-1-zone-1');
 });
 
-test('conduit joué : R-01 replié et vu par ses yeux dedans, redressé et rendu à sa vue en sortant', async ({ page }) => {
+test('conduit joué : R-01 debout bute, replié il entre et voit par ses yeux, la vue revient en sortant', async ({ page }) => {
   test.setTimeout(process.env.CI ? 240_000 : 120_000);
   await page.clock.install({ time: new Date('2026-12-08T12:00:00Z') });
   await page.goto('./?page=studio&scene=conduit');
@@ -71,9 +71,20 @@ test('conduit joué : R-01 replié et vu par ses yeux dedans, redressé et rendu
   await faceTowards(page, 1.5, 4, 'Ouvre la trappe du conduit');
   await page.keyboard.press('e');
   await page.clock.runFor(1500);
-  // Into the duct, straight ahead (−z) from in front of its mouth.
+  // Standing up, the duct's roof stops R-01 at the mouth (z = 3).
   await goTo(page, 0, 3.8);
   await faceTowards(page, 0, 0);
+  await page.keyboard.down('w');
+  try {
+    await page.clock.runFor(2500);
+  } finally {
+    await page.keyboard.up('w');
+  }
+  expect((await robotPosition(page)).z).toBeGreaterThan(3);
+  await expect(view).toHaveAttribute('data-view-mode', 'orbit');
+  // M: folded up (compact), it goes in.
+  await page.keyboard.press('m');
+  await attribute('data-head-height').toBe('-0.10');
   await page.keyboard.down('w');
   try {
     for (let elapsed = 0; elapsed < 6000 && (await robotPosition(page)).z > 2; elapsed += 50) await page.clock.runFor(50);
@@ -82,8 +93,7 @@ test('conduit joué : R-01 replié et vu par ses yeux dedans, redressé et rendu
   }
   expect((await robotPosition(page)).z).toBeLessThan(2.2);
   await attribute('data-view-mode').toBe('robot');
-  await attribute('data-head-height').toBe('-0.10');
-  // Neither the view nor the mode can be changed inside.
+  // The view cannot be left inside.
   await page.keyboard.press('KeyQ');
   await page.clock.runFor(300);
   await expect(view).toHaveAttribute('data-view-mode', 'robot');
@@ -98,5 +108,6 @@ test('conduit joué : R-01 replié et vu par ses yeux dedans, redressé et rendu
   await page.clock.runFor(500);
   expect((await robotPosition(page)).z).toBeLessThan(-2.6);
   await attribute('data-view-mode').toBe('orbit');
-  await attribute('data-head-height').toBe('0.00');
+  // Still folded up: the player stands it up when they want.
+  await expect(view).toHaveAttribute('data-head-height', '-0.10');
 });

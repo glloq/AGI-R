@@ -182,7 +182,7 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('plate') }),
   /**
    * Invisible trigger volume (shown in the editor only): active while the robot is inside. A
-   * duct's volume (`duct`, v63) also holds R-01 in the compact mode and the robot view.
+   * duct's volume (`duct`, v63) also holds the robot view.
    */
   z.strictObject({ type: z.literal('zone'), duct: z.optional(z.literal(true)) }),
   /**
@@ -660,7 +660,8 @@ export const floorPlanSchema = z.strictObject({
   })).check(z.maxLength(32)), []),
   /**
    * Ventilation ducts (v63, docs/57 § 2.2): low tunnels on the floor, corner by corner, from room
-   * to room through low passages. Inside, R-01 is held in the compact mode and the robot view.
+   * to room through low passages, too low for R-01 standing (the player folds it up). Inside, the
+   * view is R-01's own.
    * Each end opens on its room, or is shut by a hatch that opens on a signal (`hatch`).
    */
   ducts: z._default(z.array(z.strictObject({
@@ -678,7 +679,7 @@ export const floorPlanSchema = z.strictObject({
   doors: z.array(z.strictObject({
     id, x: coordinate, z: coordinate,
     kind: z._default(z.enum(['passage', 'door', 'sliding', 'arch', 'crawl']), 'passage'),
-    width: z._default(num(0.4, 8), 0.9), height: z._default(num(0.4, 7.5), 2.1),
+    width: z._default(num(0.4, 8), 0.9), height: z._default(num(0.3, 7.5), 2.1),
     /** A door or sliding door opens by itself while the robot is near (true) or on a signal. */
     auto: z._default(z.boolean(), true),
     /** Look of the leaf (door, sliding door) or of the flap that shuts a low passage leading nowhere. */

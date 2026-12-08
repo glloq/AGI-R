@@ -291,7 +291,9 @@ function partitionSides(partition: Pick<PlanPartition, 'points'>) {
 /** The room an interior wall stands in: the room around the middle of its first side. */
 export function partitionRoom(plan: Pick<FloorPlan, 'rooms'>, partition: Pick<PlanPartition, 'points'>) {
   const [a, b] = partition.points as [[number, number], [number, number]];
-  return roomAt(plan, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+  const [x, z] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  // On the seam of two rectangles of one room: just beside it.
+  return roomAt(plan, x, z) ?? [[0.01, 0], [-0.01, 0], [0, 0.01], [0, -0.01]].map(([dx, dz]) => roomAt(plan, x + dx!, z + dz!)).find(Boolean);
 }
 
 /**

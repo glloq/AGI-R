@@ -5,17 +5,18 @@ import type { Entity, FloorPlan } from './room';
  * Ventilation ducts of the floor plan (PL-10, docs/57 § 2.2), pure: a low tunnel on the floor,
  * drawn corner by corner along X or Z, that goes from room to room through low passages. This
  * module checks a duct and builds it (two side walls and a roof, as boxes), with the volume that
- * holds R-01 in the compact mode and the robot view inside, and the hatches that shut its ends.
+ * holds the robot view inside, and the hatches that shut its ends.
  * It knows nothing of rooms: floor-plan.ts gives it what it needs (no import cycle).
  */
 
 export type PlanDuct = FloorPlan['ducts'][number];
 type Side = { readonly from: Point; readonly to: Point; readonly axis: 'x' | 'z' };
 
-/** Inside of a duct (m): wide and high enough for R-01 in the compact mode. */
-export const DUCT = { width: 0.6, height: 0.5, shell: 0.05 } as const;
-/** How far before its mouth a duct's volume starts (m): R-01 folds up before it enters. */
-const LEAD = 0.25;
+/**
+ * Inside of a duct (m): high enough for R-01 in the compact mode (0.28 m), too low for it standing
+ * (0.38 m): the player folds it up to get in (docs/57 § 2.2, decision of 2026-12-08).
+ */
+export const DUCT = { width: 0.6, height: 0.34, shell: 0.05 } as const;
 const EPS = 1e-6;
 const round = (value: number) => Math.round(value * 1000) / 1000;
 const HALF = DUCT.width / 2;
@@ -130,7 +131,7 @@ function sideWalls(sides: readonly Side[], index: number): Rect[] {
 /**
  * The entities of a duct: its walls and roof (structure, solid, cut where the walls of the plan
  * already stand), a hatch at each end that has one (a leaf that rises on a signal), and its volume
- * (a zone with `duct`, from a little before each mouth).
+ * (a zone with `duct`, from mouth to mouth).
  */
 export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[] {
   const sides = ductSides(duct);
@@ -156,18 +157,9 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       color: '#a3abb0', mechanism: { type: 'door', travel: [0, round(DUCT.height * 0.95), 0] },
     } as Entity);
   });
-  // The volume: the inside of each side, from LEAD before each mouth.
-  sides.forEach((side, index) => {
-    const sign = direction(side);
-    const inner = footprint(sides, index, HALF);
-    const grow = (rect: Rect, at: 'start' | 'end'): Rect => {
-      const forward = at === 'end' ? sign : -sign;
-      if (side.axis === 'x') return forward > 0 ? { ...rect, width: round(rect.width + LEAD) } : { ...rect, x: round(rect.x - LEAD), width: round(rect.width + LEAD) };
-      return forward > 0 ? { ...rect, depth: round(rect.depth + LEAD) } : { ...rect, z: round(rect.z - LEAD), depth: round(rect.depth + LEAD) };
-    };
-    let volume = inner;
-    if (index === 0) volume = grow(volume, 'start');
-    if (index === sides.length - 1) volume = grow(volume, 'end');
+  // The volume: the inside of each side, from mouth to mouth.
+  sides.forEach((_, index) => {
+    const volume = footprint(sides, index, HALF);
     entities.push({
       id: `plan-duct-${duct.id}-zone-${index + 1}`, label: `Volume · conduit ${duct.id}`, structure: 'trigger', solid: false,
       position: [round(volume.x + volume.width / 2), DUCT.height / 2, round(volume.z + volume.depth / 2)], size: [volume.width, DUCT.height, volume.depth],

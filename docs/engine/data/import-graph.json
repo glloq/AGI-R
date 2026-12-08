@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 538,
- "lines": 124481,
+ "modules": 539,
+ "lines": 124553,
  "edges": {
-  "static": 1635,
-  "type": 531,
-  "dynamic": 222
+  "static": 1637,
+  "type": 532,
+  "dynamic": 223
  },
  "folders": [
   {
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 195,
-   "lines": 33961
+   "modules": 196,
+   "lines": 34064
   },
   {
    "folder": "core",
@@ -51,7 +51,7 @@
   {
    "folder": "runtime",
    "modules": 54,
-   "lines": 14255
+   "lines": 14224
   }
  ],
  "folderEdges": [
@@ -215,7 +215,7 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3008,
+   "lines": 2979,
    "fanOut": 51,
    "fanIn": 6
   },
@@ -275,7 +275,7 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1287,
+   "lines": 1288,
    "fanOut": 18,
    "fanIn": 55
   },
@@ -293,7 +293,7 @@
   },
   {
    "file": "content/floor-plan.ts",
-   "lines": 1024,
+   "lines": 1026,
    "fanOut": 5,
    "fanIn": 15
   },
@@ -548,6 +548,7 @@
   "content/lab-catalog.ts ⇢ content/demos/reveil.ts",
   "content/lab-catalog.ts ⇢ content/door-gallery-2-lab.ts",
   "content/lab-catalog.ts ⇢ content/door-gallery-lab.ts",
+  "content/lab-catalog.ts ⇢ content/duct-plan-lab.ts",
   "content/lab-catalog.ts ⇢ content/floor-lines-lab.ts",
   "content/lab-catalog.ts ⇢ content/focus-lab.ts",
   "content/lab-catalog.ts ⇢ content/heights-room.ts",
@@ -653,7 +654,7 @@
  "reach": {
   "game": {
    "modules": 186,
-   "lines": 38696,
+   "lines": 38665,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -846,7 +847,7 @@
   },
   "player": {
    "modules": 187,
-   "lines": 39871,
+   "lines": 39834,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1040,7 +1041,7 @@
   },
   "lab": {
    "modules": 196,
-   "lines": 41947,
+   "lines": 41913,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1243,7 +1244,7 @@
   },
   "studio2d": {
    "modules": 78,
-   "lines": 18009,
+   "lines": 18012,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1328,7 +1329,7 @@
   },
   "benchmark": {
    "modules": 171,
-   "lines": 37526,
+   "lines": 37497,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1506,7 +1507,7 @@
   },
   "session": {
    "modules": 166,
-   "lines": 36747,
+   "lines": 36716,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -7527,6 +7528,23 @@
    ]
   },
   {
+   "file": "content/duct-plan-lab.ts",
+   "imports": [
+    {
+     "to": "content/demos/demo-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-data.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "content/elevator-lab.ts",
    "imports": [
     {
@@ -8016,6 +8034,10 @@
     },
     {
      "to": "content/interior-plan-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/duct-plan-lab.ts",
      "kind": "dynamic"
     },
     {

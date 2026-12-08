@@ -1,5 +1,5 @@
 import { checkFloorPlan, doorLook, doorPlacement, lampProblem, mayLeadNowhere, OPENING_DEFAULTS, partitionProblem, partitionRoom, planSegments, roomAt, roomRects, withRects, type DoorLook, type LampLook, type OpeningKind, type Segment } from './floor-plan';
-import { area, closePath, connected, cut, intersection, narrowest, polygonProblem, polygonRects, regions, subtractAll, touching, type Barrier, type Point, type Rect } from './plan-rects';
+import { area, closePath, connected, contains, cut, intersection, narrowest, polygonProblem, polygonRects, regions, subtractAll, touching, type Barrier, type Point, type Rect } from './plan-rects';
 import { DUCT } from './floor-plan-ducts';
 import { floorPlanSchema, type FloorPlan, type FloorPlanInput } from './room';
 
@@ -175,22 +175,86 @@ export function splitByWall(input: FloorPlanInput, points: readonly Point[]): { 
     const last = index === points.length - 2 ? b + direction * reach : b;
     return { axis, line: axis === 'x' ? from[1] : from[0], from: Math.min(first, last), to: Math.max(first, last) };
   });
-  const pieces = regions(roomRects(room), barriers);
+  // The interior walls already in the room close spaces with it (decision of 2026-12-08).
+  const inside = plan.partitions.filter(item => partitionRoom(plan, item) === room);
+  const walls = inside.flatMap(item => item.points.slice(1).map((to, index) => {
+    const from = item.points[index]!;
+    const axis = Math.abs(from[1] - to[1]) < EPS ? 'x' as const : 'z' as const;
+    const [a, b] = axis === 'x' ? [from[0], to[0]] : [from[1], to[1]];
+    return { axis, line: axis === 'x' ? from[1] : from[0], from: Math.min(a, b), to: Math.max(a, b) };
+  }));
+  const pieces = regions(roomRects(room), [...barriers, ...walls]);
   if (pieces.length < 2) return undefined;
   if (pieces.some(piece => narrowest(piece) < NARROWEST - EPS)) return { reason: 'Le mur laisserait une pièce de moins de 50 cm.' };
   const sorted = [...pieces].sort((a, b) => b.reduce((sum, item) => sum + area(item), 0) - a.reduce((sum, item) => sum + area(item), 0));
   const ids: string[] = [room.id];
   const result = attempt(() => {
     const rooms: PlanRoom[] = [withRects(room, sorted[0]!)];
-    sorted.slice(1).forEach((piece, index) => {
-      const id = nextId(room.id.replace(/-\d+$/, '') || 'piece', [...plan.rooms, ...rooms]);
+    sorted.slice(1).forEach(piece => {
+      const id = nextId('piece', [...plan.rooms, ...rooms]);
       ids.push(id);
-      rooms.push(withRects({ ...room, id, label: `${room.label} (${index + 2})`.slice(0, 40) }, piece));
+      rooms.push(withRects({ ...room, id, label: neutralLabel([...plan.rooms, ...rooms]) }, piece));
     });
-    return { ...plan, rooms: plan.rooms.flatMap(item => item.id === room.id ? rooms : [item]) };
+    // What of the interior walls now stands between two rooms becomes their wall: it goes.
+    const pieceAt = (x: number, z: number) => sorted.findIndex(piece => piece.some(rect => contains(rect, x, z)));
+    const partitions = plan.partitions.flatMap(item => inside.includes(item) ? keptOf(item, pieceAt, [...plan.partitions]) : [item]);
+    return { ...plan, rooms: plan.rooms.flatMap(item => item.id === room.id ? rooms : [item]), partitions };
   });
   if ('reason' in result) return result;
   return { plan: result.plan, room: room.id, rooms: ids };
+}
+
+/** « Pièce N », the first number no room is named with (a room made by a split, 2026-12-08). */
+function neutralLabel(rooms: readonly { label: string }[]) {
+  let n = rooms.length;
+  while (rooms.some(item => item.label === `Pièce ${n}`)) n++;
+  return `Pièce ${n}`;
+}
+
+/**
+ * The pieces of an interior wall that are not between two of the new rooms, as interior walls
+ * (the first keeps its id). A side is cut at every point where it passes from one to the other.
+ */
+function keptOf(partition: FloorPlan['partitions'][number], pieceAt: (x: number, z: number) => number, used: { id: string }[]): FloorPlan['partitions'] {
+  const runs: [number, number][][] = [];
+  let run: [number, number][] = [];
+  const close = () => {
+    if (run.length >= 2) runs.push(run);
+    run = [];
+  };
+  partition.points.slice(1).forEach((to, index) => {
+    const from = partition.points[index]!;
+    const axis = Math.abs(from[1] - to[1]) < EPS ? 'x' : 'z';
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const steps = Math.max(1, Math.round(length / 0.05));
+    for (let i = 0; i < steps; i++) {
+      const t0 = i / steps;
+      const t1 = (i + 1) / steps;
+      const a: [number, number] = [round(from[0] + (to[0] - from[0]) * t0), round(from[1] + (to[1] - from[1]) * t0)];
+      const b: [number, number] = [round(from[0] + (to[0] - from[0]) * t1), round(from[1] + (to[1] - from[1]) * t1)];
+      const [mx, mz] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const [left, right] = axis === 'x' ? [pieceAt(mx, mz - 0.01), pieceAt(mx, mz + 0.01)] : [pieceAt(mx - 0.01, mz), pieceAt(mx + 0.01, mz)];
+      if (left !== right) {
+        close();
+        continue;
+      }
+      const last = run.at(-1);
+      if (!last) run.push(a, b);
+      else {
+        // In line with the last step: it grows; else a corner.
+        const before = run.at(-2)!;
+        const inLine = Math.abs((last[0] - before[0]) * (b[1] - last[1]) - (last[1] - before[1]) * (b[0] - last[0])) < EPS;
+        if (inLine) run[run.length - 1] = b;
+        else run.push(b);
+      }
+    }
+  });
+  close();
+  return runs.map((points, index) => {
+    const id = index ? nextId('mur', used) : partition.id;
+    if (index) used.push({ id });
+    return { id, points };
+  });
 }
 
 /**
@@ -205,7 +269,7 @@ export function splitRoom(input: FloorPlanInput, roomId: string, axis: 'x' | 'z'
   if (!low.length || !high.length || narrowest([...low, ...high]) < 1 - EPS) throw new Error('Chaque partie doit faire au moins 1 m.');
   const id = nextId(roomId.replace(/-\d+$/, '') || 'piece', plan.rooms);
   const first = withRects(room, low);
-  const second = withRects({ ...room, id, label: `${room.label} (2)`.slice(0, 40) }, high);
+  const second = withRects({ ...room, id, label: neutralLabel(plan.rooms) }, high);
   return floorPlanSchema.parse({ ...plan, rooms: plan.rooms.flatMap(item => item.id === roomId ? [first, second] : [item]) });
 }
 
