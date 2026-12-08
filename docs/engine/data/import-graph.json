@@ -1,7 +1,7 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 537,
- "lines": 123790,
+ "lines": 123908,
  "edges": {
   "static": 1629,
   "type": 529,
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 139,
-   "lines": 42368
+   "lines": 42384
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 194,
-   "lines": 33578
+   "lines": 33680
   },
   {
    "folder": "core",
@@ -305,7 +305,7 @@
   },
   {
    "file": "apps/floor-plan-dialog.ts",
-   "lines": 938,
+   "lines": 942,
    "fanOut": 15,
    "fanIn": 1
   },
@@ -846,7 +846,7 @@
   },
   "player": {
    "modules": 186,
-   "lines": 39539,
+   "lines": 39596,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1039,7 +1039,7 @@
   },
   "lab": {
    "modules": 195,
-   "lines": 41572,
+   "lines": 41629,
    "three": true,
    "files": [
     "apps/active-kit.ts",

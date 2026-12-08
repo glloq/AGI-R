@@ -2,7 +2,7 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 537 modules TypeScript, 123790 lignes.
+- 537 modules TypeScript, 123908 lignes.
 - Arêtes entre modules : 1629 statiques, 222 dynamiques (`import()`), 529 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
@@ -12,9 +12,9 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 86 lignes"]
-  apps["apps<br/>139 modules · 42368 lignes"]
+  apps["apps<br/>139 modules · 42384 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>194 modules · 33578 lignes"]
+  content["content<br/>194 modules · 33680 lignes"]
   core["core<br/>11 modules · 1146 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1100 lignes"]
@@ -76,8 +76,8 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
 | game | `game.ts` | 186 | 38630 | oui |
-| player | `apps/play.ts` | 186 | 39539 | oui |
-| lab | `apps/lab.ts` | 195 | 41572 | oui |
+| player | `apps/play.ts` | 186 | 39596 | oui |
+| lab | `apps/lab.ts` | 195 | 41629 | oui |
 | studio2d | `apps/studio.ts` | 78 | 17987 | oui |
 | benchmark | `apps/benchmark.ts` | 171 | 37460 | oui |
 | session | `apps/session.ts` | 166 | 36681 | oui |
@@ -102,7 +102,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/automation-editor/index.ts` | 1186 | 21 | 1 |
 | `content/floor-plan.ts` | 994 | 4 | 15 |
 | `runtime/animation/engine.ts` | 980 | 3 | 2 |
-| `apps/floor-plan-dialog.ts` | 938 | 15 | 1 |
+| `apps/floor-plan-dialog.ts` | 942 | 15 | 1 |
 | `content/terminals.ts` | 934 | 5 | 21 |
 | `content/asset-kit.ts` | 923 | 0 | 27 |
 | `apps/animation-editor/gesture-pane.ts` | 877 | 18 | 1 |

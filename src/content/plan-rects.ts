@@ -231,3 +231,60 @@ export function closePath(points: readonly Point[]): Point[] {
 export function nextCorner(previous: Point, point: Point): Point {
   return Math.abs(point[0] - previous[0]) >= Math.abs(point[1] - previous[1]) ? [point[0], previous[1]] : [previous[0], point[1]];
 }
+
+/** A wall seen from above: along X (at z = line) or along Z (at x = line), from `from` to `to`. */
+export interface Barrier {
+  readonly axis: 'x' | 'z';
+  readonly line: number;
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * The pieces rectangles fall into once walls are drawn across them (PL-9): the ground is cut on
+ * a grid of every edge and wall end, two neighbour cells stay together unless a wall covers the
+ * side they share, and each group of cells is merged back into rectangles. One piece: the walls
+ * do not close anything.
+ */
+export function regions(rects: readonly Rect[], barriers: readonly Barrier[]): Rect[][] {
+  const unique = (values: number[]) => [...new Set(values.map(round))].sort((a, b) => a - b);
+  const xs = unique([...rects.flatMap(item => [item.x, item.x + item.width]), ...barriers.flatMap(item => item.axis === 'x' ? [item.from, item.to] : [item.line])]);
+  const zs = unique([...rects.flatMap(item => [item.z, item.z + item.depth]), ...barriers.flatMap(item => item.axis === 'z' ? [item.from, item.to] : [item.line])]);
+  const inside = (i: number, j: number) => {
+    if (i < 0 || j < 0 || i >= xs.length - 1 || j >= zs.length - 1) return false;
+    const x = (xs[i]! + xs[i + 1]!) / 2;
+    const z = (zs[j]! + zs[j + 1]!) / 2;
+    return rects.some(item => contains(item, x, z));
+  };
+  // A wall along Z at x = line separates the cells left and right of it; along X, above and below.
+  const blocked = (axis: 'x' | 'z', line: number, from: number, to: number) =>
+    barriers.some(item => item.axis === axis && Math.abs(item.line - line) < 1e-4 && Math.min(item.from, item.to) <= from + 1e-4 && Math.max(item.from, item.to) >= to - 1e-4);
+  const key = (i: number, j: number) => i * zs.length + j;
+  const seen = new Set<number>();
+  const pieces: Rect[][] = [];
+  for (let i = 0; i < xs.length - 1; i++) {
+    for (let j = 0; j < zs.length - 1; j++) {
+      if (seen.has(key(i, j)) || !inside(i, j)) continue;
+      const cells: Rect[] = [];
+      const queue: [number, number][] = [[i, j]];
+      seen.add(key(i, j));
+      while (queue.length) {
+        const [ci, cj] = queue.pop()!;
+        cells.push(rect(xs[ci]!, zs[cj]!, xs[ci + 1]!, zs[cj + 1]!));
+        const next: [number, number, boolean][] = [
+          [ci + 1, cj, blocked('z', xs[ci + 1]!, zs[cj]!, zs[cj + 1]!)],
+          [ci - 1, cj, blocked('z', xs[ci]!, zs[cj]!, zs[cj + 1]!)],
+          [ci, cj + 1, blocked('x', zs[cj + 1]!, xs[ci]!, xs[ci + 1]!)],
+          [ci, cj - 1, blocked('x', zs[cj]!, xs[ci]!, xs[ci + 1]!)],
+        ];
+        for (const [ni, nj, wall] of next) {
+          if (wall || seen.has(key(ni, nj)) || !inside(ni, nj)) continue;
+          seen.add(key(ni, nj));
+          queue.push([ni, nj]);
+        }
+      }
+      pieces.push(normalize(cells));
+    }
+  }
+  return pieces;
+}

@@ -333,6 +333,10 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     } else if (result?.kind === 'interior') {
       change(result.plan);
       selection = { kind: 'partition', id: result.id };
+    } else if (result?.kind === 'split') {
+      // The wall closed part of the room off: the new room is chosen (PL-9).
+      change(result.plan);
+      selection = { kind: 'room', id: result.id };
     } else if (result?.kind === 'invalid') refusal = result.reason;
     refresh();
   }
