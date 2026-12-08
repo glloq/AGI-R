@@ -10,7 +10,8 @@ Branche `claude/project-thread-hjje55`, base `main` `3fdaa7c`. Fiche : [docs/57]
 - **Validation** : bout enterré, dernier côté trop court, sortie à cheval sur deux sols, sol trop bas au-dessus du conduit, conduit sur les marches d'une porte.
 - **Plan** : marches de sortie dessinées, trappe de sol entourée.
 - **Scène** `sols-sureleves` : un conduit du hall passe sous le contrôle et sort par une trappe de sol commandée depuis le hall.
-- **Vérifications** : voir la fusion (suite complète).
+- **Budget du jeu** : 411,7 ko gz, inchangé. **Mesure** : pas de nouvelle mesure d'images/s (quelques dalles et une volée de marches par sortie).
+- **Vérifications** : unitaires 3 550 réussis, 2 ignorés (une règle de `presentation.test.ts` ne compte plus un morceau de sol comme un mur) ; typecheck, lint, imports, build, budget ; navigateur, suite complète à 3 workers : **345 réussis sur 345** en 23,3 min. Nouveaux : 4 tests dans `tests/floor-plan-raise.test.ts`, la trappe de sol dans `floor-plan-raise.spec.ts`.
 
 ## Plan 2D : sol de pièce surélevé (lot PL-10b-3a, schéma v67) (2026-12-08)
 
