@@ -819,7 +819,9 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   const driven = new Set(authored.map(link => link.to));
   const approach = floorPlanLinks(plan).filter(link => !driven.has(link.to));
   const used = new Set(approach.map(link => link.from));
-  const entities = [...structure.filter(entity => entity.structure !== 'trigger' || used.has(entity.id)), ...kept];
+  // A duct's volume (PL-10) is kept for its rule, wired or not.
+  const ducted = (entity: Entity) => entity.mechanism?.type === 'zone' && entity.mechanism.duct === true;
+  const entities = [...structure.filter(entity => entity.structure !== 'trigger' || used.has(entity.id) || ducted(entity)), ...kept];
   const lighting = plan.ambience ? planLighting(plan.ambience.level, room.lighting) : room.lighting;
   return currentRoomSchema.parse({ ...room, spawn: inside ? room.spawn : startOf(plan), entities, links: [...authored, ...approach], lighting, floorPlan: plan });
 }

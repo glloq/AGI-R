@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkFloorPlan, floorPlanEntities, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
+import { applyFloorPlan, checkFloorPlan, floorPlanEntities, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
 import { DUCT } from '../src/content/floor-plan-ducts';
 import { interpretDuct } from '../src/content/floor-plan-ops';
 import { floorPlanSchema, ROOM_SCHEMA_VERSION, type Entity, type FloorPlan } from '../src/content/room';
@@ -116,5 +116,15 @@ describe('conduits de ventilation (PL-10)', () => {
     // Through the passage it made: none more.
     expect(interpretDuct(result.plan, [[1, 1.5], [5, 1.5]])).toMatchObject({ kind: 'duct', passages: 1 });
     expect(interpretDuct(result.plan, [[2, -2], [2, 0]])).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/^Le conduit croise/) });
+  });
+
+  it('« Appliquer » le plan garde le volume du conduit et ce qui est câblé à sa trappe', () => {
+    const room = floorPlanRoom(twoRooms(), 'conduit', 'Conduit');
+    const applied = applyFloorPlan(room, twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]], hatch: [true, false] }]));
+    expect(applied.entities.some(item => item.id === 'plan-duct-c1-zone-1')).toBe(true);
+    const wired = { ...applied, entities: [...applied.entities, { id: 'bouton', label: 'Bouton', position: [0, 0.5, 0], size: [0.2, 0.2, 0.2], color: '#ffffff', solid: true, mechanism: { type: 'switch', initial: false } }],
+      links: [...applied.links, { from: 'bouton', to: 'plan-duct-c1-hatch-1' }] } as typeof applied;
+    const again = applyFloorPlan(roomSchema.parse(wired), twoRooms([{ id: 'c1', points: [[1, 1.5], [5, 1.5]], hatch: [true, false] }]));
+    expect(again.links).toContainEqual(expect.objectContaining({ from: 'bouton', to: 'plan-duct-c1-hatch-1' }));
   });
 });

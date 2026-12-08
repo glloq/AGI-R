@@ -1,0 +1,102 @@
+// Plan d'étage : conduits de ventilation (PL-10, docs/57 § 2.2). Tracés avec l'outil Conduits
+// (passage bas posé tout seul, trappe au choix) ; joués : dans le conduit R-01 est replié et vu
+// par ses yeux, il se redresse et retrouve la vue d'avant en sortant.
+import { expect, test, type Page } from '@playwright/test';
+import { faceTowards, goTo, robotPosition, untilPlayable } from './helpers';
+
+async function downloadRoom(page: Page) {
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
+  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  const { readFileSync } = await import('node:fs');
+  return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
+}
+
+test('plan : un conduit tracé avec l’outil Conduits, une trappe au départ', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 45_000);
+  // One room of 6 × 5 m (x −3..3, z −2.5..2.5).
+  await page.goto('./?page=studio&scene=lampe');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const plan = dialog.locator('canvas[data-plan-canvas]');
+  await expect(plan).toHaveAttribute('data-plan-rooms', '1');
+  await plan.focus();
+  await page.keyboard.press('d');
+  await expect(plan).toHaveAttribute('data-plan-tool', 'duct');
+  await expect(dialog.locator('[data-plan-ductbar]')).toBeVisible();
+  const box = (await plan.boundingBox())!;
+  const scale = Math.min(box.width / 10, box.height / 9);
+  const at = (x: number, z: number) => ({ x: box.x + box.width / 2 + x * scale, y: box.y + box.height / 2 + z * scale });
+  const click = async (x: number, z: number) => page.mouse.click(at(x, z).x, at(x, z).y);
+  await click(-2, 1.5);
+  await click(1, 1.5);
+  await click(1, -1);
+  await expect(plan).toHaveAttribute('data-plan-path-kind', 'duct');
+  await expect(dialog.locator('[data-plan-hint]')).toContainText('Conduit');
+  await page.keyboard.press('Enter');
+  await expect(plan).toHaveAttribute('data-plan-ducts', '1');
+  await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-1');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  // Its bar: a hatch at the start.
+  const bar = dialog.locator('[data-plan-context]');
+  await expect(bar).toContainText('Conduit');
+  await bar.locator('[data-plan-duct-end0]').check();
+  if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-duct.png` });
+  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
+  await expect(dialog).toBeHidden();
+  const room = await downloadRoom(page);
+  expect(room.floorPlan.ducts).toEqual([{ id: 'conduit-1', points: [[-2, 1.5], [1, 1.5], [1, -1]], hatch: [true, false] }]);
+  const ids = (room.entities as { id: string }[]).map(entity => entity.id);
+  expect(ids).toContain('plan-duct-conduit-1-hatch-1');
+  expect(ids).toContain('plan-duct-conduit-1-zone-1');
+});
+
+test('conduit joué : R-01 replié et vu par ses yeux dedans, redressé et rendu à sa vue en sortant', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 240_000 : 120_000);
+  await page.clock.install({ time: new Date('2026-12-08T12:00:00Z') });
+  await page.goto('./?page=studio&scene=conduit');
+  await untilPlayable(page);
+  const view = page.locator('canvas[data-robot-model]');
+  const attribute = (name: string) => expect.poll(async () => {
+    await page.clock.runFor(100);
+    return view.getAttribute(name);
+  }, { timeout: 30_000 });
+  await attribute('data-view-mode').toBe('orbit');
+  // The switch opens the hatch at the duct's mouth.
+  await goTo(page, 1, 4.2);
+  await faceTowards(page, 1.5, 4, 'Ouvre la trappe du conduit');
+  await page.keyboard.press('e');
+  await page.clock.runFor(1500);
+  // Into the duct, straight ahead (−z) from in front of its mouth.
+  await goTo(page, 0, 3.8);
+  await faceTowards(page, 0, 0);
+  await page.keyboard.down('w');
+  try {
+    for (let elapsed = 0; elapsed < 6000 && (await robotPosition(page)).z > 2; elapsed += 50) await page.clock.runFor(50);
+  } finally {
+    await page.keyboard.up('w');
+  }
+  expect((await robotPosition(page)).z).toBeLessThan(2.2);
+  await attribute('data-view-mode').toBe('robot');
+  await attribute('data-head-height').toBe('-0.10');
+  // Neither the view nor the mode can be changed inside.
+  await page.keyboard.press('KeyQ');
+  await page.clock.runFor(300);
+  await expect(view).toHaveAttribute('data-view-mode', 'robot');
+  if (process.env.AGI_R_SAVE_PHOTOS) await view.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/duct-inside.png` });
+  // Through the wall and out into the local room.
+  await page.keyboard.down('w');
+  try {
+    for (let elapsed = 0; elapsed < 12000 && (await robotPosition(page)).z > -2.8; elapsed += 50) await page.clock.runFor(50);
+  } finally {
+    await page.keyboard.up('w');
+  }
+  await page.clock.runFor(500);
+  expect((await robotPosition(page)).z).toBeLessThan(-2.6);
+  await attribute('data-view-mode').toBe('orbit');
+  await attribute('data-head-height').toBe('0.00');
+});

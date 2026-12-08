@@ -1,6 +1,6 @@
 # Refonte du plan 2D : conduits, téléportation, découpe des pièces, liens avec la 3D
 
-Date : 2026-12-08. Statut : étude courte et découpage en lots ; lot PL-9 livré. Complète la [conception du plan d'étage](23-plan-etage-et-niveaux.md) (lots PL-1 à PL-8) et l'[étude des outils du plan](24-outils-plan-2d.md) (PL-2a à PL-2h).
+Date : 2026-12-08. Statut : étude courte et découpage en lots ; lots PL-9 et PL-10 livrés. Complète la [conception du plan d'étage](23-plan-etage-et-niveaux.md) (lots PL-1 à PL-8) et l'[étude des outils du plan](24-outils-plan-2d.md) (PL-2a à PL-2h).
 
 Demande du concepteur (2026-12-08) :
 - revoir l'interface et les contrôles du plan 2D pour y gérer facilement tout ce qui est prévu ;
@@ -47,7 +47,9 @@ Calcul pur : `regions()` (`plan-rects.ts`) découpe la pièce sur la grille de s
 
 **Trappe commandée** : une option de l'ouverture au bout du conduit. Fermée, elle attend un signal (câblé dans Automatiser), comme une porte « S'ouvre à l'approche » décochée.
 
-**Plan 2D** : un outil **Conduits** (touche D) qui se trace comme un mur intérieur (un clic par angle, Entrée). Le conduit est dessiné en bande hachurée, ses entrées en pictogrammes.
+**Plan 2D** : un outil **Conduits** (touche D) qui se trace comme un mur intérieur (un clic par angle, Entrée). Là où le tracé traverse un mur, un passage bas de 60 × 50 cm est posé tout seul. Le conduit est dessiné en bande verte sous ses parois ; sa barre règle les trappes des deux bouts et le supprime (ses passages bas restent).
+
+**Livré (PL-10)** : `content/floor-plan-ducts.ts` (validation, génération : deux parois et un toit par côté, coupés dans l'épaisseur des murs traversés ; trappe = battant qui monte sur un signal ; volume `zone` + `duct` qui commence 25 cm avant chaque bouche). Règle dans `World` : à l'entrée, mode compact même s'il n'est pas autorisé par la salle, M refusé (« impossible dans un conduit ») ; à la sortie, retour au mode d'avant dès qu'il tient ; l'instantané garde le mode à rendre (`duct`). La session impose la vue robot (Q et Échap sans effet) et rend la vue d'avant. Limite : la trappe monte à travers le toit du conduit (visible de l'extérieur pendant qu'elle est ouverte).
 
 ### 2.3 Téléportation invisible (étude, PL-11)
 
@@ -84,7 +86,7 @@ Et on termine ce que PL-2c/PL-2d prévoyaient : cotes en direct et saisie au cla
 | Lot | Contenu | Critères |
 |---|---|---|
 | **PL-9** | ✅ Livré : un mur tracé qui ferme une partie d'une pièce la coupe en pièces distinctes | Tests purs (`tests/floor-plan-split.test.ts`) ; e2e « un mur ferme un coin » |
-| PL-10 | Conduits : modèle, génération, outil Conduits, volume qui impose compact + vue robot, trappe commandée | Tests purs (génération, budget, mur percé) ; test monde (mode et vue forcés, sortie rendue) ; e2e « tracer un conduit et le traverser » ; mesure de cadence dans le conduit |
+| **PL-10** | ✅ Livré : conduits (schéma v63), outil Conduits (D) qui pose les passages bas, volume qui impose compact + vue robot, trappes commandées, scène `?scene=conduit` ; plafond du jeu 412 ko ([ADR 0139](adr/0139-plafond-du-jeu-conduits.md)) | Tests purs et monde (`tests/floor-plan-ducts.test.ts`) ; e2e `floor-plan-ducts.spec.ts` (tracer, traverser) ; 19,7 images/s dans le conduit (rendu logiciel) |
 | PL-11 | Téléportation invisible entre deux conduits, flèche éditable | Test monde (saut au repère, orientation gardée, rejeu identique) ; validation de la paire ; e2e « la flèche change de destination » ; comparaison d'images avant et après le saut |
 | PL-12 | Réglages du plan dans l'inspecteur 3D, verrou visible, « Modifier dans le plan » | e2e « régler une pièce et un pilier depuis la 3D » ; verrou testé |
 | PL-13 | Barre groupée, PL-2c, PL-2d | e2e (cote saisie, problème cliqué, copier/coller) |
