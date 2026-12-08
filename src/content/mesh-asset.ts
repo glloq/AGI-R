@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import { MODEL_ID, MODEL_LIMITS, modelRoles, positionsSchema } from './model-manifest';
+import { TEXTURE_ID } from './surface-materials';
 import { bounds as meshBounds, type EditableMesh, type Vec3 } from '../geometry/mesh';
 import { applyMatrix, joinMeshes } from '../geometry/operations';
 import { triangleCount } from '../geometry/triangulate';
@@ -23,10 +24,11 @@ export const MESH_ASSET_FORMAT = 'agi-r-mesh-asset';
  * 2: `config.parts`, the moving parts (lot M10). 3: `collider` on mesh nodes, the asset's own
  * collision boxes (lot M10). 4: `positions` of a part moved by a number (its notches). 5:
  * `config.clips`, animation clips moving several parts by keys. 6: `ease` of a clip key, how the
- * clip arrives at it (absent: steadily, as version 5 played it). Earlier versions are read and
- * migrated (no part, no collision box, no notches, no clip, steady keys).
+ * clip arrives at it (absent: steadily, as version 5 played it). 7: `picture` of a material, an image
+ * or a text drawn on its faces at the game's size (lot MR-6). Earlier versions are read and
+ * migrated (no part, no collision box, no notches, no clip, steady keys, no picture).
  */
-export const MESH_ASSET_VERSION = 6;
+export const MESH_ASSET_VERSION = 7;
 export const MESH_ASSET_ID = /^ast-[0-9a-f]{16}$/;
 
 export const MESH_ASSET_LIMITS = {
@@ -103,6 +105,15 @@ export const assetMaterialSchema = z.strictObject({
   /** Emissive colour (screens, indicators); the intensity is the engine's (indicator states). */
   emissive: z.optional(rgb),
   doubleSided: z.optional(z.literal(true)),
+  /**
+   * Panneau (version 7, docs/59 § 10): an image of the Lab's texture store or a short text, drawn
+   * on the zone's faces through their UVs at the size the game shows it (`density`, pixels per
+   * metre: see `mesh-asset-pictures`). A text is written in `ink` on the material's colour.
+   */
+  picture: z.optional(z.union([
+    z.strictObject({ kind: z.literal('image'), texture: z.string().check(z.regex(TEXTURE_ID)), density: z.optional(z.enum(['light', 'normal', 'fine'])) }),
+    z.strictObject({ kind: z.literal('text'), text: text(1, 120), ink: rgb, density: z.optional(z.enum(['light', 'normal', 'fine'])) }),
+  ])),
 });
 export type AssetMaterial = z.infer<typeof assetMaterialSchema>;
 
@@ -407,7 +418,8 @@ export function migrateMeshAsset(raw: unknown): MeshAsset {
   // 1 → 2: moving parts appear (`config.parts`, none in a version 1 asset). 2 → 3: collision boxes
   // appear (`collider` on nodes, none before). 3 → 4: notches of parts (`positions`, none before).
   // 4 → 5: clips (`config.clips`, none before). 5 → 6: arrival of clip keys (`ease`, absent: the
-  // steady arrival version 5 played). Each only adds optional data: the number changes.
+  // steady arrival version 5 played). 6 → 7: pictures of materials (`picture`, none
+  // before). Each only adds optional data: the number changes.
   const migrated = value.version < MESH_ASSET_VERSION ? { ...value, version: MESH_ASSET_VERSION } : value;
   return meshAssetSchema.parse(migrated);
 }

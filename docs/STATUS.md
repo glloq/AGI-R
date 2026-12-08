@@ -1,5 +1,15 @@
 # État du prototype AGI-R
 
+## Lot MR-6 : panneaux image ou texte dans Meshs (2026-12-08)
+
+Branche `claude/project-thread-4ocmgm`. [docs/59 § 7 bis](59-onglet-meshs.md), ADR 0143.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Schéma des assets Meshs v7 : `picture` d'un matériau (image `tex-…` ou texte court, netteté). Migration v6 → v7 sans donnée.
+- Panneaux depuis la bibliothèque ; texte, encre, image et netteté dans Apparence ; images dessinées à leur taille en jeu (mesure × px/m, 16–1 024 px, jamais agrandies), écrites dans le GLB publié en WebP (image) ou PNG (texte) ; jauge « Images » dans le coût.
+- Tests : unitaires en entier (270 fichiers) ; `tests/mesh-asset-pictures.test.ts` (6) ; navigateur ciblé : `meshs-panneaux.spec.ts` et les autres `*mesh*.spec.ts` (voisins : schéma, vue, publication, bibliothèque, Apparence).
+
 ## Lots MR-4 et MR-5 : bibliothèque et coût de l'asset dans Meshs (2026-12-08)
 
 Branche `claude/project-thread-4ocmgm`. [docs/59 § 6–7](59-onglet-meshs.md).

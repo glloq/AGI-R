@@ -11,6 +11,7 @@ Date : 2026-12-08. Branche `claude/project-thread-4ocmgm`. Suite de docs/53 (ate
 5. « Matériaux industriels » n'est pas un asset mais un **style de couleur** : ouvrir un asset doit montrer son style, ses couleurs, ses réglages de lumière et d'ombre tels qu'en jeu ; choisir la couleur en sélectionnant les faces dans la vue 3D ; définir des **zones** du mesh aux caractéristiques propres (parties lumineuses).
 6. Le **diagnostic de ressources** sert à montrer le poids et le coût du modèle ou de l'assemblage, selon le **type visé** choisi.
 7. En éditant un asset placé dans le niveau : choisir entre **modifier une copie** (asset propre à l'objet) ou **modifier l'asset partout**.
+8. (Ajout, 2026-12-08) Dans les assemblages, des **panneaux** portant une image ou un texte, économes en ressources : passer par l'outil d'optimisation des images du Lab (réduction et format optimal), la taille stockée et utilisée suivant la taille affichée en jeu.
 
 ## 2. Lots
 
@@ -21,6 +22,7 @@ Date : 2026-12-08. Branche `claude/project-thread-4ocmgm`. Suite de docs/53 (ate
 | MR-3 | Apparence : « Matériaux industriels » quitte la bibliothèque ; zones (finition, styles industriels, lumineuse, deux faces) ; faces choisies → zone ; ce que le jeu dessine | fait (§ 6) |
 | MR-4 | Bibliothèque : filtres par source, kit rangé comme le catalogue de Construire, recherche classée, Entrée, récents | fait (§ 7) |
 | MR-5 | Coût de l'asset selon le type visé, dans la ligne des ressources et en Optimisation | fait (§ 8) |
+| MR-6 | Panneaux image ou texte : image dessinée à sa taille en jeu (mesure du panneau × netteté), WebP ou PNG dans le modèle publié, jauge « Images » | fait (§ 7 bis) |
 
 ## 3. MR-1 — Onglets
 
@@ -88,11 +90,24 @@ Tests : `tests/mesh-library-index.test.ts` (3 : chaque élément du kit dans un 
 
 Tests : `tests/mesh-editor-cost.test.ts` (3) ; navigateur `meshs-cout.spec.ts`.
 
+## 7 bis. MR-6 — Panneaux image ou texte
+
+- **Bibliothèque › Formes › Panneaux** (et la recherche « panneau ») : « Panneau texte » (0,8 × 0,4 m) et « Panneau image… ». Le second ouvre un choix parmi les images du Lab (celles de Construire) ou en importe une (`storeTexture` : contrôles, WebP sans perte si plus petit, ADR 0099). Le panneau prend les proportions de l'image, un mètre sur son grand côté.
+- Un panneau est un quad (UV 0..1) sur une **zone à lui** : le matériau porte `picture` (schéma v7, migration v6 → v7 sans donnée). N'importe quelle zone dont les faces ont des UV peut aussi recevoir un texte ou une image (Apparence › zone › « Panneau : Texte / Image… »), par exemple l'écran d'un terminal.
+- **Taille en jeu** (`content/mesh-asset-pictures.ts`) : les mètres couverts par une unité d'UV, mesurés sur l'asset tel que le jeu le dessine (échelles des nœuds et des assets référencés comprises), × la **netteté** : Économe 128, Normale 256 (défaut), Fine 512 px/m. Chaque côté entre 16 et 1 024 px, proportions gardées ; une image n'est jamais agrandie au-delà de ses pixels. Un panneau de 0,8 m en Normale : 205 × 102 px.
+- **Dessin** (`apps/mesh-editor/pictures.ts`) : l'image d'origine est réduite par moitiés (`shrink` de `loading/game-images`, l'outil d'export des images du jeu) ; le texte est écrit à la plus grande taille qui tient (coupé aux mots, centré), encre choisie sur la couleur de la zone.
+- **Publication** : les images entrent dans le GLB à cette taille — **WebP** (`EXT_texture_webp`) pour une image, **PNG** pour un texte (bords nets). Sous une image, les sommets sont blancs (glTF multiplie l'image par `COLOR_0`). Le message de publication donne les tailles écrites. Une image absente de ce navigateur laisse le panneau en couleur unie, et le message le dit.
+- **Vue** : la vue montre l'image à la taille du jeu (même dessin), redessinée quand le texte, la netteté ou la mesure changent ; 24 images gardées au plus.
+- **Coût** : jauge « Images » (RGBA8 + mipmaps, ×4/3) contre un budget du type visé : 512 Kio pour un petit décor ou un objet, 160 Kio pour un bouton, 700 Kio pour un meuble ou une porte, 1,4 Mio pour un terminal ou une machine, 2,8 Mio pour un robot. Conseil au-delà : netteté Économe ou panneaux plus petits. Apparence › En jeu donne le nombre d'images et leur mémoire ; chaque panneau sa taille en pixels.
+
+Tests : `tests/mesh-asset-pictures.test.ts` (6) ; navigateur `meshs-panneaux.spec.ts` (texte, netteté, import d'une image, publication : WebP et PNG dans le GLB).
+
 ## 8. Limites connues
 
 - Fenêtre selon le type partielle : tous les modes restent montrés (§ 9.2).
 - Une pièce d'assemblage ne revient qu'avec « Rendre à l'assemblage » ; sa position dans son onglet ne revient pas (seulement sa forme et les zones).
 - Le coût compte une copie de l'asset : combien de fois il est placé dans le niveau reste l'affaire de la barre du niveau.
+- Panneaux : le source de l'asset nomme l'image du Lab (`tex-…`) ; un asset copié dans un autre navigateur sans l'image garde un panneau en couleur unie à l'édition (le modèle publié, lui, contient l'image). L'export Blender ne porte pas encore les images.
 - Rien n'est qualifié sur matériel ; mesures en rendu logiciel seulement.
 
 ## 9. Questions de retour
@@ -113,7 +128,7 @@ Tests : `tests/mesh-editor-cost.test.ts` (3) ; navigateur `meshs-cout.spec.ts`.
 
 ### 9.3 MR-3
 
-1. « Peinture » renommé « Apparence » : d'accord ?
+1. « Peinture » renommé « Apparence » : d'accord ? — **Oui** (greg, 2026-12-08 : pour gérer l'apparence d'un asset chargé).
 2. Les six finitions (Mat, Satiné, Brillant, Métal brossé, Métal poli, Caoutchouc) suffisent-elles ? Il faudrait d'autres caractéristiques de zone (verre transparent, zone qui clignote, zone « signal » liée à l'état) ?
 3. L'ombre portée reste un réglage de l'objet dans Construire. Voulez-vous un réglage par défaut porté par l'asset ?
 
@@ -126,3 +141,10 @@ Tests : `tests/mesh-editor-cost.test.ts` (3) ; navigateur `meshs-cout.spec.ts`.
 
 1. Les budgets d'appels de dessin par type (2 pour un petit décor, 10 pour un robot) sont-ils les bons ?
 2. Voulez-vous un **type visé « pièce d'assemblage »** (budget partagé avec l'assemblage) ?
+
+### 9.6 MR-6
+
+1. Les trois nettetés (128, 256, 512 px/m) et la Normale par défaut : le texte d'un panneau de 0,8 m est-il lisible en jeu ? Faut-il une netteté par défaut plus haute pour les textes ?
+2. Un panneau est une seule face (visible d'un côté). Voulez-vous un panneau épais (plaque avec un dos) en plus ?
+3. Le texte : une police, centrée, à la plus grande taille qui tient. Faut-il choisir l'alignement, la police (machine, manuscrite) ou un cadre ?
+4. Les budgets de la jauge « Images » par type vous paraissent-ils justes ?

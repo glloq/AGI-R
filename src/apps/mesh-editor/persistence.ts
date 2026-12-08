@@ -2,6 +2,7 @@ import { MESH_ASSET_LIMITS, dependencyCycle, dependents, type MeshAsset } from '
 import { copyAsset } from '../../content/mesh-asset-edit';
 import { MODEL_LIMITS, modelIdOf } from '../../content/model-manifest';
 import type { StoredAsset } from '../../loading/mesh-asset-store';
+import { preparePictures } from './pictures';
 
 /**
  * Saving, publishing and file exchanges of the Meshs atelier (docs/53 § 12, § 15–17). The editable
@@ -95,7 +96,9 @@ export async function publishAsset(asset: MeshAsset, resolve: (id: string, revis
   const [{ compileAssetGlb }, { analyseModel }, { storeModel }] = await Promise.all([
     import('../../rendering/mesh-asset/glb'), import('../../rendering/imported-model'), import('../../loading/model-store'),
   ]);
-  const compiled = await compileAssetGlb(asset, resolve);
+  // Panels (lot MR-6): pictures drawn at the size the game shows them, written into the GLB.
+  const pictures = await preparePictures(asset, resolve);
+  const compiled = await compileAssetGlb(asset, resolve, pictures.maps).finally(pictures.dispose);
   if (compiled.triangles > MODEL_LIMITS.triangles) throw new Error(`${compiled.triangles} triangles : un modèle en accepte ${MODEL_LIMITS.triangles} au plus.`);
   const analysed = await analyseModel(buffer(compiled.bytes), `${asset.label}.glb`, compiled.manifest);
   try {
@@ -108,7 +111,7 @@ export async function publishAsset(asset: MeshAsset, resolve: (id: string, revis
     id, label: compiled.manifest.label, bytes: new Blob([buffer(compiled.bytes)], { type: 'model/gltf-binary' }), manifest: compiled.manifest,
     ...(picture ? { picture } : {}),
   });
-  return { model: stored.id, triangles: compiled.triangles, drawCalls: compiled.drawCalls, bytes: compiled.bytes.byteLength, manifest: compiled.manifest };
+  return { model: stored.id, pictures: pictures.sizes, missingPictures: pictures.missing, triangles: compiled.triangles, drawCalls: compiled.drawCalls, bytes: compiled.bytes.byteLength, manifest: compiled.manifest };
 }
 
 /** The asset's tree as a GLB for Blender (one node per element, source in the extras). */

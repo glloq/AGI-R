@@ -241,3 +241,11 @@
 .mesh-cost-advice { margin: 4px 0 0; padding-left: 16px; color: #b9c8d1; font-size: .74rem; display: grid; gap: 2px; }
 .mesh-item.mesh-item-wide { display: flex; align-items: baseline; gap: 6px; flex-basis: 100%; }
 .mesh-dock .mesh-welcome-close { position: absolute; top: 4px; right: 6px; min-height: 20px; padding: 0 6px; border: 0; background: none; color: var(--muted); font-size: 1rem; }
+/* Panneau image (lot MR-6) */
+.mesh-pick-image { max-width: 520px; }
+.mesh-pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; max-height: 280px; overflow: auto; margin-bottom: 10px; }
+.mesh-pick-item { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px; font-size: .72rem; }
+.mesh-pick-item img { width: 64px; height: 64px; object-fit: contain; background: #0c151c; }
+.mesh-pick-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mesh-panel-text { width: 100%; min-height: 3.2em; resize: vertical; font: inherit; }
+.mesh-panel-box { display: grid; gap: 4px; margin: 6px 0; padding: 6px; border: 1px dashed #4f8f80; border-radius: 6px; }

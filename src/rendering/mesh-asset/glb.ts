@@ -8,7 +8,7 @@ import {
 } from '../../content/mesh-asset';
 import { fromSoups } from '../../geometry/soup';
 import { validateGlb } from '../glb-core';
-import { mergedAssetObject, treeAssetObject } from './three-asset';
+import { mergedAssetObject, treeAssetObject, type PictureMaps } from './three-asset';
 import { manifestColliders } from '../../content/mesh-asset-colliders';
 import { partLayout } from '../../content/mesh-asset-parts';
 import { decompose, invert } from '../../geometry/matrix';
@@ -64,13 +64,13 @@ function rootWith(asset: MeshAsset, manifest: ModelManifest) {
  * node `PIVOT_<id>` at its rest transform (relative to the part carrying it), holding its own
  * pieces merged in its frame — the room's rig turns or slides that node about its origin.
  */
-export async function compileAssetGlb(asset: MeshAsset, resolve?: AssetResolver) {
+export async function compileAssetGlb(asset: MeshAsset, resolve?: AssetResolver, maps?: PictureMaps) {
   const manifest = assetManifest(asset, resolve);
   const layout = partLayout(asset);
   const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   const pieces = [
-    { id: undefined as string | undefined, merged: mergedAssetObject(asset, resolve, layout.parts.length ? { nodes: new Set(layout.meshesOf.get(undefined) ?? []), base: identity } : undefined) },
-    ...layout.parts.map(bucket => ({ id: bucket.part.id, merged: mergedAssetObject(asset, resolve, { nodes: new Set(layout.meshesOf.get(bucket.part.id) ?? []), base: invert(bucket.world) }) })),
+    { id: undefined as string | undefined, merged: mergedAssetObject(asset, resolve, layout.parts.length ? { nodes: new Set(layout.meshesOf.get(undefined) ?? []), base: identity } : undefined, maps) },
+    ...layout.parts.map(bucket => ({ id: bucket.part.id, merged: mergedAssetObject(asset, resolve, { nodes: new Set(layout.meshesOf.get(bucket.part.id) ?? []), base: invert(bucket.world) }, maps) })),
   ];
   try {
     const missing = [...new Set(pieces.flatMap(piece => piece.merged.missing))];
