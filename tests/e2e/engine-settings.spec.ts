@@ -166,12 +166,12 @@ test('Lab : l’ombre d’indice garde sa forme avec une lecture comme avec cinq
   expect(changed).toBeLessThan(0.03);
 });
 
-test('reflets : en Qualité, seuls les matériaux lisses ou métalliques lisent l’environnement ; aucun dans les autres profils', async ({ page }) => {
+test('reflets : en Normal et Qualité, seuls les matériaux lisses ou métalliques lisent l’environnement ; aucun en Éco', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/hangar'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
-  // « Normal » : no environment at all.
-  await expect(canvas).toHaveAttribute('data-reflective-materials', '0');
+  // « Normal » draws the image of Qualité (ADR 0149): the same few reflective materials.
+  await expect(canvas).toHaveAttribute('data-reflective-materials', /^[1-9]$/);
   await setProfile(page, 'fluid');
   await expect(canvas).toHaveAttribute('data-environment-ms', /^\d+$|^shared$/);
   // A few materials (metal and gloss finishes, the robot), never the walls, floors or painted props.

@@ -25,12 +25,14 @@ export default defineConfig(({ command, isPreview }) => ({
       input: { game: 'index.html', studio: 'studio/index.html' },
       output: {
         // Name the shared renderer chunk so bundle budgets stay readable across builds. The game's
-        // terminal engine gets its own name too: left to the bundler, its chunk was named after
-        // `core/sandbox-check.ts`, a name that reads as the Lab's (game-entry.spec.ts).
+        // reactions get their own name too: left to the bundler, their chunk was named after
+        // `core/sandbox-check.ts`, a name that reads as the Lab's (game-entry.spec.ts). The terminals'
+        // engine is left to the bundler: a family loaded on demand (lot OP-1, docs/61), never initial
+        // (a manual chunk would draw in the content modules it shares with the game).
         manualChunks: (id: string) => /node_modules[\\/]three[\\/]build[\\/]/.test(id) ? 'three'
-          : /src[\\/](runtime[\\/](terminal-engine|reactions)|core[\\/]sandbox-check)\.ts$/.test(id) ? 'terminal-engine' : undefined,
+          : /src[\\/](runtime[\\/]reactions|core[\\/]sandbox-check)\.ts$/.test(id) ? 'reactions' : undefined,
       },
     },
   },
-  test: { include: ['tests/*.test.ts'] },
+  test: { include: ['tests/*.test.ts'], setupFiles: ['tests/setup-families.ts'] },
 }));

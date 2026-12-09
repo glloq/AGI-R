@@ -17,7 +17,8 @@ const routes = {
 };
 
 // Every decor lot of the kit (ADR 0106), with the first page: the Studio's catalogue offers them all.
-const loadDecor = () => import('./apps/studio-decor').then(module => module.loadStudioDecor());
+// Every family of mechanisms too (lot OP-1, docs/61): a room of the Lab can use them all.
+const loadDecor = () => import('./apps/studio-decor').then(module => Promise.all([module.loadStudioDecor(), module.loadStudioFamilies()]));
 
 const { app, showBoot } = wireBootPage();
 

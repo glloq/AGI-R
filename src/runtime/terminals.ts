@@ -1,7 +1,7 @@
-import * as z from 'zod/mini';
 import type { EventBus } from '../core/bus';
 import type { TerminalOp } from '../content/reactions';
-import type { TerminalProgram, VariableValue } from '../content/terminals';
+import type { TerminalProgram } from '../content/terminals';
+import type { TerminalsState } from './terminals-state';
 import { TerminalEngine, type TerminalHost } from './terminal-engine';
 import type { WorldEvent } from './world-events';
 
@@ -109,18 +109,5 @@ export class Terminals {
   }
 }
 
-const finite = z.number();
-export const terminalsStateSchema = z.strictObject({
-  engines: z.record(z.string(), z.unknown()),
-  powers: z.record(z.string(), z.boolean()),
-  inbox: z.array(z.union([
-    z.strictObject({ kind: z.literal('signal'), entity: z.string(), value: z.union([z.boolean(), finite]) }),
-    z.strictObject({ kind: z.literal('message'), message: z.string(), source: z.string(), correlation: z.optional(z.int()) }),
-  ])),
-  /** Variables of scope « game » this room's terminals declare (the campaign shares them). */
-  globals: z.optional(z.record(z.string(), z.union([z.boolean(), finite, z.string()]))),
-});
-export type TerminalsState = z.infer<typeof terminalsStateSchema>;
-
-/** Variables of scope « game »: one map per game, shared by the rooms (Journey) or per world. */
-export type GameVariables = Map<string, VariableValue>;
+// The schema of the saved state stays apart (`terminals-state.ts`): a save is read without the engine.
+export { terminalsStateSchema, type GameVariables, type TerminalsState } from './terminals-state';

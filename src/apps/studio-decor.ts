@@ -7,3 +7,6 @@ let loading: Promise<void> | undefined;
  * offer every object. The game loads only those its rooms use (`player.ts`).
  */
 export const loadStudioDecor = () => loading ??= loadAllKitAssets();
+
+/** Every family of mechanisms (lot OP-1, docs/61): a room of the Studio and the Lab can use them all. */
+export { loadAllFamilies as loadStudioFamilies } from '../runtime/families';
