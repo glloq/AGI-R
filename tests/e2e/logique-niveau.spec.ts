@@ -167,3 +167,17 @@ test('« Pourquoi ? » à travers les réactions : la porte est expliquée par l
   await dialog.locator('[data-why-target]').selectOption('hall-door');
   await expect(dialog.locator('[data-why-reactions]')).toContainText('par la réaction « Ouvrir le sas » : Ouvrir « Porte du sas »');
 });
+
+test('« Je veux… » : du besoin à l’outil, depuis la fiche vide de « Réactions »', async ({ page }) => {
+  await openAutomatiser(page, 'reactions');
+  const wants = page.locator('[data-rx-wants]');
+  await expect(wants.locator('[data-rx-want]')).toHaveCount(7);
+  await wants.locator('[data-rx-want="link"] button').click();
+  await expect(page.locator('[data-rx-link-card="new"]')).toBeVisible();
+});
+
+test('fiche d’une mémoire : écrite par, lue par, à travers les ateliers', async ({ page }) => {
+  await openAutomatiser(page, 'reactions');
+  await page.locator('[data-logic-line="memory:alarm-raised"]').click();
+  await expect(page.locator('[data-rx-memory-chain]')).toHaveText('écrite par réaction « Alarme » ; lue par les objectifs.');
+});

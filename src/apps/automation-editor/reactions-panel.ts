@@ -28,6 +28,7 @@ import { motionCard, motionUsers, refineInAnimer, saveAsMotion, simplifyPlay } f
 import { timelineView } from './reaction-timeline-view';
 import { stateLinkCard, stateLinkRows, type StateLinkHost } from './state-link-card';
 import { linkTargets, type LinkDraft } from '../../content/state-links';
+import { levelLogic } from '../../content/level-logic';
 import { capabilityCatalog } from '../../content/capability-catalog';
 import { capabilityOpLabels, capabilityOps } from '../../content/level-settings';
 
@@ -1079,12 +1080,29 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       box.append(el('h4', { text: `${reactions().length} réaction${reactions().length > 1 ? 's' : ''}, ${memories().length} mémoire${memories().length > 1 ? 's' : ''}` }),
         el('p', { text: 'Choisissez une réaction ou une mémoire à gauche pour ouvrir sa fiche.' }));
     }
+    // « Je veux… » (docs/62, PM-8): the need first, then the tool that answers it, wherever it is.
+    const wants = el('div', { class: 'rx-wants', 'data-rx-wants': '' }, el('p', { class: 'rx-wants-title', text: 'Je veux…' }));
+    const want = (key: string, need: string, tool: string, run?: () => void) => {
+      const row = el('div', { class: 'rx-want', 'data-rx-want': key }, el('span', { text: need }));
+      if (run) {
+        const go = button(tool, { title: need }, run);
+        go.disabled = !editing();
+        row.append(go);
+      } else row.append(el('small', { text: tool }));
+      wants.append(row);
+    };
+    want('reaction', 'qu’un geste du joueur fasse des actions qui restent faites (ouvrir, allumer, attendre, son, texte)', '+ Réaction', () => newReaction());
+    want('link', 'qu’un objet suive l’état d’un autre, tant qu’il dure', '+ Lien d’état', () => linkHost.choose('new'));
+    want('model', 'une énigme courante : code, appuis comptés, porte temporisée, alarme', 'Modèles…', () => openModels());
+    want('memory', 'retenir quelque chose : une étape, un compteur, un oui/non', '+ Mémoire', () => newMemory());
+    want('ambiance', 'qu’un objet bouge ou clignote en boucle', 'Construire › Ambiance de l’objet, ou Animer');
+    want('terminal', 'un dialogue, un mot de passe, une commande à taper', 'Terminaux');
+    want('cinematic', 'une cinématique ou une séquence filmée', 'Animer › Cinématiques, puis « Jouer » dans une réaction');
     const tips = el('ul', { class: 'rx-tips' },
-      el('li', {}, el('strong', { text: '+ Réaction' }), ' part de l’objet sélectionné dans la vue : « Quand on l’actionne… » ou « Le commander ».'),
-      el('li', {}, el('strong', { text: 'Modèles…' }), ' écrit une énigme courante (porte temporisée, trois appuis, alarme…).'),
       el('li', {}, 'Dans une fiche, l’icône ', el('span', { class: 'rx-inline-icon', 'aria-hidden': 'true' }), ' désigne un objet dans la vue ; ', el('strong', { text: '▶ Essayer' }), ' lance la réaction dans le test.'),
-      el('li', {}, 'Le circuit des fils reste dans ', el('strong', { text: 'Câblage avancé' }), '.'));
+      el('li', {}, 'À gauche, ', el('strong', { text: 'Logique' }), ' montre tout ce qui programme le niveau ; le circuit des fils reste dans ', el('strong', { text: 'Câblage avancé' }), '.'));
     tips.querySelector('.rx-inline-icon')!.innerHTML = icon('pointer');
+    box.append(wants);
     box.append(tips);
     return box;
   }
@@ -1287,6 +1305,9 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     for (const item of users) links.append(button(item.label, { class: 'rx-link' }, () => choose({ kind: 'reaction', id: item.id })));
     links.append(button('+ Réaction quand elle change…', { class: 'rx-add', 'data-rx-memory-reaction': '', title: 'Une nouvelle réaction déclenchée par cette mémoire' }, () => reactionOnMemory(memory)));
     used.append(links);
+    // Across ateliers (docs/62, PM-7): the terminal, the objectives and the wiring read or write it too.
+    const chain = room ? levelLogic(room).sections.find(section => section.system === 'memory')?.lines.find(line => line.key === memory.id) : undefined;
+    if (chain) used.append(el('p', { class: 'rx-hint', 'data-rx-memory-chain': '', text: chain.detail.replace(/^[^·]*· /, '').replace(' · ', ' ; ') + '.' }));
     if (!users.length) used.append(el('p', { class: 'rx-hint', text: 'Un objectif du niveau peut aussi l’observer (Réglages niveau, Objectifs).' }));
     fieldset.append(used);
     box.append(fieldset);

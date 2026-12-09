@@ -555,3 +555,11 @@
 .rx-link-sentence { font-size: 1rem; margin: 0; }
 .rx-link-tools { display: flex; flex-wrap: wrap; gap: 6px; }
 .rx-link-remove { padding: 2px 8px; }
+
+/* « Je veux… » (docs/62, PM-8): from the need to the tool. */
+.rx-wants { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.rx-wants-title { margin: 0 0 2px; font-weight: 600; }
+.rx-want { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 6px; border-radius: 6px; background: #17252e; }
+.rx-want span { font-size: .88rem; }
+.rx-want small { color: var(--muted); text-align: right; }
+.rx-want button { flex: none; }
