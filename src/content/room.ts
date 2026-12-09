@@ -582,7 +582,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 69;
+export const ROOM_SCHEMA_VERSION = 70;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -702,6 +702,12 @@ export const floorPlanSchema = z.strictObject({
      * 30 cm) or stairs at each mouth; absent, on the floor.
      */
     elevation: z.optional(num(0.05, 1)),
+    /**
+     * Height of its inside floor at each of its points (v70, PL-14a), from 0 to 2 m: between two
+     * points of different heights it climbs, by a ramp (up to 30 cm) or stairs in the middle of
+     * the side. Absent, `elevation` everywhere.
+     */
+    levels: z.optional(z.array(num(0, 2)).check(z.maxLength(16))),
   })).check(z.maxLength(8)), []),
   /**
    * Hidden teleports between two ducts (v64, docs/57 § 2.3): R-01 going along `from` is moved, at
