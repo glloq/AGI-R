@@ -29,6 +29,11 @@ const scenes: readonly LabScene[] = [
     load: () => import('./demos/optique').then(module => module.optiqueRoom()) },
   { key: 'hangar', label: 'Démo 4 · Hangar', roomId: 'demo-hangar', guide: 'La lampe et le saut attendent leur disquette, l’appareil photo est désactivé. « Module lampe » est au sol du hall, « Module saut » sur la mezzanine (escalier ou ascenseur). Allumez la console et insérez chaque disquette : le module reste installé. Derrière le passage bas, éclairez le capteur de la réserve sombre (F) pour déverrouiller la sortie, puis sautez (Espace) sur le seuil haut du bureau.',
     load: () => import('./demos/hangar').then(module => module.hangarRoom()) },
+  // The new reference maps (EX-1), built with the Lab's tools: every light mode of the plan.
+  { key: 'complexe', label: 'Complexe', roomId: 'carte-complexe', guide: 'Six salles, six éclairages : accueil chaud, couloir aux néons froids, salle serveurs surélevée dans la pénombre, chaufferie en secours rouge, réserve dans le noir complet, sas. L’interrupteur de l’accueil ouvre le couloir ; suivez la ligne jaune. Le disjoncteur de la salle serveurs allume le câble rouge et ouvre la chaufferie ; poussez la caisse sur la plaque : le sas s’ouvre. Son code est peint au sol de la réserve noire, atteinte par le conduit de l’accueil (M pour se replier, F pour la lampe).',
+    load: () => import('./maps/complexe').then(module => module.complexeRoom()) },
+  { key: 'noir', label: 'Noir', roomId: 'carte-noir', guide: 'Un sous-sol sans aucune lampe : seules la lampe du robot (F), la lueur des commandes et un câble lumineux éclairent. L’interrupteur du quai allume le câble jaune, qui mène à la salle des pompes et l’ouvre. Éclairez le capteur avec la lampe : le local de sortie s’ouvre. Le code est écrit au mur de la salle des pompes, visible sous la lampe.',
+    load: () => import('./maps/noir').then(module => module.noirRoom()) },
   // Presentation rooms: closed rooms that gather the examples of one family (stations).
   { key: 'portes', label: 'Portes et commandes', roomId: 'presentation-doors', guide: 'Cinq cellules fermées : chaque commande ouvre la porte de sa cellule. Choisissez une station dans « Station » pour y placer le robot ; chaque panneau donne la marche à suivre.',
     stations: [{ key: 'switch', label: 'Interrupteur et porte', guide: 'Actionnez l’interrupteur, puis traversez la porte. Le voyant suit le même signal.' }, { key: 'timed', label: 'Double commande temporisée', guide: 'Activez l’armement puis le bouton temporisé. La porte doit s’ouvrir pendant quatre secondes de simulation.' }, { key: 'plate', label: 'Plaque et compteur', guide: 'Appuyez trois fois sur le compteur, puis marchez sur la plaque et traversez la porte.' }, { key: 'terminal', label: 'Terminal et indice', guide: 'Approchez le terminal, puis ouvrez-le avec E. Utilisez l’indice et vérifiez que la réponse ouvre la porte.' }, { key: 'slider', label: 'Coulisse et sélecteur', guide: 'Tournez la manivelle deux fois pour lever la coulisse. Actionnez la commande de retour pour sélectionner l’angle zéro.' }],
@@ -201,7 +206,7 @@ export const labEntries: readonly { readonly key: string; readonly label: string
  * and documentation open them directly.
  */
 export const LAB_SHOWCASE = {
-  levels: { label: 'Niveaux de démonstration', keys: ['reveil', 'bureaux', 'laboratoire', 'hangar', 'hauteurs', 'anim-enigme'] },
+  levels: { label: 'Niveaux de démonstration', keys: ['complexe', 'noir', 'reveil', 'bureaux', 'laboratoire', 'hangar', 'hauteurs', 'anim-enigme'] },
   techniques: { label: 'Démos techniques', keys: ['portes', 'logique', 'objets', 'plateformes', 'lumieres', 'optique', 'photo', 'terminals', 'galerie-portes'] },
 } as const;
 

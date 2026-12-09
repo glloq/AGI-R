@@ -24,6 +24,17 @@ Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/62
 - **Limites** : la liste des réactions apparaît à gauche et dans le panneau du bas (question 7 de docs/62) ; pas encore de lien d'état depuis l'inspecteur de Construire ; les animations lancées par une piste d'événements d'une autre animation sont lues, pas celles d'une sous-séquence imbriquée plus loin ; « Pourquoi ? » ne remonte pas d'une réaction à son propre déclencheur ; la conversion se fait règle par règle.
 - **Prochaines tâches** : PM-5, PM-6, fin de PM-7 (messages, renommer partout) (docs/62 § 3) ; retour de greg sur les questions du § 5.
 
+
+## Lots EX-1 et EX-2 : éclairage par pièce, cartes « Complexe » et « Noir » (2026-12-09)
+
+Branche `claude/project-thread-p09wyg`. Étude et questions de retour : [docs/63](63-cartes-exemple.md), ADR 0145.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Schéma de salle v72 : `rooms[].light` du plan (néons froids, chaud, secours rouge, pénombre, noir complet). Les lampes de la pièce suivent le mode ; l'ambiance de la pièce est teintée au sommet (`agiDarkTints`, `vec3` au lieu d'un `float`, même boucle). Liste « Éclairage » dans la barre de pièce du plan 2D.
+- Cartes `complexe` (six salles, six éclairages, câbles, tuyaux, lignes au sol, sol surélevé, conduits jumeaux avec téléportation, terminal, réactions, ambiances « Animer ») et `noir` (aucune lampe : lampe du robot, lueur des commandes, câble de signal guide), jouées de bout en bout dans `tests/maps.test.ts`. Elles s'ajoutent au catalogue ; les anciennes scènes partent au lot EX-4 (décision de greg : tout supprimer, tests compris).
+- Helper e2e `openTestRoom(page, room)` / `fixtureRoom(name)` : charge une salle de test par « Charger » sans passer par le catalogue.
+- Budget du jeu : 412,0 ko (plafond 412) ; les teintes vivent dans `room-rects.ts` (module déjà chargé par le jeu) pour ne pas ajouter de fichier initial.
 ## Lot TR-4 : balisage allumé par un signal (2026-12-09)
 
 Branche `claude/project-thread-hg0dmk`. [docs/60 § 8](60-traces-points-3d-et-generations.md).
