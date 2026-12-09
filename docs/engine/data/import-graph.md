@@ -2,7 +2,7 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 564 modules TypeScript, 129154 lignes.
+- 564 modules TypeScript, 129561 lignes.
 - Arêtes entre modules : 1709 statiques, 237 dynamiques (`import()`), 561 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
@@ -12,13 +12,13 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 89 lignes"]
-  apps["apps<br/>150 modules · 45420 lignes"]
+  apps["apps<br/>150 modules · 45494 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>206 modules · 35608 lignes"]
+  content["content<br/>206 modules · 35742 lignes"]
   core["core<br/>11 modules · 1165 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
-  rendering["rendering<br/>103 modules · 27367 lignes"]
+  rendering["rendering<br/>103 modules · 27566 lignes"]
   runtime["runtime<br/>57 modules · 14360 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
@@ -77,8 +77,8 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 |---|---|---|---|---|
 | game | `game.ts` | 187 | 37502 | oui |
 | player | `apps/play.ts` | 188 | 39392 | oui |
-| lab | `apps/lab.ts` | 198 | 41581 | oui |
-| studio2d | `apps/studio.ts` | 78 | 18150 | oui |
+| lab | `apps/lab.ts` | 198 | 41589 | oui |
+| studio2d | `apps/studio.ts` | 78 | 18158 | oui |
 | benchmark | `apps/benchmark.ts` | 172 | 36339 | oui |
 | session | `apps/session.ts` | 167 | 35548 | oui |
 | boot | `main.ts` | 6 | 408 | non |
@@ -108,9 +108,9 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/mesh-editor/inspector.ts` | 901 | 10 | 1 |
 | `apps/animation-editor/gesture-pane.ts` | 877 | 18 | 1 |
 | `apps/mesh-editor/index.ts` | 865 | 25 | 1 |
+| `apps/tube-tool.ts` | 857 | 7 | 1 |
 | `apps/terminal-editor/index.ts` | 808 | 18 | 1 |
 | `apps/level-dialog.ts` | 792 | 21 | 1 |
-| `apps/tube-tool.ts` | 787 | 7 | 1 |
 | `geometry/operations.ts` | 778 | 1 | 11 |
 
 ## Modules les plus importés

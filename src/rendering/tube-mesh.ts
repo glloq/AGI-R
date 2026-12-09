@@ -1,4 +1,4 @@
-import type { Pipe, Tube, TubePoint } from '../content/route-schema';
+import type { Barrier, Cable, Glow, Pipe, Tube, TubePoint } from '../content/route-schema';
 import { pipeJunctions, type PipeJunction } from '../content/tube-junctions';
 import type { LineMesh } from './floor-line-mesh';
 
@@ -35,6 +35,8 @@ export const CLAMP = { spacing: 1, length: 0.025, radius: 1.18 } as const;
 export const TUBE_HEX = {
   cable: { black: '#202224', grey: '#8a8f93', red: '#c23a2e', blue: '#2f64b8', yellow: '#e0b62a', earth: '#3f9a46' },
   pipe: { green: '#3d8f4e', red: '#b8352b', yellow: '#d9ae2c', blue: '#3b74b5', grey: '#80878c', orange: '#d4732a', metal: '#b4bbc0' },
+  barrier: { grey: '#6f767b', black: '#26282a', white: '#d9dcd8', yellow: '#e0b62a', red: '#b23a30', metal: '#b4bbc0', wood: '#8a6440' },
+  glow: { white: '#f4f7ff', warm: '#ffd08a', blue: '#6fb4ff', green: '#6dff9e', red: '#ff5a4e', amber: '#ffae2e' },
 } as const;
 const EARTH_STRIPE = '#e3c22a';
 
@@ -300,7 +302,7 @@ function across(tangent: V3, hint: V3): V3 {
 }
 
 /** Adds one tube to the builder; `joined`: ends that go into another pipe (a tee, lot C4): no cap there. */
-function addTube(builder: TubeBuilder, tube: Tube, joined: ReadonlySet<0 | 1> = new Set()) {
+function addTube(builder: TubeBuilder, tube: Cable | Pipe, joined: ReadonlySet<0 | 1> = new Set(), tint?: V3) {
   const kind = tube.profile;
   const look = kind === 'cable' ? tube.look : 'pipe';
   // A conduit bends like a pipe; a busbar turns with mitred corners, like a straight cable.
@@ -312,7 +314,7 @@ function addTube(builder: TubeBuilder, tube: Tube, joined: ReadonlySet<0 | 1> = 
     const outward = unit(sub(nodes[end]!.at, nodes[inner]!.at));
     if (face && dot(outward, face) < -0.5) nodes[end] = { ...nodes[end]!, at: add(nodes[end]!.at, scale(outward, tube.radius)) };
   }
-  const color = linear(kind === 'cable' ? TUBE_HEX.cable[tube.color] : TUBE_HEX.pipe[tube.color]);
+  const color = tint ?? linear(kind === 'cable' ? TUBE_HEX.cable[tube.color] : TUBE_HEX.pipe[tube.color]);
   const stripe = kind === 'cable' && tube.color === 'earth' ? linear(EARTH_STRIPE) : color;
   const profiles = look === 'bare' ? PROFILES.cable : PROFILES[look];
   const directions = nodes.slice(1).map((node, index) => unit(sub(node.at, nodes[index]!.at)));
@@ -400,15 +402,176 @@ function addTee(builder: TubeBuilder, junction: PipeJunction, host: Pipe, branch
   builder.cap(to, PROFILES.pipe.whole, radius, along, color);
 }
 
-/** Every cable and pipe of a level as one mesh: positions, normals, colours (linear), indices. */
+/**
+ * Barriers (v71, docs/60 § 6, lot TR-2): built from the same pieces as the tubes, in the same
+ * mesh. Posts are spaced at most `BARRIER.post` apart; a rope's posts stand on a base; a handrail
+ * stands `BARRIER.gap` off its wall on brackets.
+ */
+export const BARRIER = { post: 1, bracket: 1.2, gap: 0.05, base: 0.03, sag: 0.12, mid: 0.5 } as const;
+
+/** A rail through centres in the air: a round tube with a rounded bend at each point. */
+const run = (points: readonly V3[], radius: number): Cable =>
+  ({ id: 'barrier', profile: 'cable', color: 'black', radius, sag: 0, look: 'conduit', points: points.map(point => [...point] as [number, number, number]) });
+
+/**
+ * Points every at most `spacing` along a path, its own points included (where posts stand), with
+ * the part each is on (the first point: part 0).
+ */
+function spaced(points: readonly V3[], spacing: number): { at: V3; part: number }[] {
+  const out = [{ at: points[0]!, part: 0 }];
+  for (let index = 1; index < points.length; index++) {
+    const a = points[index - 1]!;
+    const b = points[index]!;
+    const count = Math.max(1, Math.ceil(length(sub(b, a)) / spacing - 1e-6));
+    for (let k = 1; k <= count; k++) out.push({ at: add(a, scale(sub(b, a), k / count)), part: index - 1 });
+  }
+  return out;
+}
+
+/** An upright post from `base`, `height` tall, closed on top. */
+function addPost(builder: TubeBuilder, base: V3, height: number, radius: number, color: V3) {
+  const top: V3 = [base[0], base[1] + height, base[2]];
+  const ring = (at: V3): Ring => ({ at, u: [1, 0, 0], w: [0, 0, -1], stretch: 1 });
+  builder.segment(ring(base), ring(top), PROFILES.pipe.whole, radius, color, color);
+  builder.cap(ring(top), PROFILES.pipe.whole, radius, [0, 1, 0], color);
+}
+
+/** A flat band standing on its points, `height` tall and `2 × radius` thick (a plinth). */
+function addBand(builder: TubeBuilder, points: readonly V3[], height: number, radius: number, color: V3) {
+  const top = height / radius;
+  const profile: Profile = {
+    closed: true,
+    corners: [corner(0, -1, 0, -1), corner(top, -1, 0, -1, true), corner(top, -1, 1, 0), corner(top, 1, 1, 0, true), corner(top, 1, 0, 1), corner(0, 1, 0, 1, true), corner(0, 1, -1, 0), corner(0, -1, -1, 0, true)],
+  };
+  for (let index = 1; index < points.length; index++) {
+    const a = points[index - 1]!;
+    const b = points[index]!;
+    const along = unit(sub(b, a));
+    const u = across(along, [0, 1, 0]);
+    const w = cross(along, u);
+    // Each part runs a thickness past its ends: the corners close without a gap.
+    const from: Ring = { at: sub(a, scale(along, radius)), u, w, stretch: 1 };
+    const to: Ring = { at: add(b, scale(along, radius)), u, w, stretch: 1 };
+    builder.segment(from, to, profile, radius, color, color);
+    builder.cap(from, profile, radius, scale(along, -1), color);
+    builder.cap(to, profile, radius, along, color);
+  }
+}
+
+function addBarrier(builder: TubeBuilder, barrier: Barrier) {
+  const color = linear(TUBE_HEX.barrier[barrier.color]);
+  const { radius, height } = barrier;
+  const base = barrier.points.map(centre);
+  const up = (points: readonly V3[], lift: number) => points.map(point => add(point, [0, lift, 0]));
+  switch (barrier.kind) {
+    case 'plinth': {
+      // Against a wall (a point on a side face), the band stands a thickness off it, not in it.
+      const off = barrier.points.map((point, index) => {
+        const face = faceOf(point);
+        return face && Math.abs(face[1]) < 0.5 ? add(base[index]!, scale(face, radius)) : base[index]!;
+      });
+      addBand(builder, off, height, radius, color);
+      return;
+    }
+    case 'railing':
+      for (const post of spaced(base, BARRIER.post)) addPost(builder, post.at, height, radius, color);
+      addTube(builder, run(up(base, height), radius * 1.2), new Set(), color);
+      addTube(builder, run(up(base, height * BARRIER.mid), radius * 0.8), new Set(), color);
+      return;
+    case 'cord': {
+      // Chromed posts on a round base; the rope, of the barrier's colour, hangs from post to post.
+      const metal = linear(TUBE_HEX.barrier.metal);
+      for (const post of base) {
+        addPost(builder, post, BARRIER.base, radius * 4, metal);
+        addPost(builder, post, height, radius * 1.5, metal);
+      }
+      const rope: Cable = { id: 'barrier', profile: 'cable', color: 'black', radius: radius * 0.8, sag: BARRIER.sag, look: 'bare', points: up(base, height - radius * 2).map(point => [...point] as [number, number, number]) };
+      addTube(builder, rope, new Set(), color);
+      return;
+    }
+    case 'handrail': {
+      // On a wall: the rail stands off it on brackets; elsewhere (on the floor), on posts.
+      const faces = barrier.points.map(faceOf);
+      const wall = faces.every(face => face && Math.abs(face[1]) < 0.5) ? faces as V3[] : undefined;
+      if (!wall) {
+        for (const post of spaced(base, BARRIER.post)) addPost(builder, post.at, height, radius * 0.8, color);
+        addTube(builder, run(up(base, height), radius), new Set(), color);
+        return;
+      }
+      const off = BARRIER.gap + radius;
+      const rail = base.map((point, index) => add(point, scale(wall[index]!, off)));
+      addTube(builder, run(rail, radius), new Set(), color);
+      // A bracket at each point and between, square to the wall of its part.
+      for (const { at: point, part } of spaced(base, BARRIER.bracket)) {
+        const normal = wall[part]!;
+        const u = across(normal, [0, 1, 0]);
+        const w = cross(normal, u);
+        const ring = (at: V3): Ring => ({ at, u, w, stretch: 1 });
+        builder.segment(ring(point), ring(add(point, scale(normal, off))), PROFILES.clamp.whole, radius * 0.5, color, color);
+      }
+      return;
+    }
+  }
+}
+
+/** Height of a night light or of a LED strip off its surface, in radii. */
+export const GLOW = { dot: 0.6, strip: 0.35 } as const;
+
+/**
+ * A glowing line (v71, docs/60 § 7, lot TR-3): night lights (short discs standing off their
+ * surface) every `spacing` metres, or a flat strip on the surface. Off any surface: along `up`.
+ */
+function addGlow(builder: TubeBuilder, glow: Glow) {
+  const color = linear(TUBE_HEX.glow[glow.color]);
+  const base = glow.points.map(centre);
+  const normalOf = (index: number): V3 => faceOf(glow.points[index]!) ?? [0, 1, 0];
+  const { radius } = glow;
+  if (glow.kind === 'dots') {
+    for (const { at, part } of spaced(base, glow.spacing)) {
+      const normal = normalOf(part);
+      const u = across(normal, [0, 1, 0]);
+      const w = cross(normal, u);
+      const ring = (point: V3): Ring => ({ at: point, u, w, stretch: 1 });
+      const top = ring(add(at, scale(normal, radius * GLOW.dot)));
+      builder.segment(ring(at), top, PROFILES.pipe.whole, radius, color, color);
+      builder.cap(top, PROFILES.pipe.whole, radius, normal, color);
+    }
+    return;
+  }
+  const thick = GLOW.strip;
+  const flat: Profile = {
+    closed: false,
+    corners: [corner(0, -1, 0, -1), corner(thick, -1, 0, -1, true), corner(thick, -1, 1, 0), corner(thick, 1, 1, 0, true), corner(thick, 1, 0, 1), corner(0, 1, 0, 1)],
+  };
+  for (let index = 1; index < base.length; index++) {
+    const a = base[index - 1]!;
+    const b = base[index]!;
+    const along = unit(sub(b, a));
+    const u = across(along, normalOf(index - 1));
+    const w = cross(along, u);
+    builder.segment({ at: a, u, w, stretch: 1 }, { at: b, u, w, stretch: 1 }, flat, radius, color, color);
+  }
+}
+
+/** Every glowing line of a level as one mesh (an unlit material: one draw call for them all). */
+export function glowMesh(tubes: readonly Tube[]): LineMesh {
+  const builder = new TubeBuilder();
+  for (const tube of tubes) if (tube.profile === 'glow') addGlow(builder, tube);
+  return builder.mesh();
+}
+
+/** Every cable, pipe and barrier of a level as one mesh: positions, normals, colours (linear), indices. */
 export function tubesMesh(tubes: readonly Tube[]): LineMesh {
   const builder = new TubeBuilder();
   const junctions = pipeJunctions(tubes);
   const byId = new Map(tubes.map(tube => [tube.id, tube]));
-  for (const tube of tubes) addTube(builder, tube, new Set(junctions.filter(item => item.branch === tube.id).map(item => item.end)));
+  for (const tube of tubes) {
+    if (tube.profile === 'barrier') addBarrier(builder, tube);
+    else if (tube.profile !== 'glow') addTube(builder, tube, new Set(junctions.filter(item => item.branch === tube.id).map(item => item.end)));
+  }
   for (const junction of junctions) addTee(builder, junction, byId.get(junction.host) as Pipe, byId.get(junction.branch) as Pipe);
   return builder.mesh();
 }
 
 /** Triangles of one tube, for the tests and the Resource Monitor. */
-export const tubeTriangles = (tube: Tube) => tubesMesh([tube]).triangles;
+export const tubeTriangles = (tube: Tube) => (tube.profile === 'glow' ? glowMesh([tube]) : tubesMesh([tube])).triangles;
