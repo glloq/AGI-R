@@ -54,6 +54,9 @@ Ordre : OP-1, OP-2 (gagnent la marge qui manque au budget), puis GR-1 (ce que le
 | GR-2 | fait | Normal = Qualité à 20 images/s |
 | GR-5a à GR-5d | fait, à valider à l'œil | Noir : luminance 5,6 → 3,6 ; jeu +1,2 ko gz (plafond 409 → 410) |
 | GR-5e | fait (réponse de greg : adoucir le bord des cercles) | pénombre des spots 0,5, bord des aplats 0,18 |
+| OP-5 | fait | ouverture du Lab sur Complexe (logiciel) : Éco 4,4 → 2,6 s, Normal 3,8 → 2,3 s |
+| GR-7 | fait, à valider à l'œil | traits aux angles des pièces, aux jambages et sous le plafond, sans passe en plus (§ 6) |
+| GR-8 | maillage et API faits ; branchement au plan par le fil Plan 2D | encadrements en mètres, 36 triangles, bords de trappe (§ 7) |
 | GR-4 | fait, à valider à l'œil | jeu +0,8 ko gz (plafond 408 → 409) ; 0 appel de dessin en plus ; image avant/après dans les fichiers du projet |
 | OP-3, GR-3 | à faire | |
 
@@ -95,3 +98,28 @@ Ordre : GR-5a et GR-5b ensemble (ce que greg voit tout de suite dans Noir), puis
 
 4. Les voyants **allumés** des mécanismes (un bouton actif, une porte déverrouillée) restent lumineux dans le noir : ce sont des indices de l'état du jeu, pas un choix de décor. On les garde ?
 5. « Flou entre les ronds de lumière » : il s'agit bien d'adoucir le bord des cercles de lumière des lampes (au sol, aux murs), pas de flouter l'image ?
+
+## 6. GR-7 : traits aux angles des pièces et sous le plafond (demande de greg, 2026-12-09)
+
+Même astuce que le trait du pied (GR-4), sans passe ni texture : l'attribut `agiFoot` passe de 1 à 4 flottants par sommet (pied, distance sous le haut de la face, distances depuis le début et la fin de la face le long du mur). Le fragment compare chaque distance à la largeur du trait en pixels (`fwidth`).
+
+- Les fins d'une face sont là où on la voit finir (`rimOf`, `ink-feet.ts`). Un mur en travers la cache jusqu'à son côté, et le trait tombe dans l'angle de la pièce. Un mur qui la prolonge dans le même plan la continue, sans trait au joint de deux segments. Rien autour, c'est une fin libre : c'est le jambage d'une ouverture.
+- Un linteau (plus bas que le mur) ne prolonge pas le mur.
+- Les faces de moins de 0,5 m (bout d'un mur, côté d'un pilier) n'ont pas de trait vertical. Chaque face d'un angle dessine 60 % de la largeur, pour qu'à deux elles fassent un trait plein.
+- Sous le plafond : le haut de chaque face verticale de mur.
+- Limite : seuls les murs peints (plan d'étage) ont leurs angles ; les murs du kit sans matériau peint n'ont que le trait du pied. Dans l'éditeur, déplacer un mur ne recalcule pas les angles de ses voisins avant la reconstruction de la vue.
+- Coût : 12 octets de plus par sommet encré, quelques opérations par pixel des matériaux encrés ; jeu +0,3 ko gz.
+
+## 7. GR-8 : encadrements de porte et bords de trappe (demande de greg, 2026-12-09)
+
+Partage décidé avec le fil Plan 2D. Ce fil fournit le maillage et l'API (`src/content/opening-frame.ts`). Le fil Plan 2D ajoute le champ de porte au schéma du plan, l'appel dans `floor-plan.ts` et l'option dans l'inspecteur.
+
+- **`frameFor(opening, options)`** rend une entité : des faces peintes sur trois boîtes (deux jambages et une tête), données comme colliders. Elle est fusionnée avec le décor et reçoit le contour et le trait du pied des objets. Elle fait 36 triangles.
+- **Tailles en mètres (`FRAME_SIZES`)**, jamais étirées avec l'ouverture :
+  - porte : jambage 7 cm, tête 7 cm, saillie 1,5 cm de chaque face ;
+  - passage bas du robot : 4 cm.
+- **Recouvrement de la coupe du mur.** L'encadrement entre de 12 mm dans l'ouverture et couvre ainsi la coupe du mur, sans deux faces au même endroit.
+- **Tête.** Elle s'arrête au plafond. Une ouverture qui monte jusqu'au plafond n'a pas de tête.
+- **`hatchFrameFor(hatch)`** pose quatre planches de 6 mm autour d'une trappe au sol. Elles ne bloquent pas le robot.
+- **Styles (`FRAME_STYLES`)** : bois, peint clair, peint sombre (enduit, pas la « peinture écaillée »), métal.
+- **Aucune modification du schéma des salles.** L'entité est un décor solide peint, déjà valide.

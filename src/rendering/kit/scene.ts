@@ -21,7 +21,7 @@ import { subdivide, type FaceTest } from '../subdivide';
 import { FIXED_CELL } from '../fixed-lights';
 import { NO_OUTLINE, OUTLINE_WHOLE, inkedFoot, outlinedEntity } from '../outline';
 import { patchTones } from '../bd-tones';
-import { FOOT, footOf, patchFeet, setFoot } from '../ink-feet';
+import { FOOT, FOOT_ITEMS, footOf, patchFeet, rimOf, setFoot, type ShellBox } from '../ink-feet';
 
 /** Mechanisms whose state is a functional clue: their indicator must light up when active. */
 export const emissiveMechanisms: ReadonlySet<string> = new Set(
@@ -55,12 +55,12 @@ class BatchBuffer {
   readonly normals: number[] = [];
   readonly colors: number[] = [];
   readonly uvs: number[] = [];
-  /** Foot ink per vertex (rendering/ink-feet.ts): 0 where none; empty while no part has any. */
+  /** Edge ink per vertex, four floats (rendering/ink-feet.ts): 0 where none; empty while no part has any. */
   readonly feet: number[] = [];
 
   /** Pads the feet of the vertices appended before the first footed part. */
   private footed(added: number) {
-    if (this.feet.length === 0) for (let i = 0; i < this.positions.length / 3 - added; i++) this.feet.push(0);
+    if (this.feet.length === 0) for (let i = 0; i < (this.positions.length / 3 - added) * FOOT_ITEMS; i++) this.feet.push(0);
   }
 
   /** Appends a geometry turned by `quarters` quarter turns around Y, then moved to `offset`. */
@@ -87,14 +87,20 @@ class BatchBuffer {
       if (uv) this.uvs.push(uv.getX(i), uv.getY(i));
     }
     if (foot) this.footed(position.count);
-    if (foot || this.feet.length) for (let i = 0; i < position.count; i++) this.feet.push(foot ? foot.getX(i) : 0);
+    if (foot || this.feet.length) {
+      for (let i = 0; i < position.count; i++) {
+        if (foot) this.feet.push(foot.getX(i), foot.itemSize > 1 ? foot.getY(i) : 0, foot.itemSize > 2 ? foot.getZ(i) : 0, foot.itemSize > 3 ? foot.getW(i) : 0);
+        else this.feet.push(0, 0, 0, 0);
+      }
+    }
   }
 
   /**
    * Appends a painted face moved to `offset` (UVs are already in world texture repeats).
-   * `height`: the height of its box, when its foot takes ink.
+   * `height`: the height of its box, when its foot takes ink. `shell`: the walls of the room, when
+   * the face is a wall's (its corners and the line under the ceiling, lot GR-7).
    */
-  appendPatch(patch: FacePatch, offset: readonly number[], height?: number) {
+  appendPatch(patch: FacePatch, offset: readonly number[], height?: number, shell?: readonly ShellBox[], origin: readonly number[] = offset) {
     const count = patch.positions.length / 3;
     for (let i = 0; i < patch.positions.length; i += 3) {
       this.positions.push(patch.positions[i]! + offset[0]!, patch.positions[i + 1]! + offset[1]!, patch.positions[i + 2]! + offset[2]!);
@@ -104,7 +110,13 @@ class BatchBuffer {
     this.uvs.push(...patch.uvs);
     if (height !== undefined) this.footed(count);
     if (height !== undefined || this.feet.length) {
-      for (let i = 0; i < patch.positions.length; i += 3) this.feet.push(height === undefined ? 0 : footOf(patch.positions[i + 1]!, patch.normals[i + 1]!, height));
+      // The rim is measured on the face where it stands in the room.
+      const rim = height !== undefined && shell ? rimOf(patch.positions.map((value, index) => value + origin[index % 3]!), patch.normals.slice(0, 3), shell) : undefined;
+      for (let i = 0, v = 0; i < patch.positions.length; i += 3, v++) {
+        this.feet.push(height === undefined ? 0 : footOf(patch.positions[i + 1]!, patch.normals[i + 1]!, height));
+        if (rim) this.feet.push(rim[v * 3]!, rim[v * 3 + 1]!, rim[v * 3 + 2]!);
+        else this.feet.push(0, 0, 0);
+      }
     }
   }
 
@@ -117,7 +129,7 @@ class BatchBuffer {
     geometry.setAttribute('normal', new Float32BufferAttribute(soup.normals, 3));
     geometry.setAttribute('color', new Float32BufferAttribute(soup.colors, 3));
     if (soup.uvs.length) geometry.setAttribute('uv', new Float32BufferAttribute(soup.uvs, 2));
-    if (soup.feet?.length) geometry.setAttribute(FOOT, new Float32BufferAttribute(soup.feet, 1));
+    if (soup.feet?.length) geometry.setAttribute(FOOT, new Float32BufferAttribute(soup.feet, FOOT_ITEMS));
     // Where each vertex looks up its room of the floor plan (rendering/fixed-lights.ts).
     if ('cells' in soup) geometry.setAttribute(FIXED_CELL, new Float32BufferAttribute(soup.cells, 3));
     geometry.computeBoundingSphere();
@@ -199,6 +211,17 @@ export class KitLibrary {
     return this.surfaceLibrary;
   }
 
+  /**
+   * The walls and pillars of the room (rendering/ink-feet.ts `shellOf`), set by the view before it
+   * builds: their faces ink the corners of the room and the line under the ceiling (lot GR-7).
+   */
+  shell: readonly ShellBox[] = [];
+
+  /** The shell a face of this entity measures its edges against, if it is a wall's or a pillar's. */
+  private rimmed(entity: Entity) {
+    return (entity.structure === 'wall' || entity.structure === 'pillar') && !entity.tilt ? this.shell : undefined;
+  }
+
   /** Painted box of a surfaced entity: one mesh per material, faces exactly on the collider. */
   private surfaced(entity: Entity) {
     const group = new Group();
@@ -206,7 +229,7 @@ export class KitLibrary {
     for (const patch of surfacePatches(entity)) {
       let buffer = byMaterial.get(patch.material);
       if (!buffer) byMaterial.set(patch.material, buffer = new BatchBuffer());
-      buffer.appendPatch(patch, [0, 0, 0], inkedFoot(entity) ? entity.size[1] : undefined);
+      buffer.appendPatch(patch, [0, 0, 0], inkedFoot(entity) ? entity.size[1] : undefined, this.rimmed(entity), entity.position);
     }
     for (const [material, buffer] of byMaterial) {
       const geometry = buffer.geometry()!;
@@ -362,7 +385,7 @@ export class KitLibrary {
       const ink = outlinedEntity(entity) ? 'object' : 'shell';
       const foot = inkedFoot(entity);
       if (entity.surface) {
-        for (const patch of surfacePatches(entity)) batch(`surface|${cast}|${patch.material}|${ink}`).appendPatch(patch, entity.position, foot ? entity.size[1] : undefined);
+        for (const patch of surfacePatches(entity)) batch(`surface|${cast}|${patch.material}|${ink}`).appendPatch(patch, entity.position, foot ? entity.size[1] : undefined, this.rimmed(entity));
         continue;
       }
       if (entity.finish && !entity.model) {
