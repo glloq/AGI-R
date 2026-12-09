@@ -16,7 +16,8 @@ test('Meshs : brouillon de secours — recharger la page sans enregistrer, puis 
   await expect(page.locator('[data-mesh-drafts]')).toBeHidden();
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
-  await expect(page.locator('[data-mesh-status]')).toHaveAttribute('data-triangles', /\d+/);
+  // Read once both pieces are counted: the status line is redrawn after the second click.
+  await expect(page.locator('[data-mesh-status]')).toContainText('2 élément(s)');
   const triangles = await page.locator('[data-mesh-status]').getAttribute('data-triangles');
   const label = (await page.locator('[data-mesh-title]').textContent())!.split(' · ')[0]!;
   await expect(page.locator('[data-mesh-dock]')).toHaveAttribute('data-dirty', 'true');

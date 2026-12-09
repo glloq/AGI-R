@@ -128,12 +128,14 @@ ${floorPlanMarkup}
             <button type="button" role="tab" data-left-tab="catalog" aria-selected="true" data-animate-hide>Catalogue</button>
             <button type="button" role="tab" data-left-tab="tree" aria-selected="false">Arborescence</button>
             <button type="button" role="tab" data-left-tab="animations" aria-selected="false" data-animate-only>Animations</button>
+            <button type="button" role="tab" data-left-tab="logic" aria-selected="false" data-automate-only title="Logique du niveau : réactions, câblage, animations, terminal, mémoires, messages et objectifs, en une liste">Logique</button>
           </div>
           <div data-left-catalog>
             <button type="button" class="has-icon catalog-assets" data-open-assets data-edit-only title="Ressources : textures et modèles 3D importés pour construire (ils partent dans le fichier du niveau)">${icon('palette')}<span>Textures et modèles importés…</span></button>
             ${catalogMarkup}</div>
           ${sceneTreeMarkup}
           <div class="anim-library" data-anim-library hidden></div>
+          <div data-logic-index hidden></div>
         </aside>
         <div class="studio-splitter" data-splitter="left" role="separator" aria-orientation="vertical" aria-label="Largeur du catalogue" tabindex="0"></div>
         <div class="studio-center">
@@ -219,12 +221,13 @@ ${floorPlanMarkup}
     host.querySelector<HTMLElement>('[data-left-catalog]')!.hidden = chosen !== 'catalog';
     host.querySelector<HTMLElement>('[data-scene-tree]')!.hidden = chosen !== 'tree';
     host.querySelector<HTMLElement>('[data-anim-library]')!.hidden = chosen !== 'animations';
+    host.querySelector<HTMLElement>('[data-logic-index]')!.hidden = chosen !== 'logic';
   };
   for (const tab of leftTabs) {
     tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
     tab.onclick = () => chooseLeft(tab);
     tab.onkeydown = event => {
-      // Only the tabs on screen: the catalogue leaves in the mode « Animer », « Animations » outside it.
+      // Only the tabs on screen: the catalogue leaves in the mode « Animer », « Animations » outside it, « Logique » outside « Automatiser ».
       const shown = leftTabs.filter(other => other.offsetParent !== null);
       const step = tabStep(event.key, shown.indexOf(tab), shown.length);
       const next = step === undefined ? undefined : shown[step];
