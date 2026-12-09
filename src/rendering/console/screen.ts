@@ -45,8 +45,8 @@ export class ConsoleScreen {
    * the face moves, at each animation step.
    */
   motionKey(view: ScreenView, seconds: number) {
-    if (!this.motion) return '';
-    this.motion.show(faceOf(view), seconds);
+    if (!this.motion || !this.motionApi) return '';
+    this.motionApi.track(this.motion, view, seconds);
     return `m${this.motion.key(seconds)}`;
   }
 

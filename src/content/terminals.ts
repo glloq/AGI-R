@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 import { comparisons, termSchema, type Comparison, type Term } from './reactions';
-import { faceIds, type FaceId } from './console-faces';
+import type { FaceId } from './console-faces';
+import { expressionIds, gestureIds } from './gesture-ids';
 import { capabilityIds, type CapabilityId } from './level-settings';
 import { animationCues } from './animation/schema';
 import { artworkIds } from './surface-materials';
@@ -131,7 +132,7 @@ const effectSchema = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('toggle-memory'), memory: id }),
   z.strictObject({ do: z.literal('set-var'), var: id, value: z.union([z.boolean(), num(-1e6, 1e6), text(0, 80)]) }),
   z.strictObject({ do: z.literal('add-var'), var: id, value: num(-1e6, 1e6) }),
-  z.strictObject({ do: z.literal('face'), face: z.enum(faceIds) }),
+  z.strictObject({ do: z.literal('face'), face: z.enum(expressionIds) }),
   z.strictObject({ do: z.literal('sound'), cue: z.enum(animationCues) }),
   /** Asks the animation engine to play or stop a clip (the engine represents, the terminal asks). */
   z.strictObject({ do: z.literal('play'), clip: id }),
@@ -174,7 +175,7 @@ const responseSchema = z.strictObject({
   /** The words said, or several variants of them. Empty: the response only acts. */
   text: z._default(list(text(1, 600), 0, TERMINAL_LIMITS.variants), []),
   as: z._default(z.enum(speakers), 'terminal'),
-  face: z.optional(z.enum(faceIds)),
+  face: z.optional(z.enum(expressionIds)),
   effects: z._default(list(effectSchema, 0, TERMINAL_LIMITS.effects), []),
   /** The dialogue (and node) that follows. */
   goto: z.optional(z.strictObject({ dialogue: id, node: z.optional(id) })),
@@ -183,7 +184,7 @@ const responseSchema = z.strictObject({
    * or `timeout` seconds pass (then `timeoutText`). A request is not its execution.
    */
   await: z.optional(z.strictObject({
-    message: id, text: z.optional(text(1, 600)), face: z.optional(z.enum(faceIds)),
+    message: id, text: z.optional(text(1, 600)), face: z.optional(z.enum(expressionIds)),
     timeout: z.optional(num(0.1, 600)), timeoutText: z.optional(text(1, 600)),
   })),
   /** Seconds before it is said (the terminal thinks). */
@@ -249,7 +250,7 @@ const choiceSchema = z.strictObject({
 });
 
 const nodeSchema = z.discriminatedUnion('type', [
-  z.strictObject({ id, at, note, type: z.literal('message'), text: list(text(1, 600), 1, TERMINAL_LIMITS.variants), as: z._default(z.enum(speakers), 'terminal'), face: z.optional(z.enum(faceIds)), repeat: z._default(z.enum(repeatModes), 'always'), next }),
+  z.strictObject({ id, at, note, type: z.literal('message'), text: list(text(1, 600), 1, TERMINAL_LIMITS.variants), as: z._default(z.enum(speakers), 'terminal'), face: z.optional(z.enum(expressionIds)), repeat: z._default(z.enum(repeatModes), 'always'), next }),
   z.strictObject({ id, at, note, type: z.literal('choice'), text: z.optional(text(1, 600)), choices: list(choiceSchema, 1, TERMINAL_LIMITS.choices) }),
   /** Free text: accepted (`next`, effects) or not (`fail`, or asked again). */
   z.strictObject({
@@ -263,7 +264,7 @@ const nodeSchema = z.discriminatedUnion('type', [
   z.strictObject({ id, at, note, type: z.literal('wait-signal'), message: id, text: z.optional(text(1, 600)), timeout: z.optional(num(0.1, 600)), next, timeoutNext: z.optional(id) }),
   z.strictObject({ id, at, note, type: z.literal('wait'), seconds: num(0.05, 600), next }),
   z.strictObject({ id, at, note, type: z.literal('hint'), next }),
-  z.strictObject({ id, at, note, type: z.literal('animation'), face: z.optional(z.enum(faceIds)), clip: z.optional(id), next }),
+  z.strictObject({ id, at, note, type: z.literal('animation'), face: z.optional(z.enum(expressionIds)), clip: z.optional(id), next }),
   z.strictObject({ id, at, note, type: z.literal('sound'), cue: z.enum(animationCues), next }),
   z.strictObject({ id, at, note, type: z.literal('set-var'), var: id, value: z.union([z.boolean(), num(-1e6, 1e6), text(0, 80)]), next }),
   z.strictObject({ id, at, note, type: z.literal('mode'), mode: z.enum(terminalModes), next }),
@@ -377,7 +378,7 @@ const hintSchema = z.strictObject({
   afterAttempts: z.optional(int(0, 99)),
   /** Offered only once unlocked (effect or order of Automatiser). */
   locked: z.optional(z.literal(true)),
-  face: z.optional(z.enum(faceIds)),
+  face: z.optional(z.enum(expressionIds)),
   image: z.optional(z.enum(artworkIds)),
 });
 export type TerminalHint = z.infer<typeof hintSchema>;
@@ -563,7 +564,26 @@ const programSchema = z.strictObject({
   topics: z._default(list(topicSchema, 0, TERMINAL_LIMITS.topics), []),
   /** v45: named conditions (« Énigme du sas résolue »), the bricks of the other conditions. */
   blocks: z._default(list(blockSchema, 0, TERMINAL_LIMITS.blocks), []),
-  idleFace: z.optional(z.enum(faceIds)),
+  idleFace: z.optional(z.enum(expressionIds)),
+  /**
+   * v78 (TF-2, docs/69): what the face does at the program's events, when no response says
+   * otherwise: an expression or a gesture (« Accueillir », « Au revoir »…).
+   */
+  faceReactions: z.optional(z.strictObject({
+    connect: z.optional(z.enum(expressionIds)),
+    disconnect: z.optional(z.enum(expressionIds)),
+    unknown: z.optional(z.enum(expressionIds)),
+    hint: z.optional(z.enum(expressionIds)),
+    message: z.optional(z.enum(expressionIds)),
+  })),
+  /**
+   * v78 (TF-2): gestures the face plays by itself at rest, drawn at random (the same draw for
+   * the same world time: replays and the Lab see the same) about every `every` seconds.
+   */
+  spontaneous: z.optional(z.strictObject({
+    gestures: list(z.enum(gestureIds), 1, 40),
+    every: z._default(num(4, 600), 15),
+  })),
   offText: z.optional(text(1, 200)),
   lockedText: z.optional(text(1, 200)),
   matching: z._default(matchingSchema, DEFAULT_MATCHING),
@@ -609,7 +629,7 @@ const scenarioStepSchema = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('expect-var'), var: id, value: z.union([z.boolean(), num(-1e6, 1e6), text(0, 80)]) }),
   z.strictObject({ do: z.literal('expect-memory'), memory: id, value: signalValue }),
   z.strictObject({ do: z.literal('expect-mode'), mode: z.enum(terminalModes) }),
-  z.strictObject({ do: z.literal('expect-face'), face: z.enum(faceIds) }),
+  z.strictObject({ do: z.literal('expect-face'), face: z.enum(expressionIds) }),
   z.strictObject({ do: z.literal('expect-open'), value: z.boolean() }),
 ]);
 export type ScenarioStep = z.infer<typeof scenarioStepSchema>;

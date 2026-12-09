@@ -29,8 +29,10 @@ const DIST = 'dist';
  * 410 → 411: lot OP-5 (docs/61), each view built in its profile, the editor's reflections after its first frame (410.1
  *   measured on main after PR 40; the line came with that lot and was lost in its merge).
  * 410.4 measured with lot TF-1 (ADR 0155, animated console face loaded on demand, 2.0 kB lazy), ceiling unchanged.
+ * 411 → 412: ADR 0155 § TF-2 (schema v78: ten console expressions and the names of the 35 face gestures in the room
+ *   schema; their steps, the motion and the preview load on demand). 411.5 measured.
  */
-export const GAME_BUDGET = { target: 350, ceiling: 411 };
+export const GAME_BUDGET = { target: 350, ceiling: 412 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

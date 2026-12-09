@@ -1,5 +1,5 @@
 import type { FaceId, Mark } from '../content/console-faces';
-import { facePoses, MOUTH_ONLY, POSE_SIZE, type Pose } from '../content/face-poses';
+import { facePoses, GAZE, MOUTH_ONLY, POSE_SIZE, type Pose } from '../content/face-poses';
 
 /** Frames per second of the face animation: a retro CRT cadence chosen by greg (5), also its whole cost (docs/69 § 3). */
 export const FACE_RATE = 5;
@@ -32,6 +32,8 @@ export class FaceMotion {
   private from: number[] = [...facePoses.neutral.pose];
   private target: number[] = [...facePoses.neutral.pose];
   private start = -Infinity;
+  private slide = FACE_SLIDE;
+  private gaze: readonly [number, number] = [0, 0];
   private face: FaceId | undefined;
   /** Last face that is an expression (not a lip-sync mouth), and the one before it: their marks. */
   private expression: FaceId | undefined;
@@ -39,25 +41,34 @@ export class FaceMotion {
   private markStart = -Infinity;
   private blinkAt = -Infinity;
 
-  /** Tells the motion which face the view shows at `seconds`; returns whether it changed. */
-  show(face: FaceId | undefined, seconds: number) {
-    if (face === this.face) return false;
+  /**
+   * Tells the motion which face the view shows since `seconds`; returns whether it changed. A
+   * gesture step gives its own sliding time and where the eyes look.
+   */
+  show(face: FaceId | undefined, seconds: number, step?: { readonly slide?: number | undefined; readonly gaze?: readonly [number, number] | undefined }) {
+    const gaze = step?.gaze ?? [0, 0];
+    if (face === this.face && gaze[0] === this.gaze[0] && gaze[1] === this.gaze[1]) return false;
     if (face === 'blink' && this.face !== undefined) {
       // A blink is a gesture, not an expression: the eyes close and reopen on the current face.
       if (seconds - this.blinkAt >= BLINK_LENGTH) this.blinkAt = seconds;
       return false;
     }
     const first = this.face === undefined;
+    const same = face === this.face;
     this.face = face;
+    this.gaze = gaze;
     if (face === undefined) return true;
     const spec = facePoses[face];
     this.from = this.pose(seconds);
     this.target = [...this.target];
     if (spec.mouthOnly) for (const index of MOUTH_ONLY) this.target[index] = spec.pose[index];
     else for (let index = 0; index < POSE_SIZE; index++) this.target[index] = spec.pose[index]!;
+    this.target[GAZE[0]] = gaze[0];
+    this.target[GAZE[1]] = gaze[1];
     // The first face of a screen appears at once (after the boot logo), the next ones slide.
     this.start = first ? -Infinity : seconds;
-    if (!spec.mouthOnly) {
+    this.slide = Math.max(0.05, step?.slide ?? FACE_SLIDE);
+    if (!spec.mouthOnly && !same) {
       this.former = first ? undefined : this.expression;
       this.expression = face;
       this.markStart = first ? -Infinity : seconds;
@@ -67,7 +78,7 @@ export class FaceMotion {
 
   /** Whether the face still moves at `seconds` (a slide or a blink running). */
   moving(seconds: number) {
-    return seconds - this.start < FACE_SLIDE || seconds - this.blinkAt < BLINK_LENGTH;
+    return seconds - this.start < this.slide || seconds - this.blinkAt < BLINK_LENGTH;
   }
 
   /**
@@ -83,7 +94,7 @@ export class FaceMotion {
   frame(seconds: number): FaceFrame {
     // Steps are counted from the start of each movement, so every slide and blink shows the same
     // frames whatever the moment it starts: the first step already moves, the blink closes mid-way.
-    const sliding = seconds - this.start < FACE_SLIDE;
+    const sliding = seconds - this.start < this.slide;
     const time = sliding ? this.start + (step(seconds - this.start) + 1) / FACE_RATE : seconds;
     const pose = this.pose(time);
     const sinceBlink = seconds - this.blinkAt;
@@ -91,7 +102,7 @@ export class FaceMotion {
       const phase = Math.min(1, (step(sinceBlink) + 0.5) / FACE_RATE / BLINK_LENGTH);
       pose[0] = pose[0]! * (1 - 0.97 * Math.sin(Math.PI * phase));
     }
-    const fade = smooth(clamp01((time - this.markStart) / FACE_SLIDE));
+    const fade = smooth(clamp01((time - this.markStart) / this.slide));
     const marks: { mark: Mark; alpha: number; symbol: boolean }[] = [];
     const add = (face: FaceId | undefined, alpha: number) => {
       const spec = face && facePoses[face];
@@ -105,7 +116,7 @@ export class FaceMotion {
   }
 
   private pose(seconds: number) {
-    const f = smooth(clamp01((seconds - this.start) / FACE_SLIDE));
+    const f = smooth(clamp01((seconds - this.start) / this.slide));
     const pose: number[] = new Array<number>(POSE_SIZE);
     for (let index = 0; index < POSE_SIZE; index++) pose[index] = this.from[index]! + (this.target[index]! - this.from[index]!) * f;
     return pose;

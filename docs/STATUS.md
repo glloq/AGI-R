@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## Lot TF-2 : gestes du visage, réactions et gestes spontanés réglés dans « Terminaux » (2026-12-09)
+
+Branche `claude/project-thread-cxvzfa`. Demande de greg (réponses : 5 images/s, gestes spontanés tirés dans une liste de l'auteur, garder toutes les expressions) ; [docs/69 § 5](69-visage-anime-du-terminal.md), ADR [0155](adr/0155-visage-anime-de-la-console.md).
+
+**État : implémenté et testé (unitaire en entier, navigateur ciblé). Aspect à valider par greg ; non qualifié sur matériel.**
+
+- Schéma **v78** : 10 expressions du V9D, 35 gestes (`gesture-…`) partout où une expression se choisit, `terminals[].faceReactions`, `terminals[].spontaneous`. Migration sans transformation ; salles livrées et fixtures passées en v78.
+- `content/face-gestures.ts` (étapes, à la demande), `content/gesture-ids.ts` (noms, dans le schéma), `runtime/face-track.ts` (étape en cours, tirage spontané déterministe), `TerminalEngine.faceAt` et réactions aux événements, `consoleScreen` nomme le geste, `apps/terminal-editor/face-preview.ts` et pli « Visage » de la section Apparence.
+- Mesure : jeu 411,5 ko gz (plafond 411 → 412, ADR 0155) ; à la demande : visage 2,7 ko, gestes 1,8 ko.
+- Tests : `tests/face-gestures.test.ts` (6), `tests/face-motion.test.ts` (7), unitaires en entier (288 fichiers, 3 691 réussis) ; navigateur `tests/e2e/terminal-face.spec.ts` (module chargé à la demande, écran au repos, aperçu, réactions et gestes spontanés réglés).
+- Attention aux autres fils : la branche du fil « traces par images » (`claude/project-thread-hg0dmk`) prend aussi la v78 ; la seconde fusionnée renumérote.
+
 ## Lot TF-1 : visage animé de la console, repris du prototype V9D (2026-12-09)
 
 Branche `claude/project-thread-cxvzfa`. Demande de greg ; [docs/69](69-visage-anime-du-terminal.md), ADR [0155](adr/0155-visage-anime-de-la-console.md).

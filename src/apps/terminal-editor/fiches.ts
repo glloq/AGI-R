@@ -9,6 +9,9 @@ import {
   type TerminalBlock, type TerminalCommand, type TerminalHint, type TerminalInbound, type TerminalProgram, type TerminalTopic, type TerminalVariable,
 } from '../../content/terminals';
 import { area, button, check, choice, field, h, input, lines, without, type Pair } from './dom';
+import { facePreview } from './face-preview';
+import { faceGestures } from '../../content/face-gestures';
+import { gestureIds, type ExpressionId, type GestureId } from '../../content/gesture-ids';
 import { conditionForm, effectsForm, fold, partEditor, responseForm, responsesForm, type FormContext } from './forms';
 
 /**
@@ -73,6 +76,7 @@ export function appearanceFiche(page: FichePage, target: TerminalProgram): HTMLE
     field('Apparence de l’écran', choice(terminalThemes.map(theme => [theme, terminalThemeWords[theme]] as const), target.theme, value => set('theme', value), undefined, 'general.theme')),
     field('Expression au repos', choice([['', '— celle de la console —'], ...faceWords], target.idleFace, value => set('idleFace', value || undefined), undefined, 'general.idleFace')),
     field('Défilement lettre par lettre', check(target.typing, value => set('typing', value), undefined, 'general.typing')),
+    fold(page, 'general.face', 'Visage : réactions et gestes spontanés', faceFields(page, target)),
     fold(page, 'general.approach', 'Approche du robot et cadrage', approachFields()));
   return fiche;
 
@@ -105,6 +109,59 @@ export function appearanceFiche(page: FichePage, target: TerminalProgram): HTMLE
       conditionForm(page, approach.if, value => setApproach('if', value), 'general.approach.if', 'Toujours accessible.'));
     return items;
   }
+}
+
+/** Events of a program the face reacts to (TF-2), in the order they come. */
+const faceEvents = [
+  ['connect', 'Connexion du robot'],
+  ['message', 'Message reçu'],
+  ['unknown', 'Commande inconnue'],
+  ['hint', 'Indice demandé'],
+  ['disconnect', 'Départ du robot'],
+] as const;
+
+/**
+ * « Visage » (TF-2, docs/69): an animated preview, what the face does at each event of the program
+ * (an expression or a gesture), and the gestures it plays by itself at rest, drawn at random in the
+ * author's list about every N seconds. Each choice plays in the preview.
+ */
+function faceFields(page: FichePage, target: TerminalProgram): HTMLElement[] {
+  const preview = facePreview(target.idleFace);
+  const reactions = target.faceReactions ?? {};
+  const setReaction = (event: (typeof faceEvents)[number][0], value: string) => {
+    preview.play((value || undefined) as ExpressionId | undefined);
+    page.update(item => {
+      const next = without(item.faceReactions ?? {}, event, value || undefined);
+      return without(item, 'faceReactions', Object.keys(next).length ? next : undefined);
+    }, 'Réaction du visage modifiée.');
+  };
+  const trial = choice(faceChoices.filter(([id]) => id !== ''), 'gesture-success', value => preview.play(value as ExpressionId), 'Expression ou geste à essayer', 'general.face.try');
+  const spontaneous = target.spontaneous;
+  const setSpontaneous = (gestures: readonly GestureId[], every = spontaneous?.every ?? 15) =>
+    page.update(item => without(item, 'spontaneous', gestures.length ? { gestures: [...gestures], every } : undefined), 'Gestes spontanés modifiés.');
+  const chosen = new Set<GestureId>(spontaneous?.gestures ?? []);
+  const boxes = gestureIds.map(gesture => {
+    const box = check(chosen.has(gesture), on => {
+      if (on) chosen.add(gesture); else chosen.delete(gesture);
+      if (on) preview.play(gesture);
+      setSpontaneous(gestureIds.filter(id => chosen.has(id)));
+    }, faceGestures[gesture].label, `general.face.spontaneous.${gesture}`);
+    return h('label', { className: 'term-check' }, box, ` ${faceGestures[gesture].label}`);
+  });
+  return [
+    h('div', { className: 'term-face-try' }, preview.canvas,
+      h('div', { className: 'term-fiche' }, field('Essayer', trial), button('Rejouer', () => preview.play(trial.value as ExpressionId), 'Rejouer l’expression ou le geste', { termFaceReplay: '' }))),
+    section('Réaction à chaque événement (si la réponse n’en donne pas)'),
+    h('div', { className: 'term-fiche' }, ...faceEvents.map(([event, label]) =>
+      field(label, choice(faceChoices, reactions[event], value => setReaction(event, value), label, `general.face.${event}`)))),
+    section('Gestes spontanés au repos (tirés au hasard dans cette liste)'),
+    h('div', { className: 'term-fiche' },
+      field('Environ toutes les (s)', input(spontaneous?.every ?? 15, value => {
+        const every = parseNumber(value);
+        if (every !== undefined && chosen.size) setSpontaneous(gestureIds.filter(id => chosen.has(id)), Math.min(600, Math.max(4, every)));
+      }, 'number', 'Intervalle des gestes spontanés', 'general.face.every'))),
+    h('div', { className: 'term-checks', dataset: { termSpontaneous: '' } }, ...boxes),
+  ];
 }
 
 export function commandFiche(page: FichePage, command: TerminalCommand, index: number): HTMLElement[] {

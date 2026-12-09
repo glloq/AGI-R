@@ -1,4 +1,5 @@
 import type { FaceId } from '../content/console-faces';
+import { isGesture, type GestureId } from '../content/gesture-ids';
 import type { Entity, Mechanism } from '../content/room';
 import type { ConsoleState } from './consoles';
 
@@ -19,6 +20,10 @@ export interface ScreenView {
   readonly colour?: boolean;
   readonly title?: string;
   readonly text?: string;
+  /** v78 (TF-2): a gesture of the program, played from `at` (world seconds) by the face motion. */
+  readonly gesture?: { readonly id: GestureId; readonly at: number };
+  /** v78 (TF-2): gestures the face may play by itself at rest, not before `after`. */
+  readonly spontaneous?: { readonly gestures: readonly GestureId[]; readonly every: number; readonly after: number };
 }
 
 /** A face the room did not declare is never drawn: the console falls back to its idle face. */
@@ -32,8 +37,11 @@ function allowed(config: AiConsole, face: FaceId | undefined, fallback: FaceId =
  */
 export interface ProgramFace {
   readonly face?: string | undefined;
+  /** When the face was asked (a gesture plays from then). */
+  readonly faceAt?: number | undefined;
   readonly speaking: boolean;
   readonly image?: string | null | undefined;
+  readonly spontaneous?: { readonly gestures: readonly GestureId[]; readonly every: number } | undefined;
 }
 
 /** Mouth shapes alternated while the program speaks, those the room declared (none: no lip-sync). */
@@ -47,8 +55,12 @@ export function consoleScreen(config: AiConsole, state: Readonly<ConsoleState>, 
   if (program) {
     if (program.image) return { mode: 'image', image: program.image, colour: false };
     const mouths = MOUTH.filter(face => config.faces.includes(face));
-    if (program.speaking && mouths.length > 1) return { mode: 'face', face: mouths[Math.floor(time / MOUTH_SECONDS) % mouths.length]! };
-    if (program.face) return { mode: 'face', face: allowed(config, program.face as FaceId) };
+    // A gesture is played by the face motion (its steps load with it): the view only names it.
+    const gesture = isGesture(program.face) ? { gesture: { id: program.face, at: program.faceAt ?? 0 } } : {};
+    const spontaneous = program.spontaneous ? { spontaneous: { ...program.spontaneous, after: program.faceAt ?? 0 } } : {};
+    if (program.speaking && mouths.length > 1) return { mode: 'face', face: mouths[Math.floor(time / MOUTH_SECONDS) % mouths.length]!, ...gesture };
+    if (program.face && !isGesture(program.face)) return { mode: 'face', face: allowed(config, program.face as FaceId), ...spontaneous };
+    if (isGesture(program.face)) return { mode: 'face', face: config.idle, ...gesture, ...spontaneous };
   }
   if (disk) {
     const accepted = config.accepts.includes(disk.id);
@@ -63,12 +75,13 @@ export function consoleScreen(config: AiConsole, state: Readonly<ConsoleState>, 
   // Idle: blink briefly every few seconds when the room loads the blink face.
   const blinking = config.faces.includes('blink') && (time - state.poweredAt) % BLINK_PERIOD < BLINK_SECONDS;
   const greeting = config.greeting && time - state.poweredAt < BOOT_SECONDS + 3 ? config.greeting : undefined;
-  return { mode: 'face', face: blinking ? 'blink' : config.idle, text: greeting };
+  const spontaneous = program?.spontaneous ? { spontaneous: { ...program.spontaneous, after: program.faceAt ?? 0 } } : {};
+  return { mode: 'face', face: blinking ? 'blink' : config.idle, text: greeting, ...spontaneous };
 }
 
 /** Stable key of a screen view: the canvas is redrawn only when it changes. */
 export function screenKey(view: ScreenView) {
-  return `${view.mode}|${view.face ?? ''}|${view.title ?? ''}|${view.text ?? ''}|${view.image ?? ''}|${view.colour ? 1 : 0}`;
+  return `${view.mode}|${view.face ?? ''}|${view.title ?? ''}|${view.text ?? ''}|${view.image ?? ''}|${view.colour ? 1 : 0}|${view.gesture ? `${view.gesture.id}@${view.gesture.at}` : ''}`;
 }
 
 /** The floppy currently in a console, with its content. */

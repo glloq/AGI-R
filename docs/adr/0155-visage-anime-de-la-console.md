@@ -17,4 +17,4 @@ Le prototype V9D anime le visage du terminal (transitions, clignement, bouche, s
 
 - Jeu : +0,3 ko initial (410,4 ko mesurés), module à la demande 2,0 ko gz.
 - Un visage `blink` n'est plus un visage mais un geste : les yeux se ferment sur l'expression courante.
-- Les séquences, nouvelles expressions et réglages de l'atelier Terminal (TF-2) passeront par le schéma, avec migration.
+- TF-2 (schéma v78, sans transformation des documents) : 10 expressions, 35 gestes nommés `gesture-…` acceptés partout où une expression l'est, `faceReactions` et `spontaneous` du programme. Les gestes sont des données ; leur tirage spontané est un hachage du créneau de temps du monde (pas d'état, même tirage au rejeu). Seuls leurs noms vont dans le schéma (chargé au départ) : le plafond du jeu passe de 411 à 412 ko (411,5 mesurés).

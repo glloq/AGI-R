@@ -10,15 +10,19 @@ import type { FaceId, Mark } from './console-faces';
  * Order of a pose: eye opening, eye arc (positive ^, negative ‿), eye tilt, brow strength, brow
  * slope (negative: inner end down, angry), smile (negative frowns), mouth opening, mouth width,
  * left eye scale, right eye scale, eye spacing, head lean, cheeks (blush), face visibility (0 when
- * a system symbol replaces the face).
+ * a system symbol replaces the face), then where the eyes look (x, y from -1 to 1: 0 for every
+ * expression, set by the steps of a gesture).
  */
 export type Pose = readonly [
   open: number, arc: number, tilt: number, brow: number, browSlope: number,
   smile: number, mouthOpen: number, mouthWidth: number,
   leftEye: number, rightEye: number, spacing: number, lean: number, cheek: number, visible: number,
+  gazeX: number, gazeY: number,
 ];
 
-export const POSE_SIZE = 14;
+export const POSE_SIZE = 16;
+/** Indices of the gaze in a pose. */
+export const GAZE = [14, 15] as const;
 /** Indices of the mouth in a pose: lip-sync faces only move these and keep the eyes they find. */
 export const MOUTH_ONLY = [6, 7] as const;
 
@@ -35,7 +39,7 @@ export interface PoseSpec {
 type P = Pose;
 const p = (open: number, arc: number, tilt: number, brow: number, browSlope: number, smile: number, mouthOpen: number, mouthWidth: number,
   leftEye = 1, rightEye = 1, spacing = 1, lean = 0, cheek = 0, visible = 1): P =>
-  [open, arc, tilt, brow, browSlope, smile, mouthOpen, mouthWidth, leftEye, rightEye, spacing, lean, cheek, visible];
+  [open, arc, tilt, brow, browSlope, smile, mouthOpen, mouthWidth, leftEye, rightEye, spacing, lean, cheek, visible, 0, 0];
 
 const NEUTRAL = p(1, 0, 0, 0, 0, 0, 0, 1);
 const HIDDEN = p(1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0);
@@ -83,5 +87,15 @@ export const facePoses: Readonly<Record<FaceId, PoseSpec>> = {
   syncing: { pose: HIDDEN, symbol: 'sync' },
   complete: { pose: HIDDEN, symbol: 'check' },
   error: { pose: HIDDEN, symbol: 'cross' },
+  mischief: { pose: p(0.65, 0, -0.4, 0.8, -0.65, 1, 0, 1.4, 1, 1, 1, -0.13) },
+  laugh: { pose: p(0.05, 1, 0, 0, 0, 1, 1.05, 1.65, 1, 1, 1, 0, 1) },
+  yawn: { pose: p(0.08, -0.75, 0, 0, 0, 0, 1.35, 0.85, 1, 1, 1, 0.08) },
+  dizzy: { pose: p(0.4, 0, 0.7, 0, 0, 0, 0.4, 0.7, 0.5, 1, 1, -0.18) },
+  disgusted: { pose: p(0.38, 0, -0.28, 0.9, -0.45, -0.75, 0, 0.6, 0.55, 1, 1, -0.12) },
+  bored: { pose: p(0.12, 0, 0, 0, 0, -0.1, 0, 1.15, 1, 1, 1, -0.05) },
+  furious: { pose: p(0.85, 0, -0.8, 1, -1.3, -0.9, 0.8, 1.5), mark: '!' },
+  suspicious: { pose: p(0.42, 0, -0.55, 0.9, -0.8, -0.15, 0, 1, 0.55, 1, 1, -0.1) },
+  glitch: { pose: p(0.55, 0, 0.5, 0, 0, -0.5, 0.35, 1, 0.5, 1, 1, 0.1), mark: 'bars' },
+  panic: { pose: p(1.35, 0, 0, 1, 1.1, -1, 1.3, 1.3), mark: '!' },
   offline: { pose: p(0.02, 0, 0, 0, 0, 0, 0, 0.65), mark: 'dash' },
 };

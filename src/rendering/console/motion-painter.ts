@@ -13,7 +13,9 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
  * the face keeps its place and its size on the screen when the motion module arrives.
  */
 export function paintFaceFrame(g: G, frame: FaceFrame, cx: number, cy: number, size: number, color: string) {
-  const [open, arc, tilt, brow, browSlope, smile, mouthOpen, mouthWidth, leftEye, rightEye, spacing, lean, cheek, visible] = frame.pose;
+  const [open, arc, tilt, brow, browSlope, smile, mouthOpen, mouthWidth, leftEye, rightEye, spacing, lean, cheek, visible, gazeX, gazeY] = frame.pose;
+  // Where the eyes look moves the eyes most, the mouth a little less (V9D: 52 and 33 units).
+  const [eyeX, eyeY] = [gazeX * 40, gazeY * 26];
   g.save();
   g.translate(cx, cy);
   g.strokeStyle = g.fillStyle = color;
@@ -24,7 +26,7 @@ export function paintFaceFrame(g: G, frame: FaceFrame, cx: number, cy: number, s
     g.globalAlpha = clamp(visible, 0, 1);
     const scale = size / 76;
     g.scale(scale, scale);
-    g.translate(0, -24);
+    g.translate(eyeX, eyeY - 24);
     g.rotate(lean);
     const gap = 35 * spacing;
     eye(g, -gap, 0, open * leftEye, arc, -tilt * 0.28);
@@ -42,7 +44,7 @@ export function paintFaceFrame(g: G, frame: FaceFrame, cx: number, cy: number, s
       g.globalAlpha = clamp(visible, 0, 1);
     }
     g.rotate(-lean);
-    mouth(g, 0, 54, smile, mouthOpen, mouthWidth);
+    mouth(g, -eyeX * 0.24, 54 - eyeY * 0.28, smile, mouthOpen, mouthWidth);
     if (cheek > 0.015) {
       g.globalAlpha = clamp(visible, 0, 1) * clamp(cheek, 0, 1);
       g.lineWidth = 2.4;
