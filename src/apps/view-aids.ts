@@ -1,11 +1,9 @@
-import { descendants } from '../content/hierarchy';
 import { roomAlone, roomOfPoint } from '../content/room-groups';
-import type { Entity } from '../content/room';
 import type { EditLight } from '../rendering/view';
 import { iconPaths, iconSvg } from './icons';
 import type { mountSandboxEditor } from './sandbox-editor';
 import type { startSession } from './session';
-import { setViewAids, viewAids } from './view-aids-pref';
+import { ceilingsOf, setViewAids, viewAids } from './view-aids-pref';
 
 /** View aids icons (lot C2), kept here: icons.ts is in the game's bundle. */
 const AID_ICONS = {
@@ -18,13 +16,7 @@ const AID_ICONS = {
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Session = ReturnType<typeof startSession>;
 
-/** The ceilings of a room (floor-plan ceilings, or large thin slabs up high). */
-export function ceilingsOf(entities: readonly Entity[]): string[] {
-  const ceilings = entities.filter(entity => entity.structure === 'ceiling' || entity.id === 'ceiling' ||
-    (entity.solid && entity.size[1] <= 0.25 && Math.min(entity.size[0], entity.size[2]) >= 1.5 && entity.position[1] >= 1.8));
-  // With what hangs from them (ceiling lights): the inside of the rooms is seen from above.
-  return [...new Set([...ceilings.map(entity => entity.id), ...descendants(entities, ceilings.map(entity => entity.id))])];
-}
+export { ceilingsOf };
 
 const LIGHTS: readonly { mode: EditLight; label: string }[] = [
   { mode: 'work', label: 'Lumière de travail : la salle est lisible, même une pièce sombre' },
@@ -38,23 +30,22 @@ const LIGHTS: readonly { mode: EditLight; label: string }[] = [
  * the view. Editor only: the game never sees any of it.
  */
 export function mountViewAids(stage: HTMLElement, editor: Editor, session: () => Session, light: { get(): EditLight; set(mode: EditLight): void }) {
-  // Under the tools of the view (Vue, Sélection, Déplacer…), after a thin divider.
-  const bar = stage.querySelector<HTMLElement>('.editor-tools')!;
+  // In the bar over the view (greg, 2026-12-09), from the left: the camera pivot (already there),
+  // the camera | the work light | ceilings, near walls, one room | then grid, rotation and the rest.
+  const pivot = stage.querySelector<HTMLElement>('[data-edit-pivot]')!;
   const group = document.createElement('div');
   group.className = 'editor-view-aids';
   group.setAttribute('role', 'group');
   group.setAttribute('aria-label', 'Aides de la vue');
   group.dataset.viewAids = '';
+  const sep = '<span class="editor-topbar-sep" aria-hidden="true"></span>';
   group.innerHTML = `
+    <button class="has-icon" type="button" data-aid="camera" aria-label="Caméra libre" aria-pressed="false">${iconSvg(AID_ICONS.orbitFree)}</button>${sep}
+    <button class="has-icon" type="button" data-aid="light" aria-label="Éclairage : travail ou jeu" aria-pressed="true">${iconSvg(iconPaths('bulb'))}</button>${sep}
     <button class="has-icon" type="button" data-aid="ceilings" aria-label="Masquer les plafonds" aria-pressed="false">${iconSvg(AID_ICONS.ceilings)}</button>
     <button class="has-icon" type="button" data-aid="cutaway" aria-label="Couper les murs devant la caméra" aria-pressed="true">${iconSvg(AID_ICONS.nearWalls)}</button>
-    <button class="has-icon" type="button" data-aid="room" aria-label="Pièce seule" aria-pressed="false">${iconSvg(AID_ICONS.oneRoom)}</button>
-    <button class="has-icon" type="button" data-aid="camera" aria-label="Caméra libre" aria-pressed="false">${iconSvg(AID_ICONS.orbitFree)}</button>
-    <button class="has-icon" type="button" data-aid="light" aria-label="Éclairage : travail ou jeu">${iconSvg(iconPaths('bulb'))}</button>`;
-  const spacer = document.createElement('span');
-  spacer.className = 'editor-tools-divider';
-  spacer.setAttribute('aria-hidden', 'true');
-  bar.append(spacer, group);
+    <button class="has-icon" type="button" data-aid="room" aria-label="Pièce seule" aria-pressed="false">${iconSvg(AID_ICONS.oneRoom)}</button>`;
+  pivot.after(group);
   const button = (name: string) => group.querySelector<HTMLButtonElement>(`[data-aid="${name}"]`)!;
   const ceilings = button('ceilings');
   const cutaway = button('cutaway');
@@ -88,6 +79,7 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
       : 'Caméra au sol : clic droit (ou Maj) glisse la vue sur le sol. Cliquer pour la caméra libre de Meshs (glisser aussi en hauteur)';
     const mode = LIGHTS.find(item => item.mode === light.get()) ?? LIGHTS[0]!;
     lightButton.dataset.mode = mode.mode;
+    lightButton.setAttribute('aria-pressed', String(mode.mode === 'work'));
     lightButton.title = `${mode.label}. Cliquer pour passer à l’éclairage suivant`;
   }
 
@@ -95,6 +87,8 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     const ids = ceilingsOf(editor.document?.entities ?? []);
     const hide = ids.some(id => !editor.isHidden(id));
     editor.setHidden(ids, hide);
+    // Remembered: the next room opens the same way.
+    setViewAids({ ceilings: hide });
     editor.report(hide ? 'Plafonds masqués dans l’éditeur ; le jeu les garde.' : 'Plafonds réaffichés.');
     draw();
   };
@@ -167,7 +161,6 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     },
     dispose() {
       stop();
-      spacer.remove();
       group.remove();
     },
   };

@@ -27,6 +27,7 @@ import { planElementLabel, planElementOf, type PlanElement } from '../content/fl
 import { setDuctLayout } from '../content/floor-plan-ops';
 import { lampPicker } from './plan/lamp-picker';
 import { doorPicker } from './plan/door-picker';
+import { formSection } from './form-panel';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Artwork = (typeof ArtworkIds)[number];
@@ -1460,8 +1461,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       // A door of the floor plan: its kind and look first, then its signals.
       // At the top of the inspector, under the name (the slot), or first in this panel.
       const planElement = planElementSection(room, entity);
-      if (actions.planSlot) actions.planSlot.replaceChildren(...(planElement ? [planElement] : []));
-      else if (planElement) body.append(planElement);
+      // A parametric form (lot FP-1): its parameters, always editable, at the top as well.
+      const form = formSection(entity, update);
+      const top = [planElement, form].filter(node => node !== undefined);
+      if (actions.planSlot) actions.planSlot.replaceChildren(...top);
+      else body.append(...top);
       const planDoor = entity.structure === 'door' ? planDoorSection(room, entity) : undefined;
       if (planDoor) body.append(planDoor);
       let section: HTMLElement | undefined;

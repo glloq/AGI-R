@@ -1,4 +1,4 @@
-// Lot C2 (onglet Construire) : aides de la vue 3D sous les outils — plafonds, murs devant la caméra,
+// Lot C2 (onglet Construire) : aides de la vue 3D dans la barre au-dessus de la vue (2026-12-09) — plafonds, murs devant la caméra,
 // pièce seule, caméra libre comme Meshs, éclairage de la vue. Rien de tout cela ne touche le niveau.
 import { expect, test } from '@playwright/test';
 import { selectEntity } from './helpers';
@@ -11,9 +11,16 @@ test('vue 3D : plafonds, murs de dos, pièce seule, caméra libre et éclairage 
   const aids = page.getByRole('group', { name: 'Aides de la vue' });
   await expect(aids).toBeVisible();
 
-  // Ceilings: hidden in the editor, then shown again.
+  // In the bar over the view, from the left (greg, 2026-12-09): pivot, camera | light | ceilings,
+  // near walls, one room | grid, rotation. Pivot, light, ceilings and near walls on by default.
+  const bar = page.locator('.editor-topbar');
+  const order = await bar.locator('[data-edit-pivot], [data-aid], [data-edit-snap]').evaluateAll(nodes => nodes.map(node => (node as HTMLElement).dataset.aid ?? ('editPivot' in (node as HTMLElement).dataset ? 'pivot' : 'grid')));
+  expect(order).toEqual(['pivot', 'camera', 'light', 'ceilings', 'cutaway', 'room', 'grid']);
+  await expect(bar.locator('[data-edit-pivot]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(aids.getByRole('button', { name: 'Éclairage : travail ou jeu' })).toHaveAttribute('aria-pressed', 'true');
+
+  // Ceilings: hidden from the start, shown again, then hidden; the choice holds for the next room.
   const ceilings = aids.getByRole('button', { name: 'Masquer les plafonds' });
-  await ceilings.click();
   await expect(ceilings).toHaveAttribute('aria-pressed', 'true');
   const hidden = Number(await canvas.getAttribute('data-edit-hidden'));
   expect(hidden).toBeGreaterThanOrEqual(3);

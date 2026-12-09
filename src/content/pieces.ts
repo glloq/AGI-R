@@ -4,6 +4,7 @@ import { kitAssets } from './kit-catalog';
 import { functionalDefault } from './catalog-sections';
 import type { Entity, Room } from './room';
 import { createModelPiece, knownModel } from './model-pieces';
+import { createFormPiece } from './forms';
 
 /**
  * Element palette shared by the Studio plan and the Sandbox 3D editor: same defaults, same ids,
@@ -155,6 +156,8 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
     if (!model) throw new Error('Modèle importé inconnu : importez-le d’abord (Charger › Modèles importés).');
     return createModelPiece(room, choice.slice(6), model.manifest, x, z);
   }
+  // A parametric form (lot FP-1): its parameters stay editable in the inspector.
+  if (choice.startsWith('form:')) return createFormPiece(room, choice.slice(5), x, z);
   if (choice.startsWith('kit:')) {
     const asset = choice.slice(4) as KitAssetId;
     const info = kitAssets[asset];

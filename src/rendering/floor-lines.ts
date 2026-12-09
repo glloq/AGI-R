@@ -7,8 +7,6 @@ import { patchTones } from './bd-tones';
 
 /** Glow of a signal cable whose object is active (docs/55 § 8.2): the green of what is validated. */
 export const SIGNAL_GLOW = '#5df08f';
-/** Brightness of a glowing line lit by an object while that object is off (lot TR-4). */
-export const GLOW_OFF = 0.18;
 
 /**
  * The floor lines of a room as one mesh (docs/54 § 4.2, ADR 0129): vertex colours, one material,
@@ -100,16 +98,16 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
     };
     return { id: tube.id, source: (tube as { signal: string }).signal, mesh: object, lit: false, set };
   }).concat(glowSignalMeshes.map(({ tube, mesh }) => {
-    // Dim while its object is off: the colour of an unlit LED, still readable in the dark.
+    // Gone while its object is off (greg's choice of 2026-12-09): not drawn at all.
     const material = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: `glow:signal:${tube.id}` });
-    material.color.setScalar(GLOW_OFF);
     const object = meshOf(mesh, `glow:signal:${tube.id}`, material);
     object.receiveShadow = false;
+    object.visible = false;
     object.updateMatrix();
     const set = (intensity: number) => {
-      const level = intensity > 0 ? 1 : GLOW_OFF;
-      if (material.color.r === level) return false;
-      material.color.setScalar(level);
+      const on = intensity > 0;
+      if (object.visible === on) return false;
+      object.visible = on;
       return true;
     };
     return { id: tube.id, source: (tube as { signal: string }).signal, mesh: object, lit: false, set };

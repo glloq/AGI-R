@@ -379,8 +379,8 @@ export async function frameSelection(page: Page) {
   await page.keyboard.press('f');
 }
 
-/** Chooses a tool of the view (Vue, Sélection, Déplacer, Tourner, Échelle). */
-export async function editorTool(page: Page, name: 'Vue' | 'Sélection' | 'Déplacer' | 'Tourner' | 'Échelle') {
+/** Chooses a tool of the view (Sélection, Déplacer, Tourner, Échelle). */
+export async function editorTool(page: Page, name: 'Sélection' | 'Déplacer' | 'Tourner' | 'Échelle') {
   await page.locator('.editor-tools').getByRole('button', { name, exact: true }).click();
 }
 

@@ -71,8 +71,12 @@ const BARRIER_PIECE = 0.25;
  * along an axis is one box; a slanted one is cut into pieces of about 25 cm.
  */
 export function barrierBodies(barrier: Pick<Barrier, 'points' | 'radius' | 'height' | 'kind'>): PipeBody[] {
-  const half = Math.max(0.02, barrier.radius * (barrier.kind === 'cord' ? 1.5 : 1));
-  const { points, height } = barrier;
+  const { points } = barrier;
+  // A handrail on a wall (points off the floor) stands off it on brackets: its box goes from the
+  // floor up to the rail, as deep as the bracket and the rail, so the robot cannot hug the wall.
+  const onWall = barrier.kind === 'handrail' && points.every(point => point[1] > 0.05);
+  const half = onWall ? 0.05 + barrier.radius * 2 : Math.max(0.02, barrier.radius * (barrier.kind === 'cord' ? 1.5 : 1));
+  const height = onWall ? barrier.radius : barrier.height;
   const parts = points.slice(1).map((b, index) => {
     const a = points[index]!;
     const along = [0, 2].filter(axis => Math.abs(b[axis]! - a[axis]!) > ALIGNED).length;
@@ -86,7 +90,7 @@ export function barrierBodies(barrier: Pick<Barrier, 'points' | 'radius' | 'heig
     return Array.from({ length: count }, (_, index) => {
       const from = [0, 1, 2].map(axis => a[axis]! + (b[axis]! - a[axis]!) * index / count);
       const to = [0, 1, 2].map(axis => a[axis]! + (b[axis]! - a[axis]!) * (index + 1) / count);
-      const low = Math.min(from[1]!, to[1]!);
+      const low = onWall ? 0 : Math.min(from[1]!, to[1]!);
       const high = Math.max(from[1]!, to[1]!) + height;
       return box([Math.min(from[0]!, to[0]!) - half, low, Math.min(from[2]!, to[2]!) - half], [Math.max(from[0]!, to[0]!) + half, high, Math.max(from[2]!, to[2]!) + half]);
     });
