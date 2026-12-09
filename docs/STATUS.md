@@ -261,6 +261,17 @@ Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/62
 
 
 
+## Lot EX-6 : moitié moins d'affiches sur Complexe, images AGI-R dans l'atlas (2026-12-09)
+
+Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-6](63-cartes-exemple.md).
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
+
+- 51 affiches (la moitié des 103 d'EX-5, charge visée pour la Qualité à 20 FPS), chacune une affiche AGI-R différente de la bibliothèque, au hasard (graine fixe).
+- L'atlas d'affiches prend les images de la bibliothèque et les textures importées, réduites à 244 px au plus (taille dans le monde), sur des pages de 16 ; un dessin par page en jeu.
+- Coût mesuré (couloir et voisines, PC modeste) : 93/100 objets dessinés, 33/40 matériaux, 16/40 textures, 27,3 Mio de textures (4 pages). Budget du jeu 411,1 ko (plafond 412).
+
+
 ## Lot EX-5 : affiches sur toute la carte Complexe, atlas commun (2026-12-09)
 
 Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-5](63-cartes-exemple.md).

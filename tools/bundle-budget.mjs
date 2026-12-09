@@ -34,8 +34,10 @@ const DIST = 'dist';
  *   capabilities (+1.1; the PC keys of the robot view load on demand, 0.5 ko out of the start); 413.1 measured
  *   with EX-5.
  * 414 → 411: the robot view controls (photo column, head dial) load at the first robot view (411.0 measured).
+ * 411 → 412: lot EX-6 (docs/63), pictures of the library and imported ones in the poster atlas, reduced to
+ *   their size in the world, on pages of 16 (411.1 measured).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 411 };
+export const GAME_BUDGET = { target: 350, ceiling: 412 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;
