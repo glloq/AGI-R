@@ -9,6 +9,8 @@ export default defineConfig({
   // that drive R-01 in real time occasionally miss their window there. Two retries in CI only;
   // the report still lists such tests as « flaky ». Locally a test must pass on its first run.
   retries: process.env.CI ? 2 : 0,
+  // In CI, a JSON report next to the dots: its durations rebalance the runners (tools/e2e-durations.mjs).
+  reporter: process.env.CI ? [['dot'], ['json']] : 'list',
   // Same reason: real-time scenarios take several times longer there than on a workstation.
   timeout: process.env.CI ? 60_000 : 30_000,
   // A scene reload (chunk, session, first frame) takes several seconds there: assertions wait 10 s.

@@ -1,10 +1,12 @@
 name: CI
 on:
+  # One run per push, on any branch: the pull request shows the checks of its last commit. Also
+  # running on « pull_request » played the whole suite twice for each push to a branch with a PR
+  # and filled the 20 runners the account gets at once (docs/67).
   push:
     # Documentation alone changes nothing the checks look at.
     paths-ignore: ['docs/**', '**/*.md']
-  pull_request:
-    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
 permissions:
   contents: read
 # A newer push to the same branch makes the older run pointless (main runs always finish).
@@ -24,6 +26,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # Every browser test lands on exactly one of the eight e2e runners (tools/e2e-shard.mjs).
+      - run: node tools/e2e-shard.mjs --check 8
       - run: npm run build
       # The game's initial JavaScript stays under its recorded ceiling (ADR 0101 DP8, lot G2).
       - run: npm run budget:game
@@ -33,24 +37,16 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
-  # The browser tests dominate (20 min in a row with software WebGL). The campaign playthroughs
-  # (player.spec.ts, a few minutes each) get two runners of their own; every other test file is
-  # spread over five (fullyParallel deals them one by one). The filter excludes player.spec.ts
-  # by pattern, so a new test file always runs.
+  # The browser tests dominate (about 2 h in a row with software WebGL). tools/e2e-shard.mjs deals
+  # them out over eight runners by measured duration (tests/e2e/durations.json), longest first, so
+  # that all runners end together; a test missing from the file still runs (docs/67).
   e2e:
-    name: e2e ${{ matrix.group }} ${{ matrix.shard }}
+    name: e2e ${{ matrix.shard }}/8
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { group: campagne, filter: 'tests/e2e/player', shard: '1/2' }
-          - { group: campagne, filter: 'tests/e2e/player', shard: '2/2' }
-          - { group: reste, filter: 'tests/e2e/(?!player)', shard: '1/5' }
-          - { group: reste, filter: 'tests/e2e/(?!player)', shard: '2/5' }
-          - { group: reste, filter: 'tests/e2e/(?!player)', shard: '3/5' }
-          - { group: reste, filter: 'tests/e2e/(?!player)', shard: '4/5' }
-          - { group: reste, filter: 'tests/e2e/(?!player)', shard: '5/5' }
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -68,12 +64,26 @@ jobs:
             sleep 30
           done
           exit 1
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }} '${{ matrix.filter }}'
+      - name: Tests of this runner
+        run: |
+          node tools/e2e-shard.mjs ${{ matrix.shard }}/8 > shard.txt
+          echo "$(wc -l < shard.txt) groupes de tests sur ce runner"
+          xargs -a shard.txt -d '\n' npm run test:e2e --
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-report/shard-${{ matrix.shard }}.json
       # Page snapshots and screenshots of failed e2e tests, to diagnose what only a slow runner shows.
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: e2e-failures-${{ matrix.group }}-${{ strategy.job-index }}
+          name: e2e-failures-${{ matrix.shard }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+      # Durations of this runner's tests: `node tools/e2e-durations.mjs` refreshes the balance from them.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-report-${{ matrix.shard }}
+          path: e2e-report/
+          if-no-files-found: ignore
+          retention-days: 14
