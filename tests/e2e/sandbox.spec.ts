@@ -100,11 +100,11 @@ test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et aprè
   // The scene starts again from its data when the page is reloaded.
   await page.reload();
   await expect(trace).toBeEmpty();
-  await selectStation(page, 'memory');
+  await selectStation(page, 'noir');
   // The location bar keeps the direct link to the scene.
-  await expect(page).toHaveURL(/[?&]page=sandbox&scene=memory$/);
+  await expect(page).toHaveURL(/[?&]page=sandbox&scene=noir$/);
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mémoire et réinitialisation');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Noir');
 });
 
 test('utilise un indice puis valide une réponse de terminal', async ({ page }) => {
@@ -360,16 +360,16 @@ test('n’applique que la dernière scène choisie quand les chargements se chev
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
   const select = page.getByLabel('Scène', { exact: true });
   await select.evaluate((element: HTMLSelectElement) => {
-    for (const key of ['optique', 'galerie-kit', 'logique']) {
+    for (const key of ['noir', 'complexe', 'noir', 'complexe']) {
       element.value = key;
       element.dispatchEvent(new Event('change'));
     }
   });
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mémoire, séquences et capteurs');
-  await expect(page).toHaveURL(/scene=logique$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Complexe');
+  await expect(page).toHaveURL(/scene=complexe$/);
   await page.waitForTimeout(500);
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(1);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mémoire, séquences et capteurs');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Complexe');
 });
 
 test('oriente la caméra sur trois axes sans jamais sortir de la pièce', async ({ page }) => {

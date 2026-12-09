@@ -57,7 +57,7 @@ test('chaque objet de la galerie du kit porte un trait noir, que le réglage du 
 
 test('`?bd=0` ouvre la salle sans contour, pour mesurer avec et sans', async ({ page }) => {
   test.setTimeout(60_000);
-  await page.goto('./?page=studio&scene=galerie-kit&bd=0');
+  await page.goto('./?page=studio&scene=complexe&bd=0');
   await ready(page);
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-outline', 'off');
 });

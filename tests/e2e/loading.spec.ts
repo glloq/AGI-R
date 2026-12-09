@@ -1,5 +1,5 @@
 // Chargement, WebGL et benchmark.
-import { chooseScene, fixtureRoom, openTestRoom, turnSteps } from './helpers';
+import { chooseScene, fixtureRoom, openTestRoom, robotPosition, turnSteps } from './helpers';
 import { expect, test } from '@playwright/test';
 
 test('valide la scène Studio et fournit des mesures exportables', async ({ page }, testInfo) => {
@@ -46,7 +46,7 @@ test('affiche le démarrage avant le moteur et joue en chargement économique', 
   });
   try {
     const requestedRuntime = page.waitForRequest(/\/assets\/lab-[^/]+\.js$/);
-    await page.goto('./?page=sandbox&scene=optics', { waitUntil: 'commit' });
+    await page.goto('./?page=sandbox&scene=complexe', { waitUntil: 'commit' });
     await requestedRuntime;
     const boot = page.getByRole('region', { name: 'Démarrage du R-01' });
     await expect(boot).toContainText('Chargement du moteur');
@@ -58,9 +58,15 @@ test('affiche le démarrage avant le moteur et joue en chargement économique', 
     await expect(boot).toBeHidden();
     await expect(page.locator('[data-profile]')).toHaveValue('normal');
     await expect(canvas).toHaveAttribute('data-robot-model', 'lowpoly');
+    // Playable at once in the economical loading: R-01 rolls forward.
     await canvas.focus();
-    await turnSteps(page, 1);
-    await expect(page.locator('[data-trace]')).toContainText('receiver · actif');
+    const start = await robotPosition(page);
+    await page.keyboard.down('w');
+    await expect.poll(async () => {
+      const here = await robotPosition(page);
+      return Math.hypot(here.x - start.x, here.z - start.z);
+    }).toBeGreaterThan(0.2);
+    await page.keyboard.up('w');
   } finally {
     resumeImport();
   }
@@ -92,7 +98,7 @@ test('démarrage V5 : plein écran animé au premier chargement, carte compacte 
     await route.continue();
   });
   try {
-    await page.goto('./?page=sandbox&scene=switch', { waitUntil: 'commit' });
+    await page.goto('./?page=sandbox&scene=noir', { waitUntil: 'commit' });
     const boot = page.getByRole('region', { name: 'Démarrage du R-01' });
     const screen = page.locator('#boot-logo-screen');
     await expect(boot).toContainText('Chargement du moteur');
@@ -109,8 +115,8 @@ test('démarrage V5 : plein écran animé au premier chargement, carte compacte 
     await expect(screen).not.toHaveClass(/\brun\b/);
     await expect(page.locator('#boot')).toHaveClass(/boot--compact/);
     // Later load (another scene): compact card over the view, no transmission before 1.5 s.
-    await chooseScene(page, 'optique');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rayons, miroirs et filtres');
+    await chooseScene(page, 'complexe');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Complexe');
     await expect(boot).toBeHidden();
     const shows = await page.evaluate(() => (window as unknown as { bootShows: { compact: boolean; wide: boolean; transmission: boolean }[] }).bootShows);
     expect(shows[0]).toMatchObject({ compact: false, wide: true });
@@ -135,14 +141,15 @@ test('la carte de chargement est réellement peinte et la page ne gèle pas apr�
     };
     requestAnimationFrame(loop);
   });
-  await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
+  await page.goto('./?page=sandbox&scene=noir');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   const boot = page.getByRole('region', { name: 'Démarrage du R-01' });
   await expect(boot).toBeHidden();
   // The catalogue is not shown in play: no second WebGL context for its pictures (C4).
   await expect(page.locator('[data-catalog-item] img[src]')).toHaveCount(0);
   const start = await page.evaluate(() => performance.now());
-  await chooseScene(page, 'optique');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rayons, miroirs et filtres');
+  await chooseScene(page, 'complexe');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Complexe');
   await expect(boot).toBeHidden();
   const end = await page.evaluate(() => performance.now());
   // Two seconds of play after « ready ».
@@ -206,10 +213,8 @@ test('endurance : 50 changements de salle sans croissance de mémoire, de canvas
   // AGI_R_ENDURANCE sets a longer series (e.g. 150) to tell a slow leak from heap noise.
   const count = Number(process.env.AGI_R_ENDURANCE ?? 50);
   test.setTimeout((process.env.CI ? 600_000 : 300_000) * Math.max(1, count / 50));
-  const rooms: [string, string][] = [
-    ['lumieres', 'Lumières et marquages'], ['photo', 'Photo et secrets visuels'], ['hauteurs', 'Hauteurs et passerelles'],
-    ['plateformes', 'Plateformes, ascenseurs et mezzanine'], ['portes', 'Portes et commandes'],
-  ];
+  // The two example maps: six lit rooms, cables, pipes and floor lines, then the dark basement.
+  const rooms: [string, string][] = [['complexe', 'Complexe'], ['noir', 'Noir']];
   const heading = page.getByRole('heading', { level: 1 });
   const canvas = page.locator('canvas[data-robot-model]');
   const open = async ([key, title]: [string, string]) => {
@@ -229,8 +234,8 @@ test('endurance : 50 changements de salle sans croissance de mémoire, de canvas
     await page.waitForTimeout(1500);
     return { heap: usedSize, textures: Number(await canvas.getAttribute('data-texture-bytes')), canvases: await page.locator('canvas').count(), gpu: await canvas.getAttribute('data-gpu-memory') };
   };
-  await openTestRoom(page, fixtureRoom('salles/portes'));
-  await expect(heading).toHaveText('Portes et commandes');
+  await page.goto('./?page=studio&scene=complexe');
+  await expect(heading).toHaveText('Complexe');
   // Warm-up: every room once (code chunks, kit, pictures and the robot GLB are cached after it).
   for (const room of rooms) await open(room);
   const before = await measure();
