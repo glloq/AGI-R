@@ -46,6 +46,26 @@ Branche `claude/project-thread-fh8mqn`. Étude : [docs/61](61-optimisation-et-re
 - Le schéma de l'état sauvegardé des terminaux passe dans `runtime/terminals-state.ts` : une sauvegarde se lit sans le moteur.
 - **Mesure** (build, gzip 9) : JavaScript initial du jeu **411,8 → 404,1 ko** ; le moteur des terminaux (10,2 ko gz) n'est téléchargé que pour une visite qui a des programmes (la campagne publiée n'en a pas). Plafond du jeu abaissé de 412 à 405 ko.
 - **Vérifications** : typecheck, lint, unitaires en entier (274 fichiers, 3 595 réussis, 2 ignorés), dont `tests/mechanism-families.test.ts` (3) et un test d'architecture (le moteur des terminaux hors du premier téléchargement) ; navigateur ciblé : `game-entry`, `game-export`, `player`, `terminals`, `terminal-editor` (21 réussis).
+## Lot EX-4 : les anciennes scènes quittent le Lab (2026-12-09)
+
+Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-4](63-cartes-exemple.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Catalogue du Lab : Complexe et Noir seulement (lien public, README, `?page=jouer` par défaut). Les 64 modules des anciennes scènes et leurs objectifs vivent sous `tests/fixtures/scenes/` (catalogue de test à la même API) ; les bancs `tools/engine-audit` y lisent leurs salles.
+- Tests navigateur sur 70 salles figées (`tests/e2e/fixtures/salles/`) ouvertes par « Charger → fichier » ; `openTestRoom` fait avancer une horloge simulée et donne le clavier à la vue.
+- Bancs B01–B06 réécrits sur Complexe et Noir (B05 : alternance lumière → noir) ; mesures antérieures non comparables.
+
+## Lots EX-1 et EX-2 : éclairage par pièce, cartes « Complexe » et « Noir » (2026-12-09)
+
+Branche `claude/project-thread-p09wyg`. Étude et questions de retour : [docs/63](63-cartes-exemple.md), ADR 0145.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Schéma de salle v72 : `rooms[].light` du plan (néons froids, chaud, secours rouge, pénombre, noir complet). Les lampes de la pièce suivent le mode ; l'ambiance de la pièce est teintée au sommet (`agiDarkTints`, `vec3` au lieu d'un `float`, même boucle). Liste « Éclairage » dans la barre de pièce du plan 2D.
+- Cartes `complexe` (six salles, cinq éclairages, câbles, tuyaux, lignes au sol, sol surélevé, conduits jumeaux avec téléportation, terminal, réactions, ambiances « Animer ») et `noir` (aucune lampe : lampe du robot, lueur des commandes, câble de signal guide), jouées de bout en bout dans `tests/maps.test.ts`. Elles s'ajoutent au catalogue ; les anciennes scènes partent au lot EX-4 (décision de greg : tout supprimer, tests compris).
+- Helper e2e `openTestRoom(page, room)` / `fixtureRoom(name)` : charge une salle de test par « Charger » sans passer par le catalogue.
+- Budget du jeu : 412,0 ko (plafond 412) ; les teintes vivent dans `room-rects.ts` (module déjà chargé par le jeu) pour ne pas ajouter de fichier initial.
 ## Lot TR-4 : balisage allumé par un signal (2026-12-09)
 
 Branche `claude/project-thread-hg0dmk`. [docs/60 § 8](60-traces-points-3d-et-generations.md).
@@ -136,6 +156,39 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - Onglets d'assets dans l'en-tête de Meshs (6 au plus, onglets inactifs réduits à 20 pas d'annulation et 4 Mio), icône du type (pièce, assemblage, mécanisme), boîte de confirmation de l'atelier à la fermeture d'un onglet modifié et à la suppression d'un asset ; plus de `window.confirm` dans l'atelier.
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
+
+## Plan 2D : impasses qui téléportent (lot PL-14d, schéma v73) (2026-12-09)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- `ducts[].capped` : un bout fermé par une paroi de la coque (bout `cap` de `ductEnds`), sans bouche ni trappe, possible hors des pièces.
+- `portals[].fromEnd` et `at` : une téléportation 50 cm avant le fond de l'impasse (`DEAD_END_GATE`) vers un point de la ligne médiane d'un conduit, R-01 tourné le long de ce côté ; pas de retour (« Dans les deux sens » masqué). Contrôles dans `endPortalPlacement` (appelé par `portalPlacement`).
+- Plan : cases « Impasse » dans « Plus… » de la barre du conduit ; l'outil Téléportation part d'un bout fermé (à moins d'un mètre) et se relâche au point d'arrivée ; décocher l'impasse retire sa téléportation.
+- **Tests** : 4 unitaires (paroi qui arrête R-01, R-01 renvoyé au point choisi, impasse dehors, refus), 1 navigateur.
+
+## Plan 2D : embranchements de conduits (lot PL-14c, sans schéma) (2026-12-09)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- Un bout de conduit posé sur la ligne médiane d'un côté d'un autre conduit en fait un embranchement (`junctionAt`, bout `junction` de `ductEnds`) : la coque de l'autre reste, sa paroi s'ouvre sur l'intérieur de la branche ; pas de trappe, pas de bouche, le bout peut être dehors. L'outil Conduits ramène sur la ligne médiane un bout cliqué dans un autre conduit.
+- Refus : autre hauteur intérieure, autre hauteur de pose à cet endroit, sur une pente, contre un ventilateur, à moins de 65 cm d'un coude. La règle « croise un autre conduit » ne compte plus l'embranchement.
+- **Tests** : 3 unitaires (dont R-01 qui prend la branche puis le conduit principal), 1 navigateur.
+
+## Plan 2D : ventilateurs qui bloquent un conduit (lot PL-14b, schéma v73) (2026-12-09)
+
+Branche `claude/project-thread-hjje55`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d, demande du concepteur du 2026-12-09.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Schéma v73** (`toV73` sans changement du document ; v71 et v72 pris par les fils Construire et cartes) : `ducts[].fans` (ventilateurs), `ducts[].capped` (impasses), `portals[].fromEnd` et `at` (téléportation depuis une impasse).
+- **Génération** : `plan-duct-<id>-fan-<n>`, modèle `fan` (le kit l'accepte maintenant avec un mécanisme `door`), vantail battant en travers de l'intérieur, gonds sur une paroi ; un signal l'ouvre (ventilateur arrêté, rabattu contre la paroi).
+- **Refus** : côté en pente, côté de moins de 1,9 m, à moins de 60 cm d'un mur traversé, deux sur un côté ; la téléportation évite les côtés à ventilateur. Changer la hauteur d'un conduit garde ses ventilateurs.
+- **Plan** : cases « Ventilateurs » par côté dans « Plus… » de la barre du conduit ; symbole au milieu du côté.
+- **Tests** : 3 unitaires (dont R-01 bloqué puis qui passe, ventilateur arrêté), 1 navigateur. Pas de scène : les scènes d'exemple sont refaites par le fil « cartes d'exemple ».
 
 ## Plan 2D : conduits qui montent et descendent (lot PL-14a, schéma v70) (2026-12-09)
 

@@ -9,7 +9,7 @@ const tabs = (page: Page) => page.locator('[data-mesh-tab]');
 test('accueil : créer un assemblage, modifier une pièce dans son onglet, la rendre à l’assemblage', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=reveil&edit=1&atelier=meshs');
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=meshs');
   const welcome = page.locator('[data-mesh-welcome]');
   await expect(welcome).toBeVisible();
   // The level's objects are offered (the crate, the terminal…), not its walls.
@@ -50,10 +50,10 @@ test('accueil : créer un assemblage, modifier une pièce dans son onglet, la re
 
 test('objet au modèle partagé : « cet objet seul » ou « tous », la publication suit le choix', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 120_000);
-  await page.goto('./?page=studio&scene=bureaux&edit=1&atelier=construire');
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=construire');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', '');
   const right = page.locator('[data-panel="right"]');
-  await selectEntity(page, 'chaise-nord-1');
+  await selectEntity(page, 'accueil-chaise-1');
   await right.locator('[data-open-meshes]').click();
   const box = page.locator('[data-mesh-ask]');
   await expect(box).toContainText('3 autres objets');
@@ -63,7 +63,7 @@ test('objet au modèle partagé : « cet objet seul » ou « tous », la publica
   await expect(page.locator('[data-mesh-message]')).toContainText('4 objets', { timeout: 20_000 });
   // A second chair, alone this time: a copy, published for it only.
   await page.locator('[data-atelier-build]').click();
-  await selectEntity(page, 'chaise-sud-2');
+  await selectEntity(page, 'accueil-chaise-4');
   await right.locator('[data-open-meshes]').click();
   await expect(box).toContainText('3 autres objets');
   await box.locator('[data-mesh-ask-choice="one"]').click();
@@ -78,8 +78,8 @@ test('objet au modèle partagé : « cet objet seul » ou « tous », la publica
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const room = readLevelFile((await (await pending).path())!).room;
   const model = (id: string) => room.entities.find((entity: { id: string }) => entity.id === id).importedModel;
-  expect(model('chaise-nord-1')).toMatch(/\S/);
-  expect(model('chaise-nord-2')).toBe(model('chaise-nord-1'));
-  expect(model('chaise-sud-1')).toBe(model('chaise-nord-1'));
-  expect(model('chaise-sud-2')).not.toBe(model('chaise-nord-1'));
+  expect(model('accueil-chaise-1')).toMatch(/\S/);
+  expect(model('accueil-chaise-2')).toBe(model('accueil-chaise-1'));
+  expect(model('accueil-chaise-3')).toBe(model('accueil-chaise-1'));
+  expect(model('accueil-chaise-4')).not.toBe(model('accueil-chaise-1'));
 });

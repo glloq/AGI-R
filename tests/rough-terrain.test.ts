@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { hangarRoom, MEZZANINE } from '../src/content/demos/hangar';
+import { hangarRoom, MEZZANINE } from './fixtures/scenes/demos/hangar';
 import { hangarWithJump } from './hangar-with-jump';
 import { suspensionPose, TRACKS } from '../src/runtime/suspension';
 import { World } from '../src/runtime/world';

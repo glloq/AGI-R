@@ -1,10 +1,11 @@
 // Lot C5 (onglet Construire) : l'arborescence part de « Niveau », la base du niveau — plan 2D,
 // réglages par onglet, tracés — puis le robot, la lumière globale et les pièces.
 import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 test('arborescence : « Niveau » ouvre le plan 2D, un onglet des réglages et choisit un tracé', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  await page.goto('./?page=studio&scene=cables-et-tuyaux&edit=1&atelier=construire');
+  await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   await page.getByRole('tab', { name: 'Arborescence' }).click();

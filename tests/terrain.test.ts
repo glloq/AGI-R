@@ -64,7 +64,7 @@ test('le schéma refuse une rampe solide ou sans pente', () => {
 });
 
 test('la scène de terrain se résout : plateforme haute, passage bas et socle', async () => {
-  const { terrainRoom } = await import('../src/content/terrain-lab');
+  const { terrainRoom } = await import('./fixtures/scenes/terrain-lab');
   const world = new World(terrainRoom());
   const at = (x: number, z: number, y = 0) => {
     expect(world.canSpawn([x, y, z]), `${x}, ${y}, ${z}`).toBe(true);

@@ -1,6 +1,6 @@
 // Humeurs de R-01 (docs/36-animations-robot.md) : présentation seulement, jamais le jeu.
 import { expect, test } from '@playwright/test';
-import { goTo, stationFrame, untilPlayable } from './helpers';
+import { fixtureRoom, goTo, openTestRoom, stationFrame, untilPlayable } from './helpers';
 
 /**
  * A mood ends on the first frame drawn after its time. Normal draws the image of Qualité
@@ -11,7 +11,7 @@ const within = (ms: number) => ({ timeout: process.env.CI ? ms * 3 : ms });
 
 test('vertige au bord après le délai du niveau, sans bouger le robot ; une touche l’arrête', async ({ page }) => {
   test.setTimeout(90_000);
-  await page.goto('./?page=sandbox&scene=humeurs');
+  await openTestRoom(page, fixtureRoom('salles/humeurs'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-robot-mood', 'none');
@@ -32,13 +32,13 @@ test('vertige au bord après le délai du niveau, sans bouger le robot ; une tou
 test('animations réduites : ni attente ni vertige ; une mauvaise réponse fait toujours baisser la tête', async ({ page }) => {
   test.setTimeout(90_000);
   await page.addInitScript(() => localStorage.setItem('agi-r-reduced-motion', 'on'));
-  await page.goto('./?page=sandbox&scene=humeurs');
+  await openTestRoom(page, fixtureRoom('salles/humeurs'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.waitForTimeout(12_000);
   await expect(canvas).toHaveAttribute('data-robot-mood', 'none');
   // The terminal of the archives room is within reach from the start.
-  await page.goto('./?page=sandbox&scene=archives');
+  await openTestRoom(page, fixtureRoom('salles/archives'), { start: 'sandbox' });
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await canvas.focus();
   await expect(page.locator('[data-status]')).toContainText('Terminal du relais');
@@ -54,7 +54,7 @@ test('animations réduites : ni attente ni vertige ; une mauvaise réponse fait 
 });
 
 test('le délai d’inactivité se règle dans l’onglet Robot des réglages du niveau et s’exporte', async ({ page }) => {
-  await page.goto('./?page=studio&scene=archives');
+  await openTestRoom(page, fixtureRoom('salles/archives'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
@@ -83,7 +83,7 @@ test('le délai d’inactivité se règle dans l’onglet Robot des réglages du
 
 test('découragement (E3) : trois mauvaises réponses en moins d’une minute, puis un long soupir et un regard au joueur', async ({ page }) => {
   test.setTimeout(90_000);
-  await page.goto('./?page=sandbox&scene=archives');
+  await openTestRoom(page, fixtureRoom('salles/archives'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await canvas.focus();
@@ -106,7 +106,7 @@ test('découragement (E3) : trois mauvaises réponses en moins d’une minute, p
 
 test('choc (T6) : lancé à reculons contre un mur, le robot bascule et secoue la tête ; il ne recommence pas en poussant', async ({ page }) => {
   test.setTimeout(90_000);
-  await page.goto('./?page=sandbox&scene=archives');
+  await openTestRoom(page, fixtureRoom('salles/archives'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   // Every mood the page shows, however short (the shock lasts 0.4 s).
@@ -128,7 +128,7 @@ test('choc (T6) : lancé à reculons contre un mur, le robot bascule et secoue l
 
 test('effort (T7) : en poussant la caisse, R-01 se penche et tremble ; lâchée, il se redresse', async ({ page }) => {
   test.setTimeout(90_000);
-  await page.goto('./?page=sandbox&scene=poussee');
+  await openTestRoom(page, fixtureRoom('salles/poussee'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-robot-mood', 'none');
@@ -155,7 +155,7 @@ test('démarrage (B3) à l’arrivée dans la salle, puis « hors de portée » 
     }).observe(document, { subtree: true, attributeFilter: ['data-robot-mood'] });
   });
   const moods = () => page.evaluate(() => (window as unknown as { moods: string[] }).moods.slice());
-  await page.goto('./?page=sandbox&scene=humeurs');
+  await openTestRoom(page, fixtureRoom('salles/humeurs'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect.poll(moods).toContain('boot');
@@ -179,9 +179,11 @@ test('entrée dans le noir (T10) : lampe éteinte, R-01 quitte la lumière du la
   const canvas = page.locator('canvas[data-robot-model]');
   const seen = () => page.evaluate(() => (window as unknown as { moodsSeen: string[] }).moodsSeen);
   const drive = async (lamp: boolean) => {
-    await page.goto('./?page=sandbox&scene=lighting');
+    await openTestRoom(page, fixtureRoom('salles/lighting'), { start: 'sandbox' });
     await expect(canvas).toHaveAttribute('data-robot-position', /,/);
     await expect(canvas).toHaveAttribute('data-robot-mood', 'none', within(5_000));
+    // Each drive starts its own record (the room is reloaded in the same page).
+    await page.evaluate(() => { (window as unknown as { moodsSeen: string[] }).moodsSeen.length = 0; });
     await canvas.focus();
     if (lamp) {
       await page.keyboard.press('f');
@@ -217,7 +219,7 @@ test('pente forte (T8) : tête basse en montant la rampe, levée en la descendan
   });
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
-  await page.goto('./?page=sandbox&scene=terrain');
+  await openTestRoom(page, fixtureRoom('salles/terrain'), { start: 'sandbox' });
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {

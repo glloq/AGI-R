@@ -1,6 +1,6 @@
 // Plan d'étage : murs intérieurs validés par Entrée, formes de pilier, chatière sur l'extérieur (ADR 0083).
 import { expect, test, type Page } from '@playwright/test';
-import { selectEntity } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
 /** The room as it is, from « Exporter » in the header. */
 async function downloadRoom(page: Page) {
@@ -16,9 +16,7 @@ async function downloadRoom(page: Page) {
 test('plan : un mur intérieur tracé dans une pièce et validé par Entrée, un pilier rond, des portes vers l’extérieur choisies en images', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 60_000);
   // A room without a floor plan: the plan opens on one room of 6 × 5 m (x −3..3, z −2.5..2.5).
-  await page.goto('./?page=studio&scene=lampe');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
   // An object chosen in the 3D view: the plan's keys must never reach it.
   await selectEntity(page, 'pillar');
   const view = page.locator('canvas[data-robot-model]');
@@ -120,9 +118,7 @@ test('plan : un mur intérieur tracé dans une pièce et validé par Entrée, un
 
 test('plan : un mur tracé d’un mur à l’autre ferme un coin et crée une seconde pièce (PL-9)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 45_000);
-  await page.goto('./?page=studio&scene=lampe');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');

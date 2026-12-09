@@ -2,6 +2,7 @@
 // WebGL de la page. Une carte d'ombre garde sa profondeur ; sa couleur tient en un octet par
 // texel, et changer de profil rend ce qu'il avait alloué.
 import { expect, test, type Page } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 /** Counts the textures alive and records every texture allocation, before any script of the page. */
 async function ledger(page: Page) {
@@ -46,7 +47,7 @@ const profile = async (page: Page, value: string) => {
 test('la carte d’ombre du soleil garde sa profondeur et perd son image de couleur', async ({ page }) => {
   await ledger(page);
   // « hauteurs » keeps its sun: the standard light has none (ADR 0137).
-  await page.goto('./?page=studio&scene=hauteurs');
+  await openTestRoom(page, fixtureRoom('salles/hauteurs'));
   await ready(page);
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-shadow-lights', /^\d+,1,/);
   // « Normal » draws the image of « Qualité » (ADR 0144): the sun map of 1024, with a colour image
@@ -64,7 +65,7 @@ test('la carte d’ombre du soleil garde sa profondeur et perd son image de coul
 
 test('les cubes d’ombre des lampes ponctuelles aussi, et un changement de profil les rend', async ({ page }) => {
   await ledger(page);
-  await page.goto('./?page=studio&scene=laboratoire');
+  await openTestRoom(page, fixtureRoom('salles/laboratoire'));
   await ready(page);
   const first = await read(page);
   // Two point lights cast: a cube each (one call for the whole cube, or one per face).

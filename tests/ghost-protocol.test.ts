@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { archivesRoom } from '../src/content/archives-lab';
+import { archivesRoom } from './fixtures/scenes/archives-lab';
 import { type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { GHOST_MESSAGE, World } from '../src/runtime/world';

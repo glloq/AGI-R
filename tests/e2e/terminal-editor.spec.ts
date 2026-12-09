@@ -3,7 +3,7 @@
 // régression), contrôlée par le validateur, puis jouée dans la salle.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { faceTowards, goTo, selectEntity } from './helpers';
+import { faceTowards, fixtureRoom, goTo, openTestRoom, selectEntity } from './helpers';
 
 const shots = process.env.AGI_R_TERMINAL_SHOTS;
 /** Downloads the room from the « Exporter » dialog with the given button, as JSON. */
@@ -28,7 +28,7 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
-  await page.goto('./?page=sandbox&scene=focus');
+  await openTestRoom(page, fixtureRoom('salles/focus'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   const shell = page.locator('.studio-shell');
@@ -188,7 +188,7 @@ test('page « Terminaux » : énigme créée, modifiée, simulée, validée puis
 test('« Construire » → objet : carte « Terminal du niveau », programmer, ouvrir, déplacer ; un seul terminal', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('./?page=sandbox&scene=focus');
+  await openTestRoom(page, fixtureRoom('salles/focus'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   const dock = page.locator('[data-term-dock]');
@@ -251,7 +251,7 @@ test('terminal à question → « Convertir en mot de passe » ; Ghost Protocol 
   const card = settings.locator('[data-level-terminal]');
 
   // 1. A plain terminal (question, answers, hint): one click, the level's password terminal.
-  await page.goto('./?page=sandbox&scene=humeurs');
+  await openTestRoom(page, fixtureRoom('salles/humeurs'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator('[data-edit-mode]').click();
   await selectEntity(page, 'terminal');
@@ -274,7 +274,7 @@ test('terminal à question → « Convertir en mot de passe » ; Ghost Protocol 
   await expect(card).toHaveAttribute('data-level-terminal', 'here');
 
   // 2. A terminal with Ghost Protocol codes: no conversion; the creation panel keeps its question out.
-  await page.goto('./?page=sandbox&scene=archives');
+  await openTestRoom(page, fixtureRoom('salles/archives'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator('[data-edit-mode]').click();
   await selectEntity(page, 'terminal');

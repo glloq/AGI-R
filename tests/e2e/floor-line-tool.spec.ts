@@ -1,10 +1,10 @@
 // Outil « Ligne au sol » (docs/54 § 5, lot L1) : tracer une ligne d'un clic par point, la choisir,
 // déplacer un point, changer sa couleur, annuler, la supprimer, dans la vue 3D de « Construire ».
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { selectEntity } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
 async function open(page: Page) {
-  await page.goto('./?page=studio&scene=lignes-au-sol');
+  await openTestRoom(page, fixtureRoom('salles/lignes-au-sol'));
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-floor-lines', '183');
   await page.getByRole('button', { name: 'Éditer' }).click();

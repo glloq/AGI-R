@@ -3,7 +3,7 @@
 // journal, « Câblage avancé » pour le graphe.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { selectEntity, switchMode } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity, switchMode } from './helpers';
 
 const shots = process.env.AGI_R_AUTO_SHOTS;
 async function shot(page: Page, testInfo: { outputPath: (name: string) => string }, name: string) {
@@ -13,7 +13,7 @@ async function shot(page: Page, testInfo: { outputPath: (name: string) => string
 }
 async function openReactions(page: Page, scene: string, size = { width: 1440, height: 900 }) {
   await page.setViewportSize(size);
-  await page.goto(`./?page=sandbox&scene=${scene}`);
+  await openTestRoom(page, fixtureRoom(`salles/${scene}`), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();

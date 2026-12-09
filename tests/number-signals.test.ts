@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import alignment from '../src/content/alignment-lab.json';
-import slider from '../src/content/slider-lab.json';
+import alignment from './fixtures/scenes/alignment-lab.json';
+import slider from './fixtures/scenes/slider-lab.json';
 import { type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { describePositions, positionAt, positionsOfDetents } from '../src/content/positions';
 import { toNumberSignals } from '../src/content/signal-migration';
 import { compareNumber } from '../src/content/signal-compare';
-import { lightingRoom } from '../src/content/lighting-lab';
-import { focusRoom } from '../src/content/focus-lab';
+import { lightingRoom } from './fixtures/scenes/lighting-lab';
+import { focusRoom } from './fixtures/scenes/focus-lab';
 import { World } from '../src/runtime/world';
 
 const entity = (room: Room, id: string) => room.entities.find(item => item.id === id)!;

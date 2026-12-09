@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { roomSchema } from '../src/content/room-migrations';
-import { terminalsLabRoom } from '../src/content/terminals-lab';
+import { terminalsLabRoom } from './fixtures/scenes/terminals-lab';
 import {
   addElement, addNode, addProgram, blankElement, blankNode, connectNodes, duplicateElement, elementKinds, faceTable,
   freeTerminalEntities, importProgram, layoutDialogue, levelProgram, messageTable, moveElement, moveNodeTo, moveProgram, nodeTypes, placeOf, removeElement,

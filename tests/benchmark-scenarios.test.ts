@@ -56,7 +56,7 @@ describe('scénarios B01–B06', () => {
 it('la trajectoire de B03 rejoue le même parcours dans le monde, contacts compris', async () => {
   const { World } = await import('../src/runtime/world');
   const { simulateTick } = await import('../src/runtime/replay');
-  const target = resolveLabScene('bureaux')!;
+  const target = resolveLabScene('complexe')!;
   const room = await target.scene.load(target.station);
   const play = () => {
     const world = new World(room);

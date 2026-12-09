@@ -1,13 +1,13 @@
 // Outil « Tracé », profils Câble et Tuyau (docs/55 § 5, lot T1) : poser un câble au sol puis sur un
 // mur, un tuyau à angle droit du sol au mur, déplacer un point, changer le diamètre, annuler.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { selectEntity } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
 // The « Tracés » window sits over the left of the view: a wider page keeps the clicked points clear of it.
 test.use({ viewport: { width: 1680, height: 960 } });
 
 async function open(page: Page) {
-  await page.goto('./?page=studio&scene=cables-et-tuyaux');
+  await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'));
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   await page.getByRole('button', { name: 'Éditer' }).click();
@@ -208,7 +208,7 @@ test('tracé : un tuyau rendu solide garde ses boîtes de collision, au fil des 
 
 test('tracé : le premier tube d’une salle qui n’en avait pas est dessiné aussitôt', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  await page.goto('./?page=studio&scene=reveil');
+  await openTestRoom(page, fixtureRoom('salles/reveil'));
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).not.toHaveAttribute('data-tubes', /./);
   await page.getByRole('button', { name: 'Éditer' }).click();

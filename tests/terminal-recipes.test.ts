@@ -3,7 +3,7 @@ import { type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { addElement, setProgram } from '../src/content/terminal-edit';
 import { addRecipe, recipeChoices, RECIPE_GROUP } from '../src/content/terminal-recipes';
-import { terminalsLabRoom } from '../src/content/terminals-lab';
+import { terminalsLabRoom } from './fixtures/scenes/terminals-lab';
 import { TerminalSimulator } from '../src/runtime/terminal-sim';
 
 /** The demo with a command « ouvre » whose only response says « Ouverture… ». */

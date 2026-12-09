@@ -3,7 +3,7 @@
 // puis confirmation, sortie par un clic à côté ou par Échap.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { faceTowards, goTo, untilPlayable } from './helpers';
+import { faceTowards, fixtureRoom, goTo, openTestRoom, untilPlayable } from './helpers';
 
 const shots = process.env.AGI_R_TERMINAL_SHOTS;
 async function shot(page: Page, testInfo: { outputPath: (name: string) => string }, name: string) {
@@ -16,7 +16,7 @@ async function openScene(page: Page) {
   await page.setViewportSize({ width: 1280, height: 760 });
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));
-  await page.goto('./?page=sandbox&scene=terminals');
+  await openTestRoom(page, fixtureRoom('salles/terminals'), { start: 'sandbox' });
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {

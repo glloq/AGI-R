@@ -2,14 +2,14 @@
 // clavier est lu dans la vraie simulation ; « Arrêter et écrire » revient à l'édition et écrit son
 // trajet en « Aller à » dans l'animation ouverte, en une étape.
 import { expect, test } from '@playwright/test';
-import { switchMode } from './helpers';
+import { fixtureRoom, openTestRoom, switchMode } from './helpers';
 
 test('Animer : piloter R-01 pendant le test, « Arrêter et écrire » → des « Aller à » ; Ctrl+Z en une étape', async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('./?page=sandbox&scene=materials');
+  await openTestRoom(page, fixtureRoom('salles/materials'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);

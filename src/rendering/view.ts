@@ -68,7 +68,7 @@ import type { Entity } from '../content/room';
 import { localSize } from '../content/room-edit';
 import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
 import { ConsoleScreen } from './console/screen';
-import { acrossDark, DARK_PART, RoomLightMask, roomMaskUniforms } from './room-mask';
+import { acrossDark, RoomLightMask, roomMaskUniforms } from './room-mask';
 import { DoorMotion, doorPose, doorSeconds } from './door-motion';
 import type { FloorLines } from './floor-lines';
 import { kitAssetRules, type KitAssetRule } from '../content/asset-kit';
@@ -1260,7 +1260,7 @@ export class View {
     const work = this.editable && this.editLight === 'work';
     this.hemisphere.intensity = work ? Math.max(ambient, 1.6) : ambient;
     // A dark room of the plan is dark in the game only: the work light shows it like the others.
-    roomMaskUniforms.agiRoomDim.value = work ? 1 : DARK_PART;
+    roomMaskUniforms.agiRoomDim.value = work ? 0 : 1;
     const sunWas = this.sunOn;
     this.sunOn = lighting.sun;
     this.sun.visible = this.sunOn;

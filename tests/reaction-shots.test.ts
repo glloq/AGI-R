@@ -3,7 +3,7 @@ import { framingCamera, reactionClips, shotPlace } from '../src/content/reaction
 import { createClosedRoom } from '../src/content/room-builder';
 import { type Entity } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
-import { motionsLabRoom } from '../src/content/motions-lab';
+import { motionsLabRoom } from './fixtures/scenes/motions-lab';
 
 /** Plans par sujet (docs/46 § 6.8, MV-7) : la caméra se place là où aucun solide ne cache le sujet. */
 
