@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 /** Records what the boot card shows (label and transmissions), even for very short loads. */
 async function watchBoot(page: Page) {
@@ -34,7 +35,7 @@ test('niveau : messages de chargement dès le premier chargement, journaux conso
   const foreign: string[] = [];
   page.on('request', request => { if (!request.url().startsWith('http://127.0.0.1:4173/')) foreign.push(request.url()); });
   // First load of the document, straight on the level.
-  await page.goto('./?page=sandbox&scene=browser-logs');
+  await openTestRoom(page, fixtureRoom('salles/browser-logs'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   expect(await bootSeen(page)).toContain('ARCHIVES R-01 · SECTEUR B2 | Indexation des anciennes fiches de maintenance du relais B2…');
@@ -60,13 +61,13 @@ test('niveau : messages de chargement dès le premier chargement, journaux conso
   await page.waitForTimeout(500);
   expect(logs).toHaveLength(2);
   // A scene change shows the next level's card with the game's own label again.
-  await page.goto('./?page=sandbox&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   expect(foreign).toEqual([]);
 });
 
 test('Réglages niveau : onglets au clavier, chargement et Browser Protocol édités, exportés, annulables', async ({ page, context }) => {
-  await page.goto('./?page=studio&scene=archives');
+  await openTestRoom(page, fixtureRoom('salles/archives'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();

@@ -1,11 +1,11 @@
 // Lignes au sol (docs/54, lot L0) : un seul appel de dessin pour toutes les lignes du niveau, et
 // une salle qui s'ouvre quand même si leur module ne se télécharge pas.
 import { expect, test, type Page } from '@playwright/test';
-import { faceTowards, goTo, untilPlayable } from './helpers';
+import { faceTowards, fixtureRoom, goTo, openTestRoom, untilPlayable } from './helpers';
 
 /** Opens the qualification scene and returns its view once a frame is drawn. */
 async function open(page: Page) {
-  await page.goto('./?page=studio&scene=lignes-au-sol');
+  await openTestRoom(page, fixtureRoom('salles/lignes-au-sol'));
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-robot-position', /,/);
   await expect(view).toHaveAttribute('data-draw-calls', /\d+/);
@@ -41,9 +41,10 @@ test('lignes au sol : toutes les lignes en un appel de dessin, la salle tient sa
 test('lignes au sol : le morceau peint sur la trappe s’ouvre avec elle', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
-  await page.goto('./?page=studio&scene=lignes-au-sol');
+  await openTestRoom(page, fixtureRoom('salles/lignes-au-sol'));
   await untilPlayable(page);
   const view = page.locator('canvas[data-robot-model]');
+  await view.focus();
   // The simulated clock draws only when it runs: each try runs it a little.
   const attribute = (name: string) => expect.poll(async () => {
     await page.clock.runFor(100);

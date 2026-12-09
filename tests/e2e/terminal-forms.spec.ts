@@ -2,12 +2,13 @@
 // commande avec condition, NON et effet ; scénario écrit étape par étape ; sorties d'un choix reliées
 // depuis la fiche ; plusieurs nœuds copiés et collés ; message renommé partout ; visages montrés.
 import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 test('page « Terminaux » : commande, condition, effet, scénario et graphe par formulaires', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
-  await page.goto('./?page=sandbox&scene=terminals');
+  await openTestRoom(page, fixtureRoom('salles/terminals'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   const dock = page.locator('[data-term-dock]');
   const panel = page.locator('[data-term-panel]');

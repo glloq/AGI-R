@@ -1,9 +1,10 @@
 // Sélecteur des modes du robot (ADR 0092) : icônes en haut à gauche, M et clic, refus expliqué,
 // vue robot bridée en tank compact, « Réglages niveau » du Lab.
 import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot bridée en compact', async ({ page }) => {
-  await page.goto('./?page=sandbox&scene=modes');
+  await openTestRoom(page, fixtureRoom('salles/modes'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   const modes = page.locator('[data-mode-selector]');
@@ -60,7 +61,7 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
 });
 
 test('une salle à un seul mode n’a pas de sélecteur ; « Réglages niveau » autorise les modes, l’essai les montre', async ({ page }) => {
-  await page.goto('./?page=studio&scene=capacites');
+  await openTestRoom(page, fixtureRoom('salles/capacites'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(page.locator('[data-mode-selector]')).toBeHidden();

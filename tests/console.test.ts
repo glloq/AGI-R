@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { consoleFaces, faceIds } from '../src/content/console-faces';
-import { consoleRoom } from '../src/content/console-lab';
+import { consoleRoom } from './fixtures/scenes/console-lab';
 import { roomSchema } from '../src/content/room-migrations';
 import { BOOT_SECONDS, consoleScreen, READ_SECONDS } from '../src/runtime/console-screen';
 import { World } from '../src/runtime/world';

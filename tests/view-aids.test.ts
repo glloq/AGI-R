@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reveilRoom } from '../src/content/demos/reveil';
+import { reveilRoom } from './fixtures/scenes/demos/reveil';
 import { roomAlone, roomOfPoint } from '../src/content/room-groups';
 import { ceilingsOf } from '../src/apps/view-aids';
 

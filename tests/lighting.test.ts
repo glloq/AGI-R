@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { lightingRoom } from '../src/content/lighting-lab';
+import { lightingRoom } from './fixtures/scenes/lighting-lab';
 import { illuminates, illumination, lightDirection, robotLampEmitter } from '../src/runtime/lighting';
 import { World } from '../src/runtime/world';
 

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { findLabScene } from '../src/content/lab-catalog';
-import { animationStressRoom, stressCapacity, stressKinds, stressLevels } from '../src/content/animation-stress';
+import { findLabScene } from './fixtures/scenes/catalog';
+import { animationStressRoom, stressCapacity, stressKinds, stressLevels } from './fixtures/scenes/animation-stress';
 import { type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { levelIssues } from '../src/content/level-checks';

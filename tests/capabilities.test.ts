@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { consoleRoom } from '../src/content/console-lab';
-import { hangarRoom, MEZZANINE } from '../src/content/demos/hangar';
+import { consoleRoom } from './fixtures/scenes/console-lab';
+import { hangarRoom, MEZZANINE } from './fixtures/scenes/demos/hangar';
 import { type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { Journey } from '../src/runtime/journey';

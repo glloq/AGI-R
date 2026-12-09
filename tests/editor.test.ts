@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { hitHorizontal, MIN_SCALE_EXTENT, pickEntity, rayBox, scaleBoxes, scaleFactor, snap } from '../src/runtime/editor-pick';
 import { createPiece, pieceOptions } from '../src/content/pieces';
-import { materialsRoom } from '../src/content/materials-lab';
+import { materialsRoom } from './fixtures/scenes/materials-lab';
 import { roomSchema } from '../src/content/room-migrations';
 import { createClosedRoom } from '../src/content/room-builder';
 

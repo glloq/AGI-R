@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { Texture } from 'three';
 import { roomSchema } from '../src/content/room-migrations';
 import { createClosedRoom } from '../src/content/room-builder';
-import { materialsRoom } from '../src/content/materials-lab';
+import { materialsRoom } from './fixtures/scenes/materials-lab';
 import { rotateEntity } from '../src/content/room-edit';
 import { World } from '../src/runtime/world';
 import { buildDecal, decalExtent } from '../src/rendering/surfaces/decal';

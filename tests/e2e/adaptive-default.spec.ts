@@ -1,7 +1,7 @@
 // Résolution adaptative activée par défaut (ADR 0135, docs/engine/13) : la netteté baisse quand
 // la cadence ne tient pas, jamais autrement ; le joueur la coupe dans « Réglages ».
 import { expect, test } from '@playwright/test';
-import { FIRST_VISIT, installSlowDrawing, settings, slowDrawing } from './helpers';
+import { FIRST_VISIT, fixtureRoom, installSlowDrawing, openTestRoom, settings, slowDrawing } from './helpers';
 
 // The storage of a first visit: the rest of the suite switches the option off (playwright.config.ts).
 test.use({ storageState: FIRST_VISIT });
@@ -10,7 +10,7 @@ test('résolution adaptative : cochée d’origine, elle retire des pixels sous 
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await installSlowDrawing(page);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('./?page=studio&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 20_000 });
   await settings(page, dialog => expect(dialog.locator('[data-adaptive-resolution]')).toBeChecked());
@@ -52,7 +52,7 @@ test('résolution adaptative : cochée d’origine, elle retire des pixels sous 
 test('un niveau qui interdit la résolution adaptative garde tous ses pixels sous la cadence', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
   await installSlowDrawing(page);
-  await page.goto('./?page=studio&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 20_000 });
   await page.getByRole('button', { name: 'Éditer' }).click();

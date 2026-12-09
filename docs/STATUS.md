@@ -28,6 +28,16 @@ Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/62
 - **Prochaines tâches** : fin de PM-5 (proposer la copie en dupliquant un objet), fin de PM-7 (messages, renommer partout) (docs/62 § 3) ; retour de greg sur les questions du § 5.
 
 
+## Lot EX-4 : les anciennes scènes quittent le Lab (2026-12-09)
+
+Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-4](63-cartes-exemple.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Catalogue du Lab : Complexe et Noir seulement (lien public, README, `?page=jouer` par défaut). Les 64 modules des anciennes scènes et leurs objectifs vivent sous `tests/fixtures/scenes/` (catalogue de test à la même API) ; les bancs `tools/engine-audit` y lisent leurs salles.
+- Tests navigateur sur 70 salles figées (`tests/e2e/fixtures/salles/`) ouvertes par « Charger → fichier » ; `openTestRoom` fait avancer une horloge simulée et donne le clavier à la vue.
+- Bancs B01–B06 réécrits sur Complexe et Noir (B05 : alternance lumière → noir) ; mesures antérieures non comparables.
+
 ## Lots EX-1 et EX-2 : éclairage par pièce, cartes « Complexe » et « Noir » (2026-12-09)
 
 Branche `claude/project-thread-p09wyg`. Étude et questions de retour : [docs/63](63-cartes-exemple.md), ADR 0145.
@@ -35,7 +45,7 @@ Branche `claude/project-thread-p09wyg`. Étude et questions de retour : [docs/63
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
 
 - Schéma de salle v72 : `rooms[].light` du plan (néons froids, chaud, secours rouge, pénombre, noir complet). Les lampes de la pièce suivent le mode ; l'ambiance de la pièce est teintée au sommet (`agiDarkTints`, `vec3` au lieu d'un `float`, même boucle). Liste « Éclairage » dans la barre de pièce du plan 2D.
-- Cartes `complexe` (six salles, six éclairages, câbles, tuyaux, lignes au sol, sol surélevé, conduits jumeaux avec téléportation, terminal, réactions, ambiances « Animer ») et `noir` (aucune lampe : lampe du robot, lueur des commandes, câble de signal guide), jouées de bout en bout dans `tests/maps.test.ts`. Elles s'ajoutent au catalogue ; les anciennes scènes partent au lot EX-4 (décision de greg : tout supprimer, tests compris).
+- Cartes `complexe` (six salles, cinq éclairages, câbles, tuyaux, lignes au sol, sol surélevé, conduits jumeaux avec téléportation, terminal, réactions, ambiances « Animer ») et `noir` (aucune lampe : lampe du robot, lueur des commandes, câble de signal guide), jouées de bout en bout dans `tests/maps.test.ts`. Elles s'ajoutent au catalogue ; les anciennes scènes partent au lot EX-4 (décision de greg : tout supprimer, tests compris).
 - Helper e2e `openTestRoom(page, room)` / `fixtureRoom(name)` : charge une salle de test par « Charger » sans passer par le catalogue.
 - Budget du jeu : 412,0 ko (plafond 412) ; les teintes vivent dans `room-rects.ts` (module déjà chargé par le jeu) pour ne pas ajouter de fichier initial.
 ## Lot TR-4 : balisage allumé par un signal (2026-12-09)

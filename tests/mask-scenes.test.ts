@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { photoFilterRoom, photoMaskRoom, photoMatrixRoom } from '../src/content/mask-scenes';
+import { photoFilterRoom, photoMaskRoom, photoMatrixRoom } from './fixtures/scenes/mask-scenes';
 import { World } from '../src/runtime/world';
 import { contentLuminance } from '../src/runtime/optics/photo-content';
 

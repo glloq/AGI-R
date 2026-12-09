@@ -5,7 +5,7 @@ import { ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { isChatTheme, NEW_TERMINAL_THEME, terminalsSchema, terminalThemes, terminalThemeWords } from '../src/content/terminals';
 import { fromTemplate, passwordProgram, terminalTemplates } from '../src/content/terminal-templates';
-import { terminalsLabRoom } from '../src/content/terminals-lab';
+import { terminalsLabRoom } from './fixtures/scenes/terminals-lab';
 
 describe('thèmes messagerie (v46)', () => {
   it('deux thèmes de plus, nommés en français ; les quatre anciens restent', () => {

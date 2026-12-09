@@ -1,5 +1,5 @@
-import { labCatalog } from '../src/content/lab-catalog';
-import { stationSource } from '../src/content/presentation-maps';
+import { labCatalog } from './fixtures/scenes/catalog';
+import { stationSource } from './fixtures/scenes/presentation-maps';
 
 /**
  * Test helper: every Sandbox scene with its room document, loaded through the real catalogue,

@@ -1,6 +1,7 @@
 // Lot C4 (onglet Construire) : points de passage d'un câble ou d'un tuyau tapés, ajoutés et retirés
 // depuis la fenêtre « Tracés » ; un tuyau qui finit sur un autre s'y raccorde en té.
 import { expect, test, type Locator } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -16,7 +17,7 @@ const path = async (view: Locator) => (await view.getAttribute('data-tube-path')
 
 test('tracés : points de passage tapés, ajoutés, retirés ; un tuyau raccordé en té sur un autre', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  await page.goto('./?page=studio&scene=cables-et-tuyaux&edit=1&atelier=construire');
+  await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
@@ -71,7 +72,7 @@ test('tracés : points de passage tapés, ajoutés, retirés ; un tuyau raccord�
 // Lot TR-1 (docs/60 § 1) : les points se manipulent en 3D dans la vue.
 test('tracés : point levé à Maj, glissé à sa hauteur, décalé aux flèches ; « + » glissé ajoute un point', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  await page.goto('./?page=studio&scene=cables-et-tuyaux&edit=1&atelier=construire');
+  await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');

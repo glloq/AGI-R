@@ -474,21 +474,42 @@ export const slowDrawing = (page: Page, ms: number) => page.evaluate(least => { 
 export const FIRST_VISIT = { cookies: [], origins: [] };
 
 /**
- * Opens a test room in the Lab without the scene catalogue (EX-3): a room document (a fixture of
+ * Opens a test room in the Lab without the scene catalogue (EX-4): a room document (a fixture of
  * `tests/e2e/fixtures/`, read with `fixtureRoom`, or an object written in the test), loaded by
- * « Charger » → « Ouvrir un fichier de niveau » as an author would. `edit`: then « Éditer ».
+ * « Charger » → « Ouvrir un fichier de niveau » as an author would. A room file opens in the
+ * editor; unless `edit`, « Tester » then plays it, as `?scene=` used to.
  */
-export async function openTestRoom(page: Page, room: { readonly title: string } & Record<string, unknown>, { edit = false } = {}) {
-  const canvas = page.locator('canvas[data-robot-model]');
-  if (!/[?&]page=studio/.test(page.url())) {
-    await page.goto('./?page=studio');
-    await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+export async function openTestRoom(page: Page, room: { readonly title: string } & Record<string, unknown>, { edit = false, atelier, start = 'studio' }: { edit?: boolean; atelier?: 'construire' | 'animer' | 'automatiser' | 'terminaux' | 'meshs'; start?: 'studio' | 'sandbox' } = {}) {
+  // A test may have installed (and paused) the page clock: each wait runs it a little.
+  const until = async (ready: () => Promise<boolean>) => expect.poll(async () => {
+    if (await ready()) return true;
+    await page.clock.runFor(250).catch(() => page.waitForTimeout(50));
+    return ready();
+  }, { timeout: 30_000, intervals: [50] }).toBe(true);
+  const placed = () => page.evaluate(() => /,/.test(document.querySelector('canvas[data-robot-model]')?.getAttribute('data-robot-position') ?? ''));
+  if (!/[?&]page=(studio|sandbox)/.test(page.url())) {
+    // The lighter example map first (the default one is the larger Complexe): the room to test replaces it.
+    await page.goto(`./?page=${start}&scene=noir`);
+    await until(placed);
   }
   const dialog = await openFiles(page, 'Charger');
   await dialog.locator('[data-room-file]').setInputFiles({ name: 'salle-de-test.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(room)) });
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(room.title);
+  await until(() => page.evaluate(() => (document.querySelector('[data-edit-status]')?.textContent ?? '').includes('ouverte en édition')));
   if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Fermer' }).click();
-  if (edit) await switchMode(page);
+  if (atelier) {
+    const name = { construire: 'Construire', animer: 'Animer', automatiser: 'Automatiser', terminaux: 'Terminaux', meshs: 'Meshs' }[atelier];
+    const button = page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name });
+    // The bar is rebuilt with the loaded room: click again until the atelier is the pressed one.
+    await expect(async () => {
+      if (await button.getAttribute('aria-pressed') !== 'true') await button.click();
+      await expect(button).toHaveAttribute('aria-pressed', 'true', { timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+  } else if (!edit) {
+    await switchMode(page);
+    await until(placed);
+    // The keys drive R-01 at once, as after a direct link.
+    await page.locator('canvas[data-robot-model]').focus();
+  }
 }
 
 /** A room fixture of `tests/e2e/fixtures/` (a JSON room document; the Lab migrates an older one). */

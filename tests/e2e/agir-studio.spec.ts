@@ -1,6 +1,6 @@
 // AGI-R Studio : une seule interface pour construire, configurer et tester.
 import { expect, test, type Page } from '@playwright/test';
-import { approachPrompt, editorAction, editorTool, entityCount, frameSelection, openFiles, readLevelFile, selectEntity, setProfile, ROOM_SCHEMA_VERSION } from './helpers';
+import { approachPrompt, editorAction, editorTool, entityCount, fixtureRoom, frameSelection, openFiles, openTestRoom, readLevelFile, ROOM_SCHEMA_VERSION, selectEntity, setProfile } from './helpers';
 
 /** The room as it is (edited or not), from « Exporter » in the header. */
 async function downloadRoom(page: Page) {
@@ -87,7 +87,7 @@ test('vise une cible avec le spot, place le départ du robot, puis joue la salle
 });
 
 test('en jeu, seule la vue reste ; en édition, les panneaux se masquent et la vue garde la place libérée', async ({ page }) => {
-  await page.goto('./?page=studio&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'));
   const stage = page.locator('.stage');
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
   // Play: no catalogue, no inspector, no edit-only buttons; the view takes the width.
@@ -199,7 +199,7 @@ test('sélection multiple : Maj+clic, duplication et suppression du groupe ; ver
 });
 
 test('exporte la salle en JSON puis la rouvre en édition depuis les fenêtres de fichier de l’en-tête', async ({ page }) => {
-  await page.goto('./?page=studio&scene=materials');
+  await openTestRoom(page, fixtureRoom('salles/materials'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   const exporting = await openFiles(page, 'Exporter');
@@ -274,7 +274,7 @@ test('relie un signal en cliquant le récepteur dans la vue', async ({ page }) =
 });
 
 test('repère de rotation de la caméra d’édition : montré pendant le mouvement, masquable depuis la barre du haut', async ({ page }) => {
-  await page.goto('./?page=studio&scene=reveil');
+  await openTestRoom(page, fixtureRoom('salles/reveil'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
@@ -311,7 +311,7 @@ test('repère de rotation de la caméra d’édition : montré pendant le mouvem
 });
 
 test('caméra d’édition : cube de vue, curseurs du zoom et de la hauteur, déplacement au clic droit et au clavier, murs masqués', async ({ page }) => {
-  await page.goto('./?page=studio&scene=reveil');
+  await openTestRoom(page, fixtureRoom('salles/reveil'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
@@ -389,7 +389,7 @@ test('caméra d’édition : cube de vue, curseurs du zoom et de la hauteur, dé
 });
 
 test('panneau droit contextuel : interaction, lumière et ambiance de la salle', async ({ page }) => {
-  await page.goto('./?page=studio&scene=bureaux');
+  await openTestRoom(page, fixtureRoom('salles/bureaux'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   const settings = page.locator('[data-object-settings]');
@@ -428,7 +428,7 @@ test('panneau droit contextuel : interaction, lumière et ambiance de la salle',
 });
 
 test('vue du robot : cadre photo, photo au format du cadre, angle de projection réglable', async ({ page }) => {
-  await page.goto('./?page=studio&scene=materials');
+  await openTestRoom(page, fixtureRoom('salles/materials'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await canvas.focus();
@@ -493,7 +493,7 @@ test('un clic sur une face la choisit dans « Apparence » et son matériau chan
 });
 
 test('outils de la vue : sélection par défaut, flèche Y pour monter un objet, échelle, bloquer, cacher, mode Vue sans sélection', async ({ page }) => {
-  await page.goto('./?page=studio&scene=reveil');
+  await openTestRoom(page, fixtureRoom('salles/reveil'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
@@ -600,7 +600,7 @@ test('outils de la vue : sélection par défaut, flèche Y pour monter un objet,
 });
 
 test('arborescence de la salle : repliée, liaisons déduites, K lie au dernier choisi, le parent emporte ses enfants', async ({ page }) => {
-  await page.goto('./?page=studio&scene=bureaux');
+  await openTestRoom(page, fixtureRoom('salles/bureaux'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   await page.getByRole('tab', { name: 'Arborescence' }).click();
@@ -744,10 +744,10 @@ test('exporte le niveau et ses images en un seul fichier, puis la rouvre dans un
   await expect(page.locator('[data-edit-status]')).toContainText('2 image(s) importée(s)');
 });
 
-test('les textures résidentes estimées restent sous 128 Mio dans les salles de présentation et la démo Bureaux', async ({ page }) => {
+test('les textures résidentes estimées restent sous 128 Mio dans les cartes d’exemple', async ({ page }) => {
   const canvas = page.locator('canvas[data-robot-model]');
   const measured: Record<string, number> = {};
-  for (const scene of ['bureaux', 'lumieres', 'photo', 'hauteurs']) {
+  for (const scene of ['complexe', 'noir']) {
     await page.goto(`./?page=studio&scene=${scene}`);
     await expect(canvas).toHaveAttribute('data-texture-bytes', /^\d+$/, { timeout: 20_000 });
     measured[scene] = Number(await canvas.getAttribute('data-texture-bytes'));
@@ -761,7 +761,8 @@ test('les textures résidentes estimées restent sous 128 Mio dans les salles de
 test('fenêtre Exporter : exporte la salle et le pack de kit en GLB, active un pack et revient au kit procédural', async ({ page }) => {
   // A Blender round trip, two room exports and two room rebuilds: longer than a usual test.
   test.setTimeout(process.env.CI ? 240_000 : 90_000);
-  await page.goto('./?page=studio&scene=portes');
+  // In edition: a room opened from a file is rebuilt from its document (in play, « reset » reloads the catalogue scene).
+  await openTestRoom(page, fixtureRoom('salles/portes'), { edit: true });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await openFiles(page, 'Exporter');
@@ -848,7 +849,7 @@ async function bandLuminance(page: Page, band: { x0: number; x1: number; y0: num
 
 test('lampes et murs : le plafonnier d’une pièce n’éclaire pas la pièce voisine à travers le mur', async ({ page }) => {
   // « Une seule lampe »: a room written without a floor plan (the Lab opens on a demo, which has one).
-  await page.goto('./?page=studio&scene=lampe');
+  await openTestRoom(page, fixtureRoom('salles/lampe'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   // A room without a floor plan keeps its lights as they were.
@@ -1068,7 +1069,7 @@ test('bouton temporisé : son témoin clignote une fois par seconde tant que le 
 });
 
 test('langage lumineux : la veilleuse et le clignotement se règlent dans l’onglet Ambiance et s’exportent', async ({ page }) => {
-  await page.goto('./?page=studio&scene=lampe');
+  await openTestRoom(page, fixtureRoom('salles/lampe'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-night-glow', '0.12');
@@ -1095,7 +1096,7 @@ test('langage lumineux : la veilleuse et le clignotement se règlent dans l’on
 });
 
 test('une seule lampe : salle noire, l’interrupteur allume la lampe centrale et ses ombres, dans chaque profil', async ({ page }) => {
-  await page.goto('./?page=studio&scene=lampe');
+  await openTestRoom(page, fixtureRoom('salles/lampe'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   // Normal: the bulb casts its shadow, the robot lamp has the second slot, no sun.
@@ -1134,7 +1135,7 @@ test('lampe sans ombre : éclairée au sommet en Éco et Normal, allumée sans c
     };
   });
   const links = () => page.evaluate(() => (window as unknown as { agiLinks: number }).agiLinks);
-  await page.goto('./?page=studio&scene=lampe');
+  await openTestRoom(page, fixtureRoom('salles/lampe'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   // With its shadow the bulb is a light of the renderer, in every profile.
@@ -1182,7 +1183,7 @@ test('lampe sans ombre : éclairée au sommet en Éco et Normal, allumée sans c
 });
 
 test('sources lumineuses : toutes les lumières, ombres par profil, réglage immédiat et vue d’édition', async ({ page }) => {
-  await page.goto('./?page=studio&scene=lampe');
+  await openTestRoom(page, fixtureRoom('salles/lampe'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   // « Réglages niveau » and « Plan » edit the room: they are in the header of the editor only;
@@ -1229,7 +1230,7 @@ test('sources lumineuses : toutes les lumières, ombres par profil, réglage imm
 });
 
 test('lumière globale : trois soleils d’ambiance sans ombre, visibles dans l’arborescence et réglés dans l’inspecteur', async ({ page }) => {
-  await page.goto('./?page=studio&scene=lampe');
+  await openTestRoom(page, fixtureRoom('salles/lampe'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-fill-light', 'off');
@@ -1289,7 +1290,7 @@ test('lumière globale : trois soleils d’ambiance sans ombre, visibles dans l�
 });
 
 test('inspecteur : aperçu du panneau joueur, crans du levier en degrés et fiche de lecture', async ({ page }) => {
-  await page.goto('./?page=studio&scene=focus');
+  await openTestRoom(page, fixtureRoom('salles/focus'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   const settings = page.locator('[data-object-settings]');
@@ -1425,7 +1426,7 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
 test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafonds masqués, pièce et porte ajoutées au plan', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 60_000);
   // A room without a floor plan (the Lab opens on a demo, which has one).
-  await page.goto('./?page=studio&scene=lampe');
+  await openTestRoom(page, fixtureRoom('salles/lampe'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   // The header « Plan » button of the editor opens the plan (also reachable from « Nouvelle scène »).
@@ -1587,7 +1588,7 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
 test('plan d’étage : modèles, piliers, styles avec lumières, lumière du niveau, porte à signal ; arborescence : robot en tête, plafond débloqué', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 60_000);
   // A room without a floor plan: « Plan » starts a new one (the Lab opens on a demo, which has one).
-  await page.goto('./?page=studio&scene=lampe');
+  await openTestRoom(page, fixtureRoom('salles/lampe'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
@@ -1674,7 +1675,7 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
 
 
 test('inspecteur : champs de mécanisme en français, degrés, séquence, lentille cylindrique, matrice (INS-2)', async ({ page }) => {
-  await page.goto('./?page=studio&scene=portes');
+  await openTestRoom(page, fixtureRoom('salles/portes'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   const settings = page.locator('[data-object-settings]');
@@ -1691,7 +1692,7 @@ test('inspecteur : champs de mécanisme en français, degrés, séquence, lentil
   expect(byId('plate-1-enable').presses).toBe(4);
   expect(byId('slider-1-gate').travel[0]).toBeGreaterThan(0);
   // A sequence: its expected order, one input at a time.
-  await page.goto('./?page=studio&scene=logique');
+  await openTestRoom(page, fixtureRoom('salles/logique'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   await selectEntity(page, 'sequence-1-code');
@@ -1701,7 +1702,7 @@ test('inspecteur : champs de mécanisme en français, degrés, séquence, lentil
   room = await downloadRoom(page);
   expect(byId('sequence-1-code').steps).toEqual(['a', 'c', 'b', 'a']);
   // A lens: the power axis only for a cylindrical lens.
-  await page.goto('./?page=studio&scene=lentilles');
+  await openTestRoom(page, fixtureRoom('salles/lentilles'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   await selectEntity(page, 'lens-convergent-1-lens');
@@ -1709,7 +1710,7 @@ test('inspecteur : champs de mécanisme en français, degrés, séquence, lentil
   await settings.getByLabel('Forme').selectOption('cylindrical');
   await expect(settings.getByLabel('Puissance')).toBeVisible();
   // A photosensitive matrix: a click lights a cell.
-  await page.goto('./?page=studio&scene=photo-masques');
+  await openTestRoom(page, fixtureRoom('salles/photo-masques'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   await selectEntity(page, 'photo-matrix-1-matrix');
@@ -1755,7 +1756,7 @@ test('affichage : texte sur plusieurs lignes, style prêt « Étiquette », coul
 });
 
 test('fiches : terminal (réponses en liste, test de réponse), crans du levier un par un, mécanisme sans réglage (INS-5)', async ({ page }) => {
-  await page.goto('./?page=studio&scene=focus');
+  await openTestRoom(page, fixtureRoom('salles/focus'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   const settings = page.locator('[data-object-settings]');
@@ -1829,7 +1830,7 @@ test('surface : une seule couleur, motif répété ou image ajustée à la face 
 });
 
 test('connexions dans les fiches (INS-6)', async ({ page }) => {
-  await page.goto('./?page=studio&scene=focus');
+  await openTestRoom(page, fixtureRoom('salles/focus'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   const settings = page.locator('[data-object-settings]');
@@ -1844,7 +1845,7 @@ test('connexions dans les fiches (INS-6)', async ({ page }) => {
 });
 
 test('crans et nombres : positions d’une pièce, comparateur, « au cran… » dans les connexions (SN-2)', async ({ page }) => {
-  await page.goto('./?page=studio&scene=focus');
+  await openTestRoom(page, fixtureRoom('salles/focus'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   const settings = page.locator('[data-object-settings]');
@@ -1878,7 +1879,7 @@ test('crans et nombres : positions d’une pièce, comparateur, « au cran… »
   room = await downloadRoom(page);
   expect(room.entities.find((entity: { id: string }) => entity.id === comparator.id).mechanism).toEqual({ type: 'compare', mode: 'at-least', value: 2 });
   // A lens turned by a lever: its positions, regular, then one value per step.
-  await page.goto('./?page=studio&scene=lentilles');
+  await openTestRoom(page, fixtureRoom('salles/lentilles'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   await selectEntity(page, 'lens-convergent-1-lens');

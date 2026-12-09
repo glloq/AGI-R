@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { floorPlanEntities } from '../src/content/floor-plan';
 import { planElementLabel, planElementOf } from '../src/content/floor-plan-element';
-import { portalPlan } from '../src/content/portal-plan-lab';
+import { portalPlan } from './fixtures/scenes/portal-plan-lab';
 import { floorPlanSchema } from '../src/content/room';
 
 describe('élément du plan d’une entité (PL-12)', () => {

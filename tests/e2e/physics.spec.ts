@@ -1,7 +1,7 @@
 // Physique du déplacement (ADR 0132) : la scène de qualification se joue, l'inspecteur règle le
 // matériau d'un sol et la dynamique d'un bloc (annulable), le diagnostic se lit dans la vue.
 import { expect, test, type Page } from '@playwright/test';
-import { robotPosition, selectEntity, untilPlayable } from './helpers';
+import { fixtureRoom, openTestRoom, robotPosition, selectEntity, untilPlayable } from './helpers';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -19,7 +19,7 @@ test('physique : la scène se joue, R-01 démarre plus lentement sur la glace qu
   page.on('pageerror', error => errors.push(String(error)));
   await page.clock.install({ time: new Date('2026-12-07T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-12-07T12:00:01Z'));
-  await page.goto('./?page=sandbox&scene=physique');
+  await openTestRoom(page, fixtureRoom('salles/physique'), { start: 'sandbox' });
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
@@ -38,7 +38,7 @@ test('physique : la scène se joue, R-01 démarre plus lentement sur la glace qu
 test('physique : « Propriétés physiques » règle un sol et un bloc, s’annule, et le diagnostic s’affiche', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(String(error)));
-  await page.goto('./?page=studio&scene=physique');
+  await openTestRoom(page, fixtureRoom('salles/physique'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();

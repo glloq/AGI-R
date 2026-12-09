@@ -1,5 +1,6 @@
 // Capacités du robot réglées par niveau (docs/30-parametres-niveau.md § 3 bis).
 import { expect, test, type Page } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -12,7 +13,7 @@ async function downloadRoom(page: Page) {
 }
 
 test('démo Hangar : lampe et saut attendent leur disquette, appareil photo désactivé', async ({ page }) => {
-  await page.goto('./?page=sandbox&scene=hangar');
+  await openTestRoom(page, fixtureRoom('salles/hangar'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await canvas.focus();
@@ -29,7 +30,7 @@ test('démo Hangar : lampe et saut attendent leur disquette, appareil photo dés
 });
 
 test('Studio : « Réglages niveau » règle une capacité, exportée et appliquée en jeu', async ({ page }) => {
-  await page.goto('./?page=studio&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();

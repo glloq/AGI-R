@@ -113,7 +113,7 @@ describe('chronologie d’une réaction (docs/46 § 6.3)', () => {
 });
 
 describe('passerelles de la fiche (docs/46 § 6.7, § 6.9)', async () => {
-  const { motionsLabRoom } = await import('../src/content/motions-lab');
+  const { motionsLabRoom } = await import('./fixtures/scenes/motions-lab');
   const { roomSchema } = await import('../src/content/room-migrations');
   const { refineInAnimer, saveAsMotion, simplifyPlay, motionUsers } = await import('../src/apps/automation-editor/saved-motions');
   const { reactionClips } = await import('../src/content/reaction-clips');

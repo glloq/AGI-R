@@ -5,7 +5,7 @@ import { roomSchema } from '../src/content/room-migrations';
 import { createClosedRoom } from '../src/content/room-builder';
 import { applyRoomStyle, roomShell, roomStyles, type RoomStyleId } from '../src/content/room-styles';
 import { buildTemplate } from '../src/content/room-templates';
-import { bureauxRoom } from '../src/content/demos/bureaux';
+import { bureauxRoom } from './fixtures/scenes/demos/bureaux';
 import { World } from '../src/runtime/world';
 
 const styles = Object.keys(roomStyles) as RoomStyleId[];
