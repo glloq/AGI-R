@@ -490,6 +490,7 @@ function sideWalls(sides: readonly Side[], index: number): Rect[] {
 export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[] {
   const sides = ductSides(duct);
   const slabs = wallSlabs(around);
+  const lowSlabs = wallSlabs({ ...around, walls: around.walls.filter(wall => wall.crawl) });
   const height = ductHeight(duct);
   const entities: Entity[] = [];
   const look = DUCT_LOOKS[ductLook(duct)];
@@ -498,13 +499,40 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   // (its lights, « Lumière », on by default for a new duct, light it from inside).
   const finish = (face: DuctFinish) => ({ material: face.material, tint: face.tint, ...(face.scale ? { scale: face.scale } : {}), metalness: 0.02, roughness: look.metal ? 0.6 : 0.95 });
   let count = 0;
+  // The shell of the side being built (PL-18): its walls and roof gathered into one entity.
+  let shell: { rect: Rect; y: number; height: number }[] | undefined;
   const box = (rect: Rect, y: number, height: number, label: string, structure: 'wall' | 'floor' = 'wall') => {
+    if (shell && structure === 'wall') {
+      shell.push({ rect, y, height });
+      return;
+    }
     const face = label === 'Toit' ? look.roof : structure === 'floor' ? look.floor : look.wall;
     entities.push({
       id: `plan-duct-${duct.id}-${++count}`, label: `${label} · conduit ${duct.id}`, structure, solid: true, color: face.tint,
       surface: label === 'Toit' ? { ...finish(look.wall), faces: { bottom: finish(look.roof) } } : structure === 'floor' ? { ...finish(look.wall), faces: { top: finish(look.floor) } } : finish(look.wall),
       position: [rect.x + rect.width / 2, y + height / 2, rect.z + rect.depth / 2], size: [rect.width, height, rect.depth],
     } as Entity);
+  };
+  // One entity per run of up to 12 boxes: their bounding box, each box a collider painted alone.
+  const shellEntities = (boxes: readonly { rect: Rect; y: number; height: number }[]) => {
+    for (let start = 0; start < boxes.length; start += 12) {
+      const chunk = boxes.slice(start, start + 12);
+      const low = [Math.min(...chunk.map(item => item.rect.x)), Math.min(...chunk.map(item => item.y)), Math.min(...chunk.map(item => item.rect.z))] as const;
+      const high = [Math.max(...chunk.map(item => item.rect.x + item.rect.width)), Math.max(...chunk.map(item => item.y + item.height)), Math.max(...chunk.map(item => item.rect.z + item.rect.depth))] as const;
+      const size = [0, 1, 2].map(axis => round(high[axis]! - low[axis]!)) as [number, number, number];
+      const fraction = (value: number, axis: number) => Math.min(1, Math.max(0, (value - low[axis]!) / size[axis]!));
+      entities.push({
+        id: `plan-duct-${duct.id}-${++count}`, label: `Coque · conduit ${duct.id}`, structure: 'wall', solid: true, color: look.wall.tint,
+        surface: { ...finish(look.wall), faces: { bottom: finish(look.roof) } },
+        position: [0, 1, 2].map(axis => round((low[axis]! + high[axis]!) / 2)), size,
+        ...(chunk.length > 1 || size.some((value, axis) => Math.abs(value - [chunk[0]!.rect.width, chunk[0]!.height, chunk[0]!.rect.depth][axis]!) > EPS) ? {
+          colliders: chunk.map(item => ({
+            min: [fraction(item.rect.x, 0), fraction(item.y, 1), fraction(item.rect.z, 2)],
+            max: [fraction(item.rect.x + item.rect.width, 0), fraction(item.y + item.height, 1), fraction(item.rect.z + item.rect.depth, 2)],
+          })),
+        } : {}),
+      } as Entity);
+    }
   };
   const levels = ductLevels(duct);
   const raiseAt = around.raiseAt ?? (() => 0);
@@ -545,8 +573,11 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     });
   };
   sides.forEach((_, index) => {
-    for (const piece of subtractAll(sideWalls(sides, index), [...slabs, ...parentOuter, ...branchInside])) for (const part of parts(index, piece)) box(part.rect, part.floor, round(part.top - part.floor), 'Paroi');
-    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...slabs, ...parentOuter, ...exits.map(exit => exit.outer)]))) for (const part of parts(index, piece)) box(part.rect, part.top, DUCT.shell, 'Toit');
+    // The shell runs on through the walls it crosses: their hole is cut around it (PL-18); a low
+    // passage (crawl door) still cuts it, its lintel stays above the inside.
+    shell = [];
+    for (const piece of subtractAll(sideWalls(sides, index), [...lowSlabs, ...parentOuter, ...branchInside])) for (const part of parts(index, piece)) box(part.rect, part.floor, round(part.top - part.floor), 'Paroi');
+    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...lowSlabs, ...parentOuter, ...exits.map(exit => exit.outer)]))) for (const part of parts(index, piece)) box(part.rect, part.top, DUCT.shell, 'Toit');
     for (const exit of exits) {
       const top = exit.floor - DUCT_DECK - rise - height;
       if (top <= EPS) continue;
@@ -555,6 +586,8 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
         if (part) box(part, rise + height, round(top), 'Paroi');
       }
     }
+    shellEntities(shell);
+    shell = undefined;
     // A raised duct stands on a slab (its floor), cut by the walls like its roof; under a climb,
     // the slab of its lower floor carries the ramp or stairs. On the ground, a metal plate of its
     // look (PL-10c): inside, nothing of the room shows but past its mouths.
@@ -713,9 +746,10 @@ export function wallHoles(ducts: readonly PlanDuct[], axis: 'x' | 'z', line: num
       const [a, b] = side.axis === 'x' ? [side.from[0], side.to[0]] : [side.from[1], side.to[1]];
       if (line <= Math.min(a, b) + EPS || line >= Math.max(a, b) - EPS) return;
       const across = side.axis === 'x' ? side.from[1] : side.from[0];
-      if (across + HALF <= from + EPS || across - HALF >= to - EPS) return;
+      if (across + OUTER <= from + EPS || across - OUTER >= to - EPS) return;
       const bottom = levelAlong(duct, index, line);
-      holes.push({ from: round(Math.max(from, across - HALF)), to: round(Math.min(to, across + HALF)), bottom, top: round(bottom + ductHeight(duct)) });
+      // The whole shell goes through (PL-18): its walls and roof are not cut by the wall.
+      holes.push({ from: round(Math.max(from, across - OUTER)), to: round(Math.min(to, across + OUTER)), bottom, top: round(bottom + ductHeight(duct) + DUCT.shell) });
     });
   }
   return holes.sort((p, q) => p.from - q.from);

@@ -6,7 +6,7 @@ import { hangarRoom } from './fixtures/scenes/demos/hangar';
 import { reveilRoom } from './fixtures/scenes/demos/reveil';
 import { KitLibrary } from '../src/rendering/kit/scene';
 import { ROOM_LIGHT_MODES } from '../src/content/floor-plan-data';
-import { acrossDark, AHEAD, CELL_ATTRIBUTE, DARK_PART, DARK_SLACK, darkRects, darkTints, gridRoom, HALO, MAX_DARK_RECTS, patchMaterial, rendererLightOrder, RoomLightMask, roomGrid, roomMaskUniforms } from '../src/rendering/room-mask';
+import { spills, acrossDark, AHEAD, CELL_ATTRIBUTE, DARK_PART, DARK_SLACK, darkRects, darkTints, gridRoom, HALO, LEDS, MAX_DARK_RECTS, patchMaterial, rendererLightOrder, RoomLightMask, roomGrid, roomMaskUniforms } from '../src/rendering/room-mask';
 
 describe('lampes gardées dans leur pièce', () => {
   it('la grille des pièces sépare les deux faces d’un mur et suit les pièces composées', () => {
@@ -116,8 +116,8 @@ describe('lampes gardées dans leur pièce', () => {
     expect(shader.uniforms).toHaveProperty('agiDarkTints');
     // Full strength in the game (the work light of the editor sets 0).
     expect(roomMaskUniforms.agiRoomDim.value).toBe(1);
-    expect(DARK_PART).toBeGreaterThan(0);
-    expect(DARK_PART).toBeLessThan(0.5);
+    // Black where no lamp reaches (lot GR-5a, docs/61): it was 0.3.
+    expect(DARK_PART).toBe(0);
     // The test is made at the vertices, at the centre of the cell of the decor, just in front of
     // the face; a fragment only multiplies its ambience (tested per fragment, it cost 5 to 15 %
     // of the frame rate in software rendering).
@@ -130,6 +130,15 @@ describe('lampes gardées dans leur pièce', () => {
     expect(test).not.toMatch(/texture2D|agiRoomAt|\bif\b/);
     const dim = shader.fragmentShader.slice(shader.fragmentShader.indexOf('#if defined( AGI_DARK ) && defined( RE_IndirectDiffuse )'));
     expect(dim.replace(/\s+/g, ' ')).toContain('#ifdef AGI_DARK_EXACT irradiance *= agiAmbientAt( vAgiWorld.xz, 0.0 ); #else irradiance *= vAgiAmbient; #endif');
+    // The light of the environment (reflections, Normal and Qualité) follows the ambience, after its maps (GR-5a).
+    const end = shader.fragmentShader.indexOf('#include <lights_fragment_end>');
+    const before = shader.fragmentShader.slice(0, end).replace(/\s+/g, ' ');
+    expect(before).toContain('iblIrradiance *= vAgiAmbient;');
+    expect(before).toContain('radiance *= vAgiAmbient;');
+    expect(before.lastIndexOf('#include <lights_fragment_maps>')).toBeLessThan(before.lastIndexOf('iblIrradiance *= vAgiAmbient;'));
+    // The LEDs of R-01 (GR-5b): a window on the distance to two points, no light of Three.js.
+    expect(shader.uniforms).toHaveProperty('agiLeds');
+    expect(shader.fragmentShader).toContain('vec3 agiToLed = agiLeds[ i ].xyz - geometryPosition;');
     // The editor does not cut its decor: its materials test per fragment (`exact`), only with dark rooms.
     const exact = new T.MeshLambertMaterial();
     patchMaterial(exact, true, 2, true);
@@ -181,6 +190,42 @@ describe('lampes gardées dans leur pièce', () => {
     planned.prepare(scene, camera, head);
     expect(mesh.material.version).toBe(settled);
     planned.dispose();
+  });
+
+  it('la lampe du robot qui a son ombre passe les portes ; les LED suivent le robot, éteintes sans lui (GR-5b, GR-5d)', () => {
+    const plan = officeFloorPlan();
+    const scene = new T.Scene();
+    const camera = new T.PerspectiveCamera();
+    const head = new T.SpotLight();
+    const other = new T.SpotLight();
+    // Both inside a room of the plan.
+    const [first] = plan.rooms;
+    const inside = [first!.x + first!.width / 2, 1, first!.z + first!.depth / 2] as const;
+    head.position.set(...inside);
+    other.position.set(...inside);
+    scene.add(other, head, new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial()));
+    scene.updateMatrixWorld(true);
+    const mask = new RoomLightMask(plan);
+    mask.prepare(scene, camera, head);
+    const [kept, lamp] = [...roomMaskUniforms.agiSpotRooms.value];
+    expect(kept).toBeGreaterThan(0.5);
+    expect(lamp).toBeCloseTo(kept! + 0.25, 6);
+    // With its shadow map, the walls stop it: no room cut, the halo kept.
+    head.castShadow = true;
+    mask.prepare(scene, camera, head);
+    // (the renderer puts the lights with a shadow first)
+    expect([...roomMaskUniforms.agiSpotRooms.value]).toEqual([0.25, kept]);
+    // The LEDs, in view space, lit only with a robot.
+    camera.position.set(0, 0, 5);
+    camera.updateMatrixWorld();
+    mask.prepare(scene, camera, head, [new T.Vector3(1, 0, 0), new T.Vector3(-1, 0, 0)]);
+    const [left, right] = roomMaskUniforms.agiLeds.value;
+    expect(left!.toArray()).toEqual([1, 0, -5, 1]);
+    expect(right!.w).toBe(1);
+    mask.prepare(scene, camera, head);
+    expect(roomMaskUniforms.agiLeds.value.map(led => led.w)).toEqual([0, 0]);
+    expect(LEDS.range).toBeLessThanOrEqual(0.3);
+    mask.dispose();
   });
 
   it('le test de pièce tient dans des blocs AGI_ROOMS : sans plan, ni variation ni lecture de texture', () => {
@@ -294,5 +339,46 @@ describe('pièce sombre testée aux sommets (ADR 0137)', () => {
     // The cut stays local: the limits of the dark room, not the whole level.
     expect(vertices).toBeGreaterThan(whole);
     expect(vertices).toBeLessThan(whole + 2000);
+  });
+});
+
+describe('lumière qui déborde par les ouvertures (GR-5c, docs/61)', () => {
+  const plan = {
+    rooms: [
+      { id: 'a', label: 'A', x: 0, z: 0, width: 4, depth: 4 },
+      { id: 'b', label: 'B', x: 4, z: 0, width: 4, depth: 4, light: 'warm' as const },
+      { id: 'c', label: 'C', x: 0, z: 4, width: 4, depth: 4 },
+    ],
+    doors: [
+      { id: 'ab', x: 4, z: 2, kind: 'passage' as const, width: 0.9, height: 2.1, auto: true },
+      { id: 'ac', x: 2, z: 4, kind: 'door' as const, width: 0.9, height: 2.1, auto: true },
+    ],
+  };
+
+  it('une ouverture entre deux pièces de lumière différente déborde, de la teinte du côté éclairé', () => {
+    // A dark (no lamp), B warm and lit, C lit: AB spills warm light into A, AC spills white.
+    const found = spills(plan as never, [true, false, false]);
+    expect(found).toHaveLength(2);
+    expect(found[0]).toMatchObject({ x: 4, z: 2, tint: [1.08, 0.86, 0.62] });
+    expect(found[0]).not.toHaveProperty('leaf');
+    expect(found[1]).toMatchObject({ x: 2, z: 4, tint: [1, 1, 1], leaf: 'plan-door-ac' });
+    // Two rooms of the same light: nothing spills.
+    expect(spills(plan as never, [false, false, false]).map(item => item.x)).toEqual([4]);
+  });
+
+  it('le battant ferme la lumière ; les faces proches de l’ouverture sont découpées', () => {
+    const mask = new RoomLightMask(plan as never, [true, false, false]);
+    expect(mask.spills).toHaveLength(2);
+    expect(mask.openSpills(leaf => leaf === 'plan-door-ac' ? 0.5 : undefined)).toBe(true);
+    expect(mask.openSpills(() => 0.5)).toBe(false);
+    const cut = acrossDark(mask.dark, undefined, mask.spills);
+    const floor = (x: number, z: number) => [[x, 0, z], [x + 0.5, 0, z], [x + 0.5, 0, z + 0.5]];
+    // In A (dark) near the passage: cut; far from both openings and inside A: whole.
+    expect(cut(floor(3, 1.8), [0, 1, 0])).toBe(true);
+    expect(cut(floor(0.1, 0.1), [0, 1, 0])).toBe(false);
+    const material = new T.MeshLambertMaterial();
+    patchMaterial(material, true, mask.dark.length / 4, false, mask.spills.length);
+    expect(material.defines).toMatchObject({ AGI_SPILLS: 2 });
+    mask.dispose();
   });
 });

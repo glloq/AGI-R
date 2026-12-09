@@ -995,13 +995,15 @@ test('veilleuse : dans une salle noire, une commande éteinte se voit ; à 0 ell
     await page.waitForTimeout(1500);
     return canvas.screenshot();
   };
+  // The glow exists only where the author sets it (lot GR-5a, docs/61): 0 by default.
   const none = { settings: { lightLanguage: { nightGlow: 0 } } };
+  const glow = { settings: { lightLanguage: { nightGlow: 0.12 } } };
   const on = fixture.entities.map((entity: { id: string; mechanism?: object }) =>
     entity.id === 'interrupteur' ? { ...entity, mechanism: { ...entity.mechanism, initial: true } } : entity);
   const dark = await glowMeans(page, [
-    await shot({ ...fixture, ...none }, '0'),
-    await shot(fixture, '0.12'),
-    await shot({ ...fixture, entities: on }, '0.12'),
+    await shot(fixture, '0'),
+    await shot({ ...fixture, ...glow }, '0.12'),
+    await shot({ ...fixture, ...glow, entities: on }, '0.12'),
   ]);
   console.log(`veilleuse ${JSON.stringify({ pixels: dark.pixels, means: dark.means.map(value => Number(value.toFixed(3))), rest: Number(dark.rest.toFixed(4)) })}`);
   const [without, glowing, active] = dark.means as [number, number, number];
@@ -1016,7 +1018,7 @@ test('veilleuse : dans une salle noire, une commande éteinte se voit ; à 0 ell
   // A room its ambience lights: no glow, the image is the one without the setting.
   const lit = { ...fixture, lighting: undefined };
   const reference = await shot({ ...lit, ...none }, '0');
-  const same = await glowMeans(page, [reference, await shot(lit, '0')]);
+  const same = await glowMeans(page, [reference, await shot({ ...lit, ...glow }, '0')]);
   expect(same.pixels).toBe(0);
 });
 
@@ -1073,14 +1075,15 @@ test('langage lumineux : la veilleuse et le clignotement se règlent dans l’on
   await openTestRoom(page, fixtureRoom('salles/lampe'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await expect(canvas).toHaveAttribute('data-night-glow', '0.12');
+  // No glow unless the author sets one (GR-5a).
+  await expect(canvas).toHaveAttribute('data-night-glow', '0');
   await page.getByRole('button', { name: 'Éditer' }).click();
   await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
   const level = page.getByRole('dialog', { name: /^Réglages du niveau/ });
   await level.getByRole('tab', { name: 'Ambiance' }).click();
   const block = level.locator('[data-light-language]');
   await expect(block).toContainText('on les trouve dans le noir');
-  await expect(block.locator('[data-night-glow]')).toHaveValue('0.12');
+  await expect(block.locator('[data-night-glow]')).toHaveValue('0');
   await block.locator('[data-night-glow]').fill('0.2');
   await expect(canvas).toHaveAttribute('data-night-glow', '0.2');
   await level.locator('[data-light-language] [data-blink]').uncheck();
@@ -1090,7 +1093,7 @@ test('langage lumineux : la veilleuse et le clignotement se règlent dans l’on
   // Back to the defaults: the block leaves the document.
   await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
   await level.getByRole('tab', { name: 'Ambiance' }).click();
-  await level.locator('[data-light-language] [data-night-glow]').fill('0.12');
+  await level.locator('[data-light-language] [data-night-glow]').fill('0');
   await level.locator('[data-light-language] [data-blink]').check();
   await level.getByRole('button', { name: 'Fermer' }).click();
   expect((await downloadRoom(page)).settings?.lightLanguage).toBeUndefined();
