@@ -28,8 +28,9 @@ const DIST = 'dist';
  * 409 → 410: lots GR-5a to GR-5d (docs/61), black dark rooms, LEDs of R-01, light through openings (410.0 measured with FP-1).
  * 410 → 411: main at 410.1 after PR 40; lot OP-5 (docs/61), each view built in its profile, the editor's reflections
  *   after its first frame (410.3), GR-7 (ink in the corners of the rooms and under the ceiling) measured with it (410.6).
+ * 411 → 412: lot EX-5 (docs/63), shared poster atlas and fixed posters merged in one draw call (+0.9, 411.5 measured).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 411 };
+export const GAME_BUDGET = { target: 350, ceiling: 412 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

@@ -215,9 +215,9 @@ Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-5](63-cartes-ex
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
 
-- 30 affiches sur les murs des six pièces de Complexe (142 objets sur 150) ; une texture, un matériau et, en jeu, un seul dessin pour toutes (atlas `SharedDecals`, règle `fixedPosters` partagée par la vue, le manifeste et l'analyse).
+- 103 affiches sur les murs des six pièces de Complexe (215 objets ; limite d'un niveau relevée de 150 à 250, décision de greg) ; une texture, un matériau et, en jeu, un seul dessin pour toutes (atlas `SharedDecals`, règle `fixedPosters` partagée par la vue, le manifeste et l'analyse).
 - Le recensement des ressources ignore ce que le jeu ne dessine jamais (volumes, téléportations cachées, coulisses).
-- Coût mesuré (couloir et voisines, PC modeste) : +1 objet dessiné, +1 matériau, +1 texture, +5,3 Mio de mémoire de textures ; Complexe à 100 % (lampes en direct 6/6, inchangé). Budget du jeu 410,1 → 411,0 ko (plafond 411).
+- Coût mesuré (couloir et voisines, PC modeste) : +1 objet dessiné, +1 matériau, +1 texture, +5,3 Mio de mémoire de textures ; Complexe à 100 % (lampes en direct 6/6, inchangé). Budget du jeu 410,6 → 411,5 ko (plafond 411 → 412).
 
 
 ## Lot EX-4 : les anciennes scènes quittent le Lab (2026-12-09)

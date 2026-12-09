@@ -98,7 +98,7 @@ const on = {
  * `POSTER_STEP` m along each wall, at eye height for a person, kept clear of doors, ducts, cables
  * coming down a wall, boards and switches. The twelve artworks of the kit take turns.
  */
-const POSTER_STEP = 1.5;
+const POSTER_STEP = 0.8;
 const POSTER_SIZE = { width: 0.6, height: 0.85 };
 /** Spots of a wall where nothing is hung: centre on the ground and half length along the wall. */
 const POSTER_CLEAR: readonly [number, number, number][] = [

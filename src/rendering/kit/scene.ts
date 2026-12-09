@@ -397,7 +397,10 @@ export class KitLibrary {
       if (entity.mechanism?.type === 'decal') {
         const poster = atlasDecal(entity, this.decals);
         if (poster) {
-          posters.append(poster.geometry, entity.position, WHITE);
+          // The batch is a triangle soup: the indexed plane is unrolled first.
+          const soup = poster.geometry.toNonIndexed();
+          posters.append(soup, entity.position, WHITE);
+          soup.dispose();
           poster.geometry.dispose();
           handles.push(poster.handle);
           atlas = poster.material;
