@@ -20,8 +20,10 @@ const DIST = 'dist';
  * 405 → 411: ADR 0133 (movement physics of ADR 0132: materials, balance at edges, block dynamics, hull reactions).
  * 411 → 412: ADR 0139 (ventilation ducts of the floor plan, PL-10: schema v63, robot view held in a duct).
  * 411.7 measured with the pipe tees of lot C4 (ADR 0140) and PL-11, ceiling unchanged.
+ * 412 → 412.2: ADR 0144 (parametric forms, FP-1: `form` in the schema and its key; greg's choice of
+ * 2026-12-09, until the terminals engine leaves the first load, PR 31).
  */
-export const GAME_BUDGET = { target: 350, ceiling: 412 };
+export const GAME_BUDGET = { target: 350, ceiling: 412.2 };
 
 const gz = path => gzipSync(readFileSync(path), { level: 9 }).byteLength;
 const kb = bytes => Math.round(bytes / 102.4) / 10;

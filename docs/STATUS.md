@@ -6,6 +6,7 @@ Branche `claude/project-thread-hg0dmk`. Demande de greg du 2026-12-09 (lot C2, [
 
 - Les aides de la vue quittent la colonne d'outils pour la barre au-dessus de la vue, de gauche à droite : pivot de la caméra (actif), caméra au sol ou libre | lumière de travail (active) | plafonds masqués (actif), murs devant la caméra coupés (actif), pièce seule | grille et rotation, puis les actions sur la sélection.
 - Grille et rotation : une icône au lieu du mot, pour tenir dans la barre.
+- Outil « Vue » (la main) retiré de la colonne d'outils : « Sélection » choisit d'un clic et déplace la vue en glissant (demande de greg du 2026-12-09).
 - Les plafonds sont masqués dès l'ouverture d'une salle. Le choix « montrés » ou « masqués » est gardé dans le navigateur pour la salle suivante.
 - Tests : `tests/e2e/construire-vue.spec.ts` (ordre, états par défaut), `agir-studio.spec.ts` (plafonds déjà masqués), tests voisins de la barre (Animer, tracés, lignes au sol, catalogue).
 
@@ -25,7 +26,7 @@ Branche `claude/project-thread-hg0dmk`. [docs/61](61-formes-parametriques.md), [
 
 - `entities[].form` (forme, axe, paramètres) : les 25 formes de la bibliothèque de Meshs posées depuis « Objets › Formes », leurs cotes réglables dans l'inspecteur (section « Forme », en haut), la boîte suit la forme.
 - Rendu par la bibliothèque des modèles importés (`ImportedModels.addForm`), clé partagée par forme et couleur, un mesh par objet ; `rendering/form-models.ts` chargé à la demande. Règle d'imports : le Player peut charger `geometry/primitives`, `mesh`, `compile`, `triangulate` (ADR 0144), pas le reste de l'atelier.
-- Budget du jeu : +127 octets gz au premier chargement (champ `form`, clé des formes) : 412,15 ko, au-dessus du plafond 412 tant que le retrait du moteur des terminaux (PR 31, plafond 405) n'est pas sur main ; fusion après elle.
+- Budget du jeu : +127 octets gz au premier chargement (champ `form`, clé des formes) : 412,1 ko ; plafond relevé à 412,2 ko (ADR 0144, choix de greg), en attendant le retrait du moteur des terminaux (PR 31, plafond 405).
 - Tests : `tests/forms.test.ts` (6), `tests/e2e/construire-formes.spec.ts`.
 - **Vérifications** : typecheck, lint, `vitest` en entier (3634 réussis, 2 ignorés) ; suite navigateur complète une fois sur l'état final (355 réussis, 57 min).
 ## Lots PM-1 à PM-8 : « Logique du niveau », « Liens d'état », « Convertir en réaction », « Pourquoi ? », fiche de mémoire, « Je veux… » (2026-12-09)

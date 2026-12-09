@@ -15,6 +15,6 @@ Le concepteur veut une interface simple pour les assets paramétriques dans Cons
 
 ## Conséquences
 
-- Premier chargement du jeu : +0,1 ko gz (schéma, clé), 411,9 ko mesurés sous le plafond 412. Le module des formes (~10 ko gz) reste à la demande.
+- Premier chargement du jeu : +127 octets gz (schéma, clé) ; 412,1 ko mesurés. Le plafond passe de 412 à 412,2 ko (choix de greg du 2026-12-09), le temps que le moteur des terminaux quitte le premier chargement (PR 31, plafond 405). Le module des formes (~10 ko gz) reste à la demande.
 - Une forme inconnue d'une version plus ancienne garde la boîte du kit : la salle reste jouable.
 - Pas encore : formes à pièces mobiles, matériaux texturés sur une forme, ouverture d'une forme dans Meshs pour la retoucher (copie éditable).

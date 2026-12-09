@@ -218,7 +218,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    * scale (handles) or draw a floor line (docs/54, one click per anchor). With « Sélection », a
    * click chooses and a drag still turns the view, even when it starts on an object.
    */
-  let tool: 'view' | 'select' | 'move' | 'rotate' | 'scale' | 'line' = 'select';
+  // No « Vue » tool (greg, 2026-12-09): « Sélection » chooses on a click and navigates on a drag.
+  let tool: 'select' | 'move' | 'rotate' | 'scale' | 'line' = 'select';
   /** « Sélection »: the object under a press, chosen when the press ends without a drag. */
   let pendingPick: { pointer: number; x: number; y: number; id: string; face: Face | undefined } | undefined;
   let hoverAxis: Axis | undefined;
@@ -230,7 +231,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   toolBar.setAttribute('aria-orientation', 'vertical');
   toolBar.setAttribute('aria-label', 'Outil de la vue');
   toolBar.innerHTML = `
-    <button class="has-icon" type="button" data-tool-mode="view" aria-label="Vue" title="Déplacer la vue : glisser pour tourner autour, clic droit pour glisser, sans rien choisir">${icon('hand')}</button>
     <button class="has-icon" type="button" data-tool-mode="select" aria-label="Sélection" title="Sélection : clic pour choisir un objet ou une face">${icon('pointer')}</button>
     <button class="has-icon" type="button" data-tool-mode="move" aria-label="Déplacer" title="Déplacer : flèches X (rouge), Y (vert), Z (bleu) sur un axe ; glisser l’objet au sol">${icon('move')}</button>
     <button class="has-icon" type="button" data-tool-mode="rotate" aria-label="Tourner" title="Tourner : clic sur un anneau ; l’anneau vertical tourne du pas de rotation, les autres d’un quart de tour (Maj : sens inverse)">${icon('rotate')}</button>
@@ -1004,8 +1004,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       event.target.focus();
       return;
     }
-    // « Vue »: every drag navigates, nothing is chosen.
-    if (tool === 'view' && !event.shiftKey) return;
     const handle = selected ? handleAt(event.clientX, event.clientY) : undefined;
     if (handle) {
       event.stopPropagation();
