@@ -135,6 +135,16 @@ describe('génération des rubans', () => {
     }
   });
 
+  it('flèches en chevron (lot TR-7) : deux bras convexes par flèche, à la place du triangle', () => {
+    const plain = routeShapes(route({ points: [[0, 0], [6, 0]], arrows: 'forward' }));
+    const chevron = routeShapes(route({ points: [[0, 0], [6, 0]], arrows: 'forward', head: 'chevron' }));
+    expect(chevron.filter(shape => shape.points.length === 3)).toHaveLength(0);
+    expect(chevron.length).toBe(plain.length + 3);
+    // Each arm ends on the axis at the tip, ahead of its base.
+    const arms = chevron.slice(-6);
+    for (const arm of arms) expect(Math.max(...arm.points.map(point => point[0]))).toBeGreaterThan(Math.min(...arm.points.map(point => point[0])));
+  });
+
   it('déterministe, et bon marché : 12 lignes de 30 m de styles mêlés sous 2 000 triangles', () => {
     const lines = Array.from({ length: 12 }, (_, index) => route({
       id: `ligne-${index}`, points: [[0, index], [10, index], [10, index + 10], [20, index + 10]],

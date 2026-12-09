@@ -322,8 +322,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     const kind = settings.profile;
     const palette: readonly string[] = kind === 'cable' ? CABLE_COLORS : kind === 'pipe' ? PIPE_COLORS : kind === 'barrier' ? BARRIER_COLORS : GLOW_COLORS;
     const hex = TUBE_HEX[kind] as Record<string, string>;
-    if (colors.dataset.profile !== kind) {
-      colors.dataset.profile = kind;
+    if (colors.dataset.tubeProfile !== kind) {
+      colors.dataset.tubeProfile = kind;
       colors.innerHTML = palette.map(color => `<button type="button" data-tube-color="${color}" aria-label="${label(kind, color)}" title="${label(kind, color)}" style="--swatch:${color === 'earth' ? `linear-gradient(135deg, ${hex[color]} 50%, #e3c22a 50%)` : hex[color]}"></button>`).join('');
       for (const button of colors.querySelectorAll<HTMLButtonElement>('[data-tube-color]')) button.onclick = () => apply({ color: button.dataset.tubeColor });
     }

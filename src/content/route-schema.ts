@@ -30,6 +30,8 @@ export const ROUTE_COLORS = ['yellow', 'white', 'red', 'green', 'blue', 'orange'
 /** Styles of floor lines: `hazard` is always yellow and black stripes. */
 export const ROUTE_STYLES = ['solid', 'dashed', 'double', 'hazard'] as const;
 export const ROUTE_ARROWS = ['none', 'forward', 'both'] as const;
+/** Head of a marking's arrows (lot TR-7, docs/67): a filled triangle (default) or an open chevron. */
+export const ROUTE_HEADS = ['triangle', 'chevron'] as const;
 /** Colours of cables (docs/55 § 3.1); `earth` is green and yellow. */
 export const CABLE_COLORS = ['black', 'grey', 'red', 'blue', 'yellow', 'earth'] as const;
 /** Colours of pipes, after the colours that identify fluids (docs/55 § 3.1), and bare metal. */
@@ -66,6 +68,8 @@ export const floorLineSchema = z.strictObject({
   width: z._default(num(0.03, 0.2), 0.08),
   style: z._default(z.enum(ROUTE_STYLES), 'solid'),
   arrows: z._default(z.enum(ROUTE_ARROWS), 'none'),
+  /** Arrow head (v77, lot TR-7): absent, a filled triangle. */
+  head: z.optional(z.enum(ROUTE_HEADS)),
   points: list(groundPoint, 2, ROUTE_LIMITS.points),
   anchors: z.optional(list(groundPoint, 2, ROUTE_LIMITS.anchors)),
   avoid: z.optional(z.boolean()),
