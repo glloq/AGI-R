@@ -196,9 +196,9 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     }
     // A raised duct (PL-10b-2): its ramps or stairs at the mouths, lines across the way up, and its height.
     const raiseAt = (x: number, z: number) => roomRaise(roomAt(plan, x, z));
-    for (const ramp of ductRamps(duct, raiseAt)) climb(ramp, 'rgba(155, 225, 93, 0.12)', 'rgba(155, 225, 93, 0.7)');
+    for (const ramp of ductRamps(duct, raiseAt, plan.ducts)) climb(ramp, 'rgba(155, 225, 93, 0.12)', 'rgba(155, 225, 93, 0.7)');
     // A way out through a raised floor (PL-10b-3b): its stairs, and its floor hatch outlined.
-    for (const end of ductEnds(duct, raiseAt)) {
+    for (const end of ductEnds(duct, raiseAt, plan.ducts)) {
       if (!end.exit) continue;
       climb({ rect: end.exit.rect, slope: `+${end.axis}`, stairs: true }, 'rgba(155, 225, 93, 0.3)', 'rgba(155, 225, 93, 0.9)');
       if (duct.hatch?.[end.end]) {

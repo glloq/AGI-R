@@ -1,6 +1,6 @@
 import { checkFloorPlan, doorLook, doorPlacement, lampProblem, mayLeadNowhere, OPENING_DEFAULTS, partitionProblem, partitionRoom, planSegments, roomAt, roomRects, withRects, type DoorLook, type LampLook, type OpeningKind, type Segment } from './floor-plan';
 import { area, closePath, connected, contains, cut, intersection, narrowest, polygonProblem, polygonRects, regions, subtractAll, touching, type Barrier, type Point, type Rect } from './plan-rects';
-import { DUCT, ductElevation, ductHeight, levelAlong, type DuctLook } from './floor-plan-ducts';
+import { DUCT, ductElevation, ductFootprint, ductHeight, ductSides, levelAlong, type DuctLook } from './floor-plan-ducts';
 import { floorPlanSchema, type FloorPlan, type FloorPlanInput } from './room';
 
 /**
@@ -426,6 +426,19 @@ export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], 
     points.push([round(corner[0]), round(corner[1])]);
   }
   if (points.length < 2) return { kind: 'invalid', reason: 'Conduit : cliquez au moins deux points.', points };
+  // An end clicked on another duct (PL-14c): a branch, its end brought onto that duct's middle line.
+  for (const end of [0, points.length - 1]) {
+    const point = points[end]!;
+    const next = points[end ? end - 1 : 1]!;
+    const axis = Math.abs(point[1] - next[1]) < EPS ? 'x' : 'z';
+    for (const other of plan.ducts) {
+      const side = ductSides(other).find((item, index) => item.axis !== axis && ductFootprint(other)[index] !== undefined &&
+        contains(ductFootprint(other)[index]!, point[0], point[1]));
+      if (!side) continue;
+      points[end] = axis === 'x' ? [side.from[0], point[1]] : [point[0], side.from[1]];
+      break;
+    }
+  }
   // Its heights at each point (PL-14a): kept when they still match its points; one height everywhere is its elevation.
   const levels = style.levels && style.levels.length === points.length && new Set(style.levels.map(round)).size > 1 ? style.levels.map(round) : undefined;
   if (style.levels && style.levels.length === points.length && !levels) elevation = round(style.levels[0]!);

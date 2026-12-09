@@ -61,6 +61,16 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
 
+## Plan 2D : embranchements de conduits (lot PL-14c, sans schéma) (2026-12-09)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- Un bout de conduit posé sur la ligne médiane d'un côté d'un autre conduit en fait un embranchement (`junctionAt`, bout `junction` de `ductEnds`) : la coque de l'autre reste, sa paroi s'ouvre sur l'intérieur de la branche ; pas de trappe, pas de bouche, le bout peut être dehors. L'outil Conduits ramène sur la ligne médiane un bout cliqué dans un autre conduit.
+- Refus : autre hauteur intérieure, autre hauteur de pose à cet endroit, sur une pente, contre un ventilateur, à moins de 65 cm d'un coude. La règle « croise un autre conduit » ne compte plus l'embranchement.
+- **Tests** : 3 unitaires (dont R-01 qui prend la branche puis le conduit principal), 1 navigateur.
+
 ## Plan 2D : ventilateurs qui bloquent un conduit (lot PL-14b, schéma v73) (2026-12-09)
 
 Branche `claude/project-thread-hjje55`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d, demande du concepteur du 2026-12-09.
