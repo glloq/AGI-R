@@ -116,6 +116,7 @@ Constat (2026-12-09) : un conduit coûte cher en éléments de structure. Sur Co
 | **PL-21** | Grilles et ouvertures : grille fixe (on voit la salle à travers, côtés ou dessous), ouverture commandée par un signal ou automatique à l'approche. | PL-20 |
 | **PL-22** | Culs-de-sac physiques : pente qui devient trop raide (transition douce, le robot glisse et revient), montée à 90°. | PL-19 |
 | **PL-23** | Trou vers le noir : un trou dans le fond d'un conduit ou d'une salle ; la chute déclenche « déconnexion » (fin de partie) ou une téléportation vers un point choisi. | PL-18 |
+| **PL-25** | Bouches murales (demande du 2026-12-09, 17 h 07) : un conduit qui arrive contre le mur d'une pièce s'arrête dans l'épaisseur du mur ; le mur n'est percé qu'à la taille de l'intérieur, encadré (`frameFor`, taille `crawl`), trappe ou grille dans le plan du mur : depuis la pièce, seule la bouche se voit. Les conduits passent toujours partout ailleurs. | PL-24 (encadrements) |
 
 ### 2.4 Toute action du plan réglable en 3D (PL-12)
 
