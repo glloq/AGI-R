@@ -59,7 +59,7 @@ function build(value: string, kit: KitLibrary): Object3D | undefined {
  * end. `ready` is called per picture so the catalogue fills progressively. Returns the pictures
  * already known synchronously through `pictureOf`.
  */
-export async function renderThumbnails(values: readonly string[], ready: (value: string, url: string) => void, signal: AbortSignal) {
+export async function renderThumbnails(values: readonly string[], ready: (value: string, url: string) => void, signal: AbortSignal, first?: () => readonly string[]) {
   const missing = values.filter(value => !cache.has(value));
   const models = missing;
   if (!models.length) return;
@@ -82,9 +82,12 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
   const centre = new Vector3();
   const extent = new Vector3();
   try {
-    for (let index = 0; index < models.length; index++) {
+    // `first` names what is on screen now (the family the author just chose): drawn next.
+    const waiting = new Set(models);
+    while (waiting.size) {
       if (signal.aborted) return;
-      const value = models[index]!;
+      const value = first?.().find(item => waiting.has(item)) ?? waiting.values().next().value!;
+      waiting.delete(value);
       let object: Object3D | undefined;
       try {
         object = build(value, kit);

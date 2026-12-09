@@ -133,8 +133,11 @@ export function mountCatalog(root: HTMLElement, actions: {
       if (known) show(value, known);
     }
     // Imported models bring the picture rendered by the importer.
-    await renderThumbnails(values.filter(value => !value.startsWith('model:')), show, controller.signal);
+    await renderThumbnails(values.filter(value => !value.startsWith('model:')), show, controller.signal, onScreen);
   }
+
+  /** Entries shown now (open sections of the family or the search): their pictures come first. */
+  const onScreen = () => [...groups.querySelectorAll<HTMLElement>('details[open] li:not([hidden]) [data-catalog-item]')].map(button => button.dataset.catalogItem!);
 
   function show(value: string, url: string) {
     pictures.set(value, url);
@@ -366,7 +369,7 @@ export function mountCatalog(root: HTMLElement, actions: {
       return element;
     }));
     // The family or search results on screen first, then the rest of the catalogue.
-    const visible = new Set([...groups.querySelectorAll<HTMLElement>('details[open] li:not([hidden]) [data-catalog-item]')].map(button => button.dataset.catalogItem!));
+    const visible = new Set(onScreen());
     void loadPictures([...visible, ...all.flatMap(section => section.items.flatMap(itemValues)).filter(value => !visible.has(value))]);
   }
   search.oninput = () => render();

@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 test.use({ viewport: { width: 1680, height: 960 } });
 
 test('formes : un engrenage posé depuis le catalogue garde ses cotes réglables', async ({ page }) => {
-  test.setTimeout(process.env.CI ? 240_000 : 120_000);
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await page.goto('./?page=studio&scene=cables-et-tuyaux&edit=1&atelier=construire');
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', /\d/);
@@ -40,7 +40,6 @@ test('formes : un engrenage posé depuis le catalogue garde ses cotes réglables
   await page.locator('[data-panel="right"], body').first().click({ position: { x: 5, y: 5 } }).catch(() => undefined);
   await page.keyboard.press('Control+z');
   await expect(summary).toContainText(/0,(6|59\d) × 0,(6|59\d) × 0,03 m/);
-  // Its catalogue picture is the built shape, like the kit's (pictures come one per frame, the
-  // family shown first: the forms come late).
-  await expect(left.locator('[data-catalog-item="form:gear"] img')).toHaveAttribute('src', /^data:image\/png/, { timeout: 60_000 });
+  // Its catalogue picture is the built shape, like the kit's: the open section is drawn first.
+  await expect(left.locator('[data-catalog-item="form:gear"] img')).toHaveAttribute('src', /^data:image\/png/, { timeout: 20_000 });
 });
