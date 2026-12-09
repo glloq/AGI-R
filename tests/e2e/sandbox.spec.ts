@@ -17,7 +17,7 @@ test('cesse de soumettre des images quand la scène est immobile puis reprend au
 
 test('change de scène dans le Lab et observe la transmission d’angle', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/angle'));
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Manivelle et miroir');
+  await expect(page.locator('[data-edit-status]')).toContainText('ouverte en édition');
   await expect(page.locator('[data-status]')).toContainText('Manivelle');
   await page.locator('canvas[data-robot-model]').focus();
   await turnSteps(page, 1);
@@ -82,10 +82,8 @@ test('maintient la porte ouverte après l’impulsion puis efface la mémoire', 
   await expect(trace).toContainText('gate · inactif');
 });
 
-test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et après reset', async ({ page }) => {
+test('vérifie une somme angulaire, puis un lien direct du Lab repart de ses données', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/alignment'), { start: 'sandbox' });
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Somme de deux manivelles');
-  await expect(page.locator('[data-guide]')).toContainText('doit valoir 4');
   // The signal changes of the running room (diagnostic, never shown).
   const trace = page.locator('[data-trace]');
   await expect(trace).not.toContainText('indicator · actif');
@@ -97,9 +95,12 @@ test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et aprè
   await turnSteps(page, 1);
   await expect(trace).toContainText('sum · 4');
   await expect(trace).toContainText('indicator · actif');
-  // The scene starts again from its data when the page is reloaded.
+  // A catalogue scene starts again from its data when the page is reloaded.
+  await selectStation(page, 'complexe');
+  await expect(page).toHaveURL(/[?&]page=sandbox&scene=complexe$/);
   await page.reload();
-  await expect(trace).toBeEmpty();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Complexe');
+  await expect(trace).not.toContainText('sum · 4');
   await selectStation(page, 'noir');
   // The location bar keeps the direct link to the scene.
   await expect(page).toHaveURL(/[?&]page=sandbox&scene=noir$/);

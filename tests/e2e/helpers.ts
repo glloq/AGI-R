@@ -480,22 +480,20 @@ export const FIRST_VISIT = { cookies: [], origins: [] };
  * editor; unless `edit`, « Tester » then plays it, as `?scene=` used to.
  */
 export async function openTestRoom(page: Page, room: { readonly title: string } & Record<string, unknown>, { edit = false, atelier, start = 'studio' }: { edit?: boolean; atelier?: 'construire' | 'animer' | 'automatiser' | 'terminaux' | 'meshs'; start?: 'studio' | 'sandbox' } = {}) {
-  const canvas = page.locator('canvas[data-robot-model]');
   // A test may have installed (and paused) the page clock: each wait runs it a little.
   const until = async (ready: () => Promise<boolean>) => expect.poll(async () => {
     if (await ready()) return true;
-    await page.clock.runFor(50).catch(() => page.waitForTimeout(50));
+    await page.clock.runFor(250).catch(() => page.waitForTimeout(50));
     return ready();
-  }, { timeout: 30_000 }).toBe(true);
-  const placed = async () => /,/.test(await canvas.getAttribute('data-robot-position', { timeout: 1 }).catch(() => '') ?? '');
+  }, { timeout: 30_000, intervals: [50] }).toBe(true);
+  const placed = () => page.evaluate(() => /,/.test(document.querySelector('canvas[data-robot-model]')?.getAttribute('data-robot-position') ?? ''));
   if (!/[?&]page=(studio|sandbox)/.test(page.url())) {
     await page.goto(`./?page=${start}`);
     await until(placed);
   }
   const dialog = await openFiles(page, 'Charger');
   await dialog.locator('[data-room-file]').setInputFiles({ name: 'salle-de-test.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(room)) });
-  const status = page.locator('[data-edit-status]');
-  await until(async () => ((await status.textContent({ timeout: 1 }).catch(() => '')) ?? '').includes('ouverte en édition'));
+  await until(() => page.evaluate(() => (document.querySelector('[data-edit-status]')?.textContent ?? '').includes('ouverte en édition')));
   if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Fermer' }).click();
   if (atelier) {
     const name = { construire: 'Construire', animer: 'Animer', automatiser: 'Automatiser', terminaux: 'Terminaux', meshs: 'Meshs' }[atelier];
