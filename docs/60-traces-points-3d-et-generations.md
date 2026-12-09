@@ -50,7 +50,7 @@ Coût : **0** = rien de plus que des triangles dans le maillage commun ; **+1** 
 | 12 | **Barrière laser** | faisceau entre deux poteaux (laser existant, docs/27) | € (borné : 8 branches laser) | à couper ou contourner ; avec miroirs, énigme optique |
 | 13 | **Veilleuses qui éclairent vraiment** | lampe « trace » tous les n mètres | € (8 lumières fixes au plus) | à réserver aux salles qui en ont besoin ; à éviter par défaut |
 
-Recommandation : un lot **TR-2** qui ajoute les profils 1, 2, 3 et 4 (géométrie seule, réutilise tubes et boîtes solides), puis **TR-3** pour 7 et 8 (un maillage émissif commun), puis **TR-4** pour 9 (signal). 5, 6 et 10 viennent ensuite ; 11 et 12 relèvent des mécanismes (mini-jeux), plus tard.
+Recommandation (validée par greg le 2026-12-09) : un lot **TR-2** qui ajoute les profils 1, 2, 3 et 4 (géométrie seule, réutilise tubes et boîtes solides), puis **TR-3** pour 7 et 8 (un maillage émissif commun), puis **TR-4** pour 9 (signal). 5, 6 et 10 viennent ensuite ; 11 et 12 relèvent des mécanismes (mini-jeux), plus tard.
 
 Ces tracés s'ajoutent comme modèles dans « Tracés » du catalogue (lot C3), à côté des marquages, câbles et tuyaux, avec leurs règles de pose existantes (au sol, le long des murs, en hauteur).
 
@@ -66,3 +66,55 @@ Ces tracés s'ajoutent comme modèles dans « Tracés » du catalogue (lot C3), 
 1. L'ordre TR-2 (plinthe, rambarde, cordon, main courante) puis TR-3 (veilleuses, bandeau) te convient-il ?
 2. Rambarde : hauteur fixe (environ 1 m, le robot bute) ou réglable ? Le robot en mode compact doit-il passer dessous ?
 3. Veilleuses et bandeau : allumés en permanence d'abord, le lien à un signal ensuite — d'accord ?
+
+## 6. Lot TR-2 : bordures (fait)
+
+Un profil de tracé de plus, `barrier` (« Bordure », schéma v71), avec quatre sortes :
+
+| Sorte | Ce qui est généré | Solide par défaut |
+|---|---|---|
+| `plinth` (Plinthe) | bande rectangulaire de sa hauteur (5 à 20 cm), deux fois son « rayon » d'épaisseur ; contre un mur, elle se pose une épaisseur devant lui | non |
+| `railing` (Rambarde) | poteaux au plus tous les mètres, lisse haute et lisse à mi-hauteur | oui |
+| `cord` (Cordon) | poteaux chromés sur socle aux points cliqués, corde de la couleur choisie qui pend de poteau à poteau | oui |
+| `handrail` (Main courante) | contre un mur : barre à 5 cm du mur sur pattes tous les 1,2 m ; ailleurs : barre sur poteaux | non |
+
+- **Données** (`route-schema.ts`) : `kind`, `color` (gris, noir, blanc, jaune, rouge, métal, bois), `height`, `radius`, `points` (posés sur les surfaces, sans décalage), `solid`, `bodies`, `attach`.
+- **Rendu** (`tube-mesh.ts`) : avec les pièces des tubes (poteaux, barres à coudes arrondis, corde qui pend), dans le **même maillage** que les câbles et tuyaux : aucun appel de dessin, aucune texture, aucun programme de shader en plus. Une rambarde de 3 m : environ 300 triangles.
+- **Collision** (`tube-solid.ts`) : une bordure solide reçoit des boîtes du sol à sa hauteur, 4 cm d'épaisseur au moins, une par partie droite (morceaux de 25 cm pour une partie en biais), tenues à jour par le Studio comme celles des tuyaux solides. Le jeu les lit sans le schéma des tracés.
+- **Outil** : « Bordures et rambardes » dans « Tracés » du catalogue et dans la fenêtre « Tracés » (modèles Plinthe, Rambarde, Rambarde basse, Cordon, Main courante) ; réglages sorte, hauteur, épaisseur, couleur, solide ; les gestes des points du lot TR-1.
+
+### Questions de retour (TR-2)
+
+1. Rambarde à 1 m avec lisse à mi-hauteur : la bonne silhouette, ou une lisse de plus (bas) ?
+2. Cordon : poteaux à chaque clic (pas de poteaux intermédiaires) — d'accord ?
+3. Plinthe : posée au sol le long d'un mur (clic au pied du mur) : naturel, ou faut-il cliquer sur le mur ?
+4. Faut-il une **rambarde amovible** (une partie qui s'ouvre sur un signal) avant TR-3 ?
+
+## 7. Lot TR-3 : balisage lumineux (fait)
+
+Profil de tracé `glow` (« Balisage lumineux », schéma v71) :
+
+| Sorte | Ce qui est généré |
+|---|---|
+| `dots` (Veilleuses) | petits disques de 2 à 6 cm debout sur leur surface, tous les 25 cm à 2 m (`spacing`) |
+| `strip` (Bandeau LED) | bande plate de 2 à 6 cm de large posée sur sa surface, le long des points |
+
+- **Coût** : tous les balisages d'une salle forment **un seul maillage**, dessiné avec un matériau non éclairé (`MeshBasicMaterial`, couleurs aux sommets, sans tonalité) : **+1 appel de dessin** et **+1 programme de shader** pour la salle (le programme non éclairé, très simple, sans lumière), quel que soit leur nombre ; **aucune lumière** du moteur. Une veilleuse : 18 triangles ; un bandeau : 4 triangles par partie.
+- Ils gardent leur couleur dans le noir (ADR 0137) : un chemin à suivre dans une pièce sombre, le bord d'une marche, une sortie.
+- Couleurs : blanc, blanc chaud, bleu, vert, rouge, ambre. Modèles : Veilleuses (au sol, 50 cm), Balisage de sortie (vert, le long des murs à 30 cm), Bandeau LED (blanc, murs à 2 m), Bandeau bleu (au sol).
+- Diagnostic : `data-glow` (triangles du balisage) sur le canevas.
+
+### Questions de retour (TR-3)
+
+1. Taille par défaut des veilleuses (4 cm) et largeur du bandeau (3 cm) : assez visibles de loin ?
+2. Faut-il un léger halo autour des veilleuses (un disque transparent : +1 appel de dessin, transparence) ou rester sans ?
+3. TR-4 (fait, § 8) : faible quand l'objet est éteint (18 %), allumé quand il est actif, clignotant quand l'état est temporaire — la bonne lecture, ou éteint complètement ?
+
+## 8. Lot TR-4 : balisage allumé par un signal (fait)
+
+- Un balisage (veilleuses ou bandeau) peut montrer l'état d'un objet (`signal`, comme un câble de signal) : **faible** (18 % de sa couleur) tant que l'objet est éteint, **allumé** quand il est actif, **clignotant** quand l'état est temporaire.
+- Coût : un maillage et un matériau non éclairé par balisage relié (+1 appel de dessin chacun) ; avec les câbles de signal, **8 au plus par salle** (vérification du niveau). Le reste du balisage garde son maillage commun.
+- Réglage : liste « Signal » de la fenêtre « Tracés », comme pour un câble.
+- Mesure (rendu logiciel, salle « veilleuse ») : un bandeau vert de 2 m devant le robot passe de 0 à environ 12 900 pixels verts à l'image quand l'interrupteur est actionné (`construire-bordures.spec.ts`).
+
+Usages d'énigme : le chemin qui s'allume quand une porte s'ouvre, l'état d'un circuit visible de loin, un code à lire dans l'ordre d'allumage.
