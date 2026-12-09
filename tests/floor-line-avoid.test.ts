@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { avoidLeg, avoidRouter, clearAnchor, fieldOf, GROUND, isObstacle, reroute, routeCrossings, supportIds, type Field } from '../src/content/floor-line-avoid';
 import { legsOf, withLegs, type P2 } from '../src/content/floor-line-route';
-import { floorLinesLabRoom } from '../src/content/floor-lines-lab';
+import { floorLinesLabRoom } from './fixtures/scenes/floor-lines-lab';
 import { levelIssues } from '../src/content/level-checks';
 import type { Entity } from '../src/content/room';
 import { floorLineSchema as routeSchema, type FloorLine as Route } from '../src/content/route-schema';

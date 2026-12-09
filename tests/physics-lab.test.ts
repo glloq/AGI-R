@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { labCatalog } from '../src/content/lab-catalog';
-import { labObjectives, withLabObjectives } from '../src/content/sandbox-objectives';
+import { labCatalog } from './fixtures/scenes/catalog';
+import { labObjectives, withLabObjectives } from './fixtures/scenes/sandbox-objectives';
 import { roomSchema } from '../src/content/room-migrations';
-import { physicsLabRoom } from '../src/content/physics-lab';
+import { physicsLabRoom } from './fixtures/scenes/physics-lab';
 import { probePhysics, physicsLines, physicsText } from '../src/runtime/physics-probe';
 import { World } from '../src/runtime/world';
 

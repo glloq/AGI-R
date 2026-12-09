@@ -19,7 +19,7 @@ const percent = async (page: Page) => Number(await page.locator('[data-resource-
 test('moniteur de ressources : barre « PC modeste », survol, verdict en phrase, profil enregistré, écart affiché', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(String(error)));
-  await page.goto('./?page=studio&scene=bureaux');
+  await page.goto('./?page=studio&scene=complexe');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   const bar = page.locator('[data-resource-bar]');
   // The bar: a state that is not only a colour (a mark and a percentage).
@@ -94,7 +94,7 @@ test('moniteur de ressources : barre « PC modeste », survol, verdict en phrase
 });
 
 test('moniteur de ressources : « Ouvrir » sélectionne l’élément, l’export d’un niveau hors budget demande confirmation', async ({ page }) => {
-  await page.goto('./?page=studio&scene=bureaux');
+  await page.goto('./?page=studio&scene=complexe');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   await page.locator('[data-resource-bar] [data-open-resources]').click();

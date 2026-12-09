@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 73,
+  "id": "optics-lab",
+  "title": "Réflexion et détecteur",
+  "spawn": [0,0,1.4],
+  "entities": [
+    {"id":"floor","label":"Sol","position":[0,-0.075,0],"size":[6,0.15,6],"color":"#263c48","solid":false},
+    {"id":"wall-left","label":"Mur ouest","position":[-3,1.2,0],"size":[0.125,2.4,6],"color":"#426370","solid":true,"finish":"industrial-wall"},
+    {"id":"wall-right","label":"Mur est","position":[3,1.2,0],"size":[0.125,2.4,6],"color":"#426370","solid":true,"finish":"industrial-wall"},
+    {"id":"wall-back","label":"Mur sud","position":[0,0.25,3],"size":[6,0.5,0.125],"color":"#426370","solid":true,"finish":"industrial-wall"},
+    {"id":"wall-front","label":"Mur nord","position":[0,1.2,-3],"size":[6,2.4,0.125],"color":"#426370","solid":true,"finish":"industrial-wall"},
+    {"id":"crank","label":"Manivelle","position":[0,0.4,0.7],"size":[0.375,0.08,0.09],"color":"#eeae61","solid":false,"mechanism":{"type":"crank","axis":"z","stops":16}},
+    {"id":"mirror","label":"Miroir","position":[0,0.5,-0.5],"size":[0.7,0.7,0.06],"color":"#75aea9","solid":false,"mechanism":{"type":"mirror","axis":"y","positions":{"start":0,"step":45}}},
+    {"id":"projector","label":"Projecteur","position":[0,0.5,1],"size":[0.1,0.13,0.15],"color":"#b87944","solid":false,"mechanism":{"type":"projector","radians":0,"range":5}},
+    {"id":"receiver","label":"Détecteur","position":[1.25,0.5,-0.5],"size":[0.17,0.21,0.18],"color":"#76da9b","solid":false,"mechanism":{"type":"receiver"}},
+    {"id":"indicator","label":"Voyant de réception","position":[1.25,0.725,-0.5],"size":[0.22,0.15,0.18],"color":"#a6f0c4","solid":false,"mechanism":{"type":"lamp"}}
+  ],
+  "links": [
+    {"from":"crank","to":"mirror"},
+    {"from":"receiver","to":"indicator"}
+  ]
+}

@@ -1,7 +1,7 @@
 // États des capacités du robot et leur barre (ADR 0087) : contrat, gestionnaire, monde, rejeu.
 import { describe, expect, it } from 'vitest';
-import { hangarRoom, MEZZANINE } from '../src/content/demos/hangar';
-import { capabilitiesLabRoom } from '../src/content/capabilities-lab';
+import { hangarRoom, MEZZANINE } from './fixtures/scenes/demos/hangar';
+import { capabilitiesLabRoom } from './fixtures/scenes/capabilities-lab';
 import { capabilityCatalog, capabilityGlyphs } from '../src/content/capability-catalog';
 import { levelIssues } from '../src/content/level-checks';
 import {

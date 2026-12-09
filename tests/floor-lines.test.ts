@@ -37,10 +37,10 @@ describe('schéma des tracés (v55, v56)', () => {
   it('une salle v54 passe à la version courante sans autre changement que sa lumière (v62, ADR 0137)', () => {
     const shell = createClosedRoom('old', 'Ancienne', { width: 4, depth: 4, height: 2.4 });
     const old = { ...shell, schemaVersion: 54 };
-    expect(ROOM_SCHEMA_VERSION).toBe(69);
-    // The steps of the routes (v55 to v61) change nothing; v62 rewrites the light alone (tests/standard-light.test.ts); v63 (ducts), v64 (teleports) v65 (duct heights) v66 (raised ducts) v67 (raised floors) v68 (duct looks) and v69 (room heights) change nothing.
+    expect(ROOM_SCHEMA_VERSION).toBe(73);
+    // The steps of the routes (v55 to v61) change nothing; v62 rewrites the light alone (tests/standard-light.test.ts); v63 (ducts), v64 (teleports) v65 (duct heights) v66 (raised ducts) v67 (raised floors) v68 (duct looks) v69 (room heights) v70 (duct levels), v71 (barriers, glows), v72 (room light modes) and v73 (fans, dead ends) change nothing.
     const migrated = migrateRoom(old) as typeof old;
-    expect({ ...migrated, lighting: old.lighting }).toEqual({ ...old, schemaVersion: 69 });
+    expect({ ...migrated, lighting: old.lighting }).toEqual({ ...old, schemaVersion: ROOM_SCHEMA_VERSION });
   });
 
   it('valeurs par défaut, palette fermée et limites', () => {
@@ -215,7 +215,7 @@ describe('les lignes épousent le relief', () => {
 
 describe('scène de qualification « Lignes au sol »', () => {
   it('se valide, tient sous 4 000 triangles et se génère vite', async () => {
-    const { floorLinesLabRoom } = await import('../src/content/floor-lines-lab');
+    const { floorLinesLabRoom } = await import('./fixtures/scenes/floor-lines-lab');
     const room = floorLinesLabRoom();
     expect(room.routes).toHaveLength(7);
     expect(new Set(room.routes!.map(item => item.color))).toEqual(new Set(['yellow', 'white', 'green', 'red', 'blue', 'orange']));
@@ -274,7 +274,7 @@ describe('supports mobiles : trappes (lot L3)', () => {
   });
 
   it('scène de qualification : la ligne jaune passe sur la trappe', async () => {
-    const { floorLinesLabRoom } = await import('../src/content/floor-lines-lab');
+    const { floorLinesLabRoom } = await import('./fixtures/scenes/floor-lines-lab');
     const room = floorLinesLabRoom();
     const mesh = floorLinesMesh(floorLinesOf(room.routes), room.entities);
     expect(mesh.movers.map(item => [item.id, item.mesh.triangles])).toEqual([['trappe', 5]]);

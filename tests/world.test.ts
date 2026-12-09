@@ -43,7 +43,7 @@ it('bloque une interaction à portée lorsqu’une cloison coupe la ligne de vue
 });
 
 it('transmet un angle avec ratio et refuse les liaisons cycliques ou de type incompatible', async () => {
-  const { default: room } = await import('../src/content/angle-lab.json');
+  const { default: room } = await import('./fixtures/scenes/angle-lab.json');
   const world = new World(room);
   for (let step = 0; step < 12; step++) {
     expect(world.interact('crank')).toBe(true);
@@ -67,7 +67,7 @@ it('suit la même trajectoire de simulation aux deux cadences de rendu', () => {
 });
 
 it('transfère un module unique entre le sol, le robot et un socle qui ouvre la porte', async () => {
-  const { default: room } = await import('../src/content/socket-lab.json');
+  const { default: room } = await import('./fixtures/scenes/socket-lab.json');
   const world = new World(room);
   const item = world.room.entities.find(entity => entity.id === 'module')!;
   expect(world.visible(item)).toBe(true);
@@ -117,7 +117,7 @@ it('propage un seuil et deux inversions dans l’ordre des dépendances', async 
 });
 
 it('réfléchit le rayon vers le détecteur et tient compte d’un obstacle', async () => {
-  const { default: room } = await import('../src/content/optics-lab.json');
+  const { default: room } = await import('./fixtures/scenes/optics-lab.json');
   const world = new World(room);
   expect(world.active('indicator')).toBe(false);
   expect(world.interact('crank')).toBe(true);
@@ -133,7 +133,7 @@ it('réfléchit le rayon vers le détecteur et tient compte d’un obstacle', as
 });
 
 it('annule le retrait du module si la porte se refermerait sur le robot', async () => {
-  const { default: room } = await import('../src/content/socket-lab.json');
+  const { default: room } = await import('./fixtures/scenes/socket-lab.json');
   const entities = room.entities.map(entity => entity.id === 'socket'
     ? { ...entity, position: [0.55, 0.4, -0.75] }
     : entity);
@@ -151,7 +151,7 @@ it('annule le retrait du module si la porte se refermerait sur le robot', async 
 });
 
 it('compose deux commandes et expire le bouton au temps de simulation', async () => {
-  const { default: room } = await import('../src/content/timed-lab.json');
+  const { default: room } = await import('./fixtures/scenes/timed-lab.json');
   const world = new World(room);
   world.player[0] = 0.425;
   expect(world.interact('pulse')).toBe(true);
@@ -172,7 +172,7 @@ it('compose deux commandes et expire le bouton au temps de simulation', async ()
 });
 
 it('valide chaque port individuellement et détecte un cycle par la seconde entrée', async () => {
-  const { default: room } = await import('../src/content/timed-lab.json');
+  const { default: room } = await import('./fixtures/scenes/timed-lab.json');
   expect(roomSchema.safeParse(room).success).toBe(true);
   expect(roomSchema.safeParse({
     ...room, links: [...room.links, { from: 'enable', to: 'interlock', input: 'a' }],
@@ -216,7 +216,7 @@ it('compose les angles puis reconnaît une cible au passage par zéro', async ()
 });
 
 it('arme un compteur puis commande la porte par la position du robot sur une plaque', async () => {
-  const { default: room } = await import('../src/content/plate-lab.json');
+  const { default: room } = await import('./fixtures/scenes/plate-lab.json');
   const world = new World(room);
   world.player[0] = -0.425;
   for (let press = 0; press < 2; press++) {

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { metricsLine, projectionAngle, statusLine } from '../src/apps/session-hud';
-import { heightsRoom } from '../src/content/heights-room';
+import { heightsRoom } from './fixtures/scenes/heights-room';
 import { World } from '../src/runtime/world';
 
 const base = { firstPerson: false, captureFailed: false, photos: 0, projecting: false, projectionThrow: 1.5, gripNotice: '' };
@@ -23,7 +23,7 @@ it('angle de projection et compteur de mesures', () => {
 });
 
 it('annonce la cible choisie parmi plusieurs et les choses seulement lues', async () => {
-  const { focusRoom } = await import('../src/content/focus-lab');
+  const { focusRoom } = await import('./fixtures/scenes/focus-lab');
   const world = new World(focusRoom());
   const targets = world.interactables();
   expect(statusLine(world, base)).toBe(`Cible 1/${targets.length} (Tab) · E · Manivelle à huit crans`);

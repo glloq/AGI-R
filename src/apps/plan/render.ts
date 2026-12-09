@@ -1,5 +1,5 @@
 import { doorClimbs, doorPlacement, ductThrough, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomAt, roomRaise, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
-import { ductElevation, ductEnds, ductFootprint, ductMiddle, ductRamps, DUCT, portalArrow } from '../../content/floor-plan-ducts';
+import { ductClimbs, ductElevation, ductEnds, ductLevels, sideClimb, ductFootprint, ductMiddle, ductRamps, DUCT, portalArrow } from '../../content/floor-plan-ducts';
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
 import type { Route } from '../../content/route-schema';
@@ -85,7 +85,7 @@ function drawRoutes(ctx: CanvasRenderingContext2D, view: PlanView, routes: reado
         else ctx.moveTo(sx, sz);
       });
       const busbar = route.profile === 'cable' && route.look === 'busbar';
-      ctx.strokeStyle = route.profile === 'cable' ? TUBE_HEX.cable[route.color] : TUBE_HEX.pipe[route.color];
+      ctx.strokeStyle = (TUBE_HEX as Record<string, Record<string, string>>)[route.profile]?.[route.color] ?? '#888';
       ctx.lineWidth = Math.max(1.5, route.radius * (busbar ? 4 : 2) * view.scale);
       const low = Math.min(...route.points.map(point => point[1] - route.radius));
       ctx.setLineDash(low > OVERHEAD ? [4, 3] : []);
@@ -196,9 +196,19 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     }
     // A raised duct (PL-10b-2): its ramps or stairs at the mouths, lines across the way up, and its height.
     const raiseAt = (x: number, z: number) => roomRaise(roomAt(plan, x, z));
-    for (const ramp of ductRamps(duct, raiseAt)) climb(ramp, 'rgba(155, 225, 93, 0.12)', 'rgba(155, 225, 93, 0.7)');
+    for (const ramp of ductRamps(duct, raiseAt, plan.ducts)) climb(ramp, 'rgba(155, 225, 93, 0.12)', 'rgba(155, 225, 93, 0.7)');
     // A way out through a raised floor (PL-10b-3b): its stairs, and its floor hatch outlined.
-    for (const end of ductEnds(duct, raiseAt)) {
+    for (const end of ductEnds(duct, raiseAt, plan.ducts)) {
+      // A dead end (PL-14d): a thick bar across its closed end.
+      if (end.kind === 'cap') {
+        const [px, pz] = at(...end.point);
+        const half = DUCT.width / 2 * view.scale + 2;
+        ctx.strokeStyle = '#ffd98a';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        if (end.axis === 'x') { ctx.moveTo(px, pz - half); ctx.lineTo(px, pz + half); } else { ctx.moveTo(px - half, pz); ctx.lineTo(px + half, pz); }
+        ctx.stroke();
+      }
       if (!end.exit) continue;
       climb({ rect: end.exit.rect, slope: `+${end.axis}`, stairs: true }, 'rgba(155, 225, 93, 0.3)', 'rgba(155, 225, 93, 0.9)');
       if (duct.hatch?.[end.end]) {
@@ -208,7 +218,38 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
         ctx.strokeRect(x, z, end.exit.open.width * view.scale, end.exit.open.depth * view.scale);
       }
     }
-    const rise = ductElevation(duct);
+    // A duct that climbs (PL-14a): its ramps or stairs inside, and its height at each point.
+    if (ductClimbs(duct)) {
+      duct.points.slice(1).forEach((_, index) => {
+        const inside = sideClimb(duct, index);
+        if (inside) climb({ rect: inside.rect, slope: `${inside.up > 0 ? '+' : '-'}${duct.points[index]![1] === duct.points[index + 1]![1] ? 'x' : 'z'}`, stairs: inside.stairs }, 'rgba(155, 225, 93, 0.12)', 'rgba(155, 225, 93, 0.7)');
+      });
+      ctx.fillStyle = '#9be15d';
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ductLevels(duct).forEach((level, index) => {
+        const [px, pz] = at(...duct.points[index]!);
+        ctx.fillText(`${Math.round(level * 100)} cm`, px, pz - 10);
+      });
+      ctx.font = '12px system-ui, sans-serif';
+    }
+    // Fans (PL-14b): a circle with a cross in the middle of their side.
+    for (const index of duct.fans ?? []) {
+      const [a, b] = [duct.points[index], duct.points[index + 1]];
+      if (!a || !b) continue;
+      const [fx, fz] = at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      const r = Math.max(5, DUCT.width * view.scale * 0.4);
+      ctx.strokeStyle = '#ffd98a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(fx, fz, r, 0, Math.PI * 2);
+      ctx.moveTo(fx - r * 0.7, fz - r * 0.7);
+      ctx.lineTo(fx + r * 0.7, fz + r * 0.7);
+      ctx.moveTo(fx + r * 0.7, fz - r * 0.7);
+      ctx.lineTo(fx - r * 0.7, fz + r * 0.7);
+      ctx.stroke();
+    }
+    const rise = ductClimbs(duct) ? 0 : ductElevation(duct);
     if (rise > 0) {
       const [mx, mz] = at(...ductMiddle(duct));
       ctx.fillStyle = '#9be15d';

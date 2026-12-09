@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { elevatorRoom } from '../src/content/elevator-lab';
+import { elevatorRoom } from './fixtures/scenes/elevator-lab';
 import { World } from '../src/runtime/world';
 
 const tick = (world: World, ticks: number, throttle = 0) => {

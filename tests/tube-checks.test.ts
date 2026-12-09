@@ -34,7 +34,7 @@ describe('tube sur le trajet du robot (lot T2)', () => {
   });
 
   it('donne un avertissement dans la vérification du niveau', async () => {
-    const { tubesLabRoom } = await import('../src/content/tubes-lab');
+    const { tubesLabRoom } = await import('./fixtures/scenes/tubes-lab');
     const lab = tubesLabRoom();
     // The qualification scene keeps its tubes out of the robot's way.
     expect(tubesInTheWay(lab)).toEqual([]);

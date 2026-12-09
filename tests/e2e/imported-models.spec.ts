@@ -1,7 +1,7 @@
 // Modèles importés de Blender (docs/37) : objet simple, pièces mobiles, clips, réimport.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { approachPrompt, openFiles, readLevelFile } from './helpers';
+import { approachPrompt, fixtureRoom, openFiles, openTestRoom, readLevelFile } from './helpers';
 
 const fixture = (name: string) => readFileSync(`tests/fixtures/models/${name}`);
 
@@ -181,7 +181,7 @@ test('P3d : remplace le modèle, résout une référence cassée, garde les obje
 });
 
 test('modèle fourni avec le jeu : la cellule robotisée du Lab télécharge et dessine le bras', async ({ page }) => {
-  await page.goto('./#/lab?scene=bras-robotique');
+  await openTestRoom(page, fixtureRoom('salles/bras-robotique'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   // The arm is the room's only imported model: fetched from the game's files (ADR 0065), not from this browser.

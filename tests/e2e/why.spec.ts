@@ -1,10 +1,10 @@
 // Diagnostic « Pourquoi ? » du Lab (docs/engine/18-diagnostic-pourquoi.md) : ce que reçoit un objet
 // et ce qui le bloque, lu dans le monde en cours d'essai, puis au départ du niveau en édition.
 import { expect, test } from '@playwright/test';
-import { approachPrompt, selectEntity } from './helpers';
+import { approachPrompt, fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
 test('Lab : « Pourquoi ? » nomme ce qui bloque une porte, en essai puis en édition', async ({ page }) => {
-  await page.goto('./?page=studio&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
 
@@ -50,7 +50,7 @@ test('Lab : « Pourquoi ? » nomme ce qui bloque une porte, en essai puis en éd
 });
 
 test('Lab : « Pourquoi ? » dit ce qu’une plaque de poids pèse et ce qu’elle attend', async ({ page }) => {
-  await page.goto('./?page=studio&scene=weight');
+  await openTestRoom(page, fixtureRoom('salles/weight'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Pourquoi ?' }).click();
   const dialog = page.getByRole('dialog', { name: 'Pourquoi ?' });

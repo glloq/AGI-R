@@ -1,10 +1,10 @@
 // Vue robot : commandes à l'écran, photo gardée en mémoire, tête orientable, saut chargé.
 import { expect, test } from '@playwright/test';
-import { approachPrompt, face } from './helpers';
+import { approachPrompt, face, fixtureRoom, openTestRoom } from './helpers';
 
 test('vue robot : obturateur et zoom, tête penchée, projecteur, photo gardée dans la mémoire photo rouge', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 45_000);
-  await page.goto('./#/lab?scene=cipher');
+  await openTestRoom(page, fixtureRoom('salles/cipher'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-imported-textures', /^[1-9]/);
   await canvas.focus();
@@ -76,7 +76,7 @@ test('vue robot : obturateur et zoom, tête penchée, projecteur, photo gardée 
 
 test('saut chargé : appui court = petit saut, trois secondes d’appui = saut d’environ 45 cm', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 45_000);
-  await page.goto('./#/lab?scene=photo-lock');
+  await openTestRoom(page, fixtureRoom('salles/photo-lock'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await canvas.focus();

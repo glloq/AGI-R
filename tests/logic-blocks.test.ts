@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
 import { ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
-import { automationBlocksRoom } from '../src/content/automation-blocks-lab';
-import { combinationsRoom } from '../src/content/combination-lab';
-import { withLabObjectives } from '../src/content/sandbox-objectives';
+import { automationBlocksRoom } from './fixtures/scenes/automation-blocks-lab';
+import { combinationsRoom } from './fixtures/scenes/combination-lab';
+import { withLabObjectives } from './fixtures/scenes/sandbox-objectives';
 import { World } from '../src/runtime/world';
 import { animatedRoom, light, logic, ticks, toggle } from './animation-helpers';
 

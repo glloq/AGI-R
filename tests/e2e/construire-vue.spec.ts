@@ -5,7 +5,7 @@ import { selectEntity } from './helpers';
 
 test('vue 3D : plafonds, murs de dos, pièce seule, caméra libre et éclairage de la vue', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  await page.goto('./?page=studio&scene=reveil&edit=1&atelier=construire');
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=construire');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-edit-selection', '');
   const aids = page.getByRole('group', { name: 'Aides de la vue' });
@@ -35,12 +35,12 @@ test('vue 3D : plafonds, murs de dos, pièce seule, caméra libre et éclairage 
   const room = aids.getByRole('button', { name: 'Pièce seule' });
   await room.click();
   await expect(room).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-edit-message]')).toContainText('Pièce seule : « Réserve »');
+  await expect(page.locator('[data-edit-message]')).toContainText('Pièce seule : « Chaufferie »');
   const alone = Number(await canvas.getAttribute('data-edit-hidden'));
   expect(alone).toBeGreaterThan(10);
   await selectEntity(page, 'terminal');
   await expect(page.locator('[data-edit-message]')).toContainText('Pièce seule : « ');
-  await expect(page.locator('[data-edit-message]')).not.toContainText('« Réserve »');
+  await expect(page.locator('[data-edit-message]')).not.toContainText('« Chaufferie »');
   await room.click();
   await expect(room).toHaveAttribute('aria-pressed', 'false');
   await expect(canvas).toHaveAttribute('data-edit-hidden', '0');

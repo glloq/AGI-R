@@ -1,7 +1,7 @@
 // Atelier d’animation du Studio (docs/39, docs/40) : parcours complet, tailles de fenêtre, scènes de référence.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { approachPrompt, editorTool, frameSelection, openFiles, ROOM_SCHEMA_VERSION, selectEntity, switchMode } from './helpers';
+import { ROOM_SCHEMA_VERSION, approachPrompt, editorTool, fixtureRoom, frameSelection, openFiles, openTestRoom, selectEntity, switchMode } from './helpers';
 
 /**
  * Screenshots of the interface: attached to the test, and written to AGI_R_ANIM_SHOTS when it is
@@ -16,7 +16,7 @@ async function shot(page: Page, testInfo: { outputPath: (name: string) => string
 }
 
 async function animate(page: Page, scene: string) {
-  await page.goto(`./?page=sandbox&scene=${scene}`);
+  await openTestRoom(page, fixtureRoom(`salles/${scene}`), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   // « Animer » belongs to the editor: while the level plays the header only offers « Éditer ».
@@ -200,7 +200,7 @@ test.describe('atelier d’animation', () => {
     expect(room.links).toContainEqual({ from: 'lamp-switch', to: block.id, input: 'start' });
 
     // 18. Re-import in a fresh Studio: the document comes back identical.
-    await page.goto('./?page=sandbox&scene=switch');
+    await page.goto('./?page=sandbox');
     await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
     const load = await openFiles(page, 'Charger');
     await load.locator('[data-room-file]').setInputFiles({ name: 'animee.json', mimeType: 'application/json', buffer: Buffer.from(exported) });
@@ -761,7 +761,7 @@ test.describe('atelier d’animation', () => {
 
   test('l’aperçu ne modifie pas la salle : lecture, déplacement de la tête, arrêt, puis export identique', async ({ page }) => {
     test.setTimeout(120_000);
-    await page.goto('./?page=sandbox&scene=anim-cellule');
+    await openTestRoom(page, fixtureRoom('salles/anim-cellule'), { start: 'sandbox' });
     await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
     const before = JSON.parse(await exportRoom(page)) as unknown;
     await switchMode(page);
@@ -849,18 +849,18 @@ test('les scènes de référence s’ouvrent, animent leurs visuels et retrouven
     'anim-cinematique': /^[1-9]$/, 'anim-charge': /^125$/, 'anim-enigme': /^[1-9]$/,
   };
   for (const [scene, visuals] of Object.entries(expected)) {
-    await page.goto(`./?page=sandbox&scene=${scene}`);
+    await openTestRoom(page, fixtureRoom(`salles/${scene}`), { start: 'sandbox' });
     const canvas = page.locator('canvas[data-robot-model]');
     await expect(canvas, scene).toHaveAttribute('data-robot-position', /,/);
     await expect(canvas, scene).toHaveAttribute('data-animated-visuals', visuals);
   }
   // No ambient loop in these two: once the level is loaded nothing is drawn any more.
   for (const scene of ['anim-cinematique', 'anim-charge']) {
-    await page.goto(`./?page=sandbox&scene=${scene}`);
+    await openTestRoom(page, fixtureRoom(`salles/${scene}`), { start: 'sandbox' });
     await expect(page.locator('canvas[data-robot-model]'), scene).toHaveAttribute('data-render-state', 'idle', { timeout: 15_000 });
   }
   // An ambient loop keeps the picture alive (the chaser of ANIM-01).
-  await page.goto('./?page=sandbox&scene=anim-eclairage');
+  await openTestRoom(page, fixtureRoom('salles/anim-eclairage'), { start: 'sandbox' });
   const lit = page.locator('canvas[data-robot-model]');
   await expect(lit).toHaveAttribute('data-robot-position', /,/);
   await page.waitForTimeout(1500);
@@ -870,7 +870,7 @@ test('les scènes de référence s’ouvrent, animent leurs visuels et retrouven
 
 test('en jeu, la mise sous tension d’ANIM-01 joue sa séquence et révèle la consigne', async ({ page }) => {
   test.setTimeout(90_000);
-  await page.goto('./?page=sandbox&scene=anim-eclairage');
+  await openTestRoom(page, fixtureRoom('salles/anim-eclairage'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-animation-clips', 'allumage:idle alarme:idle');
   // Its three animation blocks are backstage: they drive the sequence, none is drawn.
@@ -886,7 +886,7 @@ test('en jeu, la mise sous tension d’ANIM-01 joue sa séquence et révèle la 
 
 test('un bloc logique en coulisses est caché dans l’éditeur, se remet en scène depuis l’inspecteur, et le jeu suit', async ({ page }) => {
   test.setTimeout(90_000);
-  await page.goto('./?page=sandbox&scene=anim-eclairage');
+  await openTestRoom(page, fixtureRoom('salles/anim-eclairage'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-backstage', '3');
   await switchMode(page);

@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 
 test('Meshs › bibliothèque : chercher, Entrée ajoute le premier résultat, récents, kit par sections', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=reveil&edit=1&atelier=meshs');
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=meshs');
   await expect(page.locator('[data-mesh-welcome]')).toBeVisible();
   const search = page.locator('[data-mesh-search]');
   await search.fill('bureau');

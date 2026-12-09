@@ -1,5 +1,55 @@
 # État du prototype AGI-R
 
+## Lot EX-4 : les anciennes scènes quittent le Lab (2026-12-09)
+
+Branche `claude/project-thread-p09wyg`. Détail : [docs/63 § EX-4](63-cartes-exemple.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Catalogue du Lab : Complexe et Noir seulement (lien public, README, `?page=jouer` par défaut). Les 64 modules des anciennes scènes et leurs objectifs vivent sous `tests/fixtures/scenes/` (catalogue de test à la même API) ; les bancs `tools/engine-audit` y lisent leurs salles.
+- Tests navigateur sur 70 salles figées (`tests/e2e/fixtures/salles/`) ouvertes par « Charger → fichier » ; `openTestRoom` fait avancer une horloge simulée et donne le clavier à la vue.
+- Bancs B01–B06 réécrits sur Complexe et Noir (B05 : alternance lumière → noir) ; mesures antérieures non comparables.
+
+## Lots EX-1 et EX-2 : éclairage par pièce, cartes « Complexe » et « Noir » (2026-12-09)
+
+Branche `claude/project-thread-p09wyg`. Étude et questions de retour : [docs/63](63-cartes-exemple.md), ADR 0145.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Schéma de salle v72 : `rooms[].light` du plan (néons froids, chaud, secours rouge, pénombre, noir complet). Les lampes de la pièce suivent le mode ; l'ambiance de la pièce est teintée au sommet (`agiDarkTints`, `vec3` au lieu d'un `float`, même boucle). Liste « Éclairage » dans la barre de pièce du plan 2D.
+- Cartes `complexe` (six salles, cinq éclairages, câbles, tuyaux, lignes au sol, sol surélevé, conduits jumeaux avec téléportation, terminal, réactions, ambiances « Animer ») et `noir` (aucune lampe : lampe du robot, lueur des commandes, câble de signal guide), jouées de bout en bout dans `tests/maps.test.ts`. Elles s'ajoutent au catalogue ; les anciennes scènes partent au lot EX-4 (décision de greg : tout supprimer, tests compris).
+- Helper e2e `openTestRoom(page, room)` / `fixtureRoom(name)` : charge une salle de test par « Charger » sans passer par le catalogue.
+- Budget du jeu : 412,0 ko (plafond 412) ; les teintes vivent dans `room-rects.ts` (module déjà chargé par le jeu) pour ne pas ajouter de fichier initial.
+## Lot TR-4 : balisage allumé par un signal (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. [docs/60 § 8](60-traces-points-3d-et-generations.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel, lisibilité mesurée à l'image). Non qualifié sur matériel.**
+
+- `signal` sur un balisage : faible (18 %) éteint, allumé actif, clignotant si temporaire ; un maillage non éclairé chacun ; 8 tracés de signal au plus par salle, câbles compris.
+- Tests : `tests/barriers.test.ts` (limite), `tests/e2e/construire-bordures.spec.ts` (0 → ~12 900 pixels verts).
+
+## Lot TR-3 : balisage lumineux — veilleuses et bandeau LED (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. [docs/60 § 7](60-traces-points-3d-et-generations.md), schéma v71 (avec TR-2).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Coût mesuré en triangles ; images par seconde non qualifiées sur matériel.**
+
+- Profil de tracé `glow` (veilleuses espacées, bandeau), un maillage non éclairé pour toute la salle : +1 appel de dessin, +1 programme (non éclairé), aucune lumière.
+- Catalogue « Tracés » : groupe « Balisage lumineux » (4 modèles) ; fenêtre « Tracés » : sorte, espacement, taille, couleur.
+- Tests : `tests/barriers.test.ts` (balisage), `tests/tube-winding.test.ts`, `tests/e2e/construire-bordures.spec.ts`.
+
+## Lot TR-2 : bordures — plinthe, rambarde, cordon, main courante (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. [docs/60 § 6](60-traces-points-3d-et-generations.md), schéma v71.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Profil de tracé `barrier` (4 sortes), généré dans le maillage commun des tubes (0 appel de dessin en plus) ; boîtes de collision des bordures solides (`barrierBodies`).
+- Catalogue « Tracés » : groupe « Bordures et rambardes » (5 modèles) ; fenêtre « Tracés » : sorte, hauteur, épaisseur, couleur, solide.
+- Tests : `tests/barriers.test.ts`, cas « rambarde, plinthe, cordon, main courante » de `tests/tube-winding.test.ts`, `tests/e2e/construire-bordures.spec.ts`.
+- **Vérifications (TR-2 à TR-4, schéma v71)** : typecheck, lint, `vitest` en entier (3612 réussis, 2 ignorés) ; budget du jeu 411,8 ko gz sous 412 ; suite navigateur complète une fois sur l'état final (360 réussis, 1 échec : `construire-catalogue.spec.ts` attendait 15 modèles de tracés au lieu de 24, test corrigé puis rejoué seul, réussi).
+
 ## Lot TR-1 : points des tracés manipulés en 3D (2026-12-09)
 
 Branche `claude/project-thread-hg0dmk`. Étude et questions de retour : [docs/60](60-traces-points-3d-et-generations.md).
@@ -60,6 +110,52 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - Onglets d'assets dans l'en-tête de Meshs (6 au plus, onglets inactifs réduits à 20 pas d'annulation et 4 Mio), icône du type (pièce, assemblage, mécanisme), boîte de confirmation de l'atelier à la fermeture d'un onglet modifié et à la suppression d'un asset ; plus de `window.confirm` dans l'atelier.
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
+
+## Plan 2D : impasses qui téléportent (lot PL-14d, schéma v73) (2026-12-09)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- `ducts[].capped` : un bout fermé par une paroi de la coque (bout `cap` de `ductEnds`), sans bouche ni trappe, possible hors des pièces.
+- `portals[].fromEnd` et `at` : une téléportation 50 cm avant le fond de l'impasse (`DEAD_END_GATE`) vers un point de la ligne médiane d'un conduit, R-01 tourné le long de ce côté ; pas de retour (« Dans les deux sens » masqué). Contrôles dans `endPortalPlacement` (appelé par `portalPlacement`).
+- Plan : cases « Impasse » dans « Plus… » de la barre du conduit ; l'outil Téléportation part d'un bout fermé (à moins d'un mètre) et se relâche au point d'arrivée ; décocher l'impasse retire sa téléportation.
+- **Tests** : 4 unitaires (paroi qui arrête R-01, R-01 renvoyé au point choisi, impasse dehors, refus), 1 navigateur.
+
+## Plan 2D : embranchements de conduits (lot PL-14c, sans schéma) (2026-12-09)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- Un bout de conduit posé sur la ligne médiane d'un côté d'un autre conduit en fait un embranchement (`junctionAt`, bout `junction` de `ductEnds`) : la coque de l'autre reste, sa paroi s'ouvre sur l'intérieur de la branche ; pas de trappe, pas de bouche, le bout peut être dehors. L'outil Conduits ramène sur la ligne médiane un bout cliqué dans un autre conduit.
+- Refus : autre hauteur intérieure, autre hauteur de pose à cet endroit, sur une pente, contre un ventilateur, à moins de 65 cm d'un coude. La règle « croise un autre conduit » ne compte plus l'embranchement.
+- **Tests** : 3 unitaires (dont R-01 qui prend la branche puis le conduit principal), 1 navigateur.
+
+## Plan 2D : ventilateurs qui bloquent un conduit (lot PL-14b, schéma v73) (2026-12-09)
+
+Branche `claude/project-thread-hjje55`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d, demande du concepteur du 2026-12-09.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Schéma v73** (`toV73` sans changement du document ; v71 et v72 pris par les fils Construire et cartes) : `ducts[].fans` (ventilateurs), `ducts[].capped` (impasses), `portals[].fromEnd` et `at` (téléportation depuis une impasse).
+- **Génération** : `plan-duct-<id>-fan-<n>`, modèle `fan` (le kit l'accepte maintenant avec un mécanisme `door`), vantail battant en travers de l'intérieur, gonds sur une paroi ; un signal l'ouvre (ventilateur arrêté, rabattu contre la paroi).
+- **Refus** : côté en pente, côté de moins de 1,9 m, à moins de 60 cm d'un mur traversé, deux sur un côté ; la téléportation évite les côtés à ventilateur. Changer la hauteur d'un conduit garde ses ventilateurs.
+- **Plan** : cases « Ventilateurs » par côté dans « Plus… » de la barre du conduit ; symbole au milieu du côté.
+- **Tests** : 3 unitaires (dont R-01 bloqué puis qui passe, ventilateur arrêté), 1 navigateur. Pas de scène : les scènes d'exemple sont refaites par le fil « cartes d'exemple ».
+
+## Plan 2D : conduits qui montent et descendent (lot PL-14a, schéma v70) (2026-12-09)
+
+Branche `claude/project-thread-hjje55`, base `main` `ea88e5e`. Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d, réponses du concepteur du 2026-12-09.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Schéma v70** (`toV70` sans changement du document) : `ducts[].levels`, hauteur à chaque point (0 à 2 m) ; absente, `elevation` partout.
+- **Génération** : sur un côté entre deux hauteurs, rampe (jusqu'à 30 cm) ou marches au milieu (`plan-duct-<id>-climb-<n>`), parois de la hauteur basse au toit haut, toit haut sur la pente et 40 cm de part et d'autre ; socle sous chaque partie à sa hauteur ; seuil et passage bas à la hauteur du conduit là où il traverse un mur. Un point entre deux côtés alignés n'est plus fusionné (il porte une hauteur) ; les coins ne s'étendent qu'aux vrais coudes.
+- **Refus** : pente dans un mur, côté trop court pour la pente, sortie par le sol d'un conduit en pente, `levels` d'une autre longueur que `points`. Téléportation : sur des côtés à plat de même hauteur.
+- **Plan** : « Hauteur aux points » (Plus… de la barre du conduit), « Posé à » affiche « en pente » et remet une hauteur unique ; hauteurs écrites à chaque point, pentes hachurées. **Inspecteur 3D** : « en pente (0 → 50 → 0 cm) ».
+- **Plafond adaptatif** (réponse du 2026-12-09) : un sol surélevé remonte le plafond de sa pièce pour garder 1,20 m ; une hauteur de plafond trop basse est relevée.
+- **Scène** `conduit-pente` : trois pièces sans porte, un conduit galvanisé éclairé qui monte à 50 cm et redescend.
 
 ## Plan 2D : hauteur propre à chaque pièce (lot PL-15, schéma v69) (2026-12-09)
 

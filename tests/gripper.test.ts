@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { gripRoom } from '../src/content/lab-prefab-scenes';
+import { gripRoom } from './fixtures/scenes/lab-prefab-scenes';
 import { World } from '../src/runtime/world';
 
 it('réoriente et pose un miroir pour activer un détecteur', () => {

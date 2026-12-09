@@ -11,7 +11,7 @@ import {
   type PartKind, type PartsContext,
 } from '../src/content/terminal-parts';
 import { gameTerminals, type Dialogue, type DialogueNode, type TerminalCondition, type TerminalProgram } from '../src/content/terminals';
-import { terminalsLabRoom } from '../src/content/terminals-lab';
+import { terminalsLabRoom } from './fixtures/scenes/terminals-lab';
 
 /** The Lab's terminal room, with a counter and a memory with steps, and a number and a text variable. */
 function room(): Room {

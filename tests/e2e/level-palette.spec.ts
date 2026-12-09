@@ -2,11 +2,11 @@
 // du niveau ; un clic colore l'objet (une étape d'historique) ; une palette fixée dans Meshs (v52)
 // remplace les couleurs les plus utilisées.
 import { expect, test } from '@playwright/test';
-import { selectEntity } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
 test('Construire : la palette du niveau sous la couleur ; un clic colore l’objet ; la palette fixée dans Meshs la remplace', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto('./?page=sandbox&scene=materials');
+  await openTestRoom(page, fixtureRoom('salles/materials'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
   const panel = page.locator('[data-sandbox-editor]');
@@ -50,7 +50,7 @@ test('Construire : la palette du niveau sous la couleur ; un clic colore l’obj
 test('palette fixée tenue : « hors palette » sous la couleur, « Vérification » ramène tout en une étape, pastilles dans Animer', async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto('./?page=sandbox&scene=materials');
+  await openTestRoom(page, fixtureRoom('salles/materials'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
   const panel = page.locator('[data-sandbox-editor]');
@@ -134,7 +134,7 @@ test('palette fixée tenue : « hors palette » sous la couleur, « Vérificatio
 
 test('Réagir : « Changer la couleur » d’un objet propose la palette du niveau ; une pastille écrit la couleur d’arrivée', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('./?page=sandbox&scene=mouvements');
+  await openTestRoom(page, fixtureRoom('salles/mouvements'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator('[data-edit-mode]').click();
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
@@ -162,7 +162,7 @@ test('Réagir : « Changer la couleur » d’un objet propose la palette du nive
 test('Plan d’étage : la palette du niveau sous les teintes du sol, des murs et du plafond ; une pastille teinte la pièce, gardée par « Appliquer »', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('./?page=studio&scene=lampe');
+  await openTestRoom(page, fixtureRoom('salles/lampe'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
