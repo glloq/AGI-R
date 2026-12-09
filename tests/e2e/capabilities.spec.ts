@@ -22,9 +22,11 @@ test('démo Hangar : lampe et saut attendent leur disquette, appareil photo dés
   await expect(status).toContainText('Lampe : module à installer (disquette)');
   await page.keyboard.press(' ');
   await expect(status).toContainText('Saut : module à installer (disquette)');
-  // Robot view: the shutter is disabled and E explains why.
+  // Robot view: a camera forbidden by the level has no shutter (docs/69); E explains why.
   await page.keyboard.press('KeyQ');
-  await expect(page.getByRole('button', { name: 'Prendre la photo' })).toBeDisabled();
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  await expect(page.locator('[data-robot-head]')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Prendre la photo' })).toBeHidden();
   await page.keyboard.press('e');
   await expect(status).toContainText('Appareil photo : désactivé dans cette salle');
 });
