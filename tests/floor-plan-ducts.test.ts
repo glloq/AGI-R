@@ -36,7 +36,8 @@ const overlap = (a: Entity, b: Entity) => {
  */
 function floorPlanEntities(...args: Parameters<typeof planEntities>): Entity[] {
   return planEntities(...args).flatMap(entity => (entity.label.startsWith('Coque') ? collisionBodies([entity]).map(body => {
-    const { colliders: _colliders, ...rest } = body as Entity;
+    const rest = { ...body } as Entity;
+    delete rest.colliders;
     return { ...rest, label: `${Math.abs(body.size[1] - DUCT.shell) < 1e-6 ? 'Toit' : 'Paroi'}${entity.label.slice('Coque'.length)}` } as Entity;
   }) : [entity]));
 }
