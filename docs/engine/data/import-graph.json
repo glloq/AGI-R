@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 536,
- "lines": 130403,
+ "modules": 537,
+ "lines": 130583,
  "edges": {
   "static": 1683,
-  "type": 546,
-  "dynamic": 154
+  "type": 548,
+  "dynamic": 155
  },
  "folders": [
   {
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 156,
-   "lines": 46735
+   "modules": 157,
+   "lines": 46909
   },
   {
    "folder": "audio",
@@ -51,7 +51,7 @@
   {
    "folder": "runtime",
    "modules": 58,
-   "lines": 14623
+   "lines": 14629
   }
  ],
  "folderEdges": [
@@ -80,7 +80,7 @@
    "from": "apps",
    "to": "content",
    "static": 403,
-   "type": 110,
+   "type": 111,
    "dynamic": 13
   },
   {
@@ -245,8 +245,8 @@
   },
   {
    "file": "apps/session.ts",
-   "lines": 1704,
-   "fanOut": 47,
+   "lines": 1738,
+   "fanOut": 48,
    "fanIn": 6
   },
   {
@@ -502,6 +502,7 @@
   "apps/sandbox-editor.ts ⇢ loading/author-pictures.ts",
   "apps/sandbox-editor.ts ⇢ runtime/world.ts",
   "apps/session.ts ⇢ apps/browser-protocol.ts",
+  "apps/session.ts ⇢ apps/key-hints-hud.ts",
   "apps/session.ts ⇢ apps/terminal-ui.ts",
   "apps/session.ts ⇢ loading/pictures.ts",
   "apps/session.ts ⇢ loading/pictures.ts",
@@ -585,7 +586,7 @@
  "reach": {
   "game": {
    "modules": 191,
-   "lines": 38964,
+   "lines": 39067,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -783,7 +784,7 @@
   },
   "player": {
    "modules": 193,
-   "lines": 41474,
+   "lines": 41577,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -983,7 +984,7 @@
   },
   "lab": {
    "modules": 203,
-   "lines": 43752,
+   "lines": 43855,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1193,7 +1194,7 @@
   },
   "studio2d": {
    "modules": 80,
-   "lines": 18726,
+   "lines": 18741,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1280,7 +1281,7 @@
   },
   "benchmark": {
    "modules": 175,
-   "lines": 37584,
+   "lines": 37687,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1462,7 +1463,7 @@
   },
   "session": {
    "modules": 171,
-   "lines": 36995,
+   "lines": 37098,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -3837,6 +3838,10 @@
    "imports": []
   },
   {
+   "file": "apps/key-hints-hud.ts",
+   "imports": []
+  },
+  {
    "file": "apps/lab-editing.ts",
    "imports": [
     {
@@ -5655,6 +5660,10 @@
    "file": "apps/robot-view-hud.ts",
    "imports": [
     {
+     "to": "content/level-settings.ts",
+     "kind": "type"
+    },
+    {
      "to": "apps/icons.ts",
      "kind": "static"
     }
@@ -6163,6 +6172,10 @@
      "kind": "static"
     },
     {
+     "to": "apps/key-hints-hud.ts",
+     "kind": "type"
+    },
+    {
      "to": "apps/capability-hud.ts",
      "kind": "static"
     },
@@ -6228,6 +6241,10 @@
     },
     {
      "to": "apps/terminal-ui.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "apps/key-hints-hud.ts",
      "kind": "dynamic"
     }
    ]
