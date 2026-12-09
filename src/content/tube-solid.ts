@@ -1,5 +1,5 @@
 import type { Room } from './room';
-import { pipeSchema, type Pipe } from './route-schema';
+import { barrierSchema, pipeSchema, type Barrier, type Pipe } from './route-schema';
 
 /**
  * Solid pipes (v61, docs/55 § 8.3, lot T3c): a pipe marked `solid` stops the robot, the camera
@@ -62,12 +62,47 @@ export function pipeBodies(pipe: Pick<Pipe, 'points' | 'radius'>): PipeBody[] {
   });
 }
 
+/** Length of a piece of a slanted part of a barrier, in its own box (m). */
+const BARRIER_PIECE = 0.25;
+
+/**
+ * The collision boxes of a solid barrier (v71, docs/60 § 6): along each part, from its points up
+ * to its height, as thick as its posts (4 cm at least, so that nothing slips through). A part
+ * along an axis is one box; a slanted one is cut into pieces of about 25 cm.
+ */
+export function barrierBodies(barrier: Pick<Barrier, 'points' | 'radius' | 'height' | 'kind'>): PipeBody[] {
+  const half = Math.max(0.02, barrier.radius * (barrier.kind === 'cord' ? 1.5 : 1));
+  const { points, height } = barrier;
+  const parts = points.slice(1).map((b, index) => {
+    const a = points[index]!;
+    const along = [0, 2].filter(axis => Math.abs(b[axis]! - a[axis]!) > ALIGNED).length;
+    const span = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    return { a, b, pieces: along <= 1 ? 1 : Math.max(2, Math.ceil(span / BARRIER_PIECE)) };
+  });
+  const total = parts.reduce((sum, part) => sum + part.pieces, 0);
+  const scale = total > MAX_PIPE_BODIES ? MAX_PIPE_BODIES / total : 1;
+  return parts.flatMap(({ a, b, pieces }) => {
+    const count = pieces === 1 ? 1 : Math.max(1, Math.floor(pieces * scale));
+    return Array.from({ length: count }, (_, index) => {
+      const from = [0, 1, 2].map(axis => a[axis]! + (b[axis]! - a[axis]!) * index / count);
+      const to = [0, 1, 2].map(axis => a[axis]! + (b[axis]! - a[axis]!) * (index + 1) / count);
+      const low = Math.min(from[1]!, to[1]!);
+      const high = Math.max(from[1]!, to[1]!) + height;
+      return box([Math.min(from[0]!, to[0]!) - half, low, Math.min(from[2]!, to[2]!) - half], [Math.max(from[0]!, to[0]!) + half, high, Math.max(from[2]!, to[2]!) + half]);
+    });
+  });
+}
+
 const same = (left: readonly PipeBody[] | undefined, right: readonly PipeBody[]) =>
   left !== undefined && left.length === right.length && left.every((body, index) =>
     body.position.every((value, axis) => value === right[index]!.position[axis]) && body.size.every((value, axis) => value === right[index]!.size[axis]));
 
 /** The boxes a route should carry: those of its points for a valid solid pipe, none otherwise. */
 function wanted(raw: unknown): PipeBody[] | undefined {
+  if ((raw as { profile?: unknown } | null)?.profile === 'barrier') {
+    const barrier = barrierSchema.safeParse(raw);
+    return barrier.success && barrier.data.solid ? barrierBodies(barrier.data) : undefined;
+  }
   const parsed = pipeSchema.safeParse(raw);
   return parsed.success && parsed.data.solid ? pipeBodies(parsed.data) : undefined;
 }

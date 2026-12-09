@@ -1564,7 +1564,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     commitPlan(candidate: unknown, id?: string) { return commit(candidate, id ?? selected, true); },
     select(id: string | undefined) { select(id); },
     /** From the catalogue (lot C3): draws a marking, cable or pipe of this model, point by point. */
-    drawRoute(asset: 'marking' | 'cable' | 'pipe', presetId: string) {
+    drawRoute(asset: 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow', presetId: string) {
       if (!editing()) return;
       select(undefined);
       setTool('line');

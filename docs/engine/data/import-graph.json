@@ -1,9 +1,9 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 566,
- "lines": 130000,
+ "lines": 130421,
  "edges": {
-  "static": 1726,
+  "static": 1727,
   "type": 567,
   "dynamic": 236
  },
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 153,
-   "lines": 45839
+   "lines": 45934
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 209,
-   "lines": 36187
+   "lines": 36314
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 102,
-   "lines": 27322
+   "lines": 27521
   },
   {
    "folder": "runtime",
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 393,
+   "static": 394,
    "type": 106,
    "dynamic": 13
   },
@@ -250,15 +250,15 @@
    "fanIn": 1
   },
   {
-   "file": "apps/animation-editor/index.ts",
-   "lines": 1596,
-   "fanOut": 32,
+   "file": "apps/automation-editor/reactions-panel.ts",
+   "lines": 1605,
+   "fanOut": 23,
    "fanIn": 1
   },
   {
-   "file": "apps/automation-editor/reactions-panel.ts",
-   "lines": 1584,
-   "fanOut": 22,
+   "file": "apps/animation-editor/index.ts",
+   "lines": 1596,
+   "fanOut": 32,
    "fanIn": 1
   },
   {
@@ -340,6 +340,12 @@
    "fanIn": 1
   },
   {
+   "file": "apps/tube-tool.ts",
+   "lines": 857,
+   "fanOut": 7,
+   "fanIn": 1
+  },
+  {
    "file": "apps/terminal-editor/index.ts",
    "lines": 808,
    "fanOut": 18,
@@ -349,12 +355,6 @@
    "file": "apps/level-dialog.ts",
    "lines": 792,
    "fanOut": 21,
-   "fanIn": 1
-  },
-  {
-   "file": "apps/tube-tool.ts",
-   "lines": 787,
-   "fanOut": 7,
    "fanIn": 1
   },
   {
@@ -1054,7 +1054,7 @@
   },
   "lab": {
    "modules": 197,
-   "lines": 42892,
+   "lines": 42900,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1258,7 +1258,7 @@
   },
   "studio2d": {
    "modules": 78,
-   "lines": 18143,
+   "lines": 18151,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -3072,6 +3072,10 @@
     },
     {
      "to": "content/state-links.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-logic.ts",
      "kind": "static"
     },
     {
