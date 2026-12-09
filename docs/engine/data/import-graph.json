@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 559,
- "lines": 128860,
+ "modules": 563,
+ "lines": 129438,
  "edges": {
-  "static": 1701,
-  "type": 555,
-  "dynamic": 236
+  "static": 1712,
+  "type": 562,
+  "dynamic": 238
  },
  "folders": [
   {
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 150,
-   "lines": 45349
+   "lines": 45424
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 205,
-   "lines": 35537
+   "modules": 209,
+   "lines": 36015
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 102,
-   "lines": 27322
+   "lines": 27347
   },
   {
    "folder": "runtime",
@@ -79,7 +79,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 385,
+   "static": 386,
    "type": 102,
    "dynamic": 13
   },
@@ -163,7 +163,7 @@
   {
    "from": "rendering",
    "to": "content",
-   "static": 56,
+   "static": 57,
    "type": 68,
    "dynamic": 0
   },
@@ -269,7 +269,7 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1336,
+   "lines": 1342,
    "fanOut": 18,
    "fanIn": 55
   },
@@ -281,13 +281,13 @@
   },
   {
    "file": "content/floor-plan.ts",
-   "lines": 1234,
+   "lines": 1239,
    "fanOut": 5,
    "fanIn": 16
   },
   {
    "file": "apps/floor-plan-dialog.ts",
-   "lines": 1210,
+   "lines": 1220,
    "fanOut": 16,
    "fanIn": 1
   },
@@ -352,16 +352,16 @@
    "fanIn": 1
   },
   {
+   "file": "apps/tube-tool.ts",
+   "lines": 787,
+   "fanOut": 7,
+   "fanIn": 1
+  },
+  {
    "file": "geometry/operations.ts",
    "lines": 778,
    "fanOut": 1,
    "fanIn": 11
-  },
-  {
-   "file": "runtime/robot-mood.ts",
-   "lines": 756,
-   "fanOut": 0,
-   "fanIn": 5
   }
  ],
  "mostImported": [
@@ -371,7 +371,7 @@
   },
   {
    "file": "content/room-migrations.ts",
-   "fanIn": 45
+   "fanIn": 46
   },
   {
    "file": "content/room-builder.ts",
@@ -561,6 +561,8 @@
   "content/lab-catalog.ts ⇢ content/focus-lab.ts",
   "content/lab-catalog.ts ⇢ content/heights-room.ts",
   "content/lab-catalog.ts ⇢ content/interior-plan-lab.ts",
+  "content/lab-catalog.ts ⇢ content/maps/complexe.ts",
+  "content/lab-catalog.ts ⇢ content/maps/noir.ts",
   "content/lab-catalog.ts ⇢ content/mesh-config-lab.ts",
   "content/lab-catalog.ts ⇢ content/mood-lab.ts",
   "content/lab-catalog.ts ⇢ content/motions-lab.ts",
@@ -666,8 +668,8 @@
  ],
  "reach": {
   "game": {
-   "modules": 186,
-   "lines": 38805,
+   "modules": 187,
+   "lines": 38859,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -728,6 +730,7 @@
     "content/robot-modes.ts",
     "content/room-bundle.ts",
     "content/room-edit.ts",
+    "content/room-light-modes.ts",
     "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
@@ -859,8 +862,8 @@
    ]
   },
   "player": {
-   "modules": 187,
-   "lines": 40697,
+   "modules": 188,
+   "lines": 40758,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -926,6 +929,7 @@
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
+    "content/room-light-modes.ts",
     "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
@@ -1053,8 +1057,8 @@
    ]
   },
   "lab": {
-   "modules": 197,
-   "lines": 42889,
+   "modules": 198,
+   "lines": 42963,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1128,6 +1132,7 @@
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
+    "content/room-light-modes.ts",
     "content/room-migrations.ts",
     "content/room-rects.ts",
     "content/room-template-list.ts",
@@ -1258,7 +1263,7 @@
   },
   "studio2d": {
    "modules": 78,
-   "lines": 18143,
+   "lines": 18166,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1342,8 +1347,8 @@
    ]
   },
   "benchmark": {
-   "modules": 171,
-   "lines": 37647,
+   "modules": 172,
+   "lines": 37706,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1397,6 +1402,7 @@
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
+    "content/room-light-modes.ts",
     "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
@@ -1520,8 +1526,8 @@
    ]
   },
   "session": {
-   "modules": 166,
-   "lines": 36856,
+   "modules": 167,
+   "lines": 36910,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1571,6 +1577,7 @@
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
+    "content/room-light-modes.ts",
     "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
@@ -6929,6 +6936,10 @@
      "kind": "static"
     },
     {
+     "to": "content/tube-points.ts",
+     "kind": "static"
+    },
+    {
      "to": "rendering/tube-mesh.ts",
      "kind": "static"
     },
@@ -8013,6 +8024,10 @@
     {
      "to": "content/room-rects.ts",
      "kind": "static"
+    },
+    {
+     "to": "content/room-light-modes.ts",
+     "kind": "static"
     }
    ]
   },
@@ -8300,6 +8315,14 @@
     },
     {
      "to": "content/demos/hangar.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/maps/complexe.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/maps/noir.ts",
      "kind": "dynamic"
     },
     {
@@ -8725,6 +8748,68 @@
     },
     {
      "to": "content/room-migrations.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/maps/complexe.ts",
+   "imports": [
+    {
+     "to": "content/ambiance.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/animation/presets.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-data.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-migrations.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/route-schema.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/tube-solid.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/demos/demo-kit.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/maps/noir.ts",
+   "imports": [
+    {
+     "to": "content/floor-plan-data.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/route-schema.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/demos/demo-kit.ts",
      "kind": "static"
     }
    ]
@@ -9863,6 +9948,15 @@
    ]
   },
   {
+   "file": "content/room-light-modes.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "content/room-migrations.ts",
    "imports": [
     {
@@ -10505,6 +10599,15 @@
   },
   {
    "file": "content/tube-junctions.ts",
+   "imports": [
+    {
+     "to": "content/route-schema.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/tube-points.ts",
    "imports": [
     {
      "to": "content/route-schema.ts",
@@ -12802,6 +12905,10 @@
   {
    "file": "rendering/room-mask.ts",
    "imports": [
+    {
+     "to": "content/room-light-modes.ts",
+     "kind": "static"
+    },
     {
      "to": "content/room-rects.ts",
      "kind": "static"

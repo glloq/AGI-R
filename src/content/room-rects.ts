@@ -1,4 +1,5 @@
 import type { Rect } from './plan-rects';
+import type { FloorPlan } from './room';
 
 /**
  * The rectangles of a room of the plan, apart from the tools that edit them (plan-rects.ts) and
@@ -14,3 +15,14 @@ export function roomRects(room: Rect & { readonly parts?: readonly Rect[] }): Re
 export function inRoom(room: Rect & { readonly parts?: readonly Rect[] }, x: number, z: number) {
   return roomRects(room).some(item => x > item.x && x < item.x + item.width && z > item.z && z < item.z + item.depth);
 }
+
+export type RoomLightMode = NonNullable<FloorPlan['rooms'][number]['light']>;
+
+/**
+ * The ambience inside a room in a light mode (EX-1, ADR 0145), times this colour: the fill suns
+ * carry the ambience (ADR 0137), a lamp alone would not tint a room. Apart from the plan's data
+ * (`ROOM_LIGHT_MODES` of floor-plan-data.ts), here with the rectangles: the game's renderer reads only these.
+ */
+export const ROOM_LIGHT_TINTS: Record<RoomLightMode, readonly [number, number, number]> = {
+  cold: [0.82, 0.92, 1.12], warm: [1.08, 0.86, 0.62], emergency: [0.42, 0.07, 0.06], dim: [0.4, 0.42, 0.48], dark: [0.03, 0.03, 0.04],
+};
