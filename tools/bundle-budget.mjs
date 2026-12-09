@@ -26,8 +26,8 @@ const DIST = 'dist';
  * FP-1 (parametric forms, schema v76) measured with them.
  * 408 → 409: lot GR-4 (docs/61), ink at the foot of walls and objects, outline thinner with the distance (+0.8).
  * 409 → 410: lots GR-5a to GR-5d (docs/61), black dark rooms, LEDs of R-01, light through openings (410.0 measured with FP-1).
- * 410 → 411: lot OP-5 (docs/61), each view built in its profile, the editor's reflections after its first frame (410.1
- *   measured on main after PR 40; the line came with that lot and was lost in its merge).
+ * 410 → 411: main at 410.1 after PR 40; lot OP-5 (docs/61), each view built in its profile, the editor's reflections
+ *   after its first frame (410.3), GR-7 (ink in the corners of the rooms and under the ceiling) measured with it (410.6).
  */
 export const GAME_BUDGET = { target: 350, ceiling: 411 };
 
