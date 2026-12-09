@@ -364,6 +364,17 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
 
+## Plan 2D : encadrements des ouvertures (lot PL-24, schéma v79) (2026-12-09)
+
+Fiche : [docs/57](57-refonte-plan-2d.md) ; maillage : docs/61 § 7 (GR-8, `src/content/opening-frame.ts`).
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Schéma** : `doors[].frame` (v79, `toV79` sans changement) ; absent = sans encadrement.
+- **Plan** : `doorFrames` (floor-plan) appelle `frameFor` pour chaque ouverture encadrée (taille `crawl` autour d'un passage bas), entité `plan-frame-<porte>` de structure `lintel` ; les plinthes s'arrêtent contre son pied. L'outil Portes pose l'encadrement par défaut du type (`OPENING_FRAMES`). Liste « Encadrement » dans la barre de la porte.
+- **Tests** : 5 unitaires (`floor-plan-frames.test.ts`), 1 navigateur (`floor-plan-frames.spec.ts`).
+- **Vérifications** : typecheck, lint, `npm test` (3 693 réussis), build, budget sous 411 ko ; navigateur complet en 16 tranches à 2 navigateurs. Échouent aussi sur main en local : `game-export:6`, `meshs-apparence:6`, `studio:126`. Passés rejoués seuls : `floor-plan-portals:116`, `loading:178`, `meshs-edges:588`, `resource-monitor:96`, `robot-gestures:236`.
+
 ## Plan 2D : plinthes regroupées par pièce (lot PL-17c) (2026-12-09)
 
 **État : implémenté et testé (unitaire et navigateur complet). Non qualifié sur matériel.**
