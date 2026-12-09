@@ -2,7 +2,7 @@ import { checkpointSchema, savedPhotoSchema, type Checkpoint, type SavedPhoto } 
 import type { KeptPhotoData } from './checkpoint-legacy';
 import * as z from 'zod/mini';
 import { World, type WorldOptions } from './world';
-import type { GameVariables } from './terminals';
+import type { GameVariables } from './terminals-state';
 import { Notebook } from './notebook';
 import type { CapabilityId } from '../content/level-settings';
 import { campaignManifestSchema } from '../content/campaign-manifest';

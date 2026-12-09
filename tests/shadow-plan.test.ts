@@ -21,8 +21,8 @@ const casting = (scene: T.Scene) => scene.children.filter(child => (child as T.L
 
 it('une lampe ponctuelle à ombre passe avant le soleil, la lampe du robot prend le créneau restant', () => {
   const { room, scene } = lights(light('centre', 'point', true));
-  // Normal: two slots — the bulb, then the sun when the room has it, else the robot lamp.
-  expect(room.setBudget('normal', true)).toEqual({ sun: true, robotLamp: false, roomLights: 1 });
+  // Normal (the image of Qualité, ADR 0149): three slots — the bulb, the sun, the robot lamp.
+  expect(room.setBudget('normal', true)).toEqual({ sun: true, robotLamp: true, roomLights: 1 });
   expect(room.setBudget('normal', false)).toEqual({ sun: false, robotLamp: true, roomLights: 1 });
   expect(casting(scene)).toBe(1);
   // Eco: one slot, the room light keeps it.
@@ -34,7 +34,7 @@ it('une lampe ponctuelle à ombre passe avant le soleil, la lampe du robot prend
 it('le spot à ombre (indice) garde son ombre dans tous les profils, avant les autres', () => {
   const { room } = lights(light('clue', 'spot', true, -1), light('bulb-a', 'point', true, 1), light('bulb-b', 'point', true, 2));
   expect(room.setBudget('eco', false)).toEqual({ sun: false, robotLamp: false, roomLights: 1 });
-  expect(room.setBudget('normal', false)).toEqual({ sun: false, robotLamp: false, roomLights: 2 });
+  expect(room.setBudget('normal', false)).toEqual({ sun: false, robotLamp: false, roomLights: 3 });
   expect(room.setBudget('fluid', true)).toEqual({ sun: false, robotLamp: false, roomLights: 3 });
 });
 

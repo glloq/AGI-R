@@ -137,7 +137,7 @@ export function reducedAnimations(on?: boolean): boolean {
 
 /** The graphics profile choice of « Réglages »: the same three lines in the Player and the Lab. */
 export const profileField = `<label>Profil <select data-profile>
-          <option value="normal">Normal · 20 FPS</option>
+          <option value="normal">Normal · 20 FPS (même image que Qualité)</option>
           <option value="eco">Économique · 20 FPS</option>
           <option value="fluid">Qualité · 30 FPS</option>
         </select></label>`;

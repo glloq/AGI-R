@@ -19,7 +19,9 @@ import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
 import { commandSource, isCommandSource, Reactions } from './reactions';
 import { commandedInputs } from '../content/reactions';
-import { Terminals, type GameVariables } from './terminals';
+import type { Terminals } from './terminals';
+import type { GameVariables } from './terminals-state';
+import { family } from './families';
 import type { TerminalHost } from './terminal-engine';
 import { worldEventKey, type WorldEvent } from './world-events';
 import type { TerminalProgram } from '../content/terminals';
@@ -81,6 +83,13 @@ import { PROJECTOR_THROW, robotSight } from './photo-sight';
 import { screenFace } from '../content/terminal-screen';
 
 type Position = [number, number, number];
+
+/** A place: written in `out` when given (no allocation), a new array otherwise. */
+function place(out: Position | undefined, x: number, y: number, z: number): Position {
+  if (!out) return [x, y, z];
+  out[0] = x; out[1] = y; out[2] = z;
+  return out;
+}
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
 const INVENTORY_CAPACITY = 4;
 /** Gap left between R-01 and the block it pushes by contact, so that the next tick starts free (m). */
@@ -262,6 +271,8 @@ export class World {
   private readonly placed: ReadonlySet<Entity>;
   /** `where`, bound once: handed to the blocks at each tick of a push. */
   private readonly locate = (entity: Entity) => this.where(entity);
+  /** Place of a moving body in `hits`, written at each test (lot OP-4). */
+  private readonly hitScratch: Position = [0, 0, 0];
   private readonly leverSteps = new Map<string, number>();
   private readonly counts = new Map<string, number>();
   private readonly sequences: {
@@ -578,7 +589,7 @@ export class World {
     this.commands.register('interact', ({ entity }) => this.activate(entity));
     this.objectiveCheck = this.checkObjectives();
     this.reactions?.prime();
-    this.terminals = this.room.terminals?.length ? new Terminals(this.room.terminals, program => this.terminalHost(program), this.events, id => this.signals.get(id)) : undefined;
+    this.terminals = this.room.terminals?.length ? new (family('terminals'))(this.room.terminals, program => this.terminalHost(program), this.events, id => this.signals.get(id)) : undefined;
     for (const program of this.room.terminals ?? []) {
       if (this.entities.get(program.entity)?.mechanism?.type === 'terminal') this.terminals!.powers.set(program.entity, program.power);
       for (const variable of program.variables) if (variable.scope === 'game' && !this.globals.has(variable.id) && variable.initial !== undefined) this.globals.set(variable.id, variable.initial);
@@ -1602,13 +1613,17 @@ export class World {
     return from === undefined ? undefined : values.get(from);
   }
 
-  position(entity: Entity, values: ReadonlyMap<string, Signal> = this.signals): Position {
+  /**
+   * Where `entity` is at this tick. `out`, when given, receives the place and is returned: the
+   * collision tests, run for every body at every tick, then allocate nothing (lot OP-4, docs/61).
+   */
+  position(entity: Entity, values: ReadonlyMap<string, Signal> = this.signals, out?: Position): Position {
     // Optical bench: an entity mounted on a carriage moves with its slider.
     if (entity.mount !== undefined && !this.gripper.position(entity, this.player, this.heading)) {
       const carrier = this.entities.get(entity.mount);
       if (carrier) {
         const moved = this.position(carrier, values);
-        return [entity.position[0] + moved[0] - carrier.position[0], entity.position[1] + moved[1] - carrier.position[1], entity.position[2] + moved[2] - carrier.position[2]];
+        return place(out, entity.position[0] + moved[0] - carrier.position[0], entity.position[1] + moved[1] - carrier.position[1], entity.position[2] + moved[2] - carrier.position[2]);
       }
     }
     const source = this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
@@ -1619,20 +1634,20 @@ export class World {
     if (!mechanism && this.animatedBodies.size) {
       // A solid moved by an animation: where its clips put it at this tick.
       const shift = this.animation!.offsets.get(entity.id);
-      if (shift) return [x + shift[0], base + shift[1], z + shift[2]];
+      if (shift) return place(out, x + shift[0], base + shift[1], z + shift[2]);
     }
     const y = mechanism?.type === 'elevator' ? base + (this.elevators.offset(entity) ?? 0) : base;
     // A hinged door turns about its hinge as drawn: its place stays the closed one (the view
     // turns it; its collision states are bodies of their own, content/door-swing.ts).
     if (mechanism?.type === 'door' && !mechanism.swing && values.get(entity.id) === true) {
-      return [x + mechanism.travel[0], y + mechanism.travel[1], z + mechanism.travel[2]];
+      return place(out, x + mechanism.travel[0], y + mechanism.travel[1], z + mechanism.travel[2]);
     }
     if (mechanism?.type === 'slider') {
       // Share of its travel from its positions (signal graph), 0 when nothing drives it.
       const fraction = Math.max(0, Math.min(1, Number(values.get(entity.id) ?? 0)));
-      return [x + fraction * mechanism.travel[0], y + fraction * mechanism.travel[1], z + fraction * mechanism.travel[2]];
+      return place(out, x + fraction * mechanism.travel[0], y + fraction * mechanism.travel[1], z + fraction * mechanism.travel[2]);
     }
-    return [x, y, z];
+    return place(out, x, y, z);
   }
 
   private collides(x: number, z: number, floor = this.player[1]) {
@@ -1643,7 +1658,8 @@ export class World {
   /** Whether the robot standing at (`x`, `z`) with its feet at `floor` would be inside this body. */
   private hits(entity: Entity, x: number, z: number, floor: number) {
     if (!entity.solid) return false;
-    const at = this.where(entity);
+    // Read at once and never kept: the place of a moving body is written in a scratch array.
+    const at = this.where(entity, this.hitScratch);
     const size = entity.size;
     // Ledges up to a step are climbed (terrain), not walls.
     return at[1] - size[1] / 2 < floor + this.body.height &&
@@ -1965,15 +1981,16 @@ export class World {
   /**
    * Where a body is now, for the collision tests that run at every tick: a solid that never moves
    * is read where the room puts it, without the copy `position` makes (ADR 0086, « astuce 3 »).
+   * `out` receives the place of a body that moves (read at once by the caller, never kept).
    */
-  private where(entity: Entity): Position {
+  private where(entity: Entity, out?: Position): Position {
     if (this.still.has(entity)) return entity.position;
     // A body whose place is only stored (a pushed block, an object put down, a switch): where
     // the blocks, the gripper or the room last put it. `position` would only copy that place.
     // Those places are replaced, never written in, so the array itself is safe to hand out
     // (64 sleeping blocks: 64 copies less per ground or wall test).
     if (this.placed.has(entity)) return this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
-    return this.position(entity);
+    return this.position(entity, this.signals, out);
   }
 
   /** Free of walls and not against the high side of a ramp. */

@@ -1,22 +1,22 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 529,
- "lines": 128463,
+ "modules": 533,
+ "lines": 128629,
  "edges": {
-  "static": 1657,
-  "type": 538,
-  "dynamic": 153
+  "static": 1664,
+  "type": 543,
+  "dynamic": 154
  },
  "folders": [
   {
    "folder": "(racine)",
    "modules": 2,
-   "lines": 86
+   "lines": 89
   },
   {
    "folder": "apps",
    "modules": 155,
-   "lines": 46350
+   "lines": 46356
   },
   {
    "folder": "audio",
@@ -26,12 +26,12 @@
   {
    "folder": "content",
    "modules": 166,
-   "lines": 33229
+   "lines": 33237
   },
   {
    "folder": "core",
    "modules": 11,
-   "lines": 1159
+   "lines": 1166
   },
   {
    "folder": "geometry",
@@ -45,13 +45,13 @@
   },
   {
    "folder": "rendering",
-   "modules": 105,
-   "lines": 28018
+   "modules": 106,
+   "lines": 28063
   },
   {
    "folder": "runtime",
-   "modules": 55,
-   "lines": 14476
+   "modules": 58,
+   "lines": 14573
   }
  ],
  "folderEdges": [
@@ -114,7 +114,7 @@
   {
    "from": "apps",
    "to": "runtime",
-   "static": 60,
+   "static": 62,
    "type": 28,
    "dynamic": 1
   },
@@ -170,8 +170,8 @@
   {
    "from": "rendering",
    "to": "core",
-   "static": 2,
-   "type": 1,
+   "static": 3,
+   "type": 0,
    "dynamic": 0
   },
   {
@@ -199,7 +199,7 @@
    "from": "runtime",
    "to": "content",
    "static": 48,
-   "type": 46,
+   "type": 47,
    "dynamic": 1
   },
   {
@@ -215,7 +215,7 @@
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3102,
+   "lines": 3119,
    "fanOut": 53,
    "fanIn": 6
   },
@@ -234,7 +234,7 @@
   {
    "file": "rendering/view.ts",
    "lines": 1922,
-   "fanOut": 51,
+   "fanOut": 52,
    "fanIn": 1
   },
   {
@@ -578,13 +578,14 @@
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-8.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-9.ts",
   "rendering/view.ts ⇢ rendering/debug-layers.ts",
+  "runtime/families.ts ⇢ runtime/terminals.ts",
   "runtime/journey.ts ⇢ runtime/checkpoint-legacy.ts",
   "runtime/world.ts ⇢ content/reactions.ts"
  ],
  "reach": {
   "game": {
-   "modules": 189,
-   "lines": 39443,
+   "modules": 190,
+   "lines": 38140,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -695,6 +696,7 @@
     "rendering/kit/footprint.ts",
     "rendering/kit/mesher.ts",
     "rendering/kit/parts.ts",
+    "rendering/kit/relief.ts",
     "rendering/kit/scene.ts",
     "rendering/kit/solids.ts",
     "rendering/lease.ts",
@@ -741,6 +743,7 @@
     "runtime/drive-feel.ts",
     "runtime/editor-pick.ts",
     "runtime/elevators.ts",
+    "runtime/families.ts",
     "runtime/gripper.ts",
     "runtime/head-sight.ts",
     "runtime/journey.ts",
@@ -769,8 +772,7 @@
     "runtime/signals.ts",
     "runtime/surveillance.ts",
     "runtime/suspension.ts",
-    "runtime/terminal-engine.ts",
-    "runtime/terminals.ts",
+    "runtime/terminals-state.ts",
     "runtime/terrain.ts",
     "runtime/tracked-drive.ts",
     "runtime/world-events.ts",
@@ -779,8 +781,8 @@
    ]
   },
   "player": {
-   "modules": 190,
-   "lines": 41601,
+   "modules": 191,
+   "lines": 40296,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -892,6 +894,7 @@
     "rendering/kit/footprint.ts",
     "rendering/kit/mesher.ts",
     "rendering/kit/parts.ts",
+    "rendering/kit/relief.ts",
     "rendering/kit/scene.ts",
     "rendering/kit/solids.ts",
     "rendering/lease.ts",
@@ -938,6 +941,7 @@
     "runtime/drive-feel.ts",
     "runtime/editor-pick.ts",
     "runtime/elevators.ts",
+    "runtime/families.ts",
     "runtime/gripper.ts",
     "runtime/head-sight.ts",
     "runtime/journey.ts",
@@ -966,8 +970,7 @@
     "runtime/signals.ts",
     "runtime/surveillance.ts",
     "runtime/suspension.ts",
-    "runtime/terminal-engine.ts",
-    "runtime/terminals.ts",
+    "runtime/terminals-state.ts",
     "runtime/terrain.ts",
     "runtime/tracked-drive.ts",
     "runtime/world-events.ts",
@@ -976,8 +979,8 @@
    ]
   },
   "lab": {
-   "modules": 200,
-   "lines": 43855,
+   "modules": 201,
+   "lines": 42547,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1101,6 +1104,7 @@
     "rendering/kit/footprint.ts",
     "rendering/kit/mesher.ts",
     "rendering/kit/parts.ts",
+    "rendering/kit/relief.ts",
     "rendering/kit/scene.ts",
     "rendering/kit/solids.ts",
     "rendering/lease.ts",
@@ -1146,6 +1150,7 @@
     "runtime/drive-feel.ts",
     "runtime/editor-pick.ts",
     "runtime/elevators.ts",
+    "runtime/families.ts",
     "runtime/gripper.ts",
     "runtime/head-sight.ts",
     "runtime/lighting.ts",
@@ -1173,8 +1178,7 @@
     "runtime/signals.ts",
     "runtime/surveillance.ts",
     "runtime/suspension.ts",
-    "runtime/terminal-engine.ts",
-    "runtime/terminals.ts",
+    "runtime/terminals-state.ts",
     "runtime/terrain.ts",
     "runtime/tracked-drive.ts",
     "runtime/world-events.ts",
@@ -1184,7 +1188,7 @@
   },
   "studio2d": {
    "modules": 80,
-   "lines": 18675,
+   "lines": 18682,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1270,8 +1274,8 @@
    ]
   },
   "benchmark": {
-   "modules": 173,
-   "lines": 38070,
+   "modules": 174,
+   "lines": 36762,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1368,6 +1372,7 @@
     "rendering/kit/footprint.ts",
     "rendering/kit/mesher.ts",
     "rendering/kit/parts.ts",
+    "rendering/kit/relief.ts",
     "rendering/kit/scene.ts",
     "rendering/kit/solids.ts",
     "rendering/lease.ts",
@@ -1413,6 +1418,7 @@
     "runtime/drive-feel.ts",
     "runtime/editor-pick.ts",
     "runtime/elevators.ts",
+    "runtime/families.ts",
     "runtime/gripper.ts",
     "runtime/head-sight.ts",
     "runtime/lighting.ts",
@@ -1440,8 +1446,7 @@
     "runtime/signals.ts",
     "runtime/surveillance.ts",
     "runtime/suspension.ts",
-    "runtime/terminal-engine.ts",
-    "runtime/terminals.ts",
+    "runtime/terminals-state.ts",
     "runtime/terrain.ts",
     "runtime/tracked-drive.ts",
     "runtime/world-events.ts",
@@ -1450,8 +1455,8 @@
    ]
   },
   "session": {
-   "modules": 169,
-   "lines": 37481,
+   "modules": 170,
+   "lines": 36173,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1544,6 +1549,7 @@
     "rendering/kit/footprint.ts",
     "rendering/kit/mesher.ts",
     "rendering/kit/parts.ts",
+    "rendering/kit/relief.ts",
     "rendering/kit/scene.ts",
     "rendering/kit/solids.ts",
     "rendering/lease.ts",
@@ -1589,6 +1595,7 @@
     "runtime/drive-feel.ts",
     "runtime/editor-pick.ts",
     "runtime/elevators.ts",
+    "runtime/families.ts",
     "runtime/gripper.ts",
     "runtime/head-sight.ts",
     "runtime/lighting.ts",
@@ -1616,8 +1623,7 @@
     "runtime/signals.ts",
     "runtime/surveillance.ts",
     "runtime/suspension.ts",
-    "runtime/terminal-engine.ts",
-    "runtime/terminals.ts",
+    "runtime/terminals-state.ts",
     "runtime/terrain.ts",
     "runtime/tracked-drive.ts",
     "runtime/world-events.ts",
@@ -1627,7 +1633,7 @@
   },
   "boot": {
    "modules": 6,
-   "lines": 407,
+   "lines": 408,
    "three": false,
    "files": [
     "loading/author-textures.ts",
@@ -5386,6 +5392,10 @@
      "kind": "static"
     },
     {
+     "to": "runtime/families.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/active-models.ts",
      "kind": "static"
     },
@@ -6253,6 +6263,10 @@
    "imports": [
     {
      "to": "rendering/kit/decor-lots.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/families.ts",
      "kind": "static"
     }
    ]
@@ -11550,6 +11564,15 @@
    ]
   },
   {
+   "file": "rendering/kit/relief.ts",
+   "imports": [
+    {
+     "to": "rendering/kit/mesher.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "rendering/kit/scene.ts",
    "imports": [
     {
@@ -11602,6 +11625,10 @@
     },
     {
      "to": "rendering/kit/build.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/relief.ts",
      "kind": "static"
     },
     {
@@ -12231,7 +12258,7 @@
     },
     {
      "to": "core/graphics-profiles.ts",
-     "kind": "type"
+     "kind": "static"
     },
     {
      "to": "content/room.ts",
@@ -12720,6 +12747,32 @@
    ]
   },
   {
+   "file": "runtime/families-all.ts",
+   "imports": [
+    {
+     "to": "runtime/families.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/terminals.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/families.ts",
+   "imports": [
+    {
+     "to": "runtime/terminals.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/terminals.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
    "file": "runtime/gripper.ts",
    "imports": [
     {
@@ -12753,7 +12806,7 @@
      "kind": "static"
     },
     {
-     "to": "runtime/terminals.ts",
+     "to": "runtime/terminals-state.ts",
      "kind": "type"
     },
     {
@@ -13263,6 +13316,15 @@
    ]
   },
   {
+   "file": "runtime/terminals-state.ts",
+   "imports": [
+    {
+     "to": "content/terminals.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "runtime/terminals.ts",
    "imports": [
     {
@@ -13278,12 +13340,20 @@
      "kind": "type"
     },
     {
+     "to": "runtime/terminals-state.ts",
+     "kind": "type"
+    },
+    {
      "to": "runtime/terminal-engine.ts",
      "kind": "static"
     },
     {
      "to": "runtime/world-events.ts",
      "kind": "type"
+    },
+    {
+     "to": "runtime/terminals-state.ts",
+     "kind": "static"
     }
    ]
   },
@@ -13354,7 +13424,7 @@
      "kind": "static"
     },
     {
-     "to": "runtime/terminals.ts",
+     "to": "runtime/terminals-state.ts",
      "kind": "static"
     }
    ]
@@ -13448,6 +13518,14 @@
     },
     {
      "to": "runtime/terminals.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/terminals-state.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/families.ts",
      "kind": "static"
     },
     {

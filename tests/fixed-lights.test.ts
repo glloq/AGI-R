@@ -14,21 +14,21 @@ const shadowed = { clue: false, wantsShadow: true };
 const clue = { clue: true, wantsShadow: true };
 
 describe('plan de lumière : le chemin fixe (ADR 0056)', () => {
-  it('Éco et Normal : une lampe sans ombre ne prend aucun créneau dynamique et n’est jamais éteinte par le budget', () => {
-    for (const profile of ['eco', 'normal'] as const) {
-      const plan = planLights([plain, plain, plain, plain], profile, true);
-      expect(plan.enabled).toEqual([false, false, false, false]);
-      expect(plan.fixed).toEqual([true, true, true, true]);
-      expect(plan.culled).toBe(0);
-    }
+  it('Éco : une lampe sans ombre ne prend aucun créneau dynamique et n’est jamais éteinte par le budget ; Normal dessine comme Qualité (ADR 0149)', () => {
+    const plan = planLights([plain, plain, plain, plain], 'eco', true);
+    expect(plan.enabled).toEqual([false, false, false, false]);
+    expect(plan.fixed).toEqual([true, true, true, true]);
+    expect(plan.culled).toBe(0);
+    expect(planLights([plain, plain, plain, plain], 'normal', true)).toEqual(planLights([plain, plain, plain, plain], 'fluid', true));
   });
 
   it('les lampes à ombre gardent les créneaux dynamiques, que les lampes sans ombre ne leur prennent plus', () => {
-    // Normal: two room lights beside the head lamp. Before, the two plain lamps took them.
+    // Normal (the image of Qualité, ADR 0149): five room lights beside the head lamp, the plain
+    // lamps per pixel too; only those asking for a shadow cast one.
     const normal = planLights([plain, plain, shadowed, shadowed], 'normal', false);
-    expect(normal.enabled).toEqual([false, false, true, true]);
+    expect(normal.enabled).toEqual([true, true, true, true]);
     expect(normal.casting).toEqual([false, false, true, true]);
-    expect(normal.fixed).toEqual([true, true, false, false]);
+    expect(normal.fixed).toEqual([false, false, false, false]);
     // Éco: one room light, one shadow; the second lamp that asks for a shadow is lit without one.
     const eco = planLights([plain, shadowed, shadowed], 'eco', false);
     expect(eco.enabled).toEqual([false, true, false]);
@@ -62,11 +62,11 @@ describe('plan de lumière : le chemin fixe (ADR 0056)', () => {
 
   it('vue d’édition : sans chemin fixe, le plan est celui d’avant (budget par pixel, lampes en trop éteintes)', () => {
     const lights = [plain, plain, plain, shadowed];
-    const normal = planLights(lights, 'normal', false, 'budget', false);
-    // Two room lights beside the head lamp, in the order of the room; nothing at the vertices.
-    expect(normal.enabled).toEqual([true, true, false, false]);
-    expect(normal.fixed).toEqual([false, false, false, false]);
-    expect(normal.culled).toBe(2);
+    const normal = planLights([...lights, plain, plain], 'normal', false, 'budget', false);
+    // Five room lights beside the head lamp, in the order of the room; nothing at the vertices.
+    expect(normal.enabled).toEqual([true, true, true, true, true, false]);
+    expect(normal.fixed.some(Boolean)).toBe(false);
+    expect(normal.culled).toBe(1);
     const eco = planLights(lights, 'eco', false, 'budget', false);
     expect(eco.enabled).toEqual([true, false, false, false]);
     expect(eco.fixed.some(Boolean)).toBe(false);
@@ -75,7 +75,7 @@ describe('plan de lumière : le chemin fixe (ADR 0056)', () => {
 
   it('les places du chemin fixe suivent le robot : les plus proches d’abord, sans changer leur nombre', () => {
     const lights = Array.from({ length: FIXED_LIGHTS + 4 }, () => ({ ...plain, group: 'point|false' }));
-    const base = planLights(lights, 'normal', false);
+    const base = planLights(lights, 'eco', false);
     expect(base.fixed.filter(Boolean).length).toBe(FIXED_LIGHTS);
     // The robot stands by the last lamps: they take the places of the first ones.
     const priority = lights.map((_, index) => lights.length - index);
@@ -173,18 +173,20 @@ function room(...extra: Entity[]) {
 const visibleLights = (scene: T.Scene) => scene.children.filter(child => (child as T.Light).isLight && child.visible).length;
 
 describe('lampes de la salle sur le chemin fixe', () => {
-  it('Éco et Normal : aucune lumière Three.js pour une lampe sans ombre, toutes allumées ; Qualité les garde par pixel', () => {
+  it('Éco : aucune lumière Three.js pour une lampe sans ombre, toutes allumées ; Normal et Qualité les gardent par pixel', () => {
     const { lights, scene, world } = room(light('a', 'point', false, -1), light('b', 'point', false, 1), light('c', 'spot', false, 2));
     const { shader } = compiled();
-    for (const profile of ['eco', 'normal'] as const) {
-      lights.setBudget(profile, true);
-      lights.update(world);
-      expect(visibleLights(scene)).toBe(0);
-      expect(lights.fixedCount).toBe(3);
-      expect(lights.culled).toBe(0);
-      lights.prepare(scene);
-      expect(shader.uniforms.agiFixedCount!.value).toBe(3);
-    }
+    lights.setBudget('eco', true);
+    lights.update(world);
+    expect(visibleLights(scene)).toBe(0);
+    expect(lights.fixedCount).toBe(3);
+    expect(lights.culled).toBe(0);
+    lights.prepare(scene);
+    expect(shader.uniforms.agiFixedCount!.value).toBe(3);
+    lights.setBudget('normal', true);
+    lights.update(world);
+    expect(visibleLights(scene)).toBe(3);
+    expect(lights.fixedCount).toBe(0);
     lights.setBudget('fluid', true);
     lights.update(world);
     expect(visibleLights(scene)).toBe(3);
@@ -209,7 +211,7 @@ describe('lampes de la salle sur le chemin fixe', () => {
   it('une lampe éteinte quitte la table sans rien compiler ; rallumée, elle y revient', () => {
     const { lights, scene, world } = room(light('a', 'point', false, -1), light('b', 'point', false, 1, false));
     const { shader } = compiled();
-    lights.setBudget('normal', true);
+    lights.setBudget('eco', true);
     expect(lights.update(world)).toBe(true);
     lights.prepare(scene);
     // Two lamps on the fixed path, one of them lit.
@@ -243,7 +245,7 @@ describe('lampes de la salle sur le chemin fixe', () => {
   it('le spot donne son axe et son cône comme le fait le moteur de rendu', () => {
     const { lights, scene, world } = room(light('s', 'spot', false, 0));
     const { shader } = compiled();
-    lights.setBudget('normal', true);
+    lights.setBudget('eco', true);
     lights.update(world);
     lights.prepare(scene);
     const axis = (shader.uniforms.agiFixedAxis!.value as T.Vector3[])[0]!;
