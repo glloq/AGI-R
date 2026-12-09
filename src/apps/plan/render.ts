@@ -1,4 +1,4 @@
-import { doorClimbs, doorPlacement, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomAt, roomRaise, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
+import { doorClimbs, doorPlacement, ductThrough, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomAt, roomRaise, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
 import { ductElevation, ductEnds, ductFootprint, ductMiddle, ductRamps, DUCT, portalArrow } from '../../content/floor-plan-ducts';
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
@@ -382,7 +382,8 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
   for (const door of plan.doors) {
     const place = doorPlacement(plan, door);
     if (!place) continue;
-    const nowhere = leadsNowhere(plan, door, runs);
+    // A low passage a duct runs through (PL-10d) leads into the duct.
+    const nowhere = leadsNowhere(plan, door, runs) && !ductThrough(plan, door, runs);
     ctx.strokeStyle = selection?.kind === 'door' && selection.id === door.id ? '#ffffff' : nowhere ? '#8a8f94' : OPENING_COLOURS[door.kind];
     ctx.lineWidth = door.kind === 'crawl' ? 2 : door.kind === 'door' || door.kind === 'sliding' ? 6 : 4;
     ctx.setLineDash(door.kind === 'arch' ? [5, 3] : nowhere ? [3, 3] : []);

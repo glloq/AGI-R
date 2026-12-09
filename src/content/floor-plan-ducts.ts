@@ -159,8 +159,9 @@ const wallSlabs = (around: DuctSurroundings): Rect[] => around.walls.map(wall =>
 
 /**
  * Why a duct cannot be built (a phrase that follows « Le conduit n »), or undefined: its sides run
- * along X or Z, never back on themselves, inside rooms, and cross walls only straight through a
- * low passage at least as wide as the duct; no pillar or interior wall in the way.
+ * along X or Z, never back on themselves, cross walls only straight through a low passage at least
+ * as wide as the duct, and end in rooms; between, they may run outside the rooms (PL-10d), never
+ * in a wall's thickness; no pillar or interior wall in the way.
  */
 export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevation'>, around: DuctSurroundings): string | undefined {
   const sides = ductSides(duct);
@@ -186,7 +187,12 @@ export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevatio
         // In a wall: only straight across it, through a low passage that spans the whole duct.
         const crossed = around.walls.find(wall => wall.axis !== side.axis && Math.abs((wall.axis === 'x' ? pz : px) - wall.line) <= half + 0.01 &&
           (wall.axis === 'x' ? px : pz) >= wall.from - EPS && (wall.axis === 'x' ? px : pz) <= wall.to + EPS);
-        if (!crossed) return 'sort des pièces : il reste dans les pièces et passe d’une pièce à l’autre par un passage bas.';
+        if (!crossed) {
+          // Outside the rooms (PL-10d): free, but never along a wall, in its thickness.
+          if (around.walls.some(wall => wall.axis === side.axis && Math.abs((wall.axis === 'x' ? pz : px) - wall.line) < half - 0.01 &&
+            (wall.axis === 'x' ? px : pz) > wall.from + EPS && (wall.axis === 'x' ? px : pz) < wall.to - EPS)) return 'longe un mur dans son épaisseur : écartez-le du mur, ou traversez-le tout droit.';
+          continue;
+        }
         // Its own walls end in the wall it crosses: only the inside needs the passage.
         if (Math.abs(offset) > HALF) continue;
         if (!crossed.crawl) return 'traverse un mur sans passage bas : posez un passage bas de 60 cm où il passe.';
@@ -205,6 +211,8 @@ export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevatio
   const ends = ductEnds(duct, raiseAt);
   const named = (end: 0 | 1) => end ? 'sa fin' : 'son départ';
   for (const end of ends) {
+    // Outside the rooms there is no floor to get out on (PL-10d): each end opens into a room.
+    if (!around.inRoom(end.point[0], end.point[1])) return `a ${named(end.end)} hors des pièces : finissez-le dans une pièce, après le mur qu’il traverse.`;
     if (end.kind === 'buried') return `a ${named(end.end)} dans un sol surélevé de ${Math.round(end.floor * 100)} cm : posez-le au moins à cette hauteur, ou assez bas pour passer dessous (son toit à ${Math.round((end.floor - DUCT_DECK) * 100)} cm au plus) et sortir par le sol.`;
     if (!end.exit) continue;
     const side = end.end ? sides.at(-1)! : sides[0]!;
@@ -317,6 +325,7 @@ function sideWalls(sides: readonly Side[], index: number): Rect[] {
 export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[] {
   const sides = ductSides(duct);
   const slabs = wallSlabs(around);
+  const solidSlabs = wallSlabs({ ...around, walls: around.walls.filter(wall => !wall.crawl) });
   const height = ductHeight(duct);
   const entities: Entity[] = [];
   const look = DUCT_LOOKS[ductLook(duct)];
@@ -345,7 +354,8 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     // A raised duct stands on a slab (its floor), cut by the walls like its roof. On the ground, a
     // metal plate of its look (PL-10c): inside, nothing of the room shows but past its mouths.
     if (rise > EPS) for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], slabs))) box(piece, 0, rise, 'Socle', 'floor');
-    else for (const piece of normalize(subtractAll([footprint(sides, index, HALF)], slabs))) box(piece, 0, PLATE, 'Fond', 'floor');
+    // The plate runs on through the low passages (PL-10d: outside the rooms, nothing else is under them).
+    else for (const piece of normalize(subtractAll([footprint(sides, index, HALF)], solidSlabs))) box(piece, 0, PLATE, 'Fond', 'floor');
   });
   // In each low passage it crosses, a raised duct fills the opening under it (a sill).
   if (rise > EPS) {

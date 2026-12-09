@@ -66,9 +66,9 @@ export function withRects<T extends PlanRoom>(room: T, rects: readonly Rect[]): 
   return next;
 }
 
-/** The box around every room of a plan. */
-export function planBounds(plan: Pick<FloorPlan, 'rooms'>) {
-  return bounds(plan.rooms.flatMap(roomRects));
+/** The box around every room of a plan, and its ducts (PL-10d: they may run outside the rooms). */
+export function planBounds(plan: Pick<FloorPlan, 'rooms'> & { readonly ducts?: FloorPlan['ducts'] }) {
+  return bounds([...plan.rooms.flatMap(roomRects), ...(plan.ducts ?? []).flatMap(duct => ductFootprint(duct))]);
 }
 
 /** The floor area of a room (m²). */
@@ -107,6 +107,22 @@ export function doorPlacement(plan: FloorPlan, door: PlanDoor) {
  */
 export function leadsNowhere(plan: FloorPlan, door: PlanDoor, segments: readonly Segment[] = planSegments(plan)) {
   return segments.some(item => item.door === door && (!item.before || !item.after));
+}
+
+/**
+ * Whether a duct runs through a low passage (PL-10d): on an outside wall the duct is what is
+ * behind it, so no robot flap shuts it.
+ */
+export function ductThrough(plan: FloorPlan, door: PlanDoor, segments: readonly Segment[] = planSegments(plan)) {
+  const pieces = segments.filter(item => item.door === door);
+  return plan.ducts.some(duct => duct.points.slice(1).some((to, index) => {
+    const from = duct.points[index]!;
+    const axis = Math.abs(from[1] - to[1]) < EPS ? 'x' : 'z';
+    const [a, b] = axis === 'x' ? [from[0], to[0]] : [from[1], to[1]];
+    const across = axis === 'x' ? from[1] : from[0];
+    return pieces.some(item => item.axis !== axis && item.line > Math.min(a, b) + EPS && item.line < Math.max(a, b) - EPS &&
+      across > item.from - EPS && across < item.to + EPS);
+  }));
 }
 
 /** A door leaf (rises or slides). */
@@ -364,7 +380,7 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const openings = segments.filter(item => item.kind === 'door');
   const lintels = openings.filter(item => hasLintel(plan, item.door!, doorBase(item.door!, segments))).length;
   const climbs = doorClimbs(plan, segments).reduce((sum, climb) => sum + 1 + climb.steps.length, 0);
-  const leaves = new Set(openings.filter(item => hasLeaf(item.door!) || (item.door!.kind === 'crawl' && leadsNowhere(plan, item.door!, segments))).map(item => item.door!.id)).size;
+  const leaves = new Set(openings.filter(item => hasLeaf(item.door!) || (item.door!.kind === 'crawl' && leadsNowhere(plan, item.door!, segments) && !ductThrough(plan, item.door!, segments))).map(item => item.door!.id)).size;
   const zones = plan.doors.filter(door => hasLeaf(door) && door.auto && !leadsNowhere(plan, door, segments)).length;
   const partitions = plan.partitions.reduce((sum, partition) => sum + partitionBoxes(plan, partition, segments).length, 0);
   return plan.rooms.reduce((sum, room) => sum + roomRects(room).reduce((count, item) => count + 1 + roomFloor(plan, room, item, '', '').length, 0), 0) + segments.filter(item => item.kind === 'wall').length + lintels + leaves +
@@ -627,7 +643,7 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   }
   // A low passage on an outside wall: shut by the kit's robot flap, its front to the room (no
   // mechanism: nothing is behind it).
-  for (const door of plan.doors.filter(item => item.kind === 'crawl' && leadsNowhere(plan, item, segments))) {
+  for (const door of plan.doors.filter(item => item.kind === 'crawl' && leadsNowhere(plan, item, segments) && !ductThrough(plan, item, segments))) {
     const pieces = segments.filter(item => item.door === door);
     if (!pieces.length) continue;
     const first = pieces[0]!;
