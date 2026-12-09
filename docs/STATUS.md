@@ -28,7 +28,7 @@ Branche `claude/project-thread-hg0dmk`. [docs/60 § 6](60-traces-points-3d-et-ge
 - Profil de tracé `barrier` (4 sortes), généré dans le maillage commun des tubes (0 appel de dessin en plus) ; boîtes de collision des bordures solides (`barrierBodies`).
 - Catalogue « Tracés » : groupe « Bordures et rambardes » (5 modèles) ; fenêtre « Tracés » : sorte, hauteur, épaisseur, couleur, solide.
 - Tests : `tests/barriers.test.ts`, cas « rambarde, plinthe, cordon, main courante » de `tests/tube-winding.test.ts`, `tests/e2e/construire-bordures.spec.ts`.
-- **Vérifications** : voir la fusion ci-dessous.
+- **Vérifications (TR-2 à TR-4, schéma v71)** : typecheck, lint, `vitest` en entier (3612 réussis, 2 ignorés) ; budget du jeu 411,8 ko gz sous 412 ; suite navigateur complète une fois sur l'état final (360 réussis, 1 échec : `construire-catalogue.spec.ts` attendait 15 modèles de tracés au lieu de 24, test corrigé puis rejoué seul, réussi).
 
 ## Lot TR-1 : points des tracés manipulés en 3D (2026-12-09)
 
