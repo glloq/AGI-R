@@ -7,6 +7,7 @@
 - Voyants allumés gardés lumineux dans le noir (réponse 3).
 - Objets accrochés au mur (réponse 2) : un contour, désactivable par objet pour les énigmes : demande un champ du schéma, lot suivant (GR-6).
 - Vérifications : typecheck, lint, unitaires en entier ; navigateur ciblé (contour, optique, lisibilité des indices, réglages moteur, lampes du plan, projecteur photo) : 20 réussis.
+- **Temps d'ouverture du Lab sur Complexe** (build, rendu logiciel SwiftShader, mesuré) : 2,3 s avant la PR 31, 4,5 s après. Le profil CPU montre le surplus dans le travail natif (compilation des programmes) : Normal compile désormais les programmes de Qualité (ADR 0149). Les tests qui attendent l'ouverture de Complexe en 5 s échouaient en local (`meshs-accueil:9`, signalé par le fil Plan 2D ; `player:296`) : ils l'attendent maintenant 20 s. À mesurer sur un vrai GPU ; piste si besoin : moins de jeux de lumières préchauffés dans l'éditeur.
 
 ## Lots GR-5a à GR-5d : salles noires, LED du robot, lumière par les ouvertures, lampe entre deux salles (2026-12-09)
 
