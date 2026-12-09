@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Lot TR-2 : bordures — plinthe, rambarde, cordon, main courante (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. [docs/60 § 6](60-traces-points-3d-et-generations.md), schéma v71.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- Profil de tracé `barrier` (4 sortes), généré dans le maillage commun des tubes (0 appel de dessin en plus) ; boîtes de collision des bordures solides (`barrierBodies`).
+- Catalogue « Tracés » : groupe « Bordures et rambardes » (5 modèles) ; fenêtre « Tracés » : sorte, hauteur, épaisseur, couleur, solide.
+- Tests : `tests/barriers.test.ts`, cas « rambarde, plinthe, cordon, main courante » de `tests/tube-winding.test.ts`, `tests/e2e/construire-bordures.spec.ts`.
+- **Vérifications** : voir la fusion ci-dessous.
+
 ## Lot TR-1 : points des tracés manipulés en 3D (2026-12-09)
 
 Branche `claude/project-thread-hg0dmk`. Étude et questions de retour : [docs/60](60-traces-points-3d-et-generations.md).

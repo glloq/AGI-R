@@ -50,7 +50,7 @@ Coût : **0** = rien de plus que des triangles dans le maillage commun ; **+1** 
 | 12 | **Barrière laser** | faisceau entre deux poteaux (laser existant, docs/27) | € (borné : 8 branches laser) | à couper ou contourner ; avec miroirs, énigme optique |
 | 13 | **Veilleuses qui éclairent vraiment** | lampe « trace » tous les n mètres | € (8 lumières fixes au plus) | à réserver aux salles qui en ont besoin ; à éviter par défaut |
 
-Recommandation : un lot **TR-2** qui ajoute les profils 1, 2, 3 et 4 (géométrie seule, réutilise tubes et boîtes solides), puis **TR-3** pour 7 et 8 (un maillage émissif commun), puis **TR-4** pour 9 (signal). 5, 6 et 10 viennent ensuite ; 11 et 12 relèvent des mécanismes (mini-jeux), plus tard.
+Recommandation (validée par greg le 2026-12-09) : un lot **TR-2** qui ajoute les profils 1, 2, 3 et 4 (géométrie seule, réutilise tubes et boîtes solides), puis **TR-3** pour 7 et 8 (un maillage émissif commun), puis **TR-4** pour 9 (signal). 5, 6 et 10 viennent ensuite ; 11 et 12 relèvent des mécanismes (mini-jeux), plus tard.
 
 Ces tracés s'ajoutent comme modèles dans « Tracés » du catalogue (lot C3), à côté des marquages, câbles et tuyaux, avec leurs règles de pose existantes (au sol, le long des murs, en hauteur).
 
@@ -66,3 +66,26 @@ Ces tracés s'ajoutent comme modèles dans « Tracés » du catalogue (lot C3), 
 1. L'ordre TR-2 (plinthe, rambarde, cordon, main courante) puis TR-3 (veilleuses, bandeau) te convient-il ?
 2. Rambarde : hauteur fixe (environ 1 m, le robot bute) ou réglable ? Le robot en mode compact doit-il passer dessous ?
 3. Veilleuses et bandeau : allumés en permanence d'abord, le lien à un signal ensuite — d'accord ?
+
+## 6. Lot TR-2 : bordures (fait)
+
+Un profil de tracé de plus, `barrier` (« Bordure », schéma v71), avec quatre sortes :
+
+| Sorte | Ce qui est généré | Solide par défaut |
+|---|---|---|
+| `plinth` (Plinthe) | bande rectangulaire de sa hauteur (5 à 20 cm), deux fois son « rayon » d'épaisseur ; contre un mur, elle se pose une épaisseur devant lui | non |
+| `railing` (Rambarde) | poteaux au plus tous les mètres, lisse haute et lisse à mi-hauteur | oui |
+| `cord` (Cordon) | poteaux chromés sur socle aux points cliqués, corde de la couleur choisie qui pend de poteau à poteau | oui |
+| `handrail` (Main courante) | contre un mur : barre à 5 cm du mur sur pattes tous les 1,2 m ; ailleurs : barre sur poteaux | non |
+
+- **Données** (`route-schema.ts`) : `kind`, `color` (gris, noir, blanc, jaune, rouge, métal, bois), `height`, `radius`, `points` (posés sur les surfaces, sans décalage), `solid`, `bodies`, `attach`.
+- **Rendu** (`tube-mesh.ts`) : avec les pièces des tubes (poteaux, barres à coudes arrondis, corde qui pend), dans le **même maillage** que les câbles et tuyaux : aucun appel de dessin, aucune texture, aucun programme de shader en plus. Une rambarde de 3 m : environ 300 triangles.
+- **Collision** (`tube-solid.ts`) : une bordure solide reçoit des boîtes du sol à sa hauteur, 4 cm d'épaisseur au moins, une par partie droite (morceaux de 25 cm pour une partie en biais), tenues à jour par le Studio comme celles des tuyaux solides. Le jeu les lit sans le schéma des tracés.
+- **Outil** : « Bordures et rambardes » dans « Tracés » du catalogue et dans la fenêtre « Tracés » (modèles Plinthe, Rambarde, Rambarde basse, Cordon, Main courante) ; réglages sorte, hauteur, épaisseur, couleur, solide ; les gestes des points du lot TR-1.
+
+### Questions de retour (TR-2)
+
+1. Rambarde à 1 m avec lisse à mi-hauteur : la bonne silhouette, ou une lisse de plus (bas) ?
+2. Cordon : poteaux à chaque clic (pas de poteaux intermédiaires) — d'accord ?
+3. Plinthe : posée au sol le long d'un mur (clic au pied du mur) : naturel, ou faut-il cliquer sur le mur ?
+4. Faut-il une **rambarde amovible** (une partie qui s'ouvre sur un signal) avant TR-3 ?

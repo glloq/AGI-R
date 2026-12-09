@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cableSchema, pipeSchema, type Cable, type Pipe } from '../src/content/route-schema';
+import { barrierSchema, cableSchema, pipeSchema, type Cable, type Pipe } from '../src/content/route-schema';
 import { tubesMesh } from '../src/rendering/tube-mesh';
 
 const cable = (input: Partial<Cable> & Pick<Cable, 'points'>): Cable => cableSchema.parse({ id: 'cable', profile: 'cable', ...input });
@@ -37,6 +37,10 @@ describe('orientation des faces des câbles et tuyaux', () => {
     ['câble au mur', cable({ points: wall.map(p => [...p]) as Cable['points'] })],
     ['gaine', cable({ points: air.map(p => [...p]) as Cable['points'], look: 'conduit' })],
     ['canalisation', cable({ points: wall.map(p => [...p]) as Cable['points'], look: 'busbar' })],
+    ['rambarde', barrierSchema.parse({ id: 'b', profile: 'barrier', points: [[0, 0, 0, 3], [2, 0, 0, 3], [2, 0, 1.5, 3]] })],
+    ['plinthe', barrierSchema.parse({ id: 'b', profile: 'barrier', kind: 'plinth', height: 0.08, radius: 0.008, points: [[0, 0, 0, 5], [2, 0, 0, 5]] })],
+    ['cordon', barrierSchema.parse({ id: 'b', profile: 'barrier', kind: 'cord', points: [[0, 0, 0, 3], [1.5, 0, 0, 3]] })],
+    ['main courante', barrierSchema.parse({ id: 'b', profile: 'barrier', kind: 'handrail', points: [[0, 0.9, 0, 5], [3, 0.9, 0, 5]] })],
   ])('%s : toutes les faces regardent vers l’extérieur', (_, tube) => {
     const mesh = tubesMesh([tube]);
     expect(mesh.triangles).toBeGreaterThan(0);

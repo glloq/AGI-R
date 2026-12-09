@@ -12,6 +12,8 @@ import * as z from 'zod/mini';
  *   avoided by the Studio) are edit data, removed from a level exported for the game.
  * - `cable`: a supple cable through its points, hanging between two points in the air (`sag`).
  * - `pipe`: a rigid pipe, straight between its points, with a rounded bend at each of them.
+ * - `barrier` (v71, docs/60 § 6, lot TR-2): a plinth, a low railing, a rope barrier or a handrail
+ *   along its points, generated in the tubes' mesh (no draw call of its own).
  *
  * Routes are not entities: they use none of the 150 objects of a room.
  */
@@ -36,6 +38,10 @@ export const CABLE_COLORS = ['black', 'grey', 'red', 'blue', 'yellow', 'earth'] 
  */
 export const CABLE_LOOKS = ['bare', 'conduit', 'busbar'] as const;
 export const PIPE_COLORS = ['green', 'red', 'yellow', 'blue', 'grey', 'orange', 'metal'] as const;
+/** Kinds of barriers (docs/60 § 6): what is generated along the points. */
+export const BARRIER_KINDS = ['plinth', 'railing', 'cord', 'handrail'] as const;
+/** Colours of barriers: painted metal, bare metal and wood. */
+export const BARRIER_COLORS = ['grey', 'black', 'white', 'yellow', 'red', 'metal', 'wood'] as const;
 export const ROUTE_LIMITS = { routes: 32, points: 64, anchors: 16, segment: 0.02, tubePoints: 32, signals: 8, bodies: 64 } as const;
 
 const groundPoint = z.tuple([coordinate, coordinate]);
@@ -106,13 +112,34 @@ export const pipeSchema = z.strictObject({
   bodies: z.optional(list(z.strictObject({ position: z.tuple([coordinate, coordinate, coordinate]), size: z.tuple([num(0.001, 200), num(0.001, 200), num(0.001, 200)]) }), 1, ROUTE_LIMITS.bodies)),
 });
 
-export const routeSchema = z.discriminatedUnion('profile', [floorLineSchema, cableSchema, pipeSchema]);
+/**
+ * A barrier along its points (v71, docs/60 § 6, lot TR-2). Its points lie on the surfaces (no
+ * radius off them): on the floor for a plinth, a railing or a rope barrier, on a wall for a
+ * handrail. `height`: of the plinth, of the railing's top rail, of the rope's posts; the handrail
+ * is at its points' height. `radius`: of the posts and rails (half the plinth's thickness). A
+ * solid barrier stops the robot like a wall, by boxes computed by the Studio (`tube-solid.ts`).
+ */
+export const barrierSchema = z.strictObject({
+  id,
+  profile: z.literal('barrier'),
+  kind: z._default(z.enum(BARRIER_KINDS), 'railing'),
+  color: z._default(z.enum(BARRIER_COLORS), 'metal'),
+  height: z._default(num(0.03, 1.6), 1),
+  radius: z._default(num(0.005, 0.05), 0.02),
+  points: list(tubePoint, 2, ROUTE_LIMITS.tubePoints),
+  attach,
+  solid: z.optional(z.boolean()),
+  bodies: z.optional(list(z.strictObject({ position: z.tuple([coordinate, coordinate, coordinate]), size: z.tuple([num(0.001, 200), num(0.001, 200), num(0.001, 200)]) }), 1, ROUTE_LIMITS.bodies)),
+});
+
+export const routeSchema = z.discriminatedUnion('profile', [floorLineSchema, cableSchema, pipeSchema, barrierSchema]);
 
 export type Route = z.output<typeof routeSchema>;
 export type FloorLine = z.output<typeof floorLineSchema>;
 export type Cable = z.output<typeof cableSchema>;
 export type Pipe = z.output<typeof pipeSchema>;
-export type Tube = Cable | Pipe;
+export type Barrier = z.output<typeof barrierSchema>;
+export type Tube = Cable | Pipe | Barrier;
 export type TubePoint = Tube['points'][number];
 
 export const isFloorLine = (route: Route): route is FloorLine => route.profile === 'floor-line';
@@ -125,7 +152,7 @@ export interface RouteIssue {
   readonly message: string;
 }
 
-const PROFILE_NAMES: Record<string, string> = { 'floor-line': 'Cette ligne au sol', cable: 'Ce câble', pipe: 'Ce tuyau' };
+const PROFILE_NAMES: Record<string, string> = { 'floor-line': 'Cette ligne au sol', cable: 'Ce câble', pipe: 'Ce tuyau', barrier: 'Cette bordure' };
 
 /**
  * The problems of a room's routes: one that does not match its profile's schema, two with the

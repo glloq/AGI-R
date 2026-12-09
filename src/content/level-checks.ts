@@ -179,7 +179,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     issues.push({ severity: 'error', text: `Les boîtes de collision du tracé « ${id} » ne correspondent pas à ses points : déplacez un de ses points dans le Studio, ou retirez « bodies » du JSON.` });
   }
   for (const { tube, at } of tubesInTheWay(room)) {
-    const name = tube.profile === 'pipe' ? `Le tuyau « ${tube.id} »` : tube.look === 'busbar' ? `La canalisation « ${tube.id} »` : `Le câble « ${tube.id} »`;
+    const name = tube.profile === 'pipe' ? `Le tuyau « ${tube.id} »` : tube.profile === 'barrier' ? `La bordure « ${tube.id} »` : tube.look === 'busbar' ? `La canalisation « ${tube.id} »` : `Le câble « ${tube.id} »`;
     issues.push({ severity: 'warning', text: `${name} barre le passage du robot vers (${at[0].toFixed(1)} ; ${at[1].toFixed(1)}) : il le traverse sans le toucher (décor). Posez-le le long d’un mur, au plafond ou à plat au sol.` });
   }
   // A fixed palette (docs/53 § 7.5 quater): surface colours off it, one warning per place.

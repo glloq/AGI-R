@@ -226,7 +226,7 @@ export function removeTubePoint(points: readonly TubePoint[], index: number): Tu
 
 /** A free id for a new tube: « cable-1 », « tuyau-2 »… */
 export function newTubeId(routes: readonly { readonly id: string }[], profile: Tube['profile']) {
-  const base = profile === 'cable' ? 'cable' : 'tuyau';
+  const base = profile === 'cable' ? 'cable' : profile === 'pipe' ? 'tuyau' : 'bordure';
   const taken = new Set(routes.map(route => route.id));
   let n = 1;
   while (taken.has(`${base}-${n}`)) n++;

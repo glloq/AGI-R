@@ -23,13 +23,14 @@ export interface RouteHost extends FloorLineHost {
   surfaces(): readonly Entity[];
 }
 
-const ASSETS: readonly (readonly [RouteAsset, RouteProfile])[] = [['marking', 'floor-line'], ['cable', 'cable'], ['pipe', 'pipe']];
+const ASSETS: readonly (readonly [RouteAsset, RouteProfile])[] = [['marking', 'floor-line'], ['cable', 'cable'], ['pipe', 'pipe'], ['barrier', 'barrier']];
 const assetOf = (profile: RouteProfile): RouteAsset => (profile === 'floor-line' ? 'marking' : profile);
 const profileOf = (asset: RouteAsset): RouteProfile => (asset === 'marking' ? 'floor-line' : asset);
 const ASSET_ICONS: Record<RouteAsset, string> = {
   marking: FLOOR_LINE_ICON,
   cable: '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6c5 0 4 12 9 12s4-12 9-12"/></svg>',
   pipe: '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h10v12M3 15h4v6"/><path d="M2 8v8M12 21h8"/></svg>',
+  barrier: '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 7h18M3 13h18M5 7v13M12 7v13M19 7v13"/></svg>',
 };
 /** A sentence for each rule, in the steps of « Relier deux objets ». */
 const RULE_TEXT = (rule: ConnectRule) => rule.kind === 'floor' ? 'au sol, à angle droit, depuis le flanc qui fait face'
@@ -49,6 +50,7 @@ export const presetSwatch = (preset: RoutePreset) => swatchOf({ profile: profile
 function routeName(route: Route): string {
   if (route.profile === 'floor-line') return `Marquage « ${route.id} »`;
   if (route.profile === 'pipe') return `Tuyau${route.solid ? ' solide' : ''} « ${route.id} »`;
+  if (route.profile === 'barrier') return `${({ plinth: 'Plinthe', railing: 'Rambarde', cord: 'Cordon', handrail: 'Main courante' })[route.kind]} « ${route.id} »`;
   const kind = route.look === 'busbar' ? 'Canalisation' : route.look === 'conduit' ? 'Câble sous gaine' : route.signal ? 'Câble de signal' : 'Câble';
   return `${kind} « ${route.id} »`;
 }
@@ -74,7 +76,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   let active = false;
   let profile: RouteProfile = 'floor-line';
   let method: Method = 'draw';
-  const presets: Record<RouteAsset, string | undefined> = { marking: undefined, cable: undefined, pipe: undefined };
+  const presets: Record<RouteAsset, string | undefined> = { marking: undefined, cable: undefined, pipe: undefined, barrier: undefined };
   let lineRoutes: readonly RouteData[] | undefined;
   let tubeRoutes: readonly RouteData[] | undefined;
   let lineGuides: readonly Guide[] = [];
@@ -227,7 +229,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       return {
         items: [
           first ? `Départ : « ${first.label} ».` : 'Cliquez le premier objet (ou un mur).',
-          `Cliquez le second : le ${asset() === 'marking' ? 'marquage' : asset() === 'cable' ? 'câble' : 'tuyau'} se pose ${RULE_TEXT(chosenPreset.rule)}.`,
+          `Cliquez le second : le ${asset() === 'marking' ? 'marquage' : asset() === 'cable' ? 'câble' : asset() === 'pipe' ? 'tuyau' : 'bordure'} se pose ${RULE_TEXT(chosenPreset.rule)}.`,
           'Ajustez-le s’il le faut : glissez ses croix, ou changez ses réglages.',
         ],
         now: first ? 1 : 0,
@@ -255,7 +257,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     // The preset whose look is that of the chosen route, or of the next one.
     const shownSettings = (asset() === 'marking' ? lines.settings : tubes.settings) as Record<string, unknown>;
     const matches = (item: RoutePreset) => Object.entries(item.settings).every(([key, value]) => key === 'avoid' || shownSettings[key] === value)
-      && (item.asset !== 'pipe' || Boolean(shownSettings.solid) === Boolean((item.settings as { solid?: boolean }).solid));
+      && (item.asset !== 'pipe' && item.asset !== 'barrier' || Boolean(shownSettings.solid) === Boolean((item.settings as { solid?: boolean }).solid));
     presetBox.innerHTML = ROUTE_PRESETS[asset()].map(item => `<button type="button" data-route-preset="${item.id}" aria-pressed="${matches(item)}" title="${item.help}">
       <span class="route-swatch" style="--swatch:${presetSwatch(item)}"${item.asset === 'marking' && (item as MarkingPreset).settings.style === 'hazard' ? ' data-hazard' : ''}></span>${item.label}</button>`).join('');
     for (const button of presetBox.querySelectorAll<HTMLButtonElement>('[data-route-preset]')) button.onclick = () => usePreset(presetOf(asset(), button.dataset.routePreset));
