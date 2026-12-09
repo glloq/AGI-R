@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Vue robot : commandes chargées au premier passage (2026-12-09)
+
+Branche `claude/project-thread-3ftczm`. Réponse de greg (« 34 ok ») ; [docs/69](69-interface-vue-robot.md).
+
+- La colonne photo (déclencheur, zoom, projecteur) et le cadran de la tête quittent le départ du jeu : `robot-view-controls.ts`, chargé à la première vue robot (comme les touches PC). Les photos en haut à droite restent dans `robot-view-hud.ts` (visibles dans les deux vues).
+- **Poids** : jeu 413,1 → 411,0 ko gz ; plafond 414 → 411.
+- **Vérifications** : typecheck, lint, unitaires en entier (290 fichiers, 3 711 réussis), graphe des imports (0 cycle) ; navigateur ciblé (vue robot, capacités, capsule, optique photo, barre des capacités, conduits du plan) : 28 réussis.
+
 ## Rotation libre au degré près, crans sous Maj (2026-12-09)
 
 - Réponse de greg au correctif de rotation : pendant le glisser sur le cercle Y, l'objet tourne librement au degré près ; Maj tenue le ramène aux crans du réglage Rotation. Les cercles X et Z restent au quart de tour (seule façon de coucher un objet) ; ce qui ne tourne que par quarts (mécanismes, rampes) prend le quart le plus proche. Le message rappelle « Maj : par crans ».

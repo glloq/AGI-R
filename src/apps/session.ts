@@ -222,7 +222,7 @@ export function startSession(
       // Only the choice of floppy: a blank one has no photo to project yet (the change is all or nothing).
       if (next) queue.push({ type: 'projector', disk: next });
     },
-  });
+  }, () => wake());
   // Jump charge gauge: shown while Space is held.
   const chargeGauge = Object.assign(document.createElement('span'), { className: 'jump-charge', hidden: true });
   chargeGauge.setAttribute('aria-hidden', 'true');
