@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 559 modules TypeScript, 128860 lignes.
-- Arêtes entre modules : 1701 statiques, 236 dynamiques (`import()`), 555 de types seuls (effacées au build).
+- 560 modules TypeScript, 129698 lignes.
+- Arêtes entre modules : 1702 statiques, 236 dynamiques (`import()`), 556 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,18 +12,18 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 86 lignes"]
-  apps["apps<br/>150 modules · 45349 lignes"]
+  apps["apps<br/>150 modules · 45572 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>205 modules · 35537 lignes"]
+  content["content<br/>206 modules · 35953 lignes"]
   core["core<br/>11 modules · 1158 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
-  rendering["rendering<br/>102 modules · 27322 lignes"]
+  rendering["rendering<br/>102 modules · 27521 lignes"]
   runtime["runtime<br/>54 modules · 14263 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|3| audio
-  apps -->|385 · 13 dyn. · 102 types| content
+  apps -->|386 · 13 dyn. · 102 types| content
   apps -->|13 · 1 types| core
   apps -->|15 · 3 types| geometry
   apps -->|13 · 36 dyn. · 6 types| loading
@@ -51,7 +51,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | (racine) | apps | 1 | 7 | 0 |
 | (racine) | loading | 4 | 1 | 0 |
 | apps | audio | 3 | 0 | 0 |
-| apps | content | 385 | 13 | 102 |
+| apps | content | 386 | 13 | 102 |
 | apps | core | 13 | 0 | 1 |
 | apps | geometry | 15 | 0 | 3 |
 | apps | loading | 13 | 36 | 6 |
@@ -75,12 +75,12 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 186 | 38805 | oui |
-| player | `apps/play.ts` | 187 | 40697 | oui |
-| lab | `apps/lab.ts` | 197 | 42889 | oui |
-| studio2d | `apps/studio.ts` | 78 | 18143 | oui |
-| benchmark | `apps/benchmark.ts` | 171 | 37647 | oui |
-| session | `apps/session.ts` | 166 | 36856 | oui |
+| game | `game.ts` | 186 | 38823 | oui |
+| player | `apps/play.ts` | 187 | 40894 | oui |
+| lab | `apps/lab.ts` | 197 | 43103 | oui |
+| studio2d | `apps/studio.ts` | 78 | 18178 | oui |
+| benchmark | `apps/benchmark.ts` | 171 | 37665 | oui |
+| session | `apps/session.ts` | 166 | 36874 | oui |
 | boot | `main.ts` | 6 | 407 | non |
 
 ## Modules les plus gros
@@ -96,22 +96,22 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
 | `apps/automation-editor/reactions-panel.ts` | 1550 | 20 | 1 |
 | `apps/object-panel.ts` | 1521 | 28 | 1 |
-| `content/room.ts` | 1336 | 18 | 55 |
+| `content/room.ts` | 1353 | 18 | 55 |
 | `runtime/terminal-engine.ts` | 1334 | 3 | 2 |
-| `content/floor-plan.ts` | 1234 | 5 | 16 |
-| `apps/floor-plan-dialog.ts` | 1210 | 16 | 1 |
+| `apps/floor-plan-dialog.ts` | 1268 | 16 | 1 |
+| `content/floor-plan.ts` | 1249 | 5 | 16 |
 | `apps/mesh-editor/viewport.ts` | 1192 | 12 | 1 |
 | `apps/automation-editor/index.ts` | 1186 | 21 | 1 |
 | `runtime/animation/engine.ts` | 980 | 3 | 2 |
 | `content/terminals.ts` | 934 | 5 | 21 |
-| `content/asset-kit.ts` | 923 | 0 | 30 |
+| `content/asset-kit.ts` | 924 | 0 | 30 |
 | `apps/mesh-editor/inspector.ts` | 901 | 10 | 1 |
 | `apps/animation-editor/gesture-pane.ts` | 877 | 18 | 1 |
 | `apps/mesh-editor/index.ts` | 865 | 25 | 1 |
+| `apps/tube-tool.ts` | 857 | 7 | 1 |
+| `content/floor-plan-ducts.ts` | 850 | 1 | 6 |
 | `apps/terminal-editor/index.ts` | 808 | 18 | 1 |
 | `apps/level-dialog.ts` | 792 | 21 | 1 |
-| `geometry/operations.ts` | 778 | 1 | 11 |
-| `runtime/robot-mood.ts` | 756 | 0 | 5 |
 
 ## Modules les plus importés
 
