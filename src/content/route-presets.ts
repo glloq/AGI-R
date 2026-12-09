@@ -75,7 +75,6 @@ export const PIPE_PRESETS: readonly PipePreset[] = [
  * rope barrier let the room be seen.
  */
 export const BARRIER_PRESETS: readonly BarrierPreset[] = [
-  { id: 'plinthe', asset: 'barrier', label: 'Plinthe', help: 'Bande de 8 cm au pied des murs, solide : habille une salle en un geste, le robot ne frotte plus les murs', settings: { kind: 'plinth', color: 'grey', radius: 0.008, height: 0.08, solid: true }, rule: { kind: 'walls', height: 0 } },
   { id: 'rambarde', asset: 'barrier', label: 'Rambarde', help: 'Poteaux et lisses à 1 m, solide : le robot bute mais voit la salle à travers', settings: { kind: 'railing', color: 'metal', radius: 0.02, height: 1, solid: true }, rule: FLOOR },
   { id: 'rambarde-basse', asset: 'barrier', label: 'Rambarde basse', help: 'Jaune, à 50 cm, solide : bord de fosse ou de quai', settings: { kind: 'railing', color: 'yellow', radius: 0.02, height: 0.5, solid: true }, rule: FLOOR },
   { id: 'cordon', asset: 'barrier', label: 'Cordon', help: 'Poteaux chromés et corde rouge qui pend, solide : zone interdite, file d’attente', settings: { kind: 'cord', color: 'red', radius: 0.012, height: 0.9, solid: true }, rule: FLOOR },

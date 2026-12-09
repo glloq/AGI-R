@@ -42,13 +42,15 @@ test('bordures : rambarde et cordon posés depuis le catalogue, dans le maillage
   await window.getByLabel('Hauteur de la bordure').selectOption('1.2');
   await expect(window.getByLabel('Hauteur de la bordure')).toHaveValue('1.2');
   expect(await path(view)).toEqual(railing);
-  // Another kind: a plinth takes its usual height and stays solid (every barrier blocks, 2026-12-09).
-  await window.getByLabel('Sorte de bordure').selectOption('plinth');
-  await expect(window.getByLabel('Hauteur de la bordure')).toHaveValue('0.08');
+  // Another kind: a handrail takes its usual height and stays solid (every barrier blocks, 2026-12-09);
+  // plinths are no longer offered here (they belong to the room in the floor plan).
+  await expect(window.getByLabel('Sorte de bordure').locator('option[value="plinth"]')).toBeHidden();
+  await window.getByLabel('Sorte de bordure').selectOption('handrail');
+  await expect(window.getByLabel('Hauteur de la bordure')).toHaveValue('0.9');
   await expect(window.locator('[data-tube-solid]')).toBeChecked();
   await page.keyboard.press('Control+z');
   await expect(window.getByLabel('Sorte de bordure')).toHaveValue('railing');
-  // A rope barrier, then a plinth.
+  // A rope barrier.
   await page.keyboard.press('Escape');
   await left.locator('[data-catalog-route="barrier:cordon"]').click();
   for (const [x, y] of await screen(view, [[-1.8, 0, -0.8], [-0.9, 0, -0.8], [0, 0, -0.8]])) await page.mouse.click(x, y);

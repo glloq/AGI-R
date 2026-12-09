@@ -27,7 +27,7 @@ const BARRIER_NAMES: Record<Barrier['kind'], string> = { plinth: 'Plinthe', rail
 const BARRIER_HEIGHTS: Record<Barrier['kind'], readonly number[]> = {
   plinth: [0.05, 0.08, 0.12, 0.2], railing: [0.5, 0.8, 1, 1.2], cord: [0.8, 0.9, 1], handrail: [0.8, 0.9, 1],
 };
-const BARRIER_HELP = 'Plinthe : bande au pied des murs · Rambarde : poteaux et lisses, le robot bute mais voit à travers · Cordon : poteaux et corde qui pend · Main courante : barre sur pattes, contre un mur';
+const BARRIER_HELP = 'Rambarde : poteaux et lisses, le robot bute mais voit à travers · Cordon : poteaux et corde qui pend · Main courante : barre sur pattes, contre un mur';
 
 /** What the tool needs of the editor (as « Ligne au sol », with the surfaces a click can land on). */
 export interface TubeHost {
@@ -119,7 +119,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   bar.innerHTML = `
     <span class="line-bar-title"><span data-tube-title>Nouveau câble</span></span>
     <span class="line-colors" role="group" aria-label="Couleur" data-tube-colors></span>
-    <select data-tube-kind aria-label="Sorte de bordure" title="${BARRIER_HELP}">${BARRIER_KINDS.map(kind => `<option value="${kind}">${BARRIER_NAMES[kind]}</option>`).join('')}</select>
+    <select data-tube-kind aria-label="Sorte de bordure" title="${BARRIER_HELP}">${BARRIER_KINDS.map(kind => `<option value="${kind}"${kind === 'plinth' ? ' hidden' : ''}>${BARRIER_NAMES[kind]}</option>`).join('')}</select>
     <select data-tube-glow aria-label="Sorte de balisage" title="${GLOW_HELP}">${GLOW_KINDS.map(kind => `<option value="${kind}">${GLOW_NAMES[kind]}</option>`).join('')}</select>
     <select data-tube-height aria-label="Hauteur de la bordure" title="Hauteur de la bordure"></select>
     <select data-tube-spacing aria-label="Espacement des veilleuses" title="Espacement des veilleuses">${GLOW_SPACINGS.map(value => `<option value="${value}">tous les ${String(value).replace('.', ',')} m</option>`).join('')}</select>
@@ -343,6 +343,8 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
     lookSelect.hidden = kind !== 'cable';
     kindSelect.hidden = heightSelect.hidden = kind !== 'barrier';
     if (settings.profile === 'barrier') {
+      // Plinths belong to the room in the floor plan (greg, 2026-12-09): offered only to an old route that is one.
+      kindSelect.querySelector<HTMLOptionElement>('option[value="plinth"]')!.hidden = settings.kind !== 'plinth';
       kindSelect.value = settings.kind;
       const heights = [...BARRIER_HEIGHTS[settings.kind]];
       if (!heights.includes(settings.height)) heights.push(settings.height);
