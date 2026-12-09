@@ -11,21 +11,31 @@ Demande de greg : la validation sur GitHub prend trop de temps. Mesures prises s
 
 ## Ce qui change
 
-1. **Un seul run par push**, sur toute branche (`push`), plus de `pull_request` : la PR affiche les vérifications de son dernier commit. `workflow_dispatch` permet de relancer à la main. Les fusions dans `main` gardent leur run complet.
-2. **Huit runners équilibrés par durée** : `tools/e2e-shard.mjs` pèse chaque test avec sa durée mesurée (`tests/e2e/durations.json`) et les distribue du plus long au plus court, chacun au runner le moins chargé (≈ 15,3 min de tests par runner). Tous les runners calculent la même répartition : chaque test tourne une seule fois. Un test absent du fichier (nouveau) tourne quand même, pesé à la durée médiane.
-3. **Garde-fou** : le job `checks` lance `node tools/e2e-shard.mjs --check 8`, qui demande à Playwright ce que sélectionne chaque runner et échoue si un test manque ou tourne deux fois.
-4. Chaque runner imprime la durée de ses tests dans son journal (lignes `e2e-durée`).
+1. **Un seul run par push**, sur toute branche (`push`), plus de `pull_request` : la PR affiche les vérifications de son dernier commit. `workflow_dispatch` relance à la main (suite complète ou légère).
+2. **Suite complète sur `main`, chaque nuit et à la demande** (choix 10 et 11 de greg) : les 377 tests sur **10 runners** équilibrés par durée (choix 13) : `tools/e2e-shard.mjs` pèse chaque test avec sa durée mesurée (`tests/e2e/durations.json`) et les distribue du plus long au plus court, chacun au runner le moins chargé (≈ 12,2 min de tests par runner). Un test absent du fichier (nouveau) tourne quand même, pesé à la durée médiane. La nuit (3 h à Paris), le run ne rejoue rien si le dernier commit de `main` a déjà passé sa suite complète.
+3. **Suite légère sur les autres branches** (choix 11 et 12), choisie par `tools/e2e-plan.mjs` à partir des fichiers que la branche change par rapport à `main` :
+   - les fichiers de test dont le nom partage un mot significatif avec un chemin modifié (`src/apps/mesh-editor/…` → `meshs-*.spec.ts`, `src/runtime/optics/…` → `optics`, `photo-optics`) ;
+   - les fichiers de test modifiés eux-mêmes, et ceux qui chargent une salle figée modifiée de `tests/e2e/fixtures/` ;
+   - un jeu de fumée rapide (entrée du jeu, échauffement, interface, campagne, départ du robot, en-tête du Lab, barre d'ateliers, Construire, accueil de Meshs) ;
+   - un jeu « moteur » (physique, poussée, repos, modes du robot, itinéraire bloqué, contours, ombres, chargement, cartes, objectifs) quand `src/runtime`, `src/rendering`, `src/geometry`, `src/loading` ou `src/core` changent ;
+   - **sans les tests de plus d'une minute** (10 tests, 18 min de runner : campagne au clavier, conduits jumeaux, démos de `sandbox.spec.ts`, endurance de 50 chargements…), sauf si la branche modifie leur fichier ;
+   - un runner par tranche de 10 min de tests, 10 au plus.
+   Un changement de l'outillage commun (dépendances, config Playwright/Vite/TypeScript, `tests/e2e/helpers.ts`, `index.html`, workflows, `tools/e2e-*`) lance la suite complète.
+4. **Garde-fou** : le job `checks` lance `node tools/e2e-shard.mjs --check 10`, qui demande à Playwright ce que sélectionne chaque runner et échoue si un test manque ou tourne deux fois.
+5. Chaque runner imprime la durée de ses tests dans son journal (lignes `e2e-durée`).
 
-Aucun test supprimé, sauté ni mis en quarantaine.
+Aucun test supprimé, désactivé ni mis en quarantaine : tous tournent au moins sur `main`. Le risque accepté par greg : une casse qu'une branche ne voit pas apparaît au run de `main` qui suit la fusion.
 
 ## Gain attendu
 
 | | Avant | Après |
 |---|---|---|
-| Jobs par push sur une branche avec PR | 16 | 9 |
-| Runner le plus lent (tests) | 30 min | ≈ 16 min |
-| Durée murale sans attente | 25–31 min | ≈ 17–18 min |
-| Attente en file quand plusieurs fils poussent | jusqu'à 25 min | divisée environ par deux (deux fois moins de jobs) |
+| Jobs par push sur une branche avec PR | 16 | 3 à 12 (selon les parties touchées) |
+| Durée murale d'une branche, sans attente | 25–31 min | ≈ 6 à 14 min |
+| Durée murale sur `main`, sans attente | 25–31 min | ≈ 14 min |
+| Attente en file quand plusieurs fils poussent | jusqu'à 25 min | bien moindre (beaucoup moins de jobs) |
+
+Estimations sur les branches actives du 9 décembre : 1 à 5 runners de suite légère (8 à 42 min de tests au total au lieu de 122).
 
 ## Rafraîchir les durées
 
@@ -36,11 +46,7 @@ for id in $(gh api "repos/glloq/AGI-R/actions/runs/<run>/jobs" --jq '.jobs[]|sel
   gh api repos/glloq/AGI-R/actions/jobs/$id/logs > /tmp/e2e-$id.log
 done
 node tools/e2e-durations.mjs /tmp/e2e-*.log
-node tools/e2e-shard.mjs --plan 8
+node tools/e2e-shard.mjs --plan 10
 ```
 
-## Pistes non appliquées (choix de greg)
-
-- Suite légère sur les branches (unitaires et tests navigateur des parties touchées), suite complète sur `main` et chaque nuit.
-- Tests les plus longs (parcours de plus d'une minute : campagne au clavier, conduits jumeaux, démos de `sandbox.spec.ts`, endurance de 50 chargements) seulement sur `main` et la nuit : environ 20 min de runner en moins par push.
-- Plus de runners (10 ou 12) : ≈ 13 ou 11 min, mais plus de jobs par push, donc plus d'attente quand plusieurs fils poussent ensemble.
+Voir ce que la suite légère jouerait pour une branche : `git diff --name-only origin/main...HEAD > /tmp/ch.txt && node tools/e2e-plan.mjs light /tmp/ch.txt`.

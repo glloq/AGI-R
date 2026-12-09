@@ -1,14 +1,24 @@
 name: CI
 on:
-  # One run per push, on any branch: the pull request shows the checks of its last commit. Also
-  # running on « pull_request » played the whole suite twice for each push to a branch with a PR
-  # and filled the 20 runners the account gets at once (docs/68).
+  # One run per push, on any branch: the pull request shows the checks of its last commit (a run
+  # on « pull_request » as well played everything twice, docs/68).
   push:
     # Documentation alone changes nothing the checks look at.
     paths-ignore: ['docs/**', '**/*.md']
+  # Every night (03:00 in Paris in winter), the full suite on main, unless main's last commit
+  # already passed it.
+  schedule:
+    - cron: '0 2 * * *'
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Tests navigateur
+        type: choice
+        options: [complète, légère]
+        default: complète
 permissions:
   contents: read
+  actions: read
 # A newer push to the same branch makes the older run pointless (main runs always finish).
 concurrency:
   group: ci-${{ github.ref }}
@@ -26,8 +36,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      # Every browser test lands on exactly one of the eight e2e runners (tools/e2e-shard.mjs).
-      - run: node tools/e2e-shard.mjs --check 8
+      # Every browser test lands on exactly one of the ten e2e runners of the full suite (tools/e2e-shard.mjs).
+      - run: node tools/e2e-shard.mjs --check 10
       - run: npm run build
       # The game's initial JavaScript stays under its recorded ceiling (ADR 0101 DP8, lot G2).
       - run: npm run budget:game
@@ -37,16 +47,46 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
-  # The browser tests dominate (about 2 h in a row with software WebGL). tools/e2e-shard.mjs deals
-  # them out over eight runners by measured duration (tests/e2e/durations.json), longest first, so
-  # that all runners end together; a test missing from the file still runs (docs/68).
+  # Which browser tests run, on how many runners (tools/e2e-plan.mjs, docs/68): the full suite on
+  # main, at night and on demand, balanced over 10 runners by measured duration; on another branch,
+  # the tests of the parts it changes compared with main, a smoke set, and no test of more than a
+  # minute unless the branch changes its file.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIGHT: ${{ github.ref != 'refs/heads/main' && github.event_name == 'push' || inputs.suite == 'légère' }}
+        run: |
+          if [ "${{ github.event_name }}" = schedule ] && [ "$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}&event=push&status=success" --jq .total_count)" != 0 ]; then
+            echo "main n'a pas changé depuis sa dernière suite complète réussie : rien à rejouer cette nuit."
+            exit 0
+          fi
+          if [ "$LIGHT" = true ]; then
+            # The files the branch changes since it left main (300 or more: the full suite).
+            gh api "repos/${{ github.repository }}/compare/main...${{ github.sha }}" --jq '.files[].filename' > changed.txt
+            echo "$(wc -l < changed.txt) fichiers modifiés par rapport à main"
+            if [ "$(wc -l < changed.txt)" -ge 300 ]; then node tools/e2e-plan.mjs full; else node tools/e2e-plan.mjs light changed.txt; fi
+          else
+            node tools/e2e-plan.mjs full
+          fi
   e2e:
-    name: e2e ${{ matrix.shard }}/8
+    name: e2e ${{ matrix.shard }}
+    needs: plan
+    if: needs.plan.outputs.matrix != ''
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -66,16 +106,17 @@ jobs:
           exit 1
       - name: Tests of this runner
         run: |
-          node tools/e2e-shard.mjs ${{ matrix.shard }}/8 > shard.txt
+          printf '%s\n' $TESTS > shard.txt
           echo "$(wc -l < shard.txt) groupes de tests sur ce runner"
           xargs -a shard.txt -d '\n' npm run test:e2e --
         env:
-          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-report/shard-${{ matrix.shard }}.json
+          TESTS: ${{ matrix.tests }}
+          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-report/shard.json
       # Page snapshots and screenshots of failed e2e tests, to diagnose what only a slow runner shows.
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: e2e-failures-${{ matrix.shard }}
+          name: e2e-failures-${{ strategy.job-index }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
@@ -83,4 +124,4 @@ jobs:
       # the runners from them (docs/68).
       - name: Durations of the tests
         if: always()
-        run: node tools/e2e-durations.mjs --print e2e-report/shard-${{ matrix.shard }}.json
+        run: node tools/e2e-durations.mjs --print e2e-report/shard.json

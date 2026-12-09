@@ -18,12 +18,13 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const TEST_DIR = 'tests/e2e';
 const DURATIONS = join(TEST_DIR, 'durations.json');
 
 /** Lists the tests through Playwright itself (no browser, no server): `{ file, line, key }`. */
-function listTests(filters = []) {
+export function listTests(filters = []) {
   const dir = mkdtempSync(join(tmpdir(), 'agi-r-shard-'));
   const out = join(dir, 'list.json');
   try {
@@ -81,10 +82,15 @@ function parseTotal(value) {
   return total;
 }
 
-const durations = existsSync(DURATIONS) ? JSON.parse(readFileSync(DURATIONS, 'utf8')) : {};
-const [mode, arg] = process.argv.slice(2);
+export const loadDurations = () => (existsSync(DURATIONS) ? JSON.parse(readFileSync(DURATIONS, 'utf8')) : {});
 
-if (mode === '--plan' || mode === '--check') {
+const main = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+const durations = main ? loadDurations() : {};
+const [mode, arg] = main ? process.argv.slice(2) : [];
+
+if (!main) {
+  // Imported by tools/e2e-plan.mjs.
+} else if (mode === '--plan' || mode === '--check') {
   const total = parseTotal(arg);
   const tests = listTests();
   const shards = split(tests, durations, total);
