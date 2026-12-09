@@ -244,7 +244,7 @@ test('atelier « Automatiser » : une scène câblée s’ouvre en énigmes, à 
 /** Opens the atelier on a scene of the Lab, in the editor. */
 async function openAtelier(page: Page, scene: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`./?page=sandbox&scene=${scene}`);
+  await openTestRoom(page, fixtureRoom(`salles/${scene}`), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();

@@ -1,7 +1,7 @@
 // Atelier d’animation du Studio (docs/39, docs/40) : parcours complet, tailles de fenêtre, scènes de référence.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { approachPrompt, editorTool, fixtureRoom, frameSelection, openFiles, openTestRoom, ROOM_SCHEMA_VERSION, selectEntity, switchMode } from './helpers';
+import { ROOM_SCHEMA_VERSION, approachPrompt, editorTool, fixtureRoom, frameSelection, openFiles, openTestRoom, selectEntity, switchMode } from './helpers';
 
 /**
  * Screenshots of the interface: attached to the test, and written to AGI_R_ANIM_SHOTS when it is
@@ -16,7 +16,7 @@ async function shot(page: Page, testInfo: { outputPath: (name: string) => string
 }
 
 async function animate(page: Page, scene: string) {
-  await page.goto(`./?page=sandbox&scene=${scene}`);
+  await openTestRoom(page, fixtureRoom(`salles/${scene}`), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   // « Animer » belongs to the editor: while the level plays the header only offers « Éditer ».
@@ -849,14 +849,14 @@ test('les scènes de référence s’ouvrent, animent leurs visuels et retrouven
     'anim-cinematique': /^[1-9]$/, 'anim-charge': /^125$/, 'anim-enigme': /^[1-9]$/,
   };
   for (const [scene, visuals] of Object.entries(expected)) {
-    await page.goto(`./?page=sandbox&scene=${scene}`);
+    await openTestRoom(page, fixtureRoom(`salles/${scene}`), { start: 'sandbox' });
     const canvas = page.locator('canvas[data-robot-model]');
     await expect(canvas, scene).toHaveAttribute('data-robot-position', /,/);
     await expect(canvas, scene).toHaveAttribute('data-animated-visuals', visuals);
   }
   // No ambient loop in these two: once the level is loaded nothing is drawn any more.
   for (const scene of ['anim-cinematique', 'anim-charge']) {
-    await page.goto(`./?page=sandbox&scene=${scene}`);
+    await openTestRoom(page, fixtureRoom(`salles/${scene}`), { start: 'sandbox' });
     await expect(page.locator('canvas[data-robot-model]'), scene).toHaveAttribute('data-render-state', 'idle', { timeout: 15_000 });
   }
   // An ambient loop keeps the picture alive (the chaser of ANIM-01).

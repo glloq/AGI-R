@@ -744,10 +744,10 @@ test('exporte le niveau et ses images en un seul fichier, puis la rouvre dans un
   await expect(page.locator('[data-edit-status]')).toContainText('2 image(s) importée(s)');
 });
 
-test('les textures résidentes estimées restent sous 128 Mio dans les salles de présentation et la démo Bureaux', async ({ page }) => {
+test('les textures résidentes estimées restent sous 128 Mio dans les cartes d’exemple', async ({ page }) => {
   const canvas = page.locator('canvas[data-robot-model]');
   const measured: Record<string, number> = {};
-  for (const scene of ['bureaux', 'lumieres', 'photo', 'hauteurs']) {
+  for (const scene of ['complexe', 'noir']) {
     await page.goto(`./?page=studio&scene=${scene}`);
     await expect(canvas).toHaveAttribute('data-texture-bytes', /^\d+$/, { timeout: 20_000 });
     measured[scene] = Number(await canvas.getAttribute('data-texture-bytes'));
