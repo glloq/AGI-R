@@ -78,7 +78,18 @@ test('ligne au sol : tracer, choisir, déplacer un point, recolorer, annuler, su
   await page.mouse.click(midX, midY);
   await page.keyboard.up('Alt');
   await expect(page.locator('[data-line-info]')).toContainText('3 points');
-  await page.locator('[data-line-delete]').click();
+  // The marking's settings as pictures (lot TR-7): dashes, 12 cm, two arrows as chevrons; one step of undo each.
+  await page.getByRole('group', { name: 'Type de marquage' }).getByRole('button', { name: 'Tirets' }).click();
+  await page.getByRole('group', { name: 'Largeur' }).getByRole('button', { name: '12 cm' }).click();
+  await expect(page.locator('[data-line-head="chevron"]')).toBeDisabled();
+  await page.getByRole('button', { name: 'Flèches ↔' }).click();
+  await page.locator('[data-line-head="chevron"]').click();
+  for (const pressed of ['[data-line-style="dashed"]', '[data-line-width="0.12"]', '[data-line-arrows="both"]', '[data-line-head="chevron"]']) await expect(page.locator(pressed)).toHaveAttribute('aria-pressed', 'true');
+  await view.focus();
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('[data-line-head="triangle"]')).toHaveAttribute('aria-pressed', 'true');
+  // « Supprimer le tracé » of the window's edit bar (lot TR-6) removes the whole line.
+  await page.locator('[data-window="routes"] [data-route-delete]').click();
   await expect(view).not.toHaveAttribute('data-line-selected', /./);
   await expect.poll(() => triangles(view)).toBe(183);
   expect(drawn).toBeGreaterThan(183);

@@ -13,7 +13,8 @@ type Vec3 = readonly [number, number, number];
 type Color = FloorLine['color'];
 type Style = FloorLine['style'];
 type Arrows = FloorLine['arrows'];
-type Settings = { color: Color; width: number; style: Style; arrows: Arrows; avoid: boolean };
+type Head = NonNullable<FloorLine['head']>;
+type Settings = { color: Color; width: number; style: Style; arrows: Arrows; head?: Head | undefined; avoid: boolean };
 type Guide = { readonly points: readonly number[]; readonly color: readonly [number, number, number] };
 
 /** What the tool needs of the editor: the room, its commit (undoable) and the view's hooks. */
@@ -39,16 +40,29 @@ export interface FloorLineHost {
 }
 
 const NAMES: Record<Color, string> = { yellow: 'Jaune : circulation', white: 'Blanc : délimitation', red: 'Rouge : interdit', green: 'Vert : sortie', blue: 'Bleu : robot', orange: 'Orange : danger' };
-const WIDTHS = [[0.05, 'Fine · 5 cm'], [0.08, 'Normale · 8 cm'], [0.12, 'Large · 12 cm']] as const;
+/** Widths offered as buttons (lot TR-7, docs/67): the schema allows 3 to 20 cm. */
+const WIDTHS = [[0.03, '3 cm'], [0.05, '5 cm'], [0.08, '8 cm'], [0.12, '12 cm'], [0.2, '20 cm']] as const;
+/** Small drawings of the styles and arrows (lot TR-7): what the line looks like, not a word. */
+const pict = (body: string) => `<svg viewBox="0 0 40 14" width="40" height="14" aria-hidden="true">${body}</svg>`;
+const STYLE_PICTURES: Record<Style, string> = {
+  solid: pict('<rect x="2" y="5" width="36" height="4" fill="currentColor"/>'),
+  dashed: pict('<path d="M2 7h8M15 7h8M28 7h8" stroke="currentColor" stroke-width="4"/>'),
+  double: pict('<path d="M2 4h36M2 10h36" stroke="currentColor" stroke-width="2"/>'),
+  hazard: pict('<rect x="2" y="3" width="36" height="8" fill="#f2c230"/><path d="M4 11l6-8M12 11l6-8M20 11l6-8M28 11l6-8" stroke="#111" stroke-width="2.6"/>'),
+};
+const ARROW_PICTURES: Record<Arrows, string> = {
+  none: pict('<path d="M4 7h32" stroke="currentColor" stroke-width="2.4"/><path d="M14 2l12 10" stroke="currentColor" stroke-width="1.4" opacity=".7"/>'),
+  forward: pict('<path d="M3 7h24" stroke="currentColor" stroke-width="2.4"/><path d="M26 2l10 5-10 5z" fill="currentColor"/>'),
+  both: pict('<path d="M13 7h14" stroke="currentColor" stroke-width="2.4"/><path d="M14 2L4 7l10 5zM26 2l10 5-10 5z" fill="currentColor"/>'),
+};
+const HEAD_PICTURES: Record<Head, string> = {
+  triangle: pict('<path d="M4 7h18" stroke="currentColor" stroke-width="2.4"/><path d="M20 1l14 6-14 6z" fill="currentColor"/>'),
+  chevron: pict('<path d="M4 7h14" stroke="currentColor" stroke-width="2.4"/><path d="M20 1.5l12 5.5-12 5.5" fill="none" stroke="currentColor" stroke-width="3"/>'),
+};
+const HEADS: Record<Head, string> = { triangle: 'Pointe pleine', chevron: 'Chevron' };
 const STYLES: Record<Style, string> = { solid: 'Pleine', dashed: 'Tirets', double: 'Double', hazard: 'Hachurée' };
 const ARROWS: Record<Arrows, string> = { none: 'Sans flèche', forward: 'Flèches →', both: 'Flèches ↔' };
-/** One click sets everything (docs/54 § 5.2). */
-const PRESETS: Record<string, Omit<Settings, 'avoid'> & { label: string }> = {
-  circulation: { label: 'Circulation', color: 'yellow', width: 0.08, style: 'solid', arrows: 'none' },
-  danger: { label: 'Danger', color: 'yellow', width: 0.12, style: 'hazard', arrows: 'none' },
-  sortie: { label: 'Sortie', color: 'green', width: 0.08, style: 'solid', arrows: 'forward' },
-  robot: { label: 'Parcours robot', color: 'blue', width: 0.05, style: 'dashed', arrows: 'forward' },
-};
+/* The models (one click sets everything) are in the catalogue's « Tracés » part (route-presets.ts). */
 const HINT_DRAW = 'Clic : point de passage · Maj : tronçon droit · Entrée ou double-clic : terminer · Retour arrière : retirer le dernier · Échap : annuler';
 const HINT_SELECTED = 'Glisser un point carré pour le déplacer · Alt+clic sur la ligne : ajouter un point · Suppr : retirer le point choisi, ou la ligne';
 /** Screen distance (px) within which a handle is grabbed. */
@@ -80,22 +94,21 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   bar.setAttribute('aria-label', 'Ligne au sol');
   bar.innerHTML = `
     <span class="line-bar-title">${FLOOR_LINE_ICON}<span data-line-title>Ligne au sol</span></span>
+    <span class="line-pictures" role="group" aria-label="Type de marquage">${(Object.keys(STYLES) as Style[]).map(style =>
+      `<button type="button" data-line-style="${style}" aria-label="${STYLES[style]}" title="${STYLES[style]}${style === 'hazard' ? ' (jaune et noir, quelle que soit la couleur)' : ''}">${STYLE_PICTURES[style]}</button>`).join('')}</span>
+    <span class="line-widths" role="group" aria-label="Largeur" data-line-widths></span>
+    <span class="line-pictures" role="group" aria-label="Flèches">${(Object.keys(ARROWS) as Arrows[]).map(arrows =>
+      `<button type="button" data-line-arrows="${arrows}" aria-label="${ARROWS[arrows]}" title="${ARROWS[arrows]}">${ARROW_PICTURES[arrows]}</button>`).join('')}${(Object.keys(HEADS) as Head[]).map(head =>
+      `<button type="button" data-line-head="${head}" aria-label="${HEADS[head]}" title="Style des flèches : ${HEADS[head].toLowerCase()}">${HEAD_PICTURES[head]}</button>`).join('')}</span>
     <span class="line-colors" role="group" aria-label="Couleur">${(Object.keys(NAMES) as Color[]).map(color =>
       `<button type="button" data-line-color="${color}" aria-label="${NAMES[color]}" title="${NAMES[color]}" style="--swatch:${ROUTE_HEX[color]}"></button>`).join('')}</span>
-    <select data-line-width aria-label="Largeur" title="Largeur de la bande"></select>
-    <select data-line-style aria-label="Style" title="Style (hachurée : jaune et noir, quelle que soit la couleur)">${(Object.keys(STYLES) as Style[]).map(style => `<option value="${style}">${STYLES[style]}</option>`).join('')}</select>
-    <select data-line-arrows aria-label="Flèches" title="Flèches : dans le sens du tracé (→) ou dans les deux sens (↔)">${(Object.keys(ARROWS) as Arrows[]).map(arrows => `<option value="${arrows}">${ARROWS[arrows]}</option>`).join('')}</select>
-    <select data-line-preset aria-label="Modèle" title="Modèle : règle tout en un clic"><option value="">Modèle…</option>${Object.entries(PRESETS).map(([key, preset]) => `<option value="${key}">${preset.label}</option>`).join('')}</select>
     <label class="line-avoid" title="Éviter les meubles : la ligne contourne les gros meubles et les murs, et passe par les portes. Décoché : tronçons en L."><input type="checkbox" data-line-avoid> Éviter</label>
     <span class="line-bar-info" data-line-info></span>
     <button class="has-icon" type="button" data-line-delete aria-label="Supprimer la ligne" title="Supprimer la ligne (Suppr)" hidden>${icon('trash')}</button>
     <p class="line-bar-hint" data-line-hint></p>`;
   stage.append(bar);
   const q = <T extends Element>(selector: string) => bar.querySelector<T>(selector)!;
-  const widthSelect = q<HTMLSelectElement>('[data-line-width]');
-  const styleSelect = q<HTMLSelectElement>('[data-line-style]');
-  const arrowsSelect = q<HTMLSelectElement>('[data-line-arrows]');
-  const presetSelect = q<HTMLSelectElement>('[data-line-preset]');
+  const widthBox = q<HTMLElement>('[data-line-widths]');
   const info = q<HTMLElement>('[data-line-info]');
   const hint = q<HTMLElement>('[data-line-hint]');
   const title = q<HTMLElement>('[data-line-title]');
@@ -131,7 +144,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   const chosen = () => routes().find(route => route.id === selected);
   const current = (): Settings => {
     const route = chosen();
-    return route ? { color: route.color, width: route.width, style: route.style, arrows: route.arrows, avoid: route.avoid ?? false } : settings;
+    return route ? { color: route.color, width: route.width, style: route.style, arrows: route.arrows, head: route.head, avoid: route.avoid ?? false } : settings;
   };
 
   function field(): Field | undefined {
@@ -279,11 +292,20 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-line-color]')) button.setAttribute('aria-pressed', String(button.dataset.lineColor === shown.color));
     const widths: (readonly [number, string])[] = [...WIDTHS];
     if (!widths.some(([value]) => value === shown.width)) widths.push([shown.width, `${Math.round(shown.width * 100)} cm`]);
-    widthSelect.innerHTML = widths.map(([value, name]) => `<option value="${value}"${value === shown.width ? ' selected' : ''}>${name}</option>`).join('');
-    styleSelect.value = shown.style;
-    arrowsSelect.value = shown.arrows;
+    const widthKey = widths.map(([value]) => value).sort((a, b) => a - b).join();
+    if (widthBox.dataset.key !== widthKey) {
+      widthBox.dataset.key = widthKey;
+      widthBox.innerHTML = widths.sort((a, b) => a[0] - b[0]).map(([value, name]) => `<button type="button" data-line-width="${value}" title="Largeur de la bande : ${name}">${name}</button>`).join('');
+      for (const button of widthBox.querySelectorAll<HTMLButtonElement>('[data-line-width]')) button.onclick = () => apply({ width: Number(button.dataset.lineWidth) });
+    }
+    for (const button of widthBox.querySelectorAll<HTMLButtonElement>('[data-line-width]')) button.setAttribute('aria-pressed', String(Number(button.dataset.lineWidth) === shown.width));
+    for (const button of bar.querySelectorAll<HTMLButtonElement>('button[data-line-style]')) button.setAttribute('aria-pressed', String(button.dataset.lineStyle === shown.style));
+    for (const button of bar.querySelectorAll<HTMLButtonElement>('button[data-line-arrows]')) button.setAttribute('aria-pressed', String(button.dataset.lineArrows === shown.arrows));
+    for (const button of bar.querySelectorAll<HTMLButtonElement>('button[data-line-head]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.lineHead === (shown.head ?? 'triangle')));
+      button.disabled = shown.arrows === 'none';
+    }
     avoidBox.checked = shown.avoid;
-    presetSelect.value = '';
     // Hazard stripes are yellow and black whatever the colour.
     bar.dataset.hazard = String(shown.style === 'hazard');
     title.textContent = route ? `Ligne « ${route.id} »` : 'Nouvelle ligne au sol';
@@ -317,16 +339,11 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   }
 
   for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-line-color]')) button.onclick = () => apply({ color: button.dataset.lineColor as Color });
-  widthSelect.onchange = () => apply({ width: Number(widthSelect.value) });
-  styleSelect.onchange = () => apply({ style: styleSelect.value as Style });
-  arrowsSelect.onchange = () => apply({ arrows: arrowsSelect.value as Arrows });
+  for (const button of bar.querySelectorAll<HTMLButtonElement>('button[data-line-style]')) button.onclick = () => apply({ style: button.dataset.lineStyle as Style });
+  for (const button of bar.querySelectorAll<HTMLButtonElement>('button[data-line-arrows]')) button.onclick = () => apply({ arrows: button.dataset.lineArrows as Arrows });
+  // A filled head is the default: not written in the room.
+  for (const button of bar.querySelectorAll<HTMLButtonElement>('button[data-line-head]')) button.onclick = () => apply({ head: button.dataset.lineHead === 'chevron' ? 'chevron' : undefined });
   avoidBox.onchange = () => apply({ avoid: avoidBox.checked });
-  presetSelect.onchange = () => {
-    const preset = PRESETS[presetSelect.value];
-    if (!preset) return;
-    const { color, width, style, arrows } = preset;
-    apply({ color, width, style, arrows });
-  };
   remove.onclick = () => removeChosen(true);
 
   /** Finishes the line being drawn: a new route of the room, chosen. Returns why not, if it cannot. */
@@ -413,6 +430,34 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
 
   return {
     bar,
+    /** Edit bar of the « Tracés » window (lot TR-6): an anchor is chosen (it may be removed). */
+    get pointChosen() { return chosen() !== undefined && anchor !== undefined; },
+    /** A new anchor halfway along the leg after the chosen anchor (or the last leg); it is chosen. */
+    addPoint() {
+      const route = chosen();
+      if (!route) return;
+      const legs = legsOf(route);
+      const leg = Math.min(anchor ?? legs.anchors.length - 2, legs.anchors.length - 2);
+      const a = legs.anchors[leg]!;
+      const b = legs.anchors[leg + 1]!;
+      const changed = routed(route, insertAnchor(legs, leg, snapped([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])));
+      if (tooClose(changed.points)) notice = 'Pas de point ici : il tomberait sur son voisin.';
+      else if (save(route.id, () => changed)) anchor = leg + 1;
+      refresh();
+    },
+    /** The chosen anchor only: a line keeps two at least. */
+    removePoint() {
+      const route = chosen();
+      if (!route || anchor === undefined) return;
+      const fewer = removeAnchor(legsOf(route), anchor);
+      if (!fewer) notice = 'Un marquage garde deux points au moins : supprimez le tracé pour l’enlever.';
+      else {
+        save(route.id, item => routed(item, fewer));
+        anchor = undefined;
+      }
+      refresh();
+    },
+    removeRoute() { removeChosen(true); },
     /** Anchors of the line being drawn (0: none). */
     get drawing() { return draft?.anchors.length ?? 0; },
     get hint() { return hint.textContent ?? ''; },
