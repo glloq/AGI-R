@@ -140,10 +140,11 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       ctx.fillText(room.label, cx, cz - 2);
       ctx.fillStyle = overlay.resources ? '#ffffff' : '#b5c3cb';
       ctx.fillText(overlay.resources ? usage?.text ?? '—' : room.parts?.length ? `${fixed(roomArea(room))} m²` : `${fixed(room.width)} × ${fixed(room.depth)} m`, cx, cz + 13);
-      // A raised floor (PL-10b-3).
-      if (room.raise) {
+      // A raised floor (PL-10b-3) and a ceiling of its own (PL-15).
+      const notes = [room.raise ? `Sol ↑ ${Math.round(room.raise * 100)} cm` : '', room.height !== undefined ? `Plafond ${fixed(room.height)} m` : ''].filter(Boolean);
+      if (notes.length) {
         ctx.fillStyle = '#ffd98a';
-        ctx.fillText(`Sol ↑ ${Math.round(room.raise * 100)} cm`, cx, cz + 28);
+        ctx.fillText(notes.join(' · '), cx, cz + 28);
       }
     }
     if (overlay.resources?.critical === room.id) {
