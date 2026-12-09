@@ -65,6 +65,8 @@ export interface DuctSurroundings {
   readonly obstacles: readonly Rect[];
   /** Height of the room's floor at a point (PL-10b-3b, a raised floor); absent, 0 everywhere. */
   readonly raiseAt?: (x: number, z: number) => number;
+  /** Every duct of the plan (PL-14c): a branch joins another's side. */
+  readonly ducts?: readonly PlanDuct[];
 }
 
 /** Open length before the stairs of a way out through the floor: R-01's length, and a little more. */
@@ -150,7 +152,9 @@ export interface DuctEnd {
   readonly way: 1 | -1;
   /** Floor of the room there. */
   readonly floor: number;
-  readonly kind: 'mouth' | 'floor' | 'buried';
+  readonly kind: 'mouth' | 'floor' | 'buried' | 'junction' | 'cap';
+  /** A branch's end on the side of another duct (PL-14c): that duct and side. */
+  readonly parent?: { readonly duct: PlanDuct; readonly side: number };
   /**
    * A way out through the floor: its stairs inside the duct (inside width); the opening of the
    * floor and roof over them, longer by EXIT_CLEAR so that R-01 climbing is never under the roof's
@@ -159,7 +163,30 @@ export interface DuctEnd {
   readonly exit?: { readonly rect: Rect; readonly open: Rect; readonly outer: Rect; readonly run: number };
 }
 
-export function ductEnds(duct: Pick<PlanDuct, 'points' | 'height' | 'elevation' | 'levels'>, raiseAt: (x: number, z: number) => number = () => 0): DuctEnd[] {
+/**
+ * The side of another duct an end of a duct joins (PL-14c, a branch): its point on that side's
+ * line, the branch across it, clear of that side's ends.
+ */
+export function junctionAt(duct: Pick<PlanDuct, 'points'> & { readonly id?: string }, end: 0 | 1, ducts: readonly PlanDuct[]): { duct: PlanDuct; side: number } | undefined {
+  const sides = ductSides(duct);
+  const own = end ? sides.at(-1) : sides[0];
+  const point = end ? duct.points.at(-1) : duct.points[0];
+  if (!own || !point) return undefined;
+  for (const other of ducts) {
+    if (other === duct || (duct.id !== undefined && other.id === duct.id)) continue;
+    const found = ductSides(other).findIndex(side => {
+      if (side.axis === own.axis) return false;
+      const [line, along] = side.axis === 'x' ? [side.from[1], point[0]] : [side.from[0], point[1]];
+      const across = side.axis === 'x' ? point[1] : point[0];
+      const [a, b] = side.axis === 'x' ? [side.from[0], side.to[0]] : [side.from[1], side.to[1]];
+      return Math.abs(across - line) < EPS && along > Math.min(a, b) + OUTER + HALF - EPS && along < Math.max(a, b) - OUTER - HALF + EPS;
+    });
+    if (found >= 0) return { duct: other, side: found };
+  }
+  return undefined;
+}
+
+export function ductEnds(duct: Pick<PlanDuct, 'points' | 'height' | 'elevation' | 'levels'> & { readonly id?: string; readonly capped?: readonly [boolean, boolean] | undefined }, raiseAt: (x: number, z: number) => number = () => 0, ducts: readonly PlanDuct[] = []): DuctEnd[] {
   const sides = ductSides(duct);
   const levels = ductLevels(duct);
   return ([0, 1] as const).map(end => {
@@ -169,6 +196,10 @@ export function ductEnds(duct: Pick<PlanDuct, 'points' | 'height' | 'elevation' 
     const way = (end ? direction(side) : -direction(side)) as 1 | -1;
     const floor = raiseAt(point[0], point[1]);
     const base = { end, point, axis: side.axis, way, floor };
+    const parent = junctionAt(duct, end, ducts);
+    if (parent) return { ...base, kind: 'junction' as const, parent };
+    // A dead end (PL-14d): closed by a wall, nothing to climb out of.
+    if (duct.capped?.[end]) return { ...base, kind: 'cap' as const };
     if (floor <= inside + EPS) return { ...base, kind: 'mouth' as const };
     if (floor < round(inside + ductHeight(duct) + DUCT.shell) + DUCT_DECK - EPS) return { ...base, kind: 'buried' as const };
     // Stairs inside the duct, from its inside floor up to the room's, ending at the end point.
@@ -230,7 +261,7 @@ const wallSlabs = (around: DuctSurroundings): Rect[] => around.walls.map(wall =>
  * as wide as the duct, and end in rooms; between, they may run outside the rooms (PL-10d), never
  * in a wall's thickness; no pillar or interior wall in the way.
  */
-export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevation' | 'levels'>, around: DuctSurroundings): string | undefined {
+export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevation' | 'levels' | 'fans' | 'capped'>, around: DuctSurroundings): string | undefined {
   const sides = ductSides(duct);
   for (const [index, side] of sides.entries()) {
     const dx = side.to[0] - side.from[0];
@@ -287,12 +318,43 @@ export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevatio
       }
     }
   }
+  // Its fans (PL-14b): one a side, in the middle of a side at one height, room to swing aside.
+  for (const index of duct.fans ?? []) {
+    const side = sides[index];
+    if (!side) return `a un ventilateur sur un côté qu’il n’a pas (côté ${index + 1}).`;
+    if (sideClimb(duct, index)) return `a un ventilateur sur son côté ${index + 1}, qui monte ou descend : posez-le sur un côté à plat.`;
+    const length = Math.hypot(side.to[0] - side.from[0], side.to[1] - side.from[1]);
+    if (length < DUCT.width * 2 + OUTER * 2 - EPS) return `a un ventilateur sur son côté ${index + 1}, trop court pour qu’il s’écarte : il faut ${Math.round((DUCT.width * 2 + OUTER * 2) * 100)} cm.`;
+    const along = side.axis === 'x' ? (side.from[0] + side.to[0]) / 2 : (side.from[1] + side.to[1]) / 2;
+    if (around.walls.some(wall => wall.axis !== side.axis && Math.abs(wall.line - along) < DUCT.width + around.thickness / 2 && (side.axis === 'x' ? side.from[1] : side.from[0]) >= wall.from - EPS && (side.axis === 'x' ? side.from[1] : side.from[0]) <= wall.to + EPS)) {
+      return `a un ventilateur sur son côté ${index + 1} trop près d’un mur qu’il traverse.`;
+    }
+  }
+  if (new Set(duct.fans ?? []).size !== (duct.fans ?? []).length) return 'a deux ventilateurs sur le même côté.';
   // Its ends (PL-10b-3b): never buried in a raised floor; a way out through a floor fits in the
   // last side, under that floor.
   const raiseAt = around.raiseAt ?? (() => 0);
-  const ends = ductEnds(duct, raiseAt);
+  const ends = ductEnds(duct, raiseAt, around.ducts);
   const named = (end: 0 | 1) => end ? 'sa fin' : 'son départ';
   for (const end of ends) {
+    // A branch (PL-14c): of the same inside height, at the height of the side it joins there, clear
+    // of its climb and of its fan.
+    if (end.parent) {
+      const { duct: parent, side } = end.parent;
+      if (Math.abs(ductHeight(parent) - ductHeight(duct)) > EPS) return `rejoint le conduit ${parent.id} à ${named(end.end)}, qui n’a pas la même hauteur intérieure.`;
+      const along = end.axis === 'x' ? end.point[1] : end.point[0];
+      const climb = sideClimb(parent, side);
+      if (climb && along > climb.shell[0] - OUTER - EPS && along < climb.shell[1] + OUTER + EPS) return `rejoint le conduit ${parent.id} sur sa pente : faites-le arriver sur une partie à plat.`;
+      const level = end.end ? ductLevels(duct).at(-1)! : ductLevels(duct)[0]!;
+      if (Math.abs(levelAlong(parent, side, along) - level) > EPS) return `rejoint le conduit ${parent.id} à ${named(end.end)} à une autre hauteur (${Math.round(level * 100)} cm, lui ${Math.round(levelAlong(parent, side, along) * 100)} cm).`;
+      if (parent.fans?.includes(side)) {
+        const [a, b] = ductSides(parent)[side]!.axis === 'x' ? [parent.points[side]![0], parent.points[side + 1]![0]] : [parent.points[side]![1], parent.points[side + 1]![1]];
+        if (Math.abs(along - (a + b) / 2) < DUCT.width * 1.5) return `rejoint le conduit ${parent.id} contre son ventilateur : éloignez l’embranchement.`;
+      }
+      continue;
+    }
+    // A dead end may stand anywhere (PL-14d): R-01 never gets out there.
+    if (end.kind === 'cap') continue;
     // Outside the rooms there is no floor to get out on (PL-10d): each end opens into a room.
     if (!around.inRoom(end.point[0], end.point[1])) return `a ${named(end.end)} hors des pièces : finissez-le dans une pièce, après le mur qu’il traverse.`;
     if (end.kind === 'buried') return `a ${named(end.end)} dans un sol surélevé de ${Math.round(end.floor * 100)} cm : posez-le au moins à cette hauteur, ou assez bas pour passer dessous (son toit à ${Math.round((end.floor - DUCT_DECK) * 100)} cm au plus) et sortir par le sol.`;
@@ -319,7 +381,7 @@ export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevatio
   }
   // The ramps of a raised duct: on the floor of a room, clear of its walls.
   const slabs = wallSlabs(around);
-  for (const ramp of ductRamps(duct, raiseAt)) {
+  for (const ramp of ductRamps(duct, raiseAt, around.ducts)) {
     const { rect } = ramp;
     const run = ramp.slope[1] === 'x' ? rect.width : rect.depth;
     const room = `n’a pas la place de sa ${ramp.stairs ? 'volée de marches' : 'rampe'} à sa ${ramp.end ? 'fin' : 'bouche de départ'} : il faut ${Math.round(run * 100)} cm dans la pièce devant elle.`;
@@ -334,7 +396,7 @@ export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevatio
       }
     }
   }
-  const outer = [...sides.map((_, index) => footprint(sides, index, OUTER)), ...ductRamps(duct, raiseAt).map(ramp => ramp.rect)];
+  const outer = [...sides.map((_, index) => footprint(sides, index, OUTER)), ...ductRamps(duct, raiseAt, around.ducts).map(ramp => ramp.rect)];
   if (outer.some(box => around.obstacles.some(item => Math.min(box.x + box.width, item.x + item.width) - Math.max(box.x, item.x) > EPS &&
     Math.min(box.z + box.depth, item.z + item.depth) - Math.max(box.z, item.z) > EPS))) return 'touche un pilier ou un mur intérieur.';
   return undefined;
@@ -360,9 +422,9 @@ export interface DuctRamp {
  * The ramps (or stairs) of a raised duct: one at each mouth, as wide as the duct with its walls,
  * running out from the mouth into the room and rising towards it. None for a duct on the floor.
  */
-export function ductRamps(duct: Pick<PlanDuct, 'points' | 'elevation' | 'height' | 'levels'>, raiseAt: (x: number, z: number) => number = () => 0): DuctRamp[] {
+export function ductRamps(duct: Pick<PlanDuct, 'points' | 'elevation' | 'height' | 'levels' | 'capped'> & { readonly id?: string }, raiseAt: (x: number, z: number) => number = () => 0, ducts: readonly PlanDuct[] = []): DuctRamp[] {
   const levels = ductLevels(duct);
-  return ductEnds(duct, raiseAt).flatMap(({ end, point, axis, way, floor, kind }) => {
+  return ductEnds(duct, raiseAt, ducts).flatMap(({ end, point, axis, way, floor, kind }) => {
     const rise = (end ? levels.at(-1)! : levels[0]!) - floor;
     if (kind !== 'mouth' || rise <= EPS) return [];
     const stairs = rise > DUCT_CLIMB.ramp + EPS;
@@ -423,7 +485,18 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   } as Entity);
   const levels = ductLevels(duct);
   const raiseAt = around.raiseAt ?? (() => 0);
-  const ends = ductEnds(duct, raiseAt);
+  const ducts = around.ducts ?? [];
+  const ends = ductEnds(duct, raiseAt, ducts);
+  // Branches (PL-14c): where this duct joins another, that one's shell stands (its walls, roof and
+  // floor are cut away); where another joins this one, its inside opens this one's wall.
+  const joined = ends.flatMap(end => (end.parent ? [end.parent] : []));
+  const parentOuter = joined.map(({ duct: parent, side }) => footprint(ductSides(parent), side, OUTER));
+  const parentInside = joined.map(({ duct: parent, side }) => footprint(ductSides(parent), side, HALF));
+  const branchInside = ducts.flatMap(other => ([0, 1] as const).flatMap(end => {
+    if (other === duct || junctionAt(other, end, ducts)?.duct !== duct) return [];
+    const theirs = ductSides(other);
+    return [footprint(theirs, end ? theirs.length - 1 : 0, HALF)];
+  }));
   // A way out through a raised floor (PL-10b-3b): no roof over its stairs, its walls up to the floor
   // (only in a duct at one height: a climbing duct may not leave through a floor).
   const exits = ends.flatMap(end => (end.exit ? [{ ...end.exit, floor: end.floor }] : []));
@@ -449,8 +522,8 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     });
   };
   sides.forEach((_, index) => {
-    for (const piece of subtractAll(sideWalls(sides, index), slabs)) for (const part of parts(index, piece)) box(part.rect, part.floor, round(part.top - part.floor), 'Paroi');
-    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...slabs, ...exits.map(exit => exit.outer)]))) for (const part of parts(index, piece)) box(part.rect, part.top, DUCT.shell, 'Toit');
+    for (const piece of subtractAll(sideWalls(sides, index), [...slabs, ...parentOuter, ...branchInside])) for (const part of parts(index, piece)) box(part.rect, part.floor, round(part.top - part.floor), 'Paroi');
+    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...slabs, ...parentOuter, ...exits.map(exit => exit.outer)]))) for (const part of parts(index, piece)) box(part.rect, part.top, DUCT.shell, 'Toit');
     for (const exit of exits) {
       const top = exit.floor - DUCT_DECK - rise - height;
       if (top <= EPS) continue;
@@ -462,11 +535,11 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     // A raised duct stands on a slab (its floor), cut by the walls like its roof; under a climb,
     // the slab of its lower floor carries the ramp or stairs. On the ground, a metal plate of its
     // look (PL-10c): inside, nothing of the room shows but past its mouths.
-    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], slabs))) {
+    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...slabs, ...parentOuter]))) {
       for (const part of parts(index, piece)) if (part.floor > EPS) box(part.rect, 0, part.floor, 'Socle', 'floor');
     }
     // The plate runs on through the low passages (PL-10d: outside the rooms, nothing else is under them).
-    for (const piece of normalize(subtractAll([footprint(sides, index, HALF)], solidSlabs))) {
+    for (const piece of normalize(subtractAll([footprint(sides, index, HALF)], [...solidSlabs, ...parentInside]))) {
       for (const part of parts(index, piece)) if (part.floor <= EPS) box(part.rect, 0, PLATE, 'Fond', 'floor');
     }
   });
@@ -500,7 +573,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     } as Entity);
   });
   // The way up to each mouth: a walking slope (neither solid nor a mechanism).
-  for (const ramp of ductRamps(duct, raiseAt)) {
+  for (const ramp of ductRamps(duct, raiseAt, ducts)) {
     const up = round((ramp.end ? levels.at(-1)! : levels[0]!) - ramp.bottom);
     entities.push({
       id: `plan-duct-${duct.id}-ramp-${ramp.end + 1}`, label: `${ramp.stairs ? 'Marches' : 'Rampe'} ${ramp.end + 1} · conduit ${duct.id}`,
@@ -523,8 +596,8 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   }
   // Hatches: a leaf across the mouth, as wide as the inside, rising out of the way on a signal; at
   // a way out through the floor, a floor hatch flush with it, sliding under the floor.
-  ends.forEach(({ point, axis, way, exit, floor }, end) => {
-    if (!duct.hatch?.[end]) return;
+  ends.forEach(({ point, axis, way, exit, floor, parent }, end) => {
+    if (!duct.hatch?.[end] || parent) return;
     if (exit) {
       const length = axis === 'x' ? exit.open.width : exit.open.depth;
       const slide = round(length * 0.95 * way);
@@ -542,6 +615,33 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       color: '#a3abb0', mechanism: { type: 'door', travel: [0, round(height * 0.95), 0] },
     } as Entity);
   });
+  // Dead ends (PL-14d): a wall of the duct's shell across the end.
+  for (const end of ends) {
+    if (end.kind !== 'cap') continue;
+    const level = end.end ? levels.at(-1)! : levels[0]!;
+    const along = (end.axis === 'x' ? end.point[0] : end.point[1]) - end.way * DUCT.shell;
+    const [a, b] = [round(Math.min(along, along + end.way * DUCT.shell)), round(Math.max(along, along + end.way * DUCT.shell))];
+    const across = end.axis === 'x' ? end.point[1] : end.point[0];
+    const rect = end.axis === 'x' ? { x: a, z: round(across - OUTER), width: round(b - a), depth: round(OUTER * 2) } : { x: round(across - OUTER), z: a, width: round(OUTER * 2), depth: round(b - a) };
+    for (const piece of subtractAll([rect], slabs)) box(piece, level, height, 'Fond de l’impasse');
+  }
+  // Fans (PL-14b): a fan across the inside in the middle of its side, hinged on a side wall; a
+  // signal stops it and swings it flat against that wall (a door leaf that swings, ADR 0141).
+  for (const index of duct.fans ?? []) {
+    const side = sides[index];
+    if (!side) continue;
+    const level = levels[index]!;
+    const sign = direction(side);
+    const along = side.axis === 'x' ? [round((side.from[0] + side.to[0]) / 2), side.from[1]] : [side.from[0], round((side.from[1] + side.to[1]) / 2)];
+    const thick = 0.05;
+    entities.push({
+      id: `plan-duct-${duct.id}-fan-${index + 1}`, label: `Ventilateur ${index + 1} · conduit ${duct.id}`, structure: 'door', solid: true, model: 'fan',
+      position: [along[0]!, round(level + height / 2), along[1]!],
+      size: side.axis === 'x' ? [thick, round(height - 0.01), round(DUCT.width - 0.02)] : [round(DUCT.width - 0.02), round(height - 0.01), thick],
+      color: look.tint,
+      mechanism: { type: 'door', travel: [0, 0, 0], swing: side.axis === 'x' ? { hinge: '+z', toward: sign > 0 ? '+x' : '-x' } : { hinge: '+x', toward: sign > 0 ? '+z' : '-z' }, seconds: 0.6 },
+    } as Entity);
+  }
   // Lights (PL-10c): a strip under the roof in the middle of each side, a faint trace light.
   if (duct.light) {
     sides.forEach((side, index) => {
@@ -596,6 +696,63 @@ export function quarterTurn([x, z]: readonly [number, number], turn: number): [n
   return [a, b];
 }
 
+/** How far before a dead end its teleport stands (PL-14d): R-01 sees the closed end, then goes. */
+export const DEAD_END_GATE = 0.5;
+
+/**
+ * Where a teleport at a dead end goes (PL-14d), or why it cannot: `from`'s end `fromEnd` must be
+ * closed (`capped`) and flat over its last metre; R-01 comes out on `to`'s middle line at `at`
+ * (halfway along `to` when absent), clear of its corners, ends, climbs and fans, at the same
+ * height and in a duct that looks the same, going along `to`.
+ */
+function endPortalPlacement(ducts: readonly PlanDuct[], portal: Pick<PlanPortal, 'from' | 'to' | 'fromEnd' | 'at'>): { from: PortalEnd; to: PortalEnd; turn: number; alike: boolean } | { reason: string } {
+  const a = ducts.find(item => item.id === portal.from);
+  const b = ducts.find(item => item.id === portal.to);
+  if (!a || !b) return { reason: 'relie un conduit qui n’existe plus.' };
+  const endIndex = portal.fromEnd!;
+  if (!a.capped?.[endIndex]) return { reason: `part du bout ${endIndex ? 'final' : 'de départ'} du conduit ${a.id}, qui n’est pas une impasse : cochez « Impasse » à ce bout.` };
+  if (ductHeight(a) !== ductHeight(b)) return { reason: 'relie deux conduits de hauteurs différentes : le saut se verrait.' };
+  if (ductLook(a) !== ductLook(b) || Boolean(a.light) !== Boolean(b.light)) return { reason: 'relie deux conduits d’aspect différent (habillage ou lumière) : le saut se verrait.' };
+  const [sa, sb] = [ductSides(a), ductSides(b)];
+  const la = ductLevels(a);
+  const sideIndex = endIndex ? sa.length - 1 : 0;
+  const side = sa[sideIndex]!;
+  const length = Math.hypot(side.to[0] - side.from[0], side.to[1] - side.from[1]);
+  if (Math.abs(la[sideIndex]! - la[sideIndex + 1]!) > EPS || length < DEAD_END_GATE + OUTER + 0.3) return { reason: 'part d’une impasse dont le dernier côté monte, descend ou est trop court (1,15 m à plat au moins).' };
+  const end = ductEnds(a, undefined, ducts)[endIndex]!;
+  const along = (end.axis === 'x' ? end.point[0] : end.point[1]) - end.way * DEAD_END_GATE;
+  const gate: Point = end.axis === 'x' ? [round(along), end.point[1]] : [end.point[0], round(along)];
+  const level = la[endIndex ? la.length - 1 : 0]!;
+  // The arrival: the nearest point of `to`'s middle line.
+  const wanted = portal.at ?? ductMiddle(b);
+  let best: { index: number; point: Point; distance: number } | undefined;
+  sb.forEach((other, index) => {
+    const [x, z] = other.axis === 'x'
+      ? [Math.min(Math.max(wanted[0], Math.min(other.from[0], other.to[0])), Math.max(other.from[0], other.to[0])), other.from[1]]
+      : [other.from[0], Math.min(Math.max(wanted[1], Math.min(other.from[1], other.to[1])), Math.max(other.from[1], other.to[1]))];
+    const distance = Math.hypot(x - wanted[0], z - wanted[1]);
+    if (!best || distance < best.distance - EPS) best = { index, point: [round(x), round(z)], distance };
+  });
+  if (!best) return { reason: 'arrive dans un conduit sans côté.' };
+  const target = sb[best.index]!;
+  const at = target.axis === 'x' ? best.point[0] : best.point[1];
+  const [lo, hi] = target.axis === 'x' ? [Math.min(target.from[0], target.to[0]), Math.max(target.from[0], target.to[0])] : [Math.min(target.from[1], target.to[1]), Math.max(target.from[1], target.to[1])];
+  if (at - lo < OUTER + HALF - EPS || hi - at < OUTER + HALF - EPS) return { reason: 'arrive trop près d’un coude ou d’un bout du conduit d’arrivée : choisissez un point au milieu d’un côté.' };
+  const climb = sideClimb(b, best.index);
+  if (climb && at > climb.shell[0] - HALF && at < climb.shell[1] + HALF) return { reason: 'arrive sur une montée ou une descente : choisissez un point à plat.' };
+  if (b.fans?.includes(best.index) && Math.abs(at - (lo + hi) / 2) < 0.6) return { reason: 'arrive sur un ventilateur : choisissez un autre point.' };
+  if (Math.abs(levelAlong(b, best.index, at) - level) > EPS) return { reason: 'arrive à une autre hauteur que l’impasse : le saut se verrait.' };
+  if (a === b && Math.hypot(best.point[0] - gate[0], best.point[1] - gate[1]) < 1.2) return { reason: 'arrive juste à côté de l’impasse qu’elle quitte.' };
+  const way = (end.axis === 'x' ? [end.way, 0] : [0, end.way]) as [number, number];
+  const [bx, bz] = vector(target);
+  const turn = [0, 1, 2, 3].find(q => { const [x, z] = quarterTurn(way, q); return Math.abs(x - bx) < EPS && Math.abs(z - bz) < EPS; })!;
+  return {
+    from: { side: endIndex ? la.length - 1 : 0, centre: gate, axis: end.axis, direction: end.way, length: round(length) },
+    to: { side: best.index, centre: best.point, axis: target.axis, direction: direction(target) as 1 | -1, length: round(hi - lo) },
+    turn, alike: false,
+  };
+}
+
 /**
  * Where a hidden teleport between two ducts goes (PL-11, docs/57 § 2.3), or why it cannot: the
  * middle of a side of each duct, of the same length, with a corner at both ends turning the same
@@ -605,7 +762,8 @@ export function quarterTurn([x, z]: readonly [number, number], turn: number): [n
  * 2026-12-08: the plan picks the place). `turn` takes the way along `from` to the way along `to`;
  * `alike` says whether the neighbouring sides match.
  */
-export function portalPlacement(ducts: readonly PlanDuct[], portal: Pick<PlanPortal, 'from' | 'to'>): { from: PortalEnd; to: PortalEnd; turn: number; alike: boolean } | { reason: string } {
+export function portalPlacement(ducts: readonly PlanDuct[], portal: Pick<PlanPortal, 'from' | 'to'> & Partial<Pick<PlanPortal, 'fromEnd' | 'at'>>): { from: PortalEnd; to: PortalEnd; turn: number; alike: boolean } | { reason: string } {
+  if (portal.fromEnd !== undefined) return endPortalPlacement(ducts, portal);
   const a = ducts.find(item => item.id === portal.from);
   const b = ducts.find(item => item.id === portal.to);
   if (!a || !b) return { reason: 'relie un conduit qui n’existe plus.' };
@@ -630,6 +788,8 @@ export function portalPlacement(ducts: readonly PlanDuct[], portal: Pick<PlanPor
     for (let j = 1; j < sb.length - 1; j++) {
       const [from, to] = [end(sa, i), end(sb, j)];
       if (!flat(la, i) || !flat(lb, j) || !same(la[i]!, lb[j]!)) continue;
+      // A fan stands in the middle of its side (PL-14b): no teleport there.
+      if (a.fans?.includes(i) || b.fans?.includes(j)) continue;
       if (!same(from.length, to.length) || turnAt(sa, i) !== turnAt(sb, j) || turnAt(sa, i + 1) !== turnAt(sb, j + 1)) continue;
       // Past a bend R-01 sees a little of the next side: sides alike on both sides come first.
       const alike = same(end(sa, i - 1).length, end(sb, j - 1).length) && same(end(sa, i + 1).length, end(sb, j + 1).length);
@@ -650,6 +810,7 @@ export function portalEntities(ducts: readonly PlanDuct[], portal: PlanPortal): 
   const from = ducts.find(item => item.id === portal.from)!;
   const height = ductHeight(from);
   const rise = ductLevels(from)[place.from.side]!;
+  const dead = portal.fromEnd !== undefined;
   const gate = (id: string, at: PortalEnd, target: PortalEnd, direction: 1 | -1, turn: number): Entity => ({
     id, label: `Téléportation ${portal.id}`, structure: 'trigger', solid: false,
     position: [at.centre[0], round(rise + height / 2), at.centre[1]],
@@ -658,7 +819,7 @@ export function portalEntities(ducts: readonly PlanDuct[], portal: PlanPortal): 
   } as Entity);
   return [
     gate(`plan-portal-${portal.id}`, place.from, place.to, place.from.direction, place.turn),
-    ...(portal.both ? [gate(`plan-portal-${portal.id}-back`, place.to, place.from, -place.to.direction as 1 | -1, (4 - place.turn) % 4)] : []),
+    ...(portal.both && !dead ? [gate(`plan-portal-${portal.id}-back`, place.to, place.from, -place.to.direction as 1 | -1, (4 - place.turn) % 4)] : []),
   ];
 }
 
@@ -676,10 +837,13 @@ export function ductMiddle(duct: PlanDuct): Point {
 }
 
 /** The arrow of a portal on the plan: between its hidden places, or between its ducts (refused). */
-export function portalArrow(ducts: readonly PlanDuct[], portal: Pick<PlanPortal, 'from' | 'to'>): { from: Point; to: Point; ok: boolean } | undefined {
+export function portalArrow(ducts: readonly PlanDuct[], portal: Pick<PlanPortal, 'from' | 'to'> & Partial<Pick<PlanPortal, 'fromEnd' | 'at'>>): { from: Point; to: Point; ok: boolean } | undefined {
   const place = portalPlacement(ducts, portal);
-  if (!('reason' in place)) return { from: place.from.centre, to: place.to.centre, ok: true };
   const a = ducts.find(item => item.id === portal.from);
   const b = ducts.find(item => item.id === portal.to);
+  // A dead end's arrow starts at its closed end (PL-14d).
+  const start = a && portal.fromEnd !== undefined ? (portal.fromEnd ? a.points.at(-1)! : a.points[0]!) : undefined;
+  if (!('reason' in place)) return { from: start ?? place.from.centre, to: place.to.centre, ok: true };
+  if (a && b && start) return { from: start, to: portal.at ?? ductMiddle(b), ok: false };
   return a && b ? { from: ductMiddle(a), to: ductMiddle(b), ok: false } : undefined;
 }

@@ -222,7 +222,8 @@ export const kitAssetRules = {
   'desk-lamp': DECOR,
   monitor: DECOR,
   keypad: { mechanisms: ['keypad'], decor: true },
-  fan: DECOR,
+  // A fan in a duct (PL-14b): a leaf that swings aside when stopped.
+  fan: { mechanisms: ['door'], decor: true },
   generator: DECOR,
   tank: DECOR,
   valve: { mechanisms: ['selector'], decor: true },

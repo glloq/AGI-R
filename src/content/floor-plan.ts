@@ -1,5 +1,5 @@
 import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
-import { DUCT_DECK, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, portalEntities, portalPlacement, type DuctSurroundings } from './floor-plan-ducts';
+import { DUCT_DECK, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
@@ -173,7 +173,21 @@ export function planSegments(plan: FloorPlan): Segment[] {
 
 /** Problems that keep the plan from being built, in words (empty: the plan is valid). */
 /** What a duct covers on the ground: itself and its ramps. */
-const ductGround = (duct: FloorPlan['ducts'][number], plan: FloorPlan) => [...ductFootprint(duct), ...ductRamps(duct, (x, z) => roomRaise(roomAt(plan, x, z))).map(ramp => ramp.rect)];
+const ductGround = (duct: FloorPlan['ducts'][number], plan: FloorPlan) => [...ductFootprint(duct), ...ductRamps(duct, (x, z) => roomRaise(roomAt(plan, x, z)), plan.ducts).map(ramp => ramp.rect)];
+/**
+ * Whether two ducts cross: their ground overlaps, less where one joins the other's side (PL-14c,
+ * a branch: there it ends inside the other's shell).
+ */
+function ductsCross(plan: FloorPlan, a: FloorPlan['ducts'][number], b: FloorPlan['ducts'][number]) {
+  const joins = (branch: typeof a, parent: typeof a) => ([0, 1] as const).flatMap(end => {
+    const found = junctionAt(branch, end, plan.ducts);
+    return found?.duct === parent ? [ductFootprint(parent)[found.side]!] : [];
+  });
+  const [inA, inB] = [joins(a, b), joins(b, a)];
+  const groundA = subtractAll(ductGround(a, plan), inB);
+  const groundB = subtractAll(ductGround(b, plan), inA);
+  return groundA.some(x => groundB.some(y => overlaps(x, y)));
+}
 
 export function checkFloorPlan(input: FloorPlanInput): string[] {
   const plan = floorPlanSchema.parse(input);
@@ -269,7 +283,7 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
     ductIds.add(duct.id);
     const problem = ductProblem(duct, ductSurroundings(plan, segments));
     if (problem) problems.push(`Le conduit ${index + 1} ${problem}`);
-    else if (plan.ducts.slice(0, index).some(other => ductGround(other, plan).some(a => ductGround(duct, plan).some(b => overlaps(a, b))))) problems.push(`Le conduit ${index + 1} croise un autre conduit.`);
+    else if (plan.ducts.slice(0, index).some(other => ductsCross(plan, other, duct))) problems.push(`Le conduit ${index + 1} croise un autre conduit.`);
     else if (doorClimbs(plan, segments).some(climb => climb.steps.some(step => ductGround(duct, plan).some(rect => overlaps(rect, step.rect))))) problems.push(`Le conduit ${index + 1} passe sur la rampe ou les marches d’une porte.`);
   });
   const portalIds = new Set<string>();
@@ -306,6 +320,7 @@ export function ductSurroundings(plan: FloorPlan, segments: readonly Segment[] =
   return {
     inRoom: (x, z) => Boolean(roomAt(plan, x, z)),
     raiseAt: (x, z) => roomRaise(roomAt(plan, x, z)),
+    ducts: plan.ducts,
     walls: segments.map(item => ({ axis: item.axis, line: item.line, from: item.from, to: item.to, crawl: item.door?.kind === 'crawl', height: item.door?.height })),
     thickness: plan.wall,
     obstacles: [
@@ -425,7 +440,7 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   return plan.rooms.reduce((sum, room) => sum + roomRects(room).reduce((count, item) => count + 1 + roomFloor(plan, room, item, '', '').length, 0), 0) + segments.filter(item => item.kind === 'wall').length + lintels + leaves +
     plan.pillars.length + roomLights(plan).length + zones + partitions +
     (plan.ducts.length ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, ductSurroundings(plan, segments)).length, 0) : 0) +
-    plan.portals.reduce((sum, portal) => sum + (portal.both ? 2 : 1), 0) + climbs;
+    plan.portals.reduce((sum, portal) => sum + (portal.both && portal.fromEnd === undefined ? 2 : 1), 0) + climbs;
 }
 
 /** Whether two rectangles overlap (touching is not overlapping). */
@@ -612,7 +627,7 @@ function roomFloor(plan: FloorPlan, room: PlanRoom, item: Rect, id: string, labe
   const raiseAt = (x: number, z: number) => roomRaise(roomAt(plan, x, z));
   const cuts = raise > EPS ? plan.ducts.flatMap(duct => ductFootprint(duct).flatMap(rect => intersection(rect, item) ?? [])) : [];
   if (!cuts.length) return [slab(item, -SLAB, raise, id, label)];
-  const openings = plan.ducts.flatMap(duct => ductEnds(duct, raiseAt).flatMap(end => (end.exit ? [end.exit.open] : [])));
+  const openings = plan.ducts.flatMap(duct => ductEnds(duct, raiseAt, plan.ducts).flatMap(end => (end.exit ? [end.exit.open] : [])));
   const pieces = normalize(subtractAll([item], cuts)).sort((a, b) => area(b) - area(a));
   return [
     ...pieces.map((rect, index) => slab(rect, -SLAB, raise, index ? `${id}-c${index + 1}` : id, label)),
