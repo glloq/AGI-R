@@ -151,6 +151,116 @@ test('plan : un conduit qui monte puis redescend, réglé point par point (PL-14
   expect(ids.filter(item => item.id.startsWith('plan-duct-conduit-1-climb-')).map(item => item.shape)).toEqual(['ramp', 'ramp']);
 });
 
+test('plan : un ventilateur bloque un conduit, prêt à câbler (PL-14b)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 45_000);
+  await page.goto('./?page=studio&scene=lampe');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const plan = dialog.locator('canvas[data-plan-canvas]');
+  await plan.focus();
+  await page.keyboard.press('d');
+  const box = (await plan.boundingBox())!;
+  const scale = Math.min(box.width / 10, box.height / 9);
+  const click = async (x: number, z: number) => page.mouse.click(box.x + box.width / 2 + x * scale, box.y + box.height / 2 + z * scale);
+  await click(-2.5, 1.5);
+  await click(2, 1.5);
+  await page.keyboard.press('Enter');
+  await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-1');
+  const bar = dialog.locator('[data-plan-context]');
+  await bar.locator('summary', { hasText: 'Plus…' }).click();
+  await bar.locator('[data-plan-duct-fan0]').check();
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-duct-fan.png` });
+  await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
+  await expect(dialog).toBeHidden();
+  const room = await downloadRoom(page);
+  expect(room.floorPlan.ducts).toEqual([{ id: 'conduit-1', points: [[-2.5, 1.5], [2, 1.5]], fans: [0] }]);
+  const fan = (room.entities as { id: string; model?: string; mechanism?: { type: string } }[]).find(item => item.id === 'plan-duct-conduit-1-fan-1');
+  expect(fan).toMatchObject({ model: 'fan', mechanism: { type: 'door' } });
+});
+
+test('plan : un embranchement tracé jusque sur un autre conduit (PL-14c)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 45_000);
+  await page.goto('./?page=studio&scene=lampe');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const plan = dialog.locator('canvas[data-plan-canvas]');
+  await plan.focus();
+  await page.keyboard.press('d');
+  const box = (await plan.boundingBox())!;
+  const scale = Math.min(box.width / 10, box.height / 9);
+  const click = async (x: number, z: number) => page.mouse.click(box.x + box.width / 2 + x * scale, box.y + box.height / 2 + z * scale);
+  await click(-2.5, 1);
+  await click(2.5, 1);
+  await page.keyboard.press('Enter');
+  await expect(plan).toHaveAttribute('data-plan-ducts', '1');
+  // The branch: from the north, its last click on the first duct.
+  await page.keyboard.press('d');
+  await click(0, -2);
+  await click(0, 0.9);
+  await page.keyboard.press('Enter');
+  await expect(plan).toHaveAttribute('data-plan-ducts', '2');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-duct-branch.png` });
+  await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
+  await expect(dialog).toBeHidden();
+  const room = await downloadRoom(page);
+  expect(room.floorPlan.ducts.map((duct: { points: unknown }) => duct.points)).toEqual([[[-2.5, 1], [2.5, 1]], [[0, -2], [0, 1]]]);
+});
+
+test('plan : une impasse qui renvoie R-01 à un point choisi du réseau (PL-14d)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 45_000);
+  await page.goto('./?page=studio&scene=lampe');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const plan = dialog.locator('canvas[data-plan-canvas]');
+  await plan.focus();
+  const box = (await plan.boundingBox())!;
+  const scale = Math.min(box.width / 10, box.height / 9);
+  const at = (x: number, z: number) => ({ x: box.x + box.width / 2 + x * scale, y: box.y + box.height / 2 + z * scale });
+  const click = async (x: number, z: number) => page.mouse.click(at(x, z).x, at(x, z).y);
+  await page.keyboard.press('d');
+  await click(-2.5, 1);
+  await click(2.5, 1);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('d');
+  await click(0, -2);
+  await click(0, 0.9);
+  await page.keyboard.press('Enter');
+  await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-2');
+  // Its free end closed: a dead end.
+  const bar = dialog.locator('[data-plan-context]');
+  await bar.locator('summary', { hasText: 'Plus…' }).click();
+  await bar.locator('[data-plan-duct-cap0]').check();
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  await bar.locator('summary', { hasText: 'Plus…' }).click();
+  // The teleport tool, from the dead end to the point where R-01 comes out.
+  await plan.focus();
+  await page.keyboard.press('t');
+  await expect(plan).toHaveAttribute('data-plan-tool', 'portal');
+  await page.mouse.move(at(0, -1.8).x, at(0, -1.8).y);
+  await page.mouse.down();
+  await page.mouse.move(at(-1, 0).x, at(-1, 0).y, { steps: 4 });
+  await page.mouse.move(at(-1.5, 1).x, at(-1.5, 1).y, { steps: 4 });
+  await page.mouse.up();
+  await expect(plan).toHaveAttribute('data-plan-portals', 'conduit-2#0>conduit-1');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  await expect(bar).toContainText('Impasse');
+  await expect(bar.locator('[data-plan-portal-both]')).toHaveCount(0);
+  if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-duct-dead-end.png` });
+  await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
+  await expect(dialog).toBeHidden();
+  const room = await downloadRoom(page);
+  expect(room.floorPlan.ducts[1]).toMatchObject({ id: 'conduit-2', capped: [true, false] });
+  expect(room.floorPlan.portals).toEqual([{ id: 'teleport-1', from: 'conduit-2', to: 'conduit-1', both: false, fromEnd: 0, at: [-1.5, 1] }]);
+});
+
 test('conduit joué : R-01 debout bute, replié il entre et voit par ses yeux, la vue revient en sortant', async ({ page }) => {
   test.setTimeout(process.env.CI ? 240_000 : 120_000);
   await page.clock.install({ time: new Date('2026-12-08T12:00:00Z') });

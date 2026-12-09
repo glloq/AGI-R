@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 563 modules TypeScript, 129438 lignes.
-- Arêtes entre modules : 1712 statiques, 238 dynamiques (`import()`), 562 de types seuls (effacées au build).
+- 562 modules TypeScript, 130144 lignes.
+- Arêtes entre modules : 1711 statiques, 238 dynamiques (`import()`), 562 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,13 +12,13 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 86 lignes"]
-  apps["apps<br/>150 modules · 45424 lignes"]
+  apps["apps<br/>150 modules · 45582 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>209 modules · 36015 lignes"]
+  content["content<br/>208 modules · 36368 lignes"]
   core["core<br/>11 modules · 1158 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
-  rendering["rendering<br/>102 modules · 27347 lignes"]
+  rendering["rendering<br/>102 modules · 27542 lignes"]
   runtime["runtime<br/>54 modules · 14263 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
@@ -35,7 +35,7 @@ flowchart LR
   content -->|13 · 2 types| geometry
   loading -->|14 · 1 dyn. · 2 types| content
   loading -.-|2 types| core
-  rendering -->|57 · 68 types| content
+  rendering -->|56 · 68 types| content
   rendering -->|2 · 1 types| core
   rendering -->|7 · 1 types| geometry
   rendering -->|2| loading
@@ -63,7 +63,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | content | geometry | 13 | 0 | 2 |
 | loading | content | 14 | 1 | 2 |
 | loading | core | 0 | 0 | 2 |
-| rendering | content | 57 | 0 | 68 |
+| rendering | content | 56 | 0 | 68 |
 | rendering | core | 2 | 0 | 1 |
 | rendering | geometry | 7 | 0 | 1 |
 | rendering | loading | 2 | 0 | 0 |
@@ -75,12 +75,12 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 187 | 38859 | oui |
-| player | `apps/play.ts` | 188 | 40758 | oui |
-| lab | `apps/lab.ts` | 198 | 42963 | oui |
-| studio2d | `apps/studio.ts` | 78 | 18166 | oui |
-| benchmark | `apps/benchmark.ts` | 172 | 37706 | oui |
-| session | `apps/session.ts` | 167 | 36910 | oui |
+| game | `game.ts` | 186 | 38866 | oui |
+| player | `apps/play.ts` | 187 | 40958 | oui |
+| lab | `apps/lab.ts` | 197 | 43180 | oui |
+| studio2d | `apps/studio.ts` | 78 | 18213 | oui |
+| benchmark | `apps/benchmark.ts` | 171 | 37713 | oui |
+| session | `apps/session.ts` | 166 | 36917 | oui |
 | boot | `main.ts` | 6 | 407 | non |
 
 ## Modules les plus gros
@@ -96,22 +96,22 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
 | `apps/automation-editor/reactions-panel.ts` | 1550 | 20 | 1 |
 | `apps/object-panel.ts` | 1521 | 28 | 1 |
-| `content/room.ts` | 1342 | 18 | 55 |
+| `content/room.ts` | 1359 | 18 | 55 |
 | `runtime/terminal-engine.ts` | 1334 | 3 | 2 |
-| `content/floor-plan.ts` | 1239 | 5 | 16 |
-| `apps/floor-plan-dialog.ts` | 1220 | 16 | 1 |
+| `apps/floor-plan-dialog.ts` | 1278 | 16 | 1 |
+| `content/floor-plan.ts` | 1254 | 5 | 16 |
 | `apps/mesh-editor/viewport.ts` | 1192 | 12 | 1 |
 | `apps/automation-editor/index.ts` | 1186 | 21 | 1 |
 | `runtime/animation/engine.ts` | 980 | 3 | 2 |
 | `content/terminals.ts` | 934 | 5 | 21 |
-| `content/asset-kit.ts` | 923 | 0 | 30 |
+| `content/asset-kit.ts` | 924 | 0 | 30 |
 | `apps/mesh-editor/inspector.ts` | 901 | 10 | 1 |
 | `apps/animation-editor/gesture-pane.ts` | 877 | 18 | 1 |
 | `apps/mesh-editor/index.ts` | 865 | 25 | 1 |
+| `apps/tube-tool.ts` | 857 | 7 | 1 |
+| `content/floor-plan-ducts.ts` | 850 | 1 | 6 |
 | `apps/terminal-editor/index.ts` | 808 | 18 | 1 |
 | `apps/level-dialog.ts` | 792 | 21 | 1 |
-| `apps/tube-tool.ts` | 787 | 7 | 1 |
-| `geometry/operations.ts` | 778 | 1 | 11 |
 
 ## Modules les plus importés
 
