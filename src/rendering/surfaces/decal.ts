@@ -8,65 +8,77 @@ import { decalExtent, paintMarking, SCREEN_GREY } from './marking';
 
 export { decalExtent, paintMarking, SCREEN_GREY };
 
-/** Side of the shared poster atlas, in cells, and side of a cell in pixels. */
+/** Side of a page of the shared poster atlas, in cells, and side of a cell in pixels. */
 const ATLAS_CELLS = 4;
 const ATLAS_CELL = 256;
 /** Border of a cell repeating the edge of its picture, so mipmaps never bleed a neighbour in. */
 const ATLAS_PAD = 6;
+/** Largest side of a poster's picture: a cell less its border (≈ 400 px per metre on a 0.6 m poster). */
+const ATLAS_PICTURE = ATLAS_CELL - 2 * ATLAS_PAD;
 
 type Rect = readonly [number, number, number, number];
+type Page = { canvas: HTMLCanvasElement; texture: CanvasTexture; material: MeshStandardMaterial; used: number };
+/** Paints the picture of a cell once it is known: at once for an artwork, once loaded for an image. */
+type Fill = (picture: CanvasImageSource) => void;
 
 /**
- * One picture and one material for every bundled poster (artwork display, no glow, no screen):
- * each distinct picture (artwork, frame, size) is painted once into a cell of a shared atlas, so a
- * map full of posters costs one texture and one material, and the game merges the fixed ones
- * into a single draw call (KitLibrary.buildStatic). A picture that no longer fits keeps its own.
+ * One picture and one material per page of 16 posters (artwork displays and pictures, no glow, no
+ * screen): each distinct picture (artwork or image, frame, size) is drawn once into a cell of a
+ * shared atlas page, reduced to the size the poster shows in the world (an imported 2048 px
+ * picture becomes a cell of 244 px at most). A map full of posters costs one texture and one
+ * material per page, and the game merges the fixed ones into one draw call per page
+ * (KitLibrary.buildStatic).
  */
 export class SharedDecals {
-  private atlas: { canvas: HTMLCanvasElement; texture: CanvasTexture; material: MeshStandardMaterial; cells: Map<string, Rect> } | undefined;
+  private readonly pages: Page[] = [];
+  private readonly cells = new Map<string, { page: Page; rect: Rect }>();
 
-  /** The atlas material and the UV rectangle of a poster's picture, or undefined when the atlas is full. */
-  acquire(key: string, paint: (resolution: number) => HTMLCanvasElement) {
-    const atlas = this.atlas ?? this.open();
-    let rect = atlas.cells.get(key);
-    if (!rect) {
-      const index = atlas.cells.size;
-      if (index >= ATLAS_CELLS * ATLAS_CELLS) return undefined;
-      const picture = paint(ATLAS_CELL - 2 * ATLAS_PAD);
+  /** The page material and the UV rectangle of a poster's picture of aspect `aspect` (width / height). */
+  acquire(key: string, aspect: number, paint: (fill: Fill) => void) {
+    let cell = this.cells.get(key);
+    if (!cell) {
+      let page = this.pages.at(-1);
+      if (!page || page.used === ATLAS_CELLS * ATLAS_CELLS) this.pages.push(page = this.open());
+      const index = page.used++;
+      const width = Math.round(aspect >= 1 ? ATLAS_PICTURE : ATLAS_PICTURE * aspect);
+      const height = Math.round(aspect >= 1 ? ATLAS_PICTURE / aspect : ATLAS_PICTURE);
       const x = (index % ATLAS_CELLS) * ATLAS_CELL + ATLAS_PAD;
       const y = Math.floor(index / ATLAS_CELLS) * ATLAS_CELL + ATLAS_PAD;
-      const g = atlas.canvas.getContext('2d');
-      if (g) {
-        // The stretched copy behind fills the border with the edge colours.
-        g.drawImage(picture, x - ATLAS_PAD, y - ATLAS_PAD, picture.width + 2 * ATLAS_PAD, picture.height + 2 * ATLAS_PAD);
-        g.clearRect(x, y, picture.width, picture.height);
-        g.drawImage(picture, x, y);
-      }
-      const side = atlas.canvas.width;
+      const side = ATLAS_CELLS * ATLAS_CELL;
       // CanvasTexture flips Y: the top of the canvas is v = 1.
-      rect = [x / side, 1 - (y + picture.height) / side, (x + picture.width) / side, 1 - y / side];
-      atlas.cells.set(key, rect);
-      atlas.texture.needsUpdate = true;
+      cell = { page, rect: [x / side, 1 - (y + height) / side, (x + width) / side, 1 - y / side] };
+      this.cells.set(key, cell);
+      const { canvas, texture } = page;
+      paint(picture => {
+        const g = canvas.getContext('2d');
+        if (!g) return;
+        // A stretched copy behind fills the border with the edge colours.
+        g.drawImage(picture, x - ATLAS_PAD, y - ATLAS_PAD, width + 2 * ATLAS_PAD, height + 2 * ATLAS_PAD);
+        g.drawImage(picture, x, y, width, height);
+        texture.needsUpdate = true;
+      });
     }
-    return { material: atlas.material, rect };
+    return { material: cell.page.material, rect: cell.rect };
   }
 
-  private open() {
+  private open(): Page {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = ATLAS_CELLS * ATLAS_CELL;
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;
     const material = decalMaterial(texture, false, false);
-    material.name = 'marking:atlas';
-    this.atlas = { canvas, texture, material, cells: new Map() };
-    return this.atlas;
+    material.name = `marking:atlas-${this.pages.length + 1}`;
+    return { canvas, texture, material, used: 0 };
   }
 
   /** Frees the atlas with its library (KitLibrary.dispose): its pictures live as long as the view. */
   dispose() {
-    this.atlas?.material.dispose();
-    this.atlas?.texture.dispose();
-    this.atlas = undefined;
+    for (const { material, texture } of this.pages) {
+      material.dispose();
+      texture.dispose();
+    }
+    this.pages.length = 0;
+    this.cells.clear();
   }
 }
 
@@ -98,23 +110,22 @@ function decalGeometry(entity: Entity, marking: Decal, extent: [number, number],
   return geometry;
 }
 
-/** The atlas cell of a poster: same artwork, frame and size, same picture. */
-function atlasKey(marking: Decal, extent: [number, number]) {
-  return `${marking.artwork}:${marking.frame}:${extent[0].toFixed(3)}x${extent[1].toFixed(3)}`;
-}
-
 /**
- * A poster drawn from the shared atlas: its plane (local to the entity) and the atlas material,
- * Undefined for any other marking or a full atlas.
+ * A poster drawn from the shared atlas: its plane (local to the entity) and the material of its
+ * page. `draw` hands over an imported picture once loaded. Undefined for any other marking.
  */
-export function atlasDecal(entity: Entity, shared: SharedDecals) {
+export function atlasDecal(entity: Entity, shared: SharedDecals, draw?: (id: string, use: (image: CanvasImageSource) => void) => void) {
   const marking = entity.mechanism;
-  if (marking?.type !== 'decal' || !atlasPoster(entity) || !marking.artwork) return undefined;
-  const artwork = marking.artwork;
+  if (marking?.type !== 'decal' || !atlasPoster(entity)) return undefined;
+  const { artwork, texture, frame } = marking;
   const extent = decalExtent(entity, marking.facing);
-  const acquired = shared.acquire(atlasKey(marking, extent), resolution => paintArtwork(artwork, extent, marking.frame, resolution));
-  if (!acquired) return undefined;
-  return { geometry: decalGeometry(entity, marking, extent, acquired.rect), material: acquired.material };
+  // Same picture, frame and size: same cell.
+  const key = `${artwork ?? texture}:${frame}:${extent[0].toFixed(3)}x${extent[1].toFixed(3)}`;
+  const { material, rect } = shared.acquire(key, extent[0] / extent[1], fill => {
+    if (artwork) fill(paintArtwork(artwork, extent, frame, ATLAS_PICTURE));
+    else if (texture) draw?.(texture, fill);
+  });
+  return { geometry: decalGeometry(entity, marking, extent, rect), material };
 }
 
 /**
@@ -123,11 +134,11 @@ export function atlasDecal(entity: Entity, shared: SharedDecals) {
  * readable whatever the lighting budget or quality profile. A plain poster shares the atlas of
  * `shared` (one material for all); the fixed ones are merged by the game (buildStatic).
  */
-export function buildDecal(entity: Entity, imported?: (id: string) => Texture, shared?: SharedDecals) {
+export function buildDecal(entity: Entity, imported?: (id: string) => Texture, shared?: SharedDecals, draw?: (id: string, use: (image: CanvasImageSource) => void) => void) {
   const marking = entity.mechanism;
   if (marking?.type !== 'decal') throw new Error('Not a marking');
   const extent = decalExtent(entity, marking.facing);
-  const poster = shared ? atlasDecal(entity, shared) : undefined;
+  const poster = shared ? atlasDecal(entity, shared, draw) : undefined;
   let geometry: PlaneGeometry;
   let material: MeshStandardMaterial;
   let resources: { dispose(): void }[];

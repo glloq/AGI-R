@@ -6,7 +6,6 @@ import { roomSchema } from '../room-migrations';
 import type { RouteData } from '../room';
 import type { TubePoint } from '../route-schema';
 import { withSolidBodies } from '../tube-solid';
-import { artworkIds } from '../surface-materials';
 import { board, content, cue, demoRoom, say, turnOn } from '../demos/demo-kit';
 
 /** Ceiling height of the plan (m) and the raised floor of the server room. */
@@ -94,12 +93,26 @@ const on = {
 };
 
 /**
- * Posters on every wall of every room (greg, 2026-12-09): a load test of the whole map. One every
- * `POSTER_STEP` m along each wall, at eye height for a person, kept clear of doors, ducts, cables
- * coming down a wall, boards and switches. The twelve artworks of the kit take turns.
+ * Posters on every wall of every room (greg, 2026-12-09): a load test of the whole map, at the
+ * load greg aims at for the Quality profile at 20 FPS (half of the 103 that slowed it at 30 FPS).
+ * Spread evenly over the free spots (one every `POSTER_STEP` m along each wall, at eye height,
+ * kept clear of doors, ducts, cables coming down a wall, boards and switches). Each shows an
+ * AGI-R poster of the game's library drawn at random (seeded: the map never changes), sized to
+ * its picture: the atlas reduces each to the size it shows in the world.
  */
 const POSTER_STEP = 0.8;
-const POSTER_SIZE = { width: 0.6, height: 0.85 };
+const POSTER_COUNT = 51;
+const POSTER_WIDTH = 0.6;
+/** The library's posters (src/content/images/posters.json, `img-poster-…`): square ones, then upright ones (≈ 3:4). */
+const SQUARE_POSTERS = ['agir-adapter', 'agir-balance', 'agir-boite-idee', 'agir-cables', 'agir-cadence-jaune', 'agir-cap', 'agir-chemin',
+  'agir-cible', 'agir-controle', 'agir-couleur', 'agir-discipline', 'agir-donees', 'agir-eco', 'agir-energie', 'agir-engrenages-1',
+  'agir-engrenages-2', 'agir-equilibre', 'agir-idee', 'agir-interupteurs', 'agir-labyrinth', 'agir-leviers', 'agir-logique-2',
+  'agir-logique-3', 'agir-logique', 'agir-loin', 'agir-maint-zone', 'agir-pause', 'agir-performances', 'agir-plan', 'agir-porte',
+  'agir-prisme', 'agir-qualite', 'agir-recharger-jaune-2', 'agir-recharger-jaune-3', 'agir-reseau', 'agir-style-elec', 'agir-vite-2',
+  'agir-vite', 'agir-z-jaune', 'collectif', 'effort', 'energie', 'pause'];
+const UPRIGHT_POSTERS = ['agir-engrenages', 'agir-maint-rouge', 'agir-recharger', 'agir-sourir', 'agir-style-1', 'agir-style-10',
+  'agir-style-2', 'agir-style-3', 'agir-style-4', 'agir-style-5', 'agir-style-6', 'agir-style-7', 'agir-style-8', 'agir-style-9',
+  'agir-style-rouge-1', 'agir-style-rouge-2', 'agir-z'];
 /** Spots of a wall where nothing is hung: centre on the ground and half length along the wall. */
 const POSTER_CLEAR: readonly [number, number, number][] = [
   [0, -1.5, 1], [3, -3, 1.1], [9, -3, 1], [9, 0, 1.1], [4.5, 0, 1],
@@ -129,21 +142,31 @@ function posters(most: number): Entity[] {
         const x = ax + (bx - ax) * t / length;
         const z = az + (bz - az) * t / length;
         if (!free(x, z)) continue;
-        const across = facing[1] === 'x';
-        const artwork = artworkIds[list.length % artworkIds.length]!;
         list.push({
-          id: `affiche-${id}-${list.length + 1}`, label: 'Affiche', position: [x, base + 1.45, z],
-          size: across ? [0.01, POSTER_SIZE.height, POSTER_SIZE.width] : [POSTER_SIZE.width, POSTER_SIZE.height, 0.01], color: '#ffffff', solid: false,
-          mechanism: { type: 'decal', facing, content: 'artwork', artwork, frame: 'thin', clue: false, reveal: 'always' },
+          id: `affiche-${id}`, label: 'Affiche', position: [x, base + 1.45, z], size: [0, 0, 0], color: '#ffffff', solid: false,
+          mechanism: { type: 'decal', facing, content: 'texture', frame: 'none', clue: false, reveal: 'always' },
         } as Entity);
       }
     }
   }
   const keep = Math.max(0, Math.min(most, list.length));
+  // Every picture of the library once, in a shuffled order (seeded), before any comes back.
+  const all = [...SQUARE_POSTERS, ...UPRIGHT_POSTERS];
+  let seed = 4127;
+  for (let i = all.length - 1; i > 0; i--) {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    const j = Math.floor(seed / 65536) % (i + 1);
+    [all[i], all[j]] = [all[j]!, all[i]!];
+  }
   return Array.from({ length: keep }, (_, n) => {
     const poster = list[Math.floor(n * list.length / keep)]!;
-    const artwork = artworkIds[n % artworkIds.length]!;
-    return { ...poster, id: `${poster.id.replace(/-\d+$/, '')}-${n + 1}`, mechanism: { ...poster.mechanism!, artwork } } as Entity;
+    const name = all[n % all.length]!;
+    const height = UPRIGHT_POSTERS.includes(name) ? 0.8 : POSTER_WIDTH;
+    const across = poster.mechanism?.type === 'decal' && poster.mechanism.facing[1] === 'x';
+    return {
+      ...poster, id: `${poster.id}-${n + 1}`, size: across ? [0.01, height, POSTER_WIDTH] : [POSTER_WIDTH, height, 0.01],
+      mechanism: { ...poster.mechanism!, texture: `img-poster-${name}` },
+    } as Entity;
   });
 }
 
@@ -254,7 +277,7 @@ export function complexeRoom(): Room {
         mechanism: { type: 'terminal', prompt: 'Code de sortie ?', answers: [COMPLEXE_CODE], hint: 'La réserve noire : allumez la lampe et regardez le sol.' },
       });
       put('exit', 'sortie', 'Trappe de sortie', [11, 3.2], { model: 'exit-hatch', mechanism: { type: 'exit', locked: true } });
-      add(...posters(ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN));
+      add(...posters(Math.min(POSTER_COUNT, ROOM_LIMITS.entities - structure.entities.length - entities.length - POSTER_MARGIN)));
       return entities;
     },
     links: [
