@@ -4,6 +4,7 @@ import { isFloorLine, isTube, routesOf } from '../content/route-schema';
 import { floorLinesMesh, type GroundRules, type LineMesh } from './floor-line-mesh';
 import { glowMesh, tubesMesh } from './tube-mesh';
 import { patchTones } from './bd-tones';
+import { patchFeet } from './ink-feet';
 
 /** Glow of a signal cable whose object is active (docs/55 § 8.2): the green of what is validated. */
 export const SIGNAL_GLOW = '#5df08f';
@@ -56,6 +57,8 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   // The same program as the kit's bodies (flat tones of the comic look included): measured, the
   // image of a line hardly changes (7 levels at most), and the room compiles one program less per set of lights.
   patchTones(material);
+  // The foot ink too (nothing inked without its attribute): the program of the kit's bodies, shared.
+  patchFeet(material);
   const meshOf = (mesh: LineMesh, name: string, shared: T.Material = material) => {
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.BufferAttribute(mesh.positions, 3));
@@ -77,6 +80,8 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   // program they then share (no program of their own to compile, for each set of lights).
   const tubeMaterial = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, name: 'tubes' });
   patchTones(tubeMaterial);
+  // The foot ink too (nothing inked without its attribute): the program of the kit's bodies, shared.
+  patchFeet(tubeMaterial);
   const tubeMesh = tubes.triangles ? meshOf(tubes, 'tubes', tubeMaterial) : undefined;
   tubeMesh?.updateMatrix();
   // Unlit: their colour is what they show, in the dark as in full light; no light of the engine.
@@ -89,6 +94,8 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   const signals = signalMeshes.map(({ tube, mesh }) => {
     const glow = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, emissive: SIGNAL_GLOW, emissiveIntensity: 0, name: `signal:${tube.id}` });
     patchTones(glow);
+    // The foot ink too (nothing inked without its attribute): the program of the kit's bodies, shared.
+    patchFeet(glow);
     const object = meshOf(mesh, `tubes:signal:${tube.id}`, glow);
     object.updateMatrix();
     const set = (intensity: number) => {

@@ -1,7 +1,7 @@
 // Cartes d'exemple (docs/63) : chacune s'ouvre sur la page joueur ; « Complexe » se joue au clavier,
 // « Noir » n'a aucune lumière en dehors de la lampe du robot.
 import { expect, test } from '@playwright/test';
-import { faceTowards, goTo, untilPlayable } from './helpers';
+import { faceTowards, goTo, robotPosition, untilPlayable } from './helpers';
 
 test('les cartes d’exemple s’ouvrent sur la page joueur, sans outil du Lab', async ({ page }) => {
   const errors: string[] = [];
@@ -56,4 +56,28 @@ test('Noir : la lampe du robot révèle le code au mur de la salle des pompes', 
   await faceTowards(page, 1.5, -7.4);
   await page.clock.runFor(300);
   await expect(page.locator('[data-status]')).toContainText('Code écrit au mur');
+});
+
+test('Complexe : replié, R-01 passe de l’accueil à la réserve noire par le conduit du dehors', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 240_000 : 120_000);
+  await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));
+  await page.goto('./?page=jouer&scene=complexe');
+  await untilPlayable(page);
+  const canvas = page.locator('canvas[data-robot-model]');
+  await canvas.focus();
+  await page.clock.runFor(500);
+  // Folded up (M), in front of the mouth of the duct (x −0.8, from z 2.4 out through the south wall).
+  await page.keyboard.press('m');
+  await page.clock.runFor(800);
+  await goTo(page, -0.8, 1.7);
+  // Down the duct, out of the hall, then east along the outside into the storeroom.
+  await goTo(page, -0.8, 4.5);
+  expect((await robotPosition(page)).z).toBeGreaterThan(4.1);
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-duct-in.png` });
+  await goTo(page, 1.5, 4.55);
+  await goTo(page, 1.5, 3.6);
+  const here = await robotPosition(page);
+  expect(here.x > 0 && here.z < 5, `dans la réserve (${here.x}, ${here.z})`).toBe(true);
+  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-duct-out.png` });
 });

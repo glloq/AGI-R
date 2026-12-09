@@ -1,4 +1,4 @@
-import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
+import { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
 import { DUCT_DECK, ductEnds, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
@@ -13,7 +13,7 @@ import { currentRoomSchema, floorPlanSchema, ROOM_SCHEMA_VERSION, STANDARD_LIGHT
  * slides into the wall), an arch (no lintel) or a low passage for the robot.
  */
 
-export { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme };
+export { DOOR_LOOK_SPECS, doorLook, ROOM_LIGHT_MODES, SKIRTING_STYLES, type SkirtingStyle, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme };
 
 type PlanRoom = FloorPlan['rooms'][number];
 type PlanDoor = FloorPlan['doors'][number];
@@ -430,6 +430,105 @@ export function doorClimbs(plan: FloorPlan, segments: readonly Segment[] = planS
   return climbs;
 }
 
+/** A skirting board of a room (PL-17): a run along the foot of one of its walls. */
+interface SkirtingBoard { readonly room: PlanRoom; readonly axis: 'x' | 'z'; readonly line: number; readonly from: number; readonly to: number; readonly base: number }
+
+/**
+ * The skirting boards of the rooms that have some (PL-17): along each plain wall of the room, on
+ * its side, stopping at the doors and around the ducts' holes lower than the board. At a corner
+ * inside the room the boards along X run to the wall and those along Z stop against them; at a
+ * corner jutting into the room (L shapes) the boards along X wrap the wall's end.
+ */
+function skirtingBoards(plan: FloorPlan, segments: readonly Segment[]): SkirtingBoard[] {
+  const boards: SkirtingBoard[] = [];
+  if (!plan.rooms.some(room => room.skirting)) return boards;
+  const half = plan.wall / 2;
+  const feet = skirtedFeet(plan, segments).flatMap(foot => foot.boxes);
+  for (const segment of segments) {
+    if (segment.kind !== 'wall') continue;
+    ([[segment.before, -1], [segment.after, 1]] as const).forEach(([room, side]) => {
+      if (!room?.skirting) return;
+      const style = SKIRTING_STYLES[room.skirting];
+      const line = segment.line + side * (half + style.thickness / 2);
+      const inRoom = (along: number) => (segment.axis === 'x' ? roomAt(plan, along, line) : roomAt(plan, line, along)) === room;
+      const end = (at: number, outward: number) => {
+        // The wall goes on beside the room (a door, another neighbour): the next run takes over.
+        const goesOn = segments.some(other => other !== segment && other.axis === segment.axis && Math.abs(other.line - segment.line) < EPS &&
+          Math.abs((outward > 0 ? other.from : other.to) - at) < EPS && (side < 0 ? other.before : other.after) === room);
+        if (goesOn) return at;
+        const wrap = segment.axis === 'x' ? half + style.thickness : half;
+        const stop = segment.axis === 'x' ? half : half + style.thickness;
+        return inRoom(at + outward * 0.01) ? at + outward * wrap : at - outward * stop;
+      };
+      const [from, to] = [end(segment.from, -1), end(segment.to, 1)];
+      const base = roomRaise(room);
+      // Cut by the ducts' holes lower than the board, and by the interior walls and pillars at
+      // the foot of the wall (PL-17b: their own skirting goes round them).
+      const strip = segment.axis === 'x'
+        ? { x: from, z: line - style.thickness / 2, width: to - from, depth: style.thickness }
+        : { x: line - style.thickness / 2, z: from, width: style.thickness, depth: to - from };
+      const cuts = [
+        ...wallHoles(plan.ducts, segment.axis, segment.line, from, to).filter(hole => hole.bottom < base + style.height - EPS && hole.top > base + EPS),
+        ...feet.flatMap(rect => {
+          const met = intersection(rect, strip);
+          return met ? [segment.axis === 'x' ? { from: met.x, to: met.x + met.width } : { from: met.z, to: met.z + met.depth }] : [];
+        }),
+      ].sort((a, b) => a.from - b.from);
+      let at = from;
+      for (const cut of cuts) {
+        if (cut.from - at > EPS) boards.push({ room, axis: segment.axis, line, from: at, to: cut.from, base });
+        at = Math.max(at, cut.to);
+      }
+      if (to - at > EPS) boards.push({ room, axis: segment.axis, line, from: at, to, base });
+    });
+  }
+  return boards;
+}
+
+/** The feet of the interior walls and pillars, with the room each stands in. */
+function skirtedFeet(plan: FloorPlan, segments: readonly Segment[]): { id: string; room: PlanRoom | undefined; boxes: Rect[] }[] {
+  return [
+    ...plan.partitions.map(partition => ({ id: `partition-${partition.id}`, room: partitionRoom(plan, partition), boxes: partitionBoxes(plan, partition, segments) })),
+    ...plan.pillars.map(pillar => ({ id: `pillar-${pillar.id}`, room: roomAt(plan, pillar.x, pillar.z), boxes: [{ x: pillar.x - pillar.size / 2, z: pillar.z - pillar.size / 2, width: pillar.size, depth: pillar.size }] })),
+  ];
+}
+
+/** Skirting around an interior wall or a pillar of a room with skirting (PL-17b): its pieces. */
+interface SkirtingRing { readonly id: string; readonly room: PlanRoom; readonly rects: readonly Rect[]; readonly base: number }
+
+/**
+ * The skirting around the interior walls and pillars of the rooms that have some (PL-17b): a band
+ * as thick as the boards round each foot, cut where it meets a wall, another interior wall, a
+ * pillar or a board along a wall. One ring per interior wall or pillar (an entity of its pieces).
+ */
+function skirtingRings(plan: FloorPlan, segments: readonly Segment[]): SkirtingRing[] {
+  const grow = (rect: Rect, by: number): Rect => ({ x: rect.x - by, z: rect.z - by, width: rect.width + 2 * by, depth: rect.depth + 2 * by });
+  const feet = skirtedFeet(plan, segments);
+  if (!feet.some(foot => foot.room?.skirting)) return [];
+  const half = plan.wall / 2;
+  const walls = segments.map(segment => (segment.axis === 'x'
+    ? { x: segment.from - half, z: segment.line - half, width: segment.to - segment.from + plan.wall, depth: plan.wall }
+    : { x: segment.line - half, z: segment.from - half, width: plan.wall, depth: segment.to - segment.from + plan.wall }));
+  const boards = skirtingBoards(plan, segments).map(board => {
+    const thickness = SKIRTING_STYLES[board.room.skirting!].thickness;
+    return board.axis === 'x'
+      ? { x: board.from, z: board.line - thickness / 2, width: board.to - board.from, depth: thickness }
+      : { x: board.line - thickness / 2, z: board.from, width: thickness, depth: board.to - board.from };
+  });
+  const solid = [...walls, ...feet.flatMap(foot => foot.boxes), ...boards];
+  const rings: SkirtingRing[] = [];
+  for (const foot of feet) {
+    const room = foot.room;
+    if (!room?.skirting) continue;
+    const thickness = SKIRTING_STYLES[room.skirting].thickness;
+    const rects: Rect[] = [];
+    for (const box of foot.boxes) rects.push(...subtractAll([grow(box, thickness)], [...solid, ...rects]));
+    const inside = normalize(rects.flatMap(rect => roomRects(room).flatMap(part => intersection(rect, part) ?? []))).filter(rect => rect.width > EPS && rect.depth > EPS);
+    if (inside.length) rings.push({ id: foot.id, room, rects: inside.slice(0, 12), base: roomRaise(room) });
+  }
+  return rings;
+}
+
 function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const openings = segments.filter(item => item.kind === 'door');
   const lintels = openings.filter(item => hasLintel(plan, item.door!, doorBase(item.door!, segments), segmentHeight(plan, item))).length;
@@ -440,7 +539,7 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   return plan.rooms.reduce((sum, room) => sum + roomRects(room).reduce((count, item) => count + 1 + roomFloor(plan, room, item, '', '').length, 0), 0) + segments.filter(item => item.kind === 'wall').reduce((sum, item) => sum + 1 + wallHoles(plan.ducts, item.axis, item.line, item.from, item.to).reduce((holes, hole) => holes + 2 + (hole.bottom > EPS ? 1 : 0), 0), 0) + lintels + leaves +
     plan.pillars.length + roomLights(plan).length + zones + partitions +
     (plan.ducts.length ? plan.ducts.reduce((sum, duct) => sum + ductEntities(duct, ductSurroundings(plan, segments)).length, 0) : 0) +
-    plan.portals.reduce((sum, portal) => sum + (portal.both && portal.fromEnd === undefined ? 2 : 1), 0) + climbs;
+    plan.portals.reduce((sum, portal) => sum + (portal.both && portal.fromEnd === undefined ? 2 : 1), 0) + climbs + skirtingBoards(plan, segments).length + skirtingRings(plan, segments).length;
 }
 
 /** Whether two rectangles overlap (touching is not overlapping). */
@@ -698,6 +797,39 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
         surface: { ...surface, faces: { ...surface.faces, bottom: finishOf((segment.before ?? segment.after)!.walls) } },
       } as Entity);
     }
+  }
+  // Skirting boards (PL-17): thin boards at the foot of the walls of the rooms that have some.
+  const skirted = new Map<string, number>();
+  for (const board of skirtingBoards(plan, segments)) {
+    const index = skirted.get(board.room.id) ?? 0;
+    skirted.set(board.room.id, index + 1);
+    const style = SKIRTING_STYLES[board.room.skirting!];
+    const middle = (board.from + board.to) / 2;
+    const y = board.base + style.height / 2;
+    entities.push({
+      id: `plan-skirting-${board.room.id}-${index + 1}`, label: `Plinthe · ${board.room.label}`, structure: 'wall', solid: true, castShadow: false,
+      position: board.axis === 'x' ? [middle, y, board.line] : [board.line, y, middle],
+      size: board.axis === 'x' ? [board.to - board.from, style.height, style.thickness] : [style.thickness, style.height, board.to - board.from],
+      color: style.tint, surface: { material: style.material, tint: style.tint },
+    } as Entity);
+  }
+  // Skirting round the interior walls and pillars (PL-17b): one entity per foot, a collider per piece.
+  for (const ring of skirtingRings(plan, segments)) {
+    const style = SKIRTING_STYLES[ring.room.skirting!];
+    const { minX, maxX, minZ, maxZ } = bounds(ring.rects);
+    const box = { x: minX, z: minZ, width: maxX - minX, depth: maxZ - minZ };
+    const fraction = (value: number, from: number, size: number) => Math.min(1, Math.max(0, (value - from) / size));
+    entities.push({
+      id: `plan-skirting-${ring.room.id}-${ring.id}`, label: `Plinthe · ${ring.room.label}`, structure: 'wall', solid: true, castShadow: false,
+      position: [box.x + box.width / 2, ring.base + style.height / 2, box.z + box.depth / 2], size: [box.width, style.height, box.depth],
+      color: style.tint, surface: { material: style.material, tint: style.tint },
+      ...(ring.rects.length > 1 ? {
+        colliders: ring.rects.map(rect => ({
+          min: [fraction(rect.x, box.x, box.width), 0, fraction(rect.z, box.z, box.depth)],
+          max: [fraction(rect.x + rect.width, box.x, box.width), 1, fraction(rect.z + rect.depth, box.z, box.depth)],
+        })),
+      } : {}),
+    } as Entity);
   }
   // Interior walls: one box per side, floor to ceiling, in the walls' finish of their room on every face.
   for (const partition of plan.partitions) {

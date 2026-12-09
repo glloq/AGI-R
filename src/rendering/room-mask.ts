@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { ROOM_LIGHT_TINTS, roomRects } from '../content/room-rects';
+import { inRoom, ROOM_LIGHT_TINTS, roomRects } from '../content/room-rects';
 import type { FloorPlan } from '../content/room';
 import { patchShader } from './shader-patch';
 import type { FaceTest } from './subdivide';
@@ -26,19 +26,27 @@ import type { FaceTest } from './subdivide';
  * under the lamp, does not burn white.
  */
 export const HALO = { share: 0.1, range: 3 };
+/**
+ * The two LEDs at the front of R-01 (lot GR-5b, docs/61): always lit, they show a few centimetres
+ * around them, so the robot can be told in a black room. Not lights of Three.js (each one would
+ * cost every pixel of every material): a term of this chunk, a window on the squared distance to
+ * two points, like the halo. `range` in metres; `light`: linear colour, as irradiance.
+ */
+export const LEDS = { range: 0.3, light: [1.6, 2.0, 2.5] as const };
 /** Added to the room of a spot light in `agiSpotRooms` to say it has a halo (rooms are whole numbers). */
 const HALO_MARK = 0.25;
 
 /**
  * A room of the plan without a lit lamp (`darkRooms`) is a dark room (ADR 0137): its ambience, fill
- * suns included, is cut to this share. The test is made at the vertices, against the rectangles
- * of the dark rooms, and a fragment only multiplies its ambience by the result: tested per
+ * suns and reflections included, is cut to this share: none since lot GR-5a (docs/61), the world
+ * is black where no lamp reaches (it was 0.3). The test is made at the vertices, against the
+ * rectangles of the dark rooms, and a fragment only multiplies its ambience by the result: tested per
  * fragment, even without a texture, it cost 5 to 15 % of the frame rate in software rendering.
  * A vertex of the decor is tested at the centre of its cell (`CELL_ATTRIBUTE`), just in front of
  * its face: corners lie exactly on the limits of the rooms. Only the materials of a plan that has
  * a dark room carry the test (`AGI_DARK`, the number of rectangles).
  */
-export const DARK_PART = 0.3;
+export const DARK_PART = 0;
 /**
  * How far out of a dark room a vertex still counts as inside (m). The centre of a cell can lie
  * exactly on a limit (the top of a wall, the jamb of a door): the rounding of each vertex would
@@ -47,6 +55,50 @@ export const DARK_PART = 0.3;
 export const DARK_SLACK = 0.01;
 /** Most rectangles of dark rooms tested per vertex; a plan with more keeps the first ones. */
 export const MAX_DARK_RECTS = 16;
+
+/**
+ * Light spilling through an opening (lot GR-5c, docs/61): where a lit room meets a darker one
+ * through a door or a passage, the ambience of the dark side rises on a disc around the opening,
+ * to the light of the lit side, and a little further on a wider one (the room as a whole gets a
+ * little of it). A door leaf shuts it as it closes. At most {@link MAX_SPILLS} openings.
+ */
+export const SPILL = { radius: 1.6, share: 0.85, wide: 3, wideShare: 0.12 } as const;
+export const MAX_SPILLS = 8;
+
+/** The ambience of each room of a plan, as `darkTints` gives it (white: unchanged). */
+function roomTints(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[]) {
+  return plan.rooms.map((room, index): readonly [number, number, number] =>
+    room.light ? ROOM_LIGHT_TINTS[room.light] : dark[index] ? [DARK_PART, DARK_PART, DARK_PART] : [1, 1, 1]);
+}
+const luma = (tint: readonly number[]) => 0.2126 * tint[0]! + 0.7152 * tint[1]! + 0.0722 * tint[2]!;
+
+export interface Spill {
+  readonly x: number;
+  readonly z: number;
+  /** The light of the lit side (the tint of its room). */
+  readonly tint: readonly [number, number, number];
+  /** The entity of the leaf that shuts it (`plan-door-…`), for a door that has one. */
+  readonly leaf?: string;
+}
+
+/** The openings of a plan between two rooms of different light (pure). */
+export function spills(plan: Pick<FloorPlan, 'rooms' | 'doors'>, dark: readonly boolean[] = []): Spill[] {
+  const tints = roomTints(plan, dark);
+  const roomAt = (x: number, z: number) => plan.rooms.findIndex(room => inRoom(room, x, z));
+  const found: Spill[] = [];
+  for (const door of plan.doors ?? []) {
+    // The two sides: a little across the opening, whichever wall it is in.
+    const sides = [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].map(([dx, dz]) => roomAt(door.x + dx!, door.z + dz!)).filter(index => index >= 0);
+    const rooms = [...new Set(sides)];
+    if (rooms.length !== 2) continue;
+    const [a, b] = rooms.map(index => tints[index]!) as [readonly [number, number, number], readonly [number, number, number]];
+    if (Math.abs(luma(a) - luma(b)) < 0.1) continue;
+    const kind = door.kind ?? 'passage';
+    found.push({ x: door.x, z: door.z, tint: luma(a) > luma(b) ? a : b, ...(kind === 'door' || kind === 'sliding' ? { leaf: `plan-door-${door.id}` } : {}) });
+    if (found.length === MAX_SPILLS) break;
+  }
+  return found;
+}
 
 /** The rooms whose ambience is changed: the dark ones, and those given a light mode (EX-1). */
 const tinted = (plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[]) =>
@@ -81,8 +133,17 @@ export const CELL_DECLARATION = `#ifndef AGI_CELL\n#define AGI_CELL\nattribute v
  * into cells, each wholly dark or wholly lit, whatever lamp reaches them. A face inside one
  * rectangle, or outside them all, is tested once at its centre and stays whole.
  */
-export function acrossDark(rects: ArrayLike<number>, slack = 0.01): FaceTest {
+export function acrossDark(rects: ArrayLike<number>, slack = 0.01, near: readonly Spill[] = []): FaceTest {
+  // A face near a spilling opening is cut too: its light is a disc (lot GR-5c).
+  const reach = SPILL.radius + 0.5;
   return (corners, normal) => {
+    for (const spill of near) {
+      const xs = corners.map(corner => corner[0]!);
+      const zs = corners.map(corner => corner[2]!);
+      const dx = Math.max(Math.min(...xs) - spill.x, 0, spill.x - Math.max(...xs));
+      const dz = Math.max(Math.min(...zs) - spill.z, 0, spill.z - Math.max(...zs));
+      if (dx * dx + dz * dz < reach * reach) return true;
+    }
     for (let i = 0; i + 3 < rects.length; i += 4) {
       let over = true;
       let within = true;
@@ -179,12 +240,19 @@ export const roomMaskUniforms = {
   agiRoomBox: { value: new T.Vector4(0, 0, 1, 1) },
   agiPointRooms: { value: new Float32Array(0) },
   agiSpotRooms: { value: new Float32Array(0) },
+  /** Openings that spill light (`spills`): x, z, unused, how open (w); and the light of their lit side. */
+  agiSpills: { value: new Float32Array(0) },
+  agiSpillTints: { value: new Float32Array(0) },
+  /** The LEDs of R-01 in view space (xyz) and whether they are lit (w). */
+  agiLeds: { value: [new T.Vector4(), new T.Vector4()] },
 };
 
 /** Define of a material drawn in a room with a plan: without it the room test is not compiled at all. */
 const ROOMS = 'AGI_ROOMS';
 /** Define of a material drawn in a plan that has dark rooms: the number of their rectangles. */
 const DARK = 'AGI_DARK';
+/** Define of a plan whose openings spill light (`spills`): their number. */
+const SPILLS = 'AGI_SPILLS';
 /** Define of a view whose decor is not cut (the editor): the dark rooms are tested per fragment. */
 const EXACT = 'AGI_DARK_EXACT';
 /**
@@ -194,12 +262,25 @@ const EXACT = 'AGI_DARK_EXACT';
 const AMBIENT_AT = `uniform float agiRoomDim;
 uniform vec4 agiDarkRooms[ ${DARK} ];
 uniform vec3 agiDarkTints[ ${DARK} ];
+#ifdef ${SPILLS}
+uniform vec4 agiSpills[ ${SPILLS} ];
+uniform vec3 agiSpillTints[ ${SPILLS} ];
+#endif
 vec3 agiAmbientAt( vec2 p, float slack ) {
   vec3 tint = vec3( 1.0 );
   for ( int i = ${DARK} - 1; i >= 0; i -- ) {
     vec2 away = abs( p - agiDarkRooms[ i ].xy ) - agiDarkRooms[ i ].zw;
     tint = mix( tint, agiDarkTints[ i ], step( max( away.x, away.y ), slack ) );
   }
+#ifdef ${SPILLS}
+  for ( int i = 0; i < ${SPILLS}; i ++ ) {
+    vec2 agiAway = p - agiSpills[ i ].xy;
+    float agiFar = dot( agiAway, agiAway );
+    float agiNear = max( 0.0, 1.0 - agiFar * ${(1 / SPILL.radius ** 2).toFixed(4)} );
+    float agiWide = max( 0.0, 1.0 - agiFar * ${(1 / (SPILL.radius * SPILL.wide) ** 2).toFixed(4)} );
+    tint = max( tint, agiSpillTints[ i ] * ( ( agiNear * agiNear * ${SPILL.share.toFixed(2)} + agiWide * ${SPILL.wideShare.toFixed(2)} ) * agiSpills[ i ].w ) );
+  }
+#endif
   return mix( vec3( 1.0 ), tint, agiRoomDim );
 }
 `;
@@ -226,6 +307,7 @@ vAgiAmbient = agiAmbientAt( ( vAgiWorld + mat3( modelMatrix ) * ${CELL_ATTRIBUTE
 #endif
 `;
 const FRAGMENT_DECLARATIONS = `
+uniform vec4 agiLeds[ 2 ];
 #if NUM_SPOT_LIGHTS > 0
 uniform float agiSpotRooms[ NUM_SPOT_LIGHTS ];
 #endif
@@ -283,6 +365,13 @@ function maskedLights() {
 		irradiance *= vAgiAmbient;
 	#endif
 #endif
+#if defined( RE_IndirectDiffuse )
+	for ( int i = 0; i < 2; i ++ ) {
+		vec3 agiToLed = agiLeds[ i ].xyz - geometryPosition;
+		float agiLed = max( 0.0, 1.0 - dot( agiToLed, agiToLed ) * ${(1 / LEDS.range ** 2).toFixed(4)} ) * agiLeds[ i ].w;
+		irradiance += vec3( ${LEDS.light.map(value => value.toFixed(3)).join(', ')} ) * ( agiLed * agiLed * max( dot( geometryNormal, normalize( agiToLed ) ), 0.0 ) );
+	}
+#endif
 `;
 }
 let lightsChunk: string | undefined;
@@ -292,6 +381,28 @@ const isLit = (material: T.Material): material is LitMaterial =>
   Boolean((material as T.MeshStandardMaterial).isMeshStandardMaterial || (material as T.MeshLambertMaterial).isMeshLambertMaterial || (material as T.MeshPhongMaterial).isMeshPhongMaterial);
 
 const LIGHTS = '#include <lights_fragment_begin>';
+const LIGHTS_END = '#include <lights_fragment_end>';
+/**
+ * The reflections of the environment (profiles Normal and Qualité) take the ambience of the
+ * room too (lot GR-5a, docs/61): they stand for the light around the room, and lit the metal of
+ * a dark room as if a lamp were on. Added after the maps of the environment, which they follow.
+ */
+const DARK_REFLECTIONS = `
+#if defined( ${DARK} ) && defined( RE_IndirectSpecular )
+	#ifdef ${EXACT}
+		radiance *= agiAmbientAt( vAgiWorld.xz, 0.0 );
+	#else
+		radiance *= vAgiAmbient;
+	#endif
+#endif
+#if defined( ${DARK} ) && defined( RE_IndirectDiffuse )
+	#ifdef ${EXACT}
+		iblIrradiance *= agiAmbientAt( vAgiWorld.xz, 0.0 );
+	#else
+		iblIrradiance *= vAgiAmbient;
+	#endif
+#endif
+`;
 
 /**
  * Adds the halo and the room test to a lit material (once; it recompiles once). `rooms`: the
@@ -300,11 +411,11 @@ const LIGHTS = '#include <lights_fragment_begin>';
  * `dark`: the number of rectangles of dark rooms in the plan; with none, no vertex tests them.
  * `exact`: they are tested per fragment (a view whose decor is not cut into cells).
  */
-export function patchMaterial(material: T.Material, rooms = true, dark = 0, exact = false) {
+export function patchMaterial(material: T.Material, rooms = true, dark = 0, exact = false, spilled = 0) {
   if (!isLit(material)) return false;
   const defines: Record<string, unknown> = (material.defines ??= {});
   const darkened = rooms && dark > 0;
-  for (const [name, value] of [[ROOMS, rooms ? '' : undefined], [DARK, darkened ? dark : undefined], [EXACT, darkened && exact ? '' : undefined]] as const) {
+  for (const [name, value] of [[ROOMS, rooms ? '' : undefined], [DARK, darkened ? dark : undefined], [EXACT, darkened && exact ? '' : undefined], [SPILLS, darkened && spilled > 0 ? spilled : undefined]] as const) {
     if (defines[name] === value) continue;
     if (value === undefined) delete defines[name];
     else defines[name] = value;
@@ -319,7 +430,8 @@ export function patchMaterial(material: T.Material, rooms = true, dark = 0, exac
       .replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX_WORLD}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAGMENT_DECLARATIONS}`)
-      .replace(LIGHTS, chunk);
+      .replace(LIGHTS, chunk)
+      .replace(LIGHTS_END, `${DARK_REFLECTIONS}${LIGHTS_END}`);
   });
 }
 
@@ -336,10 +448,21 @@ export class RoomLightMask {
   patched = 0;
 
   /** `exact`: the decor of the view is not cut into cells (the editor); dark rooms are tested per fragment. */
-  constructor(plan: Pick<FloorPlan, 'rooms'> | undefined, dark?: readonly boolean[], private readonly exact = false) {
+  /** Openings that spill light (`spills`), and how open each one is drawn (`open`). */
+  readonly spills: readonly Spill[] = [];
+  private readonly spillData = new Float32Array(0);
+  private readonly spillTints = new Float32Array(0);
+
+  constructor(plan: Pick<FloorPlan, 'rooms'> & Partial<Pick<FloorPlan, 'doors'>> | undefined, dark?: readonly boolean[], private readonly exact = false) {
     if (!plan) return;
     this.dark = new Float32Array(darkRects(plan, dark));
     this.tints = new Float32Array(darkTints(plan, dark));
+    // Only between rooms whose ambience the mask changes.
+    if (this.dark.length) {
+      this.spills = spills({ rooms: plan.rooms, doors: plan.doors ?? [] }, dark);
+      this.spillData = new Float32Array(this.spills.flatMap(item => [item.x, item.z, 0, item.leaf ? 0 : 1]));
+      this.spillTints = new Float32Array(this.spills.flatMap(item => [...item.tint]));
+    }
     this.grid = roomGrid(plan);
     const texture = new T.DataTexture(this.grid.data, this.grid.columns, this.grid.rows, T.RedFormat, T.UnsignedByteType);
     texture.magFilter = T.NearestFilter;
@@ -354,18 +477,44 @@ export class RoomLightMask {
   }
 
   /**
+   * How open the leaf of each spilling door is drawn (0 shut, 1 open; `undefined`: no such leaf,
+   * shut). Openings without a leaf are always open. Returns whether anything changed.
+   */
+  openSpills(open: (leaf: string) => number | undefined) {
+    let changed = false;
+    this.spills.forEach((item, index) => {
+      if (!item.leaf) return;
+      const value = open(item.leaf) ?? 0;
+      if (this.spillData[index * 4 + 3] === value) return;
+      this.spillData[index * 4 + 3] = value;
+      changed = true;
+    });
+    return changed;
+  }
+
+  /**
    * Before each render (after the matrices are updated): new lit materials get the room test,
    * and every point and spot light gets the room it stands in, in the renderer's order. `halo`
    * is the spot light that also lights faintly all around itself (the robot's head lamp).
    */
-  prepare(scene: T.Scene, camera: T.Camera, halo?: T.Light) {
+  /**
+   * `leds`: where the LEDs of R-01 are, in the world, or nothing (no robot drawn).
+   */
+  prepare(scene: T.Scene, camera: T.Camera, halo?: T.Light, leds?: readonly T.Vector3[]) {
+    const [first, second] = roomMaskUniforms.agiLeds.value as [T.Vector4, T.Vector4];
+    for (const [index, led] of [first, second].entries()) {
+      const at = leds?.[index];
+      if (!at) { led.w = 0; continue; }
+      this.position.copy(at).applyMatrix4(camera.matrixWorldInverse);
+      led.set(this.position.x, this.position.y, this.position.z, 1);
+    }
     // Every room patches its materials (the halo lives in the same chunk); the room test is
     // compiled only where there is a plan.
     const rooms = Boolean(this.grid);
     scene.traverse(object => {
       const material = (object as T.Mesh).material;
       if (!material) return;
-      for (const item of Array.isArray(material) ? material : [material]) if (patchMaterial(item, rooms, this.dark.length / 4, this.exact)) this.patched++;
+      for (const item of Array.isArray(material) ? material : [material]) if (patchMaterial(item, rooms, this.dark.length / 4, this.exact, this.spills.length)) this.patched++;
     });
     if (this.grid) {
       roomMaskUniforms.agiRoomMap.value = this.texture!;
@@ -374,13 +523,18 @@ export class RoomLightMask {
     roomMaskUniforms.agiRoomOn.value = this.grid ? 1 : 0;
     roomMaskUniforms.agiDarkRooms.value = this.dark;
     roomMaskUniforms.agiDarkTints.value = this.tints;
+    roomMaskUniforms.agiSpills.value = this.spillData;
+    roomMaskUniforms.agiSpillTints.value = this.spillTints;
     // The light arrays always match the lights of this render (their sizes are in the shaders).
     const points: number[] = [];
     const spots: number[] = [];
     for (const light of rendererLightOrder(scene, camera)) {
       if (!(light as T.PointLight).isPointLight && !(light as T.SpotLight).isSpotLight) continue;
       light.getWorldPosition(this.position);
-      const room = this.grid ? gridRoom(this.grid, this.position.x, this.position.z) : 0;
+      // The head lamp with its shadow map is kept by the walls themselves: it is not cut at the
+      // limit of its room, and lights through a door the robot stands in (lot GR-5d, docs/61).
+      const free = light === halo && light.castShadow;
+      const room = this.grid && !free ? gridRoom(this.grid, this.position.x, this.position.z) : 0;
       ((light as T.PointLight).isPointLight ? points : spots).push(room + (light === halo ? HALO_MARK : 0));
     }
     if (roomMaskUniforms.agiPointRooms.value.length !== points.length) roomMaskUniforms.agiPointRooms.value = new Float32Array(points.length);

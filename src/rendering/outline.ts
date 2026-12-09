@@ -2,6 +2,7 @@ import { BackSide, BufferAttribute, BufferGeometry, MeshBasicMaterial, Mesh, Vec
 import { kitAssetFor } from '../content/asset-kit';
 import type { Entity } from '../content/room';
 import { needsLights } from './lit-material';
+import { INK_GLSL, inkWidth } from './ink-feet';
 
 /**
  * Ink outline of the objects (design layer of the game): every outlined mesh is drawn a second
@@ -18,7 +19,11 @@ import { needsLights } from './lit-material';
 /** Per-vertex direction in which the hull grows: the smoothed normal of the surface at that point. */
 export const OUTLINE_NORMAL = 'agiOutline';
 
-/** Width of the line in CSS pixels on a picture 720 pixels high; it follows the height of the picture. */
+/**
+ * Width of the line in CSS pixels on a picture 720 pixels high, near the eye; it follows the
+ * height of the picture, and thins with the distance (`agiInkScale`, lot GR-4), never under one
+ * drawn pixel.
+ */
 export const OUTLINE_WIDTH = 5.5;
 const OUTLINE_COLOR = 0x06060a;
 /** Share of its distance to the eye by which a hull is drawn nearer (see the shader). */
@@ -101,6 +106,13 @@ export const outlinedEntity = (entity: Pick<Entity, 'structure' | 'mechanism' | 
   !SHELL.has(entity.structure) && entity.mechanism?.type !== 'decal' && entity.mechanism?.type !== 'zone' &&
   (entity.mechanism !== undefined || entity.importedModel !== undefined || kitAssetFor(entity) !== 'block');
 
+/**
+ * Whether the foot of an entity takes ink (rendering/ink-feet.ts): every outlined object, walls
+ * and the pillars of the plan; not an object lying on a side (its base is not its bottom).
+ */
+export const inkedFoot = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'importedModel' | 'shape' | 'size' | 'tilt'>) =>
+  !entity.tilt && (entity.structure === 'wall' || entity.structure === 'pillar' || outlinedEntity(entity));
+
 /** A material that takes ink: lit (neither a screen nor a beam), opaque and written in the depth buffer. */
 const inkedOne = (material: Material) => needsLights(material) && !material.transparent && material.depthWrite;
 const inked = (material: Material | Material[]) => Array.isArray(material) ? material.every(inkedOne) : inkedOne(material);
@@ -161,6 +173,8 @@ export function unionHull(meshes: readonly Mesh[], placed = false) {
 /** The outline of one view: a single material shared by every hull. */
 export class Outlines {
   private readonly pixel = { value: new Vector2() };
+  /** Least share of the full width: one drawn pixel. */
+  private readonly least = { value: 0.2 };
   readonly material = new MeshBasicMaterial({ color: OUTLINE_COLOR, side: BackSide });
   /** Hulls added so far, and the time spent preparing them, smoothed normals included (diagnostics). */
   hulls = 0;
@@ -172,13 +186,15 @@ export class Outlines {
       const anchor = '#include <project_vertex>';
       if (!shader.vertexShader.includes(anchor)) throw new Error('Contour : point d’insertion du shader introuvable (version de Three.js ?).');
       shader.uniforms.agiOutlinePixel = this.pixel;
+      shader.uniforms.agiOutlineLeast = this.least;
       // The vertex moves on screen only: a nearer object still hides the line. Its depth is that
       // of a point ${OUTLINE_NEARER * 100} % nearer on the same sight line, about one pixel of the picture at any
       // distance: a piece of furniture against a wall or on the floor has a face in the very plane
       // of that wall, and its line would lose the depth test there at random.
-      shader.vertexShader = `attribute vec3 ${OUTLINE_NORMAL};\nuniform vec2 agiOutlinePixel;\n${shader.vertexShader.replace(anchor, `${anchor}
+      shader.vertexShader = `attribute vec3 ${OUTLINE_NORMAL};\nuniform vec2 agiOutlinePixel;\nuniform float agiOutlineLeast;\n${INK_GLSL}\n${shader.vertexShader.replace(anchor, `${anchor}
         vec3 agiOutlineView = normalMatrix * ${OUTLINE_NORMAL};
-        gl_Position.xy += agiOutlineView.xy / max(length(agiOutlineView.xy), 0.2) * agiOutlinePixel * gl_Position.w;
+        float agiOutlineScale = max(agiInkScale(gl_Position.w), agiOutlineLeast);
+        gl_Position.xy += agiOutlineView.xy / max(length(agiOutlineView.xy), 0.2) * agiOutlinePixel * agiOutlineScale * gl_Position.w;
         vec4 agiOutlineNearer = projectionMatrix * vec4(mvPosition.xyz * ${(1 - OUTLINE_NEARER).toFixed(4)}, 1.0);
         gl_Position.z = agiOutlineNearer.z / agiOutlineNearer.w * gl_Position.w;`)}`;
     };
@@ -188,9 +204,13 @@ export class Outlines {
   /** `width`, `height`: size of the picture in CSS pixels; `bufferHeight`: lines actually drawn. */
   setViewport(width: number, height: number, bufferHeight: number) {
     if (width < 1 || height < 1) return;
-    // At least one drawn pixel, whatever the render scale.
-    const line = Math.max(OUTLINE_WIDTH * height / 720, height / Math.max(1, bufferHeight));
+    // At least one drawn pixel, whatever the render scale and the distance.
+    const drawn = height / Math.max(1, bufferHeight);
+    const line = Math.max(OUTLINE_WIDTH * height / 720, drawn);
     this.pixel.value.set(2 * line / width, 2 * line / height);
+    this.least.value = drawn / line;
+    // The foot line (rendering/ink-feet.ts) counts in drawn pixels.
+    inkWidth.value = line / drawn;
   }
 
   /** Geometries built here (one hull for several meshes), by the geometries they come from. */

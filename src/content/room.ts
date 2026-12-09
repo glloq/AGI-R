@@ -595,7 +595,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 76;
+export const ROOM_SCHEMA_VERSION = 77;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -667,6 +667,11 @@ export const floorPlanSchema = z.strictObject({
      * only the robot's lamp and the glow of the controls). Absent: its theme's light.
      */
     light: z.optional(z.enum(['cold', 'warm', 'emergency', 'dim', 'dark'])),
+    /**
+     * Skirting boards along the foot of the room's walls (v77, PL-17), in one of
+     * `SKIRTING_STYLES`: painted (white, 8 cm) or wood (12 cm). Absent: none.
+     */
+    skirting: z.optional(z.enum(['painted', 'wood'])),
   })).check(z.minLength(1), z.maxLength(32)),
   /**
    * Pillars from floor to ceiling (centre, side or diameter in metres). `shape` (v36): `square`

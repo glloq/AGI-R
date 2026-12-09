@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyFloorPlan, checkFloorPlan, floorPlanEntities, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
+import { applyFloorPlan, checkFloorPlan, floorPlanEntities as planEntities, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
+import { collisionBodies } from '../src/content/collision-bodies';
 import { DUCT, ductRamps, wallHoles } from '../src/content/floor-plan-ducts';
 import { interpretDuct, setDuctHeight, setDuctLayout } from '../src/content/floor-plan-ops';
 import { floorPlanSchema, ROOM_SCHEMA_VERSION, type Entity, type FloorPlan } from '../src/content/room';
@@ -28,6 +29,19 @@ const overlap = (a: Entity, b: Entity) => {
   return [0, 1, 2].every(axis => Math.min(p.max[axis]!, q.max[axis]!) - Math.max(p.min[axis]!, q.min[axis]!) > 1e-6);
 };
 
+
+/**
+ * The plan's entities with each duct shell (PL-18: walls and roof of a side in one entity) split
+ * into its boxes, named as before: « Toit » (a shell thick) or « Paroi ».
+ */
+function floorPlanEntities(...args: Parameters<typeof planEntities>): Entity[] {
+  return planEntities(...args).flatMap(entity => (entity.label.startsWith('Coque') ? collisionBodies([entity]).map(body => {
+    const rest = { ...body } as Entity;
+    delete rest.colliders;
+    return { ...rest, label: `${Math.abs(body.size[1] - DUCT.shell) < 1e-6 ? 'Toit' : 'Paroi'}${entity.label.slice('Coque'.length)}` } as Entity;
+  }) : [entity]));
+}
+
 describe('conduits de ventilation (PL-10)', () => {
   it('schéma v63 : un plan v62 sans conduit migre sans changement', () => {
     expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(63);
@@ -45,8 +59,9 @@ describe('conduits de ventilation (PL-10)', () => {
     const entities = floorPlanEntities(plan);
     const duct = entities.filter(item => item.id.startsWith('plan-duct-c1-'));
     const walls = duct.filter(item => item.structure === 'wall');
-    // Two side walls and a roof on each side of the wall crossed.
+    // Two side walls and a roof on each side of the low passage crossed, in one shell (PL-18).
     expect(walls).toHaveLength(6);
+    expect(planEntities(plan).filter(item => item.id.startsWith('plan-duct-c1-') && item.structure === 'wall')).toHaveLength(1);
     const solid = entities.filter(item => item.solid && item.structure);
     for (const wall of walls) for (const other of solid.filter(item => item !== wall)) expect(overlap(wall, other), `${wall.id} / ${other.id}`).toBe(false);
     const zone = duct.find(item => item.mechanism?.type === 'zone')!;
@@ -421,7 +436,7 @@ describe('conduits qui montent et descendent (PL-14a)', () => {
     expect(result.plan.ducts[0]).toEqual({ id: 'conduit-1', points: [[-2, 1.5], [5, 1.5], [11.4, 1.5]], levels: [0, 0.5, 0] });
     expect(checkFloorPlan(result.plan)).toEqual([]);
     // The holes in the walls it crosses follow its height there: past its climb, from 0.5 m to 0.84 m.
-    expect([3, 7].map(line => wallHoles(result.plan.ducts, 'z', line, -2.5, 2.5))).toEqual([[{ from: 1.2, to: 1.8, bottom: 0.5, top: 0.84 }], [{ from: 1.2, to: 1.8, bottom: 0.5, top: 0.84 }]]);
+    expect([3, 7].map(line => wallHoles(result.plan.ducts, 'z', line, -2.5, 2.5))).toEqual([[{ from: 1.15, to: 1.85, bottom: 0.5, top: 0.89 }], [{ from: 1.15, to: 1.85, bottom: 0.5, top: 0.89 }]]);
   });
 
   it('monte au milieu d’un côté par des marches, redescend ; les parois suivent ; R-01 replié passe d’une salle à l’autre', () => {

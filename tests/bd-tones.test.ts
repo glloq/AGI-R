@@ -6,8 +6,9 @@ import { LowPolyRobot } from '../src/rendering/robot-lowpoly';
 import { SurfaceLibrary } from '../src/rendering/surfaces/library';
 
 const ANCHOR = 'vec3 totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;';
-const compile = (material: MeshStandardMaterial, fragmentShader = `#include <common>\nvoid main() {\n${ANCHOR}\n}`) => {
-  const shader = { uniforms: {} as Record<string, unknown>, vertexShader: '', fragmentShader };
+// The lines the other patches of the kit hang on (ink of the feet, rendering/ink-feet.ts) are there too.
+const compile = (material: MeshStandardMaterial, fragmentShader = `#include <common>\nvoid main() {\n${ANCHOR}\n#include <tonemapping_fragment>\n}`) => {
+  const shader = { uniforms: {} as Record<string, unknown>, vertexShader: '#include <common>\nvoid main() {\n#include <begin_vertex>\n}', fragmentShader };
   material.onBeforeCompile(shader as never, undefined as never);
   return shader;
 };

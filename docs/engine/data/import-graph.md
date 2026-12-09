@@ -2,8 +2,8 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 533 modules TypeScript, 128629 lignes.
-- Arêtes entre modules : 1664 statiques, 154 dynamiques (`import()`), 543 de types seuls (effacées au build).
+- 533 modules TypeScript, 128767 lignes.
+- Arêtes entre modules : 1665 statiques, 154 dynamiques (`import()`), 543 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
 
@@ -12,18 +12,18 @@ Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers so
 ```mermaid
 flowchart LR
   racine["(racine)<br/>2 modules · 89 lignes"]
-  apps["apps<br/>155 modules · 46356 lignes"]
+  apps["apps<br/>155 modules · 46368 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>166 modules · 33237 lignes"]
+  content["content<br/>166 modules · 33352 lignes"]
   core["core<br/>11 modules · 1166 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
-  rendering["rendering<br/>106 modules · 28063 lignes"]
+  rendering["rendering<br/>106 modules · 28074 lignes"]
   runtime["runtime<br/>58 modules · 14573 lignes"]
   racine -->|1 · 7 dyn.| apps
   racine -->|4 · 1 dyn.| loading
   apps -->|3| audio
-  apps -->|401 · 13 dyn. · 108 types| content
+  apps -->|402 · 13 dyn. · 108 types| content
   apps -->|13 · 1 types| core
   apps -->|15 · 3 types| geometry
   apps -->|13 · 36 dyn. · 6 types| loading
@@ -51,7 +51,7 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | (racine) | apps | 1 | 7 | 0 |
 | (racine) | loading | 4 | 1 | 0 |
 | apps | audio | 3 | 0 | 0 |
-| apps | content | 401 | 13 | 108 |
+| apps | content | 402 | 13 | 108 |
 | apps | core | 13 | 0 | 1 |
 | apps | geometry | 15 | 0 | 3 |
 | apps | loading | 13 | 36 | 6 |
@@ -75,12 +75,12 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 
 | Entrée | Fichier | Modules | Lignes | Atteint three |
 |---|---|---|---|---|
-| game | `game.ts` | 190 | 38140 | oui |
-| player | `apps/play.ts` | 191 | 40296 | oui |
-| lab | `apps/lab.ts` | 201 | 42547 | oui |
-| studio2d | `apps/studio.ts` | 80 | 18682 | oui |
-| benchmark | `apps/benchmark.ts` | 174 | 36762 | oui |
-| session | `apps/session.ts` | 170 | 36173 | oui |
+| game | `game.ts` | 190 | 38156 | oui |
+| player | `apps/play.ts` | 191 | 40410 | oui |
+| lab | `apps/lab.ts` | 201 | 42669 | oui |
+| studio2d | `apps/studio.ts` | 80 | 18695 | oui |
+| benchmark | `apps/benchmark.ts` | 174 | 36778 | oui |
+| session | `apps/session.ts` | 170 | 36189 | oui |
 | boot | `main.ts` | 6 | 408 | non |
 
 ## Modules les plus gros
@@ -96,16 +96,16 @@ Flèche pleine : imports statiques ; pointillée : seulement dynamiques ou de ty
 | `apps/sandbox-editor.ts` | 1646 | 35 | 1 |
 | `apps/animation-editor/index.ts` | 1596 | 32 | 1 |
 | `apps/object-panel.ts` | 1525 | 29 | 1 |
-| `content/room.ts` | 1382 | 18 | 53 |
+| `content/room.ts` | 1387 | 18 | 53 |
 | `runtime/terminal-engine.ts` | 1334 | 3 | 2 |
-| `apps/floor-plan-dialog.ts` | 1278 | 16 | 1 |
-| `content/floor-plan.ts` | 1267 | 5 | 14 |
+| `content/floor-plan.ts` | 1324 | 5 | 14 |
+| `apps/floor-plan-dialog.ts` | 1288 | 16 | 1 |
 | `apps/automation-editor/index.ts` | 1234 | 23 | 1 |
 | `apps/mesh-editor/viewport.ts` | 1192 | 12 | 1 |
 | `runtime/animation/engine.ts` | 980 | 3 | 2 |
+| `content/floor-plan-ducts.ts` | 937 | 1 | 6 |
 | `content/terminals.ts` | 934 | 5 | 21 |
 | `content/asset-kit.ts` | 924 | 0 | 30 |
-| `content/floor-plan-ducts.ts` | 903 | 1 | 6 |
 | `apps/mesh-editor/inspector.ts` | 901 | 10 | 1 |
 | `apps/animation-editor/gesture-pane.ts` | 877 | 18 | 1 |
 | `apps/mesh-editor/index.ts` | 865 | 25 | 1 |
