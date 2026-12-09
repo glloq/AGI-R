@@ -1,4 +1,5 @@
 import type { Room } from '../../content/room';
+import { ruleConversion } from '../../content/rule-conversion';
 import { deleteRule, editField, fieldBounds, retarget, retargets, type Retouch } from '../../content/wiring-edit';
 import { comparisonModes, ruleSentences, sentenceFields, wiringWarnings, type FieldKind, type Piece, type Sentence, type SentenceField, type SentenceGroup, type WiringWarning } from '../../content/wiring-reading';
 import { ruleGroupLabels, type RuleGroup } from '../../content/wiring-rules';
@@ -19,6 +20,8 @@ export interface RulesViewHost {
   commit(result: RetouchResult): boolean;
   /** Opens the stack of actions carried by this clip, to change its steps. */
   stack(clip: string): void;
+  /** Opens a reaction written by « Convertir en réaction » (docs/62, PM-3). */
+  reaction?(id: string): void;
 }
 export type RulesView = ReturnType<typeof mountRulesView>;
 
@@ -166,6 +169,20 @@ export function mountRulesView(root: HTMLElement, host: RulesViewHost) {
       stack.title = 'Changer les étapes de la suite, leur ordre, ses attentes, le nombre de tours';
       stack.onclick = () => host.stack(sentence.stack!);
       tools.append(stack);
+    }
+    // A rule that means an event (« et le garder », « en l'inversant », « pendant », a stack) becomes the reaction it meant (docs/62, PM-3).
+    const conversion = room ? ruleConversion(room, sentence.edge) : undefined;
+    if (conversion && !('refusal' in conversion)) {
+      const convert = element('button', 'Convertir en réaction');
+      convert.type = 'button';
+      convert.dataset.autoConvert = '';
+      convert.title = `Devient la réaction « ${conversion.reaction.label} » : ${conversion.reaction.when.length} déclencheur, ${conversion.reaction.do.length} action(s), écrite telle quelle et sans bloc en coulisses (Ctrl+Z pour revenir)`;
+      convert.onclick = () => {
+        const fresh = room ? ruleConversion(room, sentence.edge) : undefined;
+        if (!fresh) return;
+        if (apply('refusal' in fresh ? fresh : { room: fresh.room, text: fresh.text }) && !('refusal' in fresh)) host.reaction?.(fresh.reaction.id);
+      };
+      tools.append(convert);
     }
     tools.append(show, remove, done);
     form.append(when, ' : ', target, ...pieces(sentence.pieces.tail, sentence, shared), tools);

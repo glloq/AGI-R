@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 517,
- "lines": 126219,
+ "modules": 525,
+ "lines": 127515,
  "edges": {
-  "static": 1614,
-  "type": 520,
+  "static": 1647,
+  "type": 532,
   "dynamic": 152
  },
  "folders": [
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 151,
-   "lines": 45661
+   "modules": 155,
+   "lines": 46303
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 161,
-   "lines": 32272
+   "modules": 165,
+   "lines": 32928
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 103,
-   "lines": 27633
+   "lines": 27631
   },
   {
    "folder": "runtime",
@@ -79,8 +79,8 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 389,
-   "type": 103,
+   "static": 399,
+   "type": 108,
    "dynamic": 13
   },
   {
@@ -114,8 +114,8 @@
   {
    "from": "apps",
    "to": "runtime",
-   "static": 59,
-   "type": 27,
+   "static": 60,
+   "type": 28,
    "dynamic": 1
   },
   {
@@ -238,6 +238,12 @@
    "fanIn": 1
   },
   {
+   "file": "apps/automation-editor/reactions-panel.ts",
+   "lines": 1667,
+   "fanOut": 24,
+   "fanIn": 1
+  },
+  {
    "file": "apps/session.ts",
    "lines": 1658,
    "fanOut": 46,
@@ -245,20 +251,14 @@
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1644,
-   "fanOut": 34,
+   "lines": 1648,
+   "fanOut": 35,
    "fanIn": 1
   },
   {
    "file": "apps/animation-editor/index.ts",
    "lines": 1596,
    "fanOut": 32,
-   "fanIn": 1
-  },
-  {
-   "file": "apps/automation-editor/reactions-panel.ts",
-   "lines": 1550,
-   "fanOut": 20,
    "fanIn": 1
   },
   {
@@ -271,7 +271,7 @@
    "file": "content/room.ts",
    "lines": 1365,
    "fanOut": 18,
-   "fanIn": 52
+   "fanIn": 53
   },
   {
    "file": "runtime/terminal-engine.ts",
@@ -292,15 +292,15 @@
    "fanIn": 14
   },
   {
-   "file": "apps/mesh-editor/viewport.ts",
-   "lines": 1192,
-   "fanOut": 12,
+   "file": "apps/automation-editor/index.ts",
+   "lines": 1234,
+   "fanOut": 23,
    "fanIn": 1
   },
   {
-   "file": "apps/automation-editor/index.ts",
-   "lines": 1186,
-   "fanOut": 21,
+   "file": "apps/mesh-editor/viewport.ts",
+   "lines": 1192,
+   "fanOut": 12,
    "fanIn": 1
   },
   {
@@ -367,7 +367,7 @@
  "mostImported": [
   {
    "file": "content/room.ts",
-   "fanIn": 52
+   "fanIn": 53
   },
   {
    "file": "content/asset-kit.ts",
@@ -382,20 +382,20 @@
    "fanIn": 29
   },
   {
+   "file": "apps/icons.ts",
+   "fanIn": 27
+  },
+  {
    "file": "rendering/kit/parts.ts",
    "fanIn": 27
   },
   {
-   "file": "apps/icons.ts",
-   "fanIn": 26
+   "file": "content/reactions.ts",
+   "fanIn": 21
   },
   {
    "file": "content/terminals.ts",
    "fanIn": 21
-  },
-  {
-   "file": "content/reactions.ts",
-   "fanIn": 20
   },
   {
    "file": "content/surface-materials.ts",
@@ -969,8 +969,8 @@
    ]
   },
   "lab": {
-   "modules": 196,
-   "lines": 42996,
+   "modules": 197,
+   "lines": 43215,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1024,6 +1024,7 @@
     "content/floor-plan-ducts.ts",
     "content/floor-plan-preset-list.ts",
     "content/floor-plan.ts",
+    "content/hierarchy.ts",
     "content/image-library.ts",
     "content/lab-catalog.ts",
     "content/level-needs.ts",
@@ -2725,12 +2726,45 @@
      "kind": "static"
     },
     {
+     "to": "apps/automation-editor/view-menu.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/automation-editor/logic-index.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-logic.ts",
+     "kind": "type"
+    },
+    {
      "to": "apps/why-dialog.ts",
      "kind": "type"
     },
     {
      "to": "apps/why-dialog.ts",
      "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/automation-editor/logic-index.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/level-logic.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/icons.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/automation-editor/reaction-dom.ts",
+     "kind": "static"
     }
    ]
   },
@@ -2954,6 +2988,22 @@
      "kind": "static"
     },
     {
+     "to": "apps/automation-editor/state-link-card.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/state-links.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-logic.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/reaction-retarget.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/capability-catalog.ts",
      "kind": "static"
     },
@@ -2990,6 +3040,10 @@
     {
      "to": "content/room.ts",
      "kind": "type"
+    },
+    {
+     "to": "content/rule-conversion.ts",
+     "kind": "static"
     },
     {
      "to": "content/wiring-edit.ts",
@@ -3060,6 +3114,35 @@
    ]
   },
   {
+   "file": "apps/automation-editor/state-link-card.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/state-links.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/wiring-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/rule-conversion.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/wiring-reading.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/automation-editor/reaction-dom.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "apps/automation-editor/test-tools.ts",
    "imports": [
     {
@@ -3088,6 +3171,27 @@
     },
     {
      "to": "apps/signal-text.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/icons.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/automation-editor/view-menu.ts",
+   "imports": [
+    {
+     "to": "content/reaction-words.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/editor-pick.ts",
      "kind": "static"
     },
     {
@@ -5657,6 +5761,10 @@
      "kind": "static"
     },
     {
+     "to": "apps/view-aids-pref.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/room-edit.ts",
      "kind": "static"
     },
@@ -6906,22 +7014,23 @@
   },
   {
    "file": "apps/view-aids-pref.ts",
-   "imports": []
-  },
-  {
-   "file": "apps/view-aids.ts",
    "imports": [
     {
      "to": "content/hierarchy.ts",
      "kind": "static"
     },
     {
-     "to": "content/room-groups.ts",
-     "kind": "static"
-    },
-    {
      "to": "content/room.ts",
      "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "apps/view-aids.ts",
+   "imports": [
+    {
+     "to": "content/room-groups.ts",
+     "kind": "static"
     },
     {
      "to": "rendering/view.ts",
@@ -6965,8 +7074,25 @@
      "kind": "type"
     },
     {
+     "to": "apps/why-reactions.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/why.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/why-reactions.ts",
+   "imports": [
+    {
+     "to": "content/reaction-words.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
     }
    ]
   },
@@ -7953,6 +8079,31 @@
    ]
   },
   {
+   "file": "content/level-logic.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/reactions.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/reaction-words.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/wiring-reading.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/animation/usage.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "content/level-manifest.ts",
    "imports": [
     {
@@ -8521,6 +8672,19 @@
    ]
   },
   {
+   "file": "content/reaction-retarget.ts",
+   "imports": [
+    {
+     "to": "content/reactions.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/reaction-words.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "content/reaction-timeline.ts",
    "imports": [
     {
@@ -8968,6 +9132,39 @@
    "imports": []
   },
   {
+   "file": "content/rule-conversion.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/reactions.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/reaction-words.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/wiring-reading.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/wiring-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/wiring-stack.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/wiring-stack-write.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "content/sandbox-objectives.ts",
    "imports": [
     {
@@ -9036,6 +9233,31 @@
     {
      "to": "content/room.ts",
      "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/state-links.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/reaction-words.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/wiring-reading.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/wiring-rules.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
     }
    ]
   },
