@@ -9,7 +9,8 @@ test('Animer : composer un geste de R-01, le voir sur le robot, le jouer dans un
   await page.setViewportSize({ width: 1440, height: 900 });
   page.on('dialog', dialog => void dialog.accept());
   page.setDefaultTimeout(15_000);
-  await page.goto('./?page=sandbox');
+  // A room without animation, so that « Robot » offers a new one (the example map has its own).
+  await openTestRoom(page, fixtureRoom('salles/reveil'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
@@ -538,7 +539,8 @@ test('Animer : « Réagir » propose les humeurs de R-01 (v50) et l’aperçu de
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   page.setDefaultTimeout(15_000);
-  await page.goto('./?page=sandbox');
+  // A room without animation, so that « Robot » offers a new one (the example map has its own).
+  await openTestRoom(page, fixtureRoom('salles/reveil'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);

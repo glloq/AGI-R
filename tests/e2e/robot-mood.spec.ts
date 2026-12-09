@@ -175,6 +175,8 @@ test('entrée dans le noir (T10) : lampe éteinte, R-01 quitte la lumière du la
     await openTestRoom(page, fixtureRoom('salles/lighting'), { start: 'sandbox' });
     await expect(canvas).toHaveAttribute('data-robot-position', /,/);
     await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 5_000 });
+    // Each drive starts its own record (the room is reloaded in the same page).
+    await page.evaluate(() => { (window as unknown as { moodsSeen: string[] }).moodsSeen.length = 0; });
     await canvas.focus();
     if (lamp) {
       await page.keyboard.press('f');
