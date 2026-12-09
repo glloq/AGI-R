@@ -2,6 +2,13 @@
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, goTo, openTestRoom, stationFrame, untilPlayable } from './helpers';
 
+/**
+ * A mood ends on the first frame drawn after its time. Normal draws the image of Qualité
+ * (ADR 0149): the software rendering of the CI runners (2 cores, SwiftShader) draws those frames
+ * several times slower than a workstation, as playwright.config.ts already allows for.
+ */
+const within = (ms: number) => ({ timeout: process.env.CI ? ms * 3 : ms });
+
 test('vertige au bord après le délai du niveau, sans bouger le robot ; une touche l’arrête', async ({ page }) => {
   test.setTimeout(90_000);
   await openTestRoom(page, fixtureRoom('salles/humeurs'), { start: 'sandbox' });
@@ -11,14 +18,14 @@ test('vertige au bord après le délai du niveau, sans bouger le robot ; une tou
   const position = await canvas.getAttribute('data-robot-position');
   // Nothing touched for the level's 10 s: vertigo at the edge of the crate, then the edge pose.
   await expect(canvas).toHaveAttribute('data-robot-mood', /^(vertigo|edge)$/, { timeout: 20_000 });
-  await expect(canvas).toHaveAttribute('data-robot-mood', 'edge', { timeout: 5_000 });
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'edge', within(5_000));
   // A held pose: no frame is drawn while it lasts.
   await expect(canvas).toHaveAttribute('data-render-state', 'idle');
   // The world never moved: no braking, no step back.
   expect(await canvas.getAttribute('data-robot-position')).toBe(position);
   await canvas.focus();
   await page.keyboard.press('Shift');
-  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 2_000 });
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', within(2_000));
   await expect(canvas).toHaveAttribute('data-render-state', 'idle');
 });
 
@@ -40,7 +47,7 @@ test('animations réduites : ni attente ni vertige ; une mauvaise réponse fait 
   await terminal.getByLabel('Réponse').fill('rouge');
   await terminal.getByRole('button', { name: 'Valider' }).click();
   await expect(canvas).toHaveAttribute('data-robot-mood', 'wrong');
-  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', within(3_000));
   await terminal.getByLabel('Réponse').fill('vert');
   await terminal.getByRole('button', { name: 'Valider' }).click();
   await expect(canvas).toHaveAttribute('data-robot-mood', 'answer');
@@ -90,11 +97,11 @@ test('découragement (E3) : trois mauvaises réponses en moins d’une minute, p
     // The « wrong » reaction ends before the next answer. The robot may then notice the terminal
     // within reach for the first time (B1) when it had no still moment before the terminal opened
     // (slow software rendering): that reaction is not the one checked here.
-    if (attempt < 3) await expect(canvas).not.toHaveAttribute('data-robot-mood', 'wrong', { timeout: 3_000 });
+    if (attempt < 3) await expect(canvas).not.toHaveAttribute('data-robot-mood', 'wrong', within(3_000));
   }
   // The third failure shown, the discouragement follows, then the robot is itself again.
-  await expect(canvas).toHaveAttribute('data-robot-mood', 'discouraged', { timeout: 3_000 });
-  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 4_000 });
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'discouraged', within(3_000));
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', within(4_000));
 });
 
 test('choc (T6) : lancé à reculons contre un mur, le robot bascule et secoue la tête ; il ne recommence pas en poussant', async ({ page }) => {
@@ -134,7 +141,7 @@ test('effort (T7) : en poussant la caisse, R-01 se penche et tremble ; lâchée,
   } finally {
     await page.keyboard.up('w');
   }
-  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', within(3_000));
 });
 
 test('démarrage (B3) à l’arrivée dans la salle, puis « hors de portée » (E5) quand E ne trouve rien', async ({ page }) => {
@@ -152,11 +159,11 @@ test('démarrage (B3) à l’arrivée dans la salle, puis « hors de portée » 
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect.poll(moods).toContain('boot');
-  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', within(3_000));
   await canvas.focus();
   await page.keyboard.press('e');
   await expect.poll(moods).toContain('reach');
-  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', within(3_000));
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -174,7 +181,7 @@ test('entrée dans le noir (T10) : lampe éteinte, R-01 quitte la lumière du la
   const drive = async (lamp: boolean) => {
     await openTestRoom(page, fixtureRoom('salles/lighting'), { start: 'sandbox' });
     await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-    await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 5_000 });
+    await expect(canvas).toHaveAttribute('data-robot-mood', 'none', within(5_000));
     // Each drive starts its own record (the room is reloaded in the same page).
     await page.evaluate(() => { (window as unknown as { moodsSeen: string[] }).moodsSeen.length = 0; });
     await canvas.focus();
@@ -192,7 +199,7 @@ test('entrée dans le noir (T10) : lampe éteinte, R-01 quitte la lumière du la
   } finally {
     await page.keyboard.up('w');
   }
-  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', within(3_000));
   await drive(true);
   await page.keyboard.up('w');
   // It did drive into the dark part of the room.

@@ -32,7 +32,8 @@ export const BODY_BUDGET: Readonly<Record<LightProfile, number>> = { eco: 5, nor
 /** Worst case of docs/03 with the projector's reserved spots (ADR 0045 § 1). */
 export const WORST_CASE: Readonly<Record<LightProfile, { lights: number; shadowMaps: number }>> = {
   eco: { lights: 5, shadowMaps: 5 },
-  normal: { lights: 6, shadowMaps: 5 },
+  // Normal draws the image of Qualité at 20 frames a second (ADR 0149, docs/61 § GR-2).
+  normal: { lights: 9, shadowMaps: 6 },
   fluid: { lights: 9, shadowMaps: 6 },
 };
 

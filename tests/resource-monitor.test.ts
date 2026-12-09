@@ -155,9 +155,12 @@ describe('analyse du niveau', () => {
     const room = office([light('fixe', -6, -3, 'point', false), light('deco', -6, -3.5, 'point', true), light('indice', -6, -4, 'spot', true)]);
     const report = analyzeLevel({ room });
     const bureau = report.rooms.find(item => item.id === 'bureau-1')!;
-    // Les lampes du plan de bureau sont des lampes sans ombre : éclairage fixe.
-    expect(metric(bureau, 'gpu.fixed-lights').contributors.map(item => item.id)).toContain('fixe');
-    expect(metric(bureau, 'gpu.lights').contributors.map(item => item.id).sort()).toEqual(['deco', 'indice', 'robot']);
+    // Low Spec joue en Normal, qui dessine l'image de Qualité (ADR 0149) : la lampe sans ombre est par pixel.
+    expect(metric(bureau, 'gpu.lights').contributors.map(item => item.id)).toContain('fixe');
+    // Ultra Low joue en Éco : les lampes sans ombre passent par l'éclairage fixe.
+    const ecoBureau = analyzeLevel({ room, profile: 'ultra-low' }).rooms.find(item => item.id === 'bureau-1')!;
+    expect(metric(ecoBureau, 'gpu.fixed-lights').contributors.map(item => item.id)).toContain('fixe');
+    expect(metric(ecoBureau, 'gpu.lights').contributors.map(item => item.id).sort()).toEqual(['deco', 'indice', 'robot']);
     expect(metric(bureau, 'gpu.decorative-shadows').value).toBe(1);
     expect(metric(bureau, 'gpu.gameplay-shadows').value).toBe(1);
     // Ultra Low n’autorise aucune ombre décorative : 1 ombre → 200 %, sans division par zéro.
