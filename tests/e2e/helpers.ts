@@ -501,6 +501,8 @@ export async function openTestRoom(page: Page, room: { readonly title: string } 
   } else if (!edit) {
     await switchMode(page);
     await until(placed);
+    // The keys drive R-01 at once, as after a direct link.
+    await page.locator('canvas[data-robot-model]').focus();
   }
 }
 
