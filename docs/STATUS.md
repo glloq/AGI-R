@@ -1,5 +1,14 @@
 # État du prototype AGI-R
 
+## Barre de la vue 3D : aides de la vue en haut (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. Demande de greg du 2026-12-09 (lot C2, [docs/58](58-onglet-construire.md)).
+
+- Les aides de la vue quittent la colonne d'outils pour la barre au-dessus de la vue, de gauche à droite : pivot de la caméra (actif), caméra au sol ou libre | lumière de travail (active) | plafonds masqués (actif), murs devant la caméra coupés (actif), pièce seule | grille et rotation, puis les actions sur la sélection.
+- Grille et rotation : une icône au lieu du mot, pour tenir dans la barre.
+- Les plafonds sont masqués dès l'ouverture d'une salle. Le choix « montrés » ou « masqués » est gardé dans le navigateur pour la salle suivante.
+- Tests : `tests/e2e/construire-vue.spec.ts` (ordre, états par défaut), `agir-studio.spec.ts` (plafonds déjà masqués), tests voisins de la barre (Animer, tracés, lignes au sol, catalogue).
+
 ## Retour de greg sur les tracés (2026-12-09)
 
 Branche `claude/project-thread-hg0dmk`. [docs/60 § 6 et § 8](60-traces-points-3d-et-generations.md).

@@ -861,7 +861,8 @@ test('lampes et murs : le plafonnier d’une pièce n’éclaire pas la pièce v
   await expect(canvas).toHaveAttribute('data-room-mask', /^[1-9]\d*$/);
   // Seen from above, ceilings hidden: the west half is lit, the east half stays in the dark.
   await page.getByRole('tab', { name: 'Arborescence' }).click();
-  await page.getByRole('button', { name: 'Masquer les plafonds' }).click();
+  // Ceilings are hidden from the start in the editor (2026-12-09).
+  await expect(page.getByRole('button', { name: 'Masquer les plafonds' })).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-view="plan"]').click();
   await page.waitForTimeout(1500);
   const west = await bandLuminance(page, { x0: 0.25, x1: 0.45, y0: 0.4, y1: 0.6 });

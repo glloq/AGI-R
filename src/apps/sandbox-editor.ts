@@ -11,7 +11,8 @@ import { createPiece } from '../content/pieces';
 import { entityKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
 import { structureChange } from '../content/floor-plan';
-import { icon } from './icons';
+import { icon, iconSvg } from './icons';
+import { ceilingsOf, viewAids } from './view-aids-pref';
 import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content/room-edit';
 import { worldBox } from '../content/collision-bodies';
 import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
@@ -46,12 +47,13 @@ const stepName = (metres: number) => metres === 0 ? 'Libre' : metres >= 1 ? `${m
  * selection, greyed out while nothing is selected. Keyboard: Ctrl+C, Ctrl+V, Suppr, K, Maj+K,
  * Ctrl+H, Alt+H; also R (turn), F (frame the selection), I (isolate), L (not pickable).
  */
+const GRID_ICON = '<path d="M4 4h16v16H4z"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16" opacity=".6"/>';
 const topBarMarkup = `
   <button class="has-icon" type="button" data-edit-pivot aria-label="Pivot de la caméra" aria-pressed="true" title="Repère de rotation de la caméra : montré pendant que la caméra bouge (encore un clic pour ne plus le montrer)">${icon('pivot')}</button>
   <span class="editor-topbar-sep" aria-hidden="true"></span>
-  <label class="editor-setting" title="Pas de la grille : déplacements, flèches, échelle et poses depuis le catalogue">Grille
+  <label class="editor-setting" title="Pas de la grille : déplacements, flèches, échelle et poses depuis le catalogue">${iconSvg(GRID_ICON)}
     <select data-edit-snap aria-label="Grille">${SNAPS.map(step => `<option value="${step}"${step === DEFAULT_SNAP ? ' selected' : ''}>${stepName(step)}</option>`).join('')}</select></label>
-  <label class="editor-setting" title="Pas de rotation de l’anneau vertical et de R : décor, mobilier et blocs tournent librement ; les mécanismes par quarts de tour">Rotation
+  <label class="editor-setting" title="Pas de rotation de l’anneau vertical et de R : décor, mobilier et blocs tournent librement ; les mécanismes par quarts de tour">${icon('rotate')}
     <select data-edit-turn aria-label="Rotation">${TURNS.map(step => `<option value="${step}"${step === DEFAULT_TURN ? ' selected' : ''}>${step}°</option>`).join('')}</select></label>
   <span class="editor-topbar-sep" aria-hidden="true"></span>
   <button class="has-icon" type="button" data-edit-copy aria-label="Copier" title="Copier la sélection et ce qui lui est lié (Ctrl+C)">${icon('copy')}</button>
@@ -946,6 +948,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Backstage logic blocks are not part of the picture: hidden until the author asks for them
     // (eye of the scene tree, « Tout montrer »).
     for (const item of room.entities) if (item.backstage) hidden.add(item.id);
+    // Ceilings hidden from the start unless the author chose to see them (greg, 2026-12-09).
+    if (viewAids().ceilings) for (const id of ceilingsOf(room.entities)) hidden.add(id);
     applyVisibility();
     unlocked.clear();
     locked.clear();
