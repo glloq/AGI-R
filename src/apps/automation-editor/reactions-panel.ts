@@ -26,6 +26,8 @@ import type { AnimationEngine, CameraPose } from '../../runtime/animation/engine
 import { ReactionPosing } from './reaction-posing';
 import { motionCard, motionUsers, refineInAnimer, saveAsMotion, simplifyPlay } from './saved-motions';
 import { timelineView } from './reaction-timeline-view';
+import { stateLinkCard, stateLinkRows, type StateLinkHost } from './state-link-card';
+import { linkTargets, type LinkDraft } from '../../content/state-links';
 import { capabilityCatalog } from '../../content/capability-catalog';
 import { capabilityOpLabels, capabilityOps } from '../../content/level-settings';
 
@@ -58,13 +60,15 @@ export interface ReactionsPanelHost {
   preview?(engine: AnimationEngine | undefined): void;
   /** Looks through a camera in the edit view; undefined: the editor's own view. */
   camera?(pose: CameraPose | undefined): void;
+  /** Opens a rule of the wiring in « Câblage avancé » (a state link, docs/61 PM-2). */
+  openRule?(edge: { readonly to: string; readonly input: string }): void;
 }
 
 type ListKey = 'steps' | 'then' | 'else';
 /** Where a list of actions is in a reaction: the top list, or inside « Répéter » / « Si ». */
 type ListPath = readonly (number | ListKey)[];
-type Chosen = { readonly kind: 'reaction' | 'memory' | 'motion'; readonly id: string } | undefined;
-type Tab = 'reactions' | 'memories' | 'motions';
+type Chosen = { readonly kind: 'reaction' | 'memory' | 'motion' | 'link'; readonly id: string } | undefined;
+type Tab = 'reactions' | 'memories' | 'links' | 'motions';
 
 const triggerIcons: Readonly<Record<TriggerFamily, IconName>> = { object: 'hand', memory: 'memory', clip: 'film', message: 'send', time: 'clock', level: 'flag', terminal: 'terminal' };
 const stepIcons: Readonly<Record<StepFamily, IconName>> = { object: 'hand', motion: 'move', camera: 'camera', robot: 'robot', time: 'clock', memory: 'memory', clip: 'film', sound: 'sound', say: 'message', send: 'send', terminal: 'terminal', control: 'branch' };
@@ -155,12 +159,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       <div class="rx-tabs" role="tablist" aria-label="Contenu de la liste">
         <button type="button" role="tab" data-rx-tab="reactions" aria-selected="true">Réactions <b data-rx-count="reactions"></b></button>
         <button type="button" role="tab" data-rx-tab="memories" aria-selected="false">Mémoires <b data-rx-count="memories"></b></button>
+        <button type="button" role="tab" data-rx-tab="links" aria-selected="false" title="Liens d’état : un objet suit l’état d’un autre, tant qu’il dure (« la porte est ouverte tant que la plaque est pressée »)">Liens d’état <b data-rx-count="links"></b></button>
         <button type="button" role="tab" data-rx-tab="motions" aria-selected="false" title="Mouvements enregistrés : un geste écrit une fois, rejoué sur n’importe quel objet">Mouvements <b data-rx-count="motions"></b></button>
       </div>
       <input type="search" data-rx-find placeholder="Chercher…" aria-label="Chercher une réaction ou une mémoire">
       <div class="rx-selection" data-rx-selection hidden></div>
       <div class="rx-list" data-rx-list role="list" aria-label="Réactions"></div>
       <div class="rx-list" data-rx-memories role="list" aria-label="Mémoires" hidden></div>
+      <div class="rx-list" data-rx-links role="list" aria-label="Liens d’état" hidden></div>
       <div class="rx-list" data-rx-motions role="list" aria-label="Mouvements enregistrés" hidden></div>
       <details class="rx-warnings" data-rx-warnings open hidden><summary></summary><div data-rx-warning-list></div></details>
     </aside>
@@ -174,6 +180,26 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   const list = q('[data-rx-list]');
   const memoriesBox = q('[data-rx-memories]');
   const motionsBox = q('[data-rx-motions]');
+  const linksBox = q('[data-rx-links]');
+  /** The state link being written (docs/61, PM-2): kept across redraws of the card. */
+  let linkDraft: LinkDraft = { target: '', conditions: [] };
+  const linkHost: StateLinkHost = {
+    room: () => room,
+    editing: () => editing(),
+    selected: () => host.selected(),
+    commit: (candidate, what) => save(candidate, what),
+    report: text => host.report(text),
+    ...(host.openRule ? { openRule: host.openRule } : {}),
+    choose: key => {
+      if (key === 'new') {
+        // The object selected in the view, when a link can command it, is the first guess.
+        const selected = host.selected();
+        const target = room && selected ? linkTargets(room).find(item => item.entity === selected) : undefined;
+        linkDraft = { target: target?.key ?? '', conditions: [] };
+      }
+      choose(key === undefined ? undefined : { kind: 'link', id: key });
+    },
+  };
   const card = q('[data-rx-card]');
   const models = q('[data-rx-models]');
   const find = q<HTMLInputElement>('[data-rx-find]');
@@ -331,7 +357,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     issue = '';
     pipette = undefined;
     picker = undefined;
-    if (next) showTab(next.kind === 'memory' ? 'memories' : next.kind === 'motion' ? 'motions' : 'reactions');
+    if (next) showTab(next.kind === 'memory' ? 'memories' : next.kind === 'motion' ? 'motions' : next.kind === 'link' ? 'links' : 'reactions');
     take();
     renderList();
     renderCard();
@@ -370,6 +396,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     list.hidden = next !== 'reactions';
     memoriesBox.hidden = next !== 'memories';
     motionsBox.hidden = next !== 'motions';
+    linksBox.hidden = next !== 'links';
   }
 
   // ---- Creating ----------------------------------------------------------------------------------
@@ -1032,6 +1059,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         },
         open: id => choose({ kind: 'reaction', id }),
       }));
+    } else if (chosen?.kind === 'link') {
+      card.append(stateLinkCard(chosen.id, linkDraft, next => { linkDraft = next; renderCard(); }, linkHost));
     } else if (chosen?.kind === 'memory' && draftMemory) card.append(memoryCard(draftMemory));
     else if (chosen?.kind === 'reaction' && draft) card.append(reactionCard(draft));
     else card.append(emptyCard());
@@ -1332,6 +1361,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       motionsBox.append(el('div', { class: 'rx-item', role: 'listitem' }, row));
     }
     if (!room.motions?.length) motionsBox.append(el('p', { class: 'rx-hint', text: 'Un mouvement enregistré se rejoue sur n’importe quel objet, depuis là où il est. Sur une action Mouvement d’une fiche : « Enregistrer comme mouvement ».' }));
+    linksBox.replaceChildren(...stateLinkRows(room, chosen?.kind === 'link' ? chosen.id : undefined, find.value, linkHost));
+    q('[data-rx-count="links"]').textContent = String(linksBox.querySelectorAll('[data-rx-link]').length);
     q('[data-rx-count="motions"]').textContent = String(room.motions?.length ?? 0);
     q('[data-rx-count="reactions"]').textContent = String(reactions().length);
     q('[data-rx-count="memories"]').textContent = String(memories().length);
@@ -1542,6 +1573,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     release() { posing.stop(true); posing.show(false); },
     /** Opens the card of a reaction (from elsewhere: an inspector, a sentence). */
     open(id: string) { if (reactions().some(item => item.id === id)) choose({ kind: 'reaction', id }); },
+    /** Opens the card of a memory (from « Logique du niveau »). */
+    openMemory(id: string) { if (memories().some(item => item.id === id)) choose({ kind: 'memory', id }); },
     /** Starts a new reaction from the object selected: started by it, or commanding it. */
     create: (mode?: 'when' | 'do') => newReaction(mode),
   };

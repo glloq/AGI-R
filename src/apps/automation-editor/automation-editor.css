@@ -510,3 +510,48 @@
 .rx-bar[data-dragging] .rx-key-mark { transition: none; }
 .rx-bar-edge { position: absolute; top: 0; right: 0; width: 6px; height: 100%; border-radius: 0 3px 3px 0; cursor: ew-resize; background: color-mix(in srgb, var(--bar) 60%, transparent); }
 .rx-playhead { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid #ff5a5a; pointer-events: none; }
+
+/* « Logique du niveau » (docs/61, PM-1): the left panel of « Automatiser ». */
+.logic-index { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; padding-right: 2px; }
+.logic-index[hidden] { display: none; }
+.logic-head { display: flex; flex-direction: column; gap: 6px; }
+.logic-title { margin: 0; }
+.logic-title small { color: var(--muted); }
+.logic-help { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.35; }
+.logic-head input[type="search"] { width: 100%; }
+.logic-only { display: flex; align-items: center; gap: 6px; font-size: .85rem; }
+.logic-only[hidden] { display: none; }
+.logic-summary { border: 1px solid #4b5d47; border-radius: 8px; padding: 6px 8px; background: #17241c; display: flex; flex-direction: column; gap: 4px; }
+.logic-summary[hidden] { display: none; }
+.logic-summary-title { margin: 0; font-weight: 600; color: #f0d6a5; }
+.logic-summary-head { margin: 4px 0 0; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.logic-new { display: flex; flex-wrap: wrap; gap: 4px; }
+.logic-warnings { border: 1px solid #6b5a2a; border-radius: 8px; padding: 4px 8px; background: #2a2414; }
+.logic-warnings[hidden] { display: none; }
+.logic-warnings summary { cursor: pointer; color: #f0d070; font-size: .88rem; }
+.logic-warning { display: block; width: 100%; text-align: left; margin: 4px 0; padding: 4px 6px; background: none; border: 0; border-left: 2px solid #f0d070; color: inherit; font: inherit; font-size: .82rem; line-height: 1.3; cursor: pointer; }
+.logic-warning:hover, .logic-warning:focus-visible { background: #3a3220; }
+.logic-sections { display: flex; flex-direction: column; gap: 4px; }
+.logic-section summary { cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 4px 0; }
+.logic-section summary small { margin-left: auto; }
+.logic-section summary .rx-ico { width: 18px; height: 18px; }
+.logic-line { display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left; padding: 5px 6px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.logic-line:hover, .logic-line:focus-visible { background: #1f3340; }
+.logic-line[data-off] { opacity: .6; }
+.logic-line-text { display: flex; flex-direction: column; min-width: 0; }
+.logic-line-label { font-size: .9rem; overflow-wrap: anywhere; }
+.logic-line small { color: var(--muted); font-size: .78rem; line-height: 1.3; overflow-wrap: anywhere; }
+.logic-empty { color: var(--muted); font-size: .85rem; margin: 4px 0; }
+.rx-ico[data-family="reaction"] { color: #f0b45a; }
+.rx-ico[data-family="rule"] { color: #9fd0ff; }
+.rx-ico[data-family="animation"] { color: #ffa98c; }
+.rx-ico[data-family="objective"] { color: #7be09b; }
+
+/* « Liens d'état » (docs/61, PM-2): a state link written as « … tant que … ». */
+.rx-link-card { display: flex; flex-direction: column; gap: 8px; }
+.rx-link-card h4 { display: flex; align-items: center; gap: 6px; margin: 0; }
+.rx-link-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rx-link-word { min-width: 64px; font-weight: 600; color: #9fd0ff; }
+.rx-link-sentence { font-size: 1rem; margin: 0; }
+.rx-link-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.rx-link-remove { padding: 2px 8px; }

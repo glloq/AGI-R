@@ -4,6 +4,17 @@ Date : 2026-12-04. Pour qui : la personne qui construit une salle dans le Studio
 
 L'atelier montre **ce qui déclenche quoi** dans la salle, en un seul dessin, et permet de le changer. Il n'ajoute rien à la salle que vous ne pouviez déjà écrire dans l'inspecteur : ce sont les mêmes liaisons, vues d'ensemble.
 
+## Logique du niveau : tout ce qui programme le niveau, en une liste
+
+Dans « Automatiser », la colonne de gauche s'ouvre sur l'onglet **Logique** ([docs/61](61-mecanismes-faciles-a-programmer.md), lot PM-1) ; l'arborescence reste à un clic, et l'atelier retient l'onglet choisi. La liste réunit ce que les ateliers ont écrit : **réactions**, **liens d'état** (le câblage), **animations** (ce qu'elles bougent, ce qui les lance), **terminal** (ce qu'il écrit et envoie), **mémoires** (écrites par, lues par), **messages** (envoyés par, reçus par) et **objectifs**. Un clic ouvre la ligne là où elle se modifie : la fiche dans « Réactions », la règle dans « Câblage avancé », l'animation dans « Animer », la page « Terminaux », les objectifs des réglages du niveau.
+
+- **Un objet choisi dans la vue** : en tête, « Le commandent », « Il déclenche », « Le lisent », et la liste ne garde que ce qui le nomme (avec les mémoires et messages en jeu). Décochez « Seulement… » pour revoir tout. Un objet que rien ne programme propose « + Quand il est actionné… » et « + Le commander… ».
+- **À vérifier** : ce qui ne se voit qu'entre ateliers — un message envoyé que rien n'attend (ou l'inverse), une mémoire écrite que rien ne lit (ou lue que rien n'écrit), une animation de mécanisme que rien ne lance, un objet commandé à la fois par un fil et par une animation.
+
+## Liens d'état : « … tant que … »
+
+Une réaction **fait** quelque chose à un instant, et ce qu'elle fait reste fait. Un **lien d'état** dure : « Ouvrir « Porte », tant que « Plaque » est actif » — quand la plaque se relâche, la porte se referme. Onglet **Liens d'état** de la liste (à côté de Mémoires), puis **+ Lien d'état** : choisissez ce qui est commandé, puis après « tant que » ce qu'il suit (un objet, actif ou inactif ; un nombre, tel quel ou comparé à une valeur ; l'état d'une animation). « + condition » en ajoute jusqu'à trois, toutes ou au moins une. Le lien est un fil du circuit, posé comme le ferait le graphe : il apparaît aussi dans « Câblage avancé » et dans « Règles », où se règlent les détails (pendant N s, et le garder…). Une entrée commandée par une réaction n'est pas offerte : une entrée a un seul maître.
+
 ## Réactions : « Quand… seulement si… faire… »
 
 L'atelier s'ouvre sur l'onglet **Réactions** ([docs/45](45-audit-et-refonte-automatiser.md), [ADR 0078](adr/0078-les-reactions-sont-stockees-et-jouees.md)). Une réaction dit **ce qui se passe** : *quand* quelque chose arrive, *seulement si* c'est le moment, *faire* une liste d'actions, dans l'ordre. Elle est enregistrée telle que vous l'écrivez : aucun bloc caché n'est posé dans la salle. Le graphe des fils reste dans l'onglet **Câblage avancé** (la suite de ce guide). Une salle qui n'a encore que des fils s'ouvre sur lui, tant que vous n'avez pas choisi un onglet ; l'atelier retient ensuite votre choix.

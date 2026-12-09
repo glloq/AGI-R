@@ -186,6 +186,9 @@ export function mountLabEditing(lab: LabEditingHost) {
         await mode.setOn(true);
         if (clip !== undefined) mode.open(clip);
       })(),
+      // « Logique du niveau » (docs/61): a terminal opens in « Terminaux », the objectives in the level's settings.
+      terminal: entity => void terminalsMode().then(page => page?.open(entity)),
+      objectives: () => void openLevel('objectives'),
     }));
     automation = await automationLoading;
     if (disposed) {

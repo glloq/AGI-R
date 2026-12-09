@@ -1,0 +1,141 @@
+import type { Room } from '../../content/room';
+import { filterLogic, levelLogic, logicRoleWords, objectLogic, type LevelLogic, type LogicLine, type LogicOpen, type LogicSystem } from '../../content/level-logic';
+import type { IconName } from '../icons';
+import { button, el, glyph } from './reaction-dom';
+
+/** What the page « Logique » needs from the atelier: the room, the selection, and where a line opens. */
+export interface LogicIndexHost {
+  room(): Room | undefined;
+  selected(): string | undefined;
+  open(target: LogicOpen): void;
+  /** A new reaction from the object selected: started by it, or commanding it. */
+  create(mode: 'when' | 'do'): void;
+}
+
+const systemIcons: Readonly<Record<LogicSystem, IconName>> = {
+  reaction: 'bolt', rule: 'chain', animation: 'film', terminal: 'terminal', memory: 'memory', message: 'message', objective: 'flag',
+};
+const systemHelp: Readonly<Record<LogicSystem, string>> = {
+  reaction: 'Quand un événement : faire des actions. Écrites dans « Réactions ».',
+  rule: 'Tant qu’un état dure : un autre état. Le circuit des fils, dans « Câblage avancé ».',
+  animation: 'Écrites dans « Animer » : ce qu’elles bougent, et ce qui les lance.',
+  terminal: 'Le programme du terminal du niveau, dans « Terminaux » : ce qu’il écrit et envoie.',
+  memory: 'Les valeurs que réactions, terminal et objectifs se partagent.',
+  message: 'Les signaux nommés : qui les envoie, qui les attend.',
+  objective: 'Ce que le niveau attend du joueur (Réglages du niveau).',
+};
+const openWords: Readonly<Record<LogicOpen['at'], string>> = {
+  reaction: 'Ouvrir la fiche dans « Réactions »', memory: 'Ouvrir la fiche de la mémoire', rule: 'Ouvrir la règle dans « Câblage avancé »',
+  animation: 'Ouvrir l’animation dans « Animer »', terminal: 'Ouvrir le terminal dans « Terminaux »', objectives: 'Ouvrir les objectifs du niveau',
+};
+
+/**
+ * Page « Logique » of the left panel in « Automatiser » (docs/61, lot PM-1): everything that
+ * programs the level, whatever atelier wrote it, in one list; filtered on the object selected in
+ * the view (« qu'est-ce qui le commande ? »), with the checks only seen across ateliers. Read only:
+ * each line opens where it is edited.
+ */
+export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal: AbortSignal) {
+  root.classList.add('logic-index');
+  const search = el('input', { type: 'search', placeholder: 'Chercher…', 'aria-label': 'Chercher dans la logique du niveau', 'data-logic-search': '' });
+  const only = el('input', { type: 'checkbox', 'data-logic-only': '' });
+  only.checked = true;
+  const onlyLabel = el('label', { class: 'logic-only', 'data-logic-only-label': '' }, only, el('span', { 'data-logic-only-name': '' }));
+  const head = el('div', { class: 'logic-head' },
+    el('p', { class: 'logic-title' }, el('strong', { text: 'Logique du niveau' }), ' ', el('small', { 'data-logic-total': '' })),
+    el('p', { class: 'logic-help', text: 'Tout ce qui programme le niveau, quel que soit l’atelier qui l’a écrit. Un clic ouvre la ligne là où elle se modifie.' }),
+    search, onlyLabel);
+  const summary = el('div', { class: 'logic-summary', 'data-logic-summary': '', 'aria-live': 'polite' });
+  const warnings = el('details', { class: 'logic-warnings', 'data-logic-warnings': '' });
+  const list = el('div', { class: 'logic-sections', 'data-logic-sections': '' });
+  root.replaceChildren(head, summary, warnings, list);
+
+  let room: Room | undefined;
+  let logic: LevelLogic | undefined;
+  let selected: string | undefined;
+  /** Sections folded by the author, kept while the atelier is open. */
+  const folded = new Set<LogicSystem>();
+  const name = (id: string) => room?.entities.find(entity => entity.id === id)?.label ?? id;
+
+  const lineButton = (line: LogicLine, context?: string) => {
+    const node = button('', { class: 'logic-line', 'data-logic-line': `${line.system}:${line.key}`, title: openWords[line.open.at] }, () => host.open(line.open));
+    node.append(glyph(systemIcons[line.system], line.system),
+      el('span', { class: 'logic-line-text' },
+        el('span', { class: 'logic-line-label', text: `${line.system === 'reaction' && line.group ? `${line.group} · ` : ''}${line.label}${line.off ? ' (désactivée)' : ''}` }),
+        el('small', { text: context ?? line.detail })));
+    if (line.off) node.dataset.off = '';
+    return node;
+  };
+
+  function renderSummary() {
+    summary.replaceChildren();
+    summary.hidden = true;
+    if (!logic || selected === undefined || !only.checked) return;
+    const mine = objectLogic(logic, selected);
+    const rows: [string, readonly LogicLine[], string][] = [
+      ['Le commandent', mine.commanded, 'commands'], ['Il déclenche', mine.starts, 'listens'], ['Le lisent', mine.read, 'reads'],
+    ];
+    summary.hidden = false;
+    summary.append(el('p', { class: 'logic-summary-title', text: `« ${name(selected)} »` }));
+    if (!mine.commanded.length && !mine.starts.length && !mine.read.length) {
+      summary.append(el('p', { class: 'logic-help', text: 'Rien ne programme encore cet objet.' }),
+        el('div', { class: 'logic-new' },
+          button('+ Quand il est actionné…', { 'data-logic-new': 'when', title: 'Nouvelle réaction déclenchée par cet objet' }, () => host.create('when')),
+          button('+ Le commander…', { 'data-logic-new': 'do', title: 'Nouvelle réaction qui commande cet objet' }, () => host.create('do'))));
+      return;
+    }
+    for (const [title, lines, role] of rows) {
+      if (!lines.length) continue;
+      const group = el('div', { class: 'logic-summary-row', 'data-logic-role': role });
+      group.append(el('p', { class: 'logic-summary-head', text: `${title} (${lines.length})` }), ...lines.map(line => lineButton(line, `${logicRoleWords[role as keyof typeof logicRoleWords]} · ${line.detail}`)));
+      summary.append(group);
+    }
+  }
+
+  function render() {
+    room = host.room();
+    selected = host.selected();
+    if (!room) { list.replaceChildren(); return; }
+    logic = levelLogic(room);
+    const total = root.querySelector<HTMLElement>('[data-logic-total]')!;
+    total.textContent = logic.total ? `(${logic.total})` : '';
+    onlyLabel.hidden = selected === undefined;
+    root.querySelector<HTMLElement>('[data-logic-only-name]')!.textContent = selected === undefined ? '' : `Seulement « ${name(selected)} »`;
+    renderSummary();
+    // Checks across ateliers: folded under their count, open when there are some to read.
+    warnings.hidden = !logic.warnings.length;
+    warnings.replaceChildren(el('summary', { text: `À vérifier (${logic.warnings.length})` }),
+      ...logic.warnings.map(item => button(item.text, { class: 'logic-warning', 'data-logic-warning': '' }, item.open ? () => host.open(item.open!) : undefined)));
+    const sections = filterLogic(logic, { object: only.checked ? selected : undefined, words: search.value });
+    if (!logic.total) {
+      list.replaceChildren(el('p', { class: 'logic-empty', text: 'Ce niveau n’est pas encore programmé : « + Réaction » (en bas) écrit « Quand… faire… » ; « Modèles… » propose des énigmes courantes.' }));
+      return;
+    }
+    if (!sections.length) {
+      list.replaceChildren(el('p', { class: 'logic-empty', text: search.value.trim() ? 'Rien ne correspond à la recherche.' : 'Aucune autre ligne ne nomme cet objet.' }));
+      return;
+    }
+    list.replaceChildren(...sections.map(section => {
+      const box = el('details', { class: 'logic-section', 'data-logic-section': section.system });
+      box.open = !folded.has(section.system);
+      box.ontoggle = () => { if (box.open) folded.delete(section.system); else folded.add(section.system); };
+      const summaryNode = el('summary', { title: systemHelp[section.system] });
+      summaryNode.append(glyph(systemIcons[section.system], section.system), ` ${section.title} `, el('small', { text: `${section.lines.length}` }));
+      box.append(summaryNode, ...section.lines.map(line => lineButton(line)));
+      return box;
+    }));
+  }
+
+  search.addEventListener('input', () => render(), { signal });
+  only.addEventListener('change', () => render(), { signal });
+  return {
+    /** The room or the selection changed: drawn again only when one of them did. */
+    fill(force = false) {
+      // Hidden behind « Arborescence »: computed again when its tab is chosen (`force`).
+      if (root.hidden && !force) return;
+      if (!force && host.room() === room && host.selected() === selected) return;
+      render();
+    },
+  };
+}
+export type LogicIndex = ReturnType<typeof mountLogicIndex>;
