@@ -4,7 +4,7 @@ import { robotModeIds, type RobotModeId } from '../content/robot-modes';
 import { capabilityStatesSchema } from './capabilities';
 import { projectorSchema, type PhotoContent, type ProjectorChange } from './robot-projector';
 import { reactionStateSchema } from './reactions';
-import { terminalsStateSchema } from './terminals';
+import { terminalsStateSchema } from './terminals-state';
 
 const coordinate = z.number().check(z.gte(-100), z.lte(100));
 const position = z.tuple([coordinate, coordinate, coordinate]);

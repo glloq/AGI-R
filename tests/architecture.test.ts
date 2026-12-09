@@ -113,6 +113,15 @@ test('les anciennes sauvegardes (v1, v2) ne sont pas dans le premier télécharg
   expect(staticClosure('src/game.ts', { dynamic: true })).toContain('runtime/checkpoint-legacy.ts');
 });
 
+test('le moteur des terminaux est une famille chargée à la demande par le jeu (lot OP-1, docs/61)', () => {
+  const initial = staticClosure('src/game.ts');
+  expect(initial).toContain('runtime/world.ts');
+  expect(initial).toContain('runtime/families.ts');
+  expect(initial).not.toContain('runtime/terminals.ts');
+  expect(initial).not.toContain('runtime/terminal-engine.ts');
+  expect(staticClosure('src/game.ts', { dynamic: true })).toContain('runtime/terminal-engine.ts');
+});
+
 test('le jeu (index.html) et le Studio (studio/index.html) ont le même écran de démarrage', () => {
   // Besides its title and script, the game has the redirection of the former Studio links (lot G10).
   const strip = (html: string) => html.replace(/<title>[^<]*<\/title>/, '').replace(/ *<script>[\s\S]*?<\/script>\n/, '').replace(/<script type="module" src="[^"]+"><\/script>/, '');

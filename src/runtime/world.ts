@@ -17,7 +17,9 @@ import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
 import { commandSource, isCommandSource, Reactions } from './reactions';
 import { commandedInputs } from '../content/reactions';
-import { Terminals, type GameVariables } from './terminals';
+import type { Terminals } from './terminals';
+import type { GameVariables } from './terminals-state';
+import { family } from './families';
 import type { TerminalHost } from './terminal-engine';
 import { worldEventKey, type WorldEvent } from './world-events';
 import type { TerminalProgram } from '../content/terminals';
@@ -569,7 +571,7 @@ export class World {
     this.commands.register('interact', ({ entity }) => this.activate(entity));
     this.objectiveCheck = this.checkObjectives();
     this.reactions?.prime();
-    this.terminals = this.room.terminals?.length ? new Terminals(this.room.terminals, program => this.terminalHost(program), this.events, id => this.signals.get(id)) : undefined;
+    this.terminals = this.room.terminals?.length ? new (family('terminals'))(this.room.terminals, program => this.terminalHost(program), this.events, id => this.signals.get(id)) : undefined;
     for (const program of this.room.terminals ?? []) {
       if (this.entities.get(program.entity)?.mechanism?.type === 'terminal') this.terminals!.powers.set(program.entity, program.power);
       for (const variable of program.variables) if (variable.scope === 'game' && !this.globals.has(variable.id) && variable.initial !== undefined) this.globals.set(variable.id, variable.initial);

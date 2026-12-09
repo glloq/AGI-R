@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## Lot OP-1 : les terminaux programmables, famille chargée à la demande par le jeu (2026-12-09)
+
+Branche `claude/project-thread-fh8mqn`. Étude : [docs/61](61-optimisation-et-rendu-du-jeu.md) (ADR 0101 DP4, DP12).
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
+
+- `runtime/families.ts` : registre des familles de mécanismes. `world.ts` n'importe plus le moteur des terminaux ; il le demande au registre. Le jeu charge les familles de sa visite avant la première salle (`loadFamilies`, `game.ts`) ; le Studio et le Lab les chargent toutes au démarrage (`main.ts`) ; les tests et les bancs les enregistrent d'office (`tests/setup-families.ts`).
+- Un monde qui a des programmes sans la famille chargée refuse de démarrer avec « Mécanisme non chargé : terminaux programmables » (DP12).
+- Le schéma de l'état sauvegardé des terminaux passe dans `runtime/terminals-state.ts` : une sauvegarde se lit sans le moteur.
+- **Mesure** (build, gzip 9) : JavaScript initial du jeu **411,8 → 404,1 ko** ; le moteur des terminaux (10,2 ko gz) n'est téléchargé que pour une visite qui a des programmes (la campagne publiée n'en a pas). Plafond du jeu abaissé de 412 à 405 ko.
+- **Vérifications** : typecheck, lint, unitaires en entier (274 fichiers, 3 595 réussis, 2 ignorés), dont `tests/mechanism-families.test.ts` (3) et un test d'architecture (le moteur des terminaux hors du premier téléchargement) ; navigateur ciblé : `game-entry`, `game-export`, `player`, `terminals`, `terminal-editor` (21 réussis).
+
 ## Lot TR-1 : points des tracés manipulés en 3D (2026-12-09)
 
 Branche `claude/project-thread-hg0dmk`. Étude et questions de retour : [docs/60](60-traces-points-3d-et-generations.md).

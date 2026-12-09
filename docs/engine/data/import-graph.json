@@ -1,22 +1,22 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 554,
- "lines": 128043,
+ "modules": 562,
+ "lines": 128841,
  "edges": {
-  "static": 1683,
-  "type": 550,
-  "dynamic": 230
+  "static": 1704,
+  "type": 560,
+  "dynamic": 237
  },
  "folders": [
   {
    "folder": "(racine)",
    "modules": 2,
-   "lines": 86
+   "lines": 91
   },
   {
    "folder": "apps",
-   "modules": 148,
-   "lines": 44950
+   "modules": 150,
+   "lines": 45377
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 202,
-   "lines": 35145
+   "modules": 205,
+   "lines": 35403
   },
   {
    "folder": "core",
@@ -41,17 +41,17 @@
   {
    "folder": "loading",
    "modules": 20,
-   "lines": 1100
+   "lines": 1102
   },
   {
    "folder": "rendering",
    "modules": 102,
-   "lines": 27298
+   "lines": 27322
   },
   {
    "folder": "runtime",
-   "modules": 54,
-   "lines": 14263
+   "modules": 57,
+   "lines": 14345
   }
  ],
  "folderEdges": [
@@ -70,6 +70,13 @@
    "dynamic": 1
   },
   {
+   "from": "(racine)",
+   "to": "runtime",
+   "static": 1,
+   "type": 0,
+   "dynamic": 1
+  },
+  {
    "from": "apps",
    "to": "audio",
    "static": 3,
@@ -79,9 +86,9 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 380,
-   "type": 101,
-   "dynamic": 12
+   "static": 386,
+   "type": 102,
+   "dynamic": 13
   },
   {
    "from": "apps",
@@ -100,15 +107,15 @@
   {
    "from": "apps",
    "to": "loading",
-   "static": 10,
+   "static": 13,
    "type": 6,
-   "dynamic": 35
+   "dynamic": 36
   },
   {
    "from": "apps",
    "to": "rendering",
    "static": 31,
-   "type": 25,
+   "type": 26,
    "dynamic": 32
   },
   {
@@ -143,7 +150,7 @@
    "from": "content",
    "to": "geometry",
    "static": 13,
-   "type": 1,
+   "type": 2,
    "dynamic": 0
   },
   {
@@ -151,7 +158,7 @@
    "to": "content",
    "static": 14,
    "type": 2,
-   "dynamic": 0
+   "dynamic": 1
   },
   {
    "from": "loading",
@@ -199,7 +206,7 @@
    "from": "runtime",
    "to": "content",
    "static": 46,
-   "type": 45,
+   "type": 46,
    "dynamic": 1
   },
   {
@@ -211,11 +218,14 @@
   }
  ],
  "cycles": [],
- "violations": [],
+ "violations": [
+  "game.ts → runtime/families.ts (static)",
+  "main.ts → runtime/families.ts (dynamic)"
+ ],
  "largest": [
   {
    "file": "runtime/world.ts",
-   "lines": 3015,
+   "lines": 3017,
    "fanOut": 51,
    "fanIn": 6
   },
@@ -227,8 +237,8 @@
   },
   {
    "file": "apps/mesh-editor/model.ts",
-   "lines": 2413,
-   "fanOut": 16,
+   "lines": 2436,
+   "fanOut": 17,
    "fanIn": 3
   },
   {
@@ -293,8 +303,8 @@
   },
   {
    "file": "apps/mesh-editor/viewport.ts",
-   "lines": 1187,
-   "fanOut": 11,
+   "lines": 1192,
+   "fanOut": 12,
    "fanIn": 1
   },
   {
@@ -322,6 +332,12 @@
    "fanIn": 30
   },
   {
+   "file": "apps/mesh-editor/inspector.ts",
+   "lines": 901,
+   "fanOut": 10,
+   "fanIn": 1
+  },
+  {
    "file": "apps/animation-editor/gesture-pane.ts",
    "lines": 877,
    "fanOut": 18,
@@ -329,14 +345,8 @@
   },
   {
    "file": "apps/mesh-editor/index.ts",
-   "lines": 863,
-   "fanOut": 23,
-   "fanIn": 1
-  },
-  {
-   "file": "apps/mesh-editor/inspector.ts",
-   "lines": 838,
-   "fanOut": 7,
+   "lines": 865,
+   "fanOut": 25,
    "fanIn": 1
   },
   {
@@ -352,16 +362,16 @@
    "fanIn": 1
   },
   {
+   "file": "apps/tube-tool.ts",
+   "lines": 787,
+   "fanOut": 7,
+   "fanIn": 1
+  },
+  {
    "file": "geometry/operations.ts",
    "lines": 778,
    "fanOut": 1,
    "fanIn": 11
-  },
-  {
-   "file": "runtime/robot-mood.ts",
-   "lines": 756,
-   "fanOut": 0,
-   "fanIn": 5
   }
  ],
  "mostImported": [
@@ -406,6 +416,10 @@
    "fanIn": 20
   },
   {
+   "file": "content/surface-materials.ts",
+   "fanIn": 20
+  },
+  {
    "file": "content/level-settings.ts",
    "fanIn": 19
   },
@@ -420,10 +434,6 @@
   {
    "file": "content/validation-messages.ts",
    "fanIn": 18
-  },
-  {
-   "file": "apps/layout.ts",
-   "fanIn": 17
   }
  ],
  "dynamicImports": [
@@ -465,10 +475,12 @@
   "apps/lab.ts ⇢ loading/texture-store.ts",
   "apps/lab.ts ⇢ loading/texture-store.ts",
   "apps/lab.ts ⇢ rendering/glb.ts",
+  "apps/mesh-editor/index.ts ⇢ apps/mesh-editor/picture-picker.ts",
   "apps/mesh-editor/index.ts ⇢ loading/mesh-asset-store.ts",
   "apps/mesh-editor/index.ts ⇢ loading/model-store.ts",
   "apps/mesh-editor/index.ts ⇢ rendering/kit/decor-lots.ts",
   "apps/mesh-editor/index.ts ⇢ rendering/mesh-asset/kit-source.ts",
+  "apps/mesh-editor/inspector.ts ⇢ apps/mesh-editor/picture-picker.ts",
   "apps/mesh-editor/library.ts ⇢ loading/model-store.ts",
   "apps/mesh-editor/library.ts ⇢ rendering/kit/decor-lots.ts",
   "apps/mesh-editor/library.ts ⇢ rendering/mesh-asset/kit-source.ts",
@@ -478,6 +490,8 @@
   "apps/mesh-editor/persistence.ts ⇢ rendering/mesh-asset/glb.ts",
   "apps/mesh-editor/persistence.ts ⇢ rendering/mesh-asset/glb.ts",
   "apps/mesh-editor/persistence.ts ⇢ rendering/mesh-asset/glb.ts",
+  "apps/mesh-editor/picture-picker.ts ⇢ content/poster-library.ts",
+  "apps/mesh-editor/pictures.ts ⇢ loading/pictures.ts",
   "apps/model-dialog.ts ⇢ content/model-manifest.ts",
   "apps/model-dialog.ts ⇢ loading/model-store.ts",
   "apps/model-dialog.ts ⇢ rendering/imported-model.ts",
@@ -617,6 +631,7 @@
   "content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts",
   "content/presentation-maps.ts ⇢ content/sandbox-objectives.ts",
   "content/presentation-maps.ts ⇢ content/terrain-lab.ts",
+  "loading/author-pictures.ts ⇢ content/poster-library.ts",
   "loading/author-pictures.ts ⇢ loading/texture-store.ts",
   "loading/texture-store.ts ⇢ loading/webp-optimizer.ts",
   "loading/texture-store.ts ⇢ loading/webp-optimizer.ts",
@@ -628,6 +643,7 @@
   "main.ts ⇢ apps/studio-test.ts",
   "main.ts ⇢ apps/studio.ts",
   "main.ts ⇢ loading/texture-store.ts",
+  "main.ts ⇢ runtime/families.ts",
   "rendering/floor-lines-loader.ts ⇢ rendering/floor-lines.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-10.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-11.ts",
@@ -655,13 +671,14 @@
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-8.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-9.ts",
   "rendering/view.ts ⇢ rendering/debug-layers.ts",
+  "runtime/families.ts ⇢ runtime/terminals.ts",
   "runtime/journey.ts ⇢ runtime/checkpoint-legacy.ts",
   "runtime/world.ts ⇢ content/reactions.ts"
  ],
  "reach": {
   "game": {
    "modules": 186,
-   "lines": 38792,
+   "lines": 37427,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -815,6 +832,7 @@
     "runtime/drive-feel.ts",
     "runtime/editor-pick.ts",
     "runtime/elevators.ts",
+    "runtime/families.ts",
     "runtime/gripper.ts",
     "runtime/head-sight.ts",
     "runtime/journey.ts",
@@ -843,8 +861,7 @@
     "runtime/signals.ts",
     "runtime/surveillance.ts",
     "runtime/suspension.ts",
-    "runtime/terminal-engine.ts",
-    "runtime/terminals.ts",
+    "runtime/terminals-state.ts",
     "runtime/terrain.ts",
     "runtime/tracked-drive.ts",
     "runtime/world-events.ts",
@@ -854,7 +871,7 @@
   },
   "player": {
    "modules": 187,
-   "lines": 40541,
+   "lines": 39173,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1009,6 +1026,7 @@
     "runtime/drive-feel.ts",
     "runtime/editor-pick.ts",
     "runtime/elevators.ts",
+    "runtime/families.ts",
     "runtime/gripper.ts",
     "runtime/head-sight.ts",
     "runtime/journey.ts",
@@ -1037,8 +1055,7 @@
     "runtime/signals.ts",
     "runtime/surveillance.ts",
     "runtime/suspension.ts",
-    "runtime/terminal-engine.ts",
-    "runtime/terminals.ts",
+    "runtime/terminals-state.ts",
     "runtime/terrain.ts",
     "runtime/tracked-drive.ts",
     "runtime/world-events.ts",
@@ -1048,7 +1065,7 @@
   },
   "lab": {
    "modules": 197,
-   "lines": 42723,
+   "lines": 41355,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1214,6 +1231,7 @@
     "runtime/drive-feel.ts",
     "runtime/editor-pick.ts",
     "runtime/elevators.ts",
+    "runtime/families.ts",
     "runtime/gripper.ts",
     "runtime/head-sight.ts",
     "runtime/lighting.ts",
@@ -1241,8 +1259,7 @@
     "runtime/signals.ts",
     "runtime/surveillance.ts",
     "runtime/suspension.ts",
-    "runtime/terminal-engine.ts",
-    "runtime/terminals.ts",
+    "runtime/terminals-state.ts",
     "runtime/terrain.ts",
     "runtime/tracked-drive.ts",
     "runtime/world-events.ts",
@@ -1252,7 +1269,7 @@
   },
   "studio2d": {
    "modules": 78,
-   "lines": 18120,
+   "lines": 18127,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1337,7 +1354,7 @@
   },
   "benchmark": {
    "modules": 171,
-   "lines": 37632,
+   "lines": 36264,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1477,6 +1494,7 @@
     "runtime/drive-feel.ts",
     "runtime/editor-pick.ts",
     "runtime/elevators.ts",
+    "runtime/families.ts",
     "runtime/gripper.ts",
     "runtime/head-sight.ts",
     "runtime/lighting.ts",
@@ -1504,8 +1522,7 @@
     "runtime/signals.ts",
     "runtime/surveillance.ts",
     "runtime/suspension.ts",
-    "runtime/terminal-engine.ts",
-    "runtime/terminals.ts",
+    "runtime/terminals-state.ts",
     "runtime/terrain.ts",
     "runtime/tracked-drive.ts",
     "runtime/world-events.ts",
@@ -1515,7 +1532,7 @@
   },
   "session": {
    "modules": 166,
-   "lines": 36843,
+   "lines": 35475,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1650,6 +1667,7 @@
     "runtime/drive-feel.ts",
     "runtime/editor-pick.ts",
     "runtime/elevators.ts",
+    "runtime/families.ts",
     "runtime/gripper.ts",
     "runtime/head-sight.ts",
     "runtime/lighting.ts",
@@ -1677,8 +1695,7 @@
     "runtime/signals.ts",
     "runtime/surveillance.ts",
     "runtime/suspension.ts",
-    "runtime/terminal-engine.ts",
-    "runtime/terminals.ts",
+    "runtime/terminals-state.ts",
     "runtime/terrain.ts",
     "runtime/tracked-drive.ts",
     "runtime/world-events.ts",
@@ -1688,7 +1705,7 @@
   },
   "boot": {
    "modules": 6,
-   "lines": 407,
+   "lines": 409,
    "three": false,
    "files": [
     "loading/author-textures.ts",
@@ -4368,6 +4385,10 @@
      "kind": "static"
     },
     {
+     "to": "apps/mesh-editor/pictures.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/mesh-editor/welcome.ts",
      "kind": "static"
     },
@@ -4385,6 +4406,10 @@
     },
     {
      "to": "loading/mesh-asset-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "apps/mesh-editor/picture-picker.ts",
      "kind": "dynamic"
     },
     {
@@ -4439,6 +4464,18 @@
     {
      "to": "apps/mesh-editor/cost.ts",
      "kind": "static"
+    },
+    {
+     "to": "content/mesh-asset-pictures.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/mesh-editor/pictures.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/mesh-editor/picture-picker.ts",
+     "kind": "dynamic"
     }
    ]
   },
@@ -4512,6 +4549,14 @@
      "kind": "type"
     },
     {
+     "to": "apps/mesh-editor/picture-picker.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/mesh-asset-pictures.ts",
+     "kind": "static"
+    },
+    {
      "to": "rendering/mesh-asset/kit-source.ts",
      "kind": "dynamic"
     },
@@ -4550,6 +4595,10 @@
     },
     {
      "to": "content/model-manifest.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/mesh-asset-pictures.ts",
      "kind": "static"
     },
     {
@@ -4618,6 +4667,10 @@
      "kind": "type"
     },
     {
+     "to": "apps/mesh-editor/pictures.ts",
+     "kind": "static"
+    },
+    {
      "to": "loading/mesh-asset-store.ts",
      "kind": "dynamic"
     },
@@ -4639,6 +4692,56 @@
     },
     {
      "to": "rendering/mesh-asset/glb.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/mesh-editor/picture-picker.ts",
+   "imports": [
+    {
+     "to": "apps/terminal-editor/dom.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/texture-store.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/poster-library.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/mesh-editor/pictures.ts",
+   "imports": [
+    {
+     "to": "content/mesh-asset-pictures.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/mesh-asset.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/mesh-asset/three-asset.ts",
+     "kind": "type"
+    },
+    {
+     "to": "loading/texture-store.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/game-images.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/pictures.ts",
      "kind": "dynamic"
     }
    ]
@@ -4776,6 +4879,10 @@
     },
     {
      "to": "apps/edit-pivot-pref.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/mesh-editor/pictures.ts",
      "kind": "static"
     }
    ]
@@ -6833,6 +6940,10 @@
      "kind": "static"
     },
     {
+     "to": "content/tube-points.ts",
+     "kind": "static"
+    },
+    {
      "to": "rendering/tube-mesh.ts",
      "kind": "static"
     },
@@ -8737,10 +8848,27 @@
    ]
   },
   {
+   "file": "content/mesh-asset-pictures.ts",
+   "imports": [
+    {
+     "to": "content/mesh-asset.ts",
+     "kind": "static"
+    },
+    {
+     "to": "geometry/mesh.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "content/mesh-asset.ts",
    "imports": [
     {
      "to": "content/model-manifest.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
      "kind": "static"
     },
     {
@@ -9086,6 +9214,15 @@
   {
    "file": "content/positions.ts",
    "imports": []
+  },
+  {
+   "file": "content/poster-library.ts",
+   "imports": [
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    }
+   ]
   },
   {
    "file": "content/prefabs.ts",
@@ -10370,6 +10507,15 @@
    ]
   },
   {
+   "file": "content/tube-points.ts",
+   "imports": [
+    {
+     "to": "content/route-schema.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "content/tube-route.ts",
    "imports": [
     {
@@ -10758,6 +10904,10 @@
     {
      "to": "apps/player.ts",
      "kind": "static"
+    },
+    {
+     "to": "runtime/families.ts",
+     "kind": "static"
     }
    ]
   },
@@ -10918,6 +11068,10 @@
     },
     {
      "to": "loading/texture-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/poster-library.ts",
      "kind": "dynamic"
     }
    ]
@@ -11172,6 +11326,10 @@
     },
     {
      "to": "apps/studio-decor.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "runtime/families.ts",
      "kind": "dynamic"
     }
    ]
@@ -13372,6 +13530,32 @@
    ]
   },
   {
+   "file": "runtime/families-all.ts",
+   "imports": [
+    {
+     "to": "runtime/families.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/terminals.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/families.ts",
+   "imports": [
+    {
+     "to": "runtime/terminals.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/terminals.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
    "file": "runtime/gripper.ts",
    "imports": [
     {
@@ -13405,7 +13589,7 @@
      "kind": "static"
     },
     {
-     "to": "runtime/terminals.ts",
+     "to": "runtime/terminals-state.ts",
      "kind": "type"
     },
     {
@@ -13915,6 +14099,15 @@
    ]
   },
   {
+   "file": "runtime/terminals-state.ts",
+   "imports": [
+    {
+     "to": "content/terminals.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "runtime/terminals.ts",
    "imports": [
     {
@@ -13930,12 +14123,20 @@
      "kind": "type"
     },
     {
+     "to": "runtime/terminals-state.ts",
+     "kind": "type"
+    },
+    {
      "to": "runtime/terminal-engine.ts",
      "kind": "static"
     },
     {
      "to": "runtime/world-events.ts",
      "kind": "type"
+    },
+    {
+     "to": "runtime/terminals-state.ts",
+     "kind": "static"
     }
    ]
   },
@@ -14006,7 +14207,7 @@
      "kind": "static"
     },
     {
-     "to": "runtime/terminals.ts",
+     "to": "runtime/terminals-state.ts",
      "kind": "static"
     }
    ]
@@ -14092,6 +14293,14 @@
     },
     {
      "to": "runtime/terminals.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/terminals-state.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/families.ts",
      "kind": "static"
     },
     {
