@@ -60,7 +60,7 @@ export interface ReactionsPanelHost {
   preview?(engine: AnimationEngine | undefined): void;
   /** Looks through a camera in the edit view; undefined: the editor's own view. */
   camera?(pose: CameraPose | undefined): void;
-  /** Opens a rule of the wiring in « Câblage avancé » (a state link, docs/61 PM-2). */
+  /** Opens a rule of the wiring in « Câblage avancé » (a state link, docs/62 PM-2). */
   openRule?(edge: { readonly to: string; readonly input: string }): void;
 }
 
@@ -181,7 +181,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   const memoriesBox = q('[data-rx-memories]');
   const motionsBox = q('[data-rx-motions]');
   const linksBox = q('[data-rx-links]');
-  /** The state link being written (docs/61, PM-2): kept across redraws of the card. */
+  /** The state link being written (docs/62, PM-2): kept across redraws of the card. */
   let linkDraft: LinkDraft = { target: '', conditions: [] };
   const linkHost: StateLinkHost = {
     room: () => room,

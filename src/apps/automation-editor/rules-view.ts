@@ -20,7 +20,7 @@ export interface RulesViewHost {
   commit(result: RetouchResult): boolean;
   /** Opens the stack of actions carried by this clip, to change its steps. */
   stack(clip: string): void;
-  /** Opens a reaction written by « Convertir en réaction » (docs/61, PM-3). */
+  /** Opens a reaction written by « Convertir en réaction » (docs/62, PM-3). */
   reaction?(id: string): void;
 }
 export type RulesView = ReturnType<typeof mountRulesView>;
@@ -170,7 +170,7 @@ export function mountRulesView(root: HTMLElement, host: RulesViewHost) {
       stack.onclick = () => host.stack(sentence.stack!);
       tools.append(stack);
     }
-    // A rule that means an event (« et le garder », « en l'inversant », « pendant », a stack) becomes the reaction it meant (docs/61, PM-3).
+    // A rule that means an event (« et le garder », « en l'inversant », « pendant », a stack) becomes the reaction it meant (docs/62, PM-3).
     const conversion = room ? ruleConversion(room, sentence.edge) : undefined;
     if (conversion && !('refusal' in conversion)) {
       const convert = element('button', 'Convertir en réaction');

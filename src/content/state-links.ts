@@ -5,7 +5,7 @@ import { ruleActions, ruleSources, writeRule, type Comparison, type RuleResult, 
 import { ports } from './room';
 
 /**
- * « Liens d'état » (docs/61, lot PM-2; RX-6 of docs/45): « la porte est ouverte tant que la plaque
+ * « Liens d'état » (docs/62, lot PM-2; RX-6 of docs/45): « la porte est ouverte tant que la plaque
  * est pressée », written from the atelier « Réactions » without the graph. A state link is the
  * circuit of the room — a wire, through a comparator, an inverter or a gate when the author asks
  * for it — written by `writeRule` with `hold: 'while'`, and read back by the same sentences as the

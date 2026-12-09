@@ -1,4 +1,4 @@
-// « Logique du niveau » (docs/61, lot PM-1) : dans « Automatiser », la colonne de gauche liste tout
+// « Logique du niveau » (docs/62, lot PM-1) : dans « Automatiser », la colonne de gauche liste tout
 // ce qui programme le niveau (réactions, câblage, animations, terminal, mémoires, messages,
 // objectifs), se filtre sur l'objet choisi et ouvre chaque ligne là où elle se modifie.
 import { expect, test, type Page } from '@playwright/test';

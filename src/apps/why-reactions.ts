@@ -4,7 +4,7 @@ import type { World } from '../runtime/world';
 const seconds = (time: number) => `${time.toFixed(1).replace('.', ',')} s`;
 
 /**
- * « Pourquoi ? » through the reactions (docs/61, lot PM-4): an object commanded by reactions is
+ * « Pourquoi ? » through the reactions (docs/62, lot PM-4): an object commanded by reactions is
  * explained by them — the last action that commanded it in this test (reaction, action, instant),
  * read from the runner's journal, and which of them is running now. Read only; the journal is
  * the one the atelier shows (200 lines at most), on from the first question.

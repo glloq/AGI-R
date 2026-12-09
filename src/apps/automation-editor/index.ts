@@ -35,7 +35,7 @@ export interface AutomationEditorHost {
   session(): Session;
   /** Leaves for the mode « Animer », on this animation when one is named. */
   animate(clip?: string): void;
-  /** Leaves for the page « Terminaux », on the terminal driven by this object (docs/61, PM-1). */
+  /** Leaves for the page « Terminaux », on the terminal driven by this object (docs/62, PM-1). */
   terminal?(entity: string): void;
   /** Opens the objectives of the level (« Réglages du niveau »). */
   objectives?(): void;
@@ -781,7 +781,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     openRule: edge => { showView('wiring'); openRule(edge); },
   }, signal);
   /**
-   * « Logique » in the left panel (docs/61, PM-1): every system that programs the level in one
+   * « Logique » in the left panel (docs/62, PM-1): every system that programs the level in one
    * list; a line opens in the view, the atelier or the dialog that edits it.
    */
   const showView = (wanted: View) => { if (currentView() !== wanted) dock.querySelector<HTMLButtonElement>(`[data-auto-view="${wanted}"]`)!.click(); };

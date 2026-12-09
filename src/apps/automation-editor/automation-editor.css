@@ -511,7 +511,7 @@
 .rx-bar-edge { position: absolute; top: 0; right: 0; width: 6px; height: 100%; border-radius: 0 3px 3px 0; cursor: ew-resize; background: color-mix(in srgb, var(--bar) 60%, transparent); }
 .rx-playhead { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid #ff5a5a; pointer-events: none; }
 
-/* « Logique du niveau » (docs/61, PM-1): the left panel of « Automatiser ». */
+/* « Logique du niveau » (docs/62, PM-1): the left panel of « Automatiser ». */
 .logic-index { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; padding-right: 2px; }
 .logic-index[hidden] { display: none; }
 .logic-head { display: flex; flex-direction: column; gap: 6px; }
@@ -547,7 +547,7 @@
 .rx-ico[data-family="animation"] { color: #ffa98c; }
 .rx-ico[data-family="objective"] { color: #7be09b; }
 
-/* « Liens d'état » (docs/61, PM-2): a state link written as « … tant que … ». */
+/* « Liens d'état » (docs/62, PM-2): a state link written as « … tant que … ». */
 .rx-link-card { display: flex; flex-direction: column; gap: 8px; }
 .rx-link-card h4 { display: flex; align-items: center; gap: 6px; margin: 0; }
 .rx-link-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

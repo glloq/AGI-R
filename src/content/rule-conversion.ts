@@ -7,7 +7,7 @@ import { readStack, type StackStep } from './wiring-stack';
 import { removeStack } from './wiring-stack-write';
 
 /**
- * « Convertir en réaction » (docs/61, lot PM-3; RX-7 of docs/45): a rule of the wiring that has
+ * « Convertir en réaction » (docs/62, lot PM-3; RX-7 of docs/45): a rule of the wiring that has
  * the sense of an event — « et le garder » (a memory set), « en l'inversant à chaque fois » (a
  * toggle), « pendant N s » (a pulse timer), or a stack of actions (ADR 0077) — becomes the reaction
  * it always meant: « Quand la source passe à oui : faire… ». Never automatic: a rule « tant que »

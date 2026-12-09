@@ -1,4 +1,4 @@
-# 61 — Programmer les mécanismes : une seule réponse à « qui fait quoi ? » (lots PM-1 à PM-8)
+# 62 — Programmer les mécanismes : une seule réponse à « qui fait quoi ? » (lots PM-1 à PM-8)
 
 Demande du concepteur (2026-12-09) : rendre les mécanismes existants plus faciles à programmer et
 compréhensibles malgré la complexité accumulée (circuits, réactions, animations pilotées,

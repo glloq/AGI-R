@@ -2,7 +2,7 @@
 
 ## Lots PM-1 à PM-4 : « Logique du niveau », « Liens d'état », « Convertir en réaction », « Pourquoi ? » à travers les réactions (2026-12-09)
 
-Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/61](61-mecanismes-faciles-a-programmer.md) ; guide [docs/42](42-guide-automatiser.md) (deux sections en tête).
+Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/62](62-mecanismes-faciles-a-programmer.md) ; guide [docs/42](42-guide-automatiser.md) (deux sections en tête).
 
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel. Aucun essai par un auteur.**
 
@@ -18,8 +18,8 @@ Branche `claude/project-thread-of3m52`. Étude et questions de retour : [docs/61
   - navigateur ciblé : `tests/e2e/logique-niveau.spec.ts` (5 nouveaux, réussis) ; voisins (atelier touché, onglets de gauche, barre des ateliers) : `reactions`, `automation-editor`, `reaction-motions`, `lab-ateliers-bar`, `interface`, `level-palette` : 32 réussis (5,6 min) ;
   - suite complète : voir la ligne ajoutée avant la fusion.
 - **Mesures** : budget du jeu inchangé, **411,8 ko** (code d'éditeur seulement). Morceau `automation-editor` 243,8 → 266,6 ko (80,5 → 87,5 ko gzip), sa feuille 36,2 → 38,9 ko (7,7 → 8,2 gzip), chargés à l'ouverture de l'atelier. Calcul de l'index sur une salle chargée (86 objets, 20 fils, 64 réactions de 40 actions, 32 mémoires) : **3,5 ms en médiane**, 13 ms au pire sur 30 passes (Node, machine de développement) ; refait seulement quand la salle ou la sélection change, et pas quand l'onglet est caché.
-- **Limites** : la liste des réactions apparaît à gauche et dans le panneau du bas (question 7 de docs/61) ; pas encore de lien d'état depuis l'inspecteur de Construire ; les animations lancées par une piste d'événements d'une autre animation sont lues, pas celles d'une sous-séquence imbriquée plus loin ; « Pourquoi ? » ne remonte pas d'une réaction à son propre déclencheur ; la conversion se fait règle par règle.
-- **Prochaines tâches** : PM-5 à PM-8 (docs/61 § 3) ; retour de greg sur les questions du § 5.
+- **Limites** : la liste des réactions apparaît à gauche et dans le panneau du bas (question 7 de docs/62) ; pas encore de lien d'état depuis l'inspecteur de Construire ; les animations lancées par une piste d'événements d'une autre animation sont lues, pas celles d'une sous-séquence imbriquée plus loin ; « Pourquoi ? » ne remonte pas d'une réaction à son propre déclencheur ; la conversion se fait règle par règle.
+- **Prochaines tâches** : PM-5 à PM-8 (docs/62 § 3) ; retour de greg sur les questions du § 5.
 
 ## Lot TR-1 : points des tracés manipulés en 3D (2026-12-09)
 

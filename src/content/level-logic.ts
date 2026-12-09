@@ -5,7 +5,7 @@ import { isLogic, quoted, ruleSentences, type Sentence } from './wiring-reading'
 import { clipUsage, type ClipUsage } from './animation/usage';
 
 /**
- * « Logique du niveau » (docs/61, lot PM-1): everything that programs a level, whatever atelier
+ * « Logique du niveau » (docs/62, lot PM-1): everything that programs a level, whatever atelier
  * wrote it — reactions, rules of the wiring, animations, the terminal, memories, messages,
  * objectives — read in one pass from the room, never stored. Each line says what it names, so the
  * Lab can filter on one object (« qu'est-ce qui ouvre cette porte ? ») and open the line where it

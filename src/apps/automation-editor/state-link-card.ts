@@ -5,7 +5,7 @@ import { ruleConversion } from '../../content/rule-conversion';
 import type { Sentence } from '../../content/wiring-reading';
 import { button, el, glyph, numberField, select } from './reaction-dom';
 
-/** What the card of a state link needs from the panel (docs/61, lot PM-2). */
+/** What the card of a state link needs from the panel (docs/62, lot PM-2). */
 export interface StateLinkHost {
   room(): Room | undefined;
   editing(): boolean;

@@ -30,7 +30,7 @@ const openWords: Readonly<Record<LogicOpen['at'], string>> = {
 };
 
 /**
- * Page « Logique » of the left panel in « Automatiser » (docs/61, lot PM-1): everything that
+ * Page « Logique » of the left panel in « Automatiser » (docs/62, lot PM-1): everything that
  * programs the level, whatever atelier wrote it, in one list; filtered on the object selected in
  * the view (« qu'est-ce qui le commande ? »), with the checks only seen across ateliers. Read only:
  * each line opens where it is edited.

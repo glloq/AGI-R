@@ -27,7 +27,7 @@ export function whyBlock(world: World, id: string, select?: (id: string) => void
   // An objective says what it expects of the object: that value, or for a number any other one.
   const wanted = expected === undefined ? entity && goal(entity)
     : typeof expected === 'boolean' ? expected : world.signalValue(id) === expected ? null : 'change';
-  // Commanded by reactions (docs/61, PM-4): the action that did it, before the circuit's own reasons.
+  // Commanded by reactions (docs/62, PM-4): the action that did it, before the circuit's own reasons.
   world.reactions?.trace(true);
   const commanded = reactionCauses(world, id);
   if (commanded.length) {
