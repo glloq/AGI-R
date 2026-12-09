@@ -2,6 +2,7 @@ import { mechanismNames } from '../content/inspector-profile';
 import { ports, type Entity, type Room } from '../content/room';
 import { causes, explain } from '../runtime/explain';
 import type { World } from '../runtime/world';
+import { reactionCauses } from './why-reactions';
 import { objectiveLines, objectiveSummary, whyList, whySummary } from './why';
 
 /** What « Pourquoi ? » expects of an object: a yes for yes/no objects, nothing for numbers. */
@@ -26,6 +27,16 @@ export function whyBlock(world: World, id: string, select?: (id: string) => void
   // An objective says what it expects of the object: that value, or for a number any other one.
   const wanted = expected === undefined ? entity && goal(entity)
     : typeof expected === 'boolean' ? expected : world.signalValue(id) === expected ? null : 'change';
+  // Commanded by reactions (docs/61, PM-4): the action that did it, before the circuit's own reasons.
+  world.reactions?.trace(true);
+  const commanded = reactionCauses(world, id);
+  if (commanded.length) {
+    const list = document.createElement('ul');
+    list.dataset.whyReactions = '';
+    list.className = 'why-reactions';
+    for (const line of commanded) { const item = document.createElement('li'); item.textContent = line; list.append(item); }
+    block.append(list);
+  }
   const tree = entity && explain(room, item => world.signalValue(item), id, wanted, world.opticalResult.ends);
   if (!tree) return block;
   const summary = document.createElement('p');

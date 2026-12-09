@@ -674,6 +674,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       return true;
     },
     stack: editStack,
+    reaction: id => { setRead(false); showView('reactions'); const current = room(); if (current) reactionsPanel.fill(current); reactionsPanel.open(id); },
   });
   /** The rule that ends at a wire, opened in « Règles » to be changed there. */
   function openRule(edge: { readonly to: string; readonly input: string }) {

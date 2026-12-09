@@ -2,9 +2,6 @@ import { expect, test } from 'vitest';
 import { type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { filterLogic, levelLogic, objectLogic } from '../src/content/level-logic';
-import { withLabObjectives } from '../src/content/sandbox-objectives';
-import { reactionsLabRoom } from '../src/content/reactions-lab';
-import { terminalsLabRoom } from '../src/content/terminals-lab';
 import { animatedRoom, toggle } from './animation-helpers';
 
 const door = (id: string) => ({ id, label: 'Porte', position: [-3, 0.45, -3], size: [0.8, 0.9, 0.13], color: '#dd8050', solid: true, mechanism: { type: 'door', travel: [0, 0.95, 0] } });
@@ -77,18 +74,27 @@ test('logique du niveau : contrôles croisés entre ateliers', () => {
   expect(objectLogic(logic, 'l').commanded.map(line => line.system)).toEqual(['rule', 'animation']);
 });
 
-test('logique du niveau : la scène « Réactions » et le terminal du Lab', () => {
-  const rx = levelLogic(roomSchema.parse(withLabObjectives('reactions', reactionsLabRoom())));
-  expect(rx.sections.find(section => section.system === 'reaction')!.lines).toHaveLength(6);
-  expect(rx.sections.find(section => section.system === 'memory')!.lines).toHaveLength(2);
-  // La scène est cohérente : aucun message perdu, aucune mémoire orpheline.
-  expect(rx.warnings).toEqual([]);
-  const terminals = terminalsLabRoom();
-  const logic = levelLogic(terminals);
-  const lines = logic.sections.find(section => section.system === 'terminal')?.lines ?? [];
-  expect(lines.length).toBe(terminals.terminals?.length ?? 0);
-  for (const line of lines) {
-    expect(line.open.at).toBe('terminal');
-    expect(line.detail.startsWith('Sur « ')).toBe(true);
-  }
+test('logique du niveau : le terminal écrit une mémoire et envoie un message que lisent les réactions et les objectifs', () => {
+  const terminal = { id: 'term', label: 'Terminal', position: [0, 0.5, 2], size: [0.4, 0.4, 0.2], color: '#334455', solid: true, mechanism: { type: 'terminal', prompt: 'Code ?', answers: ['1'] } };
+  const room = roomSchema.parse({
+    ...animatedRoom({ entities: [toggle('s'), door('d'), terminal], links: [] }),
+    memories: [{ id: 'code', label: 'Code trouvé', kind: 'flag' }],
+    reactions: [{ id: 'r', label: 'Ouvrir', when: [{ on: 'memory-changes', memory: 'code' }], do: [{ do: 'set', entity: 'd', input: 'in', value: true }] },
+      { id: 'q', label: 'Bip', when: [{ on: 'message', message: 'bip' }], do: [{ do: 'sound', cue: 'click' }] }],
+    objectives: { order: 'any', steps: [{ id: 'o', signal: 'code', expected: true }] },
+  });
+  // Le programme tel que le format le range (accueil avec effets, signal attendu) ; lu par sa forme seule.
+  const program = { id: 'prog', entity: 'term', label: 'Console du sas',
+    inbound: [{ id: 'in1', on: { on: 'turns-on', entity: 's' }, strategy: 'store' }],
+    greeting: [{ id: 'g', text: 'Bonjour', effects: [{ do: 'set-memory', memory: 'code', value: true }, { do: 'send', message: 'bip' }] }] };
+  const withEffects = { ...room, terminals: [program] } as unknown as Room;
+  const logic = levelLogic(withEffects);
+  const line = logic.sections.find(section => section.system === 'terminal')!.lines[0]!;
+  expect(line.open).toEqual({ at: 'terminal', entity: 'term' });
+  expect(line.detail).toBe('Sur « Terminal » ; écrit « Code trouvé » ; envoie « bip »');
+  expect([...line.objects.get('s')!]).toEqual(['listens']);
+  const memory = logic.sections.find(section => section.system === 'memory')!.lines[0]!;
+  expect(memory.detail).toBe('Drapeau · écrite par terminal « Console du sas » · lue par réaction « Ouvrir », les objectifs');
+  expect(logic.sections.find(section => section.system === 'message')!.lines[0]!.detail).toBe('envoyé par terminal « Console du sas » · reçu par réaction « Bip »');
+  expect(logic.warnings).toEqual([]);
 });

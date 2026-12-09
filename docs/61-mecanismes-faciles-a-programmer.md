@@ -78,8 +78,8 @@ Conséquences pour l'auteur :
 | **PM-7** | **Fiche de mémoire et de message complète** : écrite par (réactions, terminal), lue par (réactions, terminal, objectifs, fils) ; renommer partout | PM-1 | `reactions-panel.ts` |
 | **PM-8** | **« Je veux… »** : un guide de choix dans l'aide d'Automatiser et l'accueil d'une salle vide (« quand le joueur fait X » → réaction ; « tant que » → lien d'état ; « en boucle » → ambiance ; « dialogue » → terminal) | PM-2 | `reactions-panel.ts`, docs/42 |
 
-**État au 2026-12-09** : PM-1 et PM-2 implémentés et testés (unitaires, navigateur en rendu
-logiciel), non qualifiés sur matériel ; PM-3 à PM-8 à faire.
+**État au 2026-12-09** : PM-1, PM-2 et PM-3 implémentés et testés (unitaires, navigateur en rendu
+logiciel), non qualifiés sur matériel ; PM-4 implémenté et testé aussi ; PM-5 à PM-8 à faire.
 
 L'ordre suit la valeur pour l'auteur : d'abord **voir** (PM-1), puis **écrire sans circuit**
 (PM-2, PM-3), puis **comprendre en jouant** (PM-4), puis les gestes de confort.
@@ -134,6 +134,23 @@ Calculés à chaque changement, en tête de la page quand il y en a :
 - Fiche d'un lien existant : sa phrase « …, tant que … », « Ouvrir dans « Câblage avancé » »,
   « Supprimer le lien » (`deleteRule`, qui retire aussi les blocs en coulisses devenus inutiles).
 
+## 4 ter. PM-3 en détail : « Convertir en réaction »
+
+- Bouton **Convertir en réaction** dans la fiche d'une règle (« Câblage avancé › Règles ») et dans
+  celle d'un lien d'état, seulement quand la conversion est exacte :
+  - « … et le garder » (mémoire posée) → « Quand la source passe à oui : Ouvrir » ;
+  - « … en l'inversant à chaque fois » (bascule) → « Basculer » ;
+  - « … pendant N s » (minuterie d'impulsion) → « Ouvrir, attendre N s, fermer », relancée à
+    chaque montée comme la minuterie ;
+  - une suite d'actions (ADR 0077) → ses étapes, avec « Répéter » si la suite tournait plusieurs
+    fois ; le contrôleur, les lecteurs et l'animation de la suite sont retirés.
+- La source doit être un objet (ou l'inverse d'un objet : « passe à non »). Refus motivés : une
+  condition à plusieurs sources ou calculée, une mémoire avec remise à zéro, un bloc partagé par une
+  autre règle, une suite qui commande un bloc logique (compter), une règle « tant que » (elle reste
+  un lien d'état).
+- `content/rule-conversion.ts` (pur) ; même jeu avant et après vérifié en simulation
+  (`tests/rule-conversion.test.ts` : porte 4 s, bascule, sas en cinq temps).
+
 ## 5. Questions de retour pour le concepteur
 
 1. **Onglet par défaut** : dans Automatiser, la colonne de gauche s'ouvre sur « Logique »
@@ -143,7 +160,8 @@ Calculés à chaque changement, en tête de la page quand il y en a :
    Utile, ou gênant quand on veut garder la vue d'ensemble ?
 3. **Contrôles croisés** : les quatre alertes du § 4.3 sont-elles les bonnes ? D'autres cas vous
    ont-ils déjà surpris ?
-5. **Ordre des lots** : PM-3 (convertir en réaction) avant PM-4 (« Pourquoi ? ») ?
+5. **Convertir en réaction** : faut-il proposer de convertir **toutes** les règles convertibles
+   d'un coup (une salle ancienne entière), ou garder le geste règle par règle ?
 6. **Liens d'état** : le mot « tant que » et la fiche à trois lignes (Faire / tant que / + condition)
    sont-ils clairs ? Faut-il aussi les proposer depuis l'inspecteur de Construire (« Ce qui le
    commande ») ?

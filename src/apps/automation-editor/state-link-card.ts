@@ -1,6 +1,7 @@
 import type { Room } from '../../content/room';
 import { linkSources, linkTargets, stateLinks, writeStateLink, type LinkCondition, type LinkDraft } from '../../content/state-links';
 import { deleteRule } from '../../content/wiring-edit';
+import { ruleConversion } from '../../content/rule-conversion';
 import type { Sentence } from '../../content/wiring-reading';
 import { button, el, glyph, numberField, select } from './reaction-dom';
 
@@ -14,6 +15,8 @@ export interface StateLinkHost {
   report(text: string): void;
   /** Opens the rule in « Câblage avancé » › « Règles ». */
   openRule?(edge: { readonly to: string; readonly input: string }): void;
+  /** Opens a reaction (after « Convertir en réaction »). */
+  reaction?(id: string): void;
   /** Shows the link written, or the list again. */
   choose(key: string | undefined): void;
 }
@@ -64,6 +67,17 @@ export function stateLinkCard(key: string, draft: LinkDraft, change: (next: Link
       if (host.commit(result.room, result.text)) host.choose(undefined);
     });
     remove.disabled = !host.editing();
+    // « et le garder », « en l'inversant », « pendant N s »: an event, said better by a reaction (PM-3).
+    const conversion = ruleConversion(room, sentence.edge);
+    if (!('refusal' in conversion)) {
+      const convert = button('Convertir en réaction', { 'data-rx-link-convert': '', title: `Devient la réaction « ${conversion.reaction.label} », sans bloc en coulisses (Ctrl+Z pour revenir)` }, () => {
+        const fresh = ruleConversion(host.room()!, sentence.edge);
+        if ('refusal' in fresh) return host.report(fresh.refusal);
+        if (host.commit(fresh.room, fresh.text)) host.reaction?.(fresh.reaction.id);
+      });
+      convert.disabled = !host.editing();
+      tools.append(convert);
+    }
     tools.append(remove);
     box.append(tools);
     return box;

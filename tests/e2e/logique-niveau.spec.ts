@@ -128,3 +128,42 @@ test('liens d’état : « … tant que … » écrit depuis « Réactions », r
   await expect(page.locator('[data-auto-dock]')).toHaveAttribute('data-view', 'wiring');
   await expect(page.locator('[data-auto-rules]')).toBeVisible();
 });
+
+test('convertir en réaction : une règle « pendant 4 s » et une bascule deviennent des réactions', async ({ page }) => {
+  await openAutomatiser(page, 'automates');
+  const index = page.locator('[data-logic-index]');
+  if (await page.locator('[data-left-tab="logic"]').getAttribute('aria-selected') !== 'true') await page.locator('[data-left-tab="logic"]').click();
+  // Depuis « Logique » : la règle s'ouvre dans « Règles », « Convertir en réaction » écrit la réaction et l'ouvre.
+  await index.locator('[data-logic-line="rule:pulse-door/in"]').click();
+  await expect(page.locator('[data-auto-rules]')).toBeVisible();
+  await page.locator('[data-auto-convert]').click();
+  await expect(page.locator('[data-auto-dock]')).toHaveAttribute('data-view', 'reactions');
+  await expect(page.locator('[data-rx-card] [data-rx-sentence]')).toContainText('Plaque de la porte');
+  await expect(page.locator('[data-auto-message]')).toContainText('convertie en réaction');
+  await expect(index.locator('[data-logic-line="rule:pulse-door/in"]')).toHaveCount(0);
+  await expect(index.locator('[data-logic-section="reaction"] [data-logic-line]')).toHaveCount(1);
+  // Depuis « Liens d'état » : le voyant à bascule.
+  await page.locator('[data-rx-tab="links"]').click();
+  await page.locator('[data-rx-link="flip-lamp/in"]').click();
+  await page.locator('[data-rx-link-convert]').click();
+  await expect(page.locator('[data-rx-card] [data-rx-sentence]')).toContainText('Basculer');
+  await expect(index.locator('[data-logic-section="reaction"] [data-logic-line]')).toHaveCount(2);
+  // Ctrl+Z rend la règle.
+  await page.locator('[data-edit-undo]').click();
+  await expect(index.locator('[data-logic-section="reaction"] [data-logic-line]')).toHaveCount(1);
+  await expect(index.locator('[data-logic-line="rule:flip-lamp/in"]')).toBeVisible();
+});
+
+test('« Pourquoi ? » à travers les réactions : la porte est expliquée par la réaction et l’action qui l’ont ouverte', async ({ page }) => {
+  await openAutomatiser(page, 'reactions');
+  await page.locator('[data-rx-reaction="open-hall"]').click();
+  await page.locator('[data-rx-card] [data-rx-try]').click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
+  // La porte s'ouvre une seconde après le voyant : on attend qu'elle le soit.
+  await expect(page.locator('[data-rx-log]')).toContainText('Ouvrir « Porte du sas »', { timeout: 10_000 });
+  await page.locator('[data-open-why]').click();
+  const dialog = page.locator('[data-why-dialog]');
+  await expect(dialog).toBeVisible();
+  await dialog.locator('[data-why-target]').selectOption('hall-door');
+  await expect(dialog.locator('[data-why-reactions]')).toContainText('par la réaction « Ouvrir le sas » : Ouvrir « Porte du sas »');
+});

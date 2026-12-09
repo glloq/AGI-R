@@ -190,6 +190,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     commit: (candidate, what) => save(candidate, what),
     report: text => host.report(text),
     ...(host.openRule ? { openRule: host.openRule } : {}),
+    reaction: id => choose({ kind: 'reaction', id }),
     choose: key => {
       if (key === 'new') {
         // The object selected in the view, when a link can command it, is the first guess.
