@@ -1,5 +1,13 @@
 # État du prototype AGI-R
 
+## Lot TR-8 : rambardes, cordons et mains courantes en images, rail anti-choc (2026-12-09)
+
+- Choix de greg : 8 à 10 styles de rambarde ; rail anti-choc industriel à ~30 cm le long des murs.
+- « Bordures et rambardes » propose 18 modèles dessinés (SVG, aucun rendu) : 9 rambardes (lisses, barreaux, tôle perforée, câbles tendus, vitrée, verre feuilleté, tube simple, grillage, planches) et la rambarde basse, 4 cordons (corde, sangle, double, chaîne), 3 mains courantes (ronde, carrée, double), rail anti-choc. Dans la fenêtre Tracés, le style d'une bordure se change par images (`[data-tube-styles]`), en une étape d'annulation.
+- Schéma v80 : `barrier.style` optionnel, sorte `bumper` (v79 réservé au fil Plan 2D pour `doors[].frame`), migrations identité. Le rail anti-choc est solide du sol au haut de la bande.
+- Ressources : chaque style reste dans le maillage commun des tubes (moins de 800 triangles par tronçon de test, aucun draw call en plus) ; vitres teintées par couleur de sommet. Budget du jeu 410,2 ko (plafond 411).
+- **Vérifications** : typecheck, lint, `vitest` en entier (3682 réussis) ; navigateur ciblé : construire-rambardes (nouveau), construire-bordures, tube-tool, construire-traces, construire-traces-edition, construire-catalogue.
+
 ## Correctif : rotation à la souris dans Construire (2026-12-09)
 
 - Retour de greg : avec l'outil Tourner, l'objet ne tournait que d'un cran au relâchement. Maintenant, appuyer sur un cercle d'axe puis glisser fait tourner la sélection en suivant la souris (au pas du réglage Rotation pour Y, quart de tour pour X et Z) ; le message dit l'angle ; le relâchement garde la rotation en une seule étape d'annulation ; un clic sans glisser tourne encore d'un pas ; Maj+clic dans l'autre sens.

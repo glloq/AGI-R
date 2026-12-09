@@ -409,9 +409,13 @@ function addTee(builder: TubeBuilder, junction: PipeJunction, host: Pipe, branch
  */
 export const BARRIER = { post: 1, bracket: 1.2, gap: 0.05, base: 0.03, sag: 0.12, mid: 0.5 } as const;
 
-/** A rail through centres in the air: a round tube with a rounded bend at each point. */
-const run = (points: readonly V3[], radius: number): Cable =>
-  ({ id: 'barrier', profile: 'cable', color: 'black', radius, sag: 0, look: 'conduit', points: points.map(point => [...point] as [number, number, number]) });
+/** A rail through centres in the air: a round tube with a rounded bend at each point (`busbar`: square). */
+const run = (points: readonly V3[], radius: number, look: 'conduit' | 'busbar' = 'conduit'): Cable =>
+  ({ id: 'barrier', profile: 'cable', color: 'black', radius, sag: 0, look, points: points.map(point => [...point] as [number, number, number]) });
+/** Tint of a glass railing's panes, whatever the barrier's colour (no transparency: one opaque mesh). */
+const GLASS = linear('#9cc6d2');
+/** Bars of a railing with bars (lot TR-8): at most this far apart (m). */
+const BAR_SPACING = 0.15;
 
 /**
  * Points every at most `spacing` along a path, its own points included (where posts stand), with
@@ -473,11 +477,61 @@ function addBarrier(builder: TubeBuilder, barrier: Barrier) {
       addBand(builder, off, height, radius, color);
       return;
     }
-    case 'railing':
+    case 'railing': {
       for (const post of spaced(base, BARRIER.post)) addPost(builder, post.at, height, radius, color);
       addTube(builder, run(up(base, height), radius * 1.2), new Set(), color);
+      const style = barrier.style;
+      if (style === 'tube') return;
+      if (style === 'bars') {
+        // Thin square bars between a low rail and the top one.
+        addTube(builder, run(up(base, height * 0.08), radius * 0.6), new Set(), color);
+        for (const bar of spaced(base, BAR_SPACING)) {
+          const foot = add(bar.at, [0, height * 0.08, 0]);
+          const ring = (at: V3): Ring => ({ at, u: [1, 0, 0], w: [0, 0, -1], stretch: 1 });
+          builder.segment(ring(foot), ring(add(foot, [0, height * 0.92, 0])), PROFILES.clamp.whole, radius * 0.4, color, color);
+        }
+        return;
+      }
+      if (style === 'panel' || style === 'glass') {
+        // A thin panel between the rails: perforated sheet of the barrier's colour, or a tinted pane.
+        addBand(builder, up(base, height * 0.12), height * 0.8, radius * 0.25, style === 'glass' ? GLASS : color);
+        return;
+      }
+      if (style === 'frame') {
+        // Laminated glass in a frame: a low rail, a pane, an upright at each post.
+        addTube(builder, run(up(base, height * 0.1), radius * 0.9, 'busbar'), new Set(), color);
+        addBand(builder, up(base, height * 0.1), height * 0.85, radius * 0.35, GLASS);
+        return;
+      }
+      if (style === 'mesh') {
+        // Wire mesh: a low rail, a thin sheet and a criss-cross of wires over it (few triangles).
+        addTube(builder, run(up(base, height * 0.08), radius * 0.6), new Set(), color);
+        addBand(builder, up(base, height * 0.08), height * 0.84, radius * 0.1, scale(color, 0.55));
+        for (const share of [0.3, 0.55, 0.8]) addTube(builder, run(up(base, height * share), radius * 0.25), new Set(), color);
+        return;
+      }
+      if (style === 'planks') {
+        // Wooden boards: three flat planks between the posts, wood whatever the colour.
+        const wood = linear(TUBE_HEX.barrier.wood);
+        for (const share of [0.18, 0.48, 0.78]) addBand(builder, up(base, height * share), height * 0.16, radius * 0.6, wood);
+        return;
+      }
+      if (style === 'cables') {
+        for (const share of [0.25, 0.5, 0.75]) addTube(builder, run(up(base, height * share), radius * 0.3), new Set(), color);
+        return;
+      }
       addTube(builder, run(up(base, height * BARRIER.mid), radius * 0.8), new Set(), color);
       return;
+    }
+    case 'bumper': {
+      // Industrial anti-shock rail (lot TR-8, greg): a thick flat band centred on its points (≈30 cm),
+      // a thickness off its wall; on the floor it stands on its points.
+      const faces = barrier.points.map(faceOf);
+      const wall = faces.every(face => face && Math.abs(face[1]) < 0.5) ? faces as V3[] : undefined;
+      const points = wall ? base.map((point, index) => add(add(point, scale(wall[index]!, radius * 2)), [0, -height / 2, 0])) : base;
+      addBand(builder, points, height, radius * 2, color);
+      return;
+    }
     case 'cord': {
       // Chromed posts on a round base; the rope, of the barrier's colour, hangs from post to post.
       const metal = linear(TUBE_HEX.barrier.metal);
@@ -485,22 +539,34 @@ function addBarrier(builder: TubeBuilder, barrier: Barrier) {
         addPost(builder, post, BARRIER.base, radius * 4, metal);
         addPost(builder, post, height, radius * 1.5, metal);
       }
-      const rope: Cable = { id: 'barrier', profile: 'cable', color: 'black', radius: radius * 0.8, sag: BARRIER.sag, look: 'bare', points: up(base, height - radius * 2).map(point => [...point] as [number, number, number]) };
-      addTube(builder, rope, new Set(), color);
+      if (barrier.style === 'belt') {
+        // A retractable belt: a flat strap from post to post, taut.
+        addBand(builder, up(base, height - radius * 4), radius * 3, radius * 0.2, color);
+        return;
+      }
+      for (const lift of barrier.style === 'double' ? [height - radius * 2, height * 0.6] : [height - radius * 2]) {
+        const rope: Cable = { id: 'barrier', profile: 'cable', color: 'black', radius: radius * 0.8, sag: BARRIER.sag, look: 'bare', points: up(base, lift).map(point => [...point] as [number, number, number]) };
+        // A chain: metal, square-sided and thicker (no links: its few faces catch the light like one).
+        if (barrier.style === 'chain') addTube(builder, { ...rope, radius: radius }, new Set(), metal);
+        else addTube(builder, rope, new Set(), color);
+      }
       return;
     }
     case 'handrail': {
       // On a wall: the rail stands off it on brackets; elsewhere (on the floor), on posts.
       const faces = barrier.points.map(faceOf);
       const wall = faces.every(face => face && Math.abs(face[1]) < 0.5) ? faces as V3[] : undefined;
+      const look = barrier.style === 'square' ? 'busbar' : 'conduit';
+      // Double: a second rail 25 cm under the first (a lower one for the small).
+      const rails = barrier.style === 'double' ? [0, -0.25] : [0];
       if (!wall) {
         for (const post of spaced(base, BARRIER.post)) addPost(builder, post.at, height, radius * 0.8, color);
-        addTube(builder, run(up(base, height), radius), new Set(), color);
+        for (const drop of rails) addTube(builder, run(up(base, height + drop), radius, look), new Set(), color);
         return;
       }
       const off = BARRIER.gap + radius;
       const rail = base.map((point, index) => add(point, scale(wall[index]!, off)));
-      addTube(builder, run(rail, radius), new Set(), color);
+      for (const drop of rails) addTube(builder, run(up(rail, drop), radius, look), new Set(), color);
       // A bracket at each point and between, square to the wall of its part.
       for (const { at: point, part } of spaced(base, BARRIER.bracket)) {
         const normal = wall[part]!;

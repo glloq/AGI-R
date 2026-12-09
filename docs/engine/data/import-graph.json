@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 534,
- "lines": 129285,
+ "modules": 535,
+ "lines": 129645,
  "edges": {
-  "static": 1670,
-  "type": 544,
+  "static": 1672,
+  "type": 545,
   "dynamic": 154
  },
  "folders": [
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 155,
-   "lines": 46525
+   "modules": 156,
+   "lines": 46705
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 166,
-   "lines": 33365
+   "lines": 33479
   },
   {
    "folder": "core",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 107,
-   "lines": 28422
+   "lines": 28488
   },
   {
    "folder": "runtime",
@@ -80,7 +80,7 @@
    "from": "apps",
    "to": "content",
    "static": 401,
-   "type": 109,
+   "type": 110,
    "dynamic": 13
   },
   {
@@ -238,6 +238,12 @@
    "fanIn": 1
   },
   {
+   "file": "apps/sandbox-editor.ts",
+   "lines": 1752,
+   "fanOut": 35,
+   "fanIn": 1
+  },
+  {
    "file": "apps/session.ts",
    "lines": 1692,
    "fanOut": 47,
@@ -247,12 +253,6 @@
    "file": "apps/automation-editor/reactions-panel.ts",
    "lines": 1667,
    "fanOut": 24,
-   "fanIn": 1
-  },
-  {
-   "file": "apps/sandbox-editor.ts",
-   "lines": 1655,
-   "fanOut": 35,
    "fanIn": 1
   },
   {
@@ -268,6 +268,12 @@
    "fanIn": 1
   },
   {
+   "file": "content/floor-plan.ts",
+   "lines": 1399,
+   "fanOut": 5,
+   "fanIn": 14
+  },
+  {
    "file": "content/room.ts",
    "lines": 1387,
    "fanOut": 18,
@@ -278,12 +284,6 @@
    "lines": 1334,
    "fanOut": 3,
    "fanIn": 2
-  },
-  {
-   "file": "content/floor-plan.ts",
-   "lines": 1324,
-   "fanOut": 5,
-   "fanIn": 14
   },
   {
    "file": "apps/floor-plan-dialog.ts",
@@ -335,8 +335,8 @@
   },
   {
    "file": "apps/tube-tool.ts",
-   "lines": 880,
-   "fanOut": 7,
+   "lines": 901,
+   "fanOut": 8,
    "fanIn": 1
   },
   {
@@ -783,7 +783,7 @@
   },
   "player": {
    "modules": 192,
-   "lines": 40747,
+   "lines": 40822,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -982,7 +982,7 @@
   },
   "lab": {
    "modules": 202,
-   "lines": 43014,
+   "lines": 43099,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1191,7 +1191,7 @@
   },
   "studio2d": {
    "modules": 80,
-   "lines": 18704,
+   "lines": 18714,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -3224,6 +3224,15 @@
     {
      "to": "apps/icons.ts",
      "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/barrier-pictures.ts",
+   "imports": [
+    {
+     "to": "content/route-schema.ts",
+     "kind": "type"
     }
    ]
   },
@@ -5731,6 +5740,10 @@
      "kind": "static"
     },
     {
+     "to": "apps/barrier-pictures.ts",
+     "kind": "static"
+    },
+    {
      "to": "apps/icons.ts",
      "kind": "static"
     },
@@ -7034,6 +7047,10 @@
     },
     {
      "to": "rendering/tube-mesh.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/barrier-pictures.ts",
      "kind": "static"
     },
     {
