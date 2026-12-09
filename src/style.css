@@ -219,7 +219,7 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 /* Head dial: the body from above, the head's sight cone, its travel and the lean keys. */
 .robot-head { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
 .robot-head[hidden] { display: none; }
-.head-dial { width: 64px; height: 64px; filter: drop-shadow(0 1px 3px #000a); }
+.head-dial { width: 72px; height: 72px; filter: drop-shadow(0 1px 3px #000a); }
 .head-face { fill: #0a1015cc; stroke: #5d7480; }
 .head-travel { fill: none; stroke: #7fe8ff40; stroke-width: 4; stroke-linecap: round; }
 .head-body { fill: #3b5866; stroke: #9fc3d1; }
@@ -231,7 +231,11 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .head-leans { display: flex; align-items: center; gap: 4px; pointer-events: auto; }
 .head-lean, .head-readout { height: 22px; padding: 0 7px; border-radius: 5px; border: 1px solid #5d7480; background: #0a1015cc; color: #e9eef0; font-size: .72rem; line-height: 1; }
 .head-lean { font-weight: 700; border-bottom-width: 2px; }
-.head-readout { color: #c9d7de; white-space: nowrap; }
+.head-readout { display: inline-flex; align-items: baseline; gap: 6px; height: 26px; color: #c9d7de; white-space: nowrap; }
+.head-rz { color: #7fe8ff; font-size: .95rem; font-variant-numeric: tabular-nums; }
+.robot-head[data-turn="turned"] .head-rz { color: #f2b632; }
+.robot-head[data-turn="turned"] .head-cone { stroke: #f2b632; fill: #f2b63338; }
+.head-rest:empty { display: none; }
 
 /* Jump charge: a thin gauge above the bottom of the view while Space is held. */
 .jump-charge {

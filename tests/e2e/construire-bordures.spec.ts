@@ -26,6 +26,7 @@ test('bordures : rambarde et cordon posés depuis le catalogue, dans le maillage
   const tubes = async () => Number(await view.getAttribute('data-tubes'));
 
   // A railing across the room: its points are on the floor (no radius off it), it is solid.
+  await left.locator('[data-route-tool="barrier"]').click();
   await left.locator('[data-catalog-route="barrier:rambarde"]').click();
   for (const [x, y] of await screen(view, [[-1.8, 0, 0.2], [0, 0, 0.2]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
@@ -52,14 +53,15 @@ test('bordures : rambarde et cordon posés depuis le catalogue, dans le maillage
   await expect(window.getByLabel('Sorte de bordure')).toHaveValue('railing');
   // A rope barrier.
   await page.keyboard.press('Escape');
+  await left.locator('[data-route-tool="barrier"]').click();
   await left.locator('[data-catalog-route="barrier:cordon"]').click();
   for (const [x, y] of await screen(view, [[-1.8, 0, -0.8], [-0.9, 0, -0.8], [0, 0, -0.8]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-tube-selected', 'bordure-2');
   await expect.poll(tubes).toBeGreaterThan(withRailing);
   // The list of the room names them.
-  await expect(window.getByRole('button', { name: /Rambarde « bordure-1 »/ })).toBeVisible();
-  await expect(window.getByRole('button', { name: /Cordon « bordure-2 »/ })).toBeVisible();
+  await expect(left.getByRole('button', { name: /Rambarde « bordure-1 »/ })).toBeVisible();
+  await expect(left.getByRole('button', { name: /Cordon « bordure-2 »/ })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('bordures.png') });
 });
 
@@ -71,6 +73,7 @@ test('balisage lumineux : veilleuses au sol et bandeau, un seul maillage non éc
   await expect(view).toHaveAttribute('data-glow', '0');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('button', { name: 'Tracés' }).click();
+  await left.locator('[data-route-tool="glow"]').click();
   await left.locator('[data-catalog-route="glow:veilleuses"]').click();
   for (const [x, y] of await screen(view, [[-1.8, 0, 0.2], [0, 0, 0.2]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
@@ -86,7 +89,7 @@ test('balisage lumineux : veilleuses au sol et bandeau, un seul maillage non éc
   await expect(window.getByLabel('Espacement des veilleuses')).toBeHidden();
   await expect.poll(async () => Number(await view.getAttribute('data-glow'))).toBeLessThan(dots);
   await expect(view).toHaveAttribute('data-tubes', '828');
-  await expect(window.getByRole('button', { name: /Bandeau LED « balisage-1 »/ })).toBeVisible();
+  await expect(left.getByRole('button', { name: /Bandeau LED « balisage-1 »/ })).toBeVisible();
 });
 
 test('balisage de signal : un bandeau s’allume avec l’interrupteur, éteint il reste lisible (lot TR-4)', async ({ page }) => {

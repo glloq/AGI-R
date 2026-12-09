@@ -8,7 +8,7 @@ import { loadingMode, reportBoot } from '../loading/browser';
 import { firstPhotoSurface, photoFrame, robotSight } from '../runtime/photo-sight';
 import { jumpPower } from '../runtime/terrain';
 import { floorLines, hasFloorLines, loadFloorLines } from '../rendering/floor-lines-loader';
-import { AIM, clampAimFor, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
+import { AIM, aimRange, clampAimFor, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
 import { announcementNote, diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountAnnouncementHud } from './announcement-hud';
@@ -97,6 +97,8 @@ export function startSession(
     onInterval?: (interval: number | undefined, rate: number, floor: boolean) => void;
     /** Studio test: R-01 starts here instead of the room's start (`World.placeRobot`, heading in radians). */
     start?: { readonly x: number; readonly z: number; readonly heading: number };
+    /** The graphics profile shown first (OP-5): the view is built in it, not in « Normal » first. */
+    profile?: string;
   } = {},
 ) {
   const loadingStarted = performance.now();
@@ -144,7 +146,7 @@ export function startSession(
   const { signal } = controller;
   // Pictures (bundled images, imported textures) load only when a room actually uses one.
   const view = new View(host, world, photo, model, options.kit, id => import('../loading/pictures').then(pictures => pictures.pictureImage(id)),
-    options.editable);
+    options.editable, options.profile === undefined ? undefined : graphicsProfileOf(options.profile));
   // Floor lines (docs/54): their module on demand. The game loads it before the visit (`player.ts`);
   // elsewhere a room with lines draws them as soon as it arrives, a frame or two later.
   if (hasFloorLines(world.room) && !floorLines()) {
@@ -167,8 +169,11 @@ export function startSession(
   let binoculars = false;
   let drag: { x: number; y: number; pan?: boolean; startX: number; startY: number } | undefined;
   let firstPerson = false;
-  /** In a ventilation duct (PL-10): the view to go back to on leaving it; undefined outside. */
-  let ductView: boolean | undefined;
+  /**
+   * The robot view held (a ventilation duct, PL-10; the folded head of the compact tank or a start
+   * capsule open only at the front, ADR 0150): the view to go back to after; undefined otherwise.
+   */
+  let heldView: boolean | undefined;
   /**
    * Head aim asked for (yaw, pitch, roll): the robot view drags it, the third-person camera sets
    * its yaw. The head turns towards it tick by tick (an `aim` action, replayable); camera, lamp
@@ -767,6 +772,11 @@ export function startSession(
     // R-01 has driven out of it; then the usual camera, behind R-01, takes over for good.
     const start = world.capsules.start;
     if (!start || introDone) return undefined;
+    // A capsule open only at the front: R-01 leaves it seen through its own eyes (ADR 0150).
+    if (start.mechanism?.type === 'capsule' && start.mechanism.opening === 'facade') {
+      introDone = true;
+      return undefined;
+    }
     if (!world.capsules.starting && !insideCapsule(start, world.player)) {
       introDone = true;
       return undefined;
@@ -796,10 +806,10 @@ export function startSession(
   const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
   /** Robot view: turns the head (within its limits) by `yaw` and `pitch` radians. */
   function turnHead(yaw: number, pitch: number) {
-    // The mode bounds the head: compact, the camera only tilts up and down (ADR 0092).
-    const limits = ROBOT_MODES[world.body.mode].aim;
-    aimGoal[0] = clamp(aimGoal[0] + yaw, -limits.yaw, limits.yaw);
-    aimGoal[1] = clamp(aimGoal[1] + pitch, -limits.pitch, limits.pitch);
+    // The mode bounds the head (ADR 0092): folded (compact), 30° down, 85° up, 12° aside (ADR 0150).
+    const range = aimRange(world.body.mode);
+    aimGoal[0] = clamp(aimGoal[0] + yaw, ...range.yaw);
+    aimGoal[1] = clamp(aimGoal[1] + pitch, ...range.pitch);
   }
   /** Leans the head by one step to the left (−1) or the right (1), or straightens it (0). */
   function leanHead(direction: -1 | 0 | 1) {
@@ -903,20 +913,22 @@ export function startSession(
         else if (sounds.play(cue.cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       }
     }
-    // A ventilation duct holds the robot view (PL-10); leaving it gives back the view of before.
-    if (world.inDuct && ductView === undefined) {
-      ductView = firstPerson;
+    // A ventilation duct (PL-10), the folded head or a front-opening start capsule (ADR 0150)
+    // hold the robot view; once none does, the view of before comes back.
+    const hold = world.inDuct || ROBOT_MODES[world.body.mode].folded || world.capsuleView;
+    if (hold && heldView === undefined) {
+      heldView = firstPerson;
       setFirstPerson(true);
-    } else if (!world.inDuct && ductView !== undefined) {
-      const back = ductView;
-      ductView = undefined;
+    } else if (!hold && heldView !== undefined) {
+      const back = heldView;
+      heldView = undefined;
       setFirstPerson(back);
     }
     if (world.body.mode !== (aimMode ??= world.body.mode)) {
       // A new mode: the head goal keeps within its limits (compact: straight ahead, no lean).
       aimMode = world.body.mode;
-      const limits = ROBOT_MODES[aimMode].aim;
-      aimGoal.splice(0, 3, clamp(aimGoal[0], -limits.yaw, limits.yaw), clamp(aimGoal[1], -limits.pitch, limits.pitch), clamp(aimGoal[2], -limits.roll, limits.roll));
+      const range = aimRange(aimMode);
+      aimGoal.splice(0, 3, clamp(aimGoal[0], ...range.yaw), clamp(aimGoal[1], ...range.pitch), clamp(aimGoal[2], ...range.roll));
       presentMode();
     }
     // Sounds the reactions asked for (docs/45), heard the same way.
@@ -1338,9 +1350,9 @@ export function startSession(
         return;
       }
       binoculars = false;
-      if (ductView === undefined) setFirstPerson(false);
+      if (heldView === undefined) setFirstPerson(false);
     }
-    if (key === 'a' && !event.repeat && ductView === undefined) setFirstPerson(!firstPerson);
+    if (key === 'a' && !event.repeat && heldView === undefined) setFirstPerson(!firstPerson);
     if (key === '+' || key === '-') {
       const delta = key === '+' ? -3 : 3;
       if (firstPerson) { if (allowed('zoom')) viewZoom = clamp(viewZoom + delta, LENS.min, LENS.max); }

@@ -11,6 +11,65 @@ Branche `claude/project-thread-3ftczm`. Demande de greg ; étude et décisions [
 - **Poids** : jeu 410,1 → 411,2 ko gz (les touches PC, 0,5 ko, sont hors du départ) ; plafond 411 → 412.
 - **Vérifications** : typecheck, lint, unitaires en entier ; navigateur : voir la passe complète ci-dessous.
 
+## Lot CA-3 : tête repliée du tank compact, sortie de la capsule façade en vue robot (2026-12-09)
+
+Branche `claude/project-thread-52t5xd`. Demande de greg ; [ADR 0150](adr/0150-tete-repliee-du-tank-compact.md), [docs/66](66-capsule-de-depart.md) § Réponses.
+
+**État : implémenté et testé (unitaire, navigateur ciblé en rendu logiciel). Non qualifié sur matériel.**
+
+- Compact : tête repliée à l'avant (dessin low poly), vue robot imposée, visée 30° en bas, 85° en haut, 12° de côté, sans inclinaison ; œil et lampe 17 cm devant le centre.
+- Capsule de départ « façade seule » : départ en compact si le niveau l'autorise (sinon tête baissée), vue robot jusqu'à la sortie, puis le mode et la vue de départ reviennent.
+- **Vérifications** : typecheck, lint, unitaires (`robot-modes`, `capsule` : 24), navigateur ciblé `capsule`, `robot-modes`, `floor-plan-ducts` ; budget du jeu 408,3 ko ; après fusion de main (GR-4, GR-5, PL-17, PL-18, schéma v77) 411,2 ko après la dernière fusion de main (schéma v78, plafond 412), unitaires en entier, navigateur ciblé rejoué ; graphe d'imports. Suite navigateur complète : CI de la PR.
+
+## Lot CA-2 : batterie à la pose d'une capsule, caisse de capsule en décor (2026-12-09)
+
+Branche `claude/project-thread-52t5xd`. Réponses de greg : [docs/66](66-capsule-de-depart.md) § Réponses.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- La première capsule posée dans un niveau sans batterie donne à R-01 une batterie de 30 (réglages par défaut), dans le même pas d'annulation.
+- `kit:capsule-crate` : la capsule fermée en décor (30 triangles, lot 27 chargé à la demande), rubrique « Départ et recharge de R-01 ».
+- **Vérifications** : typecheck, lint, unitaires (284 fichiers, réussis), `tests/capsule.test.ts` (13) ; capture de deux caisses empilées à côté de la capsule ; budget du jeu 407,9 ko (plafond 408) ; graphe d'imports. Suite navigateur complète : CI de la PR.
+## Lot GR-8 (partie rendu) : encadrements de porte et bords de trappe (2026-12-09)
+
+- `src/content/opening-frame.ts` : `frameFor` (porte, passage, passage bas ; jambages et tête en mètres, 36 triangles, entre de 12 mm dans l'ouverture, s'arrête au plafond) et `hatchFrameFor` (quatre planches de 6 mm, sans collision). Styles bois, peint clair, peint sombre, métal.
+- Branchement au plan (schéma, `floor-plan.ts`, inspecteur) : fil Plan 2D (docs/61 § 7).
+- Vérifications : 4 tests unitaires (tailles fixes, mur selon z, validation dans une salle, faces) ; essai visuel dans le Lab (hangar) : encadrements visibles et cernés.
+
+## Lot GR-7 : traits aux angles des pièces et sous le plafond (2026-12-09)
+
+- Demande de greg (lisibilité du monde 3D) : trait noir dans les angles des pièces, aux jambages des ouvertures et sous le plafond. Même astuce que le trait du pied : `agiFoot` passe à 4 flottants (docs/61 § 6), sans passe ni texture.
+- Joints de deux segments d'un même mur sans trait ; linteaux exclus ; faces étroites sans trait vertical.
+- Vérifications : typecheck, lint, unitaires en entier (3681) ; navigateur ciblé (contour, plinthes, réglages moteur) : 9 réussis ; différence d'image avant/après : seuls les angles et le haut des murs changent.
+
+## Lot OP-5 : ouverture du Lab (2026-12-09)
+
+- Mesure (build, rendu logiciel SwiftShader, Complexe en édition, temps dans la page jusqu'à « prêt ») : Éco 3,7-4,4 → 2,4-2,6 s ; Normal 3,7-4,0 → 2,2-2,4 s (avant la PR 31 : 2,0-2,2 s).
+- Cause 1 : chaque vue était bâtie en Normal puis passée au profil choisi ; en Éco, l'environnement des reflets et les ombres de Normal étaient préparés pour rien. `startSession({ profile })` bâtit la vue dans son profil (Lab, Joueur, démo, test du Studio).
+- Cause 2 : l'environnement des reflets (≈ 1,5 s en logiciel, filtrage et programmes). L'éditeur le bâtit juste après sa première image ; le jeu le garde pendant son chargement (pas de recompilation en jouant).
+- Taille de l'environnement (256, 128, 64) : sans effet mesurable, gardée.
+- Vérifications : typecheck, unitaires en entier (3673), navigateur ciblé (réglages moteur, cycles de salles, nouveau test « reflets dans l'éditeur ») : 7 réussis.
+
+## Correctif : rotation à la souris dans Construire (2026-12-09)
+
+- Retour de greg : avec l'outil Tourner, l'objet ne tournait que d'un cran au relâchement. Maintenant, appuyer sur un cercle d'axe puis glisser fait tourner la sélection en suivant la souris (au pas du réglage Rotation pour Y, quart de tour pour X et Z) ; le message dit l'angle ; le relâchement garde la rotation en une seule étape d'annulation ; un clic sans glisser tourne encore d'un pas ; Maj+clic dans l'autre sens.
+- Le cercle de la sélection passe avant un tracé dessiné dessous (un tuyau sous le bureau prenait le clic).
+- Test : tests/e2e/construire-rotation.spec.ts.
+- **Vérifications** (avec TR-5 à TR-7, après fusion de main PR 44/45) : typecheck, lint, `vitest` en entier ; suite navigateur complète en 4 tranches au calme : 374 sur 381. Rejoués seuls : agir-studio:642, construire-bordures:95, maps:61, meshs-apparence:6 passent ; `studio.spec.ts:126` échoue aussi sur main ; `meshs-cout:5` et `meshs-bibliotheque:5` attendent l'accueil de Meshs 5 s alors qu'il arrive en 5 à 5,5 s ici : échec aussi sur main (1 fois sur 3 pour meshs-cout).
+
+## Lots TR-5 à TR-7 : tracés par images, barre d'édition, marquage en pictogrammes (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. Demande de greg du 2026-12-09 ; étude, lots suivants et feuille de route de Construire : [docs/67](67-traces-par-images-et-feuille-de-route.md).
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- TR-5 : « Catalogue › Tracés » montre 5 cartes dessinées (SVG, aucun rendu) : Marquage, Électrique, Tuyaux, Bordures et rambardes, Balisage lumineux ; dessous, les modèles de l'outil choisi ; en bas, « Tracés de la salle (N) » avec une icône par sorte (choisir, supprimer). La touche T ou une carte ouvre « Tracés » dans le catalogue. La fenêtre garde l'outil en petites icônes, sans modèles ni liste.
+- TR-6 : barre d'édition en haut de la fenêtre : « Valider » (termine ou lâche le tracé, la fenêtre reste pour le suivant), « + Point » (au milieu du tronçon après le point choisi), « − Point » (le point choisi seulement, deux points au moins), « Tracé » (supprime le tracé choisi).
+- TR-7 : marquage en pictogrammes : type (plein, tirets, double, hachuré), largeur (3, 5, 8, 12, 20 cm), flèches (aucune, une, deux) et leur pointe (pleine ou chevron), puis la couleur. Schéma v78 : `routes[].head` (chevron), migration identité ; un chevron = deux bras convexes, sans triangle en plus. Murs et plafond : à l'étude (docs/67 § 3).
+- Correctif : l'attribut des couleurs de tube devient `data-tube-profile` (il croisait le sélecteur de profil du jeu, `[data-profile]`).
+- Budget du jeu : 410,2 ko affichés (main : 410,1 ; plafond 410 accepté par l'outil).
+- **Vérifications** : typecheck, lint, `vitest` en entier (286 fichiers, 3678 réussis) ; navigateur ciblé sur le build final (tracés, catalogue, bordures, lignes au sol, tubes, niveau, profil, ombres, Meshs, campagne : 41 sur 42) ; `floor-plan-portals.spec.ts:116` (écart d'image 2,2 à 2,35 pour un seuil de 2) passe une fois sur deux ici, comme déjà noté pour ce test. `loading.spec.ts:253` attendait un commit abrégé à 7 caractères (git en donne 8) : corrigé ; `studio.spec.ts:126` échoue aussi sur main.
+
 ## CI plus rapide : un run par push, suite légère sur les branches, complète sur main et la nuit (2026-12-09)
 
 Branche `claude/project-thread-lmh7yf`. Demande de greg ; [docs/68](68-ci-rapide.md).
@@ -292,6 +351,14 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - Onglets d'assets dans l'en-tête de Meshs (6 au plus, onglets inactifs réduits à 20 pas d'annulation et 4 Mio), icône du type (pièce, assemblage, mécanisme), boîte de confirmation de l'atelier à la fermeture d'un onglet modifié et à la suppression d'un asset ; plus de `window.confirm` dans l'atelier.
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
+
+## Plan 2D : plinthes regroupées par pièce (lot PL-17c) (2026-12-09)
+
+**État : implémenté et testé (unitaire et navigateur complet). Non qualifié sur matériel.**
+
+- `skirtingEntities` (floor-plan) : les morceaux de plinthes d'une pièce (le long des murs, autour des murs intérieurs et des piliers) en entités de 12 `colliders` au plus, `plan-skirting-<pièce>-N` ; `structureCount` les compte ainsi.
+- **Tests** : `floor-plan-skirting.test.ts` lu morceau par morceau ; plans modèles avec plinthes partout : 2 éléments par pièce au plus, même validation qu'avant.
+- **Vérifications** : typecheck, lint, `npm test` (3 679 réussis), build, budget 410,1/411 ; navigateur complet en 8 tranches à 2 navigateurs. Échouent aussi sur main en local, rejoués seuls : `game-export:6` (ouverture de Complexe > 5 s en rendu logiciel), `meshs-apparence:6`, `meshs-bibliotheque:5`, `meshs-cout:5`. Autres échecs sous charge passés rejoués seuls (Studio, Meshs, `sandbox:85`, `sandbox:492`, `campaign`, `construire-bordures`, `texture-webp`, `tubes:40`) ; `studio:126` et `terminals:39` échouent aussi sur main en local.
 
 ## Plan 2D : plinthes autour des murs intérieurs et des piliers (lot PL-17b) (2026-12-09)
 

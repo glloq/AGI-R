@@ -1,5 +1,6 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { shades, type Builder } from './parts';
+import { rgb } from './mesher';
 
 /*
  * Lot 27 of the kit (ADR 0083): columns for the pillars of the floor plan, in the tint of the
@@ -51,6 +52,30 @@ const octagonalColumn: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.box([0, h / 2 - plate / 2, 0], [w, plate, d], c.dark);
 };
 
+/**
+ * The workshop capsule closed, decor only (ADR 0148, variant `decor` of
+ * prototypes/capsule-atelier-v4): its box, the dark plinth band, the orange stripe of the front
+ * and the steel seam under the lid, as flat faces. 30 triangles; it stacks like any box.
+ */
+const capsuleCrate: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  // Heights of the V4 drawing (0.90 m high), as shares of the box.
+  const at = (y: number) => -h / 2 + y / 0.9 * h;
+  const skin = 0.0012;
+  const around = (y0: number, y1: number, tint: ReturnType<typeof rgb>) => {
+    const band: [number, number, number] = [w + skin, at(y1) - at(y0), d + skin];
+    const centre: [number, number, number] = [0, (at(y0) + at(y1)) / 2, 0];
+    for (const sign of [1, -1] as const) {
+      body.face(centre, band, 0, sign, tint);
+      body.face(centre, band, 2, sign, tint);
+    }
+  };
+  body.box([0, 0, 0], [w, h, d], c.base);
+  around(0.035, 0.15, rgb('#343c42'));
+  around(0.781, 0.79, rgb('#8c999d'));
+  body.face([0, (at(0.2) + at(0.245)) / 2, 0], [w * 0.76 / 1.14, at(0.245) - at(0.2), d + skin], 2, 1, rgb('#de792d'));
+};
+
 export const decorLot27Builders = {
-  'round-column': roundColumn, 'plinth-column': plinthColumn, 'octagonal-column': octagonalColumn,
+  'round-column': roundColumn, 'plinth-column': plinthColumn, 'octagonal-column': octagonalColumn, 'capsule-crate': capsuleCrate,
 } satisfies Partial<Record<KitAssetId, Builder>>;

@@ -182,7 +182,7 @@ export function mount(host: HTMLElement) {
       // A GLB imported for this room keeps dressing it; another room drops it.
       const parsedId = (room as { id?: unknown }).id;
       if (roomModel && roomModel.roomId !== parsedId) dropModel();
-      session = startSession(stage, room, roomModel?.model);
+      session = startSession(stage, room, roomModel?.model, undefined, undefined, { profile: profile.value });
       active = true;
       if (debugLayers.physics) setDebug({});
       const pack = activeKit();
@@ -220,7 +220,7 @@ export function mount(host: HTMLElement) {
     active = false;
     if (roomModel && roomModel.roomId !== room.id) dropModel();
     // Entities added since the import have no GLB root: the view draws them with the kit.
-    session = startSession(stage, room, roomModel?.model, undefined, undefined, { editable, ...(start ? { start } : {}) });
+    session = startSession(stage, room, roomModel?.model, undefined, undefined, { editable, profile: profile.value, ...(start ? { start } : {}) });
     active = true;
     if (debugLayers.physics) setDebug({});
     if (editable) {

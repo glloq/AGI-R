@@ -153,6 +153,9 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
     return button;
   };
   const readout = lean(0, 'Redresser la tête', '');
+  const rz = el('b', { className: 'head-rz' });
+  const rest = el('span', { className: 'head-rest' });
+  readout.append(rz, rest);
   const leans = el('div', { className: 'head-leans' });
   leans.append(lean(-1, 'Pencher la tête à gauche (C)', 'C'), readout, lean(1, 'Pencher la tête à droite (V)', 'V'));
   head.append(leans);
@@ -270,11 +273,13 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
         const lift = Math.max(-1, Math.min(1, pitch / (pitch >= 0 ? next.limits.pitch || 1 : next.limits.down ?? (next.limits.pitch || 1))));
         const y = c - lift * (c - 10);
         pitchMark!.setAttribute('d', `M${DIAL.size - 9} ${y.toFixed(1)}h7`);
-        const side = (angle: number, left: string, rightSide: string) => (Math.abs(deg(angle)) < 1 ? '' : `${Math.abs(deg(angle))}° ${angle > 0 ? left : rightSide}`);
-        const turned = side(yaw, 'à gauche', 'à droite');
+        // Rz first, large: the turn of the head on the chassis (greg); then up/down and lean, small.
+        const turn = Math.abs(deg(yaw));
+        rz.textContent = `Rz ${turn}°${turn ? (yaw > 0 ? ' à gauche' : ' à droite') : ''}`;
         const raised = Math.abs(deg(pitch)) < 1 ? '' : `${pitch > 0 ? '↑' : '↓'} ${Math.abs(deg(pitch))}°`;
         const leaned = Math.abs(deg(roll)) < 1 ? '' : `penchée ${Math.abs(deg(roll))}°`;
-        readout.textContent = [turned, raised, leaned].filter(Boolean).join(' · ') || 'Tête droite';
+        rest.textContent = [raised, leaned].filter(Boolean).join(' · ');
+        head.dataset.turn = turn ? 'turned' : 'straight';
         for (const button of leans.querySelectorAll<HTMLElement>('.head-lean')) button.hidden = next.limits.roll <= 0;
         head.dataset.headAim = `${deg(yaw)},${deg(pitch)},${deg(roll)}`;
       }

@@ -231,8 +231,10 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     if (journey.roomDocuments.some(hasCapsule)) await loadCapsuleVisual().catch(() => undefined);
     if (lifecycle.signal.aborted) return;
     try {
-      session = startSession(stage, journey.active, undefined, transition, photo, sessionOptions);
-      const chosen = initialProfile(graphicsProfile(undefined, viewPixels()), session.environment.software ?? undefined);
+      // A kept choice builds the first room in its profile (OP-5); a first visit learns it below.
+      const kept = graphicsProfile(undefined, viewPixels());
+      session = startSession(stage, journey.active, undefined, transition, photo, { ...sessionOptions, ...(kept ? { profile: kept.profile } : {}) });
+      const chosen = initialProfile(kept, session.environment.software ?? undefined);
       profile.value = chosen.profile;
       showProfile(chosen.source);
       session.setProfile(profile.value);
@@ -252,7 +254,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     const next = journey.enter(id);
     if (!next) return;
     try {
-      const replacement = startSession(stage, next, undefined, transition, photo, sessionOptions);
+      const replacement = startSession(stage, next, undefined, transition, photo, { ...sessionOptions, profile: profile.value });
       session.dispose();
       session = replacement;
       const pack = activeKit();
@@ -281,7 +283,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     const before = journey.checkpoint();
     let replacement: ReturnType<typeof startSession>;
     try {
-      replacement = startSession(stage, journey.restartActive(), undefined, transition, photo, sessionOptions);
+      replacement = startSession(stage, journey.restartActive(), undefined, transition, photo, { ...sessionOptions, profile: profile.value });
     } catch {
       // Keep the room as it was: the visit must never lose state on a failed restart.
       journey.restore(before);

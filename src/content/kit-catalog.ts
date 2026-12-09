@@ -550,6 +550,7 @@ const kitAssetLabels = {
   'round-column': { label: 'Colonne ronde', size: [0.4, 2.6, 0.4], category: 'structure' },
   'plinth-column': { label: 'Colonne sur socle', size: [0.5, 2.6, 0.5], category: 'structure' },
   'octagonal-column': { label: 'Colonne octogonale', size: [0.4, 2.6, 0.4], category: 'structure' },
+  'capsule-crate': { label: 'Caisse de capsule (décor)', size: [0.855, 0.675, 0.9], category: 'décor' },
 } as const satisfies Record<KitAssetId, KitAssetLabel>;
 
 export const kitAssets: Readonly<Record<KitAssetId, KitAssetInfo>> = Object.fromEntries(

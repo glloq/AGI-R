@@ -447,7 +447,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
         el('label', { className: 'inline' }, box, ' Autorisé'), el('label', { className: 'inline' }, radio, ' Au départ'));
     }
     return el('div', {}, el('h3', {}, 'Modes du robot'), grid,
-      hint('Tank compact : tête rentrée dans le châssis, le robot passe plus bas ; en vue robot la caméra ne fait que monter et descendre. Tank debout : le robot actuel. Humanoïde : les yeux à hauteur de table. Deux modes ou plus : le sélecteur apparaît en haut à gauche du joueur (touche M ou clic). Un seul : pas de sélecteur. Le modèle 3D définitif de chaque mode reste à faire.'));
+      hint('Tank compact : tête repliée à l’avant du châssis, le robot passe plus bas ; toujours en vue robot, la tête regarde 30° en bas, 85° en haut et 12° sur les côtés. Tank debout : le robot actuel. Humanoïde : les yeux à hauteur de table. Deux modes ou plus : le sélecteur apparaît en haut à gauche du joueur (touche M ou clic). Un seul : pas de sélecteur. Le modèle 3D définitif de chaque mode reste à faire.'));
   }
 
   function setRobotMode(id: RobotModeId, change: 'allow' | 'forbid' | 'start') {

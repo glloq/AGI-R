@@ -41,11 +41,12 @@ test('vue robot : obturateur et zoom, tête penchée, projecteur, photo gardée 
   const head = page.locator('[data-robot-head]');
   await expect(head).toBeVisible();
   await expect(head).toHaveAttribute('data-head-aim', '0,0,0');
-  await expect(head.locator('[data-robot-lean="0"]')).toHaveText('Tête droite');
+  await expect(head.locator('.head-rz')).toHaveText('Rz 0°');
   await canvas.focus();
   for (let step = 0; step < 3; step++) await page.keyboard.press('Digit4');
   await expect.poll(async () => Number((await head.getAttribute('data-head-aim'))!.split(',')[0])).toBeGreaterThan(15);
-  await expect(head.locator('[data-robot-lean="0"]')).toHaveText(/^\d+° à gauche$/);
+  await expect(head.locator('.head-rz')).toHaveText(/^Rz \d+° à gauche$/);
+  await expect(head).toHaveAttribute('data-turn', 'turned');
   const headBox = (await head.boundingBox())!;
   expect(Math.abs(headBox.x + headBox.width / 2 - (view.x + view.width / 2))).toBeLessThan(4);
   for (let step = 0; step < 3; step++) await page.keyboard.press('Digit3');
