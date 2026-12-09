@@ -15,7 +15,7 @@ async function downloadRoom(page: Page) {
 
 test('inspecteur : « Ouvrir dans Meshs » ouvre une copie du modèle, la publication la donne à l’objet', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  await page.goto('./?page=studio&scene=reveil&edit=1&atelier=construire');
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=construire');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-edit-selection', '');
   const right = page.locator('[data-panel="right"]');

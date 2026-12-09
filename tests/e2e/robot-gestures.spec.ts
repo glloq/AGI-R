@@ -2,7 +2,7 @@
 // sur le robot dès qu'on bouge un curseur), joués par l'action « Geste » d'une animation : dans
 // l'aperçu de l'atelier, puis en jeu.
 import { expect, test } from '@playwright/test';
-import { switchMode } from './helpers';
+import { fixtureRoom, openTestRoom, switchMode } from './helpers';
 
 test('Animer : composer un geste de R-01, le voir sur le robot, le jouer dans une animation et en jeu', async ({ page }) => {
   test.setTimeout(120_000);
@@ -103,7 +103,7 @@ test('Automatiser : une réaction fait faire un geste de R-01, et « Essayer » 
   await page.setViewportSize({ width: 1440, height: 900 });
   page.on('dialog', dialog => void dialog.accept());
   page.setDefaultTimeout(15_000);
-  await page.goto('./?page=sandbox&scene=mouvements');
+  await openTestRoom(page, fixtureRoom('salles/mouvements'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);

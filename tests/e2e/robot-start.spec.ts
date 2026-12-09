@@ -2,14 +2,14 @@
 // partir d'ailleurs que du départ de la salle ; l'auteur le règle dans le panneau Robot, le trajet
 // dessiné et les « Aller à » nouveaux en partent ; « Départ de la salle » le retire ; Ctrl+Z en une étape.
 import { expect, test } from '@playwright/test';
-import { selectEntity, switchMode } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity, switchMode } from './helpers';
 
 test('Animer : départ supposé réglé (X, Z, cap, centre de la vue, devant l’objet), testé et enregistré depuis là, dans un solide dit et réglé, suivi par les « Aller à » nouveaux ; retiré ; Ctrl+Z', async ({ page }) => {
   test.setTimeout(90_000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('./?page=sandbox&scene=lampe');
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);

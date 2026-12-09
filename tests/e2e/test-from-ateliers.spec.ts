@@ -1,11 +1,12 @@
 // « Tester » depuis un atelier : le jeu occupe la fenêtre. « Terminaux » et « Meshs » s'effacent pendant le test et
 // revient avec « Éditer » ; « Animer » et « Automatiser » replient leur panneau (outils de test à déplier).
 import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 for (const [width, height] of [[1440, 900], [1366, 768]] as const) {
   test(`« Tester » depuis Animer, Automatiser et Terminaux en ${width} × ${height} : le jeu prend la place, l'atelier revient avec « Éditer »`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto('./?page=sandbox&scene=terminals');
+    await openTestRoom(page, fixtureRoom('salles/terminals'), { start: 'sandbox' });
     const canvas = page.locator('canvas[data-robot-model]');
     await expect(canvas).toHaveAttribute('data-robot-position', /,/);
     const file = page.getByRole('group', { name: 'Fichier de la salle' });

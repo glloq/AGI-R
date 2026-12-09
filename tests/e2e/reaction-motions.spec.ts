@@ -3,7 +3,7 @@
 // lecture 5 s plus loin, le déplacer et le tourner dans la vue, ◆ Clé — le mouvement est écrit.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { selectEntity } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
 const shots = process.env.AGI_R_AUTO_SHOTS;
 async function shot(page: Page, testInfo: { outputPath: (name: string) => string }, name: string) {
@@ -13,7 +13,7 @@ async function shot(page: Page, testInfo: { outputPath: (name: string) => string
 }
 async function openReactions(page: Page, size = { width: 1440, height: 900 }) {
   await page.setViewportSize(size);
-  await page.goto('./?page=sandbox&scene=mouvements');
+  await openTestRoom(page, fixtureRoom('salles/mouvements'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator('[data-edit-mode]').click();
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
@@ -116,7 +116,7 @@ test('mouvements : 1024 × 600, la chronologie reste lisible et le menu « + act
 
 test('ambiance : dans « Construire », un objet reçoit un effet en boucle et dit quand il joue', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('./?page=sandbox&scene=mouvements');
+  await openTestRoom(page, fixtureRoom('salles/mouvements'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator('[data-edit-mode]').click();
   await selectEntity(page, 'free-crate');

@@ -1,9 +1,9 @@
 // Sandbox : mécanismes et contrôles.
 import { expect, test } from '@playwright/test';
-import { entityCount, selectEntity, east, west, face, faceTowards, approachPrompt, goTo, robotPosition, setProfile, settings, openFiles, selectStation, stationFrame, turnSteps, frameSelection, untilPlayable, editorTool } from './helpers';
+import { approachPrompt, east, editorTool, entityCount, face, faceTowards, fixtureRoom, frameSelection, goTo, openFiles, openTestRoom, robotPosition, selectEntity, selectStation, setProfile, settings, stationFrame, turnSteps, untilPlayable, west } from './helpers';
 
 test('cesse de soumettre des images quand la scène est immobile puis reprend au mouvement', async ({ page }) => {
-  await page.goto('./?page=sandbox&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toBeVisible();
   await expect(canvas).toHaveAttribute('data-render-state', 'idle', { timeout: 10_000 });
@@ -16,8 +16,7 @@ test('cesse de soumettre des images quand la scène est immobile puis reprend au
 });
 
 test('change de scène dans le Lab et observe la transmission d’angle', async ({ page }) => {
-  await page.goto('./#/lab');
-  await selectStation(page, 'angle');
+  await openTestRoom(page, fixtureRoom('salles/angle'));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Manivelle et miroir');
   await expect(page.locator('[data-status]')).toContainText('Manivelle');
   await page.locator('canvas[data-robot-model]').focus();
@@ -28,8 +27,7 @@ test('change de scène dans le Lab et observe la transmission d’angle', async 
 });
 
 test('ramasse le module et le dépose dans le socle du Lab', async ({ page }) => {
-  await page.goto('./#/lab');
-  await selectStation(page, 'socket');
+  await openTestRoom(page, fixtureRoom('salles/socket'));
   await expect(page.locator('[data-status]')).toContainText('Module transportable');
   await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.press('e');
@@ -41,8 +39,7 @@ test('ramasse le module et le dépose dans le socle du Lab', async ({ page }) =>
 });
 
 test('arme le compteur et traverse la porte commandée par la plaque', async ({ page }) => {
-  await page.goto('./#/lab');
-  await selectStation(page, 'plate');
+  await openTestRoom(page, fixtureRoom('salles/plate'));
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Compteur');
@@ -56,8 +53,7 @@ test('arme le compteur et traverse la porte commandée par la plaque', async ({ 
 });
 
 test('mémorise les impulsions A, C, B et déverrouille la porte', async ({ page }) => {
-  await page.goto('./#/lab');
-  await selectStation(page, 'sequence');
+  await openTestRoom(page, fixtureRoom('salles/sequence'));
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Commande B');
@@ -71,8 +67,7 @@ test('mémorise les impulsions A, C, B et déverrouille la porte', async ({ page
 });
 
 test('maintient la porte ouverte après l’impulsion puis efface la mémoire', async ({ page }) => {
-  await page.goto('./#/lab');
-  await selectStation(page, 'memory');
+  await openTestRoom(page, fixtureRoom('salles/memory'));
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Impulsion de réinitialisation');
@@ -88,7 +83,7 @@ test('maintient la porte ouverte après l’impulsion puis efface la mémoire', 
 });
 
 test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et après reset', async ({ page }) => {
-  await page.goto('./?page=sandbox&scene=alignment');
+  await openTestRoom(page, fixtureRoom('salles/alignment'), { start: 'sandbox' });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Somme de deux manivelles');
   await expect(page.locator('[data-guide]')).toContainText('doit valoir 4');
   // The signal changes of the running room (diagnostic, never shown).
@@ -113,7 +108,7 @@ test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et aprè
 });
 
 test('utilise un indice puis valide une réponse de terminal', async ({ page }) => {
-  await page.goto('./#/lab?scene=terminal');
+  await openTestRoom(page, fixtureRoom('salles/terminal'));
   await expect(page.locator('[data-status]')).toContainText('Terminal de test');
   await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.press('e');
@@ -141,7 +136,7 @@ test('utilise un indice puis valide une réponse de terminal', async ({ page }) 
 });
 
 test('mémorise la sortie retardée du minuteur jusqu’au reset de la bascule', async ({ page }) => {
-  await page.goto('./#/lab?scene=relay');
+  await openTestRoom(page, fixtureRoom('salles/relay'));
   const trace = page.locator('[data-trace]');
   await page.locator('canvas[data-robot-model]').focus();
   await approachPrompt(page, west, 'Commande de minuterie');
@@ -157,7 +152,7 @@ test('mémorise la sortie retardée du minuteur jusqu’au reset de la bascule',
 });
 
 test('transporte deux modules et ouvre la porte avec les deux socles', async ({ page }) => {
-  await page.goto('./#/lab?scene=inventory');
+  await openTestRoom(page, fixtureRoom('salles/inventory'));
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Module bleu');
@@ -177,7 +172,7 @@ test('transporte deux modules et ouvre la porte avec les deux socles', async ({ 
 });
 
 test('maintient le robot face à la balise pour déverrouiller la porte', async ({ page }) => {
-  await page.goto('./#/lab?scene=facing');
+  await openTestRoom(page, fixtureRoom('salles/facing'));
   const trace = page.locator('[data-trace]');
   await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.down('w');
@@ -201,7 +196,7 @@ test('pousse le bloc sur la plaque et conserve la porte ouverte en contournant l
   // Paused clock: the push stops at the tick the plate turns on, whatever the load of the runner.
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));
-  await page.goto('./#/lab?scene=weight');
+  await openTestRoom(page, fixtureRoom('salles/weight'));
   await untilPlayable(page);
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
@@ -234,7 +229,7 @@ test('pousse le bloc sur la plaque et conserve la porte ouverte en contournant l
 });
 
 test('règle le levier sur le cran qui aligne la transmission', async ({ page }) => {
-  await page.goto('./#/lab?scene=transmission');
+  await openTestRoom(page, fixtureRoom('salles/transmission'));
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Levier à trois crans');
@@ -328,7 +323,7 @@ test('pilote les chenilles indépendamment de la caméra et braque en roulant', 
 });
 
 test('ouvre AGI-R Studio et va-et-vient avec le plan 2D sur la même salle', async ({ page }) => {
-  await page.goto('./?page=studio&scene=socket');
+  await openTestRoom(page, fixtureRoom('salles/socket'));
   // No site header above the Studio: the page starts with the Studio itself.
   await expect(page.locator('body > header')).toHaveCount(0);
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
@@ -350,7 +345,7 @@ test('ouvre AGI-R Studio et va-et-vient avec le plan 2D sur la même salle', asy
 });
 
 test('ouvre la salle en cours dans le plan 2D depuis « Charger »', async ({ page }) => {
-  await page.goto('./?page=sandbox&scene=timed');
+  await openTestRoom(page, fixtureRoom('salles/timed'), { start: 'sandbox' });
   await untilPlayable(page);
   const loading = await openFiles(page, 'Charger');
   await loading.getByRole('button', { name: 'Plan 2D et fichiers' }).click();
@@ -361,7 +356,7 @@ test('ouvre la salle en cours dans le plan 2D depuis « Charger »', async ({ pa
 });
 
 test('n’applique que la dernière scène choisie quand les chargements se chevauchent', async ({ page }) => {
-  await page.goto('./?page=sandbox&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
   const select = page.getByLabel('Scène', { exact: true });
   await select.evaluate((element: HTMLSelectElement) => {
@@ -378,7 +373,7 @@ test('n’applique que la dernière scène choisie quand les chargements se chev
 });
 
 test('oriente la caméra sur trois axes sans jamais sortir de la pièce', async ({ page }) => {
-  await page.goto('./?page=sandbox&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-orbit-distance', /\d/);
   const box = (await canvas.boundingBox())!;
@@ -400,7 +395,7 @@ test('monte la rampe au clavier puis passe tête baissée sous le linteau', asyn
   test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
-  await page.goto('./?page=sandbox&scene=terrain');
+  await openTestRoom(page, fixtureRoom('salles/terrain'), { start: 'sandbox' });
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
@@ -435,7 +430,7 @@ test('monte sur l’ascenseur automatique et actionne l’interrupteur de la mez
   test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
-  await page.goto('./?page=sandbox&scene=elevators');
+  await openTestRoom(page, fixtureRoom('salles/elevators'), { start: 'sandbox' });
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
@@ -465,7 +460,7 @@ test('allume le plafonnier puis éclaire le capteur du coin sombre avec la lampe
   test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
-  await page.goto('./?page=sandbox&scene=lighting');
+  await openTestRoom(page, fixtureRoom('salles/lighting'), { start: 'sandbox' });
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
@@ -498,7 +493,7 @@ test('révèle la flèche sous le plafonnier et l’œil sous la lampe du robot,
   test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
-  await page.goto('./?page=sandbox&scene=materials');
+  await openTestRoom(page, fixtureRoom('salles/materials'), { start: 'sandbox' });
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
@@ -524,7 +519,7 @@ test('révèle la flèche sous le plafonnier et l’œil sous la lampe du robot,
 });
 
 test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart de tour, ajout annulé, puis joue la version éditée', async ({ page }) => {
-  await page.goto('./?page=sandbox&scene=materials');
+  await openTestRoom(page, fixtureRoom('salles/materials'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
@@ -606,7 +601,7 @@ test('démo Bureaux : caméra proche, montée par la planche jusqu’à l’inte
   test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
-  await page.goto('./?page=sandbox&scene=bureaux');
+  await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
@@ -641,7 +636,7 @@ test('console AGI-R : allumer, insérer la disquette d’accès, voir la réacti
   test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
-  await page.goto('./?page=sandbox&scene=console');
+  await openTestRoom(page, fixtureRoom('salles/console'), { start: 'sandbox' });
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
@@ -686,7 +681,7 @@ test('salle des hauteurs : monte l’escalier au clavier jusqu’à la mezzanine
   test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
-  await page.goto('./?page=sandbox&scene=hauteurs');
+  await openTestRoom(page, fixtureRoom('salles/hauteurs'), { start: 'sandbox' });
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
@@ -753,7 +748,7 @@ test('lisibilité mesurée : œil, flèche au sol et code au plafond restent con
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') pageErrors.push(message.text()); });
-  await page.goto('./?page=sandbox&scene=materials');
+  await openTestRoom(page, fixtureRoom('salles/materials'), { start: 'sandbox' });
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
@@ -861,7 +856,7 @@ test('lisibilité mesurée : œil, flèche au sol et code au plafond restent con
 });
 
 test('sons : l’interrupteur et la porte se font entendre, plus rien une fois les sons coupés', async ({ page }) => {
-  await page.goto('./?page=studio&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await canvas.focus();
@@ -885,7 +880,7 @@ test('démo Hangar, terrain accidenté : chenille basse dans le dévers, châssi
   test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
-  await page.goto('./?page=studio&scene=hangar');
+  await openTestRoom(page, fixtureRoom('salles/hangar'));
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   // The jump waits for its floppy in the demo: « Réglages niveau » installs it from the start.

@@ -94,9 +94,9 @@ test('Le lien du README ouvre l’éditeur sur le niveau de base sans lancer la 
       if (shell && canvas && shell.dataset.mode === 'play' && canvas.closest('.stage')) (window as unknown as { played?: boolean }).played = true;
     }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-mode'] });
   });
-  await page.goto('./studio/?page=studio&scene=reveil&edit=1');
+  await page.goto('./studio/?page=studio&scene=complexe&edit=1');
   await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 });
-  await expect(page.locator('h1')).toHaveText('Démo 1 · Réveil');
+  await expect(page.locator('h1')).toHaveText('Complexe');
   await expect(page.locator('[data-atelier-build]')).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => (window as unknown as { played?: boolean }).played ?? false)).toBe(false);
   // « Tester » still plays the room.

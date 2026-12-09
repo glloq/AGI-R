@@ -161,7 +161,8 @@ export function complexeRoom(): Room {
       // Hall (warm): two desks, chairs of one model, the switch of the corridor door.
       put('kit:desk', 'accueil-bureau-1', 'Bureau d’accueil', [-6, -2.2]);
       put('kit:desk', 'accueil-bureau-2', 'Bureau d’accueil', [-3, -2.2]);
-      for (const [n, x] of [[1, -6], [2, -3], [3, -1.6]] as const) put('kit:office-chair', `accueil-chaise-${n}`, 'Fauteuil', [x, -1.2]);
+      // Four chairs of one model round the low table (atelier Meshs: « Cet objet seul » or « Tous »).
+      for (const [n, x, z] of [[1, -2.9, 2.6], [2, -1.5, 2.6], [3, -2.2, 1.9], [4, -2.2, 3.3]] as const) put('kit:meeting-chair', `accueil-chaise-${n}`, 'Chaise', [x, z]);
       put('kit:coffee-table', 'accueil-table', 'Table basse', [-2.2, 2.6]);
       put('kit:wall-switch', 'interrupteur-couloir', 'Interrupteur du couloir', [-0.6, -2.905], { position: [-0.6, 0.35, -2.905] });
       add(board('panneau-accueil', 'Complexe', [

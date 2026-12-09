@@ -1,6 +1,6 @@
 // Studio et pipeline Blender.
 import { expect, test } from '@playwright/test';
-import { east, west, approachPrompt, ROOM_SCHEMA_VERSION } from './helpers';
+import { approachPrompt, east, fixtureRoom, openTestRoom, ROOM_SCHEMA_VERSION, west } from './helpers';
 
 test('exporte et réimporte le GLB sans écraser les liaisons JSON', async ({ page }, testInfo) => {
   await page.goto('./?page=atelier');
@@ -94,7 +94,7 @@ test('active le pack de kit pour le Sandbox après le premier rendu puis le dés
   await expect(page.locator('[data-kit]')).toContainText('Pack de kit chargé');
   await page.getByRole('button', { name: 'Activer ce pack dans le Sandbox et le Player' }).click();
   await expect(page.locator('[data-kit-active]')).toContainText('Pack actif dans le jeu : atelier-kit.glb');
-  await page.goto('./?page=sandbox&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-kit-pack', /^[1-9]\d*$/);
   await canvas.focus();
@@ -105,7 +105,7 @@ test('active le pack de kit pour le Sandbox après le premier rendu puis le dés
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   await page.getByRole('button', { name: 'Désactiver le pack actif' }).click();
   await expect(page.locator('[data-kit-active]')).toContainText('Aucun pack actif');
-  await page.goto('./?page=sandbox&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-render-state', /idle|active/);
   await expect(page.locator('canvas[data-robot-model]')).not.toHaveAttribute('data-kit-pack', /.*/);
 });

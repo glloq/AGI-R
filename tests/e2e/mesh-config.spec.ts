@@ -1,7 +1,7 @@
 // « Config Mesh » (ADR 0079) : arborescence par salle avec le type de mesh, section de l'inspecteur,
 // annulation, sélection d'une salle entière et vue des collisions.
 import { expect, test, type Page } from '@playwright/test';
-import { selectEntity } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -14,7 +14,7 @@ async function downloadRoom(page: Page) {
 }
 
 test('Config Mesh : type dans l’arborescence, réglages par type, annulation, salle entière, collisions visibles', async ({ page }) => {
-  await page.goto('./?page=studio&scene=config-mesh');
+  await openTestRoom(page, fixtureRoom('salles/config-mesh'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();

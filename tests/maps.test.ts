@@ -32,7 +32,7 @@ describe('Complexe (EX-1)', () => {
     // « Animer » : deux ambiances en boucle.
     expect(room.animations?.clips.map(clip => clip.id).sort()).toHaveLength(2);
     // Plusieurs objets du même modèle (atelier Meshs : « Cet objet seul » ou « Tous »).
-    expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(3);
+    expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(4);
   });
 
   it('se joue de bout en bout : couloir, disjoncteur, caisse sur la plaque, code sous la lampe, sortie', () => {

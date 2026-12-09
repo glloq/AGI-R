@@ -1,11 +1,12 @@
 // Barre du haut du Studio (docs/41 § 4.1, lot AT-1) : fichier et « Tester » ensemble, ateliers en
 // mots, outils en icônes nommées, une seule ligne aux tailles de fenêtre courantes.
 import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 for (const [width, height] of [[1024, 600], [1366, 768], [1440, 900]] as const) {
   test(`barre du haut en ${width} × ${height} : une ligne, « Tester » avec les fichiers, ateliers en édition seulement`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto('./?page=sandbox&scene=lampe');
+    await openTestRoom(page, fixtureRoom('salles/lampe'), { start: 'sandbox' });
     await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
     const top = page.locator('.studio-top');
     const file = page.getByRole('group', { name: 'Fichier de la salle' });

@@ -5,7 +5,7 @@ import { readZip } from '../../src/content/zip';
 import { openFiles } from './helpers';
 
 test('le jeu publié se rouvre dans le Studio, se modifie et s’exporte à l’identique', async ({ page }) => {
-  await page.goto('./studio/?page=studio&scene=reveil');
+  await page.goto('./studio/?page=studio&scene=complexe');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   const exporting = await openFiles(page, 'Exporter');
   await exporting.getByRole('button', { name: 'Assembler le jeu…' }).click();
@@ -35,7 +35,7 @@ test('le jeu publié se rouvre dans le Studio, se modifie et s’exporte à l’
   await expect(check).toHaveText('✓ Jeu prêt : 8 niveau(x), 12 liaison(s), départ « reference ».');
   await dialog.locator('[data-campaign-route="reference/annex-exit"]').selectOption('');
   await expect(check).toContainText('11 liaison(s)');
-  await dialog.locator('[data-campaign-level="demo-reveil"]').getByRole('button', { name: 'Retirer' }).click();
+  await dialog.locator('[data-campaign-level="carte-complexe"]').getByRole('button', { name: 'Retirer' }).click();
   await expect(check).toContainText('7 niveau(x), 11 liaison(s)');
 
   // Renamed: a new id (and saves of its own); exported again.

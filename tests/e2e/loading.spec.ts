@@ -1,5 +1,5 @@
 // Chargement, WebGL et benchmark.
-import { chooseScene, turnSteps } from './helpers';
+import { chooseScene, fixtureRoom, openTestRoom, turnSteps } from './helpers';
 import { expect, test } from '@playwright/test';
 
 test('valide la scène Studio et fournit des mesures exportables', async ({ page }, testInfo) => {
@@ -135,7 +135,7 @@ test('la carte de chargement est réellement peinte et la page ne gèle pas apr�
     };
     requestAnimationFrame(loop);
   });
-  await page.goto('./?page=sandbox&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
   const boot = page.getByRole('region', { name: 'Démarrage du R-01' });
   await expect(boot).toBeHidden();
   // The catalogue is not shown in play: no second WebGL context for its pictures (C4).
@@ -162,7 +162,7 @@ test('la carte de chargement est réellement peinte et la page ne gèle pas apr�
 
 test('démarrage V5 : mouvement réduit, logo directement stabilisé', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('./?page=sandbox&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
   const screen = page.locator('#boot-logo-screen');
   await expect(screen).toHaveClass(/\bdone\b/);
   await expect(screen).not.toHaveClass(/\brun\b/);
@@ -193,7 +193,7 @@ test('joue avec le R-01 low poly sans télécharger de modèle et garde les sign
   page.on('request', request => {
     if (/\.(glb|gltf)(\?|$)/.test(request.url())) requests++;
   });
-  await page.goto('./?page=sandbox&scene=optics');
+  await openTestRoom(page, fixtureRoom('salles/optics'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-model', 'lowpoly');
   await canvas.focus();
@@ -229,7 +229,7 @@ test('endurance : 50 changements de salle sans croissance de mémoire, de canvas
     await page.waitForTimeout(1500);
     return { heap: usedSize, textures: Number(await canvas.getAttribute('data-texture-bytes')), canvases: await page.locator('canvas').count(), gpu: await canvas.getAttribute('data-gpu-memory') };
   };
-  await page.goto('./?page=studio&scene=portes');
+  await openTestRoom(page, fixtureRoom('salles/portes'));
   await expect(heading).toHaveText('Portes et commandes');
   // Warm-up: every room once (code chunks, kit, pictures and the robot GLB are cached after it).
   for (const room of rooms) await open(room);

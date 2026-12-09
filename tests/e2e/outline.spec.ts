@@ -1,7 +1,7 @@
 // Mode BD (rendering/outline.ts, rendering/bd-tones.ts) : contour noir et aplats, dessinés par
 // défaut, visibles dans l'image, coupés par le réglage du joueur ou par `?bd=0` (mesures avec et sans).
 import { expect, test, type Page } from '@playwright/test';
-import { settings } from './helpers';
+import { fixtureRoom, openTestRoom, settings } from './helpers';
 
 /** Share of the pixels of the 3D view that are ink black. */
 async function ink(page: Page) {
@@ -35,7 +35,7 @@ test('chaque objet de la galerie du kit porte un trait noir, que le réglage du 
   test.setTimeout(90_000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(String(error)));
-  await page.goto('./?page=studio&scene=galerie-kit');
+  await openTestRoom(page, fixtureRoom('salles/galerie-kit'));
   await ready(page);
   const canvas = page.locator('canvas[data-robot-model]');
   // One hull per outlined mesh: the robot, the merged decor, every mechanism.

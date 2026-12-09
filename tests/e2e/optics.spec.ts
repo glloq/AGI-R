@@ -1,10 +1,9 @@
 // Optique, photo et projection.
 import { expect, test } from '@playwright/test';
-import { aim, east, west, face, approachPrompt, setProfile, selectStation, turnSteps } from './helpers';
+import { aim, approachPrompt, east, face, fixtureRoom, openTestRoom, setProfile, turnSteps, west } from './helpers';
 
 test('vise le détecteur avec un miroir même en profil économique', async ({ page }) => {
-  await page.goto('./#/lab');
-  await selectStation(page, 'optics');
+  await openTestRoom(page, fixtureRoom('salles/optics'));
   await setProfile(page, 'eco');
   await expect(page.locator('[data-status]')).toContainText('Manivelle');
   await page.locator('canvas[data-robot-model]').focus();
@@ -16,7 +15,7 @@ test('vise le détecteur avec un miroir même en profil économique', async ({ p
 });
 
 test('lève l’obturateur pour activer le détecteur', async ({ page }) => {
-  await page.goto('./#/lab?scene=shutter');
+  await openTestRoom(page, fixtureRoom('salles/shutter'));
   const trace = page.locator('[data-trace]');
   await page.locator('canvas[data-robot-model]').focus();
   await approachPrompt(page, west, 'Alimentation du projecteur');
@@ -29,7 +28,7 @@ test('lève l’obturateur pour activer le détecteur', async ({ page }) => {
 });
 
 test('insère et retire un filtre coloré, même en profil économique', async ({ page }) => {
-  await page.goto('./#/lab?scene=filter');
+  await openTestRoom(page, fixtureRoom('salles/filter'));
   await setProfile(page, 'eco');
   const canvas = page.locator('canvas[data-robot-model]');
   const status = page.locator('[data-status]');
@@ -63,7 +62,7 @@ test('règle le spectre d’un détecteur du banc optique depuis Studio', async 
 });
 
 test('incline le miroir et éclaire le détecteur en hauteur en profil économique', async ({ page }) => {
-  await page.goto('./#/lab?scene=vertical-light');
+  await openTestRoom(page, fixtureRoom('salles/vertical-light'));
   await setProfile(page, 'eco');
   await expect(page.locator('[data-status]')).toContainText('Manivelle d’inclinaison');
   await page.locator('canvas[data-robot-model]').focus();
@@ -93,7 +92,7 @@ test('cadre depuis le R-01, prend une vraie photo et la projette sur une surface
       },
     });
   });
-  await page.goto('./?page=studio&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'));
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   await page.keyboard.press('KeyQ');
@@ -156,7 +155,7 @@ test('cadre depuis le R-01, prend une vraie photo et la projette sur une surface
 });
 
 test('ouvre la porte avec une photo de l’indice projetée sur le lecteur', async ({ page }) => {
-  await page.goto('./#/lab?scene=photo-lock');
+  await openTestRoom(page, fixtureRoom('salles/photo-lock'));
   await setProfile(page, 'eco');
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
@@ -179,7 +178,7 @@ for (const { scene, secret, prefix } of [
   { scene: 'moire', secret: '7', prefix: 'moire-1' },
 ]) {
   test(`secret visuel « ${scene} » : la photo de l’image A projetée sur l’écran B se cale et révèle ${secret}`, async ({ page }) => {
-    await page.goto(`./#/lab?scene=${scene}`);
+    await openTestRoom(page, fixtureRoom(`salles/${scene}`));
     const canvas = page.locator('canvas[data-robot-model]');
     await expect(canvas).toHaveAttribute('data-imported-textures', /^[1-9]/);
     await canvas.focus();
@@ -212,7 +211,7 @@ for (const { scene, secret, prefix } of [
 }
 
 test('saisit, oriente et pose un miroir avec la pince du R-01', async ({ page }) => {
-  await page.goto('./#/lab?scene=grip');
+  await openTestRoom(page, fixtureRoom('salles/grip'));
   const canvas = page.locator('canvas[data-robot-model]');
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');

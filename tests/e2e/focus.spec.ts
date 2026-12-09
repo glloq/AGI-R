@@ -1,6 +1,6 @@
 // Panneaux d'interaction focalisés (docs/22).
 import { expect, test, type Page } from '@playwright/test';
-import { face, faceTowards, goTo, untilPlayable } from './helpers';
+import { face, faceTowards, fixtureRoom, goTo, openTestRoom, untilPlayable } from './helpers';
 
 const panel = (page: Page, name: string) => page.getByRole('dialog', { name });
 
@@ -9,7 +9,7 @@ async function openScene(page: Page, clock = false) {
     await page.clock.install({ time: new Date('2026-12-01T12:00:00Z') });
     await page.clock.pauseAt(new Date('2026-12-01T12:00:01Z'));
   }
-  await page.goto('./?page=sandbox&scene=focus');
+  await openTestRoom(page, fixtureRoom('salles/focus'), { start: 'sandbox' });
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
@@ -209,7 +209,7 @@ test('terminal, console et lecture : réponse, choix de la disquette, lecture ne
 test('crans et codes : sélecteur choisi par son nom, code tapé au clavier (SN-3)', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-02T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-12-02T12:00:01Z'));
-  await page.goto('./?page=sandbox&scene=crans');
+  await openTestRoom(page, fixtureRoom('salles/crans'), { start: 'sandbox' });
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
