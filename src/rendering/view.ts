@@ -785,7 +785,7 @@ export class View {
     if (posed || (this.renderer.domElement.dataset.modelParts === undefined && this.dynamic.some(item => item.rig))) this.renderer.domElement.dataset.modelParts = this.dynamic.filter(item => item.rig).map(item => `${item.entity.id}: ${item.rig!.describe()}`).join('; ');
     for (const { entity, screen } of this.screens.values()) {
       const view = this.screenView(world, entity);
-      if (view && screen.update(view)) this.changes++;
+      if (view && screen.update(view, world.seconds)) this.changes++;
     }
     if (this.screens.size) this.expose('consoleScreens', this.consoleKey(world));
     if (this.lastOptics !== world.opticalResult) {
@@ -1794,9 +1794,9 @@ export class View {
   /** What every console screen shows now: part of the frame signature (boot, blink, floppy). */
   consoleKey(world: World) {
     let key = '';
-    for (const { entity } of this.screens.values()) {
+    for (const { entity, screen } of this.screens.values()) {
       const view = this.screenView(world, entity);
-      if (view) key += screenKey(view) + ';';
+      if (view) key += screenKey(view) + screen.motionKey(view, world.seconds) + ';';
     }
     return key;
   }

@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Lot TF-1 : visage animé de la console, repris du prototype V9D (2026-12-09)
+
+Branche `claude/project-thread-cxvzfa`. Demande de greg ; [docs/69](69-visage-anime-du-terminal.md), ADR [0155](adr/0155-visage-anime-de-la-console.md).
+
+**État : implémenté et testé (unitaire, navigateur). Aspect à valider à l'œil par greg ; non qualifié sur matériel.**
+
+- Comparaison mesurée du prototype V9D et de l'existant (docs/69 § 3) : 16,1 ko gz contre 2,3 ; 0,17–0,24 ms par image contre 0,04 ; ~1 ms/s de CPU pour un écran. Choix A de greg : porter le moteur.
+- `content/face-poses.ts` (pose continue de chaque visage), `runtime/face-motion.ts` (mouvement pur du temps du monde : glissement 0,45 s, clignement sur le visage courant, bouche de parole sous les yeux de l'expression, symboles en fondu, 4 images/s comptées depuis chaque mouvement), `rendering/console/motion-painter.ts`, chargés à la demande par `ConsoleScreen` (`motion.ts`). `View.consoleKey` inclut l'étape d'animation ; au repos, aucune image.
+- Mesure : jeu 410,1 → 410,4 ko gz (plafond 411 inchangé), module à la demande 2,0 ko gz.
+- Pas de changement de schéma. Prochains lots : TF-2 (réactions réglables dans l'atelier Terminal, nouvelles expressions, schéma), TF-3 (spontané, regard, pannes).
+
 ## CI plus rapide : un run par push, suite légère sur les branches, complète sur main et la nuit (2026-12-09)
 
 Branche `claude/project-thread-lmh7yf`. Demande de greg ; [docs/68](68-ci-rapide.md).

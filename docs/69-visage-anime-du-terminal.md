@@ -1,0 +1,47 @@
+# 69 — Visage animé du terminal (reprise du prototype V9D)
+
+Date : 2026-12-09. Demande de greg : comparer le prototype `prototype/terminal-face-v9d` au visage de la console sur `main` (taille, mémoire, calcul, modularité, expressivité) et l'intégrer si le bilan est positif, réglable depuis l'atelier Terminal. Choix de greg : **A, porter le moteur V9D** (réécriture modulaire et déterministe). ADR [0155](adr/0155-visage-anime-de-la-console.md).
+
+## 1. Ce qui existait
+
+- `src/content/console-faces.ts` : 41 visages discrets (yeux, bouche, marque), `src/rendering/console/face-painter.ts` les dessine.
+- `consoleScreen()` (runtime) : fonction pure de l'état du monde et du temps ; l'écran (256 × 176) n'est repeint que si sa clé change (allumage, clignement toutes les 4 s si la salle charge `blink`, bouche qui parle toutes les 0,12 s, disquette).
+- Pas de transition, pas de regard, pas de séquence : un visage remplace l'autre d'un coup.
+
+## 2. Le prototype V9D
+
+Un fichier unique (`createTerminalFace(canvas)`, 54 Kio) : pose continue de 13 nombres interpolée entre 40 expressions, clignement, regard qui suit le pointeur, bouche parlante, 24 séquences (« réussite », « échec », « approche », éternuer, bâiller…), 10 pannes comiques, symboles et effets CRT, démarrage et extinction animés, cadence 4 images/s sur ses propres minuteurs.
+
+## 3. Mesures (2026-12-09, Chromium sans tête, même machine)
+
+| | Existant | V9D |
+|---|---|---|
+| Poids minifié + gzip | 2,3 ko | 16,1 ko |
+| Coût d'une image | 0,04 ms | 0,17 (256 px) à 0,24 ms (128 px) |
+| 1 écran au repos | ~0,5 image/s (clignement) | ~2 images/s, ~1 ms/s de CPU |
+| 20 écrans | 1,5 ms/s | 6,2 ms/s |
+| 100 écrans | 3,7 ms/s | 15,5 ms/s |
+| Tas JS par écran | ~0 | ~17 Kio (90 Kio pour le premier) |
+| Canvas | 256 × 176 (176 Kio) | 128 × 96 (48 Kio) |
+
+Banc : `/mnt/project-files/terminal-smiley/bench-run.mjs` (copie du script). Planche : `docs/assets/69-comparaison-visages.png`.
+
+## 4. Bilan
+
+- **Expressivité** : nettement meilleure en mouvement (transitions, clignement, bouche, séquences). En image fixe, l'existant restait plus lisible : le V9D masque les sourcils en mode « rond », « fâché » y ressemble à « triste ».
+- **Coût** : acceptable pour un terminal par niveau ; le poids impose le chargement à la demande (le jeu avait 0,9 ko de marge).
+- **Code** : non intégrable tel quel. Monolithe (contre AGENTS.md), temps réel et `Math.random` (le simulateur du Lab et les rejeux ne verraient pas les mêmes images), minuteurs hors de la boucle de rendu du jeu.
+
+Décision : reprendre le **moteur de mouvement** et le **vocabulaire** du V9D, réécrits en modules, pilotés par le temps du monde, dessinés dans la boucle du jeu.
+
+## 5. Lots
+
+- **TF-1 (fait)** : poses continues pour les 41 visages existants (`content/face-poses.ts`), mouvement pur (`runtime/face-motion.ts` : glissement 0,45 s, clignement sur le visage courant, bouche de parole qui garde les yeux de l'expression, symboles système en fondu), peintre (`rendering/console/motion-painter.ts`, yeux capsule/arc, sourcils, bouche, joues). Chargé à la demande par le premier écran de console (`rendering/console/motion.ts`, 2,0 ko gz). Cadence 4 images/s comptée depuis le début de chaque mouvement ; aucune image au repos. Aucun changement de schéma.
+- **TF-2** : réactions du visage réglables dans l'atelier Terminal (approche, connexion, réussite, échec, départ, attente), séquences du V9D en données, nouvelles expressions (malicieux, rire, bâillement, vertige, dégoûté, ennuyé, pannes), montée de schéma.
+- **TF-3** : animations spontanées au repos (personnalité choisie par l'auteur, hasard déterministe), regard vers le robot, pannes et effets CRT, démarrage et extinction animés.
+
+## 6. Questions ouvertes (posées à greg)
+
+1. Cadence du visage : 4 images/s (rétro, choix actuel) ou 8 ?
+2. Animations spontanées : activées seulement par l'auteur (proposé) ou par défaut ?
+3. Nouvelles expressions ajoutées sans rien retirer (proposé).

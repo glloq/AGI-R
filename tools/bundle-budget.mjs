@@ -28,6 +28,7 @@ const DIST = 'dist';
  * 409 → 410: lots GR-5a to GR-5d (docs/61), black dark rooms, LEDs of R-01, light through openings (410.0 measured with FP-1).
  * 410 → 411: lot OP-5 (docs/61), each view built in its profile, the editor's reflections after its first frame (410.1
  *   measured on main after PR 40; the line came with that lot and was lost in its merge).
+ * 410.4 measured with lot TF-1 (ADR 0155, animated console face loaded on demand, 2.0 kB lazy), ceiling unchanged.
  */
 export const GAME_BUDGET = { target: 350, ceiling: 411 };
 

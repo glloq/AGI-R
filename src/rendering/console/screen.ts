@@ -3,16 +3,23 @@ import { screenKey, type ScreenView } from '../../runtime/console-screen';
 import { consoleScreenRect } from '../kit/console-layout';
 import { paintConsoleScreen } from './paint';
 
+type Motion = typeof import('./motion');
+let motionModule: Promise<Motion> | undefined;
+
 /**
  * The CRT picture of one AGI-R console: a small canvas (256 × 176) on an unlit plane in front of
- * the bezel. It is repainted only when its screen view changes (boot, face, blink, floppy), never
- * every frame, and never animated while unchanged.
+ * the bezel. It is repainted only when its screen view changes (boot, face, blink, floppy) or, once
+ * the animated face is loaded (lot TF-1), at most `FACE_RATE` times a second while the face slides
+ * or blinks; never while unchanged. Until then (or if the module cannot load) the discrete faces
+ * are drawn.
  */
 export class ConsoleScreen {
   readonly mesh: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private readonly canvas = document.createElement('canvas');
   private readonly texture: CanvasTexture;
   private key = '';
+  private motionApi: Motion | undefined;
+  private motion: InstanceType<Motion['FaceMotion']> | undefined;
 
   constructor(size: readonly [number, number, number]) {
     const rect = consoleScreenRect(size);
@@ -25,19 +32,36 @@ export class ConsoleScreen {
     this.mesh.position.z += 0.002;
     this.mesh.name = 'agir-screen';
     this.mesh.userData.agirScreen = true;
-    this.paint({ mode: 'off' });
+    this.paint({ mode: 'off' }, 0);
+    motionModule ??= import('./motion');
+    motionModule.then(api => {
+      this.motionApi = api;
+      this.motion = new api.FaceMotion();
+    }, () => undefined);
   }
 
-  /** Repaints when the view changed; returns whether a new frame is needed. */
-  update(view: ScreenView) {
-    if (screenKey(view) === this.key) return false;
-    this.paint(view);
+  /**
+   * Part of the frame signature for this view at `seconds`: changes when the view changes and, while
+   * the face moves, at each animation step.
+   */
+  motionKey(view: ScreenView, seconds: number) {
+    if (!this.motion) return '';
+    this.motion.show(faceOf(view), seconds);
+    return `m${this.motion.key(seconds)}`;
+  }
+
+  /** Repaints when the view or the animation step changed; returns whether a new frame is needed. */
+  update(view: ScreenView, seconds = 0) {
+    if (screenKey(view) + this.motionKey(view, seconds) === this.key) return false;
+    this.paint(view, seconds);
     return true;
   }
 
-  private paint(view: ScreenView) {
-    this.key = screenKey(view);
-    paintConsoleScreen(this.canvas, view);
+  private paint(view: ScreenView, seconds: number) {
+    this.key = screenKey(view) + this.motionKey(view, seconds);
+    const { motion, motionApi } = this;
+    const frame = motion && motionApi && faceOf(view) ? motion.frame(seconds) : undefined;
+    paintConsoleScreen(this.canvas, view, true, frame && motionApi ? (g, cx, cy, size, color) => motionApi.paintFaceFrame(g, frame, cx, cy, size, color) : undefined);
     this.texture.needsUpdate = true;
   }
 
@@ -49,3 +73,7 @@ export class ConsoleScreen {
   }
 }
 
+/** The face a view animates: faces of the face and floppy screens, none for the others. */
+function faceOf(view: ScreenView) {
+  return view.mode === 'face' || view.mode === 'disk' ? view.face : undefined;
+}
