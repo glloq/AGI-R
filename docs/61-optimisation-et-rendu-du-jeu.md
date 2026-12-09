@@ -57,6 +57,7 @@ Ordre : OP-1, OP-2 (gagnent la marge qui manque au budget), puis GR-1 (ce que le
 | OP-5 | fait | ouverture du Lab sur Complexe (logiciel) : Éco 4,4 → 2,6 s, Normal 3,8 → 2,3 s |
 | GR-7 | fait, à valider à l'œil | traits aux angles des pièces, aux jambages et sous le plafond, sans passe en plus (§ 6) |
 | GR-8 | maillage et API faits ; branchement au plan par le fil Plan 2D | encadrements en mètres, 36 triangles, bords de trappe (§ 7) |
+| GR-6 | fait (schéma v81) | contour et trait du pied retirables par objet (`mesh.outline: false`, Config Mesh) |
 | GR-4 | fait, à valider à l'œil | jeu +0,8 ko gz (plafond 408 → 409) ; 0 appel de dessin en plus ; image avant/après dans les fichiers du projet |
 | OP-3, GR-3 | à faire | |
 

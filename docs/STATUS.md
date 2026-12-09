@@ -1,5 +1,11 @@
 # État du prototype AGI-R
 
+## Lot GR-6 : contour noir retirable par objet, schéma v81 (2026-12-09)
+
+- Demande de greg : le contour des objets (et des objets accrochés aux murs) doit pouvoir être désactivé pour une énigme. Champ `mesh.outline: false` (v81, migration sans changement) ; case « Contour noir » dans Config Mesh, pour les objets qui ont un contour (pas les murs ni la maçonnerie). Retire le contour et le trait du pied.
+- Le compteur de contours (`data-outline`) baissait jamais au retrait d'un objet de l'éditeur : corrigé (`Outlines.forget`).
+- Vérifications : typecheck, lint, unitaires en entier (3711) ; navigateur ciblé (Config Mesh dont le nouveau test, contour, cycles de salles) : 5 réussis.
+
 ## Vue robot : commandes chargées au premier passage (2026-12-09)
 
 Branche `claude/project-thread-3ftczm`. Réponse de greg (« 34 ok ») ; [docs/69](69-interface-vue-robot.md).
