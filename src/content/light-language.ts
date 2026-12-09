@@ -11,7 +11,8 @@ import * as z from 'zod/mini';
  * - Blink: the indicator of a control whose state is temporary (a timed button while its delay
  *   runs) blinks on a clock shared by every indicator.
  */
-export const NIGHT_GLOW = { min: 0, max: 0.3, step: 0.01, default: 0.12 } as const;
+/** No glow unless the author sets one (lot GR-5a, docs/61: only the author makes a thing visible in the dark). */
+export const NIGHT_GLOW = { min: 0, max: 0.3, step: 0.01, default: 0 } as const;
 
 export const lightLanguageSchema = z.strictObject({
   /** Emissive share of the entity's colour on the idle indicator of an operated control (0: none). */

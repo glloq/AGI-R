@@ -11,7 +11,9 @@ test('accueil : créer un assemblage, modifier une pièce dans son onglet, la re
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=meshs');
   const welcome = page.locator('[data-mesh-welcome]');
-  await expect(welcome).toBeVisible();
+  // Complexe opens in about 4.5 s under software rendering since Normal compiles the programs of
+  // Qualité (ADR 0149): the welcome screen is checked once the level is open, not against that time.
+  await expect(welcome).toBeVisible({ timeout: 20_000 });
   // The level's objects are offered (the crate, the terminal…), not its walls.
   await expect(welcome.locator('[data-mesh-welcome-entity="caisse"]')).toBeVisible();
   await expect(welcome.locator('[data-mesh-welcome-entity]')).not.toHaveCount(0);

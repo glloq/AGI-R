@@ -1,5 +1,6 @@
 import { Box3, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Object3D, type Vector3Tuple } from 'three';
 import { patchTones } from './bd-tones';
+import { patchFeet } from './ink-feet';
 import { robotDimensions } from '../runtime/robot';
 import { jumpPower } from '../runtime/terrain';
 import type { SuspensionPose } from '../runtime/suspension';
@@ -147,11 +148,15 @@ export class LowPolyRobot {
   constructor() {
     const body = new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 });
     patchTones(body);
+    // The foot ink too (nothing inked without its attribute): the program of the kit's bodies, shared.
+    patchFeet(body);
     const glow = new MeshStandardMaterial({ color: 0x0b2a33, emissive: 0x7fe8ff, emissiveIntensity: 1.2, roughness: 0.3 });
     // The instanced grousers have a material of their own: sharing `body` with plain meshes made
     // the renderer look its program up again twice per frame (instanced, then not), in every room.
     const tread = new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 });
     patchTones(tread);
+    // The foot ink too (nothing inked without its attribute): the program of the kit's bodies, shared.
+    patchFeet(tread);
     this.materials = [body, glow, tread];
     let triangles = 0;
     const add = (parent: Group, build: (m: Mesher) => void, material = body) => {
