@@ -651,7 +651,10 @@ function toV78(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 78 };
 }
 
-/** v79 : numéro réservé au fil Plan 2D (`doors[].frame`, optionnel) ; rien à changer. */
+/**
+ * v79 (PL-24, docs/57): an opening of the floor plan may have a frame (`doors[].frame`). New and
+ * optional: the document is unchanged.
+ */
 function toV79(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 79 };
 }

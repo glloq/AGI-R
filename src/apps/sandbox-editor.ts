@@ -1,3 +1,4 @@
+import { withCapsuleBattery } from '../content/capsule';
 import { levelPalette, type LevelPalette } from '../content/mesh-palette';
 import { paletteSwatches } from './palette-swatches';
 import { entityUsage, removeEntityReferences } from '../content/animation/edit';
@@ -954,7 +955,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // in this same step of undo.
     // Tubes laid on a moved object go with it (docs/55 § 8.1), in the same step too.
     // Solid pipes (docs/55 § 8.3) get the boxes of their points, whatever moved them.
-    const rerouted = withSolidBodies(followTubes(draft, reroute(draft, parsed.data)));
+    // A first capsule brings R-01 a battery to recharge (ADR 0148).
+    const rerouted = withSolidBodies(followTubes(draft, reroute(draft, withCapsuleBattery(draft, parsed.data))));
     // A path that would no longer fit the schema (over 64 points): the lines keep theirs.
     const accepted = rerouted === parsed.data ? rerouted : roomSchema.safeParse(rerouted).data ?? parsed.data;
     const fixed = plan ? undefined : structureChange(draft, accepted, unlocked);

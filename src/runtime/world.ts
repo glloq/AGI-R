@@ -1,5 +1,5 @@
 import { swingBodies } from '../content/door-swing';
-import { capsuleBodies, capsuleDock, capsuleExitHeading, insideCapsule, onCapsuleContacts } from '../content/capsule';
+import { capsuleBodies, capsuleDock, capsuleExitHeading, insideCapsule, onCapsuleContacts, type CapsuleMechanism } from '../content/capsule';
 import { Capsules } from './capsules';
 import { Gripper, gripHeight } from './gripper';
 import { collisionBodies, routeBodies } from '../content/collision-bodies';
@@ -37,7 +37,7 @@ import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
 import { currentRoomSchema, ports, type Entity, type Mechanism, type Room } from '../content/room';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
-import { clampAimFor, HEAD, ROBOT_MODES, RobotBody } from './robot-body';
+import { clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, RobotBody } from './robot-body';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, startRobotMode, type RobotModeId } from '../content/robot-modes';
 import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_HEIGHT, jumpHeight, rampTop, slopeNormal, STEP_HEIGHT, type GroundContact } from './terrain';
 import { NEUTRAL_SURFACE, resolveSurface, type SurfacePhysics } from '../content/physics-materials';
@@ -607,8 +607,24 @@ export class World {
     const [x, y, z] = capsuleDock(capsule);
     this.player.splice(0, 3, x, y, z);
     this.heading = capsuleExitHeading(capsule);
-    if (!this.collides(x, z, y)) return;
     const wanted = this.body.mode;
+    // A capsule that opens only at the front (ADR 0150): R-01 leaves it with its head folded
+    // (compact) where the level allows that mode, or else looking down.
+    if ((capsule.mechanism as CapsuleMechanism).opening === 'facade') {
+      if (wanted !== 'compact' && this.robotModes.includes('compact')) {
+        this.body.mode = 'compact';
+        this.body.head = ROBOT_MODES.compact.neck.rest;
+        this.body.aim = clampAimFor('compact', [0, -FOLDED_AIM.down, 0]);
+        if (!this.collides(x, z, y)) {
+          this.capsuleMode = wanted;
+          return;
+        }
+        this.body.mode = wanted;
+        this.body.head = ROBOT_MODES[wanted].neck.rest;
+      }
+      this.body.aim = clampAimFor(this.body.mode, [0, -FOLDED_AIM.down, 0]);
+    }
+    if (!this.collides(x, z, y)) return;
     for (const mode of (['tall', 'compact'] as const)) {
       if (mode === wanted || !this.robotModes.includes(mode)) continue;
       this.body.mode = mode;
@@ -2138,7 +2154,7 @@ export class World {
     const axis = marking.facing[1] === 'x' ? 0 : marking.facing[1] === 'y' ? 1 : 2;
     point[axis] += (marking.facing[0] === '+' ? 1 : -1) * (decal.size[axis] / 2 + 0.01);
     const blocked = (start: Position, end: Position, ignore?: string) => this.obstruction(start, end, 0, ignore);
-    if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim), point, blocked);
+    if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim, ROBOT_MODES[this.body.mode].ahead), point, blocked);
     const light = this.lights.find(entity => entity.id === marking.light);
     return light !== undefined && this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked);
   }
@@ -2149,7 +2165,7 @@ export class World {
     const blocked = (start: Position, end: Position, ignore?: string) =>
       this.obstruction(start, end, 0, ignore ? [ignore, sensor.id] : sensor.id);
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.robotLamp && this.body.lamp &&
-        illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim), point, blocked)) return true;
+        illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim, ROBOT_MODES[this.body.mode].ahead), point, blocked)) return true;
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.projector && this.projectorLights(sensor)) return true;
     return this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked));
   }
@@ -2353,6 +2369,15 @@ export class World {
     this.body.aim = clampAimFor(mode, this.body.aim);
     this.changes++;
     return true;
+  }
+
+  /**
+   * R-01 in or at the mouth of a start capsule that opens only at the front (ADR 0150): the
+   * player sees through its eyes until it is out.
+   */
+  get capsuleView() {
+    const start = this.capsules.start;
+    return Boolean(start && (start.mechanism as CapsuleMechanism).opening === 'facade' && insideCapsule(start, this.player, 0.25));
   }
 
   /**

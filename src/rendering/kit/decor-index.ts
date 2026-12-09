@@ -28,5 +28,5 @@ export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
   24: ['portcullis', 'elevator-leaf', 'barrier-arm', 'barrier-post', 'drawbridge', 'tilt-hatch', 'fuse', 'fuse-box', 'handwheel'],
   25: ['security-camera', 'camera-bracket'],
   26: ['pa-horn', 'wall-speaker', 'ceiling-speaker'],
-  27: ['round-column', 'plinth-column', 'octagonal-column'],
+  27: ['round-column', 'plinth-column', 'octagonal-column', 'capsule-crate'],
 };

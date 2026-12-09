@@ -5,7 +5,7 @@ import { planRoomGroups } from '../room-groups';
 import { planSegments, roomAt } from '../floor-plan';
 import { animatedEntities } from '../animation/validate';
 import { darkRoom } from '../engine-settings';
-import { staticEntity } from '../static-entity';
+import { fixedPosters, staticEntity } from '../static-entity';
 import type { Entity, Room } from '../room';
 import {
   designBudget, designProfileOf, metricDefinition, METRICS, RESOURCE_BUDGETS_VERSION, RUNTIME_PROFILE,
@@ -256,7 +256,8 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
 
   const shares = new Map(room.entities.map(entity => [entity.id, shareOf(entity, runtime, animated)]));
   /** Props the game merges into static batches (the manifest's rule). */
-  const mergedStatics = new Set(room.entities.filter(entity => staticEntity(entity) && !animated.has(entity.id)).map(entity => entity.id));
+  const posters = fixedPosters(room);
+  const mergedStatics = new Set(room.entities.filter(entity => (staticEntity(entity) || posters.has(entity.id)) && !animated.has(entity.id)).map(entity => entity.id));
   const forcedLampShadow = room.settings?.engine?.lampShadow === 'required' && !darkRoom(room.lighting);
   const globalShare: Share = { ...ZERO, lights: 1, decorative: forcedLampShadow ? 1 : 0, raycasts: ROBOT_RAYS };
   const globalIds = room.entities.filter(entity => !owners.get(entity.id)?.length).map(entity => entity.id);

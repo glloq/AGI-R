@@ -180,6 +180,14 @@ test('reflets : en Normal et Qualité, seuls les matériaux lisses ou métalliqu
   await expect(canvas).toHaveAttribute('data-reflective-materials', '0');
 });
 
+test('reflets dans l’éditeur : bâtis après la première image, ils arrivent sans geste (OP-5)', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/hangar'), { edit: true });
+  const canvas = page.locator('canvas[data-robot-model]');
+  // The editor shows its room first, then gives the reflective materials their environment.
+  await expect(canvas).toHaveAttribute('data-environment-ms', /^\d+$|^shared$/, { timeout: 20_000 });
+  await expect(canvas).toHaveAttribute('data-reflective-materials', /^[1-9]$/, { timeout: 20_000 });
+});
+
 test('salle sombre : la lampe du robot projette une ombre même en Éco (ADR 0045)', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/lampe'));
   const canvas = page.locator('canvas[data-robot-model]');
