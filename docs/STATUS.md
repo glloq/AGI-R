@@ -11,6 +11,14 @@
 - Le compteur de contours (`data-outline`) ne baissait jamais au retrait d'un objet de l'éditeur : corrigé (`Outlines.forget`).
 - Vérifications : typecheck, lint, unitaires en entier (3711) ; navigateur ciblé (Config Mesh dont le nouveau test, contour, cycles de salles) : 5 réussis.
 
+## Vue des collisions dans Construire (2026-12-09)
+
+- Demande de greg : un bouton de la barre du haut de la vue 3D montre ou cache les collisions, avec un code couleur pour ce qui en a, ce qui n'en a pas, et la complexité du mesh de collision.
+- Bouton « Collisions » dans les aides de la vue (après « Pièce seule ») ; même état que « Voir les collisions » de Config Mesh. Couleur de chaque objet selon le nombre de boîtes que le moteur teste pour lui (content/collision-tiers.ts) : vert 1 boîte, jaune 2 à 4, orange 5 à 12, rouge plus de 12 (un objet tourné librement compte ses tranches) ; cyan quand le robot le traverse ; gris sans collision ; déclencheurs en violet. Une légende en bas à gauche de la vue compte chaque sorte.
+- Coût : rien quand c'est éteint (le calque de debug se charge au premier affichage, une ligne par calque) ; les sortes sont calculées une fois par salle.
+- Tests : tests/collision-tiers.test.ts, tests/e2e/construire-collisions.spec.ts.
+- **Vérifications** : typecheck, lint, `vitest` en entier (3714 réussis) ; suite navigateur complète en 4 tranches sur l'état fusionné avec main (PR 54) : 384 sur 387 ; construire-vue:6 attendait l'ancien ordre de la barre (corrigé, vert), meshs-apparence:6 passe rejoué seul, `studio.spec.ts:126` échoue aussi sur main. Après fusion de main (EX-6, vue robot, 4 commits sans lien avec ce lot) : typecheck, vitest, build, budget et tests ciblés.
+
 ## Vue robot : commandes chargées au premier passage (2026-12-09)
 
 Branche `claude/project-thread-3ftczm`. Réponse de greg (« 34 ok ») ; [docs/69](69-interface-vue-robot.md).

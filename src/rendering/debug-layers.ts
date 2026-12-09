@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { collisionTiers, TIER_COLOURS } from '../content/collision-tiers';
 import type { Entity, Room } from '../content/room';
 import { fillDirections } from './fill-light';
 import { lightDirection } from '../runtime/lighting';
@@ -21,10 +22,6 @@ export interface DebugLayers {
 
 export const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
 
-/** Colour of a collision box in the debug view: blue when it follows the geometry, else green. */
-export function colliderColour(entity: Entity): [number, number, number] {
-  return entity.mesh?.geometric ? [0.36, 0.62, 1] : [0.35, 0.86, 0.45];
-}
 
 /** Why a beam ended, in words (Lab diagnostics, docs/27 § 15). */
 export function opticReason(end: World['opticalResult']['ends'][number]['end'], label: (id: string) => string) {
@@ -164,6 +161,8 @@ export class DebugOverlay {
   private readonly layers = new Map<keyof DebugLayers, T.LineSegments>();
   private signature = '';
   private room: World['room'] | undefined;
+  private tiersOf: readonly Entity[] | undefined;
+  private tiers: ReturnType<typeof collisionTiers>['tiers'] = new Map();
   counts: Record<keyof DebugLayers, number> = { colliders: 0, lights: 0, zones: 0, optics: 0, physics: 0 };
   private opticSignature = '';
   /** World revision the physics layer was drawn for, and its read-out (Lab). */
@@ -173,9 +172,10 @@ export class DebugOverlay {
 
   constructor() {
     this.group.name = 'debug-layers';
-    // Colliders are coloured by mesh kind (Config Mesh, ADR 0079): green simplified, blue geometric;
-    // trigger volumes yellow, like their icon in the scene tree.
-    const colours: Record<keyof DebugLayers, number> = { colliders: 0xffffff, lights: 0xff9a3c, zones: 0xf2c94c, optics: 0xff5cf0, physics: 0xffffff };
+    // Colliders are coloured by the cost of their collision (content/collision-tiers.ts): green one
+    // box, yellow, orange then red for more boxes, cyan when the robot passes, grey without any;
+    // trigger volumes violet.
+    const colours: Record<keyof DebugLayers, number> = { colliders: 0xffffff, lights: 0xff9a3c, zones: 0xb07cff, optics: 0xff5cf0, physics: 0xffffff };
     for (const name of LAYERS) {
       const lines = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: colours[name], transparent: true, opacity: 0.9, vertexColors: name === 'colliders' || name === 'physics', depthTest: name !== 'physics' }));
       lines.name = `debug:${name}`;
@@ -237,7 +237,16 @@ export class DebugOverlay {
     }
     if (layers.colliders) {
       const solids = world.bodies.filter(entity => entity.solid);
-      const boxes = solids.map(entity => ({ at: world.position(entity) as Vec3, size: entity.size as Vec3, colour: colliderColour(entity) }));
+      // Tiers change with the room only (a new room object): read once for it.
+      if (this.tiersOf !== world.bodies) {
+        this.tiersOf = world.bodies;
+        this.tiers = collisionTiers(world.bodies, world.room.entities).tiers;
+      }
+      const tiers = this.tiers;
+      const colour = (entity: Entity) => TIER_COLOURS[tiers.get(entity.id) ?? 'one'];
+      // Objects without collision are drawn too (grey), where the room puts them.
+      const loose = world.room.entities.filter(entity => tiers.get(entity.id) === 'none');
+      const boxes = [...solids, ...loose].map(entity => ({ at: world.position(entity) as Vec3, size: entity.size as Vec3, colour: colour(entity) }));
       const signature = boxes.map(({ at }) => at.map(value => value.toFixed(3)).join(',')).join('|');
       if (signature !== this.signature) {
         this.signature = signature;
@@ -249,7 +258,7 @@ export class DebugOverlay {
           for (let vertex = 0; vertex < edges.length / 3; vertex++) colors.push(...colour);
         }
         this.set('colliders', positions, colors);
-        this.counts = { ...this.counts, colliders: boxes.length };
+        this.counts = { ...this.counts, colliders: solids.length };
         changed = true;
       }
     }
