@@ -302,6 +302,14 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
 
+## Plan 2D : plinthes regroupées par pièce (lot PL-17c) (2026-12-09)
+
+**État : implémenté et testé (unitaire et navigateur complet). Non qualifié sur matériel.**
+
+- `skirtingEntities` (floor-plan) : les morceaux de plinthes d'une pièce (le long des murs, autour des murs intérieurs et des piliers) en entités de 12 `colliders` au plus, `plan-skirting-<pièce>-N` ; `structureCount` les compte ainsi.
+- **Tests** : `floor-plan-skirting.test.ts` lu morceau par morceau ; plans modèles avec plinthes partout : 2 éléments par pièce au plus, même validation qu'avant.
+- **Vérifications** : typecheck, lint, `npm test` (3 679 réussis), build, budget 410,1/411 ; navigateur complet en 8 tranches à 2 navigateurs. Échouent aussi sur main en local, rejoués seuls : `game-export:6` (ouverture de Complexe > 5 s en rendu logiciel), `meshs-apparence:6`, `meshs-bibliotheque:5`, `meshs-cout:5`. Autres échecs sous charge passés rejoués seuls (Studio, Meshs, `sandbox:85`, `sandbox:492`, `campaign`, `construire-bordures`, `texture-webp`, `tubes:40`) ; `studio:126` et `terminals:39` échouent aussi sur main en local.
+
 ## Plan 2D : plinthes autour des murs intérieurs et des piliers (lot PL-17b) (2026-12-09)
 
 Fiche : [docs/57](57-refonte-plan-2d.md), réponses du concepteur du 2026-12-09.
