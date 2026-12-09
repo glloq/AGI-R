@@ -85,7 +85,7 @@ function drawRoutes(ctx: CanvasRenderingContext2D, view: PlanView, routes: reado
         else ctx.moveTo(sx, sz);
       });
       const busbar = route.profile === 'cable' && route.look === 'busbar';
-      ctx.strokeStyle = route.profile === 'cable' ? TUBE_HEX.cable[route.color] : TUBE_HEX.pipe[route.color];
+      ctx.strokeStyle = (TUBE_HEX as Record<string, Record<string, string>>)[route.profile]?.[route.color] ?? '#888';
       ctx.lineWidth = Math.max(1.5, route.radius * (busbar ? 4 : 2) * view.scale);
       const low = Math.min(...route.points.map(point => point[1] - route.radius));
       ctx.setLineDash(low > OVERHEAD ? [4, 3] : []);

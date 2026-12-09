@@ -29,9 +29,9 @@ test('catalogue : objets, assemblages et tracés ; un tuyau du catalogue se pose
   await parts.getByRole('button', { name: 'Assemblages' }).click();
   await expect(left.locator('[data-catalog-section="assemblies/portes"]')).toBeVisible();
   await expect(left.locator('[data-catalog-family="construction"]')).toBeHidden();
-  // Routes: markings, cables and pipes; no « Tracé » button left in the tools of the view.
+  // Routes: markings, cables, pipes, barriers and glows (15 + 5 + 4); no « Tracé » button left in the tools of the view.
   await parts.getByRole('button', { name: 'Tracés' }).click();
-  await expect(left.locator('[data-catalog-route]')).toHaveCount(15);
+  await expect(left.locator('[data-catalog-route]')).toHaveCount(24);
   await expect(page.locator('.editor-tools [data-tool-mode="line"]')).toHaveCount(0);
   await left.locator('[data-catalog-route="pipe:incendie"]').click();
   await expect(view).toHaveAttribute('data-edit-tool', 'line');
