@@ -17,10 +17,10 @@ function at(world: World, x: number, z: number, heading = 0) {
 const settle = (world: World, seconds = 0.5) => { for (let t = 0; t < seconds * 30; t++) world.step(0, 0, 1 / 30); };
 
 describe('Complexe (EX-1)', () => {
-  it('a six pièces valides, chacune dans son mode d’éclairage', () => {
+  it('a six pièces valides en cinq modes d’éclairage (le sas reprend les néons du couloir), sous le budget « PC modeste »', () => {
     const plan = floorPlanSchema.parse(complexePlan());
     expect(checkFloorPlan(plan)).toEqual([]);
-    expect(plan.rooms.map(room => room.light ?? 'thème')).toEqual(['warm', 'cold', 'dim', 'emergency', 'dark', 'thème']);
+    expect(plan.rooms.map(room => room.light ?? 'thème')).toEqual(['warm', 'cold', 'dim', 'emergency', 'dark', 'cold']);
     const room = complexeRoom();
     // Pénombre, secours et noir sont sombres ; la réserve noire n’a aucune lampe.
     expect(darkRooms(room.floorPlan!, room.entities)).toEqual([false, false, true, true, true, false]);

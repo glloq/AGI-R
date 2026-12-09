@@ -30,6 +30,6 @@ export function withLabObjectives(key: string, room: unknown): unknown {
 }
 
 export const sandboxObjectives: Readonly<Record<string, SandboxObjective>> = {
-  complexe: { steps: [['interrupteur-couloir', true], ['disjoncteur', true], ['plaque-sas', true], ['terminal', true]], order: 'any', manual: 'Vérifier les six éclairages (chaud, néons froids, pénombre, secours rouge, noir complet, thème), le passage d’une pièce à l’autre aux portes, le câble rouge qui s’allume avec le disjoncteur, le néon défectueux du couloir, le conduit de l’accueil qui mène à la réserve noire sans rien laisser voir, et le code au sol qui n’apparaît que sous la lampe du robot.' },
+  complexe: { steps: [['interrupteur-couloir', true], ['disjoncteur', true], ['plaque-sas', true], ['terminal', true]], order: 'any', manual: 'Vérifier les cinq éclairages (chaud, néons froids au couloir et au sas, pénombre, secours rouge clignotant, noir complet), le passage d’une pièce à l’autre aux portes, le câble rouge qui s’allume avec le disjoncteur, le néon défectueux du couloir, le conduit de l’accueil qui mène à la réserve noire sans rien laisser voir, et le code au sol qui n’apparaît que sous la lampe du robot.' },
   noir: { steps: [['interrupteur-quai', true], ['capteur', true], ['terminal', true]], order: 'sequence', manual: 'Vérifier que rien n’est éclairé sans la lampe du robot, que les commandes gardent leur lueur, que le câble jaune s’allume et guide jusqu’à la salle des pompes, et que le code au mur n’apparaît que sous la lampe.' },
 };

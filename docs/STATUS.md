@@ -17,7 +17,7 @@ Branche `claude/project-thread-p09wyg`. Étude et questions de retour : [docs/63
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
 
 - Schéma de salle v72 : `rooms[].light` du plan (néons froids, chaud, secours rouge, pénombre, noir complet). Les lampes de la pièce suivent le mode ; l'ambiance de la pièce est teintée au sommet (`agiDarkTints`, `vec3` au lieu d'un `float`, même boucle). Liste « Éclairage » dans la barre de pièce du plan 2D.
-- Cartes `complexe` (six salles, six éclairages, câbles, tuyaux, lignes au sol, sol surélevé, conduits jumeaux avec téléportation, terminal, réactions, ambiances « Animer ») et `noir` (aucune lampe : lampe du robot, lueur des commandes, câble de signal guide), jouées de bout en bout dans `tests/maps.test.ts`. Elles s'ajoutent au catalogue ; les anciennes scènes partent au lot EX-4 (décision de greg : tout supprimer, tests compris).
+- Cartes `complexe` (six salles, cinq éclairages, câbles, tuyaux, lignes au sol, sol surélevé, conduits jumeaux avec téléportation, terminal, réactions, ambiances « Animer ») et `noir` (aucune lampe : lampe du robot, lueur des commandes, câble de signal guide), jouées de bout en bout dans `tests/maps.test.ts`. Elles s'ajoutent au catalogue ; les anciennes scènes partent au lot EX-4 (décision de greg : tout supprimer, tests compris).
 - Helper e2e `openTestRoom(page, room)` / `fixtureRoom(name)` : charge une salle de test par « Charger » sans passer par le catalogue.
 - Budget du jeu : 412,0 ko (plafond 412) ; les teintes vivent dans `room-rects.ts` (module déjà chargé par le jeu) pour ne pas ajouter de fichier initial.
 ## Lot TR-4 : balisage allumé par un signal (2026-12-09)

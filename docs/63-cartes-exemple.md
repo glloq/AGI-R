@@ -36,9 +36,11 @@ Champ `rooms[].light` du plan : `cold` (néons froids), `warm` (lumière chaude)
 
 ## Cartes
 
-- **Complexe** (`?scene=complexe`) : accueil chaud, couloir aux néons froids (un néon défectueux,
-  ambiance « Animer »), salle serveurs surélevée de 30 cm en pénombre, chaufferie en secours rouge
-  (voyant clignotant), réserve noire, sas. Câbles (dont un câble de signal qui s'allume avec le
+- **Complexe** (`?scene=complexe`) : accueil chaud, couloir et sas aux néons froids (un néon
+  défectueux, ambiance « Animer »), salle serveurs surélevée de 30 cm en pénombre, chaufferie en
+  secours rouge (sa lampe en « Urgence »), réserve noire. Dix lampes posées au départ, sept depuis
+  EX-4 : la carte tient sous le budget « PC modeste » (98 %, matériaux différents) et s'exporte pour
+  le jeu sans confirmation de dépassement. Câbles (dont un câble de signal qui s'allume avec le
   disjoncteur), tuyaux (dont un tuyau solide au sol), lignes au sol, panneaux, conduits jumeaux avec
   téléportation de l'accueil vers la réserve noire, terminal, réactions, mémoire et objectifs.
   Trois fauteuils du même modèle pour l'atelier Meshs (« Cet objet seul » / « Tous »).

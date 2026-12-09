@@ -13,7 +13,7 @@ AGI-R (à lire « agir ») est un jeu solo d'énigmes et de chasse au trésor en
 Version joueur : la carte seule, avec les boutons du jeu (Carnet, Recommencer, Aide, Réglages) et aucun outil du Lab. Ctrl+clic (ou clic molette) ouvre la carte dans un nouvel onglet.
 
 - [Campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/) — sept salles enchaînées, carnet et sauvegarde locale : le jeu seul, sans le Lab (`studio/#/play` reste la même campagne dans le Lab, avec le kit et les modèles importés dans le navigateur).
-- [Complexe](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=complexe) — six salles, six éclairages (accueil chaud, couloir aux néons froids, salle serveurs surélevée dans la pénombre, chaufferie en secours rouge, réserve noire, sas), câbles, tuyaux, lignes au sol, conduit, caisse sur une plaque et code peint dans le noir.
+- [Complexe](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=complexe) — six salles, cinq éclairages (accueil chaud, couloir et sas aux néons froids, salle serveurs surélevée dans la pénombre, chaufferie en secours rouge clignotant, réserve noire), câbles, tuyaux, lignes au sol, conduit, caisse sur une plaque et code peint dans le noir.
 - [Noir](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=noir) — un sous-sol sans aucune lampe : la lampe du robot, la lueur des commandes et un câble lumineux guident jusqu’à la sortie.
 
 Chaque carte est construite avec les outils du Lab (plan 2D avec un éclairage par pièce, tracés, réactions, réglages du niveau, objectifs) : ouvrez-la dans le Lab (`?page=studio&scene=<clé>&edit=1`) pour voir comment elle est faite ([docs/63](docs/63-cartes-exemple.md)).

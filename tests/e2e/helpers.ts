@@ -497,7 +497,12 @@ export async function openTestRoom(page: Page, room: { readonly title: string } 
   if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Fermer' }).click();
   if (atelier) {
     const name = { construire: 'Construire', animer: 'Animer', automatiser: 'Automatiser', terminaux: 'Terminaux', meshs: 'Meshs' }[atelier];
-    await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name }).click();
+    const button = page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name });
+    // The bar is rebuilt with the loaded room: click again until the atelier is the pressed one.
+    await expect(async () => {
+      if (await button.getAttribute('aria-pressed') !== 'true') await button.click();
+      await expect(button).toHaveAttribute('aria-pressed', 'true', { timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
   } else if (!edit) {
     await switchMode(page);
     await until(placed);

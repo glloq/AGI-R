@@ -46,6 +46,9 @@ test('Sans sélection, l’inspecteur résume le niveau et choisit un mécanisme
   const overview = page.locator('[data-room-summary]');
   await expect(overview).toBeVisible();
   await expect(overview.locator('[data-room-checks]')).toBeVisible();
+  // A room with many mechanisms (the default map) folds their list: one click unfolds it.
+  const mechanisms = overview.locator('[data-room-mechanisms]');
+  if (!await mechanisms.evaluate(element => (element as HTMLDetailsElement).open)) await mechanisms.locator('summary').click();
   const pick = overview.locator('[data-room-pick]').first();
   await expect(pick).toBeVisible();
   const id = await pick.getAttribute('data-room-pick');
