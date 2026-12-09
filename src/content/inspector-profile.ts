@@ -1,6 +1,7 @@
 import { kitAssets } from './kit-catalog';
 import { ports, type Entity, type Mechanism } from './room';
 import { knownModel } from './model-pieces';
+import { formLabel } from './forms';
 
 /**
  * Why an entity cannot carry a textured material, or undefined when it can. A material turns the
@@ -53,6 +54,7 @@ export function entityKind(entity: Entity): string {
   if (mechanism?.type === 'light') return mechanism.kind === 'spot' ? 'Lumière · spot' : 'Lumière';
   if (mechanism) return mechanismNames[mechanism.type];
   if (entity.structure) return structureNames[entity.structure];
+  if (entity.form) return `Forme paramétrique · ${formLabel(entity.form.shape)}`;
   if (entity.model) return `Décor du kit · ${kitAssets[entity.model].label}`;
   if (entity.shape === 'ramp') return 'Rampe';
   if (entity.shape === 'stairs') return 'Escalier';

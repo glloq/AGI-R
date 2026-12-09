@@ -498,7 +498,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     appearance.hidden = !profile || !construction || (!profile.color && !profile.material && !profile.marking);
     const kindText = current ? entityKind(current) : '';
     kind.textContent = kindText;
-    openMeshes.hidden = !current || construction || current.mechanism?.type === 'decal' || !host.openMeshes;
+    // A parametric form (lot FP-1) is edited by its parameters, in « Fonctionnement › Forme ».
+    openMeshes.hidden = !current || construction || current.mechanism?.type === 'decal' || Boolean(current.form) || !host.openMeshes;
     kind.hidden = !current || !openMeshes.hidden;
     q<HTMLElement>('[data-open-meshes-kind]').textContent = kindText;
     openMeshes.title = current ? `Ouvrir le modèle de « ${current.label} » dans l’atelier Meshs : forme, couleurs, matériaux` : '';

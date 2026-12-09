@@ -1,12 +1,13 @@
 import { isFlatDecor, pieceMount, pieceOptions } from '../content/pieces';
 import { prefabLibrary } from '../content/prefabs';
 import { knownModels } from '../content/model-pieces';
+import { FORM_FAMILIES, formLabel, formShapes } from '../content/forms';
 import type { KitAssetId } from '../content/asset-kit';
 import { ASSET_NAMES, ROUTE_PRESETS, type RouteAsset } from '../content/route-presets';
 import { presetSwatch } from './route-tool';
 
 /** Words an author may search for that the element's name does not say (docs/48, U1). */
-const searchAliases: Readonly<Record<string, string>> = { 'ai-console': 'terminal du niveau programmable ordinateur' };
+const searchAliases: Readonly<Record<string, string>> = { 'ai-console': 'terminal du niveau programmable ordinateur', 'form:box': 'forme paramétrique', 'form:profile-i': 'poutrelle IPN', 'form:gear': 'roue dentée pignon' };
 import { catalogFamilies as families, decorFunction, decorFunctions, itemValues, type CatalogItem, type DecorFunction } from '../content/catalog-sections';
 export { catalogMarkup } from './studio-markup';
 
@@ -21,6 +22,7 @@ export { catalogMarkup } from './studio-markup';
 /** Families as chips: the data's, then the author's imported models (« Mes modèles », docs/37). */
 export const catalogFamilies: readonly { id: string; label: string }[] = [
   ...families.map(({ id, label }) => ({ id, label })),
+  { id: 'forms', label: 'Formes' },
   { id: 'models', label: 'Mes modèles' },
 ];
 
@@ -57,11 +59,14 @@ function labels() {
   const names = new Map<string, string>(pieceOptions().map(([value, label]) => [value, label.replace(/^Décor · /, '')]));
   for (const [key, prefab] of Object.entries(prefabLibrary)) names.set(`prefab:${key}`, prefab.label);
   for (const model of knownModels()) names.set(`model:${model.id}`, model.label);
+  for (const { id } of FORM_FAMILIES) for (const shape of formShapes(id)) names.set(`form:${shape}`, formLabel(shape));
   return names;
 }
 
 function sections(): Section[] {
   const list: Section[] = families.flatMap(family => family.sections.map(section => ({ key: `${family.id}/${section.id}`, family: family.id, label: section.label, items: section.items })));
+  // Parametric forms (lot FP-1): their parameters stay editable in the inspector.
+  for (const { id, label } of FORM_FAMILIES) list.push({ key: `forms/${id}`, family: 'forms', label, items: formShapes(id).map(shape => `form:${shape}`) });
   const models = knownModels().map(model => `model:${model.id}`);
   if (models.length) list.push({ key: 'models/imported', family: 'models', label: 'Modèles importés', items: models });
   return list;

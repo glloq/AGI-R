@@ -185,8 +185,10 @@ function reachAll(entry) {
 /**
  * Editor-only code (docs/53 § 18): the Player plays published models and never loads the atelier
  * Meshs, its editable geometry nor its history, even lazily. The Lab loads it only on demand.
+ * Exception (ADR 0144, lot FP-1): the parametric forms of a room are built lazily from the pure
+ * generators `primitives`, `mesh`, `compile` and `triangulate`; the editing operations stay out.
  */
-const EDITOR_ONLY = [/^apps\/mesh-editor\//, /^geometry\//, /^content\/mesh-asset/, /^rendering\/mesh-asset\//, /^loading\/mesh-asset-store\.ts$/, /^core\/history\.ts$/];
+const EDITOR_ONLY = [/^apps\/mesh-editor\//, /^geometry\/(?!(primitives|mesh|compile|triangulate)\.ts$)/, /^content\/mesh-asset/, /^rendering\/mesh-asset\//, /^loading\/mesh-asset-store\.ts$/, /^core\/history\.ts$/];
 const editorOnly = file => EDITOR_ONLY.some(pattern => pattern.test(file));
 for (const file of [...reachAll(join(src, entries.player))].map(id).filter(editorOnly)) violations.push(`Player → ${file} (code d’édition)`);
 for (const file of reachOf.lab.files.filter(file => /^apps\/mesh-editor\//.test(file))) violations.push(`Lab (statique) → ${file} (l’atelier Meshs se charge à la demande)`);

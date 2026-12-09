@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 559,
- "lines": 128860,
+ "modules": 563,
+ "lines": 129703,
  "edges": {
-  "static": 1701,
-  "type": 555,
-  "dynamic": 236
+  "static": 1718,
+  "type": 558,
+  "dynamic": 237
  },
  "folders": [
   {
@@ -15,8 +15,8 @@
   },
   {
    "folder": "apps",
-   "modules": 150,
-   "lines": 45349
+   "modules": 151,
+   "lines": 45564
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 205,
-   "lines": 35537
+   "modules": 207,
+   "lines": 35878
   },
   {
    "folder": "core",
@@ -45,8 +45,8 @@
   },
   {
    "folder": "rendering",
-   "modules": 102,
-   "lines": 27322
+   "modules": 103,
+   "lines": 27609
   },
   {
    "folder": "runtime",
@@ -79,8 +79,8 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 385,
-   "type": 102,
+   "static": 389,
+   "type": 103,
    "dynamic": 13
   },
   {
@@ -142,7 +142,7 @@
   {
    "from": "content",
    "to": "geometry",
-   "static": 13,
+   "static": 15,
    "type": 2,
    "dynamic": 0
   },
@@ -163,7 +163,7 @@
   {
    "from": "rendering",
    "to": "content",
-   "static": 56,
+   "static": 58,
    "type": 68,
    "dynamic": 0
   },
@@ -177,7 +177,7 @@
   {
    "from": "rendering",
    "to": "geometry",
-   "static": 7,
+   "static": 10,
    "type": 1,
    "dynamic": 0
   },
@@ -245,7 +245,7 @@
   },
   {
    "file": "apps/sandbox-editor.ts",
-   "lines": 1643,
+   "lines": 1644,
    "fanOut": 34,
    "fanIn": 1
   },
@@ -263,13 +263,13 @@
   },
   {
    "file": "apps/object-panel.ts",
-   "lines": 1521,
-   "fanOut": 28,
+   "lines": 1525,
+   "fanOut": 29,
    "fanIn": 1
   },
   {
    "file": "content/room.ts",
-   "lines": 1336,
+   "lines": 1346,
    "fanOut": 18,
    "fanIn": 55
   },
@@ -340,6 +340,12 @@
    "fanIn": 1
   },
   {
+   "file": "apps/tube-tool.ts",
+   "lines": 857,
+   "fanOut": 7,
+   "fanIn": 1
+  },
+  {
    "file": "apps/terminal-editor/index.ts",
    "lines": 808,
    "fanOut": 18,
@@ -356,12 +362,6 @@
    "lines": 778,
    "fanOut": 1,
    "fanIn": 11
-  },
-  {
-   "file": "runtime/robot-mood.ts",
-   "lines": 756,
-   "fanOut": 0,
-   "fanIn": 5
   }
  ],
  "mostImported": [
@@ -382,12 +382,12 @@
    "fanIn": 30
   },
   {
-   "file": "rendering/kit/mesher.ts",
+   "file": "apps/dom.ts",
    "fanIn": 29
   },
   {
-   "file": "apps/dom.ts",
-   "fanIn": 28
+   "file": "rendering/kit/mesher.ts",
+   "fanIn": 29
   },
   {
    "file": "rendering/kit/parts.ts",
@@ -414,15 +414,15 @@
    "fanIn": 19
   },
   {
+   "file": "geometry/mesh.ts",
+   "fanIn": 19
+  },
+  {
    "file": "content/animation/schema.ts",
    "fanIn": 18
   },
   {
    "file": "content/model-manifest.ts",
-   "fanIn": 18
-  },
-  {
-   "file": "content/validation-messages.ts",
    "fanIn": 18
   }
  ],
@@ -635,6 +635,7 @@
   "main.ts ⇢ apps/studio.ts",
   "main.ts ⇢ loading/texture-store.ts",
   "rendering/floor-lines-loader.ts ⇢ rendering/floor-lines.ts",
+  "rendering/imported-model.ts ⇢ rendering/form-models.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-10.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-11.ts",
   "rendering/kit/decor-lots.ts ⇢ rendering/kit/assets-decor-12.ts",
@@ -667,7 +668,7 @@
  "reach": {
   "game": {
    "modules": 186,
-   "lines": 38805,
+   "lines": 38825,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -860,7 +861,7 @@
   },
   "player": {
    "modules": 187,
-   "lines": 40697,
+   "lines": 40717,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1054,7 +1055,7 @@
   },
   "lab": {
    "modules": 197,
-   "lines": 42889,
+   "lines": 42925,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1257,8 +1258,8 @@
    ]
   },
   "studio2d": {
-   "modules": 78,
-   "lines": 18143,
+   "modules": 81,
+   "lines": 18786,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1291,6 +1292,7 @@
     "content/door-prefabs.ts",
     "content/engine-settings.ts",
     "content/filter-assembly.ts",
+    "content/forms.ts",
     "content/image-library.ts",
     "content/inspector-profile.ts",
     "content/kit-catalog.ts",
@@ -1327,6 +1329,8 @@
     "content/validation-messages.ts",
     "core/graphics-profiles.ts",
     "core/profile-advisor.ts",
+    "geometry/mesh.ts",
+    "geometry/primitives.ts",
     "rendering/kit/assets-lamps-28.ts",
     "rendering/kit/assets.ts",
     "rendering/kit/build.ts",
@@ -1343,7 +1347,7 @@
   },
   "benchmark": {
    "modules": 171,
-   "lines": 37647,
+   "lines": 37657,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1521,7 +1525,7 @@
   },
   "session": {
    "modules": 166,
-   "lines": 36856,
+   "lines": 36866,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -3705,6 +3709,27 @@
    "imports": []
   },
   {
+   "file": "apps/form-panel.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/forms.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/dom.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "apps/game-menu.ts",
    "imports": []
   },
@@ -5100,6 +5125,10 @@
      "kind": "static"
     },
     {
+     "to": "apps/form-panel.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/terminal-roles.ts",
      "kind": "dynamic"
     },
@@ -6142,6 +6171,10 @@
      "kind": "static"
     },
     {
+     "to": "content/forms.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/asset-kit.ts",
      "kind": "type"
     },
@@ -6926,6 +6959,10 @@
     },
     {
      "to": "content/tube-junctions.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/tube-points.ts",
      "kind": "static"
     },
     {
@@ -8127,6 +8164,27 @@
    ]
   },
   {
+   "file": "content/forms.ts",
+   "imports": [
+    {
+     "to": "geometry/mesh.ts",
+     "kind": "static"
+    },
+    {
+     "to": "geometry/primitives.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-edit.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "content/game-export.ts",
    "imports": [
     {
@@ -8232,6 +8290,10 @@
     },
     {
      "to": "content/model-pieces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/forms.ts",
      "kind": "static"
     }
    ]
@@ -9192,6 +9254,10 @@
     },
     {
      "to": "content/model-pieces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/forms.ts",
      "kind": "static"
     }
    ]
@@ -10513,6 +10579,15 @@
    ]
   },
   {
+   "file": "content/tube-points.ts",
+   "imports": [
+    {
+     "to": "content/route-schema.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "content/tube-route.ts",
    "imports": [
     {
@@ -11614,6 +11689,23 @@
    ]
   },
   {
+   "file": "rendering/form-models.ts",
+   "imports": [
+    {
+     "to": "geometry/compile.ts",
+     "kind": "static"
+    },
+    {
+     "to": "geometry/mesh.ts",
+     "kind": "static"
+    },
+    {
+     "to": "geometry/primitives.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
    "file": "rendering/glb-core.ts",
    "imports": []
   },
@@ -11683,12 +11775,20 @@
      "kind": "type"
     },
     {
+     "to": "content/model-pieces.ts",
+     "kind": "static"
+    },
+    {
      "to": "content/model-manifest.ts",
      "kind": "static"
     },
     {
      "to": "rendering/glb-core.ts",
      "kind": "static"
+    },
+    {
+     "to": "rendering/form-models.ts",
+     "kind": "dynamic"
     }
    ]
   },
@@ -13012,6 +13112,14 @@
     },
     {
      "to": "rendering/kit/scene.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/form-models.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/model-pieces.ts",
      "kind": "static"
     },
     {

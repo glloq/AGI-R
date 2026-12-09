@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## Lot FP-1 : formes paramétriques dans Construire (2026-12-09)
+
+Branche `claude/project-thread-hg0dmk`. [docs/61](61-formes-parametriques.md), [ADR 0144](adr/0144-formes-parametriques-dans-la-salle.md), schéma v72.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié sur matériel.**
+
+- `entities[].form` (forme, axe, paramètres) : les 25 formes de la bibliothèque de Meshs posées depuis « Objets › Formes », leurs cotes réglables dans l'inspecteur (section « Forme », en haut), la boîte suit la forme.
+- Rendu par la bibliothèque des modèles importés (`ImportedModels.addForm`), clé partagée par forme et couleur, un mesh par objet ; `rendering/form-models.ts` chargé à la demande. Règle d'imports : le Player peut charger `geometry/primitives`, `mesh`, `compile`, `triangulate` (ADR 0144), pas le reste de l'atelier.
+- Budget du jeu : 411,9 ko gz sous le plafond 412 (forme et clé : +0,1 ko).
+- Tests : `tests/forms.test.ts` (6), `tests/e2e/construire-formes.spec.ts`.
+- **Vérifications** : voir la fusion.
+
 ## Lot TR-4 : balisage allumé par un signal (2026-12-09)
 
 Branche `claude/project-thread-hg0dmk`. [docs/60 § 8](60-traces-points-3d-et-generations.md).
