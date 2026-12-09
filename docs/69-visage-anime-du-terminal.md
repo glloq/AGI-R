@@ -36,12 +36,12 @@ Décision : reprendre le **moteur de mouvement** et le **vocabulaire** du V9D, r
 
 ## 5. Lots
 
-- **TF-1 (fait)** : poses continues pour les 41 visages existants (`content/face-poses.ts`), mouvement pur (`runtime/face-motion.ts` : glissement 0,45 s, clignement sur le visage courant, bouche de parole qui garde les yeux de l'expression, symboles système en fondu), peintre (`rendering/console/motion-painter.ts`, yeux capsule/arc, sourcils, bouche, joues). Chargé à la demande par le premier écran de console (`rendering/console/motion.ts`, 2,0 ko gz). Cadence 4 images/s comptée depuis le début de chaque mouvement ; aucune image au repos. Aucun changement de schéma.
+- **TF-1 (fait)** : poses continues pour les 41 visages existants (`content/face-poses.ts`), mouvement pur (`runtime/face-motion.ts` : glissement 0,45 s, clignement sur le visage courant, bouche de parole qui garde les yeux de l'expression, symboles système en fondu), peintre (`rendering/console/motion-painter.ts`, yeux capsule/arc, sourcils, bouche, joues). Chargé à la demande par le premier écran de console (`rendering/console/motion.ts`, 2,0 ko gz). Cadence 5 images/s (choix de greg) comptée depuis le début de chaque mouvement ; aucune image au repos. Aucun changement de schéma.
 - **TF-2** : réactions du visage réglables dans l'atelier Terminal (approche, connexion, réussite, échec, départ, attente), séquences du V9D en données, nouvelles expressions (malicieux, rire, bâillement, vertige, dégoûté, ennuyé, pannes), montée de schéma.
 - **TF-3** : animations spontanées au repos (personnalité choisie par l'auteur, hasard déterministe), regard vers le robot, pannes et effets CRT, démarrage et extinction animés.
 
 ## 6. Questions ouvertes (posées à greg)
 
-1. Cadence du visage : 4 images/s (rétro, choix actuel) ou 8 ?
-2. Animations spontanées : activées seulement par l'auteur (proposé) ou par défaut ?
-3. Nouvelles expressions ajoutées sans rien retirer (proposé).
+1. Cadence du visage : **5 images/s** (réponse de greg).
+2. Animations spontanées : **tirées au hasard (déterministe) dans une liste définie par l’auteur dans l’atelier Terminaux** (réponse de greg).
+3. Toutes les expressions sont gardées pour l’instant ; un tri viendra plus tard (réponse de greg).

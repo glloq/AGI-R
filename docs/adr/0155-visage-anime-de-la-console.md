@@ -10,7 +10,7 @@ Le prototype V9D anime le visage du terminal (transitions, clignement, bouche, s
 
 1. Le **choix du visage** reste `consoleScreen()` (pure, inchangée). Le **mouvement** entre deux visages est une fonction pure des visages montrés et du temps du monde (`FaceMotion`) : pas de minuteur, pas de hasard réel.
 2. Chaque visage de `console-faces.ts` a une pose continue (`face-poses.ts`) ; les dessins discrets restent le repli (avant chargement, panneau de la console, listes).
-3. Le mouvement fait partie de la signature d'image (`View.consoleKey`) : la clé change au plus 4 fois par seconde pendant un mouvement, jamais au repos.
+3. Le mouvement fait partie de la signature d'image (`View.consoleKey`) : la clé change au plus 5 fois par seconde (cadence choisie par greg) pendant un mouvement, jamais au repos.
 4. Le module (`rendering/console/motion.ts`) est chargé par `import()` au premier écran de console : il n'entre pas dans le poids initial du jeu.
 
 ## Conséquences
