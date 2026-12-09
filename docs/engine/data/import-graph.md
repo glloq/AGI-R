@@ -2,7 +2,7 @@
 
 Produit par `node tools/engine-audit/import-graph.mjs` à partir des fichiers source (pas de la documentation). Ne pas modifier à la main.
 
-- 514 modules TypeScript, 125910 lignes.
+- 514 modules TypeScript, 125909 lignes.
 - Arêtes entre modules : 1598 statiques, 151 dynamiques (`import()`), 518 de types seuls (effacées au build).
 - Cycles d’imports statiques : **0**.
 - Frontières de couches franchies : **0**.
@@ -14,7 +14,7 @@ flowchart LR
   racine["(racine)<br/>2 modules · 86 lignes"]
   apps["apps<br/>150 modules · 45582 lignes"]
   audio["audio<br/>2 modules · 209 lignes"]
-  content["content<br/>160 modules · 32133 lignes"]
+  content["content<br/>160 modules · 32132 lignes"]
   core["core<br/>11 modules · 1159 lignes"]
   geometry["geometry<br/>13 modules · 3834 lignes"]
   loading["loading<br/>20 modules · 1102 lignes"]
