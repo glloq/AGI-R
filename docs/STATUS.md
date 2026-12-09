@@ -278,6 +278,7 @@ Fiche : [docs/57](57-refonte-plan-2d.md), réponses du concepteur du 2026-12-09.
 - `skirtingRings` (floor-plan) : bordure autour du pied de chaque mur intérieur et pilier d'une pièce à plinthes, découpée contre murs, pieds et plinthes des murs ; entité `plan-skirting-<pièce>-partition-<id>` ou `-pillar-<id>` à `colliders`. `skirtingBoards` coupe les plinthes des murs au pied d'un mur intérieur ou d'un pilier.
 - Plinthes peintes : enduit (`plaster`) blanc au lieu de « peinture écaillée ».
 - **Tests** : unitaire (pilier entouré de 4 morceaux, mur intérieur, aucun chevauchement entre plinthes, murs et pieds).
+- **Vérifications** : typecheck, lint, `npm test` (3 670 réussis), build ; navigateur complet en 8 tranches à 2 navigateurs. Échouent aussi sur main, rejoués seuls : `studio:126`, `terminals:39`, `meshs-bibliotheque:5`, `meshs-cout:5` (ces deux derniers corrigés par la PR 43). Autres échecs isolés (`floor-plan-portals:116`, `game-export:6`, Meshs, `room-recovery:19`) passés rejoués seuls.
 
 ## Plan 2D : conduit compact et conduit dehors de Complexe (lot PL-18) (2026-12-09)
 
