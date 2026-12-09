@@ -2,14 +2,11 @@
 // ce qui programme le niveau (réactions, câblage, animations, terminal, mémoires, messages,
 // objectifs), se filtre sur l'objet choisi et ouvre chaque ligne là où elle se modifie.
 import { expect, test, type Page } from '@playwright/test';
-import { frameSelection, selectEntity, switchMode } from './helpers';
+import { fixtureRoom, frameSelection, openTestRoom, selectEntity } from './helpers';
 
 async function openAutomatiser(page: Page, scene: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`./?page=sandbox&scene=${scene}`);
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await switchMode(page);
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  await openTestRoom(page, fixtureRoom(`salles/${scene}`), { atelier: 'automatiser', start: 'sandbox' });
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
 }
 
