@@ -714,7 +714,7 @@ function endPortalPlacement(ducts: readonly PlanDuct[], portal: Pick<PlanPortal,
   if (ductHeight(a) !== ductHeight(b)) return { reason: 'relie deux conduits de hauteurs différentes : le saut se verrait.' };
   if (ductLook(a) !== ductLook(b) || Boolean(a.light) !== Boolean(b.light)) return { reason: 'relie deux conduits d’aspect différent (habillage ou lumière) : le saut se verrait.' };
   const [sa, sb] = [ductSides(a), ductSides(b)];
-  const [la, lb] = [ductLevels(a), ductLevels(b)];
+  const la = ductLevels(a);
   const sideIndex = endIndex ? sa.length - 1 : 0;
   const side = sa[sideIndex]!;
   const length = Math.hypot(side.to[0] - side.from[0], side.to[1] - side.from[1]);
