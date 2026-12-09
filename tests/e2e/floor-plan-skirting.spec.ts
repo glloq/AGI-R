@@ -37,6 +37,6 @@ test('plan : des plinthes en bois autour de la pièce choisie', async ({ page })
   expect(room.floorPlan.rooms[0].skirting).toBe('wood');
   const boards = (room.entities as { id: string; size: number[]; surface?: { material: string } }[]).filter(item => item.id.startsWith('plan-skirting-'));
   expect(boards).toHaveLength(4);
-  expect(boards.every(item => item.surface?.material === 'wood' && Math.abs(item.size[1] - 0.12) < 1e-6)).toBe(true);
+  expect(boards.every(item => item.surface?.material === 'wood' && Math.abs(item.size[1]! - 0.12) < 1e-6)).toBe(true);
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/skirting-3d.png` });
 });

@@ -1,7 +1,7 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
  "modules": 529,
- "lines": 128463,
+ "lines": 128550,
  "edges": {
   "static": 1657,
   "type": 538,
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 155,
-   "lines": 46350
+   "lines": 46360
   },
   {
    "folder": "audio",
@@ -26,7 +26,7 @@
   {
    "folder": "content",
    "modules": 166,
-   "lines": 33229
+   "lines": 33306
   },
   {
    "folder": "core",
@@ -269,7 +269,7 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1382,
+   "lines": 1387,
    "fanOut": 18,
    "fanIn": 53
   },
@@ -280,16 +280,16 @@
    "fanIn": 2
   },
   {
-   "file": "apps/floor-plan-dialog.ts",
-   "lines": 1278,
-   "fanOut": 16,
-   "fanIn": 1
-  },
-  {
    "file": "content/floor-plan.ts",
-   "lines": 1267,
+   "lines": 1324,
    "fanOut": 5,
    "fanIn": 14
+  },
+  {
+   "file": "apps/floor-plan-dialog.ts",
+   "lines": 1288,
+   "fanOut": 16,
+   "fanIn": 1
   },
   {
    "file": "apps/automation-editor/index.ts",
@@ -584,7 +584,7 @@
  "reach": {
   "game": {
    "modules": 189,
-   "lines": 39443,
+   "lines": 39448,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -780,7 +780,7 @@
   },
   "player": {
    "modules": 190,
-   "lines": 41601,
+   "lines": 41670,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -977,7 +977,7 @@
   },
   "lab": {
    "modules": 200,
-   "lines": 43855,
+   "lines": 43932,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1184,7 +1184,7 @@
   },
   "studio2d": {
    "modules": 80,
-   "lines": 18675,
+   "lines": 18688,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1271,7 +1271,7 @@
   },
   "benchmark": {
    "modules": 173,
-   "lines": 38070,
+   "lines": 38075,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1451,7 +1451,7 @@
   },
   "session": {
    "modules": 169,
-   "lines": 37481,
+   "lines": 37486,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
