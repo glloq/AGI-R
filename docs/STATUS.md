@@ -153,6 +153,17 @@ Branche `claude/project-thread-4ocmgm`. [docs/59](59-onglet-meshs.md), [ADR 0142
 - « Ouvrir dans Meshs » sur un objet déjà ouvert retrouve son onglet.
 - **Vérifications** : typecheck, lint, `npm test` (264 fichiers, 3 539 réussis, 2 ignorés) ; `npm run build`, `npm run budget:game` (411,7 ko, inchangé), `import-graph --check` ; navigateur ciblé (build + preview) : tous les `meshs-*`, `mesh-config`, `construire-*` (52 tests) puis `construire-inspecteur` corrigé (l'objet déjà ouvert retrouve son onglet) et `meshs-tabs` : réussis.
 
+## Plan 2D : plinthes d'une pièce (lot PL-17, schéma v77) (2026-12-09)
+
+Fiche : [docs/57](57-refonte-plan-2d.md), demande du concepteur du 2026-12-09.
+
+**État : implémenté et testé (unitaire et navigateur). Non qualifié sur matériel.**
+
+- **Schéma** : `rooms[].skirting` (`painted` 8 cm blanc, `wood` 12 cm bois ; `SKIRTING_STYLES` dans floor-plan-data), v77 (`toV77` sans changement).
+- **3D** : `skirtingBoards` (floor-plan) : une planche par mur plein, côté pièce, sur son sol ; arrêt aux ouvertures, découpe autour des trous de conduits plus bas qu'elle ; coins rentrants et saillants sans recouvrement. Entités `plan-skirting-<pièce>-N`, comptées dans la structure, non dessinées comme murs dans le plan 2D.
+- **Plan** : liste « Plinthes » (sans, peintes, bois) dans la barre de la pièce.
+- **Tests** : 4 unitaires (`floor-plan-skirting.test.ts` : pièce simple, sol surélevé, pièce en L, ouvertures de l'Appartement), 1 navigateur (`floor-plan-skirting.spec.ts`).
+
 ## Plan 2D : conduits tracés librement et habillages refaits (lot PL-16, schéma v75) (2026-12-09)
 
 Fiche : [docs/57](57-refonte-plan-2d.md) § 2.3d, retour du concepteur du 2026-12-09 au matin.

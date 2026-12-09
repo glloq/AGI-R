@@ -262,8 +262,8 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
   ctx.fillStyle = '#d9d2c4';
   // The ways up to raised openings (PL-10b-3): lines across the slope, like a duct's ramps.
   for (const item of doorClimbs(plan)) for (const step of item.steps) climb(step, 'rgba(255, 217, 138, 0.18)', 'rgba(255, 217, 138, 0.75)');
-  // A duct's roof is not a wall: the duct shows under it (PL-10b-2).
-  for (const wall of built.filter(item => item.structure === 'wall' && !(item.id.startsWith('plan-duct-') && Math.abs(item.size[1] - DUCT.shell) < 1e-6))) {
+  // A duct's roof is not a wall: the duct shows under it (PL-10b-2); skirting boards neither (PL-17).
+  for (const wall of built.filter(item => item.structure === 'wall' && !item.id.startsWith('plan-skirting-') && !(item.id.startsWith('plan-duct-') && Math.abs(item.size[1] - DUCT.shell) < 1e-6))) {
     const [x, z] = at(wall.position[0] - wall.size[0] / 2, wall.position[2] - wall.size[2] / 2);
     const w = Math.max(3, wall.size[0] * view.scale);
     const d = Math.max(3, wall.size[2] * view.scale);

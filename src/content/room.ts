@@ -667,6 +667,11 @@ export const floorPlanSchema = z.strictObject({
      * only the robot's lamp and the glow of the controls). Absent: its theme's light.
      */
     light: z.optional(z.enum(['cold', 'warm', 'emergency', 'dim', 'dark'])),
+    /**
+     * Skirting boards along the foot of the room's walls (v77, PL-17), in one of
+     * `SKIRTING_STYLES`: painted (white, 8 cm) or wood (12 cm). Absent: none.
+     */
+    skirting: z.optional(z.enum(['painted', 'wood'])),
   })).check(z.minLength(1), z.maxLength(32)),
   /**
    * Pillars from floor to ceiling (centre, side or diameter in metres). `shape` (v36): `square`
