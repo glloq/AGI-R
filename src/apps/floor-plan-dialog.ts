@@ -1,5 +1,5 @@
 import { levelPaletteFields } from './palette-fields';
-import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomHeight, ROOM_HEIGHTS, roomRaise, ROOM_RAISES, roomRects, withRoomHeight, withRoomRaise, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
+import { applyRoomTheme, checkFloorPlan, DOOR_LOOK_SPECS, editLamp, LAMP_LOOK_SPECS, planLamps, restyleDoor, roomLampLook, doorPlacement, floorPlanEntities, leadsNowhere, MAX_STRUCTURE, movePartition, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, partitionBoxes, partitionRoom, planBounds, planSegments, roomAt, roomLights, roomHeight, ROOM_HEIGHTS, roomRaise, ROOM_RAISES, roomRects, ROOM_LIGHT_MODES, type RoomLightMode, withRoomHeight, withRoomRaise, singleRoomPlan, slideOpening, wallAt, type DoorLook, type LampLook, type OpeningKind, type PillarShape, type RoomTheme, type WallRun } from '../content/floor-plan';
 import { clampDuctHeight, ductClimbs, DUCT_FIT_TEXT, DUCT_LEVELS, ductElevation, ductFit, ductLevels, ductFootprint, ductHeight, ductLook, DUCT_ELEVATIONS, DUCT_LOOKS, type DuctLook, portalArrow, portalPlacement } from '../content/floor-plan-ducts';
 import { interpretDuct, interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, setDuctLayout, type Stroke, placeLamp } from '../content/floor-plan-ops';
 import type { PlanElement } from '../content/floor-plan-element';
@@ -834,6 +834,16 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       };
       const lit = checkbox('Lumières', Boolean(chosenRoom.lights), 'planRoomLights', value => updateRoom(item => ({ ...item, lights: value })),
         'Lumières au plafond dans le style du thème, une pour 9 m² environ');
+      // Light mode of the room (EX-1): its lamps and the colour of its ambience.
+      const mode = el('select', { ariaLabel: 'Éclairage de la pièce', title: 'Couleur et force de la lumière dans la pièce : ses lampes et son ambiance' });
+      mode.dataset.planRoomLight = '';
+      mode.append(new Option('Éclairage du thème', ''), ...Object.entries(ROOM_LIGHT_MODES).map(([value, spec]) => new Option(spec.label, value)));
+      mode.value = chosenRoom.light ?? '';
+      mode.onchange = () => updateRoom(item => {
+        const next = { ...item, light: (mode.value || undefined) as RoomLightMode | undefined };
+        if (!next.light) delete next.light;
+        return next;
+      });
       const more = el('details', { className: 'floor-plan-more' }, el('summary', {}, 'Plus…'));
       more.open = wasOpen;
       for (const [side, label] of [['floor', 'Sol'], ['ceiling', 'Plafond'], ['walls', 'Murs']] as [Side, string][]) {
@@ -868,7 +878,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       ceiling.onchange = () => updateRoom(item => withRoomHeight(plan, item, ceiling.valueAsNumber));
       const heights = el('datalist', { id: 'floor-plan-room-heights' });
       for (const value of ROOM_HEIGHTS) heights.append(el('option', { value: String(value) }));
-      context.append(name, theme, raise, el('label', { title: ceiling.title }, 'Plafond (m)', ceiling, heights), lit, more, trash);
+      context.append(name, theme, raise, el('label', { title: ceiling.title }, 'Plafond (m)', ceiling, heights), lit, mode, more, trash);
     } else if (opening) {
       // Kinds and looks in pictures, as the wall allows: with a room behind, what opens; on an
       // outside wall, what stays shut (a door, a bricked doorway, a flap…).

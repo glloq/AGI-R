@@ -34,6 +34,8 @@ export const THEME_LIGHTS: Record<RoomTheme | 'none', { style: 'ceiling' | 'bulb
   none: { style: 'ceiling', color: '#f4f1ea', intensity: 1.2, range: 3 },
 };
 
+export { ROOM_LIGHT_MODES, type RoomLightMode } from './room-light-modes';
+
 /** Style presets of a room: its floor, ceiling and wall finishes (editable afterwards). */
 export const ROOM_THEMES: Record<RoomTheme, { readonly label: string; readonly floor: Finish; readonly ceiling: Finish; readonly walls: Finish }> = {
   office: { label: 'Bureau', floor: finish('carpet', '#a9b6c6'), ceiling: finish('ceiling-tiles'), walls: finish('plaster', '#e1ddd3') },

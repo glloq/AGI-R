@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { ROOM_LIGHT_MODES } from '../content/room-light-modes';
 import { roomRects } from '../content/room-rects';
 import type { FloorPlan } from '../content/room';
 import { patchShader } from './shader-patch';
@@ -48,10 +49,21 @@ export const DARK_SLACK = 0.01;
 /** Most rectangles of dark rooms tested per vertex; a plan with more keeps the first ones. */
 export const MAX_DARK_RECTS = 16;
 
+/** The rooms whose ambience is changed: the dark ones, and those given a light mode (EX-1). */
+const tinted = (plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[]) =>
+  plan.rooms.flatMap((room, index) => dark[index] || room.light ? roomRects(room).map(item => ({ item, room })) : []).slice(0, MAX_DARK_RECTS);
+
 /** The rectangles of the dark rooms of a plan, as centre and half size on the ground (x, z, hx, hz), flat. */
 export function darkRects(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[] = []) {
-  return plan.rooms.flatMap((room, index) => dark[index] ? roomRects(room) : []).slice(0, MAX_DARK_RECTS)
-    .flatMap(item => [item.x + item.width / 2, item.z + item.depth / 2, item.width / 2, item.depth / 2]);
+  return tinted(plan, dark).flatMap(({ item }) => [item.x + item.width / 2, item.z + item.depth / 2, item.width / 2, item.depth / 2]);
+}
+
+/**
+ * The ambience of each rectangle of `darkRects`, as a colour it is multiplied by (r, g, b, flat):
+ * the tint of the room's light mode (EX-1), else `DARK_PART` (a dark room without a mode).
+ */
+export function darkTints(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[] = []) {
+  return tinted(plan, dark).flatMap(({ room }) => room.light ? [...ROOM_LIGHT_MODES[room.light].tint] : [DARK_PART, DARK_PART, DARK_PART]);
 }
 
 /**
@@ -157,10 +169,12 @@ export function rendererLightOrder(scene: T.Object3D, camera: T.Camera) {
 export const roomMaskUniforms = {
   /** 1 with a plan: read by the lamps lit at the vertices (fixed-lights.ts); the fragment test is a define. */
   agiRoomOn: { value: 0 },
-  /** Share of the ambience left in a dark room of the plan (1 under the work light of the editor). */
-  agiRoomDim: { value: DARK_PART },
+  /** How much the dark and tinted rooms change their ambience: 1 in the game, 0 under the work light of the editor. */
+  agiRoomDim: { value: 1 },
   /** Rectangles of the dark rooms (`darkRects`). */
   agiDarkRooms: { value: new Float32Array(0) },
+  /** Their ambience (`darkTints`), r, g, b each. */
+  agiDarkTints: { value: new Float32Array(0) },
   agiRoomMap: { value: null as T.Texture | null },
   /** Grid origin (x, z) and size (m). */
   agiRoomBox: { value: new T.Vector4(0, 0, 1, 1) },
@@ -174,22 +188,29 @@ const ROOMS = 'AGI_ROOMS';
 const DARK = 'AGI_DARK';
 /** Define of a view whose decor is not cut (the editor): the dark rooms are tested per fragment. */
 const EXACT = 'AGI_DARK_EXACT';
-/** The share of the ambience left at a ground point: `agiRoomDim` inside a rectangle of a dark room (or within `slack` of it). */
+/**
+ * The ambience at a ground point, as a colour: the tint of the first rectangle of a dark or tinted
+ * room it lies in (or within `slack` of), white elsewhere; `agiRoomDim` scales the change.
+ */
 const AMBIENT_AT = `uniform float agiRoomDim;
 uniform vec4 agiDarkRooms[ ${DARK} ];
-float agiAmbientAt( vec2 p, float slack ) {
-  float dark = 0.0;
+uniform vec3 agiDarkTints[ ${DARK} ];
+vec3 agiAmbientAt( vec2 p, float slack ) {
+  vec3 tint = vec3( 1.0 );
+  float found = 0.0;
   for ( int i = 0; i < ${DARK}; i ++ ) {
     vec2 away = abs( p - agiDarkRooms[ i ].xy ) - agiDarkRooms[ i ].zw;
-    dark += step( max( away.x, away.y ), slack );
+    float inside = step( max( away.x, away.y ), slack ) * ( 1.0 - found );
+    tint = mix( tint, agiDarkTints[ i ], inside );
+    found = max( found, inside );
   }
-  return mix( 1.0, agiRoomDim, min( dark, 1.0 ) );
+  return mix( vec3( 1.0 ), tint, agiRoomDim );
 }
 `;
 const VERTEX_DECLARATIONS = `#ifdef ${ROOMS}
 varying vec3 vAgiWorld;
 #if defined( ${DARK} ) && ! defined( ${EXACT} )
-${CELL_DECLARATION}${AMBIENT_AT}varying float vAgiAmbient;
+${CELL_DECLARATION}${AMBIENT_AT}varying vec3 vAgiAmbient;
 #endif
 #endif
 `;
@@ -217,7 +238,7 @@ varying vec3 vAgiWorld;
 #ifdef ${DARK}
 #ifdef ${EXACT}
 ${AMBIENT_AT}#else
-varying float vAgiAmbient;
+varying vec3 vAgiAmbient;
 #endif
 #endif
 uniform sampler2D agiRoomMap;
@@ -311,6 +332,8 @@ export class RoomLightMask {
   private readonly grid?: RoomGrid;
   /** Rectangles of the dark rooms of the plan (`darkRects`). */
   readonly dark = new Float32Array(0);
+  /** Their ambience (`darkTints`). */
+  readonly tints = new Float32Array(0);
   private readonly texture?: T.DataTexture;
   private readonly position = new T.Vector3();
   /** Materials patched so far (for the diagnostics). */
@@ -320,6 +343,7 @@ export class RoomLightMask {
   constructor(plan: Pick<FloorPlan, 'rooms'> | undefined, dark?: readonly boolean[], private readonly exact = false) {
     if (!plan) return;
     this.dark = new Float32Array(darkRects(plan, dark));
+    this.tints = new Float32Array(darkTints(plan, dark));
     this.grid = roomGrid(plan);
     const texture = new T.DataTexture(this.grid.data, this.grid.columns, this.grid.rows, T.RedFormat, T.UnsignedByteType);
     texture.magFilter = T.NearestFilter;
@@ -353,6 +377,7 @@ export class RoomLightMask {
     }
     roomMaskUniforms.agiRoomOn.value = this.grid ? 1 : 0;
     roomMaskUniforms.agiDarkRooms.value = this.dark;
+    roomMaskUniforms.agiDarkTints.value = this.tints;
     // The light arrays always match the lights of this render (their sizes are in the shaders).
     const points: number[] = [];
     const spots: number[] = [];

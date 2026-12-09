@@ -648,6 +648,12 @@ export const floorPlanSchema = z.strictObject({
      * plan's. A wall between two rooms rises to the higher ceiling.
      */
     height: z.optional(num(2, 8)),
+    /**
+     * Light mode of the room (EX-1): the colour and strength of its lamps and of the ambience
+     * inside it (`ROOM_LIGHT_MODES`): cold neon, warm, red emergency, dim, or pitch dark (no lamp,
+     * only the robot's lamp and the glow of the controls). Absent: its theme's light.
+     */
+    light: z.optional(z.enum(['cold', 'warm', 'emergency', 'dim', 'dark'])),
   })).check(z.minLength(1), z.maxLength(32)),
   /**
    * Pillars from floor to ceiling (centre, side or diameter in metres). `shape` (v36): `square`
