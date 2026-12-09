@@ -1,9 +1,10 @@
 // Haut-parleurs et interphone (docs/engine/30) : une annonce s'affiche en sous-titre, avec sa
 // mélodie écrite en chiffres, et reste dans le carnet du robot.
 import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 test('Lab : le pavillon annonce sa mélodie en sous-titre et le carnet la garde', async ({ page }) => {
-  await page.goto('./?page=lab&scene=haut-parleurs');
+  await openTestRoom(page, fixtureRoom('salles/haut-parleurs'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   const subtitle = page.locator('[data-announcement-hud]');

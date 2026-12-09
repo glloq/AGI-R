@@ -1,11 +1,11 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 563,
- "lines": 129438,
+ "modules": 514,
+ "lines": 125909,
  "edges": {
-  "static": 1712,
-  "type": 562,
-  "dynamic": 238
+  "static": 1598,
+  "type": 518,
+  "dynamic": 151
  },
  "folders": [
   {
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 150,
-   "lines": 45424
+   "lines": 45582
   },
   {
    "folder": "audio",
@@ -25,13 +25,13 @@
   },
   {
    "folder": "content",
-   "modules": 209,
-   "lines": 36015
+   "modules": 160,
+   "lines": 32132
   },
   {
    "folder": "core",
    "modules": 11,
-   "lines": 1158
+   "lines": 1159
   },
   {
    "folder": "geometry",
@@ -46,7 +46,7 @@
   {
    "folder": "rendering",
    "modules": 102,
-   "lines": 27347
+   "lines": 27542
   },
   {
    "folder": "runtime",
@@ -163,7 +163,7 @@
   {
    "from": "rendering",
    "to": "content",
-   "static": 57,
+   "static": 56,
    "type": 68,
    "dynamic": 0
   },
@@ -269,9 +269,9 @@
   },
   {
    "file": "content/room.ts",
-   "lines": 1342,
+   "lines": 1359,
    "fanOut": 18,
-   "fanIn": 55
+   "fanIn": 52
   },
   {
    "file": "runtime/terminal-engine.ts",
@@ -280,16 +280,16 @@
    "fanIn": 2
   },
   {
-   "file": "content/floor-plan.ts",
-   "lines": 1239,
-   "fanOut": 5,
-   "fanIn": 16
-  },
-  {
    "file": "apps/floor-plan-dialog.ts",
-   "lines": 1220,
+   "lines": 1278,
    "fanOut": 16,
    "fanIn": 1
+  },
+  {
+   "file": "content/floor-plan.ts",
+   "lines": 1254,
+   "fanOut": 5,
+   "fanIn": 14
   },
   {
    "file": "apps/mesh-editor/viewport.ts",
@@ -317,7 +317,7 @@
   },
   {
    "file": "content/asset-kit.ts",
-   "lines": 923,
+   "lines": 924,
    "fanOut": 0,
    "fanIn": 30
   },
@@ -340,6 +340,18 @@
    "fanIn": 1
   },
   {
+   "file": "apps/tube-tool.ts",
+   "lines": 857,
+   "fanOut": 7,
+   "fanIn": 1
+  },
+  {
+   "file": "content/floor-plan-ducts.ts",
+   "lines": 850,
+   "fanOut": 1,
+   "fanIn": 6
+  },
+  {
    "file": "apps/terminal-editor/index.ts",
    "lines": 808,
    "fanOut": 18,
@@ -350,32 +362,12 @@
    "lines": 792,
    "fanOut": 21,
    "fanIn": 1
-  },
-  {
-   "file": "apps/tube-tool.ts",
-   "lines": 787,
-   "fanOut": 7,
-   "fanIn": 1
-  },
-  {
-   "file": "geometry/operations.ts",
-   "lines": 778,
-   "fanOut": 1,
-   "fanIn": 11
   }
  ],
  "mostImported": [
   {
    "file": "content/room.ts",
-   "fanIn": 55
-  },
-  {
-   "file": "content/room-migrations.ts",
-   "fanIn": 46
-  },
-  {
-   "file": "content/room-builder.ts",
-   "fanIn": 38
+   "fanIn": 52
   },
   {
    "file": "content/asset-kit.ts",
@@ -414,16 +406,24 @@
    "fanIn": 19
   },
   {
-   "file": "content/animation/schema.ts",
-   "fanIn": 18
-  },
-  {
    "file": "content/model-manifest.ts",
    "fanIn": 18
   },
   {
    "file": "content/validation-messages.ts",
    "fanIn": 18
+  },
+  {
+   "file": "apps/layout.ts",
+   "fanIn": 17
+  },
+  {
+   "file": "content/animation/edit.ts",
+   "fanIn": 17
+  },
+  {
+   "file": "content/animation/properties.ts",
+   "fanIn": 17
   }
  ],
  "dynamicImports": [
@@ -530,100 +530,13 @@
   "apps/studio.ts ⇢ rendering/glb.ts",
   "apps/studio.ts ⇢ rendering/glb.ts",
   "apps/studio.ts ⇢ rendering/kit/pack.ts",
-  "content/asset-galleries.ts ⇢ content/sandbox-objectives.ts",
   "content/asset-gallery-specs.ts ⇢ content/kit-gallery.ts",
   "content/asset-gallery-specs.ts ⇢ content/puzzle-basics-lab.ts",
   "content/asset-gallery-specs.ts ⇢ content/speaker-lab.ts",
   "content/asset-gallery-specs.ts ⇢ content/surveillance-lab.ts",
-  "content/lab-catalog.ts ⇢ content/animation-scenes.ts",
-  "content/lab-catalog.ts ⇢ content/animation-scenes.ts",
-  "content/lab-catalog.ts ⇢ content/animation-scenes.ts",
-  "content/lab-catalog.ts ⇢ content/animation-scenes.ts",
-  "content/lab-catalog.ts ⇢ content/animation-scenes.ts",
-  "content/lab-catalog.ts ⇢ content/animation-scenes.ts",
-  "content/lab-catalog.ts ⇢ content/animation-stress.ts",
-  "content/lab-catalog.ts ⇢ content/archives-lab.ts",
-  "content/lab-catalog.ts ⇢ content/archives-lab.ts",
-  "content/lab-catalog.ts ⇢ content/asset-galleries.ts",
-  "content/lab-catalog.ts ⇢ content/asset-galleries.ts",
-  "content/lab-catalog.ts ⇢ content/automation-blocks-lab.ts",
-  "content/lab-catalog.ts ⇢ content/capabilities-lab.ts",
-  "content/lab-catalog.ts ⇢ content/climbing-duct-lab.ts",
-  "content/lab-catalog.ts ⇢ content/combination-lab.ts",
-  "content/lab-catalog.ts ⇢ content/demos/bureaux.ts",
-  "content/lab-catalog.ts ⇢ content/demos/hangar.ts",
-  "content/lab-catalog.ts ⇢ content/demos/optique.ts",
-  "content/lab-catalog.ts ⇢ content/demos/reveil.ts",
-  "content/lab-catalog.ts ⇢ content/door-gallery-2-lab.ts",
-  "content/lab-catalog.ts ⇢ content/door-gallery-lab.ts",
-  "content/lab-catalog.ts ⇢ content/duct-plan-lab.ts",
-  "content/lab-catalog.ts ⇢ content/floor-lines-lab.ts",
-  "content/lab-catalog.ts ⇢ content/focus-lab.ts",
-  "content/lab-catalog.ts ⇢ content/heights-room.ts",
-  "content/lab-catalog.ts ⇢ content/interior-plan-lab.ts",
   "content/lab-catalog.ts ⇢ content/maps/complexe.ts",
   "content/lab-catalog.ts ⇢ content/maps/noir.ts",
-  "content/lab-catalog.ts ⇢ content/mesh-config-lab.ts",
-  "content/lab-catalog.ts ⇢ content/mood-lab.ts",
-  "content/lab-catalog.ts ⇢ content/motions-lab.ts",
-  "content/lab-catalog.ts ⇢ content/number-controls-lab.ts",
-  "content/lab-catalog.ts ⇢ content/outside-duct-lab.ts",
-  "content/lab-catalog.ts ⇢ content/physics-lab.ts",
-  "content/lab-catalog.ts ⇢ content/portal-plan-lab.ts",
-  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
-  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
-  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
-  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
-  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
-  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
-  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
-  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
-  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
-  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
-  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
-  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
-  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
-  "content/lab-catalog.ts ⇢ content/push-lab.ts",
-  "content/lab-catalog.ts ⇢ content/raised-duct-lab.ts",
-  "content/lab-catalog.ts ⇢ content/raised-floor-lab.ts",
-  "content/lab-catalog.ts ⇢ content/reactions-lab.ts",
-  "content/lab-catalog.ts ⇢ content/robot-arm-lab.ts",
-  "content/lab-catalog.ts ⇢ content/robot-modes-lab.ts",
   "content/lab-catalog.ts ⇢ content/sandbox-objectives.ts",
-  "content/lab-catalog.ts ⇢ content/single-lamp-room.ts",
-  "content/lab-catalog.ts ⇢ content/stack-lab.ts",
-  "content/lab-catalog.ts ⇢ content/terminals-lab.ts",
-  "content/lab-catalog.ts ⇢ content/tubes-lab.ts",
-  "content/presentation-maps.ts ⇢ content/console-lab.ts",
-  "content/presentation-maps.ts ⇢ content/elevator-lab.ts",
-  "content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/lighting-lab.ts",
-  "content/presentation-maps.ts ⇢ content/mask-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/mask-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/mask-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/materials-lab.ts",
-  "content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts",
-  "content/presentation-maps.ts ⇢ content/sandbox-objectives.ts",
-  "content/presentation-maps.ts ⇢ content/terrain-lab.ts",
   "loading/author-pictures.ts ⇢ content/poster-library.ts",
   "loading/author-pictures.ts ⇢ loading/texture-store.ts",
   "loading/texture-store.ts ⇢ loading/webp-optimizer.ts",
@@ -668,8 +581,8 @@
  ],
  "reach": {
   "game": {
-   "modules": 187,
-   "lines": 38859,
+   "modules": 186,
+   "lines": 38866,
    "three": true,
    "files": [
     "apps/active-models.ts",
@@ -730,7 +643,6 @@
     "content/robot-modes.ts",
     "content/room-bundle.ts",
     "content/room-edit.ts",
-    "content/room-light-modes.ts",
     "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
@@ -862,8 +774,8 @@
    ]
   },
   "player": {
-   "modules": 188,
-   "lines": 40758,
+   "modules": 187,
+   "lines": 40958,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -929,7 +841,6 @@
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
-    "content/room-light-modes.ts",
     "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
@@ -1057,8 +968,8 @@
    ]
   },
   "lab": {
-   "modules": 198,
-   "lines": 42963,
+   "modules": 196,
+   "lines": 42972,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -1101,7 +1012,6 @@
     "content/animation/schema.ts",
     "content/animation/validate.ts",
     "content/answers.ts",
-    "content/asset-gallery-specs.ts",
     "content/asset-kit.ts",
     "content/capability-catalog.ts",
     "content/collision-bodies.ts",
@@ -1132,7 +1042,6 @@
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
-    "content/room-light-modes.ts",
     "content/room-migrations.ts",
     "content/room-rects.ts",
     "content/room-template-list.ts",
@@ -1262,8 +1171,8 @@
    ]
   },
   "studio2d": {
-   "modules": 78,
-   "lines": 18166,
+   "modules": 77,
+   "lines": 18005,
    "three": true,
    "files": [
     "apps/collision-geometry.ts",
@@ -1286,7 +1195,6 @@
     "content/animation/schema.ts",
     "content/animation/validate.ts",
     "content/answers.ts",
-    "content/asset-gallery-specs.ts",
     "content/asset-kit.ts",
     "content/bundled-models.ts",
     "content/catalog-sections.ts",
@@ -1347,8 +1255,8 @@
    ]
   },
   "benchmark": {
-   "modules": 172,
-   "lines": 37706,
+   "modules": 170,
+   "lines": 37506,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1377,7 +1285,6 @@
     "content/animation/schema.ts",
     "content/animation/validate.ts",
     "content/answers.ts",
-    "content/asset-gallery-specs.ts",
     "content/asset-kit.ts",
     "content/capability-catalog.ts",
     "content/collision-bodies.ts",
@@ -1402,7 +1309,6 @@
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
-    "content/room-light-modes.ts",
     "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
@@ -1526,8 +1432,8 @@
    ]
   },
   "session": {
-   "modules": 167,
-   "lines": 36910,
+   "modules": 166,
+   "lines": 36917,
    "three": true,
    "files": [
     "apps/announcement-hud.ts",
@@ -1577,7 +1483,6 @@
     "content/resources/profile.ts",
     "content/robot-modes.ts",
     "content/room-edit.ts",
-    "content/room-light-modes.ts",
     "content/room-rects.ts",
     "content/room.ts",
     "content/signal-compare.ts",
@@ -7336,104 +7241,8 @@
    ]
   },
   {
-   "file": "content/animation-scene-kit.ts",
-   "imports": []
-  },
-  {
-   "file": "content/animation-scenes.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/animation-scene-kit.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/animation-stress.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/animation/schema.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/animation-scene-kit.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
    "file": "content/answers.ts",
    "imports": []
-  },
-  {
-   "file": "content/archives-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/asset-galleries.ts",
-   "imports": [
-    {
-     "to": "content/floor-plan.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/asset-gallery-specs.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/asset-gallery-specs.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/sandbox-objectives.ts",
-     "kind": "dynamic"
-    }
-   ]
   },
   {
    "file": "content/asset-gallery-specs.ts",
@@ -7470,23 +7279,6 @@
     {
      "to": "content/room.ts",
      "kind": "type"
-    }
-   ]
-  },
-  {
-   "file": "content/automation-blocks-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
     }
    ]
   },
@@ -7589,23 +7381,6 @@
    ]
   },
   {
-   "file": "content/capabilities-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
    "file": "content/capability-catalog.ts",
    "imports": [
     {
@@ -7636,23 +7411,6 @@
    ]
   },
   {
-   "file": "content/climbing-duct-lab.ts",
-   "imports": [
-    {
-     "to": "content/demos/demo-kit.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/floor-plan-data.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    }
-   ]
-  },
-  {
    "file": "content/collision-bake.ts",
    "imports": [
     {
@@ -7671,23 +7429,6 @@
    ]
   },
   {
-   "file": "content/combination-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
    "file": "content/connections.ts",
    "imports": [
     {
@@ -7699,40 +7440,6 @@
   {
    "file": "content/console-faces.ts",
    "imports": []
-  },
-  {
-   "file": "content/console-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/demos/bureaux.ts",
-   "imports": [
-    {
-     "to": "content/floor-plan-presets.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/demos/demo-kit.ts",
-     "kind": "static"
-    }
-   ]
   },
   {
    "file": "content/demos/demo-kit.ts",
@@ -7752,111 +7459,6 @@
     {
      "to": "content/room.ts",
      "kind": "static"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/demos/hangar.ts",
-   "imports": [
-    {
-     "to": "content/floor-plan-presets.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/demos/demo-kit.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/demos/optique.ts",
-   "imports": [
-    {
-     "to": "content/floor-plan-presets.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/demos/demo-kit.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/demos/reveil.ts",
-   "imports": [
-    {
-     "to": "content/floor-plan.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/demos/demo-kit.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/door-gallery-2-lab.ts",
-   "imports": [
-    {
-     "to": "content/door-prefabs-2.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/door-prefabs.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/prefabs.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/door-gallery-lab.ts",
-   "imports": [
-    {
-     "to": "content/door-prefabs.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/prefabs.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
     },
     {
      "to": "content/room-migrations.ts",
@@ -7904,40 +7506,6 @@
     {
      "to": "content/room.ts",
      "kind": "type"
-    }
-   ]
-  },
-  {
-   "file": "content/duct-plan-lab.ts",
-   "imports": [
-    {
-     "to": "content/demos/demo-kit.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/floor-plan-data.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    }
-   ]
-  },
-  {
-   "file": "content/elevator-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
     }
    ]
   },
@@ -7998,23 +7566,6 @@
    ]
   },
   {
-   "file": "content/floor-lines-lab.ts",
-   "imports": [
-    {
-     "to": "content/demos/demo-kit.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/floor-plan-data.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    }
-   ]
-  },
-  {
    "file": "content/floor-plan-data.ts",
    "imports": [
     {
@@ -8026,7 +7577,7 @@
      "kind": "static"
     },
     {
-     "to": "content/room-light-modes.ts",
+     "to": "content/room-rects.ts",
      "kind": "static"
     }
    ]
@@ -8125,23 +7676,6 @@
    ]
   },
   {
-   "file": "content/focus-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
    "file": "content/game-export.ts",
    "imports": [
     {
@@ -8188,27 +7722,6 @@
    "imports": []
   },
   {
-   "file": "content/heights-room.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room-styles.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
    "file": "content/hierarchy.ts",
    "imports": [
     {
@@ -8252,23 +7765,6 @@
    ]
   },
   {
-   "file": "content/interior-plan-lab.ts",
-   "imports": [
-    {
-     "to": "content/demos/demo-kit.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/floor-plan-data.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    }
-   ]
-  },
-  {
    "file": "content/kit-catalog.ts",
    "imports": [
     {
@@ -8298,26 +7794,6 @@
    "file": "content/lab-catalog.ts",
    "imports": [
     {
-     "to": "content/asset-gallery-specs.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/demos/reveil.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/demos/bureaux.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/demos/optique.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/demos/hangar.ts",
-     "kind": "dynamic"
-    },
-    {
      "to": "content/maps/complexe.ts",
      "kind": "dynamic"
     },
@@ -8326,246 +7802,8 @@
      "kind": "dynamic"
     },
     {
-     "to": "content/presentation-maps.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/presentation-maps.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/presentation-maps.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/presentation-maps.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/presentation-maps.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/presentation-maps.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/presentation-maps.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/presentation-maps.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/presentation-maps.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/presentation-maps.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/presentation-maps.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/presentation-maps.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/presentation-maps.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/heights-room.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/single-lamp-room.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/mesh-config-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/archives-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/mood-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/archives-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/number-controls-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/automation-blocks-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/combination-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/stack-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/reactions-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/terminals-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/motions-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/push-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/physics-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/interior-plan-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/duct-plan-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/portal-plan-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/raised-duct-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/outside-duct-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/climbing-duct-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/raised-floor-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/floor-lines-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/tubes-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/robot-modes-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/capabilities-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/focus-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/asset-galleries.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/asset-galleries.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/door-gallery-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/robot-arm-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/door-gallery-2-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/animation-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/animation-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/animation-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/animation-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/animation-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/animation-stress.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/animation-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
      "to": "content/sandbox-objectives.ts",
      "kind": "dynamic"
-    }
-   ]
-  },
-  {
-   "file": "content/lab-prefab-scenes.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/prefabs.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/lens-scenes.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/positions.ts",
-     "kind": "static"
     }
    ]
   },
@@ -8736,23 +7974,6 @@
    "imports": []
   },
   {
-   "file": "content/lighting-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
    "file": "content/maps/complexe.ts",
    "imports": [
     {
@@ -8810,36 +8031,6 @@
     },
     {
      "to": "content/demos/demo-kit.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/mask-scenes.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    }
-   ]
-  },
-  {
-   "file": "content/materials-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -8981,27 +8172,6 @@
    ]
   },
   {
-   "file": "content/mesh-config-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room-styles.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
    "file": "content/mesh-config.ts",
    "imports": [
     {
@@ -9075,23 +8245,6 @@
    ]
   },
   {
-   "file": "content/mood-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
    "file": "content/motion-edit.ts",
    "imports": [
     {
@@ -9113,57 +8266,6 @@
     {
      "to": "content/reactions.ts",
      "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/motions-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/number-controls-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/outside-duct-lab.ts",
-   "imports": [
-    {
-     "to": "content/demos/demo-kit.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/floor-plan-data.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
     }
    ]
   },
@@ -9193,27 +8295,6 @@
    ]
   },
   {
-   "file": "content/photo-optics-scenes.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/positions.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/prefabs.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    }
-   ]
-  },
-  {
    "file": "content/physics-authoring.ts",
    "imports": [
     {
@@ -9222,23 +8303,6 @@
     },
     {
      "to": "content/physics-materials.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/physics-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -9284,23 +8348,6 @@
   {
    "file": "content/plan-rects.ts",
    "imports": []
-  },
-  {
-   "file": "content/portal-plan-lab.ts",
-   "imports": [
-    {
-     "to": "content/demos/demo-kit.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/floor-plan-data.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    }
-   ]
   },
   {
    "file": "content/positions.ts",
@@ -9353,177 +8400,6 @@
    ]
   },
   {
-   "file": "content/presentation-maps.ts",
-   "imports": [
-    {
-     "to": "content/presentation.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/lab-prefab-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/console-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/lab-prefab-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/lab-prefab-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/lab-prefab-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/lab-prefab-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/lab-prefab-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/photo-optics-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/photo-optics-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/photo-optics-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/photo-optics-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/photo-optics-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/photo-optics-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/mask-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/mask-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/mask-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/lens-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/lens-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/lens-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/lens-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/lens-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/lens-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/lens-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/lens-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/lens-scenes.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/lighting-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/materials-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/terrain-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/elevator-lab.ts",
-     "kind": "dynamic"
-    },
-    {
-     "to": "content/sandbox-objectives.ts",
-     "kind": "dynamic"
-    }
-   ]
-  },
-  {
-   "file": "content/presentation.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/prefabs.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room-styles.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/push-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
    "file": "content/puzzle-basics-lab.ts",
    "imports": [
     {
@@ -9541,40 +8417,6 @@
     {
      "to": "content/room-migrations.ts",
      "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/raised-duct-lab.ts",
-   "imports": [
-    {
-     "to": "content/demos/demo-kit.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/floor-plan-data.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    }
-   ]
-  },
-  {
-   "file": "content/raised-floor-lab.ts",
-   "imports": [
-    {
-     "to": "content/demos/demo-kit.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/floor-plan-data.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
     }
    ]
   },
@@ -9678,23 +8520,6 @@
     },
     {
      "to": "content/wiring-reading.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/reactions-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -9825,27 +8650,6 @@
    ]
   },
   {
-   "file": "content/robot-arm-lab.ts",
-   "imports": [
-    {
-     "to": "content/prefabs.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
    "file": "content/robot-arm-prefabs.ts",
    "imports": [
     {
@@ -9859,23 +8663,6 @@
     {
      "to": "content/room.ts",
      "kind": "type"
-    }
-   ]
-  },
-  {
-   "file": "content/robot-modes-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
     }
    ]
   },
@@ -9948,15 +8735,6 @@
    ]
   },
   {
-   "file": "content/room-light-modes.ts",
-   "imports": [
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    }
-   ]
-  },
-  {
    "file": "content/room-migrations.ts",
    "imports": [
     {
@@ -9978,6 +8756,10 @@
    "imports": [
     {
      "to": "content/plan-rects.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room.ts",
      "kind": "type"
     }
    ]
@@ -10158,27 +8940,6 @@
    ]
   },
   {
-   "file": "content/single-lamp-room.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room-styles.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
    "file": "content/speaker-lab.ts",
    "imports": [
     {
@@ -10213,23 +8974,6 @@
     {
      "to": "content/room.ts",
      "kind": "type"
-    }
-   ]
-  },
-  {
-   "file": "content/stack-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
     }
    ]
   },
@@ -10487,23 +9231,6 @@
    ]
   },
   {
-   "file": "content/terminals-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
    "file": "content/terminals.ts",
    "imports": [
     {
@@ -10524,23 +9251,6 @@
     },
     {
      "to": "content/surface-materials.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/terrain-lab.ts",
-   "imports": [
-    {
-     "to": "content/room-builder.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/room-migrations.ts",
      "kind": "static"
     }
    ]
@@ -10637,31 +9347,6 @@
     },
     {
      "to": "content/route-schema.ts",
-     "kind": "static"
-    }
-   ]
-  },
-  {
-   "file": "content/tubes-lab.ts",
-   "imports": [
-    {
-     "to": "content/demos/demo-kit.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/floor-plan-data.ts",
-     "kind": "static"
-    },
-    {
-     "to": "content/room.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/route-schema.ts",
-     "kind": "type"
-    },
-    {
-     "to": "content/tube-solid.ts",
      "kind": "static"
     }
    ]
@@ -12905,10 +11590,6 @@
   {
    "file": "rendering/room-mask.ts",
    "imports": [
-    {
-     "to": "content/room-light-modes.ts",
-     "kind": "static"
-    },
     {
      "to": "content/room-rects.ts",
      "kind": "static"

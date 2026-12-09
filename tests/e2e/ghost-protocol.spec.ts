@@ -1,5 +1,6 @@
 // Ghost Protocol (docs/31-ghost-protocol.md) : anciens codes, archives statiques jamais chargées.
 import { expect, test, type Page } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -14,7 +15,7 @@ async function downloadRoom(page: Page) {
 test('un ancien code reçoit le message du niveau ; aucune requête vers les archives', async ({ page }) => {
   const archives: string[] = [];
   page.on('request', request => { if (request.url().includes('/archives/')) archives.push(request.url()); });
-  await page.goto('./?page=sandbox&scene=archives');
+  await openTestRoom(page, fixtureRoom('salles/archives'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await canvas.focus();
@@ -32,7 +33,7 @@ test('un ancien code reçoit le message du niveau ; aucune requête vers les arc
   await expect(result).toHaveText('Réponse acceptée.');
   await expect(page.locator('[data-trace]')).toContainText('indicator · actif');
   // Another scene, then back: still nothing requested from the archives.
-  await page.goto('./?page=sandbox&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   expect(archives).toEqual([]);
   // The archive is a published static file: reachable by hand, unrelated to the game.
@@ -42,7 +43,7 @@ test('un ancien code reçoit le message du niveau ; aucune requête vers les arc
 });
 
 test('Studio : Ghost Protocol se règle dans « Réglages niveau » et les anciens codes dans le terminal', async ({ page }) => {
-  await page.goto('./?page=studio&scene=archives');
+  await openTestRoom(page, fixtureRoom('salles/archives'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();

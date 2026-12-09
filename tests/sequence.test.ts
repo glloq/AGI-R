@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import fixture from '../src/content/sequence-lab.json';
+import fixture from './fixtures/scenes/sequence-lab.json';
 import { Sequence } from '../src/runtime/sequence';
 import { World } from '../src/runtime/world';
 

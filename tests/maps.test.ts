@@ -17,10 +17,10 @@ function at(world: World, x: number, z: number, heading = 0) {
 const settle = (world: World, seconds = 0.5) => { for (let t = 0; t < seconds * 30; t++) world.step(0, 0, 1 / 30); };
 
 describe('Complexe (EX-1)', () => {
-  it('a six pièces valides, chacune dans son mode d’éclairage', () => {
+  it('a six pièces valides en cinq modes d’éclairage (le sas reprend les néons du couloir), sous le budget « PC modeste »', () => {
     const plan = floorPlanSchema.parse(complexePlan());
     expect(checkFloorPlan(plan)).toEqual([]);
-    expect(plan.rooms.map(room => room.light ?? 'thème')).toEqual(['warm', 'cold', 'dim', 'emergency', 'dark', 'thème']);
+    expect(plan.rooms.map(room => room.light ?? 'thème')).toEqual(['warm', 'cold', 'dim', 'emergency', 'dark', 'cold']);
     const room = complexeRoom();
     // Pénombre, secours et noir sont sombres ; la réserve noire n’a aucune lampe.
     expect(darkRooms(room.floorPlan!, room.entities)).toEqual([false, false, true, true, true, false]);
@@ -32,7 +32,7 @@ describe('Complexe (EX-1)', () => {
     // « Animer » : deux ambiances en boucle.
     expect(room.animations?.clips.map(clip => clip.id).sort()).toHaveLength(2);
     // Plusieurs objets du même modèle (atelier Meshs : « Cet objet seul » ou « Tous »).
-    expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(3);
+    expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(4);
   });
 
   it('se joue de bout en bout : couloir, disjoncteur, caisse sur la plaque, code sous la lampe, sortie', () => {

@@ -44,7 +44,7 @@ test('Qualité : deux allers-retours de salles sans objet graphique de plus, ref
       };
     }
   });
-  await page.goto('./?page=studio&scene=reveil');
+  await page.goto('./?page=studio&scene=complexe');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
   await setProfile(page, 'fluid');
@@ -52,12 +52,12 @@ test('Qualité : deux allers-retours de salles sans objet graphique de plus, ref
   await expect(canvas).toHaveAttribute('data-environment-ms', /^\d+$/);
 
   const trip = async () => {
-    await chooseScene(page, 'hauteurs');
-    await settled(page, 'hauteurs');
+    await chooseScene(page, 'noir');
+    await settled(page, 'noir');
     // Every later view takes the environment of the renderer.
     await expect(canvas).toHaveAttribute('data-environment-ms', 'shared');
-    await chooseScene(page, 'reveil');
-    return settled(page, 'reveil');
+    await chooseScene(page, 'complexe');
+    return settled(page, 'complexe');
   };
   // The first trip fills the caches kept for the visit (programs of the second scene).
   const first = await trip();

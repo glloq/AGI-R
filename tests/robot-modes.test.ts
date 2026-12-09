@@ -4,7 +4,7 @@ import { robotModeCatalog } from '../src/content/capability-catalog';
 import { ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { allowedRobotModes, robotModeIds, robotModeRefusal, robotModesSchema, startRobotMode } from '../src/content/robot-modes';
-import { robotModesLabRoom } from '../src/content/robot-modes-lab';
+import { robotModesLabRoom } from './fixtures/scenes/robot-modes-lab';
 import { simulateTick, replay, roomFingerprint } from '../src/runtime/replay';
 import { HEAD, HUMANOID_LIFT, ROBOT_MODES } from '../src/runtime/robot-body';
 import { robotDimensions } from '../src/runtime/robot';

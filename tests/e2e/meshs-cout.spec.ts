@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 
 test('Meshs › coût : la ligne des ressources montre l’asset, le type visé change le diagnostic', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=reveil&edit=1&atelier=meshs');
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=meshs');
   await expect(page.locator('[data-mesh-welcome]')).toBeVisible();
   const cost = page.locator('[data-mesh-cost]');
   await expect(cost).toBeVisible();

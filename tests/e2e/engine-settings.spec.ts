@@ -1,7 +1,7 @@
 // Réglages moteur du niveau (docs/engine/15-reglages-moteur-lab.md) : onglet « Moteur & performances »,
 // filtrage des ombres commuté sans compiler de shader, ombre de la lampe du robot, export à la version courante du schéma.
 import { expect, test, type Page } from '@playwright/test';
-import { ROOM_SCHEMA_VERSION, setProfile } from './helpers';
+import { fixtureRoom, openTestRoom, ROOM_SCHEMA_VERSION, setProfile } from './helpers';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -45,7 +45,7 @@ test('Lab : « Moteur & performances » règle le filtrage des ombres sans compi
     const link = WebGL2RenderingContext.prototype.linkProgram;
     WebGL2RenderingContext.prototype.linkProgram = function (...rest) { stats.programs++; return link.apply(this, rest); };
   });
-  await page.goto('./?page=studio&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 20_000 });
@@ -110,7 +110,7 @@ test('Lab : « Moteur & performances » règle le filtrage des ombres sans compi
 });
 
 test('Lab : l’ombre de la lampe du robot suit la politique du niveau dans tous les profils', async ({ page }) => {
-  await page.goto('./?page=studio&scene=switch');
+  await openTestRoom(page, fixtureRoom('salles/switch'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await setProfile(page, 'eco');
@@ -132,7 +132,7 @@ test('Lab : l’ombre de la lampe du robot suit la politique du niveau dans tous
 });
 
 test('Lab : l’ombre d’indice garde sa forme avec une lecture comme avec cinq', async ({ page }) => {
-  await page.goto('./?page=studio&scene=lighting');
+  await openTestRoom(page, fixtureRoom('salles/lighting'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 20_000 });
@@ -167,7 +167,7 @@ test('Lab : l’ombre d’indice garde sa forme avec une lecture comme avec cinq
 });
 
 test('reflets : en Qualité, seuls les matériaux lisses ou métalliques lisent l’environnement ; aucun dans les autres profils', async ({ page }) => {
-  await page.goto('./?page=studio&scene=hangar');
+  await openTestRoom(page, fixtureRoom('salles/hangar'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
   // « Normal » : no environment at all.
@@ -181,7 +181,7 @@ test('reflets : en Qualité, seuls les matériaux lisses ou métalliques lisent 
 });
 
 test('salle sombre : la lampe du robot projette une ombre même en Éco (ADR 0045)', async ({ page }) => {
-  await page.goto('./?page=studio&scene=lampe');
+  await openTestRoom(page, fixtureRoom('salles/lampe'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await setProfile(page, 'eco');

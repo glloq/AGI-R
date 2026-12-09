@@ -2,7 +2,7 @@
 // même forme ; l'outil Téléportation glisse de l'un à l'autre, le plan choisit l'endroit et le
 // montre par une flèche ; la flèche choisie règle son sens ; supprimer un conduit retire sa flèche.
 import { expect, test, type Page } from '@playwright/test';
-import { face, goTo, robotPosition, untilPlayable } from './helpers';
+import { face, fixtureRoom, goTo, openTestRoom, robotPosition, untilPlayable } from './helpers';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -17,9 +17,7 @@ async function downloadRoom(page: Page) {
 test('plan : une téléportation glissée d’un conduit à son jumeau, dans les deux sens', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
   // One room of 6 × 5 m (x −3..3, z −2.5..2.5).
-  await page.goto('./?page=studio&scene=lampe');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
@@ -74,8 +72,7 @@ test('plan : une téléportation glissée d’un conduit à son jumeau, dans les
 
 test('plan : supprimer un conduit retire sa téléportation, Ctrl+Z la rend', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
-  await page.goto('./?page=studio&scene=conduits-jumeaux&edit=1');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await openTestRoom(page, fixtureRoom('salles/conduits-jumeaux'), { edit: true });
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
@@ -119,7 +116,7 @@ async function difference(page: Page, a: Buffer, b: Buffer) {
 test('conduits jumeaux joués : R-01 passe du hall au coffre sans que l’image saute', async ({ page }) => {
   test.setTimeout(process.env.CI ? 240_000 : 150_000);
   await page.clock.install({ time: new Date('2026-12-08T12:00:00Z') });
-  await page.goto('./?page=studio&scene=conduits-jumeaux');
+  await openTestRoom(page, fixtureRoom('salles/conduits-jumeaux'));
   await untilPlayable(page);
   const view = page.locator('canvas[data-robot-model]');
   // Folded up, in through the hall duct's mouth (−3.5, 4.5), down to its first bend.
@@ -162,8 +159,7 @@ test('conduits jumeaux joués : R-01 passe du hall au coffre sans que l’image 
 
 test('plan : la pointe de la flèche se tire sur un autre conduit, l’arrivée change (PL-10c)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
-  await page.goto('./?page=studio&scene=conduits-jumeaux&edit=1');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await openTestRoom(page, fixtureRoom('salles/conduits-jumeaux'), { edit: true });
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');

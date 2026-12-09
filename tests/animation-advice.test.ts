@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { animationAdvice, conditionRemarks, failureNote, noteText } from '../src/content/animation/advice';
-import * as referenceScenes from '../src/content/animation-scenes';
+import * as referenceScenes from './fixtures/scenes/animation-scenes';
 import type { AnimationClip, Animations } from '../src/content/animation/schema';
 import { World } from '../src/runtime/world';
 import { animatedRoom, clipState, prop, ticks, toggle } from './animation-helpers';

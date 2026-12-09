@@ -3,13 +3,13 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { faceTowards, goTo, openFiles } from './helpers';
 
-test('démo Réveil exportée pour le jeu : fichier réduit, rouvert puis joué avec les mêmes noms de commandes', async ({ page }) => {
+test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué avec les mêmes noms de commandes', async ({ page }) => {
   // Three loads of the level (Studio, the file in edition, then in play) and a walk: 25 to 29 s
   // of the default 30 s before any other test shared the processor.
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
   // Fake timers from the start, flowing in real time until the walk: `goTo` steps a paused clock.
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
-  await page.goto('./?page=studio&scene=reveil');
+  await page.goto('./?page=studio&scene=complexe');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   const exporting = await openFiles(page, 'Exporter');
@@ -17,7 +17,7 @@ test('démo Réveil exportée pour le jeu : fichier réduit, rouvert puis joué 
   await exporting.getByRole('button', { name: 'Exporter pour le jeu' }).click();
   const download = await pending;
   await exporting.getByRole('button', { name: 'Fermer' }).click();
-  expect(download.suggestedFilename()).toBe('demo-reveil-jeu.json');
+  expect(download.suggestedFilename()).toBe('carte-complexe-jeu.json');
   const text = readFileSync((await download.path())!, 'utf8');
   const level = JSON.parse(text);
   // Only what plays: no plan doors (they are objects), no default values, walls without a name.
@@ -28,21 +28,21 @@ test('démo Réveil exportée pour le jeu : fichier réduit, rouvert puis joué 
 
   // Opened again as a level file, then played: the switch keeps its name in the prompt.
   const loading = await openFiles(page, 'Charger');
-  await loading.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'reveil-jeu.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+  await loading.getByLabel('Ouvrir un fichier de niveau').setInputFiles({ name: 'complexe-jeu.json', mimeType: 'application/json', buffer: Buffer.from(text) });
   await expect(page.locator('[data-edit-status]')).toContainText('ouverte en édition');
   await page.locator('[data-edit-mode]').click();
   await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await canvas.focus();
-  // The same walk as the demo test (tests/e2e/demos.spec.ts), on a paused clock as there: the
+  // The same walk as the map test (tests/e2e/maps.spec.ts), on a paused clock as there: the
   // switch is offered by its name.
   // Two seconds ahead: under load the call may arrive late, and the clock cannot be paused in its past.
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000));
   await page.clock.runFor(500);
-  await goTo(page, -1.2, -1.75);
-  await faceTowards(page, -1.2, -2.4, 'Interrupteur de la réserve');
+  await goTo(page, -0.6, -2.3);
+  await faceTowards(page, -0.6, -2.9, 'Interrupteur du couloir');
   await page.keyboard.press('e');
   await page.clock.runFor(500);
-  // Its reaction (labels of reactions are not written: they never show) still opens the storeroom.
-  await expect(page.locator('.announcement-message')).toContainText('La réserve s’ouvre');
+  // Its reaction (labels of reactions are not written: they never show) still opens the corridor.
+  await expect(page.locator('.announcement-message')).toContainText('Le couloir s’ouvre');
 });

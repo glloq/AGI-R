@@ -8,7 +8,7 @@ const poster = fileURLToPath(new URL('../fixtures/images/affiche.png', import.me
 
 test('Meshs › Panneaux : texte et image à la taille en jeu, publiés dans le modèle', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=reveil&edit=1&atelier=meshs');
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=meshs');
   await expect(page.locator('[data-mesh-welcome]')).toBeVisible();
   await page.locator('[data-mesh-welcome-close]').click();
   await page.locator('[data-mesh-search]').fill('panneau');
@@ -68,7 +68,7 @@ test('Meshs › Panneaux : texte et image à la taille en jeu, publiés dans le 
 
 test('Meshs › Panneaux : une affiche du jeu, sans import, à sa taille en jeu', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=reveil&edit=1&atelier=meshs');
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=meshs');
   await page.locator('[data-mesh-welcome-close]').click();
   await page.locator('[data-mesh-search]').fill('panneau image');
   await page.locator('[data-mesh-results] [data-mesh-panel="image"]').click();

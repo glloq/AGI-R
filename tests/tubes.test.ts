@@ -145,7 +145,7 @@ describe('aspects d’un câble : gaine et canalisation (lot T2)', () => {
 
 describe('scène de qualification « Câbles et tuyaux » (lot T0)', () => {
   it('17 câbles (dont une canalisation et une gaine) et 7 tuyaux valides (dont un solide) : 828 triangles, générés en quelques ms', async () => {
-    const { tubesLabRoom } = await import('../src/content/tubes-lab');
+    const { tubesLabRoom } = await import('./fixtures/scenes/tubes-lab');
     const room = tubesLabRoom();
     expect(routeIssues(room.routes)).toEqual([]);
     const tubes = routesOf(room.routes);

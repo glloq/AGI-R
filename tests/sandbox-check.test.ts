@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 import { loadLabScenes } from './lab-scenes';
-import { labObjectives, sandboxObjectives } from '../src/content/sandbox-objectives';
+import { labObjectives, sandboxObjectives } from './fixtures/scenes/sandbox-objectives';
 import { type Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { SandboxCheck } from '../src/core/sandbox-check';
 import { World } from '../src/runtime/world';
-import { labEntries } from '../src/content/lab-catalog';
+import { labEntries } from './fixtures/scenes/catalog';
 
 // Objectives are per entry to try: each station, and each scene without stations.
 const entryKeys = new Set(labEntries.map(entry => entry.key));
